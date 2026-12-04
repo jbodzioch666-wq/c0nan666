@@ -9,10 +9,10 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
       return { f:+f.toFixed(3), metal }; };
     out.bare = fwd({}); out.great = fwd({ helm:'great', helmCol:'#8a9098' }); out.mask = fwd({ helm:'mask', helmCol:'#8a9098' }); out.kettle = fwd({ helm:'kettle', helmCol:'#8a9098' });
     const h = new T.Group(), a = DBN.helmAt(h, 'kettle'), b = DBN.helmAt(h, 'crown'); out.at = [+a.position.y.toFixed(3), +a.scale.x.toFixed(2), +b.position.y.toFixed(3)];
-    G.villageRace = 'dragon'; const tw = v3RaceDress(HUM({ outfit:'chain', tabard:'#2a4a8a', weapon:'spear', helm:'great' }), 2); const e = m3dInstance({}, tw); let ga = 0; e.root.traverse(q=>{ if (q.isGroup && q.scale.x > 1.1 && q.scale.x < 1.13) ga++; }); out.town = [!!tw.o.dbn, ga];
+    G.villageRace = 'dragon'; const tw = v3RaceDress(HUM({ outfit:'chain', tabard:'#2a4a8a', weapon:'spear', helm:'great' }), 2); const e = m3dInstance({}, tw); let ga = 0; e.root.traverse(q=>{ if (q.isGroup && q.scale.x > 1.04 && q.scale.x < 1.12) ga++; }); out.town = [!!tw.o.dbn, ga];
     return out; });
   const A = (c, m)=>{ if (!c) throw new Error(m + ' :: ' + JSON.stringify(r)); };
   A(r.great.f >= r.bare.f - 0.002 && r.great.metal > 0, 'under a great helm the snout is whole and covered in metal');
   A(r.mask.f >= r.bare.f - 0.002 && r.mask.metal > 0, 'a mask is a metal guard over the snout'); A(r.kettle.f >= r.bare.f - 0.002 && r.kettle.metal===0, 'an open helm leaves the snout bare');
-  A(r.at[1] > 1.1 && r.at[2] < r.at[0], 'helms sit on the bigger skull, a crown lower down on it'); A(r.town[0] && r.town[1] > 0, 'townsfolk helms sit the same way');
+  A(r.at[1] > 1.03 && r.at[2] < r.at[0], 'helms sit on the bigger skull, a crown lower down on it'); A(r.town[0] && r.town[1] > 0, 'townsfolk helms sit the same way');
   A(!errs.length, errs.join(' | ')); console.log('rs943 ok', JSON.stringify(r)); };

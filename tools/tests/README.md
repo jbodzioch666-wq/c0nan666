@@ -273,6 +273,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs942` | the dragonborn's head and coat remade in Blender after painted dragonborn: the Blender head with each crest its own piece, eyes glowing in the chosen colour, a helm hides the crest, the coat's pieces in |
 | `rs943` | helmets fit the dragonborn's snout: a great helm or a mask covers the whole snout with a metal guard instead of squashing it; helms and the crown sit on the bigger skull, for the player and townsfolk |
 | `rs944` | a dragonborn in a great helm wears a mail neck guard over the long neck; not under an open helm or bare-headed |
+| `rs945` | every piece of dragonborn headgear is fitted to the skull (DBN.fitHead): a shape inside the skull is pushed out, one clear of it left alone; every helm, hood, hat and crown builds |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |

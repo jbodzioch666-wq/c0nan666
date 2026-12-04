@@ -1,3 +1,10 @@
+## RS-945 - Every Hat Fits
+
+- **Headgear shaped to the dragon skull:** helmets, hoods, hats and crowns used to be human shapes placed on a dragon's head, so the skull poked through in places. Now each piece is measured against the skull when it's put on. Any part that would cut into the head swells outward smoothly, so it becomes a dragon-shaped version of itself.
+- **Snouts stay free:** the snout and cheek spines are left out of the fitting, so headgear wraps the skull without ballooning forward over the face.
+- **Lower and snugger:** open helms, kettle hats and crowns sit a bit lower and closer to the head, not perched on top.
+- **No double mask:** the old gold face mask no longer appears under a dragonborn's metal snout guard.
+
 ## RS-944 - Mail for Long Necks
 
 - **Mail neck guard:** a dragonborn's neck is longer than a person's, so a great helm left a band of bare neck above the armour. A chain-mail guard now hangs from the helm down to the shoulders.
