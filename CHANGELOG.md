@@ -1,3 +1,15 @@
+## RS-940 - The Dragonborn
+
+- **Dragonborn modelled in Blender:** both the folk of a dragonborn town and your own dragonborn. The head is built after the King Black Dragon: a long snout over a closed jaw with teeth showing at the lip, heavy brow ridges, cheek ridges, nostrils and a row of plates over the skull.
+- **Dragon eyes:** amber eyes with a slit pupil and heavy lids. Townsfolk have gold, orange, yellow or red-orange eyes.
+- **Real scales:** the skin uses the same scale texture as the game's dragons, in your chosen colour.
+- **Three crests:** the creator's Crest choice picks swept-back horns, a frill of spines with skin between them, or spikes along the brow. Each is its own model. A helm hides it.
+- **A new tail:** a thick scaled tail with a row of spines down its back. Under a cape, the old tail still tucks down the back.
+- **Claws:** clawed hands, and three-toed clawed feet when barefoot.
+- **War-tunic:** a sleeveless tunic with a baldric across it, leather pauldrons and studded bracers, with bare scaled arms. Townsfolk wear it in six colours. Guards and tradesfolk keep their own clothes.
+- **Tunic choice at the barber:** "War-tunic" can be worn or put away. Every race now has its own clothes.
+- **Shared bodies:** dragonborn use the human's legs, fists and boots, so the download grows by about 0.8 MB.
+
 ## RS-939 - The Gnomes
 
 - **Gnomes modelled in Blender:** both the folk of a gnome town and your own gnome. They have a round face under bushy brows and small pointed ears.
