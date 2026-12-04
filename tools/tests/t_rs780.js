@@ -7,7 +7,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
     /* barefoot out of boots, and in them */
     const look = ()=>rsPlayerLook().o; for (const sl of ['head','chest','legs','arms','feet']) G.gear[sl] = newItem(); out.bare = { feet:look().feet, hair:look().footHair, boots:look().boots };
     G.gear.feet = rsMakeArmour('metal', 1, 'feet'); out.booted = { feet:look().feet, hair:look().footHair, boots:look().boots, used:!!G.gear.feet.used };
-    m3dInstance({}, rsPlayerLook()); { let sc = 0; M3D.sculpt.forEach((v, k)=>{ if (/^hobbit[LR]\|/.test(k)) sc++; }); let hairV = 0; (M3D.hobHair || new Map()).forEach(g=>{ hairV = g.attributes.position.count; }); const tipX = kind=>{ let g = null; M3D.sculpt.forEach((v, k)=>{ if (k.startsWith(kind + '|')) g = v; }); const P = g.attributes.position; let z = -9, x = 0; for (let i=0;i<P.count;i++) if (P.getZ(i) > z){ z = P.getZ(i); x = P.getX(i); } return x; }; out.bigToe = { atPlus:tipX('hobbitL'), atMinus:tipX('hobbitR') }; out.parts = { foot:sc, hair:(M3D.hobHair || new Map()).size, verts:hairV }; }
+    /* RS-938: the halfling's own feet, modelled in Blender with tufts of hair, on its figure (HFL) */ { const o = rsPlayerLook().o, e = m3dInstance({}, rsPlayerLook()); let n = 0; e.holder.traverse(m=>{ if (m.isMesh) n++; }); out.parts = { hfl:o.hfl, own:'foot' in HFL_PARTS, meshes:n, bare:o.feet }; }
     /* other races keep their boots */
     { const k = G.player.race; G.player.race = 'Human'; out.human = { feet:look().feet, boots:!!look().boots }; G.player.race = k; }
     /* each size of town */
@@ -23,8 +23,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
   console.log('rs780', JSON.stringify(r));
   A(r.bare.feet==='bare' && r.bare.hair && !r.bare.boots, 'bare hairy feet out of boots: ' + JSON.stringify(r.bare));
   A(r.booted.feet==='bare' && r.booted.hair && !r.booted.boots, 'and in boots: ' + JSON.stringify(r.booted));
-  A(r.parts.foot===2 && r.parts.hair===2 && r.parts.verts > 8000, 'two sculpted feet with real hair: ' + JSON.stringify(r.parts));
-  A(r.bigToe.atPlus < 0 && r.bigToe.atMinus > 0, 'the big toe on the inside of each foot: ' + JSON.stringify(r.bigToe));
+  A(r.parts.hfl===1 && r.parts.own && r.parts.meshes > 0 && r.parts.bare==='bare', 'the halfling figure stands on its own hairy feet (RS-938): ' + JSON.stringify(r.parts));
   A(r.human.boots, 'other races keep their boots: ' + JSON.stringify(r.human));
   for (const k of [0, 1, 2]){ const t = r.towns[k]; A(t.race==='halfling', 'tier ' + k + ' is a shire'); A(t.gateD > 8, 'tier ' + k + ' boatyard away from the gate: ' + t.gateD); A(t.port || t.pond && t.water && t.pondD < 4.5, 'tier ' + k + ' on the pond: ' + JSON.stringify(t)); A(t.walk && t.lane > 0.4, 'tier ' + k + ' reached by a lane: ' + JSON.stringify(t)); A(!t.blocked.length, 'tier ' + k + ' every door reached: ' + t.blocked); }
   A(r.other.race!=='halfling' && !r.other.pond, 'other towns have no pond: ' + JSON.stringify(r.other));

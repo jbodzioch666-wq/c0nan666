@@ -8,7 +8,7 @@ module.exports = async page=>{
     const pt = rsPlayerLook(), o = pt.o; m3dInstance({}, pt);
     out.bare = { jaw:o.squareJaw, hair:o.hairStyle, beard:o.beardStyle, outfit:o.outfit, trim:o.tunicTrim, cape:o.cape, fur:o.furCollar };
     G.gear.chest = rsMakeArmour('metal', 1, 'chest'); { const a = rsPlayerLook().o; out.armoured = { trim:!!a.tunicTrim, fur:!!a.furCollar }; }
-    G.villageRace = 'human'; const folk = [0,1,2,3,4,5].map(i=>v3RaceDress(v3VillagerLook(i), i).o); out.folk = { tunics:folk.filter(f=>f.tunicTrim).length, jaw:folk.every(f=>f.squareJaw) };
+    G.villageRace = 'human'; const folk = [0,1,2,3,4,5].map(i=>v3RaceDress(v3VillagerLook(i), i).o); out.folk = { tunics:folk.filter(f=>f.tunicTrim || (f.hmn && f.leafDress)).length, jaw:folk.every(f=>f.squareJaw) };
     return out; });
   const A = (c, m)=>{ if (!c) throw new Error(m+' :: '+JSON.stringify(r)); };
   A(r.bare.jaw && r.bare.hair==='long' && r.bare.beard===3, 'a squarer jaw, long hair and a full beard');

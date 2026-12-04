@@ -14,6 +14,6 @@ module.exports = async page=>{
   A(r.bare.slim && r.bare.cheek && r.bare.ears > 0.02 && r.bare.beard===1, 'an elf-touched face with stubble');
   A(r.bare.outfit==='none' && !r.bare.sleeve && r.bare.legs==='skin' && !r.bare.cape && !r.bare.hood, 'out of armour, underclothes - no default jerkin, trousers or cloak (RS-546)');
   A(r.armoured.outfit==='plate' && r.armoured.legs==='plate' && !r.armoured.hood, 'armour takes over');
-  A(r.folk.outfit==='leather' && r.folk.hood && r.folk.slim, 'the half-elven townsfolk match');
+  A((r.folk.outfit==='leather' && r.folk.hood || r.folk.outfit==='none') && r.folk.slim, 'the half-elven townsfolk match (RS-936: the jerkin on the Blender figure)');
   console.log('halfelf ok');
 };

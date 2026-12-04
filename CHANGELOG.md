@@ -1,3 +1,13 @@
+## RS-939 - The Gnomes
+
+- **Gnomes modelled in Blender:** both the folk of a gnome town and your own gnome. They have a round face under bushy brows and small pointed ears.
+- **A nose for every gnome:** the creator's nose choice shapes the new face: a button nose, a big round one, or a long one.
+- **The tall pointed hat:** felt, with a rolled brim and the tip bent back, in each gnome's own colour. A helm takes its place. Your own gnome wears a red one with the tunic.
+- **Belted tunic:** knee-length and belted over a round belly, with full sleeves, breeches and boots. Gnome townsfolk lose the work apron they all used to wear. Guards and tradesfolk keep their own clothes.
+- **Long beards:** gnome beards hang long under the new face.
+- **Tunic choice at the barber:** "Belted tunic" can be worn or put away, and the hat goes with it.
+- **Shared bodies:** gnomes use the halfling's breeches and the human's hands and boots, so the download only grows by about 0.6 MB.
+
 ## RS-938 - The Halflings
 
 - **Halflings modelled in Blender:** both the folk of a halfling town and your own halfling. They have a round face with full cheeks, a button nose, big eyes and small pointed ears, after the hobbits of the old cartoons.
