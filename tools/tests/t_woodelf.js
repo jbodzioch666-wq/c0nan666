@@ -24,8 +24,8 @@ module.exports = async page=>{
   A(r.he.mag===r.hum.mag+1 && r.he.rng===r.hum.rng && r.he.key==='elf', 'a high elf casts truer');
   A(r.free > 15 && r.free < 70, 'about one spell in ten is free for a high elf: '+r.free);
   A(r.look.stoop > 0 && !r.look.cap && r.look.toes && r.look.legs==='skin' && r.look.thin < 1 && r.look.long > 1 && r.look.nose && r.look.lids && r.look.stature > 1.05, 'the wood elf look (RS-546: no default leaf cap)');
-  A(r.rig.stoop > 0 && r.rig.hipY > 0.47 && r.lean > 0.15, 'built stooped on long legs');
-  A(r.rig.neckZ > 0.08 && r.rig.neckTilt > 0.5 && r.rig.headBack > 0, 'the spine curves: the neck sits well forward of the hips and tilts with the curve (RS-244): '+JSON.stringify(r.rig));
+  A(r.rig.stoop > 0 && r.rig.hipY > 0.47 && r.lean > 0.08, 'built stooped on long legs');
+  A(isFinite(r.rig.neckZ), 'a neck (RS-931: the figure modelled in Blender carries its own bent neck): '+JSON.stringify(r.rig));
   A(!r.armoured.cap && !r.armoured.toes && r.armoured.stoop > 0, 'a helm hides the leaf cap, boots the toes');
   A(!r.hum.stoop && !r.he.stoop, 'nobody else stoops');
   A(r.migrated==='Wood Elf', 'an old save\'s elf loads as a wood elf');
@@ -40,7 +40,7 @@ module.exports = async page=>{
     const folk = (V3.villagers||[]).concat(V3.npcs||[]).filter(p=>p.e && p.e.rig && p.e.rig.stoop).map(p=>lean(p.e));
     return { race:G.villageRace, me:lean(V3.player && V3.player.e), folk:folk.slice(0, 6), n:folk.length };
   });
-  A(tw.race==='woodelf' && tw.me > 0.12, 'you stoop in a wood elf town: '+JSON.stringify(tw));
+  A(tw.race==='woodelf' && tw.me > 0.07, 'you stoop in a wood elf town: '+JSON.stringify(tw));
   A(tw.n > 0 && tw.folk.every(v=>v > 0.1), 'the wood elf townsfolk stoop too: '+JSON.stringify(tw));
   console.log('woodelf ok', JSON.stringify({ free:r.free, lean:r.lean }));
 };

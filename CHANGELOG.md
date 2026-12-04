@@ -1,3 +1,10 @@
+## RS-931 - Your Wood Elf
+
+- **Your wood elf is the one modelled in Blender.** If you play a wood elf, you now have the same head, hands, arms, legs and feet as the townsfolk. Wherever nothing covers you, that figure shows.
+- **All your gear still shows.** Helms, hats, armour, robes, gloves, boots and capes go over it. Helms and hats were refitted to the longer head.
+- **Your leaf tunic and cap.** With no body armour you wear the leaf tunic, and with no helm the leaf cap. They are only for looks. If you'd rather not, the barber can put them away (Leaf clothes), and you are back in your underclothes.
+- **Your choices still work.** Skin, hair styles and colours, beards, eyes, ears, scars, war paint and the body and face sliders all carry over. Long hair is the modelled locks. Women have a softer face.
+
 ## RS-930 - The Wood Elves
 
 - **New wood elves.** The people of a wood elf town now wear the figure modelled in Blender: heavy-lidded green eyes, a long nose, long ears and long bare toes.

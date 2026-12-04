@@ -1,5 +1,5 @@
 // RS-930: the wood elf modelled in Blender, worn by the townsfolk of a wood elf town: built whole on the same joints, lit by its own
-// colours, standing on the ground, with green eyes that show; a robed one keeps the robe, the player's own figure is as it was
+// colours, standing on the ground, with green eyes that show; a robed one keeps the robe
 module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const r = await page.evaluate(()=>{ const T = THREE, out = {};
     const mk = (o, k)=>{ G.villageRace = 'woodelf'; const pt = v3RaceDress(HUM(Object.assign({ outfit:'rags', cloth:'#6a4a2a' }, o)), k); G.villageRace = null; const e = m3dInstance({}, pt); return { pt, e }; };
@@ -18,5 +18,5 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
   for (const k of ['plain', 'bow', 'fem', 'robe', 'warden']){ const q = r[k]; A(q.welf && !q.nan && q.joints===4, k + ': built on the joints'); A(q.lo > -0.06 && q.lo < 0.02, k + ': stands on the ground'); A(q.hi > 1 && q.hi < 1.3, k + ': as tall as it should be'); A(q.tris > 40000 && q.tris < 220000, k + ': triangles'); }
   A(r.bow.quiver && r.bow.bowParts && !r.plain.quiver, 'one carries a longbow that can be drawn, and a quiver');
   A(r.robe.outfit==='robe', 'a robe stays a robe'); A(!r.warden.helm && r.warden.weapon==='spear', 'a warden keeps the spear, under the leaf cap');
-  A(r.iris.n > 50 && r.iris.vol > 0, 'green irises, facing out'); A(!r.me, 'the player is as they were'); A(!errs.length, errs.join(' | '));
+  A(r.iris.n > 50 && r.iris.vol > 0, 'green irises, facing out'); A(!r.me, 'the player is not one of the townsfolk (RS-931 has their own)'); A(!errs.length, errs.join(' | '));
   console.log('rs930 ok', JSON.stringify(r)); };
