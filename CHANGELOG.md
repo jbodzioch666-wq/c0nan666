@@ -1,3 +1,10 @@
+## RS-936 - The Half-Elves
+
+- **Half-elves modelled in Blender:** both the folk of a half-elf town and your own half-elf. The face is halfway between human and elf: a human's jaw, an elf's cheekbones and almond eyes, and shorter pointed ears.
+- **A ranger's jerkin:** stitched leather, laced at the chest and slit at the sides, worn over linen sleeves, with a hood down on the shoulders in each person's own colour. Guards and tradesfolk keep their own clothes.
+- **Jerkin choice at the barber:** "Jerkin and hood" can be worn or put away.
+- **Shared with humans:** half-elves use the human's sleeves, legs, hands and boots, so the download only grows by about 0.5 MB.
+
 ## RS-935 - The High Elves
 
 - **High elves modelled in Blender:** both the folk of a high elf town and your own high elf. They have a fine, narrow face with almond eyes, long swept-back ears, and a silver circlet with a pale blue stone.
