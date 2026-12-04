@@ -269,6 +269,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs938` | the halfling modelled in Blender: the player's in every look, hair style and armour, and a halfling town's; bare hairy feet; the waistcoat and breeches worn or put away |
 | `rs939` | the gnome modelled in Blender: the player's in every look, nose, beard and armour, and a gnome town's; one tall hat, plain feet; the belted tunic worn or put away |
 | `rs940` | the dragonborn modelled in Blender after the King Black Dragon: the player's in every look and armour, and a dragon town's; scaled skin, the Blender tail, each crest (back horns, frill, brow spikes) its own piece; the war-tunic worn or put away |
+| `rs941` | the dragonborn wears the old sculpted drake head on the RS-940 body: the long snout out in front for the player, with a helm and in a dragon town; each crest choice changes it |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |

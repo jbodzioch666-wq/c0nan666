@@ -1,3 +1,10 @@
+## RS-941 - The Drake Head Returns
+
+- **The original dragonborn head is back:** the RS-940 head came out short and rounded, with its eyes lost under the brow. Dragonborn wear the old sculpted drake head again, with its long snout, open jaw full of teeth and big slit eyes.
+- **New body kept:** the scaled war-tunic body, tail, claws and barber choice from RS-940 stay, with the old head on top.
+- **Crests as before:** the Crest choice gives the old back horns, frill or brow spikes again, and helms sit on the head where they used to.
+- **Smaller download:** the unused new head pieces are gone, so the game is about 0.5 MB smaller than RS-940.
+
 ## RS-940 - The Dragonborn
 
 - **Dragonborn modelled in Blender:** both the folk of a dragonborn town and your own dragonborn. The head is built after the King Black Dragon: a long snout over a closed jaw with teeth showing at the lip, heavy brow ridges, cheek ridges, nostrils and a row of plates over the skull.
