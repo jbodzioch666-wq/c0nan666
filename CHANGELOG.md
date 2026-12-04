@@ -1,3 +1,11 @@
+## RS-937 - The Half-Orcs
+
+- **Half-orcs modelled in Blender:** both townsfolk and your own half-orc. They have a low brow under a heavy ridge, a broad flat nose, an underbite, small deep-set eyes and ears that point outward.
+- **Real tusks:** they rise from the lower jaw past the lip. The creator's tusk choice shows on the new face: small, big, or one broken.
+- **Hide and fur:** a laced hide vest with a fur collar and a strap across the chest, a ragged hide kilt, and bare arms in studded leather bracers. Guards and tradesfolk keep their own clothes.
+- **Hide and fur choice at the barber:** worn or put away.
+- **Shared with humans:** half-orcs use the human's legs, hands and boots, so the download only grows by about 0.6 MB.
+
 ## RS-936 - The Half-Elves
 
 - **Half-elves modelled in Blender:** both the folk of a half-elf town and your own half-elf. The face is halfway between human and elf: a human's jaw, an elf's cheekbones and almond eyes, and shorter pointed ears.
