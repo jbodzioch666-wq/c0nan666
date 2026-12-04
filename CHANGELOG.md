@@ -1,3 +1,8 @@
+## RS-944 - Mail for Long Necks
+
+- **Mail neck guard:** a dragonborn's neck is longer than a person's, so a great helm left a band of bare neck above the armour. A chain-mail guard now hangs from the helm down to the shoulders.
+- **Checked:** every armour type, robe, cape and hood on the dragonborn, close up from the front, side and back. The neck was the only gap left. Robes, capes and body armour already fit around the tail, and gloves and boots cover the claws.
+
 ## RS-943 - Helmets for Dragons
 
 - **Great helms fit the snout:** a dragonborn's snout is no longer squashed inside a great helm. A metal guard, shaped to the snout, comes out through the visor and covers the snout and jaw.
