@@ -6,7 +6,7 @@ const path = require('path'), SHOTS = path.join(__dirname, 'shots');
 module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 300)));
   const A = (c, msg, r)=>{ if (!c) throw new Error('assert: ' + msg + ' ' + JSON.stringify(r || {})); };
   const r = await page.evaluate(()=>{ const T = THREE, out = { k:{} }, tris = root=>{ let n = 0; root.traverse(o=>{ if (o.isMesh && o.geometry){ const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count)/3*(o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); };
-    const want = { 'ancient dragon':'drake', 'blue dragon wyrmling':'drake', 'white dragon':'drake', 'king black dragon':'drake', 'greater forest wyrm':'drake', 'wyvern':'wyvern', 'forest wyrm':'wyvern', 'great wyrm':'wyrm', 'hydra':'hydra', 'plesiosaurus':'plesio', 'dragon turtle':'turtle' };   /* (RS-879: the last three remade too) */
+    const want = { 'ancient dragon':'drake', 'blue dragon wyrmling':'drake', 'white dragon':'drake', 'king black dragon':'kbd', 'greater forest wyrm':'drake', 'wyvern':'wyvern', 'forest wyrm':'wyvern', 'great wyrm':'wyrm', 'hydra':'hydra', 'plesiosaurus':'plesio', 'dragon turtle':'turtle' };   /* (RS-879: the last three remade too) */
     for (const nm in want){ const pt = m3dPortrait({ nm }); if (!pt){ out.k[nm] = { none:1 }; continue; } const e = m3dInstance({ nm }, pt), R = e.rig, k = out.k[nm] = { drk:R.drk||null, want:want[nm] };
       if (!R.drk) continue;
       k.necks = R.necks.length; k.tail = R.tailJ.length; k.legs = R.legs.length; k.wings = (R.wings||[]).length; k.skinned = 0; e.root.traverse(o=>{ if (o.isSkinnedMesh) k.skinned++; });

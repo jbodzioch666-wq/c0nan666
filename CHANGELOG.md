@@ -1,3 +1,12 @@
+## RS-929 - The King Black Dragon
+
+- **A new King Black Dragon.** He was modelled in Blender and brought into the game in jointed pieces. He replaces the old one, which was the ordinary dragon with two more heads.
+- **Three different heads.** The left has red eyes, the middle gold and the right green. The middle head stands above the others and wears a crown of extra horns and a horn on its nose.
+- **More of him.** He has plated throats and belly, red spines from neck to tail, clawed feet, a three-pronged tail and bigger wings with dark red skin.
+- **He moves.** His necks sway, all three mouths bite with teeth and tongues showing, his wings beat, and he walks and falls as before.
+- **Lighter to draw.** He has fewer than half the points the old one had, and builds in under a tenth of a second.
+- **Dragon wings mended.** Every dragon's wing had a thin slit beside its last finger. It is closed.
+
 ## RS-928 - The Yard Comes Alive
 
 - **The yard comes alive:** the animals on your plot wander now instead of standing posed. Each walks a few steps at its own pace, turns to where it's going, then stops to graze, peck or look about. Hens bustle, sheep amble and cows take their time.
