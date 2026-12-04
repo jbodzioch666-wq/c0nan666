@@ -1,3 +1,12 @@
+## RS-934 - The Humans
+
+- **Humans modelled in Blender:** the folk of a human town and your own human now use a new figure, like the wood elves, dwarves and tieflings. It has a long, strong-jawed face after Bakshi's men of Rohan and Gondor, plain hands and feet, and leather boots.
+- **A wool tunic:** belted, slit at the sides, laced at the throat, with an embroidered hem and cuffs, in many colours across a town. It shows wherever no armour is worn. Guards and tradesfolk keep their own clothes.
+- **Tunic choice at the barber:** "Tunic" can be worn or put away, like the other races' clothes.
+- **Human beards:** they use the dwarf's locks and plaits, cut to chest length instead of belt length.
+- **Fix: floating ponytails and topknots.** On every race, a ponytail or topknot drew a second copy of the hair floating above the head. It now stays on the head, and short styles get their soft edge back.
+- **Smaller download:** the Blender models are now stored compressed, so the game file shrank by about 1 MB.
+
 ## RS-933 - The Tieflings
 
 - **New tieflings, modelled in Blender:** a sharp face with a hooked nose, slanted brows, long pointed ears and eyes that glow in the colour you choose. Both the folk of a tiefling town and your own tiefling wear the new figure.

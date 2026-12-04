@@ -262,6 +262,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs931` | the player's own wood elf in the Blender figure: bare, leaf clothes, every gear family, hair, beards, scars, paint, sliders; the leaf-clothes choice; old looks load |
 | `rs932` | the dwarf modelled in Blender: the player's in every look and armour, and a dwarf town's; dwarf clothes, hood up or down or put away |
 | `rs933` | the tiefling modelled in Blender: the player's in every look, horn and armour, and a tiefling town's; the coat worn or put away |
+| `rs934` | the human modelled in Blender: the player's in every look, hair style and armour, and a human town's; the tunic worn or put away; a ponytail's soft fringe stays on the head |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |
