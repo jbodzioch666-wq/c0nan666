@@ -1,3 +1,12 @@
+## RS-938 - The Halflings
+
+- **Halflings modelled in Blender:** both the folk of a halfling town and your own halfling. They have a round face with full cheeks, a button nose, big eyes and small pointed ears, after the hobbits of the old cartoons.
+- **Shirt, waistcoat and breeches:** a linen shirt with a collar and sleeves rolled to the elbow, over a round belly. A buttoned waistcoat in each halfling's own colour, and knee breeches buttoned at the knee over bare shins. Guards and tradesfolk keep their own clothes.
+- **Big bare feet:** large, with tufts of hair the colour of the halfling's own hair. Halflings stay barefoot whatever boots they wear for the bonuses.
+- **Shorter legs:** halflings now stand on shorter legs for their size, so they no longer look like shrunken humans.
+- **Waistcoat choice at the barber:** "Waistcoat and breeches" can be worn or put away.
+- **Shared with humans:** the hands are the human's.
+
 ## RS-937 - The Half-Orcs
 
 - **Half-orcs modelled in Blender:** both townsfolk and your own half-orc. They have a low brow under a heavy ridge, a broad flat nose, an underbite, small deep-set eyes and ears that point outward.

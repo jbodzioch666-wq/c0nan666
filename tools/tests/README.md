@@ -266,6 +266,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs935` | the high elf modelled in Blender: the player's in every look, hair style and armour, and a high elf town's; the robe worn or put away |
 | `rs936` | the half-elf modelled in Blender: the player's in every look, hair style and armour, and a half-elf town's; the jerkin and hood worn or put away |
 | `rs937` | the half-orc modelled in Blender: the player's in every look, tusk, hair style and armour, and a half-orc town's; the hide and fur worn or put away |
+| `rs938` | the halfling modelled in Blender: the player's in every look, hair style and armour, and a halfling town's; bare hairy feet; the waistcoat and breeches worn or put away |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |
