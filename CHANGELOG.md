@@ -1,3 +1,12 @@
+## RS-933 - The Tieflings
+
+- **New tieflings, modelled in Blender:** a sharp face with a hooked nose, slanted brows, long pointed ears and eyes that glow in the colour you choose. Both the folk of a tiefling town and your own tiefling wear the new figure.
+- **All four kinds of horns are remade**, ringed like a real goat's or ram's: short, curled, long swept and ram. They are put away under a helm.
+- **Claws and a barbed tail:** black claws on hands and feet, and a tail that narrows to an arrowhead.
+- **The tiefling coat:** a long open coat with gold trim, a pointed shoulder cape, a tall collar, wide cuffs, a dagger and folded boots. It shows wherever your tiefling wears no armour; the barber can put it away. Townsfolk each have their own colours.
+- **Women have their own face**, and beards use the new locks and plaits from the dwarves.
+- **All your choices still work:** skin, hair, eyes, scars, war paint and the face and body sliders. Old saves load with the coat on.
+
 ## RS-932 - The Dwarves
 
 - **New dwarves, modelled in Blender:** a big round nose, bushy brows, deep-set eyes and a hood with a fur edge, after the dwarves of Rankin/Bass's *The Hobbit*. Both the folk of a dwarf town and your own dwarf wear the new figure.
