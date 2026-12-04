@@ -1,3 +1,10 @@
+## RS-935 - The High Elves
+
+- **High elves modelled in Blender:** both the folk of a high elf town and your own high elf. They have a fine, narrow face with almond eyes, long swept-back ears, and a silver circlet with a pale blue stone.
+- **An elven robe:** it reaches mid-calf, opens below a jewelled sash and is edged in gold. Over it go a shoulder cape cut in leaf points, with a tall collar, and wide bell sleeves. Each townsperson wears their own colours. Guards and tradesfolk keep their own clothes.
+- **Robe choice at the barber:** "Elven robe" can be worn or put away.
+- **Shared with humans:** high elves use the human's arms, legs, hands and boots, so the download only grows by about 0.6 MB.
+
 ## RS-934 - The Humans
 
 - **Humans modelled in Blender:** the folk of a human town and your own human now use a new figure, like the wood elves, dwarves and tieflings. It has a long, strong-jawed face after Bakshi's men of Rohan and Gondor, plain hands and feet, and leather boots.
