@@ -1,3 +1,12 @@
+## RS-932 - The Dwarves
+
+- **New dwarves, modelled in Blender:** a big round nose, bushy brows, deep-set eyes and a hood with a fur edge, after the dwarves of Rankin/Bass's *The Hobbit*. Both the folk of a dwarf town and your own dwarf wear the new figure.
+- **Dwarf clothes:** a fur-hemmed wool tunic with gold trim, a studded belt with a great buckle, bracers and fur-topped boots. They show wherever your dwarf wears no armour. Townsfolk each have their own cloth and hood colours.
+- **Your choice of hood:** the barber has a new *Dwarf clothes* setting: hood down, hood up, or put away.
+- **Every beard is new:** all thirteen styles are made of real locks and three-strand plaits, with gold rings on the braided ones. Beards hang over your chest plate, and out from under a great helm.
+- **Dwarf women have their own face**, round and soft, with fine brows.
+- **All your choices still work:** skin, hair, eyes, scars, war paint and the face and body sliders. Old saves load with the hood down.
+
 ## RS-931 - Your Wood Elf
 
 - **Your wood elf is the one modelled in Blender.** If you play a wood elf, you now have the same head, hands, arms, legs and feet as the townsfolk. Wherever nothing covers you, that figure shows.

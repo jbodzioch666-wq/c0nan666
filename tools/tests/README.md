@@ -260,6 +260,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs929` | The King Black Dragon from Blender: pieces decode whole, three heads with their own eyes, necks, tail, jaws and wings move, the middle head highest and the one that breathes |
 | `rs930` | The wood elf from Blender: townsfolk built whole on their joints, standing on the ground, green irises facing out; one with a longbow that draws and a quiver; a robe stays a robe, a warden keeps the spear; the player's figure is unchanged |
 | `rs931` | the player's own wood elf in the Blender figure: bare, leaf clothes, every gear family, hair, beards, scars, paint, sliders; the leaf-clothes choice; old looks load |
+| `rs932` | the dwarf modelled in Blender: the player's in every look and armour, and a dwarf town's; dwarf clothes, hood up or down or put away |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |

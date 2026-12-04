@@ -9,7 +9,7 @@ module.exports = async page=>{
     mk('Human'); const hu = build();
     mk('Dwarf'); const dw = build(); out.dw = { beard:dw.o.greatBeard, nose:dw.o.bigNose, brow:dw.o.heavyBrow, buckle:dw.o.buckle, broad:dw.o.broad, head:dw.o.headScale, hipY:dw.hipY, shX:dw.shX }; out.hu = { hipY:hu.hipY, shX:hu.shX };
     // RS-247: a full beard and the long braid are different beards
-    const beardSig = st=>{ G.player.look = Object.assign({}, lookOf(G.player), { beard:st }); const pt = rsPlayerLook(), e = m3dInstance({}, pt); let n = 0, rings = 0; e.rig.head.traverse(x=>{ if (x.isMesh){ n++; if (x.geometry && x.geometry.type==='TorusGeometry') rings++; } }); return [n, rings]; };
+    const beardSig = st=>{ G.player.look = Object.assign({}, lookOf(G.player), { beard:st }); const pt = rsPlayerLook(), e = m3dInstance({}, pt); let n = 0, rings = 0; e.root.updateMatrixWorld(true); const b = new THREE.Box3(); e.rig.head.traverse(x=>{ if (x.isMesh){ n++; b.expandByObject(x); } if (x.name==='beardRing') rings++; }); return [n + '/' + (b.max.x - b.min.x).toFixed(3) + '/' + b.min.y.toFixed(3), rings]; };   /* (RS-932: the rings are named, the shapes told apart by their parts and size) */
     out.full = beardSig(3); out.braid = beardSig(4);
     // RS-248: more braided styles - twin braids, three braids, a braided moustache, a forked beard - each its own shape
     out.styles = LOOK_BEARD.length; out.sigs = [3,4,5,6,7,8,9,10,11,12,13].map(st=>beardSig(st).join(':'));
