@@ -1,4 +1,4 @@
-// RS-941: the dragonborn wears the old sculpted drake head (RS-292) on the RS-940 body: a long snout well out in front of the neck,
+// RS-941 (head remade in RS-942): the dragonborn's head on the RS-940 body: a long snout well out in front of the neck,
 // slit eyes, the creator's crest on it; a helm sits on it where it sat on the drake head; townsfolk the same
 module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const r = await page.evaluate(()=>{ const T = THREE, out = {};
@@ -14,5 +14,5 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
     return out; });
   const A = (c, m)=>{ if (!c) throw new Error(m + ' :: ' + JSON.stringify(r)); };
   A(r.player.dbn && r.player.leaf && r.player.fwd > 0.13, 'the player is on the new body, in the war-tunic, with the long drake snout');
-  A(new Set(r.crest).size > 1, 'each crest choice changes the head'); A(r.helm.fwd > 0.1, 'a helm goes on and the snout still shows');
+  A(new Set(r.crest).size > 1, 'each crest choice changes the head'); A(r.helm.fwd > 0.05, 'a helm goes on over the head (RS-942: a closed helm tucks the snout in)');
   A(r.town.every(f=>f > 0.13), 'townsfolk have the drake snout too'); A(!errs.length, errs.join(' | ')); console.log('rs941 ok', JSON.stringify(r)); };

@@ -1,3 +1,11 @@
+## RS-942 - Dragonborn, Remade
+
+- **A new dragonborn head:** modelled in Blender after painted dragonborn. It has a long wedge-shaped snout with a hard jawline and a mouth line that curves up at the back, heavy brow plates over narrow eyes, and large plates over the skull and down the snout. A fan of spines sweeps back from each cheek, with barbels under the chin.
+- **Glowing eyes:** dragonborn eyes now glow in the colour you pick in the creator: amber, green, gold and so on.
+- **New crests:** long ridged horns swept back, a crown of spines, or spikes along the brow with short curved horns. A helm hides the crest, and a closed helm tucks the snout in.
+- **Armoured coat:** the war-tunic becomes a leather coat. It has a high standing collar with a gold rim, a wrap front with gold stitching and a chest strap with a buckle across the baldric. Each shoulder gets three stepped plates with gold rims, the same for townsfolk and for you.
+- **Why:** RS-940's head came out short and rounded. RS-941 brought the old drake head back for now, and this release replaces it with a model drawn from proper dragonborn art.
+
 ## RS-941 - The Drake Head Returns
 
 - **The original dragonborn head is back:** the RS-940 head came out short and rounded, with its eyes lost under the brow. Dragonborn wear the old sculpted drake head again, with its long snout, open jaw full of teeth and big slit eyes.
