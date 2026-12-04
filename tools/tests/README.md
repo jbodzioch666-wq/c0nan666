@@ -258,6 +258,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs927` | Ships' art pass: sailcloth texture, no sail shadow speckle, rudders, wales, anchors, mast tops, ratlines, planked castle tops; still few draws baked; shots rs927-a..e |
 | `rs928` | Plot animals wander their own ground (hens, fold, pasture), turn and graze, avoid the pens and each other, drawn where they are under the frozen landmarks; yard over five simulated minutes |
 | `rs929` | The King Black Dragon from Blender: pieces decode whole, three heads with their own eyes, necks, tail, jaws and wings move, the middle head highest and the one that breathes |
+| `rs930` | The wood elf from Blender: townsfolk built whole on their joints, standing on the ground, green irises facing out; one with a longbow that draws and a quiver; a robe stays a robe, a warden keeps the spear; the player's figure is unchanged |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |

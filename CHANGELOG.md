@@ -1,3 +1,14 @@
+## RS-930 - The Wood Elves
+
+- **New wood elves.** The people of a wood elf town now wear the figure modelled in Blender: heavy-lidded green eyes, a long nose, long ears and long bare toes.
+- **Leaf by leaf.** The cap is made of overlapping leaves with a sprig, berries and a feather. The tunic has a leaf mantle, leaf sleeves and a two-layer leaf skirt, with a belt, pouch, knife and bracer.
+- **Real locks of hair.** The blond hair hangs in over 300 separate locks, past the shoulders.
+- **Archers.** Some of the townsfolk carry a longbow with white bindings and a quiver of arrows on the back.
+- **Wardens.** Wood elf town guards drop the kettle hat for the leaf cap and a green cloak. They keep their spears.
+- **They vary.** Skin, hair and tunic differ a little from one to the next, and women have a slimmer figure. Robed elves keep their robes, with the new head.
+- **Your own wood elf is unchanged,** since it's built around the gear you find.
+- **Lighter to draw.** The new figure uses about a third fewer triangles than the old one.
+
 ## RS-929 - The King Black Dragon
 
 - **A new King Black Dragon.** He was modelled in Blender and brought into the game in jointed pieces. He replaces the old one, which was the ordinary dragon with two more heads.
