@@ -1,3 +1,11 @@
+## RS-943 - Helmets for Dragons
+
+- **Great helms fit the snout:** a dragonborn's snout is no longer squashed inside a great helm. A metal guard, shaped to the snout, comes out through the visor and covers the snout and jaw.
+- **Masks become muzzle guards:** a mask now covers the top of the snout in metal. Before, it was hidden inside the head.
+- **Helmets sit on the skull:** every helmet sits a little larger and further back to fit the dragon skull. Cheek guards no longer cut across the eyes, and nothing floats or sinks into the head.
+- **Crowns show:** a crown now rests on top of the skull. Before, it was buried inside the head.
+- **Townsfolk too:** dragonborn guards and townsfolk wear their helmets the same way.
+
 ## RS-942 - Dragonborn, Remade
 
 - **A new dragonborn head:** modelled in Blender after painted dragonborn. It has a long wedge-shaped snout with a hard jawline and a mouth line that curves up at the back, heavy brow plates over narrow eyes, and large plates over the skull and down the snout. A fan of spines sweeps back from each cheek, with barbels under the chin.

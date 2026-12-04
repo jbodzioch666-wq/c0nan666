@@ -48863,10 +48863,17 @@ const DBN = (()=>{
      cheek spines and chin barbels; the creator's crest (o.hornStyle 4 long ridged horns, 5 a crown of spines, 6 brow spikes and curved horns; crest1-3) unless helmed */
   const head = (h, o, mats, tint)=>{ const helm = o.helm || (o.crown && 'crown') || (o.mask && 'mask') || null, shut = /^(great|cowl|nemes)$/.test(helm || ''), face = o.face || null, hn = o.fem ? 'headF' : 'head';
     const V = x=>Object.assign({}, tint, { v:Object.assign({}, tint.v || {}, x) });
-    put(h, hn, mats, V(Object.assign(face ? { face } : {}, o.iris ? { iris:o.iris } : {}, helm==='great' || helm==='mask' ? { hm:1 } : {})), 1); if (!shut) put(h, 'ears', mats, tint, 1);
+    put(h, hn, mats, V(Object.assign(face ? { face } : {}, o.iris ? { iris:o.iris } : {}, {})), 1); if (!shut) put(h, 'ears', mats, tint, 1); if (helm==='great' || helm==='mask') guard(h, o, mats, helm==='great');
     const cr = o.hornStyle >= 4 && o.hornStyle <= 6 ? o.hornStyle - 3 : 0; if (cr && !helm) put(h, 'crest' + cr, mats, Object.assign({}, tint, { E:o.hornCol || '#d8ccb0' }), 1);
     if (o.scar || o.warPaint){ const fz = faceZ(face, hn), g = new THREE.Group(); m3dFaceDo(g, { scar:o.scar, warPaint:o.warPaint, skin:o.skin }, mats, m3dMat(mats, o.skin || '#4a7a4a', 'scales')); refit(h, g, (x, y)=>[x, y, fz(x, Math.max(0.006, y)) + 0.0014], true); } };
-  const helmAt = h=>h;
+  /* (RS-943) a metal guard over the snout, for a great helm (the whole snout and jaw) or a mask (the top of the snout): the head's own shape pushed out a little */
+  const GUARD = new Map(), guard = (h, o, mats, full)=>{ let g = GUARD.get(full); if (!g){ const t = new THREE.Group(); put(t, 'head', mats, { v:{ skin:'#888888' } }, 1); const sm = t.children[0] && t.children[0].children[0]; if (!sm) return;
+      const s = sm.geometry, P = s.attributes.position, N = s.attributes.normal, I = s.index ? s.index.array : null, n = I ? I.length : P.count, pos = new Float32Array(P.count*3), keep = [], z0 = full ? 0.05 : 0.035;
+      for (let i=0;i<P.count;i++){ pos[i*3] = P.getX(i) + N.getX(i)*0.0045; pos[i*3+1] = P.getY(i) + N.getY(i)*0.0045; pos[i*3+2] = P.getZ(i) + N.getZ(i)*0.0045; }
+      for (let i=0;i<n;i+=3){ const a = I ? I[i] : i, b = I ? I[i+1] : i+1, c = I ? I[i+2] : i+2; const zc = (P.getZ(a) + P.getZ(b) + P.getZ(c))/3, yc = (P.getY(a) + P.getY(b) + P.getY(c))/3; if (zc < z0 || yc < 0.016 + Math.max(0, zc - 0.12)*0.3) continue;   /* (not the barbels under the chin) */ if (!full && (N.getY(a) + N.getY(b) + N.getY(c))/3 < -0.3) continue; keep.push(a, b, c); }
+      g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(keep); g.computeVertexNormals(); GUARD.set(full, g); }
+    const m = new THREE.Mesh(g, m3dMat(mats, o.helmCol || '#8a9098', 'metal')); m.castShadow = m.receiveShadow = true; h.add(m); };
+  const helmAt = (h, k)=>{ const g = new THREE.Group(), c = k==='crown' ? [-0.028, -0.012, 1.1] : [0.004, -0.012, 1.12]; g.position.set(0, c[0], c[1]); g.scale.setScalar(c[2]); h.add(g); return g; };   /* (RS-943: on the dragon's skull, which is bigger than a man's head and set further back) */
   return Object.assign({}, F, { head, helmAt });
 })();
 const DBN_CLOTH = ['#6a2a24','#2a3a5a','#3a4a2a','#5a4a3a','#4a2a4a','#7a5a2a'];
@@ -49250,7 +49257,7 @@ function m3dHumanoid(o){
       head.add(m3dTaper(pts, 0.032, 0.007, m, 16, 12)); const e = pts[pts.length-1]; m3dSphere(head, 0.016, bell, e[0], e[1] - 0.014, e[2]); } }
   /* (RS-294) what's worn on the head sits on the skull it's worn over: a dragonborn's skull is higher and further back than a man's, its eyes and brows
      well forward, so his helmets, hats, crowns and masks are raised, set back and made a size larger */
-  const hg = wP ? FG.helmAt(head, o.helm) : o.head==='drake' || o.head==='kobold' || o.head==='lizard' ? (()=>{ const g = new T.Group(); g.position.set(0, 0.026, -0.022); g.scale.set(1.08, 1.06, 1.1); head.add(g); return g; })() : head;
+  const hg = wP || o.dbn ? FG.helmAt(head, o.helm || (o.crown ? 'crown' : null)) : o.head==='drake' || o.head==='kobold' || o.head==='lizard' ? (()=>{ const g = new T.Group(); g.position.set(0, 0.026, -0.022); g.scale.set(1.08, 1.06, 1.1); head.add(g); return g; })() : head;
   const helm = o.helm, hm = m3dMat(mats, o.helmCol || '#8a8a90', helm==='cowl' || helm==='bandana' || helm==='wizard' ? 'cloth' : 'metal');
   const helmMesh = kind=>{ const m = new T.Mesh(m3dHelmGeo(kind), m3dVC(mats, hm)); m.scale.x = o.headWide||1; m.castShadow = true; hg.add(m); return m; };   /* (RS-281: sculpted helmets) */
   if (helm==='wizard'){ const wm = helmMesh('wizard'); if (o.sageHat) m3dSageHat(hg, mats, wm.geometry, o.sageBand ? { band:o.sageBand, gold:o.sageBand } : undefined);   /* (RS-586: the moon and stars in the trim dye too) */
@@ -56627,7 +56634,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-942';
+const GAME_VERSION = 'rs-943';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{
