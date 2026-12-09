@@ -1,3 +1,10 @@
+## RS-950 - The Tieflings of the Town
+
+- **New tiefling townsfolk:** the tieflings who live in the towns are new figures, painted first and then built in 3D from the paintings, like Orcus and the mind flayer. There are four of them: a man in a long burgundy coat with gold trim, a labourer in a laced leather jerkin over a linen shirt, a woman in a violet coat-dress with heeled boots, and a woman in a laced bodice and a long green skirt with her hair in braids. All have ram's horns, pointed ears and a spade-tipped tail.
+- **Each one their own colours:** every townsperson keeps their own skin (crimson, wine, violet, plum, ember or dusk) and hair colour, painted over the model's shading, so no two streets look the same.
+- **Whole bodies that move:** each is one smooth body with no joins. Long coats and skirts swing with the hips instead of splitting between the legs, long hair and braids hang from the head, and the tail sways on its own as they stand and walk.
+- **Guards and tradesfolk** in armour, aprons and robes keep their working clothes.
+
 ## RS-949 - The Mind Flayer
 
 - **A new horror in the deep dungeons:** the mind flayer, straight off the old Monster Manual page. It is a robed, hooded thing with an octopus head, blank white eyes, four tentacles hanging from its mouth, wide bell sleeves with a meander border, and a skull on a cord at its hip. Level 74, and rare: it turns up on about one floor in twenty at its depth, in plain dungeons, the crystal caves, the haunted halls and the ash-pits.
