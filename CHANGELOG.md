@@ -1,3 +1,10 @@
+## RS-948 - Orcus from the Sheets
+
+- **Orcus remade from his reference sheets:** the demon prince is no longer pieced together from rounded parts. He is a full sculpted model, made from the turnaround sheets by image-to-3D: the bearded goat face with its pointed ears, the curling ram's horns, his heavy belly and chest, the shaggy goat legs, the cloven hooves, the veined bat wings and the scorpion's tail all come from the drawings.
+- **One body that bends:** he is a single skinned body, about 80,000 faces, weighted to his own skeleton in Blender. His shoulders, hips and knees bend smoothly as he walks and strikes, with no joins or seams between his parts.
+- **His eyes burn:** the eyes glow in their slits.
+- **The Wand of Orcus remade too:** the skull-topped wand in his fist is modelled from its own sheet.
+
 ## RS-947 - The Hellmouth
 
 - **A way into Hell:** high in the crater of the volcano the rock is split, and the split goes down for ever. Walk up to the volcano or tap it to stand at the Hellmouth. Its slopes ask only once in a while, not at every step.
