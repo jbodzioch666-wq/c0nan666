@@ -1,3 +1,11 @@
+## RS-951 - The Tiefling's New Face
+
+- **A new head for tieflings:** the tiefling you play, and every tiefling guard and tradesman, has a new head made in 3D from a painting, like the new townsfolk: a strong brow and cheekbones, long pointed ears, glowing eyes and thick ridged ram's horns.
+- **Your look carries over:** skin colour, eye colour, hair, beards, scars, war paint and all the face sliders work on the new head, and old characters load with it. A woman's head has a lighter brow, jaw and nose.
+- **Four horn styles, same names:** short, curled, long swept and ram horns are now four sizes and sweeps of the new ridged horns.
+- **Helmets still fit:** the head was fitted to the old skull's measurements, so hair, crowns and helmets sit as before, and a closed helm still hides the horns and ears.
+- **Still to come:** the hands, feet, tail and coat keep their old shapes for now.
+
 ## RS-950 - The Tieflings of the Town
 
 - **New tiefling townsfolk:** the tieflings who live in the towns are new figures, painted first and then built in 3D from the paintings, like Orcus and the mind flayer. There are four of them: a man in a long burgundy coat with gold trim, a labourer in a laced leather jerkin over a linen shirt, a woman in a violet coat-dress with heeled boots, and a woman in a laced bodice and a long green skirt with her hair in braids. All have ram's horns, pointed ears and a spade-tipped tail.

@@ -279,6 +279,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs948` | Orcus remade by image-to-3D and rigged: one skinned body (`ORC_PARTS.skin`) on seventeen bones at the rig's joints, moved to his own (`ORC_RIG`); turning his head moves his face and not his hooves; eyes and the Wand of Orcus still his |
 | `rs949` | The mind flayer: a rare family of deep plain dungeons (`MON_FAMILIES.illithid`); one skinned image-to-3D body (`MFL` on `skfKit`) bound in the standing pose, tentacles on bones of their own that lash out in a strike; its mind blast hurts, stuns on a failed save and recharges; its tentacles drain prayer and heal it; half of the spells that land slide off its mind |
 | `rs950` | Tiefling townsfolk are four image-to-3D bodies (TFX): one skinned mesh each, painted in the person's skin and hair, a swaying tail, no tearing when they walk |
+| `rs951` | The tiefling's head, ears and horns are the image-to-3D ones: skin colours, face sliders, a woman's head, helms hide the horns, four horn styles |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |
