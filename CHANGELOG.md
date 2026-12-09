@@ -1,3 +1,11 @@
+## RS-954 - The Tiefling Woman, and the Rest of the Body
+
+- **A woman's own head.** Tiefling women had the man's head with a narrowed jaw. They now have a head painted and modelled for them: a finer jaw and nose, fuller lips, arched brows, with their own ears and all four horn styles. It sits on the same skull, so hair, helms and the face sliders work as before.
+- **Her own limbs.** A tiefling woman's bare arms, hands, legs and feet are cut from a woman's body instead of the man's made thinner.
+- **A real bare torso.** With the coat off, tieflings of both sexes now show a modelled chest, back and belly in place of the old smooth barrel, in dark trunks (and a chest wrap for women). It takes your skin colour like the rest.
+- **A new tail.** The tail is a modelled one, thick at the root and tapering to its spade, bent along the same swaying curve as before.
+- **Still rough:** the shoulder joint shows as a step on bare women, and the hems of the trunks and wrap are a little ragged up close.
+
 ## RS-953 - The Tiefling, Head to Toe
 
 - **New arms, hands, legs and feet:** the tiefling you play was a jointed doll below the neck. Its limbs are now made in 3D from paintings, like its head: muscled arms and legs, clawed open hands, proper fists, and clawed feet.

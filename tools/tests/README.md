@@ -281,6 +281,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs950` | Tiefling townsfolk are four image-to-3D bodies (TFX): one skinned mesh each, painted in the person's skin and hair, a swaying tail, no tearing when they walk |
 | `rs951` | The tiefling's head, ears and horns are the image-to-3D ones: skin colours, face sliders, a woman's head, helms hide the horns, four horn styles |
 | `rs953` | The tiefling player's limbs, hands, feet and coat are the image-to-3D pieces: every piece present and reaching its joint, soles on the ground, skin and coat take their colours, armour still replaces them |
+| `rs954` | A tiefling woman's own head and bare limbs, the bare torso and pelvis and the tail are image-to-3D pieces: present, fitted to the rig, the tail bent along its curve and built once |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |
