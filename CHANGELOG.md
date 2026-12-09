@@ -1,3 +1,10 @@
+## RS-946 - The Prince of the Undead
+
+- **Orcus, modelled:** the Demon Prince of the Undead now exists as a full model, made in Blender from his reference sheets. He has curled, ridged ram's horns round pointed ears, a bearded goat-demon scowl with burning eyes, a huge belly on a heavily muscled frame, shaggy goat legs on cloven hooves, and long clawed hands.
+- **Wings and sting:** great leathery bat wings, with bone fingers and hooked claws, spread from his back. A segmented scorpion's tail hangs to the ground and curls up into a barbed sting.
+- **The Wand of Orcus:** he carries it in one fist. It is a skull on a spiked iron collar, with a twisted shaft burning with red runes and a clawed pommel.
+- **Coming next:** he doesn't appear in the world yet. The next patch opens a way into Hell, where he waits at the bottom.
+
 ## RS-945 - Every Hat Fits
 
 - **Headgear shaped to the dragon skull:** helmets, hoods, hats and crowns used to be human shapes placed on a dragon's head, so the skull poked through in places. Now each piece is measured against the skull when it's put on. Any part that would cut into the head swells outward smoothly, so it becomes a dragon-shaped version of itself.
