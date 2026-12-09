@@ -1,3 +1,8 @@
+## RS-952 - Clear Eyes
+
+- **Whole eyes:** the tiefling's eyes came out of the 3D model in patches of iris colour, skin and the painting's own yellow. Each eye is now a round glowing eyeball set into the face, all one colour, the colour you picked.
+- **Clean horn roots:** the bigger horn styles tore the skin where the horn meets the skull into jagged flaps. The horns now grow out from a base that stays put, and the edge between horn and skin is smoothed.
+
 ## RS-951 - The Tiefling's New Face
 
 - **A new head for tieflings:** the tiefling you play, and every tiefling guard and tradesman, has a new head made in 3D from a painting, like the new townsfolk: a strong brow and cheekbones, long pointed ears, glowing eyes and thick ridged ram's horns.

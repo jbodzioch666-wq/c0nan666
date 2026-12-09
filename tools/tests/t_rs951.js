@@ -1,4 +1,4 @@
-// RS-951: the tiefling's head, ears and horns are the image-to-3D ones (TFH_PARTS), fitted to the old skull: skin colours, face sliders, helms, four horns
+// RS-951/952: the tiefling's head, ears and horns are the image-to-3D ones (TFH_PARTS), fitted to the old skull: skin colours, face sliders, helms, four horns
 module.exports = async page=>{
   const r = await page.evaluate(async ()=>{ const T = THREE, out = {}; goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
     const MATS = (()=>{ try{ m3dMat({}, '#ffffff', 'skin', true); return {}; }catch(e){ return new Map(); } })();
@@ -8,6 +8,7 @@ module.exports = async page=>{
     const skinMesh = g=>{ let m = null; g.traverse(q=>{ if (q.isMesh && (!m || q.geometry.attributes.position.count > m.geometry.attributes.position.count)) m = q; }); return m; };
     const mean = m=>{ const c = m.geometry.attributes.color.array, a = [0, 0, 0]; for (let i=0;i<c.length;i+=3){ a[0] += c[i]; a[1] += c[i+1]; a[2] += c[i+2]; } const mc = m.material.color; return [a[0]*mc.r, a[1]*mc.g, a[2]*mc.b].map(v=>v/(c.length/3)); };
     const a = mk({}), hd = part(a, 'head'); out.head = !!hd; out.verts = hd ? skinMesh(hd).geometry.attributes.position.count : 0; out.brow = !!part(a, 'brow'); out.ears = !!part(a, 'ears'); out.horn = !!part(a, 'horn0');
+    let eyeV = 0; hd.traverse(q=>{ if (q.isMesh && q.geometry.attributes.position.count < 2000) eyeV = q.geometry.attributes.position.count; }); out.eyeballs = eyeV;   /* RS-952: two whole eyeballs, one piece */
     const bb = new T.Box3().setFromObject(hd); out.box = [bb.min.x, bb.max.x, bb.max.y - bb.min.y].map(v=>+v.toFixed(3));
     const red = mean(skinMesh(hd)), vio = mean(skinMesh(part(mk({ skin:'#7a4a8a' }), 'head'))); out.red = red.map(v=>+v.toFixed(3)); out.vio = vio.map(v=>+v.toFixed(3));
     const P = e=>skinMesh(part(e, 'head')).geometry.attributes.position.array, p0 = P(mk({ face:{ noseLen:0, jaw:0 } })), p1 = P(mk({ face:{ noseLen:1, jaw:1 } })); let dm = 0; for (let i=0;i<p0.length;i++) dm = Math.max(dm, Math.abs(p0[i] - p1[i])); out.slide = +dm.toFixed(4);
@@ -19,6 +20,7 @@ module.exports = async page=>{
   console.log(JSON.stringify(r));
   if (r.parts!==7) throw new Error('the head, a woman\'s, ears and four horns: ' + r.parts);
   if (!r.head || r.verts < 6000) throw new Error('the image-to-3D head: ' + r.verts);
+  if (r.eyeballs < 600 || r.eyeballs > 900) throw new Error('RS-952: the eyes are two round eyeballs: ' + r.eyeballs);
   if (r.brow) throw new Error('its brows are its own, no brow piece');
   if (!r.ears || !r.horn) throw new Error('ears and horns');
   if (!(r.vio[2] > r.vio[1]*1.2 && r.red[0] > r.red[2]*1.3)) throw new Error('takes the skin colour: ' + r.red + ' / ' + r.vio);
