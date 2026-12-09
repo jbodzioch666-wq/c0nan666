@@ -1,3 +1,12 @@
+## RS-949 - The Mind Flayer
+
+- **A new horror in the deep dungeons:** the mind flayer, straight off the old Monster Manual page. It is a robed, hooded thing with an octopus head, blank white eyes, four tentacles hanging from its mouth, wide bell sleeves with a meander border, and a skull on a cord at its hip. Level 74, and rare: it turns up on about one floor in twenty at its depth, in plain dungeons, the crystal caves, the haunted halls and the ash-pits.
+- **Mind blast:** from up to four tiles it looses a cone of violet psionic force. Make your save and you take half damage and keep your wits. Fail it and you're stunned. It has the blast ready when a fight starts, then has to recharge it.
+- **Brain extraction:** when its tentacles hit, they reach into your skull. It drains your prayer and heals itself as it feeds.
+- **Magic resistance:** half of the spells that would land on it slide off its mind.
+- **It runs:** a mind flayer losing a fight flees, leaving its fellows behind.
+- **Modelled from the drawing:** the drawing was painted in colour, made into a 3D model with image-to-3D, and rigged in Blender as one body. Standing, it holds its clawed hands out just as in the drawing. Its robe moves like cloth, and its tentacles sway, then lash forward when it strikes.
+
 ## RS-948 - Orcus from the Sheets
 
 - **Orcus remade from his reference sheets:** the demon prince is no longer pieced together from rounded parts. He is a full sculpted model, made from the turnaround sheets by image-to-3D: the bearded goat face with its pointed ears, the curling ram's horns, his heavy belly and chest, the shaggy goat legs, the cloven hooves, the veined bat wings and the scorpion's tail all come from the drawings.
