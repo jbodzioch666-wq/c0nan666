@@ -275,6 +275,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs944` | a dragonborn in a great helm wears a mail neck guard over the long neck; not under an open helm or bare-headed |
 | `rs945` | every piece of dragonborn headgear is fitted to the skull (DBN.fitHead): a shape inside the skull is pushed out, one clear of it left alone; every helm, hood, hat and crown builds |
 | `rs946` | Orcus (MONSTER_PORTRAITS.orcus) is built from his own Blender pieces (ORC_PARTS): head, horns, beard, body, goat legs and hooves, tail, mirrored bat wings, the Wand of Orcus held in one fist, glowing eyes and runes |
+| `rs947` | Hell: the volcano asks you down the Hellmouth (not at every step on its slopes); Hell is its own site (slot MAX_SITE_SLOT + 2), six circles from about level 95 with its own roster; Orcus at the bottom (level 126, his figure, raises the dead) drops the Wand of Orcus (a Unique staff never found elsewhere, held in one hand as his wand); Hell stays where it was |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |

@@ -1,3 +1,11 @@
+## RS-947 - The Hellmouth
+
+- **A way into Hell:** high in the crater of the volcano the rock is split, and the split goes down for ever. Walk up to the volcano or tap it to stand at the Hellmouth. Its slopes ask only once in a while, not at every step.
+- **Six circles of the damned:** Hell is a place of its own, six floors deep. Its walls and floors are black-red rock veined with fire, lit from below. Demons fill it (imps, hellhounds, vrocks, succubi, greater, black and abyssal demons, balors) alongside the undead of Orcus's court: wights, death knights and dread wraiths. The circles start around level 95 and reach 120, and they pay the best gold and experience of any site.
+- **Orcus on his throne:** at the bottom waits Orcus, Demon Prince of the Undead, at level 126 with 1300 life and the RS-946 model. He strikes three times a turn, casts, drains life, poisons with his sting, terrifies, and raises the dead to fight beside him.
+- **The Wand of Orcus:** cast him down and his fist opens. The first time he always drops the wand, and after that one time in three. It is a Unique staff that drops nowhere else. Its own bonuses roll from magic, spell damage, life steal, deadly blows and life. Its power, the touch of death, withers a foe over three turns and feeds you part of the blow. Wield it and it's his wand in your hand, held in one fist and trailing embers.
+- **He always comes back:** a demon prince doesn't die. Hell stays where it is, and Orcus re-forms for the next descent. The Hellmouth counts how many times you've cast him down.
+
 ## RS-946 - The Prince of the Undead
 
 - **Orcus, modelled:** the Demon Prince of the Undead now exists as a full model, made in Blender from his reference sheets. He has curled, ridged ram's horns round pointed ears, a bearded goat-demon scowl with burning eyes, a huge belly on a heavily muscled frame, shaggy goat legs on cloven hooves, and long clawed hands.

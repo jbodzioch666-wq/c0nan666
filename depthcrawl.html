@@ -1464,13 +1464,15 @@ const SITE_POWER = {
   pyramid:   { hp:1.45, dmg:1.2,  xp:1.35,goldMult:1.6, lootBonus:4, bossHp:1.45,bossLootGuarantee:1.0 },
   // (RS-756) the Lost City: a land temple, grown over by its jungle
   city:      { hp:1.5,  dmg:1.22, xp:1.4, goldMult:1.6, lootBonus:4, bossHp:1.5, bossLootGuarantee:1.0 },
+  // (RS-947) Hell: six circles under the volcano, the hardest ground there is, and the best paid
+  hell:      { hp:1.7,  dmg:1.35, xp:1.8, goldMult:2.0, lootBonus:6, bossHp:1.8, bossLootGuarantee:1.0 },
 };
 // castle/necro tower are climbed UP from the ground floor; every other site
 // (plain dungeon, sunken temple, graveyard, mine) is dug/sunk into the earth
 // and so is descended INTO - this is the one place that distinction lives
 const ASCEND_SITES = {castle:1, necro:1};
-const SITE_WORD = {dungeon:'dungeon', castle:'keep', necro:'tower', temple:'temple', graveyard:'graveyard', mine:'mine', lair:'lair', pyramid:'pyramid', city:'lost city'};
-const SITE_TREASURE_WORD = {castle:'treasury', necro:'reliquary', temple:'reliquary', graveyard:'crypt', mine:'vein', lair:'hoard', pyramid:'burial chamber', city:'sun vault'};
+const SITE_WORD = {dungeon:'dungeon', castle:'keep', necro:'tower', temple:'temple', graveyard:'graveyard', mine:'mine', lair:'lair', pyramid:'pyramid', city:'lost city', hell:'pit'};
+const SITE_TREASURE_WORD = {castle:'treasury', necro:'reliquary', temple:'reliquary', graveyard:'crypt', mine:'vein', lair:'hoard', pyramid:'burial chamber', city:'sun vault', hell:'hoard of the damned'};
 const TILE_SITE_KIND = {
   [OW_CASTLE]:'castle', [OW_NECROTOWER]:'necro',
   [OW_TEMPLE]:'temple', [OW_GRAVEYARD]:'graveyard', [OW_MINE]:'mine', [OW_LAIR]:'lair', [OW_PYRAMID]:'pyramid',
@@ -2038,6 +2040,7 @@ const UNIQUES = [
   ["Stormtread","legs"],["Grasp of the Ogre","arms"],
   ["The Sunstone","necklace"],["Band of Vitality","ring"],["Serpent's Coil","ring"],
   ["Frostbite","weapon"],["Locket of the Drowned","necklace"],["Gravewarden's Ring","ring"],
+  ["Wand of Orcus","weapon",1],   // (RS-947: Orcus's own - only he drops it, see orcusWandItem)
 ];
 // each unique's signature effect - what actually makes it feel like a
 // NAMED item instead of just a rare with a bigger affix budget. Applied
@@ -2057,6 +2060,10 @@ const UNIQUE_PROCS = {
   'Doombringer': { chance:0.15, desc:'a strike of pure dread', fn:(m)=>{
     m.frightenedTurns = mx(m.frightenedTurns||0, 2);
     logMsg(`Doombringer's dread sends the ${m.nm} reeling in terror`, 'hit');
+  }},
+  'Wand of Orcus': { chance:0.2, desc:'the touch of death: a withering curse whose life flows into you', fn:(m, dmg)=>{   /* (RS-947) */
+    m.dotTurns = mx(m.dotTurns||0, 3); m.dotD1 = 2; m.dotD2 = 12; const h = mx(1, Math.round((dmg||0)*0.25)); G.player.hp = mn(effMaxHp(), G.player.hp + h);
+    logMsg(`the Wand of Orcus withers the ${m.nm}, and its life flows into you (+${h})`, 'hit');
   }},
   'Widowmaker': { chance:0.25, desc:'a cruel finishing strike against a wounded foe', fn:(m)=>{
     if (m.hp<=0 || m.hp > m.maxHp*0.3) return; // only against an already-wounded foe
@@ -2684,7 +2691,7 @@ function lootAt(plus){ return clampCb(lootLevel() + (plus||0) + playerMF()*CB_PE
 // consistent between dungeons of different lengths instead of every
 // dungeon (however short) independently climaxing at level 20.
 function floorCb(d){
-  return clampCb(cbOfTier(d*2));
+  return clampCb(cbOfTier(G.siteKind==='hell' && G.gameMode===1 ? Math.min(20, 14 + d) : d*2));   /* (RS-947: Hell's circles from about level 95 down) */
 }
 // item level for loot: the level of what you're actually fighting, on the
 // same 1-20 scale the weapon/armor/affix tables unlock on - a floor's
@@ -2953,9 +2960,16 @@ const PYRAMID_SKIN = DESERT_SKIN.map((e, i)=>{ const L = Math.round(cbOfTier(i+1
 // which dungeon site kind uses which roster (G.siteKind, set before any
 // generateXLevel() call - see enterDungeonConfirm) - a plain dungeon has no
 // entry here and falls back to the generic MONSTER_LEVELS assortment
+/* (RS-947) Hell's roster, one creature per monster level: the demons, and the undead of Orcus's court (their figures are the bestiary's) */
+const HELL_SKIN = [['imp',[176,58,42],['nimbleEscape']], ['hellhound',[58,26,20],['packTactics']], ['skeletal warrior',[200,200,190],['vulnBludgeon'],1], ['lesser demon',[160,40,26],[]],
+  ['imp',[176,58,42],['nimbleEscape']], ['hellhound',[58,26,20],['packTactics']], ['vrock',[106,122,74],['multiattack2']], ['ghast',[154,127,196],['poison'],1], ['succubus',[200,122,138],['drain']],
+  ['lesser demon',[160,40,26],['multiattack2']], ['vrock',[106,122,74],['multiattack2','poison']], ['wight',[150,160,168],['drain'],1], ['greater demon',[138,26,16],['multiattack2','frightful']],
+  ['hellhound',[58,26,20],['packTactics','multiattack2']], ['death knight',[110,60,60],['multiattack2','martialAdvantage'],1], ['succubus',[200,122,138],['drain','multiattack2']],
+  ['black demon',[42,42,48],['multiattack3']], ['dread wraith',[126,168,201],['drain','incorporeal'],1], ['abyssal demon',[74,42,106],['multiattack3','poison']], ['balor',[138,26,10],['multiattack3','frightful']]]
+  .map(([nm, rgb, abilities, ud])=>({ sym:nm[0], nm, undead:!!ud, rgb, abilities }));
 const SITE_MONSTER_SKIN = {
   castle: HUMAN_SKIN, temple: CULTIST_SKIN, necro: UNDEAD_SKIN,
-  graveyard: UNDEAD_SKIN, mine: CONSTRUCT_SKIN, pyramid: PYRAMID_SKIN,
+  graveyard: UNDEAD_SKIN, mine: CONSTRUCT_SKIN, pyramid: PYRAMID_SKIN, hell: HELL_SKIN,
 };
 function pickThemedMonsterEntry(targetLevel, jitter){
   const skin = SITE_MONSTER_SKIN[G.siteKind];
@@ -3488,7 +3502,7 @@ function finishName(it, preW, sufW){
 }
 function rollUnique(kind){
   const elig=[];
-  for (let i=0;i<UNIQUES.length;i++) if (UNIQUES[i][1]===kind) elig.push(i);
+  for (let i=0;i<UNIQUES.length;i++) if (UNIQUES[i][1]===kind && !UNIQUES[i][2]) elig.push(i);
   if (elig.length===0) return 0;
   return elig[rn(elig.length)]+1; // 1-based id
 }
@@ -3542,6 +3556,7 @@ const UNIQUE_KIT = [
   ['def','rng','life','ward','acc'], ['str','def','thorn','life','dead'],
   ['acc','str','def','life','gold'], ['life','regen','res','feast','def'], ['leech','rng','acc','mf','fer'],
   ['cold','crit','edmg','acc','str'], ['regen','res','mag','def','pray'], ['feast','thorn','def','life','pray'],
+  ['mag','sdmg','vamp','dead','life'],   /* (RS-947: the Wand of Orcus) */
 ];
 function uqLvl(d){ return d >= ANC_LVL ? CB_HI : clampCb((d||CB_LO) + 15); }
 function uqKit(it){ return it.uniqueId ? UNIQUE_KIT[it.uniqueId - 1] : it.barrows ? BARROWS_KIT[(it.reinfBase && it.reinfBase.nm) || it.nm] : null; }   /* (a masterworked one's name ends +n) */
@@ -4886,7 +4901,7 @@ function continueAfterDeath(walkToGrave){
   G.gameOver = 0; if (G.player.hardcore) logMsg('your lock on this adventurer held - a hardcore death, survived', 'magic');   /* (RS-407) */
   const p = G.player, ds = G.deathSplit || deathSplit();
   // (RS-205) a death below ground: the floor stays as you left it (your killer included) and the stone stands where you fell
-  const inDg = G.gameMode===1 && G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+1;
+  const inDg = G.gameMode===1 && G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+2;
   const dgAt = inDg ? (G.inRaid ? { slot:G.dungeonSlot, d:G.inRaid.ret.depth, x:G.inRaid.ret.x, y:G.inRaid.ret.y } : { slot:G.dungeonSlot, d:G.depth, x:p.x, y:p.y }) : null;
   if (inDg && !G.inRaid && !G.dgDone) saveLevelCache(G.depth);
   // you keep your worn gear and your most valuable few pack items; everything
@@ -5103,7 +5118,7 @@ function loadingCard(k, title0, sub0){
   let title, sub = '', badge = null;
   if (k==='siege'){ title = title0; sub = sub0 || ''; badge = OW_TOWN; }   /* (RS-787) */
   else if (k.startsWith('site:')){ const kind = G.siteKind, d = G.depth;
-    title = SITE_TITLE[kind] || 'Dungeon'; sub = `${ASCEND_SITES[kind] ? 'floor' : 'depth'} ${d} of ${G.dungeonMaxDepth}${G.isBossFloor ? ' &middot; the lair' : ''}`;
+    title = SITE_TITLE[kind] || 'Dungeon'; sub = `${ASCEND_SITES[kind] ? 'floor' : 'depth'} ${d} of ${G.dungeonMaxDepth}${G.isBossFloor ? (kind==='hell' ? ' &middot; the throne of Orcus' : ' &middot; the lair') : ''}`;
     try { badge = G.ow.map[G.dungeonEntrance.x][G.dungeonEntrance.y]; } catch(e){} }
   else if (k.startsWith('town:')){ const fl = townFlavorAt(G.owPos.x, G.owPos.y); title = (fl && fl.name) || 'Town'; sub = (fl && fl.blurb) ? esc(fl.blurb) : 'a safe place to rest and trade'; badge = OW_TOWN; }
   else { title = 'The Wilds'; sub = (typeof isNightTime==='function' && isNightTime()) ? 'night has fallen' : 'the open road'; }
@@ -6042,7 +6057,7 @@ function generateMineLevel(d){
 
 function cacheKey(slot,d){ return slot+'_'+d; }
 function saveLevelCache(d){
-  if (G.dungeonSlot<1 || G.dungeonSlot>MAX_SITE_SLOT+1) return;
+  if (G.dungeonSlot<1 || G.dungeonSlot>MAX_SITE_SLOT+2) return;
   if (d<1 || d>10) return;
   G.dgCache[cacheKey(G.dungeonSlot,d)] = {
     map: G.map.map(col=>col.slice()),
@@ -6152,7 +6167,7 @@ function dgOpenExit(){
 // (the land reclaims it and a new one rises elsewhere, see bossDefeated) and any gravestone of yours inside comes up with it
 function dgFinish(cacheIt){
   if (G.dgDone) try{ sqTakeLeftRelic(); }catch(e){ console.error(e); }   /* (RS-337: a quest relic left lying in a beaten site comes with you) */
-  if (G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+1){
+  if (G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+2){
     if (G.dgDone && castleHeldHere()) saveLevelCache(G.depth);   /* (RS-844: your castle's floors are kept as you left them) */
     else if (G.dgDone){ invalidateDungeonCache(G.dungeonSlot); for (const g of gravesP()) if (g.dg && g.dg.slot===G.dungeonSlot){ delete g.dg; logMsg('your gravestone from below is cast up with the collapse - it waits where the entrance stood', 'loot'); } }
     else if (cacheIt && !G.inRaid) saveLevelCache(G.depth);
@@ -6220,7 +6235,7 @@ function loadLevel(d, arrivingFromBelow, fellThrough){
   let cached = G.dgCache[cacheKey(G.dungeonSlot,d)];
   if (cached && G.siteKind==='city' && d===1 && cached.lay!=='city2'){ delete G.dgCache[cacheKey(G.dungeonSlot,d)]; cached = null; }
   if (cached && G.siteKind==='castle' && cached.lay!=='castle3'){ delete G.dgCache[cacheKey(G.dungeonSlot,d)]; cached = null; }   /* (RS-839: a castle kept from before is built afresh, from rooms) */   /* (RS-757: the temple's rooms it had in RS-756) */
-  if (G.gameMode===1 && G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+1 && cached){
+  if (G.gameMode===1 && G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+2 && cached){
     restoreLevelCache(d);
     if (G.siteKind==='pyramid' && G.dungeonDeco) for (const c of G.dungeonDeco) for (let y=0;y<c.length;y++) if (c[y]==='brazier' || c[y]==='altar') c[y] = '';   /* (RS-369: a pyramid's braziers are gone, on a kept floor too; RS-427: and its altar) */
     fresh = false;
@@ -6296,7 +6311,7 @@ function loadLevel(d, arrivingFromBelow, fellThrough){
     spawnBoss();
     setUi('bossPreview');
   }
-  if (G.isBossFloor) logMsg('- the air grows heavy... the dungeon\'s master awaits -', 'new');
+  if (G.isBossFloor) logMsg(G.siteKind==='hell' ? '- the air burns... on his throne of skulls, Orcus waits -' : '- the air grows heavy... the dungeon\'s master awaits -', 'new');   /* (RS-947) */
   if (dgIsDark()) logMsg(lightBonus() ? `this floor is pitch dark - your ${lightName()} pushes the black back` : 'this floor is pitch dark - you can barely see; a torch or a lantern would help', 'hit');
   else logMsg(ASCEND_SITES[G.siteKind] ? `- you climb to floor ${G.depth} -` : `- you enter depth ${G.depth} -`, 'new');
   questOnFloorLoaded();
@@ -7922,7 +7937,7 @@ function removeIndexEntry(id){
   writeSaveIndexList(saveIndexList().filter(e=>e.id!==id));
 }
 function serializeGame(){
-  if (G.gameMode===1 && G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+1 && !G.inRaid) try{ saveLevelCache(G.depth); }catch(e){ console.error(e); }   /* (RS-205: the floor you stand on, as it is now) */
+  if (G.gameMode===1 && G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+2 && !G.inRaid) try{ saveLevelCache(G.depth); }catch(e){ console.error(e); }   /* (RS-205: the floor you stand on, as it is now) */
   return {
     id: G.saveId, name: G.player.name, race: G.player.race, cls: G.player.cls,
     level: G.player.level, gold: G.player.gold,
@@ -8114,7 +8129,7 @@ function loadGame(id){
   G.isBossFloor = 0;
   G.owZoomedOut = false;
 
-  if (G.gameMode===1 && G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+1){
+  if (G.gameMode===1 && G.dungeonSlot>=1 && G.dungeonSlot<=MAX_SITE_SLOT+2){
     loadLevel(G.depth, false);
   } else {
     G.gameMode = 0;
@@ -9748,7 +9763,7 @@ function tryMoveOverworld(dx,dy){
   if (t===OW_MOUNTAIN) return;
   { const pb = plotBlock(nx, ny); if (pb){ if (pb==='door') plotEnter(); return; } }   /* (RS-907: your plot's fence and cottage; its door takes you in) */
   if ((t===OW_WATER || owSeaSite(nx, ny)) && (!G.player.hasBoat || owFresh(nx, ny)) && !iceAt(nx, ny)){ if (t!==OW_WATER) notify('The sunken temple lies out in the water - you need a boat to reach it', 'warn'); else if (G.player.hasBoat && performance.now() - (moveDir.lakeT||0) > 4000){ moveDir.lakeT = performance.now(); notify('Your ship keeps to the sea - she can\'t get onto a lake', 'warn'); } return; }   /* (RS-809: nor by ship onto a lake) */   /* (RS-687: a drowned temple is reached by boat) */
-  { const lmf = owLandmarkFoot(nx, ny); if (lmf){ if (lmf.id==='spire' && typeof sqSpireApproach==='function') sqSpireApproach(); return; } }   /* (RS-238: landmarks are solid; RS-360: the Spire answers a knock) */
+  { const lmf = owLandmarkFoot(nx, ny); if (lmf){ if (lmf.id==='spire' && typeof sqSpireApproach==='function') sqSpireApproach(); else if (lmf.id==='volcano') hellApproach(true); return; } }   /* (RS-947: the volcano's crater is the Hellmouth) */   /* (RS-238: landmarks are solid; RS-360: the Spire answers a knock) */
   G.owPos.x=nx; G.owPos.y=ny;
   owReveal(nx, ny, wgSight());
   const stepCost = G.ow.road ? wgStepCost(nx, ny) : 1;   // roads are quicker; wading a river is slower
@@ -9776,11 +9791,11 @@ function tryMoveOverworld(dx,dy){
 function enterDungeonConfirm(walked){
   if (!walked && (O3.doorWalk || o3DoorWalkStart())) return;   /* (RS-651: at a barrow you walk in first; the walk comes back here when you're through) */
   const {x:ex,y:ey} = G.pendingDungeon;
-  const tile = G.ow.map[ex][ey], spire = typeof sqSpireAt==='function' && sqSpireAt(ex, ey);
-  G.siteKind = spire ? 'necro' : tile===OW_TEMPLE && owLostCity(ex, ey) ? 'city' : (TILE_SITE_KIND[tile] || 'dungeon'); G.spireRun = spire ? 1 : 0;   /* (RS-756: a temple on the land is the Lost City) */   /* (RS-360: the Spire is a necro tower in its own right, on its own slot) */
-  G.dungeonMaxDepth = G.ow.dungeonMax[ex][ey];
+  const tile = G.ow.map[ex][ey], hell = !!G.pendingHell, spire = !hell && typeof sqSpireAt==='function' && sqSpireAt(ex, ey); G.pendingHell = 0;   /* (RS-947: down the Hellmouth) */
+  G.siteKind = hell ? 'hell' : spire ? 'necro' : tile===OW_TEMPLE && owLostCity(ex, ey) ? 'city' : (TILE_SITE_KIND[tile] || 'dungeon'); G.spireRun = spire ? 1 : 0;   /* (RS-756: a temple on the land is the Lost City) */   /* (RS-360: the Spire is a necro tower in its own right, on its own slot) */
+  G.dungeonMaxDepth = hell ? HELL_CIRCLES : G.ow.dungeonMax[ex][ey];
   G.dungeonEntrance = {x:ex,y:ey};
-  G.dungeonSlot = spire ? MAX_SITE_SLOT + 1 : G.ow.dungeonIdx[ex][ey];
+  G.dungeonSlot = hell ? MAX_SITE_SLOT + 2 : spire ? MAX_SITE_SLOT + 1 : G.ow.dungeonIdx[ex][ey];
   G.player.siteEnterTurn = G.player.turnCount||0;
   G.dungeonModifier = G.pendingDungeonModifier || null; // committed from the entry prompt's picker - see sitePower/dungeonModifierMult
   G.dgDone = 0; G.dgBossExit = null; dgCacheCheck();
@@ -16904,6 +16919,7 @@ function monIsBoss(m){ return !!m && ((G.gameMode===1 && G.isBossFloor && G.boss
 function monSizeK(m){
   /* (RS-340) by what it is, not what it's called: a mythic beast's own name ("Vorath the Ashbound") left a dragon man-sized */
   if (m && m.worldBoss) return 3.0;
+  if (m && m.orcus) return 2.5;   /* (RS-947: the Demon Prince towers over a balor) */
   if (m && m.lairBoss) return 2.7*1.25;   /* (RS-342) a dragon lair's master, whatever it's called */   /* (RS-341: a waking giant stands taller than any giant you meet) */
   const n = ((m && (m.baseNm || m.nm))||'').toLowerCase(), mk = m && (m.mythicBeastIdx!==undefined || m.lairBoss) ? 1.25 : 1;
   if (/giant crab|king crab/.test(n)) return 1.7;   /* (RS-451: a giant crab is a great armoured thing, not man-sized) */
@@ -16923,7 +16939,7 @@ function monAi(m){
   if (m._ai) return m._ai;
   const n = (m.nm||'').toLowerCase(), A = { role:null, aggro:'normal' }, boss = monIsBoss(m);
   if (/\brat\b|\bbat\b|deer|rabbit|hare|chicken|cow\b|sheep|goat|frog|toad|elk|owl\b|crab\b/.test(n) && !boss) A.aggro = 'passive';
-  if (/necromancer|lich|shaman|witch|summoner|death knight|cult leader/.test(n)) A.role = 'summoner';
+  if (/necromancer|lich|shaman|witch|summoner|death knight|cult leader|orcus/.test(n)) A.role = 'summoner';
   else if (/priest|cleric|healer|druid|acolyte|oracle|prophet/.test(n)) A.role = 'healer';
   else if (rsMonStyle(m)==='ranged') A.role = 'archer';
   else if (rsMonStyle(m)==='magic') A.role = 'caster';
@@ -17001,7 +17017,7 @@ function monPackBonus(m){
 }
 // a summoner (or a boss calling for help) brings new foes onto the floor beside it
 function monSummon(m, n, adds){
-  const nm0 = (m.nm||'').toLowerCase(), undead = /necromancer|lich|death knight|cult|wight/.test(nm0), spirit = /shaman|druid|witch/.test(nm0);
+  const nm0 = (m.nm||'').toLowerCase(), undead = /necromancer|lich|death knight|cult|wight|orcus/.test(nm0), spirit = /shaman|druid|witch/.test(nm0);
   let made = 0; const sp = sitePower(), lvl = clampCb(monCombatLevel(m) - 20);
   for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
     if (made >= n || G.mon.length >= MAXMON) break;
@@ -17621,7 +17637,7 @@ const DRESS_DECOS = ['pgrave','barrel','crate','rubble','cobweb','chains','moss'
 const DRESS_KITS = {
   dungeon:['barrel','crate','rubble','cobweb','chains','skulls','moss'], castle:['barrel','crate','banner2','brazier','chains','barrel'],
   necro:['skulls','chains','cobweb','brazier'], temple:['moss','rubble','brazier','puddle','cobweb','moss'],
-  mine:['crate','barrel','rubble','crate'], lair:['skulls','rubble','brazier','skulls'], graveyard:['skulls','cobweb','rubble','chains'],
+  mine:['crate','barrel','rubble','crate'], lair:['skulls','rubble','brazier','skulls'], hell:['skulls','chains','brazier','skulls','rubble','chains'], graveyard:['skulls','cobweb','rubble','chains'],
   pyramid:['rubble','crate','cobweb','skulls','rubble'],   /* (RS-369: no braziers in a pyramid) */
   city:['moss','rubble','brazier','moss','puddle','cobweb'],   /* (RS-756) */
   cityOut:['rubble','moss','column','rubble','moss'],   /* (RS-757: the city's streets) */
@@ -17705,7 +17721,7 @@ function dressLevel(d){
 function dgRoomPurpose(k, d, H){
   const R = G.genRooms; if (!R || R.length < 4 || G.siteKind==='castle') return; const { W, open, D } = H, picks = [];   /* (RS-839: a castle's rooms are furnished as they're laid out) */
   const kinds = { dungeon:['guard','shrine','flooded','collapsed','store'], castle:['guard','store','shrine','guard'], necro:['shrine','collapsed'], temple:['shrine','flooded','collapsed'],
-    mine:['store','collapsed','collapsed','flooded'], lair:['collapsed'], graveyard:['shrine','collapsed'], pyramid:['shrine','store','collapsed'],
+    mine:['store','collapsed','collapsed','flooded'], lair:['collapsed'], hell:['collapsed','shrine'], graveyard:['shrine','collapsed'], pyramid:['shrine','store','collapsed'],
     city:['shrine','collapsed','flooded'],
     /* (RS-754) a plain dungeon's, by its land: floods and roots where it's wet, none where it's dry */
     dgDesert:['guard','shrine','collapsed','store'], dgFrost:['guard','store','collapsed','shrine'], dgSwamp:['flooded','flooded','shrine','collapsed'], dgForest:['guard','store','shrine','collapsed','flooded'],
@@ -20291,6 +20307,11 @@ function spawnBoss(){
     nm = 'risen pharaoh'; sym = 'P'; col = COL.gold; undead = true;
     abilities = ['spellcast','paralyze','drain','multiattack2'];
     art = (DESERT_SKIN.find(e=>e.nm==='mummy lord') || refEntry).art;
+  } else if (G.siteKind==='hell'){
+    // (RS-947) on his throne at the bottom of Hell: Orcus, Demon Prince of the Undead. He casts, curses, stings, and raises the dead (monAi, monSummon)
+    nm = 'demon prince Orcus'; sym = 'O'; col = COL.bossOrange; undead = false;
+    abilities = ['spellcast','drain','poison','frightful','multiattack3'];
+    art = refEntry.art;
   } else if (G.siteKind==='lair'){
     // the whole reason the lair exists - always a real ancient dragon, with
     // its own real breath weapon/legendary actions (see the v75 dragon
@@ -20346,6 +20367,11 @@ function spawnBoss(){
     m.dmg1 = mx(1, Math.round(m.dmg1/atkCount));
     m.dmg2 = mx(2, Math.round(m.dmg2/atkCount));
   }
+  if (G.siteKind==='hell'){   /* (RS-947) Orcus: level 126, half again the lair's king */
+    const k = sp.bossHp/SITE_POWER.hell.bossHp, kd = sp.dmg/SITE_POWER.hell.dmg;
+    m.hp = m.maxHp = roundH(ORCUS_BOSS.hp*k); m.ac = ORCUS_BOSS.ac; m.atkBonus = ORCUS_BOSS.atk; m.dmg1 = ORCUS_BOSS.d1; m.dmg2 = roundH(ORCUS_BOSS.d2*kd);
+    m.cb = CB_HI; m.mlevel = archOf(CB_HI); m.orcus = true; m.xp = roundH(m.xp*2);
+  }
   if (G.siteKind==='lair'){                       // (balance, RS-100: beatable around combat 110 with prayers; it no longer grows with you)
     const k = sp.bossHp/SITE_POWER.lair.bossHp, kd = sp.dmg/SITE_POWER.lair.dmg;   // (New Game+ and site modifiers still apply)
     m.hp = m.maxHp = roundH(LAIR_BOSS.hp*k); m.ac = LAIR_BOSS.ac; m.atkBonus = LAIR_BOSS.atk;
@@ -20390,6 +20416,11 @@ function bossDefeated(){
   { const turns = (G.player.turnCount||0) - (G.player.siteEnterTurn||0), bc = G.player.bestClear = G.player.bestClear||{};
     if (turns>0 && (!bc[G.siteKind] || turns < bc[G.siteKind])){ bc[G.siteKind] = turns; logMsg(`a new best ${SITE_WORD[G.siteKind]||'dungeon'} clear: ${turns} turns`, 'good'); }
     if (G.player.siteDeepest) delete G.player.siteDeepest[G.dungeonSlot]; }
+  if (G.siteKind==='hell'){   /* (RS-947) Hell stays where it is; its prince re-forms below, and his wand is his to lose */
+    const n = G.player.orcusSlain = (G.player.orcusSlain||0) + 1;
+    if (n===1 || chn(1/3)){ const w = orcusWandItem(); addToInventory(w); G.victoryLoot.push(w); logMsg(`Orcus's fist opens, and the ${itemNameHtml(w)} falls burning to the floor of Hell!`, 'loot', true); }
+    logMsg('Orcus is cast down - but a demon prince does not die. Far below, he is already re-forming', 'new');
+    G.victoryDepth = G.dungeonMaxDepth; return; }
   const newMax = G.siteKind==='dungeon' ? (1+rn(10)) : (3+rn(4));
   // the fallen site doesn't just refill where it stood - its land is
   // reclaimed by the wild, and word spreads of a fresh one risen elsewhere,
@@ -30922,6 +30953,7 @@ const GFX_GRADES = {
   sunken:   { gain:[0.92,0.9,1.1],  lift:[0.008,0.002,0.016], sat:0.9,  con:1.08, bloom:0.9,  vig:0.46, th:0.82, bw:2.1 },   // cold violet
   castle:   { gain:[1.06,1.0,0.9],  lift:[0.006,0.004,0],     sat:0.96, con:1.08, bloom:0.75, vig:0.4,  th:0.92, bw:1.4 },    // warm torchlit stone
   pyramid:  { gain:[1.1,1.02,0.82], lift:[0.014,0.008,0],     sat:0.92, con:1.08, bloom:0.8,  vig:0.42, th:0.9, bw:1.5 },   // dusty gold
+  hell:     { gain:[1.22,0.84,0.74], lift:[0.022,0.002,0],    sat:1.08, con:1.14, bloom:1.15, vig:0.52, th:0.76, bw:2.5 },   // (RS-947) Hell, lit by fire from below
   lair:     { gain:[1.1,0.92,0.84], lift:[0.012,0.002,0],     sat:1.0,  con:1.1,  bloom:1.0,  vig:0.46, th:0.8, bw:2.2 },   // a dragon's den, red-lit
 };
 /* (RS-581) a picture slider's value, kept in its range: 1 leaves the place's own look as it is */
@@ -30933,7 +30965,7 @@ function gfxPaintOn(){ return SET.gfx!=='low' && !gfxPhone() && !window.__noPain
 function gfxRoadPaintOn(){ return !window.__noPaint && !window.__noRoadPaint; }
 function gfxAoOn(view){ return view==='fpd' && SET.gfx==='high' && SET.ao!==false && !gfxPhone() && !window.__noAo && G.gameMode===1; }   /* (RS-557: ambient occlusion below ground, on the high setting) */   /* (RS-550: the painted ground and worn roads - off on the low setting and the phone tier) */
 function gfxGradeKey(view){
-  if (view==='fpd'){ if (G.gameMode===2) return 'neutral'; const k = G.siteKind; return k==='mine' ? 'mine' : k==='graveyard' || k==='necro' ? 'crypt' : k==='temple' || k==='city' ? 'sunken' : k==='castle' ? 'castle' : k==='pyramid' ? 'pyramid' : k==='lair' ? 'lair' : 'dungeon'; }   /* (RS-479) */
+  if (view==='fpd'){ if (G.gameMode===2) return 'neutral'; const k = G.siteKind; return k==='mine' ? 'mine' : k==='graveyard' || k==='necro' ? 'crypt' : k==='temple' || k==='city' ? 'sunken' : k==='castle' ? 'castle' : k==='pyramid' ? 'pyramid' : k==='lair' ? 'lair' : k==='hell' ? 'hell' : 'dungeon'; }   /* (RS-479) */
   if (view==='v3'){ const t = G.villageTheme; return t==='desert' ? 'desert' : t==='tundra' ? 'tundra' : t==='swamp' ? 'swamp' : 'town'; }
   const x = G.owPos.x, y = G.owPos.y, b = wgBioAt(x, y), bio = b && BIO[b] ? BIO[b].id : null;
   if (bio==='volcanic' || bio==='jungle' || bio==='haunted' || bio==='crystal') return bio;
@@ -32779,6 +32811,30 @@ function sqSpireEnter(id){
    knight's floor, then the climb). Once the Wakener is dust, the Spire is yours to climb whenever you like: the dead
    keep rising on its stairs, eight floors of them levelled to you, and every kill in there counts double for a slayer task */
 const SPIRE_FLOORS_AFTER = 8;
+/* ===== Hell (RS-947): in the crater of the volcano the rock is split, and the split goes down for ever - the Hellmouth. Under it lie six circles of
+   demons and the walking dead (HELL_SKIN), levelled from about 100 (floorCb), and at the bottom Orcus, Demon Prince of the Undead (the ORC figure),
+   with the Wand of Orcus in his fist. Hell is a site of its own (G.siteKind 'hell', its floors on slot MAX_SITE_SLOT + 2), entered from the volcano's
+   foot as the Black Spire is from its own; it doesn't move when its master falls - a demon prince re-forms (bossDefeated) */
+const HELL_CIRCLES = 6;
+const ORCUS_BOSS = { hp:1300, ac:42, atk:30, d1:1, d2:12 };   /* (about half again the lair's king: three blows a turn, curses, poison, the dead raised) */
+function hellLm(){ try{ return owLandmark('volcano'); }catch(e){ return null; } }
+function hellNear(){ const lm = hellLm(); return lm && Math.hypot(G.owPos.x - lm.x, G.owPos.y - lm.y) <= VOLC.R + 1.6 ? lm : null; }
+function hellApproach(bump){
+  if (!G.player || G.gameMode!==0) return false; const lm = hellLm(); if (!lm) return false;
+  if (bump){ const t = performance.now(); if (t - (hellApproach.t || -1e9) < 45000) return true; hellApproach.t = t; }   /* (walking its slopes, asked once in a while, not at every step) */
+  const n = G.player.orcusSlain||0, cb = cbLvl();
+  wevDialog('The Hellmouth', `High in the crater of ${lm.name} the rock is split, and the split goes down for ever. Heat rises out of it, and the screams of the damned. Below lie six circles of demons and the walking dead, and at the bottom, on a throne of skulls, waits Orcus, Demon Prince of the Undead.` + (n ? ` You have cast him down ${n===1 ? 'once' : n + ' times'}, and he has risen again.` : '') + (cb < 90 ? ' No one under combat level 90 has ever come back up.' : ''),
+    [['Descend into Hell', ()=>hellEnter()], ['Not now', ()=>{}]], lm.name);
+  return true;
+}
+function hellEnter(){ const lm = hellLm(); if (!lm) return; G.pendingDungeon = { x:lm.x, y:lm.y }; G.pendingDungeonModifier = null; G.pendingHell = 1;
+  logMsg('you climb down into the crater and through the Hellmouth - the heat closes over you like water', 'magic', true); enterDungeonConfirm(true); }
+/* the Wand of Orcus: his own, dropped when he is cast down (the first time always, then one time in three); a Unique staff that rolls from its own
+   families (UNIQUE_KIT), never found anywhere else (rollUnique passes it by), and held in the hand as his wand is (o.orcWand) */
+const ORCUS_UID = 16;
+function orcusWandItem(){ const it = rsMakeStaff(RS_STAVES.length - 1); it.nm = 'Wand of Orcus'; it.quality = 4; it.uniqueId = ORCUS_UID; it.ilvl = CB_HI; it.orcWand = 1; it.rsElem = null;
+  it.reqMag = 80; it.magAcc = 90; it.magDmg = 8; it.acc = 6; it.dmgB = 6; it.price = 30000; return uqReforge(rsUniqueify(it), CB_HI); }
+
 function sqSpireFree(){ const q = sqP().lich8; return !!(q && q.state==='done'); }
 function sqSpireAt(x, y){ const lm = typeof owLandmark==='function' ? owLandmark('spire') : null; return !!(lm && lm.x===x && lm.y===y); }
 function sqSpireNear(){ const lm = owLandmark('spire'); return lm && Math.hypot(G.owPos.x - lm.x, G.owPos.y - lm.y) <= 2.3 ? lm : null; }
@@ -33312,7 +33368,7 @@ function renderImmersiveHud(){
   const activeDm = dungeonModifierMult();
   const villageFlavor = G.gameMode===3 ? townFlavorAt(G.owPos.x, G.owPos.y) : null;
   const siteWord = SITE_WORD[G.siteKind] || 'dungeon';
-  const loc = G.gameMode===1 ? `${siteWord} &middot; ${ASCEND_SITES[G.siteKind] ? 'floor' : 'depth'} ${G.depth}/${G.dungeonMaxDepth}${G.isBossFloor?' &middot; lair':''}${activeDm ? ' &middot; '+esc(DUNGEON_MODIFIERS.find(d=>d.id===G.dungeonModifier).name) : ''}`
+  const loc = G.gameMode===1 ? `${siteWord} &middot; ${ASCEND_SITES[G.siteKind] ? 'floor' : 'depth'} ${G.depth}/${G.dungeonMaxDepth}${G.isBossFloor ? (G.siteKind==='hell' ? ' &middot; the throne' : ' &middot; lair') : ''}${activeDm ? ' &middot; '+esc(DUNGEON_MODIFIERS.find(d=>d.id===G.dungeonModifier).name) : ''}`
     : G.gameMode===2 && G.cellar ? 'the cellar'
     : G.gameMode===2 && G.arenaTheme==='colosseum' ? `the arena &middot; wave ${(G.arenaRun ? G.arenaRun.wave : 0) + 1}`
     : G.gameMode===2 && G.siegeWar ? `${siegeLabel(G.siegeWar)}${(typeof isNightTime==='function' && isNightTime()) ? ' &middot; night' : ''}${G.weather && G.weather!=='clear' ? ' &middot; '+esc(G.weather) : ''}`   /* (RS-787) */
@@ -34035,6 +34091,14 @@ const FP_THEME_SPECS = {
     floor: fpSand({base:[200,170,114], seed:82}),
     floor2: fpInlay({base:[176,148,98], inlay:[120,80,40], mc:[90,66,36], seed:84}),
     ceil: fpBricks({base:[150,124,84], mc:[70,56,34], rows:2, cols:2, seed:83, stagger:false}),
+  },
+  // (RS-947) Hell: black-red rock veined with fire, brimstone underfoot
+  hell: {
+    wall: fpRock({base:[96,34,24], seed:91, lava:true}),
+    wall2: fpRock({base:[74,28,22], seed:97}),
+    floor: fpRock({base:[66,34,28], seed:92}),
+    floor2: fpRock({base:[78,30,22], seed:94, lava:true}),
+    ceil: fpRock({base:[40,16,14], seed:93}),
   },
   lair: {
     wall: fpRock({base:[126,74,56], seed:81, lava:true}),
@@ -44677,7 +44741,7 @@ function o3Input(cv){
     if (e.shiftKey){ examineSay(examineAct(a)); return; }
     O3.chase = null; if (a && a.kind==='enc' && o3ChaseEnc(a)) return;
     if (a && a.kind==='node' && o3GoGather(a.x, a.y)) return;
-    if (a && a.kind==='landmark'){ if (a.id==='tower' && o3LookoutNear()){ o3LookoutAsk(o3LookoutNear()); return; } if (a.id==='spire' && sqSpireNear()){ sqSpireApproach(); return; } o3WalkToLandmark(a); return; }
+    if (a && a.kind==='landmark'){ if (a.id==='tower' && o3LookoutNear()){ o3LookoutAsk(o3LookoutNear()); return; } if (a.id==='spire' && sqSpireNear()){ sqSpireApproach(); return; } if (a.id==='volcano' && hellNear()){ hellApproach(); return; } o3WalkToLandmark(a); return; }
     if (a && a.kind==='wild'){ wgHunt(a); return; }
     /* (RS-179) on a touch screen, the first tap on a mythic beast, the giant or a camp shows what it is; a second tap walks you there */
     if (a && a.kind==='wev' && e.pointerType==='touch'){ const key = a.what + ':' + (a.i!==undefined ? a.i : a.x + ',' + a.y);
@@ -49362,16 +49426,16 @@ function m3dHumanoid(o){
       q.position.copy(bot); q.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), ax.clone().normalize()); q.scale.setScalar(ax.length()/0.36); rig.torso.add(q); rig.quiver = q; }catch(err){ console.error(err); } } }
   // weapon in the right hand (the one on its right, -x), shield on the left
   const wk = o.weapon && o.weapon!=='claws' ? o.weapon : null;
-  const wpn = wk ? (o.orc ? ORC.wand(mats, wT) : wBT && wk==='bow' && !o.weaponBasis ? WELF.bow(mats) : m3dWeapon(wk, mats, o.weaponBasis, o.weaponCol)) : null;
-  if (wpn){ const R = rig.arms[0]; if (o.unique) m3dUniqueify(wpn, o.unique, mats);
-    wpn.scale.setScalar(0.42*(o.weaponScale||1));
+  const wpn = wk ? (o.orc || o.orcWand ? ORC.wand(mats, o.orc ? wT : { Y:'#ff5a1a' }) : wBT && wk==='bow' && !o.weaponBasis ? WELF.bow(mats) : m3dWeapon(wk, mats, o.weaponBasis, o.weaponCol)) : null;
+  if (wpn){ const R = rig.arms[0]; if (o.unique && !o.orcWand) m3dUniqueify(wpn, o.unique, mats);
+    wpn.scale.setScalar(0.42*(o.weaponScale || (o.orcWand ? 1.9 : 1)));
     if (wk==='bow' || wk==='staff' || wk==='xbow'){   /* (RS-201) upright in the fist: a bow facing the foe, a staff held a third of the way up its shaft */
       const bowL = wk==='bow' && !o.shield, piv = new T.Group(); piv.position.set(...m3dGrip(b)); if (wk==='staff'){ piv.position.x -= (window.__staffDX!=null ? window.__staffDX : 0.010)*b; piv.position.y += window.__staffDY!=null ? window.__staffDY : 0.016; }   /* (RS-585: up into the palm, the fingers and thumb closed round the shaft) */ if (wBT && wk==='bow') wpn.scale.multiplyScalar(1.5); if (bowL){ piv.position.x = -piv.position.x; rig.arms[1].hand.add(piv); rig.bowLeft = 1; } else R.hand.add(piv);   /* (RS-488: a bow is held in the left hand and drawn with the right, as most archers do) */
       if (wk==='bow'){ piv.userData.tip0 = 1.6; m3dUpright(piv); (rig.ups = rig.ups || []).push(piv); rig.bowPiv = piv; }
       else if (wk==='xbow'){ wpn.scale.multiplyScalar(1.25); piv.userData.tiltAdd = -0.5; m3dUpright(piv); (rig.ups = rig.ups || []).push(piv); rig.xbPiv = piv; }   /* (RS-490: carried by the tiller, its nose down) */   /* (RS-487: its string drawn - see m3dBowParts) */
       else piv.rotation.x = M3D_STAFF_X;   /* (RS-208) a staff is held fast in the fist like the blades, along the grip and tipped a little forward (RS-209: about 15 degrees at rest) */
       if (wk==='staff'){ const bx = new T.Box3().setFromObject(wpn); wpn.position.y = -(bx.min.y + (bx.max.y - bx.min.y)*0.36); rig._head = [piv, (bx.min.x+bx.max.x)/2, bx.max.y + wpn.position.y - 0.02, (bx.min.z+bx.max.z)/2]; }
-      piv.add(wpn); rig.weapon = wpn; rig.twoHand = wk==='staff' && !o.tome && !o.shield && !o.orc; rig.wk = wk; rig.glint = o.glint || null; }   /* (RS-299: with a tome in the off hand the staff is held in the right alone; RS-523: or a shield - the left hand reached across for the staff and the shield sat at the chest like a book) */
+      piv.add(wpn); rig.weapon = wpn; rig.twoHand = wk==='staff' && !o.tome && !o.shield && !o.orc && !o.orcWand; rig.wk = wk; rig.glint = o.glint || null; }   /* (RS-299: with a tome in the off hand the staff is held in the right alone; RS-523: or a shield - the left hand reached across for the staff and the shield sat at the chest like a book) */
     else { wpn.rotation.set(Math.PI/2, -Math.PI/2, 0); wpn.position.set(...m3dGrip(b)); wpn.position.z += M3D_HILT*(o.weaponScale||1); }   /* (RS-296: every blade the same way round as the axes, its edge leading - a scimitar's curve was backwards - and slid up so the fist closes on the grip under the guard) */   /* (RS-204: a one-handed axe the other way round, its blade leading) */   /* (RS-201: turned on its own length, so the edge leads and the flat faces the sides) */
     if (o.swirl && rig._head){ const [hp, hx, hy, hz] = rig._head, sw = new T.Group(); sw.position.set(hx, hy, hz);   // (motes of light circling the staff's head - RS-207: on the staff itself, not the hand)
       for (let i=0;i<3;i++){ const sp = new T.Sprite(M3D.glowMat(o.swirl, 0.85)); sp.scale.setScalar(0.035); sw.add(sp); } hp.add(sw); rig.swirl = sw; }
@@ -55181,7 +55245,7 @@ function rsPlayerLook(opt){
   const b = w && w.used ? (w.basis||'') : '';
   const kinds = { Dagger:'dagger', Mace:'mace', Shortsword:'sword', Scimitar:'scimitar', Spear:'spear', Longsword:'sword', Warhammer:'hammer', Battleaxe:'axe', Halberd:'spear', Greatsword:'greatsword', Quarterstaff:'staff' };
   if (r && r.used && r.range && (P.rsLastType==='ranged' || !(w && w.used))){ o.weapon = r.xbow ? 'xbow' : 'bow'; if (r.xbow && r.rsCol) o.weaponCol = r.rsCol; }   /* (RS-490) */
-  else if (w && w.used){ o.weapon = w.rsStaff ? 'staff' : (kinds[b] || 'sword'); o.weaponBasis = b; if (w.rsCol) o.weaponCol = w.rsCol; }
+  else if (w && w.used){ o.weapon = w.rsStaff ? 'staff' : (kinds[b] || 'sword'); o.weaponBasis = b; if (w.rsCol) o.weaponCol = w.rsCol; if (w.orcWand) o.orcWand = 1; }   /* (RS-947: his wand, in your hand) */
   if (o.weapon==='staff' && w.rsElem) o.gem = { air:'220,230,255', water:'120,170,255', earth:'180,140,90', fire:'255,130,70' }[w.rsElem];
   // how it's swung (a dagger stabs, a scimitar slashes, a hammer crushes, a halberd sweeps round), and what makes it special
   if (o.weapon && o.weapon!=='bow' && o.weapon!=='xbow' && w && w.used){
@@ -55189,7 +55253,7 @@ function rsPlayerLook(opt){
     if ((w.rsTier||0)>=6) o.glint = '#ff6a3a';
     if (w.uniqueId) o.unique = w.nm;
   }
-  if (o.weapon==='staff' && w && w.rsStaff) o.swirl = o.gem ? m3dRgb(o.gem) : '#c0a0ff';
+  if (o.weapon==='staff' && w && w.rsStaff) o.swirl = o.orcWand ? '#ff5a1a' : o.gem ? m3dRgb(o.gem) : '#c0a0ff';
   if (o.weapon==='staff' && w && w.rsStaff){ const n = w.nm || ''; o.staffGrade = /Master|Ancient/.test(n) ? 3 : /Mystic/.test(n) ? 2 : /Battlestaff/.test(n) ? 1 : 0; if (!o.gem && o.staffGrade>=3) o.swirl = '#b44aff'; }   /* (RS-476: finer each grade) */   /* (RS-465: a quarterstaff is plain wood - the motes are a wizard's) */
   const lg = gl('legs'), cp = gl('cape'), oh = gl('offhand'), ar = gl('arms'), ft = gl('feet');
   if (cp && cp.used && cp.basis!=='Quiver') o.cape = cp.dye || cp.capeCol || cp.rsCol || '#6a2a2a';   /* (RS-819: a quiver sits on your back with no cloth behind it) */
@@ -56674,7 +56738,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-946';
+const GAME_VERSION = 'rs-947';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{
@@ -59055,15 +59119,15 @@ function bossPreviewContinue(){ setUi('playing'); }
 function buildBossPreview(){
   const m = G.mon[G.bossIdx];
   return `
-    <h2 class="panel-title" style="color:${COL.red};">THE DUNGEON'S MASTER AWAITS</h2>
+    <h2 class="panel-title" style="color:${COL.red};">${m.orcus ? 'THE PRINCE OF HELL AWAITS' : 'THE DUNGEON&#39;S MASTER AWAITS'}</h2>
     <div class="ovbody" style="text-align:center;">
       <canvas id="bossPreviewArt" width="120" height="120" style="background:#00000030;border-radius:8px;margin:10px 0;"></canvas>
-      <div style="color:var(--amber);font-size:16px;margin-bottom:14px;">${esc(m.nm)}</div>
+      <div style="color:var(--amber);font-size:16px;margin-bottom:${m.orcus ? 2 : 14}px;">${esc(m.nm)}</div>${m.orcus ? '<div class="muted" style="margin-bottom:14px;">Demon Prince of the Undead, the Wand of Orcus in his fist</div>' : ''}
       <div class="row" style="justify-content:center;gap:26px;">
         <span>HP ${m.maxHp}</span><span>AC ${m.ac}</span><span>ATK ${fmtMod(m.atkBonus)}</span><span>DMG ${m.dmg1}d${m.dmg2}</span>
       </div>
       ${abilityLabels(m).length ? `<div class="muted" style="margin-top:8px;">${esc(abilityLabels(m).join(', '))}</div>` : ''}
-      <div class="btnrow"><button class="btn primary" onclick="bossPreviewContinue()">ENTER &middot; descend and confront it</button></div>
+      <div class="btnrow"><button class="btn primary" onclick="bossPreviewContinue()">ENTER &middot; descend and confront ${m.orcus ? 'him' : 'it'}</button></div>
     </div>
   `;
 }
@@ -59814,7 +59878,7 @@ function owSiteAtClient(e){
     if (d < bd){ bd = d; best = {x, y}; } }
   return best;
 }
-const SITE_TITLE = { dungeon:'Dungeon', castle:'Fallen castle', necro:"Necromancer's tower", temple:'Sunken temple', graveyard:'Graveyard', mine:'Mine', lair:'Dragon lair', pyramid:'Pyramid', city:'Lost city' };
+const SITE_TITLE = { dungeon:'Dungeon', castle:'Fallen castle', necro:"Necromancer's tower", temple:'Sunken temple', graveyard:'Graveyard', mine:'Mine', lair:'Dragon lair', pyramid:'Pyramid', city:'Lost city', hell:'Hell' };
 function owSiteKind(t){ return t===OW_DUNGEON ? 'dungeon' : TILE_SITE_KIND[t] || null; }
 // a site's rough danger: its first floor's monsters, its deepest floor's (the recommended combat level) and its boss
 function owSiteEstimate(x, y){
