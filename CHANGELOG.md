@@ -1,3 +1,10 @@
+## RS-953 - The Tiefling, Head to Toe
+
+- **New arms, hands, legs and feet:** the tiefling you play was a jointed doll below the neck. Its limbs are now made in 3D from paintings, like its head: muscled arms and legs, clawed open hands, proper fists, and clawed feet.
+- **A new coat:** unarmoured tieflings wear a new long coat with a tall collar, buttons, a belt, wide cuffs, breeches and tall boots. Your cloth colour still dyes the coat and breeches, and your trim colour the edging, buttons and cuffs.
+- **Armour as before:** each piece was cut at the same joints and fitted to the old one's length and girth, so armour, gloves, boots and weapons sit where they did, and tiefling guards get the new limbs too.
+- **Still old:** the bare torso under no coat, and the tail.
+
 ## RS-952 - Clear Eyes
 
 - **Whole eyes:** the tiefling's eyes came out of the 3D model in patches of iris colour, skin and the painting's own yellow. Each eye is now a round glowing eyeball set into the face, all one colour, the colour you picked.

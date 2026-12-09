@@ -1,0 +1,22 @@
+// RS-953: the tiefling player's arms, hands, legs, feet and coat are the image-to-3D pieces (TFB_PARTS), cut at the rig's joints: they dye and stand on the ground, in armour too
+module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
+  const r = await page.evaluate(()=>{ const T = THREE, out = {}; goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
+    const NAMES = ['upper', 'fore', 'hand', 'open', 'thigh', 'shin', 'foot', 'chest', 'hips', 'upperC', 'foreC', 'thighC', 'shinC', 'boot']; out.missing = NAMES.filter(k=>!(k in TFB_PARTS));
+    const grp = (name, tint)=>{ const g = new T.Group(); TFL.put(g, name, {}, tint || { v:{ skin:'#b05050' }, C:'#5a4a66', G:'#c8a040' }, 1); g.updateMatrixWorld(true); return g; };
+    const info = name=>{ const g = grp(name), b = new T.Box3().setFromObject(g); let n = 0; g.traverse(q=>{ if (q.isMesh) n += q.geometry.attributes.position.count; }); return { n, lo:b.min.toArray().map(v=>+v.toFixed(3)), hi:b.max.toArray().map(v=>+v.toFixed(3)) }; };
+    out.parts = {}; for (const k of NAMES) out.parts[k] = info(k); out.mantle = info('mantle').n; out.barb = info('barb').n; out.chestF = info('chestF').n;
+    const meanCol = (name, tint, kind)=>{ const g = grp(name, tint); let a = [0, 0, 0], n = 0; g.traverse(q=>{ if (!q.isMesh || (kind && q.material.userData.kind!==kind && !(q.material.name||'').includes(kind))) return; const c = q.geometry.attributes.color.array, m = q.material.color; for (let i=0;i<c.length;i+=3){ a[0] += c[i]*m.r; a[1] += c[i+1]*m.g; a[2] += c[i+2]*m.b; n++; } }); return a.map(v=>+(v/Math.max(1, n)).toFixed(3)); };
+    out.red = meanCol('thigh', { v:{ skin:'#b05050' } }); out.vio = meanCol('thigh', { v:{ skin:'#5a3a8a' } }); out.coatA = meanCol('hips', { v:{ skin:'#b05050' }, C:'#2a4a8a', G:'#c8a040' }); out.coatB = meanCol('hips', { v:{ skin:'#b05050' }, C:'#8a2a2a', G:'#c8a040' });
+    const mk = x=>{ const o = Object.assign({ tfl:1, skin:'#b05050', hair:'#1c1612', hairStyle:'bald', outfit:'none', legWear:'skin', dwfC:TFL_CLOTH[0], dwfG:TFL_TRIM[0] }, x); Object.assign(o, tieflingLook(o)); const e = m3dInstance({}, HUM(o)); for (let i=0;i<6;i++) m3dPoseHumanoid(e.rig, i*0.3, i % 2, 0, i===3 ? 1 : 0, 0, e); m3dPoseHumanoid(e.rig, 1, 0, 0, 0, 0, e); e.holder.updateMatrixWorld(true); const b = new T.Box3().setFromObject(e.holder); let nan = 0, n = 0; e.holder.traverse(q=>{ if (q.isMesh){ const p = q.geometry.attributes.position.array; n += p.length/3; for (let i=0;i<p.length;i+=97) if (!isFinite(p[i])) nan++; } }); return { y0:+b.min.y.toFixed(3), h:+(b.max.y - b.min.y).toFixed(3), w:+(b.max.x - b.min.x).toFixed(3), n, nan }; };
+    out.bare = mk({ leafDress:0 }); out.coat = mk({ leafDress:1 }); out.fem = mk({ leafDress:1, fem:true }); out.plate = mk({ leafDress:0, outfit:'plate', helm:'great', gloves:true, boots:true, legWear:'plate' }); out.human = mk({ tfl:0, hmn:1, leafDress:1 });
+    return out; });
+  console.log(JSON.stringify(r)); if (errs.length) throw new Error(errs.join(' | '));
+  if (r.missing.length) throw new Error('pieces missing: ' + r.missing);
+  const P = r.parts; for (const k in P) if (P[k].n < 800) throw new Error(k + ' is too plain to be the image-to-3D piece: ' + P[k].n);
+  if (r.mantle) throw new Error('the old mantle is gone (the collar is the coat\'s own)'); if (!r.barb) throw new Error('the tail\'s barb stays'); if (!r.chestF) throw new Error('a woman\'s coat');
+  for (const [k, len] of [['upper', 0.1816], ['fore', 0.1855], ['thigh', 0.23], ['shin', 0.191]]) if (P[k].lo[1] > -len*0.95 || P[k].lo[1] < -len - 0.06) throw new Error(k + ' reaches its joint: ' + P[k].lo[1] + ' / ' + len);
+  if (Math.abs(P.foot.lo[1] + 0.048) > 0.004 || Math.abs(P.boot.lo[1] + 0.046) > 0.004) throw new Error('soles on the old ground: ' + P.foot.lo[1] + ' ' + P.boot.lo[1]);
+  if (!(r.red[0] > r.red[2]*1.3 && r.vio[2] > r.vio[1]*1.15)) throw new Error('skin takes its colour: ' + r.red + ' / ' + r.vio);
+  if (!(r.coatA[2] > r.coatA[0]*1.2 && r.coatB[0] > r.coatB[2]*1.2)) throw new Error('the coat takes its dye: ' + r.coatA + ' / ' + r.coatB);
+  for (const k of ['bare', 'coat', 'fem', 'plate']){ const a = r[k]; if (a.nan) throw new Error(k + ': bad points'); if (Math.abs(a.y0 - r.human.y0) > 0.02) throw new Error(k + ' stands on the ground: ' + a.y0 + ' vs ' + r.human.y0); if (a.h < 0.6 || a.h > 1.0) throw new Error(k + ' height ' + a.h); }
+};
