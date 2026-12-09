@@ -1,3 +1,11 @@
+## RS-955 - One Body
+
+- **Shoulders, arms and neck that belong to one body.** A bare tiefling's torso and arms used to be separate pieces pushed together: you could see steps and flaps at the shoulders, and the head sat on a ragged collar. The body from the waist to the wrists is now a single skin that bends at the shoulders and elbows, so it stays whole when you swing, reach, lift or draw a bow.
+- **A real neck.** The head is cut cleanly under the jaw and closes onto the body's own neck, front and back, for men and women.
+- **Ears and horns sit in the skin.** The torn gaps round the ears and horn bases (you could see through them) are closed.
+- **A man's open hands** are proper hands now, not twigs with black sticks for claws.
+- **Gloves** still cover the forearm: the skin stops at the elbow under them.
+
 ## RS-954 - The Tiefling Woman, and the Rest of the Body
 
 - **A woman's own head.** Tiefling women had the man's head with a narrowed jaw. They now have a head painted and modelled for them: a finer jaw and nose, fuller lips, arched brows, with their own ears and all four horn styles. It sits on the same skull, so hair, helms and the face sliders work as before.

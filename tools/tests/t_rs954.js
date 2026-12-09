@@ -1,7 +1,7 @@
-// RS-954: a tiefling woman's own head and bare limbs, the bare torso and pelvis (both sexes) and the tail are image-to-3D pieces; the tail bends along its curve
+// RS-954: a tiefling woman's own head and bare limbs, the bare body (RS-955: one skin, bodyB) and pelvis (both sexes) and the tail are image-to-3D pieces; the tail bends along its curve
 module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const r = await page.evaluate(()=>{ const T = THREE, out = {}; goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
-    const NAMES = ['torsoB', 'pelvisB', 'torsoBF', 'pelvisBF', 'upperF', 'foreF', 'thighF', 'shinF', 'footF', 'openF', 'tail']; out.missing = NAMES.filter(k=>!(k in TFB_PARTS)); out.headF = ['head', 'ears', 'horn0', 'horn1', 'horn2', 'horn3'].filter(k=>!(k in TFHF_PARTS));
+    const NAMES = ['bodyB', 'pelvisB', 'bodyBF', 'pelvisBF', 'upperF', 'foreF', 'thighF', 'shinF', 'footF', 'openF', 'tail']; out.missing = NAMES.filter(k=>!(k in TFB_PARTS)); out.headF = ['head', 'ears', 'horn0', 'horn1', 'horn2', 'horn3'].filter(k=>!(k in TFHF_PARTS));
     const cnt = g=>{ let n = 0; g.traverse(q=>{ if (q.isMesh) n += q.geometry.attributes.position.count; }); return n; };
     const info = name=>{ const g = new T.Group(); TFL.put(g, name, {}, { v:{ skin:'#b05050' } }, 1); g.updateMatrixWorld(true); const b = new T.Box3().setFromObject(g); return { n:cnt(g), lo:b.min.toArray().map(v=>+v.toFixed(3)), hi:b.max.toArray().map(v=>+v.toFixed(3)) }; };
     out.parts = {}; for (const k of NAMES) out.parts[k] = info(k);
@@ -17,7 +17,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
   const P = r.parts; for (const k in P) if (P[k].n < 800) throw new Error(k + ' is too plain to be the image-to-3D piece: ' + P[k].n);
   for (const [k, len] of [['upperF', 0.1816], ['foreF', 0.1855], ['thighF', 0.23], ['shinF', 0.191]]) if (P[k].lo[1] > -len*0.95 || P[k].lo[1] < -len - 0.06) throw new Error(k + ' reaches its joint: ' + P[k].lo[1]);
   if (Math.abs(P.footF.lo[1] + 0.048) > 0.004) throw new Error('her soles on the ground: ' + P.footF.lo[1]);
-  for (const k of ['torsoB', 'torsoBF']) if (P[k].hi[1] < 0.33 || P[k].hi[1] > 0.47 || P[k].hi[0] < 0.1 || P[k].hi[0] > 0.18) throw new Error(k + ' fits the rig: ' + P[k].hi);
+  for (const k of ['bodyB', 'bodyBF']) if (P[k].hi[1] < 0.33 || P[k].hi[1] > 0.47 || P[k].hi[0] < 0.1 || P[k].hi[0] > 0.18) throw new Error(k + ' fits the rig: ' + P[k].hi);
   if (P.upperF.hi[0] - P.upperF.lo[0] >= 0.075) throw new Error('her arm is slim: ' + (P.upperF.hi[0] - P.upperF.lo[0]));
   if (r.hf.n < 8000 || r.hf.n===r.hm.n) throw new Error('her head is her own: ' + r.hf.n + ' / ' + r.hm.n);
   if (r.tail.n < 2000 || !r.tailSame) throw new Error('the tail, built once: ' + r.tail.n + ' ' + r.tailSame);
