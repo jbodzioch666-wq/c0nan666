@@ -1,0 +1,696 @@
+{
+  "_doc": "One entry per image-to-3D creature. desc goes into the FLUX recipe (gen.py). img is the chosen picture (tools/mob3d/img), glb the Pixal3D mesh (tools/mob3d/glb, not committed). rig options: faces (decimate target), armDeg (how far out the arms hang once posed down for the game, degrees), hem (0..1: how much a skirt or rag hem follows the legs), smooth (weight smoothing passes), skinTol (chromaticity distance for the skin class, .035), skinIsland (dark non-skin islands under this many vertices become skin, 60). tail (true: find the tail and weight it to bone 16, exported as rig.tail; tailClear, x H), curl (weapon-hand fist, 0 open), faceMin/faceRamp, headFit/headReach, symBack, edgeErode, voxel (see README). over: joint overrides, model units after import (z up, -y front), any of sh, el, wr, tip, hip, knee, ank, toe (right side, mirrored) or neck, crown, pelvis, waist, as a height (number), [x, y, z] or {\"x\": ...}. kit: the MOBK name in depthcrawl.html (portraits ask for it with mobk:'<kit>'; skin recolours the skin class, mobTint tints it all).",
+  "goblin": {
+    "kit": "goblin",
+    "desc": "a wiry goblin, small and lean with long sinewy arms, green-grey warty skin, big pointed ears, long hooked nose, sharp yellow eyes, snarling with small jagged teeth, mean and dangerous, wearing a ragged dark leather jerkin and torn cloth scraps tied with a belt, a short tattered loincloth that stops above the knees, bare thin legs, bare clawed feet",
+    "seed": null,
+    "img": "goblin.png",
+    "glb": "goblin.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "kobold": {
+    "kit": "kobold",
+    "desc": "a small kobold, a clearly reptilian little dragon-kin humanoid, a short blunt dragon-like snout with a mouth of small sharp visible teeth, rust-brown scaled hide covered in small scales with a paler tan scaled belly, two small horns swept back from the head, slit-pupil yellow reptile eyes, the head facing the camera squarely, thin wiry limbs, clawed hands, clawed bare feet, wearing torn brown cloth rags tied with a rope belt, a long scaly tail hanging down behind its legs and curling out to one side, the tail clear of both feet",
+    "seed": null,
+    "img": "kobold.png",
+    "glb": "kobold.glb",
+    "rig": {
+      "faces": 20000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "tail": true,
+      "headOwn": 1.0
+    },
+    "over": {}
+  },
+  "orc": {
+    "kit": "orc",
+    "desc": "a big muscular orc brute, broad shoulders and thick arms, grey-green skin, heavy jaw with two large lower tusks, small fierce yellow eyes, black hair in a topknot, wearing fur shoulder pelts, a hide vest, a wide leather belt, a short fur and hide kilt above the knees, bare muscular legs, bare feet",
+    "seed": null,
+    "img": "orc.png",
+    "glb": "orc.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "hobgoblin": {
+    "kit": "hobgoblin",
+    "desc": "a tall disciplined hobgoblin soldier, lean and muscular, orange-red skin, flat broad nose, pointed ears, stern yellow eyes, black hair tied back, wearing dark leather lamellar armour on the chest and shoulders, a dark leather skirt of straps above the knees, leather bracers, bare forearms, dark trousers and leather boots",
+    "seed": null,
+    "img": "hobgoblin.png",
+    "glb": "hobgoblin.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "bugbear": {
+    "kit": "bugbear",
+    "desc": "a huge bugbear, a goblinoid covered in shaggy brown fur on its body but with a short-furred face, a bear-like face with a dark bare leathery muzzle and black nose, big glowing yellow eyes clearly visible, two lower fangs jutting up from the jaw, round ears, no fur over the brow, very long arms with big clawed hands, wearing a crude hide vest and a hide loincloth tied with a rope belt, bare furry legs and big clawed bare feet",
+    "seed": null,
+    "img": "bugbear.png",
+    "glb": "bugbear.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0
+    },
+    "over": {}
+  },
+  "gnoll": {
+    "kit": "gnoll",
+    "desc": "a gnoll, a hyena-headed humanoid, lean and tall, spotted tan fur, a hyena's muzzle with sharp teeth, round ears, a short bristly dark mane, yellow eyes, wearing ragged leather and hide scraps on the chest and a ragged hide kilt above the knees, digitigrade furry legs, clawed hands and paw feet",
+    "seed": null,
+    "img": "gnoll.png",
+    "glb": "gnoll.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "ogre": {
+    "kit": "ogre",
+    "desc": "a very large fat ogre, a huge round belly, thick heavy arms and short thick legs, sallow yellowish-tan skin, a small bald head with a heavy brow, a big underbite with crooked teeth, small yellow eyes, wearing only a dirty hide loincloth with a rope belt and a hide strap over one shoulder, bare feet",
+    "seed": null,
+    "img": "ogre.png",
+    "glb": "ogre.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "troll": {
+    "kit": "troll",
+    "desc": "a tall lanky troll, long thin limbs, very long arms reaching past its knees, warty green-grey hide, a bald warty head with big pointed ears, a long drooping nose, a wide mouth with small sharp yellow teeth, small glowing yellow eyes, the face clearly visible, long black claws on its hands and feet, hunched shoulders, wearing only a ragged brown hide loincloth",
+    "seed": null,
+    "img": "troll.png",
+    "glb": "troll.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "curl": 0,
+      "faceMin": 0.0,
+      "faceRamp": 0.2
+    },
+    "over": {}
+  },
+  "hillgiant": {
+    "kit": "hillgiant",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a huge thickset hill giant, a towering brutish man with a barrel chest, a big gut, very thick arms and legs, ruddy weathered tan skin, a heavy jutting brow, a broad flat nose, a scraggly brown beard and long matted brown hair, small mean eyes, wearing shaggy brown animal furs over the shoulders, a crude hide tunic belted with a rope, a fur kilt above the knees, bare thick legs, bare dirty feet, very large hands",
+    "seed": null,
+    "img": "hillgiant.png",
+    "glb": "hillgiant.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 0.6
+    },
+    "over": {}
+  },
+  "firegiant": {
+    "kit": "firegiant",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a huge muscular fire giant, coal-black skin like cooled soot, a heavy stern face, glowing orange eyes, a wild mane of flame-orange hair and a thick braided flame-orange beard, wearing a dark brown iron-studded leather smith's apron and leather harness over a bare chest, a wide iron-studded leather belt, dark leather breeches, heavy dark iron-shod boots, leather bracers",
+    "seed": null,
+    "img": "firegiant.png",
+    "glb": "firegiant.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "frostgiant": {
+    "kit": "frostgiant",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a huge muscular frost giant, pale icy blue-white skin, a stern Nordic face with pale blue eyes, a long white braided beard and long white braided hair, wearing grey wolf furs over the shoulders, a bare muscular chest with a leather strap, a wide leather belt, a grey wolf fur kilt above the knees, fur-wrapped leather boots, leather bracers",
+    "seed": null,
+    "img": "frostgiant.png",
+    "glb": "frostgiant.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 0.5,
+      "bgFlood": true
+    },
+    "over": {}
+  },
+  "stonegiant": {
+    "kit": "stonegiant",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a very tall lean stone giant, long limbs, completely hairless, smooth grey skin like polished granite with faint darker veins, a long angular stern face, deep-set dark eyes, a long jaw, no beard, no hair, wearing only a simple tan hide wrap round the waist above the knees tied with a cord, bare grey feet",
+    "seed": null,
+    "img": "stonegiant.png",
+    "glb": "stonegiant.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "yeti": {
+    "kit": "yeti",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a towering yeti, a huge shaggy white-furred ape-man covered in long thick white fur, a bare blue-grey leathery ape-like face with a heavy brow, small pale blue eyes, a wide mouth with two big white fangs showing, bare blue-grey hands with dark claws, big blue-grey clawed feet, broad hunched shoulders, long arms",
+    "seed": null,
+    "img": "yeti.png",
+    "glb": "yeti.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0,
+      "smooth": 14,
+      "curl": 0,
+      "clothDist": 0.3,
+      "headFit": false,
+      "headOwn": 1.0
+    },
+    "over": {
+      "sh": [
+        -0.14,
+        0.0,
+        0.225
+      ],
+      "el": [
+        -0.208,
+        0.0,
+        0.082
+      ],
+      "wr": [
+        -0.253,
+        -0.005,
+        -0.045
+      ],
+      "tip": [
+        -0.29,
+        -0.01,
+        -0.186
+      ],
+      "hip": [
+        -0.059,
+        -0.005,
+        -0.072
+      ],
+      "knee": [
+        -0.09,
+        -0.02,
+        -0.244
+      ],
+      "ank": [
+        -0.113,
+        -0.02,
+        -0.353
+      ],
+      "toe": [
+        -0.149,
+        -0.09,
+        -0.421
+      ],
+      "neck": [
+        0.0157,
+        0.02,
+        0.24
+      ],
+      "crown": [
+        0.0157,
+        0.02,
+        0.4306
+      ],
+      "pelvis": [
+        0.0157,
+        0.0,
+        -0.05
+      ],
+      "waist": [
+        0.0157,
+        0.0,
+        0.054
+      ]
+    }
+  },
+  "lizardfolk": {
+    "kit": "lizardfolk",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, an upright lizardfolk warrior, a reptile humanoid covered head to toe in green-brown scales, a lizard head with a short broad blunt snout, the head facing the camera squarely and held upright, yellow slit-pupil eyes, a closed mouth with a row of small teeth showing, a pale cream scaled belly and throat, scaly green-brown arms and legs, clawed scaly hands, clawed reptile feet, wearing a short loincloth of woven reeds and hide with a bone necklace and bone trinkets on a cord belt, a short thick scaly tail held up off the ground, curving out sideways from behind the hips at knee height, its tip in the air beside one leg, the tail not touching the ground",
+    "seed": null,
+    "img": "lizardfolk.png",
+    "glb": "lizardfolk.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "tail": true,
+      "cxTrunk": true,
+      "project": false
+    },
+    "over": {
+      "sh": [
+        -0.167,
+        -0.11,
+        0.179
+      ],
+      "el": [
+        -0.228,
+        -0.1,
+        0.067
+      ],
+      "wr": [
+        -0.256,
+        -0.09,
+        -0.033
+      ],
+      "tip": [
+        -0.266,
+        -0.1,
+        -0.115
+      ],
+      "neck": [
+        -0.0467,
+        -0.13,
+        0.24
+      ],
+      "waist": {
+        "z": 0.037
+      }
+    }
+  },
+  "duergar": {
+    "kit": "duergar",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a stocky duergar, a grey dwarf, short and broad with thick arms, ashen grey skin, completely bald grey head, a long thick white beard, a stern scowling face with red eyes, wearing a dark iron-studded leather jerkin, a wide studded leather belt, dark leather trousers, heavy dark iron-shod boots, leather bracers",
+    "seed": null,
+    "img": "duergar.png",
+    "glb": "duergar.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "zombie": {
+    "kit": "zombie",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a rotting zombie, a human corpse with rotting grey-green mottled skin, sunken milky white eyes, a slack hanging open jaw with rotten teeth, thin wisps of dark hair, wearing a torn filthy shirt in rags and torn ragged trousers cut off below the knee, bare rotting feet, gaunt ribs showing through rips in the shirt",
+    "seed": null,
+    "img": "zombie.png",
+    "glb": "zombie.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "curl": 0
+    },
+    "over": {}
+  },
+  "skeleton": {
+    "kit": "skeleton",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a bare human skeleton, clean old yellowed bones, a human skull with dark empty eye sockets and teeth, a full ribcage, thick sturdy bones, wearing scraps of rusted chain mail over the shoulders and a torn rotten brown cloth sash round the hips",
+    "seed": null,
+    "img": "skeleton.png",
+    "glb": "skeleton.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "mummy": {
+    "kit": "mummy",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, an ancient Egyptian mummy, a tall gaunt desiccated corpse wrapped from head to toe in dirty yellowed brown-stained linen bandages, the little skin showing through gaps is shrivelled dark brown leathery dried flesh, the head fully wrapped with two dark hollow eye sockets, loose ragged bandage ends hanging from the arms and waist, bandaged hands with thin fingers, bandaged feet",
+    "seed": null,
+    "img": "mummy.png",
+    "glb": "mummy.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "bandit": {
+    "kit": "bandit",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a lean medieval bandit outlaw man, a dark brown leather hood pulled up over the head, a faded dark red cloth scarf tied over the nose and mouth hiding the lower face, sharp narrow eyes visible above the scarf, a worn brown leather jerkin over a patched dull green wool tunic, a wide leather belt with pouches, ragged brown wool trousers, worn leather boots to the shin, leather bracers on the forearms, bare hands",
+    "seed": null,
+    "img": "bandit.png",
+    "glb": "bandit.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "pirate": {
+    "kit": "pirate",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a weathered medieval pirate sailor man, a faded red cloth bandana tied on the head, a short dark stubbly beard, tanned skin, a loose open-necked off-white linen shirt with the sleeves rolled to the elbows, a wide dark red cloth sash round the waist under a leather belt, loose dark grey-blue sailcloth trousers tucked into tall black leather boots",
+    "seed": null,
+    "img": "pirate.png",
+    "glb": "pirate.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "piratecaptain": {
+    "kit": "piratecaptain",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval pirate captain, a black tricorn hat, a full black beard, long black hair, a stern weathered face, a long dark crimson frock coat with gold trim and gold buttons, the coat open at the front and reaching to the knees, a white linen shirt, a black waistcoat, a wide leather belt with a brass buckle, dark breeches, tall black leather boots to the knee",
+    "seed": null,
+    "img": "piratecaptain.png",
+    "glb": "piratecaptain.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 0
+    },
+    "over": {
+      "hip": [
+        -0.044,
+        0.025,
+        -0.08
+      ],
+      "knee": [
+        -0.058,
+        0.03,
+        -0.245
+      ],
+      "pelvis": -0.06,
+      "waist": 0.05
+    }
+  },
+  "soldier": {
+    "kit": "soldier",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval castle guard soldier, a round steel kettle helmet with a wide brim, a stern clean-shaven face, a chain mail shirt with mail sleeves over a quilted padded gambeson, a short royal blue cloth tabard over the mail ending at the upper thigh, split at the sides, the mail skirt showing below it, a brown leather belt, brown leather gloves, brown wool trousers, brown leather boots to the shin",
+    "seed": null,
+    "img": "soldier.png",
+    "glb": "soldier.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "knight": {
+    "kit": "knight",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval knight in full polished steel plate armour, a closed steel great helm with a narrow eye slit and breathing holes, a red cloth surcoat over the breastplate reaching to mid-thigh, round steel pauldrons, steel vambraces, steel plate gauntlets, steel cuisses, knee cops, greaves and pointed steel sabatons, the arms held well out from the sides with a clear gap between the arms and the body, the surcoat ending well above the hands",
+    "seed": null,
+    "img": "knight.png",
+    "glb": "knight.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {
+      "neck": 0.255,
+      "sh": [
+        -0.105,
+        -0.02,
+        0.235
+      ],
+      "el": [
+        -0.176,
+        -0.04,
+        0.114
+      ],
+      "waist": 0.055,
+      "hip": -0.08
+    }
+  },
+  "duelist": {
+    "kit": "duelist",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a slim handsome medieval duelist swordsman, bare-headed with short dark hair, a thin dark moustache and a pointed goatee, a fitted dark wine-red padded doublet with a high collar and slashed sleeves, black leather gloves, a narrow black belt, close-fitting dark grey breeches, tall black leather boots reaching to the knee",
+    "seed": null,
+    "img": "duelist.png",
+    "glb": "duelist.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "warlord": {
+    "kit": "warlord",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a huge battle-scarred medieval warlord man, a completely bald scarred head, a thick dark braided beard, a fierce face, a heavy grey wolf fur mantle over the shoulders, a long coat of dark steel scale armour reaching to mid-thigh, a wide studded leather belt, steel bracers, dark leather trousers, heavy dark leather boots",
+    "seed": null,
+    "img": "warlord.png",
+    "glb": "warlord.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0,
+      "armR": 0.07
+    },
+    "over": {
+      "hip": [
+        -0.058,
+        0.03,
+        -0.075
+      ],
+      "knee": [
+        -0.088,
+        0.035,
+        -0.24
+      ],
+      "pelvis": -0.055,
+      "waist": 0.055
+    }
+  },
+  "king": {
+    "kit": "king",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, an old medieval king, a gold crown set with red jewels, long grey hair and a long grey beard, a noble stern face, a deep crimson velvet robe trimmed with thick white ermine fur at the collar, cuffs and hem, open at the front over a chain mail shirt, the robe reaching just below the knees, a gold chain of office, a jewelled belt, dark hose and brown leather boots",
+    "seed": null,
+    "img": "king.png",
+    "glb": "king.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 0
+    },
+    "over": {
+      "hip": [
+        -0.045,
+        0.085,
+        -0.075
+      ],
+      "knee": [
+        -0.06,
+        0.085,
+        -0.25
+      ],
+      "pelvis": -0.06,
+      "waist": 0.05
+    }
+  },
+  "servant": {
+    "kit": "servant",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a plain medieval castle servant man, short brown hair, clean-shaven, a plain brown wool tunic to mid-thigh with the sleeves rolled up, a stained off-white linen apron tied at the waist, a rope belt, brown wool hose, simple brown leather shoes",
+    "seed": null,
+    "img": "servant.png",
+    "glb": "servant.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "maid": {
+    "kit": "maid",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a young medieval castle maid woman, a pretty plain face with clear eyes, brown hair pinned up in a bun hidden under a white linen cap, a plain blue-grey wool dress with sleeves rolled to the elbows, a white linen apron, the dress reaching just below the knee, grey wool stockings, simple brown leather shoes, the arms held well out from the sides with a clear gap between the hands and the skirt",
+    "seed": null,
+    "img": "maid.png",
+    "glb": "maid.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 0,
+      "groups": 8,
+      "backMirror": 0,
+      "bgFlood": true,
+      "bgEdge": 0.02
+    },
+    "over": {}
+  },
+  "cultist": {
+    "kit": "cultist",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval cultist man, a dark black-brown hooded wool robe with the deep hood up, a pale gaunt face visible in the shadow of the hood, a rough rope belt, the robe reaching to the knees, dark trousers and leather boots wrapped with cloth strips, long sleeves to the wrists, bare pale hands",
+    "seed": null,
+    "img": "cultist.png",
+    "glb": "cultist.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {
+      "hip": [
+        -0.04,
+        0.045,
+        -0.075
+      ],
+      "knee": [
+        -0.06,
+        0.055,
+        -0.245
+      ],
+      "pelvis": -0.055,
+      "waist": 0.055
+    }
+  },
+  "cultpriest": {
+    "kit": "cultpriest",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval cult high priest, an ornate deep purple hooded robe with a tall pointed cowl, gold embroidered trim and arcane symbols down the front, a large round gold amulet on a heavy chain, a gaunt pale face with a short grey beard visible under the cowl, the robe reaching just below the knees, dark trousers and leather boots",
+    "seed": null,
+    "img": "cultpriest.png",
+    "glb": "cultpriest.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {
+      "hip": [
+        -0.055,
+        0.03,
+        -0.075
+      ],
+      "knee": [
+        -0.07,
+        0.04,
+        -0.245
+      ],
+      "pelvis": -0.055,
+      "waist": 0.055
+    }
+  },
+  "jester": {
+    "kit": "jester",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a thin medieval court jester man, a clean-shaven face with a calm closed-mouth expression, a jester's cap with three floppy points tipped with small bells, yellow and purple motley, a tunic split in yellow and purple quarters, one leg in yellow hose and one leg in purple hose, pointed purple shoes",
+    "seed": null,
+    "img": "jester.png",
+    "glb": "jester.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "prisoner": {
+    "kit": "prisoner",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a gaunt starved medieval prisoner man, dirty matted long brown hair and a scraggly beard, a torn filthy grey-brown sackcloth tunic in rags reaching to mid-thigh, bare dirty arms and shins, heavy iron manacles on both wrists with short broken chains, barefoot",
+    "seed": null,
+    "img": "prisoner.png",
+    "glb": "prisoner.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0,
+      "face": "picture"
+    },
+    "over": {
+      "hip": [
+        -0.062,
+        0.01,
+        -0.077
+      ],
+      "knee": [
+        -0.076,
+        0.03,
+        -0.245
+      ],
+      "pelvis": -0.055,
+      "waist": 0.055
+    }
+  }
+}

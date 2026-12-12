@@ -1,0 +1,21 @@
+// RS-931: the player's own wood elf is the figure modelled in Blender: built on the joints, standing on the ground in any gear, every
+// hair style, beard, scar, paint and slider building cleanly; leaf clothes only where nothing is worn, and able to be put away
+module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200))); page.on('console', m=>{ if (m.type()==='error' && !/Failed to load|net::/.test(m.text())) errs.push(m.text().slice(0, 200)); });
+  const r = await page.evaluate(()=>{ const T = THREE, out = { bad:[] };
+    goToCharCreate(); G.chosenRace = RACES.findIndex(r=>r[0]==='Wood Elf'); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
+    const slots = ['head','chest','legs','arms','feet','weapon','offhand','cape','ranged'], clear = ()=>{ for (const s of slots) G.gear[s] = newItem(); }, base = lookDefault('Wood Elf');
+    const look = L=>{ G.player.look = Object.assign({}, base, L||{}); return rsPlayerLook(); };
+    const chk = (k, pt)=>{ const e = m3dInstance({}, pt), R = e.rig; for (let i=0;i<8;i++) m3dPoseHumanoid(R, i*0.2, i % 2, i===4 ? 1 : 0, i===5 ? 1 : 0, 0, e); m3dPoseHumanoid(R, 1, 0, 0, 0, 0, e); e.root.updateMatrixWorld(true); const B = new T.Box3(), v = new T.Vector3(); let nan = 0, n = 0;
+      e.root.traverse(q=>{ if (!q.isMesh || !q.visible) return; for (let a = q.parent; a && a!==e.root; a = a.parent) if (!a.visible) return; const p = q.geometry.attributes.position; n += p.count; for (let i=0;i<p.count;i+=7){ v.fromBufferAttribute(p, i); if (q.isSkinnedMesh) q.applyBoneTransform(i, v); v.applyMatrix4(q.matrixWorld); e.root.worldToLocal(v); if (!isFinite(v.x + v.y + v.z)) nan++; else B.expandByPoint(v); } });
+      const q = { n, nan, lo:+B.min.y.toFixed(3), hi:+B.max.y.toFixed(3) }; if (nan || q.lo < -0.08 || q.lo > 0.03 || q.hi < 1 || R.legs.length!==2 || R.arms.length!==2) out.bad.push([k, q]); return q; };
+    clear(); out.leaf = chk('leaf', look()); out.leafO = !!rsPlayerLook().o.leafDress; out.bare = chk('bare', look({ leaf:1 })); out.bareO = !!rsPlayerLook().o.leafDress; chk('fem', look({ body:1, leaf:1 })); chk('femleaf', look({ body:1 }));
+    const un = rsPlayerLook({ undress:true, bare:true }).o; out.undress = !un.leafDress && un.welfP;
+    for (let i=0;i<LOOK_HAIR.length;i++) chk('hair' + i, look({ leaf:1, hair:i, hairCol:i })); for (let i=0;i<LOOK_BEARD.length;i++) chk('beard' + i, look({ leaf:1, beard:i })); for (let i=0;i<6;i++) chk('paint' + i, look({ leaf:1, paint:i, scar:i % 4, skin:i, eyes:i, feat:i % 3 }));
+    for (const [k] of LOOK_FACE) for (const v of [0, 1]) chk(k + v, look({ leaf:1, fc:{ [k]:v } })); for (const [k] of LOOK_BODY) for (const v of [0, 1]) chk('b-' + k + v, look({ bd:{ [k]:v } }));
+    for (const fam of ['metal', 'hide', 'cloth']) for (const t of [0, 3]){ clear(); for (const s of ['head','chest','legs','arms','feet']){ G.gear[s] = rsMakeArmour(fam, t, s); chk(fam + t + s, look()); } const o = rsPlayerLook().o; if (!o.helm || o.outfit==='none' || !o.boots || !o.gloves || o.welfP!==1) out.bad.push([fam + t, 'gear kept']); }
+    clear(); const keep = LOOK_PARTS.find(p=>p.k==='leaf'); out.row = !!keep.opts('Wood Elf'); out.inCreator = /Leaf clothes/.test(lookRowsHtml(base, 'Wood Elf', false)); out.inBarber = /Leaf clothes/.test(lookRowsHtml(base, 'Wood Elf', true));
+    G.player.look = { body:0, hair:1 }; delete G.player.look.leaf; saveCurrentGame(); const id = G.saveId; loadGame(id); out.old = rsPlayerLook().o.leafDress; out.human = rsPlayerLook({ race:'Human', look:lookDefault('Human') }).o.welfP; out.helf = rsPlayerLook({ race:'High Elf', look:lookDefault('High Elf') }).o.welfP;
+    return out; });
+  const A = (c, m)=>{ if (!c) throw new Error(m + ' :: ' + JSON.stringify(r)); };
+  A(!r.bad.length, 'every look builds cleanly and stands on the ground'); A(r.leafO && !r.bareO && r.undress, 'leaf clothes by default, put away, and off in the creator'); A(r.row && !r.inCreator && r.inBarber, 'the choice is at the barber, for wood elves only');
+  A(r.old===1 && !r.human && !r.helf, 'an old look loads; other races are as they were'); A(!errs.length, errs.join(' | ')); console.log('rs931 ok', JSON.stringify(r)); };
