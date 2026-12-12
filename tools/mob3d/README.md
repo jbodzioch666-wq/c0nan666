@@ -1,7 +1,8 @@
 # tools/mob3d: monsters by image-to-3D
 
 Each monster is painted by FLUX in an A-pose, made solid by Pixal3D and rigged as **one skinned mesh** on the game's humanoid rig
-(`skfKit`, the way Orcus, the mind flayer and the tiefling townsfolk are). The goblin (RS-956) was the first.
+(`skfKit`, the way Orcus, the mind flayer and the tiefling townsfolk are). The goblin (RS-956) was the first; the kobold, orc, hobgoblin,
+bugbear, gnoll, ogre and troll (RS-957) followed.
 
 | File | What it does |
 |---|---|
@@ -61,7 +62,15 @@ Each monster is painted by FLUX in an A-pose, made solid by Pixal3D and rigged a
 - **neck**: the narrowest section of the trunk between the shoulders and the widest part of the head; crown the top; waist 0.36 of the way from pelvis to neck;
 - both sides averaged and mirrored (the game mirrors the right side);
 - **weights**: Blender bone heat; cloth below the hips far from the legs goes with the hips, a hem part-way (`hem`); hands stay hands;
-  smoothed over the surface but never across arm-to-trunk or leg-to-leg edges, and triangles bridging those are cut; crumbs dropped;
+  smoothed over the surface but never across arm-to-trunk, leg-to-leg or tail-to-leg edges, and triangles bridging those are cut; crumbs dropped;
+  heat that bled across touching parts is stripped (arm weights off the hips and legs, leg and hip weights off the arms, the hips off the feet);
+  if bone heat fails (its solver gives up on furry or self-touching meshes, `Bone Heat Weighting: failed`: the bugbear), a clean voxel copy
+  of the body (`voxel` x H, only its biggest piece) is weighed instead and each vertex takes the weights of its nearest points on it;
+- **tail** (`"tail": true` in the rig options; the kobold): a ray straight back from the pelvis finds where the tail leaves the body;
+  geodesic distances (Dijkstra over the edges) from there; the tip is the furthest vertex clear of the legs, arms and trunk (`tailClear`, 0.1 H)
+  below the waist; the path back, pulled into the tail's middle, is its centre line. A chain of bones along it takes the tail in bone heat,
+  all counted as the game's one tail bone (16, `x.L`); `rig.tail` (its root, from the pelvis) is where the game hangs its swaying `rig.tfxTail`.
+  The sheet's joint view shows the centre line;
 - **skin class** (for recolouring): the forearms' chromaticity, cleaned by neighbour majority, dark creases filled (eyes and teeth kept);
 - **arms swung down** to hang `armDeg` out from the body with these same weights (the game's poses swing them from hanging);
 - **colour from the picture** (`project`): Pixal3D's own vertex paint comes out brown (its texture decoder loses greens; the glb has
@@ -71,7 +80,11 @@ Each monster is painted by FLUX in an A-pose, made solid by Pixal3D and rigged a
   the picture's. Front-facing, unhidden vertices take the picture's colour; the rest are filled from their coloured neighbours across
   the surface, blending toward their colour group's mean the further round the back they lie; Pixal3D's own fine brightness is kept
   as detail (wrinkles). `out/<name>_proj.png` shows the fit (green coloured from the picture, red filled). `"project": false` in the
-  rig options turns it off;
+  rig options turns it off. Refinements (RS-957): a vertex sampled within `edgeErode` (3) px of the picture's background is filled instead (no
+  white rims on thin tails and fingers); the filled back is averaged with its mirror image (`symBack`, on: the picture's light falls from one
+  side, so a fill spread round from the front left one half of the back darker); with no eyes to match, the head is moved and scaled so
+  Pixal3D's light and dark best line up with the picture's (`headFit`, `headReach` px); `faceMin`/`faceRamp` (.15/.35) set how squarely a
+  vertex must face the picture to take its colour - lower for a head bent down (the troll: 0/.2);
 - **right hand closed** (`curl`, default 2.6 rad, knuckles at `knuckle` 0.42 of the hand): the fingers turned toward the palm in a
   spiral; the fist's middle goes into the rig as `grip`, and the game puts the weapon there. `"curl": 0` leaves it open.
 
@@ -80,6 +93,27 @@ left hand folds at the wrist behind a raised shield (`r.mobk` in `m3dPoseHumanoi
 
 Overrides in `mobs.json` `over`: any of `sh el wr tip hip knee ank toe` (right side, mirrored) or `neck crown pelvis waist`,
 as a height (number), `[x, y, z]`, or `{ "x": ... }`, in the imported model's units (z up, -y front).
+
+## The kits (RS-957)
+
+| Kit | Portraits | Options | Packed |
+|---|---|---|---|
+| goblin | goblin, its four ranks, golden goblin (`mobTint`) | | 0.28 MB |
+| kobold | kobold, kobold miner, kobold chieftain | 20k faces, `tail`, `headOwn` | 0.19 MB |
+| orc | orc and its six ranks | | 0.29 MB |
+| hobgoblin | hobgoblin | | 0.28 MB |
+| bugbear | bugbear (mace `weaponScale` 1.6) | `headOwn` | 0.28 MB |
+| gnoll | gnoll | | 0.28 MB |
+| ogre | ogre | | 0.29 MB |
+| troll | troll (own colours), cave, forest, swamp, frost/ice, giant sea troll (`mobSkin` from `TROLL`) | `curl: 0` (open claws), `faceMin`/`faceRamp` | 0.27 MB |
+
+Their sizes (`KOB_S`, `ORC_S`, ... before `MONSTER_PORTRAITS`) put each head where the old model's stood. `tools/tests/t_zmob.js` is the
+`headOwn` (0 to 1) paints the head in Pixal3D's own colours, matched to the picture's mean and spread: use it when the picture's face lands off the mesh's (a head bent forward, a long snout).
+A mesh eye pair counts only when level; otherwise `headFit` runs. The colour filled round the back is capped at the picture's 97th-percentile brightness.
+`ZLINE='goblin,kobold,orc,bugbear,ogre,troll'` on the probe also writes `shots/zmob_lineup.jpg`, the portraits side by side at game size.
+
+probe for any of them: `ZMOB='kobold,orc warrior' node tools/tests/run.js --headed --pos=-1608,228 zmob` writes `shots/zmob_<kit>.jpg`
+(five views x rest / walk / wind-up / strike), `zmob_<kit>_head.jpg` and `zmob_<kit>_compare.jpg` (the picture beside renders on white).
 
 ## Size
 

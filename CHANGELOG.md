@@ -1,3 +1,10 @@
+## RS-957 - Seven More Monsters
+
+- **Kobolds, orcs, hobgoblins, bugbears, gnolls, ogres and trolls are remade**, each from a realistic reference as one body that bends at every joint: a scaled kobold with a swaying tail, a tusked orc in furs, a red-skinned hobgoblin soldier, a bear-headed bugbear, a spotted hyena-headed gnoll, a vast sallow ogre and a lanky, long-armed troll.
+- **Every tier of a family wears its new body for now** (all the orcs, all the kobolds), each with its own weapon; their helms and armour come back when the tiers get looks of their own.
+- **One troll, many hides.** Cave, forest, swamp, frost, ice and sea trolls are the new troll in their own colours.
+- **Bigger brutes.** An ogre now stands about a third taller than an orc, and a bugbear a little taller, with a mace to match.
+
 ## RS-956 - The New Goblin
 
 - **Goblins are remade.** The first monster of a full remake of every creature: a wiry, grey-green goblin in ragged leather with long ears, a hooked nose and clawed feet, made as one body that bends at every joint instead of the old shapes stuck together. It keeps its own scimitar and shield, held in a real grip.

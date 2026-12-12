@@ -78,7 +78,7 @@ def main(a):
         with open(os.path.join(HERE, 'out', name + '_blender.txt'), 'w') as f:
             subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(HERE, 'rig.py'), '--', name], stdout=f, stderr=subprocess.STDOUT)
         for _ in range(600):   # (the launcher can return before Blender is done)
-            if os.path.exists(log) and open(log).read().rstrip().endswith('DONE'): break
+            if os.path.exists(log) and open(log).read().rstrip().endswith(('DONE', 'FAILED')): break
             time.sleep(1)
         txt = open(log).read() if os.path.exists(log) else '(no log)'
         print(txt[-3000:])

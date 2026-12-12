@@ -1,12 +1,121 @@
 {
-  "_doc": "One entry per image-to-3D creature. desc goes into the FLUX recipe (gen.py). img is the chosen picture (tools/mob3d/img), glb the Pixal3D mesh (tools/mob3d/glb, not committed). rig options: faces (decimate target), armDeg (how far out the arms hang once posed down for the game, degrees), hem (0..1: how much a skirt or rag hem follows the legs), smooth (weight smoothing passes), skinTol (chromaticity distance for the skin class, .035), skinIsland (dark non-skin islands under this many vertices become skin, 60). Not yet: a tail bone (the game side is ready: rig.tail in MOBK_RIGS hangs a swaying rig.tfxTail; rig.py would have to find the tail and weight it to bone 16). over: joint overrides, model units after import (z up, -y front), any of sh, el, wr, tip, hip, knee, ank, toe (right side, mirrored) or neck, crown, pelvis, waist, as a height (number), [x, y, z] or {\"x\": ...}. kit: the MOBK name in depthcrawl.html (portraits ask for it with mobk:'<kit>'; skin recolours the skin class, mobTint tints it all).",
+  "_doc": "One entry per image-to-3D creature. desc goes into the FLUX recipe (gen.py). img is the chosen picture (tools/mob3d/img), glb the Pixal3D mesh (tools/mob3d/glb, not committed). rig options: faces (decimate target), armDeg (how far out the arms hang once posed down for the game, degrees), hem (0..1: how much a skirt or rag hem follows the legs), smooth (weight smoothing passes), skinTol (chromaticity distance for the skin class, .035), skinIsland (dark non-skin islands under this many vertices become skin, 60). tail (true: find the tail and weight it to bone 16, exported as rig.tail; tailClear, x H), curl (weapon-hand fist, 0 open), faceMin/faceRamp, headFit/headReach, symBack, edgeErode, voxel (see README). over: joint overrides, model units after import (z up, -y front), any of sh, el, wr, tip, hip, knee, ank, toe (right side, mirrored) or neck, crown, pelvis, waist, as a height (number), [x, y, z] or {\"x\": ...}. kit: the MOBK name in depthcrawl.html (portraits ask for it with mobk:'<kit>'; skin recolours the skin class, mobTint tints it all).",
   "goblin": {
     "kit": "goblin",
     "desc": "a wiry goblin, small and lean with long sinewy arms, green-grey warty skin, big pointed ears, long hooked nose, sharp yellow eyes, snarling with small jagged teeth, mean and dangerous, wearing a ragged dark leather jerkin and torn cloth scraps tied with a belt, a short tattered loincloth that stops above the knees, bare thin legs, bare clawed feet",
     "seed": null,
     "img": "goblin.png",
     "glb": "goblin.glb",
-    "rig": { "faces": 30000, "armDeg": 6, "hem": 0.6, "smooth": 6 },
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "kobold": {
+    "kit": "kobold",
+    "desc": "a small kobold, a clearly reptilian little dragon-kin humanoid, a short blunt dragon-like snout with a mouth of small sharp visible teeth, rust-brown scaled hide covered in small scales with a paler tan scaled belly, two small horns swept back from the head, slit-pupil yellow reptile eyes, the head facing the camera squarely, thin wiry limbs, clawed hands, clawed bare feet, wearing torn brown cloth rags tied with a rope belt, a long scaly tail hanging down behind its legs and curling out to one side, the tail clear of both feet",
+    "seed": null,
+    "img": "kobold.png",
+    "glb": "kobold.glb",
+    "rig": {
+      "faces": 20000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "tail": true,
+      "headOwn": 1.0
+    },
+    "over": {}
+  },
+  "orc": {
+    "kit": "orc",
+    "desc": "a big muscular orc brute, broad shoulders and thick arms, grey-green skin, heavy jaw with two large lower tusks, small fierce yellow eyes, black hair in a topknot, wearing fur shoulder pelts, a hide vest, a wide leather belt, a short fur and hide kilt above the knees, bare muscular legs, bare feet",
+    "seed": null,
+    "img": "orc.png",
+    "glb": "orc.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "hobgoblin": {
+    "kit": "hobgoblin",
+    "desc": "a tall disciplined hobgoblin soldier, lean and muscular, orange-red skin, flat broad nose, pointed ears, stern yellow eyes, black hair tied back, wearing dark leather lamellar armour on the chest and shoulders, a dark leather skirt of straps above the knees, leather bracers, bare forearms, dark trousers and leather boots",
+    "seed": null,
+    "img": "hobgoblin.png",
+    "glb": "hobgoblin.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "bugbear": {
+    "kit": "bugbear",
+    "desc": "a huge bugbear, a goblinoid covered in shaggy brown fur on its body but with a short-furred face, a bear-like face with a dark bare leathery muzzle and black nose, big glowing yellow eyes clearly visible, two lower fangs jutting up from the jaw, round ears, no fur over the brow, very long arms with big clawed hands, wearing a crude hide vest and a hide loincloth tied with a rope belt, bare furry legs and big clawed bare feet",
+    "seed": null,
+    "img": "bugbear.png",
+    "glb": "bugbear.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0
+    },
+    "over": {}
+  },
+  "gnoll": {
+    "kit": "gnoll",
+    "desc": "a gnoll, a hyena-headed humanoid, lean and tall, spotted tan fur, a hyena's muzzle with sharp teeth, round ears, a short bristly dark mane, yellow eyes, wearing ragged leather and hide scraps on the chest and a ragged hide kilt above the knees, digitigrade furry legs, clawed hands and paw feet",
+    "seed": null,
+    "img": "gnoll.png",
+    "glb": "gnoll.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "ogre": {
+    "kit": "ogre",
+    "desc": "a very large fat ogre, a huge round belly, thick heavy arms and short thick legs, sallow yellowish-tan skin, a small bald head with a heavy brow, a big underbite with crooked teeth, small yellow eyes, wearing only a dirty hide loincloth with a rope belt and a hide strap over one shoulder, bare feet",
+    "seed": null,
+    "img": "ogre.png",
+    "glb": "ogre.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6
+    },
+    "over": {}
+  },
+  "troll": {
+    "kit": "troll",
+    "desc": "a tall lanky troll, long thin limbs, very long arms reaching past its knees, warty green-grey hide, a bald warty head with big pointed ears, a long drooping nose, a wide mouth with small sharp yellow teeth, small glowing yellow eyes, the face clearly visible, long black claws on its hands and feet, hunched shoulders, wearing only a ragged brown hide loincloth",
+    "seed": null,
+    "img": "troll.png",
+    "glb": "troll.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "curl": 0,
+      "faceMin": 0.0,
+      "faceRamp": 0.2
+    },
     "over": {}
   }
 }
