@@ -225,6 +225,56 @@ Faces (RS-960 review). The kits' faces go through four steps, on by default:
 `tools/mob3d/faces.py <kits>` makes `tests/shots/zmob_faces960.jpg`: each reference face crop beside the kit's `zmob_<kit>_face.jpg`
 (t_zmob's front close-up on white), with the skin colour difference.
 
+### Batch 5 (RS-961): monsters, wings
+
+Photoreal dark-fantasy monsters. Each portrait is `HUM(MKIT(kit, {...}), <SIZE>*<its old scale>)`: `MKIT` is `HKIT` without the human
+head and skin, the portrait keeping its weapon, aura, `lift` and old height; kin by `mobTint`, `mobSkin` or `mobDye`.
+
+| Kit | Portraits (kin) | Options | Packed |
+|---|---|---|---|
+| stonegolem | animated statue, mine golem (brown tint), the buried titan (darker tint) | `clothDist` 0.3, `hem` 0, `face` off, `curl` 2.2, `backMirror` 1 | 0.29 MB |
+| irongolem | iron golem | as stonegolem, `armDeg` 16 | 0.29 MB |
+| icegolem | ice golem, ice golem elder, the frozen titan (tints) | as stonegolem | 0.28 MB |
+| sandgolem | sand golem, the sandstorm titan (tint) | as stonegolem, `headOwn` 1 | 0.29 MB |
+| ushabti | ushabti, tomb colossus (sandstone tint) | `headOwn` 1, `groups` 8, `backMirror` 1, `bgFlood` + `bgEdge` 0.02 (white kilt); face texture | 0.32 MB |
+| sahuagin | sahuagin raider, deep one hybrid, deep one elder, merrow, merfolk raider (`mobSkin`) | `headOwn` 0.5, `face` off | 0.27 MB |
+| hag | sea hag (`mobSkin` sea-green), bog hag | `headOwn` 1, `skinH`/`skinS` (grey-green skin), `faceDense` 40, `faceTol` 3; face texture | 0.27 MB |
+| dryad | dryad, ancient dryad queen | `headOwn` 1, `skinH`/`skinS`, neck/shoulder/elbow `over` (the hair hid them); face texture | 0.30 MB |
+| mephit | dust mephit, ice mephit (icy tint) | `wings`, `tail`, `armZ`, `face` off, `headOwn` 1 | 0.26 MB |
+| imp | imp, treasure imp (gold tint); the warlock's imp familiar | `wings`, `tail`, `armZ`, `face` off, `headOwn` 1 | 0.26 MB |
+| succubus | succubus; the familiar | `wings`, `tail`, `armZ`, `wingFold` [1.4, 1, .9, .4], `face` off, `headOwn` 1 | 0.27 MB |
+| balor | balor (`monSizeK` 2.1 as before); the familiar | `wings`, `armZ`, `face` off, `headOwn` 1 | 0.27 MB |
+| vrock | vrock; the familiar | `wings`, `armZ`, neck/shoulder `over` (the ruff hid them), `face` off, `headOwn` 1 | 0.23 MB |
+| anubis | anubis warden | `face` off | 0.28 MB |
+
+The castellan's blade and the king's champion wear the batch-4 knight kit (`mobDye` red, the champion's steel gilded; `skipB` the hands).
+Left on the old model: the aberrant thrall (a tentacle head), the vine horror (no body to rig) and the umber hulk (FLUX would not draw its
+mandibles). Sizes: `STG_S`..`ANU_S` beside `MKIT`; the golems and the ushabti match the old figure's top (their heads sit low or under a
+nemes), the rest its head. Probes: `t_zhead961` (head and top, kit and old), `t_zvar961` (`shots/zmob_variants961.jpg`), `t_zmean961`
+(a kit's mean colour, for tints), `t_zfold961` (a winged kit folded by other `wingFold` settings, `ZF`), `t_zgame961`.
+
+Wings (`wings`: true). `wing_mask` finds the sheet spread behind the back: seeds far out to the sides above mid height (`wingSeed` 0.36 H),
+a plane `y = a + b|x| + cz` fitted to them, the points within its tolerance (`wingTol` 0.02 H or 3 robust deviations) joined to the seeds.
+The joints are found on the body's triangles alone (`body_tris`, also for headDense's quick copy); arm loops on the wing sheet are skipped,
+and `armZ` ([.35, .6] for wings) keeps the arm's seed below the wings' inner edge. `wing_bones`: the root on the back (`wingRootX` 0.5 of
+the way from the spine to the shoulder, `wingRootZ` 0.04 H over it, just inside the back), the tip the furthest wing point, the wrist the
+top of the leading edge between 30% and 70% out; mirrored. Bone heat weighs bones `wa`/`wb` a side (17 to 20); then the mask grows over
+what heat gives a wing away from the root (the leading edge bends out of the plane), loses what heat gives the head, an arm or a leg (hair,
+horns), and never reaches the middle of the back (between the roots, or below them inside the shoulders: hair, a ruff); a wing point keeps
+only its wing's bones (the chest within `wingRootR` 0.04 H of the root); off the mask, a wing's share fades over `wingReach` 0.08 H from the
+wing, and is dropped on an arm, the head, a leg or in front of the back. Triangles between a wing and an arm or the hips are cut. Exported
+as `rig.wing` {r: the root from the pelvis, e: the wrist from the root, f: the fold}. In the game (pack.py's once-hook): `skfKit`'s
+`extra.more` hangs two groups a side from the chest (`rig.mkWings`), the generic HUM wings and tail are skipped when the kit has its own,
+and `m3dPoseMkWings` folds them at rest - the inner bone swept back by f[0] and lowered by f[1], the outer swept by f[2] and lowered by
+f[3] (default [.8, -.15, .8, .9]: a half fold, the wrists up and out behind the shoulders where they show from the front, the tips down and apart; per kit in `wingFold`: balor and vrock the default, succubus [.9, .4, .5, 1.8]; a walker sways them a little) - spreading them through the wind-up and strike, and a flyer
+(`lift`) keeps them spread and beating. Monster faces (imp, mephit, vrock, balor, succubus) keep Pixal3D's own paint (`face` off,
+`headOwn` 1): the face texture streaked them, and on the vrock it lost the bald head.
+
+Other new rig options: `skinH`/`skinS` ([lo, hi] hue and saturation): a skin that isn't a human hue (the hag's grey-green, the dryad's
+green) for face_colour. `armFar` (H) / `armMid` (of the shoulder's distance from the middle): points further from the arms, or nearer the
+middle, lose their arm weights, before and after smoothing (tried on the dryad's hair; the fix there was the joints, so both are off).
+`crumbs` (default 80): pieces of fewer triangles are dropped; small pieces are now logged with their place and bones.
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water

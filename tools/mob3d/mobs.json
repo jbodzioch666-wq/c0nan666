@@ -692,5 +692,327 @@
       "pelvis": -0.055,
       "waist": 0.055
     }
+  },
+  "stonegolem": {
+    "kit": "stonegolem",
+    "desc": "photorealistic, real weathered stone texture with chips, cracks and lichen, a massive stone golem, a towering humanoid statue built of rough-hewn grey granite blocks, a broad blocky chest, thick heavy stone arms, big blocky stone hands with thick stone fingers, thick pillar-like stone legs, a small square stone head set low between the shoulders with a heavy brow, two glowing pale blue eyes in a plain flat carved stone face, deep cracks and chiselled seams between the stone plates, big flat stone feet",
+    "seed": null,
+    "img": "stonegolem.png",
+    "glb": "stonegolem.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "curl": 2.2,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "irongolem": {
+    "kit": "irongolem",
+    "desc": "photorealistic, real forged metal texture, a massive iron golem, a towering humanoid construct of heavy dark riveted iron plates, a barrel chest of thick plate with glowing orange runes etched into it, thick armoured arms, big jointed iron gauntlet hands, thick plated legs, a small rounded iron helm-head with a narrow visor slit glowing orange, soot-blackened iron with streaks of rust, heavy iron feet",
+    "seed": null,
+    "img": "irongolem.png",
+    "glb": "irongolem.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 16,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "curl": 2.2
+    },
+    "over": {}
+  },
+  "icegolem": {
+    "kit": "icegolem",
+    "desc": "photorealistic, real ice and snow texture, a massive ice golem, a towering humanoid of thick cloudy pale blue glacier ice and packed white snow, jagged ice shards jutting from the shoulders, a heavy blocky chest, thick ice arms, big blunt ice hands, thick ice legs, a small craggy head of ice with two glowing pale blue eyes, frost and snow caked in its cracks, big blunt ice feet",
+    "seed": null,
+    "img": "icegolem.png",
+    "glb": "icegolem.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "curl": 2.2
+    },
+    "over": {}
+  },
+  "sandgolem": {
+    "kit": "sandgolem",
+    "desc": "photorealistic, real sand and sandstone texture, a hulking sand golem, a massive humanoid of packed tan desert sand and crumbling yellow sandstone, sand trickling from its joints, a heavy chest, thick arms, big blunt sandy hands, thick legs, a rough lumpy head with two glowing amber eyes and no mouth, a cracked dry crust over its body, big blunt feet",
+    "seed": null,
+    "img": "sandgolem.png",
+    "glb": "sandgolem.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "curl": 2.2,
+      "headOwn": 1.0
+    },
+    "over": {}
+  },
+  "ushabti": {
+    "kit": "ushabti",
+    "desc": "photorealistic, real glazed ceramic and painted stone, an ancient Egyptian ushabti statue come to life, a tall slender man-shaped figure of glossy turquoise-blue glazed faience, a striped blue and gold nemes headdress, a calm smooth carved face with painted black kohl-lined eyes and a closed mouth, a broad gold and lapis beaded collar, gold armbands, a white pleated linen kilt with a gold belt, bare blue glazed arms and legs, bare feet",
+    "seed": null,
+    "img": "ushabti.png",
+    "glb": "ushabti.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0,
+      "bgFlood": true,
+      "bgEdge": 0.02,
+      "stretchCut": 3
+    },
+    "over": {}
+  },
+  "sahuagin": {
+    "kit": "sahuagin",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, an upright sahuagin sea devil, a fish-man, a shark-like fish head with a wide closed mouth lined with small sharp teeth, round black fish eyes, a spiny fin crest on top of the head, slick wet dark green-teal scales all over, a paler grey-green scaled belly, webbed clawed hands, webbed clawed feet, small fins on the forearms and calves, wearing a short loincloth of dark seaweed tied with a cord of shells",
+    "seed": null,
+    "img": "sahuagin.png",
+    "glb": "sahuagin.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 0.5,
+      "face": false
+    },
+    "over": {}
+  },
+  "hag": {
+    "kit": "hag",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a hideous ancient swamp hag, an old crone woman, sallow grey-green wrinkled warty skin, a long hooked nose, deep-set pale eyes, thin closed lips, long lank tangled grey-black hair hanging past the shoulders, a gaunt bony frame, long bony fingers with long black nails, wearing tattered layered dark moss-green and brown rags and a torn shawl, a ragged skirt to mid-calf, bare bony grey-green feet",
+    "seed": null,
+    "img": "hag.png",
+    "glb": "hag.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0,
+      "skinH": [
+        0.1,
+        0.24
+      ],
+      "skinS": [
+        0.06,
+        0.4
+      ],
+      "faceDense": 40,
+      "faceTol": 3
+    },
+    "over": {}
+  },
+  "dryad": {
+    "kit": "dryad",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a dryad, a forest spirit woman, smooth pale green skin with faint patterns of bark on the arms and legs, a calm beautiful face with green eyes, long thick hair of green leaves and thin vines, a short dress of overlapping green leaves and vines reaching to the knees, bare green arms, bare green legs, bare feet",
+    "seed": null,
+    "img": "dryad.png",
+    "glb": "dryad.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0,
+      "skinH": [
+        0.14,
+        0.3
+      ],
+      "skinS": [
+        0.1,
+        0.55
+      ]
+    },
+    "over": {
+      "neck": 0.27,
+      "sh": [
+        -0.082,
+        -0.019,
+        0.22
+      ],
+      "el": [
+        -0.128,
+        0.02,
+        0.115
+      ]
+    }
+  },
+  "mephit": {
+    "kit": "mephit",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a small dust mephit, a gaunt little imp-like elemental creature, dry cracked grey-tan dusty skin, a pointed impish face with glowing yellow eyes and a closed mouth, small pointed ears, thin limbs, clawed hands and clawed feet, two small leathery bat wings, the two wings spread wide out to the sides and up from the shoulder blades, well clear of the arms and the head, the whole of both wings visible",
+    "seed": null,
+    "img": "mephit.png",
+    "glb": "mephit.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "wings": true,
+      "tail": true,
+      "armZ": [
+        0.35,
+        0.6
+      ],
+      "face": false,
+      "headOwn": 1.0
+    },
+    "over": {}
+  },
+  "imp": {
+    "kit": "imp",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, an imp, a small wiry devil, red skin, two small curved black horns, pointed ears, a mean pointed face with glowing yellow eyes and a closed mouth, a thin muscular body, clawed hands, clawed feet, a long thin tail ending in a spade tip curling out to one side clear of the legs, two leathery dark red bat wings, the two wings spread wide out to the sides and up from the shoulder blades, well clear of the arms and the head, the whole of both wings visible",
+    "seed": null,
+    "img": "imp.png",
+    "glb": "imp.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "wings": true,
+      "tail": true,
+      "armZ": [
+        0.35,
+        0.6
+      ],
+      "face": false,
+      "headOwn": 1.0
+    },
+    "over": {}
+  },
+  "succubus": {
+    "kit": "succubus",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a succubus demoness, a beautiful woman with pale rose-pink skin, a calm stern face with dark eyes, long straight black hair, two curved black horns on her head, wearing a dark crimson leather corset and a short dark leather skirt, tall black leather boots, a long thin tail with a spade tip curling out to one side clear of the legs, two large dark crimson leathery bat wings, the two wings spread wide out to the sides and up from the shoulder blades, well clear of the arms and the head, the whole of both wings visible",
+    "seed": null,
+    "img": "succubus.png",
+    "glb": "succubus.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "wings": true,
+      "tail": true,
+      "armZ": [
+        0.35,
+        0.6
+      ],
+      "face": false,
+      "headOwn": 1.0,
+      "wingFold": [
+        0.9,
+        0.4,
+        0.5,
+        1.8
+      ],
+      "stretchCut": 3,
+      "armSplit": true,
+      "wingCap": [
+        65,
+        0
+      ]
+    },
+    "over": {}
+  },
+  "balor": {
+    "kit": "balor",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a towering balor, a huge muscular demon, dark red-black volcanic skin with faint glowing orange cracks, a bestial horned demon head with glowing orange eyes, a closed fanged mouth, two long curved black horns, a massive chest, thick muscular arms, big clawed hands, thick legs, big clawed feet, a black hide loincloth, two huge black leathery bat wings, the two wings raised high and spread wide out to the sides and up from the shoulder blades, well clear of the arms and the head, the bottom edge of each wing above the elbows, the whole of both wings visible",
+    "seed": null,
+    "img": "balor.png",
+    "glb": "balor.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "wings": true,
+      "armZ": [
+        0.35,
+        0.6
+      ],
+      "face": false,
+      "headOwn": 1.0,
+      "wingFold": [
+        0.8,
+        -0.15,
+        0.8,
+        0.9
+      ]
+    },
+    "over": {}
+  },
+  "vrock": {
+    "kit": "vrock",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a vrock demon, a tall gaunt vulture-headed demon, a bald wrinkled vulture head with a long hooked beak and small red eyes, a ruff of dark feathers round the neck, grey-green leathery skin, the gaunt sinewy body of a man, long sinewy arms with clawed hands, scrawny legs ending in bird talons, two broad solid dark brown vulture wings, the feathers lying smooth and tightly overlapped into one solid unbroken surface like an eagle's wing, no gaps or loose feathers, the two wings spread wide out to the sides and up from the shoulder blades, well clear of the arms and the head, the whole of both wings visible",
+    "seed": null,
+    "img": "vrock.png",
+    "glb": "vrock.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "wings": true,
+      "armZ": [
+        0.35,
+        0.6
+      ],
+      "face": false,
+      "headOwn": 0,
+      "wingFold": [
+        0.8,
+        -0.15,
+        0.8,
+        0.9
+      ],
+      "wingTolMax": 0.03,
+      "faceFit": false,
+      "wingNoHead": true
+    },
+    "over": {}
+  },
+  "anubis": {
+    "kit": "anubis",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, an anubis warden, a tall muscular jackal-headed god-warrior, a black jackal head with tall pointed ears and a long narrow snout, golden eyes, the mouth closed, smooth jet-black skin over the whole body, a black chest, black arms and black hands, black legs, no pink skin anywhere, a broad gold and lapis beaded collar, gold armbands and bracers, a pleated white linen kilt to the knees with a gold belt and a blue and gold apron, bare black legs, bare black feet",
+    "seed": null,
+    "img": "anubis.png",
+    "glb": "anubis.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "face": false,
+      "stretchCut": 3,
+      "armSplit": true
+    },
+    "over": {}
   }
 }

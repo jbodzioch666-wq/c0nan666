@@ -35773,6 +35773,8 @@ const HGI_S = 1.096, FGI_S = 1.216, FRG_S = 1.066, SGI_S = 1.183, YETI_S = 1.40,
 const KOB_S = 0.475, ORC_S = 0.97, HOB_S = 1.02, BUG_S = 1.1, GNL_S = 0.95, OGR_S = 1.08;   /* (RS-957: the image-to-3D kits' sizes, each set so its head stands where the old model's did; the bugbear and the ogre a little bigger, the ogre clearly over an orc) */
 const HKIT = (kit, extra)=>Object.assign({mobk:kit, outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'human', skin:'#c89a78'}, extra||{});   /* (RS-960: the human foes are image-to-3D kits, see mobKit: bandit, pirate, pirate captain, soldier, knight, duelist, warlord, king, servant, maid, prisoner, jester, cultist, cult priest; each portrait keeps its weapon, shield and size, its cloth dyed its own colour (mobDye)) */
 const BAN_S = 0.953, PIR_S = 0.989, PCP_S = 0.923, SOL_S = 0.946, KNI_S = 0.918, DUE2_S = 1.023, WAR_S = 0.945, KING_S = 0.935, SRV_S = 0.901, MAID_S = 0.962, PRI_S = 0.941, JES_S = 0.968, CUL_S = 0.95, CPR_S = 0.947;   /* (each kit's head at scale 1 the old figure's 0.61; the maid's her old 0.587 at 0.92) */   /* (RS-960: the human kits' sizes, each set so its head stands where the old model's did) */
+const MKIT = (kit, extra)=>Object.assign({mobk:kit, outfit:'none', leafDress:1, legWear:'skin', openHand:1}, extra||{});   /* (RS-961: batch 5's monsters are image-to-3D kits, see mobKit: golems of stone, iron, ice and sand, the ushabti (the tomb colossus its sandstone cousin), the sahuagin (every fish-headed sea folk), the hag, the dryad, the mephit, the imp, the succubus, the balor, the vrock and the anubis warden; each keeps its weapon, aura and height, kin by mobSkin or mobTint; winged ones fold their own wings, see m3dPoseMkWings) */
+const STG_S = 0.885, IRG_S = 0.88, ICG_S = 0.85, SNG_S = 0.82, USH_S = 0.9, SAH_S = 0.94, HAG_S = 0.525, DRY_S = 0.988, MEP_S = 0.806, IMP_S = 1.04, SUC_S = 1.09, BAL_S = 0.783, VRK_S = 1.09, ANU_S = 0.826;   /* (RS-961: the batch-5 kits' sizes, each set so the figure stands about as tall as the old one) */
 const MONSTER_PORTRAITS = {
   // ---- the core roster ----
   'giant rat':        BST({head:'rat', fur:'#6e5a4a', tail:'rat', legs:'short', len:0.9, eyes:'255,60,60'}, 0.42),
@@ -35808,15 +35810,15 @@ const MONSTER_PORTRAITS = {
   // ---- the sea ----
   'giant crab':       MP(mpArachnid,{kind:'crab', chitin:'#b8503a'},0.62),
   'quipper swarm':    MP(mpSwarm,{paint:mpFish, o:{skin:'#7a8a9a', belly:'#e0b0a0', quip:true}, spots:[[-16,-10,0.42],[14,-4,0.4],[-4,12,0.44],[18,18,0.36]]},0.62),
-  'merfolk raider':   HUM({head:'fish', skin:'#6a9aa8', outfit:'scales', fin:'#3a7a8a', weapon:'trident', feet:'none'}, 1.0),
+  'merfolk raider':   HUM(MKIT('sahuagin', {head:'fish', skin:'#6a9aa8', mobSkin:'#5a8aa8', weapon:'trident'}), SAH_S),
   'giant eel':        MP(mpSerpent,{kind:'eel', scale:'#4a6a58', belly:'#b8c098'},0.95),
   'reef shark':       MP(mpFish,{skin:'#6a7a8a'},0.62),
-  'merrow':           HUM({head:'fish', skin:'#4f7a5a', outfit:'scales', fin:'#2f5a3a', weapon:'trident', bulk:1.35, claws:true, feet:'claw'}, 1.2),
+  'merrow':           HUM(MKIT('sahuagin', {head:'fish', skin:'#4f7a5a', mobSkin:'#4f7a4a', weapon:'trident'}), SAH_S*1.2),
   'giant octopus':    MP(mpTentacled,{skin:'#b0506a'},0.95),
   'giant jellyfish swarm': MP(mpOoze,{kind:'jelly', col:'200,150,220'},0.95),
-  'sahuagin raider':  HUM({head:'fish', skin:'#3f7a6a', outfit:'scales', fin:'#2a5a4a', weapon:'trident', claws:true, feet:'claw', eyes:'255,220,80'}, 1.0),
+  'sahuagin raider':  HUM(MKIT('sahuagin', {head:'fish', skin:'#3f7a6a', weapon:'trident'}), SAH_S),   /* (RS-961: the image-to-3D sahuagin, see mobKit) */
   'hunter shark':     MP(mpFish,{skin:'#5a6a80', len:1.1},0.7),
-  'sea hag':          HUM({head:'hag', skin:'#7a9a7a', hair:'#3a5a4a', outfit:'rags', cloth:'#2a3a30', claws:true, warts:true, eyes:'180,255,200'}, 0.96),
+  'sea hag':          HUM(MKIT('hag', {head:'hag', skin:'#7a9a7a', mobSkin:'#4a6a5a'}), HAG_S*0.96),
   'giant sea troll':  HUM(TROLL('#4a7a78',{hair:'#2a4a4a'}), 1.29),
   'plesiosaurus':     DRG({scale:'#5a7a5a', belly:'#c0c8a0', wings:false, legs:0, flippers:true, horns:false},1.05),
   'giant shark':      MP(mpFish,{skin:'#4a5a6a', len:1.2},0.8),
@@ -35843,7 +35845,7 @@ const MONSTER_PORTRAITS = {
   'warlord':          HUM(HKIT('warlord', {weapon:'greataxe'}), WAR_S*1.08),
   'knight-captain':   HUM(HKIT('knight', {weapon:'sword', shield:{col:'#2a2a6a',rim:'#d8b050',emblem:'#d8b050'}, mobDye:{h:355, w:25, s:0.35, to:'#2a2a6a'}}), KNI_S*1.06),
   'champion duelist': HUM(HKIT('duelist', {weapon:'sword', offhand:'dagger', mobDye:{h:345, w:30, s:0.3, to:'#4a1020'}}), DUE2_S*1.02),
-  "castellan's blade":HUM({outfit:'plate', plate:'#b0b8c0', weapon:'greatsword', helm:'winged', cape:'#6a1a1a'}, 1.08),
+  "castellan's blade":HUM(HKIT('knight', {weapon:'greatsword', mobDye:{h:355, w:25, s:0.35, skipB:[7, 8, 13, 14], to:'#6a1a1a'}}), KNI_S*1.08),   /* (RS-961: the knight kit, see mobKit; red where its cloth was) */
   'warlord commander':HUM(HKIT('warlord', {weapon:'greataxe', mobDye:{h:20, w:25, s:0.3, skipB:[2, 6, 7, 8, 12, 13, 14], to:'#6a1a1a'}}), WAR_S*1.1),
   'high commander':   HUM(HKIT('knight', {weapon:'sword', shield:{col:'#6a1a1a',rim:'#e0c060',emblem:'#e0c060'}, mobDye:[{h:355, w:25, s:0.35, to:'#6a1a1a'}, {grey:1, s:0.2, all:1, to:'#c0a060'}]}), KNI_S*1.1),
   'royal champion':   HUM(HKIT('knight', {weapon:'greatsword', mobDye:[{h:355, w:25, s:0.35, to:'#3a1a6a'}, {grey:1, s:0.2, all:1, to:'#d0b060'}], aura:null}), KNI_S*1.12),
@@ -35853,7 +35855,7 @@ const MONSTER_PORTRAITS = {
   /* (RS-840) the castle's king, in a crimson robe hemmed in gold, a long royal cloak edged and collared in white fur, crown and grey beard, a sword to hand; his royal guard in plate under his colours with their spears; his champion in gilded plate and a great helm */
   'king':           HUM(HKIT('king', {weapon:'sword', aura:'255,220,140'}), KING_S*1.16),
   'royal guard':    HUM(HKIT('soldier', {weapon:'spear', mobDye:{h:225, w:30, s:0.3, to:'#7a1020'}}), SOL_S*1.04),
-  "king's champion":HUM({outfit:'plate', plate:'#d8c070', tabard:'#7a1020', weapon:'greatsword', helm:'great', helmCol:'#c8a850', cape:'#5a0a18', capeEdge:'#d8b040'}, 1.12),
+  "king's champion":HUM(HKIT('knight', {weapon:'greatsword', mobDye:[{h:355, w:25, s:0.35, skipB:[7, 8, 13, 14], to:'#7a1020'}, {grey:1, s:0.2, all:1, to:'#d8c070'}]}), KNI_S*1.12),   /* (RS-961: the knight kit, gilded, crimson cloth) */
   /* (RS-842) the castle's folk: servants in homespun, the cook in his whites, maids, pages in the king's red; a ragged prisoner; the jester in motley and a belled cap */
   'castle servant': HUM(HKIT('servant'), SRV_S*0.96),
   'castle cook':    HUM(HKIT('servant', {mobDye:{h:25, w:25, s:0.25, skipB:[2, 4, 5, 7, 8, 10, 11, 13, 14], to:'#d8d0bc'}}), SRV_S*0.98),
@@ -35874,13 +35876,13 @@ const MONSTER_PORTRAITS = {
   'fanged initiate':  HUM(HKIT('cultist', {weapon:'dagger', mobDye:{grey:1, s:1, vmax:0.14, g:0.6, skipB:[4, 5, 10, 11], warm:0.12, to:'#3a1010'}}), CUL_S),
   'aberrant thrall':  HUM({outfit:'loin', skin:'#8a7aa0', cloth:'#2a1a3a', head:'tentacle', claws:true}),
   'cult inquisitor':  HUM(HKIT('cultist', {weapon:'sword'}), CUL_S),
-  'deep one hybrid':  HUM({outfit:'scales', skin:'#4a8a7a', head:'fish', fin:'#2a6a5a', claws:true, feet:'claw', weapon:'claws'}),
+  'deep one hybrid':  HUM(MKIT('sahuagin', {head:'fish', skin:'#4a8a7a', mobSkin:'#5a8a74', weapon:'claws'}), SAH_S),
   'tentacled horror': MP(mpTentacled,{skin:'#6a3a7a', arms:6, eyes:'220,255,120'},1.05),
   'cult high priest': HUM(HKIT('cultpriest', {weapon:'staff', gem:'255,120,255', sigil:'255,120,255', aura:'200,90,255', mobDye:{h:280, w:35, s:0.25, to:'#2a0a3a'}}), CPR_S*1.04),
   'mind-touched zealot': HUM(HKIT('cultist', {weapon:'sword', mobDye:{grey:1, s:1, vmax:0.14, g:0.6, skipB:[4, 5, 10, 11], warm:0.12, to:'#3a1a3a'}, aura:'200,90,255', auraA:0.08}), CUL_S),
   'aberration':       MP(mpTentacled,{kind:'eye', skin:'#7a4a6a', arms:7, eyes:'220,60,200'},1.0),
   'star-touched prophet': HUM(HKIT('cultpriest', {weapon:'staff', gem:'200,220,255', sigil:'200,220,255', aura:'150,180,255', mobDye:{h:280, w:35, s:0.25, to:'#1a2a5a'}}), CPR_S*1.04),
-  'deep one elder':   HUM({outfit:'scales', skin:'#3a7a6a', head:'fish', fin:'#1a5a4a', weapon:'trident', crown:true, bulk:1.2, claws:true, feet:'claw'}, 1.1),
+  'deep one elder':   HUM(MKIT('sahuagin', {head:'fish', skin:'#3a7a6a', mobSkin:'#2a5a52', weapon:'trident'}), SAH_S*1.1),
   'chosen of the deep': MP(mpTentacled,{skin:'#2a6a6a', arms:8, eyes:'120,255,220', aura:'90,220,200'},1.15),
   'avatar of the depths': MP(mpTentacled,{kind:'eye', skin:'#3a3a7a', arms:9, eyes:'120,200,255', aura:'120,160,255'},1.25),
   'high prophet of the abyss': HUM(HKIT('cultpriest', {weapon:'staff', gem:'200,255,120', aura:'160,90,255', mobDye:{h:280, w:35, s:0.25, to:'#1a0a2a'}}), CPR_S*1.1),
@@ -35895,15 +35897,15 @@ const MONSTER_PORTRAITS = {
   'cave troll':       HUM(TROLL('#6a6a6a',{hair:'#2a2a2a'}), 1.23),
   'duergar warlord':  HUM({mobk:'duergar', outfit:'none', leafDress:1, legWear:'skin', openHand:1, skin:'#7a7a80', weapon:'hammer'}, DUE_S*1.237),
   'umber hulk':       HUM({head:'mandible', skin:'#4a3a30', outfit:'none', claws:true, feet:'claw', bulk:1.5}, 1.2),
-  'animated statue':  HUM({head:'golem', skin:'#9a9a98', outfit:'stone', weapon:'sword', eyes:'140,200,255'}, 1.08),
-  'mine golem':       HUM({head:'golem', skin:'#7a6a58', outfit:'stone', ore:true, bulk:1.35, eyes:'255,170,60'}, 1.15),
+  'animated statue':  HUM(MKIT('stonegolem', {head:'golem', skin:'#9a9a98', weapon:'sword'}), STG_S*1.08),   /* (RS-961: the image-to-3D stonegolem, see mobKit) */
+  'mine golem':       HUM(MKIT('stonegolem', {head:'golem', skin:'#7a6a58', mobTint:'#352e27'}), STG_S*1.15),
   'roper':            MP(mpTentacled,{kind:'roper', skin:'#7a7060'},1.0),
-  'iron golem':       HUM({head:'golem', skin:'#6a7078', outfit:'metal', plate:'#6a7078', bulk:1.45, runes:'255,140,60', eyes:'255,140,60', weapon:'greatsword'}, 1.25),
+  'iron golem':       HUM(MKIT('irongolem', {head:'golem', skin:'#6a7078', weapon:'greatsword'}), IRG_S*1.25),   /* (RS-961: the image-to-3D irongolem, see mobKit) */
   'xorn':             MP(mpXorn,{},0.8),
   'stone giant':      HUM(GKIT('stonegiant', '#8a8a88'), SGI_S),
   'purple worm':      MP(mpSerpent,{kind:'worm', scale:'#6a3a7a', thick:1.3},1.3),
   'deep dwarf king':  HUM({mobk:'duergar', outfit:'none', leafDress:1, legWear:'skin', openHand:1, skin:'#8a8088', weapon:'hammer'}, DUE_S*1.52),
-  'the buried titan': HUM({head:'golem', skin:'#6a5a4a', outfit:'stone', bulk:1.6, runes:'255,200,90', eyes:'255,200,90', aura:'255,180,80'}, 1.34),
+  'the buried titan': HUM(MKIT('stonegolem', {head:'golem', skin:'#6a5a4a', mobTint:'#2e2720', aura:'255,200,90'}), STG_S*1.34),
   // ---- the forest ----
   'wolf':             BST({head:'canine', fur:'#7a7470', eyes:'255,210,90'}, 0.58),
   'brown bear':       BST({head:'bear', fur:'#6a4a30', tall:1.2, len:1.05, claws:true, tail:'stub', snarl:true}, 0.82),
@@ -35911,7 +35913,7 @@ const MONSTER_PORTRAITS = {
   'dire wolf':        BST({head:'canine', fur:'#4a4a50', tall:1.1, len:1.1, eyes:'255,120,60', bristle:true}, 0.7),
   'dire bear':        BST({head:'bear', fur:'#3a2a20', tall:1.3, len:1.1, claws:true, tail:'stub', bristle:true, eyes:'255,120,60'}, 0.9),
   'giant boar':       BST({head:'boar', fur:'#5a4030', legs:'short', hoof:true, tail:'stub', bristle:true}, 0.66),
-  'dryad':            HUM({head:'dryad', skin:'#7aa86a', hair:'#3a6a2a', outfit:'vines', feet:'none', weapon:'staff', gem:'180,255,140'}, 1.0),
+  'dryad':            HUM(MKIT('dryad', {head:'dryad', skin:'#7aa86a', weapon:'staff', gem:'180,255,140'}), DRY_S),   /* (RS-961: the image-to-3D dryad, see mobKit) */
   'giant elk':        BST({head:'elk', fur:'#8a6a48', legs:'long', hoof:true, tail:'stub', snarl:false, tall:1.1}, 1.05),
   'winter wolf':      BST({head:'canine', fur:'#d8e0e8', eyes:'140,210,255', frost:true, breath:'200,235,255'}, 0.64),
   'winter wolf alpha':BST({head:'canine', fur:'#e8eef4', eyes:'140,210,255', frost:true, breath:'200,235,255', tall:1.15, len:1.1, bristle:true}, 0.74),
@@ -35926,7 +35928,7 @@ const MONSTER_PORTRAITS = {
   'elder treant':     MP(mpTreant,{bark:'#4a3420', leaf:'#2f5a24', flowers:'#e8d0f0'},1.34),
   'forest wyrm':      DRG({scale:'#3a6a3a', belly:'#b8c088', legs:2, breath:'150,255,90', eyes:'255,240,90'}, 1.1),
   'greater forest wyrm': DRG({scale:'#2a5a2a', belly:'#a8b078', breath:'150,255,90', eyes:'255,240,90'}, 1.22),
-  'ancient dryad queen': HUM({head:'dryad', skin:'#8ab87a', hair:'#4a8a3a', outfit:'vines', feet:'none', weapon:'staff', gem:'200,255,160', crown:true, aura:'160,255,120'}, 1.08),
+  'ancient dryad queen': HUM(MKIT('dryad', {head:'dryad', skin:'#8ab87a', weapon:'staff', gem:'200,255,160', aura:'160,255,120'}), DRY_S*1.08),
   'the verdant horror': MP(mpTreant,{bark:'#2a3a1a', leaf:'#2a4a1a', thorns:true, flowers:'#c02a4a', eyes:'255,80,80'},1.34),
   // ---- the swamp ----
   'giant frog':       MP(mpFrog,{skin:'#5a8a3a'},0.5),
@@ -35938,7 +35940,7 @@ const MONSTER_PORTRAITS = {
   'will-o-wisp':      MP(mpOoze,{kind:'wisp', col:'170,255,210'},0.5, {lift:0.28}),
   'giant constrictor snake': MP(mpSerpent,{scale:'#6a7a3a', bands:'rgba(40,30,10,0.5)'},0.8),
   'lizardfolk chieftain': HUM({mobk:'lizardfolk', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'lizard', skin:'#4a6a3a', weapon:'greataxe'}, LZF_S*1.1),
-  'bog hag':          HUM({head:'hag', skin:'#8a8a5a', hair:'#3a3a28', outfit:'rags', cloth:'#3a3024', claws:true, warts:true, eyes:'255,220,80'}, 0.96),
+  'bog hag':          HUM(MKIT('hag', {head:'hag', skin:'#8a8a5a'}), HAG_S*0.96),   /* (RS-961: the image-to-3D hag, see mobKit) */
   'black dragon':     DRG({scale:'#1f2a24', belly:'#5a6a4a', breath:'150,220,80', eyes:'180,255,90'}, 1.24),
   'giant crocodile':  MP(mpFrog,{croc:true, skin:'#4a5a3a'},0.52),
   'vine horror':      HUM({head:'golem', skin:'#3a5a2a', outfit:'vines', claws:true, feet:'claw', eyes:'255,220,80', bulk:1.1}),
@@ -35951,19 +35953,19 @@ const MONSTER_PORTRAITS = {
   'giant vulture':    MP(mpBird,{feather:'#4a3a30', bald:true},0.72),
   'dune bandit':      HUM(HKIT('bandit', {weapon:'scimitar', mobDye:[{h:350, w:20, s:0.4, to:'#c8b890'}, {h:90, w:45, s:0.15, to:'#a88a5a'}]}), BAN_S),
   'giant desert scorpion': MP(mpArachnid,{kind:'scorpion', chitin:'#b88a4a'},0.74),
-  'sand golem':       HUM({head:'golem', skin:'#c8a878', outfit:'sand', bulk:1.3, eyes:'255,200,90'}, 1.12),
+  'sand golem':       HUM(MKIT('sandgolem', {head:'golem', skin:'#c8a878'}), SNG_S*1.12),   /* (RS-961: the image-to-3D sandgolem, see mobKit) */
   'giant hyena pack': MP(mpSwarm,{paint:mpBeast, o:{head:'hyena', fur:'#9a7a4a', spots:'rgba(50,30,15,0.7)', bristle:true}, spots:[[-18,-4,0.62],[16,6,0.58],[-2,14,0.66]]},0.66),
-  'dust mephit':      HUM({head:'fiend', skin:'#a89070', outfit:'none', wings:'bat', wingCol:'#8a7458', claws:true, feet:'claw', eyes:'255,210,120'}, 0.62, {lift:0.18}),
+  'dust mephit':      HUM(MKIT('mephit', {head:'fiend', skin:'#a89070', wings:'bat', wingCol:'#8a7458'}), MEP_S*0.62, {lift:0.18}),   /* (RS-961: the image-to-3D mephit, see mobKit) */
   'sandworm':         MP(mpSerpent,{kind:'worm', scale:'#b89a6a'},1.15),
   /* (RS-213) the pyramid's own: beetles, black jackals, asps, blue-glazed servant statues, jackal-headed wardens, crocodiles, a sphinx, a colossus - and the gods that guard the dead */
   'tomb scarab':      MP(mpArachnid,{kind:'beetle', chitin:'#1e4a4a', eyes:'120,255,200'},0.42),
   'tomb jackal':      BST({head:'canine', fur:'#2a2420', tall:0.95, len:0.95, eyes:'255,200,80'}, 0.52),
   'asp':              MP(mpSerpent,{scale:'#4a4a2a', bands:'rgba(210,180,60,0.55)'},0.7),
-  'ushabti':          HUM({head:'golem', skin:'#3a8a98', outfit:'stone', weapon:'spear', helm:'nemes', eyes:'255,220,120'}, 1.0),
-  'anubis warden':    HUM({head:'canine', skin:'#1a1612', outfit:'leather', cloth:'#c8a040', tabard:'#2a3a6a', emblem:'#e0b040', weapon:'spear', bulk:1.1, eyes:'255,200,60'}, 1.08),
+  'ushabti':          HUM(MKIT('ushabti', {head:'human', skin:'#3a8a98', weapon:'spear'}), USH_S),   /* (RS-961: the image-to-3D ushabti, see mobKit) */
+  'anubis warden':    HUM(MKIT('anubis', {head:'canine', skin:'#1a1612', weapon:'spear'}), ANU_S*1.08),   /* (RS-961: the image-to-3D anubis, see mobKit) */
   'sacred crocodile': MP(mpFrog,{croc:true, skin:'#5a6a3a', sacred:true},0.85),   /* (RS-362: about two tiles nose to tail) */
   'sphinx':           BST({head:'cat', fur:'#c8a060', mane:'#8a6a30', tall:1.15, len:1.15, eyes:'255,220,120'}, 0.78),
-  'tomb colossus':    HUM({head:'golem', skin:'#b89060', outfit:'stone', weapon:'greatsword', helm:'nemes', bulk:1.45, eyes:'255,160,60'}, 1.3),
+  'tomb colossus':    HUM(MKIT('ushabti', {head:'human', skin:'#b89060', mobTint:'#7a5f40', weapon:'greatsword'}), USH_S*1.3),
   'apep':             MP(mpSerpent,{scale:'#1a1a22', bands:'rgba(200,40,40,0.55)', thick:1.3},1.3),
   'ammit':            MP(mpFrog,{croc:true, skin:'#5a4a30', belly:'#c8b080', mane:true, sacred:true},0.72),
   'blue dragon wyrmling': DRG({scale:'#2a4a8a', belly:'#b0c0d8', breath:'140,200,255'}, 0.72),
@@ -35972,17 +35974,17 @@ const MONSTER_PORTRAITS = {
   'blue dragon':      DRG({scale:'#2a4a8a', belly:'#a0b0c8', breath:'140,200,255', eyes:'200,240,255'}, 1.24),
   'sand giant':       HUM(GKIT('stonegiant', '#b08a60', {mobSkin:'#b08a60'}), SGI_S),
   'greater sandworm': MP(mpSerpent,{kind:'worm', scale:'#a88a5a', thick:1.35},1.34),
-  'the sandstorm titan': HUM({head:'golem', skin:'#c8a070', outfit:'sand', bulk:1.6, eyes:'255,220,140', aura:'230,200,140', auraA:0.3}, 1.34),
+  'the sandstorm titan': HUM(MKIT('sandgolem', {head:'golem', skin:'#c8a070', mobTint:'#543d25', aura:'230,200,140', auraA:0.3}), SNG_S*1.34),
   'ancient blue dragon': DRG({scale:'#1f3a7a', belly:'#90a0c0', breath:'140,200,255', eyes:'200,240,255', aura:'120,170,255'}, 1.34),
   // ---- the tundra ----
-  'ice mephit':       HUM({head:'fiend', skin:'#a8d0e8', outfit:'ice', wings:'bat', wingCol:'#c8e4f4', claws:true, feet:'claw', eyes:'200,240,255'}, 0.62, {lift:0.18}),
+  'ice mephit':       HUM(MKIT('mephit', {head:'fiend', skin:'#a8d0e8', wings:'bat', wingCol:'#c8e4f4', mobTint:'#6a9ab8'}), MEP_S*0.62, {lift:0.18}),
   'yeti':             HUM({mobk:'yeti', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'yeti', skin:'#c8c0b8', mobSkin:'#f2f2f6'}, YETI_S),   /* (RS-958: the image-to-3D yeti, see mobKit; it fights with its claws) */
   'yeti alpha':       HUM({mobk:'yeti', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'yeti', skin:'#c0b8b0', mobSkin:'#f8f8fc'}, YETI_S*1.26/1.18),
   'frost spider':     MP(mpArachnid,{chitin:'#8aa8c0', frost:true, eyes:'140,220,255'},0.72),
   'polar bear':       BST({head:'bear', fur:'#e0e4e8', tall:1.25, len:1.1, claws:true, tail:'stub'}, 0.86),
   'frost troll':      HUM(TROLL('#8ab0c0',{hair:'#d8e8f0', eyes:'140,210,255'}), 1.23),
-  'ice golem':        HUM({head:'golem', skin:'#a8d0e8', outfit:'ice', bulk:1.3, eyes:'180,240,255'}, 1.12),
-  'ice golem elder':  HUM({head:'golem', skin:'#98c4e0', outfit:'ice', bulk:1.5, eyes:'180,240,255', aura:'180,230,255'}, 1.25),
+  'ice golem':        HUM(MKIT('icegolem', {head:'golem', skin:'#a8d0e8'}), ICG_S*1.12),   /* (RS-961: the image-to-3D icegolem, see mobKit) */
+  'ice golem elder':  HUM(MKIT('icegolem', {head:'golem', skin:'#98c4e0', mobTint:'#506b82', aura:'180,230,255'}), ICG_S*1.25),
   'white dragon wyrmling': DRG({scale:'#c8d8e8', belly:'#8aa0b8', breath:'220,240,255', eyes:'120,200,255'}, 0.72),
   'remorhaz':         MP(mpSerpent,{kind:'centipede', scale:'#8aa0b0'},0.8),
   'remorhaz elder':   MP(mpSerpent,{kind:'centipede', scale:'#6a8898'},0.95),
@@ -35990,15 +35992,15 @@ const MONSTER_PORTRAITS = {
   'frost giant jarl': HUM(GKIT('frostgiant', '#98bcd0', {weapon:'greataxe'}), FRG_S),
   'frost giant warlord': HUM(GKIT('frostgiant', '#98bcd0', {weapon:'greatsword'}), FRG_S),
   'white dragon':     DRG({scale:'#d8e4f0', belly:'#9ab0c4', breath:'220,240,255', eyes:'120,200,255'}, 1.24),
-  'the frozen titan': HUM({head:'golem', skin:'#a8c8e0', outfit:'ice', bulk:1.6, eyes:'180,240,255', aura:'180,230,255', auraA:0.25}, 1.34),
+  'the frozen titan': HUM(MKIT('icegolem', {head:'golem', skin:'#a8c8e0', mobTint:'#667888', aura:'180,230,255', auraA:0.25}), ICG_S*1.34),
   'ancient white dragon': DRG({scale:'#e8f0f8', belly:'#a8bcd0', breath:'220,240,255', eyes:'120,200,255', aura:'200,230,255'}, 1.34),
   // ---- familiars and summons ----
-  'imp':              HUM({head:'fiend', skin:'#b03a2a', outfit:'none', wings:'bat', wingCol:'#6a1a1a', tail:'spade', tailCol:'#8a2a1a', claws:true, feet:'claw'}, 0.55, {lift:0.15}),
-  'vrock':            HUM({head:'fiend', skin:'#6a7a4a', outfit:'none', wings:'feather', wingCol:'#4a4a2a', claws:true, feet:'claw', eyes:'255,80,40'}, 1.0),
-  'succubus':         HUM({head:'fiend', skin:'#c87a8a', hair:'#1a0a14', longHair:true, outfit:'leather', cloth:'#3a0a1a', wings:'bat', wingCol:'#4a0a1a', tail:'spade', tailCol:'#8a2a3a'}, 0.98),
+  'imp':              HUM(MKIT('imp', {head:'fiend', skin:'#b03a2a', wings:'bat', wingCol:'#6a1a1a', tail:'spade', tailCol:'#8a2a1a'}), IMP_S*0.55, {lift:0.15}),   /* (RS-961: the image-to-3D imp, see mobKit) */
+  'vrock':            HUM(MKIT('vrock', {head:'fiend', skin:'#6a7a4a', wings:'feather', wingCol:'#4a4a2a'}), VRK_S),   /* (RS-961: the image-to-3D vrock, see mobKit) */
+  'succubus':         HUM(MKIT('succubus', {head:'fiend', skin:'#c87a8a', wings:'bat', wingCol:'#4a0a1a', tail:'spade', tailCol:'#8a2a3a'}), SUC_S*0.98),   /* (RS-961: the image-to-3D succubus, see mobKit) */
   'orcus':            HUM({orc:1, head:'fiend', skin:'#9a6e5e', outfit:'none', leafDress:1, legWear:'skin', openHand:1, wings:'bat', wingCol:'#5a3028', tail:'dragon', tailCol:'#7a4a3e', weapon:'staff', weaponScale:1.9, bulk:1.3, eyes:'255,110,30', aura:'255,70,20', auraA:0.25}, 1.5),   /* (RS-946: the Blender figure, see ORC) */
   'mind flayer':      HUM({mfl:1, head:'fiend', skin:'#b48ab8', outfit:'none', leafDress:1, legWear:'skin', openHand:1}, 1.05),   /* (RS-949: the image-to-3D figure, see MFL) */
-  'balor':            HUM({head:'fiend', skin:'#8a1a0a', outfit:'loin', cloth:'#1a0a0a', wings:'bat', wingCol:'#3a0a0a', weapon:'sword', bulk:1.5, eyes:'255,180,40', aura:'255,90,20', auraA:0.3}, 1.3),
+  'balor':            HUM(MKIT('balor', {head:'fiend', skin:'#8a1a0a', wings:'bat', wingCol:'#3a0a0a', weapon:'sword', aura:'255,90,20', auraA:0.3}), BAL_S*1.3)   /* (RS-961: the image-to-3D balor, see mobKit) */
 };
 Object.assign(MONSTER_PORTRAITS, {
   'moss giant':      HUM(GKIT('hillgiant', '#5a7044', {mobTint:'#1a2413'}), HGI_S*1.3/1.34),
@@ -36021,7 +36023,7 @@ Object.assign(MONSTER_PORTRAITS, {
   'ice troll':       MONSTER_PORTRAITS['frost troll'],
   'mimic':           MP(mpMimic,{},0.72),   /* (RS-326) a chest with teeth, not a crab */
   'golden goblin':   HUM({mobk:'goblin', outfit:'none', leafDress:1, legWear:'skin', openHand:1, mobTint:'#e8b830', head:'goblin', skin:'#e8c040'}, 0.72),
-  'treasure imp':    HUM({head:'fiend', skin:'#d8a020', outfit:'none', wings:'bat', wingCol:'#8a6a10', tail:'spade', tailCol:'#a07a10', claws:true, feet:'claw'}, 0.55, {lift:0.15}),
+  'treasure imp':    HUM(MKIT('imp', {head:'fiend', skin:'#d8a020', wings:'bat', wingCol:'#8a6a10', tail:'spade', tailCol:'#a07a10', mobTint:'#b08a2a'}), IMP_S*0.55, {lift:0.15}),   /* (RS-961: the imp kit, gilded) */
   'giant mole':      BST({head:'bear', fur:'#3a3030', tall:0.85, len:1.45, claws:true, tail:'stub'}, 1.25),
   'king black dragon': DRG({scale:'#151a18', belly:'#3a3a30', breath:'255,120,40', eyes:'255,60,40', heads:3, form:'kbd'}, 1.55),
   'dagannoth':       HUM({head:'fish', skin:'#4a6a5a', outfit:'scales', fin:'#2a4a3a', claws:true, feet:'claw', bulk:1.4, eyes:'255,200,80'}, 1.25),
@@ -49065,6 +49067,7 @@ function skfKit(PARTS, RIG, part, extra, restBind, recol){
     const by = (a, s)=>a.find(q=>q.s===s), host = [rig.hips, rig.torsoIn, rig.head];
     for (const s of [-1, 1]){ const l = by(rig.legs, s), a = by(rig.arms, s); host.push(l.hip, l.knee, l.ankle, a.sh, a.el, a.hand); }
     for (const s of [-1, 1]) host.push((extra && extra(rig, s)) || rig.torsoIn);
+    if (extra && extra.more) for (const h of extra.more(rig)) host.push(h);   /* (RS-961: more bones of the creature's own - a winged kit's wings) */
     if (restBind) try{ m3dPoseHumanoid(rig, 0, 0, 0, 0, 0, {}); }catch(err){}   /* (RS-949: bound in the game's standing pose, so standing it looks just as modelled) */
     const bones = host.map(h=>{ const b = new T.Bone(); h.add(b); return b; }); root.updateMatrixWorld(true);
     let fm = null; if (g1.attributes.faceUv && typeof mobkFaceMat==='function') try{ fm = mobkFaceMat(mats, RIG); }catch(e){ console.warn(e); }
@@ -49103,34 +49106,48 @@ const TFX_RIGS = [{"hipY":0.47,"waist":0.1069,"hip":[-0.0534,-0.0214,-0.0357],"k
 const TFX = TFX_PARTS.map((P, i)=>skfKit(P, TFX_RIGS[i], 'tiefling', (rig, s)=>{ if (s < 0) return null; const g = new THREE.Group(); g.position.set(...TFX_RIGS[i].tail); rig.hips.add(g); rig.tfxTail = g; return g; }, true, TFX_PAINT));   /* (its tail on a bone of its own, rig.tfxTail, swaying) */
 /* MOBK-BEGIN (tools/mob3d/pack.py writes everything down to MOBK-END: edit pack.py, not this) */
 const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
+  anubis:'00052fe0',
+  balor:'8ce692bd',
   bandit:'9ca1e6b0',
   bugbear:'e5d879d0',
   cultist:'ce67e473',
   cultpriest:'baa186f5',
+  dryad:'cc6c6e47',
   duelist:'8070bfd7',
   duergar:'64dc93b2',
   firegiant:'8cc18197',
   frostgiant:'cd49be69',
   gnoll:'2d6da85f',
   goblin:'6af3b2e0',
+  hag:'706c0ead',
   hillgiant:'ffc9735f',
   hobgoblin:'366f543a',
+  icegolem:'4bd1db33',
+  imp:'6257cd6f',
+  irongolem:'da783a42',
   jester:'be538a80',
   king:'9f9d656c',
   knight:'6e745e57',
   kobold:'60934682',
   lizardfolk:'af20fc7e',
   maid:'2f295387',
+  mephit:'142d66cd',
   mummy:'833f1d78',
   ogre:'a2fc8bc2',
   orc:'5f20625a',
   pirate:'6541be19',
   piratecaptain:'091ed7e4',
   prisoner:'f690816a',
+  sahuagin:'c44af2e1',
+  sandgolem:'cc208cb5',
   servant:'7da8e853',
   soldier:'163bdae3',
   stonegiant:'36e71c90',
+  stonegolem:'553d47de',
+  succubus:'f84e39c0',
   troll:'a8da566e',
+  ushabti:'87134d89',
+  vrock:'58889529',
   warlord:'08202e2e',
   yeti:'cdf7d8f8',
   zombie:'cc01189c',
@@ -49197,8 +49214,19 @@ function mobKit(n){
   if (!n || typeof n!=='string') return null; if (MOBK[n]) return MOBK[n];
   if (!MOBK_RIGS[n]){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: asked for, and the figure is built without it for now) */
   const R = MOBK_RIGS[n]; if (R.face && !R.fk) R.fk = n;
-  try{ return (MOBK[n] = skfKit(MOBK_PARTS[n], R, 'mobk', (rig, s)=>{ if (s < 0 || !R.tail) return null; const g = new THREE.Group(); g.position.set(...R.tail); rig.hips.add(g); rig.tfxTail = g; return g; }, false, MOBK_PAINT)); }
+  const ex = (rig, s)=>{ if (s < 0 || !R.tail) return null; const g = new THREE.Group(); g.position.set(...R.tail); rig.hips.add(g); rig.tfxTail = g; return g; };
+  ex.more = rig=>{ const W = R.wing; if (!W) return []; rig.mkWings = []; rig.mkWingF = W.f; const h = [];   /* (RS-961: a winged kit's wings, two bones a side - the inner from its root on the back to the wing's wrist (W.r, from the pelvis, in the chest's frame), the outer from the wrist out (W.e) - bones 17 to 20, posed by m3dPoseMkWings) */
+    for (const s of [-1, 1]){ const a = new THREE.Group(), b = new THREE.Group(); a.position.set(-s*W.r[0], W.r[1], W.r[2]); rig.torsoIn.add(a); b.position.set(-s*W.e[0], W.e[1], W.e[2]); a.add(b); rig.mkWings.push({ s, a, b }); h.push(a, b); }
+    return h; };
+  try{ return (MOBK[n] = skfKit(MOBK_PARTS[n], R, 'mobk', ex, false, MOBK_PAINT)); }
   catch(e){ console.warn('Depthcrawl: the ' + n + ' kit is broken (' + e + '): its creatures keep their stand-in'); delete MOBK_RIGS[n]; delete MOBK_PARTS[n]; MOBK_ST[n] = 'fail'; return null; }
+}
+/* (RS-961) a winged kit's wings: folded back along its back at rest (the inner bone swept back F[0] and lowered F[1], the outer folded back
+   along it F[2], and down F[3]), spread as it winds up and strikes (raised on the wind-up, beaten down on the blow), spread and beating
+   while it flies (e.lift) */
+function m3dPoseMkWings(r, t, mv, wind, strike, e){
+  const F = r.mkWingF || [0.8, -0.15, 0.8, 0.9], fly = !!(e && e.lift), k = fly ? 1 : Math.max(0, Math.min(1, Math.max(wind || 0, strike || 0)*1.6)), fl = fly ? 0.45*Math.sin(t*7) : (strike || 0)*0.4 - (wind || 0)*0.3, br = (1 - k)*(mv ? 0.07*Math.sin(t*2) : 0.03*Math.sin(t*1.3));   /* (folded half way behind the shoulders; a walker's sway a little wider) */
+  for (const W of r.mkWings){ const s = W.s; W.a.rotation.set(0, s*(F[0]*(1 - k) + 0.12*k), -s*(F[1]*(1 - k) + fl*k + br)); W.b.rotation.set(0, s*F[2]*(1 - k), -s*(F[3] || 0)*(1 - k)); }
 }
 /* the kit files call this as they load (models/<kit>.js) */
 function mobkLoaded(n, b64, rig){
@@ -49826,7 +49854,7 @@ function m3dHumanoid(o){
     if (K.grip && rig.weapon){ let q = rig.weapon; while (q.parent && q.parent!==A0.hand) q = q.parent; if (q.parent===A0.hand){ const g0 = m3dGrip(b); q.position.x += K.grip[0] - g0[0]; q.position.y += K.grip[1] - g0[1]; q.position.z += K.grip[2] - g0[2]; } }
     if (rig.shield){ A1.el.updateWorldMatrix(true, true); rig.shield.position.addScaledVector(A1.el.worldToLocal(A1.hand.getWorldPosition(new T.Vector3())), 0.25); } }
   // wings, tail
-  if (o.wings){
+  if (o.wings && !(mobKit(o.mobk) && mobKit(o.mobk).rig.wing)){   /* (RS-961: a kit with wings of its own wears them) */
     const wm = m3dMat(mats, o.wingCol || mpTone(skinHex, -0.5), 'skin'); wm.side = T.DoubleSide;
     rig.wings = [];
     for (const s of [-1,1]){
@@ -49840,7 +49868,7 @@ function m3dHumanoid(o){
       rig.wings.push({ w, s });
     }
   }
-  if (o.tail){
+  if (o.tail && !(mobKit(o.mobk) && mobKit(o.mobk).rig.tail)){   /* (RS-961: and a kit's own tail) */
     const tm = m3dMat(mats, o.tailCol || mpTone(skinHex, -0.3), 'skin');
     const pts = (rig.skirt ? [[0,0,0],[0,-0.03,-0.07],[0,-0.1,-0.17],[0,-0.24,-0.25],[0,-0.38,-0.25]] : [[0,0,0],[0,-0.05,-0.08],[0,-0.14,-0.16],[0,-0.28,-0.2],[0,-0.4,-0.18]]).map(p=>new T.Vector3(...p));   /* (RS-753: from a robe to the ankles it comes straight out through the back and falls clear of the cloth, as a dragon's does) */
     const tail = new T.Group(); tail.position.set(0, -0.01, -0.06); hips.add(tail);
@@ -53525,6 +53553,7 @@ function m3dPoseHumanoid(r, t, moving, wind, strike, hurt, e){
   if (r.head && r.drakeJaw!==null){ if (r.drakeJaw===undefined) r.drakeJaw = r.head.getObjectByName('drakeJaw') || null; if (r.drakeJaw) r.drakeJaw.rotation.x = Math.max(0, wind*0.25 + strike*0.5 - 0.02) + 0.03; }   /* (RS-292: a dragonborn's jaw drops as it strikes) */
   r.head.rotation.x = -0.05 + breath*0.02 + hurt*0.3 - (r.hunch ? 0.4 : 0) - (r.stoop||0)*0.45 - (r.headBack||0) + (r.zombie ? 0.25 + Math.sin(t*0.8)*0.1 : 0); r.head.rotation.y = Math.sin(t*0.7)*0.15; r.head.rotation.z = r.zombie ? Math.sin(t*0.6)*0.2 : 0;
   if (r.wings) r.wings.forEach(W=>{ W.w.rotation.y = W.s*(-0.5 + Math.sin(t*(e.lift ? 7 : 2.5))*0.35); });
+  if (r.mkWings) m3dPoseMkWings(r, t, moving, wind, strike, e);
   if (r.tfxTail){ r.tfxTail.rotation.y = 0.2*Math.sin(t*1.3) + strike*0.2; r.tfxTail.rotation.x = 0.1*Math.sin(t*0.9 + 1) + moving*0.08*Math.sin(t*5); r.tfxTail.rotation.z = 0.06*Math.sin(t*1.1); }   /* (RS-950: a tiefling's tail sways) */
   if (r.tents) r.tents.forEach((g, k)=>{ g.rotation.x = 0.08*Math.sin(t*1.7 + k*1.9) - strike*0.5 + wind*0.15; g.rotation.z = 0.05*Math.sin(t*1.3 + k*2.3); });   /* (RS-949: a mind flayer's tentacles sway, and lash out as it strikes) */
   if (r.tail){ r.tail.rotation.z = Math.sin(t*2.4)*(r.tailSwish!=null ? r.tailSwish : 0.3); if (r.tailTuck) r.tail.rotation.x = 0.24*mv; }   /* (RS-762: tucked under a cape it swings back with the stride, clear of the robe the back leg kicks out) */
@@ -57056,7 +57085,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-960';
+const GAME_VERSION = 'rs-961';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

@@ -88,8 +88,19 @@ function mobKit(n){
   if (!n || typeof n!=='string') return null; if (MOBK[n]) return MOBK[n];
   if (!MOBK_RIGS[n]){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: asked for, and the figure is built without it for now) */
   const R = MOBK_RIGS[n]; if (R.face && !R.fk) R.fk = n;
-  try{ return (MOBK[n] = skfKit(MOBK_PARTS[n], R, 'mobk', (rig, s)=>{ if (s < 0 || !R.tail) return null; const g = new THREE.Group(); g.position.set(...R.tail); rig.hips.add(g); rig.tfxTail = g; return g; }, false, MOBK_PAINT)); }
+  const ex = (rig, s)=>{ if (s < 0 || !R.tail) return null; const g = new THREE.Group(); g.position.set(...R.tail); rig.hips.add(g); rig.tfxTail = g; return g; };
+  ex.more = rig=>{ const W = R.wing; if (!W) return []; rig.mkWings = []; rig.mkWingF = W.f; const h = [];   /* (RS-961: a winged kit's wings, two bones a side - the inner from its root on the back to the wing's wrist (W.r, from the pelvis, in the chest's frame), the outer from the wrist out (W.e) - bones 17 to 20, posed by m3dPoseMkWings) */
+    for (const s of [-1, 1]){ const a = new THREE.Group(), b = new THREE.Group(); a.position.set(-s*W.r[0], W.r[1], W.r[2]); rig.torsoIn.add(a); b.position.set(-s*W.e[0], W.e[1], W.e[2]); a.add(b); rig.mkWings.push({ s, a, b }); h.push(a, b); }
+    return h; };
+  try{ return (MOBK[n] = skfKit(MOBK_PARTS[n], R, 'mobk', ex, false, MOBK_PAINT)); }
   catch(e){ console.warn('Depthcrawl: the ' + n + ' kit is broken (' + e + '): its creatures keep their stand-in'); delete MOBK_RIGS[n]; delete MOBK_PARTS[n]; MOBK_ST[n] = 'fail'; return null; }
+}
+/* (RS-961) a winged kit's wings: folded back along its back at rest (the inner bone swept back F[0] and lowered F[1], the outer folded back
+   along it F[2], and down F[3]), spread as it winds up and strikes (raised on the wind-up, beaten down on the blow), spread and beating
+   while it flies (e.lift) */
+function m3dPoseMkWings(r, t, mv, wind, strike, e){
+  const F = r.mkWingF || [0.8, -0.15, 0.8, 0.9], fly = !!(e && e.lift), k = fly ? 1 : Math.max(0, Math.min(1, Math.max(wind || 0, strike || 0)*1.6)), fl = fly ? 0.45*Math.sin(t*7) : (strike || 0)*0.4 - (wind || 0)*0.3, br = (1 - k)*(mv ? 0.07*Math.sin(t*2) : 0.03*Math.sin(t*1.3));   /* (folded half way behind the shoulders; a walker's sway a little wider) */
+  for (const W of r.mkWings){ const s = W.s; W.a.rotation.set(0, s*(F[0]*(1 - k) + 0.12*k), -s*(F[1]*(1 - k) + fl*k + br)); W.b.rotation.set(0, s*F[2]*(1 - k), -s*(F[3] || 0)*(1 - k)); }
 }
 /* the kit files call this as they load (models/<kit>.js) */
 function mobkLoaded(n, b64, rig){
@@ -246,6 +257,14 @@ if 'mobkFaceSh(sh, MOBK_FACE' not in s:   # once (RS-960): a kit's face texture 
         "  m.customProgramCacheKey = ()=>m.userData.kind==='skin' ? 'm3drimskin' : 'm3drim';\n  m.userData.rim = true;\n"
         "  const fF = m.userData.face && typeof MOBK_FACE!=='undefined' ? MOBK_FACE[m.userData.face] : null;   /* (RS-960: an image-to-3D kit's face texture, drawn by the same shader in every copy of its material) */\n"
         "  if (fF){ const r0 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r0(sh); mobkFaceSh(sh, MOBK_FACE[m.userData.face]); }; m.customProgramCacheKey = ()=>'m3drimskinface'; }\n")
+
+if 'm3dPoseMkWings(r, t,' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-961): a kit's wings on four bones of their own (skfKit's extra.more), its own wings and tail in place of the generic ones, and their pose
+    rep("    for (const s of [-1, 1]) host.push((extra && extra(rig, s)) || rig.torsoIn);\n",
+        "    for (const s of [-1, 1]) host.push((extra && extra(rig, s)) || rig.torsoIn);\n    if (extra && extra.more) for (const h of extra.more(rig)) host.push(h);   /* (RS-961: more bones of the creature's own - a winged kit's wings) */\n")
+    rep("  if (o.wings){\n    const wm = m3dMat(mats, o.wingCol", "  if (o.wings && !(mobKit(o.mobk) && mobKit(o.mobk).rig.wing)){   /* (RS-961: a kit with wings of its own wears them) */\n    const wm = m3dMat(mats, o.wingCol")
+    rep("  if (o.tail){\n    const tm = m3dMat(mats, o.tailCol", "  if (o.tail && !(mobKit(o.mobk) && mobKit(o.mobk).rig.tail)){   /* (RS-961: and a kit's own tail) */\n    const tm = m3dMat(mats, o.tailCol")
+    rep("  if (r.wings) r.wings.forEach(W=>{ W.w.rotation.y = W.s*(-0.5 + Math.sin(t*(e.lift ? 7 : 2.5))*0.35); });\n",
+        "  if (r.wings) r.wings.forEach(W=>{ W.w.rotation.y = W.s*(-0.5 + Math.sin(t*(e.lift ? 7 : 2.5))*0.35); });\n  if (r.mkWings) m3dPoseMkWings(r, t, moving, wind, strike, e);\n")
 
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
 FACE_PX, FACE_KB = 256, 25

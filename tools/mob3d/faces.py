@@ -19,9 +19,12 @@ def skin_mean(im):
 def ref_crop(kit):
     im = Image.open(os.path.join(HERE, 'img', kit + '.png')).convert('RGB'); a = np.asarray(im, np.float32) / 255
     fig = (a.min(2) < .8) | (a.max(2) - a.min(2) > .1); rows = np.nonzero(fig.sum(1) >= 2)[0]; r0, r1 = rows[0], rows[-1]; Hf = r1 - r0
-    band = fig[r0:int(r0 + .12 * Hf)]; cx = np.nonzero(band.any(0))[0].mean() if band.any() else a.shape[1] / 2
-    cy = r0 + .095 * Hf; half = .105 * Hf
-    return im.crop((int(cx - half), int(cy - half), int(cx + half), int(cy + half))).resize((S, S), Image.LANCZOS)
+    # (RS-961: the body's middle from the trunk (40-55% down), not the top band - wings or a raised arm above the head pulled it aside; then the
+    # head is the run of figure through that middle from its top down to the neck, the narrowest row below it, and the crop is framed on it)
+    tr = fig[int(r0 + .4 * Hf):int(r0 + .55 * Hf)]; xs = np.nonzero(tr.any(0))[0]; cx = float(np.median(np.nonzero(tr)[1])) if tr.any() else a.shape[1] / 2
+    band = fig[:, max(0, int(cx - .04 * Hf)):int(cx + .04 * Hf)]; top = int(np.nonzero(band.any(1))[0][0]) if band.any() else r0
+    Hh = r1 - top; hx = cx; cy = top + .1 * Hh; half = .11 * Hh   # (the height from the crown, not from wing tips above it)
+    return im.crop((int(hx - half), int(cy - half), int(hx + half), int(cy + half))).resize((S, S), Image.LANCZOS)
 
 
 rows = []

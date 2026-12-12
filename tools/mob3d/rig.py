@@ -31,6 +31,12 @@ FACES = int(RC.get('faces', 30000)); ARMDEG = float(RC.get('armDeg', 6)); HEM = 
 SHOTS = os.environ.get('SHOTS', '1') == '1'
 TAIL = bool(RC.get('tail', False))   # (a tail: found by find_tail, weighted to bone 16 (x.L), exported as rig.tail)
 GB = ['hips', 'chest', 'head', 'thigh.R', 'shin.R', 'foot.R', 'upper.R', 'fore.R', 'hand.R', 'thigh.L', 'shin.L', 'foot.L', 'upper.L', 'fore.L', 'hand.L', 'x.R', 'x.L']
+WINGS = bool(RC.get('wings', False))   # (RS-961 wings: membranes spread out behind the back, found by find_wings, on four bones of their own (17 to 20: the inner and outer bone of the right wing, then the left), exported as rig.wing)
+if WINGS: GB = GB + ['wa.R', 'wb.R', 'wa.L', 'wb.L']
+WINGB = {17, 18, 19, 20}
+WPL = None   # (the wing sheet's plane: (coefficients, tolerance, ground), for find_joints to skip what is left of the wings by the shoulders)
+MIDB = []   # (True where no wing may reach: the middle of the back, see main)
+WM = None   # (the wing mask: True on the wings' vertices; made by wing_mask)
 TA_SHOT = None
 FT = None   # (RS-960 the face texture: the picture's crop round the face and each vertex's place on it, its weight; made by face_tex)
 LEGB = {-1: (3, 4, 5), 1: (9, 10, 11)}; ARMB = {-1: (6, 7, 8), 1: (12, 13, 14)}
@@ -57,7 +63,7 @@ def load():
         cp = mo.copy(); cp.data = mo.data.copy(); bpy.context.scene.collection.objects.link(cp); bpy.ops.object.select_all(action='DESELECT'); cp.select_set(True); bpy.context.view_layer.objects.active = cp
         m = cp.modifiers.new('d', 'DECIMATE'); m.ratio = FACES / n0; bpy.ops.object.modifier_apply(modifier='d'); cm = cp.data; cm.calc_loop_triangles()
         P_ = np.array([v.co[:] for v in cm.vertices]); T_ = np.array([t.vertices[:] for t in cm.loop_triangles], dtype=np.int64)
-        J_, D_ = find_joints(P_, T_); nz = float(J_['neck'].z - .01 * D_['H']); bpy.data.objects.remove(cp)
+        J_, D_ = find_joints(P_, body_tris(P_, T_, wing_mask(P_, T_) if WINGS else None)); nz = float(J_['neck'].z - .01 * D_['H']); bpy.data.objects.remove(cp)
         bpy.ops.object.select_all(action='DESELECT'); mo.select_set(True); bpy.context.view_layer.objects.active = mo
         FD = float(RC.get('faceDense', 12)); cx_ = float(J_['crown'].x)
         HB = .055 * D_['H']; lab_ = lambda z, ny, x: 2 if (z > nz and ny < -.25 and abs(x - cx_) < HB) else 1 if z > nz else 0   # (2 the face: the head's front, its middle band (hair hanging beside it is not face); 1 the rest of the head; 0 the body)
@@ -93,6 +99,52 @@ def load():
             c = ca.data[l.index].color_srgb; acc[l.vertex_index] += (c[0], c[1], c[2], 1)
         col = acc[:, :3] / np.maximum(1, acc[:, 3:])
     return mo, me, P, T, col
+
+
+# ---------------------------------------------------------------- the wings (RS-961)
+def wing_mask(P, T):
+    """The wings: a sheet spread out behind the back. Seeds are the points far out to the sides above mid height (wingSeed x H from the
+    middle, past any hand); a plane y = a + b|x - cx| + c z is fitted to them (the sheet bends back or forward along its span), and the
+    wings are the points within its tolerance joined to the seeds over the surface. Returns a boolean mask"""
+    zmin = P[:, 2].min(); H = P[:, 2].max() - zmin; cx = float(np.median(P[:, 0])); ax = np.abs(P[:, 0] - cx)
+    sd = np.nonzero((ax > float(RC.get('wingSeed', .36)) * H) & (P[:, 2] > zmin + .5 * H))[0]
+    if len(sd) < 50: log('wings: no seeds'); return np.zeros(len(P), bool)
+    A = np.c_[np.ones(len(sd)), ax[sd], P[sd, 2] - zmin]; co = np.linalg.lstsq(A, P[sd, 1], rcond=None)[0]
+    res = P[:, 1] - np.c_[np.ones(len(P)), ax, P[:, 2] - zmin] @ co
+    tol = max(float(RC.get('wingTol', .02)) * H, 3 * 1.48 * float(np.median(np.abs(res[sd]))))
+    if RC.get('wingTolMax'): tol = min(tol, float(RC['wingTolMax']) * H)   # (RS-961 wingTolMax: thick layered feathers spread the seeds off the plane, and a sheet spread in the body's own plane then took the trunk in)
+    E = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0); NB = [[] for _ in range(len(P))]
+    for a, b in E: NB[a].append(b); NB[b].append(a)
+    cand = np.abs(res) < tol; W = np.zeros(len(P), bool); W[sd] = True; st = list(sd)
+    while st:
+        i = st.pop()
+        for j in NB[i]:
+            if not W[j] and cand[j]: W[j] = True; st.append(j)
+    global WPL; WPL = (co, tol, zmin)
+    log('wings: seeds', len(sd), 'plane', np.round(co, 4).tolist(), 'tol', round(tol / H, 4), 'H, wing vertices', int(W.sum()), 'of', len(P))
+    return W
+
+
+def body_tris(P, T, W):
+    return T[~W[T].any(1)] if W is not None and W.any() else T
+
+
+def wing_bones(P, J, D, W):
+    """Each wing's bones from its points: the root on the back (half-way from the spine to the shoulder, a little over it, just inside
+    the back), the tip the wing's furthest point from there, the wrist the top of the leading edge between 30% and 70% of the way out.
+    Found on the right, mirrored (the game mirrors the right side)"""
+    H = D['H']; cx = D['cx']; s = -1; sh = J['sh', s]; side = W & ((P[:, 0] - cx) * s > 0)
+    rx = cx + s * float(RC.get('wingRootX', .5)) * abs(sh.x - cx); rz = sh.z + float(RC.get('wingRootZ', .04)) * H
+    near = np.nonzero(~W & (np.abs(P[:, 0] - rx) < .03 * H) & (np.abs(P[:, 2] - rz) < .04 * H))[0]
+    ry = (P[near, 1].max() - .015 * H) if len(near) else sh.y + .04 * H
+    root = np.array([rx, ry, rz]); ix = np.nonzero(side)[0]
+    tip = P[ix[np.argmax(np.linalg.norm(P[ix] - root, axis=1))]]
+    lat = np.abs(P[ix, 0] - rx) / max(1e-6, abs(tip[0] - rx)); mid = ix[(lat > .3) & (lat < .7)]
+    e = P[mid[np.argmax(P[mid, 2])]] if len(mid) else (root + tip) / 2
+    mir = lambda v: V((2 * cx - v[0], v[1], v[2]))
+    J['wgr', -1] = V(root); J['wge', -1] = V(e); J['wgt', -1] = V(tip)
+    for k in ('wgr', 'wge', 'wgt'): J[k, 1] = mir(J[k, -1])
+    log('wing bones: root', np.round(root, 4).tolist(), 'wrist', np.round(e, 4).tolist(), 'tip', np.round(tip, 4).tolist(), 'span', round(float(np.linalg.norm(tip - root)) / H, 3), 'H')
 
 
 # ---------------------------------------------------------------- sections
@@ -162,7 +214,10 @@ def hsvn(c):
 
 
 def skinlike(c, s0=.12, s1=.68, v0=.33):
-    h, s_, v = hsvn(c); return ((h < .13) | (h > .96)) & (s_ > s0) & (s_ < s1) & (v > v0) & (c[..., 1] >= .55 * c[..., 0])   # (green at least .55 of red: a red surcoat or scarf is not skin)
+    h, s_, v = hsvn(c)
+    if RC.get('skinH'):   # (RS-961 skinH [lo, hi], skinS [lo, hi]: a face that is not a person's colour - a hag's grey-green, a dryad's green - by its own hue and saturation)
+        hl, hh = RC['skinH']; sl, sh = RC.get('skinS', [.06, .6]); return (h >= hl) & (h <= hh) & (s_ > sl) & (s_ < sh) & (v > v0)
+    return ((h < .13) | (h > .96)) & (s_ > s0) & (s_ < s1) & (v > v0) & (c[..., 1] >= .55 * c[..., 0])   # (green at least .55 of red: a red surcoat or scarf is not skin)
 
 
 LUM = np.array([.2126, .7152, .0722])
@@ -514,6 +569,11 @@ def project(me, P, col, J):
     if FC:   # (RS-960 the face: its skin tone is the picture's, measured; its features from whichever paint lines up with the geometry)
         out = face_colour(out, out0 / (r ** df)[:, None], col, P, a, smp, U, Vv, px, mask, nz, Hh, NB, FC, hcor, r ** df)   # (the projection without Pixal3D's light and dark multiplied in: its eyes are white slits)
         if RC.get('faceTex', True): out = face_tex(out, P, nrm, a, U, Vv, px, mask, nz, Hh, NB)
+    WC = RC.get('wingCap')
+    if WC and WM is not None and WM.sum() > 30:   # (RS-961 wingCap [percentile, blur]: feathers' edges caught the picture's white backdrop through the gaps - bright specks; a wing point brighter than the wing's own percentile is brought down to it, after a blur over the wing)
+        Lw_ = out @ np.array([.2126, .7152, .0722]); capw = np.percentile(Lw_[WM], float(WC[0])); f_ = np.minimum(1, capw / np.maximum(1e-4, Lw_))
+        f_ = np.where(WM, f_, 1); f_ = gsmooth(f_[:, None], NB, int(WC[1]))[:, 0] if len(WC) > 1 and WC[1] else f_; f_ = np.where(WM, np.minimum(f_, 1), 1)
+        out = out * f_[:, None]; log('wingCap: luminance capped at', round(float(capw), 3), 'on', int((f_ < .98).sum()), 'wing points')
     log('front-coloured', int((a > .5).sum()), 'of', n, 'groups', [round(float(x), 2) for x in gm.mean(1)])
     # a check: the picture, with the mesh's vertices on it (green coloured from it, red filled)
     ov = px * .5
@@ -533,12 +593,13 @@ def find_joints(P, T):
     log('height', round(H, 4), 'ground', round(zmin, 4), 'slices', len(ZS))
     zi = lambda z: int(np.clip(round((z - zmin) / H / 0.004 - 1), 0, len(ZS) - 1))
     spans = lambda L, cx: L.x0 < cx < L.x1
+    wingish = lambda q, z: WPL is not None and q.cy > WPL[0][0] + WPL[0][1] * abs(q.cx - xm) + WPL[0][2] * (z - WPL[2]) - 2 * WPL[1]   # (RS-961: a loop on the wing sheet, not an arm)
 
     def track(i, L, d, side, cx, jump):
         path = [(ZS[i], L)]
         while 0 <= i + d < len(ZS):
             i += d
-            c = [q for q in S[i] if not spans(q, cx) and (q.cx - cx) * side > 0]
+            c = [q for q in S[i] if not spans(q, cx) and (q.cx - cx) * side > 0 and not wingish(q, ZS[i])]
             if not c: break
             q = min(c, key=lambda q: math.hypot(q.cx - L.cx, q.cy - L.cy))
             if math.hypot(q.cx - L.cx, q.cy - L.cy) > jump: break
@@ -561,9 +622,10 @@ def find_joints(P, T):
     arms = {}
     for s in (-1, 1):
         best = None
-        for i in range(zi(zmin + .35 * H), zi(zmin + .75 * H)):
+        az = RC.get('armZ', [.35, .75])   # (RS-961 armZ: the heights the arm's seed is looked for at; lower for wings, whose inner edge by the shoulders lies further out than the arms)
+        for i in range(zi(zmin + az[0] * H), zi(zmin + az[1] * H)):
             for q in S[i]:
-                if spans(q, cx) or (q.cx - cx) * s <= 0 or q.per < .05 * H: continue
+                if spans(q, cx) or (q.cx - cx) * s <= 0 or q.per < .05 * H or wingish(q, ZS[i]): continue
                 if best is None or abs(q.cx - cx) > abs(best[1].cx - cx): best = (i, q)
         if best is None: raise RuntimeError('no arm on side %d' % s)
         up = track(best[0], best[1], 1, s, cx, .05 * H); dn = track(best[0], best[1], -1, s, cx, .05 * H)
@@ -657,7 +719,7 @@ def find_tail(me, P, J, D):
         for j in NB[i]:
             nd = d + float(np.linalg.norm(P[i] - P[j]))
             if nd < g[j]: g[j] = nd; par[j] = i; heapq.heappush(hq, (nd, j))
-    cand = np.nonzero((dbody > float(RC.get('tailClear', .1)) * H) & (P[:, 2] < J['waist'].z) & np.isfinite(g))[0]
+    cand = np.nonzero((dbody > float(RC.get('tailClear', .1)) * H) & (P[:, 2] < J['waist'].z) & np.isfinite(g) & (~WM if WM is not None else True))[0]
     if not len(cand): log('tail: nothing clear of the body'); return None
     tip = int(cand[np.argmax(g[cand])])
     if g[tip] < .2 * H: log('tail: too short', round(g[tip] / H, 3)); return None
@@ -690,6 +752,8 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
     for s, sd in ((-1, 'R'), (1, 'L')):
         bone('thigh.' + sd, J['hip', s], J['knee', s], 'hips'); bone('shin.' + sd, J['knee', s], J['ank', s], 'thigh.' + sd, True); bone('foot.' + sd, J['ank', s], J['toe', s], 'shin.' + sd, True)
         bone('upper.' + sd, J['sh', s], J['el', s], 'chest'); bone('fore.' + sd, J['el', s], J['wr', s], 'upper.' + sd, True); bone('hand.' + sd, J['wr', s], J['tip', s], 'fore.' + sd, True)
+    if WINGS:
+        for s, sd in ((-1, 'R'), (1, 'L')): bone('wa.' + sd, J['wgr', s], J['wge', s], 'chest'); bone('wb.' + sd, J['wge', s], J['wgt', s], 'wa.' + sd, True)
     TL = []
     if TA:   # (the tail as a chain of bones along its centre line, every one counted as the game's one tail bone, 16)
         ln = TA['line']; idx = sorted(set(np.linspace(0, len(ln) - 1, min(len(ln), 7)).round().astype(int).tolist()))
@@ -703,7 +767,7 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
     for v in me.vertices:
         for g in v.groups:
             if g.weight > 0 and (names[g.group] in GB or names[g.group] in TL): b = 16 if names[g.group] in TL else GB.index(names[g.group]); Wd[v.index][b] = Wd[v.index].get(b, 0) + g.weight
-    nz = sum(1 for w in Wd if not w); log('bone heat per bone', {GB[b] if b < len(GB) else b: round(sum(w.get(b, 0) for w in Wd)) for b in range(17)})
+    nz = sum(1 for w in Wd if not w); log('bone heat per bone', {GB[b] if b < len(GB) else b: round(sum(w.get(b, 0) for w in Wd)) for b in range(len(GB))})
     if nz > .01 * n:   # (bone heat failed on part of the body - fur and folds make its solver give up: weigh a clean voxel copy instead, and take each vertex's weights from the nearest point of it)
         from mathutils.kdtree import KDTree
         cp = mo.copy(); cp.data = mo.data.copy(); cp.parent = None; cp.matrix_world = mo.matrix_world.copy(); sc.collection.objects.link(cp)
@@ -753,6 +817,9 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
         segs += [(3 + sd, ('hip', s), ('knee', s)), (4 + sd, ('knee', s), ('ank', s)), (5 + sd, ('ank', s), ('toe', s)), (6 + sd, ('sh', s), ('el', s)), (7 + sd, ('el', s), ('wr', s)), (8 + sd, ('wr', s), ('tip', s))]
     DS = np.stack([segd(P, A(a), A(b)) for _, a, b in segs] + ([segd(P, np.array(TA['line'][k]), np.array(TA['line'][k + 1])) for k in range(len(TA['line']) - 1)] if TA else []), 1)
     if TA: segs += [(16, None, None)] * (len(TA['line']) - 1)
+    if WINGS:
+        ws_ = [(17, ('wgr', -1), ('wge', -1)), (18, ('wge', -1), ('wgt', -1)), (19, ('wgr', 1), ('wge', 1)), (20, ('wge', 1), ('wgt', 1))]
+        DS = np.concatenate([DS, np.stack([segd(P, A(a), A(b)) for _, a, b in ws_], 1)], 1); segs += ws_
     zero = 0
     for i in range(n):
         if not Wd[i]: zero += 1; Wd[i] = {segs[int(np.argmin(DS[i]))][0]: 1.0}
@@ -787,32 +854,78 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
         if p[2] > hipz + .02 * u or armd[i] < .05 * u or p[2] < J['ank', -1].z + .03 * u: continue   # (not the feet: claws reach far from the leg)
         w = Wd[i]; dl = legd[i]
         if sum(f for b, f in w.items() if b in ARMB[-1] + ARMB[1]) > .25: continue   # (a hand hanging by the hips stays a hand)
-        if w.get(16, 0) > .2: continue   # (nor is the tail cloth)
+        if w.get(16, 0) > .2 or sum(w.get(b, 0) for b in WINGB) > .2: continue   # (nor is the tail or a wing cloth)
         if dl > float(RC.get('clothDist', .075)) * u: Wd[i] = {0: 1.0}; nh += 1; continue   # (clothDist: how far from the leg's bones a point must lie to be cloth; more for thick fur legs, the yeti)
         if HEM and KC[i] != 1 and p[2] < hipz - .05 * u and p[2] > J['ank', -1].z + .03 * u and any(b in LEG for b in w):
             lg = sum(f for b, f in w.items() if b in LEG); f_ = HEM * max(0, min(1, (hipz - .05 * u - p[2]) / (.12 * u) + .4)) * max(0, min(1, (dl - .035 * u) / (.03 * u)))
             if f_ > 0:
                 Wd[i] = {b: (f * (1 - f_) if b in LEG else f) for b, f in w.items()}; Wd[i][0] = Wd[i].get(0, 0) + lg * f_; nhem += 1
     log('to hips', nh, 'hem', nhem)
+    if WINGS:   # (RS-961: a wing's points go only with its own two bones (the chest too by the root); a point off the wings keeps a wing's weights only behind the back and not on an arm, the head or a leg)
+        from mathutils.kdtree import KDTree
+        E_ = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0); NBw = [[] for _ in range(n)]
+        for a_, b_ in E_: NBw[a_].append(b_); NBw[b_].append(a_)
+        dro = np.minimum(np.linalg.norm(P - A(('wgr', -1)), axis=1), np.linalg.norm(P - A(('wgr', 1)), axis=1)); OTH = set(ARMB[-1] + ARMB[1] + LEGB[-1] + LEGB[1] + (2,))
+        okg = np.array([sum(f for b, f in w.items() if b in WINGB) >= .25 and sum(f for b, f in w.items() if b in OTH) < .3 for w in Wd]) & (dro > .1 * H)
+        hd_ = np.array([sum(f for b, f in w.items() if b in OTH) > .4 and sum(f for b, f in w.items() if b in WINGB) < .5 for w in Wd]); WM[hd_] = False; log('wings: off the mask as head, arm or leg by heat', int(hd_.sum()))   # (hair and horns by the wings' roots: the succubus's head was pulled back as the wings folded)
+        st = list(np.nonzero(WM)[0]); m0 = int(WM.sum())   # (the mask grown over what bone heat already gives a wing, away from the root: the leading edge's thick bone bends out of the sheet's plane)
+        while st:
+            i = st.pop()
+            for j in NBw[i]:
+                if not WM[j] and okg[j] and not MIDB[j]: WM[j] = True; st.append(j)
+        log('wings: mask grown by heat', m0, '->', int(WM.sum()))
+        mi = np.nonzero(WM)[0]; kd = KDTree(len(mi))
+        for k in mi: kd.insert(V(P[k]), int(k))
+        kd.balance()
+        wsg = {-1: (17, 18, ('wgr', -1), ('wge', -1), ('wgt', -1)), 1: (19, 20, ('wgr', 1), ('wge', 1), ('wgt', 1))}; nw = nf = 0; ry = J['wgr', -1].y
+        for i in range(n):
+            w = Wd[i]
+            if WM[i]:
+                s = -1 if P[i][0] < D['cx'] else 1; a_, b_, r_, e_, t_ = wsg[s]; dr = float(np.linalg.norm(P[i] - A(r_)))
+                k_ = {b: f for b, f in w.items() if b in (a_, b_) or (b == 1 and dr < float(RC.get('wingRootR', .04)) * H)}
+                if not any(b in (a_, b_) for b in k_): da, db = segd(P[i:i + 1], A(r_), A(e_))[0], segd(P[i:i + 1], A(e_), A(t_))[0]; k_ = {a_ if da < db else b_: 1.0}
+                Wd[i] = k_; nw += 1
+            elif any(b in WINGB for b in w):
+                if MIDB[i]: k_ = {b: f for b, f in w.items() if b not in WINGB}; Wd[i] = k_ or {1: 1.0}; nf += 1; continue
+                ot = sum(f for b, f in w.items() if b in ARMB[-1] + ARMB[1] + LEGB[-1] + LEGB[1] + (2,))
+                if ot > .3 or P[i][1] < ry - .03 * H:
+                    k_ = {b: f for b, f in w.items() if b not in WINGB}; Wd[i] = k_ or {1: 1.0}; nf += 1
+                else:   # (the back by the wings: a wing's share fades out over wingReach x H from the wing's own points, the rest to the chest - the whole upper back had folded with the wings)
+                    hw = sum(f for b, f in w.items() if b in WINGB)   # (mostly a wing's by bone heat: the wing's inner membrane, left off the mask where it bends out of the sheet's plane - all the wing's, or it tore between chest and wing)
+                    fr = 1. if hw > .5 else max(0., min(1., 1 - kd.find(V(P[i]))[2] / (float(RC.get('wingReach', .08)) * H))); k_ = {b: (f * fr if b in WINGB else f) for b, f in w.items()}
+                    k_[1] = k_.get(1, 0) + sum(f * (1 - fr) for b, f in w.items() if b in WINGB); Wd[i] = k_
+        if RC.get('wingNoHead'):   # (RS-961 wingNoHead: a wing point's head share goes to the chest - the vrock's wing roots lie against its ruff, and the head's heat bled into the wing's inner edge)
+            nh_ = 0
+            for i, w in enumerate(Wd):
+                if w.get(2, 0) > 0 and sum(f for b, f in w.items() if b in WINGB) > .1: w[1] = w.get(1, 0) + w.pop(2); nh_ += 1
+            log('wingNoHead: head weight off wing points', nh_)
+        log('wings: wing points', nw, 'wing weights taken off the body', nf, 'wing-led points', sum(1 for w in Wd if sum(f for b, f in w.items() if b in WINGB) > .5))
     W = []
     for w in Wd:
         top = sorted(w.items(), key=lambda q: -q[1])[:4]; tot = sum(f for _, f in top); W.append([(b, f / tot) for b, f in top if f / tot > .003])
     ARMLO = {7, 8, 13, 14}; ARMUP = {6, 12}; BODY = {0, 3, 4, 5, 9, 10, 11}; LR = {3, 4, 5}; LL = {9, 10, 11}
-    def grp(w):   # 2 forearm and hand, 1 upper arm, 0 hips and legs, -1 the rest; 3/4 the right/left leg
-        a_ = sum(f for b, f in w if b in ARMLO); u_ = sum(f for b, f in w if b in ARMUP); d_ = sum(f for b, f in w if b in BODY)
-        return 2 if a_ > .5 else 1 if u_ > .5 else 0 if d_ > .5 else -1
+    def grp(w):   # 2 forearm and hand, 1 upper arm, 0 hips and legs, 5 a wing, -1 the rest; 3/4 the right/left leg
+        a_ = sum(f for b, f in w if b in ARMLO); u_ = sum(f for b, f in w if b in ARMUP); d_ = sum(f for b, f in w if b in BODY); g_ = sum(f for b, f in w if b in WINGB)
+        return 2 if a_ > .5 else 1 if u_ > .5 else 0 if d_ > .5 else 5 if g_ > .5 else -1
     def side(w):   # 3/4 the right/left leg, 5 the tail
         r_ = sum(f for b, f in w if b in LR); l_ = sum(f for b, f in w if b in LL); t_ = sum(f for b, f in w if b == 16)
         return 3 if r_ > .5 else 4 if l_ > .5 else 5 if t_ > .5 else 0
     APART = lambda q: q >= {3, 4} or q >= {3, 5} or q >= {4, 5}   # (never smoothed across, and triangles bridging them cut)
-    BAD = lambda g: g >= {0, 2} or g >= {0, 1}
-    ARMS = ARMLO | ARMUP; NOTARM = {0, 3, 4, 5, 9, 10, 11}
+    BAD = lambda g: g >= {0, 2} or g >= {0, 1} or g >= {5, 0} or g >= {5, 1} or g >= {5, 2}   # (a wing never joins an arm or the hips)
+    ARMS = ARMLO | ARMUP; NOTARM = {0, 3, 4, 5, 9, 10, 11} | WINGB
     def strip(w):   # (bone heat bleeds across touching parts: a hand resting on a thigh, a shoulder against the head, a kilt on the feet)
         a_ = sum(f for b, f in w if b in ARMS); d_ = sum(f for b, f in w if b in BODY); h_ = sum(f for b, f in w if b == 2); ft_ = sum(f for b, f in w if b in (5, 11))
-        drop = ARMS if d_ > .5 else NOTARM if a_ > .5 else {0} if ft_ > .5 else set()
+        drop = (ARMS | WINGB) if d_ > .5 else NOTARM if a_ > .5 else {0} if ft_ > .5 else set()
         k_ = [(b, f) for b, f in w if b not in drop]; t_ = sum(f for _, f in k_)
         return [(b, f / t_) for b, f in k_] if k_ and t_ > 0 and drop else w
     W = [strip(w) for w in W]
+    if RC.get('armSplit'):   # (RS-961 armSplit: a point shared by a hand and the hip or thigh (a hand hanging by the hip in the picture: the succubus, the anubis) goes wholly to the larger, so the triangles between are cut and don't stretch from wrist to hip)
+        ns_ = 0
+        for i, w in enumerate(W):
+            a_ = sum(f for b, f in w if b in ARMS); d_ = sum(f for b, f in w if b in BODY)
+            if a_ > .15 and d_ > .15:
+                drop = BODY if a_ >= d_ else ARMS; k_ = [(b, f) for b, f in w if b not in drop]; t_ = sum(f for _, f in k_); W[i] = [(b, f / t_) for b, f in k_]; ns_ += 1
+        log('armSplit: points split', ns_)
     AR = float(RC.get('armR', 0))
     if AR > 0:   # (RS-960 armR: below the elbows, a point further than armR x H from the forearm and hand bones is not arm - a coat's skirt by the hand (the warlord) took the hand's weights and swung up with it)
         ez = min(J['el', -1].z, J['el', 1].z); fa = np.minimum.reduce([segd(P, A(('el', s)), A(('tip', s))) for s in (-1, 1)]); na = 0
@@ -822,6 +935,18 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
             k_ = [(b, f) for b, f in W[i] if b not in ARMS]; t_ = sum(f for _, f in k_); na += 1
             W[i] = [(b, f / t_) for b, f in k_] if t_ > 0 else [(0, 1.0)]
         log('armR: off the arms', na)
+    AF = float(RC.get('armFar', 0)); AMID = float(RC.get('armMid', 0)); AF = AF or (99 if AMID else 0)   # (RS-961 armMid: nor is a point nearer the middle than armMid x the shoulder's distance from it - hair down the back between the arms)
+    def armcut(W):
+        if AF <= 0: return W
+        if True:   # (RS-961 armFar: a point further than armFar x H from both arms' bones is never the arms' - the dryad's long hair down her back took the arms' weights and tore as they swung)
+            fa = np.minimum.reduce([segd(P, A(('sh', s)), A(('el', s))) for s in (-1, 1)] + [segd(P, A(('el', s)), A(('tip', s))) for s in (-1, 1)]); na = 0
+            for i in range(n):
+                if (fa[i] < AF * H and abs(P[i][0] - D['cx']) > AMID * abs(J['sh', -1].x - D['cx'])) or not any(b in ARMS for b, f in W[i]): continue
+                k_ = [(b, f) for b, f in W[i] if b not in ARMS]; t_ = sum(f for _, f in k_); na += 1
+                W[i] = [(b, f / t_) for b, f in k_] if t_ > 0 else [(1, 1.0)]
+            log('armFar: off the arms', na)
+        return W
+    W = armcut(W)
     GR = [grp(w) for w in W]
     for it in range(SMOOTH):   # over the surface, never across an arm-to-body or leg-to-leg edge
         SD = [side(w) for w in W]; W2 = []
@@ -834,7 +959,7 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
                 for b, f in W[j]: d[b] = d.get(b, 0) + .5 * f / len(nb)
             top = sorted(d.items(), key=lambda q: -q[1])[:4]; tot = sum(f for _, f in top); W2.append([(b, f / tot) for b, f in top if f / tot > .003])
         W = W2
-    W = [strip(w) for w in W]
+    W = armcut([strip(w) for w in W])
     GR = [grp(w) for w in W]; SD = [side(w) for w in W]; n0 = len(T)
     keep = [t for t in T.tolist() if not BAD({GR[i] for i in t}) and not APART({SD[i] for i in t})]
     par = list(range(n))
@@ -845,8 +970,14 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
         a, b, c = f(t[0]), f(t[1]), f(t[2]); par[b] = a; par[f(c)] = a
     cnt = {}
     for t in keep: r = f(t[0]); cnt[r] = cnt.get(r, 0) + 1
-    n1 = len(keep); keep = [t for t in keep if cnt[f(t[0])] >= 80]
+    n1 = len(keep)
+    for r_, c_ in cnt.items():
+        if c_ < 2000: tt_ = [t for t in keep if f(t[0]) == r_]; cc_ = P[np.array(tt_).ravel()].mean(0); log('small piece', c_, 'tris at', np.round(cc_, 3).tolist(), 'bones', sorted({b for t in tt_ for i in t for b, _ in W[i]}))
+    keep = [t for t in keep if cnt[f(t[0])] >= int(RC.get('crumbs', 80))]   # (crumbs: pieces of fewer triangles are dropped)
     if TA: log('tail verts', sum(1 for w in W if sum(f for b, f in w if b == 16) > .5))
+    if WINGS:   # (a wing point far from its root that still keeps chest weight stretches when the wing folds)
+        fr_ = [i for i, w in enumerate(W) if sum(f for b, f in w if b in WINGB) > .1 and sum(f for b, f in w if b not in WINGB) > .1 and min(np.linalg.norm(P[i] - A(('wgr', -1))), np.linalg.norm(P[i] - A(('wgr', 1)))) > .12 * H]
+        log('wings: mixed points far from the root', len(fr_), 'in the mask', int(sum(WM[i] for i in fr_)), 'e.g.', [(np.round(P[i], 3).tolist(), [(b, round(f, 2)) for b, f in W[i]]) for i in fr_[:4]])
     log('cut', n0 - n1, 'of', n0, 'crumbs', n1 - len(keep), 'biggest pieces', sorted(cnt.values())[-4:])
     return ao, W, keep, KC
 
@@ -890,7 +1021,12 @@ def curl(Q, W, arms):
 
 def main():
     mo, me, P, T, col = load()
-    J, D = find_joints(P, T)
+    global WM
+    WM = wing_mask(P, T) if WINGS else None
+    J, D = find_joints(P, body_tris(P, T, WM))
+    if WINGS:
+        wing_bones(P, J, D, WM); ax_ = np.abs(P[:, 0] - D['cx']); rxa = abs(J['wgr', -1].x - D['cx']); sxa = abs(J['sh', -1].x - D['cx'])
+        mid_ = (ax_ < .9 * rxa) | ((P[:, 2] < J['wgr', -1].z - .1 * D['H']) & (ax_ < sxa)); log('wings: off the middle of the back (hair, a ruff)', int((WM & mid_).sum())); WM &= ~mid_; MIDB[:] = mid_   # (between the roots, and below them inside the shoulders, is never a wing: the succubus's hair down her back, the vrock's ruff)
     if RC.get('project', True) and os.path.exists(os.path.join(HERE, 'img', CFG.get('img', NAME + '.png'))): col = project(me, P, col, J)
     if FT is not None and RC.get('faceFill', True):   # (RS-960 faceFill: under the face texture, the mesh's hollows filled - a point behind its neighbours' mean is pulled forward to it, a nose or a brow standing out is kept; Pixal3D sculpts eye bags and sockets of its own, a little off the picture's, and their shading drew grey bars under the texture's eyes)
         NB_ = neighbours(me); wf = np.clip(FT['w'] * 1.5, 0, 1); y0_ = P[:, 1].copy(); Hm = P[:, 2].max() - P[:, 2].min()
@@ -906,6 +1042,19 @@ def main():
     TA = find_tail(me, P, J, D) if TAIL else None; TA_SHOT = TA['line'] if TA else None
     ao, W, keep, KC = weigh(mo, me, P, T, col, J, D, TA)
     Q, arms = pose_arms(P, W, J)
+    SCT = float(RC.get('stretchCut', 0))
+    if SCT > 0:   # (RS-961 stretchCut: a triangle the arms' swing down stretches past this many times its length is a web Pixal3D spun between a hand and the kilt or the hip - cut, with the crumbs it leaves)
+        kp_ = np.array(keep); e0 = np.stack([np.linalg.norm(P[kp_[:, a]] - P[kp_[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (0, 2))], 1); e1 = np.stack([np.linalg.norm(Q[kp_[:, a]] - Q[kp_[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (0, 2))], 1)
+        ok_ = (e1 / np.maximum(e0, 1e-7)).max(1) <= SCT; n_ = len(keep); keep = [t for t, o in zip(keep, ok_) if o]
+        par = list(range(len(P)))
+        def f_(x):
+            while par[x] != x: par[x] = par[par[x]]; x = par[x]
+            return x
+        for t in keep: a_, b_, c_ = f_(t[0]), f_(t[1]), f_(t[2]); par[b_] = a_; par[f_(c_)] = a_
+        cn_ = {}
+        for t in keep: r_ = f_(t[0]); cn_[r_] = cn_.get(r_, 0) + 1
+        big_ = max(cn_.values()); m_ = len(keep); keep = [t for t in keep if cn_[f_(t[0])] >= min(big_, int(RC.get('stretchCrumbs', 400)))]
+        log('stretchCut', SCT, 'cut', n_ - m_, 'then crumbs', m_ - len(keep), 'pieces left', sorted(cn_.values())[-4:])
     grip = curl(Q, W, arms)
     # into the game's frame: x right, y up, z forward; the pelvis at 0.47
     cx, y0, GZ = J['pelvis'].x, J['pelvis'].y, D['zmin']; K = .47 / (J['pelvis'].z - GZ)
@@ -933,7 +1082,8 @@ def main():
         skin['fu'] = e_(b''.join(struct.pack('<2H', q16(FT['fu'][i]), q16(FT['fv'][i])) for i in used)); skin['fw'] = e_(bytes(int(round(float(np.clip(FT['w'][i], 0, 1)) * 255)) for i in used))
         im = bpy.data.images.new('facetex', FT['crop'].shape[1], FT['crop'].shape[0]); c_ = FT['crop'][::-1]
         im.pixels[:] = np.concatenate([c_, np.ones(c_.shape[:2] + (1,), np.float32)], 2).ravel().tolist(); im.filepath_raw = os.path.join(OUT, NAME + '_facetex.png'); im.file_format = 'PNG'; im.save()
-    if TA: rig['tail'] = r4(G(TA['root']) - pel)   # (the game hangs its swaying rig.tfxTail there, on the hips, as bone 16)
+    if TA: rig['tail'] = r4(G(TA['root']) - pel)
+    if WINGS: rig['wing'] = {'r': r4(G(J['wgr', -1]) - pel), 'e': r4(G(J['wge', -1]) - G(J['wgr', -1])), 'f': [float(x) for x in RC.get('wingFold', [.8, -.15, .8, .9])]}   # (the game hangs bones 17 to 20 from the chest there and folds them by f, see m3dPoseMkWings)   # (the game hangs its swaying rig.tfxTail there, on the hips, as bone 16)
     log('rig', json.dumps(rig)); log('verts', len(Pp), 'tris', len(Tu))
     joints = {('%s.%d' % k if isinstance(k, tuple) else k): r4(G(v)) for k, v in J.items()}
     json.dump({'skin': skin, 'rig': rig, 'joints': joints}, open(os.path.join(OUT, NAME + '.json'), 'w'), separators=(',', ':'))

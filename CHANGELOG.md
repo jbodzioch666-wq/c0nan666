@@ -1,3 +1,12 @@
+## RS-961 - Golems, Demons and the Deep
+
+- **Fourteen more creatures remade:** the stone, iron, ice and sand golems, the ushabti, the sahuagin, the hag, the dryad, the mephit, the imp, the succubus, the balor, the vrock and the anubis warden.
+- **Their kin wear the same bodies in other colours:** the mine golem and the three titans, the tomb colossus in sandstone, the deep ones, the merrow and the merfolk raider, the sea hag, the ice mephit, the treasure imp in gold and the dryad queen.
+- **Real wings.** A winged creature's wings are part of its body now: half folded behind the shoulders as it stands and walks, thrown wide as it strikes. Imps and mephits keep theirs beating.
+- **A warlock's imp, vrock, succubus and balor** are the new ones too.
+- **The castellan's blade and the king's champion** wear the knight's body from the last patch.
+- **Still on their old models:** the aberrant thrall, the vine horror and the umber hulk.
+
 ## RS-960 - Outlaws, Soldiers and Kings
 
 - **The human enemies have new bodies.** Fourteen of them, made the same way as the new monsters: the bandit, the pirate and the pirate captain, the soldier, the knight, the duelist, the warlord, the king, the servant and the maid, the prisoner, the jester, the cultist and the cult priest. All 47 human foes wear one of them, each with its own weapon and shield.
