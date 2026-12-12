@@ -1,3 +1,11 @@
+## RS-960 - Outlaws, Soldiers and Kings
+
+- **The human enemies have new bodies.** Fourteen of them, made the same way as the new monsters: the bandit, the pirate and the pirate captain, the soldier, the knight, the duelist, the warlord, the king, the servant and the maid, the prisoner, the jester, the cultist and the cult priest. All 47 human foes wear one of them, each with its own weapon and shield.
+- **Ranks are told by their cloth.** A guard captain, a royal guard and a battle cleric are the soldier in another tabard; the knights differ by surcoat and the champion's steel is gilded; the cults dye the same robe.
+- **Real faces.** A new model can carry its face as a small picture instead of a few dabs of colour, so people look like people up close. The monsters released before are unchanged.
+- **The castle's own folk changed with them:** its king, guards, servants, maid, cook, page, steward, warden, prisoner and jester.
+- **Gone for now:** the capes of the captains, knights, warlords and kings, the guards' shield emblems, and the fish and tentacle heads of the deepest cultists. They come back when those ranks get bodies of their own.
+
 ## RS-959 - Room for the Rest
 
 - **The new creature models load as you meet them.** They moved out of the game's main file into a folder beside it, so there is room for the two hundred still to come. A dungeon floor fetches the models of everything on it as it is made; nothing changes in how the game plays.

@@ -159,6 +159,72 @@ A mesh eye pair counts only when level; otherwise `headFit` runs. The colour fil
 probe for any of them: `ZMOB='kobold,orc warrior' node tools/tests/run.js --headed --pos=-1608,228 zmob` writes `shots/zmob_<kit>.jpg`
 (five views x rest / walk / wind-up / strike), `zmob_<kit>_head.jpg` and `zmob_<kit>_compare.jpg` (the picture beside renders on white).
 
+### Batch 4 (RS-960): people
+
+Photoreal people (`desc` starts "photorealistic, a real human person, ..."; every kit `headOwn` 1, `groups` 8, `backMirror` 1 unless noted).
+Each portrait is `HUM(HKIT(kit, {...}), <SIZE>*<its old scale>)`: `HKIT` sets `mobk`, an open hand and no clothes of its own; the portrait keeps
+its weapon, shield, aura and old height. No `mobSkin`: a family's colours are `mobDye`.
+
+| Kit | Portraits (dye) | Options | Packed |
+|---|---|---|---|
+| bandit | bandit, thug, dune bandit (sand scarf), mercenary (dark) | | 0.28 MB |
+| pirate | sailor (blue sash and scarf), pirate cutthroat, pirate gunner (black) | | 0.28 MB |
+| piratecaptain | pirate captain | `backMirror` 0 (open coat), hip/knee `over` | 0.27 MB |
+| soldier | castle guard (blue), man-at-arms, guard captain, veteran soldier, royal guard, castle warden, battle cleric (the tabard) | | 0.28 MB |
+| knight | knight (red), knight-sergeant, knight-captain, pretender knight, royal champion, high commander (surcoat; the champion's and commander's steel gilded by a grey dye) | neck, shoulder, elbow `over` | 0.28 MB |
+| duelist | duelist, champion duelist | | 0.27 MB |
+| warlord | warlord, warlord commander | `armR` 0.07, hip/knee `over` | 0.28 MB |
+| king | king, the usurper king (purple), castellan usurper | `backMirror` 0 (open robe), hip/knee `over` | 0.27 MB |
+| servant | castle servant, cook, page, steward (the tunic) | | 0.28 MB |
+| maid | castle maid | `headOwn` 0, `backMirror` 0, `bgFlood` with `bgEdge` 0.02 (white cap and apron) | 0.27 MB |
+| prisoner | castle prisoner | hip/knee `over` | 0.27 MB |
+| jester | jester | | 0.27 MB |
+| cultist | fanatic, cult acolyte, tide cultist, cult zealot, deep cultist, fanged initiate, mind-touched zealot, cult inquisitor (the black robe dyed; the inquisitor stays black) | hip/knee `over` | 0.27 MB |
+| cultpriest | cult priest, cult high priest, star-touched prophet, high prophet of the abyss (the purple robe) | hip/knee `over` | 0.28 MB |
+
+Sizes: `BAN_S`..`CPR_S` beside `KOB_S` put each kit's head at 0.61 at scale 1 (the maid's at her old 0.587). Probes: `t_zhead960`
+(every head height), `t_zvar960` (`shots/zmob_variants960.jpg`, all 47 portraits labelled), `t_zhue960` (a kit's cloth by hue, to aim a dye).
+New rig options: `backMirror` (0 to 1): a point the picture can't see takes the colour of the front point opposite it through the body's
+middle (`backReach`, default 0.05 H): a white shirt or a blue tabard is white or blue at the back too; leave it off for open coats, whose dark
+front gap would be mirrored. `bgEdge` (with `bgFlood`): the background flood also stops at an edge in the picture's brightness, so a white cap
+or apron against white stays cloth (0.02 works). `armR` (H): below the elbows, a point further than this from the forearm and hand bones
+loses its arm weights (a coat's skirt beside the hand swung up with it).
+`mobDye` `{h, w, s, to}` or a list: the cloth of hue `h` give or take `w` degrees, at least `s` saturated, dyed so its mean is `to`, each point
+keeping its shading; `grey:1` takes the greys instead (darker than `vmax` if given), `g` under 1 softens the shading (a black robe's
+creases come out blotchy dyed), `skipB` lists bones never dyed (the face and bare forearms `[2, 7, 8, 13, 14]`: the rig's skin class misses
+much of a human face, and red and brown dyes reach skin; boots `[4, 5, 10, 11]`), `all:1` dyes the skin class too (a knight's skin class is
+his steel). `warm` (a saturation): a grey dye keeps warm points (skin, lips, a hooded face's shadows) undyed.
+
+Faces (RS-960 review). The kits' faces go through four steps, on by default:
+- **Denser head** (`headDense` 3.5, `faceDense` 12, `facesDense` FACES x 1.1, `bodyMin` 0.6): the decimation runs per region in edit mode,
+  the face's front (above the neck joint, facing forward, within 0.055 H of the middle) keeping 12x the body's density and the rest of the
+  head 3.5x, the body no lower than 60% of its share. A face goes from a few hundred triangles to 4-7k; the kit stays near 0.28 MB.
+- **No flow on the head** (`headNoFlow`): the 64 px block flow that aligns the clothes is faded out above the neck (it smeared eyes).
+- **faceFit** (`faceFit`, `faceReach` 0.12): the face's own fit at the scale of an eye, the picture's band-passed brightness against the
+  mesh's hollows (`cav`), scaled per axis and shifted; used when it beats the identity by 0.04.
+- **face_colour** (`face`: true, 'picture' or 'own'; `faceT` 0.2, `faceTol` 2.2, `faceSpread`, `faceClose` 0.08, `faceDetail` off): the
+  face's skin zone found in the picture (its skin colours closed over the eyes and mouth), the head fit's correlation choosing between the
+  picture (at or above `faceT`: the head takes the projection, not `headOwn`) and Pixal3D's paint (chroma damped), then the zone's colours
+  moved to the picture's skin mean and spread. `faceFlow` (block flow over the face) and `faceDump` (an npz for alignment probes) are off.
+- **Face texture** (`faceTex`, on): vertex colours can't hold eyes and a mouth, so a kit with a bare face carries a crop of its picture
+  round the face (`out/<kit>_facetex.png`; pack.py writes it as a 256 px JPEG under 25 KB of base64 into the kit's rig, `face`) and each
+  vertex's place on it and weight (`fu`, `fw`; packed as u16 and u8 planes after the colours, header `fx`). The zone is face_colour's skin
+  zone grown by `faceGrow` (1.2) over the brows and beard, inside the figure, facing the picture's camera by the facing smoothed over
+  `texFaceRings` (5) rings (`texFace` [.3, .6]: the head's sides fade out, its own hollows don't), fading over `texRings` (3) rings.
+  The vertex colours under and round it are baked from the picture (blurred), so the fade shows no seam. `noseFit` lines the picture's
+  face axis (where its skin mirrors best) up with the mesh's nose tip. `faceFill` (16 passes) fills the hollows under the texture and
+  flattens bumps by `faceFlat` (.35), keeping the nose; `faceRelax` (8) relaxes folds in all three axes. In the game (`mobkFace`,
+  `mobkFaceSh`, `mobkFaceMat`): one material and one draw - m3dRimify adds the face to any material whose `userData.face` names a kit,
+  so every copy keeps it; the shader mixes the crop (sRGB, mipmapped, anisotropy 8) over the vertex colour by the weight and drops the
+  skin's tiled pattern and bumps there (their box-projected coordinates jump where a face turns down and drew grey bars under the eyes).
+  The crop decodes once per kit; until then, or if it can't, the face is its vertex colours. Kits without `face` load and draw as before.
+  Probes: `t_zfacedbg` (the face taken apart: normal, weight 1, texture off, the weight; `ZKIT`), `t_zgame960` (the people round you
+  on a dungeon floor, `shots/zmob_game960.jpg`, and the frame time; `ZN` figures). `faces.py` also writes `zmob_faces960_q.jpg`
+  (three-quarter left, front, three-quarter right, from t_zmob's `zmob_<kit>_faceq.jpg`).
+`mob.py`'s recipe now asks for a calm, closed-mouth, straight-on, evenly lit face (a grin or squint is sculpted into the mesh).
+`tools/mob3d/faces.py <kits>` makes `tests/shots/zmob_faces960.jpg`: each reference face crop beside the kit's `zmob_<kit>_face.jpg`
+(t_zmob's front close-up on white), with the skin colour difference.
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water

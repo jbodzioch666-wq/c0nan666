@@ -35771,6 +35771,8 @@ const TROLL = (skin, extra)=>Object.assign({mobk:'troll', outfit:'none', leafDre
 const GKIT = (kit, skin, extra)=>Object.assign({mobk:kit, outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'human', skin, weapon:'club', weaponScale:1.2}, extra||{});   /* (RS-958: the giants are image-to-3D kits, see mobKit: the hill giant (the moss giant tinted green, mobTint), the fire, frost and stone giants (the ice giant the frost giant's, the sand giant the stone giant's in its own hide); each keeps its weapon and size) */
 const HGI_S = 1.096, FGI_S = 1.216, FRG_S = 1.066, SGI_S = 1.183, YETI_S = 1.40, LZF_S = 0.87, DUE_S = 0.459, ZOM_S = 1.0, MUM_S = 0.86, MUM_TINT = { lord:'#331f0f', royal:'#5c4214', pharaoh:'#6b4f14' };   /* (a tint is the colour the kit's mean takes - the mummy's is about #533a22: the lord's wrappings dark resin, the royal mummy's and the pharaoh's gold-ochre) */   /* (RS-958: the batch-3 kits' sizes, each set so its head stands where the old model's did) */
 const KOB_S = 0.475, ORC_S = 0.97, HOB_S = 1.02, BUG_S = 1.1, GNL_S = 0.95, OGR_S = 1.08;   /* (RS-957: the image-to-3D kits' sizes, each set so its head stands where the old model's did; the bugbear and the ogre a little bigger, the ogre clearly over an orc) */
+const HKIT = (kit, extra)=>Object.assign({mobk:kit, outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'human', skin:'#c89a78'}, extra||{});   /* (RS-960: the human foes are image-to-3D kits, see mobKit: bandit, pirate, pirate captain, soldier, knight, duelist, warlord, king, servant, maid, prisoner, jester, cultist, cult priest; each portrait keeps its weapon, shield and size, its cloth dyed its own colour (mobDye)) */
+const BAN_S = 0.953, PIR_S = 0.989, PCP_S = 0.923, SOL_S = 0.946, KNI_S = 0.918, DUE2_S = 1.023, WAR_S = 0.945, KING_S = 0.935, SRV_S = 0.901, MAID_S = 0.962, PRI_S = 0.941, JES_S = 0.968, CUL_S = 0.95, CPR_S = 0.947;   /* (each kit's head at scale 1 the old figure's 0.61; the maid's her old 0.587 at 0.92) */   /* (RS-960: the human kits' sizes, each set so its head stands where the old model's did) */
 const MONSTER_PORTRAITS = {
   // ---- the core roster ----
   'giant rat':        BST({head:'rat', fur:'#6e5a4a', tail:'rat', legs:'short', len:0.9, eyes:'255,60,60'}, 0.42),
@@ -35823,65 +35825,65 @@ const MONSTER_PORTRAITS = {
   'the kraken':       MP(mpTentacled,{skin:'#5a3a6a', arms:10, eyes:'255,220,80', crown:false, aura:'120,80,200'},1.34),
   'dragon turtle':    DRG({scale:'#4a7a4a', belly:'#c8c090', wings:false, shell:true, breath:'220,240,255'},1.15),
   // ---- the castle garrison ----
-  'bandit':           HUM({outfit:'leather', cloth:'#5a4a38', weapon:'dagger', helm:'bandana', band:'#6a2424', hair:'#3a2618', mask:true}),
-  'thug':             HUM({outfit:'rags', cloth:'#4a4038', weapon:'club', bulk:1.2, hair:'#2a1a10', beard:'#2a1a10'}),
-  'castle guard':     HUM({outfit:'chain', tabard:'#2a4a8a', emblem:'#d8b050', weapon:'spear', helm:'kettle', hair:'#5a3a20'}),
-  'mercenary':        HUM({outfit:'leather', cloth:'#3a3a30', weapon:'axe', helm:'cowl', cloth2:'#3a3a30', beard:'#4a3018', hair:'#4a3018'}),
-  'sailor':           HUM({outfit:'rags', cloth:'#8a7a58', legWear:'cloth', legCol:'#3a4656', weapon:'sword', helm:'bandana', band:'#2a4a7a', hair:'#3a2618'}),
-  'pirate cutthroat': HUM({outfit:'rags', cloth:'#5a2a24', legWear:'cloth', legCol:'#2a2626', weapon:'sword', helm:'bandana', band:'#1a1818', hair:'#1a1210', beard:'#1a1210'}),
-  'pirate gunner':    HUM({outfit:'leather', cloth:'#3a3430', legWear:'cloth', legCol:'#4a3a2a', weapon:'axe', helm:'bandana', band:'#6a2424', hair:'#5a3a20', bulk:1.15}),
-  'pirate captain':   HUM({outfit:'leather', cloth:'#6a1a1a', legWear:'cloth', legCol:'#1a1818', weapon:'sword', cape:'#1a1818', trim:'#d8b050', hair:'#1a1210', beard:'#1a1210', beardStyle:3, bulk:1.1}),
-  'man-at-arms':      HUM({outfit:'chain', tabard:'#8a2424', emblem:'#e8e0c0', weapon:'sword', shield:{col:'#8a2424',rim:'#c8c8c8',emblem:'#e8e0c0'}, helm:'kettle'}),
-  'duelist':          HUM({outfit:'leather', cloth:'#7a2a3a', weapon:'sword', weaponAng:0.8, cape:'#3a1a24', hair:'#1a1210'}),
-  'guard captain':    HUM({outfit:'plate', tabard:'#2a4a8a', weapon:'sword', shield:{col:'#2a4a8a',rim:'#d8b050',emblem:'#d8b050'}, helm:'kettle', cape:'#2a3a6a'}),
-  'veteran soldier':  HUM({outfit:'chain', tabard:'#4a5a3a', weapon:'axe', shield:{col:'#5a4a30',rim:'#8a8a8a'}, beard:'#8a8a8a', hair:'#8a8a8a'}),
-  'knight':           HUM({outfit:'plate', weapon:'sword', shield:{col:'#e0e0e0',rim:'#8a8a8a',emblem:'#b02424'}, helm:'great', cape:'#8a2424'}, 1.04),
-  'knight-sergeant':  HUM({outfit:'plate', weapon:'mace', shield:{col:'#2a5a2a',rim:'#c8c8c8',emblem:'#e0d080'}, helm:'kettle', beard:'#5a3a20'}, 1.04),
-  'battle cleric':    HUM({outfit:'chain', tabard:'#e8e0c8', emblem:'#c89a2a', weapon:'hammer', shield:{col:'#e8e0c8',rim:'#c89a2a',emblem:'#c89a2a'}, hair:'#8a6a40'}),
-  'warlord':          HUM({outfit:'plate', plate:'#6a6a6a', weapon:'greataxe', helm:'horned', cape:'#4a2a1a', bulk:1.15}, 1.08),
-  'knight-captain':   HUM({outfit:'plate', weapon:'sword', shield:{col:'#2a2a6a',rim:'#d8b050',emblem:'#d8b050'}, helm:'great', cape:'#2a2a6a', gold:true}, 1.06),
-  'champion duelist': HUM({outfit:'leather', cloth:'#5a1a2a', weapon:'sword', offhand:'dagger', cape:'#1a0a10', hair:'#1a1210', gold:true}, 1.02),
+  'bandit':           HUM(HKIT('bandit', {weapon:'dagger'}), BAN_S),
+  'thug':             HUM(HKIT('bandit', {weapon:'club', mobDye:{h:90, w:45, s:0.15, to:'#3a3028'}}), BAN_S*1.03),
+  'castle guard':     HUM(HKIT('soldier', {weapon:'spear'}), SOL_S),
+  'mercenary':        HUM(HKIT('bandit', {weapon:'axe', mobDye:[{h:350, w:20, s:0.4, to:'#2a2a26'}, {h:90, w:45, s:0.15, to:'#3a3a30'}]}), BAN_S*1.01),
+  'sailor':           HUM(HKIT('pirate', {weapon:'sword', mobDye:{h:355, w:25, s:0.35, to:'#2a4a7a'}}), PIR_S),
+  'pirate cutthroat': HUM(HKIT('pirate', {weapon:'sword'}), PIR_S),
+  'pirate gunner':    HUM(HKIT('pirate', {weapon:'axe', mobDye:[{h:355, w:25, s:0.35, to:'#1a1818'}]}), PIR_S*1.03),
+  'pirate captain':   HUM(HKIT('piratecaptain', {weapon:'sword'}), PCP_S),
+  'man-at-arms':      HUM(HKIT('soldier', {weapon:'sword', shield:{col:'#8a2424',rim:'#c8c8c8',emblem:'#e8e0c0'}, mobDye:{h:225, w:30, s:0.3, to:'#8a2424'}}), SOL_S),
+  'duelist':          HUM(HKIT('duelist', {weapon:'sword', weaponAng:0.8}), DUE2_S),
+  'guard captain':    HUM(HKIT('soldier', {weapon:'sword', shield:{col:'#2a4a8a',rim:'#d8b050',emblem:'#d8b050'}, mobDye:{h:225, w:30, s:0.3, to:'#24408a'}}), SOL_S*1.02),
+  'veteran soldier':  HUM(HKIT('soldier', {weapon:'axe', shield:{col:'#5a4a30',rim:'#8a8a8a'}, mobDye:{h:225, w:30, s:0.3, to:'#4a5a3a'}}), SOL_S),
+  'knight':           HUM(HKIT('knight', {weapon:'sword', shield:{col:'#e0e0e0',rim:'#8a8a8a',emblem:'#b02424'}}), KNI_S*1.04),
+  'knight-sergeant':  HUM(HKIT('knight', {weapon:'mace', shield:{col:'#2a5a2a',rim:'#c8c8c8',emblem:'#e0d080'}, mobDye:{h:355, w:25, s:0.35, to:'#2a5a2a'}}), KNI_S*1.04),
+  'battle cleric':    HUM(HKIT('soldier', {weapon:'hammer', shield:{col:'#e8e0c8',rim:'#c89a2a',emblem:'#c89a2a'}, mobDye:{h:225, w:30, s:0.3, to:'#e8e0c8'}}), SOL_S),
+  'warlord':          HUM(HKIT('warlord', {weapon:'greataxe'}), WAR_S*1.08),
+  'knight-captain':   HUM(HKIT('knight', {weapon:'sword', shield:{col:'#2a2a6a',rim:'#d8b050',emblem:'#d8b050'}, mobDye:{h:355, w:25, s:0.35, to:'#2a2a6a'}}), KNI_S*1.06),
+  'champion duelist': HUM(HKIT('duelist', {weapon:'sword', offhand:'dagger', mobDye:{h:345, w:30, s:0.3, to:'#4a1020'}}), DUE2_S*1.02),
   "castellan's blade":HUM({outfit:'plate', plate:'#b0b8c0', weapon:'greatsword', helm:'winged', cape:'#6a1a1a'}, 1.08),
-  'warlord commander':HUM({outfit:'plate', plate:'#5a5a5a', weapon:'greataxe', helm:'horned', cape:'#6a1a1a', bulk:1.2}, 1.1),
-  'high commander':   HUM({outfit:'plate', plate:'#c0a060', weapon:'sword', shield:{col:'#6a1a1a',rim:'#e0c060',emblem:'#e0c060'}, helm:'great', cape:'#6a1a1a', gold:true}, 1.1),
-  'royal champion':   HUM({outfit:'plate', plate:'#d0b060', weapon:'greatsword', helm:'winged', helmCol:'#d0b060', cape:'#3a1a6a', gold:true}, 1.12),
-  'pretender knight': HUM({outfit:'plate', plate:'#3a3a44', weapon:'sword', shield:{col:'#1a1a1a',rim:'#8a1a1a',emblem:'#8a1a1a'}, helm:'great', helmCol:'#3a3a44', eyes:'255,60,40', cape:'#1a0a0a'}, 1.1),
-  'the usurper king': HUM({outfit:'plate', plate:'#d0b060', weapon:'greatsword', crown:true, cape:'#4a1a6a', beard:'#3a2010', hair:'#3a2010', gold:true, aura:'255,210,120'}, 1.14),
-  'castellan usurper':HUM({outfit:'plate', plate:'#c0a060', weapon:'greatsword', crown:true, cape:'#6a1a1a', beard:'#5a3a20', hair:'#5a3a20', gold:true, aura:'255,210,120'}, 1.14),
+  'warlord commander':HUM(HKIT('warlord', {weapon:'greataxe', mobDye:{h:20, w:25, s:0.3, skipB:[2, 6, 7, 8, 12, 13, 14], to:'#6a1a1a'}}), WAR_S*1.1),
+  'high commander':   HUM(HKIT('knight', {weapon:'sword', shield:{col:'#6a1a1a',rim:'#e0c060',emblem:'#e0c060'}, mobDye:[{h:355, w:25, s:0.35, to:'#6a1a1a'}, {grey:1, s:0.2, all:1, to:'#c0a060'}]}), KNI_S*1.1),
+  'royal champion':   HUM(HKIT('knight', {weapon:'greatsword', mobDye:[{h:355, w:25, s:0.35, to:'#3a1a6a'}, {grey:1, s:0.2, all:1, to:'#d0b060'}], aura:null}), KNI_S*1.12),
+  'pretender knight': HUM(HKIT('knight', {weapon:'sword', shield:{col:'#1a1a1a',rim:'#8a1a1a',emblem:'#8a1a1a'}, mobDye:[{h:355, w:25, s:0.35, to:'#1a0a0a'}, {grey:1, s:0.2, all:1, to:'#3a3a44'}]}), KNI_S*1.1),
+  'the usurper king': HUM(HKIT('king', {weapon:'greatsword', mobDye:{h:350, w:25, s:0.35, skipB:[2, 3, 4, 5, 8, 9, 10, 11, 14], to:'#4a1a6a'}, aura:'255,210,120'}), KING_S*1.14),
+  'castellan usurper':HUM(HKIT('king', {weapon:'greatsword', mobDye:{h:350, w:25, s:0.35, skipB:[2, 3, 4, 5, 8, 9, 10, 11, 14], to:'#5a1010'}, aura:'255,210,120'}), KING_S*1.14),
   /* (RS-840) the castle's king, in a crimson robe hemmed in gold, a long royal cloak edged and collared in white fur, crown and grey beard, a sword to hand; his royal guard in plate under his colours with their spears; his champion in gilded plate and a great helm */
-  'king':           HUM({outfit:'robe', cloth:'#6a1020', trim:'#e0c060', cape:'#4a0814', capeTier:5, capeEdge:'#efe6d2', furCollar:'#efe6d2', crown:true, hair:'#d6cebc', beard:'#d6cebc', weapon:'sword', gold:true, aura:'255,220,140'}, 1.16),
-  'royal guard':    HUM({outfit:'plate', plate:'#a8aeb6', tabard:'#7a1020', trim:'#d8b040', weapon:'spear', helm:'kettle', cape:'#6a0f1a'}, 1.04),
+  'king':           HUM(HKIT('king', {weapon:'sword', aura:'255,220,140'}), KING_S*1.16),
+  'royal guard':    HUM(HKIT('soldier', {weapon:'spear', mobDye:{h:225, w:30, s:0.3, to:'#7a1020'}}), SOL_S*1.04),
   "king's champion":HUM({outfit:'plate', plate:'#d8c070', tabard:'#7a1020', weapon:'greatsword', helm:'great', helmCol:'#c8a850', cape:'#5a0a18', capeEdge:'#d8b040'}, 1.12),
   /* (RS-842) the castle's folk: servants in homespun, the cook in his whites, maids, pages in the king's red; a ragged prisoner; the jester in motley and a belled cap */
-  'castle servant': HUM({outfit:'shirt', cloth:'#7a6a4a', legWear:'trews', legCol:'#4a3a28', hair:'#5a3a20'}, 0.96),
-  'castle cook':    HUM({outfit:'shirt', cloth:'#e6dfcc', legWear:'trews', legCol:'#5a4a36', hair:'#3a2a18', beard:'#3a2a18', bulk:1.2}, 0.98),
-  'castle maid':    HUM({fem:true, outfit:'robe', cloth:'#5a6a7a', trim:'#e8e0cc', hair:'#7a4a22'}, 0.92),
-  'castle page':    HUM({outfit:'shirt', cloth:'#8a1a24', trim:'#d8b040', legWear:'trews', legCol:'#d8b040', hair:'#c89a50'}, 0.9),
-  'castle prisoner':HUM({outfit:'rags', cloth:'#6a604c', hair:'#4a4036', beard:'#4a4036'}, 0.95),
-  'jester':         HUM({outfit:'shirt', cloth:'#d8a828', trim:'#6a1a7a', legWear:'trews', legCol:'#6a1a7a', jesterCap:['#d8a828', '#6a1a7a']}, 0.9),
+  'castle servant': HUM(HKIT('servant'), SRV_S*0.96),
+  'castle cook':    HUM(HKIT('servant', {mobDye:{h:25, w:25, s:0.25, skipB:[2, 4, 5, 7, 8, 10, 11, 13, 14], to:'#d8d0bc'}}), SRV_S*0.98),
+  'castle maid':    HUM(HKIT('maid'), MAID_S*0.92),
+  'castle page':    HUM(HKIT('servant', {mobDye:{h:25, w:25, s:0.25, skipB:[2, 5, 7, 8, 11, 13, 14], to:'#8a1a24'}}), SRV_S*0.9),
+  'castle prisoner':HUM(HKIT('prisoner'), PRI_S*0.95),
+  'jester':         HUM(HKIT('jester'), JES_S*0.9),
   /* (RS-844) your own people: wardens in blue with your star on their tabards, and a grey-bearded steward */
-  'castle warden':  HUM({outfit:'chain', tabard:'#1e3a6e', emblem:'#e8d080', weapon:'spear', helm:'kettle', cape:'#1e3a6e', hair:'#5a3a20'}, 1.02),
-  'castle steward': HUM({outfit:'robe', cloth:'#2a3a5a', trim:'#d8b040', hair:'#9a8a7a', beard:'#9a8a7a'}, 0.98),
+  'castle warden':  HUM(HKIT('soldier', {weapon:'spear', mobDye:{h:225, w:30, s:0.3, to:'#1e3a6e'}}), SOL_S*1.02),
+  'castle steward': HUM(HKIT('servant', {mobDye:{h:25, w:25, s:0.25, skipB:[2, 5, 7, 8, 11, 13, 14], to:'#2a3a5a'}}), SRV_S*0.98),
   // ---- the drowned cult ----
-  'fanatic':          HUM({outfit:'robe', cloth:'#7a2a24', head:'hood', weapon:'dagger', eyes:'255,160,90'}),
-  'cult acolyte':     HUM({outfit:'robe', cloth:'#4a2a5a', head:'hood', weapon:'dagger', trim:'#8a6a2a'}),
-  'tide cultist':     HUM({outfit:'robe', cloth:'#1f5a6a', head:'hood', weapon:'trident', eyes:'140,255,230'}),
-  'cult zealot':      HUM({outfit:'robe', cloth:'#8a2020', head:'hood', weapon:'sword', trim:'#1a1a1a'}),
-  'deep cultist':     HUM({outfit:'robe', cloth:'#1a3a44', head:'fish', skin:'#6a9a9a', fin:'#2a5a5a', weapon:'dagger'}),
-  'cult priest':      HUM({outfit:'robe', cloth:'#3a1a4a', head:'hood', faceShow:true, weapon:'staff', gem:'200,120,255', trim:'#b8943a', sigil:'200,120,255'}),
-  'fanged initiate':  HUM({outfit:'robe', cloth:'#5a1a1a', head:'hood', weapon:'dagger', eyes:'255,40,40', claws:true}),
+  'fanatic':          HUM(HKIT('cultist', {weapon:'dagger', mobDye:{grey:1, s:1, vmax:0.14, g:0.85, skipB:[4, 5, 10, 11], warm:0.12, to:'#380c0a'}}), CUL_S),
+  'cult acolyte':     HUM(HKIT('cultist', {weapon:'dagger', mobDye:{grey:1, s:1, vmax:0.14, g:0.6, skipB:[4, 5, 10, 11], warm:0.12, to:'#2a1834'}}), CUL_S),
+  'tide cultist':     HUM(HKIT('cultist', {weapon:'trident', mobDye:{grey:1, s:1, vmax:0.14, g:0.6, skipB:[4, 5, 10, 11], warm:0.12, to:'#123640'}}), CUL_S),
+  'cult zealot':      HUM(HKIT('cultist', {weapon:'sword', mobDye:{grey:1, s:1, vmax:0.14, g:0.85, skipB:[4, 5, 10, 11], warm:0.12, to:'#320808'}}), CUL_S),
+  'deep cultist':     HUM(HKIT('cultist', {weapon:'dagger', mobDye:{grey:1, s:1, vmax:0.14, g:0.6, skipB:[4, 5, 10, 11], warm:0.12, to:'#10242a'}}), CUL_S),
+  'cult priest':      HUM(HKIT('cultpriest', {weapon:'staff', gem:'200,120,255', sigil:'200,120,255'}), CPR_S),
+  'fanged initiate':  HUM(HKIT('cultist', {weapon:'dagger', mobDye:{grey:1, s:1, vmax:0.14, g:0.6, skipB:[4, 5, 10, 11], warm:0.12, to:'#3a1010'}}), CUL_S),
   'aberrant thrall':  HUM({outfit:'loin', skin:'#8a7aa0', cloth:'#2a1a3a', head:'tentacle', claws:true}),
-  'cult inquisitor':  HUM({outfit:'robe', cloth:'#1a1a1f', head:'hood', weapon:'sword', trim:'#8a1a1a', eyes:'255,80,60'}),
+  'cult inquisitor':  HUM(HKIT('cultist', {weapon:'sword'}), CUL_S),
   'deep one hybrid':  HUM({outfit:'scales', skin:'#4a8a7a', head:'fish', fin:'#2a6a5a', claws:true, feet:'claw', weapon:'claws'}),
   'tentacled horror': MP(mpTentacled,{skin:'#6a3a7a', arms:6, eyes:'220,255,120'},1.05),
-  'cult high priest': HUM({outfit:'robe', cloth:'#2a0a3a', head:'hood', weapon:'staff', gem:'255,120,255', trim:'#d8b050', sigil:'255,120,255', aura:'200,90,255'}, 1.04),
-  'mind-touched zealot': HUM({outfit:'robe', cloth:'#5a2a5a', head:'hood', weapon:'sword', eyes:'230,120,255', aura:'200,90,255', auraA:0.08}),
+  'cult high priest': HUM(HKIT('cultpriest', {weapon:'staff', gem:'255,120,255', sigil:'255,120,255', aura:'200,90,255', mobDye:{h:280, w:35, s:0.25, to:'#2a0a3a'}}), CPR_S*1.04),
+  'mind-touched zealot': HUM(HKIT('cultist', {weapon:'sword', mobDye:{grey:1, s:1, vmax:0.14, g:0.6, skipB:[4, 5, 10, 11], warm:0.12, to:'#3a1a3a'}, aura:'200,90,255', auraA:0.08}), CUL_S),
   'aberration':       MP(mpTentacled,{kind:'eye', skin:'#7a4a6a', arms:7, eyes:'220,60,200'},1.0),
-  'star-touched prophet': HUM({outfit:'robe', cloth:'#1a2a5a', head:'hood', weapon:'staff', gem:'200,220,255', trim:'#d8d8f0', sigil:'200,220,255', aura:'150,180,255'}, 1.04),
+  'star-touched prophet': HUM(HKIT('cultpriest', {weapon:'staff', gem:'200,220,255', sigil:'200,220,255', aura:'150,180,255', mobDye:{h:280, w:35, s:0.25, to:'#1a2a5a'}}), CPR_S*1.04),
   'deep one elder':   HUM({outfit:'scales', skin:'#3a7a6a', head:'fish', fin:'#1a5a4a', weapon:'trident', crown:true, bulk:1.2, claws:true, feet:'claw'}, 1.1),
   'chosen of the deep': MP(mpTentacled,{skin:'#2a6a6a', arms:8, eyes:'120,255,220', aura:'90,220,200'},1.15),
   'avatar of the depths': MP(mpTentacled,{kind:'eye', skin:'#3a3a7a', arms:9, eyes:'120,200,255', aura:'120,160,255'},1.25),
-  'high prophet of the abyss': HUM({outfit:'robe', cloth:'#1a0a2a', head:'tentacle', skin:'#7a6a9a', weapon:'staff', gem:'200,255,120', trim:'#d8b050', crown:true, aura:'160,90,255'}, 1.1),
+  'high prophet of the abyss': HUM(HKIT('cultpriest', {weapon:'staff', gem:'200,255,120', aura:'160,90,255', mobDye:{h:280, w:35, s:0.25, to:'#1a0a2a'}}), CPR_S*1.1),
   "the drowned god's herald": MP(mpTentacled,{skin:'#2a3a5a', arms:12, eyes:'255,240,120', crown:true, aura:'90,140,255'},1.34),
   // ---- the mines ----
   'giant spider':     MP(mpArachnid,{chitin:'#3a302c', mark:'#b02424'},0.72),
@@ -35947,7 +35949,7 @@ const MONSTER_PORTRAITS = {
   'giant scorpion':   MP(mpArachnid,{kind:'scorpion', chitin:'#8a5a2a'},0.66),
   'jackal':           BST({head:'canine', fur:'#b89a6a', tall:0.9, len:0.9}, 0.5),
   'giant vulture':    MP(mpBird,{feather:'#4a3a30', bald:true},0.72),
-  'dune bandit':      HUM({outfit:'leather', cloth:'#b89a6a', weapon:'scimitar', helm:'cowl', cloth2:'#d8c8a0', mask:true, skin:'#a07a58'}),
+  'dune bandit':      HUM(HKIT('bandit', {weapon:'scimitar', mobDye:[{h:350, w:20, s:0.4, to:'#c8b890'}, {h:90, w:45, s:0.15, to:'#a88a5a'}]}), BAN_S),
   'giant desert scorpion': MP(mpArachnid,{kind:'scorpion', chitin:'#b88a4a'},0.74),
   'sand golem':       HUM({head:'golem', skin:'#c8a878', outfit:'sand', bulk:1.3, eyes:'255,200,90'}, 1.12),
   'giant hyena pack': MP(mpSwarm,{paint:mpBeast, o:{head:'hyena', fur:'#9a7a4a', spots:'rgba(50,30,15,0.7)', bristle:true}, spots:[[-18,-4,0.62],[16,6,0.58],[-2,14,0.66]]},0.66),
@@ -46746,6 +46748,8 @@ function m3dRimify(m){
   };
   m.customProgramCacheKey = ()=>m.userData.kind==='skin' ? 'm3drimskin' : 'm3drim';
   m.userData.rim = true;
+  const fF = m.userData.face && typeof MOBK_FACE!=='undefined' ? MOBK_FACE[m.userData.face] : null;   /* (RS-960: an image-to-3D kit's face texture, drawn by the same shader in every copy of its material) */
+  if (fF){ const r0 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r0(sh); mobkFaceSh(sh, MOBK_FACE[m.userData.face]); }; m.customProgramCacheKey = ()=>'m3drimskinface'; }
   if (m.userData.tri) m3dTriplanar(m, m.userData.tri);   /* (RS-607: a robe's three-way weave kept under its rim light) */
   return m;
 }
@@ -49053,6 +49057,7 @@ function skfKit(PARTS, RIG, part, extra, restBind, recol){
       for (let i=0;i<n;i++) for (let k=0;k<3;k++){ pos[i*3+k] = S.lo[k] + q[i*3+k]/65535*(S.hi[k] - S.lo[k]); col[i*3+k] = lin(c[i*3+k])*1.12; }
       geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
       geo.setAttribute('skinIndex', new T.BufferAttribute(b64(S.j), 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(b64(S.w), 4, true)); geo.setIndex(new T.BufferAttribute(new Uint16Array(b64(S.i).buffer), 1));
+      if (S.fu && S.fw && S.fu.length===n*2 && S.fw.length===n){ geo.setAttribute('faceUv', new T.BufferAttribute(S.fu, 2, true)); geo.setAttribute('faceW', new T.BufferAttribute(S.fw, 1, true)); }   /* (RS-960: a kit's face texture, see mobkFace) */
       geo.computeVertexNormals(); m3dUV(geo, 16); geo.computeBoundingBox(); geo.computeBoundingSphere(); }
     const key = recol ? recol.key(o || {}) : ''; let g1 = geos.get(key);   /* (RS-950: one geometry per colouring, sharing everything but its colours) */
     if (!g1){ if (!recol) g1 = geo; else { g1 = new T.BufferGeometry(); for (const k in geo.attributes) if (k!=='color') g1.setAttribute(k, geo.attributes[k]); g1.setIndex(geo.index); g1.boundingBox = geo.boundingBox; g1.boundingSphere = geo.boundingSphere;
@@ -49062,7 +49067,8 @@ function skfKit(PARTS, RIG, part, extra, restBind, recol){
     for (const s of [-1, 1]) host.push((extra && extra(rig, s)) || rig.torsoIn);
     if (restBind) try{ m3dPoseHumanoid(rig, 0, 0, 0, 0, 0, {}); }catch(err){}   /* (RS-949: bound in the game's standing pose, so standing it looks just as modelled) */
     const bones = host.map(h=>{ const b = new T.Bone(); h.add(b); return b; }); root.updateMatrixWorld(true);
-    const m = new T.SkinnedMesh(g1, m3dMat(mats, '#ffffff', 'skin', true)); m.castShadow = m.receiveShadow = true; m.userData.part = part; root.add(m); root.updateMatrixWorld(true);
+    let fm = null; if (g1.attributes.faceUv && typeof mobkFaceMat==='function') try{ fm = mobkFaceMat(mats, RIG); }catch(e){ console.warn(e); }
+    const m = new T.SkinnedMesh(g1, fm || m3dMat(mats, '#ffffff', 'skin', true)); m.castShadow = m.receiveShadow = true; m.userData.part = part; root.add(m); root.updateMatrixWorld(true);
     m.bind(new T.Skeleton(bones)); rig.skf = m; return m; };
   return Object.assign({}, F, { F, put, head:()=>{}, helmAt:h=>h, skin, rig:RIG });
 }
@@ -49097,7 +49103,11 @@ const TFX_RIGS = [{"hipY":0.47,"waist":0.1069,"hip":[-0.0534,-0.0214,-0.0357],"k
 const TFX = TFX_PARTS.map((P, i)=>skfKit(P, TFX_RIGS[i], 'tiefling', (rig, s)=>{ if (s < 0) return null; const g = new THREE.Group(); g.position.set(...TFX_RIGS[i].tail); rig.hips.add(g); rig.tfxTail = g; return g; }, true, TFX_PAINT));   /* (its tail on a bone of its own, rig.tfxTail, swaying) */
 /* MOBK-BEGIN (tools/mob3d/pack.py writes everything down to MOBK-END: edit pack.py, not this) */
 const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
+  bandit:'9ca1e6b0',
   bugbear:'e5d879d0',
+  cultist:'ce67e473',
+  cultpriest:'baa186f5',
+  duelist:'8070bfd7',
   duergar:'64dc93b2',
   firegiant:'8cc18197',
   frostgiant:'cd49be69',
@@ -49105,13 +49115,23 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   goblin:'6af3b2e0',
   hillgiant:'ffc9735f',
   hobgoblin:'366f543a',
+  jester:'be538a80',
+  king:'9f9d656c',
+  knight:'6e745e57',
   kobold:'60934682',
   lizardfolk:'af20fc7e',
+  maid:'2f295387',
   mummy:'833f1d78',
   ogre:'a2fc8bc2',
   orc:'5f20625a',
+  pirate:'6541be19',
+  piratecaptain:'091ed7e4',
+  prisoner:'f690816a',
+  servant:'7da8e853',
+  soldier:'163bdae3',
   stonegiant:'36e71c90',
   troll:'a8da566e',
+  warlord:'08202e2e',
   yeti:'cdf7d8f8',
   zombie:'cc01189c',
 };
@@ -49132,21 +49152,51 @@ function mobkData(b64){ let D = null; return { get skin(){ if (D) return D; cons
   const cd = vi(n3), idx = new Uint16Array(n3); let hw = -1; for (let k=0;k<n3;k++){ const v = hw + 1 - cd[k]; idx[k] = v; if (v > hw) hw = v; }
   const dp = vi(nv*3), pos = new Uint16Array(nv*3), Q = 65535/((1 << H.bits) - 1); for (let a=0;a<3;a++){ let x = 0; for (let k=0;k<nv;k++){ const q = dp[a*nv + k]; x += (q & 1) ? -((q + 1)/2) : q/2; pos[k*3 + a] = Math.round(x*Q); } }
   const pl = m=>{ const a = new Uint8Array(nv*m); for (let c=0;c<m;c++) for (let k=0;k<nv;k++) a[k*m + c] = u[o + c*nv + k]; o += nv*m; return a; };
-  const c = pl(3), j = pl(4), w = pl(4), k = pl(1);
-  return (D = { lo:H.lo, hi:H.hi, ref:H.ref, bones:H.bones, p:new Uint8Array(pos.buffer), i:new Uint8Array(idx.buffer), c, j, w, k }); } }; }
+  const c = pl(3), j = pl(4), w = pl(4), k = pl(1); let fu = null, fw = null;
+  if (H.fx && o + nv*5 <= u.length){ fu = new Uint16Array(nv*2); for (let q=0;q<2;q++){ for (let t=0;t<nv;t++) fu[t*2 + q] = u[o + t] | u[o + nv + t] << 8; o += nv*2; } fw = u.slice(o, o + nv); o += nv; }   /* (RS-960: a face texture's coordinates and weights, when the kit has one) */
+  return (D = { lo:H.lo, hi:H.hi, ref:H.ref, bones:H.bones, p:new Uint8Array(pos.buffer), i:new Uint8Array(idx.buffer), c, j, w, k, fu, fw }); } }; }
 const MOBK = {}, MOBK_PARTS = {}, MOBK_RIGS = {}, MOBK_ST = {}, MOBK_CB = {}, MOBK_WAIT = new Set(), MOBK_NM = new WeakMap(), MOBK_SEEN = new WeakSet();   /* (the kits here: built, their data, their rigs; each one's state: 'load', 'ok' or 'fail'; who waits for one; the figures built without one; a portrait's kit names; the monsters asked for) */
-const MOBK_PAINT = { key:o=>(o.mobSkin || '') + '|' + (o.mobTint || ''), paint:(o, S, c)=>{   /* (the kit's own colours are the picture's; o.mobSkin, if given, repaints the skin class (1 in S.k) keeping the shading, o.mobTint tints it all) */
+const MOBK_PAINT = { key:o=>(o.mobSkin || '') + '|' + (o.mobTint || '') + '|' + (o.mobDye ? JSON.stringify(o.mobDye) : ''), paint:(o, S, c)=>{   /* (the kit's own colours are the picture's; o.mobSkin, if given, repaints the skin class (1 in S.k) keeping the shading, o.mobTint tints it all, o.mobDye dyes one colour of cloth) */
   const k = S.k, L = (a, b, d)=>0.2126*a + 0.7152*b + 0.0722*d, lin = v=>v <= 0.04045 ? v/12.92 : Math.pow((v + 0.055)/1.055, 2.4), n = c.length/3;
   if (o.mobSkin && k && S.ref && S.ref[0]){ const q = new THREE.Color(o.mobSkin), g = L(q.r, q.g, q.b), w = [q.r, q.g, q.b].map(x=>x*0.75 + g*0.25), r0 = S.ref[0].map(lin), ref = Math.max(0.004, L(r0[0], r0[1], r0[2])*1.7);
     for (let i=0;i<n;i++){ if (k[i]!==1) continue; const f = Math.min(2.4, Math.max(0.3, L(c[i*3], c[i*3+1], c[i*3+2])/ref)); c[i*3] = w[0]*f; c[i*3+1] = w[1]*f; c[i*3+2] = w[2]*f; } }
   if (o.mobTint){ const q = new THREE.Color(o.mobTint); let m = 0; for (let i=0;i<n;i++) m += L(c[i*3], c[i*3+1], c[i*3+2]); m = Math.max(0.004, m/n);
     for (let i=0;i<n;i++){ const f = Math.min(2.6, L(c[i*3], c[i*3+1], c[i*3+2])/m), a = k && k[i]===1 ? 1 : 0.7;
+      c[i*3] = c[i*3]*(1 - a) + q.r*f*a; c[i*3+1] = c[i*3+1]*(1 - a) + q.g*f*a; c[i*3+2] = c[i*3+2]*(1 - a) + q.b*f*a; } }
+  for (const d of [].concat(o.mobDye || [])){   /* (RS-960: o.mobDye {h, w, s, to} (or a list of them, in turn): the cloth of hue h (degrees) give or take w, at least s saturated, dyed to the colour to - the dyed cloth's mean takes it, each point keeping its own light and dark (a tabard, a surcoat, a robe); g (under 1) softens its light and dark; grey:1 takes the greys instead (less than s saturated, darker than vmax if given: a black robe, steel plate); the skin class (the face) is never dyed unless all:1 (a knight's skin class is his steel) */
+    if (!d || d.to==null) continue; const q = new THREE.Color(d.to), h0 = d.h || 0, hw = d.w || 25, s0 = d.s==null ? 0.2 : d.s, A = new Float32Array(n); let m = 0, ma = 0;
+    const sk = d.skipB && S.j && S.w ? new Set(d.skipB) : null;   /* (d.skipB: bones whose points are never dyed - a robe's dye kept off the boots ([4, 5, 10, 11] the shins and feet), a red or brown dye off the face and bare forearms ([2, 7, 8, 13, 14])) */
+    for (let i=0;i<n;i++){ if (k && k[i]===1 && !d.all) continue; if (sk){ let t = 0; for (let q=0;q<4;q++) if (sk.has(S.j[i*4 + q])) t += S.w[i*4 + q]; if (t > 127) continue; } const r = c[i*3], g = c[i*3+1], b = c[i*3+2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 1e-4) continue; const sat = (mx - mn)/mx; let a; if (d.warm && r > b*1.12 && g > b*1.02 && sat > d.warm) continue;   /* (d.warm: warm points - skin, lips, a face's shadows - kept from a grey dye, which otherwise darkened a hooded face's shadows with the robe) */
+      if (d.grey){ a = Math.max(0, Math.min(1, (s0 - sat)/(s0*0.4))); if (d.vmax) a *= Math.max(0, Math.min(1, (d.vmax - L(r, g, b))/(d.vmax*0.3))); }
+      else { if (sat < s0*0.6) continue; let hh = mx===mn ? 0 : mx===r ? 60*(((g - b)/(mx - mn)) % 6) : mx===g ? 60*((b - r)/(mx - mn) + 2) : 60*((r - g)/(mx - mn) + 4); if (hh < 0) hh += 360;
+        const dh = Math.abs(((hh - h0 + 540) % 360) - 180); a = Math.max(0, Math.min(1, (hw - dh)/(hw*0.35))) * Math.max(0, Math.min(1, (sat - s0*0.6)/(s0*0.4))); }
+      if (!(a > 0)) continue; A[i] = a; m += a*L(r, g, b); ma += a; }
+    if (!ma) continue; m = Math.max(0.004, m/ma);
+    for (let i=0;i<n;i++){ const a = A[i]; if (!a) continue; const f = Math.min(2.6, Math.pow(L(c[i*3], c[i*3+1], c[i*3+2])/m, d.g || 1));   /* (d.g < 1 softens the cloth's own light and dark: a near-black robe's creases and sheens, dyed, came out blotchy) */
       c[i*3] = c[i*3]*(1 - a) + q.r*f*a; c[i*3+1] = c[i*3+1]*(1 - a) + q.g*f*a; c[i*3+2] = c[i*3+2]*(1 - a) + q.b*f*a; } } } };
 function mobTintAt(hex, L){ const c = new THREE.Color(hex), l = 0.2126*c.r + 0.7152*c.g + 0.0722*c.b; return '#' + c.multiplyScalar(L/Math.max(0.01, l)).getHexString(); }   /* (RS-958: a colour's hue at the brightness L - a mobTint is the colour the kit's mean takes, and a kit's mean is dark) */
+/* (RS-960) a kit's face texture: vertex colours can't hold eyes and a mouth, so a kit may carry a small crop of its picture round the face
+   (R.face, a JPEG) and each vertex's place on it and weight (S.fu, S.fw: 0 off the face, fading to 1 over a few rings). One material and
+   one draw: m3dRimify's shader mixes the crop over the vertex colour by the weight (mobkFaceSh), so every copy of the material - a
+   figure's own, the bestiary's, a dyed variant's - keeps it (userData.face names the kit). The crop decodes once per kit; until it has
+   (or if it can't), the face is its vertex colours, uFaceOn 0. Kits without one are drawn as before */
+const MOBK_FACE = {};
+function mobkFace(n){ let F = MOBK_FACE[n]; if (F) return F; const R = MOBK_RIGS[n]; if (!R || typeof R.face!=='string' || !R.face) return null;
+  const T = THREE; F = MOBK_FACE[n] = { map:{ value:(MOBK_FACE.__w = MOBK_FACE.__w || (()=>{ const t = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })()) }, on:{ value:0 }, gain:{ value:1.12 } };
+  try{ const img = new Image(); img.onload = ()=>{ try{ const t = new T.Texture(img); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.needsUpdate = true; F.map.value = t; F.on.value = 1; }catch(e){ console.warn('Depthcrawl: the ' + n + ' face', e); } };
+    img.onerror = ()=>console.warn('Depthcrawl: the ' + n + ' kit\'s face texture would not decode: its face keeps its colours'); img.src = 'data:image/jpeg;base64,' + R.face; }catch(e){ console.warn(e); }
+  return F; }
+function mobkFaceSh(sh, F){   /* (the crop takes the place of the skin's tiled pattern and its bumps there: their box-projected coordinates jump where a face turns down, an eye bag's underside, and drew grey bars under the eyes); and matte: the picture is lit already, and a sheen on Pixal3D's own folds drew them again) */
+  sh.uniforms.uFaceMap = F.map; sh.uniforms.uFaceOn = F.on; sh.uniforms.uFaceGain = F.gain;
+  sh.vertexShader = 'attribute vec2 faceUv;\nattribute float faceW;\nvarying vec2 vFaceUv;\nvarying float vFaceW;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vFaceUv = faceUv; vFaceW = faceW;');
+  sh.fragmentShader = 'uniform sampler2D uFaceMap;\nuniform float uFaceOn;\nuniform float uFaceGain;\nvarying vec2 vFaceUv;\nvarying float vFaceW;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 1.0, clamp(vFaceW, 0.0, 1.0));').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, clamp(vFaceW, 0.0, 1.0)));').replace('#include <color_fragment>', '#include <color_fragment>\n  { vec3 fcT = texture2D(uFaceMap, vFaceUv).rgb; vec3 fcB = diffuse*uFaceGain;\n  diffuseColor.rgb = mix(diffuseColor.rgb, fcB*fcT, clamp(vFaceW*uFaceOn, 0.0, 1.0)); }');
+}
+function mobkFaceMat(mats, R){ if (!R || !R.fk || !mobkFace(R.fk)) return null; const k = 'mobkface|' + R.fk; if (mats[k]) return mats[k];
+  const c = m3dMat(mats, '#ffffff', 'skin', true).clone(); c.userData.face = R.fk; m3dRimify(c); return (mats[k] = c); }
 function mobKit(n){
   if (!n || typeof n!=='string') return null; if (MOBK[n]) return MOBK[n];
   if (!MOBK_RIGS[n]){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: asked for, and the figure is built without it for now) */
-  const R = MOBK_RIGS[n];
+  const R = MOBK_RIGS[n]; if (R.face && !R.fk) R.fk = n;
   try{ return (MOBK[n] = skfKit(MOBK_PARTS[n], R, 'mobk', (rig, s)=>{ if (s < 0 || !R.tail) return null; const g = new THREE.Group(); g.position.set(...R.tail); rig.hips.add(g); rig.tfxTail = g; return g; }, false, MOBK_PAINT)); }
   catch(e){ console.warn('Depthcrawl: the ' + n + ' kit is broken (' + e + '): its creatures keep their stand-in'); delete MOBK_RIGS[n]; delete MOBK_PARTS[n]; MOBK_ST[n] = 'fail'; return null; }
 }
@@ -57006,7 +57056,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-959';
+const GAME_VERSION = 'rs-960';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

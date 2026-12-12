@@ -358,5 +358,339 @@
       "smooth": 6
     },
     "over": {}
+  },
+  "bandit": {
+    "kit": "bandit",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a lean medieval bandit outlaw man, a dark brown leather hood pulled up over the head, a faded dark red cloth scarf tied over the nose and mouth hiding the lower face, sharp narrow eyes visible above the scarf, a worn brown leather jerkin over a patched dull green wool tunic, a wide leather belt with pouches, ragged brown wool trousers, worn leather boots to the shin, leather bracers on the forearms, bare hands",
+    "seed": null,
+    "img": "bandit.png",
+    "glb": "bandit.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "pirate": {
+    "kit": "pirate",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a weathered medieval pirate sailor man, a faded red cloth bandana tied on the head, a short dark stubbly beard, tanned skin, a loose open-necked off-white linen shirt with the sleeves rolled to the elbows, a wide dark red cloth sash round the waist under a leather belt, loose dark grey-blue sailcloth trousers tucked into tall black leather boots",
+    "seed": null,
+    "img": "pirate.png",
+    "glb": "pirate.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "piratecaptain": {
+    "kit": "piratecaptain",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval pirate captain, a black tricorn hat, a full black beard, long black hair, a stern weathered face, a long dark crimson frock coat with gold trim and gold buttons, the coat open at the front and reaching to the knees, a white linen shirt, a black waistcoat, a wide leather belt with a brass buckle, dark breeches, tall black leather boots to the knee",
+    "seed": null,
+    "img": "piratecaptain.png",
+    "glb": "piratecaptain.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 0
+    },
+    "over": {
+      "hip": [
+        -0.044,
+        0.025,
+        -0.08
+      ],
+      "knee": [
+        -0.058,
+        0.03,
+        -0.245
+      ],
+      "pelvis": -0.06,
+      "waist": 0.05
+    }
+  },
+  "soldier": {
+    "kit": "soldier",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval castle guard soldier, a round steel kettle helmet with a wide brim, a stern clean-shaven face, a chain mail shirt with mail sleeves over a quilted padded gambeson, a short royal blue cloth tabard over the mail ending at the upper thigh, split at the sides, the mail skirt showing below it, a brown leather belt, brown leather gloves, brown wool trousers, brown leather boots to the shin",
+    "seed": null,
+    "img": "soldier.png",
+    "glb": "soldier.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "knight": {
+    "kit": "knight",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval knight in full polished steel plate armour, a closed steel great helm with a narrow eye slit and breathing holes, a red cloth surcoat over the breastplate reaching to mid-thigh, round steel pauldrons, steel vambraces, steel plate gauntlets, steel cuisses, knee cops, greaves and pointed steel sabatons, the arms held well out from the sides with a clear gap between the arms and the body, the surcoat ending well above the hands",
+    "seed": null,
+    "img": "knight.png",
+    "glb": "knight.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {
+      "neck": 0.255,
+      "sh": [
+        -0.105,
+        -0.02,
+        0.235
+      ],
+      "el": [
+        -0.176,
+        -0.04,
+        0.114
+      ],
+      "waist": 0.055,
+      "hip": -0.08
+    }
+  },
+  "duelist": {
+    "kit": "duelist",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a slim handsome medieval duelist swordsman, bare-headed with short dark hair, a thin dark moustache and a pointed goatee, a fitted dark wine-red padded doublet with a high collar and slashed sleeves, black leather gloves, a narrow black belt, close-fitting dark grey breeches, tall black leather boots reaching to the knee",
+    "seed": null,
+    "img": "duelist.png",
+    "glb": "duelist.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "warlord": {
+    "kit": "warlord",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a huge battle-scarred medieval warlord man, a completely bald scarred head, a thick dark braided beard, a fierce face, a heavy grey wolf fur mantle over the shoulders, a long coat of dark steel scale armour reaching to mid-thigh, a wide studded leather belt, steel bracers, dark leather trousers, heavy dark leather boots",
+    "seed": null,
+    "img": "warlord.png",
+    "glb": "warlord.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0,
+      "armR": 0.07
+    },
+    "over": {
+      "hip": [
+        -0.058,
+        0.03,
+        -0.075
+      ],
+      "knee": [
+        -0.088,
+        0.035,
+        -0.24
+      ],
+      "pelvis": -0.055,
+      "waist": 0.055
+    }
+  },
+  "king": {
+    "kit": "king",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, an old medieval king, a gold crown set with red jewels, long grey hair and a long grey beard, a noble stern face, a deep crimson velvet robe trimmed with thick white ermine fur at the collar, cuffs and hem, open at the front over a chain mail shirt, the robe reaching just below the knees, a gold chain of office, a jewelled belt, dark hose and brown leather boots",
+    "seed": null,
+    "img": "king.png",
+    "glb": "king.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 0
+    },
+    "over": {
+      "hip": [
+        -0.045,
+        0.085,
+        -0.075
+      ],
+      "knee": [
+        -0.06,
+        0.085,
+        -0.25
+      ],
+      "pelvis": -0.06,
+      "waist": 0.05
+    }
+  },
+  "servant": {
+    "kit": "servant",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a plain medieval castle servant man, short brown hair, clean-shaven, a plain brown wool tunic to mid-thigh with the sleeves rolled up, a stained off-white linen apron tied at the waist, a rope belt, brown wool hose, simple brown leather shoes",
+    "seed": null,
+    "img": "servant.png",
+    "glb": "servant.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "maid": {
+    "kit": "maid",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a young medieval castle maid woman, a pretty plain face with clear eyes, brown hair pinned up in a bun hidden under a white linen cap, a plain blue-grey wool dress with sleeves rolled to the elbows, a white linen apron, the dress reaching just below the knee, grey wool stockings, simple brown leather shoes, the arms held well out from the sides with a clear gap between the hands and the skirt",
+    "seed": null,
+    "img": "maid.png",
+    "glb": "maid.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 0,
+      "groups": 8,
+      "backMirror": 0,
+      "bgFlood": true,
+      "bgEdge": 0.02
+    },
+    "over": {}
+  },
+  "cultist": {
+    "kit": "cultist",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval cultist man, a dark black-brown hooded wool robe with the deep hood up, a pale gaunt face visible in the shadow of the hood, a rough rope belt, the robe reaching to the knees, dark trousers and leather boots wrapped with cloth strips, long sleeves to the wrists, bare pale hands",
+    "seed": null,
+    "img": "cultist.png",
+    "glb": "cultist.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {
+      "hip": [
+        -0.04,
+        0.045,
+        -0.075
+      ],
+      "knee": [
+        -0.06,
+        0.055,
+        -0.245
+      ],
+      "pelvis": -0.055,
+      "waist": 0.055
+    }
+  },
+  "cultpriest": {
+    "kit": "cultpriest",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a medieval cult high priest, an ornate deep purple hooded robe with a tall pointed cowl, gold embroidered trim and arcane symbols down the front, a large round gold amulet on a heavy chain, a gaunt pale face with a short grey beard visible under the cowl, the robe reaching just below the knees, dark trousers and leather boots",
+    "seed": null,
+    "img": "cultpriest.png",
+    "glb": "cultpriest.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {
+      "hip": [
+        -0.055,
+        0.03,
+        -0.075
+      ],
+      "knee": [
+        -0.07,
+        0.04,
+        -0.245
+      ],
+      "pelvis": -0.055,
+      "waist": 0.055
+    }
+  },
+  "jester": {
+    "kit": "jester",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a thin medieval court jester man, a clean-shaven face with a calm closed-mouth expression, a jester's cap with three floppy points tipped with small bells, yellow and purple motley, a tunic split in yellow and purple quarters, one leg in yellow hose and one leg in purple hose, pointed purple shoes",
+    "seed": null,
+    "img": "jester.png",
+    "glb": "jester.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "prisoner": {
+    "kit": "prisoner",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a gaunt starved medieval prisoner man, dirty matted long brown hair and a scraggly beard, a torn filthy grey-brown sackcloth tunic in rags reaching to mid-thigh, bare dirty arms and shins, heavy iron manacles on both wrists with short broken chains, barefoot",
+    "seed": null,
+    "img": "prisoner.png",
+    "glb": "prisoner.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0,
+      "face": "picture"
+    },
+    "over": {
+      "hip": [
+        -0.062,
+        0.01,
+        -0.077
+      ],
+      "knee": [
+        -0.076,
+        0.03,
+        -0.245
+      ],
+      "pelvis": -0.055,
+      "waist": 0.055
+    }
   }
 }

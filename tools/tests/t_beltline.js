@@ -24,7 +24,7 @@ module.exports = async page=>{
       A(cord && out[k].cordY > 0.02 && out[k].cordY < top.y - 0.02,   /* (RS-590: low on the waist, where it meets the hips) */ k+': the cord round the natural waist, on the cloth: '+JSON.stringify(out[k]));
       A(!rig.pelvisMesh || !rig.pelvisMesh.visible, k+': no second piece at the hips'); }
     // a one-piece robe (a townsperson) meets the same way, and a robe top over plate legs keeps its bodice and sash
-    { const e = m3dInstance({}, m3dPortrait({ nm:'cult acolyte' })), rig = e.rig; out.onePiece = { skirt:!!rig.skirt, bod:rig.chestMesh ? +ring(rig.chestMesh, q=>true).yMin.toFixed(3) : null }; A(out.onePiece.skirt && out.onePiece.bod > -0.012, 'a one-piece robe meets at the belt line too: '+JSON.stringify(out.onePiece)); }
+    { const e = m3dInstance({}, HUM({outfit:'robe', cloth:'#4a2a5a', head:'hood', weapon:'dagger', trim:'#8a6a2a'}))   /* (RS-960: the cult acolyte is a scanned kit now; the robe he wore stands in) */, rig = e.rig; out.onePiece = { skirt:!!rig.skirt, bod:rig.chestMesh ? +ring(rig.chestMesh, q=>true).yMin.toFixed(3) : null }; A(out.onePiece.skirt && out.onePiece.bod > -0.012, 'a one-piece robe meets at the belt line too: '+JSON.stringify(out.onePiece)); }
     start('Human', false); G.gear.legs = rsMakeArmour('metal', 2, 'legs'); { const e = m3dInstance({}, rsPlayerLook()), rig = e.rig; out.plateLegs = { skirt:!!rig.skirt, sash:!!rig.torso.children.find(c=>c.isMesh && c.geometry.type==='TorusGeometry' && Math.abs(c.position.y - 0.012) < 0.002), bod:+ring(rig.chestMesh, q=>true).yMin.toFixed(3) }; }
     A(out.plateLegs.skirt && out.plateLegs.bod > -0.012, 'a robe over plate legs is the whole robe, its skirt falling over them (RS-509): '+JSON.stringify(out.plateLegs));
     return out; });

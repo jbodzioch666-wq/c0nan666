@@ -17,11 +17,12 @@ module.exports = async page=>{
       const topW = top.length ? Math.max(...top.map(q=>q[0])) - Math.min(...top.map(q=>q[0])) : 0, hemW = hem.length ? Math.max(...hem) - Math.min(...hem) : 0;
       const shoulderZ = top.filter(q=>Math.abs(Math.abs(q[0]) - 0.1) < 0.02).map(q=>q[1]);
       return { cape:!!c, topW:+topW.toFixed(3), hemW:+hemW.toFixed(3), shoulderZ:shoulderZ.length ? +Math.max(...shoulderZ).toFixed(3) : null, brooch, kite, round, pointY, midY }; };
-    out.knight = info(m3dPortrait({ nm:'knight' })); out.goblin = info(m3dPortrait({ nm:'goblin' }));
+    const OLDKN = HUM({outfit:'plate', weapon:'sword', shield:{col:'#e0e0e0',rim:'#8a8a8a',emblem:'#b02424'}, helm:'great', cape:'#8a2424'}, 1.04);   /* (RS-960: the knight foe is a scanned kit with no drawn cape now; the plate knight he was stands in) */
+    out.knight = info(OLDKN); out.goblin = info(m3dPortrait({ nm:'goblin' }));
     goToCharCreate(); G.ccLookTouched = false; ccSelectRace(RACES.findIndex(r=>r[0]==='Human')); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); o3Pref = false; try{ v3Pref = false; }catch(e){}
     for (const sl of ['head','chest','legs','arms','feet','cape']) G.gear[sl] = newItem(); G.gear.offhand = rsMakeArmour('metal', 2, 'offhand'); G.gear.cape = newItem();
     out.player = info(rsPlayerLook());
-    const sway = (()=>{ const e = m3dInstance({}, m3dPortrait({ nm:'knight' })), c = e.rig.cape, hem = ()=>{ const p = c.geometry.attributes.position; return p.getZ(p.count - 1) + p.getZ(p.count - 19); };   /* (RS-458: cloth, stepped as it walks) */
+    const sway = (()=>{ const e = m3dInstance({}, OLDKN), c = e.rig.cape, hem = ()=>{ const p = c.geometry.attributes.position; return p.getZ(p.count - 1) + p.getZ(p.count - 19); };   /* (RS-458: cloth, stepped as it walks) */
       m3dPoseHumanoid(e.rig, 0.3, 1, 0, 0, 0, e); const a = hem(); for (let i=0;i<40;i++){ e.holder.position.z += 0.035; m3dPoseHumanoid(e.rig, 0.3 + i/60, 1, 0, 0, 0, e); e.holder.updateMatrixWorld(true); m3dCapeCloth(c, e.rig, 1/60); } return Math.abs(hem() - a); })();
     out.sway = +sway.toFixed(3);
     return out; });

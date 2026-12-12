@@ -32,6 +32,7 @@ SHOTS = os.environ.get('SHOTS', '1') == '1'
 TAIL = bool(RC.get('tail', False))   # (a tail: found by find_tail, weighted to bone 16 (x.L), exported as rig.tail)
 GB = ['hips', 'chest', 'head', 'thigh.R', 'shin.R', 'foot.R', 'upper.R', 'fore.R', 'hand.R', 'thigh.L', 'shin.L', 'foot.L', 'upper.L', 'fore.L', 'hand.L', 'x.R', 'x.L']
 TA_SHOT = None
+FT = None   # (RS-960 the face texture: the picture's crop round the face and each vertex's place on it, its weight; made by face_tex)
 LEGB = {-1: (3, 4, 5), 1: (9, 10, 11)}; ARMB = {-1: (6, 7, 8), 1: (12, 13, 14)}
 
 
@@ -51,7 +52,31 @@ def load():
     mo = bpy.context.view_layer.objects.active
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     n0 = len(mo.data.polygons)
-    if n0 > FACES:
+    HD = float(RC.get('headDense', 3.5))
+    if n0 > FACES and HD > 1:   # (RS-960 headDense: the head above the neck keeps HD x the body's density - a uniform 30k leaves a human face a few hundred triangles, too few vertices for its colours to hold eyes and a mouth; the neck from a quick uniform copy's joints, then head and body decimated apart in edit mode, the seam between them kept)
+        cp = mo.copy(); cp.data = mo.data.copy(); bpy.context.scene.collection.objects.link(cp); bpy.ops.object.select_all(action='DESELECT'); cp.select_set(True); bpy.context.view_layer.objects.active = cp
+        m = cp.modifiers.new('d', 'DECIMATE'); m.ratio = FACES / n0; bpy.ops.object.modifier_apply(modifier='d'); cm = cp.data; cm.calc_loop_triangles()
+        P_ = np.array([v.co[:] for v in cm.vertices]); T_ = np.array([t.vertices[:] for t in cm.loop_triangles], dtype=np.int64)
+        J_, D_ = find_joints(P_, T_); nz = float(J_['neck'].z - .01 * D_['H']); bpy.data.objects.remove(cp)
+        bpy.ops.object.select_all(action='DESELECT'); mo.select_set(True); bpy.context.view_layer.objects.active = mo
+        FD = float(RC.get('faceDense', 12)); cx_ = float(J_['crown'].x)
+        HB = .055 * D_['H']; lab_ = lambda z, ny, x: 2 if (z > nz and ny < -.25 and abs(x - cx_) < HB) else 1 if z > nz else 0   # (2 the face: the head's front, its middle band (hair hanging beside it is not face); 1 the rest of the head; 0 the body)
+        L0 = np.array([lab_(p.center.z, p.normal.y, p.center.x) for p in mo.data.polygons]); cnt = [int((L0 == k).sum()) for k in range(3)]
+        TOT = int(RC.get('facesDense', FACES * 1.1)); rb = TOT / (cnt[0] + HD * cnt[1] + FD * cnt[2]); kr = rb
+        BMIN = float(RC.get('bodyMin', .6)) * FACES
+        if rb * cnt[0] < BMIN: rb = BMIN / cnt[0]; kr = (TOT - BMIN) / (HD * cnt[1] + FD * cnt[2])   # (bodyMin: the body keeps at least .6 x faces - long hair or a big hat made the head take the prisoner's body down to 7k)
+        R3 = [rb, min(1.0, HD * kr), min(1.0, FD * kr)]
+        bpy.ops.object.mode_set(mode='EDIT'); bm_ = bmesh.from_edit_mesh(mo.data); bpy.ops.mesh.select_mode(type='FACE')
+        for part in (2, 1, 0):
+            for v in bm_.verts: v.select = False
+            for e in bm_.edges: e.select = False
+            for f_ in bm_.faces: f_.select = bool(lab_(f_.calc_center_median().z, f_.normal.y, f_.calc_center_median().x) == part)
+            bm_.select_flush_mode(); bmesh.update_edit_mesh(mo.data)
+            if R3[part] < 1: bpy.ops.mesh.decimate(ratio=R3[part])
+            bm_ = bmesh.from_edit_mesh(mo.data)
+        bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
+        L1 = np.array([lab_(p.center.z, p.normal.y, p.center.x) for p in mo.data.polygons]); log('headDense', HD, 'faceDense', FD, 'neck', round(nz, 4), 'face', cnt[2], '->', int((L1 == 2).sum()), 'head', cnt[1], '->', int((L1 == 1).sum()), 'body', cnt[0], '->', int((L1 == 0).sum()))
+    elif n0 > FACES:
         m = mo.modifiers.new('d', 'DECIMATE'); m.ratio = FACES / n0; bpy.ops.object.modifier_apply(modifier='d')
     me = mo.data; me.calc_loop_triangles()
     log('faces', n0, '->', len(me.polygons), 'verts', len(me.vertices))
@@ -122,6 +147,130 @@ def gsmooth(X, NB, k):
     return X
 
 
+def boxb(A, r):
+    """a box blur of radius r over both axes (cumulative sums, edges clamped)"""
+    for ax in (0, 1):
+        n_ = A.shape[ax]; c = np.cumsum(np.concatenate([np.repeat(A.take([0], ax), r + 1, ax), A, np.repeat(A.take([n_ - 1], ax), r, ax)], ax), ax)
+        A = (c.take(range(2 * r + 1, n_ + 2 * r + 1), ax) - c.take(range(0, n_), ax)) / (2 * r + 1)
+    return A
+
+
+def hsvn(c):
+    mx = c.max(-1); mn = c.min(-1); d = mx - mn; dd = np.maximum(d, 1e-6); r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    h = np.where(mx == r, ((g - b) / dd) % 6, np.where(mx == g, (b - r) / dd + 2, (r - g) / dd + 4)) / 6
+    return np.where(d > 1e-6, h, 0), np.where(mx > 1e-6, d / np.maximum(mx, 1e-6), 0), mx
+
+
+def skinlike(c, s0=.12, s1=.68, v0=.33):
+    h, s_, v = hsvn(c); return ((h < .13) | (h > .96)) & (s_ > s0) & (s_ < s1) & (v > v0) & (c[..., 1] >= .55 * c[..., 0])   # (green at least .55 of red: a red surcoat or scarf is not skin)
+
+
+LUM = np.array([.2126, .7152, .0722])
+
+
+def face_colour(out, out0, col, P, a, smp, U, Vv, px, mask, nz, Hh, NB, FC, corr, dt):
+    """RS-960: a human face from a 30k scan came out orange, red, grey or blotched, its features smeared. The picture is the truth for the
+    skin's tone: the face's skin pixels (skin-hued, not dark, near their own median) in the head's box give its mean and spread per channel.
+    The face's vertices are skin where the projection is near that colour (and, where the picture can't see, Pixal3D's own paint near its
+    own colour there too), grown two rings over what the skin encloses (eyes, brows, lips). Then the features, by measurement: corr is how
+    well the picture's light and dark lie on Pixal3D's own over the visible head after the fits (project's hcor). At faceT (.2) or more
+    ('picture') every vertex the picture sees takes the picture's sample - its eyes and mouth; under it ('own') Pixal3D's own paint, which
+    puts them where its geometry has them, its blotched colour pulled to the picture's skin hue. Either way the face is moved to the
+    picture's skin mean and spread (faceSpread scales the spread). face: 'picture' or 'own' forces a route, false turns the step off."""
+    n = len(P); cr = P[:, 2].max(); hd = (P[:, 2] > nz + .1 * Hh)
+    hf = hd & (a > .5)
+    if hf.sum() < 50: log('face: no front head'); return out
+    h, w = px.shape[:2]
+    u0, u1 = np.percentile(U[hf], [2, 98]); v0, v1 = np.percentile(Vv[hf], [2, 98])
+    box = px[max(0, int(v0)):min(h, int(v1)), max(0, int(u0)):min(w, int(u1))].reshape(-1, 3); bm = mask[max(0, int(v0)):min(h, int(v1)), max(0, int(u0)):min(w, int(u1))].reshape(-1)
+    sp = box[bm & skinlike(box)]
+    if len(sp) < 600: log('face: too few skin pixels in the picture', len(sp)); return out
+    md = np.median(sp, 0); sp = sp[np.linalg.norm(sp - md, axis=1) < .16]
+    pm, ps = sp.mean(0), sp.std(0) + 1e-3
+    # the face zone, found in the picture: its skin pixels in the head's box, closed over what the skin encloses (eyes, brows, mouth -
+    # not the beard, the hair or a helmet, which lie round it), and the vertices the picture sees that land in it
+    y0_, y1_, x0_, x1_ = max(0, int(v0)), min(h, int(v1)), max(0, int(u0)), min(w, int(u1)); bxp = px[y0_:y1_, x0_:x1_]
+    sk2 = (mask[y0_:y1_, x0_:x1_] & skinlike(bxp) & (np.linalg.norm(bxp - md, axis=2) < .2)).astype(float); rz = max(2, int((x1_ - x0_) * float(RC.get('faceClose', .08))))
+    cl = boxb((boxb(sk2, rz) > .02).astype(float), rz) > .98   # (closed: grown rz, shrunk back)
+    zm = np.zeros((h, w), bool); zm[y0_:y1_, x0_:x1_] = cl
+    ui_ = np.clip(np.round(U).astype(int), 0, w - 1); vi_ = np.clip(np.round(Vv).astype(int), 0, h - 1)
+    zn = hd & (a > 0) & zm[vi_, ui_]
+    global FZ; FZ = (zm, rz, md)
+    wt = gsmooth(zn[:, None].astype(float), NB, 2)[:, 0]; wt = np.clip((wt - .15) / .5, 0, 1) * np.clip((P[:, 2] - (nz + .03 * Hh)) / (.12 * Hh), 0, 1)
+    F = zn & (np.sqrt((((smp - pm) / ps) ** 2).mean(1)) < float(RC.get('faceTol', 2.2)))   # (its skin: near the picture's skin colour)
+    if F.sum() < 40: log('face: too few skin vertices', int(F.sum())); return out
+    # (corr: the head's fit, measured in project)
+    route = FC if FC in ('picture', 'own') else ('picture' if corr >= float(RC.get('faceT', .2)) else 'own')
+    base = np.where((a > 0)[:, None], smp, out0) if route == 'picture' else out   # (on the picture route every vertex the picture sees takes its sample: a face turns from the camera, and blending its sides with the fill smeared the eyes)
+    S_ = F
+    mb, sb = base[S_].mean(0), base[S_].std(0) + 1e-3; k_ = float(RC.get('faceSpread', 1))
+    new = np.clip((base - mb) / sb * ps * k_ + pm, 0, 1)
+    if route == 'own':
+        Ln = new @ LUM; ch = new - Ln[:, None]; pc = pm - pm @ LUM; ch = pc + .35 * (ch - pc); new = np.clip(Ln[:, None] + ch, 0, 1)
+    res = out.copy()
+    if route == 'picture': res[hd] = out0[hd] * (dt[hd][:, None] if RC.get('faceDetail', False) else 1)   # (faceDetail off: Pixal3D's own shading detail is not multiplied onto the head - its paint has its own white eyes, which streaked across the picture's)   # (the picture lies on the head: the rest of it - hair, hat, crown - from the projection too, not Pixal3D's paint (headOwn), which left a short-haired scalp bald)
+    res = res * (1 - wt[:, None]) + new * wt[:, None]   # (the face zone; a helmet, the fur and the hair round it keep theirs)
+    log('face:', route, 'head fit correlation', round(corr, 3), 'picture skin', np.round(pm, 3).tolist(), 'spread', np.round(ps, 3).tolist(), 'was', np.round(mb, 3).tolist(), 'vertices', int(zn.sum()), 'skin pixels', len(sp))
+    return res
+
+
+FZ = None
+
+
+def face_tex(out, P, nrm, a, U, Vv, px, mask, nz, Hh, NB):
+    """RS-960 the face texture: vertex colours can't hold eyes and a mouth (a face is a few thousand vertices), so the face is drawn with
+    a small crop of the picture, each face vertex at its place on it (the same projection its colour came from). The zone: the face's
+    skin zone in the picture (face_colour's, closed over eyes, brows and mouth) grown by faceGrow (its share of the zone's width) to take
+    in the beard and brows, inside the figure, on the head, facing the picture's camera (texFace: the facing, -ny, where the weight starts
+    and ends) and seen by it. The weight runs smoothly to 0 over a few rings round it, so the texture fades into the vertex colours."""
+    global FT
+    if FZ is None: return out
+    zm, rz, md = FZ; h, w = px.shape[:2]; g = int(max(1, rz * float(RC.get('faceGrow', 1.2))))
+    zg = boxb(zm.astype(float), g) > .02; zg &= mask
+    ui_ = np.clip(np.round(U).astype(int), 0, w - 1); vi_ = np.clip(np.round(Vv).astype(int), 0, h - 1)
+    f0, f1 = RC.get('texFace', [.3, .6]); fcs = gsmooth(-nrm[:, 1:2], NB, int(RC.get('texFaceRings', 5)))[:, 0]; fc = np.clip((fcs - f0) / (f1 - f0), 0, 1)   # (the facing smoothed over a few rings: the face's sides fade out, but not its own hollows - eye sockets, the nose's sides, under the lip - which kept their smeared colours)
+    hd = P[:, 2] > nz + .05 * Hh
+    if RC.get('noseFit', True):   # (the texture's nose on the mesh's: the picture's face axis (the column its skin zone mirrors best about) and the mesh's nose tip (the face's most forward point, mid-face) lined up across, the head shifted with it; a nose a few pixels off doubled in a three-quarter view)
+        ys, xs = np.nonzero(zm); Lm = px @ LUM.astype(np.float32)
+        if len(xs) > 200:
+            ya, yb = np.percentile(ys, [15, 85]).astype(int); xa, xb = np.percentile(xs, [5, 95]).astype(int); hw_ = (xb - xa) // 2; best = (-2, 0)
+            for c in range(xa + hw_ // 2, xb - hw_ // 2 + 1):
+                k = min(c - xa, xb - c, int(hw_ * .8))
+                if k < 6: continue
+                Lw = Lm[ya:yb, c - k:c]; Rw = Lm[ya:yb, c + 1:c + k + 1][:, ::-1]; Mw = zm[ya:yb, c - k:c] & zm[ya:yb, c + 1:c + k + 1][:, ::-1]
+                if Mw.sum() < 100: continue
+                l_, r_ = Lw[Mw] - Lw[Mw].mean(), Rw[Mw] - Rw[Mw].mean(); cc = float((l_ * r_).sum() / max(1e-9, np.sqrt((l_ * l_).sum() * (r_ * r_).sum())))
+                if cc > best[0]: best = (cc, c)
+            fz = np.nonzero(hd & (a > .3) & zm[np.clip(np.round(Vv).astype(int), 0, h - 1), np.clip(np.round(U).astype(int), 0, w - 1)] & (-nrm[:, 1] > .5))[0]
+            if best[0] > .3 and len(fz) > 30:
+                zz = P[fz, 2]; mid = fz[(zz > np.percentile(zz, 25)) & (zz < np.percentile(zz, 65))]; tip = mid[np.argmin(P[mid, 1])]
+                d_ = best[1] - U[tip]
+                if abs(d_) < .12 * (xb - xa):
+                    U = U + d_ * np.clip((P[:, 2] - (nz - .05 * Hh)) / (.15 * Hh), 0, 1)
+                log('noseFit: face axis', best[1], 'mirror', round(best[0], 3), 'nose at', round(float(U[tip] - d_ * 1), 1), 'shift', round(float(d_), 1), 'used' if abs(d_) < .12 * (xb - xa) else 'not used')
+    ui_ = np.clip(np.round(U).astype(int), 0, w - 1); vi_ = np.clip(np.round(Vv).astype(int), 0, h - 1)
+    z0 = (hd & (fc > 0) & zg[vi_, ui_]).astype(float)   # (seen by the picture or not: a hollow it can't see takes the picture there too)
+    wt = np.clip(gsmooth(z0[:, None], NB, int(RC.get('texRings', 3)))[:, 0] * 1.6 - .3, 0, 1)
+    wt *= fc * np.clip((P[:, 2] - (nz + .05 * Hh)) / (.1 * Hh), 0, 1)
+    wt = gsmooth(wt[:, None], NB, 1)[:, 0]
+    sel = wt > .02
+    if sel.sum() < 50: log('face texture: no face'); return out
+    u0, u1 = np.percentile(U[sel], [0, 100]); v0, v1 = np.percentile(Vv[sel], [0, 100])
+    cx, cy = (u0 + u1) / 2, (v0 + v1) / 2; S = max(u1 - u0, v1 - v0) * 1.08 + 4
+    x0, y0 = int(round(cx - S / 2)), int(round(cy - S / 2)); S = int(round(S))
+    crop = np.ones((S, S, 3), np.float32)
+    xa, ya, xb, yb = max(0, x0), max(0, y0), min(w, x0 + S), min(h, y0 + S); crop[ya - y0:yb - y0, xa - x0:xb - x0] = px[ya:yb, xa:xb]
+    fu = np.clip((U - x0 + .5) / S, 0, 1); fv = np.clip(1 - (Vv - y0 + .5) / S, 0, 1)   # (v up: the game's texture is flipped)
+    nr = gsmooth((wt > 0)[:, None].astype(float), NB, 2)[:, 0] > 0; fu[~nr] = 0; fv[~nr] = 0   # (off the face and its neighbours: 0, which packs small)
+    FT = dict(crop=crop, fu=fu, fv=fv, w=wt)
+    # the vertex colours under and round the texture baked from it (the picture, blurred to the vertices' spacing), so where the
+    # weight is under 1 the blend shows no old smear (eyes and brows streaked across the cheeks) and the edge no seam
+    pb = np.stack([boxb(px[..., q], max(1, int(S / 90))) for q in range(3)], 2); bk = gsmooth(sel[:, None].astype(float), NB, 3)[:, 0]; bk = np.clip(bk * 2, 0, 1) * (a > 0) * mask[vi_, ui_]   # (not where it lands on the backdrop: a neck's side came out white)
+    out = out * (1 - bk[:, None]) + pb[vi_, ui_] * bk[:, None]
+    log('face texture: crop', S, 'px at', (x0, y0), 'vertices', int(sel.sum()), 'full weight', int((wt > .95).sum()))
+    return out
+
+
 def project(me, P, col, J):
     """Pixal3D paints its own guess of the colours (a goblin's green came out brown), so the colours come from the picture the mesh
     was made from: the picture's figure (not-white pixels) fitted to the mesh's front silhouette by bounding box, each vertex that
@@ -133,11 +282,18 @@ def project(me, P, col, J):
     px = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1, :, :3]   # (row 0 the top; a PNG's bytes as they are: sRGB)
     mask = (px.min(2) < float(RC.get('bgCut', .8))) | (px.max(2) - px.min(2) > .1)
     if RC.get('bgFlood'):   # (bgFlood: background only where the bright joins the picture's border - a pale face or a white beard inside the figure stays figure)
-        br = ~mask; bg = np.zeros_like(br); bg[0, :] = br[0, :]; bg[-1, :] = br[-1, :]; bg[:, 0] = br[:, 0]; bg[:, -1] = br[:, -1]
+        br = ~mask; br0 = br.copy()
+        if RC.get('bgEdge'):   # (RS-960 bgEdge: nor across an edge - a white apron or cap as bright as the backdrop is still walled off from it by its own outline; the gradient of the blurred brightness over this stops the flood)
+            Lm = px.mean(2); Lb = Lm.copy()
+            for _ in range(2): Lb = (Lb + np.roll(Lb, 1, 0) + np.roll(Lb, -1, 0) + np.roll(Lb, 1, 1) + np.roll(Lb, -1, 1)) / 5
+            gx = (np.roll(Lb, -1, 1) - np.roll(Lb, 1, 1)) / 2; gy = (np.roll(Lb, -1, 0) - np.roll(Lb, 1, 0)) / 2; br &= np.hypot(gx, gy) * 4 < float(RC['bgEdge'])
+        bg = np.zeros_like(br); bg[0, :] = br[0, :]; bg[-1, :] = br[-1, :]; bg[:, 0] = br[:, 0]; bg[:, -1] = br[:, -1]
         for _ in range(4000):
             nb = bg | np.roll(bg, 1, 0) | np.roll(bg, -1, 0) | np.roll(bg, 1, 1) | np.roll(bg, -1, 1); nb &= br
             if (nb == bg).all(): break
             bg = nb
+        if RC.get('bgEdge'):
+            for _ in range(2): bg = (bg | np.roll(bg, 1, 0) | np.roll(bg, -1, 0) | np.roll(bg, 1, 1) | np.roll(bg, -1, 1)) & br0   # (the edge pixels the flood stopped at, back to the backdrop)
         log('bgFlood: figure', int(mask.sum()), '->', int((~bg).sum()), 'pixels'); mask = ~bg
     rows = np.nonzero(mask.sum(1) >= 2)[0]; cols_ = np.nonzero(mask.sum(0) >= 2)[0]
     r0, r1, c0, c1 = rows[0], rows[-1], cols_[0], cols_[-1]
@@ -165,6 +321,8 @@ def project(me, P, col, J):
     log('fitted: scale', round(q[0], 4), 'aspect', round(q[1], 4), 'shift', q[2], q[3], 'overlap', round(best, 3))
     U = ((c0 + (P[:, 0] - x0) * sx * q[0] * q[1]) - (c0 + c1) / 2) + (c0 + c1) / 2 + q[2]; Vv = ((r0 + (z1 - P[:, 2]) * sz * q[0]) - (r0 + r1) / 2) + (r0 + r1) / 2 + q[3]
     NB = neighbours(me); n = len(P)
+    lap = np.array([P[nb].mean(0) - P[i] if nb else np.zeros(3) for i, nb in enumerate(NB)]); nr_ = np.array([v.normal[:] for v in me.vertices]); cav = (lap * nr_).sum(1)
+    cav = gsmooth(cav[:, None], NB, 2)[:, 0]; cav = cav - gsmooth(cav[:, None], NB, 8)[:, 0]; cav /= cav.std() + 1e-9   # (RS-960: how hollow each point is, at the scale of an eye)
     nrm = np.array([v.normal[:] for v in me.vertices]); H = z1 - z0; FMIN = float(RC.get('faceMin', .15)); FRAMP = float(RC.get('faceRamp', .35))
     bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(p.vertices) for p in me.polygons])
     vis = np.zeros(n, bool); OCC = float(RC.get('occTol', 0))
@@ -193,7 +351,9 @@ def project(me, P, col, J):
         cen = np.array(cen, float); sh = np.array(sh, float)
         sm = np.array([np.median(sh[np.hypot(*(cen - c).T) <= BS * .8], 0) for c in cen])   # (each block's shift, the median of its neighbours')
         d2 = ((U[:, None] - cen[None, :, 0]) ** 2 + (Vv[:, None] - cen[None, :, 1]) ** 2); wt = np.exp(-d2 / (2 * (BS * .6) ** 2)) + 1e-12
-        fl = (wt @ sm) / wt.sum(1)[:, None]; U = U + fl[:, 0]; Vv = Vv + fl[:, 1]
+        fl = (wt @ sm) / wt.sum(1)[:, None]
+        if RC.get('headNoFlow', True): fl *= 1 - np.clip((P[:, 2] - J['neck'].z) / (.1 * (J['crown'].z - J['neck'].z)), 0, 1)[:, None]   # (RS-960 headNoFlow: the head keeps the fitted projection - blocks this size are as big as the face, and their shifts smeared it)
+        U = U + fl[:, 0]; Vv = Vv + fl[:, 1]
         log('flow: blocks', len(cen), 'shift mean', np.round(np.abs(sm).mean(0), 1), 'max', np.round(np.abs(sm).max(0), 1))
     # the head by its eyes: the yellow-or-bright eye spots of Pixal3D's colours (front, above the neck) matched to the picture's in the
     # head's rows; the head above the neck moved and scaled to fit them, fading out down the neck
@@ -242,6 +402,57 @@ def project(me, P, col, J):
                 _, dx, dy, k = best_; f_ = np.clip((P[:, 2] - (nz - .1 * Hh)) / (.35 * Hh), 0, 1)
                 U = U + f_ * (cu + (U - cu) * k + dx - U); Vv = Vv + f_ * (cv_ + (Vv - cv_) * k + dy - Vv)
             log('head fit: correlation', round(c0_, 3), '->', round(best_[0], 3), 'shift', best_[1:], 'used' if best_[0] > c0_ + .05 else 'not used')
+    if RC.get('faceFit', True):   # (RS-960 faceFit: the face's own fit at the scale of an eye - the picture's eye-sized light and dark (a band-pass of its brightness) against the geometry's hollows (eye sockets, the mouth's line, nostrils: cav), over the face's front; scaled per axis and shifted, the head above the neck moved with it. Head fit above matches Pixal3D's paint, whose eyes are white, and left the picture's eyes on the cheeks and brows)
+        hv4 = (P[:, 2] > nz + .15 * Hh) & vis; cxf = np.median(P[hv4, 0]); hwf = np.percentile(np.abs(P[hv4, 0] - cxf), 90)
+        fv = np.nonzero((P[:, 2] > nz + .2 * Hh) & (P[:, 2] < nz + .85 * Hh) & vis & (-nrm[:, 1] > .3) & (np.abs(P[:, 0] - cxf) < .75 * hwf))[0]
+        if len(fv) > 150:
+            fwp = np.percentile(U[fv], 97) - np.percentile(U[fv], 3); Lf = px @ LUM.astype(np.float32); r2 = max(2, int(fwp / 8))
+            Bf = boxb(Lf, max(1, int(fwp / 40))) - boxb(boxb(Lf, r2), r2); A4 = -cav[fv]; A4 = A4 - A4.mean(); cu4, cv4 = U[fv].mean(), Vv[fv].mean()
+            def cor4(sx, sy, dx, dy):
+                b = Bf[np.clip(np.round(cv4 + (Vv[fv] - cv4) * sy + dy).astype(int), 0, h - 1), np.clip(np.round(cu4 + (U[fv] - cu4) * sx + dx).astype(int), 0, w - 1)]; b = b - b.mean()
+                return float((A4 * b).sum() / max(1e-9, np.sqrt((A4 * A4).sum() * (b * b).sum())))
+            c4 = cor4(1, 1, 0, 0); b4 = (c4, 1, 1, 0, 0); RR4 = max(3, int(fwp * float(RC.get('faceReach', .12))))
+            for sx in (.88, .94, 1, 1.06, 1.12):
+                for sy in (.88, .94, 1, 1.06, 1.12):
+                    for dy in range(-RR4, RR4 + 1):
+                        for dx in range(-RR4, RR4 + 1):
+                            c_ = cor4(sx, sy, dx, dy) - .02 * (dx * dx + dy * dy) / (RR4 * RR4)
+                            if c_ > b4[0]: b4 = (c_, sx, sy, dx, dy)
+            if b4[0] > c4 + .04:
+                _, sx, sy, dx, dy = b4; f_ = np.clip((P[:, 2] - (nz - .1 * Hh)) / (.35 * Hh), 0, 1)
+                U = U + f_ * (cu4 + (U - cu4) * sx + dx - U); Vv = Vv + f_ * (cv4 + (Vv - cv4) * sy + dy - Vv)
+            log('faceFit: face', round(fwp), 'px, correlation', round(c4, 3), '->', round(b4[0], 3), 'scale', b4[1:3], 'shift', b4[3:], 'used' if b4[0] > c4 + .04 else 'not used')
+    hv3 = np.nonzero((P[:, 2] > nz + .15 * Hh) & vis)[0]; hcor = 0.0   # (RS-960: how well the picture now lies on the head - its light and dark against Pixal3D's own, over the head the picture sees: the face's route goes by it)
+    if len(hv3) > 50:
+        a3 = Lp[hv3] - Lp[hv3].mean(); b3 = Lim[np.clip(np.round(Vv[hv3]).astype(int), 0, h - 1), np.clip(np.round(U[hv3]).astype(int), 0, w - 1)]; b3 = b3 - b3.mean(); hcor = float((a3 * b3).sum() / max(1e-9, np.sqrt((a3 * a3).sum() * (b3 * b3).sum())))
+    if RC.get('faceDump'): np.savez(os.path.join(OUT, NAME + '_face.npz'), P=P, U=U, V=Vv, cav=cav, vis=vis, ny=nrm[:, 1], Lp=Lp, col=col, nz=nz, Hh=Hh, T=np.array([t.vertices[:] for t in me.loop_triangles]))
+    if RC.get('faceFlow', False):   # (RS-960 faceFlow: the face's own optical flow at its scale - small blocks over the face, each shifted so the picture's fine light and dark (eyes, brows, mouth) lines up with Pixal3D's own on the geometry; the 64 px flow above is coarser than an eye)
+        fv = np.nonzero((P[:, 2] > nz + .1 * Hh) & vis & (-nrm[:, 1] > .25))[0]
+        if len(fv) > 200:
+            Lh_ = px @ LUM.astype(np.float32); fwp = np.percentile(U[fv], 97) - np.percentile(U[fv], 3)
+            Lq_ = boxb(Lh_, max(1, int(fwp / 40))) - boxb(boxb(Lh_, max(2, int(fwp / 10))), max(2, int(fwp / 10)))   # (features of an eye's size: blurred a little, less a blur of a fifth of the face)
+            Lo_ = -cav   # (the geometry's own hollows - eye sockets, the mouth's line, nostrils - are the picture's darks: Pixal3D's paint is no guide, it paints the eyes white)
+            fu0, fu1 = np.percentile(U[fv], [3, 97]); fw_ = fu1 - fu0; BS_ = max(10, int(fw_ / float(RC.get('faceBlocks', 4)))); RR = max(3, int(BS_ * .45))
+            fv0, fv1 = np.percentile(Vv[fv], [3, 97]); cen_, sh_ = [], []
+            for by in np.arange(fv0, fv1, BS_ / 2):
+                for bx in np.arange(fu0, fu1, BS_ / 2):
+                    sel = fv[(np.abs(U[fv] - bx) < BS_ / 2) & (np.abs(Vv[fv] - by) < BS_ / 2)]
+                    if len(sel) < 20 or Lo_[sel].std() < .01: continue
+                    a0 = Lo_[sel] - Lo_[sel].mean(); best3 = (-2, 0, 0)
+                    for dy in range(-RR, RR + 1):
+                        for dx in range(-RR, RR + 1):
+                            b0 = Lq_[np.clip(np.round(Vv[sel] + dy).astype(int), 0, h - 1), np.clip(np.round(U[sel] + dx).astype(int), 0, w - 1)]; b0 = b0 - b0.mean()
+                            c_ = (a0 * b0).sum() / max(1e-9, np.sqrt((a0 * a0).sum() * (b0 * b0).sum())) - .15 * (dx * dx + dy * dy) / (RR * RR)
+                            if c_ > best3[0]: best3 = (c_, dx, dy)
+                    if best3[0] > .25: cen_.append((bx, by)); sh_.append(best3[1:])
+            if len(cen_) >= 3:
+                cen_ = np.array(cen_, float); sh_ = np.array(sh_, float)
+                sm_ = np.array([np.median(sh_[np.hypot(*(cen_ - c).T) <= BS_ * 1.1], 0) for c in cen_])
+                hv2 = np.nonzero(P[:, 2] > nz)[0]; d2 = ((U[hv2, None] - cen_[None, :, 0]) ** 2 + (Vv[hv2, None] - cen_[None, :, 1]) ** 2); wt_ = np.exp(-d2 / (2 * (BS_ * .7) ** 2))
+                fl_ = (wt_ @ sm_) / (wt_.sum(1)[:, None] + 1e-6) * np.clip(wt_.sum(1) / .5, 0, 1)[:, None] * np.clip((P[hv2, 2] - nz) / (.15 * Hh), 0, 1)[:, None]
+                U[hv2] += fl_[:, 0]; Vv[hv2] += fl_[:, 1]
+                log('faceFlow: block', BS_, 'blocks', len(cen_), 'shift mean', np.round(np.abs(sm_).mean(0), 1), 'max', np.round(np.abs(sm_).max(0), 1))
+            else: log('faceFlow: too few blocks', len(cen_))
     ui = np.clip(np.round(U).astype(int), 0, w - 1); vi = np.clip(np.round(Vv).astype(int), 0, h - 1)
     em = mask.copy()   # (the figure's edge eroded: a vertex sampled within edgeErode px of the background is filled instead, so no white rims)
     for _ in range(int(RC.get('edgeErode', 3))): em = em & np.roll(em, 1, 0) & np.roll(em, -1, 0) & np.roll(em, 1, 1) & np.roll(em, -1, 1)
@@ -275,12 +486,23 @@ def project(me, P, col, J):
         for i in range(n): kd.insert(V((2 * cx_ - P[i, 0], P[i, 1], P[i, 2])), i)
         kd.balance(); mi = np.array([kd.find(V(P[i]))[1] for i in range(n)])
         bk = a <= .5; back = np.where(bk[:, None], (back + back[mi]) / 2, back)
+    BM = float(RC.get('backMirror', 0))
+    if BM > 0:   # (RS-960 backMirror: below the neck, a point the picture can't see takes the colour of the front point opposite it, through the body's middle plane - a tabard, a robe or a coat is the same cloth behind; the fill alone left a blue tabard's back black and a white shirt's brown)
+        from mathutils.kdtree import KDTree
+        fr = np.nonzero(a > .5)[0]; kf = KDTree(len(fr))
+        for t_, i in enumerate(fr): kf.insert(V(P[i]), t_)
+        kf.balance(); yc = (J['neck'].y + J['pelvis'].y) / 2; R_ = float(RC.get('backReach', .05)) * H; zt = J['neck'].z - .01 * H
+        for i in np.nonzero((a <= .5) & (P[:, 2] < zt))[0]:
+            q_, t_, d_ = kf.find(V((P[i, 0], 2 * yc - P[i, 1], P[i, 2])))
+            if t_ is None or d_ > R_: continue
+            w_ = BM * (1 - a[i] / .5) * min(1, (zt - P[i, 2]) / (.03 * H)) * (1 - d_ / R_ * .5); back[i] = back[i] * (1 - w_) + smp[fr[t_]] * w_
     Lf_ = smp[a > .5] @ np.array([.2126, .7152, .0722]); cap = np.percentile(Lf_, 97) if len(Lf_) else 1; Lb_ = back @ np.array([.2126, .7152, .0722])
     back = back * np.minimum(1, cap / np.maximum(1e-4, Lb_))[:, None]   # (nothing filled round the back brighter than the picture's own brightest)
     out = a[:, None] * smp + (1 - a[:, None]) * back
     L = col @ np.array([.2126, .7152, .0722]); Ls = gsmooth(L[:, None], NB, int(RC.get('detailBlur', 10)))[:, 0]
     r = np.clip(L / np.maximum(1e-3, Ls), .55, 1.5); dk = float(RC.get('detail', .5)); df = dk * .5 + dk * .5 * (1 - a)
     out = np.clip(out * (r ** df)[:, None], 0, 1)
+    out0 = out.copy()
     HO = float(RC.get('headOwn', 0))
     if HO > 0:   # (the head in Pixal3D's own paint, which puts eyes, teeth and muzzle where its geometry has them, colour-matched to the picture's head: each channel's mean and spread; a head bent away from the front takes the picture's colours in the wrong places)
         hd = P[:, 2] > nz + .1 * Hh; ref_ = hd & (a > .5)
@@ -288,6 +510,10 @@ def project(me, P, col, J):
             mc, sc_ = col[ref_].mean(0), col[ref_].std(0) + 1e-3; mo_, so_ = out[ref_].mean(0), out[ref_].std(0) * float(RC.get('headSpread', 1))   # (headSpread: more contrast than the picture's head, when its face came out flat)
             ct = np.clip((col - mc) / sc_ * so_ + mo_, 0, 1); f_ = HO * np.clip((P[:, 2] - (nz + .02 * Hh)) / (.2 * Hh), 0, 1)
             out = out * (1 - f_[:, None]) + ct * f_[:, None]; log('head in its own paint', int((f_ > 0).sum()), 'vertices, picture mean', np.round(mo_, 3), 'own mean', np.round(mc, 3))
+    FC = RC.get('face', True)
+    if FC:   # (RS-960 the face: its skin tone is the picture's, measured; its features from whichever paint lines up with the geometry)
+        out = face_colour(out, out0 / (r ** df)[:, None], col, P, a, smp, U, Vv, px, mask, nz, Hh, NB, FC, hcor, r ** df)   # (the projection without Pixal3D's light and dark multiplied in: its eyes are white slits)
+        if RC.get('faceTex', True): out = face_tex(out, P, nrm, a, U, Vv, px, mask, nz, Hh, NB)
     log('front-coloured', int((a > .5).sum()), 'of', n, 'groups', [round(float(x), 2) for x in gm.mean(1)])
     # a check: the picture, with the mesh's vertices on it (green coloured from it, red filled)
     ov = px * .5
@@ -587,6 +813,15 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
         k_ = [(b, f) for b, f in w if b not in drop]; t_ = sum(f for _, f in k_)
         return [(b, f / t_) for b, f in k_] if k_ and t_ > 0 and drop else w
     W = [strip(w) for w in W]
+    AR = float(RC.get('armR', 0))
+    if AR > 0:   # (RS-960 armR: below the elbows, a point further than armR x H from the forearm and hand bones is not arm - a coat's skirt by the hand (the warlord) took the hand's weights and swung up with it)
+        ez = min(J['el', -1].z, J['el', 1].z); fa = np.minimum.reduce([segd(P, A(('el', s)), A(('tip', s))) for s in (-1, 1)]); na = 0
+        for i in range(n):
+            if P[i][2] > ez or fa[i] < AR * u: continue
+            if not any(b in ARMS for b, f in W[i]): continue
+            k_ = [(b, f) for b, f in W[i] if b not in ARMS]; t_ = sum(f for _, f in k_); na += 1
+            W[i] = [(b, f / t_) for b, f in k_] if t_ > 0 else [(0, 1.0)]
+        log('armR: off the arms', na)
     GR = [grp(w) for w in W]
     for it in range(SMOOTH):   # over the surface, never across an arm-to-body or leg-to-leg edge
         SD = [side(w) for w in W]; W2 = []
@@ -657,6 +892,15 @@ def main():
     mo, me, P, T, col = load()
     J, D = find_joints(P, T)
     if RC.get('project', True) and os.path.exists(os.path.join(HERE, 'img', CFG.get('img', NAME + '.png'))): col = project(me, P, col, J)
+    if FT is not None and RC.get('faceFill', True):   # (RS-960 faceFill: under the face texture, the mesh's hollows filled - a point behind its neighbours' mean is pulled forward to it, a nose or a brow standing out is kept; Pixal3D sculpts eye bags and sockets of its own, a little off the picture's, and their shading drew grey bars under the texture's eyes)
+        NB_ = neighbours(me); wf = np.clip(FT['w'] * 1.5, 0, 1); y0_ = P[:, 1].copy(); Hm = P[:, 2].max() - P[:, 2].min()
+        fi = np.nonzero(FT['w'] > .5)[0]; zf = P[fi, 2]; mid = fi[(zf > np.percentile(zf, 25)) & (zf < np.percentile(zf, 65))]; tp = P[mid[np.argmin(P[mid, 1])]] if len(mid) else None
+        nose_ = np.ones(len(P)) if tp is None else 1 - np.clip(1.5 - np.hypot((P[:, 0] - tp[0]) / (.012 * Hm), (P[:, 2] - tp[2]) / (.02 * Hm)), 0, 1)   # (bumps flattened too (faceFlat), but not the nose)
+        for _ in range(int(RC.get('faceFillIt', 16))):
+            ys = gsmooth(P[:, 1:2], NB_, 1)[:, 0]; d_ = P[:, 1] - ys; P[:, 1] -= np.where(d_ > 0, d_ * .7, d_ * float(RC.get('faceFlat', .35)) * nose_) * wf
+        for _ in range(int(RC.get('faceRelax', 30))):   # (and the folds relaxed in all three axes: an eyelid's underside, a shelf facing down, drew a grey bar of the ground light under an eye)
+            Ps = gsmooth(P, NB_, 1); P += (Ps - P) * (.6 * wf * nose_)[:, None]
+        log('faceFill: moved', int((np.abs(P[:, 1] - y0_) > 1e-5).sum()), 'vertices, at most', round(float(np.abs(P[:, 1] - y0_).max() / (P[:, 2].max() - P[:, 2].min())), 4), 'H')
     for k in sorted(J, key=str): log('  J', k, [round(x, 4) for x in J[k]])
     global TA_SHOT
     TA = find_tail(me, P, J, D) if TAIL else None; TA_SHOT = TA['line'] if TA else None
@@ -684,6 +928,11 @@ def main():
            'hock': r4(G(J['ank', -1]) - G(J['knee', -1])), 'sh': r4(G(sh) - pel), 'el': r4(G(el) - G(sh)), 'wr': r4(G(wr) - G(el)), 'tip': r4(G(tip) - G(wr)),
            'neck': r4(G(J['neck']) - pel), 'toe': r4(G(J['toe', -1]) - G(J['ank', -1])), 'H': round(hi[1] - lo[1], 4)}
     if grip is not None: rig['grip'] = r4(G(grip) - G(wr))
+    if FT is not None:   # (RS-960 the face texture: its crop beside the kit, each vertex's place on it (u16) and weight (u8); pack.py makes the JPEG)
+        q16 = lambda x: int(round(float(x) * 65535))
+        skin['fu'] = e_(b''.join(struct.pack('<2H', q16(FT['fu'][i]), q16(FT['fv'][i])) for i in used)); skin['fw'] = e_(bytes(int(round(float(np.clip(FT['w'][i], 0, 1)) * 255)) for i in used))
+        im = bpy.data.images.new('facetex', FT['crop'].shape[1], FT['crop'].shape[0]); c_ = FT['crop'][::-1]
+        im.pixels[:] = np.concatenate([c_, np.ones(c_.shape[:2] + (1,), np.float32)], 2).ravel().tolist(); im.filepath_raw = os.path.join(OUT, NAME + '_facetex.png'); im.file_format = 'PNG'; im.save()
     if TA: rig['tail'] = r4(G(TA['root']) - pel)   # (the game hangs its swaying rig.tfxTail there, on the hips, as bone 16)
     log('rig', json.dumps(rig)); log('verts', len(Pp), 'tris', len(Tu))
     joints = {('%s.%d' % k if isinstance(k, tuple) else k): r4(G(v)) for k, v in J.items()}

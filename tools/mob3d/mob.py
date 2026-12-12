@@ -16,7 +16,8 @@ GEN = os.path.join(HOME, 'Tools', 'comfy-gen')
 BLENDER = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'WindowsApps', 'blender-launcher.exe')
 RECIPE = ('{desc}, full body, standing in a relaxed A-pose with arms held 30 degrees away from the body and legs slightly apart, '
           'empty hands open, front view, centred, realistic detailed fantasy character render, neutral studio lighting, plain white background, '
-          'no weapon, nothing in the hands')
+          'no weapon, nothing in the hands, a calm neutral face with the mouth closed, both eyes open looking straight at the camera, the head level, '
+          'even soft front light on the face, nothing shading the eyes')   # (RS-960: a grin or a squint is sculpted into the mesh and can't be painted away)
 
 
 def mobs():
