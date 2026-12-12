@@ -1,3 +1,9 @@
+## RS-956 - The New Goblin
+
+- **Goblins are remade.** The first monster of a full remake of every creature: a wiry, grey-green goblin in ragged leather with long ears, a hooked nose and clawed feet, made as one body that bends at every joint instead of the old shapes stuck together. It keeps its own scimitar and shield, held in a real grip.
+- **Every goblin tier wears the new body for now** (warrior, archer, shaman, warlord), each with its own weapon; their own looks, with helms and armour, come later. The golden goblin is the same goblin in gold.
+- **More to come.** Kobolds, orcs and the rest follow family by family.
+
 ## RS-955 - One Body
 
 - **Shoulders, arms and neck that belong to one body.** A bare tiefling's torso and arms used to be separate pieces pushed together: you could see steps and flaps at the shoulders, and the head sat on a ragged collar. The body from the waist to the wrists is now a single skin that bends at the shoulders and elbows, so it stays whole when you swing, reach, lift or draw a bow.

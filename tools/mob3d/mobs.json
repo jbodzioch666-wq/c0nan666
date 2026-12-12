@@ -1,0 +1,12 @@
+{
+  "_doc": "One entry per image-to-3D creature. desc goes into the FLUX recipe (gen.py). img is the chosen picture (tools/mob3d/img), glb the Pixal3D mesh (tools/mob3d/glb, not committed). rig options: faces (decimate target), armDeg (how far out the arms hang once posed down for the game, degrees), hem (0..1: how much a skirt or rag hem follows the legs), smooth (weight smoothing passes), skinTol (chromaticity distance for the skin class, .035), skinIsland (dark non-skin islands under this many vertices become skin, 60). Not yet: a tail bone (the game side is ready: rig.tail in MOBK_RIGS hangs a swaying rig.tfxTail; rig.py would have to find the tail and weight it to bone 16). over: joint overrides, model units after import (z up, -y front), any of sh, el, wr, tip, hip, knee, ank, toe (right side, mirrored) or neck, crown, pelvis, waist, as a height (number), [x, y, z] or {\"x\": ...}. kit: the MOBK name in depthcrawl.html (portraits ask for it with mobk:'<kit>'; skin recolours the skin class, mobTint tints it all).",
+  "goblin": {
+    "kit": "goblin",
+    "desc": "a wiry goblin, small and lean with long sinewy arms, green-grey warty skin, big pointed ears, long hooked nose, sharp yellow eyes, snarling with small jagged teeth, mean and dangerous, wearing a ragged dark leather jerkin and torn cloth scraps tied with a belt, a short tattered loincloth that stops above the knees, bare thin legs, bare clawed feet",
+    "seed": null,
+    "img": "goblin.png",
+    "glb": "goblin.glb",
+    "rig": { "faces": 30000, "armDeg": 6, "hem": 0.6, "smooth": 6 },
+    "over": {}
+  }
+}

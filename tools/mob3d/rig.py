@@ -1,0 +1,587 @@
+"""Blender: rig an image-to-3D creature (an A-pose glb) as one skinned body on Depthcrawl's humanoid rig.
+
+  blender-launcher.exe -b --factory-startup -P tools/mob3d/rig.py -- <name>      (or: python tools/mob3d/mob.py rig <name>)
+
+Reads tools/mob3d/mobs.json[name] and tools/mob3d/glb/<glb>. Writes tools/mob3d/out/<name>.json ({skin, rig, joints}), a log
+out/<name>_log.txt ending in DONE, and checking renders out/<name>_*.png (joints on the model, weights, the posed body).
+
+The joints are found from the mesh itself, by cutting it into horizontal sections (closed loops of the surface):
+  legs   - the two loops beside the middle just above the feet, followed up until they join (the crotch);
+  arms   - the outermost loop on each side at mid height, followed up until it joins the trunk (the armpit) and down to its end (the tips);
+  shoulder - over the armpit, between it and the top of the shoulder, on the line of the upper arm;
+  elbow, wrist - by proportion along the arm (the wrist moved to the narrowest section near there);
+  neck   - the narrowest section of the trunk between the shoulders and the widest part of the head; crown the top;
+  hips, knees, ankles - by proportion from the crotch and the ground, each on its own leg's centre line.
+Both sides are averaged and mirrored (the game mirrors the right side). mobs.json 'over' can replace any joint.
+Weights: Blender's bone heat, then rules (cloth hanging off the legs goes with the hips, hems part-way; no hand or arm weights on the
+trunk or legs, and the triangles that bridge them are cut; crumbs dropped; weights smoothed over the surface). The arms are then
+swung down to hang armDeg out from the body (the game's arms hang straight at rest and its poses swing them from there), using
+these same weights, and that posed body is what is exported.
+"""
+import bpy, bmesh, sys, os, math, json, struct, base64, colorsys, traceback
+import numpy as np
+from mathutils import Vector as V, Quaternion, Matrix
+
+NAME = sys.argv[sys.argv.index('--') + 1]
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
+LOG = open(os.path.join(OUT, NAME + '_log.txt'), 'w'); sys.stdout = sys.stderr = LOG
+CFG = json.load(open(os.path.join(HERE, 'mobs.json')))[NAME]; RC = CFG.get('rig', {}); OV = CFG.get('over', {})
+FACES = int(RC.get('faces', 30000)); ARMDEG = float(RC.get('armDeg', 6)); HEM = float(RC.get('hem', 0.6)); SMOOTH = int(RC.get('smooth', 6))
+SHOTS = os.environ.get('SHOTS', '1') == '1'
+GB = ['hips', 'chest', 'head', 'thigh.R', 'shin.R', 'foot.R', 'upper.R', 'fore.R', 'hand.R', 'thigh.L', 'shin.L', 'foot.L', 'upper.L', 'fore.L', 'hand.L', 'x.R', 'x.L']
+LEGB = {-1: (3, 4, 5), 1: (9, 10, 11)}; ARMB = {-1: (6, 7, 8), 1: (12, 13, 14)}
+
+
+def log(*a):
+    print(*a); LOG.flush()
+
+
+# ---------------------------------------------------------------- the mesh
+def load():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, 'glb', CFG.get('glb', NAME + '.glb')))
+    ms = [x for x in bpy.data.objects if x.type == 'MESH']
+    bpy.ops.object.select_all(action='DESELECT')
+    for x in ms: x.select_set(True)
+    bpy.context.view_layer.objects.active = ms[0]
+    if len(ms) > 1: bpy.ops.object.join()
+    mo = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    n0 = len(mo.data.polygons)
+    if n0 > FACES:
+        m = mo.modifiers.new('d', 'DECIMATE'); m.ratio = FACES / n0; bpy.ops.object.modifier_apply(modifier='d')
+    me = mo.data; me.calc_loop_triangles()
+    log('faces', n0, '->', len(me.polygons), 'verts', len(me.vertices))
+    P = np.array([v.co[:] for v in me.vertices], dtype=np.float64)
+    T = np.array([t.vertices[:] for t in me.loop_triangles], dtype=np.int64)
+    ca = me.color_attributes.active_color
+    if ca is None:
+        col = np.full((len(P), 3), .6)
+    elif ca.domain == 'POINT':
+        col = np.array([d.color_srgb[:3] for d in ca.data])
+    else:
+        acc = np.zeros((len(P), 4))
+        for l in me.loops:
+            c = ca.data[l.index].color_srgb; acc[l.vertex_index] += (c[0], c[1], c[2], 1)
+        col = acc[:, :3] / np.maximum(1, acc[:, 3:])
+    return mo, me, P, T, col
+
+
+# ---------------------------------------------------------------- sections
+class Loop:
+    __slots__ = ('x0', 'x1', 'y0', 'y1', 'cx', 'cy', 'per', 'n')
+
+
+def section(P, T, TZ, z0):
+    """The closed loops where the plane z = z0 cuts the surface: their extents, centres and perimeters"""
+    s = TZ > z0; c = s.sum(1); idx = np.nonzero((c == 1) | (c == 2))[0]
+    par = {}
+    def f(a):
+        while par[a] != a: par[a] = par[par[a]]; a = par[a]
+        return a
+    pts = {}; segs = []
+    for t in idx:
+        tri = T[t]; e = []
+        for a, b in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])):
+            if s[t][list(tri).index(a)] != s[t][list(tri).index(b)]:
+                k = (a, b) if a < b else (b, a)
+                if k not in pts:
+                    pa, pb = P[k[0]], P[k[1]]; u = (z0 - pa[2]) / (pb[2] - pa[2]); pts[k] = pa + (pb - pa) * u; par[k] = k
+                e.append(k)
+        if len(e) == 2:
+            segs.append(e); ra, rb = f(e[0]), f(e[1])
+            if ra != rb: par[rb] = ra
+    groups = {}
+    for k in pts: groups.setdefault(f(k), []).append(k)
+    per = {}
+    for a, b in segs: r = f(a); per[r] = per.get(r, 0) + float(np.linalg.norm(pts[a][:2] - pts[b][:2]))
+    out = []
+    for r, ks in groups.items():
+        q = np.array([pts[k] for k in ks]); L = Loop()
+        L.x0, L.x1 = q[:, 0].min(), q[:, 0].max(); L.y0, L.y1 = q[:, 1].min(), q[:, 1].max(); L.cx, L.cy = q[:, 0].mean(), q[:, 1].mean(); L.per = per.get(r, 0); L.n = len(ks)
+        out.append(L)
+    return out
+
+
+def fitline(zs, vs, z):
+    zs = np.asarray(zs); vs = np.asarray(vs)
+    if len(zs) < 3 or np.ptp(zs) < 1e-6: return float(np.mean(vs))
+    b, a = np.polyfit(zs, vs, 1); return float(a + b * z)
+
+
+# ---------------------------------------------------------------- colours from the reference picture
+def neighbours(me):
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); NB = [[e.other_vert(v).index for e in v.link_edges] for v in bm.verts]; bm.free(); return NB
+
+
+def gsmooth(X, NB, k):
+    for _ in range(k): X = np.array([(X[i] + X[nb].mean(0)) / 2 if nb else X[i] for i, nb in enumerate(NB)])
+    return X
+
+
+def project(me, P, col, J):
+    """Pixal3D paints its own guess of the colours (a goblin's green came out brown), so the colours come from the picture the mesh
+    was made from: the picture's figure (not-white pixels) fitted to the mesh's front silhouette by bounding box, each vertex that
+    faces the front and is not hidden (a ray toward the camera) takes the picture's colour there; the rest are filled from the
+    nearest coloured vertices, half the mean of their colour group (k-means on Pixal3D's colours), so the back keeps no face.
+    Pixal3D's own brightness, against its smoothed self, is kept as detail (cavities darker, so wrinkles read)."""
+    from mathutils.bvhtree import BVHTree
+    ip = os.path.join(HERE, 'img', CFG.get('img', NAME + '.png')); im = bpy.data.images.load(ip); w, h = im.size
+    px = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1, :, :3]   # (row 0 the top; a PNG's bytes as they are: sRGB)
+    mask = (px.min(2) < float(RC.get('bgCut', .8))) | (px.max(2) - px.min(2) > .1)
+    rows = np.nonzero(mask.sum(1) >= 2)[0]; cols_ = np.nonzero(mask.sum(0) >= 2)[0]
+    r0, r1, c0, c1 = rows[0], rows[-1], cols_[0], cols_[-1]
+    x0, x1, z0, z1 = P[:, 0].min(), P[:, 0].max(), P[:, 2].min(), P[:, 2].max()
+    sx = (c1 - c0) / (x1 - x0); sz = (r1 - r0) / (z1 - z0); log('picture figure', (r0, r1, c0, c1), 'scale x', round(sx, 1), 'z', round(sz, 1))
+    # then fitted: scale, aspect and offset that best overlap the mesh's silhouette (its vertices and triangle centres, splatted at
+    # a quarter size) with the picture's figure
+    Tc = np.array([[t.vertices[0], t.vertices[1], t.vertices[2]] for t in me.loop_triangles]); S_ = np.vstack([P, P[Tc].mean(1)])
+    D4 = 4; mk = mask[:h // D4 * D4, :w // D4 * D4].reshape(h // D4, D4, w // D4, D4).mean((1, 3)) > .5; mh, mw = mk.shape
+    def iou(q):
+        s_, ar, tx, ty = q; u = ((c0 + (S_[:, 0] - x0) * sx * s_ * ar - (c0 + c1) / 2) + (c0 + c1) / 2 + tx) / D4; v = ((r0 + (z1 - S_[:, 2]) * sz * s_ - (r0 + r1) / 2) + (r0 + r1) / 2 + ty) / D4
+        g = np.zeros((mh, mw), bool); ok = (u >= 0) & (u < mw - 1) & (v >= 0) & (v < mh - 1); ui_, vi_ = u[ok].astype(int), v[ok].astype(int)
+        for dy in (0, 1):
+            for dx in (0, 1): g[vi_ + dy, ui_ + dx] = True
+        return (g & mk).sum() / max(1, (g | mk).sum())
+    q = [1.0, 1.0, 0.0, 0.0]; best = iou(q); log('fit by box: overlap', round(best, 3))
+    for step in ((.02, .02, 8, 8), (.01, .01, 4, 4), (.005, .005, 2, 2), (.0025, .0025, 1, 1)):
+        moved = True
+        while moved:
+            moved = False
+            for k in range(4):
+                for sg in (-1, 1):
+                    q2 = list(q); q2[k] += sg * step[k]; v_ = iou(q2)
+                    if v_ > best + 1e-5: best, q, moved = v_, q2, True
+    log('fitted: scale', round(q[0], 4), 'aspect', round(q[1], 4), 'shift', q[2], q[3], 'overlap', round(best, 3))
+    U = ((c0 + (P[:, 0] - x0) * sx * q[0] * q[1]) - (c0 + c1) / 2) + (c0 + c1) / 2 + q[2]; Vv = ((r0 + (z1 - P[:, 2]) * sz * q[0]) - (r0 + r1) / 2) + (r0 + r1) / 2 + q[3]
+    NB = neighbours(me); n = len(P)
+    nrm = np.array([v.normal[:] for v in me.vertices]); H = z1 - z0
+    bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(p.vertices) for p in me.polygons])
+    vis = np.zeros(n, bool)
+    for i in range(n):
+        if -nrm[i, 1] < .1: continue
+        o = V(P[i]) + V((0, -1, 0)) * .002 * H; hit = bvh.ray_cast(o, V((0, -1, 0)), 10 * H)
+        vis[i] = hit[0] is None
+    # local correction (a coarse optical flow): in each block of the picture, the shift that best lines up Pixal3D's own brightness on
+    # the visible vertices with the picture's (blurred), smoothed over the blocks and spread to the vertices by distance
+    U0, V0 = U.copy(), Vv.copy()
+    Lim = px @ np.array([.2126, .7152, .0722], dtype=np.float32)
+    for _ in range(3): Lim = (Lim + np.roll(Lim, 1, 0) + np.roll(Lim, -1, 0) + np.roll(Lim, 1, 1) + np.roll(Lim, -1, 1)) / 5
+    Lp = col @ np.array([.2126, .7152, .0722]); BS = int(RC.get('flowBlock', 64)); R_ = int(RC.get('flowReach', 24)); cen = []; sh = []
+    for by in range(0, h, BS // 2):
+        for bx in range(0, w, BS // 2):
+            sel = np.nonzero(vis & (np.abs(U - bx) < BS / 2) & (np.abs(Vv - by) < BS / 2))[0]
+            if len(sel) < 25 or Lp[sel].std() < .02: continue
+            a0 = Lp[sel] - Lp[sel].mean(); bestc, bs_ = -2, (0, 0)
+            for dy in range(-R_, R_ + 1, 2):
+                for dx in range(-R_, R_ + 1, 2):
+                    b0 = Lim[np.clip(np.round(Vv[sel] + dy).astype(int), 0, h - 1), np.clip(np.round(U[sel] + dx).astype(int), 0, w - 1)]; b0 = b0 - b0.mean()
+                    c_ = (a0 * b0).sum() / max(1e-9, np.sqrt((a0 * a0).sum() * (b0 * b0).sum())) - .0004 * (dx * dx + dy * dy) / 4
+                    if c_ > bestc: bestc, bs_ = c_, (dx, dy)
+            if bestc > .3: cen.append((bx, by)); sh.append(bs_)
+    if cen:
+        cen = np.array(cen, float); sh = np.array(sh, float)
+        sm = np.array([np.median(sh[np.hypot(*(cen - c).T) <= BS * .8], 0) for c in cen])   # (each block's shift, the median of its neighbours')
+        d2 = ((U[:, None] - cen[None, :, 0]) ** 2 + (Vv[:, None] - cen[None, :, 1]) ** 2); wt = np.exp(-d2 / (2 * (BS * .6) ** 2)) + 1e-12
+        fl = (wt @ sm) / wt.sum(1)[:, None]; U = U + fl[:, 0]; Vv = Vv + fl[:, 1]
+        log('flow: blocks', len(cen), 'shift mean', np.round(np.abs(sm).mean(0), 1), 'max', np.round(np.abs(sm).max(0), 1))
+    # the head by its eyes: the yellow-or-bright eye spots of Pixal3D's colours (front, above the neck) matched to the picture's in the
+    # head's rows; the head above the neck moved and scaled to fit them, fading out down the neck
+    hsv = np.array([colorsys.rgb_to_hsv(*c) for c in col]); nz = J['neck'].z; Hh = J['crown'].z - nz
+    head = (P[:, 2] > nz + .25 * Hh) & vis
+    def eyes2(pts, val):
+        if len(pts) < 4: return None
+        xm_ = np.median(pts[:, 0]); L_ = pts[pts[:, 0] < xm_]; R_ = pts[pts[:, 0] >= xm_]
+        if len(L_) < 2 or len(R_) < 2: return None
+        return np.array([np.average(L_, 0, val[pts[:, 0] < xm_]), np.average(R_, 0, val[pts[:, 0] >= xm_])])
+    isE = lambda H_, S_, V__: (H_ > .09) & (H_ < .2) & (S_ > .45) & (V__ > .35)
+    me_ = np.nonzero(head & isE(hsv[:, 0], hsv[:, 1], hsv[:, 2]))[0]
+    eM = eyes2(np.stack([U0[me_], V0[me_]], 1), hsv[me_, 1] * hsv[me_, 2]) if len(me_) else None
+    mx_ = px.max(2); mn_ = px.min(2); Sat = (mx_ - mn_) / np.maximum(1e-3, mx_)
+    ey = (px[:, :, 0] > px[:, :, 2] * 1.6) & (px[:, :, 1] > px[:, :, 2] * 1.5) & (Sat > .45) & (mx_ > .35)
+    eI = None
+    if eM is not None:   # (each of the picture's eyes looked for near the mesh's: the ears' edges are yellowish too)
+        R0 = int(RC.get('eyeReach', 45)); got = []
+        for e in eM:
+            x0_, y0_ = int(e[0]) - R0, int(e[1]) - R0; win = ey[max(0, y0_):y0_ + 2 * R0, max(0, x0_):x0_ + 2 * R0]; yy, xx = np.nonzero(win)
+            if len(xx) < 3: break
+            wv = Sat[max(0, y0_):y0_ + 2 * R0, max(0, x0_):x0_ + 2 * R0][yy, xx]; got.append([np.average(xx, weights=wv) + max(0, x0_), np.average(yy, weights=wv) + max(0, y0_)])
+        if len(got) == 2: eI = np.array(got)
+    if eM is not None and eI is not None and np.linalg.norm(eM[1] - eM[0]) > 3:
+        k_ = np.linalg.norm(eI[1] - eI[0]) / np.linalg.norm(eM[1] - eM[0]); cM = eM.mean(0); cI = eI.mean(0)
+        if .7 < k_ < 1.4 and np.linalg.norm(cI - cM) < 60:
+            f_ = np.clip((P[:, 2] - (nz - .1 * Hh)) / (.35 * Hh), 0, 1)
+            U = U + f_ * ((cM[0] + (U0 - cM[0]) * k_ + (cI[0] - cM[0])) - U); Vv = Vv + f_ * ((cM[1] + (V0 - cM[1]) * k_ + (cI[1] - cM[1])) - Vv)
+            log('eyes: mesh', np.round(eM, 1).tolist(), 'picture', np.round(eI, 1).tolist(), 'head scale', round(k_, 3))
+        else: log('eyes: no good match', round(k_, 3), np.round(cI - cM, 1))
+    else: log('eyes: not found', len(me_), eM is not None)
+    ui = np.clip(np.round(U).astype(int), 0, w - 1); vi = np.clip(np.round(Vv).astype(int), 0, h - 1)
+    vis &= mask[vi, ui]
+    a = np.clip((-nrm[:, 1] - .15) / .35, 0, 1) * vis
+    smp = np.zeros((n, 3))
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1): smp += px[np.clip(vi + dy, 0, h - 1), np.clip(ui + dx, 0, w - 1)]
+    smp /= 9
+    # the colour groups (k-means on Pixal3D's colours: they tell leather from skin, if not the hue)
+    rng = np.random.default_rng(1); K = int(RC.get('groups', 5)); C = col[rng.choice(n, K, replace=False)]
+    for _ in range(30):
+        lab = np.argmin(((col[:, None] - C[None]) ** 2).sum(2), 1); C = np.array([col[lab == k].mean(0) if (lab == k).any() else C[k] for k in range(K)])
+    gm = np.array([smp[(lab == k) & (a > .5)].mean(0) if ((lab == k) & (a > .5)).sum() > 5 else smp[a > .5].mean(0) for k in range(K)])
+    # fill outward from the coloured vertices
+    F = np.where(a[:, None] > .5, smp, 0.0); known = a > .5; hop = np.zeros(n)
+    for it in range(400):
+        new = []
+        for i in np.nonzero(~known)[0]:
+            kk = [j for j in NB[i] if known[j]]
+            if kk: new.append((i, F[kk].mean(0)))
+        if not new: break
+        for i, c in new: F[i] = c; known[i] = True; hop[i] = it + 1
+    F[~known] = gm[lab[~known]]; hop[~known] = 99
+    gb = .5 * np.clip((hop - 4) / 20, 0, 1)[:, None]   # (near the picture's edge - fingers, ear rims - the neighbours' colour; far round the back, half its group's)
+    back = (1 - gb) * F + gb * gm[lab]
+    out = a[:, None] * smp + (1 - a[:, None]) * back
+    L = col @ np.array([.2126, .7152, .0722]); Ls = gsmooth(L[:, None], NB, int(RC.get('detailBlur', 10)))[:, 0]
+    r = np.clip(L / np.maximum(1e-3, Ls), .55, 1.5); dk = float(RC.get('detail', .5)); df = dk * .5 + dk * .5 * (1 - a)
+    out = np.clip(out * (r ** df)[:, None], 0, 1)
+    log('front-coloured', int((a > .5).sum()), 'of', n, 'groups', [round(float(x), 2) for x in gm.mean(1)])
+    # a check: the picture, with the mesh's vertices on it (green coloured from it, red filled)
+    ov = px * .5
+    for i in range(0, n, 2): ov[vi[i], ui[i]] = (0, 1, 0) if a[i] > .5 else (1, 0, 0)
+    oi = bpy.data.images.new('ov', w, h); oi.pixels[:] = np.concatenate([ov[::-1], np.ones((h, w, 1), np.float32)], 2).ravel().tolist()
+    oi.filepath_raw = os.path.join(OUT, NAME + '_proj.png'); oi.file_format = 'PNG'; oi.save()
+    return out
+
+
+def find_joints(P, T):
+    TZ = P[T][:, :, 2]
+    zmin, zmax = P[:, 2].min(), P[:, 2].max(); H = zmax - zmin
+    xm = (P[:, 0].min() + P[:, 0].max()) / 2
+    ZS = zmin + H * np.arange(0.004, 0.999, 0.004)
+    S = [section(P, T, TZ, z) for z in ZS]
+    log('height', round(H, 4), 'ground', round(zmin, 4), 'slices', len(ZS))
+    zi = lambda z: int(np.clip(round((z - zmin) / H / 0.004 - 1), 0, len(ZS) - 1))
+    spans = lambda L, cx: L.x0 < cx < L.x1
+
+    def track(i, L, d, side, cx, jump):
+        path = [(ZS[i], L)]
+        while 0 <= i + d < len(ZS):
+            i += d
+            c = [q for q in S[i] if not spans(q, cx) and (q.cx - cx) * side > 0]
+            if not c: break
+            q = min(c, key=lambda q: math.hypot(q.cx - L.cx, q.cy - L.cy))
+            if math.hypot(q.cx - L.cx, q.cy - L.cy) > jump: break
+            path.append((ZS[i], q)); L = q
+        return path
+
+    # legs: the loops either side of the middle just above the feet, followed up to where they join
+    cx = xm; legs = {}
+    i0 = zi(zmin + .08 * H)
+    for s in (-1, 1):
+        c = [q for q in S[i0] if not spans(q, cx) and (q.cx - cx) * s > 0 and abs(q.cx - cx) < .25 * H]
+        if not c: raise RuntimeError('no leg on side %d at the ankles' % s)
+        L = min(c, key=lambda q: abs(q.cx - cx)); legs[s] = track(i0, L, 1, s, cx, .04 * H) + []
+        legs[s] = track(i0, L, -1, s, cx, .04 * H)[::-1][:-1] + legs[s]
+    cx = (np.mean([L.cx for z, L in legs[-1][:5]]) + np.mean([L.cx for z, L in legs[1][:5]])) / 2
+    crotch = min(legs[-1][-1][0], legs[1][-1][0]) + .002 * H
+    log('legs: top', round(legs[-1][-1][0], 4), round(legs[1][-1][0], 4), 'crotch', round(crotch, 4), '(%.3f H)' % ((crotch - zmin) / H), 'cx', round(cx, 4))
+
+    # arms: the outermost loop on each side at mid height (not a finger), followed up to the armpit and down to the tips
+    arms = {}
+    for s in (-1, 1):
+        best = None
+        for i in range(zi(zmin + .35 * H), zi(zmin + .75 * H)):
+            for q in S[i]:
+                if spans(q, cx) or (q.cx - cx) * s <= 0 or q.per < .05 * H: continue
+                if best is None or abs(q.cx - cx) > abs(best[1].cx - cx): best = (i, q)
+        if best is None: raise RuntimeError('no arm on side %d' % s)
+        up = track(best[0], best[1], 1, s, cx, .05 * H); dn = track(best[0], best[1], -1, s, cx, .05 * H)
+        arms[s] = up[::-1] + dn[1:]   # from the armpit down to the tips
+        log('arm', s, 'seed z', round(ZS[best[0]], 4), 'armpit', round(arms[s][0][0], 4), 'tip', round(arms[s][-1][0], 4), 'out', round(abs(best[1].cx - cx), 4))
+
+    # the trunk's width up the body, for the neck and head
+    def width(z):
+        c = [q for q in S[zi(z)] if spans(q, cx)]
+        return (max(q.x1 for q in c) - min(q.x0 for q in c), np.mean([q.cy for q in c])) if c else (None, None)
+
+    J = {}
+    for s in (-1, 1):
+        ap = arms[s]; zap = ap[0][0]; L0 = ap[0][1]
+        near = np.nonzero((np.abs(P[:, 0] - L0.cx) < .03 * H) & (np.abs(P[:, 1] - L0.cy) < .05 * H) & (P[:, 2] > zap))[0]
+        ztop = P[near, 2].max() if len(near) else zap + .06 * H
+        zsh = zap + .55 * (min(ztop, zap + .12 * H) - zap)
+        up = [(z, L) for z, L in ap if z > zap - .14 * H] or ap[:3]
+        J['sh', s] = V((fitline([z for z, _ in up], [L.cx for _, L in up], zsh), np.mean([L.cy for _, L in up[:4]]), zsh))
+        pts = [J['sh', s]] + [V((L.cx, L.cy, z)) for z, L in ap]
+        ac = [0.0]
+        for a, b in zip(pts, pts[1:]): ac.append(ac[-1] + (b - a).length)
+        tot = ac[-1]
+        at = lambda u: next((pts[k - 1].lerp(pts[k], (u * tot - ac[k - 1]) / max(1e-9, ac[k] - ac[k - 1])) for k in range(1, len(pts)) if ac[k] >= u * tot), pts[-1])
+        # the wrist: the narrowest section between 0.68 and 0.84 of the way down the arm
+        cand = [(L.per, k) for k, (z, L) in enumerate(ap, 1) if .68 * tot <= ac[k] <= .84 * tot]
+        uw = ac[min(cand)[1]] / tot if cand else .76
+        J['wr', s] = at(uw); J['el', s] = at(uw * .56); J['tip', s] = pts[-1].copy()
+        log('arm', s, 'len', round(tot, 4), 'wrist at', round(uw, 3), 'shoulder top', round(ztop, 4))
+    zsh = (J['sh', -1].z + J['sh', 1].z) / 2
+    zs = [z for z in ZS if z > zmax - .2 * H]
+    zhm = max(zs, key=lambda z: width(z)[0] or 0)
+    zn = min([z for z in ZS if zsh < z < zhm and width(z)[0]] or [zsh + .06 * H], key=lambda z: width(z)[0])
+    J['neck'] = V((cx, width(zn)[1] if width(zn)[1] is not None else 0, zn - .01 * H))
+    J['crown'] = V((cx, J['neck'].y, zmax))
+    log('neck at', round(zn, 4), 'width', round(width(zn)[0], 4), 'head widest', round(zhm, 4), round(width(zhm)[0], 4))
+    zhip = crotch + .03 * H; zank = zmin + .045 * H; zkn = zank + .5 * (zhip - zank)
+    for s in (-1, 1):
+        lp = legs[s]; zz = [z for z, _ in lp]
+        sel = [(z, L) for z, L in lp if z > zkn - .05 * H]
+        J['hip', s] = V((fitline([z for z, _ in sel], [L.cx for _, L in sel], zhip), fitline([z for z, _ in sel], [L.cy for _, L in sel], zhip), zhip))
+        kn = min(lp, key=lambda q: abs(q[0] - zkn))[1]; J['knee', s] = V((kn.cx, kn.cy, zkn))
+        an = min(lp, key=lambda q: abs(q[0] - (zmin + .085 * H)))[1]; J['ank', s] = V((an.cx, an.cy, zank))
+        ft = np.nonzero((P[:, 2] < zank) & (np.abs(P[:, 0] - an.cx) < .08 * H) & ((P[:, 0] - cx) * s > 0))[0]
+        k = ft[np.argmin(P[ft, 1])] if len(ft) else None
+        J['toe', s] = V((P[k, 0] if k is not None else an.cx, P[k, 1] if k is not None else an.cy - .07 * H, zmin + .01 * H))
+    wz = width(zhip + .03 * H)
+    pz = zhip + .025 * H
+    y0 = ((J['hip', -1].y + J['hip', 1].y) / 2 + (wz[1] if wz[1] is not None else J['hip', -1].y)) / 2
+    J['pelvis'] = V((cx, y0, pz)); J['waist'] = V((cx, y0, pz + .36 * (J['neck'].z - pz)))
+    # both sides as one, mirrored (the game mirrors the right side)
+    mir = lambda v: V((2 * cx - v.x, v.y, v.z))
+    for k in ('sh', 'el', 'wr', 'tip', 'hip', 'knee', 'ank', 'toe'):
+        a = (J[k, -1] + mir(J[k, 1])) / 2; J[k, -1] = a; J[k, 1] = mir(a)
+    # overrides: a height, [x, y, z] for the right side, or {x:, y:, z:}
+    for k, v in OV.items():
+        keys = [(k, -1), (k, 1)] if (k, -1) in J else [k] if k in J else []
+        if not keys: log('override ignored', k); continue
+        for kk in keys:
+            p = J[kk]
+            if isinstance(v, (int, float)): p.z = v
+            elif isinstance(v, list): p.x, p.y, p.z = v
+            else:
+                for a_, x in v.items(): setattr(p, a_, x)
+            if kk != k and kk[1] == 1: J[kk] = mir(J[k, -1])
+        log('override', k, v)
+    return J, dict(H=H, zmin=zmin, cx=cx, y0=J['pelvis'].y, crotch=crotch)
+
+
+# ---------------------------------------------------------------- weights
+def segd(p, a, b):
+    ab = b - a; t = np.clip(((p - a) @ ab) / max(1e-12, ab @ ab), 0, 1)
+    return np.linalg.norm(p - (a[None, :] + t[:, None] * ab[None, :]), axis=1)
+
+
+def weigh(mo, me, P, T, col, J, D):
+    sc = bpy.context.scene; H = D['H']; u = H / .88   # (rigk.py's distances were for a body .88 tall)
+    arm = bpy.data.armatures.new('rig'); ao = bpy.data.objects.new('rig', arm); sc.collection.objects.link(ao)
+    bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = ao; ao.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); eb = arm.edit_bones
+    def bone(n, h, t, par=None, con=False):
+        b = eb.new(n); b.head = h; b.tail = t
+        if par: b.parent = eb[par]; b.use_connect = con
+    bone('hips', J['pelvis'], J['waist']); bone('chest', J['waist'], J['neck'], 'hips', True); bone('head', J['neck'], J['crown'], 'chest', True)
+    for s, sd in ((-1, 'R'), (1, 'L')):
+        bone('thigh.' + sd, J['hip', s], J['knee', s], 'hips'); bone('shin.' + sd, J['knee', s], J['ank', s], 'thigh.' + sd, True); bone('foot.' + sd, J['ank', s], J['toe', s], 'shin.' + sd, True)
+        bone('upper.' + sd, J['sh', s], J['el', s], 'chest'); bone('fore.' + sd, J['el', s], J['wr', s], 'upper.' + sd, True); bone('hand.' + sd, J['wr', s], J['tip', s], 'fore.' + sd, True)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.select_all(action='DESELECT'); mo.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
+    bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+    names = [g.name for g in mo.vertex_groups]; n = len(P)
+    Wd = [dict() for _ in range(n)]
+    for v in me.vertices:
+        for g in v.groups:
+            if g.weight > 0 and names[g.group] in GB: b = GB.index(names[g.group]); Wd[v.index][b] = Wd[v.index].get(b, 0) + g.weight
+    A = lambda k: np.array(J[k][:])
+    # the nearest bone, for whatever bone heat left unweighted
+    segs = [(0, 'pelvis', 'waist'), (1, 'waist', 'neck'), (2, 'neck', 'crown')]
+    for s, sd in ((-1, 0), (1, 6)):
+        segs += [(3 + sd, ('hip', s), ('knee', s)), (4 + sd, ('knee', s), ('ank', s)), (5 + sd, ('ank', s), ('toe', s)), (6 + sd, ('sh', s), ('el', s)), (7 + sd, ('el', s), ('wr', s)), (8 + sd, ('wr', s), ('tip', s))]
+    DS = np.stack([segd(P, A(a), A(b)) for _, a, b in segs], 1)
+    zero = 0
+    for i in range(n):
+        if not Wd[i]: zero += 1; Wd[i] = {segs[int(np.argmin(DS[i]))][0]: 1.0}
+    # skin: near the colour of the hands
+    fore = np.minimum(segd(P, A(('el', -1)), A(('wr', -1))), segd(P, A(('el', 1)), A(('wr', 1))))   # (skin: the forearms' colour; fingertips run pink)
+    fz = col[fore < .025 * u]; fz = fz[np.argsort(fz.sum(1))][len(fz) // 4: len(fz) * 3 // 4]
+    FREF = fz.mean(0) if len(fz) else np.array([.5, .6, .4]); FH, FS, FV = colorsys.rgb_to_hsv(*FREF)
+    # by chromaticity (the r:g:b mix, whatever the shading) near the forearms', not too dark; then a neighbour majority to clean specks
+    ch = col / np.maximum(1e-4, col.sum(1, keepdims=True)); fch = FREF / max(1e-4, FREF.sum()); V_ = col.max(1)
+    KC = ((np.linalg.norm(ch - fch, axis=1) < float(RC.get('skinTol', .035))) & (V_ > FV * .55)).astype(int)
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); NB = [[e.other_vert(v).index for e in v.link_edges] for v in bm.verts]; bm.free()
+    for it in range(2):
+        KC = np.array([1 if (KC[i] + sum(KC[j] for j in NB[i])) * 2 > len(NB[i]) + 1 else 0 for i in range(n)])
+    # fill the skin's dark creases: a dark non-skin island of fewer than ISL vertices inside the skin becomes skin
+    ISL = int(RC.get('skinIsland', 60)); seen = np.zeros(n, bool)
+    for i0 in range(n):
+        if KC[i0] or seen[i0]: continue
+        st = [i0]; seen[i0] = True; isl = []
+        while st:
+            i = st.pop(); isl.append(i)
+            for j in NB[i]:
+                if not KC[j] and not seen[j]: seen[j] = True; st.append(j)
+        if len(isl) < ISL and V_[isl].mean() < FV * .9: KC[isl] = 1   # (dark creases only: eyes and teeth are bright and keep their own colour)
+    KC = KC.tolist()
+    log('skin ref', [round(x, 3) for x in FREF], 'skin verts', sum(KC), 'unweighted', zero)
+    # below the hips: cloth hanging off the legs goes with the hips; a hem part-way
+    hipz = J['hip', -1].z; legd = np.minimum.reduce([np.minimum.reduce([segd(P, A(('hip', s)), A(('knee', s))), segd(P, A(('knee', s)), A(('ank', s))), segd(P, A(('ank', s)), A(('toe', s)))]) for s in (-1, 1)])
+    armd = np.minimum.reduce([segd(P, A(('sh', s)), A(('el', s))) for s in (-1, 1)] + [segd(P, A(('el', s)), A(('tip', s))) for s in (-1, 1)])
+    nh = nhem = 0; LEG = set(LEGB[-1] + LEGB[1])
+    for i in range(n):
+        p = P[i]
+        if p[2] > hipz + .02 * u or armd[i] < .05 * u or p[2] < J['ank', -1].z + .03 * u: continue   # (not the feet: claws reach far from the leg)
+        w = Wd[i]; dl = legd[i]
+        if sum(f for b, f in w.items() if b in ARMB[-1] + ARMB[1]) > .25: continue   # (a hand hanging by the hips stays a hand)
+        if dl > .075 * u: Wd[i] = {0: 1.0}; nh += 1; continue
+        if HEM and KC[i] != 1 and p[2] < hipz - .05 * u and p[2] > J['ank', -1].z + .03 * u and any(b in LEG for b in w):
+            lg = sum(f for b, f in w.items() if b in LEG); f_ = HEM * max(0, min(1, (hipz - .05 * u - p[2]) / (.12 * u) + .4)) * max(0, min(1, (dl - .035 * u) / (.03 * u)))
+            if f_ > 0:
+                Wd[i] = {b: (f * (1 - f_) if b in LEG else f) for b, f in w.items()}; Wd[i][0] = Wd[i].get(0, 0) + lg * f_; nhem += 1
+    log('to hips', nh, 'hem', nhem)
+    W = []
+    for w in Wd:
+        top = sorted(w.items(), key=lambda q: -q[1])[:4]; tot = sum(f for _, f in top); W.append([(b, f / tot) for b, f in top if f / tot > .003])
+    ARMLO = {7, 8, 13, 14}; ARMUP = {6, 12}; BODY = {0, 3, 4, 5, 9, 10, 11}; LR = {3, 4, 5}; LL = {9, 10, 11}
+    def grp(w):   # 2 forearm and hand, 1 upper arm, 0 hips and legs, -1 the rest; 3/4 the right/left leg
+        a_ = sum(f for b, f in w if b in ARMLO); u_ = sum(f for b, f in w if b in ARMUP); d_ = sum(f for b, f in w if b in BODY)
+        return 2 if a_ > .5 else 1 if u_ > .5 else 0 if d_ > .5 else -1
+    def side(w):
+        r_ = sum(f for b, f in w if b in LR); l_ = sum(f for b, f in w if b in LL)
+        return 3 if r_ > .5 else 4 if l_ > .5 else 0
+    BAD = lambda g: g >= {0, 2} or g >= {0, 1}
+    GR = [grp(w) for w in W]
+    for it in range(SMOOTH):   # over the surface, never across an arm-to-body or leg-to-leg edge
+        SD = [side(w) for w in W]; W2 = []
+        for i, w in enumerate(W):
+            nb = [j for j in NB[i] if not BAD({GR[i], GR[j]}) and {SD[i], SD[j]} != {3, 4}]
+            if not nb: W2.append(w); continue
+            d = {}
+            for b, f in w: d[b] = d.get(b, 0) + .5 * f
+            for j in nb:
+                for b, f in W[j]: d[b] = d.get(b, 0) + .5 * f / len(nb)
+            top = sorted(d.items(), key=lambda q: -q[1])[:4]; tot = sum(f for _, f in top); W2.append([(b, f / tot) for b, f in top if f / tot > .003])
+        W = W2
+    GR = [grp(w) for w in W]; SD = [side(w) for w in W]; n0 = len(T)
+    keep = [t for t in T.tolist() if not BAD({GR[i] for i in t}) and not ({SD[i] for i in t} >= {3, 4})]
+    par = list(range(n))
+    def f(x):
+        while par[x] != x: par[x] = par[par[x]]; x = par[x]
+        return x
+    for t in keep:
+        a, b, c = f(t[0]), f(t[1]), f(t[2]); par[b] = a; par[f(c)] = a
+    cnt = {}
+    for t in keep: r = f(t[0]); cnt[r] = cnt.get(r, 0) + 1
+    n1 = len(keep); keep = [t for t in keep if cnt[f(t[0])] >= 80]
+    log('cut', n0 - n1, 'of', n0, 'crumbs', n1 - len(keep), 'biggest pieces', sorted(cnt.values())[-4:])
+    return ao, W, keep, KC
+
+
+# ---------------------------------------------------------------- the arms swung down, with these weights
+def pose_arms(P, W, J):
+    Q = P.copy(); arms = {}
+    for s in (-1, 1):
+        sh, el, wr, tip = (np.array(J[k, s][:]) for k in ('sh', 'el', 'wr', 'tip'))
+        th = math.radians(ARMDEG); d = V(wr - sh).normalized(); q = d.rotation_difference(V((s * math.sin(th), 0, -math.cos(th))))
+        R = np.array(q.to_matrix())
+        f = np.array([sum(w for b, w in ws if b in ARMB[s]) for ws in W])
+        Q += f[:, None] * ((P - sh) @ R.T + sh - P)
+        arms[s] = tuple(V((R @ (p - sh)) + sh) for p in (sh, el, wr, tip))
+        log('arm', s, 'swung', round(math.degrees(q.angle), 1), 'deg')
+    return Q, arms
+
+
+def curl(Q, W, arms):
+    """The weapon hand (right) closed: the fingers past the knuckles turned toward the palm about the knuckle line, more the further
+    out (a spiral, like fingers folding at each joint). The palm is the hand's thinnest direction, the side toward the body. Returns the
+    middle of the fist, where a grip passes (or None if the hand is left open)"""
+    ang = float(RC.get('curl', 2.6)); t0 = float(RC.get('knuckle', .42))
+    if ang <= 0: return None
+    sh, el, wr, tip = (np.array(v[:]) for v in arms[-1]); ax = tip - wr; Lh = np.linalg.norm(ax); ax /= Lh
+    hv = np.array([i for i, w in enumerate(W) if sum(f for b, f in w if b == 8) > .5])
+    if len(hv) < 30: return None
+    X = Q[hv] - wr; t = X @ ax / Lh
+    _, _, vt = np.linalg.svd(X - X.mean(0), full_matrices=False); nrm = vt[-1] - (vt[-1] @ ax) * ax; nrm /= np.linalg.norm(nrm)
+    if nrm[0] < 0: nrm = -nrm   # (toward the body: the right hand is on -x)
+    k = np.cross(ax, nrm); k /= np.linalg.norm(k)   # the knuckle line
+    piv = wr + ax * t0 * Lh
+    sg = 1 if (np.array(Quaternion(V(k), .5).to_matrix()) @ ax) @ nrm > 0 else -1   # (the way that turns the fingers toward the palm)
+    f = np.clip((t - t0) / (1 - t0), 0, 1) * ang
+    for j, i in enumerate(hv):
+        if f[j] > 0: Q[i] = piv + np.array(Quaternion(V(k), sg * f[j]).to_matrix()) @ (Q[i] - piv)
+    g = piv + nrm * (1 - t0) * Lh / ang * .9
+    log('curl: hand verts', len(hv), 'len', round(Lh, 4), 'palm', np.round(nrm, 2), 'grip', np.round(g - wr, 4))
+    return g
+
+
+def main():
+    mo, me, P, T, col = load()
+    J, D = find_joints(P, T)
+    if RC.get('project', True) and os.path.exists(os.path.join(HERE, 'img', CFG.get('img', NAME + '.png'))): col = project(me, P, col, J)
+    for k in sorted(J, key=str): log('  J', k, [round(x, 4) for x in J[k]])
+    ao, W, keep, KC = weigh(mo, me, P, T, col, J, D)
+    Q, arms = pose_arms(P, W, J)
+    grip = curl(Q, W, arms)
+    # into the game's frame: x right, y up, z forward; the pelvis at 0.47
+    cx, y0, GZ = J['pelvis'].x, J['pelvis'].y, D['zmin']; K = .47 / (J['pelvis'].z - GZ)
+    G = lambda p: V(((p[0] - cx) * K, (p[2] - GZ) * K, -(p[1] - y0) * K))
+    used = sorted({i for t in keep for i in t}); remap = {o: k for k, o in enumerate(used)}
+    Pp = [G(Q[i]) for i in used]; Wu = [W[i] for i in used]; Cu = [col[i] for i in used]; Ku = [KC[i] for i in used]; Tu = [tuple(remap[i] for i in t) for t in keep]
+    lo = [min(p[k] for p in Pp) for k in range(3)]; hi = [max(p[k] for p in Pp) for k in range(3)]
+    assert len(Pp) < 65536
+    e_ = lambda b: base64.b64encode(b).decode()
+    jb = bytes(x for w in Wu for x in ([b for b, _ in w] + [0] * (4 - len(w))))
+    wb = bytearray()
+    for w in Wu:
+        q = [int(round(f * 255)) for _, f in w]; q[0] += 255 - sum(q); wb += bytes([max(0, min(255, x)) for x in q] + [0] * (4 - len(w)))
+    skin = dict(lo=[round(x, 5) for x in lo], hi=[round(x, 5) for x in hi],
+                p=e_(b''.join(struct.pack('<3H', *[int(round((p[k] - lo[k]) / (hi[k] - lo[k] or 1) * 65535)) for k in range(3)]) for p in Pp)),
+                c=e_(bytes(max(0, min(255, int(round(x * 255)))) for c in Cu for x in c)), i=e_(b''.join(struct.pack('<3H', *t) for t in Tu)),
+                j=e_(jb), w=e_(bytes(wb)), k=e_(bytes(Ku)), ref=[[round(float(x), 4) for x in np.mean([c for c, k in zip(Cu, Ku) if k == 1] or [[.5, .5, .5]], 0)]], bones=GB)
+    sh, el, wr, tip = arms[-1]; pel = G(J['pelvis']); r4 = lambda v: [round(x, 4) for x in v]
+    rig = {'hipY': round(pel.y, 4), 'waist': round(G(J['waist']).y - pel.y, 4), 'hip': r4(G(J['hip', -1]) - pel), 'knee': r4(G(J['knee', -1]) - G(J['hip', -1])),
+           'hock': r4(G(J['ank', -1]) - G(J['knee', -1])), 'sh': r4(G(sh) - pel), 'el': r4(G(el) - G(sh)), 'wr': r4(G(wr) - G(el)), 'tip': r4(G(tip) - G(wr)),
+           'neck': r4(G(J['neck']) - pel), 'toe': r4(G(J['toe', -1]) - G(J['ank', -1])), 'H': round(hi[1] - lo[1], 4)}
+    if grip is not None: rig['grip'] = r4(G(grip) - G(wr))
+    log('rig', json.dumps(rig)); log('verts', len(Pp), 'tris', len(Tu))
+    joints = {('%s.%d' % k if isinstance(k, tuple) else k): r4(G(v)) for k, v in J.items()}
+    json.dump({'skin': skin, 'rig': rig, 'joints': joints}, open(os.path.join(OUT, NAME + '.json'), 'w'), separators=(',', ':'))
+    if SHOTS: shots(me, P, Q, W, col, J, D, KC)
+    log('DONE')
+
+
+def shots(me, P, Q, W, col, J, D, KC):
+    sc = bpy.context.scene; H = D['H']
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+    def mk(name, pts, attr):
+        m = bpy.data.meshes.new(name); m.from_pydata([tuple(p) for p in pts], [], [tuple(t.vertices) for t in me.loop_triangles]); m.update()
+        ob = bpy.data.objects.new(name, m); sc.collection.objects.link(ob)
+        for an, cs in attr.items():
+            a = m.color_attributes.new(an, 'FLOAT_COLOR', 'POINT')
+            for i, c in enumerate(cs): a.data[i].color = (c[0], c[1], c[2], 1)
+        return ob
+    pal = [colorsys.hsv_to_rgb((i * .37) % 1, .75, .95) for i in range(len(GB))]
+    wcol = [tuple(sum(pal[b][x] * f for b, f in w) for x in range(3)) for w in W]
+    lin = lambda c: [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c]
+    vc = [lin(c) for c in col.tolist()]
+    rest = mk('rest', P, {'col': vc, 'wt': wcol, 'kc': [(.9, .15, .1) if k == 1 else (.5, .5, .5) for k in KC]}); posed = mk('posed', Q, {'col': vc, 'wt': wcol})
+    mat = bpy.data.materials.new('vc'); mat.use_nodes = True; nt = mat.node_tree; bs = nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value = .8
+    an = nt.nodes.new('ShaderNodeAttribute'); nt.links.new(an.outputs['Color'], bs.inputs['Base Color'])
+    for ob in (rest, posed): ob.data.materials.append(mat)
+    jm = bpy.data.materials.new('j'); jm.use_nodes = True; jb = jm.node_tree.nodes['Principled BSDF']; jb.inputs['Base Color'].default_value = (1, 0, 0, 1); jb.inputs['Emission Color'].default_value = (1, 0, 0, 1); jb.inputs['Emission Strength'].default_value = 3
+    balls = []
+    for k, p in J.items():
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=.012 * H, location=p); b = bpy.context.active_object; b.data.materials.append(jm); balls.append(b)
+    sc.render.engine = 'BLENDER_EEVEE'; sc.render.resolution_x = 500; sc.render.resolution_y = 600
+    wd = bpy.data.worlds.new('w'); sc.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs['Color'].default_value = (.5, .5, .5, 1)
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 2.5; sun.rotation_euler = (math.radians(50), 0, math.radians(-30)); sc.collection.objects.link(sun)
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'; cam.data.ortho_scale = H * 1.25
+    mid = V((J['pelvis'].x, J['pelvis'].y, D['zmin'] + H / 2))
+    sc.render.film_transparent = True
+    for vn, ob, attr, ang, show in (('jf', rest, 'col', 0, 1), ('js', rest, 'col', 90, 1), ('wf', rest, 'wt', 0, 0), ('wb', rest, 'wt', 180, 0), ('kf', rest, 'kc', 0, 0), ('pf', posed, 'col', 0, 0), ('ps', posed, 'col', 90, 0), ('pw', posed, 'wt', 0, 0)):
+        an.attribute_name = attr; rest.hide_render = ob is not rest; posed.hide_render = ob is not posed
+        for b in balls: b.hide_render = not show
+        a_ = math.radians(ang); cam.location = mid + V((math.sin(a_) * 3, -math.cos(a_) * 3, 0)); cam.rotation_euler = (math.radians(90), 0, a_)
+        sc.render.filepath = os.path.join(OUT, NAME + '_' + vn + '.png'); bpy.ops.render.render(write_still=True)
+        if show:
+            rest.hide_render = True; sc.render.filepath = os.path.join(OUT, NAME + '_' + vn + '_j.png'); bpy.ops.render.render(write_still=True)
+
+
+try:
+    main()
+except Exception:
+    traceback.print_exc(); log('FAILED')

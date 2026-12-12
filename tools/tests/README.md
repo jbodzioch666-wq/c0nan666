@@ -283,6 +283,7 @@ Screenshots go to `tools/tests/shots/`.
 | `rs953` | The tiefling player's limbs, hands, feet and coat are the image-to-3D pieces: every piece present and reaching its joint, soles on the ground, skin and coat take their colours, armour still replaces them |
 | `rs954` | A tiefling woman's own head and bare limbs, the bare torso and pelvis and the tail are image-to-3D pieces: present, fitted to the rig, the tail bent along its curve and built once |
 | `rs955` | A bare tiefling's body is one skin on the torso, upper arms and forearms (no rigid arm pieces; to the elbows under gloves; none under a coat or armour), the arms lift with the shoulders, and the head's old neck is cut off |
+| `rs956` | The goblin and its tiers wear the image-to-3D goblin (tools/mob3d, `mobKit('goblin')`): one skinned mesh of 17 bones, feet on the ground, green skin from the portrait, the weapon (and shield) in hand, no NaN or torn points through walk and attack poses, the tiers sharing the shape and the golden goblin tinted |
 | `rs789` | A shire's door stones and flags are dark: their average vertex colour stays low |
 | `rs788` | The open land has its older grass again: no blade chunks, RS-785's code gone |
 | `rs787` | A battle at a town: the card before and after, the banner's words, the trees told where you stand, no shader built by a fade, new creatures warmed off the frame |
