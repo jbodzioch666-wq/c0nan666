@@ -5,7 +5,7 @@
 const OLD_HEAD = { kobold:0.461, orc:0.622, hobgoblin:0.61, gnoll:0.659, troll:0.72, 'cave troll':0.732 };   /* (the old models' head heights, RS-956; the bugbear and the ogre were made bigger) */
 const FAM = { kobold:['kobold', 'kobold miner', 'kobold chieftain'], orc:['orc', 'orc warrior', 'orc archer', 'orc shaman', 'orc champion', 'orc overlord', 'orc warlord'],
   hobgoblin:['hobgoblin'], bugbear:['bugbear'], gnoll:['gnoll'], ogre:['ogre'], troll:['troll', 'cave troll', 'forest troll', 'swamp troll', 'frost troll', 'ice troll', 'giant sea troll'] };
-module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
+module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOBK_LIST)));   /* (RS-959: the kits load on demand: all here before the figures are built) */ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const r = await page.evaluate(([FAM])=>{ const T = THREE, out = { K:{} }; goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
     const poses = [[1.3, 0, 0, 0], [0.37, 1, 0, 0], [1.2, 1, 0, 0], [1.3, 0, 1, 0], [1.3, 0, 0, 1], [2.0, 1, 0.5, 0.3]];
     for (const kit in FAM){ out.K[kit] = { kit:!!mobKit(kit) && !!MOBK_RIGS[kit] && typeof MOBK_PARTS[kit].skin==='object', grip:(MOBK_RIGS[kit].grip || []).length===3, tail:(MOBK_RIGS[kit].tail || []).length===3 };

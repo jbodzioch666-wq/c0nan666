@@ -1,3 +1,9 @@
+## RS-959 - Room for the Rest
+
+- **The new creature models load as you meet them.** They moved out of the game's main file into a folder beside it, so there is room for the two hundred still to come. A dungeon floor fetches the models of everything on it as it is made; nothing changes in how the game plays.
+- **If a model is late**, the creature shows for a moment as a plain figure in its own colour with its weapon, then becomes itself where it stands.
+- **The download is a folder now**, not one file: keep `models` beside the game.
+
 ## RS-958 - Giants and the Risen Dead
 
 - **Nine more creatures remade:** the hill giant in his furs, the coal-black fire giant with a flame-orange beard, the pale frost giant, the lean grey stone giant, a towering white yeti, the crocodile-headed lizardfolk with a heavy tail, the grey-skinned duergar, the rotting zombie and the linen-wrapped mummy.

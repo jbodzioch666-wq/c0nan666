@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds an itch.io-ready HTML5 zip of Depthcrawl: index.html plus a local
 # copy of three.js and the two web fonts, so the game never depends on a
-# CDN at runtime (and plays fully offline). Needs curl, python3 and zip.
+# CDN at runtime (and plays fully offline), and the creature kits in models/
+# (RS-959: loaded on demand from beside the page). Needs curl, python3 and zip.
 #   tools/build-itch.sh            -> dist/depthcrawl-itch.zip, or dist/depthcrawl-<version>-itch.zip
 #                                     when the page defines const GAME_VERSION = '...'
 set -euo pipefail
@@ -9,7 +10,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/dist"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-mkdir -p "$STAGE/fonts" "$STAGE/licenses" "$OUT"
+mkdir -p "$STAGE/fonts" "$STAGE/licenses" "$STAGE/models" "$OUT"
+
+# the creature kits (tools/mob3d/pack.py), at the same path beside index.html
+cp "$ROOT"/models/*.js "$STAGE/models/"
 
 THREE_VER=0.159.0
 FONTS_CSS='https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap'
@@ -52,7 +56,7 @@ PY
 VER="$(grep -oE "const GAME_VERSION = '[A-Za-z0-9._-]+'" "$ROOT/depthcrawl.html" | head -1 | sed -E "s/.*'(.*)'/\1/" || true)"
 ZIP="$OUT/depthcrawl${VER:+-$VER}-itch.zip"
 rm -f "$ZIP"
-if command -v zip >/dev/null; then (cd "$STAGE" && zip -qr9 "$ZIP" index.html three.min.js fonts licenses)
+if command -v zip >/dev/null; then (cd "$STAGE" && zip -qr9 "$ZIP" index.html three.min.js fonts licenses models)
 else (cd "$STAGE" && "$PY" - "$ZIP" <<'PY'
 # the same zip Info-ZIP makes: Unix entries (files 644, folders 755, with folder entries), fonts stored as they are
 import os, sys, time, zipfile
@@ -61,7 +65,7 @@ def entry(name, data, mode, method):
     if name.endswith('/'): i.external_attr |= 0x10
     i.compress_type = method; return i
 with zipfile.ZipFile(sys.argv[1], 'w') as z:
-    for top in ('index.html', 'three.min.js', 'fonts', 'licenses'):
+    for top in ('index.html', 'three.min.js', 'fonts', 'licenses', 'models'):
         if os.path.isfile(top): z.writestr(entry(top, None, 0o100644, zipfile.ZIP_DEFLATED), open(top, 'rb').read(), compresslevel=9); continue
         z.writestr(entry(top + '/', None, 0o40755, zipfile.ZIP_STORED), b'')
         for f in sorted(os.listdir(top)):

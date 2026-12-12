@@ -10,7 +10,7 @@ const FAM = { hillgiant:['hill giant', 'moss giant'], firegiant:['fire giant'], 
   duergar:['duergar scout', 'duergar warrior', 'duergar warlord', 'deep dwarf king'], zombie:['zombie', 'bog zombie', 'zombie brute', 'drowned wretch', 'the rot king'],
   mummy:['mummy', 'mummy lord', 'mummy priest', 'royal mummy', 'risen pharaoh'] };
 const UNARMED = ['yeti', 'zombie'];   /* (the yeti's shoulder fur pulls along with the raised arm: 0.3% of its triangles, hidden in the fur, so it gets 0.004) */
-module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
+module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOBK_LIST)));   /* (RS-959: the kits load on demand: all here before the figures are built) */ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const r = await page.evaluate(([FAM])=>{ const T = THREE, out = { K:{} }; goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
     const ptOf = k=>{ const u = undeadPortraitFor(k, true); return u ? m3dFromUndead(u) : MONSTER_PORTRAITS[k]; };
     const poses = [[1.3, 0, 0, 0], [0.37, 1, 0, 0], [1.2, 1, 0, 0], [1.3, 0, 1, 0], [1.3, 0, 0, 1], [2.0, 1, 0.5, 0.3]];

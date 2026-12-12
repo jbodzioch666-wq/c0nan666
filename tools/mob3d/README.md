@@ -9,7 +9,7 @@ bugbear, gnoll, ogre and troll (RS-957) followed.
 | `mobs.json` | One entry per creature: the FLUX description, the kit name, rig options, joint overrides |
 | `mob.py` | The driver: `gen`, `pick`, `to3d`, `rig`, `pack` |
 | `rig.py` | Blender: finds the joints from the mesh, weights, swings the arms down, exports `out/<name>.json` and check renders |
-| `pack.py` | Writes the kits into `depthcrawl.html` between `MOBK-BEGIN` and `MOBK-END` (in place, CRLF kept, idempotent) |
+| `pack.py` | Writes each kit to `models/<kit>.js` (repo root, beside the html) and the list of kits into `depthcrawl.html` between `MOBK-BEGIN` and `MOBK-END` (in place, CRLF kept, idempotent) |
 | `img/` | The chosen FLUX pictures |
 | `glb/` | The Pixal3D meshes (7 MB each, gitignored) |
 | `out/` | `<name>.json` (the rigged kit), `<name>_sheet.jpg` (check renders), `<name>_log.txt` (gitignored except the json) |
@@ -37,7 +37,7 @@ bugbear, gnoll, ogre and troll (RS-957) followed.
    ```
    python tools/mob3d/mob.py rig <name>
    ```
-6. Pack it into the game and point its portrait at it (`MONSTER_PORTRAITS` in depthcrawl.html):
+6. Pack it into the game (writes `models/<name>.js` and adds it to `MOBK_LIST` in the html: commit both) and point its portrait at it (`MONSTER_PORTRAITS` in depthcrawl.html):
    ```
    python tools/mob3d/mob.py pack <name>
    ```
@@ -49,6 +49,27 @@ bugbear, gnoll, ogre and troll (RS-957) followed.
 7. Check it close up and in motion: `ZGOB=<portrait name> node tools/tests/run.js --headed --pos=-1608,228 zgob` writes
    `tools/tests/shots/zgob_*.jpg` (rest, two walk phases, wind-up, strike; five angles; a face close-up for the goblin) and prints the
    most stretched triangles per pose with their rest place and bones. Fix the weights until walks show `bad:0`.
+
+## Where the kits live (RS-959)
+
+The kits are not in the html. Each one is a side file, `models/<kit>.js` in the repo root, one ASCII line that hands the kit to the game:
+`mobkLoaded('<kit>', '<packed base64>', {rig});`. The html keeps only `MOBK_LIST` (each kit's name and a hash of its file) and the loader,
+both written by `pack.py`. The game adds a `<script src="models/<kit>.js">` tag the first time it wants a kit (a script tag, not fetch, so it
+works opened straight from disk, `file://`, as the tests do; over http the hash goes on as `?v=` so a host's cache can't serve an old kit).
+So the page stays under its host's 32 MiB limit however many kits come, and **the `models/` folder must travel with the html**: the itch zip
+(`tools/build-itch.sh` copies it in) and the playable web copy (published with the folder beside `index.html`).
+
+- `mobKit(name)` stays synchronous: if the kit is here it is built and returned; if not, its load starts (once) and it returns null, so the
+  figure is built as before the remake from the same portrait - the plain body in the creature's skin colour, its old head, weapon and shield
+  (`outfit:'none'`, so no clothes). That stand-in waits in `MOBK_WAIT`; when the kit arrives every waiting copy is rebuilt in place, in its own
+  holder (`mobkSwap`/`mobkRebuild`), and templates made without the kit are let go (a template's key ends `|mk:<kit>+` or `-`, `mobkKey`).
+- Areas ask for their creatures' kits as they are made (`mobkWantMons`): `loadLevel` (every dungeon floor), every monster on its first turn
+  (`tickMonsters`), the land's roamers as they come into the 3D window (`o3SyncBeasts` waits a frame or two for a kit rather than build a
+  stand-in), and the floor's make-ahead passes skip a creature whose kit is still on its way. The bestiary's figure is made again when its kit comes.
+- A kit that can't be had (no file, a broken one, 15 s) keeps its stand-in with one `console.warn`; nothing throws.
+- Tests and probes: `await page.evaluate(()=>mobkReady(Object.keys(MOBK_LIST)))` before building kit figures (`mobkReady(names)` resolves
+  `{ name:'ok'|'fail' }`). `MOBK_PARTS`/`MOBK_RIGS` hold the kits that have loaded. `t_rs959` tests the loading; `ZSIDE_DIR=<unpacked itch zip> node tools/tests/run.js --headed zsideitch` checks a built zip from disk and over http.
+- `pack.py --list` only rewrites the html's block and `MOBK_LIST` from what is in `models/`; `--drop=<kit>` deletes the file.
 
 ## What is automatic
 
@@ -141,5 +162,5 @@ probe for any of them: `ZMOB='kobold,orc warrior' node tools/tests/run.js --head
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water
-index codes, 12-bit delta positions, planar attributes, one raw deflate. The html must stay under 32 MiB, so ~25 more kits fit at
-this size; drop `faces` to 20000 for small creatures if room runs short.
+index codes, 12-bit delta positions, planar attributes, one raw deflate. Since RS-959 the kits are side files (above), so their number
+no longer counts against the html's 32 MiB; each is only fetched when a creature that wears it is about.

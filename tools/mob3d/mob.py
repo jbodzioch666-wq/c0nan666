@@ -4,7 +4,7 @@
   python tools/mob3d/mob.py pick <name> <picture.png>          copy the chosen picture to tools/mob3d/img/<name>.png
   python tools/mob3d/mob.py to3d <name> [--seed S]             Pixal3D (remeshed, watertight) -> tools/mob3d/glb/<name>.glb (ComfyUI must be running)
   python tools/mob3d/mob.py rig  <name>                        Blender: joints, weights, arms posed down -> tools/mob3d/out/<name>.json, renders out/<name>_*.png
-  python tools/mob3d/mob.py pack [name ...]                    put the kits into depthcrawl.html (MOBK_PARTS / MOBK_RIGS), in place, idempotent
+  python tools/mob3d/mob.py pack [name ...]                    write the kits to models/<kit>.js and list them in depthcrawl.html (MOBK_LIST), idempotent
 
 The FLUX prompt is the creature's desc in mobs.json inside RECIPE below.
 """

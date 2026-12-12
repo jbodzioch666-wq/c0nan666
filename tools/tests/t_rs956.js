@@ -1,6 +1,6 @@
 // RS-956: the goblin is an image-to-3D body (tools/mob3d): one skinned mesh on the humanoid rig (mobKit('goblin')), standing on the ground,
 // green-skinned from its portrait, its weapon in hand, no torn or NaN points through walk and attack poses; its tiers share it (golden goblin tinted); the weapon in its curled fist (rig.grip), the shield hand folded behind the shield
-module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
+module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOBK_LIST)));   /* (RS-959: the kits load on demand: all here before the figures are built) */ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const r = await page.evaluate(()=>{ const T = THREE, out = {}; goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
     out.kit = !!mobKit('goblin') && !!MOBK_RIGS.goblin && typeof MOBK_PARTS.goblin.skin==='object'; out.grip = (MOBK_RIGS.goblin.grip || []).length===3; out.none = mobKit('nope')===null;
     const geos = {}, poses = [[1.3, 0, 0, 0], [0.37, 1, 0, 0], [1.2, 1, 0, 0], [1.3, 0, 1, 0], [1.3, 0, 0, 1], [2.0, 1, 0.5, 0.3]];

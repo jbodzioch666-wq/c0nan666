@@ -2,7 +2,7 @@
 // pose (sampled over a stride, so a hop or a slow beat still counts), a wind-up or a strike changes it, and when it's
 // killed it topples over (RS-371: rolls onto its side or back as a ragdoll, slumps into a puddle, thins away or falls apart). Serpents slither, oozes heave, floaters lean and bob, crawling eyes and ropers roll, and the
 // crocodiles lunge into the bite.
-module.exports = async page=>{
+module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOBK_LIST)));   /* (RS-959: the kits load on demand: all here before the figures are built) */
   const r = await page.evaluate(async ()=>{
     goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); saveCurrentGame = ()=>{};
     for (let i=0;i<200 && !(sk3Init() && SK3.ok);i++) await new Promise(r=>setTimeout(r, 50));
