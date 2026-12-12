@@ -132,6 +132,13 @@ def project(me, P, col, J):
     ip = os.path.join(HERE, 'img', CFG.get('img', NAME + '.png')); im = bpy.data.images.load(ip); w, h = im.size
     px = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1, :, :3]   # (row 0 the top; a PNG's bytes as they are: sRGB)
     mask = (px.min(2) < float(RC.get('bgCut', .8))) | (px.max(2) - px.min(2) > .1)
+    if RC.get('bgFlood'):   # (bgFlood: background only where the bright joins the picture's border - a pale face or a white beard inside the figure stays figure)
+        br = ~mask; bg = np.zeros_like(br); bg[0, :] = br[0, :]; bg[-1, :] = br[-1, :]; bg[:, 0] = br[:, 0]; bg[:, -1] = br[:, -1]
+        for _ in range(4000):
+            nb = bg | np.roll(bg, 1, 0) | np.roll(bg, -1, 0) | np.roll(bg, 1, 1) | np.roll(bg, -1, 1); nb &= br
+            if (nb == bg).all(): break
+            bg = nb
+        log('bgFlood: figure', int(mask.sum()), '->', int((~bg).sum()), 'pixels'); mask = ~bg
     rows = np.nonzero(mask.sum(1) >= 2)[0]; cols_ = np.nonzero(mask.sum(0) >= 2)[0]
     r0, r1, c0, c1 = rows[0], rows[-1], cols_[0], cols_[-1]
     x0, x1, z0, z1 = P[:, 0].min(), P[:, 0].max(), P[:, 2].min(), P[:, 2].max()
@@ -160,11 +167,11 @@ def project(me, P, col, J):
     NB = neighbours(me); n = len(P)
     nrm = np.array([v.normal[:] for v in me.vertices]); H = z1 - z0; FMIN = float(RC.get('faceMin', .15)); FRAMP = float(RC.get('faceRamp', .35))
     bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(p.vertices) for p in me.polygons])
-    vis = np.zeros(n, bool)
+    vis = np.zeros(n, bool); OCC = float(RC.get('occTol', 0))
     for i in range(n):
         if -nrm[i, 1] < min(.1, FMIN): continue
         o = V(P[i]) + V((0, -1, 0)) * .002 * H; hit = bvh.ray_cast(o, V((0, -1, 0)), 10 * H)
-        vis[i] = hit[0] is None
+        vis[i] = hit[0] is None or hit[3] < OCC * H   # (occTol: something only this near in front - a beard's own strands - doesn't hide it)
     # local correction (a coarse optical flow): in each block of the picture, the shift that best lines up Pixal3D's own brightness on
     # the visible vertices with the picture's (blurred), smoothed over the blocks and spread to the vertices by distance
     U0, V0 = U.copy(), Vv.copy()
@@ -278,7 +285,7 @@ def project(me, P, col, J):
     if HO > 0:   # (the head in Pixal3D's own paint, which puts eyes, teeth and muzzle where its geometry has them, colour-matched to the picture's head: each channel's mean and spread; a head bent away from the front takes the picture's colours in the wrong places)
         hd = P[:, 2] > nz + .1 * Hh; ref_ = hd & (a > .5)
         if ref_.sum() > 30:
-            mc, sc_ = col[ref_].mean(0), col[ref_].std(0) + 1e-3; mo_, so_ = out[ref_].mean(0), out[ref_].std(0)
+            mc, sc_ = col[ref_].mean(0), col[ref_].std(0) + 1e-3; mo_, so_ = out[ref_].mean(0), out[ref_].std(0) * float(RC.get('headSpread', 1))   # (headSpread: more contrast than the picture's head, when its face came out flat)
             ct = np.clip((col - mc) / sc_ * so_ + mo_, 0, 1); f_ = HO * np.clip((P[:, 2] - (nz + .02 * Hh)) / (.2 * Hh), 0, 1)
             out = out * (1 - f_[:, None]) + ct * f_[:, None]; log('head in its own paint', int((f_ > 0).sum()), 'vertices, picture mean', np.round(mo_, 3), 'own mean', np.round(mc, 3))
     log('front-coloured', int((a > .5).sum()), 'of', n, 'groups', [round(float(x), 2) for x in gm.mean(1)])
@@ -294,6 +301,7 @@ def find_joints(P, T):
     TZ = P[T][:, :, 2]
     zmin, zmax = P[:, 2].min(), P[:, 2].max(); H = zmax - zmin
     xm = (P[:, 0].min() + P[:, 0].max()) / 2
+    if RC.get('cxTrunk'): xm = float(np.median(P[P[:, 2] > zmin + .5 * H, 0]))   # (the middle from the upper body: a tail out to one side moves the box's middle)
     ZS = zmin + H * np.arange(0.004, 0.999, 0.004)
     S = [section(P, T, TZ, z) for z in ZS]
     log('height', round(H, 4), 'ground', round(zmin, 4), 'slices', len(ZS))
@@ -313,10 +321,10 @@ def find_joints(P, T):
 
     # legs: the loops either side of the middle just above the feet, followed up to where they join
     cx = xm; legs = {}
-    i0 = zi(zmin + .08 * H)
+    i0 = zi(zmin + float(RC.get('ankleH', .08)) * H)   # (ankleH: where the legs are looked for; higher when a tail lies by the feet)
     for s in (-1, 1):
         c = [q for q in S[i0] if not spans(q, cx) and (q.cx - cx) * s > 0 and abs(q.cx - cx) < .25 * H]
-        if not c: raise RuntimeError('no leg on side %d at the ankles' % s)
+        if not c: raise RuntimeError('no leg on side %d at the ankles (cx %.4f, loops %s)' % (s, cx, [(round(q.x0, 3), round(q.x1, 3)) for q in S[i0]]))
         L = min(c, key=lambda q: abs(q.cx - cx)); legs[s] = track(i0, L, 1, s, cx, .04 * H) + []
         legs[s] = track(i0, L, -1, s, cx, .04 * H)[::-1][:-1] + legs[s]
     cx = (np.mean([L.cx for z, L in legs[-1][:5]]) + np.mean([L.cx for z, L in legs[1][:5]])) / 2
@@ -554,7 +562,7 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
         w = Wd[i]; dl = legd[i]
         if sum(f for b, f in w.items() if b in ARMB[-1] + ARMB[1]) > .25: continue   # (a hand hanging by the hips stays a hand)
         if w.get(16, 0) > .2: continue   # (nor is the tail cloth)
-        if dl > .075 * u: Wd[i] = {0: 1.0}; nh += 1; continue
+        if dl > float(RC.get('clothDist', .075)) * u: Wd[i] = {0: 1.0}; nh += 1; continue   # (clothDist: how far from the leg's bones a point must lie to be cloth; more for thick fur legs, the yeti)
         if HEM and KC[i] != 1 and p[2] < hipz - .05 * u and p[2] > J['ank', -1].z + .03 * u and any(b in LEG for b in w):
             lg = sum(f for b, f in w.items() if b in LEG); f_ = HEM * max(0, min(1, (hipz - .05 * u - p[2]) / (.12 * u) + .4)) * max(0, min(1, (dl - .035 * u) / (.03 * u)))
             if f_ > 0:

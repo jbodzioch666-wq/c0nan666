@@ -107,6 +107,29 @@ as a height (number), `[x, y, z]`, or `{ "x": ... }`, in the imported model's un
 | ogre | ogre | | 0.29 MB |
 | troll | troll (own colours), cave, forest, swamp, frost/ice, giant sea troll (`mobSkin` from `TROLL`) | `curl: 0` (open claws), `faceMin`/`faceRamp` | 0.27 MB |
 
+### Batch 3 (RS-958)
+
+| Kit | Portraits | Options | Packed |
+|---|---|---|---|
+| hillgiant | hill giant, moss giant (`mobTint` deep green-grey) | `headOwn` 0.6 | 0.28 MB |
+| firegiant | fire giant | | 0.29 MB |
+| frostgiant | frost giant, jarl (greataxe), warlord (greatsword), ice giant | `bgFlood` (the pale face and white beard were taken for background), `headOwn` 0.5 | 0.29 MB |
+| stonegiant | stone giant, sand giant (`mobSkin`) | | 0.28 MB |
+| yeti | yeti, yeti alpha (`mobSkin` white, bare-handed; sized to stand with the ogre, `monSizeK` 1.3) | every joint in `over` (the fur fuses the limbs), `clothDist` 0.3, `hem` 0, `curl` 0, `headFit` off, `headOwn` 1, `smooth` 14 | 0.29 MB |
+| lizardfolk | lizardfolk, shaman, chieftain | `tail`, `cxTrunk`, arm and neck `over`, `project: false` (Pixal3D's own paint) | 0.27 MB |
+| duergar | duergar scout, warrior, warlord, deep dwarf king | | 0.29 MB |
+| zombie | every zombie through `m3dFromUndead` (the bog zombie, drowned and rot king by `mobTint`, their skin's hue at the kit's mean brightness, `mobTintAt`) | `curl` 0 | 0.27 MB |
+| mummy | every mummy through `m3dFromUndead` (crook as a staff; the lord in dark resin, the royal mummy and pharaoh gold-ochre, `MUM_TINT`) | | 0.28 MB |
+
+Sizes: `HGI_S`..`MUM_S` beside `KOB_S`; `GKIT(kit, skin, extra)` is a giant's portrait. A skeleton kit was made and rigged but not
+used: the skeletons and liches are the sculpted SK3 model (`sk3Wanted`), which looks better than a skinned scan of thin bones.
+New rig options: `clothDist` (default 0.075 H: how far cloth below the hips may lie from the legs and still go with the hips; fur wants 0.3),
+`cxTrunk` (the body's middle from the upper half only, when a tail skews the box), `ankleH` (default 0.08 H, where the leg search starts).
+`pack.py --drop=<kit>` takes a kit out of the html again. `bgFlood`: the background only where the bright joins the picture's border
+(for a pale creature on white); `occTol` (H): a vertex hidden only by something this near in front still takes the picture; `headSpread`:
+`headOwn`'s contrast multiplied. A `mobTint` is the colour the kit's mean vertex colour takes, and the kits' means are dark (the mummy about
+#533a22, the zombie #16110e): pick tints at that brightness (`tools/tests/t_zmean958.js` prints them), or the figure comes out pale.
+
 Their sizes (`KOB_S`, `ORC_S`, ... before `MONSTER_PORTRAITS`) put each head where the old model's stood. `tools/tests/t_zmob.js` is the
 `headOwn` (0 to 1) paints the head in Pixal3D's own colours, matched to the picture's mean and spread: use it when the picture's face lands off the mesh's (a head bent forward, a long snout).
 A mesh eye pair counts only when level; otherwise `headFit` runs. The colour filled round the back is capped at the picture's 97th-percentile brightness.

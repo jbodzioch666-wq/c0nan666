@@ -1,3 +1,11 @@
+## RS-958 - Giants and the Risen Dead
+
+- **Nine more creatures remade:** the hill giant in his furs, the coal-black fire giant with a flame-orange beard, the pale frost giant, the lean grey stone giant, a towering white yeti, the crocodile-headed lizardfolk with a heavy tail, the grey-skinned duergar, the rotting zombie and the linen-wrapped mummy.
+- **Their kin take the new bodies in their own colours:** moss, sand and ice giants; bog zombies, drowned wretches and the rot king; the mummy lord in dark resin wrappings, the royal mummy and the risen pharaoh in gold.
+- **The yeti towers now.** It stands as big as an ogre, where it used to be man-sized.
+- **Trolls lie down when they die.** The biggest ones used to come to rest propped up on their arms.
+- **Skeletons, ghouls and wights keep their old looks** for now.
+
 ## RS-957 - Seven More Monsters
 
 - **Kobolds, orcs, hobgoblins, bugbears, gnolls, ogres and trolls are remade**, each from a realistic reference as one body that bends at every joint: a scaled kobold with a swaying tail, a tusked orc in furs, a red-skinned hobgoblin soldier, a bear-headed bugbear, a spotted hyena-headed gnoll, a vast sallow ogre and a lanky, long-armed troll.

@@ -1,6 +1,7 @@
 """Put image-to-3D creature kits into depthcrawl.html, in place (CRLF kept), idempotent.
 
   python tools/mob3d/pack.py [name ...]      (no names: every mobs.json entry that has out/<name>.json)
+  python tools/mob3d/pack.py --drop=<kit>   (take a kit out again)
 
 Each kit is tools/mob3d/out/<name>.json from rig.py. Everything pack.py owns in the html sits between the MOBK-BEGIN and MOBK-END
 lines (just before the mind flayer's MFL): the kits' data, MOBK_PARTS = { <kit>: mobkData('<base64>'), ... } and
@@ -114,10 +115,12 @@ if 'rig.mobk = o.mobk' not in s:   # once: the weapon in the kit's own fist, the
         "  if (r.mobk && Lf.hand) Lf.hand.rotation.z = r.shield && !r.sheathed ? -1.5 : 0;   /* (RS-956: an image-to-3D figure's long open hand folded at the wrist behind its raised shield) */\n")
 
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
-names = sys.argv[1:] or [n for n in mobs if not n.startswith('_') and os.path.exists(os.path.join(HERE, 'out', n + '.json'))]
+drop = [a[7:] for a in sys.argv[1:] if a.startswith('--drop=')]   # (--drop=<kit>: take a kit out of the html)
+names = [a for a in sys.argv[1:] if not a.startswith('--')] or (None if drop else [n for n in mobs if not n.startswith('_') and os.path.exists(os.path.join(HERE, 'out', n + '.json'))])
 i0 = s.index(B0); i1 = s.index(B1); blk = s[i0:i1]
 parts = dict(re.findall(r"^  (\w+): (mobkData\('[^']*'\)),$", blk, re.M)); rigs = dict(re.findall(r"^  (\w+): (\{.*\}),$", blk[blk.find('const MOBK_RIGS = {'):blk.find('\n};', blk.find('const MOBK_RIGS = {'))] if 'const MOBK_RIGS = {' in blk else '', re.M))
-for n in names:
+for k in drop: parts.pop(k, None); rigs.pop(k, None); print(k, 'dropped')
+for n in names or []:
     d = json.load(open(os.path.join(HERE, 'out', n + '.json'))); kit = mobs.get(n, {}).get('kit', n)
     parts[kit] = encode(d['skin']); rigs[kit] = json.dumps(d['rig'], separators=(',', ':'))
     print(kit, 'packed', len(parts[kit]), 'bytes')
