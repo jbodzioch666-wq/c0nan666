@@ -113,7 +113,17 @@ def load():
         TOT = int(RC.get('facesDense', FACES * 1.1)); rb = TOT / (nb + FD * nh); BMIN = float(RC.get('bodyMin', .6)) * FACES
         R2 = [rb, min(1.0, FD * rb)] if rb * nb >= BMIN else [BMIN / nb, min(1.0, (TOT - BMIN) / max(1, nh))]   # (bodyMin: the body keeps at least .6 x faces)
         bpy.ops.object.mode_set(mode='EDIT'); bm_ = bmesh.from_edit_mesh(mo.data); bpy.ops.mesh.select_mode(type='FACE')
-        for part in (1, 0):
+        if RC.get('denseGrade'):   # (RS-975: a decimate on a selection never collapses the selection's edge, so the head and the body decimated apart left the sphere's rim at the scan's full density, fanned out to the sparse body in long slivers - the bear's collar of hanging strips, the pale band under the wolf's jaw. Graded instead: all of it to the head's density first, then what lies outside the sphere and then outside denseGradeR x the sphere each by the square root of the rest, so every rim is a step of sqrt(denseHead) at most)
+            gr_ = float(RC.get('denseGradeR', 1.3)); k_ = (R2[0] / R2[1]) ** .5 if R2[1] > 0 else 1
+            for sel_, rt in ((None, R2[1]), (hr, k_), (hr * gr_, k_)):
+                for v in bm_.verts: v.select = False
+                for e in bm_.edges: e.select = False
+                for f_ in bm_.faces: f_.select = True if sel_ is None else float(np.linalg.norm(np.array(f_.calc_center_median()[:]) - hc)) >= sel_
+                bm_.select_flush_mode(); bmesh.update_edit_mesh(mo.data)
+                if rt < 1: bpy.ops.mesh.decimate(ratio=rt)
+                bm_ = bmesh.from_edit_mesh(mo.data)
+        else:
+          for part in (1, 0):
             for v in bm_.verts: v.select = False
             for e in bm_.edges: e.select = False
             for f_ in bm_.faces: f_.select = bool(inS(f_.calc_center_median()) == bool(part))

@@ -92,6 +92,6 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
     if (!(r.headF > 0.15) || !(r.headUp > -0.1)) throw new Error(tag + 'holds its head forward and level: ' + r.headF + ' ' + r.headUp);
     const J = r.jaw; if (!(J.n > 20) || !(J.gapW > J.gap0 + (r.kind==='croc' ? 0.1 : 0.01)) || !(r.kind==='croc' ? J.gapS < J.gap0 + 0.01 : J.gapS > J.gap0 + 0.02)) throw new Error(tag + (r.kind==='croc' ? 'gapes on the wind-up and snaps shut on the bite: ' : 'opens its jaws on the wind-up and wide on the strike (the tongue): ') + JSON.stringify(J));
     const lim = r.tris*0.03; for (const [pn, n] of Object.entries(r.st)) if (!(n <= lim)) throw new Error(tag + 'holds together in the ' + pn + ': ' + n + ' stretched of ' + r.tris);
-    const h0 = r.seeds[0].hgt; for (const q of r.seeds) if (!(q.low > -0.03 && q.low < 0.03) || !(Math.abs(q.hgt - h0) < 0.06) || !(q.bad <= r.tris*0.04) || !(q.hgt < 1.15)) throw new Error(tag + 'lies dead on the floor the same way over three seeds: ' + JSON.stringify(r.seeds)); }
+    const h0 = r.seeds[0].hgt; for (const q of r.seeds) if (!(q.low > -0.03 && q.low < 0.03) || !(Math.abs(q.hgt - h0) < 0.06) || !(q.bad <= r.tris*0.04) || !(q.hgt < 1.3) /* RS-975: dead frogs and toads lie on a flank, taller than they sit */) throw new Error(tag + 'lies dead on the floor the same way over three seeds: ' + JSON.stringify(r.seeds)); }
   if (errs.length) throw new Error('no page errors: ' + errs.join(' | '));
 };

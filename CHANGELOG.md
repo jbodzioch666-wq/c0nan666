@@ -1,3 +1,11 @@
+## RS-975 - Laid to Rest
+
+- **Dead serpents lie naturally:** the constrictor, the poison wyrm, Apep and the giant eel no longer flip belly-up in one stiff curve. Each falls in its own S with its patterned back showing and its head down on its jaw; the wyrm's hood lies flat.
+- **Dead frogs and toads roll onto a flank** instead of sitting there as if alive, and a dead crocodile rolls a little with its jaw slack.
+- **Polar bears and winter wolves have clean white faces:** the grey smudges round the eyes are gone.
+- **Hellhounds' and giant rats' glowing eyes sit on their eyes,** not on the muzzle or cheek.
+- **Tidier beasts:** the rat's long pale whisker shards and the bear's yellow ear patches are gone, and the lion has some of its dark mane back.
+
 ## RS-974 - Faces and Fangs
 
 - **Beasts have faces:** the wolf, bear, lion, boar, panther, rat, jackal and giant elk had heads that were a blank smear of fur. Their eyes, dark noses, muzzles and chins now show - the panther's yellow eyes, the boar's snout and tusks, the bear's muzzle. Their kin (dire wolf, winter wolf, hellhound, polar bear, dire bear, tomb jackal, the sphinx) get the same heads in their own coats.

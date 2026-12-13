@@ -985,6 +985,55 @@ def colour_stats(C, lab, smp, a, tag):
     return rows, (pp, pg, kp, kg)
 
 
+def despike(Q, keep, W, C, H, extra=None):
+    """(RS-975) Pixal3D's whiskers and fur spikes - thin tubes standing off the skin, painted pale by the picture's white whiskers (the rat's
+    muzzle; with denseHead each is a fine tube of ordinary triangles, so neither a spike's tip angle nor sliver triangles find it) - taken
+    back into the skin: a point led by one of despikeBones whose neighbourhood (despikeRing rings) lies along a line (its spread's first
+    axis this much more than its second, 1 - l2/l1 > despikeLin) is a whisker's; each whisker point collapses onto its root (the nearest
+    point that is not, along the surface) and takes its colour; the triangles left with no area are dropped. Gives Q, C, keep"""
+    lin_t = float(RC.get('despikeLin', .9)); ring = int(RC.get('despikeRing', 6)); bones = set(RC.get('despikeBones', [3]))
+    I = np.array(keep, int); Q = np.array(Q, float); C = np.array(C, float); N_ = len(Q)
+    lead = np.array([w[0][0] if w else 0 for w in W]); ok = np.isin(lead, list(bones))
+    nb = [[] for _ in range(N_)]
+    for a_, b_ in ((0, 1), (1, 2), (2, 0)):
+        for x, y in zip(I[:, a_], I[:, b_]): nb[x].append(y); nb[y].append(x)
+    nb = [list(set(v)) for v in nb]; wh = np.zeros(N_, bool)
+    for i in np.nonzero(ok)[0]:
+        if not nb[i]: continue
+        seen = {i}; fr = [i]
+        for _ in range(ring):
+            nx = []
+            for u in fr:
+                for w in nb[u]:
+                    if w not in seen: seen.add(w); nx.append(w)
+            fr = nx
+        X = Q[list(seen)]; X = X - X.mean(0); ev = np.sort(np.linalg.eigvalsh(X.T @ X / len(X)))[::-1]
+        if (ev[0] - ev[1]) / max(1e-12, ev[0]) > lin_t: wh[i] = True
+    nx_ = 0
+    if extra is not None: nx_ = int((extra[:N_] & ~wh[:len(extra)]).sum()); wh[:len(extra)] |= extra[:N_]   # (deflap's thin flaps, collapsed the same way)
+    root = np.full(N_, -1); fr = [i for i in range(N_) if not wh[i] and any(wh[j] for j in nb[i])]
+    for i in fr: root[i] = i
+    while fr:   # (breadth first from the skin into each whisker: every whisker point takes the root it is reached from)
+        nx = []
+        for u in fr:
+            for w in nb[u]:
+                if wh[w] and root[w] < 0: root[w] = root[u]; nx.append(w)
+        fr = nx
+    m = wh & (root >= 0); Q[m] = Q[root[m]]; C[m] = C[root[m]]
+    ar = 0.5 * np.linalg.norm(np.cross(Q[I[:, 1]] - Q[I[:, 0]], Q[I[:, 2]] - Q[I[:, 0]]), axis=1); kp = ~(ar < (1e-5 * H) ** 2) | ~wh[I].any(1)
+    log('despike:', int(wh.sum()), 'whisker points (flaps', nx_, ') onto', len(set(root[m].tolist())), 'roots,', int((~kp).sum()), 'triangles dropped; lead bones', sorted(bones), 'linearity >', lin_t, 'over', ring, 'rings')
+    return Q, C, [tuple(t) for t in I[kp].tolist()]
+
+
+def face_w(Pc, J, H):
+    """(RS-975) how much each point is the face's (0 to 1): within headOwnFace[1] H of the line from the nose to the head joint and no further
+    back along it than headOwnFace[0] H, eased over headOwnFaceSoft H; None without headOwnFace"""
+    if not RC.get('headOwnFace') or 'nose' not in J or 'head' not in J: return None, None, None
+    fb_, fr_ = [float(x) for x in RC['headOwnFace']]; sf_ = float(RC.get('headOwnFaceSoft', .02)); n_ = np.array(J['nose'], float); ax_ = np.array(J['head'], float) - n_; ax_ /= max(1e-6, np.linalg.norm(ax_))
+    d_ = Pc - n_; t_ = d_ @ ax_; r_ = np.linalg.norm(d_ - t_[:, None] * ax_[None, :], axis=1)
+    return np.clip((fb_ * H - t_) / (sf_ * H), 0, 1) * np.clip((fr_ * H - r_) / (sf_ * H), 0, 1), t_, r_
+
+
 def colour_fix(C, lab, smp, a, src, NB):
     """each region's colours not seen by the picture brought to the picture's own over that region (mean and spread per channel), the
     change smoothed over the surface so no seam shows at a region's edge; a region the picture barely sees takes its group's"""
@@ -1201,7 +1250,11 @@ def main_q():
         if route == 'proj':
             colour_stats(paint_q(proj, a, Pc, col, J, H, NB), lab, smp, a, 'before (mix route)')
             colour_stats(out, lab, smp, a, 'proj')
-            if RC.get('colourFix', True): out = colour_fix(out, lab, smp, a, src, NB)
+            labc = lab
+            if RC.get('headOwnRuff'):   # (RS-975: the head's points off the face (face_w) are fixed with the neck's: with denseHead the head region's seen points are nearly all face, and the ruff the picture can't see (its front, the far side) took the face's pale mean - the lion's mane came out pale; cref keeps the old regions)
+                FWc = face_w(Pc, J, H)[0]
+                if FWc is not None: labc = lab.copy(); rf_ = (labc == 0) & (FWc < .5); labc[rf_] = 1; log('headOwnRuff:', int(rf_.sum()), 'head points fixed with the neck')
+            if RC.get('colourFix', True): out = colour_fix(out, labc, smp, a, src, NB)
         crow, chue = colour_stats(out, lab, smp, a, 'final')
     else: crow, chue = {}, (0, 0, 0, 0)
     if RC.get('headProj') and QS is not None:   # (RS-967: the head from the picture - projection, mirror and fill - over a body that keeps its own paint; blended by the head's weight)
@@ -1211,7 +1264,10 @@ def main_q():
         colour_stats(out, lab, smp, a, 'head painted')
     if float(RC.get('headOwn', 0)) > 0 and QS is not None:   # (RS-974: the head in the mesh's own paint - with denseHead it keeps the eyes, the nose and the pale muzzle that projection smeared or lost - brought to the picture's head colours, each channel's mean and spread over the head points the picture sees; blended in by the head's weight, smoothed, the neck at headOwnNeck of it)
         HO = float(RC['headOwn']); hw = np.array([sum(wt for b, wt in w if b in HEADS) + float(RC.get('headOwnNeck', .35)) * sum(wt for b, wt in w if b in NECKS) for w in W])
-        hm = hw > .5; ms = hm & (a > .5)
+        hm = hw > .5; FW, t_, r_ = face_w(Pc, J, H)
+        if FW is not None:   # (RS-975: only the face takes the mesh's own paint - a lion's ruff round it keeps the projection's golden-to-black mane (RS-974 had painted the whole head bone's region, ruff and all, in the face's pale tan), see face_w
+            log('headOwnFace: head points t', np.round(np.percentile(t_[hm] / H, [5, 25, 50, 75, 95]), 3).tolist(), 'r', np.round(np.percentile(r_[hm] / H, [5, 25, 50, 75, 95]), 3).tolist(), 'face', int((FW[hm] > .5).sum()), 'of', int(hm.sum()))
+        ms = hm & (a > .5) & (FW > .5 if FW is not None and RC.get('headOwnFaceRef') else True)   # (the face matched to the picture's whole head, as RS-974's, unless headOwnFaceRef: to the picture's face alone - the lion's came out dull and dark that way)
         if ms.sum() < 25: ms = hm
         mp, sp = smp[ms].mean(0) if (a > .5)[hm].sum() >= 25 else out[hm].mean(0), (smp[ms].std(0) if (a > .5)[hm].sum() >= 25 else out[hm].std(0)) + 1e-3
         mo, so = col[hm].mean(0), col[hm].std(0) + 1e-3; g_ = np.clip(sp / so, .6, float(RC.get('headOwnGain', 1.0)))
@@ -1227,8 +1283,48 @@ def main_q():
         if odd.any():   # (green and purple Pixal3D put in ear hollows and eye sockets, where the picture's head has none: greyed at their own brightness)
             Lo = (own_h @ LUM)[:, None]; own_h[odd] = Lo[odd] * (mp / max(1e-3, float(mp @ LUM)))[None, :]; log('headOwn: greyed', int(odd.sum()), 'green or purple points')
         hw = np.clip(gsmooth(hw[:, None], NB, 3)[:, 0] * 1.25, 0, 1) * HO
+        if FW is not None: hw = hw * gsmooth(FW[:, None], NB, 2)[:, 0]
         out = out * (1 - hw[:, None]) + own_h * hw[:, None]; log('headOwn', HO, 'points', int((hw > .5).sum()), 'own mean', np.round(mo * 255).tolist(), '-> picture', np.round(mp * 255).tolist(), 'gain', np.round(g_, 2).tolist())
         colour_stats(out, lab, smp, a, 'head own')
+    if RC.get('hueClean') and QS is not None:   # (RS-975: Pixal3D's own paint puts yellow and teal in a bear's ears and purple in the folds of its neck that the picture's head and neck never show (headOwn greys only green and purple, and only on the head): over the head, neck and chest, a point saturated past hueCleanSat whose hue's 20-degree bin holds less than hueCleanShare of the picture's seen points there takes the picture's mean colour there at its own brightness, eased over two rings)
+        ld_ = np.array([w[0][0] if w else 0 for w in W]); rg_ = np.isin(ld_, list(HEADS | NECKS | {1})); sn_ = rg_ & (a > .5)
+        def hue_(c_):
+            mx_, mn_ = c_.max(1), c_.min(1); dd_ = np.maximum(1e-4, mx_ - mn_); r_, g_, b_ = c_[:, 0], c_[:, 1], c_[:, 2]
+            return np.where(mx_ == r_, 60 * (((g_ - b_) / dd_) % 6), np.where(mx_ == g_, 60 * ((b_ - r_) / dd_ + 2), 60 * ((r_ - g_) / dd_ + 4))), (mx_ - mn_) / np.maximum(1e-4, mx_)
+        if sn_.sum() > 50:
+            hp_, sp2 = hue_(smp[sn_]); sh_ = np.bincount((hp_[sp2 > .1] // 20).astype(int) % 18, minlength=18) / max(1, int((sp2 > .1).sum()))
+            hk_, sk2 = hue_(out); odd2 = rg_ & (sk2 > float(RC.get('hueCleanSat', .18))) & (sh_[(hk_ // 20).astype(int) % 18] < float(RC.get('hueCleanShare', .01)))
+            mp2 = smp[sn_].mean(0); Lo2 = np.minimum((out @ LUM)[:, None], float(np.percentile(smp[sn_] @ LUM, 85)));   # (no brighter than the picture's 85th: a pale teal ear went white)
+            gc = np.clip(Lo2 * (mp2 / max(1e-3, float(mp2 @ LUM)))[None, :], 0, 1)
+            f2 = np.clip(gsmooth(odd2.astype(float)[:, None], NB, 2)[:, 0] * 2, 0, 1)[:, None] * rg_[:, None]; out = out * (1 - f2) + gc * f2
+            log('hueClean:', int(odd2.sum()), 'points in hues the picture has under', RC.get('hueCleanShare', .01), 'of: bins', [int(i) * 20 for i in np.nonzero(sh_ < float(RC.get('hueCleanShare', .01)))[0]])
+    if float(RC.get('maneTone', 0)) > 0 and QS is not None and QU is not None and QPX is not None:   # (RS-975, the lion: the mane - the head's points off the face (face_w) and the neck's - matched, each channel's mean and spread, to the picture's mane by its pixels, not by the points that sample it: the points crowd the pale cheek ruff and the face's edge (the dense head), so the kit's mane came out cream [202,173,135] where the picture's is gold over near-black (the ruff by the ear [223,173,96], the neck's mane [46,39,29]); each point keeps its own light and dark)
+        k_ = float(RC['maneTone']); FWm = face_w(Pc, J, H)[0]; FWm = np.zeros(len(Pc)) if FWm is None else FWm
+        hn = np.array([sum(wt for b, wt in w if b in HEADS or b in NECKS) for w in W]); mw = np.clip(gsmooth((hn * (1 - FWm))[:, None], NB, 3)[:, 0] * 1.2, 0, 1)
+        h_, w_ = QPX.shape[:2]; dil = int(RC.get('maneDil', 7)); sa = a > .5
+        def pmask(sel):
+            m_ = np.zeros((h_, w_), bool); u_ = np.clip(np.round(QU[sel]).astype(int), 0, w_ - 1); v_ = np.clip(np.round(QV[sel]).astype(int), 0, h_ - 1); m_[v_, u_] = True
+            o_ = m_.copy()
+            for dy in range(-dil, dil + 1):
+                for dx in range(-dil, dil + 1):
+                    if dx * dx + dy * dy <= dil * dil: o_ |= np.roll(np.roll(m_, dy, 0), dx, 1)
+            return o_
+        pm = pmask(sa & (mw > .5)) & ~pmask(sa & (FWm > .5)) & ~(QPX.min(2) > .9)
+        if pm.sum() > 200 and (mw > .5).sum() > 50:
+            px_ = QPX[pm]; mp_, sp_ = px_.mean(0), px_.std(0) + 1e-3; mm = mw > .5; mk_, sk_ = out[mm].mean(0), out[mm].std(0) + 1e-3; g2 = np.clip(sp_ / sk_, .6, 1.6)
+            new_ = np.clip((out - mk_) * g2 + mp_, 0, 1)
+            if RC.get('maneRank', True):   # (by rank: each mane point the picture's mane colour at its own luminance rank among the mane's points - the picture's mane has a long near-black tail (its neck) that a mean and spread miss; the kit's darkest points (the back of the mane, the neck) take it; a window of the sorted pixels averaged; the point's fine light and dark against its neighbours kept)
+                pl = px_ @ LUM; ps = px_[np.argsort(pl)]; ps = ps[:max(10, int(len(ps) * float(RC.get('maneTop', .95))))]; wn = max(1, len(ps) // 200); cs = np.cumsum(np.vstack([np.zeros((1, 3)), ps]), 0)
+                mi = np.nonzero(mm)[0]; Lk = out[mi] @ LUM; rk = np.argsort(np.argsort(Lk)) / max(1, len(mi) - 1); ix = np.clip((rk * (len(ps) - 1)).astype(int), 0, len(ps) - 1)
+                lo_ = np.clip(ix - wn, 0, len(ps)); hi_ = np.clip(ix + wn + 1, 0, len(ps)); tg = (cs[hi_] - cs[lo_]) / (hi_ - lo_)[:, None]
+                Ls_ = gsmooth((out @ LUM)[:, None], NB, 4)[:, 0]; dt_ = np.clip((out @ LUM)[mi] / np.maximum(1e-3, Ls_[mi]), .75, 1.33) ** .5
+                new_ = out.copy(); new_[mi] = np.clip(tg * dt_[:, None], 0, 1)
+                rest = (mw > 0) & ~mm; new_[rest] = np.clip((out[rest] - mk_) * g2 + mp_, 0, 1)   # (the mane's soft edge by the mean and spread)
+            ch = lambda c_: np.linalg.norm(c_ - (c_ @ LUM)[:, None], axis=1); cp_, ck_ = float(ch(px_).mean()), float(ch(new_[mm]).mean()); sg = float(np.clip(cp_ / max(1e-4, ck_), 1, float(RC.get('maneSatMax', 1.8))))   # (and its chroma: points that sample the picture's gold and black and the cream between average to a greyer cream than any of them)
+            Ln = (new_ @ LUM)[:, None]; new_ = np.clip(Ln + (new_ - Ln) * sg, 0, 1)
+            ww = (mw * k_)[:, None]; out = out * (1 - ww) + new_ * ww; log('maneTone chroma', round(ck_ * 255, 1), '-> picture', round(cp_ * 255, 1), 'gain', round(sg, 2))
+            log('maneTone', k_, 'pixels', int(pm.sum()), 'points', int(mm.sum()), 'kit', np.round(mk_ * 255).tolist(), '-> picture', np.round(mp_ * 255).tolist(), 'spread', np.round(sk_ * 255).tolist(), '->', np.round(sp_ * 255).tolist())
+            colour_stats(out, lab, smp, a, 'mane tone')
     if RC.get('levelHead', True): Q, J, SK, EYES = level_head(Pc, W, J, H, out, a)
     else: (Q, J), SK, EYES = straighten_head(Pc, W, J, H), None, None
     if DCH and float(RC.get('neckStretch', 1)) != 1: Q, SK, EYES = neck_stretch(Q, W, J, H, SK, EYES)
@@ -1249,6 +1345,11 @@ def main_q():
         keep = cap_holes(keep, Q, [0] * len(Q)); log('headless: dropped', n0 - len([t for t in keep]), 'net faces,', int(hv.sum()), 'points')
     if DCH and JAWB is not None and RC.get('mouthCut'):   # (RS-968: the mouth cut along the lips, as srig.py's - a crocodile's picture has its jaws shut, and opening them stretched a curtain of skin)
         Q, W, out, kc, keep = mouth_cut(Q, W, out, kc, keep, Pc, J)
+    if RC.get('despike'):
+        FL = None
+        if RC.get('deflap'):   # (RS-975: flaps - a thin sheet of fur hanging off the throat or chest, painted pale: the wolf's crescent under its chin - by thickness, on deflapBones below the head joint, never the ears; collapsed with the first stage)
+            th_ = thickness(me, Pc, H); ld_ = np.array([w[0][0] if w else 0 for w in W[:len(Pc)]]); FL = (th_ < float(RC['deflap']) * H) & np.isin(ld_, RC.get('deflapBones', [1, 2])) & (Pc[:, 2] < J['head'][2]); log('deflap:', int(FL.sum()), 'points thinner than', RC['deflap'], 'H')
+        for st_ in RC.get('despikeStages', [[int(RC.get('despikeRing', 6)), float(RC.get('despikeLin', .9))]]): RC['despikeRing'], RC['despikeLin'] = st_; Q, out, keep = despike(Q, keep, W, out, H, FL); FL = None   # (stages: a wide ring for the long whiskers, a tight one for the stubs left at their roots)
     used = sorted({i for t in keep for i in t}); remap = {o: k for k, o in enumerate(used)}
     Pp = [G(Q[i]) for i in used]; Wu = [W[i] for i in used]; Cu = [out[i] for i in used]; Ku = [int(kc[i]) for i in used]; Tu = [tuple(remap[i] for i in t) for t in keep]
     lo = [min(p[k] for p in Pp) for k in range(3)]; hi = [max(p[k] for p in Pp) for k in range(3)]

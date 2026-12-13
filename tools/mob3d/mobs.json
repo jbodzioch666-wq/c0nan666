@@ -1048,7 +1048,9 @@
       "cutTail": false,
       "denseHead": 8,
       "headOwn": 1,
-      "headOwnLift": 0.5
+      "headOwnLift": 0.5,
+      "hueClean": true,
+      "hueCleanShare": 0.05
     },
     "over": {}
   },
@@ -1095,7 +1097,23 @@
     "rig": {
       "faces": 30000,
       "denseHead": 8,
-      "headOwn": 1
+      "headOwn": 1,
+      "despike": true,
+      "despikeStages": [
+        [
+          6,
+          0.9
+        ],
+        [
+          3,
+          0.8
+        ]
+      ],
+      "despikeBones": [
+        1,
+        2,
+        3
+      ]
     },
     "over": {}
   },
@@ -1111,7 +1129,13 @@
       "faces": 30000,
       "denseHead": 8,
       "headOwn": 1,
-      "headOwnNeck": 0
+      "headOwnNeck": 0,
+      "headOwnFace": [
+        0.09,
+        0.07
+      ],
+      "headOwnRuff": true,
+      "maneTone": 0.55
     },
     "over": {}
   },

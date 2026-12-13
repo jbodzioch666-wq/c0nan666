@@ -748,6 +748,38 @@ After the first review (still RS-962):
   narrower (`texFace` [.5,.8]) and a wider ([.12,.42], 8 rings) facing range (the pale band at the temple and the cheek seam come from
   the picture's crop, not the fade; kept as it was).
 
+### Second polish (RS-975): the lion's mane, whiskers, ears, eyes, deaths
+
+Re-rigging is not deterministic (Pixal3D's dense head comes out with 1000 to 3000 points from run to run, and the colours move with it):
+rig, look at the shots, and keep a good run. `t_zq975` (`ZK`, `ZTAG`, `ZDEAD`, `ZONLYDEAD`: the head sheet beside the picture, and three
+seeds of the death from the side and from the game camera, with top / standing, the skin's lowest point and stretched triangles),
+`t_zq975m` (a beast's face against its mane, for this tree and for git revisions loaded side by side, `ZREV`), `t_zq975e` (where
+`mobkDarkEyes` puts the lit eyes).
+
+- b_lion: `headOwnFace` [.09, .07] (the face: no further back than .09 H from the nose, within .07 H of the nose-to-head line; only the
+  face takes the mesh's own paint, the ruff behind it stays the projection's; `headOwnFaceRef` true would take the picture's statistics
+  from the face alone too - it went dull, left off), `headOwnRuff` (unseen head points off the face are corrected with the neck's
+  region, not the face's), `maneTone` .55 (the mane - head and neck points off the face - matched to the picture's mane pixels, the
+  seen ones dilated by `maneDil` 7 px, white dropped: mean and spread, then with `maneRank` (default on) each point's luminance rank
+  mapped to the picture's (the top `maneTop` .95 kept, fine detail kept), and a chroma gain to the picture's (capped `maneSatMax` 1.8);
+  1.0 made the head's mean .09 off RS-974's cref). Mane luminance .576 -> .526, the face .586, the mane's share darker than .35
+  .18 -> .28. The ruff round the face stays pale gold: the picture's ruff is pale gold where it was sampled.
+- b_rat: `despike` with `despikeStages` [[6, .9], [3, .8]] and `despikeBones` [1, 2, 3]: points whose ring neighbourhood is a line
+  (PCA linearity over `despikeLin` within `despikeRing` rings) are whiskers; each is pulled back onto the nearest non-whisker point,
+  with its colour, and the slivers left are dropped (889 points the first stage). `deflap` (thin flaps by `thickness` under `deflap` H
+  on `deflapBones`) was tried on the wolf's chin and found 9 points: the pale band there is neck-led points on the dense head's seam.
+- b_bear: `hueClean` (with `hueCleanShare` .05, `hueCleanSat` .18): on the head, neck and chest, saturated points whose 20-degree hue bin
+  holds under that share of the picture's seen points there take the picture's mean colour at their own brightness (no brighter than
+  the picture's 85th percentile): the yellow and teal ear patches. `denseGrade` (rig.py: the dense head's decimation stepped down
+  through `denseGradeR` 1.3 of the head's radius) did not change the strips round the neck (they are the mesh's own; RS-973's bear had
+  them too), so it is left off.
+- b_wolf re-rigged with `despike` and with `headOwnNeck` 0 and kept as it was: no long whiskers, and the chin band stayed.
+- Game code (pack.py CODE): `mobkDarkEyes` puts a lit-eyed beast's beads on the kit's own darkest patch behind the nose (`o.mobEyesAt`
+  per portrait: the giant rat's eyes are neck-led, `bones` [2, 3]); `FUR_PALE_FLOOR` and `FUR_PALE_DARK` keep a pale coat's dark eye
+  patches from going grey; `mobkSeed` gives a dead monster a number from the kill's own dice; `SRP_DEAD` (a serpent's S by the seed,
+  rolled part-way, the head flat on its jaw, the skin kept above the floor); the frog's `FRK_KIT.dead.flank`, `up`, `dn` (onto a
+  flank); the crocodile's `CRK_KIT.dead.roll` and `jaw`.
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water
