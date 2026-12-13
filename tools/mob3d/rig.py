@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
 LOG = open(os.path.join(OUT, NAME + '_log.txt'), 'w'); sys.stdout = sys.stderr = LOG
 CFG = json.load(open(os.path.join(HERE, 'mobs.json')))[NAME]; RC = CFG.get('rig', {}); OV = CFG.get('over', {})
-FACES = int(RC.get('faces', 30000)); ARMDEG = float(RC.get('armDeg', 6)); HEM = float(RC.get('hem', 0.6)); SMOOTH = int(RC.get('smooth', 6))
+EVEN_SRC = None; FACES = int(RC.get('faces', 30000)); ARMDEG = float(RC.get('armDeg', 6)); HEM = float(RC.get('hem', 0.6)); SMOOTH = int(RC.get('smooth', 6))
 SHOTS = os.environ.get('SHOTS', '1') == '1'
 TAIL = bool(RC.get('tail', False))   # (a tail: found by find_tail, weighted to bone 16 (x.L), exported as rig.tail)
 GB = ['hips', 'chest', 'head', 'thigh.R', 'shin.R', 'foot.R', 'upper.R', 'fore.R', 'hand.R', 'thigh.L', 'shin.L', 'foot.L', 'upper.L', 'fore.L', 'hand.L', 'x.R', 'x.L']
@@ -82,6 +82,30 @@ def load():
             bm_ = bmesh.from_edit_mesh(mo.data)
         bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
         L1 = np.array([lab_(p.center.z, p.normal.y, p.center.x) for p in mo.data.polygons]); log('headDense', HD, 'faceDense', FD, 'neck', round(nz, 4), 'face', cnt[2], '->', int((L1 == 2).sum()), 'head', cnt[1], '->', int((L1 == 1).sum()), 'body', cnt[0], '->', int((L1 == 0).sum()))
+    elif n0 > FACES and RC.get('evenEdge'):   # (RS-964 evenEdge: collapsing leaves a flat flank a few big triangles - too few vertices for a hyena's spots, which came out blotches; decimated further (evenPre x faces), then every edge longer than evenEdge x the height split, longest first, back up to the faces; each point's colour then the nearest of the full mesh's)
+        global EVEN_SRC
+        from mathutils.kdtree import KDTree
+        m0 = mo.data; P0_ = np.array([v.co[:] for v in m0.vertices]); ca0 = m0.color_attributes.active_color
+        if ca0 is not None:
+            if ca0.domain == 'POINT': C0_ = np.array([d.color_srgb[:3] for d in ca0.data])
+            else:
+                acc0 = np.zeros((len(P0_), 4))
+                for l in m0.loops: c = ca0.data[l.index].color_srgb; acc0[l.vertex_index] += (c[0], c[1], c[2], 1)
+                C0_ = acc0[:, :3] / np.maximum(1, acc0[:, 3:])
+            kd0 = KDTree(len(P0_))
+            for i, p in enumerate(P0_): kd0.insert(V(p), i)
+            kd0.balance(); EVEN_SRC = (kd0, C0_)
+        m = mo.modifiers.new('d', 'DECIMATE'); m.ratio = FACES * float(RC.get('evenPre', .55)) / n0; bpy.ops.object.modifier_apply(modifier='d')
+        Lmax = float(RC['evenEdge']) * float(np.ptp(P0_[:, 2])); bm_ = bmesh.new(); bm_.from_mesh(mo.data); bmesh.ops.triangulate(bm_, faces=bm_.faces[:])
+        for _ in range(12):
+            nf = len(bm_.faces); room = (FACES - nf) // 2
+            if room <= 0: break
+            long_ = sorted((e for e in bm_.edges if e.calc_length() > Lmax), key=lambda e: -e.calc_length())[:room]
+            if not long_: break
+            bmesh.ops.subdivide_edges(bm_, edges=long_, cuts=1, use_grid_fill=False); bmesh.ops.triangulate(bm_, faces=bm_.faces[:])
+        bm_.to_mesh(mo.data); bm_.free(); mo.data.update()
+        el = np.array([(mo.data.vertices[e.vertices[0]].co - mo.data.vertices[e.vertices[1]].co).length for e in mo.data.edges]) / max(1e-9, float(np.ptp(P0_[:, 2])))
+        log('evenEdge', RC['evenEdge'], 'faces', len(mo.data.polygons), 'edge length / H: median', round(float(np.median(el)), 4), '95%', round(float(np.percentile(el, 95)), 4), 'max', round(float(el.max()), 4))
     elif n0 > FACES:
         m = mo.modifiers.new('d', 'DECIMATE'); m.ratio = FACES / n0; bpy.ops.object.modifier_apply(modifier='d')
     me = mo.data; me.calc_loop_triangles()
@@ -98,6 +122,8 @@ def load():
         for l in me.loops:
             c = ca.data[l.index].color_srgb; acc[l.vertex_index] += (c[0], c[1], c[2], 1)
         col = acc[:, :3] / np.maximum(1, acc[:, 3:])
+    if EVEN_SRC is not None:   # (evenEdge: the full mesh's colours, nearest point, not the split edges' blend)
+        col = np.array([EVEN_SRC[1][EVEN_SRC[0].find(V(p))[1]] for p in P])
     return mo, me, P, T, col
 
 

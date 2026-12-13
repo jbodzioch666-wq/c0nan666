@@ -50,7 +50,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
       for (let i=0;i<J.count;i++){ const c = [sr(C[i*3]), sr(C[i*3+1]), sr(C[i*3+2])], gn = grp(J.getX(i)); const s_ = S[gn] || (S[gn] = [0, 0, 0, 0]); for (let q=0;q<3;q++) s_[q] += c[q]; s_[3]++;
         const mx = Math.max(...c), mn = Math.min(...c), sat = (mx - mn)/Math.max(1e-4, mx); if (sat > 0.18 && mx > 0.08){ let h = mx===c[0] ? 60*(((c[1] - c[2])/(mx - mn)) % 6) : mx===c[1] ? 60*((c[2] - c[0])/(mx - mn) + 2) : 60*((c[0] - c[1])/(mx - mn) + 4); if (h < 0) h += 360; if (h > 255 && h < 335) pur++; if (h > 75 && h < 165) grn++; } n++; }
       out.col[k] = { d:{}, pur:+(pur/n).toFixed(4), grn:+(grn/n).toFixed(4), ref:R.chue || null }; for (const gn in S){ const ref = R.cref && R.cref[gn]; if (ref) out.col[k].d[gn] = +Math.max(...[0, 1, 2].map(q=>Math.abs(S[gn][q]/S[gn][3] - ref[q]))).toFixed(3); } }
-    const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>{ const p = MONSTER_PORTRAITS[k]; return p && p.paint===mpBeast && p.o && p.o.mobk; });
+    const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>{ const p = MONSTER_PORTRAITS[k]; return p && p.paint===mpBeast && p.o && BEASTS.includes(p.o.mobk); });   /* (RS-964: its own six kits; batch 7's are t_rs964's) */
     for (const nm of wired){ const pt = MONSTER_PORTRAITS[nm], r = { nm, kit:pt.o.mobk };
       try{ const o2 = Object.assign({}, pt.o); delete o2.mobk; delete o2.mobTint; delete o2.mobSkin; delete o2.mobFur; const eo = m3dInstance({ nm }, Object.assign({}, pt, { o:o2 }));
         eo.anim(eo.rig, 1.3, 0, 0, 0, 0, eo); eo.holder.updateMatrixWorld(true); r.hOld = new T.Box3().setFromObject(eo.holder).max.y;

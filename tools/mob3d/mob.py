@@ -22,6 +22,10 @@ BEAST = ('{desc}, the whole animal standing square on all four legs in a calm ne
          'the four paws flat on the ground, the tail held out behind clear of the hind legs, the mouth closed, the head level and looking ahead, '
          '{view}, centred with the whole body in frame, photorealistic wildlife photograph, real fur, neutral studio lighting, even soft light, '
          'plain white background, no shadow, no ground, nothing else in the picture')   # (RS-962: four-legged beasts, rigged by qrig.py)
+DRAGON = ('{desc}, the whole creature standing square on its legs in a calm neutral stance, every leg straight down and clearly apart, the feet flat on the ground, '
+          'the neck raised in a gentle curve, the head level and looking ahead, the mouth closed, both wings lifted high above the back and clearly apart from the body, '
+          'the tail held out straight behind clear of the hind legs, {view}, centred with the whole body and both wing tips in frame, photorealistic, a real living animal, '
+          'realistic detailed scales, neutral studio lighting, even soft light, plain white background, no shadow, no ground, nothing else in the picture')   # (RS-964: dragons and wyverns, rigged by qrig.py's dragon mode)
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
          'p': 'strict side profile view, the camera exactly level with the animal and square to its left side, the animal facing left, its head in strict profile looking straight ahead along its body, level, muzzle pointing left, only its left eye visible, both ears up, not turned toward the camera'}   # (RS-962: a head turned to the camera stays turned in the mesh)
@@ -65,8 +69,8 @@ def main(a):
         run([sys.executable, os.path.join(HERE, 'pack.py')] + rest); return
     name = rest[0]; M = mobs()[name]
     if step == 'gen':
-        beast = M.get('body') == 'beast'; view = opt(rest, '--view', M.get('view', 'q'))
-        prompt = BEAST.format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
+        beast = M.get('body') in ('beast', 'dragon'); view = opt(rest, '--view', M.get('view', 'q'))
+        prompt = (DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
         cmd = [sys.executable, os.path.join(GEN, 'gen.py'), prompt, '--n', opt(rest, '--n', '4'), '--name', 'mob_' + name + ('_' + view if beast else ''), '--h', '1024', '--w', '1024']
         if opt(rest, '--seed'): cmd += ['--seed', opt(rest, '--seed')]
         run(cmd)
@@ -85,7 +89,7 @@ def main(a):
         shutil.copy(max(new, key=os.path.getmtime), dst); print('->', dst)
     elif step == 'rig':
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
-        script = 'qrig.py' if M.get('body') == 'beast' else 'rig.py'   # (RS-962: a four-legged beast on the beast rig)
+        script = 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)
         with open(os.path.join(HERE, 'out', name + '_blender.txt'), 'w') as f:
             subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(HERE, script), '--', name], stdout=f, stderr=subprocess.STDOUT)

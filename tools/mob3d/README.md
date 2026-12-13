@@ -330,6 +330,51 @@ After the first review (still RS-962):
   picture's side, into the box the beast fills in the picture, and prints the rendered colour by region in flat white light;
   `t_zcomp962` (the beast companions join, hit and show).
 
+### Batch 7 (RS-964): the rest of the beasts, wings, and a dragon held back
+
+- **Kits**: `jackal` (jackal; tomb jackal by `mobFur`; `tailMax .55` - the tail search ran down to the ground beside the far hind leg
+  and `cutTail` cut that leg in pieces, a paw left lying on the floor), `manticore` (a lion with bat wings; `smooth 16`, `legR .075`),
+  `elk` (giant elk; no tail of its own; `smooth 64`, `legR .075`) and `displacer` (displacer beast; alpha by `mobFur`). Left on the old
+  figure: the owlbear (two pictures; the kit read as a plain bear, the owl face lost to the mesh), the giant mole (two prompt rounds,
+  both rat-like), the `mpFrog` family (the crocodile mesh came out short-tailed and high on its legs), the wyvern (its mesh grew front
+  legs), the hyena pack (below) and the dragons (below).
+- **Hyena** (`b_hyena`, not in `models/`): a pale tan coat with small crisp spots. Pixal3D's own paint came out olive with blotches;
+  projection gets the coat's colour (each region within 11/255 of the picture) but the spots smear: vertex colours at 30-38k faces are
+  about as far apart as a spot is wide. `evenEdge` (in `rig.py`, any kit: decimate to `evenPre` x faces, then split every edge longer
+  than `evenEdge` x the height, longest first, back up to the faces; colours from the full mesh's nearest point) halved the gaps and the
+  spots show, but still as smudges. Needs a texture, not vertex colours.
+- **Dragons** (`d_drake`, not in `models/`, no portrait wired): the kit was squat and upright beside the long-necked old dragon, its
+  wings looked the same folded and spread, and its skin took the beast shader's fur strokes. The code stays for a dragon job (below:
+  `m3dBeastKit(o, 'dragon')`, `mobBelly`); a dragon needs a long-bodied picture and a neck chain.
+- **Wings in `qrig.py`** (`wings: true`): four more bones, `wa`/`wb` left and right (24-27), hung from the chest. The wing sheet is found by
+  thickness (`thickness`, a ray inward from each point): points out from the spine (`wingSeed` x H) above `wingLow` and thinner than
+  `wingThick` grow the mask, kept out of the legs', spine's and tail's search. Each wing's root sits `wingRootW` x H out from the spine
+  (`wingRootZ` down), its tip is the farthest point, its wrist the highest between; `wingMirror: 'L'|'R'` takes the sound wing's wrist
+  mirrored when the far wing is Pixal3D's guess. `wing_fix`: a wing's points keep only that wing's bones, blended in over `wingBlend` x H
+  of the surface from where the sheet meets the body (the chest's share fading); off the wings no wing weight. `cxLegs`: the midline from
+  the paws (on by default with wings). `wingFold` goes into the rig: the rest fold `[root down, root back, outer down, outer back]`
+  (negative folds inward over the back). The rig also keeps `Hb`, the height without the wings, which sizes the kit.
+- **Game** (`mobkBeastWings`): modelled raised, folded by `wingFold` at rest, a little sway on the walk, as modelled in the wind-up and
+  strike and beating in flight (`e.lift`); dead they fold a quarter past the rest.
+- **Other `qrig.py` options**: `tents` (the displacer's back tentacles: points above the back, clear of the head, ride the body and
+  chest only; `tentZ`, `tentHead`), `headCap` (ears and antler roots above and before the neck joint start on the head; the elk),
+  `neckLeg` (default on: a point under the neck or head and a foreleg keeps the larger), `tailScan` (try other heights and sides for
+  the tail's root ray), `tailTop` (no tail above the hips: a wing's trailing edge), the tail search kept off tentacles.
+- **The dragon kit** (`m3dBeastKit(o, 'dragon')`, called first in `m3dDragon` for `o.mobk`; no portrait has one now, so it is idle): the beast rig (28 bones with the wings) laid
+  over the old DRK figure, which is built for its anim and size: the kit's groups also carry DRK's names (`necks[0]` with one link, the
+  head and a jaw; each leg's `foot` - a foreleg's on its wrist, a hind leg's on its paw - and `r0` as plain `{x, y, z}` (an instance
+  copies its rig field by field, and a THREE.Euler loses its getters); the tail's `r0`), so DRK's walk, breath rear, bite and the breath
+  origin (`isoDrawBreath` reads `necks[].head`) all drive it. No `rig.dragon`: it dies as a beast does (`m3dChainMakeQuad`,
+  `mobkBeastDead`), on its side, wings folded. Sized so its body top meets the old body's (meshes only, wings off: an ancient's aura is a
+  sprite as tall as it); the meta height stays the old figure's. `o.aura` adds the old glow. Recoloured per portrait by `o.mobFur` (the
+  scale colour, keeping 6% of the red's own hue) and `o.mobBelly` (`mobkBeastGeo`: points paler and greyer than the coat take the belly
+  colour, by how much).
+- **`mob.py`**: `body: dragon` takes the `DRAGON` prompt recipe (wings raised clear, tail clear, jaws closed) and rigs by `qrig.py`.
+- **Dragon frame**: the raised wings fooled the PCA frame (head direction -101 degrees); `yaw: -62` turns it back, `noLevel` keeps the
+  head as modelled (the symmetry levelling rolled it 37 degrees).
+- Probes: `t_zb7` (from `t_zbst`; also dragons and swarm members; `ZKITS` limits ZVAR/ZDEAD to some kits), `t_zb7game` (a dragon,
+  manticore, elk and displacer by you on the open land), `t_zdrk` (a dragon kit's size against the old figure).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water

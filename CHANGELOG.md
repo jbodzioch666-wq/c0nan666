@@ -1,3 +1,9 @@
+## RS-964 - Antler, Wing and Tentacle
+
+- **Four more beasts remade:** the jackal (slim, long-legged and big-eared, with the tomb jackal in a dark coat), the giant elk with its antlers, the manticore with a lion's body, bat wings and a spiked tail, and the displacer beast with its two barbed tentacles (the alpha in a blue-black coat).
+- **The manticore's wings are real wings**, folded as it walks and raised as it strikes.
+- **Still to come:** the dragons, the hyenas, the owlbear, the giant mole and the crocodiles keep their old shapes until their new ones are good enough.
+
 ## RS-963 - Laid to Rest
 
 - **The dead lie on the floor, not in it.** Since the new creature models arrived, a fallen body could sink into the ground: a goblin by a hand's breadth, an ogre or a hill giant to the waist, a balor almost out of sight. Every remade creature now comes to rest on the floor by its own shape, whatever its size.

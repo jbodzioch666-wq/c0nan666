@@ -44,6 +44,60 @@ QB = ['body', 'chest', 'neck', 'head'] + ['%s.%s' % (L, b) for L in LEGS for b i
 TAILB = {20, 21, 22, 23}
 LEGBN = {k: set(range(4 + 4 * k, 8 + 4 * k)) for k in range(4)}
 NTAIL = int(RC.get('tailBones', 4))
+QWING = bool(RC.get('wings', False))   # (RS-964: a winged beast, the manticore: two bones a wing after the 24, wa/wb left then right, found by wing_mask_q)
+if QWING: QB += ['wa.L', 'wb.L', 'wa.R', 'wb.R']
+WINGB = {24, 25, 26, 27}
+XM = None   # (the wings' points, kept out of the legs', spine's and tail's search)
+
+
+def thickness(me, P, H):
+    """each point's thickness: how far a ray straight in along its normal runs before it leaves the body again (a wing's membrane a
+    hair, a leg or the trunk a good part of H)"""
+    from mathutils.bvhtree import BVHTree
+    me.update(); bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(p.vertices) for p in me.polygons]); out = np.full(len(P), .3 * H)
+    for v in me.vertices:
+        n = v.normal; o = V(P[v.index]) - n * (1e-4 * H); hit = bvh.ray_cast(o, -n, .3 * H)
+        if hit[0] is not None: out[v.index] = hit[3]
+    return out
+
+
+def wing_mask_q(me, P, NB, H, zmin):
+    """RS-964 the wings of a beast standing on four legs: thin sheets raised above its back and spread out to its sides. Seeds far out to
+    either side above mid height (wingSeed x H from the middle: no leg, head or tail reaches so far), grown over the surface through thin
+    points (thinner than wingThick x H: the membrane and its finger bones, not the body they rise from) above the belly. Returns the mask
+    and each wing's side (-1 the x<cx wing, +1 the other)"""
+    cx = float(np.median(P[:, 0])); th = thickness(me, P, H); ax = np.abs(P[:, 0] - cx)
+    log('thickness percentiles 5/25/50/75', np.round(np.percentile(th, [5, 25, 50, 75]) / H, 4).tolist())
+    sd = np.nonzero((ax > float(RC.get('wingSeed', .3)) * H) & (P[:, 2] > zmin + .45 * H))[0]
+    if len(sd) < 30: log('wings: no seeds'); return np.zeros(len(P), bool), np.zeros(len(P))
+    ok = (th < float(RC.get('wingThick', .06)) * H) & (P[:, 2] > zmin + float(RC.get('wingLow', .4)) * H)
+    W = np.zeros(len(P), bool); W[sd] = True; st = list(sd)
+    while st:
+        i = st.pop()
+        for j in NB[i]:
+            if not W[j] and ok[j]: W[j] = True; st.append(j)
+    side = np.sign(P[:, 0] - cx)
+    log('wings: seeds', len(sd), 'points', int(W.sum()), 'left', int((W & (side < 0)).sum()), 'right', int((W & (side > 0)).sum()))
+    return W, side
+
+
+def wing_bones_q(P, W, side, H, cx):
+    """each wing's root (where its sheet meets the back, a little in toward the spine and down into it), tip (its furthest point from the
+    root) and wrist (the highest point of the wing between 30% and 70% of the way out: the top of its leading edge)"""
+    out = {}
+    for s_ in (-1, 1):
+        ix = np.nonzero(W & (side == s_))[0]
+        if len(ix) < 30: return None
+        lo = ix[P[ix, 2] <= np.percentile(P[ix, 2], 4)]; r = P[lo].mean(0); r[0] = cx + s_ * float(RC.get('wingRootW', .06)) * H; r[2] -= float(RC.get('wingRootZ', .03)) * H   # (out from the spine either side: the two wings' roots met over the back, and the smoothing mixed them)
+        tip = P[ix[np.argmax(np.linalg.norm(P[ix] - r, axis=1))]]; d = np.linalg.norm(P[ix] - r, axis=1) / max(1e-6, np.linalg.norm(tip - r))
+        mid = ix[(d > .3) & (d < .7)]; e = P[mid[np.argmax(P[mid, 2])]] if len(mid) else (r + tip) / 2
+        out[s_] = [r, e.copy(), tip.copy()]
+        log('wing', s_, 'root', np.round(r, 3).tolist(), 'wrist', np.round(e, 3).tolist(), 'tip', np.round(tip, 3).tolist(), 'span', round(float(np.linalg.norm(tip - r)) / H, 3), 'H')
+    wm = RC.get('wingMirror')   # (RS-964 wingMirror: 'L' or 'R', the wing whose wrist is sound - the far wing is Pixal3D's guess, and the manticore's curled up over its mane: the other's wrist the nearest point of its own sheet to the mirror of this one's)
+    if wm:
+        a_ = -1 if wm == 'L' else 1; b_ = -a_; m_ = out[a_][1].copy(); m_[0] = 2 * cx - m_[0]; ix = np.nonzero(W & (side == b_))[0]
+        out[b_][1] = P[ix[np.argmin(np.linalg.norm(P[ix] - m_, axis=1))]].copy(); log('wing', b_, 'wrist mirrored from', a_, np.round(out[b_][1], 3).tolist())
+    return out
 
 
 def turn_frame(P):
@@ -222,7 +276,13 @@ def find_tail_q(me, P, J, H, NB):
     bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(p.vertices) for p in me.polygons])
     pel = J['pelvis']; zs = float(RC.get('tailZ', 0)) * H + pel[2]; o = V((pel[0], pel[1], zs))
     hit = bvh.ray_cast(o, V((0, 1, 0)), 2 * H)
-    if hit[0] is None: log('tail: no surface behind the hips'); return None
+    if hit[0] is None and RC.get('tailScan'):   # (RS-964 tailScan: try other heights and the tail's own side - the drake's tail leaves the hips low)
+        for dz in np.linspace(-.25, .1, 15):
+            for dx in (0, -.04, .04):
+                o = V((pel[0] + dx * H, pel[1], pel[2] + dz * H)); hit = bvh.ray_cast(o, V((0, 1, 0)), 2 * H)
+                if hit[0] is not None: zs = pel[2] + dz * H; break
+            if hit[0] is not None: log('tail: ray hit at', round(dz, 3), 'H'); break
+    if hit[0] is None: log('tail: no surface behind the hips', np.round(pel, 3).tolist(), 'zs', round(zs, 3), 'max y', round(float(P[:, 1].max()), 3)); return None
     seed = int(np.argmin(np.linalg.norm(P - np.array(hit[0][:]), axis=1))); n = len(P)
     g = np.full(n, np.inf); par = np.full(n, -1); g[seed] = 0; hq = [(0.0, seed)]
     while hq:
@@ -231,7 +291,9 @@ def find_tail_q(me, P, J, H, NB):
         for j in NB[i]:
             nd = d + float(np.linalg.norm(P[i] - P[j]))
             if nd < g[j]: g[j] = nd; par[j] = i; heapq.heappush(hq, (nd, j))
-    cand = np.nonzero((dleg > float(RC.get('tailClear', .06)) * H) & (dsp > float(RC.get('tailClearB', .12)) * H) & (P[:, 1] > pel[1]) & np.isfinite(g) & (g < float(RC.get('tailMax', 9)) * H) & (P[:, 2] > pel[2] - float(RC.get('tailDrop', 9)) * H))[0]
+    cand = np.nonzero((~XM if XM is not None else True) & (dleg > float(RC.get('tailClear', .06)) * H) & (dsp > float(RC.get('tailClearB', .12)) * H) & (P[:, 1] > pel[1]) & np.isfinite(g) & (g < float(RC.get('tailMax', 9)) * H) & (P[:, 2] > pel[2] - float(RC.get('tailDrop', 9)) * H))[0]
+    if RC.get('tents'): cand = cand[P[cand, 2] < J['mid'][2] + float(RC.get('tentZ', .18)) * H]   # (not up a back tentacle)
+    if RC.get('tailTop') is not None: cand = cand[P[cand, 2] < pel[2] + float(RC['tailTop']) * H]   # (RS-964 tailTop: not up a wing's trailing edge behind the hips)
     if not len(cand): log('tail: nothing clear of the body'); return None
     tip = int(cand[np.argmax(g[cand])])
     if g[tip] < float(RC.get('tailMin', .12)) * H: log('tail: too short', round(g[tip] / H, 3)); return None
@@ -261,6 +323,8 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
         bone(k + '.up', J[k + '.sh'], J[k + '.el'], 'chest' if k[0] == 'F' else 'body'); bone(k + '.low', J[k + '.el'], J[k + '.wr'], k + '.up', True)
         bone(k + '.meta', J[k + '.wr'], J[k + '.ft'], k + '.low', True); bone(k + '.paw', J[k + '.ft'], J[k + '.to'], k + '.meta', True)
     nt = 0
+    for s_, nm in ((-1, 'L'), (1, 'R')):
+        if J.get('WB'): r_, e_, t_ = J['WB'][s_]; bone('wa.' + nm, r_, e_, 'chest'); bone('wb.' + nm, e_, t_, 'wa.' + nm, True)
     if TA:
         for i in range(len(TA['pts']) - 1): bone('tail%d' % i, TA['pts'][i], TA['pts'][i + 1], 'tail%d' % (i - 1) if i else 'body', i > 0); nt += 1
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -315,6 +379,8 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
         for bi, (a, b) in enumerate((('sh', 'el'), ('el', 'wr'), ('wr', 'ft'), ('ft', 'to'))): sg.append((4 + 4 * li + bi, J[k + '.' + a], J[k + '.' + b]))
     if TA:
         for i in range(len(TA['pts']) - 1): sg.append((20 + i, TA['pts'][i], TA['pts'][i + 1]))
+    if J.get('WB'):
+        for k_, s_ in enumerate((-1, 1)): r_, e_, t_ = J['WB'][s_]; sg += [(24 + 2 * k_, r_, e_), (25 + 2 * k_, e_, t_)]
     DS = np.stack([segd(P, np.asarray(a), np.asarray(b)) for _, a, b in sg], 1)
     zero = 0
     for i in range(n):
@@ -333,6 +399,19 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
             k_ = {b: f for b, f in w.items() if b not in drop}
             if k_: Wd[i] = k_; nb_ += 1
     log('bleed stripped from', nb_, 'points; unweighted filled', zero)
+    if J.get('WB'): Wd = wing_fix(Wd, P, J, H, DS, sg, NB)
+    TM = None
+    if RC.get('tents'):   # (RS-964 tents: the displacer's back tentacles ride the trunk as part of the hide - points above the back, clear of the head, take only the body and chest)
+        hd = np.minimum(segd(P, J['neck'], J['head']), segd(P, J['head'], J['nose']))
+        TM = (P[:, 2] > J['mid'][2] + float(RC.get('tentZ', .18)) * H) & (hd > float(RC.get('tentHead', .15)) * H) & (P[:, 1] < J['pelvis'][1] + .05 * H)
+        for i in np.nonzero(TM)[0]:
+            d = {b: f for b, f in Wd[i].items() if b in (0, 1)}; Wd[i] = d or {1: 1.0}
+        log('tentacles on the trunk:', int(TM.sum()), 'points')
+    HM = None
+    if RC.get('headCap'):   # (RS-964 headCap: ears and antler roots above the neck joint and in front of it are the head's - the elk's ears sat on the neck and tore as it reared)
+        HM = (P[:, 2] > J['neck'][2]) & (P[:, 1] < J['neck'][1] + .02 * H) & (np.linalg.norm(P - J['head'], axis=1) < float(RC['headCap']) * H)
+        for i in np.nonzero(HM)[0]: Wd[i] = {3: 1.0}
+        log('head cap:', int(HM.sum()), 'points')
     W = []
     for w in Wd:
         top = sorted(w.items(), key=lambda q: -q[1])[:4]; tot = sum(f for _, f in top); W.append([(b, f / tot) for b, f in top if f / tot > .003])
@@ -361,8 +440,22 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
                 if any(b in LEGBN[li] for li in on if li != keep_): tb = 1 if b < 12 else 0; d[tb] = d.get(tb, 0) + f
                 else: d[b] = d.get(b, 0) + f
             w = sorted(d.items(), key=lambda q: -q[1])[:4]; tt = sum(f for _, f in w); w = [(b, f / tt) for b, f in w]; nx += 1
+        if RC.get('neckLeg', True):   # (RS-964: a point under the neck or head and a foreleg - the elk's dewlap - keeps the larger: the leg's swing tore it)
+            nw = sum(f for b, f in w if b in (2, 3)); lw2 = sum(f for b, f in w if 4 <= b < 20)
+            if nw > .02 and lw2 > .02:
+                d = {}
+                for b, f in w:
+                    tb = b if (b in (2, 3)) == (nw >= lw2) or not (b in (2, 3) or 4 <= b < 20) else 1
+                    d[tb] = d.get(tb, 0) + f
+                w = sorted(d.items(), key=lambda q: -q[1])[:4]; tt = sum(f for _, f in w); w = [(b, f / tt) for b, f in w]; nx += 1
         W3.append(w)
     W = W3; log('weights: two legs on one point', nx)
+    if TM is not None:
+        for i in np.nonzero(TM)[0]:
+            d = [(b, f) for b, f in W[i] if b in (0, 1)]; t = sum(f for _, f in d); W[i] = [(b, f / t) for b, f in d] if t > 0 else [(1, 1.0)]
+    if J.get('WB'):
+        Wd2 = wing_fix([dict(w) for w in W], P, J, H, DS, sg, NB); W = []
+        for w in Wd2: top = sorted(w.items(), key=lambda q: -q[1])[:4]; tt = sum(f for _, f in top); W.append([(b, f / tt) for b, f in top if f / tt > .003])
     SD = [side(w) for w in W]; n0 = len(T)
     keep = [t for t in T.tolist() if not APART({SD[i] for i in t})]
     par = list(range(n))
@@ -376,6 +469,39 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
     log('cut', n0 - n1, 'of', n0, 'crumbs', n1 - len(keep), 'biggest pieces', sorted(cnt.values())[-4:])
     if RC.get('capCuts', True): keep = cap_holes(keep, P, SD)
     return W, keep
+
+
+def wing_fix(Wd, P, J, H, DS, sg, NB):
+    """a wing's points keep only that wing's two bones, coming in over wingBlend x H of the surface from where the sheet meets the body
+    (the chest's share fading as they go: a seam from all body to all wing tore when the wing folded); points off the wings take none"""
+    import heapq
+    col_ = {b: k for k, (b, _, _) in enumerate(sg)}; cx = J['cx']; BL = float(RC.get('wingBlend', .1)) * H
+    g = np.full(len(P), np.inf); hq = []
+    for i in np.nonzero(~XM)[0]:
+        if any(XM[j] for j in NB[i]): g[i] = 0; hq.append((0.0, int(i)))
+    heapq.heapify(hq)
+    while hq:
+        d, i = heapq.heappop(hq)
+        if d > g[i] or d > BL: continue
+        for j in NB[i]:
+            if not XM[j]: continue
+            nd = d + float(np.linalg.norm(P[i] - P[j]))
+            if nd < g[j]: g[j] = nd; heapq.heappush(hq, (nd, j))
+    nfix = 0
+    for i in range(len(P)):
+        w = Wd[i]
+        if XM[i]:
+            s_ = 0 if P[i, 0] < cx else 1; own = (24 + 2 * s_, 25 + 2 * s_)
+            d = {b: f for b, f in w.items() if b in own}
+            if not d: d = {own[0] if DS[i, col_[own[0]]] < DS[i, col_[own[1]]] else own[1]: 1.0}
+            t = min(1.0, g[i] / BL) if np.isfinite(g[i]) else 1.0; t = t * t * (3 - 2 * t); tot = sum(d.values())
+            d = {b: f / tot * t for b, f in d.items()}
+            if t < 1: d[1] = d.get(1, 0) + 1 - t
+            Wd[i] = d; nfix += 1
+        elif any(b in WINGB for b in w):
+            d = {b: f for b, f in w.items() if b not in WINGB}; Wd[i] = d or {1: 1.0}; nfix += 1
+    log('wing weights fixed on', nfix, 'points')
+    return Wd
 
 
 def cap_holes(keep, P, SD):
@@ -489,8 +615,8 @@ def paint_proj(a, smp, Pc, col, Jc, H, NB):
     return C, src
 
 
-RGN = ['head', 'neck', 'back', 'flank', 'belly', 'FL', 'FR', 'HL', 'HR', 'tail']
-GRP = {'head': 'head', 'neck': 'neck', 'back': 'torso', 'flank': 'torso', 'belly': 'torso', 'FL': 'legs', 'FR': 'legs', 'HL': 'legs', 'HR': 'legs', 'tail': 'tail'}
+RGN = ['head', 'neck', 'back', 'flank', 'belly', 'FL', 'FR', 'HL', 'HR', 'tail', 'wing']
+GRP = {'head': 'head', 'neck': 'neck', 'back': 'torso', 'flank': 'torso', 'belly': 'torso', 'FL': 'legs', 'FR': 'legs', 'HL': 'legs', 'HR': 'legs', 'tail': 'tail', 'wing': 'wing'}
 
 
 def regions(W, NRM):
@@ -501,6 +627,7 @@ def regions(W, NRM):
         if b == 3: lab[i] = 0
         elif b == 2: lab[i] = 1
         elif 4 <= b < 20: lab[i] = 5 + (b - 4) // 4
+        elif b >= 24: lab[i] = 10
         elif b >= 20: lab[i] = 9
         else: lab[i] = 2 if NRM[i, 2] > .5 else 4 if NRM[i, 2] < -.4 else 3
     return lab
@@ -643,18 +770,25 @@ def main_q():
     c, R = turn_frame(P0); Pc = (P0 - c) @ R.T
     for i, v in enumerate(me.vertices): v.co = V(Pc[i])
     me.update()
-    paths, H, zmin = find_legs(Pc, T) if RC.get('legLoops') else find_legs_v(Pc, T)
-    J = {'cx': float(np.median(Pc[Pc[:, 2] > zmin + .4 * H, 0]))}
-    for k in LEGS: leg_joints(Pc, k, paths[k], H, zmin, J)
-    find_spine(Pc, J, H, zmin)
+    global XM; WB = None
+    if QWING:
+        z0_ = Pc[:, 2].min(); H0_ = Pc[:, 2].max() - z0_; XM, wside = wing_mask_q(me, Pc, NB, H0_, z0_)
+    Pb = Pc[~XM] if XM is not None else Pc
+    paths, H, zmin = find_legs(Pc, T) if RC.get('legLoops') else find_legs_v(Pb, T)
+    J = {'cx': float(np.median(Pb[Pb[:, 2] > zmin + .4 * H, 0]))}
+    if QWING or RC.get('cxLegs'): J['cx'] = float(np.mean([paths[k][min(len(paths[k]) - 1, 3)][1].cx for k in LEGS])); log('cx from the paws', round(J['cx'], 4))   # (RS-964: a mane and a wing guessed shorter on the far side skew the median)
+    for k in LEGS: leg_joints(Pb, k, paths[k], H, zmin, J)
+    find_spine(Pb, J, H, zmin)
+    if XM is not None: WB = wing_bones_q(Pc, XM, np.sign(Pc[:, 0] - J['cx']), H, J['cx'])
     for k, v in OV.items():   # (overrides: a joint as [x, y, z], or {x: .., y: .., z: ..} changing only those)
         if isinstance(v, dict): J[k] = np.array([v.get(a, J[k][i]) for i, a in enumerate('xyz')])
         else: J[k] = np.array(v, float)
-    for k in sorted(J): log('  J', k, np.round(J[k], 4).tolist() if not isinstance(J[k], float) else round(J[k], 4))
+    for k in sorted(J): log('  J', k, np.round(J[k], 4).tolist() if not isinstance(J[k], (float, dict)) else J[k] if isinstance(J[k], float) else '')
     route = RC.get('paint', 'proj')
     if route == 'proj' and QS is not None: out, src = paint_proj(a, smp, Pc, col, J, H, NB)
     else: out = paint_q(proj, a, Pc, col, J, H, NB); src = (a <= .5).astype(int)
     TA = find_tail_q(me, Pc, J, H, NB)
+    if WB: J['WB'] = WB
     W, keep = weigh_q(mo, me, Pc, T, J, H, TA, NB)
     me.update(); NRM = np.array([v.normal[:] for v in me.vertices]); lab = regions(W, NRM)
     if QS is not None:
@@ -685,6 +819,9 @@ def main_q():
     rig = {'beast': 1, 'H': round(hi[1] - lo[1], 4), 'L': round(hi[2] - lo[2], 4), 'mid': G(J['mid']), 'neck': G(J['neck']), 'head': G(J['head']), 'nose': G(J['nose']),
            'legs': [[G(J[k + '.' + j]) for j in ('sh', 'el', 'wr', 'ft', 'to')] for k in LEGS]}
     if TA: rig['tail'] = [G(p) for p in TA['pts']]
+    if J.get('WB'): rig['wings'] = [[G(p) for p in J['WB'][s_]] for s_ in (-1, 1)]   # (RS-964: [left, right], each root, wrist, tip)
+    if J.get('WB') and RC.get('wingFold'): rig['wingFold'] = RC['wingFold']   # (the rest fold, mobkBeastWings' F)
+    if XM is not None: rig['Hb'] = round(max(p[1] for p, o in zip(Pp, used) if not XM[o]) - lo[1], 4)   # (RS-964: the height without the wings - what the kit is sized by, as the old figures' heights leave theirs out)
     if SK is not None: rig['skull'] = G(SK)
     if EYES: rig['eyes'] = [G(e) for e in EYES]
     vd = R @ np.array([0, -1.0, 0]); rig['view'] = [round(float(vd[0]), 4), round(float(vd[2]), 4), round(float(-vd[1]), 4)]   # (where the picture's camera stood, as a direction from the beast in the game's frame)
@@ -695,7 +832,7 @@ def main_q():
         rig['cref'] = {g: [round(sum(w * c[k] for w, c in v) / sum(w for w, _ in v) / 255, 3) for k in range(3)] for g, v in gs.items()}
         rig['chue'] = [round(x, 4) for x in chue[:2]]
     log('rig', json.dumps(rig)); log('verts', len(Pp), 'tris', len(Tu))
-    joints = {k: G(v) for k, v in J.items() if not isinstance(v, float)}
+    joints = {k: G(v) for k, v in J.items() if not isinstance(v, (float, dict))}
     json.dump({'skin': skin, 'rig': rig, 'joints': joints}, open(os.path.join(OUT, NAME + '.json'), 'w'), separators=(',', ':'))
     if SHOTS: shots_q(me, Pc, Q, W, out, kc, J, H, TA)
     log('DONE')
@@ -720,7 +857,7 @@ def shots_q(me, P, Q, W, col, KC, J, H, TA):
     an = nt.nodes.new('ShaderNodeAttribute'); nt.links.new(an.outputs['Color'], bs.inputs['Base Color']); rest.data.materials.append(mat)
     jm = bpy.data.materials.new('j'); jm.use_nodes = True; jb = jm.node_tree.nodes['Principled BSDF']; jb.inputs['Base Color'].default_value = (1, 0, 0, 1); jb.inputs['Emission Color'].default_value = (1, 0, 0, 1); jb.inputs['Emission Strength'].default_value = 3
     balls = []
-    pts = [v for k, v in J.items() if not isinstance(v, float)] + (list(TA['pts']) if TA else [])
+    pts = [v for k, v in J.items() if not isinstance(v, (float, dict))] + (list(TA['pts']) if TA else []) + ([p for s_ in (-1, 1) for p in J['WB'][s_]] if J.get('WB') else [])
     for p in pts:
         bpy.ops.mesh.primitive_uv_sphere_add(radius=.012 * H, location=tuple(p)); b = bpy.context.active_object; b.data.materials.append(jm); balls.append(b)
     sc.render.engine = 'BLENDER_EEVEE'; sc.render.resolution_x = 560; sc.render.resolution_y = 420

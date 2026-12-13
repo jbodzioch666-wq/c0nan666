@@ -1100,5 +1100,182 @@
       "faces": 30000
     },
     "over": {}
+  },
+  "b_jackal": {
+    "kit": "jackal",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a golden jackal, a real wild jackal, a slim lean small wild dog with long thin legs, a narrow pointed muzzle with a black nose, very large upright pointed ears, sandy golden-tan fur with a darker grizzled black and grey saddle on the back, a pale cream throat and belly, amber eyes, a bushy tail with a dark tip",
+    "view": "p",
+    "seed": null,
+    "img": "jackal_p767139558260.png",
+    "glb": "jackal_p767139558260.glb",
+    "rig": {
+      "faces": 30000,
+      "cutTail": true,
+      "tailMax": 0.55
+    },
+    "over": {}
+  },
+  "b_hyena": {
+    "kit": "hyena",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a spotted hyena, a real wild spotted hyena, a heavy sloping back high at the shoulders and low at the hips, a thick neck with a short dark bristly mane, a broad blunt black muzzle, round ears, coarse sandy yellow-grey fur covered in dark brown spots, dark legs, a short bushy dark tail",
+    "view": "p",
+    "seed": null,
+    "img": "hyena_p768243676302.png",
+    "glb": "hyena_p768243676302.glb",
+    "rig": {
+      "faces": 38000,
+      "evenEdge": 0.009,
+      "evenPre": 0.4,
+      "flowReach": 0,
+      "faceMin": 0.05,
+      "faceRamp": 0.2,
+      "detail": 0.2
+    },
+    "over": {}
+  },
+  "b_owlbear": {
+    "kit": "owlbear",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, an owlbear, a huge realistic fantasy beast with the massive heavy body and thick legs of a grizzly bear covered in shaggy brown fur, and the head of a great horned owl held up high on a thick neck, a round feathered owl face with a pale facial disc, a large hooked dark grey beak, big round orange owl eyes, two feathered ear tufts, tawny and dark brown barred feathers on the head and neck blending into the fur at the shoulders, long dark claws, no tail at all, a rounded bear rump",
+    "view": "p",
+    "seed": null,
+    "img": "owlbear_p931000046102.png",
+    "glb": "owlbear_p931000046102.glb",
+    "rig": {
+      "faces": 30000,
+      "tailMax": 0.2,
+      "cutTail": true,
+      "noLevel": true,
+      "paint": "own"
+    },
+    "over": {}
+  },
+  "b_manticore": {
+    "kit": "manticore",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a manticore, a realistic fantasy beast, the powerful body of a male lion with short tawny fur and a thick dark brown mane, two large dark brown leathery bat wings raised high and spread upward above its back clear of the body, a long lion tail curving up behind and ending in a club of sharp bone spikes",
+    "view": "p",
+    "seed": null,
+    "img": "manticore_p818700231064.png",
+    "glb": "manticore_p818700231064.glb",
+    "rig": {
+      "faces": 30000,
+      "wings": true,
+      "wingMirror": "R",
+      "wingBlend": 0.25,
+      "wingFold": [
+        0.45,
+        0.5,
+        0.3,
+        0.35
+      ],
+      "smooth": 16,
+      "legR": 0.075
+    },
+    "over": {}
+  },
+  "b_displacer": {
+    "kit": "displacer",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a displacer beast, a realistic fantasy big cat like a sleek black panther with short glossy dark blue-black fur, a rounded cat head with small ears and glowing green eyes, two long thick black tentacles growing from the top of its shoulders and curving up and back above its back, each tentacle ending in a flat pad of spikes, a long thin tail",
+    "view": "p",
+    "seed": null,
+    "img": "displacer_p909425116646.png",
+    "glb": "displacer_p909425116646.glb",
+    "rig": {
+      "faces": 30000,
+      "tents": true,
+      "tailZ": -0.1,
+      "tailDrop": 0.6,
+      "cutTail": true
+    },
+    "over": {}
+  },
+  "b_elk": {
+    "kit": "elk",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a bull elk, a real large wild wapiti stag, a tall heavy deer with long slender legs and dark hooves, a light tan-brown body with a dark chocolate brown neck mane and legs, a pale cream rump patch, a long narrow head with a dark nose, huge wide branching antlers with many tines rising above the head, a tiny short tail",
+    "view": "p",
+    "seed": null,
+    "img": "elk_p651149029573.png",
+    "glb": "elk_p651149029573.glb",
+    "rig": {
+      "faces": 30000,
+      "tailMax": 0.12,
+      "smooth": 64,
+      "headCap": 0.2,
+      "legR": 0.075
+    },
+    "over": {}
+  },
+  "b_mole": {
+    "kit": "mole",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a giant european mole, a real Talpa europaea mole the size of a bear, a long low cylindrical body like a fat sausage with no neck, short dense velvety charcoal black fur, a long narrow hairless pink pointed snout, no visible eyes and no visible ears, four very short stubby legs, huge broad flat pink spade-like front paws turned outward with long pale claws, small pink hind feet, a short thin pink tail, the body held low close to the ground",
+    "view": "p",
+    "seed": null,
+    "img": "mole.png",
+    "glb": "mole.glb",
+    "rig": {
+      "faces": 30000
+    },
+    "over": {}
+  },
+  "b_croc": {
+    "kit": "croc",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a crocodile, a real large saltwater crocodile, a long low armoured body with rough olive-green and dark grey scales and bony ridges along the back, a pale cream yellow belly, a long flat snout with the jaws closed and teeth showing along the edge, four short legs bent at the elbows and knees holding the body up off the ground in a high walk, a long thick tail with a double row of scutes",
+    "view": "p",
+    "seed": null,
+    "img": "croc.png",
+    "glb": "croc.glb",
+    "rig": {
+      "faces": 30000
+    },
+    "over": {}
+  },
+  "d_drake": {
+    "kit": "drake",
+    "body": "dragon",
+    "desc": "photorealistic, a real living dragon, realistic reptile scales, a classic western dragon, a powerful long body standing on four strong clawed legs, a long curved neck and a long thick tail ending in a spade, deep crimson red scales with a pale tan ridged belly, two huge leathery bat wings raised high and spread up and back above its back clear of the body, a long horned reptile head with the jaws closed, two curved horns sweeping back, a row of spines along the back",
+    "view": "p",
+    "seed": null,
+    "img": "drake_p74860110749.png",
+    "glb": "drake_p74860110749.glb",
+    "rig": {
+      "faces": 36000,
+      "wings": true,
+      "yaw": -62,
+      "tailZ": -0.1,
+      "noLevel": true,
+      "cutTail": true,
+      "tailScan": true,
+      "wingBlend": 0.2,
+      "wingFold": [
+        -0.3,
+        0.5,
+        0.1,
+        0.3
+      ],
+      "tailTop": 0.0
+    },
+    "over": {}
+  },
+  "d_wyvern": {
+    "kit": "wyvern",
+    "body": "dragon",
+    "desc": "photorealistic, a real living dragon, realistic reptile scales, a wyvern, a dragon with only two legs and no front legs and no arms, standing on its two strong clawed hind legs with its body leaning forward, its huge leathery bat wings are its only forelimbs, the wings raised high and spread up above its back, a long curved neck, a long tail ending in a barbed stinger, mossy dark green scales with a pale yellow belly, a long horned reptile head with the jaws closed",
+    "view": "p",
+    "seed": null,
+    "img": "wyvern.png",
+    "glb": "wyvern.glb",
+    "rig": {
+      "faces": 34000,
+      "wings": true,
+      "legs": 2
+    },
+    "over": {}
   }
 }
