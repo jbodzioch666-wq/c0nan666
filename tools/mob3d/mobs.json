@@ -1138,17 +1138,21 @@
   "b_owlbear": {
     "kit": "owlbear",
     "body": "beast",
-    "desc": "photorealistic, a real animal, an owlbear, a huge realistic fantasy beast with the massive heavy body and thick legs of a grizzly bear covered in shaggy brown fur, and the head of a great horned owl held up high on a thick neck, a round feathered owl face with a pale facial disc, a large hooked dark grey beak, big round orange owl eyes, two feathered ear tufts, tawny and dark brown barred feathers on the head and neck blending into the fur at the shoulders, long dark claws, no tail at all, a rounded bear rump",
+    "desc": "photorealistic, a real animal, an owlbear, a huge realistic fantasy beast with the massive heavy body and thick legs of a grizzly bear covered in shaggy dark brown fur, and the large round head of a great horned owl, a big flat round owl facial disc of pale grey-white feathers rimmed with a dark ring, two huge round forward-facing orange owl eyes, a large hooked black raptor beak, two tall feathered ear tufts, the whole head and neck covered in barred tawny owl feathers instead of fur, a feathered ruff where the feathers meet the fur, long dark claws, no tail, a rounded bear rump",
     "view": "p",
     "seed": null,
-    "img": "owlbear_p931000046102.png",
-    "glb": "owlbear_p931000046102.glb",
+    "img": "owlbear_p446600807315.png",
+    "glb": "owlbear_p446600807315.glb",
     "rig": {
       "faces": 30000,
-      "tailMax": 0.2,
-      "cutTail": true,
-      "noLevel": true,
-      "paint": "own"
+      "tailMax": 0.12,
+      "tailMin": 0.04,
+      "tailClear": 0.03,
+      "cutTail": false,
+      "paint": "own",
+      "smooth": 16,
+      "legR": 0.075,
+      "denseHead": 8
     },
     "over": {}
   },
@@ -1213,13 +1217,18 @@
   "b_mole": {
     "kit": "mole",
     "body": "beast",
-    "desc": "photorealistic, a real animal, real fur texture, a giant european mole, a real Talpa europaea mole the size of a bear, a long low cylindrical body like a fat sausage with no neck, short dense velvety charcoal black fur, a long narrow hairless pink pointed snout, no visible eyes and no visible ears, four very short stubby legs, huge broad flat pink spade-like front paws turned outward with long pale claws, small pink hind feet, a short thin pink tail, the body held low close to the ground",
+    "desc": "photorealistic, a real animal, real fur texture, a giant eastern mole, a real Scalopus mole enlarged to the size of a bear, a long low fat cylindrical body like a sausage lying low with the belly close to the ground, the head joining the body with no neck, short dense shiny velvet charcoal-grey fur, a long pointed naked pink snout, no ears at all, no visible eyes, the fur covering the eyes, two enormous broad flat pink paddle-like front paws sticking out sideways from the shoulders with the palms turned outward and five long thick pale digging claws, the front paws resting flat on the ground beside the head, short pink hind feet, a short thin naked pink tail",
     "view": "p",
     "seed": null,
-    "img": "mole.png",
-    "glb": "mole.glb",
+    "img": "mole_base232797233659.png",
+    "glb": "mole_base232797233659.glb",
     "rig": {
-      "faces": 30000
+      "faces": 30000,
+      "noLevel": 1,
+      "tailMax": 0.1,
+      "tailMin": 0.04,
+      "tailClear": 0.03,
+      "smooth": 12
     },
     "over": {}
   },
@@ -1373,6 +1382,102 @@
     "w": 1536,
     "h": 1024,
     "rig": {},
+    "over": {}
+  },
+  "treant": {
+    "kit": "treant",
+    "desc": "photorealistic, real weathered oak bark texture with deep furrows, green moss and grey lichen, a treant, an Ent, a huge ancient walking oak tree shaped like a tall gaunt man, more tree than man: a long tall trunk body of gnarled dark brown bark with no muscles, long thin branch arms ending in long knotted twig fingers, two long trunk legs ending in splayed root feet, no neck, the head part of the top of the trunk, an old stern face grown into the bark with deep-set eyes under a heavy knotted brow and a long nose like a burl, a beard of hanging grey-green moss, a big spreading crown of short gnarled oak branches with clumps of green oak leaves growing straight up out of the top of the head",
+    "seed": null,
+    "img": "treant_treant68878001160.png",
+    "glb": "treant_treant68878001160.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 10,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0
+    },
+    "over": {}
+  },
+  "br_owl": {
+    "kit": "owl",
+    "body": "bird",
+    "desc": "photorealistic, a real animal, a great horned owl, a huge real owl, a round flat facial disc of buff feathers rimmed in black, big round yellow-orange eyes, a short hooked black beak, two feathered ear tufts, mottled tawny brown and grey-brown barred feathers, a pale barred breast, broad rounded wings barred with dark brown bands",
+    "view": "bfa",
+    "seed": null,
+    "img": "owl_bfa823341295682.png",
+    "glb": "owl_bfa823341295682.glb",
+    "rig": {
+      "faces": 30000,
+      "spanAxis": [
+        1,
+        0,
+        0
+      ],
+      "legs": 1
+    },
+    "over": {}
+  },
+  "br_hawk": {
+    "kit": "hawk",
+    "body": "bird",
+    "desc": "photorealistic, a real animal, a red-tailed hawk, a real large hawk, dark brown back and wings, a pale cream breast with a band of brown streaks across the belly, a rusty red tail, a hooked yellow and black beak, a dark brown head, yellow legs, long broad wings with barred dark flight feathers",
+    "view": "bt",
+    "seed": null,
+    "img": "hawk_bt588896729053.png",
+    "glb": "hawk_bt588896729053.glb",
+    "rig": {
+      "faces": 30000,
+      "spanAxis": [
+        1,
+        0,
+        0
+      ],
+      "legs": 1,
+      "wingIn": 0.5,
+      "wingOut": 1.7,
+      "wristBlend": 0.08
+    },
+    "over": {}
+  },
+  "br_vulture": {
+    "kit": "vulture",
+    "body": "bird",
+    "desc": "photorealistic, a real animal, a griffon vulture, a huge real vulture, a bare pale grey head and long bare neck, a ruff of pale fluffy feathers round the base of the neck, a heavy hooked pale beak, dark brown body and wing coverts, very long broad wings with black fingered flight feathers, a short dark tail",
+    "view": "bt",
+    "seed": null,
+    "img": "vulture_bt532847625062.png",
+    "glb": "vulture_bt532847625062.glb",
+    "rig": {
+      "faces": 30000,
+      "spanAxis": [
+        1,
+        0,
+        0
+      ],
+      "legs": 1
+    },
+    "over": {}
+  },
+  "a_spider": {
+    "kit": "spider",
+    "body": "spider",
+    "desc": "photorealistic, a real animal, a giant wolf spider, a huge real spider, a hairy dark brown and black body, a round abdomen with a pattern of dark red chevrons, a cephalothorax with a cluster of glossy black eyes, two thick fangs, eight long thick hairy banded legs",
+    "view": "hs",
+    "seed": null,
+    "img": "spider_hs389710300058.png",
+    "glb": "spider_hs389710300058.glb",
+    "rig": {
+      "faces": 40000,
+      "thickF": 0.65,
+      "grow": 1,
+      "legReach": 1.5,
+      "open": 2
+    },
     "over": {}
   }
 }

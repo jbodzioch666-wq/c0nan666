@@ -734,11 +734,14 @@ def straighten_head(P, W, J, H):
 def project_q(me, P0, col):
     """rig.py's project in the camera frame (the mesh not yet turned): the picture's colours where it sees the beast, and how squarely (QA)"""
     n = len(P0)
-    if RC.get('paint', 'proj') == 'own' or not os.path.exists(os.path.join(HERE, 'img', CFG.get('img', NAME + '.png'))): log('paint: own'); return col.copy(), np.zeros(n)
+    own = RC.get('paint', 'proj') == 'own'
+    if (own and not (RC.get('headProj') or RC.get('faceTex'))) or not os.path.exists(os.path.join(HERE, 'img', CFG.get('img', NAME + '.png'))): log('paint: own'); return col.copy(), np.zeros(n)
     zt = P0[:, 2].max() + 1; Jp = {'neck': V((0, 0, zt)), 'crown': V((0, 0, zt + .1)), 'pelvis': V((0, 0, 0))}
     RC.setdefault('face', False); RC.setdefault('symBack', False); RC.setdefault('headFit', False); RC.setdefault('faceFit', False); RC['backMirror'] = 0
     global QA, QS; QA = None; QS = None
-    out = project(me, P0, col, Jp); return out, (QA if QA is not None else np.zeros(n))
+    out = project(me, P0, col, Jp)
+    if own: log('paint: own (the picture projected for the head only)'); return col.copy(), (QA if QA is not None else np.zeros(n))   # (RS-967 headProj, faceTex)
+    return out, (QA if QA is not None else np.zeros(n))
 
 
 def paint_q(out, a, Pc, col, Jc, H, NB):
@@ -953,6 +956,44 @@ def skin_class(P, col, J, H):
     return k
 
 
+def ss(e0, e1, x):
+    q = np.clip((x - e0) / (e1 - e0), 0, 1); return q * q * (3 - 2 * q)
+
+
+def save_png(A, fp):   # (Blender's Python has no PIL: through a Blender image, rows bottom up)
+    hh, ww = A.shape[:2]; im = bpy.data.images.new('qtex', ww, hh, alpha=False); im.colorspace_settings.name = 'sRGB'
+    rgba = np.concatenate([A[::-1].astype(np.float32) / 255, np.ones((hh, ww, 1), np.float32)], 2)
+    im.pixels.foreach_set(rgba.ravel()); im.filepath_raw = fp; im.file_format = 'PNG'; im.save()
+
+
+def face_tex_q(Q, W, J, H, a, NB):
+    """RS-967 a beast's face texture (rig.faceTex): the picture where it saw the head squarely (texA), the head's weight fading it out
+    down the neck; the far side of the head takes the picture's place of the seen point at its mirror across the head's middle (the
+    levelled head's plane, x = the nose's), so a profile picture gives both eyes, the disc and the beak crisp. The crop is the square
+    round every place used."""
+    from mathutils.kdtree import KDTree
+    hw = np.array([sum(wt for b, wt in w if b in HEADS) for w in W]); hw = gsmooth(hw[:, None], NB, 2)[:, 0]
+    t0, t1 = RC.get('texA', [.45, .8]); wt = ss(t0, t1, a) * ss(.25, .6, hw); wt = gsmooth(wt[:, None], NB, 2)[:, 0]; wt[a < .2] = 0; wt[hw < .1] = 0
+    seen = np.nonzero(wt > .5)[0]
+    if len(seen) < 30: log('face tex: too little of the head seen', len(seen)); return None
+    fu_, fv_, w_ = QU.copy(), QV.copy(), wt.copy(); xm = float(J['nose'][0]); MR = float(RC.get('faceMirrorR', .04)) * H
+    kd = KDTree(len(seen))
+    for k, i in enumerate(seen): kd.insert(V(Q[i]), k)
+    kd.balance(); nm = 0
+    for i in np.nonzero((hw > .1) & (wt < .5))[0]:
+        m_ = Q[i].copy(); m_[0] = 2 * xm - m_[0]; co, k, d = kd.find(V(m_))
+        if k is not None and d < MR:
+            j = seen[k]; ww = wt[j] * ss(.25, .6, hw[i]) * (1 - d / MR)
+            if ww > w_[i]: fu_[i], fv_[i], w_[i] = QU[j], QV[j], ww; nm += 1
+    sel = w_ > .02; h, w = QPX.shape[:2]
+    u0, u1 = np.percentile(fu_[sel], [0, 100]); v0, v1 = np.percentile(fv_[sel], [0, 100]); Sx = int(round(max(u1 - u0, v1 - v0) * 1.04 + 4))
+    x0, y0 = int(round((u0 + u1) / 2 - Sx / 2)), int(round((v0 + v1) / 2 - Sx / 2)); crop = np.ones((Sx, Sx, 3), np.float32)
+    xa, ya, xb, yb = max(0, x0), max(0, y0), min(w, x0 + Sx), min(h, y0 + Sx); crop[ya - y0:yb - y0, xa - x0:xb - x0] = QPX[ya:yb, xa:xb]
+    fu = np.clip((fu_ - x0 + .5) / Sx, 0, 1); fv = np.clip(1 - (fv_ - y0 + .5) / Sx, 0, 1); fu[~sel] = 0; fv[~sel] = 0
+    log('face tex: crop', Sx, 'px at', (x0, y0), 'seen', len(seen), 'mirrored', nm, 'textured', int(sel.sum()))
+    return dict(crop=crop, fu=fu, fv=fv, w=w_)
+
+
 def main_q():
     global QA
     mo, me, P0, T, col = load()
@@ -986,7 +1027,7 @@ def main_q():
             if k in OV: J[k] = np.array(OV[k], float)
     route = RC.get('paint', 'proj')
     if route == 'proj' and QS is not None: out, src = paint_proj(a, smp, Pc, col, J, H, NB)
-    else: out = paint_q(proj, a, Pc, col, J, H, NB); src = (a <= .5).astype(int)
+    else: out = paint_q(proj, a if route != 'own' else np.zeros(len(a)), Pc, col, J, H, NB); src = (a <= .5).astype(int)
     TA = find_tail_q(me, Pc, J, H, NB)
     if WB: J['WB'] = WB
     W, keep = weigh_q(mo, me, Pc, T, J, H, TA, NB)
@@ -998,12 +1039,22 @@ def main_q():
             if RC.get('colourFix', True): out = colour_fix(out, lab, smp, a, src, NB)
         crow, chue = colour_stats(out, lab, smp, a, 'final')
     else: crow, chue = {}, (0, 0, 0, 0)
+    if RC.get('headProj') and QS is not None:   # (RS-967: the head from the picture - projection, mirror and fill - over a body that keeps its own paint; blended by the head's weight)
+        hp_, hs_ = paint_proj(a, smp, Pc, col, J, H, NB)
+        hw = np.array([sum(wt for b, wt in w if b in HEADS) for w in W]); hw = np.clip(gsmooth(hw[:, None], NB, 3)[:, 0] * float(RC.get('headProjK', 1.3)), 0, 1)
+        out = out * (1 - hw[:, None]) + hp_ * hw[:, None]; log('head paint: the picture over', int((hw > .5).sum()), 'points')
+        colour_stats(out, lab, smp, a, 'head painted')
     if RC.get('levelHead', True): Q, J, SK, EYES = level_head(Pc, W, J, H, out, a)
     else: (Q, J), SK, EYES = straighten_head(Pc, W, J, H), None, None
     if DCH and float(RC.get('neckStretch', 1)) != 1: Q, SK, EYES = neck_stretch(Q, W, J, H, SK, EYES)
     K = 1.0 / H; GZ = zmin; cx = J['cx']; y0 = J['mid'][1]
     G = lambda p: [round(float((p[0] - cx) * K), 4), round(float((p[2] - GZ) * K), 4), round(float(-(p[1] - y0) * K), 4)]
     kc = drake_class(Q, out, W, J, H) if DCH else skin_class(Pc, out, J, H)   # (a dragon's by its turned and stretched points: its joints are those)
+    FTq = face_tex_q(Q, W, J, H, a, NB) if (RC.get('faceTex') and QU is not None) else None
+    try:   # (RS-967: where the head is, in the loaded mesh's own frame, for denseHead on the next rig)
+        hw_ = np.array([sum(wt for b, wt in w if b in HEADS) for w in W]); hm = hw_ > .5
+        if hm.sum() > 20: hc_ = P0[hm].mean(0); hr_ = float(np.percentile(np.linalg.norm(P0[hm] - hc_, axis=1), 97)) * 1.15; json.dump({'c': [round(float(x), 5) for x in hc_], 'r': round(hr_, 5)}, open(os.path.join(OUT, NAME + '_head.json'), 'w')); log('head sphere', np.round(hc_, 4).tolist(), round(hr_, 4))
+    except Exception as ex: log('head sphere', ex)
     used = sorted({i for t in keep for i in t}); remap = {o: k for k, o in enumerate(used)}
     Pp = [G(Q[i]) for i in used]; Wu = [W[i] for i in used]; Cu = [out[i] for i in used]; Ku = [int(kc[i]) for i in used]; Tu = [tuple(remap[i] for i in t) for t in keep]
     lo = [min(p[k] for p in Pp) for k in range(3)]; hi = [max(p[k] for p in Pp) for k in range(3)]
@@ -1017,6 +1068,10 @@ def main_q():
                 p=e_(b''.join(struct.pack('<3H', *[int(round((p[k] - lo[k]) / (hi[k] - lo[k] or 1) * 65535)) for k in range(3)]) for p in Pp)),
                 c=e_(bytes(max(0, min(255, int(round(x * 255)))) for c in Cu for x in c)), i=e_(b''.join(struct.pack('<3H', *t) for t in Tu)),
                 j=e_(jb), w=e_(bytes(wb)), k=e_(bytes(Ku)), ref=[[round(float(x), 4) for x in np.mean([c for c, k in zip(Cu, Ku) if k == 1] or [[.5, .5, .5]], 0)]], bones=QB)
+    if FTq is not None:   # (RS-967: the head's picture texture, as the people's face texture: coordinates, weights and the crop)
+        q16 = lambda x: int(round(float(np.clip(x, 0, 1)) * 65535))
+        skin['fu'] = e_(b''.join(struct.pack('<2H', q16(FTq['fu'][i]), q16(FTq['fv'][i])) for i in used)); skin['fw'] = e_(bytes(int(round(float(np.clip(FTq['w'][i], 0, 1)) * 255)) for i in used))
+        save_png(np.clip(FTq['crop'] * 255, 0, 255).astype(np.uint8), os.path.join(OUT, NAME + '_facetex.png'))
     rig = {'beast': 1, 'H': round(hi[1] - lo[1], 4), 'L': round(hi[2] - lo[2], 4), 'mid': G(J['mid']), 'neck': G(J['neck']), 'head': G(J['head']), 'nose': G(J['nose']),
            'legs': [[G(J[k + '.' + j]) for j in ('sh', 'el', 'wr', 'ft', 'to')] for k in LEGS]}
     if TA: rig['tail'] = [G(p) for p in TA['pts']]
@@ -1033,6 +1088,7 @@ def main_q():
             if r_.get('pic'): gs.setdefault(GRP[nm], []).append((r_['seen'], r_['pic']))
         rig['cref'] = {g: [round(sum(w * c[k] for w, c in v) / sum(w for w, _ in v) / 255, 3) for k in range(3)] for g, v in gs.items()}
         rig['chue'] = [round(x, 4) for x in chue[:2]]
+    if FTq is not None: rig['fk'] = CFG.get('kit', NAME)
     log('rig', json.dumps(rig)); log('verts', len(Pp), 'tris', len(Tu))
     joints = {k: G(v) for k, v in J.items() if not isinstance(v, (float, dict, list, tuple))}
     json.dump({'skin': skin, 'rig': rig, 'joints': joints}, open(os.path.join(OUT, NAME + '.json'), 'w'), separators=(',', ':'))
@@ -1079,11 +1135,12 @@ def shots_q(me, P, Q, W, col, KC, J, H, TA):
 
 
 QS = None
+QU = QV = QPX = None   # (RS-967: each point's place on the picture, and the picture, for the head's texture)
 QA = None   # (project's own visibility weights, a, tell the picture's side from the far one: kept in QA)
 _psrc = _src[_src.index('def project('):_src.index('def find_joints(')]
 _old = "    out = a[:, None] * smp + (1 - a[:, None]) * back\n"
 assert _psrc.count(_old) == 1
-exec(compile(_psrc.replace(_old, "    global QA, QS; QA = a.copy(); QS = smp.copy()\n" + _old), os.path.join(HERE_, 'rig.py'), 'exec'), globals())
+exec(compile(_psrc.replace(_old, "    global QA, QS, QU, QV, QPX; QA = a.copy(); QS = smp.copy(); QU = U.copy(); QV = Vv.copy(); QPX = px\n" + _old), os.path.join(HERE_, 'rig.py'), 'exec'), globals())
 
 try:
     main_q()

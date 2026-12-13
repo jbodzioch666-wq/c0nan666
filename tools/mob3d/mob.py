@@ -38,9 +38,18 @@ SERPENT_LINE = ('{desc}, the whole snake lying stretched out on the ground in an
                 'the head at one end held low and level and looking ahead along the body, the mouth closed, the long tail tapering to a thin pointed tip at the other end, {view}, '
                 'the whole snake from the nose to the tail tip in frame, photorealistic wildlife photograph, real detailed scales, neutral studio lighting, even soft light, '
                 'plain white background, no shadow, no ground, nothing else in the picture')   # (RS-966: the straight variant)
+BIRD = ('{desc}, the whole bird gliding in level flight with both wings spread fully open and straight out to the sides, the long flight feathers spread, both wing tips clearly in frame, '
+        'the tail fanned out behind, the legs and talons tucked up under the body, the head level and looking ahead along the body, the beak closed, {view}, '
+        'centred with the whole bird and both wing tips in frame, photorealistic wildlife photograph, real detailed feathers, neutral studio lighting, even soft light, '
+        'plain white background, no shadow, no ground, nothing else in the picture')   # (RS-967: birds, rigged by brig.py on the old bird figure's rig)
+SPIDER = ('{desc}, the whole spider standing on the ground with all eight long legs spread wide out to the sides, every leg clearly apart from the others, no leg crossing or touching another, '
+          'the body level, {view}, centred with the whole spider and every leg tip in frame, photorealistic macro photograph of a real spider, real glossy chitin, real hairs, '
+          'neutral studio lighting, even soft light, plain white background, no shadow, no ground, no web, nothing else in the picture')   # (RS-967: the giant spider trial)
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'top': 'seen from high above at a steep angle looking down on its back, the camera above the middle of the snake', 'hq': 'seen from a high three-quarter angle above and to one side, looking down on its back and one flank',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
+         'bf': 'seen from the front and a little above, the bird flying toward the camera at a slight three-quarter angle, the top of both spread wings visible', 'hs': 'seen from a high three-quarter angle above and in front, looking down on its back and every leg',
+         'bfa': 'seen from above and in front at a steep 45 degree angle, the bird flying toward the camera and below it, looking down on its head, its back and the top of both spread wings, its face visible', 'bt': 'seen from directly above, looking straight down on its back and the top of both spread wings, the head pointing to the top of the picture', 'bq': 'seen from above and behind at a steep three-quarter angle, looking down on its back and the top of both spread wings, the head pointing away to the top of the picture',
          'p': 'strict side profile view, the camera exactly level with the animal and square to its left side, the animal facing left, its head in strict profile looking straight ahead along its body, level, muzzle pointing left, only its left eye visible, both ears up, not turned toward the camera'}   # (RS-962: a head turned to the camera stays turned in the mesh)
 
 
@@ -89,8 +98,8 @@ def main(a):
         run([sys.executable, os.path.join(HERE, 'pack.py')] + rest); return
     name = rest[0]; M = mobs()[name]
     if step == 'gen':
-        beast = M.get('body') in ('beast', 'dragon', 'serpent'); view = opt(rest, '--view', M.get('view', 'q'))
-        prompt = (SERPENT_LINE if M.get('recipe') == 'line' else SERPENT if M.get('body') == 'serpent' else DRAGON2 if M.get('recipe') == 'dragon2' else DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
+        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider'); view = opt(rest, '--view', M.get('view', 'q'))
+        prompt = (BIRD if M.get('body') == 'bird' else SPIDER if M.get('body') == 'spider' else SERPENT_LINE if M.get('recipe') == 'line' else SERPENT if M.get('body') == 'serpent' else DRAGON2 if M.get('recipe') == 'dragon2' else DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
         cmd = [sys.executable, os.path.join(GEN, 'gen.py'), prompt, '--n', opt(rest, '--n', '4'), '--name', 'mob_' + name + ('_' + view if beast else ''), '--h', str(M.get('h', 1024)), '--w', str(M.get('w', 1024))]
         if opt(rest, '--seed'): cmd += ['--seed', opt(rest, '--seed')]
         run(cmd)
@@ -109,7 +118,7 @@ def main(a):
         shutil.copy(max(new, key=os.path.getmtime), dst); print('->', dst)
     elif step == 'rig':
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
-        script = 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
+        script = 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)
         with open(os.path.join(HERE, 'out', name + '_blender.txt'), 'w') as f:
             subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(HERE, script), '--', name], stdout=f, stderr=subprocess.STDOUT)

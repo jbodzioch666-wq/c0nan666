@@ -82,8 +82,8 @@ function mobkFaceSh(sh, F){   /* (the crop takes the place of the skin's tiled p
   sh.vertexShader = 'attribute vec2 faceUv;\nattribute float faceW;\nvarying vec2 vFaceUv;\nvarying float vFaceW;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vFaceUv = faceUv; vFaceW = faceW;');
   sh.fragmentShader = 'uniform sampler2D uFaceMap;\nuniform float uFaceOn;\nuniform float uFaceGain;\nvarying vec2 vFaceUv;\nvarying float vFaceW;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 1.0, clamp(vFaceW, 0.0, 1.0));').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, clamp(vFaceW, 0.0, 1.0)));').replace('#include <color_fragment>', '#include <color_fragment>\n  { vec3 fcT = texture2D(uFaceMap, vFaceUv).rgb; vec3 fcB = diffuse*uFaceGain;\n  diffuseColor.rgb = mix(diffuseColor.rgb, fcB*fcT, clamp(vFaceW*uFaceOn, 0.0, 1.0)); }');
 }
-function mobkFaceMat(mats, R){ if (!R || !R.fk || !mobkFace(R.fk)) return null; const k = 'mobkface|' + R.fk; if (mats[k]) return mats[k];
-  const c = m3dMat(mats, '#ffffff', 'skin', true).clone(); c.userData.face = R.fk; m3dRimify(c); return (mats[k] = c); }
+function mobkFaceMat(mats, R, kind){ if (!R || !R.fk || !mobkFace(R.fk)) return null; const k = 'mobkface|' + R.fk + (kind ? '|' + kind : ''); if (mats[k]) return mats[k];
+  const c = m3dMat(mats, '#ffffff', kind || 'skin', true).clone(); c.userData.face = R.fk; m3dRimify(c); return (mats[k] = c); }
 function mobKit(n){
   if (!n || typeof n!=='string') return null; if (MOBK[n]) return MOBK[n];
   if (!MOBK_RIGS[n]){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: asked for, and the figure is built without it for now) */
@@ -202,13 +202,39 @@ function mobkBeastGeo(n, o){
       for (let j=0;j<3;j++){ const own = l > 1e-4 ? c[i*3+j]/l*lq*f : 0, a = qb ? (qa[j]*f)*0.94 + own*0.06 : (qa[j]*f)*0.72 + own*0.28;   /* (a recoloured dragon keeps less of the red's hue: a white one came out pink) */ c[i*3+j] = Math.min(1.2, pb > 0 ? a + ((qb[j]*fb)*0.8 + (l > 1e-4 ? c[i*3+j]/l*lb*fb : 0)*0.2 - a)*pb : a); } } }
   g.setAttribute('color', new T.BufferAttribute(c, 3)); return (MOBK_BGEO[key] = g);
 }
+/* RS-967 a kit's own eyes (o.kitEye): on each side of the head its pale facial disc (E.disc, an owl's) and the iris-coloured points inside
+   it - the eye their middle, its size theirs, facing the way the disc faces; without a disc, the iris points alone. A side the picture
+   never saw (Pixal3D's guess: a few points facing wrong) takes the other's, mirrored across the head's middle. Once a kit; null if
+   neither side has one */
+function mobkEyeSpots(n, geo, E){ const R = MOBK_RIGS[n]; if (!R) return null; if (R._eyeSp !== undefined) return R._eyeSp;
+  const P = geo.attributes.position, C = geo.attributes.color, N = geo.attributes.normal, J = geo.attributes.skinIndex, W = geo.attributes.skinWeight; if (!P || !C || !N || !J) return (R._eyeSp = null);
+  const H = R.H || 1, hb = 3, at = i=>[P.getX(i), P.getY(i), P.getZ(i)], dd = (i, c)=>Math.hypot(P.getX(i) - c[0], P.getY(i) - c[1], P.getZ(i) - c[2]);
+  const med = (L, q)=>{ const v = L.map(i=>at(i)[q]).sort((x, y)=>x - y); return v[v.length >> 1]; }, mean = L=>[0, 1, 2].map(q=>L.reduce((s_, i)=>s_ + at(i)[q], 0)/L.length);
+  const core = (L, near)=>{ let c = [0, 1, 2].map(q=>med(L, q)); for (let it=0;it<2;it++){ const K = L.filter(i=>dd(i, c) < near*H); if (K.length < 3) break; L = K; c = mean(L); } return [L, c]; };
+  let mx = 0, nh = 0; for (let i=0;i<P.count;i++) if (J.getX(i)===hb && W.getX(i) > 0.5){ mx += P.getX(i); nh++; } if (!nh) return (R._eyeSp = null); mx /= nh;
+  const D = [[], []], O = [[], []], rg = E.ratio || 2.6;
+  for (let i=0;i<P.count;i++){ if (J.getX(i)!==hb || W.getX(i) < 0.5) continue; const r = C.getX(i), g = C.getY(i), b = C.getZ(i), sd = P.getX(i) < mx ? 0 : 1, mn = Math.min(r, g, b), mxc = Math.max(r, g, b);
+    if (E.disc && mn > (E.light || 0.45) && mxc - mn < (E.grey || 0.28)*mxc) D[sd].push(i); if (r > 0.12 && r > rg*g && b < 0.5*g + 0.02) O[sd].push(i); }
+  const out = [null, null], mn_ = E.min || 4;
+  for (let s=0;s<2;s++){ let c = null, L = null, nL = null;
+    if (E.disc && D[s].length >= mn_){ const [Ld, cd] = core(D[s], E.near || 0.1); nL = Ld; const Oi = O[s].filter(i=>dd(i, cd) < (E.eyeNear || 0.07)*H); if (Oi.length >= 3){ [L, c] = core(Oi, 0.03); } else c = cd; }
+    else if (!E.disc && O[s].length >= mn_){ [L, c] = core(O[s], E.near || 0.04); nL = L; }
+    if (!c) continue; const nn = [0, 0, 0]; for (const i of nL){ nn[0] += N.getX(i); nn[1] += N.getY(i); nn[2] += N.getZ(i); } nn[1] *= (E.tiltK == null ? 0.4 : E.tiltK); const nl = Math.hypot(...nn) || 1;
+    const ds = (L || []).map(i=>dd(i, c)).sort((x, y)=>x - y), r75 = ds.length ? ds[Math.floor(ds.length*0.75)]*(E.grow || 1.4) : (E.r || 0.02)*H;
+    out[s] = { p:c, r:Math.min((E.rMax || 0.04)*H, Math.max((E.rMin || 0.016)*H, r75)), n:nn.map(v=>v/nl), k:(L || nL).length, own:!!L }; }
+  if (!out[0] && !out[1]) return (R._eyeSp = null);
+  if (out[0] && out[1] && out[0].own && out[1].own && Math.abs(out[0].p[1] - out[1].p[1]) > (E.dy || 0.05)*H){   /* (two eyes at different heights: the weaker side looked again in the other's band, and else mirrored) */
+    const g_ = (E.disc ? D[0].length >= D[1].length : out[0].k >= out[1].k) ? 0 : 1, s = 1 - g_, G_ = out[g_], xm_ = Array.isArray(R.nose) ? R.nose[0] : mx, Ob = O[s].filter(i=>Math.abs(P.getY(i) - G_.p[1]) < (E.dyB || 0.03)*H && Math.abs(P.getZ(i) - G_.p[2]) < 0.1*H && Math.abs(P.getX(i) - xm_) < Math.abs(G_.p[0] - xm_)*(E.xK || 1.0));
+    if (Ob.length >= 3){ const [L, c] = core(Ob, 0.03), ds = L.map(i=>dd(i, c)).sort((x, y)=>x - y); out[s] = { p:[c[0], G_.p[1], c[2]], r:G_.r, n:[-G_.n[0], G_.n[1], G_.n[2]], k:L.length, own:true, band:true }; }   /* (level with the other) */ else out[s] = null; }
+  for (let s=0;s<2;s++) if (!out[s] || (!out[s].own && out[1 - s] && out[1 - s].own)){ const G_ = out[1 - s], xm = Array.isArray(R.nose) ? R.nose[0] : mx; out[s] = { p:[2*xm - G_.p[0], G_.p[1], G_.p[2]], r:G_.r, n:[-G_.n[0], G_.n[1], G_.n[2]], k:G_.k, mirrored:true }; }
+  return (R._eyeSp = out); }
 function m3dBeastKit(o, form){
   const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
   if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
   if (!R.beast || !Array.isArray(R.legs) || R.legs.length!==4) return null;
   const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobTint; delete o2.mobSkin;
   const dr = form==='dragon', old = dr ? m3dDragon(o2) : m3dBeast(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig) return null;
-  const geo = mobkBeastGeo(n, o); if (!geo) return null;
+  const geo = MOBK_PARTS[n] && MOBK_PARTS[n].skin && MOBK_PARTS[n].skin.fu ? mobkBirdGeo(n, o) : mobkBeastGeo(n, o); if (!geo) return null;   /* (RS-967: a beast with a face texture - its head from the picture, as the people's faces - takes its coordinates as a bird's) */
   let tgt = o.kitH || om.height; if (R.Hb && !o.kitH){ /* (RS-964: a winged kit stands as tall as the old figure's body, its wings left out of both: an old dragon's height is its body's or six tenths of its length, whichever is more) */
     const W = ((om.rig.wings || []).map(w=>w.w || w.g).filter(Boolean)).map(w=>[w, w.parent]); W.forEach(([w, p])=>p.remove(w)); old.updateMatrixWorld(true); const bx = new T.Box3(); old.traverse(q=>{ if (q.isMesh && !q.isSprite) bx.expandByObject(q, true); }); const bt = bx.max.y;   /* (its meshes only: an ancient's aura is a sprite as tall as it) */ W.forEach(([w, p])=>p.add(w)); if (bt > 0.05) tgt = bt; }
   const k = tgt/Math.max(0.05, R.Hb || R.H), V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -243,11 +269,20 @@ function m3dBeastKit(o, form){
   if (o.mobEyes && o.eyes && Array.isArray(R.eyes) && R.eyes.length===2){ /* (o.mobEyes: eyes that glow or burn red - the hellhound's, the rats' - as the old figure had: small lit beads where the kit's own eyes are, found by qrig.py on the picture's side and mirrored) */
     const ec = new T.Color('rgb(' + o.eyes + ')'), em = new T.MeshStandardMaterial({ color:ec, emissive:ec, emissiveIntensity:1.1, roughness:0.3 }), eg = new T.SphereGeometry(0.009*R.H*k, 12, 8); rig.eyes = [];
     for (const p of R.eyes){ const b = new T.Mesh(eg, em); b.position.copy(V3_(sub(p, R.head))); b.userData.part = 'eye'; head.add(b); rig.eyes.push(b); } mats.eye = em; }
+  const EY = o.kitEye ? mobkEyeSpots(n, geo, o.kitEye) : null;
+  if (EY){ /* (RS-967 o.kitEye: an eye as the picture's - a glossy iris with a black pupil and a dark rim - on each eye qrig.py found, where Pixal3D's own paint left a dull dot a few vertices wide: the owlbear's) */
+    const E = o.kitEye, key = 'kitEye|' + (E.iris || '#e08018'); let em = mats[key];
+    if (!em){ const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 8, 64, 64, 62); gr.addColorStop(0, '#000'); gr.addColorStop(0.34, '#000'); gr.addColorStop(0.37, E.iris || '#e08018'); gr.addColorStop(0.8, E.iris2 || '#c05a10'); gr.addColorStop(0.9, '#1a1008'); gr.addColorStop(1, '#0a0604'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(50, 46, 7, 0, Math.PI*2); g.fill(); const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
+      em = mats[key] = new T.MeshStandardMaterial({ map:tx, roughness:0.12, metalness:0, emissive:new T.Color('#ffffff'), emissiveMap:tx, emissiveIntensity:E.glow==null ? 0.25 : E.glow }); }
+    const eg = new T.CircleGeometry(1, 28); rig.kitEyes = [];
+    for (const S of EY){ const b = new T.Mesh(eg, em), d = new T.Vector3(...S.n); b.scale.setScalar(S.r*k); b.position.copy(V3_(sub(S.p, R.head))).addScaledVector(d, (E.out || 0.006)*R.H*k); b.lookAt(b.position.clone().add(d)); b.userData.part = 'eye'; head.add(b); rig.kitEyes.push(b); } }
   root.updateMatrixWorld(true); rig.y0 = body.position.y;
   const host = [body, chest, neck, head]; for (const L of rig.legs) host.push(L.up, L.knee, L.ank, L.paw); for (let i=0;i<4;i++) host.push((rig.tailJ[i] || rig.tailJ[rig.tailJ.length - 1]).j);
   if (rig.mkBW) for (const W of rig.mkBW) host.push(W.a, W.b);
   const bones = host.map(h=>{ const b = new T.Bone(); h.add(b); return b; }); root.updateMatrixWorld(true);
-  const mt = m3dMat(mats, '#ffffff', 'fur', true); mt.side = T.DoubleSide;   /* (where the tail was cut from a hock, the hide's inside shows, not the ground behind) */
+  let mt = null; if (geo.attributes.faceUv && typeof mobkFaceMat==='function') try{ mt = mobkFaceMat(mats, R, 'fur'); }catch(e){ console.warn(e); }
+  if (!mt) mt = m3dMat(mats, '#ffffff', 'fur', true); mt.side = T.DoubleSide;   /* (where the tail was cut from a hock, the hide's inside shows, not the ground behind) */
   const m = new T.SkinnedMesh(geo, mt); m.scale.setScalar(k); m.castShadow = m.receiveShadow = true; m.userData.part = 'mobk'; root.add(m); root.updateMatrixWorld(true);
   m.bind(new T.Skeleton(bones)); rig.skf = m;
   const a0 = om.anim, wolf = !!om.rig.wolf;
@@ -255,7 +290,7 @@ function m3dBeastKit(o, form){
     if (!wolf && r.tailJ.length > 1){ const y0 = r.tailJ[0].j.rotation.y, x0 = r.tailJ[0].j.rotation.x; for (let i=1;i<r.tailJ.length;i++){ r.tailJ[i].j.rotation.y = y0*0.45 + Math.sin(t*1.6 - i*0.7)*0.06; r.tailJ[i].j.rotation.x = x0*0.3; } }
     if (r.mkBW) mobkBeastWings(r, t, mv, wind, strike, e); };   /* (the sculpted cats and bears swing one tail joint: the kit's chain follows it) */
   const box = new T.Box3().setFromObject(old);
-  M3D.meta.set(root, { rig, anim, height: R.Hb && !o.kitH ? om.height : k*R.H, beast:dr ? !!om.beast : true, kitOld:{ h:om.height, len:box.max.z - box.min.z } });
+  M3D.meta.set(root, { rig, anim, height: (R.Hb && !o.kitH) || o.kitLow ? om.height : k*R.H,   /* (RS-967 o.kitLow: built kitH tall but sized as the old figure was - a giant mole, long and low, as long as the old one, not stretched to its height) */ beast:dr ? !!om.beast : true, kitOld:{ h:om.height, len:box.max.z - box.min.z } });
   return root;
 }
 /* (RS-962) a kit beast lying dead: the death chain (m3dChainMakeQuad) throws its body as it did the old figure's, but one skin over the
@@ -507,6 +542,74 @@ function mobkSerpDead(e){
   if (r.jaw) r.jaw.rotation.x = 0.08 + 0.42*Math.min(1, tt/0.35); if (r.tongue){ r.tongue.visible = tt > 0.3; r.tongue.position.z = r.tz + 0.006; r.tongue.rotation.x = 0.4; }
   C.lift = 0; C.upY = 0;
 }
+/* (RS-967) treants by image-to-3D (tools/mob3d rig.py, a two-legged kit like the dryad's): a treant portrait with o.mobk is built by
+   m3dTreantKit - the humanoid figure on the kit (o.hum: its humanoid options; o.mobTint its kin's bark), walking, swinging its branch
+   arms and dying as a two-legged figure does (the chain, settled on the floor by its skin, RS-963). Until the kit has loaded the old
+   sculpted treant stands in (the same portrait without the kit), and is swapped in place when it comes */
+function m3dTreantKit(o){
+  const n = o && o.mobk; if (!n) return null;
+  if (!MOBK_RIGS[n]){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }
+  const h = Object.assign({ mobk:n, outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'golem', skin:o.bark || '#5a4028' }, o.hum || {}); if (o.mobTint) h.mobTint = o.mobTint;
+  const K = m3dHumanoid(h), meta = M3D.meta.get(K); if (meta && meta.rig) meta.rig.treantKit = n;
+  if (meta){ /* (sized by its crown's top as the old treant was: the people's height leaves a tree's crown out) */ const T = THREE, bx = new T.Box3(); K.updateMatrixWorld(true); K.traverse(q=>{ if (q.isMesh && !q.isSprite) bx.expandByObject(q, true); }); if (isFinite(bx.max.y) && bx.max.y > meta.height) meta.height = bx.max.y; }
+  if (meta && meta.rig && o.eyes && meta.rig.head){ /* (its eyes glow in the bark as the old figure's did: two small lit beads where the kit's own eyes are, R.eyes, if it has them) */ const R = MOBK_RIGS[n]; if (Array.isArray(R.eyes) && R.eyes.length===2){ const T = THREE, ec = m3dRgb(o.eyes, '#ffd060'), em = new T.MeshStandardMaterial({ color:ec, emissive:ec, emissiveIntensity:1.2, roughness:0.3 }); for (const p of R.eyes){ const b = new T.Mesh(new T.SphereGeometry(R.eyeR || 0.012, 12, 8), em); b.position.set(p[0], p[1], p[2]); b.userData.part = 'eye'; meta.rig.head.add(b); } } }
+  return K;
+}
+/* (RS-967) birds by image-to-3D (tools/mob3d/brig.py, rig.bird): one hide modelled gliding with its wings spread flat, on ten bones hung where
+   the old bird figure's joints are - the body, the neck and head, the tail fan, each wing's shoulder (sh, the beat) and hand (hand, the
+   flex), the legs - laid where the kit's own lie. The old figure (m3dBird, the same portrait without the kit) is built for its flight and
+   its size: its anim drives these groups as it drove its own (the wing beat, the hand flexing on the upstroke, the dive and talon strike,
+   the tail spreading), the old wing's mirrored hand turned back to the kit's own frame (z and y by the side). Sized to the old figure's
+   span, wings level (MOBK_BIRD.span x); its meta (height, lift) the old one's, so it flies, is scaled and hit as before. The picture
+   itself is drawn over the hide where it saw the bird squarely (the face texture's route: R.face, the kit's fu/fw), so barred and
+   mottled feathers stay crisp; the rest its vertex colours. Dead: as the old bird (the rigid body slumps belly down), its own pose
+   blended in over 0.7 s - wings folded back along its flanks, the head turned and laid down - and set on the floor by its skin */
+const MOBK_BIRD = { span:1.0, beat:0.72, dead:{ sh:[0, 0.32, 0.16], hand:[0.35, 0.05], neck:[0.35, 0.8], head:0.35, tail:-0.1, legs:-1.1, pitch:0.06 } };
+function mobkBirdGeo(n, o){ const T = THREE, base = mobkBeastGeo(n, {}); if (!base) return null; const S = MOBK_PARTS[n].skin;
+  if (S.fu && S.fw && !base.attributes.faceUv && S.fu.length===base.attributes.position.count*2){ base.setAttribute('faceUv', new T.BufferAttribute(S.fu, 2, true)); base.setAttribute('faceW', new T.BufferAttribute(S.fw, 1, true)); }
+  const g = mobkBeastGeo(n, o || {}); if (g && g!==base && base.attributes.faceUv && !g.attributes.faceUv){ g.setAttribute('faceUv', base.attributes.faceUv); g.setAttribute('faceW', base.attributes.faceW); } return g; }
+function m3dBirdKit(o){
+  const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
+  if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
+  if (!R.bird || !Array.isArray(R.wings) || R.wings.length!==2) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobFur; delete o2.mobTint;
+  const old = m3dBird(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig) return null;
+  const geo = mobkBirdGeo(n, o); if (!geo) return null;
+  om.anim(om.rig, 0, 0, 0, 0, 0, {}); old.updateMatrixWorld(true); const ob = new T.Box3(); old.traverse(q=>{ if (q.isMesh && !q.isSprite) ob.expandByObject(q, true); });
+  const k = (o.kitSpan || MOBK_BIRD.span)*(ob.max.x - ob.min.x)/(R.span || 1), V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mats = {}, root = new T.Group(), rig = { bird:true, mobkBird:n, kitK:k, legs:[], wings:[] };
+  const body = new T.Group(); root.add(body); rig.body = body;
+  const neck = new T.Group(); neck.position.copy(V3_(R.neck)); body.add(neck); rig.neck = neck;
+  const head = new T.Group(); head.position.copy(V3_(sub(R.head, R.neck))); neck.add(head); rig.head = head;
+  const tail = new T.Group(); tail.position.copy(V3_(R.tail)); body.add(tail); rig.tail = tail;
+  R.wings.forEach((w, i)=>{ const s = i ? 1 : -1, sh = new T.Group(), hand = new T.Group(); sh.position.copy(V3_(w[0])); body.add(sh); hand.position.copy(V3_(sub(w[1], w[0]))); sh.add(hand); rig.wings.push({ sh, arm:sh, hand, s, feathers:[] }); });
+  (R.legs || [[-0.03, -0.03, 0], [0.03, -0.03, 0]]).forEach(p=>{ const g = new T.Group(); g.position.copy(V3_(p)); body.add(g); rig.legs.push(g); });
+  root.updateMatrixWorld(true);
+  const host = [body, neck, head, tail, rig.wings[0].sh, rig.wings[0].hand, rig.wings[1].sh, rig.wings[1].hand, rig.legs[0], rig.legs[1]];
+  const bones = host.map(h=>{ const b = new T.Bone(); h.add(b); return b; }); root.updateMatrixWorld(true);
+  let mt = null; if (geo.attributes.faceUv && typeof mobkFaceMat==='function') try{ mt = mobkFaceMat(mats, R); }catch(e){ console.warn(e); }
+  if (!mt) mt = m3dMat(mats, '#ffffff', 'fur', true); mt.side = T.DoubleSide;   /* (a wing is a sheet: its underside shows from below) */
+  const m = new T.SkinnedMesh(geo, mt); m.scale.setScalar(k); m.castShadow = m.receiveShadow = true; m.userData.part = 'mobk'; root.add(m); root.updateMatrixWorld(true);
+  m.bind(new T.Skeleton(bones)); rig.skf = m;
+  const a0 = om.anim, anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); for (const W of r.wings){ W.hand.rotation.z *= W.s; W.hand.rotation.y *= W.s; W.sh.rotation.z *= MOBK_BIRD.beat; W.hand.rotation.z *= MOBK_BIRD.beat; } };   /* (the old hand sat in a mirrored frame: its turns come back by the side) */
+  anim(rig, 0, 0, 0, 0, 0, {});
+  M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ span:ob.max.x - ob.min.x, len:ob.max.z - ob.min.z } }));
+  return root;
+}
+function mobkBirdDead(e){
+  const r = e.rig, Rd = e.rd, T = THREE, D = MOBK_BIRD.dead, S = mobkBirdDead, v = S.v || (S.v = new T.Vector3()); if (!Rd) return;
+  const k0 = Math.min(1, (Rd.t || 0)/0.7), k = k0*k0*(3 - 2*k0);
+  { /* (the body as it fell, turned only about the upright: belly down and level, eased in from the tumble) */ const q = e.root.quaternion, f = (S.f || (S.f = new T.Vector3())).set(0, 0, 1).applyQuaternion(q), yaw = Math.atan2(f.x, f.z), tq = (S.q || (S.q = new T.Quaternion())).setFromEuler((S.eu || (S.eu = new T.Euler())).set(D.pitch, yaw, 0, 'YXZ')); q.slerp(tq, k); }
+  for (const W of r.wings){ const s = W.s; W.sh.rotation.set(D.sh[0]*k, s*D.sh[1]*k, -s*D.sh[2]*k); W.hand.rotation.set(0, s*D.hand[0]*k, -s*D.hand[1]*k); }
+  r.body.rotation.x *= 1 - k; r.body.rotation.y *= 1 - k; r.body.rotation.z *= 1 - k;   /* (the flight's bank and pitch let go) */
+  r.neck.rotation.set(D.neck[0]*k, D.neck[1]*k, 0); r.head.rotation.set(D.head*k, 0, 0); r.tail.rotation.set(D.tail*k, 0, 0); r.tail.scale.set(1, 1, 1); for (const g of r.legs){ g.rotation.set(D.legs*k, 0, 0); g.scale.setScalar(1 - 0.75*k); }   /* (the legs drawn up into the belly feathers) */
+  const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
+  const P = m.geometry.attributes.position, st = 11, hy = e.holder.matrixWorld.elements[13], U = m.userData; let low = Infinity; U.lowN = (U.lowN || 0) + 1;
+  if (!U.lowIx || U.lowN % 20===1){ const ys = []; for (let i=0;i<P.count;i++){ m.getVertexPosition(i, v); ys.push([v.applyMatrix4(m.matrixWorld).y, i]); } ys.sort((a, b)=>a[0] - b[0]); U.lowIx = ys.slice(0, 48).map(q=>q[1]); }
+  for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  low -= hy; if (isFinite(low) && Math.abs(low) > 0.001){ e.root.position.y -= low; Rd.lift = (Rd.lift || 0) - low; e.holder.updateMatrixWorld(true); }
+}
 '''
 
 
@@ -620,6 +723,12 @@ if 'm3dDragonKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-965):
         "  if (fF){ const r0 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r0(sh); mobkFaceSh(sh, MOBK_FACE[m.userData.face]); }; m.customProgramCacheKey = ()=>'m3drimskinface'; }\n"
         "  if (m.userData.dkBack){ const r1 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r1(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\\n  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.55, vec3(0.09, 0.05, 0.045));').replace('outgoingLight += uRim * rimF;', 'outgoingLight += uRim * rimF * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))*3.0 + 0.1, 0.0, 1.0);'); }; m.customProgramCacheKey = ()=>'m3drimdkb'; }   /* (RS-965: a dragon kit's inside - the mouth, a cut - dark, not its painted scales; a sheet seen from behind - a wing Pixal3D made one layer - darker, never paler; the rim light by how pale the hide is, or a black dragon's thin wings glow grey edge-on) */\n")
 
+if 'm3dBirdKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-967): a bird portrait with a kit is built by m3dBirdKit and dies in its own pose; a treant portrait with a kit by m3dTreantKit
+    rep("function m3dBird(o){\n", "function m3dBird(o){\n  if (o.mobk && typeof m3dBirdKit==='function'){ const K = m3dBirdKit(o); if (K) return K; }   /* (RS-967: an image-to-3D bird; its old figure until the kit loads) */\n")
+    rep("function m3dTreant(o){\n", "function m3dTreant(o){\n  if (o.mobk && typeof m3dTreantKit==='function'){ const K = m3dTreantKit(o); if (K) return K; }   /* (RS-967: an image-to-3D treant; its old figure until the kit loads) */\n")
+    rep("  const need = m3dLiftNeed(e, low, true); if (need) root.position.y += need; R.lift = need;\n}",
+        "  const need = m3dLiftNeed(e, low, true); if (need) root.position.y += need; R.lift = need;\n  if (e.rig && e.rig.mobkBird && typeof mobkBirdDead==='function') mobkBirdDead(e);   /* (RS-967: a kit bird's own dead pose, on the floor by its skin) */\n}")
+
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
 FACE_PX, FACE_KB = 256, 25
 STEX_KB = 190
@@ -648,12 +757,13 @@ for k in drop:
 for n in names or []:
     d = json.load(open(os.path.join(HERE, 'out', n + '.json'))); kit = mobs.get(n, {}).get('kit', n)
     b = encode(d['skin']); rg = dict(d['rig']); ft = os.path.join(HERE, 'out', n + '_facetex.png'); fj = ''
-    if d['skin'].get('fu') and os.path.exists(ft):   # (RS-960 the face texture: the picture's crop, FACE_PX square, as a JPEG under FACE_KB)
+    if d['skin'].get('fu') and os.path.exists(ft):   # (RS-960 the face texture: the picture's crop, FACE_PX square, as a JPEG under FACE_KB; RS-967 a bird's whole picture, texPx square under texKB)
         from PIL import Image
-        im = Image.open(ft).convert('RGB').resize((FACE_PX, FACE_PX), Image.LANCZOS)
+        FPX, FKB = (int(mobs[n]['rig'].get('texPx', 1024)), int(mobs[n]['rig'].get('texKB', 200))) if d['rig'].get('bird') or mobs[n]['rig'].get('texPx') else (FACE_PX, FACE_KB)
+        im = Image.open(ft).convert('RGB').resize((FPX, FPX), Image.LANCZOS)
         for qu in (88, 82, 76, 70, 62, 55):
             bio = io.BytesIO(); im.save(bio, 'JPEG', quality=qu, optimize=True, progressive=False, subsampling=0 if qu >= 76 else 2)
-            if (bio.tell() + 2) // 3 * 4 <= FACE_KB * 1024: break   # (its base64 under FACE_KB)
+            if (bio.tell() + 2) // 3 * 4 <= FKB * 1024: break   # (its base64 under FACE_KB)
         rg['face'] = fj = base64.b64encode(bio.getvalue()).decode()
     st = os.path.join(HERE, 'out', n + '_stex.png'); sq = 0
     if d['rig'].get('serpent') and os.path.exists(st):   # (RS-966 a serpent's body texture, unrolled: a JPEG under STEX_KB)
@@ -664,7 +774,7 @@ for n in names or []:
             if (bio.tell() + 2) // 3 * 4 <= STEX_KB * 1024: break
         rg['stex'] = base64.b64encode(bio.getvalue()).decode()
     kit_file(kit, b, json.dumps(rg, separators=(',', ':')))
-    print(kit, 'packed', len(b), 'bytes', ('face %d px q%d %d bytes' % (FACE_PX, qu, len(fj))) if fj else '' + ((' hide texture q%d %d bytes' % (sq, len(rg['stex']))) if rg.get('stex') else ''))
+    print(kit, 'packed', len(b), 'bytes', ('face %d px q%d %d bytes' % (FPX, qu, len(fj))) if fj else '' + ((' hide texture q%d %d bytes' % (sq, len(rg['stex']))) if rg.get('stex') else ''))
 kits = sorted(f[:-3] for f in os.listdir(MODELS) if f.endswith('.js') and re.match(r'^\w+\.js$', f))
 hsh = {k: hashlib.sha1(open(os.path.join(MODELS, k + '.js'), 'rb').read()).hexdigest()[:8] for k in kits}
 new = (B0 + '\nconst MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */\n' + ''.join("  %s:'%s',\n" % (k, hsh[k]) for k in kits) + '};\n' + CODE)

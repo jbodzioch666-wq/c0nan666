@@ -457,6 +457,48 @@ After the first review (still RS-962):
   (other body plans), sharks and fish (not a spine chain).
 - Probe: `t_zsp` (ZSP a portrait; ZSO sections main, head, compare, var, dead): five views per pose, stretch, belly heights, jaw; `t_zspgame` (the snakes by you in a dungeon room).
 
+### Batch 10 (RS-967): treants, birds, the owlbear and the mole; `brig.py`, `arig.py`
+
+- **Treant** (`models/treant.js`, `mobs.json` `treant`): a two-legged kit by `rig.py` (armDeg 10, hem 0, smooth 6, clothDist 0.3, face
+  false, headOwn 1, backMirror 1, curl 0), worn through `m3dTreantKit(o)` (called first in `m3dTreant` for `o.mobk`): `m3dHumanoid` with
+  the kit, `outfit:'none'`, `head:'golem'`, posed by `m3dPoseHumanoid`, its height the crown's top (as the old treant's), so it stands as
+  tall as the old figure. The elder treant and the verdant horror wear it dyed (`o.hum.mobDye`, bark and leaves by hue).
+- **Birds**: `body: bird` (`BIRD` prompt in `mob.py`: gliding with both wings spread flat; views `bf`, `bfa` (from above and ahead),
+  `bt` (from the top), `bq`). `mob.py rig` runs `brig.py` (see its header): ten bones on the old bird's joints (body, neck, head, tail,
+  two legs, two shoulders, two hands), the body axis from the middle band's spread across the span (`spanAxis`, `bodyAxis`, `midBand`),
+  legs by place (`legs`, `legX`). The picture rides on as a feather texture (`texPx` 1024, `texKB` 200 in `pack.py` for a bird).
+  In game: `m3dBirdKit(o)` (first in `m3dBird`) lays the hide on the old figure's rig; the old beat (scaled by `MOBK_BIRD.beat`), dive
+  and strike drive it; `mobkBirdDead` (from `m3dRagdollStep`) eases the dead bird flat on its belly, wings spread and drooped, legs
+  tucked, settled by the skin's lowest points. Wired: the hawk (`br_hawk`, wingIn .5, wingOut 1.7, wristBlend .08). The giant owl
+  (`br_owl`: the mesh came pitched with V-raised wings and tore in every pose) and the giant vulture (`br_vulture`: the head hangs limp
+  below the body in flight) stay on the old figure.
+- **Owlbear** (`b_owlbear`, the beast kit by `qrig.py`, paint `own`, smooth 16, legR .075, `denseHead` 8): an owl's face on a bear's
+  body. At an even 30k faces Pixal3D's own paint kept the disc and beak but the eye was a dull dot, so:
+  - `denseHead` (rig.py, for beasts): the head keeps `denseHead` x the body's density (the body at least `bodyMin` .6 x faces) inside
+    the sphere the last rig found it in - qrig.py writes `out/<name>_head.json` every run, so rig twice the first time.
+  - `o.kitEye` (game, `mobkEyeSpots` in `m3dBeastKit`): a glossy eye (iris, black pupil, dark rim, a highlight; a canvas texture) on
+    each of the kit's own painted eyes - found by colour on the head bone: `disc` the pale facial disc each side, the eye the iris-hued
+    points inside it; the side with the bigger disc is trusted, the other side looked for in its height band (Pixal3D's far side is a
+    guess) and else mirrored. Options: iris, iris2, disc, light, grey, ratio, near, eyeNear, dyB, xK, rMin, rMax, grow, tiltK, glow.
+  - Tried and dropped: `headProj` (the head painted from the picture by projection: muddy, it lost the disc and beak) and `faceTex`
+    (qrig.py's picture crop as a face texture on beasts, `mobkFaceMat(mats, R, 'fur')`: the picture didn't register on this head - the
+    eye landed in the neck feathers). Both stay as options; the game takes a beast's face texture when its kit has one (`fu`/`fw`).
+    Whether it would rescue the lion's pale face or the wolf's dark face depends on the same registration: on a side-on picture where
+    Pixal3D's head matches the picture's it might; check the `_facetex.png` crop against the head shot before trusting it.
+- **Giant mole** (`b_mole`, `qrig.py`, `noLevel` 1: the snout pointing down is the mole's own, levelling it twisted the head; tailMax
+  .1): built `kitH` 0.3 and shown at the old figure's length by `o.kitLow` (in `m3dBeastKit`: the meta height stays the old one), as a
+  mole is long and low and the old figure was a tall bear-like one.
+- **Spiders**: `body: spider` (`SPIDER` prompt, view `hs`), `arig.py` (26 bones: body, abdomen, three a leg; a thickness map for the
+  body, legs as the pieces beyond a ring round it, split by tip angle, knee and ankle by surface distance). Not wired: pictures 054 and
+  055 had nine and ten legs; 058 has eight, but the thickness map finds only the abdomen (the arched hairy legs are as thick as the
+  cephalothorax) and the pedipalps come out as two more legs. Still to do: find the cephalothorax where the legs meet, drop the
+  pedipalps, then an `m3dSpiderKit` with its own gait and death. `tools/tests/shots/zb10_arachnid.jpg` has the old figure beside the mesh.
+- Probes: `t_zb10` (ZK kits, ZP portraits, ZS sections main, head, compare, var, dead, wings, ZV for var; stretch by bone; waits for
+  face textures), `t_zb10game` (the kits by you on the open land in daylight), `t_zb10mole` (the mole beside you and an owlbear from the
+  game camera: at rest, walking, the camera turned, and the old figure in the same place; its spine pitch, size, ring and shadow).
+- Dead kits are drawn unculled (`m3dKitLift`): three keeps a skinned mesh's bounds where it stood, and a body thrown a step away
+  vanished at the screen's edge (the treant's empty death frame).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water

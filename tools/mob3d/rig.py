@@ -82,6 +82,22 @@ def load():
             bm_ = bmesh.from_edit_mesh(mo.data)
         bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
         L1 = np.array([lab_(p.center.z, p.normal.y, p.center.x) for p in mo.data.polygons]); log('headDense', HD, 'faceDense', FD, 'neck', round(nz, 4), 'face', cnt[2], '->', int((L1 == 2).sum()), 'head', cnt[1], '->', int((L1 == 1).sum()), 'body', cnt[0], '->', int((L1 == 0).sum()))
+    elif n0 > FACES and RC.get('denseHead') and os.path.exists(os.path.join(OUT, NAME + '_head.json')):   # (RS-967 denseHead: a beast's head keeps faceDense x the body's density in the sphere the last rig found it in (out/<name>_head.json, written by qrig.py) - at an even 30k an owlbear's eye was a few vertices, its colours a dull smudge)
+        HJ = json.load(open(os.path.join(OUT, NAME + '_head.json'))); hc = np.array(HJ['c']); hr = float(HJ['r']) * float(RC.get('denseR', 1.0)); FD = float(RC.get('denseHead'))
+        inS = lambda c: float(np.linalg.norm(np.array(c[:]) - hc)) < hr
+        L0 = np.array([inS(p.center) for p in mo.data.polygons]); nh = int(L0.sum()); nb = n0 - nh
+        TOT = int(RC.get('facesDense', FACES * 1.1)); rb = TOT / (nb + FD * nh); BMIN = float(RC.get('bodyMin', .6)) * FACES
+        R2 = [rb, min(1.0, FD * rb)] if rb * nb >= BMIN else [BMIN / nb, min(1.0, (TOT - BMIN) / max(1, nh))]   # (bodyMin: the body keeps at least .6 x faces)
+        bpy.ops.object.mode_set(mode='EDIT'); bm_ = bmesh.from_edit_mesh(mo.data); bpy.ops.mesh.select_mode(type='FACE')
+        for part in (1, 0):
+            for v in bm_.verts: v.select = False
+            for e in bm_.edges: e.select = False
+            for f_ in bm_.faces: f_.select = bool(inS(f_.calc_center_median()) == bool(part))
+            bm_.select_flush_mode(); bmesh.update_edit_mesh(mo.data)
+            if R2[part] < 1: bpy.ops.mesh.decimate(ratio=R2[part])
+            bm_ = bmesh.from_edit_mesh(mo.data)
+        bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
+        L1 = np.array([inS(p.center) for p in mo.data.polygons]); log('denseHead', FD, 'head sphere', np.round(hc, 4).tolist(), round(hr, 4), 'head', nh, '->', int(L1.sum()), 'body', nb, '->', int((~L1).sum()))
     elif n0 > FACES and RC.get('evenEdge'):   # (RS-964 evenEdge: collapsing leaves a flat flank a few big triangles - too few vertices for a hyena's spots, which came out blotches; decimated further (evenPre x faces), then every edge longer than evenEdge x the height split, longest first, back up to the faces; each point's colour then the nearest of the full mesh's)
         global EVEN_SRC
         from mathutils.kdtree import KDTree

@@ -1,5 +1,5 @@
 // RS-413: every creature dies a death of its own and ends on the floor. The octopus and its kin slump and spread, sharks,
-// frogs, treants, the xorn and the roper tumble as bodies, swarms scatter, a dust devil blows itself out - none topple stiffly
+// frogs, the xorn and the roper tumble as bodies (a treant, a two-legged kit since RS-967, topples as a man), swarms scatter, a dust devil blows itself out - none topple stiffly
 // any more. Nothing floats over the floor once it settles (beetles on their backs, legs curled, used to hang a hand's width
 // up), and a two-legged body's thighs swing back no more than about twenty degrees at the hips
 module.exports = async page=>{
@@ -39,7 +39,7 @@ module.exports = async page=>{
   const by = nm=>r.find(x=>x.nm===nm);
   A(r.every(x=>x.model), 'every creature has a model: '+r.filter(x=>!x.model).map(x=>x.nm));
   A(r.every(x=>x.kind!=='topple'), 'nobody topples stiffly any more: '+r.filter(x=>x.kind==='topple').map(x=>x.nm));
-  A(['giant octopus','the kraken'].every(n=>by(n).kind==='tent') && ['reef shark','giant shark','giant frog','giant toad','treant','xorn','roper'].every(n=>by(n).kind==='body') && by('quipper swarm').kind==='swarm' && by('dust devil').kind==='ghost',
+  A(['giant octopus','the kraken'].every(n=>by(n).kind==='tent') && ['reef shark','giant shark','giant frog','giant toad','xorn','roper'].every(n=>by(n).kind==='body') && by('treant').kind==='man'   /* (RS-967: the treant is a two-legged kit, and topples on its chain as the giants do) */ && by('quipper swarm').kind==='swarm' && by('dust devil').kind==='ghost',
     'each gets its own death: '+r.map(x=>x.nm+'='+x.kind).join(', '));
   // on the floor: no gap under it (a hovering octopus's own hover allowed), and nothing more than a hand's width through it (a dragon's lower wing aside)
   const gaps = r.filter(x=>x.lo!==null && x.kind!=='ghost' && x.lo > Math.max(0.03, x.lo0 + 0.01));

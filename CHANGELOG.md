@@ -1,3 +1,13 @@
+## RS-967 - Bark, Feather and Fur
+
+- **Treants are tree folk now:** a bark-skinned giant with a mossy beard, root feet and a crown of leaves, in place of the walking log. The elder treant is browner and deeper green, the Verdant Horror green all through. They topple like giants when they fall.
+- **The owlbear has an owl's face:** a pale disc, orange eyes with dark pupils, a hooked black beak and ear tufts on a shaggy bear's body.
+- **The giant mole is a mole:** a star-nosed one, velvet black, long and low, with pink spade hands.
+- **The hawk is feathered:** barred wings and a red tail in place of the brown bird. The druid's hawk spirit and treant spirit wear the new bodies too.
+- **A creature thrown by a hard blow no longer blinks out** at the edge of the screen as it dies.
+- **A floor's boss arrives in its new body** even when it is a kind nothing else on the floor shares.
+- **Still the old shape:** the giant owl, the giant vulture, and the spiders, scorpions and crabs - a trial spider did not beat the hand-made one.
+
 ## RS-966 - Coils
 
 - **Three great serpents remade:** the giant constrictor snake as a patterned python, the poison wyrm as a hooded green serpent, and Apep in black scales banded with red, horned and burning-eyed. Their skin is a real pattern wrapped round the body, with pale belly plates.
