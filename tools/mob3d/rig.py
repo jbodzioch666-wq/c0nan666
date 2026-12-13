@@ -341,6 +341,14 @@ def face_colour(out, out0, col, P, a, smp, U, Vv, px, mask, nz, Hh, NB, FC, corr
     res = out.copy()
     if route == 'picture': res[hd] = out0[hd] * (dt[hd][:, None] if RC.get('faceDetail', False) else 1)   # (faceDetail off: Pixal3D's own shading detail is not multiplied onto the head - its paint has its own white eyes, which streaked across the picture's)   # (the picture lies on the head: the rest of it - hair, hat, crown - from the projection too, not Pixal3D's paint (headOwn), which left a short-haired scalp bald)
     res = res * (1 - wt[:, None]) + new * wt[:, None]   # (the face zone; a helmet, the fur and the hair round it keep theirs)
+    if route == 'own':
+        OW = RC.get('ownWhite')
+        if OW:   # (RS-976 ownWhite [k, ring]: Pixal3D paints a face's eyes as white blots, and the own route keeps them - a blank white eye in a three-quarter view; points of the face zone brighter than the picture's skin mean by k of its spread take the picture's dark features' colour (the 6th percentile of its face zone: eyes, brows, lashes), by how far over, eased over a ring)
+            zp_ = px[zm & mask]; dk_ = np.percentile(zp_, 6, axis=0) if len(zp_) > 50 else pm * .35
+            inb = hd & (U > u0) & (U < u1) & (Vv > v0) & (Vv < v1) & (P[:, 1] < np.median(P[hd, 1]))   # (the head's front half, inside the face's box in the picture)
+            Ln2 = res @ LUM; th_ = float(pm @ LUM) + float(OW[0]) * float(ps @ LUM); ov_ = np.clip((Ln2 - th_) / max(1e-3, .5 * float(ps @ LUM)), 0, 1) * inb
+            ov_ = np.maximum(ov_, gsmooth(ov_[:, None], NB, int(OW[1]) if len(OW) > 1 else 1)[:, 0]) * inb; res = res * (1 - ov_[:, None]) + dk_[None, :] * ov_[:, None]
+            log('ownWhite: threshold', round(th_, 3), 'points', int((ov_ > .5).sum()), 'dark', np.round(dk_, 3).tolist())
     log('face:', route, 'head fit correlation', round(corr, 3), 'picture skin', np.round(pm, 3).tolist(), 'spread', np.round(ps, 3).tolist(), 'was', np.round(mb, 3).tolist(), 'vertices', int(zn.sum()), 'skin pixels', len(sp))
     return res
 
@@ -763,7 +771,9 @@ def find_joints(P, T):
     # both sides as one, mirrored (the game mirrors the right side)
     mir = lambda v: V((2 * cx - v.x, v.y, v.z))
     for k in ('sh', 'el', 'wr', 'tip', 'hip', 'knee', 'ank', 'toe'):
-        a = (J[k, -1] + mir(J[k, 1])) / 2; J[k, -1] = a; J[k, 1] = mir(a)
+        a = (J[k, -1] + mir(J[k, 1])) / 2
+        if RC.get('armFrom') in (-1, 1) and k in ('sh', 'el', 'wr', 'tip'): a = J[k, -1].copy() if RC['armFrom'] == -1 else mir(J[k, 1])   # (RS-976 armFrom: one side's arm, mirrored - an arm hanging close to an apron was traced down into it on the other side, 0.53 H long against 0.35, and the average hung the hand bone in the apron)
+        J[k, -1] = a; J[k, 1] = mir(a)
     # overrides: a height, [x, y, z] for the right side, or {x:, y:, z:}
     for k, v in OV.items():
         keys = [(k, -1), (k, 1)] if (k, -1) in J else [k] if k in J else []

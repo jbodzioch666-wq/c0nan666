@@ -1,3 +1,11 @@
+## RS-976 - Faces in the Crowd
+
+- **Castle folk have proper faces:** the servant and the duelist are remade from new portraits, and the jester's face and cap are cleaned up. Their features no longer slide or streak when seen from an angle.
+- **Cultists' robes are evenly dyed:** the black blotches on the hood and robe are gone, in every cult's colour.
+- **The umber hulk gleams:** its carapace is glossy and lacquered now instead of matte.
+- **Tidier corpses:** a dead death knight's cape lies down (the Barrows brothers' too), dead demons fold their wings to the floor instead of holding one in the air, and dead hyenas no longer sink into the ground.
+- **Cleaner edges:** the mimic's lid closes on a straight seam, and the ragged rim under the octopus's mantle is smooth.
+
 ## RS-975 - Laid to Rest
 
 - **Dead serpents lie naturally:** the constrictor, the poison wyrm, Apep and the giant eel no longer flip belly-up in one stiff curve. Each falls in its own S with its patterned back showing and its head down on its jaw; the wyrm's hood lies flat.

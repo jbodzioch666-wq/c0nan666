@@ -473,10 +473,10 @@
   },
   "duelist": {
     "kit": "duelist",
-    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a slim handsome medieval duelist swordsman, bare-headed with short dark hair, a thin dark moustache and a pointed goatee, a fitted dark wine-red padded doublet with a high collar and slashed sleeves, black leather gloves, a narrow black belt, close-fitting dark grey breeches, tall black leather boots reaching to the knee",
-    "seed": null,
-    "img": "duelist.png",
-    "glb": "duelist.glb",
+    "desc": "photorealistic, a real human person, a natural relaxed face seen squarely from the front with even flat light from the front and no shadows on it, real skin texture with pores, real wool, linen, leather and steel materials, a slim handsome medieval duelist swordsman, bare-headed with short dark hair, a thin dark moustache and a pointed goatee, a fitted dark wine-red padded doublet with a high collar and slashed sleeves, black leather gloves, a narrow black belt, close-fitting dark grey breeches, tall black leather boots reaching to the knee",
+    "seed": 182439060914,
+    "img": "duelist_182439060914.png",
+    "glb": "duelist_182439060914.glb",
     "rig": {
       "faces": 30000,
       "armDeg": 6,
@@ -486,7 +486,9 @@
       "groups": 8,
       "backMirror": 1.0
     },
-    "over": {}
+    "over": {},
+    "h": 1536,
+    "w": 1024
   },
   "warlord": {
     "kit": "warlord",
@@ -551,10 +553,10 @@
   },
   "servant": {
     "kit": "servant",
-    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and steel materials, a plain medieval castle servant man, short brown hair, clean-shaven, a plain brown wool tunic to mid-thigh with the sleeves rolled up, a stained off-white linen apron tied at the waist, a rope belt, brown wool hose, simple brown leather shoes",
-    "seed": null,
-    "img": "servant.png",
-    "glb": "servant.glb",
+    "desc": "photorealistic, a real human person, a natural relaxed face seen squarely from the front with even flat light from the front and no shadows on it, real skin texture with pores, real wool, linen, leather and steel materials, a plain medieval castle servant man, short brown hair, clean-shaven, a plain brown wool tunic to mid-thigh with the sleeves rolled up, a stained off-white linen apron tied at the waist, a rope belt, brown wool hose, simple brown leather shoes",
+    "seed": 695178257200,
+    "img": "servant_695178257200.png",
+    "glb": "servant_695178257200.glb",
     "rig": {
       "faces": 30000,
       "armDeg": 6,
@@ -562,9 +564,14 @@
       "smooth": 6,
       "headOwn": 1.0,
       "groups": 8,
-      "backMirror": 1.0
+      "backMirror": 1.0,
+      "armR": 0.05,
+      "armFrom": -1,
+      "crotchH": 0.362
     },
-    "over": {}
+    "over": {},
+    "h": 1536,
+    "w": 1024
   },
   "maid": {
     "kit": "maid",
@@ -598,7 +605,9 @@
       "smooth": 6,
       "headOwn": 1.0,
       "groups": 8,
-      "backMirror": 1.0
+      "backMirror": 1.0,
+      "face": "own",
+      "faceTex": false
     },
     "over": {
       "hip": [
@@ -658,7 +667,13 @@
       "smooth": 6,
       "headOwn": 1.0,
       "groups": 8,
-      "backMirror": 1.0
+      "backMirror": 1.0,
+      "face": "own",
+      "faceTex": false,
+      "ownWhite": [
+        1.5,
+        1
+      ]
     },
     "over": {}
   },
@@ -1667,7 +1682,12 @@
       "headOwn": 1.0,
       "backMirror": 1.0,
       "curl": 0,
-      "bodyOwn": 1.0
+      "bodyOwn": 1.0,
+      "gloss": [
+        0.2,
+        0.15,
+        0.35
+      ]
     },
     "over": {}
   },
@@ -2012,7 +2032,8 @@
       "matFix": true,
       "lidMirror": true,
       "legSquash": 0.5,
-      "legThick": 1.6
+      "legThick": 1.6,
+      "lidSnap": 0.03
     },
     "over": {},
     "img": "mimic_q_497378750213.png",
@@ -2195,7 +2216,8 @@
       "cutF": 0.4,
       "cutB": 0.22,
       "paint": "rank",
-      "colourFix": false
+      "colourFix": false,
+      "rimSnap": 0.05
     },
     "over": {},
     "img": "o_octobody_s_618712281760.png",

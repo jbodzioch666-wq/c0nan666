@@ -57,11 +57,11 @@ const MOBK_PAINT = { key:o=>(o.mobSkin || '') + '|' + (o.mobTint || '') + '|' + 
   for (const d of [].concat(o.mobDye || [])){   /* (RS-960: o.mobDye {h, w, s, to} (or a list of them, in turn): the cloth of hue h (degrees) give or take w, at least s saturated, dyed to the colour to - the dyed cloth's mean takes it, each point keeping its own light and dark (a tabard, a surcoat, a robe); g (under 1) softens its light and dark; grey:1 takes the greys instead (less than s saturated, darker than vmax if given: a black robe, steel plate); the skin class (the face) is never dyed unless all:1 (a knight's skin class is his steel) */
     if (!d || d.to==null) continue; const q = new THREE.Color(d.to), h0 = d.h || 0, hw = d.w || 25, s0 = d.s==null ? 0.2 : d.s, A = new Float32Array(n); let m = 0, ma = 0;
     const sk = d.skipB && S.j && S.w ? new Set(d.skipB) : null;   /* (d.skipB: bones whose points are never dyed - a robe's dye kept off the boots ([4, 5, 10, 11] the shins and feet), a red or brown dye off the face and bare forearms ([2, 7, 8, 13, 14])) */
-    for (let i=0;i<n;i++){ if (k && k[i]===1 && !d.all) continue; if (sk){ let t = 0; for (let q=0;q<4;q++) if (sk.has(S.j[i*4 + q])) t += S.w[i*4 + q]; if (t > 127) continue; } const r = c[i*3], g = c[i*3+1], b = c[i*3+2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 1e-4) continue; const sat = (mx - mn)/mx; let a; if (d.warm && r > b*1.12 && g > b*1.02 && sat > d.warm) continue;   /* (d.warm: warm points - skin, lips, a face's shadows - kept from a grey dye, which otherwise darkened a hooded face's shadows with the robe) */
+    for (let i=0;i<n;i++){ if (k && k[i]===1 && !d.all && !(d.warmL && L(c[i*3], c[i*3+1], c[i*3+2]) < d.warmL)) continue; if (sk){ let t = 0; for (let q=0;q<4;q++) if (sk.has(S.j[i*4 + q])) t += S.w[i*4 + q]; if (t > 127) continue; } const r = c[i*3], g = c[i*3+1], b = c[i*3+2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 1e-4) continue; const sat = (mx - mn)/mx; let a, wk = 1; if (d.warm && r > b*1.12 && g > b*1.02 && sat > d.warm){ if (!d.warmL) continue; wk = 1 - Math.max(0, Math.min(1, (L(r, g, b) - d.warmL*0.5)/(d.warmL*0.5))); if (!(wk > 0)) continue; }   /* (RS-976 d.warmL: only warm points at least this bright are kept - a skin's light; the dark warm browns of a black-brown robe and hood were kept undyed in patches, blotching the dyed robe) */   /* (d.warm: warm points - skin, lips, a face's shadows - kept from a grey dye, which otherwise darkened a hooded face's shadows with the robe) */
       if (d.grey){ a = Math.max(0, Math.min(1, (s0 - sat)/(s0*0.4))); if (d.vmax) a *= Math.max(0, Math.min(1, (d.vmax - L(r, g, b))/(d.vmax*0.3))); }
       else { if (sat < s0*0.6) continue; let hh = mx===mn ? 0 : mx===r ? 60*(((g - b)/(mx - mn)) % 6) : mx===g ? 60*((b - r)/(mx - mn) + 2) : 60*((r - g)/(mx - mn) + 4); if (hh < 0) hh += 360;
         const dh = Math.abs(((hh - h0 + 540) % 360) - 180); a = Math.max(0, Math.min(1, (hw - dh)/(hw*0.35))) * Math.max(0, Math.min(1, (sat - s0*0.6)/(s0*0.4))); }
-      if (!(a > 0)) continue; A[i] = a; m += a*L(r, g, b); ma += a; }
+      a *= wk; if (!(a > 0)) continue; A[i] = a; m += a*L(r, g, b); ma += a; }
     if (!ma) continue; m = Math.max(0.004, m/ma);
     for (let i=0;i<n;i++){ const a = A[i]; if (!a) continue; const f = Math.min(2.6, Math.pow(L(c[i*3], c[i*3+1], c[i*3+2])/m, d.g || 1));   /* (d.g < 1 softens the cloth's own light and dark: a near-black robe's creases and sheens, dyed, came out blotchy) */
       c[i*3] = c[i*3]*(1 - a) + q.r*f*a; c[i*3+1] = c[i*3+1]*(1 - a) + q.g*f*a; c[i*3+2] = c[i*3+2]*(1 - a) + q.b*f*a; } } } };
@@ -88,7 +88,8 @@ function mobKit(n){
   if (!n || typeof n!=='string') return null; if (MOBK[n]) return MOBK[n];
   if (!MOBK_RIGS[n]){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: asked for, and the figure is built without it for now) */
   const R = MOBK_RIGS[n]; if (R.face && !R.fk) R.fk = n;
-  const ex = (rig, s)=>{ if (s < 0 || !R.tail) return null; const g = new THREE.Group(); g.position.set(...R.tail); rig.hips.add(g); rig.tfxTail = g; return g; };
+  const ex = (rig, s)=>{ if (s < 0){ if (!R.cape) return null; const g = new THREE.Group(); g.position.set(...R.cape); rig.hips.add(g); rig.mkCape = g; return g; }   /* (RS-976: a kit's cape on bone 15, hung from the hips at its top's middle (R.cape, tools/mob3d/cape.py) - standing it moves with the hips as before; dead, mobkCapeFlat lays it down) */
+    if (!R.tail) return null; const g = new THREE.Group(); g.position.set(...R.tail); rig.hips.add(g); rig.tfxTail = g; return g; };
   ex.more = rig=>{ const W = R.wing; if (!W) return []; rig.mkWings = []; rig.mkWingF = W.f; const h = [];   /* (RS-961: a winged kit's wings, two bones a side - the inner from its root on the back to the wing's wrist (W.r, from the pelvis, in the chest's frame), the outer from the wrist out (W.e) - bones 17 to 20, posed by m3dPoseMkWings) */
     for (const s of [-1, 1]){ const a = new THREE.Group(), b = new THREE.Group(); a.position.set(-s*W.r[0], W.r[1], W.r[2]); rig.torsoIn.add(a); b.position.set(-s*W.e[0], W.e[1], W.e[2]); a.add(b); rig.mkWings.push({ s, a, b }); h.push(a, b); }
     return h; };
@@ -374,6 +375,12 @@ function mobkSwarmLie(S2, rnd){ const r = S2.meta && S2.meta.rig, g = S2.sub; if
   if (r.chest) r.chest.quaternion.copy(Q.chest); r.neck.quaternion.copy(Q.neck); r.head.quaternion.copy(Q.head); r.tailJ.forEach((x, i)=>x.j.quaternion.copy(Q.tail[i])); if (r.jaw) r.jaw.rotation.x = 0.15;
   S2.meta.anim = null; S2.meta.beast = false;   /* (the swarm's own anim leaves it lying) */
   g.rotateZ(side*Math.PI/2); g.updateMatrixWorld(true); return true; }   /* (the whole figure turned, so the scatter's box - the hide's bind box - turns with it) */
+/* (RS-976) a laid kit's box reaches down as far as its posed hide: the scatter's box is the hide's bind box, turned - lying, its legs
+   folded past it, and a dead hyena sank 1 to 2 % of its height into the floor */
+function mobkSwarmLow(g2, hold, box){ const T = THREE, v = new T.Vector3(), inv = new T.Matrix4().copy(hold.matrixWorld).invert(); let low = Infinity; g2.updateMatrixWorld(true);
+  g2.traverse(o=>{ if (!o.isSkinnedMesh || !o.geometry || o.visible===false) return; const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count/3000));
+    for (let i=0;i<P.count;i+=st){ v.fromBufferAttribute(P, i); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (v.y < low) low = v.y; } });
+  if (low < box.min.y) box.min.y = low; }
 /* (batch 15) an insect kit: one hide (tools/mob3d/irig.py: the carapace, the head, three bones a leg) on a rig of its own laid where
    the old figure stood (the kalphite's old scorpion stands in until it loads): each leg hung from a hip turned along it (rig.legs' hip,
    its yaw y0), the femur raised (fe), the tibia bent down at the knee (kn) and the foot flattened at the ankle (an), each joint about
@@ -627,6 +634,44 @@ function mobkTailFlat(e, r, C){ const T = THREE, g = r.tfxTail, M = r.skf; if (!
   const F = C.tf; if (!F.n) return; const k0 = Math.min(1, C.t/0.8), k = k0*k0*(3 - 2*k0);
   const qW = g.parent.getWorldQuaternion(new T.Quaternion()), nw = F.n.clone().applyQuaternion(qW.clone().multiply(F.q0)), up = new T.Vector3(0, nw.y < 0 ? -1 : 1, 0);
   const qA = new T.Quaternion().setFromUnitVectors(nw, up), tq = qW.clone().invert().multiply(qA).multiply(qW).multiply(F.q0); g.quaternion.copy(F.q0).slerp(tq, k); }
+/* (RS-976) a dead kit's cape laid down: a cape hung behind the back is one stiff sheet on the hips, and a body that fell on its side
+   stood it up beside itself like a wall. Its sheet (the points bone 15 holds, cape.py: its plane from their spread, as mobkTailFlat
+   finds a tail's) is pressed toward the floor by how far it stands off level - over the back of a body face down or under one face up
+   it is level, and left as it lies - down to CAPE_FLAT.sq of its height once it stands CAPE_FLAT.tilt of a quarter turn off level: the
+   cloth lies crumpled on the ground behind the back. (Turning it level about its top, CAPE_FLAT.turn, tore it from the waist and swung it
+   out behind as a board: off.) Over the 0.8 s of the fall (CAPE_FLAT.t) */
+const CAPE_FLAT = { t:0.8, sq:0.05, tilt:0.25, turn:0 };
+function mobkCapeFlat(e, r, C){ const T = THREE, g = r.mkCape, M = r.skf; if (!g || !M || !M.skeleton) return;
+  if (!C.cf){ C.cf = { n:null };
+    try{ const bi = M.skeleton.bones.findIndex(b=>b.parent===g); if (bi < 0) return;
+      const SI = M.geometry.attributes.skinIndex, SW = M.geometry.attributes.skinWeight, PA = M.geometry.attributes.position, inv = new T.Matrix4().multiplyMatrices(M.skeleton.boneInverses[bi], M.bindMatrix), P = [];   /* (the bind pose in the bone's frame - the bone sits on g unturned - whatever pose the body is in) */
+      for (let i=0;i<SI.count && P.length < 800;i+=2){ let w = 0; for (let c=0;c<4;c++) if (SI.getComponent(i, c)===bi) w += SW.getComponent(i, c); if (w < 0.8) continue;
+        P.push(new T.Vector3().fromBufferAttribute(PA, i).applyMatrix4(inv)); }
+      if (P.length < 12) return; const c = P.reduce((a, p)=>a.add(p), new T.Vector3()).multiplyScalar(1/P.length), cv = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      for (const p of P){ const d = [p.x - c.x, p.y - c.y, p.z - c.z]; for (let a=0;a<3;a++) for (let b=0;b<3;b++) cv[a*3 + b] += d[a]*d[b]; }
+      const pw = (v, dfl)=>{ for (let it=0;it<40;it++){ const x = [0, 1, 2].map(a=>cv[a*3]*v.x + cv[a*3 + 1]*v.y + cv[a*3 + 2]*v.z); v.set(x[0], x[1], x[2]); if (dfl) v.addScaledVector(dfl, -v.dot(dfl)); v.normalize(); } return v; };
+      const a1 = pw(new T.Vector3(0.1, 1, 0.2).normalize()), a2 = pw(new T.Vector3(1, 0.1, 0.3).normalize(), a1); C.cf.n = new T.Vector3().crossVectors(a1, a2).normalize(); C.cf.q0 = g.quaternion.clone(); C.cf.p0 = g.position.clone(); C.cf.c = c;
+    }catch(err){ C.cf.n = null; } }
+  const F = C.cf; if (!F.n) return; const k0 = Math.min(1, C.t/CAPE_FLAT.t), k = k0*k0*(3 - 2*k0);
+  g.matrixAutoUpdate = true; g.position.copy(F.p0); g.scale.set(1, 1, 1); g.quaternion.copy(F.q0); g.updateMatrixWorld(true);
+  const qW = g.parent.getWorldQuaternion(new T.Quaternion()), nw = F.n.clone().applyQuaternion(qW.clone().multiply(F.q0)), up = new T.Vector3(0, nw.y < 0 ? -1 : 1, 0), tilt = 1 - Math.abs(nw.y);
+  if (CAPE_FLAT.turn){ const qA = new T.Quaternion().setFromUnitVectors(nw, up), tq = qW.clone().invert().multiply(qA).multiply(qW).multiply(F.q0); g.quaternion.copy(F.q0).slerp(tq, k*CAPE_FLAT.turn); g.updateMatrixWorld(true); }   /* (turning it level about its top tore it from the waist and swung it out behind as a board: off) */
+  const f = 1 - (1 - CAPE_FLAT.sq)*Math.min(1, tilt/CAPE_FLAT.tilt)*k; if (f > 0.999) return;   /* (pressed toward the floor: the sheet's world heights scaled about the floor by f) */
+  const fy = e.holder.matrixWorld.elements[13], S = new T.Matrix4().set(1, 0, 0, 0, 0, f, 0, fy*(1 - f), 0, 0, 1, 0, 0, 0, 0, 1), Wm = S.multiply(g.matrixWorld);
+  g.matrixAutoUpdate = false; g.matrix.copy(g.parent.matrixWorld).invert().multiply(Wm); g.matrixWorld.copy(Wm); for (const ch of g.children) ch.updateMatrixWorld(true); }
+/* (RS-976) a dead winged kit's wing that the fall left standing up off the body - lying on its side, the upper wing stood straight up in
+   the air from the shoulder, its membrane stretched taut like a sail - is pressed down toward its own root: the wing's world heights over
+   its root scaled by f, by how far its wrist points up from the root (WING_FLAT.f once it points WING_FLAT.up of the way straight up),
+   eased in over WING_FLAT.t s. A wing hanging down is left as it lies (it lies on the floor). Called before the floor lift (m3dKitLift),
+   so the body is still set down by what it shows */
+const WING_FLAT = { f:0.3, up:0.3, t:0.8 };
+function mobkWingFlat(e){ const T = THREE, r = e.rig, C = e.chain, S = mobkWingFlat; if (!r || !r.mkWings || !C) return; const k0 = Math.min(1, C.t/WING_FLAT.t), k = k0*k0*(3 - 2*k0);
+  const v = S.v || (S.v = new T.Vector3()), w = S.w || (S.w = new T.Vector3()), M = S.M || (S.M = new T.Matrix4());
+  for (const W of r.mkWings){ const g = W.a; g.matrixAutoUpdate = true; g.updateMatrix(); g.matrixWorld.multiplyMatrices(g.parent.matrixWorld, g.matrix); W.b.updateMatrixWorld(true);
+    v.setFromMatrixPosition(g.matrixWorld); w.setFromMatrixPosition(W.b.matrixWorld); const d = v.distanceTo(w), up = d > 1e-5 ? Math.max(0, w.y - v.y)/d : 0;
+    const f = 1 - (1 - WING_FLAT.f)*Math.min(1, up/WING_FLAT.up)*k; if (f > 0.999) continue; const ry = v.y;
+    M.set(1, 0, 0, 0, 0, f, 0, ry*(1 - f), 0, 0, 1, 0, 0, 0, 0, 1).multiply(g.matrixWorld); g.matrixAutoUpdate = false; g.matrix.copy(g.parent.matrixWorld).invert().multiply(M); g.matrixWorld.copy(M);
+    for (const ch of g.children) ch.updateMatrixWorld(true); } }
 function mobkHydraDead(r, k){ const T = THREE, D = HYD_KIT.dead, S = mobkHydraDead, q = S.q || (S.q = new T.Quaternion()), e = S.e || (S.e = new T.Euler());
   for (const H of r.hydN){ if (!H.dq) H.dq = H.J.map((_, i)=>new T.Quaternion().setFromEuler(i ? new T.Euler(D[i] || 0, (H.bend || 0)*HYD_KIT.deadBend*(HYD_KIT.deadS[i - 1] == null ? 1 : HYD_KIT.deadS[i - 1]), 0) : new T.Euler(D[0], H.yaw*HYD_KIT.deadFan, 0, 'YXZ')));   /* (each link turned a little the same way: a loose curve along the ground, the next neck curving the other way) */
     H.J.forEach((g, i)=>g.quaternion.slerp(H.dq[i], k)); q.setFromEuler(e.set(HYD_KIT.deadHead, 0, 0)); H.head.quaternion.slerp(q, k); H.jk.rotation.x *= 1 - k*0.6; } }
@@ -1292,6 +1337,22 @@ if 'userData.kitBack' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-971)
     rep("  if (m.userData.tri) m3dTriplanar(m, m.userData.tri);",
         "  if (m.userData.kitBack){ const r3 = m.onBeforeCompile, k3 = m.customProgramCacheKey; m.onBeforeCompile = sh=>{ r3(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\\n  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.3, vec3(0.045, 0.03, 0.028));'); }; m.customProgramCacheKey = ()=>k3.call(m) + 'kb'; }   /* (RS-971: a kit hide's inside, seen through a cut, near black) */\n  if (m.userData.tri) m3dTriplanar(m, m.userData.tri);")
 
+if 'RIG.gloss' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-976): a kit whose rig says gloss ([roughness, metalness, bump]) gets a glossy clone of its hide's material
+    rep("    let mm = fm || m3dMat(mats, '#ffffff', 'skin', true); if (RIG && RIG.back){",
+        "    let mm = fm || m3dMat(mats, '#ffffff', 'skin', true); if (RIG && RIG.gloss){ const G3 = RIG.gloss, kg = 'kg|' + mm.uuid + '|' + G3.join(','); mm = mats[kg] || (mats[kg] = (()=>{ const c = mm.clone(); c.roughness = G3[0]; c.metalness = G3[1] || 0; if (c.normalScale && G3[2] != null) c.normalScale.set(G3[2], G3[2]); return m3dRimify(c); })()); }   /* (RS-976: a glossy hide - the umber hulk's chitin) */\n    if (RIG && RIG.back){")
+
+if 'mobkCapeFlat(e, r, C)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-976): a dead kit's cape laid down (mobkCapeFlat), beside the tail's
+    rep("  if (r.tfxTail && r.mobk && typeof mobkTailFlat==='function') mobkTailFlat(e, r, C);   /* (batch 13: a kit's stiff tail laid flat on the floor) */\n",
+        "  if (r.tfxTail && r.mobk && typeof mobkTailFlat==='function') mobkTailFlat(e, r, C);   /* (batch 13: a kit's stiff tail laid flat on the floor) */\n  if (r.mkCape && r.mobk && typeof mobkCapeFlat==='function') mobkCapeFlat(e, r, C);   /* (RS-976: and its cape) */\n")
+
+if 'mobkWingFlat(e)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-976): a dead winged kit's upright wing pressed down (mobkWingFlat), before the floor lift
+    rep("  if (e.rig.mkWings){ e.holder.updateMatrixWorld(true); }\n",
+        "  if (e.rig.mkWings){ e.holder.updateMatrixWorld(true); if (typeof mobkWingFlat==='function') mobkWingFlat(e); }   /* (RS-976: a wing left standing up pressed down) */\n")
+
+if 'mobkSwarmLow(g2, hold, box)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-976): a laid swarm kit's box as low as its posed hide (mobkSwarmLow)
+    rep("hold.attach(g2); const box = m3dRbBox([g2], hold); if (box.isEmpty()) continue;\n",
+        "hold.attach(g2); const box = m3dRbBox([g2], hold); if (box.isEmpty()) continue; if (lie && typeof mobkSwarmLow==='function') mobkSwarmLow(g2, hold, box);   /* (RS-976: as low as its folded legs) */\n")
+
 if 'm3dTentKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (batch 16): an octopus portrait with a kit (its body and one arm hide) is built by m3dTentKit; the old pose hands each arm's line to the kit (r.armSet); a skin with a hide texture keyed apart from the scaled ones
     rep("function m3dTentacled(o){\n", "function m3dTentacled(o){\n  if (o && o.mobk && typeof m3dTentKit==='function'){ const K = m3dTentKit(o); if (K) return K; }   /* (batch 16: an image-to-3D octopus; its old figure until the kits load) */\n")
     rep("        const F = m3dSpineFrames(pts); m3dTubeSet(A.tb, pts, F, r.rad); }); };", "        const F = m3dSpineFrames(pts); if (r.armSet) r.armSet(r, A, pts, F); else m3dTubeSet(A.tb, pts, F, r.rad); }); };   /* (batch 16: a kit's arm hide on the line) */")
@@ -1342,6 +1403,7 @@ for n in names or []:
             bio = io.BytesIO(); im.save(bio, 'JPEG', quality=sq, optimize=True, progressive=False, subsampling=0 if sq >= 80 else 2)
             if (bio.tell() + 2) // 3 * 4 <= STEX_KB * 1024: break
         rg['stex'] = base64.b64encode(bio.getvalue()).decode()
+    if mobs.get(n, {}).get('rig', {}).get('gloss'): rg['gloss'] = mobs[n]['rig']['gloss']   # (RS-976: [roughness, metalness, bump] for a glossy hide - the umber hulk's chitin, matte as Pixal3D's paint, shone like lacquer in its picture)
     if mobs.get(n, {}).get('rig', {}).get('splitCuts') or mobs.get(n, {}).get('rig', {}).get('back'): rg['back'] = 1   # (RS-971: the hide drawn two-sided, the inside dark - what shows through a hole the image-to-3D mesh left, or a cut, is the dark inside, not the floor behind)
     kit_file(kit, b, json.dumps(rg, separators=(',', ':')))
     print(kit, 'packed', len(b), 'bytes', ('face %d px q%d %d bytes' % (FPX, qu, len(fj))) if fj else '' + ((' hide texture q%d %d bytes' % (sq, len(rg['stex']))) if rg.get('stex') else ''))

@@ -56,6 +56,15 @@ def main_t():
     ok = np.zeros(n, bool); ok[list(seen)] = True; kt &= ok[TR].all(1)
     keep = [list(map(int, t)) for t in TR[kt]]
     log('cut at', cF, 'front', cB, 'back of the height', round(H, 4), '- triangles kept', len(keep), 'of', len(TR))
+    if RC.get('rimSnap'):   # (RS-976: the cut runs along triangle edges - kept only whole above the line, the rim between the arm roots was a jagged saw: each point on the hole's rim laid down on the cut's line, when it lies within rimSnap x height above it)
+        ec = {}
+        for t_ in keep:
+            for a_, b_ in ((t_[0], t_[1]), (t_[1], t_[2]), (t_[2], t_[0])): k_ = (min(a_, b_), max(a_, b_)); ec[k_] = ec.get(k_, 0) + 1
+        rim = sorted({i for e_, c_ in ec.items() if c_ == 1 for i in e_}); bs = float(RC['rimSnap']) * H; ns = 0
+        for i in rim:
+            ly = float(cutY(np.array([G[i, 2]]))[0])
+            if 0 <= G[i, 1] - ly < bs: G[i, 1] = ly; ns += 1
+        log('rim: points laid on the cut', ns, 'of', len(rim))
     keep = cap_holes(keep, G, np.zeros(n, int))
     used = sorted({i for t in keep for i in t}); remap = {o: k for k, o in enumerate(used)}
     # colours: the mesh's own paint, or the projection; each region to the picture's

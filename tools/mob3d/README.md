@@ -785,3 +785,33 @@ seeds of the death from the side and from the game camera, with top / standing, 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water
 index codes, 12-bit delta positions, planar attributes, one raw deflate. Since RS-959 the kits are side files (above), so their number
 no longer counts against the html's 32 MiB; each is only fetched when a creature that wears it is about.
+
+### Third polish (RS-976): faces, the death knight's cape, dead wings, lid and rim cuts, gloss
+
+- **New pictures for faces** (duelist, castle servant): `mobs.json` `desc` starts "a natural relaxed face seen squarely from the
+  front with even flat light from the front and no shadows on it", and `h: 1536, w: 1024` makes the figure, and so the face, bigger
+  in the picture. Four candidates each; `duelist_182439060914` and `servant_695178257200` kept, rigged with the face texture as before.
+  New `rig.py` options: `armFrom` (-1 or 1) traces both arms from one side and mirrors them (the servant's right arm ran into its
+  apron); `crotchH` (RS-969) set the servant's crotch by hand at .362 (the apron hid it: traced at .274 of the height, the pelvis came
+  out low and the kit 27% too tall, since the game's scale is the pelvis at .47).
+- **Own paint for the head** (jester, cultist): `face: 'own', faceTex: false`; `ownWhite: [k, ring]` darkens head-front points in
+  the face box brighter than the picture's skin mean + k spreads (the jester's pale streaks) to the zone's 6th-percentile colour.
+- **mobDye `warmL`** (pack.py `MOBK_PAINT` and the html): a dye with `warm` skipped every warm patch whole; with `warmL` a warm
+  point is still dyed when darker than `warmL` and eased in up to twice that (the cultists' robes were blotched brown).
+- **Capes** (`cape.py <name> [--y0 --y1 --z0 --z1 --lz0 --lz1 --bone]`): post-processes `out/<name>.json` in place, no re-rig - the
+  hips/chest-led (and, well behind the legs, thigh/shin-led) points behind and below the waist move to bone 15 and `rig.cape` holds its
+  pivot. The death knight: `--y0 .64 --y1 .52 --z0 -.085 --z1 -.105 --lz0 -.085 --lz1 -.105`; run it again after any re-rig of that
+  kit. In game `mobKit` hangs bone 15 from the hips (standing: unchanged), and `mobkCapeFlat` (called from `m3dChainPose`) presses
+  the cape's world heights toward the floor by how far its sheet stands off level (`CAPE_FLAT`: sq .05 once it stands .25 of a
+  quarter turn off level, over .8 s). Turning the sheet level (`CAPE_FLAT.turn`) tore it from the waist: off.
+- **Dead wings** (`mobkWingFlat`, `WING_FLAT`, called in `m3dKitLift` before the floor lift): a wing whose wrist points up from its
+  root has its heights over the root scaled to `f` .3 - no more wings standing like sails off a body lying on its side.
+- **Swarm boxes** (`mobkSwarmLow`): a laid pack beast's rigid box reaches as low as its posed hide (hyenas sank 1-2% into the floor).
+- **`mrig.py lidSnap`** (the mimic: .03): every cut point and its copy laid on the lid's line, as `lipSnap` - a straight seam shut,
+  a clean rim open. **`trig.py rimSnap`** (the octopus body: .05): the cut rim's points laid on the cut's line before the cap.
+- **`gloss: [roughness, metalness, bump]`** in a people kit's rig (packed as `rig.gloss`, read by `skfKit`): the umber hulk
+  `[.2, .15, .35]`.
+- Probes: `t_zr976` (as `t_zq975`, plus undead portraits, `ZDEAD` with a fixed 1/60 step so deaths repeat run to run, `ZPRE` code
+  run first, `ZSBY` stretch by bone pair, `ZMOUTH` gape rows, `ZLOW` low rim views); `t_zr976game` the touched kits in play.
+- Tried and left: the shark's lips (`lipBand` .03/.07, `headX` .6 - the ragged corners come from a cut line that is straight in z
+  while the mesh's mouth curves; .07 added a strut); spreading dead demon wings wider instead (`m3dKitLift`'s fold .4: wings stood up).

@@ -85,7 +85,7 @@ module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOB
       out.broken = { kit:!!K, body:!!m, uf:m && m.material.userData.face, on:MOBK_FACE.zzbroken ? MOBK_FACE.zzbroken.on.value : null }; R.render(sc, cam); }
     out.programs = R.info.programs.length; R.dispose(); return out; }, [FAM, maidJs]);
   console.log(JSON.stringify(F)); if (cerr.length) throw new Error('shader errors: ' + cerr.join(' | ')); if (errs.length) throw new Error(errs.join(' | '));
-  for (const kit in FAM){ const o = F[kit], want = kit!=='knight';
+  for (const kit in FAM){ const o = F[kit], want = kit!=='knight' && kit!=='jester' && kit!=='cultist';   /* RS-976: the jester and the cultist paint their heads in the mesh's own colours, no face texture */
     if (o.face!==want) throw new Error(kit + (want ? ': has a face texture' : ': no face texture (a visor)'));
     if (!o.shareUv || !o.shareFace) throw new Error(kit + ': its portraits share one face ' + JSON.stringify(o));
     for (const f of o.fams){ if (want && (f.uf!==kit || !f.fuv || f.key!=='m3drimskinface')) throw new Error(f.kind + ': drawn with its face ' + JSON.stringify(f)); if (!want && (f.uf || f.fuv)) throw new Error(f.kind + ': no face texture ' + JSON.stringify(f)); }

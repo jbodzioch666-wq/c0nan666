@@ -219,6 +219,12 @@ def main_m():
         T2.append(tuple(t2))
     if S2: S = np.vstack([S, np.array(S2)]); out = np.vstack([out, np.array(O2)]); Wt = Wt + W2; lead = np.r_[lead, [w[0][0] for w in W2]]
     log('cut: triangles across the lid line', nc, 'points copied', len(S2))
+    if RC.get('lidSnap') and S2:   # (RS-976: the cut ran along triangle edges, a saw of little teeth on the lid's lower edge and the chest's rim - a pale zigzag of light through it with the lid all but shut, a ragged flap on the rim with it wide: each cut point and its copy laid on the lid's line, moved up or down only, when it lies within lidSnap x height of it)
+        bs = float(RC['lidSnap']) * H; ns = 0
+        for (i, _), j in dupk.items():
+            ly = yb + (yf - yb) * min(1.2, max(-.2, (float(S[i, 2]) - zb0) / D))
+            if abs(float(S[i, 1]) - ly) < bs: S[i, 1] = ly; S[j, 1] = ly; ns += 1
+        log('cut: points laid on the line', ns, 'of', len(dupk))
     np.savez(os.path.join(OUT, NAME + '_dbg.npz'), S=S / H, b=lead, c=out)
     # out: scaled so the height is 1, the box's middle over the origin, the floor at y 0
     y0 = float(S[:, 1].min()); K = 1.0 / (float(S[:, 1].max()) - y0)   # (the squashed legs: the feet on the floor again and the top at 1)
