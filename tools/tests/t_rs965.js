@@ -5,7 +5,7 @@
 // models/ unchanged; a dragon built before its kit is the old figure, swapped in place as the kit when it comes; the kit's rig and bones;
 // every wired portrait as long as its old figure, its spread wings as wide, its height within 10%; spread wings 1.6x as wide as folded;
 // the jaw opens on the bite and the breath; the neck and tail bend with the old animation; the breath leaves from the mouth; the hide
-// holds together through walk, wind-up, breath, bite and death; dead it lies flat on its side on the floor, the same over three seeds;
+// holds together through walk, wind-up, breath, bite and death; dead (RS-966) it lies on its belly on the floor, low, its wings flat, the same over three seeds;
 // each colour's scales, belly and membranes by region; the scales' finish, not fur
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200))); page.setDefaultTimeout(0);
@@ -13,7 +13,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
   { const f = path.join(ROOT, 'models', 'dragon.js'); if (!fs.existsSync(f)) throw new Error('models/dragon.js is there'); const t = fs.readFileSync(f, 'latin1');
     if (!t.startsWith("mobkLoaded('dragon','") || /[^\x00-\x7f]/.test(t) || t.includes('\r') || !t.includes('"dragon":1') || !t.includes('"neckJ":')) throw new Error('dragon.js: one ASCII line, mobkLoaded, a dragon rig'); }
   { const changed = []; let head = ''; try{ head = cp.execSync('git ls-tree --name-only HEAD models/', { cwd:ROOT, encoding:'utf8' }); }catch(e){ head = ''; }
-    for (const p of head.split('\n').map(s=>s.trim()).filter(s=>/^models\/\w+\.js$/.test(s))){ const was = cp.execSync('git show HEAD:' + p, { cwd:ROOT, maxBuffer:1 << 26 }), now = fs.readFileSync(path.join(ROOT, p)); if (!was.equals(now)) changed.push(p); }
+    for (const p of head.split('\n').map(s=>s.trim()).filter(s=>/^models\/\w+\.js$/.test(s) && s!=='models/dragon.js')){ const was = cp.execSync('git show HEAD:' + p, { cwd:ROOT, maxBuffer:1 << 26 }), now = fs.readFileSync(path.join(ROOT, p)); if (!was.equals(now)) changed.push(p); }
     if (changed.length) throw new Error('the earlier kits are as they were: ' + changed); }
 
   const a = await page.evaluate(()=>{ const out = { st0:MOBK_ST.dragon || null };
@@ -67,7 +67,8 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
       pose(e, 1.3, 0, 0, 0, 0); const top = box(e).max.y; m3dKill(m, { dmg:[30, 12, 60][si], maxHp:10, kind:['melee', 'ranged', 'magic'][si], crit:si!==1 }); for (let i=0;i<240;i++) m3dSweep(); e.holder.updateMatrixWorld(true);
       const sk = e.rig.skf, Q = verts(sk), hy = e.holder.matrixWorld.elements[13]; let lo = 1e9, hi = -1e9; for (let i=1;i<Q.length;i+=3){ lo = Math.min(lo, Q[i]); hi = Math.max(hi, Q[i]); }
       const up = new T.Vector3(0, 1, 0).applyQuaternion(e.rig.body.getWorldQuaternion(new T.Quaternion()));
-      out.dead.push({ low:+(lo - hy).toFixed(3), top:+((hi - hy)/top).toFixed(2), upY:+Math.abs(up.y).toFixed(2), st:stretch(sk, Q, top) });
+      let wy = -1e9; { const BN = MOBK_PARTS.dragon.skin.bones, si = sk.geometry.attributes.skinIndex; for (let i=0;i<si.count;i++) if (/^w[abc]\./.test(BN[si.getX(i)])) wy = Math.max(wy, Q[i*3+1]); }   /* (RS-966: the wings' highest point) */
+      out.dead.push({ low:+(lo - hy).toFixed(3), top:+((hi - hy)/top).toFixed(2), wing:+((wy - hy)/top).toFixed(2), upY:+up.y.toFixed(2), st:stretch(sk, Q, top) });
       e.holder.parent && e.holder.parent.remove(e.holder); M3D.inst.delete(m); M3D.live.delete(e); }
     Math.random = rnd0;
     /* each colour by region: the scales near its scale, the belly near its belly, the membranes darker than the scales */
@@ -93,7 +94,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
   A(b.mouth.d < 0.05*b.mouth.top && b.mouth.fwd > 0, 'the breath leaves from the mouth');
   A(b.mat.scales && !b.mat.fur && b.mat.skins===1, 'one skinned hide in the scales\' finish, no fur');
   for (const [nm, s] of Object.entries(b.st)) A(!s.nan && s.bad <= s.tris*(['stand', 'walkA', 'walkB', 'flight'].includes(nm) ? 0.004 : 0.012), 'the hide holds together: ' + nm + ' ' + s.bad + ' of ' + s.tris);
-  for (const d of b.dead){ A(Math.abs(d.low) < 0.03 && d.top < 0.75 && d.upY < 0.35, 'dead: on its side on the floor, flat ' + JSON.stringify(d)); A(!d.st.nan && d.st.bad <= d.st.tris*0.012, 'dead: the hide holds together ' + JSON.stringify(d.st)); }
+  for (const d of b.dead){ A(Math.abs(d.low) < 0.03 && d.top < 0.55 && d.upY > 0.9, 'dead (RS-966): on its belly on the floor, low - its top under 55% of its standing height ' + JSON.stringify(d)); A(d.wing < 0.5, 'dead (RS-966): the wings collapsed flat, under half its standing height ' + JSON.stringify(d)); A(!d.st.nan && d.st.bad <= d.st.tris*0.012, 'dead: the hide holds together ' + JSON.stringify(d.st)); }
   A(b.dead.every(d=>d.top===b.dead[0].top || Math.abs(d.top - b.dead[0].top) < 0.08), 'dead: the same over three seeds');
   for (const [k, v] of Object.entries(b.var)){ A(v.scaleL > 0.5 && v.scaleL < 2 && (v.scaleH < (v.sat < 0.5 ? 0.1 : 0.06)), k + ': the scales in its own colour ' + JSON.stringify(v));
     A(v.bellyL > 0.5 && v.bellyL < 2 && v.membDark < 1, k + ': the belly in its own colour, the membranes darker ' + JSON.stringify(v)); }

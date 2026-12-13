@@ -275,9 +275,10 @@ function mobkBeastRest(r, side){
   const T = THREE, E = (x, y, z)=>new T.Quaternion().setFromEuler(new T.Euler(x, y, z)), Q = { side };
   Q.legs = r.legs.map(L=>{ const top = L.fx===side; return { up:E(L.fz > 0 ? -0.35 : 0.3, 0, -side*(top ? 0.22 : 0.06)), knee:E(L.fz > 0 ? 0.12 : -0.15, 0, 0), ank:E(L.fz > 0 ? -0.1 : 0.12, 0, 0) }; });
   Q.chest = E(0, -side*0.08, 0); Q.neck = E(0.12, -side*0.3, 0); Q.head = E(0.1, -side*0.22, 0); Q.tail = r.tailJ.map((_, i)=>E(0.08, -side*(i ? 0.12 : 0.2), 0));
-  if (r.mobkDragon){ /* (RS-965: a dragon dies on its belly - too long and winged to roll on its side: the legs splayed out flat, the long neck laid forward along the ground in a gentle curve to one side, the head down on it, the tail out behind curving the other way) */
-    if (DRK_KIT.belly) Q.belly = 1, Q.legs = r.legs.map(L=>({ up:E(L.fz > 0 ? -0.4 : 0.35, 0, L.fx*(L.fz > 0 ? 1.0 : 0.85)), knee:E(L.fz > 0 ? 0.35 : -0.35, 0, 0), ank:E(L.fz > 0 ? -0.2 : 0.25, 0, 0) })), Q.chest = E(0, 0, 0);
-    const DN = [0.55, 0.36, 0.22, 0.1, 0.04]; Q.neckJ = r.neckJ.map((_, i)=>E(DN[i] || 0, Q.belly ? side*0.12 : 0, 0)); Q.neck = Q.neckJ[0]; Q.head = E(0.18, Q.belly ? side*0.1 : 0, 0); Q.tail = r.tailJ.map((_, i)=>E(i < 2 ? 0.08 : i > 5 ? -0.1 : 0.02, Q.belly ? -side*0.09 : 0, 0)); }   /* (on its side the ground is the body's own up-and-down plane: the neck and tail bend in it, by pitch) */
+  if (r.mobkDragon){ /* (RS-966: a dragon dies in one pose of its own, the same whatever threw it: on its belly, the body low, the legs splayed flat out to its sides (forelegs reaching forward, hind legs back), the long neck stretched forward and down along the ground in a gentle curve, the head flat on it, the tail laid out behind curving the other way; its wings collapse flat on the ground beside it (mobkDragonWings, DRK_KIT.wd.dead). DRK_KIT.dead holds the angles) */
+    const D = DRK_KIT.dead; Q.side = 1; Q.belly = 1; Q.chest = E(0, 0, 0);
+    Q.legs = r.legs.map(L=>{ const sx = Math.sign(L.hip.position.x) || L.fx, P = L.fz > 0 ? D.fore : D.hind; return { up:E(P[0], 0, sx*P[1]), knee:E(P[2], 0, sx*(P[4] || 0)), ank:E(P[3], 0, 0) }; });
+    Q.neckJ = r.neckJ.map((_, i)=>E(D.neck[i] || 0, D.neckY, 0)); Q.neck = Q.neckJ[0]; Q.head = E(D.head, D.neckY, 0); Q.tail = r.tailJ.map((_, i)=>E(D.tail[i] || 0, D.tailY*(i ? 1 : 0.5), 0)); }
   return Q;
 }
 function mobkBeastDead(e){
@@ -289,7 +290,7 @@ function mobkBeastDead(e){
   if (k > 0){ const b = r.body;
     if (!C.mkRest){ const up = v.set(0, 1, 0).applyQuaternion(b.quaternion), fw = new T.Vector3(0, 0, 1).applyQuaternion(b.quaternion), sd = new T.Vector3(1, 0, 0).applyQuaternion(b.quaternion);
       C.mkRest = mobkBeastRest(r, up.dot(new T.Vector3(0, 1, 0).cross(fw).normalize()) >= 0 ? -1 : 1); C.mkYaw = Math.atan2(fw.x, fw.z); void sd; }   /* (the side it already leans to: up tipped toward its right lies it on its right) */
-    const Q = C.mkRest; S.qb = S.qb || new T.Quaternion(); S.qb.setFromEuler(new T.Euler(0, C.mkYaw, Q.belly ? 0 : Q.side*Math.PI/2, 'YXZ'));
+    const Q = C.mkRest; S.qb = S.qb || new T.Quaternion(); S.qb.setFromEuler(new T.Euler(Q.belly && DRK_KIT.dead ? DRK_KIT.dead.pitch || 0 : 0, C.mkYaw, Q.belly ? 0 : Q.side*Math.PI/2, 'YXZ'));
     b.quaternion.slerp(S.qb, k); if (r.chest) r.chest.quaternion.slerp(Q.chest, k);
     r.legs.forEach((L, i)=>{ L.up.quaternion.slerp(Q.legs[i].up, k); L.knee.quaternion.slerp(Q.legs[i].knee, k); L.ank.quaternion.slerp(Q.legs[i].ank, k); });
     (r.neckJ || [r.neck]).forEach((o, i)=>o.quaternion.slerp((Q.neckJ || [Q.neck])[i], k)); r.head.quaternion.slerp(Q.head, k); r.tailJ.forEach((x, i)=>x.j.quaternion.slerp(Q.tail[i], k)); }
@@ -297,7 +298,10 @@ function mobkBeastDead(e){
   if (r.dkW){ r.dkSide = C.mkRest ? C.mkRest.side : 1; mobkDragonWings(r, 0, 0, 0, 0, null, k); }   /* (RS-964: the wings folded flat along its flanks as it falls) */   /* (RS-965: a dragon's spread out on the ground to its sides) */
   const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
   const P = m.geometry.attributes.position, st = S.st || 13, hy = e.holder.matrixWorld.elements[13]; let low = Infinity;
+  const U = m.userData; U.lowN = (U.lowN || 0) + 1;
+  if (!U.lowIx || U.lowN % 20===1){ const ys = []; for (let i=0;i<P.count;i++){ m.getVertexPosition(i, v); ys.push([v.applyMatrix4(m.matrixWorld).y, i]); } ys.sort((a, b)=>a[0] - b[0]); U.lowIx = ys.slice(0, 48).map(q=>q[1]); }   /* (RS-966: now and then every point, the lowest kept: a stride missed claw and wing tips under the floor) */
   for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
   low -= hy; if (Math.abs(low) > 0.002){ e.root.position.y -= low; C.lift = (C.lift || 0) - low; e.holder.updateMatrixWorld(true); }   /* (down onto the floor as well as up off it: the chain's own lift reads the hide's standing bounds) */
 }
 /* (RS-965) the dragon by image-to-3D (tools/mob3d/qrig.py's chain mode, rig.dragon): one skinned hide over its own joints - the body and
@@ -382,7 +386,9 @@ function m3dDragonKit(o){
   M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height and foot: scaled and hit as before) */
   return root;
 }
-DRK_KIT.wd = { fold:[[0.6, 0.8, 0.05], [0.5, 0.6, -0.8], [0.3, 0, -1]], spread:[[0.9, 0.45, 0.05], [1, 0.2, 0], [0.9, -0.05, -0.5]] };
+DRK_KIT.dead = { fore:[0.5, 0.6, -1.4, 0.9, 0], hind:[-0.5, 0.6, 1.4, -0.9, 0], neck:[0.7, 0.35, 0.2, 0.1, 0.05], neckY:0.08, head:-1.25, tail:[0.35, 0.1, 0, 0, 0, 0, -0.15, -0.2], tailY:-0.1, pitch:0 };   /* (RS-966: the dead pose's angles - legs [up pitch, up splay out, knee, ankle, knee splay], fore and hind; the neck's links and the head by pitch (+ forward and down), neckY/tailY the curve to one side) */
+DRK_KIT.lairRear = [0.25, 0.15, 0.05, 0, 0, -0.05, -0.15];   /* (RS-966: the lair's dragon rearing: its neck's links and head by pitch (+ forward and down), then the body's pitch) */
+DRK_KIT.wd = { dead:[[1, 0, -0.1], [0.5, -0.6, -0.6], [0.4, -0.1, -1]], fold:[[0.6, 0.8, 0.05], [0.5, 0.6, -0.8], [0.3, 0, -1]], spread:[[0.9, 0.45, 0.05], [1, 0.2, 0], [0.9, -0.05, -0.5]] };
 /* (RS-965) the dragon kit's wings: each bone turned to aim along a direction set per pose in the chest's frame (DRK_KIT.wd, the right
    wing's; the left mirrored) - folded up and back along its back at rest (a little sway as it walks), spread out wide through the
    wind-up, the strike, the breath's rear and blast and in flight (e.lift), beating then; dead >= 0 turns the folded wings in over its back about the body's
@@ -398,9 +404,108 @@ function mobkDragonWings(r, t, mv, wind, strike, e, dead){
   const fly = !D && !!(e && e.lift), k = D ? 0 : fly ? 1 : Math.min(1, Math.max(wind || 0, strike || 0, rear, blast)*1.6);
   const flap = D ? 0 : fly ? 0.55*Math.sin(t*6) : 0.12*blast*Math.sin(t*9) + 0.2*(strike || 0) - 0.12*(wind || 0), sway = D ? 0 : (1 - k)*(mv ? 0.05*Math.sin(t*2.2) : 0.02*Math.sin(t*1.3));
   for (const W of r.dkW){ for (let i=0;i<3;i++){ const o = W.g[i]; o.quaternion.fromArray(W.qf[i]); if (k > 0) o.quaternion.slerp(qa.fromArray(W.qs[i]), k); }
-    const fl = D ? Math.min(1, dead)*(DRK_KIT.belly ? -DRK_KIT.deadDrop : W.s===r.dkSide ? DRK_KIT.deadIn[0] : DRK_KIT.deadIn[1]) : flap;   /* (dead: both wings turned in over its back, the upper one further, so lying on its side they lie flat on the ground behind it, one over the other) */
-    W.g[0].scale.x = D ? 1 - DRK_KIT.deadSq*Math.min(1, dead) : 1;   /* (dead: the folded wing pressed flat against its side, its outward reach squeezed) */
+    if (D){ const kd = Math.min(1, dead), qd = mobkDragonAim(W.d0, DRK_KIT.wd.dead, W.s); for (let i=0;i<3;i++) W.g[i].quaternion.slerp(qa.fromArray(qd[i]), kd); W.g[0].scale.x = 1; continue; }   /* (RS-966: dead, each wing collapses flat on the ground beside the body, the membrane down) */
+    const fl = flap; W.g[0].scale.x = 1;
     if (fl || sway){ q.setFromAxisAngle(ax, W.s*(fl + sway)); W.g[0].quaternion.premultiply(q); } }
+}
+/* (RS-966) a serpent kit: one hide modelled straight (tools/mob3d/srig.py - x across, y up, z from the tail's tip to the neck at 1,
+   the head beyond), skinned to a chain of R.n bones at even steps along it, the last the head's, and a jaw. Each bone is put on the
+   old figure's own line of spine points (m3dSerpent's spine, or its crawl along the trail it lays) at its share of the way along it,
+   in that line's frame (m3dSpineFrames, as the old tube was swept), so the old slither, rear, strike and swim drive the hide; the
+   hide as thick as the old tube (SRP_KIT.fat), its belly on the floor where the old belly was (r.off along each bone's up); a
+   cobra's hood (o.frill) the neck's bones spread wide and flat as it rears or strikes. Its colours a texture unrolled from the
+   picture (R.stex, by length and the way round), the vertex colours under it until it decodes */
+const MOBK_SGEO = {}, MOBK_STEX = {}, SRP_KIT = { fat:1.12, jaw:0.8, uv:12, rough:0.46, hoodW:1.9, hoodY:0.65, hood:[0.86, 0.945, 0.998] };
+function mobkSerpGeo(n){
+  if (MOBK_SGEO[n]) return MOBK_SGEO[n]; const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S) return null; const T = THREE;
+  const b64 = s=>{ if (typeof s!=='string') return s; const r = atob(s), u = new Uint8Array(r.length); for (let i=0;i<r.length;i++) u[i] = r.charCodeAt(i); return u; }, lin = v=>{ v /= 255; return v <= 0.04045 ? v/12.92 : Math.pow((v + 0.055)/1.055, 2.4); };
+  const q = new Uint16Array(b64(S.p).buffer), c = b64(S.c), nv = q.length/3, pos = new Float32Array(nv*3), col = new Float32Array(nv*3);
+  for (let i=0;i<nv;i++) for (let k=0;k<3;k++){ pos[i*3+k] = S.lo[k] + q[i*3+k]/65535*(S.hi[k] - S.lo[k]); col[i*3+k] = lin(c[i*3+k]); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+  g.setAttribute('skinIndex', new T.BufferAttribute(b64(S.j), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(b64(S.w), 4, true)); g.setIndex(new T.BufferAttribute(new Uint16Array(b64(S.i).buffer), 1));
+  g.computeVertexNormals(); m3dUV(g, SRP_KIT.uv); g.computeBoundingBox(); g.computeBoundingSphere(); return (MOBK_SGEO[n] = g);
+}
+/* the body texture: decoded once a kit, shared by every material that draws it (a uniform each, as MOBK_FACE) */
+function mobkSerpTex(n){ let F = MOBK_STEX[n]; if (F) return F; const R = MOBK_RIGS[n]; if (!R || typeof R.stex!=='string' || !R.stex || !Array.isArray(R.stz)) return null;
+  const T = THREE; F = MOBK_STEX[n] = { map:{ value:(MOBK_FACE.__w = MOBK_FACE.__w || (()=>{ const t = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })()) }, on:{ value:0 }, z:{ value:new T.Vector2(R.stz[0], 1/Math.max(1e-4, R.stz[1] - R.stz[0])) } };
+  try{ const img = new Image(); img.onload = ()=>{ try{ const t = new T.Texture(img); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.wrapS = T.ClampToEdgeWrapping; t.wrapT = T.RepeatWrapping; t.needsUpdate = true; F.map.value = t; F.on.value = 1; }catch(e){ console.warn('Depthcrawl: the ' + n + ' hide', e); } };
+    img.onerror = ()=>console.warn('Depthcrawl: the ' + n + ' kit\'s hide texture would not decode: it keeps its vertex colours'); img.src = 'data:image/jpeg;base64,' + R.stex; }catch(e){ console.warn(e); }
+  return F; }
+/* (the texture's place from the hide's own straight shape, as bound: along it z, round it the angle from the back - the seam under the belly, its
+   mip level from the angle measured from the other side there; inside the hide - the mouth as the jaw drops - dark) */
+function mobkSerpSh(sh, F, tint){
+  sh.uniforms.uStMap = F.map; sh.uniforms.uStOn = F.on; sh.uniforms.uStZ = F.z; sh.uniforms.uStTint = { value:new THREE.Color(tint || '#ffffff') };
+  sh.vertexShader = 'varying vec3 vStr;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vStr = position;');
+  sh.fragmentShader = 'uniform sampler2D uStMap;\nuniform float uStOn;\nuniform vec2 uStZ;\nuniform vec3 uStTint;\nvarying vec3 vStr;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n'
+    + '  { float sa = atan(vStr.x, vStr.y)*0.15915494; vec2 su = vec2((vStr.z - uStZ.x)*uStZ.y, sa + 0.5); vec2 sb = vec2(su.x, fract(sa + 1.0));\n'
+    + '    vec2 dx = dFdx(su), dy = dFdy(su), dx2 = dFdx(sb), dy2 = dFdy(sb); if (abs(dx2.y) + abs(dy2.y) < abs(dx.y) + abs(dy.y)){ dx = dx2; dy = dy2; }\n'
+    + '    vec3 st = textureGrad(uStMap, su, dx, dy).rgb; diffuseColor.rgb = mix(diffuseColor.rgb, st*uStTint, uStOn); }\n'
+    + '  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.4, vec3(0.1, 0.035, 0.04));');
+}
+function m3dSerpentKit(o){
+  const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
+  if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
+  const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!R.serpent || !S || !(R.n > 2)) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; const old = m3dSerpent(o2), om = M3D.meta.get(old); if (!om || !om.rig || !om.rig.spine) return null;
+  const geo = mobkSerpGeo(n); if (!geo) return null;
+  const or = om.rig, kind = o.kind || 'snake', p0 = or.spine(0.7, 0, 0, 0); let al = 0; for (let i=1;i<p0.length;i++) al += p0[i].distanceTo(p0[i-1]);
+  const k = al*(o.kitLen || 1), th = o.thick || 1, R0 = kind==='eel' ? 0.034 : 0.04*th, fat = (o.kitFat || SRP_KIT.fat)*R0/Math.max(1e-4, R.R*k);   /* (as long along its spine as the old tube; as thick, a little more) */
+  const root = new T.Group(), mats = {}, rig = { serpent:true, spine:or.spine, crawl:or.crawl, rad:or.rad, up0:or.up0, mobkSerp:n, kitK:k, fat, kind, sb:[] };
+  const NB = R.n, hd = SRP_KIT.hood, bump = s=>s <= hd[0] || s >= hd[2] ? 0 : s < hd[1] ? Math.sin((s - hd[0])/(hd[1] - hd[0])*Math.PI/2) : Math.cos((s - hd[1])/(hd[2] - hd[1])*Math.PI/2);
+  for (let i=0;i<NB;i++){ const h = new T.Group(), s = i/(NB - 1); h.position.set(0, 0, s*k); root.add(h); rig.sb.push({ h, s, hood:o.frill ? bump(s) : 0, last:i===NB - 1 ? 1 : 0 }); }
+  const head = rig.sb[NB - 1].h, jaw = new T.Group(); jaw.position.set(0, R.jaw[1]*k, (R.jaw[2] - 1)*k); head.add(jaw); rig.head = head; rig.jaw = jaw; rig.hoodN = !!o.frill;
+  rig.off = kind==='eel' ? 0 : -R.bot*k*fat - R0*0.62*0.9;   /* (the hide's belly where the old tube's flattened belly lay: on the floor) */
+  const bones = []; for (const q of rig.sb){ const b = new T.Bone(); q.h.add(b); bones.push(b); } { const b = new T.Bone(); jaw.add(b); bones.push(b); }
+  if (or.tongue){ const tg = or.tongue; tg.parent && tg.parent.remove(tg); tg.scale.setScalar(1.15*th*0.85); tg.position.set(0, (R.jaw[1] + 0.004)*k, (R.L - 1)*k*0.6); tg.visible = false; head.add(tg); rig.tongue = tg; rig.tz = tg.position.z; }   /* (the old figure's forked tongue, flicking from the kit's mouth) */
+  const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = SRP_KIT.rough; if (mt.normalScale) mt.normalScale.set(0.6, 0.6);
+  if (mobkSerpTex(n)){ mt.userData.stex = n; mt.userData.stTint = o.kitTint || null; } m3dRimify(mt);
+  const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.frustumCulled = false; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
+  msh.bind(new T.Skeleton(bones)); rig.skf = msh; rig.tube = msh;
+  const jawK = o.kitJaw || SRP_KIT.jaw, eel = kind==='eel';
+  const anim = (r, t, mv, wind, strike, hurt, e)=>{ const crawl = r.crawl && e && e.holder; let pts = crawl ? r.crawl(r, t, mv, wind, strike, e) : r.spine(t, mv, wind, strike); if (crawl) r.livePts = pts;
+    if (mv > 0.01 && !crawl){ const nn = pts.length - 1; pts = pts.map((p, i)=>{ const s = i/nn; return new T.Vector3(p.x + Math.sin(t*7 - s*10)*0.05*mv*(1 - s*0.75), p.y, p.z); }); }   /* (the old figure's slither, off its trail) */
+    pts = mobkSerpSmooth(pts, 3);   /* (the corner where its trail leaves the coil, and the trail's own steps, smoothed: one skin over them creased there) */
+    const F = m3dSpineFrames(pts, r.up0); let fl = 0;
+    if (r.hoodN){ const iH = Math.floor(0.93*(pts.length - 1)), up = Math.abs(F.T[iH] ? F.T[iH].y : 0), rq = r.rearQ===undefined ? 1 : Math.max(0, (r.rearQ - 0.18)/0.82); fl = Math.max(strike, Math.min(rq, Math.min(1, Math.max(0, (up - 0.15)/0.4)))); fl = fl*fl*(3 - 2*fl); }   /* (as the old hood: flared as it rears or strikes) */
+    mobkSerpPlace(r, pts, F, fl, null, r.off);
+    r.jaw.rotation.x = Math.max(0, (eel ? 0.05 + wind*0.3 + strike*0.65 : 0.03 + wind*0.45 + strike*1.0) - 0.04)*jawK;
+    if (r.tongue){ r.tongue.visible = (Math.sin(t*3.1) > 0.55 || Math.sin(t*7.3) > 0.9) && strike < 0.2 && wind < 0.3; r.tongue.position.z = r.tz + Math.max(0, Math.sin(t*20))*0.008; } };
+  anim(rig, 0.7, 0, 0, 0, 0, null);
+  M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:al } }));   /* (the old figure's height and foot: scaled and hit as before) */
+  return root;
+}
+function mobkSerpSmooth(P, k){ const T = THREE, n = P.length; let A = P.map(p=>p.clone()); if (n < 3) return A;
+  for (let q=0;q<k;q++){ const B = A.map(p=>p.clone()); for (let i=1;i<n-1;i++) B[i].copy(A[i-1]).add(A[i+1]).addScaledVector(A[i], 2).multiplyScalar(0.25); A = B; } return A; }
+/* each bone on the line at its share of the way (the last, the head's, at the end), raised along its own up by off; a hood's bones
+   spread (fl); roll[] turns the line's frames about it (the dead) */
+function mobkSerpPlace(r, pts, F, fl, roll, off){
+  const T = THREE, S = mobkSerpPlace, v = S.v || (S.v = new T.Vector3()), np = pts.length;
+  if (roll) for (let i=0;i<np;i++){ const a = roll[i]; if (!a) continue; const ca = Math.cos(a), sa = Math.sin(a), N0 = F.N[i], B0 = F.B[i], N1 = N0.clone().multiplyScalar(ca).addScaledVector(B0, sa), B1 = B0.clone().multiplyScalar(ca).addScaledVector(N0, -sa); F.N[i] = N1; F.B[i] = B1; }
+  const f = r.fat || 1, hw = SRP_KIT.hoodW - 1, hy = 1 - SRP_KIT.hoodY;
+  for (const q of r.sb){ m3dOnSpine(q.h, pts, F, q.s); if (off){ v.set(0, off, 0).applyQuaternion(q.h.quaternion); q.h.position.add(v); }
+    const hk = q.hood*fl; q.h.scale.set(f*(1 + hw*hk), f*(1 - hy*hk), q.last ? f : 1); }
+}
+/* (RS-966) a serpent kit dies in one pose of its own: from where it fell, its body laid out along the floor the way it lay, head to tail,
+   in a loose S as long as it is, rolled most of the way onto its back along its middle (its pale belly up), its head onto its side,
+   its jaw dropped; the fore-body first. Each point at the height its own section needs, rolled so, to lie on the floor */
+function mobkSerpDead(e){
+  const T = THREE, C = e.chain, P = C.p, r = e.rig, root = e.root, s = C.s || 1, R = MOBK_RIGS[r.mobkSerp], N = 64;
+  root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
+  if (!C.mk){ const st = P.map(p=>p.x.clone().multiplyScalar(1/s)), n = st.length; let L = 0; for (let i=1;i<n;i++) L += st[i].distanceTo(st[i-1]);
+    const c = new T.Vector3(); for (const p of st) c.add(p); c.multiplyScalar(1/n); const D = st[n-1].clone().sub(st[0]); D.y = 0; if (D.lengthSq() < 1e-6) D.set(0, 0, 1); D.normalize(); const Pp = new T.Vector3(D.z, 0, -D.x);
+    const curve = f=>{ const q = []; for (let j=0;j<N;j++){ const u = j/(N - 1), x = (u - 0.5)*f*L, y = 0.13*L*Math.sin(u*Math.PI*1.8 + 0.4)*(0.6 + 0.4*u); q.push(c.clone().addScaledVector(D, x).addScaledVector(Pp, y)); } let a = 0; for (let j=1;j<N;j++) a += q[j].distanceTo(q[j-1]); return [q, a]; };
+    let f = 0.85, tg = null; for (let it=0;it<4;it++){ const [q, a] = curve(f); tg = q; f *= L/Math.max(1e-4, a); }
+    const src = []; for (let j=0;j<N;j++){ const x = j/(N - 1)*(n - 1), i0 = Math.min(n - 2, Math.floor(x)); src.push(st[i0].clone().lerp(st[i0+1], x - i0)); }
+    const k = r.kitK*(r.fat || 1), pr = R && R.prof || [], ext = (z, a)=>{ let w = 0.04, b = 0.04, t = 0.04, best = 1e9; for (const q of pr){ const d = Math.abs(q[0] - z); if (d < best){ best = d; w = q[1]; b = -q[2]; t = q[3]; } } const ca = Math.cos(a), sa = Math.sin(a), h = ca >= 0 ? b : t; return k*Math.sqrt(h*h*ca*ca + w*w*sa*sa); };
+    const roll = [], ty = []; for (let j=0;j<N;j++){ const u = j/(N - 1), a = Math.PI*(0.12 + 0.52*Math.min(1, Math.max(0, (u - 0.06)/0.3)) + 0.1*Math.sin(u*9))*(u > 0.86 ? 1 - 0.32*(u - 0.86)/0.14 : 1); roll.push(a); ty.push(ext(u, a) + 0.002*k); }
+    if (R){ let hm = 0; for (const q of pr) if (q[0] > 1) hm = Math.max(hm, ext(q[0], roll[N-1])); ty[N-1] = Math.max(ty[N-1], hm); ty[N-2] = Math.max(ty[N-2], hm*0.9); }   /* (its head as high as its own side needs) */
+    C.mk = { src, tg, roll, ty }; }
+  const M = C.mk, pts = [], ro = [], tt = C.t || 0; let km = 0;
+  for (let j=0;j<N;j++){ const u = j/(N - 1), q0 = Math.min(1, Math.max(0, (tt - 0.18*(1 - u))/0.8)), q = q0*q0*(3 - 2*q0); km += q/N;
+    const p = M.src[j].clone().lerp(M.tg[j], q); p.y = M.src[j].y + (M.ty[j] - M.src[j].y)*q + (r.off || 0)*(1 - q); pts.push(p); ro.push(M.roll[j]*q); }
+  const F = m3dSpineFrames(pts, r.up0); mobkSerpPlace(r, pts, F, 0, ro, 0);   /* (the living offset let go point by point as each settles: a shared one sank the settled points, RS-966 restrig) */
+  if (r.jaw) r.jaw.rotation.x = 0.08 + 0.42*Math.min(1, tt/0.35); if (r.tongue){ r.tongue.visible = tt > 0.3; r.tongue.position.z = r.tz + 0.006; r.tongue.rotation.x = 0.4; }
+  C.lift = 0; C.upY = 0;
 }
 '''
 
@@ -502,6 +607,11 @@ if 'mobkBeastDead(e)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-962)
     rep("const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need;\n  const F0 = Rg.frames[0];",
         "const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need;\n  if (r.mobkBeast && typeof mobkBeastDead==='function') mobkBeastDead(e);   /* (RS-962: one hide over the legs) */\n  const F0 = Rg.frames[0];")
 
+if 'm3dSerpentKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-966): a serpent portrait with a kit of its own is built by m3dSerpentKit, drawn with its unrolled texture, and dies in its own pose
+    rep("function m3dSerpent(o){\n", "function m3dSerpent(o){\n  if (o.mobk && typeof m3dSerpentKit==='function'){ const K = m3dSerpentKit(o); if (K) return K; }   /* (RS-966: an image-to-3D snake; its old figure until the kit loads) */\n")
+    rep("function m3dChainPoseSerpent(e){\n", "function m3dChainPoseSerpent(e){\n  if (e.rig && e.rig.mobkSerp && typeof mobkSerpDead==='function'){ mobkSerpDead(e); return; }   /* (RS-966: a kit snake's own dead pose) */\n")
+    rep("  if (m.userData.tri) m3dTriplanar(m, m.userData.tri);", "  if (m.userData.stex && typeof MOBK_STEX!=='undefined' && MOBK_STEX[m.userData.stex]){ const r2 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r2(sh); mobkSerpSh(sh, MOBK_STEX[m.userData.stex], m.userData.stTint); }; m.customProgramCacheKey = ()=>'m3drimstex'; }   /* (RS-966: a serpent kit's hide texture, unrolled from its picture) */\n  if (m.userData.tri) m3dTriplanar(m, m.userData.tri);")
+
 if 'm3dDragonKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-965): a dragon portrait with a chain kit is built by m3dDragonKit, its breath from its own mouth, its hide's inside dark
     rep("  if (o.mobk && typeof m3dBeastKit==='function'){ const K = m3dBeastKit(o, 'dragon'); if (K) return K; }   /* (RS-964: an image-to-3D dragon; its old figure until the kit loads) */",
         "  if (o.mobk && typeof m3dDragonKit==='function'){ const K = m3dDragonKit(o); if (K) return K; }   /* (RS-964/965: an image-to-3D dragon; its old figure until the kit loads) */")
@@ -512,6 +622,7 @@ if 'm3dDragonKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-965):
 
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
 FACE_PX, FACE_KB = 256, 25
+STEX_KB = 190
 args = sys.argv[1:]
 drop = [a[7:] for a in args if a.startswith('--drop=')]   # (--drop=<kit>: take a kit out)
 only = '--list' in args                                   # (--list: the block and its list of kits only)
@@ -544,8 +655,16 @@ for n in names or []:
             bio = io.BytesIO(); im.save(bio, 'JPEG', quality=qu, optimize=True, progressive=False, subsampling=0 if qu >= 76 else 2)
             if (bio.tell() + 2) // 3 * 4 <= FACE_KB * 1024: break   # (its base64 under FACE_KB)
         rg['face'] = fj = base64.b64encode(bio.getvalue()).decode()
+    st = os.path.join(HERE, 'out', n + '_stex.png'); sq = 0
+    if d['rig'].get('serpent') and os.path.exists(st):   # (RS-966 a serpent's body texture, unrolled: a JPEG under STEX_KB)
+        from PIL import Image
+        im = Image.open(st).convert('RGB')
+        for sq in (86, 80, 74, 68, 60):
+            bio = io.BytesIO(); im.save(bio, 'JPEG', quality=sq, optimize=True, progressive=False, subsampling=0 if sq >= 80 else 2)
+            if (bio.tell() + 2) // 3 * 4 <= STEX_KB * 1024: break
+        rg['stex'] = base64.b64encode(bio.getvalue()).decode()
     kit_file(kit, b, json.dumps(rg, separators=(',', ':')))
-    print(kit, 'packed', len(b), 'bytes', ('face %d px q%d %d bytes' % (FACE_PX, qu, len(fj))) if fj else '')
+    print(kit, 'packed', len(b), 'bytes', ('face %d px q%d %d bytes' % (FACE_PX, qu, len(fj))) if fj else '' + ((' hide texture q%d %d bytes' % (sq, len(rg['stex']))) if rg.get('stex') else ''))
 kits = sorted(f[:-3] for f in os.listdir(MODELS) if f.endswith('.js') and re.match(r'^\w+\.js$', f))
 hsh = {k: hashlib.sha1(open(os.path.join(MODELS, k + '.js'), 'rb').read()).hexdigest()[:8] for k in kits}
 new = (B0 + '\nconst MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */\n' + ''.join("  %s:'%s',\n" % (k, hsh[k]) for k in kits) + '};\n' + CODE)

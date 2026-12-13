@@ -1,3 +1,12 @@
+## RS-966 - Coils
+
+- **Three great serpents remade:** the giant constrictor snake as a patterned python, the poison wyrm as a hooded green serpent, and Apep in black scales banded with red, horned and burning-eyed. Their skin is a real pattern wrapped round the body, with pale belly plates.
+- **They move as before** - the same coil, crawl, rear and strike - on forty joints, and their jaws open when they strike.
+- **A fallen dragon looks like one.** It comes down on its belly, neck stretched along the ground, tail curled, wings fallen flat beside it - the same every time, in place of last patch's tangle.
+- **The dragon in its lair is the new dragon**, asleep on its hoard until you come close.
+- **Dying creatures keep their claws and wing tips out of the floor.**
+- **Still the old shape:** the asp, the giant eel, the worms, the leech, the remorhaz and the sharks.
+
 ## RS-965 - Here Be Dragons
 
 - **The dragons are remade.** One long, scaled, horned dragon now stands in for the old one: the ancient dragon, the greater forest wyrm, and the black, blue and white dragons as wyrmlings, adults and ancients, each in its own scales with a paler plated belly and darker wings.

@@ -1303,8 +1303,76 @@
       "neckStretch": 1.6,
       "neckFwd": 0.1,
       "neckUp": 0.4,
-      "neckStop": 3.2
+      "neckStop": 3.2,
+      "wingArm": 0.02
     },
+    "over": {}
+  },
+  "s_python": {
+    "kit": "python",
+    "body": "serpent",
+    "view": "hq",
+    "desc": "photorealistic, a real giant reticulated python, a huge long thick heavy-bodied constrictor snake, olive brown scales with a chain of large dark brown blotches edged in pale gold along its back, a pale cream belly of wide belly scales, a broad wedge-shaped head, amber eyes with slit pupils",
+    "w": 1536,
+    "h": 1024,
+    "rig": {
+      "faces": 40000
+    },
+    "over": {},
+    "img": "python_top_26348228422.png",
+    "glb": "python_top_26348228422.glb"
+  },
+  "s_cobra": {
+    "kit": "cobra",
+    "body": "serpent",
+    "view": "hq",
+    "desc": "photorealistic, a real giant king cobra, a long powerful venomous snake, olive green scales with faint pale crossbands, its hood spread wide and flat behind the head, a pale yellow throat and belly, a broad flat head, dark eyes",
+    "w": 1536,
+    "h": 1024,
+    "rig": {
+      "faces": 40000,
+      "mouthLen": 2.0
+    },
+    "over": {},
+    "img": "cobra_hq_854502124307.png",
+    "glb": "cobra_hq_854502124307.glb"
+  },
+  "s_asp": {
+    "kit": "asp",
+    "body": "serpent",
+    "view": "hq",
+    "desc": "photorealistic, a real Egyptian asp, a long slender venomous desert snake, dark olive black scales crossed by bright golden yellow bands all along its body, a pale yellow belly, a narrow head, dark eyes",
+    "w": 1536,
+    "h": 1024,
+    "rig": {
+      "faces": 40000
+    },
+    "over": {},
+    "img": "asp_hq_483869430686.png",
+    "glb": "asp_hq_483869430686.glb"
+  },
+  "s_apep": {
+    "kit": "apep",
+    "body": "serpent",
+    "view": "hq",
+    "desc": "photorealistic, a real colossal serpent, a huge long thick snake, glossy jet black scales crossed by deep blood red bands all along its body, two short curved dark horns above the eyes, a dark red belly, a broad heavy head, glowing amber eyes",
+    "w": 1536,
+    "h": 1024,
+    "rig": {
+      "faces": 40000
+    },
+    "over": {},
+    "img": "apep_top_344958870804.png",
+    "glb": "apep_top_344958870804.glb"
+  },
+  "s_eel": {
+    "kit": "eel",
+    "body": "serpent",
+    "view": "hq",
+    "desc": "photorealistic, a real giant moray eel, a long thick muscular eel, mottled dark green and brown skin, a continuous low fin running along its back to the tail, a pale olive belly, a long head with a closed mouth",
+    "w": 1536,
+    "h": 1024,
+    "rig": {},
     "over": {}
   }
 }

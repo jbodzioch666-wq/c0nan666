@@ -423,6 +423,39 @@ After the first review (still RS-962):
 - Probes: `t_zdr` (ZDR a portrait; ZDO sections main, head, compare, wings, var, dead; ZDEAD; ZDD JSON overrides of `DRK_KIT`), `t_zdrwf`
   (stretch and span for trial wing directions, ZWD), `t_zdrgame` (a black dragon by you on the open land; an ancient dragon breathing
   fire in a dungeon room), `t_zdrsz` (every DRG portrait's old size).
+- **RS-966**: the dragon's death is now authored, not the beast's side-lying chain: on its belly, the neck stretched along the ground,
+  the head flat, the tail curved, both wings flat out, the legs folded under (`DRK_KIT.dead`, `wd.dead` in `mobkDragonWings`, the
+  `mobkBeastRest` dragon branch); the same every seed. `qrig.py`'s `wingArm` (`wing_arm_grow`) grows the wing-arm bone's region so the
+  arm doesn't stand off as a fin (the dragon re-rigged with `wingArm` 0.02). The lair's set piece is now the kit, posed by
+  `DRK_KIT.lairRear`, and swapped in late if the kit wasn't loaded when the lair was built. Probes `t_zdd` (the dead pose), `t_zdrlair` A dying kit settles onto the floor by a strided sample of its skin plus its 48 lowest points, found by a full scan every 20th frame (`userData.lowIx`): the stride missed claw and wing tips under the floor.
+
+### Serpents (RS-966): `srig.py`, `m3dSerpentKit`
+
+- **Recipe**: `body: serpent` in `mobs.json` (`SERPENT` prompt in `mob.py`: stretched out flat in a gentle S, no coils; the `top` view,
+  from high above, gives the best meshes - curled or looped pictures make meshes the rig can't straighten). `mob.py rig` runs `srig.py`.
+- **srig.py**: finds the two ends by geodesic distance (the head the thicker), a centre line by rings between them, and *straightens*
+  the mesh: every vertex to (across, up, along) from the nearest centre-line segment within a window of its own ring (a global nearest
+  makes spikes where the body passes near itself). Normalised so the neck (the narrowest section behind the head's widest) is at z 1.
+  40 chain bones at even z, the last the head; a jaw bone hinged `mouthLen` head half-widths behind the nose at `mouthY`; the mouth
+  is *cut* (`mouthCut`: triangles below the mouth line get their own copies of shared vertices, which take the jaw) so it opens on a
+  gap, not a stretched curtain. Colour by projection from the picture (`paint_proj`, `colour_stats`, `colour_fix`), the belly from the
+  picture's pale lower flank (`belly`); class 2 belly, 1 scales. A body texture (2048x256) is baked by ray casts, unrolled by (z,
+  angle round the body): picture where seen, the mirror row, then vertex colour; belly plates every `plates` (L/150). Options: faces,
+  nBones, rings, lineSmooth, window, headEnd, neckS, mouthLen, mouthY, mouthCut, mirrorL, belly, plates, texture, texW/texH.
+- **Pack**: `pack.py` adds the texture as a JPEG in the rig (`stex`, under `STEX_KB` 190 KB).
+- **In game**: `m3dSerpentKit(o)` (called first in `m3dSerpent` for `o.mobk`) builds the old figure for its rig (`spine`, `crawl`), then
+  a holder per bone placed every frame by `m3dOnSpine` at its share of the old line (smoothed by `mobkSerpSmooth`), lowered by `rig.off`
+  so the belly lies where the old flattened belly lay: the old coil, crawl trail, rear and strike drive it unchanged. Length: the
+  old spine's arc (`kitLen`); thickness `SRP_KIT.fat` x the old radius (`kitFat`). A hood (`o.frill`) widens and flattens the neck bones
+  (`SRP_KIT.hood*`). Jaw from the old jaw value x `SRP_KIT.jaw`; the old tongue moved to the head. Material `'scales'`, double sided,
+  the texture by a shader hook (`mobkSerpSh`: by bind position, so it never swims; the inside drawn dark red); `o.kitTint` multiplies it.
+- **Death**: `mobkSerpDead` (from `m3dChainPoseSerpent`): a loose S along the body's last heading, rolled belly up along the middle,
+  laid by the sections' own heights, jaw slack, tongue out. The same every seed.
+- **Wired**: giant constrictor snake (python), poison wyrm (cobra, hooded), apep (horned, from the top-view picture; `drop_islands`
+  removes a horn the mesher left floating). On the old figure: the asp (every picture curled into a loop the rig can't straighten; the
+  cobra tinted lost its gold bands), the giant eel (one mesh two-headed, the other a tail out of its head), worms, leech, remorhaz
+  (other body plans), sharks and fish (not a spine chain).
+- Probe: `t_zsp` (ZSP a portrait; ZSO sections main, head, compare, var, dead): five views per pose, stretch, belly heights, jaw; `t_zspgame` (the snakes by you in a dungeon room).
 
 ## Size
 

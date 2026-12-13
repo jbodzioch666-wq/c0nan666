@@ -37,7 +37,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
     const d = { nm:'black dragon', alive:true, hp:200, maxHp:200, x:best[0] + 3, y:best[1], sym:'D', col:'#203028', cb:90, ac:18, atkBonus:9, dmg1:2, dmg2:12, xp:500, abilities:[] }; G.mon = [d]; ISO.dist = 7;
     for (let i=0;i<60;i++){ renderGame(); await wait(30); const e = M3D.inst.get(d); if (e && e.rig && e.rig.drk && i > 20) break; }
     const e = M3D.inst.get(d); out.built = !!(e && e.rig && e.rig.drk); if (!out.built) return out; e.holder.updateMatrixWorld(true); { const bb = new THREE.Box3(); e.rig.body.children.forEach(c=>{ if (c.isMesh) bb.expandByObject(c); }); e.root.traverse(o=>{ if (o.isSkinnedMesh) bb.expandByObject(o); }); out.hgt = +(bb.max.y - bb.min.y).toFixed(2); }
-    d.alive = 0; m3dKill(d, { dmg:120, maxHp:200, kind:'melee' }); out.kind = e.dkind; out.chain = !!e.chain;
+    out.kit = !!e.rig.mobkDragon; d.alive = 0; m3dKill(d, { dmg:120, maxHp:200, kind:'melee' }); out.kind = e.dkind; out.chain = !!e.chain;
     let bad = 0; for (let i=0;i<110;i++){ renderGame(); await wait(30); if (e.chain) for (const p of e.chain.p) if (!isFinite(p.x.x + p.x.y + p.x.z)) bad++; } out.bad = bad;
     out.moved = e.chain ? +Math.max(...e.chain.p.map(p=>Math.hypot(p.x.x - e.chain.x0.x, p.x.z - e.chain.x0.z))).toFixed(2) : null;
     e.holder.updateMatrixWorld(true); let lo = Infinity; const vv = new THREE.Vector3(); e.root.traverseVisible(o=>{ if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.position) return; const pa = o.geometry.attributes.position;

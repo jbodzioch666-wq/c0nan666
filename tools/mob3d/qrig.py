@@ -55,7 +55,7 @@ NKB = []; JAWB = None   # (RS-965: the neck chain's bones after the first (neck1
 if DCH:
     NKB = list(range(len(QB), len(QB) + NNECK - 1)); QB += ['neck%d' % i for i in range(1, NNECK)]; JAWB = len(QB); QB += ['jaw']
 NECKS = {2} | set(NKB); HEADS = {3} | ({JAWB} if JAWB is not None else set())
-XM = None   # (the wings' points, kept out of the legs', spine's and tail's search)
+XM = XM0 = None   # (the wings' points, kept out of the legs', spine's and tail's search)
 
 
 def thickness(me, P, H):
@@ -87,6 +87,27 @@ def wing_mask_q(me, P, NB, H, zmin):
     side = np.sign(P[:, 0] - cx)
     log('wings: seeds', len(sd), 'points', int(W.sum()), 'left', int((W & (side < 0)).sum()), 'right', int((W & (side > 0)).sum()))
     return W, side
+
+
+def wing_arm_grow(P, NB, W, cx, H):
+    """RS-966 wingArm: the wing's arm (its leading edge, root to wrist) is thicker than wingThick, so the thin-sheet mask left it out and
+    it went with the chest - the dragon's left wing kept its arm standing up over the back whatever the wing did. Grown into the mask:
+    points above the body's own top there (the top of the points near the middle, per slab along the body, +wingArm x H) and out of the
+    middle (wingArmX x H), joined to the mask"""
+    wa, wx = float(RC.get('wingArm', 0)) * H, float(RC.get('wingArmX', .04)) * H
+    ax = np.abs(P[:, 0] - cx); mid = (~W) & (ax < .06 * H); y = P[:, 1]; b = .03 * H
+    y0 = y.min(); nb = int((y.max() - y0) / b) + 1; top = np.full(nb, np.inf); idx = ((y - y0) / b).astype(int)
+    for k in range(nb):
+        s = mid & (idx >= k - 1) & (idx <= k + 1)
+        if s.sum() > 5: top[k] = np.percentile(P[s, 2], 97)
+    ok = (~W) & (ax > wx) & (P[:, 2] > top[idx] + wa)
+    G = W.copy(); st = list(np.nonzero(W)[0]); n0 = int(W.sum())
+    while st:
+        i = st.pop()
+        for j in NB[i]:
+            if not G[j] and ok[j]: G[j] = True; st.append(j)
+    log('wing arm: grown by', int(G.sum()) - n0, 'points')
+    return G
 
 
 def wing_bones_q(P, W, side, H, cx):
@@ -674,7 +695,7 @@ def drake_class(P, out, W, J, H):
     painted - horns, claws, teeth, eyes (pale or dark small parts on the head, the paws and in the mouth)"""
     L = out @ LUM; mx = out.max(1); sat = (mx - out.min(1)) / np.maximum(1e-4, mx)
     lead = np.array([w[0][0] if w else 0 for w in W]); k = np.ones(len(P), int)
-    if XM is not None: k[XM] = 3
+    if XM is not None: k[XM0 if XM0 is not None else XM] = 3
     pale = (sat < float(RC.get('bellySat', .42))) & (L > float(RC.get('bellyL', .42)))
     body = ~np.isin(lead, list(HEADS | WINGB)) & ~np.isin(lead, [4 + 4 * li + 3 for li in range(4)])
     k[pale & body & (k != 3)] = 2
@@ -950,6 +971,8 @@ def main_q():
     for k in LEGS: leg_joints(Pb, k, paths[k], H, zmin, J)
     find_spine(Pb, J, H, zmin)
     if XM is not None: WB = wing_bones_q(Pc, XM, np.sign(Pc[:, 0] - J['cx']), H, J['cx'])
+    global XM0; XM0 = XM
+    if XM is not None and float(RC.get('wingArm', 0)): XM = wing_arm_grow(Pc, NB, XM, J['cx'], H)   # (RS-966: the arm weighed with its wing; its paint class stays the sheet's, XM0)
     if DCH: find_neck_chain(Pc, J, H, NB)
     for k, v in OV.items():   # (overrides: a joint as [x, y, z], or {x: .., y: .., z: ..} changing only those)
         if isinstance(v, dict): J[k] = np.array([v.get(a, J[k][i]) for i, a in enumerate('xyz')])
