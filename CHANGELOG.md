@@ -1,3 +1,10 @@
+## RS-973 - Arms of the Deep
+
+- **The giant octopus is remade:** a real mantle and head with golden eyes, and eight thick arms lined with suckers in place of the glossy ball on tubes. The arms sway, curl, rear and lash as before, and fall slack around the body when it dies.
+- **Its kin wear it in their own colours:** the kraken in deep violet with ten arms, the tentacled horror in purple with six, the chosen of the deep in sea-green, and the drowned god's herald in midnight blue with twelve arms and its crown.
+- **The giant eel is remade:** a long olive moray with a pale belly that gapes as it strikes.
+- **Still the old shape:** the aberration and the avatar of the depths (great eyes on stalks), the roper, the great wyrm, the plesiosaurus, the xorn, the shambling mound and the giant leech.
+
 ## RS-972 - Shell, Spots and Carapace
 
 - **The dragon turtle is remade:** a great domed shell ridged with spikes on four thick legs, a horned dragon's head on a scaled neck and a heavy tail. Its jaws open on the bite; killed, it sinks onto its belly with its legs splayed.

@@ -35,6 +35,8 @@ import heapq
 QU = QV = QPX = None   # (RS-966: the projection's picture coordinates per point and the picture, for the body texture)
 exec(compile(_psrc.replace(_old, "    global QA, QS, QU, QV, QPX; QA = a.copy(); QS = smp.copy(); QU = U.copy(); QV = Vv.copy(); QPX = px\n" + _old), os.path.join(HERE_, 'rig.py'), 'exec'), globals())
 NBN = int(RC.get('nBones', 40))
+TENT = bool(RC.get('tentacle'))   # (batch 16 tentacle: one octopus arm - z from its thick base (0) to its thin tip (1), every bone along the whole length, no jaw, no belly plates, up the picture's up)
+if TENT: RC.setdefault('mouthCut', False); RC.setdefault('neckS', 1.0); RC.setdefault('upZ', True)
 SB = ['sp%d' % i for i in range(NBN)] + ['jaw']
 JAWI = NBN
 
@@ -63,7 +65,7 @@ def ends(P, NB):
         m = g < .06 * Lg; c = P[m].mean(0); return float(np.linalg.norm(P[m] - c, axis=1).mean())
     ta, tb = thick(ga), thick(gb)
     he = RC.get('headEnd')
-    head_is_a = (he == 'a') if he in ('a', 'b') else ta > tb
+    head_is_a = (he == 'a') if he in ('a', 'b') else (ta < tb if TENT else ta > tb)   # (a tentacle's 'head' end is its thin tip: z runs from the base)
     log('ends: a', a, 'b', b, 'surface length', round(Lg, 4), 'end sizes', round(ta, 4), round(tb, 4), '-> head', 'a' if head_is_a else 'b')
     return (a, ga, b, gb) if head_is_a else (b, gb, a, ga)
 
@@ -93,6 +95,7 @@ def centre_line(P, gH, gT):
 def ground(C, t):
     L = t[-1]; m = t < float(RC.get('groundTo', .8)) * L; X = C[m] - C[m].mean(0)
     w, v = np.linalg.eigh(X.T @ X); n = v[:, 0]
+    if RC.get('upZ'): n = np.array([0, 0, 1.0])   # (batch 16 upZ: a side view's line has no plane of its own - up is the picture's up)
     if n @ np.array([0, -1.0, .5]) < 0: n = -n
     log('ground normal', np.round(n, 3).tolist(), 'spread', np.round(np.sqrt(w / m.sum()), 4).tolist())
     return n
@@ -203,7 +206,8 @@ def main_s():
     lowV = np.zeros(n, bool); upV = np.zeros(n, bool); lowV[TRc[cut & lowT].ravel()] = True; upV[TRc[cut & ~lowT].ravel()] = True
     dup = np.nonzero(lowV & upV)[0]; DUP = {int(v): n + k for k, v in enumerate(dup)}
     for t_ in np.nonzero(cut & lowT)[0]: TRc[t_] = [DUP.get(int(v), int(v)) for v in TRc[t_]]
-    inz = rz > .02; wj = np.where(inz, np.where(lowV & ~upV, rz, 0.0), wj)   # (in the cut: below the line the jaw's by the hinge's ramp, above it none)
+    inz = rz > .02; wj = np.where(inz, np.where(lowV & ~upV, rz, 0.0), wj)
+    if TENT: wj = np.zeros(n)   # (in the cut: below the line the jaw's by the hinge's ramp, above it none)
     if RC.get('mouthCut', True) and len(dup):
         S = np.vstack([S, S[dup]]); wj = np.concatenate([wj, rz[dup]]); n0 = n; n = len(S); log('mouth cut: points copied', len(dup), 'triangles to the jaw', int((cut & lowT).sum()))
     else: TRc = np.array([tt.vertices[:] for tt in me.loop_triangles], dtype=np.int64); n0 = n; dup = np.array([], int)
@@ -233,6 +237,7 @@ def main_s():
         Lm = smp[lowf] @ LUM; bc = np.median(smp[lowf][Lm >= np.percentile(Lm, 70)], 0)
     else: bc = np.array([.85, .8, .65])
     wb = ss(float(RC.get('bellyA', -.15)), float(RC.get('bellyB', -.6)), ny) * (S[:, 2] < L - .2 * (L - sN))
+    if TENT: wb = np.zeros(len(S))   # (an arm's underside is its suckers, from the picture: no plates)
     pitch = L / float(RC.get('plates', 150)); ph = (S[:, 2] / pitch) % 1; seam = 1 - .22 * ss(.82, .97, ph) * ss(1.0, .9, ph)
     bel = bc[None, :] * (seam * (1 - .08 * np.abs(S[:, 0]) / max(1e-4, R0)))[:, None]
     out = out * (1 - wb[:, None]) + bel * wb[:, None]
@@ -263,7 +268,7 @@ def main_s():
                 c=e_(bytes(max(0, min(255, int(round(x * 255)))) for c in Cu for x in c)), i=e_(b''.join(struct.pack('<3H', *tt) for tt in Tu)),
                 j=e_(jb), w=e_(bytes(wb_)), k=e_(bytes(Ku)), ref=[[round(float(x), 4) for x in np.mean([c for c, k in zip(Cu, Ku) if k == 1] or [[.5, .5, .5]], 0)]], bones=SB)
     mid = (zc > .25 * L) & (zc < .75 * L)
-    rig = {'serpent': 1, 'n': NBN, 'L': round(L * K, 4), 'R': round(R0 * K, 5), 'top': round(float(np.median(top[mid])) * K, 5), 'bot': round(float(np.median(bot[mid])) * K, 5),
+    rig = {'serpent': 1, 'n': NBN, 'tentacle': 1 if TENT else 0, 'L': round(L * K, 4), 'R': round(R0 * K, 5), 'top': round(float(np.median(top[mid])) * K, 5), 'bot': round(float(np.median(bot[mid])) * K, 5),
            'head': [round(float(wh * K), 5), round(float(np.interp(zc[hk], zc, top)) * K, 5), round(float(np.interp(zc[hk], zc, bot)) * K, 5)],
            'jaw': [0, round(hy * K, 5), round(hingeZ * K, 5)], 'nose': round(L * K, 4),
            'prof': [[round(float(z * K), 4), round(float(x * K), 5), round(float(y0 * K), 5), round(float(y1 * K), 5)] for z, x, y0, y1 in zip(zc[::5], w[::5], bot[::5], top[::5])]}
@@ -374,7 +379,9 @@ def shots_s(TRc, S, col, W, KC, zb, hz, hy):
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 2.5; sun.rotation_euler = (math.radians(40), 0, math.radians(-30)); sc.collection.objects.link(sun)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'
     lo = S.min(0); hi = S.max(0); mid = V(((lo + hi) / 2).tolist()); Lz = float(hi[1] - lo[1])
-    hz0 = -float(np.percentile(-S[:, 1], 99.9)); hm = S[:, 1] < -zb[-1]; hsz = (zb[-1] + hz0 * -1) * 0 + (abs(hz0) - zb[-1]) * 1.6 + 2 * float(np.percentile(np.abs(S[hm, 0]), 95))
+    hz0 = -float(np.percentile(-S[:, 1], 99.9)); hm = S[:, 1] < -zb[-1]
+    if hm.sum() < 10: hm = S[:, 1] < -zb[-1] * .85   # (batch 16: a tentacle has no head beyond its last bone - its tip end shown)
+    hsz = (zb[-1] + hz0 * -1) * 0 + (abs(hz0) - zb[-1]) * 1.6 + 2 * float(np.percentile(np.abs(S[hm, 0]), 95))
     views = (('side', 'col', (1, 0, 0), Lz * 1.05, 1600, 260), ('top', 'col', (0, 0, 1), Lz * 1.05, 1600, 260), ('under', 'col', (0, 0, -1), Lz * 1.05, 1600, 260), ('wt', 'wt', (1, 0, 0), Lz * 1.05, 1600, 260),
              ('head', 'col', (1, 0, 0), None, 700, 500), ('headwt', 'wt', (1, 0, 0), None, 700, 500), ('head3q', 'col', (1, -.4, .3), None, 700, 500), ('headtop', 'col', (0, 0, 1), None, 700, 500))
     for vn, attr, d, osz, rx, ry in views:

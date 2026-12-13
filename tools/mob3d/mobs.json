@@ -2137,5 +2137,139 @@
       "legs": 1
     },
     "over": {}
+  },
+  "o_octobody": {
+    "kit": "octopus",
+    "body": "octopus",
+    "recipe": "octobody",
+    "view": "s",
+    "w": 1024,
+    "h": 1024,
+    "desc": "photorealistic, a real animal, a giant pacific octopus, mottled reddish-brown and rust-red wet skin with small pale spots and wrinkles, a large bulbous wrinkled mantle, two golden eyes with dark horizontal slit pupils on raised eye bumps, thick arms",
+    "rig": {
+      "faces": 40000,
+      "cutF": 0.4,
+      "cutB": 0.22,
+      "paint": "rank",
+      "colourFix": false
+    },
+    "over": {},
+    "img": "o_octobody_s_618712281760.png",
+    "glb": "o_octobody_s_618712281760.glb"
+  },
+  "s_tentacle": {
+    "kit": "tentacle",
+    "body": "serpent",
+    "recipe": "tentacle",
+    "view": "hq",
+    "w": 1536,
+    "h": 768,
+    "desc": "photorealistic, a real giant pacific octopus arm, mottled reddish-brown and rust-red wet skin with small pale spots",
+    "rig": {
+      "faces": 24000,
+      "tentacle": true,
+      "upZ": false,
+      "lineSmooth": 30,
+      "window": 0.08,
+      "rings": 80
+    },
+    "over": {},
+    "img": "s_tentacle_hq_7770007.png",
+    "glb": "s_tentacle_hq_7770007.glb"
+  },
+  "d_wyrm": {
+    "kit": "wyrm",
+    "body": "dragon",
+    "recipe": "longdragon",
+    "view": "p",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living dragon, a great wyrm, a very long low serpentine dragon with a body as long as a great snake, a lion-like maned face with a short broad muzzle, two long swept-back pale horns, long drooping whiskers, a thick dark brown shaggy mane down the neck and shoulders, burnt orange-red scales with a pale cream plated belly, four short strong clawed legs, two small leathery bat wings folded on its back, a tuft of dark hair at the tail tip",
+    "rig": {
+      "faces": 40000,
+      "wings": true,
+      "chain": true,
+      "cutTail": true,
+      "tailScan": true,
+      "wingBlend": 0.4,
+      "tailTop": -0.15,
+      "axisZ": 0.12,
+      "axisZhi": 0.45,
+      "yaw": -7,
+      "neckStretch": 1.6,
+      "neckFwd": 0.1,
+      "neckUp": 0.4,
+      "neckStop": 3.2,
+      "wingArm": 0.02,
+      "wingSeed": 0.24,
+      "wingThick": 0.03
+    },
+    "over": {},
+    "img": "d_wyrm_p_89458089177.png",
+    "glb": "d_wyrm_p_89458089177.glb",
+    "seed": 89458089177,
+    "note": "batch 16: tried and left on the old figure - the wings stand upright over the back beside a thin-haired mane; the wing search either misses the right wing (wingSeed .3/.24) or takes the mane and pulls the head into spikes (.2)"
+  },
+  "b_plesio2": {
+    "kit": "plesio",
+    "body": "beast",
+    "recipe": "plesio",
+    "view": "p",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living plesiosaur, a prehistoric marine reptile like a reconstruction in a natural history museum, a broad flat streamlined body like a sea turtle without a shell, a very long slender neck as long as the body, a small reptile head with a long narrow snout full of needle teeth, no ears, no hair, no fur, no horns, four long narrow pointed paddle flippers, two at the front and two at the back, a short pointed tail, wet smooth dark slate grey skin with a pale cream belly",
+    "rig": {},
+    "over": {}
+  },
+  "xorn2": {
+    "kit": "xorn",
+    "desc": "photorealistic, real rock and stone textures, a xorn, a squat round stone barrel creature like a living boulder, radially symmetric with threefold symmetry seen from above, no head, no face and no neck, three short thick stone legs evenly spaced round its base, three long stone arms with three-fingered claws evenly spaced round its upper rim, three round glittering eyes evenly spaced round its sides between the arms, one huge round mouth full of stone teeth in the middle of its flat top, grey brown pebbly stone hide with embedded gems",
+    "rig": {},
+    "over": {}
+  },
+  "mound2": {
+    "kit": "mound",
+    "desc": "photorealistic, a walking compost heap, a hulking plant heap creature made entirely of rotting vegetation, a shapeless hunched mound of wet dark green moss, slimy black mud, rotting brown leaves and tangled roots standing on two thick stumpy legs of roots, two long thick dangling arms of twisted vines, no face, no eyes, no nose, no mouth, no head, the top of the heap rounded and covered in moss and weeds, long pale strands of dead weed hanging from all over it",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 8,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0
+    },
+    "over": {}
+  },
+  "s_leech2": {
+    "kit": "leech",
+    "body": "serpent",
+    "recipe": "line",
+    "view": "hq",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real giant leech, a huge fat bloodsucking leech like a giant slug, a thick fat rounded soft body, no head, no eyes, no face, no fins, no legs, deep transverse ridges and rings all along the body, glossy wet dark olive brown skin with two faint orange stripes, the front end a round sucker mouth ringed with tiny teeth, the back end a broad round sucker disc",
+    "rig": {
+      "faces": 40000
+    },
+    "over": {}
+  },
+  "s_eel3": {
+    "kit": "eel",
+    "body": "serpent",
+    "recipe": "line",
+    "view": "hq",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real giant green moray eel, a long thick heavy muscular moray with one head only, no pectoral fins, no side fins, smooth scaleless mottled dark green and brown skin, one continuous fin ribbon running along its back from behind the head to the tail, a blunt moray head with small eyes and a closed mouth",
+    "rig": {
+      "faces": 40000
+    },
+    "over": {},
+    "img": "s_eel3_hq_11485894163.png",
+    "glb": "s_eel3_hq_11485894163.glb",
+    "seed": 11485894163
   }
 }

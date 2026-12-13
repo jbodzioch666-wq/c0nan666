@@ -1045,6 +1045,64 @@ function mobkFishDead(e){
   for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
   low -= hy; if (isFinite(low) && Math.abs(low) > 0.001){ e.root.position.y -= low; Rd.lift = (Rd.lift || 0) - low; e.holder.updateMatrixWorld(true); }
 }
+/* (batch 16) the octopus and its kin by image-to-3D: the body one hide (tools/mob3d/trig.py: a whole octopus from its picture, the arms
+   cut off under the head and mantle, the hole capped, Pixal3D's own paint ranked onto the picture's colours, on one bone) carried on the
+   old figure's head group; and on each of the old figure's arms a copy of ONE arm hide (srig.py's tentacle mode: one detached octopus arm,
+   straightened, 40 bones from its cut base to its tip, its picture unrolled as a texture). The old figure (m3dTentacled, the same portrait
+   without its kit) is the figure: its sway, curl, the front arms' rear and lash, its bob and its slumping death all drive the hides - each
+   arm's line of points is handed to r.armSet, which puts the arm hide's bones on it (m3dOnSpine), the first TNT_KIT.sink of the hide
+   inside the body, each bone as thick as the old arm there times TNT_KIT.girth. The old mantle, eyes and tubes are taken off; a crown
+   and an aura stay. Kin by o.kitDye (the arms' texture and the body's paint dyed by brightness) and o.kitEyes (the painted eyes recoloured) */
+const TNT_KIT = { calm:0.4, h:0.33, y:-0.05, z:-0.02, girth:1.5, sink:0.07, roll:0, rough:0.3, armLen:1.0, eye:0.026 };
+const MOBK_TGEO = {};
+function mobkTentBodyGeo(n, dye, eyes){
+  const key = n + '|' + (dye || '') + '|' + (eyes || ''); if (MOBK_TGEO[key]) return MOBK_TGEO[key]; const g0 = mobkSerpGeo(n); if (!g0) return null;
+  const T = THREE, g = g0.clone(), C = g.attributes.color.array.slice(), d = new T.Color(dye), ec = eyes ? new T.Color(m3dRgb(eyes)) : null; if (!(T.ColorManagement && T.ColorManagement.enabled)){ d.convertSRGBToLinear(); if (ec) ec.convertSRGBToLinear(); }
+  let L = 0; const nv = C.length/3; for (let i=0;i<nv;i++) L += 0.2126*C[i*3] + 0.7152*C[i*3+1] + 0.0722*C[i*3+2]; L = Math.max(1e-4, L/nv);
+  const cm = [0, 0, 0]; for (let i=0;i<nv;i++) for (let q=0;q<3;q++) cm[q] += C[i*3+q]/nv; const kc = TNT_KIT.calm;
+  for (let i=0;i<nv;i++){ const l = 0.2126*C[i*3] + 0.7152*C[i*3+1] + 0.0722*C[i*3+2], f = Math.min(2.2, Math.max(0.2, Math.pow(Math.max(0.05, 1 + (l/L - 1)*TNT_KIT.calm), 0.9))), mx = Math.max(C[i*3], C[i*3+1], C[i*3+2]), mn = Math.min(C[i*3], C[i*3+1], C[i*3+2]), eye = mx > 0.12 && (mx - mn)/mx > 0.4 && C[i*3+1] > C[i*3+2]*1.6 && C[i*3] >= C[i*3+1];
+    if (!eye) for (let q=0;q<3;q++) C[i*3+q] = cm[q] + (C[i*3+q] - cm[q])*kc;   /* (the mantle's mottling calmed: the ranked paint reads busy from the game's height) */
+    if (eye){ if (ec){ const k = Math.min(1.6, Math.max(0.5, l/0.25)); C[i*3] = ec.r*k; C[i*3+1] = ec.g*k; C[i*3+2] = ec.b*k; } continue; } if (!dye) continue; C[i*3] = d.r*f*0.93 + C[i*3]*0.07; C[i*3+1] = d.g*f*0.93 + C[i*3+1]*0.07; C[i*3+2] = d.b*f*0.93 + C[i*3+2]*0.07; }   /* (each point its dye at its own brightness; the eyes in the kin's eye colour, shaded as painted) */
+  g.setAttribute('color', new T.BufferAttribute(new Float32Array(C), 3)); return (MOBK_TGEO[key] = g); }
+function m3dTentKit(o){
+  const n = o && o.mobk, an = (o && o.kitArm && o.kitArm.mobk) || 'tentacle'; if (!n || (o.kind && o.kind!=='octopus')) return null;
+  const R = MOBK_RIGS[n], RA = MOBK_RIGS[an]; if (!R || !RA){ for (const k of [n, an]) if (!MOBK_RIGS[k] && MOBK_LIST[k]!==undefined) mobkLoad(k); return null; }   /* (both kits, or the old figure stands in) */
+  if (!R.tbody || !RA.serpent || !RA.tentacle) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.kitArm; const root = m3dTentacled(o2), om = M3D.meta.get(root); if (!om || !om.rig || !om.rig.head || !om.rig.arms || !om.rig.arms.length) return null;
+  const bg = mobkTentBodyGeo(n, o.kitDye, o.kitEyes), ag = mobkSerpGeo(an); if (!bg || !ag) return null;
+  const r = om.rig, head = r.head, mats = {}, K = Object.assign({}, TNT_KIT, o.kitTnt || {});
+  head.children.slice(0, 3).forEach(c=>head.remove(c));   /* (the old mantle and its two eyes: the hide's own) */
+  for (const A of r.arms){ if (A.tb && A.tb.parent) A.tb.parent.remove(A.tb); }
+  /* the body: on one bone in the head group, as tall as K.h, its cut a little under the arms' roots */
+  const bm = m3dMat(mats, '#ffffff', 'skin', true).clone(); bm.roughness = K.rough; m3dRimify(bm);
+  const hb = new T.Group(); hb.position.set(0, K.y, K.z); head.add(hb); const bb = new T.Bone(); hb.add(bb);
+  const bodyM = new T.SkinnedMesh(bg, bm); bodyM.scale.setScalar(K.h); bodyM.position.set(0, K.y, K.z); bodyM.castShadow = bodyM.receiveShadow = true; bodyM.frustumCulled = false; bodyM.userData.part = 'mobk'; head.add(bodyM);
+  root.updateMatrixWorld(true); bodyM.bind(new T.Skeleton([bb])); r.skf = bodyM; r.mobkTent = n; r.kitBody = { h:K.h, y:K.y, z:K.z };
+  for (const ch of head.children) if (ch!==hb && ch!==bodyM && ch.isMesh && ch.geometry && ch.geometry.type!=='OctahedronGeometry'){ ch.position.set(0, K.y + R.top*K.h*0.93, K.z + (R.back + R.front)*0.15*K.h); }   /* (the herald's crown on the hide's own crown) */
+  /* the arms: one hide's copy on each old arm's line */
+  const am = m3dMat(mats, '#ffffff', 'skin', true).clone(); am.side = T.DoubleSide; am.roughness = K.rough;
+  if (mobkSerpTex(an)){ am.userData.stex = an; am.userData.stTint = o.kitDye ? { dye:o.kitDye, tint:null } : null; } m3dRimify(am);
+  const L = Math.max(0.05, (r.armL || 0.42 + r.arms.length*0.008))*K.armLen, sk = K.sink, kk = L*(1 + sk), NB = RA.n, pf = Array.isArray(RA.prof) ? RA.prof : [];
+  const prof = z=>{ let i = 0; while (i < pf.length - 2 && pf[i+1][0] < z) i++; const a = pf[i] || [0, RA.R, -RA.R, RA.R], b = pf[i+1] || a, t = b[0] > a[0] ? Math.max(0, Math.min(1, (z - a[0])/(b[0] - a[0]))) : 0; return [a[1]*(1 - t) + b[1]*t, ((a[3] - a[2])*(1 - t) + (b[3] - b[2])*t)/2]; };
+  const rad0 = r.rad; r.rad = s=>{ const q = rad0(s); return [q[0]*K.girth, q[1]*K.girth, q[2]]; };   /* (the arms' floor clearance from their kit thickness) */
+  r.tnt = { sk, L, NB, roll:K.roll, sx:[], sy:[], u:[] };
+  for (let i=0;i<NB;i++){ const s = i/(NB - 1), u = s*(1 + sk) - sk, [w, hh] = prof(s), q = rad0(Math.max(0, u)); r.tnt.u.push(u); r.tnt.sx.push(Math.min(1.5, K.girth*q[0]/Math.max(1e-4, w*kk))); r.tnt.sy.push(Math.min(1.5, K.girth*q[1]/Math.max(1e-4, hh*kk))); }   /* (capped: the hide's capped base, inside the body, is narrower than the old arm's root) */
+  r.arms.forEach((A, ai)=>{ const hs = [], bones = [];
+    for (let i=0;i<NB;i++){ const h = new T.Group(); h.position.set(0, 0, i/(NB - 1)*kk); root.add(h); hs.push(h); const b = new T.Bone(); h.add(b); bones.push(b); }
+    const jb = new T.Bone(); hs[NB - 1].add(jb); bones.push(jb);   /* (the hide's unused jaw bone) */
+    const m = new T.SkinnedMesh(ag, am); m.scale.setScalar(kk); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.part = 'mobk'; root.add(m); root.updateMatrixWorld(true); m.bind(new T.Skeleton(bones));
+    A.kb = hs; A.km = m; });
+  r.armSet = mobkTentArm;
+  r.pose(r, 0.7, 0, 0, 0, 0); root.updateMatrixWorld(true);
+  M3D.meta.set(root, Object.assign({}, om, { rig:r, kitOld:{ h:om.height } }));
+  return root;
+}
+/* an arm's hide on its line: each bone at its share (the first ones back inside the body, along the line's first heading), turned in the
+   line's frame as the old tube was swept, as thick as the old arm there times the girth */
+function mobkTentArm(r, A, pts, F){ const Q = r.tnt, S = mobkTentArm, v = S.v || (S.v = new THREE.Vector3()), n = pts.length; if (!A.kb || !Q) return;
+  for (let i=0;i<Q.NB;i++){ const h = A.kb[i], u = Q.u[i];
+    if (u >= 0) m3dOnSpine(h, pts, F, u); else { m3dOnSpine(h, pts, F, 0); v.copy(F.T[0]).multiplyScalar(u*Q.L); h.position.add(v); }
+    if (Q.roll) h.rotateZ(Q.roll); h.scale.set(Q.sx[i], Q.sy[i], 1); } }
 '''
 
 
@@ -1193,6 +1251,12 @@ if 'userData.kitBack' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-971)
         "    let mm = fm || m3dMat(mats, '#ffffff', 'skin', true); if (RIG && RIG.back){ const kb = 'kb|' + mm.uuid; mm = mats[kb] || (mats[kb] = (()=>{ const c = mm.clone(); c.side = THREE.DoubleSide; c.userData.kitBack = 1; return m3dRimify(c); })()); }   /* (RS-971: a kit with cuts in its hide is drawn two-sided, its inside dark, see m3dRimify) */\n    const m = new T.SkinnedMesh(g1, mm);")
     rep("  if (m.userData.tri) m3dTriplanar(m, m.userData.tri);",
         "  if (m.userData.kitBack){ const r3 = m.onBeforeCompile, k3 = m.customProgramCacheKey; m.onBeforeCompile = sh=>{ r3(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\\n  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.3, vec3(0.045, 0.03, 0.028));'); }; m.customProgramCacheKey = ()=>k3.call(m) + 'kb'; }   /* (RS-971: a kit hide's inside, seen through a cut, near black) */\n  if (m.userData.tri) m3dTriplanar(m, m.userData.tri);")
+
+if 'm3dTentKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (batch 16): an octopus portrait with a kit (its body and one arm hide) is built by m3dTentKit; the old pose hands each arm's line to the kit (r.armSet); a skin with a hide texture keyed apart from the scaled ones
+    rep("function m3dTentacled(o){\n", "function m3dTentacled(o){\n  if (o && o.mobk && typeof m3dTentKit==='function'){ const K = m3dTentKit(o); if (K) return K; }   /* (batch 16: an image-to-3D octopus; its old figure until the kits load) */\n")
+    rep("        const F = m3dSpineFrames(pts); m3dTubeSet(A.tb, pts, F, r.rad); }); };", "        const F = m3dSpineFrames(pts); if (r.armSet) r.armSet(r, A, pts, F); else m3dTubeSet(A.tb, pts, F, r.rad); }); };   /* (batch 16: a kit's arm hide on the line) */")
+    rep("    const L = 0.42 + n*0.008; rig.arms = [];", "    const L = 0.42 + n*0.008; rig.arms = []; rig.armL = L;")
+    rep("m.customProgramCacheKey = ()=>'m3drimstex'; }", "m.customProgramCacheKey = ()=>'m3drimstex' + (m.userData.kind==='skin' ? 's' : ''); }")
 
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
 FACE_PX, FACE_KB = 256, 25

@@ -35813,10 +35813,10 @@ const MONSTER_PORTRAITS = {
   'giant crab':       MP(mpArachnid,{kind:'crab', chitin:'#b8503a'},0.62),
   'quipper swarm':    MP(mpSwarm,{paint:mpFish, o:{skin:'#7a8a9a', belly:'#e0b0a0', quip:true}, spots:[[-16,-10,0.42],[14,-4,0.4],[-4,12,0.44],[18,18,0.36]]},0.62),
   'merfolk raider':   HUM(MKIT('sahuagin', {head:'fish', skin:'#6a9aa8', mobSkin:'#5a8aa8', weapon:'trident'}), SAH_S),
-  'giant eel':        MP(mpSerpent,{kind:'eel', scale:'#4a6a58', belly:'#b8c098'},0.95),
+  'giant eel':        MP(mpSerpent,{kind:'eel', scale:'#4a6a58', belly:'#b8c098', mobk:'eel'},0.95),   /* (batch 16: the image-to-3D eel on the serpent kit) */
   'reef shark':       MP(mpFish,{skin:'#6a7a8a', mobk:'shark'},0.62),   /* (RS-969: the image-to-3D shark, m3dFishKit) */
   'merrow':           HUM(MKIT('sahuagin', {head:'fish', skin:'#4f7a5a', mobSkin:'#4f7a4a', weapon:'trident'}), SAH_S*1.2),
-  'giant octopus':    MP(mpTentacled,{skin:'#b0506a'},0.95),
+  'giant octopus':    MP(mpTentacled,{skin:'#b0506a', mobk:'octopus', kitArm:{mobk:'tentacle'}},0.95),   /* (batch 16: the image-to-3D body and arms, see m3dTentKit) */
   'giant jellyfish swarm': MP(mpOoze,{kind:'jelly', col:'200,150,220'},0.95),
   'sahuagin raider':  HUM(MKIT('sahuagin', {head:'fish', skin:'#3f7a6a', weapon:'trident'}), SAH_S),   /* (RS-961: the image-to-3D sahuagin, see mobKit) */
   'hunter shark':     MP(mpFish,{skin:'#5a6a80', len:1.1, mobk:'shark', mobFur:'#55657a', mobBelly:'#e6eaec'},0.7),
@@ -35826,7 +35826,7 @@ const MONSTER_PORTRAITS = {
   'giant shark':      MP(mpFish,{skin:'#4a5a6a', len:1.2, mobk:'shark', mobFur:'#3e4650', mobBelly:'#dcdcd6'},0.8),
   'water elemental lord': MP(mpOoze,{kind:'water', col:'90,160,220'},1.25),
   'hydra of the tides': MP(mpHydra,{scale:'#3a6a78', belly:'#a8bca8', mobk:'hydra', kitNeck:{mobk:'hydraneck'}, kitDye:'#3a6a78'},1.15),   /* (batch 14: the hydra kit in sea colours - the body by o.scale/o.belly, the necks' hide texture dyed by kitDye, see mobkSerpSh) */
-  'the kraken':       MP(mpTentacled,{skin:'#5a3a6a', arms:10, eyes:'255,220,80', crown:false, aura:'120,80,200'},1.34),
+  'the kraken':       MP(mpTentacled,{skin:'#5a3a6a', arms:10, eyes:'255,220,80', crown:false, aura:'120,80,200', mobk:'octopus', kitArm:{mobk:'tentacle'}, kitDye:'#5a3a6a', kitEyes:'255,220,80'},1.34),
   'dragon turtle':    DRG({mobk:'dturtle', kitOwn:1, kitNrm:0.3, kitNeckStraight:1, kitLen:0.92, kitNeckRoot:0.3, kitDead:'deadT', neckRest:[0, 0.25, 0.3, -0.25], scale:'#4a7a4a', belly:'#c8c090', wings:false, shell:true, breath:'220,240,255'},1.15),
   // ---- the castle garrison ----
   'bandit':           HUM(HKIT('bandit', {weapon:'dagger'}), BAN_S),
@@ -35879,16 +35879,16 @@ const MONSTER_PORTRAITS = {
   'aberrant thrall':  HUM(MKIT('thrall', {skin:'#8a7aa0', cloth:'#2a1a3a', head:'tentacle', claws:true}), THR_S),   /* (RS-969: the image-to-3D thrall, see mobKit) */
   'cult inquisitor':  HUM(HKIT('cultist', {weapon:'sword'}), CUL_S),
   'deep one hybrid':  HUM(MKIT('sahuagin', {head:'fish', skin:'#4a8a7a', mobSkin:'#5a8a74', weapon:'claws'}), SAH_S),
-  'tentacled horror': MP(mpTentacled,{skin:'#6a3a7a', arms:6, eyes:'220,255,120'},1.05),
+  'tentacled horror': MP(mpTentacled,{skin:'#6a3a7a', arms:6, eyes:'220,255,120', mobk:'octopus', kitArm:{mobk:'tentacle'}, kitDye:'#6a3a7a', kitEyes:'220,255,120'},1.05),
   'cult high priest': HUM(HKIT('cultpriest', {weapon:'staff', gem:'255,120,255', sigil:'255,120,255', aura:'200,90,255', mobDye:{h:280, w:35, s:0.25, to:'#2a0a3a'}}), CPR_S*1.04),
   'mind-touched zealot': HUM(HKIT('cultist', {weapon:'sword', mobDye:{grey:1, s:1, vmax:0.14, g:0.6, skipB:[4, 5, 10, 11], warm:0.12, to:'#3a1a3a'}, aura:'200,90,255', auraA:0.08}), CUL_S),
   'aberration':       MP(mpTentacled,{kind:'eye', skin:'#7a4a6a', arms:7, eyes:'220,60,200'},1.0),
   'star-touched prophet': HUM(HKIT('cultpriest', {weapon:'staff', gem:'200,220,255', sigil:'200,220,255', aura:'150,180,255', mobDye:{h:280, w:35, s:0.25, to:'#1a2a5a'}}), CPR_S*1.04),
   'deep one elder':   HUM(MKIT('sahuagin', {head:'fish', skin:'#3a7a6a', mobSkin:'#2a5a52', weapon:'trident'}), SAH_S*1.1),
-  'chosen of the deep': MP(mpTentacled,{skin:'#2a6a6a', arms:8, eyes:'120,255,220', aura:'90,220,200'},1.15),
+  'chosen of the deep': MP(mpTentacled,{skin:'#2a6a6a', arms:8, eyes:'120,255,220', aura:'90,220,200', mobk:'octopus', kitArm:{mobk:'tentacle'}, kitDye:'#2a6a6a', kitEyes:'120,255,220'},1.15),
   'avatar of the depths': MP(mpTentacled,{kind:'eye', skin:'#3a3a7a', arms:9, eyes:'120,200,255', aura:'120,160,255'},1.25),
   'high prophet of the abyss': HUM(HKIT('cultpriest', {weapon:'staff', gem:'200,255,120', aura:'160,90,255', mobDye:{h:280, w:35, s:0.25, to:'#1a0a2a'}}), CPR_S*1.1),
-  "the drowned god's herald": MP(mpTentacled,{skin:'#2a3a5a', arms:12, eyes:'255,240,120', crown:true, aura:'90,140,255'},1.34),
+  "the drowned god's herald": MP(mpTentacled,{skin:'#2a3a5a', arms:12, eyes:'255,240,120', crown:true, aura:'90,140,255', mobk:'octopus', kitArm:{mobk:'tentacle'}, kitDye:'#2a3a5a', kitEyes:'255,240,120'},1.34),
   // ---- the mines ----
   'giant spider':     MP(mpArachnid,{chitin:'#3a302c', mark:'#b02424'},0.72),
   'duergar scout':    HUM({mobk:'duergar', outfit:'none', leafDress:1, legWear:'skin', openHand:1, skin:'#7a7a80', weapon:'xbow', weaponCol:'#8c8c8c'}, DUE_S),   /* (RS-958: the image-to-3D duergar, see mobKit; every rank wears it, and the deep dwarf king) */
@@ -46771,7 +46771,7 @@ function m3dRimify(m){
   const fF = m.userData.face && typeof MOBK_FACE!=='undefined' ? MOBK_FACE[m.userData.face] : null;   /* (RS-960: an image-to-3D kit's face texture, drawn by the same shader in every copy of its material) */
   if (fF){ const r0 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r0(sh); mobkFaceSh(sh, MOBK_FACE[m.userData.face]); }; m.customProgramCacheKey = ()=>'m3drimskinface'; }
   if (m.userData.dkBack){ const r1 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r1(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.55, vec3(0.09, 0.05, 0.045));').replace('outgoingLight += uRim * rimF;', 'outgoingLight += uRim * rimF * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))*3.0 + 0.1, 0.0, 1.0);'); }; m.customProgramCacheKey = ()=>'m3drimdkb' + (m.userData.kind==='skin' ? 's' : ''); }   /* (RS-965: a dragon kit's inside - the mouth, a cut - dark, not its painted scales; a sheet seen from behind - a wing Pixal3D made one layer - darker, never paler; the rim light by how pale the hide is, or a black dragon's thin wings glow grey edge-on; RS-971: its program keyed by skin or not - a skin one has the warm light under the skin, and the shark's, compiled first, gave the mimic's chest and the scaled kits a red cast) */
-  if (m.userData.stex && typeof MOBK_STEX!=='undefined' && MOBK_STEX[m.userData.stex]){ const r2 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r2(sh); mobkSerpSh(sh, MOBK_STEX[m.userData.stex], m.userData.stTint); }; m.customProgramCacheKey = ()=>'m3drimstex'; }   /* (RS-966: a serpent kit's hide texture, unrolled from its picture) */
+  if (m.userData.stex && typeof MOBK_STEX!=='undefined' && MOBK_STEX[m.userData.stex]){ const r2 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r2(sh); mobkSerpSh(sh, MOBK_STEX[m.userData.stex], m.userData.stTint); }; m.customProgramCacheKey = ()=>'m3drimstex' + (m.userData.kind==='skin' ? 's' : ''); }   /* (RS-966: a serpent kit's hide texture, unrolled from its picture) */
   if (m.userData.kitBack){ const r3 = m.onBeforeCompile, k3 = m.customProgramCacheKey; m.onBeforeCompile = sh=>{ r3(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.3, vec3(0.045, 0.03, 0.028));'); }; m.customProgramCacheKey = ()=>k3.call(m) + 'kb'; }   /* (RS-971: a kit hide's inside, seen through a cut, near black) */
   if (m.userData.tri) m3dTriplanar(m, m.userData.tri);   /* (RS-607: a robe's three-way weave kept under its rim light) */
   return m;
@@ -49148,6 +49148,7 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   dturtle:'ff5f18e0',
   duelist:'8070bfd7',
   duergar:'64dc93b2',
+  eel:'0c201aee',
   elk:'f23d00a4',
   firegiant:'8cc18197',
   frog:'610672bc',
@@ -49179,6 +49180,7 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   mimic:'5580a276',
   mole:'95185dfd',
   mummy:'833f1d78',
+  octopus:'762402e0',
   ogre:'a2fc8bc2',
   orc:'5f20625a',
   owlbear:'f5f874a1',
@@ -49196,6 +49198,7 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   stonegiant:'36e71c90',
   stonegolem:'553d47de',
   succubus:'f84e39c0',
+  tentacle:'bf14358a',
   thrall:'2adb7bee',
   toad:'f0b90b6e',
   treant:'5265f305',
@@ -50229,6 +50232,64 @@ function mobkFishDead(e){
   for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
   low -= hy; if (isFinite(low) && Math.abs(low) > 0.001){ e.root.position.y -= low; Rd.lift = (Rd.lift || 0) - low; e.holder.updateMatrixWorld(true); }
 }
+/* (batch 16) the octopus and its kin by image-to-3D: the body one hide (tools/mob3d/trig.py: a whole octopus from its picture, the arms
+   cut off under the head and mantle, the hole capped, Pixal3D's own paint ranked onto the picture's colours, on one bone) carried on the
+   old figure's head group; and on each of the old figure's arms a copy of ONE arm hide (srig.py's tentacle mode: one detached octopus arm,
+   straightened, 40 bones from its cut base to its tip, its picture unrolled as a texture). The old figure (m3dTentacled, the same portrait
+   without its kit) is the figure: its sway, curl, the front arms' rear and lash, its bob and its slumping death all drive the hides - each
+   arm's line of points is handed to r.armSet, which puts the arm hide's bones on it (m3dOnSpine), the first TNT_KIT.sink of the hide
+   inside the body, each bone as thick as the old arm there times TNT_KIT.girth. The old mantle, eyes and tubes are taken off; a crown
+   and an aura stay. Kin by o.kitDye (the arms' texture and the body's paint dyed by brightness) and o.kitEyes (the painted eyes recoloured) */
+const TNT_KIT = { calm:0.4, h:0.33, y:-0.05, z:-0.02, girth:1.5, sink:0.07, roll:0, rough:0.3, armLen:1.0, eye:0.026 };
+const MOBK_TGEO = {};
+function mobkTentBodyGeo(n, dye, eyes){
+  const key = n + '|' + (dye || '') + '|' + (eyes || ''); if (MOBK_TGEO[key]) return MOBK_TGEO[key]; const g0 = mobkSerpGeo(n); if (!g0) return null;
+  const T = THREE, g = g0.clone(), C = g.attributes.color.array.slice(), d = new T.Color(dye), ec = eyes ? new T.Color(m3dRgb(eyes)) : null; if (!(T.ColorManagement && T.ColorManagement.enabled)){ d.convertSRGBToLinear(); if (ec) ec.convertSRGBToLinear(); }
+  let L = 0; const nv = C.length/3; for (let i=0;i<nv;i++) L += 0.2126*C[i*3] + 0.7152*C[i*3+1] + 0.0722*C[i*3+2]; L = Math.max(1e-4, L/nv);
+  const cm = [0, 0, 0]; for (let i=0;i<nv;i++) for (let q=0;q<3;q++) cm[q] += C[i*3+q]/nv; const kc = TNT_KIT.calm;
+  for (let i=0;i<nv;i++){ const l = 0.2126*C[i*3] + 0.7152*C[i*3+1] + 0.0722*C[i*3+2], f = Math.min(2.2, Math.max(0.2, Math.pow(Math.max(0.05, 1 + (l/L - 1)*TNT_KIT.calm), 0.9))), mx = Math.max(C[i*3], C[i*3+1], C[i*3+2]), mn = Math.min(C[i*3], C[i*3+1], C[i*3+2]), eye = mx > 0.12 && (mx - mn)/mx > 0.4 && C[i*3+1] > C[i*3+2]*1.6 && C[i*3] >= C[i*3+1];
+    if (!eye) for (let q=0;q<3;q++) C[i*3+q] = cm[q] + (C[i*3+q] - cm[q])*kc;   /* (the mantle's mottling calmed: the ranked paint reads busy from the game's height) */
+    if (eye){ if (ec){ const k = Math.min(1.6, Math.max(0.5, l/0.25)); C[i*3] = ec.r*k; C[i*3+1] = ec.g*k; C[i*3+2] = ec.b*k; } continue; } if (!dye) continue; C[i*3] = d.r*f*0.93 + C[i*3]*0.07; C[i*3+1] = d.g*f*0.93 + C[i*3+1]*0.07; C[i*3+2] = d.b*f*0.93 + C[i*3+2]*0.07; }   /* (each point its dye at its own brightness; the eyes in the kin's eye colour, shaded as painted) */
+  g.setAttribute('color', new T.BufferAttribute(new Float32Array(C), 3)); return (MOBK_TGEO[key] = g); }
+function m3dTentKit(o){
+  const n = o && o.mobk, an = (o && o.kitArm && o.kitArm.mobk) || 'tentacle'; if (!n || (o.kind && o.kind!=='octopus')) return null;
+  const R = MOBK_RIGS[n], RA = MOBK_RIGS[an]; if (!R || !RA){ for (const k of [n, an]) if (!MOBK_RIGS[k] && MOBK_LIST[k]!==undefined) mobkLoad(k); return null; }   /* (both kits, or the old figure stands in) */
+  if (!R.tbody || !RA.serpent || !RA.tentacle) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.kitArm; const root = m3dTentacled(o2), om = M3D.meta.get(root); if (!om || !om.rig || !om.rig.head || !om.rig.arms || !om.rig.arms.length) return null;
+  const bg = mobkTentBodyGeo(n, o.kitDye, o.kitEyes), ag = mobkSerpGeo(an); if (!bg || !ag) return null;
+  const r = om.rig, head = r.head, mats = {}, K = Object.assign({}, TNT_KIT, o.kitTnt || {});
+  head.children.slice(0, 3).forEach(c=>head.remove(c));   /* (the old mantle and its two eyes: the hide's own) */
+  for (const A of r.arms){ if (A.tb && A.tb.parent) A.tb.parent.remove(A.tb); }
+  /* the body: on one bone in the head group, as tall as K.h, its cut a little under the arms' roots */
+  const bm = m3dMat(mats, '#ffffff', 'skin', true).clone(); bm.roughness = K.rough; m3dRimify(bm);
+  const hb = new T.Group(); hb.position.set(0, K.y, K.z); head.add(hb); const bb = new T.Bone(); hb.add(bb);
+  const bodyM = new T.SkinnedMesh(bg, bm); bodyM.scale.setScalar(K.h); bodyM.position.set(0, K.y, K.z); bodyM.castShadow = bodyM.receiveShadow = true; bodyM.frustumCulled = false; bodyM.userData.part = 'mobk'; head.add(bodyM);
+  root.updateMatrixWorld(true); bodyM.bind(new T.Skeleton([bb])); r.skf = bodyM; r.mobkTent = n; r.kitBody = { h:K.h, y:K.y, z:K.z };
+  for (const ch of head.children) if (ch!==hb && ch!==bodyM && ch.isMesh && ch.geometry && ch.geometry.type!=='OctahedronGeometry'){ ch.position.set(0, K.y + R.top*K.h*0.93, K.z + (R.back + R.front)*0.15*K.h); }   /* (the herald's crown on the hide's own crown) */
+  /* the arms: one hide's copy on each old arm's line */
+  const am = m3dMat(mats, '#ffffff', 'skin', true).clone(); am.side = T.DoubleSide; am.roughness = K.rough;
+  if (mobkSerpTex(an)){ am.userData.stex = an; am.userData.stTint = o.kitDye ? { dye:o.kitDye, tint:null } : null; } m3dRimify(am);
+  const L = Math.max(0.05, (r.armL || 0.42 + r.arms.length*0.008))*K.armLen, sk = K.sink, kk = L*(1 + sk), NB = RA.n, pf = Array.isArray(RA.prof) ? RA.prof : [];
+  const prof = z=>{ let i = 0; while (i < pf.length - 2 && pf[i+1][0] < z) i++; const a = pf[i] || [0, RA.R, -RA.R, RA.R], b = pf[i+1] || a, t = b[0] > a[0] ? Math.max(0, Math.min(1, (z - a[0])/(b[0] - a[0]))) : 0; return [a[1]*(1 - t) + b[1]*t, ((a[3] - a[2])*(1 - t) + (b[3] - b[2])*t)/2]; };
+  const rad0 = r.rad; r.rad = s=>{ const q = rad0(s); return [q[0]*K.girth, q[1]*K.girth, q[2]]; };   /* (the arms' floor clearance from their kit thickness) */
+  r.tnt = { sk, L, NB, roll:K.roll, sx:[], sy:[], u:[] };
+  for (let i=0;i<NB;i++){ const s = i/(NB - 1), u = s*(1 + sk) - sk, [w, hh] = prof(s), q = rad0(Math.max(0, u)); r.tnt.u.push(u); r.tnt.sx.push(Math.min(1.5, K.girth*q[0]/Math.max(1e-4, w*kk))); r.tnt.sy.push(Math.min(1.5, K.girth*q[1]/Math.max(1e-4, hh*kk))); }   /* (capped: the hide's capped base, inside the body, is narrower than the old arm's root) */
+  r.arms.forEach((A, ai)=>{ const hs = [], bones = [];
+    for (let i=0;i<NB;i++){ const h = new T.Group(); h.position.set(0, 0, i/(NB - 1)*kk); root.add(h); hs.push(h); const b = new T.Bone(); h.add(b); bones.push(b); }
+    const jb = new T.Bone(); hs[NB - 1].add(jb); bones.push(jb);   /* (the hide's unused jaw bone) */
+    const m = new T.SkinnedMesh(ag, am); m.scale.setScalar(kk); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.part = 'mobk'; root.add(m); root.updateMatrixWorld(true); m.bind(new T.Skeleton(bones));
+    A.kb = hs; A.km = m; });
+  r.armSet = mobkTentArm;
+  r.pose(r, 0.7, 0, 0, 0, 0); root.updateMatrixWorld(true);
+  M3D.meta.set(root, Object.assign({}, om, { rig:r, kitOld:{ h:om.height } }));
+  return root;
+}
+/* an arm's hide on its line: each bone at its share (the first ones back inside the body, along the line's first heading), turned in the
+   line's frame as the old tube was swept, as thick as the old arm there times the girth */
+function mobkTentArm(r, A, pts, F){ const Q = r.tnt, S = mobkTentArm, v = S.v || (S.v = new THREE.Vector3()), n = pts.length; if (!A.kb || !Q) return;
+  for (let i=0;i<Q.NB;i++){ const h = A.kb[i], u = Q.u[i];
+    if (u >= 0) m3dOnSpine(h, pts, F, u); else { m3dOnSpine(h, pts, F, 0); v.copy(F.T[0]).multiplyScalar(u*Q.L); h.position.add(v); }
+    if (Q.roll) h.rotateZ(Q.roll); h.scale.set(Q.sx[i], Q.sy[i], 1); } }
 /* MOBK-END */
 const MFL = skfKit(MFL_PARTS, MFL_RIG, 'mindflayer', (rig, s)=>{ const g = new THREE.Group(); g.position.set(...MFL_RIG.tent); rig.head.add(g); (rig.tents = rig.tents || []).push(g); return g; }, true);
 const DBN_CLOTH = ['#6a2a24','#2a3a5a','#3a4a2a','#5a4a3a','#4a2a4a','#7a5a2a'];
@@ -52716,6 +52777,7 @@ function m3dTentacleGeo(part){
   return null;
 }
 function m3dTentacled(o){
+  if (o && o.mobk && typeof m3dTentKit==='function'){ const K = m3dTentKit(o); if (K) return K; }   /* (batch 16: an image-to-3D octopus; its old figure until the kits load) */
   const T = THREE, mats = {}, root = new T.Group(), rig = { arms:[], tentacled:true }, k = o.kind||'octopus';
   const n = o.arms || (k==='roper' ? 6 : 8);
   const C = h=>new T.Color(h), lerpC = (a, b, x)=>a.clone().lerp(b, Math.max(0, Math.min(1, x)));
@@ -52789,7 +52851,7 @@ function m3dTentacled(o){
     for (const s of [-1,1]){ const e = eyeBall(head, 0.03, s*0.08, 0.066, 0.064, glow, 'bar'); e.rotation.y = s*0.85; e.rotation.x = -0.1; }
     if (o.crown){ const cm = glossM('#ffffff', 0.25, true); const cr = new T.Mesh(paintGeo(m3dTentacleGeo('crown'), (x, y)=>lerpC(C('#b08020'), C('#ffe080'), ss(0.0, 0.08, y)), 30), cm); cr.material.metalness = 0.7; cr.position.set(0, 0.215, -0.07); cr.rotation.x = -0.4; cr.scale.setScalar(1.06); head.add(cr);
       const gem = new T.Mesh(new T.OctahedronGeometry(0.02), m3dMat(mats, glow, 'glow')); gem.position.set(0, 0.29, 0.04); head.add(gem); }
-    const L = 0.42 + n*0.008; rig.arms = [];
+    const L = 0.42 + n*0.008; rig.arms = []; rig.armL = L;
     for (let i=0;i<n;i++){ const a = i/n*Math.PI*2 + Math.PI/n, base = new T.Vector3(Math.sin(a)*0.085, 0.07, Math.cos(a)*0.085);
       rig.arms.push({ tb:arm(48, 18, L, true), a, base, ph:i*1.37, front:Math.cos(a) > 0.55, c0:0.55 + fpHash(i, 1, 21)*0.15, cK:7 + fpHash(i, 2, 21)*6 }); }
     rig.rad = s=>{ const r = 0.026*Math.pow(1 - s, 0.85) + 0.0025; return [r*1.05, r*0.9, 0.7]; };
@@ -52799,7 +52861,7 @@ function m3dTentacled(o){
         const pts = grow(b, A.a, -1.1 + lift*1.5, L, 40, s=>{ const curl = s < 0.22 ? 5.0*(1 - lift*0.7) : s > A.c0 ? (A.front ? A.cK*(1 - strike) + wind*4 : A.cK) : 0;
           return [curl + Math.sin(t*1.6 + A.ph - s*6)*1.4*(0.4 + mv) - (A.front ? strike*3.5*ss(0.2, 0.6, s) : 0), Math.sin(t*1.1 + A.ph - s*4)*(1.2 + mv) ]; });
         for (let i=0;i<pts.length;i++){ const s = i/(pts.length - 1), rr = r.rad(s)[1]*0.7; if (pts[i].y < rr) pts[i].y = rr; }
-        const F = m3dSpineFrames(pts); m3dTubeSet(A.tb, pts, F, r.rad); }); };
+        const F = m3dSpineFrames(pts); if (r.armSet) r.armSet(r, A, pts, F); else m3dTubeSet(A.tb, pts, F, r.rad); }); };   /* (batch 16: a kit's arm hide on the line) */
   }
   rig.pose = pose; pose(rig, 0.7, 0, 0, 0, 0);
   return m3dFinish(root, rig, (r, t, mv, wind, strike, hurt)=>r.pose(r, t, mv, wind, strike, hurt), k==='eye' ? { lift:0, loco:'crawl' } : k==='roper' ? { loco:'crawl' } : null);   /* (RS-346) */
@@ -58097,7 +58159,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-972';
+const GAME_VERSION = 'rs-973';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

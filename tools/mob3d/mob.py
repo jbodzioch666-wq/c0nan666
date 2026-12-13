@@ -82,7 +82,18 @@ PLESIO = ('{desc}, the whole animal resting on the ground, its four flippers spr
 BUG = ('{desc}, the whole insect standing on the ground with all six legs spread wide out to the sides, three legs each side, every leg clearly apart from the others and from the body, no leg crossing or touching another, '
        'the body level and straight, the head pointing ahead along the body, the mandibles closed, {view}, centred with the whole insect and every leg tip in frame, photorealistic macro photograph of a real insect, '
        'real glossy chitin, neutral studio lighting, even soft light, plain white background, no shadow, no ground, no sand, nothing else in the picture')   # (batch 15: the kalphite trial, irig.py)
-RECIPES = {'bug': BUG, 'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH, 'worm': WORM, 'mimic': MIMIC, 'turtle': TURTLE, 'plesio': PLESIO}
+OCTOBODY = ('{desc}, the whole animal resting on the ground, its big rounded mantle raised up high behind its head, the two eyes on the sides of the head clearly visible, '
+            'its arms gathered loosely beneath the body, {view}, centred with the whole animal in frame, photorealistic wildlife photograph of a real octopus, real wet skin, '
+            'neutral studio lighting, even soft light, plain white background, no shadow, no ground, no water, nothing else in the picture')   # (batch 16: the octopus's body, its arms cut off at the root by trig.py)
+TENTACLE = ('{desc}, one single long detached octopus tentacle on its own, cut off cleanly at its thick round base, no head, no eyes, no face, no body, no mantle, just the arm, lying out in an almost straight horizontal line with only a slight gentle wave, no coils, no curl, '
+            'a smooth even cone from the thickest end on the left, sliced off flat there like a cut sausage, tapering evenly all along to a long thin pointed tip on the right, no bulge, no swelling, no knob, two rows of round pale suckers along its underside clearly visible along the bottom edge, '
+            'the smooth upper side mottled, {view}, the whole arm from the base to the tip in frame and centred, photorealistic macro photograph, real wet skin, '
+            'neutral studio lighting, even soft light, plain white background, no shadow, nothing else in the picture')   # (batch 16: one arm, copied on each of the old figure's arm chains)
+LONGDRAGON = ('{desc}, the whole creature standing on its four short legs in a calm neutral stance, the very long serpentine body stretched out straight and level, every leg clearly apart, the feet flat on the ground, '
+              'the neck forward, the head level in strict profile, the jaws closed, both wings folded tight against the back, the long tail stretched straight out behind clear of the hind legs, {view}, '
+              'centred with the whole body, the nose and the tail tip in frame, photorealistic, a real living animal, realistic detailed scales, neutral studio lighting, even soft light, '
+              'plain white background, no shadow, no ground, nothing else in the picture')   # (batch 16: the great wyrm)
+RECIPES = {'octobody': OCTOBODY, 'tentacle': TENTACLE, 'longdragon': LONGDRAGON, 'bug': BUG, 'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH, 'worm': WORM, 'mimic': MIMIC, 'turtle': TURTLE, 'plesio': PLESIO}
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'top': 'seen from high above at a steep angle looking down on its back, the camera above the middle of the snake', 'hq': 'seen from a high three-quarter angle above and to one side, looking down on its back and one flank',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
@@ -156,7 +167,7 @@ def main(a):
         shutil.copy(max(new, key=os.path.getmtime), dst); print('->', dst)
     elif step == 'rig':
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
-        script = 'irig.py' if M.get('body') == 'bug' else 'mrig.py' if M.get('body') == 'mimic' else 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
+        script = 'trig.py' if M.get('body') == 'octopus' else 'irig.py' if M.get('body') == 'bug' else 'mrig.py' if M.get('body') == 'mimic' else 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)
         with open(os.path.join(HERE, 'out', name + '_blender.txt'), 'w') as f:
             subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(HERE, script), '--', name], stdout=f, stderr=subprocess.STDOUT)

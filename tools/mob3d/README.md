@@ -688,6 +688,46 @@ After the first review (still RS-962):
 - New: `mob.py` `BUG` recipe and the `bug` body (`irig.py`); probes `t_zb15` (as `t_zb14`, the old figure's copy keeps functions -
   a swarm's member painter), `t_zb15game`, `t_zbug` (an insect kit's joints and each bone's points posed and bound).
 
+### Batch 16: the octopus family (`trig.py`, srig's tentacle mode, `m3dTentKit`), the giant eel; the great wyrm tried
+
+- **The octopus, the hydra's way**: one body hide and N copies of one arm hide. The body is `trig.py` (`body: 'octopus'`): a whole
+  octopus from its picture (`o_octobody`, recipe `octobody`, view `s`), its fused arm mass cut off below a plane at `cutF` (front) and
+  `cutB` (back) of the height, the part joined to the top kept, the hole capped; framed by `front` (default `[-1,0,0]`), units of the
+  kept height with the origin at the cut ring's middle; one bone `head`; rig `{tbody, H, ring, top, eyes, front, back, half, cref}`.
+  Its paint, `paint: 'rank'` (new): the mesh's own luminance minus 0.85 of its broad (40-pass smoothed) luminance, ranked per region
+  (head in front of 0.45 of the way back to front, mantle behind) and mapped onto the picture's sorted seen colours - an even dark red
+  with crisp pale spots, where `own` came out milky on the unseen mantle and `proj` smeared; points that read as eye (saturated,
+  bright, hue 28-75, with the dark pupils inside) keep their own paint. `colourFix: false` (it flattened the spots).
+- **The arm**: `srig.py` with `rig.tentacle` (`s_tentacle`, recipe `tentacle`: one detached arm, cut flat at its base, tapering to a
+  tip, suckers along the bottom; the `hq` view gave the round tube, `pl` gave flat strips and eyes at the base): `mouthCut` off, no
+  jaw weights or belly plates, the head end is the thin end (`ta < tb`) so the bones run from the cut base (sp0) to the tip, `neckS` 1;
+  `upZ` (take +z as up) is available but off here - the fitted ground plane is right for a three-quarter view. `lineSmooth` 30,
+  `window` .08, `rings` 80 for the clean straight line the bumpy sucker rows need. Its picture unrolls into the hide texture (`stex`).
+  `shots_s` frames the tip when there is no head beyond the last bone.
+- **In game** (pack.py's CODE, once-hook on `m3dTentacled`): an octopus portrait with `mobk` and `kitArm:{mobk}` is built by
+  `m3dTentKit`: the old figure is built (`m3dTentacled` without the kit), its mantle and eye beads and tube arms taken off, the body
+  hide put on the old `rig.head` group (`TNT_KIT.h` tall, `y`, `z`), and on each old arm a copy of the arm hide: one holder a bone,
+  placed by `mobkTentArm` on the old pose's line of points (the old pose calls `r.armSet(r, A, pts, F)` instead of `m3dTubeSet`), the
+  first `TNT_KIT.sink` of the hide back inside the body along the line's first heading, each bone as thick as the old arm there times
+  `TNT_KIT.girth` (1.5; per-bone scale capped at 1.5 - the hide's capped base is narrower than the old root). So the old curl, the
+  front arms' rear and lash, the bob, and the 'tent' death (slump, sag, RS-963 floor lift) all drive the hides unchanged; `r.rad`
+  carries the girth so the floor clamp keeps the thicker arms off the floor. `TNT_KIT.calm` 0.4 pulls the body's paint toward its
+  mean (non-eye points): from the game's height the ranked mottling read as raw meat. Kin by `kitDye` (the body's paint and the arm
+  texture by brightness, `uStDye`) and `kitEyes` (the painted eye points recoloured, `mobkTentBodyGeo`); a crown is moved onto the
+  hide's crown. Skin hides with a texture get their own program key (`m3drimstex` + `s`). Wired: giant octopus (picture colours), the
+  kraken, tentacled horror, chosen of the deep, the drowned god's herald. Not: the aberration and avatar of the depths (`kind:'eye'`,
+  a great eye on stalks - an octopus body would make them another creature) and the roper (a stalagmite).
+- **The giant eel** on the serpent kit (`s_eel3`, `hq` view, picture `894163`): a moray-like eel, swims at the old eel's height,
+  gapes on the wind-up and bite, dies on its back on the floor.
+- **Tried, not wired**: the great wyrm (`d_wyrm`, recipe `longdragon`, picture `089177`; the old figure is a four-legged winged
+  dragon, `DRK` with `form:'wyrm'`, not a serpent, so the dragon kit). The mesh is good, but its wings stand nearly upright over the
+  back beside a thin-haired mane: `wingSeed` .3 and .24 find only the left wing, .2 takes the mane and pulls the head into spikes. A
+  rig needs a wing search that does not grow through hair (or a picture with the wings spread). Plesiosaurus (`b_plesio2`: seal-like
+  with short necks, several with ears), xorn (`xorn2`: two arms and a face in all six), shambling mound (`mound2`: human faces in all
+  six) and giant leech (`s_leech2`: eel heads with eyes) were left at the picture stage.
+- New: `mob.py` recipes `OCTOBODY`, `TENTACLE`, `LONGDRAGON` and the `octopus` body (`trig.py`); probes `t_zb16` (as `t_zb15`) and
+  `t_zb16game` (the octopus family round you on the open land).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water

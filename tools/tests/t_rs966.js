@@ -23,7 +23,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
       const sc = (typeof O3!=='undefined' && O3.scene) || (typeof FPD!=='undefined' && FPD.scene); if (sc) sc.add(e.holder); const h0 = e.holder, r0 = e.root;
       const was = !e.rig.mobkSerp && !!e.rig.tube && !e.rig.tube.isSkinnedMesh, wait = MOBK_WAIT.has(e); await mobkReady(['python']); const e2 = M3D.inst.get(m); let kit = false; h0.traverse(q=>{ if (q.isSkinnedMesh && q.userData.part==='mobk') kit = true; });
       out.standIn = { st0:st0 || '', old:was, wait, kitAfter:kit, same:e2===e && e.holder===h0, newRoot:e.root!==r0 }; if (!was || !wait || !kit || !out.standIn.same) fail('stand-in: the old figure first, the kit swapped in its holder ' + JSON.stringify(out.standIn)); M3D.inst.delete(m); M3D.live.delete(e); h0.parent && h0.parent.remove(h0); }
-    await mobkReady(KITS); const keepDt = FP.dt; FP.dt = 1/30; const SC = (typeof O3!=='undefined' && O3.scene) || (typeof FPD!=='undefined' && FPD.scene);
+    await mobkReady(KITS.concat(['eel'])); const keepDt = FP.dt; FP.dt = 1/30; const SC = (typeof O3!=='undefined' && O3.scene) || (typeof FPD!=='undefined' && FPD.scene);
     const skOf = e=>{ let s = null; e.holder.traverse(q=>{ if (q.isSkinnedMesh && q.userData.part==='mobk' && !s) s = q; }); return s; };
     const verts = sk=>{ const P = sk.geometry.attributes.position, n = P.count, Q = new Float32Array(n*3), v = new T.Vector3(); sk.skeleton.update(); for (let k=0;k<n;k++){ sk.getVertexPosition(k, v); v.applyMatrix4(sk.matrixWorld); Q[k*3] = v.x; Q[k*3+1] = v.y; Q[k*3+2] = v.z; } return Q; };
     const stretch = (sk, Q)=>{ const g = sk.geometry, P = g.attributes.position, I = g.index.array, s = sk.matrixWorld.getMaxScaleOnAxis(); let bad = 0, n = 0;
@@ -49,10 +49,11 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
       run(e, 40, 1, 0, 0, 1.1); st.t -= 40/30; run(eo, 40, 1, 0, 0, 1.1);
       const ow = (eo.rig.livePts || []).map(p=>eo.root.localToWorld(p.clone())); const half = a=>a.slice(0, Math.floor(a.length*0.6));
       o.wave = { old:+wave(half(ow), eo.holder.position.x).toFixed(3), kit:+wave(half(bw()), e.holder.position.x).toFixed(3) };
-      if (!(o.wave.kit > 0.5*o.wave.old && o.wave.kit < 1.6*o.wave.old + 0.02)) fail(kk + ': the slither\'s sideways wave as the old figure\'s ' + JSON.stringify(o.wave));
+      const swims = pt.o.kind==='eel';   /* (batch 16: the giant eel swims above the floor on a line of its own - no livePts, no slither: t_rs973 checks it against the old eel) */
+      if (!swims && !(o.wave.kit > 0.5*o.wave.old && o.wave.kit < 1.6*o.wave.old + 0.02)) fail(kk + ': the slither\'s sideways wave as the old figure\'s ' + JSON.stringify(o.wave));
       Q = verts(sk); o.slitherBelly = +lowBy(sk, Q, 12, 28).toFixed(3); o.slitherBad = +stretch(sk, Q).toFixed(4);
       const sc = e.root.scale.x, tol = 0.012*sc + 0.02;
-      if (!(Math.abs(o.restBelly) < tol && Math.abs(o.slitherBelly) < tol)) fail(kk + ': its belly on the floor at rest and mid slither ' + o.restBelly + ' ' + o.slitherBelly + ' tol ' + tol.toFixed(3));
+      if (!swims && !(Math.abs(o.restBelly) < tol && Math.abs(o.slitherBelly) < tol)) fail(kk + ': its belly on the floor at rest and mid slither ' + o.restBelly + ' ' + o.slitherBelly + ' tol ' + tol.toFixed(3));
       run(e, 90, 0, 0, 0); o.rearBad = +stretch(sk, verts(sk)).toFixed(4); run(e, 15, 0, 1, 0); o.windBad = +stretch(sk, verts(sk)).toFixed(4);
       /* the jaw: the chin drops from the snout on the strike */
       const gap = ()=>{ const a = new T.Vector3(), b = new T.Vector3(); e.rig.head.updateMatrixWorld(true); a.set(0, (R.jaw[1] + 0.02)*e.rig.kitK*e.rig.fat, (R.L - 1)*e.rig.kitK*0.85); b.set(0, (R.jaw[1] - 0.02)*e.rig.kitK*e.rig.fat, (R.L - 1)*e.rig.kitK*0.85); e.rig.jaw.parent.localToWorld(a); e.rig.jaw.localToWorld(b.sub(e.rig.jaw.position)); return a.distanceTo(b); };
