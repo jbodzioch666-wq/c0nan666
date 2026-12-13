@@ -1758,7 +1758,8 @@
         0.9
       ],
       "crotchH": 0.4,
-      "bodyOwn": 1.0
+      "bodyOwn": 1.0,
+      "back": true
     },
     "over": {}
   },
@@ -1819,6 +1820,183 @@
       "tailScan": true,
       "headless": true
     },
+    "over": {}
+  },
+  "deathknight": {
+    "kit": "deathknight",
+    "desc": "photorealistic, real metal, leather and cloth materials, a death knight, an undead knight in full heavy blackened steel plate armour, battered and scratched dark iron plates with dull dark red trim, a closed black great helm with two short curved black horns and a narrow eye slit, two glowing red eyes in the dark of the slit, no face visible, big spiked black pauldrons, a tattered dark red cloak hanging from the shoulders behind the back down to the calves, black plated gauntlets with open empty hands, armoured legs and black sabatons",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 8,
+      "hem": 0.4,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "bodyOwn": 1.0,
+      "armR": 0.07,
+      "ankleH": 0.04,
+      "capeFix": true
+    },
+    "over": {},
+    "img": "deathknight_269677345274.png",
+    "glb": "deathknight_269677345274.glb"
+  },
+  "mound": {
+    "kit": "mound",
+    "desc": "photorealistic, real plant and mud textures, a shambling mound, a huge hulking hunched shapeless heap of wet rotting swamp vegetation standing on two legs, dark green moss, slimy black mud, rotting brown leaves, tangled roots and long pale strands of dead weed hanging from all over it, no face, no nose, no mouth, no skin, its head only a low lump of moss and roots sunk between the shoulders with two small glowing red eyes deep in it, broad heavy shoulders, long thick arms of twisted vines and moss ending in root claws, two short thick legs of roots and mud clearly apart",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 8,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0
+    },
+    "over": {}
+  },
+  "s_purpleworm": {
+    "kit": "purpleworm",
+    "body": "serpent",
+    "recipe": "worm",
+    "view": "hq",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living animal, a colossal purple worm, a gigantic thick burrowing worm like a huge earthworm, the body a long thick tube almost the same width all the way, ringed by deep grooves into many even segments, glossy wet dark violet purple skin, paler lilac on the underside, no eyes, no legs, no fins, the front end a wide round mouth wide open, ringed with rows of sharp inward-pointing white teeth, the back end tapering to a blunt rounded tail",
+    "rig": {
+      "faces": 40000,
+      "mouthCut": false,
+      "pcaEnds": true,
+      "headEnd": "b"
+    },
+    "over": {},
+    "img": "purpleworm_hq_636674513704.png",
+    "glb": "purpleworm_hq_636674513704.glb"
+  },
+  "s_sandworm": {
+    "kit": "sandworm",
+    "body": "serpent",
+    "recipe": "worm",
+    "view": "hq",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living animal, a colossal desert sandworm, a gigantic thick burrowing worm, the body a long thick tube almost the same width all the way, ringed by deep grooves into many even armoured segments, rough dry sandy tan and ochre brown skin, darker brown in the grooves, a paler cream underside, no eyes, no legs, no fins, the front end a wide round mouth wide open, ringed with rows of sharp inward-pointing pale teeth, the back end tapering to a blunt rounded tail",
+    "rig": {
+      "faces": 40000
+    },
+    "over": {},
+    "img": "sandworm_hq_74838962039.png",
+    "glb": "sandworm_hq_74838962039.glb"
+  },
+  "s_leech": {
+    "kit": "leech",
+    "body": "serpent",
+    "recipe": "line",
+    "view": "top",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real giant leech, a huge bloodsucking leech, a long flattened soft-bodied worm shaped like a flat ribbon, no head, no eyes, no face, no fins, no legs, glossy wet dark olive brown skin with two thin orange tan stripes along its back, finely ringed into many narrow segments, a paler grey olive underside, the front end narrowing to a small round sucker mouth, the back end a broad flat round sucker disc",
+    "rig": {
+      "faces": 40000
+    },
+    "over": {}
+  },
+  "s_asp2": {
+    "kit": "asp",
+    "body": "serpent",
+    "recipe": "line",
+    "view": "down",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real Egyptian asp, a long slender venomous desert snake, dark olive black scales crossed by bright golden yellow bands all along its body, a pale yellow belly, a narrow head, dark eyes",
+    "rig": {
+      "faces": 40000
+    },
+    "over": {},
+    "img": "asp_down_778500597732.png",
+    "glb": "asp_down_778500597732.glb"
+  },
+  "s_eel2": {
+    "kit": "eel",
+    "body": "serpent",
+    "recipe": "line",
+    "view": "pl",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real giant moray eel, one long thick snake-like muscular eel with only one head at the front end, no pectoral fins, no side fins, mottled dark green and brown skin, one continuous low fin running along its back from behind the head to the pointed tail, a pale olive belly, a long blunt head with small eyes and a closed mouth",
+    "rig": {
+      "faces": 40000
+    },
+    "over": {}
+  },
+  "s_remorhaz": {
+    "kit": "remorhaz",
+    "body": "serpent",
+    "recipe": "line",
+    "view": "hq",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living animal, a remorhaz, a giant arctic centipede, a long segmented body of pale icy blue grey chitin plates, the ridge of the back glowing orange red with heat between the plates, a row of short flat fins along the back, many short jointed legs along both sides, a broad flat head with two big curved mandibles",
+    "rig": {
+      "faces": 40000
+    },
+    "over": {},
+    "img": "remorhaz_hq_357199623847.png",
+    "glb": "remorhaz_hq_357199623847.glb"
+  },
+  "b_mimic": {
+    "kit": "mimic",
+    "body": "mimic",
+    "recipe": "mimic",
+    "view": "q",
+    "w": 1024,
+    "h": 1024,
+    "desc": "photorealistic, a mimic, a monstrous living wooden treasure chest, an old weathered oak chest bound with dark iron bands and gold corner plates, its lid lifted open as a gaping mouth lined with rows of long sharp yellowed teeth on the lid and the chest's rim, a long glistening dark red tongue hanging out over the front, two small glowing yellow eyes in the dark mouth, six thin jointed dark brown insect legs under the chest standing on the ground",
+    "rig": {
+      "faces": 90000,
+      "own": true,
+      "colourFix": false,
+      "lidBlend": 0,
+      "matFix": true,
+      "lidMirror": true,
+      "legSquash": 0.5,
+      "legThick": 1.6
+    },
+    "over": {},
+    "img": "mimic_q_497378750213.png",
+    "glb": "mimic_q_497378750213.glb"
+  },
+  "b_dturtle": {
+    "kit": "dturtle",
+    "body": "beast",
+    "recipe": "turtle",
+    "view": "p",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living reptile, a dragon turtle, a colossal sea turtle with a dragon's head, a huge high-domed dark green shell ridged with rows of sharp bony spikes, four thick scaly clawed flipper legs, a long thick scaly neck, a horned crocodilian dragon head, mossy green scales with a pale yellowish belly plate, a thick tapering spiked tail",
+    "rig": {},
+    "over": {},
+    "img": "dturtle_p_487995993800.png",
+    "glb": "dturtle_p_487995993800.glb"
+  },
+  "b_plesio": {
+    "kit": "plesio",
+    "body": "beast",
+    "recipe": "plesio",
+    "view": "p",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living plesiosaurus like the Loch Ness monster, a large extinct marine reptile, a broad flat barrel body with no shell, a very long thin snake-like neck as long as its body rising forward from the shoulders, a tiny narrow head with a long toothy snout at the end of the neck, no ears, no horns, four long diamond-shaped paddle flippers, a short pointed tail, dark green grey smooth skin with a pale belly",
+    "rig": {},
+    "over": {}
+  },
+  "xorn": {
+    "kit": "xorn",
+    "desc": "photorealistic, real rock and stone textures, a xorn, a strange radially symmetric creature with no head, no face and no neck: a squat barrel-shaped body of grey brown pebbly stone, three thick stubby stone legs spaced evenly round the bottom, three long thick stone arms with clawed hands spaced evenly round the top, three big round eyes spaced evenly round its sides, a wide round mouth ringed with teeth in the flat top centre of the body facing straight up, glittering gems embedded in its stone hide",
+    "rig": {},
     "over": {}
   }
 }

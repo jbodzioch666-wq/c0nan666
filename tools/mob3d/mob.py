@@ -67,7 +67,19 @@ OCTO = ('{desc}, the whole animal lying flat on the ground seen from directly ab
 FISH = ('{desc}, the whole fish swimming level in open water, the body straight and level from the snout tip to the tail fin, every fin spread and clearly apart from the body, the pectoral fins held out to the sides, '
         'the mouth closed, {view}, the whole fish from the snout tip to the tail fin tip in frame and centred, photorealistic wildlife photograph, real skin, neutral studio lighting, even soft light, '
         'plain white background, no water, no bubbles, no shadow, nothing else in the picture')   # (RS-969: sharks, rigged by fishrig.py on a short spine chain)
-RECIPES = {'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH}
+WORM = ('{desc}, the whole worm lying stretched out on the ground in an almost straight line with only a slight gentle wave, no coils, no loops, the body never touching or crossing itself, '
+        'the mouth end raised a little off the ground and facing ahead along the body, the round open mouth and its rings of teeth clearly visible, {view}, '
+        'the whole worm from the mouth to the tail tip in frame and centred, photorealistic wildlife photograph, real detailed wet skin, neutral studio lighting, even soft light, '
+        'plain white background, no shadow, no ground, no sand, no dirt, nothing else in the picture')   # (RS-971: worms, srig.py with the maw modelled open)
+MIMIC = ('{desc}, the whole creature standing on its legs in a calm stance, every leg clearly apart, the lid open about 60 degrees, {view}, centred with the whole creature in frame, '
+         'photorealistic, real weathered wood, iron and wet flesh, neutral studio lighting, even soft light, plain white background, no shadow, no ground, nothing else in the picture')   # (RS-971: the mimic trial)
+TURTLE = ('{desc}, the whole animal standing on its four legs in a calm neutral stance, every leg clearly apart, the feet flat on the ground, the neck held forward and a little up, the head level in profile, '
+          'the jaws slightly open showing the teeth, the tail stretched straight out behind, {view}, centred with the whole animal, the nose and the tail tip in frame, photorealistic, a real living animal, '
+          'realistic detailed scales, neutral studio lighting, even soft light, plain white background, no shadow, no ground, no water, nothing else in the picture')   # (RS-971: the dragon turtle trial)
+PLESIO = ('{desc}, the whole animal resting on the ground, its four flippers spread flat out to the sides and clearly apart, the long neck raised forward in a gentle curve, the head level in profile, the jaws closed, '
+          'the short tail straight out behind, {view}, centred with the whole animal, the nose and the tail tip in frame, photorealistic, a real living animal, realistic detailed skin, '
+          'neutral studio lighting, even soft light, plain white background, no shadow, no ground, no water, nothing else in the picture')   # (RS-971: the plesiosaurus trial)
+RECIPES = {'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH, 'worm': WORM, 'mimic': MIMIC, 'turtle': TURTLE, 'plesio': PLESIO}
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'top': 'seen from high above at a steep angle looking down on its back, the camera above the middle of the snake', 'hq': 'seen from a high three-quarter angle above and to one side, looking down on its back and one flank',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
@@ -141,7 +153,7 @@ def main(a):
         shutil.copy(max(new, key=os.path.getmtime), dst); print('->', dst)
     elif step == 'rig':
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
-        script = 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
+        script = 'mrig.py' if M.get('body') == 'mimic' else 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)
         with open(os.path.join(HERE, 'out', name + '_blender.txt'), 'w') as f:
             subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(HERE, script), '--', name], stdout=f, stderr=subprocess.STDOUT)

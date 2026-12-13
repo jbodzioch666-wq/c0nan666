@@ -1,3 +1,12 @@
+## RS-971 - Black Plate and Biting Chests
+
+- **The death knight is remade:** black plate armour, a horned closed helm, spiked pauldrons and a ragged cape, greatsword in hand. The necromancer's raised death knight and the armoured Barrows brothers wear it too.
+- **The mimic is remade:** a brass-bound plank chest on clawed legs, its lid a jaw full of teeth with a long red tongue. The lid gapes wide as it winds up and claps shut on the bite. Killed, it settles as a broken chest with the lid fallen back.
+- **The hydra of the tides wears the new hydra** in sea-teal scales.
+- **No more holes in the greater and black demon:** gaps in their hide show a dark inside instead of the ground behind.
+- **Truer colours on scaled creatures:** dragons, crocodiles and serpents could pick up a faint red cast depending on what else was on screen. Fixed.
+- **Still the old shape:** the worms, asp, giant eel, giant leech, remorhaz, shambling mound, werewolf, plesiosaurus, xorn and dragon turtle - none of the new ones came out better.
+
 ## RS-970 - Many Heads and Horns
 
 - **The hydra is remade:** a heavy scaled body on four legs with five thick necks rising from one shoulder mass, each with a horned head whose jaws open when it bites. Dead, its necks fall in loose curves.

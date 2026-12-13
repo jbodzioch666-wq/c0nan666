@@ -48,7 +48,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
       const grp = nm=>KITS[k]==='fish' ? (nm==='jaw' || nm==='sp0' ? 'head' : nm==='sp6' ? 'tail' : 'torso') : (nm==='head' || nm==='jaw' ? 'head' : /^neck/.test(nm) ? 'neck' : /^tail/.test(nm) ? 'tail' : /^w[abc]\./.test(nm) ? 'wing' : /\./.test(nm) ? 'legs' : 'torso');
       for (let i=0;i<J.count;i++){ const gn = grp(B[J.getX(i)]), s_ = S[gn] || (S[gn] = [0, 0, 0, 0]); for (let q=0;q<3;q++) s_[q] += sr(C[i*3+q]); s_[3]++; }
       out.col[k] = {}; for (const gn in S){ const ref = R.cref[gn]; if (ref) out.col[k][gn] = +Math.max(...[0, 1, 2].map(q=>Math.abs(S[gn][q]/S[gn][3] - ref[q]))).toFixed(3); } }
-    for (const nm of ['wyvern', 'forest wyrm', 'hydra of the tides', 'quipper swarm', 'king black dragon', 'great wyrm']){ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
+    for (const nm of ['wyvern', 'forest wyrm', 'quipper swarm', 'king black dragon', 'great wyrm']){   /* (the hydra of the tides went onto the hydra kit in RS-971: t_rs971) */ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
     const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>{ const p = MONSTER_PORTRAITS[k]; return p && p.o && KITS[p.o.mobk]; });
     for (const nm of wired){ const pt = MONSTER_PORTRAITS[nm], kit = pt.o.mobk, kind = KITS[kit], r = { nm, kit, kind };
       try{ const o2 = JSON.parse(JSON.stringify(pt.o, (kk, v)=>kk==='mobk' ? undefined : v)), eo = m3dInstance({ nm }, Object.assign({}, pt, { o:o2 }));

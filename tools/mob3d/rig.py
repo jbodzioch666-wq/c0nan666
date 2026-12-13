@@ -42,6 +42,8 @@ FT = None   # (RS-960 the face texture: the picture's crop round the face and ea
 LEGB = {-1: (3, 4, 5), 1: (9, 10, 11)}; ARMB = {-1: (6, 7, 8), 1: (12, 13, 14)}
 
 
+DUP = []   # (RS-971 splitCuts: (point copied, its weights, the point they came from))
+
 def log(*a):
     print(*a); LOG.flush()
 
@@ -895,6 +897,13 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
     zero = 0
     for i in range(n):
         if not Wd[i]: zero += 1; Wd[i] = {segs[int(np.argmin(DS[i]))][0]: 1.0}
+    if RC.get('capeFix'):   # (RS-971 capeFix: a cloak hanging from the shoulders lies far behind the spine and bone heat gives it to the head - below the neck, the head's share goes to the chest above the waist and the hips below it)
+        nz_ = J['neck'].z - .02 * u; wz_ = J['waist'].z; nc_ = 0
+        for i in range(n):
+            h_ = Wd[i].get(2, 0)
+            if h_ > 0 and P[i][2] < nz_:
+                w_ = dict(Wd[i]); del w_[2]; tb_ = 1 if P[i][2] > wz_ else 0; w_[tb_] = w_.get(tb_, 0) + h_; Wd[i] = w_; nc_ += 1
+        log('capeFix: points below the neck off the head', nc_)
     # skin: near the colour of the hands
     fore = np.minimum(segd(P, A(('el', -1)), A(('wr', -1))), segd(P, A(('el', 1)), A(('wr', 1))))   # (skin: the forearms' colour; fingertips run pink)
     fz = col[fore < .025 * u]; fz = fz[np.argsort(fz.sum(1))][len(fz) // 4: len(fz) * 3 // 4]
@@ -1051,6 +1060,20 @@ def weigh(mo, me, P, T, col, J, D, TA=None):
         fr_ = [i for i, w in enumerate(W) if sum(f for b, f in w if b in WINGB) > .1 and sum(f for b, f in w if b not in WINGB) > .1 and min(np.linalg.norm(P[i] - A(('wgr', -1))), np.linalg.norm(P[i] - A(('wgr', 1)))) > .12 * H]
         log('wings: mixed points far from the root', len(fr_), 'in the mask', int(sum(WM[i] for i in fr_)), 'e.g.', [(np.round(P[i], 3).tolist(), [(b, round(f, 2)) for b, f in W[i]]) for i in fr_[:4]])
     log('cut', n0 - n1, 'of', n0, 'crumbs', n1 - len(keep), 'biggest pieces', sorted(cnt.values())[-4:])
+    DUP.clear()
+    if RC.get('splitCuts'):   # (RS-971 splitCuts: a cut triangle is kept once for each side it bridged, every copy wholly that side's - the points of the other side copied with the weights of the nearest point of this one - so at rest the hide is closed (the greater demon's cuts between a wing and an arm, a tail and a thigh left holes the background showed through) and as the parts move apart each keeps its own flap over the gap)
+        nf_ = 0
+        for t in T.tolist():
+            if not (BAD({GR[i] for i in t}) or APART({SD[i] for i in t})): continue
+            for k in {(GR[i], SD[i]) for i in t}:
+                own = [i for i in t if (GR[i], SD[i]) == k]; nt_ = []
+                if max(min(float(np.linalg.norm(P[q] - P[i])) for q in own) for i in t) > float(RC.get('splitMax', .02)) * H: continue   # (splitMax: a long triangle bridging a gap - a hand to the hip - is a web, not a seam: its flap would stand off the arm as a shard)
+                for i in t:
+                    if (GR[i], SD[i]) == k: nt_.append(i); continue
+                    j = min(own, key=lambda q: float(np.linalg.norm(P[q] - P[i]))); DUP.append((i, W[j], j)); nt_.append(n + len(DUP) - 1)
+                keep.append(nt_); nf_ += 1
+        W = W + [w for _, w, _ in DUP]; KC = list(KC) + [KC[j] for _, _, j in DUP]
+        log('splitCuts: flaps', nf_, 'new points', len(DUP))
     return ao, W, keep, KC
 
 
@@ -1113,6 +1136,10 @@ def main():
     global TA_SHOT
     TA = find_tail(me, P, J, D) if TAIL else None; TA_SHOT = TA['line'] if TA else None
     ao, W, keep, KC = weigh(mo, me, P, T, col, J, D, TA)
+    if DUP:   # (RS-971 splitCuts: the copied points take their places, colours and face texture with them)
+        ix_ = np.array([i for i, _, _ in DUP]); P = np.vstack([P, P[ix_]]); col = np.vstack([col, col[ix_]])
+        if FT is not None:
+            for k_ in ('fu', 'fv', 'w'): FT[k_] = np.concatenate([FT[k_], FT[k_][ix_]])
     Q, arms = pose_arms(P, W, J)
     SCT = float(RC.get('stretchCut', 0))
     if SCT > 0:   # (RS-961 stretchCut: a triangle the arms' swing down stretches past this many times its length is a web Pixal3D spun between a hand and the kilt or the hip - cut, with the crumbs it leaves)

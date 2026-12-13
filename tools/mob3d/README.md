@@ -590,11 +590,59 @@ After the first review (still RS-962):
   jaw), rooted round the stump; `mobkHydraNeckGeo` folds the neck's 40 spine bones onto the seven, thickens it toward the shoulders
   (`HYD_KIT.base`: the picture's neck runs into a thin tail) and binds it straight. `HYD_KIT` holds the size (`len`), the fan
   (`spread`, `fan`, `lean`), the thickness (`fat`) and the dead pose (`mobkHydraDead`). The portrait carries `kitNeck:{mobk:'hydraneck'}`
-  so `mobkNames` waits for both kits. The hydra of the tides stays old: a second tint of the neck's hide texture would share one shader
-  key (`m3drimstex`).
+  so `mobkNames` waits for both kits. The hydra of the tides stayed old here (wrongly blamed on a shared shader key: see batch 14).
 - `viewsheet.py` no longer waits two minutes when the Blender launcher's log stays empty: six settled renders will do.
 - Probes: `t_zb13` (as `t_zb12`; the wings section also takes a winged upright, folded, wind-up and spread), `t_zb13game`, `t_zsz13`
   (a portrait's top as its kit and as its old figure, to set a size constant), `t_zhyd` (the hydra's necks against the old ones).
+
+### Batch 14 (RS-971): the death knight, the mimic (`mrig.py`), the hydra of the tides, dark insides
+
+- **Death knight** (`deathknight`) on `rig.py`: black plate, a horned closed helm with red eyes in the slit (the mesh's own paint),
+  spiked pauldrons, a ragged cape. `m3dFromUndead`'s `udPaintDeathKnight` branch has `mobk:'deathknight'` and keeps the greatsword and
+  the red aura; sized by `DKN_S` (1: the kit's top is the old figure's, 0.836). The Barrows brothers Dharok, Guthan, Verac and Torag
+  and the necromancer's raised knight share the portrait. New in `rig.py`: `capeFix` (a cloak far behind the spine got the head bone
+  from bone heat - 7,100 points, the head's middle below the chest; below the neck the head's share goes to the chest or the hips);
+  `ankleH` 0.04 (the cape's hem hid the ankles at 0.08); `armR` 0.07.
+- **Mimic** (`mimic`) on its own rig, `mrig.py` (`"body": "mimic"`): six bones, the chest, the lid and four legs. The chest's axes come
+  from the yaw of the tightest box round its walls (a chest is near square, so PCA axes were ambiguous), in a right-handed frame (the
+  first cut was mirrored: its faces came out inside out and all of it drew as `dkBack`'s dark inside, a muddy pinkish brown - check the
+  frame's determinant in any new rig); its bottom and top from where the slices' point counts rise and fall; the lid stands lifted over
+  the chest in the picture, so it is cut along the line from just over the walls' top at the back to just under the lid's lower edge on
+  the front skin, hard weights, and a triangle across the line goes whole to the side of its middle, the points it shares copied (`cut:
+  785 triangles, 428 points`). The picture's legs are long thin stilts: `legSquash` 0.5 pulls each leg's points up toward the box's
+  bottom and `legThick` 1.6 fattens them round the leg's own line, eased in under the box, and the output is floored and scaled to the
+  new height. Colour: the mesh's own paint at 90k faces (the glb has no texture and no UVs, only a 150k-point colour attribute; at 30k
+  faces the planks, iron and teeth blurred to a brown mush), then `matFix`: its colours clustered (`matK` 16) and each cluster moved to
+  the picture's median over the points of it the picture sees, softly (`matSig`), so each material takes the picture's colour and the
+  paint's grain stays; `mat_stats` logs each material's share and mean (brass, ivory, red, plank, dark) for the paint, the fix and the
+  picture. `lidMirror`: the lid's back (a smooth guess) takes the paint of the lid's front at its mirror point front to back. In the game
+  (`m3dMimicKit`, `MMK_KIT`) the old breath, scuttle and bite drive it: the lid's rest is the old opening's `open0`, it gapes at most
+  `gape` (0.5 rad) wider on the wind-up and claps `close` shut on the bite; the hips hang on the chest (on the root, the legs tore from
+  the chest as it lunged). Material: the `wood` finish with no pattern map (the planks map multiplied over the paint dulled the brass)
+  and its normal map at `nrm`. Sized by its top, `MMK_KIT.top` (1.08) times the old figure's (0.534 against 0.488). Dead
+  (`mobkMimicDead`, `MMK_KIT.dead`), a broken chest on its base, tipped back and onto one corner, the lid fallen back past upright, the
+  legs splayed flat, set on the floor by its skin.
+- **Shared programs** (`m3dRimify`): `dkBack` materials shared the program key `m3drimdkb` whatever their kind, so the shark's (a skin,
+  with the warm light under the skin) served the scaled kits and the mimic when it compiled first; a skin one is keyed apart now.
+- **Hydra of the tides** on the hydra kit in sea colours: the neck's hide texture is dyed by `o.kitDye` (`mobkSerpSh`'s `uStDye`: the
+  texture's luminance against its mean, `uStLum` measured when it loads, times the dye). The RS-970 note was wrong: three.js keeps
+  uniforms per material even when the program is shared by key; the probes had never waited for the hide texture (`t_zb14` does).
+- **Dark insides** (`rig.back`): `"back": true` in a kit's rig (or `splitCuts`) makes pack.py write `back:1`, and `skfKit` draws that
+  hide two-sided with its inside dark (`userData.kitBack`, `m3dRimify`'s hook): the greater demon's holes at the right chest and the
+  left thigh show the dark inside, not the floor. Its geometry is the RS-970 one; the kit file differs only by `"back":1`.
+- **`splitCuts`** (`rig.py`, kept as an option, `splitMax`): each cut triangle re-added once per side, the far side's points copied
+  with the weights of their nearest own point. It closed the greater demon's holes, but its 266 flaps shifted the ragdoll: the black
+  demon's second dead seed stood a wing up (height 0.63 against 0.41). Not used by any kit.
+- **Tried, not wired** (pictures and meshes in `zb14_variants.jpg`'s strip): the purple worm and sandworms (a fat, bent body with a
+  hollow maw: `srig.py`'s straightening tore it; `pcaEnds` takes the tips at the ends of the long axis and `axisRings` cuts the rings
+  along it, neither enough; a worm needs a straight picture); the asp (sticks fused to the body, a smeared neck); the remorhaz (thin
+  broken legs, floating pieces; srig has no leg bones); the giant leech (every picture an eel with a head, top view too), the giant eel
+  (gar or pike with pectoral fins), the shambling mound (a man's face in every picture, "no face" ignored), the plesiosaurus (a seal
+  with ears), the xorn (a two-armed toad goblin). The dragon turtle's mesh is good (`glb/dturtle_p_487995993800.glb`): it needs a
+  wingless four-legged branch in `m3dDragonKit` - the next batch. The werewolf stays on its RS-873 strand fur.
+- New recipes in `mob.py`: `WORM`, `MIMIC`, `TURTLE`, `PLESIO`.
+- Probes: `t_zb14` (as `t_zb13`; waits for serpent hide textures; `ZPRE` runs code first, and a portrait's `oldPt` is its old figure
+  for the variants sheet - the death knight's plate), `t_zb14game`, `t_zdbg14` (evaluates `ZJS` once the kits are in).
 
 ## Size
 

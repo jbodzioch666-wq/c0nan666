@@ -5,7 +5,8 @@
 // forward and level; feet on the ground; the hydra's jaws open on the bite; the hide holds together through walk, wind-up and strike;
 // dead (three seeds) it lies on the floor the same way; the hydra's colours close to its pictures' by region; a lesser demon built
 // before its kit is the old figure, swapped in place when it comes; the winged kit's wings spread wider than folded; the hydra of the
-// tides, mimic, xorn, dragon turtle, plesiosaurus and werewolf stay on the old figure; and the earlier kits are unchanged
+// tides and the mimic went onto kits in RS-971 (t_rs971); xorn, dragon turtle, plesiosaurus and werewolf stay on the old figure; and the
+// earlier kits are unchanged (but the greater demon, re-rigged in RS-971)
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const ROOT = path.resolve(__dirname, '../..'), KITS = { demon:'man', greaterdemon:'man', vampyre:'man', dagannoth:'man', hydra:'hydra', hydraneck:'neck' };
@@ -13,7 +14,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
     if (!t.startsWith("mobkLoaded('" + k + "','") || /[^\x00-\x7f]/.test(t) || t.includes('\r') || t.trim().includes('\n')) throw new Error(k + '.js: one ASCII line, mobkLoaded'); }
   { /* the earlier kits unchanged */ const changed = []; let head = '';
     try{ head = cp.execSync('git ls-tree --name-only HEAD models/', { cwd:ROOT, encoding:'utf8' }); }catch(e){ head = ''; }
-    for (const p of head.split('\n').map(s=>s.trim()).filter(s=>/^models\/\w+\.js$/.test(s))){ const was = cp.execSync('git show HEAD:' + p, { cwd:ROOT, maxBuffer:1 << 26 }), now = fs.readFileSync(path.join(ROOT, p)); if (!was.equals(now)) changed.push(p); }
+    for (const p of head.split('\n').map(s=>s.trim()).filter(s=>/^models\/\w+\.js$/.test(s) && s!=='models/greaterdemon.js')){   /* (RS-971 re-rigged the greater demon, splitCuts: t_rs971 checks it) */ const was = cp.execSync('git show HEAD:' + p, { cwd:ROOT, maxBuffer:1 << 26 }), now = fs.readFileSync(path.join(ROOT, p)); if (!was.equals(now)) changed.push(p); }
     if (changed.length) throw new Error('the earlier kits are as they were: ' + changed); }
 
   /* a lesser demon built before its kit has come: the old figure, waiting for it */
@@ -51,7 +52,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
     { /* the vampire spawn wears the vampyre kit too */ const pt = m3dPortrait({ nm:'vampire spawn', undead:true }); out.spawn = mobkNames(pt).join(); }
     { /* the winged kit: wider spread than folded */ const pt = MONSTER_PORTRAITS['greater demon'], e = m3dInstance({ nm:'greater demon' }, pt), span = ()=>{ e.holder.updateMatrixWorld(true); const bx = meshBox(e.holder); return bx.max.x - bx.min.x; };
       pose(e, 1.3, 0, 0, 0, 0); const f = span(); e.lift = 1; e.anim ? e.anim(e.rig, 1.3, 0, 0, 0, 0, e) : m3dPoseHumanoid(e.rig, 1.3, 0, 0, 0, 0, e); const sp = span(); out.wings = { f:+f.toFixed(3), sp:+sp.toFixed(3) }; }
-    for (const nm of ['hydra of the tides', 'mimic', 'xorn', 'dragon turtle', 'plesiosaurus', 'werewolf']){ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
+    for (const nm of ['xorn', 'dragon turtle', 'plesiosaurus', 'werewolf']){   /* (RS-971 put the hydra of the tides and the mimic on kits: t_rs971) */ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
     const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>{ const p = MONSTER_PORTRAITS[k]; return p && p.o && KITS[p.o.mobk]; });
     for (const nm of wired){ const pt = MONSTER_PORTRAITS[nm], kit = pt.o.mobk, kind = KITS[kit], r = { nm, kit, kind };
       try{ const o2 = JSON.parse(JSON.stringify(pt.o, (kk, v)=>kk==='mobk' || kk==='mobTint' || kk==='kitNeck' ? undefined : v)), eo = m3dInstance({ nm }, Object.assign({}, pt, { o:o2 }));

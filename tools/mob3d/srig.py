@@ -54,7 +54,10 @@ def geod(P, NB, s0):
 def ends(P, NB):
     """the two tips: the farthest point (over the surface) from a point, and the farthest from that; the head's the thicker end"""
     big = max(range(len(NB)), key=lambda i: 0)   # (the first point; the mesh is one piece after load's join)
-    gA = geod(P, NB, big); a = int(np.argmax(gA)); ga = geod(P, NB, a); b = int(np.argmax(ga)); gb = geod(P, NB, b)
+    if RC.get('pcaEnds'):   # (RS-971 pcaEnds: a short fat worm's farthest surface points go round its girth and into its hollow maw - take the tips at the two ends of its long axis instead)
+        X = P - P.mean(0); w_, v_ = np.linalg.eigh(X.T @ X); pr = X @ v_[:, -1]; a = int(np.argmin(pr)); b = int(np.argmax(pr)); ga = geod(P, NB, a); gb = geod(P, NB, b)
+    else:
+        gA = geod(P, NB, big); a = int(np.argmax(gA)); ga = geod(P, NB, a); b = int(np.argmax(ga)); gb = geod(P, NB, b)
     Lg = float(ga[b])
     def thick(g):
         m = g < .06 * Lg; c = P[m].mean(0); return float(np.linalg.norm(P[m] - c, axis=1).mean())
@@ -72,7 +75,11 @@ def resample(C, n):
 
 def centre_line(P, gH, gT):
     """rings of the points by gT - gH (the tail's tip -Lg, the nose +Lg), their middles from the tail's tip to the nose"""
-    u = gT - gH; lo, hi = u.min(), u.max(); nr = int(RC.get('rings', 140)); e = np.linspace(lo, hi, nr + 1); C = []
+    u = gT - gH
+    if RC.get('axisRings'):   # (RS-971: a worm's rings cut along its long axis, nose positive - the hollow of its maw, surface-far from both tips, stays in its own ring)
+        X = P - P.mean(0); w_, v_ = np.linalg.eigh(X.T @ X); ax_ = v_[:, -1]; u = X @ ax_
+        if np.corrcoef(u, gT - gH)[0, 1] < 0: u = -u
+    lo, hi = u.min(), u.max(); nr = int(RC.get('rings', 140)); e = np.linspace(lo, hi, nr + 1); C = []
     for k in range(nr):
         m = (u >= e[k]) & (u < e[k + 1] + 1e-9)
         if m.sum() >= 4: C.append(P[m].mean(0))
@@ -150,7 +157,10 @@ def main_s():
     h, gH, tl, gT = ends(P0, NB)
     C, t = centre_line(P0, gH, gT); L = float(t[-1])
     nrm = ground(C, t); Tg, N, B = frames(C, nrm)
-    u = gT - gH; uC = np.interp(t, [0, L], [u.min(), u.max()])   # (a ring value along the line, near enough: the points' own search the segments either side)
+    u = gT - gH
+    if RC.get('axisRings'):   # (RS-971: the worm's ring value along its long axis, as centre_line cut it)
+        X_ = P0 - P0.mean(0); w_, v_ = np.linalg.eigh(X_.T @ X_); u2 = X_ @ v_[:, -1]; u = u2 if np.corrcoef(u2, u)[0, 1] > 0 else -u2
+    uC = np.interp(t, [0, L], [u.min(), u.max()])   # (a ring value along the line, near enough: the points' own search the segments either side)
     # (each line point's ring value measured: the points nearest it, their mean u)
     from mathutils.kdtree import KDTree
     kd = KDTree(n)
