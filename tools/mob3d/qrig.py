@@ -136,6 +136,9 @@ def wing_bones_q(P, W, side, H, cx):
 
 def turn_frame(P):
     """The body's long axis over the ground and which end is the head; returns (c, R): canonical = (P - c) @ R.T, the head toward -y"""
+    Rt = np.eye(3)
+    if RC.get('groundFit'):   # (RS-968: a picture from a little above leaves the mesh tilted - a crocodile's paws and belly at four heights: the plane under its lowest points levelled first)
+        Rt = ground_tilt(P); P = P @ Rt.T
     zmin = P[:, 2].min(); H = P[:, 2].max() - zmin
     up = P[(P[:, 2] > zmin + float(RC.get('axisZ', .3)) * H) & (P[:, 2] < zmin + float(RC.get('axisZhi', 9)) * H)]   # (RS-965 axisZhi: below the raised wings, which turned the dragon's long axis)
     c = np.array([np.median(up[:, 0]), np.median(up[:, 1]), zmin])
@@ -149,7 +152,25 @@ def turn_frame(P):
     t = -math.pi / 2 - a   # (turned onto -y)
     R = np.array([[math.cos(t), -math.sin(t), 0], [math.sin(t), math.cos(t), 0], [0, 0, 1]])
     log('frame: head direction in the picture', round(math.degrees(a), 1), 'deg; turned', round(math.degrees(t), 1))
+    if RC.get('groundFit'): c = c @ Rt; R = R @ Rt
     return c, R
+
+
+def ground_tilt(P):
+    """RS-968 the plane under the body: the lowest point of each cell of a grid over the footprint, a plane fitted to them, the cells
+    standing well above it (the tail held up, a raised head) dropped and fitted again; the turn that lays it level"""
+    n = int(RC.get('groundGrid', 14)); lo, hi = P[:, :2].min(0), P[:, :2].max(0); ij = np.clip(((P[:, :2] - lo) / (hi - lo + 1e-9) * n).astype(int), 0, n - 1)
+    key = ij[:, 0] * n + ij[:, 1]; Z = {}
+    for k_, p in zip(key, P):
+        if k_ not in Z or p[2] < Z[k_][2]: Z[k_] = p
+    Q = np.array(list(Z.values())); H = P[:, 2].max() - P[:, 2].min(); keep = Q[:, 2] < np.percentile(Q[:, 2], 60)
+    for _ in range(6):
+        A = np.c_[Q[keep, 0], Q[keep, 1], np.ones(keep.sum())]; co, *_ = np.linalg.lstsq(A, Q[keep, 2], rcond=None)
+        r = Q[:, 2] - (Q[:, 0] * co[0] + Q[:, 1] * co[1] + co[2]); keep = r < float(RC.get('groundTol', .04)) * H
+    nz = np.array([-co[0], -co[1], 1.0]); nz /= np.linalg.norm(nz); ax = np.cross(nz, [0, 0, 1.0]); s_ = np.linalg.norm(ax); c_ = nz[2]
+    if s_ < 1e-9: return np.eye(3)
+    ax /= s_; K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); Rm = np.eye(3) + s_ * K + (1 - c_) * K @ K
+    log('ground: plane tilt', round(math.degrees(math.atan2(s_, c_)), 1), 'deg from', int(keep.sum()), 'cells'); return Rm
 
 
 def slab(P, y, dy, zlo=-1e9, xc=None, xw=None):
@@ -668,6 +689,31 @@ def jaw_fix(Wd, P, J, H):
     return Wd
 
 
+def mouth_cut(Q, W, out, kc, keep, P=None, J=None):
+    """RS-968 mouthCut: each triangle of the head goes to the jaw or the head by its points' jaw weight; a point both share is copied,
+    the copy all the jaw's (the head's share moved to it), the point itself all the head's - so the jaw opens on a gap (the hide's
+    inside drawn dark), not a curtain of skin stretched between the lips"""
+    jw = np.array([sum(f for b, f in w if b == JAWB) for w in W]); hw = np.array([sum(f for b, f in w if b in HEADS) for w in W])
+    kp = [tuple(t) for t in keep]; tj = [np.mean([jw[i] for i in t]) > float(RC.get('mouthK', .5)) and min(hw[i] for i in t) > .5 for t in kp]
+    if P is not None and J is not None and 'mouth' in J:   # (by the mouth's line itself, not the weights: a triangle in front of the hinge under the line is the jaw's - a clean lip, not a saw)
+        ts, hm, a, u, up, sd, Lh = J['mouth']; tb = float(RC.get('jawBack', .3)) + float(RC.get('cutBack', 0))
+        def side(t):
+            c = P[list(t)].mean(0) - a; tt = c @ u / Lh; hh = c @ up / Lh
+            return tt > tb and tt < 1.2 and abs(c @ sd / Lh) < .7 and hh < float(np.interp(tt, ts, hm)) and min(hw[i] for i in t) > .5
+        tj = [side(t) for t in kp]
+    inJ = set(i for t, j in zip(kp, tj) if j for i in t); inH = set(i for t, j in zip(kp, tj) if not j for i in t)
+    dup = sorted(i for i in inJ & inH if hw[i] > .5); D = {i: len(Q) + k for k, i in enumerate(dup)}
+    if not dup: log('mouth cut: nothing to cut'); return Q, W, out, kc, keep
+    toJ = lambda w: sorted([(b, f) for b, f in w if b not in HEADS] + [(JAWB, sum(f for b, f in w if b in HEADS))], key=lambda x: -x[1])
+    toH = lambda w: sorted([(b, f) for b, f in w if b not in HEADS] + [(3, sum(f for b, f in w if b in HEADS))], key=lambda x: -x[1])
+    W = list(W); W2 = [toJ(W[i]) for i in dup]
+    for i in dup: W[i] = toH(W[i])
+    for i in inJ - inH: W[i] = toJ(W[i])   # (the jaw's own side whole: no half-weighted lip left behind)
+    keep2 = [tuple(D.get(i, i) for i in t) if j else t for t, j in zip(kp, tj)]
+    Q = np.vstack([Q, Q[dup]]); out = np.vstack([out, out[dup]]); kc = np.concatenate([np.asarray(kc), np.asarray(kc)[dup]])
+    log('mouth cut: points copied', len(dup), 'triangles to the jaw', int(sum(tj))); return Q, W + W2, out, kc, keep2
+
+
 def neck_stretch(Q, W, J, H, SK, EYES):
     """RS-965 neckStretch: the neck made longer along its own line - each link f times as long, the head and jaw carried out to the
     new end; a point moves by its bones' share of how far their joints moved, along each neck bone by where it lies on it (no steps
@@ -1055,6 +1101,8 @@ def main_q():
         hw_ = np.array([sum(wt for b, wt in w if b in HEADS) for w in W]); hm = hw_ > .5
         if hm.sum() > 20: hc_ = P0[hm].mean(0); hr_ = float(np.percentile(np.linalg.norm(P0[hm] - hc_, axis=1), 97)) * 1.15; json.dump({'c': [round(float(x), 5) for x in hc_], 'r': round(hr_, 5)}, open(os.path.join(OUT, NAME + '_head.json'), 'w')); log('head sphere', np.round(hc_, 4).tolist(), round(hr_, 4))
     except Exception as ex: log('head sphere', ex)
+    if DCH and JAWB is not None and RC.get('mouthCut'):   # (RS-968: the mouth cut along the lips, as srig.py's - a crocodile's picture has its jaws shut, and opening them stretched a curtain of skin)
+        Q, W, out, kc, keep = mouth_cut(Q, W, out, kc, keep, Pc, J)
     used = sorted({i for t in keep for i in t}); remap = {o: k for k, o in enumerate(used)}
     Pp = [G(Q[i]) for i in used]; Wu = [W[i] for i in used]; Cu = [out[i] for i in used]; Ku = [int(kc[i]) for i in used]; Tu = [tuple(remap[i] for i in t) for t in keep]
     lo = [min(p[k] for p in Pp) for k in range(3)]; hi = [max(p[k] for p in Pp) for k in range(3)]

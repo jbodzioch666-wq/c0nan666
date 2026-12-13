@@ -45,12 +45,32 @@ BIRD = ('{desc}, the whole bird gliding in level flight with both wings spread f
 SPIDER = ('{desc}, the whole spider standing on the ground with all eight long legs spread wide out to the sides, every leg clearly apart from the others, no leg crossing or touching another, '
           'the body level, {view}, centred with the whole spider and every leg tip in frame, photorealistic macro photograph of a real spider, real glossy chitin, real hairs, '
           'neutral studio lighting, even soft light, plain white background, no shadow, no ground, no web, nothing else in the picture')   # (RS-967: the giant spider trial)
+CROC = ('{desc}, the whole animal lying low in a sprawling stance, the belly just above the ground, all four short thick legs bent and splayed out to the sides with the clawed feet flat and clearly apart, '
+        'the long thick tail stretched straight out behind along the ground clear of the hind legs, the jaws closed with the teeth showing along the edge, the head level and looking ahead along the body, {view}, '
+        'the whole animal from the snout tip to the tail tip in frame and centred, photorealistic wildlife photograph, real detailed scales, neutral studio lighting, even soft light, '
+        'plain white background, no shadow, no ground, no water, nothing else in the picture')   # (RS-968: crocodiles, low and long, rigged by qrig.py's chain mode with a jaw)
+FROG = ('{desc}, the whole animal sitting squat on the ground in a calm resting pose, the long hind legs folded beside the body with the webbed hind feet flat on the ground, '
+        'the short front legs straight down in front with the hands flat on the ground, every leg clearly apart, the wide mouth closed, the head level and looking ahead, {view}, '
+        'centred with the whole animal in frame, photorealistic wildlife macro photograph, real detailed moist skin, neutral studio lighting, even soft light, '
+        'plain white background, no shadow, no ground, no water, nothing else in the picture')   # (RS-968: frogs and toads)
+HYDRA = ('{desc}, the whole creature standing on its four legs in a calm neutral stance, the body long and low and level like a giant monitor lizard, every leg clearly apart, the feet flat on the ground, '
+         'the one long neck held forward and up in a gentle S curve, the head level in profile, the jaws slightly open showing the teeth, no wings, '
+         'the long tail stretched straight out behind clear of the hind legs, {view}, centred with the whole body, the nose and the tail tip in frame, photorealistic, a real living animal, '
+         'realistic detailed reptile scales, neutral studio lighting, even soft light, plain white background, no shadow, no ground, nothing else in the picture')   # (RS-968: the hydra's body and one neck, the neck copied per head in the game)
+WYVERN = ('{desc}, the whole creature standing on its two hind legs with its body leaning forward and level, the two legs clearly apart, the feet flat on the ground, its two wings are its only forelimbs, '
+          'both wings raised and half open above the back, clearly apart from the body and from each other, the wing wrists high, no arms and no front legs, the long neck forward and up in an S curve, '
+          'the head level in profile, the jaws slightly open showing the teeth, the long tail stretched straight out behind, {view}, centred with the whole body, the nose, the tail tip and both wing tips in frame, '
+          'photorealistic, a real living animal, realistic detailed reptile scales, neutral studio lighting, even soft light, plain white background, no shadow, no ground, nothing else in the picture')   # (RS-968: the wyvern)
+OCTO = ('{desc}, the whole animal lying flat on the ground seen from directly above, its eight arms spread out evenly in a star all round its body, each arm long, gently curving and clearly apart from the others, '
+        'no arm touching, crossing or curling over another, the arm tips in frame, the mantle in the middle, both eyes visible, {view}, photorealistic wildlife photograph of a real octopus, real wet skin, '
+        'the suckers visible along the arms, neutral studio lighting, even soft light, plain white background, no shadow, no ground, no water, nothing else in the picture')   # (RS-968: the giant octopus, a chain per arm)
+RECIPES = {'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO}
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'top': 'seen from high above at a steep angle looking down on its back, the camera above the middle of the snake', 'hq': 'seen from a high three-quarter angle above and to one side, looking down on its back and one flank',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
          'bf': 'seen from the front and a little above, the bird flying toward the camera at a slight three-quarter angle, the top of both spread wings visible', 'hs': 'seen from a high three-quarter angle above and in front, looking down on its back and every leg',
          'bfa': 'seen from above and in front at a steep 45 degree angle, the bird flying toward the camera and below it, looking down on its head, its back and the top of both spread wings, its face visible', 'bt': 'seen from directly above, looking straight down on its back and the top of both spread wings, the head pointing to the top of the picture', 'bq': 'seen from above and behind at a steep three-quarter angle, looking down on its back and the top of both spread wings, the head pointing away to the top of the picture',
-         'p': 'strict side profile view, the camera exactly level with the animal and square to its left side, the animal facing left, its head in strict profile looking straight ahead along its body, level, muzzle pointing left, only its left eye visible, both ears up, not turned toward the camera'}   # (RS-962: a head turned to the camera stays turned in the mesh)
+         'down': 'seen from directly above, looking straight down on it, the camera high over its middle', 'pl': 'exact side view from the left, the camera low and level with the animal and square to its left side, the whole body in strict profile in one long straight horizontal line from the snout tip on the left to the tail tip on the right, the head in strict profile, only its left eye visible', 'p': 'strict side profile view, the camera exactly level with the animal and square to its left side, the animal facing left, its head in strict profile looking straight ahead along its body, level, muzzle pointing left, only its left eye visible, both ears up, not turned toward the camera'}   # (RS-962: a head turned to the camera stays turned in the mesh)
 
 
 def mobs():
@@ -98,8 +118,8 @@ def main(a):
         run([sys.executable, os.path.join(HERE, 'pack.py')] + rest); return
     name = rest[0]; M = mobs()[name]
     if step == 'gen':
-        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider'); view = opt(rest, '--view', M.get('view', 'q'))
-        prompt = (BIRD if M.get('body') == 'bird' else SPIDER if M.get('body') == 'spider' else SERPENT_LINE if M.get('recipe') == 'line' else SERPENT if M.get('body') == 'serpent' else DRAGON2 if M.get('recipe') == 'dragon2' else DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
+        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider', 'octopus'); view = opt(rest, '--view', M.get('view', 'q'))
+        prompt = (RECIPES[M['recipe']] if M.get('recipe') in RECIPES else BIRD if M.get('body') == 'bird' else SPIDER if M.get('body') == 'spider' else SERPENT_LINE if M.get('recipe') == 'line' else SERPENT if M.get('body') == 'serpent' else DRAGON2 if M.get('recipe') == 'dragon2' else DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
         cmd = [sys.executable, os.path.join(GEN, 'gen.py'), prompt, '--n', opt(rest, '--n', '4'), '--name', 'mob_' + name + ('_' + view if beast else ''), '--h', str(M.get('h', 1024)), '--w', str(M.get('w', 1024))]
         if opt(rest, '--seed'): cmd += ['--seed', opt(rest, '--seed')]
         run(cmd)
@@ -118,7 +138,7 @@ def main(a):
         shutil.copy(max(new, key=os.path.getmtime), dst); print('->', dst)
     elif step == 'rig':
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
-        script = 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
+        script = 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)
         with open(os.path.join(HERE, 'out', name + '_blender.txt'), 'w') as f:
             subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(HERE, script), '--', name], stdout=f, stderr=subprocess.STDOUT)

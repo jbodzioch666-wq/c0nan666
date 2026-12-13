@@ -1235,15 +1235,50 @@
   "b_croc": {
     "kit": "croc",
     "body": "beast",
-    "desc": "photorealistic, a real animal, real fur texture, a crocodile, a real large saltwater crocodile, a long low armoured body with rough olive-green and dark grey scales and bony ridges along the back, a pale cream yellow belly, a long flat snout with the jaws closed and teeth showing along the edge, four short legs bent at the elbows and knees holding the body up off the ground in a high walk, a long thick tail with a double row of scutes",
-    "view": "p",
-    "seed": null,
-    "img": "croc.png",
-    "glb": "croc.glb",
+    "desc": "photorealistic, a real animal, a huge real saltwater crocodile, a long low heavy armoured body, rough dark olive-green and grey-brown scales with rows of raised bony scutes along the back and the tail, paler mottled yellowish flanks, a pale cream belly, a long broad flat snout, a very long thick muscular tail as long as the body, flattened side to side with a double crest of scutes on top",
+    "view": "pl",
+    "seed": 305455053039,
+    "img": "croc_pl305455053039.png",
+    "glb": "croc_pl305455053039.glb",
     "rig": {
-      "faces": 30000
+      "faces": 36000,
+      "chain": true,
+      "neckBones": 2,
+      "tailBones": 8,
+      "groundFit": true,
+      "mouthCut": true,
+      "jawSoft": 0.008
     },
-    "over": {}
+    "over": {
+      "NK0": [
+        -0.003,
+        -0.19,
+        0.125
+      ],
+      "NK1": [
+        -0.006,
+        -0.24,
+        0.12
+      ],
+      "NK2": [
+        -0.008,
+        -0.29,
+        0.118
+      ],
+      "hinge": [
+        -0.008,
+        -0.28,
+        0.1
+      ],
+      "chin": [
+        0.01,
+        -0.42,
+        0.104
+      ]
+    },
+    "recipe": "croc",
+    "w": 1536,
+    "h": 1024
   },
   "d_drake": {
     "kit": "drake",
@@ -1285,7 +1320,10 @@
       "wings": true,
       "legs": 2
     },
-    "over": {}
+    "over": {},
+    "recipe": "wyvern",
+    "w": 1536,
+    "h": 1024
   },
   "d_dragon": {
     "kit": "dragon",
@@ -1477,6 +1515,78 @@
       "grow": 1,
       "legReach": 1.5,
       "open": 2
+    },
+    "over": {}
+  },
+  "b_frog": {
+    "kit": "frog",
+    "body": "frog",
+    "recipe": "frog",
+    "view": "p",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real animal, a giant bullfrog the size of a large dog, smooth moist bright green skin with darker olive-green blotches on its back and legs, a pale cream-white throat and belly, big golden eyes with black horizontal pupils high on its head, a large round eardrum behind each eye, a very wide flat head and mouth, long muscular hind legs with webbed feet",
+    "seed": 223292974731,
+    "img": "frog_p223292974731.png",
+    "glb": "frog_p223292974731.glb",
+    "rig": {
+      "faces": 30000,
+      "headDense": 0,
+      "own": true
+    },
+    "over": {}
+  },
+  "b_toad": {
+    "kit": "toad",
+    "body": "frog",
+    "recipe": "frog",
+    "view": "p",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real animal, a giant cane toad the size of a large dog, thick dry warty olive-brown and tan skin covered in round bumpy warts, large swollen poison glands behind the eyes, a pale cream belly with brown spots, golden eyes with black horizontal pupils, a heavy squat body, short thick legs",
+    "seed": 132191213931,
+    "img": "toad_p132191213931.png",
+    "glb": "toad_p132191213931.glb",
+    "rig": {
+      "faces": 36000,
+      "headDense": 0,
+      "own": true
+    },
+    "over": {}
+  },
+  "d_hydra": {
+    "kit": "hydra",
+    "body": "dragon",
+    "recipe": "hydra",
+    "view": "p",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living reptile, a hydra, a huge heavy wingless reptile built like a giant komodo monitor lizard, a deep chest and a heavy long body, four thick muscular clawed legs, one very long thin serpentine snake-like neck as long as its body rising from the shoulders, a narrow wedge-shaped crocodilian head with two short horns sweeping back, dark mossy green scales with a pale yellowish plated belly and throat, a row of short spines along the back and tail, a very long thick tapering tail",
+    "seed": null,
+    "img": "hydra.png",
+    "glb": "hydra.glb",
+    "rig": {
+      "faces": 40000,
+      "chain": true,
+      "cutTail": true,
+      "tailScan": true,
+      "neckStop": 3.2
+    },
+    "over": {}
+  },
+  "o_octopus": {
+    "kit": "octopus",
+    "body": "octopus",
+    "recipe": "octo",
+    "view": "down",
+    "w": 1024,
+    "h": 1024,
+    "desc": "photorealistic, a real animal, a giant pacific octopus, mottled reddish-brown and rust-red wet skin with small pale spots and wrinkles, a large bulbous mantle, two golden eyes with dark slit pupils, eight long thick tapering arms lined underneath with rows of pale round suckers",
+    "seed": null,
+    "img": "octopus.png",
+    "glb": "octopus.glb",
+    "rig": {
+      "faces": 36000
     },
     "over": {}
   }

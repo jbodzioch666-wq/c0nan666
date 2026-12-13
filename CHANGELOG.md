@@ -1,3 +1,10 @@
+## RS-968 - Jaws and Croaks
+
+- **Crocodiles are crocodiles:** the giant crocodile is a scaled, armoured beast with a ridged tail, low on four splayed legs, in place of the flat green plank. The sacred crocodile keeps its gold collar and the Ammit its mane.
+- **Their jaws work:** a crocodile gapes as it winds up and snaps shut on the bite, and its tail sways as it crawls.
+- **The giant frog and the giant toad are remade:** a glossy green bullfrog with a pale belly and a warty brown toad. They still hop, gape, swell their throats to croak and shoot their tongues.
+- **Still the old shape:** the hydra, the wyvern and the octopus - none of the new ones came out better than what is there.
+
 ## RS-967 - Bark, Feather and Fur
 
 - **Treants are tree folk now:** a bark-skinned giant with a mossy beard, root feet and a crown of leaves, in place of the walking log. The elder treant is browner and deeper green, the Verdant Horror green all through. They topple like giants when they fall.

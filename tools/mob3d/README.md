@@ -499,6 +499,46 @@ After the first review (still RS-962):
 - Dead kits are drawn unculled (`m3dKitLift`): three keeps a skinned mesh's bounds where it stood, and a body thrown a step away
   vanished at the screen's edge (the treant's empty death frame).
 
+### Batch 11 (RS-968): crocodiles, frogs and toads; `frig.py`, `groundFit`, `mouthCut`
+
+- **Recipes**: `mob.py` takes `recipe` in a `mobs.json` entry (`croc`, `frog`, `hydra`, `wyvern`, `octo`: the prompt's frame for that
+  body), and two more views: `pl` (an exact side view, for a long straight profile) and `down` (from straight above, for an octopus).
+- **Crocodile** (`b_croc`, `models/croc.js`, qrig.py chain mode: `neckBones` 2, `tailBones` 8, 36k faces; `over` places the neck links
+  `NK0`..`NK2`, `hinge` and `chin`, as the found neck ran up into the skull):
+  - `groundFit` (qrig.py `ground_tilt`): a picture from a little above leaves the mesh tilted (the crocodile 13.8 degrees), so its paws
+    came out at four heights and the legs were found on one side. The plane under the lowest point of each cell of a `groundGrid` x
+    `groundGrid` grid is fitted, cells more than `groundTol` x H above it dropped and fitted again, and the mesh turned level first.
+  - `mouthCut` (qrig.py `mouth_cut`, chain mode): a picture's jaws are shut, so opening them stretched a curtain of skin between the
+    lips. A head triangle in front of `jawBack` (+ `cutBack`) and under the mouth's line is the jaw's; the points the two sides share
+    are copied, the copy all the jaw's, so the jaw opens on a gap (the hide's inside drawn dark by `dkBack`).
+  - In game `m3dCrocKit(o)` (first in `m3dFrog` for `o.mobk && o.croc`): the old figure's length (`CRK_KIT.len`), the tail laid straight
+    out behind by its joints' rest turns (the mesh's tail curls to one side; `o.kitTailStraight`), its own crawl (`m3dStride`), jaw
+    (`CRK_KIT.jaw`: wide on the wind-up, snapped shut on the bite), tail wave; dead it goes the dragon way (`m3dDeathKind` 'dragon',
+    `mobkBeastDead` with `r.mkDead = CRK_KIT.dead`: belly down, legs splayed). The sacred crocodile's gold collar and gems and the
+    ammit's mane are sized from the hide's own neck points (`rig.collar`); the ammit is recoloured by `o.kitScale`/`o.kitBelly`.
+- **Frog and toad** (`b_frog`, `b_toad`, `body: frog`, `models/frog.js`, `models/toad.js`): `mob.py rig` runs `frig.py` (see its
+  header): seven bones on the old frog's joints (body, jaw, sac, hip.L/R, arm.L/R), weights by place (`hindX/Z/Y`, `armX/Z0/Z1/Y`,
+  `jawDepth`, `sacY`, `blend`), the mouth's line from `over.mouth` with the same lip cut, its shared points laid on the line
+  (`lipSnap`, else the cut is a saw of little teeth), split only along the lips (`lipBand`); `autoYaw` straightens a body turned by a
+  three-quarter picture; `own` keeps the mesh's own paint, brought to the picture's colours region by region (`colour_fix`).
+  `dbgplot.py <name>` draws `out/<name>_dbg.npz` (side, top, front by leading bone, and in the hide's colours).
+  In game `m3dFrogKit(o)` (first in `m3dFrog` for `o.mobk` without `o.croc`): sized to the old length, the old hop, gape, croak (the sac
+  bone swells) and tongue (the old tube, shot from the kit's mouth) drive it; `mobkFrogDead` slumps it on one flank, chin down, limbs
+  eased out a little (bigger limb turns tore the hide at the one-bone joints), settled on the floor by its skin.
+- **Hydra** (`d_hydra`): tried, not rigged. Both seed sets gave one head on a short thick neck (`hydra_p830395615437`, a horned
+  crocodile on upright legs); five copies of that neck on the old figure's five chains would be a knot of heads at the shoulders, not
+  the old figure's tall serpent necks. The plan if a picture gives a long neck: one body, and N copies of the neck-and-head part (the
+  triangles led by neck1..head and jaw) each a SkinnedMesh on its own neck bones and the shared body bones, driven by the DRK anim.
+- **Wyvern** (`d_wyvern`, recipe `wyvern`): meshed, not rigged. `wyvern_p357212208089` is a good mesh (two legs, wings raised,
+  a long tail), but wiring it needs qrig.py's dragon mode taught two legs with wing-arms and a two-legged branch in `m3dDragonKit`
+  over DRK's wyvern form; the old sculpted wyvern stays. The other holdouts (forest wyrm, King Black Dragon, great wyrm, dragon
+  turtle, plesiosaurus) were not tried.
+- **Giant octopus** (`o_octopus`, recipe `octo`, view `down`): not wired. From above FLUX draws six or seven arms, and Pixal3D
+  makes a flat slab with four of them fused into two closed loops (`octopus_d893159624913`), so there are no eight free arms to
+  lay on the old figure's tubes. A side or three-quarter picture of an octopus standing on its arms might work.
+- Probes: `t_zb11` (as `t_zb10`, kits `croc,frog,toad,hydra,wyvern,octopus`; `ZOLD=1` renders the old figures; the head section adds
+  two open-mouthed views), `t_zb11game` (the kits by you on the open land, and the camera turned a quarter).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water
