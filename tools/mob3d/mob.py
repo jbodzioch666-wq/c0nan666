@@ -79,7 +79,10 @@ TURTLE = ('{desc}, the whole animal standing on its four legs in a calm neutral 
 PLESIO = ('{desc}, the whole animal resting on the ground, its four flippers spread flat out to the sides and clearly apart, the long neck raised forward in a gentle curve, the head level in profile, the jaws closed, '
           'the short tail straight out behind, {view}, centred with the whole animal, the nose and the tail tip in frame, photorealistic, a real living animal, realistic detailed skin, '
           'neutral studio lighting, even soft light, plain white background, no shadow, no ground, no water, nothing else in the picture')   # (RS-971: the plesiosaurus trial)
-RECIPES = {'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH, 'worm': WORM, 'mimic': MIMIC, 'turtle': TURTLE, 'plesio': PLESIO}
+BUG = ('{desc}, the whole insect standing on the ground with all six legs spread wide out to the sides, three legs each side, every leg clearly apart from the others and from the body, no leg crossing or touching another, '
+       'the body level and straight, the head pointing ahead along the body, the mandibles closed, {view}, centred with the whole insect and every leg tip in frame, photorealistic macro photograph of a real insect, '
+       'real glossy chitin, neutral studio lighting, even soft light, plain white background, no shadow, no ground, no sand, nothing else in the picture')   # (batch 15: the kalphite trial, irig.py)
+RECIPES = {'bug': BUG, 'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH, 'worm': WORM, 'mimic': MIMIC, 'turtle': TURTLE, 'plesio': PLESIO}
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'top': 'seen from high above at a steep angle looking down on its back, the camera above the middle of the snake', 'hq': 'seen from a high three-quarter angle above and to one side, looking down on its back and one flank',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
@@ -133,7 +136,7 @@ def main(a):
         run([sys.executable, os.path.join(HERE, 'pack.py')] + rest); return
     name = rest[0]; M = mobs()[name]
     if step == 'gen':
-        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider', 'octopus', 'fish'); view = opt(rest, '--view', M.get('view', 'q'))
+        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider', 'octopus', 'fish', 'bug'); view = opt(rest, '--view', M.get('view', 'q'))
         prompt = (RECIPES[M['recipe']] if M.get('recipe') in RECIPES else BIRD if M.get('body') == 'bird' else SPIDER if M.get('body') == 'spider' else SERPENT_LINE if M.get('recipe') == 'line' else SERPENT if M.get('body') == 'serpent' else DRAGON2 if M.get('recipe') == 'dragon2' else DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
         cmd = [sys.executable, os.path.join(GEN, 'gen.py'), prompt, '--n', opt(rest, '--n', '4'), '--name', 'mob_' + name + ('_' + view if beast else ''), '--h', str(M.get('h', 1024)), '--w', str(M.get('w', 1024))]
         if opt(rest, '--seed'): cmd += ['--seed', opt(rest, '--seed')]
@@ -153,7 +156,7 @@ def main(a):
         shutil.copy(max(new, key=os.path.getmtime), dst); print('->', dst)
     elif step == 'rig':
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
-        script = 'mrig.py' if M.get('body') == 'mimic' else 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
+        script = 'irig.py' if M.get('body') == 'bug' else 'mrig.py' if M.get('body') == 'mimic' else 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)
         with open(os.path.join(HERE, 'out', name + '_blender.txt'), 'w') as f:
             subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(HERE, script), '--', name], stdout=f, stderr=subprocess.STDOUT)

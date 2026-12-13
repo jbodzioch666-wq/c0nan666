@@ -52,7 +52,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
     { /* the vampire spawn wears the vampyre kit too */ const pt = m3dPortrait({ nm:'vampire spawn', undead:true }); out.spawn = mobkNames(pt).join(); }
     { /* the winged kit: wider spread than folded */ const pt = MONSTER_PORTRAITS['greater demon'], e = m3dInstance({ nm:'greater demon' }, pt), span = ()=>{ e.holder.updateMatrixWorld(true); const bx = meshBox(e.holder); return bx.max.x - bx.min.x; };
       pose(e, 1.3, 0, 0, 0, 0); const f = span(); e.lift = 1; e.anim ? e.anim(e.rig, 1.3, 0, 0, 0, 0, e) : m3dPoseHumanoid(e.rig, 1.3, 0, 0, 0, 0, e); const sp = span(); out.wings = { f:+f.toFixed(3), sp:+sp.toFixed(3) }; }
-    for (const nm of ['xorn', 'dragon turtle', 'plesiosaurus', 'werewolf']){   /* (RS-971 put the hydra of the tides and the mimic on kits: t_rs971) */ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
+    for (const nm of ['xorn', 'plesiosaurus', 'werewolf']){   /* (RS-971 put the hydra of the tides and the mimic on kits: t_rs971) */ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
     const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>{ const p = MONSTER_PORTRAITS[k]; return p && p.o && KITS[p.o.mobk]; });
     for (const nm of wired){ const pt = MONSTER_PORTRAITS[nm], kit = pt.o.mobk, kind = KITS[kit], r = { nm, kit, kind };
       try{ const o2 = JSON.parse(JSON.stringify(pt.o, (kk, v)=>kk==='mobk' || kk==='mobTint' || kk==='kitNeck' ? undefined : v)), eo = m3dInstance({ nm }, Object.assign({}, pt, { o:o2 }));

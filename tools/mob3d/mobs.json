@@ -1131,7 +1131,12 @@
       "flowReach": 0,
       "faceMin": 0.05,
       "faceRamp": 0.2,
-      "detail": 0.2
+      "detail": 0.2,
+      "faceTex": true,
+      "bodyTex": true,
+      "texPx": 1024,
+      "texKB": 220,
+      "edgeErode": 8
     },
     "over": {}
   },
@@ -1977,7 +1982,30 @@
     "w": 1536,
     "h": 1024,
     "desc": "photorealistic, a real living reptile, a dragon turtle, a colossal sea turtle with a dragon's head, a huge high-domed dark green shell ridged with rows of sharp bony spikes, four thick scaly clawed flipper legs, a long thick scaly neck, a horned crocodilian dragon head, mossy green scales with a pale yellowish belly plate, a thick tapering spiked tail",
-    "rig": {},
+    "rig": {
+      "faces": 40000,
+      "chain": true,
+      "neckBones": 4,
+      "tailBones": 6,
+      "groundFit": true,
+      "mouthCut": true,
+      "jawSoft": 0.008,
+      "cutTail": true,
+      "yaw": -10,
+      "cxLegs": true,
+      "tailDrop": 0.15,
+      "tailScan": true,
+      "shell": {
+        "front": 0.28,
+        "back": -0.72,
+        "lo": 0.36,
+        "top": 0.62
+      },
+      "paint": "own",
+      "legMatch": [
+        "HL"
+      ]
+    },
     "over": {},
     "img": "dturtle_p_487995993800.png",
     "glb": "dturtle_p_487995993800.glb"
@@ -1997,6 +2025,117 @@
     "kit": "xorn",
     "desc": "photorealistic, real rock and stone textures, a xorn, a strange radially symmetric creature with no head, no face and no neck: a squat barrel-shaped body of grey brown pebbly stone, three thick stubby stone legs spaced evenly round the bottom, three long thick stone arms with clawed hands spaced evenly round the top, three big round eyes spaced evenly round its sides, a wide round mouth ringed with teeth in the flat top centre of the body facing straight up, glittering gems embedded in its stone hide",
     "rig": {},
+    "over": {}
+  },
+  "i_kalphite": {
+    "kit": "kalphite",
+    "body": "bug",
+    "recipe": "bug",
+    "desc": "photorealistic, a real animal, a giant kalphite soldier, a huge desert insect like a giant scarab beetle crossed with an ant, a hard glossy sandy gold carapace with dark brown edges and joints, a broad armoured thorax plate, a segmented domed abdomen, a heavy armoured head with two big curved dark mandibles and two short antennae, six long strong jointed legs with dark spiky tips",
+    "view": "down",
+    "seed": null,
+    "img": "kalphite_down_618601282118.png",
+    "glb": "kalphite_down_618601282118.glb",
+    "rig": {
+      "faces": 30000,
+      "legReach": 1.25
+    },
+    "over": {}
+  },
+  "br_owl2": {
+    "kit": "owl",
+    "body": "bird",
+    "desc": "photorealistic, a real animal, a great horned owl, a huge real owl, a round flat facial disc of buff feathers rimmed in black, big round yellow-orange eyes, a short hooked black beak, two feathered ear tufts, mottled tawny brown and grey-brown barred feathers, a pale barred breast, broad rounded wings barred with dark brown bands",
+    "view": "bt",
+    "seed": null,
+    "img": "owl_bt565197847666.png",
+    "glb": "owl_bt565197847666.glb",
+    "rig": {
+      "faces": 30000,
+      "spanAxis": [
+        1,
+        0,
+        0
+      ],
+      "legs": 1,
+      "wingIn": 0.5,
+      "wingOut": 1.7,
+      "wristBlend": 0.08
+    },
+    "over": {}
+  },
+  "br_vulture2": {
+    "kit": "vulture",
+    "body": "bird",
+    "desc": "photorealistic, a real animal, a griffon vulture, a huge real vulture, a bare pale grey head and long bare neck, a ruff of pale fluffy feathers round the base of the neck, a heavy hooked pale beak, dark brown body and wing coverts, very long broad wings with black fingered flight feathers, a short dark tail, the long neck stretched straight out forward in line with the body and the head held up level in front, not hanging down",
+    "view": "bt",
+    "seed": null,
+    "img": "vulture_bt784360623404.png",
+    "glb": "vulture_bt784360623404.glb",
+    "rig": {
+      "faces": 30000,
+      "spanAxis": [
+        1,
+        0,
+        0
+      ],
+      "legs": 1,
+      "wingIn": 0.5,
+      "wingOut": 1.7,
+      "wristBlend": 0.08
+    },
+    "over": {}
+  },
+  "i_kalphite2": {
+    "kit": "kalphite2",
+    "body": "bug",
+    "recipe": "bug",
+    "desc": "photorealistic, a real animal, a giant kalphite soldier, a huge desert insect like a giant scarab beetle crossed with an ant, a hard glossy sandy gold carapace with dark brown edges and joints, a broad armoured thorax plate, a segmented domed abdomen, a heavy armoured head with two big curved dark mandibles and two short antennae, six long strong jointed legs with dark spiky tips",
+    "view": "down",
+    "seed": null,
+    "img": "kalphite_down_618601282120.png",
+    "glb": "kalphite_down_618601282120.glb",
+    "rig": {
+      "faces": 30000
+    },
+    "over": {}
+  },
+  "br_owl3": {
+    "kit": "owl3",
+    "body": "bird",
+    "desc": "photorealistic, a real animal, a great horned owl, a huge real owl, a round flat facial disc of buff feathers rimmed in black, big round yellow-orange eyes, a short hooked black beak, two feathered ear tufts, mottled tawny brown and grey-brown barred feathers, a pale barred breast, broad rounded wings barred with dark brown bands",
+    "view": "bfa",
+    "seed": null,
+    "img": "owl_bt565197847668.png",
+    "glb": "owl_bt565197847668.glb",
+    "rig": {
+      "faces": 30000,
+      "spanAxis": [
+        1,
+        0,
+        0
+      ],
+      "legs": 1
+    },
+    "over": {}
+  },
+  "br_vulture3": {
+    "kit": "vulture3",
+    "body": "bird",
+    "desc": "photorealistic, a real animal, a griffon vulture, a huge real vulture, a bare pale grey head and long bare neck, a ruff of pale fluffy feathers round the base of the neck, a heavy hooked pale beak, dark brown body and wing coverts, very long broad wings with black fingered flight feathers, a short dark tail",
+    "view": "bt",
+    "seed": null,
+    "img": "vulture_bt784360623403.png",
+    "glb": "vulture_bt784360623403.glb",
+    "rig": {
+      "faces": 30000,
+      "spanAxis": [
+        1,
+        0,
+        0
+      ],
+      "legs": 1
+    },
     "over": {}
   }
 }

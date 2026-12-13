@@ -1,3 +1,10 @@
+## RS-972 - Shell, Spots and Carapace
+
+- **The dragon turtle is remade:** a great domed shell ridged with spikes on four thick legs, a horned dragon's head on a scaled neck and a heavy tail. Its jaws open on the bite; killed, it sinks onto its belly with its legs splayed.
+- **The giant hyena pack is remade:** three spotted hyenas with dark muzzles and legs, their spots crisp. A dead pack lies on its sides instead of standing stiff.
+- **Kalphites are beetles now:** the kalphite, its workers and soldiers and the kalphite queen have a glossy sand-coloured carapace, feelers and six jointed legs, in place of the stick scorpion. They scuttle on alternating legs, rear up to strike and die on their backs with their legs curled.
+- **Still the old shape:** the giant owl and giant vulture (new ones tore in flight again), the scarabs and the rust monster (their beetle is already a good one), the King Black Dragon and the great wyrm.
+
 ## RS-971 - Black Plate and Biting Chests
 
 - **The death knight is remade:** black plate armour, a horned closed helm, spiked pauldrons and a ragged cape, greatsword in hand. The necromancer's raised death knight and the armoured Barrows brothers wear it too.

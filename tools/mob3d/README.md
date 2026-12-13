@@ -644,6 +644,50 @@ After the first review (still RS-962):
 - Probes: `t_zb14` (as `t_zb13`; waits for serpent hide textures; `ZPRE` runs code first, and a portrait's `oldPt` is its old figure
   for the variants sheet - the death knight's plate), `t_zb14game`, `t_zdbg14` (evaluates `ZJS` once the kits are in).
 
+### Batch 15: the dragon turtle, the hyena pack, the kalphite (`irig.py`); the owl and vulture tried again
+
+- **Dragon turtle** (`b_dturtle`, `models/dturtle.js`, 40k faces): `qrig.py` chain mode (`neckBones` 4, `tailBones` 6, `mouthCut`,
+  `groundFit`, `yaw` -10 and `cxLegs`: the frame came out yawed, the paws uneven; `tailDrop` 0.15 and `tailScan`: the tail search ran
+  down into the hind paw), `paint` `own` (projection smeared the shell's plates). New in `qrig.py`:
+  - `shell` (`shell_rigid`): the shell rigid on the body bone. A point is the shell's when it lies between `front` and `back` (game z,
+    shares of the height from the nose end) and above `lo`, and either faces open sky (an upward ray finds nothing: the BVH) with less
+    than `legW` of its weight on leg and tail bones, or stands above `top`; grown `grow` rings over low points, blended over `blend`
+    rings, the chest's share moved to the body. Bone heat had spread the shell over the chest, the legs and the first tail bone, and
+    the walk folded it (68 stretched edges at rest, 8 with it).
+  - `legMatch` (`["HL"]`): a leg repainted from its partner (its partner's mean, its own light and dark): Pixal3D painted the far hind
+    thigh a bright green the picture never shows.
+  - In game, `m3dDragonKit` takes a wingless kit (`rig.dkW` empty), and new options on the portrait: `kitNeckStraight` (a head the
+    picture turned aside looks along the body: the turn to the eyes' middle spread over the neck links' rest), `kitNeckRoot` (0.3: the
+    root link's swing damped - it tore the neck from the shell's rim on the bite), `kitDead` (`'deadT'`: `DRK_KIT.deadT`, belly down,
+    legs splayed flat, the neck laid forward on the ground, the tail flat), `kitNrm` (the tiled scales' relief, 0.3: the shell's own
+    plates are in its paint), `kitLen` 0.92 and `neckRest` (the neck carried lower, as the old turtle's).
+- **Hyena** (`b_hyena`, `models/hyena.js`) for the giant hyena pack: the old rig plus `faceTex`, `bodyTex`, `texPx` 1024, `texKB` 220
+  and `edgeErode` 8. `bodyTex` (`face_tex_q`): the picture's crop as a texture over the whole body, not only the head (every point
+  weighted, mirrored about the body's middle `cx`, not the nose), so the spots are the picture's, crisp; points whose picture pixel
+  lies within `texBgR` px of the white background (`texBg`) take no texture (white flecks on the cheek and the legs' rims). Worn by
+  the swarm's members (`o:{ mobk:'hyena', ... }` inside the swarm portrait; `mobkNames` finds it there). As the swarm dies each kit
+  hyena is laid on its side in the beast kit's lying pose before the scatter throws it (`mobkSwarmLie`, once-hook in
+  `m3dDeathPrep`'s swarm branch; spun only about the upright), or it landed standing.
+- **Kalphite** (`i_kalphite`, `models/kalphite.js`; `"body": "bug"`, the `BUG` recipe: six legs spread, straight down from above,
+  view `down`): `irig.py` (see its header), 20 bones: the carapace (one rigid shell), the head with its feelers, three a leg. It runs
+  `arig.py`'s steps with: up's sign from the dome (the shell stands further above the legs' level than the belly below); the body's own
+  long axis over the ground (arig's frame took the spread legs' axis: the body came out 1.6 times wider than long) and its head the
+  narrower end; the neck the narrowest section in the front third; feelers dropped by the tip's angle (`feelerAng`); `legReach` 1.25
+  (the front legs' outer pieces reached 1.36 ring radii). `paint` `own` by default (a top view sees only the back). In game
+  `m3dBugKit` (first in `m3dArachnid` for `o.mobk`): a rig of its own, each leg on a hip turned along it (`hip`, its yaw `y0`), then
+  `fe` (the femur raised, `BUG_KIT.lift`), `kn` and `an`, each joint about its own segment's level axis (yaw aligners `kY`, `aY`), so
+  `+z` raises the outer end on every leg; the body lifted `BUG_KIT.clear` and each leg's knee bent till its foot reaches the floor (the
+  mesh's legs lie at different heights); tripod gait, rears on the wind-up, lunges head down on the bite; dead, the old beetle death
+  (`m3dDeathKind` 'bug', the box tumbles, the legs curl at `fe`). Sized by the old figure's length (`BUG_KIT.len` 0.78; its top then
+  matches the old scorpion's). The kalphite queen wears it at her size; kalphite workers and soldiers find the portrait by name.
+- **Tried, not wired**: the giant owl again (`br_owl2`, `owl_bt565197847666`: the `bt` picture shows the owl's face and breast, not its
+  back, so the mesh is a belly-up owl - pitched face down in flight, flattened, torn x31 dead) and the giant vulture (`br_vulture2`,
+  neck asked straight out: the mesh's neck is forward, but `brig.py` found the head below the body and it twisted up over the back; the
+  picture's white background ran along the wing edges as streaks; legs dangling). `br_owl3`, `br_vulture3` and `i_kalphite2` are the
+  other meshes, unrigged or unused. Owl pictures need a real back view (FLUX turns an owl's face to the camera from any angle).
+- New: `mob.py` `BUG` recipe and the `bug` body (`irig.py`); probes `t_zb15` (as `t_zb14`, the old figure's copy keeps functions -
+  a swarm's member painter), `t_zb15game`, `t_zbug` (an insect kit's joints and each bone's points posed and bound).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water

@@ -589,6 +589,41 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
     return W, keep
 
 
+def shell_rigid(me, P, W, J, H, zmin, NB):
+    """batch 15, the dragon turtle: its shell one rigid piece on the body bone. Bone heat spreads the dome over the chest, the tail's
+    root and the legs' tops, so a stride or a tail swing bent the carapace. rig.shell {front, back, lo, top, grow, blend} in the game's
+    units (H; z forward from the body's middle, heights from the ground): a point between front and back, above lo, is shell if a ray
+    straight up from it leaves the body (the dome's top surface) or it stands above top; the mask grows over 'grow' rings above lo - .03
+    (the rim's underside), and the weights blend into the body's over 'blend' rings"""
+    from mathutils.bvhtree import BVHTree
+    o = RC['shell']; y0 = J['mid'][1]; gz = -(P[:, 1] - y0) / H; hz = (P[:, 2] - zmin) / H
+    inside = (gz < float(o.get('front', .3))) & (gz > float(o.get('back', -.7))) & (hz > float(o.get('lo', .33)))
+    bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(p.vertices) for p in me.polygons]); free = np.zeros(len(P), bool)
+    for i in np.nonzero(inside)[0]:
+        hit = bvh.ray_cast(V((P[i][0], P[i][1], P[i][2] + 2e-3 * H)), V((0, 0, 1)), 2 * H); free[i] = hit[0] is None
+    lw = np.array([sum(wt for b, wt in w if 4 <= b < 20 or b in TAILB - {20}) for w in W])   # (a leg's top standing out past the rim stays the leg's, the tail's top past the back rim the tail's)
+    S = inside & ((free & (lw < float(o.get('legW', .4)))) | (hz > float(o.get('top', .62))))
+    low = (gz < float(o.get('front', .3))) & (gz > float(o.get('back', -.7))) & (hz > float(o.get('lo', .33)) - .03)
+    for _ in range(int(o.get('grow', 3))):
+        S2 = S.copy()
+        for i in np.nonzero(S)[0]:
+            for j in NB[i]:
+                if low[j] and lw[j] < float(o.get('legW', .4)): S2[j] = True
+        S = S2
+    f = gsmooth(S[:, None].astype(float), NB, int(o.get('blend', 4)))[:, 0]; f = np.where(S, np.maximum(f, .85), f); f = np.clip((f - .15) / .7, 0, 1)
+    out = []; c2b = bool(o.get('chest', True))   # (the chest's share goes to the body too: a shell has no bend at mid-back, and the death chain's chest bend tore it there)
+    for i, w in enumerate(W):
+        if c2b and any(b == 1 for b, _ in w):
+            d = {}
+            for b, wt in w: d[0 if b == 1 else b] = d.get(0 if b == 1 else b, 0) + wt
+            w = sorted(d.items(), key=lambda q: -q[1])
+        if f[i] <= 0: out.append(w); continue
+        d = {b: wt * (1 - f[i]) for b, wt in w}; d[0] = d.get(0, 0) + f[i]
+        top = sorted(d.items(), key=lambda q: -q[1])[:4]; tt = sum(wt for _, wt in top); out.append([(b, wt / tt) for b, wt in top if wt / tt > .003])
+    log('shell: rigid on the body', int(S.sum()), 'points, blended', int(((f > 0) & ~S).sum()))
+    return out
+
+
 def wing_fix(Wd, P, J, H, DS, sg, NB):
     """a wing's points keep only that wing's two bones, coming in over wingBlend x H of the surface from where the sheet meets the body
     (the chest's share fading as they go: a seam from all body to all wing tore when the wing folded); points off the wings take none"""
@@ -1067,10 +1102,12 @@ def face_tex_q(Q, W, J, H, a, NB):
     round every place used."""
     from mathutils.kdtree import KDTree
     hw = np.array([sum(wt for b, wt in w if b in HEADS) for w in W]); hw = gsmooth(hw[:, None], NB, 2)[:, 0]
+    body = bool(RC.get('bodyTex'))   # (batch 15: the whole hide textured from the picture - a hyena's crisp spots, which vertex colours smear - the far side by its mirror through the body's middle)
+    if body: hw = np.ones(len(Q))
     t0, t1 = RC.get('texA', [.45, .8]); wt = ss(t0, t1, a) * ss(.25, .6, hw); wt = gsmooth(wt[:, None], NB, 2)[:, 0]; wt[a < .2] = 0; wt[hw < .1] = 0
     seen = np.nonzero(wt > .5)[0]
     if len(seen) < 30: log('face tex: too little of the head seen', len(seen)); return None
-    fu_, fv_, w_ = QU.copy(), QV.copy(), wt.copy(); xm = float(J['nose'][0]); MR = float(RC.get('faceMirrorR', .04)) * H
+    fu_, fv_, w_ = QU.copy(), QV.copy(), wt.copy(); xm = float(J['cx'] if body else J['nose'][0]); MR = float(RC.get('faceMirrorR', .04)) * H
     kd = KDTree(len(seen))
     for k, i in enumerate(seen): kd.insert(V(Q[i]), k)
     kd.balance(); nm = 0
@@ -1079,7 +1116,14 @@ def face_tex_q(Q, W, J, H, a, NB):
         if k is not None and d < MR:
             j = seen[k]; ww = wt[j] * ss(.25, .6, hw[i]) * (1 - d / MR)
             if ww > w_[i]: fu_[i], fv_[i], w_[i] = QU[j], QV[j], ww; nm += 1
-    sel = w_ > .02; h, w = QPX.shape[:2]
+    h, w = QPX.shape[:2]
+    if body:   # (batch 15: no texture where the picture shows its white background - at the outline a point's place lands a pixel off the animal, and drew white flecks on its cheek and legs)
+        bgT = float(RC.get('texBg', .86)); rr = int(RC.get('texBgR', 4)); bad = 0
+        for i in np.nonzero(w_ > .02)[0]:
+            x_, y_ = int(round(fu_[i])), int(round(fv_[i])); P_ = QPX[max(0, y_ - rr):min(h, y_ + rr + 1), max(0, x_ - rr):min(w, x_ + rr + 1)]
+            if P_.size == 0 or (P_.min(2) > bgT).any(): w_[i] = 0; bad += 1
+        w_ = np.minimum(w_, gsmooth(w_[:, None], NB, 2)[:, 0] * 1.3); log('body tex: off the background', bad)
+    sel = w_ > .02
     u0, u1 = np.percentile(fu_[sel], [0, 100]); v0, v1 = np.percentile(fv_[sel], [0, 100]); Sx = int(round(max(u1 - u0, v1 - v0) * 1.04 + 4))
     x0, y0 = int(round((u0 + u1) / 2 - Sx / 2)), int(round((v0 + v1) / 2 - Sx / 2)); crop = np.ones((Sx, Sx, 3), np.float32)
     xa, ya, xb, yb = max(0, x0), max(0, y0), min(w, x0 + Sx), min(h, y0 + Sx); crop[ya - y0:yb - y0, xa - x0:xb - x0] = QPX[ya:yb, xa:xb]
@@ -1128,6 +1172,16 @@ def main_q():
     TA = find_tail_q(me, Pc, J, H, NB)
     if WB: J['WB'] = WB
     W, keep = weigh_q(mo, me, Pc, T, J, H, TA, NB)
+    if RC.get('shell'): W = shell_rigid(me, Pc, W, J, H, zmin, NB)
+    if RC.get('legMatch'):   # (batch 15: a leg the picture never saw, painted by Pixal3D's guess - the dragon turtle's far hind thigh came out bright green - takes its partner leg's colours: each channel's mean and spread)
+        lead = np.array([max(w, key=lambda q: q[1])[0] if w else 0 for w in W]); PT = {'FL': 'FR', 'FR': 'FL', 'HL': 'HR', 'HR': 'HL'}
+        for lg in RC['legMatch']:
+            li, pi = LEGS.index(lg), LEGS.index(PT[lg]); m = np.isin(lead, list(LEGBN[li])); mp = np.isin(lead, list(LEGBN[pi]))
+            if m.sum() < 20 or mp.sum() < 20: continue
+            mu, sd, mu2, sd2 = out[m].mean(0), out[m].std(0) + 1e-3, out[mp].mean(0), out[mp].std(0)
+            L0 = out[m] @ LUM; L0 = (L0 - L0.mean()) / (L0.std() + 1e-3)   # (its own light and dark kept, the hue the partner's)
+            out[m] = np.clip(mu2 + L0[:, None] * (sd2 @ LUM) * (mu2 / max(1e-3, float(mu2 @ LUM))) , 0, 1)
+            log('legMatch', lg, 'from', PT[lg], np.round(mu * 255).tolist(), '->', np.round(out[m].mean(0) * 255).tolist(), int(m.sum()), 'points')
     me.update(); NRM = np.array([v.normal[:] for v in me.vertices]); lab = regions(W, NRM)
     if QS is not None:
         if route == 'proj':

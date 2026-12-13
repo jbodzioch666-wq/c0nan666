@@ -341,6 +341,72 @@ function mobkBeastDead(e){
   if (r.hydN) for (const H of r.hydN){ const M = H.msh, P2 = M.geometry.attributes.position; M.skeleton.update(); for (let i=0;i<P2.count;i+=st*2){ M.getVertexPosition(i, v); v.applyMatrix4(M.matrixWorld); if (v.y < low) low = v.y; } }   /* (batch 13: and the hydra's necks, kept out of the floor) */
   low -= hy; if (Math.abs(low) > 0.002){ e.root.position.y -= low; C.lift = (C.lift || 0) - low; e.holder.updateMatrixWorld(true); }   /* (down onto the floor as well as up off it: the chain's own lift reads the hide's standing bounds) */
 }
+/* (batch 15) a swarm's kit beast (one of the hyena pack) laid down before the swarm's scatter throws it: its rig in the kit's own lying pose
+   (mobkBeastRest: legs out along the ground, the head and tail down) and the whole figure rolled onto that side, so the box the scatter
+   tumbles lands on its flank and comes to rest lying, not standing */
+function mobkSwarmLie(S2, rnd){ const r = S2.meta && S2.meta.rig, g = S2.sub; if (!r || !r.mobkBeast || !g) return; const side = rnd(-1, 1) < 0 ? -1 : 1, Q = mobkBeastRest(r, side);
+  r.legs.forEach((L, i)=>{ L.up.quaternion.copy(Q.legs[i].up); L.knee.quaternion.copy(Q.legs[i].knee); L.ank.quaternion.copy(Q.legs[i].ank); });
+  if (r.chest) r.chest.quaternion.copy(Q.chest); r.neck.quaternion.copy(Q.neck); r.head.quaternion.copy(Q.head); r.tailJ.forEach((x, i)=>x.j.quaternion.copy(Q.tail[i])); if (r.jaw) r.jaw.rotation.x = 0.15;
+  S2.meta.anim = null; S2.meta.beast = false;   /* (the swarm's own anim leaves it lying) */
+  g.rotateZ(side*Math.PI/2); g.updateMatrixWorld(true); return true; }   /* (the whole figure turned, so the scatter's box - the hide's bind box - turns with it) */
+/* (batch 15) an insect kit: one hide (tools/mob3d/irig.py: the carapace, the head, three bones a leg) on a rig of its own laid where
+   the old figure stood (the kalphite's old scorpion stands in until it loads): each leg hung from a hip turned along it (rig.legs' hip,
+   its yaw y0), the femur raised (fe), the tibia bent down at the knee (kn) and the foot flattened at the ankle (an), each joint about
+   its own segment's level axis (+z raises the outer end); sized by the old figure's length (BUG_KIT.len), set on its feet by the
+   skin's lowest points; it walks in a tripod gait, rears on the wind-up and lunges with its head down on the bite; dead, the old
+   beetle's tumble and leg curl (m3dDeathKind 'bug') */
+const BUG_KIT = { len:0.78, rough:0.3, met:0.12, lift:0.45, clear:0.13, ankleK:0.45, gait:15, step:0.24, raise:0.4, front:0.08 };
+function m3dBugKit(o){
+  const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
+  if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
+  const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S || !R.bug || !Array.isArray(R.legs) || R.legs.length < 6) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk;
+  const old = m3dArachnid(o2), om = M3D.meta.get(old); if (!om || !om.rig) return null;
+  const geo = mobkBeastGeo(n, {}); if (!geo) return null;
+  const ob = new T.Box3(); old.updateMatrixWorld(true); old.traverse(q=>{ if (q.isMesh && !q.isSprite) ob.expandByObject(q, true); });
+  const oLen = ob.max.z - ob.min.z, k = (o.kitLen || BUG_KIT.len)*oLen/Math.max(0.05, R.len || 1);
+  const V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k);
+  const mats = {}, root = new T.Group(), rig = { legs:[], bug:true, mobkBug:n, kitK:k };
+  const body = new T.Group(); root.add(body); rig.body = body;
+  const head = new T.Group(); head.position.copy(V3_(R.neck)); body.add(head); rig.head = head;
+  const host = [body, head], yawTo = (a, b)=>Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
+  R.legs.slice(0, 6).forEach((J, i)=>{ const s = i%2 ? 1 : -1, pr = i >> 1, y0 = yawTo(J[0], J[1]);
+    const hip = new T.Group(); hip.position.copy(V3_(J[0])); hip.rotation.y = y0; body.add(hip);
+    const fe = new T.Group(); hip.add(fe); root.updateMatrixWorld(true);
+    const kY = new T.Group(); kY.position.copy(fe.worldToLocal(V3_(J[1]))); kY.rotation.y = yawTo(J[1], J[2]) - y0; fe.add(kY);
+    const kn = new T.Group(); kY.add(kn); root.updateMatrixWorld(true);
+    const aY = new T.Group(); aY.position.copy(kn.worldToLocal(V3_(J[2]))); aY.rotation.y = yawTo(J[2], J[3]) - yawTo(J[1], J[2]); kn.add(aY);
+    const an = new T.Group(); aY.add(an);
+    host.push(fe, kn, an);
+    rig.legs.push({ hip, fe, kn, an, s, pr, y0, tip:V3_(J[3]), ph:((pr + (s > 0 ? 1 : 0))%2) ? Math.PI : 0 }); });
+  root.updateMatrixWorld(true);
+  const bones = host.map(h=>{ const b = new T.Bone(); h.add(b); return b; }); root.updateMatrixWorld(true);
+  const mt = m3dMat(mats, '#ffffff', 'skin', true).clone(); mt.map = null; mt.normalScale.set(0.15, 0.15); mt.roughness = BUG_KIT.rough; mt.metalness = BUG_KIT.met; mt.side = T.DoubleSide; mt.userData.dkBack = 1; m3dRimify(mt);   /* (glossy chitin: the paint alone, no skin pattern over it) */
+  const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
+  msh.bind(new T.Skeleton(bones)); rig.skf = msh;
+  const stance = (L, f)=>{ L.fe.rotation.z = BUG_KIT.lift + (L.pr===0 ? BUG_KIT.front : 0) + f; L.kn.rotation.z = L.kA; L.an.rotation.z = -L.kA*BUG_KIT.ankleK; };
+  { /* (on its feet: the body lifted clear of the floor by BUG_KIT.clear of its length, each leg's knee bent till its foot reaches the floor -
+       the picture's legs lie at different heights, so each leg finds its own bend; then the lowest skin point set on the floor) */
+    root.updateMatrixWorld(true); body.position.y = Math.max(0, BUG_KIT.clear - (R.belly || 0))*k; const v = new T.Vector3();
+    for (const L of rig.legs){ const tl = L.an.worldToLocal(L.tip.clone()); L.tipL = tl; let best = 0, bd = Infinity;
+      for (let a=0;a>=-2.6;a-=0.05){ L.kA = a; stance(L, 0); L.hip.updateMatrixWorld(true); const y = L.an.localToWorld(v.copy(tl)).y; if (Math.abs(y) < bd){ bd = Math.abs(y); best = a; } if (y <= 0) break; }
+      L.kA = best; stance(L, 0); }   /* (kA: not 'knee', which the dying beast's limbs read as a joint) */
+    root.updateMatrixWorld(true); msh.skeleton.update(); let low = Infinity;
+    for (let i=0;i<geo.attributes.position.count;i+=3){ msh.getVertexPosition(i, v); v.applyMatrix4(msh.matrixWorld); if (v.y < low) low = v.y; }
+    if (isFinite(low)) body.position.y -= low; }
+  rig.y0 = body.position.y;
+  const anim = (r, t, mv, wind, strike, hurt)=>{
+    r.body.position.set(0, r.y0 + Math.abs(Math.sin(t*BUG_KIT.gait))*0.006*k*mv + wind*0.03*k, strike*0.12*k - wind*0.03*k);
+    r.body.rotation.set(hurt*0.12 - wind*0.16 + strike*0.1, 0, Math.sin(t*BUG_KIT.gait)*0.02*mv);   /* (it rears on the wind-up, lunges nose down on the bite) */
+    r.head.rotation.set(-wind*0.25 + strike*0.4 + Math.sin(t*2.1)*0.03, Math.sin(t*1.3)*0.06, 0);
+    for (const L of r.legs){ const w = Math.sin(t*BUG_KIT.gait + L.ph), up = Math.max(0, Math.cos(t*BUG_KIT.gait + L.ph));
+      L.hip.rotation.y = L.y0 - L.s*w*BUG_KIT.step*mv;
+      stance(L, up*BUG_KIT.raise*mv + (L.pr===0 ? wind*0.6 - strike*0.2 : L.pr===2 ? -wind*0.1 : 0)); }
+  };
+  anim(rig, 0, 0, 0, 0, 0);
+  M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height and foot: hit as before) */
+  return root;
+}
 /* (RS-965) the dragon by image-to-3D (tools/mob3d/qrig.py's chain mode, rig.dragon): one skinned hide over its own joints - the body and
    chest, a neck of five links from the shoulders to the head, the head with a jaw on its hinge, four legs of four bones, a tail of eight
    and each wing on three bones (root to elbow, elbow to wrist, wrist to the tip). The old figure (DRK's drake, the same portrait without
@@ -400,7 +466,7 @@ function m3dDragonKit(o){
     rig.legs.push({ hip, up, knee, ank, paw, foot:paw, fx, fz, nm:['FL', 'FR', 'HL', 'HR'][i], ph:(fx*fz > 0 ? 0 : Math.PI), r0:[E0(), E0(), E0(), E0()] }); });
   rig.tailJ = []; { let tp = body, pv = R.mid; for (const p of R.tail.slice(0, -1)){ const j = new T.Group(); j.position.copy(V3_(sub(p, pv))); tp.add(j); rig.tailJ.push({ j, x0:0, r0:E0() }); tp = j; pv = p; } }
   rig.tail = rig.tailJ[0].j;
-  rig.dkW = R.wings.map((w, i)=>{ const s = i ? 1 : -1, g = [], d0 = []; let pp = chest, pv = R.mid;
+  rig.dkW = (R.wings || []).map((w, i)=>{   /* (batch 15: a wingless kit - the dragon turtle - has none) */ const s = i ? 1 : -1, g = [], d0 = []; let pp = chest, pv = R.mid;
     for (let q=0;q<3;q++){ const x = new T.Group(); x.position.copy(V3_(sub(w[q], pv))); pp.add(x); g.push(x); pp = x; pv = w[q]; d0.push(sub(w[q+1], w[q])); }
     const F = o.wingDirs || (R.biped ? DRK_KIT.wdW : DRK_KIT.wd), aim = D=>mobkDragonAim(d0, D, s);
     return { g, s, d0, qf:aim(F.fold), qs:aim(F.spread), qd:aim(F.dead) }; });
@@ -416,13 +482,15 @@ function m3dDragonKit(o){
     m = /^w([abc])\.([LR])$/.exec(nm); if (m) return rig.dkW[m[2]==='L' ? 0 : 1].g['abc'.indexOf(m[1])];
     m = /^(FL|FR|HL|HR)\.(\w+)$/.exec(nm); if (m){ const L = rig.legs.find(q=>q.nm===m[1]); return L ? L[legB[m[2]]] : chest; } return chest; };
   const bones = S.bones.map(nm=>{ const b = new T.Bone(); hostOf(nm).add(b); return b; }); root.updateMatrixWorld(true);
-  const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = DRK_KIT.rough; if (mt.normalScale) mt.normalScale.set(0.85, 0.85); mt.userData.dkBack = 1; m3dRimify(mt);   /* (a dragon's scales, glossy; its inside, where the jaw opens or a cut shows, dark) */
+  const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = DRK_KIT.rough; if (mt.normalScale) mt.normalScale.set(o.kitNrm != null ? o.kitNrm : 0.85, o.kitNrm != null ? o.kitNrm : 0.85); mt.userData.dkBack = 1; m3dRimify(mt);   /* (a dragon's scales, glossy; its inside, where the jaw opens or a cut shows, dark; batch 15 o.kitNrm: the tiled scales' relief fainter - the dragon turtle's own shell plates and scutes are in its paint) */
   const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
   msh.bind(new T.Skeleton(bones)); rig.skf = msh;
   J.forEach((g, i)=>g.rotation.x = restE[i].x); head.rotation.x = DRK_KIT.head;
+  if (o.kitNeckStraight && Array.isArray(R.eyes) && R.eyes.length===2){ /* (batch 15: a head the picture turned to one side - the dragon turtle's - turned back to look along the body, the turn spread down the neck's links, after the bind) */
+    const ex = (R.eyes[0][0] + R.eyes[1][0])/2, ez = (R.eyes[0][2] + R.eyes[1][2])/2, yw = -Math.atan2(ex - NJ[0][0], ez - NJ[0][2])*o.kitNeckStraight; J.forEach((g, i)=>{ restE[i].y = yw/J.length; g.rotation.y = restE[i].y; }); }
   if (o.kitTailStraight && Array.isArray(R.tail)){ const TP = [R.mid].concat(R.tail), ph = TP.slice(1).map((p, i)=>Math.atan2(-(p[0] - TP[i][0]), -(p[2] - TP[i][2]))); rig.tailJ.forEach((x, i)=>{ x.r0.y = -((ph[i + 1] || 0) - (i ? ph[i] || 0 : 0))*o.kitTailStraight; x.j.rotation.y = x.r0.y; }); }   /* (RS-969: a tail the mesh curls to one side laid out straight behind, after the bind - the wyvern's) */   /* (its neck's rest bend after the bind: bound as modelled, the hide then follows the bend) */
-  rig.biped = !!R.biped;
-  const a0 = om.anim, anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); if (r.biped && r.tailJ[0]) r.tailJ[0].j.rotation.x += -r.body.rotation.x*1.4 + 0.18*wind; mobkDragonWings(r, t, mv, wind, strike, e); };   /* (RS-969: a wyvern's long tail held level as it rears back, not swung into the ground) */
+  rig.biped = !!R.biped; if (o.kitDead && DRK_KIT[o.kitDead]) rig.mkDead = DRK_KIT[o.kitDead];   /* (batch 15: a kit's own dead pose by name - the dragon turtle's DRK_KIT.deadT) */
+  const nk0 = o.kitNeckRoot, a0 = om.anim, anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); if (nk0 != null && r.necks[0]){ const N = r.necks[0], j = N.J[0], R0 = N.restE[0]; j.rotation.x = R0.x + (j.rotation.x - R0.x)*nk0; j.rotation.y = R0.y + (j.rotation.y - R0.y)*nk0; }   /* (batch 15 o.kitNeckRoot: the neck's root link swings this share of DRK's - the dragon turtle's neck leaves a rigid shell, and its whole swing tore the hide there) */ if (r.biped && r.tailJ[0]) r.tailJ[0].j.rotation.x += -r.body.rotation.x*1.4 + 0.18*wind; mobkDragonWings(r, t, mv, wind, strike, e); };   /* (RS-969: a wyvern's long tail held level as it rears back, not swung into the ground) */
   M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height and foot: scaled and hit as before) */
   return root;
 }
@@ -605,6 +673,7 @@ function m3dCrocKit(o){
   return root;
 }
 DRK_KIT.dead = { fore:[0.5, 0.6, -1.4, 0.9, 0], hind:[-0.5, 0.6, 1.4, -0.9, 0], neck:[0.7, 0.35, 0.2, 0.1, 0.05], neckY:0.08, head:-1.25, tail:[0.35, 0.1, 0, 0, 0, 0, -0.15, -0.2], tailY:-0.1, pitch:0 };   /* (RS-966: the dead pose's angles - legs [up pitch, up splay out, knee, ankle, knee splay], fore and hind; the neck's links and the head by pitch (+ forward and down), neckY/tailY the curve to one side) */
+DRK_KIT.deadT = { fore:[0.1, 1.0, -0.45, 0.3, 0], hind:[-0.1, 1.0, 0.45, -0.3, 0], neck:[0.55, 0.45, 0.3, 0.05], neckY:0.1, head:-0.5, tail:[0.0, -0.05, 0, 0.05, 0.05, 0], tailY:-0.1, pitch:0 };   /* (batch 15: the dragon turtle dead - on its belly under the shell, the short legs splayed limp out to its sides, the neck laid forward along the ground, the head flat, the tail down) */
 DRK_KIT.lairRear = [0.25, 0.15, 0.05, 0, 0, -0.05, -0.15];   /* (RS-966: the lair's dragon rearing: its neck's links and head by pitch (+ forward and down), then the body's pitch) */
 DRK_KIT.wd = { dead:[[1, 0, -0.1], [0.5, -0.6, -0.6], [0.4, -0.1, -1]], fold:[[0.6, 0.8, 0.05], [0.5, 0.6, -0.8], [0.3, 0, -1]], spread:[[0.9, 0.45, 0.05], [1, 0.2, 0], [0.9, -0.05, -0.5]] };
 DRK_KIT.deadW = { pitch:0.12, neck:[0.25, 0.2, 0.12, 0.06, 0.03], neckY:0.06, head:-0.3, hind:[-0.25, 0.7, 0.8, -0.5], tail:[0.15, 0.05, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0], tailY:0.03 };   /* (RS-969: the wyvern's dead pose as changes on its own joints - body pitched forward onto its chest, the neck lowered forward along the ground, the head lifted level, the hind legs folded under, the tail laid down and curved a little) */
@@ -1109,6 +1178,15 @@ if 'r.mobkDragon && r.biped && r.body) return' not in s.split(B0)[0] + s.split(B
     rep("  if (r.legs && r.legs.length >= 4 && r.body && !r.arms && r.legs.every(L=>L && L.hip)) return 'quad';",
         "  if (r.mobkDragon && r.biped && r.body) return 'body';   /* (RS-969: the wyvern kit: tumbled, then laid in the dragon's dead pose by mobkWyvernDead) */\n  if (r.legs && r.legs.length >= 4 && r.body && !r.arms && r.legs.every(L=>L && L.hip)) return 'quad';")
     rep("  if (e.rig && e.rig.mobkFish && typeof mobkFishDead==='function') mobkFishDead(e);", "  if (e.rig && e.rig.mobkFish && typeof mobkFishDead==='function') mobkFishDead(e);\n  if (e.rig && e.rig.mobkDragon && e.rig.biped && typeof mobkWyvernDead==='function') mobkWyvernDead(e);   /* (RS-969: a wyvern kit's own dead pose, on the floor by its skin) */")
+
+if 'm3dBugKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (batch 15): an insect portrait with a kit (the kalphite) is built by m3dBugKit
+    rep("function m3dArachnid(o){\n  if (o.kind==='beetle') return m3dBeetle(o);\n", "function m3dArachnid(o){\n  if (o && o.mobk && typeof m3dBugKit==='function'){ const K = m3dBugKit(o); if (K) return K; }   /* (batch 15: an image-to-3D insect; its old figure until the kit loads) */\n  if (o.kind==='beetle') return m3dBeetle(o);\n")
+
+if 'mobkSwarmLie(S2' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (batch 15): a swarm's kit beasts (the hyena pack) laid on their sides, legs out, before the scatter throws them, so they land lying, not standing
+    rep("    for (const S2 of e.rig.subs){ const g2 = S2.sub; if (!g2 || !g2.parent) continue; hold.attach(g2);",
+        "    for (const S2 of e.rig.subs){ const g2 = S2.sub; if (!g2 || !g2.parent) continue; const lie = typeof mobkSwarmLie==='function' && mobkSwarmLie(S2, rnd); hold.attach(g2);")
+    rep("w:new T.Vector3(rnd(-7, 7), rnd(-3, 3), rnd(-7, 7)), g:11, bounce:0.25, mu:0.6 })); }\n    if (!e.parts.length) e.parts = null;",
+        "w:lie ? new T.Vector3(0, rnd(-2, 2), 0) : new T.Vector3(rnd(-7, 7), rnd(-3, 3), rnd(-7, 7)), g:11, bounce:0.25, mu:0.6 })); }   /* (batch 15: a kit beast laid on its side slides out, spinning only about the upright, mobkSwarmLie) */\n    if (!e.parts.length) e.parts = null;")
 
 if 'userData.kitBack' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-971): a kit whose rig says back (rig.py's splitCuts) is drawn two-sided, its inside near black - a hole a cut left between a wing and an arm, or a tail and a thigh, shows a dark crease, not the background
     rep("    const m = new T.SkinnedMesh(g1, fm || m3dMat(mats, '#ffffff', 'skin', true));",
