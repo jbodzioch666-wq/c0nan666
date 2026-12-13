@@ -1,3 +1,13 @@
+## RS-970 - Many Heads and Horns
+
+- **The hydra is remade:** a heavy scaled body on four legs with five thick necks rising from one shoulder mass, each with a horned head whose jaws open when it bites. Dead, its necks fall in loose curves.
+- **Demons are remade:** the lesser demon is a horned, muscled fiend with a ragged loincloth and a barbed tail; the abyssal demon is its violet kin.
+- **The greater demon has wings:** ram horns and bat wings held half-folded, spreading when it strikes. The black demon is its coal-black kin.
+- **The vampyre is remade:** a pale lord in a black leather coat with a blood-red sash. Vampire spawn wear it too.
+- **The dagannoth is remade:** a heavy toad-faced sea brute with a spined crest and a pale belly.
+- **A dead demon's tail lies on the floor** instead of arcing into the air.
+- **Still the old shape:** the hydra of the tides.
+
 ## RS-969 - Fins, Mandibles and Vines
 
 - **Sharks are sharks:** the reef shark is a grey-backed, white-bellied hunter with real fins and a mouth that opens on the bite. The hunter shark and the giant shark are darker, bigger kin.

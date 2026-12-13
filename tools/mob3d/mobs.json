@@ -1705,7 +1705,119 @@
     "img": "hneck_160416539155.png",
     "glb": "hneck_160416539155.glb",
     "rig": {
-      "faces": 20000
+      "faces": 40000,
+      "rigidHead": 0.22,
+      "rigidBand": 0.1
+    },
+    "over": {}
+  },
+  "demon": {
+    "kit": "demon",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a lesser demon, a lean powerful demon as tall as a big man, deep crimson-red leathery skin with darker red shading, a bestial demon head with a short broad snout, small glowing yellow eyes, a closed fanged mouth, two short thick curved black horns, pointed ears, a muscular chest and shoulders, long sinewy arms with big black-clawed hands, strong legs with clawed feet, a ragged black hide loincloth, a long thin red tail with a black spade tip, the tail raised off the ground and swept out from behind the hips to the right side in a wide curve level with the knees, well clear of both legs and both feet, the spade tip in the air at the right, no wings",
+    "seed": 439219191546,
+    "img": "demon_439219191546.png",
+    "glb": "demon_439219191546.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "tail": true,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "bodyOwn": 1.0,
+      "cxTrunk": 1,
+      "tailZ": -0.03
+    },
+    "over": {}
+  },
+  "greaterdemon": {
+    "kit": "greaterdemon",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real hide, cloth and metal materials, a greater demon, a huge heavily muscled demon, dark blood-red leathery skin, a bestial horned demon head with a heavy brow, glowing orange eyes, a closed fanged mouth, two long thick curved black ram horns, a massive chest and shoulders, thick muscular arms with big black-clawed hands, thick legs with big clawed feet, a black hide loincloth, a long thick red tail with a black spade tip, the tail raised off the ground and swept out from behind the hips to the right side in a wide curve level with the knees, well clear of both legs and both feet, the spade tip in the air at the right, two large dark red leathery bat wings with black finger bones, the two wings raised high and spread wide out to the sides and up from the shoulder blades, well clear of the arms and the head, the bottom edge of each wing above the elbows, the whole of both wings visible",
+    "seed": 712016240789,
+    "img": "greaterdemon_712016240789.png",
+    "glb": "greaterdemon_712016240789.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "wings": true,
+      "tail": true,
+      "armZ": [
+        0.35,
+        0.6
+      ],
+      "face": false,
+      "headOwn": 1.0,
+      "wingFold": [
+        0.8,
+        -0.15,
+        0.8,
+        0.9
+      ],
+      "crotchH": 0.4,
+      "bodyOwn": 1.0
+    },
+    "over": {}
+  },
+  "vampyre": {
+    "kit": "vampyre",
+    "desc": "photorealistic, a real human person, real skin texture with pores, real wool, linen, leather and silk materials, a vampire lord, a tall gaunt man with very pale grey-white skin, hollow cheeks, sharp cheekbones, dark slicked-back black hair, deep red eyes, thin pale closed lips, a high-collared black leather doublet with dark crimson trim buttoned to the throat, a dark crimson sash at the waist, fitted black trousers, tall black leather boots, long pale fingers with dark pointed nails, no cape, no cloak",
+    "seed": 969023267725,
+    "img": "vampyre_969023267725.png",
+    "glb": "vampyre_969023267725.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "headOwn": 1.0,
+      "groups": 8,
+      "backMirror": 1.0
+    },
+    "over": {}
+  },
+  "dagannoth": {
+    "kit": "dagannoth",
+    "desc": "photorealistic, real wet scaly skin texture, a dagannoth, a hulking upright amphibious sea monster, a thick heavy barrel body, rough dark green-grey scaly hide with a paler grey-green belly, a heavy fish-like head with a wide downturned lipless mouth, small round black eyes set on the sides of the head, a tall crest of spiny webbed fins running from the top of the head down the back of the neck, a few short spines on the shoulders and forearms, long thick arms with webbed three-fingered clawed hands, short thick legs with big webbed clawed feet, no clothes",
+    "seed": 695222977733,
+    "img": "dagannoth_695222977733.png",
+    "glb": "dagannoth_695222977733.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 8,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0
+    },
+    "over": {}
+  },
+  "b_hydrabody": {
+    "kit": "hydra",
+    "body": "beast",
+    "recipe": "hydra",
+    "view": "p",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living reptile, a hydra, a huge heavy wingless reptile built like a giant komodo monitor lizard, a deep chest and a heavy long body, four thick muscular clawed legs, one very long thin serpentine snake-like neck as long as its body rising from the shoulders, a narrow wedge-shaped crocodilian head with two short horns sweeping back, dark mossy green scales with a pale yellowish plated belly and throat, a row of short spines along the back and tail, a very long thick tapering tail",
+    "seed": 830395615437,
+    "img": "hydra_p830395615437.png",
+    "glb": "hydra_p830395615437.glb",
+    "rig": {
+      "faces": 40000,
+      "chain": true,
+      "neckBones": 2,
+      "tailBones": 8,
+      "groundFit": true,
+      "cutTail": true,
+      "tailScan": true,
+      "headless": true
     },
     "over": {}
   }

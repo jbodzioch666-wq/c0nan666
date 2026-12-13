@@ -8,7 +8,8 @@ with open(log, 'w') as f: subprocess.run([mob.BLENDER, '-b', '--factory-startup'
 import time
 names = ['front', 'right', 'back', 'left', 'top', 'below']
 for _ in range(120):
-    if all(os.path.exists(tmp.replace('.png', '_' + n + '.png')) for n in names) and 'VIEWDONE' in open(log).read(): break
+    fs = [tmp.replace('.png', '_' + n + '.png') for n in names]
+    if all(os.path.exists(f) for f in fs) and ('VIEWDONE' in open(log).read() or time.time() - max(os.path.getmtime(f) for f in fs) > 3): break   # (the launcher's log can stay empty: six renders settled will do)
     time.sleep(1)
 ims = [Image.open(tmp.replace('.png', '_' + n + '.png')).convert('RGB') for n in names]
 W, H = ims[0].size; sh = Image.new('RGB', (W * 3, H * 2))

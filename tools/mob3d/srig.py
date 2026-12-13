@@ -158,6 +158,13 @@ def main_s():
     kd.balance()
     uC = np.array([np.mean([u[i] for (_, i, _) in kd.find_n(V(c), 12)]) for c in C]); uC = np.maximum.accumulate(uC)
     S = straighten(P0, C, t, Tg, N, B, u, uC)
+    if float(RC.get('rigidHead', 0)) > 0:   # (batch 13: the head and its horns carried whole in one frame, the line's from rigidHead x L behind the nose to the nose, blended over rigidBand x L behind it - a neck that curls up into a level head sheared the horns into shards)
+        sR = L * (1 - float(RC['rigidHead'])); bd = L * float(RC.get('rigidBand', .04)); jR = int(np.searchsorted(t, sR)); jR = min(jR, len(C) - 2)
+        Th = C[-1] - C[jR]; Th /= np.linalg.norm(Th); Bh = nrm - (Th @ nrm) * Th; Bh /= np.linalg.norm(Bh); Nh = np.cross(Bh, Th)
+        rel = P0 - C[jR]; RG = np.stack([rel @ Nh, rel @ Bh, t[jR] + rel @ Th], 1)
+        near = (np.linalg.norm(P0 - C[-1], axis=1) < (L - sR)) & (S[:, 2] > sR)
+        wq = np.clip((S[:, 2] - (sR - bd)) / max(bd, 1e-9), 0, 1); wq[near] = 1
+        S = S * (1 - wq[:, None]) + RG * wq[:, None]; log('rigid head from', round(sR / L, 3), 'L, points', int((wq > .99).sum()), 'blended', int(((wq > 0) & (wq < .99)).sum()))
     # (the middle across and up: the line through the ring middles is the middle of the skin, not of the body's bulk; each stretch's
     # middle by its widest points set on 0)
     zc, w, top, bot = profile(S, L)

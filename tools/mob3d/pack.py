@@ -330,6 +330,7 @@ function mobkBeastDead(e){
     r.legs.forEach((L, i)=>{ L.up.quaternion.slerp(Q.legs[i].up, k); L.knee.quaternion.slerp(Q.legs[i].knee, k); L.ank.quaternion.slerp(Q.legs[i].ank, k); });
     (r.neckJ || [r.neck]).forEach((o, i)=>o.quaternion.slerp((Q.neckJ || [Q.neck])[i], k)); r.head.quaternion.slerp(Q.head, k); r.tailJ.forEach((x, i)=>x.j.quaternion.slerp(Q.tail[i], k)); }
   if (r.mkBW) mobkBeastWings(r, 0, 0, 0, 0, null, k);
+  if (r.hydN){ const kn0 = Math.min(1, tt/0.6), kn = kn0*kn0*(3 - 2*kn0); if (kn > 0) mobkHydraDead(r, kn); }   /* (batch 13: a hydra's five necks laid out on the ground, from the first of the fall: held up, they dug into the floor as it tipped) */
   if (r.dkW){ r.dkSide = C.mkRest ? C.mkRest.side : 1; mobkDragonWings(r, 0, 0, 0, 0, null, k); }   /* (RS-964: the wings folded flat along its flanks as it falls) */   /* (RS-965: a dragon's spread out on the ground to its sides) */
   const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
   const P = m.geometry.attributes.position, st = S.st || 13, hy = e.holder.matrixWorld.elements[13]; let low = Infinity;
@@ -337,6 +338,7 @@ function mobkBeastDead(e){
   if (!U.lowIx || U.lowN % 20===1){ const ys = []; for (let i=0;i<P.count;i++){ m.getVertexPosition(i, v); ys.push([v.applyMatrix4(m.matrixWorld).y, i]); } ys.sort((a, b)=>a[0] - b[0]); U.lowIx = ys.slice(0, 48).map(q=>q[1]); }   /* (RS-966: now and then every point, the lowest kept: a stride missed claw and wing tips under the floor) */
   for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
   for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  if (r.hydN) for (const H of r.hydN){ const M = H.msh, P2 = M.geometry.attributes.position; M.skeleton.update(); for (let i=0;i<P2.count;i+=st*2){ M.getVertexPosition(i, v); v.applyMatrix4(M.matrixWorld); if (v.y < low) low = v.y; } }   /* (batch 13: and the hydra's necks, kept out of the floor) */
   low -= hy; if (Math.abs(low) > 0.002){ e.root.position.y -= low; C.lift = (C.lift || 0) - low; e.holder.updateMatrixWorld(true); }   /* (down onto the floor as well as up off it: the chain's own lift reads the hide's standing bounds) */
 }
 /* (RS-965) the dragon by image-to-3D (tools/mob3d/qrig.py's chain mode, rig.dragon): one skinned hide over its own joints - the body and
@@ -374,6 +376,7 @@ function m3dDragonKit(o){
   const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
   if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
   if (!R.dragon) return m3dBeastKit(o, 'dragon');
+  if (o.hydra) return m3dHydraKit(o, R);   /* (batch 13: the hydra's body and its five necks, see m3dHydraKit) */
   const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S || !Array.isArray(R.neckJ) || !Array.isArray(R.legs) || R.legs.length!==4) return null;
   const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobTint; delete o2.mobSkin;
   const old = m3dDragon(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig) return null;
@@ -423,6 +426,117 @@ function m3dDragonKit(o){
   M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height and foot: scaled and hit as before) */
   return root;
 }
+/* (batch 13) the hydra by image-to-3D: its body one hide (tools/mob3d/qrig.py's chain mode with headless: the picture's own head and neck
+   cut off at the shoulders, the hole capped, the stump on the neck's root bone), laid out as the dragon kit's on its own joints; and five
+   copies of ONE neck-and-head hide (tools/mob3d/srig.py, the 'hydraneck' kit: a straightened neck with its head carried whole, rigidHead,
+   and a jaw cut along the mouth), each its own skinned mesh on a chain of its own copied from the old figure's neck (five links, the head
+   and the jaw), rooted round the stump. The old hydra (DRK's, the same portrait without its kit) is built for its meta, and its anim
+   drives the copy: the necks' sway, rear and bite, every jaw. The neck hide's 40 spine bones are folded onto the chain's seven at load
+   (mobkHydraNeckGeo), bound straight along the first link and then bent to the old necks' rest; thicker toward the shoulders
+   (HYD_KIT.base: the picture's neck runs on into a thin tail). It dies as the dragon kit does, belly down, the necks fanned out flat on
+   the ground (mobkHydraDead) */
+const HYD_KIT = { zh:0.86, len:0.68, at:0.5, base:1.8, girth:1.3, head:1.2, fat:1, reach:1.15, pitch:0.25, lift:0.25, spread:1.15, fan:1.1, lean:0.15, dead:[0.5, -0.12, -0.14, -0.12, -0.08], deadBend:0.6, deadS:[0.8, 1, -0.4, -1, -0.8], deadHead:0.05, deadFan:1.35 };
+function mobkHydraNeckGeo(nk, Ln, zh){
+  const key = nk + '|' + Ln.map(x=>x.toFixed(3)).join(',') + '|' + zh; const C = MOBK_SGEO.__h || (MOBK_SGEO.__h = {}); if (C[key]) return C[key];
+  const g0 = mobkSerpGeo(nk), R = MOBK_RIGS[nk]; if (!g0 || !R) return null; const T = THREE, nb = R.n, P0 = g0.attributes.position, nv = P0.count;
+  const pf = Array.isArray(R.prof) ? R.prof : [], rp = p=>Math.max(1e-3, ((p[1] - p[2])/2 + p[3])/2), cy = p=>(p[1] + p[2])/2;
+  const at = (s, f)=>{ if (!pf.length) return f===rp ? R.R : 0; let i = 0; while (i < pf.length - 2 && pf[i+1][0] < s) i++; const a = pf[i], b = pf[i + 1] || a, t = b[0] > a[0] ? Math.max(0, Math.min(1, (s - a[0])/(b[0] - a[0]))) : 0; return f(a)*(1 - t) + f(b)*t; };
+  const rh = at(zh*0.9, rp), pos = new Float32Array(P0.array);
+  for (let i=0;i<nv;i++){ const z = pos[i*3+2]; if (z >= zh*0.9) continue; const u = Math.max(0, z/(zh*0.9)), want = rh*(1 + (HYD_KIT.base - 1)*Math.pow(1 - u, 1.3)), f = Math.min(6, want/at(z, rp)), c = at(z, cy);
+    pos[i*3] *= f; pos[i*3+1] = c + (pos[i*3+1] - c)*f; }   /* (the picture's neck runs on into a thin tail: as thick at the shoulders as the old necks, tapering to the head as drawn) */
+  for (let i=0;i<nv;i++){ const z = pos[i*3+2]; if (z >= zh) continue; const g = 1 + (HYD_KIT.girth - 1)*Math.min(1, (zh - z)/0.12), c = at(z, cy); pos[i*3] *= g; pos[i*3+1] = c + (pos[i*3+1] - c)*g; }   /* (a muscular neck, its girth eased back to the head's own just behind the skull; the head is made bigger by its bone, HYD_KIT.head, so its hide texture, read off the points' own z, stays as it was) */
+  const L = Ln[Ln.length - 1], mid = Ln.slice(0, -1).map((c, i)=>(c + Ln[i + 1])/2).concat([L]);   /* (each link's weight peaks at its middle; the head's from its pivot on) */
+  const si = g0.attributes.skinIndex.array, sw = g0.attributes.skinWeight.array, SI = new Uint16Array(nv*4), SW = new Float32Array(nv*4), w = new Float32Array(7);
+  for (let i=0;i<nv;i++){ w.fill(0);
+    for (let q=0;q<4;q++){ const b = si[i*4+q], ww = sw[i*4+q]; if (!(ww > 0)) continue; if (b >= nb){ w[6] += ww; continue; }
+      const zz = b/(nb - 1); if (zz >= zh){ w[5] += ww; continue; } const u = zz/zh*L; let j = 0; while (j < 5 && mid[j] < u) j++;
+      if (j===0) w[0] += ww; else { const a = mid[j - 1], c = mid[j], t = c > a ? (u - a)/(c - a) : 1; w[j - 1] += ww*(1 - t); w[j] += ww*t; } }
+    const ix = [0, 1, 2, 3, 4, 5, 6].sort((a, b)=>w[b] - w[a]).slice(0, 4), tot = ix.reduce((s, k)=>s + w[k], 0) || 1; ix.forEach((k, q)=>{ SI[i*4+q] = k; SW[i*4+q] = w[k]/tot; }); }
+  const g = new T.BufferGeometry(); for (const k in g0.attributes) if (k!=='skinIndex' && k!=='skinWeight' && k!=='position') g.setAttribute(k, g0.attributes[k]);
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('skinIndex', new T.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(SW, 4)); g.setIndex(g0.index);
+  g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return (C[key] = g);
+}
+function m3dHydraKit(o, R){
+  const n = o.mobk, nk = (o.kitNeck && o.kitNeck.mobk) || 'hydraneck', RN = MOBK_RIGS[nk]; if (!RN){ if (MOBK_LIST[nk]!==undefined) mobkLoad(nk); return null; }   /* (both kits or the old figure) */
+  const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S || !RN.serpent || !Array.isArray(R.neckJ) || !Array.isArray(R.legs) || R.legs.length!==4 || !Array.isArray(R.tail)) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobTint; delete o2.kitNeck;
+  const old = m3dDragon(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig || !om.rig.necks || om.rig.necks.length < 2) return null;
+  const geo = mobkDragonGeo(n, o.kitOwn ? {} : o); if (!geo) return null;
+  const ob = new T.Box3(); old.updateMatrixWorld(true); old.traverse(q=>{ if (q.isMesh && !q.isSprite) ob.expandByObject(q, true); });
+  const oLen = ob.max.z - ob.min.z, k = (o.kitLen || HYD_KIT.len)*oLen/Math.max(0.05, R.L);
+  const V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]], E0 = ()=>({ x:0, y:0, z:0 });
+  const mats = {}, root = new T.Group(), rig = { legs:[], ears:[], mobkBeast:n, mobkDragon:1, mobkHydra:1, kitK:k, drkKit:'hydra', tilt:0, necks:[], hydN:[] };
+  const body = new T.Group(); body.position.copy(V3_(R.mid)); root.add(body); rig.body = body;
+  const chest = new T.Group(); body.add(chest); rig.chest = chest;
+  const NJ = R.neckJ, nn = NJ.length - 1, J = []; let par = chest, prev = R.mid;   /* (the stump's own joints, still: the body hide's neck root is bound to them) */
+  for (let i=0;i<nn;i++){ const g = new T.Group(); g.position.copy(V3_(sub(NJ[i], prev))); par.add(g); J.push(g); par = g; prev = NJ[i]; }
+  const sHead = new T.Group(); sHead.position.copy(V3_(sub(NJ[nn], prev))); par.add(sHead); const sJaw = new T.Group(); sHead.add(sJaw); rig.neck = J[0]; rig.neckJ = J;
+  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([fx, fz], i)=>{ const P = R.legs[i], hip = new T.Group(), up = new T.Group(), knee = new T.Group(), ank = new T.Group(), paw = new T.Group();
+    hip.position.copy(V3_(sub(P[0], R.mid))); (fz > 0 ? chest : body).add(hip); hip.add(up); knee.position.copy(V3_(sub(P[1], P[0]))); up.add(knee);
+    ank.position.copy(V3_(sub(P[2], P[1]))); knee.add(ank); paw.position.copy(V3_(sub(P[3], P[2]))); ank.add(paw); paw.userData.toe = V3_(sub(P[4], P[3]));
+    rig.legs.push({ hip, up, knee, ank, paw, foot:paw, fx, fz, nm:['FL', 'FR', 'HL', 'HR'][i], ph:(fx*fz > 0 ? 0 : Math.PI), r0:[E0(), E0(), E0(), E0()] }); });
+  rig.tailJ = []; { let tp = body, pv = R.mid; for (const p of R.tail.slice(0, -1)){ const j = new T.Group(); j.position.copy(V3_(sub(p, pv))); tp.add(j); rig.tailJ.push({ j, x0:0, r0:E0() }); tp = j; pv = p; } }
+  rig.tail = rig.tailJ[0].j;
+  if (o.aura){ const sp = new T.Sprite(M3D.glowMat(m3dRgb(o.aura), 0.25)); sp.scale.setScalar(1.3); sp.position.y = 0.3; root.add(sp); }
+  root.updateMatrixWorld(true); rig.y0 = body.position.y;
+  const legB = { up:'up', low:'knee', meta:'ank', paw:'paw' };
+  const hostOf = nm=>{ if (nm==='body') return body; if (nm==='chest') return chest; if (nm==='neck') return J[0]; if (nm==='head') return sHead; if (nm==='jaw') return sJaw;
+    let m = /^neck(\d+)$/.exec(nm); if (m) return J[+m[1]] || sHead; m = /^tail(\d+)$/.exec(nm); if (m) return (rig.tailJ[+m[1]] || rig.tailJ[rig.tailJ.length - 1]).j;
+    m = /^(FL|FR|HL|HR)\.(\w+)$/.exec(nm); if (m){ const L = rig.legs.find(q=>q.nm===m[1]); return L ? L[legB[m[2]]] : chest; } return chest; };
+  const bones = S.bones.map(nm=>{ const b = new T.Bone(); hostOf(nm).add(b); return b; }); root.updateMatrixWorld(true);
+  const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = DRK_KIT.rough; if (mt.normalScale) mt.normalScale.set(0.85, 0.85); mt.userData.dkBack = 1; m3dRimify(mt);
+  const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
+  msh.bind(new T.Skeleton(bones)); rig.skf = msh;
+  J.forEach(g=>g.rotation.x = 0);
+  /* the five necks: each the old figure's chain copied (its links' places and turns, the head and the jaw), rooted round the stump */
+  const or = om.rig, oB = or.body; oB.updateMatrixWorld(true); const iB = new T.Matrix4().copy(oB.matrixWorld).invert(), Ms = or.necks.map(N=>new T.Matrix4().multiplyMatrices(iB, N.J[0].matrixWorld));
+  const mean = new T.Vector3(); Ms.forEach(M=>mean.add(new T.Vector3().setFromMatrixPosition(M))); mean.multiplyScalar(1/Ms.length);
+  const tgt = V3_(sub(NJ[0], R.mid)).lerp(V3_(sub(NJ[Math.min(1, nn)], R.mid)), o.kitNeckAt==null ? HYD_KIT.at : o.kitNeckAt);
+  const nmt = m3dMat(mats, '#ffffff', 'scales', true).clone(); nmt.side = T.DoubleSide; nmt.roughness = SRP_KIT.rough; if (nmt.normalScale) nmt.normalScale.set(0.6, 0.6); if (mobkSerpTex(nk)){ nmt.userData.stex = nk; nmt.userData.stTint = o.kitTint || null; } m3dRimify(nmt);
+  const zh = o.kitHeadAt || HYD_KIT.zh;   /* (where the neck hide's head begins, along its straightened length: the head carried whole from there) */
+  or.necks.forEach((N, ni)=>{ const M = Ms[ni], p = new T.Vector3(), q = new T.Quaternion(), sc = new T.Vector3(); M.decompose(p, q, sc); p.sub(mean).multiplyScalar(HYD_KIT.spread).add(tgt); { const side = (Ms.length > 1 ? (ni - (Ms.length - 1)/2)/((Ms.length - 1)/2) : 0), e = new T.Euler().setFromQuaternion(q, 'YXZ'); e.y *= HYD_KIT.fan; e.z *= HYD_KIT.fan; e.x += HYD_KIT.pitch - Math.abs(side)*HYD_KIT.lift; q.setFromEuler(e); q.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -side*HYD_KIT.lean)); }   /* (fanned wider than the old necks: the hide's necks are rounder and would crowd) */
+    const j0 = new T.Group(); j0.position.copy(p); j0.quaternion.copy(q); chest.add(j0); const NJs = [j0]; let pp = j0;
+    for (let i=1;i<N.J.length;i++){ const g = new T.Group(); g.position.copy(N.J[i].position).multiplyScalar(HYD_KIT.reach); g.quaternion.copy(N.J[i].quaternion); pp.add(g); NJs.push(g); pp = g; }
+    const hd = new T.Group(); hd.position.copy(N.head.position).multiplyScalar(HYD_KIT.reach); hd.quaternion.copy(N.head.quaternion); pp.add(hd);
+    const jw = new T.Group(); jw.position.copy(N.jaw.position); jw.quaternion.copy(N.jaw.quaternion); N.jaw.parent===N.head ? hd.add(jw) : hd.add(jw);
+    const Ln = [0]; for (let i=1;i<NJs.length;i++) Ln.push(Ln[i - 1] + NJs[i].position.length()); Ln.push(Ln[Ln.length - 1] + hd.position.length());
+    const ng = mobkHydraNeckGeo(nk, Ln, zh); if (!ng) return; const kk = Ln[Ln.length - 1]/zh;
+    const jk = new T.Group(); jk.position.set(0, RN.jaw[1]*kk, (RN.jaw[2] - zh)*kk); hd.add(jk);
+    const keep = NJs.slice(1).map(g=>g.quaternion.clone()).concat([hd.quaternion.clone()]); NJs.slice(1).forEach(g=>g.quaternion.identity()); hd.quaternion.identity(); hd.position.set(0, 0, hd.position.length());
+    NJs.slice(1).forEach(g=>g.position.set(0, 0, g.position.length())); root.updateMatrixWorld(true);   /* (bound straight along the first link: the hide was straightened so) */
+    const bn = NJs.concat([hd, jk]).map(h=>{ const b = new T.Bone(); h.add(b); return b; });
+    const m = new T.SkinnedMesh(ng, nmt); j0.matrixWorld.decompose(m.position, m.quaternion, sc); m.scale.set(kk*HYD_KIT.fat, kk*HYD_KIT.fat, kk); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.part = 'mobk'; root.add(m); root.updateMatrixWorld(true);
+    m.bind(new T.Skeleton(bn));
+    NJs.slice(1).forEach((g, i)=>{ g.position.copy(N.J[i + 1].position).multiplyScalar(HYD_KIT.reach); g.quaternion.copy(keep[i]); }); hd.position.copy(N.head.position).multiplyScalar(HYD_KIT.reach); hd.quaternion.copy(keep[keep.length - 1]); hd.scale.setScalar(HYD_KIT.head);   /* (the necks a little longer than the old ones, the heads bigger: five heads that read at play distance) */
+    const yaw = new T.Euler().setFromQuaternion(q, 'YXZ').y;
+    rig.necks.push({ J:NJs, rest:N.rest.slice(), restE:N.restE.map((e, i)=>i ? { x:e.x, y:e.y, z:e.z } : { x:j0.rotation.x, y:j0.rotation.y, z:j0.rotation.z }),   /* (the root link's rest its own, fanned) */ head:hd, hRest:N.hRest, hRest0:{ x:N.hRest0.x, y:N.hRest0.y, z:N.hRest0.z }, jaw:jw, jRest:N.jRest, ph:N.ph });
+    rig.hydN.push({ J:NJs, head:hd, jk, jw, jRest:N.jRest, msh:m, yaw, q0:q.clone(), bend:(ni % 2 ? 1 : -1)*(ni===2 ? 0.5 : 1) }); });
+  if (!rig.hydN.length) return null;
+  const mid = rig.necks[Math.floor(rig.necks.length/2)]; rig.head = mid.head; rig.jaw = mid.jaw;
+  const a0 = om.anim, anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); for (const H of r.hydN) H.jk.rotation.x = Math.max(0, H.jw.rotation.x - H.jRest)*(o.kitJaw || 1.4); };
+  M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));
+  return root;
+}
+/* a hydra lying dead: each neck from its shoulder down to the ground and out along it, fanned wider than it stood, the heads flat */
+/* (batch 13) a dying two-legged kit's tail (rig.tfxTail, one stiff bone: a demon's long curled tail) is turned as it falls so the plane it curls in
+   lies flat on the floor, not arcing up into the air from a body on its back. Its plane is found once from its own skin, in the bone's frame. */
+function mobkTailFlat(e, r, C){ const T = THREE, g = r.tfxTail, M = r.skf; if (!g || !M || !M.skeleton) return;
+  if (!C.tf){ C.tf = { n:null };
+    try{ const bi = []; M.skeleton.bones.forEach((b, i)=>{ if (b.parent===g || b===g) bi.push(i); }); if (!bi.length) return;
+      e.holder.updateMatrixWorld(true); M.skeleton.update(); const SI = M.geometry.attributes.skinIndex, SW = M.geometry.attributes.skinWeight, inv = new T.Matrix4().copy(g.matrixWorld).invert(), P = [];
+      for (let i=0;i<SI.count && P.length < 600;i+=2){ let w = 0; for (let c=0;c<4;c++) if (bi.indexOf(SI.getComponent(i, c)) >= 0) w += SW.getComponent(i, c); if (w < 0.8) continue;
+        const v = M.getVertexPosition(i, new T.Vector3()); M.applyBoneTransform(i, v); v.applyMatrix4(M.matrixWorld).applyMatrix4(inv); P.push(v); }
+      if (P.length < 12) return; const c = P.reduce((a, p)=>a.add(p), new T.Vector3()).multiplyScalar(1/P.length), cv = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      for (const p of P){ const d = [p.x - c.x, p.y - c.y, p.z - c.z]; for (let a=0;a<3;a++) for (let b=0;b<3;b++) cv[a*3 + b] += d[a]*d[b]; }
+      const pw = (v, dfl)=>{ for (let it=0;it<40;it++){ const x = [0, 1, 2].map(a=>cv[a*3]*v.x + cv[a*3 + 1]*v.y + cv[a*3 + 2]*v.z); v.set(x[0], x[1], x[2]); if (dfl) v.addScaledVector(dfl, -v.dot(dfl)); v.normalize(); } return v; };
+      const a1 = pw(new T.Vector3(1, 0.3, 0.2).normalize()), a2 = pw(new T.Vector3(0.2, 1, 0.3).normalize(), a1); C.tf.n = new T.Vector3().crossVectors(a1, a2).normalize(); C.tf.q0 = g.quaternion.clone();
+    }catch(err){ C.tf.n = null; } }
+  const F = C.tf; if (!F.n) return; const k0 = Math.min(1, C.t/0.8), k = k0*k0*(3 - 2*k0);
+  const qW = g.parent.getWorldQuaternion(new T.Quaternion()), nw = F.n.clone().applyQuaternion(qW.clone().multiply(F.q0)), up = new T.Vector3(0, nw.y < 0 ? -1 : 1, 0);
+  const qA = new T.Quaternion().setFromUnitVectors(nw, up), tq = qW.clone().invert().multiply(qA).multiply(qW).multiply(F.q0); g.quaternion.copy(F.q0).slerp(tq, k); }
+function mobkHydraDead(r, k){ const T = THREE, D = HYD_KIT.dead, S = mobkHydraDead, q = S.q || (S.q = new T.Quaternion()), e = S.e || (S.e = new T.Euler());
+  for (const H of r.hydN){ if (!H.dq) H.dq = H.J.map((_, i)=>new T.Quaternion().setFromEuler(i ? new T.Euler(D[i] || 0, (H.bend || 0)*HYD_KIT.deadBend*(HYD_KIT.deadS[i - 1] == null ? 1 : HYD_KIT.deadS[i - 1]), 0) : new T.Euler(D[0], H.yaw*HYD_KIT.deadFan, 0, 'YXZ')));   /* (each link turned a little the same way: a loose curve along the ground, the next neck curving the other way) */
+    H.J.forEach((g, i)=>g.quaternion.slerp(H.dq[i], k)); q.setFromEuler(e.set(HYD_KIT.deadHead, 0, 0)); H.head.quaternion.slerp(q, k); H.jk.rotation.x *= 1 - k*0.6; } }
 /* (RS-968) crocodiles by image-to-3D (tools/mob3d/qrig.py's chain mode with two neck links, a jaw and eight tail bones; groundFit
    levels the mesh a picture taken from a little above left tilted): one skinned hide on its own joints, laid out as the dragon kit's
    (necks[0], legs with feet, tailJ), the old crocodile (m3dFrog's croc, the same portrait without its kit) built for its length and

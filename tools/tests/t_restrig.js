@@ -32,7 +32,7 @@ module.exports = async page=>{
     A(o.err < 0.05 && o.low >= -0.03 && o.inWall===0, nm+': every bone keeps its length, nothing through the floor or a wall');
     A(o.upY < 0.6 && o.rest && o.thrown > 0.03, nm+': thrown by the blow, it ends on its side and still'); }
   A(r['black dragon wyrmling'].kind==='dragon' && r['black dragon wyrmling'].wing < 0, 'a dragon folds its wings as it falls');
-  A(r['hydra'].n > 50, 'a hydra: five necks of joints');
+  A(r['hydra'].n > 50 || r['hydra'].kind==='quad', 'a hydra: five necks of joints (the old figure), or its kit falling as one body (batch 13, m3dHydraKit: its necks laid out by mobkHydraDead, t_rs970)');
   { const o = r['giant constrictor snake']; A(o.kind==='serpent' && o.chain && o.n >= 20, 'a serpent dies as a rope of its spine');
     A(o.err < 0.05 && o.low >= -0.03 && o.inWall===0 && o.rest && o.thrown > 0.03, 'the rope keeps its bones, lies on the floor, inside the walls, flung by the blow, and settles'); }
   { const o = r['giant vulture']; A(o.kind==='bird' && o.rd && o.limp >= 6, 'a bird tumbles as a ragdoll with limp wings, neck and legs');

@@ -1152,6 +1152,13 @@ def main_q():
         hw_ = np.array([sum(wt for b, wt in w if b in HEADS) for w in W]); hm = hw_ > .5
         if hm.sum() > 20: hc_ = P0[hm].mean(0); hr_ = float(np.percentile(np.linalg.norm(P0[hm] - hc_, axis=1), 97)) * 1.15; json.dump({'c': [round(float(x), 5) for x in hc_], 'r': round(hr_, 5)}, open(os.path.join(OUT, NAME + '_head.json'), 'w')); log('head sphere', np.round(hc_, 4).tolist(), round(hr_, 4))
     except Exception as ex: log('head sphere', ex)
+    if RC.get('headless'):   # (batch 13, the hydra's body: the head, the jaw and the neck past its root taken off and the hole capped - the game grows its own necks from the shoulders)
+        drop = set(HEADS) | set(NKB[int(RC.get('headlessKeep', 0)):]); hv = np.array([sum(wt for b, wt in w if b in drop) for w in W]) > float(RC.get('headlessW', .5))
+        n0 = len(keep); keep = [t for t in keep if not any(hv[i] for i in t)]
+        for i in np.nonzero(~hv)[0]:   # (what is left of the dropped bones' shares goes to the neck's root)
+            w = W[i]; mv = sum(wt for b, wt in w if b in drop)
+            if mv > 0: W[i] = [(b, wt) for b, wt in w if b not in drop] + [(2, mv)]
+        keep = cap_holes(keep, Q, [0] * len(Q)); log('headless: dropped', n0 - len([t for t in keep]), 'net faces,', int(hv.sum()), 'points')
     if DCH and JAWB is not None and RC.get('mouthCut'):   # (RS-968: the mouth cut along the lips, as srig.py's - a crocodile's picture has its jaws shut, and opening them stretched a curtain of skin)
         Q, W, out, kc, keep = mouth_cut(Q, W, out, kc, keep, Pc, J)
     used = sorted({i for t in keep for i in t}); remap = {o: k for k, o in enumerate(used)}

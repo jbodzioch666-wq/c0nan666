@@ -570,6 +570,32 @@ After the first review (still RS-962):
 - Probes: `t_zb12` (sections `main,head,compare,var,dead,wings`; `ZK` kits, `ZP` portraits; a fish's head shots on `sp0`),
   `t_zb12game` (the kits by you on the open land, and turned a quarter).
 
+### Batch 13
+
+- **Demons** on `rig.py`: `demon` (the lesser demon; the abyssal demon is the same kit with `mobTint` violet) and `greaterdemon`
+  (bat wings `wingFold`, the black demon by a near-black `mobTint` - a tint is in the game's raw colours, ColorManagement is off, so it
+  is the hue at the kit's mean brightness, about 0.04 to 0.08). The tail prompt asks for it raised off the ground and out to one side:
+  tails lying on the floor across the feet gave two-ended loops and legs bridged to the tail. New uses: `cxTrunk` (the middle from the
+  upper body when the tail widens the box), `tailZ` (the ray for the tail's root raised when it leaves the back above the pelvis),
+  `crotchH` 0.40 for the greater demon, `bodyOwn` 1 (the picture's pale highlights came out as white blotches on the chest).
+  Separate `claws`/`feet:'claw'` options dropped for these kits: they drew floating claw meshes by the hands, and dead they were the
+  lowest point, so the corpse floated. Sizes `DEM_S`, `GDM_S`, `VAM_S`, `DAG_S`.
+- **Vampyre** (`vampyre`, a dark-coated pale man) on the people's rig; the vampire spawn wears it too (`m3dFromUndead`'s
+  `udPaintVampire` branch with `mobk:'vampyre'`, sized by `VAM_S`). **Dagannoth** (`dagannoth`): a spined toad-like sea brute.
+- **Hydra**: the body `b_hydrabody` (qrig.py chain mode with the new `headless` option: the head, jaw and neck links past
+  `headlessKeep` are cut off where more than `headlessW` of a point's weight is theirs, the hole capped, what's left on the neck's root
+  bone) and the neck `s_hneck` (srig.py with the new `rigidHead`/`rigidBand`: the head and horns from that fraction of the length on
+  carried whole along the straightened line, blended over the band - the horns had sheared into shards). pack.py's `m3dHydraKit` lays
+  the body out as the dragon kit's and puts five copies of the neck hide on chains copied from the old figure's necks (five links, head,
+  jaw), rooted round the stump; `mobkHydraNeckGeo` folds the neck's 40 spine bones onto the seven, thickens it toward the shoulders
+  (`HYD_KIT.base`: the picture's neck runs into a thin tail) and binds it straight. `HYD_KIT` holds the size (`len`), the fan
+  (`spread`, `fan`, `lean`), the thickness (`fat`) and the dead pose (`mobkHydraDead`). The portrait carries `kitNeck:{mobk:'hydraneck'}`
+  so `mobkNames` waits for both kits. The hydra of the tides stays old: a second tint of the neck's hide texture would share one shader
+  key (`m3drimstex`).
+- `viewsheet.py` no longer waits two minutes when the Blender launcher's log stays empty: six settled renders will do.
+- Probes: `t_zb13` (as `t_zb12`; the wings section also takes a winged upright, folded, wind-up and spread), `t_zb13game`, `t_zsz13`
+  (a portrait's top as its kit and as its old figure, to set a size constant), `t_zhyd` (the hydra's necks against the old ones).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water
