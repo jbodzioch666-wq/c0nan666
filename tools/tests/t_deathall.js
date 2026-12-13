@@ -5,7 +5,7 @@
 module.exports = async page=>{
   page.setDefaultTimeout(0);
   const names = ['giant octopus','the kraken','reef shark','giant shark','giant frog','giant toad','treant','xorn','roper','quipper swarm','dust devil',
-    'giant scorpion','kalphite queen','giant spider','giant mole','ogre','goblin','hill giant','wolf','black dragon'];
+    'giant scorpion','kalphite queen','giant spider','giant mole','ogre','goblin','hill giant','wolf','black dragon','troll','frost giant','balor'];   /* (RS-963: the image-to-3D kits of every size, and one with wings, rest their own skin on the floor) */
   const r = await page.evaluate(async names=>{
     goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); saveCurrentGame = ()=>{}; G.player.wildWarned = 1;
     const s = questNearbySites(G.owPos.x, G.owPos.y, 1, 60, ['dungeon'])[0]; G.gameMode = 0; G.pendingDungeon = { x:s.x, y:s.y }; enterDungeonConfirm(); setUi('playing');
@@ -22,7 +22,7 @@ module.exports = async page=>{
     for (let i0=0;i0<names.length;i0+=spots.length){
       const batch = names.slice(i0, i0+spots.length); G.mon = [];
       batch.forEach((nm, i)=>{ const [x,y] = spots[i]; const m = newMonster(); Object.assign(m, { alive:1, x, y, hp:20, maxHp:20, ac:5, atkBonus:1, dmg1:1, dmg2:2, xp:5, sym:'s', nm, col:'#8f8', art:null, abilities:[] }); G.mon.push(m); });
-      await fr(45);
+      { const t0 = performance.now(); await fr(45); while (performance.now() - t0 < 45000 && !G.mon.every(m=>M3D.inst.get(m))) await fr(5); }   /* (RS-963: waited for by the clock, not a count of frames - with the big kits coming in, a goblin or a giant was now and then still unbuilt after 45) */
       const es = G.mon.map(m=>M3D.inst.get(m)), lo0 = es.map(e=>e ? low(e) : 0);
       for (const m of G.mon){ m.alive = 0; m3dKill(m, { dmg:20, maxHp:20, kind:'melee' }); }
       FP.dt = 1/60; const hip = es.map(()=>90);

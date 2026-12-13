@@ -75,7 +75,7 @@ module.exports = async page=>{
     G.inv.length = Math.min(G.inv.length, 40); goHome(); G.gameMode = 0; setUi('playing');
     const clue = mkClue(); addToInventory(clue); useFromInv(G.inv.indexOf(clue)); if (G.ui==='wevent') wevChoose(0); A(clue.trail && clue.trail.steps.length >= 2, 'a trail');
     let guard = 0; while (G.inv.includes(clue) && guard++ < 10){ const st = clue.trail.steps[clue.trail.i]; if (st.x!==undefined){ G.owPos = { x:st.x, y:st.y }; useFromInv(G.inv.indexOf(clue)); if (G.ui==='wevent') wevChoose(0); } else sqClueStep(clue); }
-    A(!G.inv.includes(clue) && (p.caskets||0) >= 1, 'the casket'); const tm = sqTreasureMap(); addToInventory(tm); G.owPos = { x:tm.mx, y:tm.my }; useFromInv(G.inv.indexOf(tm)); A((p.caskets||0) >= 2, 'treasure dug up');
+    A(!G.inv.includes(clue) && (p.caskets||0) >= 1, 'the casket'); const tm = sqTreasureMap(); addToInventory(tm); G.owPos = { x:tm.mx, y:tm.my }; useFromInv(G.inv.indexOf(tm)); if (G.dig) digFinish(G.dig); A((p.caskets||0) >= 2, 'treasure dug up');   /* (RS-903: the find comes after two spadefuls - the dig finished here rather than waited out) */
     // 257: a ghost by night
     let gy = null; for (let x=1;x<OW_COLS-1 && !gy;x++) for (let y=1;y<OW_ROWS-1;y++) if (G.ow.map[x][y]===OW_GRAVEYARD && [OW_GRASS,OW_FOREST].includes(G.ow.map[x][y+1])){ gy = [x, y+1]; break; }
     if (gy){ p.clock = p.turnCount = DAY_LENGTH*7 + 5; G.owPos = { x:gy[0], y:gy[1] }; setUi('playing'); A(sqWorldStep() && /ghost/i.test(G.wevDlg.title), 'a ghost'); wevChoose(0); if (G.ui==='wevent') wevChoose(0); A(sqActive('ghost'), 'the ghost\'s quest'); }

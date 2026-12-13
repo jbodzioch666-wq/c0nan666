@@ -1,3 +1,10 @@
+## RS-963 - Laid to Rest
+
+- **The dead lie on the floor, not in it.** Since the new creature models arrived, a fallen body could sink into the ground: a goblin by a hand's breadth, an ogre or a hill giant to the waist, a balor almost out of sight. Every remade creature now comes to rest on the floor by its own shape, whatever its size.
+- **A winged demon folds its wings as it falls**, so it no longer ends propped up on them.
+- **The kraken and the octopus** settle onto the ground instead of hovering just over it.
+- **The bestiary keeps your zoom** when a creature's model finishes loading; it used to snap back.
+
 ## RS-962 - Tooth and Claw
 
 - **The first four-legged beasts are remade:** the wolf, the bear, the giant boar, the panther, the giant rat and a lion for the sphinx, each one hide over a real skeleton, moving on the same gaits as before.

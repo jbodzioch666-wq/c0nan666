@@ -16919,7 +16919,7 @@ function bvFrame(){
   const nm = G.bestSel, known = (G.player.codexSeen||[]).includes(nm) || (G.bestLive && G.bestLive.nm===nm) || G.bestTab==='bosses';   /* (RS-209: the bosses tab shows each boss) */
   if (BV.skWait && SK3.ok){ BV.skWait = null; BV.key = ''; }
   if (nm + known !== BV.key){
-    BV.key = nm + known; BV.zoom = 1; BV.ty = 0.45; if (BV.e){ BV.scene.remove(BV.pivot || BV.e.holder); BV.e = null; BV.pivot = null; }
+    const again = BV.key==='' && BV.was===nm + known; BV.key = BV.was = nm + known; if (!again){ BV.zoom = 1; BV.ty = 0.45; } if (BV.e){   /* (RS-963: the same creature made again - its kit come, its skeleton sculpted - keeps the zoom you set; it snapped back out) */ BV.scene.remove(BV.pivot || BV.e.holder); BV.e = null; BV.pivot = null; }
     if (known){ try{ const e0 = bestEntryFor(nm) || {}, fake = { nm, undead: G.bestLive && G.bestLive.nm===nm ? G.bestLive.undead : e0.undead }, pt = bvPortrait(fake);
       /* (RS-169) a skeleton is the same sculpted skeleton you meet in the dungeons, not the generic undead figure */
       if (sk3Wanted(fake)){ try{ BV.e = sk3Instance(fake); }catch(err){ BV.e = null; } if (!BV.e) BV.skWait = nm; }   /* (it's sculpted over a few frames: the stand-in shows till then) */
@@ -54110,7 +54110,8 @@ function m3dChainMake(e, B, b){
   if (WR){ rad[2] = 0.05; rad[3] = 0.06;   /* (a body as big as it is, so it lies on its bulk rather than lifted off the floor by its lowest part) */
     try{ rad[0] = m3dBodyBall(e, [r.hips], pts[0], s, 0.07, [r.spine].concat(r.legs.map(L=>L.hip))); rad[1] = m3dBodyBall(e, [r.spine], pts[1], s, 0.08, r.arms.map(A=>A.sh).concat([r.neck])); }catch(err){} }
   if (r.mobk && !WR) try{ rad[0] = m3dBodyBall(e, [r.hips], pts[0], s, rad[0], r.legs.map(L=>L.hip).concat([r.torso])); rad[1] = m3dBodyBall(e, [r.torso], pts[1], s, rad[1], r.arms.map(A=>A.sh).concat([r.neck])); }catch(err){}   /* (RS-958: an image-to-3D figure lies on its own bulk too - a giant sea troll's thin waist ball let its belly sink while its wide shoulders held its chest up off the floor) */
-  const P = pts.map((x, i)=>({ x, xp:x.clone(), r:rad[i]*s }));
+  const P = pts.map((x, i)=>({ x, xp:x.clone(), r:rad[i]*s, r0:rad[i]*s }));
+  let kit = null; if (r.mobk && !WR && !r.mobkBeast && r.skf && r.skf.skeleton) try{ kit = m3dKitJoints(e, r, r.skf, pts); }catch(err){ kit = null; }   /* (RS-963) */
   const C = [], D = (i, j, lo, hi)=>{ const d = P[i].x.distanceTo(P[j].x); C.push({ i, j, lo:d*(lo==null ? 1 : lo), hi:d*(hi==null ? 1 : hi) }); };
   D(0,1); D(0,10); D(0,14); D(1,10); D(1,14); D(10,14);                                    // the pelvis, held in shape
   D(1,2); D(1,4); D(1,7); D(2,4); D(2,7); D(4,7);                                          // and the chest
@@ -54129,7 +54130,7 @@ function m3dChainMake(e, B, b){
     for (const [L, o] of [[L0, 10], [L1, 14]]){ joint(L.th, o, o+1, L.hip); joint(L.kn, o+1, o+2, L.th); joint(L.an, o+2, o+3, L.kn); }
     rg = { frames:[{ obj:r.hips, ci:0, ti:1, li:10, ri:14, par:null, off:new T.Vector3(), q0:frame(pts[1].clone().sub(pts[0]), pts[14].clone().sub(pts[10])), qB0:wq(r.hips) },
       { obj:r.spine, ci:1, ti:2, li:4, ri:7, par:r.hips, q0:frame(pts[2].clone().sub(pts[1]), pts[7].clone().sub(pts[4])), qB0:wq(r.spine) }], J, frame }; }
-  return { p:P, c:C, h:H, hipLim:[{ h:10, k:11, a:12, max:0.34 }, { h:14, k:15, a:16, max:0.34 }], kk:[0.65, 0.55], damp:0.988, s, h0:Math.max(0.1, pts[0].y), v0, started:false, wall:G.gameMode===1 || G.gameMode===2, rot:hold.rotation.y, hx:hold.position.x, hz:hold.position.z, g:9.5, t:0, rest:0, upY:1, lift:0, x0:pts[0].clone(),
+  return { p:P, c:C, h:H, hipLim:[{ h:10, k:11, a:12, max:0.34 }, { h:14, k:15, a:16, max:0.34 }], kk:[0.65, 0.55], damp:0.988, s, h0:Math.max(0.1, pts[0].y), v0, started:false, wall:G.gameMode===1 || G.gameMode===2, rot:hold.rotation.y, hx:hold.position.x, hz:hold.position.z, g:9.5, t:0, rest:0, upY:1, lift:0, x0:pts[0].clone(), kit,
     ...(rg ? { pose:m3dChainPoseRig, rig:rg } : {}) };
 }
 function m3dChainStep(e, dt){
@@ -54216,8 +54217,10 @@ function m3dChainPose(e){
     t.v.set(1, 0, 0).applyQuaternion(qa); Q(dir(an, kn), t.v, qb); L.knee.quaternion.copy(qa).invert().multiply(qb);
     if (L.ankle){ t.v.set(1, 0, 0).applyQuaternion(qb); QZ(dir(an, to), t.v, qa); L.ankle.quaternion.copy(qb).invert().multiply(qa); } }
   /* nothing drawn goes under the floor: the whole figure is raised by however far its lowest part dips (for the look only) */
-  e.holder.updateMatrixWorld(true); const bb = S.bb || (S.bb = new T.Box3()); bb.makeEmpty(); bb.expandByObject(root); const low = bb.min.y - e.holder.matrixWorld.elements[13];
-  const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need;
+  e.holder.updateMatrixWorld(true); const bb = S.bb || (S.bb = new T.Box3()); bb.makeEmpty();
+  if (C.sksOf!==root){ C.sksOf = root; C.sks = []; root.traverse(o=>{ if (o.isSkinnedMesh && o.skeleton && o.geometry && o.geometry.attributes.skinIndex && o.geometry.attributes.skinWeight) C.sks.push(o); }); }   /* (RS-963: a skinned figure - a kit's hide, or the parts merged into skins (RS-578), as a kit's stand-in is - is read by its own skin, see m3dKitLift) */
+  if (C.sks.length) m3dKitLift(e, C.sks, bb); else { bb.expandByObject(root); const low = bb.min.y - e.holder.matrixWorld.elements[13];
+    const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need; }
   t.v.set(0, 1, 0).applyQuaternion(qCh); C.upY = t.v.y;
 }
 /* (RS-377) a four-legged body dies as a chain of joints too. The pelvis and the chest are each a rigid frame of five points - the
@@ -54441,6 +54444,65 @@ function m3dRagdollStep(e, dt){
    down onto the floor, never propped higher than the boxes would (a dragon's wing under it stays tucked out of sight) */
 /* (a tumbling body - down: its box is its standing shape too, its legs and all, so a beetle on its back rested on where its
    legs had been; it is drawn lowered onto the floor, by no more than a little) */
+/* (RS-963) an image-to-3D figure (a kit: one skinned hide, rig.skf) laid down by the two-legged chain rests its own skin on the floor. three.js keeps
+   a skinned mesh's bounds as it stood, so the chain's lift (m3dLiftNeed, gated by the bounds) never saw a dead ogre's or a hill giant's body sink a
+   quarter of a unit through the floor. The skin is read at a few hundred of its points while the body falls: for each bone, the points it leads lying
+   furthest out each of 98 ways (however the bone is turned, its lowest point is near one of them), and a sprinkling of the rest, picked once per
+   geometry; once it has lain still a moment, every point once, and what the few missed is kept. Only the height is worked out: one row of each
+   bone's matrix, so a point costs a few multiplies. The figure is raised by however far the skin dips, or, its joints down on the floor, lowered
+   onto it - it lies on the floor, not in it nor over it */
+function m3dKitCand(m){
+  const W = m3dKitCand.W || (m3dKitCand.W = new WeakMap()), g = m.geometry, pa = g.attributes.position; let c = W.get(pa); if (c) return c;
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = pa.count, nb = m.skeleton.bones.length, D = [], ND = 98;
+  for (let k=0;k<ND;k++){ const y = 1 - 2*(k + 0.5)/ND, rr = Math.sqrt(Math.max(0, 1 - y*y)), a = k*2.399963; D.push(Math.cos(a)*rr, y, Math.sin(a)*rr); }   /* (directions spread evenly over the sphere) */
+  const P = pa.array, it = pa.itemSize || 3, I = si.array, Wt = sw.array, isz = si.itemSize || 4, wsz = sw.itemSize || 4, set = new Set(), cl = new Map();
+  for (let i=0;i<n;i++){ let b = -1, w = 0, b2 = -1, w2 = 0; for (let j=0;j<4;j++){ const wj = Wt[i*wsz + j], bj = I[i*isz + j]; if (wj > w){ b2 = b; w2 = w; w = wj; b = bj; } else if (wj > w2){ w2 = wj; b2 = bj; } } if (!(b >= 0 && b < nb)) continue;
+    const key = w2 > 0.25*w ? b*1024 + b2 : b*1024 + b; let c2 = cl.get(key); if (!c2){ c2 = { s:new Float64Array(ND).fill(-Infinity), i:new Int32Array(ND).fill(-1) }; cl.set(key, c2); }   /* (each point to the bone that leads it - or, bent between two, to the pair: a knee's or an elbow's skin moves with neither bone alone) */
+    const x = P[i*it], y = P[i*it + 1], z = P[i*it + 2], bs = c2.s, bi = c2.i; for (let d=0;d<ND;d++){ const v = x*D[d*3] + y*D[d*3 + 1] + z*D[d*3 + 2]; if (v > bs[d]){ bs[d] = v; bi[d] = i; } } }
+  for (const c2 of cl.values()) for (let k=0;k<ND;k++) if (c2.i[k] >= 0) set.add(c2.i[k]); for (let i=0, st = Math.max(1, Math.floor(n/400));i<n;i+=st) set.add(i);
+  c = { cand:Uint32Array.from(set), n }; W.set(pa, c); return c;
+}
+function m3dKitY(m, list, n, part, out){   /* (the lowest world height of the skin's points: all n of them, or those listed; and, given each listed point's joint, each joint's lowest) */
+  const S = m3dKitY, T = THREE, sk = m.skeleton, nb = sk.bones.length, R = S.R && S.R.length >= nb*4 ? S.R : (S.R = new Float64Array(Math.max(nb, 64)*4)), M = S.M || (S.M = new T.Matrix4()), A = S.A || (S.A = new T.Matrix4());
+  A.multiplyMatrices(m.matrixWorld, m.bindMatrixInverse); for (let b=0;b<nb;b++){ M.multiplyMatrices(A, sk.bones[b].matrixWorld).multiply(sk.boneInverses[b]).multiply(m.bindMatrix); const e = M.elements; R[b*4] = e[1]; R[b*4 + 1] = e[5]; R[b*4 + 2] = e[9]; R[b*4 + 3] = e[13]; }
+  const g = m.geometry, pa = g.attributes.position, P = pa.array, it = pa.itemSize || 3, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, I = si.array, Wt = sw.array, isz = si.itemSize || 4, wsz = sw.itemSize || 4;
+  const wk = sw.normalized ? (Wt instanceof Uint8Array ? 1/255 : Wt instanceof Uint16Array ? 1/65535 : 1) : 1; let lo = Infinity;
+  const hOf = i=>{ const x = P[i*it], y = P[i*it + 1], z = P[i*it + 2]; let h = 0; for (let j=0;j<4;j++){ const w = Wt[i*wsz + j]*wk; if (!w) continue; const o = I[i*isz + j]*4; if (o >= nb*4) continue; h += w*(R[o]*x + R[o + 1]*y + R[o + 2]*z + R[o + 3]); } return h; };
+  let bi = -1; for (let k=0, N = list ? list.length : n;k<N;k++){ const i = list ? list[k] : k, h = hOf(i);
+    if (h < lo){ lo = h; bi = i; } if (part){ const pj = part[k]; if (pj >= 0 && h < out[pj]) out[pj] = h; } }
+  if (list && bi >= 0){ const cnt = pa.count; for (let i=Math.max(0, bi - 48), e2 = Math.min(cnt, bi + 49);i<e2;i++){ const h = hOf(i); if (h < lo) lo = h; } }   /* (and the points round the lowest found: neighbours in the list are neighbours on the body) */
+  return lo;
+}
+/* each of the few hundred points to the chain's joint nearest it among those its bone runs between (the thigh's between the hip and the knee, the
+   hand's to the hand), as it stands when it dies; a wing's or a tentacle's to none. Then, as it falls, each joint's ball on the floor is as big as
+   the skin it carries reaches below it - a troll's long claws, an ogre's fat forearm - so that limb is held up off the floor and the rest of the body
+   lies down, instead of the whole body raised over it */
+function m3dKitJoints(e, r, sk, pts){
+  const T = THREE, hold = e.holder, c = m3dKitCand(sk), bones = sk.skeleton.bones, by = new Map(), v = new T.Vector3();
+  by.set(r.hips, [0, 10, 14]); if (r.torsoIn) by.set(r.torsoIn, [1, 2, 4, 7]); if (r.torso) by.set(r.torso, [1, 2, 4, 7]); by.set(r.head, [2, 3]); if (r.neck) by.set(r.neck, [2, 3]);
+  r.legs.slice(0, 2).forEach((L, k)=>{ const o = 10 + k*4; by.set(L.hip, [o, o + 1]); by.set(L.knee, [o + 1, o + 2]); if (L.ankle) by.set(L.ankle, [o + 2, o + 3]); });
+  r.arms.slice(0, 2).forEach((A, k)=>{ const o = 4 + k*3; by.set(A.sh, [o, o + 1]); by.set(A.el, [o + 1, o + 2]); if (A.hand) by.set(A.hand, [o + 2]); });
+  const g = sk.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, part = new Int8Array(c.cand.length).fill(-1); hold.updateMatrixWorld(true);
+  for (let k=0;k<c.cand.length;k++){ const i = c.cand[k]; const I = si.array, Wt = sw.array, isz = si.itemSize || 4, wsz = sw.itemSize || 4; let b = I[i*isz], w = Wt[i*wsz]; for (let j=1;j<4;j++) if (Wt[i*wsz + j] > w){ w = Wt[i*wsz + j]; b = I[i*isz + j]; }
+    const bn = bones[b], ls = bn && by.get(bn.parent); if (!ls) continue; v.fromBufferAttribute(g.attributes.position, i); sk.applyBoneTransform(i, v); v.applyMatrix4(sk.matrixWorld); hold.worldToLocal(v);
+    let bj = -1, bd = Infinity; for (const j of ls){ const d = v.distanceToSquared(pts[j]); if (d < bd){ bd = d; bj = j; } } part[k] = bj; }
+  return { part, low:new Float64Array(pts.length) };
+}
+function m3dKitLift(e, sks, bb){
+  const C = e.chain, root = e.root, y0 = e.holder.matrixWorld.elements[13], K = C.kit && sks.includes(e.rig.skf) ? C.kit : null;   /* (the joints' balls by the kit's own hide only) */
+  if (e.rig.mkWings) for (const W of e.rig.mkWings){ const k = Math.min(1, C.t/0.6), s = W.s, F = e.rig.mkWingF || [0.8, -0.15, 0.8, 0.9]; W.a.rotation.set(0, s*(F[0] + (0.1 - F[0])*k), -s*(F[1] + (1.3 - F[1])*k)); W.b.rotation.set(0, s*F[2]*(1 - k), -s*(F[3] || 0)*(1 - k)); }   /* (a winged kit's wings let down close over its back like a cloak as it falls, not left spread or swept out behind to prop it up) */
+  if (e.rig.mkWings){ e.holder.updateMatrixWorld(true); }
+  root.traverseVisible(o=>{ if (!o.isSkinnedMesh && o.isMesh && o.geometry && !(o.material && o.material.visible===false)) bb.expandByObject(o); });   /* (whatever else it wears or holds, by its bounds: rigid, they move with it) */
+  const shown = o=>{ if (o.material && o.material.visible===false) return false; for (let q = o; q && q!==root; q = q.parent) if (!q.visible) return false; return true; };
+  let low = Infinity; if (K) K.low.fill(Infinity); for (const sk of sks){ if (!shown(sk)) continue; const c = m3dKitCand(sk), y = K && sk===e.rig.skf ? m3dKitY(sk, c.cand, 0, K.part, K.low) : m3dKitY(sk, c.cand); if (y < low) low = y; }
+  if (K && C.rest < 0.4) for (let j=0;j<C.p.length;j++){ const p = C.p[j], lj = K.low[j]; if (!(lj < Infinity) || p.r0===undefined) continue;   /* (each joint's ball the size its skin reaches below it, eased, from its own size up to about a third of the body's height) */
+    const want = Math.max(p.r0, Math.min(p.r0 + 0.35*C.s, p.x.y - (lj - y0))), d = (want - p.r)*0.35; p.r += d;
+    if (d > 0 && p.x.y < p.r){ const up = Math.min(d, p.r - p.x.y); p.x.y += up; p.xp.y += up; } }   /* (a ball grown on the floor lifts its joint with no speed: pushed up by the floor's step it was given some, and a body sliding upward has no grip - a troll skated off across the floor) */
+  if (low < Infinity && C.rest > 0.4 && !C.kitAll){ C.kitAll = 1; let all = Infinity; for (const sk of sks) if (shown(sk)) all = Math.min(all, m3dKitY(sk, null, sk.geometry.attributes.position.count)); C.kitFix = Math.min(0, all - low); }   /* (lain still: every point, once) */
+  low += C.kitFix || 0; if (!bb.isEmpty()) low = Math.min(low, bb.min.y); if (!(low < Infinity)){ C.lift = 0; return; } low -= y0;
+  let need = -low; if (need < 0){ let onF = false; for (const p of C.p) if (p.x.y <= p.r + 0.004){ onF = true; break; } need = onF ? Math.max(need, -0.3*C.s) : 0; }   /* (over the floor: lowered onto it only while its joints are down on it - not mid-fall) */
+  root.position.y += need; C.lift = need;
+}
 function m3dLiftNeed(e, low, down){
   const box = Math.max(0, -low); if (!(box > 0) && !down) return 0;
   const v = m3dLiftNeed.v || (m3dLiftNeed.v = new THREE.Vector3()), y0 = e.holder.matrixWorld.elements[13]; let lo = Infinity;
@@ -54482,7 +54544,8 @@ function m3dSweep(){
       else if (e.tent){ const Tn = e.tent, r = e.rig, q = Math.min(1, e.dying/0.9), ez = 1 - Math.pow(1 - q, 3), s0 = e.s0;
         try{ r.pose(r, Tn.t0 + 1.2*(1 - Math.exp(-e.dying*1.5)), 0, 0, 0, Math.max(0, 1 - e.dying*1.5)); }catch(err){}   /* (the writhing slows to a stop) */
         if (s0) e.root.scale.set(s0.x*(1 + 0.18*ez), s0.y*(1 - 0.45*ez), s0.z*(1 + 0.18*ez));   /* (the mantle sags and the body spreads) */
-        e.root.position.x = Tn.bx*ez; e.root.position.z = Tn.bz*ez; r.head.rotation.z = Tn.rx*ez; }
+        e.root.position.x = Tn.bx*ez; e.root.position.z = Tn.bz*ez; r.head.rotation.z = Tn.rx*ez;
+        if (d0 < 1.4){ e.holder.updateMatrixWorld(true); const dip = m3dLiftNeed(e, 0, true); if (dip) e.root.position.y += dip; } }   /* (RS-963: and laid on the floor by its own skin, up or down, until it lies still - the slack arms curled up off the floor left a kraken hanging a hand's width over it) */
       else if (e.parts){ for (const R of e.parts) if (d0 < 1.4 || R.rest < 0.4){ m3dRbStep(R, dt); m3dRbPose(R); } }   /* (a skeleton's bones, each on its own) */
       else if (e.chain){ if (d0 < 1.4 || e.chain.rest < 0.4) m3dChainStep(e, dt); }   /* (RS-376: a two-legged body, as a chain of joints) */
       else if (e.rd){ if (d0 < 1.4 || e.rd.rest < 0.4) m3dRagdollStep(e, dt); }
@@ -57191,7 +57254,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-962';
+const GAME_VERSION = 'rs-963';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

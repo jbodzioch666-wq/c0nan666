@@ -22,7 +22,7 @@ module.exports = async page=>{
     for (let i=0;i<40;i++){ renderGame(); try{ o3Render(); }catch(err){} await new Promise(r=>setTimeout(r, 30)); }   /* (RS-404: a new kind is sculpted over a few frames) */
     const F = O3.beasts || new Map(), fb = F.get('myth'+b.i), fg = F.get('boss'+ev.boss.g);
     let bossSprites = 0; const icon = O3.tex && O3.tex['wboss'+ev.boss.g]; if (O3.evGrp) O3.evGrp.traverse(o=>{ if (o.isSprite && icon && o.material.map===icon) bossSprites++; });
-    out.map = { o3:o3Active(), beast:!!fb, giant:!!fg, giantMeshes:fg ? (()=>{ let n = 0; fg.e.holder.traverse(o=>{ if (o.isMesh) n++; }); return n; })() : 0, bossSprites };
+    out.map = { o3:o3Active(), beast:!!fb, giant:!!fg, giantMeshes:fg ? (()=>{ let n = 0; fg.e.holder.traverse(o=>{ if (o.isMesh) n++; }); return n; })() : 0, giantKit:fg ? (()=>{ let k = 0; fg.e.holder.traverse(o=>{ if (o.isSkinnedMesh && o.userData.part==='mobk') k++; }); return k ? fg.e.rig.mobk || 'kit' : ''; })() : '', bossSprites };
     // it walks to its next tile rather than hopping there
     if (fb){ const x0 = fb.x; b.x += 1; O3.t += 0.1; o3SyncBeasts(0.1); out.walk = { step:+(fb.x - x0).toFixed(2), mv:+(fb.e.mvS||0).toFixed(2) }; for (let i=0;i<40;i++) o3SyncBeasts(0.05); out.walk.arrived = Math.abs(fb.x - (b.x+0.5)) < 0.01; }
     // RS-175: three landmarks pointing the same way, off to the side, at the middle of the screen's height - their edge
@@ -43,7 +43,8 @@ module.exports = async page=>{
   A(r.roam.moved && r.roam.spots > 6 && r.roam.far <= 8 && r.roam.bad===0, 'mythic beasts roam round their lairs, never far and never onto water or a site');
   A(r.kept && r.homeKept, 'where they have wandered to is kept in the save');
   if (r.map.o3){
-    A(r.map.beast && r.map.giant && r.map.giantMeshes > 5 && r.map.bossSprites===0, 'the giant and the beast stand on the map as 3D creatures, not icons');
+    /* (RS-963: since RS-958 a giant is an image-to-3D kit - one skinned hide (and what it holds), not a figure of many parts) */
+    A(r.map.beast && r.map.giant && (r.map.giantMeshes > 5 || !!r.map.giantKit) && r.map.bossSprites===0, 'the giant and the beast stand on the map as 3D creatures, not icons');
     A(r.edges && r.edges.ms < 200 && r.edges.mid < 13 && r.edges.tops && new Set(r.edges.tops).size===3, 'landmark markers bunched at one edge settle apart, without freezing the game');
     A(r.walk && r.walk.step > 0 && r.walk.step < 0.5 && r.walk.mv > 0 && r.walk.arrived, 'a beast walks to its next tile instead of hopping there');
   }

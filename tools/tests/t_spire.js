@@ -9,7 +9,7 @@ module.exports = async page=>{
     const sp = G.ow.spawnPos; out.far = Math.hypot(lm.x - sp.x, lm.y - sp.y); out.others = geo.landmarks.filter(l=>l.id!=='spire').map(l=>Math.hypot(l.x - lm.x, l.y - lm.y));
     out.wild = wgWildGen(lm.x, lm.y); out.tile = G.ow.map[lm.x][lm.y]; out.site = OW_SITE_TILES.includes(out.tile); out.foot = !!owLandmarkFoot(lm.x, lm.y); out.spireAt = sqSpire();
     // the model: tall, black, with its violet flame
-    const o = o3LandmarkModel(lm); let meshes = 0, top = 0; o.g.traverse(q=>{ if (q.isMesh){ meshes++; top = Math.max(top, q.position.y); } }); out.meshes = meshes; out.top = top; out.hbH = o.hb.geometry.boundingBox ? 0 : (o.hb.geometry.computeBoundingBox(), o.hb.geometry.boundingBox.max.y);
+    const o = o3LandmarkModel(lm); let meshes = 0, top = 0; o.g.traverse(q=>{ if (q.isMesh){ meshes++; top = Math.max(top, q.position.y); } }); out.meshes = meshes; out.top = top; o.g.updateMatrixWorld(true); out.boxTop = +(new THREE.Box3().setFromObject(o.g).max.y - o.g.getWorldPosition(new THREE.Vector3()).y).toFixed(2);   /* (RS-963: since RS-918 the remade Spire is a few merged meshes, all at the foot - its height is its bounds') */ out.hbH = (o.hb.geometry.computeBoundingBox(), o.hb.geometry.boundingBox.max.y);   /* (RS-963: measured always - it read 0 whenever the box had been worked out already) */
     // sealed before the quest
     G.gameMode = 0; G.owPos = { x:lm.x+1, y:lm.y }; G.ui = 'playing'; tryMoveOverworld(-1, 0); out.stayed = G.owPos.x===lm.x+1; out.sealed = G.ui==='wevent' && /sealed/.test(G.wevDlg.text); setUi('playing');
     // the quest's "go to" step: the gate, the knight's floor, the climb
@@ -30,7 +30,7 @@ module.exports = async page=>{
   console.log(JSON.stringify(r));
   const A = (c, m)=>{ if (!c) throw new Error('assert: '+m+' '+JSON.stringify(r)); };
   A(r.has && r.far > 25 && !r.wild && r.others.every(d=>d >= 10) && !r.site && r.foot, 'the Spire stands far off, clear of sites and the other landmarks, solid');
-  A(r.spireAt.x===r.spireAt.x && r.meshes >= 15 && r.top > 16 && r.hbH >= 18, 'a tall black tower with its flame and a hit box to tap');
+  A(r.spireAt.x===r.spireAt.x && r.meshes >= 3 && r.boxTop > 16 && r.hbH >= 18, 'a tall black tower with its flame and a hit box to tap');
   A(r.stayed && r.sealed, 'before the quest, its gate is sealed');
   A(r.locIsSpire && r.gate && r.puzzle && r.inSpire && r.wakener, 'on the quest: the gate, the knight\'s floor, six floors, the Wakener');
   A(r.near && r.again, 'tapped from beside it mid-quest, it offers the climb again');

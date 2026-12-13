@@ -11,25 +11,28 @@ module.exports = async page=>{
     houseBuy(); A(houseP() && p.gold===1e6-HOUSE_PRICE, 'bought'); checkAchievements(); A(p.achievements.includes('homeowner'), 'homeowner');
     renderOverlay(); A(document.getElementById('overlay').innerHTML.includes('go home'), 'go home button');
     enterHouse(); A(G.interior && G.interior.key==='house' && G.ui==='playing', 'inside the house');
-    A(ROOM_LAYOUT.house.benches.every(b=>b[0].startsWith('spot_') || b[0]==='plot'), 'empty spaces');
+    A(ROOM_LAYOUT.house.benches.every(b=>b[0].startsWith('spot_') || /^(plot|patch)$/.test(b[0])), 'empty spaces: ' + ROOM_LAYOUT.house.benches.map(b=>b[0]));   /* (RS-963: a new house's growing plot is a 'patch' since the four-house rework (RS-909..913), as the furniture check below already allows) */
     /* (RS-736) an estate with every room, for the furniture to go in */
-    { const h = houseP(); h.size = 4; let i = h.rooms.length; for (const k of Object.keys(HOUSE_ROOMS)) if (!houseHas(k)){ h.rooms.push({ k, c:i % 3, r:Math.floor(i/3) }); i++; } houseLayout(); }
-    A(ROOM_LAYOUT.house.benches.filter(b=>b[0].startsWith('spot_')).length===HOUSE_SPOTS.length, 'a space for every piece');
+    { skP().skills.construction = SK_XP[99]; A(houseBuy(HOUSE_SIZES.length - 1), 'the biggest house'); houseLayout(); }   /* (RS-963: since the four-house rework (RS-909) a house has no rooms to add - the biggest of the four has a place for every piece) */
+    /* (RS-963: the empty places are no longer benches of their own since the rework - each piece is built from Decorate's list, tested below) */
     for (let i=0;i<6;i++){ renderGame(); await new Promise(r=>setTimeout(r, 30)); }
     out.v3 = v3Active();
     // too low a level: nothing happens
     houseBench('spot_portal'); A(G.ui==='wevent', 'build dialog'); wevChoose(0); A(!houseTier('portal'), 'portal needs the level');
     // build everything
     skP().skills.construction = SK_XP[99]; skAdd(SK_LOG[0].id, 2000); skAdd('ironb', 500); skAdd('essence', 2000);
-    for (const s of HOUSE_SPOTS){ for (let t=0; t<(s.tiers ? s.tiers.length : 1); t++){ houseBuildDialog(s); A(G.ui==='wevent', 'dialog for '+s.id); wevChoose(0); } A(houseTier(s.id)===(s.tiers ? 3 : 1), 'built '+s.id); }
+    for (const sp of HOUSE_SPOTS) for (const tr of (sp.tiers || [sp])) for (const k in (tr.cost || {})) if (k!=='logs' && skHave(k) < 2000) skAdd(k, 2000);   /* (RS-963: whatever the pieces cost now - the workbench's planks and nails (RS-906) among them) */
+    for (const s of HOUSE_SPOTS){ for (let t=0; t<(s.tiers ? s.tiers.length : 1); t++){ houseBuildDialog(s); A(G.ui==='wevent', 'dialog for '+s.id); wevChoose(0); } A(houseTier(s.id)===(s.tiers ? s.tiers.length : 1), 'built '+s.id+' '+houseTier(s.id)); }
     checkAchievements(); A(p.achievements.includes('master_builder'), 'master builder');
-    A(ROOM_LAYOUT.house.benches.every(b=>!b[0].startsWith('spot_')) && ROOM_LAYOUT.house.benches.filter(b=>!/^(plot|patch|coop|byre|trough)$/.test(b[0])).length===HOUSE_SPOTS.length, 'furniture in place');
+    /* (RS-963: the biggest house has two floors since the rework (RS-909) - the bed, the altar and the spinning wheel upstairs, up its stair) */
+    const both = ROOM_LAYOUT.house.benches.slice(); houseStair(); both.push(...ROOM_LAYOUT.house.benches); houseStair();
+    A(both.every(b=>!b[0].startsWith('spot_')) && HOUSE_SPOTS.every(sp=>both.some(b=>b[0]===sp.k || b[0]===sp.id) || (houseP().wpos[sp.id] && houseP().wpos[sp.id].s)), 'furniture in place: ' + both.map(b=>b[0]));   /* (a piece the plan has no place for waits to be set out, h.wpos[id].s) */
     for (let i=0;i<6;i++){ renderGame(); await new Promise(r=>setTimeout(r, 30)); }
     out.hits = (V3.hits||[]).length;
     // the furniture works
-    p.hp = 1; useBench('bed'); A(p.hp===effMaxHp(), 'slept');
-    skAdd('bones', 10); const px0 = skP().skills.prayer||0; useBench('altar'); A(G.ui==='wevent', 'altar dialog'); wevChoose(0); A((skP().skills.prayer||0) > px0 && !skHave('bones'), 'offered bones');
-    const cx0 = skP().skills.construction; useBench('carpentry'); A(G.ui==='wevent', 'carpentry dialog'); wevChoose(1); A(skP().skills.construction > cx0, 'flatpacks');
+    houseStair(); p.hp = 1; useBench('bed'); A(p.hp===effMaxHp(), 'slept');
+    skAdd('bones', 10); const px0 = skP().skills.prayer||0; useBench('altar'); A(G.ui==='wevent', 'altar dialog'); wevChoose(0); A((skP().skills.prayer||0) > px0 && !skHave('bones'), 'offered bones'); houseStair();
+    const cx0 = skP().skills.construction; useBench('carpentry'); A(G.ui==='wevent', 'carpentry dialog'); wevChoose(1); await new Promise(r=>setTimeout(r, 20)); A(G.ui==='wevent' && /flatpack/.test(G.wevDlg.text), 'the flatpack dialog'); wevChoose(0); A(skP().skills.construction > cx0, 'flatpacks');   /* (RS-963: since RS-906 the bench asks first - furnishings or flatpacks - and the flatpack's own dialog follows) */
     G.ui = 'playing'; useBench('trophy'); A(G.ui==='trophies' && document.getElementById('overlay').innerHTML.includes('TROPHY WALL'), 'trophy wall'); setUi('playing');
     useBench('hearth'); A(G.ui==='cook', 'hearth cooks'); setUi('playing');
     useBench('furnace'); A(G.ui==='bench', 'furnace bench'); setUi('playing');

@@ -24,9 +24,13 @@ module.exports = async page=>{
     out.scroll = [want, list2 ? list2.scrollTop : 0]; A(list2, 'the list stayed where it was: '+want);
     setUi('playing');
     // hands and axes
+    await mobkReady([...new Set(['orc warrior', 'hobgoblin'].flatMap(n=>mobkNames(monsterPortraitFor(n))))]);
     const war = m3dInstance({ nm:'orc warrior' }, monsterPortraitFor('orc warrior')), hob = m3dInstance({ nm:'hobgoblin' }, monsterPortraitFor('hobgoblin'));
-    const handMesh = arm=>arm.hand.children.find(o=>o.isMesh);
-    A(Math.abs(handMesh(war.rig.arms[0]).rotation.y - Math.PI/2) < 1e-6 && Math.abs(handMesh(war.rig.arms[1]).rotation.y + Math.PI/2) < 1e-6, 'weapon wrist a quarter anticlockwise, the other clockwise');
+    const handMesh = arm=>arm.hand.children.find(o=>o.isMesh), inFist = e=>{ let q = e.rig.weapon; while (q && q!==e.rig.arms[0].hand) q = q.parent; return !!q; };
+    /* (RS-963: since RS-957 the orc warrior, and every armed humanoid but Orcus since RS-960, is an image-to-3D kit - one skinned hide, no hand meshes to
+       turn: its weapon sits in its own fist (K.grip, under the weapon hand). A figure that still has hand meshes is checked as before) */
+    for (const e of [war, hob]){ if (e.rig.mobk) A(inFist(e), 'a kit holds its weapon in its weapon hand: ' + e.rig.mobk);
+      else A(Math.abs(handMesh(e.rig.arms[0]).rotation.y - Math.PI/2) < 1e-6 && Math.abs(handMesh(e.rig.arms[1]).rotation.y + Math.PI/2) < 1e-6, 'weapon wrist a quarter anticlockwise, the other clockwise'); }
     A(war.rig.wk==='axe' && Math.abs(war.rig.weapon.rotation.y + Math.PI/2) < 1e-6, 'a one-handed axe is turned round');
     A(hob.rig.wk==='sword' && Math.abs(hob.rig.weapon.rotation.y + Math.PI/2) < 1e-6, 'and since RS-296 so is a sword, its edge leading');
     return out;

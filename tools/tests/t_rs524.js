@@ -6,17 +6,18 @@ module.exports = async page=>{
   const r = await page.evaluate(()=>{ goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); saveCurrentGame = ()=>{};
     const T = THREE, out = { ver:M3D_SCULPT_VER };
     const fig = (body, bd, outfit)=>{ const L = Object.assign(lookDefault('Human'), { body, beard:0, hair:1 }); if (bd) L.bd = bd; const pt = rsPlayerLook({ race:'Human', look:L, bare:true }); if (outfit) pt.o.outfit = outfit; const e = m3dInstance({}, pt); e.holder.updateMatrixWorld(true); return { e, pt }; };
-    const span = (m, ax)=>{ const g = m.geometry; g.computeBoundingBox(); return g.boundingBox.max[ax] - g.boundingBox.min[ax]; };
+    /* (RS-963: since RS-934 a human wears the modelled figure - no rig.chestMesh or pelvisMesh - so the build's sculpts are measured as made for its look, m3dTorsoGeo of m3dBodySpec, as the garments' fit below) */
+    const span = (f, half, ax)=>{ const g = m3dTorsoGeo(m3dBodySpec(f.pt.o), half); g.computeBoundingBox(); return g.boundingBox.max[ax] - g.boundingBox.min[ax]; };
     /* the build moves the sculpts and the joints */
     const base = fig(0, null), fat = fig(0, { fat:1 }), wide = fig(0, { shoulders:1 }), narrow = fig(0, { shoulders:0 }), neck = fig(0, { neck:1 }), hips = fig(0, { hips:1 }), tall = fig(0, { height:1, legs:1, arms:1 });
-    out.fatWider = span(fat.e.rig.chestMesh, 'z') > span(base.e.rig.chestMesh, 'z') + 0.01 && span(fat.e.rig.pelvisMesh, 'x') > span(base.e.rig.pelvisMesh, 'x') + 0.004;
+    out.fatWider = span(fat, 'top', 'z') > span(base, 'top', 'z') + 0.01 && span(fat, 'bot', 'x') > span(base, 'bot', 'x') + 0.004;
     out.shJoint = [narrow.e.rig.arms[0].sh.position.x, base.e.rig.arms[0].sh.position.x, wide.e.rig.arms[0].sh.position.x].map(v=>+Math.abs(v).toFixed(4));
     out.neckUp = +(neck.e.rig.neck.position.y - base.e.rig.neck.position.y).toFixed(4);
     out.hipJoint = +(Math.abs(hips.e.rig.legs[0].hip.position.x) - Math.abs(base.e.rig.legs[0].hip.position.x)).toFixed(4);
     const topY = f=>new T.Box3().setFromObject(m3dTemplate(f.pt)).max.y; out.taller = tall.pt.stature > base.pt.stature*1.05 && topY(tall) > topY(base) + 0.03;   /* (a humanoid's size is pinned, so longer legs make a taller figure) */
     out.keysDiffer = base.e.rig.body.key!==fat.e.rig.body.key && base.e.rig.body.key!==wide.e.rig.body.key;
     /* the woman's bust follows the chest slider; sculpted smaller it stays a woman's torso (not his) */
-    const wf = fig(1, { chest:0 }), wF = fig(1, { chest:1 }); out.bust = [span(wf.e.rig.chestMesh, 'z'), span(wF.e.rig.chestMesh, 'z')].map(v=>+v.toFixed(4)); out.femKeys = wf.e.rig.body.fem && wF.e.rig.body.fem;
+    const wf = fig(1, { chest:0 }), wF = fig(1, { chest:1 }); out.bust = [span(wf, 'top', 'z'), span(wF, 'top', 'z')].map(v=>+v.toFixed(4)); out.femKeys = wf.e.rig.body.fem && wF.e.rig.body.fem;
     /* garments fit the heaviest build: a tunic, a robe, a hauberk and a breastplate each reach past the skin under them */
     out.fit = {}; for (const [wear, bd] of [['tunic', { fat:1, muscle:1, shoulders:1 }], ['robe', { fat:1, waist:1, hips:1 }], ['chain', { fat:1, shoulders:1 }], ['plate', { fat:0.9, muscle:1 }]]){
       const o = Object.assign({}, fig(0, bd).pt.o), B = m3dBodySpec(o), skin = m3dTorsoGeo(B, 'top'), g = m3dWearGeo(B, wear, 'top'); skin.computeBoundingBox(); g.computeBoundingBox();
