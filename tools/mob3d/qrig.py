@@ -748,6 +748,9 @@ def find_jaw(P, J, H):
         rows.append((t0, hm, lo, hi, inner))
     if not rows: raise RuntimeError('jaw: no head sections')
     ts = np.array([r[0] for r in rows]); hm = np.array([r[1] for r in rows])
+    if RC.get('jawRobust') and len(hm) >= 5:   # (RS-974: a row whose gap jumps (a tooth, a nostril) is an outlier - the crocodile's line ran +0.25 at one row and the cut zigzagged into flaps; a running median first, then a straight line through the rest, blended)
+        md = np.array([np.median(np.pad(hm, 2, mode='edge')[i:i + 5]) for i in range(len(hm))]); ok = np.abs(hm - md) < float(RC.get('jawTol', .03)); hm = np.where(ok, hm, md)
+        cf = np.polyfit(ts, hm, 1); hm = hm * (1 - float(RC.get('jawStraight', .5))) + np.polyval(cf, ts) * float(RC.get('jawStraight', .5))
     if len(hm) >= 5: hm = np.convolve(np.pad(hm, 2, mode='edge'), np.ones(5) / 5, mode='valid')
     tb = float(RC.get('jawBack', .3)); hb = float(np.interp(tb, ts, hm))
     J['hinge'] = a + u * (tb * Lh) + up * (hb * Lh); J['hinge'][0] = J['cx']
@@ -792,7 +795,18 @@ def mouth_cut(Q, W, out, kc, keep, P=None, J=None):
     W = list(W); W2 = [toJ(W[i]) for i in dup]
     for i in dup: W[i] = toH(W[i])
     for i in inJ - inH: W[i] = toJ(W[i])   # (the jaw's own side whole: no half-weighted lip left behind)
+    if RC.get('lipSnapQ'):   # (RS-974: and the head's own side all the head's - a point only head triangles hold kept jawSoft's share of the jaw and was dragged down with it, the crocodile's upper lip hanging in shards when it opened)
+        nh_ = 0
+        for i in inH - inJ:
+            if any(b == JAWB and f > 0 for b, f in W[i]): W[i] = toH(W[i]); nh_ += 1
+        log('mouth cut: head-side points freed of the jaw', nh_)
     keep2 = [tuple(D.get(i, i) for i in t) if j else t for t, j in zip(kp, tj)]
+    if RC.get('lipSnapQ') and P is not None and J is not None and 'mouth' in J:   # (RS-974: as frig.py's lipSnap - the cut runs along triangle edges, a saw of little teeth and flaps when the jaw opens: each copied point laid on the mouth's line, moved along the head's up only, and only when it lies within lipBand of the line)
+        ts, hm, a, u, up, sd, Lh = J['mouth']; Q = Q.copy(); nsn = 0; LB = float(RC.get('lipBand', .06))
+        for i in dup:
+            c = P[i] - a; tt = c @ u / Lh; hh = c @ up / Lh; dh = float(np.interp(tt, ts, hm)) - hh
+            if abs(dh) < LB: Q[i] = Q[i] + up * (dh * Lh); nsn += 1
+        log('mouth cut: lips snapped to the line', nsn, 'of', len(dup))
     Q = np.vstack([Q, Q[dup]]); out = np.vstack([out, out[dup]]); kc = np.concatenate([np.asarray(kc), np.asarray(kc)[dup]])
     log('mouth cut: points copied', len(dup), 'triangles to the jaw', int(sum(tj))); return Q, W + W2, out, kc, keep2
 
@@ -1195,6 +1209,26 @@ def main_q():
         hw = np.array([sum(wt for b, wt in w if b in HEADS) for w in W]); hw = np.clip(gsmooth(hw[:, None], NB, 3)[:, 0] * float(RC.get('headProjK', 1.3)), 0, 1)
         out = out * (1 - hw[:, None]) + hp_ * hw[:, None]; log('head paint: the picture over', int((hw > .5).sum()), 'points')
         colour_stats(out, lab, smp, a, 'head painted')
+    if float(RC.get('headOwn', 0)) > 0 and QS is not None:   # (RS-974: the head in the mesh's own paint - with denseHead it keeps the eyes, the nose and the pale muzzle that projection smeared or lost - brought to the picture's head colours, each channel's mean and spread over the head points the picture sees; blended in by the head's weight, smoothed, the neck at headOwnNeck of it)
+        HO = float(RC['headOwn']); hw = np.array([sum(wt for b, wt in w if b in HEADS) + float(RC.get('headOwnNeck', .35)) * sum(wt for b, wt in w if b in NECKS) for w in W])
+        hm = hw > .5; ms = hm & (a > .5)
+        if ms.sum() < 25: ms = hm
+        mp, sp = smp[ms].mean(0) if (a > .5)[hm].sum() >= 25 else out[hm].mean(0), (smp[ms].std(0) if (a > .5)[hm].sum() >= 25 else out[hm].std(0)) + 1e-3
+        mo, so = col[hm].mean(0), col[hm].std(0) + 1e-3; g_ = np.clip(sp / so, .6, float(RC.get('headOwnGain', 1.0)))
+        own_h = np.clip((col - mo) * g_ + mp, 0, 1)
+        if float(RC.get('headOwnLift', 0)) > 0:   # (the bear: Pixal3D painted each eye socket as a dark blob a third of the face wide, a panda's mask; points of the head darker than the picture's headOwnLift quantile there are lifted toward it, softly, except at the muzzle's tip - the nose stays black)
+            Lh = own_h @ LUM; fl = float(np.percentile(smp[ms] @ LUM, 100 * float(RC['headOwnLift']))); hi_ = np.nonzero(hm)[0]; ytip = Pc[hi_, 1].min()
+            mz = Pc[:, 1] < ytip + float(RC.get('headOwnTip', .07)) * H; lo = (Lh < fl) & ~mz & hm
+            k_ = np.ones(len(Lh)); k_[lo] = (fl * (np.maximum(Lh[lo], 1e-3) / fl) ** .35) / np.maximum(Lh[lo], 1e-3); k_ = gsmooth(k_[:, None], NB, 2)[:, 0]
+            own_h = np.clip(own_h * k_[:, None], 0, 1); log('headOwnLift: floor', round(fl * 255), 'lifted', int(lo.sum()), 'muzzle kept', int((mz & hm).sum()))
+        mx_, mn_ = own_h.max(1), own_h.min(1); sat_ = (mx_ - mn_) / np.maximum(1e-4, mx_); r_, g_c, b_ = own_h[:, 0], own_h[:, 1], own_h[:, 2]; dd_ = np.maximum(1e-4, mx_ - mn_)
+        hue_ = np.where(mx_ == r_, 60 * (((g_c - b_) / dd_) % 6), np.where(mx_ == g_c, 60 * ((b_ - r_) / dd_ + 2), 60 * ((r_ - g_c) / dd_ + 4)))
+        pp_, pg_ = hues(smp[ms]); odd = hm & (sat_ > .12) & (((hue_ > 75) & (hue_ < 165) & (pg_ < .01)) | ((hue_ > 255) & (hue_ < 335) & (pp_ < .01)))
+        if odd.any():   # (green and purple Pixal3D put in ear hollows and eye sockets, where the picture's head has none: greyed at their own brightness)
+            Lo = (own_h @ LUM)[:, None]; own_h[odd] = Lo[odd] * (mp / max(1e-3, float(mp @ LUM)))[None, :]; log('headOwn: greyed', int(odd.sum()), 'green or purple points')
+        hw = np.clip(gsmooth(hw[:, None], NB, 3)[:, 0] * 1.25, 0, 1) * HO
+        out = out * (1 - hw[:, None]) + own_h * hw[:, None]; log('headOwn', HO, 'points', int((hw > .5).sum()), 'own mean', np.round(mo * 255).tolist(), '-> picture', np.round(mp * 255).tolist(), 'gain', np.round(g_, 2).tolist())
+        colour_stats(out, lab, smp, a, 'head own')
     if RC.get('levelHead', True): Q, J, SK, EYES = level_head(Pc, W, J, H, out, a)
     else: (Q, J), SK, EYES = straighten_head(Pc, W, J, H), None, None
     if DCH and float(RC.get('neckStretch', 1)) != 1: Q, SK, EYES = neck_stretch(Q, W, J, H, SK, EYES)

@@ -49132,11 +49132,11 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   apep:'a3171b0c',
   balor:'8ce692bd',
   bandit:'9ca1e6b0',
-  bear:'009dcf68',
-  boar:'f2014812',
+  bear:'651b48c8',
+  boar:'60b27d48',
   bugbear:'e5d879d0',
   cobra:'8172fee5',
-  croc:'ae13303c',
+  croc:'57be14c3',
   cultist:'ce67e473',
   cultpriest:'baa186f5',
   dagannoth:'074bda7f',
@@ -49149,7 +49149,7 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   duelist:'8070bfd7',
   duergar:'64dc93b2',
   eel:'0c201aee',
-  elk:'f23d00a4',
+  elk:'e9e7d73f',
   firegiant:'8cc18197',
   frog:'610672bc',
   frostgiant:'cd49be69',
@@ -49166,13 +49166,13 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   icegolem:'4bd1db33',
   imp:'6257cd6f',
   irongolem:'da783a42',
-  jackal:'63a09209',
+  jackal:'cb7ba528',
   jester:'be538a80',
   kalphite:'fb7cac79',
   king:'9f9d656c',
   knight:'6e745e57',
   kobold:'60934682',
-  lion:'d8daa80d',
+  lion:'785c2a50',
   lizardfolk:'af20fc7e',
   maid:'2f295387',
   manticore:'06a8998c',
@@ -49184,12 +49184,12 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   ogre:'a2fc8bc2',
   orc:'5f20625a',
   owlbear:'f5f874a1',
-  panther:'966e9d95',
+  panther:'55215841',
   pirate:'6541be19',
   piratecaptain:'091ed7e4',
   prisoner:'f690816a',
   python:'cf1cdf2c',
-  rat:'6d346103',
+  rat:'24da94c4',
   sahuagin:'c44af2e1',
   sandgolem:'cc208cb5',
   servant:'7da8e853',
@@ -49209,7 +49209,7 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   vinehorror:'aa5d5b0d',
   vrock:'58889529',
   warlord:'08202e2e',
-  wolf:'c9126590',
+  wolf:'404bb76e',
   yeti:'cdf7d8f8',
   zombie:'cc01189c',
 };
@@ -58159,7 +58159,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-973';
+const GAME_VERSION = 'rs-974';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

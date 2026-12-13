@@ -728,6 +728,26 @@ After the first review (still RS-962):
 - New: `mob.py` recipes `OCTOBODY`, `TENTACLE`, `LONGDRAGON` and the `octopus` body (`trig.py`); probes `t_zb16` (as `t_zb15`) and
   `t_zb16game` (the octopus family round you on the open land).
 
+### Polish (RS-974): beast heads in their own paint, the crocodile's lips
+
+- The eight `qrig.py` beasts (b_lion, b_wolf, b_bear, b_rat, b_panther, b_boar, b_jackal, b_elk) re-rigged with `denseHead` 8 and
+  `headOwn` 1 (rig twice: the first rig writes `out/<name>_head.json`, the second keeps the head dense). `headOwn` (qrig): the head
+  (and `headOwnNeck`, default .35, of the neck; the lion 0, or the mane goes pale) takes the mesh's own paint, its mean and spread
+  matched to the picture's head (gain capped by `headOwnGain`, default 1.0: higher gave the bear panda eyes and the panther yellow
+  blobs), blended over the projection by head weight smoothed three rings. Green or purple points are greyed when the picture's head has
+  almost none (the bear's ears). `headOwnLift` (the bear .5) lifts points darker than the picture's quantile, except the muzzle tip
+  (`headOwnTip`, .07 H). Gains: eyes, nose leather, muzzle and chin where the projection had a blank smear; head points 3 to 30 times
+  more; the fur variants (`mobFur`) recolour as before. Measures in `t_rs974`; probes `t_zp974` (`ZK`, `ZTAG`, `ZDEAD`: head side,
+  3/4, front, mouth open, body, beside the picture and a registered picture view) and `t_zp974m` (head colour and nose from the
+  geometry), `t_zp974game` (at play distance).
+- b_croc: `jawRobust` (the lip line's rows: a running median, outliers past `jawTol` .03 replaced, blended `jawStraight` .5 with a
+  straight fit; one row jumped .25 H at a tooth) and `lipSnapQ` (as frig.py's `lipSnap`: the cut's copied points within `lipBand` .06
+  laid on the line, and every point only head triangles hold freed of the jaw's `jawSoft` share, which had dragged the upper lip down
+  in shards when the jaw opened). Wind-up stretch 253 -> 2 of 36000 triangles, the shut mouth .079 -> .043 H.
+- Tried and left: the dragon turtle with the same mouth options (no visible change, kept as it was); the duelist's face texture with a
+  narrower (`texFace` [.5,.8]) and a wider ([.12,.42], 8 rings) facing range (the pale band at the temple and the cheek seam come from
+  the picture's crop, not the fade; kept as it was).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water

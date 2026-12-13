@@ -1,3 +1,8 @@
+## RS-974 - Faces and Fangs
+
+- **Beasts have faces:** the wolf, bear, lion, boar, panther, rat, jackal and giant elk had heads that were a blank smear of fur. Their eyes, dark noses, muzzles and chins now show - the panther's yellow eyes, the boar's snout and tusks, the bear's muzzle. Their kin (dire wolf, winter wolf, hellhound, polar bear, dire bear, tomb jackal, the sphinx) get the same heads in their own coats.
+- **The crocodile's open jaw is clean:** the shards of skin that hung from its upper lip when it gaped are gone.
+
 ## RS-973 - Arms of the Deep
 
 - **The giant octopus is remade:** a real mantle and head with golden eyes, and eight thick arms lined with suckers in place of the glossy ball on tubes. The arms sway, curl, rear and lash as before, and fall slack around the body when it dies.

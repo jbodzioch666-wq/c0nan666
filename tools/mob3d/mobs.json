@@ -1026,7 +1026,9 @@
     "rig": {
       "faces": 30000,
       "legLoops": 1,
-      "cutTail": true
+      "cutTail": true,
+      "denseHead": 8,
+      "headOwn": 1
     },
     "over": {}
   },
@@ -1043,7 +1045,10 @@
       "tailMax": 0.14,
       "tailMin": 0.04,
       "tailClear": 0.03,
-      "cutTail": false
+      "cutTail": false,
+      "denseHead": 8,
+      "headOwn": 1,
+      "headOwnLift": 0.5
     },
     "over": {}
   },
@@ -1057,7 +1062,9 @@
     "glb": "boar_p119053068561.glb",
     "rig": {
       "faces": 30000,
-      "tailMax": 0.45
+      "tailMax": 0.45,
+      "denseHead": 8,
+      "headOwn": 1
     },
     "over": {}
   },
@@ -1071,7 +1078,9 @@
     "glb": "panther_p370756855211.glb",
     "rig": {
       "faces": 30000,
-      "cutTail": true
+      "cutTail": true,
+      "denseHead": 8,
+      "headOwn": 1
     },
     "over": {}
   },
@@ -1084,7 +1093,9 @@
     "img": "rat_p968557485186.png",
     "glb": "rat_p968557485186.glb",
     "rig": {
-      "faces": 30000
+      "faces": 30000,
+      "denseHead": 8,
+      "headOwn": 1
     },
     "over": {}
   },
@@ -1097,7 +1108,10 @@
     "img": "lion_p1060156237308.png",
     "glb": "lion_p1060156237308.glb",
     "rig": {
-      "faces": 30000
+      "faces": 30000,
+      "denseHead": 8,
+      "headOwn": 1,
+      "headOwnNeck": 0
     },
     "over": {}
   },
@@ -1112,7 +1126,9 @@
     "rig": {
       "faces": 30000,
       "cutTail": true,
-      "tailMax": 0.55
+      "tailMax": 0.55,
+      "denseHead": 8,
+      "headOwn": 1
     },
     "over": {}
   },
@@ -1215,7 +1231,9 @@
       "tailMax": 0.12,
       "smooth": 64,
       "headCap": 0.2,
-      "legR": 0.075
+      "legR": 0.075,
+      "denseHead": 8,
+      "headOwn": 1
     },
     "over": {}
   },
@@ -1252,7 +1270,9 @@
       "tailBones": 8,
       "groundFit": true,
       "mouthCut": true,
-      "jawSoft": 0.008
+      "jawSoft": 0.008,
+      "jawRobust": true,
+      "lipSnapQ": true
     },
     "over": {
       "NK0": [
