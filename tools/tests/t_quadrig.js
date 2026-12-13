@@ -11,6 +11,7 @@ module.exports = async page=>{
     { let best = null, bn = -1; for (let x=5;x<COLS-5;x++) for (let y=5;y<ROWS-5;y++){ if (G.map[x][y]!==T_FLOOR) continue; let n = 0; for (let i=-3;i<=3;i++) for (let j=-3;j<=3;j++) if (G.map[x+i][y+j]===T_FLOOR) n++; if (n > bn){ bn = n; best = [x, y]; } }
       p.x = best[0]; p.y = best[1]; }
     for (let i=-4;i<=4;i++) for (let j=-4;j<=4;j++){ G.map[p.x+i][p.y+j] = T_FLOOR; G.dungeonDeco[p.x+i][p.y+j] = ''; } FPD.mapRef = null;
+    for (const k of ['wolf', 'bear']){ const pt = MONSTER_PORTRAITS[k]; pt.o = Object.assign({}, pt.o); delete pt.o.mobk; if (typeof MOBK_NM!=='undefined') MOBK_NM.delete(pt); }   /* (RS-962: the wolf and bear wear image-to-3D kits now; this is the sculpted figure, still their stand-in and the source of the kits' gait) */
     const names = ['wolf', 'bear'], at = [[2, 0], [-2, 0]];
     names.forEach((nm, i)=>{ const m = newMonster(); Object.assign(m, { alive:1, x:p.x+at[i][0], y:p.y+at[i][1], hp:20, maxHp:20, ac:5, atkBonus:1, dmg1:1, dmg2:2, xp:5, sym:'w', nm, col:'#8f8', art:null, abilities:[] }); G.mon.push(m); });
     for (let i=0;i<200 && !(i > 10 && G.mon.every(m=>M3D.inst.get(m)));i++){ renderGame(); await new Promise(r=>setTimeout(r, 30)); }

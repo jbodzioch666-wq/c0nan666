@@ -174,6 +174,104 @@ function mobkRebuild(E){
   try{ m3dRelease({ holder:old, tpl:oldTpl }); }catch(e){}
   h.updateMatrixWorld(true); E.mkSwapped = (E.mkSwapped || 0) + 1;
 }
+/* (RS-962) four-legged beasts by image-to-3D (tools/mob3d/qrig.py): one skinned body (rig.beast) on the joints the sculpted beasts are
+   posed by - the body (its pivot mid-spine), the chest bending from it, neck, head, four legs of shoulder or hip, elbow or stifle, wrist
+   or hock and paw, and a chain of tail joints. The old figure (m3dWolf / m3dQuad, from the same portrait without its kit) is built for
+   its gait, bite, pounce and its size: the kit is sized to the old figure's height, its bones hang from joints laid out where the kit's
+   own are, and the old figure's animation drives them; the death chain (m3dChainMakeQuad) lies it down as it did the old one. Until the
+   kit has loaded the old figure is the stand-in (mobkNote/mobkSwap as for the people) */
+const MOBK_BGEO = {};
+function mobkBeastGeo(n, o){
+  const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S) return null; const T = THREE, fur = o && o.mobFur, key = n + '|' + MOBK_PAINT.key(o || {}) + (fur ? '|f' + fur : ''); if (MOBK_BGEO[key]) return MOBK_BGEO[key];
+  let base = MOBK_BGEO[n + '|'];
+  if (!base){ const b64 = s=>{ if (typeof s!=='string') return s; const r = atob(s), u = new Uint8Array(r.length); for (let i=0;i<r.length;i++) u[i] = r.charCodeAt(i); return u; }, lin = v=>{ v /= 255; return v <= 0.04045 ? v/12.92 : Math.pow((v + 0.055)/1.055, 2.4); };
+    const q = new Uint16Array(b64(S.p).buffer), c = b64(S.c), nv = q.length/3, pos = new Float32Array(nv*3), col = new Float32Array(nv*3);
+    for (let i=0;i<nv;i++) for (let k=0;k<3;k++){ pos[i*3+k] = S.lo[k] + q[i*3+k]/65535*(S.hi[k] - S.lo[k]); col[i*3+k] = lin(c[i*3+k])*1.12; }
+    base = new T.BufferGeometry(); base.setAttribute('position', new T.BufferAttribute(pos, 3)); base.setAttribute('color', new T.BufferAttribute(col, 3));
+    base.setAttribute('skinIndex', new T.BufferAttribute(b64(S.j), 4)); base.setAttribute('skinWeight', new T.BufferAttribute(b64(S.w), 4, true)); base.setIndex(new T.BufferAttribute(new Uint16Array(b64(S.i).buffer), 1));
+    base.computeVertexNormals(); m3dUV(base, 16); base.computeBoundingBox(); base.computeBoundingSphere(); MOBK_BGEO[n + '|'] = base; }
+  if (!MOBK_PAINT.key(o || {}).replace(/\|/g, '') && !fur) return base;
+  const g = new T.BufferGeometry(); for (const k in base.attributes) if (k!=='color') g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); g.boundingBox = base.boundingBox; g.boundingSphere = base.boundingSphere;
+  const c = base.attributes.color.array.slice(); MOBK_PAINT.paint(o || {}, S, c);
+  if (fur){ /* (o.mobFur: the coat recoloured - the fur class (1) takes the colour, each point keeping its light and dark against the coat's mean, a third of its own hue kept; the nose, lips, eyes and pads (class 0) as they were) */ const q = new T.Color(fur), L = (a, b, d)=>0.2126*a + 0.7152*b + 0.0722*d, k = S.k, n = c.length/3; let m = 0, cnt = 0;
+    for (let i=0;i<n;i++) if (!k || k[i]===1){ m += L(c[i*3], c[i*3+1], c[i*3+2]); cnt++; } m = Math.max(0.004, m/Math.max(1, cnt)); if (!(T.ColorManagement && T.ColorManagement.enabled)) q.convertSRGBToLinear();   /* (the hide's colours are linear: the coat's hex too, the game keeps colour management off) */ const lq = Math.max(0.004, L(q.r, q.g, q.b)), qa = [q.r, q.g, q.b];
+    for (let i=0;i<n;i++){ if (k && k[i]!==1) continue; const l = L(c[i*3], c[i*3+1], c[i*3+2]), f = Math.min(2.2, Math.pow(l/m, lq > 0.5 ? 0.55 : 0.85)); for (let j=0;j<3;j++){ const own = l > 1e-4 ? c[i*3+j]/l*lq*f : 0; c[i*3+j] = Math.min(1.2, (qa[j]*f)*0.72 + own*0.28); } } }
+  g.setAttribute('color', new T.BufferAttribute(c, 3)); return (MOBK_BGEO[key] = g);
+}
+function m3dBeastKit(o){
+  const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
+  if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
+  if (!R.beast || !Array.isArray(R.legs) || R.legs.length!==4) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobTint; delete o2.mobSkin;
+  const old = m3dBeast(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig) return null;
+  const geo = mobkBeastGeo(n, o); if (!geo) return null;
+  const k = (o.kitH || om.height)/Math.max(0.05, R.H), V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mats = {}, root = new T.Group(), rig = { legs:[], ears:[], mobkBeast:n, kitK:k }; if (om.rig.wolf) rig.wolf = true; if (om.rig.quad) rig.quad = om.rig.quad;
+  const body = new T.Group(); body.position.copy(V3_(R.mid)); root.add(body); rig.body = body;
+  const chest = new T.Group(); body.add(chest); rig.chest = chest;
+  const neck = new T.Group(); neck.position.copy(V3_(sub(R.neck, R.mid))); chest.add(neck); rig.neck = neck;
+  const head = new T.Group(); head.position.copy(V3_(sub(R.head, R.neck))); neck.add(head); rig.head = head;
+  const jaw = new T.Group(); head.add(jaw); rig.jaw = jaw;
+  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([fx, fz], i)=>{ const P = R.legs[i], hip = new T.Group(), up = new T.Group(), knee = new T.Group(), ank = new T.Group(), paw = new T.Group();
+    hip.position.copy(V3_(sub(P[0], R.mid))); (fz > 0 ? chest : body).add(hip); hip.add(up); knee.position.copy(V3_(sub(P[1], P[0]))); up.add(knee);
+    ank.position.copy(V3_(sub(P[2], P[1]))); knee.add(ank); paw.position.copy(V3_(sub(P[3], P[2]))); ank.add(paw);
+    paw.userData.toe = V3_(sub(P[4], P[3]));
+    rig.legs.push({ hip, up, knee, ank, paw, fx, fz, ph:(fx*fz > 0 ? 0 : Math.PI), r0:[0, 0, 0, 0] }); });
+  rig.tailJ = []; { let par = body, prev = R.mid; const tp = Array.isArray(R.tail) && R.tail.length > 1 ? R.tail.slice(0, -1) : [[0, R.mid[1], R.mid[2] - R.L*0.45]];
+    for (const p of tp){ const j = new T.Group(); j.position.copy(V3_(sub(p, prev))); par.add(j); rig.tailJ.push({ j, x0:0 }); par = j; prev = p; } }
+  rig.tail = rig.tailJ[0].j; rig.tilt = 0; rig.hx0 = 0;
+  if (o.breath){ const sp = new T.Sprite(M3D.glowMat(m3dRgb(o.breath), 0.6)); sp.scale.setScalar(0.08*k); sp.position.copy(V3_(sub(R.nose, R.head))); sp.position.y -= 0.03*k; head.add(sp); rig.breath = sp; }
+  if (o.crown){ /* (the rat king's crown, on the kit's own crown of the head: the highest of the head bone's points) */ const P = geo.attributes.position, J = geo.attributes.skinIndex, W = geo.attributes.skinWeight; let top = -1e9, cx = 0, cz = 0, cn = 0;
+    for (let i=0;i<P.count;i++) if (J.getX(i)===3 && W.getX(i) > 0.6 && P.getY(i) > top) top = P.getY(i);
+    for (let i=0;i<P.count;i++) if (J.getX(i)===3 && W.getX(i) > 0.6 && P.getY(i) > top - 0.04*R.H){ cx += P.getX(i); cz += P.getZ(i); cn++; }
+    if (cn){ const gm = m3dMat(mats, '#e0b040', 'metal'), cr = new T.Group(), rr = 0.085*R.H*k, band = new T.Mesh(new T.CylinderGeometry(rr, rr*0.9, rr*0.55, 20, 1, true), gm); band.position.y = rr*0.27; cr.add(band);
+      for (let i=0;i<6;i++){ const a = i/6*Math.PI*2, sp = new T.Mesh(new T.ConeGeometry(rr*0.22, rr*0.7, 8), gm); sp.position.set(Math.cos(a)*rr*0.92, rr*0.85, Math.sin(a)*rr*0.92); cr.add(sp); }
+      cr.position.set(cx/cn*k - head.position.x - neck.position.x - body.position.x, top*k - rr*0.25 - head.position.y - neck.position.y - body.position.y, cz/cn*k - head.position.z - neck.position.z - body.position.z); cr.rotation.x = -0.25; cr.traverse(q=>{ if (q.isMesh) q.castShadow = true; }); head.add(cr); rig.crown = cr; } }
+  if (o.mobEyes && o.eyes && Array.isArray(R.eyes) && R.eyes.length===2){ /* (o.mobEyes: eyes that glow or burn red - the hellhound's, the rats' - as the old figure had: small lit beads where the kit's own eyes are, found by qrig.py on the picture's side and mirrored) */
+    const ec = new T.Color('rgb(' + o.eyes + ')'), em = new T.MeshStandardMaterial({ color:ec, emissive:ec, emissiveIntensity:1.1, roughness:0.3 }), eg = new T.SphereGeometry(0.009*R.H*k, 12, 8); rig.eyes = [];
+    for (const p of R.eyes){ const b = new T.Mesh(eg, em); b.position.copy(V3_(sub(p, R.head))); b.userData.part = 'eye'; head.add(b); rig.eyes.push(b); } mats.eye = em; }
+  root.updateMatrixWorld(true); rig.y0 = body.position.y;
+  const host = [body, chest, neck, head]; for (const L of rig.legs) host.push(L.up, L.knee, L.ank, L.paw); for (let i=0;i<4;i++) host.push((rig.tailJ[i] || rig.tailJ[rig.tailJ.length - 1]).j);
+  const bones = host.map(h=>{ const b = new T.Bone(); h.add(b); return b; }); root.updateMatrixWorld(true);
+  const mt = m3dMat(mats, '#ffffff', 'fur', true); mt.side = T.DoubleSide;   /* (where the tail was cut from a hock, the hide's inside shows, not the ground behind) */
+  const m = new T.SkinnedMesh(geo, mt); m.scale.setScalar(k); m.castShadow = m.receiveShadow = true; m.userData.part = 'mobk'; root.add(m); root.updateMatrixWorld(true);
+  m.bind(new T.Skeleton(bones)); rig.skf = m;
+  const a0 = om.anim, wolf = !!om.rig.wolf;
+  const anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); if (strike > 0) for (const L of r.legs) if (L.fz > 0){ L.up.rotation.x *= 0.55; L.up.rotation.z *= 0.5; L.knee.rotation.x *= 0.7; }   /* (the pounce's forelegs reach a little less: the hide at the shoulder is one piece) */
+    if (!wolf && r.tailJ.length > 1){ const y0 = r.tailJ[0].j.rotation.y, x0 = r.tailJ[0].j.rotation.x; for (let i=1;i<r.tailJ.length;i++){ r.tailJ[i].j.rotation.y = y0*0.45 + Math.sin(t*1.6 - i*0.7)*0.06; r.tailJ[i].j.rotation.x = x0*0.3; } } };   /* (the sculpted cats and bears swing one tail joint: the kit's chain follows it) */
+  const box = new T.Box3().setFromObject(old);
+  M3D.meta.set(root, { rig, anim, height: k*R.H, beast:true, kitOld:{ h:om.height, len:box.max.z - box.min.z } });
+  return root;
+}
+/* (RS-962) a kit beast lying dead: the death chain (m3dChainMakeQuad) throws its body as it did the old figure's, but one skin over the
+   legs tears where a leg swings far from how it stood, and a chain that lands it on its back or curled leaves it so - the legs and the
+   neck keep a share of the chain's swing, limited, and from 0.25 s to 0.8 s of the fall (the chain's own steps run to about 0.9 s) the whole of it is blended into one pose of its
+   own (mobkBeastRest): on its side, the way the chain leans it, legs out along the ground, head down, facing where the chain faced it;
+   the hide then set on the floor by its own lowest points (a thinned sample of the skin, as posed) */
+function mobkBeastRest(r, side){
+  const T = THREE, E = (x, y, z)=>new T.Quaternion().setFromEuler(new T.Euler(x, y, z)), Q = { side };
+  Q.legs = r.legs.map(L=>{ const top = L.fx===side; return { up:E(L.fz > 0 ? -0.35 : 0.3, 0, -side*(top ? 0.22 : 0.06)), knee:E(L.fz > 0 ? 0.12 : -0.15, 0, 0), ank:E(L.fz > 0 ? -0.1 : 0.12, 0, 0) }; });
+  Q.chest = E(0, -side*0.08, 0); Q.neck = E(0.12, -side*0.3, 0); Q.head = E(0.1, -side*0.22, 0); Q.tail = r.tailJ.map((_, i)=>E(0.08, -side*(i ? 0.12 : 0.2), 0));
+  return Q;
+}
+function mobkBeastDead(e){
+  const r = e.rig, C = e.chain, T = THREE, S = mobkBeastDead, I = S.I || (S.I = new T.Quaternion()), q = S.q || (S.q = new T.Quaternion()), v = S.v || (S.v = new T.Vector3());
+  const lim = (o, k, a)=>{ q.copy(o.quaternion); q.slerp(I, k); const w = Math.min(1, Math.abs(q.w)), ang = 2*Math.acos(w); if (ang > a) q.slerp(I, 1 - a/ang); o.quaternion.copy(q); };
+  for (const L of r.legs){ lim(L.up, 0.6, 0.55); lim(L.knee, 0.6, 0.5); lim(L.ank, 0.6, 0.5); }
+  lim(r.chest, 0.7, 0.2); lim(r.neck, 0.4, 0.5); lim(r.head, 0.4, 0.45); if (r.tail) lim(r.tail, 0.5, 0.45);   /* (the chest's pivot is mid-back on the kit: bent there as far as the old figure's chest, the hide folded in two) */
+  const tt = C.t || 0, k0 = Math.max(0, Math.min(1, (tt - 0.25)/0.55)), k = k0*k0*(3 - 2*k0); if (k0 < 1) C.rest = 0;   /* (the chain kept stepping until the pose is whole: it stops once it has lain still a while) */
+  if (k > 0){ const b = r.body;
+    if (!C.mkRest){ const up = v.set(0, 1, 0).applyQuaternion(b.quaternion), fw = new T.Vector3(0, 0, 1).applyQuaternion(b.quaternion), sd = new T.Vector3(1, 0, 0).applyQuaternion(b.quaternion);
+      C.mkRest = mobkBeastRest(r, up.dot(new T.Vector3(0, 1, 0).cross(fw).normalize()) >= 0 ? -1 : 1); C.mkYaw = Math.atan2(fw.x, fw.z); void sd; }   /* (the side it already leans to: up tipped toward its right lies it on its right) */
+    const Q = C.mkRest; S.qb = S.qb || new T.Quaternion(); S.qb.setFromEuler(new T.Euler(0, C.mkYaw, Q.side*Math.PI/2, 'YXZ'));
+    b.quaternion.slerp(S.qb, k); if (r.chest) r.chest.quaternion.slerp(Q.chest, k);
+    r.legs.forEach((L, i)=>{ L.up.quaternion.slerp(Q.legs[i].up, k); L.knee.quaternion.slerp(Q.legs[i].knee, k); L.ank.quaternion.slerp(Q.legs[i].ank, k); });
+    r.neck.quaternion.slerp(Q.neck, k); r.head.quaternion.slerp(Q.head, k); r.tailJ.forEach((x, i)=>x.j.quaternion.slerp(Q.tail[i], k)); }
+  const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
+  const P = m.geometry.attributes.position, st = S.st || 13, hy = e.holder.matrixWorld.elements[13]; let low = Infinity;
+  for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  low -= hy; if (Math.abs(low) > 0.002){ e.root.position.y -= low; C.lift = (C.lift || 0) - low; e.holder.updateMatrixWorld(true); }   /* (down onto the floor as well as up off it: the chain's own lift reads the hide's standing bounds) */
+}
 '''
 
 
@@ -265,6 +363,14 @@ if 'm3dPoseMkWings(r, t,' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-
     rep("  if (o.tail){\n    const tm = m3dMat(mats, o.tailCol", "  if (o.tail && !(mobKit(o.mobk) && mobKit(o.mobk).rig.tail)){   /* (RS-961: and a kit's own tail) */\n    const tm = m3dMat(mats, o.tailCol")
     rep("  if (r.wings) r.wings.forEach(W=>{ W.w.rotation.y = W.s*(-0.5 + Math.sin(t*(e.lift ? 7 : 2.5))*0.35); });\n",
         "  if (r.wings) r.wings.forEach(W=>{ W.w.rotation.y = W.s*(-0.5 + Math.sin(t*(e.lift ? 7 : 2.5))*0.35); });\n  if (r.mkWings) m3dPoseMkWings(r, t, moving, wind, strike, e);\n")
+
+if 'm3dBeastKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-962): a beast portrait with a kit of its own (o.mobk) is built by m3dBeastKit
+    rep("function m3dBeast(o){\n  if (o.were) return m3dWerewolf(o);",
+        "function m3dBeast(o){\n  if (o.mobk && !o.were && typeof m3dBeastKit==='function'){ const K = m3dBeastKit(o); if (K) return K; }   /* (RS-962: an image-to-3D beast; its old figure until the kit loads) */\n  if (o.were) return m3dWerewolf(o);")
+
+if 'mobkBeastDead(e)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-962): a kit beast's dead pose kept sound
+    rep("const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need;\n  const F0 = Rg.frames[0];",
+        "const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need;\n  if (r.mobkBeast && typeof mobkBeastDead==='function') mobkBeastDead(e);   /* (RS-962: one hide over the legs) */\n  const F0 = Rg.frames[0];")
 
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
 FACE_PX, FACE_KB = 256, 25

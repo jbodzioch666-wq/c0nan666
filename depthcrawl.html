@@ -35777,7 +35777,7 @@ const MKIT = (kit, extra)=>Object.assign({mobk:kit, outfit:'none', leafDress:1, 
 const STG_S = 0.885, IRG_S = 0.88, ICG_S = 0.85, SNG_S = 0.82, USH_S = 0.9, SAH_S = 0.94, HAG_S = 0.525, DRY_S = 0.988, MEP_S = 0.806, IMP_S = 1.04, SUC_S = 1.09, BAL_S = 0.783, VRK_S = 1.09, ANU_S = 0.826;   /* (RS-961: the batch-5 kits' sizes, each set so the figure stands about as tall as the old one) */
 const MONSTER_PORTRAITS = {
   // ---- the core roster ----
-  'giant rat':        BST({head:'rat', fur:'#6e5a4a', tail:'rat', legs:'short', len:0.9, eyes:'255,60,60'}, 0.42),
+  'giant rat':        BST({mobk:'rat', mobEyes:1, head:'rat', fur:'#6e5a4a', tail:'rat', legs:'short', len:0.9, eyes:'255,60,60'}, 0.42),
   'kobold':           HUM({mobk:'kobold', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'kobold', skin:'#a0522d', weapon:'spear'}, KOB_S),   /* (RS-957: the image-to-3D kobold with its own swaying tail, see mobKit; its tiers wear it too) */
   'kobold miner':     HUM({mobk:'kobold', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'kobold', skin:'#8a4e2e', weapon:'hammer'}, KOB_S),
   'goblin':           HUM({mobk:'goblin', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'goblin', skin:'#6f9a4a', weapon:'scimitar', shield:{col:'#5a3a20',rim:'#6a6a6a'}}, 0.72),   /* (RS-956: the image-to-3D goblin, see mobKit; its tiers wear it too until their own are made) */
@@ -35907,19 +35907,19 @@ const MONSTER_PORTRAITS = {
   'deep dwarf king':  HUM({mobk:'duergar', outfit:'none', leafDress:1, legWear:'skin', openHand:1, skin:'#8a8088', weapon:'hammer'}, DUE_S*1.52),
   'the buried titan': HUM(MKIT('stonegolem', {head:'golem', skin:'#6a5a4a', mobTint:'#2e2720', aura:'255,200,90'}), STG_S*1.34),
   // ---- the forest ----
-  'wolf':             BST({head:'canine', fur:'#7a7470', eyes:'255,210,90'}, 0.58),
-  'brown bear':       BST({head:'bear', fur:'#6a4a30', tall:1.2, len:1.05, claws:true, tail:'stub', snarl:true}, 0.82),
-  'bear':             BST({head:'bear', fur:'#6a4a30', tall:1.2, claws:true, tail:'stub'}, 0.78),
-  'dire wolf':        BST({head:'canine', fur:'#4a4a50', tall:1.1, len:1.1, eyes:'255,120,60', bristle:true}, 0.7),
-  'dire bear':        BST({head:'bear', fur:'#3a2a20', tall:1.3, len:1.1, claws:true, tail:'stub', bristle:true, eyes:'255,120,60'}, 0.9),
-  'giant boar':       BST({head:'boar', fur:'#5a4030', legs:'short', hoof:true, tail:'stub', bristle:true}, 0.66),
+  'wolf':             BST({mobk:'wolf', head:'canine', fur:'#7a7470', eyes:'255,210,90'}, 0.58),
+  'brown bear':       BST({mobk:'bear', head:'bear', fur:'#6a4a30', tall:1.2, len:1.05, claws:true, tail:'stub', snarl:true}, 0.82),
+  'bear':             BST({mobk:'bear', head:'bear', fur:'#6a4a30', tall:1.2, claws:true, tail:'stub'}, 0.78),
+  'dire wolf':        BST({mobk:'wolf', mobFur:'#36363c', head:'canine', fur:'#4a4a50', tall:1.1, len:1.1, eyes:'255,120,60', bristle:true}, 0.7),
+  'dire bear':        BST({mobk:'bear', mobFur:'#3a2a20', head:'bear', fur:'#3a2a20', tall:1.3, len:1.1, claws:true, tail:'stub', bristle:true, eyes:'255,120,60'}, 0.9),
+  'giant boar':       BST({mobk:'boar', head:'boar', fur:'#5a4030', legs:'short', hoof:true, tail:'stub', bristle:true}, 0.66),
   'dryad':            HUM(MKIT('dryad', {head:'dryad', skin:'#7aa86a', weapon:'staff', gem:'180,255,140'}), DRY_S),   /* (RS-961: the image-to-3D dryad, see mobKit) */
   'giant elk':        BST({head:'elk', fur:'#8a6a48', legs:'long', hoof:true, tail:'stub', snarl:false, tall:1.1}, 1.05),
-  'winter wolf':      BST({head:'canine', fur:'#d8e0e8', eyes:'140,210,255', frost:true, breath:'200,235,255'}, 0.64),
-  'winter wolf alpha':BST({head:'canine', fur:'#e8eef4', eyes:'140,210,255', frost:true, breath:'200,235,255', tall:1.15, len:1.1, bristle:true}, 0.74),
+  'winter wolf':      BST({mobk:'wolf', mobFur:'#d8e0e8', head:'canine', fur:'#d8e0e8', eyes:'140,210,255', frost:true, breath:'200,235,255'}, 0.64),
+  'winter wolf alpha':BST({mobk:'wolf', mobFur:'#eef2f6', head:'canine', fur:'#e8eef4', eyes:'140,210,255', frost:true, breath:'200,235,255', tall:1.15, len:1.1, bristle:true}, 0.74),
   'displacer beast':  BST({head:'cat', fur:'#3a4058', tentacles:true, tail:'cat', eyes:'120,255,160'}, 0.66),
   'alpha displacer beast': BST({head:'cat', fur:'#2a3048', tentacles:true, tail:'cat', eyes:'120,255,160', tall:1.1, len:1.1}, 0.76),
-  'panther':          BST({head:'cat', fur:'#1f1f24', tail:'cat', eyes:'160,255,120'}, 0.56),
+  'panther':          BST({mobk:'panther', head:'cat', fur:'#1f1f24', tail:'cat', eyes:'160,255,120'}, 0.56),
   'forest troll':     HUM(TROLL('#4a6a3a',{hair:'#2a3a1a'}), 1.23),
   'treant':           MP(mpTreant,{},1.25),
   'shambling mound':  MP(mpOoze,{kind:'mound'},0.95),
@@ -35964,7 +35964,7 @@ const MONSTER_PORTRAITS = {
   'ushabti':          HUM(MKIT('ushabti', {head:'human', skin:'#3a8a98', weapon:'spear'}), USH_S),   /* (RS-961: the image-to-3D ushabti, see mobKit) */
   'anubis warden':    HUM(MKIT('anubis', {head:'canine', skin:'#1a1612', weapon:'spear'}), ANU_S*1.08),   /* (RS-961: the image-to-3D anubis, see mobKit) */
   'sacred crocodile': MP(mpFrog,{croc:true, skin:'#5a6a3a', sacred:true},0.85),   /* (RS-362: about two tiles nose to tail) */
-  'sphinx':           BST({head:'cat', fur:'#c8a060', mane:'#8a6a30', tall:1.15, len:1.15, eyes:'255,220,120'}, 0.78),
+  'sphinx':           BST({mobk:'lion', head:'cat', fur:'#c8a060', mane:'#8a6a30', tall:1.15, len:1.15, eyes:'255,220,120'}, 0.78),
   'tomb colossus':    HUM(MKIT('ushabti', {head:'human', skin:'#b89060', mobTint:'#7a5f40', weapon:'greatsword'}), USH_S*1.3),
   'apep':             MP(mpSerpent,{scale:'#1a1a22', bands:'rgba(200,40,40,0.55)', thick:1.3},1.3),
   'ammit':            MP(mpFrog,{croc:true, skin:'#5a4a30', belly:'#c8b080', mane:true, sacred:true},0.72),
@@ -35981,7 +35981,7 @@ const MONSTER_PORTRAITS = {
   'yeti':             HUM({mobk:'yeti', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'yeti', skin:'#c8c0b8', mobSkin:'#f2f2f6'}, YETI_S),   /* (RS-958: the image-to-3D yeti, see mobKit; it fights with its claws) */
   'yeti alpha':       HUM({mobk:'yeti', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'yeti', skin:'#c0b8b0', mobSkin:'#f8f8fc'}, YETI_S*1.26/1.18),
   'frost spider':     MP(mpArachnid,{chitin:'#8aa8c0', frost:true, eyes:'140,220,255'},0.72),
-  'polar bear':       BST({head:'bear', fur:'#e0e4e8', tall:1.25, len:1.1, claws:true, tail:'stub'}, 0.86),
+  'polar bear':       BST({mobk:'bear', mobFur:'#e6e8ea', head:'bear', fur:'#e0e4e8', tall:1.25, len:1.1, claws:true, tail:'stub'}, 0.86),
   'frost troll':      HUM(TROLL('#8ab0c0',{hair:'#d8e8f0', eyes:'140,210,255'}), 1.23),
   'ice golem':        HUM(MKIT('icegolem', {head:'golem', skin:'#a8d0e8'}), ICG_S*1.12),   /* (RS-961: the image-to-3D icegolem, see mobKit) */
   'ice golem elder':  HUM(MKIT('icegolem', {head:'golem', skin:'#98c4e0', mobTint:'#506b82', aura:'180,230,255'}), ICG_S*1.25),
@@ -36010,10 +36010,10 @@ Object.assign(MONSTER_PORTRAITS, {
   'greater demon':   HUM({head:'fiend', skin:'#8a1a10', outfit:'loin', cloth:'#1a0a0a', wings:'bat', wingCol:'#4a0a0a', claws:true, feet:'claw', tail:'spade', tailCol:'#5a1a10', bulk:1.3, eyes:'255,160,40'}, 1.28),
   'black demon':     HUM({head:'fiend', skin:'#2a2a30', outfit:'loin', cloth:'#0a0a0a', wings:'bat', wingCol:'#1a1a20', claws:true, feet:'claw', bulk:1.4, eyes:'255,60,30', aura:'200,40,20', auraA:0.2}, 1.35),
   'abyssal demon':   HUM({head:'fiend', skin:'#4a2a6a', outfit:'none', claws:true, feet:'claw', tail:'spade', tailCol:'#2a1a4a', eyes:'210,140,255', aura:'150,80,255', auraA:0.25}, 1.1),
-  'hellhound':       BST({head:'canine', fur:'#3a1a14', tall:1.1, len:1.1, eyes:'255,150,40', bristle:true, snarl:true}, 0.8),
+  'hellhound':       BST({mobk:'wolf', mobFur:'#3e1a12', mobEyes:1, head:'canine', fur:'#3a1a14', tall:1.1, len:1.1, eyes:'255,150,40', bristle:true, snarl:true}, 0.8),
   'werewolf':        BST({head:'canine', were:true, fur:'#5a4b3e', tall:1.35, len:1.1, eyes:'255,190,40', bristle:true, snarl:true}, 1.3),   /* (RS-873: the wolf that walks on two legs, m3dWerewolf) */
   'vampyre':         HUM({outfit:'rags', cloth:'#2a0a14', cape:'#5a0a1a', skin:'#d8d0d8', eyes:'255,40,40', claws:true}, 1.02),
-  'plague rat':      MONSTER_PORTRAITS['giant rat'], 'rat king': Object.assign({}, MONSTER_PORTRAITS['giant rat'], { o:Object.assign({}, MONSTER_PORTRAITS['giant rat'].o, { crown:true, fur:'#5e4a3c' }), h:(MONSTER_PORTRAITS['giant rat'].h||1)*1.85 }),   /* (RS-415: bigger, darker, and crowned) */
+  'plague rat':      MONSTER_PORTRAITS['giant rat'], 'rat king': Object.assign({}, MONSTER_PORTRAITS['giant rat'], { o:Object.assign({}, MONSTER_PORTRAITS['giant rat'].o, { crown:true, fur:'#5e4a3c', mobFur:'#4e3e32' }), h:(MONSTER_PORTRAITS['giant rat'].h||1)*1.85 }),   /* (RS-415: bigger, darker, and crowned) */
   'cave spider':     MONSTER_PORTRAITS['giant spider'], 'spider broodmother': Object.assign({}, MONSTER_PORTRAITS['giant spider'], { h:(MONSTER_PORTRAITS['giant spider'].h||1)*1.5 }),
   'scarab swarm':    MP(mpSwarm,{paint:mpArachnid, o:{kind:'beetle', chitin:'#3a5a2a'}, spots:[[-18,4,0.5],[16,0,0.46],[0,18,0.55]]},0.62),
   'giant scarab':    MP(mpArachnid,{kind:'beetle', chitin:'#2a6a7a'},0.72),
@@ -49109,6 +49109,8 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   anubis:'00052fe0',
   balor:'8ce692bd',
   bandit:'9ca1e6b0',
+  bear:'009dcf68',
+  boar:'f2014812',
   bugbear:'e5d879d0',
   cultist:'ce67e473',
   cultpriest:'baa186f5',
@@ -49129,15 +49131,18 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   king:'9f9d656c',
   knight:'6e745e57',
   kobold:'60934682',
+  lion:'d8daa80d',
   lizardfolk:'af20fc7e',
   maid:'2f295387',
   mephit:'142d66cd',
   mummy:'833f1d78',
   ogre:'a2fc8bc2',
   orc:'5f20625a',
+  panther:'966e9d95',
   pirate:'6541be19',
   piratecaptain:'091ed7e4',
   prisoner:'f690816a',
+  rat:'6d346103',
   sahuagin:'c44af2e1',
   sandgolem:'cc208cb5',
   servant:'7da8e853',
@@ -49149,6 +49154,7 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   ushabti:'87134d89',
   vrock:'58889529',
   warlord:'08202e2e',
+  wolf:'c9126590',
   yeti:'cdf7d8f8',
   zombie:'cc01189c',
 };
@@ -49299,6 +49305,104 @@ function mobkRebuild(E){
   if (MOBK_WAIT.has(N)){ MOBK_WAIT.delete(N); E.mkWait = N.mkWait; MOBK_WAIT.add(E); }   /* (another of its kits still on its way) */
   try{ m3dRelease({ holder:old, tpl:oldTpl }); }catch(e){}
   h.updateMatrixWorld(true); E.mkSwapped = (E.mkSwapped || 0) + 1;
+}
+/* (RS-962) four-legged beasts by image-to-3D (tools/mob3d/qrig.py): one skinned body (rig.beast) on the joints the sculpted beasts are
+   posed by - the body (its pivot mid-spine), the chest bending from it, neck, head, four legs of shoulder or hip, elbow or stifle, wrist
+   or hock and paw, and a chain of tail joints. The old figure (m3dWolf / m3dQuad, from the same portrait without its kit) is built for
+   its gait, bite, pounce and its size: the kit is sized to the old figure's height, its bones hang from joints laid out where the kit's
+   own are, and the old figure's animation drives them; the death chain (m3dChainMakeQuad) lies it down as it did the old one. Until the
+   kit has loaded the old figure is the stand-in (mobkNote/mobkSwap as for the people) */
+const MOBK_BGEO = {};
+function mobkBeastGeo(n, o){
+  const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S) return null; const T = THREE, fur = o && o.mobFur, key = n + '|' + MOBK_PAINT.key(o || {}) + (fur ? '|f' + fur : ''); if (MOBK_BGEO[key]) return MOBK_BGEO[key];
+  let base = MOBK_BGEO[n + '|'];
+  if (!base){ const b64 = s=>{ if (typeof s!=='string') return s; const r = atob(s), u = new Uint8Array(r.length); for (let i=0;i<r.length;i++) u[i] = r.charCodeAt(i); return u; }, lin = v=>{ v /= 255; return v <= 0.04045 ? v/12.92 : Math.pow((v + 0.055)/1.055, 2.4); };
+    const q = new Uint16Array(b64(S.p).buffer), c = b64(S.c), nv = q.length/3, pos = new Float32Array(nv*3), col = new Float32Array(nv*3);
+    for (let i=0;i<nv;i++) for (let k=0;k<3;k++){ pos[i*3+k] = S.lo[k] + q[i*3+k]/65535*(S.hi[k] - S.lo[k]); col[i*3+k] = lin(c[i*3+k])*1.12; }
+    base = new T.BufferGeometry(); base.setAttribute('position', new T.BufferAttribute(pos, 3)); base.setAttribute('color', new T.BufferAttribute(col, 3));
+    base.setAttribute('skinIndex', new T.BufferAttribute(b64(S.j), 4)); base.setAttribute('skinWeight', new T.BufferAttribute(b64(S.w), 4, true)); base.setIndex(new T.BufferAttribute(new Uint16Array(b64(S.i).buffer), 1));
+    base.computeVertexNormals(); m3dUV(base, 16); base.computeBoundingBox(); base.computeBoundingSphere(); MOBK_BGEO[n + '|'] = base; }
+  if (!MOBK_PAINT.key(o || {}).replace(/\|/g, '') && !fur) return base;
+  const g = new T.BufferGeometry(); for (const k in base.attributes) if (k!=='color') g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); g.boundingBox = base.boundingBox; g.boundingSphere = base.boundingSphere;
+  const c = base.attributes.color.array.slice(); MOBK_PAINT.paint(o || {}, S, c);
+  if (fur){ /* (o.mobFur: the coat recoloured - the fur class (1) takes the colour, each point keeping its light and dark against the coat's mean, a third of its own hue kept; the nose, lips, eyes and pads (class 0) as they were) */ const q = new T.Color(fur), L = (a, b, d)=>0.2126*a + 0.7152*b + 0.0722*d, k = S.k, n = c.length/3; let m = 0, cnt = 0;
+    for (let i=0;i<n;i++) if (!k || k[i]===1){ m += L(c[i*3], c[i*3+1], c[i*3+2]); cnt++; } m = Math.max(0.004, m/Math.max(1, cnt)); if (!(T.ColorManagement && T.ColorManagement.enabled)) q.convertSRGBToLinear();   /* (the hide's colours are linear: the coat's hex too, the game keeps colour management off) */ const lq = Math.max(0.004, L(q.r, q.g, q.b)), qa = [q.r, q.g, q.b];
+    for (let i=0;i<n;i++){ if (k && k[i]!==1) continue; const l = L(c[i*3], c[i*3+1], c[i*3+2]), f = Math.min(2.2, Math.pow(l/m, lq > 0.5 ? 0.55 : 0.85)); for (let j=0;j<3;j++){ const own = l > 1e-4 ? c[i*3+j]/l*lq*f : 0; c[i*3+j] = Math.min(1.2, (qa[j]*f)*0.72 + own*0.28); } } }
+  g.setAttribute('color', new T.BufferAttribute(c, 3)); return (MOBK_BGEO[key] = g);
+}
+function m3dBeastKit(o){
+  const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
+  if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
+  if (!R.beast || !Array.isArray(R.legs) || R.legs.length!==4) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobTint; delete o2.mobSkin;
+  const old = m3dBeast(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig) return null;
+  const geo = mobkBeastGeo(n, o); if (!geo) return null;
+  const k = (o.kitH || om.height)/Math.max(0.05, R.H), V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mats = {}, root = new T.Group(), rig = { legs:[], ears:[], mobkBeast:n, kitK:k }; if (om.rig.wolf) rig.wolf = true; if (om.rig.quad) rig.quad = om.rig.quad;
+  const body = new T.Group(); body.position.copy(V3_(R.mid)); root.add(body); rig.body = body;
+  const chest = new T.Group(); body.add(chest); rig.chest = chest;
+  const neck = new T.Group(); neck.position.copy(V3_(sub(R.neck, R.mid))); chest.add(neck); rig.neck = neck;
+  const head = new T.Group(); head.position.copy(V3_(sub(R.head, R.neck))); neck.add(head); rig.head = head;
+  const jaw = new T.Group(); head.add(jaw); rig.jaw = jaw;
+  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([fx, fz], i)=>{ const P = R.legs[i], hip = new T.Group(), up = new T.Group(), knee = new T.Group(), ank = new T.Group(), paw = new T.Group();
+    hip.position.copy(V3_(sub(P[0], R.mid))); (fz > 0 ? chest : body).add(hip); hip.add(up); knee.position.copy(V3_(sub(P[1], P[0]))); up.add(knee);
+    ank.position.copy(V3_(sub(P[2], P[1]))); knee.add(ank); paw.position.copy(V3_(sub(P[3], P[2]))); ank.add(paw);
+    paw.userData.toe = V3_(sub(P[4], P[3]));
+    rig.legs.push({ hip, up, knee, ank, paw, fx, fz, ph:(fx*fz > 0 ? 0 : Math.PI), r0:[0, 0, 0, 0] }); });
+  rig.tailJ = []; { let par = body, prev = R.mid; const tp = Array.isArray(R.tail) && R.tail.length > 1 ? R.tail.slice(0, -1) : [[0, R.mid[1], R.mid[2] - R.L*0.45]];
+    for (const p of tp){ const j = new T.Group(); j.position.copy(V3_(sub(p, prev))); par.add(j); rig.tailJ.push({ j, x0:0 }); par = j; prev = p; } }
+  rig.tail = rig.tailJ[0].j; rig.tilt = 0; rig.hx0 = 0;
+  if (o.breath){ const sp = new T.Sprite(M3D.glowMat(m3dRgb(o.breath), 0.6)); sp.scale.setScalar(0.08*k); sp.position.copy(V3_(sub(R.nose, R.head))); sp.position.y -= 0.03*k; head.add(sp); rig.breath = sp; }
+  if (o.crown){ /* (the rat king's crown, on the kit's own crown of the head: the highest of the head bone's points) */ const P = geo.attributes.position, J = geo.attributes.skinIndex, W = geo.attributes.skinWeight; let top = -1e9, cx = 0, cz = 0, cn = 0;
+    for (let i=0;i<P.count;i++) if (J.getX(i)===3 && W.getX(i) > 0.6 && P.getY(i) > top) top = P.getY(i);
+    for (let i=0;i<P.count;i++) if (J.getX(i)===3 && W.getX(i) > 0.6 && P.getY(i) > top - 0.04*R.H){ cx += P.getX(i); cz += P.getZ(i); cn++; }
+    if (cn){ const gm = m3dMat(mats, '#e0b040', 'metal'), cr = new T.Group(), rr = 0.085*R.H*k, band = new T.Mesh(new T.CylinderGeometry(rr, rr*0.9, rr*0.55, 20, 1, true), gm); band.position.y = rr*0.27; cr.add(band);
+      for (let i=0;i<6;i++){ const a = i/6*Math.PI*2, sp = new T.Mesh(new T.ConeGeometry(rr*0.22, rr*0.7, 8), gm); sp.position.set(Math.cos(a)*rr*0.92, rr*0.85, Math.sin(a)*rr*0.92); cr.add(sp); }
+      cr.position.set(cx/cn*k - head.position.x - neck.position.x - body.position.x, top*k - rr*0.25 - head.position.y - neck.position.y - body.position.y, cz/cn*k - head.position.z - neck.position.z - body.position.z); cr.rotation.x = -0.25; cr.traverse(q=>{ if (q.isMesh) q.castShadow = true; }); head.add(cr); rig.crown = cr; } }
+  if (o.mobEyes && o.eyes && Array.isArray(R.eyes) && R.eyes.length===2){ /* (o.mobEyes: eyes that glow or burn red - the hellhound's, the rats' - as the old figure had: small lit beads where the kit's own eyes are, found by qrig.py on the picture's side and mirrored) */
+    const ec = new T.Color('rgb(' + o.eyes + ')'), em = new T.MeshStandardMaterial({ color:ec, emissive:ec, emissiveIntensity:1.1, roughness:0.3 }), eg = new T.SphereGeometry(0.009*R.H*k, 12, 8); rig.eyes = [];
+    for (const p of R.eyes){ const b = new T.Mesh(eg, em); b.position.copy(V3_(sub(p, R.head))); b.userData.part = 'eye'; head.add(b); rig.eyes.push(b); } mats.eye = em; }
+  root.updateMatrixWorld(true); rig.y0 = body.position.y;
+  const host = [body, chest, neck, head]; for (const L of rig.legs) host.push(L.up, L.knee, L.ank, L.paw); for (let i=0;i<4;i++) host.push((rig.tailJ[i] || rig.tailJ[rig.tailJ.length - 1]).j);
+  const bones = host.map(h=>{ const b = new T.Bone(); h.add(b); return b; }); root.updateMatrixWorld(true);
+  const mt = m3dMat(mats, '#ffffff', 'fur', true); mt.side = T.DoubleSide;   /* (where the tail was cut from a hock, the hide's inside shows, not the ground behind) */
+  const m = new T.SkinnedMesh(geo, mt); m.scale.setScalar(k); m.castShadow = m.receiveShadow = true; m.userData.part = 'mobk'; root.add(m); root.updateMatrixWorld(true);
+  m.bind(new T.Skeleton(bones)); rig.skf = m;
+  const a0 = om.anim, wolf = !!om.rig.wolf;
+  const anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); if (strike > 0) for (const L of r.legs) if (L.fz > 0){ L.up.rotation.x *= 0.55; L.up.rotation.z *= 0.5; L.knee.rotation.x *= 0.7; }   /* (the pounce's forelegs reach a little less: the hide at the shoulder is one piece) */
+    if (!wolf && r.tailJ.length > 1){ const y0 = r.tailJ[0].j.rotation.y, x0 = r.tailJ[0].j.rotation.x; for (let i=1;i<r.tailJ.length;i++){ r.tailJ[i].j.rotation.y = y0*0.45 + Math.sin(t*1.6 - i*0.7)*0.06; r.tailJ[i].j.rotation.x = x0*0.3; } } };   /* (the sculpted cats and bears swing one tail joint: the kit's chain follows it) */
+  const box = new T.Box3().setFromObject(old);
+  M3D.meta.set(root, { rig, anim, height: k*R.H, beast:true, kitOld:{ h:om.height, len:box.max.z - box.min.z } });
+  return root;
+}
+/* (RS-962) a kit beast lying dead: the death chain (m3dChainMakeQuad) throws its body as it did the old figure's, but one skin over the
+   legs tears where a leg swings far from how it stood, and a chain that lands it on its back or curled leaves it so - the legs and the
+   neck keep a share of the chain's swing, limited, and from 0.25 s to 0.8 s of the fall (the chain's own steps run to about 0.9 s) the whole of it is blended into one pose of its
+   own (mobkBeastRest): on its side, the way the chain leans it, legs out along the ground, head down, facing where the chain faced it;
+   the hide then set on the floor by its own lowest points (a thinned sample of the skin, as posed) */
+function mobkBeastRest(r, side){
+  const T = THREE, E = (x, y, z)=>new T.Quaternion().setFromEuler(new T.Euler(x, y, z)), Q = { side };
+  Q.legs = r.legs.map(L=>{ const top = L.fx===side; return { up:E(L.fz > 0 ? -0.35 : 0.3, 0, -side*(top ? 0.22 : 0.06)), knee:E(L.fz > 0 ? 0.12 : -0.15, 0, 0), ank:E(L.fz > 0 ? -0.1 : 0.12, 0, 0) }; });
+  Q.chest = E(0, -side*0.08, 0); Q.neck = E(0.12, -side*0.3, 0); Q.head = E(0.1, -side*0.22, 0); Q.tail = r.tailJ.map((_, i)=>E(0.08, -side*(i ? 0.12 : 0.2), 0));
+  return Q;
+}
+function mobkBeastDead(e){
+  const r = e.rig, C = e.chain, T = THREE, S = mobkBeastDead, I = S.I || (S.I = new T.Quaternion()), q = S.q || (S.q = new T.Quaternion()), v = S.v || (S.v = new T.Vector3());
+  const lim = (o, k, a)=>{ q.copy(o.quaternion); q.slerp(I, k); const w = Math.min(1, Math.abs(q.w)), ang = 2*Math.acos(w); if (ang > a) q.slerp(I, 1 - a/ang); o.quaternion.copy(q); };
+  for (const L of r.legs){ lim(L.up, 0.6, 0.55); lim(L.knee, 0.6, 0.5); lim(L.ank, 0.6, 0.5); }
+  lim(r.chest, 0.7, 0.2); lim(r.neck, 0.4, 0.5); lim(r.head, 0.4, 0.45); if (r.tail) lim(r.tail, 0.5, 0.45);   /* (the chest's pivot is mid-back on the kit: bent there as far as the old figure's chest, the hide folded in two) */
+  const tt = C.t || 0, k0 = Math.max(0, Math.min(1, (tt - 0.25)/0.55)), k = k0*k0*(3 - 2*k0); if (k0 < 1) C.rest = 0;   /* (the chain kept stepping until the pose is whole: it stops once it has lain still a while) */
+  if (k > 0){ const b = r.body;
+    if (!C.mkRest){ const up = v.set(0, 1, 0).applyQuaternion(b.quaternion), fw = new T.Vector3(0, 0, 1).applyQuaternion(b.quaternion), sd = new T.Vector3(1, 0, 0).applyQuaternion(b.quaternion);
+      C.mkRest = mobkBeastRest(r, up.dot(new T.Vector3(0, 1, 0).cross(fw).normalize()) >= 0 ? -1 : 1); C.mkYaw = Math.atan2(fw.x, fw.z); void sd; }   /* (the side it already leans to: up tipped toward its right lies it on its right) */
+    const Q = C.mkRest; S.qb = S.qb || new T.Quaternion(); S.qb.setFromEuler(new T.Euler(0, C.mkYaw, Q.side*Math.PI/2, 'YXZ'));
+    b.quaternion.slerp(S.qb, k); if (r.chest) r.chest.quaternion.slerp(Q.chest, k);
+    r.legs.forEach((L, i)=>{ L.up.quaternion.slerp(Q.legs[i].up, k); L.knee.quaternion.slerp(Q.legs[i].knee, k); L.ank.quaternion.slerp(Q.legs[i].ank, k); });
+    r.neck.quaternion.slerp(Q.neck, k); r.head.quaternion.slerp(Q.head, k); r.tailJ.forEach((x, i)=>x.j.quaternion.slerp(Q.tail[i], k)); }
+  const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
+  const P = m.geometry.attributes.position, st = S.st || 13, hy = e.holder.matrixWorld.elements[13]; let low = Infinity;
+  for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  low -= hy; if (Math.abs(low) > 0.002){ e.root.position.y -= low; C.lift = (C.lift || 0) - low; e.holder.updateMatrixWorld(true); }   /* (down onto the floor as well as up off it: the chain's own lift reads the hide's standing bounds) */
 }
 /* MOBK-END */
 const MFL = skfKit(MFL_PARTS, MFL_RIG, 'mindflayer', (rig, s)=>{ const g = new THREE.Group(); g.position.set(...MFL_RIG.tent); rig.head.add(g); (rig.tents = rig.tents || []).push(g); return g; }, true);
@@ -50725,6 +50829,7 @@ function m3dWerewolf(o){
   return m3dFinish(root, rig, anim, { beast:true });
 }
 function m3dBeast(o){
+  if (o.mobk && !o.were && typeof m3dBeastKit==='function'){ const K = m3dBeastKit(o); if (K) return K; }   /* (RS-962: an image-to-3D beast; its old figure until the kit loads) */
   if (o.were) return m3dWerewolf(o);   /* (RS-873) */
   if ((o.head==='canine' || o.head==='hyena') && !o.wings && !o.tentacles) return m3dWolf(o);   /* (RS-278: hyenas and town dogs too) */
   { const sp = { bear:'bear', owl:'owl', boar:'boar', elk:'elk', cat:'cat', rat:'rat', cow:'cow', sheep:'sheep' }[o.head]; if (sp) return m3dQuad(o, sp); }   /* (RS-277: bears, boars, elk, great cats, rats and owlbears in high detail) */   /* (RS-263: wolves, jackals and hellhounds have their own sculpted model) */
@@ -54204,6 +54309,7 @@ function m3dChainPoseRig(e){
   if (r.chest) m3dBendSync(r);
   e.holder.updateMatrixWorld(true); const bb = S.bb || (S.bb = new T.Box3()); bb.makeEmpty(); bb.expandByObject(root); const low = bb.min.y - e.holder.matrixWorld.elements[13];
   const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need;
+  if (r.mobkBeast && typeof mobkBeastDead==='function') mobkBeastDead(e);   /* (RS-962: one hide over the legs) */
   const F0 = Rg.frames[0]; t.v.subVectors(P[F0.ti].x, P[F0.ci].x).normalize(); C.upY = t.v.y;
 }
 /* (RS-378) dragons, hydras, wyverns, sea serpents, dragon turtles and crocodiles die as a chain of joints too: one rigid body
@@ -57085,7 +57191,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-961';
+const GAME_VERSION = 'rs-962';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

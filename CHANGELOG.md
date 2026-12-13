@@ -1,3 +1,12 @@
+## RS-962 - Tooth and Claw
+
+- **The first four-legged beasts are remade:** the wolf, the bear, the giant boar, the panther, the giant rat and a lion for the sphinx, each one hide over a real skeleton, moving on the same gaits as before.
+- **Their kin by coat:** the dire wolf, the winter wolf and its alpha, the hellhound, the brown, dire and polar bears, the plague rat and the crowned rat king.
+- **They lie down to die**, on their side with their legs out, every time.
+- **The hellhound's and the rats' eyes still burn.**
+- **Your animal companions are the new ones too:** the wolf, the dire wolf spirit, the winter wolf, the panther, the dire bear and the bear spirit.
+- **Not yet:** the jackals, the owlbear, the manticore, the displacer beasts, the giant elk and the giant mole keep their old shapes for now. Town dogs and cats, game and yard animals are untouched.
+
 ## RS-961 - Golems, Demons and the Deep
 
 - **Fourteen more creatures remade:** the stone, iron, ice and sand golems, the ushabti, the sahuagin, the hag, the dryad, the mephit, the imp, the succubus, the balor, the vrock and the anubis warden.

@@ -1014,5 +1014,91 @@
       "armSplit": true
     },
     "over": {}
+  },
+  "b_wolf": {
+    "kit": "wolf",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a grey wolf, a real wild timber wolf, a lean powerful adult wolf, thick grizzled grey and tawny fur with a darker saddle along the back and a pale cream throat, belly and inner legs, amber eyes, pointed upright ears, a long muzzle with a black nose, a long bushy tail with a dark tip",
+    "view": "p",
+    "seed": null,
+    "img": "wolf_p933975880627.png",
+    "glb": "wolf_p933975880627.glb",
+    "rig": {
+      "faces": 30000,
+      "legLoops": 1,
+      "cutTail": true
+    },
+    "over": {}
+  },
+  "b_bear": {
+    "kit": "bear",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a brown bear, a real adult grizzly bear, a massive heavy body with thick shaggy dark brown fur, a muscular shoulder hump, a broad dished face with small round ears, small dark eyes, a lighter brown muzzle with a black nose, thick heavy legs with long pale claws, a tiny stub tail",
+    "view": "p",
+    "seed": null,
+    "img": "bear_p968703758276.png",
+    "glb": "bear_p968703758276.glb",
+    "rig": {
+      "faces": 30000,
+      "tailMax": 0.14,
+      "tailMin": 0.04,
+      "tailClear": 0.03,
+      "cutTail": false
+    },
+    "over": {}
+  },
+  "b_boar": {
+    "kit": "boar",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a wild boar, a real large adult wild boar, coarse bristly dark grey-brown hair with a ridge of long bristles along the spine, a deep chest and a wedge-shaped head, a long snout ending in a flat pinkish-grey disc nose, two curved white tusks, small dark eyes, small pointed hairy ears, short sturdy legs with dark hooves, a thin tail with a tassel",
+    "view": "p",
+    "seed": null,
+    "img": "boar_p119053068561.png",
+    "glb": "boar_p119053068561.glb",
+    "rig": {
+      "faces": 30000,
+      "tailMax": 0.45
+    },
+    "over": {}
+  },
+  "b_panther": {
+    "kit": "panther",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a black panther, a real black leopard, a sleek muscular big cat with short glossy jet black fur and faint darker rosettes, a rounded head with small round ears, pale yellow-green eyes, a black nose, white whiskers, long legs with large paws, a long thick black tail curving out behind",
+    "view": "p",
+    "seed": null,
+    "img": "panther_p370756855211.png",
+    "glb": "panther_p370756855211.glb",
+    "rig": {
+      "faces": 30000,
+      "cutTail": true
+    },
+    "over": {}
+  },
+  "b_rat": {
+    "kit": "rat",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a brown rat, a real large wild brown rat, coarse brown and grey-brown fur with a paler grey belly, a pointed snout with a pink nose and long whiskers, small shiny black eyes, round thin pink ears, pink clawed feet, a long bare scaly pink tail held out straight behind",
+    "view": "p",
+    "seed": null,
+    "img": "rat_p968557485186.png",
+    "glb": "rat_p968557485186.glb",
+    "rig": {
+      "faces": 30000
+    },
+    "over": {}
+  },
+  "b_lion": {
+    "kit": "lion",
+    "body": "beast",
+    "desc": "photorealistic, a real animal, real fur texture, a male lion, a real adult African lion, a powerful muscular big cat with short tawny golden fur, a full thick dark brown and tawny mane round the head, neck and chest, amber eyes, a broad nose, a long tail ending in a black tuft",
+    "view": "p",
+    "seed": null,
+    "img": "lion_p1060156237308.png",
+    "glb": "lion_p1060156237308.glb",
+    "rig": {
+      "faces": 30000
+    },
+    "over": {}
   }
 }

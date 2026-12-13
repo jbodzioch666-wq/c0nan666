@@ -275,6 +275,61 @@ green) for face_colour. `armFar` (H) / `armMid` (of the shoulder's distance from
 middle, lose their arm weights, before and after smoothing (tried on the dryad's hair; the fix there was the joints, so both are off).
 `crumbs` (default 80): pieces of fewer triangles are dropped; small pieces are now logged with their place and bones.
 
+### Four-legged beasts (RS-962): `qrig.py`, `m3dBeastKit`
+
+A mobs.json entry with `"body": "beast"` is a beast: `gen` uses the beast prompt (a photoreal animal, white background, four separate
+legs, the tail clear of them, mouth shut) and `--view s` (asks for a side view; the pictures come out three-quarter front with the
+head in line, and those mesh cleanly; `q` turned heads to the camera and bent the bodies), the output `mob_<name>_<view>`. `rig` runs
+`qrig.py` instead of rig.py (it loads rig.py's helpers). `python viewsheet.py glb/x.glb out.jpg` renders a mesh from six sides in Blender
+(front, right, back, left, top, below) to check it before rigging; the rig sheet's ten views show it again with the joints and weights.
+
+The rig (24 bones, in this order, the game's hosts in brackets): body (body), chest (chest), neck (neck), head (head), then for FL, FR,
+HL, HR the upper leg (up), the lower leg (knee), the cannon or metatarsus (ank) and the paw (paw), then four tail bones (the tail chain).
+qrig: the body's long axis by PCA over the ground, the head at -y; the legs from the points (`find_legs_v`: the paws' four blobs on the
+ground by k-means, each traced up in thin slabs until it meets the belly between it and the leg on its side; `legLoops` 1 uses cut
+loops instead, which the wolf needs); the joints per leg (`leg_joints`: the hock is the rearmost centre in the lower leg; `shFwd`,
+`shUp`, `stifleFwd`, `hipBack`, `hipUp`); the spine, neck and head at the neck's thinnest slab; the tail by geodesic distance from a ray
+behind the hips (`tailMax`, `tailMin`, `tailClear` in H; the bear's stub needs `tailMax` .14 or it takes the shaggy rump); bone heat with
+the voxel fallback, then a strip of weights that bled (a leg's away from that leg, a tail's on a thigh, `legR`, `tailR`); smoothing
+never across two legs or a leg and the tail; triangles bridging two legs cut (and a leg and the tail with `cutTail` 1 - the panther's
+tail tip lies on its hock). Paint: the picture where it sees, the mirror across the middle, else Pixal3D's own paint matched to the
+picture (`paint` "own": Pixal3D's alone - the boar, whose picture painted its head over its shoulder). The joints can be moved with
+`over` like the people's (`FL.sh`, `HL.wr`, `mid`, `head`, ...).
+
+In the game a BST portrait with `mobk` is built by `m3dBeastKit` (hooked at the top of `m3dBeast`): the old figure (`m3dWolf`/`m3dQuad`,
+the same portrait without its kit) is built for its gait, bite, pounce and its height; a group rig with the old field names (body,
+chest, neck, head, jaw, legs with hip/up/knee/ank/paw, tailJ) is laid out on the kit's joints with rest turns of zero, the hide sized to
+the old figure's height, its bones hung from that rig, and the old animation drives it (the forelegs reach a little less in the pounce;
+a cat's or bear's one tail swing spreads down the chain). The death chain (`m3dChainMakeQuad`) throws it as before; `mobkBeastDead`
+keeps the legs, chest, neck and tail to a share of the chain's swing and sets the hide on the floor by its own lowest points.
+`mobFur` recolours the coat (the fur class, each point keeping its light and dark; nose, eyes and pads kept); `crown` sets a crown on
+the kit's head (the rat king). Until the kit has loaded the old figure is the stand-in (`mobkNote`/`mobkSwap` as for the people).
+Probes: `t_zbst` (ZBST names, ZVAR=1 every wired portrait old beside new, ZLINE=1 the lineup), `t_zbstgame` (the open land); test `rs962`.
+
+After the first review (still RS-962):
+
+- **Pictures in strict profile** (`gen --view p`, mobs.json `view: "p"`): a three-quarter picture left the head turned in the mesh.
+- **The head set straight by its own symmetry** (`level_head`): the plane that mirrors the head's points onto themselves best
+  (searched over yaw and roll; a mane, jowls or ears don't fool it), turned to the body's middle plane, the neck half as far; the
+  pitch is left as the picture has it (a boar's snout stays down). A plane less than 15% better than none is no turn. The muzzle's
+  tip is taken from a band along that plane (no tusk tip), and the rig stores `skull`, `nose` and `eyes`.
+- **Paint by projection** (`paint: "proj"`, the default): the picture where it sees the beast, its mirror image through the body's
+  middle for the far side (`mirrorR`), the rest (top of the back, belly, inside the legs) filled along the surface from the nearest
+  coloured points; Pixal3D's own paint only as a little light and dark. Then `colour_fix` brings each region (head, neck, back,
+  flank, belly, each leg, tail, by leading bone and facing) to the picture's own mean and spread over that region; the log prints
+  the per-region picture/kit means before (the old mix route), after projection and final, and the purple/green shares. The rig
+  keeps the picture's means by group (`cref`) and hue shares (`chue`) for `t_rs962`.
+- **Cut holes capped** (`cap_holes`, `capCuts`): a loop of open edges a tail-from-hock cut leaves is fanned shut, unless the loop
+  runs round both a leg and the tail; the hide is drawn double-sided as well.
+- **Two legs on one point**: such a point keeps only its main leg, the rest goes to the chest or body.
+- **Dead**: `mobkBeastDead` blends the chain's pose, from 0.25 to 0.8 s of the fall, into the kit's own (`mobkBeastRest`): on its side
+  (the side the fall leans it), legs out, the top legs drooping, head and tail toward the ground, facing as it fell; the chain keeps
+  stepping until the blend is whole, then the hide is set on the floor by its lowest points.
+- **Eyes**: `o.mobEyes` (the hellhound, the rats) hangs small lit beads at the rig's `eyes` in `o.eyes` colour.
+- Probes: `t_zbst` with ZDEAD=1 (every kit killed with three seeds, `zbst_dead962.jpg`); its compare sets the kit, seen from the
+  picture's side, into the box the beast fills in the picture, and prints the rendered colour by region in flat white light;
+  `t_zcomp962` (the beast companions join, hit and show).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water
