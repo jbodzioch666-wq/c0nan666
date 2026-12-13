@@ -57,6 +57,28 @@ def load():
     if len(ms) > 1: bpy.ops.object.join()
     mo = bpy.context.view_layer.objects.active
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if RC.get('dropLoose'):   # (RS-969 dropLoose: loose pieces standing clear of the body (gap > dropLoose x height) deleted - Pixal3D floated a stray hook over the thrall's head)
+        import bmesh as bm0; from mathutils.kdtree import KDTree
+        b_ = bm0.new(); b_.from_mesh(mo.data); b_.verts.ensure_lookup_table(); seen_ = [False] * len(b_.verts); parts_ = []
+        for v0 in b_.verts:
+            if seen_[v0.index]: continue
+            st_ = [v0]; seen_[v0.index] = True; g_ = []
+            while st_:
+                v_ = st_.pop(); g_.append(v_.index)
+                for e_ in v_.link_edges:
+                    o_ = e_.other_vert(v_)
+                    if not seen_[o_.index]: seen_[o_.index] = True; st_.append(o_)
+            parts_.append(g_)
+        zs = [v.co.z for v in b_.verts]; gap_ = float(RC['dropLoose']) * (max(zs) - min(zs))
+        parts_.sort(key=len, reverse=True); keep_ = KDTree(sum(len(g) for g in parts_)); n_ = 0; kept_ = []; drop_ = []
+        for g in parts_[:1]:
+            for i_ in g: keep_.insert(b_.verts[i_].co, i_); n_ += 1
+        keep_.balance()
+        for g in parts_[1:]:
+            d_ = min(keep_.find(b_.verts[i_].co)[2] for i_ in g[::max(1, len(g) // 200)])
+            (drop_ if d_ > gap_ else kept_).append(g)
+        bm0.ops.delete(b_, geom=[b_.verts[i_] for g in drop_ for i_ in g], context='VERTS'); b_.to_mesh(mo.data); b_.free(); mo.data.update()
+        print('dropLoose: pieces', len(parts_), 'dropped', len(drop_), 'verts', sum(len(g) for g in drop_))
     n0 = len(mo.data.polygons)
     HD = float(RC.get('headDense', 3.5))
     if n0 > FACES and HD > 1:   # (RS-960 headDense: the head above the neck keeps HD x the body's density - a uniform 30k leaves a human face a few hundred triangles, too few vertices for its colours to hold eyes and a mouth; the neck from a quick uniform copy's joints, then head and body decimated apart in edit mode, the seam between them kept)
@@ -607,6 +629,12 @@ def project(me, P, col, J):
             mc, sc_ = col[ref_].mean(0), col[ref_].std(0) + 1e-3; mo_, so_ = out[ref_].mean(0), out[ref_].std(0) * float(RC.get('headSpread', 1))   # (headSpread: more contrast than the picture's head, when its face came out flat)
             ct = np.clip((col - mc) / sc_ * so_ + mo_, 0, 1); f_ = HO * np.clip((P[:, 2] - (nz + .02 * Hh)) / (.2 * Hh), 0, 1)
             out = out * (1 - f_[:, None]) + ct * f_[:, None]; log('head in its own paint', int((f_ > 0).sum()), 'vertices, picture mean', np.round(mo_, 3), 'own mean', np.round(mc, 3))
+    BO = float(RC.get('bodyOwn', 0))
+    if BO > 0:   # (RS-969 bodyOwn: the whole hide in Pixal3D's own paint, matched to the picture where the picture sees it (each channel's mean and spread) - a glossy picture's highlights spread round the back as grey, the mesh's own paint is even all round)
+        ref_ = a > .5
+        if ref_.sum() > 30:
+            mc, sc_ = np.median(col[ref_], 0), col[ref_].std(0) + 1e-3; mo_, so_ = np.median(out[ref_], 0), .7 * out[ref_].std(0)   # (medians: the highlights left out)
+            ct = np.clip((col - mc) / sc_ * so_ + mo_, 0, 1); out = out * (1 - BO) + ct * BO; log('body in its own paint, picture mean', np.round(mo_, 3), 'own mean', np.round(mc, 3))
     FC = RC.get('face', True)
     if FC:   # (RS-960 the face: its skin tone is the picture's, measured; its features from whichever paint lines up with the geometry)
         out = face_colour(out, out0 / (r ** df)[:, None], col, P, a, smp, U, Vv, px, mask, nz, Hh, NB, FC, hcor, r ** df)   # (the projection without Pixal3D's light and dark multiplied in: its eyes are white slits)
@@ -658,6 +686,7 @@ def find_joints(P, T):
         legs[s] = track(i0, L, -1, s, cx, .04 * H)[::-1][:-1] + legs[s]
     cx = (np.mean([L.cx for z, L in legs[-1][:5]]) + np.mean([L.cx for z, L in legs[1][:5]])) / 2
     crotch = min(legs[-1][-1][0], legs[1][-1][0]) + .002 * H
+    if RC.get('crotchH'): crotch = zmin + float(RC['crotchH']) * H   # (RS-969 crotchH: the crotch set by hand, a fraction of the height - the vine horror's vines bridge its legs low down, so the trace stops at its shins)
     log('legs: top', round(legs[-1][-1][0], 4), round(legs[1][-1][0], 4), 'crotch', round(crotch, 4), '(%.3f H)' % ((crotch - zmin) / H), 'cx', round(cx, 4))
 
     # arms: the outermost loop on each side at mid height (not a finger), followed up to the armpit and down to the tips
@@ -708,6 +737,7 @@ def find_joints(P, T):
     for s in (-1, 1):
         lp = legs[s]; zz = [z for z, _ in lp]
         sel = [(z, L) for z, L in lp if z > zkn - .05 * H]
+        if len(sel) < 3: sel = lp[-6:]   # (RS-969: a trace that stopped low (crotchH set by hand) - the hip on the line through its top points)
         J['hip', s] = V((fitline([z for z, _ in sel], [L.cx for _, L in sel], zhip), fitline([z for z, _ in sel], [L.cy for _, L in sel], zhip), zhip))
         kn = min(lp, key=lambda q: abs(q[0] - zkn))[1]; J['knee', s] = V((kn.cx, kn.cy, zkn))
         an = min(lp, key=lambda q: abs(q[0] - (zmin + .085 * H)))[1]; J['ank', s] = V((an.cx, an.cy, zank))

@@ -377,7 +377,7 @@ function m3dDragonKit(o){
   const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S || !Array.isArray(R.neckJ) || !Array.isArray(R.legs) || R.legs.length!==4) return null;
   const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobTint; delete o2.mobSkin;
   const old = m3dDragon(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig) return null;
-  const geo = mobkDragonGeo(n, o); if (!geo) return null;
+  const geo = mobkDragonGeo(n, o.kitOwn ? {} : o); if (!geo) return null;   /* (RS-969 o.kitOwn: the picture's own colours, the portrait's scale for the stand-in only) */
   const ob = new T.Box3(); old.updateMatrixWorld(true); old.traverse(q=>{ if (q.isMesh && !q.isSprite) ob.expandByObject(q, true); });
   const oLen = ob.max.z - ob.min.z, k = (o.kitLen || DRK_KIT.len)*oLen/Math.max(0.05, R.L);   /* (as long nose to tail as the old figure, a little more) */
   const V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]], E0 = ()=>({ x:0, y:0, z:0 });
@@ -391,16 +391,16 @@ function m3dDragonKit(o){
   const nR = o.neckRest || DRK_KIT.neck, restE = J.map((_, i)=>({ x:nR[i] || 0, y:0, z:0 }));
   const mouth = V3_(sub(R.nose, NJ[nn])); mouth.y -= 0.02*k; mouth.z += 0.01*k;
   rig.necks = [{ J, rest:restE.map(e=>e.x), restE, head, hRest:DRK_KIT.head, hRest0:{ x:DRK_KIT.head, y:0, z:0 }, jaw, jRest:0, ph:0, mouth }];
-  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([fx, fz], i)=>{ const P = R.legs[i], hip = new T.Group(), up = new T.Group(), knee = new T.Group(), ank = new T.Group(), paw = new T.Group();
+  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([fx, fz], i)=>{ if (R.biped && fz > 0) return; /* (RS-969: a wyvern's fore stubs hang in its chest) */ const P = R.legs[i], hip = new T.Group(), up = new T.Group(), knee = new T.Group(), ank = new T.Group(), paw = new T.Group();
     hip.position.copy(V3_(sub(P[0], R.mid))); (fz > 0 ? chest : body).add(hip); hip.add(up); knee.position.copy(V3_(sub(P[1], P[0]))); up.add(knee);
     ank.position.copy(V3_(sub(P[2], P[1]))); knee.add(ank); paw.position.copy(V3_(sub(P[3], P[2]))); ank.add(paw); paw.userData.toe = V3_(sub(P[4], P[3]));
-    rig.legs.push({ hip, up, knee, ank, paw, foot:paw, fx, fz, ph:(fx*fz > 0 ? 0 : Math.PI), r0:[E0(), E0(), E0(), E0()] }); });
+    rig.legs.push({ hip, up, knee, ank, paw, foot:paw, fx, fz, nm:['FL', 'FR', 'HL', 'HR'][i], ph:(fx*fz > 0 ? 0 : Math.PI), r0:[E0(), E0(), E0(), E0()] }); });
   rig.tailJ = []; { let tp = body, pv = R.mid; for (const p of R.tail.slice(0, -1)){ const j = new T.Group(); j.position.copy(V3_(sub(p, pv))); tp.add(j); rig.tailJ.push({ j, x0:0, r0:E0() }); tp = j; pv = p; } }
   rig.tail = rig.tailJ[0].j;
   rig.dkW = R.wings.map((w, i)=>{ const s = i ? 1 : -1, g = [], d0 = []; let pp = chest, pv = R.mid;
     for (let q=0;q<3;q++){ const x = new T.Group(); x.position.copy(V3_(sub(w[q], pv))); pp.add(x); g.push(x); pp = x; pv = w[q]; d0.push(sub(w[q+1], w[q])); }
-    const F = o.wingDirs || DRK_KIT.wd, aim = D=>mobkDragonAim(d0, D, s);
-    return { g, s, d0, qf:aim(F.fold), qs:aim(F.spread) }; });
+    const F = o.wingDirs || (R.biped ? DRK_KIT.wdW : DRK_KIT.wd), aim = D=>mobkDragonAim(d0, D, s);
+    return { g, s, d0, qf:aim(F.fold), qs:aim(F.spread), qd:aim(F.dead) }; });
   if (o.aura){ const sp = new T.Sprite(M3D.glowMat(m3dRgb(o.aura), 0.25)); sp.scale.setScalar(1.3); sp.position.y = 0.3; root.add(sp); }
   if (o.breath){ const sp = new T.Sprite(M3D.glowMat(m3dRgb(o.breath), 0.6)); sp.scale.setScalar(0.05*k); sp.position.copy(mouth); head.add(sp); rig.breath = sp; }
   if (Array.isArray(R.eyes) && R.eyes.length===2){ /* (lit eyes, as the old dragon's: small glowing beads where the kit's own are, in its eye colour) */
@@ -411,13 +411,15 @@ function m3dDragonKit(o){
   const hostOf = nm=>{ if (nm==='body') return body; if (nm==='chest') return chest; if (nm==='neck') return J[0]; if (nm==='head') return head; if (nm==='jaw') return jaw;
     let m = /^neck(\d+)$/.exec(nm); if (m) return J[+m[1]]; m = /^tail(\d+)$/.exec(nm); if (m) return (rig.tailJ[+m[1]] || rig.tailJ[rig.tailJ.length - 1]).j;
     m = /^w([abc])\.([LR])$/.exec(nm); if (m) return rig.dkW[m[2]==='L' ? 0 : 1].g['abc'.indexOf(m[1])];
-    m = /^(FL|FR|HL|HR)\.(\w+)$/.exec(nm); if (m) return rig.legs[LN.indexOf(m[1])][legB[m[2]]]; return chest; };
+    m = /^(FL|FR|HL|HR)\.(\w+)$/.exec(nm); if (m){ const L = rig.legs.find(q=>q.nm===m[1]); return L ? L[legB[m[2]]] : chest; } return chest; };
   const bones = S.bones.map(nm=>{ const b = new T.Bone(); hostOf(nm).add(b); return b; }); root.updateMatrixWorld(true);
   const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = DRK_KIT.rough; if (mt.normalScale) mt.normalScale.set(0.85, 0.85); mt.userData.dkBack = 1; m3dRimify(mt);   /* (a dragon's scales, glossy; its inside, where the jaw opens or a cut shows, dark) */
   const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
   msh.bind(new T.Skeleton(bones)); rig.skf = msh;
-  J.forEach((g, i)=>g.rotation.x = restE[i].x); head.rotation.x = DRK_KIT.head;   /* (its neck's rest bend after the bind: bound as modelled, the hide then follows the bend) */
-  const a0 = om.anim, anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); mobkDragonWings(r, t, mv, wind, strike, e); };
+  J.forEach((g, i)=>g.rotation.x = restE[i].x); head.rotation.x = DRK_KIT.head;
+  if (o.kitTailStraight && Array.isArray(R.tail)){ const TP = [R.mid].concat(R.tail), ph = TP.slice(1).map((p, i)=>Math.atan2(-(p[0] - TP[i][0]), -(p[2] - TP[i][2]))); rig.tailJ.forEach((x, i)=>{ x.r0.y = -((ph[i + 1] || 0) - (i ? ph[i] || 0 : 0))*o.kitTailStraight; x.j.rotation.y = x.r0.y; }); }   /* (RS-969: a tail the mesh curls to one side laid out straight behind, after the bind - the wyvern's) */   /* (its neck's rest bend after the bind: bound as modelled, the hide then follows the bend) */
+  rig.biped = !!R.biped;
+  const a0 = om.anim, anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); if (r.biped && r.tailJ[0]) r.tailJ[0].j.rotation.x += -r.body.rotation.x*1.4 + 0.18*wind; mobkDragonWings(r, t, mv, wind, strike, e); };   /* (RS-969: a wyvern's long tail held level as it rears back, not swung into the ground) */
   M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height and foot: scaled and hit as before) */
   return root;
 }
@@ -491,6 +493,8 @@ function m3dCrocKit(o){
 DRK_KIT.dead = { fore:[0.5, 0.6, -1.4, 0.9, 0], hind:[-0.5, 0.6, 1.4, -0.9, 0], neck:[0.7, 0.35, 0.2, 0.1, 0.05], neckY:0.08, head:-1.25, tail:[0.35, 0.1, 0, 0, 0, 0, -0.15, -0.2], tailY:-0.1, pitch:0 };   /* (RS-966: the dead pose's angles - legs [up pitch, up splay out, knee, ankle, knee splay], fore and hind; the neck's links and the head by pitch (+ forward and down), neckY/tailY the curve to one side) */
 DRK_KIT.lairRear = [0.25, 0.15, 0.05, 0, 0, -0.05, -0.15];   /* (RS-966: the lair's dragon rearing: its neck's links and head by pitch (+ forward and down), then the body's pitch) */
 DRK_KIT.wd = { dead:[[1, 0, -0.1], [0.5, -0.6, -0.6], [0.4, -0.1, -1]], fold:[[0.6, 0.8, 0.05], [0.5, 0.6, -0.8], [0.3, 0, -1]], spread:[[0.9, 0.45, 0.05], [1, 0.2, 0], [0.9, -0.05, -0.5]] };
+DRK_KIT.deadW = { pitch:0.12, neck:[0.25, 0.2, 0.12, 0.06, 0.03], neckY:0.06, head:-0.3, hind:[-0.25, 0.7, 0.8, -0.5], tail:[0.15, 0.05, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0], tailY:0.03 };   /* (RS-969: the wyvern's dead pose as changes on its own joints - body pitched forward onto its chest, the neck lowered forward along the ground, the head lifted level, the hind legs folded under, the tail laid down and curved a little) */
+DRK_KIT.wdW = { dead:[[0.6, 0.3, -0.75], [0.3, 0.6, 0.75], [0.3, -0.45, -0.85]], fold:[[0.5, 0.5, -0.7], [0.25, 0.75, 0.6], [0.25, -0.35, -0.9]], spread:[[0.8, 0.6, 0.05], [1, 0.35, 0], [0.9, 0.15, -0.4]] };   /* (RS-969: the wyvern's wing-arms, folded at rest, spread on the wind-up and in flight, flat out dead) */
 /* (RS-965) the dragon kit's wings: each bone turned to aim along a direction set per pose in the chest's frame (DRK_KIT.wd, the right
    wing's; the left mirrored) - folded up and back along its back at rest (a little sway as it walks), spread out wide through the
    wind-up, the strike, the breath's rear and blast and in flight (e.lift), beating then; dead >= 0 turns the folded wings in over its back about the body's
@@ -506,7 +510,7 @@ function mobkDragonWings(r, t, mv, wind, strike, e, dead){
   const fly = !D && !!(e && e.lift), k = D ? 0 : fly ? 1 : Math.min(1, Math.max(wind || 0, strike || 0, rear, blast)*1.6);
   const flap = D ? 0 : fly ? 0.55*Math.sin(t*6) : 0.12*blast*Math.sin(t*9) + 0.2*(strike || 0) - 0.12*(wind || 0), sway = D ? 0 : (1 - k)*(mv ? 0.05*Math.sin(t*2.2) : 0.02*Math.sin(t*1.3));
   for (const W of r.dkW){ for (let i=0;i<3;i++){ const o = W.g[i]; o.quaternion.fromArray(W.qf[i]); if (k > 0) o.quaternion.slerp(qa.fromArray(W.qs[i]), k); }
-    if (D){ const kd = Math.min(1, dead), qd = mobkDragonAim(W.d0, DRK_KIT.wd.dead, W.s); for (let i=0;i<3;i++) W.g[i].quaternion.slerp(qa.fromArray(qd[i]), kd); W.g[0].scale.x = 1; continue; }   /* (RS-966: dead, each wing collapses flat on the ground beside the body, the membrane down) */
+    if (D){ const kd = Math.min(1, dead), qd = W.qd || mobkDragonAim(W.d0, DRK_KIT.wd.dead, W.s); for (let i=0;i<3;i++) W.g[i].quaternion.slerp(qa.fromArray(qd[i]), kd); W.g[0].scale.x = 1; continue; }   /* (RS-966: dead, each wing collapses flat on the ground beside the body, the membrane down) */
     const fl = flap; W.g[0].scale.x = 1;
     if (fl || sway){ q.setFromAxisAngle(ax, W.s*(fl + sway)); W.g[0].quaternion.premultiply(q); } }
 }
@@ -732,6 +736,78 @@ function mobkFrogDead(e){
   for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
   low -= hy; if (isFinite(low) && Math.abs(low) > 0.001){ e.root.position.y -= low; Rd.lift = (Rd.lift || 0) - low; e.holder.updateMatrixWorld(true); }
 }
+/* (RS-969) a shark kit: one hide (tools/mob3d/fishrig.py) on a chain of spine bones from the snout to the tail stock and a lower jaw,
+   laid over the old shark at its length and height; it swims in a wave running down the chain (the tail's swing the widest), the old
+   bob, lunge and pitch moving the whole, the jaw gaping on the wind-up and the bite; dead, it lies on a flank, the body curved and
+   the jaw slack */
+const FSK_KIT = { len:1.0, rough:0.3, wave:[0.03, 0.05, 0.08, 0.11, 0.15, 0.2], lag:0.7, jaw:0.5, dead:{ roll:1.45, bend:0.09, jaw:0.3 } };
+function m3dFishKit(o){
+  const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
+  if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
+  const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S || !R.fish || !Array.isArray(R.spine) || R.spine.length < 3 || !R.hinge) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk;
+  const old = m3dFish(o2), om = M3D.meta.get(old); if (!om || !om.rig) return null;
+  const geo = mobkBeastGeo(n, o.mobFur ? { mobFur:o.mobFur, mobBelly:o.mobBelly } : {}); if (!geo) return null;
+  const ob = new T.Box3(); old.updateMatrixWorld(true); old.traverse(q=>{ if (q.isMesh && !q.isSprite) ob.expandByObject(q, true); });
+  const oLen = ob.max.z - ob.min.z, k = (o.kitLen || FSK_KIT.len)*oLen/Math.max(0.05, R.L), zc = (ob.max.z + ob.min.z)/2, y0 = (ob.max.y + ob.min.y)/2 - 0.5*k;
+  const V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mats = {}, root = new T.Group(), rig = { fish:true, mobkFish:n, kitK:k, sp:[], zc };
+  const body = new T.Group(); body.position.set(0, y0 + 0.5*k, zc); root.add(body); rig.body = body; rig.y0 = body.position.y;
+  let par = body, prev = [0, 0.5, 0];
+  R.spine.forEach(p=>{ const g = new T.Group(); g.position.copy(V3_(sub(p, prev))); par.add(g); rig.sp.push(g); par = g; prev = p; });   /* (each bone the child of the one in front of it: a turn carries the rest of the body behind) */
+  const jaw = new T.Group(); jaw.position.copy(V3_(sub(R.hinge, R.spine[0]))); rig.sp[0].add(jaw); rig.jaw = jaw;
+  rig.front = rig.sp[0]; rig.tail = rig.sp[rig.sp.length - 1];
+  root.updateMatrixWorld(true);
+  const host = rig.sp.concat([jaw]), bones = host.map(h=>{ const b = new T.Bone(); h.add(b); return b; }); root.updateMatrixWorld(true);
+  const mt = m3dMat(mats, '#ffffff', 'skin', true); mt.side = T.DoubleSide; mt.roughness = o.kitRough || FSK_KIT.rough; mt.userData.dkBack = 1; m3dRimify(mt);   /* (wet and smooth; the inside of the mouth drawn dark) */
+  const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.position.set(0, y0, zc); msh.castShadow = msh.receiveShadow = true; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
+  msh.bind(new T.Skeleton(bones)); rig.skf = msh;
+  const W = FSK_KIT.wave, nS = rig.sp.length;
+  const anim = (r, t, mv, wind, strike, hurt, e)=>{ const sw = t*(4 + mv*3);
+    r.body.position.y = r.y0 + Math.sin(t*1.3)*0.025 + wind*0.02; r.body.position.z = r.zc + strike*0.16 - wind*0.05; r.body.rotation.set(-hurt*0.3 - wind*0.15 + strike*0.1, 0, 0);
+    r.sp[0].rotation.y = Math.sin(sw + 1.2)*0.05*(1 - strike);
+    for (let i=1;i<nS;i++) r.sp[i].rotation.y = Math.sin(sw - i*FSK_KIT.lag)*W[Math.min(W.length - 1, i - 1)]*(1 + mv*0.3)*(1 - 0.5*strike);
+    r.jaw.rotation.x = FSK_KIT.jaw*Math.min(1, Math.max(wind*0.4, strike) + Math.max(0, Math.sin(t*0.5) - 0.92)*2); };
+  anim(rig, 0, 0, 0, 0, 0, null);
+  M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height: scaled and hit as before) */
+  return root;
+}
+/* (RS-969) a wyvern kit lying dead: the beast chain wants four legs, so it falls as a tumbling body and the dragon's own dead pose
+   (mobkBeastRest's dragon branch: belly down, the hind legs splayed back, the neck stretched along the ground, the tail laid out; the
+   wings flat to its sides) is eased in over it, turned only about the upright, and set on the floor by its skin */
+function mobkWyvernDead(e){
+  const r = e.rig, Rd = e.rd, T = THREE, S = mobkWyvernDead, v = S.v || (S.v = new T.Vector3()); if (!Rd || !r.body) return;
+  const k0 = Math.min(1, (Rd.t || 0)/0.7), k = k0*k0*(3 - 2*k0), D = DRK_KIT.deadW, E = (x, y, z)=>new T.Quaternion().setFromEuler(new T.Euler(x, y, z));
+  if (!Rd.wq){ const neck = r.neckJ || [r.neck], at = (o, d)=>o.quaternion.clone().multiply(d); Rd.wq = { body:E(D.pitch, 0, 0), chest:r.chest ? r.chest.quaternion.clone() : null,   /* (each joint's turn at death with the dead pose's change on it: the wyvern's own rest is upright, not the four-legged dragon's) */
+    neck:neck.map((o, i)=>o ? at(o, E(D.neck[i] || 0, D.neckY, 0)) : null), head:r.head ? at(r.head, E(D.head, 0, 0)) : null, tail:(r.tailJ || []).map((x, i)=>at(x.j, E(D.tail[i] || 0, D.tailY, 0))),
+    legs:r.legs.map(L=>{ const sx = Math.sign(L.hip.position.x) || L.fx || 1; return { up:at(L.up, E(D.hind[0], 0, sx*D.hind[1])), knee:at(L.knee, E(D.hind[2], 0, 0)), ank:at(L.ank, E(D.hind[3], 0, 0)) }; }) }; }
+  const Q = Rd.wq;
+  { const q = e.root.quaternion, f = (S.f || (S.f = new T.Vector3())).set(0, 0, 1).applyQuaternion(q), yaw = Math.atan2(f.x, f.z), tq = (S.q || (S.q = new T.Quaternion())).setFromEuler((S.eu || (S.eu = new T.Euler())).set(0, yaw, 0, 'YXZ')); q.slerp(tq, k); }
+  r.body.quaternion.slerp(Q.body, k); if (r.chest && Q.chest) r.chest.quaternion.slerp(Q.chest, k);
+  r.legs.forEach((L, i)=>{ L.up.quaternion.slerp(Q.legs[i].up, k); L.knee.quaternion.slerp(Q.legs[i].knee, k); L.ank.quaternion.slerp(Q.legs[i].ank, k); });
+  (r.neckJ || [r.neck]).forEach((o, i)=>{ if (o && Q.neck[i]) o.quaternion.slerp(Q.neck[i], k); }); if (r.head && Q.head) r.head.quaternion.slerp(Q.head, k); (r.tailJ || []).forEach((x, i)=>x.j.quaternion.slerp(Q.tail[i], k));
+  if (r.jaw) r.jaw.rotation.x = 0.015;
+  if (r.dkW){ r.dkSide = 1; mobkDragonWings(r, 0, 0, 0, 0, null, k); }
+  const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
+  const P = m.geometry.attributes.position, st = 11, hy = e.holder.matrixWorld.elements[13], U = m.userData; let low = Infinity; U.lowN = (U.lowN || 0) + 1;
+  if (!U.lowIx || U.lowN % 20===1){ const ys = []; for (let i=0;i<P.count;i++){ m.getVertexPosition(i, v); ys.push([v.applyMatrix4(m.matrixWorld).y, i]); } ys.sort((a, b)=>a[0] - b[0]); U.lowIx = ys.slice(0, 48).map(q=>q[1]); }
+  for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  low -= hy; if (isFinite(low) && Math.abs(low) > 0.001){ e.root.position.y -= low; Rd.lift = (Rd.lift || 0) - low; e.holder.updateMatrixWorld(true); }
+}
+function mobkFishDead(e){
+  const r = e.rig, Rd = e.rd, T = THREE, D = FSK_KIT.dead, S = mobkFishDead, v = S.v || (S.v = new T.Vector3()); if (!Rd) return;
+  const k0 = Math.min(1, (Rd.t || 0)/0.7), k = k0*k0*(3 - 2*k0); if (!Rd.fs) Rd.fs = Math.random() < 0.5 ? -1 : 1; const s = Rd.fs;
+  { /* (on one flank, turned only about the upright, eased in) */ const q = e.root.quaternion, f = (S.f || (S.f = new T.Vector3())).set(0, 0, 1).applyQuaternion(q), yaw = Math.atan2(f.x, f.z), tq = (S.q || (S.q = new T.Quaternion())).setFromEuler((S.eu || (S.eu = new T.Euler())).set(0, yaw, s*D.roll, 'YXZ')); q.slerp(tq, k); }
+  r.body.rotation.set(0, 0, 0); r.body.position.y = r.y0; r.body.position.z = r.zc; r.jaw.rotation.x = D.jaw*k;
+  r.sp.forEach((g, i)=>{ g.rotation.set(0, i ? s*D.bend*k*(0.6 + 0.4*i/r.sp.length) : 0, 0); });   /* (the body curved a little, its tail toward the sky side) */
+  const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
+  const P = m.geometry.attributes.position, st = 11, hy = e.holder.matrixWorld.elements[13], U = m.userData; let low = Infinity; U.lowN = (U.lowN || 0) + 1;
+  if (!U.lowIx || U.lowN % 20===1){ const ys = []; for (let i=0;i<P.count;i++){ m.getVertexPosition(i, v); ys.push([v.applyMatrix4(m.matrixWorld).y, i]); } ys.sort((a, b)=>a[0] - b[0]); U.lowIx = ys.slice(0, 48).map(q=>q[1]); }
+  for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  low -= hy; if (isFinite(low) && Math.abs(low) > 0.001){ e.root.position.y -= low; Rd.lift = (Rd.lift || 0) - low; e.holder.updateMatrixWorld(true); }
+}
 '''
 
 
@@ -856,6 +932,11 @@ if 'm3dFrogKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-968): a
     rep("  if (e.rig && e.rig.mobkBird && typeof mobkBirdDead==='function') mobkBirdDead(e);", "  if (e.rig && e.rig.mobkBird && typeof mobkBirdDead==='function') mobkBirdDead(e);\n  if (e.rig && e.rig.mobkFrog && typeof mobkFrogDead==='function') mobkFrogDead(e);   /* (RS-968: a kit frog's own dead pose, on the floor by its skin) */")
 if 'm3dCrocKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-968): a crocodile portrait with a kit is built by m3dCrocKit
     rep("function m3dFrog(o){\n", "function m3dFrog(o){\n  if (o.mobk && o.croc && typeof m3dCrocKit==='function'){ const K = m3dCrocKit(o); if (K) return K; }   /* (RS-968: an image-to-3D crocodile; its old figure until the kit loads) */\n")
+
+if 'r.mobkDragon && r.biped && r.body) return' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-969): a two-legged dragon kit (the wyvern) dies as a tumbling body and lies in the dragon's own dead pose (mobkWyvernDead): the beast chain wants four legs
+    rep("  if (r.legs && r.legs.length >= 4 && r.body && !r.arms && r.legs.every(L=>L && L.hip)) return 'quad';",
+        "  if (r.mobkDragon && r.biped && r.body) return 'body';   /* (RS-969: the wyvern kit: tumbled, then laid in the dragon's dead pose by mobkWyvernDead) */\n  if (r.legs && r.legs.length >= 4 && r.body && !r.arms && r.legs.every(L=>L && L.hip)) return 'quad';")
+    rep("  if (e.rig && e.rig.mobkFish && typeof mobkFishDead==='function') mobkFishDead(e);", "  if (e.rig && e.rig.mobkFish && typeof mobkFishDead==='function') mobkFishDead(e);\n  if (e.rig && e.rig.mobkDragon && e.rig.biped && typeof mobkWyvernDead==='function') mobkWyvernDead(e);   /* (RS-969: a wyvern kit's own dead pose, on the floor by its skin) */")
 
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
 FACE_PX, FACE_KB = 256, 25

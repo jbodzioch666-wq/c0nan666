@@ -64,7 +64,10 @@ WYVERN = ('{desc}, the whole creature standing on its two hind legs with its bod
 OCTO = ('{desc}, the whole animal lying flat on the ground seen from directly above, its eight arms spread out evenly in a star all round its body, each arm long, gently curving and clearly apart from the others, '
         'no arm touching, crossing or curling over another, the arm tips in frame, the mantle in the middle, both eyes visible, {view}, photorealistic wildlife photograph of a real octopus, real wet skin, '
         'the suckers visible along the arms, neutral studio lighting, even soft light, plain white background, no shadow, no ground, no water, nothing else in the picture')   # (RS-968: the giant octopus, a chain per arm)
-RECIPES = {'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO}
+FISH = ('{desc}, the whole fish swimming level in open water, the body straight and level from the snout tip to the tail fin, every fin spread and clearly apart from the body, the pectoral fins held out to the sides, '
+        'the mouth closed, {view}, the whole fish from the snout tip to the tail fin tip in frame and centred, photorealistic wildlife photograph, real skin, neutral studio lighting, even soft light, '
+        'plain white background, no water, no bubbles, no shadow, nothing else in the picture')   # (RS-969: sharks, rigged by fishrig.py on a short spine chain)
+RECIPES = {'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH}
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'top': 'seen from high above at a steep angle looking down on its back, the camera above the middle of the snake', 'hq': 'seen from a high three-quarter angle above and to one side, looking down on its back and one flank',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
@@ -118,7 +121,7 @@ def main(a):
         run([sys.executable, os.path.join(HERE, 'pack.py')] + rest); return
     name = rest[0]; M = mobs()[name]
     if step == 'gen':
-        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider', 'octopus'); view = opt(rest, '--view', M.get('view', 'q'))
+        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider', 'octopus', 'fish'); view = opt(rest, '--view', M.get('view', 'q'))
         prompt = (RECIPES[M['recipe']] if M.get('recipe') in RECIPES else BIRD if M.get('body') == 'bird' else SPIDER if M.get('body') == 'spider' else SERPENT_LINE if M.get('recipe') == 'line' else SERPENT if M.get('body') == 'serpent' else DRAGON2 if M.get('recipe') == 'dragon2' else DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
         cmd = [sys.executable, os.path.join(GEN, 'gen.py'), prompt, '--n', opt(rest, '--n', '4'), '--name', 'mob_' + name + ('_' + view if beast else ''), '--h', str(M.get('h', 1024)), '--w', str(M.get('w', 1024))]
         if opt(rest, '--seed'): cmd += ['--seed', opt(rest, '--seed')]
@@ -138,7 +141,7 @@ def main(a):
         shutil.copy(max(new, key=os.path.getmtime), dst); print('->', dst)
     elif step == 'rig':
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
-        script = 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
+        script = 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)
         with open(os.path.join(HERE, 'out', name + '_blender.txt'), 'w') as f:
             subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(HERE, script), '--', name], stdout=f, stderr=subprocess.STDOUT)

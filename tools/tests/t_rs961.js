@@ -4,7 +4,7 @@
 // attack poses, the portrait's own weapon in hand, the old figure's height (the head, or for the golems, whose heads sit low, the top);
 // kin by mobTint/mobSkin/mobDye. The winged kits fold their own wings (bones 17 to 20, m3dPoseMkWings) at rest and spread them to strike or
 // fly, and draw no generic wings or tail of their own; the imp, succubus and mephit carry their own tails (bone 16). The warlock's familiars
-// and the treasure imp use these kits; the aberrant thrall, the vine horror and the umber hulk stay on the old model
+// and the treasure imp use these kits (the aberrant thrall, the vine horror and the umber hulk, left old here, have their own since RS-969)
 const FAM = { stonegolem:['animated statue', 'mine golem', 'the buried titan'], irongolem:['iron golem'], icegolem:['ice golem', 'ice golem elder', 'the frozen titan'],
   sandgolem:['sand golem', 'the sandstorm titan'], ushabti:['ushabti', 'tomb colossus'], sahuagin:['sahuagin raider', 'deep one hybrid', 'deep one elder', 'merrow', 'merfolk raider'],
   hag:['sea hag', 'bog hag'], dryad:['dryad', 'ancient dryad queen'], mephit:['dust mephit', 'ice mephit'], imp:['imp', 'treasure imp'], succubus:['succubus'], balor:['balor'],
@@ -46,7 +46,7 @@ module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOB
       out.mean = {}; for (const k of ['animated statue', 'mine golem', 'ushabti', 'tomb colossus', 'sea hag', 'bog hag', 'dust mephit', 'ice mephit', 'imp', 'treasure imp', 'sahuagin raider', 'merfolk raider', 'ice golem', 'the frozen titan', 'knight', "castellan's blade", "king's champion"]){ if (!out[k]){ const e = m3dInstance({}, MONSTER_PORTRAITS[k]); let mm = null; e.holder.traverse(q=>{ if (q.isSkinnedMesh && !mm) mm = q; }); out[k] = { geo:mm.geometry }; } out.mean[k] = mean(k); } }
     for (const k in out) if (out[k] && out[k].geo) delete out[k].geo;
     out.fam = {}; for (const k of ['imp', 'vrock', 'succubus', 'balor']){ const nm = COMPANION_KINDS[k].nm, pt = monsterPortraitFor(nm), e = m3dInstance({ nm }, pt); out.fam[k] = { nm, mobk:e.rig.mobk || null, wings:(e.rig.mkWings || []).length }; }
-    out.left = {}; for (const k of ['aberrant thrall', 'vine horror', 'umber hulk']){ const pt = MONSTER_PORTRAITS[k]; out.left[k] = pt ? (pt.o && pt.o.mobk) || null : 'none'; }
+    out.left = {}; for (const k of []){   /* (RS-969 gave the aberrant thrall, the vine horror and the umber hulk kits of their own: t_rs969 checks them) */ const pt = MONSTER_PORTRAITS[k]; out.left[k] = pt ? (pt.o && pt.o.mobk) || null : 'none'; }
     { const hd = k=>{ const e = m3dInstance({ nm:k }, MONSTER_PORTRAITS[k]); m3dPoseHumanoid(e.rig, 1.3, 0, 0, 0, 0, e); e.holder.updateMatrixWorld(true); const hp = new T.Vector3(); e.rig.head.getWorldPosition(hp); return +hp.y.toFixed(3); };
       out.game = {}; for (const k of ['goblin', 'orc', 'imp', 'sahuagin raider', 'iron golem', 'balor', 'the frozen titan']) out.game[k] = hd(k); }
     return out; }, [FAM, WINGED]);

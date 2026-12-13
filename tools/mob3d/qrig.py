@@ -55,6 +55,8 @@ NKB = []; JAWB = None   # (RS-965: the neck chain's bones after the first (neck1
 if DCH:
     NKB = list(range(len(QB), len(QB) + NNECK - 1)); QB += ['neck%d' % i for i in range(1, NNECK)]; JAWB = len(QB); QB += ['jaw']
 NECKS = {2} | set(NKB); HEADS = {3} | ({JAWB} if JAWB is not None else set())
+BIPED = int(RC.get('legs', 4)) == 2   # (RS-969 the wyvern: two hind legs, its wings its forelimbs - FL/FR kept as tiny unweighted bones in the chest at the wing roots, so the bone order and the game's rig stay the four-legged one)
+PEDS = ('HL', 'HR') if BIPED else LEGS
 XM = XM0 = None   # (the wings' points, kept out of the legs', spine's and tail's search)
 
 
@@ -117,7 +119,8 @@ def wing_bones_q(P, W, side, H, cx):
     for s_ in (-1, 1):
         ix = np.nonzero(W & (side == s_))[0]
         if len(ix) < 30: return None
-        lo = ix[P[ix, 2] <= np.percentile(P[ix, 2], 4)]; r = P[lo].mean(0); r[0] = cx + s_ * float(RC.get('wingRootW', .06)) * H; r[2] -= float(RC.get('wingRootZ', .03)) * H   # (out from the spine either side: the two wings' roots met over the back, and the smoothing mixed them)
+        lo = ix[P[ix, 2] <= np.percentile(P[ix, 2], 4)] if not RC.get('wingRootNear') else ix[np.abs(P[ix, 0] - cx) <= np.percentile(np.abs(P[ix, 0] - cx), float(RC['wingRootNear']))]; r = P[lo].mean(0);   # (RS-969 wingRootNear: the root where the sheet comes nearest the spine - a wyvern's trailing edge reaches down its flank, and its lowest points lay behind the hips)
+        r[0] = cx + s_ * float(RC.get('wingRootW', .06)) * H; r[2] -= float(RC.get('wingRootZ', .03)) * H   # (out from the spine either side: the two wings' roots met over the back, and the smoothing mixed them)
         tip = P[ix[np.argmax(np.linalg.norm(P[ix] - r, axis=1))]]; d = np.linalg.norm(P[ix] - r, axis=1) / max(1e-6, np.linalg.norm(tip - r))
         mid = ix[(d > .3) & (d < .7)]; e = P[mid[np.argmax(P[mid, 2])]] if len(mid) else (r + tip) / 2
         out[s_] = [r, e.copy(), tip.copy()]
@@ -234,6 +237,7 @@ def find_legs_v(P, T):
     thickens into the body (its slab holds legJoin times its usual count) or meets another"""
     zmin, zmax = P[:, 2].min(), P[:, 2].max(); H = zmax - zmin
     low = P[P[:, 2] < zmin + float(RC.get('pawZ', .07)) * H][:, :2]
+    if BIPED: return find_legs_2(P, low, zmin, H)
     ys = np.sort(low[:, 1]); g = np.argmax(np.diff(ys[len(ys) // 8: -len(ys) // 8 or None])) + len(ys) // 8; ycut = (ys[g] + ys[g + 1]) / 2
     C = []
     for half in (low[low[:, 1] <= ycut], low[low[:, 1] > ycut]):
@@ -277,6 +281,44 @@ def find_legs_v(P, T):
                 why[k] = (why.get(k) or '') + ', taken up as ' + o
     for k in paths: log('leg', k, 'from', round((paths[k][0][0] - zmin) / H, 3), 'to', round((paths[k][-1][0] - zmin) / H, 3), 'H', why.get(k))
     return paths, H, zmin
+
+
+def find_legs_2(P, low, zmin, H):
+    """RS-969 two legs (a wyvern): the paws' two blobs either side of the middle, each traced up in thin slabs as find_legs_v's are,
+    until the leg thickens into the body (legJoin) or meets the other; no belly test (there is no leg in front to look toward)"""
+    xc = float(np.median(low[:, 0])); C = np.array([low[low[:, 0] <= xc].mean(0), low[low[:, 0] > xc].mean(0)])
+    for _ in range(20):
+        lab = np.argmin(((low[:, None, :] - C[None]) ** 2).sum(2), 1); C = np.array([low[lab == k].mean(0) if (lab == k).any() else C[k] for k in range(2)])
+    if C[0, 0] > C[1, 0]: C = C[::-1]
+    log('legs (two): paws', np.round(C, 3).tolist())
+    cur = {'HL': C[0].copy(), 'HR': C[1].copy()}; paths = {k: [] for k in cur}; alive = {k: True for k in cur}; cnt = {k: [] for k in cur}; why = {}
+    dz = .01 * H; R = float(RC.get('legR2', .1)) * H; z = zmin
+    while z < zmin + float(RC.get('legTop', .6)) * H and any(alive.values()):
+        sl = P[(P[:, 2] >= z) & (P[:, 2] < z + 2 * dz)][:, :2]
+        if len(sl):
+            allk = list(cur); D = np.stack([np.hypot(sl[:, 0] - cur[k][0], sl[:, 1] - cur[k][1]) for k in allk], 1); nn = np.argmin(D, 1)
+            for k in [k for k in cur if alive[k]]:
+                i = allk.index(k); m = (nn == i) & (D[:, i] < R)
+                if m.sum() < 3 and z < zmin + .3 * H: m = (nn == i) & (D[:, i] < 2 * R)
+                if m.sum() < 3 and not paths[k] and z < zmin + .1 * H: continue
+                if m.sum() < 3: alive[k] = False; why[k] = 'few'; continue
+                n = int(m.sum()); med = np.median(cnt[k]) if len(cnt[k]) >= 4 else None; c = sl[m].mean(0)
+                if med is not None and z > zmin + .2 * H and n > float(RC.get('legJoin', 3)) * med: alive[k] = False; why[k] = 'thick'; continue
+                o = 'HR' if k == 'HL' else 'HL'
+                if np.hypot(*(c - cur[o])) < float(RC.get('legMeet', .08)) * H: alive[k] = False; why[k] = 'meets'; continue
+                cur[k] = c; cnt[k].append(n); paths[k].append((z + dz, _Q(float(c[0]), float(c[1]), n)))
+        z += dz
+    for k in paths: log('leg', k, 'from', round((paths[k][0][0] - zmin) / H, 3), 'to', round((paths[k][-1][0] - zmin) / H, 3), 'H', why.get(k))
+    return paths, H, zmin
+
+
+def fore_stubs(J, WB, H):
+    """RS-969 a wyvern's FL/FR: no legs, only short bones hanging down inside the chest from each wing's root (find_spine reads the
+    shoulders from them); weigh_q gives their weights to the chest"""
+    for k, s_ in (('FL', -1), ('FR', 1)):
+        r = np.array(WB[s_][0], float) if WB else J['HL.sh'] * 0 + np.array([J['cx'], J['HL.sh'][1] - .25 * H, J['HL.sh'][2] + .1 * H])
+        r = r.copy(); r[0] = J['cx'] + s_ * .04 * H; r[2] -= float(RC.get('stubDown', .06)) * H
+        for i, nm in enumerate(('sh', 'el', 'wr', 'ft', 'to')): J[k + '.' + nm] = r + np.array([0, -.004 * H * (i == 4), -.012 * H * i])
 
 
 def leg_joints(P, k, path, H, zmin, J):
@@ -451,6 +493,12 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
     zero = 0
     for i in range(n):
         if not Wd[i]: zero += 1; Wd[i] = {sg[int(np.argmin(DS[i]))][0]: 1.0}
+    if BIPED:   # (RS-969: the fore stubs carry nothing; what heat gave them is the chest's)
+        for i in range(n):
+            if any(4 <= b < 12 for b in Wd[i]):
+                d = {}
+                for b, f in Wd[i].items(): tb = 1 if 4 <= b < 12 else b; d[tb] = d.get(tb, 0) + f
+                Wd[i] = d
     # bone heat bleeds between touching parts: a leg's weights on the belly far from that leg, the tail's on the thighs, a leg's on the tail
     legd = {li: np.min(np.stack([DS[:, 4 + 4 * li + b] for b in range(4)], 1), 1) for li in range(4)}
     taild = np.min(DS[:, [COL[b] for b in sorted(TAILB) if b in COL]], 1) if TA else np.full(n, 1e9)
@@ -1054,10 +1102,13 @@ def main_q():
     Pb = Pc[~XM] if XM is not None else Pc
     paths, H, zmin = find_legs(Pc, T) if RC.get('legLoops') else find_legs_v(Pb, T)
     J = {'cx': float(np.median(Pb[Pb[:, 2] > zmin + .4 * H, 0]))}
-    if QWING or RC.get('cxLegs'): J['cx'] = float(np.mean([paths[k][min(len(paths[k]) - 1, 3)][1].cx for k in LEGS])); log('cx from the paws', round(J['cx'], 4))   # (RS-964: a mane and a wing guessed shorter on the far side skew the median)
-    for k in LEGS: leg_joints(Pb, k, paths[k], H, zmin, J)
+    if QWING or RC.get('cxLegs'): J['cx'] = float(np.mean([paths[k][min(len(paths[k]) - 1, 3)][1].cx for k in PEDS])); log('cx from the paws', round(J['cx'], 4))   # (RS-964: a mane and a wing guessed shorter on the far side skew the median)
+    for k in PEDS: leg_joints(Pb, k, paths[k], H, zmin, J)
+    if BIPED:   # (RS-969: the wings first, their roots are the shoulders)
+        if XM is not None: WB = wing_bones_q(Pc, XM, np.sign(Pc[:, 0] - J['cx']), H, J['cx'])
+        fore_stubs(J, WB, H)
     find_spine(Pb, J, H, zmin)
-    if XM is not None: WB = wing_bones_q(Pc, XM, np.sign(Pc[:, 0] - J['cx']), H, J['cx'])
+    if XM is not None and not BIPED: WB = wing_bones_q(Pc, XM, np.sign(Pc[:, 0] - J['cx']), H, J['cx'])
     global XM0; XM0 = XM
     if XM is not None and float(RC.get('wingArm', 0)): XM = wing_arm_grow(Pc, NB, XM, J['cx'], H)   # (RS-966: the arm weighed with its wing; its paint class stays the sheet's, XM0)
     if DCH: find_neck_chain(Pc, J, H, NB)
@@ -1126,7 +1177,8 @@ def main_q():
     if J.get('WB'): rig['wings'] = [[G(p) for p in J['WB'][s_]] for s_ in (-1, 1)]   # (RS-964: [left, right], each root, wrist, tip; RS-965 the dragon's root, elbow, wrist, tip)
     if DCH: rig['dragon'] = 1; rig['neckJ'] = [G(p) for p in J['NK']]; rig['jaw'] = [G(J['hinge']), G(J['chin'])]   # (RS-965: the neck chain's joints from the root, the jaw's hinge and chin)
     if J.get('WB') and RC.get('wingFold'): rig['wingFold'] = RC['wingFold']   # (the rest fold, mobkBeastWings' F)
-    if XM is not None: rig['Hb'] = round(max(p[1] for p, o in zip(Pp, used) if not XM[o]) - lo[1], 4)   # (RS-964: the height without the wings - what the kit is sized by, as the old figures' heights leave theirs out)
+    if BIPED: rig['biped'] = 1   # (RS-969: legs 0 and 1 are stubs in the chest; the game hangs only the hind legs)
+    if XM is not None: rig['Hb'] = round(max(p[1] for p, o in zip(Pp, used) if o >= len(XM) or not XM[o]) - lo[1], 4)   # (RS-964: the height without the wings - what the kit is sized by, as the old figures' heights leave theirs out)
     if SK is not None: rig['skull'] = G(SK)
     if EYES: rig['eyes'] = [G(e) for e in EYES]
     vd = R @ np.array([0, -1.0, 0]); rig['view'] = [round(float(vd[0]), 4), round(float(vd[2]), 4), round(float(-vd[1]), 4)]   # (where the picture's camera stood, as a direction from the beast in the game's frame)

@@ -1312,13 +1312,25 @@
     "body": "dragon",
     "desc": "photorealistic, a real living dragon, realistic reptile scales, a wyvern, a dragon with only two legs and no front legs and no arms, standing on its two strong clawed hind legs with its body leaning forward, its huge leathery bat wings are its only forelimbs, the wings raised high and spread up above its back, a long curved neck, a long tail ending in a barbed stinger, mossy dark green scales with a pale yellow belly, a long horned reptile head with the jaws closed",
     "view": "p",
-    "seed": null,
-    "img": "wyvern.png",
-    "glb": "wyvern.glb",
+    "seed": 357212208089,
+    "img": "wyvern_p357212208089.png",
+    "glb": "wyvern_p357212208089.glb",
     "rig": {
-      "faces": 34000,
+      "faces": 36000,
       "wings": true,
-      "legs": 2
+      "legs": 2,
+      "chain": true,
+      "cutTail": true,
+      "tailScan": true,
+      "wingBlend": 0.4,
+      "tailTop": 0.0,
+      "axisZ": 0.12,
+      "axisZhi": 0.45,
+      "neckStop": 3.2,
+      "wingArm": 0.02,
+      "mouthCut": true,
+      "legTop": 0.38,
+      "wingRootNear": 3
     },
     "over": {},
     "recipe": "wyvern",
@@ -1587,6 +1599,113 @@
     "glb": "octopus.glb",
     "rig": {
       "faces": 36000
+    },
+    "over": {}
+  },
+  "umberhulk": {
+    "kit": "umberhulk",
+    "desc": "photorealistic, real glossy insect chitin texture, an umber hulk, a huge hulking upright insect monster shaped like a massive hunched ape, completely covered in thick overlapping armoured plates of glossy dark brown and black beetle chitin, no skin, no fur, its head is a giant beetle's head, not a human or ape face, no nose, no lips: a smooth domed chitin head with four glossy black compound eyes and two huge curved serrated pincer mandibles like a stag beetle's, each as long as the head, jutting forward and crossing in front of its mouth, very long thick arms ending in huge three-fingered black digging claws, short thick armoured legs with clawed feet",
+    "seed": 116853370172,
+    "img": "umberhulk_116853370172.png",
+    "glb": "umberhulk_116853370172.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 8,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "bodyOwn": 1.0
+    },
+    "over": {}
+  },
+  "thrall": {
+    "kit": "thrall",
+    "desc": "photorealistic, real wet skin texture with veins, an aberrant thrall, a gaunt hunched mutated man, a mind flayer's slave, pale grey-violet clammy skin with dark purple veins, a bald swollen ridged head whose mouth and chin are replaced by six thick fleshy squid tentacles hanging down to the chest, small pale milky eyes, thin bony arms with long clawed fingers, a ragged dark purple loincloth, bare thin legs, bare clawed feet",
+    "seed": 726437750597,
+    "img": "thrall_726437750597.png",
+    "glb": "thrall_726437750597.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.5,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "dropLoose": 0.02
+    },
+    "over": {}
+  },
+  "vinehorror": {
+    "kit": "vinehorror",
+    "desc": "photorealistic, real plant textures, a vine horror, a monstrous man-shaped creature made entirely of thick twisted green and brown vines, woody creepers and thorny brambles woven tightly together, dark green leaves growing from it, a head of tangled knotted vines with two glowing yellow eyes deep inside, broad vine shoulders, long vine arms ending in long thorny clawed tendril fingers, thick vine legs ending in splayed root feet, a few short tendrils hanging from the arms",
+    "seed": 583172451274,
+    "img": "vinehorror_583172451274.png",
+    "glb": "vinehorror_583172451274.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 8,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "headOwn": 0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "crotchH": 0.42
+    },
+    "over": {}
+  },
+  "f_shark": {
+    "kit": "shark",
+    "body": "fish",
+    "recipe": "fish",
+    "view": "pl",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real animal, a great white shark, a big heavy torpedo-shaped body, a pointed conical snout, a tall triangular dorsal fin, two long pointed pectoral fins, a tall crescent tail fin, slate grey back and sides sharply countershaded with a pure white belly, small black eye, five gill slits",
+    "seed": 904945550556,
+    "img": "shark_904945550556.png",
+    "glb": "shark_904945550556.glb",
+    "rig": {
+      "faces": 24000,
+      "jawDepth": 0.16,
+      "headX": 0.45,
+      "bgCut": 0.95,
+      "own": 1,
+      "colourFix": 0
+    },
+    "over": {
+      "mouth": [
+        [
+          0.95,
+          0.375
+        ],
+        [
+          0.855,
+          0.355
+        ]
+      ]
+    }
+  },
+  "s_hneck": {
+    "kit": "hydraneck",
+    "body": "serpent",
+    "recipe": "line",
+    "view": "pl",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living reptile, a long legless wingless sea serpent with a dragon's head, a long thick serpentine neck-like body of the same thickness all the way, a narrow wedge-shaped crocodilian dragon head with two short horns sweeping straight back and a row of short spines down the back of the neck, dark mossy green scales with a pale yellowish plated throat and belly, amber eyes",
+    "seed": 160416539155,
+    "img": "hneck_160416539155.png",
+    "glb": "hneck_160416539155.glb",
+    "rig": {
+      "faces": 20000
     },
     "over": {}
   }

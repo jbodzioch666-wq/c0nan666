@@ -539,6 +539,37 @@ After the first review (still RS-962):
 - Probes: `t_zb11` (as `t_zb10`, kits `croc,frog,toad,hydra,wyvern,octopus`; `ZOLD=1` renders the old figures; the head section adds
   two open-mouthed views), `t_zb11game` (the kits by you on the open land, and the camera turned a quarter).
 
+### Batch 12 (RS-969): the shark, three upright holdouts; `fishrig.py`; the wyvern held back
+
+- **Shark** (`f_shark`, `body: fish`): `fishrig.py` (Blender, built like `frig.py` on qrig's helpers) lays a hide on `nBones` (7)
+  spine bones `sp0..sp6` from the snout (`head` .92 of the length from the tail) to the tail stock (`stock` .14), hat weights blended
+  by `blend`, all behind `tailFin` on the last bone, and a `jaw` cut along `over.mouth` ([[nose z, y], [corner z, y]], fractions of
+  length and height; `headX`, `jawDepth`, `lipBand`, `lipSnap` as `mouthCut`). `autoYaw` and `level` (pitch from section medians)
+  straighten the mesh. Colour: `own` keeps Pixal3D's paint, `ownLevel` fits one `a*x+b` from its region means to the side projection's
+  (the same for every channel, so the countershading stays); `sideProj` projects the picture's figure box (`boxCut`, `bgCut` .95 keeps a
+  white belly) along x with an occlusion ray, the rest filled along the surface; `colourFix` off by default with `sideProj`. `mob.py rig`
+  runs it for `body: fish`. In game `m3dFishKit(o)` (first in `m3dFish` for `o.mobk` without `o.quip`): sized to the old shark's
+  length, a travelling wave down the chain over the old bob and lunge (`FSK_KIT.wave`, `lag`), the jaw gaping on the wind-up and bite;
+  `mobkFishDead` rolls it onto a seeded flank with a slight curve and a slack jaw, settled by its skin. Reef, hunter and giant shark
+  (the last two dyed by `mobFur`/`mobBelly`). The sea fight's Giant Shark is its own model (`seaSharkBuild`) and is not this kit.
+  The quipper swarm is a school of piranha-like fish (`m3dSwarm` of `quip` fish), not sharks: left old.
+- **Uprights** (`umberhulk`, `thrall`, `vinehorror`) on `rig.py`. New options: `crotchH` (the crotch at this fraction of the
+  height when the leg trace finds it too low - the vine horror's vines bridge its legs; the hips then fit the trace's top points),
+  `dropLoose` (loose pieces further than this fraction of the height from the body deleted - a hook floated over the thrall's head),
+  `bodyOwn` (the whole hide in Pixal3D's own paint, matched to the picture's median and spread where the picture sees it - a glossy
+  picture's highlights spread round the hulk's back as grey). Sizes `UMB_S`, `THR_S`, `VNH_S` (each so the kit stands as tall as the
+  old figure did at the portrait's own size). The vine horror runs with `headOwn` 0: its own paint put a red crown on the head.
+- **Wyvern** (`d_wyvern`): rigged, not wired. qrig.py's chain mode takes `legs: 2` (`biped`, with `legTop`, `legMeet`, `legJoin`,
+  `cxLegs`, `stubDown`, `wingRootNear`/`W`/`Z` for the wing-arms); pack.py's `m3dDragonKit` has a two-legged branch (`rig.biped`: the
+  tail held level on the rear, `DRK_KIT.wdW` fold/spread/dead wing aims, `mobkWyvernDead` from `DRK_KIT.deadW`, `kitOwn` to keep the
+  mesh's paint). Held back: the folded wings stand up as tattered rags (folded span 1.09 against 1.84 spread), from above they make an
+  uneven pinwheel, the open jaw shows shards, the corpse tangles its wings, and it came out 17% shorter and 11% taller than the old
+  figure. The same kit recoloured for the forest wyrm went blotchy. The code is inert without a two-legged rig; `pack.py d_wyvern`
+  packs it again for a second try. King Black Dragon (three heads) and great wyrm (the long `wyrm` form with a mane) not tried.
+- **Hydra** (`s_hneck`, `hneck_160416539155`): a single long neck and head meshed for the plan in batch 11, not rigged.
+- Probes: `t_zb12` (sections `main,head,compare,var,dead,wings`; `ZK` kits, `ZP` portraits; a fish's head shots on `sp0`),
+  `t_zb12game` (the kits by you on the open land, and turned a quarter).
+
 ## Size
 
 A 30k-face kit packs to about 0.28 MB (the JSON kits are 0.45 MB): triangles in Morton order, vertices by first use, high-water

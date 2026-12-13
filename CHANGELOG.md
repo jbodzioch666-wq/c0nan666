@@ -1,3 +1,11 @@
+## RS-969 - Fins, Mandibles and Vines
+
+- **Sharks are sharks:** the reef shark is a grey-backed, white-bellied hunter with real fins and a mouth that opens on the bite. The hunter shark and the giant shark are darker, bigger kin.
+- **The umber hulk is remade:** a hunched brown brute with a beetle's head, black crossing mandibles and digging claws.
+- **The aberrant thrall is remade:** pale lavender skin, a bald veined head and a beard of tentacles over a ragged loincloth.
+- **The vine horror and the swamp horror are remade:** a man-shape woven of roots and creepers with leaves at the shoulders, in place of the green doll.
+- **Still the old shape:** the wyvern (its new body's wings would not fold), the forest wyrm, the hydra and the quipper swarm.
+
 ## RS-968 - Jaws and Croaks
 
 - **Crocodiles are crocodiles:** the giant crocodile is a scaled, armoured beast with a ridged tail, low on four splayed legs, in place of the flat green plank. The sacred crocodile keeps its gold collar and the Ammit its mane.
