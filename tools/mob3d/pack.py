@@ -275,6 +275,9 @@ function mobkBeastRest(r, side){
   const T = THREE, E = (x, y, z)=>new T.Quaternion().setFromEuler(new T.Euler(x, y, z)), Q = { side };
   Q.legs = r.legs.map(L=>{ const top = L.fx===side; return { up:E(L.fz > 0 ? -0.35 : 0.3, 0, -side*(top ? 0.22 : 0.06)), knee:E(L.fz > 0 ? 0.12 : -0.15, 0, 0), ank:E(L.fz > 0 ? -0.1 : 0.12, 0, 0) }; });
   Q.chest = E(0, -side*0.08, 0); Q.neck = E(0.12, -side*0.3, 0); Q.head = E(0.1, -side*0.22, 0); Q.tail = r.tailJ.map((_, i)=>E(0.08, -side*(i ? 0.12 : 0.2), 0));
+  if (r.mobkDragon){ /* (RS-965: a dragon dies on its belly - too long and winged to roll on its side: the legs splayed out flat, the long neck laid forward along the ground in a gentle curve to one side, the head down on it, the tail out behind curving the other way) */
+    if (DRK_KIT.belly) Q.belly = 1, Q.legs = r.legs.map(L=>({ up:E(L.fz > 0 ? -0.4 : 0.35, 0, L.fx*(L.fz > 0 ? 1.0 : 0.85)), knee:E(L.fz > 0 ? 0.35 : -0.35, 0, 0), ank:E(L.fz > 0 ? -0.2 : 0.25, 0, 0) })), Q.chest = E(0, 0, 0);
+    const DN = [0.55, 0.36, 0.22, 0.1, 0.04]; Q.neckJ = r.neckJ.map((_, i)=>E(DN[i] || 0, Q.belly ? side*0.12 : 0, 0)); Q.neck = Q.neckJ[0]; Q.head = E(0.18, Q.belly ? side*0.1 : 0, 0); Q.tail = r.tailJ.map((_, i)=>E(i < 2 ? 0.08 : i > 5 ? -0.1 : 0.02, Q.belly ? -side*0.09 : 0, 0)); }   /* (on its side the ground is the body's own up-and-down plane: the neck and tail bend in it, by pitch) */
   return Q;
 }
 function mobkBeastDead(e){
@@ -286,15 +289,118 @@ function mobkBeastDead(e){
   if (k > 0){ const b = r.body;
     if (!C.mkRest){ const up = v.set(0, 1, 0).applyQuaternion(b.quaternion), fw = new T.Vector3(0, 0, 1).applyQuaternion(b.quaternion), sd = new T.Vector3(1, 0, 0).applyQuaternion(b.quaternion);
       C.mkRest = mobkBeastRest(r, up.dot(new T.Vector3(0, 1, 0).cross(fw).normalize()) >= 0 ? -1 : 1); C.mkYaw = Math.atan2(fw.x, fw.z); void sd; }   /* (the side it already leans to: up tipped toward its right lies it on its right) */
-    const Q = C.mkRest; S.qb = S.qb || new T.Quaternion(); S.qb.setFromEuler(new T.Euler(0, C.mkYaw, Q.side*Math.PI/2, 'YXZ'));
+    const Q = C.mkRest; S.qb = S.qb || new T.Quaternion(); S.qb.setFromEuler(new T.Euler(0, C.mkYaw, Q.belly ? 0 : Q.side*Math.PI/2, 'YXZ'));
     b.quaternion.slerp(S.qb, k); if (r.chest) r.chest.quaternion.slerp(Q.chest, k);
     r.legs.forEach((L, i)=>{ L.up.quaternion.slerp(Q.legs[i].up, k); L.knee.quaternion.slerp(Q.legs[i].knee, k); L.ank.quaternion.slerp(Q.legs[i].ank, k); });
-    r.neck.quaternion.slerp(Q.neck, k); r.head.quaternion.slerp(Q.head, k); r.tailJ.forEach((x, i)=>x.j.quaternion.slerp(Q.tail[i], k)); }
-  if (r.mkBW) mobkBeastWings(r, 0, 0, 0, 0, null, k);   /* (RS-964: the wings folded flat along its flanks as it falls) */
+    (r.neckJ || [r.neck]).forEach((o, i)=>o.quaternion.slerp((Q.neckJ || [Q.neck])[i], k)); r.head.quaternion.slerp(Q.head, k); r.tailJ.forEach((x, i)=>x.j.quaternion.slerp(Q.tail[i], k)); }
+  if (r.mkBW) mobkBeastWings(r, 0, 0, 0, 0, null, k);
+  if (r.dkW){ r.dkSide = C.mkRest ? C.mkRest.side : 1; mobkDragonWings(r, 0, 0, 0, 0, null, k); }   /* (RS-964: the wings folded flat along its flanks as it falls) */   /* (RS-965: a dragon's spread out on the ground to its sides) */
   const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
   const P = m.geometry.attributes.position, st = S.st || 13, hy = e.holder.matrixWorld.elements[13]; let low = Infinity;
   for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
   low -= hy; if (Math.abs(low) > 0.002){ e.root.position.y -= low; C.lift = (C.lift || 0) - low; e.holder.updateMatrixWorld(true); }   /* (down onto the floor as well as up off it: the chain's own lift reads the hide's standing bounds) */
+}
+/* (RS-965) the dragon by image-to-3D (tools/mob3d/qrig.py's chain mode, rig.dragon): one skinned hide over its own joints - the body and
+   chest, a neck of five links from the shoulders to the head, the head with a jaw on its hinge, four legs of four bones, a tail of eight
+   and each wing on three bones (root to elbow, elbow to wrist, wrist to the tip). The old figure (DRK's drake, the same portrait without
+   its kit) is built for its walk, breath rear, bite and size: the kit's groups wear DRK's names (necks[0] with its five links, the head
+   and jaw, the legs' feet, the tail's links) so DRK's own animation drives the long neck, the jaw and the tail; the wings are posed by
+   mobkDragonWings - folded along the back at rest, spread wide in the wind-up, the breath and in flight. Sized to the old figure's length
+   nose to tail (its meta height kept, so it is scaled and hit as before). Scales: the 'scales' finish (its pattern and relief), the
+   paint classes from qrig.py's drake_class recoloured per portrait (mobkDragonGeo: o.scale on the scales, o.belly on the plates, the
+   membranes a darker shade of the scale; horns, claws, teeth and eyes kept); the hide's inside drawn dark (userData.dkBack) */
+const MOBK_DGEO = {}, DRK_KIT = { neck:[0.22, 0.1, 0, -0.08, -0.14], head:0.04, uv:14, rough:0.62, len:1.01, deadIn:[0.5, 0.3], deadDrop:0.7, deadSq:0.6, belly:0 };
+function mobkDragonGeo(n, o){
+  const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S) return null; const T = THREE, key = n + '|' + (o.scale || '') + '|' + (o.belly || '') + '|' + (o.memb || ''); if (MOBK_DGEO[key]) return MOBK_DGEO[key];
+  let base = MOBK_DGEO[n + '|'];
+  if (!base){ const b64 = s=>{ if (typeof s!=='string') return s; const r = atob(s), u = new Uint8Array(r.length); for (let i=0;i<r.length;i++) u[i] = r.charCodeAt(i); return u; }, lin = v=>{ v /= 255; return v <= 0.04045 ? v/12.92 : Math.pow((v + 0.055)/1.055, 2.4); };
+    const q = new Uint16Array(b64(S.p).buffer), c = b64(S.c), nv = q.length/3, pos = new Float32Array(nv*3), col = new Float32Array(nv*3);
+    for (let i=0;i<nv;i++) for (let k=0;k<3;k++){ pos[i*3+k] = S.lo[k] + q[i*3+k]/65535*(S.hi[k] - S.lo[k]); col[i*3+k] = lin(c[i*3+k])*1.12; }
+    base = new T.BufferGeometry(); base.setAttribute('position', new T.BufferAttribute(pos, 3)); base.setAttribute('color', new T.BufferAttribute(col, 3));
+    base.setAttribute('skinIndex', new T.BufferAttribute(b64(S.j), 4)); base.setAttribute('skinWeight', new T.BufferAttribute(b64(S.w), 4, true)); base.setIndex(new T.BufferAttribute(new Uint16Array(b64(S.i).buffer), 1));
+    base.computeVertexNormals(); m3dUV(base, DRK_KIT.uv); base.computeBoundingBox(); base.computeBoundingSphere(); MOBK_DGEO[n + '|'] = base; }
+  if (!o.scale) return base;
+  const g = new T.BufferGeometry(); for (const k in base.attributes) if (k!=='color') g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); g.boundingBox = base.boundingBox; g.boundingSphere = base.boundingSphere;
+  const c = base.attributes.color.array.slice(), K = S.k, n3 = c.length/3, L = (a, b, d)=>0.2126*a + 0.7152*b + 0.0722*d, cm = !(T.ColorManagement && T.ColorManagement.enabled);
+  const col = h=>{ const q = new T.Color(h); if (cm) q.convertSRGBToLinear(); return q; }, sc = col(o.scale), be = col(o.belly || o.scale), mb = o.memb ? col(o.memb) : sc.clone().lerp(be, 0.05).multiplyScalar(0.6);   /* (the membrane: the scale's colour, a touch of the belly's, darker - DRK's own) */
+  const tg = [null, sc, be, mb, mb], m = [0, 0, 0, 0, 0], cnt = [0, 0, 0, 0, 0], PX = base.attributes.position.array, slot = i=>{ const k = K ? K[i] : 1; return k===3 && PX[i*3] > 0 ? 4 : k; };   /* (each wing's membrane by its own mean: the far wing Pixal3D guessed came out paler) */
+  for (let i=0;i<n3;i++){ const k = slot(i); if (!k) continue; m[k] += L(c[i*3], c[i*3+1], c[i*3+2]); cnt[k]++; }
+  for (let k=1;k<5;k++) m[k] = Math.max(0.004, m[k]/Math.max(1, cnt[k]));
+  const ta = tg.map(q=>q && [q.r, q.g, q.b]);
+  for (let i=0;i<n3;i++){ const k = slot(i); if (!k) continue; const q = tg[k], qa = ta[k], l = L(c[i*3], c[i*3+1], c[i*3+2]), lq = L(q.r, q.g, q.b), f = Math.min(2.2, Math.max(0.2, Math.pow(l/m[k], lq > 0.4 ? 0.6 : 0.9))), own = l > 1e-4 ? lq/l*f : 0;
+    for (let j=0;j<3;j++) c[i*3+j] = Math.min(1.3, qa[j]*f*0.93 + c[i*3+j]*own*0.07); }
+  g.setAttribute('color', new T.BufferAttribute(c, 3)); return (MOBK_DGEO[key] = g);
+}
+function m3dDragonKit(o){
+  const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
+  if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
+  if (!R.dragon) return m3dBeastKit(o, 'dragon');
+  const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S || !Array.isArray(R.neckJ) || !Array.isArray(R.legs) || R.legs.length!==4) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobTint; delete o2.mobSkin;
+  const old = m3dDragon(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig) return null;
+  const geo = mobkDragonGeo(n, o); if (!geo) return null;
+  const ob = new T.Box3(); old.updateMatrixWorld(true); old.traverse(q=>{ if (q.isMesh && !q.isSprite) ob.expandByObject(q, true); });
+  const oLen = ob.max.z - ob.min.z, k = (o.kitLen || DRK_KIT.len)*oLen/Math.max(0.05, R.L);   /* (as long nose to tail as the old figure, a little more) */
+  const V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]], E0 = ()=>({ x:0, y:0, z:0 });
+  const mats = {}, root = new T.Group(), rig = { legs:[], ears:[], mobkBeast:n, mobkDragon:1, kitK:k, drkKit:'kit', tilt:0 };
+  const body = new T.Group(); body.position.copy(V3_(R.mid)); root.add(body); rig.body = body;
+  const chest = new T.Group(); body.add(chest); rig.chest = chest;
+  const NJ = R.neckJ, nn = NJ.length - 1, J = []; let par = chest, prev = R.mid;
+  for (let i=0;i<nn;i++){ const g = new T.Group(); g.position.copy(V3_(sub(NJ[i], prev))); par.add(g); J.push(g); par = g; prev = NJ[i]; }
+  const head = new T.Group(); head.position.copy(V3_(sub(NJ[nn], prev))); par.add(head); rig.head = head; rig.neck = J[0]; rig.neckJ = J;
+  const jaw = new T.Group(); jaw.position.copy(V3_(sub(R.jaw[0], NJ[nn]))); head.add(jaw); rig.jaw = jaw;
+  const nR = o.neckRest || DRK_KIT.neck, restE = J.map((_, i)=>({ x:nR[i] || 0, y:0, z:0 }));
+  const mouth = V3_(sub(R.nose, NJ[nn])); mouth.y -= 0.02*k; mouth.z += 0.01*k;
+  rig.necks = [{ J, rest:restE.map(e=>e.x), restE, head, hRest:DRK_KIT.head, hRest0:{ x:DRK_KIT.head, y:0, z:0 }, jaw, jRest:0, ph:0, mouth }];
+  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([fx, fz], i)=>{ const P = R.legs[i], hip = new T.Group(), up = new T.Group(), knee = new T.Group(), ank = new T.Group(), paw = new T.Group();
+    hip.position.copy(V3_(sub(P[0], R.mid))); (fz > 0 ? chest : body).add(hip); hip.add(up); knee.position.copy(V3_(sub(P[1], P[0]))); up.add(knee);
+    ank.position.copy(V3_(sub(P[2], P[1]))); knee.add(ank); paw.position.copy(V3_(sub(P[3], P[2]))); ank.add(paw); paw.userData.toe = V3_(sub(P[4], P[3]));
+    rig.legs.push({ hip, up, knee, ank, paw, foot:paw, fx, fz, ph:(fx*fz > 0 ? 0 : Math.PI), r0:[E0(), E0(), E0(), E0()] }); });
+  rig.tailJ = []; { let tp = body, pv = R.mid; for (const p of R.tail.slice(0, -1)){ const j = new T.Group(); j.position.copy(V3_(sub(p, pv))); tp.add(j); rig.tailJ.push({ j, x0:0, r0:E0() }); tp = j; pv = p; } }
+  rig.tail = rig.tailJ[0].j;
+  rig.dkW = R.wings.map((w, i)=>{ const s = i ? 1 : -1, g = [], d0 = []; let pp = chest, pv = R.mid;
+    for (let q=0;q<3;q++){ const x = new T.Group(); x.position.copy(V3_(sub(w[q], pv))); pp.add(x); g.push(x); pp = x; pv = w[q]; d0.push(sub(w[q+1], w[q])); }
+    const F = o.wingDirs || DRK_KIT.wd, aim = D=>mobkDragonAim(d0, D, s);
+    return { g, s, d0, qf:aim(F.fold), qs:aim(F.spread) }; });
+  if (o.aura){ const sp = new T.Sprite(M3D.glowMat(m3dRgb(o.aura), 0.25)); sp.scale.setScalar(1.3); sp.position.y = 0.3; root.add(sp); }
+  if (o.breath){ const sp = new T.Sprite(M3D.glowMat(m3dRgb(o.breath), 0.6)); sp.scale.setScalar(0.05*k); sp.position.copy(mouth); head.add(sp); rig.breath = sp; }
+  if (Array.isArray(R.eyes) && R.eyes.length===2){ /* (lit eyes, as the old dragon's: small glowing beads where the kit's own are, in its eye colour) */
+    const hx = m3dRgb(o.eyes, '#ffcc33'), ec = new T.Color(hx), em = new T.MeshStandardMaterial({ color:ec, emissive:ec, emissiveIntensity:0.45, roughness:0.15 }), eg = new T.SphereGeometry(0.011*R.H*k, 14, 10); rig.eyes = [];
+    for (const p of R.eyes){ const b = new T.Mesh(eg, em); b.position.copy(V3_(sub(p, NJ[nn]))); b.scale.set(0.8, 1, 1.25); b.userData.part = 'eye'; head.add(b); rig.eyes.push(b); } mats.eye = em; }
+  root.updateMatrixWorld(true); rig.y0 = body.position.y;
+  const legB = { up:'up', low:'knee', meta:'ank', paw:'paw' }, LN = ['FL', 'FR', 'HL', 'HR'];
+  const hostOf = nm=>{ if (nm==='body') return body; if (nm==='chest') return chest; if (nm==='neck') return J[0]; if (nm==='head') return head; if (nm==='jaw') return jaw;
+    let m = /^neck(\d+)$/.exec(nm); if (m) return J[+m[1]]; m = /^tail(\d+)$/.exec(nm); if (m) return (rig.tailJ[+m[1]] || rig.tailJ[rig.tailJ.length - 1]).j;
+    m = /^w([abc])\.([LR])$/.exec(nm); if (m) return rig.dkW[m[2]==='L' ? 0 : 1].g['abc'.indexOf(m[1])];
+    m = /^(FL|FR|HL|HR)\.(\w+)$/.exec(nm); if (m) return rig.legs[LN.indexOf(m[1])][legB[m[2]]]; return chest; };
+  const bones = S.bones.map(nm=>{ const b = new T.Bone(); hostOf(nm).add(b); return b; }); root.updateMatrixWorld(true);
+  const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = DRK_KIT.rough; if (mt.normalScale) mt.normalScale.set(0.85, 0.85); mt.userData.dkBack = 1; m3dRimify(mt);   /* (a dragon's scales, glossy; its inside, where the jaw opens or a cut shows, dark) */
+  const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
+  msh.bind(new T.Skeleton(bones)); rig.skf = msh;
+  J.forEach((g, i)=>g.rotation.x = restE[i].x); head.rotation.x = DRK_KIT.head;   /* (its neck's rest bend after the bind: bound as modelled, the hide then follows the bend) */
+  const a0 = om.anim, anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e); mobkDragonWings(r, t, mv, wind, strike, e); };
+  M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height and foot: scaled and hit as before) */
+  return root;
+}
+DRK_KIT.wd = { fold:[[0.6, 0.8, 0.05], [0.5, 0.6, -0.8], [0.3, 0, -1]], spread:[[0.9, 0.45, 0.05], [1, 0.2, 0], [0.9, -0.05, -0.5]] };
+/* (RS-965) the dragon kit's wings: each bone turned to aim along a direction set per pose in the chest's frame (DRK_KIT.wd, the right
+   wing's; the left mirrored) - folded up and back along its back at rest (a little sway as it walks), spread out wide through the
+   wind-up, the strike, the breath's rear and blast and in flight (e.lift), beating then; dead >= 0 turns the folded wings in over its back about the body's
+   long axis (the line the sheet meets the body along, so the skin there barely stretches), so they lie flat on the ground as it lies on its side */
+/* (RS-965) a wing's three bones turned to lie along three directions (the right wing's, in the chest's frame; s -1 mirrors them for the left): each
+   bone's turn taken from its own rest direction, in the frame its parent has after its own turn; kept as plain numbers - an instance's rig is copied */
+function mobkDragonAim(d0, D, s){ const T = THREE, out = []; let acc = new T.Quaternion();
+  for (let q=0;q<3;q++){ const loc = new T.Vector3(D[q][0]*s, D[q][1], D[q][2]).normalize().applyQuaternion(acc.clone().invert()), qq = new T.Quaternion().setFromUnitVectors(new T.Vector3(...d0[q]).normalize(), loc); out.push(qq.toArray()); acc = acc.clone().multiply(qq); }
+  return out; }
+function mobkDragonWings(r, t, mv, wind, strike, e, dead){
+  const T = THREE, S = mobkDragonWings, q = S.q || (S.q = new T.Quaternion()), qa = S.qa || (S.qa = new T.Quaternion()), ax = S.ax || (S.ax = new T.Vector3(0, 0, 1)), D = dead!=null, bk = e && e.breathK!=null ? e.breathK : 9;
+  const rear = bk < 0.3 ? Math.sin(bk/0.3*Math.PI/2) : bk < 0.45 ? 1 - (bk - 0.3)/0.15 : 0, blast = bk >= 0.3 && bk < 1.45 ? Math.min(1, (bk - 0.3)/0.1)*Math.min(1, (1.45 - bk)/0.25) : 0;
+  const fly = !D && !!(e && e.lift), k = D ? 0 : fly ? 1 : Math.min(1, Math.max(wind || 0, strike || 0, rear, blast)*1.6);
+  const flap = D ? 0 : fly ? 0.55*Math.sin(t*6) : 0.12*blast*Math.sin(t*9) + 0.2*(strike || 0) - 0.12*(wind || 0), sway = D ? 0 : (1 - k)*(mv ? 0.05*Math.sin(t*2.2) : 0.02*Math.sin(t*1.3));
+  for (const W of r.dkW){ for (let i=0;i<3;i++){ const o = W.g[i]; o.quaternion.fromArray(W.qf[i]); if (k > 0) o.quaternion.slerp(qa.fromArray(W.qs[i]), k); }
+    const fl = D ? Math.min(1, dead)*(DRK_KIT.belly ? -DRK_KIT.deadDrop : W.s===r.dkSide ? DRK_KIT.deadIn[0] : DRK_KIT.deadIn[1]) : flap;   /* (dead: both wings turned in over its back, the upper one further, so lying on its side they lie flat on the ground behind it, one over the other) */
+    W.g[0].scale.x = D ? 1 - DRK_KIT.deadSq*Math.min(1, dead) : 1;   /* (dead: the folded wing pressed flat against its side, its outward reach squeezed) */
+    if (fl || sway){ q.setFromAxisAngle(ax, W.s*(fl + sway)); W.g[0].quaternion.premultiply(q); } }
 }
 '''
 
@@ -395,6 +501,14 @@ if 'm3dBeastKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-962): 
 if 'mobkBeastDead(e)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-962): a kit beast's dead pose kept sound
     rep("const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need;\n  const F0 = Rg.frames[0];",
         "const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need;\n  if (r.mobkBeast && typeof mobkBeastDead==='function') mobkBeastDead(e);   /* (RS-962: one hide over the legs) */\n  const F0 = Rg.frames[0];")
+
+if 'm3dDragonKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-965): a dragon portrait with a chain kit is built by m3dDragonKit, its breath from its own mouth, its hide's inside dark
+    rep("  if (o.mobk && typeof m3dBeastKit==='function'){ const K = m3dBeastKit(o, 'dragon'); if (K) return K; }   /* (RS-964: an image-to-3D dragon; its old figure until the kit loads) */",
+        "  if (o.mobk && typeof m3dDragonKit==='function'){ const K = m3dDragonKit(o); if (K) return K; }   /* (RS-964/965: an image-to-3D dragon; its old figure until the kit loads) */")
+    rep("for (const N of e.rig.necks){ v.set(0, -0.01, 0.15); N.head.localToWorld(v);", "for (const N of e.rig.necks){ if (N.mouth) v.copy(N.mouth); else v.set(0, -0.01, 0.15); N.head.localToWorld(v);")
+    rep("  if (fF){ const r0 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r0(sh); mobkFaceSh(sh, MOBK_FACE[m.userData.face]); }; m.customProgramCacheKey = ()=>'m3drimskinface'; }\n",
+        "  if (fF){ const r0 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r0(sh); mobkFaceSh(sh, MOBK_FACE[m.userData.face]); }; m.customProgramCacheKey = ()=>'m3drimskinface'; }\n"
+        "  if (m.userData.dkBack){ const r1 = m.onBeforeCompile; m.onBeforeCompile = sh=>{ r1(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\\n  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.55, vec3(0.09, 0.05, 0.045));').replace('outgoingLight += uRim * rimF;', 'outgoingLight += uRim * rimF * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))*3.0 + 0.1, 0.0, 1.0);'); }; m.customProgramCacheKey = ()=>'m3drimdkb'; }   /* (RS-965: a dragon kit's inside - the mouth, a cut - dark, not its painted scales; a sheet seen from behind - a wing Pixal3D made one layer - darker, never paler; the rim light by how pale the hide is, or a black dragon's thin wings glow grey edge-on) */\n")
 
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
 FACE_PX, FACE_KB = 256, 25

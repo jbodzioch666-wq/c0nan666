@@ -360,7 +360,7 @@ After the first review (still RS-962):
   chest only; `tentZ`, `tentHead`), `headCap` (ears and antler roots above and before the neck joint start on the head; the elk),
   `neckLeg` (default on: a point under the neck or head and a foreleg keeps the larger), `tailScan` (try other heights and sides for
   the tail's root ray), `tailTop` (no tail above the hips: a wing's trailing edge), the tail search kept off tentacles.
-- **The dragon kit** (`m3dBeastKit(o, 'dragon')`, called first in `m3dDragon` for `o.mobk`; no portrait has one now, so it is idle): the beast rig (28 bones with the wings) laid
+- **The dragon kit** (`m3dBeastKit(o, 'dragon')`, for a dragon rig without the chain; since RS-965 `m3dDragon` calls `m3dDragonKit`, which hands a non-chain rig to it - no portrait uses it): the beast rig (28 bones with the wings) laid
   over the old DRK figure, which is built for its anim and size: the kit's groups also carry DRK's names (`necks[0]` with one link, the
   head and a jaw; each leg's `foot` - a foreleg's on its wrist, a hind leg's on its paw - and `r0` as plain `{x, y, z}` (an instance
   copies its rig field by field, and a THREE.Euler loses its getters); the tail's `r0`), so DRK's walk, breath rear, bite and the breath
@@ -374,6 +374,55 @@ After the first review (still RS-962):
   head as modelled (the symmetry levelling rolled it 37 degrees).
 - Probes: `t_zb7` (from `t_zbst`; also dragons and swarm members; `ZKITS` limits ZVAR/ZDEAD to some kits), `t_zb7game` (a dragon,
   manticore, elk and displacer by you on the open land), `t_zdrk` (a dragon kit's size against the old figure).
+
+### Dragons (RS-965): `qrig.py` chain mode, `m3dDragonKit`
+
+- **`d_dragon`** (kit `dragon`, `models/dragon.js`): FLUX picture `img/dragon.png` (seed 132995976420 of three batches, 24 pictures;
+  ten meshed and checked from six sides; picked for both wings full and clear of the body, the longest tail and four separate legs),
+  1536x1024 (`w`, `h` in mobs.json), the `dragon2` recipe (`recipe` in mobs.json: a long low body in strict profile, the neck forward
+  and up, both wings raised half open). Pixal3D shortened every neck: `neckStretch` 1.6 lengthens it after rigging.
+- **The rig** (`chain: true`): 39 bones - the 24 of a beast with eight tail bones (`tailBones`, 20-27), three bones a wing (root to
+  elbow, elbow to wrist, wrist to tip: `wa`/`wb`/`wc` L and R, 28-33), a neck of five links (`neck` and `neck1`..`neck4`, 34-37,
+  `neckBones`) and a `jaw` (38). Non-chain kits keep their old bone numbers.
+  - `find_neck_chain`: rings of equal surface distance from the nose (wings left out) give the neck's middle line; the skull is the
+    widest ring within `skullMax` (.32 H) of the nose, the head joint the narrowest within `nape` (.18 H) after it (`headJ` overrides);
+    the line stops where the rings swell `neckStop` x (2.4; the dragon 3.2) or at the root, resampled to the links.
+  - `find_jaw`: in the head's middle band (`jawBand` .06 H), from `jawBack` (.3) of the head to its tip, the mouth is the widest inner
+    gap (or `jawFrac` .42 of the depth); hinge and chin. `jaw_fix`: points before the hinge and under the mouth line go to the jaw,
+    softened over `jawSoft` (.025 H).
+  - `wing_bones_q` adds an elbow on the leading edge (`elbowA`/`elbowB`, .35-.6 of root to wrist); `wingMirror` mirrors every joint.
+  - `level_head` turns the neck chain by each link's place on it (the root a little, the top nearly all) and the jaw with the head.
+  - `neck_stretch` (`neckStretch`): every link `f` times as long, points moved by their bones' share of how far their joints moved,
+    along each link by where they lie on it, so the neck keeps its sections and the chest stays put.
+  - `drake_class` (on the turned points): 1 scales, 2 the pale belly (`bellySat` .42, `bellyL` .42; not head, wing or paw), 3 the
+    membranes, 0 kept: pale horns above the head joint and horns of horn's own hue (`hornHue` [15, 75], within `hornR` .3 H of it,
+    led by the head or the neck's top), pale teeth on the jaw, dark eyes and nostrils, claws.
+  - `turn_frame`'s `axisZhi` (with `axisZ`): the PCA frame from a band of heights only (raised wings swung the head 141 degrees off).
+  - `wingBlend` .4 for the dragon: its sheet meets the body down the whole flank; a narrow blend tore at any wing turn. (`wingRoot`, a
+    share of the blend to the wing's root bone, was tried and is worse; it stays an option, default 0.)
+- **The game side** (`m3dDragonKit(o)`, called from `m3dDragon` for `o.mobk`; the inert `m3dBeastKit(o, 'dragon')` stays for a non-chain
+  rig): the old drake is built from the same portrait for its anim, height and foot (the meta is the old one's, so the hit box and the
+  scale on the map are unchanged); the kit is sized to the old figure's length nose to tail x `DRK_KIT.len` (1.01; `o.kitLen`). Its
+  groups wear DRK's names - `necks[0]` with the five links (`restE` from `DRK_KIT.neck`, set after the bind so the hide follows), the
+  head, the jaw on its hinge, legs with `foot`/`r0`, `tailJ` - so DRK's sway, breath rear, bite and tail wave drive it. `N.mouth` is
+  the nose, read by `isoDrawBreath`. The wings are `rig.dkW` (no `rig.wings`, so DRK's flap leaves them): `mobkDragonWings` turns each
+  bone to lie along a direction in the chest's frame (`DRK_KIT.wd.fold` / `.spread`, the right wing's, mirrored; `mobkDragonAim`, kept as
+  plain number arrays - an instance copies its rig and THREE objects lose their methods), folded at rest, spread on the wind-up, strike,
+  breath and in flight (`e.lift`), beating then. Material: `'scales'` (normal 0.85, roughness .42, UVs `m3dUV` x `DRK_KIT.uv` 14),
+  double sided, its inside drawn near black (`userData.dkBack`, a once-hook in `m3dRimify`: no pale painted inside at an open jaw).
+  `mobkDragonGeo` recolours by class: `o.scale` on the scales, `o.belly` on the plates, the membranes the scale darker (`o.memb`),
+  class 0 kept. Lit eye beads at the rig's eyes in `o.eyes`; `o.breath` a glow at the nose; `o.aura`.
+- **Death**: as a beast (`m3dChainMakeQuad`, `mobkBeastDead`) on its side: `mobkBeastRest` gives a dragon the neck laid forward along
+  the ground and the tail out behind, both bent by pitch (on its side the ground is the body's own up-and-down plane); the wings stay
+  folded, turned in over its back (`DRK_KIT.deadIn`, the upper one further) and pressed flat (`deadSq`). `DRK_KIT.belly` 1 lies it on
+  its belly with the legs splayed instead (tried: the legs held it up and the wings stood; off).
+- **Wired**: the eleven four-legged drakes (`DRG({mobk:'dragon', ...})`: ancient, black, blue, white dragons and wyrmlings, the greater
+  forest wyrm). Left on the old figure: the wyvern and forest wyrm (two legs, wing-arms), the King Black Dragon (three heads), the great
+  wyrm, dragon turtle and plesiosaurus (other shapes), and the lair's set piece (`o3DragonLair` builds `mpDragon` without `mobk` and
+  poses `R.wings`/`R.necks` itself).
+- Probes: `t_zdr` (ZDR a portrait; ZDO sections main, head, compare, wings, var, dead; ZDEAD; ZDD JSON overrides of `DRK_KIT`), `t_zdrwf`
+  (stretch and span for trial wing directions, ZWD), `t_zdrgame` (a black dragon by you on the open land; an ancient dragon breathing
+  fire in a dungeon room), `t_zdrsz` (every DRG portrait's old size).
 
 ## Size
 

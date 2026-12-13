@@ -26,6 +26,10 @@ DRAGON = ('{desc}, the whole creature standing square on its legs in a calm neut
           'the neck raised in a gentle curve, the head level and looking ahead, the mouth closed, both wings lifted high above the back and clearly apart from the body, '
           'the tail held out straight behind clear of the hind legs, {view}, centred with the whole body and both wing tips in frame, photorealistic, a real living animal, '
           'realistic detailed scales, neutral studio lighting, even soft light, plain white background, no shadow, no ground, nothing else in the picture')   # (RS-964: dragons and wyverns, rigged by qrig.py's dragon mode)
+DRAGON2 = ('{desc}, the whole creature standing on its four legs in a calm neutral stance, the body long and low and level like a giant monitor lizard, every leg clearly apart, the feet flat on the ground, '
+           'the long neck held forward and up in an S curve, the head level in profile, the jaws slightly open showing the teeth, both wings raised and half open above the back, clearly apart from the body and from each other, '
+           'the long tail stretched straight out behind clear of the hind legs, {view}, centred with the whole body, the nose, the tail tip and both wing tips in frame, photorealistic, a real living animal, '
+           'realistic detailed crocodile scales, neutral studio lighting, even soft light, plain white background, no shadow, no ground, nothing else in the picture')   # (RS-965: the long-bodied dragon, wide frame, mouth a little open for the jaw cut)
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
          'p': 'strict side profile view, the camera exactly level with the animal and square to its left side, the animal facing left, its head in strict profile looking straight ahead along its body, level, muzzle pointing left, only its left eye visible, both ears up, not turned toward the camera'}   # (RS-962: a head turned to the camera stays turned in the mesh)
@@ -70,8 +74,8 @@ def main(a):
     name = rest[0]; M = mobs()[name]
     if step == 'gen':
         beast = M.get('body') in ('beast', 'dragon'); view = opt(rest, '--view', M.get('view', 'q'))
-        prompt = (DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
-        cmd = [sys.executable, os.path.join(GEN, 'gen.py'), prompt, '--n', opt(rest, '--n', '4'), '--name', 'mob_' + name + ('_' + view if beast else ''), '--h', '1024', '--w', '1024']
+        prompt = (DRAGON2 if M.get('recipe') == 'dragon2' else DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
+        cmd = [sys.executable, os.path.join(GEN, 'gen.py'), prompt, '--n', opt(rest, '--n', '4'), '--name', 'mob_' + name + ('_' + view if beast else ''), '--h', str(M.get('h', 1024)), '--w', str(M.get('w', 1024))]
         if opt(rest, '--seed'): cmd += ['--seed', opt(rest, '--seed')]
         run(cmd)
         print('\n'.join(sorted(glob.glob(os.path.join(GEN, 'out', 'mob_' + name + '*.png')), key=os.path.getmtime)[-int(opt(rest, '--n', '4')):]))

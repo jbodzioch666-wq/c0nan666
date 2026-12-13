@@ -1,3 +1,12 @@
+## RS-965 - Here Be Dragons
+
+- **The dragons are remade.** One long, scaled, horned dragon now stands in for the old one: the ancient dragon, the greater forest wyrm, and the black, blue and white dragons as wyrmlings, adults and ancients, each in its own scales with a paler plated belly and darker wings.
+- **As long and as wide as before, a little taller.** An adult is about four units from nose to tail tip, and its wings open to the same span as the old dragon's.
+- **A neck and tail that bend**, on five neck joints and eight tail joints, moved by the same sway, rear and lash as before.
+- **Wings that fold and open.** Held half shut as it walks; thrown wide as it rears to strike or breathe, and in flight.
+- **Its jaws open** to bite and to breathe, and the breath comes from its mouth.
+- **Still the old shape:** the wyvern and the forest wyrm (two-legged), the King Black Dragon (three heads), the great wyrm, the dragon turtle and the plesiosaur, and the dragon sitting in its lair on the open land.
+
 ## RS-964 - Antler, Wing and Tentacle
 
 - **Four more beasts remade:** the jackal (slim, long-legged and big-eared, with the tomb jackal in a dark coat), the giant elk with its antlers, the manticore with a lion's body, bat wings and a spiked tail, and the displacer beast with its two barbed tentacles (the alpha in a blue-black coat).

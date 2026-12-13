@@ -1277,5 +1277,34 @@
       "legs": 2
     },
     "over": {}
+  },
+  "d_dragon": {
+    "kit": "dragon",
+    "body": "dragon",
+    "recipe": "dragon2",
+    "w": 1536,
+    "h": 1024,
+    "desc": "photorealistic, a real living dragon, realistic crocodile and monitor lizard scales, a long-bodied classic western dragon, a long serpentine neck, a narrow wedge-shaped crocodilian head with two long horns sweeping straight back, a deep chest, a long heavy body, four strong muscular clawed legs, a very long thick tapering tail longer than its body, deep crimson red scales with pale cream plated belly scales, two huge leathery bat wings with dark membranes and strong finger bones, a row of short spines along the back and tail",
+    "view": "p",
+    "seed": 132995976420,
+    "img": "dragon.png",
+    "glb": "dragon.glb",
+    "rig": {
+      "faces": 40000,
+      "wings": true,
+      "chain": true,
+      "cutTail": true,
+      "tailScan": true,
+      "wingBlend": 0.4,
+      "tailTop": 0.0,
+      "axisZ": 0.12,
+      "axisZhi": 0.45,
+      "yaw": -7,
+      "neckStretch": 1.6,
+      "neckFwd": 0.1,
+      "neckUp": 0.4,
+      "neckStop": 3.2
+    },
+    "over": {}
   }
 }

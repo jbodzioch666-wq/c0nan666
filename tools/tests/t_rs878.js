@@ -28,7 +28,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
     A(k.tris < (nm==='king black dragon' || k.drk==='hydra' ? 280000 : k.drk==='wyrm' ? 340000 : 160000), nm + ' within its triangle budget', k); }
   A(r.mythic0==='great wyrm' && r.mythicKind==='great wyrm', 'the great wyrm is a mythic beast', r);
   /* a drake killed in a dungeon falls as a ragdoll */
-  const r2 = await page.evaluate(async ()=>{ const wait = ms=>new Promise(r=>setTimeout(r, ms)); window.__corpseTime = 0; goToCharCreate(); ccBegin(); wgRegenerate(12345); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); saveCurrentGame = ()=>{}; G.player.hp = G.player.maxHp = 99999;
+  const r2 = await page.evaluate(async ()=>{ { const P0 = MONSTER_PORTRAITS['black dragon']; if (P0 && P0.o && P0.o.mobk){ delete P0.o.mobk; if (typeof MOBK_NM!=='undefined') MOBK_NM.delete(P0); } }   /* (RS-965: the old figure, the stand-in a kit dragon shows until its kit comes; t_rs965 tests the kit) */ const wait = ms=>new Promise(r=>setTimeout(r, ms)); window.__corpseTime = 0; goToCharCreate(); ccBegin(); wgRegenerate(12345); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); saveCurrentGame = ()=>{}; G.player.hp = G.player.maxHp = 99999;
     let dg = null; for (let x=0;x<OW_COLS && !dg;x++) for (let y=0;y<OW_ROWS;y++) if (G.ow.map[x][y]===OW_DUNGEON){ dg = [x, y]; break; }
     const out = {}; let best = null; for (let tries=0; tries<6 && !best; tries++){   /* (each way in is laid out afresh: in again until there's open floor) */
       G.gameMode = 0; G.owPos = { x:dg[0], y:dg[1] }; G.pendingDungeon = { x:dg[0], y:dg[1] }; enterDungeonConfirm(); setUi('playing'); G.mon = []; for (let i=0;i<10;i++){ renderGame(); await wait(30); }

@@ -4,7 +4,7 @@
 // in a wavy line on the floor; a bird tumbles out of the air, wings sprawling, and lies. Every bone keeps its length; nothing goes
 // through the floor or into a wall
 module.exports = async page=>{
-  const r = await page.evaluate(async ()=>{
+  const r = await page.evaluate(async ()=>{ { const P0 = MONSTER_PORTRAITS['black dragon wyrmling']; if (P0 && P0.o && P0.o.mobk){ delete P0.o.mobk; if (typeof MOBK_NM!=='undefined') MOBK_NM.delete(P0); } }   /* (RS-965: the old figure, the stand-in a kit dragon shows until its kit comes; t_rs965 tests the kit) */ 
     goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); saveCurrentGame = ()=>{}; G.player.wildWarned = 1;
     const s = questNearbySites(G.owPos.x, G.owPos.y, 1, 60, ['dungeon'])[0]; G.gameMode = 0; G.pendingDungeon = { x:s.x, y:s.y }; enterDungeonConfirm(); setUi('playing');
     const p = G.player; p.hp = p.maxHp = 9999; for (const m of G.mon) m.alive = 0; G.mon = [];

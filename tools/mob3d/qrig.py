@@ -40,13 +40,21 @@ exec(compile(_src[:_cut], os.path.join(HERE_, 'rig.py'), 'exec'), globals())   #
 RC.setdefault('headDense', 1)   # (rig.py's denser head finds a person's neck: a beast's head is decimated with the rest)
 
 LEGS = ('FL', 'FR', 'HL', 'HR')   # (the game's rig.legs order: front x<0, front x>0, hind x<0, hind x>0)
-QB = ['body', 'chest', 'neck', 'head'] + ['%s.%s' % (L, b) for L in LEGS for b in ('up', 'low', 'meta', 'paw')] + ['tail%d' % i for i in range(4)]
-TAILB = {20, 21, 22, 23}
+DCH = bool(RC.get('chain', False))   # (RS-965 the dragon: a neck chain (neckBones, 5), a jaw, a tail chain (tailBones, 8) and three bones a wing - see find_neck_chain, find_jaw, wing_bones_q)
+NTAIL = int(RC.get('tailBones', 8 if DCH else 4))
+NNECK = int(RC.get('neckBones', 5)) if DCH else 1
+QB = ['body', 'chest', 'neck', 'head'] + ['%s.%s' % (L, b) for L in LEGS for b in ('up', 'low', 'meta', 'paw')] + ['tail%d' % i for i in range(NTAIL)]
+TAILB = set(range(20, 20 + NTAIL))
 LEGBN = {k: set(range(4 + 4 * k, 8 + 4 * k)) for k in range(4)}
-NTAIL = int(RC.get('tailBones', 4))
 QWING = bool(RC.get('wings', False))   # (RS-964: a winged beast, the manticore: two bones a wing after the 24, wa/wb left then right, found by wing_mask_q)
-if QWING: QB += ['wa.L', 'wb.L', 'wa.R', 'wb.R']
-WINGB = {24, 25, 26, 27}
+NW = 3 if DCH else 2   # (bones a wing: root to wrist and wrist to tip; the dragon's root to elbow, elbow to wrist, wrist to tip)
+WB0 = len(QB)
+if QWING: QB += ['w%s.%s' % (c, s_) for s_ in ('L', 'R') for c in 'abc'[:NW]]
+WINGB = set(range(WB0, WB0 + 2 * NW))
+NKB = []; JAWB = None   # (RS-965: the neck chain's bones after the first (neck1..), and the jaw)
+if DCH:
+    NKB = list(range(len(QB), len(QB) + NNECK - 1)); QB += ['neck%d' % i for i in range(1, NNECK)]; JAWB = len(QB); QB += ['jaw']
+NECKS = {2} | set(NKB); HEADS = {3} | ({JAWB} if JAWB is not None else set())
 XM = None   # (the wings' points, kept out of the legs', spine's and tail's search)
 
 
@@ -92,18 +100,23 @@ def wing_bones_q(P, W, side, H, cx):
         tip = P[ix[np.argmax(np.linalg.norm(P[ix] - r, axis=1))]]; d = np.linalg.norm(P[ix] - r, axis=1) / max(1e-6, np.linalg.norm(tip - r))
         mid = ix[(d > .3) & (d < .7)]; e = P[mid[np.argmax(P[mid, 2])]] if len(mid) else (r + tip) / 2
         out[s_] = [r, e.copy(), tip.copy()]
+        if DCH:   # (RS-965: the elbow, the top of the leading edge part way from the root to the wrist)
+            de = np.linalg.norm(P[ix] - r, axis=1) / max(1e-6, np.linalg.norm(e - r)); b_ = ix[(de > float(RC.get('elbowA', .35))) & (de < float(RC.get('elbowB', .6)))]
+            el = P[b_[np.argmax(P[b_, 2])]].copy() if len(b_) else (r + e) / 2
+            out[s_] = [r, el, e.copy(), tip.copy()]
         log('wing', s_, 'root', np.round(r, 3).tolist(), 'wrist', np.round(e, 3).tolist(), 'tip', np.round(tip, 3).tolist(), 'span', round(float(np.linalg.norm(tip - r)) / H, 3), 'H')
     wm = RC.get('wingMirror')   # (RS-964 wingMirror: 'L' or 'R', the wing whose wrist is sound - the far wing is Pixal3D's guess, and the manticore's curled up over its mane: the other's wrist the nearest point of its own sheet to the mirror of this one's)
     if wm:
         a_ = -1 if wm == 'L' else 1; b_ = -a_; m_ = out[a_][1].copy(); m_[0] = 2 * cx - m_[0]; ix = np.nonzero(W & (side == b_))[0]
-        out[b_][1] = P[ix[np.argmin(np.linalg.norm(P[ix] - m_, axis=1))]].copy(); log('wing', b_, 'wrist mirrored from', a_, np.round(out[b_][1], 3).tolist())
+        for q_ in range(1, len(out[a_]) - 1):
+            m_ = out[a_][q_].copy(); m_[0] = 2 * cx - m_[0]; out[b_][q_] = P[ix[np.argmin(np.linalg.norm(P[ix] - m_, axis=1))]].copy(); log('wing', b_, 'joint', q_, 'mirrored from', a_, np.round(out[b_][q_], 3).tolist())
     return out
 
 
 def turn_frame(P):
     """The body's long axis over the ground and which end is the head; returns (c, R): canonical = (P - c) @ R.T, the head toward -y"""
     zmin = P[:, 2].min(); H = P[:, 2].max() - zmin
-    up = P[P[:, 2] > zmin + float(RC.get('axisZ', .3)) * H]
+    up = P[(P[:, 2] > zmin + float(RC.get('axisZ', .3)) * H) & (P[:, 2] < zmin + float(RC.get('axisZhi', 9)) * H)]   # (RS-965 axisZhi: below the raised wings, which turned the dragon's long axis)
     c = np.array([np.median(up[:, 0]), np.median(up[:, 1]), zmin])
     X = up[:, :2] - c[:2]; ev, evec = np.linalg.eigh(X.T @ X); ax = evec[:, np.argmax(ev)]
     hd = RC.get('headDir')
@@ -318,13 +331,20 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
         b = eb.new(n); b.head = V(h); b.tail = V(t)
         if (b.tail - b.head).length < 1e-5: b.tail = b.head + V((0, 0, .01 * H))
         if par: b.parent = eb[par]; b.use_connect = con
-    bone('body', J['pelvis'], J['mid']); bone('chest', J['mid'], J['neck'], 'body', True); bone('neck', J['neck'], J['head'], 'chest', True); bone('head', J['head'], J['nose'], 'neck', True)
+    bone('body', J['pelvis'], J['mid']); bone('chest', J['mid'], J['neck'], 'body', True)
+    if DCH:   # (RS-965: the neck chain, the head from its end, the jaw from its hinge)
+        NK = J['NK']; bone('neck', NK[0], NK[1], 'chest', True)
+        for i in range(1, NNECK): bone('neck%d' % i, NK[i], NK[i + 1], 'neck' if i == 1 else 'neck%d' % (i - 1), True)
+        bone('head', NK[-1], J['nose'], 'neck%d' % (NNECK - 1) if NNECK > 1 else 'neck', True); bone('jaw', J['hinge'], J['chin'], 'head')
+    else: bone('neck', J['neck'], J['head'], 'chest', True); bone('head', J['head'], J['nose'], 'neck', True)
     for k in LEGS:
         bone(k + '.up', J[k + '.sh'], J[k + '.el'], 'chest' if k[0] == 'F' else 'body'); bone(k + '.low', J[k + '.el'], J[k + '.wr'], k + '.up', True)
         bone(k + '.meta', J[k + '.wr'], J[k + '.ft'], k + '.low', True); bone(k + '.paw', J[k + '.ft'], J[k + '.to'], k + '.meta', True)
     nt = 0
     for s_, nm in ((-1, 'L'), (1, 'R')):
-        if J.get('WB'): r_, e_, t_ = J['WB'][s_]; bone('wa.' + nm, r_, e_, 'chest'); bone('wb.' + nm, e_, t_, 'wa.' + nm, True)
+        if J.get('WB'):
+            pts_ = J['WB'][s_]
+            for q_ in range(NW): bone('w%s.%s' % ('abc'[q_], nm), pts_[q_], pts_[q_ + 1], 'chest' if q_ == 0 else 'w%s.%s' % ('abc'[q_ - 1], nm), q_ > 0)
     if TA:
         for i in range(len(TA['pts']) - 1): bone('tail%d' % i, TA['pts'][i], TA['pts'][i + 1], 'tail%d' % (i - 1) if i else 'body', i > 0); nt += 1
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -374,20 +394,24 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
             Wd.append({b_: x / tw for b_, x in d_.items()} if tw else {})
         log('bone heat failed on', nz, 'vertices: weighed a voxel copy instead; still unweighted', sum(1 for w in Wd if not w)); bpy.data.objects.remove(cp)
     # the nearest bone for the rest
-    sg = [(0, J['pelvis'], J['mid']), (1, J['mid'], J['neck']), (2, J['neck'], J['head']), (3, J['head'], J['nose'])]
+    sg = [(0, J['pelvis'], J['mid']), (1, J['mid'], J['neck']), (2, J['neck'], J['head']) if not DCH else (2, J['NK'][0], J['NK'][1]), (3, J['head'], J['nose'])]
     for li, k in enumerate(LEGS):
         for bi, (a, b) in enumerate((('sh', 'el'), ('el', 'wr'), ('wr', 'ft'), ('ft', 'to'))): sg.append((4 + 4 * li + bi, J[k + '.' + a], J[k + '.' + b]))
     if TA:
         for i in range(len(TA['pts']) - 1): sg.append((20 + i, TA['pts'][i], TA['pts'][i + 1]))
     if J.get('WB'):
-        for k_, s_ in enumerate((-1, 1)): r_, e_, t_ = J['WB'][s_]; sg += [(24 + 2 * k_, r_, e_), (25 + 2 * k_, e_, t_)]
+        for k_, s_ in enumerate((-1, 1)):
+            pts_ = J['WB'][s_]; sg += [(WB0 + NW * k_ + q_, pts_[q_], pts_[q_ + 1]) for q_ in range(NW)]
+    if DCH:
+        sg += [(NKB[i - 1], J['NK'][i], J['NK'][i + 1]) for i in range(1, NNECK)] + [(JAWB, J['hinge'], J['chin'])]
     DS = np.stack([segd(P, np.asarray(a), np.asarray(b)) for _, a, b in sg], 1)
+    COL = {b: k for k, (b, _, _) in enumerate(sg)}
     zero = 0
     for i in range(n):
         if not Wd[i]: zero += 1; Wd[i] = {sg[int(np.argmin(DS[i]))][0]: 1.0}
     # bone heat bleeds between touching parts: a leg's weights on the belly far from that leg, the tail's on the thighs, a leg's on the tail
     legd = {li: np.min(np.stack([DS[:, 4 + 4 * li + b] for b in range(4)], 1), 1) for li in range(4)}
-    taild = np.min(DS[:, 20:], 1) if TA else np.full(n, 1e9)
+    taild = np.min(DS[:, [COL[b] for b in sorted(TAILB) if b in COL]], 1) if TA else np.full(n, 1e9)
     LR = float(RC.get('legR', .09)) * H; nb_ = 0
     for i in range(n):
         w = Wd[i]; drop = set()
@@ -399,6 +423,7 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
             k_ = {b: f for b, f in w.items() if b not in drop}
             if k_: Wd[i] = k_; nb_ += 1
     log('bleed stripped from', nb_, 'points; unweighted filled', zero)
+    if DCH: Wd = jaw_fix(Wd, P, J, H)
     if J.get('WB'): Wd = wing_fix(Wd, P, J, H, DS, sg, NB)
     TM = None
     if RC.get('tents'):   # (RS-964 tents: the displacer's back tentacles ride the trunk as part of the hide - points above the back, clear of the head, take only the body and chest)
@@ -437,15 +462,15 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
         if len(on) > 1:
             keep_ = max(on, key=lambda li: lw[li]); d = {}
             for b, f in w:
-                if any(b in LEGBN[li] for li in on if li != keep_): tb = 1 if b < 12 else 0; d[tb] = d.get(tb, 0) + f
+                if any(b in LEGBN[li] for li in on if li != keep_): tb = 1 if 4 <= b < 12 else 0; d[tb] = d.get(tb, 0) + f
                 else: d[b] = d.get(b, 0) + f
             w = sorted(d.items(), key=lambda q: -q[1])[:4]; tt = sum(f for _, f in w); w = [(b, f / tt) for b, f in w]; nx += 1
         if RC.get('neckLeg', True):   # (RS-964: a point under the neck or head and a foreleg - the elk's dewlap - keeps the larger: the leg's swing tore it)
-            nw = sum(f for b, f in w if b in (2, 3)); lw2 = sum(f for b, f in w if 4 <= b < 20)
+            NH = NECKS | HEADS; nw = sum(f for b, f in w if b in NH); lw2 = sum(f for b, f in w if 4 <= b < 20)
             if nw > .02 and lw2 > .02:
                 d = {}
                 for b, f in w:
-                    tb = b if (b in (2, 3)) == (nw >= lw2) or not (b in (2, 3) or 4 <= b < 20) else 1
+                    tb = b if (b in NH) == (nw >= lw2) or not (b in NH or 4 <= b < 20) else 1
                     d[tb] = d.get(tb, 0) + f
                 w = sorted(d.items(), key=lambda q: -q[1])[:4]; tt = sum(f for _, f in w); w = [(b, f / tt) for b, f in w]; nx += 1
         W3.append(w)
@@ -453,6 +478,9 @@ def weigh_q(mo, me, P, T, J, H, TA, NB):
     if TM is not None:
         for i in np.nonzero(TM)[0]:
             d = [(b, f) for b, f in W[i] if b in (0, 1)]; t = sum(f for _, f in d); W[i] = [(b, f / t) for b, f in d] if t > 0 else [(1, 1.0)]
+    if DCH:
+        Wd2 = jaw_fix([dict(w) for w in W], P, J, H); W = []
+        for w in Wd2: top = sorted(w.items(), key=lambda q: -q[1])[:4]; tt = sum(f for _, f in top); W.append([(b, f / tt) for b, f in top if f / tt > .003])
     if J.get('WB'):
         Wd2 = wing_fix([dict(w) for w in W], P, J, H, DS, sg, NB); W = []
         for w in Wd2: top = sorted(w.items(), key=lambda q: -q[1])[:4]; tt = sum(f for _, f in top); W.append([(b, f / tt) for b, f in top if f / tt > .003])
@@ -491,12 +519,14 @@ def wing_fix(Wd, P, J, H, DS, sg, NB):
     for i in range(len(P)):
         w = Wd[i]
         if XM[i]:
-            s_ = 0 if P[i, 0] < cx else 1; own = (24 + 2 * s_, 25 + 2 * s_)
+            s_ = 0 if P[i, 0] < cx else 1; own = tuple(WB0 + NW * s_ + q_ for q_ in range(NW))
             d = {b: f for b, f in w.items() if b in own}
-            if not d: d = {own[0] if DS[i, col_[own[0]]] < DS[i, col_[own[1]]] else own[1]: 1.0}
+            if not d: d = {min(own, key=lambda b: DS[i, col_[b]]): 1.0}
             t = min(1.0, g[i] / BL) if np.isfinite(g[i]) else 1.0; t = t * t * (3 - 2 * t); tot = sum(d.values())
             d = {b: f / tot * t for b, f in d.items()}
-            if t < 1: d[1] = d.get(1, 0) + 1 - t
+            if t < 1:   # (wingRoot, RS-965: that share of the blend goes to the wing's root bone, not the chest - a long sheet joined down the flank then moves with the wing's base as the wing folds, not torn between the chest and the fingers)
+                wr = float(RC.get('wingRoot', 0)); d[1] = d.get(1, 0) + (1 - t) * (1 - wr)
+                if wr: d[WB0 + NW * s_] = d.get(WB0 + NW * s_, 0) + (1 - t) * wr
             Wd[i] = d; nfix += 1
         elif any(b in WINGB for b in w):
             d = {b: f for b, f in w.items() if b not in WINGB}; Wd[i] = d or {1: 1.0}; nfix += 1
@@ -528,6 +558,138 @@ def cap_holes(keep, P, SD):
             loops += 1
     log('caps', loops, 'loops,', len(add), 'faces; skipped', skipped)
     return keep + add
+
+
+def find_neck_chain(P, J, H, NB):
+    """RS-965 the dragon's neck: a centre line from the nose back to the shoulders - geodesic distance from the muzzle's tip over the
+    surface (the wings left out), each ring of points at one distance averaged (kept to rings near the line so far, not the far side
+    of a wing or a leg at the same distance). The ring's size along it: the skull is its widest near the front, the head's joint the
+    narrowest ring after it (headJ in H of the line to override it); the line stops where the rings swell into the chest (neckStop x
+    the narrowest ring's size) or reaches the shoulders' neck root. NNECK links from the root to the head's joint, equal lengths"""
+    import heapq
+    ok = ~XM if XM is not None else np.ones(len(P), bool)
+    cand = np.nonzero(ok)[0]; s0 = int(cand[np.argmin(np.linalg.norm(P[cand] - J['nose'], axis=1))])
+    g = np.full(len(P), np.inf); g[s0] = 0; hq = [(0.0, s0)]
+    while hq:
+        d, i = heapq.heappop(hq)
+        if d > g[i] or d > 1.6 * H: continue
+        for j in NB[i]:
+            if not ok[j]: continue
+            nd = d + float(np.linalg.norm(P[i] - P[j]))
+            if nd < g[j]: g[j] = nd; heapq.heappush(hq, (nd, j))
+    st = .012 * H; C = []; R = []; D = []; prev = P[s0].copy(); root = J['neck']
+    for d in np.arange(.01 * H, 1.5 * H, st):
+        m = np.nonzero((np.abs(g - d) < st * .8) & (np.linalg.norm(P - prev, axis=1) < float(RC.get('neckRing', .2)) * H))[0]
+        if len(m) < 6: continue
+        c = P[m].mean(0); r = float(np.linalg.norm(P[m] - c, axis=1).mean()); C.append(c); R.append(r); D.append(d); prev = c
+        if len(R) > 12 and r > float(RC.get('neckStop', 2.4)) * min(R[6:]): log('neck: rings swell at', round(d / H, 3), 'H'); break
+        if np.linalg.norm(c - root) < .03 * H: log('neck: reached the root at', round(d / H, 3), 'H'); break
+    C = np.array(C); R = np.array(R); D = np.array(D)
+    log('neck: ring sizes (H) by distance', [(round(a / H, 3), round(b / H, 3)) for a, b in zip(D[::3], R[::3])])
+    if RC.get('headJ') is not None: hj = int(np.argmin(np.abs(D - float(RC['headJ']) * H)))
+    else:
+        a0 = np.nonzero((D > .04 * H) & (D < float(RC.get('skullMax', .32)) * H))[0]; sk = int(a0[np.argmax(R[a0])])
+        b0 = np.nonzero((D > D[sk]) & (D < D[sk] + float(RC.get('nape', .18)) * H))[0]; hj = int(b0[np.argmin(R[b0])]) if len(b0) else sk + 3
+    headJ = C[hj]; line = C[hj:]
+    if np.linalg.norm(line[-1] - root) > .05 * H:   # (stopped in the chest short of the root: the root as found by find_spine ends it)
+        k_ = int(np.argmin(np.linalg.norm(line - root, axis=1))); line = np.vstack([line[:k_ + 1], root[None]])
+    else: line = np.vstack([line[:-1], root[None]])
+    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]; L = seg[-1]
+    NK = [np.array([np.interp(t, seg, line[:, k]) for k in range(3)]) for t in np.linspace(L, 0, NNECK + 1)]   # (root first)
+    NK[0][0] = J['cx']
+    for q in NK: q[0] = J['cx'] * .7 + q[0] * .3   # (on the middle plane, near enough)
+    J['NK'] = NK; J['neck'] = NK[0]; J['head'] = NK[-1]
+    log('neck: head joint at', round(D[hj] / H, 3), 'H from the nose, ring', round(R[hj] / H, 4), 'H; neck length', round(L / H, 3), 'H; links', [np.round(q, 3).tolist() for q in NK])
+    return g
+
+
+def find_jaw(P, J, H):
+    """RS-965 the jaw: in the head's frame (along the head joint to the nose, up, across) the mouth line in the middle band - with the
+    mouth modelled open, the widest gap between the snout's upper and lower parts, else jawFrac of the way up from the chin; the hinge
+    at the back end of the line (jawBack of the head's length from the joint), the chin the lowest front point. J['mouth'] keeps the
+    line as (t, h) pairs for jaw_fix"""
+    a = J['head']; b = J['nose']; u = (b - a) / np.linalg.norm(b - a); up = np.array([0, 0, 1.0]) - u[2] * u; up /= np.linalg.norm(up); sd = np.cross(u, up)
+    Lh = float(np.linalg.norm(b - a)); Q = P - a; t = Q @ u / Lh; h = Q @ up / Lh; x = Q @ sd / Lh
+    near = (t > 0) & (t < 1.08) & (np.abs(x) < .6) & (np.abs(h) < .8) & (np.linalg.norm(P - a, axis=1) < 1.2 * Lh)
+    if XM is not None: near &= ~XM
+    band = near & (np.abs(x) < float(RC.get('jawBand', .06)))
+    rows = []
+    for t0 in np.arange(float(RC.get('jawBack', .3)), .96, .04):
+        m = band & (np.abs(t - t0) < .025); hs = np.sort(h[m])
+        if len(hs) < 4: continue
+        gaps = np.diff(hs); k = int(np.argmax(gaps)); lo, hi = hs[0], hs[-1]
+        inner = (k > 0) and (k < len(gaps) - 1) and gaps[k] < .7 * (hi - lo)
+        hm = (hs[k] + hs[k + 1]) / 2 if (inner and RC.get('jawGap', True)) else lo + float(RC.get('jawFrac', .42)) * (hi - lo)
+        rows.append((t0, hm, lo, hi, inner))
+    if not rows: raise RuntimeError('jaw: no head sections')
+    ts = np.array([r[0] for r in rows]); hm = np.array([r[1] for r in rows])
+    if len(hm) >= 5: hm = np.convolve(np.pad(hm, 2, mode='edge'), np.ones(5) / 5, mode='valid')
+    tb = float(RC.get('jawBack', .3)); hb = float(np.interp(tb, ts, hm))
+    J['hinge'] = a + u * (tb * Lh) + up * (hb * Lh); J['hinge'][0] = J['cx']
+    front = near & (t > .8) & (h < np.interp(t, ts, hm)); ch = P[np.nonzero(front)[0]]
+    J['chin'] = ch[np.argmax(ch @ u)].copy() if len(ch) else b - up * (.15 * Lh); J['chin'][0] = J['cx']
+    J['mouth'] = (ts, hm, a, u, up, sd, Lh)
+    log('jaw: rows (t, mouth, lo, hi, gap)', [(round(r[0], 2), round(r[1], 3), round(r[2], 3), round(r[3], 3), r[4]) for r in rows], 'hinge', np.round(J['hinge'], 4).tolist(), 'chin', np.round(J['chin'], 4).tolist())
+
+
+def jaw_fix(Wd, P, J, H):
+    """RS-965 the jaw's weights: a head point (the head's bone leads it) in front of the hinge and under the mouth line is the jaw's,
+    blended over jawSoft of the head's length either side of the line and faded in over the first part behind the mouth's corner"""
+    ts, hm, a, u, up, sd, Lh = J['mouth']; Q = P - a; t = Q @ u / Lh; h = Q @ up / Lh; x = Q @ sd / Lh
+    tb = float(RC.get('jawBack', .3)); sw = float(RC.get('jawSoft', .025)); n_ = 0
+    for i in range(len(P)):
+        w = Wd[i]; hw = sum(f for b, f in w.items() if b in HEADS)
+        if hw < .5 or t[i] < tb - .12 or t[i] > 1.15 or abs(x[i]) > .7: continue
+        line = float(np.interp(t[i], ts, hm)); k = min(1.0, max(0.0, (line - h[i]) / (2 * sw) + .5)); k *= min(1.0, max(0.0, (t[i] - (tb - .1)) / .14))
+        if k <= 0: continue
+        d = {b: f for b, f in w.items() if b not in HEADS}; d[3] = hw * (1 - k); d[JAWB] = hw * k; Wd[i] = {b: f for b, f in d.items() if f > 1e-4}; n_ += 1
+    log('jaw: weights on', n_, 'points')
+    return Wd
+
+
+def neck_stretch(Q, W, J, H, SK, EYES):
+    """RS-965 neckStretch: the neck made longer along its own line - each link f times as long, the head and jaw carried out to the
+    new end; a point moves by its bones' share of how far their joints moved, along each neck bone by where it lies on it (no steps
+    between links), so the neck's sections keep their shape and the chest's points stay where they were"""
+    f = float(RC['neckStretch']); NK = [np.array(q, float) for q in J['NK']]; N2 = [NK[0].copy()]
+    for i in range(NNECK): N2.append(N2[-1] + f * (NK[i + 1] - NK[i]))
+    Dj = [b - a for a, b in zip(NK, N2)]; nb = [2] + NKB; Q2 = Q.copy()
+    for i, w in enumerate(W):
+        d = np.zeros(3)
+        for b, x in w:
+            if b in HEADS: d += x * Dj[-1]
+            elif b in nb:
+                k = nb.index(b); a_, b_ = NK[k], NK[k + 1]; ab = b_ - a_; t = float(np.clip((Q[i] - a_) @ ab / max(1e-12, ab @ ab), 0, 1)); d += x * (Dj[k] * (1 - t) + Dj[k + 1] * t)
+        Q2[i] = Q[i] + d
+    for k in ('head', 'nose', 'hinge', 'chin'): J[k] = J[k] + Dj[-1]
+    J['NK'] = N2; J['head'] = N2[-1]
+    if SK is not None: SK = SK + Dj[-1]
+    if EYES: EYES = [e + Dj[-1] for e in EYES]
+    log('neck stretched', f, 'x: the head moved', np.round(Dj[-1] / H, 3).tolist(), 'H')
+    return Q2, SK, EYES
+
+
+def drake_class(P, out, W, J, H):
+    """RS-965 a dragon's paint classes for the game's recolour: 1 the scales, 2 the pale belly plates, 3 the wing membranes, 0 kept as
+    painted - horns, claws, teeth, eyes (pale or dark small parts on the head, the paws and in the mouth)"""
+    L = out @ LUM; mx = out.max(1); sat = (mx - out.min(1)) / np.maximum(1e-4, mx)
+    lead = np.array([w[0][0] if w else 0 for w in W]); k = np.ones(len(P), int)
+    if XM is not None: k[XM] = 3
+    pale = (sat < float(RC.get('bellySat', .42))) & (L > float(RC.get('bellyL', .42)))
+    body = ~np.isin(lead, list(HEADS | WINGB)) & ~np.isin(lead, [4 + 4 * li + 3 for li in range(4)])
+    k[pale & body & (k != 3)] = 2
+    hd = np.isin(lead, list(HEADS)); medh = np.median(L[hd]) if hd.any() else .3
+    k[hd & pale & (P[:, 2] > J['head'][2] + .01 * H)] = 0   # (horns, brow spikes)
+    import colorsys
+    hue = np.array([colorsys.rgb_to_hsv(*c)[0] * 360 for c in out]); hh = RC.get('hornHue', [15, 75])
+    hn = np.isin(lead, list(HEADS | NECKS)) & (np.linalg.norm(P - J['head'], axis=1) < float(RC.get('hornR', .3)) * H)
+    hm = hn & (hue > hh[0]) & (hue < hh[1]) & (sat > .1) & (P[:, 2] > J['head'][2] + .02 * H); k[hm] = 0   # (horns of horn's own tan, not the scales' hue, above the head's joint: led by the head or the neck's top, as they sweep back over it)
+    log('drake horns by hue', int(hm.sum()), 'of', int(hn.sum()), 'near the head; hue there', np.round(np.percentile(hue[hn], [10, 50, 90]), 0).tolist() if hn.any() else None, 'tan z', np.round(np.percentile(P[hn & (hue > hh[0]) & (hue < hh[1]), 2], [5, 50, 95]), 3).tolist() if (hn & (hue > hh[0]) & (hue < hh[1])).any() else None, 'head z', round(float(J['head'][2]), 3), 'sat', np.round(np.percentile(sat[hn & (hue > hh[0]) & (hue < hh[1])], [10, 50, 90]), 2).tolist() if (hn & (hue > hh[0]) & (hue < hh[1])).any() else None)
+    k[hd & pale & np.isin(lead, [JAWB] if JAWB is not None else [])] = 0   # (teeth)
+    k[hd & (L < .45 * medh)] = 0   # (eyes, nostrils)
+    paw = np.isin(lead, [4 + 4 * li + 3 for li in range(4)]); k[paw & ((L < .5 * np.median(L[paw])) | pale)] = 0   # (claws)
+    log('drake classes: scales', int((k == 1).sum()), 'belly', int((k == 2).sum()), 'membrane', int((k == 3).sum()), 'kept', int((k == 0).sum()))
+    return k
 
 
 def straighten_head(P, W, J, H):
@@ -624,11 +786,11 @@ def regions(W, NRM):
     lab = np.zeros(len(W), int)
     for i, w in enumerate(W):
         b = w[0][0] if w else 0
-        if b == 3: lab[i] = 0
-        elif b == 2: lab[i] = 1
+        if b in HEADS: lab[i] = 0
+        elif b in NECKS: lab[i] = 1
         elif 4 <= b < 20: lab[i] = 5 + (b - 4) // 4
-        elif b >= 24: lab[i] = 10
-        elif b >= 20: lab[i] = 9
+        elif b in WINGB: lab[i] = 10
+        elif b in TAILB: lab[i] = 9
         else: lab[i] = 2 if NRM[i, 2] > .5 else 4 if NRM[i, 2] < -.4 else 3
     return lab
 
@@ -679,7 +841,9 @@ def level_head(P, W, J, H, C, a):
     degrees down, the ears level. Gives the turned points, the joints, the skull's middle and the eyes (the darkest small patch on the
     seen side of the face, mirrored across the head)"""
     import mathutils
-    fh = np.array([sum(f for b, f in w if b == 3) for w in W]); fn = np.array([sum(f for b, f in w if b == 2) for w in W])
+    fh = np.array([sum(f for b, f in w if b in HEADS) for w in W]); fn = np.array([sum(f for b, f in w if b == 2) for w in W])
+    if DCH:   # (RS-965: the jaw turns with the head, the neck chain by how far up it each bone is - the root a little, the top nearly all)
+        fr = {2: 1 / (NNECK + 1)}; fr.update({b: (i + 2) / (NNECK + 1) for i, b in enumerate(NKB)}); fn = np.array([sum(f * fr[b] for b, f in w if b in fr) for w in W])
     hv = fh > .7
     if hv.sum() < 30: log('head: too few head points'); return P, J, None, None
     hi_ = np.nonzero(hv)[0]; t0 = -(P[hi_, 1]); tq = np.percentile(t0, [12, 50, 94])
@@ -720,9 +884,15 @@ def level_head(P, W, J, H, C, a):
     log('head: symmetry plane yaw', yaw, 'roll', roll, 'mirror error', round(s0 / H, 4), '->', round(best[0] / H, 4), 'H; muzzle yaw', round(math.degrees(math.atan2(f[0], -f[1])), 1), '-> turned', round(ang, 1), 'deg, pitch left at', round(pit, 1))
     Q = P.copy(); piv = J['head'].copy()
     if ang > 1.5 and not RC.get('noLevel'):
-        for k_, f_ in ((1.0, fh), (.5, fn)):
-            Rk = np.array(mathutils.Quaternion().slerp(q, k_).to_matrix()); m = f_ > 0
-            Q[m] += f_[m, None] * ((P[m] - piv) @ Rk.T + piv - P[m])
+        if DCH:   # (each point by its own share: the head and jaw whole, the neck by its place on the chain)
+            ff = np.minimum(1, fh + fn); m = ff > 0
+            for i in np.nonzero(m)[0]:
+                Rk = np.array(mathutils.Quaternion().slerp(q, float(ff[i])).to_matrix()); Q[i] = (P[i] - piv) @ Rk.T + piv
+            for k in ('hinge', 'chin'): J[k] = (J[k] - piv) @ Rm_.T + piv
+        else:
+            for k_, f_ in ((1.0, fh), (.5, fn)):
+                Rk = np.array(mathutils.Quaternion().slerp(q, k_).to_matrix()); m = f_ > 0
+                Q[m] += f_[m, None] * ((P[m] - piv) @ Rk.T + piv - P[m])
         for k in ('nose',): J[k] = (J[k] - piv) @ Rm_.T + piv
         sk = (sk - piv) @ Rm_.T + piv
     cq = (cen - piv) @ Rm_.T + piv if ang > 1.5 and not RC.get('noLevel') else cen   # (the head's middle plane, x = cq[0] once turned: the muzzle's tip and the skull's middle on it, the tip taken from a band along that plane so a tusk or a whisker off to one side is not the tip)
@@ -780,10 +950,17 @@ def main_q():
     for k in LEGS: leg_joints(Pb, k, paths[k], H, zmin, J)
     find_spine(Pb, J, H, zmin)
     if XM is not None: WB = wing_bones_q(Pc, XM, np.sign(Pc[:, 0] - J['cx']), H, J['cx'])
+    if DCH: find_neck_chain(Pc, J, H, NB)
     for k, v in OV.items():   # (overrides: a joint as [x, y, z], or {x: .., y: .., z: ..} changing only those)
         if isinstance(v, dict): J[k] = np.array([v.get(a, J[k][i]) for i, a in enumerate('xyz')])
         else: J[k] = np.array(v, float)
     for k in sorted(J): log('  J', k, np.round(J[k], 4).tolist() if not isinstance(J[k], (float, dict)) else J[k] if isinstance(J[k], float) else '')
+    if DCH:
+        for k in ('NK0', 'NK1', 'NK2', 'NK3', 'NK4', 'NK5'):
+            if k in OV: J['NK'][int(k[2])] = np.array(OV[k], float)
+        J['neck'] = J['NK'][0]; J['head'] = J['NK'][-1]; find_jaw(Pc, J, H)
+        for k in ('hinge', 'chin'):
+            if k in OV: J[k] = np.array(OV[k], float)
     route = RC.get('paint', 'proj')
     if route == 'proj' and QS is not None: out, src = paint_proj(a, smp, Pc, col, J, H, NB)
     else: out = paint_q(proj, a, Pc, col, J, H, NB); src = (a <= .5).astype(int)
@@ -800,9 +977,10 @@ def main_q():
     else: crow, chue = {}, (0, 0, 0, 0)
     if RC.get('levelHead', True): Q, J, SK, EYES = level_head(Pc, W, J, H, out, a)
     else: (Q, J), SK, EYES = straighten_head(Pc, W, J, H), None, None
+    if DCH and float(RC.get('neckStretch', 1)) != 1: Q, SK, EYES = neck_stretch(Q, W, J, H, SK, EYES)
     K = 1.0 / H; GZ = zmin; cx = J['cx']; y0 = J['mid'][1]
     G = lambda p: [round(float((p[0] - cx) * K), 4), round(float((p[2] - GZ) * K), 4), round(float(-(p[1] - y0) * K), 4)]
-    kc = skin_class(Pc, out, J, H)
+    kc = drake_class(Q, out, W, J, H) if DCH else skin_class(Pc, out, J, H)   # (a dragon's by its turned and stretched points: its joints are those)
     used = sorted({i for t in keep for i in t}); remap = {o: k for k, o in enumerate(used)}
     Pp = [G(Q[i]) for i in used]; Wu = [W[i] for i in used]; Cu = [out[i] for i in used]; Ku = [int(kc[i]) for i in used]; Tu = [tuple(remap[i] for i in t) for t in keep]
     lo = [min(p[k] for p in Pp) for k in range(3)]; hi = [max(p[k] for p in Pp) for k in range(3)]
@@ -819,7 +997,8 @@ def main_q():
     rig = {'beast': 1, 'H': round(hi[1] - lo[1], 4), 'L': round(hi[2] - lo[2], 4), 'mid': G(J['mid']), 'neck': G(J['neck']), 'head': G(J['head']), 'nose': G(J['nose']),
            'legs': [[G(J[k + '.' + j]) for j in ('sh', 'el', 'wr', 'ft', 'to')] for k in LEGS]}
     if TA: rig['tail'] = [G(p) for p in TA['pts']]
-    if J.get('WB'): rig['wings'] = [[G(p) for p in J['WB'][s_]] for s_ in (-1, 1)]   # (RS-964: [left, right], each root, wrist, tip)
+    if J.get('WB'): rig['wings'] = [[G(p) for p in J['WB'][s_]] for s_ in (-1, 1)]   # (RS-964: [left, right], each root, wrist, tip; RS-965 the dragon's root, elbow, wrist, tip)
+    if DCH: rig['dragon'] = 1; rig['neckJ'] = [G(p) for p in J['NK']]; rig['jaw'] = [G(J['hinge']), G(J['chin'])]   # (RS-965: the neck chain's joints from the root, the jaw's hinge and chin)
     if J.get('WB') and RC.get('wingFold'): rig['wingFold'] = RC['wingFold']   # (the rest fold, mobkBeastWings' F)
     if XM is not None: rig['Hb'] = round(max(p[1] for p, o in zip(Pp, used) if not XM[o]) - lo[1], 4)   # (RS-964: the height without the wings - what the kit is sized by, as the old figures' heights leave theirs out)
     if SK is not None: rig['skull'] = G(SK)
@@ -832,7 +1011,7 @@ def main_q():
         rig['cref'] = {g: [round(sum(w * c[k] for w, c in v) / sum(w for w, _ in v) / 255, 3) for k in range(3)] for g, v in gs.items()}
         rig['chue'] = [round(x, 4) for x in chue[:2]]
     log('rig', json.dumps(rig)); log('verts', len(Pp), 'tris', len(Tu))
-    joints = {k: G(v) for k, v in J.items() if not isinstance(v, (float, dict))}
+    joints = {k: G(v) for k, v in J.items() if not isinstance(v, (float, dict, list, tuple))}
     json.dump({'skin': skin, 'rig': rig, 'joints': joints}, open(os.path.join(OUT, NAME + '.json'), 'w'), separators=(',', ':'))
     if SHOTS: shots_q(me, Pc, Q, W, out, kc, J, H, TA)
     log('DONE')
@@ -857,7 +1036,7 @@ def shots_q(me, P, Q, W, col, KC, J, H, TA):
     an = nt.nodes.new('ShaderNodeAttribute'); nt.links.new(an.outputs['Color'], bs.inputs['Base Color']); rest.data.materials.append(mat)
     jm = bpy.data.materials.new('j'); jm.use_nodes = True; jb = jm.node_tree.nodes['Principled BSDF']; jb.inputs['Base Color'].default_value = (1, 0, 0, 1); jb.inputs['Emission Color'].default_value = (1, 0, 0, 1); jb.inputs['Emission Strength'].default_value = 3
     balls = []
-    pts = [v for k, v in J.items() if not isinstance(v, (float, dict))] + (list(TA['pts']) if TA else []) + ([p for s_ in (-1, 1) for p in J['WB'][s_]] if J.get('WB') else [])
+    pts = [v for k, v in J.items() if not isinstance(v, (float, dict, list, tuple))] + (list(J['NK']) if DCH else []) + (list(TA['pts']) if TA else []) + ([p for s_ in (-1, 1) for p in J['WB'][s_]] if J.get('WB') else [])
     for p in pts:
         bpy.ops.mesh.primitive_uv_sphere_add(radius=.012 * H, location=tuple(p)); b = bpy.context.active_object; b.data.materials.append(jm); balls.append(b)
     sc.render.engine = 'BLENDER_EEVEE'; sc.render.resolution_x = 560; sc.render.resolution_y = 420
