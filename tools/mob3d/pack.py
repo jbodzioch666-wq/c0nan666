@@ -847,6 +847,22 @@ function mobkSerpSh(sh, F, tint){
     + '    diffuseColor.rgb = mix(diffuseColor.rgb, st*uStTint, uStOn); }\n'
     + '  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.4, vec3(0.1, 0.035, 0.04));');
 }
+function mobkSerpMouth(head, msh, q){   /* (RS-978 kitMouth: a round sucker mouth on the head bone - a lip ring, a dark throat and rings of teeth pointing in - for a jawless kit whose mesh has only a hollow there; placed on the mesh's own mouth: its last band of points (band of the length), skinned in the first pose and read in the head bone's space; q: r (x that rim's radius), z (x the mouth's radius, back from the rim), y, band, rings, n, tl and tw (a tooth's length and width, x the mouth's radius), lip, tooth, throat) */
+  const T = THREE, g = new T.Group(), P = msh.geometry.attributes.position, bt = (msh.applyBoneTransform || msh.boneTransform); let zMax = -1e9; for (let i=0;i<P.count;i++) zMax = Math.max(zMax, P.getZ(i)); const zc = zMax - (q.band || 0.02);
+  msh.updateMatrixWorld(true); head.updateMatrixWorld(true); const V = [], v = new T.Vector3(); for (let i=0;i<P.count;i++) if (P.getZ(i) > zc){ v.fromBufferAttribute(P, i); bt.call(msh, i, v); v.applyMatrix4(msh.matrixWorld); V.push(head.worldToLocal(v.clone())); }
+  if (!V.length) return null; const c = new T.Vector3(); for (const p of V) c.add(p); c.multiplyScalar(1/V.length); let zF = -1e9; for (const p of V) zF = Math.max(zF, p.z);
+  const rs = V.map(p=>Math.hypot(p.x - c.x, p.y - c.y)).sort((a, b)=>a - b), rim = rs[Math.floor(rs.length*0.6)];
+  const rr = rim*(q.r || 0.8), lipC = q.lip || '#b07070', thC = q.throat || '#2a0e12', toC = q.tooth || '#e6dcc0';
+  g.position.set(c.x, c.y + (q.y || 0)*rr, zF - (q.z || 0.15)*rr);
+  const lipM = new T.MeshStandardMaterial({ color:lipC, roughness:0.35 }), thM = new T.MeshStandardMaterial({ color:thC, roughness:0.6, side:T.DoubleSide }), toM = new T.MeshStandardMaterial({ color:toC, roughness:0.3 });
+  const lip = new T.Mesh(new T.TorusGeometry(rr, rr*0.16, 14, 48), lipM); g.add(lip);
+  const th = new T.Mesh(new T.CircleGeometry(rr*0.98, 40), thM); th.position.z = -rr*0.12; g.add(th);
+  const inner = new T.Mesh(new T.RingGeometry(rr*0.25, rr*0.98, 40, 1), new T.MeshStandardMaterial({ color:lipC, roughness:0.4, side:T.DoubleSide })); inner.position.z = -rr*0.06; g.add(inner);
+  const rings = q.rings || 3, n0 = q.n || 16, cg = new T.ConeGeometry(1, 1, 10); cg.translate(0, 0.5, 0);
+  for (let j=0;j<rings;j++){ const rad = rr*(0.88 - j*0.2), n = Math.max(6, Math.round(n0*(1 - j*0.22))), len = rr*(q.tl || 0.32)*(1 - j*0.18), w = rr*(q.tw || 0.075)*(1 - j*0.15);
+    for (let i=0;i<n;i++){ const a = (i + j*0.5)/n*Math.PI*2, t = new T.Mesh(cg, toM); t.scale.set(w, len, w); t.position.set(Math.cos(a)*rad, Math.sin(a)*rad, -rr*0.04 - j*rr*0.05);
+      t.lookAt(0, 0, -rr*0.6); t.rotateX(Math.PI/2); g.add(t); } }   /* (each tooth leans in and back, toward the throat) */
+  g.traverse(m=>{ if (m.isMesh){ m.castShadow = true; m.userData.part = 'mouth'; } }); head.add(g); return g; }
 function m3dSerpentKit(o){
   const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
   if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
@@ -859,11 +875,14 @@ function m3dSerpentKit(o){
   const NB = R.n, hd = SRP_KIT.hood, bump = s=>s <= hd[0] || s >= hd[2] ? 0 : s < hd[1] ? Math.sin((s - hd[0])/(hd[1] - hd[0])*Math.PI/2) : Math.cos((s - hd[1])/(hd[2] - hd[1])*Math.PI/2);
   for (let i=0;i<NB;i++){ const h = new T.Group(), s = i/(NB - 1); h.position.set(0, 0, s*k); root.add(h); rig.sb.push({ h, s, hood:o.frill ? bump(s) : 0, last:i===NB - 1 ? 1 : 0 }); }
   const head = rig.sb[NB - 1].h, jaw = new T.Group(); jaw.position.set(0, R.jaw[1]*k, (R.jaw[2] - 1)*k); head.add(jaw); rig.head = head; rig.jaw = jaw; rig.hoodN = !!o.frill;
-  rig.off = kind==='eel' ? 0 : -R.bot*k*fat - R0*0.62*0.9;   /* (the hide's belly where the old tube's flattened belly lay: on the floor) */
+  rig.off = kind==='eel' ? 0 : -R.bot*k*fat - R0*0.62*0.9;
+  if (o.kitLift) rig.off += o.kitLift*R.R*k*fat;   /* (RS-978 kitLift: raised by so many of its own radii - the forest wyrm's moss and belly plates hang below its line and sank the coil into the floor) */   /* (the hide's belly where the old tube's flattened belly lay: on the floor) */
   const bones = []; for (const q of rig.sb){ const b = new T.Bone(); q.h.add(b); bones.push(b); } { const b = new T.Bone(); jaw.add(b); bones.push(b); }
   if (or.tongue){ const tg = or.tongue; tg.parent && tg.parent.remove(tg); tg.scale.setScalar(1.15*th*0.85); tg.position.set(0, (R.jaw[1] + 0.004)*k, (R.L - 1)*k*0.6); tg.visible = false; head.add(tg); rig.tongue = tg; rig.tz = tg.position.z; }   /* (the old figure's forked tongue, flicking from the kit's mouth) */
   const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = SRP_KIT.rough; if (mt.normalScale) mt.normalScale.set(0.6, 0.6);
-  if (mobkSerpTex(n)){ mt.userData.stex = n; mt.userData.stTint = o.kitDye ? { dye:o.kitDye, tint:o.kitTint || null } : o.kitTint || null; } m3dRimify(mt);
+  if (mobkSerpTex(n)){ mt.userData.stex = n; mt.userData.stTint = o.kitDye ? { dye:o.kitDye, tint:o.kitTint || null } : o.kitTint || null; }
+  if (o.kitSmooth){ mt.normalMap = null; mt.roughness = o.kitSmooth; mt.userData.kitSmooth = 1; }   /* (RS-978 kitSmooth: a wet smooth hide - the leech - with no scale relief, the number its roughness) */
+  m3dRimify(mt);
   const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.frustumCulled = false; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
   msh.bind(new T.Skeleton(bones)); rig.skf = msh; rig.tube = msh;
   const jawK = o.kitJaw || SRP_KIT.jaw, eel = kind==='eel';
@@ -876,6 +895,8 @@ function m3dSerpentKit(o){
     r.jaw.rotation.x = Math.max(0, (eel ? 0.05 + wind*0.3 + strike*0.65 : 0.03 + wind*0.45 + strike*1.0) - 0.04)*jawK;
     if (r.tongue){ r.tongue.visible = (Math.sin(t*3.1) > 0.55 || Math.sin(t*7.3) > 0.9) && strike < 0.2 && wind < 0.3; r.tongue.position.z = r.tz + Math.max(0, Math.sin(t*20))*0.008; } };
   anim(rig, 0.7, 0, 0, 0, 0, null);
+  if (o.kitMouth){ root.updateMatrixWorld(true); rig.mouth = mobkSerpMouth(head, msh, o.kitMouth); }   /* (RS-978) */
+  if (o.kitBreath) rig.necks = [{ head, mouth:new T.Vector3(0, R.jaw[1]*k*0.5, R.R*k*fat*0.5) }];   /* (RS-978 kitBreath: a breathing serpent - the forest wyrm - breathes from its own nose: isoDrawBreath reads rig.necks' heads and mouths) */
   M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:al } }));   /* (the old figure's height and foot: scaled and hit as before) */
   return root;
 }
@@ -1236,6 +1257,50 @@ function mobkTentArm(r, A, pts, F){ const Q = r.tnt, S = mobkTentArm, v = S.v ||
   for (let i=0;i<Q.NB;i++){ const h = A.kb[i], u = Q.u[i];
     if (u >= 0) m3dOnSpine(h, pts, F, u); else { m3dOnSpine(h, pts, F, 0); v.copy(F.T[0]).multiplyScalar(u*Q.L); h.position.add(v); }
     if (Q.roll) h.rotateZ(Q.roll); h.scale.set(Q.sx[i], Q.sy[i], 1); } }
+/* (RS-978) a portrait whose kit has another body plan than its old figure (the werewolf, the shambling mound and the xorn on the people's
+   rig, the forest wyrm a serpent) names its old figure in o.oldFig ({paint, o, h}, a portrait without a kit): until the kit has come, or if
+   it can't be had, that old figure stands in (built by the template's builders in its place; the template's key still says the kit is
+   missing, so the copy is rebuilt as the kit when it comes, mobkSwap) */
+/* (RS-978) lit eyes on a people's-rig kit (o.kitLitEye: the shambling mound's green, the werewolf's amber, the xorn's one great yellow eye):
+   the kit's own painted eye patches, found by hue (E.hue [lo, hi] degrees, E.s and E.v the least saturation and brightness of the
+   picture's sRGB colour) on the points led by E.bones (default the head, 2), split left and right (E.n 2) or one (E.n 1), each pulled to
+   its densest core (E.near of the height); on each a glossy eye disc (a canvas iris, E.iris to E.iris2, a round or slit pupil E.slit, a
+   highlight) facing out along the patch's normal, E.out proud of it, lit (E.glow), and a soft glow sprite (E.halo) - hung on the patch's
+   bone so it moves with the face; E.front, E.xw, E.y0 keep the search on the face (a fern on the mound's shoulder was as green). Found
+   once a kit and setting */
+function mobkLitEyes(m, bones, o, mats, RIG){ const T = THREE, E = o.kitLitEye, n = o.mobk, R = MOBK_RIGS[n]; if (!E || !R) return;
+  const key = JSON.stringify(E); R._litEye = R._litEye || {}; let out = R._litEye[key];
+  const g = m.geometry, P = g.attributes.position, C = g.attributes.color, N = g.attributes.normal, J = g.attributes.skinIndex, W = g.attributes.skinWeight; if (!P || !C || !N || !J) return;
+  if (!g.boundingBox) g.computeBoundingBox(); const H = g.boundingBox.max.y - g.boundingBox.min.y;
+  if (out===undefined){ const B = E.bones || [2], h0 = (E.hue || [80, 160])[0], h1 = (E.hue || [80, 160])[1], L = [], all = []; let mx = 0;
+    const sr = v=>Math.pow(Math.max(0, Math.min(1, v/1.12)), 1/2.2);
+    for (let i=0;i<P.count;i++){ if (!B.includes(J.getX(i)) || W.getX(i) < 0.4) continue; all.push(i); mx += P.getX(i);
+      const r = sr(C.getX(i)), gg = sr(C.getY(i)), b = sr(C.getZ(i)), mxc = Math.max(r, gg, b), mnc = Math.min(r, gg, b), d = mxc - mnc; if (mxc < (E.v || 0.3) || d/Math.max(1e-6, mxc) < (E.s || 0.35)) continue;
+      let h = mxc===r ? ((gg - b)/d) % 6 : mxc===gg ? (b - r)/d + 2 : (r - gg)/d + 4; h *= 60; if (h < 0) h += 360; if (h0 <= h1 ? (h >= h0 && h <= h1) : (h >= h0 || h <= h1)) L.push(i); }
+    mx = all.length ? mx/all.length : 0; out = [];
+    if (E.front || E.xw){ const zs = all.map(i=>P.getZ(i)).sort((x, y)=>x - y), zq = zs[Math.floor(zs.length*(E.front || 0))] || -1e9; for (let k=L.length-1;k>=0;k--){ const i = L[k]; if (P.getZ(i) < zq || (E.xw && Math.abs(P.getX(i) - mx) > E.xw*H) || (E.y0 != null && P.getY(i) < g.boundingBox.min.y + E.y0*H)) L.splice(k, 1); } }   /* (only the face: in front of E.front of its points, within E.xw of the middle, above E.y0 of the height) */
+    const at = i=>[P.getX(i), P.getY(i), P.getZ(i)], dd = (i, c)=>Math.hypot(P.getX(i) - c[0], P.getY(i) - c[1], P.getZ(i) - c[2]), med = (A, q)=>{ const v = A.map(i=>at(i)[q]).sort((x, y)=>x - y); return v[v.length >> 1]; };
+    const groups = (E.n || 2)===1 ? [L] : [L.filter(i=>P.getX(i) < mx), L.filter(i=>P.getX(i) >= mx)];
+    for (let A of groups){ if (A.length < 3) continue; let c = [0, 1, 2].map(q=>med(A, q));
+      for (let it=0;it<3;it++){ const K = A.filter(i=>dd(i, c) < (E.near || 0.03)*H); if (K.length < 3) break; A = K; c = [0, 1, 2].map(q=>A.reduce((s_, i)=>s_ + at(i)[q], 0)/A.length); }
+      const ds = A.map(i=>dd(i, c)).sort((x, y)=>x - y), r = Math.min((E.rMax || 0.02)*H, Math.max((E.rMin || 0.006)*H, ds[Math.floor(ds.length*0.75)]*(E.grow || 1.2)));
+      const nn = [0, 1, 2].map(q=>A.reduce((s_, i)=>s_ + [N.getX(i), N.getY(i), N.getZ(i)][q], 0)), nl = Math.hypot(...nn) || 1, cnt = {}; for (const i of A) cnt[J.getX(i)] = (cnt[J.getX(i)] || 0) + 1;
+      out.push({ p:c, r, n:nn.map(v=>v/nl), b:+Object.keys(cnt).sort((x, y)=>cnt[y] - cnt[x])[0], k:A.length }); }
+    if ((E.n || 2)===2 && out.length===1){ const G_ = out[0]; out.push({ p:[2*mx - G_.p[0], G_.p[1], G_.p[2]], r:G_.r, n:[-G_.n[0], G_.n[1], G_.n[2]], b:G_.b, k:G_.k, mirrored:true }); }
+    R._litEye[key] = out; }
+  if (!out.length) return;
+  const mk = 'litEye|' + key; let em = mats[mk];
+  if (!em){ const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), gr = x.createRadialGradient(64, 64, 6, 64, 64, 62);
+    gr.addColorStop(0, E.iris || '#c8ff60'); gr.addColorStop(0.75, E.iris2 || '#3aa020'); gr.addColorStop(0.9, '#102008'); gr.addColorStop(1, '#060a04'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    if (E.slit){ x.fillStyle = '#050403'; x.beginPath(); x.ellipse(64, 64, 9, 44, 0, 0, Math.PI*2); x.fill(); } else if (E.pupil){ x.fillStyle = '#050403'; x.beginPath(); x.arc(64, 64, E.pupil*62, 0, Math.PI*2); x.fill(); }
+    x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.arc(46, 42, 8, 0, Math.PI*2); x.fill(); const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
+    em = mats[mk] = new T.MeshStandardMaterial({ map:tx, roughness:0.1, metalness:0, emissive:new T.Color('#ffffff'), emissiveMap:tx, emissiveIntensity:E.glow==null ? 0.6 : E.glow }); }
+  let eg = mobkLitEyes.geo; if (!eg){ eg = mobkLitEyes.geo = new T.RingGeometry(0.001, 1, 28, 6); const Pq = eg.attributes.position; for (let i=0;i<Pq.count;i++) Pq.setZ(i, Math.sqrt(Math.max(0, 1 - Pq.getX(i)**2 - Pq.getY(i)**2))); eg.computeVertexNormals(); }   /* (a dome, its iris laid flat across it) */
+  m.updateMatrixWorld(true);
+  for (const S of out){ const bn = bones[S.b] || bones[2]; if (!bn) continue; const wp = m.localToWorld(new T.Vector3(...S.p)), wn = new T.Vector3(...S.n).transformDirection(m.matrixWorld), sc = m.matrixWorld.getMaxScaleOnAxis();
+    const d = new T.Mesh(eg, em), lp = bn.worldToLocal(wp.clone().addScaledVector(wn, (E.out || 0.002)*H*sc)); bn.add(d); d.position.copy(lp); d.scale.set(S.r, S.r, S.r*(E.bulge || 0.35)); d.lookAt(wp.clone().addScaledVector(wn, H*sc)); d.userData.part = 'eye'; d.castShadow = false;
+    if (E.halo !== 0 && M3D.glowMat){ const sp = new T.Sprite(M3D.glowMat(E.haloCol || E.iris || '#c8ff60', E.halo || 0.45)); sp.position.copy(lp); sp.scale.setScalar(S.r*(E.haloK || 4)); sp.userData.part = 'eyeGlow'; bn.add(sp); } } }
+function mobkStandPt(pt){ const o = pt && pt.o; if (!o || !o.oldFig || !o.mobk || MOBK_RIGS[o.mobk]) return pt; if (MOBK_LIST[o.mobk]!==undefined) mobkLoad(o.mobk); return o.oldFig; }
 '''
 
 
@@ -1406,6 +1471,19 @@ if 'm3dTentKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (batch 16):
     rep("        const F = m3dSpineFrames(pts); m3dTubeSet(A.tb, pts, F, r.rad); }); };", "        const F = m3dSpineFrames(pts); if (r.armSet) r.armSet(r, A, pts, F); else m3dTubeSet(A.tb, pts, F, r.rad); }); };   /* (batch 16: a kit's arm hide on the line) */")
     rep("    const L = 0.42 + n*0.008; rig.arms = [];", "    const L = 0.42 + n*0.008; rig.arms = []; rig.armL = L;")
     rep("m.customProgramCacheKey = ()=>'m3drimstex'; }", "m.customProgramCacheKey = ()=>'m3drimstex' + (m.userData.kind==='skin' ? 's' : ''); }")
+
+if 'mobkLitEyes(m, bones, o' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-978): a people's-rig kit's own painted eyes lit (o.kitLitEye)
+    rep("    m.bind(new T.Skeleton(bones)); rig.skf = m; return m; };", "    m.bind(new T.Skeleton(bones)); rig.skf = m; if (o && o.kitLitEye && typeof mobkLitEyes==='function') try{ mobkLitEyes(m, bones, o, mats, RIG); }catch(err){ console.warn(err); }   /* (RS-978: its painted eyes lit) */\n    return m; };")
+
+if 'mobkStandPt(pt)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-978): a portrait's old figure (o.oldFig) stands in until its kit comes
+    rep("    try{ t = m3dBuilders().get(pt.paint)(pt.o||{}); }catch(e){ err = e; } finally { M3D_COLLECT = null; }",
+        "    try{ const sp = typeof mobkStandPt==='function' ? mobkStandPt(pt) : pt; t = m3dBuilders().get(sp.paint)(sp.o||{}); }catch(e){ err = e; } finally { M3D_COLLECT = null; }   /* (RS-978: or its old figure, standing in for a kit still to come) */")
+    rep("    if (st.raw){ const t = m3dTemplateSkin(pt, key, st.raw); M3D_TRY.delete(key); return t; }",
+        "    if (st.raw){ const t = m3dTemplateSkin(typeof mobkStandPt==='function' ? mobkStandPt(pt) : pt, key, st.raw); M3D_TRY.delete(key); return t; }")
+    rep("  const szK = monSizeK(m), ph = pt.paint===mpHumanoid && (pt.h||1) < 0.82 ? 0.82 - (0.82 - pt.h)*0.4 : (pt.h||1),",
+        "  const spt = pt.o && pt.o.oldFig && pt.o.mobk && !MOBK_RIGS[pt.o.mobk] ? pt.o.oldFig : pt;   /* (RS-978: an old figure standing in for its kit keeps its own size) */\n  const szK = monSizeK(m), ph = spt.paint===mpHumanoid && (spt.h||1) < 0.82 ? 0.82 - (0.82 - spt.h)*0.4 : (spt.h||1),")
+    rep("  return m3dTemplateSkin(pt, key, m3dBuilders().get(pt.paint)(pt.o||{}));\n}",
+        "  const sp = typeof mobkStandPt==='function' ? mobkStandPt(pt) : pt;   /* (RS-978: a kit still to come: its old figure stands in) */\n  return m3dTemplateSkin(sp, key, m3dBuilders().get(sp.paint)(sp.o||{}));\n}")
 
 mobs = json.load(open(os.path.join(HERE, 'mobs.json')))
 FACE_PX, FACE_KB = 256, 25

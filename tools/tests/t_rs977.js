@@ -1,5 +1,5 @@
 // RS-977: four hard rigging cases of the image-to-3D remake.
-//   wyvern, forest wyrm (kit wyvern): the two-legged dragon kit with wings rigged by tools/mob3d/wingrig.py (two mirror-image wings on
+//   wyvern (kit wyvern; RS-978 moved the forest wyrm onto its own serpent kit, see t_rs978): the two-legged dragon kit with wings rigged by tools/mob3d/wingrig.py (two mirror-image wings on
 //     three bones each, rig.wingRig 2) that follow the old figure's own wing turn (mobkWingFollow): through the idle sway, the walk, the
 //     wind-up, the strike and flight the kit wing's line stays within WING_DEG of the old membrane's, with few stretched edges; it dies
 //     onto a flank by its seed (DRK_KIT.deadW roll), wings laid to the floor
@@ -35,7 +35,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0);
     const W0 = {}; for (const k of ['wyvern', 'giant owl']){ const [m, e] = make(k); M3D.live.add(e); W0[k] = { m, e, holder:e.holder, root0:e.root, skin:!!skOf(e), wait:MOBK_WAIT.has(e), names:mobkNames(PT(k)).join() }; }
     out.ready = await mobkReady(KITS);
     out.standin = {}; for (const k in W0){ const w = W0[k], e = M3D.inst.get(w.m); out.standin[k] = { names:w.names, oldSkin:w.skin, waited:w.wait, same:e===w.e && w.e.holder===w.holder, newRoot:w.e.root!==w.root0 && !w.root0.parent, skin:!!skOf(w.e), swapped:w.e.mkSwapped, wait:MOBK_WAIT.has(w.e) }; drop(w.m, w.e); }
-    const LIST = { 'wyvern':'wyvern', 'forest wyrm':'wyvern', 'great wyrm':'wyrm', 'giant vulture':'vulture', 'giant owl':'owl' };
+    const LIST = { 'wyvern':'wyvern', 'great wyrm':'wyrm', 'giant vulture':'vulture', 'giant owl':'owl' };
     for (const k in LIST){ const kit = LIST[k], pt = PT(k), dragon = pt.paint===mpDragon, R = MOBK_RIGS[kit], S = MOBK_PARTS[kit].skin;
       const [m, e] = make(k); const sk = skOf(e), LW = leadOf(sk, kit);
       out.kits[k] = { kit:mobkNames(pt).join(), skinned:!!(sk && sk.skeleton && sk.skeleton.bones.length===S.bones.length), bones:S.bones.length, pts:sk.geometry.attributes.position.count, tris:sk.geometry.index.count/3, wingRig:R.wingRig || 0, biped:!!e.rig.biped, follow:!!e.rig.dkF };
@@ -72,17 +72,17 @@ module.exports = async page=>{ page.setDefaultTimeout(0);
   const fail = (t, d)=>{ throw new Error(t + ': ' + JSON.stringify(d)); };
   for (const k in r.standin){ const s = r.standin[k]; if (s.oldSkin || !s.waited || !s.same || !s.newRoot || !s.skin || s.swapped!==1 || s.wait) fail('before its kit is here the ' + k + ' is the old figure, and is rebuilt in place as the kit', s); }
   if (!r.vultureOld || !r.owlOld) fail('the giant vulture and the giant owl stay on the old figure (their kits are not good enough)', [r.vultureOld, r.owlOld]);
-  const WANT = { 'wyvern':['wyvern', 39], 'forest wyrm':['wyvern', 39], 'great wyrm':['wyrm', 39], 'giant vulture':['vulture', 10], 'giant owl':['owl', 10] };
+  const WANT = { 'wyvern':['wyvern', 39], 'great wyrm':['wyrm', 39], 'giant vulture':['vulture', 10], 'giant owl':['owl', 10] };
   for (const k in WANT){ const a = r.kits[k]; if (!a || a.kit!==WANT[k][0] || !a.skinned || a.bones!==WANT[k][1]) fail('the ' + k + ' is the ' + WANT[k][0] + ' kit, skinned on its ' + WANT[k][1] + ' bones', a); }
-  for (const k of ['wyvern', 'forest wyrm']){ const a = r.kits[k]; if (a.wingRig!==2 || !a.biped || !a.follow) fail('the ' + k + ' stands on two legs with wings rigged by wingrig.py that follow the old wings', a); }
+  for (const k of ['wyvern']){ const a = r.kits[k]; if (a.wingRig!==2 || !a.biped || !a.follow) fail('the ' + k + ' stands on two legs with wings rigged by wingrig.py that follow the old wings', a); }
   if (r.kits['great wyrm'].wingRig!==2 || r.kits['great wyrm'].biped) fail('the great wyrm walks on four legs with both wings rigged by wingrig.py', r.kits['great wyrm']);
   for (const k in WANT){ const s = r.size[k], q = s.now/s.old; if (!(q > 0.9 && q < 1.1)) fail('the ' + k + (/^giant/.test(k) ? ' (trial)' : '') + ' keeps the old size within 10% (' + s.by + ')', s); }
-  for (const k of ['wyvern', 'forest wyrm']){ const f = r.follow[k]; if (!f || f.worst > WING_DEG || f.tip > 0.3 || f.swing < 0.5) fail('the ' + k + "'s wings follow the old wings through the sway, walk, wind-up, strike and flight (line within " + WING_DEG + ' degrees, the middle of the sheet within 0.3 of the old height from the old one, the roots sitting apart, and they do beat)', f); }
-  const LIM = { 'wyvern':[160, 90, 1400], 'forest wyrm':[160, 90, 1400], 'great wyrm':[80, 40, 220], 'giant vulture':[60, 30, 60], 'giant owl':[60, 30, 60] };   /* (stretched edges: standing and moving, on the wings in any pose, in the wind-up and strike) */
+  for (const k of ['wyvern']){ const f = r.follow[k]; if (!f || f.worst > WING_DEG || f.tip > 0.3 || f.swing < 0.5) fail('the ' + k + "'s wings follow the old wings through the sway, walk, wind-up, strike and flight (line within " + WING_DEG + ' degrees, the middle of the sheet within 0.3 of the old height from the old one, the roots sitting apart, and they do beat)', f); }
+  const LIM = { 'wyvern':[160, 90, 1400], 'great wyrm':[80, 40, 220], 'giant vulture':[60, 30, 60], 'giant owl':[60, 30, 60] };   /* (stretched edges: standing and moving, on the wings in any pose, in the wind-up and strike) */
   for (const k in LIM){ const st = r.stretch[k], L = LIM[k]; for (const pn in st){ const hard = pn==='windup' || pn==='strike'; if (st[pn].bad > (hard ? L[2] : L[0]) || st[pn].wing > L[1]) fail('the ' + k + ' is not torn in the ' + pn + ' pose (limits ' + L + ')', st); } }
   for (const k of ['giant vulture', 'giant owl']){ const h = r.head[k]; if (h.fwd < 0.3 || h.ahead < 0.02 || h.wingsOver < 0 || h.bodyUp < 0.9) fail('the ' + k + "'s beak is ahead of its head's joint and points forward, its wings over its body (the back up)", h); }
   if (r.head['giant vulture'].up > 0.3) fail("the vulture's beak does not point at the sky", r.head['giant vulture']);
-  for (const k of ['wyvern', 'forest wyrm', 'great wyrm']){ const h = r.head[k]; if (h.fwd < 0.5 || h.bodyUp < 0.85) fail('the ' + k + "'s head is forward of its joint and its body upright", h); }
+  for (const k of ['wyvern', 'great wyrm']){ const h = r.head[k]; if (h.fwd < 0.5 || h.bodyUp < 0.85) fail('the ' + k + "'s head is forward of its joint and its body upright", h); }
   for (const k in WANT){ const D = r.dead[k], wy = WANT[k][0]==='wyvern';
     for (const d of D){ if (Math.abs(d.bodyLow) > 0.03 || d.low > 0.03 || d.lowH < (wy ? -0.09 : -0.03) || d.top > 0.9) fail('the dead ' + k + ' lies on the floor' + (wy ? ' (its body; the under wing\'s root may sink 0.09 of its standing height)' : ''), D); }
     if (Math.abs(D[0].sum - D[3].sum) > Math.max(2, Math.abs(D[0].sum)*0.002) || D[0].low!==D[3].low) fail('the dead ' + k + ' lies the same again for the same seed', D);
@@ -90,12 +90,11 @@ module.exports = async page=>{ page.setDefaultTimeout(0);
     if (wy && (D[0].side!==D[3].side || new Set(D.map(d=>d.side)).size < 2)) fail('the dead ' + k + ' lies on a flank by its seed, either one', D); }
   { const c = r.col, g = (k, p)=>c[k][p] || [0, 0, 0], lum = a=>0.2126*a[0] + 0.7152*a[1] + 0.0722*a[2];
     if (!(g('wyvern', 'body')[1] > g('wyvern', 'body')[2]*1.2)) fail("the wyvern's body is the picture's mossy green", c.wyvern);
-    if (!(g('forest wyrm', 'body')[1] > g('forest wyrm', 'body')[0]*1.25 && g('forest wyrm', 'body')[1]/Math.max(1e-4, g('forest wyrm', 'body')[0]) > g('wyvern', 'body')[1]/Math.max(1e-4, g('wyvern', 'body')[0])*1.1)) fail('the forest wyrm is the wyvern kit dyed a stronger green', [c.wyvern.body, c['forest wyrm'].body]);
     if (!(g('great wyrm', 'body')[0] > g('great wyrm', 'body')[1]*1.3 && g('great wyrm', 'body')[1] > g('great wyrm', 'body')[2]*1.1)) fail("the great wyrm's body is burnt orange", c['great wyrm']);
     if (!(lum(g('giant vulture', 'head')) > lum(g('giant vulture', 'body'))*1.3)) fail("the vulture's bare head and ruff are paler than its dark body", c['giant vulture']);
     if (!(g('giant owl', 'body')[0] > g('giant owl', 'body')[2]*1.2)) fail('the owl is tawny brown', c['giant owl']); }
   console.log('kits ' + Object.keys(WANT).map(k=>k + ' ' + r.kits[k].pts + ' points ' + r.kits[k].tris + ' triangles').join('; '));
   console.log('size ' + Object.keys(WANT).map(k=>k + ' ' + r.size[k].by + ' ' + r.size[k].old.toFixed(2) + ' -> ' + r.size[k].now.toFixed(2) + ' (top ' + r.size[k].topOld.toFixed(2) + ' -> ' + r.size[k].topNow.toFixed(2) + ')').join('; '));
-  console.log('wings follow ' + ['wyvern', 'forest wyrm'].map(k=>k + ' worst ' + r.follow[k].worst + ' deg, middle ' + r.follow[k].tip + ' H, swing ' + r.follow[k].swing + ' rad ' + JSON.stringify(r.follow[k].F)).join('; '));
+  console.log('wings follow ' + ['wyvern'].map(k=>k + ' worst ' + r.follow[k].worst + ' deg, middle ' + r.follow[k].tip + ' H, swing ' + r.follow[k].swing + ' rad ' + JSON.stringify(r.follow[k].F)).join('; '));
   console.log('stretch ' + Object.keys(WANT).map(k=>k + ' ' + Object.entries(r.stretch[k]).map(([p, s])=>p + ' ' + s.bad + '/' + s.wing).join(' ')).join('; '));
   console.log('head ' + JSON.stringify(r.head)); console.log('dead ' + Object.keys(WANT).map(k=>k + ' ' + r.dead[k].map(d=>'#' + d.seed + ' low ' + d.low + ' body ' + d.bodyLow + ' top ' + d.top + (d.side ? ' side ' + d.side : '')).join(', ')).join('; ')); console.log('colour ' + JSON.stringify(r.col)); };

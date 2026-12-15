@@ -2396,5 +2396,174 @@
     "img": "s_eel3_hq_11485894163.png",
     "glb": "s_eel3_hq_11485894163.glb",
     "seed": 11485894163
+  },
+  "u_werewolf": {
+    "kit": "werewolf",
+    "sheet": "sheet_werewolf.jpg",
+    "note": "RS-978: from the user's own turnaround sheet (ref/sheet_werewolf.jpg), one view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's werewolf: an upright wolf-man, dark grey-brown shaggy fur, digitigrade wolf legs, a bushy tail, a wolf's head with open snarling jaws and yellow eyes, long clawed hands",
+    "img": "u_werewolf_f.png",
+    "glb": "u_werewolf_f_2.glb",
+    "h": 1536,
+    "w": 1024,
+    "rig": {
+      "faces": 30000,
+      "armDeg": 8,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "tail": true,
+      "cxTrunk": 1,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "tailBack": 0.15
+    },
+    "over": {}
+  },
+  "u_mound": {
+    "kit": "mound",
+    "sheet": "sheet_mound.jpg",
+    "note": "RS-978: from the user's own turnaround sheet (ref/sheet_mound.jpg), one view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's shambling mound: a hulking upright giant of twisted vines, roots and moss, glowing green eyes, mushrooms and ferns, hanging vines",
+    "img": "u_mound_f.png",
+    "glb": "u_mound_f_1.glb",
+    "h": 1536,
+    "w": 1024,
+    "rig": {
+      "faces": 30000,
+      "armDeg": 8,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "crotchH": 0.3
+    },
+    "over": {
+      "sh": [
+        -0.22,
+        0.02,
+        0.18
+      ],
+      "el": [
+        -0.29,
+        0.02,
+        0.03
+      ],
+      "wr": [
+        -0.31,
+        -0.01,
+        -0.11
+      ],
+      "tip": [
+        -0.32,
+        -0.04,
+        -0.19
+      ],
+      "hip": [
+        -0.065,
+        0.03,
+        -0.17
+      ],
+      "knee": [
+        -0.068,
+        0.02,
+        -0.3
+      ],
+      "pelvis": -0.15
+    }
+  },
+  "u_xorn": {
+    "kit": "xorn",
+    "sheet": "sheet_xorn.jpg",
+    "note": "RS-978: from the user's own turnaround sheet (ref/sheet_xorn.jpg), one view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's xorn: an upright stone brute of pebbly plates, one yellow eye in the chest, a toothed maw on top of the head, two clawed arms, two clawed legs",
+    "img": "u_xorn_f2.png",
+    "glb": "u_xorn_f2_1.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 10,
+      "hem": 0,
+      "smooth": 6,
+      "clothDist": 0.3,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0
+    },
+    "over": {}
+  },
+  "u_leech": {
+    "kit": "leech",
+    "body": "serpent",
+    "sheet": "sheet_leech_straight.jpg",
+    "note": "RS-978: from the user's own turnaround sheet (ref/sheet_leech_straight.jpg), one view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's giant leech: a ringed olive-black body, a round toothed sucker mouth at one end, a flared sucker foot at the other, no eyes",
+    "img": "u_leech_t.png",
+    "glb": "u_leech_t_1_trim.glb",
+    "w": 1536,
+    "h": 768,
+    "rig": {
+      "faces": 30000,
+      "tentacle": true,
+      "upVec": [
+        0,
+        -1,
+        0
+      ],
+      "lineSmooth": 30,
+      "window": 0.08,
+      "rings": 80,
+      "rigidHead": 0.06,
+      "rigidBand": 0.04,
+      "headEnd": "b"
+    },
+    "over": {}
+  },
+  "u_fwyrm": {
+    "kit": "fwyrm",
+    "body": "serpent",
+    "sheet": "sheet_forestwyrm_straight.jpg",
+    "note": "RS-978: from the user's own turnaround sheet (ref/sheet_forestwyrm_straight.jpg), one view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's forest wyrm: a legless horned serpent dragon, green scales, moss and ferns, dorsal spikes, branching antler horns",
+    "img": "u_fwyrm_s.png",
+    "glb": "u_fwyrm_s_2_cut.glb",
+    "w": 1536,
+    "h": 768,
+    "rig": {
+      "faces": 40000,
+      "rigidHead": 0.12,
+      "rigidBand": 0.06,
+      "upZ": true,
+      "headEnd": "b",
+      "pcaEnds": true,
+      "axisRings": true
+    },
+    "over": {}
+  },
+  "u_plesio": {
+    "kit": "plesio",
+    "body": "dragon",
+    "sheet": "sheet_plesio.jpg",
+    "note": "RS-978: from the user's own turnaround sheet (ref/sheet_plesio.jpg), one view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's plesiosaurus: blue-grey skin with a pale cream belly, a long neck, a small toothed head, four long flippers, a short tail",
+    "img": "u_plesio_s.png",
+    "glb": "u_plesio_s_1.glb",
+    "w": 1536,
+    "h": 1024,
+    "rig": {
+      "faces": 40000,
+      "chain": true,
+      "cutTail": true,
+      "tailScan": true,
+      "neckStop": 3.2,
+      "mouthCut": true,
+      "legLoops": true
+    },
+    "over": {}
   }
 }

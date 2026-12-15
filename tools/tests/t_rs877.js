@@ -13,7 +13,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
     renderGame(); tickMonsters(); w.x = best[0] + 2; w.y = best[1]; for (let i=0;i<50;i++){ renderGame(); await wait(30); }
     const e = M3D.inst.get(w); out.wolf = !!(w.wolf && e && e.pt.o && e.pt.o.were); if (!out.wolf) return out;
     const hipsY = ()=>{ const v = new THREE.Vector3(); e.rig.hips.getWorldPosition(v); return v.y - e.holder.position.y; }; out.hip0 = +hipsY().toFixed(2);
-        w.alive = 0; m3dKill(w, { dmg:40, maxHp:60, kind:'melee' }); out.kind = e.dkind; out.chain = !!e.chain; out.rigPose = !!(e.chain && e.chain.pose===m3dChainPoseRig);
+        w.alive = 0; m3dKill(w, { dmg:40, maxHp:60, kind:'melee' }); out.kind = e.dkind; out.chain = !!e.chain; out.rigPose = !!(e.chain && e.chain.pose===m3dChainPoseRig); out.kit = false; e.holder.traverse(q=>{ if (q.isSkinnedMesh && q.userData.part==='mobk') out.kit = true; });   /* (RS-978: the werewolf wears its kit, a skinned hide that falls as the people's kits do) */
     ISO.dist = 3.2; G.player.x = w.x - 1; G.player.y = w.y - 2; for (let i=0;i<12;i++){ renderGame(); await wait(30); } window.__wwE = e; return out; });
   console.log(JSON.stringify(r)); await page.screenshot({ path:SHOTS + '/rs877-fall.png' });
   const r2 = await page.evaluate(async ()=>{ const wait = ms=>new Promise(r=>setTimeout(r, ms)), e = window.__wwE, out = {}; let bad = 0;
@@ -35,7 +35,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
   console.log(JSON.stringify(r3));
   A(r3.genVer===33 && r3.newF===0, 'a new world has no ferries', r3); A(r3.oldF===0 && r3.oldPois > 5, 'an old world loses its landings, keeping its other places', r3);
   A(r.room && r.wolf, 'a werewolf, changed', r);
-  A(r.kind==='man' && r.chain && r.rigPose, 'it dies as a chain of joints, posed from its own rig', r);
+  A(r.kind==='man' && r.chain && (r.rigPose || r.kit), 'it dies as a chain of joints, posed from its own rig (or, on its RS-978 kit, as the people\'s kits do)', r);
   A(r2.bad===0, 'no point flies off to nowhere', r2);
   A(r2.upY < 0.5 && r2.hip < r.hip0*0.8, 'it ends lying on the floor, not standing: its hips ' + r2.hip + ' high (from ' + r.hip0 + '), their up ' + r2.upY, r2);
   A(r2.low > -0.05, 'nothing through the floor', r2); A(r2.moved < 2.5, 'not flung away', r2);

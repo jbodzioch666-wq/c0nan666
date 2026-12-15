@@ -34,9 +34,10 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
   await page.screenshot({ path:SHOTS + '/rs873-swipe.png' });
   /* (RS-874) the coat: shells over the skin, one instanced draw a part, and a hit, a death and its fall don't trip on them */
   const r4 = await page.evaluate(async ()=>{ const wait = ms=>new Promise(r=>setTimeout(r, ms)), w = G.mon[0], e = M3D.inst.get(w), out = { shells:0, shellTris:0 };
-    e.holder.traverse(o=>{ if (o.isInstancedMesh && o.name==='furShell'){ out.shells++; out.shellTris += o.geometry.index.count/3*o.count; out.keep = !!o.material.onBeforeCompile && o.material.userData.special==='furShell'; } });
+    /* (RS-978: the werewolf wears its kit from tools/mob3d; the strand-card coat and the palms are the old figure's, its stand-in - checked on that) */ const P0 = m3dPortrait({ nm:'werewolf' }), OLD = (P0.o && P0.o.oldFig) || P0, t0 = m3dInstance({ nm:'werewolf' }, OLD); out.kit = !!(P0.o && P0.o.mobk);
+    (out.kit ? t0 : e).holder.traverse(o=>{ if (o.isInstancedMesh && o.name==='furShell'){ out.shells++; out.shellTris += o.geometry.index.count/3*o.count; out.keep = !!o.material.onBeforeCompile && o.material.userData.special==='furShell'; } });
     out.shellTris = Math.round(out.shellTris);
-    /* (RS-875) its hands palm down, claws forward */ { const t = m3dInstance({ nm:'werewolf' }, m3dPortrait({ nm:'werewolf' })); t.anim(t.rig, 1, 0, 0, 0, 0, t); t.holder.updateMatrixWorld(true);
+    /* (RS-875) its hands palm down, claws forward */ { const t = out.kit ? t0 : m3dInstance({ nm:'werewolf' }, m3dPortrait({ nm:'werewolf' })); t.anim(t.rig, 1, 0, 0, 0, 0, t); t.holder.updateMatrixWorld(true);
       out.palms = t.rig.arms.map(A=>{ const M = new THREE.Matrix3().setFromMatrix4(A.hd.matrixWorld), v = new THREE.Vector3(0, 0, 1).applyMatrix3(M).normalize(); return +v.y.toFixed(2); }); } e.flash = performance.now(); for (let i=0;i<4;i++){ renderGame(); await wait(30); }
     w.alive = 0; m3dKill(w, { dmg:30, maxHp:60, kind:'melee' }); for (let i=0;i<40;i++){ renderGame(); await wait(30); } return out; });
   console.log(JSON.stringify(r4)); await page.screenshot({ path:SHOTS + '/rs873-dead.png' });

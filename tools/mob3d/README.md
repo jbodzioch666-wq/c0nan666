@@ -854,3 +854,53 @@ Results (three portraits wired, the vulture and the owl left off; `t_rs977`, pro
 | `br_owl2` | `owl` | none (left off) | `headBy narrow`, `upBy wings`, `headPitch -1.1` |
 
 Still wrong: the wyvern's strike bends its chest hard (about 1,100 stretched edges on the breast, none on the wings) and its dead under wing's root sinks 0.08 of its height into the floor; its wing tips stand a fifth higher than the old figure's. The great wyrm's trunk is visibly drawn out between the legs, its wings stay near folded, and its mane is dark shards. The giant owl is NOT wired: it rigs back up and face forward now, and its face is good, but the mesh is a relief of a picture taken from the front - a flat body with a hollow, plain back, crumpled wings - and the back is what the game's camera sees. It needs a new picture: gliding, seen from above and behind. The giant vulture is NOT wired: the rig is right now (head first, level, nothing torn), but the mesh's head is a pale lump with no eyes and a spike for a beak, and it is modelled landing with its talons down, so it stands on the ground where the old one hovers and stands 12% taller. It needs a new picture: gliding, legs tucked, head in profile.
+
+## User sheets (RS-978)
+
+Six monsters from the user's own reference sheets in `ref/`. Each image-to-3D input is one view cropped from a sheet, with no FLUX step and no image-to-image step: `sheetcrop.py` cuts the view and pads it on white.
+
+**Tools**
+
+- `sheetcrop.py`: one view per crop from a sheet.
+- `endtrim.py` (Blender: `-- in.glb out.glb [end lo|hi|both] [keep .45] [core 0] [coreL .05]`): trims a thin spike past the rim at a long body's end and caps the hole. `core` also drops the points near the axis within `coreL` of the end. Pixal3D grew a peg out of the leech's hollow mouth, and this took it off (`hi .45 .5 .06`). It exports with no normals and no UVs, so points stay shared (a split export made srig take the foot for the head). It writes `<out>.txt`.
+- `sidecut.py` (Blender: `-- in out [f 1.7] [ends .08] [upK .5] [passes 3] [top.txt|- topK 1.15] [nearK 0]`; plain Python: `--profile img/x_t.png out.txt`, because Blender's Python has no PIL): cuts what a side-view mesh grew on its hidden side. Every forest wyrm seed grew a stray leg or loop there. The mode that works is `nearK`:
+  - the clean side is the side whose half-widths spread less;
+  - the body's radius per slab comes from its height;
+  - a far-side point goes when it lies more than `nearK` radii past the clean side's edge less one radius;
+  - the ends are left alone;
+  - then it keeps the largest piece and fills the holes.
+  - The wyrm used `1.7 .12 .5 0 - 1.15 1.2`. The slab-median and top-width rules failed: the median was pulled toward the loop, and the mesh is narrower than the top view.
+- `stexsheet.py <name> [--side img] [--top img] [--flipTop] [--topW 2] [--inset .04] [--blur] [--belly R,G,B --bellyW .7 --bellyP 1.5] [--endIn .012] [--keepHead 0 --keepBand .03]`, env `STEX_WHITE` (.86): paints the serpent hide texture `out/<name>_stex.png` (u from tail to head, v round the body) from the sheet's straight side and top views.
+  - White texels are filled from the nearest good one.
+  - `keepHead` blends srig's own bake back in at the head, where sampling a cylinder smears a face.
+  - It keeps srig's bake as `out/<name>_stex_srig.png` and writes `out/<name>_stex_check.png`.
+  - **srig rewrites the texture on every re-rig: run stexsheet.py again after any re-rig.**
+
+**New options** (each is off unless set, and the released kits are untouched):
+
+- `srig.py` `upVec [x,y,z]`: the back's direction, given directly. The leech's top view had to be told which side was up.
+- `rig.py` `tailBack`: sets the tail's root back from the hips (the werewolf).
+- Portrait `o.kitLitEye {hue, s, v, front, xw, y0, n, bones, rMax, rMin, grow, bulge, iris, iris2, slit, glow, halo, haloCol}`: lit eyes found on the kit's own face (`mobkLitEyes`).
+  - The search takes the points within the hue, saturation and value gates and keeps them on the face: in front of `front` of the points, within `xw` of the middle and above `y0` of the height.
+  - It places `n` (2) glowing eyes there, on the given bones (`[1, 2]` for the xorn's one eye in its chest).
+  - The werewolf's first gates lit its fangs; `y0 .84`, `front .7` put the glow on its eyes.
+- Portrait `o.oldFig`: the old figure, shown as a stand-in until the kit has loaded (`mobkStandPt`, the `m3dInstance` sizing hook), then swapped in place.
+- `m3dSerpentKit` options:
+  - `o.kitSmooth r`: drops the snake-scale normal map, with roughness `r` (the leech).
+  - `o.kitMouth {r, z, y, band, rings, n, tl, tw, lip, tooth, throat}`: a round sucker mouth (lip, throat and rings of teeth leaning in), placed on the skinned rim points in head-bone space (`mobkSerpMouth`). Placing it from the raw kit frame missed the mouth.
+  - `o.kitLift f`: raises (or with a negative value lowers) the kit by `f` of its girth. Lowering sets the leech on the floor; raising lifts the wyrm out of it.
+  - `o.kitBreath`: `rig.necks` set to the kit's head, so `isoDrawBreath` breathes from its mouth.
+
+**Kits**
+
+| name | kit | views meshed | portraits | rig options | in the game |
+|---|---|---|---|---|---|
+| `u_werewolf` | `werewolf` | front (`u_werewolf_f`, seed 2) | werewolf (wolf form; the man form is unchanged) | `tail`, `tailBack .15`, `headOwn 1`, `backMirror 1`, `armDeg 8` | `WWF_S 1.16` by top; amber eyes `kitLitEye` |
+| `u_mound` | `mound` | front (`u_mound_f`, 1) | shambling mound, bog beast | `headOwn 1`, `backMirror 1`, `crotchH .3` | `MND_S .73` by width (top +23%); green eyes |
+| `u_xorn` | `xorn` | front (`u_xorn_f2`, 1, recropped without the stub between the legs that pinched the neck) | xorn | `armDeg 10`, `headOwn 1`, `backMirror 1` | `XRN_S .27` by top; one slit eye in the chest (`bones [1, 2]`) |
+| `u_leech` | `leech` | top (`u_leech_t`, 1, `endtrim hi`) | giant leech | `tentacle`, `upVec [0,-1,0]`, `lineSmooth 30`, `window .08`, `rings 80`, `rigidHead .06`, `headEnd b` | `kitLen 1.1`, `kitFat .62`, `kitSmooth .32`, `kitLift -.4`, `kitMouth`; stexsheet `--belly 136,128,105` |
+| `u_fwyrm` | `fwyrm` | side (`u_fwyrm_s`, 2, `sidecut`) | forest wyrm | `rigidHead .12`, `rigidBand .06`, `upZ`, `headEnd b`, `pcaEnds`, `axisRings` | `{w:.76}`, `kitLift .85`, `kitBreath`; stexsheet `STEX_WHITE=.7 --belly 124,121,87 --bellyW .6 --keepHead .1` |
+| `u_plesio` | (none) | side (`u_plesio_s`, 1) | none: plesiosaurus left on the old figure | qrig `chain` | not rigged: qrig's leg finder finds no four legs in a flippered body (`find_legs_v` pairs fail; `legLoops` sees at most two loops at any height) |
+
+- **Sizes.** A serpent's size is governed by the portrait's footprint `w`, not by `h`: `m3dInstance` takes `min(H/height, F/foot)` with `F = 1.1 * min(1.6, w)`. The forest wyrm was set with `{w:.76}` against the old wyvern figure: top +2%, length +6%. The leech keeps the old slug's length (+2%) and is thinner (width -41%), as the sheet shows.
+- **Checks.** `t_rs978`; probes `t_zu978` (`ZK` kits, `ZS` main, head, compare, var, dead), `t_zu978game`, `t_zsz978` (sizes against `oldFig`) and `t_zeye978` (where the lit eyes landed).

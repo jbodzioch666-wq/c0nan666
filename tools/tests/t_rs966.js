@@ -32,7 +32,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
     const lowBy = (sk, Q, b0, b1)=>{ const si = sk.geometry.attributes.skinIndex, sw = sk.geometry.attributes.skinWeight, lo = {}; for (let k=0;k<si.count;k++){ const b = si.getX(k); if (b < b0 || b > b1 || sw.getX(k) < 0.5) continue; if (lo[b]===undefined || Q[k*3+1] < lo[b]) lo[b] = Q[k*3+1]; } const v = Object.values(lo).sort((a, b)=>a - b); return v[v.length >> 1]; };
     const st = { t:1.3 }, run = (e, n, mv, wind, strike, spd)=>{ for (let i=0;i<n;i++){ st.t += 1/30; if (spd) e.holder.position.z += spd/30; e.mvS = mv; e.anim(e.rig, st.t, mv, wind, strike, 0, e); } e.holder.updateMatrixWorld(true); };
     const arcOf = P=>{ let a = 0; for (let j=1;j<P.length;j++) a += P[j].distanceTo(P[j-1]); return a; };
-    const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>MONSTER_PORTRAITS[k].paint===mpSerpent && MONSTER_PORTRAITS[k].o.mobk);
+    const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>MONSTER_PORTRAITS[k].paint===mpSerpent && MONSTER_PORTRAITS[k].o.mobk && !['leech', 'fwyrm'].includes(MONSTER_PORTRAITS[k].o.mobk));   /* (RS-978's giant leech, no jaw, and forest wyrm, rearing with a rigid head, are checked by t_rs978) */
     out.wired = wired; if (wired.length < 2) fail('at least two serpent portraits wear a kit: ' + wired.join(','));
     for (const kk of wired){ const pt = MONSTER_PORTRAITS[kk], n = pt.o.mobk, R = MOBK_RIGS[n], o = out.kits[kk] = { kit:n };
       const m = { nm:kk, x:8, y:8, hp:10, maxHp:10, alive:true }, e = m3dInstance(m, pt); e.holder.position.set(8.5, 0, 6.5); const sk = skOf(e); let nsk = 0; e.holder.traverse(q=>{ if (q.isSkinnedMesh && q.userData.part==='mobk') nsk++; });

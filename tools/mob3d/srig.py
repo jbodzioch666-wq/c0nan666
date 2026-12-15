@@ -96,6 +96,7 @@ def ground(C, t):
     L = t[-1]; m = t < float(RC.get('groundTo', .8)) * L; X = C[m] - C[m].mean(0)
     w, v = np.linalg.eigh(X.T @ X); n = v[:, 0]
     if RC.get('upZ'): n = np.array([0, 0, 1.0])   # (batch 16 upZ: a side view's line has no plane of its own - up is the picture's up)
+    if RC.get('upVec'): n = np.array(RC['upVec'], float); n /= np.linalg.norm(n)   # (RS-978 upVec: up given outright - a straight body seen from straight above has its back toward the camera, -y)
     if n @ np.array([0, -1.0, .5]) < 0: n = -n
     log('ground normal', np.round(n, 3).tolist(), 'spread', np.round(np.sqrt(w / m.sum()), 4).tolist())
     return n

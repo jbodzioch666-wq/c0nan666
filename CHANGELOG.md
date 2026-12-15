@@ -1,3 +1,14 @@
+## RS-978 - Drawn from Life
+
+Five creatures rebuilt from new reference sheets.
+
+- **The werewolf:** a tall grey wolf-man on bent hind legs, with a tail, clawed hands and amber eyes that glow.
+- **The shambling mound and the bog beast:** a walking giant of moss, roots and hanging vines with green eyes burning in its face, in place of the squat heap.
+- **The xorn:** a stone brute with one slit yellow eye in its chest and a ring of teeth on top of its head. This is a new design: the three-armed barrel is gone.
+- **The giant leech:** a long ringed body with a round sucker mouth full of teeth. It is slimmer than the old slug and slithers.
+- **The forest wyrm:** now its own beast, a legless horned serpent in mossy green scales that rears, strikes and breathes from its own jaws. It no longer has wings or flies.
+- **Still the old shape:** the plesiosaurus.
+
 ## RS-977 - Leather Wings
 
 - **The wyvern is remade:** a scaled two-legged drake with horned head, clawed wing-arms and leathery wings that beat, fold and strike as the old ones did. Killed, it falls on its flank with its wings laid out.

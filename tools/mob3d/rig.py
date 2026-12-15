@@ -814,6 +814,7 @@ def find_tail(me, P, J, D):
             nd = d + float(np.linalg.norm(P[i] - P[j]))
             if nd < g[j]: g[j] = nd; par[j] = i; heapq.heappush(hq, (nd, j))
     cand = np.nonzero((dbody > float(RC.get('tailClear', .1)) * H) & (P[:, 2] < J['waist'].z) & np.isfinite(g) & (~WM if WM is not None else True))[0]
+    if RC.get('tailBack') is not None: cand = cand[P[cand, 1] > pel.y + float(RC['tailBack']) * H]   # (RS-978 tailBack: the tip only behind the pelvis by this share of H - the werewolf's search ran round a thigh to a point before the knee)
     if not len(cand): log('tail: nothing clear of the body'); return None
     tip = int(cand[np.argmax(g[cand])])
     if g[tip] < .2 * H: log('tail: too short', round(g[tip] / H, 3)); return None
