@@ -745,6 +745,7 @@ def find_jaw(P, J, H):
         gaps = np.diff(hs); k = int(np.argmax(gaps)); lo, hi = hs[0], hs[-1]
         inner = (k > 0) and (k < len(gaps) - 1) and gaps[k] < .7 * (hi - lo)
         hm = (hs[k] + hs[k + 1]) / 2 if (inner and RC.get('jawGap', True)) else lo + float(RC.get('jawFrac', .42)) * (hi - lo)
+        if RC.get('jawAbs') is not None: hm = lo + float(RC['jawAbs'])   # (RS-977: the mouth line a set height (of the head's length) over the chin - a horned head's top is no measure of where its mouth is: the wyvern's line by jawFrac ran through the eyes, the chin was the nose tip and the whole head hung on the jaw)
         rows.append((t0, hm, lo, hi, inner))
     if not rows: raise RuntimeError('jaw: no head sections')
     ts = np.array([r[0] for r in rows]); hm = np.array([r[1] for r in rows])

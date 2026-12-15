@@ -1,3 +1,10 @@
+## RS-977 - Leather Wings
+
+- **The wyvern is remade:** a scaled two-legged drake with horned head, clawed wing-arms and leathery wings that beat, fold and strike as the old ones did. Killed, it falls on its flank with its wings laid out.
+- **The forest wyrm wears the same body in forest greens** for now; it is due its own serpent shape.
+- **The great wyrm is remade:** a maned and horned dragon with folded wings, a shaded muzzle and jaws that open, in place of the smooth red figure.
+- **Still the old shape:** the giant owl and the giant vulture. Their new models did not hold up from above, where you see them.
+
 ## RS-976 - Faces in the Crowd
 
 - **Castle folk have proper faces:** the servant and the duelist are remade from new portraits, and the jester's face and cap are cleaned up. Their features no longer slide or streak when seen from an angle.

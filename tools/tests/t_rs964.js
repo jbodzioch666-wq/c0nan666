@@ -93,7 +93,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
   for (const r of b.pts) if (r.wFold!=null && !(r.wSpread > r.wFold*1.15)) throw new Error(r.nm + ' spreads its wings wider in the wind-up than folded at rest: ' + r.wFold + ' / ' + r.wSpread);
   for (const k of BEASTS) if (b.ready[k]!=='ok' || !b.kits[k].beast || b.kits[k].legs!==4 || !(b.kits[k].tail >= 2 || k==='elk'))   /* (the elk's tail is a stub: none of its own) */ throw new Error('the ' + k + ' kit loads as a beast rig: ' + JSON.stringify([b.ready[k], b.kits[k]]));
   const s = b.swap; if (!s.same || !s.newRoot || s.skin!==1 || s.kit!=='manticore' || !s.H || s.wait || s.swapped!==1) throw new Error('the live manticore was rebuilt in place as the kit: ' + JSON.stringify(s));
-  if (b.dragonKits.some(k=>!k.endsWith(':dragon') && k!=='dragon turtle:dturtle'))   /* (batch 15: the dragon turtle's own kit on the dragon kit's wingless branch, t_rs972) */ throw new Error('no dragon portrait wears a beast kit (RS-965: the four-legged ones wear the dragon kit, t_rs965): ' + b.dragonKits);
+  if (b.dragonKits.some(k=>!k.endsWith(':dragon') && !['dragon turtle:dturtle', 'wyvern:wyvern', 'forest wyrm:wyvern', 'great wyrm:wyrm'].includes(k)))   /* (RS-977: the wyvern and great wyrm kits, t_rs977; batch 15: the dragon turtle's own kit on the dragon kit's wingless branch, t_rs972) */ throw new Error('no dragon portrait wears a beast kit (RS-965: the four-legged ones wear the dragon kit, t_rs965): ' + b.dragonKits);
   if (b.pts.length < 6) throw new Error('six portraits or more are wired to batch 7\'s kits: ' + b.pts.length);
   for (const r of b.pts){ const tag = r.nm + ' [' + r.kit + '] ';
     if (r.err) throw new Error(tag + 'builds: ' + r.err);

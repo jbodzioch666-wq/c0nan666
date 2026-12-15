@@ -8,7 +8,7 @@
 // of the body; feet on the ground; the turtle's and the hyenas' jaws open on the bite, the kalphite's head lunges down; the hide holds
 // together through walk, wind-up and strike; dead (three seeds) it lies on the floor the same way; each region near its picture's
 // colour; a kalphite built before its kit is the old scorpion, swapped in place when it comes; the owl, the vulture, the beetles of the
-// old beetle figure and the King Black Dragon and great wyrm stay on the old figure; and the earlier kits are unchanged
+// old beetle figure and the King Black Dragon stay on the old figure (the great wyrm until RS-977: t_rs977; the owl and the vulture still); and the earlier kits are unchanged
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const ROOT = path.resolve(__dirname, '../..'), KITS = { dturtle:'dragon', hyena:'swarm', kalphite:'bug' };
@@ -50,7 +50,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
     const sr = v=>{ v = Math.max(0, v/1.12); return v <= 0.0031308 ? v*12.92 : 1.055*Math.pow(v, 1/2.4) - 0.055; };
     { /* who else wears these: the kalphite queen, workers and soldiers; the pack's three hyenas */
       for (const nm of ['kalphite', 'kalphite queen', 'kalphite worker', 'kalphite soldier', 'giant hyena pack', 'dragon turtle']) out.share[nm] = mobkNames(m3dPortrait({ nm })).join(); }
-    for (const nm of ['giant owl', 'giant vulture', 'giant scarab', 'tomb scarab', 'rust monster', 'scarab swarm', 'king black dragon', 'great wyrm']){ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !mobkNames(p).length; }
+    for (const nm of ['giant owl', 'giant vulture', 'giant scarab', 'tomb scarab', 'rust monster', 'scarab swarm', 'king black dragon']){   /* (RS-977 wired the great wyrm: t_rs977) */ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !mobkNames(p).length; }
     const list = [['dragon turtle', 'dturtle'], ['giant hyena pack', 'hyena'], ['kalphite', 'kalphite'], ['kalphite queen', 'kalphite']];
     for (const [nm, kit] of list){ const pt = MONSTER_PORTRAITS[nm], kind = KITS[kit], r = { nm, kit, kind };
       try{ const strip = v=>Array.isArray(v) ? v.map(strip) : v && typeof v==='object' && v.constructor===Object ? Object.fromEntries(Object.entries(v).filter(([k])=>!['mobk', 'kitOwn', 'kitNrm', 'kitNeckStraight', 'kitLen', 'kitNeckRoot', 'kitDead', 'neckRest'].includes(k)).map(([k, x])=>[k, strip(x)])) : v;

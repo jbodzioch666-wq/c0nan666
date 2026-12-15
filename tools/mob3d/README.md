@@ -815,3 +815,42 @@ no longer counts against the html's 32 MiB; each is only fetched when a creature
   run first, `ZSBY` stretch by bone pair, `ZMOUTH` gape rows, `ZLOW` low rim views); `t_zr976game` the touched kits in play.
 - Tried and left: the shark's lips (`lipBand` .03/.07, `headX` .6 - the ragged corners come from a cut line that is straight in z
   while the mesh's mouth curves; .07 added a strut); spreading dead demon wings wider instead (`m3dKitLift`'s fold .4: wings stood up).
+
+## Fable rigging (RS-977)
+
+Four cases the riggers had failed on, each reproduced first with debug plots (`wdbg.py <name> [out.png] [--bones a,b] [--zoom x0,x1,y0,y1,z0,z1] [--mask]` paints a rig's points by leading bone with the wing joints drawn; `kitio.py` loads and saves an `out/<name>.json` as arrays).
+
+**Wings: `wingrig.py <name> [--plot]`**, a stage after `qrig.py` for a dragon's wings (options in `mobs.json` `<name>.wingrig`; the first run keeps qrig's output as `out/<name>_pre.json` and every run starts from it). What was wrong with qrig's wings on the wyvern: the chain was placed by "tip = furthest point, wrist = highest between" (root deep in the body, one wing's tip the thumb claw and the other's a finger), most of both sheets was left on the chest (they tore into rags as soon as a wing bone turned), and the kit's frame was 0.08 H and 8 degrees off the trunk's own mirror plane, so the two wings looked like different poses. The stage:
+
+- `reframe` (on by default): the trunk's own mirror plane, fitted on the thick body and chest points, becomes x = 0.
+- Seeds: wing = thin points over the back's own top line (`thin`, `backUp`, `topX`); body = points whose mirror image lies on the surface (`symTol`, `symThick`), everything within the neck's and the tail's reach (`neckR`/`neckRabs`, `tailR`/`tailRabs`: this is what keeps a mane, horns and a head out of the wings), and the legs. Every other point goes to the nearer seed over the surface (`bias`).
+- The root is the biggest ring where a wing meets the body (`rimJoin`); other contacts are cut (`rootR`). `rootDir` + `rootTop` pick the end of a long seam instead (a wing folded along the back: the great wyrm's shoulder).
+- One wing is kept (`from` L or R), the other cut off, its holes capped, and the kept one mirrored with a collar buried under the skin (`collar`, `bury`), so both wings are the same sheet.
+- Three bones lie along the wing's line from the root (`t1`, `t2`, `tBlend`); a point's weight is its place along that line, eased into the body's own weights over `rootBlend` of surface (0.15 for the wyvern: at 0.07 the root sheared when the wing turned). Bending at a joint about the line across the span rolls the sheet; nothing in it stretches.
+- `neckKeep [r0, r1]`: a neck link keeps only what lies round the neck's own line, the rest goes to the chest (the upright wyvern's breast was on the links by the head).
+- `stretch {z: [[z0, z1, f]], y: [[y0, y1, f]], wing: s}`: the body made longer or lower by slabs, joints with it; a wing rides on its root and grows `s` times. The great wyrm's picture is a maned lion a length and a half long; the old figure is a serpent two and a half long.
+- The rig gets `wingRig: 2`, `wings` (root, two joints, tip per side), `wingN` (the sheet's upper normal), `wingC` (root to the sheet's middle), `wingL`.
+
+In the game a `wingRig 2` kit's wings follow the old figure's (`mobkWingFollowMake`/`Set`/`mobkWingFollow`, `DRK_KIT.follow`, per portrait `o.kitWing {align, size, flex, sweep, turn}`): the kit rig's `rig.wings` are groups at the wing roots in the old body's frame, so the old animation itself turns them; under each, `al` lays the modelled wing along the old membrane (measured from the old figure's own mesh) and sizes it. Dead, a wing is laid from its root down to the floor. `DRK_KIT.deadW` now rolls the wyvern onto a flank by its seed. Other new portrait options: `kitTailLevel` (a four-legged kit's tail kept off the floor in the wind-up), `kitJawK` (the share of the old gape), `kitEyeK` (the lit eye beads' size), `kitEyeTo` (the beads moved that share of the way to the nose: qrig found the great wyrm's eyes at its ears).
+
+`qrig.py` `jawAbs`: the mouth line a set height over the chin. With `jawFrac` a horned head's line ran through the eyes, the chin was the nose tip and the whole head hung on the jaw bone.
+
+**Birds, `brig.py`** (all behind new options; the hawk is not re-rigged):
+
+- `headBy: 'narrow'`: the head is the body's narrow end across, the tail a fan. The old rule (the thicker end) put the vulture's head at its tail: a bare neck is thin and the talons hang at the tail end.
+- `upBy: 'wings'`: the back is the side the wings are on. `upCam` trusts the picture's view; asked for from above, FLUX still drew the owl face and breast to the camera and it came out belly up.
+- `pitch` (degrees): the body's line turned about the span; the vulture's hanging legs pull the middle band's long axis 35 degrees off its back.
+- `headPitch` (radians, + lowers the beak; or `headLevel` to find it from the beak's tip): the head's rest turn, held on the head's bone by `m3dBirdKit` (`rig.headPitch`). The mesh makes the head as the picture drew it: the vulture's bent up over its back, the owl's face turned down to the camera.
+- `wingLow [a, b]`: no wing weight on what hangs under the body (the vulture's talons were torn off by every down beat). Keep the band wide: [0.45, 0.8] tore the flank, [0.6, 1.2] does not.
+- In the game, `MOBK_BIRD.deadBy.<kit>` is a kit's own death pose over `MOBK_BIRD.dead` (with `roll`): the vulture, modelled wings up and talons down, was left standing on its talons belly down, and lies on its back.
+
+Results (three portraits wired, the vulture and the owl left off; `t_rs977`, probes `t_zf`, `t_zfbad`, `t_zfgame`):
+
+| name | kit | portraits | options that mattered |
+|---|---|---|---|
+| `d_wyvern` | `wyvern` | wyvern (own colours), forest wyrm (dyed) | qrig `jawAbs .07`; wingrig `from L`, `neckRabs .09`, `tailRabs .07`, `neckKeep [.11, .17]`, `rootBlend .15` |
+| `d_wyrm` | `wyrm` | great wyrm | qrig `denseHead 8`, `headOwn 1`, `mouthCut`, `jawRobust`, `lipSnapQ`, `jawSoft .008` (a face in the mesh's own paint and a jaw that opens); wingrig `rootDir [0, -.3, 1]`, `rootR .09`, `stretch`; portrait `kitWing {align .3}`, `kitJawK .7`, `kitEyeK .5`, `kitEyeTo .3`, `kitTailLevel 2.4`, `kitLen .92` |
+| `br_vulture2` | `vulture` | none (left off) | `headBy narrow`, `upBy wings`, `pitch 35`, `headPitch .9`, `legs 0`, `wingLow [.6, 1.2]` |
+| `br_owl2` | `owl` | none (left off) | `headBy narrow`, `upBy wings`, `headPitch -1.1` |
+
+Still wrong: the wyvern's strike bends its chest hard (about 1,100 stretched edges on the breast, none on the wings) and its dead under wing's root sinks 0.08 of its height into the floor; its wing tips stand a fifth higher than the old figure's. The great wyrm's trunk is visibly drawn out between the legs, its wings stay near folded, and its mane is dark shards. The giant owl is NOT wired: it rigs back up and face forward now, and its face is good, but the mesh is a relief of a picture taken from the front - a flat body with a hollow, plain back, crumpled wings - and the back is what the game's camera sees. It needs a new picture: gliding, seen from above and behind. The giant vulture is NOT wired: the rig is right now (head first, level, nothing torn), but the mesh's head is a pale lump with no eyes and a spike for a beak, and it is modelled landing with its talons down, so it stands on the ground where the old one hovers and stands 12% taller. It needs a new picture: gliding, legs tucked, head in profile.

@@ -30,7 +30,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
   console.log(JSON.stringify(a));
   if (a.st0) throw new Error('the dragon kit is not asked for before a dragon is built: ' + a.st0);
   if (a.names.join()!=='dragon' || a.skin || !a.old || !a.wait || a.st!=='load' || a.posed!==true) throw new Error('a dragon before its kit is the old figure, waiting: ' + JSON.stringify(a));
-  if (a.wired.length!==11 || ['wyvern', 'king black dragon', 'great wyrm', 'plesiosaurus', 'forest wyrm'].some(k=>!a.left.includes(k))) throw new Error('the eleven four-legged dragons wear the kit, the rest the old figure: ' + JSON.stringify(a));
+  if (a.wired.length!==11 || ['king black dragon', 'plesiosaurus'].some(k=>!a.left.includes(k))   /* (RS-977 wired the wyvern, the forest wyrm and the great wyrm on their own kits: t_rs977) */) throw new Error('the eleven four-legged dragons wear the kit, the rest the old figure: ' + JSON.stringify(a));
 
   const b = await page.evaluate(async (wired)=>{ const T = THREE, out = { por:{}, var:{}, dead:[] };
     out.ready = await mobkReady(['dragon']);

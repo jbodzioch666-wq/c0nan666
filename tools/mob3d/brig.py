@@ -49,13 +49,22 @@ def frame_b(P):
         X0 = Q @ e1; mb = np.abs(X0 - np.median(X0)) < float(RC.get('midBand', .06)) * np.ptp(X0)
         M = Q[mb] - np.outer(Q[mb] @ e1, e1); w2, v2 = np.linalg.eigh(np.cov(M.T)); e2 = v2[:, np.argmax(w2)]; e2 -= (e2 @ e1) * e1; e2 /= np.linalg.norm(e2); e3 = np.cross(e1, e2)
     up = e3 * (1 if (e3 @ np.array([0, -1.0, 0])) * float(RC.get('upCam', 1)) >= 0 else -1)
+    if RC.get('upBy') == 'wings':   # (RS-977: the back is the side the wings are on - a bird's wings leave the top of its body, the breast and belly hang under them. Which side the picture saw says nothing: asked for from above, the owl was still drawn face and breast to the camera, and came out belly up)
+        X0 = Q @ e1; sp0 = np.ptp(X0); xm = np.abs(X0 - np.median(X0)); y3 = Q @ e3; dy = float(np.mean(y3[xm > .2 * sp0]) - np.mean(y3[xm < .06 * sp0])); up = e3 * (1 if dy >= 0 else -1)
+        log('frame: up by the wings: wings', round(dy, 4), 'over the body along', np.round(e3, 3).tolist())
     Z = Q @ e2; Y = Q @ up
     # the head the thicker end: the middle band's height range near each end
     X = Q @ e1; span = np.ptp(X); mid = np.abs(X - np.median(X)) < .05 * span
     lo, hi = np.percentile(Z[mid], [2, 98]); L = hi - lo
     th = lambda m: np.ptp(Y[m]) if m.sum() > 10 else 0
     tF = th(mid & (Z > hi - .2 * L)); tB = th(mid & (Z < lo + .2 * L))
-    sg = float(RC.get('headSign', 1 if tF >= tB else -1)); fwd = e2 * sg
+    sg = float(RC.get('headSign', 1 if tF >= tB else -1))
+    if RC.get('headBy') == 'narrow' and RC.get('headSign') is None:   # (RS-977: the head is the body's narrow end, the tail a fan: by the body's width across at each end, not its depth - a vulture's bare neck is thin and its talons hang at the tail end, so the thicker end was the tail and the head was put there)
+        nb = np.abs(X - np.median(X)) < .22 * span; wd = lambda m: float(np.percentile(X[m], 95) - np.percentile(X[m], 5)) if m.sum() > 10 else 9.0
+        wF, wB = wd(nb & (Z > hi - .15 * L)), wd(nb & (Z < lo + .15 * L)); sg = 1.0 if wF <= wB else -1.0; log('frame: head by the narrow end: widths', round(wF, 4), round(wB, 4), 'sign', sg)
+    fwd = e2 * sg
+    if RC.get('pitch'):   # (RS-977 pitch, degrees: the body's line turned about the span, + the head up. The middle band's long axis runs from the neck to wherever most of the rest hangs - the vulture's dangling legs pulled it a third of a right angle off its back's line)
+        a_ = math.radians(float(RC['pitch'])); fwd, up = fwd * math.cos(a_) - up * math.sin(a_), up * math.cos(a_) + fwd * math.sin(a_)
     xa = np.cross(up, fwd); xa /= np.linalg.norm(xa)
     S = np.stack([Q @ xa, Q @ up, Q @ fwd], 1)
     log('frame: span axis', np.round(e1, 3).tolist(), 'fwd', np.round(fwd, 3).tolist(), 'up', np.round(up, 3).tolist(), 'end thickness', round(float(tF), 4), round(float(tB), 4))
@@ -126,6 +135,8 @@ def weights_b(S, J):
     X, Y, Z = S[:, 0], S[:, 1], S[:, 2]; n = len(S); span, L, bw = J['span'], J['L'], J['bw']
     wi, wo = float(RC.get('wingIn', .75)), float(RC.get('wingOut', 1.3))
     ww = ss(wi * bw, wo * bw, np.abs(X)); BL = float(RC.get('blendL', .05)) * L
+    if RC.get('wingLow'):   # (RS-977 wingLow [a, b]: no wing share on what hangs under the body (a .. b of the body's half depth below its middle) - the vulture's talons hang beside its body under the wings' roots, took a share of the wings by their place across, and were torn off by every down beat)
+        ww = ww * (1 - ss(float(RC['wingLow'][0]), float(RC['wingLow'][1]), -(Y - J['yc']) / max(1e-6, J['pk'] / 2)))
     hd = ss(J['hz'] - BL, J['hz'] + BL, Z); nk = ss(J['nkz'] - BL, J['nkz'] + BL, Z) * (1 - hd); tl = ss(J['tz'] + BL, J['tz'] - BL, Z)
     bd = np.clip(1 - hd - nk - tl, 0, 1)
     WB = float(RC.get('wristBlend', .05)) * span; Wt = []
@@ -197,6 +208,9 @@ def main_b():
            'wings': [[G3(Wd[s][k]) for k in ('sh', 'wr', 'tip')] for s in ('L', 'R')],
            'legs': [[round(-.35 * J['bw'] * K, 4), round(-.25 * J['pk'] * K, 4), round(-.1 * J['L'] * K, 4)], [round(.35 * J['bw'] * K, 4), round(-.25 * J['pk'] * K, 4), round(-.1 * J['L'] * K, 4)]],
            'picView': {'bt': 'top', 'bq': 'top', 'bfa': 'topfront', 'bf': 'front'}.get(CFG.get('view', 'bt'), 'top')}
+    if RC.get('headLevel') is not None or RC.get('headPitch') is not None:   # (RS-977: the head's rest turn about its joint, for the game to hold the head's bone at (rig.headPitch, radians about x: + lowers the beak). The mesh makes the head as the picture drew it - the vulture's, seen from above, came out bent up over its back, its beak at the sky. headLevel: the beak's tip (the head's point furthest from its joint) is turned to headLevel radians over the body's line; headPitch gives the turn outright (an owl's beak is too small to find))
+        hj = np.array(rig['head']) / K; hp_ = S[(S[:, 2] > hj[2]) & (np.abs(S[:, 0]) < .12 * span)]; tp = hp_[np.argmax(np.linalg.norm(hp_ - hj, axis=1))] - hj; el = math.atan2(float(tp[1]), float(tp[2]))
+        rig['headPitch'] = round(float(RC['headPitch']) if RC.get('headPitch') is not None else el - float(RC['headLevel']), 4); log('head: beak elevation', round(math.degrees(el), 1), 'deg; rest turn', rig['headPitch'])
     if FTu is not None: rig['fk'] = CFG.get('kit', NAME)
     if crow:
         gs = {}

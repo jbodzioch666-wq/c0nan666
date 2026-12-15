@@ -12,7 +12,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
   const ROOT = path.resolve(__dirname, '../..'), KITS = ['octopus', 'tentacle', 'eel'];
   for (const k of KITS){ const f = path.join(ROOT, 'models', k + '.js'); if (!fs.existsSync(f)) throw new Error('models/' + k + '.js is there'); const t = fs.readFileSync(f, 'latin1');
     if (!t.startsWith("mobkLoaded('" + k + "','") || /[^\x00-\x7f]/.test(t) || t.includes('\r') || t.trim().includes('\n')) throw new Error(k + '.js: one ASCII line, mobkLoaded'); }
-  if (fs.existsSync(path.join(ROOT, 'models', 'wyrm.js'))) throw new Error('no great wyrm kit: it was tried and left');
+  /* (RS-977 rigged and wired the great wyrm, models/wyrm.js: t_rs977) */
   { /* the earlier kits unchanged */ const changed = []; let head = '';
     try{ head = cp.execSync('git ls-tree --name-only HEAD models/', { cwd:ROOT, encoding:'utf8' }); }catch(e){ head = ''; }
     for (const p of head.split('\n').map(s=>s.trim()).filter(s=>/^models\/\w+\.js$/.test(s) && !KITS.includes(path.basename(s, '.js')))){ const was = cp.execSync('git show HEAD:' + p, { cwd:ROOT, maxBuffer:1 << 26 }), now = fs.readFileSync(path.join(ROOT, p)); if (!was.equals(now)) changed.push(p); }
@@ -58,7 +58,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
           const u = Math.max(0, Math.min(1, (P.getZ(i) - R.stz[0])/(R.stz[1] - R.stz[0]))), v = Math.atan2(P.getX(i), P.getY(i))/(2*Math.PI) + 0.5, px = Math.min(cv.width - 1, Math.floor(u*cv.width)), py = Math.min(cv.height - 1, Math.floor((1 - v)*cv.height)), o = (py*cv.width + px)*4;
           for (let q=0;q<3;q++) s_[q] += D[o + q]/255; s_[3]++; }
         out.col.eel = {}; for (const gn in S){ const ref = R.cref[gn]; if (ref && S[gn][3] > 200) out.col.eel[gn] = +Math.max(...[0, 1, 2].map(q=>Math.abs(S[gn][q]/S[gn][3] - ref[q]))).toFixed(3); } out.eelMean = Object.fromEntries(Object.entries(S).map(([k, v])=>[k, v.slice(0, 3).map(q=>+(q/v[3]).toFixed(3))])); } }
-    for (const nm of ['aberration', 'avatar of the depths', 'roper', 'great wyrm', 'plesiosaurus', 'xorn', 'shambling mound', 'giant leech']){ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
+    for (const nm of ['aberration', 'avatar of the depths', 'roper', 'plesiosaurus', 'xorn', 'shambling mound', 'giant leech']){ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
     const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>{ const p = MONSTER_PORTRAITS[k]; return p && p.o && KITS.includes(p.o.mobk); });
     for (const nm of wired){ const pt = MONSTER_PORTRAITS[nm], kit = pt.o.mobk, r = { nm, kit };
       try{ const o2 = JSON.parse(JSON.stringify(pt.o, (kk, v)=>['mobk', 'kitArm', 'kitDye', 'kitEyes'].includes(kk) ? undefined : v)), eo = m3dInstance({ nm }, Object.assign({}, pt, { o:o2 }));

@@ -1394,12 +1394,23 @@
       "wingArm": 0.02,
       "mouthCut": true,
       "legTop": 0.38,
-      "wingRootNear": 3
+      "wingRootNear": 3,
+      "jawAbs": 0.07
     },
     "over": {},
     "recipe": "wyvern",
     "w": 1536,
-    "h": 1024
+    "h": 1024,
+    "wingrig": {
+      "from": "L",
+      "neckRabs": 0.09,
+      "tailRabs": 0.07,
+      "neckKeep": [
+        0.11,
+        0.17
+      ],
+      "rootBlend": 0.15
+    }
   },
   "d_dragon": {
     "kit": "dragon",
@@ -2125,7 +2136,10 @@
       "legs": 1,
       "wingIn": 0.5,
       "wingOut": 1.7,
-      "wristBlend": 0.08
+      "wristBlend": 0.08,
+      "headBy": "narrow",
+      "upBy": "wings",
+      "headPitch": -1.1
     },
     "over": {}
   },
@@ -2144,10 +2158,18 @@
         0,
         0
       ],
-      "legs": 1,
+      "legs": 0,
       "wingIn": 0.5,
       "wingOut": 1.7,
-      "wristBlend": 0.08
+      "wristBlend": 0.08,
+      "headBy": "narrow",
+      "upBy": "wings",
+      "pitch": 35,
+      "headPitch": 0.9,
+      "wingLow": [
+        0.6,
+        1.2
+      ]
     },
     "over": {}
   },
@@ -2268,13 +2290,50 @@
       "neckStop": 3.2,
       "wingArm": 0.02,
       "wingSeed": 0.24,
-      "wingThick": 0.03
+      "wingThick": 0.03,
+      "denseHead": 8,
+      "headOwn": 1,
+      "mouthCut": true,
+      "jawRobust": true,
+      "lipSnapQ": true,
+      "jawSoft": 0.008
     },
     "over": {},
     "img": "d_wyrm_p_89458089177.png",
     "glb": "d_wyrm_p_89458089177.glb",
     "seed": 89458089177,
-    "note": "batch 16: tried and left on the old figure - the wings stand upright over the back beside a thin-haired mane; the wing search either misses the right wing (wingSeed .3/.24) or takes the mane and pulls the head into spikes (.2)"
+    "note": "batch 16: tried and left on the old figure - the wings stand upright over the back beside a thin-haired mane; the wing search either misses the right wing (wingSeed .3/.24) or takes the mane and pulls the head into spikes (.2)",
+    "wingrig": {
+      "rootDir": [
+        0,
+        -0.3,
+        1
+      ],
+      "rootTop": 0.3,
+      "rootR": 0.09,
+      "stretch": {
+        "z": [
+          [
+            -0.12,
+            0.12,
+            2.6
+          ],
+          [
+            -2,
+            -0.45,
+            1.5
+          ]
+        ],
+        "y": [
+          [
+            0.05,
+            0.3,
+            0.6
+          ]
+        ],
+        "wing": 1.4
+      }
+    }
   },
   "b_plesio2": {
     "kit": "plesio",

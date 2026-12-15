@@ -90,7 +90,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
   for (const k in b.hue) if (b.hue[k] > 0.01) throw new Error('no purple or green on the ' + k + ' (its own paint): ' + b.hue[k]);
   for (const k in b.col) for (const [gn, d] of Object.entries(b.col[k])) if (!(d <= 0.08)) throw new Error('the ' + k + ' ' + gn + ' measures close to its picture (within 0.08 a channel): ' + JSON.stringify(b.col[k]));
   const s = b.swap; if (!s.same || !s.newRoot || s.skin!==1 || s.kit!=='hawk' || !s.H || s.wait || s.swapped!==1) throw new Error('the live hawk was rebuilt in place as the kit: ' + JSON.stringify(s));
-  if (!b.old['giant owl'] || !b.old['giant vulture']) throw new Error('the giant owl and the giant vulture stay on the old figure: ' + JSON.stringify(b.old));
+  if (!b.old['giant owl'] || !b.old['giant vulture']) throw new Error('the giant owl and the giant vulture stay on the old figure: ' + JSON.stringify(b.old));   /* (RS-977 re-rigged both, t_rs977, and left them off) */
   for (const nm of ['owlbear', 'giant mole', 'treant', 'elder treant', 'the verdant horror', 'hawk']) if (!b.pts.some(r=>r.nm===nm)) throw new Error(nm + ' wears its kit');
   const BONES = { beast:24, bird:10 };
   for (const r of b.pts){ const tag = r.nm + ' [' + r.kit + '] ';
