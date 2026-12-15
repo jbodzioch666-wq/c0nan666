@@ -23,7 +23,7 @@ module.exports = async page=>{
     await run(2);
     ctx.arc = a0; ctx.createRadialGradient = g0; window.isoSpellParticles = sp0; window.fpDrawMinimap = mm0;
     const pts = F.add.geometry.drawRange.count + F.norm.geometry.drawRange.count, beam = [...F.beams.values()][0], shots = [...F.shots.values()];
-    const out = { arcs, grads, parts:FP.parts.length, pts, inScene:F.g.parent===FPD.scene, beam:!!beam && beam.sh.parent===F.g && beam.sh.material.opacity > 0.2, shots:shots.length, arrowLine:shots.some(o=>o.arrow && o.shaft.geometry.attributes.position.getX(1) > 0),
+    const out = { arcs, grads, parts:FP.parts.length, pts, inScene:F.g.parent===FPD.scene, beam:!!beam && beam.sh.parent===F.g && beam.sh.material.opacity > 0.2, shots:shots.length, arrowLine:shots.some(o=>o.arrow && o.model && o.model.parent===F.g && o.model.position.x > 0)   /* (RS-981: the arrow is a model now, ammoModel) */,
       bolt:shots.some(o=>!o.arrow && o.all.length===5 && o.all[0].position.y > 0.4), hover:F.hoverGlow.visible && F.hoverLine.visible && F.hoverGlow.position.x===gx+0.5, red:F.hoverGlow.material.color.r > F.hoverGlow.material.color.g*2 };
     // the shots land and the beam ends on their own clocks
     ISO.shots.forEach(s=>{ s.t = 4.99; }); ISO.beams.forEach(b=>{ b.t = 2.99; }); await run(2);

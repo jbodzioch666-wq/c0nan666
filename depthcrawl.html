@@ -6467,7 +6467,7 @@ function noteFoe(mi){
   const m = G.mon[mi];
   G.foeRef = m;
   G.lastFoe = { nm:m.nm, sym:m.sym, col:m.col, undead:!!m.undead, maxHp:m.maxHp, ac:m.ac, atkBonus:m.atkBonus, dmg1:m.dmg1, dmg2:m.dmg2, hp:m.hp,
-    art:m.art, abilities: monAbilities(m).slice() };
+    art:m.art, abilities: monAbilities(m).slice(), pb:mthProbe(m) };
 }
 // a hitsplat that isn't a monster's life dropping: a blue 0 for a miss or a block (RuneScape's), red
 // damage over you when you're hit - drawn by the dungeon/fight views like any other hitsplat
@@ -16875,18 +16875,16 @@ function bestHtml(){
 }
 // the 3D model viewer in the bestiary: the creature's own model, turning slowly (drag to turn it)
 const BV = { r:null, scene:null, cam:null, e:null, key:'', raf:0, yaw:0.6, drag:null, hold:0 };
-function bvMount(){
-  const slot = document.getElementById('bvSlot'); if (!slot || typeof THREE==='undefined' || !G.bestSel) return;
+/* (RS-981) the bestiary's renderer, made once: its model box and the creatures' pictures on the cards (MTH) are drawn by it */
+function bvRenderer(){
+  if (BV.r || typeof THREE==='undefined') return BV.r || null;
   const T = THREE;
-  if (!BV.r){
+  {
     const cv = document.createElement('canvas'); cv.style.cssText = 'width:100%;height:100%;display:block;touch-action:none;';   // (RS-133: drawn at the screen's density, shown at the box's size - on a phone it used to spill out of the box)
     BV.r = gfxThreeR(new T.WebGLRenderer({ canvas:cv, alpha:true, antialias:true })); BV.r.debug.checkShaderErrors = false; BV.r.setPixelRatio(Math.min(2, window.devicePixelRatio||1)); BV.r.setSize(220, 240, false);
-    try{ gfxPostPrelink(BV.r); }catch(e){}   /* (RS-583) */
     BV.r.outputColorSpace = T.SRGBColorSpace; BV.r.toneMapping = T.ACESFilmicToneMapping; BV.r.setClearColor(0x000000, 0);
     BV.scene = new T.Scene(); BV.cam = new T.PerspectiveCamera(30, 220/240, 0.1, 30); BV.cam.position.set(0, 0.8, 3.1); BV.cam.lookAt(0, 0.45, 0);
-    BV.scene.add(new T.HemisphereLight(0xdde4f0, 0x2a2018, 0.8));
-    const key = new T.DirectionalLight(0xffe0b0, 1.4); key.position.set(1.2, 2, 1.6); BV.scene.add(key);
-    const rim = new T.DirectionalLight(0x9fb4ff, 1.0); rim.position.set(-1.5, 1.4, -2); BV.scene.add(rim);
+    bvLights(BV.scene);
     /* (RS-204) drag to turn it (and, zoomed in, up and down to look along it); the wheel, a pinch or the + / - buttons zoom */
     BV.pts = new Map();
     cv.addEventListener('pointerdown', ev=>{ ptrStale(BV.pts, ev.pointerId); BV.pts.set(ev.pointerId, { x:ev.clientX, y:ev.clientY, t:performance.now() }); BV.drag = ev.clientX; BV.dragY = ev.clientY; BV.pinch = null; try{ cv.setPointerCapture(ev.pointerId); }catch(e){} });
@@ -16896,6 +16894,15 @@ function bvMount(){
     const up = ev=>{ BV.pts.delete(ev.pointerId); BV.pinch = null; if (!BV.pts.size) BV.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', ev=>{ ev.preventDefault(); bvZoom(Math.exp(-ev.deltaY*0.0015)); }, { passive:false });
   }
+  return BV.r;
+}
+/* the bestiary's light: a soft sky, a warm key from the front right and a cool rim behind */
+function bvLights(sc){ const T = THREE; sc.add(new T.HemisphereLight(0xdde4f0, 0x2a2018, 0.8));
+  const key = new T.DirectionalLight(0xffe0b0, 1.4); key.position.set(1.2, 2, 1.6); sc.add(key);
+  const rim = new T.DirectionalLight(0x9fb4ff, 1.0); rim.position.set(-1.5, 1.4, -2); sc.add(rim); }
+function bvMount(){
+  const slot = document.getElementById('bvSlot'); if (!slot || typeof THREE==='undefined' || !G.bestSel) return;
+  if (!bvRenderer()) return; if (!BV.prel){ BV.prel = 1; try{ gfxPostPrelink(BV.r); }catch(e){} }   /* (RS-583) */
   slot.innerHTML = ''; slot.appendChild(BV.r.domElement);
   { const z = document.createElement('div'); z.className = 'bvzoom'; z.innerHTML = '<button class="btn" title="zoom in" onclick="bvZoom(1.35)">+</button><button class="btn" title="zoom out" onclick="bvZoom(1/1.35)">&minus;</button>'; slot.appendChild(z); }
   if (!BV.raf) BV.raf = requestAnimationFrame(bvFrame);
@@ -16930,9 +16937,138 @@ function bvFrame(){
         BV.scene.add(pv); } }catch(err){ console.error(err); BV.e = null; BV.pivot = null; } }
   }
   const t = performance.now()/1000;
-  if (BV.e){ (BV.pivot || BV.e.holder).rotation.y = BV.yaw; const r = BV.e.rig; try{ if (BV.e.sk) sk3Pose(t, 0, 0, 0, BV.e.seed, r); else if (BV.e.anim) BV.e.anim(r, t, 0, 0, 0, 0, BV.e); else if (BV.e.beast) m3dPoseBeast(r, t, 0, 0, 0, 0); else { m3dPoseHumanoid(r, t, 0, 0, 0, 0, BV.e); if (r.head) r.head.rotation.y = 0; if (r.torso) r.torso.rotation.z = 0; } }catch(e){} }
+  if (BV.e){ (BV.pivot || BV.e.holder).rotation.y = BV.yaw; bvPose(BV.e, t); }
   bvCamSync(); BV.r.render(BV.scene, BV.cam);
   BV.raf = requestAnimationFrame(bvFrame);
+}
+/* a figure standing at rest, as the bestiary poses it */
+function bvPose(E, t){ const r = E.rig; try{ if (E.sk) sk3Pose(t, 0, 0, 0, E.seed, r); else if (E.anim) E.anim(r, t, 0, 0, 0, 0, E); else if (E.beast) m3dPoseBeast(r, t, 0, 0, 0, 0); else { m3dPoseHumanoid(r, t, 0, 0, 0, 0, E); if (r.head) r.head.rotation.y = 0; if (r.torso) r.torso.rotation.z = 0; } }catch(e){} }
+/* (RS-981) A CREATURE'S PICTURE ON A CARD - the boss card, the target frame, the Last Foe panel. The same 3D figure it fights as (m3dPortrait:
+   its kit, its dye, a named boss's own look; a skeleton the sculpted one), drawn by the bestiary's renderer under the bestiary's lights, turned
+   three-quarters (a long beast more side-on), framed whole by its own points, and kept as a bitmap (MTH.cache), so a card opened again, or a
+   HUD rebuilt, only copies it. Made off the frame, one at a time: built (the fight's template, cloned), its shaders compiled in the background
+   (compileAsync), then drawn and copied; until then the box shows its dark ground. A kit still on its way is drawn as its stand-in and again
+   when it comes. A creature with no 3D figure (one the fight draws flat) keeps its painted picture */
+const MTH = { scene:null, cam:null, cache:new Map(), px:0, q:[], busy:null, ids:new WeakMap(), nid:0, made:0, hits:0, MAX:40, MAXPX:6e6,
+  idle(){ return !MTH.busy && !MTH.q.length; } };
+const MTH_BG = 'radial-gradient(circle at 50% 40%, #2a2a34, #121216)';
+function mthProbe(m){ if (!m) return null; const o = { nm:m.nm, baseNm:m.baseNm, undead:!!m.undead }; for (const k of ['maxHp', 'wolf', 'worldBoss', 'orcus', 'lairBoss', 'mythicBeastIdx']) if (m[k]!==undefined) o[k] = m[k]; return o; }
+function mthHas3d(m){ try{ return !!(m && m.nm && typeof THREE!=='undefined' && (sk3Wanted(m) || m3dPortrait(m))); }catch(e){ return false; } }
+function mthKey(pb, W, H){
+  const sk = sk3Wanted(pb), pt = sk ? null : m3dPortrait(pb); let id = 'sk' + (typeof SK3!=='undefined' && SK3.ok ? 1 : 0) + ':' + pb.nm;
+  if (pt){ id = MTH.ids.get(pt); if (!id){ id = 'p' + (++MTH.nid); MTH.ids.set(pt, id); } id += mobkKey(pt); }
+  return { key:id + '|' + W + 'x' + H, pt, sk };
+}
+/* draws a creature (a monster, or anything with its name) into a canvas; false when it has no 3D figure (draw its painted one) */
+function mthDraw(cv, m){
+  if (!cv || !mthHas3d(m)) return false;
+  const pb = mthProbe(m), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!cv.dataset.cw){ cv.dataset.cw = cv.clientWidth || cv.width; cv.dataset.ch = cv.clientHeight || cv.height; }
+  const W = Math.max(16, Math.round(+cv.dataset.cw*dpr)), H = Math.max(16, Math.round(+cv.dataset.ch*dpr)); if (cv.width!==W || cv.height!==H){ cv.width = W; cv.height = H; }
+  let K; try{ K = mthKey(pb, W, H); }catch(e){ return false; } cv.dataset.mth = K.key;
+  const hit = MTH.cache.get(K.key);
+  if (hit){ MTH.cache.delete(K.key); MTH.cache.set(K.key, hit); MTH.hits++; mthBlit(cv, hit); }
+  else { cv.getContext('2d').clearRect(0, 0, W, H); mthQueue(K, pb, W, H, Math.min(+cv.dataset.cw, +cv.dataset.ch) < 80); }
+  try{ if (K.pt && mobkPend(K.pt)) mobkReady(mobkNames(K.pt)).then(()=>{ if (cv.isConnected && cv.dataset.mth===K.key) mthDraw(cv, m); }); }catch(e){}   /* (its kit come: drawn again, with it) */
+  if (K.sk && !(typeof SK3!=='undefined' && SK3.ok) && (cv.__skTry = (cv.__skTry || 0) + 1) < 40) setTimeout(()=>{ if (cv.isConnected && cv.dataset.mth===K.key) mthDraw(cv, m); }, 500);   /* (the sculpted skeleton is made over a few frames: the stand-in till then) */
+  return true;
+}
+function mthBlit(cv, src){ const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(src, 0, 0, cv.width, cv.height); }
+function mthPut(key, c){
+  MTH.cache.set(key, c); MTH.px += c.width*c.height;
+  for (const [k, o] of MTH.cache){ if (MTH.cache.size <= MTH.MAX && MTH.px <= MTH.MAXPX) break; if (k===key) continue; MTH.cache.delete(k); MTH.px -= o.width*o.height; o.width = o.height = 0; }
+}
+function mthQueue(K, pb, W, H, small){
+  if (MTH.cache.has(K.key) || (MTH.busy && MTH.busy.key===K.key) || MTH.q.some(j=>j.key===K.key)) return;
+  MTH.q.push({ key:K.key, pt:K.pt, sk:K.sk, pb, W, H, small }); mthPump();
+}
+/* one step a frame, each just after a frame is drawn: the renderer (once), the figure, its framing, its shaders (in the background), its pictures
+   sent to the card one by one, then the drawing - all in one go it was a 50-80 ms stop at a first kill */
+function mthStep(f){ if (typeof requestAnimationFrame==='function' && !document.hidden) requestAnimationFrame(()=>setTimeout(f, 0)); else setTimeout(f, 0); }
+function mthPump(){
+  if (MTH.busy || !MTH.q.length) return; const job = MTH.busy = MTH.q.shift();
+  let st = null; const next = ()=>{ if (st) try{ mthFree(st); }catch(err){ console.error(err); } st = null; MTH.busy = null; mthStep(mthPump); };
+  const fail = err=>{ console.error(err); next(); };
+  const draw = ()=>mthStep(()=>{ try{ mthShoot(job); }catch(err){ console.error(err); } next(); });
+  const tex = ()=>{ const L = []; try{ const seen = new Set(); MTH.scene.traverse(o=>{ for (const m of [].concat(o.material || [])) if (m) for (const k in m){ const v = m[k]; if (v && v.isTexture && !seen.has(v) && v.image){ seen.add(v); L.push(v); } } }); }catch(err){}
+    const one = ()=>{ if (!L.length) return draw(); const t0 = performance.now(); while (L.length && performance.now() - t0 < 6) try{ BV.r.initTexture(L.shift()); }catch(err){} mthStep(one); }; mthStep(one); };
+  /* the fight's template if it has one; else made a few milliseconds a frame (m3dTemplateTry) */
+  const tpl = (n, then)=>mthStep(()=>{ let t = null; if (job.sk || !job.pt) return then(); try{ t = fpdMonBuild(()=>m3dTemplateTry(job.pt, performance.now() + 7)); }catch(err){ return then(); } if (t || n > 300) then(); else tpl(n + 1, then); });
+  mthStep(()=>{ try{ if (!bvRenderer()) return next(); }catch(err){ return fail(err); }
+    tpl(0, ()=>mthStep(()=>{ try{ st = mthBuild(job); }catch(err){ return fail(err); } if (!st) return next();
+      mthStep(()=>{ try{ mthFrameJob(job, st); }catch(err){ return fail(err); }
+        mthStep(()=>{ let done = false; const go = ()=>{ if (done) return; done = true; tex(); };
+          let pr = null; try{ pr = BV.r.compileAsync ? BV.r.compileAsync(MTH.scene, MTH.cam) : null; }catch(err){ pr = null; }
+          if (pr && pr.then){ pr.then(go, go); setTimeout(go, 5000); } else go(); }); }); })); });
+}
+/* its own points (a few thousand of them, the skin as it is posed), in the world */
+function mthPoints(root){
+  const T = THREE, v = new T.Vector3(), M = new T.Matrix4(), out = [], ms = []; let tot = 0; const sh = typeof m3dShadowMat==='function' ? m3dShadowMat() : null;
+  root.traverseVisible(o=>{ if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.arw) return; const mt = [].concat(o.material || [])[0];
+    if (mt && (mt.visible===false || mt===sh || (mt.transparent && mt.opacity < 0.35) || mt.blending===T.AdditiveBlending)) return; ms.push(o); tot += o.geometry.attributes.position.count*(o.isInstancedMesh ? Math.min(o.count, 8) : 1); });
+  const st = Math.max(1, Math.floor(tot/5000));
+  for (const o of ms){ const pa = o.geometry.attributes.position, ni = o.isInstancedMesh ? Math.min(o.count, 8) : 1;
+    for (let k=0;k<ni;k++){ if (o.isInstancedMesh) o.getMatrixAt(k, M);
+      for (let i=0;i<pa.count;i+=st){ o.getVertexPosition(i, v); if (o.isInstancedMesh) v.applyMatrix4(M); v.applyMatrix4(o.matrixWorld); if (isFinite(v.x) && isFinite(v.y) && isFinite(v.z)) out.push(v.x, v.y, v.z); } } }
+  return out;
+}
+function mthBuild(job){
+  const T = THREE; if (!bvRenderer()) return null;
+  if (!MTH.scene){ MTH.scene = new T.Scene(); bvLights(MTH.scene); MTH.cam = new T.PerspectiveCamera(26, 1, 0.01, 100); }
+  let e = null; if (job.sk){ try{ e = sk3Instance(job.pb); }catch(err){ e = null; } }
+  if (!e){ const pt = job.pt || m3dPortrait(job.pb); if (!pt) return null; e = fpdMonBuild(()=>m3dInstance(job.pb, pt)); }
+  const h = e.holder; h.position.set(0, e.lift || 0, 0); h.rotation.set(0, 0, 0); MTH.scene.add(h);
+  return { e };
+}
+function mthFrameJob(job, st){
+  const T = THREE, e = st.e, h = e.holder;
+  bvPose(e, 1.3); h.updateMatrixWorld(true);
+  let P = mthPoints(h);
+  if (P.length < 9){ const b = new T.Box3().setFromObject(h); if (b.isEmpty()) b.set(new T.Vector3(-0.3, 0, -0.3), new T.Vector3(0.3, 0.7, 0.3)); P = []; for (let i=0;i<8;i++) P.push(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z); }
+  /* how it is shaped: a long low beast (a crocodile, a serpent) turned more side-on, so it is framed by its length */
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i=0;i<P.length;i+=3){ x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i+1]); y1 = Math.max(y1, P[i+1]); z0 = Math.min(z0, P[i+2]); z1 = Math.max(z1, P[i+2]); }
+  const long = (z1 - z0) > 1.5*Math.max(x1 - x0, y1 - y0); let yaw = long ? 1.15 : (x1 - x0) > 1.6*Math.max(z1 - z0, y1 - y0) ? 0.35 : 0.6;
+  /* a small square (the target frame, the Last Foe panel): a long beast shown by its fore end, head and shoulders, three-quarters on - drawn whole
+     it was a thread across the box */
+  if (long && job.small){ const keepZ = z1 - Math.max(1.7*(y1 - y0), 1.4*(x1 - x0)), Q = []; for (let i=0;i<P.length;i+=3) if (P[i+2] >= keepZ) Q.push(P[i], P[i+1], P[i+2]); if (Q.length >= 30) P = Q; yaw = 0.7; }
+  const ca = Math.cos(yaw), sa = Math.sin(yaw);
+  h.rotation.y = yaw; h.updateMatrixWorld(true);
+  for (let i=0;i<P.length;i+=3){ const x = P[i], z = P[i+2]; P[i] = x*ca + z*sa; P[i+2] = -x*sa + z*ca; }
+  mthFrame(MTH.cam, P, job.W/job.H);
+}
+/* the camera a little above, looking down at it, moved and drawn back until its points fill the box with a margin */
+function mthFrame(cam, P, asp){
+  const T = THREE, v = new T.Vector3(), el = 0.28, dir = new T.Vector3(0, Math.sin(el), Math.cos(el)), R = new T.Vector3(), U = new T.Vector3();
+  let cx = 0, cy = 0, cz = 0, n = P.length/3; for (let i=0;i<P.length;i+=3){ cx += P[i]; cy += P[i+1]; cz += P[i+2]; } cx /= n; cy /= n; cz /= n;
+  let rad = 0.05; for (let i=0;i<P.length;i+=3) rad = Math.max(rad, Math.hypot(P[i]-cx, P[i+1]-cy, P[i+2]-cz));
+  cam.fov = 26; cam.aspect = asp; const tg = new T.Vector3(cx, cy, cz), hf = Math.tan(cam.fov*Math.PI/360); let D = rad/hf*1.2;
+  const st = Math.max(1, Math.floor(n/1500))*3;
+  for (let it=0; it<5; it++){
+    cam.near = Math.max(0.005, D - rad*1.5); cam.far = D + rad*3; cam.position.copy(tg).addScaledVector(dir, D); cam.lookAt(tg); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let i=0;i<P.length;i+=st){ v.set(P[i], P[i+1], P[i+2]).project(cam); a0 = Math.min(a0, v.x); a1 = Math.max(a1, v.x); b0 = Math.min(b0, v.y); b1 = Math.max(b1, v.y); }
+    const ox = (a0 + a1)/2, oy = (b0 + b1)/2, k = Math.max((a1 - a0)/2, (b1 - b0)/2)/0.84;
+    R.setFromMatrixColumn(cam.matrixWorld, 0); U.setFromMatrixColumn(cam.matrixWorld, 1);
+    tg.addScaledVector(R, ox*D*hf*asp).addScaledVector(U, oy*D*hf); D *= Math.max(0.3, Math.min(3, k));
+  }
+  cam.near = Math.max(0.005, D - rad*1.5); cam.far = D + rad*3; cam.position.copy(tg).addScaledVector(dir, D); cam.lookAt(tg); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+}
+function mthShoot(job){
+  /* drawn into a corner of the renderer's own canvas (scissored), not by resizing it: putting its size back stalled 25 ms */
+  const r = BV.r, T = THREE, W = job.W, H = job.H, pr = r.getPixelRatio(), cv = r.domElement, fits = W <= cv.width && H <= cv.height, sz = fits ? null : r.getSize(new T.Vector2());
+  MTH.cam.aspect = W/H; MTH.cam.updateProjectionMatrix(); r.setClearColor(0x000000, 0);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  if (fits){ const vp = r.getViewport(new T.Vector4()), sc = r.getScissor(new T.Vector4()), st = r.getScissorTest();
+    r.setViewport(0, 0, W/pr, H/pr); r.setScissor(0, 0, W/pr, H/pr); r.setScissorTest(true); r.render(MTH.scene, MTH.cam);
+    c.getContext('2d').drawImage(cv, 0, cv.height - H, W, H, 0, 0, W, H);
+    r.setViewport(vp); r.setScissor(sc); r.setScissorTest(st); }
+  else { r.setPixelRatio(1); r.setSize(W, H, false); r.render(MTH.scene, MTH.cam); c.getContext('2d').drawImage(cv, 0, 0); r.setPixelRatio(pr); r.setSize(sz.x, sz.y, false); }
+  mthPut(job.key, c); MTH.made++;
+  for (const cv of document.querySelectorAll('canvas[data-mth]')) if (cv.dataset.mth===job.key) mthBlit(cv, c);
+}
+function mthFree(st){
+  const e = st.e; if (!e || !e.holder) return; if (e.holder.parent) e.holder.parent.remove(e.holder); if (e.sk) return;
+  const mats = new Set(); e.holder.traverse(o=>{ for (const m of [].concat(o.material || [])) if (m) mats.add(m); });
+  m3dRelease(e); for (const m of mats) try{ m.dispose(); }catch(err){}
 }
 // ===================== monster behaviour: aggression, roles, packs, summoners, abilities, champions, boss phases =====================
 function monIsBoss(m){ return !!m && ((G.gameMode===1 && G.isBossFloor && G.bossIdx>=0 && G.mon.indexOf(m)===G.bossIdx) || !!m.raidBoss); }
@@ -18930,7 +19066,7 @@ function ammoDropMaybe(m, rk, RW, t){
   const ch = rk==='thrown' ? (RW.thrownKind==='chin' ? 0 : 0.5) : 0.3; if (!chn(ch)) return;
   AMMO_DROPS = AMMO_DROPS.filter(d=>d.map===G.map);
   let d = AMMO_DROPS.find(d=>d.x===m.x && d.y===m.y && (rk==='thrown' ? d.nm===RW.nm : d.t===t));
-  if (!d){ d = { map:G.map, x:m.x, y:m.y, n:0, col: rk==='thrown' ? (RW.rsCol||'#c0c4ca') : ammoCol(t), bolt: rk==='bolt' }; if (rk==='thrown'){ d.nm = RW.nm; d.proto = JSON.parse(JSON.stringify(RW)); } else d.t = t; AMMO_DROPS.push(d); }
+  if (!d){ d = { map:G.map, x:m.x, y:m.y, n:0, col: rk==='thrown' ? (RW.rsCol||'#c0c4ca') : ammoCol(t), bolt: rk==='bolt', dir:G.player ? Math.atan2(m.x - G.player.x, m.y - G.player.y) : 0 }; if (rk==='thrown'){ d.nm = RW.nm; d.proto = JSON.parse(JSON.stringify(RW)); } else d.t = t; AMMO_DROPS.push(d); }
   d.n++;
   if (AMMO_DROPS.length > 80) AMMO_DROPS.shift();
 }
@@ -18952,7 +19088,7 @@ function ammoPickup(){
 }
 // in the iso view: spent arrows and bolts stuck in the floor, knives lying flat
 function isoDrawAmmoDrops(){
-  if (!AMMO_DROPS.length || G.gameMode===0) return;
+  if (!AMMO_DROPS.length || G.gameMode===0 || (typeof FPD!=='undefined' && FPD.ok)) return;   /* (RS-981: in 3D they are models, isoFxAmmo) */
   const ppu = ISO.ppu || 40;
   ctx.save(); ctx.lineCap = 'round';
   for (const d of AMMO_DROPS){
@@ -18980,9 +19116,7 @@ function isoDrawMissile(s, ppu){
     // a short, heavy bolt that leaves sparks
     ctx.globalCompositeOperation = 'lighter';
     for (let i=1;i<=4;i++){ const q = at(Math.max(0, k-i*0.05)); ctx.fillStyle = `rgba(255,${200-i*25},90,${0.5-i*0.1})`; ctx.beginPath(); ctx.arc(q.sx + Math.sin(FP.t*90+i)*ppu*0.02, q.sy + Math.cos(FP.t*70+i)*ppu*0.02, Math.max(1, ppu*0.02), 0, Math.PI*2); ctx.fill(); }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = '#6a5030'; ctx.lineWidth = Math.max(2, ppu*0.05); ctx.beginPath(); ctx.moveTo(b.sx, b.sy); ctx.lineTo(a.sx, a.sy); ctx.stroke();
-    ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(a.sx, a.sy, Math.max(1.6, ppu*0.038), 0, Math.PI*2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';   /* (RS-981: the bolt itself is in the scene, isoFxShots) */
   } else if (s.kind==='dart' || s.kind==='knife'){
     // spinning end over end
     const ang = s.t*(s.kind==='dart' ? 30 : 22), r = ppu*(s.kind==='dart' ? 0.07 : 0.1);
@@ -19015,7 +19149,7 @@ function isoShotLand(s){
   else if (k==='crystal') fpBurst(s.x1, s.y1, 0.5, '#bff8ff', 12, 1.2);
   else if (k==='breath'){ const c = BREATH_COLS[s.elem] || BREATH_COLS.fire; fpBurst(s.x1, s.y1, 0.4, c[1], 22, 1.6); fpBurst(s.x1, s.y1, 0.3, c[3], 10, 1.0); if (typeof FP!=='undefined') FP.shake = Math.max(FP.shake||0, 0.25); }
   else fpBurst(s.x1, s.y1, 0.5, s.col, 5, 0.7);
-  if (k==='arrow' || k==='bolt') try{ m3dStickArrow(s.m); }catch(err){}
+  if (k==='arrow' || k==='bolt') try{ m3dStickArrow(s.m, s); }catch(err){ console.error(err); }
 }
 function bowReady(){
   const w = G.gear.ranged; if (!(w && w.used && w.range && w.kind!=='wand')) return false;
@@ -33172,7 +33306,7 @@ function renderHud(){
       ? `<div class="row"><span class="muted">${lf.abilities.map(a=>esc(ABILITY_LABELS[a]||a)).join(', ')}</span></div>` : '';
     lastFoeHtml = `<div class="panel"><h4>Last Foe</h4>
       <div class="row" style="align-items:center;">
-        <img id="lastFoeArt" width="56" height="56" alt="" src="${foePortraitUrl(lf)}" style="flex:0 0 auto;background:#00000030;border-radius:4px;">
+        ${mthHas3d(lf.pb || lf) ? `<canvas id="lastFoeArt" data-foe="${esc(lf.nm)}" width="56" height="56" style="flex:0 0 auto;width:56px;height:56px;background:${MTH_BG};border-radius:4px;"></canvas>` : `<img id="lastFoeArt" width="56" height="56" alt="" src="${foePortraitUrl(lf)}" style="flex:0 0 auto;background:#00000030;border-radius:4px;">`}
         <div style="flex:1 1 auto;min-width:0;">
           <div class="row"><span style="color:${lf.col}">${esc(lf.nm)}</span><span class="v">HP ${mx(0,lf.hp)}/${lf.maxHp}</span></div>
           <div class="bar"><i class="hpfill" style="width:${hpFrac*100}%"></i></div>
@@ -33293,6 +33427,7 @@ function renderHud(){
   if (hud.__lastHtml !== hudHtml){
     hud.innerHTML = hudHtml;
     hud.__lastHtml = hudHtml;
+    { const cv = document.getElementById('lastFoeArt'); if (cv && cv.tagName==='CANVAS' && G.lastFoe) mthDraw(cv, G.lastFoe.pb || G.lastFoe); }   /* (RS-981: the foe's 3D figure, kept as a bitmap) */
   }
   renderSpellCol();
 }
@@ -33484,7 +33619,7 @@ function renderImmersiveHud(){
   { const so = el.querySelector('.dh-slots'), sx = so ? so.scrollLeft : 0;   // (RS-136) a redraw keeps where you'd scrolled the slots to
     el.innerHTML = html; el.__lastHtml = html; const sn = el.querySelector('.dh-slots'); if (sn && sx) sn.scrollLeft = sx;
     el.querySelectorAll('.cdw.run[data-at]').forEach(sw=>{ sw.style.animationDelay = Math.round(+sw.dataset.at - performance.now()) + 'ms'; }); }   /* (RS-385: a sweep picks up where its cooldown is) */
-  if (showTarget) renderMiniMonsterArt('dhFoeArt', fm.art, fm.col, fm.nm, fm.undead);
+  if (showTarget && !mthDraw(document.getElementById('dhFoeArt'), fm)) renderMiniMonsterArt('dhFoeArt', fm.art, fm.col, fm.nm, fm.undead);   /* (RS-981) */
   el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', ()=> dhPress(b.getAttribute('data-k'))));
   el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', ()=>{
     const a = b.getAttribute('data-act');
@@ -44139,8 +44274,9 @@ function m3dRelease(e){
     if (o.isInstancedMesh){ o.dispose(); }
     if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose();   /* (RS-646: its bones' texture - every creature ever shown left one on the card) */
     if (g && g.isSkinWrap){ g.attributes = {}; g.index = null; g.dispose(); }
-    else if (g && ((tplGone && !keepG.has(g)) || (g.userData && (g.userData.own || g.userData.owner===o.uuid)))) g.dispose();
+    else if (g && !(g.userData && g.userData.keep) && ((tplGone && !keepG.has(g)) || (g.userData && (g.userData.own || g.userData.owner===o.uuid)))) g.dispose();
     if (tplGone) for (const m of [].concat(o.material||[])) for (const k in m){ const v = m[k]; if (v && v.isTexture && !keepX.has(v)) v.dispose(); } });   /* (RS-646: and a figure's own copy of a shape it bends - a skirt, a fin) */
+  if (e._arwM){ for (const k in e._arwM) for (const q in e._arwM[k]) try{ e._arwM[k][q].dispose(); }catch(err){} e._arwM = null; }   /* (RS-981: the arrows' own materials) */
   if (e.owner && M3D.inst.get(e.owner)===e) M3D.inst.delete(e.owner);
 }
 /* (RS-379) a copy's skinned mesh gets a geometry of its own that shares the template's buffers, so it can have a culling
@@ -55167,7 +55303,7 @@ function m3dKill(m, hit){ const e = M3D.inst.get(m); if (e && e.holder.parent){ 
 // fire and lightning throw it up and aside, earth slams it down
 function m3dRbBox(objs, hold, skip){
   const T = THREE; hold.updateMatrixWorld(true); const inv = new T.Matrix4().copy(hold.matrixWorld).invert(), box = new T.Box3(), v = new T.Vector3();
-  for (const obj of objs) obj.traverse(o=>{ if (!o.isMesh || !o.geometry || (skip && skip.has(o)) || o.visible===false || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
+  for (const obj of objs) obj.traverse(o=>{ if (!o.isMesh || !o.geometry || o.userData.arw || (skip && skip.has(o)) || o.visible===false || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
     for (let i=0;i<8;i++){ v.set(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld).applyMatrix4(inv); box.expandByPoint(v); } });
   return box;
 }
@@ -55770,7 +55906,7 @@ function m3dKitLift(e, sks, bb){
 function m3dLiftNeed(e, low, down){
   const box = Math.max(0, -low); if (!(box > 0) && !down) return 0;
   const v = m3dLiftNeed.v || (m3dLiftNeed.v = new THREE.Vector3()), y0 = e.holder.matrixWorld.elements[13]; let lo = Infinity;
-  e.root.traverseVisible(o=>{ if (!o.isMesh || !o.geometry || (o.material && o.material.visible===false)) return; const pa = o.geometry.attributes.position; if (!pa) return;
+  e.root.traverseVisible(o=>{ if (!o.isMesh || !o.geometry || o.userData.arw || (o.material && o.material.visible===false)) return; const pa = o.geometry.attributes.position; if (!pa) return;
     const st = Math.max(1, Math.floor(pa.count/300)), at = i=>{ v.fromBufferAttribute(pa, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); return v.y; };
     let bi = -1, by = Infinity; for (let i=0;i<pa.count;i+=st){ const y = at(i); if (y < by){ by = y; bi = i; } }
     if (st > 1 && bi >= 0) for (let i=Math.max(0, bi - st), n = Math.min(pa.count, bi + st); i<n; i++){ const y = at(i); if (y < by) by = y; }   /* (then every vertex round the lowest found: neighbours in the list are neighbours on the body) */
@@ -57532,15 +57668,94 @@ function rsPlayerFx(e, t, moving, iso){
       q.sp.scale.setScalar((0.1 - age*0.04)*S); q.sp.material.opacity = 1 - age/1.5; }
   } else if (e._lvl){ e.holder.remove(e._lvl); e._lvl = null; }
 }
-// an arrow that hits stays stuck in the monster a moment
-function m3dStickArrow(m){
-  if (typeof THREE==='undefined' || !m || !m.alive) return;
-  const e = M3D.inst.get(m); if (!e || !e.holder) return;
-  const T = THREE, g = new T.Group(), sh = new T.Mesh(new T.CylinderGeometry(0.006, 0.006, 0.26, 5), new T.MeshStandardMaterial({ color:0x8a6a40, roughness:0.8 }));
-  sh.rotation.x = Math.PI/2; sh.position.z = 0.1; g.add(sh);
-  const fl = new T.Mesh(new T.ConeGeometry(0.02, 0.06, 3), new T.MeshStandardMaterial({ color:0xe8e0d0, roughness:0.9 })); fl.rotation.x = -Math.PI/2; fl.position.z = 0.22; g.add(fl);
-  g.position.set((Math.random()-0.5)*0.12, e.H*(0.35 + Math.random()*0.3), 0.05); g.rotation.set((Math.random()-0.5)*0.4, (Math.random()-0.5)*0.5, 0);
-  e.holder.add(g); setTimeout(()=>{ if (g.parent) g.parent.remove(g); }, 1600);
+/* (RS-981) SPENT ARROWS AND BOLTS, as models: an arrow a long light shaft, a small steel head and three pale feather vanes; a crossbow bolt short,
+   dark and thicker, with a heavy pointed head and three small stiff vanes; the head of the ammo's metal. Real sizes against a man (0.74 of a
+   unit stands 1.8 m): an arrow 0.3 of a unit, a bolt 0.15, shafts a few thousandths thick. Built along +z from the tip (at the origin) to the
+   nock, so a missile is set by its tip and the way it flew. Shapes are made once and kept (userData.keep) */
+const AMMO3D = { geo:{}, mats:new Map() };
+const AMMO3D_DIM = { arrow:{ L:0.3, r:0.0042, hd:0.03, hr:0.0085, vl:0.062, vh:0.013, wood:'#8a6a44', fl:'#e2dccb', bury:0.26 },
+  bolt:{ L:0.15, r:0.0058, hd:0.024, hr:0.0095, vl:0.034, vh:0.0095, wood:'#3e2a1a', fl:'#5a3c26', bury:0.32 },
+  dart:{ L:0.1, r:0.0035, hd:0.03, hr:0.006, vl:0.03, vh:0.009, wood:'#4a4a50', fl:'#c03030', bury:0.3 },
+  knife:{ L:0.13, r:0.0065, hd:0.075, hr:0.011, vl:0, vh:0, wood:'#3a2a1c', fl:'#3a2a1c', bury:0.3 } };
+function ammoGeo(kind){
+  const G0 = AMMO3D.geo[kind]; if (G0) return G0; const T = THREE, D = AMMO3D_DIM[kind];
+  const keep = g=>{ g.userData.keep = true; g.computeBoundingSphere(); return g; };
+  /* the shaft, its nock end a hair thicker; a knife's grip */
+  const sl = D.L - D.hd*0.85, shaft = new T.CylinderGeometry(D.r*1.05, D.r*0.92, sl, 8, 1); shaft.rotateX(Math.PI/2); shaft.translate(0, 0, D.hd*0.85 + sl/2);
+  /* the head: a four-sided point and its socket; a knife's flat blade */
+  let head;
+  if (kind==='knife'){ const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(D.hr, D.hd*0.35); sh.lineTo(D.hr, D.hd); sh.lineTo(-D.hr, D.hd); sh.lineTo(-D.hr*0.6, D.hd*0.3); sh.lineTo(0, 0);
+    head = new T.ExtrudeGeometry(sh, { depth:0.0024, bevelEnabled:false }); head.translate(0, 0, -0.0012); head.rotateX(Math.PI/2); }
+  else { const pt = new T.ConeGeometry(D.hr, D.hd*0.72, 4, 1); pt.rotateY(Math.PI/4); pt.rotateX(-Math.PI/2); pt.translate(0, 0, D.hd*0.36);
+    const so = new T.CylinderGeometry(D.r*1.25, D.hr*0.7, D.hd*0.4, 8, 1); so.rotateX(Math.PI/2); so.translate(0, 0, D.hd*0.72 + D.hd*0.2);
+    head = ammoMerge([pt, so]); }
+  /* the vanes: three, round the shaft by the nock, low at the front and full at the back */
+  let vane = null;
+  if (D.vl > 0){ const pos = [], nrm = [], z0 = D.L - D.vl - D.L*0.03;
+    for (let k=0;k<3;k++){ const a = k*Math.PI*2/3 + Math.PI/2, c = Math.cos(a), s = Math.sin(a);
+      /* the vane's root runs along the shaft: two triangles from its four corners */
+      const P0 = [D.r*0.9*c, D.r*0.9*s, z0], P1 = [(D.r*0.9 + D.vh*0.25)*c, (D.r*0.9 + D.vh*0.25)*s, z0 + D.vl*0.75], P2 = [(D.r*0.9 + D.vh)*c, (D.r*0.9 + D.vh)*s, z0 + D.vl], P3 = [D.r*0.9*c, D.r*0.9*s, z0 + D.vl];
+      for (const t of [[P0, P1, P2], [P0, P2, P3]]) for (const p of t){ pos.push(...p); nrm.push(-s, c, 0); } }
+    vane = new T.BufferGeometry(); vane.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); vane.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); }
+  return (AMMO3D.geo[kind] = { shaft:keep(shaft), head:keep(head), vane:vane ? keep(vane) : null });
+}
+function ammoMerge(list){ const T = THREE, pos = [], nrm = []; for (let g of list){ g = g.index ? g.toNonIndexed() : g; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); } const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); return o; }
+function ammoMats(kind, col){
+  const k = kind + '|' + (col || ''); let M = AMMO3D.mats.get(k); if (M) return M; const T = THREE, D = AMMO3D_DIM[kind];
+  const c = (h)=>m3dCol(h), metal = col && col!=='#fff' && col!=='#ffffff' ? col : '#9aa3a8';
+  M = { wood:new T.MeshStandardMaterial({ color:c(D.wood), roughness:kind==='bolt' ? 0.6 : 0.72, metalness:0 }), head:new T.MeshStandardMaterial({ color:c(metal), roughness:0.32, metalness:0.8 }), vane:new T.MeshStandardMaterial({ color:c(D.fl), roughness:0.92, metalness:0, side:T.DoubleSide }) };
+  AMMO3D.mats.set(k, M); return M;
+}
+/* one missile: kind 'arrow', 'bolt', 'dart' or 'knife'; col the metal of its head; mats its own set of materials (a creature's, to fade with it) */
+function ammoModel(kind, col, mats){
+  const T = THREE, G1 = ammoGeo(kind), M = mats || ammoMats(kind, col), g = new T.Group();
+  for (const [geo, mt] of [[G1.shaft, M.wood], [G1.head, M.head], [G1.vane, M.vane]]){ if (!geo) continue; const o = new T.Mesh(geo, mt); o.userData.arw = 1; o.castShadow = false; o.receiveShadow = false; g.add(o); }
+  g.userData.arw = 1; g.userData.amShared = 1; return g;
+}
+const AMMO_NEGZ = { v:null }; function ammoAim(g, dir){ const T = THREE, z = AMMO_NEGZ.v || (AMMO_NEGZ.v = new T.Vector3(0, 0, -1)); g.quaternion.setFromUnitVectors(z, dir); }
+function ammoFloorY(x, z){ try{ return G.gameMode===1 ? isoStairLift(x, z) : 0; }catch(e){ return 0; } }
+/* (RS-981) an arrow or bolt that hits stays in the creature: the ray of the shot is met with the creature's own skin as it is posed now (a few
+   thousand of its points - a kit's, m3dKitCand, the lowest and furthest of each bone and a sprinkling), the point it meets first is where it
+   went in; the head is buried there a third of its length, pointing back along the shot, and it hangs from the bone that leads that point of
+   the skin (a figure of parts: from that part), so it moves with the body and goes down with it, and fades with the corpse (its materials are
+   the creature's own). Six at most in one creature - the oldest pulled */
+const ARW_MAX = 6;
+function m3dArwCand(e){
+  const T = THREE, v = new T.Vector3(), P = [], src = []; let tot = 0; const ms = [];
+  e.root.traverseVisible(o=>{ if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position || o.userData.arw) return; const mt = [].concat(o.material || [])[0]; if (mt && (mt.visible===false || mt.transparent || mt.blending===T.AdditiveBlending)) return; ms.push(o); });
+  for (const o of ms){ const pa = o.geometry.attributes.position; let idx = null;
+    if (o.isSkinnedMesh && o.skeleton && o.geometry.attributes.skinIndex && o.geometry.attributes.skinWeight){ try{ idx = m3dKitCand(o).cand; }catch(err){ idx = null; } }
+    const n = idx ? idx.length : pa.count, st = Math.max(1, Math.floor(n/(idx ? 3000 : 500)));
+    for (let j=0;j<n;j+=st){ const i = idx ? idx[j] : j; o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); if (!isFinite(v.x)) continue; P.push(v.x, v.y, v.z); src.push(o, i); tot++; } }
+  return { P, src, n:tot };
+}
+function m3dStickArrow(m, s){
+  if (typeof THREE==='undefined' || !m) return;
+  const e = M3D.inst.get(m); if (!e || !e.holder || !e.holder.parent || e.released || e.fadeMats || !e.root) return;
+  const T = THREE, kind = s && s.kind==='bolt' ? 'bolt' : 'arrow', D = AMMO3D_DIM[kind];
+  e.holder.updateMatrixWorld(true);
+  const C = m3dArwCand(e); if (C.n < 4) return; const P = C.P;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i=0;i<P.length;i+=3){ x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i+1]); y1 = Math.max(y1, P[i+1]); z0 = Math.min(z0, P[i+2]); z1 = Math.max(z1, P[i+2]); }
+  const c = new T.Vector3((x0 + x1)/2, (y0 + y1)/2, (z0 + z1)/2), hx = (x1 - x0)/2, hy = (y1 - y0)/2, hz = (z1 - z0)/2, size = Math.max(hx, hy, hz)*2;
+  /* where it was aimed: somewhere about the middle of the body, and from where it came - the shooter, a little above the mark */
+  const aim = new T.Vector3(c.x + (Math.random() - 0.5)*hx*0.9, c.y + (Math.random() - 0.35)*hy*0.7, c.z + (Math.random() - 0.5)*hz*0.9);
+  const sx = s && s.x0!=null ? s.x0 : G.player.x + 0.5, sz = s && s.y0!=null ? s.y0 : G.player.y + 0.5, flat = Math.hypot(aim.x - sx, aim.z - sz) || 1;
+  const from = new T.Vector3(sx, aim.y + Math.min(0.35, 0.06*flat + 0.05), sz), dir = aim.clone().sub(from).normalize();
+  /* the first of its points along the ray, within a narrow tube round it (wider if none is found) */
+  let best = -1, bt = Infinity, rad = Math.max(0.012, size*0.035);
+  for (let pass=0; pass<6 && best<0; pass++, rad *= 1.8){ const r2 = rad*rad;
+    for (let i=0, j=0;i<P.length;i+=3, j++){ const wx = P[i] - from.x, wy = P[i+1] - from.y, wz = P[i+2] - from.z, t = wx*dir.x + wy*dir.y + wz*dir.z; if (t <= 0) continue; const d2 = wx*wx + wy*wy + wz*wz - t*t; if (d2 < r2 && t < bt){ bt = t; best = j; } } }
+  if (best < 0) return;
+  const hit = new T.Vector3(P[best*3], P[best*3+1], P[best*3+2]), o = C.src[best*2], vi = C.src[best*2+1];
+  let par = o;
+  if (o.isSkinnedMesh){ const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight; let bw = -1, bb = -1; for (let k=0;k<4;k++){ const w = sw.getComponent(vi, k); if (w > bw){ bw = w; bb = si.getComponent(vi, k); } } par = o.skeleton.bones[bb] || o; }
+  /* in at the point, its head and a third of it buried, a little off the line of flight */
+  const d2 = dir.clone().add(new T.Vector3((Math.random() - 0.5)*0.16, (Math.random() - 0.5)*0.12, (Math.random() - 0.5)*0.16)).normalize();
+  const bury = D.L*(D.bury + Math.random()*0.08), tip = hit.clone().addScaledVector(d2, bury);
+  e._arwM = e._arwM || {}; const mk = kind + '|' + (s && s.col || ''); if (!e._arwM[mk]){ const S = ammoMats(kind, s && s.col); e._arwM[mk] = { wood:S.wood.clone(), head:S.head.clone(), vane:S.vane.clone() }; }
+  const g = ammoModel(kind, null, e._arwM[mk]); g.position.copy(tip); ammoAim(g, d2); g.rotateZ(Math.random()*Math.PI*2); g.updateMatrixWorld(true);
+  par.updateWorldMatrix(true, false); par.attach(g); g.userData.bury = bury;
+  (e.arws = e.arws || []).push(g); while (e.arws.length > ARW_MAX){ const q = e.arws.shift(); if (q.parent) q.parent.remove(q); }
 }
 // ---- arrows and spells in flight ----
 const ISO_ELEM_COL = { air:'#e8f0ff', water:'#5aa0ff', earth:'#b08a4a', fire:'#ff7a2a',
@@ -57634,6 +57849,30 @@ function isoFxBeams(dt, F){
   for (const [b, o] of F.beams){ if (!live.has(b)){ F.g.remove(o.sh, o.pool); o.sh.material.dispose(); o.pool.material.dispose(); F.beams.delete(b); } }
   ISO.beams = keep;
 }
+/* (RS-981) spent ammo on the floor, as models (it was drawn in 2D over everything: pale rods with balls on, as thick as a crocodile's legs):
+   up to five where a drop lies, each in the tile at a place of its own, part-buried at a shallow angle along the way it flew (some lying flat,
+   skidded), on the floor's own height (a stair's slope too); knives and darts lie flat. Walking over it still picks it up (ammoPickup) */
+function isoFxAmmo(F){
+  const T = THREE, live = new Set(); F.ammo = F.ammo || new Map();
+  if (G.gameMode!==0) for (const d of AMMO_DROPS){ if (d.map!==G.map) continue; live.add(d);
+    const n = Math.min(5, Math.max(1, d.n|0)); let o = F.ammo.get(d);
+    if (o && o.n!==n){ F.g.remove(o.g); o = null; }
+    if (!o){ o = { g:ammoDropGroup(d, n), n }; F.g.add(o.g); F.ammo.set(d, o); }
+    o.g.visible = !(G.gameMode===1 && G.dungeonSeen && G.dungeonSeen[d.x] && !G.dungeonSeen[d.x][d.y]); }   /* (a dungeon's by what you have seen; a field's, an arena's always) */
+  for (const [d, o] of F.ammo) if (!live.has(d)){ F.g.remove(o.g); F.ammo.delete(d); }
+}
+function ammoDropGroup(d, n){
+  const T = THREE, g = new T.Group(), kind = d.proto ? (d.proto.thrownKind==='knife' ? 'knife' : 'dart') : d.bolt ? 'bolt' : 'arrow', D = AMMO3D_DIM[kind];
+  const hs = (i, k)=>{ const v = Math.sin(d.x*127.1 + d.y*311.7 + i*74.7 + k*19.3)*43758.5453; return v - Math.floor(v); };
+  for (let i=0;i<n;i++){ const md = ammoModel(kind, d.col), x = d.x + 0.2 + hs(i, 1)*0.6, z = d.y + 0.2 + hs(i, 2)*0.6, gy = ammoFloorY(x, z);
+    const hd = (d.dir!=null ? d.dir : hs(i, 3)*Math.PI*2) + (hs(i, 4) - 0.5)*0.9, lie = kind==='knife' || kind==='dart' || hs(i, 5) < 0.3;
+    const pitch = lie ? 0 : 0.4 + hs(i, 6)*0.35, dir = new T.Vector3(Math.sin(hd)*Math.cos(pitch), -Math.sin(pitch), Math.cos(hd)*Math.cos(pitch));
+    ammoAim(md, dir); md.rotateZ(hs(i, 7)*Math.PI*2);
+    if (lie){ md.position.set(x, gy + (kind==='knife' ? 0.0015 : D.r*1.02), z); if (kind==='knife'){ md.quaternion.identity(); md.rotation.set(0, hd + Math.PI, 0); md.rotateZ(Math.PI/2); } }
+    else md.position.set(x, gy, z).addScaledVector(dir, D.L*(D.bury + hs(i, 8)*0.12));
+    g.add(md); }
+  return g;
+}
 // the shots in flight: their timing (and landing) is kept here; an arrow or a spell bolt is drawn in the scene, the rest in 2D
 function isoFxShots(dt, F){
   const T = THREE, keep = [], live = new Set();
@@ -57641,33 +57880,31 @@ function isoFxShots(dt, F){
     s.t += dt; if (s.t < 0){ keep.push(s); continue; }
     if (!s.go){ s.go = 1; isoShotLaunch(s); }
     if (s.t > s.dur){ isoShotLand(s); continue; }
-    keep.push(s); if (s.kind!=='arrow' && s.kind!=='spell') continue; live.add(s);
+    keep.push(s); if (s.kind!=='arrow' && s.kind!=='bolt' && s.kind!=='spell') continue; live.add(s);
     const k = s.t/s.dur, at = (kk, v)=>v.set(s.x0+(s.x1-s.x0)*kk, s.kind==='arrow' ? 0.55 + Math.sin(kk*Math.PI)*0.35 : isoShotH(s, kk), s.y0+(s.y1-s.y0)*kk);
     let o = F.shots.get(s);
     if (!o){
-      if (s.kind==='arrow'){
-        // the shaft with its head, and a fading trail of air behind it
+      if (s.kind==='arrow' || s.kind==='bolt'){
+        // (RS-981) the arrow or bolt itself (ammoModel), and a fading trail of air behind it
         const trail = new T.Line(new T.BufferGeometry().setFromPoints(Array.from({ length:6 }, ()=>new T.Vector3())), new T.LineBasicMaterial({ vertexColors:true, transparent:true, depthWrite:false, blending:T.AdditiveBlending }));
         trail.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array([0.05,0.05,0.05, 0.1,0.1,0.09, 0.15,0.15,0.14, 0.2,0.2,0.19, 0.27,0.26,0.25, 0.32,0.31,0.3].map(v=>v*0.9)), 3));
-        const shaft = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]), new T.LineBasicMaterial({ color:isoFxCol('#d8c8a0'), transparent:true, depthWrite:false }));
-        const head = new T.Sprite(new T.SpriteMaterial({ map:F.blob, color:isoFxCol(s.col && s.col!=='#fff' ? s.col : '#9aa3a8'), depthWrite:false })); head.scale.setScalar(0.09);
-        const tail = new T.Sprite(new T.SpriteMaterial({ map:F.blob, color:isoFxCol('#f0ece0'), depthWrite:false })); tail.scale.setScalar(0.07);
-        o = { arrow:true, trail, shaft, head, tail, all:[trail, shaft, head, tail] };
+        const model = ammoModel(s.kind, s.col);
+        o = { arrow:true, trail, model, all:[trail, model] };
       } else {
         // a bolt of the spell's colour with a wake of fainter ones
         const big = 1 + (s.tier||0)*0.35, col = isoFxCol(s.col), all = [];
         for (let i=0;i<5;i++){ const sp = new T.Sprite(new T.SpriteMaterial({ map:F.blob, color:col, transparent:true, depthWrite:false, blending:T.AdditiveBlending, opacity:1 - i*0.18 })); sp.scale.setScalar((0.14 - i*0.02)*big*4); sp.renderOrder = 9; all.push(sp); }
         o = { all };
       }
-      for (const m of o.all){ m.frustumCulled = false; m.renderOrder = 9; } F.g.add(...o.all); F.shots.set(s, o);
+      for (const m of o.all){ if (m.userData.amShared) continue; m.frustumCulled = false; m.renderOrder = 9; } F.g.add(...o.all); F.shots.set(s, o);
     }
     if (o.arrow){
       const tp = o.trail.geometry.attributes.position, v = new T.Vector3();
       for (let i=0;i<6;i++){ at(Math.max(0, k-0.12-(5-i)*0.05), v); tp.setXYZ(i, v.x, v.y, v.z); } tp.needsUpdate = true;
-      const sp = o.shaft.geometry.attributes.position; at(Math.max(0, k-0.12), v); sp.setXYZ(0, v.x, v.y, v.z); o.tail.position.copy(v); at(k, v); sp.setXYZ(1, v.x, v.y, v.z); sp.needsUpdate = true; o.head.position.copy(v);
+      const w = new T.Vector3(); at(Math.max(0, k-0.03), w); at(k, v); o.model.position.copy(v); const dv = v.clone().sub(w); if (dv.lengthSq() > 1e-10) ammoAim(o.model, dv.normalize());
     } else { const v = new T.Vector3(); o.all.forEach((sp, i)=>{ at(Math.max(0, k-i*0.06), v); sp.position.copy(v); }); }
   }
-  for (const [s, o] of F.shots){ if (!live.has(s)){ F.g.remove(...o.all); for (const m of o.all){ m.material.dispose(); if (m.geometry && m.geometry!==F.disc) m.geometry.dispose(); } F.shots.delete(s); } }
+  for (const [s, o] of F.shots){ if (!live.has(s)){ F.g.remove(...o.all); for (const m of o.all){ if (m.userData.amShared) continue; m.material.dispose(); if (m.geometry && m.geometry!==F.disc) m.geometry.dispose(); } F.shots.delete(s); } }
   ISO.shots = keep;
 }
 // the glow under a vein or a cave find, and a glint wandering over the rock (built with the veins in isoSyncVeins, animated here)
@@ -57699,7 +57936,7 @@ function isoFxHover(F){
 }
 function isoFxSync(dt){
   const F = isoFx();
-  isoFxBeams(dt, F); isoFxParts(dt, F); isoFxShots(dt, F);   /* (RS-705: the beams first - a rare's sparks go into this frame's cloud) */ isoFxVeins(); isoFxHover(F);
+  isoFxBeams(dt, F); isoFxParts(dt, F); isoFxShots(dt, F); try{ isoFxAmmo(F); }catch(e){ console.error(e); }   /* (RS-705: the beams first - a rare's sparks go into this frame's cloud) */ isoFxVeins(); isoFxHover(F);
 }
 function isoDrawShots(){
   const ppu = ISO.ppu || 40;
@@ -58473,7 +58710,7 @@ function renderOverlay0(){
     case 'vault': el.innerHTML = buildVault(); break;
     case 'inventory': el.innerHTML = buildEquipPage(); renderPaperDollIcons(); break;   /* (RS-298: the equipment page, its bag in tabs) */
     case 'charsheet': el.innerHTML = buildStatsSheet(); break;   /* (RS-298: P is the character stats on their own) */
-    case 'bossPreview': el.innerHTML = buildBossPreview(); renderMiniMonsterArt('bossPreviewArt', G.mon[G.bossIdx].art, G.mon[G.bossIdx].col, G.mon[G.bossIdx].nm, G.mon[G.bossIdx].undead); break;
+    case 'bossPreview': { el.innerHTML = buildBossPreview(); const bm = G.mon[G.bossIdx]; if (!mthDraw(document.getElementById('bossPreviewArt'), bm)) renderMiniMonsterArt('bossPreviewArt', bm.art, bm.col, bm.nm, bm.undead); break; }   /* (RS-981: its 3D figure, as it fights) */
     case 'victory': el.innerHTML = buildVictory(); break;
     case 'death': el.innerHTML = buildDeath(); break;
     case 'help': el.innerHTML = buildHelp(); helpPaintBadges(); break;
@@ -58518,7 +58755,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-980';
+const GAME_VERSION = 'rs-981';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{
@@ -60901,7 +61138,7 @@ function buildBossPreview(){
   return `
     <h2 class="panel-title" style="color:${COL.red};">${m.orcus ? 'THE PRINCE OF HELL AWAITS' : 'THE DUNGEON&#39;S MASTER AWAITS'}</h2>
     <div class="ovbody" style="text-align:center;">
-      <canvas id="bossPreviewArt" width="120" height="120" style="background:#00000030;border-radius:8px;margin:10px 0;"></canvas>
+      <canvas id="bossPreviewArt" width="220" height="170" style="width:220px;height:170px;background:${MTH_BG};border-radius:8px;margin:10px 0;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);"></canvas>
       <div style="color:var(--amber);font-size:16px;margin-bottom:${m.orcus ? 2 : 14}px;">${esc(m.nm)}</div>${m.orcus ? '<div class="muted" style="margin-bottom:14px;">Demon Prince of the Undead, the Wand of Orcus in his fist</div>' : ''}
       <div class="row" style="justify-content:center;gap:26px;">
         <span>HP ${m.maxHp}</span><span>AC ${m.ac}</span><span>ATK ${fmtMod(m.atkBonus)}</span><span>DMG ${m.dmg1}d${m.dmg2}</span>

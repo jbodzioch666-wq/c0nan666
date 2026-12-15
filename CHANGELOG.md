@@ -1,3 +1,9 @@
+## RS-981 - True Likeness
+
+- **Boss cards show the real creature:** the card before a dungeon's master (and the Prince of Hell's) drew an old flat sketch. It now shows the same 3D creature you are about to fight, whole and in its own colours, in a larger frame.
+- **So do the target frame and the Last Foe panel.** A long beast shows its head and shoulders in the small frame so it isn't a thread across the box.
+- **Spent arrows and bolts are real:** the thick pale rods with a ball on top are gone. Arrows and bolts are slim models with heads and fletching - in flight, stuck in the creature where they hit (they move with it, fall with it and stay in the corpse, six at most), and part-buried in the ground at a shallow angle where they land. Picking them up works as before.
+
 ## RS-980 - Things in the Sand
 
 Four more creatures rebuilt from new reference sheets.
