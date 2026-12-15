@@ -2574,5 +2574,110 @@
     "flip": {
       "gain": 1.2
     }
+  },
+  "u_asp": {
+    "kit": "asp",
+    "body": "serpent",
+    "sheet": "sheet_asp_straight.jpg",
+    "note": "RS-980: from the user's own straight sheet (ref/sheet_asp_straight.jpg), the TOP view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's asp: a tan snake with dark saddle bands, a spread hood behind the head, small fangs",
+    "img": "u_asp_t.png",
+    "glb": "u_asp_t_2.glb",
+    "w": 1536,
+    "h": 768,
+    "rig": {
+      "faces": 40000,
+      "upVec": [
+        0,
+        -1,
+        0
+      ],
+      "lineSmooth": 30,
+      "window": 0.08,
+      "rings": 80,
+      "rigidHead": 0.07,
+      "rigidBand": 0.04,
+      "neckS": 0.89
+    },
+    "over": {}
+  },
+  "u_sandworm": {
+    "kit": "sandworm",
+    "body": "serpent",
+    "sheet": "sheet_sandworm_straight.jpg",
+    "note": "RS-980: from the user's own straight sheet (ref/sheet_sandworm_straight.jpg), the SIDE view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's sandworm: sand-coloured armoured segments, a three-part toothed jaw opening wide",
+    "img": "u_sandworm_s.png",
+    "glb": "u_sandworm_s_2.glb",
+    "w": 1536,
+    "h": 768,
+    "rig": {
+      "faces": 40000,
+      "upZ": true,
+      "pcaEnds": true,
+      "axisRings": true,
+      "rigidHead": 0.1,
+      "rigidBand": 0.05,
+      "jawLine": [
+        [
+          0.975,
+          0.005
+        ],
+        [
+          1.1,
+          -0.035
+        ]
+      ]
+    },
+    "over": {}
+  },
+  "u_purpleworm": {
+    "kit": "purpleworm",
+    "body": "serpent",
+    "sheet": "sheet_purpleworm_straight.jpg",
+    "note": "RS-980: from the user's own straight sheet (ref/sheet_purpleworm_straight.jpg), the TOP view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's purple worm: purple armoured segments with back ridges and side spines, a round toothed maw ringed by four hooked mandibles, a tail sting",
+    "img": "u_purpleworm_t.png",
+    "glb": "u_purpleworm_t_2.glb",
+    "w": 1536,
+    "h": 768,
+    "rig": {
+      "faces": 40000,
+      "upVec": [
+        0,
+        -1,
+        0
+      ],
+      "pcaEnds": true,
+      "axisRings": true,
+      "lineSmooth": 30,
+      "window": 0.08,
+      "rings": 80,
+      "rigidHead": 0.1,
+      "rigidBand": 0.05,
+      "noJaw": true,
+      "neckS": 0.91
+    },
+    "over": {}
+  },
+  "u_remorhaz": {
+    "kit": "remorhaz",
+    "body": "serpent",
+    "sheet": "sheet_remorhaz_straight.jpg",
+    "note": "RS-980: from the user's own straight sheet (ref/sheet_remorhaz_straight.jpg), the SIDE view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
+    "desc": "the user's remorhaz: ice-blue armoured segments, a glowing orange-red heat ridge down the back, many small legs, a horned head with feelers and hooked mandibles",
+    "img": "u_remorhaz_s.png",
+    "glb": "u_remorhaz_s_2.glb",
+    "w": 1536,
+    "h": 768,
+    "rig": {
+      "faces": 40000,
+      "upZ": true,
+      "pcaEnds": true,
+      "axisRings": true,
+      "rigidHead": 0.08,
+      "rigidBand": 0.04
+    },
+    "over": {}
   }
 }

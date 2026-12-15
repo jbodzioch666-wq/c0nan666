@@ -932,3 +932,48 @@ Bones (29): `body`, `neck0`..`neck9`, `head`, `jaw`, `tail0`..`tail7`, `f0a`, `f
 - **Numbers.** Mesh 299,894 faces; kit 47,772 triangles, 24,059 points (the head 8,666), 29 bones, `models/plesio.js` 375 KB. No torn edge (over 2.5 times its length) standing, rowing, winding up or striking; 56 dead (the folded flippers' roots).
 - **Not done.** The sheet's swimming pose (trunk pitched up, flippers swept down and back) is the bind pose only: `rig.pitch` and zeroed joints give it back (`t_zv979`'s compare). The mouth is modelled a little open and stays so at rest. The sea's own Plesiosaur (`seaPlesioBuild`, RS-823) is a separate figure and is unchanged.
 - **Checks.** `t_rs979`; probes `t_zv979` (`ZS` main, head, compare, var, dead, flip; `ZPRE` runs a line first, to try `FLK_KIT` values; `ZASIS` keeps the game's pose in the compare) and `t_zv979game`.
+
+## Worm sheets (RS-980)
+
+Four long-bodied monsters from the user's straight sheets (`ref/sheet_<k>_straight.jpg`: SIDE, TOP and FRONT views of the body laid straight), on the serpent kit (`srig.py`, `m3dSerpentKit`). Crops: `python sheetcrop.py ref/sheet_<k>_straight.jpg 40,100,1305,258 img/u_<k>_s.png --w 1536 --h 768` (side) and `40,295,1305,452` (top); the FRONT view (`45,495,270,690`) is only for the comparison. Two seeds per view (16 meshes). Side meshes of long bodies still grow a second tail or body on the hidden side, and top meshes sometimes come out as two bodies; pick by the view sheets (`out/view_u_<k>_<s|t>_<n>.jpg`).
+
+**Kits**
+
+| kit | mesh | srig options | hide (stexsheet.py) | portraits |
+|---|---|---|---|---|
+| `asp` | `u_asp_t_2` (top) | `upVec [0,-1,0]`, `lineSmooth 30`, `window .08`, `rings 80`, `rigidHead .07`, `rigidBand .04`, `neckS .89` | `--keepHead .018 --keepBand .01 --belly 170,150,105 --bellyW .55` | asp (`kitSmooth .5`, `kitLift .3`) |
+| `sandworm` | `u_sandworm_s_2` (side) | `upZ`, `pcaEnds`, `axisRings`, `rigidHead .1`, `rigidBand .05`, `jawLine [[.975,.005],[1.1,-.035]]` | `--keepHead .1 --keepBand .03` | sandworm, greater sandworm (`kitTint #cfc6b6`, larger as before) |
+| `purpleworm` | `u_purpleworm_t_2` (top) | `upVec [0,-1,0]`, `pcaEnds`, `axisRings`, `lineSmooth 30`, `window .08`, `rings 80`, `rigidHead .1`, `rigidBand .05`, `noJaw`, `neckS .91` | `STEX_WHITE=.58 --keepHead .035 --keepBand .02` | purple worm |
+| `remorhaz` | `u_remorhaz_s_2` (side) | `upZ`, `pcaEnds`, `axisRings`, `rigidHead .08`, `rigidBand .04` | `STEX_WHITE=.62 --keepHead .06 --keepBand .02` | remorhaz, remorhaz elder (`kitTint #c4ced8`, larger as before) |
+
+**New rig options** (`srig.py`, off unless set)
+
+- `jawLine [[z0, y0], [z1, y1]]`: the gape's line given outright in kit units (neck at z 1), from the hinge forward. The sandworm's mouth is modelled wide open, and the default line (a share of the head's height) caught only the lobe tips. Pick it from a side plot of the head points.
+- `noJaw`: no hinged jaw. The head is carried whole (the purple worm's round maw and four mandibles).
+- `neckS` (already there): moving the neck forward shortens what rides rigid on the head bone. The asp's hooded head and the purple worm's head reached far past the old figure's.
+
+**New portrait options** (`pack.py`'s CODE, off unless set; the released kits are byte-identical)
+
+- `kitDeep`: a burrowing worm's hide runs on down its hole, `kitDeep` times the old line's length, straight down (`mobkWormDeep`). Only the fore-body shows, as thick as the old worm (`R0 0.105*thick`). The old figure's mound moves onto the kit (`rig.mound`).
+- `kitJawRest`: the jaw's rest angle.
+- `kitMouth.at [z, y]`, `ar`, `tilt`, `lipW`: a mouth set at a given spot in kit units (it was always on the mesh's last band of points), with its radius, turned down along a gape.
+- `kitMouth.funnel` (`mobkMouthFunnel`): the sheets' maw. A fleshy funnel from a rolled lip to a black throat, shaded `lip` to `flesh` to `throat`, with rings of teeth along its wall pointing in. `fd` is its depth. `kitMouth.pulse` flexes it on the wind-up and the bite.
+- `kitGlow [colour, k, lo, hi]`: the hide glows where its texture runs orange (red minus blue, from `lo` to `hi`), for the remorhaz's heat ridge. The `uStGlow` uniform is in every serpent hide's shader with k 0, so the others render as before.
+- `kitEnd`: bones on only the old line's first share. It was tried for the asp and not used: the head then followed the reared neck upward.
+- `kitHeadRamp`: the dead S's heights eased up into the head's over so many points. The big horned head, lifted only at its last two points, tore the remorhaz's neck.
+- Colours: the game runs with `THREE.ColorManagement` off, so a hex colour on a plain material shows much lighter than it reads. Give the mouth's colours as linear hex: the sRGB colour you want, converted to linear.
+
+**Death.** A worm (`rig.deep`) dies with `mobkWormDead` (`WORM_DEAD`):
+- the part under the floor stays put;
+- the emerged fore-body goes over the rim on a quarter ellipse, then along the floor in a seeded S, rolled by the seed;
+- the heights are eased by max-smoothing, and the head end is levelled up to its highest point over a ramp, so the rigid head isn't pitched onto its back.
+
+The asp and the remorhaz die as serpents (`mobkSerpDead`).
+
+**Checks.** `t_rs980`; probes `t_zw980` (`ZK` kits, `ZS` main, head, compare, var, dead; `ZV` and `ZP` portrait lists; `ZDBG` stretch by bone), `t_zw980game` (`shots/zw_game.jpg`), `t_zdbg980` (a worm's dead line), `t_zdbg980b` (the mouth's live materials), `t_zdbg980c` (where a kit's box reaches past the old figure's). Shots: `zw_<kit>.jpg`, `zw_<kit>_head.jpg`, `zw_<kit>_compare.jpg`, `zw_variants.jpg` (with a strip of the meshes tried), `zw_dead.jpg`, `zw_game.jpg`.
+
+**Not done / differs from the sheets.**
+- The asp has no fangs. Its head is rounder and its hood narrower than the sheet's front view, and the hood is carried on the chain, not flared.
+- The sandworm's three lobes are two: the lower lobe is the jaw and the upper two are one rigid piece.
+- The purple worm's mesh has two flaps hanging under its head that the sheet doesn't show, and its four mandibles are rigid on the head, not working jaws.
+- The remorhaz's legs ride the chain and don't step. Its feelers are short stubs, and its glow is the hide's own orange, not a separate strip.

@@ -1,3 +1,12 @@
+## RS-980 - Things in the Sand
+
+Four more creatures rebuilt from new reference sheets.
+
+- **The asp:** a tan snake with dark saddle bands and a hood behind its head, in place of the yellow-striped one. It coils, rears and strikes as before.
+- **The sandworm and the greater sandworm:** sand-coloured armour plates with spines down the flanks and long toothed jaws that gape, rising from the same mound. Killed, the fore-body topples out of the hole.
+- **The purple worm:** dark violet plates bristling with spines, four hooked mandibles and a round red maw ringed with teeth that flexes as it bites.
+- **The remorhaz and its elder:** ice-blue armour with a glowing orange heat ridge down the back, a row of legs along each side and a horned head with hooked jaws.
+
 ## RS-979 - The Long Neck
 
 - **The plesiosaurus is remade** from its reference sheet: a blue-grey sea reptile with a pale belly, a long thick neck, a toothed head whose jaws open, four broad flippers that row as the old ones did, and a fluked tail. It is the old length, with a bigger head carried higher. Killed, it rolls onto a flank with its neck laid out along the ground.

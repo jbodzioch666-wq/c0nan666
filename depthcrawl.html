@@ -35906,7 +35906,7 @@ const MONSTER_PORTRAITS = {
   'iron golem':       HUM(MKIT('irongolem', {head:'golem', skin:'#6a7078', weapon:'greatsword'}), IRG_S*1.25),   /* (RS-961: the image-to-3D irongolem, see mobKit) */
   'xorn':             HUM(MKIT('xorn', {head:'golem', skin:'#5a5048', claws:true, kitLitEye:{n:1, bones:[1, 2], hue:[30, 62], s:0.4, v:0.45, front:0.5, xw:0.12, iris:'#ffd040', iris2:'#c07010', slit:true, glow:0.8, halo:0.45, haloCol:'#ffc040'}, oldFig:MP(mpXorn,{},0.8)}), XRN_S),   /* (RS-978: the user's xorn sheet - one slit eye in the chest, a toothed maw on top - on the people's rig, the old three-armed barrel retired) */
   'stone giant':      HUM(GKIT('stonegiant', '#8a8a88'), SGI_S),
-  'purple worm':      MP(mpSerpent,{kind:'worm', scale:'#6a3a7a', thick:1.3},1.3),
+  'purple worm':      MP(mpSerpent,{kind:'worm', scale:'#6a3a7a', thick:1.3, mobk:'purpleworm', kitDeep:1.6, kitFat:1.0, kitSmooth:0.5, kitMouth:{ funnel:1, at:[1.046, -0.0037], ar:0.0407, fd:0.6, n:12, rings:2, tl:0.34, tw:0.12, lip:'#3f121a', flesh:'#310708', throat:'#050102', tooth:'#ad9159', pulse:1 }},1.3),   /* (RS-980: the user's purple worm sheet on the serpent kit, rising from its mound as before; its round maw of teeth from the sheet's FRONT view, set in the ring of its four mandibles) */
   'deep dwarf king':  HUM({mobk:'duergar', outfit:'none', leafDress:1, legWear:'skin', openHand:1, skin:'#8a8088', weapon:'hammer'}, DUE_S*1.52),
   'the buried titan': HUM(MKIT('stonegolem', {head:'golem', skin:'#6a5a4a', mobTint:'#2e2720', aura:'255,200,90'}), STG_S*1.34),
   // ---- the forest ----
@@ -35959,11 +35959,11 @@ const MONSTER_PORTRAITS = {
   'sand golem':       HUM(MKIT('sandgolem', {head:'golem', skin:'#c8a878'}), SNG_S*1.12),   /* (RS-961: the image-to-3D sandgolem, see mobKit) */
   'giant hyena pack': MP(mpSwarm,{paint:mpBeast, o:{mobk:'hyena', head:'hyena', fur:'#9a7a4a', spots:'rgba(50,30,15,0.7)', bristle:true}, spots:[[-18,-4,0.62],[16,6,0.58],[-2,14,0.66]]},0.66),
   'dust mephit':      HUM(MKIT('mephit', {head:'fiend', skin:'#a89070', wings:'bat', wingCol:'#8a7458'}), MEP_S*0.62, {lift:0.18}),   /* (RS-961: the image-to-3D mephit, see mobKit) */
-  'sandworm':         MP(mpSerpent,{kind:'worm', scale:'#b89a6a'},1.15),
+  'sandworm':         MP(mpSerpent,{kind:'worm', scale:'#b89a6a', mobk:'sandworm', kitDeep:1.6, kitFat:1.0, kitJaw:0.5, kitSmooth:0.55, kitMouth:{ funnel:1, at:[0.997, -0.01], ar:0.026, tilt:0.5, fd:1.0, n:22, rings:3, tl:0.42, tw:0.1, lip:'#8a4a40', flesh:'#6e2424', throat:'#120304', tooth:'#ecdfc2' }},1.15),   /* (RS-980: the user's sandworm sheet on the serpent kit, rising from its mound as before, its long tail down the hole - kitDeep) */
   /* (RS-213) the pyramid's own: beetles, black jackals, asps, blue-glazed servant statues, jackal-headed wardens, crocodiles, a sphinx, a colossus - and the gods that guard the dead */
   'tomb scarab':      MP(mpArachnid,{kind:'beetle', chitin:'#1e4a4a', eyes:'120,255,200'},0.42),
   'tomb jackal':      BST({mobk:'jackal', mobFur:'#2a2420', head:'canine', fur:'#2a2420', tall:0.95, len:0.95, eyes:'255,200,80'}, 0.52),
-  'asp':              MP(mpSerpent,{scale:'#4a4a2a', bands:'rgba(210,180,60,0.55)'},0.7),
+  'asp':              MP(mpSerpent,{scale:'#4a4a2a', bands:'rgba(210,180,60,0.55)', mobk:'asp', kitSmooth:0.5, kitLift:0.3},0.7),   /* (RS-980: the user's asp sheet on the serpent kit - tan with dark saddles, its hood carried with the head) */
   'ushabti':          HUM(MKIT('ushabti', {head:'human', skin:'#3a8a98', weapon:'spear'}), USH_S),   /* (RS-961: the image-to-3D ushabti, see mobKit) */
   'anubis warden':    HUM(MKIT('anubis', {head:'canine', skin:'#1a1612', weapon:'spear'}), ANU_S*1.08),   /* (RS-961: the image-to-3D anubis, see mobKit) */
   'sacred crocodile': MP(mpFrog,{croc:true, skin:'#5a6a3a', sacred:true, mobk:'croc'},0.85),   /* (RS-362: about two tiles nose to tail) */
@@ -35976,7 +35976,7 @@ const MONSTER_PORTRAITS = {
   'dust devil':       MP(mpVortex,{col:'200,176,130', eyes:'255,220,140'},1.15),
   'blue dragon':      DRG({mobk:'dragon', scale:'#2a4a8a', belly:'#a0b0c8', breath:'140,200,255', eyes:'200,240,255'}, 1.24),
   'sand giant':       HUM(GKIT('stonegiant', '#b08a60', {mobSkin:'#b08a60'}), SGI_S),
-  'greater sandworm': MP(mpSerpent,{kind:'worm', scale:'#a88a5a', thick:1.35},1.34),
+  'greater sandworm': MP(mpSerpent,{kind:'worm', scale:'#a88a5a', thick:1.35, mobk:'sandworm', kitDeep:1.6, kitFat:1.0, kitJaw:0.5, kitSmooth:0.55, kitMouth:{ funnel:1, at:[0.997, -0.01], ar:0.026, tilt:0.5, fd:1.0, n:22, rings:3, tl:0.42, tw:0.1, lip:'#8a4a40', flesh:'#6e2424', throat:'#120304', tooth:'#ecdfc2' }, kitTint:'#cfc6b6'},1.34),   /* (RS-980: the same kit, bigger and a shade darker, as the old one was) */
   'the sandstorm titan': HUM(MKIT('sandgolem', {head:'golem', skin:'#c8a070', mobTint:'#543d25', aura:'230,200,140', auraA:0.3}), SNG_S*1.34),
   'ancient blue dragon': DRG({mobk:'dragon', scale:'#1f3a7a', belly:'#90a0c0', breath:'140,200,255', eyes:'200,240,255', aura:'120,170,255'}, 1.34),
   // ---- the tundra ----
@@ -35989,8 +35989,8 @@ const MONSTER_PORTRAITS = {
   'ice golem':        HUM(MKIT('icegolem', {head:'golem', skin:'#a8d0e8'}), ICG_S*1.12),   /* (RS-961: the image-to-3D icegolem, see mobKit) */
   'ice golem elder':  HUM(MKIT('icegolem', {head:'golem', skin:'#98c4e0', mobTint:'#506b82', aura:'180,230,255'}), ICG_S*1.25),
   'white dragon wyrmling': DRG({mobk:'dragon', scale:'#c8d8e8', belly:'#8aa0b8', breath:'220,240,255', eyes:'120,200,255'}, 0.72),
-  'remorhaz':         MP(mpSerpent,{kind:'centipede', scale:'#8aa0b0'},0.8),
-  'remorhaz elder':   MP(mpSerpent,{kind:'centipede', scale:'#6a8898'},0.95),
+  'remorhaz':         MP(mpSerpent,{kind:'centipede', scale:'#8aa0b0', mobk:'remorhaz', kitSmooth:0.4, kitJaw:0.4, kitLift:-0.3, kitFat:1.4, kitHeadRamp:12, kitGlow:['#ff5a18', 1.1, 0.1, 0.35]},0.8),
+  'remorhaz elder':   MP(mpSerpent,{kind:'centipede', scale:'#6a8898', mobk:'remorhaz', kitSmooth:0.4, kitJaw:0.4, kitLift:-0.3, kitFat:1.4, kitHeadRamp:12, kitTint:'#c4ced8', kitGlow:['#ff5a18', 1.1, 0.1, 0.35]},0.95),
   'frost giant':      HUM(GKIT('frostgiant', '#a8c8d8', {weapon:'greataxe'}), FRG_S),
   'frost giant jarl': HUM(GKIT('frostgiant', '#98bcd0', {weapon:'greataxe'}), FRG_S),
   'frost giant warlord': HUM(GKIT('frostgiant', '#98bcd0', {weapon:'greatsword'}), FRG_S),
@@ -49133,6 +49133,7 @@ const TFX = TFX_PARTS.map((P, i)=>skfKit(P, TFX_RIGS[i], 'tiefling', (rig, s)=>{
 const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   anubis:'00052fe0',
   apep:'a3171b0c',
+  asp:'21f878b1',
   balor:'8ce692bd',
   bandit:'9ca1e6b0',
   bear:'69057b93',
@@ -49196,10 +49197,13 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   piratecaptain:'091ed7e4',
   plesio:'8f261627',
   prisoner:'f690816a',
+  purpleworm:'c717a2f3',
   python:'cf1cdf2c',
   rat:'268d18f5',
+  remorhaz:'d5b2c8d7',
   sahuagin:'c44af2e1',
   sandgolem:'cc208cb5',
+  sandworm:'987507c7',
   servant:'81d6deff',
   shark:'9a977239',
   soldier:'163bdae3',
@@ -49884,7 +49888,7 @@ function m3dHydraKit(o, R){
   const or = om.rig, oB = or.body; oB.updateMatrixWorld(true); const iB = new T.Matrix4().copy(oB.matrixWorld).invert(), Ms = or.necks.map(N=>new T.Matrix4().multiplyMatrices(iB, N.J[0].matrixWorld));
   const mean = new T.Vector3(); Ms.forEach(M=>mean.add(new T.Vector3().setFromMatrixPosition(M))); mean.multiplyScalar(1/Ms.length);
   const tgt = V3_(sub(NJ[0], R.mid)).lerp(V3_(sub(NJ[Math.min(1, nn)], R.mid)), o.kitNeckAt==null ? HYD_KIT.at : o.kitNeckAt);
-  const nmt = m3dMat(mats, '#ffffff', 'scales', true).clone(); nmt.side = T.DoubleSide; nmt.roughness = SRP_KIT.rough; if (nmt.normalScale) nmt.normalScale.set(0.6, 0.6); if (mobkSerpTex(nk)){ nmt.userData.stex = nk; nmt.userData.stTint = o.kitDye ? { dye:o.kitDye, tint:o.kitTint || null } : o.kitTint || null; } m3dRimify(nmt);
+  const nmt = m3dMat(mats, '#ffffff', 'scales', true).clone(); nmt.side = T.DoubleSide; nmt.roughness = SRP_KIT.rough; if (nmt.normalScale) nmt.normalScale.set(0.6, 0.6); if (mobkSerpTex(nk)){ nmt.userData.stex = nk; nmt.userData.stTint = o.kitDye ? { dye:o.kitDye, tint:o.kitTint || null } : o.kitTint || null; if (o.kitGlow) mt.userData.stTint = Object.assign(typeof mt.userData.stTint==='object' && mt.userData.stTint ? mt.userData.stTint : { tint:mt.userData.stTint }, { glow:o.kitGlow }); } m3dRimify(nmt);
   const zh = o.kitHeadAt || HYD_KIT.zh;   /* (where the neck hide's head begins, along its straightened length: the head carried whole from there) */
   or.necks.forEach((N, ni)=>{ const M = Ms[ni], p = new T.Vector3(), q = new T.Quaternion(), sc = new T.Vector3(); M.decompose(p, q, sc); p.sub(mean).multiplyScalar(HYD_KIT.spread).add(tgt); { const side = (Ms.length > 1 ? (ni - (Ms.length - 1)/2)/((Ms.length - 1)/2) : 0), e = new T.Euler().setFromQuaternion(q, 'YXZ'); e.y *= HYD_KIT.fan; e.z *= HYD_KIT.fan; e.x += HYD_KIT.pitch - Math.abs(side)*HYD_KIT.lift; q.setFromEuler(e); q.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -side*HYD_KIT.lean)); }   /* (fanned wider than the old necks: the hide's necks are rounder and would crowd) */
     const j0 = new T.Group(); j0.position.copy(p); j0.quaternion.copy(q); chest.add(j0); const NJs = [j0]; let pp = j0;
@@ -50127,13 +50131,14 @@ function mobkSerpTex(n){ let F = MOBK_STEX[n]; if (F) return F; const R = MOBK_R
 /* (the texture's place from the hide's own straight shape, as bound: along it z, round it the angle from the back - the seam under the belly, its
    mip level from the angle measured from the other side there; inside the hide - the mouth as the jaw drops - dark) */
 function mobkSerpSh(sh, F, tint){
+  const gl = tint && typeof tint==='object' && tint.glow ? tint.glow : null;   /* (RS-980 kitGlow [colour, k, lo, hi]: the hide glows where its texture runs orange - red over blue by lo to hi - the remorhaz's heat ridge; for every other hide k is 0 and nothing changes) */
   const dye = tint && typeof tint==='object' && tint.dye ? (()=>{ const q = new THREE.Color(tint.dye); if (!(THREE.ColorManagement && THREE.ColorManagement.enabled)) q.convertSRGBToLinear(); return q; })() : null; if (tint && typeof tint==='object') tint = tint.tint || null;   /* (RS-971: {dye, tint}: a dye recolours the hide by its brightness, as mobkDragonGeo does a dragon's scales - the hydra of the tides' necks) */
-  sh.uniforms.uStMap = F.map; sh.uniforms.uStOn = F.on; sh.uniforms.uStZ = F.z; sh.uniforms.uStTint = { value:new THREE.Color(tint || '#ffffff') }; sh.uniforms.uStDye = { value:new THREE.Vector4(dye ? dye.r : 1, dye ? dye.g : 1, dye ? dye.b : 1, dye ? 1 : 0) }; sh.uniforms.uStLum = F.lum || { value:0.08 };
+  sh.uniforms.uStMap = F.map; sh.uniforms.uStOn = F.on; sh.uniforms.uStZ = F.z; sh.uniforms.uStTint = { value:new THREE.Color(tint || '#ffffff') }; sh.uniforms.uStDye = { value:new THREE.Vector4(dye ? dye.r : 1, dye ? dye.g : 1, dye ? dye.b : 1, dye ? 1 : 0) }; sh.uniforms.uStLum = F.lum || { value:0.08 }; { const c = new THREE.Color(gl ? gl[0] : '#000000'); sh.uniforms.uStGlow = { value:new THREE.Vector4(c.r, c.g, c.b, gl ? gl[1] : 0) }; sh.uniforms.uStGlowR = { value:new THREE.Vector2(gl ? gl[2] || 0.12 : 0.12, gl ? gl[3] || 0.4 : 0.4) }; }
   sh.vertexShader = 'varying vec3 vStr;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vStr = position;');
-  sh.fragmentShader = 'uniform sampler2D uStMap;\nuniform float uStOn;\nuniform vec2 uStZ;\nuniform vec3 uStTint;\nuniform vec4 uStDye;\nuniform float uStLum;\nvarying vec3 vStr;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n'
+  sh.fragmentShader = 'uniform sampler2D uStMap;\nuniform float uStOn;\nuniform vec2 uStZ;\nuniform vec3 uStTint;\nuniform vec4 uStDye;\nuniform float uStLum;\nuniform vec4 uStGlow;\nuniform vec2 uStGlowR;\nvarying vec3 vStr;\nfloat stGm = 0.0;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uStGlow.rgb*uStGlow.w*stGm*uStOn;').replace('#include <color_fragment>', '#include <color_fragment>\n'
     + '  { float sa = atan(vStr.x, vStr.y)*0.15915494; vec2 su = vec2((vStr.z - uStZ.x)*uStZ.y, sa + 0.5); vec2 sb = vec2(su.x, fract(sa + 1.0));\n'
     + '    vec2 dx = dFdx(su), dy = dFdy(su), dx2 = dFdx(sb), dy2 = dFdy(sb); if (abs(dx2.y) + abs(dy2.y) < abs(dx.y) + abs(dy.y)){ dx = dx2; dy = dy2; }\n'
-    + '    vec3 st = textureGrad(uStMap, su, dx, dy).rgb; if (uStDye.w > 0.5){ float sl = dot(st, vec3(0.2126, 0.7152, 0.0722)); st = uStDye.rgb*clamp(pow(max(sl, 1e-4)/uStLum, 0.9), 0.2, 2.2)*0.93 + st*0.07; }\n'
+    + '    vec3 st = textureGrad(uStMap, su, dx, dy).rgb; stGm = smoothstep(uStGlowR.x, uStGlowR.y, st.r - st.b); if (uStDye.w > 0.5){ float sl = dot(st, vec3(0.2126, 0.7152, 0.0722)); st = uStDye.rgb*clamp(pow(max(sl, 1e-4)/uStLum, 0.9), 0.2, 2.2)*0.93 + st*0.07; }\n'
     + '    diffuseColor.rgb = mix(diffuseColor.rgb, st*uStTint, uStOn); }\n'
     + '  if (!gl_FrontFacing) diffuseColor.rgb = min(diffuseColor.rgb*0.4, vec3(0.1, 0.035, 0.04));');
 }
@@ -50142,10 +50147,12 @@ function mobkSerpMouth(head, msh, q){   /* (RS-978 kitMouth: a round sucker mout
   msh.updateMatrixWorld(true); head.updateMatrixWorld(true); const V = [], v = new T.Vector3(); for (let i=0;i<P.count;i++) if (P.getZ(i) > zc){ v.fromBufferAttribute(P, i); bt.call(msh, i, v); v.applyMatrix4(msh.matrixWorld); V.push(head.worldToLocal(v.clone())); }
   if (!V.length) return null; const c = new T.Vector3(); for (const p of V) c.add(p); c.multiplyScalar(1/V.length); let zF = -1e9; for (const p of V) zF = Math.max(zF, p.z);
   const rs = V.map(p=>Math.hypot(p.x - c.x, p.y - c.y)).sort((a, b)=>a - b), rim = rs[Math.floor(rs.length*0.6)];
-  const rr = rim*(q.r || 0.8), lipC = q.lip || '#b07070', thC = q.throat || '#2a0e12', toC = q.tooth || '#e6dcc0';
+  let rr = rim*(q.r || 0.8); const lipC = q.lip || '#b07070', thC = q.throat || '#2a0e12', toC = q.tooth || '#e6dcc0';
   g.position.set(c.x, c.y + (q.y || 0)*rr, zF - (q.z || 0.15)*rr);
+  if (Array.isArray(q.at)){ const k = q.k || 1; g.position.set(0, q.at[1]*k, (q.at[0] - 1)*k); rr = (q.ar || 0.03)*k; g.rotation.x = q.tilt || 0; }   /* (RS-980 at [z, y], ar: the throat set deep in an open mouth, in the kit's own units (the neck at z 1; k the kit's length), turned down tilt along the gape - the sandworm's mouth is open wide, and its rim is not the end of the mesh) */
+  if (q.funnel){ mobkMouthFunnel(g, rr, q, lipC, thC, toC); g.traverse(m=>{ if (m.isMesh){ m.castShadow = true; m.userData.part = 'mouth'; } }); head.add(g); return g; }
   const lipM = new T.MeshStandardMaterial({ color:lipC, roughness:0.35 }), thM = new T.MeshStandardMaterial({ color:thC, roughness:0.6, side:T.DoubleSide }), toM = new T.MeshStandardMaterial({ color:toC, roughness:0.3 });
-  const lip = new T.Mesh(new T.TorusGeometry(rr, rr*0.16, 14, 48), lipM); g.add(lip);
+  const lip = new T.Mesh(new T.TorusGeometry(rr, rr*(q.lipW || 0.16), 14, 48), lipM); g.add(lip);
   const th = new T.Mesh(new T.CircleGeometry(rr*0.98, 40), thM); th.position.z = -rr*0.12; g.add(th);
   const inner = new T.Mesh(new T.RingGeometry(rr*0.25, rr*0.98, 40, 1), new T.MeshStandardMaterial({ color:lipC, roughness:0.4, side:T.DoubleSide })); inner.position.z = -rr*0.06; g.add(inner);
   const rings = q.rings || 3, n0 = q.n || 16, cg = new T.ConeGeometry(1, 1, 10); cg.translate(0, 0.5, 0);
@@ -50153,6 +50160,20 @@ function mobkSerpMouth(head, msh, q){   /* (RS-978 kitMouth: a round sucker mout
     for (let i=0;i<n;i++){ const a = (i + j*0.5)/n*Math.PI*2, t = new T.Mesh(cg, toM); t.scale.set(w, len, w); t.position.set(Math.cos(a)*rad, Math.sin(a)*rad, -rr*0.04 - j*rr*0.05);
       t.lookAt(0, 0, -rr*0.6); t.rotateX(Math.PI/2); g.add(t); } }   /* (each tooth leans in and back, toward the throat) */
   g.traverse(m=>{ if (m.isMesh){ m.castShadow = true; m.userData.part = 'mouth'; } }); head.add(g); return g; }
+function mobkMouthFunnel(g, rr, q, lipC, thC, toC){   /* (RS-980 kitMouth.funnel: the sheet's maw - a fleshy funnel from a rolled lip down to a black throat, shaded from lip to throat, its wall lined with rings of hooked teeth that point in to the throat - for the worms; fd its depth, x the radius) */
+  const T = THREE, fd = q.fd || 0.9, F = [[1.14, 0.06], [1.08, 0.1], [1.0, 0.03], [0.86, -0.16], [0.68, -0.4], [0.5, -0.65], [0.36, -0.86], [0.3, -0.97], [0, -1.0]];
+  const pts = F.map(([r, z])=>new T.Vector2(r*rr, z*fd*rr)), geo = new T.LatheGeometry(pts, 48); geo.rotateX(Math.PI/2);
+  const P = geo.attributes.position, C = new Float32Array(P.count*3), a = new T.Color(lipC), b = new T.Color(q.flesh || lipC).multiplyScalar(q.flesh ? 1 : 0.62), c = new T.Color(thC), x = new T.Color();
+  for (let i=0;i<P.count;i++){ const d = Math.min(1, Math.max(0, -P.getZ(i)/(fd*rr))); if (d < 0.6) x.copy(a).lerp(b, d/0.6); else x.copy(b).lerp(c, Math.pow((d - 0.6)/0.4, 0.7)); C[i*3] = x.r; C[i*3+1] = x.g; C[i*3+2] = x.b; }
+  geo.setAttribute('color', new T.BufferAttribute(C, 3)); geo.computeVertexNormals();
+  g.add(new T.Mesh(geo, new T.MeshStandardMaterial({ color:'#ffffff', vertexColors:true, roughness:0.72, side:T.DoubleSide })));
+  const th = new T.Mesh(new T.CircleGeometry(rr*0.34, 32), new T.MeshBasicMaterial({ color:'#050102' })); th.position.z = -fd*rr*0.95; g.add(th);
+  const toM = new T.MeshStandardMaterial({ color:toC, roughness:0.55 }), cg = new T.ConeGeometry(1, 1, 10); cg.translate(0, 0.5, 0);
+  const at = u=>{ const f = u*(F.length - 2), i = Math.min(F.length - 3, Math.floor(f)), t = f - i; return [(F[i][0] + (F[i+1][0] - F[i][0])*t)*rr, (F[i][1] + (F[i+1][1] - F[i][1])*t)*fd*rr]; };
+  const rings = q.rings || 3, n0 = q.n || 16;
+  for (let j=0;j<rings;j++){ const [rad, z] = at(0.3 + j*0.5/Math.max(1, rings - 1)), n = Math.max(7, Math.round(n0*(1 - j*0.2))), len = rr*(q.tl || 0.4)*(1 - j*0.2), w = rr*(q.tw || 0.12)*(1 - j*0.15);
+    for (let i=0;i<n;i++){ const an = (i + j*0.5)/n*Math.PI*2, t = new T.Mesh(cg, toM); t.scale.set(w, len, w*0.8); t.position.set(Math.cos(an)*rad*0.97, Math.sin(an)*rad*0.97, z);
+      t.lookAt(0, 0, z - rad*0.55); t.rotateX(Math.PI/2); g.add(t); } } }
 function m3dSerpentKit(o){
   const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
   if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
@@ -50160,36 +50181,67 @@ function m3dSerpentKit(o){
   const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; const old = m3dSerpent(o2), om = M3D.meta.get(old); if (!om || !om.rig || !om.rig.spine) return null;
   const geo = mobkSerpGeo(n); if (!geo) return null;
   const or = om.rig, kind = o.kind || 'snake', p0 = or.spine(0.7, 0, 0, 0); let al = 0; for (let i=1;i<p0.length;i++) al += p0[i].distanceTo(p0[i-1]);
-  const k = al*(o.kitLen || 1), th = o.thick || 1, R0 = kind==='eel' ? 0.034 : 0.04*th, fat = (o.kitFat || SRP_KIT.fat)*R0/Math.max(1e-4, R.R*k);   /* (as long along its spine as the old tube; as thick, a little more) */
-  const root = new T.Group(), mats = {}, rig = { serpent:true, spine:or.spine, crawl:or.crawl, rad:or.rad, up0:or.up0, mobkSerp:n, kitK:k, fat, kind, sb:[] };
+  const dp = o.kitDeep ? o.kitDeep*al : 0;   /* (RS-980 kitDeep: a burrowing worm's hide runs on down its hole, so many times the old line's length under the floor - the line extended straight down, mobkWormDeep - and only its fore-body shows, as thick as the old worm) */
+  const k = (al + dp)*(o.kitLen || 1), th = o.thick || 1, R0 = kind==='eel' ? 0.034 : kind==='worm' && o.kitDeep ? 0.105*th : 0.04*th, fat = (o.kitFat || SRP_KIT.fat)*R0/Math.max(1e-4, R.R*k);   /* (as long along its spine as the old tube; as thick, a little more) */
+  const root = new T.Group(), mats = {}, rig = { serpent:true, spine:or.spine, crawl:or.crawl, rad:or.rad, up0:or.up0, mobkSerp:n, kitK:k, fat, kind, sb:[] }; if (dp) rig.deep = dp; if (o.kitJawRest) rig.jawRest = o.kitJawRest; if (o.kitEnd) rig.end = o.kitEnd; if (o.kitHeadRamp) rig.headRamp = o.kitHeadRamp;   /* (RS-980 kitHeadRamp: the dead S's heights eased up into the head's over so many of its points - a big horned head lifted at its last two points tore the remorhaz's neck) */   /* (RS-980 kitEnd: the bones ride only the old line's first share - the asp's long hooded head runs on past its last bone, and ends about where the old small head did) */
   const NB = R.n, hd = SRP_KIT.hood, bump = s=>s <= hd[0] || s >= hd[2] ? 0 : s < hd[1] ? Math.sin((s - hd[0])/(hd[1] - hd[0])*Math.PI/2) : Math.cos((s - hd[1])/(hd[2] - hd[1])*Math.PI/2);
   for (let i=0;i<NB;i++){ const h = new T.Group(), s = i/(NB - 1); h.position.set(0, 0, s*k); root.add(h); rig.sb.push({ h, s, hood:o.frill ? bump(s) : 0, last:i===NB - 1 ? 1 : 0 }); }
   const head = rig.sb[NB - 1].h, jaw = new T.Group(); jaw.position.set(0, R.jaw[1]*k, (R.jaw[2] - 1)*k); head.add(jaw); rig.head = head; rig.jaw = jaw; rig.hoodN = !!o.frill;
-  rig.off = kind==='eel' ? 0 : -R.bot*k*fat - R0*0.62*0.9;
+  rig.off = kind==='eel' || dp ? 0 : -R.bot*k*fat - R0*0.62*0.9;   /* (RS-980: a buried worm's line is its middle, as the eel's) */
   if (o.kitLift) rig.off += o.kitLift*R.R*k*fat;   /* (RS-978 kitLift: raised by so many of its own radii - the forest wyrm's moss and belly plates hang below its line and sank the coil into the floor) */   /* (the hide's belly where the old tube's flattened belly lay: on the floor) */
   const bones = []; for (const q of rig.sb){ const b = new T.Bone(); q.h.add(b); bones.push(b); } { const b = new T.Bone(); jaw.add(b); bones.push(b); }
   if (or.tongue){ const tg = or.tongue; tg.parent && tg.parent.remove(tg); tg.scale.setScalar(1.15*th*0.85); tg.position.set(0, (R.jaw[1] + 0.004)*k, (R.L - 1)*k*0.6); tg.visible = false; head.add(tg); rig.tongue = tg; rig.tz = tg.position.z; }   /* (the old figure's forked tongue, flicking from the kit's mouth) */
   const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = SRP_KIT.rough; if (mt.normalScale) mt.normalScale.set(0.6, 0.6);
-  if (mobkSerpTex(n)){ mt.userData.stex = n; mt.userData.stTint = o.kitDye ? { dye:o.kitDye, tint:o.kitTint || null } : o.kitTint || null; }
+  if (mobkSerpTex(n)){ mt.userData.stex = n; mt.userData.stTint = o.kitDye ? { dye:o.kitDye, tint:o.kitTint || null } : o.kitTint || null; if (o.kitGlow) mt.userData.stTint = Object.assign(typeof mt.userData.stTint==='object' && mt.userData.stTint ? mt.userData.stTint : { tint:mt.userData.stTint }, { glow:o.kitGlow }); }
   if (o.kitSmooth){ mt.normalMap = null; mt.roughness = o.kitSmooth; mt.userData.kitSmooth = 1; }   /* (RS-978 kitSmooth: a wet smooth hide - the leech - with no scale relief, the number its roughness) */
   m3dRimify(mt);
   const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.frustumCulled = false; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
   msh.bind(new T.Skeleton(bones)); rig.skf = msh; rig.tube = msh;
-  const jawK = o.kitJaw || SRP_KIT.jaw, eel = kind==='eel';
+  const jawK = o.kitJaw || SRP_KIT.jaw, eel = kind==='eel', jr = o.kitJawRest || 0; if (o.kitMouth && o.kitMouth.pulse) rig.mPulse = 1;   /* (RS-980 kitJawRest: the jaw's turn at rest, below zero to shut a mouth the mesh was made open - the sandworm's) */
   const anim = (r, t, mv, wind, strike, hurt, e)=>{ const crawl = r.crawl && e && e.holder; let pts = crawl ? r.crawl(r, t, mv, wind, strike, e) : r.spine(t, mv, wind, strike); if (crawl) r.livePts = pts;
     if (mv > 0.01 && !crawl){ const nn = pts.length - 1; pts = pts.map((p, i)=>{ const s = i/nn; return new T.Vector3(p.x + Math.sin(t*7 - s*10)*0.05*mv*(1 - s*0.75), p.y, p.z); }); }   /* (the old figure's slither, off its trail) */
+    if (r.deep) pts = mobkWormDeep(pts, r.deep);   /* (RS-980) */
     pts = mobkSerpSmooth(pts, 3);   /* (the corner where its trail leaves the coil, and the trail's own steps, smoothed: one skin over them creased there) */
     const F = m3dSpineFrames(pts, r.up0); let fl = 0;
     if (r.hoodN){ const iH = Math.floor(0.93*(pts.length - 1)), up = Math.abs(F.T[iH] ? F.T[iH].y : 0), rq = r.rearQ===undefined ? 1 : Math.max(0, (r.rearQ - 0.18)/0.82); fl = Math.max(strike, Math.min(rq, Math.min(1, Math.max(0, (up - 0.15)/0.4)))); fl = fl*fl*(3 - 2*fl); }   /* (as the old hood: flared as it rears or strikes) */
     mobkSerpPlace(r, pts, F, fl, null, r.off);
-    r.jaw.rotation.x = Math.max(0, (eel ? 0.05 + wind*0.3 + strike*0.65 : 0.03 + wind*0.45 + strike*1.0) - 0.04)*jawK;
-    if (r.tongue){ r.tongue.visible = (Math.sin(t*3.1) > 0.55 || Math.sin(t*7.3) > 0.9) && strike < 0.2 && wind < 0.3; r.tongue.position.z = r.tz + Math.max(0, Math.sin(t*20))*0.008; } };
+    r.jaw.rotation.x = Math.max(0, (eel ? 0.05 + wind*0.3 + strike*0.65 : 0.03 + wind*0.45 + strike*1.0) - 0.04)*jawK + jr;
+    if (r.tongue){ r.tongue.visible = (Math.sin(t*3.1) > 0.55 || Math.sin(t*7.3) > 0.9) && strike < 0.2 && wind < 0.3; r.tongue.position.z = r.tz + Math.max(0, Math.sin(t*20))*0.008; }
+    if (r.mouth && r.mPulse) r.mouth.scale.setScalar(1 + strike*0.2 + wind*0.1 + Math.sin(t*2)*0.03); };   /* (RS-980 kitMouth.pulse: the maw flexes wide on the wind-up and the bite, as the old worm's did) */
   anim(rig, 0.7, 0, 0, 0, 0, null);
-  if (o.kitMouth){ root.updateMatrixWorld(true); rig.mouth = mobkSerpMouth(head, msh, o.kitMouth); }   /* (RS-978) */
+  if (o.kitMouth){ root.updateMatrixWorld(true); rig.mouth = mobkSerpMouth(head, msh, o.kitMouth.at ? Object.assign({ k }, o.kitMouth) : o.kitMouth); }   /* (RS-978) */
+  if (or.mound){ or.mound.parent && or.mound.parent.remove(or.mound); root.add(or.mound); rig.mound = or.mound; }   /* (RS-980: a worm's mound of broken ground comes with it) */
   if (o.kitBreath) rig.necks = [{ head, mouth:new T.Vector3(0, R.jaw[1]*k*0.5, R.R*k*fat*0.5) }];   /* (RS-978 kitBreath: a breathing serpent - the forest wyrm - breathes from its own nose: isoDrawBreath reads rig.necks' heads and mouths) */
   M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:al } }));   /* (the old figure's height and foot: scaled and hit as before) */
   return root;
 }
+/* (RS-980) a burrowing worm's line run on down its hole: the old worm's line starts under the floor; so much more of it (d) straight down from there, in even steps */
+function mobkWormDeep(P, d){ const T = THREE, n = P.length; if (n < 2 || !(d > 0)) return P; let st = 0; for (let i=1;i<n;i++) st += P[i].distanceTo(P[i-1]); st /= (n - 1); const m = Math.max(4, Math.round(d/Math.max(1e-4, st))), out = [];
+  for (let j=m;j>=1;j--) out.push(new T.Vector3(P[0].x, P[0].y - d*j/m, P[0].z)); return out.concat(P); }
+/* (RS-980) a burrowing worm dies half out of its hole: its tail stays down the hole, the body above the floor topples out over the rim (bending over it by its own girth) and lies out along the floor the way its head
+   faced, in a loose S (its bend and side by the seed), rolled a little onto a flank, the head first; the jaw slack. The same every time for the same seed. Each laid point as high as the hide's own underside there */
+const WORM_DEAD = { amp:[0.05, 0.11], wave:[1.1, 1.8], roll:[0.18, 0.4], jaw:0.3, rim:3 };
+function mobkWormDead(e){
+  const T = THREE, C = e.chain, r = e.rig, root = e.root, R = MOBK_RIGS[r.mobkSerp], tt = C.t || 0, WD = WORM_DEAD; root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
+  if (!C.wk){ const P = mobkSerpSmooth(mobkWormDeep(r.spine(0.7, 0, 0, 0), r.deep), 3), n = P.length, A = [0]; for (let i=1;i<n;i++) A.push(A[i-1] + P[i].distanceTo(P[i-1])); const Lt = A[n-1];
+    let i0 = 0; while (i0 < n - 1 && P[i0].y < 0) i0++; const E = P[i0].clone(); E.y = 0;
+    const H = P[n-1].clone().sub(E); H.y = 0; if (H.lengthSq() < 1e-6) H.set(0, 0, 1); H.normalize(); const Pp = new T.Vector3(H.z, 0, -H.x);
+    const sd = mobkSeed(e), h1 = ((sd*7919 + 13) % 1009)/1009, h2 = ((sd*104729 + 7) % 997)/997, h3 = ((sd*1299709 + 3) % 991)/991;
+    const k = r.kitK*(r.fat || 1), pr = R && R.prof || [], bot = z=>{ let b = 0.04, best = 1e9; for (const q of pr){ const d = Math.abs(q[0] - z); if (d < best){ best = d; b = -q[2]; } } return b*k; }, wid = z=>{ let w = 0.04, best = 1e9; for (const q of pr){ const d = Math.abs(q[0] - z); if (d < best){ best = d; w = q[1]; } } return w*k; };
+    const zOf = i=>A[i]/Lt;   /* (a point's place along the hide in its own units: the line runs from the tail's tip, 0, to the neck, 1) */
+    const rb = bot(zOf(i0)), re = Math.max(rb, wid(zOf(i0)))*WD.rim, am = (WD.amp[0] + (WD.amp[1] - WD.amp[0])*h1)*(h2 < 0.5 ? -1 : 1), wv = WD.wave[0] + (WD.wave[1] - WD.wave[0])*h3, Le = Math.max(1e-4, Lt - A[i0]), rs = (h1 < 0.5 ? 1 : -1)*(WD.roll[0] + (WD.roll[1] - WD.roll[0])*h2);
+    const tg = [], roll = [], u = []; for (let i=0;i<n;i++){ if (i < i0){ tg.push(P[i].clone()); roll.push(0); u.push(-1); continue; }
+      const a = A[i] - A[i0], f = a/Le, ar = Math.PI/2*Math.sqrt((re*re + rb*rb)/2); let p;   /* (over the rim: a quarter ellipse, out re along the floor and up its own underside's height, rb - the body bends from upright to lying without rising off the floor) */
+      if (a < ar){ const th = a/ar*Math.PI/2; p = E.clone().addScaledVector(H, re*(1 - Math.cos(th))); p.y = rb*Math.sin(th); }
+      else { const x = a - ar; p = E.clone().addScaledVector(H, re + x).addScaledVector(Pp, am*Le*Math.sin(Math.PI*wv*(x/Le))*Math.min(1, x/(0.3*Le))); p.y = Math.max(bot(zOf(i))*(1 - 0.25*Math.abs(Math.sin(rs))) + 0.002*k, rb*Math.max(0, 1 - x/(0.12*Le))); }
+      tg.push(p); roll.push(rs*Math.min(1, a/(0.35*Le))); u.push(f); }
+    for (let q=0;q<12;q++){ const Y = tg.map(p=>p.y); for (let i=i0+2;i<n-1;i++) tg[i].y = Math.max(Y[i], 0.25*Y[i-1] + 0.5*Y[i] + 0.25*Y[i+1]); } { let hm = 0; for (let i=Math.max(i0, n-7);i<n;i++) hm = Math.max(hm, tg[i].y); const a0 = Math.max(i0, n-16); for (let i=a0;i<n;i++){ const w = Math.min(1, (i - a0)/9), e = w*w*(3 - 2*w); tg[i].y = Math.max(tg[i].y, tg[i].y + (hm - tg[i].y)*e); } }   /* (the last steps level: the neck's deeper section set the last point higher than the one before, and that step pitched the rigid head up on its back) */   /* (the heights eased along the body, never lowered: the hanging jaw's deep section raised the neck in a step, and the skin tore there) */
+    C.wk = { P, tg, roll, u, i0 }; }
+  const M = C.wk, pts = [], ro = [];
+  for (let i=0;i<M.P.length;i++){ const f = M.u[i]; if (f < 0){ pts.push(M.P[i].clone()); ro.push(0); continue; } const q0 = Math.min(1, Math.max(0, (tt - 0.25*(1 - f))/0.9)), q = q0*q0*(3 - 2*q0);
+    const p = M.P[i].clone().lerp(M.tg[i], q); if (q > 0 && q < 1) p.y += Math.sin(Math.PI*q)*0.15*(1 - f)*r.kitK*0.1; pts.push(p); ro.push(M.roll[i]*q); }
+  const F = m3dSpineFrames(pts, r.up0); mobkSerpPlace(r, pts, F, 0, ro, 0);
+  if (r.jaw) r.jaw.rotation.x = (r.jawRest || 0) + WD.jaw*Math.min(1, tt/0.5); C.lift = 0; C.upY = 0; }
 function mobkSerpSmooth(P, k){ const T = THREE, n = P.length; let A = P.map(p=>p.clone()); if (n < 3) return A;
   for (let q=0;q<k;q++){ const B = A.map(p=>p.clone()); for (let i=1;i<n-1;i++) B[i].copy(A[i-1]).add(A[i+1]).addScaledVector(A[i], 2).multiplyScalar(0.25); A = B; } return A; }
 /* each bone on the line at its share of the way (the last, the head's, at the end), raised along its own up by off; a hood's bones
@@ -50198,7 +50250,7 @@ function mobkSerpPlace(r, pts, F, fl, roll, off){
   const T = THREE, S = mobkSerpPlace, v = S.v || (S.v = new T.Vector3()), np = pts.length;
   if (roll) for (let i=0;i<np;i++){ const a = roll[i]; if (!a) continue; const ca = Math.cos(a), sa = Math.sin(a), N0 = F.N[i], B0 = F.B[i], N1 = N0.clone().multiplyScalar(ca).addScaledVector(B0, sa), B1 = B0.clone().multiplyScalar(ca).addScaledVector(N0, -sa); F.N[i] = N1; F.B[i] = B1; }
   const f = r.fat || 1, hw = SRP_KIT.hoodW - 1, hy = 1 - SRP_KIT.hoodY;
-  for (const q of r.sb){ m3dOnSpine(q.h, pts, F, q.s); if (off){ v.set(0, off, 0).applyQuaternion(q.h.quaternion); q.h.position.add(v); }
+  const e1 = r.end || 1; for (const q of r.sb){ m3dOnSpine(q.h, pts, F, q.s*e1); if (off){ v.set(0, off, 0).applyQuaternion(q.h.quaternion); q.h.position.add(v); }
     const hk = q.hood*fl; q.h.scale.set(f*(1 + hw*hk), f*(1 - hy*hk), q.last ? f : 1); }
 }
 /* (RS-966) a serpent kit dies in one pose of its own: from where it fell, its body laid out along the floor the way it lay, head to tail,
@@ -50210,6 +50262,7 @@ function mobkSerpPlace(r, pts, F, fl, roll, off){
 function mobkSeed(e){ if (typeof e.seed==='number') return Math.abs(Math.floor(e.seed)); if (e._mkSd==null) e._mkSd = Math.floor(((e.fz || 0) + 0.6)*104729) % 100003; return e._mkSd; }
 const SRP_DEAD = { wave:[1.4, 2.2], amp:[0.13, 0.2], phase:2.4, roll:[0.36, 0.46], head:[0.8, 0.93, 0.04], jaw:0.16 };   /* (RS-975: a dead serpent's S - its waves along the body, the height of each by the length, the phase by the seed - its roll (of a half turn: past 0.5 the belly faces up) and where along it the head comes back down (u from, u to, its own roll); jaw, the dead jaw's drop, the mouth all but shut as the head lies on it - it hung 0.5 open, and with the head laid flat it dug into the floor) */
 function mobkSerpDead(e){
+  if (e.rig && e.rig.deep){ mobkWormDead(e); return; }   /* (RS-980: a buried worm dies half out of its hole) */
   const T = THREE, C = e.chain, P = C.p, r = e.rig, root = e.root, s = C.s || 1, R = MOBK_RIGS[r.mobkSerp], N = 64;
   root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
   if (!C.mk){ const st = P.map(p=>p.x.clone().multiplyScalar(1/s)), n = st.length; let L = 0; for (let i=1;i<n;i++) L += st[i].distanceTo(st[i-1]);
@@ -50222,7 +50275,7 @@ function mobkSerpDead(e){
     const k = r.kitK*(r.fat || 1), pr = R && R.prof || [], ext = (z, a)=>{ let w = 0.04, b = 0.04, t = 0.04, best = 1e9; for (const q of pr){ const d = Math.abs(q[0] - z); if (d < best){ best = d; w = q[1]; b = -q[2]; t = q[3]; } } const ca = Math.cos(a), sa = Math.sin(a), h = ca >= 0 ? b : t; return k*Math.sqrt(h*h*ca*ca + w*w*sa*sa); };
     const rs = h2 < 0.5 ? 1 : -1, rm = SD.roll[0] + (SD.roll[1] - SD.roll[0])*h3;   /* (RS-975: rolled part-way, to one side or the other by the seed, so its back's scales and its belly both show; the head turned back down onto its jaw, a hood laid flat - it rolled 0.64 of a half turn, belly up, the cobra's hood standing) */
     const roll = [], ty = []; for (let j=0;j<N;j++){ const u = j/(N - 1), hd = Math.min(1, Math.max(0, (u - SD.head[0])/(SD.head[1] - SD.head[0]))), a = rs*Math.PI*((0.1 + (rm - 0.1)*Math.min(1, Math.max(0, (u - 0.06)/0.3)) + 0.06*Math.sin(u*9 + ph))*(1 - hd) + SD.head[2]*hd); roll.push(a); ty.push(ext(u, Math.abs(a)) + 0.002*k); }
-    if (R){ let hm = 0; for (const q of pr) if (q[0] > 1) hm = Math.max(hm, ext(q[0], roll[N-1])); ty[N-1] = Math.max(ty[N-1], hm); ty[N-2] = Math.max(ty[N-2], hm*0.9); }   /* (its head as high as its own side needs) */
+    if (R){ let hm = 0; for (const q of pr) if (q[0] > 1) hm = Math.max(hm, ext(q[0], roll[N-1])); ty[N-1] = Math.max(ty[N-1], hm); ty[N-2] = Math.max(ty[N-2], hm*0.9); if (r.headRamp){ const a0 = N - 1 - r.headRamp; for (let j=Math.max(0, a0);j<N;j++){ const w = (j - a0)/r.headRamp, e2 = w*w*(3 - 2*w); ty[j] = Math.max(ty[j], ty[j] + (hm - ty[j])*e2); } } }   /* (its head as high as its own side needs) */
     C.mk = { src, tg, roll, ty }; }
   const M = C.mk, pts = [], ro = [], tt = C.t || 0; let km = 0;
   for (let j=0;j<N;j++){ const u = j/(N - 1), q0 = Math.min(1, Math.max(0, (tt - 0.18*(1 - u))/0.8)), q = q0*q0*(3 - 2*q0); km += q/N;
@@ -52926,7 +52979,7 @@ function m3dSerpent(o){
       for (let i=0;i<n;i++){ const a = i/n*Math.PI*2 + ring*0.3, x = Math.cos(a)*rr, y = Math.sin(a)*rr;
         mi.add(m3dTaper([[x, y, z],[x*0.85, y*0.85, z + 0.012],[x*0.6, y*0.6, z + 0.018]], 0.0075 - ring*0.0015, 0.0005, toothM, 8, 10, tc)); } }
     rig.jaw = mi;
-    root.add(new T.Mesh(paintGeo(m3dSerpentGeo('mound'), (x, y, z, nx, ny)=>lerpC(C('#5a4a38'), C('#8a7458'), ss(-0.02, 0.06, y)).multiplyScalar(0.9 + 0.1*Math.sin(x*80)*Math.sin(z*70)), 30), m3dMat(mats, '#ffffff', 'stone', true)));
+    root.add(rig.mound = new T.Mesh(paintGeo(m3dSerpentGeo('mound'), (x, y, z, nx, ny)=>lerpC(C('#5a4a38'), C('#8a7458'), ss(-0.02, 0.06, y)).multiplyScalar(0.9 + 0.1*Math.sin(x*80)*Math.sin(z*70)), 30), m3dMat(mats, '#ffffff', 'stone', true)));
     finish = (r, t, mv, wind, strike)=>{ r.jaw.scale.setScalar(th*(1 + strike*0.18 + Math.sin(t*2)*0.02)); r.jaw.rotation.z = t*0.3; };
   } else if (k==='leech'){
     const R = 0.055, len = 0.34;
@@ -58465,7 +58518,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-979';
+const GAME_VERSION = 'rs-980';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

@@ -196,6 +196,10 @@ def main_s():
     # the jaw: below the mouth's line from the hinge to the nose
     hingeZ = max(sN + .1 * (L - sN), L - float(RC.get('mouthLen', 3.3)) * wh); mf = float(RC.get('mouthY', .56))   # (the mouth's corner mouthLen head half widths back from the nose, behind the eye; its line mouthY of the way up the head)
     ymouth = np.interp(S[:, 2], zc, bot + mf * (top - bot))
+    JL = RC.get('jawLine')   # (RS-980 jawLine [[z0, y0], [z1, y1]]: the gape's line given outright, in the kit's units (neck at z 1), from the mouth's corner (the hinge) forward - a mouth modelled wide open, the sandworm's, has no mouth line at a share of the head's height)
+    if JL:
+        (jz0, jy0), (jz1, jy1) = [[float(v) * sN for v in p] for p in JL]; fy = lambda z: jy0 + (z - jz0) * (jy1 - jy0) / (jz1 - jz0)
+        hingeZ = jz0; ymouth = fy(S[:, 2])
     band = .12 * float(np.interp(hingeZ, zc, top - bot))
     ss = lambda e0, e1, x: (lambda q: q * q * (3 - 2 * q))(np.clip((x - e0) / (e1 - e0), 0, 1))
     rz = ss(hingeZ - .6 * wh, hingeZ + .5 * wh, S[:, 2])
@@ -203,16 +207,16 @@ def main_s():
     # (the mouth cut: forward of the hinge the skin is split along the mouth's line - each triangle to the jaw or the head by its middle,
     # a point on the line copied, one for each - so the jaw opens on a gap, the hide's inside dark, not a curtain of skin stretched down)
     TRc = np.array([tt.vertices[:] for tt in me.loop_triangles], dtype=np.int64); cen = S[TRc].mean(1)
-    cut = ss(hingeZ - .6 * wh, hingeZ + .5 * wh, cen[:, 2]) > .02; lowT = cen[:, 1] < np.interp(cen[:, 2], zc, bot + mf * (top - bot))
+    cut = ss(hingeZ - .6 * wh, hingeZ + .5 * wh, cen[:, 2]) > .02; lowT = cen[:, 1] < (fy(cen[:, 2]) if JL else np.interp(cen[:, 2], zc, bot + mf * (top - bot)))
     lowV = np.zeros(n, bool); upV = np.zeros(n, bool); lowV[TRc[cut & lowT].ravel()] = True; upV[TRc[cut & ~lowT].ravel()] = True
     dup = np.nonzero(lowV & upV)[0]; DUP = {int(v): n + k for k, v in enumerate(dup)}
     for t_ in np.nonzero(cut & lowT)[0]: TRc[t_] = [DUP.get(int(v), int(v)) for v in TRc[t_]]
     inz = rz > .02; wj = np.where(inz, np.where(lowV & ~upV, rz, 0.0), wj)
-    if TENT: wj = np.zeros(n)   # (in the cut: below the line the jaw's by the hinge's ramp, above it none)
-    if RC.get('mouthCut', True) and len(dup):
+    if TENT or RC.get('noJaw'): wj = np.zeros(n)   # (in the cut: below the line the jaw's by the hinge's ramp, above it none)   (RS-980 noJaw: a round maw with no hinged jaw - the purple worm - the head carried whole, mandibles and all)
+    if RC.get('mouthCut', True) and not RC.get('noJaw') and len(dup):
         S = np.vstack([S, S[dup]]); wj = np.concatenate([wj, rz[dup]]); n0 = n; n = len(S); log('mouth cut: points copied', len(dup), 'triangles to the jaw', int((cut & lowT).sum()))
     else: TRc = np.array([tt.vertices[:] for tt in me.loop_triangles], dtype=np.int64); n0 = n; dup = np.array([], int)
-    hy = float(np.interp(hingeZ, zc, bot + mf * (top - bot)))
+    hy = float(fy(hingeZ)) if JL else float(np.interp(hingeZ, zc, bot + mf * (top - bot)))
     # weights: the chain's bones at even steps from the tail's tip (0) to the neck (sN)
     zb = np.linspace(0, sN, NBN); W = []
     for i in range(n):
