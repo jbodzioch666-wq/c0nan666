@@ -38,7 +38,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0);
     const W0 = {}; for (const k of ['xorn', 'giant leech']){ const [m, e] = make(k); M3D.live.add(e); W0[k] = { m, e, holder:e.holder, root0:e.root, skin:!!skOf(e), wait:MOBK_WAIT.has(e), names:mobkNames(PT(k)).join(), oldPaint:e.pt===PT(k) ? 'same' : 'stand' }; }
     out.ready = await mobkReady(KITS);
     out.standin = {}; for (const k in W0){ const w = W0[k], e = M3D.inst.get(w.m); out.standin[k] = { names:w.names, oldSkin:w.skin, waited:w.wait, same:e===w.e && w.e.holder===w.holder, newRoot:w.e.root!==w.root0 && !w.root0.parent, skin:!!skOf(w.e), swapped:w.e.mkSwapped, wait:MOBK_WAIT.has(w.e) }; drop(w.m, w.e); }
-    out.plesioOld = !(PT('plesiosaurus').o || {}).mobk; out.wyvernKit = mobkNames(PT('wyvern')).join();
+    out.plesioOld = (PT('plesiosaurus').o || {}).mobk==='plesio';   /* (RS-979 rigged it with fliprig.py: on the plesio kit now, t_rs979) */ out.wyvernKit = mobkNames(PT('wyvern')).join();
     /* the meshed pictures' colours: the figure (not the white ground), its top fifth the head, the rest the body */
     const picCol = async src=>{ const im = new Image(); im.src = src; await im.decode(); const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d'); x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, cv.width, cv.height).data; let y0 = 1e9, y1 = -1;
       for (let y=0;y<cv.height;y++) for (let xx=0;xx<cv.width;xx++){ const o = (y*cv.width + xx)*4; if (Math.min(D[o], D[o+1], D[o+2]) < 230){ if (y < y0) y0 = y; if (y > y1) y1 = y; } }
@@ -83,7 +83,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0);
   if (LOG) console.log(JSON.stringify(r, null, 1));
   const fail = (t, d)=>{ throw new Error(t + ': ' + JSON.stringify(d)); };
   for (const k in r.standin){ const s = r.standin[k]; if (s.oldSkin || !s.waited || !s.same || !s.newRoot || !s.skin || s.swapped!==1 || s.wait) fail('before its kit is here the ' + k + ' is the old figure, and is rebuilt in place as the kit', s); }
-  if (!r.plesioOld) fail('the plesiosaurus stays on the old figure (its kit was not rigged)', r.plesioOld);
+  if (!r.plesioOld) fail('the plesiosaurus, left on the old figure here, wears the plesio kit since RS-979', r.plesioOld);
   if (r.wyvernKit!=='wyvern') fail('the wyvern keeps its RS-977 kit', r.wyvernKit);
   const WANT = { 'werewolf':['werewolf', 'top', 'man'], 'shambling mound':['mound', 'wid', 'man'], 'bog beast':['mound', 'wid', 'man'], 'xorn':['xorn', 'top', 'man'], 'giant leech':['leech', 'len', null], 'forest wyrm':['fwyrm', 'top', null] };
   for (const k in WANT){ const a = r.kits[k]; if (!a || a.kit!==WANT[k][0] || !a.skinned) fail('the ' + k + ' wears the ' + WANT[k][0] + ' kit, skinned on its bones', a); }

@@ -166,6 +166,8 @@ def main(a):
         os.makedirs(os.path.join(HERE, 'glb'), exist_ok=True); dst = os.path.join(HERE, 'glb', M.get('glb', name + '.glb'))
         shutil.copy(max(new, key=os.path.getmtime), dst); print('->', dst)
     elif step == 'rig':
+        if M.get('body') == 'flipper':   # (RS-979: a flippered swimmer: fliprig.py runs in plain Python and starts Blender itself, for the read-out only - flipdump.py)
+            run([sys.executable, os.path.join(HERE, 'fliprig.py'), name, '--redump', '--plot']); return
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
         script = 'trig.py' if M.get('body') == 'octopus' else 'irig.py' if M.get('body') == 'bug' else 'mrig.py' if M.get('body') == 'mimic' else 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)

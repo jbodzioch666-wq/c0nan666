@@ -58,7 +58,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
           const u = Math.max(0, Math.min(1, (P.getZ(i) - R.stz[0])/(R.stz[1] - R.stz[0]))), v = Math.atan2(P.getX(i), P.getY(i))/(2*Math.PI) + 0.5, px = Math.min(cv.width - 1, Math.floor(u*cv.width)), py = Math.min(cv.height - 1, Math.floor((1 - v)*cv.height)), o = (py*cv.width + px)*4;
           for (let q=0;q<3;q++) s_[q] += D[o + q]/255; s_[3]++; }
         out.col.eel = {}; for (const gn in S){ const ref = R.cref[gn]; if (ref && S[gn][3] > 200) out.col.eel[gn] = +Math.max(...[0, 1, 2].map(q=>Math.abs(S[gn][q]/S[gn][3] - ref[q]))).toFixed(3); } out.eelMean = Object.fromEntries(Object.entries(S).map(([k, v])=>[k, v.slice(0, 3).map(q=>+(q/v[3]).toFixed(3))])); } }
-    for (const nm of ['aberration', 'avatar of the depths', 'roper', 'plesiosaurus']){   /* (RS-978 put the xorn, the shambling mound and the giant leech on kits: t_rs978) */ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
+    for (const nm of ['aberration', 'avatar of the depths', 'roper']){   /* (RS-978 put the xorn, the shambling mound and the giant leech on kits: t_rs978; RS-979 the plesiosaurus: t_rs979) */ const p = MONSTER_PORTRAITS[nm]; out.old[nm] = !p || !(p.o && p.o.mobk); }
     const wired = Object.keys(MONSTER_PORTRAITS).filter(k=>{ const p = MONSTER_PORTRAITS[k]; return p && p.o && KITS.includes(p.o.mobk); });
     for (const nm of wired){ const pt = MONSTER_PORTRAITS[nm], kit = pt.o.mobk, r = { nm, kit };
       try{ const o2 = JSON.parse(JSON.stringify(pt.o, (kk, v)=>['mobk', 'kitArm', 'kitDye', 'kitEyes'].includes(kk) ? undefined : v)), eo = m3dInstance({ nm }, Object.assign({}, pt, { o:o2 }));

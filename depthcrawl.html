@@ -35823,7 +35823,7 @@ const MONSTER_PORTRAITS = {
   'hunter shark':     MP(mpFish,{skin:'#5a6a80', len:1.1, mobk:'shark', mobFur:'#55657a', mobBelly:'#e6eaec'},0.7),
   'sea hag':          HUM(MKIT('hag', {head:'hag', skin:'#7a9a7a', mobSkin:'#4a6a5a'}), HAG_S*0.96),
   'giant sea troll':  HUM(TROLL('#4a7a78',{hair:'#2a4a4a'}), 1.29),
-  'plesiosaurus':     DRG({scale:'#5a7a5a', belly:'#c0c8a0', wings:false, legs:0, flippers:true, horns:false},1.05),
+  'plesiosaurus':     DRG({mobk:'plesio', scale:'#5a7a5a', belly:'#c0c8a0', wings:false, legs:0, flippers:true, horns:false},1.05),   /* (RS-979: the user's sheet, on a flipper kit - tools/mob3d/fliprig.py, m3dFlipKit; the old figure stands in and gives the size, the joints' turns and the rowing) */
   'giant shark':      MP(mpFish,{skin:'#4a5a6a', len:1.2, mobk:'shark', mobFur:'#3e4650', mobBelly:'#dcdcd6'},0.8),
   'water elemental lord': MP(mpOoze,{kind:'water', col:'90,160,220'},1.25),
   'hydra of the tides': MP(mpHydra,{scale:'#3a6a78', belly:'#a8bca8', mobk:'hydra', kitNeck:{mobk:'hydraneck'}, kitDye:'#3a6a78'},1.15),   /* (batch 14: the hydra kit in sea colours - the body by o.scale/o.belly, the necks' hide texture dyed by kitDye, see mobkSerpSh) */
@@ -49194,6 +49194,7 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   panther:'55215841',
   pirate:'6541be19',
   piratecaptain:'091ed7e4',
+  plesio:'8f261627',
   prisoner:'f690816a',
   python:'cf1cdf2c',
   rat:'268d18f5',
@@ -49669,9 +49670,99 @@ function mobkDragonGeo(n, o){
     for (let j=0;j<3;j++) c[i*3+j] = Math.min(1.3, qa[j]*f*0.93 + c[i*3+j]*own*0.07); }
   g.setAttribute('color', new T.BufferAttribute(c, 3)); return (MOBK_DGEO[key] = g);
 }
+/* (RS-979) a flippered swimmer's kit (tools/mob3d/fliprig.py, rig.flip: the plesiosaurus): one hide on the old sea serpent's own
+   joints - the body, a neck of as many links as the old one's (so the old sway, wind-up and strike turn it link for link), the head
+   and a cut jaw, the tail's links, and four flippers of two bones each. A flipper hangs under a group that takes the old flipper's
+   own turn (hip > flip, as DRK's plesio: the old rowing drives it), laid part-way (FLK_KIT.align, o.kitFlip) from where the mesh
+   holds it toward the old paddle's line and sized toward its reach; its outer bone trails the stroke a little (flex, lag). The neck
+   is bound as modelled and bent after: the picture's swimmer holds its trunk tilted up and its head level, so with the trunk laid
+   level the head would look at the floor (FLK_KIT.neck, head: the rest bends that lift it again) */
+const FLK_KIT = { len:1, jawK:0.6, neck:[0, 0, 0, -0.02, -0.06, -0.1, -0.13, -0.14, -0.12, -0.08], head:-0.04, align:0.6, size:[0.85, 1.2], flex:0.9, lag:0.9, rough:0.5, nrm:0.1, old:[0.74, 0, 0.16],
+  dead:{ roll:1.25, neck:[0.16, 0.14, 0.1, 0.06, 0.02, 0, -0.04, -0.06, -0.06, -0.04], neckY:[0.2, 0.16, 0.1, 0.04, 0, -0.06, -0.1, -0.12, -0.1, -0.06], head:0.1, headY:-0.2, tailY:0.06, tail:0.02, fold:[1.15, 0.12], foldUp:[1.25, -1.2], jaw:0.1, curl:0.5, dropN:5, nr:[0.1, 0.07, 0.05] } };
+function m3dFlipKit(o, R){
+  const n = o.mobk, S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S || !Array.isArray(R.neckJ) || !Array.isArray(R.tail) || !Array.isArray(R.fl) || R.fl.length!==4) return null;
+  const T = THREE, o2 = Object.assign({}, o); delete o2.mobk; delete o2.mobTint; delete o2.mobSkin;
+  const old = m3dDragon(o2), om = M3D.meta.get(old); if (!om || !om.anim || !om.rig || !om.rig.legs || om.rig.legs.length!==4) return null;
+  const geo = mobkDragonGeo(n, {}); if (!geo) return null;
+  const ob = new T.Box3(); old.updateMatrixWorld(true); old.traverse(q=>{ if (q.isMesh && !q.isSprite) ob.expandByObject(q, true); });
+  const oLen = ob.max.z - ob.min.z, k = (o.kitLen || FLK_KIT.len)*oLen/Math.max(0.05, R.L), F = Object.assign({}, FLK_KIT, o.kitFlip || {});
+  const V3_ = a=>new T.Vector3(a[0]*k, a[1]*k, a[2]*k), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]], E0 = ()=>({ x:0, y:0, z:0 });
+  const mats = {}, root = new T.Group(), rig = { legs:[], mobkBeast:n, mobkFlip:1, kitK:k, drkKit:'flip', tilt:0 };
+  const body = new T.Group(); body.position.copy(V3_(R.mid)); root.add(body); rig.body = body;
+  const NJ = R.neckJ, nn = NJ.length - 1, J = []; let par = body, prev = R.mid;
+  for (let i=0;i<nn;i++){ const g = new T.Group(); g.position.copy(V3_(sub(NJ[i], prev))); par.add(g); J.push(g); par = g; prev = NJ[i]; }
+  const head = new T.Group(); head.position.copy(V3_(sub(NJ[nn], prev))); par.add(head); rig.head = head; rig.neck = J[0]; rig.neckJ = J;
+  const jaw = new T.Group(); jaw.position.copy(V3_(sub(R.jaw[0], NJ[nn]))); head.add(jaw); rig.jaw = jaw;
+  const nR = o.neckRest || F.neck, restE = J.map((_, i)=>({ x:nR[i] || 0, y:0, z:0 })), hR = o.headRest != null ? o.headRest : F.head;
+  const mouth = V3_(sub(R.nose, NJ[nn]));
+  rig.necks = [{ J, rest:restE.map(e=>e.x), restE, head, hRest:hR, hRest0:{ x:hR, y:0, z:0 }, jaw, jRest:0, ph:0, mouth }];
+  rig.tailJ = []; { let tp = body, pv = R.mid; for (const p of R.tail.slice(0, -1)){ const j = new T.Group(); j.position.copy(V3_(sub(p, pv))); tp.add(j); rig.tailJ.push({ j, x0:0, r0:E0() }); tp = j; pv = p; } }
+  rig.tail = rig.tailJ[0].j;
+  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([fx, fz], i)=>{ const P = R.fl[i], hip = new T.Group(), flip = new T.Group(), al = new T.Group(), tipG = new T.Group();
+    hip.position.copy(V3_(sub(P.r, R.mid))); body.add(hip); hip.add(flip); flip.add(al); tipG.position.copy(V3_(sub(P.m, P.r))); al.add(tipG);
+    rig.legs.push({ hip, fx, fz, flip, al, tipG, r0:E0(), kf:P }); });
+  root.updateMatrixWorld(true); rig.y0 = body.position.y;
+  const hostOf = nm=>{ if (nm==='body') return body; if (nm==='head') return head; if (nm==='jaw') return jaw;
+    let m = /^neck(\d+)$/.exec(nm); if (m) return J[+m[1]] || head; m = /^tail(\d+)$/.exec(nm); if (m) return (rig.tailJ[+m[1]] || rig.tailJ[rig.tailJ.length - 1]).j;
+    m = /^f(\d)([ab])$/.exec(nm); if (m){ const L = rig.legs[+m[1]]; return L ? (m[2]==='a' ? L.al : L.tipG) : body; } return body; };
+  const bones = S.bones.map(nm=>{ const b = new T.Bone(); hostOf(nm).add(b); return b; }); root.updateMatrixWorld(true);
+  const mt = m3dMat(mats, '#ffffff', 'scales', true); mt.side = T.DoubleSide; mt.roughness = F.rough; if (mt.normalScale) mt.normalScale.set(F.nrm, F.nrm); mt.userData.dkBack = 1; m3dRimify(mt);   /* (a wet hide, smooth: the scales' relief faint; its inside, where the jaw opens, dark) */
+  const msh = new T.SkinnedMesh(geo, mt); msh.scale.setScalar(k); msh.castShadow = msh.receiveShadow = true; msh.userData.part = 'mobk'; root.add(msh); root.updateMatrixWorld(true);
+  msh.bind(new T.Skeleton(bones)); rig.skf = msh;
+  /* after the bind: the neck's rest bends, and each flipper laid toward the old paddle's line under the old flipper's own turn */
+  J.forEach((g, i)=>g.rotation.x = restE[i].x); head.rotation.x = hR;
+  const basis = (d, nq)=>{ const c = new T.Vector3().crossVectors(d, nq).normalize(), n2 = new T.Vector3().crossVectors(c, d).normalize(); return new T.Matrix4().makeBasis(d, n2, c); }, I = new T.Quaternion();
+  rig.legs.forEach((L, i)=>{ const P = L.kf, oL = om.rig.legs.find(q=>q.fx===L.fx && q.fz===L.fz) || om.rig.legs[i], r0 = (oL && oL.r0 && typeof oL.r0.x==='number') ? oL.r0 : E0(); L.r0 = { x:r0.x, y:r0.y, z:r0.z };
+    const qOld = new T.Quaternion().setFromEuler(new T.Euler(r0.x, r0.y, r0.z)), dT = new T.Vector3(L.fx*F.old[0], F.old[1], F.old[2]).normalize().applyQuaternion(qOld), nT = new T.Vector3(0, 1, 0).applyQuaternion(qOld);
+    const d0 = new T.Vector3(...sub(P.t, P.r)), len = d0.length()*k; d0.normalize(); const n0 = new T.Vector3(...P.n);
+    const A = new T.Quaternion().setFromRotationMatrix(basis(dT, nT).multiply(basis(d0, n0).transpose())), Aq = I.clone().slerp(A, F.align);
+    L.al.quaternion.copy(qOld.clone().invert().multiply(Aq)); L.flip.rotation.set(r0.x, r0.y, r0.z);
+    const want = new T.Vector3(...F.old).length()*DRK.K, sz = Math.max(F.size[0], Math.min(F.size[1], want/Math.max(1e-4, len))); L.al.scale.setScalar(1 + (sz - 1)*F.align);
+    L.cx = new T.Vector3(0, 0, 1).applyQuaternion(Aq.clone().invert()); });
+  const a0 = om.anim, anim = (r, t, mv, wind, strike, hurt, e)=>{ a0(r, t, mv, wind, strike, hurt, e);
+    if (r.jaw) r.jaw.rotation.x *= F.jawK;   /* (the share of the old gape: the mesh's mouth is modelled a little open already) */
+    for (const L of r.legs){ const sc = Math.sin(t*(mv > 0.2 ? 5 : 1.4) + (L.fz > 0 ? 0 : 1.5) - F.lag); L.tipG.quaternion.setFromAxisAngle(L.cx, L.fx*F.flex*((sc > 0 ? sc : sc*(0.4 + 0.6*mv))*(0.07 + 0.3*mv) + wind*0.12)); } };   /* (the outer bone trails the stroke) */
+  anim(rig, 0, 0, 0, 0, 0, null);
+  M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height and foot: scaled and hit as before) */
+  return root;
+}
+/* (RS-979) a flipper kit lying dead: it falls as a tumbling body, and its own pose is eased in over it - rolled onto a flank (which
+   one by mobkSeed), the neck let down along the floor in a slack curve to that side, the head on its cheek, the flippers swept back
+   along the body, the jaw a little open - turned only about the upright and set on the floor by its skin */
+function mobkFlipDead(e){
+  const r = e.rig, Rd = e.rd, T = THREE, S = mobkFlipDead, v = S.v || (S.v = new T.Vector3()); if (!Rd || !r.body) return;
+  const k0 = Math.min(1, (Rd.t || 0)/0.7), k = k0*k0*(3 - 2*k0), D = FLK_KIT.dead, E = (x, y, z)=>new T.Quaternion().setFromEuler(new T.Euler(x, y, z));
+  if (!Rd.fq){ const sd = mobkSeed(e), side = Rd.fSide = (sd & 1) ? 1 : -1, cu = 1 + D.curl*(((sd >> 1) % 5)/4 - 0.5), N = r.necks[0];   /* (the flank it lies on: +1 its x > 0 side down; how far the neck curls, by the seed) */
+    Rd.fq = { body:E(0, 0, 0), neck:N.J.map((o, i)=>E(N.restE[i].x + (D.neck[i] || 0), side*(D.neckY[i] || 0)*cu, 0)), head:E(N.hRest0.x + D.head, side*D.headY, 0),
+      tail:r.tailJ.map((x, i)=>E(D.tail, side*D.tailY, 0)), legs:r.legs.map(L=>{ const H = L.fx===side ? D.fold : D.foldUp; return E(L.r0.x, L.r0.y + L.fx*H[0], L.r0.z + L.fx*H[1]); }) }; }
+  if (!Rd.fq.set){ Rd.fq.set = 1;   /* (once: the neck let down onto the floor. In the pose it will end in, each neck link from the trunk outward keeps the way it runs over the floor and is turned to bring the next joint down a smooth slope - on the floor by the neck's thickness after D.dropN links - and the head until its muzzle rests) */
+    const Qf = Rd.fq, N = r.necks[0], m = r.skf, keep = [e.root, r.body, r.head].concat(N.J, r.tailJ.map(x=>x.j), r.legs.map(L=>L.flip), r.legs.map(L=>L.tipG)).map(o=>[o, o.quaternion.clone()]), py = e.root.position.y;
+    { const q = e.root.quaternion, f = new T.Vector3(0, 0, 1).applyQuaternion(q); Rd.fYaw = Math.atan2(f.x, f.z); q.setFromEuler(new T.Euler(0, Rd.fYaw, -Rd.fSide*D.roll, 'YXZ')); }
+    r.body.quaternion.copy(Qf.body); N.J.forEach((o, i)=>o.quaternion.copy(Qf.neck[i])); r.head.quaternion.copy(Qf.head); r.tailJ.forEach((x, i)=>x.j.quaternion.copy(Qf.tail[i])); r.legs.forEach((L, i)=>{ L.flip.quaternion.copy(Qf.legs[i]); L.tipG.quaternion.identity(); });
+    if (m && m.skeleton){ e.holder.updateMatrixWorld(true); m.skeleton.update(); const P = m.geometry.attributes.position; let fl = Infinity; for (let i=0;i<P.count;i+=5){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < fl) fl = v.y; }
+      const ch = N.J.slice(1).concat([r.head]), nn = N.J.length, kk = (r.kitK || 1)*e.root.scale.x, qa = new T.Quaternion(), qp = new T.Quaternion(), W = o=>o.getWorldPosition(new T.Vector3());
+      const P0 = N.J.map(W).concat([W(r.head), r.head.localToWorld(N.mouth.clone())]), rad = i=>kk*(i > nn ? D.nr[2] : D.nr[0] + (D.nr[1] - D.nr[0])*i/nn), y0 = P0[0].y, hd = new T.Vector3(0, 0, 1), tg = P0[0].clone();
+      for (let i=0;i<=nn;i++){ const o = i < nn ? N.J[i] : r.head, a = P0[i], b = P0[i + 1], len = a.distanceTo(b), hz = Math.hypot(b.x - a.x, b.z - a.z); if (hz > len*0.2) hd.set((b.x - a.x)/hz, 0, (b.z - a.z)/hz);   /* (the way this link runs over the floor in the eased pose; the last way where it stood up) */
+        const u = Math.min(1, (i + 1)/D.dropN), yT = fl + rad(i + 1) + Math.max(0, y0 - fl - rad(0))*(1 - u*u*(3 - 2*u)), dy = Math.max(-len*0.9, Math.min(len*0.9, yT - tg.y)), h1 = Math.sqrt(len*len - dy*dy), nx = new T.Vector3(tg.x + hd.x*h1, tg.y + dy, tg.z + hd.z*h1);
+        const p = W(o), c = i < nn ? W(ch[i]) : r.head.localToWorld(N.mouth.clone()), d0 = c.sub(p).normalize(), d1 = nx.clone().sub(p).normalize(); qa.setFromUnitVectors(d0, d1); o.parent.getWorldQuaternion(qp); o.quaternion.premultiply(qp.clone().invert().multiply(qa).multiply(qp)); e.holder.updateMatrixWorld(true); tg.copy(nx); }
+      N.J.forEach((o, i)=>Qf.neck[i].copy(o.quaternion)); Qf.head.copy(r.head.quaternion); }
+    for (const [o, q] of keep) o.quaternion.copy(q); e.root.position.y = py; e.holder.updateMatrixWorld(true); }
+  const Q = Rd.fq;
+  { const q = e.root.quaternion, f = (S.f || (S.f = new T.Vector3())).set(0, 0, 1).applyQuaternion(q), yaw = Math.atan2(f.x, f.z), tq = (S.q || (S.q = new T.Quaternion())).setFromEuler((S.eu || (S.eu = new T.Euler())).set(0, Rd.fYaw != null ? Rd.fYaw : (Rd.fYaw = yaw), -Rd.fSide*D.roll, 'YXZ')); q.slerp(tq, k); }
+  r.body.quaternion.slerp(Q.body, k); r.necks[0].J.forEach((o, i)=>o.quaternion.slerp(Q.neck[i], k)); r.head.quaternion.slerp(Q.head, k); r.tailJ.forEach((x, i)=>x.j.quaternion.slerp(Q.tail[i], k));
+  r.legs.forEach((L, i)=>{ L.flip.quaternion.slerp(Q.legs[i], k); L.tipG.quaternion.slerp(S.I || (S.I = new T.Quaternion()), k); });
+  if (r.jaw) r.jaw.rotation.x = D.jaw*k;
+  const m = r.skf; if (!m || !m.skeleton) return; e.holder.updateMatrixWorld(true); m.skeleton.update();
+  const P = m.geometry.attributes.position, st = 11, hy = e.holder.matrixWorld.elements[13], U = m.userData; let low = Infinity; U.lowN = (U.lowN || 0) + 1;
+  if (!U.lowIx || U.lowN % 20===1){ const ys = []; for (let i=0;i<P.count;i+=3){ m.getVertexPosition(i, v); ys.push([v.applyMatrix4(m.matrixWorld).y, i]); } ys.sort((a, b)=>a[0] - b[0]); U.lowIx = ys.slice(0, 48).map(q=>q[1]); }
+  for (let i=0;i<P.count;i+=st){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  for (const i of U.lowIx){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }
+  low -= hy; if (isFinite(low) && Math.abs(low) > 0.001){ e.root.position.y -= low; Rd.lift = (Rd.lift || 0) - low; e.holder.updateMatrixWorld(true); }
+}
 function m3dDragonKit(o){
   const n = o && o.mobk, R = n ? MOBK_RIGS[n] : null; if (!n) return null;
   if (!R){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: the old figure stands in) */
+  if (R.flip) return m3dFlipKit(o, R);   /* (RS-979: a flippered swimmer, see m3dFlipKit) */
   if (!R.dragon) return m3dBeastKit(o, 'dragon');
   if (o.hydra) return m3dHydraKit(o, R);   /* (batch 13: the hydra's body and its five necks, see m3dHydraKit) */
   const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S || !Array.isArray(R.neckJ) || !Array.isArray(R.legs) || R.legs.length!==4) return null;
@@ -55075,6 +55166,7 @@ function m3dDeathKind(e, m){
   if (r.serpent && r.spine && r.tube) return 'serpent';
   if (r.bird && r.wings && r.body) return 'bird';
   if (r.frog && r.legs && r.legs.length===4 && Array.isArray(r.tail) && r.neck && r.head) return 'croc';
+  if (r.mobkFlip && r.body) return 'body';   /* (RS-979: a flipper kit: tumbled, then laid on its flank by mobkFlipDead) */
   if (r.mobkDragon && r.biped && r.body) return 'body';   /* (RS-969: the wyvern kit: tumbled, then laid in the dragon's dead pose by mobkWyvernDead) */
   if (r.legs && r.legs.length >= 4 && r.body && !r.arms && r.legs.every(L=>L && L.hip)) return 'quad';
   /* (RS-413) the rest used to topple stiffly, tilted off the floor: a whirlwind blows itself out like a ghost; a swarm
@@ -55552,6 +55644,7 @@ function m3dRagdollStep(e, dt){
   if (e.rig && e.rig.mobkBird && typeof mobkBirdDead==='function') mobkBirdDead(e);
   if (e.rig && e.rig.mobkFrog && typeof mobkFrogDead==='function') mobkFrogDead(e);
   if (e.rig && e.rig.mobkFish && typeof mobkFishDead==='function') mobkFishDead(e);
+  if (e.rig && e.rig.mobkFlip && typeof mobkFlipDead==='function') mobkFlipDead(e);   /* (RS-979: a flipper kit's own dead pose, on the floor by its skin) */
   if (e.rig && e.rig.mobkMimic && typeof mobkMimicDead==='function') mobkMimicDead(e);   /* (RS-971: a kit mimic's own dead pose, a broken chest on the floor by its skin) */
   if (e.rig && e.rig.mobkDragon && e.rig.biped && typeof mobkWyvernDead==='function') mobkWyvernDead(e);   /* (RS-969: a wyvern kit's own dead pose, on the floor by its skin) */   /* (RS-969: a kit shark's own dead pose, on the floor by its skin) */   /* (RS-968: a kit frog's own dead pose, on the floor by its skin) */   /* (RS-967: a kit bird's own dead pose, on the floor by its skin) */
 }
@@ -58372,7 +58465,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-978';
+const GAME_VERSION = 'rs-979';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

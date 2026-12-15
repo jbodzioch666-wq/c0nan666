@@ -31,18 +31,19 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
         for (let x=3;x<COLS-8 && !best;x++) for (let y=3;y<ROWS-4;y++){ let ok = true; for (let i=-1;i<=4 && ok;i++) for (let j=-1;j<=1;j++) if (G.map[x+i][y+j]!==T_FLOOR){ ok = false; break; } if (ok){ best = [x, y]; break; } } }
       out.room = !!best; if (!best) return out; G.player.x = best[0]; G.player.y = best[1]; try{ computeDungeonVisible(); }catch(e){}
       const d = { nm, alive:true, hp:200, maxHp:200, x:best[0] + 3, y:best[1], sym:'D', col:'#203028', cb:90, ac:18, atkBonus:9, dmg1:2, dmg2:12, xp:500, abilities:[] }; G.mon = [d]; ISO.dist = 7;
-      for (let i=0;i<60;i++){ renderGame(); await wait(30); const e = M3D.inst.get(d); if (e && e.rig && (e.rig.drk || e.rig.mobkDragon) && i > 20) break; }
-      const e = M3D.inst.get(d); out.built = !!(e && e.rig && (e.rig.drk || e.rig.mobkHydra || e.rig.mobkDragon));   /* (batch 15: the dragon turtle's kit, m3dDragonKit) */   /* (batch 13: the hydra's kit, m3dHydraKit, once it has loaded) */ if (!out.built) return out; e.holder.updateMatrixWorld(true); { const bb = new THREE.Box3(); e.root.traverse(o=>{ if (o.isMesh && !o.isInstancedMesh) bb.expandByObject(o, true); }); out.hgt = +(bb.max.y - bb.min.y).toFixed(2); }
-      d.alive = 0; m3dKill(d, { dmg:120, maxHp:200, kind:'melee' }); out.chain = !!e.chain;
+      for (let i=0;i<60;i++){ renderGame(); await wait(30); const e = M3D.inst.get(d); if (e && e.rig && (e.rig.drk || e.rig.mobkDragon || e.rig.mobkFlip) && i > 20) break; }
+      const e = M3D.inst.get(d); out.built = !!(e && e.rig && (e.rig.drk || e.rig.mobkHydra || e.rig.mobkDragon || e.rig.mobkFlip)); out.flip = !!(e && e.rig && e.rig.mobkFlip);   /* (RS-979: the plesiosaurus's kit, m3dFlipKit - it falls as a body and is laid out by mobkFlipDead, t_rs979) */   /* (batch 15: the dragon turtle's kit, m3dDragonKit) */   /* (batch 13: the hydra's kit, m3dHydraKit, once it has loaded) */ if (!out.built) return out; e.holder.updateMatrixWorld(true); { const bb = new THREE.Box3(); e.root.traverse(o=>{ if (o.isMesh && !o.isInstancedMesh) bb.expandByObject(o, true); }); out.hgt = +(bb.max.y - bb.min.y).toFixed(2); }
+      d.alive = 0; m3dKill(d, { dmg:120, maxHp:200, kind:'melee' }); out.chain = !!e.chain; out.dkind = e.dkind;
       let bad = 0; for (let i=0;i<110;i++){ renderGame(); await wait(30); if (e.chain) for (const p of e.chain.p) if (!isFinite(p.x.x + p.x.y + p.x.z)) bad++; } out.bad = bad;
       out.moved = e.chain ? +Math.max(...e.chain.p.map(p=>Math.hypot(p.x.x - e.chain.x0.x, p.x.z - e.chain.x0.z))).toFixed(2) : null;
       e.holder.updateMatrixWorld(true); let lo = Infinity; const vv = new THREE.Vector3(); e.root.traverseVisible(o=>{ if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.position) return; const pa = o.geometry.attributes.position;
         for (let i=0;i<pa.count;i+=3){ vv.fromBufferAttribute(pa, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, vv); vv.applyMatrix4(o.matrixWorld); if (vv.y < lo) lo = vv.y; } }); out.low = +(lo - e.holder.matrixWorld.elements[13]).toFixed(3);
+      if (out.flip){ const hp = e.rig.head.getWorldPosition(new THREE.Vector3()), tp = e.rig.tailJ[e.rig.tailJ.length - 1].j.getWorldPosition(new THREE.Vector3()); out.span = +(hp.distanceTo(tp)/out.hgt).toFixed(2); out.headY = +((hp.y - e.holder.matrixWorld.elements[13])/out.hgt).toFixed(2); }
       const c = e.holder.getWorldPosition(new THREE.Vector3()), cam = new THREE.PerspectiveCamera(40, 1.4, 0.05, 60); cam.position.set(c.x + 2.6, c.y + 2.2, c.z + 2.4); cam.lookAt(c.x, c.y + 0.3, c.z); FPD.r.render(FPD.scene, cam); out.shot = FPD.r.domElement.toDataURL('image/jpeg', 0.8);
       return out; }, nm);
     if (r2.shot) require('fs').writeFileSync(SHOTS + '/rs879-' + nm.replace(/ /g, '') + '.jpg', Buffer.from(r2.shot.split(',')[1], 'base64')); delete r2.shot;
     console.log(nm, JSON.stringify(r2));
-    A(r2.room && r2.built, nm + ' in a dungeon, built new', r2); A(r2.chain, nm + ' dies as a chain of joints', r2); A(r2.bad===0, nm + ': no point flies off to nowhere', r2);
-    A(r2.moved < 3, nm + ' not flung away', r2); A(r2.low > -0.2*r2.hgt, nm + ' lies on the floor, not through it', r2); }
+    A(r2.room && r2.built, nm + ' in a dungeon, built new', r2); A(r2.flip ? r2.dkind==='body' : r2.chain, nm + (r2.flip ? ' on its flipper kit falls as a body (laid out by mobkFlipDead)' : ' dies as a chain of joints'), r2); A(r2.bad===0, nm + ': no point flies off to nowhere', r2);
+    A(r2.moved < 3, nm + ' not flung away', r2); if (r2.flip) A(r2.span > 1.5 && r2.headY < 0.3, nm + ' is laid out at full length, its head down', r2); A(r2.low > -0.2*r2.hgt, nm + ' lies on the floor, not through it', r2); }
   A(!errs.length, 'no errors: ' + errs.join(' | '));
 };

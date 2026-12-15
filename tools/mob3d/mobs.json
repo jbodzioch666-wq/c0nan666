@@ -2547,7 +2547,7 @@
   },
   "u_plesio": {
     "kit": "plesio",
-    "body": "dragon",
+    "body": "flipper",
     "sheet": "sheet_plesio.jpg",
     "note": "RS-978: from the user's own turnaround sheet (ref/sheet_plesio.jpg), one view cut out by sheetcrop.py; desc only documents it (no FLUX picture)",
     "desc": "the user's plesiosaurus: blue-grey skin with a pale cream belly, a long neck, a small toothed head, four long flippers, a short tail",
@@ -2556,14 +2556,23 @@
     "w": 1536,
     "h": 1024,
     "rig": {
-      "faces": 40000,
-      "chain": true,
-      "cutTail": true,
-      "tailScan": true,
-      "neckStop": 3.2,
-      "mouthCut": true,
-      "legLoops": true
+      "faces": 44000,
+      "denseHead": 8
     },
-    "over": {}
+    "over": {
+      "mouth": [
+        [
+          0.452,
+          0.085
+        ],
+        [
+          0.558,
+          -0.02
+        ]
+      ]
+    },
+    "flip": {
+      "gain": 1.2
+    }
   }
 }
