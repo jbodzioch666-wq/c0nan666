@@ -1,7 +1,7 @@
 // RS-181: your raised dead are real 3D figures in the dungeon (a sculpted skeleton, or the creature's own model) ringed in green,
 // and the Raise box can be dragged anywhere without raising on the drag
 module.exports = async page=>{
-  const r = await page.evaluate(async ()=>{
+  const r = await page.evaluate(async ()=>{ delete MOBK_LIST.uskel;   /* (RS-982: the skeletons wear the uskel kit once it is here; the sculpted skeleton is its stand-in, tested here as that, the kit kept away) */ 
     goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
     let dx=-1, dy=-1; for (let x=0;x<OW_COLS && dx<0;x++) for (let y=0;y<OW_ROWS;y++) if (G.ow.map[x][y]===OW_DUNGEON){ dx=x; dy=y; break; }
     G.gameMode = 0; G.pendingDungeon = { x:dx, y:dy }; enterDungeonConfirm(); setUi('playing');

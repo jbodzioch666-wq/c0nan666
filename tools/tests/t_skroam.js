@@ -2,7 +2,7 @@
 // and fell back to a flat marker) - a skeleton with two kobolds, as reported
 module.exports = async page=>{
   const ev = (f, a)=>page.evaluate(f, a), A = (c, msg)=>{ if (!c) throw new Error('assert: '+msg); };
-  const R = await ev(async ()=>{
+  const R = await ev(async ()=>{ delete MOBK_LIST.uskel;   /* (RS-982: the skeletons wear the uskel kit once it is here; the sculpted skeleton is its stand-in, tested here as that, the kit kept away) */ 
     goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); G.gameMode = 0; G.interior = null;
     const wait = ms=>new Promise(r=>setTimeout(r, ms)), p = G.owPos;
     let spot = null; for (let r=2;r<6 && !spot;r++) for (let a=-r;a<=r && !spot;a++) for (const [x,y] of [[p.x+a,p.y+r],[p.x+r,p.y+a]]) if (encounterEligible(G.ow.map[x][y]) && !owSpotTaken(x, y)) spot = { x, y };

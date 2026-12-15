@@ -1,6 +1,6 @@
 // RS-168: renamed creatures keep their 3D model - the highwayman, a mythic beast (which also stands at its lair on the map as itself)
 module.exports = async page=>{
-  const r = await page.evaluate(async ()=>{
+  const r = await page.evaluate(async ()=>{ delete MOBK_LIST.uskel;   /* (RS-982: the skeletons wear the uskel kit once it is here; the sculpted skeleton is its stand-in, tested here as that, the kit kept away) */ 
     goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); G.gameMode = 0; G.interior = null;
     const out = {};
     wevHighwayFight(40); const h = G.mon.find(m=>/highwayman/.test(m.nm)); out.highway = { nm:h && h.nm, model:!!(h && m3dPortrait(h)) };

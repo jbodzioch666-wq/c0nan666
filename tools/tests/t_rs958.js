@@ -12,7 +12,7 @@ const FAM = { hillgiant:['hill giant', 'moss giant'], firegiant:['fire giant'], 
 const UNARMED = ['yeti', 'zombie'];   /* (the yeti's shoulder fur pulls along with the raised arm: 0.3% of its triangles, hidden in the fur, so it gets 0.004) */
 module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOBK_LIST)));   /* (RS-959: the kits load on demand: all here before the figures are built) */ const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 200)));
   const r = await page.evaluate(([FAM])=>{ const T = THREE, out = { K:{} }; goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
-    const ptOf = k=>{ const u = undeadPortraitFor(k, true); return u ? m3dFromUndead(u) : MONSTER_PORTRAITS[k]; };
+    const ptOf = k=>{ const u = undeadPortraitFor(k, true), p = u ? m3dFromUndead(u) : MONSTER_PORTRAITS[k]; return p && p.o && p.o.mobk==='uzombie' ? p.o.oldFig : p; };   /* (RS-982: the zombies wear the uzombie kit; this zombie kit is its stand-in, tested here as that) */
     const poses = [[1.3, 0, 0, 0], [0.37, 1, 0, 0], [1.2, 1, 0, 0], [1.3, 0, 1, 0], [1.3, 0, 0, 1], [2.0, 1, 0.5, 0.3]];
     for (const kit in FAM){ out.K[kit] = { kit:!!mobKit(kit) && !!MOBK_RIGS[kit] && typeof MOBK_PARTS[kit].skin==='object', grip:(MOBK_RIGS[kit].grip || []).length===3, tail:(MOBK_RIGS[kit].tail || []).length===3 };
       for (const kind of FAM[kit]){ const pt = ptOf(kind), e = m3dInstance({}, pt), res = { kind, pt:!!pt };
@@ -42,7 +42,7 @@ module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOB
     { /* (game sizes: monSizeK by name) */ const hd = k=>{ const e = m3dInstance({ nm:k }, ptOf(k)); m3dPoseHumanoid(e.rig, 1.3, 0, 0, 0, 0, e); e.holder.updateMatrixWorld(true); const hp = new T.Vector3(); e.rig.head.getWorldPosition(hp); return +hp.y.toFixed(3); };
       out.game = {}; for (const k of ['ogre', 'orc', 'hill giant', 'fire giant', 'frost giant', 'stone giant', 'moss giant', 'ice giant', 'yeti', 'yeti alpha']) out.game[k] = hd(k); }
     out.skel = ['skeleton', 'skeleton warrior', 'skeleton archer', 'lich'].map(k=>sk3Wanted({ nm:k })); out.skelKit = !!mobKit('skeleton');
-    { const u = undeadPortraitFor('ghoul', true), w = undeadPortraitFor('wight', true); out.ghoul = !!(u && m3dFromUndead(u).o.mobk); out.wight = !!(w && m3dFromUndead(w).o.mobk); }
+    { const u = undeadPortraitFor('ghoul', true), w = undeadPortraitFor('wight', true); out.ghoul = u && m3dFromUndead(u).o.mobk; out.wight = w && m3dFromUndead(w).o.mobk; }
     return out; }, [FAM]);
   console.log(JSON.stringify(r)); if (errs.length) throw new Error(errs.join(' | '));
   for (const kit in FAM){ const K = r.K[kit]; if (!K.kit) throw new Error(kit + ': no kit'); if (!K.share) throw new Error(kit + ': its portraits share one shape');
@@ -67,5 +67,5 @@ module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOB
   if (!(r.sandWarm > r.stoneWarm + 0.2)) throw new Error('the sand giant is sandy ' + r.sandWarm + ' ' + r.stoneWarm);
   if (!(r.yetiWhite > 0.4)) throw new Error('the yeti is white ' + r.yetiWhite);
   if (r.skel.some(x=>!x) || r.skelKit) throw new Error('the skeletons stay sculpted (SK3), no skeleton kit ' + r.skel + ' ' + r.skelKit);
-  if (r.ghoul || r.wight) throw new Error('the ghoul and the wight keep their own models');
+  if (r.ghoul!=='ughoul' || r.wight!=='uwight') throw new Error('the ghoul and the wight wear their RS-982 kits ' + r.ghoul + ' ' + r.wight);
 };

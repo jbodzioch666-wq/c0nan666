@@ -161,6 +161,14 @@ def load():
     me = mo.data; me.calc_loop_triangles()
     log('faces', n0, '->', len(me.polygons), 'verts', len(me.vertices))
     P = np.array([v.co[:] for v in me.vertices], dtype=np.float64)
+    if RC.get('unlean'):   # (RS-982 unlean: Pixal3D stood the zombie slanted, feet behind and head forward, a straight line seen from the side - the depth sheared by this share of the slope of the slices' middles over 5-85% of the height, so it stands upright)
+        z0_ = P[:, 2].min(); H_ = np.ptp(P[:, 2]); zz_ = []; yy_ = []
+        for f_ in np.linspace(.05, .85, 17):
+            m_ = np.abs(P[:, 2] - (z0_ + f_ * H_)) < .02 * H_
+            if m_.sum() > 10: zz_.append(z0_ + f_ * H_); yy_.append(float(np.median(P[m_, 1])))
+        k_ = float(np.polyfit(zz_, yy_, 1)[0]) * float(RC['unlean']); P[:, 1] -= k_ * (P[:, 2] - z0_)
+        for i_, v_ in enumerate(me.vertices): v_.co.y = P[i_, 1]
+        me.update(); log('unlean: slope', round(k_, 4))
     T = np.array([t.vertices[:] for t in me.loop_triangles], dtype=np.int64)
     ca = me.color_attributes.active_color
     if ca is None:
@@ -736,6 +744,7 @@ def find_joints(P, T):
         zsh = zap + .55 * (min(ztop, zap + .12 * H) - zap)
         up = [(z, L) for z, L in ap if z > zap - .14 * H] or ap[:3]
         J['sh', s] = V((fitline([z for z, _ in up], [L.cx for _, L in up], zsh), np.mean([L.cy for _, L in up[:4]]), zsh))
+        if RC.get('shH'): J['sh', s] = V((cx + s * float(RC.get('shX', .12)) * H, np.mean([L.cy for _, L in up[:4]]), zmin + float(RC['shH']) * H))   # (RS-982 shH, shX: the shoulder set by hand, its height and its distance out as fractions of the height - a robe's wide sleeves join the robe at the hands, and the trace put the shoulders there)
         pts = [J['sh', s]] + [V((L.cx, L.cy, z)) for z, L in ap]
         ac = [0.0]
         for a, b in zip(pts, pts[1:]): ac.append(ac[-1] + (b - a).length)

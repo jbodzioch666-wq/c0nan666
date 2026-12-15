@@ -3,7 +3,7 @@
 // own; skeletons fall apart into a heap of bones; oozes slump into a puddle; ghosts rise and thin away to nothing. Nothing goes
 // through the floor. And the harder the killing blow, the harder the throw
 module.exports = async page=>{
-  const r = await page.evaluate(async ()=>{
+  const r = await page.evaluate(async ()=>{ delete MOBK_LIST.uskel;   /* (RS-982: the skeletons wear the uskel kit once it is here; the sculpted skeleton is its stand-in, tested here as that, the kit kept away) */ 
     goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing'); saveCurrentGame = ()=>{}; G.player.wildWarned = 1;
     const s = questNearbySites(G.owPos.x, G.owPos.y, 1, 60, ['dungeon'])[0]; G.gameMode = 0; G.pendingDungeon = { x:s.x, y:s.y }; enterDungeonConfirm(); setUi('playing');
     const p = G.player; p.hp = p.maxHp = 9999; for (const m of G.mon) m.alive = 0; G.mon = [];

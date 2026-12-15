@@ -1,3 +1,14 @@
+## RS-982 - The Restless Dead
+
+The undead looked old beside the remade living. Four families are rebuilt as realistic models.
+
+- **Skeletons:** thick-boned skeletons in a rusted mail shirt and a ragged loincloth, for all eight kinds (skeleton, risen skeleton, warrior, archer, mage, champion, skeletal warrior, skeletal knight). Each keeps its weapons, its size and its eye-glow colour. The mage no longer wears its purple robe, and a slain skeleton collapses whole instead of falling into bones.
+- **Zombies:** a rotting corpse in a torn linen tunic and rope belt, for the zombie, bog zombie, drowned wretch, zombie brute and the rot king, each in its own tint.
+- **Ghouls and ghasts:** a gaunt grey thing with ribs showing, pointed ears, black claws and yellow lit eyes; ghasts are green.
+- **Wights and revenants:** a crowned barrow-king with a skull face, white hair, mail and a grey cloak, and cold blue eyes; the revenant is red and keeps its axe.
+- **Your own undead match:** the necromancer's raised skeletons and zombies and the skeleton and zombie thralls wear the new models too.
+- **Not yet:** liches, mummies and the ghosts keep their old looks for now.
+
 ## RS-981 - True Likeness
 
 - **Boss cards show the real creature:** the card before a dungeon's master (and the Prince of Hell's) drew an old flat sketch. It now shows the same 3D creature you are about to fight, whole and in its own colours, in a larger frame.

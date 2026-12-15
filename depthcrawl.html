@@ -35019,19 +35019,23 @@ function udPaintLich(c, o){
 }
 
 const UNDEAD_PORTRAITS = {
-  'skeleton':          {paint:udPaintSkeleton, o:{eyes:null}},
-  'skeletal warrior':  {paint:udPaintSkeleton, o:{eyes:'255,180,80', armor:true}},
-  'skeletal knight':   {paint:udPaintSkeleton, o:{eyes:'120,200,255', armor:true, helm:true, shield:true}, h:1.04},
-  'zombie':            {paint:udPaintZombie, o:{}},
-  'bog zombie':        {paint:udPaintZombie, o:{skin:'#6f6a48', skinD:'#34301c', skinL:'#958e62', cloth:'#3d3524', moss:true}},
-  'drowned wretch':    {paint:udPaintZombie, o:{skin:'#7f98a0', skinD:'#34464d', skinL:'#aac0c6', cloth:'#2e3c40', clothD:'#141c1f', weed:true, eyes:'140,230,230'}},
-  'the rot king':      {paint:udPaintZombie, o:{skin:'#6f7a4c', skinD:'#2f3620', skinL:'#9aa36a', cloth:'#4a2a3a', clothD:'#1e0f18', crown:true, eyes:'200,255,120'}, h:1.12},
-  'ghoul':             {paint:udPaintGhoul, o:{}, h:0.84},
-  'ghoul pack leader': {paint:udPaintGhoul, o:{scars:true, eyes:'255,120,60'}, h:0.92},
-  'ghast':             {paint:udPaintGhoul, o:{skin:'#8a9a78', skinD:'#3c4a30', skinL:'#b9c6a2', drool:true}, h:0.84},
-  'ghast marauder':    {paint:udPaintGhoul, o:{skin:'#8a9a78', skinD:'#3c4a30', skinL:'#b9c6a2', drool:true, scars:true, eyes:'255,120,60'}, h:0.92},
-  'wight':             {paint:udPaintWight, o:{}},
-  'revenant':          {paint:udPaintWight, o:{axe:true, helm:true, eyes:'255,80,50', cloak:'#3a1e1c', skin:'#8e7b6c'}},
+  'skeleton':          {paint:udPaintSkeleton, o:{eyes:null, kitSk:'uskel', cls:'plain'}},
+  'skeletal warrior':  {paint:udPaintSkeleton, o:{eyes:'255,180,80', armor:true, kitSk:'uskel', cls:'blade'}},
+  'skeletal knight':   {paint:udPaintSkeleton, o:{eyes:'120,200,255', armor:true, helm:true, shield:true, kitSk:'uskel', cls:'knight'}, h:1.04},
+  'skeleton warrior':  {paint:udPaintSkeleton, o:{eyes:'255,180,80', armor:true, kitSk:'uskel', cls:'warrior'}},   /* (RS-982: the skeleton family's ranks, each its own portrait for the kit's gear) */
+  'skeleton archer':   {paint:udPaintSkeleton, o:{eyes:'154,224,96', kitSk:'uskel', cls:'archer'}},
+  'skeleton mage':     {paint:udPaintSkeleton, o:{eyes:'192,128,255', kitSk:'uskel', cls:'mage'}},
+  'skeleton champion': {paint:udPaintSkeleton, o:{eyes:'255,208,64', armor:true, helm:true, shield:true, kitSk:'uskel', cls:'champion'}, h:1.12},
+  'zombie':            {paint:udPaintZombie, o:{kitSk:'uzombie'}},
+  'bog zombie':        {paint:udPaintZombie, o:{skin:'#6f6a48', skinD:'#34301c', skinL:'#958e62', cloth:'#3d3524', moss:true, kitSk:'uzombie'}},
+  'drowned wretch':    {paint:udPaintZombie, o:{skin:'#7f98a0', skinD:'#34464d', skinL:'#aac0c6', cloth:'#2e3c40', clothD:'#141c1f', weed:true, eyes:'140,230,230', kitSk:'uzombie'}},
+  'the rot king':      {paint:udPaintZombie, o:{skin:'#6f7a4c', skinD:'#2f3620', skinL:'#9aa36a', cloth:'#4a2a3a', clothD:'#1e0f18', crown:true, eyes:'200,255,120', kitSk:'uzombie'}, h:1.12},
+  'ghoul':             {paint:udPaintGhoul, o:{kitSk:'ughoul'}, h:0.84},
+  'ghoul pack leader': {paint:udPaintGhoul, o:{scars:true, eyes:'255,120,60', kitSk:'ughoul'}, h:0.92},
+  'ghast':             {paint:udPaintGhoul, o:{skin:'#8a9a78', skinD:'#3c4a30', skinL:'#b9c6a2', drool:true, kitSk:'ughoul'}, h:0.84},
+  'ghast marauder':    {paint:udPaintGhoul, o:{skin:'#8a9a78', skinD:'#3c4a30', skinL:'#b9c6a2', drool:true, scars:true, eyes:'255,120,60', kitSk:'ughoul'}, h:0.92},
+  'wight':             {paint:udPaintWight, o:{kitSk:'uwight'}},
+  'revenant':          {paint:udPaintWight, o:{axe:true, helm:true, eyes:'255,80,50', cloak:'#3a1e1c', skin:'#8e7b6c', kitSk:'uwight'}},
   'wraith':            {paint:udPaintSpirit, o:{}, lift:0.12, spirit:true},
   'barrow wraith':     {paint:udPaintSpirit, o:{crown:true, body:'40,50,48', edge:'140,170,150', eyes:'170,255,190'}, lift:0.12, spirit:true},
   'dread wraith':      {paint:udPaintSpirit, o:{sword:true, body:'22,18,28', edge:'150,60,80', eyes:'255,60,70', aura:0.2}, lift:0.12, h:1.12, spirit:true},
@@ -35054,7 +35058,7 @@ const UNDEAD_PORTRAITS = {
   'risen lich-lord':   {paint:udPaintLich, o:{crown:true, spikes:true, aura:0.22, noHood:true}, h:1.12},
 };
 Object.assign(UNDEAD_PORTRAITS, { 'ghost':UNDEAD_PORTRAITS['specter'], 'vampyre':UNDEAD_PORTRAITS['vampire spawn'], 'dharok':UNDEAD_PORTRAITS['death knight'], 'guthan':UNDEAD_PORTRAITS['death knight'],
-  'verac':UNDEAD_PORTRAITS['death knight'], 'torag':UNDEAD_PORTRAITS['death knight'], 'karil':UNDEAD_PORTRAITS['revenant'], 'ahrim':UNDEAD_PORTRAITS['lich acolyte'] });
+  'verac':UNDEAD_PORTRAITS['death knight'], 'torag':UNDEAD_PORTRAITS['death knight'], 'karil':Object.assign({}, UNDEAD_PORTRAITS['revenant'], {noKit:true}), 'ahrim':Object.assign({}, UNDEAD_PORTRAITS['lich acolyte'], {noKit:true}) });   /* (RS-982: Karil and Ahrim keep their old figures, noKit) */
 const UNDEAD_PORTRAIT_KEYS = Object.keys(UNDEAD_PORTRAITS).sort((a,b)=>b.length-a.length);
 // matches a live monster's (possibly decorated) name - "Champion ghoul",
 // "Gravemaw the wight", "zombie overlord" - back to its base undead kind
@@ -37706,7 +37710,8 @@ const SK3_PARTS = (()=>{
 // fades into the dark like everything else. Without three.js the painted
 // skeleton is used instead.
 const SK3 = { ok:null, building:false, inst:new WeakMap() };   /* (RS-400: the template rig and its parts; the studio renderer that drew it to a canvas for the old first-person view is gone) */
-function sk3Wanted(m){ return !!(m && m.nm && /skelet|lich/.test(m.nm.toLowerCase()) && !/dragon|giant|horse|hound|wolf/.test(m.nm.toLowerCase())); }   /* (RS-749: the liches - the necromancers of the towers - are the sculpted skeleton too, robed by sk3LichKit) */
+function sk3Wanted(m){ return !!(m && m.nm && /skelet|lich/.test(m.nm.toLowerCase()) && !/dragon|giant|horse|hound|wolf/.test(m.nm.toLowerCase())) && !udKitOn(m); }   /* (RS-982: a skeleton or lich whose portrait has an image-to-3D kit (o.kitSk) wears it once the kit is here; until then the sculpted figure stands in) */
+function udKitOn(m){ if (!m || !m.undead) return false; const pt = undeadPortraitFor(m.nm, true) || (m.baseNm && m.baseNm!==m.nm ? undeadPortraitFor(m.baseNm, true) : null), k = pt && !pt.noKit && pt.o && pt.o.kitSk; if (!k) return false; if (MOBK_RIGS[k]) return true; if (MOBK_LIST[k]!==undefined) mobkLoad(k); return false; }   /* (RS-749: the liches - the necromancers of the towers - are the sculpted skeleton too, robed by sk3LichKit) */
 // (RS-200) every kind of skeleton dresses for its trade on the one sculpted rig: archers carry a bow and a quiver, mages a hood,
 // a ragged robe and a staff with a glowing orb, warriors a rusted helm and pauldrons, champions a horned helm, a breastplate and
 // a cape and stand taller. A plain skeleton keeps its sword and round shield.
@@ -46772,6 +46777,7 @@ function m3dPortrait(m){
   const pt = monsterPortraitFor(m.nm, m.undead) || (m.baseNm && m.baseNm!==m.nm ? monsterPortraitFor(m.baseNm, m.undead) : null);
   if (!pt) return null;
   if (m3dBuilders().has(pt.paint)) return pt;
+  if (pt.paint===udPaintSkeleton && pt.o && pt.o.kitSk && !udKitOn(m)) return null;   /* (RS-982: a skeleton has no portrait until its kit is here - the sculpted skeleton stands in, as before) */
   return m3dFromUndead(pt);                         // (skeletons have their own sculpted model; anything unknown stays painted)
 }
 function m3dCol(hex){ return new THREE.Color(hex).convertSRGBToLinear(); }
@@ -49351,8 +49357,12 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   toad:'f0b90b6e',
   treant:'5265f305',
   troll:'a8da566e',
+  ughoul:'dbe0ac96',
   umberhulk:'b2c69540',
   ushabti:'87134d89',
+  uskel:'3ad45fb9',
+  uwight:'4f46e61b',
+  uzombie:'04bf77a6',
   vampyre:'c9dcca82',
   vinehorror:'aa5d5b0d',
   vrock:'58889529',
@@ -50751,6 +50761,7 @@ function mobkLitEyes(m, bones, o, mats, RIG){ const T = THREE, E = o.kitLitEye, 
   const key = JSON.stringify(E); R._litEye = R._litEye || {}; let out = R._litEye[key];
   const g = m.geometry, P = g.attributes.position, C = g.attributes.color, N = g.attributes.normal, J = g.attributes.skinIndex, W = g.attributes.skinWeight; if (!P || !C || !N || !J) return;
   if (!g.boundingBox) g.computeBoundingBox(); const H = g.boundingBox.max.y - g.boundingBox.min.y;
+  if (out===undefined && E.at){ out = R._litEye[key] = E.at.map(p=>({ p, r:(E.rMax || 0.006)*H, n:[0, 0, 1], b:(E.bones || [2])[0], k:0 })); }   /* (RS-982: E.at - the eyes' places in the kit's own frame, given: a skeleton's sockets are dark, with no lit paint to find once its bone is tinted) */
   if (out===undefined){ const B = E.bones || [2], h0 = (E.hue || [80, 160])[0], h1 = (E.hue || [80, 160])[1], L = [], all = []; let mx = 0;
     const sr = v=>Math.pow(Math.max(0, Math.min(1, v/1.12)), 1/2.2);
     for (let i=0;i<P.count;i++){ if (!B.includes(J.getX(i)) || W.getX(i) < 0.4) continue; all.push(i); mx += P.getX(i);
@@ -54429,6 +54440,28 @@ function m3dSwarm(o){
 }
 // the undead painters are two-legged figures: read them as humanoid options
 const M3D_UD = new WeakMap();
+/* (RS-982) a skeleton's kit portrait by its rank: bare bones in a rusted mail shirt (tools/mob3d x_skel), its eyes lit in its rank's colour (kitLitEye on the
+   picture's ember-lit sockets); the plain and risen skeleton and the warriors a sword and round shield, the skeletal warrior the sword alone, the archer a bow, the
+   mage a staff and a violet glow, the champion a sword and shield, bigger; hCap lets it stand as tall as the sculpted skeleton did (0.95 high, over a man's 0.74) */
+const USK_S = 1.48, USK_CAP = 1.3;
+/* (RS-982) the other undead kits (tools/mob3d x_zombie, x_ghoul, x_wight): a rotting peasant in a linen tunic, a grey clawed ghoul with lit yellow eyes, a crowned
+   wight in mail and a grey cloak; each rank's colour by mobTint (mobTintAt: the hue brought to the kit's own mean brightness),
+   weapons, auras and eyes as the old figures had them; udS sizes each so its head stands where the old figure's did */
+const UZM_S = 1.04, UZM_L = 0.12, UGH_S = 0.9, UGH_L = 0.18, UWI_S = 0.92, UWI_L = 0.13;
+function udHex(c){ return '#' + String(c).split(',').map(v=>(+v|0).toString(16).padStart(2, '0')).join(''); }
+function udKitHum(o, p, old){
+  if (p===udPaintZombie) return MKIT('uzombie', { head:'human', skin:old.skin, openHand:1, udS:UZM_S, mobTint:o.skin ? mobTintAt(o.skin, UZM_L) : null });
+  if (p===udPaintGhoul){ const x = udHex(o.eyes || '255,200,90'); return MKIT('ughoul', { head:'human', skin:old.skin, udS:UGH_S, mobTint:o.skin ? mobTintAt(o.skinD || o.skin, UGH_L) : null,
+    kitLitEye:{ hue:[20, 70], s:0.35, v:0.4, front:0.6, xw:0.07, y0:0.84, rMax:0.008, iris:x, iris2:x, glow:0.8, halo:0.3, haloCol:x } }); }
+  if (p===udPaintWight){ const x = udHex(o.eyes || '140,200,255'); return MKIT('uwight', { head:'human', skin:old.skin, weapon:old.weapon, udS:UWI_S, mobTint:o.cloak ? mobTintAt(o.cloak, UWI_L) : null,
+    kitLitEye:{ at:[[-0.032, 0.99, 0.057], [0.031, 0.99, 0.059]], rMax:0.0065, bulge:0.5, iris:x, iris2:x, glow:0.8, halo:0.3, haloCol:x } }); }
+  return old; }
+function udSkelKit(o){ const c = o.cls || 'plain', eye = o.eyes || '255,90,60', hx = '#' + eye.split(',').map(v=>(+v|0).toString(16).padStart(2, '0')).join('');
+  const h = MKIT('uskel', { head:'human', skin:'#cfc3a4', claws:false, hCap:USK_CAP, mobTint:'#8f8468', kitLitEye:{ at:[[-0.016, 0.871, 0.1], [0.024, 0.871, 0.1]], rMax:0.0065, bulge:0.5, iris:hx, iris2:hx, glow:0.7, halo:0.25, haloCol:hx } });
+  if (c==='archer') h.weapon = 'bow'; else if (c==='mage'){ h.weapon = 'staff'; h.aura = eye; h.auraA = 0.16; } else h.weapon = 'sword';
+  if (c==='plain' || c==='warrior' || c==='knight' || c==='champion') h.shield = { col:c==='champion' ? '#2e2a26' : '#3a2a18', rim:c==='champion' ? '#b8913a' : '#6a6a6a' };
+  if (c==='champion'){ h.mobTint = '#74684f'; h.aura = eye; h.auraA = 0.12; }   /* (the champion's bones older and darker) */
+  return h; }
 function m3dFromUndead(pt){
   if (M3D_UD.has(pt)) return M3D_UD.get(pt);
   const o = pt.o||{}, p = pt.paint; let h = null;
@@ -54440,7 +54473,10 @@ function m3dFromUndead(pt){
   else if (p===udPaintDeathKnight) h = { mobk:'deathknight', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'human', skin:'#5a5a60', weapon:'greatsword', aura:'200,40,20', auraA:0.2 };   /* (batch 14: the death knight - the Barrows brothers and the necromancer's knight too - wears the image-to-3D death knight in its black plate, horned helm and cape, see mobKit; it keeps its greatsword and aura) */
   else if (p===udPaintVampire) h = { mobk:'vampyre', outfit:'none', leafDress:1, legWear:'skin', openHand:1, head:'human', skin:'#d8d0d8' };   /* (batch 13: the vampire spawn and the vampyre wear the image-to-3D vampyre, see mobKit) */
   else if (p===udPaintLich) h = { head:o.noHood ? 'skull' : 'hood', cloth:o.robe||'#3a2a4a', outfit:'robe', crown:o.crown, weapon:'staff', eyes:o.eyes||'150,230,255', aura:o.aura ? (o.auraCol||'140,220,255') : null, auraA:o.aura||0.2, skin:'#d8ccb0' };
-  const r = h ? { paint:mpHumanoid, o:h, h:(pt.h||1)*(h.mobk==='zombie' ? ZOM_S : h.mobk==='mummy' ? MUM_S : h.mobk==='vampyre' ? VAM_S : h.mobk==='deathknight' ? DKN_S : 1), lift:pt.lift||0 } : null;
+  else if (p===udPaintSkeleton && o.kitSk) h = udSkelKit(o);   /* (RS-982: the skeletons wear the image-to-3D skeleton, see udSkelKit) */
+  if (h && o.kitSk && o.kitSk!=='uskel' && !pt.noKit){ const old = { paint:mpHumanoid, o:h, h:(pt.h||1)*(h.mobk==='zombie' ? ZOM_S : 1), lift:pt.lift||0 }; h = udKitHum(o, p, h); h.oldFig = old; }   /* (RS-982: the zombies, ghouls and wights wear their image-to-3D kits, see udKitHum; the old figure stands in until the kit has come) */
+  const r = h ? { paint:mpHumanoid, o:h, h:(pt.h||1)*(h.udS || (h.mobk==='zombie' ? ZOM_S : h.mobk==='mummy' ? MUM_S : h.mobk==='vampyre' ? VAM_S : h.mobk==='deathknight' ? DKN_S : h.mobk==='uskel' ? USK_S : 1)), lift:pt.lift||0 } : null;
+  if (r && h.hCap) r.hCap = h.hCap;
   M3D_UD.set(pt, r);
   return r;
 }
@@ -54536,7 +54572,7 @@ function m3dInstance(m, pt){
   if (rig && rig.ups) for (const p of rig.ups) M3D_UPS.add(p);   /* (RS-201: its bow or staff stays upright from the first frame) */
   // tiny rats to towering giants and dragons: the big ones stand well over a tile and spill across their neighbours
   const spt = pt.o && pt.o.oldFig && pt.o.mobk && !MOBK_RIGS[pt.o.mobk] ? pt.o.oldFig : pt;   /* (RS-978: an old figure standing in for its kit keeps its own size) */
-  const szK = monSizeK(m), ph = spt.paint===mpHumanoid && (spt.h||1) < 0.82 ? 0.82 - (0.82 - spt.h)*0.4 : (spt.h||1), H = Math.min(szK >= 2.5 ? 4.2 : szK > 1 ? 2.4 : 0.98, 0.74*ph*(G.gameMode===1 && G.isBossFloor && G.mon && G.mon.indexOf(m)===G.bossIdx ? 1.2 : 1)*szK);
+  const szK = monSizeK(m), ph = spt.paint===mpHumanoid && (spt.h||1) < 0.82 ? 0.82 - (0.82 - spt.h)*0.4 : (spt.h||1), H = Math.min(szK >= 2.5 ? 4.2 : szK > 1 ? 2.4 : (spt.hCap || 0.98), 0.74*ph*(G.gameMode===1 && G.isBossFloor && G.mon && G.mon.indexOf(m)===G.bossIdx ? 1.2 : 1)*szK);
   let s = H / meta.height;
   /* (RS-361) a serpent is long and low: sized to a tall creature's height, a giant snake's coil came out stretched right
      across the room. Its footprint is capped instead - about a tile for a snake, two for a giant one, three for a mythic */
@@ -58755,7 +58791,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-981';
+const GAME_VERSION = 'rs-982';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

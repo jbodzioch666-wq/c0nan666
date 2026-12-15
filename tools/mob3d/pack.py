@@ -1411,6 +1411,7 @@ function mobkLitEyes(m, bones, o, mats, RIG){ const T = THREE, E = o.kitLitEye, 
   const key = JSON.stringify(E); R._litEye = R._litEye || {}; let out = R._litEye[key];
   const g = m.geometry, P = g.attributes.position, C = g.attributes.color, N = g.attributes.normal, J = g.attributes.skinIndex, W = g.attributes.skinWeight; if (!P || !C || !N || !J) return;
   if (!g.boundingBox) g.computeBoundingBox(); const H = g.boundingBox.max.y - g.boundingBox.min.y;
+  if (out===undefined && E.at){ out = R._litEye[key] = E.at.map(p=>({ p, r:(E.rMax || 0.006)*H, n:[0, 0, 1], b:(E.bones || [2])[0], k:0 })); }   /* (RS-982: E.at - the eyes' places in the kit's own frame, given: a skeleton's sockets are dark, with no lit paint to find once its bone is tinted) */
   if (out===undefined){ const B = E.bones || [2], h0 = (E.hue || [80, 160])[0], h1 = (E.hue || [80, 160])[1], L = [], all = []; let mx = 0;
     const sr = v=>Math.pow(Math.max(0, Math.min(1, v/1.12)), 1/2.2);
     for (let i=0;i<P.count;i++){ if (!B.includes(J.getX(i)) || W.getX(i) < 0.4) continue; all.push(i); mx += P.getX(i);

@@ -2679,5 +2679,162 @@
       "rigidBand": 0.04
     },
     "over": {}
+  },
+  "x_skel": {
+    "kit": "uskel",
+    "note": "RS-982: the undead remake",
+    "desc": "photorealistic, real aged bone and rusted iron materials, an undead skeleton warrior, a human skeleton with very thick heavy sturdy bones, every limb bone thick and solid like a strong man's wrist, a broad deep ribcage with thick ribs, old yellowed ivory bone stained brown with dirt, a human skull with deep dark empty eye sockets and two tiny orange embers inside them, teeth clenched, a short torn rusted iron chain mail shirt hanging over the ribcage and shoulders, a wide cracked leather belt and a torn rotten dark brown cloth loincloth, rusted iron bracers on the forearms, bony hands with thick finger bones, bony bare feet",
+    "h": 1536,
+    "w": 1024,
+    "img": "x_skel_387337082117.png",
+    "glb": "x_skel_387337082117.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "project": false
+    },
+    "over": {},
+    "seed": 387337082117
+  },
+  "x_zombie": {
+    "kit": "uzombie",
+    "note": "RS-982: the undead remake",
+    "desc": "photorealistic, real skin texture with pores and blemishes, real linen and wool, a rotting medieval peasant zombie, a gaunt walking corpse with mottled grey-green rotting skin and dark bruised patches, sunken dull milky white eyes, thin grey lips pressed shut, lank strands of dark hair on a balding scalp, wearing a torn filthy undyed linen tunic in rags to mid thigh tied with a rope belt, torn dark brown wool hose ripped at the knees, bare rotting grey feet, thin bony arms with long dirty fingers",
+    "h": 1536,
+    "w": 1024,
+    "img": "x_zombie_25196160444.png",
+    "glb": "x_zombie_25196160444.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "unlean": 1.0
+    },
+    "over": {},
+    "seed": 25196160444
+  },
+  "x_ghoul": {
+    "kit": "ughoul",
+    "note": "RS-982: the undead remake",
+    "desc": "photorealistic, real wet skin texture with veins, a ghoul, a gaunt emaciated corpse-eater, hairless grey-white clammy skin stretched tight over visible ribs, a bald narrow skull, sunken glowing yellow eyes, a lipless mouth shut over sharp yellow teeth, pointed ears, long sinewy thin arms with long hooked black claws on every finger, a ragged filthy dark brown loincloth, thin bony legs, bare long clawed feet",
+    "h": 1536,
+    "w": 1024,
+    "img": "x_ghoul_663040495347.png",
+    "glb": "x_ghoul_663040495347.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0
+    },
+    "over": {},
+    "seed": 663040495347
+  },
+  "x_lich": {
+    "kit": "ulich",
+    "note": "RS-982: the undead remake - tried, not wired (the robe's wide sleeves tear from the hands on the people's rig)",
+    "desc": "photorealistic, real wool, velvet, bone and iron materials, a lich, an undead sorcerer king, a withered skull-like head with dark brown leathery skin shrunk tight onto the skull, no nose, deep sunken eye sockets with two glowing pale green eyes, a tall spiked black iron crown, a long heavy tattered dark purple-black robe reaching the ground with a frayed torn hem, a ragged black mantle over the shoulders, wide tattered sleeves, thin skeletal bony hands, a gold amulet with a green gem on the chest",
+    "h": 1536,
+    "w": 1024,
+    "img": "x_lich_526197993259.png",
+    "glb": "x_lich_526197993259.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 1.0,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "capeFix": 1,
+      "crotchH": 0.4,
+      "dropLoose": 0,
+      "shH": 0.8,
+      "shX": 0.12,
+      "armFar": 0.045,
+      "armR": 0.04
+    },
+    "over": {},
+    "seed": 526197993259
+  },
+  "x_wight": {
+    "kit": "uwight",
+    "note": "RS-982: the undead remake",
+    "desc": "photorealistic, real metal, leather and skin materials, a barrow wight, the risen corpse of an ancient warrior king, grey withered desiccated skin drawn tight over the skull, sunken eye sockets with two pale glowing blue eyes, long thin lank white hair, a corroded green-bronze crown, a long corroded dark iron chain mail hauberk to the knees, a tattered dark grey cloak hanging from the shoulders behind down to the calves, corroded iron bracers, iron greaves, old dark leather boots, withered grey hands",
+    "h": 1536,
+    "w": 1024,
+    "img": "x_wight_892052367901.png",
+    "glb": "x_wight_892052367901.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0,
+      "capeFix": 1,
+      "project": false,
+      "armFar": 0.06
+    },
+    "over": {},
+    "seed": 892052367901
+  },
+  "x_mummy": {
+    "kit": "umummy",
+    "note": "RS-982: the undead remake",
+    "desc": "photorealistic, real linen, resin and skin materials, an ancient Egyptian mummy, a tall gaunt desiccated corpse wrapped from head to toe in tight layered strips of old yellowed linen bandage stained brown with resin, gaps between the strips showing shrivelled dark brown leathery dried flesh, the head fully wrapped with two dark hollow eye sockets each with a faint glowing blue light deep inside, loose ragged bandage ends hanging from the arms and the waist, a frayed linen kilt, bandaged hands with thin fingers, bandaged feet",
+    "h": 1536,
+    "w": 1024,
+    "img": "x_mummy.png",
+    "glb": "x_mummy.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0
+    },
+    "over": {}
+  },
+  "x_wraith": {
+    "kit": "uwraith",
+    "note": "RS-982: the undead remake",
+    "desc": "photorealistic, real tattered cloth materials, a wraith, a tall gaunt hooded spirit, a deep black hood with only darkness inside and two small glowing pale blue eyes, a long heavy tattered dark grey-black shroud robe hanging to the ground in long torn ragged strips, wide torn sleeves, thin pale grey skeletal hands with long fingers, no feet visible under the robe",
+    "h": 1536,
+    "w": 1024,
+    "img": "x_wraith.png",
+    "glb": "x_wraith.glb",
+    "rig": {
+      "faces": 30000,
+      "armDeg": 6,
+      "hem": 0.6,
+      "smooth": 6,
+      "face": false,
+      "headOwn": 1.0,
+      "backMirror": 1.0,
+      "curl": 0
+    },
+    "over": {}
   }
 }
