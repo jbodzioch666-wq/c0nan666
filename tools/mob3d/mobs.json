@@ -2836,5 +2836,112 @@
       "curl": 0
     },
     "over": {}
+  },
+  "a_scorpion": {
+    "kit": "scorpion",
+    "body": "arachnid",
+    "recipe": "scorpion",
+    "view": "down",
+    "h": 1280,
+    "w": 1024,
+    "desc": "a giant emperor scorpion, a heavy thick armoured body of glossy black and dark brown chitin, a broad head shield, a back of overlapping armour plates",
+    "img": "a_scorp3_down_209317807769.png",
+    "glb": "a_scorp3_down_209317807769.glb",
+    "rig": {
+      "faces": 50000
+    },
+    "arach": {
+      "kind": "scorpion",
+      "tail": true,
+      "claws": true,
+      "mirror": "L",
+      "bendMin": 9,
+      "kneeF": 0.4,
+      "ankleF": 0.72
+    },
+    "over": {}
+  },
+  "a_tarantula": {
+    "kit": "spider",
+    "body": "arachnid",
+    "recipe": "tarantula",
+    "view": "down",
+    "h": 1152,
+    "w": 1152,
+    "desc": "a giant wolf spider, a huge heavy thick-bodied spider, smooth dark brown and black body covered in very short dense velvet fur with a clean smooth outline, no long hairs, no bristles, no spikes, a broad smooth cephalothorax with a pale stripe down the middle and a cluster of small glossy black eyes at the front, two short thick dark fangs, a big round smooth egg-shaped abdomen with a pattern of dark rust chevrons, long thick smooth sturdy legs banded in dark brown and black",
+    "rig": {
+      "faces": 50000
+    },
+    "arach": {
+      "kind": "spider",
+      "mirror": "L",
+      "abd": true,
+      "waistZ": 0.46,
+      "eyes": [
+        [
+          -0.27,
+          0.105,
+          0.95
+        ],
+        [
+          0.27,
+          0.105,
+          0.95
+        ],
+        [
+          -0.1,
+          0.085,
+          0.55
+        ],
+        [
+          0.1,
+          0.085,
+          0.55
+        ],
+        [
+          -0.2,
+          0.17,
+          0.5
+        ],
+        [
+          0.2,
+          0.17,
+          0.5
+        ]
+      ],
+      "coreGrow": 0.0,
+      "axisX": 1.02,
+      "bendMin": 9,
+      "kneeF": 0.28,
+      "ankleF": 0.75,
+      "splitMin": 0.5
+    },
+    "over": {},
+    "img": "a_wolf1_down_607008642313.png",
+    "glb": "a_wolf1_down_607008642313.glb"
+  },
+  "a_crab": {
+    "kit": "crab",
+    "body": "arachnid",
+    "recipe": "crab",
+    "view": "down",
+    "h": 1024,
+    "w": 1280,
+    "desc": "a giant brown crab, a stone crab, a broad heavy wide oval shell of rough dark reddish brown with a scalloped front edge and darker mottling, two small black eyes on short stalks at the front edge of the shell at the top",
+    "rig": {
+      "faces": 50000
+    },
+    "arach": {
+      "kind": "crab",
+      "claws": true,
+      "mirror": "L",
+      "coreGrow": 1.05,
+      "axisX": 1.02,
+      "pitch": -10,
+      "level": false
+    },
+    "over": {},
+    "img": "a_crab2_down_720241732820.png",
+    "glb": "a_crab2_down_720241732820.glb"
   }
 }

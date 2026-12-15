@@ -1,3 +1,12 @@
+## RS-983 - Eight Legs
+
+The spiders, scorpions and the crab were the last balloon-bodied creatures. All are rebuilt as realistic models that walk, strike and die on their old animation.
+
+- **Scorpions:** an armoured black emperor scorpion with heavy pincers that open and a six-part tail arched over its back, for the giant scorpion, the sand-yellow giant desert scorpion and every member of the scorpion swarm.
+- **Spiders:** a heavy hairy wolf spider with lit eyes, for the giant spider, cave spider and spider broodmother; the frost spider is pale blue with ice spikes on its back and blue eyes.
+- **Giant crab:** a real crab with a deep brown shell, two big claws raised and thick jointed legs, in place of the red-and-blue one. It stands much taller than the old flat one.
+- **Deaths:** each still ends on its back with its legs folded.
+
 ## RS-982 - The Restless Dead
 
 The undead looked old beside the remade living. Four families are rebuilt as realistic models.

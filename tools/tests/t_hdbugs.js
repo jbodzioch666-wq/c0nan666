@@ -1,6 +1,8 @@
 // RS-262: the spider and scorpion are built in high detail like the crab - smooth many-sided parts in a glossy shell
 // (the spider keeps its furry abdomen and legs), and each scorpion pincer has two curved, bevelled, toothed finger blades
 module.exports = async page=>{
+  /* (RS-983) these creatures now wear image-to-3D kits (m3dArachKit), and this test looks at the old hand-built figure, which stands in until a kit has loaded: no kit is loaded here (t_rs983 tests the kits) */
+  await page.evaluate(()=>{ for (const k of ['scorpion', 'spider', 'crab']) if (MOBK_RIGS[k]) throw new Error('the ' + k + ' kit is loaded: this test is of the stand-in'); });
   await page.evaluate(()=>{ M3D_SKIN = false; if (M3D.tpl) M3D.tpl.clear(); });   // (the parts as built, not merged into skinned meshes - this test looks at them one by one)
   const r = await page.evaluate(()=>{
     const out = {};

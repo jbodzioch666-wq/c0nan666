@@ -93,7 +93,23 @@ LONGDRAGON = ('{desc}, the whole creature standing on its four short legs in a c
               'the neck forward, the head level in strict profile, the jaws closed, both wings folded tight against the back, the long tail stretched straight out behind clear of the hind legs, {view}, '
               'centred with the whole body, the nose and the tail tip in frame, photorealistic, a real living animal, realistic detailed scales, neutral studio lighting, even soft light, '
               'plain white background, no shadow, no ground, nothing else in the picture')   # (batch 16: the great wyrm)
-RECIPES = {'octobody': OCTOBODY, 'tentacle': TENTACLE, 'longdragon': LONGDRAGON, 'bug': BUG, 'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH, 'worm': WORM, 'mimic': MIMIC, 'turtle': TURTLE, 'plesio': PLESIO}
+# (RS-983) the arachnids, for arachrig.py: seen from straight above, every limb spread flat and apart, so each is a separate piece of the
+# top view. FLUX rarely draws a scorpion's eight legs when asked for eight: asked for six it draws six or eight; count them on the mesh
+ARACH_END = ('{view}, the head pointing to the top of the picture, centred with the whole animal and every leg tip in frame, neutral studio lighting, even soft light, '
+             'plain white background, no shadow, no ground, no sand, nothing else in the picture')
+SCORPION = ('photorealistic macro photograph of a real animal, {desc}, two huge fat pincers on thick arms reaching straight forward well ahead of the head and wide apart, the claws open, '
+            'six thick stout armoured walking legs, three legs on its left side and three legs on its right side, spread flat wide out to the sides evenly like a fan with big gaps between them, '
+            'every leg clearly apart from the others and from the pincers and from the body, no leg crossing or touching another, '
+            'its thick fat segmented tail of five barrel-shaped segments stretched out completely straight behind it lying flat on the ground, not curled, not raised, ending in a round venom bulb '
+            'with a long curved sharp sting pointing back, the straight tail pointing to the bottom of the picture, real glossy chitin, ' + ARACH_END)
+TARANTULA = ('photorealistic macro photograph of a real animal, {desc}, its eight long thick legs spread flat wide out to the sides evenly like the spokes of a wheel with big gaps between them, '
+             'four legs on its left side and four legs on its right side, every leg stretched out nearly straight and clearly apart from the others and from the body, no leg crossing or touching another, '
+             'no leg bent under the body, no feelers, the round abdomen pointing to the bottom of the picture, ' + ARACH_END)   # (Pixal3D still adds limbs: count them on the view sheet; "hairy" comes out as shredded cards, so the entry asks for short velvet fur)
+CRAB = ('photorealistic photograph of a real animal, {desc}, two big heavy fat claws with black tips on short thick arms at the front beside the eyes, held out forward toward the top of the picture and wide apart, the claws open, '
+        'eight short thick stout armoured walking legs with dark pointed tips, four on its left side and four on its right side, spread flat wide out to the sides evenly like a fan with big gaps between them, '
+        'every leg stretched out and clearly apart from the others and from the claws and from the shell, no leg crossing or touching another, no leg folded under the shell, '
+        'the eyes and the claws at the top of the picture, the rear of the shell at the bottom, wet real shell, ' + ARACH_END)   # (without "the eyes and the claws at the top" most pictures come out facing down, or with the claws at the rear)
+RECIPES = {'scorpion': SCORPION, 'tarantula': TARANTULA, 'crab': CRAB, 'octobody': OCTOBODY, 'tentacle': TENTACLE, 'longdragon': LONGDRAGON, 'bug': BUG, 'croc': CROC, 'frog': FROG, 'hydra': HYDRA, 'wyvern': WYVERN, 'octo': OCTO, 'fish': FISH, 'worm': WORM, 'mimic': MIMIC, 'turtle': TURTLE, 'plesio': PLESIO}
 VIEWS = {'q': 'three-quarter view from the front left, the animal turned 45 degrees toward the camera, its head in line with its body and facing the same way as the body, not turned to the camera', 's': 'side view from the left, the animal in profile facing left',
          'top': 'seen from high above at a steep angle looking down on its back, the camera above the middle of the snake', 'hq': 'seen from a high three-quarter angle above and to one side, looking down on its back and one flank',
          'qr': 'three-quarter view from the front right, the animal turned 45 degrees toward the camera',
@@ -147,7 +163,7 @@ def main(a):
         run([sys.executable, os.path.join(HERE, 'pack.py')] + rest); return
     name = rest[0]; M = mobs()[name]
     if step == 'gen':
-        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider', 'octopus', 'fish', 'bug'); view = opt(rest, '--view', M.get('view', 'q'))
+        beast = M.get('body') in ('beast', 'dragon', 'serpent', 'bird', 'spider', 'octopus', 'fish', 'bug', 'arachnid'); view = opt(rest, '--view', M.get('view', 'q'))
         prompt = (RECIPES[M['recipe']] if M.get('recipe') in RECIPES else BIRD if M.get('body') == 'bird' else SPIDER if M.get('body') == 'spider' else SERPENT_LINE if M.get('recipe') == 'line' else SERPENT if M.get('body') == 'serpent' else DRAGON2 if M.get('recipe') == 'dragon2' else DRAGON if M.get('body') == 'dragon' else BEAST).format(desc=M['desc'], view=VIEWS.get(view, view)) if beast else RECIPE.format(desc=M['desc'])
         cmd = [sys.executable, os.path.join(GEN, 'gen.py'), prompt, '--n', opt(rest, '--n', '4'), '--name', 'mob_' + name + ('_' + view if beast else ''), '--h', str(M.get('h', 1024)), '--w', str(M.get('w', 1024))]
         if opt(rest, '--seed'): cmd += ['--seed', opt(rest, '--seed')]
@@ -168,6 +184,8 @@ def main(a):
     elif step == 'rig':
         if M.get('body') == 'flipper':   # (RS-979: a flippered swimmer: fliprig.py runs in plain Python and starts Blender itself, for the read-out only - flipdump.py)
             run([sys.executable, os.path.join(HERE, 'fliprig.py'), name, '--redump', '--plot']); return
+        if M.get('body') == 'arachnid':   # (RS-983: a scorpion, spider or crab: arachrig.py, plain Python as fliprig.py)
+            run([sys.executable, os.path.join(HERE, 'arachrig.py'), name, '--redump', '--plot']); return
         os.makedirs(os.path.join(HERE, 'out'), exist_ok=True); log = os.path.join(HERE, 'out', name + '_log.txt')
         script = 'trig.py' if M.get('body') == 'octopus' else 'irig.py' if M.get('body') == 'bug' else 'mrig.py' if M.get('body') == 'mimic' else 'fishrig.py' if M.get('body') == 'fish' else 'frig.py' if M.get('body') == 'frog' else 'brig.py' if M.get('body') == 'bird' else 'arig.py' if M.get('body') == 'spider' else 'srig.py' if M.get('body') == 'serpent' else 'qrig.py' if M.get('body') in ('beast', 'dragon') else 'rig.py'   # (RS-966: a snake on its spine chain)   # (RS-962: a four-legged beast on the beast rig)
         if os.path.exists(log): os.remove(log)

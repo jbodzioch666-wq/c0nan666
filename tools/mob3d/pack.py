@@ -370,7 +370,7 @@ function mobkBeastDead(e){
 /* (batch 15) a swarm's kit beast (one of the hyena pack) laid down before the swarm's scatter throws it: its rig in the kit's own lying pose
    (mobkBeastRest: legs out along the ground, the head and tail down) and the whole figure rolled onto that side, so the box the scatter
    tumbles lands on its flank and comes to rest lying, not standing */
-function mobkSwarmLie(S2, rnd){ const r = S2.meta && S2.meta.rig, g = S2.sub; if (!r || !r.mobkBeast || !g) return; const side = rnd(-1, 1) < 0 ? -1 : 1, Q = mobkBeastRest(r, side);
+function mobkSwarmLie(S2, rnd){ const r = S2.meta && S2.meta.rig, g = S2.sub; if (r && r.mobkArach && g && typeof mobkArachLie==='function') return mobkArachLie(S2);   /* (RS-983: an arachnid kit lands on its back) */ if (!r || !r.mobkBeast || !g) return; const side = rnd(-1, 1) < 0 ? -1 : 1, Q = mobkBeastRest(r, side);
   r.legs.forEach((L, i)=>{ L.up.quaternion.copy(Q.legs[i].up); L.knee.quaternion.copy(Q.legs[i].knee); L.ank.quaternion.copy(Q.legs[i].ank); });
   if (r.chest) r.chest.quaternion.copy(Q.chest); r.neck.quaternion.copy(Q.neck); r.head.quaternion.copy(Q.head); r.tailJ.forEach((x, i)=>x.j.quaternion.copy(Q.tail[i])); if (r.jaw) r.jaw.rotation.x = 0.15;
   S2.meta.anim = null; S2.meta.beast = false;   /* (the swarm's own anim leaves it lying) */
@@ -380,7 +380,7 @@ function mobkSwarmLie(S2, rnd){ const r = S2.meta && S2.meta.rig, g = S2.sub; if
 function mobkSwarmLow(g2, hold, box){ const T = THREE, v = new T.Vector3(), inv = new T.Matrix4().copy(hold.matrixWorld).invert(); let low = Infinity; g2.updateMatrixWorld(true);
   g2.traverse(o=>{ if (!o.isSkinnedMesh || !o.geometry || o.visible===false) return; const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count/3000));
     for (let i=0;i<P.count;i+=st){ v.fromBufferAttribute(P, i); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (v.y < low) low = v.y; } });
-  if (low < box.min.y) box.min.y = low; }
+  if (low < box.min.y || (g2.userData.arkLie && isFinite(low))) box.min.y = low; }   /* (RS-983: an arachnid kit on its back rests on its posed hide, lower or higher than the bind box: its pincers are bound held high) */
 /* (batch 15) an insect kit: one hide (tools/mob3d/irig.py: the carapace, the head, three bones a leg) on a rig of its own laid where
    the old figure stood (the kalphite's old scorpion stands in until it loads): each leg hung from a hip turned along it (rig.legs' hip,
    its yaw y0), the femur raised (fe), the tibia bent down at the knee (kn) and the foot flattened at the ankle (an), each joint about
@@ -439,6 +439,118 @@ function m3dBugKit(o){
   M3D.meta.set(root, Object.assign({}, om, { rig, anim, kitOld:{ h:om.height, len:oLen } }));   /* (the old figure's height and foot: hit as before) */
   return root;
 }
+/* ARACH-KIT-BEGIN */
+/* (RS-983) an arachnid's kit (tools/mob3d/arachrig.py, rig.arach: the scorpion, the spider, the crab): one hide on a rig that wears the
+   old m3dArachnid figure's own names, so the old figure's animation drives it as it is and the old beetle death (m3dDeathKind 'bug')
+   tumbles it onto its back and curls its legs. The old figure (the same portrait without its kit) is built for its animation, its
+   size and its meta (height, foot: hit as before), and stands in until the kit has loaded. Under the body (posed by the old
+   animation, in the old figure's units) hangs rig.fix, scaled to the kit's size, and under it:
+   - eight legs, each hip > up|fe|me > al > [bone a] kY > kn > [bone b] aY > an > [bone c] tip. The hip takes the old hip's yaw
+     (y0 is the kit leg's own, from the picture), the next group the old femur's turn about z (the old base angle taken out by al,
+     which holds the kit's own stance: the femur raised to ARK_KIT's femur, the knee bent till the foot reaches the floor, the
+     ankle a share of it back); the last child at every level leads to the foot, as the death's curl looks for it;
+   - the pincers: g (the old arm's pitch) > gr (the rest drop) > [bone a] el > [bone b] fh > f1 (the moving finger, about the hinge
+     the rigger found: the old claw's own axis is laid along it, and turned so the old opening opens it) > [bone f];
+   - a scorpion's tail: tb > six joints, bound straight, curled over the back by rig.tail0 (the old animation adds the sway, the
+     draw-back and the strike);
+   - the spider's abdomen on rig.ab (the old breathing), lit eyes at the rig's own eye points.
+   Sized by the posed hide's length against the old figure's (ARK_KIT's len); o.kitDye recolours the hide (mobkBeastGeo's coat),
+   o.kitSize scales it, o.kitArk overrides ARK_KIT's values for one portrait */
+const ARK_KIT = {
+  dead:{ hip:0.9, knee:0.8, ankle:0.5, claw:0.25 },
+  scorpion:{ len:1, femur:0.55, clear:0.055, ankleK:0.1, kneeMax:2.4, femurMore:1.2, tail:[0.42, 0.6, 0.66, 0.66, 0.6, 0.4], clawDrop:0.3, rough:0.36, met:0.08, ax:'y', eyeR:0 },
+  spider:{ len:1, femur:0.6, clear:0.1, ankleK:0, kneeMax:2.4, clawDrop:0, rough:0.62, met:0.02, ax:'y', eyeR:0.016, eyes:'255,60,40' },
+  crab:{ len:1.03, femur:0.15, clear:0.06, ankleK:0.25, kneeMax:2.4, femurMore:0.9, clawDrop:0, rough:0.42, met:0.05, ax:'x', eyeR:0 } };
+/* a kit's hide dyed (o.kitDye): each point takes the dye, lit by its own light against the hide's mean - the contrast pressed flat
+   (K.g, a dark shell with pale legs comes out one colour, its pattern kept faintly), a share of its own hue kept (K.keep) */
+function mobkArachGeo(n, dye, K){
+  const base = mobkBeastGeo(n, {}); if (!base || !dye) return base; K = Object.assign({ g:0.45, lo:0.4, hi:1.7, keep:0.2 }, K || {});
+  const key = n + '|ark|' + dye + '|' + [K.g, K.lo, K.hi, K.keep].join(','); if (MOBK_BGEO[key]) return MOBK_BGEO[key];
+  const T = THREE, g = new T.BufferGeometry(); for (const k in base.attributes) if (k!=='color') g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); g.boundingBox = base.boundingBox; g.boundingSphere = base.boundingSphere;
+  const c = base.attributes.color.array.slice(), nn = c.length/3, L = (a, b, d)=>0.2126*a + 0.7152*b + 0.0722*d, q = new T.Color(dye); if (!(T.ColorManagement && T.ColorManagement.enabled)) q.convertSRGBToLinear();
+  let m = 0; for (let i=0;i<nn;i++) m += L(c[i*3], c[i*3+1], c[i*3+2]); m = Math.max(0.004, m/Math.max(1, nn)); const qa = [q.r, q.g, q.b], lq = Math.max(0.004, L(q.r, q.g, q.b));
+  for (let i=0;i<nn;i++){ const l = L(c[i*3], c[i*3+1], c[i*3+2]), f = Math.min(K.hi, Math.max(K.lo, Math.pow(l/m, K.g)));
+    for (let j=0;j<3;j++) c[i*3+j] = Math.min(1.25, qa[j]*f*(1 - K.keep) + (l > 1e-4 ? c[i*3+j]/l*lq*f : 0)*K.keep); }
+  g.setAttribute('color', new T.BufferAttribute(c, 3)); return (MOBK_BGEO[key] = g);
+}
+/* an arachnid kit lying dead: the old beetle death tumbles it onto its back and curls its legs at the hip; here the knees fold in
+   after them and the pincers sag, eased in as it comes to rest */
+function mobkArachDead(e){ const r = e.rig, R = e.rd; if (!R || !r.legs) return; const k0 = Math.min(1, (R.t || 0)*1.4), k = k0*k0*(3 - 2*k0), D = ARK_KIT.dead;
+  for (const L of r.legs){ if (!L.kn || L.kA==null) continue; L.kn.rotation.z = L.s*(L.kA - D.knee*k); L.an.rotation.z = L.s*(-L.kA*(r.ankleK || 0) - D.ankle*k); }
+  for (const W of r.claws || []) if (W.gr) W.gr.rotation.x = (r.clawDrop || 0) + D.claw*k;
+  const m = r.skf; if (!m || !m.skeleton) return;   /* (set on the floor by its hide's own lowest point: the tumble's lift samples it too thinly for the hairs and spikes of these) */
+  const v = mobkArachDead.v || (mobkArachDead.v = new THREE.Vector3()), P = m.geometry.attributes.position, U = m.userData; e.holder.updateMatrixWorld(true); m.skeleton.update(); const hy = e.holder.matrixWorld.elements[13]; let low = Infinity; U.lowN = (U.lowN || 0) + 1;
+  if (!U.lowIx || U.lowN % 5===1 || (R.t || 0) < 1.6 || !(R.rest > 0.3) || R.slump){ const ys = []; for (let i=0;i<P.count;i+=2){ m.getVertexPosition(i, v); ys.push([v.applyMatrix4(m.matrixWorld).y, i]); } ys.sort((a, b)=>a[0] - b[0]); U.lowIx = ys.slice(0, 64).map(q=>q[1]); }   /* (which points are lowest: looked for on every step while it folds, tumbles, is rolled over by a last spasm or slumps - a list kept through a spasm's roll at 2 s left the tail a hand under the floor - and every fifth step once it lies still) */
+  for (const i0 of U.lowIx) for (let i=Math.max(0, i0 - 1), n = Math.min(P.count, i0 + 2); i<n; i++){ m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < low) low = v.y; }   /* (and the points between the ones looked at) */
+  e.root.traverse(q=>{ if (q.isMesh && !q.isSkinnedMesh && q.visible && q.geometry && q.geometry.type==='ConeGeometry'){ v.set(0, q.geometry.parameters.height/2, 0).applyMatrix4(q.matrixWorld); if (v.y < low) low = v.y; } });   /* (and the frost spider's ice: its spikes' points) */
+  low -= hy; if (isFinite(low) && Math.abs(low) > 0.0008){ e.root.position.y -= low; R.lift = (R.lift || 0) - low; e.holder.updateMatrixWorld(true); } }
+/* one of a swarm's arachnid kits thrown dead (mobkSwarmLie): turned onto its back, legs folded, tail slack */
+function mobkArachLie(S2){ const r = S2.meta.rig, g = S2.sub, D = ARK_KIT.dead;
+  for (const L of r.legs){ const J = L.up || L.fe || L.me; if (J) J.rotation.z += L.s*D.hip; if (L.kn && L.kA!=null){ L.kn.rotation.z = L.s*(L.kA - D.knee); L.an.rotation.z = L.s*(-L.kA*(r.ankleK || 0) - D.ankle); } }
+  for (const j of r.tail || []) j.rotation.x *= 0.12;
+  S2.meta.anim = null; g.userData.arkLie = 1; g.rotateZ(Math.PI); g.updateMatrixWorld(true); return true; }
+function m3dArachKit(o){
+  const n = o.mobk, R = MOBK_RIGS[n], S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!R || !S || !R.arach || !Array.isArray(R.legs) || R.legs.length!==8 || !Array.isArray(R.bones)) return null;
+  const T = THREE, kind = R.kind || 'spider', C = Object.assign({}, ARK_KIT[kind] || ARK_KIT.spider, o.kitArk || {}), o2 = Object.assign({}, o); delete o2.mobk;
+  const old = m3dArachnid(o2), om = M3D.meta.get(old); if (!om || !om.rig || !om.anim || !om.rig.body || !Array.isArray(om.rig.legs) || om.rig.legs.length!==8) return null;
+  const geo = mobkArachGeo(n, o.kitDye, o.kitDyeK); if (!geo) return null;
+  om.anim(om.rig, 0, 0, 0, 0, 0, null); old.updateMatrixWorld(true);
+  const ob = new T.Box3(); old.traverse(q=>{ if (q.isMesh && !q.isSprite) ob.expandByObject(q, true); });
+  const oLen = ob.max.z - ob.min.z, oWid = ob.max.x - ob.min.x, Y0 = om.rig.body.position.y;
+  const mats = {}, root = new T.Group(), rig = { legs:[], mobkArach:n, arKind:kind, ankleK:C.ankleK, clawDrop:C.clawDrop || 0 };
+  const body = new T.Group(); root.add(body); rig.body = body;
+  const fix = new T.Group(); body.add(fix); rig.fix = fix;
+  const V = a=>new T.Vector3(a[0], a[1], a[2]), sub = (a, b)=>[a[0] - b[0], a[1] - b[1], a[2] - b[2]], host = { body:fix }, last = [];
+  const ab = new T.Group(); ab.position.copy(V(R.waist || R.mid || [0, 0, 0])); fix.add(ab); rig.ab = ab; host.abd = ab;
+  const key = kind==='scorpion' ? 'up' : kind==='crab' ? 'me' : 'fe', into = (g, p)=>{ root.updateMatrixWorld(true); return g.worldToLocal(fix.localToWorld(V(p))); };
+  R.legs.forEach((J, i)=>{ const s = i%2 ? 1 : -1, O = om.rig.legs[i], OJ = O.up || O.fe || O.me, yw = (a, b)=>Math.atan2(-s*(b[2] - a[2]), s*(b[0] - a[0]));
+    const hip = new T.Group(), up = new T.Group(), al = new T.Group(), kY = new T.Group(), kn = new T.Group(), aY = new T.Group(), an = new T.Group(), tip = new T.Group(), y0 = yw(J[0], J[1]);
+    hip.position.copy(V(J[0])); hip.rotation.y = y0; fix.add(hip); hip.add(up); up.add(al);
+    al.add(kY); kY.position.copy(into(al, J[1])); kY.rotation.y = yw(J[1], J[2]) - y0; kY.add(kn);
+    kn.add(aY); aY.position.copy(into(kn, J[2])); aY.rotation.y = yw(J[2], J[3]) - yw(J[1], J[2]); aY.add(an);
+    an.add(tip); tip.position.copy(into(an, J[3]));
+    host['l' + i + 'a'] = al; host['l' + i + 'b'] = kn; host['l' + i + 'c'] = an; last.push([al, kY], [kn, aY], [an, tip]);
+    const L = { hip, kn, an, al, tipG:tip, s, ph:O.ph, y0, base:OJ ? s*OJ.rotation.z : 2, e1:Math.atan2(J[1][1] - J[0][1], Math.hypot(J[1][0] - J[0][0], J[1][2] - J[0][2])), kA:0 }; L[key] = up; rig.legs.push(L); });
+  const axV = C.ax==='x' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0);
+  if (Array.isArray(R.claws) && R.claws.length===2){ rig.claws = [];
+    R.claws.forEach((W, j)=>{ const s = W.r[0] < 0 ? -1 : 1, g = new T.Group(), gr = new T.Group(), el = new T.Group(), fh = new T.Group(), f1 = new T.Group(), un = new T.Group(), tm = new T.Group();
+      g.position.copy(V(W.r)); fix.add(g); g.add(gr); el.position.copy(V(sub(W.e, W.r))); gr.add(el); fh.position.copy(V(sub(W.h || W.tip, W.e))); el.add(fh); fh.add(f1); f1.add(un); tm.position.copy(V(sub(W.tm || W.tip, W.h || W.tip))); un.add(tm);
+      host['c' + j + 'a'] = gr; host['c' + j + 'b'] = el; host['c' + j + 'f'] = un; last.push([gr, el], [un, tm]);
+      rig.claws.push({ g, gr, f1, f2:el, fh, un, tm, s, pinch:kind==='crab', nrm:W.n || [0, 1, 0], tf:W.tf || W.tip }); }); }
+  if (Array.isArray(R.tail) && R.tail.length > 2){ const tb = new T.Group(); tb.position.copy(V(R.tail[0])); fix.add(tb); rig.tail = []; let par = tb, pv = R.tail[0];
+    for (let i=0;i<R.tail.length-1;i++){ const j = new T.Group(); j.position.copy(V(sub(R.tail[i], pv))); par.add(j); host['t' + i] = j; rig.tail.push(j); if (i) last.push([par, j]); par = j; pv = R.tail[i]; }
+    rig.tail0 = rig.tail.map((j, i)=>(C.tail || [])[i] || 0); }
+  root.updateMatrixWorld(true);
+  const bones = R.bones.map(nm=>{ const b = new T.Bone(); (host[nm] || fix).add(b); return b; }); for (const [p, c] of last) p.add(c);   /* (each chain's next link the last child again, after its bone) */
+  const mt = m3dMat(mats, '#ffffff', 'skin', true).clone(); mt.map = null; mt.normalScale.set(0.15, 0.15); mt.roughness = C.rough; mt.metalness = C.met; mt.side = T.DoubleSide; mt.userData.dkBack = 1; m3dRimify(mt);
+  const msh = new T.SkinnedMesh(geo, mt); msh.castShadow = msh.receiveShadow = true; msh.userData.part = 'mobk'; fix.add(msh); root.updateMatrixWorld(true);
+  msh.bind(new T.Skeleton(bones)); rig.skf = msh;
+  /* after the bind: the fingers' hinges, the stance, the tail's curl */
+  const v = new T.Vector3(), w = new T.Vector3();
+  for (const W of rig.claws || []){ const nv = V(W.nrm).normalize(), tf = V(W.tf), test = C.ax==='x' ? -0.3 : W.s*0.3, gap = a=>{ W.f1.rotation[C.ax] = a; root.updateMatrixWorld(true); return W.tm.getWorldPosition(v).distanceTo(fix.localToWorld(w.copy(tf))); };
+    const lay = q=>{ W.fh.quaternion.setFromUnitVectors(axV, q); W.un.quaternion.copy(W.fh.quaternion).invert(); }; lay(nv);
+    if (gap(test) < gap(-test)) lay(nv.negate());   /* (the old claw's opening turn must part the kit's fingers) */
+    W.f1.rotation[C.ax] = 0; W.gr.rotation.x = C.clawDrop || 0; delete W.nrm; delete W.tf; }
+  const setLeg = L=>{ L.al.rotation.z = L.s*(C.femur - (L.fd || 0) - L.e1 - L.base); L.kn.rotation.z = L.s*L.kA; L.an.rotation.z = -L.s*L.kA*C.ankleK; };
+  om.anim(rig, 0, 0, 0, 0, 0, null); body.position.y = 0; fix.position.y = C.clear - (R.belly || 0);
+  for (const L of rig.legs){ let best = 0, bd = Infinity, bf = 0;   /* (the knee bent until the foot is on the floor; a leg too short for that drops its upper part further, a step at a time) */
+    for (let fd=0;fd<=(C.femurMore || 0) + 1e-6 && bd > 0.006;fd+=0.06){ L.fd = fd;
+      for (let a=0;a>=-C.kneeMax;a-=0.04){ L.kA = a; setLeg(L); root.updateMatrixWorld(true); const y = L.tipG.getWorldPosition(v).y; if (Math.abs(y) < bd){ bd = Math.abs(y); best = a; bf = fd; } if (y <= 0) break; } }
+    L.kA = best; L.fd = bf; setLeg(L); }
+  root.updateMatrixWorld(true); msh.skeleton.update(); const P = geo.attributes.position, bb = new T.Box3();
+  for (let i=0;i<P.count;i+=2){ msh.getVertexPosition(i, v); bb.expandByPoint(v.applyMatrix4(msh.matrixWorld)); }
+  const kLen = Math.max(0.05, bb.max.z - bb.min.z), k = (o.kitSize || 1)*C.len*oLen/kLen; rig.kitK = k;
+  fix.scale.setScalar(k); fix.position.y = (C.clear - (R.belly || 0) - bb.min.y)*k - Y0; body.position.y = Y0;
+  const eh = o.eyes || C.eyes, er = (R.eyeR || C.eyeR || 0);
+  if (eh && er && Array.isArray(R.eyes)){ const hx = '#' + eh.split(',').map(q=>(+q).toString(16).padStart(2, '0')).join(''), em = m3dMat(mats, hx, 'glow'); for (const p of R.eyes) m3dSphere(fix, er*(p[3] || 1), em, p[0], p[1], p[2]); }
+  if (o.frost && R.ab){ const A = R.ab, wp = R.waist || R.mid, im = m3dSpecialMat(mats, '#d8f0ff', 'slime');   /* (the frost spider's ice: spikes standing out of the abdomen's back, as the old figure's) */
+    for (let i=0;i<9;i++){ const u = (fpHash(i, 1, 3) - 0.5)*1.5, w2 = (fpHash(i, 2, 3) - 0.5)*1.5, nx = u*0.6, nz = w2*0.6, ny = Math.sqrt(Math.max(0.1, 1 - nx*nx - nz*nz)), h = (0.1 + fpHash(i, 4, 3)*0.1)*A.r[2]*2;
+      const c = new T.Mesh(new T.ConeGeometry(h*0.2, h, 7), im); c.position.set(A.c[0] + nx*A.r[0] - wp[0], A.c[1] + ny*A.r[1]*0.92 - wp[1], A.c[2] + nz*A.r[2] - wp[2]); c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(nx*0.8, ny, nz*0.8 - 0.25).normalize()); c.translateY(h*0.3); c.castShadow = true; ab.add(c); } }
+  om.anim(rig, 0, 0, 0, 0, 0, null);
+  M3D.meta.set(root, Object.assign({}, om, { rig, anim:om.anim, kitOld:{ h:om.height, len:oLen, wid:oWid }, kitNow:{ len:kLen*k, wid:(bb.max.x - bb.min.x)*k, h:(bb.max.y - bb.min.y)*k } }));
+  return root;
+}
+/* ARACH-KIT-END */
 /* (RS-965) the dragon by image-to-3D (tools/mob3d/qrig.py's chain mode, rig.dragon): one skinned hide over its own joints - the body and
    chest, a neck of five links from the shoulders to the head, the head with a jaw on its hinge, four legs of four bones, a tail of eight
    and each wing on three bones (root to elbow, elbow to wrist, wrist to the tip). The old figure (DRK's drake, the same portrait without
@@ -1577,6 +1689,10 @@ if 'r.mobkDragon && r.biped && r.body) return' not in s.split(B0)[0] + s.split(B
 
 if 'm3dBugKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (batch 15): an insect portrait with a kit (the kalphite) is built by m3dBugKit
     rep("function m3dArachnid(o){\n  if (o.kind==='beetle') return m3dBeetle(o);\n", "function m3dArachnid(o){\n  if (o && o.mobk && typeof m3dBugKit==='function'){ const K = m3dBugKit(o); if (K) return K; }   /* (batch 15: an image-to-3D insect; its old figure until the kit loads) */\n  if (o.kind==='beetle') return m3dBeetle(o);\n")
+if 'm3dArachKit(o)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-983): an arachnid portrait with an arachnid kit (rig.arach: the scorpion, the spider, the crab) is built by m3dArachKit; any other kit name goes on to m3dBugKit as before
+    rep("function m3dArachnid(o){\n  if (o && o.mobk && typeof m3dBugKit==='function'){", "function m3dArachnid(o){\n  if (o && o.mobk && typeof m3dArachKit==='function' && MOBK_RIGS[o.mobk] && MOBK_RIGS[o.mobk].arach){ const K = m3dArachKit(o); if (K) return K; }   /* (RS-983: an image-to-3D scorpion, spider or crab on the old figure's own animation; its old figure until the kit loads) */\n  if (o && o.mobk && typeof m3dBugKit==='function'){")
+if 'mobkArachDead(e)' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (RS-983): an arachnid kit's knees fold in as it lies dead
+    rep("  if (e.rig && e.rig.mobkFlip && typeof mobkFlipDead==='function') mobkFlipDead(e);   /* (RS-979: a flipper kit's own dead pose, on the floor by its skin) */\n", "  if (e.rig && e.rig.mobkFlip && typeof mobkFlipDead==='function') mobkFlipDead(e);   /* (RS-979: a flipper kit's own dead pose, on the floor by its skin) */\n  if (e.rig && e.rig.mobkArach && e.rd && typeof mobkArachDead==='function') mobkArachDead(e);   /* (RS-983: an arachnid kit's knees fold in after its hips) */\n")
 
 if 'mobkSwarmLie(S2' not in s.split(B0)[0] + s.split(B1)[-1]:   # once (batch 15): a swarm's kit beasts (the hyena pack) laid on their sides, legs out, before the scatter throws them, so they land lying, not standing
     rep("    for (const S2 of e.rig.subs){ const g2 = S2.sub; if (!g2 || !g2.parent) continue; hold.attach(g2);",

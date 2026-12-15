@@ -1,6 +1,8 @@
 // RS-256: the scorpion rebuilt - a back of plates, eight arched legs planted on the ground, two pincers, and a five-segment tail
 // curling up over the back to a sting; it still animates, and the spider and crab built by the same maker are unchanged
 module.exports = async page=>{
+  /* (RS-983) these creatures now wear image-to-3D kits (m3dArachKit), and this test looks at the old hand-built figure, which stands in until a kit has loaded: no kit is loaded here (t_rs983 tests the kits) */
+  await page.evaluate(()=>{ for (const k of ['scorpion', 'spider', 'crab']) if (MOBK_RIGS[k]) throw new Error('the ' + k + ' kit is loaded: this test is of the stand-in'); });
   const r = await page.evaluate(()=>{
     const out = {};
     for (const nm of ['giant scorpion', 'giant desert scorpion']){
