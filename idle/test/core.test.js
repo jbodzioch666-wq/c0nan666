@@ -1,0 +1,678 @@
+#!/usr/bin/env node
+/* Depthcrawl Idle - core tests.   node idle/test/core.test.js   (exit code 1 on any failure) */
+'use strict';
+const assert = require('node:assert');
+const path = require('path');
+const DCCore = require('../core.js');
+const { loadRosters, mimicRosters, makeBot } = require('./sim.js');
+
+const A = DCCore.actions, V = DCCore.view;
+const ROSTERS = loadRosters();
+let passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok   ' + name); }
+  catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n       ')); }
+}
+function ms(fn) { const t = process.hrtime.bigint(); fn(); return Number(process.hrtime.bigint() - t) / 1e6; }
+
+// every number anywhere in `x` must be finite
+function assertFinite(x, where, allowInf) {
+  const stack = [[x, where]];
+  while (stack.length) {
+    const [v, p] = stack.pop();
+    if (typeof v === 'number') {
+      if (v !== v) assert.fail('NaN at ' + p);
+      if (!allowInf && (v === Infinity || v === -Infinity)) assert.fail('Infinity at ' + p);
+    } else if (v && typeof v === 'object') {
+      for (const k of Object.keys(v)) stack.push([v[k], p + '.' + k]);
+    }
+  }
+}
+function allViews(s) {
+  const out = {};
+  for (const k of Object.keys(V)) { if (k === 'bulk' || k === 'biome') continue; out[k] = V[k](s); }
+  out.biome = V.biome(s); out.biomeN = V.biome(123);
+  out.bulkT = V.bulk(s, 'training', 'might', 'max'); out.bulkP = V.bulk(s, 'party', 'fighter', 10); out.bulkR = V.bulk(s, 'rune', 'ash', 'max');
+  return out;
+}
+// a scripted "player": deterministic mix of ticks and actions
+function script(s, steps) {
+  for (let i = 0; i < steps; i++) {
+    DCCore.tick(s, 0.25 + (i % 7) * 0.11);
+    if (i % 3 === 0) A.strike(s);
+    if (i % 11 === 0) A.buyTraining(s, ['might', 'vitality', 'fortune', 'swiftness', 'precision'][i % 5], 1);
+    if (i % 17 === 0) A.buyTraining(s, 'might', 'max');
+    if (i % 23 === 0) for (const p of DCCore.DEFS.party) A.levelParty(s, p.id, 1);
+    if (i % 41 === 0) { A.equipBest(s); A.salvageAll(s, 0); for (const sl of DCCore.DEFS.slots) A.reforge(s, sl.id); }
+    if (i % 97 === 0) A.setTrade(s, DCCore.DEFS.trades[(i / 97) % 4].id);
+    if (i % 131 === 0) A.toggleAuto(s, 'descend', true);
+    if (i % 50 === 0) DCCore.drainEvents(s);
+  }
+  return s;
+}
+// a bot-played game of `secs` seconds
+function played(secs, seed) {
+  const s = DCCore.create(ROSTERS, { seed: seed || 7 }), bot = makeBot(s, { stall: 600 });
+  for (let t = 1; t <= secs; t++) { DCCore.tick(s, 1); DCCore.drainEvents(s); if (t % 10 === 0) bot.act(); }
+  return s;
+}
+const MID = DCCore.save(played(1500)); // ~25 min in: party, gear, a boss wall
+
+console.log('core.js v' + DCCore.VERSION + ' - rosters: ' + Object.keys(ROSTERS).join(', '));
+
+// ------------------------------------------------------------ basics
+test('create: sane fresh state, all views work', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.strictEqual(s.v, DCCore.VERSION);
+  assert.strictEqual(s.depth, 1); assert.strictEqual(s.gold, 0); assert.strictEqual(s.loadError, null);
+  assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+  const m = V.monster(s);
+  assert.strictEqual(m.biome, 'dungeon'); assert.strictEqual(m.index, 0); assert.strictEqual(m.nm, ROSTERS.dungeon[0].nm);
+  assert.strictEqual(V.training(s).length, DCCore.DEFS.training.length);
+  assert.strictEqual(V.party(s).length, 8); assert.strictEqual(V.gear(s).length, 8);
+  assert.ok(DCCore.DEFS.achievements.length >= 20);
+  for (const p of DCCore.DEFS.party) assert.ok(typeof p.cls === 'string' && p.cls.length > 0);
+});
+
+test('biomes cycle every 20 depths through all ten rosters', () => {
+  const keys = DCCore.DEFS.biomes.map(b => b.key);
+  assert.deepStrictEqual(keys, ['dungeon', 'beast', 'swamp', 'desert', 'tundra', 'sea', 'human', 'cultist', 'construct', 'undead']);
+  assert.strictEqual(V.biome(1).key, 'dungeon'); assert.strictEqual(V.biome(20).key, 'dungeon'); assert.strictEqual(V.biome(21).key, 'beast');
+  assert.strictEqual(V.biome(200).key, 'undead'); assert.strictEqual(V.biome(201).key, 'dungeon'); assert.strictEqual(V.biome(201).cycle, 1);
+  assert.strictEqual(V.biome(25).index, 4); assert.strictEqual(V.biome(25).isBossDepth, true); assert.strictEqual(V.biome(24).isBossDepth, false);
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  s.maxDepth = 400;
+  for (const d of [1, 21, 47, 105, 399]) {
+    A.setDepth(s, d);
+    const m = V.monster(s), b = V.biome(d);
+    assert.strictEqual(m.biome, b.key); assert.strictEqual(m.nm, ROSTERS[b.key][(d - 1) % 20].nm);
+  }
+});
+
+test('missing / partial / junk rosters fall back to dungeon', () => {
+  for (const r of [null, undefined, {}, { dungeon: ROSTERS.dungeon }, { dungeon: [], beast: 'x' }, { beast: [{ nm: 'only one' }] }, mimicRosters()]) {
+    const s = DCCore.create(r, { seed: 3 });
+    s.maxDepth = 60; A.setDepth(s, 30);
+    for (let i = 0; i < 50; i++) DCCore.tick(s, 0.5);
+    const m = V.monster(s);
+    assert.ok(typeof m.nm === 'string' && m.nm.length > 0);
+    assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+  }
+  const s = DCCore.create({ dungeon: ROSTERS.dungeon }, { seed: 3 });
+  s.maxDepth = 60; A.setDepth(s, 25);
+  assert.strictEqual(V.monster(s).biome, 'dungeon'); assert.strictEqual(V.biome(25).key, 'beast');
+});
+
+test('format / formatTime', () => {
+  assert.strictEqual(DCCore.format(0), '0'); assert.strictEqual(DCCore.format(999), '999'); assert.strictEqual(DCCore.format(12.34), '12.3');
+  assert.strictEqual(DCCore.format(1234), '1.23K'); assert.strictEqual(DCCore.format(4.56e6), '4.56M'); assert.strictEqual(DCCore.format(999999), '1.00M');
+  assert.strictEqual(DCCore.format(1e9), '1.00B'); assert.strictEqual(DCCore.format(1.5e33), '1.50Dc'); assert.strictEqual(DCCore.format(1.234e45), '1.23e45');
+  assert.strictEqual(DCCore.format(-1500), '-1.50K'); assert.strictEqual(DCCore.format(NaN), '0'); assert.strictEqual(DCCore.format(Infinity), '\u221e');
+  assert.strictEqual(DCCore.format(1e300), '1.00e300'); assert.strictEqual(DCCore.format(undefined), '0');
+  assert.strictEqual(DCCore.formatTime(5), '5s'); assert.strictEqual(DCCore.formatTime(65), '1m 05s'); assert.strictEqual(DCCore.formatTime(3720), '1h 02m');
+  assert.strictEqual(DCCore.formatTime(90000), '1d 01h'); assert.strictEqual(DCCore.formatTime(NaN), '0s'); assert.strictEqual(DCCore.formatTime(-3), '0s');
+});
+
+// ------------------------------------------------------------ determinism / saves
+test('determinism: same seed + same actions = identical save', () => {
+  const a = script(DCCore.create(ROSTERS, { seed: 42 }), 3000), b = script(DCCore.create(ROSTERS, { seed: 42 }), 3000);
+  assert.strictEqual(DCCore.save(a), DCCore.save(b));
+  assert.ok(a.stats.kills > 50, 'the script should actually play');
+  const c = script(DCCore.create(ROSTERS, { seed: 43 }), 3000);
+  assert.notStrictEqual(DCCore.save(a), DCCore.save(c));
+});
+
+test('save: plain JSON without events / loadError', () => {
+  const s = script(DCCore.create(ROSTERS, { seed: 5 }), 400);
+  assert.ok(s.events.length > 0);
+  const o = JSON.parse(DCCore.save(s));
+  assert.ok(!('events' in o)); assert.ok(!('loadError' in o)); assert.strictEqual(o.v, DCCore.VERSION);
+  assert.ok(DCCore.save(s).length < 20000, 'save stays compact');
+});
+
+test('save/load round trip mid-game, and both copies continue identically', () => {
+  const a = DCCore.load(ROSTERS, MID);
+  assert.strictEqual(a.loadError, null);
+  assert.strictEqual(DCCore.save(a), MID);
+  assert.ok(a.inv.length + V.gear(a).filter(g => g.item).length > 0, 'fixture has gear');
+  const b = DCCore.load(ROSTERS, JSON.parse(MID)); // object input works too
+  script(a, 1500); script(b, 1500);
+  assert.strictEqual(DCCore.save(a), DCCore.save(b));
+  // mid-fight round trip (monster alive, timers running)
+  const c = DCCore.create(ROSTERS, { seed: 9 });
+  for (let i = 0; i < 37; i++) DCCore.tick(c, 0.05);
+  assert.ok(c.mon.hp > 0);
+  const d = DCCore.load(ROSTERS, DCCore.save(c));
+  assert.strictEqual(DCCore.save(d), DCCore.save(c));
+  script(c, 300); script(d, 300);
+  assert.strictEqual(DCCore.save(c), DCCore.save(d));
+});
+
+test('load: garbage never throws, returns a fresh state with loadError', () => {
+  const junk = [undefined, null, '', 'not json', '{', '[]', '[1,2]', 'null', '42', '"str"', 42, true, [], '{}', {}, { gold: 5 }, '{"v":"x"}', { v: NaN }];
+  for (const j of junk) {
+    const s = DCCore.load(ROSTERS, j);
+    assert.ok(typeof s.loadError === 'string' && s.loadError.length > 0, 'expected an error flag for ' + JSON.stringify(j));
+    assert.strictEqual(s.depth, 1); assert.strictEqual(s.gold, 0);
+    DCCore.tick(s, 1); assertFinite(s, 'state');
+  }
+});
+
+test('load: partial / old / hostile saves are repaired field by field', () => {
+  let s = DCCore.load(ROSTERS, { v: 1 });
+  assert.strictEqual(s.loadError, null); assert.strictEqual(s.depth, 1);
+  s = DCCore.load(ROSTERS, { v: 0, gold: 500, depth: 7, maxDepth: 3 }); // older version, inconsistent depth
+  assert.strictEqual(s.loadError, null); assert.strictEqual(s.gold, 500); assert.strictEqual(s.depth, 7); assert.ok(s.maxDepth >= 7);
+  s = DCCore.load(ROSTERS, { v: 99, gold: 1 });
+  assert.ok(/newer/.test(s.loadError)); assert.strictEqual(s.gold, 1);
+  const hostile = {
+    v: 1, gold: -5, shards: 'lots', runes: 1e999, depth: -3, maxDepth: 'deep', kills: null, rng: 'x', seed: -1,
+    hero: { lvl: 0, xp: NaN, hp: -1, dead: 999, stun: 'y' }, mon: { hp: 5, max: 0 }, training: { might: -4, swiftness: 9999, bogus: 3 },
+    party: [1, 2, 3], pT: 'no', gear: { weapon: { s: 'ring', q: 2, il: 5, a: [] }, head: 'hat', chest: { s: 'chest', q: 99, il: -4, up: 1e9, a: [['dmg', 5], ['nope', 1], 7] } },
+    inv: [null, 5, { s: 'weapon' }, { s: 'pants' }].concat(new Array(100).fill({ s: 'ring', q: 1, il: 3, a: [['gold', 0.7]] })),
+    auto: { descend: 'yes', salvage: 77 }, trades: { active: 'baking', xp: { mining: -1, fishing: 1e999 } }, runeUp: { ash: 2.7, iron: 500 },
+    ach: { first_blood: true, nope: 1 }, stats: { kills: 'many', bestDepth: 4 }, run: null, nextId: -1, extra: { a: 1 }
+  };
+  s = DCCore.load(ROSTERS, JSON.stringify(hostile));
+  assert.strictEqual(s.loadError, null);
+  assert.strictEqual(s.gold, 0); assert.strictEqual(s.depth, 1); assert.strictEqual(s.hero.lvl, 1);
+  assert.strictEqual(s.training.might, 0); assert.strictEqual(s.training.swiftness, 50); assert.ok(!('bogus' in s.training));
+  assert.strictEqual(s.gear.weapon, null); assert.strictEqual(s.gear.head, null);
+  assert.strictEqual(s.gear.chest.q, 4); assert.strictEqual(s.gear.chest.il, 1); assert.strictEqual(s.gear.chest.up, DCCore.DEFS.balance.maxUp);
+  assert.deepStrictEqual(s.gear.chest.a, [['dmg', 1]]);
+  assert.strictEqual(s.inv.length, DCCore.DEFS.balance.invCap);
+  assert.strictEqual(new Set(s.inv.map(i => i.id)).size, s.inv.length, 'item ids are unique');
+  assert.strictEqual(s.trades.active, 'mining'); assert.strictEqual(s.runeUp.ash, 2); assert.strictEqual(s.runeUp.iron, 20);
+  assert.deepStrictEqual(s.ach, { first_blood: 1 }); assert.strictEqual(s.auto.salvage, 4);
+  assert.ok(!('extra' in s));
+  assertFinite(s, 'state');
+  script(s, 300); assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+  // every single field knocked out of a real save still loads
+  const base = JSON.parse(MID);
+  for (const k of Object.keys(base)) {
+    for (const bad of [undefined, null, 'x', -1, [], {}]) {
+      const o = JSON.parse(MID);
+      if (bad === undefined) delete o[k]; else o[k] = bad;
+      if (k === 'v' && typeof bad !== 'number') { assert.ok(DCCore.load(ROSTERS, o).loadError); continue; }
+      const t = DCCore.load(ROSTERS, o);
+      DCCore.tick(t, 2); assertFinite(t, 'state after bad ' + k); assertFinite(allViews(t), 'views after bad ' + k, true);
+    }
+  }
+});
+
+// ------------------------------------------------------------ actions
+test('strike: hits, cooldown, refusals', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.strictEqual(A.strike(s), false, 'nothing spawned yet');
+  DCCore.tick(s, 0.5);
+  s.mon.hp = s.mon.max = 1e6; // a punching bag
+  DCCore.drainEvents(s);
+  assert.strictEqual(V.hero(s).strikeReady, true);
+  assert.strictEqual(A.strike(s), true);
+  const ev = DCCore.drainEvents(s).filter(e => e.src === 'strike');
+  assert.strictEqual(ev.length, 1);
+  assert.ok(ev[0].t === 'hit' && ev[0].dmg >= V.hero(s).strikeDamage - 1e-9);
+  assert.strictEqual(A.strike(s), false, 'cooldown');
+  DCCore.tick(s, 0.25);
+  assert.strictEqual(A.strike(s), true);
+  assert.strictEqual(s.stats.strikes, 2);
+  s.hero.dead = 3; s.sCd = 0;
+  assert.strictEqual(A.strike(s), false, 'dead heroes do not strike');
+});
+
+test('buyTraining: costs, bulk, max levels, refusals', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.strictEqual(A.buyTraining(s, 'might'), false, 'no gold');
+  assert.strictEqual(A.buyTraining(s, 'nope', 1), false);
+  s.gold = 1e6;
+  const row = V.training(s).find(r => r.id === 'might');
+  assert.ok(row.affordable && row.dDps > 0);
+  const dmg0 = V.hero(s).damage;
+  assert.strictEqual(A.buyTraining(s, 'might'), true);
+  assert.strictEqual(s.gold, 1e6 - row.cost); assert.strictEqual(s.training.might, 1);
+  assert.ok(V.hero(s).damage > dmg0);
+  for (const bad of [0, -1, 'lots', NaN, null, 0.5]) assert.strictEqual(A.buyTraining(s, 'might', bad), false);
+  const b = V.bulk(s, 'training', 'might', 10), g = s.gold;
+  assert.strictEqual(b.count, 10); assert.strictEqual(A.buyTraining(s, 'might', 10), true);
+  assert.strictEqual(s.training.might, 11); assert.ok(Math.abs(g - s.gold - b.cost) < 1e-6);
+  s.gold = 100;
+  assert.strictEqual(A.buyTraining(s, 'vitality', 1000), false, 'cannot afford all 1000 -> refuse');
+  assert.strictEqual(s.training.vitality, 0);
+  const bm = V.bulk(s, 'training', 'vitality', 'max');
+  assert.ok(bm.count >= 1 && bm.cost <= 100);
+  assert.strictEqual(A.buyTraining(s, 'vitality', 'max'), true);
+  assert.strictEqual(s.training.vitality, bm.count); assert.ok(s.gold >= 0);
+  assert.strictEqual(V.bulk(s, 'training', 'vitality', 'max').count, 0);
+  assert.strictEqual(A.buyTraining(s, 'vitality', 'max'), false);
+  s.gold = 1e300;
+  assert.strictEqual(A.buyTraining(s, 'swiftness', 'max'), true);
+  assert.strictEqual(s.training.swiftness, 50);
+  assert.strictEqual(A.buyTraining(s, 'swiftness', 1), false, 'maxed');
+  const sw = V.training(s).find(r => r.id === 'swiftness');
+  assert.ok(sw.maxed && !sw.affordable);
+  assert.strictEqual(A.buyTraining(s, 'precision', 1000), true, 'count is clamped to the cap');
+  assert.strictEqual(s.training.precision, 45);
+});
+
+test('levelParty / hire: order, costs, milestones', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.strictEqual(A.hire(s, 'fighter'), false, 'no gold');
+  s.gold = 1e12;
+  assert.strictEqual(A.hire(s, 'rogue'), false, 'must hire in order');
+  assert.strictEqual(A.levelParty(s, 'warlock', 1), false);
+  assert.strictEqual(A.hire(s, 'bard'), false);
+  const rows = V.party(s);
+  assert.ok(rows[0].unlocked && !rows[1].unlocked && !rows[0].hired && rows[0].nextDps > 0);
+  assert.strictEqual(A.hire(s, 'fighter'), true);
+  assert.strictEqual(A.hire(s, 'fighter'), false, 'already hired');
+  assert.strictEqual(s.party.fighter, 1); assert.strictEqual(s.gold, 1e12 - rows[0].cost);
+  assert.ok(V.party(s)[1].unlocked);
+  const d1 = V.party(s)[0].dps;
+  assert.strictEqual(A.levelParty(s, 'fighter', 9), true);
+  const r10 = V.party(s)[0];
+  assert.strictEqual(r10.level, 10); assert.strictEqual(r10.milestoneMult, 2); assert.strictEqual(r10.nextMilestone, 25);
+  assert.ok(Math.abs(r10.dps / d1 - 20) < 1e-6, 'level 10 = 10 levels x2 milestone');
+  for (const p of DCCore.DEFS.party.slice(1)) assert.strictEqual(A.hire(s, p.id), true);
+  assert.strictEqual(V.party(s).filter(r => r.hired).length, 8);
+  const h = V.hero(s);
+  assert.strictEqual(h.breakdown.length, 9);
+  assert.ok(Math.abs(h.breakdown.reduce((a, b) => a + b.share, 0) - 1) < 1e-9);
+  assert.ok(Math.abs(h.heroDps + h.partyDps - h.totalDps) < h.totalDps * 1e-9);
+  s.gold = 0;
+  assert.strictEqual(A.levelParty(s, 'fighter', 'max'), false);
+});
+
+function giveItem(s, slot, q, il) {
+  const it = { id: s.nextId++, s: slot, n: 'Test ' + slot, q: q, il: il, up: 0, a: q > 0 ? [['dmg', 0.8]] : [] };
+  s.inv.push(it);
+  return it;
+}
+test('equip / unequip / salvage / reforge / equipBest', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.strictEqual(A.equip(s, 12345), false); assert.strictEqual(A.salvage(s, 12345), false);
+  assert.strictEqual(A.unequip(s, 'weapon'), false); assert.strictEqual(A.reforge(s, 'weapon'), false);
+  assert.strictEqual(A.salvageAll(s), false); assert.strictEqual(A.equipBest(s), false);
+  const w1 = giveItem(s, 'weapon', 0, 5), w2 = giveItem(s, 'weapon', 2, 10), r1 = giveItem(s, 'ring', 1, 5), r2 = giveItem(s, 'ring', 1, 6), r3 = giveItem(s, 'ring', 3, 9);
+  let iv = V.inventory(s);
+  assert.strictEqual(iv.count, 5);
+  assert.ok(iv.items[0].compare.upgrade && iv.items[0].compare.dDps > 0 && iv.items[0].compare.slot === 'weapon');
+  assert.strictEqual(A.equip(s, w1.id, 'head'), false, 'wrong slot');
+  const dps0 = V.hero(s).totalDps;
+  assert.strictEqual(A.equip(s, w1.id), true);
+  assert.ok(V.hero(s).totalDps > dps0); assert.strictEqual(s.gear.weapon.id, w1.id); assert.strictEqual(s.inv.length, 4);
+  assert.strictEqual(A.equip(s, w1.id), false, 'no longer in the inventory');
+  assert.strictEqual(A.equip(s, w2.id), true, 'swap');
+  assert.strictEqual(s.gear.weapon.id, w2.id); assert.ok(s.inv.some(i => i.id === w1.id));
+  assert.strictEqual(V.inventory(s).items.find(i => i.id === w1.id).compare.upgrade, false);
+  assert.strictEqual(A.equip(s, r1.id), true); assert.strictEqual(s.gear.ring1.id, r1.id);
+  assert.strictEqual(A.equip(s, r2.id), true); assert.strictEqual(s.gear.ring2.id, r2.id, 'second ring takes the empty slot');
+  assert.strictEqual(A.equip(s, r3.id, 'weapon'), false);
+  assert.strictEqual(A.equip(s, r3.id, 'ring2'), true); assert.strictEqual(s.gear.ring2.id, r3.id);
+  // salvage
+  const g = s.gold, sh = s.shards, v = V.inventory(s).items.find(i => i.id === w1.id).salvage;
+  assert.strictEqual(A.salvage(s, w1.id), true);
+  assert.ok(Math.abs(s.gold - g - v.gold) < 1e-9); assert.strictEqual(s.shards - sh, v.shards); assert.ok(v.shards >= 1);
+  // reforge
+  const gv = V.gear(s).find(x => x.slot === 'weapon');
+  assert.ok(gv.item.equipped && gv.item.reforgeCost > 0);
+  s.shards = 0; assert.strictEqual(A.reforge(s, 'weapon'), false, 'no shards');
+  s.shards = 1e9;
+  const before = V.hero(s).allDamageMult;
+  assert.strictEqual(A.reforge(s, 'weapon'), true);
+  assert.strictEqual(s.gear.weapon.up, 1); assert.strictEqual(s.shards, 1e9 - gv.item.reforgeCost); assert.ok(V.hero(s).allDamageMult > before);
+  while (A.reforge(s, 'weapon')) { /* to the cap */ }
+  assert.strictEqual(s.gear.weapon.up, DCCore.DEFS.balance.maxUp);
+  assert.strictEqual(V.gear(s).find(x => x.slot === 'weapon').item.reforgeCost, null);
+  assert.strictEqual(A.reforge(s, 'nope'), false);
+  // unequip
+  assert.strictEqual(A.unequip(s, 'weapon'), true); assert.strictEqual(s.gear.weapon, null);
+  assert.strictEqual(A.unequip(s, 'weapon'), false);
+  while (s.inv.length < DCCore.DEFS.balance.invCap) giveItem(s, 'head', 0, 1);
+  assert.strictEqual(A.unequip(s, 'ring1'), false, 'inventory full');
+  // equipBest + salvageAll
+  assert.strictEqual(A.equipBest(s), true);
+  assert.ok(s.gear.weapon && s.gear.head);
+  assert.strictEqual(A.equipBest(s), false, 'nothing left to improve');
+  giveItem(s, 'chest', 4, 3);
+  const n = s.inv.length;
+  assert.strictEqual(A.salvageAll(s, 0), true);
+  assert.ok(s.inv.length < n && s.inv.every(i => i.q > 0));
+  assert.strictEqual(A.salvageAll(s, -1), false); assert.strictEqual(A.salvageAll(s, 'x'), false);
+  assert.strictEqual(A.salvageAll(s), true); assert.strictEqual(s.inv.length, 0);
+  assertFinite(s, 'state');
+});
+
+test('auto-equip, auto-salvage and the inventory cap on drops', () => {
+  const s = played(900, 11);
+  assert.ok(s.stats.items > 5, 'loot dropped');
+  assert.ok(V.gear(s).filter(g => g.item).length >= 3, 'auto-equip filled slots');
+  assert.ok(s.inv.length <= DCCore.DEFS.balance.invCap);
+  const t = DCCore.create(ROSTERS, { seed: 11 });
+  A.toggleAuto(t, 'equip', false); assert.strictEqual(A.setAutoSalvage(t, 4), true);
+  t.gold = 1e7; A.buyTraining(t, 'might', 60); A.buyTraining(t, 'vitality', 60);
+  for (let i = 0; i < 900; i++) DCCore.tick(t, 1);
+  assert.ok(t.stats.items > 5);
+  assert.ok(V.gear(t).every(g => !g.item), 'auto-equip off');
+  assert.ok(t.inv.every(i => i.q === 4), 'everything below Unique was salvaged');
+  assert.ok(t.stats.salvaged > 0 && t.shards > 0);
+  const lootEv = DCCore.drainEvents(t).filter(e => e.t === 'loot');
+  assert.ok(lootEv.length > 0 && lootEv.every(e => e.item && (e.auto === 'salvaged' || e.auto === null)));
+});
+
+test('setTrade / toggleAuto / setAutoSalvage', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.strictEqual(A.setTrade(s, 'mining'), false, 'already active');
+  assert.strictEqual(A.setTrade(s, 'smithing'), false);
+  assert.strictEqual(A.setTrade(s, 'fishing'), true); assert.strictEqual(V.trades(s).active, 'fishing');
+  assert.strictEqual(A.toggleAuto(s, 'nope'), false);
+  assert.strictEqual(A.toggleAuto(s, 'descend'), true); assert.strictEqual(V.settings(s).autoDescend, false);
+  assert.strictEqual(A.toggleAuto(s, 'descend', true), true); assert.strictEqual(s.auto.descend, true);
+  assert.strictEqual(A.toggleAuto(s, 'equip', false), true); assert.strictEqual(V.settings(s).autoEquip, false);
+  for (const bad of [-1, 5, 1.5, 'x', NaN]) assert.strictEqual(A.setAutoSalvage(s, bad), false);
+  assert.strictEqual(A.setAutoSalvage(s, 2), true); assert.strictEqual(V.inventory(s).autoSalvage, 2);
+});
+
+test('trades: xp, levels 1-99, bonuses, only the active one trains', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  A.setTrade(s, 'woodcutting');
+  const g0 = V.hero(s).goldMult;
+  for (let i = 0; i < 600; i++) DCCore.tick(s, 1);
+  const rows = V.trades(s).rows, wc = rows.find(r => r.id === 'woodcutting');
+  assert.ok(wc.level >= 5 && wc.active && wc.progress >= 0 && wc.progress < 1 && wc.bonus > 0);
+  assert.ok(rows.filter(r => r.id !== 'woodcutting').every(r => r.level === 1 && r.xp === 0));
+  assert.ok(V.hero(s).goldMult > g0);
+  assert.ok(DCCore.drainEvents(s).some(e => e.t === 'tradeLevel' && e.trade === 'woodcutting'));
+  s.trades.xp.mining = 1e12;
+  DCCore.tick(s, 1);
+  const mi = V.trades(s).rows.find(r => r.id === 'mining');
+  assert.strictEqual(mi.level, 99); assert.strictEqual(mi.progress, 1); assert.strictEqual(mi.nextMilestone, null);
+  A.setTrade(s, 'mining'); DCCore.tick(s, 100); DCCore.applyOffline(s, 1000);
+  assertFinite(s, 'state');
+});
+
+test('depth travel: setDepth / descend / ascendStairs, quota unlocks stairs', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  A.toggleAuto(s, 'descend', false);
+  assert.strictEqual(A.descend(s), false, 'stairs locked'); assert.strictEqual(A.ascendStairs(s), false, 'already at the top');
+  for (const bad of [0, -1, 2, 1.5, 'x', NaN, 1]) assert.strictEqual(A.setDepth(s, bad), false);
+  s.gold = 1e5; A.buyTraining(s, 'might', 40);
+  let guard = 0;
+  while (s.maxDepth < 2 && guard++ < 2000) DCCore.tick(s, 0.1);
+  const p = V.progress(s);
+  assert.strictEqual(p.kills, p.quota); assert.strictEqual(p.depth, 1); assert.strictEqual(p.canDescend, true);
+  assert.strictEqual(A.descend(s), true); assert.strictEqual(s.depth, 2); assert.strictEqual(s.kills, 0);
+  assert.strictEqual(A.descend(s), false);
+  assert.strictEqual(A.ascendStairs(s), true); assert.strictEqual(s.depth, 1);
+  s.maxDepth = 50;
+  assert.strictEqual(A.setDepth(s, 50), true); assert.strictEqual(A.setDepth(s, 51), false);
+  assert.strictEqual(V.monster(s).isBoss, true, 'depth 50 at the frontier is a boss');
+  A.setDepth(s, 45); assert.strictEqual(V.monster(s).isBoss, false, 'cleared boss depths are ordinary');
+  s.hero.dead = 2; assert.strictEqual(A.setDepth(s, 3), false, 'not while dead');
+});
+
+test('combat: boss timer fail pushes back, boss kill unlocks, death retreats and stops auto-descend', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  s.maxDepth = 5; A.setDepth(s, 5);
+  s.gold = 1e6; A.buyTraining(s, 'vitality', 80); s.hero.hp = V.hero(s).maxHp; // sturdy but weak
+  let ev = [], guard = 0;
+  while (s.depth === 5 && guard++ < 1000) { DCCore.tick(s, 0.1); ev = ev.concat(DCCore.drainEvents(s)); }
+  assert.ok(ev.some(e => e.t === 'bossStart' && e.depth === 5 && e.time === 30));
+  assert.ok(ev.some(e => e.t === 'bossFail' && e.depth === 5));
+  assert.strictEqual(s.depth, 4); assert.strictEqual(s.stats.bossFails, 1); assert.strictEqual(s.maxDepth, 5);
+  assert.ok(guard > 250 && guard < 400, 'the timer is 30s');
+  A.buyTraining(s, 'might', 60); // now strong
+  ev = []; guard = 0;
+  while (s.maxDepth < 6 && guard++ < 3000) { DCCore.tick(s, 0.1); ev = ev.concat(DCCore.drainEvents(s)); }
+  assert.ok(ev.some(e => e.t === 'bossKill' && e.depth === 5));
+  assert.ok(ev.some(e => e.t === 'kill' && e.boss && e.gold > 0 && e.xp > 0));
+  assert.ok(ev.some(e => e.t === 'loot'), 'bosses always drop');
+  assert.ok(ev.some(e => e.t === 'depth' && e.depth === 5 && e.from === 4), 'auto-descend retried the boss');
+  assert.ok(ev.some(e => e.t === 'levelUp'));
+  assert.strictEqual(s.stats.bosses, 1);
+  // death
+  const d = DCCore.create(ROSTERS, { seed: 2 });
+  d.maxDepth = 60; A.setDepth(d, 60);
+  ev = []; guard = 0;
+  while (d.stats.deaths === 0 && guard++ < 3000) { DCCore.tick(d, 0.1); ev = ev.concat(DCCore.drainEvents(d)); }
+  assert.strictEqual(d.stats.deaths, 1); assert.strictEqual(d.depth, 59); assert.strictEqual(d.auto.descend, false);
+  assert.ok(ev.some(e => e.t === 'heroHurt' && e.dmg > 0)); assert.ok(ev.some(e => e.t === 'death' && e.depth === 60));
+  assert.ok(V.hero(d).dead && V.hero(d).reviveIn > 0 && !V.monster(d).alive);
+  assert.strictEqual(A.strike(d), false);
+  DCCore.tick(d, 6);
+  assert.ok(!V.hero(d).dead && V.hero(d).hp > 0);
+  assert.ok(DCCore.drainEvents(d).some(e => e.t === 'revive'));
+});
+
+test('buyRune + ascend: validation and reset correctness', () => {
+  const s = DCCore.load(ROSTERS, MID);
+  assert.strictEqual(A.buyRune(s, 'ash'), false, 'no runes yet'); assert.strictEqual(A.buyRune(s, 'nope'), false);
+  s.maxDepth = 20; s.stats.bestDepth = 20;
+  assert.strictEqual(V.prestige(s).available, false); assert.strictEqual(A.ascend(s), false);
+  s.maxDepth = 30; assert.strictEqual(A.ascend(s), false, 'depth 30 must be cleared, not merely reached');
+  s.maxDepth = 46; s.stats.bestDepth = 46; s.gold = 12345; s.shards = 77; s.trades.xp.fishing = 5000;
+  s.runeUp.iron = 2; s.runes = 3; s.stats.runes = 9; s.ach.first_blood = 1;
+  const p = V.prestige(s);
+  assert.ok(p.available && p.runesNow >= 5 && p.cleared === 45 && p.nextAt > 45 && p.runesNext > p.runesNow);
+  let prev = 0;
+  for (let d = 30; d < 2000; d += 7) { s.maxDepth = d + 1; const r = V.prestige(s).runesNow; assert.ok(r >= prev && r > 0); prev = r; } // monotone
+  s.maxDepth = 46;
+  const keep = JSON.parse(DCCore.save(s)), time = s.stats.time;
+  DCCore.drainEvents(s);
+  assert.strictEqual(A.ascend(s), true);
+  assert.strictEqual(s.runes, 3 + p.runesNow); assert.strictEqual(s.stats.runes, 9 + p.runesNow); assert.strictEqual(s.stats.ascensions, keep.stats.ascensions + 1);
+  assert.strictEqual(s.depth, 11); assert.strictEqual(s.maxDepth, 11); assert.strictEqual(p.startDepth, 11, 'Iron 2 = start at depth 11');
+  assert.ok(s.gold > 0 && s.gold < 12345 * 1e3, 'head-start gold only'); assert.strictEqual(s.shards, 0); assert.strictEqual(s.kills, 0);
+  assert.deepStrictEqual(s.hero.lvl, 1); assert.strictEqual(s.hero.xp, 0); assert.strictEqual(s.hero.hp, V.hero(s).maxHp);
+  assert.ok(Object.values(s.training).every(v => v === 0)); assert.ok(Object.values(s.party).every(v => v === 0));
+  assert.ok(Object.values(s.gear).every(v => v === null)); assert.strictEqual(s.inv.length, 0);
+  assert.deepStrictEqual(s.trades, keep.trades); assert.deepStrictEqual(s.runeUp, keep.runeUp);
+  assert.ok(s.ach.first_blood && s.ach.ascended, 'achievements kept (+ Ascended earned)');
+  assert.strictEqual(s.stats.kills, keep.stats.kills); assert.strictEqual(s.stats.bestDepth, 46); assert.strictEqual(s.stats.time, time);
+  assert.strictEqual(s.stats.fastest, keep.run.time); assert.strictEqual(s.run.time, 0);
+  assert.deepStrictEqual(s.auto, keep.auto);
+  const ev = DCCore.drainEvents(s);
+  assert.ok(ev.some(e => e.t === 'ascend' && e.runes === p.runesNow && e.depth === 46));
+  assert.strictEqual(A.ascend(s), false, 'not again until depth 30 is cleared again');
+  // runes
+  const rr = V.runes(s);
+  assert.strictEqual(rr.runes, s.runes); assert.strictEqual(rr.rows.length, 4);
+  const dmg0 = V.hero(s).allDamageMult, gold0 = V.hero(s).goldMult, hp0 = V.hero(s).maxHp, off0 = V.offline(s);
+  const have = s.runes, c = rr.rows.find(r => r.id === 'ash').cost;
+  assert.strictEqual(A.buyRune(s, 'ash'), true); assert.strictEqual(s.runes, have - c);
+  assert.ok(Math.abs(V.hero(s).allDamageMult / dmg0 - 1.5) < 1e-9);
+  s.runes = 1000;
+  assert.strictEqual(A.buyRune(s, 'bone', 2), true); assert.ok(Math.abs(V.hero(s).goldMult / gold0 - 2) < 1e-9);
+  assert.strictEqual(A.buyRune(s, 'iron', 1), true); assert.ok(V.hero(s).maxHp > hp0);
+  assert.strictEqual(A.buyRune(s, 'void', 'max'), true);
+  assert.strictEqual(s.runeUp.void, 10); assert.strictEqual(A.buyRune(s, 'void'), false, 'maxed');
+  const off1 = V.offline(s);
+  assert.ok(off1.cap > off0.cap && off1.efficiency > off0.efficiency && off1.efficiency <= 1);
+  s.runes = 0; assert.strictEqual(A.buyRune(s, 'ash'), false);
+  script(s, 500); assertFinite(s, 'state');
+});
+
+test('achievements unlock, pay out and fire one event each', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.ok(V.achievements(s).every(a => !a.done && a.progress >= 0 && a.progress < 1 && a.bonusText));
+  const base = V.hero(s).allDamageMult;
+  let ev = [];
+  for (let i = 0; i < 200 && !s.ach.first_blood; i++) { DCCore.tick(s, 0.1); ev = ev.concat(DCCore.drainEvents(s)); }
+  assert.strictEqual(ev.filter(e => e.t === 'achievement' && e.id === 'first_blood').length, 1);
+  assert.ok(V.achievements(s).find(a => a.id === 'first_blood').done);
+  assert.ok(V.hero(s).allDamageMult > base);
+  for (let i = 0; i < 100; i++) DCCore.tick(s, 0.1);
+  assert.strictEqual(DCCore.drainEvents(s).filter(e => e.t === 'achievement' && e.id === 'first_blood').length, 0);
+  const st = V.stats(s);
+  assert.ok(st.length >= 12 && st.every(r => typeof r.text === 'string' && r.label));
+  assert.ok(st.find(r => r.id === 'kills').value >= 1);
+});
+
+// ------------------------------------------------------------ events
+test('events: bounded queue, drain empties it, shapes are sane', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  s.gold = 1e9; A.buyTraining(s, 'might', 50); for (const p of DCCore.DEFS.party) A.levelParty(s, p.id, 5);
+  const seen = new Set();
+  for (let i = 0; i < 3000; i++) {
+    DCCore.tick(s, 0.1);
+    assert.ok(s.events.length <= DCCore.DEFS.balance.maxEvents);
+    if (i % 400 === 399) for (const e of DCCore.drainEvents(s)) { assert.ok(typeof e.t === 'string'); seen.add(e.t); }
+  }
+  for (let i = 0; i < 3000; i++) DCCore.tick(s, 0.1); // never drained
+  assert.strictEqual(s.events.length, DCCore.DEFS.balance.maxEvents);
+  const ev = DCCore.drainEvents(s);
+  assert.strictEqual(ev.length, DCCore.DEFS.balance.maxEvents); assert.strictEqual(s.events.length, 0);
+  assert.deepStrictEqual(DCCore.drainEvents(s), []);
+  for (const t of ['spawn', 'hit', 'kill', 'depth', 'levelUp']) assert.ok(seen.has(t), 'saw ' + t);
+  assert.ok(ev.filter(e => e.t === 'hit').every(e => e.dmg > 0 && typeof e.crit === 'boolean' && typeof e.src === 'string'));
+  delete s.events; DCCore.tick(s, 1); assert.ok(Array.isArray(s.events), 'a missing queue is recreated');
+});
+
+// ------------------------------------------------------------ big dt / offline
+test('tick: bad dt is ignored; huge dt is safe, fast and summarised', () => {
+  const s = DCCore.load(ROSTERS, MID), snap = DCCore.save(s);
+  for (const bad of [0, -5, NaN, Infinity, -Infinity, 'x', null, undefined]) DCCore.tick(s, bad);
+  assert.strictEqual(DCCore.save(s), snap);
+  DCCore.drainEvents(s);
+  for (const dt of [31, 600, 3600, 86400, 1e7, 1e12]) {
+    const t = DCCore.load(ROSTERS, MID), gold = t.stats.gold;
+    const took = ms(() => DCCore.tick(t, dt));
+    assert.ok(took < 50, 'tick(' + dt + ') took ' + took.toFixed(1) + 'ms');
+    assertFinite(t, 'state after dt ' + dt);
+    const ev = DCCore.drainEvents(t);
+    assert.strictEqual(ev.length, 1); assert.strictEqual(ev[0].t, 'catchup'); assert.strictEqual(ev[0].seconds, Math.min(dt, 30 * 86400));
+    if (dt >= 600) assert.ok(t.stats.gold > gold && ev[0].kills > 0 && ev[0].gold > 0);
+    assert.ok(t.stats.time - s.stats.time <= 30 * 86400 + 1, 'catch-up is capped at 30 days');
+  }
+  // dt just under the threshold is really simulated, in bounded time
+  const t = DCCore.load(ROSTERS, MID);
+  const took = ms(() => DCCore.tick(t, 30));
+  assert.ok(took < 50, 'tick(30) took ' + took.toFixed(1) + 'ms');
+  assert.ok(Math.abs(t.stats.time - s.stats.time - 30) < 1e-6);
+  // real and analytic paths agree to within an order of magnitude
+  const a = DCCore.load(ROSTERS, MID), b = DCCore.load(ROSTERS, MID), g0 = a.stats.gold;
+  for (let i = 0; i < 1800; i++) DCCore.tick(a, 1);
+  DCCore.tick(b, 1800);
+  const ra = a.stats.gold - g0, rb = b.stats.gold - g0;
+  assert.ok(rb > ra / 10 && rb < ra * 10, 'real ' + ra + ' vs fast ' + rb);
+  assert.ok(Math.abs(a.maxDepth - b.maxDepth) <= 10);
+});
+
+test('applyOffline: cap, efficiency, timing, summary, no events', () => {
+  const base = DCCore.load(ROSTERS, MID);
+  DCCore.drainEvents(base);
+  const info = V.offline(base);
+  assert.strictEqual(info.cap, 12 * 3600); assert.strictEqual(info.efficiency, 0.5);
+  for (const bad of [0, -1, NaN, Infinity, 'x', undefined]) {
+    const s = DCCore.load(ROSTERS, MID), sum = DCCore.applyOffline(s, bad);
+    assert.strictEqual(sum.seconds, 0); assert.strictEqual(sum.gold, 0); assert.strictEqual(DCCore.save(s), MID);
+  }
+  const s = DCCore.load(ROSTERS, MID);
+  let sum;
+  const took = ms(() => { sum = DCCore.applyOffline(s, 7 * 86400); });
+  assert.ok(took < 50, 'offline cap took ' + took.toFixed(1) + 'ms');
+  assert.strictEqual(sum.requested, 7 * 86400); assert.strictEqual(sum.seconds, 12 * 3600); assert.strictEqual(sum.capped, true);
+  assert.strictEqual(sum.cap, 12 * 3600); assert.strictEqual(sum.efficiency, 0.5);
+  for (const k of ['gold', 'xp', 'kills', 'bosses', 'deaths', 'levels', 'items', 'depthFrom', 'depthTo', 'depthGained', 'tradeXp']) assert.ok(typeof sum[k] === 'number' && sum[k] >= 0, k);
+  assert.ok(sum.gold > 0 && sum.xp > 0 && sum.kills > 100 && sum.tradeXp > 0);
+  assert.strictEqual(sum.depthTo - sum.depthFrom, sum.depthGained); assert.strictEqual(sum.depthTo, s.maxDepth);
+  assert.deepStrictEqual(Object.keys(sum.tradeLevels).sort(), ['fishing', 'foraging', 'mining', 'woodcutting']);
+  assert.ok(Object.values(sum.tradeLevels).reduce((a, b) => a + b, 0) > 0);
+  assert.ok(Array.isArray(sum.achievements));
+  assert.ok(Math.abs(s.stats.gold - base.stats.gold - sum.gold) <= sum.gold * 0.5 + 1, 'summary gold matches what was banked (salvage aside)');
+  assert.strictEqual(s.stats.time - base.stats.time, 12 * 3600); assert.strictEqual(s.stats.offline, 12 * 3600);
+  assert.strictEqual(s.events.length, 0, 'offline progress is silent');
+  assertFinite(s, 'state'); assertFinite(sum, 'summary'); assertFinite(allViews(s), 'views', true);
+  // short absences are not capped; efficiency halves the take
+  const a = DCCore.load(ROSTERS, MID), b = DCCore.load(ROSTERS, MID);
+  A.toggleAuto(a, 'descend', false); A.toggleAuto(b, 'descend', false);
+  const sa = DCCore.applyOffline(a, 600);
+  assert.strictEqual(sa.capped, false); assert.strictEqual(sa.seconds, 600);
+  b.runeUp.void = 10;
+  const sb = DCCore.applyOffline(b, 600);
+  assert.strictEqual(sb.efficiency, 1); assert.strictEqual(sb.cap, 32 * 3600);
+  assert.ok(sb.gold > sa.gold * 1.5, 'Void improves offline efficiency');
+  // deterministic
+  const c = DCCore.load(ROSTERS, MID), d = DCCore.load(ROSTERS, MID);
+  DCCore.applyOffline(c, 5000); DCCore.applyOffline(d, 5000);
+  assert.strictEqual(DCCore.save(c), DCCore.save(d));
+  // a brand-new game left alone
+  const n = DCCore.create(ROSTERS, { seed: 1 }), sn = DCCore.applyOffline(n, 86400);
+  assert.ok(sn.depthGained >= 1 && sn.kills > 0); assertFinite(n, 'state');
+});
+
+// ------------------------------------------------------------ numbers
+test('no NaN/Infinity after a long bot run (2h, with ascensions)', () => {
+  const s = played(7200, 3);
+  assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+  assert.ok(s.stats.bestDepth >= 30 && s.stats.kills > 1000);
+  const o = DCCore.load(ROSTERS, DCCore.save(s));
+  assert.strictEqual(DCCore.save(o), DCCore.save(s));
+});
+
+test('no NaN/Infinity at depth 2000 and beyond (force-set), weak and godlike heroes', () => {
+  for (const depth of [500, 1000, 2000, 2400, 5000, 100000]) {
+    for (const god of [false, true]) {
+      const s = DCCore.create(ROSTERS, { seed: depth });
+      s.maxDepth = depth; s.stats.bestDepth = depth; A.setDepth(s, depth);
+      if (god) {
+        s.training.might = 20000; s.training.vitality = 20000; s.training.fortune = 5000; s.hero.lvl = 3000;
+        for (const p of DCCore.DEFS.party) s.party[p.id] = 15000;
+        s.runeUp.ash = 1000; s.runeUp.bone = 1000; s.runeUp.iron = 20; s.gold = 1e299;
+        s.gear.weapon = { id: s.nextId++, s: 'weapon', n: 'Big Stick', q: 4, il: depth, up: 10, a: [['dmg', 1], ['critDmg', 1], ['speed', 1]] };
+      }
+      for (let i = 0; i < 300; i++) { DCCore.tick(s, 0.1); if (i % 5 === 0) A.strike(s); }
+      assertFinite(s, 'state d' + depth); assertFinite(allViews(s), 'views d' + depth, true);
+      if (god && depth <= 2000) assert.ok(s.stats.kills > 0, 'a godlike hero still kills at depth ' + depth);
+      A.buyTraining(s, 'might', 'max'); A.levelParty(s, 'fighter', 'max'); A.buyTraining(s, 'fortune', 10);
+      DCCore.tick(s, 5000);
+      const sum = DCCore.applyOffline(s, 1e6);
+      assertFinite(sum, 'summary d' + depth); assertFinite(s, 'state d' + depth + ' after offline');
+      if (s.maxDepth > 30) { assert.strictEqual(A.ascend(s), true); assertFinite(s, 'state after ascend'); }
+      DCCore.tick(s, 10); assertFinite(allViews(s), 'views after ascend', true);
+      const r = DCCore.load(ROSTERS, DCCore.save(s));
+      assertFinite(r, 'reloaded');
+      for (const k of ['monster', 'hero', 'progress']) assert.ok(DCCore.format(V[k](r).depth || 0) !== undefined);
+    }
+  }
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  s.maxDepth = 2000; A.setDepth(s, 2000); DCCore.tick(s, 1);
+  const m = V.monster(s);
+  assert.ok(m.maxHp > 1e100 && m.maxHp < 1e300, 'depth-2000 health is a real number: ' + m.maxHp);
+  assert.ok(V.rates(s).goldPerKill > 1e50 && V.rates(s).goldPerKill < 1e300);
+  assert.ok(/e\d+$/.test(DCCore.format(m.maxHp)));
+});
+
+test('offline / catch-up at every stage of a run is fast (<50ms) and finite', () => {
+  const s = DCCore.create(ROSTERS, { seed: 21 }), bot = makeBot(s, { stall: 600 });
+  let worst = 0;
+  for (let t = 1; t <= 5400; t++) {
+    DCCore.tick(s, 1); DCCore.drainEvents(s);
+    if (t % 10 === 0) bot.act();
+    if (t % 300 === 0) {
+      const c = DCCore.load(ROSTERS, DCCore.save(s));
+      worst = Math.max(worst, ms(() => DCCore.applyOffline(c, 1e9)));
+      assertFinite(c, 'offline copy at t=' + t);
+      assert.ok(c.maxDepth >= s.maxDepth && c.stats.gold >= s.stats.gold);
+    }
+  }
+  assert.ok(worst < 50, 'worst offline call ' + worst.toFixed(1) + 'ms');
+});
+
+// ------------------------------------------------------------ optional: the real art.js rosters
+test('works with the rosters exported by ../art.js (skipped if art.js is not loadable yet)', () => {
+  let art = null;
+  try { art = require(path.join(__dirname, '..', 'art.js')); } catch (e) { /* not ready */ }
+  const r = art && (art.ROSTERS || (globalThis.DCArt && globalThis.DCArt.ROSTERS));
+  if (!r) { console.log('       (art.js rosters not available - skipped)'); return; }
+  const s = DCCore.create(r, { seed: 1 });
+  s.maxDepth = 200;
+  for (let d = 1; d <= 200; d += 13) {
+    A.setDepth(s, d); DCCore.tick(s, 1);
+    const m = V.monster(s), b = V.biome(d);
+    assert.strictEqual(m.biome, b.key); assert.strictEqual(m.nm, r[b.key][m.index].nm);
+  }
+  assertFinite(s, 'state');
+});
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);
