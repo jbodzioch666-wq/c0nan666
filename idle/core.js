@@ -1446,7 +1446,10 @@ var view = {
   stats: function (state) {
     return STAT_DEFS.map(function (d) {
       var v = state.stats[d[0]];
-      return { id: d[0], label: d[1], value: v, text: d[2] === 't' ? formatTime(v) : format(Math.floor(v)) };
+      // depths and levels read as plain integers (not '2.00K'); no ascension yet is a dash, not '0s'
+      var text = d[2] === 't' ? (d[0] === 'fastest' && !(v > 0) ? '\u2014' : formatTime(v))
+        : ((d[0] === 'bestDepth' || d[0] === 'bestLevel') && v < 1e6 ? String(Math.floor(v)) : format(Math.floor(v)));
+      return { id: d[0], label: d[1], value: v, text: text };
     });
   },
   settings: function (state) { return { autoDescend: state.auto.descend, autoEquip: state.auto.equip, autoSalvage: state.auto.salvage }; },

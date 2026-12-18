@@ -116,7 +116,7 @@ function parseSaveText(text) { // export string (base64), wrapper JSON or a bare
   if (text.charAt(0) !== '{') { const d = b64d(text.replace(/\s+/g, '')); if (d) text = d; }
   try { obj = JSON.parse(text); } catch (e) { return null; }
   if (!obj || typeof obj !== 'object') return null;
-  if (obj.core && typeof obj.core === 'object') return { core: obj.core, ui: obj.ui, at: obj.at };
+  if (obj.core && typeof obj.core === 'object') return obj.core.hero && obj.core.training ? { core: obj.core, ui: obj.ui, at: obj.at } : null;
   if (obj.hero && obj.training) return { core: obj, ui: null, at: null };
   return null;
 }
@@ -295,8 +295,9 @@ function settingsDialog() {
           if (!out.value) out.value = b64e(pack());
           out.focus(); out.select();
           let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* ignore */ }
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.value).then(() => say('Copied to the clipboard.'), () => { if (!ok) say('Select the text and copy it by hand.', true); });
-          else say(ok ? 'Copied to the clipboard.' : 'Select the text and copy it by hand.', !ok);
+          if (ok) say('Copied to the clipboard.');
+          else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.value).then(() => say('Copied to the clipboard.'), () => say('Select the text and copy it by hand.', true));
+          else say('Select the text and copy it by hand.', true);
         } }))));
     b.appendChild(out);
     b.appendChild(h('div.set-row', h('div.lab', 'Import', h('small', { text: 'Replaces the current game.' })),
@@ -306,7 +307,7 @@ function settingsDialog() {
         const s = K.load(D.ROSTERS, w.core);
         if (s.loadError) { say('That save could not be read: ' + s.loadError, true); sfx('error'); return; }
         applyUi(w.ui); applyAudio(); replaceState(s); saveNow();
-        say('Save imported.'); inp.value = ''; log('Imported a saved game.', 'magic'); sfx('vault');
+        closeDialog(); toast('Save imported', 'Depth ' + state.depth + ', hero level ' + state.hero.lvl + '.', 'small'); log('Imported a saved game.', 'magic'); sfx('vault');
       } })));
     b.appendChild(inp);
     b.appendChild(msg);
@@ -329,7 +330,11 @@ function travelDialog() {
   const p = V.progress(state);
   openDialog({ title: 'Travel', sub: 'Walk to any depth you have unlocked (1\u2013' + p.maxDepth + '). With auto-descend on, the party heads back down after each quota of kills.', build: (b) => {
     const num = h('input', { type: 'number', min: '1', max: String(p.maxDepth), value: String(p.depth), 'aria-label': 'Depth', inputmode: 'numeric' });
-    const go = (d) => { d = clamp(Math.round(Number(d)) || 1, 1, V.progress(state).maxDepth); if (A.setDepth(state, d)) sfx('stairs'); closeDialog(); };
+    const go = (d) => { // an empty or non-numeric box leaves the party where it is
+      const n = typeof d === 'string' && d.trim() === '' ? NaN : Math.round(Number(d));
+      if (n === n && A.setDepth(state, clamp(n, 1, V.progress(state).maxDepth))) sfx('stairs');
+      closeDialog();
+    };
     num.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(num.value); } });
     b.appendChild(h('div.travel-go', num,
       h('button.btn.primary', { type: 'button', text: 'Go', onclick: () => go(num.value) }),
@@ -379,7 +384,10 @@ window.addEventListener('resize', () => { sc.needSize = true; });
 
 function mobSize(m) {
   const base = sc.S * 1.08 * clamp(m.h, 0.5, 1.4) * (m.boss ? 1.32 : 1);
-  return Math.round(Math.min(base, sc.h * 0.8, sc.w * 0.5));
+  // the art reaches ~0.93 of its size above the feet: keep its head out from under the nameplate
+  const plate = $('mobplate'), top = plate ? plate.offsetTop + plate.offsetHeight : 0;
+  const room = sc.groundY > top + 40 ? (sc.groundY - top + 6) / (0.93 + (m.lift || 0)) : Infinity;
+  return Math.round(Math.min(base, sc.h * 0.8, sc.w * 0.5, room));
 }
 function makeMob(mv, fresh) {
   const roster = D.ROSTERS[mv.biome] || D.ROSTERS.dungeon;
@@ -609,7 +617,7 @@ function sceneText(ctx, text, sub, col, a, y) {
 }
 
 // ============================================================= core events
-let lastKillLog = 0;
+let lastKillLog = 0, packNoteAt = 0;
 function onEvent(e, live) {
   switch (e.t) {
     case 'hit':
@@ -650,6 +658,7 @@ function onEvent(e, live) {
     case 'loot': {
       const it = e.item || {};
       if (e.auto !== 'salvaged') log('Found ' + (it.n || 'an item') + (e.auto === 'equipped' ? ' (equipped)' : ''), 'loot', D.qualityColor(it.q || 0));
+      else if (!((it.q || 0) < state.auto.salvage) && Date.now() - packNoteAt > 60000) { packNoteAt = Date.now(); log('The pack is full: new finds are salvaged on the spot.', 'hit'); toast('The pack is full', 'New finds are being salvaged. Make room on the Gear panel.', 'small'); }
       if (live) { sceneLoot(e); if (e.auto !== 'salvaged') sfx('loot', 0.5); }
       dirtyGear = true;
       break;
@@ -699,7 +708,7 @@ function onEvent(e, live) {
 
 // ============================================================ static chrome
 icon($('btnUp'), 'up'); icon($('btnDown'), 'down'); icon($('btnSettings'), 'gear');
-(function () { const c = hidpi($('icoGold'), 18, 18); D.drawObject(c, 'gold', 9, 9, 18); const e = hidpi($('heroEmblem'), 38, 38); D.drawClassIcon(e, HERO_CLASS, 19, 19, 28); })();
+(function () { const c = hidpi($('icoGold'), 18, 18); D.drawObject(c, 'gold', 9, 9, 18); const e = hidpi($('heroEmblem'), 38, 38); D.drawHero(e, HERO_CLASS, 19, 38, 76); })();
 const R = {}; ['cGold', 'cShards', 'cRunes', 'chipRunes', 'cDps', 'cGps', 'dDepth', 'dBiome', 'dDesc', 'dKills', 'dKillsK', 'dKillBar', 'dBoss', 'btnAuto', 'btnUp', 'btnDown', 'btnDepth',
   'mobplate', 'mpName', 'mpLv', 'mpHpBar', 'mpHp', 'mpTimer', 'mpTimerBar', 'mpTimerTxt', 'mpAbil', 'hint', 'hLv', 'hHpBar', 'hHp', 'hXpBar', 'hXp', 'btnStrike', 'btnMute', 'btnSettings', 'tabs', 'panels']
   .forEach((id) => { R[id] = $(id); });
@@ -755,13 +764,13 @@ function updHeader() {
   const nb = p.isBossDepth && !bossNow ? p.depth + K.DEFS.balance.bossEvery : p.nextBossDepth;
   T(R.dBoss, bossNow ? 'Boss floor' : 'Boss at ' + nb); C(R.dBoss, 'now', bossNow); C(R.dBoss, 'next', !bossNow && nb - p.depth <= 1);
   AT(R.btnAuto, 'aria-pressed', p.autoDescend);
-  OFF(R.btnDown, !p.canDescend); OFF(R.btnUp, !p.canGoUp);
+  OFF(R.btnDown, !p.canDescend); OFF(R.btnUp, !p.canGoUp); C(R.btnDown, 'ready', p.canDescend && !p.autoDescend && p.depth === p.maxDepth - 1);
   AT(R.btnDown, 'title', p.canDescend ? 'Stairs down (\u2193 or ])' : p.depth < p.maxDepth ? 'Stairs down' : 'Locked: ' + (bossNow ? 'defeat the boss' : 'slay ' + Math.max(0, p.quota - p.kills) + ' more'));
   AT(R.btnUp, 'title', 'Stairs up (\u2191 or [)');
   if (!ui.hintDone) {
     const bought = K.DEFS.training.some(t => state.training[t.id] > 0) || hiredIds().length > 0;
-    if (state.stats.strikes > 0 && bought) { ui.hintDone = true; R.hint.classList.add('fade'); setTimeout(() => { R.hint.hidden = true; }, 900); }
-    else SHOW(R.hint, true);
+    if ((state.stats.strikes > 0 && bought) || state.maxDepth > 3 || state.stats.ascensions > 0) { ui.hintDone = true; R.hint.classList.add('fade'); setTimeout(() => { if (ui.hintDone) SHOW(R.hint, false); }, 900); }
+    else { R.hint.classList.remove('fade'); SHOW(R.hint, true); }
   }
 }
 
@@ -852,7 +861,7 @@ const act = (ok, good) => { if (ok) sfx(good || 'potion', 0.08); else sfx('error
       const r = rows[t.id];
       T(r.lv, 'Lv ' + t.level + (t.maxLevel ? ' / ' + t.maxLevel : ''));
       T(r.cur, t.effectText); SHOW(r.arrow, !t.maxed); T(r.next, t.maxed ? '' : t.nextText);
-      T(r.hint, t.maxed ? 'Fully trained.' : (t.nextMilestone ? 'Milestone at Lv ' + t.nextMilestone + '. ' : ''));
+      T(r.hint, t.maxed ? 'Fully trained.' : (t.nextMilestone && t.nextMilestone !== t.maxLevel ? 'Milestone at Lv ' + t.nextMilestone + '. ' : ''));
       T(r.gain, t.maxed ? '' : gainText(t));
       C(r.row, 'best', bestBuy === 't:' + t.id);
       setBuy(r, V.bulk(state, 'training', t.id, ui.buyMode), t.maxed);
@@ -898,7 +907,7 @@ function drawPortrait(cvs, cls, race, locked) {
       if (r.pstate !== ps) { r.pstate = ps; drawPortrait(r.pc, m.cls, PARTY_RACE[m.id], !m.hired); }
       C(r.row, 'locked', !m.hired);
       T(r.lv, m.hired ? 'Lv ' + m.level : m.unlocked ? 'for hire' : 'locked');
-      if (m.hired) { T(r.cur, F(m.dps) + ' dps'); SHOW(r.arrow, true); T(r.next, F(m.nextDps)); T(r.hint, m.supportText + (m.nextMilestone ? ' \u00b7 milestone at Lv ' + m.nextMilestone : '') + ' \u00b7 '); T(r.gain, gainText(m)); }
+      if (m.hired) { T(r.cur, F(m.dps) + ' dps'); SHOW(r.arrow, true); T(r.next, F(m.nextDps)); const g = gainText(m); T(r.hint, m.supportText + (m.nextMilestone ? ' \u00b7 milestone at Lv ' + m.nextMilestone : '') + (g ? ' \u00b7 ' : '')); T(r.gain, g); }
       else { T(r.cur, m.desc); SHOW(r.arrow, false); T(r.next, ''); T(r.hint, m.unlocked ? m.support + ' ' : 'Hire the companion above first.'); T(r.gain, m.unlocked ? gainText(m) : ''); }
       C(r.row, 'best', bestBuy === 'p:' + m.id);
       if (m.hired) setBuy(r, V.bulk(state, 'party', m.id, ui.buyMode), false, '', 'Level');
@@ -985,7 +994,7 @@ function cmpNode(c) {
       const can = it.reforgeCost != null && state.shards >= it.reforgeCost;
       const rf = h('button.btn.small.primary' + (can ? '' : '.is-off'), { type: 'button', 'data-act': 'reforge', text: it.reforgeCost == null ? 'Fully reforged' : 'Reforge \u00b7 ' + F(it.reforgeCost) + ' shards', title: '+10% to this item per reforge',
         onclick: () => act(A.reforge(state, sel.slot), 'spell') });
-      add(btns, rf, h('button.btn.small', { type: 'button', 'data-act': 'unequip', text: 'Unequip', onclick: () => { act(A.unequip(state, sel.slot), 'loot'); } }));
+      add(btns, rf, h('button.btn.small', { type: 'button', 'data-act': 'unequip', text: 'Unequip', onclick: () => { if (!act(A.unequip(state, sel.slot), 'loot') && state.inv.length >= K.DEFS.balance.invCap) toast('The pack is full', 'Salvage something to make room.', 'small'); } }));
     } else {
       add(btns, h('button.btn.small.primary', { type: 'button', 'data-act': 'equip', text: 'Equip', onclick: () => { const id = it.id; if (act(A.equip(state, id), 'loot')) { sel = null; dirtyGear = true; P.update(); } } }),
         h('button.btn.small', { type: 'button', 'data-act': 'salvage', text: 'Salvage', title: 'Break it down for gold and shards', onclick: () => { if (act(A.salvage(state, it.id), 'gold')) { sel = null; dirtyGear = true; P.update(); } } }));
@@ -1207,6 +1216,11 @@ function frame(nowPerf) {
 function noteStorage() { if (!storageOK && !storageNoted) { storageNoted = true; log('Browser storage is unavailable here: progress will last until this tab closes. Settings has an export.', ''); } }
 
 // =================================================================== input
+// was the focused control reached with the keyboard (Tab) or with the pointer? (:focus-visible cannot tell us: Chromium
+// switches it on for a mouse-focused button as soon as any key goes down)
+let kbFocus = false;
+window.addEventListener('pointerdown', () => { kbFocus = false; }, true);
+window.addEventListener('keydown', (e) => { if (e.key === 'Tab') kbFocus = true; }, true);
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (dlg) { if (e.key === 'Escape') { e.preventDefault(); closeDialog(); } return; }
@@ -1215,7 +1229,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key;
   if (k === ' ' || k === 'Spacebar') {
     // Space strikes, except when a control was focused with the keyboard: then it presses that control as usual
-    if (tag === 'BUTTON' && el.matches(':focus-visible') && el !== cv) return;
+    if (tag === 'BUTTON' && kbFocus && el !== cv) return;
     e.preventDefault(); strike(); return;
   }
   if (k >= '1' && k <= '6') { showTab(TABS[Number(k) - 1].id); return; }
@@ -1225,7 +1239,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'Escape') hideTip();
 });
 document.addEventListener('keyup', (e) => { // a Space keyup must not also click a mouse-focused button
-  if ((e.key === ' ' || e.key === 'Spacebar') && !dlg && e.target && e.target.tagName === 'BUTTON' && !e.target.matches(':focus-visible')) e.preventDefault();
+  if ((e.key === ' ' || e.key === 'Spacebar') && !dlg && e.target && e.target.tagName === 'BUTTON' && !kbFocus) e.preventDefault();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 window.addEventListener('pagehide', saveNow);

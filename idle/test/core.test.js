@@ -658,6 +658,17 @@ test('offline / catch-up at every stage of a run is fast (<50ms) and finite', ()
   assert.ok(worst < 50, 'worst offline call ' + worst.toFixed(1) + 'ms');
 });
 
+test('stats view: depth / level are plain integers and "fastest ascension" is a dash until there is one (QA regression)', () => {
+  const s = DCCore.create(ROSTERS, { seed: 3 });
+  const txt = (id) => V.stats(s).find((r) => r.id === id).text;
+  assert.strictEqual(txt('fastest'), '\u2014');
+  s.stats.bestDepth = 2000; s.stats.bestLevel = 6000; s.stats.fastest = 754;
+  assert.strictEqual(txt('bestDepth'), '2000');
+  assert.strictEqual(txt('bestLevel'), '6000');
+  assert.strictEqual(txt('fastest'), DCCore.formatTime(754));
+  assert.strictEqual(txt('kills'), '0');
+});
+
 // ------------------------------------------------------------ optional: the real art.js rosters
 test('works with the rosters exported by ../art.js (skipped if art.js is not loadable yet)', () => {
   let art = null;
