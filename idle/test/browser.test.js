@@ -1,0 +1,495 @@
+#!/usr/bin/env node
+/* Depthcrawl Idle - browser regression tests (Playwright, real Chromium).
+ *   node idle/test/browser.test.js [--headed] [--soft] [--only=name[,name]] [--pos=X,Y]
+ * Exit code 1 on any failure, 2 when Playwright cannot be found. See README.md.
+ * Waits are by the clock or by waitForFunction on game state, never by counting frames. */
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+
+// ------------------------------------------------------------------ arguments
+const argv = process.argv.slice(2);
+const flag = (n) => argv.includes('--' + n);
+const opt = (n) => { const a = argv.find(x => x.startsWith('--' + n + '=')); return a ? a.slice(n.length + 3) : null; };
+const HEADED = flag('headed'), SOFT = flag('soft');
+const ONLY = opt('only') ? opt('only').split(',') : null;
+const POS = (opt('pos') || process.env.DC_TEST_POS || '-1608,228');
+const GAME_URL = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+const SAVE_KEY = 'depthcrawl-idle-save-v1';
+
+// ------------------------------------------------------------- find playwright
+function findPlaywright() {
+  const tries = [];
+  if (process.env.DC_PLAYWRIGHT) tries.push(process.env.DC_PLAYWRIGHT);
+  tries.push('playwright', 'C:/Users/c0nan/c0nan666/tools/tests/node_modules/playwright');
+  for (const t of tries) { try { return require(t); } catch (e) { /* next */ } }
+  console.error('Playwright not found. Set DC_PLAYWRIGHT to its folder, install it (npm i playwright), or keep\n' +
+    'C:/Users/c0nan/c0nan666/tools/tests/node_modules/playwright. Tried: ' + tries.join(', '));
+  process.exit(2);
+}
+const { chromium } = findPlaywright();
+
+// ------------------------------------------------------------------ plumbing
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const T_SCALE = SOFT ? 2.5 : 1;            // software GL is slow: stretch every wait
+const tmo = (ms) => Math.round(ms * T_SCALE);
+const cases = [];
+function test(name, o, fn) { if (typeof o === 'function') { fn = o; o = {}; } cases.push({ name, o, fn }); }
+function check(cond, msg) { if (!cond) throw new Error(msg); }
+
+let browser = null;
+async function launch() {
+  const args = ['--ignore-gpu-blocklist'];
+  if (SOFT) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader');
+  if (HEADED) args.push('--window-position=' + POS, '--window-size=1400,960');
+  browser = await chromium.launch({ headless: !HEADED, args });
+}
+
+// A test gets t.page(ctxOptions, seedSave) -> page. Every page's console errors and page errors are collected.
+function makeT() {
+  const t = { errors: [], contexts: [], notes: [], skipped: null };
+  t.skip = (why) => { t.skipped = why; throw Object.assign(new Error('skip'), { isSkip: true }); };
+  t.page = async (ctxOpts, seed) => {
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }, ctxOpts || {}));
+    t.contexts.push(ctx);
+    // the Google Fonts stylesheet: answer it empty so the run needs no network and logs no failed request
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    // seed localStorage once (the game saves again on unload, so a plain reload must not re-seed)
+    if (seed != null) {
+      await ctx.addInitScript(([k, v]) => {
+        try { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } } catch (e) { /* ignore */ }
+      }, [SAVE_KEY, typeof seed === 'string' ? seed : JSON.stringify(seed)]);
+    }
+    const page = await ctx.newPage();
+    page.on('console', (m) => { if (m.type() === 'error') t.errors.push('console: ' + m.text()); });
+    page.on('pageerror', (e) => t.errors.push('pageerror: ' + (e && e.message || e)));
+    return page;
+  };
+  return t;
+}
+
+// ------------------------------------------------------------------- helpers
+async function boot(page, o) {
+  o = o || {};
+  await page.goto(GAME_URL);
+  await page.waitForFunction(() => !!window.DCIdle && !!window.DCIdle.state, null, { timeout: tmo(30000) });
+  // the auto quality step-down would make slow machines flaky: switch it off (a manual choice does the same)
+  await page.evaluate(() => { window.DCIdle.scene3d.auto.on = false; });
+  if (o.figures !== false) await waitFigures(page);
+}
+const has3d = (page) => page.evaluate(() => window.DCIdle.scene3d.mode === '3d');
+// 3D: every figure built and the region's scenery up. 2D: nothing to wait for.
+async function waitFigures(page, timeout) {
+  await page.waitForFunction(() => {
+    const d = window.DCIdle.scene3d; if (d.mode !== '3d') return true;
+    const i = d.info(); const s3 = d.s3;
+    return i.figures.length > 0 && i.figures.every(f => f.ready) && !s3.busy() && (!i.scenery || i.scenery.ready || i.scenery.failed);
+  }, null, { timeout: tmo(timeout || 60000) });
+}
+const giveGold = (page, n) => page.evaluate((n) => { window.DCIdle.state.gold = n; }, n === undefined ? 1e9 : n);
+const hireAll = (page) => page.evaluate(() => {
+  const { core, state } = window.DCIdle; state.gold = 1e12;
+  for (const d of core.DEFS.party) core.actions.hire(state, d.id);
+  return core.DEFS.party.filter(d => state.party[d.id] > 0).length;
+});
+const gotoDepth = (page, d) => page.evaluate((d) => { const { core, state } = window.DCIdle; if (state.maxDepth < d) state.maxDepth = d; return core.actions.setDepth(state, d); }, d);
+const tickCore = (page, secs, step) => page.evaluate(([s, st]) => { const { core, state } = window.DCIdle; for (let t = 0; t < s; t += st) core.tick(state, st); }, [secs, step || 1]);
+const stat = (page, fn, arg) => page.evaluate(fn, arg);
+const strikes = (page) => page.evaluate(() => window.DCIdle.state.stats.strikes);
+// a strike only lands on a live monster (and after its cooldown): repeat the input until the counter moves
+async function strikeVia(page, input, ms) {
+  const end = Date.now() + tmo(ms || 15000);
+  while (Date.now() < end) {
+    const s0 = await strikes(page);
+    await input();
+    try { await page.waitForFunction((s) => window.DCIdle.state.stats.strikes > s, s0, { timeout: 700 }); return; } catch (e) { /* monster dead or on cooldown: try again */ }
+  }
+  throw new Error('no strike registered from the input within ' + (ms || 15000) + 'ms');
+}
+async function openSettings(page) { await page.click('#btnSettings'); await page.waitForSelector('#modal .dialog', { timeout: tmo(5000) }); }
+async function closeDialog(page) { await page.keyboard.press('Escape'); await page.waitForFunction(() => document.getElementById('modal').hidden, null, { timeout: tmo(5000) }); }
+// a screenshot of `sel` is decoded in the page: how many different colours does a coarse grid of it hold?
+async function colourCount(page, sel) {
+  const el = await page.$(sel); check(el, 'no element ' + sel);
+  const png = (await el.screenshot()).toString('base64');
+  return page.evaluate(async (b64) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const seen = new Set(); const N = 24;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const d = x.getImageData(Math.min(img.width - 1, Math.floor((i + 0.5) * img.width / N)), Math.min(img.height - 1, Math.floor((j + 0.5) * img.height / N)), 1, 1).data;
+      seen.add((d[0] >> 3) + ',' + (d[1] >> 3) + ',' + (d[2] >> 3));
+    }
+    return seen.size;
+  }, png);
+}
+// every number reachable from the game state must be finite
+const finiteState = (page) => page.evaluate(() => {
+  const bad = []; const walk = (v, p, d) => {
+    if (d > 8) return;
+    if (typeof v === 'number') { if (!isFinite(v)) bad.push(p + '=' + v); }
+    else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], p + '.' + k, d + 1);
+  };
+  walk(window.DCIdle.state, 'state', 0); return bad.slice(0, 5);
+});
+const TAB_IDS = ['hero', 'party', 'gear', 'trades', 'ascend', 'records'];
+// which region key a depth belongs to, and one mid-region depth per region
+const regionDepths = (page) => page.evaluate(() => {
+  const { core, state } = window.DCIdle, out = {};
+  for (let d = 1; d <= 400; d++) { const k = core.view.biome(d).key; (out[k] = out[k] || []).push(d); }
+  const res = []; for (const k of Object.keys(out)) res.push({ key: k, depth: out[k][Math.min(out[k].length - 1, 10)] });
+  return res;
+});
+
+// ---------------------------------------------------------------------- tests
+test('boot', async (t) => {
+  const page = await t.page();
+  await boot(page);
+  check(await page.evaluate(() => !!window.DCIdle.core && !!window.DCIdle.ui && !!window.DCIdle.scene), 'DCIdle handle incomplete');
+  const box = await (await page.$('#scene')).boundingBox();
+  check(box && box.width > 100 && box.height > 100, 'scene canvas has no size: ' + JSON.stringify(box));
+  check(await page.evaluate(() => { const c = document.getElementById('scene'); return c.width > 0 && c.height > 0; }), 'scene canvas backing store is empty');
+  await page.waitForFunction(() => document.getElementById('mpName').textContent.trim().length > 0, null, { timeout: tmo(20000) });
+  const g0 = await page.evaluate(() => window.DCIdle.state.gold);
+  await page.waitForFunction((g) => window.DCIdle.state.gold > g, g0, { timeout: tmo(30000) });
+  await page.waitForFunction(() => parseFloat(document.getElementById('cGold').textContent) >= 0 && document.getElementById('cGold').textContent.length > 0);
+});
+
+test('3D mode', async (t) => {
+  const page = await t.page();
+  await boot(page, { figures: false });
+  if (!(await has3d(page))) { const off = await page.evaluate(() => window.DCIdle.scene3d.off); t.skip('WebGL unavailable (3D off=' + off + ')'); }
+  await waitFigures(page);
+  const info = await page.evaluate(() => window.DCIdle.scene3d.info());
+  check(info.figures.length >= 2, 'expected hero and monster figures, got ' + info.figures.length);
+  check(info.figures.every(f => f.ready), 'figures not ready');
+  await page.waitForFunction(() => { const i = window.DCIdle.scene3d.info(); return i.renderer && i.renderer.calls > 0; }, null, { timeout: tmo(15000) });
+  // let the opaque scenery come up, then the picture must hold many colours
+  await page.waitForFunction(() => { const i = window.DCIdle.scene3d.info(); return i.scenery && i.scenery.ready; }, null, { timeout: tmo(60000) });
+  const n = await colourCount(page, '#scenewrap');
+  check(n >= 6, 'the 3D scene looks blank: only ' + n + ' distinct colours in the grid');
+});
+
+test('quality switch', { timeout: 240000 }, async (t) => {
+  const page = await t.page();
+  await boot(page);
+  const can3d = await has3d(page);
+  if (!can3d) t.notes.push('no WebGL: only the 2D button is tested');
+  const order = can3d ? ['high', 'medium', 'low', '2d', 'medium'] : ['2d'];
+  const label = { high: 'High', medium: 'Medium', low: 'Low', '2d': '2D' };
+  for (const q of order) {
+    await openSettings(page);
+    const btn = page.locator('#modal .seg[aria-label="Scene quality"] button', { hasText: new RegExp('^' + label[q] + '$') });
+    await btn.click({ timeout: tmo(5000) });
+    await page.waitForFunction((q) => window.DCIdle.scene3d.quality === q, q);
+    await closeDialog(page);
+    if (q === '2d' || !can3d) check(await page.evaluate(() => window.DCIdle.scene3d.mode === '2d'), 'expected 2D mode after ' + q);
+    else { await page.waitForFunction(() => window.DCIdle.scene3d.mode === '3d', null, { timeout: tmo(20000) }); await waitFigures(page); }
+    // the game keeps running at every setting
+    const g = await page.evaluate(() => window.DCIdle.state.run.time);
+    await page.waitForFunction((g) => window.DCIdle.state.run.time > g + 0.5, g, { timeout: tmo(15000) });
+  }
+});
+
+test('strike', async (t) => {
+  const page = await t.page();
+  await boot(page);
+  const box = await (await page.$('#scene')).boundingBox();
+  await strikeVia(page, () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2));
+  await strikeVia(page, () => page.keyboard.press('Space'));
+});
+
+test('tabs', async (t) => {
+  const page = await t.page();
+  await boot(page, { figures: false });
+  const names = { hero: 'Hero', party: 'Party', gear: 'Gear', trades: 'Trades', ascend: 'Ascend', records: 'Records' };
+  const expectOnly = async (id, how) => {
+    for (const o of TAB_IDS) {
+      const vis = await page.isVisible('#panel-' + o), sel = await page.getAttribute('#tab-' + o, 'aria-selected');
+      check(vis === (o === id), how + ': panel-' + o + ' visible=' + vis + ' (wanted ' + (o === id) + ')');
+      check(sel === String(o === id), how + ': tab-' + o + ' aria-selected=' + sel);
+    }
+  };
+  for (let i = 0; i < 6; i++) { await page.keyboard.press(String(i + 1)); await expectOnly(TAB_IDS[i], 'key ' + (i + 1)); }
+  await page.keyboard.press('1');
+  for (const id of TAB_IDS.slice().reverse()) {
+    await page.click('#tab-' + id); await expectOnly(id, 'click ' + names[id]);
+    check((await page.textContent('#tab-' + id)).includes(names[id]), 'tab label for ' + id);
+  }
+});
+
+test('buy', async (t) => {
+  const page = await t.page();
+  await boot(page);
+  await giveGold(page, 1e9);
+  const tid = await page.evaluate(() => window.DCIdle.core.DEFS.training[0].id);
+  const l0 = await page.evaluate((id) => window.DCIdle.state.training[id] | 0, tid);
+  await page.keyboard.press('1');
+  const buy = page.locator('#panel-hero .up-row .buy').first();
+  await page.waitForFunction(() => !document.querySelector('#panel-hero .up-row .buy').classList.contains('is-off') && !document.querySelector('#panel-hero .up-row .buy').disabled, null, { timeout: tmo(10000) });
+  await buy.click();
+  await page.waitForFunction(([id, l]) => window.DCIdle.state.training[id] > l, [tid, l0], { timeout: tmo(5000) });
+  // hire the first companion with its button: a party figure joins the 3D scene
+  await giveGold(page, 1e9);
+  await page.keyboard.press('2');
+  const hire = page.locator('#panel-party .up-row .buy').first();
+  check((await hire.textContent()).includes('Hire'), 'first party button should say Hire: ' + await hire.textContent());
+  await page.waitForFunction(() => { const b = document.querySelector('#panel-party .up-row .buy'); return !b.disabled && !b.classList.contains('is-off'); }, null, { timeout: tmo(10000) });
+  const n0 = await page.evaluate(() => window.DCIdle.scene3d.mode === '3d' ? window.DCIdle.scene3d.info().figures.filter(f => f.kind !== 'mon' && f.kind !== 'hero').length : -1);
+  await hire.click();
+  const pid = await page.evaluate(() => window.DCIdle.core.DEFS.party[0].id);
+  await page.waitForFunction((id) => window.DCIdle.state.party[id] > 0, pid, { timeout: tmo(5000) });
+  if (n0 >= 0) {
+    await page.waitForFunction((n) => window.DCIdle.scene3d.info().figures.filter(f => f.kind !== 'mon' && f.kind !== 'hero').length > n, n0, { timeout: tmo(20000) });
+    await waitFigures(page);
+  } else t.notes.push('2D: only the state change was checked');
+});
+
+test('gear tooltip', async (t) => {
+  const page = await t.page();
+  await boot(page);
+  // speed the drops up: tick the core until something is worn
+  const got = await page.evaluate(() => {
+    const { core, state } = window.DCIdle; state.hero.hp = 1e9; state.gold = 1e9;
+    for (let i = 0; i < 6000; i++) { core.tick(state, 1); if (Object.values(state.gear).some(Boolean)) break; }
+    return Object.entries(state.gear).filter(e => e[1]).map(e => e[0]);
+  });
+  check(got.length > 0, 'no gear dropped after 6000 simulated seconds');
+  const slot = got[0];
+  await page.keyboard.press('3');
+  const idx = await page.evaluate((s) => window.DCIdle.core.DEFS.slots.findIndex(x => x.id === s), slot);
+  const btn = page.locator('#panel-gear .doll-slot').nth(idx);
+  const name = await page.evaluate((s) => window.DCIdle.state.gear[s].n, slot);
+  await page.waitForFunction(([i]) => { const c = document.querySelectorAll('#panel-gear .doll-slot')[i]; return c && c.querySelector('.up') !== null; }, [idx]);
+  await btn.hover();
+  await page.waitForFunction(() => !document.getElementById('tooltip').hidden, null, { timeout: tmo(5000) });
+  let txt = await page.textContent('#tooltip');
+  check(txt.includes(name), 'tooltip lacks item name "' + name + '": ' + txt);
+  check(!txt.includes('(base'), 'unforged item should not show (base: ' + txt);
+  // reforge through the core, then hover again
+  const forged = await page.evaluate((s) => { const { core, state } = window.DCIdle; state.shards = 1e6; return core.actions.reforge(state, s); }, slot);
+  check(forged, 'reforge refused');
+  // the panel refreshes a few times a second: wait until the slot shows the upgrade
+  await page.waitForFunction(([i]) => /\+1/.test(document.querySelectorAll('#panel-gear .doll-slot')[i].querySelector('.up').textContent), [idx], { timeout: tmo(8000) });
+  await page.mouse.move(5, 5);
+  await page.waitForFunction(() => document.getElementById('tooltip').hidden, null, { timeout: tmo(5000) });
+  await btn.hover();
+  await page.waitForFunction(() => !document.getElementById('tooltip').hidden, null, { timeout: tmo(5000) });
+  txt = await page.textContent('#tooltip');
+  check(txt.includes('(base'), 'reforged item tooltip lacks "(base": ' + txt);
+});
+
+test('save and reload', async (t) => {
+  const page = await t.page();
+  await boot(page);
+  await hireAll(page);
+  await giveGold(page, 5e6);
+  await gotoDepth(page, 4);
+  const before = await page.evaluate(() => {
+    const { core, state } = window.DCIdle; window.DCIdle.save();
+    return { depth: state.depth, maxDepth: state.maxDepth, gold: state.gold, party: JSON.parse(JSON.stringify(state.party)) };
+  });
+  await page.reload();
+  await page.waitForFunction(() => !!window.DCIdle, null, { timeout: tmo(30000) });
+  const after = await page.evaluate(() => { const s = window.DCIdle.state; return { depth: s.depth, maxDepth: s.maxDepth, gold: s.gold, party: s.party }; });
+  check(after.depth === before.depth, 'depth ' + before.depth + ' -> ' + after.depth);
+  check(after.maxDepth === before.maxDepth, 'maxDepth lost');
+  check(after.gold >= before.gold * 0.99, 'gold ' + before.gold + ' -> ' + after.gold);
+  check(JSON.stringify(after.party) === JSON.stringify(before.party), 'party differs: ' + JSON.stringify(before.party) + ' vs ' + JSON.stringify(after.party));
+  await waitFigures(page);
+  if (await has3d(page)) {
+    const n = await page.evaluate(() => window.DCIdle.scene3d.info().figures.filter(f => f.kind !== 'mon' && f.kind !== 'hero').length);
+    check(n >= 1, 'party figures missing after reload');
+  }
+});
+
+test('corrupt save', async (t) => {
+  const page = await t.page(null, 'this is {not a save');
+  await boot(page, { figures: false });
+  await page.waitForFunction(() => document.getElementById('toasts').textContent.includes('Saved game unreadable'), null, { timeout: tmo(10000) });
+  const s = await page.evaluate(() => ({ depth: window.DCIdle.state.depth, gold: window.DCIdle.state.gold, kept: localStorage.getItem('depthcrawl-idle-save-v1-unreadable') }));
+  check(s.depth === 1, 'a fresh game should start at depth 1, got ' + s.depth);
+  check(s.gold < 1000, 'fresh game gold ' + s.gold);
+  check(s.kept === 'this is {not a save', 'the unreadable save was not set aside');
+});
+
+test('offline gains dialog', async (t) => {
+  // 1. play a little in a throwaway page and take its save
+  const p1 = await t.page();
+  await boot(p1, { figures: false });
+  await p1.evaluate(() => { const { core, state } = window.DCIdle; state.gold = 1e5; for (const d of core.DEFS.training) core.actions.buyTraining(state, d.id, 5); });
+  await tickCore(p1, 300, 1);
+  const wrapper = await p1.evaluate(() => { const { core, state, ui } = window.DCIdle; return { app: 'depthcrawl-idle', v: 1, at: Date.now() - 6 * 3600 * 1000, ui: ui, core: JSON.parse(core.save(state)) }; });
+  const goldThen = wrapper.core.gold;
+  await p1.context().close();
+  // 2. a save that is six hours old
+  const page = await t.page(null, wrapper);
+  await boot(page, { figures: false });
+  await page.waitForSelector('#modal .dialog', { timeout: tmo(10000) });
+  const txt = await page.textContent('#modal .dialog');
+  check(txt.includes('While you were away'), 'no offline dialog title: ' + txt.slice(0, 80));
+  check(/Gold earned/.test(txt) && /Monsters slain/.test(txt), 'no gains listed: ' + txt.slice(0, 200));
+  check(/6h/.test(txt), 'away time not shown as ~6h: ' + txt.slice(0, 200));
+  check(await page.evaluate((g) => window.DCIdle.state.gold > g, goldThen), 'gold did not grow while away');
+  await page.locator('#modal .dialog button', { hasText: 'Back to the depths' }).click();
+  await page.waitForFunction(() => document.getElementById('modal').hidden, null, { timeout: tmo(5000) });
+});
+
+test('fullscreen', async (t) => {
+  const page = await t.page();
+  await boot(page);
+  if (!(await page.isVisible('#btnFull'))) t.skip('fullscreen button hidden: fullscreen unavailable here');
+  const w0 = await page.evaluate(() => document.getElementById('scene').getBoundingClientRect().width);
+  await page.click('#btnFull');
+  try { await page.waitForFunction(() => (document.fullscreenElement || document.webkitFullscreenElement) && (document.fullscreenElement || document.webkitFullscreenElement).id === 'scenewrap', null, { timeout: tmo(6000) }); }
+  catch (e) { t.skip('the browser refused fullscreen (headless?)'); }
+  await page.waitForFunction((w) => document.getElementById('scene').getBoundingClientRect().width !== w || document.getElementById('scenewrap').getBoundingClientRect().height >= window.innerHeight - 2, w0, { timeout: tmo(8000) });
+  await page.waitForFunction(() => /Leave/.test(document.getElementById('btnFull').getAttribute('aria-label') || ''), null, { timeout: tmo(4000) }).catch(() => {});
+  const r = await page.evaluate(() => { const b = document.getElementById('scenewrap').getBoundingClientRect(); return { w: b.width, h: b.height, iw: innerWidth, ih: innerHeight, label: document.getElementById('btnFull').getAttribute('aria-label') }; });
+  check(Math.abs(r.w - r.iw) < 3 && Math.abs(r.h - r.ih) < 3, 'scene does not fill the screen: ' + JSON.stringify(r));
+  check(/Leave/.test(r.label), 'fullscreen button label did not flip: ' + r.label);
+  await waitFigures(page);
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => !document.fullscreenElement && !document.webkitFullscreenElement, null, { timeout: tmo(8000) });
+  await page.waitForFunction((w) => Math.abs(document.getElementById('scene').getBoundingClientRect().width - w) < 3, w0, { timeout: tmo(8000) });
+});
+
+test('regions', { timeout: 600000 }, async (t) => {
+  const page = await t.page();
+  await boot(page);
+  const regions = await regionDepths(page);
+  check(regions.length === 10, 'expected 10 regions, found ' + regions.map(r => r.key));
+  const is3d = await has3d(page);
+  const mem = () => page.evaluate(() => { const i = window.DCIdle.scene3d.info(); return i.renderer ? { g: i.renderer.geometries, tx: i.renderer.textures } : null; });
+  const visit = async (r) => {
+    // the hero would die far down here and be carried back up: keep it alive and on this depth while the scenery builds
+    await page.evaluate((d) => {
+      const { core, state } = window.DCIdle; window.__pinDepth = d;
+      if (!window.__pin) window.__pin = setInterval(() => {
+        const s = window.DCIdle.state, m = window.DCIdle.core.view.hero(s).maxHp;
+        if (s.hero.dead) s.hero.dead = 0; s.hero.hp = m;
+        if (s.depth !== window.__pinDepth) { s.maxDepth = Math.max(s.maxDepth, window.__pinDepth); window.DCIdle.core.actions.setDepth(s, window.__pinDepth); }
+      }, 40);
+      if (state.auto.descend) core.actions.toggleAuto(state, 'descend', false);
+    }, r.depth);
+    await gotoDepth(page, r.depth);
+    if (!is3d) { await sleep(150); return; }
+    try {
+      await page.waitForFunction((k) => { const i = window.DCIdle.scene3d.info(); return i.scenery && i.scenery.key === k && i.scenery.ready && !i.scenery.failed; }, r.key, { timeout: tmo(60000) });
+      await waitFigures(page);
+    } catch (e) {
+      const i = await page.evaluate(() => { const d = window.DCIdle, s = d.scene3d.info().scenery; return { depth: d.state.depth, scenery: s && { key: s.key, ready: s.ready, building: s.building, failed: s.failed }, mode: d.scene3d.mode }; });
+      throw new Error('region ' + r.key + ' (depth ' + r.depth + ') never became ready: ' + JSON.stringify(i));
+    }
+  };
+  const seen = [];
+  for (const r of regions) { await visit(r); seen.push(r.key); }
+  if (!is3d) { t.notes.push('2D: depths only (no scenery)'); return; }
+  const m1 = await mem();
+  for (const r of regions) await visit(r);
+  const m2 = await mem();
+  for (const r of regions) await visit(r);
+  const m3 = await mem();
+  t.notes.push('geometries/textures after cycle 1,2,3: ' + [m1, m2, m3].map(m => m.g + '/' + m.tx).join('  '));
+  check(m3.g <= m2.g + Math.max(40, m2.g * 0.15), 'geometries keep growing: ' + m1.g + ' -> ' + m2.g + ' -> ' + m3.g);
+  check(m3.tx <= m2.tx + Math.max(20, m2.tx * 0.15), 'textures keep growing: ' + m1.tx + ' -> ' + m2.tx + ' -> ' + m3.tx);
+});
+
+test('phone layout', async (t) => {
+  const page = await t.page({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await boot(page);
+  const r = await page.evaluate(() => {
+    const iw = window.innerWidth, rect = (id) => { const b = document.querySelector(id).getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width, h: b.height }; };
+    return { iw, sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth, scene: rect('#scene'), hero: rect('#herobar'), tabs: rect('#tabs') };
+  });
+  check(r.sw <= r.iw, 'horizontal scroll: scrollWidth ' + r.sw + ' > innerWidth ' + r.iw);
+  for (const k of ['scene', 'hero', 'tabs']) {
+    check(r[k].w > 50 && r[k].h > 10, k + ' has no size ' + JSON.stringify(r[k]));
+    check(r[k].l >= -1 && r[k].r <= r.iw + 1, k + ' leaves the viewport: ' + JSON.stringify(r[k]) + ' vs ' + r.iw);
+  }
+  await page.tap('#tab-gear');
+  await page.waitForFunction(() => document.getElementById('panel-gear').classList.contains('on'), null, { timeout: tmo(5000) });
+  await page.tap('#tab-party');
+  await page.waitForFunction(() => document.getElementById('panel-party').classList.contains('on') && !document.getElementById('panel-gear').classList.contains('on'), null, { timeout: tmo(5000) });
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  check(sw, 'horizontal scroll after switching tabs');
+});
+
+test('reduced motion', async (t) => {
+  const page = await t.page({ reducedMotion: 'reduce' });
+  await boot(page);
+  check(await page.evaluate(() => window.DCIdle.ui.reduced === true), 'ui.reduced should be on under prefers-reduced-motion');
+  const g0 = await page.evaluate(() => window.DCIdle.state.gold);
+  await page.waitForFunction((g) => window.DCIdle.state.gold > g, g0, { timeout: tmo(30000) });
+  await strikeVia(page, () => page.keyboard.press('Space'));
+  if (await has3d(page)) await page.waitForFunction(() => { const i = window.DCIdle.scene3d.info(); return i.renderer && i.renderer.calls > 0; }, null, { timeout: tmo(10000) });
+  const n = await colourCount(page, '#scenewrap');
+  check(n >= 4, 'the scene looks blank under reduced motion: ' + n + ' colours');
+});
+
+test('long run', { timeout: 600000 }, async (t) => {
+  const page = await t.page();
+  await boot(page);
+  const heap = () => page.evaluate(() => performance.memory ? performance.memory.usedJSHeapSize : null);
+  await page.evaluate(() => { const { core, state } = window.DCIdle; state.gold = 1e9; for (const d of core.DEFS.party) core.actions.hire(state, d.id); for (const d of core.DEFS.training) core.actions.buyTraining(state, d.id, 'max'); });
+  await sleep(500);
+  const h0 = await heap(); const f0 = await page.evaluate(() => window.DCIdle.perf.n);
+  const simulated = { secs: 0 };
+  for (let i = 0; i < 12; i++) { // 12 x (30 min analytic + 20 s of normal ticks) with the page drawing in between
+    const secs = await page.evaluate(() => { const { core, state } = window.DCIdle; core.tick(state, 1800); for (let k = 0; k < 20; k++) core.tick(state, 1); return 1820; });
+    simulated.secs += secs;
+    await sleep(120);
+    const bad = await finiteState(page);
+    check(bad.length === 0, 'non-finite state after ' + simulated.secs + 's: ' + bad.join(', '));
+  }
+  const info = await page.evaluate(() => { const { core, state } = window.DCIdle; const v = core.view.progress(state); return { gold: state.gold, depth: state.depth, maxDepth: state.maxDepth, level: state.hero.lvl, shown: document.getElementById('cGold').textContent, dd: document.getElementById('dDepth').textContent }; });
+  check(isFinite(info.gold) && isFinite(info.depth) && info.depth >= 1, 'bad gold/depth: ' + JSON.stringify(info));
+  check(!/NaN|undefined|Infinity/.test(info.shown + info.dd), 'NaN on screen: ' + JSON.stringify(info));
+  const f1 = await page.evaluate(() => window.DCIdle.perf.n);
+  check(f1 > f0, 'the page stopped drawing during the long run');
+  await waitFigures(page);
+  const h1 = await heap();
+  if (h0 != null && h1 != null) { t.notes.push('heap ' + (h0 / 1e6).toFixed(0) + ' -> ' + (h1 / 1e6).toFixed(0) + ' MB, depth ' + info.depth + ', ' + (simulated.secs / 3600).toFixed(1) + ' simulated h'); check(h1 < h0 + 200e6, 'heap grew from ' + (h0 / 1e6).toFixed(0) + ' to ' + (h1 / 1e6).toFixed(0) + ' MB'); }
+  else t.notes.push('performance.memory unavailable: heap not checked');
+});
+
+// ------------------------------------------------------------------- runner
+async function runCase(c) {
+  const t = makeT();
+  const limit = tmo(c.o.timeout || 120000);
+  let timer, res = { ok: true };
+  try {
+    await Promise.race([c.fn(t), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout after ' + limit / 1000 + 's')), limit); })]);
+    if (t.errors.length) throw new Error('browser errors:\n    ' + t.errors.slice(0, 8).join('\n    '));
+  } catch (e) {
+    if (e && e.isSkip) res = { ok: true, skip: t.skipped };
+    else res = { ok: false, why: String(e && e.message || e).split('\n').slice(0, 12).join('\n    '), errors: t.errors };
+  }
+  clearTimeout(timer);
+  for (const ctx of t.contexts) { try { await Promise.race([ctx.close(), sleep(8000)]); } catch (e) { /* ignore */ } }
+  res.notes = t.notes;
+  return res;
+}
+
+(async () => {
+  const started = Date.now();
+  await launch();
+  console.log('Depthcrawl Idle browser tests: ' + (HEADED ? 'headed' : 'headless') + (SOFT ? ', software GL' : '') + ', ' + (await browser.version()));
+  let pass = 0, fail = 0, skip = 0;
+  const failed = [];
+  for (const c of cases) {
+    if (ONLY && !ONLY.some(o => c.name.includes(o))) continue;
+    const t0 = Date.now();
+    const r = await runCase(c);
+    const secs = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+    if (!r.ok) { fail++; failed.push(c.name); console.log('FAIL ' + c.name + ' (' + secs + '): ' + r.why); }
+    else if (r.skip) { skip++; console.log('ok   ' + c.name + ' (' + secs + ') - skipped: ' + r.skip); }
+    else { pass++; console.log('ok   ' + c.name + ' (' + secs + ')'); }
+    for (const n of r.notes) console.log('       note: ' + n);
+  }
+  try { await browser.close(); } catch (e) { /* ignore */ }
+  console.log('\n' + pass + ' passed, ' + fail + ' failed, ' + skip + ' skipped in ' + ((Date.now() - started) / 1000).toFixed(0) + 's' + (fail ? ' (failed: ' + failed.join(', ') + ')' : ''));
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); try { browser && browser.close(); } catch (x) { /* ignore */ } process.exit(1); });

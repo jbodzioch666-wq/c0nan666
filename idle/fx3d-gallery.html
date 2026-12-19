@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depthcrawl Idle - spell and skill effects (DCFx3D)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0e; color: #d8d4c8; font: 12px/1.35 system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #ui { position: fixed; left: 8px; top: 8px; right: 300px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; pointer-events: none; }
+  #ui > * { pointer-events: auto; }
+  #ui h1 { font-size: 13px; margin: 0 8px 0 0; color: #e8a54b; }
+  button { background: rgba(32,32,42,.85); color: #e8e4d8; border: 1px solid #44445a; border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #e8a54b; }
+  button.on { border-color: #e8a54b; color: #ffd38a; }
+  label, select { background: rgba(32,32,42,.85); border: 1px solid #33334a; border-radius: 4px; padding: 2px 6px; font: inherit; color: inherit; }
+  #stats { position: fixed; right: 8px; top: 8px; width: 284px; font: 11px/1.4 ui-monospace, monospace; color: #b8c0c8; background: rgba(10,10,14,.7); border: 1px solid #2a2a36; border-radius: 4px; padding: 6px 8px; white-space: pre; }
+  #stats b { color: #e8a54b; font-weight: normal; }
+  #log { position: fixed; left: 8px; bottom: 8px; font: 11px/1.3 ui-monospace, monospace; color: #8a8f98; white-space: pre; pointer-events: none; }
+  body.shot #ui, body.shot #stats, body.shot #log { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="ui">
+  <h1>DCFx3D</h1>
+  <span id="kinds" style="display:contents"></span>
+  <button id="seq">cast all in sequence</button>
+  <button id="stress">8 casters</button>
+  <select id="q"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+  <label><input type="checkbox" id="calm"> calm</label>
+  <label><input type="checkbox" id="party" checked> party</label>
+  <label><input type="checkbox" id="lend" checked> lend a light</label>
+  <label><input type="checkbox" id="pause"> pause</label>
+</div>
+<div id="stats">loading...</div>
+<div id="log"></div>
+<script src="vendor/three.min.js"></script>
+<script src="m3d.js"></script>
+<script src="fx3d.js"></script>
+<script>
+/* The test and reference page for idle/fx3d.js: the battle line as scene3d.js lays it out (the hero at x 0, the party behind
+   him, a foe to the right, the camera level and looking 15 degrees down), one button per effect, quality and calm switches.
+   window.G drives it from tests: G.cast(kind), G.pause(true), G.step(dt, frames), G.stats(). */
+(function(){
+  'use strict';
+  const $ = id=>document.getElementById(id), logEl = $('log');
+  const log = s=>{ logEl.textContent = (s + '\n' + logEl.textContent).split('\n').slice(0, 8).join('\n'); };
+  if (typeof DC3D==='undefined' || !DC3D.supported()){ $('stats').textContent = 'no WebGL / DC3D'; return; }
+  const q = new URLSearchParams(location.search);
+  const cv = $('view'), R = DC3D.renderer({ canvas:cv, shadows:true, alpha:false }), scene = new THREE.Scene();
+  R.setClearColor(0x0d0d12, 1); scene.background = new THREE.Color(0x0d0d12);
+  const cam = new THREE.PerspectiveCamera(30, 16/9, 0.3, 80);
+  const L = DC3D.lights(scene, 'dungeon');
+  L.key.castShadow = true; L.key.shadow.mapSize.set(1024, 1024); { const c = L.key.shadow.camera; c.left = -4; c.right = 4; c.top = 4; c.bottom = -4; c.near = 0.5; c.far = 20; }
+  L.key.position.set(2.2, 6, 4); L.key.target.position.set(0, 0, 0); scene.add(L.key.target);
+  const ground = DC3D.ground({ radius:12, color:'#26231f' }); scene.add(ground);
+  // the light the effects may borrow (always in the scene, dark until lent: a light added later would rebuild every shader)
+  const lend = new THREE.PointLight(0xffffff, 0, 5, 1.6); lend.position.set(0, 1, 0); scene.add(lend);
+
+  // the stage, as scene3d.js has it
+  const FORM = { fighter:[-0.55,-0.5], rogue:[-0.72,0.22], cleric:[-1.05,-0.25], ranger:[-0.95,-1.15], wizard:[-1.38,0.2], barbarian:[-0.42,-1.45], paladin:[-1.48,-0.8], warlock:[-1.82,-0.25] };
+  const FACE = 0.42, MON_X = 1.9;
+  const figs = {}, all = [];
+  function fig(key, h, x, z, mon){ h.object3D.position.set(x, 0, z); h.object3D.rotation.y = mon ? -Math.PI/2 + FACE : Math.PI/2 - FACE; scene.add(h.object3D); figs[key] = h; all.push(h);
+    h.ready.then(()=>{ h.object3D.traverse(m=>{ if (m.isMesh){ m.castShadow = true; } }); }); return h; }
+  fig('hero', DC3D.hero('Wizard'), 0, 0.25);
+  fig('mon', DC3D.creature(q.get('mon') || 'Orc'), MON_X, 0, true);
+  for (const id of Object.keys(FORM)) { const h = DC3D.hero(id[0].toUpperCase() + id.slice(1)); fig(id, h, FORM[id][0], FORM[id][1]); }
+  const ready = Promise.all(all.map(h=>h.ready));
+  function setParty(on){ for (const id of Object.keys(FORM)) figs[id].object3D.visible = on || id==='cleric'; }
+  setParty($('party').checked); $('party').onchange = ()=>setParty($('party').checked);
+
+  // the camera: level, looking 15 degrees down at the battle line
+  function fit(){ const w = innerWidth, h = innerHeight, pr = Math.min(2, devicePixelRatio || 1);
+    if (cv.width !== Math.round(w*pr) || cv.height !== Math.round(h*pr)){ R.setPixelRatio(pr); R.setSize(w, h, false); }
+    cam.aspect = w/h; cam.updateProjectionMatrix(); }
+  cam.position.set(0.2, 1.72, 4.7); cam.rotation.set(-15*Math.PI/180, 0, 0); cam.updateMatrixWorld(true);
+
+  const fx = DCFx3D.create({ scene, camera:cam, renderer:R, quality:q.get('q') || 'high' });
+  $('q').value = fx.quality;
+
+  // who casts what at whom
+  const chainPts = [new THREE.Vector3(2.75, 0, -1.0), new THREE.Vector3(1.35, 0, -1.6)];
+  function cast(kind, from, to){
+    let A = figs.hero, B = figs.mon, op = {};
+    if (kind==='heal' || kind==='shield'){ A = figs.cleric; B = figs.hero; }
+    if (kind==='smite'){ A = figs.cleric; }
+    if (kind==='volley' && $('party').checked){ A = figs.ranger; }
+    if (kind==='backstab' && $('party').checked){ A = figs.rogue; }
+    if (kind==='rage' && $('party').checked){ A = figs.barbarian; }
+    if (kind==='curse' || kind==='drain'){ if ($('party').checked) A = figs.warlock; }
+    if (kind==='lightning') op.chain = chainPts;
+    if (from) A = from; if (to) B = to;
+    if ($('lend').checked) op.light = lend;
+    const r = fx.cast(kind, A, B, op);
+    // the caster's own clip, as the game would play it
+    if (A && A.play){ const clip = kind==='volley' ? 'attack' : kind==='backstab' ? 'attack' : 'cast'; try { A.play(clip); } catch(e){} }
+    if (kind==='shield'){ // the foe hits the shielded hero a few times
+      for (let i = 1; i <= 3; i++) later(0.6 + i*0.75, ()=>{ fx.hit(figs.hero, figs.mon); try { figs.mon.play('attack'); } catch(e){} });
+    }
+    log(kind + ': duration ' + r.duration.toFixed(2) + ' s, lands ' + r.hitAt.toFixed(2) + ' s' + (r.hits ? ', chain ' + r.hits.map(x=>x.toFixed(2)).join(' ') : '') + (r.arriveAt ? ', arrives ' + r.arriveAt.toFixed(2) : ''));
+    if (r.hitAt > 0 && !window.G.noHurt && kind!=='heal' && kind!=='shield' && kind!=='rage' && kind!=='warcry') later(r.hitAt, ()=>{ try { B.play('hurt', { strength:0.8 }); } catch(e){} });
+    return r;
+  }
+  // timers on the page's own clock (they pause and step with it)
+  let clock = 0; const timers = [];
+  function later(s, fn){ timers.push({ at:clock + s, fn }); }
+  function runTimers(){ for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= clock){ const t = timers.splice(i, 1)[0]; t.fn(); } }
+
+  const kinds = $('kinds');
+  for (const k of DCFx3D.KINDS){ const b = document.createElement('button'); b.textContent = k; b.onclick = ()=>cast(k); kinds.appendChild(b); }
+  function seq(){ DCFx3D.KINDS.forEach((k, i)=>later(i*1.7, ()=>cast(k))); }
+  $('seq').onclick = seq;
+  let stress = false;
+  const CAST_OF = { fighter:'warcry', rogue:'backstab', cleric:'heal', ranger:'volley', wizard:'fireball', barbarian:'rage', paladin:'smite', warlock:'curse' };
+  const ALT_OF = { fighter:'shield', rogue:'backstab', cleric:'shield', ranger:'volley', wizard:'lightning', barbarian:'warcry', paladin:'heal', warlock:'drain' };
+  function stressTick(id){ if (!stress) return; const k = Math.random() < 0.6 ? CAST_OF[id] : ALT_OF[id];
+    const A = figs[id], B = (k==='heal' || k==='shield') ? figs.hero : figs.mon; cast(k, A, B); later(1.5 + Math.random()*1.5, ()=>stressTick(id)); }
+  function setStress(on){ stress = on; $('stress').classList.toggle('on', on); if (on){ $('party').checked = true; setParty(true); for (const id of Object.keys(FORM)) later(Math.random()*1.5, ()=>stressTick(id)); } }
+  $('stress').onclick = ()=>setStress(!stress);
+  $('q').onchange = ()=>fx.setQuality($('q').value);
+  $('calm').onchange = ()=>fx.setCalm($('calm').checked);
+
+  // the loop
+  let paused = false, last = performance.now(), fr = { n:0, t:0, cpu:0, fx:0, max:0 }, shown = { fps:0, cpu:0, fxms:0, max:0 };
+  $('pause').onchange = ()=>{ paused = $('pause').checked; };
+  function advance(dt){
+    clock += dt; runTimers();
+    for (const h of all) if (h.object3D.visible) h.update(dt);
+    const t0 = performance.now(); fx.update(dt); return performance.now() - t0;
+  }
+  function draw(){ fit(); R.render(scene, cam); }
+  function frame(now){
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last)/1000); last = now;
+    const t0 = performance.now();
+    const fxMs = advance(paused ? 0 : dt); draw();
+    const cpu = performance.now() - t0;
+    fr.n++; fr.t += dt; fr.cpu += cpu; fr.fx += fxMs; fr.max = Math.max(fr.max, cpu);
+    if (fr.t >= 0.5){ shown = { fps: fr.n/fr.t, cpu: fr.cpu/fr.n, fxms: fr.fx/fr.n, max: fr.max }; fr = { n:0, t:0, cpu:0, fx:0, max:0 }; stats(); }
+  }
+  function stats(){
+    const i = fx.info(), ri = R.info;
+    const p = i.pools;
+    $('stats').innerHTML = '<b>' + shown.fps.toFixed(0) + ' fps</b>  cpu ' + shown.cpu.toFixed(2) + ' ms (max ' + shown.max.toFixed(1) + ')\n' +
+      'fx.update ' + shown.fxms.toFixed(3) + ' ms\n' +
+      'draw calls ' + ri.render.calls + '  (fx ' + i.drawCalls + ')\ntriangles ' + ri.render.triangles + '\n' +
+      'live effects ' + i.live + '  ' + Object.entries(i.kinds).map(([k, n])=>k + (n > 1 ? 'x' + n : '')).join(' ') + '\n' +
+      'particles ' + i.particles.live + ' / ' + i.particles.pool + '\nribbons ' + i.ribbons.live + ' / ' + i.ribbons.pool + '\n' +
+      'rings ' + p.rings.join('/') + ' flares ' + p.flares.join('/') + ' cols ' + p.columns.join('/') + '\n' +
+      'shields ' + p.shields.join('/') + ' balls ' + p.fireballs.join('/') + ' shards ' + p.shards.join('/') + ' arrows ' + p.arrows.join('/') + '\n' +
+      'GPU: ' + ri.memory.geometries + ' geometries, ' + ri.memory.textures + ' textures, ' + (ri.programs ? ri.programs.length : 0) + ' programs\n' +
+      'quality ' + i.quality + (i.calm ? '  CALM' : '');
+  }
+  requestAnimationFrame(frame);
+  window.G = { fx, R, scene, cam, figs, ready, cast, seq, setStress, later, lend,
+    pause(b){ paused = !!b; $('pause').checked = paused; },
+    step(dt, n){ n = n || 1; let ms = 0; for (let k = 0; k < n; k++) ms += advance(dt); draw(); return ms; },
+    stats(){ return { shown, fx: fx.info(), calls: R.info.render.calls, memory: Object.assign({}, R.info.memory), programs: R.info.programs ? R.info.programs.length : 0 }; },
+    get clock(){ return clock; }
+  };
+  ready.then(()=>log('figures ready'));
+})();
+</script>
+</body>
+</html>

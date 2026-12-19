@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070a">
+<title>Depthcrawl Idle</title>
+<meta name="claude:search" content="Depthcrawl Idle is an idle auto-battler game. A knight and a hired party, shown as animated 3D models, fight 3D monsters down through dungeon, forest, swamp, desert and sea depths while the player spends gold on training, party levels, gear and runes. Dark stone and brass fantasy look; an incremental or clicker game with bosses, loot, trades and prestige.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="idle.css">
+</head>
+<body>
+<div id="app" class="frame">
+  <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
+
+  <header class="titlebar" id="hdr">
+    <div class="brand">
+      <h1 class="wordmark">DEPTHCRAWL</h1><span class="tagline">IDLE</span>
+    </div>
+    <div class="titlebar-right" id="hdrRight">
+      <div class="chips" id="chips">
+        <div class="chip has-ico" title="Gold"><canvas id="icoGold" class="chip-ico" aria-hidden="true"></canvas><span class="chip-k">Gold</span><b id="cGold">0</b></div>
+        <div class="chip has-ico" title="Shards: salvage gear to earn them, spend them on reforging"><i class="gem shard" aria-hidden="true"></i><span class="chip-k">Shards</span><b id="cShards">0</b></div>
+        <div class="chip has-ico" id="chipRunes" title="Runes: earned by ascending"><i class="gem rune" aria-hidden="true"></i><span class="chip-k">Runes</span><b id="cRunes">0</b></div>
+        <div class="chip" title="Damage per second, hero and party"><span class="chip-k">DPS</span><b id="cDps">0</b></div>
+        <div class="chip" title="Estimated gold per second at this depth"><span class="chip-k">Gold/s</span><b id="cGps">0</b></div>
+      </div>
+      <button class="iconbtn" id="btnMute" type="button" aria-label="Mute sound" aria-pressed="false"></button>
+      <button class="iconbtn" id="btnSettings" type="button" aria-label="Settings"></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="stage" aria-label="Battle">
+      <div id="depthbar" class="panel">
+        <button class="btn nav" id="btnUp" type="button" aria-label="Stairs up, towards the surface"></button>
+        <button class="depthbtn" id="btnDepth" type="button" aria-label="Travel to another depth">
+          <span class="db-k">Depth</span><b id="dDepth">1</b><span class="db-caret" aria-hidden="true"></span>
+        </button>
+        <div class="db-biome">
+          <div class="db-name display" id="dBiome">The Dungeon</div>
+          <div class="db-desc" id="dDesc"></div>
+        </div>
+        <div class="db-kills" title="Kills needed to unlock the stairs down">
+          <div class="db-klabel"><span id="dKillsK">Kills</span><b id="dKills">0 / 10</b></div>
+          <div class="bar killbar"><i id="dKillBar" class="xpfill"></i></div>
+        </div>
+        <button class="db-haz" id="dHaz" type="button" hidden></button>
+        <div class="db-boss" id="dBoss">Boss at 5</div>
+        <button class="btn toggle" id="btnAuto" type="button" aria-pressed="false" title="Walk down the stairs automatically when they unlock"><i class="led" aria-hidden="true"></i>Auto-descend</button>
+        <button class="btn nav" id="btnDown" type="button" aria-label="Stairs down, deeper"></button>
+      </div>
+
+      <div id="scenewrap">
+        <canvas id="scene" aria-label="Battle scene. Click, tap or press Space to strike." role="img"></canvas>
+        <canvas id="sceneFx" aria-hidden="true" hidden></canvas>
+        <div id="mobplate" class="mobplate">
+          <canvas id="mpPic" class="mp-pic" aria-hidden="true"></canvas>
+          <div class="mp-top"><span class="mp-tag" id="mpTag">Boss</span><span class="mp-name display" id="mpName"></span><span class="mp-lv" id="mpLv"></span></div>
+          <div class="mp-bar"><i id="mpHpBar"></i><i id="mpShBar" class="sh" hidden></i><span id="mpHp"></span></div>
+          <div class="mp-timer" id="mpTimer"><i id="mpTimerBar"></i><span id="mpTimerTxt"></span></div>
+          <div class="mp-abil" id="mpAbil"></div>
+        </div>
+        <button class="iconbtn fsbtn" id="btnFull" type="button" aria-label="Full screen" title="Full screen (F)" hidden></button>
+        <div id="hint" class="hint" hidden>
+          <div>Tap the scene or press <kbd>Space</kbd> to strike.</div>
+          <div>Spend gold on <b>Training</b> to grow stronger.</div>
+        </div>
+      </div>
+
+      <div id="herobar" class="panel">
+        <canvas id="heroEmblem" class="emblem" aria-hidden="true"></canvas>
+        <div class="hb-id"><div class="dh-name">Hero</div><div class="dh-sub">Fighter &middot; Lv <b id="hLv">1</b></div></div>
+        <div class="hb-bars">
+          <div class="hb-bar hp" title="Health"><i id="hHpBar"></i><span id="hHp"></span></div>
+          <div class="hb-bar xp" title="Experience"><i id="hXpBar"></i><span id="hXp"></span></div>
+        </div>
+        <button class="btn primary strike" id="btnStrike" type="button" title="Strike (Space)">Strike</button>
+        <div class="buffs" id="hBuffs" aria-label="Active potions" hidden></div>
+      </div>
+
+      <div id="log" class="log" role="log" aria-label="Combat log"></div>
+    </section>
+
+    <aside id="side" aria-label="Management">
+      <nav id="tabs" role="tablist" aria-label="Panels"></nav>
+      <div id="panels"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="tooltip" class="item-tooltip" role="tooltip" hidden></div>
+<div id="modal" class="modal" hidden></div>
+
+<script src="art.js"></script>
+<script src="core.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="m3d.js"></script>
+<script src="scenery3d.js"></script>
+<script src="fx3d.js"></script>
+<script src="scene3d.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depthcrawl Idle - art gallery</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  body{ padding:20px 14px 60px; }
+  .wrap{ max-width:1500px; margin:0 auto; }
+  section{ margin:0 0 22px; }
+  section > h2{ color:var(--amber); font-size:18px; letter-spacing:0.08em; margin:0 0 4px; }
+  section > p{ color:var(--ink-faint); font-size:11.5px; margin:0 0 10px; max-width:1100px; line-height:1.5; }
+  .grid{ display:flex; flex-wrap:wrap; gap:6px; }
+  .cell{ width:86px; text-align:center; font-size:9.5px; line-height:1.25; color:var(--ink-dim); }
+  .cell canvas{ display:block; width:72px; height:72px; margin:0 auto 2px; border-radius:6px; border:1px solid var(--stone-hi); }
+  .cell b{ color:var(--ink); font-weight:600; display:block; }
+  .cell.wide{ width:auto; }
+  .cell.wide canvas{ width:auto; height:auto; }
+  .rosterhead{ display:flex; align-items:baseline; gap:10px; margin:12px 0 6px; font-size:12px; }
+  .rosterhead .sw{ width:12px; height:12px; border-radius:3px; display:inline-block; vertical-align:-1px; margin-right:3px; border:1px solid rgba(255,255,255,0.2); }
+  .swatch{ display:inline-flex; align-items:center; gap:6px; margin:0 12px 6px 0; font-size:11.5px; }
+  .swatch i{ width:16px; height:16px; border-radius:4px; display:inline-block; border:1px solid rgba(255,255,255,0.2); }
+  .demo{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; align-items:start; }
+  .hudbox{ position:relative; height:150px; border:1px solid var(--stone-hi); border-radius:6px; overflow:hidden; background:#030405; }
+  #status{ font-size:12px; color:var(--green); }
+  #status.bad{ color:var(--red); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="frame">
+    <div class="rivet tl"></div><div class="rivet tr"></div><div class="rivet bl"></div><div class="rivet br"></div>
+    <div class="titlebar">
+      <div><h1 class="wordmark" style="display:inline">DEPTHCRAWL IDLE</h1><span class="tagline">art.js contact sheet</span></div>
+      <div class="titlebar-right"><span class="chip">creatures <b id="nCreatures">0</b></span><span class="chip">objects <b id="nObjects">0</b></span><span id="status">rendering...</span></div>
+    </div>
+
+    <section><h2>Sound</h2><p>DCArt.sfx(name) - procedural WebAudio. The context is created on the first call.</p>
+      <div class="btnrow" style="justify-content:flex-start;margin-top:0" id="sfx"></div></section>
+
+    <section><h2>Backdrops</h2><p>DCArt.drawBackdrop(ctx, w, h, key, t) for each roster key (first 10) and each remaining texture theme. Torch flames animate with t. A level-appropriate creature and the hero are dropped on info.groundY for scale.</p>
+      <div class="grid" id="backdrops"></div></section>
+
+    <section><h2>Rosters</h2><p>DCArt.drawMonster(ctx, entry, cx, cy, 72) over ROSTER_INFO[key].floor. All 200 roster creatures resolve to a painted portrait; index = level - 1.</p>
+      <div id="rosters"></div></section>
+
+    <section><h2>Monster variants</h2><p>The same creatures as: default (painted) / corrupted / flat recipe / shaded recipe (drawRecipe) / fit:'crop' / flash 0.6 / the game's billboard sprite (monsterSprite().img, with its .shade and .wht copies).</p>
+      <div class="grid" id="variants"></div></section>
+
+    <section><h2>Hero</h2><p>DCArt.drawHero(ctx, className, ...) painted (the game's own class looks) / style:'icon' (the map figure) / drawClassIcon. Second row: one class across every race.</p>
+      <div class="grid" id="heroes"></div><div class="grid" id="heroRaces" style="margin-top:8px"></div></section>
+
+    <section><h2>Townsfolk and companions</h2><p>DCArt.drawNpc(ctx, kind, ...) and DCArt.COMPANIONS entries through drawMonster.</p>
+      <div class="grid" id="npcs"></div></section>
+
+    <section><h2>Objects</h2><p>DCArt.drawObject(ctx, kind, cx, cy, 72) for every DCArt.OBJECT_KINDS entry (fit:'crop', as the game sizes HUD icons).</p>
+      <div class="grid" id="objects"></div></section>
+
+    <section><h2>Gear icons</h2><p>DCArt.drawGearIcon(ctx, slotKey, item, ...) - paper-doll icons: empty slot, then quality 0-4. Weapon row varies the basis (archetype).</p>
+      <div id="gear"></div></section>
+
+    <section><h2>Painted items</h2><p>DCArt.drawItem(ctx, item, ...) - the painted floor-loot icon for an item, by slot and quality (quality tints armour metal / picks the gem).</p>
+      <div class="grid" id="items"></div></section>
+
+    <section><h2>Extra recipe art</h2><p>DCArt.EXTRA_ART[name] = {art, color} through DCArt.drawRecipe (shaded).</p>
+      <div class="grid" id="extras"></div></section>
+
+    <section><h2>Textures</h2><p>DCArt.texture(theme, slot) - 128px seamless tiles, shown 2x2.</p>
+      <div class="grid" id="textures"></div></section>
+
+    <section><h2>FX</h2><p>new DCArt.Fx(unit): click the canvas for a burst and a floating number; embers rise from the flame.</p>
+      <canvas id="fx" width="520" height="160" style="width:520px;height:160px;border:1px solid var(--stone-hi);border-radius:6px;cursor:crosshair"></canvas></section>
+
+    <section><h2>Palette</h2><div id="palette"></div></section>
+
+    <section><h2>theme.css components</h2>
+      <div class="demo">
+        <div class="panel"><h4>Panel</h4>
+          <div class="row"><span class="k">Level</span><span class="v">12</span></div>
+          <div class="row"><span class="k">Hit points</span><span class="v">84 / 120</span></div>
+          <div class="bar"><i class="hpfill" style="width:70%"></i></div>
+          <div class="bar"><i class="xpfill" style="width:45%"></i></div>
+          <div class="bar"><i class="chgfill" style="width:60%"></i></div>
+          <div class="bar"><i class="corruptfill" style="width:25%"></i></div>
+          <div class="gearrow"><div class="name"><span class="qUnique">Gravemaw's Greataxe</span><span>1d12+3</span></div><div class="mods">+12% deadly &middot; +4 str</div></div>
+          <div class="gearrow"><div class="name"><span class="qRare">Doom Ward</span><span>AC 6</span></div></div>
+          <div><span class="qN">Normal</span> <span class="qMagic">Magic</span> <span class="qRare">Rare</span> <span class="qSet">Set</span> <span class="qUnique">Unique</span> <span class="muted">muted</span></div>
+          <div class="btnrow" style="justify-content:flex-start"><button class="btn">Button</button><button class="btn primary">Primary</button><button class="iconbtn">&#9834;</button></div>
+        </div>
+        <div>
+          <div class="log">
+            <div class="line cls-loot">you find a Rare Longsword</div>
+            <div class="line cls-magic">the lich weaves a spell</div>
+            <div class="line cls-good">you feel restored</div>
+            <div class="line cls-hit">the ogre hits you for 14</div>
+            <div class="line cls-new">you descend to floor 4</div>
+            <div class="line cls-">a plain log line</div>
+          </div>
+          <div class="item-tooltip" style="position:static;margin-top:10px"><b class="qSet">Emberforge Plate</b><div>armour class 8</div><hr><div class="aff">- +8% fire resistance</div><div class="aff">- +2 con</div></div>
+          <div class="statgrid" style="grid-template-columns:repeat(3,1fr)"><div class="sv">STR<b>16</b></div><div class="sv">DEX<b>12</b></div><div class="sv">CON<b>14</b></div></div>
+        </div>
+        <div>
+          <div class="hudbox">
+            <div class="dh-plate"><div class="dh-name">Aldric</div><div class="dh-sub">Level 7 Human Paladin</div><div class="dh-loc">The Dungeon - floor 3</div><div class="dh-stats"><span>gold <b>412</b></span><span>AC <b>17</b></span></div></div>
+          </div>
+          <div class="hudbox" style="margin-top:10px;height:150px">
+            <div class="dh-bar" style="width:100%"><div class="dh-orb l"><div class="fill" style="height:70%"></div><div class="gloss"></div><div class="txt">84<small>LIFE</small></div></div>
+              <div class="dh-console"><div class="dh-xp"><i style="width:40%"></i></div><div class="dh-slots"><button class="dh-slot"><span class="k">1</span><span class="ico">&#9876;</span></button><button class="dh-slot"><span class="k">Q</span><span class="n">3</span><span class="ico">&#9879;</span></button><button class="dh-slot off"><span class="k">R</span></button></div></div>
+              <div class="dh-orb r mana"><div class="fill" style="height:45%"></div><div class="gloss"></div><div class="txt">9<small>MANA</small></div></div></div>
+          </div>
+          <div class="choice-row sel" style="margin-top:8px"><span class="key">a</span>selected choice row</div>
+          <div class="choice-row"><span class="key">b</span>choice row</div>
+        </div>
+      </div>
+    </section>
+    <div class="footnote">all art procedural, drawn by idle/art.js from Depthcrawl's own painters</div>
+  </div>
+</div>
+<script src="art.js"></script>
+<script>
+(function(){
+  'use strict';
+  const D = window.DCArt;
+  const DPR = window.devicePixelRatio || 1;
+  const $ = id=>document.getElementById(id);
+  const problems = [];
+  function canvas(w, h, bg){
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(w*DPR); cv.height = Math.round(h*DPR);
+    cv.style.width = w+'px'; cv.style.height = h+'px';
+    if (bg) cv.style.background = bg;
+    const ctx = cv.getContext('2d'); ctx.scale(DPR, DPR);
+    return { cv, ctx };
+  }
+  function cell(parent, label, sub, bg, draw, w, h){
+    w = w||72; h = h||72;
+    const d = document.createElement('div'); d.className = 'cell' + (w!==72||h!==72 ? ' wide' : '');
+    const { cv, ctx } = canvas(w, h, bg || '#0d1117');
+    try{ draw(ctx, w, h); }catch(e){ problems.push(label+': '+e.message); console.error(label, e); }
+    d.appendChild(cv);
+    const b = document.createElement('b'); b.textContent = label; d.appendChild(b);
+    if (sub){ const s = document.createElement('span'); s.textContent = sub; d.appendChild(s); }
+    parent.appendChild(d);
+    return { cv, ctx };
+  }
+
+  // ---- sfx ----
+  for (const n of D.SFX_NAMES){
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = n; b.onclick = ()=>D.sfx(n); $('sfx').appendChild(b);
+  }
+  { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'mute: off';
+    b.onclick = ()=>{ D.setMuted(!D.isMuted()); b.textContent = 'mute: '+(D.isMuted()?'on':'off'); }; $('sfx').appendChild(b); }
+
+  // ---- backdrops (animated) ----
+  const scenes = [];
+  const bdKeys = D.ROSTER_KEYS.concat(D.THEMES.filter(t=>!D.ROSTER_KEYS.some(k=>D.ROSTER_INFO[k].theme===t)));
+  for (const key of bdKeys){
+    const info = D.ROSTER_INFO[key];
+    const c = cell($('backdrops'), info ? key+' - '+info.name : 'theme: '+key, info ? 'theme '+info.theme : '', '#000', ()=>{}, 340, 150);
+    scenes.push({ key, ctx:c.ctx, w:340, h:150, roster: D.ROSTERS[key] || null });
+  }
+  function drawScenes(t){
+    scenes.forEach((s, i)=>{
+      s.ctx.clearRect(0,0,s.w,s.h);
+      const inf = D.drawBackdrop(s.ctx, s.w, s.h, s.key, t);
+      const sz = s.h*0.5;
+      D.drawHero(s.ctx, D.CLASSES[i % D.CLASSES.length].name, s.w*0.3, inf.groundY - sz*0.46, sz);
+      if (s.roster){
+        const e = s.roster[(i*7+4) % 20];
+        D.drawMonster(s.ctx, e, s.w*0.68, inf.groundY - sz*0.46, sz);
+      }
+    });
+  }
+  drawScenes(0);
+
+  // ---- rosters ----
+  let nCreatures = 0;
+  for (const key of D.ROSTER_KEYS){
+    const info = D.ROSTER_INFO[key];
+    const head = document.createElement('div'); head.className = 'rosterhead';
+    head.innerHTML = '<b style="color:'+info.accent+'">'+key+'</b><span>'+info.name+'</span>'
+      + '<span class="muted"><i class="sw" style="background:'+info.bg+'"></i>bg <i class="sw" style="background:'+info.floor+'"></i>floor <i class="sw" style="background:'+info.edge+'"></i>edge <i class="sw" style="background:'+info.accent+'"></i>accent <i class="sw" style="background:'+info.bright+'"></i>bright</span>';
+    $('rosters').appendChild(head);
+    const g = document.createElement('div'); g.className = 'grid'; $('rosters').appendChild(g);
+    for (const e of D.ROSTERS[key]){
+      cell(g, e.lvl+' '+e.nm, (e.painted?'painted':'recipe')+' h'+e.h+(e.undead?' undead':''), info.floor, ctx=>D.drawMonster(ctx, e, 36, 36, 72));
+      nCreatures++;
+    }
+  }
+  $('nCreatures').textContent = nCreatures;
+
+  // ---- variants ----
+  const vsamples = [D.ROSTERS.dungeon[2], D.ROSTERS.dungeon[19], D.ROSTERS.undead[7], D.ROSTERS.sea[6], D.ROSTERS.beast[4]];
+  for (const e of vsamples){
+    const V = $('variants');
+    cell(V, e.nm, 'default', null, c=>D.drawMonster(c, e, 36, 36, 72));
+    cell(V, e.nm, 'corrupted', null, c=>D.drawMonster(c, e, 36, 36, 72, {corrupted:true}));
+    cell(V, e.nm, 'flat', null, c=>D.drawMonster(c, e, 36, 36, 72, {flat:true}));
+    cell(V, e.nm, 'flat corrupted', null, c=>D.drawMonster(c, e, 36, 36, 72, {flat:true, corrupted:true}));
+    cell(V, e.nm, 'drawRecipe shaded', null, c=>D.drawRecipe(c, e.art, e.color, 36, 36+72*0.108, 72*0.9, true));
+    cell(V, e.nm, "fit:'crop'", null, c=>D.drawMonster(c, e, 36, 36, 72, {fit:'crop'}));
+    cell(V, e.nm, 'flash 0.6', null, c=>D.drawMonster(c, e, 36, 36, 72, {flash:0.6}));
+    cell(V, e.nm, 'sprite .img', null, c=>{ const s = D.monsterSprite(e); const h = 68, w = Math.min(70, h*s.aspect); c.drawImage(s.img, 36-w/2, 70-w/s.aspect, w, w/s.aspect); });
+    cell(V, e.nm, 'sprite .wht', null, c=>{ const s = D.monsterSprite(e); const h = 68, w = Math.min(70, h*s.aspect); c.drawImage(s.wht, 36-w/2, 70-w/s.aspect, w, w/s.aspect); });
+  }
+
+  // ---- heroes ----
+  for (const c of D.CLASSES){
+    cell($('heroes'), c.name, 'painted', null, x=>D.drawHero(x, c.name, 36, 36, 72));
+    cell($('heroes'), c.name, "style:'icon'", null, x=>D.drawHero(x, c.name, 36, 36, 72, {style:'icon'}));
+    cell($('heroes'), c.name, 'class icon', null, x=>D.drawClassIcon(x, c.name, 36, 36, 60));
+  }
+  for (const r of D.RACES) cell($('heroRaces'), r.name, 'Fighter', null, x=>D.drawHero(x, 'Fighter', 36, 36, 72, {race:r.name}));
+  for (const r of D.RACES) cell($('heroRaces'), r.name, 'Wizard', null, x=>D.drawHero(x, 'Wizard', 36, 36, 72, {race:r.name}));
+
+  // ---- npcs + companions ----
+  for (const k of D.NPC_KINDS) cell($('npcs'), k, 'npc', null, x=>D.drawNpc(x, k, 36, 36, 72));
+  for (let i=1;i<5;i++) cell($('npcs'), 'villager', 'variant '+i+(i>2?' dwarf':''), null, x=>D.drawNpc(x, 'villager', 36, 36, 72, {variant:i, race:i>2?'dwarf':undefined}));
+  for (const k of Object.keys(D.COMPANIONS)) cell($('npcs'), D.COMPANIONS[k].nm, 'companion '+k, null, x=>D.drawMonster(x, D.COMPANIONS[k], 36, 36, 72));
+
+  // ---- objects ----
+  for (const k of D.OBJECT_KINDS) cell($('objects'), k, '', null, x=>D.drawObject(x, k, 36, 36, 64));
+  $('nObjects').textContent = D.OBJECT_KINDS.length;
+
+  // ---- gear icons ----
+  const bases = ['Dagger','Longsword','Greataxe','Maul','Halberd','Quarterstaff'];
+  for (const s of D.GEAR_SLOTS){
+    const g = document.createElement('div'); g.className = 'grid'; g.style.marginBottom = '6px'; $('gear').appendChild(g);
+    cell(g, s.key, 'empty', '#0a0d11', x=>D.drawGearIcon(x, s.key, null, 36, 36, 72));
+    for (const q of D.QUALITY){
+      const item = { slot:s.key, quality:q.index };
+      if (s.key==='weapon') item.name = bases[q.index];
+      if (s.key==='ranged'){ if (q.index%2) item.kind = 'wand'; else item.name = 'Longbow'; }
+      cell(g, s.key, q.name + (item.name?' '+item.name:'') + (item.kind?' wand':''), '#0a0d11', x=>D.drawGearIcon(x, s.key, item, 36, 36, 72));
+    }
+    if (s.key==='weapon') cell(g, 'weapon', 'Quarterstaff flat', '#0a0d11', x=>D.drawGearIcon(x, 'weapon', {name:'Quarterstaff', quality:1}, 36, 36, 72, {flat:true}));
+  }
+
+  // ---- painted items ----
+  for (const slot of ['weapon','ranged','head','chest','arms','legs','ring','necklace']){
+    for (const q of D.QUALITY){
+      const item = { slot, quality:q.index, name: slot==='weapon' ? bases[q.index] : slot==='ranged' ? 'Longbow' : slot };
+      cell($('items'), slot, q.name+(slot==='weapon'?' '+item.name:''), null, x=>D.drawItem(x, item, 36, 36, 64));
+    }
+  }
+  cell($('items'), 'scroll', '', null, x=>D.drawItem(x, {kind:'scroll'}, 36, 36, 64));
+  cell($('items'), 'wand', '', null, x=>D.drawItem(x, {kind:'wand'}, 36, 36, 64));
+  for (const p of D.POTIONS) cell($('items'), p.name, 'potion', null, x=>D.drawItem(x, {consumable:1, name:p.name}, 36, 36, 64));
+  for (const n of ['Mana Potion','Potion of Giant Strength','Potion of Speed','Potion of Invisibility','Antidote'])
+    cell($('items'), n, 'potion', null, x=>D.drawItem(x, {consumable:1, name:n}, 36, 36, 64));
+
+  // ---- extras ----
+  for (const k of Object.keys(D.EXTRA_ART)) cell($('extras'), k, '', null, x=>D.drawRecipe(x, D.EXTRA_ART[k].art, D.EXTRA_ART[k].color, 36, 36, 62));
+
+  // ---- textures ----
+  for (const th of D.THEMES) for (const s of D.TEXTURE_SLOTS){
+    if (!D.texture(th, s)) continue;
+    if ((s==='pit' || s==='rune' || s==='water') && th!=='dungeon') continue;
+    cell($('textures'), th, s, '#000', x=>D.drawTiles(x, th, s, 0, 0, 72, 72, 36));
+  }
+
+  // ---- palette ----
+  const pal = $('palette');
+  const sw = (name, col)=>{ const s = document.createElement('span'); s.className = 'swatch'; s.innerHTML = '<i style="background:'+col+'"></i>'+name+' <span class="muted">'+col+'</span>'; pal.appendChild(s); };
+  for (const k of Object.keys(D.COL)) sw('COL.'+k, D.COL[k]);
+  pal.appendChild(document.createElement('br'));
+  for (const q of D.QUALITY) sw('QUALITY['+q.index+'] '+q.name, q.color);
+  for (const r of D.RUNES) sw('rune '+r, D.RUNE_COLORS[r]);
+
+  // ---- fx + animation loop ----
+  const fxc = $('fx'); fxc.width = 520*DPR; fxc.height = 160*DPR; const fctx = fxc.getContext('2d'); fctx.scale(DPR, DPR);
+  const fx = new D.Fx(64);
+  fxc.addEventListener('click', ev=>{ const r = fxc.getBoundingClientRect(); const x = ev.clientX-r.left, y = ev.clientY-r.top;
+    fx.burst(x, y, D.COL.red, 14, 1.6, 140); fx.float(x, y-10, '-'+(1+Math.floor(Math.random()*40)), D.COL.white); D.sfx('hit'); });
+  fx.burst(180, 90, D.COL.red, 14, 1.6, 140); fx.float(180, 80, '-23', D.COL.white); fx.float(300, 80, 'CRIT 51', D.COL.gold, 28);
+  let last = performance.now(), t0 = last;
+  function frame(now){
+    const dt = Math.min(0.05, (now-last)/1000); last = now; const t = (now-t0)/1000;
+    drawScenes(t);
+    fctx.clearRect(0,0,520,160);
+    D.drawTiles(fctx, 'dungeon', 'floor', 0, 0, 520, 160, 64);
+    fctx.fillStyle = 'rgba(5,7,10,0.6)'; fctx.fillRect(0,0,520,160);
+    D.drawFlame(fctx, 440, 90, 40, t, 1);
+    if (Math.random() < dt*2.2) fx.ember(440, 80);
+    fx.update(dt); fx.draw(fctx);
+    requestAnimationFrame(frame);
+  }
+  // one synchronous pass so a screenshot taken straight away already shows the fx demo
+  frame(performance.now()+16);
+
+  window.__galleryProblems = problems;
+  const st = $('status');
+  if (problems.length){ st.className = 'bad'; st.textContent = problems.length+' draw errors (see console)'; }
+  else st.textContent = 'all drawn';
+})();
+</script>
+</body>
+</html>
