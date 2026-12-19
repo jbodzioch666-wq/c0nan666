@@ -3,7 +3,7 @@
 # zip of it:
 #   dist/depthcrawl-idle/index.html   idle/index.html with theme.css, idle.css,
 #                                     art.js, core.js, vendor/three.min.js,
-#                                     m3d.js, scenery3d.js, scene3d.js and ui.js inlined
+#                                     m3d.js, scenery3d.js, fx3d.js, scene3d.js and ui.js inlined
 #   dist/depthcrawl-idle/models/      the 3D creature kits and the people rig's
 #                                     figure data, which m3d.js loads on demand
 #                                     (one <script src> each, so file:// works)
@@ -37,7 +37,7 @@ def inline_js(m):
     if re.search(r'</script', body, re.I): sys.exit(f'build-idle: {m.group(1)} contains a literal </script and cannot be inlined')
     return '<script>\n' + body + '\n</script>'
 CSS = ['theme.css', 'idle.css']
-JS = ['art.js', 'core.js', 'vendor/three.min.js', 'm3d.js', 'scenery3d.js', 'scene3d.js', 'ui.js']
+JS = ['art.js', 'core.js', 'vendor/three.min.js', 'm3d.js', 'scenery3d.js', 'fx3d.js', 'scene3d.js', 'ui.js']
 found_css = re.findall(r'<link rel="stylesheet" href="((?!https?:)[^"]+\.css)">', html)
 found_js = re.findall(r'<script src="((?!https?:)[^"]+\.js)"></script>', html)
 if found_css != CSS or found_js != JS: sys.exit(f'build-idle: expected stylesheets {CSS} and scripts {JS} in index.html, found {found_css} and {found_js}')
