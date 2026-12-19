@@ -1,11 +1,14 @@
 /* ==========================================================================
    Depthcrawl Idle - scene3d.js : the battle scene drawn with the 3D figures
    --------------------------------------------------------------------------
-   One classic script, one global: DCScene3D. It owns a transparent WebGL
-   canvas laid over the painted 2D backdrop (ui.js keeps drawing that, and
-   every 2D overlay, itself) and the figures in it: the hero, the hired party
-   and the monster, all made with DC3D (m3d.js). It knows nothing of the
-   game rules: ui.js turns the core's events into the calls below.
+   One classic script, one global: DCScene3D. It owns a WebGL canvas laid
+   over the painted 2D backdrop and the figures in it: the hero, the hired
+   party and the monster, all made with DC3D (m3d.js). Once the region's 3D
+   place (scenery3d.js) is built the canvas is opaque and the painting under
+   it no longer shows; until then (and without scenery3d.js) it is clear but
+   for the figures, and ui.js keeps painting the backdrop under it. Every 2D
+   overlay is ui.js's own. It knows nothing of the game rules: ui.js turns
+   the core's events into the calls below.
 
    DCScene3D.available()  -> true when DC3D/THREE are loaded and WebGL works
    DCScene3D.QUALITY      { high, medium, low } the settings of each level
@@ -17,7 +20,10 @@
    scene
      .quality / .setQuality(q)       re-makes the renderer, rebuilds figures whose detail changed
      .layout({w, h, groundY, plateBottom, plateLeft, plateRight})   CSS px, every frame
-     .setBiome(key)                  lights and tint of the region
+     .setBiome(key)                  lights and tint of the region, and its 3D place (scenery3d.js), built over a few frames
+     .opaque                         true while the region's place is built and drawn: the canvas then covers the painted
+                                     backdrop (ui.js need not paint it, and draws its floor marks above the canvas instead)
+     .scenery                        the scenery manager (DCScenery3D), or null without scenery3d.js
      .setParty([{id, cls}])          hired companions, in order (new ones walk in)
      .setMonster(spec, fresh)        spec = {key, entry, boss} | null; fresh: it rises (spawn)
      .killMonster(delay, {boss})     the current monster falls `delay` s from now, then fades
@@ -82,7 +88,7 @@ function create(o) {
   const heroClass = o.heroClass || 'Hero';
   const scene = new T3.Scene();
   const world = new T3.Group(); world.name = 'idle:world'; scene.add(world);
-  const cam = new T3.PerspectiveCamera(FOV, 1, 0.05, 80);
+  const cam = new T3.PerspectiveCamera(FOV, 1, 0.3, 80);
   const L = D3.lights(scene, 'dungeon');
   const target = new T3.Object3D(); scene.add(target); L.key.target = target;
   const keyDir = new T3.Vector3(0.35, 1.0, 0.85).normalize();
@@ -90,7 +96,11 @@ function create(o) {
   // camera's side and would hide every shadow behind the figure that casts it. The ground only catches shadows.
   const sun = new T3.DirectionalLight(0xffffff, 0); sun.target = target; scene.add(sun);
   const sunDir = new T3.Vector3(0.28, 1.0, 0.32).normalize();
-  let ground = null; // the shadow catcher (High only)
+  let ground = null; // the shadow catcher (High only; hidden while the scenery's own floor catches the shadows)
+  // the region's place: its pooled lights and fog go in now, before any figure's shaders are built for this scene
+  const SC = window.DCScenery3D ? window.DCScenery3D.create({ scene, quality: qName }) : null;
+  let opaque = false, glow = null; // glow: the boss's smouldering floor (drawn in 3D while opaque)
+  const scView = { camera: cam, D0: 0, e: 0, cx: 0 }; // (the camera fit the scenery reads each frame: one object, reused)
   let R = null, canvas = null, lost = false, disposed = false;
   let lay = { w: 0, h: 0, groundY: 0, plateBottom: 0 };
   let k = 0, kT = 0, Tm = 0, frameNo = 0, biome = null, enraged = false, shake = 0;
@@ -109,9 +119,11 @@ function create(o) {
       R = D3.renderer({ canvas, alpha: true, antialias: Q.aa, shadows: Q.shadows, pixelRatio: prNow() });
     } catch (e) { R = null; }
     if (!R) { canvas.remove(); canvas = null; return false; }
-    R.setClearColor(0x000000, 0);
+    R.setClearColor(0x000000, 0); opaque = false;
     // the floor is a painting, so nothing hides what sinks below it: a figure rising from the ground
     // (spawn) or a body settling into it would show under the battle line. Clip everything at y = 0.
+    // (While the scenery's own floor is drawn it hides them itself: the plane is moved far below, never
+    // taken away - one plane fewer would rebuild every shader.)
     R.clippingPlanes = [new T3.Plane(new T3.Vector3(0, 1, 0), 0.004)];
     canvas.addEventListener('webglcontextlost', onLost, false);
     canvas.addEventListener('webglcontextrestored', onRestored, false);
@@ -134,13 +146,13 @@ function create(o) {
     // the shadow caster needs some real light (a soft overhead fill, High only).
     sun.castShadow = !!Q.shadows; sun.intensity = Q.shadows ? 0.6 : 0;
     if (Q.shadows) {
-      const s = sun.shadow; s.mapSize.set(1024, 1024); s.bias = -0.0015; s.normalBias = 0.02; s.radius = 3;
+      const s = sun.shadow, ms = SC ? 2048 : 1024; s.mapSize.set(ms, ms); s.bias = -0.0015; s.normalBias = 0.02; s.radius = 3;
       if (s.map) { s.map.dispose(); s.map = null; }
       if (!ground) { ground = D3.ground({ radius: 9, shadowOnly: true }); ground.material.opacity = 0.75; ground.position.y = 0.002; scene.add(ground); }
     } else if (ground) { scene.remove(ground); ground.geometry.dispose(); ground.material.dispose(); ground = null; }
     const all = figs(); for (const f of all) blobFor(f);
   }
-  if (!makeRenderer()) { L.dispose(); return null; }
+  if (!makeRenderer()) { if (SC) SC.dispose(); L.dispose(); return null; }
 
   // ---------------------------------------------------------- figures
   function figs() { const a = []; if (hero) a.push(hero); for (const f of party.values()) a.push(f); if (mon) a.push(mon); for (const c of corpses) a.push(c); return a; }
@@ -231,7 +243,7 @@ function create(o) {
       if (!QUALITY[q] || disposed) return;
       const old = Q; Q = QUALITY[q]; qName = q;
       if (old.aa !== Q.aa || old.shadows !== Q.shadows || old.pr !== Q.pr) { dropRenderer(); if (!makeRenderer()) { if (o.onLost) o.onLost(); return; } }
-      setShadows();
+      setShadows(); if (SC) SC.setQuality(q);
       // figures cut at another detail are built again (their copies swap in when ready). They build one at a time in
       // the order asked for: the monster, the hero, then the companions.
       if (old.monCoarse !== Q.monCoarse) {
@@ -249,6 +261,7 @@ function create(o) {
       L.hemi.color.setHex(B.hemi[0]); L.hemi.groundColor.setHex(B.hemi[1]); L.hemi.intensity = B.hemi[2];
       L.key.color.setHex(B.key[0]); L.key.intensity = B.key[1]; L.rim.color.setHex(B.rim[0]); L.rim.intensity = B.rim[1];
       if (L.torch) { L.torch.intensity = B.torch; L.torch.visible = B.torch > 0.05; }
+      if (SC) SC.setRegion(key);
     },
     setParty(list) {
       const want = new Set(list.map(p => p.id));
@@ -392,7 +405,17 @@ function create(o) {
       const mid = (mx - 2.2) / 2; target.position.set(mid, 0, 0); target.updateMatrixWorld();
       L.key.position.copy(keyDir).multiplyScalar(8).add(target.position);
       sun.position.copy(sunDir).multiplyScalar(8).add(target.position);
-      if (Q.shadows) { const sc = sun.shadow.camera, Rr = Math.max(3, (mx + 2.6) / 2 + 1); sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 20; sc.updateProjectionMatrix(); if (ground) ground.position.x = mid; }
+      // the scenery: a slice of its build, its animations, its air; opaque once it is up
+      if (SC) {
+        scView.D0 = c.D0; scView.e = c.e; scView.cx = c.cx; SC.frame(dt, scView, R);
+        const op = SC.ready;
+        if (op !== opaque) { opaque = op; R.setClearColor(0x000000, op ? 1 : 0); R.clippingPlanes[0].constant = op ? 1000 : 0.004; }
+        scene.background = op ? SC.background : null;
+        if (ground) ground.visible = !op;
+        const far = op ? Math.max(80, c.D0 + 70) : 80; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); P[9] = -(1 - 2 * c.yH / lay.h); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
+        bossGlow(op, mx);
+      }
+      if (Q.shadows) { const sc = sun.shadow.camera, Rr = Math.max(opaque ? 7 : 3, (mx + 2.6) / 2 + 1); sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 20; sc.updateProjectionMatrix(); if (ground) ground.position.x = mid; }
       if (L.torch) L.torch.position.set(-1.8, 1.6, 1.4);
       if (visible !== false) {
         // (the context can go before its 'lost' event arrives: never draw on a dead one)
@@ -402,9 +425,11 @@ function create(o) {
       const cost = performance.now() - t0; cpu.n++; cpu.sum += cost; if (cost > cpu.max) cpu.max = cost;
       return visible !== false;
     },
+    get opaque() { return opaque; },
+    get scenery() { return SC; },
     info() {
       const ri = R ? R.info : null;
-      return {
+      return { scenery: SC ? SC.info() : null,
         quality: qName, settings: Object.assign({}, Q), k: +k.toFixed(1), kTarget: +kT.toFixed(1), lost,
         figures: figs().map(f => ({ kind: f.kind, id: f.id, name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), coarse: f.coarse, tris: f.h.tris().triangles, dying: !!f.dying })),
         pool: pool.length, corpses: corpses.length, waiting: [...waiting.keys()],
@@ -420,9 +445,26 @@ function create(o) {
       for (const f of figs()) dropFig(f); for (const f of pool) dropFig(f); pool.length = 0; corpses.length = 0; party.clear(); waiting.clear(); hero = mon = null;
       if (ground) { ground.geometry.dispose(); ground.material.dispose(); ground = null; }
       if (sun.shadow && sun.shadow.map) sun.shadow.map.dispose(); scene.remove(sun);
+      if (glow) { scene.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; }
+      if (SC) SC.dispose();
       L.dispose(); dropRenderer();
     }
   };
+  // a floor boss stands in a smouldering glow (ui.js paints it on the backdrop; on the opaque scenery it is drawn here, on the floor)
+  function bossGlow(op, mx) {
+    const want = op && mon && mon.spec && mon.spec.boss && !mon.dying;
+    if (want && !glow) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      const geo = new T3.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+      glow = new T3.Mesh(geo, new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(c), color: 0xff5a3c, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, fog: false }));
+      glow.renderOrder = 1; glow.name = 'idle:bossGlow'; scene.add(glow);
+    }
+    if (!glow) return;
+    glow.visible = !!want; if (!want) return;
+    const r = Math.max(0.8, monDims().H) * 1.5; glow.scale.set(r, 1, r); glow.position.set(mx, 0.012, 0);
+    glow.material.opacity = 0.34 + Math.sin(Tm * 3) * 0.08;
+  }
   function anchorOf(f) {
     const c = camFor(k), p = f.h.object3D.position, x = f.dying && f.corpseX !== undefined ? f.corpseX : p.x;
     const H = f.h.height > 0 ? f.h.height * (f.h.object3D.scale.y || 1) : (f.kind === 'mon' ? monDims().H : 0.86);

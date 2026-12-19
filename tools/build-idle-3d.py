@@ -54,7 +54,14 @@ ROOTS = '''
   GAME_VERSION M3D M3D_SCULPT_VER SCULPT_DB FP G FPD SK3 BV_UNDEAD_RE BOW_RATE M3D_UPS M3D_TRY MTH
   mthFrameJob m3dTemplateTry sculptDbOpen fpdMonBuild m3dPlayerBuild m3dShadowMat ammoAim
   m3dBuilders m3dFromUndead udPaintSkeleton zInflate m3dCol
+  fpdMaterial FP_THEME_SPECS FPD_GY_GENS fpdTombGen fpdHeadstoneGen fpWorn fpWater fpBricks fpRock fpScale fpNoise fpFbm fpHash FP_TEX
+  dgPropModel DGK_MERGE dgkMerge v3GrainFix dgkFlame dgkRockGeo isoPropMat ISO
+  v3SconceModel SCONCE_MATS
+  shireTree shirePine shireLeaves shireBarkMat shireMerge shireUniforms shireRng shireGrassMat shireBladeGeo V3
+  o3RockMake o3RockTex O3_ROCKTEX fpdLumpy fpdHorizonTex fpdArch
+  fpdGraveyard fpdCatacombProps COLS ROWS T_WALL T_FLOOR
 '''.split()
+# (the second block: DC3D.scenery's pieces - the game's stone, props, trees and graves for the idle game's backdrops)
 
 # names the slice must NOT follow: the shim declares them (checked) - game state, settings, sound, the log
 CUT = '''

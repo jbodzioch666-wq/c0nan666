@@ -152,6 +152,45 @@
    DC3D.bursts(scene) -> { burst(x, y, z, color, count, speed), update(dt), points, dispose() }
        the game's particle bursts (fpBurst: blood, dust, sparks) as one THREE.Points in your scene.
        NOTE the game's burst coordinates are (x, z-on-floor, height): burst(x, y, z) here takes world x, y, z.
+   ---------------------------------------------------------------- SCENERY (the game's own backdrop pieces)
+   The pieces the game dresses its own dungeons, graveyards and land with, cut out by name like the figures. Units are tiles, as
+   above; everything is built at the origin for you to place. All of it shares the game's caches: free a backdrop with release().
+   DC3D.scenery.THEMES          the game's place looks (FP_THEME_SPECS): 'dungeon', 'necro', 'catacomb', 'graveyard', 'forest',
+                                'swamp', 'dgForest', 'dgSwamp', 'dgHaunt', 'mine', 'temple', 'pyramid', 'lair', 'dgFrost' ...
+   DC3D.scenery.material(theme, part, o) -> THREE.MeshPhongMaterial: that place's tiled stone, earth or water, one tile per texture
+                                repeat, with its normal and specular maps (fpdMaterial, as fpdBuild's matFor makes it).
+       part  'wall' 'wall2' 'trim' 'ceil' 'floor' 'floor2' 'water' 'edge' 'rock' 'bush' 'mound' 'wood' 'crate' 'fence', and the graveyard's
+             'tomb' 'tomb2' 'cryptStone' 'cryptFloor' 'cryptCeil' 'hs1' 'hs2' 'tombRoof' 'ironDoor' 'bone' 'skull' 'cloth' 'wax'
+       o     { vc:false (true: the geometry has a 'color' attribute - ambient occlusion), damp (moss in the joints, 0..1; default the
+               place's own), wet (a sheen where water lies), worn:false (the plain generator), mossCol, tag (a separate copy) }
+   DC3D.scenery.PROPS / prop(kind, seed, o) -> THREE.Group: a dungeon furnishing (dgPropModel, merged as the game merges it):
+       'barrel' 'crate' 'rubble' 'cobweb' 'chains' 'rack' 'bench' 'sacks' 'shrine' 'column' 'heap' 'moss' 'skulls' 'brazier' 'puddle'
+       'drip' 'flood'. seed picks its variation; o { rot }. A prop that moves has userData.anim(t, phase) (flames, glows) and/or
+       userData.near(t, phase, distance, dt) (chains swing, webs sway; distance 9 = nobody near): call them each frame.
+   DC3D.scenery.sconce()        -> Group: a wall torch facing +z, back plate on z = 0, its flame 1.6 up (userData.flame, a group to
+                                flicker; userData.light, the local point for a light)
+   DC3D.scenery.flame(scale)    -> Group: the game's flame of two additive cones (dgkFlame), 0.22 high at scale 1
+   DC3D.scenery.trees(list, o)  -> Group: broadleaf trees and firs (shireTree, shirePine) - bark merged into one mesh, leaves as cards
+                                that sway with tick(). list [{ kind:'oak'|'pine', x, y, z, scale, seed, leaves:false for a bare one }],
+                                o { tint:[r,g,b] leaves, bark:[r,g,b], leafK: 0..1 of the leaves kept }
+   DC3D.scenery.grass(A, B, o)  -> Mesh: the land's grass (shireGrassMat over shireBladeGeo): one curved blade per entry, swaying with
+                                tick(). A Float32Array [x, y, z, rnd 0..1] per blade, B [height, width, yaw, lean 0..1] (the game's
+                                blades: height 0.1 - 0.25, width 0.007 - 0.013, lean about 0.2); o { tint:[r,g,b] for all of it,
+                                sun:[x,y,z] toward the sun, sunCol:[r,g,b] its light through the blades }
+   DC3D.scenery.boulder(r, seed, o) -> Mesh: a land boulder (o3RockMake over o3RockTex), o { color:'#9a948a' }
+   DC3D.scenery.rockGeo(seed)   -> BufferGeometry: a chipped stone of radius ~1 (dgkRockGeo, cached - do not dispose)
+   DC3D.scenery.lumpy(detail, amp, seed, smooth) -> BufferGeometry: the field's rock or bush lump (fpdLumpy)
+   DC3D.scenery.horizon(kind, seed) -> CanvasTexture 2048x256: a far skyline in white on clear (fpdHorizonTex): 'trees' | 'bare' | 'hills'
+   DC3D.scenery.arch(w, h)      -> THREE.Shape: the game's pointed arch (fpdArch), w wide, h high, its foot on y = 0
+   DC3D.scenery.graves(L)       -> Group: mausoleums and headstones (fpdGraveyard over a plot staged for it). L { cols, rows,
+                                tombs:[[x,y]] (not on the plot's edge), graves:[[x,y]], face: turn every tomb (0: door toward +z) }
+                                Tile (x, y) stands at (x + 0.5, 0, y + 0.5).
+   DC3D.scenery.bones()         -> kit: .skull(x,y,z, turn, seed) .bone(x,y,z, turn, length) .shroud(x,y,z, turn) .candles(x,z, y0, seed)
+                                .heap(x,z, turn, seed) (chainable), then .build() -> Group of the catacombs' instanced dead (fpdCatacombProps)
+   DC3D.scenery.tick(t)         the leaves' wind clock (seconds)
+   DC3D.scenery.release(group)  take it out of its parent and free every geometry, material and texture in it that no figure uses; the
+                                game's caches forget the materials and pictures freed (they are made again when next asked for)
+
    DC3D.stats()   { templates, sculpts, kitsLoaded, partsLoaded, handles, buildMs:{name:ms} }
    DC3D.dispose() free every GPU resource the module holds (templates, sculpts, atlases, the portrait renderer
                   and its cache). Live handles become 'gone'. The module stays usable: figures rebuild on demand.
@@ -495,6 +534,153 @@ function dcBursts(scene){
       parts = keep; geo.setDrawRange(0, n); geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; },
     dispose(){ if (pts.parent) pts.parent.remove(pts); geo.dispose(); mat.dispose(); parts = []; } };
 }
+/* ---- scenery: the game's own stone, props, trees and graves, for a backdrop round the figures (DC3D.scenery) */
+/* (the damp of each place, as fpdBuild has it: moss creeps into the joints of the stone) */
+const DC_SC_DAMP = { catacomb:0.32, temple:0.4, city:0.3, swamp:0.5, necro:0.14, dungeon:0.12, mine:0.08, dgSwamp:0.5, dgForest:0.3, dgHaunt:0.2, dgJungle:0.4 };
+const DC_SC_GY = { tomb:1, tomb2:1, cryptStone:1, cryptFloor:1, cryptCeil:1, hs1:1, hs2:1 };
+/* a place's stone, earth or water, made exactly as fpdBuild's matFor makes it (fpdMaterial: a 256px picture of the game's own generator,
+   a normal map and a specular map from its brightness). Cached under its key in FPD.mats, as the game caches it */
+function dcScMat(key, part, o){
+  o = o || {}; dcSetup(); const spec = FP_THEME_SPECS[key] || FP_THEME_SPECS.dungeon, out = !!spec.outdoor, vc = !!o.vc, bw = /mine|lair/.test(key) ? 5 : 11;
+  const damp = o.damp!==undefined ? o.damp : (DC_SC_DAMP[key] || 0), wetFloor = o.wet!==undefined ? !!o.wet : /catacomb|temple|swamp/.test(key);
+  const worn = (fn, s)=>out && o.worn===undefined ? fn : (o.worn===false ? fn : fpWorn(fn, s, { damp, mossCol:o.mossCol }));
+  const id = (k)=>'idle:' + k + (vc ? ':vc' : '') + (o.tag ? ':' + o.tag : '');
+  const F = (k, fn, opt)=>fpdMaterial(id(k), fn, Object.assign({ vc }, opt));
+  if (DC_SC_GY[part] || FPD_GY_GENS[part] || part==='crate'){ const gm = (k, fn, opt)=>fpdMaterial(k + (vc ? ':vc' : ''), fn, Object.assign({ vc }, opt));
+    if (part==='tomb') return gm('tomb', fpdTombGen([158,154,142], 161), { bump:9 });
+    if (part==='tomb2') return gm('tomb2', fpdTombGen([140,136,128], 163), { bump:9 });
+    if (part==='cryptStone') return gm('cryptStone', fpdTombGen([150,146,134], 165), { bump:9 });
+    if (part==='cryptFloor') return gm('cryptFloor', fpBricks({base:[118,112,102], mc:[48,44,40], rows:2, cols:2, seed:169, stagger:false, mortar:3}), { bump:9, rough:0.6 });
+    if (part==='cryptCeil') return gm('cryptCeil', fpRock({base:[80,76,70], seed:167}), { bump:5 });
+    if (part==='hs1') return gm('hs1', fpdHeadstoneGen([128,128,134], 191), { bump:6, rough:0.7 });
+    if (part==='hs2') return gm('hs2', fpdHeadstoneGen([170,162,142], 195), { bump:6 });
+    if (part==='crate') return gm('crate', (x,y)=>{ const edge = x<6 || x>=58 || y<6 || y>=58, pl = Math.floor(y/14.5); let k2 = 0.55 + fpNoise(x, y*3%FP_TEX, 16, 51+pl)*0.3 + fpFbm(x,y,52)*0.2;
+      if (!edge && y%14.5 < 1.2) k2 *= 0.45; if (edge) k2 *= (x<1 || x>=63 || y<1 || y>=63) ? 0.5 : 0.85;
+      if (edge && ((x<6&&y<6) || (x>=58&&y<6) || (x<6&&y>=58) || (x>=58&&y>=58))) return fpScale([70,68,66], 0.8+fpFbm(x,y,53)*0.4); return fpScale([128,90,52], k2); }, { bump:10 });
+    return gm(part, FPD_GY_GENS[part](), { bump: part==='ironDoor' ? 10 : 5, rough: part==='ironDoor' ? 0.55 : 0.85 }); }
+  if (part==='fence') return F(key + ':fence', spec.fence || spec.wall, { bump:6, rough:0.5 });
+  if (part==='wall') return F(key + ':wall', worn(spec.wall, 11), { bump:bw });
+  if (part==='wall2') return F(key + ':wall2', worn(spec.wall2 || spec.wall, 17), { bump:bw });
+  if (part==='trim') return F(key + ':trim', key==='mine' ? spec.ceil : (key==='lair' || key==='catacomb') ? spec.wall2 : spec.wall, { bump:bw });
+  if (part==='ceil') return F(key + ':ceil', spec.ceil || spec.wall2 || spec.wall, { bump:6 });
+  if (part==='rock') return F(key + ':rock', /desert|tundra/.test(key) ? spec.wall : (spec.wall2 || spec.wall), { bump:6 });
+  if (part==='bush') return F(key + ':bush', spec.wall, { bump:9 });
+  if (part==='mound') return F(key + ':mound', spec.floor, { bump:6 });
+  if (part==='wood') return F('wood', (x,y)=>{ const g = fpNoise(x, y*4%FP_TEX, 16, 41), k2 = 0.5 + g*0.4 + fpFbm(x,y,44)*0.25 - (fpNoise(x, y*8%FP_TEX, 32, 45)>0.8 ? 0.15 : 0); return fpScale([112,74,42], k2); }, { bump:8 });
+  const s = { floor:0, floor2:1, water:6, edge:7 }[part]; if (s===undefined) throw new Error('DC3D.scenery.material: no part ' + part);
+  const fn = [spec.floor, spec.floor2 || spec.floor, 0, 0, 0, 0, fpWater(), spec.edge || spec.floor][s], wet = s===6 || (key==='swamp' && s===1) || (key==='sea' && s===7);
+  const fm = F(key + ':f' + s, wet ? fn : worn(fn, 12 + s), wet ? { rough:0.15, bump:3, glow:0.6 } : { rough:0.55, glow:1.6, bump:bw*0.8, wet:wetFloor });
+  if (key==='swamp' && s===1) fm.color.setRGB(0.4, 0.48, 0.3);   /* (marsh water is murky, not sea blue) */
+  return fm;
+}
+/* the dungeon's furnishings (dgPropModel), each as the game builds and merges it: the outer group is yours to place and turn */
+const DC_SC_PROPS = ['barrel', 'crate', 'rubble', 'cobweb', 'chains', 'rack', 'bench', 'sacks', 'shrine', 'column', 'heap', 'moss', 'skulls', 'brazier', 'puddle', 'drip', 'flood'];
+function dcScProp(kind, seed, o){
+  o = o || {}; dcSetup(); if (!DC_SC_PROPS.includes(kind)) throw new Error('DC3D.scenery.prop: no prop ' + kind);
+  const T = THREE, outer = new T.Group(), g = new T.Group(), M = isoPropMat, add = (geo, mat, x, y, z)=>{ const m = new T.Mesh(geo, mat); m.position.set(x||0, y||0, z||0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  const mats = { wood:M('wood', '#6a4424'), dwood:M('dwood', '#3a2414'), stone:M('stone', '#7a766e', { roughness:0.95, flatShading:true }), iron:M('iron', '#4a4e54', { metalness:0.6, roughness:0.45 }),
+    gold:M('gold', '#e8b830', { metalness:0.8, roughness:0.3, emissive:new T.Color('#5a3a00').convertSRGBToLinear() }) };
+  const sd = (seed|0) || 1, p = { d:kind, rot:o.rot || 0, x:sd % 997, y:Math.floor(sd/997) + 13 }, h = (i)=>fpHash(p.x, p.y, 600+i);
+  outer.add(g); dgPropModel(p, g, add, M, mats, h);
+  if (DGK_MERGE.has(kind)){ try{ v3GrainFix(g); dgkMerge(g); }catch(e){ console.warn('DC3D.scenery.prop: ' + (e && e.message || e)); } }
+  const ud = g.userData; if (ud.anim) outer.userData.anim = ud.anim; if (ud.near) outer.userData.near = ud.near;
+  outer.name = 'DC3D:prop:' + kind; return outer;
+}
+/* a wall torch: the game's sconce (v3SconceModel - built facing +z, its back plate on z = 0, the cup 1.5 up) with a flame of its own
+   (dgkFlame) in the cup. userData.flame is the flame's group, userData.light the point (local) a light belongs at */
+function dcScSconce(){
+  dcSetup(); const T = THREE, g = new T.Group(), s = v3SconceModel(null), up = s.userData.up; g.add(s);
+  const p = up(0.36), fl = dgkFlame(g, 0.85, p[0], p[1] - 0.02, p[2]); const l = up(0.5);
+  g.userData.flame = fl; g.userData.light = new T.Vector3(l[0], l[1], l[2] + 0.12); g.name = 'DC3D:sconce'; return g;
+}
+/* trees from the shire's own builders: a broadleaf (shireTree) or a fir (shirePine), their bark merged into one mesh and their leaves
+   as the swaying cards (shireLeaves). list: [{ kind:'oak'|'pine', x, y, z, scale, seed, leaves:true }]; o: { tint:[r,g,b] on the leaves,
+   bark:[r,g,b] on the bark (a dead or wet wood), leafK: share of the leaf cards kept (0..1) } */
+function dcScTrees(list, o){
+  o = o || {}; dcSetup(); dcScUniforms(); const T = THREE, g = new T.Group(), bark = [], cards = [];
+  for (const t of list || []){ const sink = t.leaves===false ? [] : cards; (t.kind==='pine' ? shirePine : shireTree)(t.x || 0, t.y || 0, t.z || 0, t.scale || 1, (t.seed|0) || 1, bark, sink); }
+  let cc = cards; if (o.leafK!==undefined && o.leafK < 1){ const R = shireRng(77); cc = cards.filter(()=>R() < o.leafK); }
+  if (o.tint) for (const c of cc) c.t = [c.t[0]*o.tint[0], c.t[1]*o.tint[1], c.t[2]*o.tint[2]];
+  if (bark.length){ let bm = shireBarkMat(); if (o.bark){ const b0 = bm; bm = b0.clone(); bm.color.setRGB(o.bark[0], o.bark[1], o.bark[2]); bm.onBeforeCompile = b0.onBeforeCompile; bm.customProgramCacheKey = b0.customProgramCacheKey; }
+    const m = new T.Mesh(shireMerge(bark), bm); m.castShadow = m.receiveShadow = true; m.name = 'DC3D:bark'; g.add(m); }
+  if (cc.length) shireLeaves(g, cc);
+  g.name = 'DC3D:trees'; return g;
+}
+/* the shire's shared uniforms: its leaves sway on uGT; its see-through (the trees between the camera and you dissolve) is pointed away,
+   below the world, so nothing here ever dissolves */
+function dcScUniforms(){ const U = shireUniforms(); U.uCamP.value.set(0, -1e4, 0); U.uFocus.value.set(0, -1e4 + 1, 0); return U; }
+/* the land's grass, unbent (a flat field: no one walks through it) */
+let DC_SC_FIELD = null;
+function dcScGrass(A, B, o){
+  o = o || {}; dcSetup(); const T = THREE, U = dcScUniforms();
+  if (!DC_SC_FIELD){ DC_SC_FIELD = new T.DataTexture(new Uint8Array([128, 128, 0, 255]), 1, 1); DC_SC_FIELD.needsUpdate = true; }
+  U.tField.value = DC_SC_FIELD; U.uFR.value.set(0, 0, 1, 1);
+  U.uTurf.value.fromArray(o.tint || [1, 1, 1]); U.uSunV.value.fromArray(o.sun || [0.3, 0.8, -0.5]).normalize(); U.uSunC.value.setRGB.apply(U.uSunC.value, o.sunCol || [1, 0.95, 0.85]);
+  const bg = shireBladeGeo(), g = new T.InstancedBufferGeometry(); g.index = bg.index; g.setAttribute('position', bg.attributes.position);
+  g.setAttribute('aA', new T.InstancedBufferAttribute(A, 4)); g.setAttribute('aB', new T.InstancedBufferAttribute(B, 4)); g.instanceCount = A.length / 4;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i=0;i<A.length;i+=4){ x0 = Math.min(x0, A[i]); x1 = Math.max(x1, A[i]); z0 = Math.min(z0, A[i + 2]); z1 = Math.max(z1, A[i + 2]); }
+  g.boundingSphere = new T.Sphere(new T.Vector3((x0 + x1)/2, 0.5, (z0 + z1)/2), Math.hypot(x1 - x0, z1 - z0)/2 + 1.5);
+  const m = new T.Mesh(g, shireGrassMat(false)); m.receiveShadow = true; m.castShadow = false; m.name = 'DC3D:grass'; return m;
+}
+/* a land boulder (o3RockMake: a cube blown round, ridged and cut, over the bare-rock picture o3RockTex), tinted */
+const DC_SC_ROCKM = {};
+function dcScBoulder(r, seed, o){
+  o = o || {}; dcSetup(); const T = THREE, col = o.color || '#9a948a', k = col + (o.moss ? 'm' : '');
+  let m = DC_SC_ROCKM[k]; if (!m || m.userData.dcGone){ const rk = o3RockTex(); m = DC_SC_ROCKM[k] = new T.MeshStandardMaterial({ map:rk, bumpMap:rk, bumpScale:1.3, color:m3dCol(col), roughness:0.94 }); }
+  const me = new T.Mesh(o3RockMake(r || 1, seed || 1, o.segs || 6), m); me.castShadow = me.receiveShadow = true; me.name = 'DC3D:boulder'; return me;
+}
+/* graves: fpdGraveyard over a plot staged for it - tombs (mausoleums, on its wall tiles) and headstones over their graves (its 'grave'
+   tiles). L: { cols, rows, tombs:[[x,y]], graves:[[x,y]], face: the tombs' turn (0 = their doors toward +z) }. Tile (x, y) stands at
+   (x + 0.5, 0, y + 0.5) in the group */
+function dcScGraves(L){
+  dcSetup(); const T = THREE, world = new T.Group(), c0 = COLS, r0 = ROWS, m0 = G.map, d0 = G.dungeonDeco, cols = L.cols|0, rows = L.rows|0;
+  COLS = cols; ROWS = rows; G.map = []; G.dungeonDeco = [];
+  for (let x=0;x<cols;x++){ G.map.push(new Array(rows).fill(T_FLOOR)); G.dungeonDeco.push(new Array(rows).fill('')); }
+  for (const [x, y] of L.tombs || []) if (x > 0 && y > 0 && x < cols - 1 && y < rows - 1) G.map[x][y] = T_WALL;
+  for (const [x, y] of L.graves || []) if (G.map[x] && G.map[x][y]===T_FLOOR) G.dungeonDeco[x][y] = 'grave';
+  try{ fpdGraveyard(world, k=>dcScMat('graveyard', k)); }
+  finally { COLS = c0; ROWS = r0; G.map = m0; G.dungeonDeco = d0; FPD.cryptRoof = null; }
+  if (L.face!==undefined){ const at = new Set((L.tombs || []).map(([x, y])=>(x + 0.5) + ',' + (y + 0.5)));
+    for (const c of world.children) if (c.isGroup && at.has(c.position.x + ',' + c.position.z)) c.rotation.y = L.face; }
+  world.name = 'DC3D:graves'; return world;
+}
+/* the catacombs' dead, instanced as fpdBuild lays them (fpdCatacombProps): call the returned kit's skull/bones/shroud/candles to lay them,
+   then build() -> Group */
+function dcScBones(){
+  dcSetup(); const T = THREE, props = { skull:[], bone:[], shroud:[], candle:[], flame:[], glow:[] }, Qn = new T.Quaternion(), Eu = new T.Euler();
+  const prop = (list, px, py, pz, ry, sx, sy, sz, rx, rz)=>{ Eu.set(rx||0, ry, rz||0); Qn.setFromEuler(Eu); list.push(new T.Matrix4().compose(new T.Vector3(px,py,pz), Qn, new T.Vector3(sx,sy,sz))); };
+  const K = {
+    skull(px, py, pz, ry, seed){ prop(props.skull, px, py, pz, ry + (fpHash(seed,2,241)-0.5)*0.8, 0.056, 0.06, 0.068, (fpHash(seed,3,241)-0.5)*0.3, (fpHash(seed,4,241)-0.5)*0.3); return K; },
+    bone(px, py, pz, ang, len){ prop(props.bone, px, py, pz, ang, len, 0.011, 0.011); return K; },
+    shroud(px, py, pz, ang){ prop(props.shroud, px, py, pz, ang, 0.29, 0.085, 0.13); return K; },
+    candles(px, pz, y0, seed){ const n = 2 + Math.floor(fpHash(seed, 1, 231)*3);
+      for (let i=0;i<n;i++){ const a = fpHash(seed, i, 232)*6.28, d = 0.02 + fpHash(seed, i, 233)*0.07, h = 0.05 + fpHash(seed, i, 234)*0.09, cx = px + Math.cos(a)*d, cz = pz + Math.sin(a)*d;
+        prop(props.candle, cx, y0+h/2, cz, 0, 0.012, h, 0.012); prop(props.flame, cx, y0+h+0.014, cz, 0, 0.006, 0.028, 0.006); }
+      props.glow.push(new T.Vector3(px, y0+0.12, pz)); return K; },
+    /* a heap against a wall, as a 'bones' floor tile has it: long bones and a skull or two */
+    heap(px, pz, faceAng, seed){ for (let i=0;i<6;i++) K.bone(px+(fpHash(seed,i,261)-0.5)*0.3, 0.012+i*0.006, pz+(fpHash(seed,i,262)-0.5)*0.2, fpHash(seed,i,263)*6.28, 0.14+fpHash(seed,i,264)*0.1);
+      K.skull(px+(fpHash(seed,9,265)-0.5)*0.2, 0.05, pz, faceAng, seed); if (fpHash(seed,10,266) < 0.5) K.skull(px+0.12, 0.05, pz-0.05, faceAng + 0.4, seed+1); return K; },
+    build(){ const w = new T.Group(); fpdCatacombProps(props, k=>dcScMat('catacomb', k), w); w.name = 'DC3D:bones'; return w; }
+  };
+  return K;
+}
+/* free a backdrop's GPU resources: every geometry, material and texture in it that no figure's template uses (DC.reg), and the game's
+   caches let go of the materials and pictures freed (FPD.mats, the props', the sconces', the trees'), so they are made afresh next time
+   and nothing of a backdrop no longer shown stays in memory. Shared shapes the caches keep (DGK, V3_RB) are only freed on the card:
+   they go up again when next used */
+function dcScRelease(root){
+  if (!root || !has3()) return; const G_ = new Set(), Mt = new Set(), X = new Set();
+  root.traverse(o=>{ if (o.geometry && !DC.reg.g.has(o.geometry)) G_.add(o.geometry); if (o.customDepthMaterial) Mt.add(o.customDepthMaterial);
+    for (const m of [].concat(o.material || [])) if (m && !DC.reg.m.has(m) && m!==M3D.shMat) Mt.add(m); });   /* (the blob shadow's material is the figures' own) */
+  for (const m of Mt){ for (const k in m){ const v = m[k]; if (v && v.isTexture && !DC.reg.x.has(v)) X.add(v); } if (m.uniforms) for (const k in m.uniforms){ const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture && !DC.reg.x.has(v)) X.add(v); } }
+  if (root.parent) root.parent.remove(root);
+  for (const g of G_) try{ g.dispose(); }catch(e){} for (const x of X) try{ x.dispose(); }catch(e){} for (const m of Mt) try{ m.dispose(); m.userData.dcGone = 1; }catch(e){}
+  const purge = (tb)=>{ if (tb) for (const k of Object.keys(tb)){ const v = tb[k]; if (v && ((v.isMaterial && Mt.has(v)) || (v.isTexture && X.has(v)))) delete tb[k]; } };
+  purge(FPD.mats); purge(ISO.pm); purge(ISO.wmats); purge(SCONCE_MATS); purge(V3.tex); purge(DC_SC_ROCKM);
+  if (SCONCE_MATS.tpl){ let gone = false; SCONCE_MATS.tpl.traverse(o=>{ if (o.material && Mt.has(o.material)) gone = true; }); if (gone) delete SCONCE_MATS.tpl; }
+  if (O3_ROCKTEX && X.has(O3_ROCKTEX)) O3_ROCKTEX = null;
+  for (const k of ['webTex', 'webTex2']) if (ISO[k] && X.has(ISO[k])) ISO[k] = null;
+}
 /* the game's weapon bench (fpwInit) opens a WebGL context of its own to bake a reflection it only uses in its own view; the weapons'
    materials are made by then, so the context is given straight back */
 function dcDropBench(){ try{ if (typeof FPW==='undefined' || !FPW.r) return; try{ if (FPW.scene && FPW.scene.environment){ FPW.scene.environment.dispose(); FPW.scene.environment = null; } }catch(e){}
@@ -563,6 +749,9 @@ const DC3D = {
   async warm(list, o){ if (!dcSupported() || !dcSetup()) return; for (const x of [].concat(list || [])){ const h = x && x.hero ? dcHero(x.hero, Object.assign({ standIn:false }, o)) : dcCreature(x, Object.assign({ standIn:false }, o)); if (h){ await h.ready; h.dispose(); } } },
   projectile(kind, col){ dcSetup(); return ammoModel(kind || 'arrow', col); }, aim(g, dir){ ammoAim(g, dir); },
   bursts:dcBursts,
+  scenery:{ THEMES:Object.keys(FP_THEME_SPECS), PROPS:DC_SC_PROPS.slice(), material:dcScMat, prop:dcScProp, sconce:dcScSconce, flame(s){ dcSetup(); const g = new THREE.Group(); dgkFlame(g, s || 1, 0, 0, 0); return g; },
+    trees:dcScTrees, grass:dcScGrass, boulder:dcScBoulder, rockGeo(s){ dcSetup(); return dgkRockGeo(s|0); }, lumpy(d, a, s, sm){ dcSetup(); return fpdLumpy(d, a, s, sm); }, horizon(kind, seed){ dcSetup(); return fpdHorizonTex(kind, seed || 7); },
+    graves:dcScGraves, bones:dcScBones, arch(w, h){ dcSetup(); return fpdArch(w, h); }, tick(t){ dcScUniforms().uGT.value = t; }, release:dcScRelease },
   stats(){ return { templates:M3D.tpl.size, sculpts:M3D.sculpt ? M3D.sculpt.size : 0, kitsLoaded:Object.keys(MOBK_RIGS), kitState:Object.assign({}, MOBK_ST), partsLoaded:Object.keys(DC_PARTS_ST).filter(k=>DC_PARTS_ST[k]==='ok'), partsState:Object.assign({}, DC_PARTS_ST), handles:DC.handles.size, buildMs:Object.assign({}, DC.buildMs) }; },
   dispose:dcDispose,
 };

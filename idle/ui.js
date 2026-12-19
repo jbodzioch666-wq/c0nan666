@@ -654,7 +654,11 @@ function drawScene(dt) {
   const ctx = sc.ctx, w = sc.w, hh = sc.h; if (!w) return;
   const S = sc.S, t = sc.t, calm = ui.reduced, three = s3on();
   ctx.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
-  const info = D.drawBackdrop(ctx, w, hh, sc.biome, calm ? undefined : t);
+  // (under the region's opaque 3D place the painting does not show: it is painted once for its layout - where the floor is - and
+  // that is kept while the region and the size stay)
+  const bk = sc.biome + '|' + w + '|' + hh;
+  const info = three && s3.opaque && sc.bdInfo && sc.bdKey === bk ? sc.bdInfo : D.drawBackdrop(ctx, w, hh, sc.biome, calm ? undefined : t);
+  sc.bdInfo = info; sc.bdKey = bk;
   sc.groundY = Math.round(info.groundY);
   const gy = sc.groundY;
   if (three) { drawScene3d(dt, info); return; }
@@ -767,19 +771,22 @@ function drawScene3d(dt, info) {
   if (!drawn) return;
   const ha = s3.anchor('hero'), ma = s3.anchor('mon');
   if (ha) sc.heroX = ha.x; if (ma) sc.monX = ma.x;
-  if (sc.mob && sc.mob.boss && ma) bossGlow(ctx, ma.x, ma.y, Math.max(ma.size, sc.S * 0.8));
-  drawRings(ctx);
-  // figures still being built: their 2D painting stands in, on the floor where the figure will appear
-  for (const p of s3.pending()) {
-    const box = p.size * 1.12;
-    if (p.who === 'mon') { if (sc.mob) fig(ctx, (x, y, s) => D.drawMonster(ctx, sc.mob.entry, x, y, s, { alpha: 0.9 }), p.x, p.y, box, {}); }
-    else if (p.who === 'hero') fig(ctx, (x, y, s) => D.drawHero(ctx, HERO_CLASS, x, y, s, { alpha: 0.9 }), p.x, p.y, box, {});
-    else { const d = PARTY.find(q => q.id === p.who); if (d) fig(ctx, (x, y, s) => D.drawHero(ctx, d.cls, x, y, s, { race: PARTY_RACE[p.who], alpha: 0.9 }), p.x, p.y, box, {}); }
-  }
-  // everything that floats goes over the figures
   const f = sc.fxCtx;
   f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, fxCv.width, fxCv.height);
   f.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
+  // the floor's marks go on the backdrop, under the figures - or, while the 3D place covers it, over them (the boss's glow is
+  // then the scene's own, on its floor)
+  const under = s3.opaque ? f : ctx;
+  if (!s3.opaque && sc.mob && sc.mob.boss && ma) bossGlow(ctx, ma.x, ma.y, Math.max(ma.size, sc.S * 0.8));
+  drawRings(under);
+  // figures still being built: their 2D painting stands in, on the floor where the figure will appear
+  for (const p of s3.pending()) {
+    const box = p.size * 1.12;
+    if (p.who === 'mon') { if (sc.mob) fig(under, (x, y, s) => D.drawMonster(under, sc.mob.entry, x, y, s, { alpha: 0.9 }), p.x, p.y, box, {}); }
+    else if (p.who === 'hero') fig(under, (x, y, s) => D.drawHero(under, HERO_CLASS, x, y, s, { alpha: 0.9 }), p.x, p.y, box, {});
+    else { const d = PARTY.find(q => q.id === p.who); if (d) fig(under, (x, y, s) => D.drawHero(under, d.cls, x, y, s, { race: PARTY_RACE[p.who], alpha: 0.9 }), p.x, p.y, box, {}); }
+  }
+  // everything that floats goes over the figures
   f.save();
   if (!calm && sc.hurt > 0.3) f.translate(Math.round(rnd(-1, 1) * sc.hurt * 3), Math.round(rnd(-1, 1) * sc.hurt * 2));
   drawBolts(f); drawDrops(f); sc.fx.draw(f);
