@@ -144,7 +144,9 @@
    DC3D.portrait(entryOrName | {hero:'Fighter'} , sizePx | [w,h], opts) -> Promise<HTMLCanvasElement>
        The boss-card picture (the game's mthFrameJob framing: three-quarters, a long beast side-on, framed by
        its own points, transparent ground) drawn by ONE shared offscreen renderer and cached (LRU of 60).
-       opts { small:bool (head-and-shoulders crop of long beasts), background:css|null, fresh:bool }
+       opts { small:bool (head-and-shoulders crop of long beasts), background:css|null, fresh:bool,
+              coarse: as creature()/hero() - pass the value the live scene uses and the picture is drawn from the
+              template already built for it instead of building a second, finer one }
        Resolves null without WebGL. The same request returns the same canvas while it is cached: drawImage it or
        put it in the page, but do not draw on it or resize it.
    DC3D.projectile(kind, col) -> THREE.Group: the game's ammo model: 'arrow' | 'bolt' | 'dart' | 'knife',
@@ -12934,7 +12936,10 @@ function emblemTier(){
 function emblemKnown(id){ const e = SHIELD_EMBLEMS.find(x=>x[0]===id); return !!e && e[2] <= emblemTier(); }
 /* ======================= END OF DEPTHCRAWL SLICE ======================= */
 
-const DC = { tq:Promise.resolve(), setup:false, ok:null, handles:new Set(), buildMs:{}, pr:null, prCache:new Map(), prQ:Promise.resolve(), reg:{ g:new Set(), x:new Set(), m:new Set() } };
+/* (reg: what the templates own, so that freeing one copy leaves it alone. Weak: a template the game lets go (m3dTplTrim) frees its
+   own shapes, and nothing here may keep their arrays alive after it) */
+const dcRegNew = ()=>({ g:new WeakSet(), x:new WeakSet(), m:new WeakSet() });
+const DC = { tq:Promise.resolve(), setup:false, ok:null, handles:new Set(), buildMs:{}, pr:null, prCache:new Map(), prQ:Promise.resolve(), reg:dcRegNew() };
 const DC_PARTS_LIST = {"DBN_PARTS": 688380, "DWF_PARTS": 1191632, "GNM_PARTS": 645540, "HALF_PARTS": 547932, "HELF_PARTS": 637380, "HFL_PARTS": 804292, "HMN_PARTS": 788016, "HORC_PARTS": 582516, "KBD_PARTS": 402232, "MFL_PARTS": 926684, "ORC_PARTS": 1278088, "TFB_PARTS": 3184612, "TFHF_PARTS": 869260, "TFH_PARTS": 677476, "TFL_PARTS": 883672, "TFX_PARTS_0": 452332, "TFX_PARTS_1": 470384, "TFX_PARTS_2": 438716, "TFX_PARTS_3": 484640, "WELF_PARTS": 607116};
 /* the floor a dying body is thrown across: open everywhere (the game keeps a body within 0.9 of where it fell) */
 const DC_ROW = new Proxy({}, { get:()=>-1 }), DC_MAP = new Proxy({}, { get:()=>DC_ROW }), DC_POS = { x:0, y:0, mv:0 };
@@ -13210,7 +13215,7 @@ function dcGround(o){ o = o || {}; dcSetup(); const T = THREE, R = o.radius || 3
   const mat = o.shadowOnly ? new T.ShadowMaterial({ opacity:0.45 }) : new T.MeshStandardMaterial({ color:m3dCol(o.color || '#3a3630'), roughness:0.95, metalness:0 });
   const m = new T.Mesh(geo, mat); m.receiveShadow = true; m.name = 'DC3D:ground'; return m; }
 function dcBlob(r){ dcSetup(); const T = THREE, g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI/2); const m = new T.Mesh(g, m3dShadowMat()); m.scale.setScalar((r || 0.4)*2.4); m.position.y = 0.005; m.renderOrder = -1; m.name = 'DC3D:blob'; return m; }
-function dcPortraitKey(x, W, H, o){ return (x && x.hero ? 'H:' + JSON.stringify(x.hero) : (()=>{ const m = dcMon(x); return (m.undead ? 'u:' : 'm:') + m.nm.toLowerCase() + (m.baseNm ? '/' + m.baseNm : '') + (m.worldBoss ? '!w' : '') + (m.lairBoss ? '!l' : ''); })()) + '|' + W + 'x' + H + (o.small ? 's' : '') + (o.background || '') + (o.yaw!==undefined ? 'y' + o.yaw : ''); }
+function dcPortraitKey(x, W, H, o){ return (x && x.hero ? 'H:' + JSON.stringify(x.hero) : (()=>{ const m = dcMon(x); return (m.undead ? 'u:' : 'm:') + m.nm.toLowerCase() + (m.baseNm ? '/' + m.baseNm : '') + (m.worldBoss ? '!w' : '') + (m.lairBoss ? '!l' : ''); })()) + '|' + W + 'x' + H + (o.small ? 's' : '') + (o.background || '') + (o.yaw!==undefined ? 'y' + o.yaw : '') + (+o.coarse >= 1 ? 'c' + (+o.coarse) : ''); }
 function dcPortrait(x, size, o){
   o = o || {}; if (!dcSupported() || !dcSetup()) return Promise.resolve(null);
   const W = Math.max(8, Math.round(Array.isArray(size) ? size[0] : size || 128)), H = Math.max(8, Math.round(Array.isArray(size) ? size[1] : size || 128)), key = dcPortraitKey(x, W, H, o);
@@ -13218,7 +13223,8 @@ function dcPortrait(x, size, o){
   const job = DC.prQ.then(async ()=>{
     if (!o.fresh && DC.prCache.has(key)) return DC.prCache.get(key);
     const T = THREE; if (!DC.pr){ const r = dcRenderer({ pixelRatio:1, preserveDrawingBuffer:true }); r.setSize(256, 256, false); const scene = new T.Scene(); bvLights(scene); DC.pr = { r, scene, cam:new T.PerspectiveCamera(26, 1, 0.01, 100) }; }
-    const P = DC.pr, h = x && x.hero ? dcHero(x.hero, { standIn:false }) : dcCreature(x, { standIn:false }); if (!h) return null;
+    const ho = { standIn:false }; if (+o.coarse >= 1) ho.coarse = +o.coarse;
+    const P = DC.pr, h = x && x.hero ? dcHero(x.hero, ho) : dcCreature(x, ho); if (!h) return null;
     try{
       await h.ready; if (!h.e) return null;
       P.scene.add(h.object3D); const E = h.e; E.holder.position.set(0, E.lift || 0, 0); E.holder.rotation.set(0, 0, 0);
@@ -13252,7 +13258,7 @@ function dcDropBench(){ try{ if (typeof FPW==='undefined' || !FPW.r) return; try
 function dcDispose(){
   for (const h of [...DC.handles]) try{ h.dispose(); }catch(e){}
   if (!has3()) return; dcDropBench();
-  const G_ = new Set(DC.reg.g), X = new Set(DC.reg.x), Mt = new Set(DC.reg.m), walk = t=>{ try{ t.traverse(o=>{ if (o.geometry) G_.add(o.geometry); if (o.isSkinnedMesh && o.skeleton) try{ o.skeleton.dispose(); }catch(e){} for (const m of [].concat(o.material || [])) if (m){ Mt.add(m); for (const k in m){ const v = m[k]; if (v && v.isTexture) X.add(v); } } }); }catch(e){} };
+  const G_ = new Set(), X = new Set(), Mt = new Set(), walk = t=>{ try{ t.traverse(o=>{ if (o.geometry) G_.add(o.geometry); if (o.isSkinnedMesh && o.skeleton) try{ o.skeleton.dispose(); }catch(e){} for (const m of [].concat(o.material || [])) if (m){ Mt.add(m); for (const k in m){ const v = m[k]; if (v && v.isTexture) X.add(v); } } }); }catch(e){} };
   for (const t of M3D.tpl.values()) walk(t); if (typeof SK3!=='undefined' && SK3.m && SK3.m.root) walk(SK3.m.root);
   if (M3D.sculpt) for (const g of M3D.sculpt.values()) if (g && g.dispose) G_.add(g);
   for (const k of ['pat', 'gm']) if (M3D[k]) for (const n in M3D[k]){ const v = M3D[k][n]; if (v && v.isMaterial) Mt.add(v); else if (v) for (const q in v) if (v[q] && v[q].isTexture) X.add(v[q]); }
@@ -13263,7 +13269,7 @@ function dcDispose(){
   if (M3D.shMat){ Mt.add(M3D.shMat); if (M3D.shMat.map) X.add(M3D.shMat.map); }
   for (const m of Mt){ for (const k in m){ const v = m[k]; if (v && v.isTexture) X.add(v); } }
   for (const g of G_) try{ g.dispose(); }catch(e){} for (const x of X) try{ x.dispose(); }catch(e){} for (const m of Mt) try{ m.dispose(); }catch(e){}
-  DC.reg.g.clear(); DC.reg.x.clear(); DC.reg.m.clear(); for (const t of M3D.tpl.values()) delete t.userData.dcReg;
+  DC.reg = dcRegNew(); for (const t of M3D.tpl.values()) delete t.userData.dcReg;
   DC.prCache.clear();
   if (DC.pr){ try{ DC.pr.r.dispose(); DC.pr.r.forceContextLoss(); }catch(e){} DC.pr = null; }
 }
