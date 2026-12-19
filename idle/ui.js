@@ -451,6 +451,8 @@ function s3Sync(all) { // the scene's figures follow the game: party, region, mo
   if (!s3) return;
   s3.setParty(hiredIds().map(id => ({ id, cls: PARTY.find(p => p.id === id).cls })));
   s3.setBiome(sc.biome);
+  // the core can raise (ascend, a long catch-up) or fell the hero without an event of its own: the figure follows the state
+  if (!all && s3.downed !== (state.hero.dead > 0)) { if (state.hero.dead > 0) s3.heroDeath(); else s3.heroRevive(); }
   if (all) { s3.setMonster(sc.mob ? s3Spec(sc.mob) : null, false); if (state.hero.dead) s3.heroDeath(); }
 }
 function s3Lost() { // the GPU took the context back: paint in 2D meanwhile; give up on 3D if it does not come back
@@ -504,6 +506,9 @@ function heroPos() { // feet and height of the hero (2D: the painting's box)
   return { x: sc.heroX, y: sc.groundY, size: sc.S };
 }
 function spendFloat(important) {
+  // 3D: a late-game party lands ~10 blows a second on one monster, so keep fewer numbers up at once (the skipped
+  // damage is added to the next number shown, see hitLands)
+  if (!important && s3on() && sc.fx.floats.length >= 6) return false;
   if (sc.budget >= 1) { sc.budget -= 1; return true; }
   return !!important && !ui.reduced && sc.fx.floats.length < 24;
 }
@@ -863,7 +868,7 @@ function onEvent(e, live) {
     case 'ascend':
       resetScene(); sc.flashCol = '200,170,255'; sc.flashA = 1; banner('Ascended', '+' + F(e.runes) + ' rune' + (e.runes === 1 ? '' : 's') + ' from depth ' + e.depth, '#e6d8ff', 3);
       for (let i = 0; i < 3; i++) heroRing(1 + i * 0.6, i * 0.15, 1, '#c9b3f5');
-      if (s3on()) { s3Sync(); s3.walkIn(); s3.cheer(); }
+      if (s3on()) { const was = s3.downed; s3.walkIn(); s3Sync(); if (!was) s3.cheer(); } // (a fallen hero is raised by s3Sync: ascending sends no 'revive' event)
       log('Ascended from depth ' + e.depth + ' with ' + F(e.runes) + ' rune' + (e.runes === 1 ? '' : 's') + '. The descent begins anew.', 'magic');
       toast('Ascended', '+' + F(e.runes) + ' rune' + (e.runes === 1 ? '' : 's'), 'rune', 4200); sfx('vault'); sel = null; dirtyGear = true;
       break;

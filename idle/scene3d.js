@@ -25,6 +25,7 @@
                                      for the monster. Plays the blow if the figure is free
                                      (never restarts a clip) and returns when it lands.
      .hurt(who, strength)            the hit flash (rate-limited)
+     .downed                         true while the hero lies dead in the scene
      .heroDeath() / .heroRevive() / .walkIn() / .cheer() / .setEnraged(b)
      .anchor(who) -> {x, y, size, cx, cy, top} | null   CSS px: feet, height, body centre
      .pending() -> [{who, cls|entry, x, y, size}]       figures not built yet (draw a stand-in)
@@ -193,7 +194,7 @@ function create(o) {
   function monDims() {
     if (!mon) return { H: 0.8, r: 0.35 };
     const h = mon.h; if (h.height > 0) return { H: h.height * (h.object3D.scale.y || 1), r: Math.max(0.15, h.radius * 0.92 * (h.object3D.scale.x || 1)) };
-    const sz = (mon.what && mon.what.sizeK) || 1; return { H: 0.74 * sz, r: 0.3 * sz };
+    const sz = ((mon.what && mon.what.sizeK) || 1) * (mon.spec && mon.spec.boss ? 1.25 : 1); return { H: 0.74 * sz, r: 0.3 * sz }; // (not built yet: the boss's extra scale counts too)
   }
   function fit() {
     if (!(lay.w > 10 && lay.h > 10)) return;
@@ -289,6 +290,7 @@ function create(o) {
       const st = f.h.state; if (st === 'death' || st === 'dead' || st === 'gone' || st === 'spawn') return;
       f.flashAt = Tm; f.h.play('hurt', { strength: strength == null ? 1 : strength });
     },
+    get downed() { return heroDown; },   // the hero lies dead in the scene
     heroDeath() {
       heroDown = true; if (!hero) return; hero.slide = 0;
       const fall = () => { if (heroDown && hero) { hero.h.play('death', { dmg: 5, maxHp: 10 }); hero.busyTo = Tm + 1e9; } };
