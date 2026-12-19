@@ -31,7 +31,7 @@ function assertFinite(x, where, allowInf) {
 function allViews(s) {
   const out = {};
   for (const k of Object.keys(V)) { if (k === 'bulk' || k === 'biome') continue; out[k] = V[k](s); }
-  out.biome = V.biome(s); out.biomeN = V.biome(123);
+  out.biome = V.biome(s); out.biomeN = V.biome(123); out.hazardN = V.hazard(s, 1234);
   out.bulkT = V.bulk(s, 'training', 'might', 'max'); out.bulkP = V.bulk(s, 'party', 'fighter', 10); out.bulkR = V.bulk(s, 'rune', 'ash', 'max');
   return out;
 }
@@ -51,8 +51,8 @@ function script(s, steps) {
   return s;
 }
 // a bot-played game of `secs` seconds
-function played(secs, seed) {
-  const s = DCCore.create(ROSTERS, { seed: seed || 7 }), bot = makeBot(s, { stall: 600 });
+function played(secs, seed, craft) {
+  const s = DCCore.create(ROSTERS, { seed: seed || 7 }), bot = makeBot(s, { stall: 600, craft: craft ? 1 : 0 });
   for (let t = 1; t <= secs; t++) { DCCore.tick(s, 1); DCCore.drainEvents(s); if (t % 10 === 0) bot.act(); }
   return s;
 }
@@ -667,6 +667,419 @@ test('stats view: depth / level are plain integers and "fastest ascension" is a 
   assert.strictEqual(txt('bestLevel'), '6000');
   assert.strictEqual(txt('fastest'), DCCore.formatTime(754));
   assert.strictEqual(txt('kills'), '0');
+});
+
+// ------------------------------------------------------------ the Workshop
+const BAL = DCCore.DEFS.balance;
+function fill(s, n) { for (const k of ['ore', 'fish', 'logs', 'herbs']) s.mats[k] = n; s.shards = n; }
+const noParty = (s) => { for (const k of Object.keys(s.party)) s.party[k] = 0; };
+
+test('materials: the active trade produces its material; live, catch-up and offline agree', () => {
+  const mk = () => { const s = DCCore.create(ROSTERS, { seed: 4 }); A.toggleAuto(s, 'descend', false); A.setTrade(s, 'foraging'); return s; };
+  const a = mk(), b = mk(), c = mk();
+  const rate = V.trades(a).rows.find(r => r.id === 'foraging').matPerMin;
+  assert.ok(Math.abs(rate - 0.8) < 1e-9, 'level 1: 0.8 herbs a minute');
+  assert.strictEqual(V.workshop(a).mats.find(m => m.id === 'herbs').perMin, rate);
+  for (let i = 0; i < 1800; i++) DCCore.tick(a, 1);
+  DCCore.tick(b, 1800);
+  const sum = DCCore.applyOffline(c, 1800);
+  assert.ok(a.mats.herbs > 24, 'about half an hour of foraging: ' + a.mats.herbs);
+  assert.ok(Math.abs(a.mats.herbs - b.mats.herbs) < 0.01 * a.mats.herbs, 'live ' + a.mats.herbs + ' vs catch-up ' + b.mats.herbs);
+  assert.ok(Math.abs(a.mats.herbs - c.mats.herbs) < 0.01 * a.mats.herbs, 'live ' + a.mats.herbs + ' vs offline ' + c.mats.herbs);
+  assert.ok(Math.abs(sum.mats.herbs - c.mats.herbs) < 1e-6, 'the offline summary lists the materials');
+  assert.strictEqual(a.mats.ore + a.mats.fish + a.mats.logs, 0, 'only the active trade produces');
+  // a first craft inside ten minutes for a fresh player on the default trade (Mining -> a Chipped gem)
+  const f = DCCore.create(ROSTERS, { seed: 4 });
+  let at = 0;
+  for (let t = 1; t <= 900 && !at; t++) { DCCore.tick(f, 1); if (A.craft(f, 'ruby1')) at = t; }
+  assert.ok(at > 0 && at <= 600, 'first craft at ' + at + 's');
+  // elites and bosses drop the region's material
+  const g = DCCore.create(ROSTERS, { seed: 5 });
+  g.gold = 1e12; A.buyTraining(g, 'might', 200); A.buyTraining(g, 'vitality', 200); A.setTrade(g, 'fishing');
+  for (let i = 0; i < 1200; i++) DCCore.tick(g, 1);
+  assert.ok(g.stats.bosses > 0 && g.mats.ore >= 3, 'dungeon bosses and elites drop ore: ' + g.mats.ore);
+});
+
+test('recipes: every cost is taken and every product arrives', () => {
+  const W0 = V.workshop(DCCore.create(ROSTERS, { seed: 1 }));
+  assert.strictEqual(W0.recipes.length, DCCore.DEFS.recipes.length);
+  assert.ok(W0.recipes.every(r => !r.affordable && r.max === 0 && r.cost.length > 0 && r.desc));
+  for (const r of DCCore.DEFS.recipes) {
+    const s = DCCore.create(ROSTERS, { seed: 1 });
+    assert.strictEqual(A.craft(s, r.id), false, 'nothing to craft with: ' + r.id);
+    fill(s, 100);
+    if (r.cost.gem) { const g = r.cost.gem; s.gems[g.slice(0, -1)][Number(g.slice(-1)) - 1] = 10; }
+    const before = JSON.parse(JSON.stringify({ mats: s.mats, gems: s.gems, shards: s.shards }));
+    const row = V.workshop(s).recipes.find(x => x.id === r.id);
+    assert.ok(row.affordable && row.max >= 1, r.id);
+    assert.strictEqual(A.craft(s, r.id, 2), true, r.id);
+    for (const k of ['ore', 'fish', 'logs', 'herbs']) assert.ok(Math.abs(before.mats[k] - s.mats[k] - 2 * (r.cost[k] || 0)) < 1e-9, r.id + ' ' + k);
+    assert.strictEqual(before.shards - s.shards, 2 * (r.cost.shards || 0), r.id + ' shards');
+    if (r.cost.gem) { const g = r.cost.gem; assert.strictEqual(s.gems[g.slice(0, -1)][Number(g.slice(-1)) - 1], 10 - 2 * r.cost.gemN); }
+    if (r.group === 'potion') assert.strictEqual(s.potions[r.id], 2);
+    else if (r.group === 'gem') assert.strictEqual(s.gems[r.id.slice(0, -1)][Number(r.id.slice(-1)) - 1], 2);
+    else assert.strictEqual(s.reagents[r.id], 2);
+    assert.strictEqual(s.stats.crafted, 2);
+    // max: as many as the stock allows, never more
+    assert.ok(V.bulk(s, 'craft', r.id, 'max').count >= 1);
+    assert.strictEqual(A.craft(s, r.id, 'max'), true);
+    assert.strictEqual(V.bulk(s, 'craft', r.id, 'max').count, 0); assert.strictEqual(A.craft(s, r.id), false);
+    assertFinite(s, 'state after crafting ' + r.id);
+  }
+  const s = DCCore.create(ROSTERS, { seed: 1 }); fill(s, 1000);
+  for (const bad of [0, -1, 'x', NaN, 1.5e9]) assert.strictEqual(A.craft(s, 'might', bad), false, 'count ' + bad);
+  assert.strictEqual(A.craft(s, 'nope'), false);
+});
+
+test('potions: effects, timers, one of a kind, auto-drink (also across a fast-forward)', () => {
+  const s = DCCore.create(ROSTERS, { seed: 2 });
+  A.toggleAuto(s, 'descend', false);
+  fill(s, 1000);
+  for (const p of DCCore.DEFS.potions) A.craft(s, p.id, 3);
+  const h0 = V.hero(s), r0 = h0.resist;
+  assert.strictEqual(A.drink(s, 'nope'), false);
+  for (const p of DCCore.DEFS.potions) assert.strictEqual(A.drink(s, p.id), true, p.id);
+  assert.strictEqual(A.drink(s, 'might'), false, 'one of each kind at a time');
+  const h1 = V.hero(s);
+  assert.ok(Math.abs(s.buffs.might.p - 0.2) < 1e-9, 'Foraging 1: base strength');
+  assert.ok(Math.abs(h1.allDamageMult / h0.allDamageMult - 1.2) < 1e-9, 'Might');
+  assert.ok(h1.maxHp / h0.maxHp > 1.24 && h1.regenPerSec / h1.maxHp > h0.regenPerSec / h0.maxHp, 'Vigour');
+  assert.ok(Math.abs(h1.goldMult / h0.goldMult - 1.3) < 1e-9 && Math.abs(h1.xpMult / h0.xpMult - 1.3) < 1e-9, 'Fortune, Insight');
+  for (const k of ['poison', 'cold', 'heat', 'shadow']) assert.ok(Math.abs(h1.resist[k] - r0[k] - 0.4) < 1e-9, 'tonic ' + k);
+  assert.strictEqual(V.buffs(s).length, 8); assert.ok(V.buffs(s).every(b => b.timeLeft === 600 && b.effectText));
+  assert.strictEqual(s.stats.potions, 8);
+  for (let i = 0; i < 599; i++) DCCore.tick(s, 1);
+  assert.strictEqual(V.buffs(s).length, 8);
+  DCCore.drainEvents(s); DCCore.tick(s, 2);
+  assert.strictEqual(V.buffs(s).length, 0, 'ten minutes of game time');
+  assert.ok(DCCore.drainEvents(s).some(e => e.t === 'buffEnd' && e.id === 'might'));
+  assert.ok(s.buffs.might.t === 0 && s.buffs.might.p === 0);
+  const dNow = V.hero(s).allDamageMult; s.buffs.might = { t: 5, p: 0.2 }; DCCore.tick(s, 0.01);
+  assert.ok(Math.abs(V.hero(s).allDamageMult / dNow - 1.2) < 1e-9, 'the buff is all that changed');
+  DCCore.tick(s, 6); assert.ok(Math.abs(V.hero(s).allDamageMult / dNow - 1) < 1e-3);
+  // strength grows with Foraging
+  s.trades.xp.foraging = 1e9; A.drink(s, 'might');
+  assert.ok(Math.abs(s.buffs.might.p - 0.2 * (1 + 0.01 * 98)) < 1e-9);
+  // auto-drink: live
+  const a = DCCore.create(ROSTERS, { seed: 2 }); A.toggleAuto(a, 'descend', false); a.potions.might = 3;
+  assert.strictEqual(A.setAutoDrink(a, 'might', true), true); assert.strictEqual(A.setAutoDrink(a, 'nope', true), false);
+  DCCore.tick(a, 0.5);
+  assert.ok(a.buffs.might.t > 0 && a.potions.might === 2, 'auto-drink starts one at once');
+  for (let i = 0; i < 1500; i++) DCCore.tick(a, 1);
+  assert.strictEqual(a.potions.might, 0); assert.ok(a.buffs.might.t > 0 && a.buffs.might.t < 600);
+  for (let i = 0; i < 400; i++) DCCore.tick(a, 1);
+  assert.strictEqual(a.buffs.might.t, 0, 'runs out with the stock');
+  // auto-drink across a fast-forward (catch-up and offline)
+  for (const how of ['tick', 'offline']) {
+    const b = DCCore.create(ROSTERS, { seed: 2 }); A.toggleAuto(b, 'descend', false); b.potions.vigour = 3; A.setAutoDrink(b, 'vigour', true);
+    DCCore.tick(b, 0.5);
+    if (how === 'tick') DCCore.tick(b, 1500); else { const sum = DCCore.applyOffline(b, 1500); assert.strictEqual(sum.potionsUsed.vigour, 2); }
+    assert.strictEqual(b.potions.vigour, 0, how); assert.ok(Math.abs(b.buffs.vigour.t - (1800 - 1500.5)) < 1e-6, how + ' ' + b.buffs.vigour.t);
+    DCCore.tick(b, 1000);
+    assert.strictEqual(b.buffs.vigour.t, 0, how);
+  }
+});
+
+test('sockets and gems: counts by quality, socket / unsocket, compare, salvage and Ascend return them', () => {
+  const s = DCCore.create(ROSTERS, { seed: 3 });
+  assert.deepStrictEqual(DCCore.DEFS.sockets, [0, 1, 1, 2, 2]);
+  const w = giveItem(s, 'weapon', 3, 10), n = giveItem(s, 'head', 0, 10), u = giveItem(s, 'chest', 4, 10);
+  s.gems.ruby = [5, 1, 1]; s.gems.diamond = [2, 0, 0];
+  assert.strictEqual(A.socket(s, n.id, 'ruby1'), false, 'Normal items have no socket');
+  assert.strictEqual(A.socket(s, w.id, 'nope'), false); assert.strictEqual(A.socket(s, 999, 'ruby1'), false);
+  assert.strictEqual(A.equip(s, w.id), true);
+  const dmg0 = V.hero(s).allDamageMult;
+  assert.strictEqual(A.socket(s, w.id, 'ruby3'), true);
+  assert.ok(Math.abs(V.hero(s).allDamageMult / dmg0 - 1.15) < 1e-9, 'a Brilliant Ruby multiplies all damage');
+  assert.strictEqual(A.socket(s, w.id, 'ruby1'), true);
+  assert.strictEqual(A.socket(s, w.id, 'ruby1'), false, 'two sockets on a Set item');
+  assert.deepStrictEqual(s.gems.ruby, [4, 1, 0]);
+  const iv = V.gear(s).find(g => g.slot === 'weapon').item;
+  assert.strictEqual(iv.sockets, 2); assert.strictEqual(iv.gems.length, 2);
+  assert.ok(/Brilliant Ruby/.test(iv.gems[0].name) && /\+15% all damage/.test(iv.gems[0].text), iv.gems[0].text);
+  // a pack item's gems count in its compare
+  const cmp0 = V.inventory(s).items.find(i => i.id === u.id).compare.dHp;
+  assert.strictEqual(A.socket(s, u.id, 'diamond1'), true); s.gems.emerald = [0, 0, 1]; assert.strictEqual(A.socket(s, u.id, 'emerald3'), true);
+  assert.ok(V.inventory(s).items.find(i => i.id === u.id).compare.dHp > cmp0, 'an Emerald raises the compare');
+  const r0 = V.hero(s).resist.heat;
+  assert.strictEqual(A.equip(s, u.id), true);
+  assert.ok(Math.abs(V.hero(s).resist.heat - r0 - 0.06) < 1e-9, 'Diamond: every resistance');
+  // unsocket costs shards
+  s.shards = 3;
+  assert.strictEqual(A.unsocket(s, w.id, 0), false, 'a Brilliant costs 12 shards');
+  assert.strictEqual(A.unsocket(s, w.id, 1), true); assert.strictEqual(s.shards, 1); assert.deepStrictEqual(s.gems.ruby, [5, 1, 0]);
+  assert.strictEqual(A.unsocket(s, w.id, 5), false); assert.strictEqual(A.unsocket(s, w.id, -1), false);
+  // equipping over a socketed item carries its gems into the new one's free sockets
+  const w2 = giveItem(s, 'weapon', 4, 12);
+  assert.strictEqual(A.equip(s, w2.id), true);
+  assert.deepStrictEqual(s.gear.weapon.g, ['ruby3']); assert.deepStrictEqual(s.inv.find(i => i.id === w.id).g, []);
+  // salvage returns gems
+  A.unequip(s, 'weapon');
+  assert.strictEqual(A.salvage(s, w2.id), true); assert.deepStrictEqual(s.gems.ruby, [5, 1, 1]);
+  // Ascend returns everything socketed, keeps materials / potions / gems
+  A.equip(s, w.id); A.socket(s, w.id, 'ruby3'); const keepMats = { ore: 7, fish: 1, logs: 2, herbs: 3 }; s.mats = Object.assign({}, keepMats); s.potions.might = 4;
+  s.maxDepth = 46; s.stats.bestDepth = 46;
+  assert.strictEqual(A.ascend(s), true);
+  assert.deepStrictEqual(s.gems.ruby, [5, 1, 1]); assert.deepStrictEqual(s.gems.diamond, [2, 0, 0]); assert.deepStrictEqual(s.gems.emerald, [0, 0, 1]);
+  assert.deepStrictEqual(s.mats, keepMats); assert.strictEqual(s.potions.might, 4);
+  assertFinite(s, 'state');
+});
+
+test('reagents: Chisel rerolls one affix, Socket Punch adds one socket', () => {
+  const s = DCCore.create(ROSTERS, { seed: 6 });
+  const it = { id: s.nextId++, s: 'ring', n: 'Test Ring', q: 2, il: 20, up: 0, a: [['dmg', 0.8], ['gold', 0.6]], g: [], x: 0 };
+  s.inv.push(it);
+  assert.strictEqual(A.chisel(s, it.id, 0), false, 'no chisel'); assert.strictEqual(A.punch(s, it.id), false, 'no punch');
+  s.reagents.chisel = 200; s.reagents.punch = 2;
+  assert.strictEqual(A.chisel(s, it.id, 2), false, 'no third affix'); assert.strictEqual(A.chisel(s, 999, 0), false);
+  const seen = new Set();
+  for (let i = 0; i < 150; i++) {
+    assert.strictEqual(A.chisel(s, it.id, 0), true);
+    assert.strictEqual(it.a[1][0], 'gold', 'the other affix stays'); assert.strictEqual(it.a[1][1], 0.6);
+    assert.notStrictEqual(it.a[0][0], 'gold', 'never a duplicate'); assert.ok(it.a[0][1] >= 0.5 && it.a[0][1] <= 1);
+    seen.add(it.a[0][0]);
+  }
+  assert.strictEqual(s.reagents.chisel, 50);
+  assert.ok(seen.size >= 6 && ![...seen].some(k => /^res/.test(k)), 'item level 20: no resistances, got ' + [...seen]);
+  // resistances roll from the depth their hazard first appears
+  const hi = { id: s.nextId++, s: 'ring', n: 'Deep Ring', q: 1, il: 150, up: 0, a: [['dmg', 0.8]], g: [], x: 0 }; s.inv.push(hi);
+  const deep = new Set(); for (let i = 0; i < 50; i++) { A.chisel(s, hi.id, 0); deep.add(hi.a[0][0]); }
+  for (const k of ['resPoison', 'resHeat', 'resCold', 'resShadow']) assert.ok(deep.has(k), 'il 150 rolls ' + k);
+  const mid = { id: s.nextId++, s: 'ring', n: 'Mid Ring', q: 1, il: 70, up: 0, a: [['dmg', 0.8]], g: [], x: 0 }; s.inv.push(mid);
+  const m2 = new Set(); s.reagents.chisel = 60; for (let i = 0; i < 60; i++) { A.chisel(s, mid.id, 0); m2.add(mid.a[0][0]); }
+  assert.ok(m2.has('resPoison') && m2.has('resHeat') && !m2.has('resCold') && !m2.has('resShadow'), 'il 70: poison and heat only, got ' + [...m2]);
+  // punch
+  assert.strictEqual(V.inventory(s).items.find(i => i.id === it.id).sockets, 1);
+  assert.strictEqual(A.punch(s, it.id), true);
+  assert.strictEqual(V.inventory(s).items.find(i => i.id === it.id).sockets, 2);
+  assert.strictEqual(A.punch(s, it.id), false, 'one punch per item');
+  const nm = { id: s.nextId++, s: 'head', n: 'Cap', q: 0, il: 5, up: 0, a: [], g: [], x: 0 }; s.inv.push(nm);
+  assert.strictEqual(A.chisel(s, nm.id, 0), false, 'a Normal item has no affix to chisel');
+  assert.strictEqual(A.punch(s, nm.id), true); s.gems.topaz = [1, 0, 0];
+  assert.strictEqual(A.socket(s, nm.id, 'topaz1'), true, 'a punched Normal item takes a gem');
+  assertFinite(s, 'state');
+});
+
+// ------------------------------------------------------------ elites
+function strongAt(seed, depth, k) {
+  const s = DCCore.create(ROSTERS, { seed });
+  s.maxDepth = depth + 1; s.stats.bestDepth = depth + 1; A.setDepth(s, depth); A.toggleAuto(s, 'descend', false);
+  k = k || 1; s.training.might = 400 * k; s.training.vitality = 400 * k; s.hero.lvl = 200 * k;
+  for (const p of DCCore.DEFS.party) s.party[p.id] = 300 * k;
+  s.hero.hp = V.hero(s).maxHp;
+  return s;
+}
+test('elites: none before depth 6, ~10% rising to 20%, two modifiers past depth 200, rewards and stats', () => {
+  const count = (depth, n) => {
+    const s = strongAt(11, depth, depth > 200 ? 8 : 1); let sp = 0, el = 0, two = 0; const kills = [];
+    for (let i = 0; i < 60000 && sp < n; i++) {
+      DCCore.tick(s, 0.1);
+      for (const e of DCCore.drainEvents(s)) {
+        if (e.t === 'spawn' && !e.boss && !e.copy) { sp++; if (e.elite) { el++; if (e.elite.length === 2) two++; } }
+        if (e.t === 'kill') kills.push(e);
+      }
+    }
+    return { s, sp, el, two, kills };
+  };
+  const a = count(4, 300); assert.strictEqual(a.el, 0, 'no elites before depth 6');
+  const b = count(30, 1500), fb = b.el / b.sp;
+  assert.ok(b.sp >= 1500 && fb > 0.07 && fb < 0.14, 'about 10% at depth 30: ' + fb + ' of ' + b.sp);
+  assert.strictEqual(b.two, 0);
+  const c = count(250, 1500), fc = c.el / c.sp;
+  assert.ok(c.sp >= 1500 && fc > 0.14 && fc < 0.26, 'about 20% deep down: ' + fc); assert.strictEqual(c.two, c.el, 'two modifiers each past depth 200');
+  const ek = b.kills.find(e => e.elite && !e.copy), nk = b.kills.find(e => !e.elite && !e.copy && !e.boss);
+  assert.ok(ek && nk && Math.abs(ek.gold / nk.gold - BAL.eliteGold) < 0.01 * BAL.eliteGold, 'elites pay 4x gold');
+  assert.ok(b.s.stats.elites > 0 && b.s.stats.elites === b.kills.filter(e => e.elite).length);
+  assert.ok(b.s.ach.elite_1 && b.s.ach.elite_100, 'elite achievements');
+  assert.ok(V.stats(b.s).find(r => r.id === 'elites').value > 0);
+});
+
+// a sturdy hero (no party) facing a freshly spawned elite with `mods` at depth 17 (no abilities, no hazard)
+function eliteBag(mods, depth) {
+  const s = strongAt(13, depth || 17);
+  noParty(s); s.training.might = 50; s.hero.lvl = 50; s.hero.hp = V.hero(s).maxHp;
+  DCCore.tick(s, 0.5); // spawn
+  const m = s.mon;
+  m.el = mods.slice(); m.max = m.hp = 1e9; m.tl = 45; m.sh = m.shm = mods.indexOf('shielded') >= 0 ? 3e8 : 0;
+  DCCore.drainEvents(s);
+  return s;
+}
+function passive(s) { noParty(s); s.hero.atkT = -1e9; } // nobody hits the monster
+function strikeHit(s) { // a Strike that lands -> its hit event
+  for (let i = 0; i < 20; i++) { s.sCd = 0; A.strike(s); const h = DCCore.drainEvents(s).find(e => e.t === 'hit' && e.src === 'strike'); if (h) return h; }
+  return null;
+}
+test('elite modifiers: shielded, regenerating, splitting, enraged, vampiric, armoured, and slipping away', () => {
+  // shielded: the shield takes the blows first, Strike twice as hard
+  let s = eliteBag(['shielded']);
+  let ev = strikeHit(s), hv = V.hero(s);
+  assert.ok(ev.shield > 0 && s.mon.hp === 1e9 && Math.abs(3e8 - s.mon.sh - ev.shield) < 1, 'the shield took it');
+  assert.ok(Math.abs(ev.shield - 2 * hv.strikeDamage * (ev.crit ? hv.critMult : 1)) < 1e-6 * ev.shield, 'Strike: double against shields');
+  assert.ok(V.monster(s).isElite && V.monster(s).shield > 0 && V.monster(s).shieldMax === 3e8);
+  s.mon.sh = 1; strikeHit(s);
+  assert.ok(s.mon.sh === 0 && s.mon.hp < 1e9, 'a broken shield lets the rest through');
+  // regenerating: heals 2.5%/s
+  s = eliteBag(['regenerating']); passive(s);
+  s.mon.hp = 5e8; s.mon.atkT = -1e9; DCCore.tick(s, 1);
+  assert.ok(Math.abs(s.mon.hp - 5e8 - 0.025 * 1e9) < 1e3, 'regenerating: ' + (s.mon.hp - 5e8));
+  // vampiric: every landed blow heals 5%
+  s = eliteBag(['vampiric']); passive(s);
+  s.mon.hp = 5e8; s.mon.atkT = 1.49; DCCore.tick(s, 0.05);
+  assert.ok(Math.abs(s.mon.hp - 5.5e8) < 1, 'vampiric: ' + s.mon.hp);
+  // enraged: below half health it hits 50% harder and swings 50% faster
+  const swing = (hp) => {
+    const t = eliteBag(['enraged']); passive(t); t.mon.hp = hp; let n = 0, dmg = 0;
+    for (let i = 0; i < 300; i++) { DCCore.tick(t, 0.1); t.hero.hp = V.hero(t).maxHp; for (const e of DCCore.drainEvents(t)) if (e.t === 'heroHurt') { n++; dmg = e.dmg; } }
+    return { n, dmg, enr: V.monster(t).enraged };
+  };
+  const calm = swing(9e8), mad = swing(4e8);
+  assert.ok(!calm.enr && mad.enr);
+  assert.ok(Math.abs(mad.dmg / calm.dmg - 1.5) < 1e-6, 'enraged damage x1.5');
+  assert.ok(mad.n >= calm.n * 1.4, 'enraged speed: ' + calm.n + ' -> ' + mad.n);
+  // armoured: every hit loses 0.6% of its health, a fifth always gets through
+  s = eliteBag(['armoured']); ev = strikeHit(s); hv = V.hero(s);
+  const raw = hv.strikeDamage * (ev.crit ? hv.critMult : 1);
+  assert.ok(Math.abs(ev.dmg - Math.max(raw * 0.2, raw - 0.006 * 1e9)) < 1e-6 * raw, 'armour: ' + raw + ' -> ' + ev.dmg);
+  s.mon.max = 1e3; ev = strikeHit(s); const raw2 = hv.strikeDamage * (ev.crit ? hv.critMult : 1);
+  assert.ok(raw2 > 100 && Math.abs(ev.dmg - (raw2 - 6)) < 1e-6 * raw2, 'a big blow barely notices');
+  // splitting: two lesser copies follow (35% health each), paid a quarter, not counted toward the quota
+  s = eliteBag(['splitting']); s.mon.max = s.mon.hp = 1000; const kills0 = s.kills;
+  ev = []; for (let i = 0; i < 200 && ev.filter(e => e.t === 'kill').length < 3; i++) { DCCore.tick(s, 0.1); ev = ev.concat(DCCore.drainEvents(s)); }
+  const ks = ev.filter(e => e.t === 'kill'), sp = ev.filter(e => e.t === 'spawn');
+  assert.ok(ev.some(e => e.t === 'split' && e.n === 2));
+  assert.ok(ks[0].elite && ks[1].copy && ks[2].copy, 'elite, copy, copy');
+  assert.ok(sp[0].copy && sp[1].copy && /^lesser /.test(sp[0].nm));
+  assert.ok(Math.abs(ks[1].gold / ks[0].gold - BAL.splitReward / BAL.eliteGold) < 0.02);
+  assert.strictEqual(s.kills, kills0 + 1, 'copies do not count toward the quota');
+  // an elite not slain in 45 s slips away
+  s = eliteBag(['regenerating']); passive(s); s.training.vitality = 5000;
+  for (let i = 0; i < 460; i++) { DCCore.tick(s, 0.1); s.hero.hp = V.hero(s).maxHp; }
+  assert.ok(DCCore.drainEvents(s).some(e => e.t === 'flee')); assert.strictEqual(s.kills, 0);
+  // view: plate data
+  s = eliteBag(['shielded', 'enraged'], 250);
+  const mv = V.monster(s);
+  assert.deepStrictEqual(mv.elite.map(e => e.id), ['shielded', 'enraged']); assert.ok(mv.elite.every(e => e.name && e.desc));
+  assert.ok(mv.name.startsWith('Shielded Enraged ')); assert.ok(mv.fleeIn > 0 && mv.isElite);
+  assertFinite(mv, 'monster view');
+});
+
+// ------------------------------------------------------------ hazards
+test('hazards: one per region (not the Dungeon), stronger each cycle, scaled down by resistance', () => {
+  const at = (d, res, setup) => {
+    const s = DCCore.create(ROSTERS, { seed: 1 });
+    s.training.might = 50; s.training.vitality = 50; s.training.swiftness = 10; s.training.precision = 20;
+    for (const p of DCCore.DEFS.party.slice(0, 4)) s.party[p.id] = 20;
+    s.gear.chest = { id: s.nextId++, s: 'chest', n: 'Plate', q: 0, il: 60, up: 0, a: [], g: [], x: 0 };
+    if (setup) setup(s);
+    s.maxDepth = d + 1; A.setDepth(s, d);
+    if (res) for (const p of DCCore.DEFS.potions) if (p.res) s.buffs[p.id] = { t: 600, p: 1 };
+    return { h: V.hero(s), z: V.hazard(s), s };
+  };
+  const ids = DCCore.DEFS.biomes.map((b, i) => (V.hazard(DCCore.create(ROSTERS), i * 20 + 1) || { id: null }).id);
+  assert.deepStrictEqual(ids, [null, 'savage', 'miasma', 'scorching', 'cold', 'crushing', 'drilled', 'curse', 'furnace', 'undying']);
+  for (const d of [41, 61, 81, 101, 141, 161, 181]) {
+    const off = at(d), on = at(d, true);
+    assert.ok(off.z.effect > 0 && off.z.resistance === 0 && off.z.effectText && off.z.counter && off.z.resName, 'hazard at ' + d);
+    assert.strictEqual(on.z.resistance, 1); assert.strictEqual(on.z.effect, 0, 'full resistance: no effect at ' + d);
+  }
+  const sc = at(61), scR = at(61, true);
+  assert.ok(Math.abs(sc.h.attackSpeed / scR.h.attackSpeed - 0.8) < 1e-9 && Math.abs(sc.h.partyDps / scR.h.partyDps - 0.8) < 1e-9, 'Scorching: -20% attack speed');
+  const co = at(81), coR = at(81, true);
+  assert.ok(Math.abs(co.h.attackSpeed / coR.h.attackSpeed - 0.88) < 1e-9 && Math.abs(co.h.regenPerSec / coR.h.regenPerSec - 0.52) < 1e-9, 'Bitter Cold');
+  const cr = at(101), crR = at(101, true);
+  assert.ok(Math.abs(cr.h.armor / crR.h.armor - 0.5) < 1e-9, 'Crushing Deep: armour halved');
+  const cu = at(141), cuR = at(141, true);
+  assert.ok(Math.abs(cu.h.critChance / cuR.h.critChance - 0.5) < 1e-9 && Math.abs(cu.h.goldMult / cuR.h.goldMult - 0.75) < 1e-9, 'Curse');
+  const fu = at(161), fuR = at(161, true);
+  assert.ok(Math.abs((1 - fu.h.damageReduction) / (1 - fuR.h.damageReduction) - 1.3) < 1e-9, 'Furnace Heat: +30% damage taken');
+  const dr = at(121), drR = at(121, true), dun = at(19);
+  assert.ok(Math.abs(dr.h.partyDps / dun.h.partyDps - 0.7) < 1e-9 && dr.h.damage === dun.h.damage, 'Drilled Ranks: the party -30%, the hero untouched');
+  assert.strictEqual(dr.z.res, null); assert.strictEqual(drR.z.effect, dr.z.effect, 'Drilled Ranks cannot be resisted');
+  assert.strictEqual(at(21, true).z.effect, at(21).z.effect, 'Savage cannot be resisted');
+  // half resistance: half the effect; the next cycle: x1.5
+  const half = at(61, false, (s) => { s.buffs.cooling = { t: 600, p: 0.5 }; });
+  assert.ok(Math.abs(half.z.effect - 0.1) < 1e-9);
+  const deep = at(261); assert.ok(Math.abs(deep.z.effect - 0.3) < 1e-9 && deep.z.cycle === 1, 'cycle II: x1.5');
+  // live effects: Miasma drains health, Undying heals monsters, Savage speeds their swings
+  const m = at(41).s; passive(m);
+  DCCore.tick(m, 1); m.hero.hp = V.hero(m).maxHp * 0.5; const hp0 = m.hero.hp; m.mon.atkT = -1e9; DCCore.tick(m, 1);
+  const net = (m.hero.hp - hp0) / V.hero(m).maxHp;
+  assert.ok(Math.abs(net - (V.hero(m).regenPerSec / V.hero(m).maxHp - 0.008)) < 1e-6, 'Miasma: -0.8%/s, ' + net);
+  const u = at(181).s; passive(u); DCCore.tick(u, 0.5);
+  u.mon.hp = u.mon.max / 2; const mh = u.mon.hp; DCCore.tick(u, 1);
+  assert.ok(u.mon.hp > mh * 1.02, 'Undying heals monsters');
+  const sw = (d) => { const t = at(d).s; passive(t); t.training.vitality = 5000; let n = 0;
+    for (let i = 0; i < 300; i++) { DCCore.tick(t, 0.1); t.hero.hp = V.hero(t).maxHp; for (const e of DCCore.drainEvents(t)) if (e.t === 'heroHurt') n++; } return n; };
+  assert.ok(sw(21) >= sw(17) * 1.2, 'Savage: faster swings');
+  // the depth bar's data
+  const pv = V.progress(at(41).s); assert.strictEqual(pv.hazard.name, 'Miasma'); assert.strictEqual(pv.hazard.res, 'poison');
+  assert.strictEqual(V.progress(at(15).s).hazard, null);
+});
+
+// ------------------------------------------------------------ saves v1 -> v2, live vs fast-forward with the new systems
+test('a v1 save loads with the new systems defaulted, and v2 round-trips them', () => {
+  const v1 = JSON.parse(MID);
+  for (const k of ['mats', 'potions', 'buffs', 'autoDrink', 'gems', 'reagents']) delete v1[k];
+  for (const it of v1.inv.concat(Object.values(v1.gear).filter(Boolean))) { delete it.g; delete it.x; }
+  for (const k of ['el', 'sh', 'shm', 'lc', 'cp', 'cph']) delete v1.mon[k];
+  delete v1.stats.elites; delete v1.stats.crafted; delete v1.stats.potions;
+  v1.v = 1;
+  const s = DCCore.load(ROSTERS, JSON.stringify(v1));
+  assert.strictEqual(s.loadError, null); assert.strictEqual(s.v, 2);
+  assert.deepStrictEqual(s.mats, { ore: 0, fish: 0, logs: 0, herbs: 0 });
+  assert.ok(Object.values(s.potions).every(v => v === 0) && Object.values(s.buffs).every(b => b.t === 0) && Object.values(s.autoDrink).every(v => v === false));
+  assert.ok(Object.values(s.gems).every(g => g.join() === '0,0,0') && s.reagents.chisel === 0 && s.reagents.punch === 0);
+  assert.ok(s.inv.concat(Object.values(s.gear).filter(Boolean)).every(it => Array.isArray(it.g) && it.g.length === 0 && it.x === 0));
+  assert.strictEqual(s.stats.elites, 0); assert.strictEqual(s.gold, v1.gold); assert.strictEqual(s.maxDepth, v1.maxDepth);
+  assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+  // the new state survives a round trip
+  fill(s, 50); A.craft(s, 'might', 2); A.drink(s, 'might'); A.setAutoDrink(s, 'might', true); A.craft(s, 'ruby1', 3); A.craft(s, 'chisel');
+  const slot = Object.keys(s.gear).find(k => s.gear[k] && s.gear[k].q >= 1);
+  if (slot) assert.strictEqual(A.socket(s, s.gear[slot].id, 'ruby1'), true);
+  const txt = DCCore.save(s), r = DCCore.load(ROSTERS, txt);
+  assert.strictEqual(DCCore.save(r), txt);
+  assert.deepStrictEqual(r.buffs.might, s.buffs.might); assert.strictEqual(r.autoDrink.might, true); assert.strictEqual(r.reagents.chisel, 1);
+  if (slot) assert.deepStrictEqual(r.gear[slot].g, ['ruby1']);
+  // hostile new fields
+  const bad = JSON.parse(txt);
+  bad.mats = { ore: -5, fish: 'x', logs: 1e999 }; bad.potions = { might: -2, vigour: 1.5 }; bad.buffs = { might: { t: 1e9, p: NaN }, fortune: 'x' };
+  bad.gems = { ruby: [1, -1, 'x'], topaz: 'no' }; bad.reagents = { chisel: 1e999 }; bad.autoDrink = { might: 'yes' };
+  bad.inv = [{ s: 'ring', q: 0, il: 5, a: [], g: ['ruby1', 'nope'], x: 7 }, { s: 'ring', q: 4, il: 5, a: [], g: ['ruby1', 'ruby9', 'emerald3', 'topaz2', 'topaz1'], x: 1 }];
+  bad.mon = { hp: 5, max: 10, el: ['shielded', 'bogus', 'shielded'], sh: 99, shm: 3, cp: 9 };
+  const h = DCCore.load(ROSTERS, bad);
+  assert.strictEqual(h.loadError, null);
+  assert.deepStrictEqual(h.mats, { ore: 0, fish: 0, logs: 0, herbs: 0 }); assert.strictEqual(h.potions.vigour, 1); assert.strictEqual(h.buffs.might.t, 600);
+  assert.deepStrictEqual(h.gems.ruby, [1, 0, 0]); assert.strictEqual(h.autoDrink.might, false);
+  assert.deepStrictEqual(h.inv[0].g, [], 'a Normal item has no socket'); assert.strictEqual(h.inv[0].x, 0);
+  assert.deepStrictEqual(h.inv[1].g, ['ruby1', 'emerald3', 'topaz2'], 'Unique + punch: three sockets');
+  assert.deepStrictEqual(h.mon.el, ['shielded']); assert.strictEqual(h.mon.sh, 3); assert.strictEqual(h.mon.cp, 2);
+  DCCore.tick(h, 5); assertFinite(h, 'state'); assertFinite(allViews(h), 'views', true);
+});
+
+test('live play and the analytic fast-forward agree with hazards and elites on', () => {
+  const src = played(4200, 8); // a bot game down in the hazard regions, elites about
+  assert.ok(src.maxDepth > 25 && V.hazard(src, src.maxDepth) && V.rates(src).killTime > 0, 'fixture deep enough: ' + src.maxDepth);
+  const snap = DCCore.save(src);
+  const a = DCCore.load(ROSTERS, snap), b = DCCore.load(ROSTERS, snap), g0 = a.stats.gold, e0 = a.stats.elites;
+  for (let i = 0; i < 1800; i++) DCCore.tick(a, 1);
+  DCCore.tick(b, 1800);
+  const ra = a.stats.gold - g0, rb = b.stats.gold - g0;
+  assert.ok(rb > ra / 10 && rb < ra * 10, 'real ' + ra + ' vs fast ' + rb);
+  assert.ok(Math.abs(a.maxDepth - b.maxDepth) <= 10, 'depth ' + a.maxDepth + ' vs ' + b.maxDepth);
+  const ea = a.stats.elites - e0, eb = b.stats.elites - e0;
+  assert.ok(ea > 0 && eb > ea / 4 && eb < ea * 4, 'elites ' + ea + ' vs ' + eb + ' at depth ' + src.depth);
+});
+
+test('no NaN/Infinity: a crafting bot for 2h, and the Workshop at depth 2000', () => {
+  const s = played(7200, 5, true);
+  assert.ok(s.stats.potions > 5 && s.stats.crafted > 10, 'the bot crafted: ' + s.stats.crafted + ', drank ' + s.stats.potions);
+  assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+  const o = DCCore.load(ROSTERS, DCCore.save(s)); assert.strictEqual(DCCore.save(o), DCCore.save(s));
+  const d = DCCore.create(ROSTERS, { seed: 1 }); d.maxDepth = 2000; A.setDepth(d, 2000); fill(d, 1e9);
+  for (const r of DCCore.DEFS.recipes) A.craft(d, r.id, 'max');
+  for (const p of DCCore.DEFS.potions) A.drink(d, p.id);
+  DCCore.tick(d, 10); DCCore.tick(d, 5000); DCCore.applyOffline(d, 1e6);
+  assertFinite(d, 'state'); assertFinite(allViews(d), 'views', true);
 });
 
 // ------------------------------------------------------------ optional: the real art.js rosters

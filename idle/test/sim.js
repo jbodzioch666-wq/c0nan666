@@ -1,18 +1,24 @@
 #!/usr/bin/env node
-/* Depthcrawl Idle - bot playtest.   node idle/test/sim.js [hours=8] [--every=10] [--seed=1] [--quiet]
+/* Depthcrawl Idle - bot playtest.
+ *   node idle/test/sim.js [hours=8] [--every=10] [--seed=1] [--craft=1] [--core=path/to/core.js] [--summary=1]
  *
  * A greedy bot plays through the public DCCore API only: every `--every`
  * seconds of game time it buys the best value-per-gold upgrade it can afford
  * (saving up for something better when that is under ~90s of income away),
  * salvages junk, reforges, rotates trades, and Ascends once the run has
- * stalled. Prints a pacing table. Also exports loadRosters() - the monster
- * roster fixture the tests use (parsed out of ../../depthcrawl.html when it
- * is there, otherwise a generated stand-in).
+ * stalled. With --craft=1 it also uses the Workshop: brews and auto-drinks
+ * Might and Vigour (and the region's tonic), cuts and combines Rubies and
+ * Emeralds and sockets them, and punches sockets. Prints a pacing table
+ * (--summary=1: one JSON line of milestones instead). --core runs another
+ * core.js (e.g. an older one) under the same bot (crafting needs the new API).
+ * Also exports loadRosters() - the monster roster fixture the tests use
+ * (parsed out of ../../depthcrawl.html when it is there, otherwise a
+ * generated stand-in).
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const DCCore = require('../core.js');
+let DCCore = require('../core.js');
 
 // ----------------------------------------------------------- roster fixture
 const SKIN_CONSTS = { MONSTER_LEVELS: 'dungeon', BEAST_SKIN: 'beast', SWAMP_SKIN: 'swamp', DESERT_SKIN: 'desert', TUNDRA_SKIN: 'tundra',
@@ -90,8 +96,33 @@ function makeBot(state, opts) {
       if (!c || !A.buyRune(state, c.id, 1)) return;
     }
   }
+  const TONIC = { poison: 'antivenom', cold: 'warming', heat: 'cooling', shadow: 'blessed' };
+  function craft() {
+    const hz = V.hazard(state), tonic = hz && hz.res ? TONIC[hz.res] : null;
+    const want = ['might', 'vigour'].concat(tonic ? [tonic] : []);
+    for (const p of DCCore.DEFS.potions) A.setAutoDrink(state, p.id, want.indexOf(p.id) >= 0);
+    // the tonic first (it decides whether a region can be held), then damage, then health
+    for (const id of (tonic ? [tonic] : []).concat(['might', 'vigour'])) if (state.potions[id] < 2) A.craft(state, id, 1);
+    // gems: Rubies, then Emeralds once there are three Rubies for every Emerald; combine every three
+    for (let n = 0; n < 20; n++) {
+      const r = state.gems.ruby, e = state.gems.emerald;
+      const tot = (g) => g[0] + 3 * g[1] + 9 * g[2];
+      if (!A.craft(state, tot(r) > 3 * tot(e) + 3 ? 'emerald1' : 'ruby1', 1)) break;
+    }
+    for (const g of ['ruby', 'emerald']) for (const t of [2, 3]) while (A.craft(state, g + t, 1)) { /* combine */ }
+    // punch the weapon and chest once there is plenty
+    if (state.reagents.punch < 1 && state.mats.ore > 30 && state.mats.logs > 20 && state.shards > 60) A.craft(state, 'punch', 1);
+    for (const slot of ['weapon', 'chest', 'head', 'legs']) { const it = state.gear[slot]; if (it && !it.x && state.reagents.punch > 0) A.punch(state, it.id); }
+    // socket the best gems in the stash into every free socket (swap a weaker one out when a better one waits)
+    const best = () => { for (const t of [3, 2, 1]) for (const g of ['ruby', 'emerald']) if (state.gems[g][t - 1] > 0) return g + t; return null; };
+    for (const g of V.gear(state)) {
+      if (!g.item) continue;
+      for (let k = g.item.gems.length; k < g.item.sockets; k++) { const b = best(); if (!b || !A.socket(state, g.item.id, b)) break; }
+    }
+  }
   bot.act = function () {
     const now = state.stats.time;
+    if (opts.craft) craft();
     if (state.stats.bosses > 0 && bot.firstBoss === null) bot.firstBoss = now;
     if (state.stats.deaths > bot.lastDeaths) { bot.lastDeaths = state.stats.deaths; bot.hpFocusUntil = now + 180; bot.reviveAt = now + 20; }
     // prestige: the run has stalled and there are runes on the table
@@ -117,16 +148,22 @@ function makeBot(state, opts) {
 }
 
 function run(opts) {
+  if (opts.core) DCCore = require(path.resolve(opts.core));
+  if (opts.bal) for (const kv of String(opts.bal).split(',')) { const [k, v] = kv.split(':'); DCCore.DEFS.balance[k] = Number(v); } // tuning: --bal=eliteHp:3.5,eliteGold:3
   const state = DCCore.create(loadRosters(), { seed: opts.seed });
   const bot = makeBot(state, opts);
-  const marks = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600, 720].filter(m => m <= opts.hours * 60);
-  const rows = [];
+  const marks = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600, 720, 960, 1200, 1440].filter(m => m <= opts.hours * 60);
+  const rows = [], ms = { d30: null, asc1: null, d100: null, at: {} };
   let mi = 0, lastGold = 0, lastT = 0;
   const total = Math.round(opts.hours * 3600);
   for (let t = 1; t <= total; t++) {
     DCCore.tick(state, 1);
     DCCore.drainEvents(state);
     if (t % opts.every === 0) bot.act();
+    if (ms.d30 === null && state.stats.bestDepth > 30) ms.d30 = t;
+    if (ms.d100 === null && state.stats.bestDepth >= 100) ms.d100 = t;
+    if (ms.asc1 === null && state.stats.ascensions > 0) ms.asc1 = t;
+    if (t % 7200 === 0) ms.at[t / 3600] = state.stats.bestDepth;
     if (mi < marks.length && t >= marks[mi] * 60) {
       const h = DCCore.view.hero(state);
       rows.push({ min: marks[mi], depth: state.depth, max: state.maxDepth, best: state.stats.bestDepth, lvl: h.level, dps: h.totalDps,
@@ -135,7 +172,9 @@ function run(opts) {
       lastGold = state.stats.gold; lastT = t; mi++;
     }
   }
-  return { state, bot, rows };
+  ms.deaths = state.stats.deaths; ms.elites = Math.floor(state.stats.elites || 0); ms.potions = state.stats.potions || 0; ms.best = state.stats.bestDepth;
+  ms.asc = state.stats.ascensions;
+  return { state, bot, rows, ms };
 }
 
 function pad(s, n) { s = String(s); return s.length >= n ? s : ' '.repeat(n - s.length) + s; }
@@ -162,10 +201,11 @@ if (require.main === module) {
   const opts = { hours: 8, every: 10, seed: 1, stall: 600 };
   for (const a of process.argv.slice(2)) {
     const m = /^--(\w+)=(.+)$/.exec(a);
-    if (m) opts[m[1]] = Number(m[2]); else if (!isNaN(Number(a))) opts.hours = Number(a);
+    if (m) opts[m[1]] = isNaN(Number(m[2])) ? m[2] : Number(m[2]); else if (!isNaN(Number(a))) opts.hours = Number(a);
   }
   const t0 = process.hrtime.bigint();
   const res = run(opts);
+  if (opts.summary) { console.log(JSON.stringify(res.ms)); process.exit(0); }
   printReport(res);
   console.log('\n(simulated ' + opts.hours + 'h in ' + (Number(process.hrtime.bigint() - t0) / 1e9).toFixed(1) + 's wall, bot acts every ' + opts.every + 's)');
 }

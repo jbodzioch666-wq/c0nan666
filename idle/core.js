@@ -18,10 +18,14 @@
  *   DCCore.applyOffline(state, seconds) -> summary   capped + efficiency-scaled
  *        fast-forward for the "while you were away" dialog:
  *        {requested, seconds, capped, cap, efficiency, gold, xp, kills, bosses,
- *         deaths, levels, items, depthFrom, depthTo, depthGained, tradeXp,
- *         tradeLevels:{mining,fishing,woodcutting,foraging}, achievements:[id]}
+ *         elites, deaths, levels, items, depthFrom, depthTo, depthGained, tradeXp,
+ *         tradeLevels:{mining,fishing,woodcutting,foraging}, achievements:[id],
+ *         mats:{ore,fish,logs,herbs}, potionsUsed:{potionId:n}}
  *        (gold/xp/kills = gained; levels = hero levels; depth* = maxDepth;
- *         tradeLevels = levels gained per trade; no events are emitted)
+ *         tradeLevels = levels gained per trade; mats = materials gained (trade
+ *         output at full rate like trade xp, elite/boss drops at the efficiency);
+ *         potionsUsed = auto-drunk; elites may be fractional (averaged);
+ *         no events are emitted)
  *   DCCore.drainEvents(state)       -> array     returns + clears state.events
  *   DCCore.format(n) -> '1.23K'     DCCore.formatTime(sec) -> '1h 02m'
  *
@@ -36,8 +40,15 @@
  *   hero{lvl,xp,hp,atkT,dead,stun}, mon{hp,max,boss,tl,atkT,n,spawn},
  *   training{id:lvl}, party{id:lvl}, pT[], gear{slot:item|null}, inv[item],
  *   auto{descend,equip,salvage}, trades{active,xp{id:xp}}, runeUp{id:lvl},
- *   ach{id:1}, stats{...}, run{time,stall}, events[] (not saved)
- *   item = {id, s:itemSlot, n:name, q:0..4, il, up, a:[[affixId, roll]]}
+ *   ach{id:1}, stats{...}, run{time,stall}, events[] (not saved),
+ *   mats{ore,fish,logs,herbs} (floats), potions{potionId:n}, buffs{potionId:{t,p}}
+ *   (t = seconds left, 0 = off; p = strength), autoDrink{potionId:bool},
+ *   gems{gemType:[chipped,cut,brilliant]}, reagents{chisel,punch}
+ *   mon also has el:[eliteMod] (elite modifiers), sh/shm (shield), lc (1 = a split
+ *   copy), cp/cph (split copies still to come and their health); tl = boss timer,
+ *   or for an elite / copy the seconds before it slips away
+ *   item = {id, s:itemSlot, n:name, q:0..4, il, up, a:[[affixId, roll]],
+ *           g:[gemId] (socketed, gemId = type + tier e.g. 'ruby2'), x:0|1 (punched)}
  *
  * ---- ACTIONS  DCCore.actions.X(state, ...) -> boolean (false = refused) --
  *   strike()                      manual hit (2x hero damage, can crit; 0.2s
@@ -65,23 +76,48 @@
  *                                 cleared this run. Resets gold, shards, depth,
  *                                 training, party, gear, inventory, hero level;
  *                                 keeps trades, runes, rune upgrades,
- *                                 achievements, stats and the auto settings.
+ *                                 achievements, stats and the auto settings, and
+ *                                 the Workshop: materials, potions (and running
+ *                                 buffs), gems (socketed ones return to the
+ *                                 stash) and reagents.
+ *   craft(recipeId, count=1)      count = n | 'max'; recipes in DEFS.recipes:
+ *                                 potion ids, gem ids ('ruby1' cuts a Chipped Ruby
+ *                                 from ore; 'ruby2'/'ruby3' combine three of the
+ *                                 tier below + logs), 'chisel', 'punch'
+ *   drink(potionId)               refused while that kind is already active
+ *   setAutoDrink(potionId, [on])  re-drink from stock whenever it runs out (also
+ *                                 offline / catch-up); with stock it drinks at once
+ *   socket(itemId, gemId)         equipped or pack item with a free socket
+ *   unsocket(itemId, index)       costs BAL.unsocket[tier-1] shards; back to stash
+ *   chisel(itemId, affixIndex)    uses a Chisel: that affix becomes a new random
+ *                                 one (not a duplicate) with a new roll
+ *   punch(itemId)                 uses a Socket Punch: +1 socket (once per item)
  *
  * ---- VIEWS  DCCore.view.X(state) : pure getters --------------------------
  *   monster  -> {depth, biome, index, nm, name, lvl, undead, alive, spawnIn,
  *                hp, maxHp, isBoss, bossTimeLeft, bossTime,
+ *                isElite, isCopy, elite:[{id,name,desc}], shield, shieldMax,
+ *                enraged, fleeIn, fleeTime,
  *                abilities:[{id,name,desc}]}     (biome = roster key actually
- *                used, index = roster entry 0..19; name = boss name or nm)
+ *                used, index = roster entry 0..19; name = boss name, elite name
+ *                ('Shielded orc'), 'lesser orc' for a split copy, or nm)
  *   hero     -> {level, xp, xpNext, hp, maxHp, dead, reviveIn, stunned,
  *                damage, attackSpeed, critChance, critMult, regenPerSec,
  *                armor, damageReduction, goldMult, xpMult, dropChance,
  *                allDamageMult, heroDps, partyDps, totalDps, strikeDamage,
- *                strikeReady, breakdown:[{id,name,dps,share}]}
+ *                strikeReady, breakdown:[{id,name,dps,share}],
+ *                resist:{poison,cold,heat,shadow}}  (0..1; every number here
+ *                already includes the current region's hazard)
  *   progress -> {depth, maxDepth, kills, quota, canDescend, canGoUp,
  *                isBossDepth, bossPending, nextBossDepth, autoDescend,
- *                runTime, stall, biome:<biome(depth)>}   (quota is 1 while a
- *                boss is pending; stall = seconds since maxDepth last grew)
+ *                runTime, stall, biome:<biome(depth)>, hazard:<hazard()>}
+ *                (quota is 1 while a boss is pending; stall = seconds since
+ *                maxDepth last grew)
  *   biome(depthOrState) -> {key, name, desc, cycle, start, end, index, isBossDepth}
+ *   hazard(state, [depth]) -> null (the Dungeon) | {id, name, res (null = cannot
+ *                be resisted), resName, resistance, strength, effect, effectText,
+ *                fullText, counter, cycle}  (strength = at 0 resistance, effect =
+ *                with yours; texts are whole sentences)
  *   rates    -> {killTime, killsPerSec, goldPerSec, xpPerSec, goldPerKill,
  *                bossKillTime, bossWinnable, bossSafe, safe}  analytic estimate here
  *                (bossWinnable = beats the timer; bossSafe/safe = hero survives)
@@ -92,15 +128,27 @@
  *                 affordable,dps,nextDps,share,milestoneMult,nextMilestone,
  *                 supportText,dDps,dHp,dGold}]
  *   bulk(state, kind, id, count) -> {count, cost, affordable}
- *                 kind = 'training'|'party'|'rune', count = n|'max'
+ *                 kind = 'training'|'party'|'rune'|'craft', count = n|'max'
+ *                 (craft: cost = {material|shards|gemId: total})
  *   runes    -> {runes, earned, rows:[{id,name,desc,level,maxLevel,maxed,cost,
  *                 affordable,effectText,nextText}]}
  *   trades   -> {active, rows:[{id,name,desc,level,xp,xpIntoLevel,xpForLevel,
- *                 progress,bonus,bonusText,nextMilestone,active,xpPerSec}]}
+ *                 progress,bonus,bonusText,nextMilestone,active,xpPerSec,
+ *                 mat,matName,matPerMin}]}   (matPerMin: produced while active)
+ *   workshop -> {mats:[{id,name,trade,count,perMin}],
+ *                potions:[{id,name,short,res,stock,active,timeLeft,duration,
+ *                          strength,effectText,autoDrink}],
+ *                gems:[{id,name,color,label,tiers:[{id,tier,name,count,value,text}]}],
+ *                reagents:[{id,name,desc,count}],
+ *                recipes:[{id,group:'potion'|'gem'|'reagent',name,desc,
+ *                          cost:[{k,name,n,have,ok}],have,max,affordable}]}
+ *   buffs    -> [{id,name,short,res,timeLeft,duration,strength,effectText,stock,autoDrink}]
  *   inventory-> {cap, count, shards, autoEquip, autoSalvage, items:[itemView]}
  *   gear     -> [{slot, slotName, item:itemView|null}]
  *     itemView = {id, slot (item slot), name, q, quality, color, il, up, maxUp,
  *                 equipped, stats:[{k,label,value,text,base,baseText}], salvage:{gold,shards},
+ *                 affixes:[{index,k,label}], sockets, punched, canPunch,
+ *                 gems:[{index,id,name,color,text,unsocketCost}],
  *                 (base/baseText = the stat before any reforge; equal to value when unforged)
  *                 reforgeCost (equipped only, null at max),
  *                 compare:{slot, dDps, dHp, dGold, dXp, dArmor, upgrade}}
@@ -120,6 +168,23 @@
  *   - Party members must be hired in order. Might / Vitality / party levels
  *     double at 10, 25, 50 and x5 at 75, 100, 125, ...
  *   - 2+ equipped Set-quality items: +6% damage and health per Set piece.
+ *   - Elites: from depth 6 a plain monster is an elite with chance 10% (+0.05%
+ *     per depth, max 20%): one modifier (DEFS.eliteMods), two past depth 200.
+ *     x3 health, x1.2 damage, x4 gold and xp, better drops, half the time a
+ *     material of the region. Not slain in 45 s: it slips away (no kill).
+ *     Splitting: two lesser copies (35% of its health) follow one after the
+ *     other; each pays a quarter of a plain kill, drops nothing and does not
+ *     count toward the quota (they stay behind if auto-descend leaves).
+ *   - Hazards: every region but the Dungeon has one (DEFS.hazards), x1.5 more
+ *     per 200-depth cycle (capped); resistance r scales it by (1 - r). Savage
+ *     and Drilled Ranks cannot be resisted. Resistances: gear affixes (from the
+ *     hazard's first depth), Diamonds, tonics.
+ *   - Gems multiply on their own (a Ruby is x(1+v) all damage); sockets by
+ *     quality DEFS.sockets (+1 punched). Equipping over a socketed item moves
+ *     its gems into the new one's free sockets; salvage/Ascend stash them.
+ *   - Potions last 600 s of game time, strength x(1 + 1% per Foraging level).
+ *   - Materials: the active trade makes 0.8/min + 0.025/min per level (x Void
+ *     trade speed); bosses drop 3 of the region's material + 1 other.
  *   - Big numbers are clamped at 1e300; nothing in the state is ever NaN/Inf.
  *     (view.rates().bossKillTime / killTime may be Infinity = "cannot kill".)
  *
@@ -134,6 +199,10 @@
  *   {t:'levelUp', level}                {t:'tradeLevel', trade, level}
  *   {t:'achievement', id, name}         {t:'death', depth}   {t:'revive'}
  *   {t:'ascend', runes, depth}          {t:'catchup', ...summary}
+ *   spawn and kill also carry elite:[mod]|null and copy:bool; hit carries
+ *   shield (the part the shield took; dmg includes it)
+ *   {t:'split', nm, n}   {t:'flee', nm}   {t:'shieldBreak'}
+ *   {t:'potion', id, name, auto}   {t:'buffEnd', id, name}   {t:'craft', id, name, n}
  *
  * ---- DEFS (static tables for the UI) -------------------------------------
  *   DEFS.training [{id,name,desc,max}]   DEFS.party [{id,name,cls,desc,support,
@@ -142,12 +211,18 @@
  *   bonusText}]   DEFS.qualities [{id,name,color,mult,affixes}]
  *   DEFS.slots [{id,name,item}]   DEFS.biomes [{key,name,desc}]
  *   DEFS.abilities {id:{name,desc}}   DEFS.affixes {id:{label}}
+ *   DEFS.materials [{id,name,trade}]   DEFS.potions [{id,name,short,res,stat,
+ *   base,cost,desc}]   DEFS.gems [{id,name,stat,vals,color,label}]
+ *   DEFS.gemTiers   DEFS.reagents [{id,name,cost,desc}]   DEFS.recipes
+ *   [{id,group,name,cost}]   DEFS.sockets [by quality]   DEFS.eliteMods
+ *   {id:{name,desc}}   DEFS.hazards {biomeKey:{id,name,res,base,max}}
+ *   DEFS.resTypes [{id,name}]
  *   DEFS.balance (the BAL constants)
  * ========================================================================== */
 (function () {
 'use strict';
 
-var VERSION = 1;
+var VERSION = 2;
 
 // ============================ SECTION: BALANCE ============================
 var BAL = {
@@ -168,6 +243,16 @@ var BAL = {
   ash: 0.5, bone: 0.5, ironDepth: 5, ironHp: 0.5,
   offlineCap: 12 * 3600, voidCap: 2 * 3600, offlineEff: 0.5, voidEff: 0.05, voidTrade: 0.1,
   tradeXp: 1.5, tradeXpLvl: 0.05,
+  // materials: the active trade's material per second = (matRate + matLvl * (level - 1)) x Void trade speed
+  matRate: 0.8 / 60, matLvl: 0.025 / 60, bossMat: 3, bossMatOther: 1, eliteMat: 0.5,
+  potionTime: 600, potionLvl: 0.01,     // buff seconds; strength x(1 + 1% per Foraging level above 1)
+  unsocket: [2, 5, 12],                 // shards to take a gem out, by tier
+  // elites: from depth eliteFrom, chance eliteChance rising eliteGrow per depth to eliteMax; 2 modifiers past depth 200
+  eliteFrom: 6, eliteChance: 0.10, eliteGrow: 0.0005, eliteMax: 0.20, eliteHp: 3, eliteGold: 4, eliteXp: 4, eliteDmg: 1.2,
+  eliteDrop: 0.15, eliteDropMul: 1.5, eliteFind: 0.5, eliteFlee: 45,
+  shield: 0.3, eliteRegen: 0.025, vampire: 0.05, armour: 0.006, armourMin: 0.2, enrage: 1.5,
+  splitN: 2, splitHp: 0.35, splitReward: 0.25,
+  hazardCycle: 0.5,                     // hazards: x(1 + 0.5 per 200-depth cycle)
   maxRealDt: 30, step: 0.1, maxEvents: 256, big: 1e300
 };
 
@@ -294,10 +379,107 @@ var AFFIXES = {
   critDmg: { label: 'critical damage', base: 0.3,  il: 0.01,  pct: 1, suffix: 'of Ruin' },
   speed:   { label: 'attack speed',    base: 0.08, il: 0,     pct: 1, suffix: 'of Haste' },
   regen:   { label: 'health regen /s', base: 0.005, il: 0,    pct: 1, suffix: 'of Mending' },
-  drop:    { label: 'item find',       base: 0.12, il: 0,     pct: 1, suffix: 'of Fortune' }
+  drop:    { label: 'item find',       base: 0.12, il: 0,     pct: 1, suffix: 'of Fortune' },
+  // resistances: roll only on items of an item level at least `from` (the depth where that hazard first appears)
+  resPoison: { label: 'poison resistance', base: 0.2, il: 0, pct: 1, suffix: 'of the Viper',     from: 41,  res: 'poison' },
+  resHeat:   { label: 'heat resistance',   base: 0.2, il: 0, pct: 1, suffix: 'of the Salamander', from: 61, res: 'heat' },
+  resCold:   { label: 'cold resistance',   base: 0.2, il: 0, pct: 1, suffix: 'of the Yeti',      from: 81,  res: 'cold' },
+  resShadow: { label: 'shadow resistance', base: 0.2, il: 0, pct: 1, suffix: 'of the Dawn',      from: 141, res: 'shadow' }
 };
 var AFFIX_KEYS = Object.keys(AFFIXES);
+function affixPool(il) { return AFFIX_KEYS.filter(function (k) { return !(AFFIXES[k].from > il); }); }
 var STAT_LABEL = { dmg: 'all damage', hp: 'max health', gold: 'gold', xp: 'experience', armor: 'armour' };
+
+// ---- materials, potions, gems, reagents (the Workshop) ----
+var MATERIALS = [
+  { id: 'ore', name: 'Ore', trade: 'mining' }, { id: 'fish', name: 'Fish', trade: 'fishing' },
+  { id: 'logs', name: 'Logs', trade: 'woodcutting' }, { id: 'herbs', name: 'Herbs', trade: 'foraging' }
+];
+var MAT_KEYS = ['ore', 'fish', 'logs', 'herbs'];
+var TRADE_MAT = { mining: 'ore', fishing: 'fish', woodcutting: 'logs', foraging: 'herbs' };
+var REGION_MAT = { dungeon: 'ore', beast: 'logs', swamp: 'herbs', desert: 'ore', tundra: 'fish', sea: 'fish',
+  human: 'logs', cultist: 'herbs', construct: 'ore', undead: 'herbs' };
+var RES_TYPES = [{ id: 'poison', name: 'Poison' }, { id: 'cold', name: 'Cold' }, { id: 'heat', name: 'Heat' }, { id: 'shadow', name: 'Shadow' }];
+var RES_KEYS = ['poison', 'cold', 'heat', 'shadow'];
+// potions: one of each kind active at a time; strength = base x (1 + potionLvl x (Foraging level - 1)) when drunk
+var POTIONS = [
+  { id: 'might',     name: 'Potion of Might',   short: 'Might',     stat: 'dmg',  base: 0.20, cost: { herbs: 3, fish: 2, ore: 1 },  desc: 'all damage' },
+  { id: 'vigour',    name: 'Potion of Vigour',  short: 'Vigour',    stat: 'hp',   base: 0.25, cost: { herbs: 3, fish: 3 },          desc: 'max health, +0.5% health regen /s' },
+  { id: 'fortune',   name: 'Potion of Fortune', short: 'Fortune',   stat: 'gold', base: 0.30, cost: { herbs: 3, fish: 2, logs: 1 }, desc: 'gold' },
+  { id: 'insight',   name: 'Potion of Insight', short: 'Insight',   stat: 'xp',   base: 0.30, cost: { herbs: 4, fish: 2 },          desc: 'experience' },
+  { id: 'antivenom', name: 'Antivenom',         short: 'Antivenom', res: 'poison', base: 0.40, cost: { herbs: 3, fish: 2 },         desc: 'poison resistance' },
+  { id: 'warming',   name: 'Warming Draught',   short: 'Warming',   res: 'cold',   base: 0.40, cost: { herbs: 2, fish: 2, logs: 2 }, desc: 'cold resistance' },
+  { id: 'cooling',   name: 'Cooling Salve',     short: 'Cooling',   res: 'heat',   base: 0.40, cost: { herbs: 3, fish: 3 },         desc: 'heat resistance' },
+  { id: 'blessed',   name: 'Blessed Water',     short: 'Blessed',   res: 'shadow', base: 0.40, cost: { herbs: 2, fish: 3, ore: 1 }, desc: 'shadow resistance' }
+];
+var POTION_KEYS = POTIONS.map(function (p) { return p.id; });
+// gems: their bonus is a multiplier of its own (Ruby x(1 + v) all damage ...), Diamond adds to every resistance
+var GEMS = [
+  { id: 'ruby',     name: 'Ruby',     stat: 'dmg',    vals: [0.03, 0.07, 0.15], color: '#e0475a', label: 'all damage' },
+  { id: 'emerald',  name: 'Emerald',  stat: 'hp',     vals: [0.04, 0.09, 0.20], color: '#4fc77a', label: 'max health' },
+  { id: 'topaz',    name: 'Topaz',    stat: 'gold',   vals: [0.05, 0.12, 0.28], color: '#f0b43c', label: 'gold' },
+  { id: 'sapphire', name: 'Sapphire', stat: 'xp',     vals: [0.05, 0.12, 0.28], color: '#4f8ff0', label: 'experience' },
+  { id: 'diamond',  name: 'Diamond',  stat: 'resAll', vals: [0.06, 0.14, 0.30], color: '#dfeeff', label: 'all resistances' }
+];
+var GEM_KEYS = GEMS.map(function (g) { return g.id; });
+var GEM_TIERS = ['Chipped', 'Cut', 'Brilliant'];
+var SOCKETS = [0, 1, 1, 2, 2]; // by quality; a Socket Punch adds one more
+var REAGENTS = [
+  { id: 'chisel', name: 'Chisel',       cost: { logs: 4, ore: 4, shards: 10 }, desc: 'Rerolls one chosen affix of an item: a new random affix and roll for its item level.' },
+  { id: 'punch',  name: 'Socket Punch', cost: { logs: 8, ore: 8, shards: 30 }, desc: 'Adds one socket to an item (one per item).' }
+];
+// every recipe: {id, group, name, desc, cost:{mat|shards: n, gem: gemId, gemN: n}}
+var RECIPES = (function () {
+  var out = [], i, t;
+  for (i = 0; i < POTIONS.length; i++) out.push({ id: POTIONS[i].id, group: 'potion', kind: 'potion', name: POTIONS[i].name, cost: POTIONS[i].cost });
+  for (i = 0; i < GEMS.length; i++) {
+    var g = GEMS[i];
+    out.push({ id: g.id + '1', group: 'gem', kind: 'gem', name: GEM_TIERS[0] + ' ' + g.name, cost: g.id === 'diamond' ? { ore: 8, logs: 2 } : { ore: 6 } });
+    for (t = 2; t <= 3; t++) out.push({ id: g.id + t, group: 'gem', kind: 'gem', name: GEM_TIERS[t - 1] + ' ' + g.name, cost: { logs: t === 2 ? 2 : 5, gem: g.id + (t - 1), gemN: 3 } });
+  }
+  for (i = 0; i < REAGENTS.length; i++) out.push({ id: REAGENTS[i].id, group: 'reagent', kind: 'reagent', name: REAGENTS[i].name, cost: REAGENTS[i].cost });
+  return out;
+})();
+function gemDef(gid) { if (typeof gid !== 'string' || gid.length < 2) return null; var d = byId(GEMS, gid.slice(0, -1)), t = Number(gid.slice(-1)); return d && t >= 1 && t <= 3 ? { def: d, tier: t } : null; }
+function gemName(gid) { var g = gemDef(gid); return g ? GEM_TIERS[g.tier - 1] + ' ' + g.def.name : '?'; }
+
+// ---- elites and hazards ----
+var ELITE_MODS = {
+  shielded:     { name: 'Shielded',     desc: 'A shield of 30% of its health must be broken first. Strike deals double damage to shields.' },
+  regenerating: { name: 'Regenerating', desc: 'Heals 2.5% of its health every second.' },
+  splitting:    { name: 'Splitting',    desc: 'On death it splits into two lesser copies (35% of its health each) that follow one after the other. They pay a quarter of a kill each and do not count toward the quota.' },
+  enraged:      { name: 'Enraged',      desc: 'Below half health it deals 50% more damage and attacks 50% faster.' },
+  vampiric:     { name: 'Vampiric',     desc: 'Every blow it lands heals it for 5% of its health.' },
+  armoured:     { name: 'Armoured',     desc: 'Every hit deals 0.6% of its health less (a fifth always gets through): many small hits suffer, big blows and Strike shine.' }
+};
+var ELITE_KEYS = Object.keys(ELITE_MODS);
+var ELITE_COMBOS = (function () { // every set of 1 and of 2 modifiers (estimate() averages over them)
+  var one = [], two = [];
+  for (var i = 0; i < ELITE_KEYS.length; i++) { one.push([ELITE_KEYS[i]]); for (var j = i + 1; j < ELITE_KEYS.length; j++) two.push([ELITE_KEYS[i], ELITE_KEYS[j]]); }
+  return [one, two];
+})();
+// one standing hazard per region (not the Dungeon). x = base x (1 + 0.5 per cycle) x (1 - resistance), capped at `max`
+var HAZARDS = {
+  beast:     { id: 'savage',    name: 'Savage',        res: null,     base: 0.25,  max: 2,    text: function (x) { return 'Monsters attack ' + pct(x) + ' faster.'; } },
+  swamp:     { id: 'miasma',    name: 'Miasma',        res: 'poison', base: 0.008, max: 0.05, text: function (x) { return 'You lose ' + pct(x) + ' of your max health every second.'; } },
+  desert:    { id: 'scorching', name: 'Scorching',     res: 'heat',   base: 0.20,  max: 0.75, text: function (x) { return 'You and the party attack ' + pct(x) + ' slower.'; } },
+  tundra:    { id: 'cold',      name: 'Bitter Cold',   res: 'cold',   base: 0.12,  max: 0.6,  text: function (x) { return 'You and the party attack ' + pct(x) + ' slower; your regeneration drops by ' + pct(Math.min(1, x * 4)) + '.'; } },
+  sea:       { id: 'crushing',  name: 'Crushing Deep', res: 'cold',   base: 0.50,  max: 0.9,  text: function (x) { return 'Your armour counts for ' + pct(x) + ' less.'; } },
+  human:     { id: 'drilled',   name: 'Drilled Ranks', res: null,     base: 0.30,  max: 0.75, text: function (x) { return 'The party deals ' + pct(x) + ' less damage (the hero is unaffected).'; } },
+  cultist:   { id: 'curse',     name: 'Curse',         res: 'shadow', base: 0.50,  max: 0.9,  text: function (x) { return 'Your critical chance is cut by ' + pct(x) + ' and gold by ' + pct(x / 2) + '.'; } },
+  construct: { id: 'furnace',   name: 'Furnace Heat',  res: 'heat',   base: 0.30,  max: 3,    text: function (x) { return 'You take ' + pct(x) + ' more damage.'; } },
+  undead:    { id: 'undying',   name: 'Undying',       res: 'shadow', base: 0.015, max: 0.06, text: function (x) { return 'Monsters heal ' + pct(x) + ' of their health every second (bosses a third of that).'; } }
+};
+var RES_COUNTER = {
+  poison: 'Poison resistance counters it: Antivenom, Diamonds and gear "of the Viper".',
+  heat: 'Heat resistance counters it: Cooling Salve, Diamonds and gear "of the Salamander".',
+  cold: 'Cold resistance counters it: Warming Draught, Diamonds and gear "of the Yeti".',
+  shadow: 'Shadow resistance counters it: Blessed Water, Diamonds and gear "of the Dawn".'
+};
+var NO_COUNTER = {
+  savage: 'It cannot be resisted: more health, armour and regeneration carry you through.',
+  drilled: 'It cannot be resisted: the hero\'s own damage (Might, Strike) is untouched.'
+};
 
 var WEAPON_NAMES = ['Dagger', 'Club', 'Light Hammer', 'Mace', 'Quarterstaff', 'Sickle', 'Spear', 'Handaxe', 'Shortbow',
   'Shortsword', 'Scimitar', 'Warhammer', 'Longsword', 'Battleaxe', 'Morningstar', 'Rapier', 'War Pick', 'Flail',
@@ -341,7 +523,11 @@ var ACHIEVEMENTS = [
   { id: 'jack',        name: 'Jack of All Trades', desc: 'Reach level 10 in all four trades.', goal: 10, stat: function (s) { return worstTrade(s); }, bonus: { gold: 0.05 } },
   { id: 'striker',     name: 'Hands-On',      desc: 'Strike 250 times yourself.',      goal: 250,   stat: function (s) { return s.stats.strikes; },    bonus: { crit: 0.02 } },
   { id: 'ascended',    name: 'Ascended',      desc: 'Ascend for the first time.',      goal: 1,     stat: function (s) { return s.stats.ascensions; }, bonus: { dmg: 0.10 } },
-  { id: 'ascended_5',  name: 'Wheel of Ash',  desc: 'Ascend 5 times.',                 goal: 5,     stat: function (s) { return s.stats.ascensions; }, bonus: { gold: 0.15 } }
+  { id: 'ascended_5',  name: 'Wheel of Ash',  desc: 'Ascend 5 times.',                 goal: 5,     stat: function (s) { return s.stats.ascensions; }, bonus: { gold: 0.15 } },
+  { id: 'elite_1',     name: 'Champion Slayer', desc: 'Slay an elite monster.',        goal: 1,     stat: function (s) { return s.stats.elites; },     bonus: { dmg: 0.03 } },
+  { id: 'elite_100',   name: 'Elite Hunter',  desc: 'Slay 100 elite monsters.',        goal: 100,   stat: function (s) { return s.stats.elites; },     bonus: { gold: 0.05 } },
+  { id: 'elite_1000',  name: 'Bane of Champions', desc: 'Slay 1,000 elite monsters.',  goal: 1000,  stat: function (s) { return s.stats.elites; },     bonus: { dmg: 0.10 } },
+  { id: 'artisan',     name: 'Artisan',       desc: 'Craft 50 things in the Workshop.', goal: 50,   stat: function (s) { return s.stats.crafted; },    bonus: { xp: 0.05 } }
 ];
 var ACH_LABEL = { dmg: 'all damage', hp: 'max health', gold: 'gold', xp: 'experience', crit: 'critical chance', drop: 'item find' };
 
@@ -350,7 +536,7 @@ var STAT_DEFS = [
   ['deaths', 'Deaths'], ['gold', 'Gold earned'], ['bestDepth', 'Deepest depth'], ['bestLevel', 'Highest hero level'],
   ['strikes', 'Manual strikes'], ['items', 'Items found'], ['uniques', 'Uniques found'], ['salvaged', 'Items salvaged'],
   ['reforges', 'Reforges'], ['ascensions', 'Ascensions'], ['runes', 'Runes earned'], ['fastest', 'Fastest ascension', 't'],
-  ['offline', 'Time away', 't']
+  ['offline', 'Time away', 't'], ['elites', 'Elites slain'], ['crafted', 'Things crafted'], ['potions', 'Potions drunk']
 ];
 
 // ============================ SECTION: HELPERS ============================
@@ -511,6 +697,14 @@ function bossName(e, d) {
   return BOSS_NAMES[(Math.floor(d / BAL.bossEvery) * 7) % BOSS_NAMES.length] + ', ' + nm.charAt(0).toUpperCase() + nm.slice(1) + ' Lord';
 }
 function drAt(armor, d) { return Math.min(0.8, armor / (armor + 40 + 12 * d)); }
+// --- elites / hazards ---
+function eliteChance(d) { return d < BAL.eliteFrom ? 0 : Math.min(BAL.eliteMax, BAL.eliteChance + BAL.eliteGrow * (d - BAL.eliteFrom)); }
+function eliteModCount(d) { return d > 200 ? 2 : 1; }
+function regionKey(d) { return BIOMES[Math.floor((d - 1) / 20) % BIOMES.length].key; }
+function hazardDef(d) { return HAZARDS[regionKey(d)] || null; }
+// effective strength of the hazard at depth d for resistance r (0..1)
+function hazardX(def, d, r) { return Math.min(def.max, def.base * (1 + BAL.hazardCycle * Math.floor((d - 1) / 200))) * (1 - clamp(r || 0, 0, 1)); }
+function eliteName(mods, nm) { return mods.map(function (k) { return ELITE_MODS[k].name; }).join(' ') + ' ' + nm; }
 
 // --- costs ---
 // milestone multiplier: x2 at 10, 25, 50; x5 at 75, 100, 125, ...
@@ -543,6 +737,7 @@ function runeCost(def, lvl) { return def.base + Math.floor(def.step * lvl); }
 function tradeLevel(xp) { var L = 1; while (L < 99 && xp >= TRADE_XP[L + 1]) L++; return L; }
 function tradeBonus(def, lvl) { return def.per * (lvl - 1) * Math.pow(1.1, Math.floor(lvl / 10)); }
 function tradeRate(state, lvl) { return BAL.tradeXp * (1 + BAL.tradeXpLvl * (lvl - 1)) * (1 + BAL.voidTrade * state.runeUp.void); }
+function matRate(state, lvl) { return (BAL.matRate + BAL.matLvl * (lvl - 1)) * (1 + BAL.voidTrade * state.runeUp.void); }
 function bestTrade(s) { var b = 1; for (var i = 0; i < TRADES.length; i++) b = Math.max(b, tradeLevel(s.trades.xp[TRADES[i].id])); return b; }
 function worstTrade(s) { var b = 99; for (var i = 0; i < TRADES.length; i++) b = Math.min(b, tradeLevel(s.trades.xp[TRADES[i].id])); return b; }
 function partySize(s) { var n = 0; for (var i = 0; i < PARTY.length; i++) if (s.party[PARTY[i].id] > 0) n++; return n; }
@@ -576,19 +771,40 @@ function salvageValue(it) {
   return { gold: Math.ceil(5 * goldBase(it.il) * (1 + it.q)), shards: (1 + it.q) * (1 + it.q) + Math.floor(it.il / 10) + it.up };
 }
 function reforgeCost(it) { return it.up >= BAL.maxUp ? null : Math.ceil(4 * Math.pow(1.5, it.up) * (1 + it.il / 25)); }
+var NO_GEMS = [];
+function gemsOf(it) { return Array.isArray(it.g) ? it.g : NO_GEMS; }
+function socketsOf(it) { return SOCKETS[it.q] + (it.x ? 1 : 0); }
+// `it` with the gems of `old` moved into its free sockets (what equipping it over `old` does); `it` itself is not changed
+function withGemsFrom(it, old) {
+  var og = gemsOf(old || {}), ig = gemsOf(it);
+  if (!og.length || ig.length >= socketsOf(it)) return it;
+  var c = {}; for (var k in it) c[k] = it[k];
+  c.g = ig.concat(og.slice(0, socketsOf(it) - ig.length));
+  return c;
+}
 
 // --- derived stats (the one place every multiplier is combined) ---
 // o = optional overrides {gear, training, party} for what-if comparisons
 function computeStats(state, o) {
   var gear = (o && o.gear) || state.gear, tr = (o && o.training) || state.training, pa = (o && o.party) || state.party;
-  var L = state.hero.lvl, ru = state.runeUp, i, k;
-  var g = { dmg: 0, hp: 0, gold: 0, xp: 0, crit: 0, critDmg: 0, speed: 0, regen: 0, drop: 0, armor: 0 }, sets = 0;
+  var L = state.hero.lvl, ru = state.runeUp, i, k, j;
+  var g = { dmg: 0, hp: 0, gold: 0, xp: 0, crit: 0, critDmg: 0, speed: 0, regen: 0, drop: 0, armor: 0,
+    resPoison: 0, resHeat: 0, resCold: 0, resShadow: 0 }, sets = 0;
+  var gm = { dmg: 0, hp: 0, gold: 0, xp: 0, resAll: 0 }; // socketed gems
   for (i = 0; i < SLOTS.length; i++) {
     var it = gear[SLOTS[i].id];
     if (!it) continue;
     var st = itemStats(it);
     for (k in st) g[k] += st[k];
     if (it.q === 3) sets++;
+    var gl = gemsOf(it);
+    for (j = 0; j < gl.length; j++) { var gd = gemDef(gl[j]); if (gd) gm[gd.def.stat] += gd.def.vals[gd.tier - 1]; }
+  }
+  // potion buffs
+  var bf = { dmg: 0, hp: 0, gold: 0, xp: 0, poison: 0, cold: 0, heat: 0, shadow: 0 }, bu = state.buffs;
+  for (i = 0; i < POTIONS.length; i++) {
+    var b = bu[POTIONS[i].id];
+    if (b && b.t > 0) bf[POTIONS[i].stat || POTIONS[i].res] += b.p;
   }
   var ab = { dmg: 0, hp: 0, gold: 0, xp: 0, crit: 0, drop: 0 };
   for (i = 0; i < ACHIEVEMENTS.length; i++) {
@@ -601,36 +817,53 @@ function computeStats(state, o) {
   var lvlMul = 1 + BAL.lvlBonus * (L - 1);
 
   var S = {};
+  // resistances (0..1) and the hazard of the region the hero stands in
+  S.res = {
+    poison: Math.min(1, g.resPoison + gm.resAll + bf.poison), cold: Math.min(1, g.resCold + gm.resAll + bf.cold),
+    heat: Math.min(1, g.resHeat + gm.resAll + bf.heat), shadow: Math.min(1, g.resShadow + gm.resAll + bf.shadow)
+  };
+  var dep = state.depth, hd = hazardDef(dep), hx = hd ? hazardX(hd, dep, hd.res ? S.res[hd.res] : 0) : 0, hid = hd ? hd.id : '';
+  S.depth = dep;
+  S.hz = { id: hid, x: hx, monSpd: hid === 'savage' ? 1 + hx : 1, drain: hid === 'miasma' ? hx : 0, heal: hid === 'undying' ? hx : 0 };
+  var slow = hid === 'scorching' || hid === 'cold' ? 1 - hx : 1; // attack speed, hero and party
   S.allDmg = cap((1 + g.dmg) * (1 + tb.mining) * (1 + ab.dmg) * (1 + BAL.ash * ru.ash) * lvlMul *
-    (1 + 0.1 * milestoneCount(pa.warlock)) * setMul);
+    (1 + 0.1 * milestoneCount(pa.warlock)) * setMul * (1 + gm.dmg) * (1 + bf.dmg));
+  S.pSpd = slow;
+  var pMul = slow * (hid === 'drilled' ? 1 - hx : 1);
   S.pd = []; S.partyDps = 0;
+  var rawParty = 0;
   for (i = 0; i < PARTY.length; i++) {
     var lv = pa[PARTY[i].id];
     var d = lv > 0 ? cap(PARTY[i].baseDps * lv * milestoneMult(lv) * S.allDmg) : 0;
-    S.pd.push(d); S.partyDps += d;
+    rawParty += d;
+    S.pd.push(cap(d * pMul)); S.partyDps += d * pMul;
   }
   S.partyDps = cap(S.partyDps);
-  // hero: own Might damage plus "leadership" - 5% of the party's DPS rides on every blow
-  S.heroDmg = cap((BAL.heroDmg + BAL.mightDmg * tr.might * milestoneMult(tr.might)) * S.allDmg + BAL.leadership * S.partyDps);
-  S.aps = (1 + 0.03 * tr.swiftness) * (1 + Math.min(1, g.speed));
-  S.cc = Math.min(0.75, 0.05 + 0.01 * tr.precision + g.crit + ab.crit);
+  // hero: own Might damage plus "leadership" - 5% of the party's DPS rides on every blow (before any hazard: the hero's own)
+  S.heroDmg = cap((BAL.heroDmg + BAL.mightDmg * tr.might * milestoneMult(tr.might)) * S.allDmg + BAL.leadership * cap(rawParty));
+  S.aps = (1 + 0.03 * tr.swiftness) * (1 + Math.min(1, g.speed)) * slow;
+  S.cc = Math.min(0.75, 0.05 + 0.01 * tr.precision + g.crit + ab.crit) * (hid === 'curse' ? 1 - hx : 1);
   S.cm = 2 + 0.04 * tr.precision + g.critDmg;
   S.heroDps = cap(S.heroDmg * S.aps * (1 + S.cc * (S.cm - 1)));
   S.totalDps = cap(S.heroDps + S.partyDps);
   S.maxHp = cap(Math.ceil((BAL.heroHp + BAL.vitHp * tr.vitality * milestoneMult(tr.vitality)) * lvlMul * (1 + g.hp) *
-    (1 + tb.fishing) * (1 + ab.hp) * (1 + 0.02 * pa.paladin) * (1 + BAL.ironHp * ru.iron) * setMul));
+    (1 + tb.fishing) * (1 + ab.hp) * (1 + 0.02 * pa.paladin) * (1 + BAL.ironHp * ru.iron) * setMul * (1 + gm.hp) * (1 + bf.hp)));
   var fishLvl = tradeLevel(state.trades.xp.fishing);
-  S.regen = 0.01 + g.regen + 0.0001 * (fishLvl - 1) + (pa.cleric > 0 ? Math.min(0.03, 0.005 + 0.0001 * pa.cleric) : 0); // fraction of max hp / s
-  S.armor = g.armor;
-  S.taken = pa.fighter > 0 ? 0.85 : 1;
-  S.gold = cap((1 + 0.03 * tr.fortune) * (1 + g.gold) * (1 + tb.woodcutting) * (1 + ab.gold) * (1 + BAL.bone * ru.bone) * (1 + 0.005 * pa.rogue));
-  S.xp = cap((1 + g.xp) * (1 + tb.foraging) * (1 + ab.xp) * (1 + 0.01 * pa.ranger));
+  S.regen = (0.01 + g.regen + 0.0001 * (fishLvl - 1) + (pa.cleric > 0 ? Math.min(0.03, 0.005 + 0.0001 * pa.cleric) : 0) +
+    (bf.hp > 0 ? 0.005 : 0)) * (hid === 'cold' ? Math.max(0, 1 - 4 * hx) : 1); // fraction of max hp / s
+  S.armor = g.armor * (hid === 'crushing' ? 1 - hx : 1);
+  S.taken = (pa.fighter > 0 ? 0.85 : 1) * (hid === 'furnace' ? 1 + hx : 1);
+  S.gold = cap((1 + 0.03 * tr.fortune) * (1 + g.gold) * (1 + tb.woodcutting) * (1 + ab.gold) * (1 + BAL.bone * ru.bone) * (1 + 0.005 * pa.rogue) *
+    (1 + gm.gold) * (1 + bf.gold) * (hid === 'curse' ? 1 - hx / 2 : 1));
+  S.xp = cap((1 + g.xp) * (1 + tb.foraging) * (1 + ab.xp) * (1 + 0.01 * pa.ranger) * (1 + gm.xp) * (1 + bf.xp));
   S.mf = g.drop + 0.5 * tb.foraging + ab.drop; // item find: more drops, better quality
   S.drop = Math.min(0.5, BAL.dropChance * (1 + S.mf));
   S.sets = sets;
+  S.gems = gm;
   return S;
 }
-function stats(state) { var c = ctxOf(state); return c.S || (c.S = computeStats(state)); }
+// (the cache follows the depth too: the region's hazard is part of the numbers)
+function stats(state) { var c = ctxOf(state); if (!c.S || c.S.depth !== state.depth) c.S = computeStats(state); return c.S; }
 // what a build is "worth" - used to rank gear for auto-equip and upgrade flags
 function merit(S, d) {
   return Math.log(S.totalDps) + 0.35 * Math.log(S.maxHp) + 0.5 * Math.log(S.gold) + 0.15 * Math.log(S.xp) -
@@ -648,39 +881,92 @@ function srcMul(src, e, boss, hpFrac) {
   return m;
 }
 
-// analytic estimate of fighting at depth d (used by offline, catch-up, view.rates)
+// analytic estimate of fighting at depth d (used by offline, catch-up, view.rates). Elites are averaged in: every
+// number is per kill that counts toward the quota (gold/xp/cycle include the share of elites, their split copies and
+// the ones that slip away); ttk is a plain monster's.
+function eliteDropChance(S) { return Math.min(1, BAL.eliteDrop + BAL.eliteDropMul * S.drop); }
 function estimate(state, d, S, boss) {
-  var e = monDef(state, d), f = e.f, hp = monHp(e, d, boss), i;
-  var dps = S.heroDps * (f.frightful ? 0.85 : 1) * (f.paralyze ? 0.9 : 1);
+  var e = monDef(state, d), f = e.f, hz = S.hz, hp = monHp(e, d, boss), i;
+  var fr = (f.frightful ? 0.85 : 1) * (f.paralyze ? 0.9 : 1), dm = (1 - f.miss) * (f.legendary ? 0.889 : 1);
+  var rates = [S.aps * fr], hits = [S.aps > 0 ? S.heroDps / S.aps : 0];
   for (i = 0; i < PARTY.length; i++) {
     if (!S.pd[i]) continue;
     var id = PARTY[i].id, m = srcMul(id, e, boss, 0.5); // hpFrac .5: neither rage nor legendary
     if (id === 'barbarian') m *= 1.5;
-    dps += S.pd[i] * m;
+    rates.push(S.pSpd / PARTY[i].iv); hits.push(S.pd[i] * PARTY[i].iv / S.pSpd * m);
   }
-  dps *= (1 - f.miss) * (f.legendary ? 0.889 : 1);
-  var heal = hp * ((f.regen ? (boss ? 0.01 : 0.03) : 0) + (f.drain ? 0.02 / BAL.monInterval : 0));
-  var net = dps - heal, ttk = net > 0 ? hp / net : Infinity;
+  function dpsVs(A) { // damage per second after a flat per-hit armour A
+    var s = 0;
+    for (var q = 0; q < rates.length; q++) s += rates[q] * (A > 0 ? Math.max(BAL.armourMin * hits[q], hits[q] - A) : hits[q]);
+    return s * dm;
+  }
+  var dps = dpsVs(0), interval = BAL.monInterval / hz.monSpd, spawnT = 0.2 + BAL.spawnDelay;
   var dr = drAt(S.armor, d), fs = f.spell ? 0.25 : 0, fb = f.breath ? 0.2 : 0;
   var swing = monDmg(d, boss) * f.fierce * S.taken * ((1 - fs - fb) * (1 - dr) * f.multiMul + 2 * fs + 2.5 * fb);
-  var regen = S.regen * S.maxHp * (f.poison ? 0.5 : 1);
-  var cycle = ttk + 0.2 + BAL.spawnDelay;
-  var swings = Math.max(0, ttk / BAL.monInterval - 0.5);
-  var loss = swings * swing - regen * cycle; // hp lost per kill cycle
-  var gm = boss ? BAL.bossGold : 1, xm = boss ? BAL.bossXp : 1;
+  var regen = (S.regen * (f.poison ? 0.5 : 1) - hz.drain) * S.maxHp; // the hero's net health per second (can be < 0)
+  var heal0 = (f.regen ? (boss ? 0.01 : 0.03) : 0) + (f.drain ? 0.02 / interval : 0) + hz.heal * (boss ? 1 / 3 : 1);
+  function fight(mhp, mods) { // -> {ttk, rate (swings/s), sw (damage per swing)}
+    var heal = heal0, A = 0, sh = 0, rate = 1 / interval, sw = swing;
+    if (mods) {
+      sw *= BAL.eliteDmg;
+      for (var q = 0; q < mods.length; q++) {
+        var k = mods[q];
+        if (k === 'shielded') sh = BAL.shield * mhp;
+        else if (k === 'regenerating') heal += BAL.eliteRegen;
+        else if (k === 'armoured') A = BAL.armour * mhp;
+        else if (k === 'enraged') { rate *= (1 + BAL.enrage) / 2; sw *= (1 + BAL.enrage * BAL.enrage) / (1 + BAL.enrage); } // half the fight enraged
+      }
+      if (mods.indexOf('vampiric') >= 0) heal += BAL.vampire * rate;
+    }
+    var dA = dpsVs(A), net = dA - heal * mhp;
+    return { ttk: net > 0 && dA > 0 ? sh / dA + mhp / net : Infinity, rate: rate, sw: sw };
+  }
+  function taken(r, t) { return Math.max(0, t * r.rate - 0.5) * r.sw; }
+  var n = fight(hp, null), gm = boss ? BAL.bossGold : 1, xm = boss ? BAL.bossXp : 1;
+  var p = boss ? 0 : eliteChance(d), cycle = n.ttk + spawnT, tk = taken(n, n.ttk), rg = 1, rx = 1;
+  var eCycle = 0, eTaken = 0, eKill = 0, copies = 0, drops = boss ? 1 : S.drop;
+  if (p > 0 && n.ttk !== Infinity) {
+    var combos = ELITE_COMBOS[eliteModCount(d) - 1], cp = fight(hp * BAL.eliteHp * BAL.splitHp, null);
+    var cpT = Math.min(cp.ttk, BAL.eliteFlee), cpOk = cp.ttk <= BAL.eliteFlee, ec = 0, et = 0, eg = 0, ex = 0, fled = 0, nc = 0;
+    for (i = 0; i < combos.length; i++) {
+      var c = combos[i], r = fight(hp * BAL.eliteHp, c), t = Math.min(r.ttk, BAL.eliteFlee);
+      var cyc = t + spawnT, tkn = taken(r, t);
+      if (r.ttk <= BAL.eliteFlee) {
+        eg += BAL.eliteGold; ex += BAL.eliteXp;
+        if (c.indexOf('splitting') >= 0) {
+          cyc += BAL.splitN * (cpT + spawnT); tkn += BAL.splitN * taken(cp, cpT);
+          if (cpOk) { eg += BAL.splitN * BAL.splitReward; ex += BAL.splitN * BAL.splitReward; nc += BAL.splitN; }
+        }
+      } else fled++;
+      ec += cyc; et += tkn;
+    }
+    var L = combos.length; ec /= L; et /= L; eg /= L; ex /= L; fled /= L; nc /= L;
+    var q = 1 - p * fled; // share of monsters that count toward the quota (an elite that slips away does not)
+    cycle = ((1 - p) * cycle + p * ec) / q; tk = ((1 - p) * tk + p * et) / q;
+    rg = ((1 - p) + p * eg) / q; rx = ((1 - p) + p * ex) / q;
+    eCycle = ec; eTaken = et; eKill = p * (1 - fled) / q; copies = p * nc / q;
+    drops = ((1 - p) * S.drop + p * (1 - fled) * eliteDropChance(S)) / q;
+  }
+  var loss = tk - regen * cycle;                           // hp lost per counted kill
+  var lossE = eCycle > 0 ? eTaken - regen * eCycle : -1;   // hp lost over one elite fight (with its copies)
   return {
-    hp: hp, dps: dps, ttk: ttk, cycle: cycle,
-    gold: cap(Math.ceil(goldBase(d) * gm) * S.gold), xp: cap(xpBase(e, d) * xm * S.xp),
-    safe: ttk !== Infinity && (boss ? loss < S.maxHp * 0.9 : loss <= 0),
+    hp: hp, dps: dps, ttk: n.ttk, cycle: cycle,
+    gold: cap(Math.ceil(goldBase(d) * gm) * S.gold * rg), xp: cap(xpBase(e, d) * xm * S.xp * rx),
+    safe: n.ttk !== Infinity && (boss ? loss < S.maxHp * 0.9 : loss <= 0 && lossE < S.maxHp * 0.9),
     surviveKills: loss > 0 ? S.maxHp / loss : Infinity,
-    winnable: ttk <= BAL.bossTime * 0.97
+    winnable: n.ttk <= BAL.bossTime * 0.97,
+    elite: p, eliteKills: eKill, copies: copies, drops: drops
   };
 }
 
 // ============================ SECTION: STATE ==============================
 function zeroMap(list) { var o = {}; for (var i = 0; i < list.length; i++) o[list[i].id] = 0; return o; }
 function freshStats() { var o = {}; for (var i = 0; i < STAT_DEFS.length; i++) o[STAT_DEFS[i][0]] = 0; o.bestDepth = 1; o.bestLevel = 1; return o; }
-function pendingMon() { return { hp: 0, max: 0, boss: false, tl: 0, atkT: 0, n: 0, spawn: BAL.spawnDelay }; }
+// el = elite modifiers, sh/shm = shield, lc = 1 for a split copy, cp = split copies still to come, cph = their health
+function pendingMon() { return { hp: 0, max: 0, boss: false, tl: 0, atkT: 0, n: 0, spawn: BAL.spawnDelay, el: [], sh: 0, shm: 0, lc: 0, cp: 0, cph: 0 }; }
+function freshBuffs() { var o = {}; for (var i = 0; i < POTIONS.length; i++) o[POTIONS[i].id] = { t: 0, p: 0 }; return o; }
+function freshGems() { var o = {}; for (var i = 0; i < GEMS.length; i++) o[GEMS[i].id] = [0, 0, 0]; return o; }
+function freshMats() { return { ore: 0, fish: 0, logs: 0, herbs: 0 }; }
 function blank(seed) {
   seed = (fin(seed) ? Math.floor(seed) : 0x9E3779B9) >>> 0;
   var gear = {};
@@ -695,6 +981,8 @@ function blank(seed) {
     auto: { descend: true, equip: true, salvage: 0 },
     trades: { active: 'mining', xp: zeroMap(TRADES) },
     runeUp: zeroMap(RUNES), ach: {}, stats: freshStats(), run: { time: 0, stall: 0 },
+    mats: freshMats(), potions: zeroMap(POTIONS), buffs: freshBuffs(), autoDrink: (function () { var o = {}; for (var i = 0; i < POTIONS.length; i++) o[POTIONS[i].id] = false; return o; })(),
+    gems: freshGems(), reagents: zeroMap(REAGENTS),
     events: []
   };
 }
@@ -724,13 +1012,14 @@ function validItem(raw, state, used) {
   used[id] = 1;
   if (id >= state.nextId) state.nextId = id + 1;
   var it = { id: id, s: raw.s, n: typeof raw.n === 'string' && raw.n ? raw.n.slice(0, 80) : 'Strange ' + raw.s,
-    q: int(raw.q, 0, 0, 4), il: int(raw.il, 1, 1, 1e6), up: int(raw.up, 0, 0, BAL.maxUp), a: [] };
+    q: int(raw.q, 0, 0, 4), il: int(raw.il, 1, 1, 1e6), up: int(raw.up, 0, 0, BAL.maxUp), a: [], g: [], x: raw.x === 1 ? 1 : 0 };
   if (Array.isArray(raw.a)) {
     for (var i = 0; i < raw.a.length && it.a.length < 3; i++) {
       var a = raw.a[i];
       if (Array.isArray(a) && own(AFFIXES, a[0])) it.a.push([a[0], num(a[1], 0.5, 0, 1)]);
     }
   }
+  if (Array.isArray(raw.g)) for (var j = 0; j < raw.g.length && it.g.length < socketsOf(it); j++) if (gemDef(raw.g[j])) it.g.push(raw.g[j]);
   return it;
 }
 function load(rosters, json) {
@@ -740,7 +1029,7 @@ function load(rosters, json) {
   if (raw && !fin(raw.v)) { raw = null; err = 'unreadable save (no version)'; }
   if (!raw) { s = create(rosters); s.loadError = err; return s; }
   try {
-    // migrations would go here: if (raw.v < 2) {...}
+    // migrations: v1 -> v2 only added fields (the Workshop, elites, sockets): read below with defaults
     function obj(x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : {}; }
     s.seed = int(raw.seed, s.seed, 0, 4294967295); s.rng = int(raw.rng, s.seed, 0, 4294967295);
     s.gold = num(raw.gold, 0); s.shards = int(raw.shards, 0); s.runes = int(raw.runes, 0);
@@ -772,11 +1061,26 @@ function load(rosters, json) {
     s.stats.bestDepth = Math.max(s.stats.bestDepth, s.maxDepth); s.stats.bestLevel = Math.max(s.stats.bestLevel, s.hero.lvl);
     var rn = obj(raw.run);
     s.run = { time: num(rn.time, 0), stall: num(rn.stall, 0) };
+    // v2: the Workshop (a v1 save has none of this: everything starts empty)
+    var ma = obj(raw.mats), po = obj(raw.potions), bu = obj(raw.buffs), ad = obj(raw.autoDrink), ge = obj(raw.gems), rg = obj(raw.reagents);
+    for (i = 0; i < MAT_KEYS.length; i++) s.mats[MAT_KEYS[i]] = num(ma[MAT_KEYS[i]], 0);
+    for (i = 0; i < POTIONS.length; i++) {
+      id = POTIONS[i].id; s.potions[id] = int(po[id], 0, 0, 1e9); s.autoDrink[id] = ad[id] === true;
+      var bb = obj(bu[id]), bt = num(bb.t, 0, 0, BAL.potionTime);
+      s.buffs[id] = bt > 0 ? { t: bt, p: num(bb.p, 0, 0, 10) } : { t: 0, p: 0 };
+    }
+    for (i = 0; i < GEMS.length; i++) { var ga = Array.isArray(ge[GEMS[i].id]) ? ge[GEMS[i].id] : []; s.gems[GEMS[i].id] = [int(ga[0], 0, 0, 1e9), int(ga[1], 0, 0, 1e9), int(ga[2], 0, 0, 1e9)]; }
+    for (i = 0; i < REAGENTS.length; i++) s.reagents[REAGENTS[i].id] = int(rg[REAGENTS[i].id], 0, 0, 1e9);
     var m = obj(raw.mon);
     if (fin(m.hp) && fin(m.max) && m.max > 0 && m.hp > 0 && m.hp <= m.max) {
-      s.mon = { hp: m.hp, max: m.max, boss: !!m.boss, tl: num(m.tl, 0, 0, BAL.bossTime), atkT: num(m.atkT, 0, 0, 10), n: int(m.n, 0, 0, 1e9), spawn: 0 };
+      var el = [];
+      if (Array.isArray(m.el) && !m.boss) for (i = 0; i < m.el.length && el.length < 2; i++) if (own(ELITE_MODS, m.el[i]) && el.indexOf(m.el[i]) < 0) el.push(m.el[i]);
+      var shm = el.indexOf('shielded') >= 0 ? num(m.shm, 0) : 0;
+      s.mon = { hp: m.hp, max: m.max, boss: !!m.boss, tl: num(m.tl, 0, 0, Math.max(BAL.bossTime, BAL.eliteFlee)), atkT: num(m.atkT, 0, 0, 10), n: int(m.n, 0, 0, 1e9), spawn: 0,
+        el: el, sh: num(m.sh, 0, 0, shm), shm: shm, lc: m.lc === 1 && !m.boss ? 1 : 0, cp: int(m.cp, 0, 0, BAL.splitN), cph: num(m.cph, 0) };
     } else {
       s.mon = pendingMon(); s.mon.spawn = num(m.spawn, BAL.spawnDelay, 0, BAL.spawnDelay);
+      s.mon.cp = int(m.cp, 0, 0, BAL.splitN); s.mon.cph = num(m.cph, 0);
     }
     s.nextId = Math.max(s.nextId, int(raw.nextId, 1, 1, 9e15));
   } catch (e2) { s = create(rosters); s.loadError = 'unreadable save (' + (e2 && e2.message) + ')'; return s; }
@@ -816,12 +1120,12 @@ function genItem(state, depth, boss, mf) {
   var s = ITEM_SLOT_KEYS[pickWeighted(state, ITEM_SLOT_KEYS.map(function (k) { return ITEM_SLOTS[k].w; }))];
   var find = mf + (boss ? 1.5 : 0);
   var q = pickWeighted(state, QUALITIES.map(function (Q) { return Q.w * (Q.id >= 2 ? 1 + find : (Q.id === 1 ? 1 + find / 2 : 1)); }));
-  var il = depth + (boss ? 2 : 0), aff = [], pool = AFFIX_KEYS.slice();
+  var il = depth + (boss ? 2 : 0), aff = [], pool = affixPool(il);
   for (var i = 0; i < QUALITIES[q].affixes; i++) {
     var k = pool.splice(rint(state, pool.length), 1)[0];
     aff.push([k, Math.round((0.5 + 0.5 * rnd(state)) * 100) / 100]);
   }
-  return { id: state.nextId++, s: s, n: itemName(state, s, q, il, aff), q: q, il: il, up: 0, a: aff };
+  return { id: state.nextId++, s: s, n: itemName(state, s, q, il, aff), q: q, il: il, up: 0, a: aff, g: [], x: 0 };
 }
 // best gear slot for an item + the merit gain of equipping it there
 function bestSlotFor(state, it) {
@@ -834,25 +1138,35 @@ function bestSlotFor(state, it) {
       return { slot: slots[i], gain: merit(S0, state.depth) - cur, S: S0 };
     }
     var g = {}; for (var k in state.gear) g[k] = state.gear[k];
-    g[slots[i]] = it;
+    g[slots[i]] = withGemsFrom(it, state.gear[slots[i]]); // (equipping carries the worn item's gems over)
     var S = computeStats(state, { gear: g }), gain = merit(S, state.depth) - cur;
     if (!best || gain > best.gain) best = { slot: slots[i], gain: gain, S: S };
   }
   return best;
 }
+function stashGems(state, it) { // an item's gems go back to the stash
+  var gl = gemsOf(it);
+  for (var i = 0; i < gl.length; i++) { var gd = gemDef(gl[i]); if (gd) state.gems[gd.def.id][gd.tier - 1]++; }
+  if (gl.length) it.g = [];
+}
 function doSalvage(state, it) {
+  stashGems(state, it);
   var v = salvageValue(it), g = cap(v.gold * stats(state).gold);
   state.gold = cap(state.gold + g); state.stats.gold = cap(state.stats.gold + g);
   state.shards += v.shards; state.stats.salvaged++;
 }
 function doEquip(state, it, slot) { // `it` must already be out of the inventory
   var old = state.gear[slot];
+  if (old) { // the worn item's gems move into the new one's free sockets
+    var og = gemsOf(old), room = socketsOf(it) - gemsOf(it).length;
+    if (og.length && room > 0) { it.g = gemsOf(it).concat(og.slice(0, room)); old.g = og.slice(room); }
+  }
   state.gear[slot] = it;
   dirty(state);
   if (old) { if (state.inv.length < BAL.invCap) state.inv.push(old); else doSalvage(state, old); }
 }
-function dropItem(state, depth, boss) {
-  var S = stats(state), it = genItem(state, depth, boss, S.mf), auto = null;
+function dropItem(state, depth, boss, find) {
+  var S = stats(state), it = genItem(state, depth, boss, S.mf + (find || 0)), auto = null;
   state.stats.items++;
   if (it.q === 4) state.stats.uniques++;
   var b = state.auto.equip ? bestSlotFor(state, it) : null;
@@ -875,17 +1189,48 @@ function gainXp(state, x) {
   if (h.lvl > state.stats.bestLevel) state.stats.bestLevel = h.lvl;
 }
 function gainGold(state, g) { state.gold = cap(state.gold + g); state.stats.gold = cap(state.stats.gold + g); }
+function gainMat(state, k, n, sum) {
+  state.mats[k] = cap(state.mats[k] + n);
+  if (sum) sum.mats[k] += n;
+}
+// trade xp and the trade's material, integrated level segment by level segment (live, catch-up and offline agree)
 function gainTrade(state, dt, sum) {
-  var id = state.trades.active, left = dt, guard = 0;
+  var id = state.trades.active, mk = TRADE_MAT[id], left = dt, guard = 0;
   while (left > 0 && guard++ < 200) {
-    var xp = state.trades.xp[id], lvl = tradeLevel(xp), rate = tradeRate(state, lvl);
-    if (lvl >= 99) { state.trades.xp[id] = cap(xp + rate * left); if (sum) sum.tradeXp += rate * left; break; }
+    var xp = state.trades.xp[id], lvl = tradeLevel(xp), rate = tradeRate(state, lvl), mr = matRate(state, lvl);
+    if (lvl >= 99) { state.trades.xp[id] = cap(xp + rate * left); gainMat(state, mk, mr * left, sum); if (sum) sum.tradeXp += rate * left; break; }
     var need = TRADE_XP[lvl + 1] - xp, t = need / rate;
-    if (t > left) { state.trades.xp[id] = xp + rate * left; if (sum) sum.tradeXp += rate * left; break; }
-    state.trades.xp[id] = TRADE_XP[lvl + 1]; left -= t;
+    if (t > left) { state.trades.xp[id] = xp + rate * left; gainMat(state, mk, mr * left, sum); if (sum) sum.tradeXp += rate * left; break; }
+    state.trades.xp[id] = TRADE_XP[lvl + 1]; left -= t; gainMat(state, mk, mr * t, sum);
     if (sum) { sum.tradeXp += need; sum.tradeLevels[id]++; }
     dirty(state);
     emit(state, { t: 'tradeLevel', trade: id, level: lvl + 1 });
+  }
+}
+// --- potions ---
+function potionStrength(state, def) { return def.base * (1 + BAL.potionLvl * (tradeLevel(state.trades.xp.foraging) - 1)); }
+function drinkNow(state, def, auto, sum) {
+  state.potions[def.id]--; state.stats.potions++;
+  state.buffs[def.id] = { t: BAL.potionTime, p: potionStrength(state, def) };
+  if (sum) sum.potionsUsed[def.id]++;
+  dirty(state);
+  emit(state, { t: 'potion', id: def.id, name: def.name, auto: !!auto });
+}
+// t seconds of the buffs' time pass; auto-drink re-drinks from stock as each runs out
+function passBuffs(state, t, sum) {
+  if (!(t > 0)) return;
+  for (var i = 0; i < POTIONS.length; i++) {
+    var def = POTIONS[i], id = def.id, b = state.buffs[id], left = t, guard = 0;
+    while (left > 1e-12 && guard++ < 100000) {
+      if (b.t > 0) {
+        var use = Math.min(b.t, left); b.t -= use; left -= use;
+        if (b.t <= 1e-9) {
+          b.t = 0; b.p = 0; dirty(state);
+          if (!(state.autoDrink[id] && state.potions[id] > 0)) emit(state, { t: 'buffEnd', id: id, name: def.name });
+        }
+      } else if (state.autoDrink[id] && state.potions[id] > 0) { drinkNow(state, def, true, sum); b = state.buffs[id]; }
+      else break;
+    }
   }
 }
 function setMaxDepth(state, d) {
@@ -895,31 +1240,70 @@ function setMaxDepth(state, d) {
 function changeDepth(state, d) {
   var from = state.depth;
   state.depth = d; state.kills = 0; state.mon = pendingMon();
+  dirty(state);
   emit(state, { t: 'depth', depth: d, from: from, biome: rosterKeyAt(state, d) });
 }
+function monName(state, e, d, m) {
+  if (m.boss) return bossName(e, d);
+  if (m.el.length) return eliteName(m.el, e.nm);
+  return m.lc ? 'lesser ' + e.nm : e.nm;
+}
 function spawn(state) {
-  var d = state.depth, e = monDef(state, d), boss = bossPending(state, d), m = state.mon;
+  var d = state.depth, e = monDef(state, d), boss = bossPending(state, d), m = state.mon, cp = m.cp, cph = m.cph, i;
   m.max = monHp(e, d, boss); m.hp = m.max; m.boss = boss; m.tl = boss ? BAL.bossTime : 0; m.atkT = 0; m.n = 0; m.spawn = 0;
-  emit(state, { t: 'spawn', nm: boss ? bossName(e, d) : e.nm, boss: boss, depth: d });
+  m.el = []; m.sh = 0; m.shm = 0; m.lc = 0; m.cp = 0; m.cph = 0;
+  if (!boss && cp > 0 && cph > 0) { // the next lesser copy of a split elite
+    m.lc = 1; m.cp = cp - 1; m.cph = cph; m.max = m.hp = cph; m.tl = BAL.eliteFlee;
+  } else if (!boss && eliteChance(d) > 0 && rnd(state) < eliteChance(d)) {
+    var pool = ELITE_KEYS.slice(), n = eliteModCount(d);
+    for (i = 0; i < n; i++) m.el.push(pool.splice(rint(state, pool.length), 1)[0]);
+    m.max = m.hp = cap(m.max * BAL.eliteHp); m.tl = BAL.eliteFlee;
+    if (hasMod(state, 'shielded')) m.shm = m.sh = cap(BAL.shield * m.max);
+  }
+  emit(state, { t: 'spawn', nm: monName(state, e, d, m), boss: boss, depth: d, elite: m.el.length ? m.el.slice() : null, copy: !!m.lc });
   if (boss) emit(state, { t: 'bossStart', nm: bossName(e, d), depth: d, time: BAL.bossTime });
 }
 function onKill(state) {
-  var d = state.depth, e = monDef(state, d), S = stats(state), boss = state.mon.boss;
-  var gold = cap(Math.ceil(goldBase(d) * (boss ? BAL.bossGold : 1)) * S.gold), xp = cap(xpBase(e, d) * (boss ? BAL.bossXp : 1) * S.xp);
-  state.stats.kills++; state.kills++;
+  var d = state.depth, e = monDef(state, d), S = stats(state), m = state.mon, boss = m.boss, elite = m.el.length > 0, copy = !!m.lc;
+  var rm = elite ? BAL.eliteGold : copy ? BAL.splitReward : 1, rx = elite ? BAL.eliteXp : copy ? BAL.splitReward : 1;
+  var gold = cap(Math.ceil(goldBase(d) * (boss ? BAL.bossGold : 1)) * S.gold * rm), xp = cap(xpBase(e, d) * (boss ? BAL.bossXp : 1) * S.xp * rx);
+  var nm = monName(state, e, d, m);
+  state.stats.kills++;
+  if (!copy) state.kills++;
+  if (elite) state.stats.elites++;
   gainGold(state, gold);
-  emit(state, { t: 'kill', nm: boss ? bossName(e, d) : e.nm, boss: boss, gold: gold, xp: xp, depth: d });
+  emit(state, { t: 'kill', nm: nm, boss: boss, gold: gold, xp: xp, depth: d, elite: elite ? m.el.slice() : null, copy: copy });
   if (boss) { state.stats.bosses++; state.kills = BAL.quota; emit(state, { t: 'bossKill', nm: bossName(e, d), depth: d }); }
   gainXp(state, xp);
-  if (boss || rnd(state) < S.drop) dropItem(state, d, boss);
+  var rk = REGION_MAT[regionKey(d)];
+  if (boss) {
+    gainMat(state, rk, BAL.bossMat, null);
+    var others = MAT_KEYS.filter(function (k) { return k !== rk; });
+    gainMat(state, others[rint(state, others.length)], BAL.bossMatOther, null);
+  } else if (elite && rnd(state) < BAL.eliteMat) gainMat(state, rk, 1, null);
+  if (boss) dropItem(state, d, boss);
+  else if (elite) { if (rnd(state) < eliteDropChance(S)) dropItem(state, d, false, BAL.eliteFind); }
+  else if (!copy && rnd(state) < S.drop) dropItem(state, d, false);
+  // a splitting elite leaves two lesser copies behind; a copy passes the rest on
+  var cp = 0, cph = 0;
+  if (elite && hasMod(state, 'splitting')) { cp = BAL.splitN; cph = cap(m.max * BAL.splitHp); emit(state, { t: 'split', nm: nm, n: cp }); }
+  else if (copy && m.cp > 0) { cp = m.cp; cph = m.cph; }
   if (state.kills >= BAL.quota && d >= state.maxDepth) setMaxDepth(state, d + 1);
-  if (state.auto.descend && state.kills >= BAL.quota && d < state.maxDepth) changeDepth(state, d + 1);
-  else state.mon = pendingMon();
+  if (state.auto.descend && state.kills >= BAL.quota && d < state.maxDepth) changeDepth(state, d + 1); // (copies stay behind)
+  else { state.mon = pendingMon(); state.mon.cp = cp; state.mon.cph = cph; }
 }
 function damage(state, dmg, src, crit) {
-  var m = state.mon;
+  var m = state.mon, sh = 0;
+  if (m.el.length) {
+    if (hasMod(state, 'armoured')) dmg = Math.max(dmg * BAL.armourMin, dmg - BAL.armour * m.max);
+    if (m.sh > 0) { // the shield takes the blow first; Strike hits it twice as hard
+      var k = src === 'strike' ? 2 : 1, sd = dmg * k;
+      if (sd <= m.sh) { m.sh -= sd; sh = sd; dmg = 0; } else { sh = m.sh; dmg -= m.sh / k; m.sh = 0; }
+      if (m.sh <= 0) { m.sh = 0; emit(state, { t: 'shieldBreak' }); }
+    }
+  }
   m.hp -= dmg;
-  emit(state, { t: 'hit', dmg: dmg, crit: !!crit, src: src });
+  emit(state, { t: 'hit', dmg: dmg + sh, crit: !!crit, src: src, shield: sh }); // dmg = all of it, shield = the part the shield took
   if (m.hp <= 0) { onKill(state); return true; }
   return false;
 }
@@ -938,10 +1322,13 @@ function heroDie(state) {
   emit(state, { t: 'death', depth: state.depth });
   changeDepth(state, Math.max(1, state.depth - 1));
 }
+// every live check of "does the current monster carry elite modifier k" goes through here (one place to suppress one)
+function hasMod(state, k) { var el = state.mon && state.mon.el; return !!el && el.length > 0 && el.indexOf(k) >= 0; }
+function enragedNow(state) { var m = state.mon; return hasMod(state, 'enraged') && m.hp < m.max * 0.5; }
 function monsterSwing(state, S) {
   var m = state.mon, d = state.depth, e = monDef(state, d), f = e.f, h = state.hero;
   m.n++;
-  var raw = monDmg(d, m.boss) * f.fierce, kind = 'hit';
+  var raw = monDmg(d, m.boss) * f.fierce * (m.el.length ? BAL.eliteDmg : 1) * (enragedNow(state) ? BAL.enrage : 1), kind = 'hit';
   if (f.surprise && m.n === 1) raw *= 2;
   if (f.breath && m.n % 5 === 0) { raw *= 2.5; kind = 'breath'; }       // replaces the normal blows
   else if (f.spell && m.n % 4 === 0) { raw *= 2; kind = 'spell'; }
@@ -950,13 +1337,22 @@ function monsterSwing(state, S) {
   h.hp -= raw;
   emit(state, { t: 'heroHurt', dmg: raw, kind: kind, hits: kind === 'hit' ? f.multi : 1 });
   if (f.drain) m.hp = Math.min(m.max, m.hp + 0.02 * m.max);
+  if (hasMod(state, 'vampiric')) m.hp = Math.min(m.max, m.hp + BAL.vampire * m.max);
   if (f.paralyze && rnd(state) < 0.15) h.stun = 1;
   if (h.hp <= 0) heroDie(state);
+}
+// the hero's health over h seconds: regeneration (halved by a poisoner) less the region's Miasma; false = the hero fell
+function heroHeal(state, S, h, poison) {
+  var hero = state.hero;
+  hero.hp = Math.min(S.maxHp, hero.hp + (S.regen * (poison ? 0.5 : 1) - S.hz.drain) * S.maxHp * h);
+  if (hero.hp <= 0) { heroDie(state); return false; }
+  return true;
 }
 // one sub-step of real simulation (h <= BAL.step)
 function step(state, h) {
   var hero = state.hero, S, i;
   gainTrade(state, h, null);
+  passBuffs(state, h, null);
   if (state.sCd > 0) state.sCd = Math.max(0, state.sCd - h);
   state.stats.time += h; state.run.time += h; state.run.stall += h;
   S = stats(state);
@@ -967,18 +1363,22 @@ function step(state, h) {
   }
   var m = state.mon;
   if (m.spawn > 0) {
-    hero.hp = Math.min(S.maxHp, hero.hp + S.regen * S.maxHp * h);
+    if (!heroHeal(state, S, h, false)) return;
     m.spawn -= h;
     if (m.spawn <= 0) spawn(state);
     return;
   }
   var e = monDef(state, state.depth), f = e.f;
-  hero.hp = Math.min(S.maxHp, hero.hp + S.regen * S.maxHp * h * (f.poison ? 0.5 : 1));
+  if (!heroHeal(state, S, h, f.poison)) return;
   if (m.boss) {
     m.tl -= h;
     if (m.tl <= 0) { state.stats.bossFails++; emit(state, { t: 'bossFail', depth: state.depth }); changeDepth(state, Math.max(1, state.depth - 1)); return; }
+  } else if (m.el.length || m.lc) { // an elite (or its copy) not slain in time slips away: no reward, no kill
+    m.tl -= h;
+    if (m.tl <= 0) { emit(state, { t: 'flee', nm: monName(state, e, state.depth, m) }); state.mon = pendingMon(); return; }
   }
-  if (f.regen) m.hp = Math.min(m.max, m.hp + m.max * (m.boss ? 0.01 : 0.03) * h);
+  var heal = (f.regen ? (m.boss ? 0.01 : 0.03) : 0) + S.hz.heal * (m.boss ? 1 / 3 : 1) + (hasMod(state, 'regenerating') ? BAL.eliteRegen : 0);
+  if (heal > 0) m.hp = Math.min(m.max, m.hp + m.max * heal * h);
   // hero
   if (hero.stun > 0) hero.stun = Math.max(0, hero.stun - h);
   else {
@@ -994,15 +1394,15 @@ function step(state, h) {
   // party
   for (i = 0; i < PARTY.length; i++) {
     if (!S.pd[i]) continue;
-    state.pT[i] += h / PARTY[i].iv;
+    state.pT[i] += h * S.pSpd / PARTY[i].iv;
     if (state.pT[i] < 1) continue;
     state.pT[i] -= 1; if (state.pT[i] > 1) state.pT[i] = 1;
     var id = PARTY[i].id;
     if (f.miss > 0 && rnd(state) < f.miss) { emit(state, { t: 'miss', src: id }); continue; }
-    if (damage(state, cap(S.pd[i] * PARTY[i].iv * srcMul(id, e, m.boss, m.hp / m.max)), id, false)) return;
+    if (damage(state, cap(S.pd[i] * PARTY[i].iv / S.pSpd * srcMul(id, e, m.boss, m.hp / m.max)), id, false)) return;
   }
   // monster
-  m.atkT += h;
+  m.atkT += h * S.hz.monSpd * (enragedNow(state) ? BAL.enrage : 1);
   if (m.atkT >= BAL.monInterval) { m.atkT -= BAL.monInterval; monsterSwing(state, S); }
 }
 
@@ -1020,23 +1420,30 @@ function checkAchievements(state) {
 // hero stalls the remaining time is spent farming in a handful of chunks.
 function newSummary() {
   var tl = {}; for (var i = 0; i < TRADES.length; i++) tl[TRADES[i].id] = 0;
-  return { requested: 0, seconds: 0, capped: false, cap: 0, efficiency: 1, gold: 0, xp: 0, kills: 0, bosses: 0, deaths: 0,
-    levels: 0, items: 0, depthFrom: 0, depthTo: 0, depthGained: 0, tradeXp: 0, tradeLevels: tl, achievements: [] };
+  return { requested: 0, seconds: 0, capped: false, cap: 0, efficiency: 1, gold: 0, xp: 0, kills: 0, bosses: 0, elites: 0, deaths: 0,
+    levels: 0, items: 0, depthFrom: 0, depthTo: 0, depthGained: 0, tradeXp: 0, tradeLevels: tl, achievements: [],
+    mats: freshMats(), potionsUsed: zeroMap(POTIONS) };
 }
-function awardKills(state, d, n, boss, eff, sum, acc) {
+// n kills that count toward the quota at depth d, worth what estimate() `est` says (elites and copies averaged in)
+function awardKills(state, d, n, boss, eff, sum, acc, est) {
   if (n <= 0) return;
-  var S = stats(state), e = monDef(state, d);
-  var gold = cap(Math.ceil(goldBase(d) * (boss ? BAL.bossGold : 1)) * S.gold * n * eff);
-  var xp = cap(xpBase(e, d) * (boss ? BAL.bossXp : 1) * S.xp * n * eff);
+  var gold = cap(est.gold * n * eff), xp = cap(est.xp * n * eff);
   gainGold(state, gold); gainXp(state, xp);
-  state.stats.kills += n; sum.gold = cap(sum.gold + gold); sum.xp = cap(sum.xp + xp); sum.kills += n;
+  var nk = n * (1 + est.copies), ne = n * est.eliteKills; // counted like kills; their rewards at the efficiency
+  state.stats.kills += nk; sum.gold = cap(sum.gold + gold); sum.xp = cap(sum.xp + xp); sum.kills += nk;
+  state.stats.elites += ne; sum.elites += ne;
   if (boss) { state.stats.bosses += n; sum.bosses += n; }
-  acc.drops += boss ? n : n * S.drop * eff;
+  var rk = REGION_MAT[regionKey(d)];
+  if (boss) {
+    gainMat(state, rk, BAL.bossMat * n * eff, sum);
+    for (var i = 0; i < MAT_KEYS.length; i++) if (MAT_KEYS[i] !== rk) gainMat(state, MAT_KEYS[i], BAL.bossMatOther * n * eff / 3, sum);
+  } else if (ne > 0) gainMat(state, rk, ne * BAL.eliteMat * eff, sum);
+  acc.drops += boss ? n : n * est.drops * eff;
   while (acc.drops >= 1 && acc.made < 40) { acc.drops -= 1; acc.made++; dropItem(state, d, boss); sum.items++; }
   if (acc.made >= 40) acc.drops = 0;
 }
 function fastForward(state, secs, eff, sum) {
-  var acc = { drops: 0, made: 0 }, left = secs, iter = 0, lvl0 = state.hero.lvl, farmChunk = Math.max(30, secs / 12);
+  var acc = { drops: 0, made: 0 }, left = secs, iter = 0, lvl0 = state.hero.lvl, farmChunk = Math.max(30, secs / 12), passed = 0;
   var blocked = 0, blockedLvl = 0; // boss depth we could not beat (and the hero level we tried at)
   quiet++;
   try {
@@ -1045,6 +1452,8 @@ function fastForward(state, secs, eff, sum) {
     state.stats.time += secs; state.run.time += secs; state.run.stall += secs;
     if (state.hero.dead > 0) { left -= state.hero.dead; state.hero.dead = 0; }
     while (left > 0 && iter++ < 3000) {
+      // the potions' time passes with the fight's (auto-drink keeps them up while the stock lasts)
+      if (secs - left > passed) { passBuffs(state, secs - left - passed, sum); passed = secs - left; }
       var S = stats(state), d = state.depth, t, n;
       if (bossPending(state, d)) {
         var eb = estimate(state, d, S, true);
@@ -1052,7 +1461,7 @@ function fastForward(state, secs, eff, sum) {
           t = eb.ttk + BAL.spawnDelay + 0.2;
           if (t > left) break;
           left -= t;
-          awardKills(state, d, 1, true, eff, sum, acc);
+          awardKills(state, d, 1, true, eff, sum, acc, eb);
           setMaxDepth(state, d + 1); state.kills = BAL.quota;
           if (state.auto.descend) { state.depth = d + 1; state.kills = 0; }
           continue;
@@ -1078,9 +1487,9 @@ function fastForward(state, secs, eff, sum) {
       }
       if (canMove) {
         n = Math.max(0, BAL.quota - state.kills); t = n * e.cycle;
-        if (t > left) { n = Math.floor(left / e.cycle); awardKills(state, d, n, false, eff, sum, acc); state.kills += n; left = 0; break; }
+        if (t > left) { n = Math.floor(left / e.cycle); awardKills(state, d, n, false, eff, sum, acc, e); state.kills += n; left = 0; break; }
         left -= t;
-        awardKills(state, d, n, false, eff, sum, acc);
+        awardKills(state, d, n, false, eff, sum, acc, e);
         setMaxDepth(state, d + 1);
         state.depth = d + 1; state.kills = 0;
         continue;
@@ -1089,15 +1498,16 @@ function fastForward(state, secs, eff, sum) {
       t = Math.min(left, farmChunk);
       var frac = nextBlocked ? (BAL.quota * e.cycle) / (BAL.quota * e.cycle + BAL.bossTime + 1) : 1;
       n = Math.floor(t * frac / e.cycle);
-      awardKills(state, d, n, false, eff, sum, acc);
+      awardKills(state, d, n, false, eff, sum, acc, e);
       state.kills = Math.min(BAL.quota, state.kills + n);
       if (state.kills >= BAL.quota) setMaxDepth(state, d + 1);
       left -= t;
     }
     if (iter >= 3000 && left > 0) { // runaway guard: bank the rest as farming here
       var S2 = stats(state), e2 = estimate(state, state.depth, S2, false);
-      if (e2.ttk !== Infinity) awardKills(state, state.depth, Math.floor(left / e2.cycle), false, eff, sum, acc);
+      if (e2.ttk !== Infinity) awardKills(state, state.depth, Math.floor(left / e2.cycle), false, eff, sum, acc, e2);
     }
+    if (secs > passed) passBuffs(state, secs - passed, sum);
     state.mon = pendingMon();
     state.hero.hp = stats(state).maxHp; state.hero.stun = 0; state.hero.atkT = 0;
     var before = {}, k;
@@ -1145,6 +1555,27 @@ function applyOffline(state, seconds) {
 
 // ============================ SECTION: ACTIONS ============================
 function findInv(state, id) { for (var i = 0; i < state.inv.length; i++) if (state.inv[i].id === id) return i; return -1; }
+function findItem(state, id) { // an equipped or pack item by id -> item | null
+  for (var i = 0; i < SLOTS.length; i++) { var g = state.gear[SLOTS[i].id]; if (g && g.id === id) return g; }
+  var ix = findInv(state, id);
+  return ix >= 0 ? state.inv[ix] : null;
+}
+// how many of a recipe the stock allows (count = n | 'max') -> {count, cost:{k: total}, affordable}
+function craftBulk(state, r, count) {
+  var have = Infinity, k, c = r.cost;
+  for (k in c) {
+    if (k === 'gemN') continue;
+    var need = k === 'gem' ? c.gemN : c[k], own0;
+    if (k === 'gem') { var gd = gemDef(c.gem); own0 = state.gems[gd.def.id][gd.tier - 1]; }
+    else own0 = k === 'shards' ? state.shards : state.mats[k];
+    have = Math.min(have, Math.floor(own0 / need + 1e-9));
+  }
+  var n = count === 'max' ? Math.min(have, 1e6) : Math.floor(Number(count)), out = {};
+  if (!(n >= 1)) n = 0;
+  var shown = Math.max(1, n); // (the cost of one when none can be made)
+  for (k in c) { if (k === 'gemN') continue; out[k === 'gem' ? c.gem : k] = (k === 'gem' ? c.gemN : c[k]) * shown; }
+  return { count: n, cost: out, affordable: n >= 1 && n <= have };
+}
 function spend(state, c) { state.gold = Math.max(0, state.gold - c); }
 function prestigeInfo(state) {
   var cleared = state.maxDepth - 1, now = runesFor(cleared), nextAt = Math.max(cleared + 1, BAL.ascendDepth), guard = 0;
@@ -1279,6 +1710,8 @@ var actions = {
     var from = state.maxDepth;
     for (i = 0; i < TRAINING.length; i++) state.training[TRAINING[i].id] = 0;
     for (i = 0; i < PARTY.length; i++) { state.party[PARTY[i].id] = 0; state.pT[i] = 0; }
+    for (i = 0; i < SLOTS.length; i++) if (state.gear[SLOTS[i].id]) stashGems(state, state.gear[SLOTS[i].id]); // gems are kept
+    for (i = 0; i < state.inv.length; i++) stashGems(state, state.inv[i]);
     for (i = 0; i < SLOTS.length; i++) state.gear[SLOTS[i].id] = null;
     state.inv = []; state.shards = 0;
     state.hero = { lvl: 1, xp: 0, hp: 1, atkT: 0, dead: 0, stun: 0 };
@@ -1289,6 +1722,76 @@ var actions = {
     state.hero.hp = stats(state).maxHp;
     emit(state, { t: 'ascend', runes: p.runesNow, depth: from });
     checkAchievements(state);
+    return true;
+  },
+  // ---- the Workshop ----
+  craft: function (state, id, count) {
+    var r = byId(RECIPES, id);
+    if (!r) return false;
+    var b = craftBulk(state, r, count === undefined ? 1 : count);
+    if (!b.affordable) return false;
+    var n = b.count, c = r.cost, k;
+    for (k in c) {
+      if (k === 'gemN') continue;
+      if (k === 'gem') { var gd = gemDef(c.gem); state.gems[gd.def.id][gd.tier - 1] -= c.gemN * n; }
+      else if (k === 'shards') state.shards -= c[k] * n;
+      else state.mats[k] = Math.max(0, state.mats[k] - c[k] * n);
+    }
+    if (r.kind === 'potion') state.potions[id] += n;
+    else if (r.kind === 'gem') { var go = gemDef(id); state.gems[go.def.id][go.tier - 1] += n; }
+    else state.reagents[id] += n;
+    state.stats.crafted += n;
+    emit(state, { t: 'craft', id: id, name: r.name, n: n });
+    return true;
+  },
+  drink: function (state, id) {
+    var def = byId(POTIONS, id);
+    if (!def || !(state.potions[id] >= 1) || state.buffs[id].t > 0) return false;
+    drinkNow(state, def, false, null);
+    return true;
+  },
+  setAutoDrink: function (state, id, value) {
+    if (!byId(POTIONS, id)) return false;
+    state.autoDrink[id] = value === undefined ? !state.autoDrink[id] : !!value;
+    return true;
+  },
+  socket: function (state, itemId, gemId) {
+    var it = findItem(state, itemId), gd = gemDef(gemId);
+    if (!it || !gd || !(state.gems[gd.def.id][gd.tier - 1] >= 1) || gemsOf(it).length >= socketsOf(it)) return false;
+    state.gems[gd.def.id][gd.tier - 1]--;
+    it.g = gemsOf(it).concat([gemId]);
+    dirty(state);
+    return true;
+  },
+  unsocket: function (state, itemId, index) {
+    var it = findItem(state, itemId), gl = it ? gemsOf(it) : NO_GEMS;
+    index = Number(index);
+    if (!it || !(index >= 0 && index < gl.length && index === Math.floor(index))) return false;
+    var gd = gemDef(gl[index]), c = BAL.unsocket[gd.tier - 1];
+    if (state.shards < c) return false;
+    state.shards -= c; state.gems[gd.def.id][gd.tier - 1]++;
+    it.g = gl.slice(0, index).concat(gl.slice(index + 1));
+    dirty(state);
+    var S1 = stats(state); if (state.hero.hp > S1.maxHp) state.hero.hp = S1.maxHp;
+    return true;
+  },
+  chisel: function (state, itemId, index) {
+    var it = findItem(state, itemId);
+    index = Number(index);
+    if (!it || !(state.reagents.chisel >= 1) || !(index >= 0 && index < it.a.length && index === Math.floor(index))) return false;
+    var others = it.a.filter(function (a, i) { return i !== index; }).map(function (a) { return a[0]; });
+    var pool = affixPool(it.il).filter(function (k) { return others.indexOf(k) < 0; });
+    state.reagents.chisel--;
+    it.a[index] = [pool[rint(state, pool.length)], Math.round((0.5 + 0.5 * rnd(state)) * 100) / 100];
+    dirty(state);
+    var S = stats(state); if (state.hero.hp > S.maxHp) state.hero.hp = S.maxHp;
+    return true;
+  },
+  punch: function (state, itemId) {
+    var it = findItem(state, itemId);
+    if (!it || it.x || !(state.reagents.punch >= 1)) return false;
+    state.reagents.punch--; it.x = 1;
+    if (!Array.isArray(it.g)) it.g = [];
     return true;
   }
 };
@@ -1307,9 +1810,13 @@ function itemView(state, it, equipped) {
     var txt = function (v) { return isArmor ? '+' + format(Math.round(v)) + ' ' + label : '+' + pct(v) + ' ' + label; };
     rows.push({ k: k, label: label, value: st[k], text: txt(st[k]), base: base[k], baseText: txt(base[k]) });
   }
-  var v = salvageValue(it), out = {
+  var v = salvageValue(it), gl = gemsOf(it), out = {
     id: it.id, slot: it.s, name: it.n, q: it.q, quality: QUALITIES[it.q].name, color: QUALITIES[it.q].color, il: it.il,
     up: it.up, maxUp: BAL.maxUp, equipped: !!equipped, stats: rows,
+    affixes: it.a.map(function (a, i) { return { index: i, k: a[0], label: AFFIXES[a[0]].label }; }),
+    sockets: socketsOf(it), punched: !!it.x, canPunch: !it.x,
+    gems: gl.map(function (gid, i) { var gd = gemDef(gid); return { index: i, id: gid, name: gemName(gid), color: gd.def.color,
+      text: '+' + pct(gd.def.vals[gd.tier - 1]) + ' ' + gd.def.label, unsocketCost: BAL.unsocket[gd.tier - 1] }; }),
     salvage: { gold: cap(v.gold * stats(state).gold), shards: v.shards },
     reforgeCost: equipped ? reforgeCost(it) : null, compare: null
   };
@@ -1348,17 +1855,54 @@ var RUNE_TEXT = {
   iron: function (s, l) { return 'start at depth ' + (1 + BAL.ironDepth * l) + ', +' + pct(BAL.ironHp * l) + ' health'; },
   void: function (s, l) { return formatTime(BAL.offlineCap + BAL.voidCap * l) + ' offline at ' + pct(Math.min(1, BAL.offlineEff + BAL.voidEff * l)) + ', +' + pct(BAL.voidTrade * l) + ' trade speed'; }
 };
+function hazardView(state, d) {
+  var hd = hazardDef(d);
+  if (!hd) return null;
+  var S = stats(state), r = hd.res ? S.res[hd.res] : 0, full = hazardX(hd, d, 0), x = hazardX(hd, d, r);
+  return { id: hd.id, name: hd.name, res: hd.res, resName: hd.res ? byId(RES_TYPES, hd.res).name : null, resistance: r,
+    strength: full, effect: x, effectText: hd.text(x), fullText: hd.text(full), counter: hd.res ? RES_COUNTER[hd.res] : NO_COUNTER[hd.id],
+    cycle: Math.floor((d - 1) / 200) };
+}
+function costList(state, cost, n) {
+  var out = [];
+  for (var k in cost) {
+    if (k === 'gemN') continue;
+    var need = (k === 'gem' ? cost.gemN : cost[k]) * (n || 1), have, name;
+    if (k === 'gem') { var gd = gemDef(cost.gem); have = state.gems[gd.def.id][gd.tier - 1]; name = gemName(cost.gem); }
+    else if (k === 'shards') { have = state.shards; name = 'shards'; }
+    else { have = state.mats[k]; name = byId(MATERIALS, k).name.toLowerCase(); }
+    out.push({ k: k === 'gem' ? cost.gem : k, name: name, n: need, have: have, ok: have >= need - 1e-9 });
+  }
+  return out;
+}
+function potionText(def, p) { return '+' + pct(p) + ' ' + def.desc; }
+function recipeDesc(state, r) {
+  if (r.kind === 'potion') { var pd = byId(POTIONS, r.id); return potionText(pd, potionStrength(state, pd)) + ' for ' + formatTime(BAL.potionTime) + '.'; }
+  if (r.kind === 'gem') {
+    var gd = gemDef(r.id), t = '+' + pct(gd.def.vals[gd.tier - 1]) + ' ' + gd.def.label + ' in a socket';
+    return gd.tier > 1 ? 'Three ' + gemName(r.cost.gem) + 's made one: ' + t + '.' : t + '.';
+  }
+  return byId(REAGENTS, r.id).desc;
+}
+function recipeHave(state, r) {
+  if (r.kind === 'potion') return state.potions[r.id];
+  if (r.kind === 'gem') { var gd = gemDef(r.id); return state.gems[gd.def.id][gd.tier - 1]; }
+  return state.reagents[r.id];
+}
 function bonusText(b) { var p = []; for (var k in b) p.push('+' + pct(b[k]) + ' ' + ACH_LABEL[k]); return p.join(', '); }
 
 var view = {
   monster: function (state) {
     var d = state.depth, e = monDef(state, d), m = state.mon, live = alive(state);
-    var boss = live ? m.boss : bossPending(state, d);
+    var boss = live ? m.boss : bossPending(state, d), el = live ? m.el : [];
     return {
-      depth: d, biome: rosterKeyAt(state, d), index: (d - 1) % 20, nm: e.nm, name: boss ? bossName(e, d) : e.nm, lvl: e.lvl,
+      depth: d, biome: rosterKeyAt(state, d), index: (d - 1) % 20, nm: e.nm, name: live ? monName(state, e, d, m) : (boss ? bossName(e, d) : e.nm), lvl: e.lvl,
       undead: e.undead, alive: live, spawnIn: live ? 0 : Math.max(0, m.spawn) + Math.max(0, state.hero.dead),
       hp: live ? m.hp : 0, maxHp: live ? m.max : monHp(e, d, boss), isBoss: boss,
       bossTimeLeft: live && m.boss ? Math.max(0, m.tl) : 0, bossTime: BAL.bossTime,
+      isElite: el.length > 0, isCopy: live && !!m.lc, elite: el.map(function (k) { return { id: k, name: ELITE_MODS[k].name, desc: ELITE_MODS[k].desc }; }),
+      shield: live ? m.sh : 0, shieldMax: live ? m.shm : 0, enraged: live && enragedNow(state),
+      fleeIn: live && (el.length || m.lc) ? Math.max(0, m.tl) : 0, fleeTime: BAL.eliteFlee,
       abilities: e.abilities.filter(function (a) { return own(ABILITIES, a); }).map(function (a) { return { id: a, name: ABILITIES[a].name, desc: ABILITIES[a].desc }; })
     };
   },
@@ -1370,7 +1914,8 @@ var view = {
       stunned: h.stun > 0, damage: S.heroDmg, attackSpeed: S.aps, critChance: S.cc, critMult: S.cm, regenPerSec: S.regen * S.maxHp,
       armor: S.armor, damageReduction: 1 - (1 - drAt(S.armor, state.depth)) * S.taken, goldMult: S.gold, xpMult: S.xp, dropChance: S.drop,
       allDamageMult: S.allDmg, heroDps: S.heroDps, partyDps: S.partyDps, totalDps: S.totalDps,
-      strikeDamage: S.heroDmg * BAL.strikeMult, strikeReady: state.sCd <= 0 && h.dead <= 0 && alive(state), breakdown: bd
+      strikeDamage: S.heroDmg * BAL.strikeMult, strikeReady: state.sCd <= 0 && h.dead <= 0 && alive(state), breakdown: bd,
+      resist: { poison: S.res.poison, cold: S.res.cold, heat: S.res.heat, shadow: S.res.shadow }
     };
   },
   progress: function (state) {
@@ -1378,9 +1923,10 @@ var view = {
     return { depth: d, maxDepth: state.maxDepth, kills: Math.min(state.kills, BAL.quota), quota: bossPending(state, d) ? 1 : BAL.quota,
       canDescend: d < state.maxDepth && state.hero.dead <= 0, canGoUp: d > 1 && state.hero.dead <= 0, isBossDepth: isBossDepth(d),
       bossPending: bossPending(state, d), nextBossDepth: Math.ceil(Math.max(d, 1) / BAL.bossEvery) * BAL.bossEvery,
-      autoDescend: state.auto.descend, runTime: state.run.time, stall: state.run.stall, biome: biomeAt(d) };
+      autoDescend: state.auto.descend, runTime: state.run.time, stall: state.run.stall, biome: biomeAt(d), hazard: hazardView(state, d) };
   },
   biome: function (x) { return biomeAt(typeof x === 'number' ? Math.max(1, Math.floor(x)) : x.depth); },
+  hazard: function (state, d) { return hazardView(state, d === undefined ? state.depth : Math.max(1, Math.floor(Number(d) || 1))); },
   rates: function (state) {
     var S = stats(state), d = state.depth, e = estimate(state, d, S, false), eb = estimate(state, d, S, true), ok = e.ttk !== Infinity;
     return { killTime: e.cycle, killsPerSec: ok ? 1 / e.cycle : 0, goldPerSec: ok ? e.gold / e.cycle : 0, xpPerSec: ok ? e.xp / e.cycle : 0,
@@ -1414,6 +1960,7 @@ var view = {
     if (kind === 'training') { def = byId(TRAINING, id); return def ? bulk(function (l) { return trainingCost(def, l); }, state.training[id], def.max, count, state.gold) : none; }
     if (kind === 'party') { def = byId(PARTY, id); return def ? bulk(function (l) { return partyCost(def, l); }, state.party[id], 0, count, state.gold) : none; }
     if (kind === 'rune') { def = byId(RUNES, id); return def ? bulk(function (l) { return runeCost(def, l); }, state.runeUp[id], def.max, count, state.runes) : none; }
+    if (kind === 'craft') { def = byId(RECIPES, id); if (!def) return none; var cb = craftBulk(state, def, count); return { count: cb.count, cost: cb.cost, affordable: cb.affordable }; }
     return none;
   },
   runes: function (state) {
@@ -1428,8 +1975,39 @@ var view = {
       var xp = state.trades.xp[def.id], l = tradeLevel(xp), lo = TRADE_XP[l], hi = l >= 99 ? lo : TRADE_XP[l + 1], b = tradeBonus(def, l);
       return { id: def.id, name: def.name, desc: def.desc, level: l, xp: xp, xpIntoLevel: xp - lo, xpForLevel: hi - lo,
         progress: l >= 99 ? 1 : (xp - lo) / (hi - lo), bonus: b, bonusText: '+' + pct(b) + ' ' + def.bonus,
-        nextMilestone: l >= 90 ? null : (Math.floor(l / 10) + 1) * 10, active: state.trades.active === def.id, xpPerSec: tradeRate(state, l) };
+        nextMilestone: l >= 90 ? null : (Math.floor(l / 10) + 1) * 10, active: state.trades.active === def.id, xpPerSec: tradeRate(state, l),
+        mat: TRADE_MAT[def.id], matName: byId(MATERIALS, TRADE_MAT[def.id]).name.toLowerCase(), matPerMin: matRate(state, l) * 60 };
     }) };
+  },
+  workshop: function (state) {
+    var act = state.trades.active, al = tradeLevel(state.trades.xp[act]);
+    return {
+      mats: MATERIALS.map(function (m) { return { id: m.id, name: m.name, trade: m.trade, count: state.mats[m.id], perMin: m.trade === act ? matRate(state, al) * 60 : 0 }; }),
+      potions: POTIONS.map(function (def) {
+        var b = state.buffs[def.id], on = b.t > 0, p = on ? b.p : potionStrength(state, def);
+        return { id: def.id, name: def.name, short: def.short, res: def.res || null, stock: state.potions[def.id], active: on, timeLeft: b.t, duration: BAL.potionTime,
+          strength: p, effectText: potionText(def, p), autoDrink: state.autoDrink[def.id] };
+      }),
+      gems: GEMS.map(function (def) {
+        return { id: def.id, name: def.name, color: def.color, label: def.label, tiers: [1, 2, 3].map(function (t) {
+          return { id: def.id + t, tier: t, name: GEM_TIERS[t - 1] + ' ' + def.name, count: state.gems[def.id][t - 1], value: def.vals[t - 1], text: '+' + pct(def.vals[t - 1]) + ' ' + def.label }; }) };
+      }),
+      reagents: REAGENTS.map(function (r) { return { id: r.id, name: r.name, desc: r.desc, count: state.reagents[r.id] }; }),
+      recipes: RECIPES.map(function (r) {
+        var mx = craftBulk(state, r, 'max');
+        return { id: r.id, group: r.group, name: r.name, desc: recipeDesc(state, r), cost: costList(state, r.cost, 1), have: recipeHave(state, r),
+          max: mx.count, affordable: mx.count >= 1 };
+      })
+    };
+  },
+  buffs: function (state) {
+    var out = [];
+    for (var i = 0; i < POTIONS.length; i++) {
+      var def = POTIONS[i], b = state.buffs[def.id];
+      if (b.t > 0) out.push({ id: def.id, name: def.name, short: def.short, res: def.res || null, timeLeft: b.t, duration: BAL.potionTime, strength: b.p,
+        effectText: potionText(def, b.p), stock: state.potions[def.id], autoDrink: state.autoDrink[def.id] });
+    }
+    return out;
   },
   inventory: function (state) {
     return { cap: BAL.invCap, count: state.inv.length, shards: state.shards, autoEquip: state.auto.equip, autoSalvage: state.auto.salvage,
@@ -1467,6 +2045,11 @@ var DEFS = {
   achievements: ACHIEVEMENTS.map(function (a) { return { id: a.id, name: a.name, desc: a.desc, bonusText: bonusText(a.bonus) }; }),
   qualities: QUALITIES.map(function (q) { return { id: q.id, name: q.name, color: q.color, mult: q.mult, affixes: q.affixes }; }),
   slots: SLOTS, biomes: BIOMES, abilities: ABILITIES,
+  materials: MATERIALS, resTypes: RES_TYPES, eliteMods: ELITE_MODS, sockets: SOCKETS,
+  potions: POTIONS.map(function (p) { return { id: p.id, name: p.name, short: p.short, res: p.res || null, stat: p.stat || null, base: p.base, cost: p.cost, desc: p.desc }; }),
+  gems: GEMS.map(function (g) { return { id: g.id, name: g.name, stat: g.stat, vals: g.vals, color: g.color, label: g.label }; }), gemTiers: GEM_TIERS,
+  reagents: REAGENTS, recipes: RECIPES.map(function (r) { return { id: r.id, group: r.group, name: r.name, cost: r.cost }; }),
+  hazards: (function () { var o = {}; for (var k in HAZARDS) o[k] = { id: HAZARDS[k].id, name: HAZARDS[k].name, res: HAZARDS[k].res, base: HAZARDS[k].base, max: HAZARDS[k].max }; return o; })(),
   affixes: (function () { var o = {}; for (var k in AFFIXES) o[k] = { label: AFFIXES[k].label }; return o; })(),
   balance: BAL
 };

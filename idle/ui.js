@@ -98,7 +98,7 @@ const TABS = [
   { id: 'hero', name: 'Hero' }, { id: 'party', name: 'Party' }, { id: 'gear', name: 'Gear' },
   { id: 'trades', name: 'Trades' }, { id: 'ascend', name: 'Ascend' }, { id: 'records', name: 'Records' }
 ];
-const ui = { muted: false, volume: 0.35, reduced: reducedMotionPref, buyMode: 1, tab: 'hero', recTab: 'ach', salvQ: 1, hintDone: false, quality: 'medium' };
+const ui = { muted: false, volume: 0.35, reduced: reducedMotionPref, buyMode: 1, tab: 'hero', recTab: 'ach', salvQ: 1, hintDone: false, quality: 'medium', tradeView: 'trades' };
 function applyUi(o) {
   if (!o || typeof o !== 'object') return;
   if (typeof o.muted === 'boolean') ui.muted = o.muted;
@@ -107,6 +107,7 @@ function applyUi(o) {
   if (o.buyMode === 1 || o.buyMode === 10 || o.buyMode === 'max') ui.buyMode = o.buyMode;
   if (TABS.some(t => t.id === o.tab)) ui.tab = o.tab;
   if (o.recTab === 'ach' || o.recTab === 'stats' || o.recTab === 'best') ui.recTab = o.recTab;
+  if (o.tradeView === 'trades' || o.tradeView === 'workshop') ui.tradeView = o.tradeView;
   if (o.salvQ >= 0 && o.salvQ <= 4) ui.salvQ = o.salvQ | 0;
   if (typeof o.hintDone === 'boolean') ui.hintDone = o.hintDone;
   if (QUALITIES.some(q => q[0] === o.quality)) ui.quality = o.quality;
@@ -251,6 +252,8 @@ function confirmDialog(title, sub, yes, fn, build, danger) {
   openDialog({ title, sub, build, buttons: [{ label: 'Cancel' }, { label: yes, primary: !danger, danger: !!danger, onClick: fn }] });
 }
 function kvRow(k, v) { return h('div.row', h('span.k', { text: k }), h('span.v', { text: v })); }
+// materials are fractional in the core: whole numbers in the Workshop, one decimal below ten
+function matAmt(n) { return n < 10 ? (Math.floor(n * 10) / 10).toFixed(1) : F(Math.floor(n)); }
 
 function offlineDialog(s) {
   const lines = [];
@@ -258,6 +261,7 @@ function offlineDialog(s) {
   if (s.xp > 0) lines.push(['Experience', '+' + F(s.xp)]);
   if (s.kills > 0) lines.push(['Monsters slain', F(s.kills)]);
   if (s.bosses > 0) lines.push(['Bosses defeated', F(s.bosses)]);
+  if (s.elites >= 1) lines.push(['Elites slain', F(Math.floor(s.elites))]);
   if (s.levels > 0) lines.push(['Hero levels', '+' + s.levels]);
   if (s.depthGained > 0) lines.push(['Deepest depth', s.depthFrom + ' \u2192 ' + s.depthTo]);
   if (s.items > 0) lines.push(['Items found', F(s.items)]);
@@ -265,11 +269,16 @@ function offlineDialog(s) {
   const tl = s.tradeLevels || {};
   K.DEFS.trades.forEach((t) => { if (tl[t.id] > 0) lines.push([t.name, '+' + tl[t.id] + ' level' + (tl[t.id] > 1 ? 's' : '')]); });
   if (s.achievements && s.achievements.length) lines.push(['Achievements', '+' + s.achievements.length]);
+  const mats = s.mats || {}, used = s.potionsUsed || {};
+  const matLines = K.DEFS.materials.filter(m => mats[m.id] >= 0.1).map(m => [m.name, '+' + matAmt(mats[m.id])]);
+  const potLines = K.DEFS.potions.filter(q => used[q.id] > 0).map(q => [q.name, used[q.id] + ' drunk']);
   let sub = 'You were gone for ' + FT(s.requested) + '. The party fought on at ' + pct(s.efficiency) + ' pace';
   sub += s.capped ? ', for the first ' + FT(s.cap) + ' (the offline limit).' : '.';
   openDialog({ title: 'While you were away', sub, build: (b) => {
     if (!lines.length) b.appendChild(h('p.sub', { text: 'Nothing much happened down there.' }));
     lines.forEach((l) => b.appendChild(kvRow(l[0], l[1])));
+    if (matLines.length) { b.appendChild(h('h3.sub-h', { text: 'Materials gathered' })); matLines.forEach((l) => b.appendChild(kvRow(l[0], l[1]))); }
+    if (potLines.length) { b.appendChild(h('h3.sub-h', { text: 'Potions used (auto-drink)' })); potLines.forEach((l) => b.appendChild(kvRow(l[0], l[1]))); }
     b.appendChild(h('p.note', { text: 'Void runes extend the offline limit and its pace.' }));
   }, buttons: [{ label: 'Back to the depths', primary: true }] });
 }
@@ -372,8 +381,12 @@ function travelDialog() {
     const list = h('div.biome-list');
     for (let d = 1; d <= p.maxDepth; d += 20) {
       const bi = V.biome(d), end = Math.min(bi.end, p.maxDepth);
-      list.appendChild(h('button.btn' + (p.depth >= bi.start && p.depth <= bi.end ? '.cur' : ''), { type: 'button', onclick: () => go(d) },
-        bi.name + (bi.cycle ? ' ' + roman(bi.cycle + 1) : ''), h('span', { text: bi.start + (end > bi.start ? '\u2013' + end : '') })));
+      const hz = V.hazard(state, d);
+      const lb = h('button.btn' + (p.depth >= bi.start && p.depth <= bi.end ? '.cur' : ''), { type: 'button', onclick: () => go(d) },
+        h('div.bl-n', bi.name + (bi.cycle ? ' ' + roman(bi.cycle + 1) : ''), hz ? h('small.haz-t', { text: hz.name + (hz.res ? ' \u00b7 ' + pct(hz.resistance) + ' ' + hz.resName.toLowerCase() + ' res.' : '') }) : null),
+        h('span', { text: bi.start + (end > bi.start ? '\u2013' + end : '') }));
+      if (hz) setTip(lb, () => hazardTip(hz));
+      list.appendChild(lb);
     }
     b.appendChild(list);
   }, buttons: [{ label: 'Stay here' }] });
@@ -448,7 +461,7 @@ function syncMode() {
   if (!s3) { const c = sc.fxCtx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fxCv.width, fxCv.height); }
   portraitGen++; pq.q.length = 0;
 }
-function s3Spec(m) { return { key: m.key, entry: m.entry, boss: m.boss }; }
+function s3Spec(m) { return { key: m.key, entry: m.entry, boss: m.boss, scale: m.scale, ring: m.ring }; }
 function s3Sync(all) { // the scene's figures follow the game: party, region, monster
   if (!s3) return;
   s3.setParty(hiredIds().map(id => ({ id, cls: PARTY.find(p => p.id === id).cls })));
@@ -473,7 +486,7 @@ function preloadNext() { // the next depth's creature: its kit fetched and its t
 }
 
 function mobSize(m) {
-  const base = sc.S * 1.08 * clamp(m.h, 0.5, 1.4) * (m.boss ? 1.32 : 1);
+  const base = sc.S * 1.08 * clamp(m.h, 0.5, 1.4) * (m.boss ? 1.32 : m.scale || 1);
   // the art reaches ~0.93 of its size above the feet: keep its head out from under the nameplate
   const plate = $('mobplate'), top = plate ? plate.offsetTop + plate.offsetHeight : 0;
   const room = sc.groundY > top + 40 ? (sc.groundY - top + 6) / (0.93 + (m.lift || 0)) : Infinity;
@@ -483,8 +496,11 @@ function makeMob(mv, fresh) {
   const roster = ROSTERS[mv.biome] || ROSTERS.dungeon;
   const entry = (roster && roster[mv.index]) || { nm: mv.nm, undead: mv.undead };
   const info = D.monsterInfo(entry) || {};
+  // an elite is a size larger and stands in a ring; a split copy is smaller
+  const scale = mv.isElite ? 1.12 : mv.isCopy ? 0.8 : 0;
   return { entry, boss: mv.isBoss, depth: mv.depth, maxHp: mv.maxHp, nm: mv.nm, h: info.h || entry.h || 1, lift: info.lift || 0,
-    key: mv.biome + ':' + mv.index + (mv.isBoss ? ':boss' : ''),
+    elite: mv.isElite, copy: mv.isCopy, scale, ring: mv.isElite ? ELITE_RING : null, name: mv.name,
+    key: mv.biome + ':' + mv.index + (mv.isBoss ? ':boss' : mv.isElite ? ':elite' : mv.isCopy ? ':copy' : ''),
     color: entry.color || '#c8c8c8', t: fresh ? 0 : 1, flash: 0, recoil: 0, size: 0, dying: 0, landAt: 0 };
 }
 function setMob(m, fresh) { sc.mob = m; if (s3) s3.setMonster(m ? s3Spec(m) : null, fresh); }
@@ -688,6 +704,7 @@ function drawScene(dt) {
     const inP = easeOut(m.t), alpha = dying ? Math.max(0, 1 - dying) : inP;
     const lunge = dying ? 0 : Math.sin(Math.PI * (1 - sc.monLunge)) * (sc.monLunge > 0 ? 1 : 0);
     if (m.boss && !dying) bossGlow(ctx, p.x, gy, size);
+    if (m.ring && !dying) eliteRing(ctx, p.x, gy, size, m.ring);
     shadow(ctx, p.x, gy + 3, size * 0.3 * (dying ? 1 + dying * 0.3 : 1), 0.5 * alpha * (m.lift ? 0.6 : 1));
     const hover = m.lift && !calm ? Math.sin(t * 1.7) * size * 0.015 : 0;
     fig(ctx, (x, y, s) => D.drawMonster(ctx, m.entry, x, y, s, { alpha, flash: calm ? 0 : m.flash * 0.45 }), p.x, gy - m.lift * size, size, {
@@ -703,6 +720,12 @@ function drawScene(dt) {
   ctx.restore();
   drawScreen(ctx);
   sc.frames++;
+}
+const ELITE_RING = '#5ab8ff';
+function eliteRing(ctx, x, gy, size, col) { // a bright ring on the floor marks an elite
+  const r = size * 0.46, a = 0.8 + (ui.reduced ? 0 : Math.sin(sc.t * 2.2) * 0.15);
+  ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 10; ctx.lineWidth = Math.max(2, size * 0.025);
+  ctx.beginPath(); ctx.ellipse(x, gy, r, r * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
 }
 function bossGlow(ctx, x, gy, size) { // a smouldering floor glow marks the boss
   const g = ctx.createRadialGradient(x, gy, 2, x, gy, size * 0.62);
@@ -780,6 +803,7 @@ function drawScene3d(dt, info) {
   // and the rings are then the scene's own); a stand-in painting goes over the place
   const under = s3.opaque ? f : ctx;
   if (!s3.opaque && sc.mob && sc.mob.boss && ma) bossGlow(ctx, ma.x, ma.y, Math.max(ma.size, sc.S * 0.8));
+  if (!s3.opaque && sc.mob && sc.mob.ring && ma) eliteRing(ctx, ma.x, ma.y, Math.max(ma.size, sc.S * 0.7), sc.mob.ring);
   if (!s3.opaque || !s3.floorRings) drawRings(under);
   // figures still being built: their 2D painting stands in, on the floor where the figure will appear
   for (const p of s3.pending()) {
@@ -811,7 +835,7 @@ function sceneText(ctx, text, sub, col, a, y) {
 }
 
 // ============================================================= core events
-let lastKillLog = 0, packNoteAt = 0;
+let lastKillLog = 0, lastEliteLog = 0, packNoteAt = 0;
 function onEvent(e, live) {
   switch (e.t) {
     case 'hit':
@@ -824,10 +848,26 @@ function onEvent(e, live) {
     case 'heroHurt':
       if (live) { sceneHeroHurt(e); sfx('playerHurt', 0.7); }
       break;
-    case 'spawn': break; // the scene picks the new monster up from the view
+    case 'spawn': // the scene picks the new monster up from the view
+      if (e.elite && performance.now() - lastEliteLog > 4000) { lastEliteLog = performance.now(); log('An elite steps up: ' + e.nm + '.', 'magic'); }
+      break;
+    case 'split': log(cap1(e.nm) + ' splits: ' + e.n + ' lesser copies follow.', 'magic'); break;
+    case 'flee': log(cap1(e.nm) + ' slips away before it can be slain.', 'hit'); break;
+    case 'shieldBreak':
+      if (live && sc.mob) { const p = monPos(sc.mob); sc.fx.float(p.cx, p.cy - p.size * 0.5, 'Shield broken', '#9fd8ff', sc.w < 520 ? 13 : 16); sfx('crit', 0.5); }
+      break;
+    case 'potion': log((e.auto ? 'Auto-drank ' : 'Drank ') + e.name + '.', 'good'); if (live && !e.auto) sfx('potion', 0.3); break;
+    case 'buffEnd': {
+      const st = state.potions[e.id] || 0, out = state.autoDrink[e.id] && st === 0;
+      log(e.name + ' wears off' + (out ? ': none left to drink.' : '.'), out ? 'hit' : '');
+      if (out) toast(e.name + ' ran out', 'Brew more in the Workshop (Trades panel).', 'small');
+      break;
+    }
+    case 'craft': log('Crafted ' + (e.n > 1 ? e.n + ' \u00d7 ' : '') + e.name + '.', 'loot'); break;
     case 'kill':
       if (live) { sceneKill(e); sfx(e.boss ? 'vault' : 'monsterDie', 0.35); if (!e.boss) sfx('gold', 0.9); } else killMob(false);
-      if (!e.boss && performance.now() - lastKillLog > 1800) { lastKillLog = performance.now(); log('Slew ' + e.nm + '  +' + F(e.gold) + ' gold'); }
+      if (e.elite) log('Slew the elite ' + e.nm + '  +' + F(e.gold) + ' gold', 'loot');
+      else if (!e.boss && !e.copy && performance.now() - lastKillLog > 1800) { lastKillLog = performance.now(); log('Slew ' + e.nm + '  +' + F(e.gold) + ' gold'); }
       break;
     case 'bossStart':
       log('A boss bars the way: ' + e.nm + '. ' + Math.round(e.time) + ' seconds to bring it down.', 'hit');
@@ -897,6 +937,8 @@ function onEvent(e, live) {
       if (e.gold > 0) bits.push('+' + F(e.gold) + ' gold');
       if (e.kills > 0) bits.push(F(e.kills) + ' kills');
       if (e.depthGained > 0) bits.push('depth ' + e.depthTo);
+      const mg = e.mats ? Object.keys(e.mats).reduce((a, k) => a + e.mats[k], 0) : 0;
+      if (mg >= 1) bits.push('+' + F(Math.floor(mg)) + ' materials');
       toast('Caught up ' + FT(e.seconds || e.requested || 0), bits.join(' \u00b7 ') || null, 'small');
       resetScene(); dirtyGear = true;
       break;
@@ -946,7 +988,7 @@ function drawEmblem() { emblemGen = portraitGen; portrait($('heroEmblem'), 38, 3
 icon($('btnUp'), 'up'); icon($('btnDown'), 'down'); icon($('btnSettings'), 'gear');
 (function () { const c = hidpi($('icoGold'), 18, 18); D.drawObject(c, 'gold', 9, 9, 18); })();
 const R = {}; ['cGold', 'cShards', 'cRunes', 'chipRunes', 'cDps', 'cGps', 'dDepth', 'dBiome', 'dDesc', 'dKills', 'dKillsK', 'dKillBar', 'dBoss', 'btnAuto', 'btnUp', 'btnDown', 'btnDepth',
-  'mobplate', 'mpPic', 'mpName', 'mpLv', 'mpHpBar', 'mpHp', 'mpTimer', 'mpTimerBar', 'mpTimerTxt', 'mpAbil', 'hint', 'hLv', 'hHpBar', 'hHp', 'hXpBar', 'hXp', 'btnStrike', 'btnMute', 'btnSettings', 'tabs', 'panels']
+  'mobplate', 'mpPic', 'mpTag', 'mpName', 'mpLv', 'mpHpBar', 'mpShBar', 'mpHp', 'mpTimer', 'mpTimerBar', 'mpTimerTxt', 'mpAbil', 'hint', 'dHaz', 'hBuffs', 'hLv', 'hHpBar', 'hHp', 'hXpBar', 'hXp', 'btnStrike', 'btnMute', 'btnSettings', 'tabs', 'panels']
   .forEach((id) => { R[id] = $(id); });
 
 function setMuted(m) { ui.muted = !!m; applyAudio(); updMute(); if (!ui.muted) sfx('hit'); }
@@ -990,25 +1032,70 @@ let heroView = null, abilKey = null;
 function fastHud() {
   const mv = V.monster(state), m = sc.mob;
   // keep the scene's monster in step with the simulation (covers travel, catch-up and outside ticks)
-  if (mv.alive) { if (!m || m.depth !== mv.depth || m.boss !== mv.isBoss || m.maxHp !== mv.maxHp || m.nm !== mv.nm) { setMob(makeMob(mv, true), true); } }
+  if (mv.alive) { if (!m || m.depth !== mv.depth || m.boss !== mv.isBoss || m.maxHp !== mv.maxHp || m.nm !== mv.nm || m.name !== mv.name) { setMob(makeMob(mv, true), true); } }
   else if (m) killMob(false);
   const bk = V.biome(mv.depth).key; if (ROSTERS[bk] && sc.biome !== bk) { sc.biome = bk; if (s3) s3.setBiome(bk); }
-  if (s3) s3.setEnraged(mv.alive && mv.isBoss && mv.bossTimeLeft < mv.bossTime * 0.25);
+  if (s3) s3.setEnraged(mv.alive && ((mv.isBoss && mv.bossTimeLeft < mv.bossTime * 0.25) || mv.enraged));
   if (mv.isBoss && sc.mob) { // the boss's picture on its plate
     const pk = sc.mob.key + '|' + portraitGen, e = sc.mob.entry;
     if (R.mpPic.__k !== pk) { R.mpPic.__k = pk; portrait(R.mpPic, 46, 46, e, { front: true, draw2d: (c) => D.drawMonster(c, e, 23, 23, 44) }); }
   }
   T(R.mpName, mv.name); T(R.mpLv, 'Lv ' + mv.lvl + (mv.undead ? ' \u00b7 undead' : ''));
-  C(R.mobplate, 'boss', mv.isBoss); C(R.mobplate, 'dim', !mv.alive);
-  W(R.mpHpBar, mv.alive ? mv.hp / mv.maxHp : 0); T(R.mpHp, mv.alive ? F(Math.ceil(mv.hp)) + ' / ' + F(mv.maxHp) : '\u2026');
+  C(R.mobplate, 'boss', mv.isBoss); C(R.mobplate, 'elite', mv.isElite); C(R.mobplate, 'copy', mv.isCopy); C(R.mobplate, 'dim', !mv.alive);
+  T(R.mpTag, mv.isBoss ? 'Boss' : 'Elite');
+  // the shield is a second segment after the health: the bar spans health and shield together while a shield stands
+  const sh = mv.alive ? mv.shield || 0 : 0, span = Math.max(mv.maxHp, (mv.alive ? mv.hp : 0) + sh);
+  W(R.mpHpBar, mv.alive ? mv.hp / span : 0);
+  if (sh > 0) { R.mpShBar.style.left = (mv.hp / span * 100).toFixed(1) + '%'; } W(R.mpShBar, sh / span); SHOW(R.mpShBar, sh > 0);
+  T(R.mpHp, mv.alive ? F(Math.ceil(mv.hp)) + ' / ' + F(mv.maxHp) + (sh > 0 ? ' + ' + F(Math.ceil(sh)) + ' shield' : '') : '\u2026');
   if (mv.isBoss) { W(R.mpTimerBar, mv.bossTimeLeft / mv.bossTime); T(R.mpTimerTxt, mv.bossTimeLeft.toFixed(1) + 's'); C(R.mpTimer, 'low', mv.bossTimeLeft < mv.bossTime * 0.25); }
-  const key = mv.abilities.map(a => a.id).join(',');
+  else if (mv.fleeTime > 0) { W(R.mpTimerBar, mv.fleeIn / mv.fleeTime); T(R.mpTimerTxt, 'slips away in ' + Math.ceil(mv.fleeIn) + 's'); C(R.mpTimer, 'low', mv.fleeIn < mv.fleeTime * 0.25); }
+  C(R.mpTimer, 'flee', !mv.isBoss && mv.fleeTime > 0);
+  const key = (mv.elite || []).map(a => 'e' + a.id).concat(mv.abilities.map(a => a.id)).join(',') + (mv.enraged ? '!' : '');
   if (key !== abilKey) {
     abilKey = key; if (tipFor && R.mpAbil.contains(tipFor)) hideTip();
     R.mpAbil.textContent = '';
+    (mv.elite || []).forEach((a) => {
+      const on = a.id === 'enraged' && mv.enraged;
+      const b = h('button.abil.elite' + (on ? '.on' : ''), { type: 'button', 'aria-label': 'Elite: ' + a.name + ': ' + a.desc, text: a.name + (on ? '!' : '') });
+      setTip(b, () => [h('div.tt-name', { text: 'Elite: ' + a.name }), h('div', { text: a.desc }), h('div.muted', { text: 'Elites have three times the health and pay four times the gold and experience. Not slain in ' + K.DEFS.balance.eliteFlee + ' s, they slip away.' })]);
+      R.mpAbil.appendChild(b);
+    });
     mv.abilities.forEach((a) => { const b = h('button.abil', { type: 'button', 'aria-label': a.name + ': ' + a.desc, text: a.name }); setTip(b, () => [h('div.tt-name', { text: a.name }), h('div', { text: a.desc })]); R.mpAbil.appendChild(b); });
   }
   if (heroView) { const hp = state.hero.dead ? 0 : state.hero.hp; W(R.hHpBar, hp / heroView.maxHp); T(R.hHp, state.hero.dead ? 'Fallen' : F(Math.ceil(hp)) + ' / ' + F(heroView.maxHp)); C(R.hHpBar.parentNode, 'dead', state.hero.dead); }
+}
+let hazNow = null;
+function hazardTip(hz) {
+  return [h('div.tt-name', { text: 'Hazard: ' + hz.name }),
+    h('div', { text: hz.effectText }),
+    hz.res ? h('div.tt-sub', { text: hz.resName + ' resistance ' + pct(hz.resistance) + (hz.resistance > 0 && hz.resistance < 1 ? ' (with none: ' + hz.fullText.replace(/\.$/, '').toLowerCase() + ')' : '') }) : null,
+    h('div.tt-stats', { text: hz.counter }),
+    hz.cycle ? h('div.tt-sub', { text: 'Cycle ' + roman(hz.cycle + 1) + ': stronger than on the first descent.' }) : null].filter(Boolean);
+}
+R.dHazN = h('span.hz-n'); R.dHazR = h('span.hz-r'); R.dHazE = h('span.hz-e'); R.dHaz.append(h('span.hz-k', { text: 'Hazard' }), R.dHazN, R.dHazR, R.dHazE);
+setTip(R.dHaz, () => hazNow ? hazardTip(hazNow) : null); // (a tap shows it too: the page's own tooltip handling)
+const POTION_COL = { might: '#e0525f', vigour: '#74bf7e', fortune: '#ffd24a', insight: '#7fb4ff', antivenom: '#8fd36a', warming: '#ff9a4a', cooling: '#7fe0e8', blessed: '#f3ecd0' };
+const buffChips = {};
+function updBuffs() {
+  const list = V.buffs(state), seen = {};
+  for (const b of list) {
+    seen[b.id] = 1;
+    let c = buffChips[b.id];
+    if (!c) {
+      c = buffChips[b.id] = { el: h('button.buff', { type: 'button' }), n: h('span.bf-n', { text: b.short }), t: h('span.bf-t'), view: b };
+      c.el.append(h('i.bf-dot', { style: 'background:' + POTION_COL[b.id] }), c.n, c.t);
+      setTip(c.el, () => { const v = c.view; return [h('div.tt-name', { text: v.name }), h('div.tt-stats', { text: v.effectText }), h('div', { text: FT(Math.ceil(v.timeLeft)) + ' left \u00b7 ' + v.stock + ' in stock' + (v.autoDrink ? ' \u00b7 auto-drink on' : '') })]; });
+      c.el.addEventListener('click', () => { ui.tradeView = 'workshop'; showTab('trades'); });
+    }
+    c.view = b;
+    T(c.t, b.timeLeft >= 60 ? Math.floor(b.timeLeft / 60) + 'm' : Math.ceil(b.timeLeft) + 's');
+    C(c.el, 'low', b.timeLeft < 60 && !(b.autoDrink && b.stock > 0));
+    AT(c.el, 'aria-label', b.name + ', ' + Math.ceil(b.timeLeft) + ' seconds left');
+    if (c.el.parentNode !== R.hBuffs) R.hBuffs.appendChild(c.el);
+  }
+  for (const id in buffChips) if (!seen[id] && buffChips[id].el.parentNode) buffChips[id].el.remove();
+  SHOW(R.hBuffs, list.length > 0);
 }
 function updHeader() {
   const hv = heroView, rates = V.rates(state);
@@ -1018,6 +1105,14 @@ function updHeader() {
   T(R.hLv, hv.level); W(R.hXpBar, hv.xp / hv.xpNext); T(R.hXp, F(Math.floor(hv.xp)) + ' / ' + F(hv.xpNext) + ' xp');
   const p = V.progress(state);
   T(R.dDepth, p.depth); T(R.dBiome, p.biome.name + (p.biome.cycle ? ' ' + roman(p.biome.cycle + 1) : '')); T(R.dDesc, p.biome.desc);
+  const hz = p.hazard; hazNow = hz; SHOW(R.dHaz, !!hz);
+  if (hz) {
+    T(R.dHazN, hz.name); T(R.dHazR, hz.res ? pct(hz.resistance) + ' res.' : 'no counter'); T(R.dHazE, hz.effectText);
+    C(R.dHaz, 'warded', hz.res && hz.resistance >= 1); C(R.dHaz, 'open', !hz.res);
+    AT(R.dHaz, 'aria-label', 'Hazard: ' + hz.name + '. ' + hz.effectText);
+    if (tipFor === R.dHaz) showTip(R.dHaz);
+  }
+  updBuffs();
   const bossNow = p.isBossDepth && p.bossPending;
   T(R.dKillsK, bossNow ? 'Boss' : 'Kills'); T(R.dKills, bossNow ? (p.kills >= p.quota ? 'slain' : 'alive') : Math.min(p.kills, p.quota) + ' / ' + p.quota);
   W(R.dKillBar, bossNow ? (p.kills >= p.quota ? 1 : 0) : p.kills / p.quota); C(R.dKillBar.parentNode, 'boss', bossNow);
@@ -1110,10 +1205,11 @@ const act = (ok, good) => { if (ok) sfx(good || 'potion', 0.08); else sfx('error
   add(P.el, h('h3.sub-h', { text: 'Hero' }));
   const kv = h('div.kv'); const st = {};
   [['dmg', 'Damage'], ['spd', 'Attacks / s'], ['crit', 'Critical chance'], ['critm', 'Critical damage'], ['strike', 'Strike damage'], ['regen', 'Regeneration / s'],
-    ['armor', 'Armour'], ['gold', 'Gold find'], ['xp', 'Experience'], ['drop', 'Item find'], ['kill', 'Time per kill'], ['boss', 'Next boss']].forEach((s) => {
+    ['armor', 'Armour'], ['gold', 'Gold find'], ['xp', 'Experience'], ['drop', 'Item find'], ['kill', 'Time per kill'], ['boss', 'Next boss'], ['res', 'Resistances']].forEach((s) => {
     st[s[0]] = h('span.v'); kv.appendChild(h('div.row', h('span.k', { text: s[1] }), st[s[0]]));
   });
   P.el.appendChild(kv);
+  st.res.parentNode.classList.add('wide'); // four resistances need the whole row
   P.update = () => {
     const tr = V.training(state), hv = heroView, rates = V.rates(state);
     seg.__upd();
@@ -1136,6 +1232,7 @@ const act = (ok, good) => { if (ok) sfx(good || 'potion', 0.08); else sfx('error
     T(st.kill, isFinite(rates.killTime) ? (rates.killTime < 10 ? rates.killTime.toFixed(1) + 's' : FT(rates.killTime)) : 'never');
     T(st.boss, !rates.bossWinnable ? 'too strong yet' : !rates.bossSafe ? 'deadly' : 'beatable in ' + rates.bossKillTime.toFixed(1) + 's');
     C(st.boss, 'neg', !rates.bossWinnable || !rates.bossSafe); C(st.boss, 'pos', rates.bossWinnable && rates.bossSafe);
+    T(st.res, K.DEFS.resTypes.map(r => r.name + ' ' + pct(hv.resist[r.id] || 0)).join(' \u00b7 '));
   };
 })();
 
@@ -1194,8 +1291,19 @@ function itemTip(it) {
   out.push(h('div.tt-stats', it.stats.map(s => it.up && s.baseText !== s.text
     ? h('div', s.text + ' ', h('span.muted', { text: '(base ' + s.baseText.replace(' ' + s.label, '') + ')' }))
     : h('div', { text: s.text }))));
+  if (it.sockets > 0) out.push(socketList(it));
   if (it.compare) { out.push(h('hr')); out.push(cmpNode(it.compare)); }
   return out;
+}
+function gemDot(col, empty) { return h('i.sock' + (empty ? '.empty' : ''), { style: empty ? '' : '--gc:' + col }); }
+function socketList(it) {
+  const box = h('div.socks');
+  for (let i = 0; i < it.sockets; i++) {
+    const g = it.gems[i];
+    box.appendChild(h('div.sock-row', gemDot(g && g.color, !g), g ? h('span', { text: g.name + ': ' + g.text, style: 'color:' + g.color }) : h('span.muted', { text: 'Empty socket' })));
+  }
+  if (it.punched) box.appendChild(h('div.muted', { style: 'font-size:10.5px', text: 'Socket punched' }));
+  return box;
 }
 function cmpNode(c) {
   const box = h('div.d-cmp'); const bits = [['DPS', c.dDps, 1], ['Health', c.dHp, 1], ['Gold', c.dGold, 1], ['XP', c.dXp, 1], ['Armour', c.dArmor, 0]];
@@ -1220,7 +1328,9 @@ function cmpNode(c) {
   });
   const detail = h('div.detail', { 'aria-live': 'polite' });
   add(P.el, h('div.sec-h', h('h2.display', { text: 'Equipment' }), h('button.btn.small', { type: 'button', text: 'Equip best', title: 'Equip every upgrade in the pack', onclick: () => act(A.equipBest(state), 'loot') })));
-  add(P.el, h('div.gear-top', doll, detail));
+  // sockets and reagents for the selected item: a strip under the doll and its detail (the detail box has no room for them)
+  const work = h('div.gear-work', { hidden: true });
+  add(P.el, h('div.gear-top', doll, detail), work);
   const autoEq = h('button.btn.small.toggle', { type: 'button', title: 'Put on upgrades as they drop', onclick: () => { A.toggleAuto(state, 'equip'); P.update(); } }, h('i.led'), 'Auto-equip');
   const autoSal = h('select.sel', { 'aria-label': 'Auto-salvage drops', title: 'Break down lesser drops the moment they fall' },
     h('option', { value: '0', text: 'Keep all drops' }), [1, 2, 3, 4].map(q => h('option', { value: String(q), text: 'Auto-salvage ' + (q > 1 ? '\u2264 ' : '') + QN[q - 1].name })));
@@ -1243,14 +1353,23 @@ function cmpNode(c) {
   add(P.el, invH, inv, h('p.sec-sub', { style: 'margin-top:8px', text: 'Two or more Set pieces: +6% damage and health for each. Salvage yields gold and shards; shards reforge equipped gear.' }));
   let detKey = null;
   function renderDetail(it, slotDef) {
-    const key = it ? [it.id, it.up, it.equipped, it.reforgeCost, state.shards >= (it.reforgeCost || 0), it.compare ? [it.compare.dDps, it.compare.dHp, it.compare.dArmor].join('/') : ''].join('|') : 'none:' + (slotDef ? slotDef.id : '');
+    const key = it ? [it.id, it.up, it.equipped, it.reforgeCost, state.shards >= (it.reforgeCost || 0), it.compare ? [it.compare.dDps, it.compare.dHp, it.compare.dArmor].join('/') : '',
+      it.sockets, it.gems.map(g => g.id).join(','), it.affixes.map(a => a.k).join(','), JSON.stringify(state.gems), state.reagents.chisel, state.reagents.punch, Math.min(state.shards, 99)].join('|') : 'none:' + (slotDef ? slotDef.id : '');
     if (key === detKey) return; detKey = key;
     const hadFocus = detail.contains(document.activeElement) ? document.activeElement.getAttribute('data-act') : null;
-    detail.textContent = '';
+    detail.textContent = ''; work.textContent = ''; SHOW(work, false);
     if (!it) { add(detail, h('div.d-empty', { text: slotDef ? 'Nothing worn on the ' + slotDef.name.toLowerCase() + ' slot yet.' : 'Select a slot or a pack item to inspect it.' })); return; }
     add(detail, h('div.d-name', { text: it.name + (it.up ? ' +' + it.up : ''), style: 'color:' + D.qualityColor(it.q) }),
       h('div.d-sub', { text: it.quality + ' ' + it.slot + ' \u00b7 item level ' + it.il + (it.equipped ? ' \u00b7 worn' : '') + ' \u00b7 reforged ' + it.up + '/' + it.maxUp }),
       h('div.d-stats', it.stats.map(s => h('div', { text: s.text }))));
+    if (it.sockets > 0 || it.canPunch) { add(work, h('div.gw-h', { text: 'Sockets \u00b7 ' + it.name }), socketDetail(it)); SHOW(work, true); }
+    if (it.affixes.length && state.reagents.chisel > 0) {
+      const ch = h('div.d-chisel', h('span.muted', { text: 'Chisel an affix (' + state.reagents.chisel + ' held):' }));
+      it.affixes.forEach((a) => add(ch, h('button.btn.small', { type: 'button', 'data-act': 'chisel' + a.index, text: a.label, title: 'Reroll this affix into a new random one (uses a Chisel)',
+        onclick: () => act(A.chisel(state, it.id, a.index), 'spell') })));
+      add(work, ch); SHOW(work, true);
+    }
+    if (it.sockets > 0) add(detail, socketList(it));
     if (it.compare) add(detail, cmpNode(it.compare));
     if (!it.equipped) add(detail, h('div.d-sal', { text: 'Salvage: +' + F(it.salvage.gold) + ' gold, +' + F(it.salvage.shards) + (it.salvage.shards === 1 ? ' shard' : ' shards') }));
     const btns = h('div.d-btns');
@@ -1264,7 +1383,28 @@ function cmpNode(c) {
         h('button.btn.small', { type: 'button', 'data-act': 'salvage', text: 'Salvage', title: 'Break it down for gold and shards', onclick: () => { if (act(A.salvage(state, it.id), 'gold')) { sel = null; dirtyGear = true; P.update(); } } }));
     }
     add(detail, btns);
-    if (hadFocus) { const again = detail.querySelector('[data-act="' + hadFocus + '"]'); if (again) again.focus({ preventScroll: true }); }
+    if (hadFocus) { const again = detail.querySelector('[data-act="' + hadFocus + '"]') || work.querySelector('[data-act="' + hadFocus + '"]'); if (again) again.focus({ preventScroll: true }); }
+  }
+  function socketDetail(it) {
+    const box = h('div.d-socks');
+    for (let i = 0; i < it.sockets; i++) {
+      const g = it.gems[i];
+      if (g) add(box, h('div.sock-row', gemDot(g.color), h('span', { text: g.name + ': ' + g.text, style: 'color:' + g.color }),
+        h('button.btn.small.sk-x' + (state.shards >= g.unsocketCost ? '' : '.is-off'), { type: 'button', 'data-act': 'unsock' + i, text: 'Remove \u00b7 ' + g.unsocketCost + ' shards', title: 'Take the gem out, back to the Workshop',
+          onclick: () => act(A.unsocket(state, it.id, i), 'loot') })));
+      else {
+        const have = [];
+        K.DEFS.gems.forEach((gd) => { for (let t = 3; t >= 1; t--) if ((state.gems[gd.id] || [])[t - 1] > 0) have.push({ id: gd.id + t, gd, t, n: state.gems[gd.id][t - 1] }); });
+        const row = h('div.sock-row.wrap', gemDot(null, true), h('span.muted', { text: have.length ? 'Empty socket:' : 'Empty socket. Cut gems in the Workshop.' }));
+        have.forEach((x) => add(row, h('button.btn.small.gem-b', { type: 'button', 'data-act': 'sock' + x.id, title: K.DEFS.gemTiers[x.t - 1] + ' ' + x.gd.name + ' (' + x.n + ' held): +' + Math.round(x.gd.vals[x.t - 1] * 100) + '% ' + x.gd.label,
+          onclick: () => act(A.socket(state, it.id, x.id), 'loot') }, gemDot(x.gd.color), K.DEFS.gemTiers[x.t - 1] + ' ' + x.gd.name + ' \u00d7' + x.n)));
+        add(box, row);
+        break; // one empty socket offered at a time
+      }
+    }
+    if (it.canPunch) add(box, h('div.sock-row', h('button.btn.small' + (state.reagents.punch > 0 ? '' : '.is-off'), { type: 'button', 'data-act': 'punch', text: 'Punch a socket (' + state.reagents.punch + ' held)',
+      title: state.reagents.punch > 0 ? 'Use a Socket Punch: +1 socket on this item' : 'Make a Socket Punch in the Workshop', onclick: () => act(A.punch(state, it.id), 'spell') })));
+    return box;
   }
   let dollGen = 0;
   P.update = () => {
@@ -1310,25 +1450,127 @@ function cmpNode(c) {
 (function buildTrades() {
   const P = panels.trades, rows = {};
   const ICON = { mining: 'ore', fishing: 'weapon-trident', woodcutting: 'weapon-axe', foraging: 'potion-food' };
-  add(P.el, h('div.sec-h', h('h2.display', { text: 'Trades' })), h('p.sec-sub', { text: 'The party works one trade between fights. Levels are permanent: they survive Ascension.' }));
+  // a switch between the trades themselves and the Workshop that turns their materials into potions, gems and reagents
+  const view = h('div.seg.tw-seg', { role: 'group', 'aria-label': 'Trades or Workshop' });
+  [['trades', 'Trades'], ['workshop', 'Workshop']].forEach((m) => {
+    const b = h('button', { type: 'button', text: m[1] }); b.__v = m[0];
+    b.addEventListener('click', () => { ui.tradeView = m[0]; hideTip(); P.update(); });
+    view.appendChild(b);
+  });
+  const tradeBox = h('div'), wsBox = h('div');
+  const seg = buyModeSeg();
+  add(P.el, h('div.sec-h', view, seg), tradeBox, wsBox);
+  add(tradeBox, h('p.sec-sub', { text: 'The party works one trade between fights. Levels are permanent: they survive Ascension. The active trade also gathers its material for the Workshop.' }));
   K.DEFS.trades.forEach((d) => {
     const c = h('canvas', { 'aria-hidden': 'true' });
-    const r = rows[d.id] = { lv: h('span.sklv'), st: h('span.t-state'), bar: h('i'), bonus: h('span.t-bonus'), xp: h('span'), c, drawn: false };
+    const r = rows[d.id] = { lv: h('span.sklv'), st: h('span.t-state'), bar: h('i'), bonus: h('span.t-bonus'), xp: h('span'), mat: h('span.t-mat'), c, drawn: false };
     r.b = h('button.skcard.trade', { type: 'button', 'aria-pressed': 'false', onclick: () => { act(A.setTrade(state, d.id), 'potion'); } }, c,
-      h('div.skbody', h('div', h('span.t-name', { text: d.name }), r.lv, r.st), h('div.skbar', r.bar), h('div.t-line', r.bonus, r.xp), h('div.t-desc', { text: d.desc })));
+      h('div.skbody', h('div', h('span.t-name', { text: d.name }), r.lv, r.st), h('div.skbar', r.bar), h('div.t-line', r.bonus, r.xp), h('div.t-line', r.mat), h('div.t-desc', { text: d.desc })));
     r.icon = ICON[d.id] || 'ore';
-    P.el.appendChild(r.b);
+    tradeBox.appendChild(r.b);
   });
+  const ws = buildWorkshop(wsBox);
   P.update = () => {
+    const isWs = ui.tradeView === 'workshop';
+    for (const b of view.children) AT(b, 'aria-pressed', b.__v === ui.tradeView);
+    SHOW(tradeBox, !isWs); SHOW(wsBox, isWs); seg.style.visibility = isWs ? '' : 'hidden';
+    if (isWs) { seg.__upd(); ws.update(); return; }
     V.trades(state).rows.forEach((t) => {
       const r = rows[t.id];
       if (!r.drawn) { r.drawn = true; const c = hidpi(r.c, 46, 46); D.drawObject(c, r.icon, 23, 23, 30); }
       T(r.lv, 'Lv ' + t.level); T(r.st, t.active ? 'Working' : 'Idle'); C(r.b, 'active', t.active); AT(r.b, 'aria-pressed', t.active);
       W(r.bar, t.progress); T(r.bonus, t.bonusText);
       T(r.xp, t.level >= 99 ? 'mastered' : F(Math.floor(t.xpIntoLevel)) + ' / ' + F(t.xpForLevel) + ' xp' + (t.active ? ' \u00b7 ' + F(t.xpPerSec) + '/s' : ''));
+      T(r.mat, (t.active ? '+' + t.matPerMin.toFixed(t.matPerMin < 10 ? 2 : 1) + ' ' + t.matName + ' / min' : 'Gathers ' + t.matName) + ' \u00b7 ' + matAmt(state.mats[t.mat]) + ' held');
+      C(r.mat, 'on', t.active);
     });
   };
 })();
+
+// the Workshop: materials -> potions, gems and reagents
+function buildWorkshop(box) {
+  const matCells = {}, rows = {}, gemRows = {};
+  const mats = h('div.ws-mats');
+  K.DEFS.materials.forEach((m) => {
+    const c = matCells[m.id] = { n: h('b'), r: h('small') };
+    c.el = h('div.ws-mat', h('span.ws-mk', { text: m.name }), c.n, c.r);
+    mats.appendChild(c.el);
+  });
+  const shardCell = { n: h('b'), r: h('small', { text: 'salvage' }) };
+  mats.appendChild(h('div.ws-mat', h('span.ws-mk', { text: 'Shards' }), shardCell.n, shardCell.r));
+  add(box, h('p.sec-sub', { text: 'The active trade gathers its material; elites and bosses drop them too. Everything here survives Ascension.' }), mats);
+  const costNode = (r) => h('span.ws-cost', r.cost.map((c, i) => h('span' + (c.ok ? '' : '.neg'), { text: (i ? ' \u00b7 ' : '') + c.n + ' ' + c.name })));
+  const costKey = (r) => r.cost.map(c => c.ok ? 1 : 0).join('');
+  function craftBtn(id, good) {
+    const b = { bn: h('span.b-n'), bc: h('span.b-c') };
+    b.el = h('button.buy.ws-buy', { type: 'button', onclick: () => act(A.craft(state, id, ui.buyMode), good || 'potion') }, b.bn, b.bc);
+    return b;
+  }
+  // potions
+  add(box, h('h3.sub-h', { text: 'Potions' }), h('p.sec-sub', { text: 'One of each kind works at a time, for ' + FT(K.DEFS.balance.potionTime) + ' of play; Foraging makes them stronger. Auto-drink keeps one going, also while you are away, as long as the stock lasts.' }));
+  K.DEFS.potions.forEach((d) => {
+    const r = rows[d.id] = { name: h('span.up-name', { text: d.name }), have: h('span.up-lv'), timer: h('span.ws-timer'), eff: h('div.up-eff'), cost: h('div.up-hint'), buy: craftBtn(d.id) };
+    r.drink = h('button.btn.small', { type: 'button', text: 'Drink', onclick: () => act(A.drink(state, d.id), 'potion') });
+    r.auto = h('button.btn.small.toggle', { type: 'button', title: 'Drink another whenever it runs out', onclick: () => { A.setAutoDrink(state, d.id); slowUpdate(); } }, h('i.led'), 'Auto-drink');
+    r.row = h('div.up-row.ws-row', h('i.ws-dot', { style: 'background:' + POTION_COL[d.id] }),
+      h('div.up-main', h('div.up-title', r.name, r.have, r.timer), r.eff, r.cost, h('div.ws-acts', r.drink, r.auto)), r.buy.el);
+    box.appendChild(r.row);
+  });
+  // gems
+  add(box, h('h3.sub-h', { text: 'Gems' }), h('p.sec-sub', { text: 'Cut from ore; three of a tier and some logs make one of the next. Socket them on the Gear panel: Magic and Rare items have one socket, Set and Unique two.' }));
+  K.DEFS.gems.forEach((gd) => {
+    const g = gemRows[gd.id] = { counts: h('div.up-hint'), btns: [] };
+    const acts = h('div.ws-gacts');
+    for (let t = 1; t <= 3; t++) {
+      const id = gd.id + t, b = craftBtn(id, 'loot'); b.el.classList.add('ws-gbuy');
+      b.id = id; g.btns.push(b); acts.appendChild(b.el);
+    }
+    g.row = h('div.up-row.ws-row.ws-gem', h('i.ws-dot.gemd', { style: 'background:' + gd.color }),
+      h('div.up-main', h('div.up-title', h('span.up-name', { text: gd.name, style: 'color:' + gd.color }), h('span.up-cls', { text: '+' + gd.vals.map(v => Math.round(v * 100)).join(' / ') + '% ' + gd.label })), g.counts, acts));
+    box.appendChild(g.row);
+  });
+  // reagents
+  add(box, h('h3.sub-h', { text: 'Reagents' }), h('p.sec-sub', { text: 'Used on the Gear panel: select an item to chisel one of its affixes or punch a socket.' }));
+  K.DEFS.reagents.forEach((d) => {
+    const r = rows[d.id] = { name: h('span.up-name', { text: d.name }), have: h('span.up-lv'), eff: h('div.up-eff', { text: d.desc }), cost: h('div.up-hint'), buy: craftBtn(d.id, 'spell') };
+    r.row = h('div.up-row.ws-row', h('i.ws-dot.tool'), h('div.up-main', h('div.up-title', r.name, r.have), r.eff, r.cost), r.buy.el);
+    box.appendChild(r.row);
+  });
+  const setCraft = (b, rec, label, cost) => {
+    const bk = V.bulk(state, 'craft', rec.id, ui.buyMode), n = Math.max(1, bk.count);
+    T(b.bn, label + (n > 1 || ui.buyMode !== 1 ? ' \u00d7' + n : '')); T(b.bc, cost || (rec.max > 0 ? F(rec.max) + ' possible' : 'need more'));
+    OFF(b.el, !bk.affordable);
+  };
+  return { update() {
+    const W0 = V.workshop(state), byId = {};
+    W0.recipes.forEach((r) => { byId[r.id] = r; });
+    W0.mats.forEach((m) => { const c = matCells[m.id]; T(c.n, matAmt(m.count)); T(c.r, m.perMin > 0 ? '+' + m.perMin.toFixed(2) + ' / min' : '\u2014'); C(c.el, 'on', m.perMin > 0); });
+    T(shardCell.n, F(state.shards));
+    W0.potions.forEach((p) => {
+      const r = rows[p.id], rec = byId[p.id];
+      T(r.have, p.stock + ' in stock'); T(r.timer, p.active ? FT(Math.ceil(p.timeLeft)) + ' left' : ''); C(r.row, 'best', p.active);
+      T(r.eff, p.effectText + ' for ' + FT(p.duration));
+      if (r.cost.__k !== costKey(rec)) { r.cost.__k = costKey(rec); r.cost.textContent = ''; r.cost.appendChild(costNode(rec)); }
+      setCraft(r.buy, rec, 'Brew');
+      OFF(r.drink, p.active || p.stock < 1); AT(r.auto, 'aria-pressed', p.autoDrink);
+    });
+    W0.gems.forEach((gv) => {
+      const g = gemRows[gv.id];
+      T(g.counts, 'Held: ' + gv.tiers.map(t => t.name.split(' ')[0] + ' ' + t.count).join(' \u00b7 '));
+      g.btns.forEach((b, i) => {
+        const rec = byId[b.id];
+        setCraft(b, rec, K.DEFS.gemTiers[i], rec.cost.map(c => c.n + ' ' + (c.k.length > 4 && /\d$/.test(c.k) ? K.DEFS.gemTiers[Number(c.k.slice(-1)) - 1].toLowerCase() : c.name)).join(' + '));
+        AT(b.el, 'title', rec.name + '. ' + rec.desc + ' Cost: ' + rec.cost.map(c => c.n + ' ' + c.name).join(', ') + '.');
+      });
+    });
+    W0.reagents.forEach((rv) => {
+      const r = rows[rv.id], rec = byId[rv.id];
+      T(r.have, rv.count + ' held');
+      if (r.cost.__k !== costKey(rec)) { r.cost.__k = costKey(rec); r.cost.textContent = ''; r.cost.appendChild(costNode(rec)); }
+      setCraft(r.buy, rec, 'Make');
+    });
+  } };
+}
 
 // ------------------------------------------------------------- Ascend panel
 function ascendConfirm() {
@@ -1338,7 +1580,7 @@ function ascendConfirm() {
     (b) => {
       add(b, h('h3.sub-h', { text: 'You gain' }), h('ul.plain', h('li', { text: F(p.runesNow) + ' rune' + (p.runesNow === 1 ? '' : 's') + ' to spend on permanent rune tracks' })),
         h('h3.sub-h', { text: 'You lose' }), h('ul.plain', h('li', { text: 'Gold, shards, depth progress and hero level' }), h('li', { text: 'Training, the hired party, all gear and the pack' })),
-        h('h3.sub-h', { text: 'You keep' }), h('ul.plain', h('li', { text: 'Trades, runes and rune tracks, achievements, records and settings' })));
+        h('h3.sub-h', { text: 'You keep' }), h('ul.plain', h('li', { text: 'Trades, runes and rune tracks, achievements, records and settings' }), h('li', { text: 'The Workshop: materials, potions, gems (socketed ones come back) and reagents' })));
     });
 }
 (function buildAscend() {

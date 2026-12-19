@@ -25,7 +25,10 @@
                                      backdrop (ui.js need not paint it, and draws its floor marks above the canvas instead)
      .scenery                        the scenery manager (DCScenery3D), or null without scenery3d.js
      .setParty([{id, cls}])          hired companions, in order (new ones walk in)
-     .setMonster(spec, fresh)        spec = {key, entry, boss} | null; fresh: it rises (spawn)
+     .setMonster(spec, fresh)        spec = {key, entry, boss, scale, ring} | null; fresh: it rises (spawn). scale: an
+                                     extra size for a plain monster (an elite 1.12, a split copy 0.8); ring: '#rrggbb', a
+                                     ring of that colour on the floor round its feet (the elite's mark; ui.js paints it on
+                                     the backdrop while the place is not up, and it is drawn here, on the floor, once it is)
      .killMonster(delay, {boss})     the current monster falls `delay` s from now, then fades
      .attack(who, kind) -> s         who = 'hero' | party id | 'mon'; kind = 'hit'|'spell'|'breath'
                                      for the monster. Plays the blow if the figure is free
@@ -101,7 +104,7 @@ function create(o) {
   let ground = null; // the shadow catcher (High only; hidden while the scenery's own floor catches the shadows)
   // the region's place: its pooled lights and fog go in now, before any figure's shaders are built for this scene
   const SC = window.DCScenery3D ? window.DCScenery3D.create({ scene, quality: qName }) : null;
-  let opaque = false, glow = null; // glow: the boss's smouldering floor (drawn in 3D while opaque)
+  let opaque = false, glow = null, ering = null; // glow: the boss's smouldering floor, ering: the elite's ring (drawn in 3D while opaque)
   const scView = { camera: cam, D0: 0, e: 0, cx: 0 }; // (the camera fit the scenery reads each frame: one object, reused)
   // the floor's rings (level up, ascend) while the place is opaque: one mesh of up to RING_N bands in vertex colours, always in the
   // scene (drawn empty until wanted, so its shader is built with the first frame, not at the first level up)
@@ -192,7 +195,7 @@ function create(o) {
     try { f.h.dispose(); } catch (e) { /* ignore */ }
   }
   // a floor boss: DC3D's own 1.2x, and a little more here, so even a low beast of a boss towers over a plain one
-  function bossOpts(spec) { return spec.boss ? { boss: true, scale: 1.25 } : { boss: false }; }
+  function bossOpts(spec) { return spec.boss ? { boss: true, scale: 1.25 } : spec.scale ? { boss: false, scale: spec.scale } : { boss: false }; }
   function visibleNow(f) { return f && f.h.height > 0 && f.h.state !== 'gone'; }
 
   function ensureHero() { if (!hero) hero = mkFig('hero', 'hero', heroClass); }
@@ -237,7 +240,7 @@ function create(o) {
   function monDims() {
     if (!mon) return { H: 0.8, r: 0.35 };
     const h = mon.h; if (h.height > 0) return { H: h.height * (h.object3D.scale.y || 1), r: Math.max(0.15, h.radius * 0.92 * (h.object3D.scale.x || 1)) };
-    const sz = ((mon.what && mon.what.sizeK) || 1) * (mon.spec && mon.spec.boss ? 1.25 : 1); return { H: 0.74 * sz, r: 0.3 * sz }; // (not built yet: the boss's extra scale counts too)
+    const sz = ((mon.what && mon.what.sizeK) || 1) * (mon.spec && mon.spec.boss ? 1.25 : (mon.spec && mon.spec.scale) || 1); return { H: 0.74 * sz, r: 0.3 * sz }; // (not built yet: the boss's extra scale counts too)
   }
   function fit() {
     if (!(lay.w > 10 && lay.h > 10)) return;
@@ -426,7 +429,7 @@ function create(o) {
         scene.background = op ? SC.background : null;
         if (ground) ground.visible = !op;
         const far = op ? Math.max(80, c.D0 + 70) : 80; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); P[9] = -(1 - 2 * c.yH / lay.h); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
-        bossGlow(op, mx);
+        bossGlow(op, mx); eliteRing(op, mx);
       }
       if (Q.shadows) { const sc = sun.shadow.camera, Rr = Math.max(opaque ? 7 : 3, (mx + 2.6) / 2 + 1); sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 20; sc.updateProjectionMatrix(); if (ground) ground.position.x = mid; }
       if (L.torch) L.torch.position.set(-1.8, 1.6, 1.4);
@@ -475,6 +478,7 @@ function create(o) {
       if (ground) { ground.geometry.dispose(); ground.material.dispose(); ground = null; }
       if (sun.shadow && sun.shadow.map) sun.shadow.map.dispose(); scene.remove(sun);
       if (glow) { scene.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; }
+      if (ering) { scene.remove(ering); ering.geometry.dispose(); ering.material.map.dispose(); ering.material.dispose(); ering = null; }
       scene.remove(rings); ringGeo.dispose(); rings.material.dispose();
       if (SC) SC.dispose();
       L.dispose(); dropRenderer();
@@ -494,6 +498,24 @@ function create(o) {
     glow.visible = !!want; if (!want) return;
     const r = Math.max(0.8, monDims().H) * 1.5; glow.scale.set(r, 1, r); glow.position.set(mx, 0.012, 0);
     glow.material.opacity = 0.34 + Math.sin(Tm * 3) * 0.08;
+  }
+  // an elite stands in a coloured ring (spec.ring), on the floor once the place is up
+  function eliteRing(op, mx) {
+    const col = op && mon && mon.spec && !mon.spec.boss && !mon.dying ? mon.spec.ring : null;
+    if (col && !ering) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+      const g = x.createRadialGradient(64, 64, 30, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(255,255,255,0.25)'); g.addColorStop(0.78, 'rgba(255,255,255,1)'); g.addColorStop(0.86, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      const geo = new T3.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+      ering = new T3.Mesh(geo, new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(c), color: 0xffffff, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, fog: false }));
+      ering.renderOrder = 1; ering.name = 'idle:eliteRing'; scene.add(ering);
+    }
+    if (!ering) return;
+    ering.visible = !!col; if (!col) return;
+    if (ering.userData.col !== col) { ering.userData.col = col; ering.material.color.set(col); }
+    const r = Math.max(0.7, monDims().r * 2.2 + 0.35); ering.scale.set(r, 1, r); ering.position.set(mx, 0.014, 0);
+    ering.material.opacity = 0.75 + Math.sin(Tm * 2.2) * 0.15;
   }
   function anchorOf(f) {
     const c = camFor(k), p = f.h.object3D.position, x = f.dying && f.corpseX !== undefined ? f.corpseX : p.x;
