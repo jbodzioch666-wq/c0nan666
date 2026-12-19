@@ -1307,7 +1307,8 @@ test('skills: guard - only hired front-liners, x(1 - guard) on every swing, capp
   assert.ok(Math.abs(V.hero(s).guard - 0.35) < 1e-12); assert.ok(Math.abs(V.hero(s).guardCap - 0.35) < 1e-12);
   s.tal.fighter[3] = 2; DCCore.tick(s, 0.01);
   assert.strictEqual(V.hero(s).guard, 0.25, 'Second Wind instead: back to 25%');
-  // the damage itself: same seed, guard on vs off -> the first swing is x0.9 (fighter alone in front)
+  // the damage itself: same seed, guard on vs off -> the first swing is x0.9 (fighter alone in front), and his front
+  // perk Hold the Line (stage A2) makes Vanguard -20% instead of -15%: x0.80 / 0.85
   const hurt = (skills) => withBal('skills', skills, () => {
     const t = DCCore.create(ROSTERS, { seed: 3 }); t.maxDepth = 20; A.setDepth(t, 20); t.party.fighter = 1; DCCore.drainEvents(t);
     for (let i = 0; i < 400; i++) { DCCore.tick(t, 0.1); const ev = DCCore.drainEvents(t).find(e => e.t === 'heroHurt'); if (ev) return ev; }
@@ -1315,11 +1316,12 @@ test('skills: guard - only hired front-liners, x(1 - guard) on every swing, capp
   });
   const on = hurt(1), off = hurt(0);
   assert.ok(on && off && on.kind === off.kind);
-  assert.ok(Math.abs(on.dmg / off.dmg - 0.9) < 1e-9, on.dmg + ' vs ' + off.dmg);
+  assert.ok(Math.abs(on.dmg / off.dmg - 0.9 * 0.8 / 0.85) < 1e-9, on.dmg + ' vs ' + off.dmg);
   // the analytic side sees it too (S.taken): damage reduction rises by the guard
   const u = DCCore.create(ROSTERS, { seed: 1 }); u.party.fighter = 1; DCCore.tick(u, 0.01);
   const dr1 = V.hero(u).damageReduction, dr0 = withBal('skills', 0, () => { DCCore.tick(u, 0.01); return V.hero(u).damageReduction; });
-  assert.ok(Math.abs((1 - dr1) / (1 - dr0) - 0.9) < 1e-9);
+  assert.ok(Math.abs((1 - dr1) / (1 - dr0) - 0.9 * 0.8 / 0.85) < 1e-9);
+
 });
 
 test('skills: pickTalent - free and paid paths, refusals, auto-pick once with its events', () => {
@@ -1441,6 +1443,505 @@ test('works with the rosters exported by ../art.js (skipped if art.js is not loa
   }
   assertFinite(s, 'state');
 });
+
+// ------------------------------------------------------------ v3: companion skills in live play (stage A2)
+const TLV = DCCore.DEFS.talentLevels;
+// a frozen fight: only o.party hired (auto-pick off, o.tal as given), the foe spawned at o.depth (17: no abilities,
+// no hazard) with o.el and o.hp; nobody swings or hits unless the test says so. o.boss: a boss depth's boss;
+// o.eliteSpawn: the spawn is forced elite (its own modifiers kept)
+function a2rig(o) {
+  o = o || {};
+  const s = DCCore.create(ROSTERS, { seed: o.seed || 5 }), d = o.depth || 17;
+  s.maxDepth = o.boss ? d : d + 1; s.stats.bestDepth = d + 1; A.setDepth(s, d); A.toggleAuto(s, 'descend', false);
+  s.auto.talents = false;
+  s.training.might = o.might || 50; s.training.vitality = o.vit !== undefined ? o.vit : 400; s.hero.lvl = 50;
+  for (const id of PIDS) { s.party[id] = 0; s.tal[id] = [0, 0, 0, 0, 0]; }
+  for (const id in (o.party || {})) s.party[id] = o.party[id];
+  for (const id in (o.tal || {})) s.tal[id] = o.tal[id].slice();
+  if (o.front) A.setFormation(s, o.front);
+  DCCore.tick(s, 0.01); s.hero.hp = V.hero(s).maxHp;
+  const sp = () => { for (let i = 0; i < 20 && !V.monster(s).alive; i++) DCCore.tick(s, 0.1); };
+  if (o.eliteSpawn) withBal('eliteChance', 1, () => withBal('eliteMax', 1, sp)); else sp();
+  const m = s.mon;
+  if (!o.eliteSpawn) m.el = (o.el || []).slice();
+  m.max = m.hp = o.hp || 1e12; m.tl = m.boss ? 30 : 45; m.atkT = -1e9;
+  m.sh = m.shm = m.el.indexOf('shielded') >= 0 ? 0.3 * m.max : 0;
+  s.hero.atkT = -1e9; for (let i = 0; i < 8; i++) s.pT[i] = -1e9;
+  s.hero.hp = V.hero(s).maxHp;
+  DCCore.drainEvents(s);
+  return s;
+}
+function a2ev(s, secs, dt) {
+  dt = dt || 0.1; let out = [];
+  for (let t = 0; t < secs - 1e-9; t += dt) { DCCore.tick(s, Math.min(dt, secs - t)); out = out.concat(DCCore.drainEvents(s)); }
+  return out;
+}
+const a2casts = (ev, note) => ev.filter(e => e.t === 'cast' && (note === undefined || e.note === note));
+const a2hits = (ev, skill) => ev.filter(e => e.t === 'hit' && e.skill === skill);
+const a2dmg = (ev, skill) => a2hits(ev, skill).reduce((a, e) => a + e.dmg, 0);
+const a2sk = (s, id) => V.party(s).find(r => r.id === id).skill;
+const rel = (a, b) => Math.abs(a / b - 1);
+// one ordinary swing of the foe (not the first, not a breath) -> its heroHurt event
+function a2swing(s) { s.mon.n = 1; s.mon.atkT = 1.4999; const h = a2ev(s, 0.1).find(e => e.t === 'heroHurt'); s.mon.atkT = -1e9; return h || null; }
+// a breath / spell (the foe's 5th / 4th swing) -> all its events
+function a2special(s, n) { s.mon.n = n; s.mon.atkT = 1.4999; const ev = a2ev(s, 0.001, 0.001); s.mon.atkT = -1e9; return ev; }
+// a Strike that lands -> its damage without the crit factor
+function a2strike(s) { const h = strikeHit(s); return h ? h.dmg / (h.crit ? V.hero(s).critMult : 1) : 0; }
+// the foe dies to a Strike -> the kill event
+function a2kill(s) {
+  s.mon.hp = 1e-6; s.mon.sh = 0;
+  for (let i = 0; i < 20; i++) { s.sCd = 0; A.strike(s); const k = DCCore.drainEvents(s).find(e => e.t === 'kill'); if (k) return k; }
+  return null;
+}
+// a named talent: picked at its tier's level vs the tier left empty (check(on, off)); one level short, picked vs
+// empty must not differ (a plan does nothing until it is reached). o = more rig options; o.lv = the level to test at
+function a2flag(id, tier, choice, scen, check, o) {
+  o = o || {};
+  const tal = [0, 0, 0, 0, 0]; tal[tier] = choice;
+  const run = (lv, t) => scen(a2rig(Object.assign({}, o, { party: Object.assign({}, o.party, { [id]: lv }), tal: Object.assign({}, o.tal, { [id]: t }) })));
+  const lv = o.lv || TLV[tier];
+  check(run(lv, tal), run(lv, [0, 0, 0, 0, 0]));
+  assert.deepStrictEqual(run(TLV[tier] - 1, tal), run(TLV[tier] - 1, [0, 0, 0, 0, 0]), id + ' tier ' + tier + ' planned but not reached');
+}
+
+test('skills A2: casts need a live foe and a living hero; cd resets to the resolved value; the cast event carries the fx', () => {
+  const g = DCCore.create(ROSTERS, { seed: 2 });
+  for (const id of PIDS) g.party[id] = 1;
+  g.cd[0] = 5; DCCore.tick(g, 0.2);
+  assert.ok(!V.monster(g).alive && !DCCore.drainEvents(g).some(e => e.t === 'cast'), 'nothing casts in the spawn gap');
+  assert.ok(Math.abs(g.cd[0] - 4.8) < 1e-9, 'but the cooldowns run');
+  g.hero.dead = 3; DCCore.tick(g, 1);
+  assert.ok(Math.abs(g.cd[0] - 4.8) < 1e-9 && !DCCore.drainEvents(g).some(e => e.t === 'cast'), 'frozen while the hero is dead');
+  const all = {}; for (const id of PIDS) all[id] = 1;
+  const s = a2rig({ party: all });
+  assert.deepStrictEqual(s.cd, [0, 0, 0, 0, 0, 0, 0, 0]);
+  const ev = a2ev(s, 0.1), cs = a2casts(ev);
+  assert.deepStrictEqual(cs.map(c => c.skill), DCCore.DEFS.skillOrder, 'one cast each, in PARTY order');
+  cs.forEach((c, i) => {
+    const d = DCCore.DEFS.skills[c.skill];
+    assert.strictEqual(c.src, PIDS[i]); assert.strictEqual(c.fx, d.fx); assert.strictEqual(c.target, d.target);
+    assert.strictEqual(s.cd[i], a2sk(s, PIDS[i]).cd, c.skill + ': the resolved cooldown');
+  });
+  assert.ok(ev.some(e => e.t === 'hit' && e.skill === 'volley' && e.n === 6), 'six arrows, one event');
+  const v = V.party(s);
+  assert.ok(v.every(r => !r.skill.ready && r.skill.cdLeft > 0));
+  assert.ok(v.find(r => r.id === 'fighter').skill.active && V.auras(s).some(a => a.id === 'cry'));
+  assert.ok(V.monster(s).marks.indexOf('mark') >= 0 && V.monster(s).marks.indexOf('hex') >= 0);
+  assert.ok(V.hero(s).ward > 0 && V.hero(s).wardMax >= V.hero(s).ward);
+  const cd1 = s.cd.slice(); a2ev(s, 0.5);
+  assert.ok(!a2casts(DCCore.drainEvents(s)).length);
+  s.cd.forEach((c, i) => assert.ok(Math.abs(cd1[i] - 0.5 - c) < 1e-9));
+  assertFinite(allViews(s), 'views', true);
+});
+
+test('skills A2: Backstab ignores Armoured and Legendary (B x D exactly) and always crits', () => {
+  let s = a2rig({ party: { rogue: 1 }, el: ['armoured'], hp: 1e9 });
+  const ev = a2ev(s, 0.1), h = ev.find(e => e.t === 'hit' && e.skill === 'backstab'), k = a2sk(s, 'rogue'), D = V.party(s)[1].dps;
+  assert.ok(h && h.crit && k.mul === 1.25);
+  assert.ok(rel(h.dmg, k.B * k.mul * D) < 1e-9, h.dmg + ' vs ' + k.B * k.mul * D);
+  assert.ok(rel(a2casts(ev)[0].dmg, h.dmg) < 1e-12);
+  s.pT[1] = 1; const n = a2ev(s, 0.01, 0.01).find(e => e.t === 'hit' && e.src === 'rogue' && !e.skill);
+  assert.ok(n && rel(n.dmg, 0.2 * D * 0.6) < 1e-9, 'a normal blow keeps a fifth');
+  s = a2rig({ party: { rogue: 1 }, depth: 19 }); // a Legendary lich above half health
+  const h2 = a2ev(s, 0.1).find(e => e.t === 'hit' && e.skill === 'backstab'), D2 = V.party(s)[1].dps;
+  assert.ok(rel(h2.dmg, 3 * 1.25 * D2) < 1e-9, 'no Legendary cut');
+  s.pT[1] = 1; const n2 = a2ev(s, 0.01, 0.01).find(e => e.t === 'hit' && e.src === 'rogue' && !e.skill);
+  assert.ok(rel(n2.dmg, 0.8 * D2 * 0.6) < 1e-9, 'normal blows do take it');
+});
+
+test('skills A2: Fireball shatters a shield first (mon.sh = 0, note shatter), then burns in full', () => {
+  const s = a2rig({ party: { wizard: 1 }, el: ['shielded'], hp: 1e9 });
+  assert.ok(s.mon.sh === 3e8);
+  const ev = a2ev(s, 0.1), c = a2casts(ev)[0], h = ev.find(e => e.t === 'hit' && e.skill === 'fireball'), k = a2sk(s, 'wizard');
+  assert.strictEqual(c.note, 'shatter'); assert.strictEqual(s.mon.sh, 0); assert.ok(ev.some(e => e.t === 'shieldBreak'));
+  assert.ok(h.shield === 0 && rel(h.dmg, k.B * k.mul * V.party(s)[4].dps) < 1e-9 && rel(1e9 - s.mon.hp, h.dmg) < 1e-9);
+  assert.ok(s.aura.warm === k.dur && s.aura.fan === 1, 'Kindling and the Fan the Flames window');
+  const u = a2rig({ party: { wizard: 1 }, el: ['regenerating'], hp: 1e9 });
+  assert.strictEqual(a2casts(a2ev(u, 0.1))[0].note, null, 'no shield: no note');
+});
+
+test('skills A2: Hallowed Ground stops every monster heal and Miasma', () => {
+  const noGain = (o, swing) => {
+    const s = a2rig(Object.assign({ party: { cleric: 1 } }, o));
+    s.mon.hp = s.mon.max / 2; a2ev(s, 0.1); // the cast
+    assert.ok(s.aura.hallow > 0);
+    let hp = s.mon.hp, n = 0;
+    for (let i = 0; i < 50; i++) {
+      if (swing && i % 10 === 0) { s.mon.n = 1; s.mon.atkT = 1.4999; }
+      DCCore.tick(s, 0.1); for (const e of DCCore.drainEvents(s)) if (e.t === 'heroHurt') n++;
+      assert.ok(s.mon.hp <= hp, 'no heal at ' + i); hp = s.mon.hp; s.hero.hp = V.hero(s).maxHp;
+    }
+    if (swing) assert.ok(n >= 4, 'it did swing');
+    s.aura.hallow = 0; s.mon.n = 1; s.mon.atkT = 1.4999; DCCore.tick(s, 1); // (Life Drain heals on a swing)
+    assert.ok(s.mon.hp > hp, 'healing comes back when it ends');
+  };
+  noGain({ depth: 14, el: ['regenerating', 'vampiric'] }, true); // troll: Regeneration, Regenerating, Vampiric
+  noGain({ depth: 11 }, true);                                 // wight: Life Drain
+  noGain({ depth: 181 }, false);                               // the Necropolis: Undying
+  const s = a2rig({ party: { cleric: 1 }, depth: 45 });       // the Mire: Miasma
+  a2ev(s, 0.1); const mh = V.hero(s).maxHp, r = V.hero(s).regenPerSec;
+  s.hero.hp = mh / 2; DCCore.tick(s, 1);
+  assert.ok(rel(s.hero.hp - mh / 2, r) < 1e-6, 'no drain: ' + (s.hero.hp - mh / 2) + ' vs ' + r);
+  s.aura.hallow = 0; s.hero.hp = mh / 2; DCCore.tick(s, 1);
+  assert.ok(s.hero.hp - mh / 2 < r - 0.005 * mh, 'Miasma drains again');
+});
+
+test('skills A2: Aegis blocks one breath whole (block event, heroHurt.absorbed); Oathbound blocks every one in a boss fight', () => {
+  let s = a2rig({ party: { paladin: 1 }, depth: 37 });
+  const c = a2casts(a2ev(s, 0.1))[0], mh = V.hero(s).maxHp, k = a2sk(s, 'paladin');
+  assert.ok(rel(c.ward, k.pow * mh) < 1e-9 && s.wardBlk === 1 && rel(s.ward, k.pow * mh) < 1e-9);
+  const hp0 = s.hero.hp, w0 = s.ward;
+  let ev = a2special(s, 4), hh = ev.find(e => e.t === 'heroHurt'), b = ev.find(e => e.t === 'block');
+  assert.ok(hh.kind === 'breath' && hh.dmg === 0 && hh.absorbed > 0 && b && b.src === 'paladin' && b.dmg === hh.absorbed);
+  assert.ok(s.hero.hp >= hp0 && s.ward === w0 && s.wardBlk === 0, 'the ward itself is untouched');
+  ev = a2special(s, 9); hh = ev.find(e => e.t === 'heroHurt');
+  assert.ok(hh.kind === 'breath' && !ev.some(e => e.t === 'block') && hh.absorbed > 0, 'the second breath is soaked by the ward');
+  assert.ok(rel(hh.absorbed + hh.dmg, b.dmg) < 1e-6 && s.ward === Math.max(0, w0 - hh.absorbed));
+  const boss = (tal) => {
+    const t = a2rig({ party: { paladin: 50 }, tal: { paladin: tal }, depth: 20, boss: true });
+    assert.ok(t.mon.boss);
+    let blocked = 0; for (const n of [4, 9, 14, 19]) if (a2special(t, n).some(e => e.t === 'block')) blocked++;
+    return { aegis: t.aura.aegis > 0, blocked };
+  };
+  assert.deepStrictEqual(boss([0, 0, 1, 0, 0]), { aegis: true, blocked: 4 });
+  assert.deepStrictEqual(boss([0, 0, 0, 0, 0]), { aegis: true, blocked: 1 });
+});
+
+test('skills A2: Hex suppresses the first modifier (Unmake: two); a Splitting foe slain under it does not split', () => {
+  let s = a2rig({ party: { warlock: 1 }, el: ['regenerating', 'vampiric'] });
+  assert.strictEqual(a2casts(a2ev(s, 0.1))[0].note, 'suppress:regenerating');
+  assert.deepStrictEqual(V.monster(s).suppressed, ['regenerating']);
+  s.mon.hp = s.mon.max / 2; DCCore.tick(s, 1);
+  assert.strictEqual(s.mon.hp, s.mon.max / 2, 'a suppressed Regenerating does not heal');
+  s.aura.hex = 0; assert.deepStrictEqual(V.monster(s).suppressed, []);
+  s = a2rig({ party: { warlock: 25 }, tal: { warlock: [0, 1, 0, 0, 0] }, el: ['regenerating', 'vampiric'] });
+  assert.strictEqual(a2casts(a2ev(s, 0.1))[0].note, 'suppress:regenerating,vampiric');
+  assert.deepStrictEqual(V.monster(s).suppressed, ['regenerating', 'vampiric']);
+  const split = (party) => {
+    const t = a2rig({ party, el: ['splitting'], hp: 1000, might: 400 });
+    a2ev(t, 0.1); const k = a2kill(t);
+    const ev = DCCore.drainEvents(t);
+    return { killed: !!(k && k.elite), cp: t.mon.cp, hexed: t.aura.hex > 0 };
+  };
+  assert.deepStrictEqual(split({ warlock: 1 }), { killed: true, cp: 0, hexed: true });
+  assert.deepStrictEqual(split({}), { killed: true, cp: 2, hexed: false });
+});
+
+test('skills A2: Berserk cows an Enraged foe; Taunt halves damage only from the front row', () => {
+  let s = a2rig({ party: { barbarian: 1 }, el: ['enraged'] });
+  s.mon.hp = 0.4 * s.mon.max;
+  assert.ok(V.monster(s).enraged);
+  const c = a2casts(a2ev(s, 0.1))[0];
+  assert.ok(c.skill === 'rage' && c.note === 'cowed' && !V.monster(s).enraged);
+  a2ev(s, 6.5);
+  assert.ok(s.aura.rage === 0 && V.monster(s).enraged, 'enraged again once Berserk ends');
+  const ratio = (front) => {
+    const t = a2rig({ party: { barbarian: 1 }, front });
+    a2ev(t, 0.1); const on = a2swing(t).dmg;
+    t.aura.rage = 0; const off = a2swing(t).dmg;
+    return on / off;
+  };
+  assert.ok(Math.abs(ratio(null) - 0.5) < 1e-9, 'front row: half');
+  assert.ok(Math.abs(ratio(['fighter', 'rogue', 'cleric', 'paladin']) - 1) < 1e-9, 'back row: no taunt');
+});
+
+test('skills A2: a breath or spell staggers the hired front-liners (pT - 1, floor -1); the back row is untouched', () => {
+  for (const [depth, n, kind] of [[37, 4, 'breath'], [39, 3, 'spell']]) {
+    const s = a2rig({ party: { fighter: 1, rogue: 1, cleric: 1, ranger: 1 }, depth });
+    s.cd = s.cd.map(() => 99);
+    s.pT = [0.5, -0.8, 0.5, 0.5, 0, 0, 0, 0];
+    let ev = a2special(s, n);
+    assert.ok(ev.find(e => e.t === 'heroHurt').kind === kind);
+    assert.deepStrictEqual(ev.find(e => e.t === 'stagger').ids, ['fighter', 'rogue']);
+    assert.ok(Math.abs(s.pT[0] - (-0.5 + 0.001 / 1.0)) < 1e-9 && s.pT[1] === -1, 'front: ' + s.pT);
+    assert.ok(Math.abs(s.pT[2] - (0.5 + 0.001 / 1.6)) < 1e-9 && Math.abs(s.pT[3] - (0.5 + 0.001 / 0.9)) < 1e-9, 'back untouched');
+    ev = a2special(s, 1);
+    assert.ok(!ev.some(e => e.t === 'stagger'), 'an ordinary swing does not stagger');
+  }
+  // the guarded swing names the front-liner who took part of it
+  const s = a2rig({ party: { fighter: 1, rogue: 1 } });
+  const h = a2swing(s), g = V.hero(s).guard;
+  assert.ok(h.guard && h.guard.id === 'fighter' && rel(h.guard.dmg, h.dmg / (1 - g) * g) < 1e-9);
+});
+
+test('skills A2: Strike - cry +50% and its 3 s extension cap, Opening, Momentum, Called Shot, Shield Bash; nothing without a Strike', () => {
+  let s = a2rig({ party: { fighter: 1 } });
+  const base = a2strike(s);
+  s.aura.cry = 0; s.cd[0] = 0; a2ev(s, 0.1);
+  assert.ok(s.aura.cry > 0);
+  const k = a2sk(s, 'fighter');
+  assert.deepStrictEqual(V.hero(s).strikeBonus, { mult: 1.5, crit: false, why: ['Battle Cry: +50%'] });
+  assert.ok(rel(a2strike(s), base * 1.5 * (1 + k.pow)) < 1e-9);
+  const c0 = s.aura.cry, e0 = s.ext.cry;
+  for (let i = 0; i < 20; i++) { s.sCd = 0; A.strike(s); }
+  assert.ok(Math.abs(s.aura.cry - (c0 + 3 - e0)) < 1e-9 && s.ext.cry === 3, 'extended by 3 s at most');
+  s.cd[0] = 10; s.sCd = 0; A.strike(s);
+  assert.ok(Math.abs(s.cd[0] - 9.95) < 1e-12, 'Momentum');
+  const c1 = s.aura.cry; DCCore.tick(s, 0.5);
+  assert.ok(Math.abs(s.aura.cry - (c1 - 0.5)) < 1e-9 && s.ext.cry === 3 && Math.abs(s.cd[0] - 9.45) < 1e-9, 'time alone only counts down');
+  // Opening: every Strike within 1.5 s of a Backstab crits
+  s = a2rig({ party: { rogue: 1 } }); s.training.precision = 0; DCCore.tick(s, 0.01); s.aura.open = 1.5; s.cd[1] = 99;
+  assert.ok(V.hero(s).strikeBonus.crit);
+  let crits = 0; for (let i = 0; i < 12; i++) { const h = strikeHit(s); if (h.crit) crits++; }
+  assert.strictEqual(crits, 12);
+  s.aura.open = 0; crits = 0; for (let i = 0; i < 30; i++) { const h = strikeHit(s); if (h.crit) crits++; }
+  assert.ok(crits < 30 && !V.hero(s).strikeBonus.crit);
+  // Called Shot +25% on a marked foe; Shield Bash +100% once, pushing the swing back 0.5 s
+  s = a2rig({ party: { ranger: 1, paladin: 1 } }); s.cd = s.cd.map(() => 99);
+  const b0 = a2strike(s);
+  s.aura.mark = 2; const mk = a2sk(s, 'ranger').pow;
+  assert.ok(rel(a2strike(s), b0 * 1.25 * (1 + mk)) < 1e-9);
+  s.aura.mark = 0; s.aura.aegis = 5; s.bash = 1; s.mon.atkT = 1;
+  assert.strictEqual(V.hero(s).strikeBonus.mult, 2);
+  assert.ok(rel(a2strike(s), b0 * 2) < 1e-9 && s.bash === 0 && Math.abs(s.mon.atkT - 0.5) < 1e-9);
+  assert.ok(rel(a2strike(s), b0) < 1e-9, 'only the first Strike');
+  // Fan the Flames: the first Strike within 1 s adds a quarter of the fireball again
+  s = a2rig({ party: { wizard: 1 } });
+  const fb = a2ev(s, 0.1).find(e => e.t === 'hit' && e.skill === 'fireball').dmg;
+  s.sCd = 0; A.strike(s); let ev = DCCore.drainEvents(s);
+  const fan = ev.filter(e => e.t === 'hit' && e.skill === 'fireball');
+  assert.ok(fan.length === 1 && rel(fan[0].dmg, fb / 4) < 1e-9 && a2casts(ev, 'fan').length === 1);
+  s.sCd = 0; A.strike(s); assert.ok(!DCCore.drainEvents(s).some(e => e.skill === 'fireball'));
+  // Hallowed Ground: each Strike heals 1%
+  s = a2rig({ party: { cleric: 1 } }); a2ev(s, 0.1); const mh = V.hero(s).maxHp; s.hero.hp = mh / 2;
+  s.sCd = 0; A.strike(s); assert.ok(rel(s.hero.hp - mh / 2, 0.01 * mh) < 1e-9);
+});
+
+test('skills A2: Resurrection - a fall costs no depth and keeps auto-descend, once per 5 minutes; Last Stand', () => {
+  const s = a2rig({ party: { cleric: 100 }, tal: { cleric: [0, 0, 0, 0, 1] }, vit: 0 });
+  s.auto.descend = true; s.cd[2] = 999;
+  s.hero.hp = 1e-6; let ev = a2special(s, 1);
+  assert.ok(ev.some(e => e.t === 'rise') && !ev.some(e => e.t === 'death'));
+  assert.ok(s.depth === 17 && s.auto.descend && s.hero.dead === 1 && s.stats.deaths === 1 && s.saveT.rise === 300);
+  ev = a2ev(s, 1.1);
+  assert.ok(ev.some(e => e.t === 'revive') && s.hero.hp === V.hero(s).maxHp && s.depth === 17 && V.monster(s).alive);
+  assert.ok(s.saveT.rise <= 300 && s.saveT.rise > 299.7, 'frozen while he was down: ' + s.saveT.rise);
+  s.hero.hp = 1e-6; ev = a2special(s, 1);
+  assert.ok(ev.some(e => e.t === 'death') && s.depth === 16 && !s.auto.descend, 'the second fall within 5 minutes is a real death');
+  // Last Stand: 1 hp and a free cry (the cooldown untouched), once a minute
+  const t = a2rig({ party: { fighter: 100 }, tal: { fighter: [0, 0, 0, 0, 1] }, vit: 0 });
+  t.cd[0] = 50; t.hero.hp = 1e-6; ev = a2special(t, 1);
+  assert.ok(ev.some(e => e.t === 'lastStand') && a2casts(ev, 'free').length === 1 && !ev.some(e => e.t === 'death'));
+  assert.ok(t.hero.hp === 1 && t.aura.cry > 0 && Math.abs(t.cd[0] - 49.999) < 1e-9 && t.saveT.last === 60);
+  t.hero.hp = 1e-6; ev = a2special(t, 1);
+  assert.ok(ev.some(e => e.t === 'death'));
+});
+
+test('skills A2: hazard and elite hooks - Kindling, Chill, the cry vs Drilled Ranks, the Hex vs the Curse, Mark, Hex both ways', () => {
+  // Kindling lifts Bitter Cold's slow (hero and party); Chill lifts Scorching's and Furnace Heat
+  const spd = (depth, tal, lv) => {
+    const s = a2rig({ party: { wizard: lv || 1 }, tal: { wizard: tal || [0, 0, 0, 0, 0] }, depth });
+    s.hero.atkT = 0; s.pT[4] = -100; const p0 = s.pT[4];
+    DCCore.tick(s, 0.05); const h1 = s.hero.atkT, q1 = s.pT[4] - p0; // the cast lands in this step
+    s.hero.atkT = 0; const p1 = s.pT[4]; DCCore.tick(s, 0.05);
+    return { before: h1, after: s.hero.atkT, pb: q1, pa: s.pT[4] - p1, slow: 1 - V.hazard(s).effect };
+  };
+  let r = spd(81);
+  assert.ok(rel(r.after / r.before, 1 / r.slow) < 1e-9 && rel(r.pa / r.pb, 1 / r.slow) < 1e-9, 'Kindling: ' + JSON.stringify(r));
+  r = spd(61); assert.ok(rel(r.after, r.before) < 1e-9, 'Kindling does nothing for Scorching');
+  r = spd(61, [0, 0, 3, 0, 0], 50); assert.ok(rel(r.after / r.before, 1 / r.slow) < 1e-9, 'Chill (Frost Nova) does');
+  let s = a2rig({ party: { wizard: 50 }, tal: { wizard: [0, 0, 3, 0, 0] }, depth: 161 }); s.cd[4] = 99;
+  const f0 = a2swing(s).dmg; s.cd[4] = 0; a2ev(s, 0.1); s.aura.frostSlow = 0;
+  assert.ok(rel(a2swing(s).dmg, f0 / (1 + V.hazard(s).effect)) < 1e-9, 'Chill lifts Furnace Heat');
+  // the cry suspends Drilled Ranks for party blows (the hero is never drilled)
+  s = a2rig({ party: { fighter: 1 }, depth: 121 }); s.cd[0] = 99; s.pT[0] = 1;
+  const p0 = a2ev(s, 0.01, 0.01).find(e => e.t === 'hit' && e.src === 'fighter').dmg;
+  s.aura.cry = 5; s.pT[0] = 1; const p1 = a2ev(s, 0.01, 0.01).find(e => e.t === 'hit' && e.src === 'fighter').dmg;
+  assert.ok(rel(p1, p0 * (1 + a2sk(s, 'fighter').pow) / (1 - V.hazard(s).effect)) < 1e-9);
+  // the Hex suspends the Curse: gold back to full
+  s = a2rig({ party: { warlock: 1 }, depth: 141 }); s.cd[7] = 99;
+  const g0 = a2kill(s).gold;
+  s = a2rig({ party: { warlock: 1 }, depth: 141 }); a2ev(s, 0.1);
+  const hx = a2sk(s, 'warlock').pow;
+  assert.ok(rel(a2kill(s).gold, g0 / (1 - V.hazard(s).effect / 2)) < 1e-6, 'gold uncursed');
+  // the Hex: +pow taken, -pow dealt; Mark: +pow taken, swings 20% slower; Volley never misses
+  s = a2rig({ party: { warlock: 1, ranger: 1 } }); s.cd = s.cd.map(() => 99);
+  const st0 = a2strike(s), sw0 = a2swing(s).dmg;
+  s.aura.hex = 5; assert.ok(rel(a2strike(s), st0 * (1 + hx)) < 1e-9 && rel(a2swing(s).dmg, sw0 * (1 - hx)) < 1e-9);
+  s.aura.hex = 0; s.aura.mark = 5; const mk = a2sk(s, 'ranger').pow;
+  assert.ok(rel(a2strike(s), st0 * (1 + mk) * 1.25) < 1e-9, 'Mark, and Called Shot on top');
+  s.mon.atkT = 0; DCCore.tick(s, 1); assert.ok(Math.abs(s.mon.atkT - 0.8) < 1e-9, 'Mark: swings 20% slower');
+  s = a2rig({ party: { ranger: 1 }, depth: 3 }); // nimble goblins: normal shots miss, arrows never do
+  const ev = a2ev(s, 0.1);
+  assert.ok(ev.some(e => e.t === 'hit' && e.skill === 'volley') && !ev.some(e => e.t === 'miss'));
+});
+
+// ---- every named talent flag: it does what it says, only when picked and reached ----
+const A2_FLAGS = [
+  // fighter
+  ['fighter T10 Shield Wall: -25% damage taken during the cry', () => a2flag('fighter', 0, 2, s => { a2ev(s, 0.1); return a2swing(s).dmg; }, (on, off) => assert.ok(rel(on, off * 0.75) < 1e-9))],
+  ['fighter T25 Commander: every other cooldown -2 s per cry', () => a2flag('fighter', 1, 1, s => { s.cd[1] = 5; a2ev(s, 0.1); return s.cd[1]; }, (on, off) => assert.ok(Math.abs(off - on - 2) < 1e-9), { party: { rogue: 1 } })],
+  ['fighter T25 Iron Discipline: Vanguard -25%', () => a2flag('fighter', 1, 2, s => 1 - V.hero(s).damageReduction, (on, off) => assert.ok(rel(on / off, 0.75 / 0.8) < 1e-9))],
+  ['fighter T50 Warlord: the cry also raises gold', () => a2flag('fighter', 2, 1, s => { a2ev(s, 0.1); return a2kill(s).gold; }, (on, off) => assert.ok(rel(on / off, 1.24) < 1e-9))],
+  ['fighter T50 Drillmaster: no cast, the cry always on at 60%', () => a2flag('fighter', 2, 2, s => { const n = a2casts(a2ev(s, 0.1)).length; s.aura.cry = 0; return [n, a2strike(s), a2sk(s, 'fighter').active]; },
+    (on, off) => { assert.ok(on[0] === 0 && off[0] === 1 && on[2] && !off[2]); assert.ok(rel(on[1] / off[1], 1 + 0.6 * 0.24) < 1e-9); })],
+  ['fighter T50 Challenge: an elite appearing sets off the cry for free', () => a2flag('fighter', 2, 3, s => [s.aura.cry > 0, s.cd[0]], (on, off) => { assert.deepStrictEqual(on, [true, 0]); assert.deepStrictEqual(off, [false, 0]); }, { eliteSpawn: true })],
+  ['fighter T75 Second Wind: each cry heals 8%', () => a2flag('fighter', 3, 2, s => { const mh = V.hero(s).maxHp; s.hero.hp = mh / 2; a2ev(s, 0.1); return s.hero.hp / mh; }, (on, off) => assert.ok(Math.abs(on - off - 0.08) < 1e-9))],
+  ['fighter T100 Last Stand: a killing blow leaves 1 hp', () => a2flag('fighter', 4, 1, s => { s.hero.hp = 1e-6; a2special(s, 1); return [s.hero.dead > 0, s.depth]; }, (on, off) => { assert.deepStrictEqual(on, [false, 17]); assert.deepStrictEqual(off, [true, 16]); }, { vit: 0 })],
+  // rogue
+  ['rogue T10 Cutpurse: each Backstab pockets gold', () => a2flag('rogue', 0, 2, s => { const g = s.gold; a2ev(s, 0.1); return s.gold - g; }, (on, off) => assert.ok(on > 0 && off === 0))],
+  ['rogue T25 Poisoned Blade: +1.5 s of damage over 3 s', () => a2flag('rogue', 1, 1, s => a2dmg(a2ev(s, 3.2), 'backstab'), (on, off) => assert.ok(rel(on / off, 1.5) < 1e-9, on / off))],
+  ['rogue T25 Hamstring: the foe swings 30% slower for 3 s', () => a2flag('rogue', 1, 2, s => { a2ev(s, 0.1); s.mon.atkT = 0; DCCore.tick(s, 1); return s.mon.atkT; }, (on, off) => assert.ok(rel(on / off, 0.7) < 1e-9))],
+  ['rogue T50 Flurry: three stabs of 1.4 s', () => a2flag('rogue', 2, 1, s => { const ev = a2hits(a2ev(s, 1), 'backstab'); return [ev.length, ev.reduce((a, e) => a + e.dmg, 0)]; },
+    (on, off) => { assert.ok(on[0] === 3 && off[0] === 1); assert.ok(rel(on[1] / off[1], 1.4) < 1e-9); })],
+  ['rogue T50 Assassinate: held until the foe is below 35%, then x2.5', () => a2flag('rogue', 2, 2, s => { const n = a2casts(a2ev(s, 0.1)).length; s.mon.hp = 0.3 * s.mon.max; const ev = a2ev(s, 0.1); return [n, a2dmg(ev, 'backstab')]; },
+    (on, off) => { assert.ok(on[0] === 0 && off[0] === 1 && on[1] > 0 && off[1] === 0); })],
+  ['rogue T50 Shadowstep: a killing Backstab refunds 60% of its cooldown', () => a2flag('rogue', 2, 3, s => { const cd = a2sk(s, 'rogue').cd; a2ev(s, 0.1); return s.cd[1] / cd; }, (on, off) => assert.ok(Math.abs(on - 0.4) < 1e-9 && off === 1), { hp: 1 })],
+  ['rogue T75 Fence: Pickpocket +1% gold per level', () => a2flag('rogue', 3, 1, s => V.hero(s).goldMult, (on, off) => assert.ok(rel(on / off, 1.75 / 1.375) < 1e-9))],
+  ['rogue T100 Death Mark: +15% damage taken for 3 s after a Backstab', () => a2flag('rogue', 4, 1, s => { a2ev(s, 0.1); const a = a2strike(s); DCCore.tick(s, 3); return [a, a2strike(s)]; },
+    (on, off) => { assert.ok(rel(on[0] / off[0], 1.15) < 1e-9 && rel(on[1], off[1]) < 1e-9); })],
+  ['rogue T100 Thousand Cuts: normal blows ignore Armoured, +40% attack speed', () => a2flag('rogue', 4, 2, s => { s.pT[1] = 0; const ev = a2ev(s, 3).filter(e => e.t === 'hit' && e.src === 'rogue' && !e.skill); return [ev.length, ev[0].dmg]; },
+    (on, off) => { assert.ok(on[0] > off[0] * 1.3 && on[1] > off[1] * 4); }, { el: ['armoured'], hp: 1e9 })],
+  // cleric
+  ['cleric T25 Purify: Hallowed Ground also lifts Bitter Cold\'s regeneration cut and the Curse', () => {
+    a2flag('cleric', 1, 1, s => { a2ev(s, 0.1); const mh = V.hero(s).maxHp; s.hero.hp = mh / 2; DCCore.tick(s, 1); return s.hero.hp - mh / 2; }, (on, off) => assert.ok(rel(on / off, 1 / (1 - 4 * 0.12)) < 1e-6, on / off), { depth: 81 });
+    a2flag('cleric', 1, 1, s => { a2ev(s, 0.1); return a2kill(s).gold; }, (on, off) => assert.ok(rel(on / off, 1 / 0.75) < 1e-6), { depth: 141 });
+  }],
+  ['cleric T25 Smite the Dead: each cast smites undead foes', () => {
+    a2flag('cleric', 1, 2, s => a2dmg(a2ev(s, 0.1), 'hallow'), (on, off) => assert.ok(on > 0 && off === 0), { depth: 4 });
+    a2flag('cleric', 1, 2, s => a2dmg(a2ev(s, 0.1), 'hallow'), (on, off) => assert.ok(on === 0 && off === 0));
+  }],
+  ['cleric T50 Consecrate: the ground burns 1 s of damage a second', () => a2flag('cleric', 2, 1, s => { const ev = a2ev(s, 7); return [a2hits(ev, 'hallow').length, a2dmg(ev, 'hallow') / V.party(s)[2].dps]; },
+    (on, off) => { assert.ok(on[0] === 6 && off[0] === 0 && Math.abs(on[1] - 6) < 1e-6, JSON.stringify(on)); })],
+  ['cleric T50 Prayer of Mending: held until the hero is below 60%', () => a2flag('cleric', 2, 2, s => { const a = a2casts(a2ev(s, 0.1)).length; s.hero.hp = V.hero(s).maxHp / 2; return [a, a2casts(a2ev(s, 0.1)).length]; },
+    (on, off) => { assert.deepStrictEqual(on, [0, 1]); assert.deepStrictEqual(off, [1, 0]); })],
+  ['cleric T50 Sanctuary: no cast; monsters never heal; mending +1%', () => a2flag('cleric', 2, 3, s => {
+    s.mon.hp = s.mon.max / 2; const n = a2casts(a2ev(s, 8)).length, mg = s.mon.hp - s.mon.max / 2, mh = V.hero(s).maxHp; s.hero.hp = mh / 2; DCCore.tick(s, 1);
+    return [n, mg, (s.hero.hp - mh / 2) / mh]; },
+    (on, off) => { assert.ok(on[0] === 0 && off[0] === 1 && on[1] === 0 && off[1] > 0 && Math.abs(on[2] - off[2] - 0.01) < 1e-9); }, { depth: 14 })],
+  ['cleric T75 Devotion: mending can reach 5%', () => a2flag('cleric', 3, 1, s => V.hero(s).regenPerSec / V.hero(s).maxHp, (on, off) => assert.ok(Math.abs(on - off - 0.02) < 1e-9, on + ' ' + off), { lv: 500 })],
+  ['cleric T75 Warding: each cast wards 10%', () => a2flag('cleric', 3, 2, s => { a2ev(s, 0.1); return s.ward / V.hero(s).maxHp; }, (on, off) => assert.ok(Math.abs(on - 0.1) < 1e-9 && off === 0))],
+  ['cleric T100 Resurrection: a fall is not a death', () => a2flag('cleric', 4, 1, s => { s.hero.hp = 1e-6; s.cd[2] = 99; a2special(s, 1); return [s.hero.dead, s.depth]; }, (on, off) => { assert.deepStrictEqual(on, [1, 17]); assert.deepStrictEqual(off, [5, 16]); }, { vit: 0 })],
+  // ranger
+  ['ranger T25 Scatter: arrows past the kill carry into the next foe', () => a2flag('ranger', 1, 2, s => { a2ev(s, 0.1); const c = s.carry > 0; const ev = a2ev(s, 0.5); return [c, a2dmg(ev, 'volley') > 0, s.carry]; },
+    (on, off) => { assert.ok(on[0] && on[1] && !off[0] && !off[1]); }, { hp: 1 })],
+  ['ranger T50 Rain of Arrows: a 6 s barrage of 12 arrows; Mark covers it', () => a2flag('ranger', 2, 1, s => { let ev = a2ev(s, 0.1); const now = a2hits(ev, 'volley').length, mk = s.aura.mark; ev = ev.concat(a2ev(s, 6.5));
+    return [now, a2hits(ev, 'volley').reduce((a, e) => a + (e.n || 1), 0), mk, a2dmg(ev, 'volley') / V.party(s)[3].dps / (1 + a2sk(s, 'ranger').pow)]; },
+    (on, off) => { assert.ok(on[0] === 0 && off[0] === 1 && on[1] === 12 && off[1] === 6 && on[2] === off[2] + 4); assert.ok(Math.abs(on[3] - 4.8) < 1e-6); })],
+  ['ranger T50 Sniper: one arrow of 7 s past armour and shields', () => a2flag('ranger', 2, 2, s => { const h = a2hits(a2ev(s, 0.1), 'volley')[0]; return [h.n || 1, h.shield, h.dmg / V.party(s)[3].dps]; },
+    (on, off) => { assert.ok(on[0] === 1 && on[1] === 0 && Math.abs(on[2] - 7) < 1e-6 && off[0] === 6 && off[1] > 0); }, { el: ['armoured', 'shielded'], hp: 1e9 })],
+  ['ranger T50 Trapper: the foe skips its next swing', () => a2flag('ranger', 2, 3, s => { a2ev(s, 0.1); return !!a2swing(s); }, (on, off) => assert.ok(on === false && off === true))],
+  ['ranger T75 Lore: +2% experience per level', () => a2flag('ranger', 3, 1, s => V.hero(s).xpMult, (on, off) => assert.ok(rel(on / off, 2.5 / 1.75) < 1e-9))],
+  ['ranger T75 Pack Hunter: Called Shot +75%', () => a2flag('ranger', 3, 2, s => { a2ev(s, 0.1); return V.hero(s).strikeBonus.mult; }, (on, off) => assert.ok(on === 1.75 && off === 1.25))],
+  ['ranger T100 Deadeye: normal shots +50% at a marked foe', () => a2flag('ranger', 4, 2, s => { a2ev(s, 0.1); s.pT[3] = 1; return a2ev(s, 0.01, 0.01).find(e => e.t === 'hit' && e.src === 'ranger' && !e.skill).dmg; }, (on, off) => assert.ok(rel(on / off, 1.5) < 1e-9))],
+  // wizard
+  ['wizard T10 Ignite: +1.5 s of burn over 3 s', () => a2flag('wizard', 0, 1, s => a2dmg(a2ev(s, 3.2), 'fireball'), (on, off) => assert.ok(rel(on / off, 5.5 / 4) < 1e-9))],
+  ['wizard T25 Mana Shield: each cast wards 8%', () => a2flag('wizard', 1, 2, s => { a2ev(s, 0.1); return s.ward / V.hero(s).maxHp; }, (on, off) => assert.ok(Math.abs(on - 0.08) < 1e-9 && off === 0))],
+  ['wizard T50 Meteor: x2.4 and a 1.5 s stun', () => a2flag('wizard', 2, 1, s => { const d = a2dmg(a2ev(s, 0.1), 'fireball'); const st = s.mon.st; s.mon.atkT = 0; DCCore.tick(s, 1); return [d, st, s.mon.atkT]; },
+    (on, off) => { assert.ok(rel(on[0] / off[0], 2.4) < 1e-9 && on[1] === 1.5 && off[1] === 0 && on[2] === 0 && Math.abs(off[2] - 1) < 1e-9); })],
+  ['wizard T50 Chain Lightning: three bolts that carry past a kill; no Kindling', () => a2flag('wizard', 2, 2, s => { const ev = a2ev(s, 0.1), h = a2hits(ev, 'fireball')[0]; return [h.n || 1, s.carry > 0, s.aura.warm > 0, a2casts(ev)[0].fx]; },
+    (on, off) => { assert.deepStrictEqual(on, [3, true, false, 'lightning']); assert.deepStrictEqual(off, [1, false, true, 'fireball']); }, { hp: 1 })],
+  ['wizard T50 Frost Nova: 40% slower swings for 6 s and Chill instead of Kindling', () => a2flag('wizard', 2, 3, s => { const c = a2casts(a2ev(s, 0.1))[0]; const r = [c.fx, s.aura.chill, s.aura.warm > 0]; s.mon.atkT = 0; DCCore.tick(s, 1); return r.concat(s.mon.atkT); },
+    (on, off) => { assert.ok(on[0] === 'frost' && on[1] === 6 && !on[2] && Math.abs(on[3] - 0.6) < 1e-9); assert.ok(off[0] === 'fireball' && off[1] === 0 && off[2] && Math.abs(off[3] - 1) < 1e-9); })],
+  ['wizard T75 Archmage: x4 against bosses instead of x3', () => {
+    a2flag('wizard', 3, 1, s => a2dmg(a2ev(s, 0.1), 'fireball'), (on, off) => assert.ok(rel(on / off, 4 / 3) < 1e-9), { depth: 20, boss: true });
+    a2flag('wizard', 3, 1, s => a2dmg(a2ev(s, 0.1), 'fireball'), (on, off) => assert.ok(rel(on, off) < 1e-12));
+  }],
+  ['wizard T100 Twin Spell: each cast repeats 1 s later at 60%', () => a2flag('wizard', 4, 1, s => { const ev = a2hits(a2ev(s, 1.3), 'fireball'); return [ev.length, ev.reduce((a, e) => a + e.dmg, 0)]; },
+    (on, off) => { assert.ok(on[0] === 2 && off[0] === 1 && rel(on[1] / off[1], 1.6) < 1e-9); })],
+  ['wizard T100 Time Warp: every other cooldown -2 s per cast', () => a2flag('wizard', 4, 2, s => { s.cd[0] = 5; a2ev(s, 0.1); return s.cd[0]; }, (on, off) => assert.ok(Math.abs(off - on - 2) < 1e-9), { party: { fighter: 1 } })],
+  // barbarian
+  ['barbarian T10 Thick Skin: +15% guard during Berserk in the front row', () => a2flag('barbarian', 0, 2, s => { a2ev(s, 0.1); return a2swing(s).dmg; }, (on, off) => assert.ok(rel(on / off, (1 - 0.06 - 0.15) / 0.94) < 1e-9))],
+  ['barbarian T25 Executioner: a foe below 8% dies to the next blow', () => a2flag('barbarian', 1, 1, s => { s.mon.hp = 0.07 * s.mon.max; s.pT[5] = 1; return a2ev(s, 0.05, 0.05).filter(e => e.t === 'kill').length; }, (on, off) => assert.ok(on === 1 && off === 0))],
+  ['barbarian T25 Unstoppable: the hero ignores the Scorching slow during Berserk', () => a2flag('barbarian', 1, 2, s => { a2ev(s, 0.1); s.hero.atkT = 0; DCCore.tick(s, 0.05); return s.hero.atkT; }, (on, off) => assert.ok(rel(on / off, 1 / 0.8) < 1e-9), { depth: 61 })],
+  ['barbarian T50 Rampage: no cooldown, Berserk when a foe drops below half', () => a2flag('barbarian', 2, 2, s => { const a = a2casts(a2ev(s, 0.1)).length; s.mon.hp = 0.4 * s.mon.max; const b = a2casts(a2ev(s, 0.3)); return [a, b.length, b.length ? b[0].dur : 0]; },
+    (on, off) => { assert.deepStrictEqual(on, [0, 1, 3]); assert.deepStrictEqual(off, [1, 0, 0]); })],
+  ['barbarian T50 Earthshaker: a 4 s slam that stuns 1 s', () => a2flag('barbarian', 2, 3, s => { const ev = a2ev(s, 0.1); return [a2dmg(ev, 'rage') > 0, s.mon.st]; }, (on, off) => { assert.deepStrictEqual(on, [true, 1]); assert.deepStrictEqual(off, [false, 0]); })],
+  ['barbarian T75 Juggernaut: Rage x2.5', () => a2flag('barbarian', 3, 1, s => { a2ev(s, 0.1); s.pT[5] = 1; return a2ev(s, 0.01, 0.01).find(e => e.t === 'hit' && e.src === 'barbarian').dmg; }, (on, off) => assert.ok(rel(on / off, 1.25) < 1e-9))],
+  ['barbarian T75 Warpath: Berserk 50% longer against elites', () => a2flag('barbarian', 3, 2, s => { a2ev(s, 0.1); return s.aura.rage; }, (on, off) => assert.ok(Math.abs(on / off - 1.5) < 1e-9), { el: ['regenerating'] })],
+  ['barbarian T100 Titan\'s Grip: +50% damage at all times', () => a2flag('barbarian', 4, 2, s => V.party(s)[5].dps, (on, off) => assert.ok(rel(on / off, 1.5) < 1e-9))],
+  // paladin
+  ['paladin T10 Retribution: the ward bursts when it fades', () => a2flag('paladin', 0, 2, s => { const ev = a2ev(s, 10.5); return [a2dmg(ev, 'aegis') > 0, a2casts(ev, 'retribution').length]; }, (on, off) => { assert.deepStrictEqual(on, [true, 1]); assert.deepStrictEqual(off, [false, 0]); })],
+  ['paladin T25 Smite: each cast smites for 3 s of damage', () => a2flag('paladin', 1, 1, s => a2dmg(a2ev(s, 0.1), 'aegis') / V.party(s)[6].dps, (on, off) => assert.ok(Math.abs(on - 3) < 1e-6 && off === 0))],
+  ['paladin T25 Lay on Hands: each cast heals 20%', () => a2flag('paladin', 1, 2, s => { const mh = V.hero(s).maxHp; s.hero.hp = mh / 2; a2ev(s, 0.1); return s.hero.hp / mh; }, (on, off) => assert.ok(Math.abs(on - off - 0.2) < 1e-9))],
+  ['paladin T50 Oathbound: a boss appearing sets off Aegis for free', () => a2flag('paladin', 2, 1, s => [s.aura.aegis > 0, s.cd[6]], (on, off) => { assert.deepStrictEqual(on, [true, 0]); assert.deepStrictEqual(off, [false, 0]); }, { depth: 20, boss: true })],
+  ['paladin T50 Aura of Protection: no cast; -15% damage taken always', () => a2flag('paladin', 2, 2, s => { s.cd[6] = 99; const d = a2swing(s).dmg; s.cd[6] = 0; return [a2casts(a2ev(s, 0.1)).length, d]; },
+    (on, off) => { assert.ok(on[0] === 0 && off[0] === 1 && rel(on[1] / off[1], 0.85) < 1e-9); })],
+  ['paladin T50 Divine Shield: immune for the first 2 s of each Aegis', () => a2flag('paladin', 2, 3, s => { a2ev(s, 0.1); const w = s.ward; a2swing(s); const a = s.ward === w; DCCore.tick(s, 2); a2swing(s); return [a, s.ward < w]; },
+    (on, off) => { assert.deepStrictEqual(on, [true, true]); assert.deepStrictEqual(off, [false, true]); })],
+  ['paladin T75 Devotion: Aura +3% max health per level', () => a2flag('paladin', 3, 1, s => V.hero(s).maxHp, (on, off) => assert.ok(rel(on / off, 3.25 / 2.5) < 1e-6))],
+  ['paladin T75 Holy Avenger: +50% against undead', () => {
+    a2flag('paladin', 3, 2, s => { s.cd[6] = 99; s.pT[6] = 1; return a2ev(s, 0.01, 0.01).find(e => e.t === 'hit' && e.src === 'paladin').dmg; }, (on, off) => assert.ok(rel(on / off, 1.5) < 1e-9), { depth: 4 });
+    a2flag('paladin', 3, 2, s => { s.cd[6] = 99; s.pT[6] = 1; return a2ev(s, 0.01, 0.01).find(e => e.t === 'hit' && e.src === 'paladin').dmg; }, (on, off) => assert.ok(rel(on, off) < 1e-12));
+  }],
+  // warlock
+  ['warlock T25 Unmake: two modifiers suppressed', () => a2flag('warlock', 1, 1, s => { a2ev(s, 0.1); return V.monster(s).suppressed; }, (on, off) => { assert.deepStrictEqual(on, ['armoured', 'regenerating']); assert.deepStrictEqual(off, ['armoured']); }, { el: ['armoured', 'regenerating'] })],
+  ['warlock T25 Soul Harvest: +20% experience under the Hex', () => a2flag('warlock', 1, 2, s => { a2ev(s, 0.1); return a2kill(s).xp; }, (on, off) => assert.ok(rel(on / off, 1.2) < 1e-9))],
+  ['warlock T50 Siphon: three draining ticks that heal 2% each', () => a2flag('warlock', 2, 1, s => { const mh = V.hero(s).maxHp; s.hero.hp = mh / 2; const ev = a2ev(s, 12); return [a2casts(ev, 'siphon').length, a2dmg(ev, 'hex') / V.party(s)[7].dps, a2sk(s, 'warlock').pow]; },
+    (on, off) => { assert.ok(on[0] === 3 && off[0] === 0 && Math.abs(on[1] - (2 * (1 + on[2]) + 1)) < 1e-6 && off[1] === 0, JSON.stringify(on)); })],
+  ['warlock T50 Doom: the Hex ends in a 6 s blast', () => a2flag('warlock', 2, 2, s => { const ev = a2ev(s, 12); return [a2casts(ev, 'doom').length, a2dmg(ev, 'hex') / V.party(s)[7].dps]; },
+    (on, off) => { assert.ok(on[0] === 1 && Math.abs(on[1] - 6) < 1e-6 && off[0] === 0 && off[1] === 0); })],
+  ['warlock T50 Pact: no cast, the Hex always on at half strength, nothing suppressed', () => a2flag('warlock', 2, 3, s => { s.cd[7] = 99; const st = a2strike(s); s.cd[7] = 0; return [a2casts(a2ev(s, 0.1)).length, V.monster(s).suppressed.length, st]; },
+    (on, off) => { assert.ok(on[0] === 0 && off[0] === 1 && on[1] === 0 && off[1] === 1); assert.ok(rel(on[2] / off[2], 1 + 0.5 * 0.18) < 1e-9); }, { el: ['regenerating'] })],
+  ['warlock T75 Patron\'s Gift: +15% all damage per milestone', () => a2flag('warlock', 3, 1, s => V.hero(s).allDamageMult, (on, off) => assert.ok(rel(on / off, 1.6 / 1.4) < 1e-9))],
+  ['warlock T75 Weakness: monsters deal 25% less under the Hex instead of 12%', () => a2flag('warlock', 3, 2, s => { a2ev(s, 0.1); return a2swing(s).dmg; }, (on, off) => assert.ok(rel(on / off, (1 - 0.33) / (1 - 0.2)) < 1e-9))],
+  ['warlock T100 Soulfire: the Hex\'s damage bonus x2 against elites', () => a2flag('warlock', 4, 2, s => { s.cd[7] = 99; const a = a2strike(s); s.cd[7] = 0; a2ev(s, 0.1); return a2strike(s) / a; },
+    (on, off) => assert.ok(rel(on, 1 + 2 * 0.22) < 1e-9 && rel(off, 1.22) < 1e-9, on + ' ' + off), { el: ['regenerating'] })],
+  // row perks that are named flags
+  ['perks: Taunt and Beacon work from their rows only', () => {
+    const heal = (front) => { const s = a2rig({ party: { paladin: 1 }, front }), mh = V.hero(s).maxHp; s.hero.hp = mh / 2; a2ev(s, 0.1); return s.hero.hp / mh; };
+    assert.ok(Math.abs(heal(['fighter', 'rogue', 'barbarian', 'cleric']) - heal(null) - 0.1) < 1e-9, 'Beacon from the back row only');
+    const taunt = (front) => { const s = a2rig({ party: { barbarian: 1 }, front }); a2ev(s, 0.1); return a2swing(s).dmg; };
+    const g = (front) => { const s = a2rig({ party: { barbarian: 1 }, front }); return 1 - V.hero(s).guard; };
+    assert.ok(rel(taunt(null) / g(null), 0.5 * taunt(['fighter', 'rogue', 'cleric', 'paladin']) / g(['fighter', 'rogue', 'cleric', 'paladin'])) < 1e-9, 'Taunt from the front row only');
+  }]
+];
+for (const [name, fn] of A2_FLAGS) test('skills A2 talent: ' + name, fn);
+
+test('skills A2: determinism with every skill casting, and a save mid-fight continues identically', () => {
+  const act = (s, i) => {
+    DCCore.tick(s, 0.1 + (i % 4) * 0.07);
+    if (i % 2 === 0) A.strike(s);
+    if (i % 40 === 0) for (const id of PIDS) A.levelParty(s, id, 'max');
+    if (i % 25 === 0) DCCore.drainEvents(s);
+  };
+  const start = (seed) => { const s = strongAt(seed, 60, 1); for (const id of PIDS) { s.party[id] = 125; s.tal[id] = [11, 11, 11, 11, 11]; } s.tal.rogue = [1, 1, 1, 1, 1]; s.tal.wizard = [1, 1, 2, 1, 1]; return s; };
+  const run = (seed) => { const s = start(seed); for (let i = 0; i < 1500; i++) act(s, i); return s; };
+  const a = run(3), sa = DCCore.save(a);
+  assert.strictEqual(sa, DCCore.save(run(3)));
+  assert.ok(a.stats.kills > 20, 'it fights: ' + a.stats.kills);
+  const s = start(4);
+  for (let i = 0; i < 700; i++) act(s, i);
+  const t = DCCore.load(ROSTERS, DCCore.save(s));
+  for (let i = 700; i < 1400; i++) { act(s, i); act(t, i); }
+  assert.strictEqual(DCCore.save(t), DCCore.save(s), 'a reloaded copy plays on identically');
+});
+
+test('skills A2: no NaN / Infinity at depths 1, 200 and 2000 with every skill and talent on, weak and godlike', () => {
+  for (const depth of [1, 200, 2000]) for (const pick of [1, 2, 3]) for (const god of [false, true]) {
+    withBal('eliteChance', 1, () => withBal('eliteMax', 1, () => {
+      const s = DCCore.create(ROSTERS, { seed: depth + pick });
+      s.maxDepth = depth + 1; s.stats.bestDepth = depth + 1; A.setDepth(s, depth); A.toggleAuto(s, 'descend', false);
+      const lv = god ? 15000 : 125;
+      for (const id of PIDS) { s.party[id] = lv; s.tal[id] = DCCore.DEFS.talents[id].map(c => Math.min(pick, c.length)); }
+      if (god) { s.training.might = 20000; s.training.vitality = 20000; s.hero.lvl = 3000; }
+      s.form = { fighter: 1, rogue: 0, cleric: 0, ranger: 0, wizard: 1, barbarian: 0, paladin: 1, warlock: 1 };
+      for (let i = 0; i < 400; i++) { DCCore.tick(s, 0.1); if (i % 2 === 0) A.strike(s); if (i % 100 === 0) DCCore.drainEvents(s); }
+      assertFinite(s, 'state d' + depth + ' pick ' + pick); assertFinite(allViews(s), 'views', true);
+      assertFinite(DCCore.drainEvents(s), 'events');
+      const r = DCCore.load(ROSTERS, DCCore.save(s));
+      assert.strictEqual(DCCore.save(r), DCCore.save(s), 'round trip d' + depth + ' pick ' + pick + (god ? ' god' : ''));
+    }));
+  }
+});
+
+test('skills A2: a full party at Lv 125 with talents does not slow the simulation much', () => {
+  // the same endless fight (no kills, so the work per step is comparable): every blow, swing and cast, skills on / off
+  const fight = (skills, tal) => withBal('skills', skills, () => {
+    const all = {}, tt = {}; for (const id of PIDS) { all[id] = 125; tt[id] = [tal, tal, tal, tal, tal]; }
+    const s = a2rig({ party: all, tal: tt, hp: 1e300, vit: 5000 });
+    s.hero.atkT = 0; s.pT = s.pT.map(() => 0); s.mon.atkT = 0;
+    DCCore.tick(s, 0.1); // (warm-up)
+    const t = ms(() => { for (let i = 0; i < 20000; i++) { DCCore.tick(s, 0.1); s.hero.hp = 1e30; if (i % 100 === 0) DCCore.drainEvents(s); } });
+    return { t, casts: s.stats.time };
+  });
+  const off = fight(0, 0), on1 = fight(1, 1), on2 = fight(1, 2);
+  console.log('       (20000 steps of one endless fight: ' + off.t.toFixed(0) + ' ms off, ' + on1.t.toFixed(0) + ' / ' + on2.t.toFixed(0) + ' ms with all eight casting)');
+  // (most of the difference is computeStats() re-resolving talents after each tick's dirty(), and the extra blows)
+  assert.ok(on1.t < off.t * 3 + 50 && on2.t < off.t * 3 + 50, 'skills cost: ' + on1.t + ', ' + on2.t + ' vs ' + off.t);
+
+});
+
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
