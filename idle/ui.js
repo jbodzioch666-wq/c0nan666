@@ -78,7 +78,9 @@ const SVG = {
   down: '<svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg>',
   gear: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.3"/><path d="M8 1.6v2M8 12.4v2M1.6 8h2M12.4 8h2M3.5 3.5l1.4 1.4M11.1 11.1l1.4 1.4M3.5 12.5l1.4-1.4M11.1 4.9l1.4-1.4"/></svg>',
   sound: '<svg viewBox="0 0 16 16"><path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5z"/><path d="M10.6 5.6a3.4 3.4 0 010 4.8M12.3 3.9a5.8 5.8 0 010 8.2"/></svg>',
-  muted: '<svg viewBox="0 0 16 16"><path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5z"/><path d="M10.8 6l3.4 4M14.2 6l-3.4 4"/></svg>'
+  muted: '<svg viewBox="0 0 16 16"><path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5z"/><path d="M10.8 6l3.4 4M14.2 6l-3.4 4"/></svg>',
+  expand: '<svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>',
+  shrink: '<svg viewBox="0 0 16 16"><path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/></svg>'
 };
 function icon(el, name) { if (el.__i !== name) { el.__i = name; el.innerHTML = SVG[name]; } } // static trusted markup only
 
@@ -496,10 +498,19 @@ function killMob(live) {
 function monPos(m) { // feet x/y and the body centre for effects
   if (s3on()) {
     const a = m === sc.mob ? s3.anchor('mon') : m.anchor;
-    if (a) return { x: a.x, y: a.y, size: a.size, cx: a.cx, cy: a.cy };
+    if (a) return { x: a.x, y: a.y, size: a.size, cx: a.cx, cy: a.cy, hw: a.hw || a.size * 0.35 };
   }
   const size = m.size || (m.size = mobSize(m));
-  return { x: sc.monX, y: sc.groundY, size, cx: sc.monX, cy: sc.groundY - size * (0.42 + m.lift) };
+  return { x: sc.monX, y: sc.groundY, size, cx: sc.monX, cy: sc.groundY - size * (0.42 + m.lift), hw: size * 0.36 };
+}
+// damage numbers rise to the right of the monster, in a few lanes, so they never hide it (kept inside the scene: on a
+// narrow screen or beside a huge boss the last lane may touch its edge)
+let sideLane = 0;
+function sideFloat(p, txt, col, fs) {
+  const tw = txt.length * fs * 0.62, lanes = 4, lane = sideLane++ % lanes;
+  const x = Math.min(p.cx + p.hw + 8 + tw / 2 + rnd(0, 6), sc.w - 6 - tw / 2);
+  const top = p.cy - p.size * 0.32, y = top + lane * Math.max(fs * 1.08, p.size * 0.16);
+  sc.fx.float(x, y, txt, col, fs);
 }
 function heroPos() { // feet and height of the hero (2D: the painting's box)
   if (s3on()) { const a = s3.anchor('hero'); if (a) return { x: a.x, y: a.y, size: a.size / 0.9 }; }
@@ -542,7 +553,7 @@ function hitLands(e, m) {
   if (spendFloat(important)) {
     const crit = sc.pendCrit, dmg = sc.pend; sc.pend = 0; sc.pendCrit = false;
     const fs = (crit ? 26 : e.src === 'strike' ? 21 : 17) * (small ? 0.8 : 1);
-    sc.fx.float(p.cx + rnd(-0.34, 0.34) * Math.min(p.size, sc.S), p.cy - rnd(-0.12, 0.34) * p.size, F(Math.round(dmg)) + (crit ? '!' : ''), crit ? '#ffd24a' : e.src === 'strike' ? '#ffb86b' : '#f3f3f3', fs);
+    sideFloat(p, F(Math.round(dmg)) + (crit ? '!' : ''), crit ? '#ffd24a' : e.src === 'strike' ? '#ffb86b' : '#f3f3f3', fs);
     if (!ui.reduced) sc.fx.burst(p.cx + rnd(-0.1, 0.1) * p.size, p.cy, crit ? '#ffd24a' : m.color, crit ? 9 : 4, crit ? 2 : 1.3, sc.groundY);
   }
 }
@@ -798,7 +809,7 @@ function onEvent(e, live) {
       if (live) { sceneHit(e); if (e.src === 'strike') sfx(e.crit ? 'crit' : 'hit', 0.07); else if (e.crit && e.src === 'hero') sfx('crit', 0.5); else if (e.src === 'hero') sfx('hit', 0.45); }
       break;
     case 'miss':
-      if (live && sc.mob && spendFloat(false)) { const p = monPos(sc.mob); sc.fx.float(p.cx + rnd(-0.2, 0.2) * p.size, p.cy - p.size * 0.2, 'miss', '#8a97a1', 13); }
+      if (live && sc.mob && spendFloat(false)) { const p = monPos(sc.mob); sideFloat(p, 'miss', '#8a97a1', 13); }
       if (live && e.src === 'strike') sfx('miss', 0.1);
       break;
     case 'heroHurt':
@@ -945,6 +956,25 @@ R.btnAuto.addEventListener('click', () => { A.toggleAuto(state, 'descend'); slow
 function strike() { A.strike(state); }
 R.btnStrike.addEventListener('click', strike);
 cv.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); strike(); });
+// the battle alone, full screen (hidden where the browser cannot do it for an element, e.g. Safari on iPhone)
+const fsBtn = $('btnFull');
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(wrap.requestFullscreen || wrap.webkitRequestFullscreen);
+function fsSync() {
+  const on = fsEl() === wrap; icon(fsBtn, on ? 'shrink' : 'expand');
+  AT(fsBtn, 'aria-label', on ? 'Leave full screen' : 'Full screen'); fsBtn.title = on ? 'Leave full screen (F)' : 'Full screen (F)';
+  sc.needSize = true;
+}
+function toggleFull() {
+  if (!fsCan) return;
+  try {
+    if (fsEl()) { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); }
+    else { const p = (wrap.requestFullscreen || wrap.webkitRequestFullscreen).call(wrap, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) { /* refused: nothing to do */ }
+}
+SHOW(fsBtn, fsCan); fsSync();
+fsBtn.addEventListener('click', toggleFull);
+document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
 
 // ---------------------------------------------------------------- HUD parts
 let heroView = null, abilKey = null;
@@ -1487,6 +1517,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'ArrowDown' || k === ']') { e.preventDefault(); stairs(1); slowUpdate(); return; }
   if (k === 'ArrowUp' || k === '[') { e.preventDefault(); stairs(-1); slowUpdate(); return; }
   if (k === 'm' || k === 'M') { setMuted(!ui.muted); return; }
+  if (k === 'f' || k === 'F') { toggleFull(); return; }
   if (k === 'Escape') hideTip();
 });
 document.addEventListener('keyup', (e) => { // a Space keyup must not also click a mouse-focused button

@@ -87,6 +87,11 @@ select.sel:focus-visible, input:focus-visible, textarea:focus-visible{ outline:2
 /* the 3D figures (scene3d.js) and the 2D overlays over them: they let every click through to #scene */
 #scenewrap canvas.scene3d, #sceneFx{ position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
 #sceneFx[hidden]{ display:none; }
+/* the full-screen switch, lower right of the battle */
+.fsbtn{ position:absolute; right:8px; bottom:8px; z-index:3; width:34px; height:34px; background:rgba(10,9,8,0.62); }
+.fsbtn[hidden]{ display:none; }
+#scenewrap:fullscreen{ width:100%; height:100%; max-height:none; border-radius:0; }
+#scenewrap:-webkit-full-screen{ width:100%; height:100%; max-height:none; border-radius:0; }
 .mp-pic{ display:none; position:absolute; left:-10px; top:-9px; width:46px; height:46px; border-radius:50%; border:1px solid #d1495b;
   background:radial-gradient(circle at 50% 35%, #3a1c18, #120808 80%); box-shadow:0 3px 10px rgba(0,0,0,0.6); }
 .mobplate.boss .mp-pic{ display:block; }

@@ -27,7 +27,7 @@
      .hurt(who, strength)            the hit flash (rate-limited)
      .downed                         true while the hero lies dead in the scene
      .heroDeath() / .heroRevive() / .walkIn() / .cheer() / .setEnraged(b)
-     .anchor(who) -> {x, y, size, cx, cy, top} | null   CSS px: feet, height, body centre
+     .anchor(who) -> {x, y, size, cx, cy, top, hw} | null   CSS px: feet, height, body centre, half its width
      .pending() -> [{who, cls|entry, x, y, size}]       figures not built yet (draw a stand-in)
      .busy() -> bool                 figures are being built
      .frame(dt, visible) -> bool     advance and draw (false: nothing drawn)
@@ -427,7 +427,9 @@ function create(o) {
     const c = camFor(k), p = f.h.object3D.position, x = f.dying && f.corpseX !== undefined ? f.corpseX : p.x;
     const H = f.h.height > 0 ? f.h.height * (f.h.object3D.scale.y || 1) : (f.kind === 'mon' ? monDims().H : 0.86);
     const a = proj(c, x, 0, p.z), b = proj(c, x, H, p.z), size = Math.max(4, a[1] - b[1]);
-    return { x: a[0], y: a[1], size, top: b[1], cx: a[0], cy: a[1] - size * 0.5 };
+    const r = f.h.height > 0 ? f.h.radius * (f.h.object3D.scale.x || 1) : (f.kind === 'mon' ? monDims().r : 0.3);
+    const hw = Math.max(2, proj(c, x + r, 0, p.z)[0] - a[0]);
+    return { x: a[0], y: a[1], size, top: b[1], cx: a[0], cy: a[1] - size * 0.5, hw };
   }
   setShadows();
   return S;
