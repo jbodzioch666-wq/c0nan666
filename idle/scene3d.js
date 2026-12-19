@@ -14,7 +14,7 @@
    DCScene3D.QUALITY      { high, medium, low } the settings of each level
    DCScene3D.create(o)    -> scene | null (the renderer could not be made)
        o = { under: the backdrop <canvas> (the WebGL canvas goes right after it),
-             quality: 'high'|'medium'|'low', heroClass: 'Hero',
+             quality: 'high'|'medium'|'low', heroClass: 'Hero', calm: reduced motion (optional),
              onLost(), onRestored() : WebGL context lost / back }
 
    scene
@@ -24,7 +24,13 @@
      .opaque                         true while the region's place is built and drawn: the canvas then covers the painted
                                      backdrop (ui.js need not paint it, and draws its floor marks above the canvas instead)
      .scenery                        the scenery manager (DCScenery3D), or null without scenery3d.js
-     .setParty([{id, cls}])          hired companions, in order (new ones walk in)
+     .setParty([{id, cls, row, slot}])   hired companions, in order (new ones walk in). row 0 front | 1 back, slot 0..3
+                                     (its index among its row's members): optional, both or neither; without them the
+                                     default formation (front fighter, rogue, barbarian, paladin; back cleric, ranger,
+                                     wizard, warlock). A member on screen whose spot changes walks there (~1.6 units/s,
+                                     its 'walk' clip, blows still struck on the way); with .calm it is there at once
+     .calm                           (get/set) reduced motion: spot changes are instant. Defaults to o.calm, else the
+                                     system's prefers-reduced-motion
      .setMonster(spec, fresh)        spec = {key, entry, boss, scale, ring} | null; fresh: it rises (spawn). scale: an
                                      extra size for a plain monster (an elite 1.12, a split copy 0.8); ring: '#rrggbb', a
                                      ring of that colour on the floor round its feet (the elite's mark; ui.js paints it on
@@ -32,8 +38,10 @@
      .killMonster(delay, {boss})     the current monster falls `delay` s from now, then fades
      .attack(who, kind) -> s         who = 'hero' | party id | 'mon'; kind = 'hit'|'spell'|'breath'
                                      for the monster. Plays the blow if the figure is free
-                                     (never restarts a clip) and returns when it lands.
-     .hurt(who, strength)            the hit flash (rate-limited)
+                                     (never restarts a clip) and returns when it lands. A companion strikes with
+                                     its own clip (the casters - cleric, wizard, warlock - 'cast', the ranger its bow),
+                                     so attack(id) is also the spell call: it returns the seconds to the release point.
+     .hurt(who, strength)            the hit flash (rate-limited): the hero, the monster or any companion id
      .downed                         true while the hero lies dead in the scene
      .heroDeath() / .heroRevive() / .walkIn() / .cheer() / .setEnraged(b)
      .floorRings([{k, a, w, col}])   while opaque: rings on the 3D floor round the hero's feet, under the figures (level up,
@@ -42,7 +50,8 @@
      .pending() -> [{who, cls|entry, x, y, size}]       figures not built yet (draw a stand-in)
      .busy() -> bool                 figures are being built
      .frame(dt, visible) -> bool     advance and draw (false: nothing drawn)
-     .info()                         figures, renderer.info, quality, camera scale
+     .info()                         figures, party [{id, row, slot, x, z, tx, tz, walking}], renderer.info, quality,
+                                     camera scale
      .dispose()
    ========================================================================== */
 (function () {
@@ -55,11 +64,15 @@ const QUALITY = {
   medium: { name: 'Medium', pr: 1.5, aa: true,  shadows: false, heroCoarse: 2.5, monCoarse: 0,   full: 4, every: 2 },
   low:    { name: 'Low',    pr: 1,   aa: false, shadows: false, heroCoarse: 4,   monCoarse: 2.4, full: 2, every: 3 }
 };
-// where the companions stand, relative to the hero (world units; x towards the monster, z towards the camera)
-const FORM = {
-  fighter: [-0.55, -0.5], rogue: [-0.72, 0.22], cleric: [-1.05, -0.25], ranger: [-0.95, -1.15],
-  wizard: [-1.38, 0.2], barbarian: [-0.42, -1.45], paladin: [-1.48, -0.8], warlock: [-1.82, -0.25]
-};
+// where the companions stand, relative to the hero (world units; x towards the monster, z towards the camera): two rows
+// of four spots, the front row between the monster and the back row, the back row staggered into the front row's gaps
+// (slot 1 nearest the camera, then 0, 3, 2: the deeper a spot, the nearer the monster, so the perspective does not
+// line a deep figure up behind a near one; the back row stands well behind, its four spread as wide as the front's)
+const FORM_FRONT = [[-0.62, -0.38], [-0.72, 0.22], [-0.4, -1.45], [-0.5, -0.92]];
+const FORM_BACK = [[-1.56, -0.4], [-1.7, 0.05], [-1.34, -1.3], [-1.45, -0.85]];
+// each companion's row (0 front, 1 back) and slot when setParty gives none
+const ROW0 = { fighter: [0, 0], rogue: [0, 1], barbarian: [0, 2], paladin: [0, 3], cleric: [1, 0], ranger: [1, 1], wizard: [1, 2], warlock: [1, 3] };
+const WALK_V = 1.6; // how fast a companion walks to a new spot (units/s)
 const HERO_Z = 0.25; // the hero stands a little in front of everyone
 // the blow each companion strikes with ('attack' is a bow for the ranger)
 const CLIP = { ranger: 'attack', wizard: 'cast', warlock: 'cast', cleric: 'cast' };
@@ -125,6 +138,11 @@ function create(o) {
   // figures build one at a time, and eight companions queued ahead of the foe kept it a painting for seconds
   const waiting = new Map(); // id -> {cls, at: Tm when asked, walk}
   const HOLD = 2.5;          // the longest a companion waits (a foe killed before it is built must not hold them for ever)
+  // each companion's place in the formation: id -> [row, slot] (from setParty, else ROW0)
+  const spots = new Map();
+  let calm = o.calm != null ? !!o.calm : (() => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } })();
+  function rowOf(id) { const s = spots.get(id) || ROW0[id]; return s || [1, 0]; }
+  function posOf(id) { const s = rowOf(id), t = s[0] ? FORM_BACK : FORM_FRONT, p = t[Math.max(0, Math.min(t.length - 1, s[1] | 0))]; return p || [-1, 0]; }
   const cpu = { n: 0, sum: 0, max: 0 };
 
   // ---------------------------------------------------------- renderer
@@ -208,9 +226,27 @@ function create(o) {
       if (hold && Tm - w.at < HOLD) continue;
       waiting.delete(id);
       const f = mkFig('party', id, w.cls); if (!f) continue;
-      const fm = FORM[id] || [-1, 0]; f.x = fm[0]; f.z = fm[1]; f.slide = w.walk ? 1 : 0;
+      const fm = posOf(id); f.x = fm[0]; f.z = fm[1]; f.slide = w.walk ? 1 : 0;
       party.set(id, f);
     }
+  }
+  // a companion whose spot changed walks there, facing the way it goes, then turns back to the foe (a blow asked for on
+  // the way is struck facing the foe, still moving); not built yet, out of sight or calm: it is there at once
+  const FACE_PARTY = Math.PI / 2 - FACE;
+  function stride(f, dt) {
+    const p = posOf(f.id), h = f.h, dx = p[0] - f.x, dz = p[1] - f.z, d = Math.hypot(dx, dz);
+    if (d > 1e-4) {
+      if (calm || !f.ready || !visibleNow(f)) { f.x = p[0]; f.z = p[1]; }
+      else {
+        const s = Math.min(d, WALK_V * Math.min(dt, 0.1)); f.x += dx / d * s; f.z += dz / d * s; f.dir = Math.atan2(dx, dz);
+        if (s < d) { f.walking = true; if (h.loop !== 'walk') h.play('walk'); }
+      }
+    }
+    if (f.walking && Math.hypot(p[0] - f.x, p[1] - f.z) <= 1e-4) { f.walking = false; if (!(f.slide > 0)) h.play('idle'); }
+    const r = h.object3D.rotation, st = h.state, want = f.walking && st !== 'attack' && st !== 'cast' ? f.dir : FACE_PARTY;
+    if (calm) { r.y = want; return; }
+    const da = Math.atan2(Math.sin(want - r.y), Math.cos(want - r.y));
+    if (Math.abs(da) > 1e-3) r.y += da * (1 - Math.exp(-dt * 10)); else r.y = want;
   }
   ensureHero();
 
@@ -230,8 +266,8 @@ function create(o) {
       return a[0] >= 4 && b[0] <= w - 4 && b[1] >= top && fl[1] <= hh - 2; };
     const hH = hero && hero.h.height > 0 ? hero.h.height : 0.86;
     if (!chk(0, HERO_Z, hH, 0.3)) return false;
-    for (const f of party.values()) { const H = f.h.height > 0 ? f.h.height : 0.86; if (!chk(f.x, f.z, H, 0.28)) return false; }
-    for (const id of waiting.keys()) { const fm = FORM[id] || [-1, 0]; if (!chk(fm[0], fm[1], 0.86, 0.28)) return false; }
+    for (const f of party.values()) { const H = f.h.height > 0 ? f.h.height : 0.86, fm = posOf(f.id); if (!chk(f.x, f.z, H, 0.28) || !chk(fm[0], fm[1], H, 0.28)) return false; }
+    for (const id of waiting.keys()) { const fm = posOf(id); if (!chk(fm[0], fm[1], 0.86, 0.28)) return false; }
     const m = monDims(); const mx = monX(kk);
     if (!chk(mx, 0, m.H, m.r)) return false;
     if (mx - m.r < 0.42) return false; // keeps clear of the hero
@@ -268,7 +304,7 @@ function create(o) {
       }
       if (old.heroCoarse !== Q.heroCoarse) {
         if (hero) { dropFig(hero); hero = null; } ensureHero(); if (heroDown) S.heroDeath();
-        for (const [id, f] of party) { dropFig(f); const n = mkFig('party', id, f.what); n.x = f.x; n.z = f.z; party.set(id, n); }
+        for (const [id, f] of party) { dropFig(f); const n = mkFig('party', id, f.what); n.x = f.x; n.z = f.z; n.h.object3D.rotation.y = f.h.object3D.rotation.y; party.set(id, n); }
       }
     },
     layout(l) { lay.w = l.w; lay.h = l.h; lay.groundY = l.groundY; lay.plateBottom = l.plateBottom || 0; },
@@ -283,6 +319,9 @@ function create(o) {
       const want = new Set(list.map(p => p.id));
       for (const [id, f] of party) if (!want.has(id)) { dropFig(f); party.delete(id); }
       for (const id of [...waiting.keys()]) if (!want.has(id)) waiting.delete(id);
+      for (const id of [...spots.keys()]) if (!want.has(id)) spots.delete(id);
+      // the row and slot (a member on screen whose spot changes walks there in frame())
+      for (const p of list) { if (p.row != null && p.slot != null) spots.set(p.id, [p.row ? 1 : 0, Math.max(0, Math.min(3, p.slot | 0))]); else spots.delete(p.id); }
       for (const p of list) if (!party.has(p.id) && !waiting.has(p.id)) waiting.set(p.id, { cls: p.cls, at: Tm, walk: frameNo > 2 });
       startParty();
     },
@@ -343,6 +382,7 @@ function create(o) {
     },
     heroRevive() { heroDown = false; if (!hero) return; hero.onReady = null; hero.h.reset(); hero.busyTo = Tm + hero.h.play('spawn'); blobFor(hero); },
     walkIn() { if (hero && !heroDown) hero.slide = 1; for (const f of party.values()) f.slide = 1; },
+    get calm() { return calm; }, set calm(b) { calm = !!b; },   // reduced motion: companions change spots at once
     cheer() { const f = hero; if (f && f.ready && Tm >= f.busyTo && f.h.state !== 'dead') { const d = f.h.play('cast'); f.busyTo = Tm + d; } },
     setEnraged(b) { b = !!b; if (mon && mon.enr !== b) { mon.enr = b; mon.h.setEnraged(b); } },
     shake(px) { shake = Math.max(shake, px); },
@@ -357,7 +397,7 @@ function create(o) {
       for (const f of figs()) if (!(f.h.height > 0) && !f.dying && !f.dead) { const a = anchorOf(f); out.push({ who: f.kind === 'party' ? f.id : f.kind, what: f.what, x: a.x, y: a.y, size: a.size }); }
       const c = camFor(k);
       for (const [id, w] of waiting) { if (w.walk) continue; // (a new hire walks in once built: no painting stands there first)
-        const fm = FORM[id] || [-1, 0], a = proj(c, fm[0], 0, fm[1]), b = proj(c, fm[0], 0.86, fm[1]); out.push({ who: id, what: w.cls, x: a[0], y: a[1], size: Math.max(4, a[1] - b[1]) }); }
+        const fm = posOf(id), a = proj(c, fm[0], 0, fm[1]), b = proj(c, fm[0], 0.86, fm[1]); out.push({ who: id, what: w.cls, x: a[0], y: a[1], size: Math.max(4, a[1] - b[1]) }); }
       return out;
     },
     busy() { return building(hero) || building(mon); },
@@ -376,11 +416,11 @@ function create(o) {
       // where everyone stands
       const mx = monX(k);
       const place = (f, x, z) => {
-        if (f.slide > 0) { f.slide = Math.max(0, f.slide - dt / 0.9); if (f.h.loop !== 'walk' && f.slide > 0) f.h.play('walk'); if (f.slide === 0) f.h.play('idle'); }
+        if (f.slide > 0) { f.slide = Math.max(0, f.slide - dt / 0.9); if (f.h.loop !== 'walk' && f.slide > 0) f.h.play('walk'); if (f.slide === 0 && !f.walking) f.h.play('idle'); }
         f.h.object3D.position.set(x - f.slide * f.slide * 0.7, 0, z);
       };
       if (hero) place(hero, 0, HERO_Z);
-      for (const f of party.values()) place(f, f.x, f.z);
+      for (const f of party.values()) { stride(f, dt); place(f, f.x, f.z); }
       if (mon) mon.h.object3D.position.set(mx, 0, 0);
       // corpses: fall when their last blow lands, fade, then wait in the pool for the next of their kind
       for (let i = corpses.length - 1; i >= 0; i--) {
@@ -465,6 +505,7 @@ function create(o) {
         quality: qName, settings: Object.assign({}, Q), k: +k.toFixed(1), kTarget: +kT.toFixed(1), lost,
         figures: figs().map(f => ({ kind: f.kind, id: f.id, name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), coarse: f.coarse, tris: f.h.tris().triangles, dying: !!f.dying })),
         pool: pool.length, corpses: corpses.length, waiting: [...waiting.keys()],
+        party: [...party.values()].map(f => { const s = rowOf(f.id), p = posOf(f.id); return { id: f.id, row: s[0], slot: s[1], x: +f.x.toFixed(3), z: +f.z.toFixed(3), tx: p[0], tz: p[1], walking: !!f.walking }; }),
         renderer: ri ? { calls: ri.render.calls, triangles: ri.render.triangles, geometries: ri.memory.geometries, textures: ri.memory.textures, programs: ri.programs ? ri.programs.length : 0 } : null,
         pixelRatio: R ? R.getPixelRatio() : 0, cpu: { frames: cpu.n, avgMs: cpu.n ? +(cpu.sum / cpu.n).toFixed(2) : 0, maxMs: +cpu.max.toFixed(1) }
       };
