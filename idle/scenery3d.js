@@ -238,19 +238,6 @@ function causticTex(T, seed) {
   x.putImageData(im, 0, 0);
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
 }
-// a circle of power on the floor: rings and runes in white on clear (tinted by its material)
-function circleTex(T, seed) {
-  const N = 512, c = canvas(N, N), x = c.getContext('2d'), R = rng(seed), m = N / 2;
-  x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.shadowColor = '#fff'; x.shadowBlur = 10;
-  for (const [r, w] of [[240, 5], [222, 2], [160, 3], [148, 1.5], [70, 2]]) { x.lineWidth = w; x.beginPath(); x.arc(m, m, r, 0, 6.2832); x.stroke(); }
-  x.lineWidth = 3; x.beginPath(); for (let i = 0; i <= 5; i++) { const a = i * 4 * Math.PI / 5 - Math.PI / 2; x.lineTo(m + Math.cos(a) * 222, m + Math.sin(a) * 222); } x.stroke();
-  x.font = 'bold 22px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const glyph = () => { x.beginPath(); for (let k = 0; k < 3; k++) { const a = R() * 6.28, b = R() * 6.28; x.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); x.lineTo(Math.cos(b) * 8, Math.sin(b) * 8); } x.stroke(); };
-  x.lineWidth = 2;
-  for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832; x.save(); x.translate(m + Math.cos(a) * 191, m + Math.sin(a) * 191); x.rotate(a + Math.PI / 2); glyph(); x.restore(); }
-  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; x.save(); x.translate(m + Math.cos(a) * 110, m + Math.sin(a) * 110); x.rotate(a); glyph(); x.restore(); }
-  const t = new T.CanvasTexture(c); t.anisotropy = 8; return t;
-}
 // ripples for still water: a normal map from wrapped value noise (made here in a few ms, not the game's swamp water picture)
 function rippleTex(T, seed) {
   const N = 128, c = canvas(N, N), x = c.getContext('2d'), im = x.createImageData(N, N), nz = vnoise(seed), h = new Float32Array(N * N);
@@ -303,6 +290,323 @@ function mergeMeshes(T, list) {
   g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(new T.BufferAttribute(idx, 1)); g.computeBoundingSphere();
   const out = new T.Mesh(g, parts[0].material); out.castShadow = parts[0].castShadow; out.receiveShadow = parts[0].receiveShadow; out.name = 'idle:stone'; return out;
 }
+
+// ------------------------------------------------------------------ surfaces: photographic rock, earth, timber, metal and carved stone
+/* The game's own stone is a 64-pixel pattern, made for a dungeon seen in a small window: at full screen its dots and squiggles show.
+   A surface here is made at load instead, once a page: a height field and its colour, a normal map worked out from the height, and an
+   ORM map (R the occlusion in its hollows, G roughness, B metalness; one picture for the three maps), and for carved runes a glow
+   map; every one tiles. It is made in slices (a generator: rows until SLICE ms have gone, then `yield`), kept as bytes in SURF, and
+   handed to each diorama as textures of its own (freed with it; the bytes stay for the next visit). K.surface(name, o) makes the
+   material; RECIPES below say what each surface is. */
+const SURF = {};
+const SLICE = 16;
+const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+const frac = (x) => x - Math.floor(x);
+// tiling gradient noise: n(x, y, px, py) about -0.7 .. 0.7, repeating every px cells in x and py in y (integers, at most 256)
+function gnoise(seed) {
+  const R = rng(seed), perm = new Uint8Array(512), gx = new Float32Array(256), gy = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { perm[i] = i; const a = R() * 6.2832; gx[i] = Math.cos(a); gy[i] = Math.sin(a); }
+  for (let i = 255; i > 0; i--) { const j = (R() * (i + 1)) | 0, t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+  for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
+  return (x, y, px, py) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const x0 = ((xi % px) + px) % px, y0 = ((yi % py) + py) % py, x1 = (x0 + 1) % px, y1 = (y0 + 1) % py;
+    const h00 = perm[perm[x0] + y0], h10 = perm[perm[x1] + y0], h01 = perm[perm[x0] + y1], h11 = perm[perm[x1] + y1];
+    const n00 = gx[h00] * fx + gy[h00] * fy, n10 = gx[h10] * (fx - 1) + gy[h10] * fy, n01 = gx[h01] * fx + gy[h01] * (fy - 1), n11 = gx[h11] * (fx - 1) + gy[h11] * (fy - 1);
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    return (n00 + (n10 - n00) * u) + ((n01 + (n11 - n01) * u) - (n00 + (n10 - n00) * u)) * v;
+  };
+}
+// fractal sum of it over a tile: u, v 0..1, P cells across at the first octave (Q down, default P): about -1 .. 1
+function fbmT(n, u, v, P, oct, Q) {
+  Q = Q || P; let s = 0, a = 1, f = 1, w = 0;
+  for (let k = 0; k < oct; k++) { s += a * n(u * P * f, v * Q * f, P * f, Q * f); w += a; a *= 0.5; f *= 2; }
+  return s / w * 1.6;
+}
+// tiling cells (Voronoi): G x G jittered sites over the tile -> { f1, f2 (distances to the nearest two, in cells), id, dx, dy (from
+// the nearest site, in cells), r (that cell's own 0..1) }; one result object, reused
+function voro(seed, G, jit) {
+  const R = rng(seed), sx = new Float32Array(G * G), sy = new Float32Array(G * G), rid = new Float32Array(G * G), out = { f1: 0, f2: 0, id: 0, dx: 0, dy: 0, r: 0 };
+  for (let k = 0; k < G * G; k++) { sx[k] = 0.5 + (R() - 0.5) * jit; sy[k] = 0.5 + (R() - 0.5) * jit; rid[k] = R(); }
+  return (u, v) => {
+    const x = u * G, y = v * G, xi = Math.floor(x), yi = Math.floor(y); let f1 = 1e9, f2 = 1e9, id = 0, ddx = 0, ddy = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = xi + i, cy = yi + j, k = (((cy % G) + G) % G) * G + (((cx % G) + G) % G), dx = x - cx - sx[k], dy = y - cy - sy[k], d = dx * dx + dy * dy;
+      if (d < f1) { f2 = f1; f1 = d; id = k; ddx = dx; ddy = dy; } else if (d < f2) f2 = d;
+    }
+    out.f1 = Math.sqrt(f1); out.f2 = Math.sqrt(f2); out.id = id; out.dx = ddx; out.dy = ddy; out.r = rid[id]; return out;
+  };
+}
+// courses of dressed blocks over a tile W x Hh (units): rows [heights], block lengths lmin..lmax, the last of a row wrapping round
+function ashlar(seed, W, rows, lmin, lmax) {
+  const R = rng(seed), L = []; let y = 0;
+  for (const rh of rows) { const x0 = R() * lmax, cuts = [x0]; let x = x0; for (;;) { const l = lmin + R() * (lmax - lmin); if (x + l > x0 + W - lmin * 0.8) break; x += l; cuts.push(x); } cuts.push(x0 + W); L.push({ y0: y, y1: y + rh, cuts }); y += rh; }
+  const out = { id: 0, ex: 0, ey: 0, lx: 0, ly: 0, bw: 1, bh: 1 }, Ht = y;
+  return (x, yy) => {
+    yy = ((yy % Ht) + Ht) % Ht; let r = 0; while (r < L.length - 1 && yy >= L[r].y1) r++;
+    const row = L[r], c = row.cuts; let xs = ((x % W) + W) % W; if (xs < c[0]) xs += W; let k = 0; while (k < c.length - 2 && xs >= c[k + 1]) k++;
+    out.id = r * 32 + k; out.lx = xs - c[k]; out.bw = c[k + 1] - c[k]; out.ly = yy - row.y0; out.bh = row.y1 - row.y0;
+    out.ex = Math.min(out.lx, out.bw - out.lx); out.ey = Math.min(out.ly, out.bh - out.ly); return out;
+  };
+}
+const hash1 = (i) => { let h = Math.imul(i ^ 0x5bd1e995, 0x2c1b3c6d); h ^= h >>> 15; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+// a rune: a stave and its twigs, as the old carvers cut them (lines only: a chisel cuts straight), in a box s high at (cx, cy)
+function drawRune(x, cx, cy, s, R) {
+  const w = s * 0.42, t = cy - s / 2, b = cy + s / 2, kind = (R() * 9) | 0; x.beginPath();
+  const L = (a, b2, c, d) => { x.moveTo(cx + a * w, cy + b2 * s / 2); x.lineTo(cx + c * w, cy + d * s / 2); };
+  if (kind === 7) { L(-1, -1, -1, 1); L(1, -1, 1, 1); L(-1, -1, 1, 1); L(1, -1, -1, 1); }                       // dagaz
+  else if (kind === 8) { L(-0.6, -1, 0.6, -0.2); L(0.6, -0.2, -0.6, 0.4); L(-0.6, 0.4, 0.6, 1); }                  // sowilo
+  else {
+    x.moveTo(cx, t); x.lineTo(cx, b);
+    const tw = [[0, -1, 1, -0.4], [0, -1, -1, -0.4], [0, -0.3, 1, 0.3], [0, -0.3, -1, 0.3], [0, -1, 1, -0.55, 0, -0.1], [-1, -0.6, 1, 0.1], [0, 0.2, 1, 0.9], [0, -0.6, 0.9, -0.95]];
+    const n = 1 + ((R() * 2.4) | 0), used = new Set();
+    for (let k = 0; k < n; k++) { const i = (R() * tw.length) | 0; if (used.has(i)) continue; used.add(i); const q = tw[i]; L(q[0], q[1], q[2], q[3]); if (q.length > 4) { x.moveTo(cx + q[2] * w, cy + q[3] * s / 2); x.lineTo(cx + q[4] * w, cy + q[5] * s / 2); } }
+    if (R() < 0.3) { x.moveTo(cx + w * 0.55 + s * 0.08, cy + s * 0.2); x.arc(cx + w * 0.55, cy + s * 0.2, s * 0.08, 0, 6.2832); }
+  }
+  x.stroke();
+}
+// the cult's sigil: rings, a seven-pointed star cut across them, an eye at the heart, runes round the band
+function drawSigil(x, cx, cy, r, R, runes) {
+  x.beginPath(); x.arc(cx, cy, r, 0, 6.2832); x.stroke(); x.beginPath(); x.arc(cx, cy, r * 0.93, 0, 6.2832); x.stroke();
+  x.beginPath(); x.arc(cx, cy, r * 0.66, 0, 6.2832); x.stroke();
+  x.beginPath(); for (let i = 0; i <= 7; i++) { const a = i * 3 / 7 * 6.2832 - Math.PI / 2; x.lineTo(cx + Math.cos(a) * r * 0.66, cy + Math.sin(a) * r * 0.66); } x.stroke();
+  x.beginPath(); x.moveTo(cx - r * 0.24, cy); x.quadraticCurveTo(cx, cy - r * 0.2, cx + r * 0.24, cy); x.quadraticCurveTo(cx, cy + r * 0.2, cx - r * 0.24, cy); x.stroke();
+  x.beginPath(); x.arc(cx, cy, r * 0.065, 0, 6.2832); x.stroke();
+  for (let i = 0; i < runes; i++) { const a = i / runes * 6.2832; x.save(); x.translate(cx + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8); x.rotate(a + Math.PI / 2); drawRune(x, 0, 0, r * 0.17, R); x.restore(); }
+}
+// strokes drawn on a canvas -> a 0..1 mask, row 0 at the picture's foot (a texture's v = 0), optionally blurred (px)
+function strokeMask(W, H, draw, lw, blur) {
+  const c = canvas(W, H), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineWidth = lw; x.lineCap = 'round'; x.lineJoin = 'round';
+  draw(x); let src = c;
+  if (blur) { const c2 = canvas(W, H), x2 = c2.getContext('2d'); x2.filter = 'blur(' + blur + 'px)'; x2.drawImage(c, 0, 0); src = c2; }
+  const d = src.getContext('2d').getImageData(0, 0, W, H).data, m = new Float32Array(W * H);
+  for (let j = 0; j < H; j++) { const r = (H - 1 - j) * W; for (let i = 0; i < W; i++) m[j * W + i] = d[(r + i) * 4] / 255; }
+  return m;
+}
+// dressed stone: a block's face (no joints), tooled and weathered: -> o.h (px), o.r/g/b, o.ro; col the stone's [r, g, b]
+function stoneFace(N, u, v, o, col, P, lx, ly, ang, rr) {
+  const lo = fbmT(N[0], u, v, P, 3), fine = fbmT(N[1], u, v, P * 8, 4), pit = fbmT(N[2], u, v, P * 24, 2);
+  const tool = Math.sin((lx * Math.cos(ang) + ly * Math.sin(ang)) * 140 + fine * 2.5) * 0.5 + 0.5;
+  const streak = sm(0.1, 0.7, fbmT(N[3], u, v, P * 6, 3, Math.max(1, Math.round(P / 2))));
+  const k = (0.86 + 0.22 * (rr - 0.5)) * (0.9 + 0.12 * lo) * (0.94 + 0.1 * fine) * (1 - 0.22 * streak) * (pit < -0.55 ? 0.7 : 1);
+  o.r = col[0] * k * (1 + (rr - 0.5) * 0.08); o.g = col[1] * k; o.b = col[2] * k * (1 - (rr - 0.5) * 0.08);
+  o.h = lo * 4 + fine * 1.8 + tool * 0.12 - (pit < -0.55 ? 1.5 : 0); o.ro = 0.84 - 0.28 * streak + 0.06 * fine; o.ao = pit < -0.55 ? 0.7 : 1;
+}
+const RECIPES = {
+  // the mine's hard rock: broken into chunks along its joints, hewn faces, grainy grey-brown, rust-stained, quartz veins with gold in them
+  mineRock: { w: 1024, h: 1024, *make() {
+    const n1 = gnoise(301), n2 = gnoise(302), n3 = gnoise(303), n4 = gnoise(304), n5 = gnoise(305), n6 = gnoise(306), n7 = gnoise(311), n8 = gnoise(312);
+    const V1 = voro(307, 5, 0.85), V2 = voro(308, 13, 0.9), V3 = voro(309, 150, 1), c1 = 1024 / 5, c2 = 1024 / 13;
+    const R = rng(310), GX = [], GY = []; for (let i = 0; i < 400; i++) { const a = R() * 6.28, s = 0.1 + R() * 0.35; GX.push(Math.cos(a) * s); GY.push(Math.sin(a) * s); }
+    return (u, v, o) => {
+      const wu = u + 0.02 * fbmT(n1, u, v, 4, 3), wv = v + 0.02 * fbmT(n1, u + 0.37, v + 0.71, 4, 3);
+      const a = V1(wu, wv), ea = (a.f2 - a.f1) * c1, fa = ((a.r - 0.5) * 20 + (GX[a.id] * a.dx + GY[a.id] * a.dy) * c1) * sm(0, 16, ea);
+      const b = V2(wu, wv), eb = (b.f2 - b.f1) * c2, fb = ((GX[b.id + 30] * b.dx + GY[b.id + 30] * b.dy) * c2 * 0.6) * sm(0, 7, eb);
+      // (the joints open as cracks only here and there, so the chunks run together and the cracks wander, not a net of cells)
+      const crA = (1 - sm(0.5, 4, ea)) * sm(0.15, 0.45, fbmT(n7, u, v, 5, 3)), crB = (1 - sm(0.3, 1.8, eb)) * sm(0.5, 0.8, fbmT(n8, u, v, 7, 3)) * 0.2;
+      const frc = (1 - sm(0.6, 2.4, Math.abs(fbmT(n4, wu + 0.21, wv + 0.4, 3, 4)) * 320)) * sm(-0.1, 0.3, fbmT(n3, u + 0.6, v, 3, 2));
+      const fine = fbmT(n2, u, v, 16, 5), g = V3(u, v).r, rid = 1 - Math.abs(fbmT(n8, u + 0.3, v, 24, 3));
+      // (each chunk's faces lit from above in the colour too: the lamps sit low and in front, and would flatten the hewing)
+      const lit = (1 - 0.4 * GY[a.id] * sm(0, 16, ea) - 0.12 * GX[a.id]) * (1 - 0.12 * GY[b.id + 30] * sm(0, 7, eb));
+      const lo = fbmT(n3, u, v, 3, 4) * 0.5 + 0.5, tone = lit * (0.9 + (a.r - 0.5) * 0.16 + (b.r - 0.5) * 0.08) * (0.9 + (g - 0.5) * 0.2) * (0.94 + fine * 0.08) * (0.92 + rid * 0.1);
+      let r = mix(0.34, 0.46, lo) * tone, gg = mix(0.31, 0.39, lo) * tone, bb = mix(0.28, 0.32, lo) * tone;
+      const st = sm(0.05, 0.55, fbmT(n4, u, v, 5, 4)) * 0.75; r = mix(r, 0.46 * tone, st); gg = mix(gg, 0.27 * tone, st); bb = mix(bb, 0.14 * tone, st);
+      // veins: where a warped field crosses zero, fading in and out along their run
+      const vf = fbmT(n5, wu, wv, 2, 3), vw = 2.5 + 4 * (fbmT(n6, u, v, 4, 2) * 0.5 + 0.5), on = sm(0.0, 0.35, fbmT(n6, u + 0.5, v + 0.2, 2, 2)), dv = Math.abs(vf) * 300;
+      const vein = (1 - sm(vw * 0.35, vw, dv)) * on, halo = (1 - sm(vw, vw * 4, dv)) * on * 0.5;
+      r = mix(r, 0.5 * tone, halo); gg = mix(gg, 0.34 * tone, halo); bb = mix(bb, 0.2 * tone, halo);
+      let ro = 0.9 - 0.06 * fine, me = 0;
+      if (vein > 0) { const q = mix(0.64, 0.54, g) * (0.9 + fine * 0.1); r = mix(r, q * 1.0, vein); gg = mix(gg, q * 0.95, vein); bb = mix(bb, q * 0.85, vein); ro = mix(ro, 0.45, vein);
+        if (g > 0.8 && vein > 0.4) { r = 0.86; gg = 0.64; bb = 0.3; me = 1; ro = 0.32; } }
+      else if (g > 0.985 && on > 0.5 && Math.abs(vf) < 0.05) { r = 0.8; gg = 0.6; bb = 0.3; me = 1; ro = 0.3; }
+      const cav = 1 - 0.5 * crA - 0.3 * crB - 0.55 * frc;
+      o.r = r * cav; o.g = gg * cav; o.b = bb * cav; o.ro = ro; o.me = me; o.ao = 1 - 0.6 * crA - 0.35 * crB - 0.6 * frc;
+      o.h = fa + fb + fine * 5 + rid * 3 - crA * 12 - crB * 4 - frc * 10 + vein * 2;
+    };
+  } },
+  // the stope's floor: earth packed hard by boots and wheels, stones and gravel trodden into it, coal grit, damp patches
+  mineFloor: { w: 1024, h: 1024, *make() {
+    const n1 = gnoise(321), n2 = gnoise(322), n3 = gnoise(323), G1 = voro(324, 22, 0.9), G2 = voro(325, 60, 0.9), G3 = voro(326, 170, 1), c1 = 1024 / 22, c2 = 1024 / 60;
+    return (u, v, o) => {
+      const dirt = fbmT(n1, u, v, 6, 5), damp = sm(0.05, 0.5, fbmT(n2, u, v, 3, 3)), fine = fbmT(n3, u, v, 48, 3);
+      let h = dirt * 6 + fine * 1.5, k = (0.88 + dirt * 0.14) * (0.94 + fine * 0.1) * (1 - 0.3 * damp);
+      let r = 0.38 * k, g = 0.31 * k, b = 0.24 * k, ro = 0.95 - 0.3 * damp, ao = 1;
+      const st = (V, cs, dens, hk, base) => {
+        if (V.r > dens) return false; const rad = 0.2 + 0.26 * frac(V.r * 37.1), d = V.f1 / rad * (1 + 0.35 * fine + 0.2 * Math.sin(Math.atan2(V.dy, V.dx) * 3 + V.r * 40));
+        if (d < 1.35 && d >= 1) ao *= 0.55 + 0.45 * sm(1, 1.35, d);
+        if (d >= 1) return false; const dome = Math.sqrt(1 - d * d), t = frac(V.r * 91.7);
+        h = Math.max(h, dirt * 6 + dome * rad * cs * hk); const kk = base * (0.72 + 0.4 * t) * (0.8 + 0.2 * dome) * (0.92 + fine * 0.14) * (1 - 0.25 * damp);
+        r = kk * (t > 0.7 ? 1.04 : 0.98); g = kk * 0.95; b = kk * (t < 0.3 ? 0.84 : 0.9); ro = 0.7 - 0.2 * damp; ao *= 0.75 + 0.25 * sm(0.75, 0.2, d); return true;
+      };
+      if (!st(G1(u, v), c1, 0.3, 0.3, 0.34)) st(G2(u, v), c2, 0.38, 0.35, 0.32);
+      const q = G3(u, v); if (q.r < 0.14 && q.f1 < 0.32) { r = g = b = 0.05; ro = 0.5; h -= 0.5; }
+      o.r = r; o.g = g; o.b = b; o.ro = ro; o.ao = ao; o.h = h;
+    };
+  } },
+  // a sawn timber's face: the grain running along v, rings and late wood, fibres, checks split along the grain, a knot or two, weathered grey
+  wood: { w: 512, h: 1024, *make() {
+    const n1 = gnoise(331), n2 = gnoise(332), n3 = gnoise(333), n4 = gnoise(334), R = rng(335), KN = [];
+    for (let i = 0; i < 3; i++) KN.push([R(), R(), 9 + R() * 12]);
+    return (u, v, o) => {
+      let def = 0, kc = 0;
+      for (const [ku, kv, kr] of KN) { let du = u - ku, dv = v - kv; du -= Math.round(du); dv -= Math.round(dv); const px = du * 512, py = dv * 1024, d2 = (px * px) / (kr * kr) + (py * py) / (kr * kr * 6.25), e = Math.exp(-d2 * 0.25);
+        def += e * Math.sign(px) * 1.6; kc = Math.max(kc, 1 - sm(0.5, 1.2, Math.sqrt(d2))); }
+      const t = u * 11 + fbmT(n1, u, v, 2, 3, 3) * 0.9 + def, ring = frac(t), late = sm(0.62, 0.9, ring) * (1 - sm(0.93, 1, ring));
+      const fib = fbmT(n2, u, v, 64, 3, 3), weather = sm(-0.3, 0.5, fbmT(n4, u, v, 3, 3, 5));
+      const ck = (1 - sm(0.004, 0.02, Math.abs(fbmT(n3, u, v, 5, 2, 2)))) * sm(0.15, 0.4, fbmT(n4, u + 0.5, v, 2, 2, 2));
+      const k = (0.86 + 0.14 * fib) * (1 - 0.32 * late) * (1 - 0.55 * kc) * (1 - 0.75 * ck);
+      o.r = mix(0.5, 0.44, weather) * k; o.g = mix(0.36, 0.4, weather) * k; o.b = mix(0.22, 0.34, weather) * k;
+      o.h = -late * 2.2 + fib * 1.6 - ck * 8 - kc * 1.5 + weather * fib * 1.2; o.ro = 0.78 + 0.14 * weather; o.ao = 1 - 0.6 * ck;
+    };
+  } },
+  // worked metal, worn: brass (dark in its recesses, bright where it rubs, a green bloom here and there) and iron (rust)
+  brass: { w: 512, h: 512, *make() { return metalPx(341, 'brass'); } },
+  iron: { w: 512, h: 512, *make() { return metalPx(351, 'iron'); } },
+  // the temple's wall: courses of dressed violet stone, tooled faces, chipped arrises, rain-dark streaks, mortar with salts and moss
+  templeWall: { w: 1024, h: 1024, *make() {
+    const N = [gnoise(401), gnoise(402), gnoise(403), gnoise(404)], n5 = gnoise(405), n6 = gnoise(406), A = ashlar(407, 4, [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], 0.75, 1.5);
+    return (u, v, o) => {
+      const B = A(u * 4, v * 4), rr = hash1(B.id + 11), chip = fbmT(n5, u, v, 20, 3) * 0.022 + fbmT(n6, u, v, 80, 2) * 0.006, e = Math.min(B.ex, B.ey) + chip - 0.012;
+      const face = sm(0, 0.03, e), px = B.lx / B.bw * 2 - 1, py = B.ly / B.bh * 2 - 1, pil = (1 - px * px) * (1 - py * py);
+      stoneFace(N, u, v, o, [0.34, 0.32, 0.37], 4, B.lx, B.ly, rr * 3, rr);
+      if (face < 1) { const mt = fbmT(n6, u, v, 64, 3), salt = sm(0.25, 0.6, fbmT(n5, u + 0.3, v, 10, 3)), moss = sm(0.3, 0.6, fbmT(N[3], u + 0.6, v, 6, 3));
+        const mr = mix(mix(0.15, 0.4, salt), 0.15, moss) * (0.9 + 0.2 * mt), mg = mix(mix(0.14, 0.39, salt), 0.21, moss) * (0.9 + 0.2 * mt), mb = mix(mix(0.16, 0.37, salt), 0.08, moss) * (0.9 + 0.2 * mt);
+        o.r = mix(mr, o.r, face); o.g = mix(mg, o.g, face); o.b = mix(mb, o.b, face); o.ro = mix(0.95, o.ro, face); }
+      o.h = face * (7 + pil * 1.2 + o.h) + (1 - face) * fbmT(n6, u, v, 64, 2) * 1.2; o.ao = (0.45 + 0.55 * face) * o.ao;
+    };
+  } },
+  // its floor: big flags worn smooth and dark by feet, their edges rounded, a crack or two, grime and mould in the joints
+  templeFloor: { w: 1024, h: 1024, *make() {
+    const N = [gnoise(411), gnoise(412), gnoise(413), gnoise(414)], n5 = gnoise(415), n6 = gnoise(416), A = ashlar(417, 4, [1.35, 1.3, 1.35], 1.0, 1.7);
+    return (u, v, o) => {
+      const B = A(u * 4, v * 4), rr = hash1(B.id + 5), chip = fbmT(n5, u, v, 16, 3) * 0.035, e = Math.min(B.ex, B.ey) + chip - 0.025;
+      const face = sm(0, 0.05, e), crack = 0;
+      stoneFace(N, u, v, o, [0.26, 0.235, 0.285], 4, B.lx, B.ly, rr * 3, rr);
+      const worn = sm(0.08, 0.35, e); o.ro = mix(Math.max(0.78, o.ro), 0.66, worn * 0.5);
+      const gr = (1 - face) + crack, gm = sm(0.2, 0.6, fbmT(n5, u + 0.4, v, 8, 3));
+      if (gr > 0) { const g2 = Math.min(1, gr); o.r = mix(o.r, mix(0.08, 0.09, gm), g2); o.g = mix(o.g, mix(0.07, 0.095, gm), g2); o.b = mix(o.b, mix(0.085, 0.065, gm), g2); o.ro = mix(o.ro, 0.9, g2); }
+      o.h = face * (10 + o.h) - crack * 6 + (1 - face) * fbmT(n6, u, v, 64, 2); o.ao = (0.4 + 0.6 * face) * (1 - 0.5 * crack) * o.ao;
+    };
+  } },
+  // dressed stone with no joints (a column's drums, plinths, the arch's ring, the parapets)
+  templeStone: { w: 512, h: 512, *make() {
+    const N = [gnoise(421), gnoise(422), gnoise(423), gnoise(424)];
+    return (u, v, o) => { stoneFace(N, u, v, o, [0.34, 0.31, 0.38], 2, u * 2, v * 2, 0.7, 0.5); o.h *= 1.5; };
+  } },
+  // four carved panels (a 2 x 2 atlas): a framed slab, runes cut in rows above and below, the sigil between; the grooves' floors glow
+  runes: { w: 1024, h: 1024, emi: true, *make() {
+    const N = [gnoise(431), gnoise(432), gnoise(433), gnoise(434)], R0 = 436, n5 = gnoise(435);
+    const draw = (x) => { const R = rng(R0); for (let q = 0; q < 4; q++) { const ox = (q & 1) * 512, oy = (q >> 1) * 512;
+      x.strokeRect(ox + 34, oy + 34, 444, 444); x.strokeRect(ox + 48, oy + 48, 416, 416);
+      for (let i = 0; i < 6; i++) { drawRune(x, ox + 92 + i * 65.6, oy + 96, 58, R); drawRune(x, ox + 92 + i * 65.6, oy + 416, 58, R); }
+      drawSigil(x, ox + 256, oy + 256, 108, R, 12); } };
+    const G = strokeMask(1024, 1024, draw, 9, 2.6); yield; const E = strokeMask(1024, 1024, draw, 3, 1.4); yield;
+    return (u, v, o) => {
+      const i = Math.min(1023, (u * 1024) | 0), j = Math.min(1023, (v * 1024) | 0), g = G[j * 1024 + i], e = E[j * 1024 + i];
+      const lx = frac(u * 2), ly = frac(v * 2), ed = Math.min(lx, 1 - lx, ly, 1 - ly) * 512, rim = sm(0, 14, ed + fbmT(n5, u, v, 24, 2) * 4);
+      stoneFace(N, u, v, o, [0.36, 0.32, 0.4], 4, lx, ly, 0.4, hash1(((u * 2) | 0) + ((v * 2) | 0) * 2));
+      const k = 1 - 0.55 * g; o.r *= k; o.g *= k * 0.95; o.b *= k * 1.02; o.ro = mix(o.ro, 0.95, g);
+      o.h = rim * (8 + o.h) - g * 10; o.ao = (1 - 0.6 * g) * (0.5 + 0.5 * rim); o.e = e * 0.95 + g * 0.12;
+    };
+  } },
+  // the great sigil cut in a round slab (the floor's circle of power, the roundel over the arch)
+  circle: { w: 1024, h: 1024, emi: true, *make() {
+    const N = [gnoise(441), gnoise(442), gnoise(443), gnoise(444)];
+    const draw = (x) => { const R = rng(445); x.beginPath(); x.arc(512, 512, 490, 0, 6.2832); x.stroke(); drawSigil(x, 512, 512, 440, R, 22);
+      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.2832 - Math.PI / 2; x.beginPath(); x.arc(512 + Math.cos(a) * 290, 512 + Math.sin(a) * 290, 26, 0, 6.2832); x.stroke(); } };
+    const G = strokeMask(1024, 1024, draw, 13, 3.2); yield; const E = strokeMask(1024, 1024, draw, 4.5, 1.8); yield;
+    return (u, v, o) => {
+      const i = Math.min(1023, (u * 1024) | 0), j = Math.min(1023, (v * 1024) | 0), g = G[j * 1024 + i], e = E[j * 1024 + i];
+      stoneFace(N, u, v, o, [0.35, 0.32, 0.39], 3, u, v, 0.3, 0.5);
+      const k = 1 - 0.55 * g; o.r *= k; o.g *= k; o.b *= k; o.ro = mix(o.ro, 0.95, g);
+      o.h = o.h - g * 12; o.ao = 1 - 0.6 * g; o.e = e * 0.95 + g * 0.12;
+    };
+  } }
+};
+function metalPx(seed, kind) {
+  const n1 = gnoise(seed), n2 = gnoise(seed + 1), n3 = gnoise(seed + 2), n4 = gnoise(seed + 3), V = voro(seed + 4, 48, 1), R = rng(seed + 5);
+  const S = strokeMask(512, 512, (x) => { for (let i = 0; i < 260; i++) { const px = R() * 512, py = R() * 512, a = R() * 6.28, l = 8 + R() * 50; x.globalAlpha = 0.25 + R() * 0.6; x.lineWidth = 0.5 + R() * 1.1;
+    for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.lineTo(px + ox + Math.cos(a) * l, py + oy + Math.sin(a) * l); x.stroke(); } } }, 1, 0);
+  const brass = kind === 'brass';
+  return (u, v, o) => {
+    const base = fbmT(n1, u, v, 4, 5), wear = fbmT(n2, u, v, 8, 4), q = V(u, v), pit = q.r < 0.1 && q.f1 < 0.2 ? 1 - q.f1 / 0.2 : 0, s = S[((v * 512) | 0) * 512 + ((u * 512) | 0)];
+    const grime = sm(0.3, 0.8, fbmT(n3, u, v, 6, 4)) * 0.5, spot = sm(0.45, 0.75, fbmT(n4, u, v, 5, 4)) * (brass ? 0.55 : 0.8);
+    const k = (0.84 + 0.16 * base) * (1 - 0.35 * pit) * (1 + 0.2 * s);
+    let r = (brass ? 0.86 : 0.5) * k, g = (brass ? 0.67 : 0.5) * k, b = (brass ? 0.37 : 0.51) * k, ro = (brass ? 0.32 : 0.42) + 0.18 * wear - 0.12 * s, me = 1;
+    r = mix(r, 0.1, grime * 0.75); g = mix(g, 0.08, grime * 0.75); b = mix(b, 0.06, grime * 0.75); ro = mix(ro, 0.85, grime * 0.8); me = mix(me, 0.4, grime * 0.8);
+    if (brass) { r = mix(r, 0.26, spot * 0.8); g = mix(g, 0.4, spot * 0.8); b = mix(b, 0.32, spot * 0.8); }
+    else { r = mix(r, 0.4, spot * 0.85); g = mix(g, 0.2, spot * 0.85); b = mix(b, 0.09, spot * 0.85); }
+    ro = mix(ro, 0.95, spot * 0.85); me = mix(me, 0, spot * 0.85);
+    o.r = r; o.g = g; o.b = b; o.ro = ro; o.me = me; o.ao = 1 - 0.5 * pit; o.h = base * 1.5 - pit * 3 + spot * 1.2 + wear * 0.5;
+  };
+}
+// make a surface (once a page: the bytes are kept), a slice a step
+function* surfMake(name) {
+  if (SURF[name]) return SURF[name];
+  const r = RECIPES[name], w = r.w, h = r.h, px = yield* r.make(), H = new Float32Array(w * h), col = new Uint8Array(w * h * 4), orm = new Uint8Array(w * h * 4), emi = r.emi ? new Uint8Array(w * h * 4) : null;
+  const o = { h: 0, r: 0, g: 0, b: 0, ro: 1, me: 0, ao: 1, e: 0 }, c8 = (x) => x <= 0 ? 0 : x >= 1 ? 255 : (x * 255 + 0.5) | 0;
+  let t0 = performance.now();
+  for (let j = 0; j < h; j++) {
+    const v = (j + 0.5) / h;
+    for (let i = 0; i < w; i++) {
+      o.ao = 1; o.me = 0; o.e = 0; px((i + 0.5) / w, v, o); const k = j * w + i, q = k * 4;
+      H[k] = o.h; col[q] = c8(o.r); col[q + 1] = c8(o.g); col[q + 2] = c8(o.b); col[q + 3] = 255; orm[q] = c8(o.ao); orm[q + 1] = c8(o.ro); orm[q + 2] = c8(o.me); orm[q + 3] = 255;
+      if (emi) { const e = c8(o.e); emi[q] = emi[q + 1] = emi[q + 2] = e; emi[q + 3] = 255; }
+    }
+    if (performance.now() - t0 > SLICE) { yield; t0 = performance.now(); }
+  }
+  const nrm = new Uint8Array(w * h * 4);
+  for (let j = 0; j < h; j++) {
+    const jr = j * w, jn = ((j + 1) % h) * w, jp = ((j + h - 1) % h) * w;
+    for (let i = 0; i < w; i++) {
+      const dx = (H[jr + (i + 1) % w] - H[jr + (i + w - 1) % w]) * 0.5, dy = (H[jn + i] - H[jp + i]) * 0.5, l = Math.sqrt(dx * dx + dy * dy + 1), q = (jr + i) * 4;
+      nrm[q] = (-dx / l * 0.5 + 0.5) * 255; nrm[q + 1] = (-dy / l * 0.5 + 0.5) * 255; nrm[q + 2] = (1 / l * 0.5 + 0.5) * 255; nrm[q + 3] = 255;
+    }
+    if (performance.now() - t0 > SLICE) { yield; t0 = performance.now(); }
+  }
+  return (SURF[name] = { w, h, col, nrm, orm, emi });
+}
+function surfTex(T, S, which, rep) {
+  const t = new T.DataTexture(S[which], S.w, S.h, T.RGBAFormat, T.UnsignedByteType);
+  t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+  if (which === 'col' || which === 'emi') t.colorSpace = T.SRGBColorSpace;
+  if (rep) t.repeat.set(rep[0], rep[1]); t.needsUpdate = true; return t;
+}
+// what bright metal mirrors down here: a dark rock vault, the warm glow of lamps low round it (an equirectangular picture, once a page)
+let ENVC = null;
+function envCanvas() {
+  if (ENVC) return ENVC;
+  const W = 256, H = 128, c = canvas(W, H), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1a1510'); g.addColorStop(0.4, '#4a3a2a'); g.addColorStop(0.55, '#6a5038'); g.addColorStop(0.7, '#3a2c20'); g.addColorStop(1, '#201810'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const R = rng(77); x.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++) { const px = R() * W, py = H * (0.35 + R() * 0.3), r = 16 + R() * 30, gg = x.createRadialGradient(px, py, 0, px, py, r); gg.addColorStop(0, 'rgba(255,190,110,0.9)'); gg.addColorStop(1, 'rgba(255,140,60,0)'); x.fillStyle = gg; x.fillRect(px - r, py - r, r * 2, r * 2); }
+  return (ENVC = c);
+}
+// hewn rock as a height (units): chunks of cs across, each a low pyramid of five planar faces, the highest of them standing (faceted,
+// cracked between, no two alike)
+function facets(seed, cs) {
+  return (x, y) => {
+    const X = x / cs, Y = y / cs, xi = Math.floor(X), yi = Math.floor(Y); let best = -1e9;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = xi + i, cy = yi + j, hs = (Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663) ^ seed) | 0, sx = cx + 0.15 + 0.7 * hash1(hs), sy = cy + 0.15 + 0.7 * hash1(hs + 1), dx = X - sx, dy = Y - sy;
+      let m = -1e9; const a0 = hash1(hs + 2) * 6.2832;
+      for (let f = 0; f < 5; f++) { const a = a0 + f * 1.2566 + (hash1(hs + 4 + f) - 0.5) * 0.7; m = Math.max(m, dx * Math.cos(a) + dy * Math.sin(a)); }
+      const v = (hash1(hs + 3) - 0.5) * 0.45 - m * (0.5 + 0.35 * hash1(hs + 9)); if (v > best) best = v;
+    }
+    return best * cs;
+  };
+}
+// the mine cart and any other model shipped beside the page (idle/models/scenery-<name>.js sets window.DCIdleScenery[name])
+const MODEL_ST = {};
+// geometries joined into one (not indexed): positions, normals, uvs; the parts are freed
+function joinGeos(T, list) {
+  const L = list.map(g => { const q = g.index ? g.toNonIndexed() : g; if (q !== g) g.dispose(); if (!q.attributes.normal) q.computeVertexNormals(); return q; });
+  const nv = L.reduce((s, g) => s + g.attributes.position.count, 0), pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2); let o = 0;
+  for (const g of L) { const c = g.attributes.position.count; pos.set(g.attributes.position.array.subarray(0, c * 3), o * 3); nor.set(g.attributes.normal.array.subarray(0, c * 3), o * 3); if (g.attributes.uv) uv.set(g.attributes.uv.array.subarray(0, c * 2), o * 2); o += c; g.dispose(); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.computeBoundingSphere(); return g;
+}
+function b64(s, Type) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
 
 // ------------------------------------------------------------------ the regions
 const REGIONS = {};
@@ -911,16 +1215,21 @@ REGIONS.cultist = {
   look: { fog: 0x0a0610, near: 3, far: 15 },
   build: function* (K) {
     const T = K.T, R = K.rng(101), ZW = -5.0, H = 13, X0 = -1.7, X1 = 2.7, Z1 = -2.5, CX = (X0 + X1) / 2;
-    const wall = K.mat('necro', 'wall', { vc: true, tint: [0.36, 0.33, 0.4] }); yield;
-    const rune = K.mat('necro', 'wall2', { vc: true, tint: [0.38, 0.34, 0.42] }); yield;
-    const floor = K.mat('necro', 'floor2', { vc: true, tint: [0.5, 0.46, 0.54] }); yield;
-    const rock = K.mat('necro', 'floor', { vc: true, tint: [0.42, 0.38, 0.46] }); yield;
+    // (the stone made here at full detail - dressed courses, worn flags, plain ashlar, the carved panels and the round sigil - not the game's
+    // 64-pixel pattern; the runes' grooves glow from their floors, slowly, as if something breathed behind the stone)
+    const wall = yield* K.surface('templeWall', { rep: [1 / 4, 1 / 4], vc: true, metal: 0, tint: [0.92, 0.9, 0.95] });
+    const floor = yield* K.surface('templeFloor', { rep: [1 / 4, 1 / 4], vc: true, metal: 0, tint: [0.66, 0.6, 0.74] });
+    const rock = yield* K.surface('templeStone', { rep: [1 / 2, 1 / 2], vc: true, metal: 0 });
+    const rune = yield* K.surface('runes', { metal: 0, vc: true, glow: 0x9a48e8, glowK: 1.0 });
+    const circ = yield* K.surface('circle', { metal: 0, glow: 0xa868ff, glowK: 1.5 });
+    const sig = circ.clone(); sig.emissive.setHex(0x86e060); sig.emissiveIntensity = 1.2;
+    K.anim((t) => { const b = 0.5 + 0.5 * Math.sin(t * 0.7), c = 0.5 + 0.5 * Math.sin(t * 0.9 + 1.3); rune.emissiveIntensity = 0.45 + 0.6 * b * b; circ.emissiveIntensity = 0.9 + 0.8 * c; sig.emissiveIntensity = 0.7 + 0.7 * (0.5 + 0.5 * Math.sin(t * 0.55 + 2)); });
     const fa = (x, z) => ramp((z - ZW) / 1.2, 0.45) * (1 + 0.6 * Math.exp(-((x - CX) ** 2) / 4 - ((z - Z1) ** 2) / 2));
     yield;
     // the floor, open at the back where the stair goes down
-    K.ground({ mat: floor, x0: -26, x1: X0, z0: ZW, z1: 24, step: 0.5, uv: { s: 0.5 }, vary: 0.28, seed: 103, ao: fa });
-    K.ground({ mat: floor, x0: X1, x1: 28, z0: ZW, z1: 24, step: 0.5, uv: { s: 0.5 }, vary: 0.28, seed: 103, ao: fa });
-    K.ground({ mat: floor, x0: X0, x1: X1, z0: Z1, z1: 24, step: 0.5, uv: { s: 0.5 }, vary: 0.28, seed: 103, ao: fa });
+    K.ground({ mat: floor, x0: -26, x1: X0, z0: ZW, z1: 24, step: 0.5, uv: { s: 1 }, vary: 0.2, seed: 103, ao: fa });
+    K.ground({ mat: floor, x0: X1, x1: 28, z0: ZW, z1: 24, step: 0.5, uv: { s: 1 }, vary: 0.2, seed: 103, ao: fa });
+    K.ground({ mat: floor, x0: X0, x1: X1, z0: Z1, z1: 24, step: 0.5, uv: { s: 1 }, vary: 0.2, seed: 103, ao: fa });
     yield;
     // the stair: down from the floor's edge toward the wall, into the arch; parapets either side
     const SN = 9, SD = (Z1 - ZW) / SN;
@@ -930,8 +1239,17 @@ REGIONS.cultist = {
     // the back wall, and the great arch the stair runs down into, its depths lit from below
     const AO = (u, y) => ramp((y + 2) / 0.4, 0.4) * (0.55 + 0.45 * Math.max(0.03, 1 - Math.max(0, y) / 8) ** 1.5);
     yield;
-    // (the runes cut in panels low on the wall between plain courses; over them the plain stone climbs into the dark)
-    for (let x = -26; x < 28; x += 2) if (x + 2 <= -2 || x >= 4) { const r = (x + 26) % 6 === 2; K.wall({ mat: r ? rune : wall, x0: x, x1: x + 2, z: ZW, h: r ? 2.4 : H, ao: AO }); if (r) K.wall({ mat: wall, x0: x, x1: x + 2, z: ZW, y0: 2.4, h: H - 2.4, ao: (u, y) => AO(u, y + 2.4) }); }
+    // (the plain courses climb into the dark; low on them, slabs set in moulded frames, the runes cut deep in them)
+    for (let x = -26; x < 28; x += 2) if (x + 2 <= -2 || x >= 4) K.wall({ mat: wall, x0: x, x1: x + 2, z: ZW, h: H, ao: AO });
+    { let q = 0; for (const cx of [-4.0, 4.95, -9.9, 11.0, -15.6, 16.6]) if (K.seen(cx)) {
+      const y0 = 0.35, w = 1.56, h = 1.86, ce = q++ % 4, g = K.S.rbox(w, h, 0.07, 0.012).clone();
+      const U = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < U.count; i++) U.setXY(i, (Math.min(1, Math.max(0, P.getX(i) / w + 0.5)) + (ce & 1)) * 0.5, (Math.min(1, Math.max(0, P.getY(i) / h + 0.5)) + (ce >> 1)) * 0.5);
+      aoAttr(T, g, (xx, y) => AO(0, y + y0 + h / 2) * 1.1); K.add(new T.Mesh(g, rune), { at: [cx, y0 + h / 2, ZW + 0.035], cast: true, merge: true });
+      // (its frame: a moulded sill and head, plain jambs)
+      K.block(rock, cx - w / 2 - 0.12, y0 - 0.16, ZW, cx + w / 2 + 0.12, y0 - 0.02, ZW + 0.14, (xx, y) => AO(0, y) * 0.95);
+      K.block(rock, cx - w / 2 - 0.12, y0 + h + 0.02, ZW, cx + w / 2 + 0.12, y0 + h + 0.16, ZW + 0.12, (xx, y) => AO(0, y));
+      for (const sd of [-1, 1]) K.block(rock, cx + sd * (w / 2 + 0.02) - (sd > 0 ? 0 : 0.08), y0 - 0.02, ZW, cx + sd * (w / 2 + 0.02) + (sd > 0 ? 0.08 : 0), y0 + h + 0.02, ZW + 0.1, (xx, y) => AO(0, y));
+    } }
     K.archWall({ mat: wall, x0: -2, x1: 4, z: ZW, y0: -2, h: H + 2, cx: CX, w: X1 - X0 - 0.2, ah: 4.4, depth: 3.5, steps: 10, inAo: (u) => 0.1 + 0.6 * u + 0.6 * Math.exp(-(u * u) / 0.02), end: wall, ao: (u, y) => AO(u, y - 2), side: rock });
     yield;
     K.light(CX, -1.0, ZW - 1.6, 0x8ae05a, 2.2, 8, 0.15); K.glowAt(CX, -0.6, ZW - 2.6, 3.6, 0x9ae060, 0.55, true); K.glowAt(CX, 0.3, Z1 - 0.8, 3.2, 0x7ad050, 0.25, true);
@@ -949,20 +1267,20 @@ REGIONS.cultist = {
     K.furn('candelabra', AX - 0.85, AZ + 0.1, { y: 0.24, scale: 0.42 }); K.furn('candelabra', AX + 0.85, AZ + 0.1, { y: 0.24, scale: 0.42 }); yield;
     K.light(AX, 1.0, AZ + 0.4, 0xffa050, 1.3, 5, 0.25);
     K.furn('tskull', 8.0, -4.0, { scale: 0.45, rot: -0.3 }); yield;
-    for (const x of [-2.9, 4.0, -10.6, 11.8]) K.furn('banner', x, ZW + 0.01, { y: 1.2, scale: 0.6, tint: [0.45, 0.25, 0.75] }); yield;
-    { const g = new T.PlaneGeometry(3.4, 3.4); g.rotateX(-Math.PI / 2); const m = new T.MeshBasicMaterial({ map: circleTex(T, 7), color: 0xb070ff, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-      const me = new T.Mesh(g, m); me.renderOrder = 1; K.add(me, { at: [7.6, 0.01, -2.6], receive: false }); K.anim((t) => { m.opacity = 0.45 + 0.2 * Math.sin(t * 1.7); }); }
-    K.light(7.6, 0.6, -2.6, 0xa060ff, 1.4, 5, 0.1);
+    for (const [x, y] of [[-4.0, 2.75], [4.95, 2.75], [-12.8, 1.2], [13.8, 1.2]]) K.furn('banner', x, ZW + 0.01, { y, scale: 0.6, tint: [0.45, 0.25, 0.75] }); yield;
+    // the circle of power: a round slab let into the floor, the sigil cut in it
+    { const g = new T.CylinderGeometry(1.72, 1.78, 0.06, 72, 1); aoAttr(T, g, () => 0.8); const me = new T.Mesh(g, [rock, circ, rock]); K.add(me, { at: [5.9, 0.012, -2.75], receive: true }); }
+    K.light(5.9, 0.6, -2.75, 0xa060ff, 1.2, 5, 0.1);
     yield;
     // over the arch: the cult's great sigil, burning faintly in the stone, and its hangings either side
-    { const g = new T.PlaneGeometry(4.2, 4.2); const m = new T.MeshBasicMaterial({ map: circleTex(T, 11), color: 0x7ad050, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.4 });
-      const me = new T.Mesh(g, m); K.add(me, { at: [CX, 6.9, ZW + 0.03], receive: false }); K.anim((t) => { m.opacity = 0.32 + 0.1 * Math.sin(t * 0.9); }); }
+    { const g = new T.CylinderGeometry(2.0, 2.06, 0.14, 72, 1); g.rotateX(Math.PI / 2); g.rotateZ(Math.PI); aoAttr(T, g, () => 0.7); const me = new T.Mesh(g, [rock, sig, rock]); K.add(me, { at: [CX, 6.9, ZW + 0.07], receive: true, cast: true });
+      const rg = new T.TorusGeometry(2.1, 0.09, 10, 72); aoAttr(T, rg, () => 0.75); K.add(new T.Mesh(rg, rock), { at: [CX, 6.9, ZW + 0.08], merge: true }); }
     for (const x of [CX - 3.0, CX + 3.0]) K.furn('banner', x, ZW + 0.01, { y: 3.6, scale: 1.1, tint: [0.4, 0.22, 0.7] }); yield;
     yield;
     // candles along the walls and the altar, skulls, cobwebs
     const B = K.bones(); yield;
     for (const [x, z] of [[AX - 0.5, AZ + 0.45], [AX + 0.5, AZ + 0.45], [AX - 1.15, AZ + 0.75], [AX + 1.15, AZ + 0.75], [-3.8, ZW + 0.35], [-1.0 - 2, ZW + 0.4], [3.4 + 1, ZW + 0.35], [5.2, ZW + 0.4], [9.3, ZW + 0.35], [-9.8, ZW + 0.4]]) if (K.seen(x)) B.candles(x, z, Math.abs(z - AZ) < 1 && Math.abs(x - AX) < 1.5 ? (Math.abs(z - AZ) < 0.6 ? 0.24 : 0.12) : 0, (x * 31) | 0);
-    for (let i = 0; i < K.n(8); i++) { const x = -11 + R() * 24, z = -4.5 + R() * 1.6; if (K.clear(x, z, 0.4) && (x < X0 - 0.5 || x > X1 + 0.5)) B.heap(x, z, R() * 6, 190 + i); }
+    for (let i = 0; i < K.n(8); i++) { const x = -11 + R() * 24, z = -4.5 + R() * 1.6; if (K.clear(x, z, 0.4) && (x < X0 - 0.5 || x > X1 + 0.5) && Math.hypot(x - 5.9, z + 2.75) > 2.1) B.heap(x, z, R() * 6, 190 + i); }
     K.add(B.build(), { cast: false });
     K.prop('cobweb', -4.8, -3.6, { seed: 3 }); K.prop('skulls', 10.6, -3.0, { seed: 7 }); yield;
     yield;
@@ -973,82 +1291,120 @@ REGIONS.cultist = {
   }
 };
 
-/* The Clockwork Mine - machines still digging for no one: a great stope hewn out of ore-veined rock, held up by timbering. A mine
-   track runs along it behind the battle; a winding engine of meshing gears turns on its frame at the back with no hand at it, a
-   second train of wheels grinds on the rock face; a smith's forge glows by its anvil; standing lanterns light it; a gallery of planks
-   runs along the face high up, with a ladder; ore glitters in the rock, coal grit on the floor */
+/* The Clockwork Mine - machines still digging for no one: a great stope hewn out of ore-veined rock, held up by timbering bolted and
+   strapped with iron. A mine track runs along it behind the battle, an ore cart standing on it; a winding engine of cast wheels turns
+   on its frame at the back with no hand at it (its axles in flanged bearings on a cross timber, the drum behind winding its rope into
+   the dark), a second train of wheels grinds on a board against the face; a smith's forge glows by its anvil; standing lanterns light
+   it; a gallery of planks runs along the face high up, with a ladder; quartz and gold vein the rock, coal grit on the floor */
 REGIONS.construct = {
   name: 'The Clockwork Mine',
   look: { fog: 0x100c09, near: 3, far: 17 },
   build: function* (K) {
-    const T = K.T, R = K.rng(111), N = vnoise(113), ZB = -5.0;
+    const T = K.T, R = K.rng(111), N = vnoise(113), ZB = -5.0, hi = K.q.density >= 1, mid = K.q.density > 0.5;
     const RY = (x, z) => 8.6 + 1.6 * fbm(N, x * 0.22 + 20, z * 0.22) + Math.max(0, z) * 0.08;
-    const dirt = K.mat('mine', 'floor', { vc: true, tint: [0.52, 0.46, 0.4] }); yield;
-    const ore = K.mat('mine', 'wall2', { vc: true, tint: [0.52, 0.45, 0.4] }); yield;
-    const wood = K.mat('mine', 'wood', { vc: true, tint: [0.6, 0.5, 0.4] }); yield;
-    const stone = K.mat('mine', 'trim', { tint: [0.5, 0.45, 0.4] }); yield;
-    const iron = K.metal({ col: 0x34363c, spec: 0x26282c, shine: 18, seed: 7 }), brass = K.metal({ col: 0x6e4c22, spec: 0x3a2c18, shine: 22, seed: 9 });
-    K.ground({ mat: dirt, x0: -26, x1: 28, z0: ZB - 0.5, z1: 24, step: 0.5, uv: { s: 0.6, r: 0.5 }, vary: 0.32, seed: 115, ao: (x, z) => ramp((z - ZB) / 1.6, 0.45) });
+    const cart = K.model('minecart'), cart0 = cart.next();   // (its file starts loading now; it is wanted at the end)
+    const rock = yield* K.surface('mineRock', { rep: [1 / 3.2, 1 / 3.2], vc: true, ns: 0.9 });
+    const dirt = yield* K.surface('mineFloor', { rep: [1 / 3, 1 / 3], vc: true, ns: 0.8 });
+    const wood = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.78, 0.74, 0.7] });
+    const brass = yield* K.surface('brass', { rep: [2.2, 2.2], vc: true, env: 1.6 });
+    const iron = yield* K.surface('iron', { rep: [2.2, 2.2], vc: true, env: 1.2, metal: 0.85 });
+    K.ground({ mat: dirt, x0: -26, x1: 28, z0: ZB - 0.5, z1: 24, step: 0.5, uv: { s: 1, r: 0.35 }, vary: 0.22, seed: 115, ao: (x, z) => ramp((z - ZB) / 1.6, 0.45) });
     yield;
-    // the rock face, hewn rough, veined with ore, climbing into the dark; the roof of the stope far up
-    K.rockFace({ mat: ore, x0: -26, x1: 28, y0: -0.5, y1: 12, z: ZB, step: 0.4, uv: 0.5,
-      dz: (x, y) => (fbm(N, x * 0.45, y * 0.45) - 0.5) * 1.3 + (fbm(N, x * 1.6 + 5, y * 1.6) - 0.5) * 0.3 - y * 0.05,
-      ao: (x, y, d) => ramp((y + 0.4) / 0.8, 0.45) * Math.max(0.06, 1 - y / 10) ** 1.2 * Math.min(1.25, 0.7 + d * 0.55) });
-    K.roof({ mat: ore, x0: -26, x1: 28, z0: ZB - 1.5, z1: 18, step: 0.9, uv: 0.5, y: RY, ao: () => 0.25 });
+    // the rock face: hewn in chunks with planar faces (real relief, its own shadows), bulging and leaning, climbing into the dark
+    const FA = facets(117, 0.85), FB = facets(119, 0.32);
+    const dz = (x, y) => (fbm(N, x * 0.3, y * 0.3) - 0.5) * 1.1 + FA(x, y) * 0.9 + FB(x + 3.1, y) * 0.35 - y * 0.05;
+    const fao = (x, y, d) => ramp((y + 0.4) / 0.8, 0.45) * Math.max(0.06, 1 - y / 10) ** 1.2 * Math.min(1.2, 0.72 + d * 0.5);
+    const st = hi ? 0.085 : mid ? 0.14 : 0.24;
+    yield* K.rockFaceG({ mat: rock, x0: -14, x1: 16, y0: -0.5, y1: 7.5, z: ZB, step: st, uv: 1, dz, ao: fao }); yield;
+    K.rockFace({ mat: rock, x0: -14, x1: 16, y0: 7.5, y1: 12, z: ZB, step: 0.35, uv: 1, dz, ao: fao });
+    K.rockFace({ mat: rock, x0: -26, x1: -14, y0: -0.5, y1: 12, z: ZB, step: 0.35, uv: 1, dz, ao: fao });
+    K.rockFace({ mat: rock, x0: 16, x1: 28, y0: -0.5, y1: 12, z: ZB, step: 0.35, uv: 1, dz, ao: fao });
+    K.roof({ mat: rock, x0: -26, x1: 28, z0: ZB - 1.5, z1: 18, step: 0.6, uv: 1, y: (x, z) => RY(x, z) + FA(x, z) * 0.5, ao: () => 0.25 });
     yield;
-    // the timbering: posts along the face under a running cap, struts, and frames across the stope at the sides
-    const PX = [-14, -10.2, -6.4, -2.6, 4.6, 8.4, 12.2, 16];
-    const WA = (x, y) => ramp(y / 0.4, 0.55) * 0.85;
-    for (const x of PX) { if (!K.seen(x)) continue; K.block(wood, x - 0.13, 0, ZB + 0.25, x + 0.13, 2.9, ZB + 0.5, WA); }
-    K.block(wood, -16, 2.9, ZB + 0.2, 18, 3.16, ZB + 0.55, () => 0.6);
-    for (const x of PX) { if (!K.seen(x)) continue; for (const s of [-1, 1]) { const me = new T.Mesh(K.S.rbox(0.1, 0.9, 0.1, 0.015).clone(), wood); me.rotation.z = s * 0.7; K.add(me, { at: [x + s * 0.32, 2.62, ZB + 0.37], merge: true, cast: true }); } }
-    for (const x of [-7.2, 8.0]) { K.block(wood, x - 0.13, 0, ZB + 0.2, x + 0.13, 3.2, ZB + 0.46, WA); K.block(wood, x - 0.13, 0, 1.6, x + 0.13, 3.2, 1.86, WA); K.block(wood, x - 0.15, 3.2, ZB + 0.15, x + 0.15, 3.48, 2.0, () => 0.55); }
+    // the timbering: posts along the face under a running cap, struts, iron straps and bolts at every joint, frames across the stope
+    const PX = [-14, -10.2, -6.4, -2.6, 4.6, 8.4, 12.2, 16], WA = (x, y) => ramp(y / 0.4, 0.55) * 0.85, CZ = ZB + 0.5;
+    for (const x of PX) { if (!K.seen(x)) continue; K.beam(wood, x - 0.13, 0, ZB + 0.25, x + 0.13, 2.9, CZ, WA); }
+    K.beam(wood, -16, 2.9, ZB + 0.2, 18, 3.16, ZB + 0.55, () => 0.6);
+    const strut = (x, y, z, len, ang, w) => { const me = K.beam(wood, -w / 2, -len / 2, -w / 2, w / 2, len / 2, w / 2, () => 0.75); me.position.set(x, y, z); me.rotation.z = ang; return me; };
+    for (const x of PX) { if (!K.seen(x)) continue;
+      for (const s of [-1, 1]) strut(x + s * 0.34, 2.6, ZB + 0.37, 0.95, s * 0.72, 0.1);
+      if (mid) { K.strap(x, 2.92, CZ, 0.075, 0.42, iron); K.strap(x, 1.2, CZ, 0.3, 0.06, iron); } }
+    for (const x of [-7.2, 8.0]) { K.beam(wood, x - 0.13, 0, ZB + 0.2, x + 0.13, 3.2, ZB + 0.46, WA); K.beam(wood, x - 0.13, 0, 1.6, x + 0.13, 3.2, 1.86, WA); K.beam(wood, x - 0.15, 3.2, ZB + 0.15, x + 0.15, 3.48, 2.0, () => 0.55);
+      if (mid) for (const z of [ZB + 0.46, 1.86]) K.strap(x, 3.2, z, 0.08, 0.5, iron); }
     yield;
     // the gallery high on the face: planks on brackets, a rail, a ladder up to it
     const GY = 4.6;
-    K.block(wood, -12, GY, ZB + 0.2, 14, GY + 0.08, ZB + 1.1, () => 0.5);
-    for (let x = -12; x <= 14; x += 2.2) { if (!K.seen(x)) continue; K.block(wood, x - 0.06, GY + 0.08, ZB + 1.0, x + 0.06, GY + 0.95, ZB + 1.1, () => 0.55); const me = new T.Mesh(K.S.rbox(0.09, 1.2, 0.09, 0.015).clone(), wood); me.rotation.x = -0.75; K.add(me, { at: [x, GY - 0.45, ZB + 0.65], merge: true }); }
-    K.block(wood, -12, GY + 0.86, ZB + 1.02, 14, GY + 0.95, ZB + 1.1, () => 0.6);
-    { const LX = 10.6; for (const s of [-1, 1]) K.block(wood, LX + s * 0.22 - 0.04, 0, ZB + 1.15, LX + s * 0.22 + 0.04, GY + 0.9, ZB + 1.23, WA); for (let y = 0.3; y < GY + 0.6; y += 0.32) K.block(wood, LX - 0.22, y, ZB + 1.16, LX + 0.22, y + 0.05, ZB + 1.22, () => 0.6); }
+    K.beam(wood, -12, GY, ZB + 0.2, 14, GY + 0.08, ZB + 1.1, () => 0.5);
+    for (let x = -12; x <= 14; x += 2.2) { if (!K.seen(x)) continue; K.beam(wood, x - 0.06, GY + 0.08, ZB + 1.0, x + 0.06, GY + 0.95, ZB + 1.1, () => 0.55); const me = K.beam(wood, -0.045, -0.6, -0.045, 0.045, 0.6, 0.045, () => 0.5); me.position.set(x, GY - 0.45, ZB + 0.65); me.rotation.x = -0.75; }
+    K.beam(wood, -12, GY + 0.86, ZB + 1.02, 14, GY + 0.95, ZB + 1.1, () => 0.6);
+    { const LX = 10.6; for (const s of [-1, 1]) K.beam(wood, LX + s * 0.22 - 0.04, 0, ZB + 1.15, LX + s * 0.22 + 0.04, GY + 0.9, ZB + 1.23, WA); for (let y = 0.3; y < GY + 0.6; y += 0.32) K.beam(wood, LX - 0.22, y, ZB + 1.16, LX + 0.22, y + 0.05, ZB + 1.22, () => 0.6); }
     yield;
     // the track along the stope, behind the battle
     K.rails({ x0: -18, x1: 20, z: -2.95, gauge: 0.34, iron, wood });
     yield;
-    // the winding engine at the back: meshing wheels on a frame, a drum and its rope going up into the dark; a train of wheels on the face
-    const spin = [];
-    const gear = (x, y, z, r, teeth, mat, sp, ph) => { const g = K.gear({ r, teeth, th: Math.max(0.06, r * 0.14), mat, spokes: r > 0.5 ? 6 : 4 }); g.position.set(x, y, z); g.rotation.z = ph || 0; K.add(g, { cast: true }); spin.push([g, sp, ph || 0]); return g; };
-    const EX = 1.4, EZ = ZB + 0.95;
-    for (const s of [-1, 1]) { K.block(wood, EX + s * 1.25 - 0.13, 0, EZ - 0.35, EX + s * 1.25 + 0.13, 3.4, EZ - 0.1, WA); K.block(wood, EX + s * 1.25 - 0.13, 0, EZ + 0.3, EX + s * 1.25 + 0.13, 3.4, EZ + 0.55, WA); }
-    K.block(wood, EX - 1.5, 3.4, EZ - 0.38, EX + 1.5, 3.62, EZ + 0.58, () => 0.6);
-    gear(EX - 0.35, 1.95, EZ + 0.62, 1.0, 36, brass, 0.25, 0); yield; gear(EX + 0.86, 1.4, EZ + 0.62, 0.42, 15, iron, -0.25 * 36 / 15, 0.2); yield;
-    { const drum = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 0.9, 28, 1), wood); drum.rotation.x = Math.PI / 2; drum.position.set(EX - 0.35, 1.95, EZ + 0.1); K.add(drum, { cast: true });
-      const ax = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 1.4, 16), iron); ax.rotation.x = Math.PI / 2; K.add(ax, { at: [EX - 0.35, 1.95, EZ + 0.3], merge: true }); }
-    const rope = new T.MeshLambertMaterial({ color: 0x2e2618 });
-    K.add(new T.Mesh(new T.CylinderGeometry(0.02, 0.02, RY(EX, EZ) - 2.27, 6), rope), { at: [EX - 0.35 + 0.32, (RY(EX, EZ) + 2.27) / 2 - 0.3, EZ + 0.1], merge: true });
-    gear(-9.0, 3.9, ZB + 0.75, 0.7, 26, iron, 0.18, 0); yield; gear(-8.05, 3.38, ZB + 0.8, 0.36, 13, brass, -0.18 * 26 / 13, 0.1); gear(-9.95, 3.1, ZB + 0.8, 0.3, 11, brass, -0.18 * 26 / 11, 0.3); yield;
-    K.anim((t) => { for (const [g, sp, ph] of spin) { g.rotation.z = ph + t * sp; g.updateMatrixWorld(true); } });
+    // the winding engine: posts and a cross timber; on it, in flanged bearings, a great wheel and its pinion meshing (pitch circles touching,
+    // the pinion turned so a tooth meets a gap), the great wheel's shaft running back through to the rope drum between the posts
+    const spin = [], EX = 1.4, EZ = ZB + 0.95, EY = 1.95, GZ = -3.05;
+    const mesh2 = (a, b) => { const al = Math.atan2(b.y - a.y, b.x - a.x); return { k: -a.n / b.n, c: al + Math.PI - Math.PI / b.n + al * a.n / b.n, a }; };
+    const gear = (x, y, z, m, n, mat, arms) => { const g = K.gear2({ m, n, th: Math.max(0.07, m * 2.6), mat, arms }); g.position.set(x, y, z); K.add(g, { cast: true }); const q = { g, x, y, n, rp: g.userData.rp }; return q; };
+    const G1 = gear(EX - 0.5, EY, GZ, 0.055, 36, brass), rp1 = G1.rp; yield;
+    const G2 = gear(EX - 0.5 + rp1 + 0.055 * 7, EY, GZ, 0.055, 14, iron); yield;
+    const FL = G1.x - rp1 - 0.4, FR = G2.x + G2.rp + 0.35, FW = FR - FL;
+    for (const xx of [FL, FR]) { K.beam(wood, xx - 0.13, 0, EZ - 0.35, xx + 0.13, 3.4, EZ - 0.1, WA); K.beam(wood, xx - 0.13, 0, EZ + 0.3, xx + 0.13, 3.4, EZ + 0.55, WA); }
+    K.beam(wood, FL - 0.25, 3.4, EZ - 0.38, FR + 0.25, 3.62, EZ + 0.58, () => 0.6);
+    K.beam(wood, FL - 0.17, EY - 0.13, EZ + 0.55, FR + 0.17, EY + 0.13, EZ + 0.79, () => 0.7);
+    K.beam(wood, FL - 0.17, EY - 0.13, EZ - 0.6, FR + 0.17, EY + 0.13, EZ - 0.36, () => 0.5);
+    for (const s of [-1, 1]) { const me = K.beam(wood, -0.06, -0.62, -0.06, 0.06, 0.62, 0.06, () => 0.7); me.position.set(s < 0 ? FL + 0.42 : FR - 0.42, 2.92, EZ + 0.62); me.rotation.z = s * 0.85; }
+    if (mid) for (const xx of [FL, FR]) { K.strap(xx, EY, EZ + 0.79, 0.07, 0.5, iron); K.strap(xx, 3.42, EZ + 0.58, 0.07, 0.4, iron); }
+    const M2 = mesh2(G1, G2);
+    for (const q of [G1, G2]) K.bearing(q.x, q.y, EZ + 0.79, q === G1 ? 0.05 : 0.035, iron, { shaft: q === G1 ? 0.0 : 0.3 });
+    { const sg = new T.CylinderGeometry(0.05, 0.05, 1.5, 20); sg.rotateX(Math.PI / 2); K.add(new T.Mesh(sg, iron), { at: [G1.x, EY, EZ - 0.05], merge: true, cast: true });
+      const dg = new T.CylinderGeometry(0.3, 0.3, 0.62, 32, 1); dg.rotateX(Math.PI / 2); const U = dg.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getY(i) * 0.62, U.getX(i) * 1.9);
+      const drum = new T.Mesh(dg, wood); drum.position.set(G1.x, EY, EZ + 0.1); K.add(drum, { cast: true, merge: true });
+      for (const dz2 of [-0.31, 0, 0.31]) { const bg = new T.TorusGeometry(0.302, 0.014, 6, 40); K.add(new T.Mesh(bg, iron), { at: [G1.x, EY, EZ + 0.1 + dz2], merge: true }); }
+      const fl = new T.CylinderGeometry(0.4, 0.4, 0.04, 32); fl.rotateX(Math.PI / 2); for (const dz2 of [-0.33, 0.33]) K.add(new T.Mesh(fl.clone(), wood), { at: [G1.x, EY, EZ + 0.1 + dz2], merge: true, cast: true }); fl.dispose(); }
+    const rope = new T.MeshStandardMaterial({ color: 0x2a2014, roughness: 0.95, metalness: 0 });
+    K.add(new T.Mesh(new T.CylinderGeometry(0.022, 0.022, RY(EX, EZ) - EY, 8), rope), { at: [G1.x + 0.3, (RY(EX, EZ) + EY) / 2, EZ + 0.1], merge: true });
+    // the train on the face: a board of planks bolted to the rock, three wheels in a row on it
+    const FX = -9.0, FY = 3.5, FZ = ZB + 1.0;
+    if (K.seen(FX)) {
+      for (let i = 0; i < 4; i++) K.beam(wood, FX - 1.6 + i * 0.8, FY - 1.25, FZ - 0.42, FX - 0.82 + i * 0.8, FY + 1.1, FZ - 0.3, () => 0.7);
+      for (const y of [FY - 0.95, FY + 0.8]) K.beam(wood, FX - 1.7, y - 0.07, FZ - 0.5, FX + 1.7, y + 0.07, FZ - 0.42, () => 0.6);
+      const F1 = gear(FX, FY, FZ, 0.05, 28, iron); yield;
+      const a2 = -0.55, d2 = F1.rp + 0.05 * 13 / 2, F2 = gear(FX + Math.cos(a2) * d2, FY + Math.sin(a2) * d2, FZ + 0.04, 0.05, 13, brass);
+      const a3 = Math.PI + 0.4, d3 = F1.rp + 0.05 * 11 / 2, F3 = gear(FX + Math.cos(a3) * d3, FY + Math.sin(a3) * d3, FZ + 0.04, 0.05, 11, brass); yield;
+      for (const q of [F1, F2, F3]) K.bearing(q.x, q.y, FZ - 0.3, 0.03, iron, { shaft: 0.3 });
+      spin.push([F1.g, 0.16, 0], [F2.g, mesh2(F1, F2), 0], [F3.g, mesh2(F1, F3), 0]);
+    }
+    spin.push([G1.g, 0.22, 0], [G2.g, M2, 0]);
+    K.anim((t) => { for (const s of spin) { const g = s[0]; if (typeof s[1] === 'number') g.rotation.z = s[2] + t * s[1]; else { const M = s[1], drv = M.a.g.rotation.z; g.rotation.z = M.c + M.k * drv; } g.updateMatrixWorld(true); } });
     yield;
     // the smithy: forge and anvil, and the stores
-    K.forge(-5.2, -3.9, { rot: 0.25, stone, wood, iron }); yield;
+    K.forge(-5.2, -3.9, { rot: 0.25, stone: rock, wood, iron }); yield;
     K.anvil(-3.9, -3.3, { rot: -0.4, wood, iron }); yield;
     for (const [kd, x, z, r] of [['cask', 6.2, -4.2, 0], ['cask', 6.7, -3.9, 1.4], ['crate', 9.6, -3.7, 0.3], ['sacks', 10.2, -4.3, 0.7], ['crate', -11.6, -3.6, -0.2], ['rubble', 12.8, -2.4, 0], ['heap', -13.4, -2.8, 0]])
     { if (K.clear(x, z, 0.5)) { if (kd === 'cask') K.furn('cask', x, z, { rot: r, scale: 0.42 }); else K.prop(kd, x, z, { rot: r, seed: (x * 17) | 0, blob: kd === 'crate' ? 0.28 : 0 }); } yield; }
-    yield;
-    // ore: heaps of broken rock at the face, crystals of it glittering
-    const cg = K.S.crystal(), oreM = new T.MeshPhongMaterial({ color: 0x6a4e1c, emissive: 0x3a2008, specular: 0xffe0a0, shininess: 90 }), oreB = new T.MeshPhongMaterial({ color: 0x2e5470, emissive: 0x0a2438, specular: 0xd0f0ff, shininess: 90 }); yield;
-    for (let i = 0; i < K.n(18); i++) {
-      const x = -13 + R() * 27, z = ZB + 0.7 + R() * 1.4, r = 0.18 + R() * 0.4; if (!K.clear(x, z, r)) continue;
-      K.add(K.boulder(r, 210 + i, { color: R() < 0.5 ? '#6a5a4a' : '#7a6a58' }), { at: [x, r * 0.15, z], rot: R() * 6, scale: [1, 0.65, 1], cast: true, merge: true });
-      for (let k = 0; k < 3; k++) { const me = new T.Mesh(cg, i % 3 ? oreM : oreB); me.rotation.set((R() - 0.5) * 1.4, R() * 6, (R() - 0.5) * 1.4); K.add(me, { at: [x + (R() - 0.5) * r, r * 0.4 + R() * r * 0.3, z + (R() - 0.5) * r], scale: 1.2 + R() * 1.4, merge: true }); }
+    // broken rock heaped at the foot of the face, chunks of the face's own stone
+    for (let i = 0; i < K.n(16); i++) {
+      const x = -13 + R() * 27, z = ZB + 0.8 + R() * 1.3, r = 0.14 + R() * 0.32; if (!K.clear(x, z, r) || Math.abs(x - EX) < 1.6) continue;
+      const g = new T.DodecahedronGeometry(r, 1), P = g.attributes.position, s = R() * 100;
+      for (let k = 0; k < P.count; k++) { const px = P.getX(k), py = P.getY(k), pz = P.getZ(k), f = 0.75 + 0.5 * hash1(((px * 40) | 0) * 31 + ((py * 40) | 0) * 7 + ((pz * 40) | 0) + s); P.setXYZ(k, px * f, py * f * 0.6, pz * f); }
+      g.computeVertexNormals(); const U = g.attributes.uv; for (let k = 0; k < U.count; k++) U.setXY(k, P.getX(k) + P.getZ(k) + x, P.getY(k) + z);
+      K.add(new T.Mesh(g, rock), { at: [x, r * 0.25, z], rot: R() * 6, cast: true, merge: true });
     }
-    for (let i = 0; i < K.n(26); i++) { const x = -13 + R() * 27, y = 0.4 + R() * 3.6, z = ZB + 0.06 + (fbm(N, x * 0.45, y * 0.45) - 0.5) * 1.3 + (fbm(N, x * 1.6 + 5, y * 1.6) - 0.5) * 0.3 - y * 0.05; const me = new T.Mesh(cg, i % 3 ? oreM : oreB); me.rotation.set(Math.PI / 2 + (R() - 0.5), R() * 6, (R() - 0.5)); K.add(me, { at: [x, y, z], scale: 1 + R() * 1.6, merge: true }); }
     yield;
     // lanterns standing along the track, the floor's grit, dust in the air
     K.furn('lamppost', -1.8, -3.7, { scale: 0.5 }); K.furn('lamppost', 5.4, -3.6, { scale: 0.5 }); K.furn('lamppost', 13.2, -3.4, { scale: 0.5 }); yield;
-    K.light(-1.62, 0.95, -3.5, 0xffb060, 1.3, 6, 0.08); K.light(5.58, 0.95, -3.4, 0xffb060, 1.3, 6, 0.08);
-    K.decals({ kind: 'ash', n: K.n(70), x0: -12, x1: 14, z0: ZB + 0.4, z1: 6, s: [0.6, 1.6], seed: 117 }); yield;
-    K.decals({ kind: 'stain', n: K.n(30), x0: -12, x1: 14, z0: ZB + 0.4, z1: 6, s: [0.8, 2], seed: 119 }); yield;
+    K.light(-1.62, 0.95, -3.5, 0xffb060, 1.3, 6, 0.08); K.light(5.58, 0.95, -3.4, 0xffb060, 1.3, 6, 0.08); K.light(EX + 0.4, 3.0, -2.2, 0xffc080, 1.1, 5.5, 0.04);
+    K.decals({ kind: 'ash', n: K.n(50), x0: -12, x1: 14, z0: ZB + 0.4, z1: 6, s: [0.6, 1.6], seed: 117 }); yield;
     K.motes({ n: K.n(180), x0: -7, x1: 8, z0: -4.5, z1: 1.5, y0: 0.2, y1: 5, col: 0xffd0a0, size: 0.026 });
+    // the ore cart on the track (a model of its own: made from a picture, iron worn to rust, ore heaped in it)
+    let cd = cart0.done ? cart0.value : null; if (!cart0.done) for (;;) { const r = cart.next(); if (r.done) { cd = r.value; break; } yield r.value; }
+    if (cd) {
+      const geo = K.modelGeo(cd), cm = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: iron.roughnessMap, metalnessMap: iron.metalnessMap, aoMap: iron.aoMap, normalMap: iron.normalMap || null, envMap: K.envTex(), envMapIntensity: 0.7 });
+      if (cm.normalMap) cm.normalScale.set(0.6, 0.6);
+      const me = new T.Mesh(geo, cm); me.name = 'idle:cart'; K.add(me, { at: [3.75, 0.075, -2.95], rot: 0.0, cast: true });
+    }
   }
 };
 
@@ -1067,7 +1423,7 @@ function create(o) {
   const fog = new T.Fog(0x000000, 1e4, 2e4); scene.fog = fog;
   const bg = new T.Color(0x000000);
   let cur = null;              // { key, root, anims, it, t0, ms, done, token }
-  let token = 0, ready = false, disposed = false, T0 = 0, camRef = null;
+  let token = 0, ready = false, disposed = false, T0 = 0, camRef = null, rendRef = null;
 
   function freeCurrent() {
     if (!cur) return;
@@ -1088,7 +1444,7 @@ function create(o) {
     if (!cur || cur.done || !cur.it) return;
     const t0 = performance.now();
     try {
-      while (performance.now() - t0 < BUDGET) { const t1 = performance.now(), r = cur.it.next(), d = performance.now() - t1; if (d > cur.maxStep) { cur.maxStep = d; cur.maxAt = cur.steps; } (cur.log || (cur.log = [])).push(Math.round(d)); cur.steps = (cur.steps || 0) + 1; if (r.done) { if (!cur.joining) { cur.joining = true; cur.it = joinStill(cur); continue; } cur.done = true; break; } }
+      while (performance.now() - t0 < BUDGET) { const t1 = performance.now(), r = cur.it.next(), d = performance.now() - t1; if (r.value === 'wait' && !r.done) { cur.steps = (cur.steps || 0) + 1; break; } if (d > cur.maxStep) { cur.maxStep = d; cur.maxAt = cur.steps; } (cur.log || (cur.log = [])).push(Math.round(d)); cur.steps = (cur.steps || 0) + 1; if (r.done) { if (!cur.joining) { cur.joining = true; cur.it = joinStill(cur); continue; } cur.done = true; break; } }
     } catch (e) { console.warn('scenery: ' + cur.key + ': ' + (e && e.stack || e)); cur.done = true; cur.failed = true; }
     cur.ms += performance.now() - t0;
     if (cur.done && !cur.failed) finish(R);
@@ -1364,6 +1720,18 @@ function create(o) {
         geo.computeVertexNormals(); aoAttr(T, geo, (x, y, z) => g.ao ? g.ao(x, y, z - g.z) : 1);
         const m = new T.Mesh(geo, g.mat); m.name = 'idle:rockFace'; return own(m, { receive: true, merge: true });
       },
+      // the same, fine enough for real relief, worked out a band of rows a step (yield* it)
+      *rockFaceG(g) {
+        const st = g.step, nx = Math.max(1, Math.round((g.x1 - g.x0) / st)), ny = Math.max(1, Math.round((g.y1 - g.y0) / st)), us = g.uv || 1;
+        const geo = new T.PlaneGeometry(g.x1 - g.x0, g.y1 - g.y0, nx, ny); geo.translate((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, 0);
+        const P = geo.attributes.position, U = geo.attributes.uv, col = new Float32Array(P.count * 3); let t0 = performance.now();
+        for (let i = 0; i < P.count; i++) {
+          const x = P.getX(i), y = P.getY(i), d = g.dz(x, y); P.setZ(i, g.z + d); U.setXY(i, x * us, y * us); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = g.ao ? g.ao(x, y, d) : 1;
+          if ((i & 255) === 0 && performance.now() - t0 > SLICE) { yield; t0 = performance.now(); }
+        }
+        geo.setAttribute('color', new T.BufferAttribute(col, 3)); yield; geo.computeVertexNormals(); geo.computeBoundingSphere();
+        const m = new T.Mesh(geo, g.mat); m.name = 'idle:rockFace'; return own(m, { receive: true });
+      },
       // hanging strands (moss, vines, roots, sea wrack) as crossed cards, one mesh: o { kind, pts:[[x, y, z, length]], w (width), col:[r,g,b],
       // seed }; the strand's top at (x, y, z)
       hang(h) {
@@ -1563,6 +1931,137 @@ function create(o) {
         const L = 0.05, n = Math.floor(len / L), tg = new T.TorusGeometry(0.026, 0.008, 6, 12); tg.scale(1, 1.5, 1);
         for (let i = 0; i < n; i++) { const g = tg.clone(); if (i & 1) g.rotateY(Math.PI / 2); own(new T.Mesh(g, mat), { at: [x, y - i * L, z], merge: true, cast: true }); }
         tg.dispose();
+      },
+      // a texture to the card now, in a step of the build, not in the first frame that draws it
+      upload(t) { if (rendRef && t) try { rendRef.initTexture(t); } catch (e) { /* drawn later then */ } },
+      // a surface of RECIPES as a material (yield* it): o { rep:[u, v] tiles a texture unit, tint:[r,g,b], vc (vertex shading), ns (normal
+      // strength), glow (emissive colour of the grooves), glowK, env (mirrors the lamp-lit vault: metal), metal (0..1 times the map's) }.
+      // Low quality leaves out the normal map.
+      *surface(name, o) {
+        o = o || {}; const Sd = yield* surfMake(name), rep = o.rep || [1, 1], ts = [];
+        const map = surfTex(T, Sd, 'col', rep), orm = surfTex(T, Sd, 'orm', rep); ts.push(map, orm);
+        const m = new T.MeshStandardMaterial({ map, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: o.metal === undefined ? 1 : o.metal, vertexColors: !!o.vc });
+        if (o.tint) m.color.setRGB(o.tint[0], o.tint[1], o.tint[2]);
+        if (Q.density > 0.5) { m.normalMap = surfTex(T, Sd, 'nrm', rep); m.normalScale.set(o.ns || 1, o.ns || 1); ts.push(m.normalMap); }
+        if (Sd.emi && o.glow) { m.emissiveMap = surfTex(T, Sd, 'emi', rep); m.emissive = new T.Color(o.glow); m.emissiveIntensity = o.glowK || 1; ts.push(m.emissiveMap); }
+        if (o.env) { m.envMap = K.envTex(); m.envMapIntensity = o.env; }
+        for (const t of ts) { K.upload(t); yield; }
+        return m;
+      },
+      envTex() { if (!c.env) { const t = new T.CanvasTexture(envCanvas()); t.mapping = T.EquirectangularReflectionMapping; t.colorSpace = T.SRGBColorSpace; c.env = t; } return c.env; },
+      // a sawn timber from corner to corner, its arrises eased, the grain (a texture's v) running along its length: ao(x, y) its shading
+      beam(mat, x0, y0, z0, x1, y1, z1, ao) {
+        const ex = [x1 - x0, y1 - y0, z1 - z0], ax = ex.indexOf(Math.max(ex[0], ex[1], ex[2])), L = ex[ax];
+        const a = ax === 0 ? ex[2] : ex[0], b = ax === 1 ? ex[2] : ex[1], c2 = Math.min(0.022, a * 0.16, b * 0.16), sh = new T.Shape(), hx = a / 2, hy = b / 2;
+        sh.moveTo(-hx + c2, -hy); sh.lineTo(hx - c2, -hy); sh.quadraticCurveTo(hx, -hy, hx, -hy + c2); sh.lineTo(hx, hy - c2); sh.quadraticCurveTo(hx, hy, hx - c2, hy);
+        sh.lineTo(-hx + c2, hy); sh.quadraticCurveTo(-hx, hy, -hx, hy - c2); sh.lineTo(-hx, -hy + c2); sh.quadraticCurveTo(-hx, -hy, -hx + c2, -hy);
+        const geo = new T.ExtrudeGeometry(sh, { depth: L, steps: Math.max(1, Math.ceil(L / 0.4)), bevelEnabled: false, curveSegments: 3 }); geo.translate(0, 0, -L / 2);
+        if (ax === 0) geo.rotateY(Math.PI / 2); else if (ax === 1) geo.rotateX(-Math.PI / 2);
+        geo.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); geo.clearGroups();
+        aoAttr(T, geo, (x, y) => ao ? ao(x, y) : ramp((y - y0) / 0.25, 0.5));
+        return own(new T.Mesh(geo, mat), { cast: true, merge: true });
+      },
+      // iron bolt heads (hexagonal, a washer under each) facing +z at [[x, y, z]], or turned by rx/ry
+      bolts(list, mat, o) {
+        o = o || {}; const r = o.r || 0.02, hg = new T.CylinderGeometry(r * 0.92, r, r * 0.7, 6), wg = new T.CylinderGeometry(r * 1.45, r * 1.45, r * 0.22, 12);
+        for (const [x, y, z] of list) for (const [g, dz] of [[wg, r * 0.11], [hg, r * 0.22 + r * 0.35]]) {
+          const q = g.clone(); q.rotateX(Math.PI / 2); q.translate(0, 0, dz); if (o.rx) q.rotateX(o.rx); if (o.ry) q.rotateY(o.ry); q.translate(x, y, z); own(new T.Mesh(q, mat), { merge: true, cast: false });
+        }
+        hg.dispose(); wg.dispose();
+      },
+      // a flat iron strap w x h (turned rz in its plane) on a face toward +z at (x, y, z), bolted through at its ends
+      strap(x, y, z, w, h, mat, rz) {
+        const g = S.rbox(w, h, 0.014, 0.005).clone(); g.translate(0, 0, 0.007); if (rz) g.rotateZ(rz); g.translate(x, y, z);
+        const U = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < U.count; i++) U.setXY(i, P.getX(i) * 2 + P.getZ(i) * 2, P.getY(i) * 2);
+        own(new T.Mesh(g, mat), { merge: true, cast: false });
+        const L = Math.max(w, h) / 2 - Math.min(w, h) * 0.6, c = Math.cos(rz || 0), s = Math.sin(rz || 0), along = w >= h ? [c, s] : [-s, c];
+        K.bolts([[x + along[0] * L, y + along[1] * L, z + 0.014], [x - along[0] * L, y - along[1] * L, z + 0.014]], mat, { r: Math.min(w, h) * 0.24 });
+      },
+      // a cast gear wheel (machine part, axle along z, centred, turn it with rotation.z): a toothed rim (bevelled teeth, a near-involute flank, a
+      // filleted root), arms with filleted windows and a rib down each, a chamfered hub, its bolts and a nut on the shaft; grime shaded into
+      // its recesses (vertex colours). o { m (module: tooth size), n (teeth), th, arms, mat } -> Mesh; its pitch radius in userData.rp
+      gear2(o) {
+        const m = o.m, n = o.n, rp = m * n / 2, ra = rp + m, rr = rp - 1.25 * m, bv = m * 0.12, th = o.th || m * 3, ri = rr - 1.7 * m, rh = Math.max(m * 2.2, rp * 0.17), rs = rh * 0.42;
+        const PR = [[rr - bv, 0.78], [rr + 0.25 * m, 0.6], [rp - 0.45 * m, 0.535], [rp, 0.5], [rp + 0.45 * m, 0.42], [ra - 0.2 * m, 0.32], [ra - bv, 0.24]], pa = Math.PI / n;
+        const sh = new T.Shape(); let first = true;
+        const P = (r, a) => { const x = Math.cos(a) * r, y = Math.sin(a) * r; if (first) { sh.moveTo(x, y); first = false; } else sh.lineTo(x, y); };
+        for (let k = 0; k < n; k++) {
+          const a = k / n * Math.PI * 2;
+          for (let i = 0; i < PR.length; i++) P(PR[i][0], a - PR[i][1] * pa);
+          P(ra - bv, a); for (let i = PR.length - 1; i >= 0; i--) P(PR[i][0], a + PR[i][1] * pa);
+          for (let s = 1; s < 3; s++) P(rr - bv - m * 0.08 * Math.sin(s / 3 * Math.PI), a + 0.78 * pa + s / 3 * (2 * pa - 1.56 * pa));
+        }
+        sh.closePath(); const hole = new T.Path(); hole.absarc(0, 0, ri, 0, Math.PI * 2, true); sh.holes.push(hole);
+        const parts = [];
+        const ext = (shape, depth, b2, segs) => { const g = new T.ExtrudeGeometry(shape, { depth: depth - b2 * 2, bevelEnabled: b2 > 0, bevelThickness: b2, bevelSize: b2 * 0.9, bevelSegments: segs || 2, curveSegments: 6 }); g.translate(0, 0, -(depth - b2 * 2) / 2); return g; };
+        parts.push(ext(sh, th, bv));
+        // the arms: a web with windows (filleted) cut through it, thinner than the rim; a rib down each arm's middle
+        const na = o.arms || (rp > 0.45 ? 6 : rp > 0.25 ? 4 : 0), tw = th * 0.46, wo = ri + m * 0.4, web = new T.Shape(); web.absarc(0, 0, wo, 0, Math.PI * 2, false);
+        const ah = Math.max(m * 1.1, rp * 0.07), fr = Math.min(m * 1.6, (ri - rh) * 0.18);
+        if (na) {
+          const Ro = ri - m * 0.9, Ri = rh + m * 1.2;
+          for (let k = 0; k < na; k++) {
+            const a0 = k / na * Math.PI * 2, a1 = (k + 1) / na * Math.PI * 2, d0 = Math.asin(Math.min(0.9, ah / Ro)), d1 = Math.asin(Math.min(0.9, ah / Ri)), hp = new T.Path();
+            const pt = (r, a) => [Math.cos(a) * r, Math.sin(a) * r], C1 = pt(Ro, a0 + d0), C2 = pt(Ro, a1 - d0), C3 = pt(Ri, a1 - d1), C4 = pt(Ri, a0 + d1);
+            const tow = (A, B, d) => { const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy); return [A[0] + dx / l * d, A[1] + dy / l * d]; };
+            const s0 = tow(C1, C4, fr); hp.moveTo(s0[0], s0[1]); const e1 = pt(Ro, a0 + d0 + fr / Ro); hp.quadraticCurveTo(C1[0], C1[1], e1[0], e1[1]);
+            for (let s = 1; s < 8; s++) { const q = pt(Ro, a0 + d0 + fr / Ro + (a1 - a0 - 2 * d0 - 2 * fr / Ro) * s / 8); hp.lineTo(q[0], q[1]); }
+            const e2 = pt(Ro, a1 - d0 - fr / Ro); hp.lineTo(e2[0], e2[1]); const s2 = tow(C2, C3, fr); hp.quadraticCurveTo(C2[0], C2[1], s2[0], s2[1]);
+            const s3 = tow(C3, C2, fr); hp.lineTo(s3[0], s3[1]); const e3 = pt(Ri, a1 - d1 - fr / Ri); hp.quadraticCurveTo(C3[0], C3[1], e3[0], e3[1]);
+            const e4 = pt(Ri, a0 + d1 + fr / Ri); hp.lineTo(e4[0], e4[1]); const s4 = tow(C4, C1, fr); hp.quadraticCurveTo(C4[0], C4[1], s4[0], s4[1]); hp.lineTo(s0[0], s0[1]);
+            web.holes.push(hp);
+          }
+        } else { for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, rc = (ri + rh) / 2, hp = new T.Path(); hp.absarc(Math.cos(a) * rc, Math.sin(a) * rc, (ri - rh) * 0.28, 0, Math.PI * 2, true); if (ri - rh > m * 3) web.holes.push(hp); } }
+        { const hh = new T.Path(); hh.absarc(0, 0, rh * 0.95, 0, Math.PI * 2, true); web.holes.push(hh); }
+        parts.push(ext(web, tw, Math.min(bv, tw * 0.15), 1));
+        if (na) for (let k = 0; k < na; k++) { const a = k / na * Math.PI * 2, L = ri - rh, rib = S.rbox(L, ah * 0.55, th * 0.86, ah * 0.2).clone(); rib.translate((ri + rh) / 2, 0, 0); rib.rotateZ(a); parts.push(rib); }
+        // the hub: chamfered, longer than the rim is thick; six bolts on its face; the shaft's nut
+        const hl = th * 1.6, ch = Math.min(rh * 0.15, hl * 0.12), hub = new T.LatheGeometry([[rs, -hl / 2], [rh - ch, -hl / 2], [rh, -hl / 2 + ch], [rh, hl / 2 - ch], [rh - ch, hl / 2], [rs, hl / 2]].map(q => new T.Vector2(q[0], q[1])), 28);
+        hub.rotateX(Math.PI / 2); parts.push(hub);
+        const br = Math.max(0.008, rh * 0.11), hx = new T.CylinderGeometry(br * 0.9, br, br * 0.8, 6); hx.rotateX(Math.PI / 2);
+        for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.3, q = hx.clone(); q.translate(Math.cos(a) * (rh + rs) / 2, Math.sin(a) * (rh + rs) / 2, hl / 2 + br * 0.4); parts.push(q); }
+        const nut = new T.CylinderGeometry(rs * 1.25, rs * 1.35, rs * 0.9, 6); nut.rotateX(Math.PI / 2); nut.translate(0, 0, hl / 2 + rs * 0.45); parts.push(nut);
+        const sh2 = new T.CylinderGeometry(rs * 0.72, rs * 0.72, rs * 0.7, 16); sh2.rotateX(Math.PI / 2); sh2.translate(0, 0, hl / 2 + rs * 1.1); parts.push(sh2); hx.dispose();
+        // one geometry: positions, normals, uvs (in units: the metal's texture tiles by its repeat) and the grime in the hollows
+        const geo = joinGeos(T, parts), Pp = geo.attributes.position, col = new Float32Array(Pp.count * 3), Uu = geo.attributes.uv;
+        for (let i = 0; i < Pp.count; i++) {
+          const x = Pp.getX(i), y = Pp.getY(i), z = Pp.getZ(i), r = Math.hypot(x, y), deep = Math.abs(z) < th * 0.42 ? 1 : 0.35;
+          let k = 0.82 - deep * (0.42 * Math.exp(-(((r - ri) / (1.4 * m)) ** 2)) + 0.4 * Math.exp(-(((r - rh) / (1.6 * m)) ** 2)));
+          if (r > rp) k = Math.min(1, k + 0.18 * (r - rp) / m); if (Math.abs(z) > th * 0.48 && r > ri) k += 0.08;
+          col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = Math.max(0.25, Math.min(1, k));
+        }
+        geo.setAttribute('color', new T.BufferAttribute(col, 3));
+        const me = new T.Mesh(geo, o.mat); me.userData.rp = rp; me.userData.dcNoJoin = true; me.name = 'idle:gear'; return me;
+      },
+      // a flanged bearing on a timber face toward +z: a square plate, four bolts, a round housing; the shaft (radius rs) through it
+      bearing(x, y, z, rs, mat, o) {
+        o = o || {}; const s = rs * 5, g = S.rbox(s, s, s * 0.14, s * 0.06).clone(); g.translate(x, y, z + s * 0.07); own(new T.Mesh(g, mat), { merge: true, cast: true });
+        const hb = new T.CylinderGeometry(rs * 1.7, rs * 2.1, s * 0.4, 24); hb.rotateX(Math.PI / 2); hb.translate(x, y, z + s * 0.14 + s * 0.2); own(new T.Mesh(hb, mat), { merge: true, cast: true });
+        K.bolts([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * s * 0.36, y + b * s * 0.36, z + s * 0.14]), mat, { r: s * 0.075 });
+        if (o.shaft) { const sg = new T.CylinderGeometry(rs, rs, o.shaft, 18); sg.rotateX(Math.PI / 2); sg.translate(x, y, z + o.shaft / 2 - 0.05); own(new T.Mesh(sg, o.shaftMat || mat), { merge: true, cast: true }); }
+      },
+      // a model shipped beside the page (yield* it): its data, or null when it cannot be had (the place builds without it)
+      *model(name) {
+        const G = window.DCIdleScenery || (window.DCIdleScenery = {});
+        if (!G[name] && !MODEL_ST[name]) {
+          MODEL_ST[name] = 'loading'; const s = document.createElement('script'); s.src = 'models/scenery-' + name + '.js'; s.async = true;
+          s.onload = () => { MODEL_ST[name] = G[name] ? 'ok' : 'bad'; }; s.onerror = () => { MODEL_ST[name] = 'bad'; }; document.head.appendChild(s);
+        }
+        const t0 = performance.now(); while (!G[name] && MODEL_ST[name] === 'loading' && performance.now() - t0 < 10000) yield 'wait';
+        return G[name] || null;
+      },
+      // a mesh from a model's data { box:[x0,y0,z0,x1,y1,z1], p (Uint16 positions over the box), n (Int8 normals), c (Uint8 rgb), i (Uint16|Uint32
+      // indices), i32 } -> BufferGeometry, its uvs projected on the box's sides (for a detail texture)
+      modelGeo(d) {
+        const p = b64(d.p, Uint16Array), nn = b64(d.n, Int8Array), cc = b64(d.c, Uint8Array), ix = b64(d.i, d.i32 ? Uint32Array : Uint16Array), B = d.box, nv = p.length / 3;
+        const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+        for (let i = 0; i < nv; i++) {
+          for (let a = 0; a < 3; a++) { pos[i * 3 + a] = B[a] + (B[a + 3] - B[a]) * p[i * 3 + a] / 65535; nor[i * 3 + a] = nn[i * 3 + a] / 127; col[i * 3 + a] = Math.pow(cc[i * 3 + a] / 255, 2.2); }
+          const ax = Math.abs(nor[i * 3]), ay = Math.abs(nor[i * 3 + 1]), az = Math.abs(nor[i * 3 + 2]), x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+          if (ax >= ay && ax >= az) { uv[i * 2] = z; uv[i * 2 + 1] = y; } else if (ay >= az) { uv[i * 2] = x; uv[i * 2 + 1] = z; } else { uv[i * 2] = x; uv[i * 2 + 1] = y; }
+        }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+        g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g;
       }
     };
     return K;
@@ -1582,7 +2081,7 @@ function create(o) {
     },
     frame(dt, view, R) {
       if (disposed) return;
-      camRef = view && view.camera || camRef;
+      camRef = view && view.camera || camRef; if (R) rendRef = R;
       if (cur && !cur.done) step(R); else if (cur && cur.wait && R) waiting(R);
       T0 += dt; TIME.value = T0; S.tick(T0);
       if (!ready || !cur) return;
