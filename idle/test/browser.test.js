@@ -346,6 +346,7 @@ test('fullscreen', async (t) => {
   try { await page.waitForFunction(() => (document.fullscreenElement || document.webkitFullscreenElement) && (document.fullscreenElement || document.webkitFullscreenElement).id === 'scenewrap', null, { timeout: tmo(6000) }); }
   catch (e) { t.skip('the browser refused fullscreen (headless?)'); }
   await page.waitForFunction((w) => document.getElementById('scene').getBoundingClientRect().width !== w || document.getElementById('scenewrap').getBoundingClientRect().height >= window.innerHeight - 2, w0, { timeout: tmo(8000) });
+  await page.waitForFunction(() => /Leave/.test(document.getElementById('btnFull').getAttribute('aria-label') || ''), null, { timeout: tmo(4000) }).catch(() => {});
   const r = await page.evaluate(() => { const b = document.getElementById('scenewrap').getBoundingClientRect(); return { w: b.width, h: b.height, iw: innerWidth, ih: innerHeight, label: document.getElementById('btnFull').getAttribute('aria-label') }; });
   check(Math.abs(r.w - r.iw) < 3 && Math.abs(r.h - r.ih) < 3, 'scene does not fill the screen: ' + JSON.stringify(r));
   check(/Leave/.test(r.label), 'fullscreen button label did not flip: ' + r.label);
