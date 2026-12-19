@@ -38,14 +38,14 @@
                         count: arrows in a volley (5 - 7 by default) or ice shards (6),
                         fromHeight / toHeight: the height of an end given as an Object3D or a Vector3 (default 0.86) }
            kinds      heal      green-gold motes rise round the target, a soft ring at its feet   (1.7 s, lands 0.35)
-                      smite     a column of holy light strikes down on the target                  (1.4 s, lands 0.22)
+                      smite     a shaft of holy light comes down on the target, widens, narrows away  (1.4 s, lands 0.22)
                       fireball  a ball of fire flies at the target, then bursts: shockwave, embers (lands on arrival)
-                      frost     a volley of ice shards, then a burst of frost                      (lands with the first shard)
+                      frost     a volley of spinning ice crystals that shatter on the target, then a burst of frost (lands with the first shard)
                       lightning a jagged bolt; opts.chain lets it jump on                           (0.7 s+, lands 0.06)
-                      volley    5 - 7 arrows loosed in an arc (the game's own arrows, DC3D.projectile)
+                      volley    5 - 7 arrows loosed in an arc (the game's own arrows, DC3D.projectile), a faint streak and glint on each
                       shield    a hexagonal bubble round the target; it ripples when struck         (4 s, up 0.2)
                       warcry    a shockwave runs over the ground from the caster, kicking up dust  (1.3 s, 0.15)
-                      backstab  a dark streak to the target's back and a slash across it            (0.85 s, 0.3)
+                      backstab  a dark violet-edged streak to the target's back, shadow after-images, a slash (0.85 s, 0.3)
                       curse     violet tendrils wind up round the target                            (2 s, lands 0.6)
                       rage      red flames burn round the caster                                    (3 s)
                       drain     a stream of red motes flows from the target to the caster           (1.7 s, 0.25)
@@ -64,9 +64,9 @@
      .info()                    { live, kinds, particles (live / pool), ribbons, pools, drawCalls (what it adds now), quality, calm }
 
    COST: one draw call for all particles, one for all ribbons, one per live ring, glow card, column, bubble or fireball,
-   one for all ice shards, three for all arrows; 0 when idle. Eight companions casting every 1.5 - 3 s: about 22 draw
+   one for all ice shards and fragments, three for all arrows; 0 when idle. Eight companions casting every 1.5 - 3 s: about 22 draw
    calls on average (34 at most), fx.update about 0.03 ms a frame. Pools: 40 effects, 4096 particles (High; 3072
-   Medium, 1536 Low), 48 ribbons of 32 points, 16 rings, 12 glow cards, 8 columns, 4 bubbles, 6 fireballs, 48 shards,
+   Medium, 1536 Low), 48 ribbons of 32 points, 16 rings, 12 glow cards, 8 columns, 4 bubbles, 6 fireballs, 96 shards (ice and its fragments),
    32 arrows. A cast that finds a pool empty draws less; with every effect slot taken the oldest effect ends.
    ========================================================================== */
 (function () {
@@ -80,7 +80,7 @@ const QUALITY = {
   low:    { name: 'Low',    parts: 0.33, glow: false, cap: 1536 }
 };
 // pool sizes (fixed at create; a cast that finds a pool empty simply draws less)
-const MAX_FX = 40, P_CAP = 4096, RB = 48, RP = 32, N_RING = 16, N_FLARE = 12, N_COL = 8, N_DOME = 4, N_CORE = 6, N_SHARD = 48, N_ARROW = 32;
+const MAX_FX = 40, P_CAP = 4096, RB = 48, RP = 32, N_RING = 16, N_FLARE = 12, N_COL = 8, N_DOME = 4, N_CORE = 6, N_SHARD = 96, N_ARROW = 32;
 
 // colours, as they show on screen (the effects draw in display space, untouched by tone mapping)
 function C(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
@@ -213,10 +213,13 @@ void main(){
     float edge = smoothstep(-1.0, 0.7, v)*smoothstep(1.0, 0.72, v);
     float hot = exp(-pow(v - 0.72, 2.0)*90.0);
     e = mix(c, vec3(1.0), hot*0.8)*(edge*edge*0.9 + hot*1.3)*smoothstep(0.0, 0.25, u)*smoothstep(1.0, 0.8, u);
-  } else {                                           // shadow streak: a smear of darkness with a thin violet thread
-    float n = fbm(vec2(u*5.0 - uTime*4.0, v*2.0 + seed));
-    cov = exp(-v2*2.5)*(0.35 + 0.65*n)*0.8;
-    e = c*(exp(-v2*45.0)*1.1 + exp(-v2*6.0)*0.4)*(0.5 + 0.8*n);
+  } else {                                           // shadow streak: a dark core between keen violet edges, a steel line at the rim
+    float n = fbm(vec2(u*5.0 - uTime*4.0, v*2.0 + seed)), av = abs(v);
+    float ends = smoothstep(0.0, 0.07, u)*smoothstep(1.0, 0.95, u);
+    cov = smoothstep(1.0, 0.5, av)*(0.6 + 0.4*n)*0.92;
+    float edge = exp(-pow(av - 0.74, 2.0)*90.0)*(0.55 + 0.7*n), rim = exp(-pow(av - 0.83, 2.0)*500.0);
+    e = c*(edge*1.15 + exp(-v2*30.0)*0.18*n) + vec3(0.86, 0.9, 1.0)*rim*(0.35 + 0.5*u);
+    e *= ends; cov *= mix(0.5, 1.0, ends);
   }
   vec3 dark = c*0.06;
   gl_FragColor = vec4((e + dark*cov)*a, cov*a);
@@ -303,12 +306,18 @@ void main(){
   if (vWy < 0.0 || uA <= 0.001) discard;
   float facing = abs(dot(normalize(vN), normalize(vV))), v = vUv.y, u = vUv.x;
   vec3 e = vec3(0.0);
-  if (uStyle < 0.5){                                 // holy column: bright through its heart, streaks pouring down
+  if (uStyle < 0.5){                                 // holy column: a shaft of light, soft to its edges, rays pouring down in it, a keen core
     if (v < uCut) discard;
-    float s = fbm(vec2(u*18.0 + uSeed, v*3.0 + uTime*5.0));
-    float body = pow(facing, 2.2)*(0.55 + 0.6*s) + pow(facing, 12.0)*0.8;
-    float front = exp(-pow((v - uCut)*14.0, 2.0))*1.5;
-    e = mix(uCol2, uCol, pow(facing, 3.0))*(body + front*facing)*smoothstep(1.0, 0.55, v)*(1.0 + 1.2*exp(-v*14.0));
+    float x2 = 1.0 - facing*facing;                  // (how far off the axis, as seen)^2: 0 at the heart, 1 at the edge
+    float body = pow(1.0 - x2, 1.8), core = exp(-x2*60.0);
+    float a = u*6.2832;                              // (rays sampled round the circle, so they have no seam)
+    vec3 q = vec3(cos(a)*5.0, sin(a)*5.0, v*1.6 + uTime*2.6 + uSeed);
+    float r1 = vn3(q*vec3(1.0, 1.0, 1.0)), r2 = vn3(q*vec3(1.9, 1.9, 0.7) + vec3(7.0, 3.0, uTime*1.3));
+    float rays = 0.3 + 1.1*pow(r1, 3.0) + 0.8*pow(r2, 4.0);
+    float front = exp(-pow((v - uCut)*16.0, 2.0))*step(0.001, uCut);
+    float low = mix(0.38, 1.0, smoothstep(0.03, 0.3, v));   // (dimmer where the target stands, so it shows through)
+    vec3 c = mix(uCol2, uCol, body);
+    e = (c*body*rays*0.62*low + mix(uCol, vec3(1.0), 0.6)*core*(0.55 + 0.35*low) + uCol*front*body*1.2)*smoothstep(1.0, 0.45, v)*smoothstep(0.0, 0.02, v);
   } else if (uStyle < 1.5){                          // flames licking upward round a figure
     float n = fbm(vec2(u*10.0 + uSeed, v*2.4 - uTime*2.6)), n2 = vn(vec2(u*27.0, v*6.0 - uTime*5.0));
     float tall = 0.45 + 0.75*vn(vec2(u*7.0 + uSeed, uTime*0.7));
@@ -379,33 +388,41 @@ void main(){
   gl_FragColor = vec4(c*(0.3 + heat*1.05)*smoothstep(0.0, 0.4, facing)*uA, 0.0);
 }`;
 
-// ice shards: clear ice, bright at the edges, a little light caught inside
+// ice shards: faceted crystals of clear ice - each facet shaded from a fixed key light, a glassy rim, keen edges,
+// a bright core seen through the ice, the floor behind showing through tinted
 const ICE_VS = `
-attribute float aF;
-varying vec3 vN; varying vec3 vV; varying vec3 vO; varying float vF;
+attribute float aF; attribute vec3 aB;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying float vF; varying vec3 vB;
 void main(){
   #ifdef USE_INSTANCING
     mat4 im = instanceMatrix;
   #else
     mat4 im = mat4(1.0);
   #endif
-  vF = aF; vO = position;
+  vF = aF; vO = position; vB = aB;
   vec4 mv = modelViewMatrix * im * vec4(position, 1.0);
-  vN = normalize(normalMatrix * mat3(im) * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv;
+  vec3 s2 = vec3(dot(im[0].xyz, im[0].xyz), dot(im[1].xyz, im[1].xyz), dot(im[2].xyz, im[2].xyz));   // (normals under a stretched instance)
+  vN = normalize(normalMatrix * (mat3(im) * (normal / max(s2, vec3(1e-8))))); vV = -mv.xyz; gl_Position = projectionMatrix * mv;
 }`;
 const ICE_FS = `
 uniform float uTime;
-varying vec3 vN; varying vec3 vV; varying vec3 vO; varying float vF;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying float vF; varying vec3 vB;
 ${GLSL_NOISE}
 void main(){
   if (vF <= 0.001) discard;
-  vec3 n = normalize(vN), vd = normalize(vV); float facing = abs(dot(n, vd)), fr = pow(1.0 - facing, 2.0);
-  float glint = pow(max(dot(reflect(-vd, n), normalize(vec3(0.3, 0.8, 0.5))), 0.0), 24.0);
-  float inner = vn3(vO*60.0 + uTime*2.0);
-  vec3 deep = vec3(0.16, 0.52, 0.9), pale = vec3(0.75, 0.95, 1.0);
-  vec3 e = mix(deep, pale, fr)*(0.6 + fr*1.6 + inner*0.35) + vec3(1.0)*glint*1.5;
-  float cov = 0.35 + fr*0.35;
-  gl_FragColor = vec4((e + deep*0.2*cov)*vF, cov*vF);
+  vec3 n = normalize(vN), vd = normalize(vV); if (dot(n, vd) < 0.0) n = -n;
+  float facing = clamp(dot(n, vd), 0.0, 1.0), fr = pow(1.0 - facing, 2.2);
+  vec3 key = normalize((viewMatrix * vec4(0.45, 0.8, 0.4, 0.0)).xyz), fill = normalize((viewMatrix * vec4(-0.6, -0.2, 0.5, 0.0)).xyz);
+  float lam = max(dot(n, key), 0.0), back = max(dot(n, fill), 0.0);
+  float spec = pow(max(dot(reflect(-vd, n), key), 0.0), 36.0);
+  float edge = 1.0 - smoothstep(0.0, 0.09, min(vB.x, min(vB.y, vB.z)));
+  float axis = 1.0 - smoothstep(0.0, 0.03, length(vO.xy));
+  float core = pow(facing, 3.0)*(0.45 + 0.55*axis);
+  float glit = step(0.86, vn3(vO*170.0 + vec3(0.0, 0.0, uTime*3.0)))*facing;
+  vec3 deep = vec3(0.06, 0.3, 0.68), mid = vec3(0.36, 0.72, 1.0), pale = vec3(0.84, 0.96, 1.0);
+  vec3 e = deep*0.34 + mid*(lam*0.5 + back*0.12) + pale*(fr*0.7 + edge*0.62) + vec3(0.92, 0.98, 1.0)*(core*0.42 + glit*0.45) + vec3(1.0)*spec*1.4;
+  float cov = clamp(0.15 + fr*0.3 + edge*0.16 + lam*0.05, 0.0, 0.8);
+  gl_FragColor = vec4((e + deep*0.1*cov)*vF, cov*vF);
 }`;
 
 // ---------------------------------------------------------------- the manager
@@ -594,12 +611,18 @@ function create(o) {
     const mesh = addMesh(new T3.Mesh(coreGeo, shader(CORE_VS, CORE_FS, u)), 5); mesh.name = 'fx3d:fireball'; return { mesh, u };
   });
   // ice shards (one instanced mesh)
+  // an elongated, slightly irregular hexagonal bipyramid with a short waist: a long point forward (-z), a short one behind;
+  // flat facets (every triangle its own normal) and barycentrics so the shader can light the facet edges
   const shardGeo = (() => {
-    const pos = [], S = 6, ring = [];
-    for (let k = 0; k < S; k++) { const a = k / S * Math.PI * 2, r = k % 2 ? 0.026 : 0.034; ring.push([Math.cos(a) * r, Math.sin(a) * r, 0]); }
-    const tip = [0, 0, -0.19], tail = [0, 0, 0.07];
-    for (let k = 0; k < S; k++) { const a = ring[k], b = ring[(k + 1) % S]; pos.push(...a, ...b, ...tip, ...b, ...a, ...tail); }
+    const pos = [], bc = [], S = 6, r0 = [], r1 = [], RAD = [0.034, 0.027, 0.032, 0.025, 0.035, 0.028], TW = 0.35;
+    for (let k = 0; k < S; k++) { const a = k / S * Math.PI * 2, r = RAD[k];
+      r0.push([Math.cos(a) * r, Math.sin(a) * r, -0.025]); r1.push([Math.cos(a + TW) * r * 0.92, Math.sin(a + TW) * r * 0.92, 0.02]); }
+    const tip = [0.004, -0.003, -0.2], tail = [-0.003, 0.002, 0.085];
+    const tri = (a, b, c) => { pos.push(...a, ...c, ...b); bc.push(1, 0, 0, 0, 1, 0, 0, 0, 1); };   // (wound to face out)
+    for (let k = 0; k < S; k++) { const j = (k + 1) % S;
+      tri(r0[k], r0[j], tip); tri(r0[j], r0[k], r1[k]); tri(r0[j], r1[k], r1[j]); tri(r1[j], r1[k], tail); }
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    g.setAttribute('aB', new T3.Float32BufferAttribute(bc, 3));
     g.setAttribute('aF', new T3.InstancedBufferAttribute(new Float32Array(N_SHARD), 1).setUsage(T3.DynamicDrawUsage));
     own(g); return g;
   })();
@@ -619,13 +642,24 @@ function create(o) {
       });
     } catch (e) { arrowMeshes.length = 0; }
   }
-  const _p = new T3.Vector3(), _m4 = new T3.Matrix4(), _q = new T3.Quaternion(), _s = new T3.Vector3(), _z0 = new T3.Matrix4().makeScale(0, 0, 0), _negZ = new T3.Vector3(0, 0, -1);
+  const _p = new T3.Vector3(), _m4 = new T3.Matrix4(), _q = new T3.Quaternion(), _q2 = new T3.Quaternion(), _s = new T3.Vector3(), _z0 = new T3.Matrix4().makeScale(0, 0, 0), _negZ = new T3.Vector3(0, 0, -1), _ax = new T3.Vector3();
+  // the arrow model's point (its least z, the model points -z): the glint rides there
+  let arrowTip = -0.3;
+  if (arrowMeshes.length) { let z = 0; for (const im of arrowMeshes) { const g = im.geometry; if (!g.boundingBox) g.computeBoundingBox(); z = Math.min(z, g.boundingBox.min.z); } if (z < 0) arrowTip = z; }
   for (let i = 0; i < N_SHARD; i++) shardMesh.setMatrixAt(i, _z0);
   for (const im of arrowMeshes) for (let i = 0; i < N_ARROW; i++) im.setMatrixAt(i, _z0);
   function instTake(used, n) { for (let i = 0; i < n; i++) if (!used[i]) { used[i] = 1; return i; } return -1; }
-  // place instance i along direction (dx,dy,dz), size s; fade (shards only)
-  function shardSet(i, x, y, z, dx, dy, dz, s, f) {
-    if (i < 0) return; _s.set(dx, dy, dz).normalize(); _q.setFromUnitVectors(_negZ, _s); _s.set(s, s, s); _m4.compose(_p.set(x, y, z), _q, _s);
+  // place instance i along direction (dx,dy,dz), size s; fade (shards only); spin: turned that far about its long axis; th: its thickness (x s)
+  function shardSet(i, x, y, z, dx, dy, dz, s, f, spin, th) {
+    if (i < 0) return; _s.set(dx, dy, dz).normalize(); _q.setFromUnitVectors(_negZ, _s);
+    if (spin) { _q2.setFromAxisAngle(_negZ, spin); _q.multiply(_q2); }
+    th = th || 1; _s.set(s * th, s * th, s); _m4.compose(_p.set(x, y, z), _q, _s);
+    shardMesh.setMatrixAt(i, _m4); shardGeo.attributes.aF.array[i] = f; shardDirty = true;
+  }
+  // a tumbling fragment: turned ang about the axis seed picks, size s (squat: half as long), fade f
+  function shardChip(i, x, y, z, seed, ang, s, f) {
+    if (i < 0) return; _ax.set(Math.sin(seed * 7.1), Math.cos(seed * 13.7), Math.sin(seed * 3.3 + 1)).normalize(); _q.setFromAxisAngle(_ax, ang + seed * 6);
+    _s.set(s, s, s * 0.5); _m4.compose(_p.set(x, y, z), _q, _s);
     shardMesh.setMatrixAt(i, _m4); shardGeo.attributes.aF.array[i] = f; shardDirty = true;
   }
   function shardGive(i) { if (i < 0 || !shardUsed[i]) return; shardUsed[i] = 0; shardLive--; shardMesh.setMatrixAt(i, _z0); shardGeo.attributes.aF.array[i] = 0; shardDirty = true; }
@@ -660,8 +694,8 @@ function create(o) {
 
   // ------------------------------------------------ effects
   function mkFx() {
-    const e = { on: false, kind: '', id: 0, t: 0, dur: 0, hit: 0, A: mkSpot(), B: mkSpot(), C: [], nC: 0, rb: new Int16Array(16), ms: [], si: new Int16Array(8),
-      f: new Float32Array(256), light: null, ls: { i: 0, c: new T3.Color(), p: new T3.Vector3(), d: 0, dc: 2 }, calm: false, dx: 1, dz: 0, done: 0, ccol: null, onB: true };
+    const e = { on: false, kind: '', id: 0, t: 0, dur: 0, hit: 0, A: mkSpot(), B: mkSpot(), C: [], nC: 0, rb: new Int16Array(16), ms: [], si: new Int16Array(48),
+      f: new Float32Array(384), light: null, ls: { i: 0, c: new T3.Color(), p: new T3.Vector3(), d: 0, dc: 2 }, calm: false, dx: 1, dz: 0, done: 0, ccol: null, onB: true };
     for (let i = 0; i < 4; i++) e.C.push(mkSpot());
     for (let i = 0; i < 10; i++) e.ms.push(null);
     return e;
@@ -771,15 +805,17 @@ function create(o) {
     step(e, dt) {
       const B = e.B, t = e.t, H = B.H, sc = H / 0.86, hit = e.hit;
       const top = Math.max(5, H * 6);
+      // the shaft comes down narrow, widens as it strikes, then narrows to a thread and fades
+      const open = t < hit ? 0 : eo((t - hit) / 0.12), shut = cl((t - hit - 0.12) / 0.85), wk = (0.32 + 0.78 * open) * (1 - 0.72 * shut * shut * (3 - 2 * shut));
       const c = e.ms[0];
-      if (c) { c.mesh.position.copy(B.p); const w = B.R * (0.5 + 0.25 * eo((t - hit) / 0.6)) * (t < hit ? 0.6 : 1); c.mesh.scale.set(w, top, w);
-        c.u.uCut.value = t < hit ? 1 - t / hit : 0; c.u.uA.value = env(t, 0, 0.04, hit + 0.15, 1.2) * 0.75; }
+      if (c) { c.mesh.position.copy(B.p); const w = B.R * 1.05 * wk; c.mesh.scale.set(w, top, w); c.mesh.rotation.y = t * 0.6;
+        c.u.uCut.value = t < hit ? 1 - eo(t / hit) : 0; c.u.uA.value = env(t, 0, 0.03, hit + 0.3, 1.25) * (t < hit ? 0.8 : 0.62 + 0.25 * Math.exp(-(t - hit) * 9)); }
       const g = e.ms[1];
-      if (g) { g.mesh.position.copy(B.p); const w = B.R * (1.05 + 0.4 * eo((t - hit) / 0.6)); g.mesh.scale.set(w, top, w);
-        g.u.uCut.value = t < hit ? 1 - t / hit : 0; g.u.uA.value = env(t, 0, 0.05, hit + 0.05, 0.9) * 0.22; }
-      const r = e.ms[2]; if (r) { ringAt(r, B); const u = (t - hit) / 0.55; r.u.uR.value = 0.08 + 0.85 * eo(u); r.u.uW.value = 0.05; r.u.uA.value = t < hit ? 0 : env(u, 0, 0.05, 0.3, 1) * 1.3; }
-      const gl = e.ms[3]; if (gl) { ringAt(gl, B, 0.012); gl.u.uR.value = 0.75; gl.u.uA.value = env(t, hit - 0.1, hit, hit + 0.2, 1.3) * 1.2; }
-      const f = e.ms[4]; if (f) { f.mesh.position.set(B.p.x, B.p.y + H * 0.25, B.p.z); f.u.uA.value = t < hit ? 0 : Math.exp(-(t - hit) * 6) * 0.6; f.u.uSize.value = H * (0.45 + 0.3 * eo((t - hit) / 0.3)); }
+      if (g) { g.mesh.position.copy(B.p); const w = B.R * 2.1 * wk + 0.05; g.mesh.scale.set(w, top, w); g.mesh.rotation.y = -t * 0.4;
+        g.u.uCut.value = t < hit ? 1 - eo(t / hit) : 0; g.u.uA.value = env(t, 0, 0.05, hit + 0.1, 1.0) * 0.2; }
+      const r = e.ms[2]; if (r) { ringAt(r, B); const u = (t - hit) / 0.55; r.u.uR.value = 0.08 + 0.85 * eo(u); r.u.uW.value = 0.05; r.u.uA.value = t < hit ? 0 : env(u, 0, 0.05, 0.3, 1) * 1.1; }
+      const gl = e.ms[3]; if (gl) { ringAt(gl, B, 0.012); gl.u.uR.value = 0.75 * (0.5 + 0.5 * wk); gl.u.uA.value = env(t, hit - 0.1, hit, hit + 0.2, 1.25) * 0.75; }
+      const f = e.ms[4]; if (f) { f.mesh.position.set(B.p.x, B.p.y + H * 0.6, B.p.z); f.u.uA.value = t < hit ? 0 : Math.exp(-(t - hit) * 7) * 0.4; f.u.uSize.value = H * (0.4 + 0.3 * eo((t - hit) / 0.3)); }
       if (t >= hit && once(e, 1)) {
         brush(1, COL.holy, 1.3, 0.75, 0.035 * sc, 0.006 * sc, 3.5, 1.2, 0.06); Bp.fout = 0.3;
         for (let i = 0, n = N(44); i < n; i++) { const a = Math.random() * 6.283, s = rr(1.2, 3.2) * sc; emit(B.p.x + Math.cos(a) * B.R * 0.5, B.p.y + 0.05, B.p.z + Math.sin(a) * B.R * 0.5, Math.cos(a) * s * 0.55, rr(1.2, 3.0) * sc, Math.sin(a) * s * 0.55); }
@@ -867,19 +903,27 @@ function create(o) {
     }
   };
 
+  // frost: faceted ice shards spinning about their long axes, a cold mist and sparkle behind each; each shatters where it
+  // strikes into small tumbling fragments (the same instanced crystal, squat and small), then a burst of frost
+  const FROST_SIZE = [1.0, 0.78, 1.18, 0.88, 1.3, 0.72, 1.06, 0.94];
+  function bez(P0, P1, P2, k, out) { const a = (1 - k) * (1 - k), b = 2 * (1 - k) * k, c = k * k; return out.set(a * P0.x + b * P2.x + c * P1.x, a * P0.y + b * P2.y + c * P1.y, a * P0.z + b * P2.z + c * P1.z); }
   K.frost = {
     start(e, op) {
       const n = Math.max(3, Math.min(8, op.count || 6)), A = e.A;
       hand(e, A, V0); chest(e.B, V1, 0.5); const d = V0.distanceTo(V1), tr = Math.max(0.22, Math.min(0.6, d / 7.5));
-      e.f[0] = n; e.f[1] = tr;
+      e.f[0] = n; e.f[1] = tr; e.f[2] = Q.parts > 0.5 ? 4 : 2;     // the fragments each shard breaks into
       for (let i = 0; i < n; i++) {
         const si = instTake(shardUsed, N_SHARD); e.si[i] = si; if (si >= 0) shardLive++;
-        const b = 100 + i * 8;
+        const b = 100 + i * 12;
         e.f[b] = 0.06 + i * 0.05;                                  // launch
         e.f[b + 1] = rr(-0.5, 0.5); e.f[b + 2] = rr(0.3, 0.8);     // the target point: across, up (of the body)
         e.f[b + 3] = rr(-1, 1) * 0.45; e.f[b + 4] = rr(0.05, 0.4); // the curve's bend: sideways, up (x distance)
         e.f[b + 5] = rr(-1, 1) * 0.25;                             // depth spread
-        e.f[b + 6] = 0;                                            // landed
+        e.f[b + 6] = -1;                                           // when it struck (-1: not yet)
+        e.f[b + 7] = rr(6, 10) * (Math.random() < 0.5 ? -1 : 1);   // its spin (radians a second)
+        e.f[b + 8] = FROST_SIZE[i];                                // its size
+        e.f[b + 9] = 0.78 + 0.34 * ((i * 0.618) % 1);               // its thickness
+        e.rb[i] = rbTake(0, 34);                                   // its trail
       }
       e.hit = 0.06 + tr; e.dur = 0.06 + (n - 1) * 0.05 + tr + 1.0;
       ringOn(e, 0, 3, COL.ice, Math.max(0.9, e.B.H * 1.1));
@@ -887,33 +931,64 @@ function create(o) {
       flareOn(e, 2, 0, COL.iceW, 0.18, 0.05);
     },
     step(e, dt) {
-      const t = e.t, n = e.f[0], tr = e.f[1], B = e.B, sc = e.A.H / 0.86, bsc = B.H / 0.86;
+      const t = e.t, n = e.f[0], tr = e.f[1], nf = e.f[2], B = e.B, sc = e.A.H / 0.86, bsc = B.H / 0.86, FL = 0.7, ground = B.p.y + 0.012 * bsc;
       hand(e, e.A, V0);
       const hf = e.ms[2]; if (hf) { hf.mesh.position.copy(V0); hf.u.uA.value = env(t, 0, 0.06, (n - 1) * 0.05 + 0.06, (n - 1) * 0.05 + 0.25) * 0.9; hf.u.uSize.value = 0.16 * sc * (1 + 0.2 * Math.sin(t * 50)); }
       let last = 0;
       for (let i = 0; i < n; i++) {
-        const b = 100 + i * 8, t0 = e.f[b], si = e.si[i], u = (t - t0) / tr;
+        const b = 100 + i * 12, t0 = e.f[b], si = e.si[i], u = (t - t0) / tr, sz = e.f[b + 8], ri = e.rb[i];
         last = Math.max(last, t0 + tr);
-        if (u < 0) { continue; }
-        // target point on the body
-        V1.set(B.p.x + e.f[b + 1] * B.R * 0.8, B.p.y + e.f[b + 2] * B.H, B.p.z + e.f[b + 5] * B.R);
-        const d = V0.distanceTo(V1);
-        V2.lerpVectors(V0, V1, 0.5); V2.x += -e.dz * e.f[b + 3] * d; V2.z += e.dx * e.f[b + 3] * d + e.f[b + 5] * d * 0.3; V2.y += e.f[b + 4] * d;
+        if (u < 0) { if (ri >= 0) rbLen(ri, 0); continue; }
+        if (e.f[b + 6] < 0) {
+          // target point on the body, and the curve's bend
+          V1.set(B.p.x + e.f[b + 1] * B.R * 0.8, B.p.y + e.f[b + 2] * B.H, B.p.z + e.f[b + 5] * B.R);
+          const d = V0.distanceTo(V1);
+          V2.lerpVectors(V0, V1, 0.5); V2.x += -e.dz * e.f[b + 3] * d; V2.z += e.dx * e.f[b + 3] * d + e.f[b + 5] * d * 0.3; V2.y += e.f[b + 4] * d;
+        }
         if (u < 1) {
-          const k = u, a = (1 - k) * (1 - k), bb = 2 * (1 - k) * k, c = k * k;
-          V3.set(a * V0.x + bb * V2.x + c * V1.x, a * V0.y + bb * V2.y + c * V1.y, a * V0.z + bb * V2.z + c * V1.z);
-          // tangent
+          const k = u; bez(V0, V1, V2, k, V3);
           V4.set(2 * (1 - k) * (V2.x - V0.x) + 2 * k * (V1.x - V2.x), 2 * (1 - k) * (V2.y - V0.y) + 2 * k * (V1.y - V2.y), 2 * (1 - k) * (V2.z - V0.z) + 2 * k * (V1.z - V2.z));
-          shardSet(si, V3.x, V3.y, V3.z, V4.x, V4.y, V4.z, sc * (1.45 + 0.2 * Math.sin(i * 3.1)) * Math.min(1, u * 6 + 0.3), 1);
-          // a cold breath trailing it
-          if (Math.random() < 0.9 * Q.parts) { brush(0, COL.iceB, 0.22, 0.32, 0.05 * sc, 0.09 * sc, 0, 2); Bp.fin = 0.05; emit(V3.x, V3.y, V3.z, rr(-0.1, 0.1), rr(-0.05, 0.1), rr(-0.1, 0.1)); }
-          if (Math.random() < 0.6 * Q.parts) { brush(1, COL.iceW, 0.8, 0.22, 0.012 * sc, 0.004, 0, 1, 0.08); emit(V3.x, V3.y, V3.z, -V4.x * 0.4, -V4.y * 0.4, -V4.z * 0.4); }
-          if (Math.random() < 0.5 * Q.parts) { brush(6, COL.iceW, 0.9, 0.35, 0.018 * sc, 0.006, 0.5, 1, 0.02); emit(V3.x, V3.y, V3.z, rr(-0.3, 0.3), rr(-0.3, 0.3), rr(-0.3, 0.3)); }
-        } else if (!e.f[b + 6]) {
-          e.f[b + 6] = 1; if (si >= 0) { shardGive(si); e.si[i] = -1; }
-          brush(6, COL.iceW, 1.2, 0.55, 0.03 * bsc, 0.01, 3.5, 1.2, 0.03); burst(10, V1.x, V1.y, V1.z, 0.8, 2.2, 0.35);
+          shardSet(si, V3.x, V3.y, V3.z, V4.x, V4.y, V4.z, sc * 1.12 * sz * Math.min(1, u * 6 + 0.3), 1, e.f[b + 7] * (t - t0) + i * 1.3, e.f[b + 9]);
+          // a pale streak of cold air behind it
+          if (ri >= 0) { const m = 8, back = Math.min(u, 0.28);
+            for (let j = 0; j < m; j++) { const s = j / (m - 1); bez(V0, V1, V2, u - back * (1 - s), V5);
+              rbPt(ri, j, V5.x, V5.y, V5.z, 0.026 * sc * sz * (0.2 + 0.8 * s), COL.ice, 0.42 * s * s); }
+            rbLen(ri, m); }
+          // cold mist curling off it, and sparkle
+          if (Math.random() < 0.55 * Q.parts) { brush(2, COL.mist, 0.17, 0.5, 0.03 * sc, 0.09 * sc, -0.12, 2.2); Bp.fin = 0.12; Bp.fout = 0.35; Bp.spin = 1;
+            emit(V3.x, V3.y, V3.z, rr(-0.12, 0.12), rr(-0.08, 0.08), rr(-0.12, 0.12)); }
+          if (Math.random() < 0.7 * Q.parts) { brush(0, COL.iceB, 0.14, 0.26, 0.03 * sc, 0.05 * sc, 0, 2); Bp.fin = 0.05; emit(V3.x, V3.y, V3.z, rr(-0.1, 0.1), rr(-0.05, 0.1), rr(-0.1, 0.1)); }
+          if (Math.random() < 0.45 * Q.parts) { brush(3, COL.iceW, 0.9, 0.55, 0.026 * sc, 0.006, 0.35, 1.6); Bp.fin = 0.05;
+            emit(V3.x + rr(-0.03, 0.03), V3.y + rr(-0.03, 0.03), V3.z + rr(-0.03, 0.03), -V4.x * 0.15 + rr(-0.2, 0.2), -V4.y * 0.15 + rr(-0.1, 0.2), -V4.z * 0.15 + rr(-0.2, 0.2)); }
+        } else if (e.f[b + 6] < 0) {
+          // it strikes: the shard breaks into fragments thrown back and out, tumbling and falling
+          e.f[b + 6] = t; e.f[b + 10] = V1.x; e.f[b + 11] = V1.y;
+          if (si >= 0) { shardGive(si); e.si[i] = -1; }
+          if (ri >= 0) { rbGive(ri); e.rb[i] = -1; }
+          V4.subVectors(V1, V2).normalize();      // its heading as it struck
+          for (let k = 0; k < nf; k++) {
+            const fi = instTake(shardUsed, N_SHARD), c = 8 + i * 4 + k, fb = 200 + (i * 4 + k) * 4; e.si[c] = fi; if (fi >= 0) shardLive++;
+            let rx = rr(-1, 1), ry = rr(-1, 1), rz = rr(-1, 1); const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+            const sp = rr(0.8, 1.9) * bsc;
+            e.f[fb] = (-V4.x * 0.55 + rx) * sp; e.f[fb + 1] = (Math.abs(ry) * 0.6 + 0.55) * sp; e.f[fb + 2] = (-V4.z * 0.55 + rz) * sp; e.f[fb + 3] = Math.random();
+          }
+          e.f[b + 4] = V1.z;   // (the bend is no longer needed: the strike point's z lives there now)
+          brush(6, COL.iceW, 1.1, 0.45, 0.026 * bsc, 0.008, 3.5, 1.2, 0.03); burst(6, V1.x, V1.y, V1.z, 0.8, 2.2, 0.35);
           brush(5, COL.iceW, 0.6, 0.16, 0.14 * bsc, 0.2 * bsc); Bp.pull = 0.35; emit(V1.x, V1.y, V1.z, 0, 0, 0);
+          brush(2, COL.mist, 0.3, 0.7, 0.06 * bsc, 0.2 * bsc, -0.1, 3); Bp.fin = 0.05; burst(3, V1.x, V1.y, V1.z, 0.2, 0.5, 0.2);
           hitShields(B, V0.x, V0.y, V0.z);
+        }
+        // the fragments
+        if (e.f[b + 6] >= 0) {
+          const age = t - e.f[b + 6], x0 = e.f[b + 10], y0 = e.f[b + 11], z0 = e.f[b + 4];
+          for (let k = 0; k < nf; k++) {
+            const c = 8 + i * 4 + k, fi = e.si[c]; if (fi < 0) continue;
+            if (age >= FL) { shardGive(fi); e.si[c] = -1; continue; }
+            const fb = 200 + (i * 4 + k) * 4, sd = e.f[fb + 3], dr = Math.exp(-age * 0.8);
+            const y = Math.max(ground, y0 + e.f[fb + 1] * age * dr - 4.2 * age * age);
+            shardChip(fi, x0 + e.f[fb] * age * dr, y, z0 + e.f[fb + 2] * age * dr, sd, age * (9 + 8 * sd) * (y > ground ? 1 : 0.2),
+              bsc * (0.45 + 0.4 * sd) * (k ? 0.85 : 1.15), 1 - cl((age - FL * 0.55) / (FL * 0.45)));
+          }
         }
       }
       // the frost burst when the last has struck
@@ -924,7 +999,7 @@ function create(o) {
         chest(B, V1, 0.45);
         brush(2, COL.mist, 0.3, 1.1, 0.1 * bsc, 0.36 * bsc, -0.1, 2.5); Bp.fin = 0.05; Bp.fout = 0.35;
         for (let i = 0, m = N(16); i < m; i++) { const a = Math.random() * 6.283, s = rr(0.6, 1.4); emit(B.p.x + Math.cos(a) * 0.1, B.p.y + rr(0.05, 0.5) * B.H, B.p.z + Math.sin(a) * 0.1, Math.cos(a) * s, rr(0, 0.2), Math.sin(a) * s); }
-        brush(6, COL.ice, 1.2, 0.8, 0.035 * bsc, 0.01, 4, 1, 0.03); burst(30, V1.x, V1.y, V1.z, 1.2, 3.2, 0.5);
+        brush(6, COL.ice, 1.2, 0.8, 0.035 * bsc, 0.01, 4, 1, 0.03); burst(22, V1.x, V1.y, V1.z, 1.2, 3.2, 0.5);
         brush(3, COL.iceW, 0.9, 1.0, 0.04 * bsc, 0.01, -0.05, 1.5); burst(16, V1.x, V1.y, V1.z, 0.3, 1.0, 0.2);
       }
       chest(B, V1, 0.5); lit(e, V1.x, V1.y, V1.z + 0.3, COL.ice, t < e.hit ? 0.4 : 2.6 * Math.exp(-(t - e.hit) * 2.5));
@@ -1043,7 +1118,12 @@ function create(o) {
           V2.lerpVectors(V0, V1, u); V2.y += 4 * hA * u * (1 - u);
           V3.subVectors(V1, V0); V3.y += 4 * hA * (1 - 2 * u);
           arrowSet(ai, V2.x, V2.y, V2.z, V3.x, V3.y, V3.z, AS);
-          if (ri >= 0) { const m = 7; for (let j = 0; j < m; j++) { const uu = Math.max(0, u - 0.16 * (1 - j / (m - 1))); V4.lerpVectors(V0, V1, uu); V4.y += 4 * hA * uu * (1 - uu); rbPt(ri, j, V4.x, V4.y, V4.z, 0.012 * sc * (j / (m - 1)), COL.air, 0.35 * (j / (m - 1))); } rbLen(ri, m); }
+          // a faint streak of disturbed air behind it, thickest at the fletching, and the glint of its head catching the light
+          if (ri >= 0) { const m = 8; for (let j = 0; j < m; j++) { const s = j / (m - 1), uu = Math.max(0, u - 0.24 * (1 - s)); V4.lerpVectors(V0, V1, uu); V4.y += 4 * hA * uu * (1 - uu);
+            rbPt(ri, j, V4.x, V4.y, V4.z, 0.028 * sc * Math.pow(s, 0.8), COL.air, 0.6 * s * s * Math.min(1, u * 5)); } rbLen(ri, m); }
+          { const L = Math.hypot(V3.x, V3.y, V3.z) || 1, g = Math.pow(0.5 + 0.5 * Math.sin(t * 23 + i * 2.1), 6), tz = -arrowTip * AS / L;
+            brush(1, COL.steel, 0.55 + 0.75 * g, 0.05, (0.024 + 0.034 * g) * sc, 0.016 * sc); Bp.fin = 0; Bp.fout = 0.5; Bp.jl = 0; Bp.js = 0;
+            emit(V2.x + V3.x * tz, V2.y + V3.y * tz, V2.z + V3.z * tz, 0, 0, 0); }
         } else {
           if (!e.f[b + 7]) {
             e.f[b + 7] = 1;
@@ -1135,9 +1215,13 @@ function create(o) {
     }
   };
 
+  // an after-image's half-width, feet to crown: legs, hips, a broad back, shoulders, the neck, the head
+  const GHOST = [0.5, 0.6, 0.62, 0.66, 0.74, 0.85, 0.92, 0.98, 1.0, 1.0, 0.8, 0.42, 0.55, 0.6, 0.5, 0.2];
   K.backstab = {
     start(e) {
       e.rb[0] = rbTake(4); e.rb[1] = rbTake(3); e.rb[2] = Q.glow ? rbTake(3) : -1;
+      // after-images of the rogue left along the dash: shadow silhouettes, dark with violet edges (three; two on Low)
+      e.f[1] = Q.glow ? 3 : 2; for (let k = 0; k < e.f[1]; k++) e.rb[3 + k] = rbTake(4);
       e.dur = 0.85; e.hit = 0.3;
       e.f[0] = rr(0.35, 0.6);       // the slash's tilt
     },
@@ -1145,16 +1229,30 @@ function create(o) {
       const A = e.A, B = e.B, t = e.t, sc = A.H / 0.86, bsc = B.H / 0.86;
       // the streak: from the rogue round to the far side of the target (behind it, as the camera sees it)
       chest(A, V0, 0.5); V1.set(B.p.x + e.dx * B.R * 0.9, B.p.y + B.H * 0.5, B.p.z - B.R * 0.9 + e.dz * B.R * 0.5);
-      const ri = e.rb[0];
+      const ri = e.rb[0], head = eo(t / 0.22);
       if (ri >= 0) {
-        const head = eo(t / 0.22), tail = cl((t - 0.12) / 0.2), n = 18;
+        const tail = cl((t - 0.12) / 0.2), n = 18;
         for (let j = 0; j < n; j++) { const s = tail + (head - tail) * j / (n - 1);
           V2.lerpVectors(V0, V1, s); V2.y += Math.sin(s * Math.PI) * 0.12; V2.z -= Math.sin(s * Math.PI) * 0.35;
-          rbPt(ri, j, V2.x, V2.y, V2.z, 0.12 * sc * (0.25 + 0.75 * j / (n - 1)), COL.shadow, (1 - tail) * 1.0); }
+          rbPt(ri, j, V2.x, V2.y, V2.z, 0.16 * sc * (0.2 + 0.8 * j / (n - 1)), COL.shadow, (1 - tail) * 1.0); }
         rbLen(ri, n);
         if (t < 0.24) { e.f[60] += dt * 140 * Q.parts;
           while (e.f[60] >= 1) { e.f[60] -= 1; const s = head * Math.random(); V2.lerpVectors(V0, V1, s); V2.y += Math.sin(s * Math.PI) * 0.12; V2.z -= Math.sin(s * Math.PI) * 0.35;
-            brush(2, COL.shadowD, 0.75, 0.45, 0.05 * sc, 0.13 * sc, -0.2, 2); Bp.fin = 0.05; emit(V2.x, V2.y, V2.z, rr(-0.2, 0.2), rr(0, 0.2), rr(-0.2, 0.2)); } }
+            if (Math.random() < 0.7) { brush(2, COL.shadowD, 0.8, 0.45, 0.05 * sc, 0.13 * sc, -0.2, 2); Bp.fin = 0.05; emit(V2.x, V2.y, V2.z, rr(-0.2, 0.2), rr(0, 0.2), rr(-0.2, 0.2)); }
+            else { brush(1, COL.shadow, 1.1, 0.3, 0.018 * sc, 0.004, -0.3, 2.5, 0.05); emit(V2.x, V2.y + rr(-0.08, 0.08), V2.z, rr(-0.4, 0.4), rr(-0.1, 0.4), rr(-0.4, 0.4)); } } }
+      }
+      // the after-images: each appears as the dash passes it and fades, rising a little, the last strongest
+      for (let k = 0; k < e.f[1]; k++) {
+        const rg = e.rb[3 + k]; if (rg < 0) continue;
+        const s0 = (k + 1) / (e.f[1] + 1), born = 0.22 * s0, age = t - born;
+        if (head < s0 || age < 0) { rbLen(rg, 0); continue; }
+        const a = (0.4 + 0.3 * s0) * Math.max(0, 1 - age / 0.38);
+        if (a <= 0) { rbLen(rg, 0); continue; }
+        V2.lerpVectors(A.p, B.p, s0 * 0.85); V2.z -= Math.sin(s0 * Math.PI) * 0.35;
+        const m = GHOST.length, Hh = A.H * 1.02, lean = 0.22 * A.H, hw = Math.min(A.R * 0.62, A.H * 0.2);
+        for (let j = 0; j < m; j++) { const s = j / (m - 1), ls = lean * s * s;
+          rbPt(rg, j, V2.x + e.dx * ls - e.dx * age * 0.3, V2.y + Hh * s * (1 - 0.08 * s) + age * 0.08, V2.z + e.dz * ls, hw * GHOST[j] * (1 + age * 0.5), COL.shadow, a); }
+        rbLen(rg, m);
       }
       // the slash: a crescent drawn across the target, a second crossing it
       for (let k = 0; k < 2; k++) {
