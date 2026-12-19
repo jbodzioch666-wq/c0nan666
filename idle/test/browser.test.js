@@ -300,7 +300,9 @@ test('save and reload', async (t) => {
   check(JSON.stringify(after.party) === JSON.stringify(before.party), 'party differs: ' + JSON.stringify(before.party) + ' vs ' + JSON.stringify(after.party));
   await waitFigures(page);
   if (await has3d(page)) {
-    const n = await page.evaluate(() => window.DCIdle.scene3d.info().figures.filter(f => f.kind !== 'mon' && f.kind !== 'hero').length);
+    const cnt = () => window.DCIdle.scene3d.info().figures.filter(f => f.kind !== 'mon' && f.kind !== 'hero').length;
+    await page.waitForFunction("(" + cnt.toString() + ")() >= 1", null, { timeout: tmo(8000) }).catch(() => {});
+    const n = await page.evaluate(cnt);
     check(n >= 1, 'party figures missing after reload');
   }
 });
