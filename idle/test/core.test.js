@@ -61,6 +61,417 @@ const MID = DCCore.save(played(1500)); // ~25 min in: party, gear, a boss wall
 
 console.log('core.js v' + DCCore.VERSION + ' - rosters: ' + Object.keys(ROSTERS).join(', '));
 
+// ============================================================ v3 stage B helpers (the averaged skill model)
+// ---- the reference micro-simulator (stage B): one long farm at a fixed depth, played step by step by the design's
+// rules for the main abilities (no RNG: hero crits and misses averaged in, blows discrete). It checks the closed forms
+// of the averaged model (uptimes, overkill, shatter, heal suppression, wards); live play is checked by the
+// live-vs-analytic tests further down once stage A2 is merged.
+function microSim(s, opts) {
+  const AN = DCCore._analytic, BALm = DCCore.DEFS.balance, d = s.depth;
+  const S = AN.stats(s), e = AN.monDef(s, d), f = e.f, sk = S.sk, PP = DCCore.DEFS.party;
+  const mods = opts.mods || [], X = AN.monHp(e, d, false) * (mods.length ? BALm.eliteHp : 1), secs = opts.secs || 600, dt = 0.01;
+  const IV = [1.0, 0.6, 1.6, 0.9, 2.0, 1.3, 1.5, 1.8], spawnT = 0.2 + BALm.spawnDelay;
+  const has = (k) => mods.indexOf(k) >= 0;
+  const srcM = (i, hpFrac) => { // srcMul of the core, for a plain (non-boss) foe
+    let m = 1; const id = PP[i].id;
+    if (id === 'wizard' || id === 'warlock') { if (f.vulnFire) m *= 1.5; }
+    else if (id === 'cleric' || id === 'paladin') { if (e.undead) m *= 2; if (f.vulnBludgeon) m *= 1.5; }
+    else if (id === 'barbarian' && hpFrac < 0.5) m *= 2;
+    return m;
+  };
+  const on = sk.map(k => k.on), P = sk.map(k => k.on && !(k.passive > 0) ? k.cd : Infinity), F = sk.map(k => k.on ? k.flags : {});
+  const cd = sk.map(() => 0), au = { cry: 0, mark: 0, hex: 0, hallow: 0, rage: 0, dmark: 0, aegis: 0 };
+  let m = 0, sh = 0, spawn = spawnT, kills = 0, taken = 0, healed = 0, carry = 0, ward = 0, heroT = 0, monT = 0, t = 0;
+  const pT = PP.map(() => 0), dots = [], later = []; let stun = 0; // dots: {left, perSec} (poison, ignite: carry on)
+  const interval = BALm.monInterval / S.hz.monSpd;
+  const dr = Math.min(0.8, S.armor / (S.armor + 40 + 12 * d));
+  // the hero's loss per swing before the skills, as in the core (no breath / spell monsters here)
+  const monDmg = AN.monDmg(d, false) * f.fierce * S.taken * (1 - dr) * f.multiMul * (mods.length ? BALm.eliteDmg : 1);
+  const A = has('armoured') ? BALm.armour * X : 0;
+  function M() { return (1 + (au.cry > 0 ? sk[0].pow : 0)) * (1 + (au.mark > 0 ? sk[3].pow : 0)) * (1 + (au.hex > 0 ? sk[7].pow : 0)) * (1 + (au.dmark > 0 ? (F[1].deathMark || 0) : 0)); }
+  function hit(dmg, pierce, n) { // one blow (n hits for armour); returns true on a kill
+    if (m <= 0 || spawn > 0) return false;
+    if (A > 0 && !pierce) { n = n || 1; dmg = n * Math.max(BALm.armourMin * dmg / n, dmg / n - A); }
+    if (sh > 0) { if (dmg <= sh) { sh -= dmg; return false; } dmg -= sh; sh = 0; }
+    m -= dmg;
+    if (m <= 0) { kills++; m = 0; spawn = spawnT; return true; }
+    return false;
+  }
+  function pd(i) { return S.pd[i]; }
+  function cast(i) {
+    const k = sk[i], mm = M();
+    cd[i] = P[i];
+    if (i === 0) { au.cry = k.dur; if (F[0].commander) for (let j = 1; j < 8; j++) cd[j] = Math.max(0, cd[j] - F[0].commander); }
+    else if (i === 1) {
+      hit(k.B * k.mul * pd(1) * srcM(1, 0.5) * mm, true, k.n);
+      if (F[1].poison) dots.push({ left: 3, perSec: F[1].poison * pd(1) * mm / 3, pierce: true });
+      if (F[1].deathMark) au.dmark = 3;
+    } else if (i === 2) { healed += k.pow * S.maxHp; au.hallow = k.dur; if (F[2].consecrate) dots.push({ left: k.dur, perSec: F[2].consecrate * pd(2) * srcM(2, 0.5) * mm }); }
+    else if (i === 3) {
+      if (F[3].rain) dots.push({ left: F[3].rain, perSec: k.B * k.mul * pd(3) * mm / F[3].rain }); // the barrage carries on
+      else hit(k.B * k.mul * pd(3) * srcM(3, 0.5) * mm, false, k.n);
+      au.mark = k.dur;
+    }
+    else if (i === 4) {
+      sh = 0; // a Fireball shatters the shield
+      hit(k.B * k.mul * pd(4) * srcM(4, 0.5) * mm, false, k.n);
+      if (F[4].ignite) dots.push({ left: 3, perSec: F[4].ignite * pd(4) * mm / 3 });
+      if (F[4].twin) later.push({ at: t + 1, dmg: F[4].twin * k.B * k.mul * pd(4) * srcM(4, 0.5) * mm, n: k.n });
+      if (F[4].stun) stun = F[4].stun;
+    } else if (i === 5) { au.rage = k.dur; if (k.B > 0) hit(k.B * k.mul * pd(5) * (F[5].juggernaut || 2) * mm, false, k.n); if (F[5].stun) stun = F[5].stun; }
+    else if (i === 6) { ward = k.pow * S.maxHp; au.aegis = k.dur; if (F[6].smite) hit(F[6].smite * pd(6) * srcM(6, 0.5) * mm, false, 1); }
+    else if (i === 7) { au.hex = k.dur; if (F[7].siphon) dots.push({ left: k.dur, perSec: F[7].siphon * pd(7) * srcM(7, 0.5) * mm / k.dur }); }
+  }
+  for (t = 0; t < secs; t += dt) {
+    for (let i = 0; i < 8; i++) if (cd[i] > 0) cd[i] = Math.max(0, cd[i] - dt);
+    for (const k in au) if (au[k] > 0) au[k] = Math.max(0, au[k] - dt);
+    if (au.aegis <= 0) ward = 0;
+    for (const q of dots) if (q.left > 0) { q.left -= dt; carry += q.perSec * dt; }
+    if (spawn > 0) {
+      spawn -= dt;
+      if (spawn <= 0) { spawn = 0; m = X; sh = has('shielded') ? BALm.shield * X : 0; monT = 0; }
+      continue;
+    }
+    if (carry > 0) { const c = carry; carry = 0; if (hit(c, true, 1)) continue; }
+    for (const q of later) if (q.at > 0 && t >= q.at) { q.at = 0; hit(q.dmg, false, q.n); }
+    if (m <= 0) continue;
+    // monster heals (its Regeneration, Regenerating; Hallowed Ground stops them)
+    const hr = (f.regen ? 0.03 : 0) + (has('regenerating') ? BALm.eliteRegen : 0);
+    if (hr > 0 && au.hallow <= 0) m = Math.min(X, m + hr * X * dt);
+    // hero and party blows
+    heroT += dt * S.aps;
+    let dead = false;
+    while (heroT >= 1 && !dead) { heroT -= 1; dead = hit(S.heroDps / S.aps * M(), false, 1); }
+    for (let i = 0; i < 8 && !dead; i++) {
+      if (!S.pd[i]) continue;
+      const rage = i === 5 && au.rage > 0;
+      pT[i] += dt * S.pSpd / IV[i] * (rage ? sk[5].pow : 1);
+      if (pT[i] < 1) continue;
+      pT[i] -= 1;
+      const rm = i === 5 ? (rage ? (F[5].juggernaut || 2) : (m < X / 2 ? 2 : 1)) : srcM(i, 0.5);
+      dead = hit(S.pd[i] * IV[i] / S.pSpd * rm * M(), false, 1);
+    }
+    if (dead) continue;
+    for (let i = 0; i < 8; i++) if (on[i] && P[i] < Infinity && cd[i] <= 0 && m > 0 && spawn <= 0) { cast(i); if (m <= 0) break; }
+    if (m <= 0) continue;
+    // the monster swings
+    if (stun > 0) { stun = Math.max(0, stun - dt); continue; }
+    monT += dt / interval * (au.mark > 0 ? 0.8 : 1);
+    if (monT >= 1) {
+      monT -= 1;
+      let raw = monDmg * (au.hex > 0 ? 1 - Math.max(sk[7].pow, F[7].weakness || 0) : 1) * (au.rage > 0 && F[5].taunt ? 1 - F[5].taunt : 1);
+      const ab = Math.min(ward, raw); ward -= ab; raw -= ab;
+      taken += raw;
+    }
+  }
+  return { kills, perSec: kills / secs, taken, healed, takenPerKill: taken / Math.max(1, kills), ttk: secs / Math.max(1, kills) - spawnT };
+}
+
+const BALB = DCCore.DEFS.balance;
+function withBalB(k, v, fn) { const old = BALB[k]; BALB[k] = v; try { return fn(); } finally { BALB[k] = old; } }
+// a state with the given companions at level lv (hero and training in step), auto-talents on, at depth 1
+function skParty(lv, ids, seed) {
+  const s = DCCore.create(ROSTERS, { seed: seed || 3 });
+  for (const id of ids) s.party[id] = lv;
+  s.training.might = 2 * lv; s.training.vitality = 2 * lv; s.hero.lvl = lv; s.stats.bestDepth = 600;
+  A.toggleAuto(s, 'talents', true); A.toggleAuto(s, 'descend', false); A.toggleAuto(s, 'equip', false);
+  DCCore.tick(s, 0.001);
+  return s;
+}
+// live play for secs seconds in 0.1 s steps with progress frozen (no xp, no auto-equip): view.rates describes the
+// state as it is, so the hero must not grow during the window -> {kps, deaths}
+function liveFarm(s, secs) {
+  return withBalB('xp', 0, () => withBalB('bossXp', 0, () => withBalB('eliteXp', 0, () => withBalB('tradeXp', 0, () => {
+    A.toggleAuto(s, 'equip', false);
+    const k0 = s.stats.kills, d0 = s.stats.deaths;
+    for (let i = 0; i < secs * 10; i++) DCCore.tick(s, 0.1);
+    DCCore.drainEvents(s);
+    return { kps: (s.stats.kills - k0) / secs, deaths: s.stats.deaths - d0 };
+  }))));
+}
+// move s to the first depth whose monster has no special ability and takes >= lo seconds to kill (elites off)
+function skFit(s, lo) {
+  return withBalB('eliteFrom', 1e9, () => {
+    for (let d = 1; d <= 600; d++) {
+      s.maxDepth = Math.max(s.maxDepth, d); A.setDepth(s, d);
+      const f = DCCore._analytic.monDef(s, d).f;
+      if (f.regen || f.miss || f.breath || f.spell || f.legendary || f.frightful || f.paralyze || f.drain || f.poison || f.surprise) continue;
+      if (DCCore._analytic.estimate(s, d, DCCore._analytic.stats(s), false).ttk >= lo) break;
+    }
+    return s;
+  });
+}
+// micro-simulator vs estimate(): kill time (plain, or one elite combination) and hp lost per kill
+function skAgree(s, mods) {
+  const AN = DCCore._analytic;
+  return withBalB('eliteFrom', 1e9, () => {
+    DCCore.tick(s, 0.001);
+    const S = AN.stats(s), est = mods ? AN.estimate(s, s.depth, S, false, mods) : AN.estimate(s, s.depth, S, false);
+    const mic = microSim(s, { mods, secs: 1200 });
+    // the same with skills off: the ratio of the two cancels what both models share (the base fight model)
+    const off = withBalB('skills', 0, () => { DCCore.tick(s, 0.001); const S0 = AN.stats(s);
+      return { est: (mods ? AN.estimate(s, s.depth, S0, false, mods) : AN.estimate(s, s.depth, S0, false)).ttk, mic: microSim(s, { mods, secs: 1200 }).ttk }; });
+    DCCore.tick(s, 0.001);
+    return { d: s.depth, est: est.ttk, mic: mic.ttk, r: mic.ttk / est.ttk, diff: (mic.ttk / off.mic) / (est.ttk / off.est),
+      tEst: est.taken, tMic: mic.takenPerKill, share: est.skillShare || 0 };
+  });
+}
+// live skills (stage A2) present? 30 s of live play with a hired Lv 10 rogue must emit a 'cast' event
+let LIVE_SKILLS = null;
+function liveSkills() {
+  if (LIVE_SKILLS !== null) return LIVE_SKILLS;
+  const s = DCCore.create(ROSTERS, { seed: 5 });
+  s.party.rogue = 10; s.training.might = 20; s.maxDepth = 6; A.setDepth(s, 3); A.toggleAuto(s, 'descend', false);
+  let cast = false;
+  for (let i = 0; i < 300 && !cast; i++) { DCCore.tick(s, 0.1); if (DCCore.drainEvents(s).some(e => e.t === 'cast')) cast = true; }
+  return (LIVE_SKILLS = cast);
+}
+function skipNoLive(what) { if (liveSkills()) return false; console.log('       (live skills not present yet - stage A2 - ' + what + ' skipped; runs after the merge)'); return true; }
+// a farm at depth d: every companion hired at one level, health to spare (vitality 20 x level), a plain kill cycle in
+// lo..hi s (default 2.5..7) and safe with skills on and off. The averaged model is not meant for glass cannons that one
+// swing kills, nor for fights of a blow or two (discrete blows; the base model's own limit). Might fine-tunes the kill
+// time between the levels (each 25th level multiplies the party's damage)
+function farmAt(d, seed, lo, hi) {
+  lo = lo || 2.5; hi = hi || 7;
+  for (let lv = 1; lv <= 400; lv = Math.ceil(lv * 1.08)) for (const mk of [0, 0.25, 0.5, 1, 2, 4, 8]) {
+    const s = skParty(lv, PIDS_B, seed); s.training.might = Math.floor(mk * lv); s.training.vitality = 20 * lv;
+    s.maxDepth = d + 1; A.setDepth(s, d); A.toggleAuto(s, 'descend', false); DCCore.tick(s, 0.001);
+    const r = V.rates(s);
+    if (r.killTime > hi || r.killTime < lo || !r.safe) continue;
+    if (!withBalB('skills', 0, () => { DCCore.tick(s, 0.001); return V.rates(s).safe; })) continue;
+    DCCore.tick(s, 0.001); s.hero.hp = V.hero(s).maxHp;
+    return s;
+  }
+  return null;
+}
+const PIDS_B = DCCore.DEFS.party.map(p => p.id);
+
+// ------------------------------------------------------------ v3 stage B: the averaged (analytic) skill model
+test('skills B: mexp, neutral when off, effDps and skillShare', () => {
+  const AN = DCCore._analytic;
+  assert.strictEqual(AN.mexp(0, 10), 0); assert.strictEqual(AN.mexp(5, 0), 0);
+  assert.strictEqual(AN.mexp(10, 10), 5); assert.strictEqual(AN.mexp(40, 10), 5);
+  assert.ok(Math.abs(AN.mexp(4, 10) - (4 - 16 / 20)) < 1e-12);
+  const s = skParty(50, PIDS_B); skFit(s, 3);
+  const h = V.hero(s), r = V.rates(s);
+  assert.ok(h.effDps > h.totalDps * 1.05, 'skills add to effDps: ' + h.effDps / h.totalDps);
+  assert.ok(r.skillShare > 0.05 && r.skillShare < 0.95, 'skillShare ' + r.skillShare);
+  withBalB('skills', 0, () => {
+    DCCore.tick(s, 0.001);
+    const h0 = V.hero(s), r0 = V.rates(s);
+    assert.strictEqual(h0.effDps, h0.totalDps); assert.strictEqual(r0.skillShare, 0);
+    assert.strictEqual(AN.skillAverages(s, AN.stats(s), s.depth, false, null).M, 1);
+    assert.strictEqual(AN.skillAverages(s, AN.stats(s), s.depth, false, null).rec, null);
+  });
+  DCCore.tick(s, 0.001);
+  // the pacing offset: monster health x(1 + skillHp * min(1, (d - 1) / skillHpTau)) only while skills are on
+  const e = AN.monDef(s, 31), on = AN.monHp(e, 31, false), off = withBalB('skills', 0, () => AN.monHp(e, 31, false));
+  assert.ok(Math.abs(on / off - (1 + BALB.skillHp * Math.min(1, 30 / BALB.skillHpTau))) < 0.01, 'offset ' + on / off);
+  assert.strictEqual(AN.monHp(AN.monDef(s, 1), 1, false), withBalB('skills', 0, () => AN.monHp(AN.monDef(s, 1), 1, false)), 'no offset at depth 1');
+});
+
+test('skills B: the reference micro-simulator agrees with the averaged model (kill time, elites, wards)', () => {
+  const rows = [], bad = [];
+  // tolT bounds the skill differential (micro on/off vs estimate on/off) where a kill takes 4 s or more (faster, the
+  // two base models part on discrete blows); the raw kill times within 25%. The micro-simulator is a simplified
+  // reference (Wizard Lv 50: +12% here while live play agrees within 2%): the live tests below are the binding check
+  const check = (name, s, mods, tolT, tolH) => {
+    const a = skAgree(s, mods);
+    rows.push(name.padEnd(26) + ' d' + String(a.d).padStart(3) + '  ttk ' + a.est.toFixed(2).padStart(6) + ' vs ' + a.mic.toFixed(2).padStart(6) +
+      ' (' + ((a.r - 1) * 100).toFixed(1).padStart(5) + '%)  skills ' + ((a.diff - 1) * 100).toFixed(1).padStart(5) + '%' +
+      (tolH ? '  hp lost/kill ' + ((a.tMic / a.tEst - 1) * 100).toFixed(1) + '%' : '') + '  share ' + (a.share * 100).toFixed(0) + '%');
+    if (a.est >= 4 && !(Math.abs(a.diff - 1) <= tolT)) bad.push(name + ' skills ' + a.diff.toFixed(3));
+    if (!(Math.abs(a.r - 1) <= 0.25)) bad.push(name + ' ttk ' + a.r.toFixed(3));
+    if (tolH && !(Math.abs(a.tMic / a.tEst - 1) <= tolH)) bad.push(name + ' hp ' + (a.tMic / a.tEst).toFixed(3));
+  };
+  // the pacing offset off on both sides (with it, skills off would also mean a different monster)
+  withBalB('skillHp', 0, () => {
+  for (const lv of [25, 50, 100]) for (const id of ['rogue', 'cleric', 'ranger', 'wizard', 'barbarian', 'paladin', 'warlock'])
+    check(id + ' Lv ' + lv, skFit(skParty(lv, ['fighter', id]), 6), null, 0.15);
+  check('party of 5, Lv 25', skFit(skParty(25, PIDS_B.slice(0, 5)), 5), null, 0.15);
+  check('party of 8, Lv 25', skFit(skParty(25, PIDS_B), 5), null, 0.15);
+  for (const lo of [3, 6]) {
+    check('Wizard vs Shielded >' + lo + 's', skFit(skParty(30, ['fighter', 'rogue', 'cleric', 'ranger', 'wizard']), lo), ['shielded'], 0.15);
+    check('Cleric vs Regenerating >' + lo + 's', skFit(skParty(30, ['fighter', 'rogue', 'cleric']), lo), ['regenerating'], 0.15);
+    check('Rogue vs Armoured >' + lo + 's', skFit(skParty(30, ['fighter', 'rogue']), lo), ['armoured'], 0.15);
+  }
+  for (const lo of [3, 8]) check('Paladin ward >' + lo + 's', skFit(skParty(30, PIDS_B.slice(0, 7)), lo), null, 0.15, 0.20);
+  });
+  for (const r of rows) console.log('       ' + r);
+  assert.ok(bad.length === 0, bad.join('; '));
+});
+
+test('skills B: every talent choice and both formations stay finite at depths 1, 200 and 2000, weak and godlike', () => {
+  for (const k of [1, 2, 3]) for (const flip of [false, true]) for (const god of [false, true]) {
+    const s = DCCore.create(ROSTERS, { seed: 9 });
+    A.toggleAuto(s, 'talents', false);
+    for (const id of PIDS_B) { s.party[id] = god ? 400 : 100; for (let t = 0; t < 5; t++) A.pickTalent(s, id, t, Math.min(k, t === 2 ? 3 : 2)); }
+    if (flip) A.setFormation(s, ['cleric', 'ranger', 'wizard', 'warlock']);
+    if (god) { s.training.might = 2000; s.training.vitality = 2000; s.hero.lvl = 900; }
+    for (const d of [1, 200, 2000]) {
+      s.maxDepth = d; A.setDepth(s, d); DCCore.tick(s, 0.01);
+      const AN = DCCore._analytic, S = AN.stats(s);
+      for (const boss of [false, true]) {
+        const e = AN.estimate(s, d, S, boss);
+        assertFinite({ gold: e.gold, xp: e.xp, dps: e.dps, share: e.skillShare, elite: e.elite, drops: e.drops }, 'estimate k' + k + ' d' + d);
+        assert.ok(!(e.ttk !== e.ttk) && !(e.cycle !== e.cycle) && !(e.loss !== e.loss), 'no NaN k' + k + ' d' + d);
+        for (const m of [['shielded', 'armoured'], ['enraged'], ['splitting', 'vampiric'], ['regenerating']]) { const p = AN.estimate(s, d, S, false, m); assert.ok(p.ttk === p.ttk && p.taken === p.taken, 'probe ' + m); }
+      }
+      assertFinite(allViews(s), 'views k' + k + ' d' + d, true);
+      DCCore.tick(s, 3600); assertFinite(s, 'state after a catch-up k' + k + ' d' + d);
+    }
+  }
+});
+
+test('skills B: applyOffline(1e9) and tick(1e12) stay under 50 ms with all eight at Lv 125 and every T50 C pick', () => {
+  const mk = () => {
+    const s = DCCore.load(ROSTERS, MID);
+    A.toggleAuto(s, 'talents', false);
+    for (const id of PIDS_B) { s.party[id] = 125; for (let t = 0; t < 5; t++) A.pickTalent(s, id, t, t === 2 ? 3 : 1); }
+    s.training.might = 300; s.training.vitality = 300; A.toggleAuto(s, 'descend', true);
+    DCCore.tick(s, 0.01); return s;
+  };
+  mk(); DCCore.applyOffline(mk(), 1e9); // warm up
+  let worst = 0;
+  for (let i = 0; i < 2; i++) {
+    const a = mk(), b = mk();
+    worst = Math.max(worst, ms(() => DCCore.applyOffline(a, 1e9)), ms(() => DCCore.tick(b, 1e12)));
+    assertFinite(a, 'offline state'); assertFinite(b, 'catch-up state');
+  }
+  assert.ok(worst < 50, 'slowest ' + worst.toFixed(1) + ' ms');
+});
+
+test('skills B: Resurrection in the fast-forward - a fall keeps the depth and auto-descend, once per 5 minutes', () => {
+  const AN = DCCore._analytic;
+  // a party that can kill at a depth where the hero would fall now and then (unsafe, a few kills from death)
+  let vit = 0, d = 0;
+  const mk = (res) => {
+    const s = skParty(100, PIDS_B, 4); A.toggleAuto(s, 'talents', false);
+    for (const id of PIDS_B) for (let t = 0; t < 5; t++) A.pickTalent(s, id, t, 1);
+    if (!res) { s.tal.cleric[4] = 0; DCCore.tick(s, 0.001); } // the T100 tier left empty (auto-pick is off)
+    s.training.vitality = vit; s.stats.bestDepth = 600; DCCore.tick(s, 0.001);
+    return s;
+  };
+  // a depth where he kills in time but falls after 5..11 kills (a fall within the quota): survival is close to
+  // all-or-nothing in vitality, so it is searched in small steps
+  for (let x = 80; x <= 110 && !d; x += 2) for (let v = 60; v <= 400; v += 4) {
+    vit = v; const s = mk(true); s.maxDepth = x + 1; A.setDepth(s, x); DCCore.tick(s, 0.001);
+    const e = AN.estimate(s, x, AN.stats(s), false);
+    if (e.safe) break;
+    if (e.surviveKills >= 5 && e.surviveKills < 11 && e.ttk >= 1 && e.ttk < 20) { d = x; break; }
+  }
+  assert.ok(d > 0, 'found an unsafe depth');
+  // 12 s away, auto-descend on, at the frontier: without it he falls and goes back up; with it he rises where he fell
+  const run = (res) => { const s = mk(res); s.maxDepth = d; A.setDepth(s, d); A.toggleAuto(s, 'descend', true); s.kills = 0; const d0 = s.stats.deaths; const sum = DCCore.applyOffline(s, 12); return { s, sum, falls: s.stats.deaths - d0 }; };
+  const off = run(false), on = run(true);
+  assert.ok(off.sum.deaths >= 1 && off.s.auto.descend === false && off.s.depth < d, 'without it he falls: ' + off.sum.deaths);
+  assert.strictEqual(on.sum.deaths, 0, 'risen: no fall that costs a depth');
+  assert.ok(on.falls >= 1, 'a rise counts in stats.deaths, as in live play');
+  assert.strictEqual(on.s.auto.descend, true, 'auto-descend stays on');
+  assert.strictEqual(on.s.depth, d, 'no depth lost');
+  assert.ok(on.s.saveT.rise > 0 && on.s.saveT.rise <= 300, 'cooldown running: ' + on.s.saveT.rise);
+  // on cooldown: the next fall is a real one
+  const sum2 = DCCore.applyOffline(on.s, 12);
+  assert.ok(sum2.deaths >= 1, 'a second fall within 5 min is a death');
+});
+
+test('skills B: effDps makes Fighter / utility levels worth buying (Battle Cry at a milestone)', () => {
+  const s = skParty(9, PIDS_B.slice(0, 5)); s.maxDepth = 31; A.setDepth(s, 30); DCCore.tick(s, 0.001);
+  const on = V.party(s).find(r => r.id === 'fighter').dDps;
+  const off = withBalB('skills', 0, () => { DCCore.tick(s, 0.001); return V.party(s).find(r => r.id === 'fighter').dDps; });
+  DCCore.tick(s, 0.001);
+  assert.ok(on > 0 && on > off * 1.5, 'Lv 9 -> 10 fighter dDps ' + on + ' vs ' + off + ' without skills');
+  const h = V.hero(s); assert.ok(h.effDps > h.totalDps, 'effDps ' + h.effDps + ' > ' + h.totalDps);
+});
+
+// -- live vs analytic (design section 5 tolerances; they need stage A2's live casting and skip until then) --
+test('skills B: live kill rate farming depth 45 / 60 / 120 / 200 for 900 s within 12% of view.rates', () => {
+  if (skipNoLive('kill-rate agreement')) return;
+  const out = [];
+  for (const [d, seed] of [[45, 6], [60, 7], [120, 6], [200, 6]]) { // (depth 15 / 30 kill too fast even at Lv 1)
+    const s = farmAt(d, seed); assert.ok(s, 'a farm at ' + d);
+    const an = V.rates(s).killsPerSec, live = liveFarm(s, 900);
+    out.push(d + ': live ' + live.kps.toFixed(3) + ' an ' + an.toFixed(3));
+    assert.strictEqual(live.deaths, 0, 'depth ' + d + ' is safe');
+    assert.ok(Math.abs(live.kps / an - 1) <= 0.12, 'depth ' + d + ' live ' + live.kps + ' vs analytic ' + an);
+  }
+  console.log('       ' + out.join('   '));
+});
+
+test('skills B: differential - live on/off vs analytic on/off within 7% (plain fights)', () => {
+  if (skipNoLive('differential agreement')) return;
+  // elites off: ~20 elites in 900 s move a run's kill rate by +-5% each way (the elite test checks them per fight);
+  // 4..9 s kills, where the base model itself is within a few % (past depth 200 its skills-off side is ~8% fast)
+  const out = [];
+  for (const [d, seed] of [[60, 7], [120, 6]]) withBalB('eliteFrom', 1e9, () => {
+    const s0 = farmAt(d, seed, 4, 9); assert.ok(s0, 'a farm at ' + d);
+    const snap = DCCore.save(s0);
+    const both = (skills) => withBalB('skills', skills, () => {
+      const s = DCCore.load(ROSTERS, snap); DCCore.tick(s, 0.001);
+      const an = V.rates(s).killsPerSec;
+      return { live: liveFarm(s, 900).kps, an };
+    });
+    const on = both(1), off = both(0);
+    const rl = on.live / off.live, ra = on.an / off.an;
+    out.push('depth ' + d + ': live on/off ' + rl.toFixed(3) + ', analytic ' + ra.toFixed(3));
+    assert.ok(Math.abs(rl / ra - 1) <= 0.07, 'depth ' + d + ': ' + rl + ' vs ' + ra);
+  });
+  console.log('       ' + out.join('   '));
+});
+
+test('skills B: elites - each live elite fight (Shielded vs a Wizard, Regenerating vs a Cleric, ...) within 15% of its probe', () => {
+  if (skipNoLive('elite agreement')) return;
+  const out = [];
+  for (const ids of [['fighter', 'rogue', 'cleric', 'ranger', 'wizard'], ['fighter', 'rogue', 'cleric']]) {
+    const s = withBalB('eliteFrom', 1e9, () => skFit(skParty(30, ids), 2));
+    s.training.vitality = 900; s.hero.hp = V.hero(s).maxHp;
+    // every foe an elite; each fight timed from its spawn to its kill, grouped by modifier
+    const fights = withBalB('eliteFrom', 1, () => withBalB('eliteChance', 1, () => withBalB('eliteMax', 1, () => {
+      const f = {}, AN = DCCore._analytic; let t = 0, cur = null, t0 = 0;
+      withBalB('xp', 0, () => withBalB('eliteXp', 0, () => withBalB('tradeXp', 0, () => {
+        for (let i = 0; i < 18000; i++) {
+          DCCore.tick(s, 0.1); t += 0.1;
+          for (const e of DCCore.drainEvents(s)) {
+            if (e.t === 'spawn') { cur = e.copy || !e.elite ? null : e.elite.join('+'); t0 = t; }
+            else if (e.t === 'kill' && cur) { (f[cur] = f[cur] || []).push(t - t0); cur = null; }
+          }
+        }
+      })));
+      DCCore.tick(s, 0.001);
+      const S = AN.stats(s), r = {};
+      for (const k in f) r[k] = { n: f[k].length, live: f[k].reduce((a, b) => a + b, 0) / f[k].length, est: AN.estimate(s, s.depth, S, false, k.split('+')).ttk };
+      return r;
+    })));
+    for (const k of ['shielded', 'regenerating', 'armoured', 'vampiric']) {
+      const r = fights[k]; assert.ok(r && r.n >= 8, k + ' fights seen: ' + (r && r.n));
+      out.push(ids.length + ' ' + k + ' ' + (r.live / r.est).toFixed(3));
+      assert.ok(Math.abs(r.live / r.est - 1) <= 0.15, ids.length + ' companions vs ' + k + ': live ' + r.live.toFixed(2) + ' s vs ' + r.est.toFixed(2));
+    }
+  }
+  console.log('       ' + out.join('  '));
+});
+
+test('skills B: safety - rates.safe means no death in 600 s; a clearly deadly depth kills', () => {
+  if (skipNoLive('safety agreement')) return;
+  const s = farmAt(45, 6); assert.ok(s && V.rates(s).safe);
+  assert.strictEqual(liveFarm(s, 600).deaths, 0, 'safe means safe');
+  const t = farmAt(45, 6); t.maxDepth = 120; A.setDepth(t, 100); A.toggleAuto(t, 'descend', false); DCCore.tick(t, 0.001);
+  assert.ok(!V.rates(t).safe, 'depth 100 is not safe for a depth-40 farm');
+  assert.ok(liveFarm(t, 600).deaths > 0, 'deadly depth kills');
+});
+
+test('skills B: 1800 s of live play vs tick(1800) - gold within 35%', () => {
+  if (skipNoLive('gold agreement')) return;
+  const src = played(4200, 8), snap = DCCore.save(src);
+  const a = DCCore.load(ROSTERS, snap), b = DCCore.load(ROSTERS, snap), g0 = a.stats.gold;
+  for (let i = 0; i < 1800; i++) DCCore.tick(a, 1);
+  DCCore.tick(b, 1800);
+  const ra = a.stats.gold - g0, rb = b.stats.gold - g0;
+  assert.ok(Math.abs(rb / ra - 1) <= 0.35, 'live ' + ra + ' vs fast ' + rb);
+});
+// ------------------------------------------------------------ (end of stage B tests)
+
+
 // ------------------------------------------------------------ basics
 test('create: sane fresh state, all views work', () => {
   const s = DCCore.create(ROSTERS, { seed: 1 });
@@ -742,9 +1153,9 @@ test('potions: effects, timers, one of a kind, auto-drink (also across a fast-fo
   for (const p of DCCore.DEFS.potions) assert.strictEqual(A.drink(s, p.id), true, p.id);
   assert.strictEqual(A.drink(s, 'might'), false, 'one of each kind at a time');
   const h1 = V.hero(s);
-  assert.ok(Math.abs(s.buffs.might.p - 0.2) < 1e-9, 'Foraging 1: base strength');
-  assert.ok(Math.abs(h1.allDamageMult / h0.allDamageMult - 1.2) < 1e-9, 'Might');
-  assert.ok(h1.maxHp / h0.maxHp > 1.24 && h1.regenPerSec / h1.maxHp > h0.regenPerSec / h0.maxHp, 'Vigour');
+  assert.ok(Math.abs(s.buffs.might.p - 0.1) < 1e-9, 'Foraging 1: base strength');
+  assert.ok(Math.abs(h1.allDamageMult / h0.allDamageMult - 1.1) < 1e-9, 'Might');
+  assert.ok(h1.maxHp / h0.maxHp > 1.115 && h1.regenPerSec / h1.maxHp > h0.regenPerSec / h0.maxHp, 'Vigour');
   assert.ok(Math.abs(h1.goldMult / h0.goldMult - 1.3) < 1e-9 && Math.abs(h1.xpMult / h0.xpMult - 1.3) < 1e-9, 'Fortune, Insight');
   for (const k of ['poison', 'cold', 'heat', 'shadow']) assert.ok(Math.abs(h1.resist[k] - r0[k] - 0.4) < 1e-9, 'tonic ' + k);
   assert.strictEqual(V.buffs(s).length, 8); assert.ok(V.buffs(s).every(b => b.timeLeft === 600 && b.effectText));
@@ -760,7 +1171,7 @@ test('potions: effects, timers, one of a kind, auto-drink (also across a fast-fo
   DCCore.tick(s, 6); assert.ok(Math.abs(V.hero(s).allDamageMult / dNow - 1) < 1e-3);
   // strength grows with Foraging
   s.trades.xp.foraging = 1e9; A.drink(s, 'might');
-  assert.ok(Math.abs(s.buffs.might.p - 0.2 * (1 + 0.01 * 98)) < 1e-9);
+  assert.ok(Math.abs(s.buffs.might.p - 0.1 * (1 + 0.01 * 98)) < 1e-9);
   // auto-drink: live
   const a = DCCore.create(ROSTERS, { seed: 2 }); A.toggleAuto(a, 'descend', false); a.potions.might = 3;
   assert.strictEqual(A.setAutoDrink(a, 'might', true), true); assert.strictEqual(A.setAutoDrink(a, 'nope', true), false);
@@ -791,13 +1202,13 @@ test('sockets and gems: counts by quality, socket / unsocket, compare, salvage a
   assert.strictEqual(A.equip(s, w.id), true);
   const dmg0 = V.hero(s).allDamageMult;
   assert.strictEqual(A.socket(s, w.id, 'ruby3'), true);
-  assert.ok(Math.abs(V.hero(s).allDamageMult / dmg0 - 1.15) < 1e-9, 'a Brilliant Ruby multiplies all damage');
+  assert.ok(Math.abs(V.hero(s).allDamageMult / dmg0 - 1.075) < 1e-9, 'a Brilliant Ruby multiplies all damage');
   assert.strictEqual(A.socket(s, w.id, 'ruby1'), true);
   assert.strictEqual(A.socket(s, w.id, 'ruby1'), false, 'two sockets on a Set item');
   assert.deepStrictEqual(s.gems.ruby, [4, 1, 0]);
   const iv = V.gear(s).find(g => g.slot === 'weapon').item;
   assert.strictEqual(iv.sockets, 2); assert.strictEqual(iv.gems.length, 2);
-  assert.ok(/Brilliant Ruby/.test(iv.gems[0].name) && /\+15% all damage/.test(iv.gems[0].text), iv.gems[0].text);
+  assert.ok(/Brilliant Ruby/.test(iv.gems[0].name) && /\+7\.5% all damage/.test(iv.gems[0].text), iv.gems[0].text);
   // a pack item's gems count in its compare
   const cmp0 = V.inventory(s).items.find(i => i.id === u.id).compare.dHp;
   assert.strictEqual(A.socket(s, u.id, 'diamond1'), true); s.gems.emerald = [0, 0, 1]; assert.strictEqual(A.socket(s, u.id, 'emerald3'), true);
@@ -1395,7 +1806,7 @@ test('skills: Ascend keeps talents, formation and auto.talents, resets the timer
   s.cd[3] = 9; s.aura.mark = 3; s.ward = 5; s.carry = 7; s.saveT.rise = 100;
   DCCore.tick(s, 600);
   assert.deepStrictEqual(s.cd, [0, 0, 0, 0, 0, 0, 0, 0]); assert.strictEqual(s.aura.mark, 0); assert.strictEqual(s.ward, 0); assert.strictEqual(s.carry, 0);
-  assert.strictEqual(s.saveT.rise, 100, 'saveT is left to the analytic stage');
+  assert.strictEqual(s.saveT.rise, 0, 'saveT runs down in the fast-forward too (stage B)');
 });
 
 test('skills: setFormation / swapRow validation; rows, slots, guard and perks follow', () => {

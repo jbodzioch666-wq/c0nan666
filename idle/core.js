@@ -237,11 +237,12 @@
  *   hero     += {guard, guardCap, ward, wardMax, strikeBonus:{mult, crit, why:[string]},
  *                effDps}   (guard = share of every monster swing the front row takes,
  *                already inside damageReduction; strikeBonus = what the next Strike gains
- *                now; effDps = totalDps until stage B adds skill averages)
+ *                now; effDps = DPS with the skills' averages, see SKILLS: THE AVERAGED MODEL)
  *   monster  += {suppressed:[eliteModId], marks:[auraId]}  (Hex suppression; debuff
  *                auras on the foe: mark, hex, dmark, ham, frostSlow, ground, and hallow
  *                as "no healing")
- *   rates      unchanged shape (stage B adds skill averages and skillShare)
+ *   rates     += {skillShare}  share of the kill DPS the skills add (0..1; 0 when off);
+ *                every rate already holds the skills' averages
  *
  * ---- RULES THE UI SHOULD KNOW ---------------------------------------------
  *   - Kill `quota` (10) monsters at the deepest depth to unlock the next one.
@@ -382,8 +383,9 @@
  *     S.regen0  regeneration before Bitter Cold's cut (S.regen = S.regen0 * cut)
  *               (auras restore these at hit / kill time: S is cached per depth and
  *               never holds aura effects)
- *     S.effDps  closed-form DPS with skill averages; = S.totalDps until stage B.
- *               merit() and whatIf().dDps (view.training/party) already read it.
+ *     S.effDps  closed-form DPS with the skill averages (vs a plain monster with no
+ *               abilities, no overkill); merit() and whatIf().dDps read it, so "best
+ *               buy" values Fighter and utility levels. = S.totalDps with skills off.
  *
  *   Hooks (each one function, each owned by one stage):
  *    stage A2 (live play; done - its rules are written above its section):
@@ -415,14 +417,64 @@
  *     suppressedMods(state) -> []   elite modifiers the Hex holds; hasMod() and
  *                               view.monster().suppressed read it
  *     strikeBonus(state) -> {mult, crit, why}   view.hero().strikeBonus
- *    stage B (analytic):
- *     skillAverages(state, S, d, boss, elite) -> SKILL_AVG_NONE  read by estimate()
- *                       (elite = modifier array or null): {M, rates[], hits[], heal,
- *                       swingRate, swingDmg, regen, gold, xp}  (see the function)
- *     skillEffDps(state, S) -> S.totalDps   end of computeStats()
+ *    stage B (analytic; done - see SKILLS: THE AVERAGED MODEL below):
+ *     skillAverages(state, S, d, boss, elite) -> {M, rates[], hits[], heal, swingRate,
+ *                       swingDmg, regen, gold, xp, rec}  (rec = the full record skRec()
+ *                       builds; SKILL_AVG_NONE with rec null when nothing casts)
+ *     skillEffDps(state, S) -> S.effDps   end of computeStats()
+ *     estimate(state, d, S, boss, probe)  probe = an elite modifier array: returns that
+ *                       one fight {ttk, rate, sw, P, dps, taken} (tests, the sim)
+ *     fastForward() runs saveT down and plays Resurrection (below)
+ *     DCCore._analytic  internal: {estimate, skillAverages, stats, mexp, monHp, monDmg,
+ *                       monDef} for the tests and the sim; not an API for the UI
  *    shared: skillsReset(state, keepSaveT)  clears cd/aura/ext/ward/wardBlk/bash/
  *                       carry/mon.st, and saveT unless keepSaveT (Ascend; the end
  *                       of fastForward keeps saveT)
+ *
+ * ---- SKILLS: THE AVERAGED MODEL (stage B; estimate(), skRec(), skBase()) ---
+ *   estimate() (offline, catch-up dt > 30 s, view.rates) folds the skills in as
+ *   averages per kind of fight (plain / elite / boss: skRec(), kind 0/1/2). With
+ *   BAL.skills = 0 every path is bit-exact to the pre-skills model.
+ *   Periods and uptimes:  P_i = cd_i / (1 + 2/P_0 [Commander] + 2/P_4 [Time Warp])
+ *     (Infinity for a passive form, Rampage, or an unhired companion);
+ *     u = min(1, dur / P); a passive form: u = 1 at pow x passive.
+ *   Damage:  hero x (1+cry u)(1+mark u)(1+hex u [x Soulfire vs elite/boss])
+ *     (1+Death Mark 3/P_1) x lifted slow x Curse crit lift; each companion x the
+ *     same auras, the cry's Drilled Ranks lift ((1-u) dr + u (1+cry)) / dr, owner
+ *     extras (Archmage x4/3 vs bosses, Holy Avenger, Rage: x((1-uR)(1+R)/2 + uR sp R)
+ *     with R = 2 or Juggernaut 2.5, Rampage v = min(1, 6/ttk)), Deadeye, Thousand
+ *     Cuts (x1.4, pierce). Bursts: rate 1/P, dmg = B x pd x mul x srcMul x vsBoss|
+ *     vsElite x auras; overkill: E[min(B, hp left)] = mexp(B, X) = B - B^2/(2X) (B < X)
+ *     for the share 1 - g of casts that meet a foe already hit, g = spawnT/(ttk +
+ *     spawnT) meet a fresh one (min(B, X)); Scatter / Chain / Poison / Doom carry
+ *     (no cap); Assassinate waits half a cycle and hits below 35%; ticking damage
+ *     (Rain without Scatter, Ignite, Consecrate, Siphon) x ttk/cycle (spawn gaps).
+ *     Armour per hit (n hits), Backstab ignores Armoured / Legendary.
+ *   Shields: tSh = shield / dps; a Fireball shatters it at a random moment of its
+ *     cooldown: (1 - g) mexp(tSh, P_4). Hex suppression of one modifier: s1 =
+ *     u_hex min(1, sup / mods) (sup = 1, Unmake 2; 0 for Pact / No Suppress).
+ *   Monster: heal x (1 - u_hallow) (Sanctuary 0); swings x (1 - 0.2 u_mark)(1 - Ham
+ *     3/P_1)(1 - Frost 6/P_4)(1 - stun/P) - Trapper 1/P_3; damage x (1 - weakness
+ *     u_hex)(1 - Taunt uR)(1 - Shield Wall u_cry cast)(1 - Aura of Protection)(Thick
+ *     Skin)(1 - Divine Shield 2/P_6); breath / spell stagger the front row (blocked or
+ *     not); Aegis soaks min(W maxHp, normal swings over its dur) per P_6 and blocks one
+ *     special; Oathbound blocks every special in a boss fight.
+ *   Hero: regen + Hallowed Ground pow/P_2 + Sanctuary + its lifts (Poison, Miasma,
+ *     Purify) x u_hallow + Second Wind / Lay on Hands / Beacon / Siphon per cast;
+ *     wards (Warding, Mana Shield) per cast. Last Stand: only the safety checks count
+ *     on it (one save per 60 s). Gold x (1 + Warlord cry u) x Curse lift + Cutpurse
+ *     0.2 of a plain kill's gold per Backstab; xp x (1 + Soul Harvest u_hex).
+ *   Resurrection (fastForward): an unsafe stretch with the rise ready costs 1 s and
+ *     no depth (counts in stats.deaths as live); he goes on until a second fall would
+ *     come (2 x the time to die), riseAt = then + 300 s; a boss fight whose loss <
+ *     1.9 maxHp is won the same way. saveT.last / rise run down by the seconds passed.
+ *   What live play must keep for these to hold: casts after the party's blows; timers
+ *     (cd, auras, ext ticks) run across kills and in spawn gaps; a tick with no foe is
+ *     lost (carry for Poison / Doom / Scatter / Chain); passive forms always on; Pact
+ *     never suppresses. Checked by the live-vs-analytic tests in core.test.js (kill
+ *     rate 12%, skills differential 7%, each elite fight 15%, safety); the model is not
+ *     meant for fights of a blow or two or for heroes one swing kills (the base model's
+ *     own limits). Pacing: monster hp x(1 + skillHp min(1, (d-1)/skillHpTau)).
  * ========================================================================== */
 (function () {
 'use strict';
@@ -460,7 +512,9 @@ var BAL = {
   hazardCycle: 0.5,                     // hazards: x(1 + 0.5 per 200-depth cycle)
   // companion skills ("abilities"), talents and formation
   skills: 1,                            // 0 = the whole system off (no guard, perks, talents or casts): tests, calibration
-  skillHp: 0.25, skillHpTau: 30,        // monster hp x(1 + skillHp * min(1, (d - 1) / skillHpTau)) - stage F; NOT used yet
+  // monster hp x(1 + skillHp * min(1, (d - 1) / skillHpTau)) while skills are on: the pacing offset, fitted with the
+  // sim bot on seeds 1..6 (8 h) against --skills=0 after the live skills (A2) landed; re-check after balance changes
+  skillHp: 1, skillHpTau: 60,
   cdMs: 0.04, cdFloor: 0.6,             // cooldown x max(cdFloor, 1 - cdMs per milestone)
   guardCap: 0.25,                       // the front row's total guard (Shieldbrothers: +0.10)
   momentum: 0.05,                       // seconds cut from every remaining cooldown per Strike (stage A2)
@@ -614,9 +668,10 @@ var REGION_MAT = { dungeon: 'ore', beast: 'logs', swamp: 'herbs', desert: 'ore',
 var RES_TYPES = [{ id: 'poison', name: 'Poison' }, { id: 'cold', name: 'Cold' }, { id: 'heat', name: 'Heat' }, { id: 'shadow', name: 'Shadow' }];
 var RES_KEYS = ['poison', 'cold', 'heat', 'shadow'];
 // potions: one of each kind active at a time; strength = base x (1 + potionLvl x (Foraging level - 1)) when drunk
+// (Might / Vigour and Ruby / Emerald halved in stage B: the Workshop reached depth 100 ~30% sooner; now ~10%)
 var POTIONS = [
-  { id: 'might',     name: 'Potion of Might',   short: 'Might',     stat: 'dmg',  base: 0.20, cost: { herbs: 3, fish: 2, ore: 1 },  desc: 'all damage' },
-  { id: 'vigour',    name: 'Potion of Vigour',  short: 'Vigour',    stat: 'hp',   base: 0.25, cost: { herbs: 3, fish: 3 },          desc: 'max health, +0.5% health regen /s' },
+  { id: 'might',     name: 'Potion of Might',   short: 'Might',     stat: 'dmg',  base: 0.10, cost: { herbs: 3, fish: 2, ore: 1 },  desc: 'all damage' },
+  { id: 'vigour',    name: 'Potion of Vigour',  short: 'Vigour',    stat: 'hp',   base: 0.12, cost: { herbs: 3, fish: 3 },          desc: 'max health, +0.5% health regen /s' },
   { id: 'fortune',   name: 'Potion of Fortune', short: 'Fortune',   stat: 'gold', base: 0.30, cost: { herbs: 3, fish: 2, logs: 1 }, desc: 'gold' },
   { id: 'insight',   name: 'Potion of Insight', short: 'Insight',   stat: 'xp',   base: 0.30, cost: { herbs: 4, fish: 2 },          desc: 'experience' },
   { id: 'antivenom', name: 'Antivenom',         short: 'Antivenom', res: 'poison', base: 0.40, cost: { herbs: 3, fish: 2 },         desc: 'poison resistance' },
@@ -627,8 +682,8 @@ var POTIONS = [
 var POTION_KEYS = POTIONS.map(function (p) { return p.id; });
 // gems: their bonus is a multiplier of its own (Ruby x(1 + v) all damage ...), Diamond adds to every resistance
 var GEMS = [
-  { id: 'ruby',     name: 'Ruby',     stat: 'dmg',    vals: [0.03, 0.07, 0.15], color: '#e0475a', label: 'all damage' },
-  { id: 'emerald',  name: 'Emerald',  stat: 'hp',     vals: [0.04, 0.09, 0.20], color: '#4fc77a', label: 'max health' },
+  { id: 'ruby',     name: 'Ruby',     stat: 'dmg',    vals: [0.015, 0.035, 0.075], color: '#e0475a', label: 'all damage' },
+  { id: 'emerald',  name: 'Emerald',  stat: 'hp',     vals: [0.02, 0.045, 0.10], color: '#4fc77a', label: 'max health' },
   { id: 'topaz',    name: 'Topaz',    stat: 'gold',   vals: [0.05, 0.12, 0.28], color: '#f0b43c', label: 'gold' },
   { id: 'sapphire', name: 'Sapphire', stat: 'xp',     vals: [0.05, 0.12, 0.28], color: '#4f8ff0', label: 'experience' },
   { id: 'diamond',  name: 'Diamond',  stat: 'resAll', vals: [0.06, 0.14, 0.30], color: '#dfeeff', label: 'all resistances' }
@@ -1091,7 +1146,8 @@ function curve(d, early, late, tau) {
   var a = Math.log(late), b = Math.log(early) - a, x = d - 1;
   return Math.exp(a * x + b * tau * (1 - Math.exp(-x / tau)));
 }
-function monHp(e, d, boss) { return cap(Math.ceil(BAL.monHp * curve(d, BAL.hpEarly, BAL.hpLate, BAL.hpTau) * e.tough * (boss ? BAL.bossHp : 1))); }
+function monHp(e, d, boss) { return cap(Math.ceil(BAL.monHp * curve(d, BAL.hpEarly, BAL.hpLate, BAL.hpTau) * e.tough * (boss ? BAL.bossHp : 1) *
+  (BAL.skills > 0 ? 1 + BAL.skillHp * Math.min(1, (d - 1) / BAL.skillHpTau) : 1))); } // (the skills' pacing offset)
 function monDmg(d, boss) { return cap(BAL.monDmg * curve(d, BAL.dmgEarly, BAL.dmgLate, BAL.dmgTau) * (boss ? BAL.bossDmg : 1)); }
 function goldBase(d) { return cap(BAL.gold * Math.pow(BAL.goldGrowth, d - 1)); }
 function xpBase(e, d) { return cap(BAL.xp * Math.pow(BAL.xpGrowth, d - 1) * (0.9 + 0.2 * e.tough)); }
@@ -1752,15 +1808,181 @@ function skillsOnStrike(state, S) {
   }
 }
 
-// ============================ SECTION: SKILLS (analytic hooks; stage B) ====
-// estimate() reads these averages. Neutral values change nothing: M (multiplier on all damage), rates / hits (extra
-// damage sources: per second, per hit; armour applies), heal (x monster healing), swingRate / swingDmg (x the
-// monster's swings), regen (+ hero regen share of max hp / s), gold / xp (x rewards).
-// elite = modifier array or null (estimate() calls it once with null; per-combo calls are stage B's choice).
-var SKILL_AVG_NONE = { M: 1, rates: [], hits: [], heal: 1, swingRate: 1, swingDmg: 1, regen: 0, gold: 1, xp: 1 };
-function skillAverages(state, S, d, boss, elite) { return SKILL_AVG_NONE; }
-// closed-form DPS with the skill averages (no overkill): S.effDps. Stage A1: the plain total.
-function skillEffDps(state, S) { return S.totalDps; }
+// ============================ SECTION: SKILLS (analytic model; stage B) ====
+// The averaged model of the companions' skills, read by estimate() (offline, catch-up, view.rates) and by
+// computeStats() (S.effDps, so "best buy" values Fighter / utility levels). See the header (SKILLS: THE AVERAGED
+// MODEL) for the formulas and for what live play must match. Neutral (skills off, nobody hired): null record.
+var SKILL_AVG_NONE = { M: 1, rates: [], hits: [], heal: 1, swingRate: 1, swingDmg: 1, regen: 0, gold: 1, xp: 1, rec: null };
+var NO_FLAGS = {}, NO_BURSTS = [];
+var NEUTRAL_MON = { f: abilityFlags([]), undead: false };
+// expected damage of a burst B landing at a random moment of a fight against X health (overkill wasted); the same
+// form gives the expected time a shield of T0 seconds lasts when a Fireball comes at a random moment of its cooldown
+function mexp(B, X) { return !(X > 0) || !(B > 0) ? 0 : (B >= X ? X / 2 : B - B * B / (2 * X)); }
+function skU(dur, P) { return P > 0 && P < Infinity && dur > 0 ? Math.min(1, dur / P) : 0; }
+// the monster-independent part (cached on S): periods P[i] (cooldown after Commander / Time Warp; Infinity for a
+// "no cast" form, Rampage or an unhired companion), uptimes and strengths. null when nothing casts.
+function skBase(state, S) {
+  if (S._skb !== undefined) return S._skb;
+  var kb = null, sk = S.sk, i, any = false;
+  if (S.skOn) for (i = 0; i < sk.length; i++) if (sk[i].on) any = true;
+  if (any) {
+    var P = [], F = [], pa = [];
+    for (i = 0; i < sk.length; i++) {
+      var s = sk[i];
+      F.push(s.on ? s.flags : NO_FLAGS); pa.push(s.on && s.passive > 0 ? s.passive : 0);
+      P.push(s.on && !(s.passive > 0) && !(i === 5 && s.flags.rampage) ? s.cd : Infinity);
+    }
+    // Commander (each cry) and Time Warp (each cast) cut every other skill's remaining cooldown by 2 s
+    var c0 = P[0] < Infinity && F[0].commander ? F[0].commander / P[0] : 0, c4 = P[4] < Infinity && F[4].timeWarp ? F[4].timeWarp / P[4] : 0;
+    for (i = 0; i < P.length; i++) if (P[i] < Infinity) P[i] = P[i] / (1 + (i !== 0 ? c0 : 0) + (i !== 4 ? c4 : 0));
+    kb = { P: P, F: F, pas: pa, sk: sk };
+    kb.ucC = skU(sk[0].dur, P[0]);                   // the cast cry (Shield Wall needs it; Drillmaster has none)
+    kb.uc = pa[0] ? 1 : kb.ucC; kb.pc = sk[0].on ? sk[0].pow * (pa[0] || 1) : 0;       // Battle Cry
+    kb.um = skU(sk[3].dur, P[3]); kb.pm = sk[3].on ? sk[3].pow : 0;                                  // Mark
+    kb.uh = pa[7] ? 1 : skU(sk[7].dur, P[7]); kb.ph = sk[7].on ? sk[7].pow * (pa[7] || 1) : 0;       // Hex
+    kb.weak = sk[7].on ? Math.min(0.9, (sk[7].pow + (F[7].weakness ? F[7].weakness - SKILLS[7].pow : 0)) * (pa[7] || 1)) : 0;
+    kb.sup = sk[7].on && !pa[7] && !F[7].noSuppress ? (F[7].unmake || 1) : 0;                       // (Pact never suppresses)
+    kb.uH = skU(sk[2].dur, P[2]);                    // Hallowed Ground cast (Sanctuary: no cast, no aura; it only stops heals)
+    kb.uR = skU(sk[5].dur, P[5]); kb.sp = sk[5].on ? sk[5].pow : 2; kb.R = F[5].juggernaut || 2;      // Berserk
+    kb.uW = F[4].chill || F[4].noKindling ? 0 : skU(sk[4].dur, P[4]);                                 // Kindling
+    kb.uC = F[4].chill ? skU(F[4].chill, P[4]) : 0;                                                   // Chill
+    kb.uF = F[4].frostSlow ? skU(6, P[4]) : 0;                                                        // Frost Nova slow
+    kb.udm = F[1].deathMark ? skU(3, P[1]) : 0; kb.uham = F[1].hamstring ? skU(3, P[1]) : 0;         // Death Mark, Hamstring
+    kb.stun = (F[4].stun && P[4] < Infinity ? F[4].stun / P[4] : 0) + (F[5].stun && P[5] < Infinity ? F[5].stun / P[5] : 0);
+    kb.trap = F[3].trapper && P[3] < Infinity ? 1 / P[3] : 0;
+  }
+  S._skb = kb; return kb;
+}
+// one burst source: dmg = damage per cast (all multipliers in), n hits (armour applies per hit), rate casts / s,
+// cap 1 = overkill wasted (mexp), 0 = carries on / spread over time, 2 = Assassinate (held below 35%);
+// pierce = ignores Armoured, noLeg = ignores Legendary, past = goes past a shield, shatter = the Wizard's cast
+function skBurst(list, dmg, n, P, cap, pierce, noLeg, past, shatter) {
+  if (dmg > 0 && P > 0 && P < Infinity) list.push({ dmg: cap1(dmg), n: Math.max(1, n || 1), rate: 1 / P, cap: cap, pierce: !!pierce, noLeg: !!noLeg, past: !!past, shatter: !!shatter });
+}
+function cap1(x) { return x !== x ? 0 : Math.min(BAL.big, x); }
+// the averaged record for one kind of fight at depth d against monster e: kind 0 plain, 1 elite, 2 boss; hp = its
+// health; ttk = a guess of the fight's length (Challenge, Warpath, Rampage, Assassinate). null when nothing casts.
+function skRec(state, S, e, d, kind, hp, ttk) {
+  var kb = skBase(state, S);
+  if (!kb) return null;
+  var sk = kb.sk, P = kb.P, F = kb.F, f = e.f, hz = S.hz, boss = kind === 2, i;
+  if (!(ttk > 0) || ttk === Infinity) ttk = 10;
+  var cyc = ttk + 0.2 + BAL.spawnDelay, r = {};
+  // uptimes that depend on the fight: Challenge (a free cry when an elite / boss appears), Warpath, Rampage
+  var uc = kb.uc, ucC = kb.ucC, uR = kb.uR, barb, R = kb.R, sp = kb.sp;
+  if (kind > 0 && F[0].challenge && !kb.pas[0]) uc = ucC = Math.max(uc, Math.min(1, sk[0].dur / ttk));
+  if (kind > 0 && F[5].warpath) uR = skU(sk[5].dur * F[5].warpath, P[5]);
+  if (F[5].rampage && sk[5].on) { // Berserk for 3 s each time a foe drops below half health (Rage is on there anyway)
+    var v = Math.min(1, 2 * F[5].rampage / ttk);
+    uR = 0.5 * v; barb = 0.5 + 0.5 * R * (1 - v + v * sp);
+  } else barb = (1 - uR) * (1 + R) / 2 + uR * sp * R; // Rage at half the fight (x1 / xR), Berserk: xsp speed, xR always
+  var ph = kb.ph * (kind > 0 && F[7].soulfire ? F[7].soulfire : 1);
+  var Mm = (1 + kb.pm * kb.um) * (1 + ph * kb.uh) * (1 + (F[1].deathMark || 0) * kb.udm);
+  // Drilled Ranks is suspended during the cry (the party's x(1 - x) lifts), Kindling / Chill lift the slow
+  var dr = S.drill, cry = dr < 1 ? ((1 - uc) * dr + uc * (1 + kb.pc)) / dr : 1 + kb.pc * uc;
+  var sl = S.slow, lift = hz.id === 'cold' ? kb.uW : (hz.id === 'scorching' ? kb.uC : 0);
+  var spdP = sl < 1 && sl > 0 ? 1 - lift + lift / sl : 1;
+  var liftH = F[5].unstoppable && sl < 1 ? 1 - (1 - lift) * (1 - uR) : lift;
+  var spdH = sl < 1 && sl > 0 ? 1 - liftH + liftH / sl : 1;
+  // the Curse's crit and gold cut is suspended under the Hex (and under Hallowed Ground with Purify)
+  var critF = 1, goldF = 1;
+  if (hz.id === 'curse' && hz.x > 0) {
+    var a = (1 - kb.uh) * (1 - (F[2].purify ? kb.uH : 0));
+    critF = (1 + S.cc0 * (1 - hz.x * a) * (S.cm - 1)) / (1 + S.cc * (S.cm - 1));
+    goldF = (1 - hz.x / 2 * a) / (1 - hz.x / 2);
+  }
+  var para = f.paralyze && F[5].unstoppable ? (0.9 + 0.1 * uR) / 0.9 : 1;
+  r.M = (1 + kb.pc * uc) * Mm;
+  r.fH = (1 + kb.pc * uc) * Mm * spdH * critF * para;
+  var core = Mm * cry * spdP, holy = F[6].holyAvenger && (e.undead || regionKey(d) === 'cultist') ? F[6].holyAvenger : 1;
+  r.core = []; r.fP = [];
+  for (i = 0; i < 8; i++) r.core.push(core * (i === 6 ? holy : 1) * (i === 4 && boss && F[4].archmage ? F[4].archmage / 3 : 1));
+  for (i = 0; i < 8; i++) r.fP.push(r.core[i]);
+  if (F[3].deadeye) r.fP[3] *= 1 + F[3].deadeye * kb.um;          // Deadeye: normal shots vs a marked foe
+  if (F[1].thousandCuts) r.fP[1] *= 1 + F[1].thousandCuts;        // Thousand Cuts: +40% attack speed (and pierce)
+  r.pierce1 = !!F[1].thousandCuts; r.barb = barb;
+  r.front = []; for (i = 0; i < 8; i++) r.front.push(sk[i].hired && sk[i].row === 0); // staggered by breath / spell
+  // bursts (seconds of the owner's DPS x its source multiplier x the vs-boss / vs-elite multiplier x the auras)
+  var bu = [];
+  // ticking damage (its timer runs on across kills and hits whichever foe is up) is lost in the spawn gaps
+  var tkL = ttk / cyc;
+  function D(i) { var s = sk[i], m = srcMul(s.owner, e, boss, 0.5) * (i === 5 ? R : 1); return S.pd[i] * r.core[i] * m * (kind === 2 ? s.vsBoss : kind === 1 ? s.vsElite : 1); }
+  var Pr = P[1];
+  if (sk[1].on && sk[1].B > 0 && Pr < Infinity) { // Backstab: ignores Armoured and Legendary
+    var bd = sk[1].B * sk[1].mul * D(1);
+    if (F[1].shadowstep) Pr *= 1 - F[1].shadowstep * Math.min(1, bd / Math.max(1e-300, hp));
+    if (F[1].assassinate) { Pr += cyc / 2; skBurst(bu, bd, sk[1].n, Pr, 2, 1, 1, 0, 0); }
+    else skBurst(bu, bd, sk[1].n, Pr, 1, 1, 1, 0, 0);
+    if (F[1].poison) skBurst(bu, F[1].poison * D(1), 1, Pr, 0, 1, 1, 0, 0); // poison carries on, ignores armour
+  }
+  if (sk[3].on && sk[3].B > 0) skBurst(bu, sk[3].B * sk[3].mul * D(3) * (F[3].rain && !F[3].scatter ? tkL : 1), sk[3].n, P[3],
+    F[3].scatter || F[3].rain ? 0 : 1, F[3].sniper, 0, F[3].sniper, 0);
+  if (sk[4].on && sk[4].B > 0) {
+    var fd = sk[4].B * sk[4].mul * D(4);
+    skBurst(bu, fd, sk[4].n, P[4], F[4].chain ? 0 : 1, 0, 0, 0, 1);
+    if (F[4].twin) skBurst(bu, F[4].twin * fd, sk[4].n, P[4], F[4].chain ? 0 : 1, 0, 0, 0, 0);
+    if (F[4].ignite) skBurst(bu, F[4].ignite * sk[4].mul * D(4) * tkL, 1, P[4], 0, 0, 0, 0, 0);
+  }
+  if (sk[5].on && sk[5].B > 0) skBurst(bu, sk[5].B * sk[5].mul * D(5), sk[5].n, P[5], 1, 0, 0, 0, 0); // Earthshaker
+  if (sk[2].on) {
+    if (F[2].smite && e.undead) skBurst(bu, F[2].smite * D(2), 1, P[2], 1, 0, 0, 0, 0);         // Smite the Dead
+    if (F[2].consecrate && kb.uH > 0) skBurst(bu, F[2].consecrate * D(2) * tkL, 1, 1 / kb.uH, 0, 0, 0, 0, 0); // per second while it burns (not in the gaps)
+  }
+  if (sk[6].on) {
+    if (F[6].smite) skBurst(bu, F[6].smite * D(6), 1, P[6], 1, 0, 0, 0, 0);
+    if (F[6].retribution) skBurst(bu, F[6].retribution * D(6), 1, P[6], 1, 0, 0, 0, 0);
+  }
+  if (sk[7].on) {
+    if (F[7].siphon) skBurst(bu, F[7].siphon * D(7) * tkL, 3, P[7], 0, 0, 0, 0, 0);
+    if (F[7].doom) skBurst(bu, F[7].doom * D(7), 1, P[7], 0, 0, 0, 0, 0);
+  }
+  r.bu = bu;
+  // the monster's side
+  r.heal = F[2].sanctuary ? 0 : 1 - kb.uH;                              // Hallowed Ground: no monster heals (Sanctuary: never)
+  r.sr = (1 - 0.2 * kb.um) * (1 - (F[1].hamstring || 0) * kb.uham) * (1 - (F[4].frostSlow || 0) * kb.uF) * Math.max(0, 1 - kb.stun);
+  r.trap = kb.trap;
+  var front5 = sk[5].row === 0;                                          // Taunt and Thick Skin: Berserk in the front row
+  r.sd = (1 - kb.weak * kb.uh) * (1 - (front5 ? F[5].taunt || 0 : 0) * uR) * (1 - (F[0].shieldWall || 0) * ucC) * (1 - (F[6].auraProt || 0)) *
+    (F[5].thickSkin && sk[5].row === 0 && S.guard < 1 ? 1 - F[5].thickSkin * uR / (1 - S.guard) : 1) *
+    (F[6].divineShield && P[6] < Infinity ? 1 - Math.min(1, F[6].divineShield / P[6]) : 1);
+  // the hero's side: heals (share of max hp / s) and wards
+  var rg = (sk[2].on && P[2] < Infinity ? sk[2].pow / P[2] : 0) + (F[2].sanctuary || 0);
+  if (f.poison) rg += S.regen * 0.5 * kb.uH;                            // Poison no longer halves regeneration
+  rg += hz.drain * kb.uH;                                               // Miasma suspended
+  if (F[2].purify && hz.id === 'cold') rg += (S.regen0 - S.regen) * kb.uH; // (under the ground regen0 in full)
+  rg += (F[0].secondWind && P[0] < Infinity ? F[0].secondWind / P[0] : 0) +
+    (P[6] < Infinity ? ((F[6].layOnHands || 0) + (F[6].beacon || 0)) / P[6] : 0) + (F[7].siphon && P[7] < Infinity ? 0.06 / P[7] : 0);
+  r.regen = rg;
+  r.aegW = sk[6].on && P[6] < Infinity ? sk[6].pow : 0; r.aegP = P[6]; r.aegDur = sk[6].dur;
+  r.wardO = (F[4].manaShield && P[4] < Infinity ? F[4].manaShield / P[4] : 0) + (F[2].warding && P[2] < Infinity ? F[2].warding / P[2] : 0);
+  r.oath = boss && F[6].oathbound ? sk[6].pow : 0; r.blockAll = boss && !!F[6].oathbound;
+  // economy, elites, safety
+  r.gold = (1 + (F[0].warlord ? kb.pc * uc : 0)) * goldF;
+  r.cut = F[1].cutpurse && Pr < Infinity ? F[1].cutpurse / Pr : 0;      // share of a plain kill's gold per second (no Warlord)
+  r.xp = 1 + (F[7].soulHarvest || 0) * kb.uh;
+  r.uh = kb.uh; r.sup = kb.sup; r.uR = uR; r.shatter = sk[4].on && P[4] < Infinity ? P[4] : 0;
+  r.lastStand = F[0].lastStand || 0;
+  return r;
+}
+// the hook: the averaged numbers for one kind of fight (elite = modifier array or null; only "is an elite" matters,
+// the Hex's suppression is applied per modifier combination inside estimate())
+function skillAverages(state, S, d, boss, elite) {
+  var e = monDef(state, d), hp = monHp(e, d, boss) * (elite ? BAL.eliteHp : 1);
+  var rc = skRec(state, S, e, d, boss ? 2 : (elite ? 1 : 0), hp, S.totalDps > 0 ? hp / S.totalDps : Infinity);
+  if (!rc) return SKILL_AVG_NONE;
+  return { M: rc.M, rates: rc.bu.map(function (b) { return b.rate; }), hits: rc.bu.map(function (b) { return b.dmg; }), heal: rc.heal,
+    swingRate: rc.sr, swingDmg: rc.sd, regen: rc.regen, gold: rc.gold, xp: rc.xp, rec: rc };
+}
+// closed-form DPS with the skill averages against a plain monster without abilities, no overkill: S.effDps
+function skillEffDps(state, S) {
+  if (!S.skOn) return S.totalDps;
+  var rc = skRec(state, S, NEUTRAL_MON, S.depth, 0, Infinity, 10);
+  if (!rc) return S.totalDps;
+  var s = S.heroDps * rc.fH, i;
+  for (i = 0; i < PARTY.length; i++) if (S.pd[i] > 0) s += S.pd[i] * rc.fP[i] * (i === 5 ? rc.barb / 1.5 : 1);
+  for (i = 0; i < rc.bu.length; i++) s += rc.bu[i].rate * rc.bu[i].dmg;
+  return cap(s);
+}
 
 // --- derived stats (the one place every multiplier is combined) ---
 // o = optional overrides {gear, training, party} for what-if comparisons
@@ -1873,60 +2095,133 @@ function srcMul(src, e, boss, hpFrac) {
 // number is per kill that counts toward the quota (gold/xp/cycle include the share of elites, their split copies and
 // the ones that slip away); ttk is a plain monster's.
 function eliteDropChance(S) { return Math.min(1, BAL.eliteDrop + BAL.eliteDropMul * S.drop); }
-function estimate(state, d, S, boss) {
+// probe (tests only): an elite modifier array -> that elite fight alone {ttk, rate, sw, P, dps}
+function estimate(state, d, S, boss, probe) {
   var e = monDef(state, d), f = e.f, hz = S.hz, hp = monHp(e, d, boss), i;
-  // ---- skill averages (stage B fills skillAverages(); stage A1 returns neutral values that change nothing) ----
-  var SA = skillAverages(state, S, d, boss, null);
-  var fr = (f.frightful ? 0.85 : 1) * (f.paralyze ? 0.9 : 1), dm = (1 - f.miss) * (f.legendary ? 0.889 : 1) * SA.M;
-  var rates = [S.aps * fr], hits = [S.aps > 0 ? S.heroDps / S.aps : 0];
+  var fr = (f.frightful ? 0.85 : 1) * (f.paralyze ? 0.9 : 1), dm = (1 - f.miss) * (f.legendary ? 0.889 : 1), leg = f.legendary ? 0.889 : 1;
+  // the plain sources (hero, party): rates and hits; skills scale them per kind of fight (see srcOf)
+  var rt = [S.aps * fr], ht = [S.aps > 0 ? S.heroDps / S.aps : 0], who = [-1];
   for (i = 0; i < PARTY.length; i++) {
     if (!S.pd[i]) continue;
-    var id = PARTY[i].id, m = srcMul(id, e, boss, 0.5); // hpFrac .5: neither rage nor legendary
-    if (id === 'barbarian') m *= 1.5;
-    rates.push(S.pSpd / PARTY[i].iv); hits.push(S.pd[i] * PARTY[i].iv / S.pSpd * m);
+    rt.push(S.pSpd / PARTY[i].iv); ht.push(S.pd[i] * PARTY[i].iv / S.pSpd); who.push(i);
   }
-  for (i = 0; i < SA.rates.length; i++) { rates.push(SA.rates[i]); hits.push(SA.hits[i]); } // skill damage sources
-  function dpsVs(A) { // damage per second after a flat per-hit armour A
-    var s = 0;
-    for (var q = 0; q < rates.length; q++) s += rates[q] * (A > 0 ? Math.max(BAL.armourMin * hits[q], hits[q] - A) : hits[q]);
-    return s * dm;
-  }
-  var dps = dpsVs(0), interval = BAL.monInterval / hz.monSpd / SA.swingRate, spawnT = 0.2 + BAL.spawnDelay;
+  var interval = BAL.monInterval / hz.monSpd, spawnT = 0.2 + BAL.spawnDelay;
   var dr = drAt(S.armor, d), fs = f.spell ? 0.25 : 0, fb = f.breath ? 0.2 : 0;
-  var swing = monDmg(d, boss) * f.fierce * S.taken * ((1 - fs - fb) * (1 - dr) * f.multiMul + 2 * fs + 2.5 * fb) * SA.swingDmg;
-  var regen = (S.regen * (f.poison ? 0.5 : 1) - hz.drain + SA.regen) * S.maxHp; // the hero's net health per second (can be < 0)
-  var heal0 = ((f.regen ? (boss ? 0.01 : 0.03) : 0) + (f.drain ? 0.02 / interval : 0) + hz.heal * (boss ? 1 / 3 : 1)) * SA.heal;
-  function fight(mhp, mods) { // -> {ttk, rate (swings/s), sw (damage per swing)}
-    var heal = heal0, A = 0, sh = 0, rate = 1 / interval, sw = swing;
-    if (mods) {
-      sw *= BAL.eliteDmg;
-      for (var q = 0; q < mods.length; q++) {
-        var k = mods[q];
-        if (k === 'shielded') sh = BAL.shield * mhp;
-        else if (k === 'regenerating') heal += BAL.eliteRegen;
-        else if (k === 'armoured') A = BAL.armour * mhp;
-        else if (k === 'enraged') { rate *= (1 + BAL.enrage) / 2; sw *= (1 + BAL.enrage * BAL.enrage) / (1 + BAL.enrage); } // half the fight enraged
-      }
-      if (mods.indexOf('vampiric') >= 0) heal += BAL.vampire * rate;
+  var sw0 = monDmg(d, boss) * f.fierce * S.taken, swing = sw0 * ((1 - fs - fb) * (1 - dr) * f.multiMul + 2 * fs + 2.5 * fb);
+  var swN = sw0 * (1 - fs - fb) * (1 - dr) * f.multiMul, swS = sw0 * (2 * fs + 2.5 * fb); // normal / special (breath, spell) parts
+  var heal0 = (f.regen ? (boss ? 0.01 : 0.03) : 0) + (f.drain ? 0.02 / interval : 0) + hz.heal * (boss ? 1 / 3 : 1);
+  // the sources of one kind of fight: rc = the skill record (null = no skills)
+  function srcOf(rc) {
+    var o = { rc: rc, rt: rt, ht: [], pc: [], iv: [], bu: rc ? rc.bu : NO_BURSTS };
+    for (var q = 0; q < rt.length; q++) {
+      var k = who[q], h = ht[q];
+      if (k >= 0) {
+        var m = srcMul(PARTY[k].id, e, boss, 0.5); // hpFrac .5: neither rage nor legendary
+        if (k === 5) m *= rc ? rc.barb : 1.5;
+        h = h * m;
+        if (rc) h *= rc.fP[k];
+      } else if (rc) h *= rc.fH;
+      o.ht.push(h); o.pc.push(rc && k === 1 && rc.pierce1 ? 1 : 0); o.iv.push(rc && k >= 0 && rc.front[k] ? PARTY[k].iv : 0);
     }
-    var dA = dpsVs(A), net = dA - heal * mhp;
-    return { ttk: net > 0 && dA > 0 ? sh / dA + mhp / net : Infinity, rate: rate, sw: sw };
+    return o;
   }
-  function taken(r, t) { return Math.max(0, t * r.rate - 0.5) * r.sw; }
-  var n = fight(hp, null), gm = boss ? BAL.bossGold : 1, xm = boss ? BAL.bossXp : 1;
+  // damage per second after a flat per-hit armour A; stg = special swings / s (each costs a front-liner a blow);
+  // X = the monster's health (burst overkill), g = share of casts that meet a fresh monster (waited through the
+  // spawn gap); past = 1 leaves out the damage that goes past a shield; noB = 1 leaves the bursts out
+  function dpsVs(K, A, stg, X, g, past, noB) {
+    var s = 0, q, h;
+    for (q = 0; q < K.rt.length; q++) {
+      h = K.ht[q];
+      s += K.rt[q] * (stg > 0 && K.iv[q] ? 1 - Math.min(0.5, stg * K.iv[q]) : 1) * (A > 0 && !K.pc[q] ? Math.max(BAL.armourMin * h, h - A) : h);
+    }
+    s *= dm;
+    if (noB) return s;
+    for (q = 0; q < K.bu.length; q++) {
+      var b = K.bu[q];
+      if (past && b.past) continue;
+      h = A > 0 && !b.pierce ? b.n * Math.max(BAL.armourMin * b.dmg / b.n, b.dmg / b.n - A) : b.dmg;
+      if (!b.noLeg) h *= leg;
+      if (b.cap === 1) h = g * Math.min(h, X) + (1 - g) * mexp(h, X);
+      else if (b.cap === 2) h = 0.5 * Math.min(h, 0.35 * X) + 0.5 * mexp(h, 0.35 * X);
+      s += b.rate * h;
+    }
+    return s;
+  }
+  // one fight -> {ttk, rate (swings/s), sw (damage per swing), P (damage the wards prevent per second), dps}
+  function fight(mhp, mods, K) {
+    var rc = K.rc, rate = 1 / interval, sw = swing, heal = heal0, A = 0, sh = 0, q, k, em = 1, w;
+    // share of the time one given modifier of this elite is suppressed by the Hex (el[0]; Unmake: two)
+    var s1 = rc && mods && mods.length ? rc.uh * Math.min(1, rc.sup / mods.length) : 0;
+    if (rc) { rate = Math.max(0, rate * rc.sr - rc.trap); heal = ((f.regen ? (boss ? 0.01 : 0.03) : 0) + (f.drain ? 0.02 * rate : 0) + hz.heal * (boss ? 1 / 3 : 1)) * rc.heal; }
+    if (mods) {
+      em = BAL.eliteDmg; if (!rc) sw *= BAL.eliteDmg;
+      for (q = 0; q < mods.length; q++) {
+        k = mods[q];
+        if (k === 'shielded') sh = BAL.shield * mhp * (1 - s1);
+        else if (k === 'regenerating') heal += BAL.eliteRegen * (1 - s1) * (rc ? rc.heal : 1);
+        else if (k === 'armoured') A = BAL.armour * mhp;
+        else if (k === 'enraged') { // half the fight enraged (unless the Hex suppresses it or Berserk cows it)
+          w = rc ? (1 - s1) * (1 - rc.uR) : 1;
+          if (w === 1) { rate *= (1 + BAL.enrage) / 2; em *= (1 + BAL.enrage * BAL.enrage) / (1 + BAL.enrage); if (!rc) sw *= (1 + BAL.enrage * BAL.enrage) / (1 + BAL.enrage); }
+          else { rate *= 1 + ((1 + BAL.enrage) / 2 - 1) * w; em *= 1 + ((1 + BAL.enrage * BAL.enrage) / (1 + BAL.enrage) - 1) * w; }
+        }
+      }
+      if (mods.indexOf('vampiric') >= 0) heal += BAL.vampire * rate * (1 - s1) * (rc ? rc.heal : 1);
+    }
+    var P = 0, stg = 0;
+    if (rc) {
+      var sN = swN * em * rc.sd, sS = (rc.blockAll ? 0 : swS) * em * rc.sd, spec = rc.blockAll ? 0 : rate * (fs + fb);
+      stg = rate * (fs + fb); // a breath / spell staggers the front row blocked or not
+      sw = sN + sS;
+      if (rc.aegW > 0) { // Aegis: soaks up to W of the normal blows in its window and blocks the first breath / spell whole
+        P += Math.min(rc.aegW * S.maxHp, sN * rate * rc.aegDur) / rc.aegP;
+        if (spec > 0) { var pb = Math.min(1, rc.aegDur * spec); P += pb * sS / (fs + fb) / rc.aegP; spec = Math.max(0, spec - pb / rc.aegP); }
+      }
+      P += rc.wardO * S.maxHp;
+      if (rc.oath > 0) P += Math.min(rc.oath * S.maxHp, sN * rate * rc.aegDur) / Math.max(1, K.tg);
+      P = Math.min(P, sw * rate);
+    }
+    var dA, dSh, net, ttk, g = 0;
+    if (!rc) { dA = dpsVs(K, A, 0, mhp, 0, 0, 0); dSh = dA; }
+    else {
+      // first guess of the fight's length (no bursts) -> the share of casts that wait for a fresh monster
+      var d0 = dpsVs(K, A, stg, mhp, 0, 0, 1), t0 = d0 - heal * mhp > 0 ? mhp / (d0 - heal * mhp) : Infinity;
+      g = t0 < Infinity ? spawnT / (t0 + spawnT) : 0;
+      dA = dpsVs(K, A, stg, mhp, g, 0, 0); dSh = sh > 0 ? dpsVs(K, A, stg, mhp, g, 1, 0) : dA;
+      if (A > 0 && s1 > 0) { // an Armoured foe whose armour the Hex holds part of the time
+        dA = (1 - s1) * dA + s1 * dpsVs(K, 0, stg, mhp, g, 0, 0);
+        if (sh > 0) dSh = (1 - s1) * dSh + s1 * dpsVs(K, 0, stg, mhp, g, 1, 0);
+      }
+    }
+    net = dA - heal * mhp;
+    var tSh = sh > 0 && dSh > 0 ? sh / dSh : (sh > 0 ? Infinity : 0);
+    if (rc && rc.shatter && sh > 0) tSh = (1 - g) * mexp(tSh, rc.shatter); // a Fireball shatters the shield
+    ttk = net > 0 && dA > 0 ? tSh + mhp / net : Infinity;
+    return { ttk: ttk, rate: rate, sw: sw, P: P, dps: dA };
+  }
+  function taken(r, t) { var a = Math.max(0, t * r.rate - 0.5) * r.sw; return r.P > 0 && a < Infinity ? Math.max(0, a - r.P * t) : a; }
+  // the skill records: plain (also split copies), elite, boss; guesses of the fight's length from the plain DPS
+  var K0 = srcOf(null), dps0 = dpsVs(K0, 0, 0, hp, 0, 0, 1), tg = dps0 > 0 ? hp / dps0 : Infinity;
+  var rcP = S.skOn ? skRec(state, S, e, d, boss ? 2 : 0, hp, tg) : null;
+  var KP = rcP ? srcOf(rcP) : K0; KP.tg = tg;
+  var n = fight(hp, null, KP), gm = boss ? BAL.bossGold : 1, xm = boss ? BAL.bossXp : 1;
   var p = boss ? 0 : eliteChance(d), cycle = n.ttk + spawnT, tk = taken(n, n.ttk), rg = 1, rx = 1;
   var eCycle = 0, eTaken = 0, eKill = 0, copies = 0, drops = boss ? 1 : S.drop;
-  if (p > 0 && n.ttk !== Infinity) {
-    var combos = ELITE_COMBOS[eliteModCount(d) - 1], cp = fight(hp * BAL.eliteHp * BAL.splitHp, null);
+  if ((p > 0 || probe) && n.ttk !== Infinity) {
+    var rcE = rcP ? skRec(state, S, e, d, 1, hp * BAL.eliteHp, n.ttk * BAL.eliteHp) : null;
+    var KE = rcE ? srcOf(rcE) : K0; KE.tg = n.ttk * BAL.eliteHp;
+    if (probe) { var pr = fight(hp * BAL.eliteHp, probe, KE); pr.taken = taken(pr, Math.min(pr.ttk, BAL.eliteFlee)); return pr; }
+    var combos = ELITE_COMBOS[eliteModCount(d) - 1], cp = fight(hp * BAL.eliteHp * BAL.splitHp, null, KP);
     var cpT = Math.min(cp.ttk, BAL.eliteFlee), cpOk = cp.ttk <= BAL.eliteFlee, ec = 0, et = 0, eg = 0, ex = 0, fled = 0, nc = 0;
     for (i = 0; i < combos.length; i++) {
-      var c = combos[i], r = fight(hp * BAL.eliteHp, c), t = Math.min(r.ttk, BAL.eliteFlee);
+      var c = combos[i], r = fight(hp * BAL.eliteHp, c, KE), t = Math.min(r.ttk, BAL.eliteFlee);
       var cyc = t + spawnT, tkn = taken(r, t);
       if (r.ttk <= BAL.eliteFlee) {
         eg += BAL.eliteGold; ex += BAL.eliteXp;
-        if (c.indexOf('splitting') >= 0) {
-          cyc += BAL.splitN * (cpT + spawnT); tkn += BAL.splitN * taken(cp, cpT);
-          if (cpOk) { eg += BAL.splitN * BAL.splitReward; ex += BAL.splitN * BAL.splitReward; nc += BAL.splitN; }
+        if (c.indexOf('splitting') >= 0) { // no split when it dies hexed (the Hex holding Splitting)
+          var sf = rcE ? 1 - rcE.uh * Math.min(1, rcE.sup / c.length) : 1;
+          cyc += sf * BAL.splitN * (cpT + spawnT); tkn += sf * BAL.splitN * taken(cp, cpT);
+          if (cpOk) { eg += sf * BAL.splitN * BAL.splitReward; ex += sf * BAL.splitN * BAL.splitReward; nc += sf * BAL.splitN; }
         }
       } else fled++;
       ec += cyc; et += tkn;
@@ -1938,15 +2233,21 @@ function estimate(state, d, S, boss) {
     eCycle = ec; eTaken = et; eKill = p * (1 - fled) / q; copies = p * nc / q;
     drops = ((1 - p) * S.drop + p * (1 - fled) * eliteDropChance(S)) / q;
   }
+  var regen = (S.regen * (f.poison ? 0.5 : 1) - hz.drain + (rcP ? rcP.regen : 0)) * S.maxHp; // the hero's net health per second (can be < 0)
   var loss = tk - regen * cycle;                           // hp lost per counted kill
   var lossE = eCycle > 0 ? eTaken - regen * eCycle : -1;   // hp lost over one elite fight (with its copies)
+  // Last Stand (once per 60 s a killing blow leaves 1 hp): only the safety checks count on it
+  var ls = rcP && rcP.lastStand ? S.maxHp : 0;
+  var lossS = ls ? (boss ? loss - ls : loss - ls * cycle / rcP.lastStand) : loss, lossES = ls ? lossE - ls : lossE;
+  var sa = rcP ? rcP.gold + rcP.cut * cycle / rg : 1, sx = rcP ? rcP.xp : 1; // (Cutpurse: a plain kill's gold, no Warlord)
   return {
-    hp: hp, dps: dps, ttk: n.ttk, cycle: cycle,
-    gold: cap(Math.ceil(goldBase(d) * gm) * S.gold * rg * SA.gold), xp: cap(xpBase(e, d) * xm * S.xp * rx * SA.xp),
-    safe: n.ttk !== Infinity && (boss ? loss < S.maxHp * 0.9 : loss <= 0 && lossE < S.maxHp * 0.9),
-    surviveKills: loss > 0 ? S.maxHp / loss : Infinity,
+    hp: hp, dps: n.dps, ttk: n.ttk, cycle: cycle,
+    gold: cap(Math.ceil(goldBase(d) * gm) * S.gold * rg * sa), xp: cap(xpBase(e, d) * xm * S.xp * rx * sx),
+    safe: n.ttk !== Infinity && (boss ? lossS < S.maxHp * 0.9 : lossS <= 0 && lossES < S.maxHp * 0.9),
+    surviveKills: lossS > 0 ? S.maxHp / lossS : Infinity,
     winnable: n.ttk <= BAL.bossTime * 0.97,
-    elite: p, eliteKills: eKill, copies: copies, drops: drops
+    elite: p, eliteKills: eKill, copies: copies, drops: drops,
+    loss: loss === loss ? loss : Infinity, taken: tk === tk ? tk : Infinity, dps0: dps0, skillShare: rcP && n.dps > 0 ? Math.max(0, 1 - dps0 / n.dps) : 0
   };
 }
 
@@ -2491,6 +2792,11 @@ function awardKills(state, d, n, boss, eff, sum, acc, est) {
 function fastForward(state, secs, eff, sum) {
   var acc = { drops: 0, made: 0 }, left = secs, iter = 0, lvl0 = state.hero.lvl, farmChunk = Math.max(30, secs / 12), passed = 0;
   var blocked = 0, blockedLvl = 0; // boss depth we could not beat (and the hero level we tried at)
+  // Resurrection (Cleric T100): a fall costs 1 s where it happens (no depth lost, auto-descend stays on), once per
+  // riseCd seconds; riseAt = the time into this fast-forward when it is ready again (state.saveT.rise counts down).
+  // As in live play it counts in stats.deaths (not in the summary's deaths, which are the falls that cost a depth)
+  var st0 = state.saveT || { last: 0, rise: 0 }, riseAt = st0.rise || 0, lastAt = st0.last || 0;
+  function riseCd() { var s = stats(state); return s.skOn && s.sk[2].on ? s.sk[2].flags.resurrection || 0 : 0; }
   quiet++;
   try {
     sum.depthFrom = state.maxDepth;
@@ -2502,10 +2808,13 @@ function fastForward(state, secs, eff, sum) {
       if (secs - left > passed) { passBuffs(state, secs - left - passed, sum); passed = secs - left; }
       var S = stats(state), d = state.depth, t, n;
       if (bossPending(state, d)) {
-        var eb = estimate(state, d, S, true);
-        if (eb.winnable && eb.safe) {
-          t = eb.ttk + BAL.spawnDelay + 0.2;
+        var eb = estimate(state, d, S, true), rcd = riseCd();
+        // a fall in the fight with Resurrection ready: he rises and fights on (beaten if a second fall would not come)
+        var risen = !eb.safe && eb.winnable && rcd > 0 && secs - left >= riseAt && eb.loss < S.maxHp * 1.9;
+        if (eb.winnable && (eb.safe || risen)) {
+          t = eb.ttk + BAL.spawnDelay + 0.2 + (risen ? 1 : 0);
           if (t > left) break;
+          if (risen) { riseAt = secs - left + t + rcd; state.stats.deaths++; }
           left -= t;
           awardKills(state, d, 1, true, eff, sum, acc, eb);
           setMaxDepth(state, d + 1); state.kills = BAL.quota;
@@ -2526,7 +2835,13 @@ function fastForward(state, secs, eff, sum) {
       }
       var nextBlocked = (d + 1 === blocked && state.hero.lvl === blockedLvl);
       var canMove = state.auto.descend && !nextBlocked;
-      if (!e.safe && d > 1 && (!canMove || e.surviveKills < BAL.quota + 2)) { // would die here: retreat, stop descending
+      var unsafe = !e.safe && d > 1 && (!canMove || e.surviveKills < BAL.quota + 2), rise = 0, rcd2 = unsafe ? riseCd() : 0;
+      if (unsafe && rcd2 > 0 && secs - left >= riseAt) {
+        // Resurrection ready: the first fall here is undone (1 s); he goes on until a second fall would come
+        var ttd = e.surviveKills * e.cycle;
+        if (!canMove || Math.max(0, BAL.quota - state.kills) * e.cycle <= 2 * ttd) { rise = 2 * ttd; riseAt = secs - left + ttd + rcd2; left -= 1; unsafe = false; state.stats.deaths++; }
+      }
+      if (unsafe) { // would die here: retreat, stop descending
         state.stats.deaths++; sum.deaths++; state.auto.descend = false;
         left -= BAL.reviveTime; state.depth = d - 1; state.kills = 0;
         continue;
@@ -2541,7 +2856,7 @@ function fastForward(state, secs, eff, sum) {
         continue;
       }
       // farming: a chunk of time here; if a boss blocks us, each lap also burns one failed attempt
-      t = Math.min(left, farmChunk);
+      t = Math.min(left, farmChunk, rise > 0 ? Math.max(1, rise) : Infinity);
       var frac = nextBlocked ? (BAL.quota * e.cycle) / (BAL.quota * e.cycle + BAL.bossTime + 1) : 1;
       n = Math.floor(t * frac / e.cycle);
       awardKills(state, d, n, false, eff, sum, acc, e);
@@ -2556,6 +2871,7 @@ function fastForward(state, secs, eff, sum) {
     if (secs > passed) passBuffs(state, secs - passed, sum);
     state.mon = pendingMon();
     skillsReset(state, true); // the fight is averaged: no cooldown, aura, ward or carry survives it
+    state.saveT = { last: Math.max(0, lastAt - secs), rise: clamp(riseAt - secs, 0, 300) }; // their time ran on
     state.hero.hp = stats(state).maxHp; state.hero.stun = 0; state.hero.atkT = 0;
     var before = {}, k;
     for (k in state.ach) before[k] = 1;
@@ -3062,7 +3378,7 @@ var view = {
   rates: function (state) {
     var S = stats(state), d = state.depth, e = estimate(state, d, S, false), eb = estimate(state, d, S, true), ok = e.ttk !== Infinity;
     return { killTime: e.cycle, killsPerSec: ok ? 1 / e.cycle : 0, goldPerSec: ok ? e.gold / e.cycle : 0, xpPerSec: ok ? e.xp / e.cycle : 0,
-      goldPerKill: e.gold, bossKillTime: eb.ttk, bossWinnable: eb.winnable, bossSafe: eb.safe, safe: e.safe };
+      goldPerKill: e.gold, bossKillTime: eb.ttk, bossWinnable: eb.winnable, bossSafe: eb.safe, safe: e.safe, skillShare: e.skillShare };
   },
   training: function (state) {
     var S = stats(state);
@@ -3236,7 +3552,9 @@ var DEFS = {
 var DCCore = {
   VERSION: VERSION, DEFS: DEFS,
   create: create, load: load, save: save, tick: tick, applyOffline: applyOffline, drainEvents: drainEvents,
-  actions: actions, view: view, format: format, formatTime: formatTime
+  actions: actions, view: view, format: format, formatTime: formatTime,
+  // internal, for the tests and the bot only (not a stable API): the analytic model's pieces
+  _analytic: { estimate: estimate, skillAverages: skillAverages, stats: stats, mexp: mexp, monHp: monHp, monDmg: monDmg, monDef: monDef }
 };
 if (typeof globalThis !== 'undefined') globalThis.DCCore = DCCore;
 if (typeof module !== 'undefined' && module.exports) module.exports = DCCore;
