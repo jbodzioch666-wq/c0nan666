@@ -100,7 +100,8 @@
  *   inventory-> {cap, count, shards, autoEquip, autoSalvage, items:[itemView]}
  *   gear     -> [{slot, slotName, item:itemView|null}]
  *     itemView = {id, slot (item slot), name, q, quality, color, il, up, maxUp,
- *                 equipped, stats:[{k,label,value,text}], salvage:{gold,shards},
+ *                 equipped, stats:[{k,label,value,text,base,baseText}], salvage:{gold,shards},
+ *                 (base/baseText = the stat before any reforge; equal to value when unforged)
  *                 reforgeCost (equipped only, null at max),
  *                 compare:{slot, dDps, dHp, dGold, dXp, dArmor, upgrade}}
  *                 (compare = relative change if equipped; inventory items only)
@@ -1300,10 +1301,11 @@ function whatIf(state, S, o) {
 }
 function plusOne(map, id) { var o = {}; for (var k in map) o[k] = map[k]; o[id]++; return o; }
 function itemView(state, it, equipped) {
-  var st = itemStats(it), rows = [], k;
+  var st = itemStats(it), base = it.up ? itemStats({ s: it.s, q: it.q, il: it.il, up: 0, a: it.a }) : st, rows = [], k;
   for (k in st) {
     var isArmor = k === 'armor', label = STAT_LABEL[k] || AFFIXES[k].label;
-    rows.push({ k: k, label: label, value: st[k], text: isArmor ? '+' + format(Math.round(st[k])) + ' ' + label : '+' + pct(st[k]) + ' ' + label });
+    var txt = function (v) { return isArmor ? '+' + format(Math.round(v)) + ' ' + label : '+' + pct(v) + ' ' + label; };
+    rows.push({ k: k, label: label, value: st[k], text: txt(st[k]), base: base[k], baseText: txt(base[k]) });
   }
   var v = salvageValue(it), out = {
     id: it.id, slot: it.s, name: it.n, q: it.q, quality: QUALITIES[it.q].name, color: QUALITIES[it.q].color, il: it.il,

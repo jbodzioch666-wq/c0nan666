@@ -1188,7 +1188,10 @@ function itemTip(it) {
   if (!it) return null;
   const out = [h('div.tt-name', { text: it.name + (it.up ? ' +' + it.up : ''), style: 'color:' + D.qualityColor(it.q) }),
     h('div.tt-sub', { text: it.quality + ' ' + it.slot + ' \u00b7 item level ' + it.il })];
-  out.push(h('div.tt-stats', it.stats.map(s => h('div', { text: s.text }))));
+  // a reforged item: each stat the reforges raised also shows what it was before them
+  out.push(h('div.tt-stats', it.stats.map(s => it.up && s.baseText !== s.text
+    ? h('div', s.text + ' ', h('span.muted', { text: '(base ' + s.baseText.replace(' ' + s.label, '') + ')' }))
+    : h('div', { text: s.text }))));
   if (it.compare) { out.push(h('hr')); out.push(cmpNode(it.compare)); }
   return out;
 }
