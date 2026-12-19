@@ -80,8 +80,19 @@ const SVG = {
   sound: '<svg viewBox="0 0 16 16"><path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5z"/><path d="M10.6 5.6a3.4 3.4 0 010 4.8M12.3 3.9a5.8 5.8 0 010 8.2"/></svg>',
   muted: '<svg viewBox="0 0 16 16"><path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5z"/><path d="M10.8 6l3.4 4M14.2 6l-3.4 4"/></svg>',
   expand: '<svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>',
-  shrink: '<svg viewBox="0 0 16 16"><path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/></svg>'
+  shrink: '<svg viewBox="0 0 16 16"><path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/></svg>',
+  // the companions' abilities (badges, the aura tray, the mob plate)
+  g_cry: '<svg viewBox="0 0 16 16"><path d="M2.5 6.3v3.4h2.2l5.3 3.3V3L4.7 6.3z"/><path d="M12 5.4a3.6 3.6 0 010 5.2M13.6 3.8a6 6 0 010 8.4"/></svg>',
+  g_backstab: '<svg viewBox="0 0 16 16"><path d="M13.5 2.5L6.4 9.6M5 8.2l2.8 2.8M4.4 11.6l-1.9 1.9M11 2.5h2.5V5"/></svg>',
+  g_hallow: '<svg viewBox="0 0 16 16"><path d="M8 2.2v11.6M3.8 6h8.4"/><path d="M3 13.6h10"/></svg>',
+  g_volley: '<svg viewBox="0 0 16 16"><path d="M2.5 13.5l9-9M8.5 3.2h4.3v4.3M2.5 10.5l1.6 1.6M5 13l-1.6-1.6"/></svg>',
+  g_fireball: '<svg viewBox="0 0 16 16"><path d="M8 14c-2.7 0-4.5-1.9-4.5-4.3C3.5 6.6 6.4 5.4 7 2c2.6 1.9 5.5 4.6 5.5 7.7C12.5 12.1 10.7 14 8 14z"/><path d="M8 13c-1.1 0-1.9-.8-1.9-1.9 0-1.3 1.2-1.9 1.5-3.4 1.1.9 2.3 2 2.3 3.4 0 1.1-.8 1.9-1.9 1.9z"/></svg>',
+  g_rage: '<svg viewBox="0 0 16 16"><path d="M3.5 13.5L7 2.5M7.5 13.5l3-9M11.5 13.5l2-6"/></svg>',
+  g_aegis: '<svg viewBox="0 0 16 16"><path d="M8 1.8l5.2 2.1v4c0 3.1-2.2 5.2-5.2 6.3C5 13.1 2.8 11 2.8 7.9v-4z"/><path d="M8 4.6v6.6M5.4 7.4h5.2"/></svg>',
+  g_hex: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8.2" r="5.8"/><path d="M8 2.4l3.4 9.9-8.9-6.1h11l-8.9 6.1z"/></svg>',
+  g_frost: '<svg viewBox="0 0 16 16"><path d="M8 1.8v12.4M2.6 4.9l10.8 6.2M2.6 11.1l10.8-6.2M6.3 2.8L8 4.3l1.7-1.5M6.3 13.2L8 11.7l1.7 1.5"/></svg>'
 };
+
 function icon(el, name) { if (el.__i !== name) { el.__i = name; el.innerHTML = SVG[name]; } } // static trusted markup only
 
 // ============================================================ persistence
@@ -196,8 +207,9 @@ function log(text, cls, color) {
 const tipEl = $('tooltip'); const tips = new WeakMap(); let tipFor = null;
 const canHover = (() => { try { return window.matchMedia('(hover: hover)').matches; } catch (e) { return true; } })();
 function setTip(el, fn) { tips.set(el, fn); el.setAttribute('data-tip', ''); }
+let tipHold = false; // no tooltips while something is being dragged
 function showTip(el) {
-  const fn = tips.get(el); if (!fn) return;
+  const fn = tips.get(el); if (!fn || tipHold) return;
   const body = fn(); if (!body) { hideTip(); return; }
   tipEl.textContent = ''; add(tipEl, body); tipEl.hidden = false; tipFor = el;
   const r = el.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
@@ -318,7 +330,10 @@ function settingsDialog() {
     });
     qupd();
     b.appendChild(h('div.set-row', h('div.lab', 'Scene quality', qnote), qseg));
+    b.appendChild(h('h3.sub-h', { text: 'Party' }));
+    b.appendChild(tog('Auto-pick talents', 'When a companion reaches a talent tier unchosen, take the recommended talent.', () => !!state.auto.talents, (v) => { A.toggleAuto(state, 'talents', v); slowUpdate(); }));
     b.appendChild(h('h3.sub-h', { text: 'Saved game' }));
+
     b.appendChild(h('p.note', { text: storageOK ? 'The game saves itself in this browser every 15 seconds and when you leave.'
       : 'This page cannot reach browser storage, so progress only lasts until the tab closes. Use Export to keep it.' }));
     const out = h('textarea', { readonly: true, 'aria-label': 'Exported save', spellcheck: 'false' });
@@ -402,13 +417,26 @@ const HERO_CLASS = 'Fighter', HERO_3D = 'Hero'; // the hero's 2D painting, the h
 const PARTY = K.DEFS.party;
 const PARTY_RACE = { fighter: 'dwarf', rogue: 'human', cleric: 'human', ranger: 'elf', wizard: 'elf', barbarian: 'orc', paladin: 'human', warlock: 'tiefling' };
 const BOLT = { ranger: '#e8d5a8', wizard: '#8fd0ff', warlock: '#c98af0', cleric: '#ffe9a0' };
+// companion abilities ("skills" in the core): each companion's colour, its skill, the effect timers (auras)
+const CLS_COL = { fighter: '#ffb86b', rogue: '#bb94ff', cleric: '#ffe58a', ranger: '#a6e27a', wizard: '#ff9a4a', barbarian: '#ff6e5a', paladin: '#8fd0ff', warlock: '#d690ff' };
+const SKILLS = K.DEFS.skills || {}, AURA_DEF = K.DEFS.auras || {}, TAL_LV = K.DEFS.talentLevels || [10, 25, 50, 75, 100];
+const SKILL_OF = {}; for (const k in SKILLS) if (SKILLS[k] && SKILLS[k].owner) SKILL_OF[SKILLS[k].owner] = SKILLS[k];
+const GLYPH_FX = { heal: 'hallow', smite: 'hallow', fireball: 'fireball', frost: 'frost', lightning: 'fireball', volley: 'volley', shield: 'aegis', warcry: 'cry', backstab: 'backstab', curse: 'hex', rage: 'rage', drain: 'hex' };
+const AURA_GLYPH = { cry: 'cry', mark: 'volley', hallow: 'hallow', warm: 'fireball', chill: 'frost', rage: 'rage', hex: 'hex', dmark: 'backstab', ham: 'backstab', frostSlow: 'frost', open: 'backstab', fan: 'fireball', ground: 'hallow', aegis: 'aegis' };
+const AURA_SHORT = { cry: 'Cry', mark: 'Marked', hallow: 'Hallowed', warm: 'Kindling', chill: 'Chill', rage: 'Berserk', hex: 'Hexed', dmark: 'Death Mark', ham: 'Hamstrung', frostSlow: 'Frozen', open: 'Opening', fan: 'Fan the Flames', ground: 'Consecrated', aegis: 'Ward' };
+const AURA_TIP = { hallow: 'No monster heals while it lasts.', mark: 'Takes more damage from everything and swings slower.', hex: 'Takes more damage, deals less; an elite modifier may be held.',
+  dmark: 'Takes more damage from everything.', ham: 'Swings slower.', frostSlow: 'Swings slower.', ground: 'The ground burns under it.' };
+// about when each effect lands after its release (the real time comes back from fx3d when it plays)
+const FX_EST = { heal: 0.35, smite: 0.22, fireball: 0.45, frost: 0.4, lightning: 0.06, volley: 0.55, shield: 0.2, warcry: 0.15, backstab: 0.3, curse: 0.6, rage: 0.1, drain: 0.25 };
+const glyphOf = (skillId) => SVG['g_' + skillId] ? 'g_' + skillId : 'g_cry';
 const cv = $('scene'), fxCv = $('sceneFx'), wrap = $('scenewrap');
 const sc = {
   ctx: cv.getContext('2d'), fxCtx: fxCv.getContext('2d'), w: 0, h: 0, dpr: 1, t: 0, S: 100, heroX: 0, monX: 0, groundY: 0, needSize: true,
   fx: new D.Fx(64), mob: null, corpses: [], drops: [], bolts: [], rings: [], banner: null, later: [],
   heroLunge: 0, heroStrike: false, hurt: 0, flashA: 0, flashCol: '255,255,255', trans: 0, partyLunge: {}, monLunge: 0,
-  budget: 6, pend: 0, pendCrit: false, deadT: 0, biome: 'dungeon', frames: 0, onScreen: true
+  budget: 6, pend: 0, pendCrit: false, deadT: 0, biome: 'dungeon', frames: 0, onScreen: true, trayOn: false, trayB: 0
 };
+
 function resetScene() {
   sc.mob = null; sc.corpses.length = 0; sc.drops.length = 0; sc.bolts.length = 0; sc.rings.length = 0; sc.banner = null; sc.later.length = 0;
   sc.fx = new D.Fx(Math.max(40, sc.S * 0.6)); sc.trans = 0; sc.pend = 0;
@@ -461,10 +489,23 @@ function syncMode() {
   if (!s3) { const c = sc.fxCtx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fxCv.width, fxCv.height); }
   portraitGen++; pq.q.length = 0;
 }
-function s3Spec(m) { return { key: m.key, entry: m.entry, boss: m.boss, scale: m.scale, ring: m.ring }; }
+// the hazard's weather: 1 in the first cycle, denser as its strength multiplier grows in later cycles, 0 where the region has none
+function hazardLevel() {
+  const hz = hazNow; // (the header's view of the current depth's hazard, refreshed in slowUpdate)
+
+  if (!hz) return 0;
+  const step = (K.BAL && K.BAL.hazardCycle) || 0.5;
+  return Math.min(1.75, 1 + step * Math.max(0, hz.cycle | 0));
+}
+function s3Spec(m) {
+ return { key: m.key, entry: m.entry, boss: m.boss, scale: m.scale, ring: m.ring }; }
 function s3Sync(all) { // the scene's figures follow the game: party, region, monster
   if (!s3) return;
-  s3.setParty(hiredIds().map(id => ({ id, cls: PARTY.find(p => p.id === id).cls })));
+  // each companion's row and slot from the formation: a swap makes the figures walk to their new places
+  s3.calm = ui.reduced; // (the effects and the scenery's hazard weather stand still too)
+  s3.hazard = hazardLevel();
+  s3.setParty(hiredIds().map((id) => { const sp = formSpot(id); return { id, cls: PARTY.find(p => p.id === id).cls, row: sp[0], slot: sp[1] }; }));
+
   s3.setBiome(sc.biome);
   // the core can raise (ascend, a long catch-up) or fell the hero without an event of its own: the figure follows the state
   if (!all && s3.downed !== (state.hero.dead > 0)) { if (state.hero.dead > 0) s3.heroDeath(); else s3.heroRevive(); }
@@ -488,7 +529,7 @@ function preloadNext() { // the next depth's creature: its kit fetched and its t
 function mobSize(m) {
   const base = sc.S * 1.08 * clamp(m.h, 0.5, 1.4) * (m.boss ? 1.32 : m.scale || 1);
   // the art reaches ~0.93 of its size above the feet: keep its head out from under the nameplate
-  const plate = $('mobplate'), top = plate ? plate.offsetTop + plate.offsetHeight : 0;
+  const plate = $('mobplate'), top = Math.max(plate ? plate.offsetTop + plate.offsetHeight : 0, sc.trayB || 0);
   const room = sc.groundY > top + 40 ? (sc.groundY - top + 6) / (0.93 + (m.lift || 0)) : Infinity;
   return Math.round(Math.min(base, sc.h * 0.8, sc.w * 0.5, room));
 }
@@ -601,25 +642,148 @@ function sceneLoot(e) {
   addDrop('item', { slot: it.s || it.slot, quality: it.q, name: it.n || it.name }, p);
   if (e.auto !== 'salvaged') sc.fx.float(p.cx, p.cy - Math.min(p.size, sc.S * 1.3) * 0.6, it.n || it.name || 'Loot', D.qualityColor(it.q || 0), sc.w < 520 ? 11 : 13);
 }
+let swingLand = 0, blockAt = -1; // sc.t when the monster's last swing lands (a stagger or a block shows then); when the Aegis last ate one
 function sceneHeroHurt(e) {
   const d = s3on() ? s3.attack('mon', e.kind) : 0;
   if (!s3on()) sc.monLunge = 1;
+  swingLand = sc.t + d;
+  const blocked = !(e.dmg > 0) && sc.t - blockAt < 0.05; // ({t:'block'} comes just before its heroHurt, which has dmg 0)
+  if (blocked) { later(d, () => { const hp = heroPos(); if (s3on()) s3.fxHit('hero', 'mon'); sc.fx.float(hp.x, hp.y - hp.size * 1.0, 'Blocked', '#ffffff', sc.w < 520 ? 14 : 17); if (!s3on()) heroRing(0.5, 0, 0.45, CLS_COL.paladin); }); return; }
   later(d, () => {
-    sc.hurt = 1;
-    if (s3on() && !ui.reduced) s3.hurt('hero', e.kind === 'hit' ? 0.55 : 0.9);
-    const hp = heroPos();
-    if (spendFloat(false)) sc.fx.float(hp.x + rnd(-0.15, 0.15) * hp.size, hp.y - hp.size * rnd(0.7, 0.9), '\u2212' + F(Math.round(e.dmg)), e.kind === 'hit' ? '#ff7a85' : '#d9a8ff', (e.kind === 'hit' ? 15 : 19) * (sc.w < 520 ? 0.85 : 1));
+    if (e.dmg > 0) sc.hurt = 1;
+    if (s3on() && !ui.reduced && e.dmg > 0) s3.hurt('hero', e.kind === 'hit' ? 0.55 : 0.9);
+    // a front-liner takes part of the blow off the hero: it flinches
+    if (e.guard && e.guard.id && s3on() && !ui.reduced) s3.hurt(e.guard.id, 0.4);
+    const hp = heroPos(), small = sc.w < 520;
+    if (e.dmg > 0 && spendFloat(false)) sc.fx.float(hp.x + rnd(-0.15, 0.15) * hp.size, hp.y - hp.size * rnd(0.7, 0.9), '\u2212' + F(Math.round(e.dmg)), e.kind === 'hit' ? '#ff7a85' : '#d9a8ff', (e.kind === 'hit' ? 15 : 19) * (small ? 0.85 : 1));
+    if (e.absorbed > 0) { // the ward soaked it: its bubble ripples
+      if (s3on()) s3.fxHit('hero', 'mon');
+      if (spendFloat(false)) sc.fx.float(hp.x - hp.size * 0.22, hp.y - hp.size * 0.62, '(' + F(Math.round(e.absorbed)) + ')', '#bfe6ff', small ? 12 : 14);
+    }
   });
 }
+
+// ------------------------------------------------------- abilities in the scene
+// A cast: the caster plays its clip (3D: s3.attack returns the seconds to its release point), then its effect goes from
+// it to its target (fx3d through scene3d; a 2D bolt or ring otherwise). The ability's own damage numbers wait for the
+// moment the effect lands, and a monster it kills falls then.
+const castWin = {}; // caster id -> {t0, land: sc.t of impact (null until the effect plays), q: [hit events waiting], m}
+const sustain = { shield: 0, rage: 0, tS: 0, tR: 0 }; // sc.t until which the lasting effects are up; when to try again
+function fxTarget(e) { return e.target === 'mon' ? 'mon' : e.target === 'hero' ? 'hero' : e.target === 'self' ? e.src : null; }
+// one effect from a figure to another -> {duration, hitAt}: 3D through fx3d, else a bolt at the monster or a ring
+function playFx(kind, from, to, o) {
+  if (s3on() && s3.cast) { const r = s3.cast(kind, from, to, o); if (r) return r; }
+  const col = CLS_COL[from] || '#ffffff';
+  if (ui.reduced) return { duration: 0.2, hitAt: 0 };
+  if (to === 'mon') { if (sc.mob) bolt(from, col); return { duration: 0.3, hitAt: 0.14 }; }
+  if (to === 'hero') heroRing(0.75, 0, 0.6, col);
+  else if (!s3on()) { const p = partyPos(to || from); if (p) sc.rings.push({ x: p.x, y: p.y, r: p.size * 0.42, t: 0, dur: 0.6, col }); }
+  return { duration: 0.6, hitAt: 0.1 };
+}
+function sceneCast(e) {
+  const src = e.src, sk = SKILLS[e.skill] || SKILL_OF[src] || {}, kind = e.fx || sk.fx || 'heal', to = fxTarget(e), m = sc.mob;
+  const col = CLS_COL[src] || '#ffffff', lasting = kind === 'shield' || kind === 'rage';
+  pulseBadge(src);
+  let d = 0;
+  if (s3on()) d = s3.attack(src); else sc.partyLunge[src] = 1;
+  const w = castWin[src] = { t0: sc.t, land: null, q: [], m };
+  if (to === 'mon' && m) m.landAt = Math.max(m.landAt || 0, sc.t + d + (FX_EST[kind] || 0.3));
+  const o = {};
+  if (lasting) { o.duration = Math.max(1, e.dur > 0 ? e.dur : kind === 'shield' ? 4 : 3); sustain[kind] = sc.t + d + o.duration; }
+  later(d, () => {
+    const r = playFx(kind, src, kind === 'shield' && to == null ? 'hero' : to, o) || { hitAt: 0 };
+    const hit = r.hitAt > 0 ? r.hitAt : 0;
+    w.land = sc.t + hit;
+    const q = w.q.splice(0);
+    later(hit, () => { for (const x of q) skillHitLands(x, w.m); castLands(e); });
+  });
+  // the ability's name over the caster (it matters more when it answers an elite, a boss or a hazard); a talent's
+  // extra cast (Twin Spell, Smite, Siphon ...) names itself
+  const p = partyPos(src), xn = EXTRA_CAST[e.note];
+  if (p && spendFloat(!!e.note)) sc.fx.float(p.x, p.y - p.size * (xn ? 1.16 : 1.04), xn || sk.name || cap1(e.skill || ''), col, sc.w < 520 ? 10 : 12);
+}
+// the extra casts some talents make, by the cast's note: the name shown over the caster
+const EXTRA_CAST = { twin: 'Twin Spell', fan: 'Fan the Flames', smite: 'Smite', retribution: 'Retribution', siphon: 'Siphon', doom: 'Doom' };
+function castLands(e) {
+
+  const small = sc.w < 520;
+  if (e.heal > 0) { const hp = heroPos(); if (spendFloat(true)) sc.fx.float(hp.x, hp.y - hp.size * 0.98, '+' + F(Math.round(e.heal)), '#8cff9e', small ? 14 : 17); }
+  if (e.ward > 0) { const hp = heroPos(); if (spendFloat(false)) sc.fx.float(hp.x + hp.size * 0.18, hp.y - hp.size * 0.8, 'Ward ' + F(Math.round(e.ward)), '#bfe6ff', small ? 12 : 14); }
+  if (e.note === 'shatter' && sc.mob) { const p = monPos(sc.mob); sc.fx.float(p.cx, p.cy - p.size * 0.5, 'Shattered', '#9fd8ff', small ? 13 : 16); sfx('crit', 0.5); }
+}
+// a blow of an ability (a burst, arrows, a burn): it shows when its effect lands
+function sceneSkillHit(e) {
+  const m = sc.mob, w = castWin[e.src], fresh = !!w && w.m === m && sc.t - w.t0 < 2.5;
+  if (fresh && w.land == null) { w.q.push(e); return; }
+  const at = fresh ? Math.max(0, w.land - sc.t) : 0;
+  if (m) m.landAt = Math.max(m.landAt || 0, sc.t + at);
+  later(at, () => skillHitLands(e, m));
+}
+function skillHitLands(e, m) {
+  if (!m || !(e.dmg > 0)) return;
+  const n = clamp((e.n | 0) || 1, 1, 8), per = e.dmg / n, col = e.crit ? '#ffd24a' : (CLS_COL[e.src] || '#ffb86b'), fs = (e.crit ? 24 : 21) * (sc.w < 520 ? 0.8 : 1);
+  for (let i = 0; i < n; i++) later(i * 0.07, () => { // arrows and bolts: one number each
+    if (m === sc.mob) { m.flash = Math.max(m.flash, 0.8); m.recoil = Math.max(m.recoil, 0.7); if (i === 0 && s3on() && !ui.reduced) s3.hurt('mon', e.crit ? 0.6 : 0.45); }
+    if (spendFloat(i === 0)) sideFloat(monPos(m), F(Math.round(per)) + (e.crit ? '!' : ''), col, fs);
+  });
+}
+// the lasting effects follow the state: the bubble while a ward holds (it breaks with it), the flames while Berserk lasts
+function sustainFx() {
+  if (!s3on() || !s3.cast) { sustain.shield = sustain.rage = 0; return; }
+  const a = state.aura || {}, ward = state.ward > 0 && !state.hero.dead, rage = a.rage > 0;
+  if (ward) {
+    if (sc.t >= sustain.shield - 0.15 && sc.t >= sustain.tS) {
+      sustain.tS = sc.t + 0.5; const left = a.aegis > 0 ? a.aegis : 4;
+      if (s3.cast('shield', 'hero', 'hero', { duration: Math.max(0.5, left) })) sustain.shield = sc.t + left;
+    }
+  } else if (sustain.shield > sc.t) { s3.fxStop('hero', 'shield'); sustain.shield = 0; }
+  if (rage) {
+    if (sc.t >= sustain.rage - 0.15 && sc.t >= sustain.tR) {
+      sustain.tR = sc.t + 0.5;
+      if (s3.cast('rage', 'barbarian', null, { duration: Math.max(0.5, a.rage) })) sustain.rage = sc.t + a.rage;
+    }
+  } else if (sustain.rage > sc.t) { s3.fxStop('barbarian', 'rage'); sustain.rage = 0; }
+}
+// a log line of a kind at most once every two seconds
+const logAt = {};
+function logOnce(key, text, cls) { const now = performance.now(); if (now - (logAt[key] || 0) < 2000) return; logAt[key] = now; log(text, cls); }
+const nameOf = (id) => (PARTY.find(p => p.id === id) || {}).name || cap1(String(id || ''));
+function monHeals() {
+  const mv = V.monster(state), hz = V.progress(state).hazard;
+  return mv.alive && (mv.abilities.some(a => a.id === 'regen' || a.id === 'drain') || (mv.elite || []).some(a => a.id === 'regenerating' || a.id === 'vampiric') || !!(hz && hz.id === 'undying'));
+}
+function castLog(e) {
+  const who = nameOf(e.src), nm = (SKILLS[e.skill] || {}).name || cap1(e.skill || 'ability'), note = String(e.note || '');
+  if (note === 'shatter') logOnce('shatter', who + '\'s ' + nm + ' shatters the shield.', 'magic');
+  else if (note.indexOf('suppress:') === 0) { const ks = note.slice(9).split(',').filter(Boolean), em = K.DEFS.eliteMods || {}; logOnce('suppress', who + '\'s hex unmakes ' + ks.map(k => em[k] ? em[k].name : cap1(k)).join(' and ') + '.', 'magic'); }
+  else if (EXTRA_CAST[note]) logOnce('x:' + note, who + ': ' + EXTRA_CAST[note] + (e.dmg > 0 ? ' for ' + F(Math.round(e.dmg)) : e.heal > 0 ? ', healing ' + F(Math.round(e.heal)) : '') + '.', 'magic');
+  else if (note === 'cowed') logOnce('cowed', who + '\'s fury cows the enraged foe.', 'magic');
+  else if (note === 'free') logOnce('free', who + '\'s ' + nm + ' answers the foe at once.', 'magic');
+  else if (note === 'block') logOnce('block', who + '\'s ' + nm + ' swallows the blast whole.', 'good');
+  if (e.skill === 'hallow' && monHeals()) logOnce('hallow', who + '\'s light stops the regeneration.', 'good');
+}
+
 function banner(text, sub, col, dur) { sc.banner = { text, sub, col: col || '#ffd98a', t: 0, dur: dur || 1.6 }; }
 function hiredIds() { const o = []; for (const p of PARTY) if (state.party[p.id] > 0) o.push(p.id); return o; }
-let partyLayout = [];
-function layoutParty() {
-  const ids = hiredIds(), S = sc.S, n = ids.length, ps = Math.round(S * 0.84);
-  const first = sc.heroX - S * 0.4, room = first - ps * 0.22;
-  const step = n > 1 ? Math.min(S * 0.3, room / (n - 1)) : 0;
-  partyLayout = ids.map((id, i) => ({ id, x: Math.round(first - i * step), y: Math.round(sc.groundY + (i % 2 ? S * 0.045 : -S * 0.06)), size: ps, row: i % 2, cls: PARTY.find(p => p.id === id).cls }));
+let partyLayout = [], formNow = null; // formNow: view.formation(), refreshed by slowUpdate
+// a companion's place: [row 0 front | 1 back, slot 0..3] (the default formation until the core says otherwise)
+function formSpot(id) {
+  const r = formNow && formNow.rows ? formNow.rows.find(x => x.id === id) : null;
+  if (r) return [r.row === 'back' ? 1 : 0, r.slot | 0];
+  const home = (K.DEFS.formation && K.DEFS.formation.home) || {}, row = home[id] ? 1 : 0;
+  return [row, Math.max(0, PARTY.filter(p => (home[p.id] ? 1 : 0) === row).findIndex(p => p.id === id))];
 }
+// 2D: two rows behind the hero, the back row a little higher (further away) and set into the front row's gaps
+function layoutParty() {
+  const ids = hiredIds(), S = sc.S, ps = Math.round(S * 0.84);
+  const first = sc.heroX - S * 0.35, left = ps * 0.3, step = Math.max(S * 0.08, Math.min(S * 0.3, (first - left) / 3.5));
+  partyLayout = ids.map((id) => {
+    const sp = formSpot(id), back = sp[0] === 1;
+    return { id, x: Math.round(first - (back ? step * 0.5 : 0) - sp[1] * step), y: Math.round(sc.groundY + (back ? -S * 0.075 : S * 0.03)),
+      size: back ? Math.round(ps * 0.93) : ps, row: sp[0], cls: PARTY.find(p => p.id === id).cls };
+  });
+}
+
 function partyPos(id) {
   if (s3on()) { const a = s3.anchor(id); if (a) return { id, x: a.x, y: a.y, size: a.size / 0.9 }; }
   return partyLayout.find(p => p.id === id) || null;
@@ -669,6 +833,7 @@ function drawScene(dt) {
   if (sc.needSize) sizeScene();
   const ctx = sc.ctx, w = sc.w, hh = sc.h; if (!w) return;
   const S = sc.S, t = sc.t, calm = ui.reduced, three = s3on();
+  sc.trayB = placeTray();
   ctx.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
   // (under the region's opaque 3D place the painting does not show: it is painted once for its layout - where the floor is - and
   // that is kept while the region and the size stay)
@@ -786,8 +951,8 @@ function drawScreen(ctx) { // screen-space overlays
 }
 function drawScene3d(dt, info) {
   // the backdrop is on #scene already; the floor's own marks go there too, under the figures
-  const ctx = sc.ctx, w = sc.w, hh = sc.h, calm = ui.reduced, plate = R.mobplate;
-  const pb = plate && !plate.hidden ? plate.offsetTop + plate.offsetHeight : 0;
+  const ctx = sc.ctx, w = sc.w, hh = sc.h, calm = ui.reduced;
+  const pb = sc.trayB;
   s3.layout({ w, h: hh, groundY: sc.groundY, horizon: info.horizon, plateBottom: pb });
   if (!calm && sc.hurt > 0.3) s3.shake(sc.hurt * 3);
   // while the 3D place covers the backdrop its floor carries the rings itself, under the figures
@@ -835,18 +1000,51 @@ function sceneText(ctx, text, sub, col, a, y) {
 }
 
 // ============================================================= core events
-let lastKillLog = 0, lastEliteLog = 0, packNoteAt = 0;
+let lastKillLog = 0, lastEliteLog = 0, packNoteAt = 0, riseAt = 0;
 function onEvent(e, live) {
   switch (e.t) {
     case 'hit':
-      if (live) { sceneHit(e); if (e.src === 'strike') sfx(e.crit ? 'crit' : 'hit', 0.07); else if (e.crit && e.src === 'hero') sfx('crit', 0.5); else if (e.src === 'hero') sfx('hit', 0.45); }
+      if (live && e.skill) { sceneSkillHit(e); if (e.crit) sfx('crit', 0.4); }
+      else if (live) { sceneHit(e); if (e.src === 'strike') sfx(e.crit ? 'crit' : 'hit', 0.07); else if (e.crit && e.src === 'hero') sfx('crit', 0.5); else if (e.src === 'hero') sfx('hit', 0.45); }
       break;
+    case 'cast':
+      if (live) { sceneCast(e); sfx('spell', 0.6); }
+      castLog(e);
+      break;
+    case 'stagger': // a breath or a spell caught the front row: each of them reels
+      if (live && s3on() && !ui.reduced) { const ids = (e.ids || []).slice(); later(Math.max(0, swingLand - sc.t), () => { for (const id of ids) s3.hurt(id, 0.8); }); }
+      break;
+    case 'block': // the Aegis ate a breath or a spell whole: its heroHurt (dmg 0) follows and shows "Blocked" as the blow lands
+      if (live) blockAt = sc.t;
+      logOnce('block', nameOf(e.src || 'paladin') + '\'s Aegis swallows the blast whole.', 'good');
+      break;
+    case 'talentReady':
+      if (e.pending) {
+        toast(nameOf(e.id) + ' \u2014 new talent (Lv ' + (TAL_LV[e.tier] || '') + ')', 'Choose it on the Party panel.', 'small');
+        log(nameOf(e.id) + ' can learn a new talent (Lv ' + (TAL_LV[e.tier] || '') + '). Choose it on the Party panel.', 'magic');
+      }
+      break;
+    case 'talent': {
+      const ch = (((K.DEFS.talents || {})[e.id] || [])[e.tier] || [])[(e.pick | 0) - 1];
+      log(nameOf(e.id) + ' learns ' + (ch ? ch.name : 'a talent') + (e.auto ? ' (auto)' : '') + (e.cost > 0 ? ' for ' + F(e.cost) + ' gold' : '') + '.', 'magic');
+      break;
+    }
+    case 'lastStand':
+      log('Last Stand! ' + nameOf('fighter') + ' holds the hero up at the brink.', 'hit');
+      if (live) { banner('Last Stand', 'The killing blow leaves the hero standing', '#ffb86b', 1.6); heroRing(0.9, 0, 0.6, CLS_COL.fighter); }
+      break;
+    case 'rise': // Resurrection: the hero falls where he stands; the 'revive' a second later raises him there (no 'death')
+      riseAt = performance.now();
+      log('The hero falls \u2014 but ' + nameOf('cleric') + ' is already praying.', 'hit');
+      if (live) { sfx('death', 0.6); if (s3) s3.heroDeath(); }
+      break;
+
     case 'miss':
       if (live && sc.mob && spendFloat(false)) { const p = monPos(sc.mob); sideFloat(p, 'miss', '#ffffff', 13); }
       if (live && e.src === 'strike') sfx('miss', 0.1);
       break;
     case 'heroHurt':
-      if (live) { sceneHeroHurt(e); sfx('playerHurt', 0.7); }
+      if (live) { sceneHeroHurt(e); if (e.dmg > 0) sfx('playerHurt', 0.7); }
       break;
     case 'spawn': // the scene picks the new monster up from the view
       if (e.elite && performance.now() - lastEliteLog > 4000) { lastEliteLog = performance.now(); log('An elite steps up: ' + e.nm + '.', 'magic'); }
@@ -924,7 +1122,19 @@ function onEvent(e, live) {
       toast('The hero has fallen', 'Carried back a floor to recover. Auto-descend is off.', 'bad'); sfx('death', 1);
       if (s3) s3.heroDeath();
       break;
-    case 'revive': log('The hero rises again.', 'good'); if (s3) s3.heroRevive(); break;
+    case 'revive':
+      if (performance.now() - riseAt < 4000) { // the prayer's rise: up where he fell, in a column of light
+        riseAt = 0;
+        log(nameOf('cleric') + '\'s prayer raises the hero where he fell.', 'good');
+        if (live) {
+          if (s3) s3.heroRevive({ inPlace: true });
+          heroRing(1, 0, 0.8, CLS_COL.cleric); banner('Resurrection', nameOf('cleric') + ' raises the hero', CLS_COL.cleric, 1.4);
+          if (state.party.cleric > 0) { if (s3on()) s3.attack('cleric'); playFx('heal', 'cleric', 'hero'); }
+          sfx('achievement', 0.4);
+        }
+        break;
+      }
+      log('The hero rises again.', 'good'); if (s3) s3.heroRevive(); break;
     case 'ascend':
       resetScene(); sc.flashCol = '200,170,255'; sc.flashA = 1; banner('Ascended', '+' + F(e.runes) + ' rune' + (e.runes === 1 ? '' : 's') + ' from depth ' + e.depth, '#e6d8ff', 3);
       for (let i = 0; i < 3; i++) heroRing(1 + i * 0.6, i * 0.15, 1, '#c9b3f5');
@@ -988,7 +1198,7 @@ function drawEmblem() { emblemGen = portraitGen; portrait($('heroEmblem'), 38, 3
 icon($('btnUp'), 'up'); icon($('btnDown'), 'down'); icon($('btnSettings'), 'gear');
 (function () { const c = hidpi($('icoGold'), 18, 18); D.drawObject(c, 'gold', 9, 9, 18); })();
 const R = {}; ['cGold', 'cShards', 'cRunes', 'chipRunes', 'cDps', 'cGps', 'dDepth', 'dBiome', 'dDesc', 'dKills', 'dKillsK', 'dKillBar', 'dBoss', 'btnAuto', 'btnUp', 'btnDown', 'btnDepth',
-  'mobplate', 'mpPic', 'mpTag', 'mpName', 'mpLv', 'mpHpBar', 'mpShBar', 'mpHp', 'mpTimer', 'mpTimerBar', 'mpTimerTxt', 'mpAbil', 'hint', 'dHaz', 'hBuffs', 'hLv', 'hHpBar', 'hHp', 'hXpBar', 'hXp', 'btnStrike', 'btnMute', 'btnSettings', 'tabs', 'panels']
+  'mobplate', 'mpPic', 'mpTag', 'mpName', 'mpLv', 'mpHpBar', 'mpShBar', 'mpHp', 'mpTimer', 'mpTimerBar', 'mpTimerTxt', 'mpAbil', 'mpDeb', 'mpChips', 'auraTray', 'hint', 'dHaz', 'hBuffs', 'hLv', 'hHpBar', 'hShield', 'hHp', 'hXpBar', 'hXp', 'btnStrike', 'btnMute', 'btnSettings', 'tabs', 'panels']
   .forEach((id) => { R[id] = $(id); });
 
 function setMuted(m) { ui.muted = !!m; applyAudio(); updMute(); if (!ui.muted) sfx('hit'); }
@@ -1054,17 +1264,91 @@ function fastHud() {
   const key = (mv.elite || []).map(a => 'e' + a.id).concat(mv.abilities.map(a => a.id)).join(',') + (mv.enraged ? '!' : '');
   if (key !== abilKey) {
     abilKey = key; if (tipFor && R.mpAbil.contains(tipFor)) hideTip();
-    R.mpAbil.textContent = '';
+    R.mpAbil.textContent = ''; eliteChips = {};
     (mv.elite || []).forEach((a) => {
       const on = a.id === 'enraged' && mv.enraged;
       const b = h('button.abil.elite' + (on ? '.on' : ''), { type: 'button', 'aria-label': 'Elite: ' + a.name + ': ' + a.desc, text: a.name + (on ? '!' : '') });
-      setTip(b, () => [h('div.tt-name', { text: 'Elite: ' + a.name }), h('div', { text: a.desc }), h('div.muted', { text: 'Elites have three times the health and pay four times the gold and experience. Not slain in ' + K.DEFS.balance.eliteFlee + ' s, they slip away.' })]);
+      setTip(b, () => [h('div.tt-name', { text: 'Elite: ' + a.name }), h('div', { text: a.desc }),
+        b.classList.contains('suppressed') ? h('div.tt-stats', { text: 'Held by ' + nameOf('warlock') + '\'s Hex: it does nothing while the Hex lasts.' }) : null,
+        h('div.muted', { text: 'Elites have three times the health and pay four times the gold and experience. Not slain in ' + K.DEFS.balance.eliteFlee + ' s, they slip away.' })]);
+      eliteChips[a.id] = b;
       R.mpAbil.appendChild(b);
     });
     mv.abilities.forEach((a) => { const b = h('button.abil', { type: 'button', 'aria-label': a.name + ': ' + a.desc, text: a.name }); setTip(b, () => [h('div.tt-name', { text: a.name }), h('div', { text: a.desc })]); R.mpAbil.appendChild(b); });
   }
-  if (heroView) { const hp = state.hero.dead ? 0 : state.hero.hp; W(R.hHpBar, hp / heroView.maxHp); T(R.hHp, state.hero.dead ? 'Fallen' : F(Math.ceil(hp)) + ' / ' + F(heroView.maxHp)); C(R.hHpBar.parentNode, 'dead', state.hero.dead); }
+  skillHud(mv);
+  if (heroView) {
+    const mx = heroView.maxHp, hp = state.hero.dead ? 0 : state.hero.hp, ward = state.hero.dead ? 0 : Math.min(mx, Math.max(0, state.ward || 0));
+    W(R.hHpBar, hp / mx);
+    // the ward: a pale segment after the health (over its end when health and ward together pass the bar)
+    SHOW(R.hShield, ward > 0);
+    if (ward > 0) { const l = (Math.max(0, Math.min(hp, mx - ward)) / mx * 100).toFixed(1) + '%'; if (R.hShield.__l !== l) { R.hShield.__l = l; R.hShield.style.left = l; } W(R.hShield, ward / mx); }
+    T(R.hHp, state.hero.dead ? 'Fallen' : F(Math.ceil(hp)) + ' / ' + F(mx) + (ward > 0 ? (sc.w < 520 ? ' +' + F(Math.ceil(ward)) : ' + ' + F(Math.ceil(ward)) + ' ward') : ''));
+
+    C(R.hHpBar.parentNode, 'dead', state.hero.dead);
+  }
 }
+// ------------------------------------------------------------- abilities HUD
+// the aura tray (the party's running effects, under the mob plate), the foe's debuffs on its plate, a held elite modifier
+let eliteChips = {};
+const auraChips = {}, debChips = {};
+const secsShort = (x) => x >= 10 ? Math.ceil(x) + 's' : (Math.max(0, x)).toFixed(1) + 's';
+function auraTip(c) {
+  const x = c.view; if (!x) return null;
+  return [h('div.tt-name', { text: x.id === 'aegis' ? 'Ward' : x.name, style: 'color:' + (CLS_COL[x.src] || '') }),
+    h('div.tt-sub', { text: 'From ' + nameOf(x.src) + (x.left > 0 ? ' \u00b7 ' + secsShort(x.left) + ' left' : '') }),
+    x.id === 'aegis' ? h('div', { text: 'Soaks ' + F(Math.ceil(state.ward || 0)) + ' damage before the hero is hurt.' }) : null,
+    AURA_TIP[x.id] ? h('div', { text: AURA_TIP[x.id] }) : null].filter(Boolean);
+}
+function skillHud(mv) {
+  sustainFx();
+  const a = state.aura || {}, list = (V.auras ? V.auras(state) : []).filter(x => x.kind === 'buff');
+  const ward = Math.max(0, state.ward || 0), mx = heroView ? heroView.maxHp : 1;
+  if (ward > 0 && !list.some(x => x.id === 'aegis')) list.push({ id: 'aegis', src: 'paladin', name: 'Ward', left: 0, dur: 0, kind: 'buff' });
+  const seen = {};
+  for (const x of list) {
+    seen[x.id] = 1;
+    let c = auraChips[x.id];
+    if (!c) {
+      c = auraChips[x.id] = { el: h('span.aura', { style: '--cc:' + (CLS_COL[x.src] || '#ffffff') }), g: h('i.au-g', { 'aria-hidden': 'true' }), n: h('span.au-n', { text: AURA_SHORT[x.id] || x.name }), t: h('span.au-t'), view: x };
+      icon(c.g, 'g_' + (AURA_GLYPH[x.id] || 'cry')); c.el.append(c.g, c.n, c.t);
+      setTip(c.el, () => auraTip(c));
+    }
+    c.view = x;
+    T(c.t, x.id === 'aegis' ? pct(ward / mx) : secsShort(x.left));
+    if (c.el.parentNode !== R.auraTray) R.auraTray.appendChild(c.el);
+  }
+  for (const k in auraChips) if (!seen[k] && auraChips[k].el.parentNode) auraChips[k].el.remove();
+  SHOW(R.auraTray, list.length > 0);
+  // the foe's plate: what the party has done to it (Marked, Hexed, Hallowed ...)
+  const marks = mv.alive ? (mv.marks || []) : [], ds = {};
+  for (const k of marks) {
+    ds[k] = 1;
+    let c = debChips[k];
+    if (!c) {
+      const src = (AURA_DEF[k] || {}).src;
+      c = debChips[k] = { el: h('button.abil.deb', { type: 'button', style: '--cc:' + (CLS_COL[src] || '#ffffff') }), n: h('span', { text: AURA_SHORT[k] || (AURA_DEF[k] || {}).name || k }), t: h('span.deb-t') };
+      c.el.append(c.n, c.t);
+      setTip(c.el, () => [h('div.tt-name', { text: (AURA_DEF[k] || {}).name || AURA_SHORT[k] || k }), h('div.tt-sub', { text: 'From ' + nameOf(src) + ' \u00b7 ' + secsShort(a[k] || 0) + ' left' }),
+        h('div', { text: k === 'hallow' ? 'Hallowed ground: no monster heals while it lasts.' : AURA_TIP[k] || '' })]);
+    }
+    T(c.t, ' ' + Math.ceil(a[k] || 0) + 's'); AT(c.el, 'aria-label', (AURA_SHORT[k] || k) + ', ' + Math.ceil(a[k] || 0) + ' seconds left');
+    if (c.el.parentNode !== R.mpDeb) R.mpDeb.appendChild(c.el);
+  }
+  for (const k in debChips) if (!ds[k] && debChips[k].el.parentNode) debChips[k].el.remove();
+  const sup = mv.suppressed || [];
+  for (const id in eliteChips) C(eliteChips[id], 'suppressed', sup.indexOf(id) >= 0);
+  SHOW(R.mpChips, sc.trayOn || R.mpAbil.childElementCount > 0 || R.mpDeb.childElementCount > 0);
+}
+// the tray sits under the mob plate; while the party is hired its row is kept free of figures (the 3D camera fits them
+// below it), so chips coming and going never move anything. Returns the lowest pixel the figures must keep under.
+function placeTray() {
+  const plate = R.mobplate, pb = plate && !plate.hidden ? plate.offsetTop + plate.offsetHeight : 0;
+  const top = Math.round(pb + 4) + 'px';
+  if (R.auraTray.__top !== top) { R.auraTray.__top = top; R.auraTray.style.top = top; }
+  return sc.trayOn ? pb + (sc.w < 520 ? 24 : 27) : pb;
+}
+
 let hazNow = null;
 function hazardTip(hz) {
   return [h('div.tt-name', { text: 'Hazard: ' + hz.name }),
@@ -1237,31 +1521,85 @@ const act = (ok, good) => { if (ok) sfx(good || 'potion', 0.08); else sfx('error
 })();
 
 // -------------------------------------------------------------- Party panel
-function drawPortrait(cvs, cls, race, locked) {
-  portrait(cvs, 52, 52, { hero: cls }, { bust: !locked, post: locked && portraits3d() ? silhouette : null, draw2d: (c) => {
+function drawPortrait(cvs, cls, race, locked, px) {
+  const s = px || 52, k = s / 52;
+  portrait(cvs, s, s, { hero: cls }, { bust: !locked, post: locked && portraits3d() ? silhouette : null, draw2d: (c) => {
     if (locked) {
       const sp = D.heroSprite(cls, race);
-      if (sp && sp.shade) { const hh2 = 46, ww = hh2 * sp.aspect; c.globalAlpha = 0.85; c.drawImage(sp.shade, 26 - ww / 2, 4, ww, hh2); c.globalAlpha = 1; return; }
-      D.drawHero(c, cls, 26, 26, 50, { race, alpha: 0.15 }); return;
+      if (sp && sp.shade) { const hh2 = 46 * k, ww = hh2 * sp.aspect; c.globalAlpha = 0.85; c.drawImage(sp.shade, s / 2 - ww / 2, 4 * k, ww, hh2); c.globalAlpha = 1; return; }
+      D.drawHero(c, cls, s / 2, s / 2, 50 * k, { race, alpha: 0.15 }); return;
     }
-    D.drawHero(c, cls, 26, 52, 104, { race });
+    D.drawHero(c, cls, s / 2, s, 104 * k, { race });
   } });
 }
+const secsTxt = (x) => x < 10 ? (Math.max(0, x)).toFixed(1) + ' s' : Math.round(x) + ' s';
+// each companion's ability badge (cooldown sweep), for the cast pulse and the per-frame sweep
+const partyRows = {};
+function pulseBadge(id) { const r = partyRows[id]; if (!r || !r.badge || ui.reduced) return; const b = r.badge; b.classList.remove('cast'); void b.offsetWidth; b.classList.add('cast'); }
+function updSweeps() { // the cooldown sweeps follow state.cd every frame (the rest of the panel refreshes a few times a second)
+  const cd = state.cd || [];
+  for (let i = 0; i < PARTY.length; i++) {
+    const r = partyRows[PARTY[i].id]; if (!r || !r.badge) continue;
+    const p = r.sweep && r.cdMax > 0 ? clamp((cd[i] || 0) / r.cdMax, 0, 1) : 0, v = (Math.round(p * 200) / 200).toFixed(3);
+    if (r.badge.__p !== v) { r.badge.__p = v; r.badge.style.setProperty('--p', v); }
+  }
+}
+function skillStatus(m) {
+  const s = m.skill; if (!s) return '';
+  if (!m.hired) return 'Ability: ' + s.name;
+  if (s.passive > 0) return s.name + ' \u00b7 always on';
+  if (s.active && s.activeLeft > 0) return s.name + ' \u00b7 ' + secsTxt(s.activeLeft) + ' left';
+  return s.ready || !(s.cdLeft > 0) ? s.name + ' \u00b7 ready' : s.name + ' ' + secsTxt(s.cdLeft);
+}
+function skillTip(m) { // the badge's tooltip: the ability as it stands now (talents, perks and milestones counted)
+  const s = m && m.skill; if (!s) return null;
+  const out = [h('div.tt-name', { text: s.name, style: 'color:' + (CLS_COL[m.id] || '') }),
+    h('div.tt-sub', { text: m.name + '\'s ability \u00b7 ' + (s.passive > 0 ? 'always on' : 'every ' + secsTxt(s.cd)) + (s.dur > 0 && !(s.passive > 0) ? ' \u00b7 lasts ' + secsTxt(s.dur) : '') }),
+    h('div.tt-stats', { text: s.text || s.desc })];
+  if (!m.hired) out.push(h('div.muted', { text: 'Hire ' + m.name + ' to use it.' }));
+  else if (!(s.passive > 0)) out.push(h('div', { text: s.active && s.activeLeft > 0 ? 'Running: ' + secsTxt(s.activeLeft) + ' left.' : s.ready || !(s.cdLeft > 0) ? 'Ready: it goes off at the next foe.' : 'Ready in ' + secsTxt(s.cdLeft) + '.' }));
+  if (s.hooks && s.hooks.length) out.push(h('div.tt-hooks', s.hooks.map(x => h('div', { text: '\u2022 ' + x }))));
+  if (s.strike) out.push(h('div.tt-strike', h('b', { text: 'Strike: ' }), s.strike));
+  if (m.perkText) out.push(h('div.tt-sub', { text: m.perkText.replace(' - ', ': ') }));
+  const tl = m.talents || [], picks = tl.filter(t => t.pick > 0 && t.reached).map(t => t.name);
+  if (picks.length) out.push(h('div.tt-sub', { text: 'Talents: ' + picks.join(', ') }));
+  const nx = tl.find(t => !t.reached);
+  if (nx) { const ch = ((K.DEFS.talents || {})[m.id] || [])[nx.tier] || []; out.push(h('div.tt-sub', { text: 'Next talent at Lv ' + nx.level + ': ' + ch.map(c => c.name).join(' or ') + (nx.pick > 0 ? ' (planned: ' + nx.name + ')' : '') })); }
+  out.push(h('div.muted', { text: canHover ? 'Click for talents.' : 'Tap the diamonds beside the level for talents.' }));
+  return out;
+}
 (function buildParty() {
-  const P = panels.party, seg = buyModeSeg(), rows = {};
+  const P = panels.party, seg = buyModeSeg(), rows = partyRows;
   add(P.el, h('div.sec-h', h('h2.display', { text: 'The Party' }), seg));
-  add(P.el, h('p.sec-sub', { text: 'Hire companions in order. Each fights on their own and lends the hero a boon.' }));
+  add(P.el, h('p.sec-sub', { text: 'Hire companions in order. Each fights on their own, lends the hero a boon and casts an ability of their own.' }));
+  const form = buildFormation();
+  P.el.appendChild(form.el);
   PARTY.forEach((d) => {
     const pc = h('canvas.portrait', { 'aria-hidden': 'true' });
-    const r = rows[d.id] = upRow({ name: d.name, cls: d.cls, desc: d.desc + ' ' + d.support, left: pc, onBuy: () => act(A.levelParty(state, d.id, state.party[d.id] > 0 ? ui.buyMode : 1), state.party[d.id] > 0 ? 'potion' : 'achievement') });
-    r.pc = pc; r.pstate = null;
+    const sk = SKILL_OF[d.id];
+    const badge = sk ? h('button.ab-badge', { type: 'button', style: '--cc:' + (CLS_COL[d.id] || '#ffffff'), 'aria-label': sk.name }) : null;
+    if (badge) { icon(badge, glyphOf(sk.id)); badge.addEventListener('click', () => { if (canHover) openTalents(d.id); }); badge.addEventListener('animationend', () => badge.classList.remove('cast')); }
+    const left = h('div.pwrap', pc, badge);
+    const r = rows[d.id] = upRow({ name: d.name, cls: d.cls, desc: d.desc + ' ' + d.support, left, onBuy: () => act(A.levelParty(state, d.id, state.party[d.id] > 0 ? ui.buyMode : 1), state.party[d.id] > 0 ? 'potion' : 'achievement') });
+    r.pc = pc; r.pstate = null; r.badge = badge; r.view = null; r.cdMax = 0; r.sweep = false;
+    if (badge) setTip(badge, () => skillTip(r.view));
+    // talent pips (one per tier) and the row tag beside the level
+    r.pipEls = TAL_LV.map(() => h('i.tp'));
+    r.pips = h('button.tpips', { type: 'button', title: 'Talents', onclick: () => openTalents(d.id) }, r.pipEls);
+    r.rowTag = h('span.tag.rowtag');
+    r.lv.after(r.pips, r.rowTag);
+    r.sk = h('div.up-sk', { style: '--cc:' + (CLS_COL[d.id] || '#ffffff') });
+    r.row.querySelector('.up-main').appendChild(r.sk);
+    r.row.removeAttribute('title'); // (the badge and the pips have tooltips of their own)
     P.el.appendChild(r.row);
   });
   P.update = () => {
     const pa = V.party(state);
     seg.__upd();
+    form.update();
     pa.forEach((m) => {
       const r = rows[m.id], ps = (m.hired ? 'h' : 'l') + portraitGen;
+      r.view = m;
       if (r.pstate !== ps) { r.pstate = ps; drawPortrait(r.pc, m.cls, PARTY_RACE[m.id], !m.hired); }
       C(r.row, 'locked', !m.hired);
       T(r.lv, m.hired ? 'Lv ' + m.level : m.unlocked ? 'for hire' : 'locked');
@@ -1270,9 +1608,171 @@ function drawPortrait(cvs, cls, race, locked) {
       C(r.row, 'best', bestBuy === 'p:' + m.id);
       if (m.hired) setBuy(r, V.bulk(state, 'party', m.id, ui.buyMode), false, '', 'Level');
       else { T(r.bn, 'Hire'); T(r.bc, F(m.cost)); OFF(r.buy, !m.affordable || !m.unlocked); }
+      // the ability: badge, its line, the talents and the row
+      const s = m.skill;
+      SHOW(r.sk, !!s); if (s) T(r.sk, skillStatus(m));
+      if (r.badge && s) {
+        const passive = s.passive > 0;
+        C(r.badge, 'off', !m.hired); C(r.badge, 'passive', m.hired && passive);
+        C(r.badge, 'ready', m.hired && !passive && (s.ready || !(s.cdLeft > 0)) && !(s.active && s.activeLeft > 0));
+        C(r.badge, 'active', m.hired && !passive && s.active && s.activeLeft > 0);
+        r.cdMax = s.cd > 0 ? s.cd : 0; r.sweep = m.hired && !passive;
+        AT(r.badge, 'aria-label', skillStatus(m) + '. Talents');
+        if (tipFor === r.badge) showTip(r.badge);
+      }
+      const tl = m.talents || [];
+      r.pipEls.forEach((p, i) => { const t = tl[i] || {}; C(p, 'on', !!t.reached && t.pick > 0); C(p, 'plan', !t.reached && t.pick > 0); C(p, 'pend', !!t.reached && !(t.pick > 0)); });
+      const nPick = tl.filter(t => t.reached && t.pick > 0).length;
+      AT(r.pips, 'aria-label', 'Talents: ' + nPick + ' of 5' + (m.talentPending ? ', a new one to choose' : ''));
+      C(r.pips, 'pend', !!m.talentPending);
+      SHOW(r.rowTag, !!m.row); T(r.rowTag, m.row === 'back' ? 'Back' : 'Front'); C(r.rowTag, 'back', m.row === 'back');
     });
+    updSweeps();
   };
 })();
+
+// the formation strip: the hero and four companions in front, four behind. Tap two (or drag one onto another, with a
+// mouse) in different rows to swap them; the figures walk to their new places.
+function buildFormation() {
+  const el = h('details.form', { open: true });
+  const guardT = h('span.fm-guard');
+  el.appendChild(h('summary', h('span.fm-t', { text: 'Formation' }), guardT));
+  const holders = [[], []], tiles = {};
+  const heroC = h('canvas', { 'aria-hidden': 'true' });
+  const heroTile = h('div.fm-tile.hero', { title: canHover ? 'The hero always stands front and centre.' : null }, heroC, h('span.fm-n', { text: 'Hero' }));
+  const mkRow = (row) => {
+    const box = h('div.fm-row', h('span.fm-k', { text: row ? 'Back' : 'Front' }), row ? h('div.fm-gap') : heroTile);
+    for (let i = 0; i < 4; i++) { const ho = h('div.fm-slot'); holders[row].push(ho); box.appendChild(ho); }
+    return box;
+  };
+  el.append(mkRow(0), mkRow(1));
+  const hint = h('p.fm-hint');
+  el.appendChild(hint);
+  let sel = null, drag = null, dragged = false, fv = null, heroGen = 0;
+  const rowOf = (id) => fv && fv.rows ? fv.rows.find(x => x.id === id) : null;
+  const swap = (a, b) => { sel = null; const ok = !!(A.swapRow && A.swapRow(state, a, b)); act(ok, 'loot'); if (ok) hideTip(); };
+  const choose = (id) => {
+    if (dragged) return;
+    const ra = sel ? rowOf(sel) : null, rb = rowOf(id);
+    if (!sel || sel === id) sel = sel === id ? null : id;
+    else if (ra && rb && ra.row !== rb.row) { swap(sel, id); return; }
+    else sel = id;
+    upd();
+  };
+  const perkLine = (k, p, on) => h('div' + (on ? '' : '.muted'), on ? h('b', { text: k + ': ' + p.name }) : k + ': ' + p.name, ' \u2014 ' + p.desc);
+  const tileTip = (id) => {
+    const r = rowOf(id); if (!r) return null;
+    return [h('div.tt-name', { text: r.name, style: 'color:' + (CLS_COL[id] || '') }),
+      h('div.tt-sub', { text: (r.row === 'back' ? 'Back row' : 'Front row') + (r.hired ? '' : ' \u00b7 not hired yet') + (r.row === 'front' ? ' \u00b7 guards ' + pct(r.guard || 0) + ' of every blow' + (r.hired ? '' : ' once hired') : '') }),
+      perkLine('Front', r.front || { name: '?', desc: '' }, r.row === 'front'), perkLine('Back', r.back || { name: '?', desc: '' }, r.row === 'back'),
+      h('div.muted', { text: 'Front-liners take a share of each blow off the hero; a breath or a spell staggers them. Click or drag to swap rows.' })];
+  };
+  PARTY.forEach((d) => {
+    const c = h('canvas', { 'aria-hidden': 'true' });
+    const t = tiles[d.id] = { el: h('button.fm-tile', { type: 'button', style: '--cc:' + (CLS_COL[d.id] || '#ffffff'), 'data-id': d.id }, c, h('span.fm-n', { text: d.name })), c, ps: null };
+    t.el.addEventListener('click', () => choose(d.id));
+    if (canHover) setTip(t.el, () => tileTip(d.id));
+    // a mouse can also drag a companion onto another
+    t.el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button) return; drag = { id: d.id, x: e.clientX, y: e.clientY, on: false, ghost: null, over: null }; });
+  });
+  const overTile = (x, y) => { const e = document.elementFromPoint(x, y), b = e && e.closest ? e.closest('.fm-tile[data-id]') : null; return b ? b.getAttribute('data-id') : null; };
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.on = true; hideTip(); tipHold = true;
+      const src = tiles[drag.id].c, g = drag.ghost = h('canvas.fm-ghost'); g.width = src.width; g.height = src.height;
+      try { g.getContext('2d').drawImage(src, 0, 0); } catch (err) { /* nothing to copy yet */ }
+      document.body.appendChild(g); C(tiles[drag.id].el, 'dragging', true);
+    }
+    drag.ghost.style.left = (e.clientX - 20) + 'px'; drag.ghost.style.top = (e.clientY - 20) + 'px';
+    const o = overTile(e.clientX, e.clientY), ra = rowOf(drag.id), rb = o ? rowOf(o) : null, ok = !!(ra && rb && ra.row !== rb.row);
+    if (drag.over !== o) { if (drag.over && tiles[drag.over]) C(tiles[drag.over].el, 'drop', false); drag.over = o; }
+    if (o && tiles[o]) C(tiles[o].el, 'drop', ok);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.on) return;
+    if (d.ghost) d.ghost.remove(); C(tiles[d.id].el, 'dragging', false); tipHold = false;
+
+    if (d.over && tiles[d.over]) C(tiles[d.over].el, 'drop', false);
+    dragged = true; setTimeout(() => { dragged = false; }, 0); // (the click that follows a drag is not a tap)
+    const o = overTile(e.clientX, e.clientY), ra = rowOf(d.id), rb = o ? rowOf(o) : null;
+    if (ra && rb && ra.row !== rb.row) swap(d.id, o); else { sel = null; upd(); }
+  });
+  function upd() {
+    fv = formNow;
+    if (!fv || !fv.rows) { SHOW(el, false); return; }
+    SHOW(el, true);
+    T(guardT, 'Guard ' + pct(fv.guard || 0) + (fv.guardCap ? ' / ' + pct(fv.guardCap) : ''));
+    AT(guardT, 'title', 'The hired front-liners take this share of every monster blow off the hero (at most ' + pct(fv.guardCap || 0.25) + ').');
+    if (heroGen !== portraitGen) { heroGen = portraitGen; portrait(heroC, 40, 40, { hero: HERO_3D }, { bust: true, draw2d: (c) => D.drawHero(c, HERO_CLASS, 20, 40, 80) }); }
+    for (const r of fv.rows) {
+      const t = tiles[r.id]; if (!t) continue;
+      const ho = holders[r.row === 'back' ? 1 : 0][clamp(r.slot | 0, 0, 3)];
+      if (ho && t.el.parentNode !== ho) ho.appendChild(t.el);
+      const ps = (r.hired ? 'h' : 'l') + portraitGen;
+      if (t.ps !== ps) { t.ps = ps; const def = PARTY.find(p => p.id === r.id); drawPortrait(t.c, def.cls, PARTY_RACE[r.id], !r.hired, 40); }
+      C(t.el, 'locked', !r.hired); C(t.el, 'sel', sel === r.id);
+      AT(t.el, 'aria-label', r.name + ', ' + (r.row === 'back' ? 'back' : 'front') + ' row' + (sel === r.id ? ', selected' : '') + '. ' + (r.perkText || ''));
+      AT(t.el, 'aria-pressed', sel === r.id);
+    }
+    const sr = sel ? rowOf(sel) : null;
+    T(hint, sr ? sr.name + ' (' + (sr.row === 'back' ? 'back' : 'front') + '): ' + (sr.perkText || '').replace(/^(Front|Back): /, '').replace(' - ', ': ') + ' \u2014 now ' + (canHover ? 'click' : 'tap') + ' one in the ' + (sr.row === 'back' ? 'front' : 'back') + ' row to swap.'
+      : canHover ? 'Drag or click two companions to swap rows. Front-liners guard the hero; each row gives its own perk.' : 'Tap two companions in different rows to swap them. Front-liners guard the hero; each row gives its own perk.');
+    C(hint, 'on', !!sr);
+  }
+  return { el, update: upd };
+}
+
+// the talent picker: five tiers of two or three choices for one companion
+function openTalents(id) {
+  if (!V.talents) return;
+  const tv0 = V.talents(state, id); if (!tv0) return;
+  let confirmK = null; // 'tier:choice' waiting for the second tap of a paid change
+  const subText = (tv) => { const nx = TAL_LV.find(L => L > tv.level); return 'Lv ' + tv.level + (nx ? ' \u00b7 next tier at Lv ' + nx : ' \u00b7 every tier reached'); };
+  openDialog({ title: tv0.name + ' \u2014 Talents', sub: subText(tv0), build: (b) => {
+    b.classList.add('tal-body');
+    const render = () => {
+      const tv = V.talents(state, id); if (!tv) return;
+      const fk = document.activeElement && b.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : null;
+      b.textContent = '';
+      b.appendChild(h('p.note.tal-note', { text: 'One talent per tier. A pick works once ' + tv.name + ' reaches its level and is kept through Ascension. Planned, unchosen and auto-picked tiers change for free; changing a chosen one costs ' + F(tv.respecCost) + ' gold.' }));
+      tv.tiers.forEach((t) => {
+        const st = !t.reached ? (t.pick ? 'planned \u00b7 at Lv ' + t.level : 'not reached yet') : t.pick ? (t.auto ? 'auto-picked' : 'chosen') : 'choose one';
+        const cards = h('div.tal-cards' + (t.choices.length > 2 ? '.three' : ''));
+        t.choices.forEach((c) => {
+          const k = t.tier + ':' + c.n, on = t.pick === c.n, conf = confirmK === k;
+          const card = h('button.tal-card' + (on ? '.on' : '') + (conf ? '.confirm' : ''), { type: 'button', 'data-k': k, 'aria-pressed': String(on) },
+            h('span.tc-n', { text: c.name }), h('span.tc-d', { text: c.desc }),
+            (c.rec || c.changes || (on && t.auto)) ? h('span.tc-tags', c.rec ? h('span.tag.rec', { text: 'Recommended' }) : null, c.changes ? h('span.tag.chg', { text: 'Changes the ability' }) : null, on && t.auto ? h('span.tag.auto', { text: 'auto' }) : null) : null,
+            conf ? h('span.tc-cost' + (t.affordable ? '' : '.neg'), { text: t.affordable ? 'Change for ' + F(t.cost) + ' gold \u2014 tap again' : 'Needs ' + F(t.cost) + ' gold' }) : null);
+          card.addEventListener('click', () => pick(t, c, k));
+          cards.appendChild(card);
+        });
+        b.appendChild(h('div.tal-tier' + (t.reached ? '' : '.future') + (t.reached && !t.pick ? '.pending' : ''),
+          h('div.tal-h', h('span.tal-lv', { text: 'Lv ' + t.level }), h('span.tal-st', { text: st }), t.reached && t.pick && t.cost > 0 ? h('span.tal-cost', { text: 'change: ' + F(t.cost) + ' gold' }) : null), cards));
+      });
+      const tog = h('button.btn.small.toggle', { type: 'button', 'aria-pressed': String(!!tv.auto), 'data-k': 'auto' }, h('i.led'), 'Auto-pick recommended talents');
+      tog.addEventListener('click', () => { A.toggleAuto(state, 'talents'); render(); slowUpdate(); });
+      b.appendChild(h('div.tal-foot', tog, h('small', { text: 'A tier reached unchosen takes its recommended talent. The first change of an auto pick is free.' })));
+      if (fk) { const f = b.querySelector('[data-k="' + fk + '"]'); if (f) f.focus({ preventScroll: true }); }
+      const sub = dlg && dlg.box.querySelector('p.sub'); if (sub) sub.textContent = subText(tv);
+    };
+    const pick = (t0, c, k) => {
+      const tv = V.talents(state, id), t = tv && tv.tiers[t0.tier]; if (!t) return; // (the state may have moved on since the cards were drawn)
+      if (t.pick === c.n && !t.auto) { confirmK = null; render(); return; } // already chosen
+      if (t.cost > 0 && t.pick !== c.n && confirmK !== k) { confirmK = k; render(); return; } // a paid change: tap again
+      confirmK = null;
+      const ok = !!A.pickTalent(state, id, t.tier, c.n);
+      sfx(ok ? 'spell' : 'error', 0.2);
+      render(); slowUpdate();
+    };
+    render();
+  }, buttons: [{ label: 'Done', primary: true }] });
+}
+
 
 // --------------------------------------------------------------- Gear panel
 let sel = null, dirtyGear = true; // sel = {inv:id} | {slot:key}
@@ -1694,11 +2194,16 @@ function ascendConfirm() {
 let tick5 = 0;
 function slowUpdate() {
   heroView = V.hero(state);
+  formNow = V.formation ? V.formation(state) : null;
   updHeader();
   const tr = V.training(state), pa = V.party(state);
   computeBest(tr, pa);
   C(tabBtns.hero, 'has-buy', tr.some(r => r.affordable && !r.maxed));
   C(tabBtns.party, 'has-buy', pa.some(r => r.affordable && r.unlocked));
+  C(tabBtns.party, 'has-pick', pa.some(r => r.talentPending)); // a talent to choose: the dot turns violet
+  sc.trayOn = pa.some(r => r.hired && !!r.skill);
+  updStrike();
+  C(document.body, 'calm', ui.reduced);
   if ((tick5++ & 1) === 0 || dirtyGear) {
     C(tabBtns.gear, 'has-buy', V.inventory(state).items.some(i => i.compare && i.compare.upgrade));
     const p = V.prestige(state);
@@ -1710,6 +2215,17 @@ function slowUpdate() {
   if (s3) { s3Sync(); preloadNext(); }
 }
 function refreshAll() { abilKey = null; heroView = V.hero(state); updMute(); showTab(ui.tab); slowUpdate(); fastHud(); }
+// Strike glows while an ability makes the next one stronger (Battle Cry, Called Shot, Opening, Shield Bash ...)
+function updStrike() {
+  const sb = (heroView && heroView.strikeBonus) || {}, mult = sb.mult > 0 ? sb.mult : 1, crit = !!sb.crit, emp = mult > 1.001 || crit;
+  // the bonus is a small second line, so the button keeps its width (the phone's hp bar sits beside it)
+  const bt = (mult > 1.001 ? '\u00d7' + (Math.round(mult * 10) / 10) : '') + (crit ? (mult > 1.001 ? ' \u00b7 ' : '') + 'crit' : '');
+  if (!R.btnStrike.__sb) { R.btnStrike.textContent = ''; R.btnStrike.__st = h('span.st-l', { text: 'Strike' }); R.btnStrike.__sb = h('span.st-b'); R.btnStrike.append(R.btnStrike.__st, R.btnStrike.__sb); }
+  T(R.btnStrike.__sb, bt); SHOW(R.btnStrike.__sb, emp);
+  C(R.btnStrike, 'empowered', emp);
+
+  AT(R.btnStrike, 'title', 'Strike (Space)' + (emp && sb.why && sb.why.length ? ': ' + sb.why.join('; ') : ''));
+}
 
 let lastWall = Date.now(), lastPerf = performance.now(), lastSlow = 0, loopErr = 0;
 const perf = { n: 0, sum: 0, max: 0 }; // frame cost of our own work, for the QA handle
@@ -1728,6 +2244,7 @@ function frame(nowPerf) {
     updateScene(Math.min(dt, 0.1));
     if (sc.onScreen) drawScene(Math.min(dt, 0.1));
     if (nowPerf - lastSlow > 210) { lastSlow = nowPerf; slowUpdate(); }
+    else if (ui.tab === 'party') updSweeps();
     panels.records.paintSome();
     pumpPortraits();
     if (s3) autoStep(pdt);

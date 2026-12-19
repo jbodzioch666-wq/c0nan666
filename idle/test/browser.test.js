@@ -457,7 +457,112 @@ test('long run', { timeout: 600000 }, async (t) => {
   else t.notes.push('performance.memory unavailable: heap not checked');
 });
 
+// ------------------------------------------------- companion abilities, talents and formation
+// (dev-only: synthetic core events pushed into state.events play as if the core had sent them)
+const pushEvents = (page, evs) => page.evaluate((a) => { for (const e of a) window.DCIdle.state.events.push(e); }, evs);
+async function openParty(page, touch) {
+  if (touch) await page.tap('#tab-party'); else await page.click('#tab-party');
+  await page.waitForFunction(() => document.getElementById('panel-party').classList.contains('on'), null, { timeout: tmo(5000) });
+}
+
+test('ability badges', async (t) => {
+  const page = await t.page();
+  await boot(page);
+  const n = await hireAll(page);
+  await openParty(page);
+  await page.waitForFunction((n) => document.querySelectorAll('#panel-party .ab-badge:not(.off)').length === n, n, { timeout: tmo(5000) });
+  const r = await page.evaluate(() => [...document.querySelectorAll('#panel-party .up-row')].map(row => ({ badge: !!row.querySelector('.ab-badge'), pips: row.querySelectorAll('.tpips .tp').length, sk: (row.querySelector('.up-sk') || {}).textContent || '' })));
+  check(r.length === 8 && r.every(x => x.badge && x.pips === 5 && x.sk.length > 3), 'every companion row needs a badge, 5 talent pips and an ability line: ' + JSON.stringify(r));
+  // a cooldown shows as the badge's sweep
+  await page.evaluate(() => { const s = window.DCIdle.state; s.cd[1] = 2.5; });
+  await page.waitForFunction(() => parseFloat(document.querySelectorAll('#panel-party .ab-badge')[1].style.getPropertyValue('--p')) > 0, null, { timeout: tmo(5000) });
+});
+
+test('formation swap', async (t) => {
+  const page = await t.page({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await boot(page);
+  await hireAll(page);
+  await waitFigures(page);
+  await openParty(page, true);
+  await page.waitForSelector('.fm-tile[data-id="rogue"]', { timeout: tmo(5000) });
+  const f0 = await page.evaluate(() => Object.assign({}, window.DCIdle.state.form));
+  check(f0.rogue === 0 && f0.wizard === 1, 'unexpected home rows: ' + JSON.stringify(f0));
+  await page.tap('.fm-tile[data-id="rogue"]');
+  await page.waitForSelector('.fm-tile.sel[data-id="rogue"]', { timeout: tmo(3000) });
+  await page.tap('.fm-tile[data-id="wizard"]');
+  await page.waitForFunction(() => window.DCIdle.state.form.rogue === 1 && window.DCIdle.state.form.wizard === 0, null, { timeout: tmo(3000) });
+  // the tiles move to their new rows and (in 3D) the figures follow
+  await page.waitForFunction(() => document.querySelectorAll('.fm-row')[0].querySelector('.fm-tile[data-id="wizard"]') && document.querySelectorAll('.fm-row')[1].querySelector('.fm-tile[data-id="rogue"]'), null, { timeout: tmo(3000) });
+  if (await has3d(page)) await page.waitForFunction(() => { const p = window.DCIdle.scene3d.info().party || []; const w = p.find(x => x.id === 'wizard'), r = p.find(x => x.id === 'rogue'); return w && r && w.row === 0 && r.row === 1; }, null, { timeout: tmo(5000) });
+  // two in the same row: the second tap only moves the selection
+  await page.tap('.fm-tile[data-id="fighter"]'); await page.tap('.fm-tile[data-id="paladin"]');
+  check(await page.evaluate(() => window.DCIdle.state.form.fighter === 0 && window.DCIdle.state.form.paladin === 0), 'a same-row tap must not swap');
+});
+
+test('talent picker', async (t) => {
+  const page = await t.page();
+  await boot(page, { figures: false });
+  await page.evaluate(() => { const { core, state } = window.DCIdle; state.gold = 1e30; for (const d of core.DEFS.party) core.actions.hire(state, d.id); core.actions.levelParty(state, 'rogue', 59); if (state.auto.talents) core.actions.toggleAuto(state, 'talents', false); state.tal.rogue = [0, 0, 0, 0, 0]; });
+  await openParty(page);
+  await page.click('#panel-party .tpips >> nth=1'); // (the rogue's row)
+  await page.waitForSelector('#modal .tal-card', { timeout: tmo(5000) });
+  const tiers = await page.evaluate(() => [...document.querySelectorAll('#modal .tal-tier')].map(x => x.querySelectorAll('.tal-card').length));
+  check(tiers.length === 5 && tiers[2] === 3, 'expected 5 tiers, three cards at Lv 50: ' + JSON.stringify(tiers));
+  await page.click('#modal .tal-card[data-k="2:2"]');
+  await page.waitForFunction(() => window.DCIdle.state.tal.rogue[2] === 2, null, { timeout: tmo(3000) });
+  check(await page.evaluate(() => document.querySelector('#modal .tal-card[data-k="2:2"]').classList.contains('on')), 'the chosen card is not marked');
+  const a0 = await page.evaluate(() => !!window.DCIdle.state.auto.talents);
+  await page.click('#modal .tal-foot .toggle');
+  await page.waitForFunction((a) => !!window.DCIdle.state.auto.talents !== a, a0, { timeout: tmo(3000) });
+  check(await page.evaluate(() => document.querySelector('#modal .tal-foot .toggle').getAttribute('aria-pressed')) === String(!a0), 'the auto toggle does not show its state');
+  await closeDialog(page);
+});
+
+test('ability casts', { timeout: 180000 }, async (t) => {
+  const page = await t.page();
+  await boot(page);
+  await hireAll(page);
+  await waitFigures(page);
+  const casts = [
+    { t: 'cast', src: 'fighter', skill: 'cry', fx: 'warcry', target: 'party', dur: 6 },
+    { t: 'cast', src: 'rogue', skill: 'backstab', fx: 'backstab', target: 'mon', dur: 0, dmg: 50 }, { t: 'hit', src: 'rogue', skill: 'backstab', dmg: 50, crit: true, n: 3 },
+    { t: 'cast', src: 'cleric', skill: 'hallow', fx: 'heal', target: 'hero', dur: 6, heal: 5 },
+    { t: 'cast', src: 'ranger', skill: 'volley', fx: 'volley', target: 'mon', dur: 4 }, { t: 'hit', src: 'ranger', skill: 'volley', dmg: 30, crit: false, n: 6 },
+    { t: 'cast', src: 'wizard', skill: 'fireball', fx: 'fireball', target: 'mon', dur: 5, dmg: 90, note: 'shatter' },
+    { t: 'cast', src: 'barbarian', skill: 'rage', fx: 'rage', target: 'self', dur: 6 },
+    { t: 'cast', src: 'paladin', skill: 'aegis', fx: 'shield', target: 'hero', dur: 10, ward: 30 },
+    { t: 'cast', src: 'warlock', skill: 'hex', fx: 'curse', target: 'mon', dur: 8, note: 'suppress:shielded' },
+    { t: 'cast', src: 'paladin', skill: 'aegis', fx: 'smite', target: 'mon', dur: 0, dmg: 20, note: 'smite' },
+    { t: 'cast', src: 'warlock', skill: 'hex', fx: 'drain', target: 'mon', dur: 0, dmg: 20, note: 'siphon' },
+    { t: 'block', src: 'paladin', dmg: 10 }, { t: 'heroHurt', dmg: 0, kind: 'breath', hits: 1, absorbed: 10 }, { t: 'stagger', ids: ['fighter', 'paladin'] }
+  ];
+  for (const mode of ['3d', '2d']) {
+    if (mode === '2d') { await page.evaluate(() => window.DCIdle.scene3d.setQuality('2d')); await page.waitForFunction(() => window.DCIdle.scene3d.mode === '2d', null, { timeout: tmo(10000) }); }
+    else if (!(await has3d(page))) continue;
+    const n0 = await page.evaluate(() => window.DCIdle.perf.n);
+    for (const e of casts) { await pushEvents(page, [e]); await sleep(120); }
+    await sleep(1500);
+    check(await page.evaluate((n) => window.DCIdle.perf.n > n, n0), 'the page stopped drawing during the casts (' + mode + ')');
+    if (mode === '3d') { const fx = await page.evaluate(() => window.DCIdle.scene3d.info().fx); check(fx && fx.pools, 'no fx manager in 3D: ' + JSON.stringify(fx)); }
+  }
+});
+
+test('phone party panel', async (t) => {
+  const page = await t.page({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await boot(page);
+  await hireAll(page);
+  await openParty(page, true);
+  await page.waitForSelector('details.form .fm-tile', { timeout: tmo(5000) });
+  await page.evaluate(() => { const s = window.DCIdle.state; s.aura.cry = 5; s.aura.rage = 5; s.aura.mark = 3; s.aura.hex = 4; s.ward = 10; });
+  await sleep(500);
+  const r = await page.evaluate(() => ({ iw: window.innerWidth, sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth,
+    wide: [...document.querySelectorAll('#panel-party *, #auraTray *, #herobar *')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > window.innerWidth + 1; }).map(e => e.className || e.tagName).slice(0, 5) }));
+  check(r.sw <= r.iw && r.bw <= r.iw, 'horizontal scroll with the Party tab open: ' + JSON.stringify(r));
+  check(r.wide.length === 0, 'elements past the right edge: ' + JSON.stringify(r.wide));
+});
+
 // ------------------------------------------------------------------- runner
+
 async function runCase(c) {
   const t = makeT();
   const limit = tmo(c.o.timeout || 120000);

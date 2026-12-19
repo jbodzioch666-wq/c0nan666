@@ -24,6 +24,8 @@
      .opaque                         true while the region's place is built and drawn: the canvas then covers the painted
                                      backdrop (ui.js need not paint it, and draws its floor marks above the canvas instead)
      .scenery                        the scenery manager (DCScenery3D), or null without scenery3d.js
+     .hazard                         (get/set) the region hazard's weather level, passed to the scenery's setHazard (0 none)
+
      .setParty([{id, cls, row, slot}])   hired companions, in order (new ones walk in). row 0 front | 1 back, slot 0..3
                                      (its index among its row's members): optional, both or neither; without them the
                                      default formation (front fighter, rogue, barbarian, paladin; back cleric, ranger,
@@ -43,7 +45,8 @@
                                      so attack(id) is also the spell call: it returns the seconds to the release point.
      .hurt(who, strength)            the hit flash (rate-limited): the hero, the monster or any companion id
      .downed                         true while the hero lies dead in the scene
-     .heroDeath() / .heroRevive() / .walkIn() / .cheer() / .setEnraged(b)
+     .heroDeath() / .heroRevive(o) / .walkIn() / .cheer() / .setEnraged(b)   (heroRevive({inPlace:true}): up where he fell)
+
      .floorRings([{k, a, w, col}])   while opaque: rings on the 3D floor round the hero's feet, under the figures (level up,
                                      ascend). k radius in hero heights, a opacity, w line weight 0..1, col '#rrggbb'; [] clears them
      .anchor(who) -> {x, y, size, cx, cy, top, hw} | null   CSS px: feet, height, body centre, half its width
@@ -51,7 +54,16 @@
      .busy() -> bool                 figures are being built
      .frame(dt, visible) -> bool     advance and draw (false: nothing drawn)
      .info()                         figures, party [{id, row, slot, x, z, tx, tz, walking}], renderer.info, quality,
-                                     camera scale
+                                     camera scale, fx (the effects' info(), or null)
+     .fx                             the skill effects manager (DCFx3D, fx3d.js) drawn in this scene, or null without it.
+                                     Made with the renderer, updated each frame between the camera fit and the render,
+                                     warmed again when the renderer is remade (quality) or the region's place comes up,
+                                     follows the quality and .calm, disposed with the scene
+     .cast(kind, from, to, opts) -> {duration, hitAt, ...} | null   an fx3d effect between two figures: from / to =
+                                     'hero' | 'mon' | party id | null (to null: on `from` only); null when there is no
+                                     fx manager or `from` (or a named `to`) is not standing built in the scene
+     .fxStop(who, kind)              ends that effect on that figure now (a shield breaks, a rage dies down)
+     .fxHit(who, from)               the figure is struck: a shield round it ripples
      .dispose()
    ========================================================================== */
 (function () {
@@ -141,6 +153,12 @@ function create(o) {
   // each companion's place in the formation: id -> [row, slot] (from setParty, else ROW0)
   const spots = new Map();
   let calm = o.calm != null ? !!o.calm : (() => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } })();
+  // the skill effects (fx3d.js): one manager for the scene's life, its shaders compiled with the renderer
+  let FX = null;
+  function makeFx() {
+    if (FX || !window.DCFx3D || !R) return;
+    try { FX = window.DCFx3D.create({ scene, camera: cam, renderer: R, quality: qName, calm }); } catch (e) { console.warn('fx3d: ' + (e && e.message || e)); FX = null; }
+  }
   function rowOf(id) { const s = spots.get(id) || ROW0[id]; return s || [1, 0]; }
   function posOf(id) { const s = rowOf(id), t = s[0] ? FORM_BACK : FORM_FRONT, p = t[Math.max(0, Math.min(t.length - 1, s[1] | 0))]; return p || [-1, 0]; }
   const cpu = { n: 0, sum: 0, max: 0 };
@@ -187,6 +205,7 @@ function create(o) {
     const all = figs(); for (const f of all) blobFor(f);
   }
   if (!makeRenderer()) { if (SC) SC.dispose(); L.dispose(); return null; }
+  makeFx();
 
   // ---------------------------------------------------------- figures
   function figs() { const a = []; if (hero) a.push(hero); for (const f of party.values()) a.push(f); if (mon) a.push(mon); for (const c of corpses) a.push(c); return a; }
@@ -294,8 +313,12 @@ function create(o) {
     setQuality(q) {
       if (!QUALITY[q] || disposed) return;
       const old = Q; Q = QUALITY[q]; qName = q;
-      if (old.aa !== Q.aa || old.shadows !== Q.shadows || old.pr !== Q.pr) { dropRenderer(); if (!makeRenderer()) { if (o.onLost) o.onLost(); return; } }
+      if (old.aa !== Q.aa || old.shadows !== Q.shadows || old.pr !== Q.pr) {
+        dropRenderer(); if (!makeRenderer()) { if (o.onLost) o.onLost(); return; }
+        if (FX) FX.warm(R); // (its meshes and materials stay: the new renderer only needs their programs)
+      }
       setShadows(); if (SC) SC.setQuality(q);
+      if (FX) FX.setQuality(q); else makeFx();
       // figures cut at another detail are built again (their copies swap in when ready). They build one at a time in
       // the order asked for: the monster, the hero, then the companions.
       if (old.monCoarse !== Q.monCoarse) {
@@ -380,9 +403,21 @@ function create(o) {
       const fall = () => { if (heroDown && hero) { hero.h.play('death', { dmg: 5, maxHp: 10 }); hero.busyTo = Tm + 1e9; } };
       if (hero.ready) fall(); else hero.onReady = fall;
     },
-    heroRevive() { heroDown = false; if (!hero) return; hero.onReady = null; hero.h.reset(); hero.busyTo = Tm + hero.h.play('spawn'); blobFor(hero); },
+    // o.inPlace (Resurrection): stands up where he fell, arms raised, without the climb out of the floor
+    heroRevive(o) { heroDown = false; if (!hero) return; hero.onReady = null; hero.h.reset(); hero.busyTo = Tm + hero.h.play(o && o.inPlace ? 'cast' : 'spawn'); blobFor(hero); },
     walkIn() { if (hero && !heroDown) hero.slide = 1; for (const f of party.values()) f.slide = 1; },
-    get calm() { return calm; }, set calm(b) { calm = !!b; },   // reduced motion: companions change spots at once
+    get calm() { return calm; }, set calm(b) { b = !!b; if (calm === b) return; calm = b; if (FX) FX.setCalm(b); if (SC && SC.setCalm) SC.setCalm(b); },
+    // the region's standing hazard as weather in the scenery: 0 none, 1 its own look, more in later cycles (up to ~1.75)
+    get hazard() { return SC && SC.setHazard ? SC.hazard : 0; }, set hazard(v) { if (SC && SC.setHazard && SC.hazard !== v) SC.setHazard(v); },   // reduced motion: companions change spots at once, effects are plain flashes
+    get fx() { return FX; },
+    cast(kind, from, to, opts) {
+      if (!FX || disposed || lost) return null;
+      const a = figFor(from), b = to == null ? null : figFor(to);
+      if (!a || (to != null && !b)) return null;
+      return FX.cast(kind, a.h, b ? b.h : null, opts);
+    },
+    fxStop(who, kind) { const f = figFor(who, true); if (FX && f) FX.stop(f.h, kind); },
+    fxHit(who, from) { const f = figFor(who), g = from ? figFor(from) : null; if (FX && f) FX.hit(f.h, g ? g.h : null); },
     cheer() { const f = hero; if (f && f.ready && Tm >= f.busyTo && f.h.state !== 'dead') { const d = f.h.play('cast'); f.busyTo = Tm + d; } },
     setEnraged(b) { b = !!b; if (mon && mon.enr !== b) { mon.enr = b; mon.h.setEnraged(b); } },
     shake(px) { shake = Math.max(shake, px); },
@@ -465,7 +500,7 @@ function create(o) {
       if (SC) {
         scView.D0 = c.D0; scView.e = c.e; scView.cx = c.cx; SC.frame(dt, scView, R);
         const op = SC.ready;
-        if (op !== opaque) { opaque = op; R.setClearColor(0x000000, op ? 1 : 0); R.clippingPlanes[0].constant = op ? 1000 : 0.004; if (!op) ringGeo.setDrawRange(0, 0); }
+        if (op !== opaque) { opaque = op; R.setClearColor(0x000000, op ? 1 : 0); R.clippingPlanes[0].constant = op ? 1000 : 0.004; if (!op) ringGeo.setDrawRange(0, 0); if (FX) FX.warm(R); }
         scene.background = op ? SC.background : null;
         if (ground) ground.visible = !op;
         const far = op ? Math.max(80, c.D0 + 70) : 80; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); P[9] = -(1 - 2 * c.yH / lay.h); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
@@ -473,6 +508,8 @@ function create(o) {
       }
       if (Q.shadows) { const sc = sun.shadow.camera, Rr = Math.max(opaque ? 7 : 3, (mx + 2.6) / 2 + 1); sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 20; sc.updateProjectionMatrix(); if (ground) ground.position.x = mid; }
       if (L.torch) L.torch.position.set(-1.8, 1.6, 1.4);
+      // the skill effects: after the camera and the figures are placed, before the render (ribbons face the camera)
+      if (FX) FX.update(dt);
       if (visible !== false) {
         // (the context can go before its 'lost' event arrives: never draw on a dead one)
         if (R.getContext().isContextLost()) { lost = true; if (o.onLost) o.onLost(); return false; }
@@ -507,7 +544,8 @@ function create(o) {
         pool: pool.length, corpses: corpses.length, waiting: [...waiting.keys()],
         party: [...party.values()].map(f => { const s = rowOf(f.id), p = posOf(f.id); return { id: f.id, row: s[0], slot: s[1], x: +f.x.toFixed(3), z: +f.z.toFixed(3), tx: p[0], tz: p[1], walking: !!f.walking }; }),
         renderer: ri ? { calls: ri.render.calls, triangles: ri.render.triangles, geometries: ri.memory.geometries, textures: ri.memory.textures, programs: ri.programs ? ri.programs.length : 0 } : null,
-        pixelRatio: R ? R.getPixelRatio() : 0, cpu: { frames: cpu.n, avgMs: cpu.n ? +(cpu.sum / cpu.n).toFixed(2) : 0, maxMs: +cpu.max.toFixed(1) }
+        pixelRatio: R ? R.getPixelRatio() : 0, cpu: { frames: cpu.n, avgMs: cpu.n ? +(cpu.sum / cpu.n).toFixed(2) : 0, maxMs: +cpu.max.toFixed(1) },
+        fx: FX ? FX.info() : null
       };
     },
     resetCpu() { cpu.n = 0; cpu.sum = 0; cpu.max = 0; },
@@ -521,6 +559,7 @@ function create(o) {
       if (glow) { scene.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; }
       if (ering) { scene.remove(ering); ering.geometry.dispose(); ering.material.map.dispose(); ering.material.dispose(); ering = null; }
       scene.remove(rings); ringGeo.dispose(); rings.material.dispose();
+      if (FX) { FX.dispose(); FX = null; }
       if (SC) SC.dispose();
       L.dispose(); dropRenderer();
     }
@@ -557,6 +596,13 @@ function create(o) {
     if (ering.userData.col !== col) { ering.userData.col = col; ering.material.color.set(col); }
     const r = Math.max(0.7, monDims().r * 2.2 + 0.35); ering.scale.set(r, 1, r); ering.position.set(mx, 0.014, 0);
     ering.material.opacity = 0.75 + Math.sin(Tm * 2.2) * 0.15;
+  }
+  // a figure standing built in the scene, by who ('hero' | 'mon' | party id); any: also one not (yet) visible
+  function figFor(who, any) {
+    const f = who === 'mon' ? mon : who === 'hero' ? hero : party.get(who);
+    if (!f || f.dead) return null;
+    if (any) return f;
+    return f.ready && visibleNow(f) && !f.dying ? f : null;
   }
   function anchorOf(f) {
     const c = camFor(k), p = f.h.object3D.position, x = f.dying && f.corpseX !== undefined ? f.corpseX : p.x;
