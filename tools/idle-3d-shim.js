@@ -187,6 +187,14 @@
                                 Tile (x, y) stands at (x + 0.5, 0, y + 0.5).
    DC3D.scenery.bones()         -> kit: .skull(x,y,z, turn, seed) .bone(x,y,z, turn, length) .shroud(x,y,z, turn) .candles(x,z, y0, seed)
                                 .heap(x,z, turn, seed) (chainable), then .build() -> Group of the catacombs' instanced dead (fpdCatacombProps)
+   DC3D.scenery.FURN / furn(k)  -> Group: a furnishing of the game's houses (furnModel: turned, rounded parts merged one mesh to a
+                                material), a copy sharing the cached shapes, its foot on y = 0, its front toward +z: 'banner'
+                                'tapestry' 'shield' 'wrack' 'armour' 'candle' 'candelabra' 'brazier' 'lamppost' 'chest' 'cask'
+                                'vase' 'books' 'tidol' 'tskull' 'fountain' 'well' ... (FURN lists them all)
+   DC3D.scenery.column(L, seed) -> BufferGeometry: the dungeon's fluted column shaft, L long, centred on the origin (dgkColumnGeo, cached)
+   DC3D.scenery.rbox(w,h,d,r)   -> BufferGeometry: the game's box with rounded edges (v3RBoxGeo, cached - do not dispose)
+   DC3D.scenery.crystal()       -> BufferGeometry: a six-sided crystal about 0.19 high (o3CrystalGeo, new each call)
+   DC3D.scenery.hallMats()      -> { stone, pillar, gold, frame, carpet, banner, ... }: the castle throne hall's materials (fpdHallMats)
    DC3D.scenery.tick(t)         the leaves' wind clock (seconds)
    DC3D.scenery.release(group)  take it out of its parent and free every geometry, material and texture in it that no figure uses; the
                                 game's caches forget the materials and pictures freed (they are made again when next asked for)
@@ -574,7 +582,7 @@ function dcScMat(key, part, o){
   return fm;
 }
 /* the dungeon's furnishings (dgPropModel), each as the game builds and merges it: the outer group is yours to place and turn */
-const DC_SC_PROPS = ['barrel', 'crate', 'rubble', 'cobweb', 'chains', 'rack', 'bench', 'sacks', 'shrine', 'column', 'heap', 'moss', 'skulls', 'brazier', 'puddle', 'drip', 'flood'];
+const DC_SC_PROPS = ['barrel', 'crate', 'rubble', 'cobweb', 'chains', 'rack', 'bench', 'sacks', 'shrine', 'column', 'heap', 'moss', 'skulls', 'brazier', 'puddle', 'drip', 'flood', 'lchest'];
 function dcScProp(kind, seed, o){
   o = o || {}; dcSetup(); if (!DC_SC_PROPS.includes(kind)) throw new Error('DC3D.scenery.prop: no prop ' + kind);
   const T = THREE, outer = new T.Group(), g = new T.Group(), M = isoPropMat, add = (geo, mat, x, y, z)=>{ const m = new T.Mesh(geo, mat); m.position.set(x||0, y||0, z||0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
@@ -680,7 +688,13 @@ function dcScRelease(root){
   if (SCONCE_MATS.tpl){ let gone = false; SCONCE_MATS.tpl.traverse(o=>{ if (o.material && Mt.has(o.material)) gone = true; }); if (gone) delete SCONCE_MATS.tpl; }
   if (O3_ROCKTEX && X.has(O3_ROCKTEX)) O3_ROCKTEX = null;
   for (const k of ['webTex', 'webTex2']) if (ISO[k] && X.has(ISO[k])) ISO[k] = null;
+  if (typeof O3_CANVASTEX!=='undefined' && O3_CANVASTEX && X.has(O3_CANVASTEX)) O3_CANVASTEX = null;
+  /* (the house's furnishings: their materials and the shapes cached with them go together) */
+  if (FURN_M && Object.values(FURN_M).some(v=>[].concat(v).some(m=>Mt.has(m)))){ FURN_M = null; furnModel.c = null; }
 }
+/* (RS-906) a furnishing of the house (furnModel: the game's turned, rounded and merged pieces, one mesh to a material), as a copy that
+   shares the game's cached shapes - free it with release() like the rest */
+function dcScFurn(k){ dcSetup(); if (!FURN[k] || FURN[k].door) throw new Error('DC3D.scenery.furn: no furnishing ' + k); const g = furnModel(k).clone(); g.name = 'DC3D:furn:' + k; return g; }
 /* the game's weapon bench (fpwInit) opens a WebGL context of its own to bake a reflection it only uses in its own view; the weapons'
    materials are made by then, so the context is given straight back */
 function dcDropBench(){ try{ if (typeof FPW==='undefined' || !FPW.r) return; try{ if (FPW.scene && FPW.scene.environment){ FPW.scene.environment.dispose(); FPW.scene.environment = null; } }catch(e){}
@@ -751,7 +765,9 @@ const DC3D = {
   bursts:dcBursts,
   scenery:{ THEMES:Object.keys(FP_THEME_SPECS), PROPS:DC_SC_PROPS.slice(), material:dcScMat, prop:dcScProp, sconce:dcScSconce, flame(s){ dcSetup(); const g = new THREE.Group(); dgkFlame(g, s || 1, 0, 0, 0); return g; },
     trees:dcScTrees, grass:dcScGrass, boulder:dcScBoulder, rockGeo(s){ dcSetup(); return dgkRockGeo(s|0); }, lumpy(d, a, s, sm){ dcSetup(); return fpdLumpy(d, a, s, sm); }, horizon(kind, seed){ dcSetup(); return fpdHorizonTex(kind, seed || 7); },
-    graves:dcScGraves, bones:dcScBones, arch(w, h){ dcSetup(); return fpdArch(w, h); }, tick(t){ dcScUniforms().uGT.value = t; }, release:dcScRelease },
+    graves:dcScGraves, bones:dcScBones, arch(w, h){ dcSetup(); return fpdArch(w, h); }, tick(t){ dcScUniforms().uGT.value = t; }, release:dcScRelease,
+    FURN:Object.keys(FURN).filter(k=>!FURN[k].door), furn:dcScFurn, column(L, s){ dcSetup(); return dgkColumnGeo(L, s|0); }, rbox(w, h, d, r){ dcSetup(); return v3RBoxGeo(w, h, d, r); },
+    crystal(){ dcSetup(); return o3CrystalGeo(); }, hallMats(){ dcSetup(); return fpdHallMats(); } },
   stats(){ return { templates:M3D.tpl.size, sculpts:M3D.sculpt ? M3D.sculpt.size : 0, kitsLoaded:Object.keys(MOBK_RIGS), kitState:Object.assign({}, MOBK_ST), partsLoaded:Object.keys(DC_PARTS_ST).filter(k=>DC_PARTS_ST[k]==='ok'), partsState:Object.assign({}, DC_PARTS_ST), handles:DC.handles.size, buildMs:Object.assign({}, DC.buildMs) }; },
   dispose:dcDispose,
 };

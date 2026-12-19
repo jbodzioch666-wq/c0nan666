@@ -33,6 +33,8 @@
      .hurt(who, strength)            the hit flash (rate-limited)
      .downed                         true while the hero lies dead in the scene
      .heroDeath() / .heroRevive() / .walkIn() / .cheer() / .setEnraged(b)
+     .floorRings([{k, a, w, col}])   while opaque: rings on the 3D floor round the hero's feet, under the figures (level up,
+                                     ascend). k radius in hero heights, a opacity, w line weight 0..1, col '#rrggbb'; [] clears them
      .anchor(who) -> {x, y, size, cx, cy, top, hw} | null   CSS px: feet, height, body centre, half its width
      .pending() -> [{who, cls|entry, x, y, size}]       figures not built yet (draw a stand-in)
      .busy() -> bool                 figures are being built
@@ -101,6 +103,17 @@ function create(o) {
   const SC = window.DCScenery3D ? window.DCScenery3D.create({ scene, quality: qName }) : null;
   let opaque = false, glow = null; // glow: the boss's smouldering floor (drawn in 3D while opaque)
   const scView = { camera: cam, D0: 0, e: 0, cx: 0 }; // (the camera fit the scenery reads each frame: one object, reused)
+  // the floor's rings (level up, ascend) while the place is opaque: one mesh of up to RING_N bands in vertex colours, always in the
+  // scene (drawn empty until wanted, so its shader is built with the first frame, not at the first level up)
+  const RING_N = 4, RING_SEG = 64, ringCol = new T3.Color();
+  const ringGeo = new T3.BufferGeometry();
+  { const nv = RING_N * (RING_SEG + 1) * 2, idx = [];
+    ringGeo.setAttribute('position', new T3.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(T3.DynamicDrawUsage));
+    ringGeo.setAttribute('color', new T3.BufferAttribute(new Float32Array(nv * 4), 4).setUsage(T3.DynamicDrawUsage));
+    for (let i = 0; i < RING_N; i++) for (let s = 0; s < RING_SEG; s++) { const v = (i * (RING_SEG + 1) + s) * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+    ringGeo.setIndex(idx); ringGeo.setDrawRange(0, 0); }
+  const rings = new T3.Mesh(ringGeo, new T3.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: T3.DoubleSide }));
+  rings.frustumCulled = false; rings.renderOrder = 1; rings.name = 'idle:floorRings'; scene.add(rings);
   let R = null, canvas = null, lost = false, disposed = false;
   let lay = { w: 0, h: 0, groundY: 0, plateBottom: 0 };
   let k = 0, kT = 0, Tm = 0, frameNo = 0, biome = null, enraged = false, shake = 0;
@@ -409,7 +422,7 @@ function create(o) {
       if (SC) {
         scView.D0 = c.D0; scView.e = c.e; scView.cx = c.cx; SC.frame(dt, scView, R);
         const op = SC.ready;
-        if (op !== opaque) { opaque = op; R.setClearColor(0x000000, op ? 1 : 0); R.clippingPlanes[0].constant = op ? 1000 : 0.004; }
+        if (op !== opaque) { opaque = op; R.setClearColor(0x000000, op ? 1 : 0); R.clippingPlanes[0].constant = op ? 1000 : 0.004; if (!op) ringGeo.setDrawRange(0, 0); }
         scene.background = op ? SC.background : null;
         if (ground) ground.visible = !op;
         const far = op ? Math.max(80, c.D0 + 70) : 80; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); P[9] = -(1 - 2 * c.yH / lay.h); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
@@ -427,6 +440,22 @@ function create(o) {
     },
     get opaque() { return opaque; },
     get scenery() { return SC; },
+    floorRings(list) {
+      const n = opaque && hero ? Math.min(RING_N, list ? list.length : 0) : 0;
+      const p = hero ? hero.h.object3D.position : null, H = hero && hero.h.height > 0 ? hero.h.height * (hero.h.object3D.scale.y || 1) : 0.86;
+      const P = ringGeo.attributes.position, C = ringGeo.attributes.color;
+      for (let i = 0; i < n; i++) {
+        const r = list[i], R0 = Math.max(0.02, H / 0.9 * r.k), W = Math.min(R0, Math.max(0.014, H * 0.04 * r.w)), Ri = R0 - W;
+        ringCol.set(r.col || '#ffffff');
+        for (let s = 0; s <= RING_SEG; s++) {
+          const a = s / RING_SEG * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), v = (i * (RING_SEG + 1) + s) * 2;
+          P.setXYZ(v, p.x + c * Ri, 0.012, p.z + sn * Ri); P.setXYZ(v + 1, p.x + c * R0, 0.012, p.z + sn * R0);
+          C.setXYZW(v, ringCol.r, ringCol.g, ringCol.b, r.a); C.setXYZW(v + 1, ringCol.r, ringCol.g, ringCol.b, r.a);
+        }
+      }
+      if (n) { P.needsUpdate = true; C.needsUpdate = true; }
+      ringGeo.setDrawRange(0, n * RING_SEG * 6);
+    },
     info() {
       const ri = R ? R.info : null;
       return { scenery: SC ? SC.info() : null,
@@ -446,6 +475,7 @@ function create(o) {
       if (ground) { ground.geometry.dispose(); ground.material.dispose(); ground = null; }
       if (sun.shadow && sun.shadow.map) sun.shadow.map.dispose(); scene.remove(sun);
       if (glow) { scene.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; }
+      scene.remove(rings); ringGeo.dispose(); rings.material.dispose();
       if (SC) SC.dispose();
       L.dispose(); dropRenderer();
     }

@@ -767,6 +767,8 @@ function drawScene3d(dt, info) {
   const pb = plate && !plate.hidden ? plate.offsetTop + plate.offsetHeight : 0;
   s3.layout({ w, h: hh, groundY: sc.groundY, horizon: info.horizon, plateBottom: pb });
   if (!calm && sc.hurt > 0.3) s3.shake(sc.hurt * 3);
+  // while the 3D place covers the backdrop its floor carries the rings itself, under the figures
+  if (s3.floorRings) s3.floorRings(s3.opaque && sc.rings.length ? sc.rings.filter(r => r.t > 0).map(r => ({ k: r.k * easeOut(r.t), a: (1 - r.t) * 0.9, w: 1 - r.t, col: r.col })) : []);
   const drawn = s3.frame(dt, true);
   if (!drawn) return;
   const ha = s3.anchor('hero'), ma = s3.anchor('mon');
@@ -774,11 +776,11 @@ function drawScene3d(dt, info) {
   const f = sc.fxCtx;
   f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, fxCv.width, fxCv.height);
   f.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
-  // the floor's marks go on the backdrop, under the figures - or, while the 3D place covers it, over them (the boss's glow is
-  // then the scene's own, on its floor)
+  // the floor's marks go on the backdrop, under the figures - or, while the 3D place covers it, on its floor (the boss's glow
+  // and the rings are then the scene's own); a stand-in painting goes over the place
   const under = s3.opaque ? f : ctx;
   if (!s3.opaque && sc.mob && sc.mob.boss && ma) bossGlow(ctx, ma.x, ma.y, Math.max(ma.size, sc.S * 0.8));
-  drawRings(under);
+  if (!s3.opaque || !s3.floorRings) drawRings(under);
   // figures still being built: their 2D painting stands in, on the floor where the figure will appear
   for (const p of s3.pending()) {
     const box = p.size * 1.12;

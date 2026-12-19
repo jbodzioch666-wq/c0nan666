@@ -60,6 +60,7 @@ ROOTS = '''
   shireTree shirePine shireLeaves shireBarkMat shireMerge shireUniforms shireRng shireGrassMat shireBladeGeo V3
   o3RockMake o3RockTex O3_ROCKTEX fpdLumpy fpdHorizonTex fpdArch
   fpdGraveyard fpdCatacombProps COLS ROWS T_WALL T_FLOOR
+  FURN furnModel furnMats FURN_M O3_CANVASTEX dgkColumnGeo v3RBoxGeo o3CrystalGeo fpdHallMats
 '''.split()
 # (the second block: DC3D.scenery's pieces - the game's stone, props, trees and graves for the idle game's backdrops)
 
