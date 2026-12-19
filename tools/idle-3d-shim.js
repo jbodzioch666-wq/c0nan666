@@ -317,6 +317,9 @@ async function dcProduce(h){
   try{
     if (!dcSetup()) return;
     const names = h.kits, pend = names.some(n=>!MOBK_RIGS[n] && MOBK_ST[n]!=='fail');
+    /* (its kits here and its template cached: the copy stands at once - through the template queue it would wait for every
+       figure asked for before it, and a foe killed in under a second was never seen in 3D) */
+    if (!pend){ const E0 = dcBuildNow(h); if (E0){ if (h._dead) dcFree(E0); else h._set(E0); return; } }
     if (pend){ for (const n of names) mobkLoad(n);
       if ((h.opts.standIn===undefined ? DC_CFG.standIn : h.opts.standIn)){ try{ const E = await dcBuild(h, false); if (E && !h._dead && !h.e) h._set(E); }catch(e){ if (!(e && e.dcNeed)) console.warn('DC3D: ' + h.name + ' stand-in: ' + (e && e.message || e)); } }
       await mobkReady(names); }

@@ -95,6 +95,10 @@ function create(o) {
   let lay = { w: 0, h: 0, groundY: 0, plateBottom: 0 };
   let k = 0, kT = 0, Tm = 0, frameNo = 0, biome = null, enraged = false, shake = 0;
   let hero = null, mon = null, heroDown = false; const party = new Map(), corpses = [], pool = [];
+  // companions asked for while the hero or the monster is still being built wait here (their paintings stand in):
+  // figures build one at a time, and eight companions queued ahead of the foe kept it a painting for seconds
+  const waiting = new Map(); // id -> {cls, at: Tm when asked, walk}
+  const HOLD = 2.5;          // the longest a companion waits (a foe killed before it is built must not hold them for ever)
   const cpu = { n: 0, sum: 0, max: 0 };
 
   // ---------------------------------------------------------- renderer
@@ -167,6 +171,19 @@ function create(o) {
   function visibleNow(f) { return f && f.h.height > 0 && f.h.state !== 'gone'; }
 
   function ensureHero() { if (!hero) hero = mkFig('hero', 'hero', heroClass); }
+  function building(f) { return !!f && !f.ready && !f.dead && !f.h.failed; }
+  function startParty() {
+    if (!waiting.size) return;
+    // hold them while the hero or the foe builds; at the very start, also a moment for the first foe to be asked for
+    const hold = building(hero) || building(mon) || (!mon && Tm < 1.2);
+    for (const [id, w] of waiting) {
+      if (hold && Tm - w.at < HOLD) continue;
+      waiting.delete(id);
+      const f = mkFig('party', id, w.cls); if (!f) continue;
+      const fm = FORM[id] || [-1, 0]; f.x = fm[0]; f.z = fm[1]; f.slide = w.walk ? 1 : 0;
+      party.set(id, f);
+    }
+  }
   ensureHero();
 
   // ---------------------------------------------------------- the camera fit
@@ -186,6 +203,7 @@ function create(o) {
     const hH = hero && hero.h.height > 0 ? hero.h.height : 0.86;
     if (!chk(0, HERO_Z, hH, 0.3)) return false;
     for (const f of party.values()) { const H = f.h.height > 0 ? f.h.height : 0.86; if (!chk(f.x, f.z, H, 0.28)) return false; }
+    for (const id of waiting.keys()) { const fm = FORM[id] || [-1, 0]; if (!chk(fm[0], fm[1], 0.86, 0.28)) return false; }
     const m = monDims(); const mx = monX(kk);
     if (!chk(mx, 0, m.H, m.r)) return false;
     if (mx - m.r < 0.42) return false; // keeps clear of the hero
@@ -214,14 +232,15 @@ function create(o) {
       const old = Q; Q = QUALITY[q]; qName = q;
       if (old.aa !== Q.aa || old.shadows !== Q.shadows || old.pr !== Q.pr) { dropRenderer(); if (!makeRenderer()) { if (o.onLost) o.onLost(); return; } }
       setShadows();
-      // figures cut at another detail are built again (their copies swap in when ready)
-      if (old.heroCoarse !== Q.heroCoarse) {
-        if (hero) { dropFig(hero); hero = null; } ensureHero(); if (heroDown) S.heroDeath();
-        for (const [id, f] of party) { dropFig(f); const n = mkFig('party', id, f.what); n.x = f.x; n.z = f.z; party.set(id, n); }
-      }
+      // figures cut at another detail are built again (their copies swap in when ready). They build one at a time in
+      // the order asked for: the monster, the hero, then the companions.
       if (old.monCoarse !== Q.monCoarse) {
         for (const f of pool) dropFig(f); pool.length = 0;
         if (mon) { const sp = mon.spec; dropFig(mon); mon = null; S.setMonster(sp, false); }
+      }
+      if (old.heroCoarse !== Q.heroCoarse) {
+        if (hero) { dropFig(hero); hero = null; } ensureHero(); if (heroDown) S.heroDeath();
+        for (const [id, f] of party) { dropFig(f); const n = mkFig('party', id, f.what); n.x = f.x; n.z = f.z; party.set(id, n); }
       }
     },
     layout(l) { lay.w = l.w; lay.h = l.h; lay.groundY = l.groundY; lay.plateBottom = l.plateBottom || 0; },
@@ -234,12 +253,9 @@ function create(o) {
     setParty(list) {
       const want = new Set(list.map(p => p.id));
       for (const [id, f] of party) if (!want.has(id)) { dropFig(f); party.delete(id); }
-      for (const p of list) {
-        if (party.has(p.id)) continue;
-        const f = mkFig('party', p.id, p.cls); if (!f) continue;
-        const fm = FORM[p.id] || [-1, 0]; f.x = fm[0]; f.z = fm[1]; f.slide = frameNo > 2 ? 1 : 0;
-        party.set(p.id, f);
-      }
+      for (const id of [...waiting.keys()]) if (!want.has(id)) waiting.delete(id);
+      for (const p of list) if (!party.has(p.id) && !waiting.has(p.id)) waiting.set(p.id, { cls: p.cls, at: Tm, walk: frameNo > 2 });
+      startParty();
     },
     setMonster(spec, fresh) {
       if (mon && spec && mon.spec && mon.spec.key === spec.key && !mon.dying) return;
@@ -310,12 +326,16 @@ function create(o) {
     pending() {
       const out = []; if (!k) return out;
       for (const f of figs()) if (!(f.h.height > 0) && !f.dying && !f.dead) { const a = anchorOf(f); out.push({ who: f.kind === 'party' ? f.id : f.kind, what: f.what, x: a.x, y: a.y, size: a.size }); }
+      const c = camFor(k);
+      for (const [id, w] of waiting) { if (w.walk) continue; // (a new hire walks in once built: no painting stands there first)
+        const fm = FORM[id] || [-1, 0], a = proj(c, fm[0], 0, fm[1]), b = proj(c, fm[0], 0.86, fm[1]); out.push({ who: id, what: w.cls, x: a[0], y: a[1], size: Math.max(4, a[1] - b[1]) }); }
       return out;
     },
-    busy() { for (const f of [hero, mon]) if (f && !f.ready && !f.dead && !f.h.failed) return true; return false; },
+    busy() { return building(hero) || building(mon); },
     frame(dt, visible) {
       if (disposed || lost || !R) return false;
       Tm += dt; frameNo++;
+      startParty();
       if (!(lay.w > 10 && lay.h > 10)) return false;
       // canvas size
       const pr = prNow(), rw = Math.round(lay.w * pr), rh = Math.round(lay.h * pr);
@@ -387,7 +407,7 @@ function create(o) {
       return {
         quality: qName, settings: Object.assign({}, Q), k: +k.toFixed(1), kTarget: +kT.toFixed(1), lost,
         figures: figs().map(f => ({ kind: f.kind, id: f.id, name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), coarse: f.coarse, tris: f.h.tris().triangles, dying: !!f.dying })),
-        pool: pool.length, corpses: corpses.length,
+        pool: pool.length, corpses: corpses.length, waiting: [...waiting.keys()],
         renderer: ri ? { calls: ri.render.calls, triangles: ri.render.triangles, geometries: ri.memory.geometries, textures: ri.memory.textures, programs: ri.programs ? ri.programs.length : 0 } : null,
         pixelRatio: R ? R.getPixelRatio() : 0, cpu: { frames: cpu.n, avgMs: cpu.n ? +(cpu.sum / cpu.n).toFixed(2) : 0, maxMs: +cpu.max.toFixed(1) }
       };
@@ -397,7 +417,7 @@ function create(o) {
     get canvas() { return canvas; },
     dispose() {
       if (disposed) return; disposed = true;
-      for (const f of figs()) dropFig(f); for (const f of pool) dropFig(f); pool.length = 0; corpses.length = 0; party.clear(); hero = mon = null;
+      for (const f of figs()) dropFig(f); for (const f of pool) dropFig(f); pool.length = 0; corpses.length = 0; party.clear(); waiting.clear(); hero = mon = null;
       if (ground) { ground.geometry.dispose(); ground.material.dispose(); ground = null; }
       if (sun.shadow && sun.shadow.map) sun.shadow.map.dispose(); scene.remove(sun);
       L.dispose(); dropRenderer();
