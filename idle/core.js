@@ -50,6 +50,39 @@
  *   item = {id, s:itemSlot, n:name, q:0..4, il, up, a:[[affixId, roll]],
  *           g:[gemId] (socketed, gemId = type + tier e.g. 'ruby2'), x:0|1 (punched)}
  *
+ *   -- v3: companion skills ("abilities" to the player), talents, formation --
+ *   Code says "skills" (SKILLS, state.cd ...); players read "ability". PARTY order
+ *   everywhere: 0 fighter, 1 rogue, 2 cleric, 3 ranger, 4 wizard, 5 barbarian,
+ *   6 paladin, 7 warlock. Skill ids: cry, backstab, hallow, volley, fireball,
+ *   rage, aegis, hex (see DEFS.skills).
+ *   cd[8]        seconds until each companion's skill is ready (0 = ready; a ready
+ *                skill waits for a live foe). 0..120
+ *   aura{cry,mark,hallow,warm,chill,rage,hex,dmark,ham,frostSlow,open,fan,ground,aegis}
+ *                seconds left on each party-side effect (0 = off), 0..60. They run on
+ *                across kills (Hex hangs over the battlefield: the next foe is hexed).
+ *                warm = Kindling, chill = Chill (Frost Nova), dmark = Death Mark,
+ *                ham = Hamstring, frostSlow = Frost Nova slow, open = Opening (Strike
+ *                crit window after a Backstab), fan = Fan the Flames window, ground =
+ *                Consecrate, aegis = the Aegis ward's duration
+ *   ext{cry,rage,hex}  seconds already added by Strikes to the current cast, 0..60
+ *   ward         Aegis / Warding / Mana Shield absorb left (hp), 0..maxHp
+ *   wardBlk      1 = the next breath/spell swing is blocked whole (Oathbound: every one, boss)
+ *   bash         1 = Shield Bash still available during this Aegis
+ *   carry        damage waiting for the next foe (Scatter, Chain Lightning, Poisoned Blade, Doom), >= 0
+ *   saveT{last,rise}  seconds until Last Stand / Resurrection can fire again, 0..300
+ *   tal{companionId:[t10,t25,t50,t75,t100]}  0 none, 1..3 chosen, 11..13 auto-chosen
+ *                (choice = value % 10; the first change of an auto pick is free).
+ *                A pick works only once its tier's level (10/25/50/75/100) is
+ *                reached this run; picks are kept through Ascend.
+ *   form{companionId:0|1}  0 front, 1 back; always four and four (hired or not).
+ *                Default front: fighter, rogue, barbarian, paladin.
+ *   auto.talents boolean (default true): an unpicked tier is given its
+ *                recommended choice (stored 11..13) the moment it is reached
+ *   mon.st       seconds the monster is stunned (skips swings), 0..5
+ *   pT[i]        may now be -1..10 (a stagger costs a front-liner its next blow)
+ *   Of these, only tal / form / auto.talents have an effect in stage A1 (guard,
+ *   and which talents and perks resolve); the timers sit at 0 until stage A2.
+ *
  * ---- ACTIONS  DCCore.actions.X(state, ...) -> boolean (false = refused) --
  *   strike()                      manual hit (2x hero damage, can crit; 0.2s
  *                                 cooldown, counted in game time via tick)
@@ -92,6 +125,18 @@
  *   chisel(itemId, affixIndex)    uses a Chisel: that affix becomes a new random
  *                                 one (not a duplicate) with a new roll
  *   punch(itemId)                 uses a Socket Punch: +1 socket (once per item)
+ *   pickTalent(id, tier, choice)  tier 0..4 (Lv 10/25/50/75/100), choice 1..(2 or 3).
+ *                                 Free when the tier is not reached this run (a
+ *                                 plan), unchosen, or auto-chosen; otherwise costs
+ *                                 view.talents(id).respecCost gold (refused if
+ *                                 short). Choosing the current pick again: an auto
+ *                                 pick becomes a manual one (free, true); a manual
+ *                                 one is refused (false). Emits {t:'talent'}.
+ *   setFormation(frontIds)        exactly 4 distinct party ids go to the front, the
+ *                                 rest to the back (free, instant)
+ *   swapRow(idA, idB)             two companions in different rows trade places
+ *   toggleAuto('talents', [v])    turning it on auto-picks every reached, unpicked tier
+ *   (all of these call dirty(): S.guard, S.sk and the perks follow at once)
  *
  * ---- VIEWS  DCCore.view.X(state) : pure getters --------------------------
  *   monster  -> {depth, biome, index, nm, name, lvl, undead, alive, spawnIn,
@@ -157,8 +202,45 @@
  *                runes, ascensions, startDepth, cleared}
  *   achievements -> [{id,name,desc,bonusText,done,progress}]
  *   stats    -> [{id,label,value,text}]
- *   settings -> {autoDescend, autoEquip, autoSalvage}
+ *   settings -> {autoDescend, autoEquip, autoSalvage, autoTalents}
  *   offline  -> {cap, efficiency}
+ *
+ *   -- v3 additions (skills / talents / formation) --
+ *   party rows += {skill: skillView, talents:[{tier,level,reached,pick,auto,name}],
+ *                 talentPending, row:'front'|'back', slot, guard, perkText}
+ *     skillView = {id, name, desc, fx, owner, cd, cdLeft, ready, active, activeLeft,
+ *                  dur, pow, B, n, mul, vsElite, vsBoss, passive, text, strike,
+ *                  hooks:[string], flags:{name:value}}
+ *       cd = resolved cooldown (after milestones, talents, perk); cdLeft = state.cd;
+ *       ready = hired, not passive, cdLeft 0; active/activeLeft = its aura running;
+ *       dur = effect seconds; pow = utility strength (cry/mark/hex: damage share,
+ *       hallow: heal share of max hp, aegis: absorb share of max hp, rage: attack
+ *       speed multiplier); B = burst in seconds of the owner's own DPS, landed in
+ *       n hits, times mul (and vsElite / vsBoss); passive = 0, or the always-on
+ *       strength share of a "no cast" form; text = the current numbers in words;
+ *       strike = the Strike interaction; hooks = elite/hazard/boss answers
+ *     talents[t].pick = choice 1..3 or 0, auto = auto-chosen, name = picked choice
+ *       or null; talentPending = a reached tier is still unchosen (auto off)
+ *     guard = this companion's share of guard now (hired front-liners only)
+ *     perkText = 'Front: Hold the Line - ...' (the perk of the row it stands in)
+ *   talents(state, id) -> {id, name, level, respecCost, gold, auto, tiers:[{tier, level,
+ *                 reached, pick, auto, free, cost, affordable, choices:[{n, key, name,
+ *                 desc, rec, changes, fx}]}]}   (null for an unknown id; cost = what
+ *                 changing this tier costs now, 0 when free; changes = "changes the
+ *                 ability"; fx = its own effect kind or null)
+ *   formation -> {front:[id x4], back:[id x4], guard, guardCap, rows:[{id, name, row:
+ *                 'front'|'back', slot, hired, guard, perkText, front:{name,desc},
+ *                 back:{name,desc}}]}   (guard = the nominal front-row share)
+ *   auras     -> [{id, src, name, left, dur, kind:'buff'|'debuff'}]  running effects
+ *                 (empty until stage A2 casts; the herobar tray and the mob plate)
+ *   hero     += {guard, guardCap, ward, wardMax, strikeBonus:{mult, crit, why:[string]},
+ *                effDps}   (guard = share of every monster swing the front row takes,
+ *                already inside damageReduction; strikeBonus is neutral {1,false,[]}
+ *                until stage A2; effDps = totalDps until stage B adds skill averages)
+ *   monster  += {suppressed:[eliteModId], marks:[auraId]}  (Hex suppression; debuff
+ *                auras on the foe: mark, hex, dmark, ham, frostSlow, ground, and hallow
+ *                as "no healing")
+ *   rates      unchanged shape (stage B adds skill averages and skillShare)
  *
  * ---- RULES THE UI SHOULD KNOW ---------------------------------------------
  *   - Kill `quota` (10) monsters at the deepest depth to unlock the next one.
@@ -185,6 +267,14 @@
  *   - Potions last 600 s of game time, strength x(1 + 1% per Foraging level).
  *   - Materials: the active trade makes 0.8/min + 0.025/min per level (x Void
  *     trade speed); bosses drop 3 of the region's material + 1 other.
+ *   - Formation: the hero stands front and centre; the eight companions are four
+ *     front, four back (slot = index among its row in PARTY order). Hired
+ *     front-liners guard: each takes a fixed share of every monster swing off the
+ *     hero (DEFS.formation.guard; total capped at 25%). Each companion has a front
+ *     and a back perk that changes its ability. Companions are never hit.
+ *   - Talents: five tiers per companion at Lv 10/25/50/75/100 (2/2/3/2/2 choices).
+ *     Auto-pick (default on) takes the recommended one when a tier is reached.
+ *     Changing a picked, reached, manual tier costs 5 levels' worth of gold.
  *   - Big numbers are clamped at 1e300; nothing in the state is ever NaN/Inf.
  *     (view.rates().bossKillTime / killTime may be Infinity = "cannot kill".)
  *
@@ -203,6 +293,24 @@
  *   shield (the part the shield took; dmg includes it)
  *   {t:'split', nm, n}   {t:'flee', nm}   {t:'shieldBreak'}
  *   {t:'potion', id, name, auto}   {t:'buffEnd', id, name}   {t:'craft', id, name, n}
+ *   -- v3 (skills / talents / formation) --
+ *   {t:'talentReady', id, tier, pending}   a tier's level was reached this run
+ *        (pending = still unchosen, i.e. auto-pick is off and nothing was planned)
+ *   {t:'talent', id, tier, pick, auto, cost}   a talent was chosen (pick = choice
+ *        1..3; auto = by auto-pick; cost = gold paid, 0 when free)
+ *   (emitted from stage A2:)
+ *   {t:'cast', src, skill, fx, target:'mon'|'hero'|'party'|'self', dur, dmg?, heal?, ward?, note?}
+ *        src = party id, skill = skill id, fx = effect kind (DEFS.skills[].fx or a
+ *        talent's fx); note = 'shatter' | 'suppress:<mod>' | 'block' | 'cowed' |
+ *        'free' (Challenge / Oathbound) | null
+ *   {t:'hit', dmg, crit, src, skill?, n?}   skill set on ability damage (bursts,
+ *        arrows, burns, carry); n = arrows / bolts folded into one event
+ *   {t:'heroHurt', dmg, kind, hits, guard?:{id, dmg}, absorbed?}   guard = the
+ *        front-liner shown taking part of the blow and how much it took off;
+ *        absorbed = hp the ward soaked (dmg is what got through)
+ *   {t:'stagger', ids:[partyId]}   a breath/spell caught the front row
+ *   {t:'block', src:'paladin', dmg}   Aegis ate a breath/spell whole
+ *   {t:'lastStand'}   {t:'rise'}   (Fighter T100 Last Stand; Cleric T100 Resurrection)
  *
  * ---- DEFS (static tables for the UI) -------------------------------------
  *   DEFS.training [{id,name,desc,max}]   DEFS.party [{id,name,cls,desc,support,
@@ -217,12 +325,102 @@
  *   [{id,group,name,cost}]   DEFS.sockets [by quality]   DEFS.eliteMods
  *   {id:{name,desc}}   DEFS.hazards {biomeKey:{id,name,res,base,max}}
  *   DEFS.resTypes [{id,name}]
+ *   DEFS.skills {skillId:{id, name, desc, fx, owner, target, aura, cd, dur, pow,
+ *     B, n, strike, hooks:[string]}}   (base numbers, before milestones / talents)
+ *   DEFS.skillOrder [skillId x8] (PARTY order)
+ *   DEFS.talents {companionId:[[choice, ...] x5]}   choice = {n (1..3), key, name,
+ *     desc, rec (recommended = the auto pick), changes ("changes the ability"),
+ *     fx (null or its own effect kind), mods:{...}}   (2/2/3/2/2 choices)
+ *   DEFS.talentLevels [10,25,50,75,100]
+ *   DEFS.formation {home:{id:0|1}, guard:{id:share}, guardCap, perks:{id:{front:{name,
+ *     desc}, back:{name,desc}}}}
+ *   DEFS.auras {auraId:{src, name, kind}}
  *   DEFS.balance (the BAL constants)
+ *
+ * ---- SKILLS: HOW THE PIECES FIT (for the builders of stages A2 / B / C) ---
+ *   Talent and perk mods (TALENTS[..].mods, ROWS[..].front/back.mods) use generic
+ *   keys, resolved once by resolveSkills():
+ *     cd (+s), cdMul, dur (+s), durMul, pow (+x), powMul, burst (+s of DPS),
+ *     burstMul, B (sets the burst seconds), n (sets the hit count), vsElite,
+ *     vsBoss (multipliers), passive (no cast; always on at that share)
+ *   Every other key is a named flag, copied into S.sk[i].flags with its value
+ *   (e.g. shieldWall:0.25, commander:2, sniper:1). Picks apply in tier order (a
+ *   later B / n wins), then the row perk. Only picked AND reached tiers count
+ *   (with auto.talents on, a reached but unpicked tier counts as its recommended
+ *   choice - in the live state auto-pick has already stored it; this makes the
+ *   what-if numbers of a level-up onto a tier match what the player will get).
+ *   Resolution:  cd  = max(1, (base + sum cd) * max(cdFloor, 1 - cdMs*ms) * prod cdMul)
+ *                dur = (base + min(durCap, durMs*ms) + sum dur) * prod durMul
+ *                pow = (min(powCap, base + powMs*ms) + sum pow) * prod powMul
+ *                B   = (B set or base) + sum burst;  mul = prod burstMul
+ *   (ms = milestoneCount(level): 1 at 10, 2 at 25, 3 at 50, +1 per 25 from 75)
+ *   With BAL.skills = 0 nothing resolves (no talents, perks or guard; S.skOn false).
+ *
+ *   computeStats() adds to S:
+ *     S.sk[8]   {id, owner, i, hired, on, lvl, ms, row (0 front, 1 back), cd, dur,
+ *                pow, B, n, mul, vsElite, vsBoss, passive, flags:{}, picks:[key]}
+ *               (computed for unhired companions too, for the views; on = hired
+ *               and BAL.skills > 0)
+ *     S.skOn    BAL.skills > 0
+ *     S.guard   share of every monster swing the hired front-liners take, capped at
+ *               S.guardCap (BAL.guardCap; +0.10 with Shieldbrothers, which also adds
+ *               +0.02 per hired front-liner). Folded in: S.taken = S.vanguard *
+ *               S.furnace * (1 - S.guard), so live play and estimate() both see it.
+ *     S.vanguard  the Fighter's Vanguard factor in S.taken (0.85 hired, else 1)
+ *     S.furnace   the Furnace Heat factor in S.taken (1 + x, else 1)
+ *     S.slow    the Scorching / Bitter Cold attack-speed factor inside S.aps and
+ *               S.pSpd (1 - x, else 1)
+ *     S.drill   the Drilled Ranks party-damage factor inside S.pd (1 - x, else 1)
+ *     S.cc0     crit chance before Curse (S.cc = S.cc0 * (1 - x) in the Temple)
+ *     S.gold0   gold multiplier before Curse (S.gold = S.gold0 * (1 - x/2))
+ *     S.regen0  regeneration before Bitter Cold's cut (S.regen = S.regen0 * cut)
+ *               (auras restore these at hit / kill time: S is cached per depth and
+ *               never holds aura effects)
+ *     S.effDps  closed-form DPS with skill averages; = S.totalDps until stage B.
+ *               merit() and whatIf().dDps (view.training/party) already read it.
+ *
+ *   Hooks (each one function, each owned by one stage; neutral in stage A1):
+ *    stage A2 (live play):
+ *     talentPassives(state, pa, sk)  -> {hex, pickpocket, lore, aura, mendCap,
+ *                       vanguard, pd[8]}  the support numbers computeStats() uses
+ *                       (Patron's Gift, Fence, Lore, Devotion x2, Iron Discipline /
+ *                       Hold the Line, Titan's Grip); returns PASSIVE_BASE now
+ *     skillsTick(state, S, h)   every live sub-step (hero alive, also in spawn gaps),
+ *                       before the fight: count down cd / aura / ext / saveT / mon.st
+ *     skillsStep(state, S, h)   after the party attacks (a live foe): cast ready skills
+ *     auraMul(state, src) -> 1  damage multiplier of a hero / strike / party blow
+ *     partySpd(state, S, i) -> 1  companion i's attack-speed multiplier (Berserk ...)
+ *     monHealMul(state) -> 1    multiplier on every monster heal (regen, Life Drain,
+ *                               Regenerating, Vampiric, Undying)
+ *     monSpdMul(state) -> 1     the monster's swing-timer speed (Mark, Hamstring,
+ *                               Frost Nova; 0 while mon.st > 0)
+ *     skillsOnSwing(state, S, sw)  sw = {raw, kind, hits, guard:null, absorbed:0}
+ *                               before a swing lands: ward / block / stagger /
+ *                               weakness / taunt; may lower sw.raw; guard/absorbed
+ *                               go into the heroHurt event when set
+ *     skillsRegen(state, S, poison) -> net regen share of max hp per second
+ *                               (holds today's formula; Hallowed Ground / Purify)
+ *     skillsOnSpawn(state)      end of spawn() (carry, Challenge, Oathbound)
+ *     skillsOnKill(state, S, r) r = {gold, xp, boss, elite, copy} before they are
+ *                               paid (Warlord, Cutpurse, Soul Harvest)
+ *     skillsOnDeath(state) -> false   the hero's hp hit 0; true = saved (Last
+ *                               Stand / Resurrection) and heroDie() does nothing
+ *     suppressedMods(state) -> []   elite modifiers the Hex holds; hasMod() and
+ *                               view.monster().suppressed read it
+ *     strikeBonus(state) -> {mult, crit, why}   view.hero().strikeBonus
+ *    stage B (analytic):
+ *     skillAverages(state, S, d, boss, elite) -> SKILL_AVG_NONE  read by estimate()
+ *                       (elite = modifier array or null): {M, rates[], hits[], heal,
+ *                       swingRate, swingDmg, regen, gold, xp}  (see the function)
+ *     skillEffDps(state, S) -> S.totalDps   end of computeStats()
+ *    shared: skillsReset(state, keepSaveT)  clears cd/aura/ext/ward/wardBlk/bash/
+ *                       carry/mon.st, and saveT unless keepSaveT (Ascend; the end
+ *                       of fastForward keeps saveT)
  * ========================================================================== */
 (function () {
 'use strict';
 
-var VERSION = 2;
+var VERSION = 3;
 
 // ============================ SECTION: BALANCE ============================
 var BAL = {
@@ -253,6 +451,13 @@ var BAL = {
   shield: 0.3, eliteRegen: 0.025, vampire: 0.05, armour: 0.006, armourMin: 0.2, enrage: 1.5,
   splitN: 2, splitHp: 0.35, splitReward: 0.25,
   hazardCycle: 0.5,                     // hazards: x(1 + 0.5 per 200-depth cycle)
+  // companion skills ("abilities"), talents and formation
+  skills: 1,                            // 0 = the whole system off (no guard, perks, talents or casts): tests, calibration
+  skillHp: 0.25, skillHpTau: 30,        // monster hp x(1 + skillHp * min(1, (d - 1) / skillHpTau)) - stage F; NOT used yet
+  cdMs: 0.04, cdFloor: 0.6,             // cooldown x max(cdFloor, 1 - cdMs per milestone)
+  guardCap: 0.25,                       // the front row's total guard (Shieldbrothers: +0.10)
+  momentum: 0.05,                       // seconds cut from every remaining cooldown per Strike (stage A2)
+  respec: 5,                            // changing a talent costs respec x the companion's next level
   maxRealDt: 30, step: 0.1, maxEvents: 256, big: 1e300
 };
 
@@ -480,6 +685,198 @@ var NO_COUNTER = {
   savage: 'It cannot be resisted: more health, armour and regeneration carry you through.',
   drilled: 'It cannot be resisted: the hero\'s own damage (Might, Strike) is untouched.'
 };
+
+// ---- companion skills ("abilities" to the player), talents and formation ----
+// one skill per companion, in PARTY order. cd / dur in seconds. pow = utility strength (grows powMs per milestone,
+// capped at powCap); durMs / durCap = extra seconds per milestone (capped). B = burst in seconds of the owner's own
+// DPS, landed in n hits. aura = the state.aura key that shows it running. Stage A1 only resolves these numbers;
+// casting comes in stage A2.
+var SKILLS = [
+  { id: 'cry', owner: 'fighter', name: 'Battle Cry', fx: 'warcry', target: 'party', aura: 'cry', cd: 20, dur: 6, pow: 0.15, powMs: 0.03, powCap: 0.45, B: 0, n: 0,
+    desc: 'For 6 s the hero and the party deal 15% more damage (+3% per milestone, up to +45%).',
+    strike: 'Strikes deal +50% during the cry, and each one extends it by 0.25 s (up to 3 s a cast).',
+    hooks: ['Drilled Ranks is suspended while it lasts.'] },
+  { id: 'backstab', owner: 'rogue', name: 'Backstab', fx: 'backstab', target: 'mon', aura: null, cd: 8, dur: 0, pow: 0, B: 3, n: 1,
+    desc: 'One blow worth 3 s of Sly\'s damage. It always lands as a critical hit.',
+    strike: 'Opening: a Strike within 1.5 s after a Backstab always crits.',
+    hooks: ['Ignores Armoured and Legendary.'] },
+  { id: 'hallow', owner: 'cleric', name: 'Hallowed Ground', fx: 'heal', target: 'hero', aura: 'hallow', cd: 15, dur: 6, pow: 0.12, powMs: 0.01, powCap: 0.25, B: 0, n: 0,
+    desc: 'Heals 12% of max health (+1% per milestone, up to 25%). For 6 s no monster heals, Miasma is suspended and Poison no longer halves regeneration.',
+    strike: 'Each Strike during it heals the hero 1% of max health.',
+    hooks: ['Stops Regeneration, Life Drain, Regenerating, Vampiric and Undying.', 'Counters Miasma.'] },
+  { id: 'volley', owner: 'ranger', name: 'Volley', fx: 'volley', target: 'mon', aura: 'mark', cd: 12, dur: 4, pow: 0.10, powMs: 0.02, powCap: 0.20, B: 2.4, n: 6,
+    desc: 'Six arrows, each worth 0.4 s of Fenn\'s damage; they never miss. Then Mark for 4 s: the foe takes 10% more damage from everything (+2% per milestone, up to 20%) and swings 20% slower.',
+    strike: 'Called Shot: Strikes deal +25% to a marked foe.',
+    hooks: ['Mark slows Savage and Enraged swings.', 'Arrows ignore Incorporeal and Nimble Escape.'] },
+  { id: 'fireball', owner: 'wizard', name: 'Fireball', fx: 'fireball', target: 'mon', aura: 'warm', cd: 14, dur: 5, pow: 0, B: 4, n: 1,
+    desc: 'A blast worth 4 s of Ilvane\'s damage (Arcane Focus still triples it against bosses). Then Kindling for 5 s: the hero and the party ignore Bitter Cold.',
+    strike: 'Fan the Flames: the first Strike within 1 s of impact adds 25% of the fireball again.',
+    hooks: ['Shatters a Shielded foe\'s shield before it burns.', 'Answers Bitter Cold.'] },
+  { id: 'rage', owner: 'barbarian', name: 'Berserk', fx: 'rage', target: 'self', aura: 'rage', cd: 30, dur: 6, durMs: 0.5, durCap: 3, pow: 2, B: 0, n: 0,
+    desc: 'For 6 s (+0.5 s per milestone, up to +3 s) Gruk attacks twice as fast and his Rage works at any health. An Enraged foe is cowed while it lasts.',
+    strike: 'Each Strike extends it by 0.2 s (up to 3 s a cast).',
+    hooks: ['Answers Enraged.', 'In the front row he taunts: the hero takes half damage during Berserk.'] },
+  { id: 'aegis', owner: 'paladin', name: 'Aegis', fx: 'shield', target: 'hero', aura: 'aegis', cd: 30, dur: 10, pow: 0.20, powMs: 0.02, powCap: 0.40, B: 0, n: 0,
+    desc: 'A ward for 10 s that soaks up to 20% of max health (+2% per milestone, up to 40%) and blocks the first breath or spell whole, however large.',
+    strike: 'Shield Bash: the first Strike while the ward holds deals +100% and pushes the foe\'s next swing back 0.5 s.',
+    hooks: ['Blocks a boss\'s breath or spell.', 'Soaks Furnace Heat and Crushing Deep.'] },
+  { id: 'hex', owner: 'warlock', name: 'Hex of Ruin', fx: 'curse', target: 'mon', aura: 'hex', cd: 20, dur: 8, pow: 0.12, powMs: 0.02, powCap: 0.30, B: 0, n: 0,
+    desc: 'For 8 s monsters take 12% more damage from everything and deal 12% less (+2% per milestone on both, up to 30%). It suppresses one elite modifier.',
+    strike: 'Each Strike extends it by 0.2 s (up to 2 s a cast).',
+    hooks: ['Suppresses the first elite modifier.', 'Suspends the Curse.'] }
+];
+var TIER_LV = [10, 25, 50, 75, 100];
+var TIER_N = [2, 2, 3, 2, 2];
+// talents: TALENTS[companionId][tier] = [choice, ...]; choice = [key, name, desc, mods, changes, fx]. The first
+// choice of every tier is the recommended one (the auto pick). mods: generic keys (see the header) or named flags.
+var TALENT_ROWS = {
+  fighter: [
+    [['rallying', 'Rallying Cry', 'The cry lasts 3 s longer.', { dur: 3 }],
+     ['shieldWall', 'Shield Wall', 'During the cry the hero takes 25% less damage.', { shieldWall: 0.25 }]],
+    [['commander', 'Commander', 'Each cry cuts every other ability\'s remaining cooldown by 2 s.', { commander: 2 }],
+     ['ironDiscipline', 'Iron Discipline', 'Vanguard: the hero takes 25% less damage instead of 15%.', { ironDiscipline: 0.25 }]],
+    [['warlord', 'Warlord', 'The cry\'s damage bonus also applies to gold.', { warlord: 1 }],
+     ['drillmaster', 'Drillmaster', 'No cast: the cry is always on at 60% strength.', { passive: 0.6 }, true],
+     ['challenge', 'Challenge', 'A boss or elite appearing sets off the cry for free (the cooldown is untouched).', { challenge: 1 }, true]],
+    [['shieldbrothers', 'Shieldbrothers', 'Every hired front-liner guards 2% more; the guard cap rises from 25% to 35%.', { shieldbrothers: 0.02 }],
+     ['secondWind', 'Second Wind', 'Each cry heals the hero 8% of max health.', { secondWind: 0.08 }]],
+    [['lastStand', 'Last Stand', 'Once every 60 s, a killing blow leaves the hero at 1 health and sets off the cry.', { lastStand: 60 }],
+     ['legion', 'Legion', 'Cooldown 35% shorter.', { cdMul: 0.65 }]]
+  ],
+  rogue: [
+    [['quickHands', 'Quick Hands', 'Cooldown 2 s shorter.', { cd: -2 }],
+     ['cutpurse', 'Cutpurse', 'Each Backstab pockets 20% of a kill\'s gold.', { cutpurse: 0.2 }]],
+    [['poisonBlade', 'Poisoned Blade', 'Adds poison worth 1.5 s of damage over 3 s; it ignores armour and carries on to the next foe.', { poison: 1.5 }],
+     ['hamstring', 'Hamstring', 'The foe swings 30% slower for 3 s.', { hamstring: 0.3 }]],
+    [['flurry', 'Flurry', 'Becomes three stabs of 1.4 s of damage each, 0.3 s apart.', { B: 4.2, n: 3, flurry: 0.3 }, true],
+     ['assassinate', 'Assassinate', 'Held until the foe is below 35% health, then deals 2.5 times as much.', { burstMul: 2.5, assassinate: 0.35 }, true],
+     ['shadowstep', 'Shadowstep', 'A Backstab that kills refunds 60% of its cooldown.', { shadowstep: 0.6 }]],
+    [['fence', 'Fence', 'Pickpocket: +1% gold per level instead of +0.5%.', { fence: 0.01 }],
+     ['vitalStrike', 'Vital Strike', 'Backstab deals 1.6 times as much to bosses and elites.', { vsBoss: 1.6, vsElite: 1.6 }]],
+    [['deathMark', 'Death Mark', 'After a Backstab the foe takes 15% more damage from everything for 3 s.', { deathMark: 0.15 }],
+     ['thousandCuts', 'Thousand Cuts', 'Sly\'s normal blows ignore Armoured, and he attacks 40% faster.', { thousandCuts: 0.4 }]]
+  ],
+  cleric: [
+    [['lingering', 'Lingering Light', 'Hallowed Ground lasts 3 s longer.', { dur: 3 }],
+     ['greaterHeal', 'Greater Heal', 'Heals 10% more of max health.', { pow: 0.10 }]],
+    [['purify', 'Purify', 'Also suspends the Curse and Bitter Cold\'s cut to regeneration.', { purify: 1 }],
+     ['smiteDead', 'Smite the Dead', 'Each cast smites undead foes for 6 s of Odwin\'s damage.', { smite: 6 }, false, 'smite']],
+    [['consecrate', 'Consecrate', 'The ground burns for 1 s of Odwin\'s damage every second (double against undead).', { consecrate: 1 }],
+     ['prayer', 'Prayer of Mending', 'Held until the hero is below 60% health, a monster heals, or Miasma is in the air.', { prayer: 0.6 }, true],
+     ['sanctuary', 'Sanctuary', 'No cast: monsters never heal, and the mending is 1% stronger.', { passive: 1, sanctuary: 0.01 }, true]],
+    [['devotion', 'Devotion', 'Mending can reach 5% of max health per second instead of 3%.', { devotion: 0.05 }],
+     ['warding', 'Warding', 'Each cast also wards the hero for 10% of max health.', { warding: 0.10 }]],
+    [['resurrection', 'Resurrection', 'Once every 5 minutes a fallen hero rises after 1 s where he fell (no depth lost, auto-descend stays on).', { resurrection: 300 }],
+     ['divineFavor', 'Divine Favor', 'Cooldown 40% shorter.', { cdMul: 0.6 }]]
+  ],
+  ranger: [
+    [['barbed', 'Barbed Arrows', 'Mark +5%.', { pow: 0.05 }],
+     ['moreArrows', 'More Arrows', 'Ten arrows (4 s of damage in all).', { B: 4, n: 10 }]],
+    [['patience', 'Hunter\'s Patience', 'Mark lasts 3 s longer.', { dur: 3 }],
+     ['scatter', 'Scatter', 'Arrows past the kill carry on into the next foe.', { scatter: 1 }]],
+    [['rain', 'Rain of Arrows', 'A 6 s barrage, two arrows a second at 0.4 s of damage each (4.8 s in all); Mark covers the barrage +2 s; cooldown 16 s.', { cd: 4, B: 4.8, n: 12, dur: 4, rain: 6 }, true],
+     ['sniper', 'Sniper', 'One arrow for 7 s of damage that ignores Armoured and goes past shields.', { B: 7, n: 1, sniper: 1 }, true],
+     ['trapper', 'Trapper', 'The foe skips its next swing.', { trapper: 1 }]],
+    [['lore', 'Lore', 'Hunter\'s Lore: +2% experience per level instead of +1%.', { lore: 0.02 }],
+     ['packHunter', 'Pack Hunter', 'Called Shot: +75% Strike damage to a marked foe instead of +25%.', { packHunter: 0.75 }]],
+    [['fusillade', 'Fusillade', 'Cooldown 40% shorter.', { cdMul: 0.6 }],
+     ['deadeye', 'Deadeye', 'Fenn\'s normal shots deal 50% more to a marked foe.', { deadeye: 0.5 }]]
+  ],
+  wizard: [
+    [['ignite', 'Ignite', 'Burns for 1.5 s more of damage over 3 s.', { ignite: 1.5 }],
+     ['quickcast', 'Quickcast', 'Cooldown 3 s shorter.', { cd: -3 }]],
+    [['arcanePower', 'Arcane Power', 'Fireball deals 1.5 times as much to elites.', { vsElite: 1.5 }],
+     ['manaShield', 'Mana Shield', 'Each cast wards the hero for 8% of max health.', { manaShield: 0.08 }]],
+    [['meteor', 'Meteor', 'Cooldown x1.8, damage x2.4, and it stuns for 1.5 s.', { cdMul: 1.8, burstMul: 2.4, stun: 1.5 }],
+     ['chain', 'Chain Lightning', 'Three bolts of 1.6 s of damage; bolts past a kill jump to the next foe. No Kindling.', { B: 4.8, n: 3, chain: 1, noKindling: 1 }, true, 'lightning'],
+     ['frostNova', 'Frost Nova', '3 s of damage; the foe swings 40% slower for 6 s. Kindling becomes Chill: ignore Scorching and Furnace Heat for 6 s.', { B: 3, frostSlow: 0.4, chill: 6 }, true, 'frost']],
+    [['archmage', 'Archmage', 'Arcane Focus: four times the damage to bosses instead of three.', { archmage: 4 }],
+     ['mastery', 'Elemental Mastery', 'Cooldown 30% shorter.', { cdMul: 0.7 }]],
+    [['twinSpell', 'Twin Spell', 'Each cast repeats 1 s later at 60%.', { twin: 0.6 }],
+     ['timeWarp', 'Time Warp', 'Each cast cuts every other ability\'s remaining cooldown by 2 s.', { timeWarp: 2 }]]
+  ],
+  barbarian: [
+    [['bloodlust', 'Bloodlust', 'Berserk lasts 2 s longer.', { dur: 2 }],
+     ['thickSkin', 'Thick Skin', 'In the front row, Gruk guards 15% more during Berserk (the guard cap rises as much).', { thickSkin: 0.15 }]],
+    [['executioner', 'Executioner', 'A foe (not a boss) below 8% health dies to Gruk\'s next blow.', { executioner: 0.08 }],
+     ['unstoppable', 'Unstoppable', 'During Berserk the hero cannot be stunned and ignores the Scorching and Bitter Cold slow.', { unstoppable: 1 }]],
+    [['bloodrage', 'Bloodrage', 'Three times as fast during Berserk instead of twice.', { pow: 1 }],
+     ['rampage', 'Rampage', 'No cooldown: Berserk for 3 s each time a foe drops below half health.', { rampage: 3 }, true],
+     ['earthshaker', 'Earthshaker', 'Berserk opens with a slam worth 4 s of damage that stuns for 1 s.', { B: 4, n: 1, stun: 1 }, true]],
+    [['juggernaut', 'Juggernaut', 'Rage: x2.5 damage instead of x2.', { juggernaut: 2.5 }],
+     ['warpath', 'Warpath', 'Berserk lasts 50% longer against bosses and elites.', { warpath: 1.5 }]],
+    [['endlessRage', 'Endless Rage', 'Cooldown 40% shorter.', { cdMul: 0.6 }],
+     ['titansGrip', 'Titan\'s Grip', 'Gruk deals 50% more damage at all times.', { titansGrip: 1.5 }]]
+  ],
+  paladin: [
+    [['sacredShield', 'Sacred Shield', 'The ward lasts 15 s and soaks 10% more of max health.', { dur: 5, pow: 0.10 }],
+     ['retribution', 'Retribution', 'When the ward breaks or fades it bursts for 4 s of Serah\'s damage.', { retribution: 4 }, false, 'smite']],
+    [['smite', 'Smite', 'Each cast also smites for 3 s of Serah\'s damage (double against undead).', { smite: 3 }, false, 'smite'],
+     ['layOnHands', 'Lay on Hands', 'Each cast heals 20% of max health.', { layOnHands: 0.2 }]],
+    [['oathbound', 'Oathbound', 'A boss appearing sets off Aegis for free; against bosses it blocks every breath and spell.', { oathbound: 1 }],
+     ['auraProt', 'Aura of Protection', 'No cast: the hero always takes 15% less damage.', { passive: 1, auraProt: 0.15 }, true],
+     ['divineShield', 'Divine Shield', 'The hero is immune for the first 2 s of each Aegis.', { divineShield: 2 }, true]],
+    [['devotion', 'Devotion', 'Aura: +3% hero max health per level instead of +2%.', { devotion: 0.03 }],
+     ['holyAvenger', 'Holy Avenger', 'Serah deals 50% more to undead and in the Temple Below.', { holyAvenger: 1.5 }]],
+    [['guardianAngel', 'Guardian Angel', 'The ward soaks twice as much.', { powMul: 2 }],
+     ['crusade', 'Crusade', 'Cooldown 40% shorter.', { cdMul: 0.6 }]]
+  ],
+  warlock: [
+    [['malediction', 'Malediction', '+5% on both sides of the Hex.', { pow: 0.05 }],
+     ['lingeringHex', 'Lingering Hex', 'The Hex lasts 4 s longer.', { dur: 4 }]],
+    [['unmake', 'Unmake', 'Suppresses two elite modifiers.', { unmake: 2 }],
+     ['soulHarvest', 'Soul Harvest', 'Kills under the Hex give 20% more experience.', { soulHarvest: 0.2 }]],
+    [['siphon', 'Siphon', 'Drains 3 s of Mordrin\'s damage over the Hex in three ticks, each healing 2% of max health.', { siphon: 3 }, false, 'drain'],
+     ['doom', 'Doom', 'The Hex ends in a blast of 6 s of damage on the current or the next foe.', { doom: 6 }, true],
+     ['pact', 'Pact', 'No cast: the Hex is always on at half strength, without suppressing modifiers.', { passive: 0.5, noSuppress: 1 }, true]],
+    [['patron', 'Patron\'s Gift', 'Hex passive: +15% all damage per milestone instead of +10%.', { patron: 0.15 }],
+     ['weakness', 'Weakness', 'Monsters deal 25% less under the Hex instead of 12%.', { weakness: 0.25 }]],
+    [['eternal', 'Eternal Torment', 'Cooldown 40% shorter.', { cdMul: 0.6 }],
+     ['soulfire', 'Soulfire', 'The Hex\'s damage bonus is doubled against bosses and elites.', { soulfire: 2 }]]
+  ]
+};
+var TALENTS = (function () {
+  var out = {};
+  for (var id in TALENT_ROWS) out[id] = TALENT_ROWS[id].map(function (tier) {
+    return tier.map(function (c, i) { return { n: i + 1, key: c[0], name: c[1], desc: c[2], mods: c[3], rec: i === 0, changes: !!c[4], fx: c[5] || null }; });
+  });
+  return out;
+})();
+// formation: home row (0 front, 1 back), guard share in the front row, and the perk each row gives (mods as talents)
+var ROWS = {
+  fighter:   { home: 0, guard: 0.10, front: { name: 'Hold the Line', desc: 'Vanguard: the hero takes 20% less damage instead of 15%.', mods: { holdTheLine: 0.20 } },
+                                     back: { name: 'Orders', desc: 'Battle Cry cooldown 20% shorter.', mods: { cdMul: 0.8 } } },
+  rogue:     { home: 0, guard: 0.03, front: { name: 'Flanking', desc: 'Backstab deals 25% more.', mods: { burstMul: 1.25 } },
+                                     back: { name: 'Shadows', desc: 'Backstab cooldown 1.5 s shorter.', mods: { cd: -1.5 } } },
+  cleric:    { home: 1, guard: 0.04, front: { name: 'Battle-priest', desc: 'Hallowed Ground lasts 2 s longer.', mods: { dur: 2 } },
+                                     back: { name: 'Sanctum', desc: 'Hallowed Ground heals 50% more.', mods: { powMul: 1.5 } } },
+  ranger:    { home: 1, guard: 0.02, front: { name: 'Point Blank', desc: 'Volley deals 40% more.', mods: { burstMul: 1.4 } },
+                                     back: { name: 'Overwatch', desc: 'Mark lasts 2 s longer.', mods: { dur: 2 } } },
+  wizard:    { home: 1, guard: 0.01, front: { name: 'Battlemage', desc: 'Fireball cooldown 20% shorter.', mods: { cdMul: 0.8 } },
+                                     back: { name: 'Focus', desc: 'Fireball deals 20% more.', mods: { burstMul: 1.2 } } },
+  barbarian: { home: 0, guard: 0.06, front: { name: 'Taunt', desc: 'During Berserk the hero takes half damage.', mods: { taunt: 0.5 } },
+                                     back: { name: 'Gathering Fury', desc: 'Berserk lasts 2 s longer.', mods: { dur: 2 } } },
+  paladin:   { home: 0, guard: 0.08, front: { name: 'Bulwark', desc: 'The Aegis ward soaks 50% more.', mods: { powMul: 1.5 } },
+                                     back: { name: 'Beacon', desc: 'Aegis heals 10% of max health when cast.', mods: { beacon: 0.10 } } },
+  warlock:   { home: 1, guard: 0.01, front: { name: 'Blood Pact', desc: '+5% on both sides of the Hex.', mods: { pow: 0.05 } },
+                                     back: { name: 'Distance', desc: 'The Hex lasts 3 s longer.', mods: { dur: 3 } } }
+};
+var SB_CAP = 0.10; // Shieldbrothers raises the guard cap by this much
+// party-side effect timers (state.aura): who causes them, what the player reads, buff (on us) or debuff (on the foe)
+var AURAS = {
+  cry: { src: 'fighter', name: 'Battle Cry', kind: 'buff' }, mark: { src: 'ranger', name: 'Marked', kind: 'debuff' },
+  hallow: { src: 'cleric', name: 'Hallowed Ground', kind: 'buff' }, warm: { src: 'wizard', name: 'Kindling', kind: 'buff' },
+  chill: { src: 'wizard', name: 'Chill', kind: 'buff' }, rage: { src: 'barbarian', name: 'Berserk', kind: 'buff' },
+  hex: { src: 'warlock', name: 'Hexed', kind: 'debuff' }, dmark: { src: 'rogue', name: 'Death Mark', kind: 'debuff' },
+  ham: { src: 'rogue', name: 'Hamstrung', kind: 'debuff' }, frostSlow: { src: 'wizard', name: 'Frozen', kind: 'debuff' },
+  open: { src: 'rogue', name: 'Opening', kind: 'buff' }, fan: { src: 'wizard', name: 'Fan the Flames', kind: 'buff' },
+  ground: { src: 'cleric', name: 'Consecrated', kind: 'debuff' }, aegis: { src: 'paladin', name: 'Aegis', kind: 'buff' }
+};
+var AURA_KEYS = Object.keys(AURAS);
+var MON_MARKS = ['mark', 'hex', 'dmark', 'ham', 'frostSlow', 'ground', 'hallow']; // shown on the mob plate
+var EXT_KEYS = ['cry', 'rage', 'hex'];
+var GENERIC_ADD = { cd: 1, dur: 1, pow: 1, burst: 1 };
+var GENERIC_MUL = { cdMul: 'cd', durMul: 'dur', powMul: 'pow', burstMul: 'burst', vsElite: 'vsElite', vsBoss: 'vsBoss' };
 
 var WEAPON_NAMES = ['Dagger', 'Club', 'Light Hammer', 'Mace', 'Quarterstaff', 'Sickle', 'Spear', 'Handaxe', 'Shortbow',
   'Shortsword', 'Scimitar', 'Warhammer', 'Longsword', 'Battleaxe', 'Morningstar', 'Rapier', 'War Pick', 'Flail',
@@ -783,6 +1180,153 @@ function withGemsFrom(it, old) {
   return c;
 }
 
+// ============================ SECTION: SKILLS (resolution; stage A1) =======
+var NO_TAL = [0, 0, 0, 0, 0];
+function talOf(state, id) { var t = state.tal && state.tal[id]; return Array.isArray(t) ? t : NO_TAL; }
+// row of a companion: 0 front, 1 back
+function rowOf(state, id) { var f = state.form; return f && f[id] === 1 ? 1 : 0; }
+function defaultForm() { var o = {}; for (var i = 0; i < PARTY.length; i++) o[PARTY[i].id] = ROWS[PARTY[i].id].home; return o; }
+// slot of a companion = its index among the members of its row, in PARTY order
+function slotOf(state, id) {
+  var r = rowOf(state, id), n = 0;
+  for (var i = 0; i < PARTY.length; i++) { if (PARTY[i].id === id) return n; if (rowOf(state, PARTY[i].id) === r) n++; }
+  return 0;
+}
+function partyIndex(id) { for (var i = 0; i < PARTY.length; i++) if (PARTY[i].id === id) return i; return -1; }
+// the talent choice active at tier t for a companion of level lv (picked AND reached), or null
+// (with auto-pick on, a reached but unpicked tier counts as its recommended choice: what a what-if level-up will get)
+function activeTalent(state, id, t, lv) {
+  var c = talOf(state, id)[t] % 10;
+  if (c === 0 && state.auto && state.auto.talents) c = 1;
+  return c > 0 && lv >= TIER_LV[t] && TALENTS[id][t][c - 1] ? TALENTS[id][t][c - 1] : null;
+}
+// every companion's skill after milestones, talents (picked and reached) and its row perk -> {sk:[8], guard, cap}
+// pa = party levels (the what-if override or state.party)
+function resolveSkills(state, pa) {
+  var on = BAL.skills > 0, sk = [], i, t, k, q;
+  for (i = 0; i < SKILLS.length; i++) {
+    var sd = SKILLS[i], id = sd.owner, lv = pa[id] || 0, ms = milestoneCount(lv), row = rowOf(state, id);
+    var add = { cd: 0, dur: 0, pow: 0, burst: 0 }, mul = { cd: 1, dur: 1, pow: 1, burst: 1, vsElite: 1, vsBoss: 1 };
+    var B = sd.B, n = sd.n, passive = 0, flags = {}, picks = [], mods = [];
+    if (on) {
+      for (t = 0; t < TIER_LV.length; t++) { var ch = activeTalent(state, id, t, lv); if (ch) { mods.push(ch.mods); picks.push(ch.key); } }
+      mods.push(ROWS[id][row ? 'back' : 'front'].mods);
+    }
+    for (q = 0; q < mods.length; q++) {
+      for (k in mods[q]) {
+        var v = mods[q][k];
+        if (GENERIC_ADD[k]) add[k] += v;
+        else if (GENERIC_MUL[k]) mul[GENERIC_MUL[k]] *= v;
+        else if (k === 'B') B = v;
+        else if (k === 'n') n = v;
+        else if (k === 'passive') passive = Math.max(passive, v);
+        else flags[k] = v;
+      }
+    }
+    var pow0 = sd.powCap ? Math.min(sd.powCap, sd.pow + (sd.powMs || 0) * ms) : sd.pow;
+    sk.push({
+      id: sd.id, owner: id, i: i, hired: lv > 0, on: on && lv > 0, lvl: lv, ms: ms, row: row,
+      cd: Math.max(1, (sd.cd + add.cd) * Math.max(BAL.cdFloor, 1 - BAL.cdMs * ms) * mul.cd),
+      dur: Math.max(0, (sd.dur + Math.min(sd.durCap || 0, (sd.durMs || 0) * ms) + add.dur) * mul.dur),
+      pow: (pow0 + add.pow) * mul.pow, B: Math.max(0, B + add.burst), n: n, mul: mul.burst,
+      vsElite: mul.vsElite, vsBoss: mul.vsBoss, passive: passive, flags: flags, picks: picks
+    });
+  }
+  // guard: hired front-liners take a fixed share of every monster swing off the hero (static: live and analytic agree)
+  var g = 0, nf = 0, capG = BAL.guardCap;
+  if (on) {
+    for (i = 0; i < PARTY.length; i++) { id = PARTY[i].id; if (pa[id] > 0 && rowOf(state, id) === 0) { g += ROWS[id].guard; nf++; } }
+    var sb = sk[0].flags.shieldbrothers;
+    if (sb) { g += sb * nf; capG += SB_CAP; }
+  }
+  return { sk: sk, guard: Math.min(capG, g), cap: capG };
+}
+// the guard one companion adds right now (0 unless hired and in the front row)
+function guardShare(state, S, id) {
+  if (!S.skOn || !(state.party[id] > 0) || rowOf(state, id) !== 0) return 0;
+  var sb = S.sk[0].flags.shieldbrothers;
+  return ROWS[id].guard + (sb || 0);
+}
+// auto-pick: every reached, unpicked tier of companion `id` gets its recommended choice (when auto.talents is on);
+// `from` = the level before (tiers reached above it announce themselves with talentReady)
+function talentCheck(state, id, from) {
+  var lv = state.party[id] || 0, tl = state.tal[id], any = false;
+  for (var t = 0; t < TIER_LV.length; t++) {
+    if (lv < TIER_LV[t]) break;
+    var fresh = from < TIER_LV[t];
+    if (tl[t] === 0 && state.auto.talents) {
+      tl[t] = 11; any = true;
+      if (fresh) emit(state, { t: 'talentReady', id: id, tier: t, pending: false });
+      emit(state, { t: 'talent', id: id, tier: t, pick: 1, auto: true, cost: 0 });
+    } else if (fresh) emit(state, { t: 'talentReady', id: id, tier: t, pending: tl[t] === 0 });
+  }
+  if (any) dirty(state);
+}
+function respecCost(state, def) { return cap(BAL.respec * partyCost(def, state.party[def.id])); }
+// what changing tier t of companion `def` costs now (0 = free: not reached this run, unchosen, or auto-chosen)
+function talentCost(state, def, t) {
+  var cur = talOf(state, def.id)[t];
+  return (state.party[def.id] || 0) < TIER_LV[t] || cur === 0 || cur > 10 ? 0 : respecCost(state, def);
+}
+// clears every skill timer (Ascend; the end of a fast-forward keeps saveT): talents, formation, auto.talents are kept
+function skillsReset(state, keepSaveT) {
+  var i;
+  state.cd = PARTY.map(function () { return 0; });
+  state.aura = {}; for (i = 0; i < AURA_KEYS.length; i++) state.aura[AURA_KEYS[i]] = 0;
+  state.ext = {}; for (i = 0; i < EXT_KEYS.length; i++) state.ext[EXT_KEYS[i]] = 0;
+  state.ward = 0; state.wardBlk = 0; state.bash = 0; state.carry = 0;
+  if (!keepSaveT || !state.saveT) state.saveT = { last: 0, rise: 0 };
+  if (state.mon) state.mon.st = 0;
+}
+
+// ============================ SECTION: SKILLS (live-play hooks; stage A2) ==
+// Each hook below is called from its place in the simulation and is neutral in stage A1. Stage A2 fills them in;
+// nothing else in the file should need to change for casting, auras, wards, stuns, Last Stand and Resurrection.
+// the support numbers computeStats() uses (static talent effects: Patron's Gift hex, Fence pickpocket, Lore,
+// Paladin Devotion aura, Cleric Devotion mendCap, Iron Discipline / Hold the Line vanguard, Titan's Grip pd[5])
+var ONES8 = [1, 1, 1, 1, 1, 1, 1, 1];
+var PASSIVE_BASE = { hex: 0.1, pickpocket: 0.005, lore: 0.01, aura: 0.02, mendCap: 0.03, vanguard: 0.85, pd: ONES8 };
+function talentPassives(state, pa, sk) { return PASSIVE_BASE; }
+// every live sub-step while the hero lives (also in spawn gaps and on kill steps), before the fight: tick cd, aura,
+// ext, saveT and mon.st down
+function skillsTick(state, S, h) { }
+// after the party attacks, with a live foe: cast every ready skill in PARTY order (cast / hit events)
+function skillsStep(state, S, h) { }
+// damage multiplier from party-side auras for one blow by src ('hero' | 'strike' | party id)
+function auraMul(state, src) { return 1; }
+// attack-speed multiplier of companion i (Berserk, Thousand Cuts)
+function partySpd(state, S, i) { return 1; }
+// multiplier on every monster heal (regen, Life Drain, Regenerating, Vampiric, Undying): 0 under Hallowed Ground
+function monHealMul(state) { return 1; }
+// the monster's swing-timer speed (Mark, Hamstring, Frost Nova slow it; 0 while stunned, mon.st > 0)
+function monSpdMul(state) { return 1; }
+// before a monster swing lands: sw = {raw, kind, hits, guard:null, absorbed:0}; may lower sw.raw (ward, block,
+// weakness, taunt) and set sw.guard = {id, dmg} / sw.absorbed; stagger the front row on breath / spell
+function skillsOnSwing(state, S, sw) { }
+// the hero's net regeneration (share of max hp per second): today's formula; Hallowed Ground / Purify change it
+function skillsRegen(state, S, poison) { return S.regen * (poison ? 0.5 : 1) - S.hz.drain; }
+// at the end of spawn(): carry damage, Challenge, Oathbound
+function skillsOnSpawn(state) { }
+// on a kill before the rewards are paid: r = {gold, xp, boss, elite, copy}; may change r.gold / r.xp
+function skillsOnKill(state, S, r) { }
+// the hero's hp reached 0: return true when a skill saves him (Last Stand, Resurrection); heroDie() then stops
+function skillsOnDeath(state) { return false; }
+// the elite modifiers the Hex suppresses right now (hasMod() ignores them)
+var NO_MODS = [];
+function suppressedMods(state) { return NO_MODS; }
+// what the next Strike gains from running skills (view.hero().strikeBonus)
+function strikeBonus(state) { return { mult: 1, crit: false, why: [] }; }
+
+// ============================ SECTION: SKILLS (analytic hooks; stage B) ====
+// estimate() reads these averages. Neutral values change nothing: M (multiplier on all damage), rates / hits (extra
+// damage sources: per second, per hit; armour applies), heal (x monster healing), swingRate / swingDmg (x the
+// monster's swings), regen (+ hero regen share of max hp / s), gold / xp (x rewards).
+// elite = modifier array or null (estimate() calls it once with null; per-combo calls are stage B's choice).
+var SKILL_AVG_NONE = { M: 1, rates: [], hits: [], heal: 1, swingRate: 1, swingDmg: 1, regen: 0, gold: 1, xp: 1 };
+function skillAverages(state, S, d, boss, elite) { return SKILL_AVG_NONE; }
+// closed-form DPS with the skill averages (no overkill): S.effDps. Stage A1: the plain total.
+function skillEffDps(state, S) { return S.totalDps; }
+
 // --- derived stats (the one place every multiplier is combined) ---
 // o = optional overrides {gear, training, party} for what-if comparisons
 function computeStats(state, o) {
@@ -826,15 +1370,19 @@ function computeStats(state, o) {
   S.depth = dep;
   S.hz = { id: hid, x: hx, monSpd: hid === 'savage' ? 1 + hx : 1, drain: hid === 'miasma' ? hx : 0, heal: hid === 'undying' ? hx : 0 };
   var slow = hid === 'scorching' || hid === 'cold' ? 1 - hx : 1; // attack speed, hero and party
+  // skills, talents and formation (resolved first: the static talent passives feed the support numbers below)
+  var RS = resolveSkills(state, pa), tp = talentPassives(state, pa, RS.sk);
+  S.sk = RS.sk; S.skOn = BAL.skills > 0; S.guard = RS.guard; S.guardCap = RS.cap;
+  S.slow = slow; S.drill = hid === 'drilled' ? 1 - hx : 1;
   S.allDmg = cap((1 + g.dmg) * (1 + tb.mining) * (1 + ab.dmg) * (1 + BAL.ash * ru.ash) * lvlMul *
-    (1 + 0.1 * milestoneCount(pa.warlock)) * setMul * (1 + gm.dmg) * (1 + bf.dmg));
+    (1 + tp.hex * milestoneCount(pa.warlock)) * setMul * (1 + gm.dmg) * (1 + bf.dmg));
   S.pSpd = slow;
-  var pMul = slow * (hid === 'drilled' ? 1 - hx : 1);
+  var pMul = slow * S.drill;
   S.pd = []; S.partyDps = 0;
   var rawParty = 0;
   for (i = 0; i < PARTY.length; i++) {
     var lv = pa[PARTY[i].id];
-    var d = lv > 0 ? cap(PARTY[i].baseDps * lv * milestoneMult(lv) * S.allDmg) : 0;
+    var d = lv > 0 ? cap(PARTY[i].baseDps * lv * milestoneMult(lv) * S.allDmg * tp.pd[i]) : 0;
     rawParty += d;
     S.pd.push(cap(d * pMul)); S.partyDps += d * pMul;
   }
@@ -842,31 +1390,36 @@ function computeStats(state, o) {
   // hero: own Might damage plus "leadership" - 5% of the party's DPS rides on every blow (before any hazard: the hero's own)
   S.heroDmg = cap((BAL.heroDmg + BAL.mightDmg * tr.might * milestoneMult(tr.might)) * S.allDmg + BAL.leadership * cap(rawParty));
   S.aps = (1 + 0.03 * tr.swiftness) * (1 + Math.min(1, g.speed)) * slow;
-  S.cc = Math.min(0.75, 0.05 + 0.01 * tr.precision + g.crit + ab.crit) * (hid === 'curse' ? 1 - hx : 1);
+  S.cc0 = Math.min(0.75, 0.05 + 0.01 * tr.precision + g.crit + ab.crit);
+  S.cc = S.cc0 * (hid === 'curse' ? 1 - hx : 1);
   S.cm = 2 + 0.04 * tr.precision + g.critDmg;
   S.heroDps = cap(S.heroDmg * S.aps * (1 + S.cc * (S.cm - 1)));
   S.totalDps = cap(S.heroDps + S.partyDps);
   S.maxHp = cap(Math.ceil((BAL.heroHp + BAL.vitHp * tr.vitality * milestoneMult(tr.vitality)) * lvlMul * (1 + g.hp) *
-    (1 + tb.fishing) * (1 + ab.hp) * (1 + 0.02 * pa.paladin) * (1 + BAL.ironHp * ru.iron) * setMul * (1 + gm.hp) * (1 + bf.hp)));
+    (1 + tb.fishing) * (1 + ab.hp) * (1 + tp.aura * pa.paladin) * (1 + BAL.ironHp * ru.iron) * setMul * (1 + gm.hp) * (1 + bf.hp)));
   var fishLvl = tradeLevel(state.trades.xp.fishing);
-  S.regen = (0.01 + g.regen + 0.0001 * (fishLvl - 1) + (pa.cleric > 0 ? Math.min(0.03, 0.005 + 0.0001 * pa.cleric) : 0) +
-    (bf.hp > 0 ? 0.005 : 0)) * (hid === 'cold' ? Math.max(0, 1 - 4 * hx) : 1); // fraction of max hp / s
+  S.regen0 = 0.01 + g.regen + 0.0001 * (fishLvl - 1) + (pa.cleric > 0 ? Math.min(tp.mendCap, 0.005 + 0.0001 * pa.cleric) : 0) +
+    (bf.hp > 0 ? 0.005 : 0);
+  S.regen = S.regen0 * (hid === 'cold' ? Math.max(0, 1 - 4 * hx) : 1); // fraction of max hp / s
   S.armor = g.armor * (hid === 'crushing' ? 1 - hx : 1);
-  S.taken = (pa.fighter > 0 ? 0.85 : 1) * (hid === 'furnace' ? 1 + hx : 1);
-  S.gold = cap((1 + 0.03 * tr.fortune) * (1 + g.gold) * (1 + tb.woodcutting) * (1 + ab.gold) * (1 + BAL.bone * ru.bone) * (1 + 0.005 * pa.rogue) *
-    (1 + gm.gold) * (1 + bf.gold) * (hid === 'curse' ? 1 - hx / 2 : 1));
-  S.xp = cap((1 + g.xp) * (1 + tb.foraging) * (1 + ab.xp) * (1 + 0.01 * pa.ranger) * (1 + gm.xp) * (1 + bf.xp));
+  S.vanguard = pa.fighter > 0 ? tp.vanguard : 1; S.furnace = hid === 'furnace' ? 1 + hx : 1;
+  S.taken = S.vanguard * S.furnace * (1 - S.guard); // guard: the front row takes its share of every swing
+  S.gold0 = cap((1 + 0.03 * tr.fortune) * (1 + g.gold) * (1 + tb.woodcutting) * (1 + ab.gold) * (1 + BAL.bone * ru.bone) * (1 + tp.pickpocket * pa.rogue) *
+    (1 + gm.gold) * (1 + bf.gold));
+  S.gold = cap(S.gold0 * (hid === 'curse' ? 1 - hx / 2 : 1));
+  S.xp = cap((1 + g.xp) * (1 + tb.foraging) * (1 + ab.xp) * (1 + tp.lore * pa.ranger) * (1 + gm.xp) * (1 + bf.xp));
   S.mf = g.drop + 0.5 * tb.foraging + ab.drop; // item find: more drops, better quality
   S.drop = Math.min(0.5, BAL.dropChance * (1 + S.mf));
   S.sets = sets;
   S.gems = gm;
+  S.effDps = skillEffDps(state, S); // stage A1: = S.totalDps (stage B adds the skill averages)
   return S;
 }
 // (the cache follows the depth too: the region's hazard is part of the numbers)
 function stats(state) { var c = ctxOf(state); if (!c.S || c.S.depth !== state.depth) c.S = computeStats(state); return c.S; }
 // what a build is "worth" - used to rank gear for auto-equip and upgrade flags
 function merit(S, d) {
-  return Math.log(S.totalDps) + 0.35 * Math.log(S.maxHp) + 0.5 * Math.log(S.gold) + 0.15 * Math.log(S.xp) -
+  return Math.log(S.effDps) + 0.35 * Math.log(S.maxHp) + 0.5 * Math.log(S.gold) + 0.15 * Math.log(S.xp) -
     0.3 * Math.log(1 - drAt(S.armor, d)) + 0.05 * Math.log(1 + S.mf);
 }
 
@@ -887,7 +1440,9 @@ function srcMul(src, e, boss, hpFrac) {
 function eliteDropChance(S) { return Math.min(1, BAL.eliteDrop + BAL.eliteDropMul * S.drop); }
 function estimate(state, d, S, boss) {
   var e = monDef(state, d), f = e.f, hz = S.hz, hp = monHp(e, d, boss), i;
-  var fr = (f.frightful ? 0.85 : 1) * (f.paralyze ? 0.9 : 1), dm = (1 - f.miss) * (f.legendary ? 0.889 : 1);
+  // ---- skill averages (stage B fills skillAverages(); stage A1 returns neutral values that change nothing) ----
+  var SA = skillAverages(state, S, d, boss, null);
+  var fr = (f.frightful ? 0.85 : 1) * (f.paralyze ? 0.9 : 1), dm = (1 - f.miss) * (f.legendary ? 0.889 : 1) * SA.M;
   var rates = [S.aps * fr], hits = [S.aps > 0 ? S.heroDps / S.aps : 0];
   for (i = 0; i < PARTY.length; i++) {
     if (!S.pd[i]) continue;
@@ -895,16 +1450,17 @@ function estimate(state, d, S, boss) {
     if (id === 'barbarian') m *= 1.5;
     rates.push(S.pSpd / PARTY[i].iv); hits.push(S.pd[i] * PARTY[i].iv / S.pSpd * m);
   }
+  for (i = 0; i < SA.rates.length; i++) { rates.push(SA.rates[i]); hits.push(SA.hits[i]); } // skill damage sources
   function dpsVs(A) { // damage per second after a flat per-hit armour A
     var s = 0;
     for (var q = 0; q < rates.length; q++) s += rates[q] * (A > 0 ? Math.max(BAL.armourMin * hits[q], hits[q] - A) : hits[q]);
     return s * dm;
   }
-  var dps = dpsVs(0), interval = BAL.monInterval / hz.monSpd, spawnT = 0.2 + BAL.spawnDelay;
+  var dps = dpsVs(0), interval = BAL.monInterval / hz.monSpd / SA.swingRate, spawnT = 0.2 + BAL.spawnDelay;
   var dr = drAt(S.armor, d), fs = f.spell ? 0.25 : 0, fb = f.breath ? 0.2 : 0;
-  var swing = monDmg(d, boss) * f.fierce * S.taken * ((1 - fs - fb) * (1 - dr) * f.multiMul + 2 * fs + 2.5 * fb);
-  var regen = (S.regen * (f.poison ? 0.5 : 1) - hz.drain) * S.maxHp; // the hero's net health per second (can be < 0)
-  var heal0 = (f.regen ? (boss ? 0.01 : 0.03) : 0) + (f.drain ? 0.02 / interval : 0) + hz.heal * (boss ? 1 / 3 : 1);
+  var swing = monDmg(d, boss) * f.fierce * S.taken * ((1 - fs - fb) * (1 - dr) * f.multiMul + 2 * fs + 2.5 * fb) * SA.swingDmg;
+  var regen = (S.regen * (f.poison ? 0.5 : 1) - hz.drain + SA.regen) * S.maxHp; // the hero's net health per second (can be < 0)
+  var heal0 = ((f.regen ? (boss ? 0.01 : 0.03) : 0) + (f.drain ? 0.02 / interval : 0) + hz.heal * (boss ? 1 / 3 : 1)) * SA.heal;
   function fight(mhp, mods) { // -> {ttk, rate (swings/s), sw (damage per swing)}
     var heal = heal0, A = 0, sh = 0, rate = 1 / interval, sw = swing;
     if (mods) {
@@ -951,7 +1507,7 @@ function estimate(state, d, S, boss) {
   var lossE = eCycle > 0 ? eTaken - regen * eCycle : -1;   // hp lost over one elite fight (with its copies)
   return {
     hp: hp, dps: dps, ttk: n.ttk, cycle: cycle,
-    gold: cap(Math.ceil(goldBase(d) * gm) * S.gold * rg), xp: cap(xpBase(e, d) * xm * S.xp * rx),
+    gold: cap(Math.ceil(goldBase(d) * gm) * S.gold * rg * SA.gold), xp: cap(xpBase(e, d) * xm * S.xp * rx * SA.xp),
     safe: n.ttk !== Infinity && (boss ? loss < S.maxHp * 0.9 : loss <= 0 && lossE < S.maxHp * 0.9),
     surviveKills: loss > 0 ? S.maxHp / loss : Infinity,
     winnable: n.ttk <= BAL.bossTime * 0.97,
@@ -963,7 +1519,9 @@ function estimate(state, d, S, boss) {
 function zeroMap(list) { var o = {}; for (var i = 0; i < list.length; i++) o[list[i].id] = 0; return o; }
 function freshStats() { var o = {}; for (var i = 0; i < STAT_DEFS.length; i++) o[STAT_DEFS[i][0]] = 0; o.bestDepth = 1; o.bestLevel = 1; return o; }
 // el = elite modifiers, sh/shm = shield, lc = 1 for a split copy, cp = split copies still to come, cph = their health
-function pendingMon() { return { hp: 0, max: 0, boss: false, tl: 0, atkT: 0, n: 0, spawn: BAL.spawnDelay, el: [], sh: 0, shm: 0, lc: 0, cp: 0, cph: 0 }; }
+// st = seconds stunned (skills; stage A2)
+function pendingMon() { return { hp: 0, max: 0, boss: false, tl: 0, atkT: 0, n: 0, spawn: BAL.spawnDelay, el: [], sh: 0, shm: 0, lc: 0, cp: 0, cph: 0, st: 0 }; }
+function freshTal() { var o = {}; for (var i = 0; i < PARTY.length; i++) o[PARTY[i].id] = [0, 0, 0, 0, 0]; return o; }
 function freshBuffs() { var o = {}; for (var i = 0; i < POTIONS.length; i++) o[POTIONS[i].id] = { t: 0, p: 0 }; return o; }
 function freshGems() { var o = {}; for (var i = 0; i < GEMS.length; i++) o[GEMS[i].id] = [0, 0, 0]; return o; }
 function freshMats() { return { ore: 0, fish: 0, logs: 0, herbs: 0 }; }
@@ -971,20 +1529,25 @@ function blank(seed) {
   seed = (fin(seed) ? Math.floor(seed) : 0x9E3779B9) >>> 0;
   var gear = {};
   for (var i = 0; i < SLOTS.length; i++) gear[SLOTS[i].id] = null;
-  return {
+  var s = {
     v: VERSION, seed: seed, rng: seed, nextId: 1,
     gold: 0, shards: 0, runes: 0, depth: 1, maxDepth: 1, kills: 0, sCd: 0,
     hero: { lvl: 1, xp: 0, hp: BAL.heroHp, atkT: 0, dead: 0, stun: 0 },
     mon: pendingMon(),
     training: zeroMap(TRAINING), party: zeroMap(PARTY), pT: PARTY.map(function () { return 0; }),
     gear: gear, inv: [],
-    auto: { descend: true, equip: true, salvage: 0 },
+    auto: { descend: true, equip: true, salvage: 0, talents: true },
     trades: { active: 'mining', xp: zeroMap(TRADES) },
     runeUp: zeroMap(RUNES), ach: {}, stats: freshStats(), run: { time: 0, stall: 0 },
     mats: freshMats(), potions: zeroMap(POTIONS), buffs: freshBuffs(), autoDrink: (function () { var o = {}; for (var i = 0; i < POTIONS.length; i++) o[POTIONS[i].id] = false; return o; })(),
     gems: freshGems(), reagents: zeroMap(REAGENTS),
+    // v3: skills, talents, formation (skillsReset() fills the timers below)
+    cd: null, aura: null, ext: null, ward: 0, wardBlk: 0, bash: 0, carry: 0, saveT: null,
+    tal: freshTal(), form: defaultForm(),
     events: []
   };
+  skillsReset(s);
+  return s;
 }
 function create(rosters, opts) {
   var s = blank(opts && opts.seed);
@@ -1029,7 +1592,8 @@ function load(rosters, json) {
   if (raw && !fin(raw.v)) { raw = null; err = 'unreadable save (no version)'; }
   if (!raw) { s = create(rosters); s.loadError = err; return s; }
   try {
-    // migrations: v1 -> v2 only added fields (the Workshop, elites, sockets): read below with defaults
+    // migrations: v1 -> v2 -> v3 only added fields (the Workshop, elites, sockets; skills, talents, formation): read
+    // below with defaults
     function obj(x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : {}; }
     s.seed = int(raw.seed, s.seed, 0, 4294967295); s.rng = int(raw.rng, s.seed, 0, 4294967295);
     s.gold = num(raw.gold, 0); s.shards = int(raw.shards, 0); s.runes = int(raw.runes, 0);
@@ -1041,7 +1605,7 @@ function load(rosters, json) {
     var t = obj(raw.training), p = obj(raw.party), ru = obj(raw.runeUp);
     for (i = 0; i < TRAINING.length; i++) { id = TRAINING[i].id; s.training[id] = int(t[id], 0, 0, TRAINING[i].max || 1e5); }
     for (i = 0; i < PARTY.length; i++) { id = PARTY[i].id; s.party[id] = int(p[id], 0, 0, 1e5); }
-    for (i = 0; i < PARTY.length; i++) s.pT[i] = Array.isArray(raw.pT) ? num(raw.pT[i], 0, 0, 10) : 0;
+    for (i = 0; i < PARTY.length; i++) s.pT[i] = Array.isArray(raw.pT) ? num(raw.pT[i], 0, -1, 10) : 0;
     for (i = 0; i < RUNES.length; i++) { id = RUNES[i].id; s.runeUp[id] = int(ru[id], 0, 0, RUNES[i].max || 1e5); }
     var gr = obj(raw.gear), used = {};
     for (i = 0; i < SLOTS.length; i++) {
@@ -1050,7 +1614,8 @@ function load(rosters, json) {
     }
     if (Array.isArray(raw.inv)) for (i = 0; i < raw.inv.length && s.inv.length < BAL.invCap; i++) { var iv = validItem(raw.inv[i], s, used); if (iv) s.inv.push(iv); }
     var au = obj(raw.auto);
-    s.auto = { descend: au.descend === undefined ? true : !!au.descend, equip: au.equip === undefined ? true : !!au.equip, salvage: int(au.salvage, 0, 0, 4) };
+    s.auto = { descend: au.descend === undefined ? true : !!au.descend, equip: au.equip === undefined ? true : !!au.equip, salvage: int(au.salvage, 0, 0, 4),
+      talents: au.talents === undefined ? true : !!au.talents };
     var td = obj(raw.trades), tx = obj(td.xp);
     s.trades.active = byId(TRADES, td.active) ? td.active : 'mining';
     for (i = 0; i < TRADES.length; i++) s.trades.xp[TRADES[i].id] = num(tx[TRADES[i].id], 0);
@@ -1071,13 +1636,32 @@ function load(rosters, json) {
     }
     for (i = 0; i < GEMS.length; i++) { var ga = Array.isArray(ge[GEMS[i].id]) ? ge[GEMS[i].id] : []; s.gems[GEMS[i].id] = [int(ga[0], 0, 0, 1e9), int(ga[1], 0, 0, 1e9), int(ga[2], 0, 0, 1e9)]; }
     for (i = 0; i < REAGENTS.length; i++) s.reagents[REAGENTS[i].id] = int(rg[REAGENTS[i].id], 0, 0, 1e9);
+    // v3: skills, talents, formation (a v2 save has none: timers at 0, no picks, the default formation)
+    for (i = 0; i < PARTY.length; i++) s.cd[i] = Array.isArray(raw.cd) ? num(raw.cd[i], 0, 0, 120) : 0;
+    var rau = obj(raw.aura), rex = obj(raw.ext), rst = obj(raw.saveT), rta = obj(raw.tal), rfo = obj(raw.form);
+    for (i = 0; i < AURA_KEYS.length; i++) s.aura[AURA_KEYS[i]] = num(rau[AURA_KEYS[i]], 0, 0, 60);
+    for (i = 0; i < EXT_KEYS.length; i++) s.ext[EXT_KEYS[i]] = num(rex[EXT_KEYS[i]], 0, 0, 60);
+    s.ward = num(raw.ward, 0); s.wardBlk = raw.wardBlk === 1 ? 1 : 0; s.bash = raw.bash === 1 ? 1 : 0; s.carry = num(raw.carry, 0);
+    s.saveT = { last: num(rst.last, 0, 0, 300), rise: num(rst.rise, 0, 0, 300) };
+    for (i = 0; i < PARTY.length; i++) {
+      id = PARTY[i].id;
+      var ta = Array.isArray(rta[id]) ? rta[id] : NO_TAL;
+      for (var ti = 0; ti < TIER_LV.length; ti++) {
+        var tv = ta[ti], tc = tv % 10; // 0 none, 1..n chosen, 11..10+n auto-chosen
+        s.tal[id][ti] = fin(tv) && tv === Math.floor(tv) && (tv === 0 || ((tv < 10 || tv > 10) && tv < 14 && tc >= 1 && tc <= TIER_N[ti])) ? tv : 0;
+      }
+    }
+    var nFront = 0, formOk = true;
+    for (i = 0; i < PARTY.length; i++) { var fv = rfo[PARTY[i].id]; if (fv !== 0 && fv !== 1) formOk = false; else if (fv === 0) nFront++; }
+    if (formOk && nFront === 4) for (i = 0; i < PARTY.length; i++) s.form[PARTY[i].id] = rfo[PARTY[i].id];
     var m = obj(raw.mon);
     if (fin(m.hp) && fin(m.max) && m.max > 0 && m.hp > 0 && m.hp <= m.max) {
       var el = [];
       if (Array.isArray(m.el) && !m.boss) for (i = 0; i < m.el.length && el.length < 2; i++) if (own(ELITE_MODS, m.el[i]) && el.indexOf(m.el[i]) < 0) el.push(m.el[i]);
       var shm = el.indexOf('shielded') >= 0 ? num(m.shm, 0) : 0;
       s.mon = { hp: m.hp, max: m.max, boss: !!m.boss, tl: num(m.tl, 0, 0, Math.max(BAL.bossTime, BAL.eliteFlee)), atkT: num(m.atkT, 0, 0, 10), n: int(m.n, 0, 0, 1e9), spawn: 0,
-        el: el, sh: num(m.sh, 0, 0, shm), shm: shm, lc: m.lc === 1 && !m.boss ? 1 : 0, cp: int(m.cp, 0, 0, BAL.splitN), cph: num(m.cph, 0) };
+        el: el, sh: num(m.sh, 0, 0, shm), shm: shm, lc: m.lc === 1 && !m.boss ? 1 : 0, cp: int(m.cp, 0, 0, BAL.splitN), cph: num(m.cph, 0),
+        st: num(m.st, 0, 0, 5) };
     } else {
       s.mon = pendingMon(); s.mon.spawn = num(m.spawn, BAL.spawnDelay, 0, BAL.spawnDelay);
       s.mon.cp = int(m.cp, 0, 0, BAL.splitN); s.mon.cph = num(m.cph, 0);
@@ -1086,6 +1670,10 @@ function load(rosters, json) {
   } catch (e2) { s = create(rosters); s.loadError = 'unreadable save (' + (e2 && e2.message) + ')'; return s; }
   attach(s, rosters);
   s.hero.hp = Math.min(s.hero.hp, stats(s).maxHp);
+  s.ward = Math.min(s.ward, stats(s).maxHp);
+  // auto-pick any tier a save reached without a pick (a v2 save, or levels bought before v3), silently
+  quiet++;
+  try { for (i = 0; i < PARTY.length; i++) talentCheck(s, PARTY[i].id, Infinity); } finally { quiet--; }
   s.loadError = raw.v > VERSION ? 'save is from a newer version' : null;
   return s;
 }
@@ -1262,11 +1850,14 @@ function spawn(state) {
   }
   emit(state, { t: 'spawn', nm: monName(state, e, d, m), boss: boss, depth: d, elite: m.el.length ? m.el.slice() : null, copy: !!m.lc });
   if (boss) emit(state, { t: 'bossStart', nm: bossName(e, d), depth: d, time: BAL.bossTime });
+  skillsOnSpawn(state); // (stage A2)
 }
 function onKill(state) {
   var d = state.depth, e = monDef(state, d), S = stats(state), m = state.mon, boss = m.boss, elite = m.el.length > 0, copy = !!m.lc;
   var rm = elite ? BAL.eliteGold : copy ? BAL.splitReward : 1, rx = elite ? BAL.eliteXp : copy ? BAL.splitReward : 1;
   var gold = cap(Math.ceil(goldBase(d) * (boss ? BAL.bossGold : 1)) * S.gold * rm), xp = cap(xpBase(e, d) * (boss ? BAL.bossXp : 1) * S.xp * rx);
+  var rw = { gold: gold, xp: xp, boss: boss, elite: elite, copy: copy };
+  skillsOnKill(state, S, rw); gold = rw.gold; xp = rw.xp; // (stage A2: Warlord, Cutpurse, Soul Harvest)
   var nm = monName(state, e, d, m);
   state.stats.kills++;
   if (!copy) state.kills++;
@@ -1312,10 +1903,11 @@ function heroAttack(state, S, strike) {
   var m = state.mon, e = monDef(state, state.depth), src = strike ? 'strike' : 'hero';
   if (e.f.miss > 0 && rnd(state) < e.f.miss) { emit(state, { t: 'miss', src: src }); return false; }
   var crit = rnd(state) < S.cc;
-  var dmg = S.heroDmg * (crit ? S.cm : 1) * (strike ? BAL.strikeMult : 1) * srcMul('hero', e, m.boss, m.hp / m.max);
+  var dmg = S.heroDmg * (crit ? S.cm : 1) * (strike ? BAL.strikeMult : 1) * srcMul('hero', e, m.boss, m.hp / m.max) * auraMul(state, src);
   return damage(state, cap(dmg), src, crit);
 }
 function heroDie(state) {
+  if (skillsOnDeath(state)) return; // (stage A2: Last Stand, Resurrection)
   state.stats.deaths++;
   state.hero.hp = 0; state.hero.dead = BAL.reviveTime; state.hero.stun = 0;
   state.auto.descend = false;
@@ -1323,7 +1915,8 @@ function heroDie(state) {
   changeDepth(state, Math.max(1, state.depth - 1));
 }
 // every live check of "does the current monster carry elite modifier k" goes through here (one place to suppress one)
-function hasMod(state, k) { var el = state.mon && state.mon.el; return !!el && el.length > 0 && el.indexOf(k) >= 0; }
+// (a modifier the Hex suppresses - suppressedMods(), stage A2 - counts as absent)
+function hasMod(state, k) { var el = state.mon && state.mon.el; return !!el && el.length > 0 && el.indexOf(k) >= 0 && suppressedMods(state).indexOf(k) < 0; }
 function enragedNow(state) { var m = state.mon; return hasMod(state, 'enraged') && m.hp < m.max * 0.5; }
 function monsterSwing(state, S) {
   var m = state.mon, d = state.depth, e = monDef(state, d), f = e.f, h = state.hero;
@@ -1333,18 +1926,24 @@ function monsterSwing(state, S) {
   if (f.breath && m.n % 5 === 0) { raw *= 2.5; kind = 'breath'; }       // replaces the normal blows
   else if (f.spell && m.n % 4 === 0) { raw *= 2; kind = 'spell'; }
   else raw *= f.multiMul * (1 - drAt(S.armor, d));
-  raw = cap(raw * S.taken);
+  raw = cap(raw * S.taken); // (S.taken includes the front row's guard)
+  var sw = { raw: raw, kind: kind, hits: kind === 'hit' ? f.multi : 1, guard: null, absorbed: 0 };
+  skillsOnSwing(state, S, sw); raw = sw.raw; // (stage A2: ward, block, stagger, weakness, taunt)
   h.hp -= raw;
-  emit(state, { t: 'heroHurt', dmg: raw, kind: kind, hits: kind === 'hit' ? f.multi : 1 });
-  if (f.drain) m.hp = Math.min(m.max, m.hp + 0.02 * m.max);
-  if (hasMod(state, 'vampiric')) m.hp = Math.min(m.max, m.hp + BAL.vampire * m.max);
+  var ev = { t: 'heroHurt', dmg: raw, kind: kind, hits: sw.hits };
+  if (sw.guard) ev.guard = sw.guard;
+  if (sw.absorbed > 0) ev.absorbed = sw.absorbed;
+  emit(state, ev);
+  var hm = monHealMul(state);
+  if (f.drain) m.hp = Math.min(m.max, m.hp + 0.02 * m.max * hm);
+  if (hasMod(state, 'vampiric')) m.hp = Math.min(m.max, m.hp + BAL.vampire * m.max * hm);
   if (f.paralyze && rnd(state) < 0.15) h.stun = 1;
   if (h.hp <= 0) heroDie(state);
 }
 // the hero's health over h seconds: regeneration (halved by a poisoner) less the region's Miasma; false = the hero fell
 function heroHeal(state, S, h, poison) {
   var hero = state.hero;
-  hero.hp = Math.min(S.maxHp, hero.hp + (S.regen * (poison ? 0.5 : 1) - S.hz.drain) * S.maxHp * h);
+  hero.hp = Math.min(S.maxHp, hero.hp + skillsRegen(state, S, poison) * S.maxHp * h);
   if (hero.hp <= 0) { heroDie(state); return false; }
   return true;
 }
@@ -1361,6 +1960,7 @@ function step(state, h) {
     if (hero.dead <= 0) { hero.dead = 0; hero.hp = S.maxHp; emit(state, { t: 'revive' }); }
     return;
   }
+  skillsTick(state, S, h); // (stage A2: cooldowns and auras run while the hero lives, also between monsters)
   var m = state.mon;
   if (m.spawn > 0) {
     if (!heroHeal(state, S, h, false)) return;
@@ -1377,7 +1977,7 @@ function step(state, h) {
     m.tl -= h;
     if (m.tl <= 0) { emit(state, { t: 'flee', nm: monName(state, e, state.depth, m) }); state.mon = pendingMon(); return; }
   }
-  var heal = (f.regen ? (m.boss ? 0.01 : 0.03) : 0) + S.hz.heal * (m.boss ? 1 / 3 : 1) + (hasMod(state, 'regenerating') ? BAL.eliteRegen : 0);
+  var heal = ((f.regen ? (m.boss ? 0.01 : 0.03) : 0) + S.hz.heal * (m.boss ? 1 / 3 : 1) + (hasMod(state, 'regenerating') ? BAL.eliteRegen : 0)) * monHealMul(state);
   if (heal > 0) m.hp = Math.min(m.max, m.hp + m.max * heal * h);
   // hero
   if (hero.stun > 0) hero.stun = Math.max(0, hero.stun - h);
@@ -1394,15 +1994,18 @@ function step(state, h) {
   // party
   for (i = 0; i < PARTY.length; i++) {
     if (!S.pd[i]) continue;
-    state.pT[i] += h * S.pSpd / PARTY[i].iv;
+    state.pT[i] += h * S.pSpd / PARTY[i].iv * partySpd(state, S, i);
     if (state.pT[i] < 1) continue;
     state.pT[i] -= 1; if (state.pT[i] > 1) state.pT[i] = 1;
     var id = PARTY[i].id;
     if (f.miss > 0 && rnd(state) < f.miss) { emit(state, { t: 'miss', src: id }); continue; }
-    if (damage(state, cap(S.pd[i] * PARTY[i].iv / S.pSpd * srcMul(id, e, m.boss, m.hp / m.max)), id, false)) return;
+    if (damage(state, cap(S.pd[i] * PARTY[i].iv / S.pSpd * srcMul(id, e, m.boss, m.hp / m.max) * auraMul(state, id)), id, false)) return;
   }
+  // skills (stage A2: cast what is ready)
+  skillsStep(state, S, h);
+  if (!alive(state)) return;
   // monster
-  m.atkT += h * S.hz.monSpd * (enragedNow(state) ? BAL.enrage : 1);
+  m.atkT += h * S.hz.monSpd * (enragedNow(state) ? BAL.enrage : 1) * monSpdMul(state);
   if (m.atkT >= BAL.monInterval) { m.atkT -= BAL.monInterval; monsterSwing(state, S); }
 }
 
@@ -1509,6 +2112,7 @@ function fastForward(state, secs, eff, sum) {
     }
     if (secs > passed) passBuffs(state, secs - passed, sum);
     state.mon = pendingMon();
+    skillsReset(state, true); // the fight is averaged: no cooldown, aura, ward or carry survives it
     state.hero.hp = stats(state).maxHp; state.hero.stun = 0; state.hero.atkT = 0;
     var before = {}, k;
     for (k in state.ach) before[k] = 1;
@@ -1607,7 +2211,10 @@ var actions = {
     var def = PARTY[ix];
     var b = bulk(function (l) { return partyCost(def, l); }, state.party[id], 0, count === undefined ? 1 : count, state.gold);
     if (!b.count || !b.affordable) return false;
+    var from = state.party[id];
     spend(state, b.cost); state.party[id] += b.count; dirty(state);
+    if (from === 0) state.cd[ix] = 0; // a fresh hire opens with its ability ready
+    talentCheck(state, id, from);
     return true;
   },
   hire: function (state, id) {
@@ -1683,8 +2290,9 @@ var actions = {
   descend: function (state) { return actions.setDepth(state, state.depth + 1); },
   ascendStairs: function (state) { return actions.setDepth(state, state.depth - 1); },
   toggleAuto: function (state, key, value) {
-    if (key !== 'descend' && key !== 'equip') return false;
+    if (key !== 'descend' && key !== 'equip' && key !== 'talents') return false;
     state.auto[key] = value === undefined ? !state.auto[key] : !!value;
+    if (key === 'talents' && state.auto.talents) for (var i = 0; i < PARTY.length; i++) talentCheck(state, PARTY[i].id, Infinity);
     return true;
   },
   setAutoSalvage: function (state, q) {
@@ -1718,6 +2326,7 @@ var actions = {
     var sd = startDepthFor(state);
     state.depth = sd; state.maxDepth = sd; state.kills = 0; state.gold = startGoldFor(sd);
     state.mon = pendingMon(); state.run = { time: 0, stall: 0 }; state.sCd = 0;
+    skillsReset(state); // talents (picks), formation and auto.talents are kept; they work again as levels return
     dirty(state);
     state.hero.hp = stats(state).maxHp;
     emit(state, { t: 'ascend', runes: p.runesNow, depth: from });
@@ -1793,6 +2402,42 @@ var actions = {
     state.reagents.punch--; it.x = 1;
     if (!Array.isArray(it.g)) it.g = [];
     return true;
+  },
+  // ---- talents and formation ----
+  pickTalent: function (state, id, tier, choice) {
+    var def = byId(PARTY, id);
+    tier = Number(tier); choice = Number(choice);
+    if (!def || !(tier >= 0 && tier < TIER_LV.length && tier === Math.floor(tier))) return false;
+    if (!(choice >= 1 && choice <= TIER_N[tier] && choice === Math.floor(choice))) return false;
+    var tl = state.tal[id], cur = tl[tier];
+    if (cur % 10 === choice) { // the same choice again: an auto pick becomes a manual one, a manual one is a no-op
+      if (cur < 10) return false;
+      tl[tier] = choice;
+      emit(state, { t: 'talent', id: id, tier: tier, pick: choice, auto: false, cost: 0 });
+      return true;
+    }
+    var cost = talentCost(state, def, tier);
+    if (cost > state.gold) return false;
+    spend(state, cost);
+    tl[tier] = choice;
+    dirty(state);
+    emit(state, { t: 'talent', id: id, tier: tier, pick: choice, auto: false, cost: cost });
+    return true;
+  },
+  setFormation: function (state, frontIds) {
+    if (!Array.isArray(frontIds) || frontIds.length !== 4) return false;
+    var seen = {}, i;
+    for (i = 0; i < 4; i++) { var fid = frontIds[i]; if (typeof fid !== 'string' || !byId(PARTY, fid) || seen[fid]) return false; seen[fid] = 1; }
+    for (i = 0; i < PARTY.length; i++) state.form[PARTY[i].id] = seen[PARTY[i].id] ? 0 : 1;
+    dirty(state);
+    return true;
+  },
+  swapRow: function (state, idA, idB) {
+    if (!byId(PARTY, idA) || !byId(PARTY, idB) || rowOf(state, idA) === rowOf(state, idB)) return false;
+    var ra = rowOf(state, idA);
+    state.form[idA] = rowOf(state, idB); state.form[idB] = ra;
+    dirty(state);
+    return true;
   }
 };
 
@@ -1800,7 +2445,7 @@ var actions = {
 function rel(a, b) { return b > 0 ? a / b - 1 : 0; }
 function whatIf(state, S, o) {
   var N = computeStats(state, o);
-  return { dDps: rel(N.totalDps, S.totalDps), dHp: rel(N.maxHp, S.maxHp), dGold: rel(N.gold, S.gold), S: N };
+  return { dDps: rel(N.effDps, S.effDps), dHp: rel(N.maxHp, S.maxHp), dGold: rel(N.gold, S.gold), S: N };
 }
 function plusOne(map, id) { var o = {}; for (var k in map) o[k] = map[k]; o[id]++; return o; }
 function itemView(state, it, equipped) {
@@ -1890,6 +2535,42 @@ function recipeHave(state, r) {
   return state.reagents[r.id];
 }
 function bonusText(b) { var p = []; for (var k in b) p.push('+' + pct(b[k]) + ' ' + ACH_LABEL[k]); return p.join(', '); }
+// ---- skills / talents / formation views ----
+function secs(x) { return (Math.round(x * 10) / 10) + ' s'; }
+// the current numbers of a resolved skill, in words
+function skillText(sk) {
+  var f = sk.flags, every = sk.passive > 0 ? 'Always on: ' : 'Every ' + secs(sk.cd) + ': ';
+  var burst = function (what) { return (sk.n > 1 ? sk.n + ' ' + what + ' worth ' : 'a blow worth ') + secs(sk.B * sk.mul) + ' of damage'; };
+  switch (sk.id) {
+    case 'cry': return every + '+' + pct(sk.pow * (sk.passive || 1)) + ' damage' + (sk.passive ? '' : ' for ' + secs(sk.dur)) + '.';
+    case 'backstab': return every + burst('stabs') + ', always a critical hit.';
+    case 'hallow': return every + (f.sanctuary ? 'monsters never heal.' : 'heals ' + pct(sk.pow) + ' of max health; no monster heals for ' + secs(sk.dur) + '.');
+    case 'volley': return every + burst('arrows') + ', then Mark +' + pct(sk.pow) + ' for ' + secs(sk.dur) + '.';
+    case 'fireball': return every + burst('bolts') + (f.noKindling ? '.' : ', then ' + (f.chill ? 'Chill' : 'Kindling') + ' for ' + secs(f.chill || sk.dur) + '.');
+    case 'rage': return (f.rampage ? 'Each time a foe drops below half health: ' : every) + 'x' + format(sk.pow) + ' attack speed for ' + secs(f.rampage || sk.dur) + '.';
+    case 'aegis': return every + (f.auraProt ? 'the hero takes ' + pct(f.auraProt) + ' less damage.' : 'a ward of ' + pct(sk.pow) + ' of max health for ' + secs(sk.dur) + '.');
+    case 'hex': return every + '+' + pct(sk.pow * (sk.passive || 1)) + ' damage taken, -' + pct(sk.pow * (sk.passive || 1)) + ' damage dealt' + (sk.passive ? '' : ' for ' + secs(sk.dur)) + '.';
+  }
+  return '';
+}
+function skillView(state, S, i) {
+  var sk = S.sk[i], sd = SKILLS[i], left = state.cd[i] || 0, al = sd.aura ? state.aura[sd.aura] || 0 : 0, fx = sd.fx;
+  if (sd.id === 'fireball' && sk.flags.chill) al = state.aura.chill || 0;
+  for (var t = 0; t < TIER_LV.length; t++) { var ch = activeTalent(state, sd.owner, t, sk.lvl); if (ch && ch.fx) fx = ch.fx; }
+  var fl = {}; for (var k in sk.flags) fl[k] = sk.flags[k];
+  return { id: sd.id, name: sd.name, desc: sd.desc, fx: fx, owner: sd.owner, cd: sk.cd, cdLeft: left,
+    ready: sk.on && !(sk.passive > 0) && left <= 0, active: sk.on && (sk.passive > 0 || al > 0), activeLeft: al,
+    dur: sk.dur, pow: sk.pow, B: sk.B, n: sk.n, mul: sk.mul, vsElite: sk.vsElite, vsBoss: sk.vsBoss, passive: sk.passive,
+    text: skillText(sk), strike: sd.strike, hooks: sd.hooks.slice(), flags: fl };
+}
+function talentTiers(state, id) {
+  var lv = state.party[id] || 0, tl = talOf(state, id);
+  return TIER_LV.map(function (L, t) {
+    var c = tl[t] % 10;
+    return { tier: t, level: L, reached: lv >= L, pick: c, auto: tl[t] > 10, name: c > 0 ? TALENTS[id][t][c - 1].name : null };
+  });
+}
+function perkText(id, row) { var p = ROWS[id][row ? 'back' : 'front']; return (row ? 'Back: ' : 'Front: ') + p.name + ' - ' + p.desc; }
 
 var view = {
   monster: function (state) {
@@ -1903,7 +2584,9 @@ var view = {
       isElite: el.length > 0, isCopy: live && !!m.lc, elite: el.map(function (k) { return { id: k, name: ELITE_MODS[k].name, desc: ELITE_MODS[k].desc }; }),
       shield: live ? m.sh : 0, shieldMax: live ? m.shm : 0, enraged: live && enragedNow(state),
       fleeIn: live && (el.length || m.lc) ? Math.max(0, m.tl) : 0, fleeTime: BAL.eliteFlee,
-      abilities: e.abilities.filter(function (a) { return own(ABILITIES, a); }).map(function (a) { return { id: a, name: ABILITIES[a].name, desc: ABILITIES[a].desc }; })
+      abilities: e.abilities.filter(function (a) { return own(ABILITIES, a); }).map(function (a) { return { id: a, name: ABILITIES[a].name, desc: ABILITIES[a].desc }; }),
+      suppressed: live ? suppressedMods(state).filter(function (k) { return el.indexOf(k) >= 0; }) : [],
+      marks: MON_MARKS.filter(function (k) { return state.aura[k] > 0; })
     };
   },
   hero: function (state) {
@@ -1915,7 +2598,10 @@ var view = {
       armor: S.armor, damageReduction: 1 - (1 - drAt(S.armor, state.depth)) * S.taken, goldMult: S.gold, xpMult: S.xp, dropChance: S.drop,
       allDamageMult: S.allDmg, heroDps: S.heroDps, partyDps: S.partyDps, totalDps: S.totalDps,
       strikeDamage: S.heroDmg * BAL.strikeMult, strikeReady: state.sCd <= 0 && h.dead <= 0 && alive(state), breakdown: bd,
-      resist: { poison: S.res.poison, cold: S.res.cold, heat: S.res.heat, shadow: S.res.shadow }
+      resist: { poison: S.res.poison, cold: S.res.cold, heat: S.res.heat, shadow: S.res.shadow },
+      guard: S.guard, guardCap: S.guardCap, ward: Math.max(0, state.ward || 0),
+      wardMax: S.sk[6].on && !(S.sk[6].passive > 0) ? Math.max(state.ward || 0, S.sk[6].pow * S.maxHp) : Math.max(0, state.ward || 0),
+      strikeBonus: strikeBonus(state), effDps: S.effDps
     };
   },
   progress: function (state) {
@@ -1948,12 +2634,49 @@ var view = {
     var S = stats(state);
     return PARTY.map(function (def, i) {
       var l = state.party[def.id], cost = partyCost(def, l), unlocked = i === 0 || state.party[PARTY[i - 1].id] > 0;
-      var w = whatIf(state, S, { party: plusOne(state.party, def.id) });
+      var w = whatIf(state, S, { party: plusOne(state.party, def.id) }), tt = talentTiers(state, def.id), row = rowOf(state, def.id);
       return { id: def.id, name: def.name, cls: def.cls, desc: def.desc, support: def.support, level: l, hired: l > 0, unlocked: unlocked,
         cost: cost, affordable: unlocked && state.gold >= cost, dps: S.pd[i], nextDps: w.S.pd[i], share: S.totalDps > 0 ? S.pd[i] / S.totalDps : 0,
         milestoneMult: milestoneMult(l), nextMilestone: nextMilestone(l), supportText: PARTY_SUPPORT[def.id](l),
-        dDps: w.dDps, dHp: w.dHp, dGold: w.dGold };
+        dDps: w.dDps, dHp: w.dHp, dGold: w.dGold,
+        skill: skillView(state, S, i), talents: tt, talentPending: tt.some(function (x) { return x.reached && x.pick === 0; }),
+        row: row ? 'back' : 'front', slot: slotOf(state, def.id), guard: guardShare(state, S, def.id), perkText: perkText(def.id, row) };
     });
+  },
+  talents: function (state, id) {
+    var def = byId(PARTY, id);
+    if (!def) return null;
+    var tt = talentTiers(state, id), rc = respecCost(state, def);
+    return { id: id, name: def.name, level: state.party[id], respecCost: rc, gold: state.gold, auto: state.auto.talents,
+      tiers: tt.map(function (x) {
+        var c = talentCost(state, def, x.tier);
+        x.free = c === 0; x.cost = c; x.affordable = c <= state.gold;
+        x.choices = TALENTS[id][x.tier].map(function (ch) { return { n: ch.n, key: ch.key, name: ch.name, desc: ch.desc, rec: ch.rec, changes: ch.changes, fx: ch.fx }; });
+        return x;
+      }) };
+  },
+  formation: function (state) {
+    var S = stats(state), front = [], back = [];
+    for (var i = 0; i < PARTY.length; i++) (rowOf(state, PARTY[i].id) ? back : front).push(PARTY[i].id);
+    return { front: front, back: back, guard: S.guard, guardCap: S.guardCap,
+      rows: PARTY.map(function (def) {
+        var r = rowOf(state, def.id), P = ROWS[def.id];
+        return { id: def.id, name: def.name, row: r ? 'back' : 'front', slot: slotOf(state, def.id), hired: state.party[def.id] > 0, guard: P.guard,
+          perkText: perkText(def.id, r), front: { name: P.front.name, desc: P.front.desc }, back: { name: P.back.name, desc: P.back.desc } };
+      }) };
+  },
+  auras: function (state) {
+    var S = stats(state), out = [];
+    for (var i = 0; i < AURA_KEYS.length; i++) {
+      var k = AURA_KEYS[i], left = state.aura[k] || 0;
+      if (!(left > 0)) continue;
+      var a = AURAS[k], ix = partyIndex(a.src), sk = S.sk[ix];
+      // the effect's full length: the owner's resolved duration (the few fixed-length ones by their flag / table)
+      var dur = k === 'dmark' || k === 'ham' ? 3 : k === 'open' ? 1.5 : k === 'fan' ? 1 : k === 'chill' ? (sk.flags.chill || 6) :
+        k === 'frostSlow' ? 6 : sk.dur;
+      out.push({ id: k, src: a.src, name: a.name, left: left, dur: Math.max(dur, left), kind: a.kind });
+    }
+    return out;
   },
   bulk: function (state, kind, id, count) {
     var def, none = { count: 0, cost: 0, affordable: false };
@@ -2032,7 +2755,7 @@ var view = {
       return { id: d[0], label: d[1], value: v, text: text };
     });
   },
-  settings: function (state) { return { autoDescend: state.auto.descend, autoEquip: state.auto.equip, autoSalvage: state.auto.salvage }; },
+  settings: function (state) { return { autoDescend: state.auto.descend, autoEquip: state.auto.equip, autoSalvage: state.auto.salvage, autoTalents: state.auto.talents }; },
   offline: offlineInfo
 };
 
@@ -2051,6 +2774,16 @@ var DEFS = {
   reagents: REAGENTS, recipes: RECIPES.map(function (r) { return { id: r.id, group: r.group, name: r.name, cost: r.cost }; }),
   hazards: (function () { var o = {}; for (var k in HAZARDS) o[k] = { id: HAZARDS[k].id, name: HAZARDS[k].name, res: HAZARDS[k].res, base: HAZARDS[k].base, max: HAZARDS[k].max }; return o; })(),
   affixes: (function () { var o = {}; for (var k in AFFIXES) o[k] = { label: AFFIXES[k].label }; return o; })(),
+  skills: (function () { var o = {}; for (var i = 0; i < SKILLS.length; i++) { var d = SKILLS[i];
+    o[d.id] = { id: d.id, name: d.name, desc: d.desc, fx: d.fx, owner: d.owner, target: d.target, aura: d.aura, cd: d.cd, dur: d.dur, pow: d.pow,
+      B: d.B, n: d.n, strike: d.strike, hooks: d.hooks }; } return o; })(),
+  skillOrder: SKILLS.map(function (d) { return d.id; }),
+  talents: TALENTS, talentLevels: TIER_LV,
+  formation: (function () { var o = { home: {}, guard: {}, guardCap: BAL.guardCap, perks: {} };
+    for (var id in ROWS) { o.home[id] = ROWS[id].home; o.guard[id] = ROWS[id].guard;
+      o.perks[id] = { front: { name: ROWS[id].front.name, desc: ROWS[id].front.desc }, back: { name: ROWS[id].back.name, desc: ROWS[id].back.desc } }; }
+    return o; })(),
+  auras: AURAS,
   balance: BAL
 };
 

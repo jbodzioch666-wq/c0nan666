@@ -32,6 +32,7 @@ function allViews(s) {
   const out = {};
   for (const k of Object.keys(V)) { if (k === 'bulk' || k === 'biome') continue; out[k] = V[k](s); }
   out.biome = V.biome(s); out.biomeN = V.biome(123); out.hazardN = V.hazard(s, 1234);
+  out.talents = DCCore.DEFS.party.map(p => V.talents(s, p.id));
   out.bulkT = V.bulk(s, 'training', 'might', 'max'); out.bulkP = V.bulk(s, 'party', 'fighter', 10); out.bulkR = V.bulk(s, 'rune', 'ash', 'max');
   return out;
 }
@@ -1025,7 +1026,7 @@ test('a v1 save loads with the new systems defaulted, and v2 round-trips them', 
   delete v1.stats.elites; delete v1.stats.crafted; delete v1.stats.potions;
   v1.v = 1;
   const s = DCCore.load(ROSTERS, JSON.stringify(v1));
-  assert.strictEqual(s.loadError, null); assert.strictEqual(s.v, 2);
+  assert.strictEqual(s.loadError, null); assert.strictEqual(s.v, DCCore.VERSION);
   assert.deepStrictEqual(s.mats, { ore: 0, fish: 0, logs: 0, herbs: 0 });
   assert.ok(Object.values(s.potions).every(v => v === 0) && Object.values(s.buffs).every(b => b.t === 0) && Object.values(s.autoDrink).every(v => v === false));
   assert.ok(Object.values(s.gems).every(g => g.join() === '0,0,0') && s.reagents.chisel === 0 && s.reagents.punch === 0);
@@ -1080,6 +1081,349 @@ test('no NaN/Infinity: a crafting bot for 2h, and the Workshop at depth 2000', (
   for (const p of DCCore.DEFS.potions) A.drink(d, p.id);
   DCCore.tick(d, 10); DCCore.tick(d, 5000); DCCore.applyOffline(d, 1e6);
   assertFinite(d, 'state'); assertFinite(allViews(d), 'views', true);
+});
+
+// ------------------------------------------------------------ v3: companion skills, talents, formation (stage A1)
+const PIDS = DCCore.DEFS.party.map(p => p.id);
+const NEW_FIELDS = ['cd', 'aura', 'ext', 'ward', 'wardBlk', 'bash', 'carry', 'saveT', 'tal', 'form'];
+function withBal(k, v, fn) { const old = BAL[k]; BAL[k] = v; try { return fn(); } finally { BAL[k] = old; } }
+function frontOf(s) { return V.formation(s).front; }
+
+test('skills: a fresh state has idle timers, the default 4/4 formation, and well-formed DEFS', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.deepStrictEqual(s.cd, [0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.ok(Object.values(s.aura).every(v => v === 0) && Object.keys(s.aura).length === 14);
+  assert.ok(Object.values(s.ext).every(v => v === 0));
+  assert.strictEqual(s.ward, 0); assert.strictEqual(s.wardBlk, 0); assert.strictEqual(s.bash, 0); assert.strictEqual(s.carry, 0);
+  assert.deepStrictEqual(s.saveT, { last: 0, rise: 0 }); assert.strictEqual(s.mon.st, 0); assert.strictEqual(s.auto.talents, true);
+  for (const id of PIDS) assert.deepStrictEqual(s.tal[id], [0, 0, 0, 0, 0]);
+  assert.deepStrictEqual(frontOf(s), ['fighter', 'rogue', 'barbarian', 'paladin']);
+  assert.deepStrictEqual(V.formation(s).back, ['cleric', 'ranger', 'wizard', 'warlock']);
+  const D = DCCore.DEFS;
+  assert.deepStrictEqual(D.skillOrder, ['cry', 'backstab', 'hallow', 'volley', 'fireball', 'rage', 'aegis', 'hex']);
+  assert.deepStrictEqual(D.talentLevels, [10, 25, 50, 75, 100]);
+  for (const [i, id] of D.skillOrder.entries()) {
+    const k = D.skills[id];
+    assert.ok(k.name && k.desc && k.fx && k.strike && k.hooks.length > 0 && k.cd > 0, id);
+    assert.strictEqual(k.owner, PIDS[i]);
+  }
+  for (const id of PIDS) {
+    const tiers = D.talents[id];
+    assert.deepStrictEqual(tiers.map(t => t.length), [2, 2, 3, 2, 2], id);
+    const keys = new Set();
+    for (const t of tiers) {
+      assert.strictEqual(t.filter(c => c.rec).length, 1); assert.ok(t[0].rec);
+      for (const [j, c] of t.entries()) {
+        assert.strictEqual(c.n, j + 1); assert.ok(c.name && c.desc && typeof c.changes === 'boolean' && c.mods && Object.keys(c.mods).length);
+        assert.ok(!keys.has(c.key), 'unique key ' + c.key); keys.add(c.key);
+      }
+    }
+    assert.ok(tiers[2].filter(c => c.changes).length === 2, id + ': two T50 choices change the ability');
+    const P = D.formation.perks[id];
+    assert.ok(P.front.name && P.front.desc && P.back.name && P.back.desc && D.formation.guard[id] > 0);
+  }
+  assert.strictEqual(D.formation.guardCap, 0.25);
+  // the views: neutral, finite, the right shapes
+  const h = V.hero(s);
+  assert.strictEqual(h.guard, 0, 'nobody hired, no guard'); assert.strictEqual(h.ward, 0); assert.strictEqual(h.wardMax, 0);
+  assert.deepStrictEqual(h.strikeBonus, { mult: 1, crit: false, why: [] }); assert.strictEqual(h.effDps, h.totalDps);
+  assert.deepStrictEqual(V.auras(s), []);
+  DCCore.tick(s, 0.6);
+  const m = V.monster(s); assert.ok(m.alive); assert.deepStrictEqual(m.suppressed, []); assert.deepStrictEqual(m.marks, []);
+  const rows = V.party(s);
+  for (const r of rows) {
+    const k = r.skill;
+    assert.ok(k.name && k.text && k.cd > 0 && k.cdLeft === 0 && k.ready === false && k.active === false, r.id + ' unhired: not ready');
+    assert.strictEqual(r.talents.length, 5); assert.strictEqual(r.talentPending, false);
+    assert.ok(r.row === 'front' || r.row === 'back'); assert.ok(r.slot >= 0 && r.slot < 4); assert.strictEqual(r.guard, 0);
+    assert.ok(/^(Front|Back): /.test(r.perkText));
+  }
+  s.gold = 1e9; A.hire(s, 'fighter');
+  const f = V.party(s)[0];
+  assert.ok(f.skill.ready && f.skill.cdLeft === 0 && f.skill.id === 'cry' && f.skill.fx === 'warcry' && f.guard === 0.10);
+  assert.strictEqual(V.hero(s).guard, 0.10);
+  assert.strictEqual(V.talents(s, 'nobody'), null);
+  const tv = V.talents(s, 'rogue');
+  assert.strictEqual(tv.tiers.length, 5); assert.deepStrictEqual(tv.tiers.map(t => t.choices.length), [2, 2, 3, 2, 2]);
+  assert.ok(tv.tiers.every(t => !t.reached && t.free && t.cost === 0 && t.pick === 0));
+  assert.strictEqual(V.settings(s).autoTalents, true);
+  assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+});
+
+test('skills: new views are finite at depths 1, 200 and 2000, weak and godlike', () => {
+  for (const depth of [1, 200, 2000]) for (const god of [false, true]) {
+    const s = DCCore.create(ROSTERS, { seed: depth }); s.maxDepth = depth; if (depth > 1) A.setDepth(s, depth);
+    if (god) { for (const id of PIDS) s.party[id] = 5000; s.training.vitality = 5000; s.hero.lvl = 2000; }
+    else s.party.fighter = 3;
+    DCCore.tick(s, 1);
+    for (const v of [V.party(s), V.formation(s), V.auras(s), V.hero(s), V.monster(s), PIDS.map(id => V.talents(s, id))]) assertFinite(v, 'd' + depth + (god ? ' god' : ''));
+    if (god) {
+      const rows = V.party(s);
+      assert.ok(rows.every(r => r.skill.cd >= 1 && r.talents.every(t => t.reached)));
+      // all hired at Lv 5000: the unpicked tiers count as their auto picks (auto on), so Shieldbrothers lifts the cap
+      assert.ok(Math.abs(V.hero(s).guard - 0.35) < 1e-12, 'guard ' + V.hero(s).guard);
+    }
+  }
+});
+
+test('skills: v2 saves (and MID) load with defaults; hostile v3 fields are clamped; round trips are stable', () => {
+  const v2 = JSON.parse(MID);
+  for (const k of NEW_FIELDS) delete v2[k];
+  delete v2.auto.talents; delete v2.mon.st; v2.v = 2;
+  const s = DCCore.load(ROSTERS, JSON.stringify(v2));
+  assert.strictEqual(s.loadError, null); assert.strictEqual(s.v, 3);
+  assert.deepStrictEqual(s.cd, [0, 0, 0, 0, 0, 0, 0, 0]); assert.ok(Object.values(s.aura).every(v => v === 0));
+  assert.strictEqual(s.auto.talents, true); assert.deepStrictEqual(frontOf(s), ['fighter', 'rogue', 'barbarian', 'paladin']);
+  // reached tiers of the v2 party were auto-picked on load (the recommended choice, marked auto)
+  for (const id of PIDS) {
+    const lv = s.party[id];
+    [10, 25, 50, 75, 100].forEach((L, t) => assert.strictEqual(s.tal[id][t], lv >= L ? 11 : 0, id + ' tier ' + t));
+  }
+  assert.ok(PIDS.some(id => s.party[id] >= 10), 'fixture has a companion past Lv 10');
+  assert.strictEqual(DCCore.save(DCCore.load(ROSTERS, DCCore.save(s))), DCCore.save(s));
+  assert.strictEqual(DCCore.save(DCCore.load(ROSTERS, MID)), MID);
+  assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+  // auto off in a v2-style save: nothing is picked, the tiers are pending
+  const v2off = JSON.parse(JSON.stringify(v2)); v2off.auto.talents = false;
+  const so = DCCore.load(ROSTERS, v2off);
+  assert.ok(PIDS.every(id => so.tal[id].every(x => x === 0)));
+  assert.ok(V.party(so).some(r => r.talentPending));
+  // hostile values
+  const bad = JSON.parse(MID);
+  bad.cd = [5, -3, 'x', 1e9, NaN, null, 2.5]; bad.aura = { cry: 99, mark: -1, hex: 'x', bogus: 5, hallow: 3 }; bad.ext = { cry: 1e9, nope: 1 };
+  bad.ward = 1e12; bad.wardBlk = 7; bad.bash = true; bad.carry = -4; bad.saveT = { last: 1e6, rise: -2 };
+  bad.tal = { fighter: [1, 2, 3, 4, 5], rogue: [11, 13, 13, 12, 10], cleric: 'x', ranger: [0.5, -1, 3, 12, 99], bogus: [1, 1, 1, 1, 1] };
+  bad.form = { fighter: 0, rogue: 0, cleric: 0, ranger: 0, wizard: 0, barbarian: 1, paladin: 1, warlock: 1 };
+  bad.auto.talents = false; bad.pT = [-5, 0.5, 11, 'x']; bad.mon = { hp: 5, max: 10, st: 99 };
+  const h = DCCore.load(ROSTERS, bad);
+  assert.strictEqual(h.loadError, null);
+  assert.deepStrictEqual(h.cd, [5, 0, 0, 120, 0, 0, 2.5, 0]);
+  assert.strictEqual(h.aura.cry, 60); assert.strictEqual(h.aura.mark, 0); assert.strictEqual(h.aura.hex, 0); assert.strictEqual(h.aura.hallow, 3);
+  assert.ok(!('bogus' in h.aura) && !('nope' in h.ext)); assert.strictEqual(h.ext.cry, 60);
+  assert.strictEqual(h.ward, V.hero(h).maxHp); assert.strictEqual(h.wardBlk, 0); assert.strictEqual(h.bash, 0); assert.strictEqual(h.carry, 0);
+  assert.deepStrictEqual(h.saveT, { last: 300, rise: 0 });
+  assert.deepStrictEqual(h.tal.fighter, [1, 2, 3, 0, 0], 'a choice past the tier\'s count becomes 0');
+  assert.deepStrictEqual(h.tal.rogue, [11, 0, 13, 12, 0]);
+  assert.deepStrictEqual(h.tal.cleric, [0, 0, 0, 0, 0]); assert.deepStrictEqual(h.tal.ranger, [0, 0, 3, 12, 0]); assert.ok(!('bogus' in h.tal));
+  assert.deepStrictEqual(frontOf(h), ['fighter', 'rogue', 'barbarian', 'paladin'], 'a 5/3 formation falls back to the default');
+  assert.deepStrictEqual(h.pT.slice(0, 4), [-1, 0.5, 10, 0]); assert.strictEqual(h.mon.st, 5); assert.strictEqual(h.auto.talents, false);
+  const ok = JSON.parse(MID); ok.form = { fighter: 1, rogue: 0, cleric: 0, ranger: 1, wizard: 1, barbarian: 0, paladin: 1, warlock: 0 };
+  assert.deepStrictEqual(frontOf(DCCore.load(ROSTERS, ok)), ['rogue', 'cleric', 'barbarian', 'warlock'], 'a valid 4/4 formation is kept');
+  const t1 = DCCore.save(h); assert.strictEqual(DCCore.save(DCCore.load(ROSTERS, t1)), t1);
+  DCCore.tick(h, 5); assertFinite(h, 'state'); assertFinite(allViews(h), 'views', true);
+});
+
+test('skills: determinism with talents and formation in play', () => {
+  const run = (seed) => {
+    const s = DCCore.create(ROSTERS, { seed });
+    for (let i = 0; i < 2500; i++) {
+      DCCore.tick(s, 0.3 + (i % 5) * 0.1);
+      if (i % 3 === 0) A.strike(s);
+      if (i % 19 === 0) for (const id of PIDS) A.levelParty(s, id, 'max');
+      if (i % 101 === 0) A.swapRow(s, 'fighter', 'cleric');
+      if (i % 307 === 0) A.pickTalent(s, 'rogue', 0, 2);
+      if (i % 50 === 0) DCCore.drainEvents(s);
+    }
+    return DCCore.save(s);
+  };
+  const a = run(11);
+  assert.strictEqual(a, run(11)); assert.notStrictEqual(a, run(12));
+  assert.ok(JSON.parse(a).stats.kills > 50);
+});
+
+test('skills: RNG parity - with BAL.skills = 0 a 600 s run equals the pre-skills core (ignoring the new fields)', () => {
+  // the reference: core.js as committed before the skills system (3de2bda); skipped when git is not at hand
+  let Old = null;
+  try {
+    const cp = require('child_process'), os = require('os'), fs = require('fs');
+    const src = cp.execSync('git show 3de2bda:idle/core.js', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+    const f = path.join(os.tmpdir(), 'dc-core-before-skills-' + process.pid + '.js');
+    fs.writeFileSync(f, src);
+    const g = globalThis.DCCore;
+    try { Old = require(f); } finally { globalThis.DCCore = g; fs.unlinkSync(f); }
+  } catch (e) { console.log('       (git reference not available - skipped)'); return; }
+  const play = (M, seed) => {
+    const s = M.create(ROSTERS, { seed }), parties = M.DEFS.party.map(p => p.id), tr = ['might', 'vitality', 'fortune', 'swiftness', 'precision'];
+    for (let i = 0; s.stats.time < 600; i++) {
+      M.tick(s, 0.25 + (i % 7) * 0.11);
+      if (i % 3 === 0) M.actions.strike(s);
+      if (i % 11 === 0) M.actions.buyTraining(s, tr[i % 5], 1);
+      if (i % 23 === 0) for (const id of parties) M.actions.levelParty(s, id, 1);
+      if (i % 41 === 0) { M.actions.equipBest(s); M.actions.salvageAll(s, 0); }
+      if (i % 50 === 0) M.drainEvents(s);
+    }
+    return s;
+  };
+  const strip = (txt) => { const o = JSON.parse(txt); for (const k of NEW_FIELDS) delete o[k]; delete o.v; delete o.auto.talents; delete o.mon.st; return JSON.stringify(o); };
+  for (const seed of [42, 7]) {
+    const ref = Old.save(play(Old, seed));
+    const now = withBal('skills', 0, () => DCCore.save(play(DCCore, seed)));
+    assert.strictEqual(strip(now), strip(ref), 'seed ' + seed);
+    assert.ok(JSON.parse(ref).stats.kills > 50, 'the run actually plays');
+  }
+});
+
+test('skills: cooldowns scale with milestones (x max(0.6, 1 - 0.04 per milestone)); talents and perks resolve', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  const cdAt = (id, lv) => { s.party[id] = lv; DCCore.tick(s, 0.01); return V.party(s).find(r => r.id === id).skill; };
+  assert.strictEqual(cdAt('fighter', 9).cd, 20);
+  assert.ok(Math.abs(cdAt('fighter', 10).cd - 20 * 0.96) < 1e-9);
+  assert.ok(Math.abs(cdAt('fighter', 125).cd - 20 * 0.76) < 1e-9, 'Lv 125 = 6 milestones');
+  assert.ok(Math.abs(cdAt('fighter', 1000).cd - 20 * 0.6) < 1e-9, 'the floor');
+  // the cry's strength: +3% per milestone, capped at 45%
+  assert.ok(Math.abs(cdAt('fighter', 9).pow - 0.15) < 1e-9 && Math.abs(cdAt('fighter', 25).pow - 0.21) < 1e-9 && Math.abs(cdAt('fighter', 1000).pow - 0.45) < 1e-9);
+  // Rallying Cry (auto pick at Lv 10) adds 3 s; Legion (T100 choice 2) cuts the cooldown by 35% once reached
+  s.tal.fighter = [11, 11, 11, 11, 2];
+  assert.strictEqual(cdAt('fighter', 9).dur, 6, 'tier not reached: no talent');
+  assert.strictEqual(cdAt('fighter', 10).dur, 9);
+  assert.ok(Math.abs(cdAt('fighter', 99).cd - 20 * 0.84) < 1e-9, 'Lv 99: Legion planned but not reached');
+  assert.ok(Math.abs(cdAt('fighter', 100).cd - 20 * 0.8 * 0.65) < 1e-9);
+  // rogue: Quick Hands (-2 s) in front; Shadows (back perk, -1.5 s) after a swap; Flanking (front) x1.25 burst
+  s.party.rogue = 10; s.tal.rogue = [11, 0, 0, 0, 0];
+  let r = cdAt('rogue', 10);
+  assert.ok(Math.abs(r.cd - 6 * 0.96) < 1e-9 && r.mul === 1.25 && r.B === 3);
+  A.swapRow(s, 'rogue', 'cleric'); r = cdAt('rogue', 10);
+  assert.ok(Math.abs(r.cd - 4.5 * 0.96) < 1e-9 && r.mul === 1);
+  // a form-changing pick: Flurry sets 3 hits worth 4.2 s
+  s.tal.rogue = [11, 11, 1, 0, 0]; r = cdAt('rogue', 50);
+  assert.ok(r.n === 3 && r.B === 4.2 && r.flags.flurry === 0.3);
+  // with the system off nothing resolves
+  withBal('skills', 0, () => { DCCore.tick(s, 0.01); const k = V.party(s).find(x => x.id === 'rogue').skill; assert.ok(k.mul === 1 && k.n === 1 && !k.ready); });
+});
+
+test('skills: guard - only hired front-liners, x(1 - guard) on every swing, capped at 25% / 35%', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  s.party.fighter = 1; DCCore.tick(s, 0.01);
+  assert.strictEqual(V.hero(s).guard, 0.10);
+  s.party.rogue = 1; s.party.cleric = 1; DCCore.tick(s, 0.01);
+  assert.ok(Math.abs(V.hero(s).guard - 0.13) < 1e-12, 'cleric hired but in the back');
+  A.swapRow(s, 'fighter', 'cleric');
+  assert.ok(Math.abs(V.hero(s).guard - 0.07) < 1e-12, 'rogue + cleric in front');
+  A.setFormation(s, ['fighter', 'rogue', 'barbarian', 'paladin']);
+  for (const id of PIDS) s.party[id] = 5; DCCore.tick(s, 0.01);
+  assert.strictEqual(V.hero(s).guard, 0.25, '27% capped at 25%');
+  assert.strictEqual(V.formation(s).guard, 0.25); assert.strictEqual(V.formation(s).guardCap, 0.25);
+  s.party.fighter = 75; s.tal.fighter = [11, 11, 11, 11, 0]; DCCore.tick(s, 0.01); // Shieldbrothers: +2% per front-liner, cap 35%
+  assert.ok(Math.abs(V.hero(s).guard - 0.35) < 1e-12); assert.ok(Math.abs(V.hero(s).guardCap - 0.35) < 1e-12);
+  s.tal.fighter[3] = 2; DCCore.tick(s, 0.01);
+  assert.strictEqual(V.hero(s).guard, 0.25, 'Second Wind instead: back to 25%');
+  // the damage itself: same seed, guard on vs off -> the first swing is x0.9 (fighter alone in front)
+  const hurt = (skills) => withBal('skills', skills, () => {
+    const t = DCCore.create(ROSTERS, { seed: 3 }); t.maxDepth = 20; A.setDepth(t, 20); t.party.fighter = 1; DCCore.drainEvents(t);
+    for (let i = 0; i < 400; i++) { DCCore.tick(t, 0.1); const ev = DCCore.drainEvents(t).find(e => e.t === 'heroHurt'); if (ev) return ev; }
+    return null;
+  });
+  const on = hurt(1), off = hurt(0);
+  assert.ok(on && off && on.kind === off.kind);
+  assert.ok(Math.abs(on.dmg / off.dmg - 0.9) < 1e-9, on.dmg + ' vs ' + off.dmg);
+  // the analytic side sees it too (S.taken): damage reduction rises by the guard
+  const u = DCCore.create(ROSTERS, { seed: 1 }); u.party.fighter = 1; DCCore.tick(u, 0.01);
+  const dr1 = V.hero(u).damageReduction, dr0 = withBal('skills', 0, () => { DCCore.tick(u, 0.01); return V.hero(u).damageReduction; });
+  assert.ok(Math.abs((1 - dr1) / (1 - dr0) - 0.9) < 1e-9);
+});
+
+test('skills: pickTalent - free and paid paths, refusals, auto-pick once with its events', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  s.gold = 1e12; A.hire(s, 'fighter'); A.hire(s, 'rogue'); DCCore.drainEvents(s);
+  // auto-pick when a tier is reached: talentReady + talent, once
+  assert.strictEqual(A.levelParty(s, 'rogue', 9), true);
+  let ev = DCCore.drainEvents(s);
+  assert.deepStrictEqual(ev.filter(e => e.t === 'talentReady'), [{ t: 'talentReady', id: 'rogue', tier: 0, pending: false }]);
+  assert.deepStrictEqual(ev.filter(e => e.t === 'talent'), [{ t: 'talent', id: 'rogue', tier: 0, pick: 1, auto: true, cost: 0 }]);
+  assert.strictEqual(s.tal.rogue[0], 11);
+  A.levelParty(s, 'rogue', 1); assert.strictEqual(DCCore.drainEvents(s).filter(e => /^talent/.test(e.t)).length, 0, 'not again');
+  // bulk across two tiers: both announced
+  A.levelParty(s, 'rogue', 20); ev = DCCore.drainEvents(s);
+  assert.deepStrictEqual(ev.filter(e => e.t === 'talentReady').map(e => e.tier), [1]); assert.strictEqual(s.tal.rogue[1], 11);
+  // validation
+  for (const bad of [['nobody', 0, 1], ['rogue', 5, 1], ['rogue', -1, 1], ['rogue', 0.5, 1], ['rogue', 0, 0], ['rogue', 0, 3], ['rogue', 2, 4], ['rogue', 'x', 1], ['rogue', 0, 1.5]])
+    assert.strictEqual(A.pickTalent(s, ...bad), false, JSON.stringify(bad));
+  // first change of an auto pick is free
+  let g = s.gold;
+  assert.strictEqual(A.pickTalent(s, 'rogue', 0, 2), true); assert.strictEqual(s.gold, g); assert.strictEqual(s.tal.rogue[0], 2);
+  ev = DCCore.drainEvents(s).filter(e => e.t === 'talent');
+  assert.deepStrictEqual(ev, [{ t: 'talent', id: 'rogue', tier: 0, pick: 2, auto: false, cost: 0 }]);
+  // the same manual pick again: refused; a changed manual pick of a reached tier: paid (5 levels' worth)
+  assert.strictEqual(A.pickTalent(s, 'rogue', 0, 2), false);
+  const tv = V.talents(s, 'rogue'), cost = tv.respecCost;
+  assert.ok(cost > 0 && tv.tiers[0].cost === cost && !tv.tiers[0].free && tv.tiers[1].free && tv.tiers[2].free, 'auto pick and unreached tiers are free');
+  g = s.gold;
+  assert.strictEqual(A.pickTalent(s, 'rogue', 0, 1), true); assert.strictEqual(s.gold, g - cost); assert.strictEqual(s.tal.rogue[0], 1);
+  assert.strictEqual(DCCore.drainEvents(s).find(e => e.t === 'talent').cost, cost);
+  s.gold = cost - 1; assert.strictEqual(A.pickTalent(s, 'rogue', 0, 2), false, 'short of gold'); assert.strictEqual(s.tal.rogue[0], 1);
+  assert.strictEqual(V.talents(s, 'rogue').tiers[0].affordable, false);
+  // confirming an auto pick makes it manual, free
+  assert.strictEqual(A.pickTalent(s, 'rogue', 1, 1), true); assert.strictEqual(s.tal.rogue[1], 1); assert.strictEqual(s.gold, cost - 1);
+  // planning an unreached tier is free, also over and over; T50 has three choices
+  s.gold = 0;
+  assert.strictEqual(A.pickTalent(s, 'rogue', 2, 3), true); assert.strictEqual(A.pickTalent(s, 'rogue', 2, 2), true); assert.strictEqual(s.tal.rogue[2], 2);
+  assert.strictEqual(V.party(s).find(r => r.id === 'rogue').talents[2].reached, false);
+  // auto off: a reached tier stays pending (talentReady pending:true, no talent event) until toggled back on
+  assert.strictEqual(A.toggleAuto(s, 'talents', false), true); assert.strictEqual(s.auto.talents, false);
+  s.gold = 1e12; DCCore.drainEvents(s);
+  A.levelParty(s, 'fighter', 9); ev = DCCore.drainEvents(s);
+  assert.deepStrictEqual(ev.filter(e => /^talent/.test(e.t)), [{ t: 'talentReady', id: 'fighter', tier: 0, pending: true }]);
+  assert.strictEqual(s.tal.fighter[0], 0); assert.strictEqual(V.party(s)[0].talentPending, true);
+  assert.strictEqual(A.pickTalent(s, 'fighter', 0, 2), true, 'unchosen: free'); assert.strictEqual(s.tal.fighter[0], 2);
+  s.tal.fighter[0] = 0; DCCore.drainEvents(s);
+  assert.strictEqual(A.toggleAuto(s, 'talents'), true); assert.strictEqual(s.tal.fighter[0], 11);
+  assert.deepStrictEqual(DCCore.drainEvents(s).filter(e => /^talent/.test(e.t)), [{ t: 'talent', id: 'fighter', tier: 0, pick: 1, auto: true, cost: 0 }]);
+});
+
+test('skills: Ascend keeps talents, formation and auto.talents, resets the timers; talents work again at their level', () => {
+  const s = DCCore.load(ROSTERS, MID);
+  s.maxDepth = 46; s.stats.bestDepth = 46; s.gold = 1e12;
+  A.levelParty(s, 'fighter', 30); A.pickTalent(s, 'fighter', 0, 2); A.swapRow(s, 'fighter', 'wizard'); A.toggleAuto(s, 'talents', false);
+  s.cd = [1, 2, 3, 4, 5, 6, 7, 8]; s.aura.cry = 4; s.aura.hex = 2; s.ext.cry = 1; s.ward = 10; s.wardBlk = 1; s.bash = 1; s.carry = 99; s.saveT = { last: 30, rise: 200 }; s.mon.st = 1;
+  const tal = JSON.parse(JSON.stringify(s.tal)), form = JSON.parse(JSON.stringify(s.form));
+  assert.strictEqual(V.party(s)[0].skill.flags.shieldWall, 0.25);
+  assert.strictEqual(A.ascend(s), true);
+  assert.deepStrictEqual(s.tal, tal); assert.deepStrictEqual(s.form, form); assert.strictEqual(s.auto.talents, false);
+  assert.deepStrictEqual(s.cd, [0, 0, 0, 0, 0, 0, 0, 0]); assert.ok(Object.values(s.aura).every(v => v === 0)); assert.ok(Object.values(s.ext).every(v => v === 0));
+  assert.strictEqual(s.ward, 0); assert.strictEqual(s.wardBlk, 0); assert.strictEqual(s.bash, 0); assert.strictEqual(s.carry, 0);
+  assert.deepStrictEqual(s.saveT, { last: 0, rise: 0 }); assert.strictEqual(s.mon.st, 0);
+  let f = V.party(s)[0];
+  assert.ok(f.talents.every(t => !t.reached) && f.talents[0].pick === 2 && !('shieldWall' in f.skill.flags), 'kept but asleep');
+  s.gold = 1e12; DCCore.drainEvents(s);
+  A.levelParty(s, 'fighter', 10);
+  f = V.party(s)[0];
+  assert.ok(f.talents[0].reached && f.skill.flags.shieldWall === 0.25, 'works again at Lv 10');
+  assert.deepStrictEqual(DCCore.drainEvents(s).filter(e => /^talent/.test(e.t)), [{ t: 'talentReady', id: 'fighter', tier: 0, pending: false }], 'planned: no new pick');
+  // a fast-forward leaves no timer running
+  s.cd[3] = 9; s.aura.mark = 3; s.ward = 5; s.carry = 7; s.saveT.rise = 100;
+  DCCore.tick(s, 600);
+  assert.deepStrictEqual(s.cd, [0, 0, 0, 0, 0, 0, 0, 0]); assert.strictEqual(s.aura.mark, 0); assert.strictEqual(s.ward, 0); assert.strictEqual(s.carry, 0);
+  assert.strictEqual(s.saveT.rise, 100, 'saveT is left to the analytic stage');
+});
+
+test('skills: setFormation / swapRow validation; rows, slots, guard and perks follow', () => {
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  for (const bad of [null, 'fighter', [], ['fighter', 'rogue', 'cleric'], ['fighter', 'rogue', 'cleric', 'ranger', 'wizard'], ['fighter', 'fighter', 'rogue', 'cleric'],
+    ['fighter', 'rogue', 'cleric', 'bard'], [1, 2, 3, 4]]) assert.strictEqual(A.setFormation(s, bad), false, JSON.stringify(bad));
+  assert.deepStrictEqual(frontOf(s), ['fighter', 'rogue', 'barbarian', 'paladin']);
+  assert.strictEqual(A.swapRow(s, 'fighter', 'rogue'), false, 'same row'); assert.strictEqual(A.swapRow(s, 'fighter', 'bard'), false);
+  assert.strictEqual(A.swapRow(s, 'fighter', 'fighter'), false);
+  assert.strictEqual(A.setFormation(s, ['warlock', 'wizard', 'ranger', 'cleric']), true);
+  const fm = V.formation(s);
+  assert.deepStrictEqual(fm.front, ['cleric', 'ranger', 'wizard', 'warlock'], 'PARTY order within a row');
+  assert.deepStrictEqual(fm.back, ['fighter', 'rogue', 'barbarian', 'paladin']);
+  assert.deepStrictEqual(fm.rows.map(r => r.slot), [0, 1, 0, 1, 2, 2, 3, 3]);
+  assert.ok(fm.rows.every(r => r.hired === false && r.perkText && r.front.name && r.back.name));
+  assert.strictEqual(A.swapRow(s, 'fighter', 'warlock'), true);
+  assert.deepStrictEqual(frontOf(s), ['fighter', 'cleric', 'ranger', 'wizard']);
+  // guard and perks follow the rows
+  s.party.fighter = 1; s.party.ranger = 1; DCCore.tick(s, 0.01);
+  assert.ok(Math.abs(V.hero(s).guard - 0.12) < 1e-12);
+  let rows = V.party(s);
+  assert.strictEqual(rows[3].row, 'front'); assert.ok(/^Front: Point Blank/.test(rows[3].perkText)); assert.strictEqual(rows[3].skill.mul, 1.4);
+  assert.strictEqual(rows[0].skill.cd, 20, 'fighter in front: no Orders');
+  A.swapRow(s, 'ranger', 'rogue'); A.swapRow(s, 'fighter', 'barbarian');
+  rows = V.party(s);
+  assert.ok(/^Back: Overwatch/.test(rows[3].perkText) && rows[3].skill.dur === 6 && rows[3].skill.mul === 1);
+  assert.strictEqual(rows[0].skill.cd, 16, 'Orders: x0.8'); assert.strictEqual(V.hero(s).guard, 0);
+  assert.strictEqual(rows[0].guard, 0); assert.strictEqual(rows[0].row, 'back');
+  const t = DCCore.load(ROSTERS, DCCore.save(s));
+  assert.deepStrictEqual(t.form, s.form, 'formation survives a save');
 });
 
 // ------------------------------------------------------------ optional: the real art.js rosters
