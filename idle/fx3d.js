@@ -1246,7 +1246,7 @@ function create(o) {
         const rg = e.rb[3 + k]; if (rg < 0) continue;
         const s0 = (k + 1) / (e.f[1] + 1), born = 0.22 * s0, age = t - born;
         if (head < s0 || age < 0) { rbLen(rg, 0); continue; }
-        const a = (0.4 + 0.3 * s0) * Math.max(0, 1 - age / 0.38);
+        const a = (0.1 + 0.08 * s0) * Math.max(0, 1 - age / 0.26);
         if (a <= 0) { rbLen(rg, 0); continue; }
         V2.lerpVectors(A.p, B.p, s0 * 0.85); V2.z -= Math.sin(s0 * Math.PI) * 0.35;
         const m = GHOST.length, Hh = A.H * 1.02, lean = 0.22 * A.H, hw = Math.min(A.R * 0.62, A.H * 0.2);
