@@ -22,7 +22,15 @@
      .background                THREE.Color: what to clear to while ready (the region's air)
      .frame(dt, view, R)        builds a slice and animates; view = { camera, D0, e, cx } (scene3d's camera
                                 fit: its distance and height over the battle line, its x), R the renderer
-     .info()                    { key, ready, building, buildMs, maxStepMs, stepLog (ms of each build step), objects, lights, quality }
+     .setHazard(level)          the region's standing hazard made visible (HAZARDS below: Miasma's green fog, the Sands' heat shimmer and
+                                blown sand, the Frostdeep's blizzard, ...): 0 hides it, 1 (the default) is its own look, more (a later
+                                cycle) is denser and stronger, up to about 1.75. Cheap to call every frame (a uniform and a flag)
+     .hazard                    the level set
+     .setCalm(on)               reduced motion: the hazard's moving parts stand still (its clock stops; they stay where they are).
+                                Defaults to the system's prefers-reduced-motion
+     .calm                      the flag set
+     .info()                    { key, ready, building, buildMs, maxStepMs, stepLog (ms of each build step), objects, lights, quality,
+                                  hazard: { level, calm, shown, parts } }
      .dispose()                 frees everything (the pooled lights go too)
 
    THE STAGE (world units = tiles; scene3d.js): the hero's feet at x 0, z 0.25; the party behind, x -1.82 .. -0.42,
@@ -89,6 +97,9 @@
      K.caustics(o) / K.fall(o)  light thrown up by water on the floor under it / a thread of falling water or sand
      K.metal(o) / K.chain(x, y, z, len, mat)   worn metal (o { col, spec, shine, k }) / a hanging chain of links
      K.glowAt(x, y, z, size, col, opacity, fog)   a soft additive glow sprite
+     K.drift / K.haze / K.shimmer / K.hzGlow / K.hzLight / K.hzPulse / K.hzAnim   the hazard's weather (see HAZARDS): particles, sheets of
+                                haze, heat shimmer, a pulsing glow, a pooled light it drives; K.fires() where torches burn, K.ref what a
+                                build hands its hazard (the Keep's banner cloth)
      K.anim(fn)                 fn(t, dt) every frame while the diorama shows. The diorama's matrices are worked out once when it is
                                 shown: anything fn moves must call its own updateMatrixWorld(true) (K.prop, K.sconce, K.wisp do)
    ========================================================================== */
@@ -1182,6 +1193,7 @@ REGIONS.human = {
     yield;
     // the king's banners, still hanging from the wall's top
     const bGeo = new T.PlaneGeometry(0.7, 1.5, 3, 10); { const P = bGeo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), x = P.getX(i); P.setZ(i, Math.sin((0.75 - y) * 3 + x * 5) * 0.03 * (0.75 - y)); } bGeo.computeVertexNormals(); }
+    K.ref.banner = bGeo;   // (the Drilled Ranks' wind tugs at it: HAZARDS.human)
     for (const [x, s] of [[-4.6, 1], [-1.3, 0.85], [3.6, 1], [6.8, 0.75], [-10.4, 1], [12.6, 0.9]]) { if (!K.seen(x)) continue; const me = new T.Mesh(bGeo, M.banner); me.scale.set(1, s, 1); K.add(me, { at: [x, HW - 0.15 - 0.75 * s, ZW + 0.05] });
       K.add(new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.84, 8).rotateZ(Math.PI / 2), M.gold), { at: [x, HW - 0.12, ZW + 0.07], merge: true }); }
     for (const tx of [GX - 1.9, GX + 1.9]) { const me = new T.Mesh(bGeo, M.banner); me.scale.set(1.1, 1.4, 1); K.add(me, { at: [tx, 6.6 - 1.05, ZW + 0.37] }); }
@@ -1408,6 +1420,281 @@ REGIONS.construct = {
   }
 };
 
+// ------------------------------------------------------------------ the hazards: each region's standing weather
+/* Each region but the Dungeon has a standing hazard in the game (core.js); HAZARDS[key] lays its weather over the finished diorama
+   with the kit's hazard pieces (K.drift, K.haze, K.shimmer, K.hzGlow, K.hzLight, K.hzPulse, K.hzAnim). They go into one group of
+   their own, shown at the manager's setHazard level: 0 hides it, 1 the region's own look, more is denser (a later cycle). All of it
+   moves in its shaders on one clock that stops while the manager is calm (setCalm: reduced motion). Particles: a fixed set per field
+   (DEN times the level-1 count), each with its rank: those whose rank is under the level show, so the level never rebuilds a thing.
+   Three programs serve every region (the particles, the haze, the shimmer), so no region's arrival compiles more than those. */
+const DEN = 1.75;
+// the particles: a unit-box position wrapped through the field's box as they drift, a gust that sweeps along x, sway, twinkle, a life
+const HZ_PTS_VS = [
+  'uniform float uT, uLv, uDen, uPx, uMax, uSize, uFront, uAlpha, uSwayF, uGust, uSpin, uTw, uTwK, uLife, uWin, uBlink, uGrow, uLean, uMode;',
+  'uniform vec3 uB0, uBS, uVel, uSway, uEF, uCol, uCol2;',
+  'attribute vec4 aR;',
+  'varying vec4 vV; varying vec2 vRot; varying vec3 vC; varying float vD;',
+  'void main(){',
+  '  float on = step(aR.y * uDen, uLv), sp = 0.7 + 0.6 * aR.z, t = uT, ph = aR.x * 6.2832;',
+  '  float gph = t * 0.31 - position.x * 2.0;',
+  '  float gx = uGust * (t + 1.6 * sin(gph) + 0.7 * sin(gph * 2.3 + 1.0));',
+  '  vec3 w = fract(position + (uVel * t * sp + vec3(gx * sp, 0.0, 0.0)) / uBS);',
+  '  vec3 ef = max(uEF, vec3(0.0001));',
+  '  vec3 e3 = mix(vec3(1.0), smoothstep(vec3(0.0), ef, w) * smoothstep(vec3(1.0), 1.0 - ef, w), step(vec3(0.0002), uEF));',
+  '  float tt = t * uSwayF * sp;',
+  '  vec3 p = uB0 + w * uBS + uSway * vec3(sin(tt * 1.3 + ph), sin(tt * 0.9 + ph * 1.7), cos(tt * 1.1 + ph * 0.6));',
+  '  p.x += uLean * w.y * uBS.y;',
+  '  float life = fract(t * uLife * sp + aR.x);',
+  '  float a = uAlpha * e3.x * e3.y * e3.z;',
+  '  if (uLife > 0.0 && uMode < 1.5) a *= smoothstep(0.0, 0.06, life) * smoothstep(uWin, uWin * 0.86, life);',
+  '  if (uBlink > 0.0) a *= 1.0 - uBlink * step(0.955, fract(t * 0.3 * sp + aR.w * 7.0));',
+  '  if (uTwK > 0.0) a *= 1.0 - uTwK + uTwK * pow(0.5 + 0.5 * sin(t * uTw * sp + ph * 7.0), 2.0);',
+  '  float fr = smoothstep(0.35, 1.3, p.z) * (1.0 - smoothstep(4.5, 6.5, abs(p.x - 0.5)));',
+  '  a *= mix(1.0, uFront, fr);',
+  '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+  '  float s = uSize * (0.55 + 0.9 * aR.z) * (1.0 + uGrow * w.y) * uPx / max(0.1, -mv.z);',
+  '  a *= smoothstep(0.8, 2.2, -mv.z) * min(1.0, s / 1.5);',
+  '  gl_PointSize = on * clamp(s, 1.5, uMax);',
+  '  float ang = aR.w * 6.2832 + t * uSpin * (aR.z - 0.5) * 2.0;',
+  '  vRot = vec2(cos(ang), sin(ang));',
+  '  vV = vec4(a * on, life, floor(aR.w * 3.999), sin(t * uSpin * 1.3 * sp + ph));',
+  '  vC = mix(uCol, uCol2, aR.w); vD = -mv.z;',
+  '  gl_Position = projectionMatrix * mv;',
+  '}'].join('\n');
+const HZ_PTS_FS = [
+  'uniform sampler2D uMap; uniform float uMode, uAdd, uAtlas, uFlip, uSq; uniform vec3 fogColor; uniform float fogNear, fogFar;',
+  'varying vec4 vV; varying vec2 vRot; varying vec3 vC; varying float vD;',
+  'void main(){',
+  '  vec2 c = gl_PointCoord - 0.5; c.y = -c.y; float m; vec3 col = vC;',
+  '  if (uMode > 1.5) {',
+  // (a bubble: it swells on the surface, then pops in a spreading ring; the circle laid flat by uSq)
+  '    float r = length(c * vec2(1.0, uSq)) * 2.0, l = vV.y;',
+  '    if (l < 0.78) { float br = 0.07 + 0.1 * l / 0.78; m = (smoothstep(br, br * 0.4, r) * 0.35 + smoothstep(0.035, 0.0, abs(r - br)) * 0.8) * smoothstep(0.0, 0.2, l); }',
+  '    else { float k = (l - 0.78) / 0.22, rr = 0.17 + 0.8 * k; m = smoothstep(0.05, 0.0, abs(r - rr)) * (1.0 - k) * (1.0 - k) * 1.4; }',
+  '  } else {',
+  '    if (uMode > 0.5) { c = mat2(vRot.x, vRot.y, -vRot.y, vRot.x) * c; if (uFlip > 0.5) c.x /= max(0.18, abs(vV.w)); }',
+  '    vec2 uv = c + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;',
+  '    if (uAtlas > 0.5) uv = uv * 0.5 + vec2(mod(vV.z, 2.0), floor(vV.z * 0.5)) * 0.5;',
+  '    vec4 tx = texture2D(uMap, uv); m = tx.a; col *= tx.rgb;',
+  '  }',
+  '  float A = vV.x * m; if (A < 0.003) discard;',
+  '  float f = smoothstep(fogNear, fogFar, vD);',
+  '  gl_FragColor = uAdd > 0.5 ? vec4(col * (1.0 - f), A) : vec4(mix(col, fogColor, f), A);',
+  '  #include <tonemapping_fragment>',
+  '  #include <colorspace_fragment>',
+  '}'].join('\n');
+// the haze: a sheet (lying at a height, or standing upright) of two layers of tiling noise drifting across each other, the second
+// warped by the first (curling), faint in the battle's lane and in front of it, its edges and the camera's near air clear
+const HZ_HAZE_VS = 'varying vec3 vP; varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vP = wp.xyz; vec4 mv = viewMatrix * wp; vD = -mv.z; gl_Position = projectionMatrix * mv; }';
+const HZ_HAZE_FS = [
+  'uniform sampler2D uMap; uniform vec3 uCol, uCol2, fogColor, uEdge; uniform vec2 uV1, uV2, uSc;',
+  'uniform float fogNear, fogFar, uT, uLv, uOp, uAdd, uWarp, uPulse, uPulseF, uLane, uFront, uVert, uLo, uHi;',
+  'varying vec3 vP; varying vec2 vUv; varying float vD;',
+  'void main(){',
+  '  vec2 p = (uVert > 0.5 ? vP.xy : vP.xz) * uSc;',
+  '  float n1 = texture2D(uMap, p + uV1 * uT).r;',
+  '  float n2 = texture2D(uMap, p * 2.13 + vec2(0.37, 0.71) + uV2 * uT + (n1 - 0.5) * uWarp).r;',
+  '  float d = smoothstep(uLo, uHi, n1 * 0.55 + n2 * 0.45);',
+  '  float e = smoothstep(0.0, uEdge.x, vUv.x) * smoothstep(1.0, 1.0 - uEdge.x, vUv.x) * smoothstep(0.0, max(uEdge.y, 0.001), vUv.y) * smoothstep(1.0, 1.0 - max(uEdge.z, 0.001), vUv.y);',
+  '  float dx = max(max(-2.3 - vP.x, vP.x - 3.2), 0.0), dz = max(max(-1.8 - vP.z, vP.z - 0.9), 0.0);',
+  '  float inL = 1.0 - smoothstep(0.0, 0.9, length(vec2(dx, dz)));',
+  '  float fr = smoothstep(0.9, 1.8, vP.z) * (1.0 - smoothstep(4.5, 6.5, abs(vP.x - 0.5)));',
+  '  float lv = uLv <= 1.0 ? uLv : min(1.7, 1.0 + (uLv - 1.0) * 0.45);',
+  '  float a = d * e * uOp * lv * mix(1.0, uLane, inL) * mix(1.0, uFront, fr) * (1.0 + uPulse * sin(uT * uPulseF + vP.x * 0.35));',
+  '  a *= smoothstep(0.6, 2.4, vD); if (a < 0.002) discard;',
+  '  vec3 col = mix(uCol2, uCol, n2);',
+  '  float f = smoothstep(fogNear, fogFar, vD);',
+  '  gl_FragColor = uAdd > 0.5 ? vec4(col * (1.0 - f), a) : vec4(mix(col, fogColor, f), a);',
+  '  #include <tonemapping_fragment>',
+  '  #include <colorspace_fragment>',
+  '}'].join('\n');
+// the heat shimmer: the picture behind a standing sheet, copied as it is drawn, read back wavering (rising noise), most near the floor
+const HZ_SHIM_FS = [
+  'uniform sampler2D uFB, uMap; uniform vec2 uRes; uniform float uT, uLv, uK, uY0;',
+  'varying vec3 vP; varying vec2 vUv; varying float vD;',
+  'void main(){',
+  '  float lv = min(uLv, 1.6), k = pow(1.0 - vUv.y, 1.6) * smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * lv;',
+  '  if (k < 0.01) discard;',
+  '  float n1 = texture2D(uMap, vP.xy * vec2(0.55, 0.3) + vec2(0.013 * uT, -0.16 * uT)).r, n2 = texture2D(uMap, vP.xy * vec2(1.3, 0.7) + vec2(-0.02 * uT, -0.34 * uT)).r;',
+  '  vec2 off = vec2(n1 - 0.5, n2 - 0.5) * uK * k * (6.0 / max(4.0, vD));',
+  '  vec3 col = texture2D(uFB, (gl_FragCoord.xy - vec2(0.0, uY0)) / uRes + off).rgb;',
+  '  gl_FragColor = vec4(col * (1.0 + 0.04 * k), smoothstep(0.01, 0.2, k));',
+  '}'].join('\n');
+// their pictures, drawn once a page (each diorama makes its textures from them and frees them with it)
+const HZC = {};
+function hzCanvas(kind) {
+  if (HZC[kind]) return HZC[kind];
+  const R = rng(kind.length * 977 + kind.charCodeAt(0));
+  let c;
+  const rad = (x, cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); for (const [o, s] of stops) g.addColorStop(o, s); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+  if (kind === 'noise') {
+    // (soft tiling noise for the haze, billowed a little: its smooth middle tones are the cloud)
+    const N = 128, n1 = gnoise(977), n2 = gnoise(983); c = canvas(N, N); const x = c.getContext('2d'), im = x.createImageData(N, N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, v = (j + 0.5) / N, f = fbmT(n1, u, v, 4, 4) * 0.7 + (1 - Math.abs(fbmT(n2, u, v, 3, 3))) * 0.45 - 0.2, k = Math.max(0, Math.min(255, (0.5 + 0.5 * f) * 255)), q = (j * N + i) * 4; im.data[q] = im.data[q + 1] = im.data[q + 2] = k; im.data[q + 3] = 255; }
+    x.putImageData(im, 0, 0);
+  } else if (kind === 'leaf' || kind === 'glyph') {
+    c = canvas(128, 128); const x = c.getContext('2d');
+    for (let q = 0; q < 4; q++) {
+      const cx = (q & 1) * 64 + 32, cy = (q >> 1) * 64 + 32;
+      if (kind === 'leaf') {
+        // (fallen leaves: an oak's lobes, a long ovate, a yellowed one, a dark green; the midrib and a darker edge)
+        const cols = ['rgb(150,92,38)', 'rgb(112,74,34)', 'rgb(176,136,52)', 'rgb(86,98,42)'], L = 26 - (q & 1) * 3, W = q === 1 ? 7 : 11;
+        x.save(); x.translate(cx, cy); x.rotate(0.5);
+        x.beginPath(); x.moveTo(0, -L);
+        if (q === 0) { for (let k = 0; k <= 10; k++) { const t = k / 10, yy = -L + t * 2 * L, ww = W * Math.sin(t * Math.PI) * (0.75 + 0.25 * Math.cos(t * 28)); x.lineTo(ww, yy); } for (let k = 10; k >= 0; k--) { const t = k / 10, yy = -L + t * 2 * L, ww = W * Math.sin(t * Math.PI) * (0.75 + 0.25 * Math.cos(t * 28 + 1)); x.lineTo(-ww, yy); } }
+        else { x.bezierCurveTo(W * 1.4, -L * 0.4, W * 1.1, L * 0.6, 0, L); x.bezierCurveTo(-W * 1.1, L * 0.6, -W * 1.4, -L * 0.4, 0, -L); }
+        x.closePath(); x.fillStyle = cols[q]; x.fill(); x.lineWidth = 1.6; x.strokeStyle = 'rgba(40,26,12,0.55)'; x.stroke();
+        x.strokeStyle = 'rgba(60,40,18,0.7)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, -L + 2); x.lineTo(0, L + 4); x.stroke();
+        x.lineWidth = 0.7; for (let k = -3; k <= 3; k++) { if (!k) continue; const yy = k * L * 0.24; x.beginPath(); x.moveTo(0, yy); x.lineTo(Math.sign(k) * W * 0.8, yy - L * 0.18); x.moveTo(0, yy); x.lineTo(-Math.sign(k) * W * 0.8, yy - L * 0.18); x.stroke(); }
+        x.restore();
+      } else {
+        // (the curse's glyphs: runes of the cult's own, burning)
+        x.save(); x.strokeStyle = '#fff'; x.lineCap = 'round'; x.shadowColor = 'rgba(255,255,255,0.9)'; x.shadowBlur = 7;
+        for (let p = 0; p < 2; p++) { x.lineWidth = p ? 2.2 : 4; x.globalAlpha = p ? 1 : 0.5; const R2 = rng(91 + q * 7); drawRune(x, cx, cy, 36, R2); }
+        x.restore();
+      }
+    }
+  } else {
+    c = canvas(64, 64); const x = c.getContext('2d');
+    if (kind === 'dot') rad(x, 32, 32, 32, [[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]);
+    else if (kind === 'puff') {
+      for (let i = 0; i < 14; i++) { const a = R() * 6.28, d = R() * 12, r = 9 + R() * 12; rad(x, 32 + Math.cos(a) * d, 32 + Math.sin(a) * d, r, [[0, 'rgba(255,255,255,0.32)'], [1, 'rgba(255,255,255,0)']]); }
+      x.globalCompositeOperation = 'destination-in'; rad(x, 32, 32, 32, [[0, 'rgba(0,0,0,1)'], [0.55, 'rgba(0,0,0,0.8)'], [1, 'rgba(0,0,0,0)']]);
+    } else if (kind === 'streak' || kind === 'drop') {
+      x.translate(32, 32); x.scale(kind === 'drop' ? 0.12 : 1, kind === 'drop' ? 1 : 0.13); rad(x, 0, 0, 31, [[0, 'rgba(255,255,255,0.95)'], [0.4, 'rgba(255,255,255,0.5)'], [1, 'rgba(255,255,255,0)']]);
+    } else if (kind === 'wisp') {
+      // (a soul: a bright heart, a tail streaming up from it)
+      x.save(); x.translate(32, 40); x.scale(0.42, 1); rad(x, 0, 0, 22, [[0, 'rgba(255,255,255,0.95)'], [0.35, 'rgba(255,255,255,0.4)'], [1, 'rgba(255,255,255,0)']]); x.restore();
+      x.save(); x.translate(32, 22); x.scale(0.22, 1); rad(x, 0, 0, 22, [[0, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]); x.restore();
+    } else if (kind === 'eyes') {
+      for (const ex of [22, 42]) { rad(x, ex, 32, 12, [[0, 'rgba(255,255,255,0.55)'], [1, 'rgba(255,255,255,0)']]); x.save(); x.translate(ex, 32); x.scale(1, 0.62); rad(x, 0, 0, 5.5, [[0, 'rgba(255,255,255,1)'], [0.6, 'rgba(255,255,255,0.9)'], [1, 'rgba(255,255,255,0)']]); x.restore(); }
+    } else if (kind === 'bubble') {
+      x.strokeStyle = 'rgba(255,255,255,0.75)'; x.lineWidth = 3; x.beginPath(); x.arc(32, 32, 24, 0, 6.2832); x.stroke();
+      rad(x, 32, 32, 24, [[0, 'rgba(255,255,255,0.05)'], [0.8, 'rgba(255,255,255,0.12)'], [1, 'rgba(255,255,255,0)']]); rad(x, 24, 23, 7, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,0)']]);
+    } else rad(x, 32, 32, 32, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,0)']]);   // (a hot blob of glow: the furnace's light on the floor)
+  }
+  return (HZC[kind] = c);
+}
+// the war drums' beat: two strokes every 2.4 s, each a jolt that dies away (0..1)
+const drumBeat = (t) => { const p = ((t % 2.4) + 2.4) % 2.4; return Math.exp(-p * 7) + (p > 0.42 ? 0.8 * Math.exp(-(p - 0.42) * 7) : 0); };
+const HAZARDS = {
+  // Savage: the wood is restless - leaves torn down from the crowns tumbling through the light, eyes watching from the dark under the
+  // trees, blinking and gone, fireflies that never settle
+  beast: function* (K) {
+    K.drift({ n: 80, box: [-6.5, 0, -5, 7.5, 5, 2.5], vel: [0.3, -0.45, 0.05], gust: 0.4, sway: [0.45, 0.12, 0.3], swayF: 1.0, size: 0.13, map: 'leaf', spin: 2.2, flip: true,
+      col: 0xffffff, col2: 0xe0e8c8, k: 2.4, alpha: 1, front: 0.35 });
+    yield;
+    K.drift({ n: 12, box: [-6.5, 0.45, -4.7, 7.5, 1.4, -3.9], sway: [0.03, 0.015, 0], swayF: 0.3, size: 0.22, map: 'eyes', col: 0xffb030, col2: 0xd8ff50, k: 1.6, add: true, alpha: 1,
+      life: 0.075, win: 0.5, blink: 1, ef: [0, 0, 0] });
+    K.drift({ n: 45, box: [-6.5, 0.2, -4.8, 7.5, 2.6, 0.6], sway: [0.7, 0.35, 0.5], swayF: 0.35, size: 0.055, col: 0xd8ff70, col2: 0xffe070, k: 1.5, add: true, alpha: 1, tw: 1.6, twK: 0.75, front: 0.3 });
+  },
+  // Miasma: sickly green fog rolling over the black water and creeping onto the bank, bubbles swelling and popping on the water,
+  // spores of it lifting off, a sick glow breathing under it
+  swamp: function* (K) {
+    const lo = K.q.density < 0.6, WY = -0.07;
+    K.haze({ x0: -22, x1: 24, z0: -16, z1: 3.5, y: 0.2, col: 0xb0cc58, col2: 0x506a28, opacity: 0.5, sc: [0.07, 0.11], v1: [0.006, 0.002], v2: [-0.009, 0.004], warp: 0.35, lane: 0.3, front: 0.25, edge: [0.1, 0.1, 0.2] });
+    if (!lo) K.haze({ x0: -22, x1: 24, z0: -18, z1: -2.2, y: 0.55, col: 0xa0bc50, col2: 0x48602a, opacity: 0.32, sc: [0.05, 0.08], v1: [-0.007, 0.003], v2: [0.008, -0.002], warp: 0.4, lane: 0.5, edge: [0.1, 0.2, 0.2] });
+    K.haze({ x0: -24, x1: 26, y0: 0, y1: 3.4, z: -6.5, col: 0x98b848, col2: 0x3a5020, opacity: 0.34, vert: true, sc: [0.09, 0.16], v1: [0.008, 0.004], v2: [-0.006, 0.01], warp: 0.4, edge: [0.08, 0.02, 0.6] });
+    yield;
+    K.drift({ n: 30, box: [-7, WY + 0.005, -9, 8, WY + 0.006, -2.8], map: 'ring', life: 0.2, size: 0.4, sq: 2.6, col: 0xe0f8c0, k: 1.4, alpha: 0.9, add: true, ef: [0.04, 0, 0.04] });
+    K.drift({ n: 110, box: [-6.5, 0, -8, 7.5, 1.8, 0.5], vel: [0.04, 0.12, 0], sway: [0.3, 0.1, 0.3], swayF: 0.4, size: 0.05, col: 0xc8f078, col2: 0x88d040, k: 1.4, add: true, alpha: 0.9, tw: 1.3, twK: 0.5, ef: [0.07, 0.3, 0.07] });
+    K.hzLight(1.2, 0.5, -4.6, 0x9ad050, 1.1, 7, (t) => 0.55 + 0.45 * Math.sin(t * 0.6) ** 2);
+  },
+  // Undying: pale souls rising out of the graves, swaying and thinning as they climb; the ground fog thick in the rows
+  undead: function* (K) {
+    K.haze({ x0: -22, x1: 24, z0: -14, z1: 4, y: 0.1, col: 0xc8d2f0, col2: 0x6a7498, opacity: 0.45, sc: [0.08, 0.12], v1: [0.008, 0.003], v2: [-0.006, 0.005], warp: 0.4, lane: 0.4, front: 0.3 });
+    if (K.q.density >= 0.6) K.haze({ x0: -22, x1: 24, z0: -14, z1: -1.8, y: 0.32, col: 0xb8c4e8, col2: 0x5a6488, opacity: 0.28, sc: [0.06, 0.09], v1: [-0.006, 0.004], v2: [0.007, -0.003], warp: 0.5, lane: 0.6 });
+    yield;
+    K.drift({ n: 26, box: [-7, 0.05, -4.4, 8, 3.0, -2.1], vel: [0, 0.3, 0], sway: [0.18, 0, 0.12], swayF: 0.8, size: 0.55, map: 'wisp', col: 0xc8daff, col2: 0x98e8dc, k: 1.3, add: true, alpha: 0.9, ef: [0.05, 0.4, 0.05], tw: 1.1, twK: 0.3 });
+    for (const [x0, x1] of [[-6, -3.2], [4.4, 7.5]]) K.drift({ n: 5, box: [x0, 0.05, -1.4, x1, 2.4, 1.4], vel: [0, 0.26, 0], sway: [0.16, 0, 0.1], swayF: 0.8, size: 0.34, map: 'wisp', col: 0xd8e6ff, col2: 0xa8f0e4, k: 1.4, add: true, alpha: 0.7, ef: [0.05, 0.4, 0.05], front: 0.5 });
+    K.drift({ n: 70, box: [-6.5, 0.1, -5, 7.5, 3.5, 1.5], vel: [0.02, 0.1, 0], sway: [0.25, 0.15, 0.25], swayF: 0.35, size: 0.035, col: 0xc8d8ff, k: 1.3, add: true, alpha: 0.8, tw: 1.2, twK: 0.5 });
+  },
+  // Scorching: the air over the sand wavers with heat; the wind drives sand through the hall in streaks, thicker in its gusts, and
+  // snakes ribbons of it over the floor; a veil of blown dust before the far wall; a hot glare breathes over the dunes
+  desert: function* (K) {
+    if (K.q.density >= 1) K.shimmer({ quads: [[-7, 8, 0, 1.7, -2.3], [-8, 9, 0, 2.4, -4.2]], k: 0.014 });
+    K.haze({ x0: -16, x1: 18, z0: -5.2, z1: 4, y: 0.03, col: 0xfff0d0, col2: 0xc8a070, opacity: 0.5, sc: [0.1, 0.45], v1: [-0.22, 0.01], v2: [-0.36, -0.02], warp: 0.25, lane: 0.5, front: 0.4, edge: [0.1, 0.12, 0.08] });
+    K.haze({ x0: -18, x1: 20, y0: 0, y1: 2.6, z: -2.6, col: 0xf0d4a0, col2: 0xb08c60, opacity: 0.45, vert: true, sc: [0.12, 0.22], v1: [-0.3, 0.02], v2: [-0.45, 0.04], warp: 0.4, edge: [0.08, 0.02, 0.55], lo: 0.3, hi: 0.8 });
+    K.haze({ x0: -18, x1: 20, y0: 0, y1: 3, z: -4.9, col: 0xffa040, col2: 0xff7020, opacity: 0.14, add: true, vert: true, sc: [0.08, 0.2], v1: [0.01, -0.05], v2: [-0.01, -0.08], warp: 0.3, pulse: 0.3, pulseF: 0.5, edge: [0.1, 0.05, 0.7] });
+    yield;
+    K.drift({ n: 320, box: [-7, 0.02, -4.8, 8.5, 1.6, 2.5], vel: [2.6, 0, 0.15], gust: 1.6, sway: [0, 0.08, 0.1], swayF: 1.5, size: 0.28, map: 'streak', col: 0xfff0d0, col2: 0xe0c090, k: 1.2, alpha: 0.85, front: 0.25, ef: [0.12, 0.25, 0.08] });
+    K.drift({ n: 120, box: [-7, 0.4, -5, 8.5, 3.5, 2], vel: [1.2, 0.05, 0], gust: 0.8, sway: [0.2, 0.25, 0.2], swayF: 0.6, size: 0.05, col: 0xf8dca8, alpha: 0.6, front: 0.3 });
+  },
+  // Bitter Cold: a blizzard in the cavern - flakes driven across it, gusting; snow streaming through the air and over the floor; a frost
+  // haze hanging before the ice and breathing like the cold's own breath
+  tundra: function* (K) {
+    K.haze({ x0: -16, x1: 18, z0: -6, z1: 4, y: 0.06, col: 0xf0f6ff, col2: 0xa8c0dc, opacity: 0.4, sc: [0.1, 0.35], v1: [-0.2, 0.01], v2: [-0.32, -0.03], warp: 0.3, lane: 0.5, front: 0.35 });
+    K.haze({ x0: -18, x1: 20, y0: 0, y1: 3.2, z: -3.0, col: 0xe8f2ff, col2: 0x9cb8d8, opacity: 0.26, vert: true, sc: [0.12, 0.25], v1: [-0.12, 0.01], v2: [-0.2, 0.02], warp: 0.5, pulse: 0.4, pulseF: 0.45, edge: [0.1, 0.05, 0.55] });
+    yield;
+    K.drift({ n: 900, box: [-7, 0, -5, 8.5, 5, 3], vel: [1.0, -0.6, 0.05], gust: 1.4, sway: [0.25, 0.15, 0.25], swayF: 1.1, size: 0.042, col: 0xffffff, col2: 0xe0ecff, k: 1.2, alpha: 0.95, front: 0.35 });
+    K.drift({ n: 70, box: [-5, 0, -2, 6.5, 3.5, 2.8], vel: [1.3, -0.7, 0], gust: 1.6, sway: [0.3, 0.2, 0.3], swayF: 0.9, size: 0.08, col: 0xffffff, alpha: 0.6, front: 0.25 });
+    K.drift({ n: 140, box: [-7.5, 0.02, -5, 8.5, 2.6, 2.5], vel: [2.4, -0.15, 0], gust: 2.2, size: 0.2, map: 'streak', col: 0xf4f8ff, alpha: 0.55, front: 0.25, ef: [0.12, 0.2, 0.08] });
+  },
+  // Crushing Deep: the weight of the sea - a heavy blue-green murk hanging in the hall, drips from the vault and the rings they
+  // leave, bubbles wobbling up, silt drifting, a light from far above wavering through it all
+  sea: function* (K) {
+    const WY = 0.05;
+    K.haze({ x0: -18, x1: 20, y0: -0.2, y1: 7, z: -3.6, col: 0x2a8078, col2: 0x0c3a40, opacity: 0.45, vert: true, sc: [0.07, 0.1], v1: [0.01, 0.006], v2: [-0.012, 0.009], warp: 0.4, edge: [0.08, 0.0, 0.3], lo: 0.15, hi: 0.8 });
+    K.haze({ x0: -16, x1: 18, y0: -0.2, y1: 5, z: -2.05, col: 0x2a8078, col2: 0x0c3a40, opacity: 0.22, vert: true, sc: [0.1, 0.12], v1: [-0.012, 0.008], v2: [0.01, 0.012], warp: 0.5, edge: [0.08, 0.0, 0.4] });
+    yield;
+    K.drift({ n: 24, box: [-6.5, WY, -4.4, 7.5, 6, -1.9], vel: [0, -4.2, 0], size: 0.1, map: 'drop', col: 0xdff8ff, k: 1.4, alpha: 0.9, add: true, ef: [0.02, 0.04, 0.02] });
+    K.drift({ n: 30, box: [-6.5, WY + 0.01, -4.4, 7.5, WY + 0.011, 1.2], map: 'ring', life: 0.55, size: 0.4, sq: 2.8, col: 0xcff4ff, k: 1.3, alpha: 0.8, add: true, ef: [0.04, 0, 0.04], front: 0.4 });
+    K.drift({ n: 55, box: [-6, 0.05, -4.5, 7, 4, 1.0], vel: [0.02, 0.3, 0], sway: [0.12, 0, 0.12], swayF: 1.6, size: 0.04, map: 'bubble', col: 0xcff8ff, alpha: 0.75, add: true, ef: [0.05, 0.2, 0.05] });
+    K.drift({ n: 110, box: [-6.5, 0.1, -4.6, 7.5, 4.5, 2], vel: [0.03, 0.02, 0], sway: [0.3, 0.2, 0.3], swayF: 0.25, size: 0.032, col: 0xafe8d8, alpha: 0.7, add: true });
+    K.hzLight(0.5, 3.4, -2.2, 0x5ad8c8, 1.6, 10, (t, p) => { p.L.position.set(0.5 + Math.sin(t * 0.21) * 4.5, 3.4 + Math.sin(t * 0.37) * 0.5, -2.2 + Math.sin(t * 0.17) * 1.2); return 0.72 + 0.28 * Math.sin(t * 1.3) * Math.sin(t * 0.7); });
+  },
+  // Drilled Ranks: the garrison drums - the king's banners tugged by the wind, smoke streaming off the torches and braziers, dust shaken
+  // down from the battlements and off the flagstones at every beat, the dust of a host drawn up beyond the walls
+  human: function* (K) {
+    const ZW = -4.8, HW = 4.2, bg = K.ref.banner;
+    if (bg) {
+      // (the banners share one cloth: its rows swing from the pole, the further from it the more, in waves blown along it)
+      const P = bg.attributes.position, Nn = bg.attributes.normal, X = new Float32Array(P.count), Y = new Float32Array(P.count); for (let i = 0; i < P.count; i++) { X[i] = P.getX(i); Y[i] = P.getY(i); }
+      let last = -1, lastLv = -1;
+      K.hzAnim((t, dt, lv) => {
+        if (t === last && lv === lastLv) return; last = t; lastLv = lv;
+        const g = Math.min(lv, 1.6) * (0.55 + 0.45 * Math.sin(t * 0.45) * Math.sin(t * 0.17 + 1)), pa = P.array, na = Nn.array;
+        for (let i = 0; i < P.count; i++) {
+          const x = X[i], d = 0.75 - Y[i], ph = d * 3.4 - t * 2.6 + x * 4.5, A = 0.03 + 0.08 * g, sw = 0.07 * g * Math.sin(t * 0.9);
+          const z = A * d * Math.sin(ph) + sw * d, dzx = A * d * Math.cos(ph) * 4.5, dzy = -(A * Math.sin(ph) + A * d * Math.cos(ph) * 3.4 + sw), l = Math.hypot(dzx, dzy, 1);
+          pa[i * 3 + 2] = z; na[i * 3] = -dzx / l; na[i * 3 + 1] = -dzy / l; na[i * 3 + 2] = 1 / l;
+        }
+        P.needsUpdate = true; Nn.needsUpdate = true;
+      });
+    }
+    for (const f of K.fires()) K.drift({ n: 16, box: [f[0] - 0.05, f[1] + 0.05, f[2] - 0.05, f[0] + 0.05, f[1] + 2.0, f[2] + 0.05], vel: [0, 0.36, 0], sway: [0.08, 0, 0.06], swayF: 0.7, size: 0.36, grow: 2.4, lean: 0.5, map: 'puff', col: 0x3a383e, col2: 0x242228, alpha: 0.9, ef: [0, 0.22, 0], front: 0.5 });
+    yield;
+    const gh = K.haze({ x0: -16, x1: 18, z0: ZW, z1: 4, y: 0.05, col: 0xd0c6ae, col2: 0x8a8270, opacity: 0.3, sc: [0.12, 0.2], v1: [0.05, 0.01], v2: [0.08, -0.01], warp: 0.4, lane: 0.5, front: 0.35, edge: [0.1, 0.12, 0.05] });
+    const far = K.haze({ x0: -30, x1: 32, y0: 0, y1: 6.5, z: -12, col: 0x9a90a0, col2: 0x4a4658, opacity: 0.32, vert: true, sc: [0.05, 0.1], v1: [0.02, -0.012], v2: [0.03, -0.02], warp: 0.4, edge: [0.08, 0.0, 0.5] });
+    const dm = K.drift({ n: 70, box: [-6.5, 0.05, ZW + 0.05, 7.5, HW, ZW + 1.0], vel: [0.05, -0.9, 0.05], sway: [0.1, 0, 0.05], swayF: 1, size: 0.04, col: 0xd0c8b0, alpha: 0.7 });
+    const kick = K.drift({ n: 70, box: [-6, 0.02, ZW + 0.2, 7.5, 0.7, 2.5], vel: [0.15, 0.05, 0], sway: [0.2, 0.1, 0.2], swayF: 0.6, size: 0.24, map: 'puff', col: 0xa89c84, col2: 0x8a806c, alpha: 0.8 });
+    K.hzAnim((t) => { const d = drumBeat(t); if (gh) gh.uniforms.uOp.value = (0.2 + 0.45 * d) * 1.5; if (far) far.uniforms.uOp.value = (0.26 + 0.14 * d) * 1.5; if (dm) dm.uniforms.uAlpha.value = 0.25 + 0.75 * d; if (kick) kick.uniforms.uAlpha.value = 0.12 + 0.88 * d; });
+  },
+  // Curse: violet smoke curling along the floor out of the stair's dark, rising thin at the back; the curse's glyphs lifting off the
+  // floor like embers and burning out
+  cultist: function* (K) {
+    K.haze({ x0: -18, x1: 20, z0: -5, z1: 4, y: 0.05, col: 0x8a5cc8, col2: 0x2c1448, opacity: 0.5, sc: [0.17, 0.17], v1: [0.015, 0.03], v2: [-0.03, 0.02], warp: 1.1, lane: 0.4, front: 0.3 });
+    if (K.q.density >= 0.6) K.haze({ x0: -18, x1: 20, z0: -5, z1: 1, y: 0.22, col: 0x7a4cb8, col2: 0x24103c, opacity: 0.3, sc: [0.12, 0.14], v1: [-0.02, 0.025], v2: [0.025, -0.015], warp: 1.3, lane: 0.5 });
+    K.haze({ x0: -18, x1: 20, y0: 0, y1: 2.6, z: -4.6, col: 0x6a3ca8, col2: 0x200c34, opacity: 0.3, vert: true, sc: [0.12, 0.2], v1: [0.01, -0.06], v2: [-0.01, -0.09], warp: 0.9, edge: [0.1, 0.05, 0.75] });
+    yield;
+    K.drift({ n: 34, box: [-6.5, 0.1, -4.6, 7.5, 3.5, 0.6], vel: [0.02, 0.22, 0], sway: [0.25, 0.05, 0.2], swayF: 0.5, size: 0.16, map: 'glyph', spin: 0.4, col: 0x8a3cff, col2: 0x4ec828, k: 1, add: true, alpha: 1, tw: 2.5, twK: 0.4, ef: [0.08, 0.3, 0.08], front: 0.25 });
+    K.drift({ n: 80, box: [-6.5, 0, -4.8, 7.5, 2.5, 1], vel: [0.03, 0.18, 0], sway: [0.3, 0.1, 0.3], swayF: 0.6, size: 0.035, col: 0xb070ff, k: 1.2, add: true, alpha: 0.9, tw: 3, twK: 0.5, ef: [0.07, 0.3, 0.07] });
+  },
+  // Furnace Heat: the forge's furnace roaring - its glow pulsing over the floor and the rock on the left, sparks and embers rising
+  // and drifting off, smoke rolling up the face and from the chimney
+  construct: function* (K) {
+    const FX = -5.2, FZ = -3.9, beat = (t) => 0.5 + 0.5 * (0.6 * Math.sin(t * 1.7) + 0.4 * Math.sin(t * 0.63 + 1)) ** 2 + 0.12 * Math.sin(t * 7.3) * Math.sin(t * 3.1);
+    K.hzGlow({ x: -4.0, z: -3.0, w: 7.5, d: 4.4, y: 0.014, col: 0xff6a20, opacity: 0.75, pulse: beat });
+    K.hzGlow({ x: -4.6, y: 1.3, z: -3.9, w: 6, d: 4, upright: true, col: 0xff7a30, opacity: 0.5, pulse: beat, order: 5 });
+    if (K.forgeLight()) K.hzPulse(K.forgeLight(), (t) => 0.55 + 0.9 * beat(t));
+    yield;
+    K.drift({ n: 160, box: [-6.5, 0.3, -4.6, -0.5, 4.5, -1.9], vel: [0.12, 0.75, 0], sway: [0.25, 0.1, 0.2], swayF: 1.4, size: 0.05, col: 0xffc060, col2: 0xff6a18, k: 1.6, add: true, alpha: 1.0, tw: 9, twK: 0.5, ef: [0.15, 0.35, 0.15], lean: 0.25 });
+    K.drift({ n: 60, box: [-6.5, 0, -4.6, 7.5, 4.5, 1.5], vel: [0.2, 0.45, 0], sway: [0.3, 0.15, 0.3], swayF: 1.0, size: 0.035, col: 0xffb050, col2: 0xff7a28, k: 1.4, add: true, alpha: 0.85, tw: 7, twK: 0.5, ef: [0.07, 0.3, 0.07] });
+    K.drift({ n: 24, box: [FX - 0.12, 1.35, FZ - 0.12, FX + 0.12, 6.5, FZ + 0.12], vel: [0, 0.38, 0], sway: [0.1, 0, 0.08], swayF: 0.6, size: 0.5, grow: 2.5, lean: 0.35, map: 'puff', col: 0x4a423a, col2: 0x2a2620, alpha: 0.55, ef: [0, 0.35, 0] });
+    K.haze({ x0: -20, x1: 22, y0: 0.5, y1: 8, z: -4.25, col: 0x5a5048, col2: 0x1a1410, opacity: 0.45, vert: true, sc: [0.09, 0.12], v1: [0.01, -0.05], v2: [0.02, -0.08], warp: 0.5, edge: [0.1, 0.35, 0.2] });
+  }
+};
+
 // ------------------------------------------------------------------ the manager
 function create(o) {
   const T = window.THREE, D3 = window.DC3D;
@@ -1416,6 +1703,9 @@ function create(o) {
   const S = D3.scenery, scene = o.scene;
   let Q = QUALITY[o.quality] || QUALITY.medium;
   const TIME = { value: 0 };   // the clock every living touch reads (one uniform object shared by their shaders)
+  // the hazard's: its clock (still while calm), its level, the particles' pixels a unit at a unit's distance and their largest size
+  const WT = { value: 0 }, HZ = { value: 1 }, PX = { value: 600 }, PXM = { value: 64 };
+  let calm = false; try { calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* ignore */ }
   // the pooled lights: always there, dark when no region uses them
   const pool = [];
   for (let i = 0; i < LIGHTS; i++) { const L = new T.PointLight(0xffa860, 0, 6, 1.6); L.name = 'idle:sceneryLight' + i; scene.add(L); pool.push({ L, used: false, base: 0, fl: 0, ph: i * 1.7 }); }
@@ -1435,9 +1725,17 @@ function create(o) {
     freeCurrent();
     const reg = REGIONS[key]; if (!reg) { cur = { key, root: null, done: true, none: true }; return; }
     const root = new T.Group(); root.name = 'idle:scenery:' + key;
-    cur = { key, reg, root, anims: [], bins: {}, objects: 0, t0: performance.now(), ms: 0, maxStep: 0, compileMs: 0, done: false, token: ++token };
+    cur = { key, reg, root, anims: [], hzAnims: [], bins: {}, objects: 0, t0: performance.now(), ms: 0, maxStep: 0, compileMs: 0, done: false, token: ++token };
     const K = kit(cur);
-    try { cur.it = reg.build(K); } catch (e) { console.warn('scenery: ' + key + ': ' + (e && e.message || e)); cur.done = true; cur.failed = true; }
+    // (the build, then the region's hazard laid over it in a group of its own; a hazard that fails leaves the place standing)
+    const hz = HAZARDS[key], c = cur;
+    const all = function* () {
+      yield* reg.build(K); if (!hz) return;
+      const g = new T.Group(); g.name = 'idle:hazard'; g.visible = HZ.value > 0; root.add(g); c.hz = g; c.into = g;
+      try { yield* hz(K); } catch (e) { console.warn('scenery: hazard ' + key + ': ' + (e && e.stack || e)); }
+      c.into = null;
+    };
+    try { cur.it = all(); } catch (e) { console.warn('scenery: ' + key + ': ' + (e && e.message || e)); cur.done = true; cur.failed = true; }
     bg.setHex(reg.look.fog); fog.color.setHex(reg.look.fog);
   }
   function step(R) {
@@ -1482,6 +1780,7 @@ function create(o) {
   // ---------------------------------------------------------------- the kit
   function kit(c) {
     const root = c.root;
+    const hzTex = (k) => { const m = c.hzTex || (c.hzTex = {}); if (m[k]) return m[k]; const t = new T.CanvasTexture(hzCanvas(k)); if (k === 'noise') t.wrapS = t.wrapT = T.RepeatWrapping; if (k === 'leaf') t.colorSpace = T.SRGBColorSpace; return (m[k] = t); };
     const own = (obj, o2) => {
       o2 = o2 || {};
       if (o2.at) obj.position.set(o2.at[0], o2.at[1], o2.at[2]);
@@ -1490,12 +1789,12 @@ function create(o) {
       const cast = !!o2.cast && Q.shadows, recv = o2.receive !== false && Q.shadows;
       obj.traverse(m => { if (m.isMesh || m.isInstancedMesh) { m.castShadow = cast && !(m.material && m.material.transparent); m.receiveShadow = recv;
         if (m.material && m.material.vertexColors && !m.geometry.attributes.color && m.geometry.attributes.position) aoAttr(T, m.geometry, () => 1); } });   // (a shaded stone on a piece with no shading of its own: white, not black)
-      root.add(obj); c.objects++;
+      (c.into || root).add(obj); c.objects++;
       if (o2.merge && obj.isMesh) { const k = obj.material.uuid + (obj.castShadow ? 'c' : '') + (obj.geometry.attributes.color ? 'v' : ''); (c.bins[k] || (c.bins[k] = [])).push(obj); }
       return obj;
     };
     const K = {
-      T, S, q: Q, lane: LANE,
+      T, S, q: Q, lane: LANE, ref: {},
       n: (x) => x > 0 ? Math.max(1, Math.round(x * Q.density)) : 0,
       rng,
       seen: (x) => Math.abs(x - 0.5) < SEEN,
@@ -1582,6 +1881,7 @@ function create(o) {
         const ud = g.userData, ph = (p.seed || 1) * 1.37;
         if (ud.anim) c.anims.push((t) => { ud.anim(t, ph); g.updateMatrixWorld(true); });     // (the diorama's matrices are frozen: what moves updates its own)
         if (ud.near) c.anims.push((t, dt) => { ud.near(t, ph, 9, dt); g.updateMatrixWorld(true); });
+        if (kind === 'brazier') (c.fires || (c.fires = [])).push([x, 1.0, z]);
         if (kind === 'brazier' && p.light !== false) K.light(x, 0.95, z, p.cold ? 0x8a9cff : 0xff8a3a, p.cold ? 1.1 : 1.3, p.cold ? 8 : 6, p.cold ? 0.2 : 0.3);
         return g;
       },
@@ -1598,6 +1898,7 @@ function create(o) {
         const glow = new T.Sprite(new T.SpriteMaterial({ map: gt, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6 }));
         glow.position.copy(lp); glow.position.z -= 0.08; glow.scale.setScalar(1.7); root.add(glow);
         c.anims.push((t) => { const k = Math.sin(t * 15 + ph) * 0.6 + Math.sin(t * 23.7 + ph * 1.3) * 0.4; glow.material.opacity = 0.55 + 0.1 * k; core.material.opacity = 0.85 + 0.15 * k; });
+        (c.fires || (c.fires = [])).push([lp.x + Math.sin(p.face || 0) * 0.08, lp.y + 0.12, lp.z + Math.cos(p.face || 0) * 0.08]);
         if (p.light !== false) K.light(lp.x + Math.sin(p.face || 0) * 0.35, lp.y, lp.z + Math.cos(p.face || 0) * 0.35, 0xff9a48, p.lightK || 2.4, p.lightD || 6.5, 0.22);
         return g;
       },
@@ -1884,7 +2185,7 @@ function create(o) {
         add2(S.rbox(0.36, 0.09, 0.22, 0.04).clone(), new T.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.75 }), -0.02, 0.01, 0);
         add2(new T.CylinderGeometry(0.02, 0.03, 0.18, 20), o.iron, 0.28, 0.01, 0).rotation.z = Math.PI / 2; add2(new T.CylinderGeometry(0.015, 0.015, 0.2, 20), o.wood, -0.28, 0.08, 0);
         own(g, { at: [x, 0, z], rot: o.rot || 0, scale: o.scale || 0.55, cast: true }); g.userData.idleJoin = true;
-        if (o.light !== false) { const sc = o.scale || 0.55, rr = o.rot || 0; K.light(x + Math.sin(rr) * 0.45 * sc, 0.5 * sc, z + Math.cos(rr) * 0.45 * sc, 0xff6a20, 1.6, 5, 0.25); }
+        if (o.light !== false) { const sc = o.scale || 0.55, rr = o.rot || 0; c.forge = K.light(x + Math.sin(rr) * 0.45 * sc, 0.5 * sc, z + Math.cos(rr) * 0.45 * sc, 0xff6a20, 1.6, 5, 0.25); }
         return g;
       },
       // light through moving water on what lies under it: two drifting layers of caustics, o { y(x, z), x0, x1, z0, z1, col, opacity, rep }
@@ -2062,7 +2363,99 @@ function create(o) {
         }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
         g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g;
-      }
+      },
+      // ---- the hazard's pieces (HAZARDS): into the hazard group, shown at the setHazard level, moving on the hazard clock (still while calm)
+      // a field of particles, one draw: o { n (at level 1, scaled by the quality), box:[x0, y0, z0, x1, y1, z1] (they wrap through it), vel:[x, y, z]
+      // units/s, gust (more x speed in gusts that sweep along x), sway:[x, y, z], swayF, size (units), col, col2 (each a mix of the two), alpha,
+      // add (additive), map: 'dot'|'puff'|'streak'|'drop'|'wisp'|'eyes'|'bubble' (a sprite), 'leaf'|'glyph' (one of four, turning: spin, flip
+      // tumbles it), 'ring' (a bubble that swells and pops, flattened by sq), tw/twK (twinkle speed, depth), life (cycles/s), win (the part of
+      // a life it shows), blink, grow (bigger as it rises), lean (drifts x as it rises), ef:[x, y, z] the edges it fades in at (box parts),
+      // front (its alpha in front of the battle), k (brightness: its colours times k) } -> its material (uniforms.uAlpha to pulse it)
+      drift(o) {
+        const n0 = K.n(o.n); if (!n0) return null;
+        const N = Math.round(n0 * DEN), R = rng(o.seed || (n0 * 131 + (o.box[0] * 7 | 0) + 977)), p = new Float32Array(N * 3), a = new Float32Array(N * 4);
+        for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) p[i * 3 + k] = R(); for (let k = 0; k < 4; k++) a[i * 4 + k] = R(); }
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p, 3)); geo.setAttribute('aR', new T.BufferAttribute(a, 4));
+        const b = o.box, map = o.map || 'dot', V = (v) => new T.Vector3(v ? v[0] : 0, v ? v[1] : 0, v ? v[2] : 0);
+        const m = new T.ShaderMaterial({
+          uniforms: { uT: WT, uLv: HZ, uPx: PX, uMax: PXM, uDen: { value: DEN }, uB0: { value: new T.Vector3(b[0], b[1], b[2]) }, uBS: { value: new T.Vector3(Math.max(1e-3, b[3] - b[0]), Math.max(1e-3, b[4] - b[1]), Math.max(1e-3, b[5] - b[2])) },
+            uVel: { value: V(o.vel) }, uSway: { value: V(o.sway) }, uEF: { value: V(o.ef || [0.07, 0.07, 0.07]) }, uSwayF: { value: o.swayF || 1 }, uGust: { value: o.gust || 0 },
+            uSize: { value: (o.size || 0.04) * 1.6 }, uAlpha: { value: o.alpha === undefined ? 1 : o.alpha }, uFront: { value: o.front === undefined ? 0.3 : o.front }, uSpin: { value: o.spin || 0 },
+            uTw: { value: o.tw || 0 }, uTwK: { value: o.twK || 0 }, uLife: { value: o.life || 0 }, uWin: { value: o.win || 1 }, uBlink: { value: o.blink || 0 }, uGrow: { value: o.grow || 0 }, uLean: { value: o.lean || 0 },
+            uCol: { value: new T.Color(o.col === undefined ? 0xffffff : o.col).multiplyScalar(o.k || 1) }, uCol2: { value: new T.Color(o.col2 === undefined ? (o.col === undefined ? 0xffffff : o.col) : o.col2).multiplyScalar(o.k || 1) },
+            uMap: { value: hzTex(map === 'ring' ? 'dot' : map) }, uMode: { value: map === 'ring' ? 2 : map === 'leaf' || map === 'glyph' ? 1 : 0 }, uAdd: { value: o.add ? 1 : 0 },
+            uAtlas: { value: map === 'leaf' || map === 'glyph' ? 1 : 0 }, uFlip: { value: o.flip ? 1 : 0 }, uSq: { value: o.sq || 1 },
+            fogColor: { value: new T.Color() }, fogNear: { value: 1 }, fogFar: { value: 2000 } },
+          vertexShader: HZ_PTS_VS, fragmentShader: HZ_PTS_FS, transparent: true, depthWrite: false, fog: true, blending: o.add ? T.AdditiveBlending : T.NormalBlending
+        });
+        const pts = new T.Points(geo, m); pts.frustumCulled = false; pts.renderOrder = o.order || 4; pts.name = 'idle:hz:' + map; own(pts, { receive: false }); return m;
+      },
+      // a sheet of haze: lying at y over x0..x1, z0..z1, or (vert) standing at z over x0..x1, y0..y1: o { col, col2, opacity, add, sc:[x, y] noise
+      // per unit, v1, v2 (its two layers' drift: the picture moves against it), warp (curl), pulse, pulseF, lane / front (its alpha in the
+      // battle's lane / in front of it), edge:[sides, near or foot, far or top] fades (0..0.5 of it), lo, hi (where the noise turns to haze) }
+      haze(o) {
+        const vert = !!o.vert, geo = vert ? new T.PlaneGeometry(o.x1 - o.x0, o.y1 - o.y0) : new T.PlaneGeometry(o.x1 - o.x0, o.z1 - o.z0);
+        if (vert) geo.translate((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, o.z); else { geo.rotateX(-Math.PI / 2); geo.translate((o.x0 + o.x1) / 2, o.y, (o.z0 + o.z1) / 2); }
+        const e = o.edge || [0.1, 0.1, 0.1], v2 = (v, d) => new T.Vector2(v ? v[0] : d[0], v ? v[1] : d[1]);
+        const m = new T.ShaderMaterial({
+          uniforms: { uT: WT, uLv: HZ, uMap: { value: hzTex('noise') }, uCol: { value: new T.Color(o.col) }, uCol2: { value: new T.Color(o.col2 === undefined ? o.col : o.col2) },
+            uEdge: { value: new T.Vector3(e[0], e[1], e[2]) }, uV1: { value: v2(o.v1, [0.01, 0]) }, uV2: { value: v2(o.v2, [-0.01, 0.005]) }, uSc: { value: v2(o.sc, [0.1, 0.1]) },
+            uOp: { value: (o.opacity || 0.3) * 1.5 }, uAdd: { value: o.add ? 1 : 0 }, uWarp: { value: o.warp || 0 }, uPulse: { value: o.pulse || 0 }, uPulseF: { value: o.pulseF || 1 },
+            uLane: { value: o.lane === undefined ? 1 : o.lane }, uFront: { value: o.front === undefined ? 0.3 : o.front }, uVert: { value: vert ? 1 : 0 }, uLo: { value: o.lo === undefined ? 0.2 : o.lo }, uHi: { value: o.hi === undefined ? 0.72 : o.hi },
+            fogColor: { value: new T.Color() }, fogNear: { value: 1 }, fogFar: { value: 2000 } },
+          vertexShader: HZ_HAZE_VS, fragmentShader: HZ_HAZE_FS, transparent: true, depthWrite: false, fog: true, side: T.DoubleSide, blending: o.add ? T.AdditiveBlending : T.NormalBlending
+        });
+        const me = new T.Mesh(geo, m); me.renderOrder = o.order || 3; me.name = 'idle:hz:haze'; own(me, { receive: false }); return m;
+      },
+      // heat shimmer (one a diorama, only High has it): o { quads:[[x0, x1, y0, y1, z]], k }. When it is drawn, the band of the
+      // picture its quads cover on screen (not the whole picture) is copied, and the quads draw that band back slightly bent.
+      shimmer(o) {
+        const pos = [], uv = [], idx = [], ends = [];
+        for (const [x0, x1, y0, y1, z] of o.quads) {
+          const n = pos.length / 3; pos.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z); uv.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+          const yt = y0 + 0.95 * (y1 - y0); // above this the shader discards (k < 0.01)
+          for (const v of [[x0, y0, z], [x1, y0, z], [x1, yt, z], [x0, yt, z]]) ends.push(new T.Vector3(...v));
+        }
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeBoundingSphere();
+        const m = new T.ShaderMaterial({ uniforms: { uFB: { value: null }, uMap: { value: hzTex('noise') }, uRes: { value: new T.Vector2(1, 1) }, uY0: { value: 0 }, uT: WT, uLv: HZ, uK: { value: o.k || 0.008 } },
+          vertexShader: HZ_HAZE_VS, fragmentShader: HZ_SHIM_FS, transparent: true, depthWrite: false });
+        const me = new T.Mesh(geo, m); me.renderOrder = -1; me.name = 'idle:hz:shimmer';
+        const sz = new T.Vector2(), at = new T.Vector2(), v = new T.Vector3();
+        me.onBeforeRender = (r, sc, cam) => {
+          r.getDrawingBufferSize(sz);
+          let lo = 1, hi = -1;
+          for (const e of ends) { v.copy(e).applyMatrix4(me.matrixWorld).project(cam); if (v.y < lo) lo = v.y; if (v.y > hi) hi = v.y; }
+          const pad = 12, y0 = Math.max(0, Math.floor((Math.max(-1, lo) * 0.5 + 0.5) * sz.y) - pad), y1 = Math.min(sz.y, Math.ceil((Math.min(1, hi) * 0.5 + 0.5) * sz.y) + pad);
+          const h = Math.max(32, Math.min(sz.y, Math.ceil((y1 - y0) / 32) * 32)); // rounded up, so a small camera move does not remake it
+          let fb = m.uniforms.uFB.value;
+          if (!fb || fb.image.width !== sz.x || fb.image.height !== h) { if (fb) fb.dispose(); fb = new T.FramebufferTexture(sz.x, h); fb.minFilter = fb.magFilter = T.LinearFilter; m.uniforms.uFB.value = fb; m.uniforms.uRes.value.set(sz.x, h); }
+          at.set(0, Math.max(0, Math.min(y0, sz.y - h))); m.uniforms.uY0.value = at.y;
+          r.copyFramebufferToTexture(at, fb);
+        };
+        own(me, { receive: false }); return m;
+      },
+      // a hot glow laid on the floor (or, upright, on a wall facing +z), pulsing with pulse(t) 0..1+: o { x, y, z, w, d, col, opacity, pulse, upright }
+      hzGlow(o) {
+        const geo = new T.PlaneGeometry(o.w, o.d); if (!o.upright) geo.rotateX(-Math.PI / 2);
+        const m = new T.MeshBasicMaterial({ map: hzTex('glow'), color: o.col, transparent: true, opacity: o.opacity, blending: T.AdditiveBlending, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+        const me = new T.Mesh(geo, m); me.position.set(o.x, o.y || 0.01, o.z); me.renderOrder = o.order || 2; me.name = 'idle:hz:glow'; own(me, { receive: false });
+        c.hzAnims.push((t, dt, lv) => { m.opacity = o.opacity * Math.min(lv, 1.6) * (o.pulse ? o.pulse(t) : 1); });
+        return m;
+      },
+      // one of the pooled lights for the hazard (null when none is free): intensity times fn(t, pool entry) times the level (fn may move it)
+      hzLight(x, y, z, col, intensity, distance, fn) {
+        const p = K.light(x, y, z, col, intensity, distance, 0); if (!p) return null;
+        c.hzAnims.push((t, dt, lv) => { p.base = intensity * (fn ? fn(t, p) : 1) * Math.min(lv, 1.5); p.L.intensity = p.base; });
+        return p;
+      },
+      // a light the place already has (a pool entry), its strength swung by fn(t) as far as the level takes it
+      hzPulse(p, fn) {
+        const b0 = p.base;
+        c.hzAnims.push((t, dt, lv) => { p.base = b0 * (1 + (fn(t) - 1) * Math.min(lv, 1.5)); if (!p.fl) p.L.intensity = p.base; });
+      },
+      hzAnim(fn) { c.hzAnims.push(fn); },   // fn(t hazard clock, dt, level) every frame
+      fires() { return c.fires || []; },    // where the torches and braziers burn: [[x, y, z]]
+      forgeLight() { return c.forge || null; }
     };
     return K;
   }
@@ -2075,6 +2468,10 @@ function create(o) {
     background: bg,
     QUALITY,
     setRegion(key) { if (disposed) return; if (cur && cur.key === key) return; start(key); },
+    setHazard(level) { const v = Math.max(0, +level || 0); HZ.value = v; if (cur && cur.hz) cur.hz.visible = v > 0; },
+    get hazard() { return HZ.value; },
+    setCalm(on) { calm = !!on; },
+    get calm() { return calm; },
     setQuality(q) {
       const nq = QUALITY[q] || QUALITY.medium; if (nq === Q) return; const old = Q; Q = nq;
       if (cur && !cur.none && (old.density !== Q.density || old.shadows !== Q.shadows || old.grass !== Q.grass)) { const k = cur.key; freeCurrent(); start(k); }
@@ -2083,7 +2480,7 @@ function create(o) {
       if (disposed) return;
       camRef = view && view.camera || camRef; if (R) rendRef = R;
       if (cur && !cur.done) step(R); else if (cur && cur.wait && R) waiting(R);
-      T0 += dt; TIME.value = T0; S.tick(T0);
+      T0 += dt; TIME.value = T0; S.tick(T0); if (!calm) WT.value += dt;
       if (!ready || !cur) return;
       const L = cur.reg.look, D0 = view && view.D0 || 6;
       fog.near = D0 + L.near; fog.far = D0 + L.far;
@@ -2091,11 +2488,13 @@ function create(o) {
       if (cur.motes && R) cur.motes.uniforms.uH.value = R.domElement.height / (2 * Math.tan(15 * Math.PI / 180));
       for (const p of pool) if (p.used && p.fl) p.L.intensity = p.base * (1 + p.fl * (0.55 * Math.sin(T0 * 11 + p.ph) + 0.3 * Math.sin(T0 * 17.3 + p.ph * 2) + 0.15 * Math.sin(T0 * 29 + p.ph)));
       for (const a of cur.anims) a(T0, dt);
+      if (R) { const fov = camRef && camRef.fov || 30; PX.value = R.domElement.height / (2 * Math.tan(fov * Math.PI / 360)); PXM.value = 64 * R.getPixelRatio(); }
+      for (const a of cur.hzAnims) a(WT.value, calm ? 0 : dt, HZ.value);
     },
     info() {
       return { key: cur ? cur.key : null, ready, building: M.building, buildMs: cur ? (cur.buildMs || Math.round(cur.ms)) : 0, stepMs: cur ? Math.round(cur.ms) : 0,
         maxStepMs: cur ? Math.round(cur.maxStep || 0) : 0, maxStepAt: cur ? cur.maxAt : 0, stepLog: cur && cur.log ? cur.log.slice() : [], steps: cur ? cur.steps : 0, compileMs: cur ? Math.round(cur.compileMs || 0) : 0, objects: cur ? cur.objects : 0,
-        lights: pool.filter(p => p.used).length, quality: Q.name, failed: !!(cur && cur.failed) };
+        lights: pool.filter(p => p.used).length, quality: Q.name, failed: !!(cur && cur.failed), hazard: { level: HZ.value, calm, shown: !!(cur && cur.hz && cur.hz.visible), parts: cur && cur.hz ? cur.hz.children.length : 0 } };
     },
     dispose() {
       if (disposed) return; freeCurrent(); disposed = true;
