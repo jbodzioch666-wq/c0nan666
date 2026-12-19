@@ -816,7 +816,7 @@ function onEvent(e, live) {
       if (live) { sceneHit(e); if (e.src === 'strike') sfx(e.crit ? 'crit' : 'hit', 0.07); else if (e.crit && e.src === 'hero') sfx('crit', 0.5); else if (e.src === 'hero') sfx('hit', 0.45); }
       break;
     case 'miss':
-      if (live && sc.mob && spendFloat(false)) { const p = monPos(sc.mob); sideFloat(p, 'miss', '#8a97a1', 13); }
+      if (live && sc.mob && spendFloat(false)) { const p = monPos(sc.mob); sideFloat(p, 'miss', '#ffffff', 13); }
       if (live && e.src === 'strike') sfx('miss', 0.1);
       break;
     case 'heroHurt':

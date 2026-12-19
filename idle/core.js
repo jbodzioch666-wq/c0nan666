@@ -261,7 +261,7 @@ var TRADE_XP = (function () {
 })();
 
 var QUALITIES = [
-  { id: 0, name: 'Normal', color: '#cdd6d9', mult: 1,   affixes: 0, w: 55 },
+  { id: 0, name: 'Normal', color: '#ffffff', mult: 1,   affixes: 0, w: 55 },
   { id: 1, name: 'Magic',  color: '#6aa9ff', mult: 1.5, affixes: 1, w: 28 },
   { id: 2, name: 'Rare',   color: '#ffd24a', mult: 2.2, affixes: 2, w: 12 },
   { id: 3, name: 'Set',    color: '#5fd07a', mult: 3.0, affixes: 2, w: 4 },

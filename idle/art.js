@@ -708,7 +708,7 @@ const TUNDRA_SKIN = [
 ];
 const COL = {
   amber:'#e8a54b', green:'#74bf7e', red:'#d1495b', dim:'#7c8994', gold:'#d9b25c',
-  cyan:'#57b8ab', purple:'#a689d1', text:'#cdd6d9', blue:'#6fa0d6', yellow:'#d8c76a',
+  cyan:'#57b8ab', purple:'#a689d1', text:'#ffffff', blue:'#6fa0d6', yellow:'#d8c76a',
   white:'#f2f5f6', floor:'#232c36', wall:'#171b21', logdefault:'#9fb2bb',
   bossOrange:'#ff5a28', tavern:'#ff9f43',
   brightGreen:'#39ff6e', brightRed:'#ff2d2d',

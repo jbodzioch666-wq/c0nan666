@@ -80,9 +80,9 @@
   --stone-hi:rgba(255,255,255,0.055);
   --brass:#8a6a3a;
   --brass-hi:#c79a54;
-  --ink:#cdd6d9;
-  --ink-dim:#8a97a1;
-  --ink-faint:#526069;
+  --ink:#ffffff;
+  --ink-dim:#ffffff;
+  --ink-faint:#ffffff;
   --amber:#e8a54b;
   --amber-dim:#a97638;
   --gold:#d9b25c;
@@ -177,7 +177,7 @@ a { color: var(--teal); }
 .log .cls-good{ color:var(--green); }
 .log .cls-loot{ color:var(--teal); }
 .log .cls-magic{ color:var(--violet); }
-.log .cls-{ color:#9fb2bb; }
+.log .cls-{ color:#ffffff; }
 
 /* ---------- panels, rows, bars, lists, quality colours ---------- */
 .panel{
