@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depthcrawl Idle - the camp (DCCamp3D)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0e; color: #d8d4c8; font: 12px/1.35 system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  body.box #view { inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); outline: 1px solid #44445a; }
+  #ui { position: fixed; left: 8px; top: 8px; right: 300px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; pointer-events: none; }
+  #ui > * { pointer-events: auto; }
+  #ui h1 { font-size: 13px; margin: 0 8px 0 0; color: #e8a54b; }
+  button { background: rgba(32,32,42,.85); color: #e8e4d8; border: 1px solid #44445a; border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #e8a54b; }
+  label, select { background: rgba(32,32,42,.85); border: 1px solid #33334a; border-radius: 4px; padding: 2px 6px; font: inherit; color: inherit; }
+  #levels { position: fixed; left: 8px; bottom: 8px; display: grid; grid-template-columns: 78px 120px 22px; gap: 2px 6px; align-items: center; background: rgba(10,10,14,.7); border: 1px solid #2a2a36; border-radius: 4px; padding: 6px 8px; }
+  #levels span.n { color: #e8a54b; text-align: right; }
+  #levels .sel { color: #ffd38a; }
+  #stats { position: fixed; right: 8px; top: 8px; width: 284px; font: 11px/1.4 ui-monospace, monospace; color: #b8c0c8; background: rgba(10,10,14,.7); border: 1px solid #2a2a36; border-radius: 4px; padding: 6px 8px; white-space: pre; }
+  body.shot #ui, body.shot #stats, body.shot #levels { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="ui">
+  <h1>DCCamp3D</h1>
+  <button data-all="0">all tier 0</button><button data-all="1">all tier 1</button><button data-all="2">all tier 2</button><button data-all="3">all tier 3</button><button id="mixed">mixed</button>
+  <select id="who"></select><button id="build">build</button>
+  <select id="q"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+  <label><input type="checkbox" id="calm"> calm</label>
+  <label><input type="checkbox" id="pause"> pause</label>
+</div>
+<div id="levels"></div>
+<div id="stats">loading...</div>
+<script src="vendor/three.min.js"></script>
+<script src="m3d.js"></script>
+<script src="camp3d.js"></script>
+<script>
+/* The test and reference page for idle/camp3d.js: the whole camp in the window, a level slider per building, buttons for every tier,
+   a "build" button that runs a job on the chosen building over a few seconds, quality and calm switches, info() and the frame rate.
+   Click a building to select it. URL: ?q=low|medium|high &calm=1 &all=0..3 &size=WxH (a fixed canvas, e.g. 390x420).
+   window.G drives it from tests: G.camp, G.set(levels), G.all(tier), G.build(id, seconds), G.job(id, p), G.stats(). */
+(function(){
+  'use strict';
+  const $ = id=>document.getElementById(id), q = new URLSearchParams(location.search);
+  if (!window.DCCamp3D || !DCCamp3D.available()){ $('stats').textContent = 'no WebGL / DCCamp3D'; return; }
+  const cv = $('view');
+  if (q.get('size')){ const [w, h] = q.get('size').split('x').map(Number); cv.style.width = w + 'px'; cv.style.height = h + 'px'; document.body.classList.add('box'); }
+  const quality = q.get('q') || 'high'; $('q').value = quality; $('calm').checked = q.get('calm') === '1';
+  const camp = DCCamp3D.create({ canvas:cv, quality, calm:$('calm').checked });
+  const IDS = DCCamp3D.IDS, levels = {}; IDS.forEach(id=>levels[id] = 0);
+  let job = null; // { id, t0, dur }
+  const lv = $('levels'), rows = {};
+  for (const id of IDS){
+    const n = document.createElement('span'); n.textContent = id; const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 10; r.value = 0;
+    const v = document.createElement('span'); v.className = 'n'; v.textContent = '0';
+    r.oninput = ()=>{ levels[id] = +r.value; push(); }; lv.append(n, r, v); rows[id] = { n, r, v };
+    const o = document.createElement('option'); o.value = o.textContent = id; $('who').appendChild(o);
+  }
+  function push(){
+    for (const id of IDS){ rows[id].r.value = levels[id]; rows[id].v.textContent = levels[id]; }
+    camp.setState({ levels:Object.assign({}, levels), job: job ? { id:job.id, progress:job.p } : null });
+  }
+  const TL = [0, 2, 5, 9];
+  function all(t){ job = null; IDS.forEach(id=>levels[id] = TL[t]); push(); }
+  document.querySelectorAll('[data-all]').forEach(b=>b.onclick = ()=>all(+b.dataset.all));
+  $('mixed').onclick = ()=>{ job = null; Object.assign(levels, { forge:9, tavern:5, library:2, shrine:0, storehouse:6, apothecary:10, watchtower:3 }); push(); };
+  function build(id, sec){ if (levels[id] >= 10) levels[id] = 9; job = { id, t0:performance.now(), dur:(sec || 4) * 1000, p:0 }; push(); }
+  $('build').onclick = ()=>build($('who').value, 4);
+  $('q').onchange = ()=>camp.setQuality($('q').value);
+  $('calm').onchange = ()=>camp.setCalm($('calm').checked);
+  $('pause').onchange = ()=>{ if ($('pause').checked) camp.stop(); else camp.start(); };
+  cv.addEventListener('click', e=>{ const id = camp.pick(e.clientX, e.clientY); camp.select(id === camp.selected ? null : id); for (const k of IDS) rows[k].n.className = k === camp.selected ? 'sel' : ''; if (id) $('who').value = id; });
+  window.addEventListener('resize', ()=>camp.resize());
+  // the job's clock and the readout
+  const fps = { n:0, t0:performance.now(), v:0, worst:0, last:performance.now() };
+  function tick(){
+    const now = performance.now(), dt = now - fps.last; fps.last = now; fps.n++; if (dt > fps.worst) fps.worst = dt;
+    if (now - fps.t0 > 1000){ fps.v = fps.n * 1000 / (now - fps.t0); fps.n = 0; fps.t0 = now; fps.shownWorst = fps.worst; fps.worst = 0; }
+    if (job && !job.manual){ job.p = Math.min(1, (now - job.t0) / job.dur); if (job.p >= 1){ levels[job.id] = Math.min(10, levels[job.id] + 1); job = null; } push(); }
+    const i = camp.info();
+    $('stats').innerHTML = '<b>fps</b> ' + fps.v.toFixed(0) + '  worst ' + (fps.shownWorst || 0).toFixed(1) + ' ms\n<b>calls</b> ' + i.drawCalls + '  <b>tris</b> ' + i.triangles + '\n<b>programs</b> ' + i.programs + '  geo ' + i.geometries + '  tex ' + i.textures +
+      '\n<b>quality</b> ' + i.quality + '  pr ' + i.pixelRatio + '  calm ' + i.calm + '\n<b>smoke</b> ' + i.particles.smoke + '  embers ' + i.particles.embers + '  fires ' + i.fires + '  lights ' + i.lights +
+      '\n<b>cpu</b> ' + i.cpuMs.avg + ' ms avg  ' + i.cpuMs.max + ' max\n<b>tiers</b> ' + IDS.map(k=>k.slice(0, 3) + i.tiers[k]).join(' ') + '\n<b>job</b> ' + (i.job ? i.job.id + ' ' + i.job.progress : '-') + '\n<b>selected</b> ' + (camp.selected || '-') + '\n<b>models</b> menhir ' + i.models.menhir + ' portal ' + i.models.portal;
+    requestAnimationFrame(tick);
+  }
+  window.G = {
+    camp, levels,
+    set(l){ job = null; Object.assign(levels, l); push(); },
+    all, build,
+    job(id, p){ job = id ? { id, p, manual:true } : null; push(); },
+    stats(){ return Object.assign(camp.info(), { fps:fps.v }); }
+  };
+  if (q.get('all') !== null) all(+q.get('all'));
+  push(); camp.start(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
