@@ -19,7 +19,10 @@ and an offline catch-up are the same maths and can be tested headless.
 The full game (rules and data, v2, 2026-12-20): 8 classes, 8 peoples in 2 factions, 13 trades, 18 zones to level
 100, 12 material tiers, 10 gear slots, drop tables, rare beasts, collectibles, potions and elixirs, enchants, offline
 for all of it, save v2 with a v1 migration; the page shows all of it (2026-12-20). v3 (2026-12-20, rules and
-page): zone questlines, talents, tempering (slot ranks), the house, loadouts; save v3 with a v2 migration. Not built yet: a simulated realm, achievements.
+page): zone questlines, talents, tempering (slot ranks), the house, loadouts; save v3 with a v2 migration. v4 (2026-12-20,
+rules, data and tests only; the page comes later, see "UI follow-up"): a simulated realm (rivals, feed, market, guild
+orders, token exchange, war effort, leaderboards, realm-first titles), daily tasks, achievements, the record book, the
+item guide; save v4 with a v3 migration.
 
 ### Stats and formulas
 
@@ -237,6 +240,89 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
   (live or offline) the set is put on. `state.curLoadout` is the worn set; a manual equip, unequip or talent change
   clears it; an automatic upgrade (auto-wear of a drop or quest reward) updates the worn set's slot.
 
+### The realm (v4: a simulated world)
+
+Single-player, so the user chose a simulated realm: 40 named NPC rivals stand in for other players. All numbers are
+in `CONST` (realm block) and the tables next to them in data.js. Realm time `state.realm.t` runs with `step` and
+`offline` (the realm follows the whole absence, not only the capped part, up to 14 days); the realm is processed
+once a realm minute (`realmTick` 60 s). It never draws from `state.rng` (its randomness is hashed from the realm
+seed), so fights and the balance table are unchanged; gear offers and crates swap in a hashed RNG for the call.
+`state.realm.wall` / `tz` follow the real clock for daily tasks and "heroes active" (the page calls `syncClock`).
+
+- **Rivals** (`D.RIVAL_*`): 40 from the seed, 5 of each people, an allowed class, their faction; names from our
+  lists (given names by people + family names). Personalities: 14 casual (0.04-0.12 play hours per realm hour), 14
+  steady (0.14-0.26), 9 fast (0.30-0.45), 3 "never logs off" (0.55-0.72), with skill 0.8-1.2, a head start of 0-16
+  play hours and a weekly wave (+-30%). Level = the hero's hours-to-level table (`RIVAL_LVL_HOURS`, 60 at 153 h,
+  100 at 609 h) at play hours x skill; 2-3 favoured trades (a gathering, a crafting, maybe one more) get 45/35/25%
+  of the hours on `RIVAL_TRADE_HOURS` (x a trade skill 0.8-1.25), others 3% (6% for no-lifers), capped like the
+  hero's; rare beasts 0.06 an hour past 4 h (x luck 0.6-1.5), collectibles 0.04 an hour, questlines as the level
+  passes each zone. All closed-form (nothing about rivals is saved). After a week no-lifers are level 50-65,
+  casuals below 25.
+- **Feed** (`state.realm.feed`, last 80; `D.FEED` templates): General (rival levels at multiples of 5 and every one
+  from 90, trade levels at 25/50/75/100, questlines, rare beasts, collectibles, realm firsts, small talk 8% of
+  minutes), Trade (offers, requests and price talk at the market's real prices, 22% of minutes), Faction (war talk
+  during a campaign, 12% of minutes; start and end notices), Your story (`state.log`). ~600 lines a realm day.
+  "Heroes active": 320 x (0.25 + 0.75 x an hour curve peaking 20:00, lowest 05:00) x 1.1 at weekends +-8%, and
+  the named rivals about. The player can't really post: `realmSay` logs "You say: ...".
+- **Market**: every bag key but coins-like ones (`MARKET_EXCLUDE`: burnt, mark, gtoken, warbond). Mid price =
+  merchant value x 1.5 x clamp(walk x demand x e^p, 0.5, 2): walk 1 +- 0.12 / 0.06 / 0.03 on 2-day / 8-hour /
+  1-hour waves (stays within about 0.8-1.2); demand 0.92-1.3 by the share of rivals in the item's tier; p the
+  player's own pressure (each sale / buy moves it 0.1 x n / depth, at most +-0.5, halving every 6 realm hours).
+  Bid / ask +-6%; depth 900 / value units a realm hour (5-400); fee 2% on what the player sells (standing lowers it
+  to 1%). Instant sell / buy slip with size (x e^(-+0.05 n / depth)). Listings (48 h) sell at depth/60 x 0.5 a
+  minute x 1.5 at the bid or below, x1 at the mid, 0 at 1.25 x mid; buy orders (coins held) fill the same way
+  down to 0.85 x mid; 10 open at once; both fill offline. Gear: list an item (sells after 0.5-2 h at up to the fair
+  price 3 x value, slower up to 1.5 x fair, never above); 6 gear offers of the hero's level (Fine+, one from the rare
+  table) at 6 x value, new every 6 realm hours. The merchant stays.
+- **Guild orders** (the Guild of Hands): a board of 4 (+1 at standing 3 and 6), refilled every 2 realm hours;
+  each asks N of a bag kind (bars, planks, leather, cloth, food, dishes, draughts, ore, logs, herbs, fish, hides,
+  gems, elixirs) of the hero's tier (35% one below, 20% "hard" one above x1.3 pay): Plain 10 / 8 h / 1.8 x value /
+  2 tokens / 10 standing, Sizeable 20 / 16 h / 2.1 / 4 / 20, Grand 40 / 24 h / 2.5 / 7 / 35. Part deliveries count.
+  Standing levels at 100, 250, 500, 900, 1500, 2500, 4000 (Known Face ... Honoured of the Guild): +5% coins, fee
+  -0.5%, +1 order, +10% tokens, +1 exchange stock, +1 order, fee -0.5% and +5% coins.
+- **Token exchange** (`D.EXCHANGE`, stock a realm week): elixirs of your tier 6 tokens (5 each), 5 draughts 4, 3
+  gems 8, 4 essences 8, Wyrdstone Shard 30 tokens or 20 warbonds (2 each, level 50), Mason's Mark 35 (1),
+  Packmaker's Strap +2 bag slots 60 (1/week, up to +20), Wayfarer's Hourglass +1 h away 80 (1/week, up to +4 h),
+  Field Supply Crate 15 warbonds (3), titles Steady Hand 150 / the Provisioner 300 tokens / Banner-Sworn 120
+  warbonds, companion looks Ash-Grey Coat 200 warbonds / Frost Plumage 250 tokens (once each).
+- **War effort**: a campaign every 21 realm days, the first at day 2, 7 days long; 4 of 12 categories (bars, planks,
+  leather, cloth, rations, draughts, hides, ore, gems, elixirs, herbs, timber). Each faction's goal per category =
+  sum over its rivals of rate x 168 h x 60 units an hour x the unit value at their tier x 0.25; rivals bring goal x
+  0.8-1.15 by the end (on a curve). Points = merchant value of what is sent. Progress = mean over categories of
+  min(1.5, total / goal); the higher faction wins at the end (offline too). Warbonds: 2 per unit U (U = the value of
+  10 bars of the hero's tier at the start); the personal track at 1, 3, 6, 10, 15, 22, 30, 40 U gives crates graded
+  1,1,2,2,3,3,4,5 (Supply ... War Chest: coins, refined materials of the tier, chances of an elixir, a shard, gear);
+  winners get 5 warbonds a tier reached, and at tier 8 the faction's mount (Lamplit Destrier / Thornback Strider,
+  `state.realm.mounts`, not in the zone collection).
+- **Leaderboards** (`D.BOARDS`): hero level, each of the 13 trades, rare beasts slain, collectibles, achievement
+  points; the player among the 40 (top 10 and the player's rank).
+- **Realm-first titles** (9, `D.REALM_FIRSTS`): Trailblazer of the Realm (level 60), Peerless (100), Earthwise (a
+  gathering trade 100), Grand Artisan (a crafting trade 100), Hand of Every Trade (all 13 at 100), Keeper of Every
+  Road (18 questlines), Bane of Legends (every rare beast), Curator of Wonders (40 collectibles), Flawless Steel
+  (all slots tempered to 20). A rival's time is the earliest time any rival meets it (bisection, cached); for seeds
+  tried: level 60 at 7-8 realm days, 100 at 31-34, a trade 100 at 17-25, all trades 137-160, the rest 32-70. Whoever
+  is first holds it (the player is checked first each minute); then it is gone.
+- **Daily tasks**: 3 a real day picked by the date and seed from 8 kinds (slay 50 in your band's zones, 3 elites,
+  gather 60, craft 30, a guild order, sell 20 on the market, earn 30 x (2 + 1.5 L) coins, a war turn-in while a
+  campaign runs); each pays 20 x (2 + 1.5 L) coins and 2-3 guild tokens; all three: streak + 1 and that many tokens
+  (up to 7); a missed day resets the streak. Progress made while away counts toward the day it is checked on.
+- **Achievements** (163 in 11 categories, `D.ACHIEVEMENTS`, 4505 points, 30 with titles): combat 16, hero levels
+  10, trades 65 (10/25/50/75/100 each; Master <Noun> titles), quests 7, collection 6, wealth 6, realm 19, house 5,
+  talents 4, tempering 6, exploration 19 (a fight won in each zone, all 18). Checked from the state each realm
+  minute (and after offline), so they are offline-safe; `state.ach {id: {t, wall}}`.
+- **Record book** (`D.RECORDS`, `state.records`): biggest hit, fastest elite and rare kill, longest streak, most
+  coins and kills in a realm hour (live play only), most coins held, biggest market sale, longest daily streak, most
+  sent to one war effort; a timeline (300) of firsts (first kill, elite, rare, collectible, quest, line, order,
+  sale, war won), every 10 levels, each trade's 25/50/75/100, realm firsts, titled achievements, with game and real
+  time.
+- **Item guide** (`itemGuide(key)`): for a bag key: drops (zone, foe, kind, chance), recipes, nodes (gems 5%),
+  salvage, crates, the exchange, quest rewards; uses: recipes, tempering ranks, tool tempering, house room levels,
+  guild orders, war categories, quest hand-ins, eat / drink. For a gear base (`sword` or `sword3`): recipes, the drop
+  chance a kill (normal / elite / rare) with the tier's levels and zones, slot and classes.
+- **Balance**: none of this feeds hero XP or fight numbers; `balance.js --quick` gives a byte-identical table
+  (2026-12-20). Tokens buy convenience and small items (a few elixir hours a week, up to 4 shards a week, bag and
+  away charms). The market pays 1.5 x merchant value, so selling there gives more coins than the merchant.
+
 ### Screen
 
 Layout chosen by the user 2026-12-20 from an idle MMO they play (its structure, our own words, art and colours).
@@ -367,7 +453,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   tinted tile with the item's initials.
 - `afk/src/`: the game. Keep rule/simulation files free of DOM and THREE, exporting to `window` in the browser and
   to `module.exports` under Node, so they can be tested headless.
-  - `data.js`, `rules.js`: the rules (see Rules API), v3 systems included.
+  - `data.js`, `rules.js`: the rules (see Rules API), v3 and v4 (realm) systems included.
   - `scenery3d.js` (DCScenery3D) and `fx3d.js` (DCFx3D): copied from Depthcrawl Idle's `idle/` (same author), with
     AFK's additions marked "(Depthcrawl AFK)": a region may carry `tint` / `leaf` (multiplied into its materials,
     ground, bark, leaves and grass); the trades' places `afkSmithy`, `afkCamp`, `afkGrove`, `afkHerbs`, `afkHunt`,
@@ -445,7 +531,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 `afk/src/data.js` (window.AFK_DATA: CONST, GEAR, TIERS, ZONES, BANDS, CLASSES, PEOPLES, FACTIONS, PETS, SPIRIT,
 TRADES, TOOLS, BASES, FAMILIES, SLOTS, RECIPES, NODES, MATS, FOODS, POTIONS, ELIXIRS, ENCHANTS, COLLECTIBLES, GUIDE,
-V1, v3: QUESTS, QUESTLINES, TITLES, TALENTS, TALENT_NODES, TALENT_FX, ROOMS, ROOM_IDS, ROOM_REQ; and helpers tierFor(ilvl),
+V1, v3: QUESTS, QUESTLINES, TITLES, TALENTS, TALENT_NODES, TALENT_FX, ROOMS, ROOM_IDS, ROOM_REQ; v4: RIVAL_NAMES,
+RIVAL_FAMILIES, RIVAL_KINDS, RIVAL_KIND_IDS, RIVAL_LVL_HOURS, RIVAL_TRADE_HOURS, RIVAL_SHARES, REALM_FIRSTS, REALM_FIRST_IDS,
+MARKET_EXCLUDE, ORDER_KINDS, ORDER_DIFF, STANDING, EXCHANGE, UNLOCKS, WAR_CATS, WAR_CAT_IDS, WAR_NAMES, WAR_TRACK, CRATES,
+REALM_MOUNTS, DAILY, FEED, TRADE_NOUNS, BOARDS, ACH_CATS, ACHIEVEMENTS, ACH, RECORDS; and helpers tierFor(ilvl),
 gearAt(key, ilvl), affixScale(id, ilvl), enchValue(slot, tier), bandGoods(t), temperCost(r), temperToolCost(tool, r),
 temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
 `afk/src/rules.js` (window.AFK). State is plain JSON; time enters only as `dt`; RNG (mulberry32) is `state.rng`.
@@ -508,6 +597,85 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
     `temper {slot: rank}`, `temperTools {tool: rank}`, `house {room: level}`, `loadouts`, `autoLoadout {fight,
     gather, craft}`, `curLoadout`, `stats.quests/questlines`. Migration v2 -> v3 adds them empty (no points
     spent; the level's points are free to spend), opens each reached zone's first quest, `migratedFrom: 2`.
+- **v4 API** (the realm; actions return `{ok, why}`):
+  - Clock and realm: `syncClock(state, nowMs, tzMin)` (the page should call it on load, after offline and every save;
+    tzMin = `new Date().getTimezoneOffset()`), `realmView(state) -> {t, day, active, feedN, rivals, war, orders, gtoken,
+    warbond, firsts, standing}`, `realmFeed(state, 'all'|'general'|'trade'|'faction'|'story', n?) -> [{t, ch, msg, who,
+    kind}]`, `realmSay(state, text)` (why: empty), `heroesActive(state) -> {count, hour, named [name]}`, `rivalsView(state)
+    -> [{id, name, people, cls, faction, kind, kindName, lvl, fav [{trade, lvl}], rares, coll, lines, ach, online}]`,
+    `realmChecks(state) -> events` (realm firsts, achievements, milestones now; call after an action for instant
+    feedback), `realmAdvance(state, dt, events, offline)` (used by step / offline).
+  - Market: `marketView(state) -> {fee, open, max, listings, buys, gear, offers [{i, item, price}], offersIn, hist,
+    items [{key, name, kind, tier, price, bid, ask, change (24 h), have, vendor}]}`, `marketView(state, key) -> {key, name,
+    price, bid, ask, depth, fee, vendor, have, book {asks, bids [{price, n}] x5}, recent [{t, side, n, price, you?}],
+    history [{t, price}] (24 h), listings, buys}`, `marketPrice(state, key, t?)`, `marketSell(state, key, n?)` (why:
+    unknown|none) `-> {n, coins, price, fee}`, `marketBuy(state, key, n)` (why: unknown|none|coins) `-> {n, cost, price}`,
+    `marketList(state, key, n, price)` (why: unknown|none|price|full), `marketOrder(state, key, n, price)` (why: ...|coins),
+    `marketCancel(state, id)`, `marketListGear(state, itemId, price) -> {id, fair, sellAt}` (why: no item|price|full),
+    `marketBuyGear(state, i)` (why: unknown|coins|bag full), `marketFee`, `marketKeys`, `marketDepth`.
+  - Guild orders: `orderView(state) -> {board [{id, key, name, n, filled, have, left, tier, diff, hard, coins, tokens,
+    standing, ends}], slots, nextRefresh, standing {pts, level, name, next, perks}, tokens}`, `fillOrder(state, id, n?)
+    -> {given, done, coins, tokens, standing, events}` (why: unknown|none), `standingLevel(pts)`.
+  - Exchange: `exchangeView(state) -> {week, resetsIn, gtoken, warbond, items [{id, name, text, cur, cost, stock, left, once,
+    lvl, give {key, n}, title, unlock, can, why}]}`, `exchangeBuy(state, id)` (why: unknown|level|owned|sold out|max|
+    tokens|warbonds) `-> {got, bag, offlineCap, title, unlock, crate}`, `openCrate(state, grade, seed)`.
+  - War: `warView(state) -> {active, faction, next, nextIn, history, bestTier, mounts, mount, warbonds, name, start, end,
+    left, cats [{id, name, kinds, goal {f}, total {f}, pct {f}, mine}], progress {f}, leading, you {points, tier, bonds, U,
+    next, track [{tier, need, crate, crateName, got}]}, wanted [bag keys]}`, `warTurnIn(state, key, n?) -> {n, points, cat,
+    bonds, crates, tier, events}` (why: no campaign|not wanted|none).
+  - `leaderboard(state, board) -> {board, name, top [{rank, name, people, cls, faction, value, you}] x10, you {rank, value},
+    total}` (boards `D.BOARDS`); `titlesView(state) -> {firsts [{id, name, text, title, holder {who, name, t}, you, open,
+    meets}], titles, title}`; `dailyView(state) -> {day, streak, best, allDone, resetsIn, streakBonus, tasks [{id, text,
+    have, need, done, coins, tokens}]}`, `dayKey`; `achView(state) -> {points, total, done, of, cats [{id, name, done, of,
+    points, list [{id, name, text, pts, title, titleName, done, when, wall, have, need}]}]}`, `achPoints`, `achHave`;
+    `recordView(state) -> {records [{id, name, unit, lower, live, best {v, t, wall, what?}}], timeline [{t, wall, kind,
+    text}] (newest first), firsts}`; `itemGuide(key) -> {key, name, kind, tier, value, text, from {drops, recipes, nodes,
+    salvage, exchange, crates, quests, market, gear}, uses {recipes, temper, tools, house, orders, war, quests, use,
+    exchange}}` (null for an unknown key).
+  - Events add: feed {ch, msg, who, kind}, marketSale {id, key, n, coins, left}, marketBought {id, key, n, left},
+    marketGearSold {id, item, coins}, marketExpired {id, key|item, n, refund?}, orderNew / orderExpired {id, key, n},
+    orderDone {id, key, n, coins, tokens, standing}, standing {level, name}, warStart {name, cats, end}, warTier {tier,
+    crate}, warEnd {name, won, faction, tier, mount}, realmFirst {id, name, title, who, you}, dailyDone {id, text, coins,
+    tokens}, dailyAll {streak, tokens}, achievement {id, name, pts, title, titleName}, milestone {id, text}. The offline
+    summary adds `realm {seconds, feed, milestones, marketSold {key: n}, marketCoins, bought {key: n}, gearSold, gearCoins,
+    expired, ordersNew, ordersExpired, war [{name, won, faction, tier, mount}], warStarted [name], firsts [{id, name,
+    title, who, you}], achievements [{id, name, pts}], daily [{id, text}], dailyAll, standing}` and `realmEvents`.
+  - State v4 adds `realm {seed, t, tick, wall, tz, feed, feedN, market {p, pt, listings, buys, gear, offers, offersAt,
+    hist, nextId}, orders {board, serial, standing}, exch {week, bought}, owned, bagPlus, offlineH, unlocks, mounts, war
+    {cur, last, history, bestTier}, firsts, daily {day, tasks, streak, best, allPaid}, hour}`, `ach`, `records {best,
+    timeline, marks}`, stats `ordersFilled, marketSold, marketBought, exchangeBought, warTurnIns, warPoints, warWins,
+    dailyDone, zoneKills {zone: n}`; bag keys `gtoken` (Guild Token), `warbond` (Warbond), kind goods, value 0.
+    `bagSize` adds `realm.bagPlus`, `offlineCap` adds `realm.offlineH` hours. Realm-first, exchange and achievement
+    titles are in `D.TITLES` with `zone: null, realm: true, from: first|exchange|achievement` and go into
+    `state.titles` (the Hero page's chooser works; its tooltip shows the zone name, so it needs a fix for these).
+  - Migration v3 -> v4 (`migrate`): `addV4` starts the realm at realm time = the save's game clock (rivals as old as
+    the hero; tick there, no history replayed), fills a board of orders, the day's tasks, gear offers; new stats 0,
+    no achievements, records or tokens (achievements already earned unlock at the first realm minute). Nothing old
+    changes. `migratedFrom: 3`.
+- **UI follow-up** (v4 rules are done; no page yet). New nav pages (a "Realm" group): **Realm** (heroes active,
+  rivals list with level, favoured trades and online dots, the war banner), **Market** (item list with price, 24 h
+  change, have; an item page with book, recent trades, a 24 h price line, instant sell / buy with the fee shown,
+  list and buy-order forms, my listings / orders with cancel, gear listing from the bag popover, gear offers),
+  **Guild Orders** (board cards with have/need, part fill, deadlines, standing bar and perks, next refresh),
+  **Exchange** (two currencies, items with stock left and week reset, why-not reasons), **War Effort** (campaign name,
+  time left, per category both factions' bars and my share, turn-in from the bag's wanted keys, the track with crates,
+  history, the mount), **Leaderboards** (board picker of `D.BOARDS`, top 10, my rank row), **Titles** (the 9
+  realm-firsts with holder or "unclaimed", plus every title owned; the Hero chooser tooltip must handle `zone: null`),
+  **Daily tasks** (3 cards, streak, reset countdown; maybe a top-bar chip), **Achievements** (11 category tabs, points,
+  progress bars, titles), **Record book** (bests and the timeline with real dates), **Item guide** (search any bag
+  key or gear base; from / uses lists linking to zones, trades, rooms; also from the bag popover). The log dock gets
+  realm channels **General**, **Trade**, **Faction** from `feed` events (or `realmFeed`), next to Your story; a say box
+  that calls `realmSay`. Offline summary: a realm block from `summary.realm`. Toasts: achievement, realm first, order
+  done, war tier / end, daily done. `main.js`: call `AFK.syncClock(S, Date.now(), new Date().getTimezoneOffset())` on
+  load, before `offline` and at each save. Bag: `gtoken` and `warbond` show as goods (maybe currency chips in the top
+  bar). **Icon keys needed**: bag `gtoken`, `warbond`; `nav_realm`, `nav_market`, `nav_orders`, `nav_exchange`, `nav_war`,
+  `nav_leaderboards`, `nav_titles`, `nav_daily`, `nav_achievements`, `nav_records`, `nav_guide`; log tabs `tab_general`,
+  `tab_trade`, `tab_faction`; mounts `war_hearth`, `war_thorn`; looks `pet_ashwolf`, `pet_frosthawk`; crates `crate1`..
+  `crate5`; exchange items `x_strap`, `x_hourglass` (the rest reuse bag keys or title / look icons); titles `title_realm`
+  (one medal for realm-first and achievement titles) and the 9 `title_rf_*` if each should have its own; achievement
+  categories `ach_combat`, `ach_level`, `ach_trades`, `ach_quests`, `ach_collection`, `ach_wealth`, `ach_realm`,
+  `ach_house`, `ach_talents`, `ach_tempering`, `ach_explore`; `standing` (guild crest); `faction_hearth`, `faction_thorn`
+  (banners for war bars) if not drawn in CSS.
 - **Later**: a 3D house (an art job); the quest tracker could also list a second quest.
 - **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
 

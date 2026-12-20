@@ -1514,7 +1514,7 @@ test('save migration v2 -> v3: quests open for the zones reached, talents start 
   ['quests', 'titles', 'title', 'talents', 'temper', 'temperTools', 'house', 'loadouts', 'autoLoadout', 'curLoadout'].forEach(function (k) { delete st[k]; });
   delete st.stats.quests; delete st.stats.questlines;
   var T = A.deserialize(JSON.stringify(o));
-  assert.strictEqual(T.v, C.saveVersion); assert.strictEqual(C.saveVersion, 3); assert.strictEqual(T.migratedFrom, 2);
+  assert.strictEqual(T.v, C.saveVersion); assert.ok(C.saveVersion >= 3); assert.strictEqual(T.migratedFrom, 2);
   var reached = D.ZONES.filter(function (Z) { return Z.min <= 37; }).map(function (Z) { return Z.id + '_q1'; }).sort();
   assert.deepStrictEqual(Object.keys(T.quests.active).sort(), reached);
   assert.deepStrictEqual(T.talents, { ranks: {}, resets: 0, bonus: 0 }); assert.strictEqual(A.talentView(T).free, A.levelTalentPoints(37));
@@ -1551,4 +1551,476 @@ test('offline with talents, tempering and the house: agrees with live play withi
       assert.ok(r > 0.90 && r < 1.10, c.join(' ') + ' ' + k + ' live ' + live[k] + ' offline ' + off[k]);
     }
   });
+});
+
+// ---------------------------------------------------------------- v4: the simulated realm
+var RI = A._internal;
+function realmGame(seed, o) { return A.newGame(Object.assign({ cls: 'warden', people: 'human', seed: seed == null ? 3 : seed, now: Date.UTC(2026, 11, 21, 12), tz: 0 }, o || {})); }
+function adv(S, secs) { return A.realmAdvance(S, secs, [], false); }
+
+test('realm rivals: 40 from the seed (5 of each people, allowed classes, factions, personalities), the same seed gives the same realm', function () {
+  var S = realmGame(3), T = realmGame(3), U = realmGame(4);
+  var rv = RI.realmData(S).rivals;
+  assert.strictEqual(rv.length, 40);
+  assert.deepStrictEqual(rv.map(function (r) { return r.name; }), RI.realmData(T).rivals.map(function (r) { return r.name; }));
+  assert.notDeepStrictEqual(rv.map(function (r) { return r.name; }), RI.realmData(U).rivals.map(function (r) { return r.name; }));
+  var names = {}, per = {}, kinds = {};
+  rv.forEach(function (r) {
+    assert.ok(!names[r.given], 'unique given name ' + r.given); names[r.given] = 1;
+    per[r.people] = (per[r.people] || 0) + 1; kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+    assert.ok(A.canPlay(r.cls, r.people), r.cls + ' ' + r.people);
+    assert.strictEqual(r.faction, D.PEOPLES[r.people].faction);
+    assert.ok(r.fav.length >= 2 && r.fav.length <= 3);
+    assert.ok(r.fav.some(function (t) { return D.TRADES[t].kind === 'gather'; }) && r.fav.some(function (t) { return D.TRADES[t].kind === 'craft'; }));
+  });
+  D.PEOPLE_IDS.forEach(function (p) { assert.strictEqual(per[p], 5); });
+  assert.deepStrictEqual(kinds, { casual: 14, steady: 14, fast: 9, nolife: 3 });
+});
+
+test('realm rivals: closed-form progress by realm time, never going back; plausible rates by personality; trade caps', function () {
+  var S = realmGame(5), rv = RI.realmData(S).rivals, day = 86400;
+  rv.forEach(function (r) {
+    var last = 0, lastT = {};
+    for (var t = 0; t <= 60 * day; t += day / 4) {
+      var sn = RI.rivalSnap(r, t);
+      assert.ok(sn.lvl >= last, r.name + ' level went back'); last = sn.lvl;
+      for (var k in sn.trades) {
+        assert.ok(sn.trades[k] >= (lastT[k] || 0), 'trade went back');
+        lastT[k] = sn.trades[k];
+        assert.ok(sn.trades[k] <= Math.min(100, sn.lvl + (sn.lvl < 10 ? 15 : 30)), 'trade over the cap');
+      }
+    }
+  });
+  function avgLvl(kind, t) { var a = rv.filter(function (r) { return r.kind === kind; }); return a.reduce(function (s, r) { return s + RI.rivalSnap(r, t).lvl; }, 0) / a.length; }
+  var w = 7 * day;
+  assert.ok(avgLvl('nolife', w) > avgLvl('fast', w) && avgLvl('fast', w) > avgLvl('steady', w) && avgLvl('steady', w) > avgLvl('casual', w));
+  assert.ok(avgLvl('nolife', w) >= 50 && avgLvl('nolife', w) <= 65, 'no-lifers after a week ' + avgLvl('nolife', w));
+  assert.ok(avgLvl('casual', w) < 25, 'casuals after a week ' + avgLvl('casual', w));
+  assert.deepStrictEqual(RI.rivalSnap(rv[7], 12345), RI.rivalSnap(rv[7], 12345));
+  // the hours-to-level table is the hero's: a skill-1 rival with 153 play hours is level 60
+  var r0 = Object.assign({}, rv[0], { skill: 1 });
+  assert.strictEqual(RI.rivalLevel(r0, 153), 60); assert.strictEqual(RI.rivalLevel(r0, 9.5), 20);
+  // rare beasts and collectibles at plausible rates (a few a week for the keenest)
+  var nl = rv.filter(function (r) { return r.kind === 'nolife'; })[0], sn2 = RI.rivalSnap(nl, w);
+  assert.ok(sn2.rares >= 2 && sn2.rares <= 30, 'rares ' + sn2.rares); assert.ok(sn2.coll >= 1 && sn2.coll <= 15, 'collectibles ' + sn2.coll);
+});
+
+test('realm feed: rival milestones, trade and faction talk by channel, deterministic, a ring buffer; "heroes active" by the hour; the player only echoes', function () {
+  var S = realmGame(7), T = realmGame(7);
+  adv(S, 3 * 86400); adv(T, 86400); adv(T, 2 * 86400);
+  assert.deepStrictEqual(S.realm.feed, T.realm.feed);
+  assert.strictEqual(S.realm.feed.length, C.feedSize);
+  assert.ok(S.realm.feedN > 500, 'feed lines in 3 days ' + S.realm.feedN);
+  var g = A.realmFeed(S, 'general'), tr = A.realmFeed(S, 'trade');
+  assert.ok(g.length > 0 && g.every(function (f) { return f.ch === 'general'; }));
+  assert.ok(tr.length > 0 && tr.every(function (f) { return f.ch === 'trade'; }));
+  // war talk once a campaign runs (day 2 onwards): the faction channel shows the player's faction and war news
+  var fa = realmGame(7); var Ef = []; A.realmAdvance(fa, 5 * 86400, Ef, false);
+  assert.ok(Ef.some(function (e) { return e.type === 'feed' && e.ch === 'faction'; }), 'faction lines');
+  // a "reached level N" line is true: that rival has level N at the line's time
+  var rv = RI.realmData(S).rivals, checked = 0;
+  S.realm.feed.forEach(function (f) {
+    var m = /^(.+?) (reached level|is now level|hit level) (\d+)/.exec(f.msg) || /^Level (\d+) for (.+)\. Well/.exec(f.msg);
+    if (!m || /'s /.test(m[0])) return;
+    var nm = m[2] && /level/.test(m[2]) ? m[1] : m[2], L = m[2] && /level/.test(m[2]) ? +m[3] : +m[1];
+    var r = rv.filter(function (x) { return x.name === nm; })[0];
+    assert.ok(r, 'a rival ' + nm);
+    assert.strictEqual(RI.rivalLevel(r, RI.rivalHours(r, f.t)), L);
+    checked++;
+  });
+  assert.ok(checked > 0, 'level lines checked');
+  // heroes active: busy in the evening, quiet before dawn (local time from the clock and the offset)
+  A.syncClock(S, Date.UTC(2026, 11, 22, 20), 0); var eve = A.heroesActive(S);
+  A.syncClock(S, Date.UTC(2026, 11, 22, 5), 0); var dawn = A.heroesActive(S);
+  assert.ok(eve.count > dawn.count * 2, eve.count + ' vs ' + dawn.count); assert.strictEqual(eve.hour, 20);
+  var ne = 0, nd = 0;
+  for (var q = 0; q < 6; q++) {
+    A.syncClock(S, Date.UTC(2026, 11, 22, 20, q * 10), 0); ne += A.heroesActive(S).named.length;
+    A.syncClock(S, Date.UTC(2026, 11, 22, 5, q * 10), 0); nd += A.heroesActive(S).named.length;
+  }
+  assert.ok(ne > nd * 1.5, 'named rivals about: evening ' + ne + ', dawn ' + nd);
+  A.syncClock(S, Date.UTC(2026, 11, 22, 5), -15 * 60);   // UTC+15: 20:00 local
+  assert.strictEqual(A.heroesActive(S).hour, 20);
+  // the player cannot post: it goes to the log as "You say"
+  assert.ok(A.realmSay(S, '  hello   realm ').ok);
+  assert.ok(/You say: hello realm/.test(S.log[S.log.length - 1].msg));
+  assert.strictEqual(A.realmSay(S, '').ok, false);
+  assert.ok(A.realmFeed(S, 'story').some(function (f) { return /You say/.test(f.msg); }));
+  // the feed comes out as events in step (for the log's realm channels)
+  var E = A.step(S, 3600);
+  assert.ok(E.some(function (e) { return e.type === 'feed' && e.ch && e.msg; }));
+});
+
+test('market: prices drift within bounds and move with the player\'s own trades; instant sell and buy with the fee; book and recent trades', function () {
+  var S = realmGame(9), base = D.MATS.bar3.value * C.mkBase;
+  var lo = Infinity, hi = 0;
+  for (var d = 0; d < 30 * 24; d++) { var p = A.marketPrice(S, 'bar3', d * 3600); lo = Math.min(lo, p); hi = Math.max(hi, p); }
+  assert.ok(lo >= base * 0.6 && hi <= base * 1.65, lo + '..' + hi + ' base ' + base);
+  assert.ok(hi / lo > 1.1, 'prices move');
+  S.bag.bar3 = 50;
+  var mid = A.marketPrice(S, 'bar3'), dep = A.marketDepth('bar3'), c0 = S.coins;
+  var r = A.marketSell(S, 'bar3', 20);
+  var avg = mid * (1 - C.mkSpread) * Math.exp(-0.5 * C.mkImpact * 20 / dep);
+  assert.ok(r.ok); assert.strictEqual(r.coins, Math.round(20 * avg * (1 - C.mkFee))); assert.strictEqual(S.coins - c0, r.coins);
+  assert.strictEqual(S.bag.bar3, 30); assert.strictEqual(S.stats.marketSold, 20);
+  near(r.fee, 20 * avg * C.mkFee, 1);
+  assert.ok(A.marketPrice(S, 'bar3') < mid, 'selling pushes the price down');
+  // ... and the push fades (half-life 6 h)
+  var p0 = S.realm.market.p.bar3;
+  adv(S, 3 * 86400);
+  var left = S.realm.market.p.bar3 * Math.pow(0.5, (S.realm.t - S.realm.market.pt.bar3) / C.mkHalfLife);
+  assert.ok(Math.abs(left) < Math.abs(p0) / 1000);
+  S.coins = 100000;
+  var b = A.marketBuy(S, 'bar3', 10);
+  assert.ok(b.ok && b.price > A.marketPrice(S, 'bar3') * (1 - C.mkSpread)); assert.strictEqual(S.bag.bar3, 40);
+  var poor = A.clone(S); poor.coins = 0; assert.strictEqual(A.marketBuy(poor, 'bar3', 10).why, 'coins');
+  assert.strictEqual(A.marketSell(S, 'mark', 1).why, 'unknown'); assert.strictEqual(A.marketSell(S, 'bar9', 1).why, 'none');
+  var V = A.marketView(S, 'bar3');
+  assert.strictEqual(V.book.asks.length, 5); assert.ok(V.book.asks[0].price > V.book.bids[0].price);
+  assert.ok(V.recent.length > 0 && V.recent.some(function (t) { return t.you; })); assert.ok(V.history.length >= 24);
+  var all = A.marketView(S);
+  assert.ok(all.items.length > 200 && all.items.every(function (it) { return it.price > 0 && !D.MARKET_EXCLUDE[it.key]; }));
+});
+
+test('market: listings sell over time when competitive (live and offline), buy orders fill, cancel returns goods / coins; gear listings and offers', function () {
+  var S = realmGame(11);
+  S.bag.bar1 = 100; S.bag.ore1 = 100;
+  var mid = A.marketPrice(S, 'bar1');
+  var L1 = A.marketList(S, 'bar1', 20, Math.round(mid * 0.95 * 100) / 100);
+  var L2 = A.marketList(S, 'ore1', 20, A.marketPrice(S, 'ore1') * 1.4);   // too dear: never sells
+  assert.ok(L1.ok && L2.ok); assert.strictEqual(S.bag.bar1, 80);
+  var c0 = S.coins;
+  var E = A.step(S, 15 * 60);
+  assert.ok(E.some(function (e) { return e.type === 'marketSale'; }));
+  assert.ok(!S.realm.market.listings.some(function (l) { return l.id === L1.id; }), 'the fair listing sold out');
+  var price = L1.listing.price;
+  assert.strictEqual(S.coins - c0, Math.floor(20 * price * (1 - C.mkFee) + 1e-9));
+  assert.strictEqual(S.realm.market.listings.filter(function (l) { return l.id === L2.id; })[0].left, 20);
+  assert.ok(A.marketCancel(S, L2.id).ok); assert.strictEqual(S.bag.ore1, 100);
+  // a buy order: coins held, goods come in over time; cancel refunds the rest
+  var c1 = S.coins, bp = Math.round(A.marketPrice(S, 'plank1') * 1.07 * 100) / 100;
+  S.coins += 10000; c1 = S.coins;
+  var B = A.marketOrder(S, 'plank1', 300, bp);
+  assert.ok(B.ok); assert.strictEqual(c1 - S.coins, Math.ceil(300 * bp));
+  A.step(S, 10 * 60);
+  var got = S.bag.plank1 || 0;
+  assert.ok(got > 0 && got < 300, 'part filled ' + got);
+  var rf = A.marketCancel(S, B.id);
+  assert.strictEqual(rf.refund, Math.ceil(300 * bp) - Math.ceil(got * bp - 1e-9));
+  // offline: a listing fills while away and is in the summary
+  var O = A.clone(S);
+  A.marketList(O, 'bar1', 40, Math.round(A.marketPrice(O, 'bar1') * 0.97 * 100) / 100);
+  var sum = A.offline(O, 3600);
+  assert.strictEqual(sum.realm.marketSold.bar1, 40); assert.ok(sum.realm.marketCoins > 0);
+  for (var i = 0; i < C.mkMaxOrders; i++) A.marketList(O, 'bar1', 1, 999);
+  assert.strictEqual(A.marketList(O, 'bar1', 1, 999).why, 'full');
+  // gear: a listing at a fair price sells within hours; a dear one does not; gear offers can be bought
+  var G = realmGame(12);
+  G.items.push(A.makeItem(G, 'sword', 1, 1, 3)); G.items.push(A.makeItem(G, 'sword', 1, 1, 3));
+  var f1 = A.marketListGear(G, G.items[0].id, 1), it2 = G.items[0];
+  var f2 = A.marketListGear(G, it2.id, 100000);
+  assert.ok(f1.ok && f1.sellAt != null && f2.ok && f2.sellAt == null);
+  assert.strictEqual(G.items.length, 0);
+  var cg = G.coins; adv(G, 3 * 3600);
+  assert.strictEqual(G.coins - cg, Math.round(1 * (1 - C.mkFee)));
+  assert.strictEqual(G.realm.market.gear.length, 1);
+  assert.strictEqual(A.marketView(G).offers.length, C.mkGearOffers);
+  var off = A.marketView(G).offers[0]; G.coins = off.price;
+  var bg = A.marketBuyGear(G, 0);
+  assert.ok(bg.ok); assert.strictEqual(G.coins, 0); assert.strictEqual(G.items[G.items.length - 1].id, off.item.id);
+  assert.ok(off.item.rar >= 1, 'offers are Fine or better');
+});
+
+test('guild orders: a board of 4 that refreshes on a timer; part and full deliveries pay coins, guild tokens and standing; standing levels add perks', function () {
+  var S = realmGame(13), O = S.realm.orders;
+  assert.strictEqual(O.board.length, 4);
+  var T = realmGame(13);
+  assert.deepStrictEqual(O.board, T.realm.orders.board, 'deterministic');
+  var o = O.board[0];
+  assert.ok(o.n > 0 && o.coins > 0 && o.tokens > 0 && o.standing > 0 && o.until > S.realm.t);
+  assert.strictEqual(A.fillOrder(S, o.id).why, 'none');
+  S.bag[o.key] = o.n;
+  var p = A.fillOrder(S, o.id, 1);
+  assert.ok(p.ok && !p.done && p.given === 1);
+  var c0 = S.coins;
+  var r = A.fillOrder(S, o.id);
+  assert.ok(r.done); assert.strictEqual(S.coins - c0, o.coins); assert.strictEqual(S.bag.gtoken, o.tokens);
+  assert.strictEqual(O.standing, o.standing); assert.strictEqual(S.stats.ordersFilled, 1);
+  assert.strictEqual(O.board.length, 3);
+  assert.ok(r.events.some(function (e) { return e.type === 'orderDone'; }));
+  // the board refills at the next refresh; orders past their deadline go
+  adv(S, C.ordRefresh);
+  assert.strictEqual(O.board.length, 4);
+  adv(S, 25 * 3600);
+  assert.ok(O.board.every(function (x) { return x.until > S.realm.t; }));
+  // standing: 500 points is level 3 (+1 order on the board)
+  O.standing = 499; S.bag[O.board[0].key] = 999;
+  var st = A.fillOrder(S, O.board[0].id);
+  assert.ok(st.events.some(function (e) { return e.type === 'standing' && e.level === 3; }));
+  assert.strictEqual(A.orderView(S).slots, 5); assert.strictEqual(O.board.length, 5);
+  assert.strictEqual(A.orderView(S).standing.name, D.STANDING[3].name);
+  // harder orders pay more per item
+  var plain = [], grand = [];
+  for (var k = 1; k < 400; k++) { var x = RI.makeOrder(S, k); (x.diff === 'plain' ? plain : x.diff === 'grand' ? grand : []).push(x.coins / x.n / D.MATS[x.key].value); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  assert.ok(mean(grand) > mean(plain));
+});
+
+test('token exchange: costs, weekly stock (resets), once-only titles and looks, bag and offline charms with caps, level gates', function () {
+  var S = realmGame(15);
+  S.bag.gtoken = 1000; S.bag.warbond = 1000;
+  var t = D.tierFor(S.hero.lvl);
+  var r = A.exchangeBuy(S, 'x_might');
+  assert.ok(r.ok); assert.strictEqual(S.bag['might' + t], 1); assert.strictEqual(S.bag.gtoken, 994);
+  for (var i = 1; i < 5; i++) assert.ok(A.exchangeBuy(S, 'x_might').ok);
+  assert.strictEqual(A.exchangeBuy(S, 'x_might').why, 'sold out');
+  adv(S, C.exchWeek);
+  assert.ok(A.exchangeBuy(S, 'x_might').ok, 'a new week restocks');
+  assert.strictEqual(A.exchangeBuy(S, 'x_wyrd').why, 'level');
+  S.hero.lvl = 50; assert.ok(A.exchangeBuy(S, 'x_wyrd').ok); assert.strictEqual(S.bag.wyrd, 1);
+  var b0 = A.bagSize(S); assert.ok(A.exchangeBuy(S, 'x_strap').ok); assert.strictEqual(A.bagSize(S), b0 + 2);
+  assert.strictEqual(A.exchangeBuy(S, 'x_strap').why, 'sold out');
+  var o0 = A.offlineCap(S); assert.ok(A.exchangeBuy(S, 'x_hourglass').ok); assert.strictEqual(A.offlineCap(S), o0 + 3600);
+  S.realm.offlineH = C.offlinePlusMax; adv(S, C.exchWeek); assert.strictEqual(A.exchangeBuy(S, 'x_hourglass').why, 'max');
+  assert.ok(A.exchangeBuy(S, 'x_t_banner').ok); assert.ok(S.titles.indexOf('title_x_bannersworn') >= 0); assert.ok(A.setTitle(S, 'title_x_bannersworn').ok);
+  assert.strictEqual(A.exchangeBuy(S, 'x_t_banner').why, 'owned');
+  assert.ok(A.exchangeBuy(S, 'x_pet_ashwolf').ok); assert.ok(S.realm.unlocks.indexOf('pet_ashwolf') >= 0);
+  var cr = A.exchangeBuy(S, 'x_crate'); assert.ok(cr.ok && cr.crate.coins > 0);
+  var poor = realmGame(15); assert.strictEqual(A.exchangeBuy(poor, 'x_might').why, 'tokens'); assert.strictEqual(A.exchangeBuy(poor, 'x_crate').why, 'warbonds');
+  var V = A.exchangeView(S);
+  assert.strictEqual(V.items.length, D.EXCHANGE.length); assert.ok(V.items.every(function (x) { return x.cost > 0 && (x.cur === 'gtoken' || x.cur === 'warbond'); }));
+  assert.ok(S.stats.exchangeBought > 8);
+  assert.strictEqual(A.exchangeBuy(S, 'nope').why, 'unknown');
+});
+
+test('war effort: a week-long campaign every 3 weeks; rivals of both factions add up; turn-ins give warbonds and track crates; the outcome is settled (live and offline); the winner\'s mount', function () {
+  var S = realmGame(17);
+  assert.strictEqual(A.warView(S).active, false); assert.strictEqual(A.warView(S).nextIn, C.warFirst);
+  var E = []; A.realmAdvance(S, C.warFirst + 60, E, false);
+  assert.ok(E.some(function (e) { return e.type === 'warStart'; }));
+  var V = A.warView(S);
+  assert.ok(V.active && V.cats.length === 4 && V.left > C.warLength - 120);
+  var p1 = V.progress.hearth; adv(S, 3 * 86400);
+  assert.ok(A.warView(S).progress.hearth > p1);
+  assert.strictEqual(A.warTurnIn(S, 'mark', 1).why, 'not wanted');
+  var W = S.realm.war.cur;
+  W.cats.forEach(function (cat) { var key = D.WAR_CATS[cat].kinds[0] + '1'; S.bag[key] = Math.ceil(W.goal[S.faction][cat] * 2 / D.MATS[key].value); });
+  var res = W.cats.map(function (cat) { return A.warTurnIn(S, D.WAR_CATS[cat].kinds[0] + '1'); });
+  assert.ok(res.every(function (r) { return r.ok; }));
+  assert.strictEqual(W.tier, 8); assert.ok(S.bag.warbond > 0);
+  assert.strictEqual(S.bag.warbond, Math.floor(W.points * C.warBondK / W.U));
+  assert.strictEqual(res.reduce(function (a, r) { return a + r.crates.length; }, 0), 8);
+  assert.ok(A.warView(S).progress[S.faction] >= 1.49);
+  var sum = A.offline(S, 5 * 86400);
+  assert.strictEqual(sum.realm.war.length, 1); assert.strictEqual(sum.realm.war[0].won, true);
+  assert.deepStrictEqual(S.realm.mounts, [D.REALM_MOUNTS[S.faction].id]); assert.strictEqual(S.stats.warWins, 1);
+  assert.strictEqual(S.realm.war.cur, null); assert.strictEqual(S.realm.war.history.length, 1);
+  assert.strictEqual(A.warTurnIn(S, 'bar1', 1).why, 'no campaign');
+  // without the player, the outcome is the rivals' (deterministic: same seed, same winner)
+  var T = realmGame(19), U = realmGame(19);
+  adv(T, C.warFirst + C.warLength + 120); adv(U, C.warFirst + 3600); adv(U, C.warLength);
+  assert.deepStrictEqual(T.realm.war.history, U.realm.war.history);
+  assert.ok(T.realm.war.history[0].mine > 0.5 && T.realm.war.history[0].theirs > 0.5);
+  adv(T, C.warCycle - C.warLength);
+  assert.ok(T.realm.war.cur && T.realm.war.cur.c === 1);
+  assert.strictEqual(T.realm.war.cur.start, C.warFirst + C.warCycle);
+});
+
+test('leaderboards: the player ranked among the rivals (top 10 and own rank) for hero level, each trade and records', function () {
+  var S = realmGame(21);
+  adv(S, 5 * 86400);
+  var B = A.leaderboard(S, 'level');
+  assert.strictEqual(B.top.length, 10); assert.strictEqual(B.total, 41);
+  for (var i = 1; i < B.top.length; i++) assert.ok(B.top[i - 1].value >= B.top[i].value);
+  assert.ok(B.you.rank > 10, 'a level-1 hero is far down: ' + B.you.rank);
+  S.hero.lvl = 100;
+  B = A.leaderboard(S, 'level');
+  assert.strictEqual(B.you.rank, 1); assert.ok(B.top[0].you);
+  S.trades.mining.lvl = 100;
+  assert.strictEqual(A.leaderboard(S, 'mining').you.rank, 1);
+  D.BOARDS.forEach(function (b) { var L = A.leaderboard(S, b.id); assert.ok(L && L.you.rank >= 1 && L.top.length === 10, b.id); });
+  assert.strictEqual(A.leaderboard(S, 'nope'), null);
+  var rv = A.rivalsView(S); assert.strictEqual(rv.length, 40); assert.ok(rv.every(function (r) { return r.lvl >= 1 && r.fav.length >= 2; }));
+});
+
+test('realm-first titles: the player claims one by getting there first; a rival claims it at its time and then it is gone', function () {
+  var S = realmGame(23);
+  var F = RI.firstTimes(S);
+  D.REALM_FIRST_IDS.forEach(function (id) { assert.ok(F[id] && F[id].t > 3 * 86400, id + ' falls to a rival only after days: ' + (F[id] && F[id].t)); });
+  assert.ok(F.rf_lvl60.t < F.rf_lvl100.t && F.rf_lvl100.t < F.rf_trades.t);
+  S.hero.lvl = 60;
+  var E = A.realmChecks(S);
+  assert.ok(E.some(function (e) { return e.type === 'realmFirst' && e.you && e.id === 'rf_lvl60'; }));
+  assert.strictEqual(S.realm.firsts.rf_lvl60.who, 'you'); assert.ok(S.titles.indexOf('title_rf_lvl60') >= 0);
+  assert.ok(A.setTitle(S, 'title_rf_lvl60').ok);
+  assert.ok(S.realm.feed.some(function (f) { return /^Realm first!/.test(f.msg) && f.who === S.name; }));
+  var T = realmGame(23), E2 = [];
+  A.realmAdvance(T, F.rf_lvl60.t + 120, E2, false);
+  assert.ok(E2.some(function (e) { return e.type === 'realmFirst' && !e.you && e.id === 'rf_lvl60' && e.who === F.rf_lvl60.name; }));
+  assert.strictEqual(T.realm.firsts.rf_lvl60.name, F.rf_lvl60.name);
+  T.hero.lvl = 60; A.realmChecks(T);
+  assert.notStrictEqual(T.realm.firsts.rf_lvl60.who, 'you'); assert.ok(T.titles.indexOf('title_rf_lvl60') < 0);
+  var V = A.titlesView(T); assert.strictEqual(V.firsts.length, 9); assert.ok(V.firsts.filter(function (x) { return x.id === 'rf_lvl60'; })[0].holder);
+  var U = realmGame(23); var sum = A.offline(U, F.rf_lvl60.t + 120);
+  assert.ok(sum.realm.firsts.some(function (f) { return f.id === 'rf_lvl60' && !f.you; }));
+});
+
+test('daily tasks: 3 a real day picked by the date; done by play they pay coins and guild tokens; all three build a streak; a missed day resets it', function () {
+  var S = realmGame(25), T = realmGame(25);
+  assert.deepStrictEqual(A.dailyView(S).tasks.map(function (t) { return t.id; }), A.dailyView(T).tasks.map(function (t) { return t.id; }));
+  var days = {};
+  for (var d = 0; d < 6; d++) { A.syncClock(T, Date.UTC(2026, 11, 21 + d, 9), 0); adv(T, 60); days[A.dailyView(T).tasks.map(function (t) { return t.id; }).join()] = 1; }
+  assert.ok(Object.keys(days).length >= 3, 'different days, different tasks');
+  function doAll(G) {
+    G.realm.daily.tasks.forEach(function (t) {
+      if (t.id === 'slay') G.stats.zoneKills[t.zones[0]] = (G.stats.zoneKills[t.zones[0]] || 0) + t.n;
+      else { var k = { elite: 'elites', gather: 'gathered', craft: 'crafted', order: 'ordersFilled', market: 'marketSold', coins: 'coins', war: 'warTurnIns' }[t.id]; G.stats[k] += t.n; }
+    });
+  }
+  assert.strictEqual(A.dailyView(S).tasks.length, 3); assert.strictEqual(S.realm.daily.streak, 0);
+  var tk0 = S.bag.gtoken || 0;
+  doAll(S); var E = []; A.realmAdvance(S, 60, E, false);
+  assert.strictEqual(E.filter(function (e) { return e.type === 'dailyDone'; }).length, 3);
+  assert.ok(E.some(function (e) { return e.type === 'dailyAll' && e.streak === 1; }));
+  var want = S.realm.daily.tasks.reduce(function (a, t) { return a + t.tokens; }, 0) + 1;
+  assert.strictEqual(S.bag.gtoken - tk0, want); assert.strictEqual(S.stats.dailyDone, 3); assert.ok(A.dailyView(S).allDone);
+  A.syncClock(S, Date.UTC(2026, 11, 22, 9), 0); adv(S, 60);
+  assert.strictEqual(S.realm.daily.streak, 1); assert.ok(!A.dailyView(S).allDone);
+  doAll(S); adv(S, 60); assert.strictEqual(S.realm.daily.streak, 2);
+  A.syncClock(S, Date.UTC(2026, 11, 24, 9), 0); adv(S, 60);
+  assert.strictEqual(S.realm.daily.streak, 0); assert.strictEqual(S.realm.daily.best, 2);
+  // progress made while away counts (checked when the realm catches up)
+  var O = realmGame(26); doAll(O); var sum = A.offline(O, 600);
+  assert.strictEqual(sum.realm.daily.length, 3); assert.strictEqual(sum.realm.dailyAll, 1);
+});
+
+test('achievements: ~150 in 11 categories with points and some titles; a sample across categories unlocks from the state; offline-safe', function () {
+  assert.ok(D.ACHIEVEMENTS.length >= 150, 'count ' + D.ACHIEVEMENTS.length);
+  assert.strictEqual(D.ACH_CATS.length, 11);
+  var ids = {}; D.ACHIEVEMENTS.forEach(function (a) { assert.ok(!ids[a.id]); ids[a.id] = 1; assert.ok(a.pts > 0 && a.name && a.text); if (a.title) assert.ok(D.TITLES[a.title]); });
+  assert.ok(D.ACHIEVEMENTS.filter(function (a) { return a.title; }).length >= 20);
+  D.TRADE_IDS.forEach(function (t) { assert.ok(D.ACH[t + '_100']); });
+  var S = realmGame(27);
+  A.realmChecks(S);
+  assert.deepStrictEqual(Object.keys(S.ach), []);
+  S.stats.kills = 100000; S.trades.fishing.lvl = 25; S.stats.questlines = 1; S.collection.bramblewood_trophy = { n: 1, t: 0 }; S.stats.collected = 1;
+  S.stats.coins = 1000; S.stats.ordersFilled = 1; S.house.vault = 5; S.temper.weapon = 10; S.stats.zoneKills.fen = 1; S.hero.lvl = 20;
+  A.learnTalent(S, A.talentView(S).branches[0].nodes[0].id);
+  var E = A.realmChecks(S);
+  ['kills_10', 'kills_100000', 'fishing_10', 'fishing_25', 'lines_1', 'coll_1', 'earned_1000', 'orders_1', 'rooms_1', 'vault_5', 'tmax_1', 'tmax_10', 'zone_fen', 'lvl_20', 'tal_1']
+    .forEach(function (id) { assert.ok(S.ach[id], id); });
+  assert.ok(!S.ach.fishing_50 && !S.ach.zone_abyss && !S.ach.lvl_30);
+  assert.ok(S.titles.indexOf('title_kills_100000') >= 0, 'achievement title');
+  assert.ok(E.filter(function (e) { return e.type === 'achievement'; }).length >= 15);
+  var V = A.achView(S);
+  assert.strictEqual(V.of, D.ACHIEVEMENTS.length); assert.strictEqual(V.points, A.achPoints(S)); assert.ok(V.points > 0);
+  var fish = V.cats.filter(function (c) { return c.id === 'trades'; })[0].list.filter(function (a) { return a.id === 'fishing_50'; })[0];
+  assert.strictEqual(fish.have, 25); assert.strictEqual(fish.need, 50); assert.strictEqual(fish.done, false);
+  // offline: earned during an absence they land in the summary
+  var O = hero('warden', 'human', 5, 28);
+  fightTask(O); var sum = A.offline(O, 3600);
+  assert.ok(sum.realm.achievements.some(function (a) { return a.id === 'kills_10'; }));
+  assert.ok(O.ach.zone_bramblewood);
+});
+
+test('record book: biggest hit, fastest elite, streak, coins in an hour (live), richest; a timeline of firsts with dates', function () {
+  var S = hero('warden', 'human', 12, 31); A.syncClock(S, Date.UTC(2026, 11, 21, 10), 0);
+  fightTask(S); for (var i = 0; i < 120; i++) run(S, 60);   // live play comes in small steps
+  A.setTask(S, { type: 'fight', zone: 'bramblewood', elite: 'only' }); run(S, 300);
+  var V = A.recordView(S), B = {};
+  V.records.forEach(function (r) { B[r.id] = r.best; });
+  assert.strictEqual(V.records.length, D.RECORDS.length);
+  assert.ok(B.bigHit && B.bigHit.v > 0 && B.bigHit.wall >= Date.UTC(2026, 11, 21, 10));
+  assert.ok(B.fastestElite && B.fastestElite.v > 0 && B.fastestElite.what === 'owlbear', JSON.stringify(B.fastestElite));
+  assert.strictEqual(B.streak.v, S.stats.bestStreak);
+  assert.ok(B.coinsHour && B.coinsHour.v > 0 && B.killsHour.v > 50, 'an hour of live play: ' + JSON.stringify(B.killsHour));
+  assert.ok(B.richest.v > 0);
+  var txt = V.timeline.map(function (t) { return t.text; });
+  assert.ok(txt.indexOf('First foe slain.') >= 0 && txt.indexOf('First elite slain.') >= 0, txt.join(' | '));
+  assert.ok(V.timeline.every(function (t) { return t.wall > 0 && t.t >= 0; }));
+  var S2 = hero('warden', 'human', 12, 32); fightTask(S2); var E = run(S2, 600), mx = 0;
+  E.forEach(function (e) { if ((e.type === 'hit' || e.type === 'crit') && e.who === 'hero') mx = Math.max(mx, e.amount); });
+  assert.strictEqual(S2.records.best.bigHit.v, mx);
+  S2.hero.lvl = 20; A.realmChecks(S2);
+  assert.ok(A.recordView(S2).timeline.some(function (t) { return t.text === 'Reached level 20.'; }));
+});
+
+test('item guide: where a material, a good, a potion and a gear base come from and what uses them', function () {
+  var g = A.itemGuide('ore1');
+  assert.deepStrictEqual(g.from.nodes.map(function (n) { return n.id; }), ['ore1']);
+  assert.ok(g.uses.recipes.some(function (r) { return r.id === 'bar1' && r.n === 2; }));
+  g = A.itemGuide('bar5');
+  assert.deepStrictEqual(g.from.recipes.map(function (r) { return r.id; }), ['bar5']); assert.deepStrictEqual(g.from.recipes[0].ins, { ore5: 2 });
+  assert.ok(g.uses.recipes.some(function (r) { return r.id === 'sword5'; }) && g.uses.recipes.some(function (r) { return r.id === 'pick5'; }));
+  assert.ok(g.uses.temper.length > 0 && g.uses.temper.every(function (t) { return D.temperCost(t.rank).ins.bar5 === t.n; }));
+  assert.ok(g.uses.house.length > 0); assert.ok(g.uses.orders); assert.deepStrictEqual(g.uses.war.map(function (w) { return w.id; }), ['bars']);
+  assert.ok(g.from.market && g.from.salvage);
+  // a zone good: dropped by Bramblewood's foes (the main good of foe 0 at 35%, every elite), used by recipes and a quest
+  g = A.itemGuide('hide');
+  var wolf = g.from.drops.filter(function (d) { return d.zone === 'bramblewood' && d.foe === 'wolf'; })[0];
+  near(wolf.chance, C.goodsChance * 0.7, 1e-9);
+  assert.ok(g.from.drops.some(function (d) { return d.kind === 'elite' && d.chance === 1; }));
+  g.from.drops.filter(function (d) { return d.kind === 'normal'; }).forEach(function (d) {
+    var Z = A.zoneById(d.zone), def = Z.foes.filter(function (f) { return f.nm === d.foe; })[0];
+    var T = A.foeDrops(Z, def);
+    assert.ok(T.goods.some(function (x) { return x.key === 'hide' && x.chance === d.chance; }), d.zone + ' ' + d.foe);
+  });
+  assert.ok(g.uses.quests.some(function (q) { return q.id === 'bramblewood_q2'; }));
+  g = A.itemGuide('pot1');
+  assert.deepStrictEqual(g.from.recipes.map(function (r) { return r.trade; }), ['alchemy']); assert.strictEqual(g.uses.use.kind, 'potion');
+  assert.strictEqual(g.uses.use.heal, D.POTIONS.pot1.heal);
+  assert.ok(g.from.exchange.some(function (x) { return x.id === 'x_pots'; }));
+  assert.ok(g.uses.orders && g.uses.war.some(function (w) { return w.id === 'potions'; }));
+  g = A.itemGuide('sword3');
+  assert.strictEqual(g.name, 'Blacksteel Sword'); assert.deepStrictEqual(g.from.recipes.map(function (r) { return r.id; }), ['sword3']);
+  assert.ok(g.from.gear.normal > 0 && g.from.gear.normal < C.gearChance && g.from.gear.elite > g.from.gear.normal);
+  assert.deepStrictEqual(g.from.gear.levels, [D.TIERS[2].lvl, D.TIERS[3].lvl - 1]);
+  assert.strictEqual(g.uses.use.slot, 'weapon');
+  assert.strictEqual(A.itemGuide('sword').from.recipes.length, 12);
+  g = A.itemGuide('wyrd');
+  assert.ok(g.from.drops.length > 0 && g.from.drops.every(function (d) { return A.zoneById(d.zone).min >= C.wyrdFrom; }));
+  assert.deepStrictEqual(g.uses.temper.map(function (t) { return t.rank; }), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.strictEqual(A.itemGuide('nothing'), null);
+});
+
+test('realm: deterministic and offline-safe (an absence equals the same realm time live), never touches state.rng, cheap', function () {
+  var S = realmGame(33), T = realmGame(33);
+  var r0 = S.rng;
+  adv(S, 2 * 86400);
+  assert.strictEqual(S.rng, r0, 'the realm does not draw from state.rng');
+  A.offline(T, 2 * 86400);
+  ['feed', 'orders', 'war', 'firsts', 'tick'].forEach(function (k) { assert.deepStrictEqual(T.realm[k], S.realm[k], k); });
+  assert.strictEqual(T.realm.t, S.realm.t);
+  var U = realmGame(34), t0 = Date.now();
+  A.offline(U, 14 * 86400);
+  assert.ok(Date.now() - t0 < 3000, '14 days of realm in ' + (Date.now() - t0) + ' ms');
+  assert.ok(U.realm.t >= 14 * 86400 - 1);
+  var V = realmGame(35), t1 = Date.now();
+  for (var i = 0; i < 6000; i++) A.step(V, 1 / 60);
+  assert.ok(Date.now() - t1 < 2000);
+});
+
+test('save migration v3 -> v4: the realm starts at the save\'s clock (board, daily tasks, no tokens), new stats 0, nothing old changes; runs on and round-trips', function () {
+  var S = hero('vow', 'dwarf', 33, 41); fightTask(S); run(S, 600);
+  S.quests.done.bramblewood_q1 = 1; S.house.vault = 1; S.titles.push('title_bramblewood');
+  var o = JSON.parse(A.serialize(S)); o.v = 3; var st = o.state; st.v = 3;
+  delete st.realm; delete st.ach; delete st.records; delete st.bag.gtoken; delete st.bag.warbond;
+  ['ordersFilled', 'marketSold', 'marketBought', 'exchangeBought', 'warTurnIns', 'warPoints', 'warWins', 'dailyDone', 'zoneKills'].forEach(function (k) { delete st.stats[k]; });
+  var T = A.deserialize(JSON.stringify(o));
+  assert.strictEqual(T.v, 4); assert.strictEqual(C.saveVersion, 4); assert.strictEqual(T.migratedFrom, 3);
+  assert.strictEqual(T.realm.t, Math.round(st.clock)); assert.strictEqual(T.realm.orders.board.length, 4);
+  assert.strictEqual(T.realm.daily.tasks.length, 3); assert.deepStrictEqual(T.realm.firsts, {});
+  assert.strictEqual(T.stats.ordersFilled, 0); assert.deepStrictEqual(T.stats.zoneKills, {}); assert.deepStrictEqual(T.ach, {});
+  assert.strictEqual(T.bag.gtoken, undefined);
+  assert.strictEqual(T.coins, st.coins); assert.strictEqual(T.rng, st.rng); assert.deepStrictEqual(T.gear, st.gear); assert.deepStrictEqual(T.quests, st.quests);
+  assert.deepStrictEqual(T.house, st.house); assert.deepStrictEqual(T.titles, st.titles);
+  var E = run(T, 120);
+  assert.ok(T.ach.lvl_30 && T.ach.kills_10 && T.ach.rooms_1);
+  assert.ok(E.some(function (e) { return e.type === 'foeDeath'; }));
+  assert.deepStrictEqual(JSON.parse(A.serialize(A.deserialize(A.serialize(T)))), JSON.parse(A.serialize(T)));
+  var v1 = { format: 'depthcrawl-afk', v: 1, state: { cls: 'warden', people: 'human', seed: 5, rng: 5, nextId: 3, clock: 100, name: 'Old', hero: { lvl: 4, xp: 10, hp: 50, mana: 0 },
+    gear: { weapon: { id: 1, base: 'sword', slot: 'weapon', tier: 1, rar: 0, name: 'x', aff: [] } }, items: [], bag: { food1: 3 }, coins: 7, trades: {}, tools: {}, tasks: [],
+    stats: { kills: 3 }, settings: {}, log: [] } };
+  var V1 = A.deserialize(JSON.stringify(v1));
+  assert.strictEqual(V1.v, 4); assert.ok(V1.realm && V1.realm.orders.board.length === 4);
 });

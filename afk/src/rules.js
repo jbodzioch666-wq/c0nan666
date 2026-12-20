@@ -26,6 +26,10 @@
  *   v3:     questView / setQuestFocus / setTitle; talentView / learnTalent / resetTalents / talentAuto;
  *           temperView / temper (aliases honeView / hone); houseView / buildRoom; saveLoadout / applyLoadout /
  *           deleteLoadout / setAutoLoadout / loadoutView; bagSize(state), offlineCap(state)
+ *   v4:     the simulated realm: syncClock / realmView / realmFeed / realmSay / heroesActive / rivalsView; marketView /
+ *           marketSell / marketBuy / marketList / marketOrder / marketCancel / marketListGear / marketBuyGear; orderView /
+ *           fillOrder; exchangeView / exchangeBuy; warView / warTurnIn; leaderboard; titlesView; dailyView; achView;
+ *           recordView; itemGuide(key)
  *   See CLAUDE.md "Rules API" for the event list.
  * ========================================================================== */
 (function () {
@@ -227,8 +231,8 @@
     return out;
   }
   function collectedCount(S) { var n = 0; for (var k in (S.collection || {})) if (S.collection[k] && S.collection[k].n > 0) n++; return n; }
-  function bagSize(S) { return C.bagSize + (houseFx(S).bag || 0); }
-  function offlineCap(S) { return C.offlineCap + 3600 * (houseFx(S).offlineH || 0); }
+  function bagSize(S) { return C.bagSize + (houseFx(S).bag || 0) + ((S.realm && S.realm.bagPlus) || 0); }
+  function offlineCap(S) { return C.offlineCap + 3600 * ((houseFx(S).offlineH || 0) + ((S.realm && S.realm.offlineH) || 0)); }
   function heroXpMul(S) { var T = talentFx(S), H = houseFx(S); return 1 + (T.xp || 0) + (H.xp || 0); }
   function temperRank(S, slot) { return (S.temper && S.temper[slot]) || 0; }
 
@@ -312,7 +316,8 @@
       tasks: [],
       act: idleAct(),
       stats: { kills: 0, elites: 0, rares: 0, defeats: 0, streak: 0, bestStreak: 0, xp: 0, coins: 0, foodEaten: 0, potions: 0,
-        gathered: 0, crafted: 0, fightTime: 0, got: {}, made: {}, rareKills: {}, collected: 0, quests: 0, questlines: 0 },
+        gathered: 0, crafted: 0, fightTime: 0, got: {}, made: {}, rareKills: {}, collected: 0, quests: 0, questlines: 0,
+        ordersFilled: 0, marketSold: 0, marketBought: 0, exchangeBought: 0, warTurnIns: 0, warPoints: 0, warWins: 0, dailyDone: 0, zoneKills: {} },
       collection: {},
       settings: { autoEquip: true },
       guide: { step: 0, hidden: false },
@@ -328,6 +333,7 @@
     var st = heroStats(S);
     S.hero.hp = st.maxHp; S.hero.mana = st.maxMana;
     questUnlock(S, null);
+    addV4(S, o.now, o.tz);
     return S;
   }
   // the v3 fields (quests, titles, talents, tempering, house, loadouts), filled where missing
@@ -780,6 +786,7 @@
   function grantKill(S, E, foe) {
     var H = S.hero;
     S.stats.kills++;
+    if (foe.zone && S.stats.zoneKills) S.stats.zoneKills[foe.zone] = (S.stats.zoneKills[foe.zone] || 0) + 1;
     if (foe.elite) { S.stats.elites++; log(S, 'Slew the elite ' + foe.nm + '.'); }
     if (foe.rare) {
       S.stats.rares++; S.stats.rareKills[foe.rareId] = (S.stats.rareKills[foe.rareId] || 0) + 1;
@@ -1132,6 +1139,7 @@
     questScan(S, E, E);
     questTick(S, E);
     guideTick(S, E);
+    if (S.realm) { recordScan(S, E); realmAdvance(S, dt, E, false); }
     return E;
   }
 
@@ -1775,6 +1783,7 @@
     var elites = Math.min(kills, sRound(S, samp.elites * f));
     sum.kills += kills; sum.elites += elites; sum.defeats += sRound(S, samp.defeats * f);
     S.stats.kills += kills; S.stats.elites += elites;
+    if (S.stats.zoneKills && kills) S.stats.zoneKills[task.zone] = (S.stats.zoneKills[task.zone] || 0) + kills;
     task.done += kills;
     // quest progress from the stretch's counts (kills of each foe in the sample's shares)
     var qn = {};
@@ -1845,7 +1854,1112 @@
     guideTick(S, GE);
     sum.guide = GE.map(function (e) { sum.coins += e.reward; return { id: e.id, title: e.title, reward: e.reward }; });
     sum.lvlTo = S.hero.lvl;
+    // v4: the realm moves on for the whole absence (not only the capped part: rivals do not stop), up to realmCatchMax
+    if (S.realm) {
+      var rs = clamp(seconds || 0, 0, C.realmCatchMax), RE = [];
+      sum.realm = realmAdvance(S, rs, RE, true);
+      sum.realm.seconds = rs;
+      sum.realmEvents = RE;
+    }
     return sum;
+  }
+
+  // ==== v4: the simulated realm =======================================================================
+  // Realm time state.realm.t (seconds) runs with step and offline; once a realm tick (C.realmTick, a realm minute) the
+  // realm moves: rival milestones and chatter into the feed, market listings and buy orders fill, guild orders expire
+  // and refresh, the war effort starts / ends, realm-first titles are claimed, daily tasks roll over, achievements and
+  // records are checked. Rivals are pure functions of the realm seed and realm time (nothing about them is saved).
+  // The realm never draws from state.rng (its randomness is hashed from the realm seed), so fights are unchanged;
+  // the few items it makes (gear offers, crates) use a hashed RNG swapped in for the call (withRng).
+  function h32(a, b, c, d) {
+    var h = Math.imul((a | 0) ^ 0x9E3779B9, 0x85EBCA6B);
+    h ^= h >>> 15; h = Math.imul(h ^ (b | 0), 0xC2B2AE35);
+    h ^= h >>> 13; h = Math.imul(h ^ (c | 0), 0x27D4EB2F);
+    h ^= h >>> 16; h = Math.imul(h ^ (d | 0), 0x165667B1);
+    h ^= h >>> 15; h = Math.imul(h, 0x85EBCA6B); h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE35); h ^= h >>> 16;
+    return h >>> 0;
+  }
+  function hr(a, b, c, d) { return h32(a, b, c, d) / 4294967296; }
+  function noise1(seed, kh, t, P) {
+    var x = t / P, i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f);
+    var a = hr(seed, kh, i, P) * 2 - 1, b = hr(seed, kh, i + 1, P) * 2 - 1;
+    return a + (b - a) * s;
+  }
+  function withRng(S, seed, fn) { var keep = S.rng; S.rng = seed >>> 0; try { return fn(); } finally { S.rng = keep; } }
+  function rev(S, E, o) { if (E) ev(S, E, o); return o; }
+  function fillT(tpl, o) { return tpl.replace(/\{(\w+)\}/g, function (m, k) { return o[k] != null ? o[k] : m; }); }
+  function kindOf(key) { return String(key).replace(/\d+$/, ''); }
+  function tierOfKey(key) { var m = /(\d+)$/.exec(key); return m ? +m[1] : 0; }
+  var GATHER_IDS = D.TRADE_IDS.filter(function (t) { return D.TRADES[t].kind === 'gather'; });
+  var CRAFT_IDS = D.TRADE_IDS.filter(function (t) { return D.TRADES[t].kind === 'craft'; });
+  var ALL_RARES = []; D.ZONES.forEach(function (Z) { Z.rares.forEach(function (r) { ALL_RARES.push(r); }); });
+  var H100 = D.RIVAL_LVL_HOURS[D.RIVAL_LVL_HOURS.length - 1][1];
+  var N_COLL = Object.keys(D.COLLECTIBLES).length;
+
+  // ---- rivals -------------------------------------------------------------------------------------------
+  var RCACHE = {};
+  function realmData(S) {
+    var seed = S.realm.seed, c = RCACHE[seed];
+    if (!c) c = RCACHE[seed] = { rivals: genRivals(seed), firsts: null, shareH: null, share: null };
+    return c;
+  }
+  function genRivals(seed) {
+    var kinds = [], i, j;
+    D.RIVAL_KIND_IDS.forEach(function (k) { for (var n = 0; n < D.RIVAL_KINDS[k].n; n++) kinds.push(k); });
+    while (kinds.length < C.rivalCount) kinds.push('steady');
+    for (i = kinds.length - 1; i > 0; i--) { j = Math.floor(hr(seed, 1, i, 0) * (i + 1)); var tmp = kinds[i]; kinds[i] = kinds[j]; kinds[j] = tmp; }
+    var used = {}, out = [], p0 = Math.floor(hr(seed, 2, 0, 0) * 8);
+    for (i = 0; i < C.rivalCount; i++) {
+      var people = D.PEOPLE_IDS[(i + p0) % 8], pool = D.RIVAL_NAMES[people], g = pool[0];
+      var st = Math.floor(hr(seed, 3, i, 0) * pool.length);
+      for (j = 0; j < pool.length; j++) { g = pool[(st + j) % pool.length]; if (!used[g]) break; }
+      used[g] = 1;
+      var fam = D.RIVAL_FAMILIES[Math.floor(hr(seed, 4, i, 0) * D.RIVAL_FAMILIES.length)];
+      var cl = D.CLASS_IDS.filter(function (c) { return canPlay(c, people); }), cls = cl[Math.floor(hr(seed, 5, i, 0) * cl.length)];
+      var K = D.RIVAL_KINDS[kinds[i]];
+      function rr(r, k) { return r[0] + (r[1] - r[0]) * hr(seed, k, i, 0); }
+      var t1 = GATHER_IDS[Math.floor(hr(seed, 9, i, 0) * GATHER_IDS.length)], t2 = CRAFT_IDS[Math.floor(hr(seed, 10, i, 0) * CRAFT_IDS.length)];
+      var fav = hr(seed, 11, i, 0) < 0.5 ? [t1, t2] : [t2, t1];
+      if (hr(seed, 12, i, 0) < 0.6) { var rest = D.TRADE_IDS.filter(function (t) { return fav.indexOf(t) < 0; }); fav.push(rest[Math.floor(hr(seed, 13, i, 0) * rest.length)]); }
+      var shares = {}; fav.forEach(function (t, k) { shares[t] = D.RIVAL_SHARES[k]; });
+      out.push({ i: i, id: 'r' + i, name: g + ' ' + fam, given: g, people: people, cls: cls, faction: D.PEOPLES[people].faction, kind: K.id,
+        rate: rr(K.rate, 6), skill: rr(K.skill, 7), head: rr(K.head, 8), tskill: rr([0.8, 1.25], 15), luck: rr([0.6, 1.5], 16), phase: hr(seed, 14, i, 0) * 2 * Math.PI, fav: fav, shares: shares,
+        other: K.id === 'nolife' ? C.rivalOtherNolife : C.rivalOther });
+    }
+    return out;
+  }
+  // play hours by realm time t: a steady rate with a weekly wave (monotone: the wave is smaller than the rate)
+  function rivalHours(R, t) {
+    var w = 2 * Math.PI / (7 * 86400);
+    return Math.max(0, R.head + R.rate * (t + C.rivalWobble * (Math.cos(R.phase) - Math.cos(w * t + R.phase)) / w) / 3600);
+  }
+  function tabLvl(tab, h) {
+    if (h <= 0) return 1;
+    for (var j = 1; j < tab.length; j++) if (h <= tab[j][1]) return tab[j - 1][0] + (tab[j][0] - tab[j - 1][0]) * (h - tab[j - 1][1]) / (tab[j][1] - tab[j - 1][1]);
+    return tab[tab.length - 1][0];
+  }
+  function rivalLevel(R, h) { return clamp(Math.floor(tabLvl(D.RIVAL_LVL_HOURS, h * R.skill) + 1e-9), 1, C.maxLevel); }
+  function rivalTrade(R, trade, h, L) {
+    var lv = Math.floor(tabLvl(D.RIVAL_TRADE_HOURS, h * (R.shares[trade] || R.other) * (R.tskill || 1)) + 1e-9);
+    return clamp(lv, 1, Math.min(C.maxLevel, L + (L < C.capHeroLvl ? C.capLow : C.capHigh)));
+  }
+  function rivalRares(R, h, L) { return L >= 9 ? Math.floor(Math.max(0, h - 4) * C.rivalRareRate * (R.luck || 1)) : 0; }
+  function rivalColl(h, R) { return Math.min(N_COLL, Math.floor(h * C.rivalCollRate * ((R && R.luck) || 1))); }
+  function rivalLines(R, h, L) {
+    var n = 0;
+    for (var i = 0; i < D.ZONES.length; i++) {
+      var Z = D.ZONES[i], dv = Z.kind === 'delve';
+      if (Z.max >= C.maxLevel ? (L >= C.maxLevel && h * R.skill >= H100 + (dv ? 20 : 10)) : L >= Z.max + (dv ? 2 : 1)) n++;
+    }
+    return n;
+  }
+  function rivalSnap(R, t) {
+    var h = rivalHours(R, t), L = rivalLevel(R, h), tr = {}, sum = 0;
+    D.TRADE_IDS.forEach(function (k) { tr[k] = rivalTrade(R, k, h, L); sum += tr[k]; });
+    var rares = rivalRares(R, h, L), coll = rivalColl(h, R), lines = rivalLines(R, h, L);
+    return { hours: h, lvl: L, trades: tr, rares: rares, coll: coll, lines: lines,
+      ach: Math.round(L * 5 + sum / 2 + lines * 15 + rares * 3 + coll * 5) };
+  }
+  function rivalMeets(R, id, t) {
+    var h = rivalHours(R, t), L = rivalLevel(R, h);
+    switch (id) {
+      case 'rf_lvl60': return L >= 60;
+      case 'rf_lvl100': return L >= 100;
+      case 'rf_gather100': return GATHER_IDS.some(function (k) { return rivalTrade(R, k, h, L) >= 100; });
+      case 'rf_craft100': return CRAFT_IDS.some(function (k) { return rivalTrade(R, k, h, L) >= 100; });
+      case 'rf_trades': return D.TRADE_IDS.every(function (k) { return rivalTrade(R, k, h, L) >= 100; });
+      case 'rf_quests': return rivalLines(R, h, L) >= D.ZONES.length;
+      case 'rf_rares': return L >= 100 && rivalRares(R, h, L) >= 4 * ALL_RARES.length;
+      case 'rf_collect': return rivalColl(h, R) >= 40;
+      case 'rf_temper': return L >= 100 && h * R.skill >= H100 + 60;
+    }
+    return false;
+  }
+  // when each realm-first would fall to a rival (the earliest rival; bisection on a monotone test), or null
+  function firstTimes(S) {
+    var c = realmData(S);
+    if (c.firsts) return c.firsts;
+    var out = {};
+    D.REALM_FIRST_IDS.forEach(function (id) {
+      var best = null;
+      c.rivals.forEach(function (R) {
+        if (!rivalMeets(R, id, C.firstHorizon)) return;
+        var lo = 0, hi = C.firstHorizon;
+        if (rivalMeets(R, id, 0)) hi = 0;
+        else for (var k = 0; k < 40; k++) { var mid = (lo + hi) / 2; if (rivalMeets(R, id, mid)) hi = mid; else lo = mid; }
+        if (!best || hi < best.t) best = { t: Math.ceil(hi), rival: R.i, name: R.name };
+      });
+      out[id] = best;
+    });
+    c.firsts = out;
+    return out;
+  }
+  function playerMeets(S, id) {
+    switch (id) {
+      case 'rf_lvl60': return S.hero.lvl >= 60;
+      case 'rf_lvl100': return S.hero.lvl >= 100;
+      case 'rf_gather100': return GATHER_IDS.some(function (k) { return S.trades[k].lvl >= 100; });
+      case 'rf_craft100': return CRAFT_IDS.some(function (k) { return S.trades[k].lvl >= 100; });
+      case 'rf_trades': return D.TRADE_IDS.every(function (k) { return S.trades[k].lvl >= 100; });
+      case 'rf_quests': return (S.stats.questlines || 0) >= D.ZONES.length;
+      case 'rf_rares': return ALL_RARES.every(function (r) { return (S.stats.rareKills || {})[r.id] > 0; });
+      case 'rf_collect': return collectedCount(S) >= 40;
+      case 'rf_temper': return D.SLOTS.every(function (sl) { return temperRank(S, sl) >= C.temperMax; });
+    }
+    return false;
+  }
+  function tierShare(S, tier) {
+    var c = realmData(S), hI = Math.floor(S.realm.t / 3600);
+    if (c.shareH !== hI) {
+      c.shareH = hI; c.share = [];
+      for (var k = 0; k <= D.TIERS.length; k++) c.share.push(0);
+      c.rivals.forEach(function (R) { c.share[D.tierFor(rivalLevel(R, rivalHours(R, S.realm.t)))]++; });
+    }
+    return c.share[tier] / c.rivals.length;
+  }
+
+  // ---- realm state ----------------------------------------------------------------------------------------
+  function newRealm(S, now, tz, t0) {
+    t0 = t0 || 0;
+    var R = S.realm = { seed: h32(S.seed, 0x5EA1, 7, 0), t: t0, tick: Math.floor(t0 / C.realmTick), wall: now != null ? now : C.realmEpoch, tz: tz || 0,
+      feed: [], feedN: 0,
+      market: { p: {}, pt: {}, listings: [], buys: [], gear: [], offers: [], offersAt: -1, hist: [], nextId: 1 },
+      orders: { board: [], serial: 0, standing: 0 },
+      exch: { week: -1, bought: {} }, owned: {}, bagPlus: 0, offlineH: 0, unlocks: [], mounts: [],
+      war: { cur: null, last: -1, history: [], bestTier: 0 },
+      firsts: {}, daily: { day: null, tasks: [], streak: 0, best: 0 }, hour: null };
+    ordersRefresh(S, null);
+    offersRefresh(S);
+    dailyCheck(S, null);
+    for (var m = R.tick - 15; m <= R.tick; m++) feedMinute(S, m, null, true);
+    return R;
+  }
+  function addV4(S, now, tz) {
+    var st = S.stats;
+    ['ordersFilled', 'marketSold', 'marketBought', 'exchangeBought', 'warTurnIns', 'warPoints', 'warWins', 'dailyDone'].forEach(function (k) { if (st[k] == null) st[k] = 0; });
+    if (!st.zoneKills) st.zoneKills = {};
+    if (!S.ach) S.ach = {};
+    if (!S.records) S.records = { best: {}, timeline: [], marks: {} };
+    if (!S.realm) newRealm(S, now, tz, Math.round(S.clock || 0));
+  }
+  // the page tells the rules the real clock (ms) and the time zone offset (minutes, Date#getTimezoneOffset): daily
+  // tasks and the "heroes active" count follow it
+  function syncClock(S, nowMs, tzMin) {
+    if (isFinite(nowMs)) S.realm.wall = nowMs;
+    if (isFinite(tzMin)) S.realm.tz = tzMin;
+    return { ok: true, day: dayKey(S) };
+  }
+  // advance realm time by dt seconds; events into E; returns the realm summary of what happened (see realmAbsorb)
+  function realmAdvance(S, dt, E, offline) {
+    var R = S.realm, E2 = E || [], n0 = E2.length;
+    if (offline) dailyCheck(S, E2);
+    var tEnd = R.t + Math.max(0, dt), wEnd = R.wall + Math.max(0, dt) * 1000, last = Math.floor(tEnd / C.realmTick);
+    while (R.tick < last) {
+      R.tick++;
+      var tm = R.tick * C.realmTick;
+      R.wall += (tm - R.t) * 1000; R.t = tm;
+      realmMinute(S, R.tick, E2, offline);
+    }
+    R.t = tEnd; R.wall = wEnd;
+    if (offline) { R.hour = null; realmChecks(S, E2); }
+    return realmAbsorb(E2.slice(n0));
+  }
+  function realmMinute(S, m, E, offline) {
+    feedMinute(S, m, E, false);
+    marketMinute(S, E);
+    ordersMinute(S, m, E);
+    warMinute(S, E);
+    dailyCheck(S, E);
+    realmChecks(S, E);
+    if (!offline) hourRecord(S);
+  }
+  // realm-firsts, achievements and the record book's milestones (also callable by the page after an action)
+  function realmChecks(S, E) {
+    var E2 = E || [];
+    firstsCheck(S, E2);
+    achTick(S, E2);
+    milestoneTick(S, E2);
+    return E2;
+  }
+  function realmAbsorb(E) {
+    var s = { feed: 0, milestones: 0, marketSold: {}, marketCoins: 0, bought: {}, gearSold: 0, gearCoins: 0, expired: 0, ordersNew: 0, ordersExpired: 0,
+      war: [], warStarted: [], firsts: [], achievements: [], daily: [], dailyAll: 0, standing: null };
+    E.forEach(function (e) {
+      switch (e.type) {
+        case 'feed': s.feed++; if (e.kind === 'milestone') s.milestones++; break;
+        case 'marketSale': addTo(s.marketSold, e.key, e.n); s.marketCoins += e.coins; break;
+        case 'marketBought': addTo(s.bought, e.key, e.n); break;
+        case 'marketGearSold': s.gearSold++; s.gearCoins += e.coins; break;
+        case 'marketExpired': s.expired++; break;
+        case 'orderNew': s.ordersNew++; break;
+        case 'orderExpired': s.ordersExpired++; break;
+        case 'warStart': s.warStarted.push(e.name); break;
+        case 'warEnd': s.war.push({ name: e.name, won: e.won, faction: e.faction, tier: e.tier, mount: e.mount }); break;
+        case 'realmFirst': s.firsts.push({ id: e.id, name: e.name, title: e.title, who: e.who, you: e.you }); break;
+        case 'achievement': s.achievements.push({ id: e.id, name: e.name, pts: e.pts }); break;
+        case 'dailyDone': s.daily.push({ id: e.id, text: e.text }); break;
+        case 'dailyAll': s.dailyAll++; break;
+        case 'standing': s.standing = e.level; break;
+      }
+    });
+    return s;
+  }
+
+  // ---- feed ---------------------------------------------------------------------------------------------------
+  function feedPush(S, E, ch, msg, who, kind, at) {
+    var R = S.realm, f = { t: at != null ? at : R.t, ch: ch, msg: msg, who: who || null, kind: kind || ch };
+    R.feed.push(f);
+    if (R.feed.length > C.feedSize) R.feed.splice(0, R.feed.length - C.feedSize);
+    R.feedN++;
+    rev(S, E, { type: 'feed', ch: ch, msg: msg, who: f.who, kind: f.kind });
+  }
+  function pickT(arr, seed, a, b) { return arr[Math.floor(hr(seed, a, b, 7) * arr.length)]; }
+  var CHAT_KINDS = ['ore', 'bar', 'log', 'plank', 'herb', 'fibre', 'cloth', 'fish', 'skin', 'leather', 'gem', 'ess', 'food', 'pot', 'might', 'guard', 'swift'];
+  function fmtPrice(p) { return p >= 10 ? String(Math.round(p)) : String(Math.round(p * 10) / 10); }
+  function feedMinute(S, m, E, prime) {
+    var R = S.realm, seed = R.seed, c = realmData(S), t1 = m * C.realmTick, t0 = t1 - C.realmTick, F = D.FEED, k = 0;
+    // each rival's values at the minute before are kept (pure functions of the seed and time, so shared by saves)
+    var P = c.fm && c.fm.m === m - 1 ? c.fm : null, N = { m: m, h: [], L: [], tr: [], q: [] };
+    c.rivals.forEach(function (Rv, ri) {
+      var h0 = P ? P.h[ri] : rivalHours(Rv, t0), h1 = rivalHours(Rv, t1);
+      var L0 = P ? P.L[ri] : rivalLevel(Rv, h0), L1 = rivalLevel(Rv, h1);
+      var tr0 = P ? P.tr[ri] : Rv.fav.map(function (tr) { return rivalTrade(Rv, tr, h0, L0); }), tr1 = Rv.fav.map(function (tr) { return rivalTrade(Rv, tr, h1, L1); });
+      var q0 = P ? P.q[ri] : rivalLines(Rv, h0, L0), q1 = L1 !== L0 || L1 >= C.maxLevel || !P ? rivalLines(Rv, h1, L1) : q0;
+      N.h.push(h1); N.L.push(L1); N.tr.push(tr1); N.q.push(q1);
+      if (h1 - h0 < 1e-12) return;
+      var o = { who: Rv.name };
+      function post(arr, extra) { for (var x in extra) o[x] = extra[x]; feedPush(S, E, 'general', fillT(pickT(arr, seed, m, Rv.i * 8 + (k++)), o), Rv.name, 'milestone', t1); }
+      if (L1 > L0 && (L1 % 5 === 0 || L1 >= 90)) post(F.level, { lvl: L1 });
+      Rv.fav.forEach(function (tr, j) {
+        var a = tr0[j], b = tr1[j];
+        if (Math.floor(b / 25) > Math.floor(a / 25)) post(F.trade, { lvl: Math.floor(b / 25) * 25, trade: D.TRADES[tr].name, noun: D.TRADE_NOUNS[tr] });
+      });
+      if (q1 > q0) post(F.line, { line: D.QUESTLINES[D.ZONES[Math.min(q1, D.ZONES.length) - 1].id].name });
+      if (rivalRares(Rv, h1, L1) > rivalRares(Rv, h0, L0)) {
+        var el = ALL_RARES.filter(function (r) { return r.lvl <= L1 + 2 && r.lvl >= L1 - 15; });
+        if (!el.length) el = ALL_RARES.filter(function (r) { return r.lvl <= L1 + 2; });
+        if (el.length) post(F.rare, { beast: el[Math.floor(hr(seed, 15, m, Rv.i) * el.length)].title });
+      }
+      if (rivalColl(h1, Rv) > rivalColl(h0, Rv)) {
+        var zs = D.ZONES.filter(function (Z) { return Z.min <= L1; }), Z = zs[Math.floor(hr(seed, 16, m, Rv.i) * zs.length)] || D.ZONES[0];
+        post(F.collect, { thing: D.COLLECTIBLES[hr(seed, 17, m, Rv.i) < 0.7 ? Z.trophy : Z.mount].name });
+      }
+    });
+    c.fm = N;
+    // chatter: trade offers and requests at the market's prices, small talk, war talk
+    var x = hr(seed, 20, m, 0), Rc = c.rivals[Math.floor(hr(seed, 21, m, 0) * c.rivals.length)], Lc = rivalLevel(Rc, rivalHours(Rc, t1));
+    if (x < 0.22) {
+      var key = CHAT_KINDS[Math.floor(hr(seed, 22, m, 0) * CHAT_KINDS.length)] + D.tierFor(Lc), y = hr(seed, 23, m, 0), mid = mkPrice(S, key);
+      var arr = y < 0.5 ? F.sell : y < 0.85 ? F.buy : F.price, pr = y < 0.5 ? mid * (1 + C.mkSpread * (hr(seed, 24, m, 0) * 2 - 0.5)) : y < 0.85 ? mid * (1 - C.mkSpread * hr(seed, 24, m, 0)) : mid;
+      feedPush(S, E, 'trade', fillT(pickT(arr, seed, m, 1), { who: Rc.name, item: D.MATS[key].name, n: 5 + Math.floor(hr(seed, 25, m, 0) * 56), price: fmtPrice(pr) }), Rc.name, 'trade', t1);
+    } else if (x < 0.30) {
+      feedPush(S, E, 'general', fillT(pickT(F.chat, seed, m, 2), { who: Rc.name, zone: zoneForLevel(Lc).name }), Rc.name, 'chat', t1);
+    }
+    var W = R.war.cur;
+    if (W && !prime && hr(seed, 26, m, 0) < 0.12) {
+      var cat = W.cats[Math.floor(hr(seed, 27, m, 0) * W.cats.length)], f = Rc.faction;
+      var pct = Math.round(100 * warTotal(S, W, f, cat, t1) / W.goal[f][cat]);
+      feedPush(S, E, 'faction', fillT(pickT(F.war, seed, m, 3), { who: Rc.name, faction: D.FACTIONS[f].name, cat: D.WAR_CATS[cat].name.toLowerCase(), pct: pct, war: W.name }),
+        Rc.name, f, t1);
+    }
+  }
+  function realmFeed(S, ch, n) {
+    n = n || C.feedSize;
+    if (ch === 'story') return S.log.slice(-n).map(function (l) { return { t: l.t, ch: 'story', msg: l.msg, who: null, kind: 'story' }; });
+    var out = S.realm.feed.filter(function (f) { return !ch || ch === 'all' || f.ch === ch || (ch === 'faction' && f.ch === 'faction'); });
+    if (ch === 'faction') out = out.filter(function (f) { return f.kind === S.faction || f.kind === 'war' || f.who === S.name; });
+    return out.slice(-n);
+  }
+  // the player cannot really talk to anyone: what they say goes to their own log (and the feed) as "You say"
+  function realmSay(S, text) {
+    text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (!text) return { ok: false, why: 'empty' };
+    log(S, 'You say: ' + text);
+    feedPush(S, null, 'general', S.name + ': ' + text, S.name, 'say');
+    return { ok: true };
+  }
+  // a plausible count of heroes about, by the local hour (busy in the evening, quiet before dawn), and the named
+  // rivals among them
+  // the share of the realm about at each local hour (busiest at 20:00, quietest at 05:00)
+  var DAY_CURVE = [0.6, 0.45, 0.32, 0.22, 0.15, 0.12, 0.14, 0.2, 0.28, 0.35, 0.42, 0.48, 0.53, 0.55, 0.56, 0.6, 0.68, 0.77, 0.87, 0.95, 1, 0.97, 0.88, 0.74];
+  function heroesActive(S) {
+    var R = S.realm, local = (R.wall - R.tz * 60000) / 3600000, hour = ((local % 24) + 24) % 24, day = Math.floor(local / 24);
+    var dow = ((day + 4) % 7 + 7) % 7, weekend = dow === 0 || dow === 6;   // 1970-01-01 was a Thursday
+    var hi = Math.floor(hour), hf = hour - hi, f = DAY_CURVE[hi] + (DAY_CURVE[(hi + 1) % 24] - DAY_CURVE[hi]) * hf, slot = Math.floor(local * 6);
+    var noise = (hr(R.seed, 30, slot, 0) * 2 - 1) * 0.08;
+    var n = Math.round(C.realmPop * (0.25 + 0.75 * f) * (weekend ? 1.1 : 1) * (1 + noise));
+    var named = realmData(S).rivals.filter(function (Rv) { return hr(R.seed, 31, slot, Rv.i) < Math.min(0.95, Rv.rate * 1.6 * (0.4 + 0.6 * f)); }).map(function (Rv) { return Rv.name; });
+    return { count: n, hour: Math.floor(hour), named: named };
+  }
+
+  // ---- market -----------------------------------------------------------------------------------------------
+  function mkOk(key) { return !!D.MATS[key] && !D.MARKET_EXCLUDE[key]; }
+  var MK_KEYS = null;
+  function marketKeys() { if (!MK_KEYS) MK_KEYS = Object.keys(D.MATS).filter(mkOk); return MK_KEYS; }
+  function mkTier(key) { var M = D.MATS[key]; if (M.tier) return M.tier; if (M.zone) return zoneById(M.zone).tier; return key === 'wyrd' ? 9 : 1; }
+  function mkDepth(key) { return clamp(Math.round(C.mkDepthK / Math.max(1, D.MATS[key].value)), 5, 400); }
+  function mkPress(S, key) {
+    var M = S.realm.market, p = M.p[key];
+    if (!p) return 0;
+    return p * Math.pow(0.5, Math.max(0, S.realm.t - (M.pt[key] || 0)) / C.mkHalfLife);
+  }
+  function mkPush(S, key, d) {
+    var M = S.realm.market, p = clamp(mkPress(S, key) + d, -C.mkPressMax, C.mkPressMax);
+    if (Math.abs(p) < 1e-5) { delete M.p[key]; delete M.pt[key]; return; }
+    M.p[key] = p; M.pt[key] = S.realm.t;
+  }
+  // the mid price of a bag key: merchant value x mkBase x (slow walk x rival demand for its tier x e^pressure)
+  function mkPrice(S, key, t) {
+    var R = S.realm, M = D.MATS[key];
+    if (!M) return 0;
+    t = t == null ? R.t : t;
+    var kh = hashSeed(key), sd = R.seed;
+    var walk = 1 + 0.12 * noise1(sd, kh, t, 2 * 86400) + 0.06 * noise1(sd, kh ^ 0x55, t, 8 * 3600) + 0.03 * noise1(sd, kh ^ 0xAA, t, 3600);
+    var dem = clamp(1 + 1.2 * (tierShare(S, mkTier(key)) - 1 / 12), 0.92, 1.3);
+    var f = clamp(walk * dem * Math.exp(mkPress(S, key)), C.mkMin, C.mkMax);
+    return Math.round(Math.max(1, M.value) * C.mkBase * f * 100) / 100;
+  }
+  function mkFee(S) { return Math.max(0, C.mkFee + standingPerk(S, 'fee')); }
+  function mkHist(S, o) { var H = S.realm.market.hist; o.t = S.realm.t; H.push(o); if (H.length > 30) H.splice(0, H.length - 30); }
+  function mkOpen(S) { var M = S.realm.market; return M.listings.length + M.buys.length + M.gear.length; }
+  function marketView(S, key) {
+    var R = S.realm, M = R.market, fee = mkFee(S);
+    if (!key) {
+      return { fee: fee, open: mkOpen(S), max: C.mkMaxOrders, listings: M.listings.slice(), buys: M.buys.slice(), gear: M.gear.slice(),
+        offers: M.offers.map(function (o, i) { return { i: i, item: o.item, price: o.price }; }), offersIn: (M.offersAt + 1) * C.mkGearRefresh - R.t,
+        hist: M.hist.slice(),
+        items: marketKeys().map(function (k) {
+          var p = mkPrice(S, k), p0 = mkPrice(S, k, Math.max(0, R.t - 86400));
+          return { key: k, name: D.MATS[k].name, kind: D.MATS[k].kind, tier: D.MATS[k].tier, price: p, bid: Math.round(p * (1 - C.mkSpread) * 100) / 100,
+            ask: Math.round(p * (1 + C.mkSpread) * 100) / 100, change: p0 ? Math.round((p / p0 - 1) * 1000) / 1000 : 0, have: S.bag[k] || 0, vendor: matValue(S, k) };
+        }) };
+    }
+    if (!mkOk(key)) return null;
+    var p = mkPrice(S, key), dep = mkDepth(key), bid = p * (1 - C.mkSpread), ask = p * (1 + C.mkSpread), seed = R.seed, kh = hashSeed(key), slot = Math.floor(R.t / 420);
+    var book = { asks: [], bids: [] };
+    for (var i = 0; i < 5; i++) {
+      book.asks.push({ price: Math.round(ask * (1 + 0.015 * i) * 100) / 100, n: Math.max(1, Math.round(dep * (0.1 + 0.4 * hr(seed, kh, slot, 40 + i)))) });
+      book.bids.push({ price: Math.round(bid * (1 - 0.015 * i) * 100) / 100, n: Math.max(1, Math.round(dep * (0.1 + 0.4 * hr(seed, kh, slot, 50 + i)))) });
+    }
+    var recent = [];
+    for (var j = 0; j < 8; j++) {
+      var ts = (slot - j) * 420;
+      if (ts < 0) break;
+      var side = hr(seed, kh, slot - j, 60) < 0.5 ? 'buy' : 'sell';
+      recent.push({ t: ts, side: side, n: Math.max(1, Math.round(dep * 0.25 * hr(seed, kh, slot - j, 61))), price: Math.round(mkPrice(S, key, ts) * (side === 'buy' ? 1 + C.mkSpread : 1 - C.mkSpread) * 100) / 100 });
+    }
+    M.hist.forEach(function (h) { if (h.key === key) recent.push({ t: h.t, side: h.side, n: h.n, price: Math.round(h.price * 100) / 100, you: true }); });
+    recent.sort(function (a, b) { return b.t - a.t; });
+    var history = [];
+    for (var hI = 24; hI >= 0; hI--) { var th = R.t - hI * 3600; if (th >= 0) history.push({ t: th, price: mkPrice(S, key, th) }); }
+    return { key: key, name: D.MATS[key].name, kind: D.MATS[key].kind, tier: mkTier(key), price: p, bid: Math.round(bid * 100) / 100, ask: Math.round(ask * 100) / 100,
+      depth: dep, fee: fee, vendor: matValue(S, key), have: S.bag[key] || 0, book: book, recent: recent.slice(0, 12), history: history,
+      listings: M.listings.filter(function (l) { return l.key === key; }), buys: M.buys.filter(function (b) { return b.key === key; }) };
+  }
+  // instant sale to the best bids (the price slips as the amount grows); the fee comes off
+  function marketSell(S, key, n) {
+    if (!mkOk(key)) return { ok: false, why: 'unknown' };
+    var have = S.bag[key] || 0;
+    n = n == null ? have : Math.min(have, Math.floor(n));
+    if (!(n > 0)) return { ok: false, why: 'none' };
+    var dep = mkDepth(key), avg = mkPrice(S, key) * (1 - C.mkSpread) * Math.exp(-0.5 * C.mkImpact * n / dep);
+    var gross = n * avg, fee = gross * mkFee(S), coins = Math.max(0, Math.round(gross - fee));
+    bagAdd(S, key, -n);
+    S.coins += coins; S.stats.coins += coins; S.stats.marketSold += n;
+    mkPush(S, key, -C.mkImpact * n / dep);
+    mkHist(S, { key: key, side: 'sell', n: n, price: avg });
+    recBest(S, 'bigSale', coins, { what: n + ' ' + D.MATS[key].name });
+    return { ok: true, n: n, coins: coins, price: Math.round(avg * 100) / 100, fee: Math.round(fee) };
+  }
+  // instant purchase from the best offers
+  function marketBuy(S, key, n) {
+    if (!mkOk(key)) return { ok: false, why: 'unknown' };
+    n = Math.floor(n || 1);
+    if (!(n > 0)) return { ok: false, why: 'none' };
+    var dep = mkDepth(key), avg = mkPrice(S, key) * (1 + C.mkSpread) * Math.exp(0.5 * C.mkImpact * n / dep), cost = Math.ceil(n * avg);
+    if (S.coins < cost) return { ok: false, why: 'coins', cost: cost };
+    S.coins -= cost; bagAdd(S, key, n); S.stats.marketBought += n;
+    mkPush(S, key, C.mkImpact * n / dep);
+    mkHist(S, { key: key, side: 'buy', n: n, price: avg });
+    return { ok: true, n: n, cost: cost, price: Math.round(avg * 100) / 100 };
+  }
+  // list n of a bag key at a price (they leave the bag); they sell over time while the price is competitive
+  function marketList(S, key, n, price) {
+    if (!mkOk(key)) return { ok: false, why: 'unknown' };
+    n = Math.floor(n); price = Math.round(+price * 100) / 100;
+    if (!(n > 0) || (S.bag[key] || 0) < n) return { ok: false, why: 'none' };
+    if (!(price > 0)) return { ok: false, why: 'price' };
+    if (mkOpen(S) >= C.mkMaxOrders) return { ok: false, why: 'full' };
+    var M = S.realm.market, L = { id: M.nextId++, key: key, n: n, left: n, price: price, acc: 0, sold: 0, paid: 0, at: S.realm.t, until: S.realm.t + C.mkListHours * 3600 };
+    bagAdd(S, key, -n);
+    M.listings.push(L);
+    return { ok: true, id: L.id, listing: L };
+  }
+  // a standing buy order: the coins are held now; it fills over time while the price is competitive
+  function marketOrder(S, key, n, price) {
+    if (!mkOk(key)) return { ok: false, why: 'unknown' };
+    n = Math.floor(n); price = Math.round(+price * 100) / 100;
+    if (!(n > 0)) return { ok: false, why: 'none' };
+    if (!(price > 0)) return { ok: false, why: 'price' };
+    if (mkOpen(S) >= C.mkMaxOrders) return { ok: false, why: 'full' };
+    var esc = Math.ceil(n * price);
+    if (S.coins < esc) return { ok: false, why: 'coins' };
+    var M = S.realm.market, B = { id: M.nextId++, key: key, n: n, left: n, price: price, acc: 0, got: 0, escrow: esc, at: S.realm.t, until: S.realm.t + C.mkListHours * 3600 };
+    S.coins -= esc;
+    M.buys.push(B);
+    return { ok: true, id: B.id, order: B };
+  }
+  function buyRefund(B) { return Math.max(0, B.escrow - Math.ceil(B.got * B.price - 1e-9)); }
+  function marketCancel(S, id) {
+    var M = S.realm.market, i;
+    for (i = 0; i < M.listings.length; i++) if (M.listings[i].id === id) { var L = M.listings.splice(i, 1)[0]; bagAdd(S, L.key, L.left); return { ok: true, back: L.left }; }
+    for (i = 0; i < M.buys.length; i++) if (M.buys[i].id === id) { var B = M.buys.splice(i, 1)[0], r = buyRefund(B); S.coins += r; return { ok: true, refund: r }; }
+    for (i = 0; i < M.gear.length; i++) if (M.gear[i].id === id) { var G = M.gear.splice(i, 1)[0]; S.items.push(G.item); return { ok: true, item: G.item.id }; }
+    return { ok: false, why: 'unknown' };
+  }
+  function gearFair(S, it) { return Math.round(D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value * C.mkGearFair); }
+  // list a gear item from the bag: it sells at the price after a while if the price is at most mkGearTop x fair
+  function marketListGear(S, id, price) {
+    var i = findItem(S, id);
+    if (i < 0) return { ok: false, why: 'no item' };
+    price = Math.round(+price);
+    if (!(price > 0)) return { ok: false, why: 'price' };
+    if (mkOpen(S) >= C.mkMaxOrders) return { ok: false, why: 'full' };
+    var it = S.items.splice(i, 1)[0], M = S.realm.market, fair = gearFair(S, it), r = price / fair, gid = M.nextId++;
+    var delay = (1800 + 5400 * hr(S.realm.seed, 32, gid, 0)) * (r <= 1 ? Math.max(0.3, r) : 1 + 6 * (r - 1));
+    var G = { id: gid, item: it, price: price, fair: fair, at: S.realm.t, sellAt: r <= C.mkGearTop ? Math.round(S.realm.t + delay) : null, until: S.realm.t + C.mkListHours * 3600 };
+    M.gear.push(G);
+    return { ok: true, id: gid, fair: fair, sellAt: G.sellAt };
+  }
+  function offersRefresh(S) {
+    var R = S.realm, M = R.market, at = Math.floor(R.t / C.mkGearRefresh);
+    if (M.offersAt === at) return;
+    M.offersAt = at;
+    var L = S.hero.lvl, Z = zoneForLevel(L);
+    M.offers = withRng(S, h32(R.seed, 33, at, 0), function () {
+      var out = [];
+      for (var k = 0; k < C.mkGearOffers; k++) {
+        var it = rollGear(S, Z, k === C.mkGearOffers - 1 ? 'rare' : 'elite', clamp(L + rInt(S, -2, 1), 1, C.maxLevel));
+        out.push({ item: it, price: Math.round(D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value * C.mkGearBuy) });
+      }
+      return out;
+    });
+  }
+  function marketBuyGear(S, i) {
+    var M = S.realm.market, o = M.offers[i];
+    if (!o) return { ok: false, why: 'unknown' };
+    if (S.coins < o.price) return { ok: false, why: 'coins' };
+    if (S.items.length >= bagSize(S)) return { ok: false, why: 'bag full' };
+    S.coins -= o.price; S.items.push(o.item); M.offers.splice(i, 1);
+    return { ok: true, item: o.item, cost: o.price };
+  }
+  function fillRate(g, dep) { return dep / 60 * C.mkFillK * g * C.realmTick / 60; }
+  function marketMinute(S, E) {
+    var R = S.realm, M = R.market, fee = mkFee(S), s = C.mkSpread, i;
+    for (i = M.listings.length - 1; i >= 0; i--) {
+      var L = M.listings[i], mid = mkPrice(S, L.key), dep = mkDepth(L.key), r = L.price / mid;
+      var g = r <= 1 - s ? 1.5 : r <= 1 ? 1 + 0.5 * (1 - r) / s : Math.max(0, (C.mkListTop - r) / (C.mkListTop - 1));
+      L.acc += fillRate(g, dep);
+      var k = Math.min(L.left, Math.floor(L.acc + 1e-9));
+      if (k > 0) {
+        L.acc -= k; L.left -= k; L.sold += k;
+        var due = Math.floor(L.sold * L.price * (1 - fee) + 1e-9) - L.paid;
+        L.paid += due; S.coins += due; S.stats.coins += due; S.stats.marketSold += k;
+        mkPush(S, L.key, -C.mkImpact * k / dep);
+        mkHist(S, { key: L.key, side: 'sell', n: k, price: L.price });
+        rev(S, E, { type: 'marketSale', id: L.id, key: L.key, n: k, coins: due, left: L.left });
+      }
+      if (L.left <= 0) { M.listings.splice(i, 1); recBest(S, 'bigSale', L.paid, { what: L.sold + ' ' + D.MATS[L.key].name }); }
+      else if (R.t >= L.until) { M.listings.splice(i, 1); bagAdd(S, L.key, L.left); rev(S, E, { type: 'marketExpired', id: L.id, key: L.key, n: L.left }); }
+    }
+    for (i = M.buys.length - 1; i >= 0; i--) {
+      var B = M.buys[i], mid2 = mkPrice(S, B.key), dep2 = mkDepth(B.key), r2 = B.price / mid2;
+      var g2 = r2 >= 1 + s ? 1.5 : r2 >= 1 ? 1 + 0.5 * (r2 - 1) / s : Math.max(0, (r2 - C.mkBuyLow) / (1 - C.mkBuyLow));
+      B.acc += fillRate(g2, dep2);
+      var k2 = Math.min(B.left, Math.floor(B.acc + 1e-9));
+      if (k2 > 0) {
+        B.acc -= k2; B.left -= k2; B.got += k2; bagAdd(S, B.key, k2); S.stats.marketBought += k2;
+        mkPush(S, B.key, C.mkImpact * k2 / dep2);
+        mkHist(S, { key: B.key, side: 'buy', n: k2, price: B.price });
+        rev(S, E, { type: 'marketBought', id: B.id, key: B.key, n: k2, left: B.left });
+      }
+      if (B.left <= 0 || R.t >= B.until) {
+        M.buys.splice(i, 1);
+        var rf = buyRefund(B); S.coins += rf;
+        if (B.left > 0) rev(S, E, { type: 'marketExpired', id: B.id, key: B.key, n: B.left, refund: rf });
+      }
+    }
+    for (i = M.gear.length - 1; i >= 0; i--) {
+      var G = M.gear[i];
+      if (G.sellAt != null && R.t >= G.sellAt) {
+        var cg = Math.round(G.price * (1 - fee));
+        M.gear.splice(i, 1); S.coins += cg; S.stats.coins += cg; S.stats.marketSold++;
+        recBest(S, 'bigSale', cg, { what: G.item.name });
+        rev(S, E, { type: 'marketGearSold', id: G.id, item: G.item.name, coins: cg });
+      } else if (R.t >= G.until) { M.gear.splice(i, 1); S.items.push(G.item); rev(S, E, { type: 'marketExpired', id: G.id, item: G.item.name, n: 1 }); }
+    }
+    offersRefresh(S);
+  }
+
+  // ---- guild orders (the Guild of Hands) ------------------------------------------------------------------------
+  function standingLevel(pts) { var l = 0; for (var i = 0; i < D.STANDING.length; i++) if (pts >= D.STANDING[i].pts) l = i; return l; }
+  function standingPerk(S, k) {
+    var l = standingLevel(S.realm.orders.standing), v = 0;
+    for (var i = 0; i <= l; i++) v += D.STANDING[i].perk[k] || 0;
+    return v;
+  }
+  function orderSlots(S) { return C.ordBoard + standingPerk(S, 'slots'); }
+  function makeOrder(S, serial) {
+    var R = S.realm, seed = R.seed, pt = D.tierFor(S.hero.lvl);
+    var K = D.ORDER_KINDS[Math.floor(hr(seed, 101, serial, 0) * D.ORDER_KINDS.length)];
+    var x = hr(seed, 102, serial, 0), d = x < D.ORDER_DIFF[0].w ? 0 : x < D.ORDER_DIFF[0].w + D.ORDER_DIFF[1].w ? 1 : 2, Df = D.ORDER_DIFF[d];
+    var hard = hr(seed, 103, serial, 0) < C.ordHard;
+    var tier = clamp(pt - (hr(seed, 104, serial, 0) < 0.35 ? 1 : 0) + (hard ? 1 : 0), 1, D.TIERS.length), key = K.kind + tier;
+    var n = Math.max(1, Math.round(Df.n * K.n));
+    return { id: serial, key: key, name: D.MATS[key].name, n: n, filled: 0, tier: tier, diff: Df.id, hard: hard,
+      coins: Math.round(n * D.MATS[key].value * Df.pay * (hard ? 1.3 : 1) * (1 + standingPerk(S, 'coins'))),
+      tokens: Math.round((Df.tokens + (hard ? 1 : 0)) * (1 + standingPerk(S, 'tokens'))),
+      standing: Math.round(Df.standing * (hard ? 1.5 : 1)), at: R.t, until: R.t + Df.hours * 3600 };
+  }
+  function ordersRefresh(S, E) {
+    var O = S.realm.orders;
+    while (O.board.length < orderSlots(S)) {
+      O.serial++;
+      var o = makeOrder(S, O.serial);
+      O.board.push(o);
+      rev(S, E, { type: 'orderNew', id: o.id, key: o.key, n: o.n });
+    }
+  }
+  function ordersMinute(S, m, E) {
+    var O = S.realm.orders;
+    for (var i = O.board.length - 1; i >= 0; i--) if (O.board[i].until <= S.realm.t) {
+      var o = O.board.splice(i, 1)[0];
+      rev(S, E, { type: 'orderExpired', id: o.id, key: o.key, n: o.n, filled: o.filled });
+    }
+    if ((m * C.realmTick) % C.ordRefresh === 0) ordersRefresh(S, E);
+  }
+  // hand in goods for a guild order (part deliveries count); a full order pays coins, guild tokens and standing
+  function fillOrder(S, id, n) {
+    var O = S.realm.orders, o = null, i;
+    for (i = 0; i < O.board.length; i++) if (O.board[i].id === id) { o = O.board[i]; break; }
+    if (!o) return { ok: false, why: 'unknown' };
+    var give = Math.min(S.bag[o.key] || 0, o.n - o.filled, n == null ? Infinity : Math.floor(n));
+    if (!(give > 0)) return { ok: false, why: 'none' };
+    bagAdd(S, o.key, -give);
+    o.filled += give;
+    var res = { ok: true, given: give, done: o.filled >= o.n, events: [] };
+    if (res.done) {
+      O.board.splice(i, 1);
+      var l0 = standingLevel(O.standing);
+      S.coins += o.coins; S.stats.coins += o.coins; bagAdd(S, 'gtoken', o.tokens); O.standing += o.standing;
+      S.stats.ordersFilled++;
+      res.coins = o.coins; res.tokens = o.tokens; res.standing = o.standing;
+      ev(S, res.events, { type: 'orderDone', id: o.id, key: o.key, n: o.n, coins: o.coins, tokens: o.tokens, standing: o.standing });
+      log(S, 'Guild order filled: ' + o.n + ' ' + o.name + ' (+' + o.coins + ' coins, +' + o.tokens + ' guild tokens).');
+      var l1 = standingLevel(O.standing);
+      if (l1 > l0) {
+        ev(S, res.events, { type: 'standing', level: l1, name: D.STANDING[l1].name });
+        log(S, 'Guild standing: ' + D.STANDING[l1].name + '.');
+        timelineAdd(S, 'realm', 'Guild standing ' + l1 + ': ' + D.STANDING[l1].name + '.');
+        ordersRefresh(S, res.events);
+      }
+    }
+    return res;
+  }
+  function orderView(S) {
+    var O = S.realm.orders, l = standingLevel(O.standing), nx = D.STANDING[l + 1] || null;
+    return { board: O.board.map(function (o) { var c = {}; for (var k in o) c[k] = o[k]; c.have = S.bag[o.key] || 0; c.left = o.n - o.filled; c.ends = o.until - S.realm.t; return c; }),
+      slots: orderSlots(S), nextRefresh: (Math.floor(S.realm.t / C.ordRefresh) + 1) * C.ordRefresh - S.realm.t,
+      standing: { pts: O.standing, level: l, name: D.STANDING[l].name, next: nx ? { level: nx.lvl, name: nx.name, pts: nx.pts, text: nx.text } : null,
+        perks: D.STANDING.slice(1, l + 1).map(function (s) { return s.text; }) },
+      tokens: S.bag.gtoken || 0 };
+  }
+
+  // ---- token exchange ------------------------------------------------------------------------------------
+  function exchWeek(S) { return Math.floor(S.realm.t / C.exchWeek); }
+  function exchBought(S, id) { var X = S.realm.exch; return X.week === exchWeek(S) ? X.bought[id] || 0 : 0; }
+  function exchGive(S, X) {
+    var g = X.give, t = D.tierFor(S.hero.lvl);
+    if (g.key) return { key: g.key, n: g.n };
+    if (g.kind) return { key: g.kind + t, n: g.n };
+    return null;
+  }
+  function exchWhy(S, X) {
+    if (X.lvl && S.hero.lvl < X.lvl) return 'level';
+    if (X.once && S.realm.owned[X.id]) return 'owned';
+    if (!X.once && exchBought(S, X.id) >= X.stock + standingPerk(S, 'stock')) return 'sold out';
+    if (X.give.bag && S.realm.bagPlus + X.give.bag > C.bagPlusMax) return 'max';
+    if (X.give.offlineH && S.realm.offlineH + X.give.offlineH > C.offlinePlusMax) return 'max';
+    if ((S.bag[X.cur] || 0) < X.cost) return X.cur === 'warbond' ? 'warbonds' : 'tokens';
+    return null;
+  }
+  function exchangeView(S) {
+    return { week: exchWeek(S), resetsIn: (exchWeek(S) + 1) * C.exchWeek - S.realm.t, gtoken: S.bag.gtoken || 0, warbond: S.bag.warbond || 0,
+      items: D.EXCHANGE.map(function (X) {
+        var stock = X.once ? 1 : X.stock + standingPerk(S, 'stock'), left = X.once ? (S.realm.owned[X.id] ? 0 : 1) : stock - exchBought(S, X.id), why = exchWhy(S, X);
+        return { id: X.id, name: X.name, text: X.text, cur: X.cur, cost: X.cost, stock: stock, left: left, once: !!X.once, lvl: X.lvl || 0, give: exchGive(S, X),
+          title: X.give.title || null, unlock: X.give.unlock || null, can: !why, why: why };
+      }) };
+  }
+  function exchangeBuy(S, id) {
+    var X = null;
+    for (var i = 0; i < D.EXCHANGE.length; i++) if (D.EXCHANGE[i].id === id) X = D.EXCHANGE[i];
+    if (!X) return { ok: false, why: 'unknown' };
+    var why = exchWhy(S, X);
+    if (why) return { ok: false, why: why };
+    var Xs = S.realm.exch;
+    if (Xs.week !== exchWeek(S)) { Xs.week = exchWeek(S); Xs.bought = {}; }
+    bagAdd(S, X.cur, -X.cost);
+    Xs.bought[X.id] = (Xs.bought[X.id] || 0) + 1;
+    if (X.once) S.realm.owned[X.id] = Math.round(S.realm.t);
+    S.stats.exchangeBought++;
+    var g = X.give, res = { ok: true, id: X.id };
+    var gv = exchGive(S, X);
+    if (gv) { bagAdd(S, gv.key, gv.n); res.got = gv; }
+    if (g.bag) { S.realm.bagPlus += g.bag; res.bag = bagSize(S); }
+    if (g.offlineH) { S.realm.offlineH += g.offlineH; res.offlineCap = offlineCap(S); }
+    if (g.title && S.titles.indexOf(g.title) < 0) { S.titles.push(g.title); res.title = g.title; }
+    if (g.unlock && S.realm.unlocks.indexOf(g.unlock) < 0) { S.realm.unlocks.push(g.unlock); res.unlock = g.unlock; }
+    if (g.crate) res.crate = openCrate(S, g.crate, h32(S.realm.seed, 34, S.stats.exchangeBought, Math.round(S.realm.t)));
+    log(S, 'Bought ' + X.name + ' at the Token Exchange.');
+    return res;
+  }
+  // a crate of grade 1..5 (D.CRATES): coins, refined materials of the hero's tier, maybe an elixir, a shard, gear
+  function openCrate(S, grade, seed) {
+    var Cr = D.CRATES[clamp(grade, 1, D.CRATES.length) - 1], L = S.hero.lvl, t = D.tierFor(L);
+    return withRng(S, seed, function () {
+      var loot = { grade: Cr.grade, name: Cr.name, coins: Math.round(10 * (2 + 1.5 * L) * Cr.grade), mats: {}, item: null };
+      S.coins += loot.coins; S.stats.coins += loot.coins;
+      ['bar', 'plank', 'leather', 'cloth'].forEach(function (k) { if (rand(S) < 0.6) { var n = rInt(S, Math.ceil(Cr.mats / 2), Cr.mats); bagAdd(S, k + t, n); addTo(loot.mats, k + t, n); } });
+      if (rand(S) < Cr.elixir) { var ek = D.ELIXIR_IDS[rInt(S, 0, 2)] + t; bagAdd(S, ek, 1); addTo(loot.mats, ek, 1); }
+      if (rand(S) < Cr.wyrd) { bagAdd(S, 'wyrd', 1); addTo(loot.mats, 'wyrd', 1); }
+      if (rand(S) < Cr.gear) loot.item = addItem(S, [], rollGear(S, zoneForLevel(L), Cr.rar, L));
+      return loot;
+    });
+  }
+
+  // ---- the war effort ------------------------------------------------------------------------------------------
+  function warStartAt(c) { return C.warFirst + c * C.warCycle; }
+  function warCycleAt(t) { return t < C.warFirst ? -1 : Math.floor((t - C.warFirst) / C.warCycle); }
+  function warNew(S, c) {
+    var R = S.realm, seed = R.seed, ids = D.WAR_CAT_IDS.slice(), cats = [], i;
+    for (i = 0; i < 4; i++) cats.push(ids.splice(Math.floor(hr(seed, 40, c, i) * ids.length), 1)[0]);
+    var start = warStartAt(c), rv = realmData(S).rivals, W = { c: c, name: D.WAR_NAMES[Math.floor(hr(seed, 41, c, 0) * D.WAR_NAMES.length)], start: start,
+      end: start + C.warLength, cats: cats, goal: {}, str: {}, shape: {}, mine: {}, points: 0, tier: 0, bonds: 0, crates: [],
+      U: 10 * D.MATS['bar' + D.tierFor(S.hero.lvl)].value };
+    D.FACTION_IDS.forEach(function (f, fi) {
+      W.goal[f] = {}; W.str[f] = {}; W.shape[f] = {};
+      cats.forEach(function (cat, ci) {
+        var G = 0, kind = D.WAR_CATS[cat].kinds[0];
+        rv.forEach(function (Rv) { if (Rv.faction === f) G += Rv.rate * C.warLength / 3600 * C.warUnitsHour * D.MATS[kind + D.tierFor(rivalLevel(Rv, rivalHours(Rv, start)))].value * C.warGoalK; });
+        W.goal[f][cat] = Math.max(1000, Math.round(G));
+        W.str[f][cat] = 0.8 + 0.35 * hr(seed, 42, c, fi * 16 + ci);
+        W.shape[f][cat] = 0.85 + 0.3 * hr(seed, 43, c, fi * 16 + ci);
+      });
+    });
+    cats.forEach(function (cat) { W.mine[cat] = 0; });
+    return W;
+  }
+  function warTotal(S, W, f, cat, t) {
+    var x = clamp((t - W.start) / (W.end - W.start), 0, 1);
+    var v = W.goal[f][cat] * W.str[f][cat] * Math.pow(x, W.shape[f][cat]);
+    if (f === S.faction) v += W.mine[cat] || 0;
+    return v;
+  }
+  function warProgress(S, W, f, t) {
+    var s = 0;
+    W.cats.forEach(function (cat) { s += Math.min(1.5, warTotal(S, W, f, cat, t) / W.goal[f][cat]); });
+    return s / W.cats.length;
+  }
+  function warCat(W, key) {
+    var k = kindOf(key);
+    for (var i = 0; i < W.cats.length; i++) if (D.WAR_CATS[W.cats[i]].kinds.indexOf(k) >= 0) return W.cats[i];
+    return null;
+  }
+  // send goods to the war effort: points = merchant value; warbonds and the personal track's crates as they come
+  function warTurnIn(S, key, n) {
+    var W = S.realm.war.cur;
+    if (!W) return { ok: false, why: 'no campaign' };
+    var cat = warCat(W, key);
+    if (!cat || !D.MATS[key] || !tierOfKey(key)) return { ok: false, why: 'not wanted' };
+    var have = S.bag[key] || 0;
+    n = n == null ? have : Math.min(have, Math.floor(n));
+    if (!(n > 0)) return { ok: false, why: 'none' };
+    var pts = n * D.MATS[key].value, res = { ok: true, n: n, points: pts, cat: cat, crates: [], events: [] };
+    bagAdd(S, key, -n);
+    W.mine[cat] += pts; W.points += pts;
+    S.stats.warTurnIns++; S.stats.warPoints += pts;
+    var tot = Math.floor(W.points * C.warBondK / W.U), bonds = tot - W.bonds;
+    if (bonds > 0) { W.bonds = tot; bagAdd(S, 'warbond', bonds); }
+    res.bonds = Math.max(0, bonds);
+    while (W.tier < D.WAR_TRACK.length && W.points >= D.WAR_TRACK[W.tier].x * W.U) {
+      var T = D.WAR_TRACK[W.tier];
+      W.tier++;
+      var loot = openCrate(S, T.crate, h32(S.realm.seed, 44, W.c, W.tier));
+      W.crates.push({ tier: W.tier, grade: T.crate });
+      res.crates.push(loot);
+      ev(S, res.events, { type: 'warTier', tier: W.tier, crate: loot });
+      log(S, W.name + ': reached tier ' + W.tier + ' (' + loot.name + ').');
+    }
+    if (W.tier > S.realm.war.bestTier) S.realm.war.bestTier = W.tier;
+    recBest(S, 'warPoints', W.points, { what: W.name });
+    res.tier = W.tier;
+    return res;
+  }
+  function warMinute(S, E) {
+    var R = S.realm, Wr = R.war, t = R.t, W = Wr.cur;
+    if (W && t >= W.end) {
+      var mine = warProgress(S, W, S.faction, W.end), foe = D.FACTION_IDS.filter(function (f) { return f !== S.faction; })[0], theirs = warProgress(S, W, foe, W.end);
+      var won = mine > theirs, winner = won ? S.faction : foe, mount = null;
+      if (won) {
+        S.stats.warWins++;
+        var bonus = 5 * W.tier; if (bonus) bagAdd(S, 'warbond', bonus);
+        if (W.tier >= D.WAR_TRACK.length) {
+          var Mt = D.REALM_MOUNTS[S.faction];
+          if (R.mounts.indexOf(Mt.id) < 0) { R.mounts.push(Mt.id); mount = Mt.id; log(S, 'War mount earned: ' + Mt.name + '!'); timelineAdd(S, 'war', 'Earned the ' + Mt.name + '.'); }
+        }
+        timelineAdd(S, 'war', W.name + ' won for ' + D.FACTIONS[S.faction].name + '.');
+      }
+      Wr.history.push({ c: W.c, name: W.name, won: won, winner: winner, mine: Math.round(mine * 1000) / 1000, theirs: Math.round(theirs * 1000) / 1000, points: W.points, tier: W.tier });
+      if (Wr.history.length > 10) Wr.history.splice(0, Wr.history.length - 10);
+      Wr.cur = null;
+      rev(S, E, { type: 'warEnd', name: W.name, won: won, faction: winner, tier: W.tier, mount: mount });
+      feedPush(S, E, 'faction', fillT(D.FEED.warEnd[0], { war: W.name, faction: D.FACTIONS[winner].name }), null, 'war');
+      log(S, W.name + ' is over: ' + (won ? 'your faction won.' : 'your faction lost.'));
+      W = null;
+    }
+    if (!W) {
+      var c = warCycleAt(t);
+      if (c >= 0 && c > Wr.last && t < warStartAt(c) + C.warLength) {
+        Wr.last = c;
+        W = Wr.cur = warNew(S, c);
+        rev(S, E, { type: 'warStart', name: W.name, cats: W.cats.slice(), end: W.end });
+        feedPush(S, E, 'faction', fillT(D.FEED.warStart[0], { war: W.name, cats: W.cats.map(function (k) { return D.WAR_CATS[k].name.toLowerCase(); }).join(', ') }), null, 'war');
+      }
+    }
+  }
+  function warView(S) {
+    var R = S.realm, W = R.war.cur, t = R.t, foe = D.FACTION_IDS.filter(function (f) { return f !== S.faction; })[0];
+    var c = warCycleAt(t), next = W ? null : warStartAt(c < 0 || t >= warStartAt(c) ? c + 1 : c);
+    var out = { active: !!W, faction: S.faction, next: next, nextIn: next != null ? next - t : null, history: R.war.history.slice(), bestTier: R.war.bestTier,
+      mounts: R.mounts.slice(), mount: D.REALM_MOUNTS[S.faction], warbonds: S.bag.warbond || 0 };
+    if (!W) return out;
+    out.name = W.name; out.start = W.start; out.end = W.end; out.left = W.end - t;
+    out.cats = W.cats.map(function (cat) {
+      var o = { id: cat, name: D.WAR_CATS[cat].name, kinds: D.WAR_CATS[cat].kinds.slice(), goal: {}, total: {}, pct: {}, mine: W.mine[cat] };
+      D.FACTION_IDS.forEach(function (f) { o.goal[f] = W.goal[f][cat]; o.total[f] = Math.round(warTotal(S, W, f, cat, t)); o.pct[f] = Math.round(1000 * o.total[f] / o.goal[f]) / 10; });
+      return o;
+    });
+    out.progress = {}; D.FACTION_IDS.forEach(function (f) { out.progress[f] = Math.round(warProgress(S, W, f, t) * 1000) / 1000; });
+    out.leading = out.progress[S.faction] >= out.progress[foe] ? S.faction : foe;
+    out.you = { points: W.points, tier: W.tier, bonds: W.bonds, U: W.U, next: D.WAR_TRACK[W.tier] ? D.WAR_TRACK[W.tier].x * W.U : null,
+      track: D.WAR_TRACK.map(function (T) { return { tier: T.tier, need: T.x * W.U, crate: T.crate, crateName: D.CRATES[T.crate - 1].name, got: W.tier >= T.tier }; }) };
+    out.wanted = Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0 && tierOfKey(k) && warCat(W, k); });
+    return out;
+  }
+
+  // ---- daily tasks -------------------------------------------------------------------------------------------
+  function dayKey(S) { var R = S.realm; return Math.floor((R.wall - R.tz * 60000) / 86400000); }
+  function bandZones(L) { var b = 0; for (var i = 0; i < D.BANDS.length; i++) if (L >= D.BANDS[i][0]) b = i; return [D.ZONES[2 * b].id, D.ZONES[2 * b + 1].id]; }
+  function dailyStat(S, T) {
+    if (T.id === 'slay') { var z = S.stats.zoneKills || {}; return (z[T.zones[0]] || 0) + (z[T.zones[1]] || 0); }
+    var k = { elite: 'elites', gather: 'gathered', craft: 'crafted', order: 'ordersFilled', market: 'marketSold', coins: 'coins', war: 'warTurnIns' }[T.id];
+    return S.stats[k] || 0;
+  }
+  function dailyGen(S, day) {
+    var R = S.realm, L = S.hero.lvl, pool = D.DAILY.filter(function (T) { return !T.war || R.war.cur; }), out = [];
+    for (var i = 0; i < C.dailyCount && pool.length; i++) {
+      var T = pool.splice(Math.floor(hr(day, R.seed, i, 50) * pool.length), 1)[0];
+      var n = T.id === 'coins' ? Math.round(30 * (2 + 1.5 * L) / 10) * 10 : T.n;
+      var o = { id: T.id, n: n, text: fillT(T.text, { n: n }), tokens: T.tokens, coins: Math.round(C.dailyCoins * (2 + 1.5 * L)), done: false };
+      if (T.id === 'slay') { o.zones = bandZones(L); o.text += ' (' + o.zones.map(function (z) { return zoneById(z).name; }).join(', ') + ')'; }
+      o.base = dailyStat(S, o);
+      out.push(o);
+    }
+    return out;
+  }
+  function dailyCheck(S, E) {
+    var R = S.realm, Dd = R.daily, day = dayKey(S);
+    if (Dd.day !== day) {
+      var all = Dd.tasks.length && Dd.tasks.every(function (x) { return x.done; });
+      if (Dd.day != null && (!all || day !== Dd.day + 1)) Dd.streak = 0;
+      Dd.day = day; Dd.tasks = dailyGen(S, day); Dd.allPaid = false;
+    }
+    var newly = false;
+    Dd.tasks.forEach(function (T) {
+      if (T.done || dailyStat(S, T) - T.base < T.n) return;
+      T.done = true; newly = true;
+      S.coins += T.coins; S.stats.coins += T.coins; bagAdd(S, 'gtoken', T.tokens); S.stats.dailyDone++;
+      rev(S, E, { type: 'dailyDone', id: T.id, text: T.text, coins: T.coins, tokens: T.tokens });
+      log(S, 'Daily task done: ' + T.text + ' (+' + T.tokens + ' guild tokens).');
+    });
+    if (newly && !Dd.allPaid && Dd.tasks.every(function (x) { return x.done; })) {
+      Dd.allPaid = true; Dd.streak++; if (Dd.streak > Dd.best) Dd.best = Dd.streak;
+      var bonus = Math.min(Dd.streak, C.dailyStreakMax);
+      bagAdd(S, 'gtoken', bonus);
+      recBest(S, 'dailyStreak', Dd.streak, {});
+      rev(S, E, { type: 'dailyAll', streak: Dd.streak, tokens: bonus });
+      log(S, 'All daily tasks done (streak ' + Dd.streak + ', +' + bonus + ' guild tokens).');
+    }
+  }
+  function dailyView(S) {
+    var Dd = S.realm.daily, R = S.realm, local = R.wall - R.tz * 60000;
+    return { day: Dd.day, streak: Dd.streak, best: Dd.best, allDone: Dd.tasks.length > 0 && Dd.tasks.every(function (x) { return x.done; }),
+      resetsIn: Math.round(((Math.floor(local / 86400000) + 1) * 86400000 - local) / 1000), streakBonus: Math.min(Dd.streak + 1, C.dailyStreakMax),
+      tasks: Dd.tasks.map(function (T) { return { id: T.id, text: T.text, have: Math.min(T.n, T.done ? T.n : dailyStat(S, T) - T.base), need: T.n, done: T.done, coins: T.coins, tokens: T.tokens }; }) };
+  }
+
+  // ---- realm-first titles --------------------------------------------------------------------------------
+  function firstsCheck(S, E) {
+    var R = S.realm, F = null;
+    D.REALM_FIRSTS.forEach(function (X) {
+      if (R.firsts[X.id]) return;
+      if (playerMeets(S, X.id)) {
+        R.firsts[X.id] = { who: 'you', name: S.name, t: Math.round(R.t) };
+        if (S.titles.indexOf(X.title) < 0) S.titles.push(X.title);
+        rev(S, E, { type: 'realmFirst', id: X.id, name: X.name, title: X.title, who: S.name, you: true });
+        feedPush(S, E, 'general', fillT(D.FEED.first[0], { who: S.name, thing: X.text.replace(/^First hero in the realm (to )?/, '').replace(/\.$/, '').replace(/^with/, 'have'), title: X.name }), S.name, 'first');
+        log(S, 'Realm first! Title earned: ' + X.name + '.');
+        timelineAdd(S, 'first', 'Realm first: ' + X.name + '.');
+        return;
+      }
+      F = F || firstTimes(S);
+      var f = F[X.id];
+      if (f && f.t <= R.t) {
+        R.firsts[X.id] = { who: 'r' + f.rival, name: f.name, t: f.t };
+        rev(S, E, { type: 'realmFirst', id: X.id, name: X.name, title: X.title, who: f.name, you: false });
+        feedPush(S, E, 'general', fillT(D.FEED.first[0], { who: f.name, thing: X.text.replace(/^First hero in the realm (to )?/, '').replace(/\.$/, '').replace(/^with/, 'have'), title: X.name }), f.name, 'first');
+      }
+    });
+  }
+  function titlesView(S) {
+    var R = S.realm;
+    return { firsts: D.REALM_FIRSTS.map(function (X) {
+      var h = R.firsts[X.id] || null;
+      return { id: X.id, name: X.name, text: X.text, title: X.title, holder: h, you: !!(h && h.who === 'you'), open: !h, meets: playerMeets(S, X.id) };
+    }), titles: S.titles.slice(), title: S.title };
+  }
+
+  // ---- leaderboards -----------------------------------------------------------------------------------------
+  function achPoints(S) { var p = 0; for (var id in S.ach) if (D.ACH[id]) p += D.ACH[id].pts; return p; }
+  function leaderboard(S, board) {
+    var B = null;
+    for (var i = 0; i < D.BOARDS.length; i++) if (D.BOARDS[i].id === board) B = D.BOARDS[i];
+    if (!B) return null;
+    var t = S.realm.t, rows = realmData(S).rivals.map(function (Rv) {
+      var sn = rivalSnap(Rv, t), v = board === 'level' ? sn.lvl : B.trade ? sn.trades[board] : board === 'rares' ? sn.rares : board === 'collection' ? sn.coll : sn.ach;
+      return { name: Rv.name, people: Rv.people, cls: Rv.cls, faction: Rv.faction, value: v, tie: sn.hours, you: false };
+    });
+    var yv = board === 'level' ? S.hero.lvl : B.trade ? S.trades[board].lvl : board === 'rares' ? (S.stats.rares || 0) : board === 'collection' ? collectedCount(S) : achPoints(S);
+    var ytie = board === 'level' ? S.hero.xp / Math.max(1, xpToNext(S.hero.lvl)) * 1e-3 + S.clock / 3600 : B.trade ? S.clock / 3600 : S.clock / 3600;
+    rows.push({ name: S.name, people: S.people, cls: S.cls, faction: S.faction, value: yv, tie: ytie, you: true });
+    rows.sort(function (a, b) { return b.value - a.value || b.tie - a.tie || (a.you ? -1 : b.you ? 1 : 0); });
+    var me = null;
+    rows.forEach(function (r, k) { r.rank = k + 1; if (r.you) me = { rank: r.rank, value: r.value }; delete r.tie; });
+    return { board: board, name: B.name, top: rows.slice(0, 10), you: me, total: rows.length };
+  }
+  function rivalsView(S) {
+    var t = S.realm.t, on = heroesActive(S).named;
+    return realmData(S).rivals.map(function (Rv) {
+      var sn = rivalSnap(Rv, t);
+      return { id: Rv.id, name: Rv.name, people: Rv.people, cls: Rv.cls, faction: Rv.faction, kind: Rv.kind, kindName: D.RIVAL_KINDS[Rv.kind].name,
+        lvl: sn.lvl, fav: Rv.fav.map(function (tr) { return { trade: tr, lvl: sn.trades[tr] }; }), rares: sn.rares, coll: sn.coll, lines: sn.lines, ach: sn.ach,
+        online: on.indexOf(Rv.name) >= 0 };
+    });
+  }
+  function realmView(S) {
+    var R = S.realm, W = R.war.cur;
+    return { t: R.t, day: dayKey(S), active: heroesActive(S), feedN: R.feedN, rivals: realmData(S).rivals.length,
+      war: W ? { name: W.name, left: W.end - R.t } : null, orders: R.orders.board.length, gtoken: S.bag.gtoken || 0, warbond: S.bag.warbond || 0,
+      firsts: Object.keys(R.firsts).length, standing: standingLevel(R.orders.standing) };
+  }
+
+  // ---- achievements ---------------------------------------------------------------------------------------------
+  function achHave(S, c) {
+    if (c.stat) return [S.stats[c.stat] || 0, c.n];
+    if (c.trade) return [S.trades[c.trade].lvl, c.lvl];
+    if (c.heroLvl) return [S.hero.lvl, c.heroLvl];
+    if (c.zone) return [((S.stats.zoneKills || {})[c.zone]) || 0, c.n || 1];
+    var R = S.realm, v = 0, k;
+    switch (c.fn) {
+      case 'collected': v = collectedCount(S); break;
+      case 'mounts': for (k in S.collection) if (S.collection[k] && S.collection[k].n > 0 && D.COLLECTIBLES[k] && D.COLLECTIBLES[k].kind === 'mount') v++; v += R.mounts.length; break;
+      case 'coinsHeld': v = Math.max(S.coins, (S.records.best.richest && S.records.best.richest.v) || 0); break;
+      case 'standing': v = standingLevel(R.orders.standing); break;
+      case 'warTier': v = R.war.bestTier; break;
+      case 'realmFirsts': for (k in R.firsts) if (R.firsts[k].who === 'you') v++; break;
+      case 'dailyStreak': v = R.daily.best; break;
+      case 'rooms': for (k in S.house) if (S.house[k] > 0) v++; break;
+      case 'roomLevels': for (k in S.house) v += S.house[k] || 0; break;
+      case 'vault': v = S.house.vault || 0; break;
+      case 'talentSpent': v = talentSpent(S); break;
+      case 'resets': v = S.talents.resets || 0; break;
+      case 'temperMax': D.SLOTS.forEach(function (sl) { v = Math.max(v, temperRank(S, sl)); }); break;
+      case 'temperAll': v = Infinity; D.SLOTS.forEach(function (sl) { v = Math.min(v, temperRank(S, sl)); }); break;
+      case 'toolMax': for (k in S.temperTools) v = Math.max(v, S.temperTools[k] || 0); break;
+      case 'zones': for (k in (S.stats.zoneKills || {})) if (S.stats.zoneKills[k] > 0) v++; break;
+    }
+    return [v, c.n];
+  }
+  function achTick(S, E) {
+    for (var i = 0; i < D.ACHIEVEMENTS.length; i++) {
+      var A = D.ACHIEVEMENTS[i];
+      if (S.ach[A.id]) continue;
+      var h = achHave(S, A.check);
+      if (h[0] < h[1]) continue;
+      S.ach[A.id] = { t: Math.round(S.clock), wall: S.realm.wall };
+      if (A.title && S.titles.indexOf(A.title) < 0) S.titles.push(A.title);
+      rev(S, E, { type: 'achievement', id: A.id, name: A.name, pts: A.pts, title: A.title || null, titleName: A.title ? D.TITLES[A.title].name : null });
+      log(S, 'Achievement: ' + A.name + ' (' + A.pts + ' points' + (A.title ? ', title ' + D.TITLES[A.title].name : '') + ').');
+      if (A.title || A.pts >= 50) timelineAdd(S, 'achievement', 'Achievement: ' + A.name + '.');
+    }
+  }
+  function achView(S) {
+    var all = D.ACHIEVEMENTS, done = 0;
+    var cats = D.ACH_CATS.map(function (Ct) {
+      var list = all.filter(function (A) { return A.cat === Ct.id; }).map(function (A) {
+        var g = S.ach[A.id], h = g ? [A.check.n || A.check.lvl || A.check.heroLvl || 1, A.check.n || A.check.lvl || A.check.heroLvl || 1] : achHave(S, A.check);
+        if (g) done++;
+        return { id: A.id, name: A.name, text: A.text, pts: A.pts, title: A.title || null, titleName: A.title ? D.TITLES[A.title].name : null, done: !!g,
+          when: g ? g.t : null, wall: g ? g.wall : null, have: Math.min(h[0], h[1]), need: h[1] };
+      });
+      return { id: Ct.id, name: Ct.name, done: list.filter(function (a) { return a.done; }).length, of: list.length,
+        points: list.reduce(function (s, a) { return s + (a.done ? a.pts : 0); }, 0), list: list };
+    });
+    return { points: achPoints(S), total: all.reduce(function (s, A) { return s + A.pts; }, 0), done: done, of: all.length, cats: cats };
+  }
+
+  // ---- the record book --------------------------------------------------------------------------------------------
+  function recBest(S, key, v, extra) {
+    var Rd = null; for (var i = 0; i < D.RECORDS.length; i++) if (D.RECORDS[i].id === key) Rd = D.RECORDS[i];
+    if (!Rd || !S.records || !(v > 0)) return false;
+    var b = S.records.best[key];
+    if (b && (Rd.lower ? v >= b.v : v <= b.v)) return false;
+    var o = { v: Math.round(v * 100) / 100, t: Math.round(S.clock), wall: S.realm ? S.realm.wall : null };
+    for (var k in extra) o[k] = extra[k];
+    S.records.best[key] = o;
+    return true;
+  }
+  function timelineAdd(S, kind, text) {
+    if (!S.records) return;
+    var T = S.records.timeline;
+    T.push({ t: Math.round(S.clock), wall: S.realm ? S.realm.wall : null, kind: kind, text: text });
+    if (T.length > C.timelineSize) T.splice(0, T.length - C.timelineSize);
+  }
+  // records from a step's events (live play)
+  function recordScan(S, E) {
+    for (var i = 0; i < E.length; i++) {
+      var e = E[i];
+      if ((e.type === 'hit' || e.type === 'crit') && e.who === 'hero' && e.amount > 0) {
+        var b = S.records.best.bigHit;
+        if (!b || e.amount > b.v) recBest(S, 'bigHit', e.amount, { what: S.act.foe ? (S.act.foe.title || S.act.foe.nm) : null, crit: e.type === 'crit' });
+      } else if (e.type === 'foeDeath' && e.foe && e.fightTime > 0) {
+        if (e.foe.elite) recBest(S, 'fastestElite', e.fightTime, { what: e.foe.name });
+        if (e.foe.rare) recBest(S, 'fastestRare', e.fightTime, { what: e.foe.title || e.foe.name });
+      }
+    }
+  }
+  function hourRecord(S) {
+    var R = S.realm, h = Math.floor(R.t / 3600), H = R.hour;
+    if (H && H.h === h) return;
+    if (H && H.h === h - 1) {
+      recBest(S, 'coinsHour', S.stats.coins - H.c0, {});
+      recBest(S, 'killsHour', S.stats.kills - H.k0, {});
+    }
+    R.hour = { h: h, c0: S.stats.coins, k0: S.stats.kills };
+  }
+  // the record book's "first time" milestones (checked from the state, so offline play counts too)
+  function milestoneTick(S, E) {
+    var Mk = S.records.marks, st = S.stats;
+    function mark(id, kind, text) { if (Mk[id]) return; Mk[id] = Math.round(S.clock); timelineAdd(S, kind, text); rev(S, E, { type: 'milestone', id: id, text: text }); }
+    if (st.kills >= 1) mark('kill1', 'combat', 'First foe slain.');
+    if (st.elites >= 1) mark('elite1', 'combat', 'First elite slain.');
+    if (st.rares >= 1) mark('rare1', 'combat', 'First rare beast slain.');
+    if (st.collected >= 1) mark('coll1', 'collection', 'First collectible found.');
+    if (st.quests >= 1) mark('quest1', 'quests', 'First quest done.');
+    if (st.questlines >= 1) mark('line1', 'quests', 'First questline finished.');
+    if (st.ordersFilled >= 1) mark('order1', 'realm', 'First guild order filled.');
+    if (st.marketSold >= 1) mark('sale1', 'realm', 'First sale on the market.');
+    if (st.warWins >= 1) mark('war1', 'war', 'First war effort won.');
+    for (var L = 10; L <= S.hero.lvl && L <= C.maxLevel; L += 10) mark('lvl' + L, 'level', 'Reached level ' + L + '.');
+    D.TRADE_IDS.forEach(function (t) {
+      [25, 50, 75, 100].forEach(function (n) { if (S.trades[t].lvl >= n) mark(t + n, 'trades', D.TRADES[t].name + ' reached level ' + n + '.'); });
+    });
+    recBest(S, 'streak', st.bestStreak, {});
+    recBest(S, 'richest', S.coins, {});
+  }
+  function recordView(S) {
+    var B = S.records.best;
+    return { records: D.RECORDS.map(function (Rd) { var b = B[Rd.id] || null; return { id: Rd.id, name: Rd.name, unit: Rd.unit, lower: !!Rd.lower, live: !!Rd.live, best: b }; }),
+      timeline: S.records.timeline.slice().reverse(), firsts: S.records.marks };
+  }
+
+  // ---- item guide (for an encyclopedia page) --------------------------------------------------------------------------
+  // where a bag key or a gear base (base or base+tier) comes from and what uses it
+  function itemGuide(key) {
+    var M = D.MATS[key], gm = /^([a-z]+?)(\d+)$/.exec(key), base = D.BASES[key] ? key : gm && D.BASES[gm[1]] ? gm[1] : null, btier = base && gm && D.BASES[gm[1]] ? +gm[2] : null;
+    if (!M && !base) return null;
+    var out = { key: key, name: M ? M.name : base && btier ? itemName(base, btier) : D.BASES[base].fmt.replace('% ', '').replace('%', ''), kind: M ? M.kind : 'gear',
+      tier: M ? M.tier : btier, value: M ? M.value : null, text: M && M.text ? M.text : null,
+      from: { drops: [], recipes: [], nodes: [], salvage: null, exchange: [], crates: false, quests: [], market: M ? mkOk(key) : true, gear: null },
+      uses: { recipes: [], temper: [], tools: [], house: [], orders: false, war: [], quests: [], use: null, exchange: [] } };
+    var F = out.from, U = out.uses;
+    if (M) {
+      D.ZONES.forEach(function (Z) {
+        var defs = Z.foes.map(function (f) { return { def: f, kind: 'normal' }; }).concat([{ def: Z.elite, kind: 'elite' }], Z.rares.map(function (r) { return { def: r, kind: 'rare' }; }));
+        defs.forEach(function (o) {
+          var lvls = o.kind === 'normal' ? [o.def.lvl, o.def.max] : [o.def.lvl], seen = false;
+          lvls.forEach(function (lv) {
+            if (seen) return;
+            var T = foeDrops(Z, { nm: o.def.nm, lvl: lv, i: o.def.i, elite: o.kind === 'elite', rare: o.kind === 'rare', rareId: o.def.id });
+            var g = T.goods.filter(function (x) { return x.key === key; })[0] || (T.ess.key === key ? T.ess : null);
+            if (g) { seen = true; F.drops.push({ zone: Z.id, zoneName: Z.name, foe: o.def.title || o.def.nm, kind: o.kind, lvl: lv, chance: g.chance, n: g.n || 1 }); }
+          });
+        });
+      });
+      for (var rid in D.RECIPES) {
+        var Rc = D.RECIPES[rid];
+        if (Rc.out === key) F.recipes.push({ id: rid, name: Rc.name, trade: Rc.trade, lvl: Rc.lvl, ins: Rc.ins });
+        if (Rc.ins[key]) U.recipes.push({ id: rid, name: Rc.name, trade: Rc.trade, lvl: Rc.lvl, n: Rc.ins[key] });
+      }
+      for (var nid in D.NODES) {
+        var N = D.NODES[nid];
+        if (N.out === key) F.nodes.push({ id: nid, name: N.name, trade: N.trade, lvl: N.lvl, chance: 1 });
+        if (M.kind === 'gem' && N.trade === 'mining' && 'gem' + N.tier === key) F.nodes.push({ id: nid, name: N.name, trade: N.trade, lvl: N.lvl, chance: C.gemChance });
+      }
+      var k = kindOf(key), t = M.tier;
+      if (t && ['bar', 'plank', 'leather', 'cloth', 'gem', 'ess'].indexOf(k) >= 0) F.salvage = { tier: t, text: k === 'ess' ? 'Salvage Fine or better gear of this tier' : 'Salvage gear of this tier made of it' };
+      if (t && ['bar', 'plank', 'leather', 'cloth'].indexOf(k) >= 0 || key === 'wyrd' || (t && D.ELIXIR_IDS.indexOf(k) >= 0)) F.crates = true;
+      if (key === 'mark') D.ZONES.forEach(function (Z) { D.QUESTLINES[Z.id].quests.forEach(function (qid) { if (D.QUESTS[qid].mark) F.quests.push({ id: qid, title: D.QUESTS[qid].title, zone: Z.id, n: D.QUESTS[qid].mark }); }); });
+      D.EXCHANGE.forEach(function (X) { if (X.give.key === key || (X.give.kind && X.give.kind === k)) F.exchange.push({ id: X.id, name: X.name, cur: X.cur, cost: X.cost }); });
+      if (key === 'gtoken') { F.orders = true; F.daily = true; }
+      if (key === 'warbond') F.war = true;
+      for (var r = 1; r <= C.temperMax; r++) { var tc = D.temperCost(r); if (tc.ins[key]) U.temper.push({ rank: r, n: tc.ins[key] }); }
+      D.TOOL_IDS.forEach(function (tool) { for (var r2 = 1; r2 <= C.temperToolMax; r2++) { var tt = D.temperToolCost(tool, r2); if (tt.ins[key]) U.tools.push({ tool: tool, rank: r2, n: tt.ins[key] }); } });
+      D.ROOM_IDS.forEach(function (id) { for (var lv = 1; lv <= D.ROOMS[id].max; lv++) { var rc = D.roomCost(id, lv); if (rc.ins[key]) U.house.push({ room: id, name: D.ROOMS[id].name, level: lv, n: rc.ins[key] }); } });
+      U.orders = D.ORDER_KINDS.some(function (o) { return o.kind === k; }) && !!t;
+      D.WAR_CAT_IDS.forEach(function (c) { if (t && D.WAR_CATS[c].kinds.indexOf(k) >= 0) U.war.push({ id: c, name: D.WAR_CATS[c].name }); });
+      for (var qid in D.QUESTS) D.QUESTS[qid].obj.forEach(function (o) { if (o.kind === 'deliver' && o.key === key) U.quests.push({ id: qid, title: D.QUESTS[qid].title, zone: D.QUESTS[qid].zone, n: o.n }); });
+      if (D.FOODS[key]) U.use = { kind: 'food', heal: D.FOODS[key].heal };
+      else if (D.POTIONS[key]) U.use = { kind: 'potion', heal: D.POTIONS[key].heal };
+      else if (D.ELIXIRS[key]) U.use = { kind: 'elixir', stat: D.ELIXIRS[key].stat, v: D.ELIXIRS[key].v, dur: D.ELIXIRS[key].dur };
+      if (key === 'gtoken' || key === 'warbond') D.EXCHANGE.forEach(function (X) { if (X.cur === key) U.exchange.push({ id: X.id, name: X.name, cost: X.cost }); });
+    } else {
+      var B = D.BASES[base];
+      for (var rid2 in D.RECIPES) { var R2 = D.RECIPES[rid2]; if (R2.base === base && (!btier || R2.tier === btier)) F.recipes.push({ id: rid2, name: R2.name, trade: R2.trade, lvl: R2.lvl, tier: R2.tier, ins: R2.ins }); }
+      var ss = 0, sk; for (sk in DROP_SLOTS) ss += DROP_SLOTS[sk];
+      var dslot = B.slot === 'ring' ? 'ring' : B.slot === 'neck' ? 'neck' : B.slot, share = (DROP_SLOTS[dslot] || 0) / ss;
+      var who = B.slot === 'weapon' || B.slot === 'offhand' ? 'weapon' : B.fam ? 'armour' : 'jewel';
+      var lo = btier ? D.TIERS[btier - 1].lvl : 1, hi = btier && btier < D.TIERS.length ? D.TIERS[btier].lvl - 1 : C.maxLevel;
+      F.gear = { slotShare: share, normal: C.gearChance * share, elite: C.eliteGearChance * share, rare: C.rareGearChance * share, levels: [lo, hi],
+        note: who === 'weapon' ? 'Weapons and off-hands drop 75% for your own class, 25% for any class' : who === 'armour' ? 'Armour drops 75% in your own family, 25% in any' : 'Rings and amulets drop for everyone',
+        zones: D.ZONES.filter(function (Z) { return Z.max >= lo && Z.min <= hi; }).map(function (Z) { return Z.id; }) };
+      F.crates = true;
+      U.use = { kind: 'gear', slot: B.slot, classes: baseClasses(B), fam: B.fam || null };
+      U.salvage = { mat: SALVAGE_MAT[B.mat || 'ore'], tier: btier };
+      F.market = true;
+    }
+    return out;
   }
 
   // ---- Save / load ---------------------------------------------------------------------------------
@@ -1883,6 +2997,13 @@
       addV3(S);
       if (S.migratedFrom == null) S.migratedFrom = v;
     }
+    // v3 -> v4: the simulated realm starts (realm time = the save's game clock, so rivals are as old as the hero),
+    // new stats at 0, no achievements or records yet (they are checked at the first realm tick: anything already
+    // done counts then), no tokens. Nothing old changes.
+    if (v < 4) {
+      if (S.hero && S.stats) addV4(S);
+      if (S.migratedFrom == null) S.migratedFrom = v;
+    }
   }
   function deserialize(str) {
     var o = typeof str === 'string' ? JSON.parse(str) : str;
@@ -1900,6 +3021,7 @@
       for (var j in fresh[k2]) if (S[k2][j] == null) S[k2][j] = fresh[k2][j];
     });
     addV3(S);
+    addV4(S);
     if (S.hero) questUnlock(S, null);
     // the trades' own curve (v3.1): levels stay; XP past a level's need is clamped (just below it, full at the cap)
     if (S.hero) for (var tk in S.trades) {
@@ -1934,8 +3056,21 @@
     temperView: temperView, temper: temper, honeView: temperView, hone: temper,
     houseView: houseView, buildRoom: buildRoom, houseFx: houseFx, bagSize: bagSize, offlineCap: offlineCap, heroXpMul: heroXpMul,
     saveLoadout: saveLoadout, applyLoadout: applyLoadout, deleteLoadout: deleteLoadout, setAutoLoadout: setAutoLoadout, loadoutView: loadoutView,
+    // v4: the simulated realm
+    syncClock: syncClock, realmView: realmView, realmFeed: realmFeed, realmSay: realmSay, heroesActive: heroesActive, rivalsView: rivalsView,
+    realmChecks: realmChecks, realmAdvance: realmAdvance,
+    marketView: marketView, marketPrice: mkPrice, marketSell: marketSell, marketBuy: marketBuy, marketList: marketList, marketOrder: marketOrder,
+    marketCancel: marketCancel, marketListGear: marketListGear, marketBuyGear: marketBuyGear, marketFee: mkFee, marketKeys: marketKeys, marketDepth: mkDepth,
+    orderView: orderView, fillOrder: fillOrder, standingLevel: standingLevel,
+    exchangeView: exchangeView, exchangeBuy: exchangeBuy, openCrate: openCrate,
+    warView: warView, warTurnIn: warTurnIn,
+    leaderboard: leaderboard, titlesView: titlesView, dailyView: dailyView, dayKey: dayKey,
+    achView: achView, achPoints: achPoints, achHave: achHave, recordView: recordView, itemGuide: itemGuide,
     // for tests only
-    _internal: { spawnFoe: spawnFoe, engage: engage, heroAttack: heroAttack, foeAttack: foeAttack, phaseEnd: phaseEnd, pickFoe: pickFoe }
+    _internal: { spawnFoe: spawnFoe, engage: engage, heroAttack: heroAttack, foeAttack: foeAttack, phaseEnd: phaseEnd, pickFoe: pickFoe,
+      realmData: realmData, rivalHours: rivalHours, rivalLevel: rivalLevel, rivalTrade: rivalTrade, rivalSnap: rivalSnap, rivalMeets: rivalMeets,
+      firstTimes: firstTimes, playerMeets: playerMeets, warProgress: warProgress, warTotal: warTotal, warStartAt: warStartAt, newRealm: newRealm,
+      ordersRefresh: ordersRefresh, makeOrder: makeOrder, h32: h32 }
   };
   if (typeof window !== 'undefined') window.AFK = AFK;
   if (typeof module !== 'undefined' && module.exports) module.exports = AFK;

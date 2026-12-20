@@ -15,7 +15,7 @@
   // ---- Tunable constants ------------------------------------------------------
   // See CLAUDE.md "Design" for the final numbers and why.
   var CONST = {
-    saveVersion: 3,
+    saveVersion: 4,
     maxLevel: 100,          // hero and trade level cap
 
     // XP to the next level: round(xpA * L^xpP + xpB + xpC * max(0, L - xpL)^xpQ)
@@ -139,7 +139,31 @@
     // and the room's own goods of that level's tier, and Mason's Marks from level 3 (k - 2)
     houseLvl: 10, roomCoins: 20,
     // loadouts
-    loadoutMax: 5
+    loadoutMax: 5,
+
+    // ---- v4: the simulated realm (see CLAUDE.md "The realm") ----
+    // realm time state.realm.t runs with step and offline; the realm is processed once a realm tick (60 s)
+    realmTick: 60, realmEpoch: Date.UTC(2026, 11, 20), feedSize: 80, realmPop: 320, timelineSize: 300,
+    realmCatchMax: 14 * 86400,   // offline: the realm catches up at most this much of an absence
+    // rivals: play hours = head + rate x realm hours x (1 + rivalWobble x a weekly wave); levels from those hours on
+    // D.RIVAL_LVL_HOURS / D.RIVAL_TRADE_HOURS (x skill); favoured trades get a share of the hours, others rivalOther
+    rivalCount: 40, rivalWobble: 0.3, rivalOther: 0.03, rivalOtherNolife: 0.06, rivalRareRate: 0.06, rivalCollRate: 0.04,
+    firstHorizon: 400 * 86400,
+    // market: base price mkBase x the merchant value; walk 1 +- 0.12/0.06/0.03 (2 days, 8 h, 1 h waves); rival
+    // demand by tier; the player's own trades push a pressure p (price x e^p, |p| <= mkPressMax) that halves every
+    // mkHalfLife; spread +-mkSpread; fee mkFee on what the player sells; depth units a realm hour = mkDepthK / value
+    mkBase: 1.5, mkSpread: 0.06, mkFee: 0.02, mkImpact: 0.1, mkPressMax: 0.5, mkHalfLife: 6 * 3600, mkMin: 0.5, mkMax: 2,
+    mkDepthK: 900, mkFillK: 0.5, mkListTop: 1.25, mkBuyLow: 0.85, mkListHours: 48, mkMaxOrders: 10,
+    mkGearFair: 3, mkGearBuy: 6, mkGearOffers: 6, mkGearRefresh: 6 * 3600, mkGearTop: 1.5,
+    // guild orders: a board of ordBoard (+ standing perks) refreshed every ordRefresh realm seconds
+    ordBoard: 4, ordRefresh: 2 * 3600, ordHard: 0.2,
+    // war effort: a campaign every warCycle, warLength long, the first warFirst after the realm starts
+    warFirst: 2 * 86400, warCycle: 21 * 86400, warLength: 7 * 86400, warGoalK: 0.25, warUnitsHour: 60, warBondK: 2,
+    // token exchange: stock resets every exchWeek; permanent buys capped
+    exchWeek: 7 * 86400, bagPlusMax: 20, offlinePlusMax: 4,
+    // daily tasks: dailyCount a real day, rewards dailyCoins x (2 + 1.5 L) and guild tokens, streak bonus up to
+    // dailyStreakMax tokens
+    dailyCount: 3, dailyCoins: 20, dailyStreakMax: 7
   };
 
   // ---- Tiers ------------------------------------------------------------------
@@ -1158,6 +1182,269 @@
     return { level: k, req: req, tier: t, coins: Math.round(CONST.roomCoins * k * k * (2 + 1.5 * req)), ins: ins };
   }
 
+  // ---- v4: the simulated realm ----------------------------------------------------
+  // Single-player, so other heroes are simulated: 40 named rivals made from the save seed. Names, titles and text
+  // are this game's own.
+  MATS.gtoken = { name: 'Guild Token', tier: 0, value: 0, kind: 'goods', special: 'currency',
+    text: 'Struck by the Guild of Hands for work done to order. Spent at the Token Exchange.' };
+  MATS.warbond = { name: 'Warbond', tier: 0, value: 0, kind: 'goods', special: 'currency',
+    text: 'A sealed promise from your faction\'s war chest, paid for goods sent to the front. Spent at the Token Exchange.' };
+  // rival names: given names by people (unique in a realm) and family names
+  var RIVAL_NAMES = {
+    human: ['Aldric', 'Maren', 'Tobin', 'Elsbeth', 'Corwin', 'Isolde', 'Garrick', 'Wynne', 'Roderic', 'Liesel', 'Bram', 'Odette'],
+    dwarf: ['Durgan', 'Helga', 'Torvik', 'Ingra', 'Barrim', 'Skadda', 'Kordun', 'Ulfa', 'Grimma', 'Bofrek', 'Hjalda', 'Murrin'],
+    gnome: ['Pip', 'Fizzwick', 'Nottle', 'Bimble', 'Tansy', 'Quillo', 'Dabbin', 'Sprocket', 'Wrenna', 'Gimlet', 'Pocket', 'Tibbet'],
+    halfling: ['Posy', 'Hobb', 'Tamsin', 'Fenwick', 'Dilly', 'Alder', 'Clover', 'Barnaby', 'Pansy', 'Corbin', 'Hollis', 'Juniper'],
+    orc: ['Grak', 'Ursha', 'Morg', 'Thokka', 'Brakka', 'Durz', 'Gorha', 'Krull', 'Shagra', 'Vosk', 'Ruuk', 'Hagga'],
+    woodelf: ['Elowen', 'Thalric', 'Sylwen', 'Faerel', 'Ilyra', 'Caelan', 'Ysolde', 'Vaelis', 'Merith', 'Sereth', 'Talwyn', 'Oriel'],
+    tiefling: ['Vexa', 'Malric', 'Seraphine', 'Kazra', 'Nihra', 'Damaris', 'Ashka', 'Cinder', 'Vesper', 'Ozric', 'Lilka', 'Belkis'],
+    dragonborn: ['Vharos', 'Kessith', 'Zorvan', 'Thessa', 'Drakkan', 'Surra', 'Balekh', 'Isvar', 'Korrath', 'Myrrhis', 'Ravvik', 'Ostrea']
+  };
+  var RIVAL_FAMILIES = ['Ashford', 'Blackbriar', 'Coldwater', 'Emberly', 'Fairwind', 'Greymantle', 'Hollowell', 'Ironside', 'Larkspur',
+    'Marrowby', 'Nettlefield', 'Oakheart', 'Quickwater', 'Redfern', 'Saltmarsh', 'Stonefist', 'Thornbury', 'Underbough', 'Vantwood',
+    'Whitlock', 'Wolfsbane', 'Yarrow', 'Brightforge', 'Deepdelve', 'Duskmantle', 'Embergrin', 'Frostmere', 'Gravelbeard', 'Highmoor', 'Kettleblack'];
+  // personalities: how many of the 40, play hours per realm hour [lo, hi], skill (speed through the levels) [lo, hi],
+  // head start in play hours [lo, hi]
+  var RIVAL_KINDS = {
+    casual:  { id: 'casual', name: 'Casual', n: 14, rate: [0.04, 0.12], skill: [0.8, 1.0], head: [0, 4] },
+    steady:  { id: 'steady', name: 'Steady', n: 14, rate: [0.14, 0.26], skill: [0.9, 1.1], head: [1, 8] },
+    fast:    { id: 'fast', name: 'Fast', n: 9, rate: [0.3, 0.45], skill: [1.0, 1.15], head: [2, 12] },
+    nolife:  { id: 'nolife', name: 'Never logs off', n: 3, rate: [0.55, 0.72], skill: [1.05, 1.2], head: [4, 16] }
+  };
+  var RIVAL_KIND_IDS = ['casual', 'steady', 'fast', 'nolife'];
+  // hours of play to reach a level (our hero curve's targets, all systems) and a trade level (best node, all systems)
+  var RIVAL_LVL_HOURS = [[1, 0], [5, 0.4], [10, 1.6], [15, 4.5], [20, 9.5], [25, 17], [30, 27], [35, 39], [40, 56], [45, 75], [50, 97],
+    [55, 124], [60, 153], [70, 225], [80, 315], [90, 440], [100, 609]];
+  var RIVAL_TRADE_HOURS = [[1, 0], [10, 1.4], [20, 5.5], [35, 18], [50, 39], [60, 56], [80, 100], [100, 155]];
+  var RIVAL_SHARES = [0.45, 0.35, 0.25];   // play-hour shares of a rival's 1st, 2nd and 3rd favoured trade
+
+  // realm-first titles: only one hero in the realm can hold each; rivals claim them at their (distant) times
+  var REALM_FIRSTS = [
+    { id: 'rf_lvl60', name: 'Trailblazer of the Realm', text: 'First hero in the realm to reach level 60.' },
+    { id: 'rf_lvl100', name: 'Peerless', text: 'First hero in the realm to reach level 100.' },
+    { id: 'rf_gather100', name: 'Earthwise', text: 'First hero in the realm to bring a gathering trade to level 100.' },
+    { id: 'rf_craft100', name: 'Grand Artisan', text: 'First hero in the realm to bring a crafting trade to level 100.' },
+    { id: 'rf_trades', name: 'Hand of Every Trade', text: 'First hero in the realm with all 13 trades at level 100.' },
+    { id: 'rf_quests', name: 'Keeper of Every Road', text: 'First hero in the realm to finish all 18 questlines.' },
+    { id: 'rf_rares', name: 'Bane of Legends', text: 'First hero in the realm to slay every rare beast.' },
+    { id: 'rf_collect', name: 'Curator of Wonders', text: 'First hero in the realm to find 40 collectibles.' },
+    { id: 'rf_temper', name: 'Flawless Steel', text: 'First hero in the realm with all ten gear slots tempered to rank 20.' }
+  ];
+  REALM_FIRSTS.forEach(function (F) { TITLES['title_' + F.id] = { id: 'title_' + F.id, name: F.name, zone: null, realm: true, from: 'first' }; F.title = 'title_' + F.id; });
+  var REALM_FIRST_IDS = REALM_FIRSTS.map(function (F) { return F.id; });
+
+  // market: every bag key but these is traded
+  var MARKET_EXCLUDE = { burnt: 1, mark: 1, gtoken: 1, warbond: 1 };
+
+  // guild orders (the Guild of Hands): what is asked for (bag kind + tier; n multiplier), sizes and pay by difficulty
+  var ORDER_KINDS = [
+    { kind: 'bar', n: 1 }, { kind: 'plank', n: 1 }, { kind: 'leather', n: 1 }, { kind: 'cloth', n: 1 }, { kind: 'food', n: 1 },
+    { kind: 'dish', n: 0.75 }, { kind: 'pot', n: 0.75 }, { kind: 'ore', n: 1.5 }, { kind: 'log', n: 1.5 }, { kind: 'herb', n: 1.5 },
+    { kind: 'fish', n: 1.5 }, { kind: 'skin', n: 1.5 }, { kind: 'gem', n: 0.25 }, { kind: 'might', n: 0.2 }, { kind: 'guard', n: 0.2 },
+    { kind: 'swift', n: 0.2 }
+  ];
+  var ORDER_DIFF = [
+    { id: 'plain', name: 'Plain', w: 0.5, n: 10, pay: 1.8, tokens: 2, standing: 10, hours: 8 },
+    { id: 'sizeable', name: 'Sizeable', w: 0.35, n: 20, pay: 2.1, tokens: 4, standing: 20, hours: 16 },
+    { id: 'grand', name: 'Grand', w: 0.15, n: 40, pay: 2.5, tokens: 7, standing: 35, hours: 24 }
+  ];
+  // standing with the Guild of Hands: points to reach a level and the perk it adds (perks add up)
+  var STANDING = [
+    { lvl: 0, name: 'Stranger', pts: 0, perk: {} },
+    { lvl: 1, name: 'Known Face', pts: 100, perk: { coins: 0.05 }, text: '+5% coins from orders' },
+    { lvl: 2, name: 'Trusted Hand', pts: 250, perk: { fee: -0.005 }, text: 'Market fee 0.5% lower' },
+    { lvl: 3, name: 'Guild Friend', pts: 500, perk: { slots: 1 }, text: '+1 order on the board' },
+    { lvl: 4, name: 'Guild Brother', pts: 900, perk: { tokens: 0.1 }, text: '+10% guild tokens from orders' },
+    { lvl: 5, name: 'Guild Stalwart', pts: 1500, perk: { stock: 1 }, text: '+1 stock of everything at the Exchange' },
+    { lvl: 6, name: 'Hallkeeper', pts: 2500, perk: { slots: 1 }, text: '+1 order on the board' },
+    { lvl: 7, name: 'Honoured of the Guild', pts: 4000, perk: { fee: -0.005, coins: 0.05 }, text: 'Market fee 0.5% lower, +5% coins from orders' }
+  ];
+
+  // the Token Exchange: cur gtoken | warbond; stock a realm week (+ standing perk); give: {key, n} | {kind (tier = the
+  // hero's), n} | {elixir} | {bag} | {offlineH} | {title} | {unlock} | {crate}; once: bought once ever; lvl: hero level
+  var EXCHANGE = [
+    { id: 'x_might', name: 'Might Elixir', cur: 'gtoken', cost: 6, stock: 5, give: { kind: 'might', n: 1 }, text: 'A Might Elixir of your tier.' },
+    { id: 'x_guard', name: 'Bulwark Elixir', cur: 'gtoken', cost: 6, stock: 5, give: { kind: 'guard', n: 1 }, text: 'A Bulwark Elixir of your tier.' },
+    { id: 'x_swift', name: 'Quicksilver Elixir', cur: 'gtoken', cost: 6, stock: 5, give: { kind: 'swift', n: 1 }, text: 'A Quicksilver Elixir of your tier.' },
+    { id: 'x_pots', name: 'Satchel of Draughts', cur: 'gtoken', cost: 4, stock: 10, give: { kind: 'pot', n: 5 }, text: 'Five Healing Draughts of your tier.' },
+    { id: 'x_gems', name: 'Pouch of Gems', cur: 'gtoken', cost: 8, stock: 5, give: { kind: 'gem', n: 3 }, text: 'Three gems of your tier.' },
+    { id: 'x_ess', name: 'Vial of Essences', cur: 'gtoken', cost: 8, stock: 5, give: { kind: 'ess', n: 4 }, text: 'Four essences of your tier.' },
+    { id: 'x_wyrd', name: 'Wyrdstone Shard', cur: 'gtoken', cost: 30, stock: 2, lvl: 50, give: { key: 'wyrd', n: 1 }, text: 'A Wyrdstone Shard for tempering past rank 10.' },
+    { id: 'x_wyrd_w', name: 'Wyrdstone Shard', cur: 'warbond', cost: 20, stock: 2, lvl: 50, give: { key: 'wyrd', n: 1 }, text: 'A Wyrdstone Shard, from the war chest.' },
+    { id: 'x_mark', name: 'Mason\'s Mark', cur: 'gtoken', cost: 35, stock: 1, give: { key: 'mark', n: 1 }, text: 'A builder\'s token for the house.' },
+    { id: 'x_strap', name: 'Packmaker\'s Strap', cur: 'gtoken', cost: 60, stock: 1, give: { bag: 2 }, text: '+2 bag slots for good (up to +20).' },
+    { id: 'x_hourglass', name: 'Wayfarer\'s Hourglass', cur: 'gtoken', cost: 80, stock: 1, give: { offlineH: 1 }, text: 'Time away counts 1 hour longer for good (up to +4 hours).' },
+    { id: 'x_crate', name: 'Field Supply Crate', cur: 'warbond', cost: 15, stock: 3, give: { crate: 2 }, text: 'A war crate: coins, materials of your tier, a chance of an elixir or gear.' },
+    { id: 'x_t_stalwart', name: 'Title: Steady Hand', cur: 'gtoken', cost: 150, stock: 1, once: true, give: { title: 'title_x_steadyhand' }, text: 'A title to wear under your name.' },
+    { id: 'x_t_provisioner', name: 'Title: the Provisioner', cur: 'gtoken', cost: 300, stock: 1, once: true, give: { title: 'title_x_provisioner' }, text: 'A title to wear under your name.' },
+    { id: 'x_t_banner', name: 'Title: Banner-Sworn', cur: 'warbond', cost: 120, stock: 1, once: true, give: { title: 'title_x_bannersworn' }, text: 'A title to wear under your name.' },
+    { id: 'x_pet_ashwolf', name: 'Ash-Grey Coat', cur: 'warbond', cost: 200, stock: 1, once: true, give: { unlock: 'pet_ashwolf' }, text: 'A smoke-grey coat for a wolf companion (a look; any hero can keep it).' },
+    { id: 'x_pet_frosthawk', name: 'Frost Plumage', cur: 'gtoken', cost: 250, stock: 1, once: true, give: { unlock: 'pet_frosthawk' }, text: 'Pale winter plumage for a hawk companion (a look; any hero can keep it).' }
+  ];
+  TITLES.title_x_steadyhand = { id: 'title_x_steadyhand', name: 'Steady Hand', zone: null, realm: true, from: 'exchange' };
+  TITLES.title_x_provisioner = { id: 'title_x_provisioner', name: 'the Provisioner', zone: null, realm: true, from: 'exchange' };
+  TITLES.title_x_bannersworn = { id: 'title_x_bannersworn', name: 'Banner-Sworn', zone: null, realm: true, from: 'exchange' };
+  var UNLOCKS = {
+    pet_ashwolf: { id: 'pet_ashwolf', name: 'Ash-Grey Coat', pet: 'wolf', text: 'A smoke-grey wolf coat.' },
+    pet_frosthawk: { id: 'pet_frosthawk', name: 'Frost Plumage', pet: 'hawk', text: 'Pale winter hawk plumage.' }
+  };
+
+  // the war effort: categories of goods (bag kinds), campaign names, the personal track (points in units U = the value
+  // of 10 bars of the hero's tier at the campaign's start), crate grades, and the winner's mount per faction
+  var WAR_CATS = {
+    bars: { id: 'bars', name: 'Bars', kinds: ['bar'] }, planks: { id: 'planks', name: 'Planks', kinds: ['plank'] },
+    leather: { id: 'leather', name: 'Leather', kinds: ['leather'] }, cloth: { id: 'cloth', name: 'Cloth', kinds: ['cloth'] },
+    food: { id: 'food', name: 'Field rations', kinds: ['food', 'dish'] }, potions: { id: 'potions', name: 'Healing draughts', kinds: ['pot'] },
+    hides: { id: 'hides', name: 'Hides', kinds: ['skin'] }, ore: { id: 'ore', name: 'Ore', kinds: ['ore'] },
+    gems: { id: 'gems', name: 'Gems', kinds: ['gem'] }, elixirs: { id: 'elixirs', name: 'Elixirs', kinds: ['might', 'guard', 'swift'] },
+    herbs: { id: 'herbs', name: 'Herbs', kinds: ['herb'] }, timber: { id: 'timber', name: 'Timber', kinds: ['log'] }
+  };
+  var WAR_CAT_IDS = ['bars', 'planks', 'leather', 'cloth', 'food', 'potions', 'hides', 'ore', 'gems', 'elixirs', 'herbs', 'timber'];
+  var WAR_NAMES = ['The Ember Muster', 'The Long Winter Levy', 'The Saltroad Campaign', 'The Siege of Greyhold', 'The Border Fires',
+    'The Iron Tithe', 'The March of Lanterns', 'The Thornwall Push', 'The Drowned Ford Levy', 'The Ashen Banner Call', 'The Rimewatch Muster',
+    'The Hollow Crown War'];
+  var WAR_TRACK = [
+    { tier: 1, x: 1, crate: 1 }, { tier: 2, x: 3, crate: 1 }, { tier: 3, x: 6, crate: 2 }, { tier: 4, x: 10, crate: 2 },
+    { tier: 5, x: 15, crate: 3 }, { tier: 6, x: 22, crate: 3 }, { tier: 7, x: 30, crate: 4 }, { tier: 8, x: 40, crate: 5 }
+  ];
+  var CRATES = [
+    { grade: 1, name: 'Supply Crate', mats: 3, gear: 0.2, elixir: 0.3, wyrd: 0, rar: 'normal' },
+    { grade: 2, name: 'Field Crate', mats: 6, gear: 0.35, elixir: 0.5, wyrd: 0, rar: 'normal' },
+    { grade: 3, name: 'Quartered Crate', mats: 9, gear: 0.5, elixir: 0.6, wyrd: 0.1, rar: 'elite' },
+    { grade: 4, name: 'Captain\'s Crate', mats: 12, gear: 0.75, elixir: 0.8, wyrd: 0.25, rar: 'elite' },
+    { grade: 5, name: 'War Chest', mats: 15, gear: 1, elixir: 1, wyrd: 0.6, rar: 'rare' }
+  ];
+  var REALM_MOUNTS = {
+    hearth: { id: 'war_hearth', name: 'Lamplit Destrier', faction: 'hearth', text: 'A barded grey warhorse with lanterns at the saddle, given to the Compact\'s best when a campaign is won.' },
+    thorn: { id: 'war_thorn', name: 'Thornback Strider', faction: 'thorn', text: 'A long-legged thorn-hided strider, given to the Covenant\'s best when a campaign is won.' }
+  };
+
+  // daily tasks: 3 a real day picked by the date; n by the hero level; reward guild tokens (and coins)
+  var DAILY = [
+    { id: 'slay', text: 'Slay {n} foes in your level band\'s zones', n: 50, tokens: 2 },
+    { id: 'elite', text: 'Slay {n} elites', n: 3, tokens: 3 },
+    { id: 'gather', text: 'Gather {n} materials', n: 60, tokens: 2 },
+    { id: 'craft', text: 'Craft {n} things', n: 30, tokens: 2 },
+    { id: 'order', text: 'Fill a guild order', n: 1, tokens: 3 },
+    { id: 'market', text: 'Sell {n} goods on the market', n: 20, tokens: 2 },
+    { id: 'coins', text: 'Earn {n} coins', n: 0, tokens: 2 },
+    { id: 'war', text: 'Send goods to the war effort', n: 1, tokens: 3, war: true }
+  ];
+
+  // realm feed lines (our words): {who} {lvl} {beast} {line} {trade} {noun} {item} {n} {price} {faction} {cat} {pct}
+  // {title} {thing}
+  var FEED = {
+    level: ['{who} reached level {lvl}.', '{who} is now level {lvl}.', 'Level {lvl} for {who}. Well climbed!', '{who} hit level {lvl} at last.'],
+    rare: ['{who} slew the rare beast {beast}.', '{who} brought down {beast}!', '{beast} has fallen to {who}.', '{who} took a trophy from {beast}.'],
+    line: ['{who} finished the questline {line}.', '{who} saw {line} through to the end.', '{line}: done, says {who}.'],
+    trade: ['{who} became a level {lvl} {noun}.', '{who}\'s {trade} reached level {lvl}.', '{who} is a level {lvl} {noun} now.'],
+    collect: ['{who} found {thing}!', '{who} is showing off {thing}.', '{thing} found its way to {who}.'],
+    first: ['Realm first! {who} is the first to {thing} and now goes by {title}.'],
+    sell: ['{who}: selling {n} {item}, {price} coins apiece.', '{who}: {n} {item} going cheap at {price} each.', '{who}: anyone need {item}? Have {n}, {price} each.',
+      '{who}: clearing my bags, {n} {item} at {price}.'],
+    buy: ['{who}: buying {item}, paying {price} each, up to {n}.', '{who}: looking for {n} {item}, {price} apiece.', '{who}: need {item} for an order, {price} each.'],
+    price: ['{who}: {item} is up to {price} on the board. Who is buying it all?', '{who}: {item} down to {price}. Good time to stock up.'],
+    chat: ['{who}: anyone else stuck on the elite in {zone}?', '{who}: tip for the new ones: eat before the big fights.', '{who}: the Guild of Hands board has a grand order up.',
+      '{who}: just finished a long night shift of mining. My arms.', '{who}: does Trophy Hall stack with the Library? Asking for a friend.', '{who}: grats on the level ups tonight, all.',
+      '{who}: {zone} is busy tonight.', '{who}: reminder: the Exchange restocks at the turn of the week.', '{who}: who keeps buying up every healing draught?',
+      '{who}: looking for tips on tempering. Shards are so rare.', '{who}: back from a week away, what did I miss?', '{who}: good morning, realm.'],
+    war: ['{who}: {faction} is at {pct}% on {cat}. Bring what you can!', '{who}: send {cat}! We are falling behind.', '{who}: just sent a cartload of {cat} to the front.',
+      '{who}: {faction} leads on {cat}. Keep it up.', '{who}: two days left in {war}. Every crate counts.'],
+    warStart: ['The call goes out: {war} has begun. Both factions gather {cats}.'],
+    warEnd: ['{war} is over. {faction} carries the day.']
+  };
+  var TRADE_NOUNS = { mining: 'miner', woodcutting: 'woodcutter', herbalism: 'herbalist', fishing: 'fisher', skinning: 'skinner', smithing: 'smith',
+    woodworking: 'woodworker', leatherworking: 'leatherworker', tailoring: 'tailor', alchemy: 'alchemist', cooking: 'cook', enchanting: 'enchanter',
+    jewelcrafting: 'jeweller' };
+
+  // leaderboards: hero level, each trade, and records
+  var BOARDS = [{ id: 'level', name: 'Hero level' }].concat(TRADE_IDS.map(function (t) { return { id: t, name: TRADES[t].name, trade: true }; }),
+    [{ id: 'rares', name: 'Rare beasts slain' }, { id: 'collection', name: 'Collectibles' }, { id: 'achievements', name: 'Achievement points' }]);
+
+  // achievements: {id, cat, name, text, check, pts, title?}; check: {stat, n} | {trade, lvl} | {heroLvl} | {zone} |
+  // {fn, n} (rules.js achHave)
+  var ACH_CATS = [
+    { id: 'combat', name: 'Combat' }, { id: 'level', name: 'Hero' }, { id: 'trades', name: 'Trades' }, { id: 'quests', name: 'Quests' },
+    { id: 'collection', name: 'Collection' }, { id: 'wealth', name: 'Wealth' }, { id: 'realm', name: 'The realm' }, { id: 'house', name: 'House' },
+    { id: 'talents', name: 'Talents' }, { id: 'tempering', name: 'Tempering' }, { id: 'explore', name: 'Exploration' }
+  ];
+  var ACHIEVEMENTS = [], ACH = {};
+  var PTS = [5, 10, 25, 50, 100];
+  function achAdd(id, cat, name, text, check, pts, title) {
+    var a = { id: id, cat: cat, name: name, text: text, check: check, pts: pts };
+    if (title) { a.title = 'title_' + id; TITLES[a.title] = { id: a.title, name: title, zone: null, realm: true, from: 'achievement' }; }
+    ACHIEVEMENTS.push(a); ACH[id] = a;
+  }
+  function ladder(cat, base, check, steps, fmt) {
+    steps.forEach(function (s, i) {
+      var c = {}; for (var k in check) c[k] = check[k]; c.n = s[0];
+      achAdd(base + '_' + s[0], cat, s[1], fmt.replace('{n}', String(s[0]).replace(/\B(?=(\d{3})+(?!\d))/g, ',')), c, s[3] || PTS[Math.min(4, i)], s[2]);
+    });
+  }
+  ladder('combat', 'kills', { stat: 'kills' }, [[10, 'Blooded'], [100, 'Seasoned Blade'], [1000, 'A Thousand Fallen'], [10000, 'Scourge of the Wilds'],
+    [100000, 'The Unrelenting', 'the Unrelenting']], 'Slay {n} foes.');
+  ladder('combat', 'elites', { stat: 'elites' }, [[1, 'The Bigger They Come'], [10, 'Elite Hunter'], [100, 'Breaker of Champions'],
+    [1000, 'Champion\'s Bane', 'Champion\'s Bane']], 'Slay {n} elites.');
+  ladder('combat', 'rares', { stat: 'rares' }, [[1, 'Something Rare'], [10, 'Legend Hunter'], [50, 'Myth-Ender', 'the Myth-Ender', 50]], 'Slay {n} rare beasts.');
+  ladder('combat', 'streak', { stat: 'bestStreak' }, [[25, 'On a Roll'], [100, 'Unbroken'], [500, 'Ceaseless', 'the Ceaseless']], 'Win {n} fights in a row.');
+  achAdd('defeat_1', 'combat', 'Back on Your Feet', 'Lose a fight, and get up again.', { stat: 'defeats', n: 1 }, 5);
+  [[10, 'Finding Your Feet'], [20, 'Road-Worn'], [30, 'Tested'], [40, 'Veteran'], [50, 'Halfway Up the Mountain'], [60, 'Battle-Hardened'],
+    [70, 'Storied'], [80, 'Renowned'], [90, 'Living Legend'], [100, 'The Summit', 'of the Summit']].forEach(function (s, i) {
+    achAdd('lvl_' + s[0], 'level', s[1], 'Reach hero level ' + s[0] + '.', { heroLvl: s[0] }, [5, 5, 10, 10, 25, 25, 25, 50, 50, 100][i], s[2]);
+  });
+  var TRADE_RANKS = [[10, 'Apprentice'], [25, 'Journeyman'], [50, 'Adept'], [75, 'Expert'], [100, 'Master']];
+  TRADE_IDS.forEach(function (t) {
+    var nn = TRADE_NOUNS[t], Nn = nn.charAt(0).toUpperCase() + nn.slice(1);
+    TRADE_RANKS.forEach(function (r, i) {
+      achAdd(t + '_' + r[0], 'trades', r[1] + ' ' + Nn, 'Bring ' + TRADES[t].name + ' to level ' + r[0] + '.', { trade: t, lvl: r[0] }, PTS[i], r[0] === 100 ? 'Master ' + Nn : null);
+    });
+  });
+  ladder('quests', 'quests', { stat: 'quests' }, [[10, 'Errand-Runner'], [36, 'Road-Warden'], [72, 'Every Road Walked', null, 50]], 'Finish {n} quests.');
+  ladder('quests', 'lines', { stat: 'questlines' }, [[1, 'A Story Told'], [5, 'Teller of Tales'], [9, 'Half the Map'], [18, 'Keeper of the Long Roads', 'Keeper of the Long Roads']],
+    'Finish {n} questlines.');
+  ladder('collection', 'coll', { fn: 'collected' }, [[1, 'Keepsake'], [10, 'Cabinet of Curios'], [25, 'Collector'], [40, 'Hoarder of Wonders', 'Hoarder of Wonders']],
+    'Find {n} collectibles.');
+  ladder('collection', 'mounts', { fn: 'mounts' }, [[1, 'Saddled'], [5, 'Stablemaster', 'the Stablemaster', 50]], 'Own {n} mounts (zone mounts and war mounts).');
+  ladder('wealth', 'earned', { stat: 'coins' }, [[1000, 'Pocket Money'], [10000, 'Comfortable'], [100000, 'Well Off'], [1000000, 'Rich as a Dragon'],
+    [10000000, 'Gold Beyond Counting', 'the Gilded']], 'Earn {n} coins in all.');
+  achAdd('held_100000', 'wealth', 'Nest Egg', 'Hold 100,000 coins at once.', { fn: 'coinsHeld', n: 100000 }, 10);
+  ladder('realm', 'orders', { stat: 'ordersFilled' }, [[1, 'Guild Hand'], [10, 'Reliable Supplier'], [50, 'Guild Pillar'], [200, 'Pride of the Guild', 'Pride of the Guild']],
+    'Fill {n} guild orders.');
+  ladder('realm', 'standing', { fn: 'standing' }, [[3, 'Known at the Hall', null, 10], [7, 'Honoured of the Guild', 'Honoured of the Guild', 50]], 'Reach guild standing {n}.');
+  ladder('realm', 'sold', { stat: 'marketSold' }, [[1, 'First Sale'], [100, 'Stallholder'], [1000, 'Merchant Prince', 'Merchant Prince', 25]], 'Sell {n} goods on the market.');
+  ladder('realm', 'exch', { stat: 'exchangeBought' }, [[1, 'Token Spender'], [25, 'Regular Customer']], 'Buy {n} things at the Token Exchange.');
+  achAdd('war_turnin', 'realm', 'For the Banner', 'Send goods to a war effort.', { stat: 'warTurnIns', n: 1 }, 5);
+  achAdd('war_tier8', 'realm', 'Filled the War Chest', 'Reach the top of a war effort\'s track.', { fn: 'warTier', n: 8 }, 25);
+  ladder('realm', 'warwins', { stat: 'warWins' }, [[1, 'Victory'], [3, 'Thrice Victorious', 'the Victorious', 25]], 'Be on the winning side of {n} war efforts.');
+  achAdd('realm_first', 'realm', 'First in the Realm', 'Claim a realm-first title.', { fn: 'realmFirsts', n: 1 }, 50);
+  achAdd('daily_1', 'realm', 'Daily Bread', 'Finish a daily task.', { stat: 'dailyDone', n: 1 }, 5);
+  ladder('realm', 'dstreak', { fn: 'dailyStreak' }, [[7, 'A Week of Toil', null, 10], [30, 'A Month of Toil', 'the Diligent', 50]], 'Finish every daily task {n} days running.');
+  achAdd('rooms_1', 'house', 'A Roof Overhead', 'Build a house room.', { fn: 'rooms', n: 1 }, 5);
+  ladder('house', 'roomlv', { fn: 'roomLevels' }, [[10, 'Homemaker', null, 10], [30, 'Lord of the Manor', null, 25], [56, 'Master of the House', 'Master of the House', 50]],
+    'Build {n} room levels in all.');
+  achAdd('vault_5', 'house', 'Strongroom', 'Raise the Vault to level 5.', { fn: 'vault', n: 5 }, 10);
+  ladder('talents', 'tal', { fn: 'talentSpent' }, [[1, 'First Insight'], [10, 'Specialist'], [27, 'Fully Studied', null, 25]], 'Spend {n} talent points.');
+  achAdd('respec_1', 'talents', 'Second Thoughts', 'Reset your talents.', { fn: 'resets', n: 1 }, 5);
+  ladder('tempering', 'tmax', { fn: 'temperMax' }, [[1, 'Tempered'], [10, 'Well Honed'], [20, 'Flawless Edge', null, 25]], 'Temper a gear slot to rank {n}.');
+  ladder('tempering', 'tall', { fn: 'temperAll' }, [[10, 'Steel Throughout', null, 25], [20, 'Tempered to Perfection', 'Tempered to Perfection', 100]], 'Temper all ten gear slots to rank {n}.');
+  achAdd('tool_10', 'tempering', 'Keen Tools', 'Temper a gathering tool to rank 10.', { fn: 'toolMax', n: 10 }, 10);
+  ZONES.forEach(function (Z) { achAdd('zone_' + Z.id, 'explore', 'Into ' + Z.name, 'Win a fight in ' + Z.name + '.', { zone: Z.id, n: 1 }, 5); });
+  achAdd('zone_all', 'explore', 'Wanderer of Every Land', 'Win a fight in all 18 zones.', { fn: 'zones', n: 18 }, 50, 'the Wanderer');
+
+  // the record book: lifetime bests (lower: smaller is better; live: counted in live play only)
+  var RECORDS = [
+    { id: 'bigHit', name: 'Biggest hit', unit: 'damage' },
+    { id: 'fastestElite', name: 'Fastest elite kill', unit: 's', lower: true },
+    { id: 'fastestRare', name: 'Fastest rare beast kill', unit: 's', lower: true },
+    { id: 'streak', name: 'Longest winning streak', unit: 'fights' },
+    { id: 'coinsHour', name: 'Most coins in an hour', unit: 'coins', live: true },
+    { id: 'killsHour', name: 'Most kills in an hour', unit: 'kills', live: true },
+    { id: 'richest', name: 'Most coins held', unit: 'coins' },
+    { id: 'bigSale', name: 'Biggest market sale', unit: 'coins' },
+    { id: 'dailyStreak', name: 'Longest daily streak', unit: 'days' },
+    { id: 'warPoints', name: 'Most sent to one war effort', unit: 'points' }
+  ];
+
   // ---- v1 save migration tables ---------------------------------------------------
   // v1 had these exact class, people, zone, tier and item ids; all are kept, so v1 -> v2 only adds fields
   // (see rules.js migrate). Listed so the migration test can check every v1 id still resolves.
@@ -1176,6 +1463,12 @@
     NODES: NODES, RECIPES: RECIPES, ENCHANTS: ENCHANTS, GUIDE: GUIDE, V1: V1,
     QUESTS: QUESTS, QUESTLINES: QUESTLINES, TITLES: TITLES, TALENTS: TALENTS, TALENT_NODES: TALENT_NODES, TALENT_FX: TALENT_FX,
     ROOMS: ROOMS, ROOM_IDS: ROOM_IDS, ROOM_REQ: ROOM_REQ,
+    RIVAL_NAMES: RIVAL_NAMES, RIVAL_FAMILIES: RIVAL_FAMILIES, RIVAL_KINDS: RIVAL_KINDS, RIVAL_KIND_IDS: RIVAL_KIND_IDS,
+    RIVAL_LVL_HOURS: RIVAL_LVL_HOURS, RIVAL_TRADE_HOURS: RIVAL_TRADE_HOURS, RIVAL_SHARES: RIVAL_SHARES,
+    REALM_FIRSTS: REALM_FIRSTS, REALM_FIRST_IDS: REALM_FIRST_IDS, MARKET_EXCLUDE: MARKET_EXCLUDE, ORDER_KINDS: ORDER_KINDS, ORDER_DIFF: ORDER_DIFF,
+    STANDING: STANDING, EXCHANGE: EXCHANGE, UNLOCKS: UNLOCKS, WAR_CATS: WAR_CATS, WAR_CAT_IDS: WAR_CAT_IDS, WAR_NAMES: WAR_NAMES, WAR_TRACK: WAR_TRACK,
+    CRATES: CRATES, REALM_MOUNTS: REALM_MOUNTS, DAILY: DAILY, FEED: FEED, TRADE_NOUNS: TRADE_NOUNS, BOARDS: BOARDS,
+    ACH_CATS: ACH_CATS, ACHIEVEMENTS: ACHIEVEMENTS, ACH: ACH, RECORDS: RECORDS,
     foeInterval: foeInterval, tierFor: tierFor, gearAt: gearAt, affixScale: affixScale, enchValue: enchValue, bandGoods: bandGoods,
     temperCost: temperCost, temperToolCost: temperToolCost, temperLvlFor: temperLvlFor, temperToolLvlFor: temperToolLvlFor, roomCost: roomCost
   };
