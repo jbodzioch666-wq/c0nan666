@@ -18,6 +18,8 @@
     </div>
     <div class="top-r">
       <span class="coins" id="tCoinsBox" title="Coins"><span class="ico-slot" id="tCoinIco"></span><b id="tCoins">0</b></span>
+      <span class="cur" id="tTokBox" data-go="exchange" title="Guild tokens (spend them at the Exchange)"><span class="ico-slot" id="tTokIco"></span><b id="tTok">0</b></span>
+      <span class="cur" id="tBondBox" data-go="exchange" title="Warbonds (spend them at the Exchange)"><span class="ico-slot" id="tBondIco"></span><b id="tBond">0</b></span>
       <span class="badge" id="tAway" title="Time away that still counts">&#9790; 12h</span>
       <button id="saveBtn" class="btn ghost sm">Save</button>
       <button id="menuBtn" class="btn ghost sm">Menu</button>
@@ -34,7 +36,9 @@
       <div class="guide" id="guide"></div>
       <div class="page" id="page"></div>
       <section class="logdock" id="logDock">
-        <div class="logtabs" id="logTabs"></div>
+        <div class="loghead"><div class="logtabs" id="logTabs"></div><button class="actpill" id="actPill" title="Heroes in the realm now (click: who of your rivals)"></button>
+          <form class="say" id="sayForm" autocomplete="off"><input id="sayIn" maxlength="140" placeholder="Say something to the realm"><button class="btn xs ghost" type="submit">Say</button></form></div>
+        <div class="whopop hidden" id="whoPop"></div>
         <div class="loglist" id="logList"></div>
       </section>
     </main>
@@ -58,6 +62,7 @@
 <script src="src/fx3d.js"></script>
 <script src="src/scene3d.js"></script>
 <script src="src/icons.js"></script>
+<script src="src/realmui.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/main.js"></script>
 </body>

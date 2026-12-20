@@ -19,8 +19,11 @@
   var S = null, ui = null, scene = null, timeScale = 1, lastWall = 0, saveT = 0, lastOffline = null, hiddenAt = 0;
 
   // ---- save ----------------------------------------------------------------------
+  // the realm follows the real clock (daily tasks, "heroes active"): AFK.syncClock with the time and the time zone
+  function clock(ms) { if (S && S.realm) A.syncClock(S, ms == null ? Date.now() : ms, new Date().getTimezoneOffset()); }
   function save() {
     if (!S) return;
+    clock();
     try { localStorage.setItem(KEY, JSON.stringify({ v: 1, lastSeen: Date.now(), save: A.serialize(S) })); } catch (e) { /* storage refused */ }
   }
   function readSave() {
@@ -80,6 +83,7 @@
   function runOffline(secs, show) {
     if (!(secs > 1)) return null;
     var sum = A.offline(S, secs);
+    clock();   // (the realm ran its clock on through the absence; now it is the real time again)
     lastOffline = { summary: sum, seconds: secs };
     if (show && (secs >= 60)) ui.showOffline(sum, secs);
     save();
@@ -105,7 +109,12 @@
   // ---- the game object the UI acts through --------------------------------------------------
   var game = {
     get state() { return S; },
-    act: function (fn) { if (!S) return null; var r = fn(S); ui.refresh(); save(); return r; },
+    // an action; then the realm's checks at once (achievements, realm firsts, milestones), not at the next realm minute
+    act: function (fn) {
+      if (!S) return null; var r = fn(S);
+      if (S && S.realm) { var E = A.realmChecks(S, []); if (E.length) ui.events(E); }
+      ui.refresh(); save(); return r;
+    },
     // food, a potion or an elixir from the bag: its events go to the scene and the log like the loop's
     use: function (key) {
       if (!S) return null; var r = A.useItem(S, key);
@@ -113,14 +122,14 @@
       ui.refresh(); save(); return r;
     },
     start: function (o) {
-      S = A.newGame({ name: o.name, people: o.people, cls: o.cls, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
+      S = A.newGame({ name: o.name, people: o.people, cls: o.cls, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, now: Date.now(), tz: new Date().getTimezoneOffset() });
       A.setTask(S, { type: 'fight', zone: 'bramblewood' });
       ctxShown = null; if (scene) scene.reset(); save(); ui.hideNewGame(); if (ui.newHero) ui.newHero(); ui.refresh();
     },
     save: function () { save(); },
     exportSave: function () { return S ? A.serialize(S) : ''; },
     importSave: function (txt) {
-      try { var n = A.deserialize(String(txt).trim()); S = n; ctxShown = null; if (scene) scene.reset(); save(); ui.refresh(); return null; }
+      try { var n = A.deserialize(String(txt).trim()); S = n; clock(); ctxShown = null; if (scene) scene.reset(); save(); ui.refresh(); return null; }
       catch (e) { return e.message || String(e); }
     },
     reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } S = null; ui.showNewGame(); },
@@ -151,7 +160,10 @@
     if (got) {
       S = got.S;
       var away = (Date.now() - got.lastSeen) / 1000;
-      if (away > 2) runOffline(away, true);
+      // the realm's clock starts where the save left it (the catch-up runs it on to now; progress made away counts
+      // toward the day it is checked on), then follows the real clock
+      clock(got.lastSeen);
+      if (away > 2) runOffline(away, true); else clock();
     } else ui.showNewGame();
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { hiddenAt = Date.now(); save(); }

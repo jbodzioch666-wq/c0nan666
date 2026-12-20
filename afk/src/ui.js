@@ -13,8 +13,12 @@
  *                                           foePortrait(zoneId|null, def) -> Promise<canvas|null> }
  *   ui.frame(view)        top bar, task card bars (every frame); nav, guide, page, bag redraw only when what they show changed
  *   ui.events(list)       the rules' events: lines in the log dock, "!" markers on the nav
- *   ui.page(name)         a trade id (mining ... jewelcrafting) | 'combat' | 'hero' | 'collection' | 'merchant' | 'records'
- *   ui.invTab(name)       'bag' | 'equipment' | 'abilities'          ui.logTab(name)  'all' | 'combat' | 'loot' | 'trades' | 'story'
+ *   ui.page(name)         a trade id (mining ... jewelcrafting) | 'combat' | 'quests' | 'talents' | 'hero' | 'collection' | 'house' |
+ *                         'merchant' | the realm pages (realmui.js): 'realm' | 'market' | 'orders' | 'exchange' | 'war' | 'daily' |
+ *                         'achievements' | 'titles' | 'records' | 'guide' | 'leaderboards'
+ *   ui.invTab(name)       'bag' | 'equipment' | 'loadouts' | 'abilities'
+ *   ui.logTab(name)       'all' | 'general' | 'trade' | 'faction' (the realm's channels) | 'combat' | 'loot' | 'trades' | 'story'
+ *   ui.say(text)          the log's say box (AFK.realmSay)
  *   ui.mobile(name)       phone tab bar: 'tasks' | 'bag' | 'log'
  *   ui.showNewGame() / hideNewGame() / showOffline(summary, seconds) / showMenu() / showSave() / closeModal() / refresh()
  *   ui.iconKeys()         every icon key the screen has asked AFK_ICONS for so far (for matching the icon set)
@@ -31,7 +35,10 @@
   var SLOT_NAME = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Head', chest: 'Chest', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring1: 'Ring', ring2: 'Ring', neck: 'Neck', ring: 'Ring' };
   var SLOT_LONG = { ring1: 'Ring (left)', ring2: 'Ring (right)' };
   var REASON = { done: 'finished', materials: 'out of materials', level: 'level too low', food: 'out of food', defeats: 'too strong' };
-  var EXTRA_PAGES = { combat: 'Combat', quests: 'Quests', talents: 'Talents', hero: 'Hero', collection: 'Collection', house: 'House', merchant: 'Merchant', records: 'Records' };
+  var EXTRA_PAGES = { combat: 'Combat', quests: 'Quests', talents: 'Talents', hero: 'Hero', collection: 'Collection', house: 'House', merchant: 'Merchant',
+    // v4: the realm's pages (drawn by realmui.js)
+    realm: 'Realm', market: 'Market', orders: 'Guild Orders', exchange: 'Exchange', war: 'War Effort', daily: 'Daily Tasks', achievements: 'Achievements',
+    titles: 'Titles', records: 'Record Book', guide: 'Item Guide', leaderboards: 'Leaderboards' };
   var PAGE_NAME = {};
   D.TRADE_IDS.forEach(function (t) { PAGE_NAME[t] = D.TRADES[t].name; });
   for (var ep in EXTRA_PAGES) PAGE_NAME[ep] = EXTRA_PAGES[ep];
@@ -39,8 +46,9 @@
   var NAV = [
     ['Gathering', tradesOf('gathering')],
     ['Crafting', tradesOf('crafting')],
-    ['Adventure', ['combat', 'quests', 'talents', 'hero', 'collection']],
-    ['Town', ['house', 'merchant', 'records']]
+    ['Adventure', ['combat', 'quests', 'talents', 'hero']],
+    ['Realm', ['realm', 'market', 'orders', 'exchange', 'war', 'daily', 'achievements', 'collection', 'titles', 'records', 'guide', 'leaderboards']],
+    ['Town', ['house', 'merchant']]
   ];
   var PAGE_DESC = {
     combat: 'Pick a foe and your hero fights it again and again, eating and drinking between blows. A defeat costs only time.',
@@ -89,7 +97,8 @@
     return ga - gb || a.recipe.lvl - b.recipe.lvl || (D.SLOTS.indexOf(a.recipe.ench ? a.recipe.ench.slot : '') - D.SLOTS.indexOf(b.recipe.ench ? b.recipe.ench.slot : ''));
   }); });
   var PET_EDGE = { wolf: 'steady, the all-rounder', hawk: 'quick strikes, +8% accuracy', panther: '+12% critical chance', bear: 'slow, heavy blows that stagger' };
-  var LOG_TABS = [['all', 'All'], ['combat', 'Combat'], ['loot', 'Loot'], ['trades', 'Trades'], ['story', 'Your story']];
+  var LOG_TABS = [['all', 'All', 'tab_all'], ['general', 'General', 'tab_general'], ['trade', 'Trade', 'tab_trade'], ['faction', 'Faction', 'tab_faction'], ['combat', 'Combat'], ['loot', 'Loot'], ['trades', 'Trades'], ['story', 'Your story']];
+  var FEED_CAT = { general: 'G', trade: 'R', faction: 'F' };
 
   // ---- small helpers --------------------------------------------------------------
   function $(s, r) { return (r || document).querySelector(s); }
@@ -244,15 +253,27 @@
   function create(game) {
     var ui = {}, feed = [], marks = {}, portraits = {}, popAt = null;
     var st8 = { page: 'combat', inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon',
-      qband: null, qshow: {}, temper: 'weapon', trackHide: null, loMsg: null, rename: null };
+      qband: null, qshow: {}, temper: 'weapon', trackHide: null, loMsg: null, rename: null, navShut: {}, who: false };
     var sig = { nav: '', card: '', guide: '', page: '', inv: '', log: '', track: '' };
     var el = {
-      coins: $('#tCoins'), coinIco: $('#tCoinIco'), away: $('#tAway'),
+      coins: $('#tCoins'), coinIco: $('#tCoinIco'), away: $('#tAway'), tok: $('#tTok'), bond: $('#tBond'), bondBox: $('#tBondBox'),
       heroName: $('#hName'), heroSub: $('#hSub'), heroTitle: $('#hTitle'), track: $('#qTrack'), hp: $('#hHp'), mana: $('#hMana'), xp: $('#hXp'),
       nav: $('#nav'), card: $('#taskCard'), guide: $('#guide'), page: $('#page'), logTabs: $('#logTabs'), logList: $('#logList'),
-      invTabs: $('#invTabs'), invBody: $('#invBody'), pop: $('#pop'), modal: $('#modal'), ng: $('#newgame'), mTabs: $('#mTabs')
+      invTabs: $('#invTabs'), invBody: $('#invBody'), pop: $('#pop'), modal: $('#modal'), ng: $('#newgame'), mTabs: $('#mTabs'),
+      actPill: $('#actPill'), whoPop: $('#whoPop'), sayForm: $('#sayForm'), sayIn: $('#sayIn')
     };
     el.coinIco.innerHTML = coinIcon('sm');
+    // the v4 realm pages (realmui.js) get this file's helpers
+    var RX = window.AFKRealmUI ? window.AFKRealmUI.create({
+      esc: esc, fmt: fmt, kv: kv, bar: bar, pct: pct, chance: chance, matIcon: matIcon, matName: matName, coinIcon: coinIcon, ico: ico, iconUrl: iconUrl, pageHead: pageHead,
+      st8: st8, game: game, ui: ui, toast: toast, modal: modal, closePop: closePop, el: el, cap: cap, capWords: capWords, initials: initials, groupOf: groupOf, BAG_GROUPS: BAG_GROUPS,
+      KIND_ORDER: KIND_ORDER, itemIcon: itemIcon, baseIcon: baseIcon, RARITY: RARITY, SLOT_NAME: SLOT_NAME, itemStatLines: itemStatLines, zoneName: zoneName,
+      titleSource: titleSource, statsHtml: statsHtml
+    }) : null;
+    ui.rx = RX;
+    if ($('#tTokIco')) $('#tTokIco').innerHTML = matIcon('gtoken', 'sm');
+    if ($('#tBondIco')) $('#tBondIco').innerHTML = matIcon('warbond', 'sm');
+    ['#tTokBox', '#tBondBox'].forEach(function (s) { var n = $(s); if (n) n.addEventListener('click', function () { ui.page(n.getAttribute('data-go')); }); });
     // the offline cap badge: the rules' cap (12 h + the Shrine's)
     var awayH = -1;
     function awayBadge(S) {
@@ -276,6 +297,8 @@
       if (H.maxMana) setBar(el.mana, H.mana, H.maxMana, 'Mana ' + fmt(H.mana) + ' / ' + fmt(H.maxMana) + (v.kindle ? '  \u00b7  Kindling ' + v.kindle : ''));
       setBar(el.xp, H.xpNext === Infinity ? 1 : H.xp, H.xpNext === Infinity ? 1 : H.xpNext, H.xpNext === Infinity ? 'Max level' : 'XP ' + fmt(H.xp) + ' / ' + fmt(H.xpNext));
       setText(el.coins, fmt(S.coins));
+      if (el.tok) setText(el.tok, fmt(S.bag.gtoken || 0));
+      if (el.bond) setText(el.bond, fmt(S.bag.warbond || 0));
       var T = S.title && D.TITLES[S.title];
       if (el.heroTitle) { setText(el.heroTitle, T ? T.name : ''); el.heroTitle.style.display = T ? '' : 'none'; }
       awayBadge(S);
@@ -286,6 +309,7 @@
       var S = game.state; if (!S) return;
       if (!qSeeded) seedProg(S);
       topBar(v, S);
+      actPill(S);
       var s;
       s = navSig(S); if (s !== sig.nav) { sig.nav = s; renderNav(S); }
       taskCard(v, S);
@@ -300,7 +324,7 @@
     var qSeeded = false;
     function seedProg(S) { qSeeded = true; for (var id in S.quests.active) qProg[id] = S.quests.active[id].slice(); }
     // a new hero: the last one's log lines and marks go
-    ui.newHero = function () { feed.length = 0; foeNm0 = null; for (var k in marks) delete marks[k]; for (var q in qProg) delete qProg[q]; st8.band = null; st8.zone = null; st8.tier = {}; st8.qband = null; st8.trackHide = null; st8.loMsg = null; ui.refresh(); renderLog(); };
+    ui.newHero = function () { feed.length = 0; foeNm0 = null; for (var k in marks) delete marks[k]; for (var q in qProg) delete qProg[q]; st8.band = null; st8.zone = null; st8.tier = {}; st8.qband = null; st8.trackHide = null; st8.loMsg = null; st8.inp = {}; if (st8.mk) { st8.mk.key = null; st8.mk.hl = null; } if (st8.gd) st8.gd.key = null; actKey = ''; ui.refresh(); renderLog(); };
     ui.iconKeys = function () { return Object.keys(asked).sort(); };
 
     // ---- nav -------------------------------------------------------------------------------
@@ -312,25 +336,32 @@
       if (id === 'combat') return { lvl: S.hero.lvl, xp: S.hero.xp, nxt: A.xpToNext(S.hero.lvl) };
       if (id === 'hero') return { lvl: S.hero.lvl };
       if (id === 'collection') return { lvl: Object.keys(S.collection || {}).length + '/' + Object.keys(D.COLLECTIBLES).length, small: true };
+      if (RX && S.realm) return RX.navLevel(S, id);
       return null;
     }
-    function navSig(S) { return st8.page + JSON.stringify(S.trades) + S.hero.lvl + '|' + Math.floor(S.hero.xp) + JSON.stringify(marks) + Object.keys(S.collection || {}).length + '|' + Object.keys(S.quests.done).length + JSON.stringify(S.talents) + JSON.stringify(S.house); }
+    function navSig(S) { return st8.page + JSON.stringify(S.trades) + S.hero.lvl + '|' + Math.floor(S.hero.xp) + JSON.stringify(marks) + Object.keys(S.collection || {}).length + '|' + Object.keys(S.quests.done).length + JSON.stringify(S.talents) + JSON.stringify(S.house) + JSON.stringify(st8.navShut) + (RX && S.realm ? RX.navSig(S) : ''); }
     function renderNav(S) {
       var h = '';
       NAV.forEach(function (g) {
-        h += '<div class="ng-h">' + g[0] + '</div>';
+        var shut = !!st8.navShut[g[0]], rows = '', bangs = 0;
         g[1].forEach(function (p) {
           var L = navLevel(S, p);
-          var full = L && L.capped;
-          h += '<button class="nv' + (st8.page === p ? ' on' : '') + '" data-page="' + p + '">' + navIcon(p) +
-            '<span class="nm">' + PAGE_NAME[p] + '</span><span class="lv' + (L && L.small ? ' sm' : '') + (full ? ' capd' : '') + '"' + (full ? ' title="At the cap for your hero level"' : '') + '>' + (L ? L.lvl : '') + '</span>' +
+          var full = L && L.capped, bang = marks[p] || (L && (L.free || L.bang));
+          if (bang) bangs++;
+          if (shut && st8.page !== p) return;
+          rows += '<button class="nv' + (st8.page === p ? ' on' : '') + '" data-page="' + p + '">' + navIcon(p) +
+            '<span class="nm">' + PAGE_NAME[p] + '</span><span class="lv' + (L && L.small ? ' sm' : '') + (full ? ' capd' : '') + '"' + (full ? ' title="At the cap for your hero level"' : L && L.title ? ' title="' + esc(L.title) + '"' : '') + '>' + (L ? L.lvl : '') + '</span>' +
             (L && L.nxt ? bar('thin ' + (p === 'combat' ? 'xp' : full ? 'capb' : 'gold'), L.nxt === Infinity || full ? 1 : L.xp, L.nxt === Infinity || full ? 1 : L.nxt) : '') +
-            (marks[p] || (L && L.free) ? '<span class="new" title="' + (L && L.free ? 'Talent points to spend' : 'Something new') + '">!</span>' : '') + '</button>';
+            (bang ? '<span class="new" title="' + esc(marks[p] ? 'Something new' : L.free ? 'Talent points to spend' : L.bangText || 'Something to do') + '">!</span>' : '') + '</button>';
         });
+        h += '<button class="ng-h' + (shut ? ' shut' : '') + '" data-navg="' + g[0] + '" title="' + (shut ? 'Show' : 'Hide') + ' this group"><span>' + g[0] + '</span>' + (shut && bangs ? '<i class="nb">' + bangs + '</i>' : '') + '<span class="car">' + (shut ? '&#9656;' : '&#9662;') + '</span></button>' + rows;
       });
       el.nav.innerHTML = h;
     }
-    el.nav.addEventListener('click', function (e) { var b = e.target.closest('[data-page]'); if (b) ui.page(b.getAttribute('data-page')); });
+    el.nav.addEventListener('click', function (e) {
+      var g = e.target.closest('[data-navg]'); if (g) { var k = g.getAttribute('data-navg'); st8.navShut[k] = !st8.navShut[k]; sig.nav = ''; return; }
+      var b = e.target.closest('[data-page]'); if (b) ui.page(b.getAttribute('data-page'));
+    });
     ui.page = function (name) {
       if (!PAGE_NAME[name]) return;
       st8.page = name; delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
@@ -417,7 +448,7 @@
       if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.title + S.titles.join() + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length;
       if (p === 'collection') return b + JSON.stringify(S.collection) + JSON.stringify(S.stats.rareKills) + ':' + Object.keys(portraits).length;
       if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(function (i) { return i.id; }).join(',') + gearSig(S) + S.coins;
-      if (p === 'records') return b + JSON.stringify(S.stats) + Math.floor(S.clock / 10);
+      if (RX && RX.pages[p] && S.realm) return b + RX.pages[p].sig(S);
       return b;
     }
     function gearSig(S) { return D.SLOTS.map(function (s) { return S.gear[s] ? S.gear[s].id : '-'; }).join(','); }
@@ -432,10 +463,14 @@
       else if (p === 'hero') h += heroPage(S);
       else if (p === 'collection') h += collectionPage(S);
       else if (p === 'merchant') h += merchantPage(S);
-      else if (p === 'records') h += recordsPage(S);
-      var top = el.page.scrollTop;
+      else if (RX && RX.pages[p] && S.realm) h += RX.pages[p].render(S);
+      // a re-render keeps the scroll, the inner lists' scroll, and the focused box (its value is in st8.inp)
+      var top = el.page.scrollTop, ae = document.activeElement, fk = ae && el.page.contains(ae) && ae.getAttribute('data-in'), fs = fk ? ae.selectionStart : null;
+      var inner = {}; Array.prototype.forEach.call(el.page.querySelectorAll('.mkrows'), function (n, i) { inner[i] = n.scrollTop; });
       el.page.innerHTML = h;
       el.page.scrollTop = top;
+      Array.prototype.forEach.call(el.page.querySelectorAll('.mkrows'), function (n, i) { if (inner[i]) n.scrollTop = inner[i]; });
+      if (fk) { var nf = el.page.querySelector('[data-in="' + fk + '"]'); if (nf) { nf.focus(); try { if (fs != null) nf.setSelectionRange(fs, fs); } catch (e) { /* number inputs */ } } }
       loadPortraits();
     }
     function mnav() {
@@ -695,8 +730,8 @@
         kv('Healing taken', pct(st.healMul)) + kv('Hero XP from trades', '+' + pct(A.xpBonus(S) - 1, 1)) + kv('Trade cap', A.tradeCap(S)) + '</div>';
       var tl = S.titles || [];
       h += '<h3>Titles</h3>' + (tl.length ? '<div class="titles"><button class="chip' + (!S.title ? ' on' : '') + '" data-act="title" data-id="">None</button>' + tl.map(function (id) {
-        var T = D.TITLES[id]; return '<button class="chip' + (S.title === id ? ' on' : '') + '" data-act="title" data-id="' + id + '" title="' + esc(zoneName(T.zone)) + '">' + esc(T.name) + '</button>';
-      }).join('') + '</div><p class="hint">The title you pick shows under your name.</p>' : '<p class="hint">Finish a zone\'s questline to earn its title (Quests).</p>');
+        var T = D.TITLES[id] || { name: id }; return '<button class="chip' + (S.title === id ? ' on' : '') + '" data-act="title" data-id="' + id + '" title="' + esc(titleSource(T)) + '">' + esc(T.name) + '</button>';
+      }).join('') + '</div><p class="hint">The title you pick shows under your name. <a href="#" data-act="gopage" data-p="titles">All titles and the realm firsts</a></p>' : '<p class="hint">Finish a zone\'s questline to earn its title (Quests).</p>');
       var tfx = fxList(A.talentFx(S));
       h += '<h3>Talents</h3><p class="hint">' + (tfx.length ? esc(tfx.join(', ')) + '. ' : 'None learned yet. ') + '<a href="#" data-act="gopage" data-p="talents">Talents</a></p>';
       h += '<div class="card faction f-' + F.id + '"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span><small>' + F.peoples.map(function (p) { return D.PEOPLES[p].name; }).join(' \u00b7 ') + '</small></div>';
@@ -963,8 +998,15 @@
       var gs = A.gearSlotFor(S, it), w = S.gear[gs];
       return !!w && A.itemScore(it, S) <= A.itemScore(w, S);
     }
-    function recordsPage(S) {
-      var s = S.stats, h = pageHead('Records', null, PAGE_DESC.records);
+    // a title's source, for tooltips: a zone's questline, or (v4, zone null) a realm first, the Exchange, an achievement
+    function titleSource(T) {
+      if (!T) return '';
+      if (T.zone) return zoneName(T.zone) + ' questline';
+      return { first: 'Realm first', exchange: 'Token Exchange', achievement: 'Achievement' }[T.from] || 'Title';
+    }
+    // the lifetime counts (once the Records page; now at the bottom of the Record book)
+    function statsHtml(S) {
+      var s = S.stats, h = '';
       var made = 0; for (var k in (s.made || {})) made += s.made[k];
       h += '<h3>Fighting</h3><div class="card grid3">' + kv('Foes slain', fmt(s.kills)) + kv('Elites slain', fmt(s.elites)) + kv('Rare beasts slain', fmt(s.rares || 0)) + kv('Defeats', fmt(s.defeats)) +
         kv('Best streak', fmt(s.bestStreak)) + kv('Current streak', fmt(s.streak)) + kv('Time fighting', fmtTime(s.fightTime)) +
@@ -975,6 +1017,9 @@
       if (gk.length) h += '<h3>Gathered by kind</h3><div class="card grid3">' + gk.sort().map(function (k) { return kv(esc(matName(k)), fmt(got[k])); }).join('') + '</div>';
       h += '<h3>Wealth</h3><div class="card grid3">' + kv('Coins earned', fmt(s.coins)) + kv('Coins now', fmt(S.coins)) + kv('Items carried', S.items.length + ' / ' + A.bagSize(S)) + kv('Quests done', fmt(s.quests || 0)) + kv('Questlines', fmt(s.questlines || 0)) +
         kv('Time played', fmtTime(S.clock)) + kv('First steps', A.guideView(S).step + ' / ' + D.GUIDE.length) + (S.migratedFrom ? kv('Save', 'carried over from v' + S.migratedFrom) : '') + '</div>';
+      if (S.realm) h += '<h3>The realm</h3><div class="card grid3">' + kv('Guild orders filled', fmt(s.ordersFilled || 0)) + kv('Sold on the market', fmt(s.marketSold || 0)) + kv('Bought on the market', fmt(s.marketBought || 0)) +
+        kv('Bought at the Exchange', fmt(s.exchangeBought || 0)) + kv('War turn-ins', fmt(s.warTurnIns || 0)) + kv('War points', fmt(s.warPoints || 0)) + kv('War efforts won', fmt(s.warWins || 0)) + kv('Daily tasks done', fmt(s.dailyDone || 0)) +
+        kv('Achievement points', fmt(A.achPoints(S))) + '</div>';
       return h;
     }
 
@@ -1200,8 +1245,10 @@
         if (it.slot === 'ring' && use) h += '<button class="btn sm" data-act="equip" data-id="' + it.id + '" data-slot="ring1">Wear left</button><button class="btn sm" data-act="equip" data-id="' + it.id + '" data-slot="ring2">Wear right</button>';
         else h += use ? '<button class="btn sm" data-act="equip" data-id="' + it.id + '">Equip</button>' : '<button class="btn sm" disabled>Equip</button>';
         h += '<button class="btn sm ghost" data-act="sell" data-id="' + it.id + '">Sell ' + fmt(A.itemValue(S, it)) + '</button>' +
-          '<button class="btn sm ghost" data-act="salvage" data-id="' + it.id + '">Salvage: ' + esc(salv) + '</button>';
+          '<button class="btn sm ghost" data-act="salvage" data-id="' + it.id + '">Salvage: ' + esc(salv) + '</button>' +
+          (S.realm ? '<button class="btn sm ghost" data-act="mkgear" data-id="' + it.id + '" title="Sell it to another hero on the market">Market</button>' : '');
       }
+      h += '<button class="btn sm ghost" data-act="guideof" data-k="' + it.base + it.tier + '" title="Where it comes from (Item guide)">Guide</button>';
       return h + '</div>';
     }
     function matPop(k, S) {
@@ -1222,8 +1269,11 @@
       if (M.special && M.text) h += '<div class="tf spec">' + esc(M.text) + '</div>';
       if (M.special === 'temper') use = ['_equipment', 'Temper with it'];
       if (M.special === 'house') use = ['house', 'Build with it'];
+      if (M.special === 'currency') use = ['exchange', 'Spend it'];
       h += '<div class="row">' + act + (use ? '<button class="btn sm ghost" data-act="usemat" data-p="' + use[0] + '">' + use[1] + '</button>' : '') +
-        (v > 0 ? '<button class="btn sm ghost" data-act="sellMat1" data-k="' + k + '">Sell 1</button><button class="btn sm ghost" data-act="sellMat" data-k="' + k + '">Sell all ' + fmt(Math.round(v * n)) + '</button>' : '') + '</div>';
+        (v > 0 ? '<button class="btn sm ghost" data-act="sellMat1" data-k="' + k + '">Sell 1</button><button class="btn sm ghost" data-act="sellMat" data-k="' + k + '">Sell all ' + fmt(Math.round(v * n)) + '</button>' : '') +
+        (S.realm && !D.MARKET_EXCLUDE[k] && D.MATS[k] ? '<button class="btn sm ghost" data-act="mkof" data-k="' + k + '" title="Its price on the market">Market ' + (Math.round(A.marketPrice(S, k) * 10) / 10) + '</button>' : '') +
+        '<button class="btn sm ghost" data-act="guideof" data-k="' + k + '" title="Where it comes from and what it is for (Item guide)">Guide</button>' + '</div>';
       return h;
     }
     function openPop(node) {
@@ -1329,6 +1379,22 @@
           return ['lqstd', 'ls', 'Quest done: ' + e.title + ' (+' + fmt(e.coins) + ' coins, +' + fmt(e.xp) + ' XP' + (e.item ? ', ' + RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' (worn)' : '') : '') + (e.mark ? ', a Mason\'s Mark' : '') + ').', e.item ? e.item.rar : null];
         case 'questlineDone': return ['lqstd', 'ls', 'Questline complete: ' + e.name + '. Title earned: ' + e.titleName + (e.talent ? '; +1 talent point' : '') + ' (+' + fmt(e.coins) + ' coins, ' + e.marks + ' Mason\'s Marks).'];
         case 'loadout': return ['task', '', 'Loadout "' + e.name + '" put on' + (e.auto ? ' for ' + ({ fight: 'fighting', gather: 'gathering', craft: 'crafting' }[e.kind] || e.kind) : '') + (e.missing && e.missing.length ? ' (' + e.missing.length + ' missing)' : '') + '.'];
+        // v4: the realm (feed lines go to General / Trade / Faction; the rest to Your story)
+        case 'feed': return ['feed k-' + e.kind, FEED_CAT[e.ch] || 'G', e.msg, null, e.who];
+        case 'marketSale': return ['mk', 'Rs', 'Market: sold ' + fmt(e.n) + ' ' + matName(e.key) + ' (+' + fmt(e.coins) + ' coins)' + (e.left ? ', ' + fmt(e.left) + ' still listed.' : ', all sold.')];
+        case 'marketBought': return ['mk', 'R', 'Market: your buy order got ' + fmt(e.n) + ' ' + matName(e.key) + (e.left ? ' (' + fmt(e.left) + ' to go).' : ' (filled).')];
+        case 'marketGearSold': return ['mk', 'Rs', 'Market: ' + e.item + ' sold for ' + fmt(e.coins) + ' coins.'];
+        case 'marketExpired': return ['mk', 'R', 'Market: ' + (e.item ? e.item + ' came back unsold.' : e.refund != null ? 'the buy order for ' + matName(e.key) + ' ran out (' + fmt(e.refund) + ' coins back).' : fmt(e.n) + ' ' + matName(e.key) + ' came back unsold.')];
+        case 'orderExpired': return ['task', '', 'Guild order ran out: ' + fmt(e.n) + ' ' + matName(e.key) + '.'];
+        case 'orderDone': return ['lqstd', 's', 'Guild order filled: ' + fmt(e.n) + ' ' + matName(e.key) + ' (+' + fmt(e.coins) + ' coins, +' + e.tokens + ' guild tokens, +' + e.standing + ' standing).'];
+        case 'standing': return ['level', 's', 'Guild standing: ' + e.name + '.'];
+        case 'warStart': return ['war', 's', 'A war effort begins: ' + e.name + '.'];
+        case 'warTier': return ['lqstd', 's', 'War effort: tier ' + e.tier + (e.crate ? ' (' + e.crate.name + ')' : '') + '.'];
+        case 'warEnd': return ['level', 's', e.name + ' is over: ' + (e.won ? 'your faction won' : 'your faction lost') + (e.mount ? '; a war mount is yours' : '') + '.'];
+        case 'realmFirst': return e.you ? ['rare', 's', 'Realm first! Title earned: ' + e.name + '.'] : null;
+        case 'dailyDone': return ['guide', 's', 'Daily task done: ' + e.text + ' (+' + e.tokens + ' guild tokens).'];
+        case 'dailyAll': return ['guide', 's', 'All daily tasks done: streak ' + e.streak + ' (+' + e.tokens + ' guild tokens).'];
+        case 'achievement': return ['ach', 's', 'Achievement: ' + e.name + ' (+' + e.pts + ' points' + (e.titleName ? ', title ' + e.titleName : '') + ').'];
       }
       return null;
     }
@@ -1360,18 +1426,31 @@
       for (var i = 0; i < list.length; i++) {
         markNew(list[i], S);
         var l = line(list[i]); if (!l) continue;
-        feed.push({ cls: l[0], cat: l[1], text: l[2], rar: l[3], t: stamp() }); add = true;
+        feed.push({ cls: l[0], cat: l[1], text: l[2], rar: l[3], who: l[4], t: stamp() }); add = true;
       }
+      if (RX) RX.events(list, marks, st8.page);
       if (feed.length > 400) feed.splice(0, feed.length - 400);
       if (add && st8.log !== 'story') renderLog();
-      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn|quest|loadout/.test(e.type); })) renderLog();
+      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn|quest|loadout|order|war|daily|achievement|realmFirst|standing|market/.test(e.type); })) renderLog();
     };
-    function renderLogTabs() { el.logTabs.innerHTML = LOG_TABS.map(function (t) { return '<button data-log="' + t[0] + '" class="' + (st8.log === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join(''); }
+    function renderLogTabs() {
+      el.logTabs.innerHTML = LOG_TABS.map(function (t) { return '<button data-log="' + t[0] + '" class="' + (st8.log === t[0] ? 'on' : '') + (FEED_CAT[t[0]] ? ' rt' : '') + '">' + t[1] + '</button>'; }).join('') +
+        '<select class="logsel" aria-label="Log channel">' + LOG_TABS.map(function (t) { return '<option value="' + t[0] + '"' + (st8.log === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>';
+    }
     el.logTabs.addEventListener('click', function (e) { var b = e.target.closest('[data-log]'); if (b) ui.logTab(b.getAttribute('data-log')); });
+    el.logTabs.addEventListener('change', function (e) { if (e.target.classList.contains('logsel')) ui.logTab(e.target.value); });
     ui.logTab = function (n) { st8.log = n; renderLogTabs(); renderLog(); el.logList.scrollTop = 0; };
     function storyCls(m) {
-      return /^Quest|^Questline/.test(m) ? 'lqstd' : /^Changed into/.test(m) ? 'task' : /^Tempered|^Built|^Raised/.test(m) ? 'level' : /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
+      return /^Quest|^Questline/.test(m) ? 'lqstd' : /^Achievement/.test(m) ? 'ach' : /^You say/.test(m) ? 'feed k-say' : /^Realm first/.test(m) ? 'rare' : /^Guild/.test(m) ? 'lqstd' : /^(All )?[Dd]aily/.test(m) ? 'guide' :
+        /^Changed into/.test(m) ? 'task' : /^Tempered|^Built|^Raised/.test(m) ? 'level' : /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
     }
+    // a realm feed line: the heroes' names stand out
+    function feedHtml(text, who, kind) {
+      var h = esc(text);
+      if (who) { var w = esc(who); h = h.split(w).join('<b class="rname' + (kind === 'say' ? ' me' : '') + '">' + w + '</b>'); }
+      return h;
+    }
+    function realmStamp(S, t) { var d = new Date(S.realm.wall - (S.realm.t - t) * 1000), h = d.getHours(), m = d.getMinutes(); return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
     function renderLog() {
       var S = game.state, out = [], mode = st8.log;
       if (mode === 'story') {
@@ -1379,15 +1458,51 @@
           var m = S.log[j].msg; if (/^Task ended/.test(m)) continue;
           out.push('<div class="ln ' + storyCls(m) + '">' + esc(m) + '</div>');
         }
+      } else if (FEED_CAT[mode]) {
+        // the realm's channels: straight from the saved feed (so they are full after a reload)
+        if (S && S.realm) { var rf = A.realmFeed(S, mode, 150); for (var r = rf.length - 1; r >= 0; r--) { var x = rf[r]; out.push('<div class="ln feed k-' + x.kind + '"><span class="lt">' + realmStamp(S, x.t) + '</span>' + feedHtml(x.msg, x.who, x.kind) + '</div>'); } }
       } else {
         var c = { combat: 'c', loot: 'l', trades: 't' }[mode];
         for (var i = feed.length - 1; i >= 0 && out.length < 150; i--) {
           var f = feed[i]; if (c && f.cat.indexOf(c) < 0) continue;
-          out.push('<div class="ln ' + f.cls + (f.rar != null ? ' r' + f.rar : '') + '"><span class="lt">' + f.t + '</span>' + esc(f.text) + '</div>');
+          out.push('<div class="ln ' + f.cls + (f.rar != null ? ' r' + f.rar : '') + '"><span class="lt">' + f.t + '</span>' + (f.who ? feedHtml(f.text, f.who, /k-say/.test(f.cls) ? 'say' : '') : esc(f.text)) + '</div>');
         }
       }
       el.logList.innerHTML = out.join('') || '<div class="ln empty">Nothing here yet.</div>';
     }
+    // "N heroes active" (click: who of the rivals is about) and the say box
+    var actKey = '';
+    function actPill(S) {
+      if (!el.actPill || !S.realm) return;
+      var k = Math.floor(S.realm.wall / 20000) + '|' + Math.floor(S.realm.t / 600); if (k === actKey) return; actKey = k;
+      var ha = A.heroesActive(S);
+      el.actPill.innerHTML = '<span class="dot on"></span>' + fmt(ha.count) + ' heroes active';
+      if (st8.who) renderWho(S);
+    }
+    function renderWho(S) {
+      var on = A.rivalsView(S).filter(function (r) { return r.online; }).sort(function (a, b) { return b.lvl - a.lvl; });
+      el.whoPop.innerHTML = '<div class="wph"><b>Online now</b><small>' + on.length + ' of the 40 rivals you know</small><button class="x" data-who="close">&times;</button></div>' + (on.length ? on.map(function (r) {
+        return '<div class="wpr"><span class="dot on"></span><b class="rname">' + esc(r.name) + '</b><small>' + r.lvl + ' ' + esc(D.PEOPLES[r.people].name) + ' ' + esc(D.CLASSES[r.cls].name) + '</small><span class="ftag f-' + r.faction + '"></span></div>';
+      }).join('') : '<small>None of them right now.</small>') + '<div class="wpf"><a href="#" data-who="realm">All rivals (Realm)</a></div>';
+    }
+    if (el.actPill) el.actPill.addEventListener('click', function () { var S = game.state; if (!S || !S.realm) return; st8.who = !st8.who; el.whoPop.classList.toggle('hidden', !st8.who); if (st8.who) renderWho(S); });
+    if (el.whoPop) el.whoPop.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-who]'); if (!b) return; e.preventDefault();
+      st8.who = false; el.whoPop.classList.add('hidden');
+      if (b.getAttribute('data-who') === 'realm') ui.page('realm');
+    });
+    if (el.sayForm) el.sayForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = el.sayIn.value, S = game.state; if (!S) return;
+      var r = game.act(function (S2) { return A.realmSay(S2, t); });
+      if (r && r.ok) {
+        el.sayIn.value = '';
+        var said = S.realm.feed[S.realm.feed.length - 1];
+        feed.push({ cls: 'feed k-say', cat: 'G', text: said ? said.msg : S.name + ': ' + t, who: S.name, t: stamp() });
+        if (st8.log !== 'general' && st8.log !== 'all' && st8.log !== 'story') ui.logTab('general'); else renderLog();
+      }
+    });
+    ui.say = function (t) { if (el.sayIn) { el.sayIn.value = t; el.sayForm.dispatchEvent(new Event('submit', { cancelable: true })); } };
 
     // ---- actions ---------------------------------------------------------------------------------
     function count() { return st8.count || null; }
@@ -1397,6 +1512,10 @@
       if (!b.hasAttribute('data-act')) { if (popAt && b === popAt.node) { closePop(); return; } openPop(b); return; }
       var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
       if (b.tagName === 'SELECT' || (b.tagName === 'INPUT' && b.type === 'checkbox')) return;
+      if (RX) {
+        var rx = RX.click(a, b, ev);
+        if (rx !== undefined) { if (rx.res && rx.res.ok === false) toast(whyText(rx.res.why === 'full' ? 'orders full' : rx.res.why)); ui.refresh(); return; }
+      }
       var card = b.closest('.foe'), res = null;
       function hunt(q) {
         var z = card.getAttribute('data-zone'), kind = card.getAttribute('data-kind'), i = +card.getAttribute('data-i');
@@ -1490,7 +1609,9 @@
     }
     function whyText(w) {
       return { level: 'Your level is too low.', materials: 'Not enough materials.', 'queue full': 'The queue is full (' + C.queueMax + ' tasks).', 'cannot use': 'Your hero cannot use that yet.', 'bag full': 'The bag is full.',
-        'full health': 'You are at full health.', coins: 'Not enough coins.', full: 'Five loadouts at most: overwrite one.', points: 'No free talent points.', 'not open': 'That quest is not open.', 'not earned': 'Not earned yet.', nothing: 'Nothing to reset.', 'stronger active': 'A stronger elixir of that kind is working.', none: 'None left.', 'no companion': 'Only a Stalker has a companion beast.' }[w] || String(w);
+        'full health': 'You are at full health.', coins: 'Not enough coins.', full: 'Five loadouts at most: overwrite one.', points: 'No free talent points.', 'not open': 'That quest is not open.', 'not earned': 'Not earned yet.', nothing: 'Nothing to reset.', 'stronger active': 'A stronger elixir of that kind is working.', none: 'None left.', 'no companion': 'Only a Stalker has a companion beast.',
+        'orders full': 'Ten market orders at most: cancel one first.', price: 'Set a price above nothing.', unknown: 'That is gone.', 'no item': 'That item is gone.', 'no campaign': 'No war effort right now.',
+        'not wanted': 'This campaign does not want that.', owned: 'You own it already.', 'sold out': 'Sold out this week.', max: 'At the limit.', tokens: 'Not enough guild tokens.', warbonds: 'Not enough warbonds.', empty: 'Say something first.' }[w] || String(w);
     }
     function onChange(ev) {
       var b = ev.target, a = b.getAttribute('data-act');
@@ -1506,6 +1627,8 @@
       else if (t.id === 'loName') { var sb = el.invBody.querySelector('[data-act="losave"]'); if (sb && !sb.disabled) sb.click(); }
     });
     [el.page, el.invBody].forEach(function (n) { n.addEventListener('change', onChange); });
+    el.page.addEventListener('input', function (ev) { if (RX && RX.input(ev)) sig.page = ''; });
+    el.page.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.getAttribute && ev.target.getAttribute('data-in')) ev.preventDefault(); });
     el.page.addEventListener('scroll', function () { if (popAt) closePop(); });
     el.invBody.addEventListener('scroll', function () { if (popAt && popAt.node) placePop(popAt.node); });
 
@@ -1589,13 +1712,38 @@
       var items = s.items.map(function (it) { return '<div class="it r' + it.rar + '">' + esc(RARITY[it.rar] + ' ' + it.name) + (it.to === 'worn' ? ' <small>(worn)</small>' : it.to === 'sold' ? ' <small>(sold)</small>' : '') + '</div>'; });
       var ended = s.ended.map(function (e) { return '<div>' + esc(taskName(e)) + ': ' + esc(REASON[e.reason] || e.reason) + '</div>'; });
       var capH = game.state ? Math.round(A.offlineCap(game.state) / 3600) : Math.round(C.offlineCap / 3600);
+      var realm = s.realm ? realmBlock(s.realm, game.state) : '';
       modal('<h2>While you were away</h2><p class="away">' + fmtTime(secs) + ' away' + (s.capped ? ' <span class="tag warn">counted up to ' + fmtTime(s.seconds) + '</span>' : '') + ' <small>(time away counts up to ' + capH + ' h' + (capH > C.offlineCap / 3600 ? ', with the Shrine' : '') + ')</small></p>' +
         (lines.length ? '<div class="card">' + lines.join('') + '</div>' : '<p class="hint">Your hero had nothing to do. Give them a task before you go.</p>') +
         (items.length ? '<h3>Items found (' + items.length + ')</h3><div class="card items">' + items.slice(0, 12).join('') + (items.length > 12 ? '<div class="hint">and ' + (items.length - 12) + ' more</div>' : '') + '</div>' : '') +
-        (ended.length ? '<h3>Tasks</h3><div class="card">' + ended.join('') + '</div>' : '') +
+        (ended.length ? '<h3>Tasks</h3><div class="card">' + ended.join('') + '</div>' : '') + realm +
         (s.idle > 60 ? '<p class="hint">Idle for ' + fmtTime(s.idle) + ' with no task left.</p>' : '') +
         '<div class="row end"><button class="btn" data-m="close">Carry on</button></div>', 'offline');
     };
+
+    // the offline summary's realm block: what the realm did while you were away (it runs for the whole absence)
+    function realmBlock(R, S) {
+      var rl = [], add = function (k, v) { rl.push(kv(k, v)); };
+      var names = function (o) { var a = []; for (var k in o) if (o[k]) a.push(fmt(o[k]) + ' ' + esc(matName(k))); return a; };
+      R.war.forEach(function (w) { add('War effort', esc(w.name) + ' ' + (w.won ? '<span class="tag good">won</span>' : '<span class="tag bad">lost</span>') + (w.tier ? ' <small>your tier ' + w.tier + '</small>' : '') + (w.mount ? ' <small>mount earned!</small>' : '')); });
+      if (R.warStarted.length) add('War effort begun', R.warStarted.map(esc).join(', '));
+      var sold = names(R.marketSold);
+      if (sold.length || R.gearSold) add('Market sales', sold.concat(R.gearSold ? [R.gearSold + ' gear'] : []).join(', ') + ' <small>(+' + fmt(R.marketCoins + R.gearCoins) + ' coins)</small>');
+      var got = names(R.bought); if (got.length) add('Your buy orders got', got.join(', '));
+      if (R.expired) add('Came back unsold', fmt(R.expired) + ' listing' + (R.expired > 1 ? 's' : ''));
+      if (R.ordersNew || R.ordersExpired) add('Guild orders', R.ordersNew + ' new' + (R.ordersExpired ? ', ' + R.ordersExpired + ' ran out' : ''));
+      var mine = R.firsts.filter(function (f) { return f.you; }), theirs = R.firsts.filter(function (f) { return !f.you; });
+      if (mine.length) add('Your realm firsts', mine.map(function (f) { return '<b class="ttl">' + esc(f.name) + '</b>'; }).join(', '));
+      if (theirs.length) add('Titles claimed by rivals', theirs.map(function (f) { return esc(f.name) + ' <small>by</small> <b class="rname">' + esc(f.who) + '</b>'; }).join(', '));
+      if (R.achievements.length) { var pts = 0; R.achievements.forEach(function (a) { pts += a.pts; }); add('Achievements', R.achievements.slice(0, 4).map(function (a) { return esc(a.name); }).join(', ') + (R.achievements.length > 4 ? ' and ' + (R.achievements.length - 4) + ' more' : '') + ' <small>(+' + pts + ' points)</small>'); }
+      if (R.daily.length) add('Daily tasks done', R.daily.length + (R.dailyAll ? ' <small>(all three: streak kept)</small>' : ''));
+      if (R.standing != null) add('Guild standing', esc(D.STANDING[R.standing].name));
+      var ms = S && S.realm ? S.realm.feed.filter(function (f) { return f.kind === 'milestone' && f.t >= S.realm.t - R.seconds - 1; }) : [];
+      if (R.milestones) add('Rival milestones', fmt(R.milestones));
+      var lines = ms.slice(-6).reverse().map(function (f) { return '<div class="ln feed k-milestone">' + feedHtml(f.msg, f.who, f.kind) + '</div>'; }).join('');
+      if (!rl.length && !lines) return '';
+      return '<h3>The realm <small>moved on for ' + fmtTime(R.seconds) + ' · ' + fmt(R.feed) + ' lines in the feed</small></h3><div class="card realmsum">' + rl.join('') + (lines ? '<div class="rml">' + lines + '</div>' : '') + '</div>';
+    }
 
     // ---- new game ---------------------------------------------------------------------------
     var pick = { people: 'human', cls: 'warden' }, clsPics = {};

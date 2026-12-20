@@ -82,7 +82,8 @@ async function ensure() {
 // ------------------------------------------------------------------ tests
 // one allowed people per class (all eight peoples used once)
 const PAIRS = [['warden', 'human'], ['purse', 'halfling'], ['pyro', 'gnome'], ['stalker', 'woodelf'], ['lantern', 'dwarf'], ['vow', 'dragonborn'], ['reaver', 'orc'], ['hex', 'tiefling']];
-const NAV_PAGES = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning', 'smithing', 'woodworking', 'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting', 'combat', 'quests', 'talents', 'hero', 'collection', 'house', 'merchant', 'records'];
+const NAV_PAGES = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning', 'smithing', 'woodworking', 'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting', 'combat', 'quests', 'talents', 'hero',
+  'realm', 'market', 'orders', 'exchange', 'war', 'daily', 'achievements', 'collection', 'titles', 'records', 'guide', 'leaderboards', 'house', 'merchant'];
 const NNAV = NAV_PAGES.length;
 const ngReady = () => { const i = document.querySelector('#ngPortrait img'); return i && !document.querySelector('#ngPortrait').classList.contains('loading'); };
 const sceneOk = (i) => (i.counts.hit || 0) + (i.counts.crit || 0) > 0 && (i.counts.swing || 0) + (i.counts.cast || 0) > 0 && i.counts.spawn >= 1;
@@ -115,9 +116,9 @@ test('newgame', async () => {
   await page.click('#ngStart');
   await waitFn(page, () => document.querySelector('#newgame').classList.contains('hidden') && __afk.state && __afk.state.name === 'Tester');
   await waitFn(page, (n) => document.querySelectorAll('#nav .nv').length === n, NNAV);
-  const lay = await page.evaluate(() => ({ nav: [...document.querySelectorAll('#nav .nv')].map(b => b.getAttribute('data-page')), groups: [...document.querySelectorAll('#nav .ng-h')].map(h => h.textContent), sh: document.documentElement.scrollHeight, h: innerHeight, inv: document.querySelector('#inv').offsetWidth, card: document.querySelector('#taskCard').textContent }));
+  const lay = await page.evaluate(() => ({ nav: [...document.querySelectorAll('#nav .nv')].map(b => b.getAttribute('data-page')), groups: [...document.querySelectorAll('#nav .ng-h span:first-child')].map(h => h.textContent), sh: document.documentElement.scrollHeight, h: innerHeight, inv: document.querySelector('#inv').offsetWidth, card: document.querySelector('#taskCard').textContent }));
   check(lay.nav.join() === NAV_PAGES.join(), 'nav rows ' + lay.nav.join());
-  check(lay.groups.join() === 'Gathering,Crafting,Adventure,Town', 'nav groups ' + lay.groups.join());
+  check(lay.groups.join() === 'Gathering,Crafting,Adventure,Realm,Town', 'nav groups ' + lay.groups.join());
   check(lay.sh <= lay.h, 'the page scrolls: ' + lay.sh + ' > ' + lay.h);
   check(lay.inv > 300, 'right column missing');
   check(/Bramblewood/.test(lay.card), 'task card: ' + lay.card);
@@ -847,6 +848,267 @@ test('offline', async () => {
   await shot(page, '20-offline');
   notes.push('offline 2 h: ' + s.summary.kills + ' kills, +' + s.summary.xp + ' XP, level ' + s.summary.lvlFrom + ' -> ' + s.summary.lvlTo + ', ' + s.summary.coins + ' coins, ' + s.summary.items.length + ' items, guide ' + s.summary.guide.map(g => g.id).join(','));
   await page.click('#modal [data-m="close"]');
+});
+
+// ------------------------------------------------------------------ v4: the realm
+// a level 22 hero two days into the realm (a war on), the clock stopped so nothing moves under the clicks
+async function realmHero(p, name) {
+  await p.evaluate((name) => {
+    __afk.newGame({ name: name || 'Realmer', people: 'human', cls: 'warden' });
+    const S = __afk.state; __afk.timeScale = 0;
+    __afk.setLevel(22); __afk.grantGear();
+    S.tasks = []; S.bag.bar3 = 50; S.bag.ore3 = 80; S.bag.gtoken = 140; S.bag.warbond = 30; S.coins = 20000;
+    AFK.realmAdvance(S, 2.2 * 86400, [], false);
+    if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal();
+    __afk.ui.refresh();
+  }, name);
+}
+// the page shown (its heading carries the nav row's name: not the old page's heading still up)
+const onPage = (p, pg) => waitFn(p, (pg) => {
+  const h = document.querySelector('#page h2'), n = document.querySelector('#nav [data-page="' + pg + '"] .nm');
+  return __afk.ui.st.page === pg && h && n && h.textContent.toLowerCase().indexOf(n.textContent.toLowerCase()) >= 0;
+}, pg, 5000);
+const toastHas = (p, re) => waitFn(p, (re) => [...document.querySelectorAll('.toasts .toast')].some(t => new RegExp(re).test(t.textContent)), re, 5000);
+
+test('realm-page', async () => {
+  await ensure();
+  await realmHero(page);
+  await page.click('#nav [data-page="realm"]'); await onPage(page, 'realm');
+  const r = await page.evaluate(() => ({ rows: document.querySelectorAll('#page .tbl.rivals tr').length, txt: document.querySelector('#page').textContent }));
+  check(r.rows === 41, 'rivals table rows ' + r.rows);
+  check(/Heroes active/.test(r.txt) && /Realm firsts/.test(r.txt), 'realm strip');
+  await page.click('#page [data-act="rvsort"][data-s="name"]');
+  await waitFn(page, () => { const n = [...document.querySelectorAll('#page .tbl.rivals tr:not(.th) .rname')].map(b => b.textContent); return n.length === 40 && n.every((x, i) => !i || n[i - 1] <= x); });
+  await shot(page, '30-realm');
+});
+
+test('realm-market', async () => {
+  await ensure();
+  await realmHero(page);
+  await page.click('#nav [data-page="market"]'); await onPage(page, 'market');
+  await page.click('#page [data-act="mkpick"][data-k="bar3"]');
+  await waitFn(page, () => !!document.querySelector('#page .mkdet .book') && /Blacksteel Bar/.test(document.querySelector('#page .mkdet').textContent));
+  await page.fill('#page [data-in="mkn"]', '10');
+  const c0 = await page.evaluate(() => __afk.state.coins);
+  await page.click('#page [data-act="mksell"]');
+  await waitFn(page, () => __afk.state.bag.bar3 === 40);
+  check(await page.evaluate((c0) => __afk.state.coins > c0, c0), 'selling gave no coins');
+  await page.click('#page [data-act="mkbuy"]');
+  await waitFn(page, () => __afk.state.bag.bar3 === 50);
+  // list 10 at a high price (it waits), then a buy order; both show under Your orders; cancel the listing
+  await page.fill('#page [data-in="mklp"]', '500');
+  await page.fill('#page [data-in="mkln"]', '10');
+  await page.click('#page [data-act="mklist"]');
+  await waitFn(page, () => AFK.marketView(__afk.state).listings.length === 1 && __afk.state.bag.bar3 === 40);
+  await page.click('#page [data-act="mkorder"]');
+  await waitFn(page, () => AFK.marketView(__afk.state).buys.length === 1 && document.querySelectorAll('#page .mos .mo').length === 2);
+  await shot(page, '31-market');
+  await page.click('#page .mos [data-act="mkcancel"]');
+  await waitFn(page, () => AFK.marketView(__afk.state).listings.length + AFK.marketView(__afk.state).buys.length === 1);
+  // search filters the list as you type (and the box keeps its focus)
+  await page.fill('#page [data-in="mkq"]', 'ore');
+  await waitFn(page, () => { const r = [...document.querySelectorAll('#page .mkrows .mkr .nm')]; return r.length > 0 && r.every(n => /ore/i.test(n.textContent)) && document.activeElement && document.activeElement.getAttribute('data-in') === 'mkq'; });
+});
+
+test('realm-orders', async () => {
+  await ensure();
+  await realmHero(page);
+  const o = await page.evaluate(() => { const v = AFK.orderView(__afk.state), o = v.board[0]; __afk.state.bag[o.key] = o.left; __afk.ui.refresh(); return { id: o.id, key: o.key, n: o.left }; });
+  await page.click('#nav [data-page="orders"]'); await onPage(page, 'orders');
+  check(await page.evaluate(() => document.querySelectorAll('#page .ords .ord').length >= 1 && /Stranger/i.test(document.querySelector('#page .stand').textContent)), 'orders page');
+  await page.click('#page [data-act="ofill"][data-id="' + o.id + '"]');
+  await waitFn(page, () => __afk.state.stats.ordersFilled === 1);
+  await toastHas(page, 'Order filled');
+  await shot(page, '32-orders');
+});
+
+test('realm-exchange', async () => {
+  await ensure();
+  await realmHero(page);
+  await page.click('#nav [data-page="exchange"]'); await onPage(page, 'exchange');
+  const t0 = await page.evaluate(() => __afk.state.bag.gtoken);
+  await page.click('#page [data-act="xbuy"][data-id="' + await page.evaluate(() => AFK_DATA.EXCHANGE.filter(x => x.cur === 'gtoken' && x.give.kind)[0].id) + '"]');
+  await waitFn(page, (t0) => __afk.state.bag.gtoken < t0, t0);
+  await page.click('#page [data-act="xbuy"][data-id="' + await page.evaluate(() => AFK_DATA.EXCHANGE.filter(x => x.give.crate)[0].id) + '"]');
+  await waitFn(page, () => !document.querySelector('#modal').classList.contains('hidden') && /opened/.test(document.querySelector('#modal').textContent) && document.querySelectorAll('#modal .crate').length === 1);
+  await sleep(300);
+  await shot(page, '33-exchange-crate');
+  await page.evaluate(() => __afk.ui.closeModal());
+  await shot(page, '33-exchange');
+});
+
+test('realm-war', async () => {
+  await ensure();
+  await realmHero(page);
+  const k = await page.evaluate(() => {
+    const S = __afk.state, W = AFK.warView(S), D = AFK_DATA;
+    if (!W.active) return null;
+    const kind = W.cats[0].kinds[0], key = Object.keys(D.MATS).find(m => D.MATS[m].kind === kind && D.MATS[m].tier === 3);
+    S.bag[key] = 200; __afk.ui.refresh(); return key;
+  });
+  check(k, 'no war on at realm day 2.2');
+  await page.click('#nav [data-page="war"]'); await onPage(page, 'war');
+  check(await page.evaluate(() => document.querySelectorAll('#page .wfac').length === 2 && document.querySelectorAll('#page .wfac.mine').length === 1 && document.querySelectorAll('#page .wcat').length === 4 && document.querySelectorAll('#page .wt').length === 8), 'war page parts');
+  await page.click('#page [data-act="wsend"][data-k="' + k + '"]:not([data-n])');
+  await waitFn(page, () => AFK.warView(__afk.state).you.points > 0 && __afk.state.stats.warTurnIns >= 1);
+  await toastHas(page, 'points');
+  if (await page.evaluate(() => !document.querySelector('#modal').classList.contains('hidden'))) { await shot(page, '34-war-crate'); await page.evaluate(() => __afk.ui.closeModal()); }
+  await sleep(200);
+  await shot(page, '34-war');
+});
+
+test('realm-leaderboards', async () => {
+  await ensure();
+  await realmHero(page);
+  await page.click('#nav [data-page="leaderboards"]'); await onPage(page, 'leaderboards');
+  for (const b of ['level', 'mining', 'achievements']) {
+    await page.click('#page [data-act="lbtab"][data-b="' + b + '"]');
+    await waitFn(page, (b) => { const on = document.querySelector('#page .lbtabs .chip.on'); return on && on.getAttribute('data-b') === b && document.querySelectorAll('#page .tbl.lb tr.you').length === 1 && document.querySelectorAll('#page .tbl.lb tr').length >= 11; }, b);
+  }
+  await page.click('#page [data-act="lbtab"][data-b="level"]');
+  await shot(page, '35-leaderboards');
+});
+
+test('realm-titles', async () => {
+  await ensure();
+  await realmHero(page);
+  const id = await page.evaluate(() => { const S = __afk.state, t = Object.keys(AFK_DATA.TITLES).find(k => AFK_DATA.TITLES[k].from === 'achievement'); S.titles.push(t); __afk.ui.refresh(); return t; });
+  await page.click('#nav [data-page="titles"]'); await onPage(page, 'titles');
+  check(await page.evaluate(() => document.querySelectorAll('#page .tbl.firsts tr:not(.th)').length === AFK_DATA.REALM_FIRSTS.length), 'realm firsts table');
+  await page.click('#page [data-act="title"][data-id="' + id + '"]');
+  await waitFn(page, (id) => __afk.state.title === id, id);
+  await page.click('#nav [data-page="hero"]'); await onPage(page, 'hero');
+  check(await page.evaluate(() => !/null/.test(document.querySelector('#page').innerHTML.replace(/data-[a-z]+="[^"]*"/g, ''))), 'a "null" on the hero page');
+  await page.click('#nav [data-page="titles"]'); await onPage(page, 'titles');
+  await shot(page, '36-titles');
+});
+
+test('realm-daily', async () => {
+  await ensure();
+  await realmHero(page);
+  await page.evaluate(() => { const S = __afk.state, R = S.realm; R.daily.day = null; R.daily.tasks = []; AFK.syncClock(S, Date.now(), new Date().getTimezoneOffset()); __afk.advance(61); __afk.ui.refresh(); });
+  await page.click('#nav [data-page="daily"]'); await onPage(page, 'daily');
+  await waitFn(page, () => document.querySelectorAll('#page .dailies .daily').length === 3);
+  // half of the first task: the card shows it; then all of it: done, a toast
+  const T = await page.evaluate(() => AFK.dailyView(__afk.state).tasks[0]);
+  const bump = (n) => page.evaluate(([n]) => {
+    const S = __afk.state, T = S.realm.daily.tasks[0];
+    const k = { elite: 'elites', gather: 'gathered', craft: 'crafted', order: 'ordersFilled', market: 'marketSold', coins: 'coins', war: 'warTurnIns' }[T.id];
+    if (T.id === 'slay') { S.stats.zoneKills = S.stats.zoneKills || {}; S.stats.zoneKills[T.zones[0]] = (S.stats.zoneKills[T.zones[0]] || 0) + n; } else S.stats[k] = (S.stats[k] || 0) + n;
+  }, [n]);
+  const half = Math.max(1, Math.floor(T.need / 2));
+  if (half < T.need) {
+    await bump(half); await page.evaluate(() => __afk.ui.refresh());
+    await waitFn(page, (h) => document.querySelector('#page .dailies .daily').textContent.indexOf(h) >= 0, half + ' / ');
+  }
+  await bump(T.need);
+  await page.evaluate(() => __afk.advance(61));
+  await waitFn(page, () => AFK.dailyView(__afk.state).tasks[0].done && document.querySelectorAll('#page .dailies .daily.done').length >= 1);
+  await toastHas(page, 'Daily task');
+  await shot(page, '37-daily');
+});
+
+test('realm-achievements', async () => {
+  await ensure();
+  await realmHero(page);
+  await page.click('#nav [data-page="achievements"]'); await onPage(page, 'achievements');
+  const p0 = await page.evaluate(() => AFK.achPoints(__afk.state));
+  await page.evaluate(() => { __afk.state.stats.kills += 1000; __afk.game.act(() => null); });
+  await waitFn(page, (p0) => AFK.achPoints(__afk.state) > p0, p0);
+  await toastHas(page, 'chievement');
+  await page.click('#page [data-act="achcat"][data-c="combat"]');
+  await waitFn(page, () => { const on = document.querySelector('#page .achtab.on'); return on && on.getAttribute('data-c') === 'combat' && document.querySelectorAll('#page .achs .ach.done').length >= 2; });
+  await sleep(300);
+  await shot(page, '38-achievements');
+});
+
+test('realm-records', async () => {
+  await ensure();
+  await realmHero(page);
+  await page.click('#nav [data-page="records"]'); await onPage(page, 'records');
+  check(await page.evaluate(() => { const t = document.querySelector('#page').textContent; return /Foes slain/.test(t) && /Time played/.test(t) && document.querySelectorAll('#page .recs .rec').length >= 6 && document.querySelectorAll('#page .tline .tl').length >= 1; }), 'record book parts');
+  await shot(page, '39-records');
+});
+
+test('realm-guide', async () => {
+  await ensure();
+  await realmHero(page);
+  await page.evaluate(() => __afk.ui.invTab('bag'));
+  await page.click('#invBody [data-mat="ore3"]');
+  await waitFn(page, () => !document.querySelector('#pop').classList.contains('hidden') && !!document.querySelector('#pop [data-act="guideof"]'));
+  await page.click('#pop [data-act="guideof"]');
+  await waitFn(page, () => __afk.ui.st.page === 'guide' && /Blacksteel Ore/.test((document.querySelector('#page .gdet') || {}).textContent || ''));
+  await shot(page, '40-guide');
+  const go = await page.evaluate(() => { const a = document.querySelector('#page .gdet [data-act="gzone"], #page .gdet [data-act="gtrade"]'); return a ? [a.getAttribute('data-act'), a.getAttribute('data-z') || a.getAttribute('data-t')] : null; });
+  check(go, 'no source link in the guide');
+  await page.click('#page .gdet [data-act="' + go[0] + '"]');
+  await waitFn(page, (go) => __afk.ui.st.page === (go[0] === 'gzone' ? 'combat' : go[1]), go);
+  // and the search
+  await page.click('#nav [data-page="guide"]'); await onPage(page, 'guide');
+  await page.fill('#page [data-in="gq"]', 'elixir');
+  await waitFn(page, () => { const r = [...document.querySelectorAll('#page .mkrows .mkr .nm')]; return r.length > 0 && r.every(n => /elixir/i.test(n.textContent)); });
+});
+
+test('realm-log', async () => {
+  await ensure();
+  await realmHero(page, 'Talker');
+  await page.evaluate(() => __afk.ui.page('realm'));
+  for (const ch of ['general', 'trade']) {
+    await page.click('#logTabs [data-log="' + ch + '"]');
+    await waitFn(page, () => document.querySelectorAll('#logList .ln.feed').length >= 3 && document.querySelectorAll('#logList .ln.feed .rname').length >= 1);
+    await shot(page, '41-log-' + ch);
+  }
+  await page.fill('#sayIn', 'Well met, all.');
+  await page.press('#sayIn', 'Enter');
+  await waitFn(page, () => __afk.ui.st.log === 'general' && /Talker/.test(document.querySelector('#logList .ln').textContent) && /Well met/.test(document.querySelector('#logList').textContent) && document.querySelector('#sayIn').value === '');
+  check(await page.evaluate(() => /\d+ heroes active/.test(document.querySelector('#actPill').textContent)), 'heroes active pill');
+  await page.click('#actPill');
+  await waitFn(page, () => !document.querySelector('#whoPop').classList.contains('hidden') && document.querySelectorAll('#whoPop .wpr').length >= 1);
+  await shot(page, '42-log-online');
+  await page.click('#actPill');
+  await page.click('#logTabs [data-log="all"]');
+});
+
+test('realm-offline', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Away', people: 'human', cls: 'warden' }); __afk.setLevel(12); __afk.grantGear(); __afk.state.bag.bar3 = 40; });
+  // goods listed at the market before the time away
+  await page.evaluate(() => { const S = __afk.state; AFK.marketList(S, 'bar3', 40, AFK.marketView(S, 'bar3').price); AFK.setTask(S, { type: 'fight', zone: 'bramblewood' }); __afk.save(); });
+  await page.evaluate(() => __afk.awayFor(2 * 86400));
+  await waitFn(page, () => !!(window.__afk && __afk.lastOffline) && !document.querySelector('#modal').classList.contains('hidden'), null, 60000);
+  const s = await page.evaluate(() => ({ r: __afk.lastOffline.summary.realm, txt: document.querySelector('#modal').textContent }));
+  check(s.r && s.r.seconds > 86400 * 1.9, 'realm summary: ' + JSON.stringify(s.r && s.r.seconds));
+  check(/The realm/.test(s.txt) && /moved on for/.test(s.txt), 'no realm block in the summary');
+  await page.evaluate(() => { const r = document.querySelector('#modal .realmsum'); if (r) r.scrollIntoView({ block: 'end' }); });
+  await sleep(400);
+  await shot(page, '43-offline-realm');
+  notes.push('offline 2 days, realm: ' + s.r.feed + ' feed lines, ' + s.r.milestones + ' milestones, wars ' + s.r.war.length + ' ended / ' + s.r.warStarted.length + ' begun, firsts ' + s.r.firsts.length + ', market sold ' + JSON.stringify(s.r.marketSold));
+  await page.click('#modal [data-m="close"]');
+});
+
+test('realm-phone', async () => {
+  await ensure();
+  await realmHero(page);
+  const save = await page.evaluate(() => { __afk.save(); return localStorage.getItem('depthcrawl-afk'); });
+  const { c, p } = await pageWithSave(save, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await p.evaluate(() => { __afk.timeScale = 0; if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); });
+  for (const pg of ['market', 'achievements', 'war', 'exchange', 'orders', 'guide']) {
+    await p.evaluate((pg) => __afk.ui.page(pg), pg);
+    await onPage(p, pg);
+    await sleep(400);
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone ' + pg + ' wider than the screen');
+    check(await p.evaluate(() => { const e = document.querySelector('#page'); return e.scrollWidth <= e.clientWidth + 1; }), 'phone ' + pg + ' scrolls sideways');
+    await p.evaluate(() => document.querySelector('#page h2').scrollIntoView());
+    await sleep(200);
+    await p.screenshot({ path: path.join(SHOTS, '44-phone-' + pg + '.png') });
+  }
+  await p.tap('#mTabs [data-m="log"]');
+  await waitFn(p, () => document.querySelector('#logDock').offsetHeight > 200 && getComputedStyle(document.querySelector('.logsel')).display !== 'none');
+  await p.selectOption('.logsel', 'general');
+  await waitFn(p, () => __afk.ui.st.log === 'general' && document.querySelectorAll('#logList .ln.feed').length > 0);
+  await sleep(300);
+  await p.screenshot({ path: path.join(SHOTS, '44-phone-log.png') });
+  await c.close();
 });
 
 test('fps', async () => {

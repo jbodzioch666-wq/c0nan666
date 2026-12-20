@@ -20,7 +20,7 @@ The full game (rules and data, v2, 2026-12-20): 8 classes, 8 peoples in 2 factio
 100, 12 material tiers, 10 gear slots, drop tables, rare beasts, collectibles, potions and elixirs, enchants, offline
 for all of it, save v2 with a v1 migration; the page shows all of it (2026-12-20). v3 (2026-12-20, rules and
 page): zone questlines, talents, tempering (slot ranks), the house, loadouts; save v3 with a v2 migration. v4 (2026-12-20,
-rules, data and tests only; the page comes later, see "UI follow-up"): a simulated realm (rivals, feed, market, guild
+rules and page): a simulated realm (rivals, feed, market, guild
 orders, token exchange, war effort, leaderboards, realm-first titles), daily tasks, achievements, the record book, the
 item guide; save v4 with a v3 migration.
 
@@ -337,12 +337,33 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   disabled with the reason ("Gnomes are never Vowblades"); picking a class the people can't be moves the people
   to the first of the same faction who can.
 - **Top bar**: title, hero name and "Level N People Class · Faction", Health (and the Aegis ward) / Mana (casters;
-  Kindling) / XP bars with the text inside, coins, the offline cap badge, Save (save text, copy, download) and Menu.
+  Kindling) / XP bars with the text inside, coins, guild tokens (click: Exchange) and warbonds, the offline cap badge,
+  Save (save text, copy, download) and Menu.
 - **Left nav** in groups: Gathering (Mining, Woodcutting, Herbalism, Fishing, Skinning), Crafting (Smithing,
   Woodworking, Leatherworking, Tailoring, Alchemy, Cooking, Enchanting, Jewelcrafting), Adventure (Combat, Quests,
-  Talents, Hero, Collection), Town (House, Merchant, Records): 21 pages; icon, name, level (red when at the trade
-  cap; Quests done/72, Talents "N free", House levels/56 or "lvl 10"), a thin XP line, "!" when a level opened
-  something, a band's zone opened, a first collectible came, a quest opened or finished, or talent points are free.
+  Talents, Hero), Realm (Realm, Market, Guild Orders, Exchange, War Effort, Daily Tasks, Achievements, Collection,
+  Titles, Record Book, Item Guide, Leaderboards), Town (House, Merchant): 31 pages. The group headers fold (click;
+  a folded group keeps the open page's row and shows how many rows have a "!"). Each row: icon, name, level (red
+  when at the trade cap; Quests done/72, Talents "N free", House levels/56 or "lvl 10"; realm rows: heroes active,
+  market orders open, orders ready or on the board, tokens, war time left, daily done/3, achievement points, titles
+  owned, your hero-level rank), a thin XP line, "!" when a level opened something, a band's zone opened, a first
+  collectible came, a quest opened or finished, talent points are free, an order can be filled, a war effort is on
+  and you sent nothing yet, or daily tasks are open.
+- **Realm pages** (`realmui.js`): **Realm** (stat strip, the war banner, rivals online as chips, the 40 rivals in a
+  table sortable by level / online / name). **Market** (fee, open orders; a searchable list by group with have, sell,
+  buy and 24 h change; the chosen item: price, a 24 h line, the order book from `marketDepth`, recent trades with
+  yours marked, Sell N / Buy N / Sell all with a live quote and fee, list for sale and a buy order with hints on where
+  they fill; your orders with fill bars and Cancel; gear offers and listing gear from the bag (popover "Market")).
+  **Guild Orders** (standing card with the next perk, order cards with have/need, part deliveries, ends in, "Where
+  from?" to the guide; the standing table). **Exchange** (both currencies, cards with stock left and why-not, crates
+  open in a modal). **War Effort** (both factions' bars, yours ringed, the 4 categories with both bars and what you
+  sent, turn-in rows (Send 10 / Send all), your 8-tier track, the faction mount, past campaigns; between campaigns a
+  countdown). **Daily Tasks** (3 cards with progress and rewards, streak, reset). **Achievements** (points, recently
+  earned, 11 category tabs, rows with progress, points, title rewards, done date). **Titles** (owned chooser with
+  where each came from; realm-first table with holder or "unclaimed"). **Record Book** (bests, the old Records
+  stats, the timeline with dates). **Item Guide** (searchable list; detail with sources and uses linking to the zone
+  on Combat, the trade page at the tier, quests, the market; "Guide" in every bag popover). **Leaderboards** (17
+  board chips, top 10 and your row).
 - **Top bar** also shows the chosen title under the hero name (hidden on phone); the offline badge reads
   `A.offlineCap` (the Shrine adds hours).
 - **Quest tracker** (`#qTrack`, bottom-left of the scene; top-right and short on phone): the focused quest, else
@@ -404,13 +425,19 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   gone), pieces / missing / talent points / auto use; the last apply's report with missing pieces; three
   auto-switch selects for fighting, gathering, crafting), Abilities (all 8 class kits and 8 peoples: how often each fires,
   live counters in a fight: next special, kindling, hex left, ward, Aegis used, sundered, rage, companion).
+- **Log** (v4): tabs All, General, Trade, Faction (the realm's channels, read from `realmFeed` so they are full after a
+  reload; rival names bold), Combat, Loot, Trades, Your story; on phone a select. A "N heroes active" pill (click:
+  the rivals online) and a say box (`realmSay`, the line shows in General). Market, order, war, daily, achievement
+  and realm-first events have lines (and toasts: achievements batched, realm firsts yours and rivals', war start /
+  tier / end, daily done, standing). The offline summary has a realm block (wars ended and begun, market sales and
+  buys, orders, titles claimed by rivals, your firsts, achievements, daily tasks, rival milestones).
 - **Log**: every v2 event has a line (drinks, elixirs and their end, Mending / Mercy heals, the ward, sunder, hex
   ticks, the companion's strikes, rare beast appears and falls, collectibles, enchants, bonus gathers); combat
   lines to Combat, loot and collectibles to Loot, trade lines to Trades, the saved milestones (rare finds too) to
   Your story. v3: "New quest", "Quest step done" (only when an objective finishes), "Quest done", "Questline
   complete", loadout changes (to Your story too).
-- **Phone** (<= 820 px): compact top bar, the scene on top, a bottom tab bar Tasks (page chips for all 18 pages,
-  scrolling, + page; 21 pages), Bag, Log.
+- **Phone** (<= 820 px): compact top bar, the scene on top, a bottom tab bar Tasks (page chips for all 31 pages,
+  scrolling, + page), Bag, Log.
 - Fights in the scene: hero on the left, the foe walks in from the right, the Stalker's beast or the Hexbinder's
   Bound Spirit (a pale glowing specter) between them a step back; strikes, hits, deaths and loot timed to the
   rules' events; a rare beast comes with a purple ring and banner. On return, an offline summary.
@@ -441,7 +468,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/scene3d.js`, `src/icons.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -487,7 +514,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - `ui.js` (AFKUI): the screen in Design "Screen": top bar, nav, task card, guide, pages, log dock, bag column,
     popover, new-game screen (people and class lists, portrait, perk summary), offline summary, Save and Menu modals.
     Each region redraws only when its signature changes; the bars and the task card update every frame.
-    `ui.page(name)`, `ui.invTab(name)`, `ui.logTab(name)`, `ui.mobile(name)`, `ui.st` (the UI's own choices). `afk.css`.
+    `ui.page(name)`, `ui.invTab(name)`, `ui.logTab(name)`, `ui.mobile(name)`, `ui.say(text)`, `ui.st` (the UI's own
+    choices). `afk.css`.
+  - `realmui.js` (AFKRealmUI): the v4 realm pages, made by ui.js with its helpers (`AFKRealmUI.create(H)`): `pages`
+    {sig, render} per page, `navLevel`, `click` (data-act names mk*, ofill, xbuy, wsend, achcat, lbtab, guideof,
+    g*), `input` (typed values kept in `st8.inp` across re-renders; the search boxes filter as you type), `events`
+    (toasts and nav marks), `crateModal`. Icon keys beyond bag keys: `nav_<page>`, `tab_general|trade|faction|all`,
+    `gtoken`, `warbond`, `crate1..5`, `war_hearth|war_thorn`, `pet_ashwolf|frosthawk`, `x_strap`, `x_hourglass`,
+    `title_realm`, `ach_<category>`, `standing`, `faction_<id>`.
   - `main.js`: the loop and saves (see Page).
 - `afk/test/`: Node tests for the rules and Playwright browser tests. `node afk/test/rules.test.js` (node:test,
   no npm deps); `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
@@ -500,7 +534,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   30 s (a tab back from hidden, or on load from `lastSeen`) runs `AFK.offline` and shows the summary (from 60 s).
   Nothing renders while the tab is hidden.
 - Save: localStorage `depthcrawl-afk` = JSON `{v, lastSeen (ms), save: AFK.serialize(state)}`, every 10 s, on
-  visibilitychange hidden, pagehide and beforeunload. Menu: auto-wear toggle, export/import save text, reset.
+  visibilitychange hidden, pagehide and beforeunload. The realm clock: on load `syncClock(lastSeen)` first, so the
+  offline catch-up runs the realm on from where the save left it (and progress made away counts toward the day it
+  was checked on), then `syncClock(Date.now())` after the catch-up and at every save. `game.act` runs
+  `realmChecks` after each action (achievements and firsts at once). Menu: auto-wear toggle, export/import save text, reset.
 - Debug hook `window.__afk`: `state`, `view()`, `scene` (`info()`: figures, region, station, companion, event
   counts, fps), `ui`, `timeScale` (get/set), `advance(s)`, `save()`, `load()`, `newGame(o)`, `awayFor(s)` (moves
   lastSeen back, reloads), `lastOffline`, `setLevel(n)`, `grantGear(tier, rar)` (every slot in the class's own
@@ -522,7 +559,13 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   (Shieldwarden and Hexbinder: learn, lock reason, Auto, Reset), tempering (a slot twice, the tool from the mining
   page, the shard's popover, shards on a level-60 foe card), the house (Vault twice: bag 56; Shrine: 14 h badge),
   loadouts (save, rename, apply, auto-switch on a gather task, the missing report, delete), the trade XP bars on
-  `tradeXpToNext`, quests in the offline summary, and a hero-look sheet (8 classes at tiers 1, 6, 12); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
+  `tradeXpToNext`, quests in the offline summary, and a hero-look sheet (8 classes at tiers 1, 6, 12). v4 tests
+  (`realm-*`, a level-22 hero 2.2 realm days in with the clock stopped): the realm page and rival sort, market
+  (sell, buy, list, buy order, cancel, search keeps focus), an order delivered, exchange buy and a crate modal, a war
+  turn-in, leaderboard tabs, the title chooser and no "null" on the Hero page, daily progress and done toast, an
+  achievement toast and tabs, the record book, the item guide from the bag popover to a source page and its search,
+  log General / Trade, the say box and the online list, a 2-day offline summary's realm block, phone market /
+  achievements / war / exchange / orders / guide and the log select; screenshots go to `--shots` (default `%TEMP%/afk-shots`).
   A missing `models/parts/*_PARTS.js` is noted, not failed. The Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF, TFX_0-3)
   and Dragonborn (DBN) files were added 2026-12-20 from `build-idle-3d.py depthcrawl.html --parts all --kits none`
   (the Idle branch's tool run on this branch's rs-983 depthcrawl.html; its m3d.js came out byte-identical to ours).
@@ -647,35 +690,13 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
     dailyDone, zoneKills {zone: n}`; bag keys `gtoken` (Guild Token), `warbond` (Warbond), kind goods, value 0.
     `bagSize` adds `realm.bagPlus`, `offlineCap` adds `realm.offlineH` hours. Realm-first, exchange and achievement
     titles are in `D.TITLES` with `zone: null, realm: true, from: first|exchange|achievement` and go into
-    `state.titles` (the Hero page's chooser works; its tooltip shows the zone name, so it needs a fix for these).
+    `state.titles` (the Hero page's chooser shows where each came from).
   - Migration v3 -> v4 (`migrate`): `addV4` starts the realm at realm time = the save's game clock (rivals as old as
     the hero; tick there, no history replayed), fills a board of orders, the day's tasks, gear offers; new stats 0,
     no achievements, records or tokens (achievements already earned unlock at the first realm minute). Nothing old
     changes. `migratedFrom: 3`.
-- **UI follow-up** (v4 rules are done; no page yet). New nav pages (a "Realm" group): **Realm** (heroes active,
-  rivals list with level, favoured trades and online dots, the war banner), **Market** (item list with price, 24 h
-  change, have; an item page with book, recent trades, a 24 h price line, instant sell / buy with the fee shown,
-  list and buy-order forms, my listings / orders with cancel, gear listing from the bag popover, gear offers),
-  **Guild Orders** (board cards with have/need, part fill, deadlines, standing bar and perks, next refresh),
-  **Exchange** (two currencies, items with stock left and week reset, why-not reasons), **War Effort** (campaign name,
-  time left, per category both factions' bars and my share, turn-in from the bag's wanted keys, the track with crates,
-  history, the mount), **Leaderboards** (board picker of `D.BOARDS`, top 10, my rank row), **Titles** (the 9
-  realm-firsts with holder or "unclaimed", plus every title owned; the Hero chooser tooltip must handle `zone: null`),
-  **Daily tasks** (3 cards, streak, reset countdown; maybe a top-bar chip), **Achievements** (11 category tabs, points,
-  progress bars, titles), **Record book** (bests and the timeline with real dates), **Item guide** (search any bag
-  key or gear base; from / uses lists linking to zones, trades, rooms; also from the bag popover). The log dock gets
-  realm channels **General**, **Trade**, **Faction** from `feed` events (or `realmFeed`), next to Your story; a say box
-  that calls `realmSay`. Offline summary: a realm block from `summary.realm`. Toasts: achievement, realm first, order
-  done, war tier / end, daily done. `main.js`: call `AFK.syncClock(S, Date.now(), new Date().getTimezoneOffset())` on
-  load, before `offline` and at each save. Bag: `gtoken` and `warbond` show as goods (maybe currency chips in the top
-  bar). **Icon keys needed**: bag `gtoken`, `warbond`; `nav_realm`, `nav_market`, `nav_orders`, `nav_exchange`, `nav_war`,
-  `nav_leaderboards`, `nav_titles`, `nav_daily`, `nav_achievements`, `nav_records`, `nav_guide`; log tabs `tab_general`,
-  `tab_trade`, `tab_faction`; mounts `war_hearth`, `war_thorn`; looks `pet_ashwolf`, `pet_frosthawk`; crates `crate1`..
-  `crate5`; exchange items `x_strap`, `x_hourglass` (the rest reuse bag keys or title / look icons); titles `title_realm`
-  (one medal for realm-first and achievement titles) and the 9 `title_rf_*` if each should have its own; achievement
-  categories `ach_combat`, `ach_level`, `ach_trades`, `ach_quests`, `ach_collection`, `ach_wealth`, `ach_realm`,
-  `ach_house`, `ach_talents`, `ach_tempering`, `ach_explore`; `standing` (guild crest); `faction_hearth`, `faction_thorn`
-  (banners for war bars) if not drawn in CSS.
+- **UI follow-up** (v4 page done 2026-12-20): the realm pages have no 3D yet (a war camp or market scene could follow);
+  the Exchange's mounts and wolf coats are kept (`realm.owned`) but the scene does not show them yet.
 - **Later**: a 3D house (an art job); the quest tracker could also list a second quest.
 - **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
 
