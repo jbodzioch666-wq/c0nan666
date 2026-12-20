@@ -33,6 +33,8 @@ var args = process.argv.slice(2);
 var QUICK = args.indexOf('--quick') >= 0;
 var JSON_OUT = args.indexOf('--json') >= 0;
 var XPFIT = args.indexOf('--xpfit') >= 0;
+var TRADEFIT = args.indexOf('--tradefit') >= 0;   // fit the trades' own curve (CONST tx*) to TRADE_TARGET
+var TRADES_ONLY = args.indexOf('--trades') >= 0 || TRADEFIT;   // only the trade hours (no fights)
 var BARE = args.indexOf('--bare') >= 0;
 var SYS = { talents: 1, temper: 1, house: 1, quests: 1 };   // --sys talents,temper,house,quests: only these
 for (var si = 0; si < args.length; si++) if (args[si] === '--sys') { SYS = {}; args[si + 1].split(',').forEach(function (k) { SYS[k] = 1; }); }
@@ -137,7 +139,7 @@ var seedN = 1;
 D.CLASS_IDS.forEach(function (cls) { out.classes[cls] = { byLevel: {} }; });
 PEOPLE.forEach(function (p) { out.peoples[p] = { kph: 0, n: 0 }; });
 
-LEVELS.forEach(function (L) {
+(TRADES_ONLY ? [] : LEVELS).forEach(function (L) {
   var row = {};
   D.CLASS_IDS.forEach(function (cls) {
     var agg = { win: 0, time: 0, hpLost: 0, food: 0, kph: 0, xph: 0, hfood: 0, def: 0 }, np = PEOPLE.length;
@@ -154,7 +156,7 @@ LEVELS.forEach(function (L) {
   });
   out.levels[L] = row;
 });
-D.ZONES.forEach(function (Z) {
+(TRADES_ONLY ? [] : D.ZONES).forEach(function (Z) {
   var row = {};
   D.CLASS_IDS.forEach(function (cls) {
     var agg = { win: 0, time: 0, food: 0 }, ps = QUICK ? ['human'] : ['human', 'orc'];
@@ -176,7 +178,7 @@ function xphAt(L) {
   if (lo === hi) return avg(lo);
   return avg(lo) + (avg(hi) - avg(lo)) * (L - lo) / (hi - lo);
 }
-var XPH = []; for (var L1 = 1; L1 < 100; L1++) XPH[L1] = xphAt(L1);
+var XPH = []; if (!TRADES_ONLY) for (var L1 = 1; L1 < 100; L1++) XPH[L1] = xphAt(L1);
 function hoursTo(xpFn) {
   var cum = [0, 0], h = 0, Q = questXpAt(xpFn), carry = 0;
   for (var L = 1; L < 100; L++) {
@@ -186,25 +188,46 @@ function hoursTo(xpFn) {
   }
   return cum;
 }
-var CUM = hoursTo(A.xpToNext);
+var CUM = TRADES_ONLY ? null : hoursTo(A.xpToNext);
 
-// trades (analytic)
-function tradeHours(kind) {
+// trades (analytic) on the trades' own curve (A.tradeXpToNext, or fn). sys: the v3 speed-ups a hero of that level
+// has: tool tempering at the highest rank its level allows, the house rooms (D.ROOM_REQ) and a Shieldwarden's talents
+// (its trades are mining and smithing; talentAuto, plus the delve questlines' points)
+function tradeHours(kind, sys, fn) {
   var cum = [0, 0], h = 0;
+  fn = fn || A.tradeXpToNext;
   for (var T = 1; T < 100; T++) {
     var t = D.tierFor(T), Tl = D.TIERS[t - 1].lvl;
-    var S = { trades: {}, tools: {}, hero: { lvl: T }, people: 'human' };
-    D.TRADE_IDS.forEach(function (k) { S.trades[k] = { lvl: T }; });
+    var S = A.newGame({ cls: 'warden', people: 'human', seed: 1 });
+    S.hero.lvl = T;
+    D.TRADE_IDS.forEach(function (k) { S.trades[k] = { lvl: T, xp: 0 }; });
     D.TOOL_IDS.forEach(function (k) { S.tools[k] = t; });
+    if (sys) {
+      var tr = T < C.temperLvl ? 0 : Math.min(C.temperToolMax, Math.floor((T - C.temperLvl) / C.temperToolStep) + 1);
+      D.TOOL_IDS.forEach(function (k) { S.temperTools[k] = tr; });
+      D.ROOM_IDS.forEach(function (id) { S.house[id] = Math.min(D.ROOMS[id].max, D.ROOM_REQ.filter(function (q) { return q <= T; }).length); });
+      S.talents.bonus = D.ZONES.filter(function (Z) { return Z.kind === 'delve' && Z.max < T; }).length;
+      A.talentAuto(S);
+    }
     var xp, secs;
     if (kind === 'gather') { secs = A.actionTime(S, 'mining', Tl); xp = Math.round(C.gatherXp * A.foeXp(Tl) * 10) / 10; }
     else { var R = D.RECIPES['bar' + t]; secs = A.actionTime(S, 'smithing', R.lvl); xp = A.recipeXp(R); }
-    h += A.xpToNext(T) / (xp * 3600 / secs); cum[T + 1] = h;
+    h += fn(T) / (xp * 3600 / secs); cum[T + 1] = h;
   }
   return cum;
 }
-var TG = tradeHours('gather'), TC = tradeHours('craft');
+var TRADE_TARGET = { gather: 150, craft: 160 };   // hours to 100 with all the systems (the v2 pace)
+var TG = tradeHours('gather', true), TC = tradeHours('craft', true), TG0 = tradeHours('gather', false), TC0 = tradeHours('craft', false);
 
+function f1t(x) { return x.toFixed(1); }
+function padt(s, n) { s = String(s); while (s.length < n) s = ' ' + s; return s; }
+function tradeReport() {
+  console.log('\nTrade hours to level on the trades\' own curve (gathering: mining at the best vein; crafting: smelting at the best bar;\nbest tools; all systems: tool tempering, house rooms, a Shieldwarden\'s talents | none)');
+  console.log(padt('', 5) + padt('gather', 10) + padt('craft', 10) + '   ' + padt('gather', 10) + padt('craft', 10));
+  [10, 20, 35, 50, 60, 100].forEach(function (L) { console.log(padt('L' + L, 5) + padt(f1t(TG[L]) + ' h', 10) + padt(f1t(TC[L]) + ' h', 10) + '   ' + padt(f1t(TG0[L]) + ' h', 10) + padt(f1t(TC0[L]) + ' h', 10)); });
+  console.log('target to 100 (all systems): gathering ' + TRADE_TARGET.gather + ' h, crafting ' + TRADE_TARGET.craft + ' h');
+}
+if (TRADES_ONLY) { tradeReport(); if (TRADEFIT) tradeFit(); process.exit(0); }
 if (JSON_OUT) { console.log(JSON.stringify({ out: out, cum: CUM, xph: XPH })); process.exit(0); }
 
 function f1(x) { return isFinite(x) ? x.toFixed(1) : '-'; }
@@ -246,8 +269,19 @@ console.log('\nHours online to reach a level (class average, combat only) vs tar
   console.log(pad('L' + L, 5) + pad(CUM[L].toFixed(1) + ' h', 10) + (TARGET_H[L] ? '   target ' + TARGET_H[L] + ' h' : '') +
     '   (minutes for level ' + (L - 1) + ': ' + (A.xpToNext(L - 1) / XPH[L - 1] * 60).toFixed(0) + ')');
 });
-console.log('\nTrade hours to level (gathering: mining at the best vein; crafting: smelting at the best bar; best tools)');
-[10, 20, 35, 50, 60, 100].forEach(function (L) { console.log(pad('L' + L, 5) + pad(TG[L].toFixed(1) + ' h', 10) + pad(TC[L].toFixed(1) + ' h', 10)); });
+tradeReport();
+
+function tradeFit() {
+  // the trades' curve: v2's shape (txP, txL, txQ kept), txA and txC scaled to meet the hours to 100 with all systems
+  var tbest = null;
+  for (var ta = 16; ta <= 40; ta += 0.5) for (var tc = 0.2; tc <= 1.6; tc += 0.05) {
+    var tfn = function (L) { return L >= C.maxLevel ? Infinity : Math.round(ta * Math.pow(L, C.txP) + C.txB + tc * Math.pow(Math.max(0, L - C.txL), C.txQ)); };
+    var g = tradeHours('gather', true, tfn)[100], cr = tradeHours('craft', true, tfn)[100];
+    var terr = Math.pow(Math.log(g / TRADE_TARGET.gather), 2) + Math.pow(Math.log(cr / TRADE_TARGET.craft), 2);
+    if (!tbest || terr < tbest.err) tbest = { err: terr, a: ta, c: Math.round(tc * 100) / 100, g: g, cr: cr };
+  }
+  console.log('\ntrade fit: txA=' + tbest.a + ' txC=' + tbest.c + '  gathering ' + tbest.g.toFixed(1) + ' h, crafting ' + tbest.cr.toFixed(1) + ' h to 100');
+}
 
 if (XPFIT) {
   // grid search the endgame term (xpC, xpQ, xpL) and the base scale for the targets, log error

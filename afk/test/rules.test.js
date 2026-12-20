@@ -831,9 +831,28 @@ test('trade caps: a trade stops at hero level + 15 (below hero level 10), then +
   A.setTask(S, { type: 'gather', node: 'ore4' });
   run(S, 3600);
   assert.strictEqual(S.trades.mining.lvl, 16);
-  assert.strictEqual(S.trades.mining.xp, A.xpToNext(16));
+  assert.strictEqual(S.trades.mining.xp, A.tradeXpToNext(16));
   S.hero.lvl = 2; run(S, 3);
   assert.strictEqual(S.trades.mining.lvl, 17);
+});
+
+test('trades level on their own curve (tradeXpToNext), gentler than the hero\'s; a save keeps its trade levels and clamps the XP', function () {
+  assert.strictEqual(A.tradeXpToNext(1), Math.round(C.txA) + C.txB);
+  assert.strictEqual(A.tradeXpToNext(C.maxLevel), Infinity);
+  for (var L = 1; L < 99; L++) assert.ok(A.tradeXpToNext(L + 1) > A.tradeXpToNext(L));
+  for (var L2 = 21; L2 < 100; L2++) assert.ok(A.tradeXpToNext(L2) < A.xpToNext(L2), 'trade curve below the hero curve at ' + L2);
+  // a trade levels by the trade curve, not the hero's
+  var S = A.newGame({ cls: 'warden', seed: 12 });
+  S.hero.lvl = 60; S.trades.mining.lvl = 40; S.trades.mining.xp = A.tradeXpToNext(40) - 1;
+  A.setTask(S, { type: 'gather', node: 'ore1' });
+  run(S, 10);
+  assert.strictEqual(S.trades.mining.lvl, 41);
+  // an old save with XP past the new need: level kept, XP clamped below it (at the cap: full)
+  S.trades.smithing.lvl = 50; S.trades.smithing.xp = A.xpToNext(50) - 5;
+  S.trades.cooking.lvl = 90; S.trades.cooking.xp = A.xpToNext(90) - 5;
+  var T = A.deserialize(A.serialize(S));
+  assert.strictEqual(T.trades.smithing.lvl, 50); assert.strictEqual(T.trades.smithing.xp, A.tradeXpToNext(50) - 1);
+  assert.strictEqual(T.trades.cooking.lvl, 90); assert.strictEqual(T.trades.cooking.xp, A.tradeXpToNext(90));
 });
 
 test('hero and trades help each other: +0.05% hero XP per trade level, +0.5% trade speed per hero level past 20', function () {

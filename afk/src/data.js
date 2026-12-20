@@ -23,6 +23,10 @@
     // (v3: xpA 24 -> 28, xpC 0.5 -> 4, refitted with balance.js --xpfit for a hero using talents, tempering, the house
     // and questlines)
     xpA: 28, xpP: 2.33, xpB: 100, xpC: 4, xpL: 20, xpQ: 3.0,
+    // trades' own XP to the next level: round(txA * L^txP + txB + txC * max(0, L - txL)^txQ) (v3.1: trades had shared
+    // the steeper v3 hero curve, 277 h gathering / 304 h crafting to 100; their own curve brings back the v2 pace with
+    // all the systems: balance.js --tradefit, v2's shape with txA and txC refitted)
+    txA: 24.5, txP: 2.33, txB: 100, txC: 1.25, txL: 20, txQ: 3.0,
     // XP from a foe of level F: foeXpBase + foeXpPerLvl * F, x eliteXp for an elite, x rareXp for a rare beast
     foeXpBase: 8, foeXpPerLvl: 5, eliteXp: 3, rareXp: 6,
     // level-gap scale when L > F + gapFree: clamp(1 - gapStep*(L - F - gapFree), gapMin, gapMax)

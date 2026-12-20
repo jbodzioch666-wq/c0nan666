@@ -31,7 +31,7 @@
   var SLOT_NAME = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Head', chest: 'Chest', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring1: 'Ring', ring2: 'Ring', neck: 'Neck', ring: 'Ring' };
   var SLOT_LONG = { ring1: 'Ring (left)', ring2: 'Ring (right)' };
   var REASON = { done: 'finished', materials: 'out of materials', level: 'level too low', food: 'out of food', defeats: 'too strong' };
-  var EXTRA_PAGES = { combat: 'Combat', hero: 'Hero', collection: 'Collection', merchant: 'Merchant', records: 'Records' };
+  var EXTRA_PAGES = { combat: 'Combat', quests: 'Quests', talents: 'Talents', hero: 'Hero', collection: 'Collection', house: 'House', merchant: 'Merchant', records: 'Records' };
   var PAGE_NAME = {};
   D.TRADE_IDS.forEach(function (t) { PAGE_NAME[t] = D.TRADES[t].name; });
   for (var ep in EXTRA_PAGES) PAGE_NAME[ep] = EXTRA_PAGES[ep];
@@ -39,12 +39,15 @@
   var NAV = [
     ['Gathering', tradesOf('gathering')],
     ['Crafting', tradesOf('crafting')],
-    ['Adventure', ['combat', 'hero', 'collection']],
-    ['Town', ['merchant', 'records']]
+    ['Adventure', ['combat', 'quests', 'talents', 'hero', 'collection']],
+    ['Town', ['house', 'merchant', 'records']]
   ];
   var PAGE_DESC = {
     combat: 'Pick a foe and your hero fights it again and again, eating and drinking between blows. A defeat costs only time.',
-    hero: 'Your hero\'s numbers, faction, kit and companions.',
+    hero: 'Your hero\'s numbers, faction, kit, titles and companions.',
+    quests: 'Every zone has a questline of four quests, told in order. Open quests count on their own while you fight, gather and craft; a finished line gives a title, Mason\'s Marks and, in the delves, a talent point.',
+    talents: 'Points come with your levels and from the delve questlines. Spend them in three branches; deeper talents need points in their branch first. A reset gives every point back for coins.',
+    house: 'Your own house in town. Each room you build or raise gives a lasting bonus; the higher levels need Mason\'s Marks from quests.',
     collection: 'Trophies of the elites and rare beasts you have slain, and the rare mounts that sometimes come with them.',
     merchant: 'The merchant buys whatever you carry: materials and goods by the stack, gear one piece at a time.',
     records: 'Everything your hero has done, since the first day.'
@@ -173,6 +176,26 @@
   function xpLabel(xp, nxt) { return nxt === Infinity ? 'Max level' : fmt(xp) + ' / ' + fmt(nxt) + ' XP'; }
   function buffText(b) { var X = D.ELIXIR_KINDS[b.kind]; return '+' + pct(b.v, 1) + ' ' + (X ? X.text : b.stat); }
   function bandOf(Z) { return Z.band; }
+  // v3 effect texts: a talent or house effect key and a value -> '+3% damage' (the words from D.TALENT_FX; the house's own
+  // few keys phrased here)
+  var HOUSE_FX = { food: 'food heals % more', herbYield: '+% chance of a second herb or fibre', alone: '+% damage when you fight alone',
+    bag: '+# bag slots', trophy: '+% damage and health for each collectible found', offlineH: '+# hours of time away counted' };
+  function pctv(v) { return (Math.round(v * 1000) / 10) + '%'; }
+  function fxText(key, v) {
+    var F = HOUSE_FX[key] ? { text: HOUSE_FX[key], pct: /%/.test(HOUSE_FX[key]) } : D.TALENT_FX[key];
+    if (!F) return key + ' ' + v;
+    return F.text.replace('%', F.pct ? pctv(v) : '').replace('#', Math.round(v * 100) / 100).replace(/^\+\s*/, '+');
+  }
+  function fxList(fx) { var out = []; for (var k in fx) if (fx[k]) out.push(fxText(k, fx[k])); return out; }
+  // a cost {ins, coins} as inline chips with have-counts
+  function costHtml(S, cost) {
+    if (!cost) return '';
+    var out = [];
+    for (var k in cost.ins) { var have = S.bag[k] || 0, n = cost.ins[k]; out.push('<span class="inl cst ' + (have >= n ? 'ok' : 'no') + '">' + n + ' ' + matIcon(k, 'xs') + esc(matName(k)) + ' <small>(' + fmt(have) + ')</small></span>'); }
+    out.push('<span class="inl cst ' + (S.coins >= cost.coins ? 'ok' : 'no') + '">' + coinIcon() + fmt(cost.coins) + '</span>');
+    return out.join(' ');
+  }
+  function pips(n, max, cls) { var h = '<span class="pips ' + (cls || '') + '">'; for (var i = 0; i < max; i++) h += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return h + '</span>'; }
 
   // ---- icons (AFK_ICONS when there, else a tinted tile with initials) --------------------
   var asked = {};
@@ -220,17 +243,23 @@
 
   function create(game) {
     var ui = {}, feed = [], marks = {}, portraits = {}, popAt = null;
-    var st8 = { page: 'combat', inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon' };
-    var sig = { nav: '', card: '', guide: '', page: '', inv: '', log: '' };
+    var st8 = { page: 'combat', inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon',
+      qband: null, qshow: {}, temper: 'weapon', trackHide: null, loMsg: null, rename: null };
+    var sig = { nav: '', card: '', guide: '', page: '', inv: '', log: '', track: '' };
     var el = {
       coins: $('#tCoins'), coinIco: $('#tCoinIco'), away: $('#tAway'),
-      heroName: $('#hName'), heroSub: $('#hSub'), hp: $('#hHp'), mana: $('#hMana'), xp: $('#hXp'),
+      heroName: $('#hName'), heroSub: $('#hSub'), heroTitle: $('#hTitle'), track: $('#qTrack'), hp: $('#hHp'), mana: $('#hMana'), xp: $('#hXp'),
       nav: $('#nav'), card: $('#taskCard'), guide: $('#guide'), page: $('#page'), logTabs: $('#logTabs'), logList: $('#logList'),
       invTabs: $('#invTabs'), invBody: $('#invBody'), pop: $('#pop'), modal: $('#modal'), ng: $('#newgame'), mTabs: $('#mTabs')
     };
     el.coinIco.innerHTML = coinIcon('sm');
-    el.away.innerHTML = '&#9790; ' + Math.round(C.offlineCap / 3600) + 'h';
-    el.away.title = 'Time away that still counts: up to ' + Math.round(C.offlineCap / 3600) + ' hours';
+    // the offline cap badge: the rules' cap (12 h + the Shrine's)
+    var awayH = -1;
+    function awayBadge(S) {
+      var h = Math.round(A.offlineCap(S) / 3600); if (h === awayH) return; awayH = h;
+      el.away.innerHTML = '&#9790; ' + h + 'h';
+      el.away.title = 'Time away that still counts: up to ' + h + ' hours' + (h > C.offlineCap / 3600 ? ' (the Shrine adds ' + (h - C.offlineCap / 3600) + ')' : '');
+    }
 
     // ---- top bar ------------------------------------------------------------------------
     function setBar(node, v, max, label) {
@@ -247,34 +276,45 @@
       if (H.maxMana) setBar(el.mana, H.mana, H.maxMana, 'Mana ' + fmt(H.mana) + ' / ' + fmt(H.maxMana) + (v.kindle ? '  \u00b7  Kindling ' + v.kindle : ''));
       setBar(el.xp, H.xpNext === Infinity ? 1 : H.xp, H.xpNext === Infinity ? 1 : H.xpNext, H.xpNext === Infinity ? 'Max level' : 'XP ' + fmt(H.xp) + ' / ' + fmt(H.xpNext));
       setText(el.coins, fmt(S.coins));
+      var T = S.title && D.TITLES[S.title];
+      if (el.heroTitle) { setText(el.heroTitle, T ? T.name : ''); el.heroTitle.style.display = T ? '' : 'none'; }
+      awayBadge(S);
     }
 
     // ---- per frame --------------------------------------------------------------------------
     ui.frame = function (v) {
       var S = game.state; if (!S) return;
+      if (!qSeeded) seedProg(S);
       topBar(v, S);
       var s;
       s = navSig(S); if (s !== sig.nav) { sig.nav = s; renderNav(S); }
       taskCard(v, S);
       s = guideSig(S); if (s !== sig.guide) { sig.guide = s; renderGuide(S); }
+      s = trackSig(S); if (s !== sig.track) { sig.track = s; renderTrack(S); }
       s = pageSig(S, v); if (s !== sig.page) { sig.page = s; renderPage(S); }
       s = invSig(S, v); if (s !== sig.inv) { sig.inv = s; renderInv(S, v); }
       if (sig.log === '') { sig.log = 'x'; renderLog(); }
     };
-    ui.refresh = function () { for (var k in sig) sig[k] = ''; };
+    ui.refresh = function () { for (var k in sig) sig[k] = ''; qSeeded = false; };
+    // the quests' progress as last seen (a log line when an objective finishes)
+    var qSeeded = false;
+    function seedProg(S) { qSeeded = true; for (var id in S.quests.active) qProg[id] = S.quests.active[id].slice(); }
     // a new hero: the last one's log lines and marks go
-    ui.newHero = function () { feed.length = 0; foeNm0 = null; for (var k in marks) delete marks[k]; st8.band = null; st8.zone = null; st8.tier = {}; ui.refresh(); renderLog(); };
+    ui.newHero = function () { feed.length = 0; foeNm0 = null; for (var k in marks) delete marks[k]; for (var q in qProg) delete qProg[q]; st8.band = null; st8.zone = null; st8.tier = {}; st8.qband = null; st8.trackHide = null; st8.loMsg = null; ui.refresh(); renderLog(); };
     ui.iconKeys = function () { return Object.keys(asked).sort(); };
 
     // ---- nav -------------------------------------------------------------------------------
     function navLevel(S, id) {
-      if (S.trades[id]) { var T = S.trades[id], cp = A.tradeCap(S); return { lvl: T.lvl, xp: T.xp, nxt: A.xpToNext(T.lvl), capped: T.lvl >= cp && T.lvl < C.maxLevel }; }
+      if (S.trades[id]) { var T = S.trades[id], cp = A.tradeCap(S); return { lvl: T.lvl, xp: T.xp, nxt: A.tradeXpToNext(T.lvl), capped: T.lvl >= cp && T.lvl < C.maxLevel }; }
+      if (id === 'quests') return { lvl: Object.keys(S.quests.done).length + '/' + Object.keys(D.QUESTS).length, small: true };
+      if (id === 'talents') { var tv = A.talentPoints(S), sp = 0; for (var r in S.talents.ranks) sp += S.talents.ranks[r]; return { lvl: tv - sp > 0 ? (tv - sp) + ' free' : sp ? sp + '' : '', small: tv - sp > 0, free: tv - sp > 0 }; }
+      if (id === 'house') { var hl = 0, hm = 0; D.ROOM_IDS.forEach(function (k) { hl += S.house[k] || 0; hm += D.ROOMS[k].max; }); return S.hero.lvl < C.houseLvl ? { lvl: 'lvl ' + C.houseLvl, small: true } : { lvl: hl + '/' + hm, small: true }; }
       if (id === 'combat') return { lvl: S.hero.lvl, xp: S.hero.xp, nxt: A.xpToNext(S.hero.lvl) };
       if (id === 'hero') return { lvl: S.hero.lvl };
       if (id === 'collection') return { lvl: Object.keys(S.collection || {}).length + '/' + Object.keys(D.COLLECTIBLES).length, small: true };
       return null;
     }
-    function navSig(S) { return st8.page + JSON.stringify(S.trades) + S.hero.lvl + '|' + Math.floor(S.hero.xp) + JSON.stringify(marks) + Object.keys(S.collection || {}).length; }
+    function navSig(S) { return st8.page + JSON.stringify(S.trades) + S.hero.lvl + '|' + Math.floor(S.hero.xp) + JSON.stringify(marks) + Object.keys(S.collection || {}).length + '|' + Object.keys(S.quests.done).length + JSON.stringify(S.talents) + JSON.stringify(S.house); }
     function renderNav(S) {
       var h = '';
       NAV.forEach(function (g) {
@@ -285,7 +325,7 @@
           h += '<button class="nv' + (st8.page === p ? ' on' : '') + '" data-page="' + p + '">' + navIcon(p) +
             '<span class="nm">' + PAGE_NAME[p] + '</span><span class="lv' + (L && L.small ? ' sm' : '') + (full ? ' capd' : '') + '"' + (full ? ' title="At the cap for your hero level"' : '') + '>' + (L ? L.lvl : '') + '</span>' +
             (L && L.nxt ? bar('thin ' + (p === 'combat' ? 'xp' : full ? 'capb' : 'gold'), L.nxt === Infinity || full ? 1 : L.xp, L.nxt === Infinity || full ? 1 : L.nxt) : '') +
-            (marks[p] ? '<span class="new" title="Something new">!</span>' : '') + '</button>';
+            (marks[p] || (L && L.free) ? '<span class="new" title="' + (L && L.free ? 'Talent points to spend' : 'Something new') + '">!</span>' : '') + '</button>';
         });
       });
       el.nav.innerHTML = h;
@@ -369,9 +409,12 @@
     // ---- pages ---------------------------------------------------------------------------------
     function pageSig(S, v) {
       var p = st8.page, b = p + '|' + JSON.stringify(S.tasks) + '|' + S.hero.lvl + '|' + st8.count;
-      if (D.TRADES[p]) return b + JSON.stringify(S.trades) + JSON.stringify(S.bag) + JSON.stringify(S.tools) + JSON.stringify(S.ench) + st8.tier[p] + st8.enchSlot + S.people;
+      if (D.TRADES[p]) return b + JSON.stringify(S.trades) + JSON.stringify(S.bag) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.coins + JSON.stringify(S.ench) + st8.tier[p] + st8.enchSlot + S.people + JSON.stringify(S.house) + JSON.stringify(S.talents.ranks);
+      if (p === 'quests') return b + JSON.stringify(S.quests) + JSON.stringify(S.bag) + st8.qband + JSON.stringify(st8.qshow) + S.title + JSON.stringify(S.trades);
+      if (p === 'talents') return b + JSON.stringify(S.talents) + S.coins;
+      if (p === 'house') return b + JSON.stringify(S.house) + JSON.stringify(S.bag) + S.coins + Object.keys(S.collection || {}).length;
       if (p === 'combat') return b + st8.band + st8.zone + st8.roam + gearSig(S) + JSON.stringify(S.bag) + Math.floor(S.clock / 20) + JSON.stringify(S.hero.buffs) + ':' + Object.keys(portraits).length;
-      if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length;
+      if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.title + S.titles.join() + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length;
       if (p === 'collection') return b + JSON.stringify(S.collection) + JSON.stringify(S.stats.rareKills) + ':' + Object.keys(portraits).length;
       if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(function (i) { return i.id; }).join(',') + gearSig(S) + S.coins;
       if (p === 'records') return b + JSON.stringify(S.stats) + Math.floor(S.clock / 10);
@@ -383,6 +426,9 @@
       if (p === 'enchanting') h += enchantPage(S);
       else if (D.TRADES[p]) h += tradePage(S, p);
       else if (p === 'combat') h += combatPage(S);
+      else if (p === 'quests') h += questsPage(S);
+      else if (p === 'talents') h += talentsPage(S);
+      else if (p === 'house') h += housePage(S);
       else if (p === 'hero') h += heroPage(S);
       else if (p === 'collection') h += collectionPage(S);
       else if (p === 'merchant') h += merchantPage(S);
@@ -412,20 +458,24 @@
       return '<p class="notice' + (at ? ' capn' : '') + '">' + (at ? '<b>Capped.</b> ' : '') + esc(nm) + ' can reach level <b>' + cp + '</b> at your hero level; reach hero level <b>' + nextL + '</b> to raise it to <b>' + nextCap + '</b>.</p>';
     }
     function tradeHead(S, tid) {
-      var st = S.trades[tid], nxt = A.xpToNext(st.lvl), Tr = D.TRADES[tid], cp = A.tradeCap(S), capped = st.lvl >= cp && st.lvl < C.maxLevel;
+      var st = S.trades[tid], nxt = A.tradeXpToNext(st.lvl), Tr = D.TRADES[tid], cp = A.tradeCap(S), capped = st.lvl >= cp && st.lvl < C.maxLevel;
       var h = pageHead(PAGE_NAME[tid], st.lvl, Tr.text);
       h += capNotice(S, tid);
       h += '<div class="xprow">' + bar('xpb' + (capped ? ' capb' : ''), nxt === Infinity || capped ? 1 : st.xp, nxt === Infinity || capped ? 1 : nxt, capped ? 'Capped at level ' + st.lvl + ' (full)' : xpLabel(st.xp, nxt));
       var spd = [];
       if (Tr.tool) {
-        var tt = S.tools[Tr.tool] || 1, To = D.TOOLS[Tr.tool];
-        h += '<span class="toolline">' + toolIcon(Tr.tool, tt, 'xs') + ' Tool: <b>' + esc(D.TIERS[tt - 1].ore + ' ' + To.name) + '</b> (' + Math.round((1 / Math.pow(C.toolMult, tt - 1) - 1) * 100) + '% faster; ' + esc(D.TRADES[To.maker].name) + ' makes better)</span>';
+        var tt = S.tools[Tr.tool] || 1, To = D.TOOLS[Tr.tool], tr = (S.temperTools || {})[Tr.tool] || 0;
+        h += '<span class="toolline">' + toolIcon(Tr.tool, tt, 'xs') + ' Tool: <b>' + esc(D.TIERS[tt - 1].ore + ' ' + To.name) + '</b>' + (tr ? ' <span class="trank" title="Tempered">+' + tr + '</span>' : '') +
+          ' (' + Math.round((1 / Math.pow(C.toolMult, tt - 1) - 1) * 100) + '% faster' + (tr ? ', tempered +' + pct(C.temperToolPct * tr) : '') + '; ' + esc(D.TRADES[To.maker].name) + ' makes better)</span>';
+        h += toolTemperLine(S, Tr.tool);
       } else {
         spd.push('+' + Math.round(C.tradeSpeedPerLvl * 100) + '% speed a level over a recipe\'s');
         if (S.people === 'gnome') spd.push('Tinker: ' + pct(C.gnomeCraft) + ' faster');
         h += '<span class="toolline">' + spd.join(' \u00b7 ') + '</span>';
       }
       if (S.hero.lvl > C.heroTradeFrom) h += '<span class="toolline">Hero level: +' + pct(C.heroTradeSpeed * (S.hero.lvl - C.heroTradeFrom), 1) + ' speed</span>';
+      var tsp = (A.talentFx(S)['trade_' + tid] || 0), hsp = (A.houseFx(S)['trade_' + tid] || 0);
+      if (tsp || hsp) h += '<span class="toolline">' + [tsp ? 'Talents +' + pctv(tsp) : '', hsp ? 'House +' + pctv(hsp) : ''].filter(Boolean).join(' \u00b7 ') + ' speed</span>';
       return h + '</div>';
     }
     function maxTierFor(S, tid) { var lv = S.trades[tid].lvl, t = 1; D.TIERS.forEach(function (T) { if (lv >= T.lvl) t = T.t; }); return t; }
@@ -643,6 +693,12 @@
         kv('Critical', pct(st.crit, 1) + ' <small>x' + st.critMult.toFixed(1) + '</small>') + kv('Haste', pct(st.haste, 1)) + kv('Accuracy', pct(st.accuracy, 1)) +
         kv('Evasion', pct(st.evasion, 1)) + kv('Hit vs even foe', pct(A.hitChance(S.hero.lvl, S.hero.lvl, st.accuracy, 0))) + kv('Armour cut (even)', pct(A.armourReduction(st.armour, S.hero.lvl), 1)) +
         kv('Healing taken', pct(st.healMul)) + kv('Hero XP from trades', '+' + pct(A.xpBonus(S) - 1, 1)) + kv('Trade cap', A.tradeCap(S)) + '</div>';
+      var tl = S.titles || [];
+      h += '<h3>Titles</h3>' + (tl.length ? '<div class="titles"><button class="chip' + (!S.title ? ' on' : '') + '" data-act="title" data-id="">None</button>' + tl.map(function (id) {
+        var T = D.TITLES[id]; return '<button class="chip' + (S.title === id ? ' on' : '') + '" data-act="title" data-id="' + id + '" title="' + esc(zoneName(T.zone)) + '">' + esc(T.name) + '</button>';
+      }).join('') + '</div><p class="hint">The title you pick shows under your name.</p>' : '<p class="hint">Finish a zone\'s questline to earn its title (Quests).</p>');
+      var tfx = fxList(A.talentFx(S));
+      h += '<h3>Talents</h3><p class="hint">' + (tfx.length ? esc(tfx.join(', ')) + '. ' : 'None learned yet. ') + '<a href="#" data-act="gopage" data-p="talents">Talents</a></p>';
       h += '<div class="card faction f-' + F.id + '"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span><small>' + F.peoples.map(function (p) { return D.PEOPLES[p].name; }).join(' \u00b7 ') + '</small></div>';
       h += '<div class="grid2" style="column-gap:12px"><div class="card perks"><b>' + esc(K.name) + '</b> <small>' + esc(K.role) + '</small><ul>' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' +
         '<div class="card perks"><b>' + esc(P.name) + '</b> <small>' + esc(P.line) + '</small><ul>' + P.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div></div>';
@@ -660,7 +716,177 @@
       h += '<h3>Elixirs</h3>' + (bk.length ? '<div class="card grid2">' + bk.map(function (k) { return kv(esc(matName(B[k].key)), esc(buffText(B[k])) + ' \u00b7 ' + fmtTime(B[k].until - S.clock) + ' left'); }).join('') + '</div>' : '<p class="hint">No elixir is working. Brew them in Alchemy and drink them from the bag; each lasts an hour of play.</p>');
       var en = D.SLOTS.filter(function (s) { return S.ench[s]; });
       h += '<h3>Enchants</h3>' + (en.length ? '<div class="card grid2">' + en.map(function (s) { var e = S.ench[s]; return kv(esc(SLOT_LONG[s] || SLOT_NAME[s]), '+' + statNum(e.stat, D.enchValue(s, e.tier)) + ' ' + D.AFFIXES[e.stat].name); }).join('') + '</div>' : '<p class="hint">No slot is enchanted yet (Enchanting).</p>');
-      h += '<h3>Tools</h3><div class="card grid2">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1; return kv('<span class="inl">' + toolIcon(k, t, 'xs') + esc(D.TOOLS[k].name) + '</span>', esc(D.TIERS[t - 1].ore) + ' (tier ' + t + ') \u00b7 ' + esc(D.TRADES[D.TOOLS[k].trade].name)); }).join('') + '</div>';
+      h += '<h3>Tools</h3><div class="card grid2">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1, tr = (S.temperTools || {})[k] || 0; return kv('<span class="inl">' + toolIcon(k, t, 'xs') + esc(D.TOOLS[k].name) + '</span>', esc(D.TIERS[t - 1].ore) + ' (tier ' + t + ')' + (tr ? ' +' + tr : '') + ' \u00b7 ' + esc(D.TRADES[D.TOOLS[k].trade].name)); }).join('') + '</div>';
+      return h;
+    }
+
+
+    // tempering a tool, on its trade page and in Equipment: rank, the next rank's cost with have-counts, Temper
+    function toolTemperLine(S, tool) {
+      var tv = A.temperView(S), T = tv.tools.filter(function (x) { return x.tool === tool; })[0];
+      if (!T) return '';
+      if (!tv.unlocked) return '<span class="toolline tline"><small>Tempering opens at hero level ' + tv.lvl + ' (+' + pct(C.temperToolPct) + ' speed a rank).</small></span>';
+      if (!T.next) return '<span class="toolline tline">Tempered to the full rank ' + T.rank + ' (+' + pct(T.speed) + ')</span>';
+      return '<span class="toolline tline"><button class="btn xs" data-act="temper" data-t="' + tool + '"' + (T.can ? '' : ' disabled') + ' title="Rank ' + (T.rank + 1) + ': +' + pct(C.temperToolPct) + ' speed">Temper to rank ' + (T.rank + 1) + '</button> ' +
+        (T.why === 'level' ? '<small class="no">needs hero level ' + T.next.lvl + '</small> ' : '') + costHtml(S, T.next) + '</span>';
+    }
+
+    // quests page ------------------------------------------------------------------------------------------
+    function questBand(S, qv) {
+      if (st8.qband != null) return st8.qband;
+      var f = qv.focus && D.QUESTS[qv.focus];
+      if (f) return A.zoneById(f.zone).band;
+      return bandOf(A.zoneForLevel(S.hero.lvl));
+    }
+    // the task an objective asks for: [label, task, ok, why]
+    function objTask(S, q, o) {
+      var Z = A.zoneById(q.zone);
+      if (o.kind === 'slay' && o.foe != null) return ['Fight', { type: 'fight', zone: Z.id, foe: o.foe, elite: 'never' }, true];
+      if (o.kind === 'slay') return ['Roam', { type: 'fight', zone: Z.id, elite: 'never' }, true];
+      if (o.kind === 'elite') return ['Fight', { type: 'fight', zone: Z.id, elite: 'only' }, true];
+      if (o.kind === 'deliver') return ['Roam', { type: 'fight', zone: Z.id, elite: 'never' }, true, 'drops from the foes of ' + Z.name];
+      if (o.kind === 'gather') {
+        var N = null; for (var k in D.NODES) if (D.NODES[k].out === o.key) { N = D.NODES[k]; break; }
+        if (!N) return null;
+        var okg = S.trades[N.trade].lvl >= N.lvl;
+        return [VERB[N.trade] || 'Gather', { type: 'gather', node: N.id }, okg, okg ? null : D.TRADES[N.trade].name + ' level ' + N.lvl];
+      }
+      if (o.kind === 'craft') {
+        var R = D.RECIPES[o.key]; if (!R) return null;
+        var lvOk = S.trades[R.trade].lvl >= R.lvl, has = true; for (var i in R.ins) if ((S.bag[i] || 0) < R.ins[i]) has = false;
+        return [recipeVerb(R), { type: 'craft', recipe: R.id }, lvOk && has, !lvOk ? D.TRADES[R.trade].name + ' level ' + R.lvl : !has ? 'needs materials' : null];
+      }
+      return null;
+    }
+    function rewardHtml(r) {
+      var it = r.item, out = [];
+      out.push('<span class="inl">' + coinIcon() + fmt(r.coins) + '</span>');
+      out.push('<span class="inl rxp">' + fmt(r.xp) + ' XP</span>');
+      if (it) out.push('<span class="inl r' + it.rar + 'c">' + RARITY[it.rar] + ' ' + esc(SLOT_NAME[it.slot] || it.slot).toLowerCase() + ' <small>ilvl ' + it.ilvl + '</small></span>');
+      if (r.mark) out.push('<span class="inl">' + matIcon('mark', 'xs') + r.mark + ' ' + esc(matName('mark')) + '</span>');
+      return out.join('');
+    }
+    function objRow(S, q, o, j, active) {
+      var t = active && !o.done ? objTask(S, q, o) : null;
+      var btn = t ? '<button class="btn xs' + (t[2] ? '' : ' ghost') + '" data-act="qgo" data-q="' + q.id + '" data-o="' + j + '"' + (t[2] ? '' : ' disabled') + (t[3] ? ' title="' + esc(t[3]) + '"' : '') + '>' + t[0] + '</button>' : '';
+      return '<div class="qobj' + (o.done ? ' done' : '') + '"><span class="qot">' + (o.done ? '&#10003; ' : '') + esc(o.text) + (t && t[3] && !t[2] ? ' <small class="no">(' + esc(t[3]) + ')</small>' : t && t[3] ? ' <small>(' + esc(t[3]) + ')</small>' : '') + '</span>' +
+        bar('thin2 ' + (o.done ? 'good' : 'gold'), o.have, o.need, o.have + ' / ' + o.need) + btn + '</div>';
+    }
+    function questCard(S, q, Z) {
+      if (q.state === 'done' && !st8.qshow[q.id]) {
+        return '<div class="quest done" data-qid="' + q.id + '"><button class="qhead" data-act="qshow" data-q="' + q.id + '"><span class="qn">&#10003; ' + esc(q.title) + '</span><small>done \u00b7 show</small></button></div>';
+      }
+      if (q.state === 'locked') {
+        var when = q.unlockAt ? 'Opens at level ' + q.unlockAt : 'Opens when the quest before it is done';
+        return '<div class="quest locked" data-qid="' + q.id + '"><div class="qhead"><span class="qn">' + esc(q.title) + '</span><small>' + when + ' \u00b7 quest level ' + q.lvl + '</small></div></div>';
+      }
+      var active = q.state === 'active';
+      var h = '<div class="quest ' + q.state + (q.focus ? ' focus' : '') + '" data-qid="' + q.id + '"><div class="qhead"><span class="qn">' + (q.state === 'done' ? '&#10003; ' : '') + esc(q.title) + '</span><small>quest ' + q.n + ' of 4 \u00b7 level ' + q.lvl + '</small><span class="sp"></span>' +
+        (active ? '<button class="btn xs ' + (q.focus ? '' : 'ghost') + '" data-act="qfocus" data-q="' + q.id + '" title="Show it in the tracker over the scene">' + (q.focus ? '&#9733; Tracked' : '&#9734; Track') + '</button>' : '<button class="btn xs ghost" data-act="qshow" data-q="' + q.id + '">Hide</button>') + '</div>' +
+        '<p class="qtext">' + esc(q.text) + '</p>';
+      q.objectives.forEach(function (o, j) { h += objRow(S, q, o, j, active); });
+      return h + '<div class="qrew"><span class="qrl">Reward</span>' + rewardHtml(q.reward) + '</div></div>';
+    }
+    function questsPage(S) {
+      var qv = A.questView(S), band = questBand(S, qv), L = S.hero.lvl;
+      var h = pageHead('Quests', null, PAGE_DESC.quests);
+      h += '<div class="cstats small">' + kv('Quests done', qv.done.length + ' / ' + Object.keys(D.QUESTS).length) + kv('Questlines', Object.keys(S.quests.lines).length + ' / ' + D.ZONES.length) +
+        kv('Titles', S.titles.length) + kv('Mason\'s Marks', '<span class="inl">' + matIcon('mark', 'xs') + fmt(S.bag.mark || 0) + '</span>') + '</div>';
+      if (qv.active.length) {
+        h += '<div class="qopen"><span class="qrl">Open now</span>' + qv.active.map(function (q) {
+          var Z = A.zoneById(q.zone), d = q.objectives.filter(function (o) { return o.done; }).length;
+          return '<button class="chip' + (q.focus ? ' on' : '') + '" data-act="qband" data-band="' + Z.band + '" title="' + esc(Z.name) + '">' + esc(q.title) + ' <small>' + d + '/' + q.objectives.length + '</small></button>';
+        }).join('') + '</div>';
+      }
+      h += '<div class="bands">' + D.BANDS.map(function (B, i) {
+        var zs = zoneOfBand(i), open = qv.active.some(function (q) { return zs.some(function (z) { return z.id === q.zone; }); });
+        var all = zs.every(function (z) { return S.quests.lines[z.id] != null; });
+        return '<button class="chip' + (i === band ? ' on' : '') + (L < B[0] ? ' dimmed' : '') + '" data-act="qband" data-band="' + i + '">Level ' + B[0] + '\u2013' + B[1] + (all ? ' &#10003;' : open ? ' &bull;' : '') + '</button>';
+      }).join('') + '</div><div class="qzones">';
+      qv.zones.filter(function (z) { return A.zoneById(z.zone).band === band; }).forEach(function (z) {
+        var Z = A.zoneById(z.zone), nd = z.quests.filter(function (q) { return q.state === 'done'; }).length, r = z.reward;
+        h += '<div class="qzone' + (z.done ? ' lined' : '') + '"><div class="qzh"><span class="zn">' + esc(Z.name) + '</span><span class="kind ' + Z.kind + ' k-' + Z.tag + '">' + esc(cap(Z.tag)) + '</span><span class="sp"></span><small>' + nd + ' / 4</small></div>' +
+          '<div class="qline"><b>' + esc(z.line) + '</b>' + (z.done ? ' <span class="tag good">Complete</span>' : '') + '<div class="qlr">Whole line: <span class="ttl">&ldquo;' + esc(z.titleName) + '&rdquo;</span> title, ' +
+          '<span class="inl">' + coinIcon() + fmt(r.coins) + '</span>, ' + fmt(r.xp) + ' XP, <span class="inl">' + matIcon('mark', 'xs') + r.marks + ' Marks</span>' + (r.talent ? ', <b class="tp">+1 talent point</b>' : '') + '</div></div>';
+        z.quests.forEach(function (q) { h += questCard(S, q, Z); });
+        h += '</div>';
+      });
+      return h + '</div>';
+    }
+    // the tracker over the scene: the focused quest, else the open quest of the hero's band nearest done
+    function trackQuest(S) {
+      var qv = A.questView(S);
+      if (!qv.active.length) return null;
+      var q = qv.active.filter(function (x) { return x.focus; })[0];
+      if (!q) {
+        var t0 = S.tasks[0], zone = t0 && t0.type === 'fight' ? t0.zone : null;
+        q = qv.active.filter(function (x) { return x.zone === zone; })[0] || qv.active.slice().sort(function (a, b) { return Math.abs(a.lvl - S.hero.lvl) - Math.abs(b.lvl - S.hero.lvl); })[0];
+      }
+      return q;
+    }
+    function trackSig(S) { var q = trackQuest(S); return q ? q.id + JSON.stringify(q.objectives.map(function (o) { return o.have; })) + q.focus + st8.trackHide + (S.tasks[0] ? JSON.stringify(S.tasks[0]) : '') : '-'; }
+    function renderTrack(S) {
+      if (!el.track) return;
+      var q = trackQuest(S);
+      if (!q || st8.trackHide === q.id) { el.track.classList.add('hidden'); el.track.innerHTML = ''; return; }
+      var Z = A.zoneById(q.zone), next = null;
+      var h = '<div class="tqh"><span class="tqk">' + (q.focus ? '&#9733; ' : '') + esc(Z.name) + '</span><button class="x" data-act="qhide" data-q="' + q.id + '" title="Hide until the next quest">&times;</button></div>' +
+        '<div class="tqn" data-act="qpage" data-band="' + Z.band + '">' + esc(q.title) + '</div>';
+      q.objectives.forEach(function (o, j) {
+        if (!o.done && next == null) next = j;
+        h += '<div class="tqo' + (o.done ? ' done' : '') + '"><span>' + (o.done ? '&#10003; ' : '') + esc(o.text) + '</span><b>' + o.have + '/' + o.need + '</b></div>';
+      });
+      if (next != null) { var t = objTask(S, q, q.objectives[next]); if (t) h += '<button class="btn xs' + (t[2] ? '' : ' ghost') + '" data-act="qgo" data-q="' + q.id + '" data-o="' + next + '"' + (t[2] ? '' : ' disabled') + '>' + t[0] + '</button>'; }
+      el.track.innerHTML = h; el.track.classList.remove('hidden');
+    }
+
+    // talents page ------------------------------------------------------------------------------------------
+    var TWHY = { max: 'Full', points: 'No free points', class: 'Another class', unknown: '' };
+    function talentsPage(S) {
+      var tv = A.talentView(S), K = D.CLASSES[S.cls];
+      var h = pageHead('Talents', null, PAGE_DESC.talents);
+      h += '<div class="tpts"><div class="tpbig"><b>' + tv.free + '</b><small>free</small></div><div class="tpinfo"><div>' + tv.spent + ' of ' + tv.points + ' points spent \u00b7 ' + tv.fromLevels + ' from levels, ' + tv.fromQuests + ' from delve questlines</div>' +
+        '<small>' + (tv.nextAt ? 'Next point at level ' + tv.nextAt + '.' : 'No more points from levels.') + ' Every finished delve questline gives one more.</small></div><span class="sp"></span>' +
+        '<button class="btn sm" data-act="tauto"' + (tv.free ? '' : ' disabled') + ' title="Spend the free points in the ' + esc(K.name) + '\'s usual order">Auto</button>' +
+        '<button class="btn sm ghost" data-act="treset"' + (tv.spent && S.coins >= tv.resetCost ? '' : ' disabled') + ' title="Every point back">Reset <span class="inl">' + coinIcon() + fmt(tv.resetCost) + '</span></button></div>';
+      if (!tv.points) h += '<p class="notice">Your first talent point comes at level ' + C.talentFrom + '.</p>';
+      var fx = fxList(tv.effects);
+      if (fx.length) h += '<div class="tsum"><span class="qrl">All talents now</span>' + fx.map(function (t) { return '<span class="tfx">' + esc(t) + '</span>'; }).join('') + '</div>';
+      h += '<div class="tbranches">' + tv.branches.map(function (br) {
+        return '<div class="tbranch"><div class="tbh"><b>' + esc(br.name) + '</b><small>' + br.spent + ' point' + (br.spent === 1 ? '' : 's') + '</small></div>' + br.nodes.map(function (n) {
+          var now = n.rank ? fxText(n.key, n.v * n.rank) : null, nxt = n.rank < n.ranks ? fxText(n.key, n.v * (n.rank + 1)) : null;
+          var why = n.why === 'locked' ? 'Needs ' + n.need + ' points in ' + br.name + ' (' + br.spent + ')' : TWHY[n.why] != null ? TWHY[n.why] : '';
+          return '<button class="tnode' + (n.rank ? ' some' : '') + (n.rank >= n.ranks ? ' full' : '') + (n.can ? ' can' : '') + (n.why === 'locked' ? ' locked' : '') + '" data-act="tlearn" data-id="' + n.id + '"' + (n.can ? '' : ' aria-disabled="true"') + '>' +
+            '<span class="tnh"><b>' + esc(n.name) + '</b>' + pips(n.rank, n.ranks) + '</span>' +
+            '<span class="tnt">' + (now ? 'Now: ' + esc(now) : esc(n.text)) + '</span>' + (nxt && n.rank ? '<span class="tnn">Next: ' + esc(nxt) + '</span>' : '') +
+            '<span class="tnw">' + (n.can ? 'Learn' : esc(why)) + '</span></button>';
+        }).join('') + '</div>';
+      }).join('') + '</div>';
+      return h;
+    }
+
+    // house page ---------------------------------------------------------------------------------------------
+    var RWHY = { level: 'Hero level too low', coins: 'Not enough coins', materials: 'Missing materials', max: 'Finished' };
+    function housePage(S) {
+      var hv = A.houseView(S), L = S.hero.lvl;
+      var h = pageHead('House', null, PAGE_DESC.house);
+      if (!hv.unlocked) h += '<p class="notice">The house opens at hero level ' + hv.lvl + '.</p>';
+      var nb = 0, nm = 0; hv.rooms.forEach(function (r) { nb += r.level; nm += r.max; });
+      h += '<div class="cstats small">' + kv('Rooms', hv.rooms.filter(function (r) { return r.level; }).length + ' / ' + hv.rooms.length) + kv('Room levels', nb + ' / ' + nm) +
+        kv('Bag', A.bagSize(S) + ' slots') + kv('Time away', Math.round(A.offlineCap(S) / 3600) + ' h') + '</div>';
+      var fx = fxList(hv.effects);
+      if (fx.length) h += '<div class="tsum"><span class="qrl">The house gives</span>' + fx.map(function (t) { return '<span class="tfx">' + esc(t) + '</span>'; }).join('') + '</div>';
+      h += '<div class="rooms">' + hv.rooms.map(function (r) {
+        var nowFx = fxList(r.fx), nxFx = r.next ? fxList(Object.keys(r.perLevel).reduce(function (o, k) { o[k] = r.perLevel[k] * (r.level + 1); return o; }, {})) : null;
+        var trophyNote = r.id === 'trophy' ? ' <small>(' + Object.keys(S.collection || {}).length + ' found)</small>' : '';
+        return '<div class="room' + (r.level ? ' built' : '') + (r.level >= r.max ? ' full' : '') + '" data-room="' + r.id + '"><div class="rmh"><b>' + esc(r.name) + '</b>' + pips(r.level, r.max, 'rp') + '<small>' + r.level + ' / ' + r.max + '</small></div>' +
+          '<p class="rmt">' + esc(r.text) + '</p>' +
+          '<div class="rmfx">' + (r.level ? '<div><span class="qrl">Now</span>' + esc(nowFx.join(', ')) + trophyNote + '</div>' : '<div><span class="qrl">Now</span><small>not built</small></div>') +
+          (nxFx ? '<div><span class="qrl">Level ' + (r.level + 1) + '</span>' + esc(nxFx.join(', ')) + '</div>' : '') + '</div>' +
+          (r.next ? '<div class="rmc">' + (L < r.next.req ? '<small class="no">Needs hero level ' + r.next.req + '</small> ' : '<small>Hero level ' + r.next.req + '</small> ') + costHtml(S, r.next) + '</div>' +
+            '<div class="ra"><button class="btn sm" data-act="build" data-id="' + r.id + '"' + (r.can ? '' : ' disabled') + '>' + (r.level ? 'Raise to ' + (r.level + 1) : 'Build') + '</button>' + (r.can ? '' : '<small class="no">' + esc(RWHY[r.why] || r.why || '') + '</small>') + '</div>'
+            : '<div class="ra"><span class="tag good">Finished</span></div>') + '</div>';
+      }).join('') + '</div>';
       return h;
     }
 
@@ -747,13 +973,13 @@
         D.TRADE_IDS.map(function (t) { return kv(D.TRADES[t].name + ' level', S.trades[t].lvl); }).join('') + '</div>';
       var got = s.got || {}, gk = Object.keys(got);
       if (gk.length) h += '<h3>Gathered by kind</h3><div class="card grid3">' + gk.sort().map(function (k) { return kv(esc(matName(k)), fmt(got[k])); }).join('') + '</div>';
-      h += '<h3>Wealth</h3><div class="card grid3">' + kv('Coins earned', fmt(s.coins)) + kv('Coins now', fmt(S.coins)) + kv('Items carried', S.items.length + ' / ' + C.bagSize) +
+      h += '<h3>Wealth</h3><div class="card grid3">' + kv('Coins earned', fmt(s.coins)) + kv('Coins now', fmt(S.coins)) + kv('Items carried', S.items.length + ' / ' + A.bagSize(S)) + kv('Quests done', fmt(s.quests || 0)) + kv('Questlines', fmt(s.questlines || 0)) +
         kv('Time played', fmtTime(S.clock)) + kv('First steps', A.guideView(S).step + ' / ' + D.GUIDE.length) + (S.migratedFrom ? kv('Save', 'carried over from v' + S.migratedFrom) : '') + '</div>';
       return h;
     }
 
     // ---- right column -----------------------------------------------------------------------------
-    var INV_TABS = [['bag', 'Bag', 'tab_bag'], ['equipment', 'Equipment', 'tab_equipment'], ['abilities', 'Abilities', 'tab_abilities']];
+    var INV_TABS = [['bag', 'Bag', 'tab_bag'], ['equipment', 'Equipment', 'tab_equipment'], ['loadouts', 'Loadouts', 'tab_loadouts'], ['abilities', 'Abilities', 'tab_abilities']];
     function renderInvTabs() {
       el.invTabs.innerHTML = INV_TABS.map(function (t) { return '<button data-inv="' + t[0] + '" class="' + (st8.inv === t[0] ? 'on' : '') + '">' + ico(iconUrl(t[2]), t[1].slice(0, 2), 'sm navi') + '<span>' + t[1] + '</span></button>'; }).join('');
     }
@@ -762,20 +988,21 @@
     function invSig(S, v) {
       var b = st8.inv + '|' + gearSig(S) + '|' + S.hero.lvl + JSON.stringify(S.ench);
       if (st8.inv === 'bag') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.bag) + S.coins + S.settings.autoEquip + st8.bagTab;
-      if (st8.inv === 'equipment') return b + JSON.stringify(S.tools) + S.settings.autoEquip;
+      if (st8.inv === 'equipment') return b + JSON.stringify(S.tools) + S.settings.autoEquip + JSON.stringify(S.temper) + JSON.stringify(S.temperTools) + st8.temper + S.coins + JSON.stringify(S.bag);
+      if (st8.inv === 'loadouts') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.loadouts) + JSON.stringify(S.autoLoadout) + S.curLoadout + JSON.stringify(st8.loMsg) + st8.rename + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet);
       var f = S.act && S.act.f;
       return b + (f ? [f.swings, f.hits, f.casts, f.shots, f.kindle, f.first, f.aegis, f.sundered, Math.round(f.ward || 0), f.curse ? Math.round(f.curse.per * f.curse.left) : 0, f.mendCd > 0 ? 1 : 0, f.bleed ? 1 : 0].join(',') : '-') +
         v.streak + v.phase + Math.round(v.hero.hp / Math.max(1, v.hero.maxHp) * 20) + JSON.stringify(S.pet) + Object.keys(A.buffs(S)).join(',') + Math.floor(S.clock / 30);
     }
     function renderInv(S, v) {
-      var h = st8.inv === 'bag' ? bagHtml(S) : st8.inv === 'equipment' ? equipHtml(S) : abilHtml(S, v);
+      var h = st8.inv === 'bag' ? bagHtml(S) : st8.inv === 'equipment' ? equipHtml(S) : st8.inv === 'loadouts' ? loadoutHtml(S) : abilHtml(S, v);
       var top = el.invBody.scrollTop; el.invBody.innerHTML = h; el.invBody.scrollTop = top;
       if (popAt) refreshPop();
     }
     function bagHtml(S) {
       var items = S.items.slice().sort(function (a, b) { return D.SLOTS.indexOf(a.slot === 'ring' ? 'ring1' : a.slot) - D.SLOTS.indexOf(b.slot === 'ring' ? 'ring1' : b.slot) || A.itemScore(b) - A.itemScore(a); });
       var worth = 0; S.items.forEach(function (it) { worth += A.itemValue(S, it); }); for (var k in S.bag) worth += A.matValue(S, k) * S.bag[k];
-      var h = '<h2>Bag</h2><p class="hint">Click an item to wear, use or sell it. Merchant value of everything: <b>' + fmt(worth) + '</b> coins. Bag: ' + S.items.length + ' of ' + C.bagSize + '.</p>' +
+      var h = '<h2>Bag</h2><p class="hint">Click an item to wear, use or sell it. Merchant value of everything: <b>' + fmt(worth) + '</b> coins. Bag: ' + S.items.length + ' of ' + A.bagSize(S) + '.</p>' +
         '<div class="legend">' + RARITY.map(function (r, i) { return '<span class="r' + i + 'c"><i style="background:var(--r' + i + ')"></i>' + r + '</span>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
       h += '<h3>Gear</h3><div class="grid">';
@@ -806,21 +1033,72 @@
     var BODY = { ring1: [1, 1], head: [1, 2], neck: [1, 3], weapon: [2, 1], chest: [2, 2], offhand: [2, 3], hands: [3, 1], legs: [3, 2], ring2: [3, 3], feet: [4, 2] };
     function equipHtml(S) {
       var st = A.heroStats(S), K = D.CLASSES[S.cls];
-      var h = '<h2>Equipment</h2><p class="hint">Click a piece to see it or take it off. Enchants (violet) stay with the slot.</p><div class="body">';
+      var h = '<h2>Equipment</h2><p class="hint">Click a piece to see it or take it off. Enchants (violet) and tempering ranks (+N) stay with the slot.</p><div class="body">';
       D.SLOTS.forEach(function (sl) {
-        var it = S.gear[sl], p = BODY[sl], en = S.ench[sl];
+        var it = S.gear[sl], p = BODY[sl], en = S.ench[sl], tr = (S.temper || {})[sl] || 0, trb = tr ? '<span class="trb" title="Tempered rank ' + tr + '">+' + tr + '</span>' : '';
         var none = sl === 'offhand' && !K.offhand;
         h += '<div class="slotbox' + (en ? ' ench' : '') + '" data-slot="' + sl + '" style="grid-row:' + p[0] + ';grid-column:' + p[1] + '">' +
-          (it ? '<button class="tile r' + it.rar + '" data-item="' + it.id + '" data-worn="' + sl + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + (en ? '<span class="enb" title="Enchanted">&#10022;</span>' : '') + '</button>'
-            : '<div class="tile empty' + (none ? ' na' : '') + '" title="' + (none ? 'Two hands on the greataxe' : 'Empty') + '">' + (en ? '<span class="enb">&#10022;</span>' : '') + '</div>') +
+          (it ? '<button class="tile r' + it.rar + '" data-item="' + it.id + '" data-worn="' + sl + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + trb + (en ? '<span class="enb" title="Enchanted">&#10022;</span>' : '') + '</button>'
+            : '<div class="tile empty' + (none ? ' na' : '') + '" title="' + (none ? 'Two hands on the greataxe' : 'Empty') + '">' + trb + (en ? '<span class="enb">&#10022;</span>' : '') + '</div>') +
           '<span class="sl">' + (SLOT_NAME[sl]) + '</span>' + (en ? '<span class="en">+' + statNum(en.stat, D.enchValue(sl, en.tier)) + ' ' + D.AFFIXES[en.stat].name + '</span>' : '') + '</div>';
       });
       h += '</div><div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
-      h += '<h3>Tools</h3><div class="tools">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1; return '<div class="slotbox"><div class="tile mat" title="' + esc(D.TIERS[t - 1].ore + ' ' + D.TOOLS[k].name) + '">' + toolIcon(k, t) + '<span class="tl">T' + t + '</span></div><span class="sl">' + esc(D.TOOLS[k].name.split(' ').pop()) + '</span></div>'; }).join('') + '</div>';
+      h += '<h3>Tools</h3><div class="tools">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1, tr = (S.temperTools || {})[k] || 0; return '<div class="slotbox"><button class="tile mat' + (st8.temper === k ? ' tsel' : '') + '" data-act="tsel" data-t="' + k + '" title="' + esc(D.TIERS[t - 1].ore + ' ' + D.TOOLS[k].name) + '">' + toolIcon(k, t) + '<span class="tl">T' + t + '</span>' + (tr ? '<span class="trb">+' + tr + '</span>' : '') + '</button><span class="sl">' + esc(D.TOOLS[k].name.split(' ').pop()) + '</span></div>'; }).join('') + '</div>';
+      h += temperHtml(S);
       h += '<h3>All worn gear</h3><div class="card grid2">' + kv('Health', fmt(st.maxHp)) + kv('Power', st.power.toFixed(1)) + kv('Weapon', st.wmin.toFixed(1) + ' - ' + st.wmax.toFixed(1)) +
         kv('Speed', st.interval.toFixed(2) + ' s') + kv('Armour', fmt(st.armour)) + kv('Block', pct(st.block, 1)) + kv('Critical', pct(st.crit, 1)) + kv('Haste', pct(st.haste, 1)) +
         kv('Accuracy', pct(st.accuracy, 1)) + kv('Evasion', pct(st.evasion, 1)) + (st.maxMana ? kv('Mana', fmt(st.maxMana)) : '') + '</div>';
       return h;
+    }
+    // tempering: each slot's rank (and the tools'), the chosen one's detail: now, next, cost with have-counts, Temper
+    function temperHtml(S) {
+      var tv = A.temperView(S), sel = st8.temper;
+      var h = '<h3>Tempering <small>' + (tv.unlocked ? 'slots 0\u2013' + C.temperMax + ', tools 0\u2013' + C.temperToolMax : 'opens at hero level ' + tv.lvl) + '</small></h3>';
+      h += '<div class="tslots">' + tv.slots.map(function (x) {
+        return '<button class="chip' + (sel === x.slot ? ' on' : '') + (x.can ? ' can' : '') + '" data-act="tsel" data-t="' + x.slot + '">' + esc(SLOT_LONG[x.slot] || SLOT_NAME[x.slot]) + ' <b>+' + x.rank + '</b></button>';
+      }).join('') + '</div>';
+      var X = tv.slots.filter(function (x) { return x.slot === sel; })[0], tool = null;
+      if (!X) { tool = tv.tools.filter(function (x) { return x.tool === sel; })[0]; if (!tool) return h; }
+      var name = X ? (SLOT_LONG[X.slot] || SLOT_NAME[X.slot]) + ' slot' : tool.name, rank = X ? X.rank : tool.rank, max = X ? X.max : tool.max, nx = X ? X.next : tool.next, can = X ? X.can : tool.can, why = X ? X.why : tool.why;
+      var nowT = X ? (rank ? '+' + pct(X.pct) + ' of the ' + (X.item ? esc(X.item) : 'slot item') + '\'s numbers, +' + X.hp + ' health' : 'not tempered') : (rank ? '+' + pct(tool.speed) + ' ' + esc(D.TRADES[D.TOOLS[tool.tool].trade].name) + ' speed' : 'not tempered');
+      var nxT = nx ? (X ? '+' + pct(C.temperPct * (rank + 1)) + ' of its numbers, +' + C.temperHp * (rank + 1) + ' health' : '+' + pct(C.temperToolPct * (rank + 1)) + ' speed') : null;
+      h += '<div class="card tcard"><div class="tch"><b>' + esc(cap(name)) + '</b>' + pips(rank, max, 'tp') + '<small>rank ' + rank + ' / ' + max + '</small></div>' +
+        kv('Now', nowT) + (nxT ? kv('Rank ' + (rank + 1), nxT) + kv('Needs', 'hero level ' + nx.lvl + (S.hero.lvl < nx.lvl ? ' <small class="no">(you: ' + S.hero.lvl + ')</small>' : '')) : '') +
+        (nx ? '<div class="tcost">' + costHtml(S, nx) + '</div>' + (X && X.wyrd ? '<div class="hint">Past rank 10: ' + esc(matName('wyrd')) + ' from foes of level ' + C.wyrdFrom + ' and up.</div>' : '') +
+          '<div class="row"><button class="btn sm" data-act="temper" data-t="' + sel + '"' + (can ? '' : ' disabled') + '>Temper to rank ' + (rank + 1) + '</button>' + (can ? '' : '<small class="no">' + esc(TMPWHY[why] || why || '') + '</small>') + '</div>'
+          : '<div class="row"><span class="tag good">Full rank</span></div>') + '</div>';
+      return h;
+    }
+    var TMPWHY = { level: 'Hero level too low', coins: 'Not enough coins', materials: 'Missing materials', max: 'Full rank' };
+
+    // loadouts: up to 5 sets; save, rename, apply, delete; the missing-item report; auto-switch per task type
+    var LO_KIND = [['fight', 'Fighting'], ['gather', 'Gathering'], ['craft', 'Crafting']];
+    function loadoutHtml(S) {
+      var lv = A.loadoutView(S);
+      var h = '<h2>Loadouts</h2><p class="hint">A loadout remembers your worn gear, your talents and your companion. Apply it in one click, or let a task type put it on by itself.</p>';
+      if (st8.loMsg) h += '<div class="notice lomsg">' + st8.loMsg + '</div>';
+      h += '<div class="row"><input id="loName" class="lin" maxlength="40" placeholder="Name: e.g. Hunting, Mining"><button class="btn sm" data-act="losave"' + (lv.list.length >= lv.max ? ' disabled title="Five sets at most: overwrite one"' : '') + '>Save current</button></div>';
+      if (!lv.list.length) h += '<p class="hint">No loadouts yet: dress your hero, then Save current.</p>';
+      h += '<div class="los">' + lv.list.map(function (L) {
+        var lo = S.loadouts[L.i], icons = '';
+        D.SLOTS.forEach(function (sl) { var id = lo.gear[sl]; if (id == null) return; var it = null; for (var j = 0; j < D.SLOTS.length; j++) if (S.gear[D.SLOTS[j]] && S.gear[D.SLOTS[j]].id === id) it = S.gear[D.SLOTS[j]]; if (!it) it = S.items.filter(function (x) { return x.id === id; })[0]; icons += it ? '<span class="lot r' + it.rar + '" title="' + esc(it.name) + '">' + itemIcon(it, 'sm') + '</span>' : '<span class="lot gone" title="' + esc(SLOT_NAME[sl]) + ': gone">' + '<span class="ico sm fb">?</span></span>'; });
+        var autos = LO_KIND.filter(function (k) { return lv.auto[k[0]] === L.i; }).map(function (k) { return k[1].toLowerCase(); });
+        return '<div class="lo' + (L.worn ? ' worn' : '') + '"><div class="loh">' + (st8.rename === L.i ? '<input class="lin" data-act="lorn" data-i="' + L.i + '" maxlength="40" value="' + esc(L.name) + '">' : '<b>' + esc(L.name) + '</b>') + (L.worn ? '<span class="tag good">Worn</span>' : '') + '<span class="sp"></span>' +
+          '<button class="btn xs" data-act="loapply" data-i="' + L.i + '"' + (L.worn ? ' disabled' : '') + '>Apply</button></div>' +
+          '<div class="loi">' + icons + '</div><small>' + L.slots + ' pieces' + (L.missing ? ', <span class="no">' + L.missing + ' missing</span>' : '') + ' \u00b7 ' + L.talents + ' talent points' + (L.pet ? ' \u00b7 ' + esc(D.PETS[L.pet] ? D.PETS[L.pet].name : L.pet) : '') + (autos.length ? ' \u00b7 auto for ' + autos.join(', ') : '') + '</small>' +
+          '<div class="row"><button class="btn xs ghost" data-act="loover" data-i="' + L.i + '" title="Store what you wear now in this set">Save here</button><button class="btn xs ghost" data-act="loren" data-i="' + L.i + '">' + (st8.rename === L.i ? 'Done' : 'Rename') + '</button><button class="btn xs danger" data-act="lodel" data-i="' + L.i + '">Delete</button></div></div>';
+      }).join('') + '</div>';
+      h += '<h3>Switch by itself</h3><p class="hint">When a task of this kind starts, the set is put on (if it is not worn already).</p><div class="card">' + LO_KIND.map(function (k) {
+        return '<div class="kv"><span>' + k[1] + '</span><b><select data-act="loauto" data-k="' + k[0] + '"><option value="">No change</option>' + lv.list.map(function (L) { return '<option value="' + L.i + '"' + (lv.auto[k[0]] === L.i ? ' selected' : '') + '>' + esc(L.name) + '</option>'; }).join('') + '</select></b></div>';
+      }).join('') + '</div>';
+      return h;
+    }
+    function loReport(r) {
+      if (!r || !r.ok) return null;
+      var bits = ['<b>' + esc(r.name) + '</b> on' + (r.equipped.length ? ': ' + r.equipped.length + ' piece' + (r.equipped.length > 1 ? 's' : '') + ' changed' : '') + '.'];
+      if (r.missing && r.missing.length) bits.push('Missing: ' + r.missing.map(function (m) { return esc(SLOT_LONG[m.slot] || SLOT_NAME[m.slot]) + ' (' + (m.why === 'gone' ? 'no longer in the bag' : 'cannot be worn') + ')'; }).join(', ') + '.');
+      if (r.talents === 'invalid') bits.push('Its talents no longer fit your points: kept your own.');
+      return bits.join(' ');
     }
     function abil(name, freq, desc, live) { return '<div class="abil"><b>' + name + '</b><span class="af">' + freq + '</span><span class="ad">' + desc + '</span>' + (live ? '<span class="al">' + live + '</span>' : '') + '</div>'; }
     function nextIn(n, every, word) { var k = every - (n % every); return 'Next in ' + k + ' ' + word + (k > 1 ? 's' : ''); }
@@ -906,6 +1184,8 @@
       itemStatLines(it).forEach(function (l) { h += kv(l[0], l[1]); });
       it.aff.forEach(function (a) { h += '<div class="aff">' + affText(a) + '</div>'; });
       if (worn && S.ench[worn]) { var e = S.ench[worn]; h += '<div class="aff ench">Slot enchant: +' + statNum(e.stat, D.enchValue(worn, e.tier)) + ' ' + D.AFFIXES[e.stat].name + '</div>'; }
+      var trk = worn && S.temper ? S.temper[worn] || 0 : 0;
+      if (trk) h += '<div class="aff temp">Tempered slot, rank ' + trk + ': +' + pct(C.temperPct * trk) + ' of these numbers, +' + C.temperHp * trk + ' health</div>';
       if (B.fam && B.fam !== D.CLASSES[S.cls].fam) h += '<div class="tf">Not your armour family: ' + D.FAMILIES[D.CLASSES[S.cls].fam].name + ' gives a ' + D.CLASSES[S.cls].name + ' ' + pct(C.famBonus) + ' more armour.</div>';
       if (!worn) {
         var gs = A.gearSlotFor(S, it), w = S.gear[gs];
@@ -939,6 +1219,9 @@
         act = '<button class="btn sm" data-act="use" data-k="' + k + '">Drink</button>';
       }
       if (M.goods) h += '<div class="tf">A good of ' + esc(zoneName(M.zone)) + ': amulets, elixirs and enchants of its band need it.</div>';
+      if (M.special && M.text) h += '<div class="tf spec">' + esc(M.text) + '</div>';
+      if (M.special === 'temper') use = ['_equipment', 'Temper with it'];
+      if (M.special === 'house') use = ['house', 'Build with it'];
       h += '<div class="row">' + act + (use ? '<button class="btn sm ghost" data-act="usemat" data-p="' + use[0] + '">' + use[1] + '</button>' : '') +
         (v > 0 ? '<button class="btn sm ghost" data-act="sellMat1" data-k="' + k + '">Sell 1</button><button class="btn sm ghost" data-act="sellMat" data-k="' + k + '">Sell all ' + fmt(Math.round(v * n)) + '</button>' : '') + '</div>';
       return h;
@@ -1032,9 +1315,25 @@
         case 'taskStart': return ['task', '', 'Task: ' + taskName(e.task) + '.'];
         case 'taskEnd': return ['task', '', 'Task over: ' + taskName(e.task) + ' (' + (REASON[e.reason] || e.reason) + ').'];
         case 'guide': return ['guide', 's', 'First steps: ' + e.title + ' done (+' + e.reward + ' coins).'];
+        case 'questOpen': qProg[e.id] = (D.QUESTS[e.id] ? D.QUESTS[e.id].obj.map(function () { return 0; }) : []); return ['lqst', 's', 'New quest in ' + zoneName(e.zone) + ': ' + e.title + '.'];
+        case 'questProgress':
+          // only when an objective is finished (a kill a line would drown the log)
+          var Qd = D.QUESTS[e.id], old = qProg[e.id], fin = [];
+          if (!old) { qProg[e.id] = e.progress.slice(); return null; }
+          if (Qd) Qd.obj.forEach(function (o, j) { if (o.kind !== 'deliver' && o.kind !== 'level' && e.progress[j] >= o.n && !((old[j] || 0) >= o.n)) fin.push(j); });
+          qProg[e.id] = e.progress.slice();
+          if (!fin.length) return null;
+          return ['lqst', 's', 'Quest step done: ' + fin.map(function (j) { return objLabel(Qd, j); }).join(', ') + ' (' + Qd.title + ').'];
+        case 'questDone':
+          delete qProg[e.id];
+          return ['lqstd', 'ls', 'Quest done: ' + e.title + ' (+' + fmt(e.coins) + ' coins, +' + fmt(e.xp) + ' XP' + (e.item ? ', ' + RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' (worn)' : '') : '') + (e.mark ? ', a Mason\'s Mark' : '') + ').', e.item ? e.item.rar : null];
+        case 'questlineDone': return ['lqstd', 'ls', 'Questline complete: ' + e.name + '. Title earned: ' + e.titleName + (e.talent ? '; +1 talent point' : '') + ' (+' + fmt(e.coins) + ' coins, ' + e.marks + ' Mason\'s Marks).'];
+        case 'loadout': return ['task', '', 'Loadout "' + e.name + '" put on' + (e.auto ? ' for ' + ({ fight: 'fighting', gather: 'gathering', craft: 'crafting' }[e.kind] || e.kind) : '') + (e.missing && e.missing.length ? ' (' + e.missing.length + ' missing)' : '') + '.'];
       }
       return null;
     }
+    var qProg = {};
+    function objLabel(Qd, j) { var o = Qd.obj[j], Z = A.zoneById(Qd.zone); return o.kind === 'slay' ? (o.foe == null ? o.n + ' foes slain' : o.n + ' ' + plural(o.nm) + ' slain') : o.kind === 'elite' ? 'the ' + o.nm + ' slain' : o.kind === 'gather' ? o.n + ' ' + matName(o.key) : o.kind === 'craft' ? o.n + ' ' + (D.RECIPES[o.key] ? D.RECIPES[o.key].name : o.key) + ' made' : Z.name; }
     function stamp() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
     function markNew(e, S) {
       if (!S) return;
@@ -1046,9 +1345,18 @@
       }
       if (e.type === 'levelUp') D.ZONES.forEach(function (Z) { if (Z.min === e.level && st8.page !== 'combat') marks.combat = 1; });
       if (e.type === 'collect' && e.first && st8.page !== 'collection') marks.collection = 1;
+      if ((e.type === 'questOpen' || e.type === 'questDone' || e.type === 'questlineDone') && st8.page !== 'quests') marks.quests = 1;
+      // toasts: a quest opens, finishes, a line is done
+      if (e.type === 'questDone') toast('<b>Quest done</b>' + esc(e.title) + '<small>+' + fmt(e.coins) + ' coins \u00b7 +' + fmt(e.xp) + ' XP' + (e.item ? ' \u00b7 ' + RARITY[e.item.rar] + ' ' + esc(e.item.name) : '') + '</small>', 'quest', true);
+      else if (e.type === 'questlineDone') toast('<b>Questline complete</b>' + esc(e.name) + '<small>Title: ' + esc(e.titleName) + (e.talent ? ' \u00b7 +1 talent point' : '') + '</small>', 'quest line', true);
+      else if (e.type === 'questOpen' && !e.batch) toast('<b>New quest</b>' + esc(e.title) + '<small>' + esc(zoneName(e.zone)) + '</small>', 'quest', true);
+      else if (e.type === 'loadout' && e.auto) toast('Loadout: ' + e.name + (e.missing && e.missing.length ? ' (' + e.missing.length + ' missing)' : ''));
     }
     ui.events = function (list) {
       var add = false, S = game.state;
+      // several quests opening at once (a level jump): one toast for all
+      var opens = list.filter(function (e) { return e.type === 'questOpen'; });
+      if (opens.length > 1) { opens.forEach(function (e) { e.batch = true; }); toast('<b>' + opens.length + ' new quests</b>' + esc(opens.slice(0, 3).map(function (e) { return e.title; }).join(', ') + (opens.length > 3 ? ', \u2026' : '')) + '<small>See Quests</small>', 'quest', true); }
       for (var i = 0; i < list.length; i++) {
         markNew(list[i], S);
         var l = line(list[i]); if (!l) continue;
@@ -1056,13 +1364,13 @@
       }
       if (feed.length > 400) feed.splice(0, feed.length - 400);
       if (add && st8.log !== 'story') renderLog();
-      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn/.test(e.type); })) renderLog();
+      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn|quest|loadout/.test(e.type); })) renderLog();
     };
     function renderLogTabs() { el.logTabs.innerHTML = LOG_TABS.map(function (t) { return '<button data-log="' + t[0] + '" class="' + (st8.log === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join(''); }
     el.logTabs.addEventListener('click', function (e) { var b = e.target.closest('[data-log]'); if (b) ui.logTab(b.getAttribute('data-log')); });
     ui.logTab = function (n) { st8.log = n; renderLogTabs(); renderLog(); el.logList.scrollTop = 0; };
     function storyCls(m) {
-      return /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
+      return /^Quest|^Questline/.test(m) ? 'lqstd' : /^Changed into/.test(m) ? 'task' : /^Tempered|^Built|^Raised/.test(m) ? 'level' : /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
     }
     function renderLog() {
       var S = game.state, out = [], mode = st8.log;
@@ -1126,22 +1434,77 @@
           if (res && res.ok) toast(D.ELIXIRS[uk] ? matName(uk) + ': ' + buffText(D.ELIXIRS[uk]) + ' for an hour.' : 'You ' + (D.FOODS[uk] ? 'eat ' : 'drink ') + matName(uk) + '.');
           if (popAt) refreshPop();
           break;
-        case 'usemat': closePop(); ui.page(b.getAttribute('data-p')); break;
+        case 'usemat': closePop(); if (b.getAttribute('data-p') === '_equipment') { st8.temper = st8.temper || 'weapon'; ui.invTab('equipment'); if (window.innerWidth <= 820) ui.mobile('bag'); } else ui.page(b.getAttribute('data-p')); break;
+        case 'gopage': ev.preventDefault(); ui.page(b.getAttribute('data-p')); break;
+        // quests
+        case 'qband': st8.qband = +b.getAttribute('data-band'); break;
+        case 'qpage': st8.qband = +b.getAttribute('data-band'); ui.page('quests'); break;
+        case 'qshow': var qs = b.getAttribute('data-q'); st8.qshow[qs] = !st8.qshow[qs]; break;
+        case 'qfocus': var qf = b.getAttribute('data-q'); res = game.act(function (S) { return A.setQuestFocus(S, S.quests.focus === qf ? null : qf); }); st8.trackHide = null; break;
+        case 'qhide': st8.trackHide = b.getAttribute('data-q'); break;
+        case 'qgo':
+          var gq = A.questView(game.state).active.filter(function (q) { return q.id === b.getAttribute('data-q'); })[0];
+          var gt = gq && objTask(game.state, gq, gq.objectives[+b.getAttribute('data-o')]);
+          if (gt && gt[2]) { res = game.act(function (S) { return A.setTask(S, gt[1]); }); if (res && res.ok) toast('Task: ' + taskName(gt[1]) + '.'); }
+          break;
+        case 'title': var tid = b.getAttribute('data-id') || null; res = game.act(function (S) { return A.setTitle(S, tid); }); break;
+        // talents
+        case 'tlearn':
+          var tn = D.TALENT_NODES[id]; res = game.act(function (S) { return A.learnTalent(S, id); });
+          if (res && res.ok) toast(tn.name + ' rank ' + res.rank + '.'); else if (res && res.why === 'locked') { res = null; toast('Needs ' + tn.need + ' points in its branch first.'); } else if (res && res.why === 'max') res = null;
+          break;
+        case 'tauto': res = game.act(function (S) { return A.talentAuto(S); }); if (res && res.ok) toast(res.n ? res.n + ' point' + (res.n > 1 ? 's' : '') + ' spent.' : 'Nothing to spend.'); break;
+        case 'treset':
+          if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.classList.add('danger'); b.innerHTML = 'Sure? Reset for ' + fmt(A.respecCost(game.state)); return; }
+          res = game.act(function (S) { return A.resetTalents(S); }); if (res && res.ok) toast('Talents reset for ' + fmt(res.cost) + ' coins.'); break;
+        // tempering
+        case 'tsel': st8.temper = b.getAttribute('data-t'); sig.inv = ''; break;
+        case 'temper':
+          var tt = b.getAttribute('data-t'); res = game.act(function (S) { return A.temper(S, tt); });
+          if (res && res.ok) toast((D.TOOLS[tt] ? D.TOOLS[tt].name : (SLOT_LONG[tt] || SLOT_NAME[tt]) + ' slot') + ' tempered to rank ' + res.rank + '.');
+          break;
+        // house
+        case 'build': var rid = id; res = game.act(function (S) { return A.buildRoom(S, rid); }); if (res && res.ok) toast(D.ROOMS[rid].name + (res.level > 1 ? ' raised to level ' + res.level : ' built') + '.'); break;
+        // loadouts
+        case 'losave':
+          var nm = (($('#loName') || {}).value || '').trim();
+          res = game.act(function (S) { return A.saveLoadout(S, nm || null); }); if (res && res.ok) { st8.loMsg = 'Saved as <b>' + esc(game.state.loadouts[res.i].name) + '</b>.'; } break;
+        case 'loover': var oi = +b.getAttribute('data-i'); res = game.act(function (S) { return A.saveLoadout(S, S.loadouts[oi].name, oi); }); if (res && res.ok) st8.loMsg = '<b>' + esc(game.state.loadouts[oi].name) + '</b> now holds what you wear.'; break;
+        case 'loapply': var ai = +b.getAttribute('data-i'); res = game.act(function (S) { return A.applyLoadout(S, ai); }); st8.loMsg = loReport(res); if (res && res.ok) toast('Loadout: ' + res.name + (res.missing.length ? ' (' + res.missing.length + ' missing)' : '') + '.'); break;
+        case 'lodel':
+          if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = 'Sure?'; return; }
+          var di = +b.getAttribute('data-i'); res = game.act(function (S) { return A.deleteLoadout(S, di); }); st8.loMsg = null; st8.rename = null; break;
+        case 'loren':
+          var ri = +b.getAttribute('data-i');
+          if (st8.rename === ri) { commitRename(ri); st8.rename = null; } else st8.rename = ri;
+          sig.inv = ''; break;
         default: return;
       }
       if (res && res.ok === false) toast(whyText(res.why));
       ui.refresh();
     }
+    function commitRename(i) {
+      var inp = el.invBody.querySelector('input[data-act="lorn"]'); if (!inp) return;
+      var nm = inp.value.trim(); if (!nm) return;
+      game.act(function (S) { if (S.loadouts[i]) S.loadouts[i].name = nm.slice(0, 40); return { ok: true }; });
+    }
     function whyText(w) {
       return { level: 'Your level is too low.', materials: 'Not enough materials.', 'queue full': 'The queue is full (' + C.queueMax + ' tasks).', 'cannot use': 'Your hero cannot use that yet.', 'bag full': 'The bag is full.',
-        'full health': 'You are at full health.', 'stronger active': 'A stronger elixir of that kind is working.', none: 'None left.', 'no companion': 'Only a Stalker has a companion beast.' }[w] || String(w);
+        'full health': 'You are at full health.', coins: 'Not enough coins.', full: 'Five loadouts at most: overwrite one.', points: 'No free talent points.', 'not open': 'That quest is not open.', 'not earned': 'Not earned yet.', nothing: 'Nothing to reset.', 'stronger active': 'A stronger elixir of that kind is working.', none: 'None left.', 'no companion': 'Only a Stalker has a companion beast.' }[w] || String(w);
     }
     function onChange(ev) {
       var b = ev.target, a = b.getAttribute('data-act');
       if (a === 'roam') { st8.roam = b.value; sig.page = ''; }
       if (a === 'auto') game.act(function (S) { S.settings.autoEquip = b.checked; return { ok: true }; });
+      if (a === 'loauto') { var k = b.getAttribute('data-k'), v = b.value === '' ? null : +b.value; game.act(function (S) { return A.setAutoLoadout(S, k, v); }); }
     }
-    [el.page, el.card, el.invBody, el.pop].forEach(function (n) { n.addEventListener('click', onClick); });
+    [el.page, el.card, el.invBody, el.pop].concat(el.track ? [el.track] : []).forEach(function (n) { n.addEventListener('click', onClick); });
+    el.invBody.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var t = e.target;
+      if (t.getAttribute('data-act') === 'lorn') { commitRename(+t.getAttribute('data-i')); st8.rename = null; sig.inv = ''; }
+      else if (t.id === 'loName') { var sb = el.invBody.querySelector('[data-act="losave"]'); if (sb && !sb.disabled) sb.click(); }
+    });
     [el.page, el.invBody].forEach(function (n) { n.addEventListener('change', onChange); });
     el.page.addEventListener('scroll', function () { if (popAt) closePop(); });
     el.invBody.addEventListener('scroll', function () { if (popAt && popAt.node) placePop(popAt.node); });
@@ -1154,9 +1517,15 @@
     };
     el.mTabs.addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) ui.mobile(b.getAttribute('data-m')); });
 
-    function toast(msg) {
-      var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
-      setTimeout(function () { t.classList.add('out'); }, 1800); setTimeout(function () { t.remove(); }, 2400);
+    // toasts stack at the bottom; a quest toast (html) stays a little longer
+    var toastBox = document.createElement('div'); toastBox.className = 'toasts'; document.body.appendChild(toastBox);
+    function toast(msg, cls, html) {
+      var t = document.createElement('div'); t.className = 'toast' + (cls ? ' ' + cls : '');
+      if (html) t.innerHTML = msg; else t.textContent = msg;
+      toastBox.appendChild(t);
+      while (toastBox.children.length > 4) toastBox.removeChild(toastBox.firstChild);
+      var life = cls ? 4200 : 1800;
+      setTimeout(function () { t.classList.add('out'); }, life); setTimeout(function () { t.remove(); }, life + 600);
     }
     ui.toast = toast;
 
@@ -1215,9 +1584,12 @@
       var tl = []; for (var t in s.tradeLevels) tl.push(D.TRADES[t].name + ' +' + s.tradeLevels[t]); if (tl.length) add('Trade levels', tl.join(', '));
       if (s.collected && s.collected.length) add('Collected', s.collected.map(function (c) { return esc(c.name); }).join(', '));
       if (s.guide && s.guide.length) add('First steps', s.guide.map(function (g) { return esc(g.title); }).join(', '));
+      if (s.quests && s.quests.length) add('Quests done', s.quests.map(function (q) { return esc(q.title) + ' <small>(' + esc(zoneName(q.zone)) + ')</small>'; }).join(', '));
+      if (s.questlines && s.questlines.length) add('Questlines', s.questlines.map(function (q) { return esc(q.name) + ' <small>title: ' + esc(q.titleName) + '</small>'; }).join(', '));
       var items = s.items.map(function (it) { return '<div class="it r' + it.rar + '">' + esc(RARITY[it.rar] + ' ' + it.name) + (it.to === 'worn' ? ' <small>(worn)</small>' : it.to === 'sold' ? ' <small>(sold)</small>' : '') + '</div>'; });
       var ended = s.ended.map(function (e) { return '<div>' + esc(taskName(e)) + ': ' + esc(REASON[e.reason] || e.reason) + '</div>'; });
-      modal('<h2>While you were away</h2><p class="away">' + fmtTime(secs) + ' away' + (s.capped ? ' <span class="tag warn">counted up to ' + fmtTime(s.seconds) + '</span>' : '') + '</p>' +
+      var capH = game.state ? Math.round(A.offlineCap(game.state) / 3600) : Math.round(C.offlineCap / 3600);
+      modal('<h2>While you were away</h2><p class="away">' + fmtTime(secs) + ' away' + (s.capped ? ' <span class="tag warn">counted up to ' + fmtTime(s.seconds) + '</span>' : '') + ' <small>(time away counts up to ' + capH + ' h' + (capH > C.offlineCap / 3600 ? ', with the Shrine' : '') + ')</small></p>' +
         (lines.length ? '<div class="card">' + lines.join('') + '</div>' : '<p class="hint">Your hero had nothing to do. Give them a task before you go.</p>') +
         (items.length ? '<h3>Items found (' + items.length + ')</h3><div class="card items">' + items.slice(0, 12).join('') + (items.length > 12 ? '<div class="hint">and ' + (items.length - 12) + ' more</div>' : '') + '</div>' : '') +
         (ended.length ? '<h3>Tasks</h3><div class="card">' + ended.join('') + '</div>' : '') +

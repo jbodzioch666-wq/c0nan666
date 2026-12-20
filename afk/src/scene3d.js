@@ -107,39 +107,64 @@
     try { return !!(window.THREE && window.DC3D && window.DC3D.supported()); } catch (e) { return false; }
   }
 
-  // the game's look tier (0..6, a colour of metal, leather or cloth) for an item of tier 1..12 (copper .. worldheart)
-  var TIER_LOOK = {
-    metal: [0, 1, 2, 3, 4, 5, 6, 6, 2, 3, 5, 6],
-    hide:  [0, 1, 6, 2, 3, 4, 5, 5, 6, 3, 4, 5],
-    cloth: [1, 0, 2, 3, 4, 5, 6, 6, 2, 3, 5, 6]
+  // How an item of tier 1..12 (copper .. worldheart) looks. DC3D's armour has 7 detail steps for plate and leather and 5
+  // for robes (each finer than the last: pads, rivets or studs, trim, a tabard or fur collar, gold or silver trim, spikes;
+  // robes a sash, a trim band, stitched runes, gold trim, a mantle), and gives each step one colour of its own game's
+  // metals and hides (a bright green or blue dragonhide, a beige robe at the second step). Here the detail climbs with our
+  // tier and never starts at the bare step (a plain smooth body read as a crude box), and the colour is our own material's,
+  // muted and natural: the tier's metal for plate and blades, tanned and dyed leathers, wool and silk in the class's tones.
+  var TIER_DETAIL = {
+    metal: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6],
+    hide:  [2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 6],
+    cloth: [1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4]
   };
-  function tierLook(fam, t) { var a = TIER_LOOK[fam] || TIER_LOOK.metal; return a[Math.max(1, Math.min(12, t || 1)) - 1]; }
+  // copper, iron, blacksteel, moonsilver, dragonglass, stormsilver, duskgold, sunsteel, voidiron, starmetal, aetherite, worldheart
+  var METAL_COL = ['#8a5634', '#6e7278', '#34363c', '#a8b0bc', '#264438', '#6e8098', '#7a5e2e', '#b08a40', '#342c40', '#c4ccd8', '#42787a', '#62221c'];
+  // thin .. wyrm leather: tanned browns, then oiled dark hides, dyed and scaled ones
+  var HIDE_COL = ['#5c3e26', '#4e3420', '#3e2a1a', '#4a3a2a', '#343a28', '#3c4048', '#30241e', '#5e4c30', '#28222c', '#4c4842', '#243a38', '#461812'];
+  // robes by the wearer: the Pyromancer in ember wool, the Hexbinder in dusk and violet, anyone else in plain dyed wool
+  var CLOTH_COL = {
+    pyro: ['#5a2a20', '#62301e', '#4a1e18', '#6e341c', '#3e1a14', '#7a3a1e', '#4e1c14', '#84481e', '#32140e', '#722a1a', '#8a4226', '#4a100c'],
+    hex: ['#3a2c46', '#342640', '#281e34', '#4a2e5a', '#22182c', '#3e2450', '#2a1a36', '#52306a', '#1a1222', '#3c2c5c', '#5a3a7a', '#2c0e2c'],
+    any: ['#3c4a62', '#4a4238', '#2e3a4e', '#56483a', '#283448', '#3a4a5a', '#2a2a36', '#5a4a30', '#22222e', '#4a5468', '#2e4a52', '#4a1e1e']
+  };
+  function tierIdx(t) { return Math.max(1, Math.min(12, t || 1)) - 1; }
+  function tierLook(fam, t) { return (TIER_DETAIL[fam] || TIER_DETAIL.metal)[tierIdx(t)]; }
+  function tierCol(fam, t, cls) {
+    if (fam === 'hide') return HIDE_COL[tierIdx(t)];
+    if (fam === 'cloth') return (CLOTH_COL[cls] || CLOTH_COL.any)[tierIdx(t)];
+    return METAL_COL[tierIdx(t)];
+  }
+  // an armour piece of a family at a tier, as DC3D wants it
+  function armour(fam, t, cls) { return { fam: fam, tier: tierLook(fam, t), col: tierCol(fam, t, cls) }; }
 
-  // the hero's look: the class's Depthcrawl look in the people's race, its pieces at the tier (and armour family) of what is worn
+  // the hero's look: the class's Depthcrawl look in the people's race, its pieces at the tier (and armour family) of what is
+  // worn. Nothing worn in a body slot: the plain first-tier piece of the class's own family (not underclothes).
   function heroLook(o) {
     var lk = CLASS_LOOK[o.cls] || 'Fighter', base = window.DC3D.CLASSES[lk] || window.DC3D.CLASSES.Fighter;
-    var look = JSON.parse(JSON.stringify(base)), own = CLASS_FAM[o.cls] || 'metal';
+    var look = JSON.parse(JSON.stringify(base)), own = CLASS_FAM[o.cls] || 'metal', cls = o.cls;
     look.race = RACE[o.people] || 'Human';
     // the Lanternbearer carries a holy book for its relic, not the Cleric's shield
     if (o.cls === 'lantern' && look.gear.offhand) look.gear.offhand = { basis: 'Tome', fam: 'cloth', tier: 2 };
     var g = o.gear || {};
     for (var s in GEAR_KEY) {
       var k = GEAR_KEY[s], piece = look.gear[k], it = g[s];
-      if (!piece) {
-        // the look has no piece there (the Barbarian's bare chest): a worn armour piece adds one of its own family
-        if (it && s !== 'weapon' && s !== 'offhand') look.gear[k] = { fam: it.fam || own, tier: tierLook(it.fam || own, it.tier) };
+      if (s === 'weapon' || s === 'offhand') {
+        if (!piece) continue;
+        if (!it) { if (s === 'offhand') delete look.gear[k]; continue; }
+        if (piece.staff) continue;
+        if (piece.fam === 'cloth') { piece.tier = tierLook('cloth', it.tier); piece.col = tierCol('cloth', it.tier, cls); continue; }   // a tome
+        // a blade, a mace, a shield: the detail of its metal step, the colour of our metal
+        piece.tier = tierLook('metal', it.tier); piece.col = METAL_COL[tierIdx(it.tier)];
         continue;
       }
       if (!it) {
-        // nothing worn there: no helm, no off-hand; the rest stays as plain gear of the lowest tier
-        // (a plain tunic and trousers for the unarmoured: cloth for the casters, leather for the rest, no gauntlets)
-        if (s === 'head' || s === 'offhand' || s === 'hands') { delete look.gear[k]; continue; }
-        if (!piece.staff && s !== 'weapon') look.gear[k] = own === 'cloth' ? { fam: 'cloth', tier: 1 } : { fam: 'hide', tier: 1 };
+        // nothing worn: no helm, no gloves; a bare chest stays bare for the Barbarian; the rest plain gear of tier 1
+        if (s === 'head' || s === 'hands') { delete look.gear[k]; continue; }
+        if (piece) look.gear[k] = armour(own, 1, cls);
         continue;
       }
-      if (piece.staff) continue;
-      if (s !== 'weapon' && s !== 'offhand' && it.fam) piece.fam = it.fam;
-      piece.tier = tierLook(piece.fam || 'metal', it.tier);
+      look.gear[k] = armour(it.fam || own, it.tier, cls);
     }
     return look;
   }

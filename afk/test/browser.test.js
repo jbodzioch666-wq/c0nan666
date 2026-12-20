@@ -82,7 +82,8 @@ async function ensure() {
 // ------------------------------------------------------------------ tests
 // one allowed people per class (all eight peoples used once)
 const PAIRS = [['warden', 'human'], ['purse', 'halfling'], ['pyro', 'gnome'], ['stalker', 'woodelf'], ['lantern', 'dwarf'], ['vow', 'dragonborn'], ['reaver', 'orc'], ['hex', 'tiefling']];
-const NAV_PAGES = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning', 'smithing', 'woodworking', 'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting', 'combat', 'hero', 'collection', 'merchant', 'records'];
+const NAV_PAGES = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning', 'smithing', 'woodworking', 'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting', 'combat', 'quests', 'talents', 'hero', 'collection', 'house', 'merchant', 'records'];
+const NNAV = NAV_PAGES.length;
 const ngReady = () => { const i = document.querySelector('#ngPortrait img'); return i && !document.querySelector('#ngPortrait').classList.contains('loading'); };
 const sceneOk = (i) => (i.counts.hit || 0) + (i.counts.crit || 0) > 0 && (i.counts.swing || 0) + (i.counts.cast || 0) > 0 && i.counts.spawn >= 1;
 // a page with this save in its localStorage (a fresh context: its own storage)
@@ -113,7 +114,7 @@ test('newgame', async () => {
   await page.fill('#ngName', 'Tester');
   await page.click('#ngStart');
   await waitFn(page, () => document.querySelector('#newgame').classList.contains('hidden') && __afk.state && __afk.state.name === 'Tester');
-  await waitFn(page, () => document.querySelectorAll('#nav .nv').length === 18);
+  await waitFn(page, (n) => document.querySelectorAll('#nav .nv').length === n, NNAV);
   const lay = await page.evaluate(() => ({ nav: [...document.querySelectorAll('#nav .nv')].map(b => b.getAttribute('data-page')), groups: [...document.querySelectorAll('#nav .ng-h')].map(h => h.textContent), sh: document.documentElement.scrollHeight, h: innerHeight, inv: document.querySelector('#inv').offsetWidth, card: document.querySelector('#taskCard').textContent }));
   check(lay.nav.join() === NAV_PAGES.join(), 'nav rows ' + lay.nav.join());
   check(lay.groups.join() === 'Gathering,Crafting,Adventure,Town', 'nav groups ' + lay.groups.join());
@@ -521,6 +522,254 @@ test('collection', async () => {
   await shot(page, '16-collection');
 });
 
+// ---------------------------------------------------------------- v3: quests, talents, tempering, the house, loadouts
+// every bag key of a cost into the bag, x times
+async function grantCost(p, costs) {
+  await p.evaluate((costs) => { const S = __afk.state; for (const c of costs) { for (const k in c.ins) S.bag[k] = (S.bag[k] || 0) + c.ins[k]; S.coins += c.coins; } }, costs);
+}
+test('quests', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Questor', people: 'human', cls: 'warden' }); AFK.guideHide(__afk.state, true); __afk.timeScale = 1; });
+  await prep(page, 3, 1);
+  await page.evaluate(() => { AFK.questTick(__afk.state, []); __afk.ui.page('quests'); });
+  await waitFn(page, () => document.querySelectorAll('#page .qzone').length === 2 && document.querySelectorAll('#page .quest').length === 8);
+  check(await page.$eval('#page', e => /The Bramble Road/.test(e.textContent) && /Wolves at the Fence/.test(e.textContent) && /Bramble Warden/.test(e.textContent) && /Opens when the quest before it is done/.test(e.textContent) && /Fine/.test(e.textContent)), 'quests page text');
+  check(await page.evaluate(() => document.querySelectorAll('#page .bands .chip').length === 9), 'quest band pills');
+  // focus: the tracker shows the quest; its button starts the right fight
+  await page.click('#page .quest[data-qid="bramblewood_q1"] [data-act="qfocus"]');
+  await waitFn(page, () => __afk.state.quests.focus === 'bramblewood_q1' && !document.querySelector('#qTrack').classList.contains('hidden') && /Wolves at the Fence/.test(document.querySelector('#qTrack').textContent));
+  await page.click('#qTrack [data-act="qgo"]');
+  await waitFn(page, () => { const t = __afk.state.tasks[0]; return t && t.type === 'fight' && t.zone === 'bramblewood' && t.foe === 0 && t.elite === 'never'; });
+  await waitStage(page, true);
+  // progress: one wolf short, then the fight finishes the quest (log line, toast, reward, the next quest opens)
+  const c0 = await page.evaluate(() => { __afk.state.quests.active.bramblewood_q1 = [5]; __afk.timeScale = 4; return __afk.state.coins; });
+  await waitFn(page, () => __afk.state.quests.done.bramblewood_q1 != null, null, 90000);
+  await page.evaluate(() => { __afk.timeScale = 1; });
+  await waitFn(page, () => /Quest done/.test(document.querySelector('.toasts').textContent), null, 5000);
+  await sleep(250);
+  await shot(page, '30-quest-toast');
+  check(await page.evaluate((c0) => __afk.state.coins > c0 && !!__afk.state.quests.active.bramblewood_q2, c0), 'no reward / next quest');
+  check(await page.$eval('#logList', e => /Quest done: Wolves at the Fence/.test(e.textContent) && /New quest in Bramblewood: Silk and Venom/.test(e.textContent)), 'quest log lines');
+  await page.click('#logTabs [data-log="story"]');
+  await waitFn(page, () => /Quest done: Wolves at the Fence/.test(document.querySelector('#logList').textContent));
+  await page.click('#logTabs [data-log="all"]');
+  // the done quest is collapsed; the focus moved to the next one
+  await waitFn(page, () => !!document.querySelector('#page .quest.done[data-qid="bramblewood_q1"] button.qhead') && __afk.state.quests.focus === 'bramblewood_q2');
+  // a gather and a craft objective start their tasks (quest 3: copper ore, copper bars)
+  await page.evaluate(() => { const S = __afk.state; delete S.quests.active.bramblewood_q2; S.quests.done.bramblewood_q2 = 1; S.quests.active.bramblewood_q3 = [0, 0, 0]; S.bag.ore1 = 20; AFK.setQuestFocus(S, 'bramblewood_q3'); __afk.ui.refresh(); });
+  await waitFn(page, () => document.querySelectorAll('#page .quest[data-qid="bramblewood_q3"] [data-act="qgo"]').length === 3);
+  await shot(page, '31-quests');
+  await page.click('#page .quest[data-qid="bramblewood_q3"] [data-act="qgo"][data-o="0"]');
+  await waitFn(page, () => { const t = __afk.state.tasks[0]; return t && t.type === 'gather' && t.node === 'ore1'; });
+  await page.click('#page .quest[data-qid="bramblewood_q3"] [data-act="qgo"][data-o="1"]');
+  await waitFn(page, () => { const t = __afk.state.tasks[0]; return t && t.type === 'craft' && t.recipe === 'bar1'; });
+  await waitStage(page, false);
+  await sleep(1200);
+  await shot(page, '32-quest-tracker');
+  // the whole line: the elite quest done -> a title; the Hero page picks it; the top bar shows it
+  await page.evaluate(() => { const S = __afk.state; delete S.quests.active.bramblewood_q3; S.quests.done.bramblewood_q3 = 1; S.quests.active.bramblewood_q4 = [1]; __afk.timeScale = 1; });
+  await waitFn(page, () => __afk.state.titles.indexOf('title_bramblewood') >= 0, null, 10000);
+  await waitFn(page, () => /Questline complete/.test(document.querySelector('#logList').textContent));
+  await page.click('#nav [data-page="hero"]');
+  await waitFn(page, () => !!document.querySelector('#page [data-act="title"][data-id="title_bramblewood"]'));
+  await page.click('#page [data-act="title"][data-id="title_bramblewood"]');
+  await waitFn(page, () => __afk.state.title === 'title_bramblewood' && /Bramble Warden/.test(document.querySelector('#hTitle').textContent) && document.querySelector('#hTitle').style.display !== 'none');
+  // nav "!" when a quest opens elsewhere
+  await page.evaluate(() => __afk.ui.events([{ type: 'questOpen', id: 'fen_q1', zone: 'fen', title: 'Coils in the Reeds' }]));
+  await waitFn(page, () => !!document.querySelector('#nav [data-page="quests"] .new'), null, 3000);
+  await page.click('#nav [data-page="quests"]');
+  await waitFn(page, () => !document.querySelector('#nav [data-page="quests"] .new'), null, 3000);
+  await page.evaluate(() => { AFK.cancelTask(__afk.state, 0); });
+});
+
+test('talents', async () => {
+  await ensure();
+  for (const [cls, people, shotName] of [['warden', 'human', '33-talents-warden'], ['hex', 'tiefling', '34-talents-hex']]) {
+    await page.evaluate(([cls, people]) => { __afk.newGame({ name: 'T-' + cls, people, cls }); AFK.guideHide(__afk.state, true); __afk.setLevel(40); __afk.state.coins = 1e6; __afk.ui.page('talents'); }, [cls, people]);
+    await waitFn(page, () => document.querySelectorAll('#page .tbranch').length === 3 && document.querySelectorAll('#page .tnode').length === 15);
+    const free0 = await page.evaluate(() => AFK.talentView(__afk.state).free);
+    check(free0 === 7 && await page.$eval('#page .tpbig b', e => e.textContent === '7'), 'points shown: ' + free0);
+    check(await page.evaluate(() => !!document.querySelector('#nav [data-page="talents"] .new')), 'talents nav "!" with free points');
+    // learn the first node of branch a; a deep node says what it needs
+    const a0 = cls + '_a0';
+    await page.click('#page [data-act="tlearn"][data-id="' + a0 + '"]');
+    await waitFn(page, (a0) => __afk.state.talents.ranks[a0] === 1 && /Now:/.test(document.querySelector('#page [data-id="' + a0 + '"]').textContent), a0);
+    check(await page.$eval('#page [data-id="' + cls + '_a4"]', e => /Needs 8 points in/.test(e.textContent)), 'lock reason');
+    await page.click('#page [data-act="tlearn"][data-id="' + cls + '_a4"]', { force: true });
+    check(await page.evaluate((id) => !__afk.state.talents.ranks[id], cls + '_a4'), 'a locked node was learned');
+    // auto spends the rest
+    await page.click('#page [data-act="tauto"]');
+    await waitFn(page, () => AFK.talentView(__afk.state).free === 0 && !document.querySelector('#nav [data-page="talents"] .new'));
+    await sleep(200);
+    await shot(page, shotName);
+    // reset (asks once), costs coins, gives the points back
+    const coins = await page.evaluate(() => __afk.state.coins), cost = await page.evaluate(() => AFK.respecCost(__afk.state));
+    await page.click('#page [data-act="treset"]');
+    await waitFn(page, () => /Sure/.test(document.querySelector('#page [data-act="treset"]').textContent));
+    await page.click('#page [data-act="treset"]');
+    await waitFn(page, ([c, k]) => AFK.talentView(__afk.state).spent === 0 && __afk.state.coins === c - k, [coins, cost]);
+  }
+});
+
+test('tempering', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Smith', people: 'dragonborn', cls: 'vow' }); AFK.guideHide(__afk.state, true); __afk.setLevel(40); __afk.grantGear(6, 2); __afk.state.coins = 0; });
+  const costs = await page.evaluate(() => [AFK_DATA.temperCost(1), AFK_DATA.temperCost(2), AFK_DATA.temperToolCost('pick', 1)]);
+  await grantCost(page, costs);
+  await page.evaluate(() => __afk.ui.invTab('equipment'));
+  await waitFn(page, () => document.querySelectorAll('#invBody .tslots .chip').length === 10 && !!document.querySelector('#invBody .tcard'));
+  check(await page.$eval('#invBody .tcard', e => /rank 0 \/ 20/.test(e.textContent) && /hero level 24/.test(e.textContent)), 'temper card');
+  await page.click('#invBody .tslots [data-t="chest"]');
+  await waitFn(page, () => /Chest slot/i.test(document.querySelector('#invBody .tcard').textContent));
+  const hp0 = await page.evaluate(() => AFK.heroStats(__afk.state).maxHp);
+  await page.click('#invBody .tcard [data-act="temper"]');
+  await waitFn(page, () => __afk.state.temper.chest === 1 && !!document.querySelector('#invBody .slotbox[data-slot="chest"] .trb'));
+  await page.click('#invBody .tcard [data-act="temper"]');
+  await waitFn(page, () => __afk.state.temper.chest === 2);
+  check(await page.evaluate((h) => AFK.heroStats(__afk.state).maxHp > h, hp0), 'tempering gave no health');
+  await waitFn(page, () => { const b = document.querySelector('#invBody .tcard [data-act="temper"]'); return b && /rank 3/.test(b.textContent) && b.disabled; }, null, 5000);
+  await sleep(200);
+  await shot(page, '35-equipment-tempering');
+  // the tool: from the trade page's tool line
+  await page.click('#nav [data-page="mining"]');
+  await waitFn(page, () => !!document.querySelector('#page .toolline [data-act="temper"][data-t="pick"]'));
+  const t0 = await page.evaluate(() => AFK.actionTime(__afk.state, 'mining', 1));
+  await page.click('#page .toolline [data-act="temper"][data-t="pick"]');
+  await waitFn(page, () => { const r = document.querySelector('#page .trank'), l = document.querySelector('#page .tline'); return __afk.state.temperTools.pick === 1 && r && /\+1/.test(r.textContent) && l && /rank 2/.test(l.textContent); });
+  check(await page.evaluate((t0) => AFK.actionTime(__afk.state, 'mining', 1) < t0, t0), 'tool tempering not faster');
+  await sleep(200);
+  await shot(page, '36-tool-temper');
+  // the Wyrdstone Shard: its own text in the bag
+  await page.evaluate(() => { __afk.state.bag.wyrd = 3; __afk.ui.invTab('bag'); });
+  await waitFn(page, () => !!document.querySelector('#invBody .tile[data-mat="wyrd"]'));
+  await page.click('#invBody .tile[data-mat="wyrd"]');
+  await waitFn(page, () => /remembers being a star/.test(document.querySelector('#pop').textContent) && /Temper with it/.test(document.querySelector('#pop').textContent));
+  await page.evaluate(() => __afk.ui.closePop());
+  // and on a foe card of a zone from level 60
+  await page.evaluate(() => __afk.ui.page('combat'));
+  await page.click('#page [data-act="band"][data-band="5"]');
+  await page.click('#page [data-act="zone"][data-zone="thornwild"]');
+  await waitFn(page, () => /Wyrdstone Shard/.test(document.querySelector('#page').textContent));
+});
+
+test('house', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Mason', people: 'human', cls: 'warden' }); AFK.guideHide(__afk.state, true); __afk.setLevel(30); __afk.state.coins = 0; __afk.ui.page('house'); });
+  await waitFn(page, () => document.querySelectorAll('#page .room').length === 13);
+  check(await page.evaluate(() => document.querySelectorAll('#page .room [data-act="build"]:disabled').length === 13), 'rooms buildable without materials');
+  const costs = await page.evaluate(() => [AFK_DATA.roomCost('vault', 1), AFK_DATA.roomCost('vault', 2), AFK_DATA.roomCost('shrine', 1), AFK_DATA.roomCost('hearth', 1)]);
+  await grantCost(page, costs);
+  await page.click('#page .room[data-room="vault"] [data-act="build"]');
+  await waitFn(page, () => __afk.state.house.vault === 1);
+  await page.click('#page .room[data-room="vault"] [data-act="build"]');
+  await waitFn(page, () => __afk.state.house.vault === 2 && AFK.bagSize(__afk.state) === 56);
+  await page.click('#page .room[data-room="shrine"] [data-act="build"]');
+  await page.click('#page .room[data-room="hearth"] [data-act="build"]');
+  await waitFn(page, () => __afk.state.house.shrine === 1 && __afk.state.house.hearth === 1 && /14h/.test(document.querySelector('#tAway').textContent));
+  await page.evaluate(() => __afk.ui.invTab('bag'));
+  await waitFn(page, () => /of 56/.test(document.querySelector('#invBody').textContent));
+  check(await page.$eval('#page', e => /\+16 bag slots/.test(e.textContent) && /\+2 hours of time away/.test(e.textContent) && /Raise to 3/.test(e.textContent)), 'house page effects');
+  await sleep(200);
+  await shot(page, '37-house');
+});
+
+test('loadouts', async () => {
+  await ensure();
+  await page.evaluate(() => {
+    __afk.newGame({ name: 'Packer', people: 'human', cls: 'warden' }); AFK.guideHide(__afk.state, true); __afk.setLevel(12); __afk.grantGear(3, 1);
+    const S = __afk.state; S.settings.autoEquip = false;
+    S.items.push(AFK.makeItem(S, AFK_DATA.CLASSES.warden.weapon, 2, 3)); S.items.push(AFK.makeItem(S, 'helm', 2, 2));
+    __afk.ui.invTab('loadouts');
+  });
+  await waitFn(page, () => !!document.querySelector('#invBody #loName'));
+  await page.fill('#invBody #loName', 'Hunting');
+  await page.click('#invBody [data-act="losave"]');
+  await waitFn(page, () => __afk.state.loadouts.length === 1 && __afk.state.loadouts[0].name === 'Hunting' && document.querySelectorAll('#invBody .lo').length === 1);
+  // a second set: the other sword and helm on
+  const ids = await page.evaluate(() => { const S = __afk.state, sw = S.items.find(i => i.slot === 'weapon'), hm = S.items.find(i => i.base === 'helm'); AFK.equip(S, sw.id); AFK.equip(S, hm.id); __afk.ui.refresh(); return [sw.id, hm.id]; });
+  await page.fill('#invBody #loName', 'Mining');
+  await page.click('#invBody [data-act="losave"]');
+  await waitFn(page, () => __afk.state.loadouts.length === 2 && __afk.state.curLoadout === 1);
+  // rename
+  await page.click('#invBody .lo:nth-child(2) [data-act="loren"]');
+  await page.fill('#invBody input[data-act="lorn"]', 'Mining kit');
+  await page.press('#invBody input[data-act="lorn"]', 'Enter');
+  await waitFn(page, () => __afk.state.loadouts[1].name === 'Mining kit');
+  // apply the first: the old sword back
+  await page.click('#invBody .lo:nth-child(1) [data-act="loapply"]');
+  await waitFn(page, (sw) => __afk.state.curLoadout === 0 && __afk.state.gear.weapon.id !== sw && /Hunting/.test(document.querySelector('#invBody .lomsg').textContent), ids[0]);
+  // auto-switch: gathering puts on the second set
+  await page.selectOption('#invBody select[data-k="gather"]', '1');
+  await waitFn(page, () => __afk.state.autoLoadout.gather === 1);
+  await page.click('#nav [data-page="mining"]');
+  await page.click('#page [data-act="gather"][data-id="ore1"]');
+  await waitFn(page, (sw) => __afk.state.curLoadout === 1 && __afk.state.gear.weapon.id === sw, ids[0], 10000);
+  await waitFn(page, () => /Mining kit/.test(document.querySelector('#logList').textContent), null, 5000);
+  // the missing-item report: the first set's sword sold
+  const gone = await page.evaluate(() => { const S = __afk.state, id = S.loadouts[0].gear.weapon; AFK.sellItem(S, id); __afk.ui.refresh(); return id; });
+  await page.click('#invBody .lo:nth-child(1) [data-act="loapply"]');
+  await waitFn(page, () => /Missing: Weapon/.test(document.querySelector('#invBody .lomsg').textContent));
+  await sleep(200);
+  await shot(page, '38-loadouts');
+  // delete asks once
+  await page.click('#invBody .lo:nth-child(2) [data-act="lodel"]');
+  await page.click('#invBody .lo:nth-child(2) [data-act="lodel"]');
+  await waitFn(page, () => __afk.state.loadouts.length === 1);
+  await page.evaluate(() => { AFK.cancelTask(__afk.state, 0); __afk.ui.invTab('bag'); });
+});
+
+test('trade-xp', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Delver', people: 'dwarf', cls: 'warden' }); const S = __afk.state; __afk.setLevel(30); S.trades.mining.lvl = 40; S.trades.mining.xp = 1234; __afk.ui.page('mining'); });
+  const want = await page.evaluate(() => AFKUI.fmt(1234) + ' / ' + AFKUI.fmt(AFK.tradeXpToNext(40)) + ' XP');
+  await waitFn(page, (w) => document.querySelector('#page .xprow .bar span').textContent === w, want);
+  check(await page.evaluate(() => AFK.tradeXpToNext(40) < AFK.xpToNext(40)), 'trade curve not gentler');
+  const navW = await page.evaluate(() => document.querySelector('#nav [data-page="mining"] .bar i').style.width);
+  const exp = await page.evaluate(() => (1234 / AFK.tradeXpToNext(40) * 100).toFixed(1) + '%');
+  check(navW === exp, 'nav trade bar ' + navW + ' vs ' + exp);
+});
+
+test('offline-quests', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Away', people: 'human', cls: 'warden' }); });
+  await prep(page, 3, 1);
+  await page.evaluate(() => { const S = __afk.state; AFK.questTick(S, []); S.quests.active.bramblewood_q1 = [4]; AFK.setTask(S, { type: 'fight', zone: 'bramblewood', foe: 0, elite: 'never' }); __afk.save(); });
+  await page.evaluate(() => __afk.awayFor(1800));
+  await waitFn(page, () => !!(window.__afk && __afk.lastOffline) && !document.querySelector('#modal').classList.contains('hidden'));
+  const s = await page.evaluate(() => __afk.lastOffline.summary);
+  check(s.quests && s.quests.some(q => q.id === 'bramblewood_q1'), 'offline summary without the quest: ' + JSON.stringify(s.quests));
+  check(await page.$eval('#modal', e => /Quests done/.test(e.textContent) && /Wolves at the Fence/.test(e.textContent)), 'offline modal quests');
+  await sleep(400);
+  await shot(page, '39-offline-quests');
+  await page.click('#modal [data-m="close"]');
+});
+
+// close-ups of every class in its own armour at tiers 1, 6 and 12 (DC3D.portrait of the scene's heroLook)
+test('hero-looks', async () => {
+  await ensure();
+  const out = path.join(SHOTS, '40-hero-looks.png');
+  const n = await page.evaluate(async () => {
+    const P = { warden: 'human', purse: 'halfling', pyro: 'gnome', stalker: 'woodelf', lantern: 'dwarf', vow: 'dragonborn', reaver: 'orc', hex: 'tiefling' }, D = AFK_DATA;
+    const W = 150, H = 200, cv = document.createElement('canvas'); cv.width = W * 12; cv.height = H * 2 + 40;
+    const g = cv.getContext('2d'); g.fillStyle = '#100d0a'; g.fillRect(0, 0, cv.width, cv.height); g.font = '12px sans-serif'; g.fillStyle = '#cbbfa8';
+    let i = 0, ok = 0;
+    for (const c of D.CLASS_IDS) for (const t of [1, 6, 12]) {
+      const K = D.CLASSES[c], gear = { weapon: { tier: t, rar: 1 } };
+      if (K.offhand) gear.offhand = { tier: t, rar: 1 };
+      for (const s of ['head', 'chest', 'legs', 'hands', 'feet']) gear[s] = { tier: t, rar: 1, fam: K.fam };
+      const pic = await DC3D.portrait({ hero: AFKScene.heroLook({ cls: c, people: P[c], gear }) }, [W, H]).catch(() => null);
+      const x = (i % 12) * W, y = Math.floor(i / 12) * (H + 20);
+      if (pic) { g.drawImage(pic, x, y, W, H); ok++; }
+      g.fillText(K.name + ' T' + t, x + 6, y + H + 14); i++;
+    }
+    window.__looks = cv.toDataURL('image/png');
+    return ok;
+  });
+  check(n === 24, 'hero portraits drawn: ' + n);
+  const b64 = await page.evaluate(() => window.__looks.split(',')[1]);
+  fs.writeFileSync(out, Buffer.from(b64, 'base64'));
+});
+
 test('pages', async () => {
   await ensure();
   await page.click('#nav [data-page="hero"]');
@@ -573,7 +822,7 @@ test('v1-save', async () => {
   const save = JSON.stringify({ v: 1, lastSeen: Date.now(), save: JSON.stringify({ format: 'depthcrawl-afk', v: 1, state: v1 }) });
   const { c, p } = await pageWithSave(save);
   const s = await p.evaluate(() => ({ from: __afk.state.migratedFrom, name: __afk.state.name, nav: document.querySelectorAll('#nav .nv').length, ng: document.querySelector('#newgame').classList.contains('hidden') }));
-  check(s.from === 1 && s.name === 'Old' && s.nav === 18 && s.ng, 'v1 save not loaded: ' + JSON.stringify(s));
+  check(s.from === 1 && s.name === 'Old' && s.nav === NNAV && s.ng, 'v1 save not loaded: ' + JSON.stringify(s));
   await waitStage(p, true);
   await waitFn(p, () => __afk.view().phase === 'fight' || __afk.view().phase === 'approach', null, 30000);
   check(await p.evaluate(() => /Hunt|Delvings/.test(document.querySelector('#taskCard').textContent) && __afk.scene.info().pet && __afk.scene.info().pet.key === 'wolf'), 'v1 save: task card / wolf');
@@ -635,7 +884,7 @@ test('phone', async () => {
   await waitStage(p, true);
   await sleep(2500);
   check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone page wider than the screen');
-  check(await p.evaluate(() => document.querySelectorAll('#page .mnav .chip').length === 18), 'phone page chips');
+  check(await p.evaluate((n) => document.querySelectorAll('#page .mnav .chip').length === n, NNAV), 'phone page chips');
   await p.screenshot({ path: path.join(SHOTS, '22-phone-tasks.png') });
   await p.tap('#page .mnav [data-page="alchemy"]');
   await waitFn(p, () => __afk.ui.st.page === 'alchemy');
@@ -644,6 +893,13 @@ test('phone', async () => {
   await p.evaluate(() => __afk.ui.page('collection'));
   await sleep(500);
   await p.screenshot({ path: path.join(SHOTS, '24-phone-collection.png') });
+  for (const pg of ['quests', 'talents', 'house']) {
+    await p.evaluate((pg) => __afk.ui.page(pg), pg);
+    await waitFn(p, (pg) => document.querySelector('#page h2') && document.querySelector('#page h2').textContent.toLowerCase().indexOf(pg) >= 0, pg, 5000);
+    await sleep(400);
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone ' + pg + ' wider than the screen');
+    await p.screenshot({ path: path.join(SHOTS, '24-phone-' + pg + '.png') });
+  }
   await p.tap('#mTabs [data-m="bag"]');
   await waitFn(p, () => document.body.classList.contains('m-bag') && document.querySelector('#inv').offsetHeight > 300);
   await sleep(300);

@@ -21,7 +21,7 @@
  *           usable(state, item) / itemStats(item, fam?) / itemValue(state, item) / itemScore(item, state?)
  *   Items:  useItem(state, bagKey) (food, potion, elixir); setPet(state, fam); canPlay(cls, people)
  *   Info:   foeDrops(zone, foe) (exact drop table), tradeCap(state), xpBonus(state), buffs(state)
- *   Formulas (pure): xpToNext(L), foeXp(F, elite, rare), gapScale(L, F), hitChance(aL, dL, acc, eva),
+ *   Formulas (pure): xpToNext(L) (hero), tradeXpToNext(L) (trades), foeXp(F, elite, rare), gapScale(L, F), hitChance(aL, dL, acc, eva),
  *           armourReduction(A, attackerLvl), foeStats(foe, elite, rare), actionTime(state, trade, reqLvl)
  *   v3:     questView / setQuestFocus / setTitle; talentView / learnTalent / resetTalents / talentAuto;
  *           temperView / temper (aliases honeView / hone); houseView / buildRoom; saveLoadout / applyLoadout /
@@ -65,6 +65,11 @@
   function xpToNext(L) {
     if (L >= C.maxLevel) return Infinity;
     return Math.round(C.xpA * Math.pow(L, C.xpP) + C.xpB + C.xpC * Math.pow(Math.max(0, L - C.xpL), C.xpQ));
+  }
+  // the trades' own curve (CONST tx*): the hero's v3 curve is steeper than a trade needs
+  function tradeXpToNext(L) {
+    if (L >= C.maxLevel) return Infinity;
+    return Math.round(C.txA * Math.pow(L, C.txP) + C.txB + C.txC * Math.pow(Math.max(0, L - C.txL), C.txQ));
   }
   function foeXp(F, elite, rare) { return (C.foeXpBase + C.foeXpPerLvl * F) * (elite ? C.eliteXp : rare ? C.rareXp : 1); }
   function gapScale(L, F) {
@@ -394,13 +399,13 @@
     if (T.lvl >= C.maxLevel) return;
     var cap = tradeCap(S);
     T.xp += xp;
-    while (T.lvl < C.maxLevel && T.lvl < cap && T.xp >= xpToNext(T.lvl)) {
-      T.xp -= xpToNext(T.lvl); T.lvl++;
+    while (T.lvl < C.maxLevel && T.lvl < cap && T.xp >= tradeXpToNext(T.lvl)) {
+      T.xp -= tradeXpToNext(T.lvl); T.lvl++;
       ev(S, E, { type: 'tradeLevel', trade: trade, level: T.lvl });
       log(S, D.TRADES[trade].name + ' reached level ' + T.lvl + '.');
     }
     if (T.lvl >= C.maxLevel) T.xp = 0;
-    else if (T.lvl >= cap && T.xp > xpToNext(T.lvl)) T.xp = xpToNext(T.lvl);   // capped: the bar stays full
+    else if (T.lvl >= cap && T.xp > tradeXpToNext(T.lvl)) T.xp = tradeXpToNext(T.lvl);   // capped: the bar stays full
   }
 
   // ---- Tasks ------------------------------------------------------------------------------
@@ -1896,6 +1901,11 @@
     });
     addV3(S);
     if (S.hero) questUnlock(S, null);
+    // the trades' own curve (v3.1): levels stay; XP past a level's need is clamped (just below it, full at the cap)
+    if (S.hero) for (var tk in S.trades) {
+      var Tt = S.trades[tk], need = tradeXpToNext(Tt.lvl);
+      if (Tt.xp > need) Tt.xp = Tt.lvl >= tradeCap(S) ? need : need - 1;
+    }
     D.SLOTS.forEach(function (sl) { if (S.gear[sl] === undefined) S.gear[sl] = null; });
     if (!S.act || !S.act.phase) S.act = idleAct();
     if (S.act.f) ['potCd', 'mendCd', 'ward'].forEach(function (k3) { if (S.act.f[k3] == null) S.act.f[k3] = 0; });
@@ -1914,7 +1924,7 @@
     makeItem: makeItem, rollGear: rollGear, recipeXp: recipeXp, foeDrops: foeDrops, makeFoe: makeFoe,
     useItem: useItem, setPet: setPet, canPlay: canPlay, buffs: buffs, tradeCap: tradeCap, xpBonus: xpBonus,
     guideView: guideView, guideCount: guideCount, guideHide: guideHide, guideTick: guideTick,
-    xpToNext: xpToNext, foeXp: foeXp, gapScale: gapScale, hitChance: hitChance, armourReduction: armourReduction,
+    xpToNext: xpToNext, tradeXpToNext: tradeXpToNext, foeXp: foeXp, gapScale: gapScale, hitChance: hitChance, armourReduction: armourReduction,
     foeStats: foeStats, actionTime: actionTime, zoneById: zoneById, zoneForLevel: zoneForLevel, coverDef: coverDef,
     rand: rand, foodCount: foodCount, potionCount: potionCount, absorb: absorb, newSummary: newSummary, clone: clone,
     // v3 systems

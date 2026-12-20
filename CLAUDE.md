@@ -18,9 +18,8 @@ and an offline catch-up are the same maths and can be tested headless.
 
 The full game (rules and data, v2, 2026-12-20): 8 classes, 8 peoples in 2 factions, 13 trades, 18 zones to level
 100, 12 material tiers, 10 gear slots, drop tables, rare beasts, collectibles, potions and elixirs, enchants, offline
-for all of it, save v2 with a v1 migration; the page shows all of it (2026-12-20). v3 (rules, data and tests only,
-2026-12-20; the page doesn't show them yet, see "UI follow-up"): zone questlines, talents, tempering (slot ranks),
-the house, loadouts; save v3 with a v2 migration. Not built yet: a simulated realm, achievements.
+for all of it, save v2 with a v1 migration; the page shows all of it (2026-12-20). v3 (2026-12-20, rules and
+page): zone questlines, talents, tempering (slot ranks), the house, loadouts; save v3 with a v2 migration. Not built yet: a simulated realm, achievements.
 
 ### Stats and formulas
 
@@ -28,7 +27,9 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
 
 - Level 1..100. XP to the next level `round(28 L^2.33 + 100 + 4 max(0, L-20)^3)` (fitted with `balance.js
   --xpfit` to the hour targets for a hero using all the v3 systems; v2 was `24 L^2.33 + 100 + 0.5 (L-20)^3`).
-  Trades level on the same curve. XP from a foe of level F `8 + 5F`, x3 elite, x6 rare; scaled down by the level gap
+  Trades have their own gentler curve (v3.1) `round(24.5 L^2.33 + 100 + 1.25 max(0, L-20)^3)` (`tradeXpToNext`,
+  CONST txA/txP/txB/txC/txL/txQ, fitted with `balance.js --tradefit`; trade levels kept on load, XP within the level
+  clamped to the new need). XP from a foe of level F `8 + 5F`, x3 elite, x6 rare; scaled down by the level gap
   `clamp(1 - 0.1(L - F - 2), 0.2, 1.2)` when L > F + 2; x `xpBonus` (+0.05% per trade level above 1, summed over
   all 13 trades: the brief's 0.2% gave +30% at 100 and broke the curve).
 - Hero base: HP `50 + 14L`, power `3.4 + 1.6L`, scaled by class and people; mana for casters `40 + 6L`, +4% of max a
@@ -155,10 +156,11 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
 - Peoples: 3.2% apart (vs Human on the same classes: Dragonborn +2.7%, Tiefling +2.0%, the rest within 0.8%).
 - Hours online to level with all systems (target): 10 1.6 (1.5), 20 9.5 (12), 35 39.1 (40), 50 97.2 (90), 60 153
   (150), 100 609 (600). Bare (v2 play on the v3 curve): 10 1.8, 20 11.3, 35 48.9, 50 133, 60 229, 100 1135.
-- Trade hours (best node, best tools, no v3 speed-ups): gathering 10 2.1, 20 8.5, 35 27, 50 60, 60 90, 100 277;
-  crafting (smelting, materials on hand) 10 1.0, 20 4.8, 35 18, 50 45, 60 73, 100 304 (v2: 152 and 158 to 100;
-  slower because trades share the steeper hero curve; tool tempering, trade talents and house rooms give back up
-  to ~+30-60% speed in a trade).
+- Trade hours on the trades' own curve (`balance.js --trades`; best node, best tools; all systems = tool tempering,
+  trade talents, house rooms at the hero level a trade level needs, targets 150 / 160): gathering 10 1.9, 20 7.5,
+  35 23.1, 50 46.1, 60 64.2, 100 149.4; crafting (smelting, materials on hand) 10 0.9, 20 4.0, 35 14.4, 50 32.5, 60
+  49.1, 100 159.6. With no systems: gathering 100 in 176 h, crafting 187 h (v2: 152 / 158; v3 on the hero curve
+  had been 277 / 304).
 
 ### Zone questlines (v3)
 
@@ -251,9 +253,17 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
 - **Top bar**: title, hero name and "Level N People Class · Faction", Health (and the Aegis ward) / Mana (casters;
   Kindling) / XP bars with the text inside, coins, the offline cap badge, Save (save text, copy, download) and Menu.
 - **Left nav** in groups: Gathering (Mining, Woodcutting, Herbalism, Fishing, Skinning), Crafting (Smithing,
-  Woodworking, Leatherworking, Tailoring, Alchemy, Cooking, Enchanting, Jewelcrafting), Adventure (Combat, Hero,
-  Collection), Town (Merchant, Records); icon, name, level (red when at the trade cap), a thin XP line, "!" when a
-  level opened something, a band's zone opened or a first collectible came.
+  Woodworking, Leatherworking, Tailoring, Alchemy, Cooking, Enchanting, Jewelcrafting), Adventure (Combat, Quests,
+  Talents, Hero, Collection), Town (House, Merchant, Records): 21 pages; icon, name, level (red when at the trade
+  cap; Quests done/72, Talents "N free", House levels/56 or "lvl 10"), a thin XP line, "!" when a level opened
+  something, a band's zone opened, a first collectible came, a quest opened or finished, or talent points are free.
+- **Top bar** also shows the chosen title under the hero name (hidden on phone); the offline badge reads
+  `A.offlineCap` (the Shrine adds hours).
+- **Quest tracker** (`#qTrack`, bottom-left of the scene; top-right and short on phone): the focused quest, else
+  the open quest of the current fight zone, else the one nearest the hero's level; zone, title (click: Quests page
+  at its band), objectives with have/need, a Go button for the next objective, x hides it until the next quest.
+- **Toasts** stack at the bottom centre (4 at most); quest toasts are larger cards (Quest done with rewards, New
+  quest, Questline complete with the title; several quests opening at once give one "N new quests" toast).
 - **Centre**: the 3D scene as a banner (37% of the column) with the **task card** over its top-left (task name,
   "N done / slain", the action or foe-HP bar, Stop, queued chips with x); then the **First steps** guide card
   (k of N, title, line, reward, Show me, Hide); then the selected page (scrolls); then the **log dock** with tabs
@@ -279,20 +289,42 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   - Collection: counts (collected, trophies, mounts, rare beasts slain); per band, each zone's elite trophy, rare
     trophies and mount (found: name, count, when; not found: a dark silhouette and where it comes from with its
     chance); a list of every rare beast with its portrait (greyed until slain) and kill count.
-  - Merchant (stacks grouped by kind, junk gear), Records (state.stats, every trade's level).
+  - Quests: counts (done, lines, titles, Mason's Marks), "Open now" chips, 9 band pills (dot: a quest open there,
+    tick: all lines done), then the band's two zones as cards: the line name and its whole-line reward (title,
+    coins, XP, marks, +1 talent point for delves), then the 4 quests in order: done ones collapsed (click shows),
+    locked ones greyed with "Opens at level N" / "Opens when the quest before it is done", open ones with story,
+    objectives (text, have/need bar, a button that sets the task: Fight foe index / Roam / elite only / the node's
+    verb / the recipe's verb, disabled with the level or materials missing), reward line (coins, XP, rarity and
+    slot with ilvl, Mason's Mark) and Track (`setQuestFocus`; a done focused quest passes the focus on).
+  - Talents: free points big, spent / total, from levels and from delve lines, the next point's level; Auto
+    (`talentAuto`), Reset with its cost (asks once); a chip row of every talent effect now; three branch columns
+    with 5 node tiles each (name, rank pips, effect now / next or the description, Learn or the lock reason).
+  - House: counts (rooms, levels, bag slots, time away), the house's total effects as chips, 13 room cards (name,
+    pips, text, effect now and at the next level, hero level needed, cost with have-counts, Build / Raise or the
+    reason).
+  - Hero adds a title chooser (`setTitle`), a talents line, tool tempering ranks.
+  - Trade pages: the tool line shows its tempering rank (+N) and a Temper line (next rank, cost with have-counts or
+    the hero level it opens at); talent and house speed-ups for the trade.
+  - Merchant (stacks grouped by kind, junk gear), Records (state.stats with quests, every trade's level).
 - **Right column**: icon tabs Bag (help line with total value, rarity legend, gear tiles (rings: Wear left / right),
   materials in groups with group chips: Food and drink, Ore and bars, Wood, Herbs and cloth, Fish, Hides and
   leather, Gems and essences, Goods, Junk; a click opens a popover with stats and the worn compare and Equip / Sell
   / Salvage, or for food, potions and elixirs Eat / Drink (`useItem`), plus the trade page that uses it), Equipment
   (the 10 slots in a body layout: ring, head, neck / weapon, chest, off-hand / hands, legs, ring / feet; slot
-  enchants in violet; the 5 tools; summed stats), Abilities (all 8 class kits and 8 peoples: how often each fires,
+  enchants in violet and tempering ranks (+N, blue) on the tiles; the 5 tools (click: their temper panel); a
+  Tempering section: chips for the 10 slots, a card for the chosen slot or tool with rank pips, now, next rank,
+  hero level needed, cost with have-counts (Wyrdstone Shards past rank 10), Temper; summed stats), Loadouts (save
+  current with a name, per set: Apply, Save here, Rename, Delete (asks once), the pieces as icons (dashed when
+  gone), pieces / missing / talent points / auto use; the last apply's report with missing pieces; three
+  auto-switch selects for fighting, gathering, crafting), Abilities (all 8 class kits and 8 peoples: how often each fires,
   live counters in a fight: next special, kindling, hex left, ward, Aegis used, sundered, rage, companion).
 - **Log**: every v2 event has a line (drinks, elixirs and their end, Mending / Mercy heals, the ward, sunder, hex
   ticks, the companion's strikes, rare beast appears and falls, collectibles, enchants, bonus gathers); combat
   lines to Combat, loot and collectibles to Loot, trade lines to Trades, the saved milestones (rare finds too) to
-  Your story.
+  Your story. v3: "New quest", "Quest step done" (only when an objective finishes), "Quest done", "Questline
+  complete", loadout changes (to Your story too).
 - **Phone** (<= 820 px): compact top bar, the scene on top, a bottom tab bar Tasks (page chips for all 18 pages,
-  scrolling, + page), Bag, Log.
+  scrolling, + page; 21 pages), Bag, Log.
 - Fights in the scene: hero on the left, the foe walks in from the right, the Stalker's beast or the Hexbinder's
   Bound Spirit (a pale glowing specter) between them a step back; strikes, hits, deaths and loot timed to the
   rules' events; a rare beast comes with a purple ring and banner. On return, an offline summary.
@@ -329,7 +361,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
   food/dish/pot/might/guard/swift 1..12, burnt, the 38 goods), `<base><tier>` through gear() and `<tool><tier>`
   through tool() (tiers 1..12), the collectible ids (`<zone>_trophy`, `<zone>_mount`, `<zone>_rareN`), `nav_<page>`
-  for the 18 pages, `tab_bag|equipment|abilities`, `people_<id>`, `pet_<fam>` (fallback when no portrait), coins;
+  for the 21 pages (v3 added `nav_quests`, `nav_talents`, `nav_house`), `tab_bag|equipment|loadouts|abilities`
+  (`tab_loadouts` new), the bag keys `mark` and `wyrd`, `people_<id>`, `pet_<fam>` (fallback when no portrait), coins;
   `ui.iconKeys()` lists what a session asked for. Optional: without an icon (or when an image fails) ui.js draws a
   tinted tile with the item's initials.
 - `afk/src/`: the game. Keep rule/simulation files free of DOM and THREE, exporting to `window` in the browser and
@@ -352,8 +385,12 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     curse (hex, enchanting), shield (Aegis) are used.
   - `scene3d.js` (AFKScene): the 3D view, no rules. Hero (DC3D.hero: `CLASS_LOOK` warden Fighter, purse Rogue,
     pyro Wizard, stalker Ranger, lantern Cleric (a holy book for the shield), vow Paladin, reaver Barbarian, hex
-    Warlock; `RACE` from the people; pieces at the look tier of what is worn (12 tiers mapped onto DC3D's 7 per
-    family), in the worn item's armour family; `heroLook`) left at (0, 0, 0.25), foe (DC3D.creature, roster entry;
+    Warlock; `RACE` from the people; pieces in the worn item's armour family with DC3D's detail step climbing with our tier (`TIER_DETAIL`:
+    metal 1..6, hide 2..6 (studs from T1), cloth 1..4) in our own muted colours (`METAL_COL`, `HIDE_COL`,
+    `CLOTH_COL` by class: ember for Pyromancer, violet for Hexbinder); empty armour slots show tier-1 pieces of the
+    class's own family where the base look has one, empty head / hands / off-hand show nothing; `heroLook`. Fixed
+    2026-12-20: the old map put tier 1 on DC3D's bare step 0 (a plain brown box of a leather body) and cloth on
+    'Splitbark' beige, and jumped about in DC3D's own bright colours) left at (0, 0, 0.25), foe (DC3D.creature, roster entry;
     elites boss:true and a gold ring, rares a purple ring and banner) at foeX by its size, walking in on 'approach';
     the companion (`setCompanion(view.pet)`: wolf from the beast roster, hawk, panther, cave bear from the extras,
     the Bound Spirit as the undead roster's specter made see-through) at (0.34, 0, -0.62) in fights, striking on
@@ -388,12 +425,18 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   Covers the new-game screen (class rows with pictures, faction groups), a disallowed pair, each of the 8 classes
   (each with another people) to a first won fight (companion figures for Stalker and Hexbinder), one zone of each
   band mid-fight with a different class, a tour of the other nine zones' places, an elite, a rare beast (callout,
-  task card, log), all 18 nav pages and "!" marks, mining / cooking with the task card, queue chips and Stop, all
+  task card, log), all 21 nav pages and "!" marks, mining / cooking with the task card, queue chips and Stop, all
   13 trade pages starting a task in their place, the combat page (cards, bands, zone tabs, rare card, roam), the
   guide, log tabs with the v2 events, the bag (rings, groups, popover equip / sell / use), equipment with 10 slots
   and enchants, potion and elixir use, the Hexbinder's abilities, the pet chooser, the collection, hero / merchant
   / records, save/reload, a v1 save loading in the page, a 2 h offline summary, fps, 1920x1080 and phone 390x844
-  (tasks, alchemy, collection, bag, equipment, log); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
+  (tasks, alchemy, collection, quests, talents, house, bag, equipment, log). v3 tests: quests (page, focus and
+  tracker, the Go button's fight, a quest finishing in a fight with toast and log lines, gather / craft objective
+  buttons, a whole line giving a title chosen on the Hero page and shown in the top bar, the nav "!"), talents
+  (Shieldwarden and Hexbinder: learn, lock reason, Auto, Reset), tempering (a slot twice, the tool from the mining
+  page, the shard's popover, shards on a level-60 foe card), the house (Vault twice: bag 56; Shrine: 14 h badge),
+  loadouts (save, rename, apply, auto-switch on a gather task, the missing report, delete), the trade XP bars on
+  `tradeXpToNext`, quests in the offline summary, and a hero-look sheet (8 classes at tiers 1, 6, 12); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
   A missing `models/parts/*_PARTS.js` is noted, not failed. The Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF, TFX_0-3)
   and Dragonborn (DBN) files were added 2026-12-20 from `build-idle-3d.py depthcrawl.html --parts all --kits none`
   (the Idle branch's tool run on this branch's rs-983 depthcrawl.html; its m3d.js came out byte-identical to ours).
@@ -416,7 +459,7 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
 - Tasks (current + 3 queued): `setTask`, `queueTask`, `cancelTask(i)`, `clearTasks`; `{type:'fight', zone, foe?
   (index), foeLvl?, elite?: auto|never|only, count?}` | `{type:'gather', node: ore|log|herb|fibre|fish|skin 1..12,
   count?}` | `{type:'craft', recipe, count?}`. They return `{ok, why}`.
-- Formulas: `xpToNext(L)`, `foeXp(F, elite, rare)`, `foeStats(foe, elite, rare)`, `xpBonus(state)`,
+- Formulas: `xpToNext(L)` (the hero), `tradeXpToNext(L)` (trades, v3.1), `foeXp(F, elite, rare)`, `foeStats(foe, elite, rare)`, `xpBonus(state)`,
   `tradeCap(state)`, `actionTime(state, trade, lvl)`, `foeDrops(zone|id, foe) -> {kind, coins, goods [{key,
   chance}], gear {chance, ilvl, rarity [5], slots {slot: share}}, ess {key, chance}, collectibles [{key, chance}]}`.
 - Gear: `equip(state, id, slot?)` (rings pick ring1/ring2), `unequip(state, slot | 'ring')`, `equipBest`,
@@ -465,24 +508,7 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
     `temper {slot: rank}`, `temperTools {tool: rank}`, `house {room: level}`, `loadouts`, `autoLoadout {fight,
     gather, craft}`, `curLoadout`, `stats.quests/questlines`. Migration v2 -> v3 adds them empty (no points
     spent; the level's points are free to spend), opens each reached zone's first quest, `migratedFrom: 2`.
-- **UI follow-up** (the page doesn't show v3 yet):
-  - A Quests page (nav, Adventure): per band/zone the line with its quests, objectives with have/need bars, rewards
-    (coins, XP, item rarity and slot, marks), locked quests with their level; a focus pin and a small tracker card
-    under the task card; "Fight" / "Gather" / "Make" buttons from an objective (foe index, node, recipe); the log
-    lines and toasts for questOpen / questProgress (throttled) / questDone / questlineDone; titles in the Hero page
-    (`setTitle`) and the top bar; "!" on the nav when a quest opens or finishes; the offline summary's quests.
-  - A Talents page (Hero): three branch columns, nodes with rank pips, text, lock reason; Learn, Reset (cost),
-    points and where the next comes from; maybe an "Auto" button (`talentAuto`).
-  - Tempering: in Equipment, each slot's rank and next cost (goods with have-counts, coins, shards), a Temper button;
-    tools likewise; the Wyrdstone Shard in the bag (special text) and on foe cards of zones 60+.
-  - A House page (Town): 13 room cards with level pips, effect now and next, cost with have-counts, Build; the
-    Mason's Mark in the bag; a 3D house is a later art job.
-  - Loadouts: a strip in Equipment (save, rename, apply, delete; missing-item report) and the three auto-switch
-    choices; a log line for 'loadout' events.
-  - Read the rules' caps: `A.bagSize(S)` instead of `C.bagSize` (Bag help, Records) and `A.offlineCap(S)` instead
-    of `C.offlineCap` (top bar badge).
-  - Optional: give trades their own XP curve (they share the hero's steeper v3 curve; the trade bars read
-    `A.xpToNext`, so the page and the rules would change together).
+- **Later**: a 3D house (an art job); the quest tracker could also list a second quest.
 - **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
 
 Code and patterns to borrow (read only): Depthcrawl Idle's `idle/` on `claude/jolly-euler-pyeobq` (deterministic
