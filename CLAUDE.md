@@ -22,26 +22,43 @@ NPC market, pets, achievements.
 
 ### Stats and formulas
 
-- Level L 1..20 (cap 100 later). XP to the next level: `round(80 * L^1.9)`. XP from a foe of level F:
-  `8 + 5F`, x3 elite; scaled by level gap `clamp(1 - 0.1*(L - F - 2), 0.2, 1.2)` when L > F + 2.
-- Hero base: HP `50 + 14L`, power `3 + 1.4L`, both scaled by the class and people perks below; armour, crit,
-  haste, accuracy and evasion from gear. Mana for casters `40 + 6L`, +4% of max a second in a fight.
+Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` in `afk/src/data.js`.
+
+- Level L 1..20 (cap 100 later). XP to the next level: `round(31 * L^2.33) + 185` (first tuning `80 * L^1.9`
+  gave 2 min at lv 1 and 1.5 h at 19). XP from a foe of level F: `8 + 5F`, x3 elite; scaled by level gap
+  `clamp(1 - 0.1*(L - F - 2), 0.2, 1.2)` when L > F + 2.
+- Hero base: HP `50 + 14L`, power `3.4 + 1.6L` (was 3 + 1.4L), both scaled by the class and people perks below;
+  armour, crit, haste, accuracy and evasion from gear. Mana for casters `40 + 6L`, +4% of max a second in a
+  fight, full after each rest. Out of a fight (idle, gathering, crafting) HP and mana come back 2% a second.
+- Class damage multiplier (a hidden tuning knob, on all the hero's damage): Shieldwarden x1.37, Stalker x0.81,
+  Cutpurse and Pyromancer x1. The kits' perks are worth very different amounts (twin knives + bleed + crit vs
+  one slam in four), so without it the Shieldwarden killed 50% slower than the Stalker.
 - Swing: weapon damage roll `[min, max]` + power x weapon interval / 2.5. Interval = weapon interval / (1 + haste).
   Daggers 1.7 s, swords and maces 2.4 s, two-handers 3.2 s, bows 2.6 s, staves (casts) 2.8 s.
 - Hit chance `clamp(0.90 + 0.02*(attacker level - defender level) + accuracy - evasion, 0.50, 0.98)`.
 - Crit chance 5% + gear + perks, crit does x1.6. Block (shields) stops 30% of a hit.
 - Armour reduction `A / (A + 40 + 12 * attacker level)`, at most 75%.
-- Foe of level F (from its roster entry): HP `35 + 16F + 1.2F^2`, damage `[2 + 1.5F, 4 + 2.2F]`, armour `5F`,
-  interval 2.0-3.0 s by kind (vermin fast, giants slow). Elites x2.8 HP, x1.3 damage, x3 XP, better loot.
-- Between fights the hero rests: back 25% of HP over 3 s, then eats food when below 60%. Defeat: 15 s
-  recovery, no loss, the fight streak resets.
-- Offline: up to 12 h. Work out a rate (kills, XP, drops, food eaten per hour) by simulating a sample of fights
-  with the save's seed, then grant `rate x time`; drops rolled from a seeded RNG. A run that would starve stops
-  when the food runs out.
-- Balance targets (tune the constants above by headless simulation, record changes here): a hero in gear of
-  the zone's tier beats an even-level foe 90%+ of the time in 12-25 s; an elite takes 45-90 s and needs food;
-  a level takes about 5 min at 1, 45 min at 10, 2 h at 19 (about 20 h online to 20); all four classes within
-  15% of each other in kills per hour.
+- Foe of level F (from its roster entry): HP `60 + 12F + 1.2F^2` (was 35 + 16F: the zone's last foe took twice
+  as long as its first), damage `[2 + 1.5F, 4 + 2.2F] x 0.65 x interval / 2.5` (same damage a second for fast
+  and slow kinds), armour `5F`, interval by size: sizeK <= 0.95 2.0 s, 1 2.4 s, 1.3 2.6 s, 1.75 2.8 s, larger
+  3.0 s. Elites x2.8 HP, x1.3 damage, x3 XP, x3 coins, gear 75% of the time at Fine or better.
+- A zone task picks a foe at the hero's level clamped to the zone (20% one below, 20% one above); the elite
+  comes out 5% of the time once the hero is at the zone's top level or one below (or always / never, by task).
+- Fight: the foe walks in for 2.5 s, hero swings 0.4 s after, the foe at 60% of its interval. In a fight the
+  hero eats the best food below 35% HP (5 s apart; it delays the next swing 1 s). After a kill: 0.8 s loot, then
+  a 3 s rest (back 25% of HP), then food while below 60%. Defeat: 15 s recovery to full, no loss, streak resets.
+- Offline: up to 12 h, in 20 min chunks: simulate 10 min of the fight task on a copy of the save (its seed),
+  grant `rate x 20 min` (kills, XP, coins, goods, food; level-ups at the chunk end), roll the gear drops with
+  the save's RNG. If the food would run out, the fight task stops there (reason `food`) and the queue goes on.
+  Gathering and crafting are simulated exactly (cheap); crafting stops when materials run out. A foe that was
+  mid-fight when the tab closed is dropped. Live and offline agree within 10% over 2 h (tested).
+- Balance targets: a hero in gear of the zone's tier beats an even-level foe 90%+ of the time in 12-25 s; an
+  elite takes 45-90 s and needs food; a level takes about 5 min at 1, 45 min at 10, 2 h at 19 (about 20 h online
+  to 20); all four classes within 15% of each other in kills per hour.
+  Result (Fine zone-tier gear): even foes 100% won in 12-23 s (zone start ~13 s, zone end ~21 s), 9-35% HP lost;
+  elites 63-85 s, 1-6 food each; a level takes 5 min at 1, 49 at 10, 128 at 19, **16.6 h** to 20 (a smooth curve
+  through 5/45/120 min cannot sum to 20 h, since XP an hour only steps up at zone changes; the anchors won);
+  classes 2.3% apart in kills per hour (~150), peoples within 3%.
 
 ### Classes (hero look from DC3D.hero)
 
@@ -66,6 +83,13 @@ NPC market, pets, achievements.
 - Gathering: **Mining**, **Fishing**. Crafting: **Smithing** (ore to bars to weapons, armour and pickaxes),
   **Cooking** (fish to food, food heals in fights). Trade level curve as combat; an action takes 3 s (mining,
   fishing) or 4 s (crafting), x0.9 per tool tier, +1% speed per trade level over the recipe's.
+- Tools: a pickaxe (mining) and a harpoon (fishing), both smithed, tier 1 to start; a smithed tool is put to use
+  at once (tool tier = best made). Crafting has no tools.
+- Trade XP: gathering `0.2 x (8 + 5 x node level)` an action; crafting `0.12 x (8 + 5 x recipe level) x
+  (1 + inputs)`. Recipe levels: bars and tools at the tier level, weapons and off-hands +1, armour +2 (cap 20).
+  Bars take 2 ore; sword/shield 3 bars, dagger/staff/bow/censer 2, dirk/quiver 1; helm 2, hauberk 4, greaves 3,
+  gauntlets and boots 1. Smithed gear is Common, Fine 25% (+3%/level over), Superior 4% (+1%/level).
+  Cooking burns 30% (-3%/level over) into Burnt Fish (half XP). Food heals 40/90/160/250/360 by tier.
 - Five material tiers, levels 1, 5, 10, 15, 20: ore Copper, Iron, Blacksteel, Moonsilver, Dragonglass;
   fish Minnow, Trout, Pike, Eel, Deepfin.
 
@@ -74,15 +98,32 @@ NPC market, pets, achievements.
 - 7 slots: weapon, off-hand, head, chest, legs, hands, feet. Item level = tier; rarity Common, Fine (+15%),
   Superior (+35%, 1 affix), Heroic (+60%, 2 affixes), Mythic (+100%, 3 affixes). Affixes: power, HP, armour,
   crit, haste, accuracy, evasion, block.
-- Foes drop coins, their kind's goods and sometimes gear of their zone's tier; elites drop more and rarer.
-  Sell to the merchant or salvage into bars.
+- Foes drop coins (`1+F`..`3+2F`), their zone's goods (half the time; elites 2) and gear of their zone's tier
+  (6%; elites 75%, rarer). Gear drops are for the hero's class 75% of the time. Sell to the merchant or salvage
+  (bars of the item's tier: 1/1/2/3/4 by rarity). A full bag (40) sells the new item.
+- Per class: Shieldwarden sword (2.4 s) + shield (armour, 15% block); Cutpurse dagger (1.7 s) + off-hand dirk
+  (its roll drives Twin Knives); Pyromancer staff (2.8 s) + censer (mana, power); Stalker bow (2.6 s) + quiver
+  (power, 2% accuracy). Staves and bows are smithed with metal fittings like everything else. Two-handers and
+  maces are not in the core slice. Weapon damage a second by tier 1.84/5.06/9.66/15.5/23; armour of a full
+  set by tier 24/70/150/255/380 (the shield adds 30% on top). Item level needed = tier level.
+- Auto-equip (on by default) wears a drop that sells for more than the worn piece (tier and rarity).
+- New hero: Common copper weapon of the class, 10 Grilled Minnow, tier-1 pickaxe and harpoon.
+- Perk details the design left open: Twin Knives and bleed count main-hand hits; bleed is 30% of that hit's
+  dealt damage over 4 ticks a second apart (a new bleed adds what is left); Stalker free shots count toward
+  the Aimed Shot rhythm; the Shield Slam delay applies on a hit; spells use the same hit and armour rules.
 
 ### Zones (one Depthcrawl roster each; foe level = roster lvl)
 
 1. **Bramblewood** (lv 1-5, roster beast 1-5; elite owlbear)
 2. **The Old Delvings** (lv 6-10, dungeon 6-10; elite wight)
 3. **Sunken Fen** (lv 11-15, swamp 11-15; elite roster swamp 16)
-4. **Barrow Downs** (lv 16-20, undead 16-20; elite a named boss from DC3D.EXTRAS)
+4. **Barrow Downs** (lv 16-20, undead 16-20; elite the **royal mummy** from DC3D.EXTRAS, level 21, mummy kit)
+
+Foes: Bramblewood wolf, giant spider, brown bear, dire wolf, giant boar; Old Delvings gnoll, hobgoblin, ghoul,
+bugbear, ogre; Sunken Fen bog hag, shambling mound, black dragon, giant crocodile, vine horror; Barrow Downs
+vampire spawn, dread wraith, lich acolyte, lich, archlich (the last four have no kit: model `figure`).
+Elites: owlbear (beast 6), wight (dungeon 11), hydra (swamp 16), royal mummy. Goods: hide/fang,
+trinket/tallow, resin/scale, grave silver/bone dust.
 
 ### Screen
 
@@ -113,7 +154,32 @@ zones, task queue, log. On return, an offline summary.
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, then `src/`.
 - `afk/src/`: the game. Keep rule/simulation files free of DOM and THREE, exporting to `window` in the browser and
   to `module.exports` under Node, so they can be tested headless.
-- `afk/test/`: Node tests for the rules and Playwright browser tests.
+- `afk/test/`: Node tests for the rules and Playwright browser tests. `node afk/test/rules.test.js` (node:test,
+  no npm deps); `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table.
+
+## Rules API
+
+`afk/src/data.js` (window.AFK_DATA: CONST, ZONES, CLASSES, PEOPLES, BASES, RECIPES, NODES, MATS, ...) and
+`afk/src/rules.js` (window.AFK). State is plain JSON; time enters only as `dt`; RNG (mulberry32) is `state.rng`.
+
+- `newGame({name, people: human|dwarf|orc, cls: warden|purse|pyro|stalker, seed})`, `step(state, dt) -> events`,
+  `view(state)` (phase, phaseLeft, task, queue, foe {name, roster, extras, kit, sizeK, lvl, elite, hp, maxHp,
+  zone}, hero {lvl, xp, xpNext, hp, maxHp, mana, maxMana}, kindle, streak, action, coins, food),
+  `heroStats(state)`, `offline(state, seconds) -> summary` (xp, lvlFrom/To, kills, elites, defeats, coins,
+  goods, items, food, gathered, crafted, used, tradeXp, tradeLevels, ended, stoppedBy, idle, capped),
+  `serialize(state)` / `deserialize(str)` (throws on a bad save).
+- Tasks (current + 3 queued): `setTask`, `queueTask`, `cancelTask(i)`, `clearTasks`; task = `{type:'fight', zone,
+  foeLvl?, elite?: auto|never|only, count?}` | `{type:'gather', node:'ore1'..'fish5', count?}` |
+  `{type:'craft', recipe, count?}`; no count = until stopped. They return `{ok, why}`.
+- Gear: `equip(id)`, `unequip(slot)`, `equipBest`, `sellItem(id)`, `sellMat(key, n)`, `salvage(id)`, `usable`,
+  `itemStats`, `itemValue`. Phases: idle, approach, fight, loot, rest, recover, gather, craft.
+- Events `{t (game clock s), type, who: hero|foe, ...}`: taskStart/taskEnd {task, reason: done|materials|level|
+  food|defeats}; spawn {foe}; approach {dur}; engage; swing {hand: main|off|shot, special, free, weak}; cast
+  {special, kindle, mana}; special {name: Shield Slam|Opening Strike|Cinderfall|Aimed Shot|Bleed}; hit / crit /
+  miss / block {amount, target, hand, special, foeHp|heroHp, veil}; stagger {dur}; bleed {amount}; eat {food,
+  amount}; foeDeath {foe, fightTime}; xp; levelUp {level}; loot {coins, goods, item, elite}; rest {dur};
+  heroDefeat; recover {dur}; gatherStart/craftStart {dur}; gather {out, n, bonus}; craft {out, item, burnt};
+  tradeXp; tradeLevel. `state.log` keeps the last 100 notable lines.
 
 Code and patterns to borrow (read only): Depthcrawl Idle's `idle/` on `claude/jolly-euler-pyeobq` (deterministic
 core.js with live and analytic forms, scene3d.js, fx3d.js, scenery3d.js, camp3d.js, ui.js, browser tests) and
