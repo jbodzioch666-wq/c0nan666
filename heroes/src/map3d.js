@@ -222,11 +222,24 @@
     g.scale.setScalar(k * 1.7);
     return g;
   }
+  var _glowTex = null;
+  function glowTex() {
+    if (_glowTex) return _glowTex;
+    var cv = document.createElement('canvas'); cv.width = cv.height = 64; var x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    _glowTex = new T.CanvasTexture(cv); return _glowTex;
+  }
   function makeChest() {
     var g = new T.Group();
-    try { var c = DC3D.scenery.furn('chest'); var b = new T.Box3().setFromObject(c), sz = b.getSize(new T.Vector3()); c.scale.setScalar(0.3 / Math.max(sz.x, sz.z, 0.01)); c.rotation.y = 0.5; g.add(c); }
-    catch (e) { g.add(mesh(rbox(0.26, 0.16, 0.18), mats().wood, 0, 0.08, 0)); }
-    var glint = new T.PointLight(0xffd27a, 0.5, 0.9, 2); glint.position.set(0, 0.3, 0); g.add(glint);
+    /* hand-built (the scenery chest is ~40k triangles and its point light recompiled every material): a plank box, a rounded lid, iron bands, a gold glow */
+    var M = mats(), c = new T.Group(); c.rotation.y = 0.5; g.add(c);
+    c.add(mesh(rbox(0.28, 0.13, 0.18), M.wood, 0, 0.065, 0));
+    c.add(mesh(geo('chestlid', function () { var gg = new T.CylinderGeometry(0.09, 0.09, 0.28, 14, 1, false, 0, Math.PI); gg.rotateZ(Math.PI / 2); gg.rotateX(-Math.PI / 2); gg.scale(1, 0.55, 1); return gg; }), M.wood, 0, 0.13, 0));
+    if (!M.iron) M.iron = new T.MeshStandardMaterial({ color: L(0x3a3632), metalness: 0.7, roughness: 0.45 });
+    [-0.1, 0.1].forEach(function (x) { c.add(mesh(rbox(0.025, 0.14, 0.19), M.iron, x, 0.07, 0)); var band = mesh(geo('chestband', function () { var gg = new T.TorusGeometry(0.095, 0.009, 4, 12, Math.PI); gg.rotateY(Math.PI / 2); gg.scale(1, 0.55, 1); return gg; }), M.iron, x, 0.13, 0); c.add(band); });
+    c.add(mesh(rbox(0.04, 0.05, 0.02), M.gold, 0, 0.12, 0.095));
+    var glow = new T.Mesh(geo('chestglow', function () { return new T.CircleGeometry(0.3, 20); }), new T.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending, map: glowTex() }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.01; g.add(glow);
     return g;
   }
 
@@ -676,7 +689,7 @@
       endMark = new T.Group();
       var rg = new T.RingGeometry(0.16, 0.24, 24); rg.rotateX(-Math.PI / 2);
       endMark.add(new T.Mesh(rg, new T.MeshBasicMaterial({ color: last.today ? 0x7fdc5a : 0xc8c0b0, transparent: true, opacity: 0.9, depthWrite: false })));
-      var label = path.days > 1 ? path.days + ' days' : (last.today ? Math.round(last.total) + ' mp' : 'tomorrow');
+      var label = path.days > 1 ? path.days + ' days' : (last.today ? Math.round(last.total) + ' moves' : 'tomorrow');
       var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; var cx = cv.getContext('2d');
       cx.font = '34px Georgia, serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
       cx.fillStyle = 'rgba(14,11,8,0.82)'; var tw = cx.measureText(label).width + 28; cx.fillRect(128 - tw / 2, 8, tw, 48);

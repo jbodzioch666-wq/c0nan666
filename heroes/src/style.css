@@ -231,7 +231,8 @@ input[type=range] { width: 100%; accent-color: var(--gold); min-height: 36px; }
   .hcard { width: 64px; height: 64px; }
   .tcard { width: 64px; font-size: 11px; padding: 2px; }
   .mapctl { top: 84px; }
-  .selinfo { left: 8px; right: 8px; transform: none; bottom: 70px; max-width: none; }
+  .selinfo { left: 8px; right: 8px; transform: none; bottom: 128px; max-width: none; }
+  #toasts { top: 150px; }
   .selinfo .army { display: none; }
   .endturn { min-width: 96px; font-size: 16px; }
   .market { grid-template-columns: 1fr; }
