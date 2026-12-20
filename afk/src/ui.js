@@ -1440,6 +1440,32 @@
     el.logTabs.addEventListener('click', function (e) { var b = e.target.closest('[data-log]'); if (b) ui.logTab(b.getAttribute('data-log')); });
     el.logTabs.addEventListener('change', function (e) { if (e.target.classList.contains('logsel')) ui.logTab(e.target.value); });
     ui.logTab = function (n) { st8.log = n; renderLogTabs(); renderLog(); el.logList.scrollTop = 0; };
+    // the log dock's height: drag its top edge up or down (kept in localStorage); double-click puts it back
+    (function () {
+      var dock = document.getElementById('logDock'), KEY = 'depthcrawl-afk-logh', DEF = 150;
+      if (!dock) return;
+      var grip = document.createElement('div');
+      grip.className = 'loggrip'; grip.title = 'Drag to resize the log (double-click: default)';
+      dock.insertBefore(grip, dock.firstChild);
+      function maxH() { var mid = dock.parentNode, stg = document.getElementById('stage'); return Math.max(80, mid.clientHeight - (stg ? stg.offsetHeight : 220) - 60); }
+      function setH(h, keep) {
+        h = Math.round(Math.max(60, Math.min(maxH(), h)));
+        dock.style.flexBasis = h + 'px';
+        if (keep) try { localStorage.setItem(KEY, String(h)); } catch (e) { /* private mode */ }
+      }
+      var saved = 0; try { saved = +localStorage.getItem(KEY) || 0; } catch (e) { /* none */ }
+      if (saved) setH(saved, false);
+      var y0 = 0, h0 = 0, drag = false;
+      grip.addEventListener('pointerdown', function (e) {
+        drag = true; y0 = e.clientY; h0 = dock.getBoundingClientRect().height;
+        grip.setPointerCapture(e.pointerId); document.body.classList.add('logdrag'); e.preventDefault();
+      });
+      grip.addEventListener('pointermove', function (e) { if (drag) setH(h0 + (y0 - e.clientY), false); });
+      function end(e) { if (!drag) return; drag = false; document.body.classList.remove('logdrag'); setH(dock.getBoundingClientRect().height, true); }
+      grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+      grip.addEventListener('dblclick', function () { dock.style.flexBasis = ''; try { localStorage.removeItem(KEY); } catch (e) { /* none */ } });
+      window.addEventListener('resize', function () { if (dock.style.flexBasis) setH(parseFloat(dock.style.flexBasis), false); });
+    })();
     function storyCls(m) {
       return /^Quest|^Questline/.test(m) ? 'lqstd' : /^Achievement/.test(m) ? 'ach' : /^You say/.test(m) ? 'feed k-say' : /^Realm first/.test(m) ? 'rare' : /^Guild/.test(m) ? 'lqstd' : /^(All )?[Dd]aily/.test(m) ? 'guide' :
         /^Changed into/.test(m) ? 'task' : /^Tempered|^Built|^Raised/.test(m) ? 'level' : /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
