@@ -306,9 +306,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   and enchants, potion and elixir use, the Hexbinder's abilities, the pet chooser, the collection, hero / merchant
   / records, save/reload, a v1 save loading in the page, a 2 h offline summary, fps, 1920x1080 and phone 390x844
   (tasks, alchemy, collection, bag, equipment, log); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
-  A missing `models/parts/*_PARTS.js` is noted, not failed: the Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF) and
-  Dragonborn (DBN) heroes' figure data was never copied from the Idle build (`build-idle-3d.py` copies only
-  `DC_USED_PARTS`; `--parts all` would bring them), so DC3D builds those heroes without the shapes those files hold.
+  A missing `models/parts/*_PARTS.js` is noted, not failed. The Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF, TFX_0-3)
+  and Dragonborn (DBN) files were added 2026-12-20 from `build-idle-3d.py depthcrawl.html --parts all --kits none`
+  (the Idle branch's tool run on this branch's rs-983 depthcrawl.html; its m3d.js came out byte-identical to ours).
 
 ## Rules API
 
@@ -345,9 +345,7 @@ V1, and helpers tierFor(ilvl), gearAt(key, ilvl), affixScale(id, ilvl), enchValu
   Blow|Withering Hex|Dragon Breath}; cast {hex}; dot {name, amount, heal}; heal {source: Mending Light|Vow of
   Mercy, amount}; buff {kind, key, v, until}; ward {amount}; hit {ward} (soaked); sunder; drink {pot, amount}; buffEnd {kind}; collect {key,
   first}; loot {rare, ess, goodsList, collect}; craft {kept, n}; gather {gem}. `state.log` keeps the last 100 lines.
-- **Assets follow-up**: the Gnome, Tiefling and Dragonborn heroes need their `models/parts` files (re-run
-  `build-idle-3d.py --parts all` on the Idle branch and copy); most v2 icons are still missing from `afk/icons/`
-  (the screen falls back to initials).
+- **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
 
 Code and patterns to borrow (read only): Depthcrawl Idle's `idle/` on `claude/jolly-euler-pyeobq` (deterministic
 core.js with live and analytic forms, scene3d.js, fx3d.js, scenery3d.js, camp3d.js, ui.js, browser tests) and
