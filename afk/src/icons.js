@@ -28,6 +28,18 @@
  *     tab_abilities.
  *   New-game screen: class_<classId> (8), people_<peopleId> (8, 256 px),
  *     faction_hearth, faction_thorn. portrait(kind, id) = get(kind + '_' + id).
+ *   The realm (v4): currencies gtoken (Guild Token), warbond, mark (Mason's
+ *     Mark), wyrd (Wyrdstone Shard), standing (guild standing);
+ *     nav_quests, nav_talents, nav_house, nav_realm, nav_market, nav_orders,
+ *     nav_exchange, nav_war, nav_leaderboards, nav_titles, nav_daily,
+ *     nav_achievements, nav_guide; tab_loadouts, tab_general, tab_trade,
+ *     tab_faction; war mounts war_hearth, war_thorn (REALM_MOUNTS ids);
+ *     pet looks pet_ashwolf, pet_frosthawk (UNLOCKS ids); crate1..5 (CRATES
+ *     grades); title_realm (any title); ach_<ACH_CATS id> (11 medallions).
+ *     Token Exchange entries by their EXCHANGE id: x_strap and x_hourglass
+ *     have their own; the others point at what they give (x_might ->
+ *     might1, x_gems -> gem1, x_wyrd -> wyrd, x_crate -> crate2, x_t_* ->
+ *     title_realm, x_pet_* -> pet_*).
  * AFK_ICONS.get(key) returns the path or null. AFK_ICONS.FILES lists the
  * distinct files; AFK_ICONS.lookOf(tier) gives the look tier.
  * ========================================================================== */
@@ -94,6 +106,23 @@
   CLASS_IDS.forEach(function (id) { add('class_' + id); });
   PEOPLE_IDS.forEach(function (id) { add('people_' + id); });
   ['faction_hearth', 'faction_thorn'].forEach(add);
+
+  // v4 realm: currencies, pages, tabs, rewards, achievement categories
+  ['gtoken', 'warbond', 'mark', 'wyrd', 'standing'].forEach(add);
+  ['quests', 'talents', 'house', 'realm', 'market', 'orders', 'exchange', 'war', 'leaderboards', 'titles', 'daily',
+    'achievements', 'guide'].forEach(function (id) { add('nav_' + id); });
+  ['tab_loadouts', 'tab_general', 'tab_trade', 'tab_faction'].forEach(add);
+  ['war_hearth', 'war_thorn', 'pet_ashwolf', 'pet_frosthawk', 'x_strap', 'x_hourglass', 'title_realm'].forEach(add);
+  for (t = 1; t <= 5; t++) add('crate' + t);
+  var ACH_CATS = ['combat', 'level', 'trades', 'quests', 'collection', 'wealth', 'realm', 'house', 'talents', 'tempering',
+    'explore'];
+  ACH_CATS.forEach(function (id) { add('ach_' + id); });
+  // Token Exchange entries by id (data.js EXCHANGE): the picture of what they give (elixirs, draughts, gems and
+  // essences show tier 1)
+  var X_ALIAS = { x_might: 'might1', x_guard: 'guard1', x_swift: 'swift1', x_pots: 'pot1', x_gems: 'gem1', x_ess: 'ess1',
+    x_wyrd: 'wyrd', x_wyrd_w: 'wyrd', x_mark: 'mark', x_crate: 'crate2', x_t_stalwart: 'title_realm',
+    x_t_provisioner: 'title_realm', x_t_banner: 'title_realm', x_pet_ashwolf: 'pet_ashwolf', x_pet_frosthawk: 'pet_frosthawk' };
+  Object.keys(X_ALIAS).forEach(function (k) { alias(k, X_ALIAS[k]); });
 
   // gear(baseKey, tier): the base's icon for that tier's look; no tier = tier 1. Unknown base: null.
   function gear(base, tier) {
