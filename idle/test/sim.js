@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Depthcrawl Idle - bot playtest.
  *   node idle/test/sim.js [compare] [hours=8] [--every=10] [--seed=1] [--craft=1] [--core=path/to/core.js] [--summary=1]
- *        [--skills=0|1] [--talents=rec|alt|off] [--form=default|flip] [--analytic=60] [--bal=k:v,...]
+ *        [--skills=0|1] [--talents=rec|alt|off] [--form=default|flip] [--analytic=60] [--bal=k:v,...] [--camp=1]
+ *   node idle/test/sim.js campcompare [hours=8] [--seeds=1,2,3] [--craft=1]
  *
  * A greedy bot plays through the public DCCore API only: every `--every`
  * seconds of game time it buys the best value-per-gold upgrade it can afford
@@ -18,6 +19,11 @@
  * ranger, wizard, warlock). --analytic=N advances the game N seconds at a time (N > 30: every step is the analytic
  * fast-forward) and lets the bot act after each step - the averaged skill model at work without live casting.
  * `compare` runs the same bot with skills off and on and prints the two pacing tables side by side.
+ * --camp=1: the bot also builds the Camp - whenever no job runs it starts the affordable building with the lowest
+ * level + priority bias (Library and Shrine first, then Tavern, Forge, Storehouse, Watchtower, Apothecary; with
+ * --craft the Apothecary moves up), and with --craft its gem cutting / combining and Socket Punch leave the
+ * materials of the building it is saving for alone (potions still come first). `campcompare` runs camp off and on
+ * over several seeds and prints the pacing marks side by side (with their means) and the camp levels reached.
  * Columns: skill = skill share of the DPS (view.rates().skillShare), tal = talent tiers active, guard = the front
  * row's guard.
  * Also exports loadRosters() - the monster roster fixture the tests use
@@ -72,7 +78,7 @@ function loadRosters() {
 // ----------------------------------------------------------------- the bot
 function makeBot(state, opts) {
   const A = DCCore.actions, V = DCCore.view;
-  const bot = { lastDeaths: 0, hpFocusUntil: 0, reviveAt: -1, firstBoss: null, firstHire: null, ascends: [], lastTradeSwap: 0 };
+  const bot = { lastDeaths: 0, hpFocusUntil: 0, reviveAt: -1, firstBoss: null, firstHire: null, ascends: [], lastTradeSwap: 0, campFirst: null };
   // talents and formation are a build: set once (picks and rows are kept through Ascend)
   if (A.pickTalent && (opts.talents === 'alt' || opts.talents === 'off')) {
     A.toggleAuto(state, 'talents', false);
@@ -112,21 +118,38 @@ function makeBot(state, opts) {
     }
   }
   const TONIC = { poison: 'antivenom', cold: 'warming', heat: 'cooling', shadow: 'blessed' };
+  // ---- the Camp ----
+  const CAMP_BIAS = { library: 0, shrine: 0, tavern: 0.5, forge: 1, storehouse: 1, watchtower: 1.5, apothecary: opts.craft ? 0.5 : 1.5 };
+  const campScore = (r) => r.level + (CAMP_BIAS[r.id] || 0);
+  function campPick(rows) { let best = null; for (const r of rows) if (!best || campScore(r) < campScore(best)) best = r; return best; }
+  // the materials of the building the bot is saving for (gem cutting leaves them alone)
+  function campReserve() {
+    const out = { ore: 0, fish: 0, logs: 0, herbs: 0 };
+    if (!opts.camp || !V.camp) return out;
+    const t = campPick(V.camp(state).rows.filter(r => !r.maxed));
+    if (t && !state.camp.job) for (const c of t.cost) out[c.k] = c.n;
+    return out;
+  }
+  function camp() {
+    if (state.camp.job) return;
+    const pick = campPick(V.camp(state).rows.filter(r => r.canBuild));
+    if (pick && A.build(state, pick.id) && bot.campFirst === null) bot.campFirst = state.stats.time;
+  }
   function craft() {
-    const hz = V.hazard(state), tonic = hz && hz.res ? TONIC[hz.res] : null;
+    const hz = V.hazard(state), tonic = hz && hz.res ? TONIC[hz.res] : null, rs = campReserve(), spare = (k) => state.mats[k] - rs[k];
     const want = ['might', 'vigour'].concat(tonic ? [tonic] : []);
     for (const p of DCCore.DEFS.potions) A.setAutoDrink(state, p.id, want.indexOf(p.id) >= 0);
     // the tonic first (it decides whether a region can be held), then damage, then health
     for (const id of (tonic ? [tonic] : []).concat(['might', 'vigour'])) if (state.potions[id] < 2) A.craft(state, id, 1);
     // gems: Rubies, then Emeralds once there are three Rubies for every Emerald; combine every three
-    for (let n = 0; n < 20; n++) {
+    for (let n = 0; n < 20 && spare('ore') >= 6; n++) {
       const r = state.gems.ruby, e = state.gems.emerald;
       const tot = (g) => g[0] + 3 * g[1] + 9 * g[2];
       if (!A.craft(state, tot(r) > 3 * tot(e) + 3 ? 'emerald1' : 'ruby1', 1)) break;
     }
-    for (const g of ['ruby', 'emerald']) for (const t of [2, 3]) while (A.craft(state, g + t, 1)) { /* combine */ }
+    for (const g of ['ruby', 'emerald']) for (const t of [2, 3]) while (spare('logs') >= (t === 2 ? 2 : 5) && A.craft(state, g + t, 1)) { /* combine */ }
     // punch the weapon and chest once there is plenty
-    if (state.reagents.punch < 1 && state.mats.ore > 30 && state.mats.logs > 20 && state.shards > 60) A.craft(state, 'punch', 1);
+    if (state.reagents.punch < 1 && spare('ore') > 30 && spare('logs') > 20 && state.shards > 60) A.craft(state, 'punch', 1);
     for (const slot of ['weapon', 'chest', 'head', 'legs']) { const it = state.gear[slot]; if (it && !it.x && state.reagents.punch > 0) A.punch(state, it.id); }
     // socket the best gems in the stash into every free socket (swap a weaker one out when a better one waits)
     const best = () => { for (const t of [3, 2, 1]) for (const g of ['ruby', 'emerald']) if (state.gems[g][t - 1] > 0) return g + t; return null; };
@@ -137,6 +160,7 @@ function makeBot(state, opts) {
   }
   bot.act = function () {
     const now = state.stats.time;
+    if (opts.camp) camp();
     if (opts.craft) craft();
     if (state.stats.bosses > 0 && bot.firstBoss === null) bot.firstBoss = now;
     if (state.stats.deaths > bot.lastDeaths) { bot.lastDeaths = state.stats.deaths; bot.hpFocusUntil = now + 180; bot.reviveAt = now + 20; }
@@ -169,7 +193,8 @@ function run(opts) {
   const state = DCCore.create(loadRosters(), { seed: opts.seed });
   const bot = makeBot(state, opts);
   const marks = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600, 720, 960, 1200, 1440].filter(m => m <= opts.hours * 60);
-  const rows = [], ms = { d30: null, asc1: null, d100: null, at: {}, m30: null, max2h: null };
+  const rows = [], ms = { d30: null, asc1: null, d100: null, at: {}, m30: null, max2h: null, camp2h: null };
+  const campLv = () => state.camp ? Object.values(state.camp.lv).reduce((a, b) => a + b, 0) : 0;
   let mi = 0, lastGold = 0, lastT = 0;
   const total = Math.round(opts.hours * 3600), stepS = opts.analytic > 0 ? Math.max(31, Math.round(opts.analytic)) : 1;
   for (let t = stepS; t <= total; t += stepS) {
@@ -177,7 +202,7 @@ function run(opts) {
     DCCore.drainEvents(state);
     if (stepS > 1 || t % opts.every === 0) bot.act();
     if (ms.m30 === null && t >= 1800) ms.m30 = state.depth;
-    if (ms.max2h === null && t >= 7200) ms.max2h = state.maxDepth;
+    if (ms.max2h === null && t >= 7200) { ms.max2h = state.maxDepth; ms.camp2h = campLv(); }
     if (ms.d30 === null && state.stats.bestDepth > 30) ms.d30 = t;
     if (ms.d100 === null && state.stats.bestDepth >= 100) ms.d100 = t;
     if (ms.asc1 === null && state.stats.ascensions > 0) ms.asc1 = t;
@@ -194,6 +219,7 @@ function run(opts) {
   }
   ms.deaths = state.stats.deaths; ms.elites = Math.floor(state.stats.elites || 0); ms.potions = state.stats.potions || 0; ms.best = state.stats.bestDepth;
   ms.asc = state.stats.ascensions;
+  ms.best2h = ms.at[2] === undefined ? null : ms.at[2]; ms.camp = campLv(); ms.campFirst = bot.campFirst; ms.campLv = state.camp ? Object.assign({}, state.camp.lv) : null;
   return { state, bot, rows, ms };
 }
 
@@ -243,16 +269,36 @@ function compare(opts) {
   return { off, on };
 }
 
-module.exports = { loadRosters, mimicRosters, makeBot, run, printReport, compare, marksOf };
+// the Camp off and on under the same bot, over several seeds: every pacing mark per seed and the means
+function campCompare(opts) {
+  const seeds = String(opts.seeds || '1,2,3').split(',').map(Number), T = DCCore.formatTime;
+  const res = seeds.map(seed => ({ seed, off: run(Object.assign({}, opts, { seed, camp: 0 })).ms, on: run(Object.assign({}, opts, { seed, camp: 1 })).ms }));
+  const marks = [['m30', 'depth at 30m', String], ['max2h', 'max depth at 2h', String], ['best2h', 'best depth at 2h', String], ['asc1', 'first Ascend', (x) => x === null ? 'never' : T(x)],
+    ['asc', 'ascensions', String], ['best', 'best depth', String], ['d100', 'depth 100 at', (x) => x === null ? 'never' : T(x)],
+    ['campFirst', 'first building', (x) => x === null ? 'never' : T(x)], ['camp2h', 'camp levels 2h', String], ['camp', 'camp levels end', String]];
+  const mean = (xs) => xs.some(x => x === null) ? null : xs.reduce((a, b) => a + b, 0) / xs.length;
+  const fmtM = (fmt, x) => x === null ? '-' : fmt === String ? (Math.round(x * 10) / 10).toString() : fmt(Math.round(x));
+  console.log(pad('mark', 16) + seeds.map(s => pad('s' + s + ' off', 10) + pad('on', 8)).join('') + pad('mean off', 11) + pad('on', 9) + pad('on/off', 8));
+  for (const [k, name, fmt] of marks) {
+    const mo = mean(res.map(r => r.off[k])), mn = mean(res.map(r => r.on[k]));
+    const rel = mo > 0 && mn !== null ? (mn / mo - 1 >= 0 ? '+' : '') + Math.round((mn / mo - 1) * 100) + '%' : '-';
+    console.log(pad(name, 16) + res.map(r => pad(fmt(r.off[k]), 10) + pad(fmt(r.on[k]), 8)).join('') + pad(fmtM(fmt, mo), 11) + pad(fmtM(fmt, mn), 9) + pad(rel, 8));
+  }
+  for (const r of res) console.log('seed ' + r.seed + ' camp levels at the end: ' + JSON.stringify(r.on.campLv));
+  return res;
+}
+
+module.exports = { loadRosters, mimicRosters, makeBot, run, printReport, compare, marksOf, campCompare };
 
 if (require.main === module) {
   const opts = { hours: 8, every: 10, seed: 1, stall: 600 };
   let mode = 'run';
   for (const a of process.argv.slice(2)) {
     const m = /^--(\w+)=(.+)$/.exec(a);
-    if (m) opts[m[1]] = isNaN(Number(m[2])) ? m[2] : Number(m[2]); else if (a === 'compare') mode = 'compare'; else if (!isNaN(Number(a))) opts.hours = Number(a);
+    if (m) opts[m[1]] = isNaN(Number(m[2])) ? m[2] : Number(m[2]); else if (a === 'compare' || a === 'campcompare') mode = a; else if (!isNaN(Number(a))) opts.hours = Number(a);
   }
   const t0 = process.hrtime.bigint();
+  if (mode === 'campcompare') { campCompare(opts); console.log('\n(' + (Number(process.hrtime.bigint() - t0) / 1e9).toFixed(1) + 's wall)'); process.exit(0); }
   if (mode === 'compare') { compare(opts); console.log('\n(' + (Number(process.hrtime.bigint() - t0) / 1e9).toFixed(1) + 's wall)'); process.exit(0); }
   const res = run(opts);
   if (opts.summary) { console.log(JSON.stringify(res.ms)); process.exit(0); }

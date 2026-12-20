@@ -1582,7 +1582,7 @@ test('skills: v2 saves (and MID) load with defaults; hostile v3 fields are clamp
   for (const k of NEW_FIELDS) delete v2[k];
   delete v2.auto.talents; delete v2.mon.st; v2.v = 2;
   const s = DCCore.load(ROSTERS, JSON.stringify(v2));
-  assert.strictEqual(s.loadError, null); assert.strictEqual(s.v, 3);
+  assert.strictEqual(s.loadError, null); assert.strictEqual(s.v, DCCore.VERSION);
   assert.deepStrictEqual(s.cd, [0, 0, 0, 0, 0, 0, 0, 0]); assert.ok(Object.values(s.aura).every(v => v === 0));
   assert.strictEqual(s.auto.talents, true); assert.deepStrictEqual(frontOf(s), ['fighter', 'rogue', 'barbarian', 'paladin']);
   // reached tiers of the v2 party were auto-picked on load (the recommended choice, marked auto)
@@ -1665,7 +1665,7 @@ test('skills: RNG parity - with BAL.skills = 0 a 600 s run equals the pre-skills
     }
     return s;
   };
-  const strip = (txt) => { const o = JSON.parse(txt); for (const k of NEW_FIELDS) delete o[k]; delete o.v; delete o.auto.talents; delete o.mon.st; return JSON.stringify(o); };
+  const strip = (txt) => { const o = JSON.parse(txt); for (const k of NEW_FIELDS) delete o[k]; delete o.v; delete o.auto.talents; delete o.mon.st; delete o.camp; return JSON.stringify(o); };
   for (const seed of [42, 7]) {
     const ref = Old.save(play(Old, seed));
     const now = withBal('skills', 0, () => DCCore.save(play(DCCore, seed)));
@@ -2351,6 +2351,313 @@ test('skills A2: a full party at Lv 125 with talents does not slow the simulatio
   // (most of the difference is computeStats() re-resolving talents after each tick's dirty(), and the extra blows)
   assert.ok(on1.t < off.t * 3 + 50 && on2.t < off.t * 3 + 50, 'skills cost: ' + on1.t + ', ' + on2.t + ' vs ' + off.t);
 
+});
+
+// ============================================================ v4: the Camp
+const CAMP_IDS = ['forge', 'tavern', 'library', 'shrine', 'storehouse', 'apothecary', 'watchtower'];
+const CB = DCCore.DEFS.balance.camp;
+// a fresh state with the given building levels (the stats cache follows at once: tick(1e-9) only dirties)
+function camped(lv, seed) {
+  const s = DCCore.create(ROSTERS, { seed: seed || 11 });
+  Object.assign(s.camp.lv, lv || {}); DCCore.tick(s, 1e-9);
+  return s;
+}
+function setCamp(s, lv) { Object.assign(s.camp.lv, lv); DCCore.tick(s, 1e-9); }
+function campRow(s, id) { return V.camp(s).rows.find(r => r.id === id); }
+function finishJob(s) { while (s.camp.job) DCCore.tick(s, Math.min(30, s.camp.job.t + 0.05)); }
+
+test('camp: DEFS, the empty camp, view shape, tiers, rising cost and time curves', () => {
+  assert.deepStrictEqual(DCCore.DEFS.camp.map(b => b.id), CAMP_IDS);
+  for (const b of DCCore.DEFS.camp) {
+    assert.ok(b.name && b.desc && b.max === 10 && b.mats.length === 2 && b.mats[0] !== b.mats[1] && Array.isArray(b.perks), b.id);
+    for (const m of b.mats) assert.ok(['ore', 'fish', 'logs', 'herbs'].includes(m));
+    for (const p of b.perks) assert.ok(p.level >= 1 && p.level <= 10 && p.text);
+  }
+  assert.deepStrictEqual([0, 1, 3, 4, 7, 8, 10].map(DCCore.campTier), [0, 1, 1, 2, 2, 3, 3]);
+  const s = DCCore.create(ROSTERS, { seed: 1 });
+  assert.deepStrictEqual(s.camp, { lv: { forge: 0, tavern: 0, library: 0, shrine: 0, storehouse: 0, apothecary: 0, watchtower: 0 }, job: null });
+  const c = V.camp(s);
+  assert.strictEqual(c.busy, null); assert.strictEqual(c.built, 0); assert.strictEqual(c.total, 70); assert.strictEqual(c.standing, 0); assert.strictEqual(c.count, 7);
+  assert.deepStrictEqual(c.rows.map(r => r.id), CAMP_IDS);
+  for (const r of c.rows) {
+    assert.ok(r.level === 0 && r.maxLevel === 10 && !r.maxed && r.tier === 0 && !r.building && r.timeLeft === 0 && r.buildTime === CB.time);
+    assert.ok(!r.affordable && !r.canBuild && /^Not enough /.test(r.whyNot) && r.effectText && r.nextText && r.perks.every(p => !p.reached));
+    const def = DCCore.DEFS.camp.find(b => b.id === r.id);
+    assert.deepStrictEqual(r.cost.map(x => x.k), def.mats, 'primary first');
+    assert.ok(r.cost[0].n > r.cost[1].n && r.cost.every(x => x.have === 0 && x.ok === false && x.name));
+  }
+  // curves: primary > secondary, both rising; time rising from 30 s to a few hours
+  const t = DCCore.create(ROSTERS, { seed: 1 }); let lastP = 0, lastT = 0;
+  for (let l = 0; l < 10; l++) {
+    t.camp.lv.forge = l; const r = campRow(t, 'forge');
+    assert.ok(r.cost[0].n > lastP && r.cost[0].n > r.cost[1].n && r.buildTime > lastT, 'level ' + (l + 1));
+    lastP = r.cost[0].n; lastT = r.buildTime;
+  }
+  assert.ok(lastT >= 3 * 3600 && lastT <= 5 * 3600, 'level 10 takes ' + lastT + ' s');
+  t.camp.lv.forge = 10; const mx = campRow(t, 'forge');
+  assert.ok(mx.maxed && mx.whyNot === 'Fully built' && mx.cost.length === 0 && mx.buildTime === 0 && mx.nextText === '' && mx.tier === 3 && !mx.canBuild);
+  assert.ok(mx.perks.every(p => p.reached));
+  assertFinite(c, 'camp view');
+});
+
+test('camp: build pays at the start, one job at a time, cancel refunds in full; refusals and events', () => {
+  const s = DCCore.create(ROSTERS, { seed: 2 });
+  A.toggleAuto(s, 'descend', false);
+  assert.strictEqual(A.build(s, 'forge'), false, 'nothing to build with');
+  assert.strictEqual(A.build(s, 'nope'), false); assert.strictEqual(A.cancelBuild(s), false, 'no job');
+  fill(s, 1000); DCCore.drainEvents(s);
+  const r0 = campRow(s, 'forge'), cost = r0.cost;
+  assert.ok(r0.affordable && r0.canBuild && r0.whyNot === null);
+  assert.strictEqual(A.build(s, 'forge'), true);
+  assert.strictEqual(s.mats.ore, 1000 - cost[0].n); assert.strictEqual(s.mats.logs, 1000 - cost[1].n);
+  assert.deepStrictEqual(s.camp.job, { id: 'forge', t: CB.time, T: CB.time });
+  let ev = DCCore.drainEvents(s).filter(e => e.t.startsWith('camp'));
+  assert.deepStrictEqual(ev, [{ t: 'campStart', id: 'forge', name: 'Forge', level: 1, time: CB.time }]);
+  const c = V.camp(s);
+  assert.deepStrictEqual(c.busy, { id: 'forge', name: 'Forge', level: 1, left: CB.time, total: CB.time, progress: 0 });
+  assert.ok(c.rows.every(r => !r.canBuild && r.whyNot === 'Builders are busy'));
+  assert.ok(c.rows[0].building && c.rows[0].timeLeft === CB.time && c.rows.slice(1).every(r => !r.building));
+  assert.strictEqual(A.build(s, 'tavern'), false, 'one job at a time'); assert.strictEqual(A.build(s, 'forge'), false);
+  // half way, then cancel: everything back, nothing built
+  DCCore.tick(s, CB.time / 2);
+  assert.ok(Math.abs(V.camp(s).busy.progress - 0.5) < 1e-6);
+  const ore1 = s.mats.ore, logs1 = s.mats.logs; // (Mining kept digging meanwhile)
+  assert.strictEqual(A.cancelBuild(s), true);
+  assert.strictEqual(s.mats.ore, ore1 + cost[0].n); assert.strictEqual(s.mats.logs, logs1 + cost[1].n);
+  assert.strictEqual(s.camp.job, null); assert.strictEqual(s.camp.lv.forge, 0);
+  assert.deepStrictEqual(DCCore.drainEvents(s).filter(e => e.t.startsWith('camp')), [{ t: 'campCancel', id: 'forge' }]);
+  // build to the end: done event, level 1, the next level costs more and takes longer
+  assert.strictEqual(A.build(s, 'forge'), true);
+  for (let i = 0; i < CB.time - 1; i++) DCCore.tick(s, 1);
+  assert.ok(s.camp.job && s.camp.lv.forge === 0, 'not quite yet');
+  DCCore.tick(s, 1.5);
+  assert.strictEqual(s.camp.job, null); assert.strictEqual(s.camp.lv.forge, 1);
+  ev = DCCore.drainEvents(s).filter(e => e.t.startsWith('camp'));
+  assert.deepStrictEqual(ev.slice(-1), [{ t: 'campDone', id: 'forge', name: 'Forge', level: 1 }]);
+  const r1 = campRow(s, 'forge');
+  assert.ok(r1.level === 1 && r1.tier === 1 && r1.cost[0].n > cost[0].n && r1.buildTime > CB.time);
+  // short of the secondary material: named
+  const p = DCCore.create(ROSTERS, { seed: 2 }); p.mats.ore = 100;
+  assert.strictEqual(campRow(p, 'forge').whyNot, 'Not enough logs'); assert.strictEqual(A.build(p, 'forge'), false);
+  // max level
+  const m = camped({ shrine: 10 }); fill(m, 1e6);
+  assert.strictEqual(A.build(m, 'shrine'), false, 'fully built'); assert.strictEqual(A.build(m, 'library'), true);
+  // view.bulk(kind 'camp')
+  const b = V.bulk(m, 'camp', 'tavern', 1);
+  assert.strictEqual(b.count, 1); assert.strictEqual(b.affordable, true); assert.deepStrictEqual(Object.keys(b.cost), ['fish', 'herbs']);
+  assert.strictEqual(V.bulk(m, 'camp', 'shrine', 1).count, 0); assert.strictEqual(V.bulk(m, 'camp', 'nope', 1).count, 0);
+  assertFinite(s, 'state'); assertFinite(allViews(s), 'views', true);
+});
+
+test('camp: the construction timer across step, catch-up and offline (finishing mid-span), at full rate', () => {
+  const mk = () => { const s = camped({ library: 2 }, 5); A.toggleAuto(s, 'descend', false); fill(s, 1000); assert.strictEqual(A.build(s, 'library'), true); DCCore.drainEvents(s); return s; };
+  const T = mk().camp.job.T;
+  assert.strictEqual(T, Math.round(CB.time * Math.pow(CB.timeGrowth, 2)));
+  // live: whole seconds
+  const a = mk(); for (let i = 0; i < T + 1; i++) DCCore.tick(a, 1);
+  assert.strictEqual(a.camp.lv.library, 3); assert.strictEqual(a.camp.job, null);
+  // catch-up: the job ends inside a 10x span; the catchup event lists it, no campDone event
+  const b = mk(); DCCore.tick(b, T * 10);
+  assert.strictEqual(b.camp.lv.library, 3); assert.strictEqual(b.camp.job, null);
+  const ev = DCCore.drainEvents(b);
+  assert.strictEqual(ev.length, 1); assert.deepStrictEqual(ev[0].camp, [{ id: 'library', level: 3 }]);
+  // catch-up shorter than the job: the timer runs down by exactly the span
+  const c = mk(); DCCore.tick(c, 31);
+  assert.ok(Math.abs(c.camp.job.t - (T - 31)) < 1e-6 && c.camp.lv.library === 2); assert.deepStrictEqual(DCCore.drainEvents(c)[0].camp, []);
+  // offline: real seconds at full rate (not scaled by the 50% efficiency), silent, listed in the summary
+  const d = mk(), sum = DCCore.applyOffline(d, T + 5);
+  assert.strictEqual(sum.efficiency, 0.5); assert.deepStrictEqual(sum.camp, [{ id: 'library', level: 3 }]);
+  assert.strictEqual(d.camp.lv.library, 3); assert.strictEqual(d.events.length, 0);
+  const e = mk(), se = DCCore.applyOffline(e, T / 2);
+  assert.ok(Math.abs(e.camp.job.t - T / 2) < 1e-6); assert.deepStrictEqual(se.camp, []);
+  // the offline cap limits it too
+  const f = camped({ library: 9 }, 5); fill(f, 1e6); A.build(f, 'library');
+  const Tf = f.camp.job.T, BALc = DCCore.DEFS.balance, oc = BALc.offlineCap;
+  let sf; BALc.offlineCap = 3600; try { sf = DCCore.applyOffline(f, 7 * 86400); } finally { BALc.offlineCap = oc; }
+  assert.ok(sf.capped && sf.seconds === 3600 && Math.abs(f.camp.job.t - (Tf - 3600)) < 1e-6, 'the job ran for the capped hour only');
+  // the bonus counts for the rest of the span: an Insight-free xp gain is larger when the Library ends early in it
+  const g = mk(), h = DCCore.create(ROSTERS, { seed: 5 });
+  setCamp(h, { library: 2 }); A.toggleAuto(h, 'descend', false); fill(h, 1000); // same state, no job (stays at 2)
+  const sg = DCCore.applyOffline(g, 3600), sh = DCCore.applyOffline(h, 3600);
+  assert.ok(sg.xp > sh.xp * 1.02, 'library 3 for most of the hour: ' + sg.xp + ' vs ' + sh.xp);
+  // a Storehouse finishing mid-span: offline trade output is split at the moment it ends (= live play, step by step)
+  const mkS = () => { const x = camped({}, 6); A.toggleAuto(x, 'descend', false); A.setTrade(x, 'foraging'); x.mats.logs = 100; x.mats.ore = 100; assert.strictEqual(A.build(x, 'storehouse'), true); return x; };
+  const st = mkS(), lv = mkS(), nj = camped({}, 6); A.toggleAuto(nj, 'descend', false); A.setTrade(nj, 'foraging');
+  const sst = DCCore.applyOffline(st, 600); DCCore.applyOffline(nj, 600);
+  for (let i = 0; i < 6000; i++) DCCore.tick(lv, 0.1);
+  assert.ok(Math.abs(st.mats.herbs - lv.mats.herbs) < 1e-3, 'offline ' + st.mats.herbs + ' vs live ' + lv.mats.herbs);
+  assert.ok(st.mats.herbs > nj.mats.herbs * (1 + CB.store * 0.8), 'more than without the Storehouse: ' + st.mats.herbs + ' vs ' + nj.mats.herbs);
+  assert.deepStrictEqual(sst.camp, [{ id: 'storehouse', level: 1 }]);
+});
+
+test('camp: every building changes the number it claims (live, in the views and in estimate())', () => {
+  const AN = DCCore._analytic;
+  // Forge: reforge cost -5% per level (rounded up, at least 1); +1 maximum at levels 5 and 10
+  for (const fl of [0, 4, 5, 10]) {
+    const s = camped({ forge: fl }), w = giveItem(s, 'weapon', 2, 40); A.equip(s, w.id); s.shards = 1e9;
+    const base = Math.ceil(4 * (1 + 40 / 25)), iv = V.gear(s).find(g => g.slot === 'weapon').item;
+    assert.strictEqual(iv.reforgeCost, fl ? Math.max(1, Math.ceil(4 * (1 + 40 / 25) * (1 - CB.forge * fl))) : base, 'forge ' + fl);
+    assert.strictEqual(A.reforge(s, 'weapon'), true); assert.strictEqual(s.shards, 1e9 - iv.reforgeCost);
+    while (A.reforge(s, 'weapon')) { /* to the cap */ }
+    assert.strictEqual(s.gear.weapon.up, 10 + (fl >= 5 ? 1 : 0) + (fl >= 10 ? 1 : 0)); assert.strictEqual(V.gear(s).find(g => g.slot === 'weapon').item.maxUp, s.gear.weapon.up);
+  }
+  // Tavern: companion costs -3% per level, in the view, the bulk preview and what levelParty takes
+  for (const tl of [0, 5]) {
+    const s = camped({ tavern: tl }); s.gold = 1e6;
+    const row = V.party(s)[0], expect = Math.ceil(80 * Math.pow(1.07, 0) * (1 - CB.tavern * tl));
+    assert.strictEqual(row.cost, tl ? expect : 80); assert.strictEqual(V.bulk(s, 'party', 'fighter', 1).cost, row.cost);
+    assert.strictEqual(A.levelParty(s, 'fighter', 1), true); assert.strictEqual(s.gold, 1e6 - row.cost);
+  }
+  // Library: +4% hero xp per level (view and estimate), respec -6% per level, free at 10
+  {
+    const s0 = camped({}), s5 = camped({ library: 5 }), s10 = camped({ library: 10 });
+    assert.ok(Math.abs(V.hero(s5).xpMult / V.hero(s0).xpMult - (1 + 5 * CB.library)) < 1e-9);
+    const e0 = AN.estimate(s0, 3, AN.stats(s0), false), e5 = AN.estimate(s5, 3, AN.stats(s5), false);
+    assert.ok(Math.abs(e5.xp / e0.xp - (1 + 5 * CB.library)) < 1e-9, 'estimate xp');
+    for (const s of [s0, s5, s10]) { s.party.fighter = 12; s.tal.fighter[0] = 1; DCCore.tick(s, 1e-9); }
+    const r0 = V.talents(s0, 'fighter').respecCost, r5 = V.talents(s5, 'fighter').respecCost, r10 = V.talents(s10, 'fighter').respecCost;
+    assert.strictEqual(r5, Math.ceil(r0 * (1 - 5 * CB.libraryRespec))); assert.strictEqual(r10, 0);
+    s10.gold = 0; assert.strictEqual(A.pickTalent(s10, 'fighter', 0, 2), true, 'free at 10'); assert.strictEqual(s10.gold, 0);
+    const t10 = V.talents(s10, 'fighter').tiers[0]; assert.ok(t10.free && t10.cost === 0);
+  }
+  // Shrine: +3% runes before rounding down; view.prestige and ascend() agree
+  for (const sl of [0, 7]) {
+    const s = camped({ shrine: sl }); s.maxDepth = 81; s.stats.bestDepth = 81;
+    const raw = 4 + Math.pow(50, 0.85), p = V.prestige(s);
+    assert.strictEqual(p.runesNow, Math.floor(raw * (1 + CB.shrine * sl)));
+    assert.ok(p.runesNext > p.runesNow && p.nextAt > 80);
+    s.maxDepth = p.nextAt + 1; assert.strictEqual(V.prestige(s).runesNow, p.runesNext, 'nextAt is where runesNext is paid');
+    s.maxDepth = 81; const had = s.runes; assert.strictEqual(A.ascend(s), true); assert.strictEqual(s.runes - had, p.runesNow);
+  }
+  // Storehouse: +5% trade materials (rates, live output, offline) and +30 min offline cap
+  {
+    const s0 = camped({}), s4 = camped({ storehouse: 4 });
+    for (const s of [s0, s4]) { A.toggleAuto(s, 'descend', false); A.setTrade(s, 'fishing'); }
+    const m = (s) => V.trades(s).rows.find(r => r.id === 'fishing').matPerMin;
+    assert.ok(Math.abs(m(s4) / m(s0) - (1 + 4 * CB.store)) < 1e-9); assert.strictEqual(V.workshop(s4).mats.find(x => x.id === 'fish').perMin, m(s4));
+    for (let i = 0; i < 300; i++) { DCCore.tick(s0, 1); DCCore.tick(s4, 1); }
+    assert.ok(Math.abs(s4.mats.fish / s0.mats.fish - (1 + 4 * CB.store)) < 1e-6, 'live');
+    assert.strictEqual(V.offline(s4).cap - V.offline(s0).cap, 4 * CB.storeCap);
+    assert.ok(V.runes(s4).rows.find(r => r.id === 'void').effectText.startsWith(DCCore.formatTime(12 * 3600 + 4 * CB.storeCap)));
+    const o0 = camped({}), o4 = camped({ storehouse: 4 });
+    const a0 = DCCore.applyOffline(o0, 20 * 3600), a4 = DCCore.applyOffline(o4, 20 * 3600);
+    assert.strictEqual(a4.seconds - a0.seconds, 4 * CB.storeCap); assert.strictEqual(a0.seconds, 12 * 3600);
+  }
+  // Apothecary: potion duration +8% per level (drink, views, load clamp); the perk is checked below
+  {
+    const s = camped({ apothecary: 3 }); s.potions.might = 2; A.drink(s, 'might');
+    const T = 600 * (1 + 3 * CB.apoth);
+    assert.ok(Math.abs(s.buffs.might.t - T) < 1e-9); assert.ok(Math.abs(V.buffs(s)[0].duration - T) < 1e-9);
+    assert.ok(Math.abs(V.workshop(s).potions[0].duration - T) < 1e-9); assert.ok(V.workshop(s).recipes[0].desc.includes(DCCore.formatTime(T)));
+    const j = JSON.parse(DCCore.save(s)); j.buffs.might.t = 1e9;
+    assert.ok(Math.abs(DCCore.load(ROSTERS, j).buffs.might.t - T) < 1e-9, 'a loaded buff is clamped to the longer duration');
+  }
+  // Watchtower: elites wait +3 s per level and pay +4% per level (live and estimate); level 10 raises the chance cap
+  {
+    const s0 = camped({}, 21), s6 = camped({ watchtower: 6 }, 21);
+    for (const s of [s0, s6]) { s.gold = 1e12; A.buyTraining(s, 'might', 150); A.buyTraining(s, 'vitality', 150); s.maxDepth = 40; A.setDepth(s, 40); A.toggleAuto(s, 'descend', false); }
+    assert.strictEqual(V.monster(s6).fleeTime, 45 + 6 * CB.watch);
+    const killsOf = (s) => { let g = null, sp = null; for (let i = 0; i < 20000 && (g === null || sp === null); i++) { DCCore.tick(s, 0.05);
+      for (const e of DCCore.drainEvents(s)) { if (e.t === 'spawn' && e.elite && sp === null) sp = s.mon.tl; if (e.t === 'kill' && e.elite && g === null) g = e.gold / V.hero(s).goldMult; } } return { g, sp }; };
+    const k0 = killsOf(s0), k6 = killsOf(s6);
+    assert.ok(Math.abs(k0.sp - 45) < 1e-9 && Math.abs(k6.sp - (45 + 6 * CB.watch)) < 1e-9, 'flee timer at spawn');
+    assert.ok(Math.abs(k6.g / k0.g - (1 + 6 * CB.watchReward)) < 1e-9, 'elite gold ' + k0.g + ' / ' + k6.g);
+    const e0 = AN.estimate(s0, 40, AN.stats(s0), false), e6 = AN.estimate(s6, 40, AN.stats(s6), false);
+    assert.ok(e6.gold > e0.gold && e6.xp > e0.xp, 'estimate pays elites more');
+    const d = 600, w9 = camped({ watchtower: 9 }), w10 = camped({ watchtower: 10 });
+    for (const s of [w9, w10]) { s.gold = 1e300; A.buyTraining(s, 'might', 3000); A.buyTraining(s, 'vitality', 3000); s.maxDepth = d; A.setDepth(s, d); }
+    assert.strictEqual(AN.estimate(w9, d, AN.stats(w9), false).elite, 0.20); assert.ok(Math.abs(AN.estimate(w10, d, AN.stats(w10), false).elite - 0.25) < 1e-12);
+  }
+});
+
+test('camp: Apothecary level 5 - a quarter of the potions come in pairs, seeded (same seed, same pairs)', () => {
+  const brew = (seed, lv) => { const s = camped({ apothecary: lv }, seed); fill(s, 1e5); DCCore.drainEvents(s); s.evs = [];
+    for (let i = 0; i < 400; i++) { A.craft(s, 'might', 1); s.evs.push(...DCCore.drainEvents(s)); } return s; };
+  const a = brew(3, 5), b = brew(3, 5), c = brew(4, 5), n = brew(3, 4);
+  assert.strictEqual(n.potions.might, 400, 'below level 5: one each');
+  assert.ok(a.potions.might > 400 + 60 && a.potions.might < 400 + 140, 'about 25% extra: ' + a.potions.might);
+  assert.strictEqual(a.potions.might, b.potions.might); assert.strictEqual(a.rng, b.rng); assert.notStrictEqual(a.potions.might, c.potions.might);
+  assert.strictEqual(a.stats.crafted, 400, 'crafted counts the brews');
+  const ev = a.evs.filter(e => e.t === 'craft');
+  assert.strictEqual(ev.reduce((x, e) => x + e.n, 0), a.potions.might); assert.ok(ev.some(e => e.extra === 1 && e.n === 2) && ev.some(e => e.extra === 0 && e.n === 1));
+  assert.ok(V.workshop(a).recipes.find(r => r.id === 'might').desc.includes('second one'));
+  const g = brew(3, 5); fill(g, 100); A.craft(g, 'ruby1', 3); assert.strictEqual(g.gems.ruby[0], 3, 'gems never double');
+});
+
+test('camp: kept through Ascend (levels and a running job); the Tavern brings 2 / 4 / 6 companions hired at level 1', () => {
+  for (const [tl, n] of [[0, 0], [2, 0], [3, 2], [6, 4], [9, 6], [10, 6]]) {
+    const s = camped({ tavern: tl, forge: 3 }); fill(s, 1e5); A.build(s, 'shrine');
+    s.maxDepth = 46; s.stats.bestDepth = 46; s.gold = 1e9; for (const p of DCCore.DEFS.party) A.levelParty(s, p.id, 30);
+    const job = JSON.stringify(s.camp.job);
+    assert.strictEqual(A.ascend(s), true);
+    assert.strictEqual(s.camp.lv.tavern, tl); assert.strictEqual(s.camp.lv.forge, 3); assert.strictEqual(JSON.stringify(s.camp.job), job);
+    const lv = DCCore.DEFS.party.map(p => s.party[p.id]);
+    assert.deepStrictEqual(lv, DCCore.DEFS.party.map((p, i) => i < n ? 1 : 0), 'tavern ' + tl);
+    assert.ok(V.hero(s).totalDps > 0 && s.hero.hp === V.hero(s).maxHp);
+    DCCore.tick(s, 5); assertFinite(s, 'after ascend');
+  }
+});
+
+test('camp: a v3 save loads into v4 with an empty camp; garbage camp data is repaired; round trips are stable', () => {
+  const v3 = JSON.parse(MID); delete v3.camp; v3.v = 3;
+  const s = DCCore.load(ROSTERS, JSON.stringify(v3));
+  assert.strictEqual(s.loadError, null); assert.strictEqual(s.v, 4); assert.strictEqual(DCCore.VERSION, 4);
+  assert.ok(Object.values(s.camp.lv).every(v => v === 0) && s.camp.job === null && Object.keys(s.camp.lv).length === 7);
+  assert.strictEqual(s.gold, v3.gold); assertFinite(allViews(s), 'views', true);
+  // a real camp survives the trip, job and all
+  fill(s, 1e4); setCamp(s, { forge: 4, watchtower: 2 }); A.build(s, 'tavern'); DCCore.tick(s, 7);
+  const txt = DCCore.save(s), r = DCCore.load(ROSTERS, txt);
+  assert.strictEqual(DCCore.save(r), txt); assert.deepStrictEqual(r.camp, s.camp);
+  // hostile camp fields
+  for (const bad of [null, 'x', 5, [], { lv: 'x', job: 7 }, { lv: { forge: -3, tavern: 99, library: 2.7, shrine: 'x', bogus: 5, storehouse: NaN }, job: { id: 'tavern', t: 1e9, T: -1 } },
+    { lv: { forge: 10 }, job: { id: 'forge', t: 5 } }, { lv: {}, job: { id: 'bogus', t: 5 } }, { lv: {}, job: { id: 'shrine', t: -5 } }, { lv: {}, job: { id: 'shrine' } }]) {
+    const o = JSON.parse(txt); o.camp = bad;
+    const h = DCCore.load(ROSTERS, o);
+    assert.strictEqual(h.loadError, null);
+    assert.deepStrictEqual(Object.keys(h.camp.lv), CAMP_IDS);
+    assert.ok(Object.values(h.camp.lv).every(v => Number.isInteger(v) && v >= 0 && v <= 10), JSON.stringify(h.camp));
+    const j = h.camp.job;
+    if (j) { assert.ok(CAMP_IDS.includes(j.id) && h.camp.lv[j.id] < 10 && j.t >= 0 && j.t <= j.T && j.T > 0, JSON.stringify(j)); }
+    DCCore.tick(h, 2); assertFinite(h, 'state'); assertFinite(allViews(h), 'views', true);
+    assert.strictEqual(DCCore.save(DCCore.load(ROSTERS, DCCore.save(h))), DCCore.save(h));
+  }
+  const h = DCCore.load(ROSTERS, Object.assign(JSON.parse(txt), { camp: { lv: { forge: -3, tavern: 99, library: 2.7 }, job: { id: 'tavern', t: 1e9 } } }));
+  assert.strictEqual(h.camp.lv.forge, 0); assert.strictEqual(h.camp.lv.tavern, 10); assert.strictEqual(h.camp.lv.library, 2); assert.strictEqual(h.camp.job, null, 'no job past level 10');
+  const k = DCCore.load(ROSTERS, Object.assign(JSON.parse(txt), { camp: { lv: { shrine: 4 }, job: { id: 'shrine', t: 1e9, T: 3 } } }));
+  assert.strictEqual(k.camp.job.T, Math.round(CB.time * Math.pow(CB.timeGrowth, 4))); assert.strictEqual(k.camp.job.t, k.camp.job.T, 'clamped to the level\'s time');
+  // an item reforged past +10 keeps it only with the Forge that allows it
+  const it = JSON.parse(txt); const slot = Object.keys(it.gear).find(x => it.gear[x]); it.gear[slot].up = 12;
+  assert.strictEqual(DCCore.load(ROSTERS, it).gear[slot].up, 10);
+  it.camp = { lv: { forge: 10 }, job: null }; assert.strictEqual(DCCore.load(ROSTERS, it).gear[slot].up, 12);
+});
+
+test('camp: determinism - the same seed and the same building gives the same game (live and offline)', () => {
+  const run = (seed) => { const s = DCCore.create(ROSTERS, { seed }); fill(s, 500); setCamp(s, { watchtower: 7, apothecary: 5, storehouse: 3 });
+    A.build(s, 'forge'); script(s, 1500); A.cancelBuild(s); A.build(s, 'library'); for (let i = 0; i < 60; i++) A.craft(s, 'vigour'); DCCore.applyOffline(s, 5000); script(s, 300); return DCCore.save(s); };
+  assert.strictEqual(run(9), run(9)); assert.notStrictEqual(run(9), run(10));
+});
+
+test('camp: achievements - first building, every building, a building at level 10', () => {
+  const s = camped({}); fill(s, 1e6); A.toggleAuto(s, 'descend', false); DCCore.drainEvents(s);
+  const has = (id) => !!s.ach[id];
+  A.build(s, 'forge'); finishJob(s);
+  assert.ok(has('camp_1') && !has('camp_all') && !has('camp_max'));
+  assert.ok(DCCore.drainEvents(s).some(e => e.t === 'achievement' && e.id === 'camp_1'));
+  setCamp(s, { tavern: 1, library: 1, shrine: 1, storehouse: 1, apothecary: 9 }); A.build(s, 'watchtower'); finishJob(s);
+  assert.ok(has('camp_all') && !has('camp_max')); assert.strictEqual(V.camp(s).standing, 7);
+  A.build(s, 'apothecary'); DCCore.tick(s, 1e9 / 1e3); // finished inside a catch-up
+  assert.strictEqual(s.camp.lv.apothecary, 10); assert.ok(has('camp_max'));
+  const ach = V.achievements(s).filter(a => a.id.startsWith('camp_'));
+  assert.strictEqual(ach.length, 3); assert.ok(ach.every(a => a.done && a.bonusText));
+});
+
+test('camp: no measurable per-tick work - a running job and a built camp cost about what an empty one does', () => {
+  const rig = (lv, job) => { const s = DCCore.load(ROSTERS, MID); setCamp(s, lv); fill(s, 1e6); if (job) A.build(s, 'library'); return s; };
+  const time = (s) => { DCCore.tick(s, 0.1); return ms(() => { for (let i = 0; i < 20000; i++) { DCCore.tick(s, 0.1); if (i % 100 === 0) DCCore.drainEvents(s); } }); };
+  const full = { forge: 8, tavern: 8, library: 5, shrine: 8, storehouse: 8, apothecary: 8, watchtower: 8 };
+  const t0 = Math.min(time(rig({}, false)), time(rig({}, false))), t1 = Math.min(time(rig(full, true)), time(rig(full, true)));
+  console.log('       (20000 steps: ' + t0.toFixed(0) + ' ms with an empty camp, ' + t1.toFixed(0) + ' ms with a built camp and a job running)');
+  assert.ok(t1 < t0 * 1.5 + 30, t1 + ' vs ' + t0);
 });
 
 

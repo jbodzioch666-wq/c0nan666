@@ -9,6 +9,20 @@ Two suites, both run from the repository root. Neither needs a build step.
 Loads `idle/core.js` and the rosters from `idle/art.js` (via `sim.js`) and checks the simulation: actions, views, saves,
 offline catch-up, balance bots. Exit code 1 on any failure.
 
+The Camp (v4) tests check every building's effect live and in the analytic model, build / cancel / refund, the
+construction timer across `tick`, catch-up and `applyOffline` (ending mid-span), Ascend and the Tavern hires, v3 saves,
+hostile camp data, determinism, the Apothecary's seeded double potion, and that a running job adds no per-tick work.
+
+## sim.js (pacing bot)
+
+    node idle/test/sim.js [hours=8] [--seed=1] [--craft=1] [--camp=1] [--summary=1] ...
+    node idle/test/sim.js campcompare [hours=8] [--seeds=1,2,3] [--craft=1]
+
+A greedy bot plays through the public API and prints a pacing table (all flags are listed in the file header).
+`--camp=1` makes it build the Camp whenever it can afford something (with `--craft=1` its gem cutting leaves the
+materials of the next building alone); `campcompare` runs the camp off and on over several seeds and prints the pacing
+marks side by side with their means.
+
 ## browser.test.js (real Chromium through Playwright)
 
     node idle/test/browser.test.js [--headed] [--soft] [--only=name[,name]] [--pos=X,Y]

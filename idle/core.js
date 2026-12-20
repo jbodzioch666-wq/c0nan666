@@ -20,12 +20,13 @@
  *        {requested, seconds, capped, cap, efficiency, gold, xp, kills, bosses,
  *         elites, deaths, levels, items, depthFrom, depthTo, depthGained, tradeXp,
  *         tradeLevels:{mining,fishing,woodcutting,foraging}, achievements:[id],
- *         mats:{ore,fish,logs,herbs}, potionsUsed:{potionId:n}}
+ *         mats:{ore,fish,logs,herbs}, potionsUsed:{potionId:n}, camp:[{id, level}]}
  *        (gold/xp/kills = gained; levels = hero levels; depth* = maxDepth;
  *         tradeLevels = levels gained per trade; mats = materials gained (trade
  *         output at full rate like trade xp, elite/boss drops at the efficiency);
  *         potionsUsed = auto-drunk; elites may be fractional (averaged);
- *         no events are emitted)
+ *         camp = camp buildings whose construction finished, with the level reached;
+ *         no events are emitted. The catch-up summary has the same fields)
  *   DCCore.drainEvents(state)       -> array     returns + clears state.events
  *   DCCore.format(n) -> '1.23K'     DCCore.formatTime(sec) -> '1h 02m'
  *
@@ -84,6 +85,17 @@
  *   pT[i]        may now be -1..10 (a stagger costs a front-liner its next blow)
  *   All of these are live (stage A2): skills cast in step(), auras run, wards soak.
  *
+ *   -- v4: the Camp --
+ *   camp{lv:{buildingId:0..10}, job:null|{id, t, T}}
+ *                lv = level of each building (ids: forge, tavern, library, shrine,
+ *                storehouse, apothecary, watchtower - DEFS.camp order); job = the one
+ *                construction under way: id = the building, t = seconds left (0..T),
+ *                T = total seconds of that level. The job builds level lv[id] + 1.
+ *                Kept through Ascend (job included). A v3 save loads with every level 0
+ *                and no job; on load levels are clamped to 0..10 and a job whose
+ *                building is unknown or already at 10 is dropped (T is recomputed from
+ *                the level, t clamped to 0..T).
+ *
  * ---- ACTIONS  DCCore.actions.X(state, ...) -> boolean (false = refused) --
  *   strike()                      manual hit (2x hero damage, can crit; 0.2s
  *                                 cooldown, counted in game time via tick)
@@ -113,11 +125,15 @@
  *                                 achievements, stats and the auto settings, and
  *                                 the Workshop: materials, potions (and running
  *                                 buffs), gems (socketed ones return to the
- *                                 stash) and reagents.
+ *                                 stash) and reagents, and the Camp (levels and a
+ *                                 running job). Tavern 3 / 6 / 9: the first 2 / 4 / 6
+ *                                 companions (PARTY order) start hired at level 1.
  *   craft(recipeId, count=1)      count = n | 'max'; recipes in DEFS.recipes:
  *                                 potion ids, gem ids ('ruby1' cuts a Chipped Ruby
  *                                 from ore; 'ruby2'/'ruby3' combine three of the
- *                                 tier below + logs), 'chisel', 'punch'
+ *                                 tier below + logs), 'chisel', 'punch'.
+ *                                 Apothecary 5+: each potion brewed has a 25% chance
+ *                                 (seeded PRNG, one roll per potion) to make a second
  *   drink(potionId)               refused while that kind is already active
  *   setAutoDrink(potionId, [on])  re-drink from stock whenever it runs out (also
  *                                 offline / catch-up); with stock it drinks at once
@@ -138,6 +154,16 @@
  *   swapRow(idA, idB)             two companions in different rows trade places
  *   toggleAuto('talents', [v])    turning it on auto-picks every reached, unpicked tier
  *   (all of these call dirty(): S.guard, S.sk and the perks follow at once)
+ *   -- v4: the Camp --
+ *   build(buildingId)             starts building the next level: pays both materials
+ *                                 at once (view.camp row.cost). Refused (false) while a
+ *                                 job runs (one at a time), at level 10, when short of
+ *                                 a material, or for an unknown id. Emits campStart.
+ *                                 The job runs on game time (tick, catch-up, offline);
+ *                                 when it ends the level rises (campDone) and its bonus
+ *                                 applies at once
+ *   cancelBuild()                 stops the job and refunds its materials in full
+ *                                 (false when nothing is being built). Emits campCancel
  *
  * ---- VIEWS  DCCore.view.X(state) : pure getters --------------------------
  *   monster  -> {depth, biome, index, nm, name, lvl, undead, alive, spawnIn,
@@ -174,8 +200,10 @@
  *                 affordable,dps,nextDps,share,milestoneMult,nextMilestone,
  *                 supportText,dDps,dHp,dGold}]
  *   bulk(state, kind, id, count) -> {count, cost, affordable}
- *                 kind = 'training'|'party'|'rune'|'craft', count = n|'max'
- *                 (craft: cost = {material|shards|gemId: total})
+ *                 kind = 'training'|'party'|'rune'|'craft'|'camp', count = n|'max'
+ *                 (craft: cost = {material|shards|gemId: total}; camp: count is
+ *                 ignored, always the next level: {count: 1 (0 at level 10), cost:
+ *                 {material: n}, affordable} - affordable ignores a running job)
  *   runes    -> {runes, earned, rows:[{id,name,desc,level,maxLevel,maxed,cost,
  *                 affordable,effectText,nextText}]}
  *   trades   -> {active, rows:[{id,name,desc,level,xp,xpIntoLevel,xpForLevel,
@@ -244,6 +272,29 @@
  *   rates     += {skillShare}  share of the kill DPS the skills add (0..1; 0 when off);
  *                every rate already holds the skills' averages
  *
+ *   -- v4: the Camp --
+ *   camp     -> {busy, built, total, standing, count, rows:[row x7]}
+ *                busy = null | {id, name, level (the level being built), left (s),
+ *                total (s), progress 0..1}; built = sum of all levels, total = 70;
+ *                standing = buildings at level 1+, count = 7
+ *     row = {id, name, desc, level, maxLevel (10), maxed, tier (0..3, campTier(level)),
+ *            building (this row is the job), timeLeft (s, 0 unless building),
+ *            buildTime (s, of the next level; 0 when maxed),
+ *            cost:[{k, name, n, have, ok}] (the next level, primary material first,
+ *            like workshop recipe costs; [] when maxed), affordable (both ok, not maxed),
+ *            canBuild (affordable and no job running), whyNot (null when canBuild, else
+ *            'Fully built' | 'Builders are busy' | 'Not enough <material>'),
+ *            effectText (now, 'Not built yet.' at 0), nextText (at level + 1; '' maxed),
+ *            perks:[{level, text, reached}]}
+ *   DCCore.campTier(level) -> 0 (level 0) | 1 (1-3) | 2 (4-7) | 3 (8-10)
+ *   Numbers the camp changes, already included where they are shown: itemView
+ *   reforgeCost and maxUp (Forge), party cost and bulk('party') (Tavern), talents
+ *   respecCost / tier cost (Tavern and Library), hero xpMult and rates (Library),
+ *   prestige runesNow / runesNext / nextAt (Shrine), trades matPerMin, workshop
+ *   mats perMin, offline cap and the Void rune text (Storehouse), workshop potions
+ *   duration, buffs duration and the potion recipe text (Apothecary), monster
+ *   fleeTime and rates (Watchtower)
+ *
  * ---- RULES THE UI SHOULD KNOW ---------------------------------------------
  *   - Kill `quota` (10) monsters at the deepest depth to unlock the next one.
  *     Every 5th depth is a boss (30s timer) until it has been beaten once;
@@ -255,7 +306,8 @@
  *   - Elites: from depth 6 a plain monster is an elite with chance 10% (+0.05%
  *     per depth, max 20%): one modifier (DEFS.eliteMods), two past depth 200.
  *     x3 health, x1.2 damage, x4 gold and xp, better drops, half the time a
- *     material of the region. Not slain in 45 s: it slips away (no kill).
+ *     material of the region. Not slain in 45 s (+3 s per Watchtower level): it
+ *     slips away (no kill).
  *     Splitting: two lesser copies (35% of its health) follow one after the
  *     other; each pays a quarter of a plain kill, drops nothing and does not
  *     count toward the quota (they stay behind if auto-descend leaves).
@@ -266,9 +318,11 @@
  *   - Gems multiply on their own (a Ruby is x(1+v) all damage); sockets by
  *     quality DEFS.sockets (+1 punched). Equipping over a socketed item moves
  *     its gems into the new one's free sockets; salvage/Ascend stash them.
- *   - Potions last 600 s of game time, strength x(1 + 1% per Foraging level).
+ *   - Potions last 600 s of game time (+8% per Apothecary level), strength x(1 + 1%
+ *     per Foraging level).
  *   - Materials: the active trade makes 0.8/min + 0.025/min per level (x Void
- *     trade speed); bosses drop 3 of the region's material + 1 other.
+ *     trade speed, x(1 + 5% per Storehouse level)); bosses drop 3 of the region's
+ *     material + 1 other.
  *   - Formation: the hero stands front and centre; the eight companions are four
  *     front, four back (slot = index among its row in PARTY order). Hired
  *     front-liners guard: each takes a fixed share of every monster swing off the
@@ -277,6 +331,21 @@
  *   - Talents: five tiers per companion at Lv 10/25/50/75/100 (2/2/3/2/2 choices).
  *     Auto-pick (default on) takes the recommended one when a tier is reached.
  *     Changing a picked, reached, manual tier costs 5 levels' worth of gold.
+ *   - The Camp: seven buildings (DEFS.camp), levels 0..10, one construction at a
+ *     time, kept through Ascend. Level L costs round(5 L^2) of the primary material
+ *     and floor(half that) of the secondary (5+2, 20+10, 45+22, 80+40, 125+62,
+ *     180+90, 245+122, 320+160, 405+202, 500+250) and takes round(30 x 1.98^(L-1))
+ *     seconds (30 s, 59 s, 1m58, 3m53, 7m41, 15m13, 30m08, 59m39, 1h58, 3h54) of game
+ *     time; it runs offline at full rate (the offline cap applies; efficiency does
+ *     not). A job that ends inside a catch-up / offline span gives its bonus for the
+ *     rest of that span (from the next step of the fast-forward's walk; the
+ *     Storehouse's trade output from the exact second). Per level (BAL.camp): Forge -5% reforge shards (+1 max reforge at 5 and
+ *     10); Tavern -3% companion costs (2/4/6 hired after Ascend at 3/6/9); Library +4%
+ *     hero xp, -6% talent change cost (free at 10); Shrine +3% runes on Ascend
+ *     (before rounding down); Storehouse +5% trade materials (not drops), +30 min
+ *     offline cap; Apothecary +8% potion duration (second potion 25% at 5); Watchtower
+ *     elites (and split copies) wait +3 s before slipping away, elites pay +4% gold
+ *     and xp (copies unchanged), elite chance cap +5 points at 10.
  *   - Big numbers are clamped at 1e300; nothing in the state is ever NaN/Inf.
  *     (view.rates().bossKillTime / killTime may be Infinity = "cannot kill".)
  *
@@ -294,7 +363,13 @@
  *   spawn and kill also carry elite:[mod]|null and copy:bool; hit carries
  *   shield (the part the shield took; dmg includes it)
  *   {t:'split', nm, n}   {t:'flee', nm}   {t:'shieldBreak'}
- *   {t:'potion', id, name, auto}   {t:'buffEnd', id, name}   {t:'craft', id, name, n}
+ *   {t:'potion', id, name, auto}   {t:'buffEnd', id, name}   {t:'craft', id, name, n, extra}
+ *        (craft: n = how many were made, extra = how many of those the Apothecary added)
+ *   -- v4 (the Camp; none of these fire in catch-up / offline - see summary.camp) --
+ *   {t:'campStart', id, name, level, time}   a construction began (level = the level
+ *        being built, time = its seconds)
+ *   {t:'campDone', id, name, level}   it finished; the building is now at `level`
+ *   {t:'campCancel', id}   cancelBuild() (materials refunded)
  *   -- v3 (skills / talents / formation) --
  *   {t:'talentReady', id, tier, pending}   a tier's level was reached this run
  *        (pending = still unchosen, i.e. auto-pick is off and nothing was planned)
@@ -342,7 +417,10 @@
  *   DEFS.formation {home:{id:0|1}, guard:{id:share}, guardCap, perks:{id:{front:{name,
  *     desc}, back:{name,desc}}}}
  *   DEFS.auras {auraId:{src, name, kind}}
- *   DEFS.balance (the BAL constants)
+ *   DEFS.camp [{id, name, desc, max (10), mats:[primary, secondary], perks:[{level,
+ *     text}]}]   (v4; ids forge, tavern, library, shrine, storehouse, apothecary,
+ *     watchtower; achievements camp_1, camp_all, camp_max)
+ *   DEFS.balance (the BAL constants; BAL.camp = the camp's knobs)
  *
  * ---- SKILLS: HOW THE PIECES FIT (for the builders of stages A2 / B / C) ---
  *   Talent and perk mods (TALENTS[..].mods, ROWS[..].front/back.mods) use generic
@@ -479,7 +557,7 @@
 (function () {
 'use strict';
 
-var VERSION = 3;
+var VERSION = 4;
 
 // ============================ SECTION: BALANCE ============================
 var BAL = {
@@ -519,6 +597,18 @@ var BAL = {
   guardCap: 0.25,                       // the front row's total guard (Shieldbrothers: +0.10)
   momentum: 0.05,                       // seconds cut from every remaining cooldown per Strike (stage A2)
   respec: 5,                            // changing a talent costs respec x the companion's next level
+  // the Camp (v4): seven buildings, levels 0..10, built one at a time with trade materials; kept through Ascend
+  camp: {
+    cost: 5, costExp: 2, second: 0.5,       // level L: primary material round(cost x L^costExp), secondary floor(primary x second)
+    time: 30, timeGrowth: 1.98,             // level L takes round(time x timeGrowth^(L-1)) seconds of game time (30 s .. ~3.9 h)
+    forge: 0.05, forgeUp: [5, 10],          // reforge shard cost -5% per level; +1 maximum reforge level at each of these levels
+    tavern: 0.03, tavernHire: [3, 6, 9], tavernHires: [2, 4, 6], // companion costs -3% per level; hired at Lv 1 after an Ascend
+    library: 0.04, libraryRespec: 0.06,     // +4% hero xp, -6% talent respec cost per level; respec free at level 10
+    shrine: 0.03,                           // +3% runes earned on Ascend per level (before rounding down)
+    store: 0.05, storeCap: 1800,            // +5% trade material output and +30 min offline time per level
+    apoth: 0.08, apothPerk: 5, apothDouble: 0.25, // potion duration +8% per level; from level 5 a potion craft may make two
+    watch: 3, watchReward: 0.04, watchCap: 0.05   // elites wait +3 s and pay +4% gold and xp per level; level 10: cap +5 points
+  },
   maxRealDt: 30, step: 0.1, maxEvents: 256, big: 1e300
 };
 
@@ -709,6 +799,28 @@ var RECIPES = (function () {
 })();
 function gemDef(gid) { if (typeof gid !== 'string' || gid.length < 2) return null; var d = byId(GEMS, gid.slice(0, -1)), t = Number(gid.slice(-1)); return d && t >= 1 && t <= 3 ? { def: d, tier: t } : null; }
 function gemName(gid) { var g = gemDef(gid); return g ? GEM_TIERS[g.tier - 1] + ' ' + g.def.name : '?'; }
+
+// ---- the Camp (v4) ----
+var CAMP_MAX = 10;
+var CAMP = [
+  { id: 'forge',      name: 'Forge',      mats: ['ore', 'logs'],   desc: 'An anvil under a lean-to and a bellows-fed hearth. Reforging costs fewer shards.' },
+  { id: 'tavern',     name: 'Tavern',     mats: ['fish', 'herbs'], desc: 'Warm stew and a long table. Companions ask for less gold, and old friends follow you after an Ascend.' },
+  { id: 'library',    name: 'Library',    mats: ['logs', 'herbs'], desc: 'Shelves of field notes. The hero learns faster and talents are cheaper to rethink.' },
+  { id: 'shrine',     name: 'Shrine',     mats: ['herbs', 'ore'],  desc: 'A standing stone ringed with candles. More runes on every Ascend.' },
+  { id: 'storehouse', name: 'Storehouse', mats: ['logs', 'ore'],   desc: 'Racks, barrels and a stout door. Trades yield more, and the camp keeps working longer while you are away.' },
+  { id: 'apothecary', name: 'Apothecary', mats: ['herbs', 'fish'], desc: 'Drying racks and a copper still. Potions last longer.' },
+  { id: 'watchtower', name: 'Watchtower', mats: ['logs', 'fish'],  desc: 'A lookout over the stairs. Elites are spotted early: they linger longer and pay more.' }
+];
+// the perks of a building (milestone levels) from the BAL.camp numbers: [{level, text}]
+function campPerks(id) {
+  var C = BAL.camp, i, out = [];
+  if (id === 'forge') for (i = 0; i < C.forgeUp.length; i++) out.push({ level: C.forgeUp[i], text: 'Items can be reforged to +' + (BAL.maxUp + i + 1) + '.' });
+  else if (id === 'tavern') for (i = 0; i < C.tavernHire.length; i++) out.push({ level: C.tavernHire[i], text: 'After an Ascend the first ' + C.tavernHires[i] + ' companions come along, hired at level 1.' });
+  else if (id === 'library') out.push({ level: CAMP_MAX, text: 'Changing a talent is free.' });
+  else if (id === 'apothecary') out.push({ level: C.apothPerk, text: 'Brewing a potion has a ' + Math.round(C.apothDouble * 100) + '% chance to make a second one.' });
+  else if (id === 'watchtower') out.push({ level: CAMP_MAX, text: 'The elite chance cap rises by ' + Math.round(C.watchCap * 100) + ' points (' + Math.round(BAL.eliteMax * 100) + '% -> ' + Math.round((BAL.eliteMax + C.watchCap) * 100) + '%).' });
+  return out;
+}
 
 // ---- elites and hazards ----
 var ELITE_MODS = {
@@ -986,7 +1098,10 @@ var ACHIEVEMENTS = [
   { id: 'elite_1',     name: 'Champion Slayer', desc: 'Slay an elite monster.',        goal: 1,     stat: function (s) { return s.stats.elites; },     bonus: { dmg: 0.03 } },
   { id: 'elite_100',   name: 'Elite Hunter',  desc: 'Slay 100 elite monsters.',        goal: 100,   stat: function (s) { return s.stats.elites; },     bonus: { gold: 0.05 } },
   { id: 'elite_1000',  name: 'Bane of Champions', desc: 'Slay 1,000 elite monsters.',  goal: 1000,  stat: function (s) { return s.stats.elites; },     bonus: { dmg: 0.10 } },
-  { id: 'artisan',     name: 'Artisan',       desc: 'Craft 50 things in the Workshop.', goal: 50,   stat: function (s) { return s.stats.crafted; },    bonus: { xp: 0.05 } }
+  { id: 'artisan',     name: 'Artisan',       desc: 'Craft 50 things in the Workshop.', goal: 50,   stat: function (s) { return s.stats.crafted; },    bonus: { xp: 0.05 } },
+  { id: 'camp_1',      name: 'Pitched Camp',  desc: 'Build your first camp building.',  goal: 1,    stat: function (s) { return campStanding(s); },    bonus: { gold: 0.03 } },
+  { id: 'camp_all',    name: 'Township',      desc: 'Build every camp building.',       goal: CAMP.length, stat: function (s) { return campStanding(s); }, bonus: { xp: 0.05 } },
+  { id: 'camp_max',    name: 'Master Builder', desc: 'Raise a camp building to level 10.', goal: CAMP_MAX, stat: function (s) { return campTop(s); }, bonus: { dmg: 0.05 } }
 ];
 var ACH_LABEL = { dmg: 'all damage', hp: 'max health', gold: 'gold', xp: 'experience', crit: 'critical chance', drop: 'item find' };
 
@@ -1158,7 +1273,7 @@ function bossName(e, d) {
 }
 function drAt(armor, d) { return Math.min(0.8, armor / (armor + 40 + 12 * d)); }
 // --- elites / hazards ---
-function eliteChance(d) { return d < BAL.eliteFrom ? 0 : Math.min(BAL.eliteMax, BAL.eliteChance + BAL.eliteGrow * (d - BAL.eliteFrom)); }
+function eliteChance(d, capUp) { return d < BAL.eliteFrom ? 0 : Math.min(BAL.eliteMax + (capUp || 0), BAL.eliteChance + BAL.eliteGrow * (d - BAL.eliteFrom)); }
 function eliteModCount(d) { return d > 200 ? 2 : 1; }
 function regionKey(d) { return BIOMES[Math.floor((d - 1) / 20) % BIOMES.length].key; }
 function hazardDef(d) { return HAZARDS[regionKey(d)] || null; }
@@ -1190,22 +1305,62 @@ function bulk(costFn, lvl, max, count, funds) {
   return { count: n, cost: total, affordable: total <= funds };
 }
 function trainingCost(def, lvl) { return geoCost(def.base, def.r, lvl); }
-function partyCost(def, lvl) { return geoCost(def.baseCost, BAL.costGrowth, lvl); }
+// mul = the Tavern's discount (campFx().party); 1 or left out = the plain price
+function partyCost(def, lvl, mul) { return mul === undefined || mul === 1 ? geoCost(def.baseCost, BAL.costGrowth, lvl) : cap(Math.ceil(def.baseCost * Math.pow(BAL.costGrowth, lvl) * mul)); }
 function runeCost(def, lvl) { return def.base + Math.floor(def.step * lvl); }
 
 // --- trades ---
 function tradeLevel(xp) { var L = 1; while (L < 99 && xp >= TRADE_XP[L + 1]) L++; return L; }
 function tradeBonus(def, lvl) { return def.per * (lvl - 1) * Math.pow(1.1, Math.floor(lvl / 10)); }
 function tradeRate(state, lvl) { return BAL.tradeXp * (1 + BAL.tradeXpLvl * (lvl - 1)) * (1 + BAL.voidTrade * state.runeUp.void); }
-function matRate(state, lvl) { return (BAL.matRate + BAL.matLvl * (lvl - 1)) * (1 + BAL.voidTrade * state.runeUp.void); }
+// sl = Storehouse level (left out: the current one)
+function matRate(state, lvl, sl) { return (BAL.matRate + BAL.matLvl * (lvl - 1)) * (1 + BAL.voidTrade * state.runeUp.void) * campMatMul(sl === undefined ? state.camp.lv.storehouse : sl); }
 function bestTrade(s) { var b = 1; for (var i = 0; i < TRADES.length; i++) b = Math.max(b, tradeLevel(s.trades.xp[TRADES[i].id])); return b; }
 function worstTrade(s) { var b = 99; for (var i = 0; i < TRADES.length; i++) b = Math.min(b, tradeLevel(s.trades.xp[TRADES[i].id])); return b; }
 function partySize(s) { var n = 0; for (var i = 0; i < PARTY.length; i++) if (s.party[PARTY[i].id] > 0) n++; return n; }
 
+// --- the Camp (v4) ---
+// cost of building level L (1..10) of a building: {primaryMat: n, secondaryMat: n} (key order = def.mats)
+function campCost(def, L) {
+  var C = BAL.camp, a = Math.round(C.cost * Math.pow(L, C.costExp)), o = {};
+  o[def.mats[0]] = a; o[def.mats[1]] = Math.max(1, Math.floor(a * C.second));
+  return o;
+}
+function campTime(L) { return Math.round(BAL.camp.time * Math.pow(BAL.camp.timeGrowth, L - 1)); }
+// visual tier of a building level: 0 unbuilt, 1 at 1-3, 2 at 4-7, 3 at 8-10
+function campTier(l) { l = Number(l) || 0; return l <= 0 ? 0 : l <= 3 ? 1 : l <= 7 ? 2 : 3; }
+function campStanding(s) { var n = 0; for (var i = 0; i < CAMP.length; i++) if (s.camp.lv[CAMP[i].id] > 0) n++; return n; }
+function campTop(s) { var n = 0; for (var i = 0; i < CAMP.length; i++) n = Math.max(n, s.camp.lv[CAMP[i].id]); return n; }
+function campMatMul(sl) { return 1 + BAL.camp.store * sl; }
+function campReached(list, l) { var n = 0; for (var i = 0; i < list.length; i++) if (l >= list[i]) n = i + 1; return n; }
+// THE resolver: every number the camp changes, from the building levels. computeStats() caches it as S.cx; the
+// places without an S (actions, a few views, offline info) call it directly - the same numbers either way.
+//   reforge  x reforge shard cost          maxUp   maximum reforge level
+//   party    x companion level cost        hires   companions hired at Lv 1 after an Ascend
+//   xp       x hero experience             respec  x talent respec cost (0 = free)
+//   runes    x runes earned on Ascend      mat     x trade material output     offCap  + offline cap seconds
+//   potion   x potion duration             double  chance a potion craft makes a second one
+//   flee     seconds an elite (or a copy) waits before it slips away
+//   eliteRew x elite gold and xp           eliteCap + elite chance cap
+function campFx(state) {
+  var lv = state.camp.lv, C = BAL.camp, lb = lv.library, th = campReached(C.tavernHire, lv.tavern);
+  return {
+    reforge: 1 - C.forge * lv.forge, maxUp: BAL.maxUp + campReached(C.forgeUp, lv.forge),
+    party: 1 - C.tavern * lv.tavern, hires: th ? C.tavernHires[th - 1] : 0,
+    xp: 1 + C.library * lb, respec: lb >= CAMP_MAX ? 0 : 1 - C.libraryRespec * lb,
+    runes: 1 + C.shrine * lv.shrine,
+    mat: campMatMul(lv.storehouse), offCap: C.storeCap * lv.storehouse,
+    potion: 1 + C.apoth * lv.apothecary, double: lv.apothecary >= C.apothPerk ? C.apothDouble : 0,
+    flee: BAL.eliteFlee + C.watch * lv.watchtower, eliteRew: 1 + C.watchReward * lv.watchtower, eliteCap: lv.watchtower >= CAMP_MAX ? C.watchCap : 0
+  };
+}
+function potionTime(state) { return BAL.potionTime * campFx(state).potion; }
+
 // --- prestige ---
-function runesFor(cleared) {
+function runesFor(cleared, mul) { // mul = the Shrine's (campFx().runes), applied before rounding down
   if (cleared < BAL.ascendDepth) return 0;
-  return Math.floor(BAL.runeBase + BAL.runeMul * Math.pow(cleared - BAL.ascendDepth, BAL.runeExp));
+  var r = BAL.runeBase + BAL.runeMul * Math.pow(cleared - BAL.ascendDepth, BAL.runeExp);
+  return Math.floor(mul === undefined ? r : r * mul);
 }
 function startDepthFor(state) {
   return Math.max(1, Math.min(1 + BAL.ironDepth * state.runeUp.iron, state.stats.bestDepth - 10));
@@ -1230,7 +1385,12 @@ function itemStats(it) { // -> {k: value}
 function salvageValue(it) {
   return { gold: Math.ceil(5 * goldBase(it.il) * (1 + it.q)), shards: (1 + it.q) * (1 + it.q) + Math.floor(it.il / 10) + it.up };
 }
-function reforgeCost(it) { return it.up >= BAL.maxUp ? null : Math.ceil(4 * Math.pow(1.5, it.up) * (1 + it.il / 25)); }
+// fx = campFx(state) (the Forge: cheaper, and a higher maximum); left out = no camp
+function reforgeCost(it, fx) {
+  if (it.up >= (fx ? fx.maxUp : BAL.maxUp)) return null;
+  var c = 4 * Math.pow(1.5, it.up) * (1 + it.il / 25);
+  return fx && fx.reforge !== 1 ? Math.max(1, Math.ceil(c * fx.reforge)) : Math.ceil(c);
+}
 var NO_GEMS = [];
 function gemsOf(it) { return Array.isArray(it.g) ? it.g : NO_GEMS; }
 function socketsOf(it) { return SOCKETS[it.q] + (it.x ? 1 : 0); }
@@ -1325,7 +1485,7 @@ function talentCheck(state, id, from) {
   }
   if (any) dirty(state);
 }
-function respecCost(state, def) { return cap(BAL.respec * partyCost(def, state.party[def.id])); }
+function respecCost(state, def) { var fx = campFx(state); return fx.respec === 1 ? cap(BAL.respec * partyCost(def, state.party[def.id], fx.party)) : cap(Math.ceil(BAL.respec * partyCost(def, state.party[def.id], fx.party) * fx.respec)); }
 // what changing tier t of companion `def` costs now (0 = free: not reached this run, unchosen, or auto-chosen)
 function talentCost(state, def, t) {
   var cur = talOf(state, def.id)[t];
@@ -2064,7 +2224,8 @@ function computeStats(state, o) {
   S.gold0 = cap((1 + 0.03 * tr.fortune) * (1 + g.gold) * (1 + tb.woodcutting) * (1 + ab.gold) * (1 + BAL.bone * ru.bone) * (1 + tp.pickpocket * pa.rogue) *
     (1 + gm.gold) * (1 + bf.gold));
   S.gold = cap(S.gold0 * (hid === 'curse' ? 1 - hx / 2 : 1));
-  S.xp = cap((1 + g.xp) * (1 + tb.foraging) * (1 + ab.xp) * (1 + tp.lore * pa.ranger) * (1 + gm.xp) * (1 + bf.xp));
+  S.cx = campFx(state); // the camp's numbers (v4)
+  S.xp = cap((1 + g.xp) * (1 + tb.foraging) * (1 + ab.xp) * (1 + tp.lore * pa.ranger) * (1 + gm.xp) * (1 + bf.xp) * S.cx.xp);
   S.mf = g.drop + 0.5 * tb.foraging + ab.drop; // item find: more drops, better quality
   S.drop = Math.min(0.5, BAL.dropChance * (1 + S.mf));
   S.sets = sets;
@@ -2205,19 +2366,19 @@ function estimate(state, d, S, boss, probe) {
   var rcP = S.skOn ? skRec(state, S, e, d, boss ? 2 : 0, hp, tg) : null;
   var KP = rcP ? srcOf(rcP) : K0; KP.tg = tg;
   var n = fight(hp, null, KP), gm = boss ? BAL.bossGold : 1, xm = boss ? BAL.bossXp : 1;
-  var p = boss ? 0 : eliteChance(d), cycle = n.ttk + spawnT, tk = taken(n, n.ttk), rg = 1, rx = 1;
+  var p = boss ? 0 : eliteChance(d, S.cx.eliteCap), flee = S.cx.flee, cycle = n.ttk + spawnT, tk = taken(n, n.ttk), rg = 1, rx = 1;
   var eCycle = 0, eTaken = 0, eKill = 0, copies = 0, drops = boss ? 1 : S.drop;
   if ((p > 0 || probe) && n.ttk !== Infinity) {
     var rcE = rcP ? skRec(state, S, e, d, 1, hp * BAL.eliteHp, n.ttk * BAL.eliteHp) : null;
     var KE = rcE ? srcOf(rcE) : K0; KE.tg = n.ttk * BAL.eliteHp;
-    if (probe) { var pr = fight(hp * BAL.eliteHp, probe, KE); pr.taken = taken(pr, Math.min(pr.ttk, BAL.eliteFlee)); return pr; }
+    if (probe) { var pr = fight(hp * BAL.eliteHp, probe, KE); pr.taken = taken(pr, Math.min(pr.ttk, flee)); return pr; }
     var combos = ELITE_COMBOS[eliteModCount(d) - 1], cp = fight(hp * BAL.eliteHp * BAL.splitHp, null, KP);
-    var cpT = Math.min(cp.ttk, BAL.eliteFlee), cpOk = cp.ttk <= BAL.eliteFlee, ec = 0, et = 0, eg = 0, ex = 0, fled = 0, nc = 0;
+    var cpT = Math.min(cp.ttk, flee), cpOk = cp.ttk <= flee, ec = 0, et = 0, eg = 0, ex = 0, fled = 0, nc = 0;
     for (i = 0; i < combos.length; i++) {
-      var c = combos[i], r = fight(hp * BAL.eliteHp, c, KE), t = Math.min(r.ttk, BAL.eliteFlee);
+      var c = combos[i], r = fight(hp * BAL.eliteHp, c, KE), t = Math.min(r.ttk, flee);
       var cyc = t + spawnT, tkn = taken(r, t);
-      if (r.ttk <= BAL.eliteFlee) {
-        eg += BAL.eliteGold; ex += BAL.eliteXp;
+      if (r.ttk <= flee) {
+        eg += BAL.eliteGold * S.cx.eliteRew; ex += BAL.eliteXp * S.cx.eliteRew;
         if (c.indexOf('splitting') >= 0) { // no split when it dies hexed (the Hex holding Splitting)
           var sf = rcE ? 1 - rcE.uh * Math.min(1, rcE.sup / c.length) : 1;
           cyc += sf * BAL.splitN * (cpT + spawnT); tkn += sf * BAL.splitN * taken(cp, cpT);
@@ -2280,6 +2441,8 @@ function blank(seed) {
     // v3: skills, talents, formation (skillsReset() fills the timers below)
     cd: null, aura: null, ext: null, ward: 0, wardBlk: 0, bash: 0, carry: 0, saveT: null,
     tal: freshTal(), form: defaultForm(),
+    // v4: the Camp
+    camp: { lv: zeroMap(CAMP), job: null },
     events: []
   };
   skillsReset(s);
@@ -2311,7 +2474,7 @@ function validItem(raw, state, used) {
   used[id] = 1;
   if (id >= state.nextId) state.nextId = id + 1;
   var it = { id: id, s: raw.s, n: typeof raw.n === 'string' && raw.n ? raw.n.slice(0, 80) : 'Strange ' + raw.s,
-    q: int(raw.q, 0, 0, 4), il: int(raw.il, 1, 1, 1e6), up: int(raw.up, 0, 0, BAL.maxUp), a: [], g: [], x: raw.x === 1 ? 1 : 0 };
+    q: int(raw.q, 0, 0, 4), il: int(raw.il, 1, 1, 1e6), up: int(raw.up, 0, 0, campFx(state).maxUp), a: [], g: [], x: raw.x === 1 ? 1 : 0 };
   if (Array.isArray(raw.a)) {
     for (var i = 0; i < raw.a.length && it.a.length < 3; i++) {
       var a = raw.a[i];
@@ -2328,8 +2491,8 @@ function load(rosters, json) {
   if (raw && !fin(raw.v)) { raw = null; err = 'unreadable save (no version)'; }
   if (!raw) { s = create(rosters); s.loadError = err; return s; }
   try {
-    // migrations: v1 -> v2 -> v3 only added fields (the Workshop, elites, sockets; skills, talents, formation): read
-    // below with defaults
+    // migrations: v1 -> v2 -> v3 -> v4 only added fields (the Workshop, elites, sockets; skills, talents, formation;
+    // the Camp): read below with defaults
     function obj(x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : {}; }
     s.seed = int(raw.seed, s.seed, 0, 4294967295); s.rng = int(raw.rng, s.seed, 0, 4294967295);
     s.gold = num(raw.gold, 0); s.shards = int(raw.shards, 0); s.runes = int(raw.runes, 0);
@@ -2343,6 +2506,15 @@ function load(rosters, json) {
     for (i = 0; i < PARTY.length; i++) { id = PARTY[i].id; s.party[id] = int(p[id], 0, 0, 1e5); }
     for (i = 0; i < PARTY.length; i++) s.pT[i] = Array.isArray(raw.pT) ? num(raw.pT[i], 0, -1, 10) : 0;
     for (i = 0; i < RUNES.length; i++) { id = RUNES[i].id; s.runeUp[id] = int(ru[id], 0, 0, RUNES[i].max || 1e5); }
+    // v4: the Camp (a v3 save has none: every building at 0, no job). Read first: the reforge cap, potion
+    // duration and elite timer below are clamped by its numbers
+    var rcm = obj(raw.camp), rlv = obj(rcm.lv), rjb = rcm.job;
+    for (i = 0; i < CAMP.length; i++) { id = CAMP[i].id; s.camp.lv[id] = int(rlv[id], 0, 0, CAMP_MAX); }
+    if (rjb && typeof rjb === 'object' && own(s.camp.lv, rjb.id) && s.camp.lv[rjb.id] < CAMP_MAX) {
+      var jT = campTime(s.camp.lv[rjb.id] + 1);
+      s.camp.job = { id: rjb.id, t: num(rjb.t, jT, 0, jT), T: jT };
+    }
+    var cfx = campFx(s);
     var gr = obj(raw.gear), used = {};
     for (i = 0; i < SLOTS.length; i++) {
       var it = validItem(gr[SLOTS[i].id], s, used);
@@ -2367,7 +2539,7 @@ function load(rosters, json) {
     for (i = 0; i < MAT_KEYS.length; i++) s.mats[MAT_KEYS[i]] = num(ma[MAT_KEYS[i]], 0);
     for (i = 0; i < POTIONS.length; i++) {
       id = POTIONS[i].id; s.potions[id] = int(po[id], 0, 0, 1e9); s.autoDrink[id] = ad[id] === true;
-      var bb = obj(bu[id]), bt = num(bb.t, 0, 0, BAL.potionTime);
+      var bb = obj(bu[id]), bt = num(bb.t, 0, 0, BAL.potionTime * cfx.potion);
       s.buffs[id] = bt > 0 ? { t: bt, p: num(bb.p, 0, 0, 10) } : { t: 0, p: 0 };
     }
     for (i = 0; i < GEMS.length; i++) { var ga = Array.isArray(ge[GEMS[i].id]) ? ge[GEMS[i].id] : []; s.gems[GEMS[i].id] = [int(ga[0], 0, 0, 1e9), int(ga[1], 0, 0, 1e9), int(ga[2], 0, 0, 1e9)]; }
@@ -2395,7 +2567,7 @@ function load(rosters, json) {
       var el = [];
       if (Array.isArray(m.el) && !m.boss) for (i = 0; i < m.el.length && el.length < 2; i++) if (own(ELITE_MODS, m.el[i]) && el.indexOf(m.el[i]) < 0) el.push(m.el[i]);
       var shm = el.indexOf('shielded') >= 0 ? num(m.shm, 0) : 0;
-      s.mon = { hp: m.hp, max: m.max, boss: !!m.boss, tl: num(m.tl, 0, 0, Math.max(BAL.bossTime, BAL.eliteFlee)), atkT: num(m.atkT, 0, 0, 10), n: int(m.n, 0, 0, 1e9), spawn: 0,
+      s.mon = { hp: m.hp, max: m.max, boss: !!m.boss, tl: num(m.tl, 0, 0, Math.max(BAL.bossTime, cfx.flee)), atkT: num(m.atkT, 0, 0, 10), n: int(m.n, 0, 0, 1e9), spawn: 0,
         el: el, sh: num(m.sh, 0, 0, shm), shm: shm, lc: m.lc === 1 && !m.boss ? 1 : 0, cp: int(m.cp, 0, 0, BAL.splitN), cph: num(m.cph, 0),
         st: num(m.st, 0, 0, 5) };
     } else {
@@ -2518,10 +2690,11 @@ function gainMat(state, k, n, sum) {
   if (sum) sum.mats[k] += n;
 }
 // trade xp and the trade's material, integrated level segment by level segment (live, catch-up and offline agree)
-function gainTrade(state, dt, sum) {
+// (sl = the Storehouse level to use; left out: the current one)
+function gainTrade(state, dt, sum, sl) {
   var id = state.trades.active, mk = TRADE_MAT[id], left = dt, guard = 0;
   while (left > 0 && guard++ < 200) {
-    var xp = state.trades.xp[id], lvl = tradeLevel(xp), rate = tradeRate(state, lvl), mr = matRate(state, lvl);
+    var xp = state.trades.xp[id], lvl = tradeLevel(xp), rate = tradeRate(state, lvl), mr = matRate(state, lvl, sl);
     if (lvl >= 99) { state.trades.xp[id] = cap(xp + rate * left); gainMat(state, mk, mr * left, sum); if (sum) sum.tradeXp += rate * left; break; }
     var need = TRADE_XP[lvl + 1] - xp, t = need / rate;
     if (t > left) { state.trades.xp[id] = xp + rate * left; gainMat(state, mk, mr * left, sum); if (sum) sum.tradeXp += rate * left; break; }
@@ -2535,7 +2708,7 @@ function gainTrade(state, dt, sum) {
 function potionStrength(state, def) { return def.base * (1 + BAL.potionLvl * (tradeLevel(state.trades.xp.foraging) - 1)); }
 function drinkNow(state, def, auto, sum) {
   state.potions[def.id]--; state.stats.potions++;
-  state.buffs[def.id] = { t: BAL.potionTime, p: potionStrength(state, def) };
+  state.buffs[def.id] = { t: potionTime(state), p: potionStrength(state, def) };
   if (sum) sum.potionsUsed[def.id]++;
   dirty(state);
   emit(state, { t: 'potion', id: def.id, name: def.name, auto: !!auto });
@@ -2557,6 +2730,18 @@ function passBuffs(state, t, sum) {
     }
   }
 }
+// --- the Camp: the construction timer runs on game time (live, catch-up and offline alike, at full rate) ---
+function campPass(state, t, sum) {
+  var j = state.camp.job;
+  if (!j || !(t > 0)) return;
+  j.t -= t;
+  if (j.t > 1e-9) return;
+  var def = byId(CAMP, j.id), lv = state.camp.lv[j.id] = Math.min(CAMP_MAX, state.camp.lv[j.id] + 1);
+  state.camp.job = null;
+  dirty(state); // every bonus is in S.cx
+  if (sum) sum.camp.push({ id: def.id, level: lv });
+  emit(state, { t: 'campDone', id: def.id, name: def.name, level: lv });
+}
 function setMaxDepth(state, d) {
   if (d > state.maxDepth) { state.maxDepth = d; state.run.stall = 0; }
   if (d > state.stats.bestDepth) state.stats.bestDepth = d;
@@ -2573,15 +2758,15 @@ function monName(state, e, d, m) {
   return m.lc ? 'lesser ' + e.nm : e.nm;
 }
 function spawn(state) {
-  var d = state.depth, e = monDef(state, d), boss = bossPending(state, d), m = state.mon, cp = m.cp, cph = m.cph, i;
+  var d = state.depth, e = monDef(state, d), boss = bossPending(state, d), m = state.mon, cp = m.cp, cph = m.cph, i, cx = stats(state).cx;
   m.max = monHp(e, d, boss); m.hp = m.max; m.boss = boss; m.tl = boss ? BAL.bossTime : 0; m.atkT = 0; m.n = 0; m.spawn = 0;
   m.el = []; m.sh = 0; m.shm = 0; m.lc = 0; m.cp = 0; m.cph = 0;
   if (!boss && cp > 0 && cph > 0) { // the next lesser copy of a split elite
-    m.lc = 1; m.cp = cp - 1; m.cph = cph; m.max = m.hp = cph; m.tl = BAL.eliteFlee;
-  } else if (!boss && eliteChance(d) > 0 && rnd(state) < eliteChance(d)) {
+    m.lc = 1; m.cp = cp - 1; m.cph = cph; m.max = m.hp = cph; m.tl = cx.flee;
+  } else if (!boss && eliteChance(d, cx.eliteCap) > 0 && rnd(state) < eliteChance(d, cx.eliteCap)) {
     var pool = ELITE_KEYS.slice(), n = eliteModCount(d);
     for (i = 0; i < n; i++) m.el.push(pool.splice(rint(state, pool.length), 1)[0]);
-    m.max = m.hp = cap(m.max * BAL.eliteHp); m.tl = BAL.eliteFlee;
+    m.max = m.hp = cap(m.max * BAL.eliteHp); m.tl = cx.flee;
     if (m.el.indexOf('shielded') >= 0) m.shm = m.sh = cap(BAL.shield * m.max); // (even under a Hex: the shield comes back when it ends)
   }
   emit(state, { t: 'spawn', nm: monName(state, e, d, m), boss: boss, depth: d, elite: m.el.length ? m.el.slice() : null, copy: !!m.lc });
@@ -2590,7 +2775,7 @@ function spawn(state) {
 }
 function onKill(state) {
   var d = state.depth, e = monDef(state, d), S = stats(state), m = state.mon, boss = m.boss, elite = m.el.length > 0, copy = !!m.lc;
-  var rm = elite ? BAL.eliteGold : copy ? BAL.splitReward : 1, rx = elite ? BAL.eliteXp : copy ? BAL.splitReward : 1;
+  var rm = elite ? BAL.eliteGold * S.cx.eliteRew : copy ? BAL.splitReward : 1, rx = elite ? BAL.eliteXp * S.cx.eliteRew : copy ? BAL.splitReward : 1;
   var gold = cap(Math.ceil(goldBase(d) * (boss ? BAL.bossGold : 1)) * S.gold * rm), xp = cap(xpBase(e, d) * (boss ? BAL.bossXp : 1) * S.xp * rx);
   var rw = { gold: gold, xp: xp, boss: boss, elite: elite, copy: copy };
   skillsOnKill(state, S, rw); gold = rw.gold; xp = rw.xp; // (stage A2: Warlord, Cutpurse, Soul Harvest)
@@ -2696,6 +2881,7 @@ function step(state, h) {
   var hero = state.hero, S, i;
   gainTrade(state, h, null);
   passBuffs(state, h, null);
+  if (state.camp.job) campPass(state, h, null);
   if (state.sCd > 0) state.sCd = Math.max(0, state.sCd - h);
   state.stats.time += h; state.run.time += h; state.run.stall += h;
   S = stats(state);
@@ -2769,7 +2955,7 @@ function newSummary() {
   var tl = {}; for (var i = 0; i < TRADES.length; i++) tl[TRADES[i].id] = 0;
   return { requested: 0, seconds: 0, capped: false, cap: 0, efficiency: 1, gold: 0, xp: 0, kills: 0, bosses: 0, elites: 0, deaths: 0,
     levels: 0, items: 0, depthFrom: 0, depthTo: 0, depthGained: 0, tradeXp: 0, tradeLevels: tl, achievements: [],
-    mats: freshMats(), potionsUsed: zeroMap(POTIONS) };
+    mats: freshMats(), potionsUsed: zeroMap(POTIONS), camp: [] };
 }
 // n kills that count toward the quota at depth d, worth what estimate() `est` says (elites and copies averaged in)
 function awardKills(state, d, n, boss, eff, sum, acc, est) {
@@ -2800,12 +2986,16 @@ function fastForward(state, secs, eff, sum) {
   quiet++;
   try {
     sum.depthFrom = state.maxDepth;
-    gainTrade(state, secs, sum);
+    // trade output: a Storehouse finishing inside the span yields more from that moment on (exact)
+    var cj = state.camp.job;
+    if (cj && cj.id === 'storehouse' && cj.t < secs) { var sl = state.camp.lv.storehouse; gainTrade(state, cj.t, sum, sl); gainTrade(state, secs - cj.t, sum, sl + 1); }
+    else gainTrade(state, secs, sum);
     state.stats.time += secs; state.run.time += secs; state.run.stall += secs;
     if (state.hero.dead > 0) { left -= state.hero.dead; state.hero.dead = 0; }
     while (left > 0 && iter++ < 3000) {
       // the potions' time passes with the fight's (auto-drink keeps them up while the stock lasts)
-      if (secs - left > passed) { passBuffs(state, secs - left - passed, sum); passed = secs - left; }
+      // so does the construction timer: a finished building's bonus counts from the next step of this walk on
+      if (secs - left > passed) { passBuffs(state, secs - left - passed, sum); campPass(state, secs - left - passed, sum); passed = secs - left; }
       var S = stats(state), d = state.depth, t, n;
       if (bossPending(state, d)) {
         var eb = estimate(state, d, S, true), rcd = riseCd();
@@ -2856,7 +3046,7 @@ function fastForward(state, secs, eff, sum) {
         continue;
       }
       // farming: a chunk of time here; if a boss blocks us, each lap also burns one failed attempt
-      t = Math.min(left, farmChunk, rise > 0 ? Math.max(1, rise) : Infinity);
+      t = Math.min(left, farmChunk, rise > 0 ? Math.max(1, rise) : Infinity, state.camp.job ? Math.max(1, state.camp.job.t) : Infinity);
       var frac = nextBlocked ? (BAL.quota * e.cycle) / (BAL.quota * e.cycle + BAL.bossTime + 1) : 1;
       n = Math.floor(t * frac / e.cycle);
       awardKills(state, d, n, false, eff, sum, acc, e);
@@ -2868,7 +3058,7 @@ function fastForward(state, secs, eff, sum) {
       var S2 = stats(state), e2 = estimate(state, state.depth, S2, false);
       if (e2.ttk !== Infinity) awardKills(state, state.depth, Math.floor(left / e2.cycle), false, eff, sum, acc, e2);
     }
-    if (secs > passed) passBuffs(state, secs - passed, sum);
+    if (secs > passed) { passBuffs(state, secs - passed, sum); campPass(state, secs - passed, sum); }
     state.mon = pendingMon();
     skillsReset(state, true); // the fight is averaged: no cooldown, aura, ward or carry survives it
     state.saveT = { last: Math.max(0, lastAt - secs), rise: clamp(riseAt - secs, 0, 300) }; // their time ran on
@@ -2903,7 +3093,7 @@ function tick(state, dt) {
   checkAchievements(state);
 }
 function offlineInfo(state) {
-  return { cap: BAL.offlineCap + BAL.voidCap * state.runeUp.void, efficiency: Math.min(1, BAL.offlineEff + BAL.voidEff * state.runeUp.void) };
+  return { cap: BAL.offlineCap + BAL.voidCap * state.runeUp.void + campFx(state).offCap, efficiency: Math.min(1, BAL.offlineEff + BAL.voidEff * state.runeUp.void) };
 }
 function applyOffline(state, seconds) {
   var sum = newSummary(), info = offlineInfo(state);
@@ -2941,10 +3131,10 @@ function craftBulk(state, r, count) {
 }
 function spend(state, c) { state.gold = Math.max(0, state.gold - c); }
 function prestigeInfo(state) {
-  var cleared = state.maxDepth - 1, now = runesFor(cleared), nextAt = Math.max(cleared + 1, BAL.ascendDepth), guard = 0;
-  while (runesFor(nextAt) <= now && guard++ < 1000) nextAt++;
+  var rm = campFx(state).runes, cleared = state.maxDepth - 1, now = runesFor(cleared, rm), nextAt = Math.max(cleared + 1, BAL.ascendDepth), guard = 0;
+  while (runesFor(nextAt, rm) <= now && guard++ < 1000) nextAt++;
   return { available: cleared >= BAL.ascendDepth, requiredDepth: BAL.ascendDepth, cleared: cleared, runesNow: now,
-    runesNext: runesFor(nextAt), nextAt: nextAt, runes: state.runes, ascensions: state.stats.ascensions, startDepth: startDepthFor(state) };
+    runesNext: runesFor(nextAt, rm), nextAt: nextAt, runes: state.runes, ascensions: state.stats.ascensions, startDepth: startDepthFor(state) };
 }
 
 var actions = {
@@ -2971,7 +3161,7 @@ var actions = {
     if (ix < 0) return false;
     if (ix > 0 && !(state.party[PARTY[ix - 1].id] > 0)) return false; // hire in order
     var def = PARTY[ix];
-    var b = bulk(function (l) { return partyCost(def, l); }, state.party[id], 0, count === undefined ? 1 : count, state.gold);
+    var pm = campFx(state).party, b = bulk(function (l) { return partyCost(def, l, pm); }, state.party[id], 0, count === undefined ? 1 : count, state.gold);
     if (!b.count || !b.affordable) return false;
     var from = state.party[id];
     spend(state, b.cost); state.party[id] += b.count; dirty(state);
@@ -3033,7 +3223,7 @@ var actions = {
   reforge: function (state, slot) {
     var it = byId(SLOTS, slot) ? state.gear[slot] : null;
     if (!it) return false;
-    var c = reforgeCost(it);
+    var c = reforgeCost(it, campFx(state));
     if (c === null || state.shards < c) return false;
     state.shards -= c; it.up++; state.stats.reforges++; dirty(state);
     return true;
@@ -3089,6 +3279,9 @@ var actions = {
     state.depth = sd; state.maxDepth = sd; state.kills = 0; state.gold = startGoldFor(sd);
     state.mon = pendingMon(); state.run = { time: 0, stall: 0 }; state.sCd = 0;
     skillsReset(state); // talents (picks), formation and auto.talents are kept; they work again as levels return
+    // the Tavern's regulars come along: the first n companions, hired at level 1 (the camp itself is kept whole)
+    var hires = campFx(state).hires;
+    for (i = 0; i < hires && i < PARTY.length; i++) state.party[PARTY[i].id] = 1;
     dirty(state);
     state.hero.hp = stats(state).maxHp;
     emit(state, { t: 'ascend', runes: p.runesNow, depth: from });
@@ -3108,11 +3301,13 @@ var actions = {
       else if (k === 'shards') state.shards -= c[k] * n;
       else state.mats[k] = Math.max(0, state.mats[k] - c[k] * n);
     }
-    if (r.kind === 'potion') state.potions[id] += n;
+    var extra = 0, dbl = r.kind === 'potion' ? campFx(state).double : 0;
+    if (dbl > 0) for (var q = 0; q < n; q++) if (rnd(state) < dbl) extra++; // the Apothecary (seeded, one roll per potion)
+    if (r.kind === 'potion') state.potions[id] += n + extra;
     else if (r.kind === 'gem') { var go = gemDef(id); state.gems[go.def.id][go.tier - 1] += n; }
     else state.reagents[id] += n;
     state.stats.crafted += n;
-    emit(state, { t: 'craft', id: id, name: r.name, n: n });
+    emit(state, { t: 'craft', id: id, name: r.name, n: n + extra, extra: extra });
     return true;
   },
   drink: function (state, id) {
@@ -3163,6 +3358,27 @@ var actions = {
     if (!it || it.x || !(state.reagents.punch >= 1)) return false;
     state.reagents.punch--; it.x = 1;
     if (!Array.isArray(it.g)) it.g = [];
+    return true;
+  },
+  // ---- the Camp ----
+  build: function (state, id) {
+    var def = byId(CAMP, id), c = state.camp;
+    if (!def || c.job || c.lv[id] >= CAMP_MAX) return false;
+    var L = c.lv[id] + 1, cost = campCost(def, L), k;
+    for (k in cost) if (!(state.mats[k] >= cost[k] - 1e-9)) return false;
+    for (k in cost) state.mats[k] = Math.max(0, state.mats[k] - cost[k]);
+    var T = campTime(L);
+    c.job = { id: id, t: T, T: T };
+    emit(state, { t: 'campStart', id: id, name: def.name, level: L, time: T });
+    return true;
+  },
+  cancelBuild: function (state) {
+    var c = state.camp, j = c.job;
+    if (!j) return false;
+    var cost = campCost(byId(CAMP, j.id), c.lv[j.id] + 1);
+    for (var k in cost) state.mats[k] = cap(state.mats[k] + cost[k]); // a full refund
+    c.job = null;
+    emit(state, { t: 'campCancel', id: j.id });
     return true;
   },
   // ---- talents and formation ----
@@ -3217,15 +3433,15 @@ function itemView(state, it, equipped) {
     var txt = function (v) { return isArmor ? '+' + format(Math.round(v)) + ' ' + label : '+' + pct(v) + ' ' + label; };
     rows.push({ k: k, label: label, value: st[k], text: txt(st[k]), base: base[k], baseText: txt(base[k]) });
   }
-  var v = salvageValue(it), gl = gemsOf(it), out = {
+  var v = salvageValue(it), gl = gemsOf(it), fx = campFx(state), out = {
     id: it.id, slot: it.s, name: it.n, q: it.q, quality: QUALITIES[it.q].name, color: QUALITIES[it.q].color, il: it.il,
-    up: it.up, maxUp: BAL.maxUp, equipped: !!equipped, stats: rows,
+    up: it.up, maxUp: fx.maxUp, equipped: !!equipped, stats: rows,
     affixes: it.a.map(function (a, i) { return { index: i, k: a[0], label: AFFIXES[a[0]].label }; }),
     sockets: socketsOf(it), punched: !!it.x, canPunch: !it.x,
     gems: gl.map(function (gid, i) { var gd = gemDef(gid); return { index: i, id: gid, name: gemName(gid), color: gd.def.color,
       text: '+' + pct(gd.def.vals[gd.tier - 1]) + ' ' + gd.def.label, unsocketCost: BAL.unsocket[gd.tier - 1] }; }),
     salvage: { gold: cap(v.gold * stats(state).gold), shards: v.shards },
-    reforgeCost: equipped ? reforgeCost(it) : null, compare: null
+    reforgeCost: equipped ? reforgeCost(it, fx) : null, compare: null
   };
   if (!equipped) {
     var S = stats(state), b = bestSlotFor(state, it);
@@ -3260,8 +3476,25 @@ var RUNE_TEXT = {
   ash:  function (s, l) { return 'x' + format(1 + BAL.ash * l) + ' all damage'; },
   bone: function (s, l) { return 'x' + format(1 + BAL.bone * l) + ' gold'; },
   iron: function (s, l) { return 'start at depth ' + (1 + BAL.ironDepth * l) + ', +' + pct(BAL.ironHp * l) + ' health'; },
-  void: function (s, l) { return formatTime(BAL.offlineCap + BAL.voidCap * l) + ' offline at ' + pct(Math.min(1, BAL.offlineEff + BAL.voidEff * l)) + ', +' + pct(BAL.voidTrade * l) + ' trade speed'; }
+  void: function (s, l) { return formatTime(BAL.offlineCap + BAL.voidCap * l + campFx(s).offCap) + ' offline at ' + pct(Math.min(1, BAL.offlineEff + BAL.voidEff * l)) + ', +' + pct(BAL.voidTrade * l) + ' trade speed'; }
 };
+// the Camp: what a building does at level l, in words (campFx() of a camp with only that building at l)
+function campText(id, l) {
+  if (!(l > 0)) return 'Not built yet.';
+  var lv = zeroMap(CAMP); lv[id] = l;
+  var f = campFx({ camp: { lv: lv } });
+  switch (id) {
+    case 'forge': return '-' + pct(1 - f.reforge) + ' reforge cost' + (f.maxUp > BAL.maxUp ? ', reforge to +' + f.maxUp : '') + '.';
+    case 'tavern': return '-' + pct(1 - f.party) + ' companion costs' + (f.hires ? '; the first ' + f.hires + ' come along after an Ascend' : '') + '.';
+    case 'library': return '+' + pct(f.xp - 1) + ' hero experience, ' + (f.respec === 0 ? 'free talent changes' : '-' + pct(1 - f.respec) + ' talent change cost') + '.';
+    case 'shrine': return '+' + pct(f.runes - 1) + ' runes on Ascend.';
+    case 'storehouse': return '+' + pct(f.mat - 1) + ' trade materials, +' + formatTime(f.offCap) + ' offline time.';
+    case 'apothecary': return '+' + pct(f.potion - 1) + ' potion duration' + (f.double > 0 ? ', ' + pct(f.double) + ' chance of a second potion' : '') + '.';
+    case 'watchtower': return 'Elites stay ' + secs(f.flee - BAL.eliteFlee).replace(' s', 's') + ' longer, +' + pct(f.eliteRew - 1) + ' elite gold and xp' +
+      (f.eliteCap > 0 ? ', elite chance cap +' + Math.round(f.eliteCap * 100) + ' points' : '') + '.';
+  }
+  return '';
+}
 function hazardView(state, d) {
   var hd = hazardDef(d);
   if (!hd) return null;
@@ -3284,7 +3517,10 @@ function costList(state, cost, n) {
 }
 function potionText(def, p) { return '+' + pct(p) + ' ' + def.desc; }
 function recipeDesc(state, r) {
-  if (r.kind === 'potion') { var pd = byId(POTIONS, r.id); return potionText(pd, potionStrength(state, pd)) + ' for ' + formatTime(BAL.potionTime) + '.'; }
+  if (r.kind === 'potion') {
+    var pd = byId(POTIONS, r.id), dbl = campFx(state).double;
+    return potionText(pd, potionStrength(state, pd)) + ' for ' + formatTime(potionTime(state)) + '.' + (dbl > 0 ? ' ' + pct(dbl) + ' chance of a second one (Apothecary).' : '');
+  }
   if (r.kind === 'gem') {
     var gd = gemDef(r.id), t = '+' + pct(gd.def.vals[gd.tier - 1]) + ' ' + gd.def.label + ' in a socket';
     return gd.tier > 1 ? 'Three ' + gemName(r.cost.gem) + 's made one: ' + t + '.' : t + '.';
@@ -3345,7 +3581,7 @@ var view = {
       bossTimeLeft: live && m.boss ? Math.max(0, m.tl) : 0, bossTime: BAL.bossTime,
       isElite: el.length > 0, isCopy: live && !!m.lc, elite: el.map(function (k) { return { id: k, name: ELITE_MODS[k].name, desc: ELITE_MODS[k].desc }; }),
       shield: live ? m.sh : 0, shieldMax: live ? m.shm : 0, enraged: live && enragedNow(state),
-      fleeIn: live && (el.length || m.lc) ? Math.max(0, m.tl) : 0, fleeTime: BAL.eliteFlee,
+      fleeIn: live && (el.length || m.lc) ? Math.max(0, m.tl) : 0, fleeTime: stats(state).cx.flee,
       abilities: e.abilities.filter(function (a) { return own(ABILITIES, a); }).map(function (a) { return { id: a, name: ABILITIES[a].name, desc: ABILITIES[a].desc }; }),
       suppressed: live ? suppressedMods(state).filter(function (k) { return el.indexOf(k) >= 0; }) : [],
       marks: MON_MARKS.filter(function (k) { return state.aura[k] > 0; })
@@ -3395,7 +3631,7 @@ var view = {
   party: function (state) {
     var S = stats(state);
     return PARTY.map(function (def, i) {
-      var l = state.party[def.id], cost = partyCost(def, l), unlocked = i === 0 || state.party[PARTY[i - 1].id] > 0;
+      var l = state.party[def.id], cost = partyCost(def, l, S.cx.party), unlocked = i === 0 || state.party[PARTY[i - 1].id] > 0;
       var w = whatIf(state, S, { party: plusOne(state.party, def.id) }), tt = talentTiers(state, def.id), row = rowOf(state, def.id);
       return { id: def.id, name: def.name, cls: def.cls, desc: def.desc, support: def.support, level: l, hired: l > 0, unlocked: unlocked,
         cost: cost, affordable: unlocked && state.gold >= cost, dps: S.pd[i], nextDps: w.S.pd[i], share: S.totalDps > 0 ? S.pd[i] / S.totalDps : 0,
@@ -3443,7 +3679,10 @@ var view = {
   bulk: function (state, kind, id, count) {
     var def, none = { count: 0, cost: 0, affordable: false };
     if (kind === 'training') { def = byId(TRAINING, id); return def ? bulk(function (l) { return trainingCost(def, l); }, state.training[id], def.max, count, state.gold) : none; }
-    if (kind === 'party') { def = byId(PARTY, id); return def ? bulk(function (l) { return partyCost(def, l); }, state.party[id], 0, count, state.gold) : none; }
+    if (kind === 'party') { def = byId(PARTY, id); if (!def) return none; var pm = campFx(state).party; return bulk(function (l) { return partyCost(def, l, pm); }, state.party[id], 0, count, state.gold); }
+    if (kind === 'camp') { def = byId(CAMP, id); if (!def) return none; var cl = state.camp.lv[id], cc = cl < CAMP_MAX ? campCost(def, cl + 1) : {}, cok = cl < CAMP_MAX;
+      for (var ck in cc) if (!(state.mats[ck] >= cc[ck] - 1e-9)) cok = false;
+      return { count: cl < CAMP_MAX ? 1 : 0, cost: cc, affordable: cok }; }
     if (kind === 'rune') { def = byId(RUNES, id); return def ? bulk(function (l) { return runeCost(def, l); }, state.runeUp[id], def.max, count, state.runes) : none; }
     if (kind === 'craft') { def = byId(RECIPES, id); if (!def) return none; var cb = craftBulk(state, def, count); return { count: cb.count, cost: cb.cost, affordable: cb.affordable }; }
     return none;
@@ -3465,12 +3704,12 @@ var view = {
     }) };
   },
   workshop: function (state) {
-    var act = state.trades.active, al = tradeLevel(state.trades.xp[act]);
+    var act = state.trades.active, al = tradeLevel(state.trades.xp[act]), ptime = potionTime(state);
     return {
       mats: MATERIALS.map(function (m) { return { id: m.id, name: m.name, trade: m.trade, count: state.mats[m.id], perMin: m.trade === act ? matRate(state, al) * 60 : 0 }; }),
       potions: POTIONS.map(function (def) {
         var b = state.buffs[def.id], on = b.t > 0, p = on ? b.p : potionStrength(state, def);
-        return { id: def.id, name: def.name, short: def.short, res: def.res || null, stock: state.potions[def.id], active: on, timeLeft: b.t, duration: BAL.potionTime,
+        return { id: def.id, name: def.name, short: def.short, res: def.res || null, stock: state.potions[def.id], active: on, timeLeft: b.t, duration: Math.max(ptime, b.t),
           strength: p, effectText: potionText(def, p), autoDrink: state.autoDrink[def.id] };
       }),
       gems: GEMS.map(function (def) {
@@ -3489,7 +3728,7 @@ var view = {
     var out = [];
     for (var i = 0; i < POTIONS.length; i++) {
       var def = POTIONS[i], b = state.buffs[def.id];
-      if (b.t > 0) out.push({ id: def.id, name: def.name, short: def.short, res: def.res || null, timeLeft: b.t, duration: BAL.potionTime, strength: b.p,
+      if (b.t > 0) out.push({ id: def.id, name: def.name, short: def.short, res: def.res || null, timeLeft: b.t, duration: Math.max(potionTime(state), b.t), strength: b.p,
         effectText: potionText(def, b.p), stock: state.potions[def.id], autoDrink: state.autoDrink[def.id] });
     }
     return out;
@@ -3518,7 +3757,25 @@ var view = {
     });
   },
   settings: function (state) { return { autoDescend: state.auto.descend, autoEquip: state.auto.equip, autoSalvage: state.auto.salvage, autoTalents: state.auto.talents }; },
-  offline: offlineInfo
+  offline: offlineInfo,
+  camp: function (state) {
+    var c = state.camp, j = c.job, built = 0, total = 0, standing = 0;
+    var rows = CAMP.map(function (def) {
+      var l = c.lv[def.id], maxed = l >= CAMP_MAX, me = !!j && j.id === def.id;
+      var cost = maxed ? [] : costList(state, campCost(def, l + 1), 1), aff = !maxed && cost.every(function (x) { return x.ok; });
+      var miss = null; for (var i = 0; i < cost.length; i++) if (!cost[i].ok) { miss = cost[i]; break; }
+      built += l; total += CAMP_MAX; if (l > 0) standing++;
+      return { id: def.id, name: def.name, desc: def.desc, level: l, maxLevel: CAMP_MAX, maxed: maxed, tier: campTier(l),
+        building: me, timeLeft: me ? Math.max(0, j.t) : 0, buildTime: maxed ? 0 : campTime(l + 1),
+        cost: cost, affordable: aff, canBuild: aff && !j,
+        whyNot: maxed ? 'Fully built' : j ? 'Builders are busy' : miss ? 'Not enough ' + miss.name : null,
+        effectText: campText(def.id, l), nextText: maxed ? '' : campText(def.id, l + 1),
+        perks: campPerks(def.id).map(function (p) { return { level: p.level, text: p.text, reached: l >= p.level }; }) };
+    });
+    var busy = null;
+    if (j) { var bd = byId(CAMP, j.id); busy = { id: j.id, name: bd.name, level: c.lv[j.id] + 1, left: Math.max(0, j.t), total: j.T, progress: j.T > 0 ? clamp(1 - j.t / j.T, 0, 1) : 1 }; }
+    return { busy: busy, built: built, total: total, standing: standing, count: CAMP.length, rows: rows };
+  }
 };
 
 // ============================ SECTION: EXPORT =============================
@@ -3546,13 +3803,14 @@ var DEFS = {
       o.perks[id] = { front: { name: ROWS[id].front.name, desc: ROWS[id].front.desc }, back: { name: ROWS[id].back.name, desc: ROWS[id].back.desc } }; }
     return o; })(),
   auras: AURAS,
+  camp: CAMP.map(function (b) { return { id: b.id, name: b.name, desc: b.desc, max: CAMP_MAX, mats: b.mats.slice(), perks: campPerks(b.id) }; }),
   balance: BAL
 };
 
 var DCCore = {
   VERSION: VERSION, DEFS: DEFS,
   create: create, load: load, save: save, tick: tick, applyOffline: applyOffline, drainEvents: drainEvents,
-  actions: actions, view: view, format: format, formatTime: formatTime,
+  actions: actions, view: view, format: format, formatTime: formatTime, campTier: campTier,
   // internal, for the tests and the bot only (not a stable API): the analytic model's pieces
   _analytic: { estimate: estimate, skillAverages: skillAverages, stats: stats, mexp: mexp, monHp: monHp, monDmg: monDmg, monDef: monDef }
 };
