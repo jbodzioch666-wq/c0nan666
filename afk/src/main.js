@@ -101,6 +101,7 @@
       A.setTask(S, { type: 'fight', zone: 'bramblewood' });
       ctxShown = null; if (scene) scene.reset(); save(); ui.hideNewGame(); ui.refresh();
     },
+    save: function () { save(); },
     exportSave: function () { return S ? A.serialize(S) : ''; },
     importSave: function (txt) {
       try { var n = A.deserialize(String(txt).trim()); S = n; ctxShown = null; if (scene) scene.reset(); save(); ui.refresh(); return null; }
@@ -111,6 +112,14 @@
       if (!window.DC3D || !window.AFKScene || !window.AFKScene.available()) return Promise.resolve(null);
       var g = {}; g.weapon = { tier: 1, rar: 0 }; g.offhand = { tier: 1, rar: 0 }; g.chest = { tier: 1, rar: 0 }; g.legs = { tier: 1, rar: 0 }; g.feet = { tier: 1, rar: 0 }; g.hands = { tier: 1, rar: 0 };
       return window.DC3D.portrait({ hero: window.AFKScene.heroLook({ cls: o.cls, people: o.people, gear: g }) }, [300, 380]);
+    },
+    // a foe card's picture: the roster entry (or the DC3D.EXTRAS name) drawn by DC3D's shared portrait renderer (cached there)
+    foePortrait: function (zoneId, def) {
+      var D3 = window.DC3D;
+      if (!D3 || !window.AFKScene || !window.AFKScene.available() || !def) return Promise.resolve(null);
+      var entry = def.nm, Z = A.zoneById(zoneId), list = def.src !== 'extras' && D3.ROSTERS && D3.ROSTERS[def.roster || (Z && Z.roster)];
+      if (list) for (var i = 0; i < list.length; i++) if (list[i].nm === def.nm) { entry = list[i]; break; }
+      return D3.portrait(entry, [240, 180], { background: null }).catch(function () { return null; });
     }
   };
 

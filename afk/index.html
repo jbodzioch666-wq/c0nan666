@@ -6,53 +6,49 @@
 <title>Depthcrawl AFK</title>
 <link rel="stylesheet" href="src/afk.css">
 </head>
-<body>
+<body class="m-tasks">
 <div id="app">
   <header class="top">
-    <div class="brand">DEPTHCRAWL <span>AFK</span></div>
-    <div class="top-stats">
-      <span class="stat coin" title="Coins"><i></i><b id="tCoins">0</b></span>
-      <span class="stat food" title="Food in the bag"><i></i><b id="tFood">0</b></span>
+    <div class="brand">Depthcrawl <span>AFK</span></div>
+    <div class="who"><b id="hName">Hero</b><span id="hSub"></span></div>
+    <div class="vitals">
+      <div class="bar hp" id="hHp" title="Health"><i></i><span></span></div>
+      <div class="bar mana" id="hMana" title="Mana"><i></i><span></span></div>
+      <div class="bar xp" id="hXp" title="Experience"><i></i><span></span></div>
     </div>
-    <button id="menuBtn" class="btn ghost">Menu</button>
+    <div class="top-r">
+      <span class="coins" id="tCoinsBox" title="Coins"><span class="ico-slot" id="tCoinIco"></span><b id="tCoins">0</b></span>
+      <span class="badge" id="tAway" title="Time away that still counts">&#9790; 12h</span>
+      <button id="saveBtn" class="btn ghost sm">Save</button>
+      <button id="menuBtn" class="btn ghost sm">Menu</button>
+    </div>
   </header>
-  <main class="layout">
-    <section class="stage">
-      <div class="view" id="view"></div>
-      <div class="hud">
-        <div class="unit hero-bar">
-          <div class="lvl" id="hLvl">1</div>
-          <div class="ub">
-            <div class="un"><b id="hName">Hero</b><span id="hSub"></span></div>
-            <div class="bar hp" id="hHp"><i></i><span></span></div>
-            <div class="bar mana" id="hMana"><i></i><span></span></div>
-            <div class="bar xp" id="hXp"><i></i><span></span></div>
-          </div>
-        </div>
-        <div class="phase-box"><div id="phase"></div><div class="pbar" id="phaseBar"><i></i></div></div>
-        <div class="unit foe-bar off" id="foeBar">
-          <div class="ub">
-            <div class="un"><b id="fName"></b><span id="fSub"></span></div>
-            <div class="bar fhp" id="fHp"><i></i><span></span></div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="ticker">
-      <div class="queue" id="queue"></div>
-      <div class="feed" id="feed"></div>
-    </section>
-    <aside class="side">
-      <nav class="tabs" id="tabs">
-        <button data-tab="zones">Zones</button><button data-tab="trades">Trades</button><button data-tab="hero">Hero</button><button data-tab="bag">Bag</button><button data-tab="log">Log</button>
-      </nav>
-      <div class="panel" id="panel"></div>
+  <div class="cols">
+    <nav class="side" id="nav"></nav>
+    <main class="mid">
+      <section class="stage" id="stage">
+        <div class="view" id="view"></div>
+        <div class="taskcard" id="taskCard"></div>
+      </section>
+      <div class="guide" id="guide"></div>
+      <div class="page" id="page"></div>
+      <section class="logdock" id="logDock">
+        <div class="logtabs" id="logTabs"></div>
+        <div class="loglist" id="logList"></div>
+      </section>
+    </main>
+    <aside class="inv" id="inv">
+      <div class="invtabs" id="invTabs"></div>
+      <div class="invbody" id="invBody"></div>
     </aside>
-  </main>
+  </div>
+  <nav class="mtabs" id="mTabs">
+    <button data-m="tasks" class="on">Tasks</button><button data-m="bag">Bag</button><button data-m="log">Log</button>
+  </nav>
 </div>
 <div id="newgame" class="screen hidden"></div>
 <div id="modal" class="modal hidden"></div>
-<div id="tip" class="tip hidden"></div>
+<div id="pop" class="pop hidden"></div>
 <script src="vendor/three.min.js"></script>
 <script src="m3d.js"></script>
 <script src="src/data.js"></script>
@@ -60,6 +56,7 @@
 <script src="src/scenery3d.js"></script>
 <script src="src/fx3d.js"></script>
 <script src="src/scene3d.js"></script>
+<script src="src/icons.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/main.js"></script>
 </body>

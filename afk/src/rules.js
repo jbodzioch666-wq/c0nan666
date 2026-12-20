@@ -13,6 +13,8 @@
  *   AFK.heroStats(state)                    -> derived stats
  *   AFK.offline(state, seconds)             -> summary   catch-up (cap 12 h)
  *   AFK.serialize(state) -> string    AFK.deserialize(str) -> state (throws on garbage)
+ *   Guide:  guideView(state) -> {step, total, done, hidden, goal, have, need}; guideHide(state, hide);
+ *           goals (D.GUIDE) are checked at the end of step() and offline(): event {type:'guide', id, reward}
  *   Tasks:  setTask(state, task) / queueTask(state, task) / cancelTask(state, i) / clearTasks(state)
  *           task = {type:'fight', zone, foeLvl?, elite?:'auto'|'never'|'only', count?}
  *                | {type:'gather', node, count?} | {type:'craft', recipe, count?}
@@ -198,8 +200,9 @@
       tasks: [],
       act: idleAct(),
       stats: { kills: 0, elites: 0, defeats: 0, streak: 0, bestStreak: 0, xp: 0, coins: 0, foodEaten: 0,
-        gathered: 0, crafted: 0, fightTime: 0 },
+        gathered: 0, crafted: 0, fightTime: 0, got: {}, made: {} },
       settings: { autoEquip: true },
+      guide: { step: 0, hidden: false },
       log: []
     };
     D.SLOTS.forEach(function (sl) { S.gear[sl] = null; });
@@ -603,6 +606,7 @@
     if (N.trade === 'mining' && S.people === 'dwarf' && rand(S) < C.dwarfOre) n = 2;
     bagAdd(S, N.out, n);
     S.stats.gathered += n;
+    S.stats.got[N.out] = (S.stats.got[N.out] || 0) + n;
     ev(S, E, { type: 'gather', trade: N.trade, node: N.id, out: N.out, n: n, bonus: n > 1 });
     gainTradeXp(S, E, N.trade, Math.round(C.gatherXp * foeXp(N.lvl) * 10) / 10);
     t.done++;
@@ -644,6 +648,7 @@
       e.item = addItem(S, E, it);
     }
     S.stats.crafted++;
+    if (!e.burnt) S.stats.made[R.id] = (S.stats.made[R.id] || 0) + 1;
     ev(S, E, e);
     gainTradeXp(S, E, R.trade, xp);
     t.done++;
@@ -747,8 +752,48 @@
     var E = [];
     if (!(dt > 0)) return E;
     stepInner(S, dt, E, null);
+    guideTick(S, E);
     return E;
   }
+
+  // ---- First steps guide (D.GUIDE) ------------------------------------------------------------
+  // [have, need] for one check (see data.js GUIDE); met when have >= need
+  function guideCount(S, c) {
+    if (c.any) {
+      var best = [0, 1];
+      for (var i = 0; i < c.any.length; i++) { var r = guideCount(S, c.any[i]); if (r[0] >= r[1]) return r; if (r[0] / r[1] > best[0] / best[1]) best = r; }
+      return best;
+    }
+    if (c.stat) return [S.stats[c.stat] || 0, c.n];
+    if (c.got) return [(S.stats.got && S.stats.got[c.got]) || 0, c.n];
+    if (c.made) return [(S.stats.made && S.stats.made[c.made]) || 0, c.n];
+    if (c.have) return [S.bag[c.have] || 0, c.n];
+    if (c.heroLvl) return [S.hero.lvl, c.heroLvl];
+    if (c.trade) return [S.trades[c.trade].lvl, c.lvl];
+    if (c.worn) { var n = 0; D.SLOTS.forEach(function (sl) { if (S.gear[sl]) n++; }); return [n, c.worn]; }
+    if (c.rarity != null) { var m = 0; D.SLOTS.forEach(function (sl) { if (S.gear[sl] && S.gear[sl].rar >= c.rarity) m = 1; }); return [m, 1]; }
+    return [0, 1];
+  }
+  // pay and advance past every goal that is met; emits {type:'guide', id, title, reward, step}
+  function guideTick(S, E) {
+    var G = S.guide, L = D.GUIDE;
+    if (!G) G = S.guide = { step: 0, hidden: false };
+    while (G.step < L.length) {
+      var g = L[G.step], r = guideCount(S, g.check);
+      if (r[0] < r[1]) break;
+      G.step++;
+      S.coins += g.reward; S.stats.coins += g.reward;
+      ev(S, E, { type: 'guide', who: 'hero', id: g.id, title: g.title, reward: g.reward, step: G.step });
+      log(S, 'First steps: ' + g.title + ' (+' + g.reward + ' coins).');
+    }
+  }
+  // what the guide card shows: {step, total, done, hidden, goal (D.GUIDE entry) | null, have, need}
+  function guideView(S) {
+    var G = S.guide || { step: 0, hidden: false }, L = D.GUIDE, g = L[G.step] || null;
+    var r = g ? guideCount(S, g.check) : [0, 0];
+    return { step: G.step, total: L.length, done: G.step >= L.length, hidden: !!G.hidden, goal: g, have: Math.min(r[0], r[1]), need: r[1] };
+  }
+  function guideHide(S, hide) { if (!S.guide) S.guide = { step: 0, hidden: false }; S.guide.hidden = hide !== false; return { ok: true }; }
 
   // ---- View -------------------------------------------------------------------------------------
   function viewFoe(foe) {
@@ -973,6 +1018,9 @@
         left -= Math.max(used, 1e-6);
       }
     }
+    var GE = [];
+    guideTick(S, GE);
+    sum.guide = GE.map(function (e) { sum.coins += e.reward; return { id: e.id, title: e.title, reward: e.reward }; });
     sum.lvlTo = S.hero.lvl;
     return sum;
   }
@@ -1010,6 +1058,7 @@
     equip: equip, unequip: unequip, equipBest: equipBest, sellItem: sellItem, sellMat: sellMat, salvage: salvage,
     usable: usable, itemStats: itemStats, itemValue: itemValue, itemScore: itemScore, matValue: matValue,
     makeItem: makeItem, rollGear: rollGear, recipeXp: recipeXp,
+    guideView: guideView, guideCount: guideCount, guideHide: guideHide, guideTick: guideTick,
     xpToNext: xpToNext, foeXp: foeXp, gapScale: gapScale, hitChance: hitChance, armourReduction: armourReduction,
     foeStats: foeStats, actionTime: actionTime, zoneById: zoneById, zoneForLevel: zoneForLevel,
     rand: rand, foodCount: foodCount, absorb: absorb, newSummary: newSummary, clone: clone,

@@ -289,12 +289,37 @@
   });
   function mk(k, n) { var o = {}; o[k] = n; return o; }
 
+  // ---- First steps guide --------------------------------------------------------
+  // Ordered goals for a new hero. check: what the rules test on the state (rules.js guideCount):
+  //   {stat: key in state.stats, n} | {got: bag key gathered, n} | {made: recipe id crafted, n} |
+  //   {worn: n slots filled} | {rarity: r, any worn item at least this rarity} | {heroLvl: n} |
+  //   {trade: id, lvl} | {have: bag key, n} | {any: [checks]} (the first that is met).
+  // page: the nav page the guide's "Show me" opens. reward: coins.
+  var GUIDE = [
+    { id: 'firstblood', title: 'First blood', page: 'combat', reward: 10, check: { stat: 'kills', n: 1 },
+      text: 'Send your hero into Bramblewood and win a fight.' },
+    { id: 'ore', title: 'Break the rock', page: 'mining', reward: 15, check: { got: 'ore1', n: 10 },
+      text: 'Mine 10 Copper Ore at the Copper Vein.' },
+    { id: 'bars', title: 'Into the furnace', page: 'smithing', reward: 20, check: { made: 'bar1', n: 5 },
+      text: 'Smelt 5 Copper Bars: each takes 2 ore.' },
+    { id: 'wear', title: 'Wear your own work', page: 'smithing', reward: 25, check: { worn: 2 },
+      text: 'Smith a piece of copper armour (boots and gauntlets take one bar) and put it on.' },
+    { id: 'fish', title: 'A line in the water', page: 'fishing', reward: 15, check: { got: 'fish1', n: 10 },
+      text: 'Catch 10 Raw Minnow at the Minnow Pool.' },
+    { id: 'cook', title: 'Supper over coals', page: 'cooking', reward: 20, check: { made: 'food1', n: 5 },
+      text: 'Grill 5 Minnow. Food keeps your hero standing in longer fights.' },
+    { id: 'lvl4', title: 'Seasoned', page: 'combat', reward: 40, check: { heroLvl: 4 },
+      text: 'Fight on until your hero reaches level 4.' },
+    { id: 'elite', title: 'Better than Common', page: 'combat', reward: 75, check: { any: [{ stat: 'elites', n: 1 }, { rarity: 1 }] },
+      text: 'Slay an elite, or wear a Fine (green) item or better: smiths make them too.' }
+  ];
+
   var DATA = {
     CONST: CONST, TIERS: TIERS, GEAR: GEAR, RARITIES: RARITIES, RARITY_WEIGHTS: RARITY_WEIGHTS,
     SALVAGE_BARS: SALVAGE_BARS, AFFIXES: AFFIXES, AFFIX_IDS: AFFIX_IDS, SLOTS: SLOTS, BASES: BASES,
     SLOT_BASES: SLOT_BASES, CLASSES: CLASSES, CLASS_IDS: CLASS_IDS, PEOPLES: PEOPLES, PEOPLE_IDS: PEOPLE_IDS,
     MATS: MATS, FOODS: FOODS, GOODS: GOODS, ZONES: ZONES, TRADES: TRADES, TRADE_IDS: TRADE_IDS,
-    NODES: NODES, RECIPES: RECIPES, foeInterval: foeInterval
+    NODES: NODES, RECIPES: RECIPES, GUIDE: GUIDE, foeInterval: foeInterval
   };
 
   if (typeof window !== 'undefined') window.AFK_DATA = DATA;

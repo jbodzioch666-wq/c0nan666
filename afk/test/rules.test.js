@@ -516,3 +516,50 @@ test('offline: a stretch shorter than the sample (a short absence, the tail of a
     if (secs >= 40) assert.ok(sum.kills >= 1, secs + ' s: kills ' + sum.kills);
   });
 });
+test('first steps guide: goals in order, coins paid once, checked offline, survives a save, old saves start at 0', function () {
+  var S = A.newGame({ cls: 'warden', people: 'human', seed: 3 });
+  assert.deepStrictEqual(S.guide, { step: 0, hidden: false });
+  var g0 = A.guideView(S);
+  assert.strictEqual(g0.goal.id, D.GUIDE[0].id); assert.strictEqual(g0.total, D.GUIDE.length); assert.strictEqual(g0.have, 0);
+  D.GUIDE.forEach(function (g) { assert.ok(g.id && g.title && g.text && g.reward > 0 && g.page && g.check, g.id); });
+  // the first kill pays and advances
+  fightTask(S, { elite: 'never' });
+  var c0 = S.coins, E = [], ge = null;
+  for (var i = 0; i < 400 && !ge; i++) { E = run(S, 0.5); ge = E.find(function (e) { return e.type === 'guide'; }); }
+  assert.ok(ge, 'no guide event after the first kill');
+  assert.strictEqual(ge.id, 'firstblood'); assert.strictEqual(ge.reward, D.GUIDE[0].reward);
+  assert.strictEqual(S.stats.kills, 1); assert.strictEqual(S.guide.step, 1);
+  assert.ok(S.coins >= c0 + ge.reward);
+  // a second kill pays nothing more for it
+  var more = run(S, 120).filter(function (e) { return e.type === 'guide'; });
+  assert.strictEqual(more.length, 0);
+  // gathering is counted (stats.got) and checked offline
+  A.setTask(S, { type: 'gather', node: 'ore1' });
+  assert.strictEqual(A.guideView(S).goal.id, 'ore');
+  var sum = A.offline(S, 60);
+  assert.ok(S.stats.got.ore1 >= 10, 'ore ' + S.stats.got.ore1);
+  assert.deepStrictEqual(sum.guide.map(function (g) { return g.id; }), ['ore']);
+  // smelting counts made bars; burnt fish do not count as made
+  A.setTask(S, { type: 'craft', recipe: 'bar1', count: 5 });
+  var E2 = run(S, 60);
+  assert.strictEqual(S.stats.made.bar1, 5);
+  assert.ok(E2.some(function (e) { return e.type === 'guide' && e.id === 'bars'; }));
+  // wear a second piece; hide; save round trip keeps the step and the hidden flag
+  var it = A.makeItem(S, 'boots', 1, 0); S.items.push(it); A.equip(S, it.id);
+  assert.ok(run(S, 0.1).some(function (e) { return e.type === 'guide' && e.id === 'wear'; }));
+  A.guideHide(S, true);
+  var T = A.deserialize(A.serialize(S));
+  assert.strictEqual(T.guide.step, 4); assert.strictEqual(T.guide.hidden, true);
+  // an old save without the guide (or the new stats) starts at step 0 and loads
+  var o = JSON.parse(A.serialize(A.newGame({ cls: 'pyro', seed: 9 })));
+  delete o.state.guide; delete o.state.stats.got; delete o.state.stats.made;
+  var U = A.deserialize(JSON.stringify(o));
+  assert.deepStrictEqual(U.guide, { step: 0, hidden: false });
+  assert.deepStrictEqual(U.stats.made, {});
+  // the 'any' check: a Fine item worn meets the last goal
+  var V = A.newGame({ cls: 'warden', seed: 4 }); V.guide.step = D.GUIDE.length - 1;
+  assert.strictEqual(A.guideView(V).have, 0);
+  V.gear.head = A.makeItem(V, 'helm', 1, 1);
+  run(V, 0.1);
+  assert.ok(A.guideView(V).done);
+});

@@ -129,9 +129,37 @@ trinket/tallow, resin/scale, grave silver/bone dust.
 
 ### Screen
 
-A 3D arena per zone (ground, lights, a few props) with the hero on the left and the foe walking in from the
-right; strikes, hits, deaths and loot timed to the rules' fight events. Panels: hero and stats, gear, trades,
-zones, task queue, log. On return, an offline summary.
+Layout chosen by the user 2026-12-20 from an idle MMO they play (its structure, our own words, art and colours).
+Full window, no page scroll; dark warm panels, thin dark-gold lines, amber accent, serif small-caps headings,
+rarity colours Common grey, Fine green, Superior blue, Heroic purple, Mythic orange-gold.
+
+- **Top bar**: title, hero name and "Level N People Class", Health / Mana (Pyromancer only) / XP bars with the
+  text inside, coins, the offline cap badge, Save (save text, copy, download) and Menu.
+- **Left nav** in groups: Gathering (Mining, Fishing), Crafting (Smithing, Cooking), Adventure (Combat, Hero),
+  Town (Merchant, Records); icon, name, level, a thin XP line, "!" when a level opened something.
+- **Centre**: the 3D scene as a banner (37% of the column) with the **task card** over its top-left (task name,
+  "N done / slain", the action or foe-HP bar, Stop, queued chips with x); then the **First steps** guide card
+  (k of N, title, line, reward, Show me, Hide); then the selected page (scrolls); then the **log dock** with tabs
+  All, Combat, Loot, Trades, Your story (the saved `state.log` milestones).
+  - Trade pages: header and level, description, notice of the next unlock, XP bar, tool line, a count choice, one
+    row per node / recipe (icon, level, time, XP, inputs -> output with have-counts, Start / Queue).
+  - Combat page: the hero's fight numbers (two rows, dotted), level-band pills (one per zone, built from ZONES),
+    the band's zone header with its kind tag and a Roam button, then **foe cards** (DC3D portrait, name, level and
+    health, difficulty word by level gap, XP, coins, every drop with its chance), Fight / Queue on each card;
+    a card fixes the fight to that foe (`foeLvl`, elite card `elite:'only'`).
+  - Hero (heroStats, perks, tools), Merchant (stacks, junk gear), Records (state.stats).
+- **Right column**: icon tabs Bag (help line with total value, rarity legend, square tiles: gear then
+  materials; a click opens a popover with stats, the worn compare and Equip / Sell / Salvage, or Use / Sell for
+  materials), Equipment (the 7 slots in a body layout plus the tools, summed stats), Abilities (class and people
+  perks, how often each fires, live counters in a fight).
+- **Phone** (<= 820 px): compact top bar, the scene on top, a bottom tab bar Tasks (page chips + page), Bag, Log.
+- Fights in the scene: hero on the left, the foe walks in from the right; strikes, hits, deaths and loot timed to
+  the rules' events. On return, an offline summary.
+
+### First steps guide
+
+`D.GUIDE`, 8 ordered goals with a coin reward each (10-75, 220 in all): win a fight, mine 10 copper ore, smelt 5
+bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elite or wear a Fine item.
 
 ## Branch and worktree
 
@@ -154,7 +182,11 @@ zones, task queue, log. On return, an offline summary.
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/scene3d.js`, `src/ui.js`, `src/main.js`. Works from file://.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/scene3d.js`, `src/icons.js`, `src/ui.js`, `src/main.js`.
+  Works from file://.
+- `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { key: url, gear(base, tier) }`, keys = the
+  data.js bag keys plus nav_*, tab_*, guide, coins. Optional: without it (or when an image fails) ui.js draws a
+  tinted tile with the item's initials, and the browser test ignores the missing file's load error.
 - `afk/src/`: the game. Keep rule/simulation files free of DOM and THREE, exporting to `window` in the browser and
   to `module.exports` under Node, so they can be tested headless.
   - `data.js`, `rules.js`: the rules (see Rules API).
@@ -168,8 +200,10 @@ zones, task queue, log. On return, an offline summary.
     the clip's hitTime or the fireball's hitAt), DOM floating text, banners, DC3D.bursts. Camera from +z, 11 degrees
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. `sync(view)` repairs the
     foe when events were missed (a slow frame).
-  - `ui.js` (AFKUI): new-game screen (portrait preview), HUD bars, the Zones / Trades / Hero / Bag / Log panels (redrawn
-    only when what they show changes), queue, log lines, item tooltips, offline summary and menu modals. `afk.css`.
+  - `ui.js` (AFKUI): the screen in Design "Screen": top bar, nav, task card, guide, pages, log dock, bag column,
+    popover, new-game screen (people and class lists, portrait, perk summary), offline summary, Save and Menu modals.
+    Each region redraws only when its signature changes; the bars and the task card update every frame.
+    `ui.page(name)`, `ui.invTab(name)`, `ui.logTab(name)`, `ui.mobile(name)`, `ui.st` (the UI's own choices). `afk.css`.
   - `main.js`: the loop and saves (see Page).
 - `afk/test/`: Node tests for the rules and Playwright browser tests. `node afk/test/rules.test.js` (node:test,
   no npm deps); `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
@@ -185,12 +219,14 @@ zones, task queue, log. On return, an offline summary.
   visibilitychange hidden, pagehide and beforeunload. Menu: auto-wear toggle, export/import save text, reset.
 - Debug hook `window.__afk`: `state`, `view()`, `scene` (`info()`: figures, region, event counts, fps), `ui`,
   `timeScale` (get/set), `advance(s)`, `save()`, `load()`, `newGame(o)`, `awayFor(s)` (moves lastSeen back, reloads),
-  `lastOffline`.
+  `lastOffline`. `game.foePortrait(zone, def)` draws a foe card's picture with `DC3D.portrait` (the roster entry).
 - Browser test: `node afk/test/browser.test.js` opens headed Chromium on the GPU on the left monitor (plus the flags
   that stop a covered window being throttled to 1 fps: without them a window under others crawls and tests time out).
-  Covers the new-game screen, every class to a kill, each zone mid-fight with a crit, an elite, the four trades,
-  the hero and bag panels, save/reload, a 2 h offline summary, an fps sample and a phone-size page; screenshots go to
-  `--shots` (default `%TEMP%/afk-shots`).
+  Covers the new-game screen, every class to a kill, each zone mid-fight with a crit, an elite, nav pages and "!"
+  marks, the four trades from their pages with the task card, queue chips and Stop, the combat page's foe cards, the
+  guide (first kill pays, Show me, Hide), log tabs, the bag popover (equip, sell, use), equipment and abilities,
+  hero / merchant / records, save/reload and the Save button, a 2 h offline summary, fps, 1920x1080 and phone
+  390x844 (tasks, bag, log); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
 
 ## Rules API
 
@@ -206,6 +242,10 @@ zones, task queue, log. On return, an offline summary.
 - Tasks (current + 3 queued): `setTask`, `queueTask`, `cancelTask(i)`, `clearTasks`; task = `{type:'fight', zone,
   foeLvl?, elite?: auto|never|only, count?}` | `{type:'gather', node:'ore1'..'fish5', count?}` |
   `{type:'craft', recipe, count?}`; no count = until stopped. They return `{ok, why}`.
+- Guide: `guideView(state)` -> {step, total, done, hidden, goal (a D.GUIDE entry), have, need}, `guideHide(state, hide)`,
+  `guideCount(state, check)` -> [have, need]. Goals are checked at the end of `step()` and of `offline()` (summary
+  `guide: [{id, title, reward}]`, the coins counted in its `coins`); state `guide {step, hidden}`, counters
+  `stats.got {bagKey: n}` (gathered) and `stats.made {recipeId: n}` (crafted, not burnt). Old saves get step 0.
 - Gear: `equip(id)`, `unequip(slot)`, `equipBest`, `sellItem(id)`, `sellMat(key, n)`, `salvage(id)`, `usable`,
   `itemStats`, `itemValue`. Phases: idle, approach, fight, loot, rest, recover, gather, craft.
 - Events `{t (game clock s), type, who: hero|foe, ...}`: taskStart/taskEnd {task, reason: done|materials|level|
@@ -214,7 +254,7 @@ zones, task queue, log. On return, an offline summary.
   miss / block {amount, target, hand, special, foeHp|heroHp, veil}; stagger {dur}; bleed {amount}; eat {food,
   amount}; foeDeath {foe, fightTime}; xp; levelUp {level}; loot {coins, goods, item, elite}; rest {dur};
   heroDefeat; recover {dur}; gatherStart/craftStart {dur}; gather {out, n, bonus}; craft {out, item, burnt};
-  tradeXp; tradeLevel. `state.log` keeps the last 100 notable lines.
+  tradeXp; tradeLevel; guide {id, title, reward, step}. `state.log` keeps the last 100 notable lines.
 
 Code and patterns to borrow (read only): Depthcrawl Idle's `idle/` on `claude/jolly-euler-pyeobq` (deterministic
 core.js with live and analytic forms, scene3d.js, fx3d.js, scenery3d.js, camp3d.js, ui.js, browser tests) and
