@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depthcrawl AFK</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1014; color: #f2ede4; font: 16px/1.5 Georgia, serif; }
+  main { display: grid; place-items: center; height: 100%; text-align: center; }
+  h1 { font-size: 2.4rem; letter-spacing: .12em; color: #e0a64a; margin: 0 0 .4em; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>DEPTHCRAWL AFK</h1>
+    <p id="status">A new game. Nothing here yet.</p>
+  </div>
+</main>
+<script src="vendor/three.min.js"></script>
+<script src="m3d.js"></script>
+<script>
+  // Smoke check that the shared 3D runtime loaded; replaced once the game exists.
+  window.addEventListener('load', function () {
+    var ok = !!(window.DC3D && window.THREE);
+    document.getElementById('status').textContent += ok ? ' 3D runtime ready.' : ' 3D runtime missing.';
+  });
+</script>
+</body>
+</html>
