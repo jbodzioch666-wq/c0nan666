@@ -11,7 +11,7 @@
  *   AFK.step(state, dt)                     -> [event]   advance the game dt s
  *   AFK.view(state)                         -> what is happening now (for UI)
  *   AFK.heroStats(state)                    -> derived stats
- *   AFK.offline(state, seconds)             -> summary   catch-up (cap 12 h)
+ *   AFK.offline(state, seconds)             -> summary   catch-up (cap 12 h + 2 h a Shrine level)
  *   AFK.serialize(state) -> string    AFK.deserialize(str) -> state (throws on garbage; migrates v1 saves)
  *   Guide:  guideView(state) -> {step, total, done, hidden, goal, have, need}; guideHide(state, hide)
  *   Tasks:  setTask(state, task) / queueTask(state, task) / cancelTask(state, i) / clearTasks(state)
@@ -23,6 +23,9 @@
  *   Info:   foeDrops(zone, foe) (exact drop table), tradeCap(state), xpBonus(state), buffs(state)
  *   Formulas (pure): xpToNext(L), foeXp(F, elite, rare), gapScale(L, F), hitChance(aL, dL, acc, eva),
  *           armourReduction(A, attackerLvl), foeStats(foe, elite, rare), actionTime(state, trade, reqLvl)
+ *   v3:     questView / setQuestFocus / setTitle; talentView / learnTalent / resetTalents / talentAuto;
+ *           temperView / temper (aliases honeView / hone); houseView / buildRoom; saveLoadout / applyLoadout /
+ *           deleteLoadout / setAutoLoadout / loadoutView; bagSize(state), offlineCap(state)
  *   See CLAUDE.md "Rules API" for the event list.
  * ========================================================================== */
 (function () {
@@ -205,15 +208,38 @@
     return m;
   }
 
+  // ---- v3 effects: talents, house, tempering --------------------------------------------
+  // summed talent effects {key: value} (D.TALENT_FX keys)
+  function talentFx(S) {
+    var out = {}, R = S.talents && S.talents.ranks;
+    if (R) for (var id in R) { var N = D.TALENT_NODES[id]; if (N && R[id] > 0) out[N.key] = (out[N.key] || 0) + N.v * R[id]; }
+    return out;
+  }
+  // summed house effects {key: value} (rest, food, armour, trade_<id>, herbYield, pet, alone, xp, bag, trophy, offlineH)
+  function houseFx(S) {
+    var out = {}, H = S.house;
+    if (H) for (var id in H) { var R = D.ROOMS[id], n = H[id]; if (R && n > 0) for (var k in R.fx) out[k] = (out[k] || 0) + R.fx[k] * n; }
+    return out;
+  }
+  function collectedCount(S) { var n = 0; for (var k in (S.collection || {})) if (S.collection[k] && S.collection[k].n > 0) n++; return n; }
+  function bagSize(S) { return C.bagSize + (houseFx(S).bag || 0); }
+  function offlineCap(S) { return C.offlineCap + 3600 * (houseFx(S).offlineH || 0); }
+  function heroXpMul(S) { var T = talentFx(S), H = houseFx(S); return 1 + (T.xp || 0) + (H.xp || 0); }
+  function temperRank(S, slot) { return (S.temper && S.temper[slot]) || 0; }
+
   // ---- Hero stats ---------------------------------------------------------------------
   function heroStats(S) {
     var L = S.hero.lvl, K = D.CLASSES[S.cls], P = S.people;
     var g = { armour: 0, block: 0, mana: 0, power: 0, hp: 0, crit: 0, haste: 0, accuracy: 0, evasion: 0 };
-    var wpn = null, off = null;
+    var wpn = null, off = null, TF = talentFx(S), HF = houseFx(S);
     for (var i = 0; i < D.SLOTS.length; i++) {
       var it = S.gear[D.SLOTS[i]];
       if (!it) continue;
-      var s = itemStats(it, K.fam);
+      var s = itemStats(it, K.fam), tr = temperRank(S, D.SLOTS[i]);
+      if (tr) {   // tempering: +temperPct of the slot item's numbers a rank, +temperHp health a rank
+        var tm = 1 + C.temperPct * tr;
+        s.dmin *= tm; s.dmax *= tm; s.armour *= tm; s.mana *= tm; s.power *= tm; s.hp = s.hp * tm + C.temperHp * tr;
+      }
       for (var k in g) g[k] += s[k];
       if (it.slot === 'weapon') wpn = s;
       if (it.base === 'dirk') off = s;
@@ -223,37 +249,43 @@
     for (var bk in bf) { var e = bf[bk]; if (e.stat === 'dmg') bDmg += e.v; else if (e.stat === 'armour') bArm += e.v; else if (e.stat === 'haste') bHaste += e.v; }
     var hpMul = K.hp * (P === 'human' ? 1 + C.humanHp : 1);
     var powMul = K.pow * (P === 'human' ? 1 + C.humanPow : 1);
-    var maxHp = Math.round((C.heroHpBase + C.heroHpPerLvl * L) * hpMul + g.hp);
+    var hasPet = !!(K.pet || S.cls === 'hex');
+    var trophy = HF.trophy ? HF.trophy * collectedCount(S) : 0;
+    var maxHp = Math.round(((C.heroHpBase + C.heroHpPerLvl * L) * hpMul + g.hp) * (1 + (TF.hp || 0)) * (1 + trophy));
     var power = (C.heroPowBase + C.heroPowPerLvl * L) * powMul + g.power;
     var w = wpn || { dmin: 1, dmax: 2, interval: D.BASES[K.weapon].interval };
-    var haste = g.haste + (S.cls === 'stalker' ? C.stalkHaste : 0) + bHaste;
+    var haste = g.haste + (S.cls === 'stalker' ? C.stalkHaste : 0) + bHaste + (TF.haste || 0);
     var wDps = (w.dmin + w.dmax) / 2 / w.interval;
+    var petMul = 1 + (TF.pet || 0) + (HF.pet || 0);
     var st = {
       level: L, maxHp: maxHp, power: power,
-      dmg: (K.dmg || 1) * (P === 'tiefling' ? 1 + C.tieflingDmg : 1) * (1 + bDmg),
+      dmg: (K.dmg || 1) * (P === 'tiefling' ? 1 + C.tieflingDmg : 1) * (1 + bDmg) * (1 + (TF.dmg || 0)) *
+        (1 + (hasPet ? 0 : HF.alone || 0)) * (1 + trophy),
       maxMana: K.caster ? Math.round(C.manaBase + C.manaPerLvl * L + g.mana) : 0,
-      armour: g.armour * (1 + bArm),
-      crit: C.baseCrit + g.crit + (S.cls === 'purse' ? C.purseCrit : 0) + (P === 'halfling' ? C.halflingCrit : 0),
+      armour: g.armour * (1 + bArm) * (1 + (TF.armour || 0) + (HF.armour || 0)),
+      crit: C.baseCrit + g.crit + (S.cls === 'purse' ? C.purseCrit : 0) + (P === 'halfling' ? C.halflingCrit : 0) + (TF.crit || 0),
       critMult: C.critMult + (P === 'gnome' ? C.gnomeCritMult : 0),
       haste: haste,
       accuracy: g.accuracy,
-      evasion: g.evasion + (S.cls === 'stalker' ? C.stalkEva : 0) + (P === 'woodelf' ? C.elfEva : 0),
-      block: g.block + (P === 'dwarf' ? C.dwarfBlock : 0),
-      taken: S.cls === 'warden' ? C.wardenTaken : S.cls === 'lantern' ? C.lanternTaken : 1,
-      healMul: P === 'halfling' ? 1 + C.halflingHeal : 1,
+      evasion: g.evasion + (S.cls === 'stalker' ? C.stalkEva : 0) + (P === 'woodelf' ? C.elfEva : 0) + (TF.evasion || 0),
+      block: g.block + (P === 'dwarf' ? C.dwarfBlock : 0) + (TF.block || 0),
+      taken: (S.cls === 'warden' ? C.wardenTaken : S.cls === 'lantern' ? C.lanternTaken : 1) * (1 - (TF.taken || 0)),
+      healMul: (P === 'halfling' ? 1 + C.halflingHeal : 1) * (1 + (TF.heal || 0)),
+      foodMul: 1 + (HF.food || 0),
       wmin: w.dmin, wmax: w.dmax, wInterval: w.interval,
       interval: w.interval / (1 + haste),
       offMin: off ? off.dmin : w.dmin, offMax: off ? off.dmax : w.dmax,
       offInterval: C.offInterval / (1 + haste),
-      pet: null
+      pet: null,
+      tal: TF, house: HF
     };
     if (K.pet) {
       var Pf = D.PETS[(S.pet && S.pet.fam) || 'wolf'];
       st.pet = { kind: 'pet', fam: Pf.id, name: Pf.name, baseIvl: Pf.interval, interval: Pf.interval / (1 + haste), avg: wDps * Pf.interval,
-        share: C.petShare * (Pf.share || 1), crit: Pf.crit, acc: Pf.acc, stagger: Pf.stagger };
+        share: C.petShare * (Pf.share || 1) * petMul, crit: Pf.crit, acc: Pf.acc, stagger: Pf.stagger };
     } else if (S.cls === 'hex') {
       st.pet = { kind: 'spirit', fam: 'spirit', name: D.SPIRIT.name, baseIvl: C.spiritInterval, interval: C.spiritInterval / (1 + haste),
-        avg: wDps * C.spiritInterval, share: C.spiritShare, crit: 0, acc: 0, stagger: 0 };
+        avg: wDps * C.spiritInterval, share: C.spiritShare * petMul, crit: 0, acc: 0, stagger: 0 };
     }
     return st;
   }
@@ -275,12 +307,13 @@
       tasks: [],
       act: idleAct(),
       stats: { kills: 0, elites: 0, rares: 0, defeats: 0, streak: 0, bestStreak: 0, xp: 0, coins: 0, foodEaten: 0, potions: 0,
-        gathered: 0, crafted: 0, fightTime: 0, got: {}, made: {}, rareKills: {}, collected: 0 },
+        gathered: 0, crafted: 0, fightTime: 0, got: {}, made: {}, rareKills: {}, collected: 0, quests: 0, questlines: 0 },
       collection: {},
       settings: { autoEquip: true },
       guide: { step: 0, hidden: false },
       log: []
     };
+    addV3(S);
     D.SLOTS.forEach(function (sl) { S.gear[sl] = null; });
     D.TRADE_IDS.forEach(function (t) { S.trades[t] = { lvl: 1, xp: 0 }; });
     D.TOOL_IDS.forEach(function (t) { S.tools[t] = 1; });
@@ -289,7 +322,27 @@
     S.bag.food1 = 10;
     var st = heroStats(S);
     S.hero.hp = st.maxHp; S.hero.mana = st.maxMana;
+    questUnlock(S, null);
     return S;
+  }
+  // the v3 fields (quests, titles, talents, tempering, house, loadouts), filled where missing
+  function addV3(S) {
+    if (!S.quests) S.quests = { active: {}, done: {}, lines: {}, focus: null };
+    ['active', 'done', 'lines'].forEach(function (k) { if (!S.quests[k]) S.quests[k] = {}; });
+    if (S.quests.focus === undefined) S.quests.focus = null;
+    if (!S.titles) S.titles = [];
+    if (S.title === undefined) S.title = null;
+    if (!S.talents) S.talents = { ranks: {}, resets: 0, bonus: 0 };
+    if (!S.talents.ranks) S.talents.ranks = {};
+    if (S.talents.resets == null) S.talents.resets = 0;
+    if (S.talents.bonus == null) S.talents.bonus = 0;
+    if (!S.temper) S.temper = {};
+    if (!S.temperTools) S.temperTools = {};
+    if (!S.house) S.house = {};
+    if (!S.loadouts) S.loadouts = [];
+    if (!S.autoLoadout) S.autoLoadout = { fight: null, gather: null, craft: null };
+    if (S.curLoadout === undefined) S.curLoadout = null;
+    if (S.stats) { if (S.stats.quests == null) S.stats.quests = 0; if (S.stats.questlines == null) S.stats.questlines = 0; }
   }
   function idleAct() { return { phase: 'idle', left: Infinity, tm: {}, foe: null, f: null }; }
 
@@ -418,6 +471,7 @@
       if (!t) { S.act = idleAct(); return; }
       var why = taskCheck(S, t);
       if (why) { endTask(S, E, why); continue; }
+      autoLoadout(S, E, t.type);
       ev(S, E, { type: 'taskStart', task: t });
       if (t.type === 'fight') spawnFoe(S, E);
       else if (t.type === 'gather') startGather(S, E);
@@ -467,9 +521,10 @@
     ev(S, E, { type: 'spawn', who: 'foe', foe: viewFoe(foe) });
     if (foe.rare) log(S, 'A rare beast appears: ' + foe.title + '!');
     ev(S, E, { type: 'approach', who: 'foe', dur: C.approachTime });
-    if (S.cls === 'stalker' && C.freeShots > 0) {
-      S.act.f.freeLeft = C.freeShots;
-      S.act.tm.free = C.approachTime / (C.freeShots + 1);
+    var nFree = C.freeShots + (st.tal.freeShot || 0);
+    if (S.cls === 'stalker' && nFree > 0) {
+      S.act.f.freeLeft = nFree; S.act.f.freeN = nFree;
+      S.act.tm.free = C.approachTime / (nFree + 1);
     }
   }
   function engage(S, E) {
@@ -495,7 +550,7 @@
     if (S.people === 'orc' && H.hp < C.orcRageBelow * st.maxHp) power *= 1 + C.orcRage;
     var raw = rRange(S, o.min, o.max) + power * o.ivl / C.powerDivisor;
     raw *= o.mult * st.dmg;
-    if (S.cls === 'reaver') raw *= 1 + C.rageMax * clamp(1 - H.hp / st.maxHp, 0, 1);
+    if (S.cls === 'reaver') raw *= 1 + C.rageMax * (1 + (st.tal.rage || 0)) * clamp(1 - H.hp / st.maxHp, 0, 1);
     var crit = o.crit || rand(S) < st.crit + (o.critAdd || 0);
     if (crit) raw *= st.critMult;
     raw *= 1 - armourReduction(foe.armour, H.lvl);
@@ -514,25 +569,27 @@
   }
 
   function heroAttack(S, E, free) {
-    var A = S.act, f = A.f, st = heroStats(S), H = S.hero, cls = S.cls;
+    var A = S.act, f = A.f, st = heroStats(S), H = S.hero, cls = S.cls, T = st.tal;
     var o = { min: st.wmin, max: st.wmax, ivl: st.wInterval, mult: 1, hand: 'main' };
+    var sp = T.spec || 0;
+    function every(n) { return Math.max(2, n - sp); }
     var first = f.first;
     if (f.first) { f.first = false; if (cls === 'purse') { o.crit = true; o.noMiss = true; o.special = 'Opening Strike'; } }
     if (cls === 'warden') {
       f.swings++;
-      if (f.swings % C.slamEvery === 0) { o.mult = C.slamMult; o.special = 'Shield Slam'; }
+      if (f.swings % every(C.slamEvery) === 0) { o.mult = C.slamMult; o.special = 'Shield Slam'; }
       ev(S, E, { type: 'swing', who: 'hero', hand: 'main', special: o.special || null });
     } else if (cls === 'pyro' || cls === 'hex') {
-      var cost = cls === 'pyro' ? C.castCost : C.hexCost;
+      var cost = (cls === 'pyro' ? C.castCost : C.hexCost) * (1 - (T.mana || 0));
       if (H.mana >= cost) {
         H.mana -= cost;
         f.casts++;
         o.hand = 'cast';
         if (cls === 'pyro') {
-          o.mult = 1 + C.kindleStep * f.kindle;
-          if (f.casts % C.cinderEvery === 0) { o.mult *= C.cinderMult; o.special = 'Cinderfall'; }
+          o.mult = 1 + (C.kindleStep + (T.kindleStep || 0)) * f.kindle;
+          if (f.casts % every(C.cinderEvery) === 0) { o.mult *= C.cinderMult; o.special = 'Cinderfall'; }
           ev(S, E, { type: 'cast', who: 'hero', special: o.special || null, kindle: f.kindle, mana: H.mana });
-          f.kindle = Math.min(C.kindleMax, f.kindle + 1);
+          f.kindle = Math.min(C.kindleMax + (T.kindleMax || 0), f.kindle + 1);
         } else {
           o.hex = true;
           ev(S, E, { type: 'cast', who: 'hero', special: null, kindle: 0, mana: H.mana, hex: true });
@@ -545,25 +602,27 @@
     } else if (cls === 'stalker') {
       f.shots++;
       if (free) o.special = 'Free Shot';
-      if (f.shots % C.aimedEvery === 0) { o.mult = C.aimedMult; o.noMiss = true; o.special = 'Aimed Shot'; }
+      if (f.shots % every(C.aimedEvery) === 0) { o.mult = C.aimedMult; o.noMiss = true; o.special = 'Aimed Shot'; }
       o.hand = 'shot';
       ev(S, E, { type: 'swing', who: 'hero', hand: 'shot', special: o.special || null, free: !!free });
     } else if (cls === 'lantern') {
       f.swings++;
-      if (f.swings % C.smiteEvery === 0) { o.mult = C.smiteMult; o.noMiss = true; o.special = 'Smite'; }
+      if (f.swings % every(C.smiteEvery) === 0) { o.mult = C.smiteMult; o.noMiss = true; o.special = 'Smite'; }
       ev(S, E, { type: 'swing', who: 'hero', hand: 'main', special: o.special || null });
     } else if (cls === 'vow') {
       f.swings++;
-      if (f.swings % C.judgeEvery === 0) { o.mult = C.judgeMult; o.special = 'Judgement'; }
+      if (f.swings % every(C.judgeEvery) === 0) { o.mult = C.judgeMult; o.special = 'Judgement'; }
       ev(S, E, { type: 'swing', who: 'hero', hand: 'main', special: o.special || null });
     } else if (cls === 'reaver') {
       f.swings++;
-      if (f.swings % C.sunderEvery === 0) { o.mult = C.sunderMult; o.special = 'Sundering Blow'; }
+      if (f.swings % every(C.sunderEvery) === 0) { o.mult = C.sunderMult; o.special = 'Sundering Blow'; }
       ev(S, E, { type: 'swing', who: 'hero', hand: 'main', special: o.special || null });
     } else {
       ev(S, E, { type: 'swing', who: 'hero', hand: 'main', special: o.special || null });
     }
     if (o.special && o.special !== 'Free Shot') ev(S, E, { type: 'special', who: 'hero', name: o.special });
+    if (o.special && o.special !== 'Free Shot' && o.special !== 'Opening Strike' && T.specMult) o.mult *= 1 + T.specMult;
+    if (first && T.first) o.mult *= 1 + T.first;
     var dmg = heroStrike(S, E, st, o);
     if (dmg > 0) {
       f.hits++;
@@ -572,22 +631,22 @@
         ev(S, E, { type: 'stagger', who: 'foe', dur: C.slamDelay });
       }
       if (cls === 'purse' && f.hits % C.bleedEvery === 0) {
-        var total = dmg * C.bleedShare + (f.bleed ? f.bleed.per * f.bleed.left : 0);
+        var total = dmg * C.bleedShare * (1 + (T.bleed || 0)) + (f.bleed ? f.bleed.per * f.bleed.left : 0);
         var ticks = Math.round(C.bleedTime);
         f.bleed = { left: ticks, per: total / ticks };
         A.tm.bleed = 1;
         ev(S, E, { type: 'special', who: 'hero', name: 'Bleed' });
       }
       if (o.hex) {
-        var tot = dmg * C.hexShare + (f.curse ? f.curse.per * f.curse.left : 0), n = Math.round(C.hexTime);
+        var tot = dmg * C.hexShare * (1 + (T.hex || 0)) + (f.curse ? f.curse.per * f.curse.left : 0), n = Math.round(C.hexTime);
         f.curse = { left: n, per: tot / n };
         if (A.tm.dot == null) A.tm.dot = 1;
       }
       if (o.special === 'Sundering Blow' && !f.sundered) {
-        f.sundered = true; A.foe.armour *= 1 - C.sunderArmour;
+        f.sundered = true; A.foe.armour *= 1 - Math.min(0.9, C.sunderArmour * (1 + (T.sunder || 0)));
         ev(S, E, { type: 'sunder', who: 'foe', armour: Math.round(A.foe.armour) });
       }
-      if (cls === 'vow') heal(S, E, st, dmg * C.mercyShare, 'Vow of Mercy');
+      if (cls === 'vow') heal(S, E, st, dmg * C.mercyShare * (1 + (T.mercy || 0)), 'Vow of Mercy');
     }
     // Dragon Breath: the first strike of each fight is followed by a gout of flame
     if (first && S.people === 'dragonborn' && A.foe.hp > 0) {
@@ -600,7 +659,7 @@
   function offAttack(S, E) {
     var A = S.act, st = heroStats(S);
     ev(S, E, { type: 'swing', who: 'hero', hand: 'off', special: 'Twin Knives' });
-    heroStrike(S, E, st, { min: st.offMin, max: st.offMax, ivl: C.offInterval, mult: C.offShare, hand: 'off', special: 'Twin Knives' });
+    heroStrike(S, E, st, { min: st.offMin, max: st.offMax, ivl: C.offInterval, mult: C.offShare * (1 + (st.tal.offShare || 0)), hand: 'off', special: 'Twin Knives' });
     A.tm.off = st.offInterval;
     checkFoeDead(S, E);
   }
@@ -633,7 +692,7 @@
     var dmg = Math.max(1, Math.round(c.per));
     A.foe.hp -= dmg;
     c.left--;
-    var st = heroStats(S), H = S.hero, h = Math.min(dmg * C.siphonShare, st.maxHp - H.hp);
+    var st = heroStats(S), H = S.hero, h = Math.min(dmg * C.siphonShare * (1 + (st.tal.siphon || 0)), st.maxHp - H.hp);
     if (h > 0) H.hp += h;
     ev(S, E, { type: 'dot', who: 'hero', target: 'foe', name: 'Withering Hex', amount: dmg, heal: Math.round(Math.max(0, h) * 10) / 10,
       foeHp: Math.max(0, A.foe.hp), heroHp: Math.round(H.hp) });
@@ -653,7 +712,7 @@
     if (blocked) raw *= 1 - C.blockReduce;
     var veil = 0;
     if (S.cls === 'pyro' && H.mana > st.maxMana / 2) {
-      veil = Math.min(H.mana, raw * C.veilShare);
+      veil = Math.min(H.mana, raw * Math.min(0.9, C.veilShare * (1 + (st.tal.veil || 0))));
       H.mana -= veil; raw -= veil;
       veil = Math.round(veil * 10) / 10;
     }
@@ -664,15 +723,16 @@
     if (H.hp <= 0) { heroDefeat(S, E); return; }
     // Aegis: once a fight, a ward
     if (S.cls === 'vow' && !f.aegis && H.hp < C.aegisBelow * st.maxHp) {
-      f.aegis = true; f.ward = C.aegisShare * st.maxHp;
+      f.aegis = true; f.ward = C.aegisShare * (1 + (st.tal.aegis || 0)) * st.maxHp;
       ev(S, E, { type: 'special', who: 'hero', name: 'Aegis' });
       ev(S, E, { type: 'ward', who: 'hero', amount: Math.round(f.ward) });
     }
     // Mending Light: a quarter of the mana for a fifth of the health
-    if (S.cls === 'lantern' && f.mendCd <= 0 && H.hp < C.mendBelow * st.maxHp && H.mana >= C.mendCost * st.maxMana) {
-      H.mana -= C.mendCost * st.maxMana; f.mendCd = C.mendCd;
+    var mCost = C.mendCost * (1 - (st.tal.mana || 0)) * st.maxMana;
+    if (S.cls === 'lantern' && f.mendCd <= 0 && H.hp < C.mendBelow * st.maxHp && H.mana >= mCost) {
+      H.mana -= mCost; f.mendCd = C.mendCd;
       ev(S, E, { type: 'special', who: 'hero', name: 'Mending Light' });
-      heal(S, E, st, C.mendHeal * st.maxHp, 'Mending Light');
+      heal(S, E, st, C.mendHeal * (1 + (st.tal.mend || 0)) * st.maxHp, 'Mending Light');
     }
     if (H.hp < C.potBelow * st.maxHp && f.potCd <= 0) {
       var pk = bestPotion(S);
@@ -688,7 +748,7 @@
     }
   }
   function eat(S, E, k, st) {
-    var H = S.hero, heal2 = Math.min(D.FOODS[k].heal * st.healMul, st.maxHp - H.hp);
+    var H = S.hero, heal2 = Math.min(D.FOODS[k].heal * st.healMul * (st.foodMul || 1), st.maxHp - H.hp);
     H.hp += heal2;
     bagAdd(S, k, -1);
     S.stats.foodEaten++;
@@ -720,7 +780,7 @@
       S.stats.rares++; S.stats.rareKills[foe.rareId] = (S.stats.rareKills[foe.rareId] || 0) + 1;
       log(S, 'Slew the rare beast ' + foe.title + '.');
     }
-    var xp = Math.round(foeXp(foe.lvl, foe.elite, foe.rare) * gapScale(H.lvl, foe.lvl) * xpBonus(S));
+    var xp = Math.round(foeXp(foe.lvl, foe.elite, foe.rare) * gapScale(H.lvl, foe.lvl) * xpBonus(S) * heroXpMul(S));
     ev(S, E, { type: 'xp', who: 'hero', amount: xp });
     gainXp(S, E, xp);
     rollLoot(S, E, foe);
@@ -764,6 +824,7 @@
     var slots = {}; for (s in DROP_SLOTS) slots[s] = DROP_SLOTS[s] / ss;
     T.gear = { chance: kind === 'normal' ? C.gearChance : kind === 'elite' ? C.eliteGearChance : C.rareGearChance, ilvl: Math.min(C.maxLevel, F), tier: t,
       rarity: W.map(function (w) { return w / ws; }), slots: slots };
+    if (Z.min >= C.wyrdFrom) T.goods.push({ key: 'wyrd', name: D.MATS.wyrd.name, chance: kind === 'normal' ? C.wyrdNormal : kind === 'elite' ? C.wyrdElite : C.wyrdRare, n: 1 });
     var CO = D.COLLECTIBLES;
     function col(key, ch) { T.collectibles.push({ key: key, name: CO[key].name, kind: CO[key].kind, chance: ch }); }
     if (kind === 'normal') col(Z.mount, C.mountChance);
@@ -821,10 +882,12 @@
       if (!cur || itemScore(it, S) > itemScore(cur, S)) {
         S.gear[gs] = it;
         res.to = 'worn'; res.gearSlot = gs;
+        var lo = S.curLoadout != null && S.loadouts && S.loadouts[S.curLoadout];
+        if (lo && lo.gear) lo.gear[gs] = it.id;   // the worn loadout follows an automatic upgrade
         if (cur) { it = cur; } else return res;
       }
     }
-    if (S.items.length >= C.bagSize) {
+    if (S.items.length >= bagSize(S)) {
       var v = itemValue(S, it);
       S.coins += v; S.stats.coins += v;
       if (res.to === 'bag') res.to = 'sold';
@@ -842,7 +905,10 @@
     var over = Math.max(0, S.trades[trade].lvl - reqLvl);
     var hero = 1 + C.heroTradeSpeed * Math.max(0, S.hero.lvl - C.heroTradeFrom);
     var gnome = T.kind === 'craft' && S.people === 'gnome' ? 1 + C.gnomeCraft : 1;
-    return base * Math.pow(C.toolMult, toolT - 1) / (1 + C.tradeSpeedPerLvl * over) / hero / gnome;
+    // v3: talents, house rooms and tool tempering
+    var v3 = 1 + (talentFx(S)['trade_' + trade] || 0) + (houseFx(S)['trade_' + trade] || 0) +
+      (T.tool && S.temperTools ? C.temperToolPct * (S.temperTools[T.tool] || 0) : 0);
+    return base * Math.pow(C.toolMult, toolT - 1) / (1 + C.tradeSpeedPerLvl * over) / hero / gnome / v3;
   }
   function startGather(S, E) {
     var t = S.tasks[0], N = D.NODES[t.node];
@@ -855,6 +921,7 @@
     if (N.trade === 'mining' && P === 'dwarf') bonusP = C.dwarfOre;
     else if (N.trade === 'skinning' && P === 'orc') bonusP = C.orcSkin;
     else if (N.trade === 'herbalism' && P === 'woodelf') bonusP = C.elfHerb;
+    if (N.trade === 'herbalism') bonusP += houseFx(S).herbYield || 0;
     if (bonusP && rand(S) < bonusP) n = 2;
     bagAdd(S, N.out, n);
     S.stats.gathered += n;
@@ -967,7 +1034,7 @@
     if (A.phase === 'loot') {
       A.phase = 'rest'; A.left = C.restTime; A.foe = null; A.tm = {};
       var st = heroStats(S);
-      A.restRate = (S.people === 'orc' ? C.orcRest : C.restPct) * st.maxHp / C.restTime;
+      A.restRate = (S.people === 'orc' ? C.orcRest : C.restPct) * (1 + (st.tal.rest || 0) + (st.house.rest || 0)) * st.maxHp / C.restTime;
       ev(S, E, { type: 'rest', who: 'hero', dur: C.restTime });
       return;
     }
@@ -1019,7 +1086,7 @@
       if (A.phase !== 'approach' || !A.foe) return;
       heroAttack(S, E, true);
       A.f.freeLeft--;
-      if (A.phase === 'approach' && A.f.freeLeft > 0) A.tm.free = C.approachTime / (C.freeShots + 1);
+      if (A.phase === 'approach' && A.f.freeLeft > 0) A.tm.free = C.approachTime / ((A.f.freeN || C.freeShots) + 1);
     } else if (k === 'hero') heroAttack(S, E, false);
     else if (k === 'off') offAttack(S, E);
     else if (k === 'pet') petAttack(S, E);
@@ -1057,6 +1124,8 @@
     if (!(dt > 0)) return E;
     stepInner(S, dt, E, null);
     pruneBuffs(S, E);
+    questScan(S, E, E);
+    questTick(S, E);
     guideTick(S, E);
     return E;
   }
@@ -1097,6 +1166,399 @@
   }
   function guideHide(S, hide) { if (!S.guide) S.guide = { step: 0, hidden: false }; S.guide.hidden = hide !== false; return { ok: true }; }
 
+  // ---- Zone questlines (v3, D.QUESTS / D.QUESTLINES) --------------------------------------------
+  // state.quests = {active: {qid: [progress per objective]}, done: {qid: clock}, lines: {zone: clock}, focus}. Every
+  // opened quest is tracked at once; a zone's first quest opens at the zone's first level, the next when one is done.
+  function questReward(q) {
+    var Q = typeof q === 'string' ? D.QUESTS[q] : q, m = Q.n === 4 ? C.questLastMult : 1;
+    return { coins: Math.round(C.questCoins * (2 + 1.5 * Q.lvl) * m), xp: Math.round(C.questXp * xpToNext(Math.min(Q.lvl, C.maxLevel - 1)) * m),
+      item: { slot: Q.slot, rar: Q.rar, ilvl: Q.lvl, tier: D.tierFor(Q.lvl) }, mark: Q.mark };
+  }
+  function lineReward(zone) {
+    var QL = D.QUESTLINES[zone], Z = zoneById(zone), last = questReward(QL.quests[QL.quests.length - 1]);
+    return { coins: Math.round(C.lineCoins * last.coins), xp: Math.round(C.lineXp * xpToNext(Math.min(Z.max, C.maxLevel - 1))),
+      marks: QL.marks, talent: QL.talent, title: QL.title, titleName: D.TITLES[QL.title].name };
+  }
+  function questOpen(S, E, id) {
+    if (S.quests.active[id] || S.quests.done[id]) return;
+    S.quests.active[id] = D.QUESTS[id].obj.map(function () { return 0; });
+    if (E) ev(S, E, { type: 'questOpen', who: 'hero', id: id, zone: D.QUESTS[id].zone, title: D.QUESTS[id].title });
+  }
+  // open each reached zone's first quest
+  function questUnlock(S, E) {
+    var Q = S.quests;
+    for (var i = 0; i < D.ZONES.length; i++) {
+      var Z = D.ZONES[i];
+      if (S.hero.lvl < Z.min) continue;
+      var q1 = D.QUESTLINES[Z.id].quests[0];
+      if (!Q.active[q1] && !Q.done[q1]) questOpen(S, E, q1);
+    }
+  }
+  function zoneActive(S, zone) {
+    var out = [];
+    for (var id in S.quests.active) if (D.QUESTS[id] && D.QUESTS[id].zone === zone) out.push(id);
+    return out;
+  }
+  // count kills (by foe name; elites; any) for the zone's open quests; returns the quest ids that moved
+  function questCredit(S, zone, byName, elites, any, changed) {
+    var ids = zoneActive(S, zone), Z = zoneById(zone);
+    for (var i = 0; i < ids.length; i++) {
+      var Qd = D.QUESTS[ids[i]], pr = S.quests.active[ids[i]], moved = false;
+      for (var j = 0; j < Qd.obj.length; j++) {
+        var o = Qd.obj[j], add = 0;
+        if (o.kind === 'slay') add = o.foe == null ? any : (byName[Z.foes[o.foe].nm] || 0);
+        else if (o.kind === 'elite') add = elites;
+        if (add > 0 && pr[j] < o.n) { pr[j] = Math.min(o.n, pr[j] + add); moved = true; }
+      }
+      if (moved && changed.indexOf(ids[i]) < 0) changed.push(ids[i]);
+    }
+  }
+  function questCount(S, kind, key, n, changed) {
+    for (var id in S.quests.active) {
+      var Qd = D.QUESTS[id], pr = S.quests.active[id];
+      if (!Qd) continue;
+      for (var j = 0; j < Qd.obj.length; j++) {
+        var o = Qd.obj[j];
+        if (o.kind === kind && o.key === key && pr[j] < o.n) { pr[j] = Math.min(o.n, pr[j] + n); if (changed.indexOf(id) < 0) changed.push(id); }
+      }
+    }
+  }
+  // progress from events (foeDeath, gather, craft); emits questProgress into E (if given)
+  function questScan(S, Ev, E) {
+    var changed = [], one = {};
+    for (var i = 0; i < Ev.length; i++) {
+      var e = Ev[i];
+      if (e.type === 'foeDeath' && e.foe && e.foe.zone) {
+        one = {}; if (!e.foe.elite && !e.foe.rare) one[e.foe.name] = 1;
+        questCredit(S, e.foe.zone, one, e.foe.elite ? 1 : 0, 1, changed);
+      } else if (e.type === 'gather') questCount(S, 'gather', e.out, e.n || 1, changed);
+      else if (e.type === 'craft' && !e.burnt) questCount(S, 'craft', e.recipe, 1, changed);
+    }
+    if (E) for (var c = 0; c < changed.length; c++) {
+      var pr = S.quests.active[changed[c]];
+      if (pr) ev(S, E, { type: 'questProgress', who: 'hero', id: changed[c], zone: D.QUESTS[changed[c]].zone, progress: pr.slice() });
+    }
+    return changed;
+  }
+  function objHave(S, o, p) {
+    if (o.kind === 'level') return Math.min(o.n, S.hero.lvl);
+    if (o.kind === 'deliver') return Math.min(o.n, S.bag[o.key] || 0);
+    return p;
+  }
+  // hand in finished quests (deliveries consumed), pay rewards, open the next; a finished line gives its title
+  function questTick(S, E) {
+    if (!S.quests) addV3(S);
+    questUnlock(S, E);
+    for (var guard = 0; guard < 50; guard++) {
+      var doneOne = false;
+      for (var id in S.quests.active) {
+        var Qd = D.QUESTS[id], pr = S.quests.active[id];
+        if (!Qd) { delete S.quests.active[id]; continue; }
+        var ok = true;
+        for (var j = 0; j < Qd.obj.length; j++) if (objHave(S, Qd.obj[j], pr[j]) < Qd.obj[j].n) { ok = false; break; }
+        if (!ok) continue;
+        questFinish(S, E, Qd);
+        doneOne = true;
+        break;
+      }
+      if (!doneOne) break;
+    }
+  }
+  function slotBase(S, slot) {
+    var K = D.CLASSES[S.cls];
+    if (slot === 'weapon') return K.weapon;
+    if (slot === 'offhand') return K.offhand || 'amulet';
+    if (slot === 'ring') return 'ring';
+    if (slot === 'neck') return 'amulet';
+    return D.FAMILIES[K.fam].bases[slot];
+  }
+  function questFinish(S, E, Qd) {
+    Qd.obj.forEach(function (o) { if (o.kind === 'deliver') bagAdd(S, o.key, -o.n); });
+    delete S.quests.active[Qd.id];
+    S.quests.done[Qd.id] = Math.round(S.clock);
+    if (S.quests.focus === Qd.id) S.quests.focus = Qd.next;
+    S.stats.quests = (S.stats.quests || 0) + 1;
+    var R = questReward(Qd);
+    S.coins += R.coins; S.stats.coins += R.coins;
+    var it = makeItem(S, slotBase(S, R.item.slot), R.item.tier, R.item.rar, R.item.ilvl);
+    var iv = addItem(S, E, it);
+    if (R.mark) bagAdd(S, 'mark', R.mark);
+    ev(S, E, { type: 'questDone', who: 'hero', id: Qd.id, zone: Qd.zone, title: Qd.title, coins: R.coins, xp: R.xp, item: iv, mark: R.mark });
+    log(S, 'Quest done: ' + Qd.title + ' (+' + R.coins + ' coins).');
+    gainXp(S, E, R.xp);
+    if (Qd.next) questOpen(S, E, Qd.next);
+    else if (!S.quests.lines[Qd.zone]) {
+      var L = lineReward(Qd.zone);
+      S.quests.lines[Qd.zone] = Math.round(S.clock);
+      S.stats.questlines = (S.stats.questlines || 0) + 1;
+      S.coins += L.coins; S.stats.coins += L.coins;
+      bagAdd(S, 'mark', L.marks);
+      if (L.talent) S.talents.bonus += L.talent;
+      if (S.titles.indexOf(L.title) < 0) S.titles.push(L.title);
+      ev(S, E, { type: 'questlineDone', who: 'hero', zone: Qd.zone, name: D.QUESTLINES[Qd.zone].name, title: L.title, titleName: L.titleName,
+        coins: L.coins, xp: L.xp, marks: L.marks, talent: L.talent });
+      log(S, 'Questline complete: ' + D.QUESTLINES[Qd.zone].name + '. Title earned: ' + L.titleName + '.');
+      gainXp(S, E, L.xp);
+    }
+  }
+  function objText(o, Z) {
+    var M = o.key ? D.MATS[o.key] : null;
+    if (o.kind === 'slay') return o.foe == null ? 'Slay ' + o.n + ' foes in ' + Z.name : 'Slay ' + o.n + ' x ' + o.nm;
+    if (o.kind === 'elite') return 'Slay the elite ' + o.nm;
+    if (o.kind === 'gather') return 'Gather ' + o.n + ' ' + (M ? M.name : o.key);
+    if (o.kind === 'craft') return 'Make ' + o.n + ' ' + (D.RECIPES[o.key] ? D.RECIPES[o.key].name : o.key);
+    if (o.kind === 'deliver') return 'Hand over ' + o.n + ' ' + (M ? M.name : o.key);
+    if (o.kind === 'level') return 'Reach level ' + o.n;
+    return o.kind;
+  }
+  function questInfo(S, id) {
+    var Qd = D.QUESTS[id], Z = zoneById(Qd.zone), Q = S.quests, pr = Q.active[id];
+    var state = Q.done[id] != null ? 'done' : pr ? 'active' : 'locked';
+    return { id: id, zone: Qd.zone, n: Qd.n, title: Qd.title, text: Qd.text, lvl: Qd.lvl, state: state, focus: Q.focus === id,
+      unlockAt: Qd.n === 1 ? Z.min : null,
+      objectives: Qd.obj.map(function (o, j) {
+        var have = state === 'done' ? o.n : state === 'active' ? objHave(S, o, pr[j]) : 0;
+        return { kind: o.kind, text: objText(o, Z), have: have, need: o.n, done: have >= o.n, foe: o.foe != null ? o.foe : null, key: o.key || null };
+      }),
+      reward: questReward(Qd) };
+  }
+  // questView: per zone its line and quests; active (open) quests, available (first quests of zones not reached yet,
+  // with their level), done ids, titles
+  function questView(S) {
+    var Q = S.quests, out = { zones: [], active: [], available: [], done: Object.keys(Q.done), titles: S.titles.slice(), title: S.title, focus: Q.focus };
+    D.ZONES.forEach(function (Z) {
+      var QL = D.QUESTLINES[Z.id], qs = QL.quests.map(function (id) { return questInfo(S, id); });
+      qs.forEach(function (q) { if (q.state === 'active') out.active.push(q); });
+      if (qs[0].state === 'locked') out.available.push(qs[0]);
+      out.zones.push({ zone: Z.id, name: Z.name, line: QL.name, title: QL.title, titleName: D.TITLES[QL.title].name, done: Q.lines[Z.id] != null,
+        reward: lineReward(Z.id), quests: qs });
+    });
+    return out;
+  }
+  function setQuestFocus(S, id) {
+    if (id != null && !S.quests.active[id]) return { ok: false, why: 'not open' };
+    S.quests.focus = id == null ? null : id;
+    return { ok: true };
+  }
+  function setTitle(S, id) {
+    if (id != null && S.titles.indexOf(id) < 0) return { ok: false, why: 'not earned' };
+    S.title = id == null ? null : id;
+    return { ok: true };
+  }
+
+  // ---- Talents (v3, D.TALENTS) ---------------------------------------------------------------------
+  function levelTalentPoints(L) { return L < C.talentFrom ? 0 : Math.min(C.talentMax, Math.floor((L - C.talentFrom) / C.talentEvery) + 1); }
+  function talentPoints(S) { return levelTalentPoints(S.hero.lvl) + ((S.talents && S.talents.bonus) || 0); }
+  function talentSpent(S, ranks) { var n = 0, R = ranks || S.talents.ranks; for (var k in R) n += R[k]; return n; }
+  // points spent in a branch on nodes shallower than depth d
+  function branchSpent(ranks, cls, b, d) {
+    var n = 0;
+    for (var k in ranks) { var N = D.TALENT_NODES[k]; if (N && N.cls === cls && N.branch === b && N.depth < d) n += ranks[k]; }
+    return n;
+  }
+  function talentWhy(S, id) {
+    var N = D.TALENT_NODES[id], R = S.talents.ranks;
+    if (!N) return 'unknown';
+    if (N.cls !== S.cls) return 'class';
+    if ((R[id] || 0) >= N.ranks) return 'max';
+    if (talentSpent(S) >= talentPoints(S)) return 'points';
+    if (branchSpent(R, S.cls, N.branch, N.depth) < N.need) return 'locked';
+    return null;
+  }
+  function learnTalent(S, id) {
+    var why = talentWhy(S, id);
+    if (why) return { ok: false, why: why };
+    S.talents.ranks[id] = (S.talents.ranks[id] || 0) + 1;
+    S.curLoadout = null;
+    clampVitals(S);
+    return { ok: true, rank: S.talents.ranks[id] };
+  }
+  function respecCost(S) { return Math.round(C.respecBase * (1 + Math.pow(S.hero.lvl, 1.5)) * (1 + Math.min(4, S.talents.resets || 0))); }
+  function resetTalents(S) {
+    if (!talentSpent(S)) return { ok: false, why: 'nothing' };
+    var cost = respecCost(S);
+    if (S.coins < cost) return { ok: false, why: 'coins', cost: cost };
+    S.coins -= cost;
+    S.talents.ranks = {}; S.talents.resets = (S.talents.resets || 0) + 1;
+    S.curLoadout = null;
+    clampVitals(S);
+    return { ok: true, cost: cost };
+  }
+  // a whole build is legal for this hero: its class, ranks in range, prerequisites, within the points
+  function validBuild(S, ranks) {
+    if (talentSpent(S, ranks) > talentPoints(S)) return false;
+    for (var k in ranks) {
+      var N = D.TALENT_NODES[k];
+      if (!N || N.cls !== S.cls || ranks[k] < 0 || ranks[k] > N.ranks) return false;
+      if (ranks[k] > 0 && branchSpent(ranks, S.cls, N.branch, N.depth) < N.need) return false;
+    }
+    return true;
+  }
+  // spend the free points in the class's suggested order
+  function talentAuto(S) {
+    var n = 0, B = D.TALENTS[S.cls].build;
+    for (var i = 0; i < B.length; i++) if (!talentWhy(S, B[i])) { learnTalent(S, B[i]); n++; }
+    return { ok: true, n: n };
+  }
+  function talentView(S) {
+    var T = D.TALENTS[S.cls], R = S.talents.ranks, pts = talentPoints(S), spent = talentSpent(S), L = S.hero.lvl, next = null;
+    for (var l = L + 1; l <= C.maxLevel; l++) if (levelTalentPoints(l) > levelTalentPoints(L)) { next = l; break; }
+    return { points: pts, spent: spent, free: pts - spent, fromLevels: levelTalentPoints(L), fromQuests: S.talents.bonus || 0, nextAt: next,
+      resetCost: respecCost(S), resets: S.talents.resets || 0, effects: talentFx(S),
+      branches: T.branches.map(function (br) {
+        return { id: br.id, name: br.name, spent: branchSpent(R, S.cls, br.id, 99), nodes: br.nodes.map(function (id) {
+          var N = D.TALENT_NODES[id], why = talentWhy(S, id);
+          return { id: id, name: N.name, text: N.text, key: N.key, v: N.v, depth: N.depth, rank: R[id] || 0, ranks: N.ranks, need: N.need, can: !why, why: why };
+        }) };
+      }) };
+  }
+
+  // ---- Tempering (v3: each gear slot's own rank, and the gathering tools) ---------------------------
+  function temperTarget(t) { return D.SLOTS.indexOf(t) >= 0 ? 'slot' : D.TOOLS[t] ? 'tool' : null; }
+  function temperNext(S, t) {
+    var kind = temperTarget(t);
+    if (!kind) return { why: 'unknown' };
+    var r = kind === 'slot' ? temperRank(S, t) : (S.temperTools[t] || 0), max = kind === 'slot' ? C.temperMax : C.temperToolMax;
+    if (r >= max) return { rank: r, max: max, cost: null, why: 'max' };
+    var cost = kind === 'slot' ? D.temperCost(r + 1) : D.temperToolCost(t, r + 1), why = null;
+    if (S.hero.lvl < C.temperLvl || S.hero.lvl < cost.lvl) why = 'level';
+    else if (S.coins < cost.coins) why = 'coins';
+    else if (!bagHas(S, cost.ins)) why = 'materials';
+    return { rank: r, max: max, cost: cost, why: why };
+  }
+  function temper(S, t) {
+    var n = temperNext(S, t);
+    if (n.why) return { ok: false, why: n.why, cost: n.cost || null };
+    S.coins -= n.cost.coins;
+    for (var k in n.cost.ins) bagAdd(S, k, -n.cost.ins[k]);
+    if (temperTarget(t) === 'slot') S.temper[t] = n.rank + 1; else S.temperTools[t] = n.rank + 1;
+    log(S, 'Tempered the ' + (D.TOOLS[t] ? D.TOOLS[t].name : t) + ' to rank ' + (n.rank + 1) + '.');
+    return { ok: true, rank: n.rank + 1, cost: n.cost };
+  }
+  function temperView(S) {
+    return { unlocked: S.hero.lvl >= C.temperLvl, lvl: C.temperLvl,
+      slots: D.SLOTS.map(function (sl) {
+        var n = temperNext(S, sl), r = temperRank(S, sl);
+        return { slot: sl, rank: r, max: C.temperMax, pct: C.temperPct * r, hp: C.temperHp * r, item: S.gear[sl] ? S.gear[sl].name : null,
+          next: n.cost, can: !n.why, why: n.why, wyrd: n.cost ? (n.cost.ins.wyrd || 0) : 0 };
+      }),
+      tools: D.TOOL_IDS.map(function (to) {
+        var n = temperNext(S, to), r = S.temperTools[to] || 0;
+        return { tool: to, name: D.TOOLS[to].name, rank: r, max: C.temperToolMax, speed: C.temperToolPct * r, next: n.cost, can: !n.why, why: n.why };
+      }) };
+  }
+
+  // ---- The house (v3, D.ROOMS) ---------------------------------------------------------------------
+  function roomNext(S, id) {
+    var R = D.ROOMS[id];
+    if (!R) return { why: 'unknown' };
+    var k = (S.house[id] || 0);
+    if (k >= R.max) return { level: k, cost: null, why: 'max' };
+    var cost = D.roomCost(id, k + 1), why = null;
+    if (S.hero.lvl < C.houseLvl || S.hero.lvl < cost.req) why = 'level';
+    else if (S.coins < cost.coins) why = 'coins';
+    else if (!bagHas(S, cost.ins)) why = 'materials';
+    return { level: k, cost: cost, why: why };
+  }
+  function buildRoom(S, id) {
+    var n = roomNext(S, id);
+    if (n.why) return { ok: false, why: n.why, cost: n.cost || null };
+    S.coins -= n.cost.coins;
+    for (var k in n.cost.ins) bagAdd(S, k, -n.cost.ins[k]);
+    S.house[id] = n.level + 1;
+    log(S, (n.level ? 'Raised the ' : 'Built the ') + D.ROOMS[id].name + (n.level ? ' to level ' + (n.level + 1) : '') + '.');
+    clampVitals(S);
+    return { ok: true, level: n.level + 1, cost: n.cost };
+  }
+  function houseView(S) {
+    return { unlocked: S.hero.lvl >= C.houseLvl, lvl: C.houseLvl, effects: houseFx(S), bagSize: bagSize(S), offlineCap: offlineCap(S),
+      rooms: D.ROOM_IDS.map(function (id) {
+        var R = D.ROOMS[id], n = roomNext(S, id), k = S.house[id] || 0, fx = {};
+        for (var e in R.fx) fx[e] = R.fx[e] * k;
+        return { id: id, name: R.name, text: R.text, level: k, max: R.max, fx: fx, perLevel: R.fx, next: n.cost, can: !n.why, why: n.why };
+      }) };
+  }
+
+  // ---- Loadouts (v3) ---------------------------------------------------------------------------------
+  // state.loadouts [{name, gear {slot: item id}, talents {node: rank}, pet}], state.autoLoadout {fight|gather|craft: index},
+  // state.curLoadout: the one worn (cleared by a manual gear or talent change)
+  function saveLoadout(S, name, i) {
+    var lo = { name: String(name || ('Loadout ' + (S.loadouts.length + 1))).slice(0, 40), gear: {}, talents: JSON.parse(JSON.stringify(S.talents.ranks)),
+      pet: S.pet ? S.pet.fam : null };
+    D.SLOTS.forEach(function (sl) { lo.gear[sl] = S.gear[sl] ? S.gear[sl].id : null; });
+    if (i != null && i >= 0 && i < S.loadouts.length) S.loadouts[i] = lo;
+    else {
+      if (S.loadouts.length >= C.loadoutMax) return { ok: false, why: 'full' };
+      S.loadouts.push(lo); i = S.loadouts.length - 1;
+    }
+    S.curLoadout = i;
+    return { ok: true, i: i };
+  }
+  function applyLoadout(S, i) {
+    var lo = S.loadouts[i];
+    if (!lo) return { ok: false, why: 'none' };
+    var res = { ok: true, i: i, name: lo.name, equipped: [], missing: [], talents: null, pet: null };
+    D.SLOTS.forEach(function (sl) {
+      var id = lo.gear[sl];
+      if (id == null) return;
+      var cur = S.gear[sl];
+      if (cur && cur.id === id) return;
+      if (sl === 'ring1' || sl === 'ring2') {
+        var other = sl === 'ring1' ? 'ring2' : 'ring1';
+        if (S.gear[other] && S.gear[other].id === id) { S.gear[sl] = S.gear[other]; S.gear[other] = cur; res.equipped.push(sl); return; }
+      }
+      var k = findItem(S, id);
+      if (k < 0) { res.missing.push({ slot: sl, id: id, why: 'gone' }); return; }
+      var it = S.items[k], fits = it.slot === 'ring' ? (sl === 'ring1' || sl === 'ring2') : it.slot === sl;
+      if (!fits || !usable(S, it)) { res.missing.push({ slot: sl, id: id, why: 'cannot use' }); return; }
+      S.items.splice(k, 1); S.gear[sl] = it;
+      if (cur) S.items.push(cur);
+      res.equipped.push(sl);
+    });
+    if (lo.talents) {
+      if (validBuild(S, lo.talents)) { S.talents.ranks = JSON.parse(JSON.stringify(lo.talents)); res.talents = true; }
+      else res.talents = 'invalid';
+    }
+    if (lo.pet && S.pet && D.PETS[lo.pet]) { S.pet.fam = lo.pet; res.pet = lo.pet; }
+    S.curLoadout = i;
+    clampVitals(S);
+    return res;
+  }
+  function deleteLoadout(S, i) {
+    if (!S.loadouts[i]) return { ok: false, why: 'none' };
+    S.loadouts.splice(i, 1);
+    function fix(x) { return x == null ? null : x === i ? null : x > i ? x - 1 : x; }
+    for (var k in S.autoLoadout) S.autoLoadout[k] = fix(S.autoLoadout[k]);
+    S.curLoadout = fix(S.curLoadout);
+    return { ok: true };
+  }
+  function setAutoLoadout(S, kind, i) {
+    if (kind !== 'fight' && kind !== 'gather' && kind !== 'craft') return { ok: false, why: 'kind' };
+    if (i != null && !S.loadouts[i]) return { ok: false, why: 'none' };
+    S.autoLoadout[kind] = i == null ? null : i;
+    return { ok: true };
+  }
+  // wear the loadout set for a task type when a task of that type starts
+  function autoLoadout(S, E, kind) {
+    var a = S.autoLoadout, i = a ? a[kind] : null;
+    if (i == null || !S.loadouts || !S.loadouts[i] || S.curLoadout === i) return null;
+    var r = applyLoadout(S, i);
+    if (E) ev(S, E, { type: 'loadout', who: 'hero', i: i, name: r.name, auto: true, kind: kind, equipped: r.equipped, missing: r.missing });
+    log(S, 'Changed into "' + r.name + '" for ' + kind + (r.missing.length ? ' (' + r.missing.length + ' missing)' : '') + '.');
+    return r;
+  }
+  function loadoutView(S) {
+    return { max: C.loadoutMax, current: S.curLoadout, auto: Object.assign({}, S.autoLoadout),
+      list: S.loadouts.map(function (lo, i) {
+        var missing = 0, n = 0;
+        D.SLOTS.forEach(function (sl) {
+          var id = lo.gear[sl]; if (id == null) return; n++;
+          if (findItem(S, id) < 0 && !D.SLOTS.some(function (s2) { return S.gear[s2] && S.gear[s2].id === id; })) missing++;
+        });
+        return { i: i, name: lo.name, slots: n, missing: missing, talents: talentSpent(S, lo.talents || {}), pet: lo.pet, worn: S.curLoadout === i };
+      }) };
+  }
+
   // ---- View -------------------------------------------------------------------------------------
   function viewFoe(foe) {
     if (!foe) return null;
@@ -1132,6 +1594,7 @@
     S.items.splice(i, 1);
     S.gear[gs] = it;
     if (cur) S.items.push(cur);
+    S.curLoadout = null;
     clampVitals(S);
     return { ok: true, slot: gs };
   }
@@ -1139,8 +1602,9 @@
     if (slot === 'ring') slot = S.gear.ring1 ? 'ring1' : 'ring2';
     var cur = S.gear[slot];
     if (!cur) return { ok: false, why: 'empty' };
-    if (S.items.length >= C.bagSize) return { ok: false, why: 'bag full' };
+    if (S.items.length >= bagSize(S)) return { ok: false, why: 'bag full' };
     S.gear[slot] = null; S.items.push(cur);
+    S.curLoadout = null;
     clampVitals(S);
     return { ok: true };
   }
@@ -1202,7 +1666,7 @@
   function newSummary(S, req, secs) {
     return { requested: req, seconds: secs, capped: req > secs, xp: 0, lvlFrom: S.hero.lvl, lvlTo: S.hero.lvl,
       kills: 0, elites: 0, rares: 0, defeats: 0, coins: 0, goods: {}, items: [], food: {}, potions: {}, gathered: {}, crafted: {},
-      used: {}, tradeXp: {}, tradeLevels: {}, collected: [], tasksDone: 0, ended: [], stoppedBy: null, idle: 0 };
+      used: {}, tradeXp: {}, tradeLevels: {}, collected: [], tasksDone: 0, ended: [], stoppedBy: null, idle: 0, quests: [], questlines: [] };
   }
   function addTo(o, k, n) { o[k] = (o[k] || 0) + n; }
   function absorb(sum, E, S) {
@@ -1231,6 +1695,8 @@
         case 'tradeXp': addTo(sum.tradeXp, e.trade, e.amount); break;
         case 'tradeLevel': addTo(sum.tradeLevels, e.trade, 1); break;
         case 'taskEnd': taskEnded(sum, e.task, e.reason); break;
+        case 'questDone': if (sum.quests) sum.quests.push({ id: e.id, title: e.title, zone: e.zone, coins: e.coins, xp: e.xp }); break;
+        case 'questlineDone': if (sum.questlines) sum.questlines.push({ zone: e.zone, name: e.name, titleName: e.titleName }); break;
       }
     }
     if (S) sum.lvlTo = S.hero.lvl;
@@ -1259,6 +1725,7 @@
       if (S.act.phase !== 'idle' && S.act.phase !== 'rest' && S.act.phase !== 'recover') S.act = idleAct();
       var used = stepInner(S, chunk, E0, { stopOnTaskChange: true });
       absorb(sum, E0, S);
+      questScan(S, E0, null);
       return Math.max(used, 1e-6);
     }
     var c = clone(S);
@@ -1268,8 +1735,11 @@
     var sampleT = Math.min(chunk, C.offlineSample);
     var samp = newSummary(c, 0, 0), E = [];
     stepInner(c, sampleT, E, null);
-    var drops = { normal: [], elite: [] }, i;
-    for (i = 0; i < E.length; i++) if (E[i].type === 'loot' && E[i].item) drops[E[i].elite ? 'elite' : 'normal'].push(E[i].lvl);
+    var drops = { normal: [], elite: [] }, byName = {}, i;
+    for (i = 0; i < E.length; i++) {
+      if (E[i].type === 'loot' && E[i].item) drops[E[i].elite ? 'elite' : 'normal'].push(E[i].lvl);
+      if (E[i].type === 'foeDeath' && !E[i].foe.elite && !E[i].foe.rare) byName[E[i].foe.name] = (byName[E[i].foe.name] || 0) + 1;
+    }
     absorb(samp, E, null);
     if (samp.kills === 0) {
       sum.defeats += samp.defeats;
@@ -1301,6 +1771,10 @@
     sum.kills += kills; sum.elites += elites; sum.defeats += sRound(S, samp.defeats * f);
     S.stats.kills += kills; S.stats.elites += elites;
     task.done += kills;
+    // quest progress from the stretch's counts (kills of each foe in the sample's shares)
+    var qn = {};
+    for (var nm in byName) qn[nm] = Math.round(byName[nm] * f);
+    questCredit(S, task.zone, qn, elites, kills, []);
     var coins = Math.round(samp.coins * f);
     S.coins += coins; S.stats.coins += coins; sum.coins += coins;
     for (var g in samp.goods) { var gn = sRound(S, samp.goods[g] * f); bagAdd(S, g, gn); addTo(sum.goods, g, gn); }
@@ -1336,12 +1810,13 @@
     return Math.max(t, 1e-6);
   }
   function offline(S, seconds) {
-    var secs = clamp(seconds || 0, 0, C.offlineCap);
+    var secs = clamp(seconds || 0, 0, offlineCap(S));
     var sum = newSummary(S, seconds || 0, secs);
     var left = secs, guard = 0;
     while (left > 1e-6 && guard++ < 1000) {
       var task = S.tasks[0];
       if (!task) { S.clock += left; sum.idle += left; break; }
+      autoLoadout(S, null, task.type);
       if (task.type === 'fight') {
         // a stretch ends where an elixir runs out, so the buff is not counted past its hour
         var lim = left, nb = nextBuffEnd(S) - S.clock;
@@ -1353,9 +1828,13 @@
         var E = [];
         var used = stepInner(S, left, E, { stopOnTaskChange: true });
         absorb(sum, E, S);
+        questScan(S, E, null);
         left -= Math.max(used, 1e-6);
       }
       pruneBuffs(S, []);
+      var QE = [];
+      questTick(S, QE);
+      absorb(sum, QE, null);
     }
     var GE = [];
     guideTick(S, GE);
@@ -1393,6 +1872,12 @@
       if (D.CLASSES[S.cls] && D.CLASSES[S.cls].pet && !S.pet) S.pet = { fam: 'wolf', tamed: [] };
       S.migratedFrom = v || 1;
     }
+    // v2 -> v3: questlines (each reached zone's first quest opens), titles, talents (no points spent; the hero's level
+    // gives its points), tempering ranks 0, no house rooms, no loadouts. Nothing old changes.
+    if (v < 3) {
+      addV3(S);
+      if (S.migratedFrom == null) S.migratedFrom = v;
+    }
   }
   function deserialize(str) {
     var o = typeof str === 'string' ? JSON.parse(str) : str;
@@ -1406,9 +1891,11 @@
     var fresh = newGame({ cls: S.cls, people: S.people, seed: S.seed, name: S.name });
     fresh.people = S.people; fresh.faction = D.PEOPLES[S.people].faction;
     for (var k in fresh) if (S[k] === undefined || (S[k] === null && k !== 'pet')) S[k] = fresh[k];
-    ['hero', 'stats', 'settings', 'tools', 'trades'].forEach(function (k2) {
+    ['hero', 'stats', 'settings', 'tools', 'trades', 'quests', 'talents', 'autoLoadout'].forEach(function (k2) {
       for (var j in fresh[k2]) if (S[k2][j] == null) S[k2][j] = fresh[k2][j];
     });
+    addV3(S);
+    if (S.hero) questUnlock(S, null);
     D.SLOTS.forEach(function (sl) { if (S.gear[sl] === undefined) S.gear[sl] = null; });
     if (!S.act || !S.act.phase) S.act = idleAct();
     if (S.act.f) ['potCd', 'mendCd', 'ward'].forEach(function (k3) { if (S.act.f[k3] == null) S.act.f[k3] = 0; });
@@ -1430,6 +1917,13 @@
     xpToNext: xpToNext, foeXp: foeXp, gapScale: gapScale, hitChance: hitChance, armourReduction: armourReduction,
     foeStats: foeStats, actionTime: actionTime, zoneById: zoneById, zoneForLevel: zoneForLevel, coverDef: coverDef,
     rand: rand, foodCount: foodCount, potionCount: potionCount, absorb: absorb, newSummary: newSummary, clone: clone,
+    // v3 systems
+    questView: questView, questReward: questReward, lineReward: lineReward, setQuestFocus: setQuestFocus, setTitle: setTitle, questTick: questTick,
+    talentView: talentView, learnTalent: learnTalent, resetTalents: resetTalents, respecCost: respecCost, talentPoints: talentPoints,
+    levelTalentPoints: levelTalentPoints, talentAuto: talentAuto, talentFx: talentFx, validBuild: validBuild,
+    temperView: temperView, temper: temper, honeView: temperView, hone: temper,
+    houseView: houseView, buildRoom: buildRoom, houseFx: houseFx, bagSize: bagSize, offlineCap: offlineCap, heroXpMul: heroXpMul,
+    saveLoadout: saveLoadout, applyLoadout: applyLoadout, deleteLoadout: deleteLoadout, setAutoLoadout: setAutoLoadout, loadoutView: loadoutView,
     // for tests only
     _internal: { spawnFoe: spawnFoe, engage: engage, heroAttack: heroAttack, foeAttack: foeAttack, phaseEnd: phaseEnd, pickFoe: pickFoe }
   };

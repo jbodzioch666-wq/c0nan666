@@ -15,12 +15,14 @@
   // ---- Tunable constants ------------------------------------------------------
   // See CLAUDE.md "Design" for the final numbers and why.
   var CONST = {
-    saveVersion: 2,
+    saveVersion: 3,
     maxLevel: 100,          // hero and trade level cap
 
     // XP to the next level: round(xpA * L^xpP + xpB + xpC * max(0, L - xpL)^xpQ)
     // (v1: 31 * L^2.33 + 185 to level 20; the second term is the slow endgame)
-    xpA: 24, xpP: 2.33, xpB: 100, xpC: 0.5, xpL: 20, xpQ: 3.0,
+    // (v3: xpA 24 -> 28, xpC 0.5 -> 4, refitted with balance.js --xpfit for a hero using talents, tempering, the house
+    // and questlines)
+    xpA: 28, xpP: 2.33, xpB: 100, xpC: 4, xpL: 20, xpQ: 3.0,
     // XP from a foe of level F: foeXpBase + foeXpPerLvl * F, x eliteXp for an elite, x rareXp for a rare beast
     foeXpBase: 8, foeXpPerLvl: 5, eliteXp: 3, rareXp: 6,
     // level-gap scale when L > F + gapFree: clamp(1 - gapStep*(L - F - gapFree), gapMin, gapMax)
@@ -111,7 +113,29 @@
 
     // misc
     bagSize: 40, logSize: 100, queueMax: 4,
-    maxStepIter: 200000
+    maxStepIter: 200000,
+
+    // ---- v3 systems ----
+    // zone questlines: coins questCoins x (2 + 1.5 Lq), XP questXp x xpToNext(Lq) (the 4th quest x1.5); a finished
+    // line: lineCoins x the 4th quest's coins, lineXp x xpToNext(zone max), 2 Mason's Marks, a title, delve lines +1
+    // talent point
+    questCoins: 30, questXp: 0.15, lineXp: 0.30, lineCoins: 4, questLastMult: 1.5,
+    // talents: 1 point at hero level talentFrom and every talentEvery levels after (talentMax in all, at 95), plus
+    // questline points; a node at depth d needs talentDepthPts x d points spent in its branch; a reset costs
+    // respecBase x (1 + L^1.5) x (1 + resets so far, max 4)
+    talentFrom: 10, talentEvery: 5, talentMax: 18, talentDepthPts: 2, respecBase: 20,
+    // tempering (each gear slot's own rank, kept through item changes): from hero level temperLvl, rank r needs hero
+    // level temperLvl + temperStep (r - 1); +temperPct of the slot item's numbers and +temperHp health a rank;
+    // ranks past 10 need Wyrdstone Shards (foes of zones from level wyrdFrom). Tools: rank 0..temperToolMax,
+    // +temperToolPct speed a rank, rank r needs hero level temperLvl + temperToolStep (r - 1)
+    temperLvl: 24, temperStep: 4, temperMax: 20, temperPct: 0.02, temperHp: 2, temperCoins: 10,
+    temperToolMax: 10, temperToolStep: 8, temperToolPct: 0.03, temperToolCoins: 8,
+    wyrdFrom: 60, wyrdNormal: 0.01, wyrdElite: 0.10, wyrdRare: 0.6,
+    // the house: from hero level houseLvl; room level k costs roomCoins x k^2 x (2 + 1.5 x its level), planks, bars
+    // and the room's own goods of that level's tier, and Mason's Marks from level 3 (k - 2)
+    houseLvl: 10, roomCoins: 20,
+    // loadouts
+    loadoutMax: 5
   };
 
   // ---- Tiers ------------------------------------------------------------------
@@ -415,6 +439,12 @@
     });
   });
   MATS.burnt = { name: 'Burnt Fish', tier: 0, value: 0, kind: 'junk' };
+  // v3: tempering past rank 10 needs Wyrdstone Shards (foes of zones from level 60); house rooms from level 3 need
+  // Mason's Marks (quest rewards only)
+  MATS.wyrd = { name: 'Wyrdstone Shard', tier: 0, value: 250, kind: 'goods', special: 'temper',
+    text: 'A splinter of stone that remembers being a star. Foes past level 60 carry them now and then; tempering past rank 10 needs them.' };
+  MATS.mark = { name: 'Mason\'s Mark', tier: 0, value: 0, kind: 'goods', special: 'house',
+    text: 'A builder\'s token, struck for those who help a region. House rooms past level 2 need them.' };
 
   // zone goods: dropped by the zone's foes and used by trades (amulets, elixirs, enchants of the band's tiers)
   var GOODS = {
@@ -856,6 +886,274 @@
       text: 'Slay an elite, or wear a Fine (green) item or better: smiths make them too.' }
   ];
 
+  // ---- Zone questlines (v3) --------------------------------------------------------
+  // Each zone: a line (name, the title it grants) and 4 quests in order. Objective specs (tier = the zone's tier):
+  //   'slay:i:n' foe i of the zone (n kills) | 'slay:*:n' any foe in the zone | 'elite' the zone's elite |
+  //   'gather:<kind>:n' (ore|log|herb|fibre|fish|skin of the tier) | 'craft:<recipe kind>:n' (bar|plank|leather|
+  //   cloth|food|pot of the tier) | 'deliver:g<i>:n' zone good i (handed over: consumed) | 'deliver:<bag kind>:n' |
+  //   'level:n'.
+  // A zone's first quest opens at the zone's first level; each next one when the last is done. Quest level Lq:
+  // zone min + (max - min) x [0, 1/3, 2/3, 1]. Rewards: coins, XP, an item of level Lq (Fine, Fine, Superior, Heroic),
+  // a Mason's Mark from the 2nd and 4th quests.
+  var QUEST_TEXT = {
+    bramblewood: { line: 'The Bramble Road', title: 'Bramble Warden', q: [
+      ['Wolves at the Fence', 'The last farm loses a lamb a night. Thin the wolf packs on the edge of the wood.', ['slay:0:6']],
+      ['Silk and Venom', 'Webs choke the old cart track. Burn out the giant spiders and bring hides for the farmer\'s roof.', ['slay:1:8', 'deliver:g0:4']],
+      ['Smoke and Copper', 'A charcoal burner will stay if he has tools. Mine copper, smelt bars, and keep the boar off his clearing.', ['gather:ore:10', 'craft:bar:4', 'slay:4:6']],
+      ['The Feathered Terror', 'Something with a beak and a bear\'s arms has taken the woodcutters\' camp. End it.', ['elite']]] },
+    delvings: { line: 'Lamps in the Delvings', title: 'Delver', q: [
+      ['Rats with Spears', 'Kobolds have moved into the upper halls and stolen the miners\' lamps. Drive them out.', ['slay:0:8']],
+      ['Tallow and Torchlight', 'The lamp-keeper wants cave tallow to light the long stair, and fewer goblins on it.', ['slay:1:8', 'deliver:g1:4']],
+      ['The Gnoll Warren', 'Gnolls have dug a warren into the old forges. Clear it, and grill a hot meal for the scouts.', ['slay:2:10', 'craft:food:5']],
+      ['The Wight Below', 'At the bottom of the Delvings a dead lord still holds court. Put him back in his grave.', ['elite']]] },
+    fen: { line: 'The Drowned Villages', title: 'Fenwalker', q: [
+      ['Coils in the Reeds', 'Constrictors drag the ferry ponies under. Clear the crossing.', ['slay:0:10']],
+      ['The Hag\'s Bargain', 'A bog hag curses anyone who poles past her island. Break her hold, and bring bog resin to seal the ferry.', ['slay:1:10', 'deliver:g0:5']],
+      ['Moss and Teeth', 'Pick fenwort for the ferryman\'s poultices, and thin the crocodiles that nest by the drowned church.', ['gather:herb:12', 'slay:3:8']],
+      ['Many Heads', 'The hydra has woken in the deepest pool. The fen will not be safe while it breathes.', ['elite']]] },
+    barrows: { line: 'Kings Under the Hill', title: 'Barrow-Breaker', q: [
+      ['Restless Mounds', 'The barrow dead walk at dusk. Lay ten of them low, whatever they are, for the shepherds.', ['slay:*:10']],
+      ['Grave Silver', 'Robbers\' silver keeps the dead awake, says the hedge-priest. Bring some back, and silence the wraiths.', ['slay:1:10', 'deliver:g0:4']],
+      ['Wrappings and Wards', 'The priest needs healing draughts for the wounded, and fewer mummies in the long barrow.', ['craft:pot:5', 'slay:2:10']],
+      ['The Buried Queen', 'The oldest mound has opened. Its royal dead must be put down before the next moon.', ['elite']]] },
+    saltmarrow: { line: 'Wreckers\' Tide', title: 'Tidebreaker', q: [
+      ['Pincers on the Shingle', 'Giant crabs pick the wrecks clean before the salvagers can. Clear the beach.', ['slay:0:12']],
+      ['Cutthroats\' Cove', 'Pirates have taken the fishing hamlet\'s boats. Take them back, and grill fish for the hungry families.', ['slay:1:12', 'craft:food:6']],
+      ['Raiders from the Deep', 'Merfolk raid the kelp beds at night. Beat them back and bring brinekelp to the netmakers.', ['slay:2:12', 'deliver:g1:6']],
+      ['The Captain\'s Last Stand', 'The pirate captain holds the old lighthouse. Take it, and his hat.', ['elite']]] },
+    rustgut: { line: 'The Iron Seams', title: 'Seam-Keeper', q: [
+      ['Miners in the Dark', 'Kobold miners have tunnelled into the old seams. Push them back.', ['slay:0:12']],
+      ['Dragonglass Veins', 'The guild wants proof the deep veins still run. Mine the ore and smelt it into bars.', ['gather:ore:15', 'craft:bar:5']],
+      ['Rust and Ruin', 'Rust monsters eat the rails faster than they can be laid. Clear them, and bring geodes for the surveyors.', ['slay:2:12', 'deliver:g1:5']],
+      ['The Grey Warlord', 'A duergar warlord has claimed the Delve as his kingdom. Unseat him.', ['elite']]] },
+    ashdune: { line: 'The Buried Road', title: 'Dunerunner', q: [
+      ['Jackals at the Well', 'The last caravan well is ringed by jackals. Drive them off.', ['slay:0:12']],
+      ['Bandit Toll', 'Dune bandits charge a toll in blood. Break their camp, and bring scorpion venom for the antidote-maker.', ['slay:1:12', 'deliver:g1:5']],
+      ['Walking Sand', 'Sand golems rise where the old road lies. Shatter them and push on to the far waystones.', ['slay:3:12', 'level:45']],
+      ['The Worm Beneath', 'The ground itself hunts here. Kill the sandworm and the road can open.', ['elite']]] },
+    crownkeep: { line: 'The False Crown', title: 'Crownbreaker', q: [
+      ['The Gate Watch', 'The keep\'s gate is held by soldiers who never heard the war was over. Get through.', ['slay:0:12']],
+      ['Steel for the Townsfolk', 'The townsfolk inside want to rise. Smelt them bars for blades, and cut down the men-at-arms.', ['craft:bar:6', 'slay:1:12']],
+      ['Duel in the Long Hall', 'The self-crowned lord\'s duelists guard his court. Beat them, and bring back notched warsteel as proof.', ['slay:2:12', 'deliver:g2:5']],
+      ['Uncrowning', 'The warlord sits on a throne he stole. Knock him off it.', ['elite']]] },
+    rimefang: { line: 'White Wind', title: 'Rimewalker', q: [
+      ['Wolves in the Whiteout', 'Winter wolves stalk the herders\' sleds. Hunt the pack.', ['slay:0:12']],
+      ['Furs for the Camp', 'The steppe camp freezes. Skin hides for the tents, and drive off the yeti that raid it.', ['gather:skin:15', 'slay:1:12']],
+      ['Hearts of Rime', 'The camp\'s fire-keeper needs rime cores to keep the fires lit. Break ice golems for them.', ['slay:4:10', 'deliver:g0:5']],
+      ['The Giant\'s Stride', 'A frost giant walks south with the storm. Meet it before it reaches the camp.', ['elite']]] },
+    drownchapel: { line: 'The Song Under the Water', title: 'Chapel-Cleanser', q: [
+      ['Zealots on the Steps', 'Cult zealots meet pilgrims at the chapel steps with knives. Clear the way.', ['slay:0:12']],
+      ['Ink of the Deep', 'The cult writes its hymns in deep ink. Take it from them, and brew draughts for the hurt pilgrims.', ['deliver:g1:5', 'craft:pot:6']],
+      ['The Choir', 'Cult priests lead the drowned choir. Silence them, one verse at a time.', ['slay:2:12']],
+      ['The High Priest\'s Sermon', 'The high priest calls to the thing below. End the sermon.', ['elite']]] },
+    thornwild: { line: 'Past the Maps', title: 'Thornwarden', q: [
+      ['The Angry Grove', 'Dryads lure woodcutters into the thorn. Break their glamour.', ['slay:0:12']],
+      ['Shadows that Blink', 'Displacer beasts hunt the trail. Kill them, and fell wood for new trail-markers.', ['slay:1:12', 'gather:log:15']],
+      ['Walking Trees', 'Treants march on the clearing. Fell them and take the thorn amber from their bark.', ['slay:3:12', 'deliver:g0:5']],
+      ['The Eldest', 'The elder treant is the forest\'s heart and its fury. Calm it the only way left.', ['elite']]] },
+    necropolis: { line: 'The City of Tombs', title: 'Tombwalker', q: [
+      ['Scarab Tide', 'Tomb scarabs boil out of every crack. Stamp them down.', ['slay:0:15']],
+      ['Gold in the Dust', 'Gather gold scarabs from the dead city for the diggers\' purse, and keep the jackals off them.', ['deliver:g0:5', 'slay:1:12']],
+      ['Servants of Clay', 'Ushabti still guard the inner tombs. Break them, and cook a meal for the diggers.', ['slay:3:12', 'craft:food:6']],
+      ['The Jackal-Headed Warden', 'The anubis warden weighs every heart that enters. Make it weigh yours, and fail.', ['elite']]] },
+    wyrmspine: { line: 'The Ridge Climb', title: 'Ridgeclimber', q: [
+      ['Troll Bridge', 'Trolls hold the only pass. Make them move.', ['slay:0:12']],
+      ['Spines and Stings', 'Manticores roost on the cliffs. Bring them down, and mine ore for the climbing spikes.', ['slay:1:12', 'gather:ore:15']],
+      ['Wyvern Nests', 'Wyverns raid the lowland herds. Take the nests, and their scales.', ['slay:2:12', 'deliver:g0:5']],
+      ['The Old Wyrm', 'A forest wyrm coils on the summit. The ridge belongs to whoever kills it.', ['elite']]] },
+    undervault: { line: 'Below the Mountain', title: 'Vault-Warden', q: [
+      ['Tunnellers', 'Umber hulks chew new halls into the vault. Stop them.', ['slay:0:12']],
+      ['Statues that Walk', 'Animated statues guard the rune doors. Break them, and bring rune fragments to the scholars.', ['slay:1:12', 'deliver:g0:5']],
+      ['Iron Hearts', 'Iron golems still keep the old forges. Smelt bars to show the scholars the forges work, and silence the golems.', ['craft:bar:6', 'slay:3:10']],
+      ['The Stone King', 'A stone giant has made the deepest hall its throne room. Dethrone it.', ['elite']]] },
+    brinewrack: { line: 'Out Past the Reefs', title: 'Reefrunner', q: [
+      ['Trolls on the Reef', 'Sea trolls wreck every boat on the outer reef. Clear them.', ['slay:0:12']],
+      ['Long Necks', 'Plesiosaurs hunt the pearl divers. Drive them off, and catch fish for the divers\' boats.', ['slay:1:12', 'gather:fish:15']],
+      ['Fins in the Storm', 'Giant sharks circle the wreck of the treasure fleet. Kill them and bring up grey amber.', ['slay:2:12', 'deliver:g0:5']],
+      ['The Island that Moves', 'The dragon turtle is not an island. Prove it.', ['elite']]] },
+    cinderthrone: { line: 'Ash and Fire', title: 'Ashbane', q: [
+      ['Imps in the Ash', 'Imps spill out of the rift by the hundred. Stamp them out.', ['slay:0:15']],
+      ['Hounds of the Rift', 'Hellhounds hunt anyone near the rift. Kill them, and brew healing for the watch.', ['slay:1:12', 'craft:pot:6']],
+      ['Brimstone and Horn', 'The rift wardens need brimstone to seal the rift, and proof the demons can die.', ['deliver:g0:5', 'slay:2:12']],
+      ['The Cinder King', 'A greater demon rules from the throne of ash. Cast it down.', ['elite']]] },
+    frostcrown: { line: 'The Roof of the World', title: 'Frostcrowned', q: [
+      ['Jarls of the Ice', 'Frost giant jarls hold the glacier halls. Bring them down.', ['slay:0:12']],
+      ['Burrowers', 'Remorhaz elders melt tunnels under the camp. Kill them, and mine the ore their tunnels open.', ['slay:1:12', 'gather:ore:15']],
+      ['The Frozen Titan', 'A titan sleeps in the ice and must not wake. Bring rimeglass from its tomb.', ['slay:2:10', 'deliver:g1:5']],
+      ['The Winter Wraith', 'At the top of the world a wraith of winter waits. End the long cold.', ['elite']]] },
+    abyss: { line: 'The Open Door', title: 'Gatecloser', q: [
+      ['What Came Through', 'Demons pour from the gate. Hold the line.', ['slay:0:15']],
+      ['Void Shards', 'The gate is held open by void shards. Take them from the fallen.', ['slay:1:12', 'deliver:g0:5']],
+      ['The Prophet\'s Lie', 'The high prophet promises the deep will spare its faithful. Show them otherwise.', ['slay:3:12', 'level:97']],
+      ['The Herald', 'The drowned god\'s herald stands at the threshold. Close the door behind it.', ['elite']]] }
+  };
+  var QUEST_RARITY = [1, 1, 2, 3];
+  var QUEST_SLOTS = ['weapon', 'chest', 'head', 'legs', 'ring', 'hands', 'feet', 'offhand', 'neck', 'ring'];
+  var QUESTS = {}, QUESTLINES = {}, TITLES = {};
+  function parseObj(spec, Z) {
+    var p = spec.split(':'), k = p[0], t = Z.tier;
+    if (k === 'elite') return { kind: 'elite', n: 1, nm: Z.elite.nm };
+    if (k === 'level') return { kind: 'level', n: +p[1] };
+    if (k === 'slay') return p[1] === '*' ? { kind: 'slay', foe: null, n: +p[2] } : { kind: 'slay', foe: +p[1], nm: Z.foes[+p[1]].nm, n: +p[2] };
+    if (k === 'gather') return { kind: 'gather', key: p[1] + t, n: +p[2] };
+    if (k === 'craft') return { kind: 'craft', key: p[1] + t, n: +p[2] };
+    if (k === 'deliver') return { kind: 'deliver', key: p[1].charAt(0) === 'g' && /^g\d$/.test(p[1]) ? Z.goods[+p[1].slice(1)] : p[1] + t, n: +p[2] };
+    throw new Error('bad quest objective ' + spec);
+  }
+  ZONES.forEach(function (Z, zi) {
+    var Q = QUEST_TEXT[Z.id], ids = [];
+    Q.q.forEach(function (row, i) {
+      var id = Z.id + '_q' + (i + 1);
+      QUESTS[id] = { id: id, zone: Z.id, n: i + 1, title: row[0], text: row[1], obj: row[2].map(function (s) { return parseObj(s, Z); }),
+        lvl: Math.round(Z.min + (Z.max - Z.min) * i / 3), rar: QUEST_RARITY[i], slot: QUEST_SLOTS[(zi * 4 + i) % QUEST_SLOTS.length],
+        mark: i === 1 || i === 3 ? 1 : 0, next: i + 1 < Q.q.length ? Z.id + '_q' + (i + 2) : null };
+      ids.push(id);
+    });
+    var tid = 'title_' + Z.id;
+    QUESTLINES[Z.id] = { id: Z.id, name: Q.line, title: tid, quests: ids, marks: 2, talent: Z.kind === 'delve' ? 1 : 0 };
+    TITLES[tid] = { id: tid, name: Q.title, zone: Z.id };
+    Z.quests = ids;
+  });
+
+  // ---- Talents (v3) ------------------------------------------------------------------
+  // Each class: three branches of five nodes (depth 0..4). Node ranks 3,3,2,2,1; a node at depth d needs
+  // talentDepthPts x d points spent in its branch. eff: per-rank values of an effect key (TALENT_FX). The usual
+  // shape: branch a offence (crit, damage, a class edge, haste, a capstone), b defence (health, armour, a class
+  // edge, healing, a capstone), c the class's two trades, rest, XP and a capstone. build: the suggested order
+  // (balance.js and talentAuto spend points this way).
+  var TALENT_FX = {
+    crit: { text: '+% critical chance', pct: 1 }, dmg: { text: '+% damage', pct: 1 }, haste: { text: '+% haste', pct: 1 },
+    hp: { text: '+% health', pct: 1 }, armour: { text: '+% armour', pct: 1 }, block: { text: '+% block chance', pct: 1 },
+    evasion: { text: '+% evasion', pct: 1 }, taken: { text: '% less damage taken', pct: 1 }, heal: { text: 'food and potions heal % more', pct: 1 },
+    rest: { text: 'rests restore % more health', pct: 1 }, xp: { text: '+% hero XP', pct: 1 },
+    spec: { text: 'the class special comes # swing sooner' }, specMult: { text: 'specials hit % harder', pct: 1 },
+    first: { text: 'the first strike of a fight hits % harder', pct: 1 }, mana: { text: 'casts and Mending Light cost % less mana', pct: 1 },
+    pet: { text: 'the companion strikes % harder', pct: 1 }, offShare: { text: 'Twin Knives strike % harder', pct: 1 },
+    bleed: { text: 'bleeds deal % more', pct: 1 }, kindleMax: { text: '+# Kindling stack' }, kindleStep: { text: 'each Kindling stack adds % more fire', pct: 1 }, veil: { text: 'Mana Veil soaks % more', pct: 1 },
+    freeShot: { text: '+# free shot while the foe closes in' }, mend: { text: 'Mending Light heals % more', pct: 1 },
+    mercy: { text: 'Vow of Mercy heals % more', pct: 1 }, aegis: { text: 'the Aegis ward is % larger', pct: 1 },
+    rage: { text: 'Blood Rage rises % higher', pct: 1 }, sunder: { text: 'Sundering Blow strips % more armour', pct: 1 },
+    hex: { text: 'Withering Hex deals % more', pct: 1 }, siphon: { text: 'Soul Siphon heals % more', pct: 1 }
+  };
+  // trade_<id>: that trade works % faster (added per trade below)
+  TRADE_IDS.forEach(function (t) { TALENT_FX['trade_' + t] = { text: TRADES[t].name + ' works % faster', pct: 1 }; });
+  var TALENT_RANKS = [3, 3, 2, 2, 1];
+  // per class: branch names, then 15 nodes [name, effect key, value a rank] in branch order a0..a4, b0..b4, c0..c4
+  var TALENT_TEXT = {
+    warden: { b: ['Iron Tempo', 'Living Wall', 'Garrison Crafts'], n: [
+      ['Measured Cuts', 'crit', 0.015], ['Weight of Steel', 'dmg', 0.025], ['Slam Drill', 'specMult', 0.05], ['Quick Guard', 'haste', 0.02], ['Hammering Rhythm', 'spec', 1],
+      ['Broad Shoulders', 'hp', 0.03], ['Riveted Plate', 'armour', 0.04], ['Shield Wall', 'block', 0.02], ['Field Rations', 'heal', 0.10], ['Unbroken', 'taken', 0.04],
+      ['Vein Reader', 'trade_mining', 0.04], ['Camp Discipline', 'rest', 0.10], ['Forge Hand', 'trade_smithing', 0.04], ['Veteran\'s Eye', 'xp', 0.02], ['Opening Bash', 'first', 0.5]] },
+    purse: { b: ['Knife Work', 'Slippery', 'Street Trades'], n: [
+      ['Keen Edge', 'crit', 0.015], ['Dirty Fighting', 'dmg', 0.03], ['Quick Hands', 'offShare', 0.10], ['Light Feet', 'haste', 0.02], ['Deep Cuts', 'bleed', 0.5],
+      ['Wiry', 'hp', 0.03], ['Studded Leather', 'armour', 0.04], ['Sidestep', 'evasion', 0.02], ['Pocket Snacks', 'heal', 0.10], ['Hard to Pin', 'taken', 0.04],
+      ['Clean Skinner', 'trade_skinning', 0.04], ['Catnap', 'rest', 0.10], ['Tanner\'s Knack', 'trade_leatherworking', 0.04], ['Quick Study', 'xp', 0.02], ['Ambush', 'first', 0.5]] },
+    pyro: { b: ['Wildfire', 'Ash Shield', 'Hearth Arts'], n: [
+      ['Hot Coals', 'crit', 0.015], ['Searing', 'dmg', 0.035], ['Stoked Kindling', 'kindleStep', 0.02], ['Quick Ignition', 'haste', 0.02], ['Cinder Storm', 'spec', 1],
+      ['Warm Blood', 'hp', 0.03], ['Smoke Robes', 'armour', 0.04], ['Thick Veil', 'veil', 0.25], ['Herbal Tonic', 'heal', 0.10], ['Ember Ward', 'taken', 0.04],
+      ['Herb Finder', 'trade_herbalism', 0.04], ['Meditation', 'rest', 0.10], ['Still Keeper', 'trade_alchemy', 0.04], ['Scholar', 'xp', 0.02], ['Fire Economy', 'mana', 0.25]] },
+    stalker: { b: ['Deadeye', 'Wild Ways', 'Woodcraft'], n: [
+      ['Steady Aim', 'crit', 0.015], ['Broadheads', 'dmg', 0.025], ['Pack Hunter', 'pet', 0.06], ['Quick Draw', 'haste', 0.02], ['Called Shot', 'spec', 1],
+      ['Trail Hardened', 'hp', 0.03], ['Ranger\'s Hide', 'armour', 0.04], ['Fade', 'evasion', 0.02], ['Forager', 'heal', 0.10], ['Thick Pelt', 'taken', 0.04],
+      ['Feller', 'trade_woodcutting', 0.04], ['Camp Fire', 'rest', 0.10], ['Bowyer', 'trade_woodworking', 0.04], ['Tracker', 'xp', 0.02], ['Third Arrow', 'freeShot', 1]] },
+    lantern: { b: ['Radiance', 'Sanctuary', 'Pilgrim\'s Ways'], n: [
+      ['Bright Blows', 'crit', 0.015], ['Holy Weight', 'dmg', 0.03], ['Burning Smite', 'specMult', 0.06], ['Zeal', 'haste', 0.02], ['Dawnstrike', 'specMult', 0.12],
+      ['Blessed Vigour', 'hp', 0.03], ['Consecrated Plate', 'armour', 0.04], ['Mending Grace', 'mend', 0.15], ['Shared Bread', 'heal', 0.10], ['Lantern Shield', 'taken', 0.04],
+      ['Patient Line', 'trade_fishing', 0.04], ['Vigil', 'rest', 0.10], ['Alms Kitchen', 'trade_cooking', 0.04], ['Devotion', 'xp', 0.02], ['Deep Wick', 'mana', 0.20]] },
+    vow: { b: ['Oathstrike', 'Mercy', 'Hall Crafts'], n: [
+      ['True Aim', 'crit', 0.015], ['Heavy Hammer', 'dmg', 0.03], ['Righteous Judgement', 'specMult', 0.12], ['Swift Oath', 'haste', 0.02], ['Swift Verdict', 'spec', 1],
+      ['Oathbound', 'hp', 0.03], ['Sworn Plate', 'armour', 0.04], ['Greater Mercy', 'mercy', 0.25], ['Steadfast', 'block', 0.02], ['Bright Aegis', 'aegis', 0.4],
+      ['Prospector', 'trade_mining', 0.04], ['Quiet Hours', 'rest', 0.10], ['Gem Setter', 'trade_jewelcrafting', 0.04], ['Pilgrim', 'xp', 0.02], ['Opening Verdict', 'first', 0.5]] },
+    reaver: { b: ['Carnage', 'Thick Skin', 'Wild Hunt'], n: [
+      ['Savage Strikes', 'crit', 0.015], ['Heavy Swings', 'dmg', 0.035], ['Deep Sunder', 'sunder', 0.5], ['Frenzy', 'haste', 0.02], ['Red Mist', 'rage', 0.3],
+      ['Brawn', 'hp', 0.03], ['Scarred Hide', 'armour', 0.04], ['Shrug It Off', 'taken', 0.03], ['Glutton', 'heal', 0.10], ['Iron Will', 'taken', 0.04],
+      ['Flayer', 'trade_skinning', 0.04], ['Long Rest', 'rest', 0.10], ['Spit Roast', 'trade_cooking', 0.04], ['Battle Lessons', 'xp', 0.02], ['Headlong Charge', 'first', 0.5]] },
+    hex: { b: ['Malice', 'Pact', 'Occult Crafts'], n: [
+      ['Spite', 'crit', 0.015], ['Dark Power', 'dmg', 0.035], ['Lingering Hex', 'hex', 0.15], ['Quick Words', 'haste', 0.02], ['Spirit Fury', 'pet', 0.3],
+      ['Pale Vigour', 'hp', 0.03], ['Warded Robes', 'armour', 0.04], ['Deep Siphon', 'siphon', 0.25], ['Grave Herbs', 'heal', 0.10], ['Soul Ward', 'taken', 0.04],
+      ['Spinner', 'trade_tailoring', 0.04], ['Trance', 'rest', 0.10], ['Rune Binder', 'trade_enchanting', 0.04], ['Forbidden Lore', 'xp', 0.02], ['Thrift', 'mana', 0.25]] }
+  };
+  var TALENTS = {}, TALENT_NODES = {};
+  Object.keys(TALENT_TEXT).forEach(function (cls) {
+    var T = TALENT_TEXT[cls], tree = { cls: cls, branches: [], nodes: [], build: [] };
+    ['a', 'b', 'c'].forEach(function (b, bi) {
+      var br = { id: b, name: T.b[bi], nodes: [] };
+      for (var d = 0; d < 5; d++) {
+        var row = T.n[bi * 5 + d], id = cls + '_' + b + d, fx = TALENT_FX[row[1]];
+        var node = { id: id, cls: cls, branch: b, depth: d, name: row[0], key: row[1], v: row[2], ranks: TALENT_RANKS[d],
+          need: CONST.talentDepthPts * d, text: fx.text.replace('%', fx.pct ? (Math.round(row[2] * 1000) / 10) + '%' : '').replace('#', row[2]) + ' a rank' };
+        node.text = node.text.replace(/^\+\s*/, '+');
+        br.nodes.push(id); tree.nodes.push(id); TALENT_NODES[id] = node;
+      }
+      tree.branches.push(br);
+    });
+    // suggested order: offence, then defence, then the trade branch
+    tree.branches.forEach(function (br) { br.nodes.forEach(function (id) { for (var r = 0; r < TALENT_NODES[id].ranks; r++) tree.build.push(id); }); });
+    TALENTS[cls] = tree;
+  });
+
+  // ---- Tempering (v3, our take on slot upgrades) ------------------------------------
+  // temperCost(rank) for a gear slot; temperToolCost(tool, rank) for a gathering tool. Goods of the tier at the
+  // rank's hero level, from many trades.
+  function temperLvlFor(r) { return Math.min(CONST.maxLevel, CONST.temperLvl + CONST.temperStep * (r - 1)); }
+  function temperCost(r) {
+    var L = temperLvlFor(r), t = tierFor(L), n = 2 + Math.floor(r / 2), ins = {};
+    ins['bar' + t] = n; ins['plank' + t] = n; ins['leather' + t] = n; ins['cloth' + t] = n;
+    ins['gem' + t] = Math.ceil(n / 2); ins['ess' + t] = n; ins['pot' + t] = Math.ceil(n / 2);
+    if (r > 10) ins.wyrd = Math.ceil((r - 10) / 2);
+    return { rank: r, lvl: L, tier: t, coins: Math.round(CONST.temperCoins * r * (2 + 1.5 * L)), ins: ins };
+  }
+  function temperToolLvlFor(r) { return Math.min(CONST.maxLevel, CONST.temperLvl + CONST.temperToolStep * (r - 1)); }
+  function temperToolCost(tool, r) {
+    var L = temperToolLvlFor(r), t = tierFor(L), n = 2 + r, ins = {};
+    ins['bar' + t] = n; ins['plank' + t] = n; ins['gem' + t] = Math.ceil(n / 3);
+    return { rank: r, lvl: L, tier: t, coins: Math.round(CONST.temperToolCoins * r * (2 + 1.5 * L)), ins: ins };
+  }
+
+  // ---- The house (v3) ------------------------------------------------------------------
+  // Rooms, each with levels (max), an effect per level (fx: key -> value a level) and its own goods. Level k needs hero
+  // level ROOM_REQ[k - 1]; costs by roomCost(id, k). Effect keys: rest (rest heal +), food (food heals +), armour (+),
+  // trade_<id> (speed +), herbYield (chance of a second herb or fibre), pet (companion damage +), alone (damage + for
+  // heroes without a companion), xp (+), bag (bag slots +), trophy (damage and health + per collectible found),
+  // offlineH (offline hours +).
+  var ROOM_REQ = [10, 25, 45, 65, 85, 95];
+  var ROOMS = {
+    hearth:   { id: 'hearth', name: 'Hearth', max: 4, goods: ['food'], fx: { rest: 0.10, trade_cooking: 0.05 },
+      text: 'A deep fireplace and a good chair. Rests restore 10% more health a level; cooking works 5% faster a level.' },
+    larder:   { id: 'larder', name: 'Larder', max: 4, goods: ['fish'], fx: { food: 0.08 },
+      text: 'Cold shelves, salt and smoke. Food heals 8% more a level.' },
+    armoury:  { id: 'armoury', name: 'Armoury', max: 5, goods: ['leather'], fx: { armour: 0.03 },
+      text: 'Racks, oil and a whetstone wheel. +3% armour a level.' },
+    forge:    { id: 'forge', name: 'Forge', max: 4, goods: ['gem'], fx: { trade_smithing: 0.05, trade_jewelcrafting: 0.05 },
+      text: 'A home forge with a proper bellows. Smithing and jewelcrafting work 5% faster a level.' },
+    workshop: { id: 'workshop', name: 'Workshop', max: 4, goods: ['leather'], fx: { trade_woodworking: 0.05, trade_leatherworking: 0.05 },
+      text: 'Benches, clamps and tanning racks. Woodworking and leatherworking work 5% faster a level.' },
+    loom:     { id: 'loom', name: 'Loom Room', max: 4, goods: ['cloth'], fx: { trade_tailoring: 0.05 },
+      text: 'A wide loom by a bright window. Tailoring works 5% faster a level.' },
+    still:    { id: 'still', name: 'Still Room', max: 4, goods: ['pot'], fx: { trade_alchemy: 0.05 },
+      text: 'Copper coils, glass and drying herbs. Alchemy works 5% faster a level.' },
+    garden:   { id: 'garden', name: 'Herb Garden', max: 4, goods: ['herb'], fx: { herbYield: 0.04 },
+      text: 'Walled beds of herbs and fibre plants. +4% chance of a second herb or fibre a level.' },
+    kennel:   { id: 'kennel', name: 'Kennel', max: 4, goods: ['leather'], fx: { pet: 0.04, alone: 0.015 },
+      text: 'Runs, straw and a training yard. A companion strikes 4% harder a level; a hero who fights alone trains with the hounds for +1.5% damage a level.' },
+    library:  { id: 'library', name: 'Library', max: 5, goods: ['cloth', 'ess'], fx: { xp: 0.02 },
+      text: 'Maps, bestiaries and old campaign journals. +2% hero XP a level.' },
+    vault:    { id: 'vault', name: 'Vault', max: 5, goods: ['gem'], fx: { bag: 8 },
+      text: 'A stone room behind an iron door. +8 bag slots a level.' },
+    trophy:   { id: 'trophy', name: 'Trophy Hall', max: 3, goods: ['gem'], fx: { trophy: 0.001 },
+      text: 'Every trophy and keepsake on show. +0.1% damage and health a level for each collectible found.' },
+    shrine:   { id: 'shrine', name: 'Shrine', max: 6, goods: ['ess'], fx: { offlineH: 2 },
+      text: 'A quiet shrine that keeps watch while you are away. Time away counts 2 hours longer a level (up to 24 hours).' }
+  };
+  var ROOM_IDS = ['hearth', 'larder', 'armoury', 'forge', 'workshop', 'loom', 'still', 'garden', 'kennel', 'library', 'vault', 'trophy', 'shrine'];
+  function roomCost(id, k) {
+    var R = ROOMS[id], req = ROOM_REQ[k - 1], t = tierFor(req), n = 4 + 4 * k, ins = {};
+    ins['plank' + t] = n; ins['bar' + t] = (ins['bar' + t] || 0) + n;
+    R.goods.forEach(function (g) { ins[g + t] = (ins[g + t] || 0) + Math.ceil(n / 2); });
+    if (k >= 3) ins.mark = k - 2;
+    return { level: k, req: req, tier: t, coins: Math.round(CONST.roomCoins * k * k * (2 + 1.5 * req)), ins: ins };
+  }
+
   // ---- v1 save migration tables ---------------------------------------------------
   // v1 had these exact class, people, zone, tier and item ids; all are kept, so v1 -> v2 only adds fields
   // (see rules.js migrate). Listed so the migration test can check every v1 id still resolves.
@@ -872,7 +1170,10 @@
     MATS: MATS, FOODS: FOODS, POTIONS: POTIONS, ELIXIRS: ELIXIRS, ELIXIR_KINDS: ELIXIR_KINDS, ELIXIR_IDS: ELIXIR_IDS,
     GOODS: GOODS, ZONES: ZONES, BANDS: BANDS, COLLECTIBLES: COLLECTIBLES, TRADES: TRADES, TRADE_IDS: TRADE_IDS, TOOLS: TOOLS, TOOL_IDS: TOOL_IDS,
     NODES: NODES, RECIPES: RECIPES, ENCHANTS: ENCHANTS, GUIDE: GUIDE, V1: V1,
-    foeInterval: foeInterval, tierFor: tierFor, gearAt: gearAt, affixScale: affixScale, enchValue: enchValue, bandGoods: bandGoods
+    QUESTS: QUESTS, QUESTLINES: QUESTLINES, TITLES: TITLES, TALENTS: TALENTS, TALENT_NODES: TALENT_NODES, TALENT_FX: TALENT_FX,
+    ROOMS: ROOMS, ROOM_IDS: ROOM_IDS, ROOM_REQ: ROOM_REQ,
+    foeInterval: foeInterval, tierFor: tierFor, gearAt: gearAt, affixScale: affixScale, enchValue: enchValue, bandGoods: bandGoods,
+    temperCost: temperCost, temperToolCost: temperToolCost, temperLvlFor: temperLvlFor, temperToolLvlFor: temperToolLvlFor, roomCost: roomCost
   };
 
   if (typeof window !== 'undefined') window.AFK_DATA = DATA;

@@ -14,6 +14,14 @@
  *     best tool, hero level = trade level)
  * The trade XP bonus to the hero is left out (trades at 1). --set overrides CONST numbers for a run;
  * --xpfit prints the XP curve constants that would meet the time-to-level targets with the measured xp/hour.
+ *
+ * v3: by default the hero uses all the systems (--bare: none of them, the v2 measurement):
+ *   - talents: the level's points plus one per delve questline of the bands passed, spent in the class's suggested
+ *     order (offence, defence, trades: AFK.talentAuto)
+ *   - tempering: every slot at rank clamp(floor((L - 24) / 4), 0, 20)
+ *   - house: every room at the number of room levels whose hero level is reached (D.ROOM_REQ), up to its max
+ *   - Trophy Hall: floor(L / 5) collectibles found
+ *   - questlines: every quest's and line's XP is counted at its level in the hours to level (both zones of a band)
  */
 'use strict';
 var path = require('path');
@@ -25,6 +33,9 @@ var args = process.argv.slice(2);
 var QUICK = args.indexOf('--quick') >= 0;
 var JSON_OUT = args.indexOf('--json') >= 0;
 var XPFIT = args.indexOf('--xpfit') >= 0;
+var BARE = args.indexOf('--bare') >= 0;
+var SYS = { talents: 1, temper: 1, house: 1, quests: 1 };   // --sys talents,temper,house,quests: only these
+for (var si = 0; si < args.length; si++) if (args[si] === '--sys') { SYS = {}; args[si + 1].split(',').forEach(function (k) { SYS[k] = 1; }); }
 var RAR = 1;
 for (var i = 0; i < args.length; i++) {
   if (args[i] === '--set') args[i + 1].split(',').forEach(function (kv) {
@@ -58,8 +69,37 @@ function makeHero(cls, people, L, seed) {
   S.gear.neck = A.makeItem(S, 'amulet', t, RAR, L);
   S.bag = {}; S.bag['food' + t] = 100000; S.bag['pot' + t] = 100000;
   S.settings.autoEquip = false;
+  if (!BARE) systems(S, L);
   var st = A.heroStats(S); S.hero.hp = st.maxHp; S.hero.mana = st.maxMana;
   return { S: S, Z: Z };
+}
+
+// v3: the systems a hero of level L would have (see the header)
+function systems(S, L) {
+  if (SYS.talents) {
+    S.talents.bonus = D.ZONES.filter(function (Z) { return Z.kind === 'delve' && Z.max < L; }).length;
+    A.talentAuto(S);
+  }
+  var r = Math.max(0, Math.min(C.temperMax, Math.floor((L - C.temperLvl) / C.temperStep)));
+  if (SYS.temper) D.SLOTS.forEach(function (sl) { S.temper[sl] = r; });
+  if (SYS.house) D.ROOM_IDS.forEach(function (id) {
+    var k = D.ROOM_REQ.filter(function (q) { return q <= L; }).length;
+    S.house[id] = Math.min(D.ROOMS[id].max, k);
+  });
+  var keys = SYS.house ? Object.keys(D.COLLECTIBLES).slice(0, Math.floor(L / 5)) : [];
+  keys.forEach(function (k) { S.collection[k] = { n: 1, t: 0 }; });
+}
+// quest and questline XP handed out at each level (with an XP curve fn), both zones of every band
+function questXpAt(fn) {
+  var q = [];
+  for (var L = 0; L <= 100; L++) q[L] = 0;
+  if (BARE || !SYS.quests) return q;
+  for (var id in D.QUESTS) {
+    var Qd = D.QUESTS[id], lv = Math.min(99, Qd.lvl);
+    q[lv] += Math.round(C.questXp * fn(lv) * (Qd.n === 4 ? C.questLastMult : 1));
+  }
+  D.ZONES.forEach(function (Z) { var lv = Math.min(99, Z.max); q[lv] += Math.round(C.lineXp * fn(lv)); });
+  return q;
 }
 
 function fightRun(cls, people, L, task, n, seed, zone) {
@@ -138,8 +178,12 @@ function xphAt(L) {
 }
 var XPH = []; for (var L1 = 1; L1 < 100; L1++) XPH[L1] = xphAt(L1);
 function hoursTo(xpFn) {
-  var cum = [0, 0], h = 0;
-  for (var L = 1; L < 100; L++) { h += xpFn(L) / XPH[L]; cum[L + 1] = h; }
+  var cum = [0, 0], h = 0, Q = questXpAt(xpFn), carry = 0;
+  for (var L = 1; L < 100; L++) {
+    var need = xpFn(L) - Q[L] - carry;
+    carry = need < 0 ? -need : 0;
+    h += Math.max(0, need) / XPH[L]; cum[L + 1] = h;
+  }
   return cum;
 }
 var CUM = hoursTo(A.xpToNext);
@@ -167,7 +211,7 @@ function f1(x) { return isFinite(x) ? x.toFixed(1) : '-'; }
 function pc(x) { return (x * 100).toFixed(0) + '%'; }
 function pad(s, n) { s = String(s); while (s.length < n) s = ' ' + s; return s; }
 var CI = D.CLASS_IDS;
-console.log('Depthcrawl AFK balance  (gear ' + D.RARITIES[RAR].name + ' of the hero\'s level, ' + NORMAL_FIGHTS + ' even fights + 1 h zone run per class x people x level; peoples: ' + PEOPLE.join(' ') + ')');
+console.log((BARE ? '[bare: no v3 systems] ' : '[all systems: talents, tempering, house, quest XP] ') + 'Depthcrawl AFK balance  (gear ' + D.RARITIES[RAR].name + ' of the hero\'s level, ' + NORMAL_FIGHTS + ' even fights + 1 h zone run per class x people x level; peoples: ' + PEOPLE.join(' ') + ')');
 console.log('\nEven-level normal foes: win% / fight s / HP lost per fight / kills per hour (zone task, auto elites)');
 console.log(pad('lv', 3) + CI.map(function (c) { return pad(c, 23); }).join(''));
 LEVELS.forEach(function (L) {

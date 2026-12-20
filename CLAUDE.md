@@ -18,15 +18,17 @@ and an offline catch-up are the same maths and can be tested headless.
 
 The full game (rules and data, v2, 2026-12-20): 8 classes, 8 peoples in 2 factions, 13 trades, 18 zones to level
 100, 12 material tiers, 10 gear slots, drop tables, rare beasts, collectibles, potions and elixirs, enchants, offline
-for all of it, save v2 with a v1 migration; the page shows all of it (2026-12-20). Stubs, not built yet: quests
-(zone `quests` ids only), talents, masterwork, house, loadouts, a simulated realm, achievements.
+for all of it, save v2 with a v1 migration; the page shows all of it (2026-12-20). v3 (rules, data and tests only,
+2026-12-20; the page doesn't show them yet, see "UI follow-up"): zone questlines, talents, tempering (slot ranks),
+the house, loadouts; save v3 with a v2 migration. Not built yet: a simulated realm, achievements.
 
 ### Stats and formulas
 
 Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` in `afk/src/data.js`.
 
-- Level 1..100. XP to the next level `round(24 L^2.33 + 100 + 0.5 max(0, L-20)^3)` (fitted with `balance.js
-  --xpfit` to the hour targets). XP from a foe of level F `8 + 5F`, x3 elite, x6 rare; scaled down by the level gap
+- Level 1..100. XP to the next level `round(28 L^2.33 + 100 + 4 max(0, L-20)^3)` (fitted with `balance.js
+  --xpfit` to the hour targets for a hero using all the v3 systems; v2 was `24 L^2.33 + 100 + 0.5 (L-20)^3`).
+  Trades level on the same curve. XP from a foe of level F `8 + 5F`, x3 elite, x6 rare; scaled down by the level gap
   `clamp(1 - 0.1(L - F - 2), 0.2, 1.2)` when L > F + 2; x `xpBonus` (+0.05% per trade level above 1, summed over
   all 13 trades: the brief's 0.2% gave +30% at 100 and broke the curve).
 - Hero base: HP `50 + 14L`, power `3.4 + 1.6L`, scaled by class and people; mana for casters `40 + 6L`, +4% of max a
@@ -46,7 +48,7 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
   when the task fixes a foe or a level). Task options: `foe` (index), `foeLvl`, `elite: auto|never|only`.
 - Fight: walk-in 2.5 s; food below 35% HP (5 s apart), potions below 45% (12 s apart, before food); loot 0.8 s,
   rest 3 s (25% HP back), then food below 60%. Defeat: 15 s recovery, streak resets.
-- Offline: up to 12 h. Fight: 10-minute samples on a copy, extrapolated over up to 20-minute stretches; a stretch
+- Offline: up to 12 h (+2 h a Shrine level, up to 24 h). Fight: 10-minute samples on a copy, extrapolated over up to 20-minute stretches; a stretch
   also ends at a level-up (no XP granted at an old level's rate), at an elixir's end, and when food or potions
   would run out. Rare beasts and collectibles are rolled kill by kill with the save's RNG; gear drops too. Short
   stretches (< 10 min) are played out exactly; gathering and crafting always are. Live and offline agree within
@@ -136,16 +138,102 @@ data.js (no m3d.js at runtime); a test checks every roster/extras name exists in
 
 ### Balance (full `node afk/test/balance.js`, Fine gear of the hero's level, rings and amulet)
 
-- Even foes: 100% won at every level, 1-11% HP lost; 12-15 s from level 10 up, 8.5-12 s at 2-10 (under the
-  12 s floor because the gear is at the hero's own level; left, since hours to 10 are on target).
-- Elites (zone top + 1): 100% won in 45-69 s (Pyromancer 44.7 s in the Delvings), 0-1.8 food or potions a fight (Lanternbearer and Vowblade heal
-  themselves and need none; Hexbinder none past 50).
-- Classes, kills an hour by band: 14.6% apart at 1-10, 7.7% at 10-20, 3.0-5.9% after.
-- Peoples: 3.2% apart (vs Human on the same classes: Dragonborn +2.5%, Tiefling +2.1%, the rest within 0.7%;
-  Dragon Breath was x1.2 and gave +12%).
-- Hours online to level (target): 10 1.6 (1.5), 20 9.7 (12), 35 40.9 (40), 50 100 (90), 60 158 (150), 100 576 (600).
-- Trade hours (best node, best tools): gathering 10 1.8, 20 7.4, 35 23, 50 46, 60 64, 100 152; crafting (smelting,
-  materials on hand) 10 0.9, 20 4.1, 35 15, 50 34, 60 51, 100 158.
+Since v3 the simulated hero uses all the systems (`--bare`: none; `--sys talents,temper,house,quests`: some): the
+level's talent points plus one per delve questline passed, spent in the class's suggested order (`talentAuto`);
+every slot tempered to `clamp(floor((L - 24) / 4), 0, 20)`; every room at as many levels as `D.ROOM_REQ` allows;
+floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counted at its level.
+
+- Even foes: 100% won at every level, 0-10% HP lost; 12-15 s at 10-35, falling to 7-9 s at 90+ as the systems add
+  up (bare: 12-15 s from level 10 up).
+- Elites (zone top + 1): 100% won in 25-64 s (bare: 45-69 s), 0-1.7 food or potions a fight; Stalker slowest.
+- What each system adds to kills an hour at 90-100 (quick run): talents +19% (the brief's +15-25%), tempering
+  +19%, house +7%; together about +50% (bare 160-170 an hour, all 231-258).
+- Classes, kills an hour by band (all systems): 14.6% apart at 1-10 (no talents yet), 4-6% at 10-50, 9-12% after.
+  Talent values were evened for that: Pyromancer's Kindling node adds per stack (a higher cap did nothing in short
+  fights), Lanternbearer's Smite nodes x0.5, Shieldwarden's Slam Drill and Stalker's Pack Hunter lowered, damage
+  nodes 2.5% (Shieldwarden, Stalker), 3% (most), 3.5% (Pyromancer, Bloodreaver, Hexbinder); Kennel pet 6% -> 4%.
+- Peoples: 3.2% apart (vs Human on the same classes: Dragonborn +2.7%, Tiefling +2.0%, the rest within 0.8%).
+- Hours online to level with all systems (target): 10 1.6 (1.5), 20 9.5 (12), 35 39.1 (40), 50 97.2 (90), 60 153
+  (150), 100 609 (600). Bare (v2 play on the v3 curve): 10 1.8, 20 11.3, 35 48.9, 50 133, 60 229, 100 1135.
+- Trade hours (best node, best tools, no v3 speed-ups): gathering 10 2.1, 20 8.5, 35 27, 50 60, 60 90, 100 277;
+  crafting (smelting, materials on hand) 10 1.0, 20 4.8, 35 18, 50 45, 60 73, 100 304 (v2: 152 and 158 to 100;
+  slower because trades share the steeper hero curve; tool tempering, trade talents and house rooms give back up
+  to ~+30-60% speed in a trade).
+
+### Zone questlines (v3)
+
+- `D.QUESTS` (72): 4 per zone, in order, each with our title, 1-2 lines of story set in the zone, 1-3 objectives:
+  slay N of a zone foe (`slay:i:n`) or of any zone foe (`slay:*:n`, Barrow Downs 1), the zone elite (every 4th
+  quest), gather N of the zone tier (ore, herb, skin, log, fish), make N (bars, food, healing draughts), hand over N
+  (zone goods; consumed when the rest is done), reach a level (Ashdune 3: 45, Abyssal Gate 3: 97).
+- A zone's first quest opens at its first level (both zones of a band at once); the next opens when one is done.
+  Every open quest is tracked at once (`state.quests.active {id: [progress]}`); `focus` is only for the page.
+  Progress only counts while a quest is open.
+- Quest level Lq = zone min + (max - min) x 0/3, 1/3, 2/3, 3/3. Rewards: coins `30 (2 + 1.5 Lq)`, XP `0.15 x
+  xpToNext(Lq)` (4th quest x1.5), an item of ilvl Lq in the class's gear (Fine, Fine, Superior, Heroic; the slot
+  rotates by zone), a Mason's Mark from quests 2 and 4.
+- A finished line: 4 x the last quest's coins, `0.30 x xpToNext(zone max)` XP, 2 Mason's Marks, a title
+  (`state.titles`, one per zone: Bramble Warden, Delver, Fenwalker, Barrow-Breaker, Tidebreaker, Seam-Keeper,
+  Dunerunner, Crownbreaker, Rimewalker, Chapel-Cleanser, Thornwarden, Tombwalker, Ridgeclimber, Vault-Warden,
+  Reefrunner, Ashbane, Frostcrowned, Gatecloser; `setTitle` picks the shown one), and +1 talent point for the 9
+  delve lines.
+- Offline: gathering, crafting and short fight stretches count event by event; long fight stretches credit kills by
+  the sample's share of each foe (x the stretch), elites and all kills; quests hand in after each stretch.
+
+### Talents (v3)
+
+- Points: 1 at hero level 10 and every 5 levels after, 18 by level 95 (`levelTalentPoints`), plus 1 per delve
+  questline (27 at most). Each class has 3 branches of 5 nodes (ranks 3, 3, 2, 2, 1: 33 ranks, so a full hero
+  can't take everything); a node at depth d needs 2d points in its branch. A reset costs `20 (1 + L^1.5) x
+  (1 + resets so far, max 4)` coins.
+- Branches follow one pattern with each class's names and edges: offence (crit 1.5%/rank, damage 2.5-3.5%, a class
+  edge, haste 2%, a capstone), defence (health 3%, armour 4%, a class edge, food/potion healing 10%, 4% less damage
+  or a class capstone), crafts (the class's two trades 4% faster a rank, rests 10%, XP 2%, a capstone).
+  Shieldwarden: Iron Tempo / Living Wall / Garrison Crafts (mining, smithing; Shield Slam every 3rd swing, Opening
+  Bash). Cutpurse: Knife Work / Slippery / Street Trades (skinning, leatherworking; Twin Knives, Deep Cuts bleeds
+  +50%, Ambush). Pyromancer: Wildfire / Ash Shield / Hearth Arts (herbalism, alchemy; Kindling +2% a stack a rank,
+  Cinderfall every 4th cast, Thick Veil, Fire Economy -25% mana). Stalker: Deadeye / Wild Ways / Woodcraft
+  (woodcutting, woodworking; Pack Hunter, Aimed Shot every 3rd, Third Arrow). Lanternbearer: Radiance / Sanctuary /
+  Pilgrim's Ways (fishing, cooking; Smite +6%/+12%, Mending Grace, Deep Wick). Vowblade: Oathstrike / Mercy / Hall
+  Crafts (mining, jewelcrafting; Judgement every 4th, Greater Mercy, Bright Aegis +40% ward). Bloodreaver: Carnage /
+  Thick Skin / Wild Hunt (skinning, cooking; Deep Sunder, Red Mist rage +30%). Hexbinder: Malice / Pact / Occult
+  Crafts (tailoring, enchanting; Lingering Hex, Spirit Fury +30% spirit, Deep Siphon, Thrift).
+- `D.TALENT_FX` lists every effect key and its text; `talentFx(state)` sums them; heroStats, the fight, rests,
+  XP and `actionTime` read them. `D.TALENTS[cls].build` is the suggested order (offence, defence, crafts).
+
+### Tempering (v3, our slot upgrades)
+
+- From hero level 24 each of the 10 gear slots has a rank 0-20 that belongs to the slot (kept when the item
+  changes): +2% of the slot item's numbers (weapon damage, armour, mana, power, health) and +2 health a rank. Rank
+  r needs hero level `24 + 4 (r - 1)` and `D.temperCost(r)`: bars, planks, leather, cloth, essences (2 + r/2 each),
+  gems and healing draughts (half that) of the rank level's tier, `10 r (2 + 1.5 L)` coins, and from rank 11
+  Wyrdstone Shards (`ceil((r - 10) / 2)`, 30 for a slot from 11 to 20).
+- **Wyrdstone Shard** (`wyrd`): drops in zones from level 60 (normal foes 1%, elites 10%, rare beasts 60%; in
+  `foeDrops` goods, so the combat page lists it).
+- The 5 gathering tools have their own rank 0-10: +3% speed a rank; rank r needs hero level `24 + 8 (r - 1)`,
+  bars, planks and gems of that tier and coins (`D.temperToolCost`).
+
+### The house (v3)
+
+- From hero level 10; 13 rooms (`D.ROOMS`), 3-6 levels each. Room level k needs hero level 10, 25, 45, 65, 85, 95
+  (k = 1..6) and `D.roomCost(id, k)`: planks and bars (4 + 4k), the room's own goods (half that) of that tier,
+  `20 k^2 (2 + 1.5 req)` coins, and Mason's Marks from level 3 (k - 2; 53 to finish the house, 72 from quests).
+- Hearth (4: rests +10%, cooking +5% a level), Larder (4: food heals +8%), Armoury (5: armour +3%), Forge (4:
+  smithing and jewelcrafting +5%), Workshop (4: woodworking and leatherworking +5%), Loom Room (4: tailoring +5%),
+  Still Room (4: alchemy +5%), Herb Garden (4: +4% a second herb or fibre), Kennel (4: companion +4%; a hero who
+  fights alone +1.5% damage), Library (5: hero XP +2%), Vault (5: +8 bag slots), Trophy Hall (3: +0.1% damage
+  and health per collectible found, a level), Shrine (6: offline cap +2 h, up to 24 h).
+- The rules honour them: `bagSize(state)` (40 + Vault) for drops and unequip, `offlineCap(state)` (12 h + Shrine)
+  in `offline`.
+
+### Loadouts (v3)
+
+- Up to 5 named sets (`state.loadouts`): gear item ids per slot, the talent build and the companion. `applyLoadout`
+  wears what is in the bag (ring slots swap; missing or unusable items are skipped and reported), sets the build
+  (free; a build the hero can no longer afford is reported 'invalid' and left), sets the companion.
+- Auto-switch per task type (`setAutoLoadout(state, fight|gather|craft, i)`): when a task of that type starts
+  (live or offline) the set is put on. `state.curLoadout` is the worn set; a manual equip, unequip or talent change
+  clears it; an automatic upgrade (auto-wear of a drop or quest reward) updates the worn set's slot.
 
 ### Screen
 
@@ -246,7 +334,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   tinted tile with the item's initials.
 - `afk/src/`: the game. Keep rule/simulation files free of DOM and THREE, exporting to `window` in the browser and
   to `module.exports` under Node, so they can be tested headless.
-  - `data.js`, `rules.js`: the rules (see Rules API).
+  - `data.js`, `rules.js`: the rules (see Rules API), v3 systems included.
   - `scenery3d.js` (DCScenery3D) and `fx3d.js` (DCFx3D): copied from Depthcrawl Idle's `idle/` (same author), with
     AFK's additions marked "(Depthcrawl AFK)": a region may carry `tint` / `leaf` (multiplied into its materials,
     ground, bark, leaves and grass); the trades' places `afkSmithy`, `afkCamp`, `afkGrove`, `afkHerbs`, `afkHunt`,
@@ -314,7 +402,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 `afk/src/data.js` (window.AFK_DATA: CONST, GEAR, TIERS, ZONES, BANDS, CLASSES, PEOPLES, FACTIONS, PETS, SPIRIT,
 TRADES, TOOLS, BASES, FAMILIES, SLOTS, RECIPES, NODES, MATS, FOODS, POTIONS, ELIXIRS, ENCHANTS, COLLECTIBLES, GUIDE,
-V1, and helpers tierFor(ilvl), gearAt(key, ilvl), affixScale(id, ilvl), enchValue(slot, tier), bandGoods(t)) and
+V1, v3: QUESTS, QUESTLINES, TITLES, TALENTS, TALENT_NODES, TALENT_FX, ROOMS, ROOM_IDS, ROOM_REQ; and helpers tierFor(ilvl),
+gearAt(key, ilvl), affixScale(id, ilvl), enchValue(slot, tier), bandGoods(t), temperCost(r), temperToolCost(tool, r),
+temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
 `afk/src/rules.js` (window.AFK). State is plain JSON; time enters only as `dt`; RNG (mulberry32) is `state.rng`.
 
 - `newGame({name, people, cls, seed})` (an illegal pair falls back to the class's first people), `canPlay(cls,
@@ -345,6 +435,54 @@ V1, and helpers tierFor(ilvl), gearAt(key, ilvl), affixScale(id, ilvl), enchValu
   Blow|Withering Hex|Dragon Breath}; cast {hex}; dot {name, amount, heal}; heal {source: Mending Light|Vow of
   Mercy, amount}; buff {kind, key, v, until}; ward {amount}; hit {ward} (soaked); sunder; drink {pot, amount}; buffEnd {kind}; collect {key,
   first}; loot {rare, ess, goodsList, collect}; craft {kept, n}; gather {gem}. `state.log` keeps the last 100 lines.
+- **v3 API** (all return `{ok, why}` where they act):
+  - Quests: `questView(state) -> {zones [{zone, name, line, title, titleName, done, reward, quests [{id, n, title,
+    text, lvl, state: locked|active|done, focus, unlockAt, objectives [{kind, text, have, need, done, foe, key}],
+    reward {coins, xp, item {slot, rar, ilvl, tier}, mark}}]}], active [quest], available [first quests of zones not
+    reached], done [id], titles [id], title, focus}`, `questReward(id)`, `lineReward(zone)`, `setQuestFocus(state,
+    id|null)`, `setTitle(state, id|null)` (why: not open | not earned), `questTick(state, events)`.
+  - Talents: `talentView(state) -> {points, spent, free, fromLevels, fromQuests, nextAt, resetCost, resets, effects,
+    branches [{id, name, spent, nodes [{id, name, text, key, v, depth, rank, ranks, need, can, why}]}]}`,
+    `learnTalent(state, id)` (why: unknown|class|max|points|locked), `resetTalents(state)` (why: nothing|coins),
+    `talentAuto(state)`, `respecCost`, `talentPoints`, `levelTalentPoints(L)`, `talentFx`, `validBuild(state, ranks)`.
+  - Tempering: `temperView(state) -> {unlocked, lvl, slots [{slot, rank, max, pct, hp, item, next {rank, lvl, tier,
+    coins, ins}, can, why, wyrd}], tools [{tool, name, rank, max, speed, next, can, why}]}`, `temper(state,
+    slot|tool)` (why: unknown|max|level|coins|materials); aliases `honeView`, `hone`.
+  - House: `houseView(state) -> {unlocked, lvl, effects, bagSize, offlineCap, rooms [{id, name, text, level, max, fx,
+    perLevel, next {level, req, tier, coins, ins}, can, why}]}`, `buildRoom(state, id)` (why: unknown|max|level|
+    coins|materials), `houseFx`, `bagSize`, `offlineCap`, `heroXpMul`.
+  - Loadouts: `saveLoadout(state, name, i?)` (why: full), `applyLoadout(state, i) -> {ok, i, name, equipped
+    [slot], missing [{slot, id, why}], talents true|'invalid'|null, pet}`, `deleteLoadout(state, i)`,
+    `setAutoLoadout(state, kind, i|null)`, `loadoutView(state) -> {max, current, auto, list [{i, name, slots,
+    missing, talents, pet, worn}]}`.
+  - heroStats adds `foodMul`, `tal` (talent effects), `house` (house effects). New bag keys: `wyrd` (Wyrdstone
+    Shard), `mark` (Mason's Mark), both kind 'goods'.
+  - Events add: questOpen {id, zone, title}, questProgress {id, zone, progress}, questDone {id, zone, title, coins,
+    xp, item, mark}, questlineDone {zone, name, title, titleName, coins, xp, marks, talent}, loadout {i, name, auto,
+    kind, equipped, missing}. The offline summary adds `quests [{id, title, zone, coins, xp}]`, `questlines [{zone,
+    name, titleName}]`.
+  - State v3 adds `quests {active, done, lines, focus}`, `titles`, `title`, `talents {ranks, resets, bonus}`,
+    `temper {slot: rank}`, `temperTools {tool: rank}`, `house {room: level}`, `loadouts`, `autoLoadout {fight,
+    gather, craft}`, `curLoadout`, `stats.quests/questlines`. Migration v2 -> v3 adds them empty (no points
+    spent; the level's points are free to spend), opens each reached zone's first quest, `migratedFrom: 2`.
+- **UI follow-up** (the page doesn't show v3 yet):
+  - A Quests page (nav, Adventure): per band/zone the line with its quests, objectives with have/need bars, rewards
+    (coins, XP, item rarity and slot, marks), locked quests with their level; a focus pin and a small tracker card
+    under the task card; "Fight" / "Gather" / "Make" buttons from an objective (foe index, node, recipe); the log
+    lines and toasts for questOpen / questProgress (throttled) / questDone / questlineDone; titles in the Hero page
+    (`setTitle`) and the top bar; "!" on the nav when a quest opens or finishes; the offline summary's quests.
+  - A Talents page (Hero): three branch columns, nodes with rank pips, text, lock reason; Learn, Reset (cost),
+    points and where the next comes from; maybe an "Auto" button (`talentAuto`).
+  - Tempering: in Equipment, each slot's rank and next cost (goods with have-counts, coins, shards), a Temper button;
+    tools likewise; the Wyrdstone Shard in the bag (special text) and on foe cards of zones 60+.
+  - A House page (Town): 13 room cards with level pips, effect now and next, cost with have-counts, Build; the
+    Mason's Mark in the bag; a 3D house is a later art job.
+  - Loadouts: a strip in Equipment (save, rename, apply, delete; missing-item report) and the three auto-switch
+    choices; a log line for 'loadout' events.
+  - Read the rules' caps: `A.bagSize(S)` instead of `C.bagSize` (Bag help, Records) and `A.offlineCap(S)` instead
+    of `C.offlineCap` (top bar badge).
+  - Optional: give trades their own XP curve (they share the hero's steeper v3 curve; the trade bars read
+    `A.xpToNext`, so the page and the rules would change together).
 - **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
 
 Code and patterns to borrow (read only): Depthcrawl Idle's `idle/` on `claude/jolly-euler-pyeobq` (deterministic
