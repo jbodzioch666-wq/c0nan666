@@ -60,12 +60,27 @@
     if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return { mode: 'work', trade: R.trade, tier: R.tier }; }
     return null;   // no task: the place stays as it was
   }
-  var ctxShown = null;
+  var ctxShown = null, viewNote = null;
+  function sameCtx(a, b) { return !!(a && b && a.mode === b.mode && (a.mode === 'fight' ? a.zone === b.zone : a.trade === b.trade)); }
+  // a place picked in the left menu (a trade page, the Combat page's zone) shown for a while when the hero is not there (ui.viewPlace)
+  function previewCtx() {
+    var pv = ui.viewPlace ? ui.viewPlace() : null;
+    if (!pv || sameCtx(pv, context())) return null;
+    pv.preview = true; return pv;
+  }
+  function noteView(pv) {
+    if (!viewNote) { var st = document.getElementById('stage'); if (!st) return; viewNote = document.createElement('div'); viewNote.className = 'viewnote'; st.appendChild(viewNote); }
+    var t = pv ? 'Viewing ' + (pv.mode === 'fight' ? (A.zoneById(pv.zone) || {}).name : D.TRADES[pv.trade].name) : '';
+    if (viewNote.textContent !== t) viewNote.textContent = t;
+    viewNote.style.display = pv ? '' : 'none';
+  }
   function syncScene(v) {
     if (!scene) return;
     scene.setHero(heroSpec());
     if (scene.setCompanion) scene.setCompanion(v.pet);
-    var c = context() || ctxShown || { mode: 'fight', zone: A.zoneForLevel(S.hero.lvl).id };
+    var pv = previewCtx();
+    noteView(pv);
+    var c = pv || context() || (ctxShown && !ctxShown.preview ? ctxShown : null) || { mode: 'fight', zone: A.zoneForLevel(S.hero.lvl).id };
     ctxShown = c;
     scene.setContext(c);
     scene.sync(v);
@@ -75,7 +90,8 @@
   function step(dt, toScene) {
     var E = A.step(S, dt);
     if (E.length) {
-      if (toScene && scene) { var c = context(); if (c) { ctxShown = c; scene.setContext(c); } scene.events(E); }
+      // (while the scene shows a previewed place, the hero's real work is not drawn there: scene.sync puts it right on the way back)
+      if (toScene && scene && !previewCtx()) { var c = context(); if (c) { ctxShown = c; scene.setContext(c); } scene.events(E); }
       ui.events(E);
     }
     return E;

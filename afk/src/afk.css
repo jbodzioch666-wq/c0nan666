@@ -907,3 +907,5 @@ small.rarec, .rarec { color: #cbb6ff; } small.elc { color: var(--gold); }
 .loggrip:hover::after { opacity: 1; background: var(--gold); }
 body.logdrag, body.logdrag * { cursor: ns-resize !important; user-select: none !important; }
 @media (max-width: 820px) { .loggrip { display: none; } }
+/* the scene shows a place picked in the left menu (main.js) */
+.viewnote { position: absolute; right: 12px; bottom: 10px; z-index: 4; pointer-events: none; background: rgba(12, 10, 8, .72); border: 1px solid var(--gold-line); color: var(--gold2); border-radius: 4px; padding: 3px 10px; font-family: var(--serif); font-variant: small-caps; letter-spacing: .06em; font-size: 13px; }

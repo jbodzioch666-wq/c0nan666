@@ -362,9 +362,19 @@
       var g = e.target.closest('[data-navg]'); if (g) { var k = g.getAttribute('data-navg'); st8.navShut[k] = !st8.navShut[k]; sig.nav = ''; return; }
       var b = e.target.closest('[data-page]'); if (b) ui.page(b.getAttribute('data-page'));
     });
+    // the place the open page shows in the scene (a trade's work place at the page's tier, the Combat page's zone) for VIEW_MS after
+    // the left-menu click (or a band / zone / tier pick); null otherwise. main.js shows it when it is not where the hero is working.
+    var VIEW_MS = 15000;
+    ui.viewPlace = function () {
+      if (!st8.viewAt || Date.now() - st8.viewAt > VIEW_MS) return null;
+      if (D.TRADES[st8.page]) return st8.viewTierOf === st8.page ? { mode: 'work', trade: st8.page, tier: st8.viewTier || 1 } : null;   // (once the page has drawn)
+      if (st8.page === 'combat' && st8.viewZone) return { mode: 'fight', zone: st8.viewZone };
+      return null;
+    };
     ui.page = function (name) {
       if (!PAGE_NAME[name]) return;
       st8.page = name; delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
+      st8.viewAt = Date.now();   // (the scene shows this page's place for a while: ui.viewPlace)
       if (st8.mobile !== 'tasks' && window.innerWidth <= 820) ui.mobile('tasks');
     };
 
@@ -576,6 +586,7 @@
     }
     function tradePage(S, tid) {
       var tier = st8.tier[tid] || maxTierFor(S, tid);
+      st8.viewTier = tier; st8.viewTierOf = tid;
       var h = tradeHead(S, tid) + nextUnlock(S, tid) + tierPills(S, tid, tier) + countRow();
       var rows = ROWS[tid][tier], grp = null;
       h += '<div class="list">';
@@ -644,6 +655,7 @@
         return '<button class="chip' + (i === band ? ' on' : '') + (L < B[0] - 1 ? ' dimmed' : '') + '" data-act="band" data-band="' + i + '" title="' + esc(zoneOfBand(i).map(function (z) { return z.name; }).join(' and ')) + '">Level ' + B[0] + '\u2013' + B[1] + '</button>';
       }).join('') + '</div>';
       var Zs = zoneOfBand(band), zid = st8.zone && Zs.some(function (z) { return z.id === st8.zone; }) ? st8.zone : curZ && curZ.band === band ? curZ.id : Zs[0].id;
+      st8.viewZone = zid;
       h += '<div class="ztabs">' + Zs.map(function (Z) {
         return '<button class="ztab' + (Z.id === zid ? ' on' : '') + '" data-act="zone" data-zone="' + Z.id + '"><span class="zn">' + esc(Z.name) + '</span> <span class="kind ' + Z.kind + ' k-' + Z.tag + '">' + esc(cap(Z.tag)) + '</span> <small>' + (Z.kind === 'delve' ? 'Delve' : 'Open land') + '</small></button>';
       }).join('') + '</div>';
@@ -1553,14 +1565,14 @@
         case 'hunt': case 'hunt-go': res = hunt(false); break;
         case 'hunt-q': res = hunt(true); break;
         case 'roam-go': res = game.act(function (S) { return A.setTask(S, { type: 'fight', zone: b.getAttribute('data-zone'), elite: st8.roam }); }); break;
-        case 'band': st8.band = +b.getAttribute('data-band'); st8.zone = null; break;
-        case 'zone': st8.zone = b.getAttribute('data-zone'); break;
+        case 'band': st8.band = +b.getAttribute('data-band'); st8.zone = null; st8.viewAt = Date.now(); break;
+        case 'zone': st8.zone = b.getAttribute('data-zone'); st8.viewAt = Date.now(); break;
         case 'gather': res = game.act(function (S) { return A.setTask(S, { type: 'gather', node: id, count: count() }); }); break;
         case 'qgather': res = game.act(function (S) { return A.queueTask(S, { type: 'gather', node: id, count: count() }); }); break;
         case 'craft': res = game.act(function (S) { return A.setTask(S, { type: 'craft', recipe: id, count: count() }); }); break;
         case 'qcraft': res = game.act(function (S) { return A.queueTask(S, { type: 'craft', recipe: id, count: count() }); }); break;
         case 'cancel': res = game.act(function (S) { return A.cancelTask(S, +b.getAttribute('data-i')); }); break;
-        case 'tier': st8.tier[b.getAttribute('data-trade')] = +b.getAttribute('data-t'); break;
+        case 'tier': st8.tier[b.getAttribute('data-trade')] = +b.getAttribute('data-t'); st8.viewAt = Date.now(); break;
         case 'eslot': st8.enchSlot = b.getAttribute('data-slot'); break;
         case 'count': st8.count = +b.getAttribute('data-n'); break;
         case 'btab': st8.bagTab = b.getAttribute('data-g'); break;
