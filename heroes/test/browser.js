@@ -112,6 +112,15 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     await sels[0].selectOption('sands'); await sels[1].selectOption('deep');   // the patient builders: the test's hero has time to wander
     await page.fill('#ng-seed', '4242');
     await page.evaluate(() => { const s = document.getElementById('ng-seed'); s.dispatchEvent(new Event('input')); });
+    // difficulty: Normal by default; each choice shows its line; the test plays on Normal
+    const dflt = await page.evaluate(() => Array.from(document.querySelectorAll('button[data-difficulty]')).map(b => b.dataset.difficulty + (b.classList.contains('on') ? '*' : '')).join(' '));
+    ok(dflt === 'easy normal* hard', 'difficulty choices, Normal by default: ' + dflt);
+    await page.click('button[data-difficulty="easy"]');
+    const easyText = await page.evaluate(() => document.querySelector('button[data-difficulty="easy"]').classList.contains('on') && document.getElementById('ng-difficulty-text').textContent);
+    ok(easyText && /clear edge/.test(easyText), 'Easy chosen, its line shown: ' + easyText);
+    const kept = await page.evaluate(() => document.getElementById('ng-seed').value + ' ' + document.querySelector('.fcard.on').dataset.faction + ' ' + Array.from(document.querySelectorAll('.rival select')).map(s => s.value).join(','));
+    ok(kept === '4242 kingdom sands,deep', 'the other choices are kept: ' + kept);
+    await page.click('button[data-difficulty="normal"]');
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.fcard img')).every(i => i.src), null, { timeout: 90000 });
     await shot(page, 'newgame');
 
@@ -122,6 +131,7 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     await page.waitForTimeout(6000);   // figures and portraits come in
     const st0 = await page.evaluate(() => ({ players: DHApp.st.players.length, heroes: DHApp.st.heroes.length, w: DHApp.st.map.w, me: DHApp.me, sel: DHApp.sel }));
     ok(st0.players === 3 && st0.w === 36 && st0.sel != null, 'game set up: ' + JSON.stringify(st0));
+    ok(await page.evaluate(() => DHApp.st.difficulty === 'normal'), 'the game runs on the chosen difficulty');
     // so the rivals' raids cannot end the test early: a strong garrison at home and a sturdier army on the hero
     await page.evaluate(() => {
       const st = DHApp.st, R = DH.rules, F = DH.data.FACTIONS[st.players[DHApp.me].faction], t = R.towns(st, DHApp.me)[0], h = R.heroesOf(st, DHApp.me)[0];
@@ -317,6 +327,9 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     step = 'save and load';
     await page.evaluate(() => { DHApp.settings.aiMoves = 'animate'; });
     await page.click('#btn-menu');
+    const menuDiff = await page.evaluate(() => (document.getElementById('menu-difficulty') || {}).textContent);
+    ok(/Difficulty: Normal/.test(menuDiff || ''), 'the game menu shows the difficulty: ' + menuDiff);
+    await shot(page, 'gamemenu');
     await page.click('#btn-save');
     await page.click('button[data-save="1"]');
     const saved = await page.evaluate(() => ({ day: DHApp.st.day, gold: DHApp.st.players[DHApp.me].res.gold, heroes: DHApp.st.heroes.length }));
@@ -327,6 +340,7 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     await settle(page);
     const loaded = await page.evaluate(() => ({ day: DHApp.st.day, gold: DHApp.st.players[DHApp.me].res.gold, heroes: DHApp.st.heroes.length }));
     ok(JSON.stringify(saved) === JSON.stringify(loaded), 'the save came back: ' + JSON.stringify(saved) + ' vs ' + JSON.stringify(loaded));
+    ok(await page.evaluate(() => DHApp.st.difficulty === 'normal'), 'the difficulty came back with the save');
     await page.waitForTimeout(3000);
     await shot(page, 'continued');
     const storage = await ctx.storageState();

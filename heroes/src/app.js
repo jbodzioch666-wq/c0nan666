@@ -25,7 +25,7 @@
     var me = st.players[S.me], idx = slots();
     try {
       localStorage.setItem('dh_slot_' + id, R.serialize(st));
-      idx[id] = { label: id === 'auto' ? 'Autosave' : 'Slot ' + id, day: st.day, faction: me.faction, size: st.size, rivals: st.players.length - 1, time: Date.now(), seed: st.seed };
+      idx[id] = { label: id === 'auto' ? 'Autosave' : 'Slot ' + id, day: st.day, faction: me.faction, size: st.size, rivals: st.players.length - 1, time: Date.now(), seed: st.seed, difficulty: st.difficulty };
       localStorage.setItem(SLOT_KEY, JSON.stringify(idx));
       return true;
     } catch (e) { UI.toast('<span class="bad">Could not save: ' + UI.esc(e.message) + '</span>'); return false; }
@@ -77,7 +77,7 @@
   }
 
   // ---------------------------------------------------------------- main menu
-  var menuEl = null, NG = { size: 'M', seed: '', faction: 'kingdom', rivals: 2, rivalF: ['random', 'random', 'random'] };
+  var menuEl = null, NG = { size: 'M', seed: '', faction: 'kingdom', rivals: 2, rivalF: ['random', 'random', 'random'], difficulty: 'normal' };
   function showMenu(page) {
     if (!menuEl) { menuEl = el('div#menu'); document.getElementById('app').appendChild(menuEl); }
     menuEl.classList.remove('hidden'); UI.clear(menuEl);
@@ -146,6 +146,13 @@
       rv.appendChild(el('div.rival', [el('span.dim', { style: { width: '70px' } }, 'Rival ' + (i + 1)), sel]));
     })(i);
     card.appendChild(rv);
+    // difficulty
+    card.appendChild(el('h3', 'Difficulty'));
+    var ds = el('div.seg');
+    D.DIFFICULTY_KEYS.forEach(function (k) {
+      ds.appendChild(el('button' + (NG.difficulty === k ? '.on' : ''), { 'data-difficulty': k, onclick: function () { NG.difficulty = k; showMenu('new'); } }, D.DIFFICULTY[k].name));
+    });
+    card.appendChild(el('div.row', [ds, el('span.dim#ng-difficulty-text', { style: { 'font-size': '13px', flex: '1 1 200px' } }, D.DIFFICULTY[NG.difficulty].text)]));
     card.appendChild(el('div.row', { style: { 'margin-top': '14px', 'justify-content': 'flex-end' } }, [
       el('button.btn', { onclick: function () { showMenu('main'); } }, 'Back'),
       el('button.btn.gold#btn-start', { onclick: startNew }, 'Begin')
@@ -160,7 +167,7 @@
       used.push(f); players.push({ faction: f });
     }
     var seed = NG.seed ? parseInt(NG.seed, 10) : Math.floor(Math.random() * 1e9);
-    var st = R.newGame({ seed: seed, size: NG.size, players: players });
+    var st = R.newGame({ seed: seed, size: NG.size, difficulty: NG.difficulty, players: players });
     startGame(st, true);
   }
   function menuLoad(inner) {
@@ -170,7 +177,7 @@
     keys.forEach(function (k) {
       var s = idx[k], F = D.FACTIONS[s.faction] || { name: '?' };
       list.appendChild(el('div.slot-row', [
-        el('div.info', [el('div.serif.goldt', s.label + ' \u2014 ' + F.name), el('div.dim', 'Day ' + s.day + ' (week ' + weekDay(s.day).week + ') \u00b7 map ' + s.size + ' \u00b7 ' + s.rivals + ' rival' + (s.rivals > 1 ? 's' : '') + ' \u00b7 ' + dateStr(s.time))]),
+        el('div.info', [el('div.serif.goldt', s.label + ' \u2014 ' + F.name), el('div.dim', 'Day ' + s.day + ' (week ' + weekDay(s.day).week + ') \u00b7 map ' + s.size + ' \u00b7 ' + s.rivals + ' rival' + (s.rivals > 1 ? 's' : '') + ' \u00b7 ' + R.diff(s).name + ' \u00b7 ' + dateStr(s.time))]),
         el('button.btn.gold.small', { 'data-load': k, onclick: function () { loadSlot(k); } }, 'Load'),
         el('button.btn.small', { onclick: function () { UI.dialog({ title: 'Delete save?', body: s.label + ', day ' + s.day, buttons: [{ label: 'Delete', value: true }, { label: 'Keep', cls: 'gold', value: false }] }).then(function (v) { if (v) { deleteSlot(k); showMenu('load'); } }); } }, 'Delete')
       ]));
@@ -306,7 +313,7 @@
     if (hh) return '<b>' + UI.esc(hh.name) + '</b><br>' + colorDot(hh.owner) + (hh.owner === S.me ? 'Your hero' : D.FACTIONS[hh.faction].name + ' hero') + ', level ' + hh.level + '<br>' + armyWord(hh.army) + (hh.owner !== S.me ? threatWord(hh.army) : '');
     if (o) {
       if (o.type === 'town') return '<b>' + UI.esc(o.name) + '</b><br>' + colorDot(o.owner) + D.FACTIONS[o.faction].name + ' town, held by ' + playerName(o.owner) +
-        (o.owner !== S.me ? '<br>Defended by ' + armyWord(R.armyStacks(o.garrison).length ? o.garrison : R.townGuard(o)) + threatWord(R.armyStacks(o.garrison).length ? o.garrison : R.townGuard(o)) : '');
+        (o.owner !== S.me ? '<br>Defended by ' + armyWord(R.townDefenders(st, o).army) + threatWord(R.townDefenders(st, o).army) : '');
       var guard = o.guard && R.armyStacks(o.guard).length ? '<br>Guarded by ' + armyWord(o.guard) + threatWord(o.guard) : '';
       if (o.type === 'mine') return '<b>' + D.MINES[o.res].name + '</b><br>' + colorDot(o.owner) + (o.owner == null ? 'Unclaimed' : 'Held by ' + playerName(o.owner)) + '<br>+' + D.MINES[o.res].daily + ' ' + resName(o.res) + ' a day' + guard;
       if (o.type === 'pile') return '<b>' + (o.res === 'gold' ? 'Gold' : o.res === 'wood' ? 'Timber' : o.res === 'ore' ? 'Ore' : 'Crystals') + '</b><br>' + o.amount + ' ' + resName(o.res) + guard;
@@ -420,6 +427,10 @@
             S.view.sync(st);
             if (e.owner === S.me) return UI.dialog({ title: 'A hero has fallen', body: '<b>' + UI.esc(e.name) + '</b> was defeated and is lost.', buttons: [{ label: 'Alas', cls: 'gold', value: 1 }] });
             return;
+          case 'hire':
+            S.view.sync(st);
+            if (e.free && R.hero(st, e.hero) && R.hero(st, e.hero).owner === S.me) UI.toast('<b>' + UI.esc(R.hero(st, e.hero).name) + '</b> answers the call: a new captain waits in ' + UI.esc(R.obj(st, e.town).name) + '.');
+            return;
           case 'eliminated': if (e.player !== S.me) UI.toast(D.FACTIONS[st.players[e.player].faction].name + ' has been wiped out!'); return;
           case 'battleResult': if (o.ai && !e.result) return; return;
           default: return;
@@ -469,10 +480,8 @@
     else if (pd.kind === 'guard') def = { army: o.guard, owner: null, name: 'Guards' };
     else if (pd.kind === 'hero') def = { hero: t, army: t.army, owner: t.owner, name: t.name };
     else {
-      var army = []; if (t) t.army.forEach(function (s) { if (s) army.push(s); });
-      o.garrison.forEach(function (s) { if (s && army.length < 7) army.push(s); });
-      if (!army.length) army = R.armyStacks(R.townGuard(o));
-      def = { hero: t, army: army, owner: o.owner, name: t ? t.name + ' in ' + o.name : o.name + ' (townsfolk)' };
+      var army = R.townDefenders(st, o).army;
+      def = { hero: t, army: army, owner: o.owner, name: t ? t.name + ' in ' + o.name : o.name + (R.armyStacks(o.garrison).length ? '' : ' (townsfolk)') };
     }
     return { att: att, def: def };
   }
@@ -843,7 +852,9 @@
     box.appendChild(el('button.btn', { onclick: openSettingsScreen }, 'Settings'));
     box.appendChild(el('button.btn#btn-mainmenu', { onclick: function () { closeScreen(); S.view.setPaused(true); showMenu('main'); } }, 'Main menu'));
     b.appendChild(box);
-    b.appendChild(el('p.dim', { style: { 'text-align': 'center', 'margin-top': '18px', 'font-size': '12px' } }, 'Map: tap a tile to see the path, tap again to go. Drag to pan, wheel or pinch to zoom, Q/E or the arrows to turn. Seed ' + S.st.seed + '.'));
+    b.appendChild(el('p#menu-difficulty', { style: { 'text-align': 'center', 'margin-top': '16px' } }, [el('span.dim', 'Difficulty: '), el('span.goldt', R.diff(S.st).name),
+      el('span.dim', ' \u00b7 map ' + S.st.size + ' \u00b7 ' + (S.st.players.length - 1) + ' rival' + (S.st.players.length > 2 ? 's' : ''))]));
+    b.appendChild(el('p.dim', { style: { 'text-align': 'center', 'margin-top': '8px', 'font-size': '12px' } }, 'Map: tap a tile to see the path, tap again to go. Drag to pan, wheel or pinch to zoom, Q/E or the arrows to turn. Seed ' + S.st.seed + '.'));
   }
   function openSaveScreen() {
     var sc = openScreen('save', 'Save game'), idx = slots();
