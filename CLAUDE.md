@@ -14,118 +14,139 @@ models; panels around it show the hero, gear, trades, zones and a log. World of 
 modifiers), so every formula here is our own. Keep the rules deterministic (seeded RNG), so a fight, an hour online
 and an offline catch-up are the same maths and can be tested headless.
 
-### Core slice (first playable)
+### Scope
 
-4 classes, 3 peoples, combat, 2 gathering and 2 crafting trades, 4 zones (levels 1-20), gear, offline progress,
-a save in localStorage. Later: more classes, peoples and trades, zones to level 100, slot honing, a house,
-NPC market, pets, achievements.
+The full game (rules and data, v2, 2026-12-20): 8 classes, 8 peoples in 2 factions, 13 trades, 18 zones to level
+100, 12 material tiers, 10 gear slots, drop tables, rare beasts, collectibles, potions and elixirs, enchants, offline
+for all of it, save v2 with a v1 migration. The page (ui.js, scene3d.js) still shows only the core slice (see
+"UI follow-up" under Rules API). Stubs, not built yet: quests (zone `quests` ids only), talents, masterwork, house,
+loadouts, a simulated realm, achievements.
 
 ### Stats and formulas
 
 Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` in `afk/src/data.js`.
 
-- Level L 1..20 (cap 100 later). XP to the next level: `round(31 * L^2.33) + 185` (first tuning `80 * L^1.9`
-  gave 2 min at lv 1 and 1.5 h at 19). XP from a foe of level F: `8 + 5F`, x3 elite; scaled by level gap
-  `clamp(1 - 0.1*(L - F - 2), 0.2, 1.2)` when L > F + 2.
-- Hero base: HP `50 + 14L`, power `3.4 + 1.6L` (was 3 + 1.4L), both scaled by the class and people perks below;
-  armour, crit, haste, accuracy and evasion from gear. Mana for casters `40 + 6L`, +4% of max a second in a
-  fight, full after each rest. Out of a fight (idle, gathering, crafting) HP and mana come back 2% a second.
-- Class damage multiplier (a hidden tuning knob, on all the hero's damage): Shieldwarden x1.37, Stalker x0.81,
-  Cutpurse and Pyromancer x1. The kits' perks are worth very different amounts (twin knives + bleed + crit vs
-  one slam in four), so without it the Shieldwarden killed 50% slower than the Stalker.
-- Swing: weapon damage roll `[min, max]` + power x weapon interval / 2.5. Interval = weapon interval / (1 + haste).
-  Daggers 1.7 s, swords and maces 2.4 s, two-handers 3.2 s, bows 2.6 s, staves (casts) 2.8 s.
-- Hit chance `clamp(0.90 + 0.02*(attacker level - defender level) + accuracy - evasion, 0.50, 0.98)`.
-- Crit chance 5% + gear + perks, crit does x1.6. Block (shields) stops 30% of a hit.
-- Armour reduction `A / (A + 40 + 12 * attacker level)`, at most 75%.
-- Foe of level F (from its roster entry): HP `60 + 12F + 1.2F^2` (was 35 + 16F: the zone's last foe took twice
-  as long as its first), damage `[2 + 1.5F, 4 + 2.2F] x 0.65 x interval / 2.5` (same damage a second for fast
-  and slow kinds), armour `5F`, interval by size: sizeK <= 0.95 2.0 s, 1 2.4 s, 1.3 2.6 s, 1.75 2.8 s, larger
-  3.0 s. Elites x2.8 HP, x1.3 damage, x3 XP, x3 coins, gear 75% of the time at Fine or better.
-- A zone task picks a foe at the hero's level clamped to the zone (20% one below, 20% one above); the elite
-  comes out 5% of the time once the hero is at the zone's top level or one below (or always / never, by task).
-- Fight: the foe walks in for 2.5 s, hero swings 0.4 s after, the foe at 60% of its interval. In a fight the
-  hero eats the best food below 35% HP (5 s apart; it delays the next swing 1 s). After a kill: 0.8 s loot, then
-  a 3 s rest (back 25% of HP), then food while below 60%. Defeat: 15 s recovery to full, no loss, streak resets.
-- Offline: up to 12 h, in 20 min chunks: simulate 10 min of the fight task on a copy of the save (its seed),
-  grant `rate x 20 min` (kills, XP, coins, goods, food; level-ups at the chunk end), roll the gear drops with
-  the save's RNG. If the food would run out, the fight task stops there (reason `food`) and the queue goes on.
-  A fight stretch shorter than the 10 min sample (a short absence, the tail of a long one) is played out exactly
-  (a few seconds' sample held no kill and ended the task as too strong). Gathering and crafting are simulated
-  exactly (cheap); crafting stops when materials run out. A foe that was
-  mid-fight when the tab closed is dropped. Live and offline agree within 10% over 2 h (tested).
-- Balance targets: a hero in gear of the zone's tier beats an even-level foe 90%+ of the time in 12-25 s; an
-  elite takes 45-90 s and needs food; a level takes about 5 min at 1, 45 min at 10, 2 h at 19 (about 20 h online
-  to 20); all four classes within 15% of each other in kills per hour.
-  Result (Fine zone-tier gear): even foes 100% won in 12-23 s (zone start ~13 s, zone end ~21 s), 9-35% HP lost;
-  elites 63-85 s, 1-6 food each; a level takes 5 min at 1, 49 at 10, 128 at 19, **16.6 h** to 20 (a smooth curve
-  through 5/45/120 min cannot sum to 20 h, since XP an hour only steps up at zone changes; the anchors won);
-  classes 2.3% apart in kills per hour (~150), peoples within 3%.
+- Level 1..100. XP to the next level `round(24 L^2.33 + 100 + 0.5 max(0, L-20)^3)` (fitted with `balance.js
+  --xpfit` to the hour targets). XP from a foe of level F `8 + 5F`, x3 elite, x6 rare; scaled down by the level gap
+  `clamp(1 - 0.1(L - F - 2), 0.2, 1.2)` when L > F + 2; x `xpBonus` (+0.05% per trade level above 1, summed over
+  all 13 trades: the brief's 0.2% gave +30% at 100 and broke the curve).
+- Hero base: HP `50 + 14L`, power `3.4 + 1.6L`, scaled by class and people; mana for casters `40 + 6L`, +4% of max a
+  second in a fight, full after each rest. Out of a fight HP and mana come back 2% a second.
+- Class damage multiplier (hidden knob on all the hero's damage, set so kits are even): Shieldwarden 1.41,
+  Cutpurse 1.00, Pyromancer 1.045, Stalker 0.69 (its beast does the rest), Lanternbearer 1.29, Vowblade 1.36,
+  Bloodreaver 1.06, Hexbinder 0.955. Two-handers hit x1.30.
+- Swing: weapon roll + power x interval / 2.5; interval / (1 + haste). Daggers 1.7 s, wands 2.0, swords and maces
+  2.4, bows and warhammers 2.6, staves 2.8, greataxes 3.2.
+- Hit `clamp(0.90 + 0.02(level gap) + accuracy - evasion, 0.50, 0.98)`; crit 5% + gear + perks, x1.6; block 30%;
+  armour reduction `A / (A + 40 + 12 x attacker level)`, max 75%.
+- Foe of level F: HP `60 + 12F + 1.2F^2`, damage `[2 + 1.5F, 4 + 2.2F] x 0.65 x interval / 2.5`, armour `5F`,
+  interval by size (2.0 to 3.0 s). Elites (zone top + 1) x3.6 HP, x2 damage, x3 XP and coins. Rares x2.2 HP, x1.15
+  damage, x6 XP, x8 coins.
+- A zone task picks a foe at the hero's level clamped to the zone (20% one below, 20% one above), the elite 5% of
+  the time from the zone's top level, a rare beast 0.5% of the time once the hero is within 4 levels of it (not
+  when the task fixes a foe or a level). Task options: `foe` (index), `foeLvl`, `elite: auto|never|only`.
+- Fight: walk-in 2.5 s; food below 35% HP (5 s apart), potions below 45% (12 s apart, before food); loot 0.8 s,
+  rest 3 s (25% HP back), then food below 60%. Defeat: 15 s recovery, streak resets.
+- Offline: up to 12 h. Fight: 10-minute samples on a copy, extrapolated over up to 20-minute stretches; a stretch
+  also ends at a level-up (no XP granted at an old level's rate), at an elixir's end, and when food or potions
+  would run out. Rare beasts and collectibles are rolled kill by kill with the save's RNG; gear drops too. Short
+  stretches (< 10 min) are played out exactly; gathering and crafting always are. Live and offline agree within
+  10% over 2 h for every class (tested; tests switch auto-equip off, gear luck otherwise swamps the 10%).
 
-### Classes (hero look from DC3D.hero)
+### Classes (look from DC3D.hero; `canPlay(cls, people)`)
 
-- **Shieldwarden** (Fighter): HP x1.20, takes 12% less damage; every 4th swing is a Shield Slam for x1.8 that
-  delays the foe's next swing by 0.6 s; can use shields.
-- **Cutpurse** (Rogue): +12% crit; Twin Knives: the off-hand strikes on its own 1.7 s rhythm for 40%; the
-  first strike of each fight always crits; every 3rd hit bleeds for 30% of weapon damage over 4 s.
-- **Pyromancer** (Wizard): HP x0.90; casts cost 8 mana (with none, the staff hits for half); Kindling: each
-  cast adds +6% fire damage, up to 5 stacks, for the fight; every 5th cast is Cinderfall for x2.4; Mana Veil:
-  above half mana, 20% of each hit taken comes off mana.
-- **Stalker** (Ranger): +10% haste; gets 2 free shots while the foe closes in; every 4th shot is an Aimed Shot
-  for x2.0 that cannot miss; +6% evasion.
+- **Shieldwarden** (Fighter, sword + shield, plate): HP x1.20, takes 12% less; every 4th swing Shield Slam x1.8
+  that staggers; blocks. All peoples.
+- **Cutpurse** (Rogue, dagger + dirk, leather): +12% crit; Twin Knives (off-hand on its own 1.7 s rhythm, 40%);
+  first strike crits; every 3rd hit bleeds. Not Dragonborn.
+- **Pyromancer** (Wizard, staff + censer, cloth): HP x0.90; 8-mana casts; Kindling +6%/cast (5); every 5th cast
+  Cinderfall x2.4; Mana Veil. All peoples.
+- **Stalker** (Ranger, bow + quiver, leather): +10% haste, +6% evasion; 2 free shots; every 4th Aimed Shot x2,
+  never misses; a **companion beast** (30% of the hero's swing, own rhythm): wolf 2.0 s, hawk 1.5 s (+accuracy),
+  panther 1.8 s (+crit), bear 2.8 s (staggers). `setPet(state, fam)`. Not Gnome.
+- **Lanternbearer** (Cleric, mace + holy relic, plate, caster): HP x1.15, takes 8% less; every 3rd swing Smite x1.6,
+  never misses; Mending Light: below half health a quarter of the mana heals 20% of health (8 s apart). Not Tiefling.
+- **Vowblade** (Paladin, warhammer + shield, plate): Vow of Mercy heals 8% of damage dealt; Aegis: once a fight,
+  below 40% health, a ward soaks 25% of health; every 5th swing Judgement x2.2; blocks. Human, Dwarf, Halfling,
+  Half-Orc, Dragonborn.
+- **Bloodreaver** (Barbarian, greataxe two-handed, leather): HP x1.15; Blood Rage up to +50% damage as health
+  falls; every 3rd swing Sundering Blow x1.5 and -30% foe armour for the fight. Not Gnome or Halfling.
+- **Hexbinder** (Warlock, wand + grimoire, cloth, caster): HP x0.90; 6-mana casts lay a Withering Hex (25% more
+  over 5 s, ticks a second apart); Soul Siphon heals 30% of hex damage; a **Bound Spirit** strikes every 3 s for
+  35%, never misses. Not Dwarf or Halfling.
 
-### Peoples (look race from DC3D.hero)
+### Peoples and factions (look race from DC3D.hero)
 
-- **Human**: +4% HP and +4% power; merchants pay 10% more.
-- **Dwarf**: +5% block chance (even without a shield: 5% base); Ore Sense, 8% chance of a second ore.
-- **Half-Orc**: below 30% HP, +15% power; Hearty, rests back 40% of HP between fights instead of 25%.
+- **The Hearthward Compact**: **Human** (+4% HP and power; merchants pay 10% more), **Dwarf** (+5% block; 8% second
+  ore), **Gnome** (crits x1.8; crafting 8% faster), **Halfling** (+3% crit, food and potions heal 25% more; burns
+  food half as often).
+- **The Thornmarch Covenant**: **Half-Orc** (below 30% HP +15% power, rests back 40%; 8% second hide), **Wood Elf**
+  (+5% evasion; 8% second herb or fibre), **Tiefling** (+4% damage; 10% second potion or elixir), **Dragonborn**
+  (Dragon Breath after the first strike of a fight, 30% of a strike, never misses; 8% chance smithing and
+  jewelcrafting keep their materials).
 
 ### Trades
 
-- Gathering: **Mining**, **Fishing**. Crafting: **Smithing** (ore to bars to weapons, armour and pickaxes),
-  **Cooking** (fish to food, food heals in fights). Trade level curve as combat; an action takes 3 s (mining,
-  fishing) or 4 s (crafting), x0.9 per tool tier, +1% speed per trade level over the recipe's.
-- Tools: a pickaxe (mining) and a harpoon (fishing), both smithed, tier 1 to start; a smithed tool is put to use
-  at once (tool tier = best made). Crafting has no tools.
-- Trade XP: gathering `0.2 x (8 + 5 x node level)` an action; crafting `0.12 x (8 + 5 x recipe level) x
-  (1 + inputs)`. Recipe levels: bars and tools at the tier level, weapons and off-hands +1, armour +2 (cap 20).
-  Bars take 2 ore; sword/shield 3 bars, dagger/staff/bow/censer 2, dirk/quiver 1; helm 2, hauberk 4, greaves 3,
-  gauntlets and boots 1. Smithed gear is Common, Fine 25% (+3%/level over), Superior 4% (+1%/level).
-  Cooking burns 30% (-3%/level over) into Burnt Fish (half XP). Food heals 40/90/160/250/360 by tier.
-- Five material tiers, levels 1, 5, 10, 15, 20: ore Copper, Iron, Blacksteel, Moonsilver, Dragonglass;
-  fish Minnow, Trout, Pike, Eel, Deepfin.
+- Gathering (tool): **Mining** (pickaxe; 5% gem), **Woodcutting** (axe), **Herbalism** (sickle; herbs and fibre),
+  **Fishing** (harpoon, made by woodworking), **Skinning** (knife). Crafting: **Smithing** (bars, swords, daggers,
+  maces, warhammers, greataxes, dirks, censers, relics, plate, picks, axes, sickles, knives), **Woodworking**
+  (planks, bows, staves, wands, shields, harpoons), **Leatherworking** (leather, leather armour, quivers),
+  **Tailoring** (cloth, cloth armour, grimoires), **Alchemy** (healing draughts, elixirs: need a zone good),
+  **Cooking** (fish to food; herbed dishes heal x1.5), **Enchanting** (essences into a gear slot: `state.ench[slot]`,
+  half a Fine affix of the tier, kept through gear changes), **Jewelcrafting** (rings, amulets).
+- 12 tiers at levels 1, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90: ore Copper, Iron, Blacksteel, Moonsilver,
+  Dragonglass, Stormsilver, Duskgold, Sunsteel, Voidiron, Starmetal, Aetherite, Worldheart (fish Minnow ... Heartfin;
+  logs, herbs, fibre, hides, leathers, gems, essences each have their own names). 72 nodes, 672 recipes.
+- Action 3 s (gather) or 4 s (craft), x0.9 per tool tier, +1% per trade level over the recipe's, +0.5% per hero
+  level above 20. Trade XP: gather `0.2(8 + 5 x node lvl)`, craft `0.2(8 + 5 x recipe lvl)(1 + inputs)`.
+- **Trade cap**: hero level + 15 below hero level 10, then + 30 (max 100). At the cap XP stops with a full bar.
+- Food heals by tier (40 at 1 ... 360 at 20, rising after), potions 0.8x food; elixirs last 1 h (`hero.buffs`):
+  Might +8% damage, Guard +15% armour, Swift +6% haste, +4% each tier above 1.
 
 ### Gear and loot
 
-- 7 slots: weapon, off-hand, head, chest, legs, hands, feet. Item level = tier; rarity Common, Fine (+15%),
-  Superior (+35%, 1 affix), Heroic (+60%, 2 affixes), Mythic (+100%, 3 affixes). Affixes: power, HP, armour,
-  crit, haste, accuracy, evasion, block.
-- Foes drop coins (`1+F`..`3+2F`), their zone's goods (half the time; elites 2) and gear of their zone's tier
-  (6%; elites 75%, rarer). Gear drops are for the hero's class 75% of the time. Sell to the merchant or salvage
-  (bars of the item's tier: 1/1/2/3/4 by rarity). A full bag (40) sells the new item.
-- Per class: Shieldwarden sword (2.4 s) + shield (armour, 15% block); Cutpurse dagger (1.7 s) + off-hand dirk
-  (its roll drives Twin Knives); Pyromancer staff (2.8 s) + censer (mana, power); Stalker bow (2.6 s) + quiver
-  (power, 2% accuracy). Staves and bows are smithed with metal fittings like everything else. Two-handers and
-  maces are not in the core slice. Weapon damage a second by tier 1.84/5.06/9.66/15.5/23; armour of a full
-  set by tier 24/70/150/255/380 (the shield adds 30% on top). Item level needed = tier level.
-- Auto-equip (on by default) wears a drop that sells for more than the worn piece (tier and rarity).
-- New hero: Common copper weapon of the class, 10 Grilled Minnow, tier-1 pickaxe and harpoon.
-- Perk details the design left open: Twin Knives and bleed count main-hand hits; bleed is 30% of that hit's
-  dealt damage over 4 ticks a second apart (a new bleed adds what is left); Stalker free shots count toward
-  the Aimed Shot rhythm; the Shield Slam delay applies on a hit; spells use the same hit and armour rules.
+- 10 slots: weapon, offhand, head, chest, legs, hands, feet, ring1, ring2, neck. Three armour families: metal
+  (plate), hide (leather), cloth; a class wears all, but its own family gets +10% armour and auto-equip scores the
+  others x0.75. Rings fill ring1, then ring2, then replace the weaker.
+- **Item level** 1..100 sets the numbers; the tier (the highest at or below the ilvl) sets the name and the level to
+  wear. Up to ilvl 20 the core slice's values; after that weapon damage a second follows foe HP (23 at 20, 141 at
+  50, 567 at 100) and armour the armour formula (380 a set at 20, 869 at 50, 1683 at 100). Drops take the foe's
+  level; crafted gear takes the recipe's level. Rarities unchanged (Common to Mythic, +0/15/35/60/100%, 0-3 affixes).
+- `foeDrops(zone, foe)` is the exact table (coins, goods, gear chance, rarity weights, slot shares, ilvl, essence,
+  collectibles); `rollLoot` uses it. Normal foes 6% gear, elites 75% (Fine+), rares 100% (Superior+). Essences
+  4% (elites 50%); salvage gives the family's material and essences by rarity.
+- **Collectibles** (`state.collection {key: {n, first}}`): each zone's trophy (elite 0.5%) and mount (any foe
+  0.0002%, elite 0.002%, rare 2%), and each rare beast's trophy (25%).
 
-### Zones (one Depthcrawl roster each; foe level = roster lvl)
+### Zones (18, from DC3D rosters and extras; foe level = zone level)
 
-1. **Bramblewood** (lv 1-5, roster beast 1-5; elite owlbear)
-2. **The Old Delvings** (lv 6-10, dungeon 6-10; elite wight)
-3. **Sunken Fen** (lv 11-15, swamp 11-15; elite roster swamp 16)
-4. **Barrow Downs** (lv 16-20, undead 16-20; elite the **royal mummy** from DC3D.EXTRAS, level 21, mummy kit)
+| Levels | Open land | Delve |
+| --- | --- | --- |
+| 1-10 | Bramblewood (owlbear; Mother Ashpelt) | The Old Delvings (wight; The Grinning Coffer) |
+| 10-20 | Sunken Fen (hydra; Greatjaw, The Rot King) | Barrow Downs (royal mummy; The Weeping Lady) |
+| 20-35 | Saltmarrow Coast (pirate captain; Brinefang) | Rustgut Delve (duergar warlord; The Deepdigger) |
+| 35-50 | Ashdune Waste (sandworm; The Riddling Sphinx) | Hollowcrown Keep (warlord; The Laughing Fool) |
+| 50-60 | Rimefang Steppe (frost giant; The Burrowing Furnace) | The Drowned Chapel (cult high priest; The Thing Below) |
+| 60-70 | Thornwild Deeps (elder treant; Flickerclaw) | The Sun-Drowned Necropolis (anubis warden; The Sleeping Colossus, The Coiled Dark) |
+| 70-80 | Wyrmspine Heights (forest wyrm; The Black Sovereign) | The Undervault (stone giant; The Gullet) |
+| 80-90 | Brinewrack Reach (dragon turtle; The Kraken of the Reach) | The Cinder Throne (greater demon; The Ashbound Giant) |
+| 90-100 | The Frostcrown (the winter wraith; Whitemane) | The Abyssal Gate (the drowned god's herald; The Last Archlich) |
 
-Foes: Bramblewood wolf, giant spider, brown bear, dire wolf, giant boar; Old Delvings gnoll, hobgoblin, ghoul,
-bugbear, ogre; Sunken Fen bog hag, shambling mound, black dragon, giant crocodile, vine horror; Barrow Downs
-vampire spawn, dread wraith, lich acolyte, lich, archlich (the last four have no kit: model `figure`).
-Elites: owlbear (beast 6), wight (dungeon 11), hydra (swamp 16), royal mummy. Goods: hide/fang,
-trinket/tallow, resin/scale, grave silver/bone dust.
+(elite; rare beasts.) 5-6 foes each, 2-3 goods each; the v1 zone ids are kept. The creature data is copied into
+data.js (no m3d.js at runtime); a test checks every roster/extras name exists in DC3D.
+
+### Balance (full `node afk/test/balance.js`, Fine gear of the hero's level, rings and amulet)
+
+- Even foes: 100% won at every level, 1-11% HP lost; 12-15 s from level 10 up, 8.5-12 s at 2-10 (under the
+  12 s floor because the gear is at the hero's own level; left, since hours to 10 are on target).
+- Elites (zone top + 1): 100% won in 45-69 s (Pyromancer 44.7 s in the Delvings), 0-1.8 food or potions a fight (Lanternbearer and Vowblade heal
+  themselves and need none; Hexbinder none past 50).
+- Classes, kills an hour by band: 14.6% apart at 1-10, 7.7% at 10-20, 3.0-5.9% after.
+- Peoples: 3.2% apart (vs Human on the same classes: Dragonborn +2.5%, Tiefling +2.1%, the rest within 0.7%;
+  Dragon Breath was x1.2 and gave +12%).
+- Hours online to level (target): 10 1.6 (1.5), 20 9.7 (12), 35 40.9 (40), 50 100 (90), 60 158 (150), 100 576 (600).
+- Trade hours (best node, best tools): gathering 10 1.8, 20 7.4, 35 23, 50 46, 60 64, 100 152; crafting (smelting,
+  materials on hand) 10 0.9, 20 4.1, 35 15, 50 34, 60 51, 100 158.
 
 ### Screen
 
@@ -230,31 +251,44 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 ## Rules API
 
-`afk/src/data.js` (window.AFK_DATA: CONST, ZONES, CLASSES, PEOPLES, BASES, RECIPES, NODES, MATS, ...) and
+`afk/src/data.js` (window.AFK_DATA: CONST, GEAR, TIERS, ZONES, BANDS, CLASSES, PEOPLES, FACTIONS, PETS, SPIRIT,
+TRADES, TOOLS, BASES, FAMILIES, SLOTS, RECIPES, NODES, MATS, FOODS, POTIONS, ELIXIRS, ENCHANTS, COLLECTIBLES, GUIDE,
+V1, and helpers tierFor(ilvl), gearAt(key, ilvl), affixScale(id, ilvl), enchValue(slot, tier), bandGoods(t)) and
 `afk/src/rules.js` (window.AFK). State is plain JSON; time enters only as `dt`; RNG (mulberry32) is `state.rng`.
 
-- `newGame({name, people: human|dwarf|orc, cls: warden|purse|pyro|stalker, seed})`, `step(state, dt) -> events`,
-  `view(state)` (phase, phaseLeft, task, queue, foe {name, roster, extras, kit, sizeK, lvl, elite, hp, maxHp,
-  zone}, hero {lvl, xp, xpNext, hp, maxHp, mana, maxMana}, kindle, streak, action, coins, food),
-  `heroStats(state)`, `offline(state, seconds) -> summary` (xp, lvlFrom/To, kills, elites, defeats, coins,
-  goods, items, food, gathered, crafted, used, tradeXp, tradeLevels, ended, stoppedBy, idle, capped),
-  `serialize(state)` / `deserialize(str)` (throws on a bad save).
-- Tasks (current + 3 queued): `setTask`, `queueTask`, `cancelTask(i)`, `clearTasks`; task = `{type:'fight', zone,
-  foeLvl?, elite?: auto|never|only, count?}` | `{type:'gather', node:'ore1'..'fish5', count?}` |
-  `{type:'craft', recipe, count?}`; no count = until stopped. They return `{ok, why}`.
-- Guide: `guideView(state)` -> {step, total, done, hidden, goal (a D.GUIDE entry), have, need}, `guideHide(state, hide)`,
-  `guideCount(state, check)` -> [have, need]. Goals are checked at the end of `step()` and of `offline()` (summary
-  `guide: [{id, title, reward}]`, the coins counted in its `coins`); state `guide {step, hidden}`, counters
-  `stats.got {bagKey: n}` (gathered) and `stats.made {recipeId: n}` (crafted, not burnt). Old saves get step 0.
-- Gear: `equip(id)`, `unequip(slot)`, `equipBest`, `sellItem(id)`, `sellMat(key, n)`, `salvage(id)`, `usable`,
-  `itemStats`, `itemValue`. Phases: idle, approach, fight, loot, rest, recover, gather, craft.
-- Events `{t (game clock s), type, who: hero|foe, ...}`: taskStart/taskEnd {task, reason: done|materials|level|
-  food|defeats}; spawn {foe}; approach {dur}; engage; swing {hand: main|off|shot, special, free, weak}; cast
-  {special, kindle, mana}; special {name: Shield Slam|Opening Strike|Cinderfall|Aimed Shot|Bleed}; hit / crit /
-  miss / block {amount, target, hand, special, foeHp|heroHp, veil}; stagger {dur}; bleed {amount}; eat {food,
-  amount}; foeDeath {foe, fightTime}; xp; levelUp {level}; loot {coins, goods, item, elite}; rest {dur};
-  heroDefeat; recover {dur}; gatherStart/craftStart {dur}; gather {out, n, bonus}; craft {out, item, burnt};
-  tradeXp; tradeLevel; guide {id, title, reward, step}. `state.log` keeps the last 100 notable lines.
+- `newGame({name, people, cls, seed})` (an illegal pair falls back to the class's first people), `canPlay(cls,
+  people)`, `step(state, dt) -> events`, `view(state)` (phase, phaseLeft, task, queue, foe {name, roster, extras,
+  kit, sizeK, lvl, elite, rare, title, hp, maxHp, zone}, hero {lvl, xp, xpNext, hp, maxHp, mana, maxMana}, faction,
+  kindle, ward, curse, pet, buffs, potions, streak, action, coins, food), `heroStats(state)` (also critMult, healMul,
+  pet), `offline(state, seconds) -> summary` (as before plus rares, potions {key: n}, collected [key]),
+  `serialize` / `deserialize(str)` (v1 saves migrate; throws on a bad save or an unknown class/people).
+- Tasks (current + 3 queued): `setTask`, `queueTask`, `cancelTask(i)`, `clearTasks`; `{type:'fight', zone, foe?
+  (index), foeLvl?, elite?: auto|never|only, count?}` | `{type:'gather', node: ore|log|herb|fibre|fish|skin 1..12,
+  count?}` | `{type:'craft', recipe, count?}`. They return `{ok, why}`.
+- Formulas: `xpToNext(L)`, `foeXp(F, elite, rare)`, `foeStats(foe, elite, rare)`, `xpBonus(state)`,
+  `tradeCap(state)`, `actionTime(state, trade, lvl)`, `foeDrops(zone|id, foe) -> {kind, coins, goods [{key,
+  chance}], gear {chance, ilvl, rarity [5], slots {slot: share}}, ess {key, chance}, collectibles [{key, chance}]}`.
+- Gear: `equip(state, id, slot?)` (rings pick ring1/ring2), `unequip(state, slot | 'ring')`, `equipBest`,
+  `sellItem`, `sellMat`, `salvage(id) -> {bars, key, ess, essKey}`, `usable`, `itemStats(it, fam?)`,
+  `itemScore(it, state?)`, `itemValue`, `makeItem(state, base, tier, rar, ilvl?)`, `rollGear(state, zone, kind,
+  ilvl)`. Items: `{id, base, slot, tier, ilvl, fam, rar, name, aff}`.
+- Other: `useItem(state, key)` (food, potion or elixir; why: none|full health|level|stronger active|cannot use), `setPet(state, fam)`
+  (Stalker only), guide as before (`guideView`, `guideHide`, `guideCount`).
+- State v2 adds: `faction`, `pet {fam, tamed}` (Stalker) or null, `hero.buffs {might|guard|swift: {key, v,
+  until}}`, `gear.ring1/ring2/neck`, 13 `trades`, 5 `tools` (pick, axe, sickle, harpoon, knife), `ench {slot: {tier,
+  stat}}`, `collection {key: {n, first}}`, `stats.rares/rareKills/potions/collected`, `migratedFrom`.
+- Migration v1 -> v2 (`migrate`): items get ilvl (= tier level, same stats) and fam; the new slots, trades, tools,
+  buffs, ench, collection, stats are filled; hero XP is trimmed to below the new level's need; a Stalker gets the
+  wolf; v1 ids (zones, nodes ore1-5/fish1-5, recipes, bases, peoples, classes) all still exist.
+- Events add: swing {hand: main|off|shot|pet|spirit|breath}; special {name: ... |Smite|Judgement|Sundering
+  Blow|Withering Hex|Dragon Breath}; cast {hex}; dot {name, amount, heal}; heal {source: Mending Light|Vow of
+  Mercy, amount}; buff {kind, key, v, until}; ward {amount}; hit {ward} (soaked); sunder; drink {pot, amount}; buffEnd {kind}; collect {key,
+  first}; loot {rare, ess, goodsList, collect}; craft {kept, n}; gather {gem}. `state.log` keeps the last 100 lines.
+- **UI follow-up** (ui.js and scene3d.js were not changed with v2): ui.js's CLASS_TEXT / PEOPLE_TEXT / ZONE_TEXT /
+  ZONE_KIND and SLOT_NAME know only the v1 ids (the new-game screen breaks on the new classes, so every browser
+  test fails at start); the smithing page reads `D.RECIPES[K.offhand + tier]` (null for the Bloodreaver; the shield
+  and staff moved to woodworking); scene3d's ZONE_REGION, ORE[tier-1] (tiers past 5), CLASS_LOOK and RACE cover
+  only v1. The class/people/zone text now lives in data.js (`name`, `role`, `line`, `perks`) for the UI to read.
 
 Code and patterns to borrow (read only): Depthcrawl Idle's `idle/` on `claude/jolly-euler-pyeobq` (deterministic
 core.js with live and analytic forms, scene3d.js, fx3d.js, scenery3d.js, camp3d.js, ui.js, browser tests) and
