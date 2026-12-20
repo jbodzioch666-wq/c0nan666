@@ -1640,14 +1640,15 @@
     };
     el.mTabs.addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) ui.mobile(b.getAttribute('data-m')); });
 
-    // toasts stack at the bottom; a quest toast (html) stays a little longer
+    // toasts stack in the bottom-right corner (over the bag, clear of the page and the log), three at most;
+    // a quest toast (html) stays a little longer
     var toastBox = document.createElement('div'); toastBox.className = 'toasts'; document.body.appendChild(toastBox);
     function toast(msg, cls, html) {
       var t = document.createElement('div'); t.className = 'toast' + (cls ? ' ' + cls : '');
       if (html) t.innerHTML = msg; else t.textContent = msg;
       toastBox.appendChild(t);
-      while (toastBox.children.length > 4) toastBox.removeChild(toastBox.firstChild);
-      var life = cls ? 4200 : 1800;
+      while (toastBox.children.length > 3) toastBox.removeChild(toastBox.firstChild);
+      var life = cls ? 3400 : 1800;
       setTimeout(function () { t.classList.add('out'); }, life); setTimeout(function () { t.remove(); }, life + 600);
     }
     ui.toast = toast;
