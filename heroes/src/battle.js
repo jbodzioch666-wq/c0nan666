@@ -436,7 +436,7 @@
       }
       case 'wait':
         if (s.waited) throw new Error('already waited this round');
-        s.waited = true; b.waitQ.push(s.id);
+        s.waited = true; b.waitQ.unshift(s.id);   /* the last to wait acts first: the fastest stack has the last word */
         ev.push({ type: 'wait', unit: s.id });
         if (!checkEnd(b, ev)) nextTurn(b, ev);
         return ev;

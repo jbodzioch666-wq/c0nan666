@@ -70,7 +70,11 @@
   }
 
   // ------------------------------------------------------------------ new game
-  /* R.newGame({ seed, size:'S'|'M'|'L', players: [{ faction, human, name? }] }) -> state */
+  /* the game's difficulty row (D.DIFFICULTY): Normal for a save from before difficulty existed */
+  function diff(st) { return D.DIFFICULTY[st && st.difficulty] || D.DIFFICULTY.normal; }
+  function hasHuman(st) { return st.players.some(function (p) { return p.human; }); }
+
+  /* R.newGame({ seed, size:'S'|'M'|'L', difficulty:'easy'|'normal'|'hard', players: [{ faction, human, name? }] }) -> state */
   function newGame(opts) {
     if (!DH.mapgen && typeof module === 'object' && module.exports) require('./mapgen.js');
     var seed = (opts.seed == null ? Date.now() : opts.seed) >>> 0;
@@ -78,6 +82,7 @@
     var gen = DH.mapgen.generate({ seed: seed, size: opts.size || 'M', factions: plist.map(function (p) { return p.faction; }) });
     var st = {
       version: 1, seed: seed, rng: seed ^ 0x2545F491, size: opts.size || 'M', day: 1, current: 0, nextId: gen.nextId,
+      difficulty: D.DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal',
       map: gen.map, objects: gen.objects, heroes: [], players: [], over: false, winner: null, pending: null, log: []
     };
     plist.forEach(function (p, i) {
@@ -92,6 +97,20 @@
       D.START_BUILDINGS.forEach(function (k) { if (t.built.indexOf(k) < 0) t.built.push(k); });
       t.built.forEach(function (k) { if (D.BUILDINGS[k].dwelling) growDwelling(t, D.BUILDINGS[k].dwelling); });
       spawnHero(st, i, t.x, t.y, true);
+    });
+    // difficulty: the rivals' purse, and lighter guards around the human's start
+    var df = diff(st);
+    if (hasHuman(st)) st.players.forEach(function (p) {
+      if (p.human) return;
+      for (var r in p.res) p.res[r] = Math.round(p.res[r] * df.aiStart);
+    });
+    if (df.guardEase < 1) gen.starts.forEach(function (s, i) {
+      if (!st.players[i].human) return;
+      st.objects.forEach(function (o) {
+        var army = o.type === 'neutral' ? o.army : o.guard;
+        if (!army || Math.max(Math.abs(o.x - s.x), Math.abs(o.y - s.y)) > df.guardEaseRange) return;
+        army.forEach(function (g) { if (g) g.count = Math.max(1, Math.round(g.count * df.guardEase)); });
+      });
     });
     return st;
   }
@@ -275,7 +294,7 @@
         if (other && other !== h) { ev.push({ type: 'meet', hero: h.id, other: other.id }); return null; }
         enterTile(st, h, x, y, c, ev); visitTown(st, h, o, ev); return null;
       }
-      if (other || armyStacks(o.garrison).length || armyStacks(townGuard(o)).length) return pend('town');
+      if (other || townDefenders(st, o).army.length) return pend('town');
       enterTile(st, h, x, y, c, ev); captureTown(st, h, o, ev); return null;
     }
     if (other) {
@@ -315,13 +334,20 @@
     }
     ev.push({ type: 'visit', hero: h.id, town: t.id, learned: learned });
   }
-  /* the townsfolk: a town with no garrison and no hero inside is still defended by a guard of its tier 1 and 2
-     creatures (a week's growth of tier 1, half of tier 2's; twice that behind walls). It costs nothing, never
-     leaves the town and is whole again at every attack. */
+  /* the townsfolk: every town is also defended by a guard of its tier 1 and 2 creatures (two weeks' growth of
+     tier 1, one of tier 2; twice that behind walls). It costs nothing, never leaves the town, is whole again at
+     every attack, and fights beside the garrison and a visiting hero in the army places they leave free. */
   function townGuard(t) {
     var army = emptyArmy(), u = D.FACTIONS[t.faction].units, k = t.built.indexOf('walls') >= 0 ? 2 : 1;
     D.TOWN_GUARD.forEach(function (g, i) { var n = Math.round(D.UNITS[u[g.tier - 1]].growth * g.weeks * k); if (n > 0) army[i] = { unit: u[g.tier - 1], count: n }; });
     return army;
+  }
+  /* R.townDefenders(st, town) -> { army: [stacks, 7 at most], hero }: who fights when the town is attacked - the
+     visiting hero's stacks, then the garrison's, then the townsfolk guard in the places left */
+  function townDefenders(st, t) {
+    var h = heroAt(st, t.x, t.y), army = (h ? armyStacks(h.army) : []).concat(armyStacks(t.garrison));
+    army = army.concat(armyStacks(townGuard(t))).slice(0, 7);
+    return { army: army, hero: h };
   }
   function guildLevel(t) { var l = 0; t.built.forEach(function (k) { var g = D.BUILDINGS[k].guild; if (g > l) l = g; }); return l; }
 
@@ -350,7 +376,7 @@
       var army = [], origin = [];
       if (t) t.army.forEach(function (s, i) { if (s) { army.push(s); origin.push({ hero: t.id, slot: i }); } });
       o.garrison.forEach(function (s, i) { if (s && army.length < 7) { army.push(s); origin.push({ town: o.id, slot: i }); } });
-      if (!army.length) townGuard(o).forEach(function (s) { if (s) { army.push(s); origin.push({ guard: true }); } });
+      townGuard(o).forEach(function (s) { if (s && army.length < 7) { army.push(s); origin.push({ guard: true }); } });
       map = origin;
       def = { army: army, hero: t, owner: o.owner, ai: opts.ai || o.owner == null || !st.players[o.owner].human, name: t ? t.name : o.name };
     }
@@ -556,6 +582,9 @@
     var inc = { gold: 0, wood: 0, ore: 0, crystal: 0 };
     towns(st, pid).forEach(function (t) { inc.gold += townIncome(t); });
     st.objects.forEach(function (o) { if (o.type === 'mine' && o.owner === pid) inc[D.MINES[o.res].res] += D.MINES[o.res].daily; });
+    // difficulty: a rival's gold income is scaled when it plays against a human
+    var p = st.players[pid];
+    if (p && !p.human && hasHuman(st)) inc.gold = Math.round(inc.gold * diff(st).aiIncome);
     return inc;
   }
 
@@ -593,6 +622,15 @@
       o.builtToday = false;
       if (week) o.built.forEach(function (k) { if (D.BUILDINGS[k].dwelling) growDwelling(o, D.BUILDINGS[k].dwelling); });
     });
+    // a player who still holds a town but has lost every hero is not left helpless: a captain answers the call at
+    // dawn, free of charge, in the first town with an empty square
+    st.players.forEach(function (p) {
+      if (!p.alive || heroesOf(st, p.id).length) return;
+      var t = towns(st, p.id).filter(function (o) { return !heroAt(st, o.x, o.y); })[0];
+      if (!t) return;
+      var h = spawnHero(st, p.id, t.x, t.y, false);
+      ev.push({ type: 'hire', hero: h.id, town: t.id, free: true });
+    });
     checkPlayers(st, ev);
   }
 
@@ -623,6 +661,7 @@
   function deserialize(json) {
     var st = typeof json === 'string' ? JSON.parse(json) : clone(json);
     if (!st || st.version !== 1 || !st.map || !st.players) throw new Error('not a Depthcrawl Heroes save');
+    if (!D.DIFFICULTY[st.difficulty]) st.difficulty = 'normal';   // saves from before difficulty levels
     return st;
   }
 
@@ -636,7 +675,8 @@
     quickBattle: quickBattle, gainXp: gainXp, xpForLevel: xpForLevel, chooseLevel: chooseLevel, guildLevel: guildLevel,
     canAfford: canAfford, canBuild: canBuild, build: build, recruitable: recruitable, recruit: recruit,
     moveTroops: moveTroops, hireHero: hireHero, hasMarket: hasMarket, tradeQuote: tradeQuote, trade: trade,
-    townIncome: townIncome, income: income, townGuard: townGuard, endTurn: endTurn, checkPlayers: checkPlayers,
+    townIncome: townIncome, income: income, townGuard: townGuard, townDefenders: townDefenders, diff: diff,
+    hasHuman: hasHuman, endTurn: endTurn, checkPlayers: checkPlayers,
     serialize: serialize, deserialize: deserialize, spawnHero: spawnHero
   };
   if (typeof module === 'object' && module.exports) module.exports = DH;

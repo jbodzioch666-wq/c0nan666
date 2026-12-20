@@ -73,7 +73,7 @@
 
   // one row per unit: key, display name, faction, tier, model (a DC3D name that wears a kit), abilities (at most 2,
   // not counting the 'undead' trait), tweaks.
-  // tweaks: hp/dmg multipliers, atk/def/spd added. cost: a multiplier on the tier's gold (tuned by test/sim.js).
+  // tweaks: hp/dmg multipliers, atk/def/spd added. (Prices and the last word on hp come from the tuned tables below.)
   var UNIT_ROWS = [
     // Kingdom: steady, armoured, one good shooter
     ['militia',     'Militia',          'kingdom', 1, 'man-at-arms',    [],                         { def: 1 }],
@@ -85,12 +85,12 @@
     ['colossus',    'Stone Colossus',   'kingdom', 7, 'animated statue',['regen'],                  { def: 3, spd: -2 }],
     // Undead: slow, tough, draining
     ['skeleton',    'Skeleton',         'undead',  1, 'skeleton',       ['undead'],                 {}],
-    ['zombie',      'Zombie',           'undead',  2, 'zombie',         ['undead'],                 { hp: 1.3, spd: -1, atk: -1 }],
-    ['ghoul',       'Ghoul',            'undead',  3, 'ghoul',          ['undead', 'doubleStrike'], { dmg: 0.65 }],
+    ['zombie',      'Zombie',           'undead',  2, 'zombie',         ['undead'],                 { hp: 1.3, spd: -2, atk: -1 }],
+    ['ghoul',       'Ghoul',            'undead',  3, 'ghoul',          ['undead', 'flying', 'doubleStrike'], { dmg: 0.65, spd: 2 }],   // the pack's leapers: the low tiers' answer to shooters
     ['wight',       'Wight',            'undead',  4, 'wight',          ['undead', 'ranged'],       { hp: 0.85 }],
     ['mummy',       'Mummy',            'undead',  5, 'mummy',          ['undead', 'noRetaliation'],{ hp: 1.15 }],
     ['vampyre',     'Vampyre',          'undead',  6, 'vampyre',        ['undead', 'lifeDrain', 'flying'], { spd: 2 }],
-    ['deathknight', 'Death Knight',     'undead',  7, 'death knight',   ['undead', 'doubleStrike'], { dmg: 0.65 }],
+    ['deathknight', 'Death Knight',     'undead',  7, 'death knight',   ['undead', 'doubleStrike'], { dmg: 0.65, spd: 1 }],
     // Inferno: hits hard, breaks easily
     ['imp',         'Imp',              'inferno', 1, 'imp',            ['flying'],                 { spd: 2 }],
     ['mephit',      'Cinder Mephit',    'inferno', 2, 'dust mephit',    ['ranged'],                 {}],
@@ -104,7 +104,7 @@
     ['hobgoblin',   'Hobgoblin Archer', 'horde',   2, 'hobgoblin',      ['ranged'],                 {}],
     ['orc',         'Orc Raider',       'horde',   3, 'orc',            [],                         { atk: 2, hp: 1.1 }],
     ['gnoll',       'Gnoll Archer',     'horde',   4, 'gnoll',          ['ranged'],                 { spd: 1 }],
-    ['ogre',        'Ogre',             'horde',   5, 'ogre',           [],                         { hp: 1.2, dmg: 1.1 }],
+    ['ogre',        'Ogre',             'horde',   5, 'ogre',           [],                         { hp: 1.2, dmg: 1.1, spd: -1 }],
     ['troll',       'Troll',            'horde',   6, 'troll',          ['regen'],                  {}],
     ['hillgiant',   'Hill Giant',       'horde',   7, 'hill giant',     ['breath'],                 {}],
     // Wilds: fast hunters
@@ -112,7 +112,7 @@
     ['boar',        'Tusk Boar',        'wilds',   2, 'giant boar',     ['noRetaliation'],          { hp: 1.1 }],
     ['dryad',       'Dryad',            'wilds',   3, 'dryad',          ['ranged'],                 { hp: 0.9 }],
     ['panther',     'Panther',          'wilds',   4, 'panther',        ['flying', 'doubleStrike'], { dmg: 0.65 }],
-    ['owlbear',     'Owlbear',          'wilds',   5, 'owlbear',        [],                         { hp: 1.15, atk: 1 }],
+    ['owlbear',     'Owlbear',          'wilds',   5, 'owlbear',        [],                         { hp: 1.15, atk: 1, spd: -1 }],
     ['treant',      'Treant',           'wilds',   6, 'treant',         ['regen'],                  { spd: -3, hp: 1.15 }],
     ['manticore',   'Manticore',        'wilds',   7, 'manticore',      ['flying', 'ranged'],       { hp: 0.9 }],
     // Sands: patient and very hard to kill
@@ -135,8 +135,8 @@
     ['yeti',        'Yeti',             'peaks',   1, 'yeti',           [],                         { hp: 1.1 }],
     ['icegolem',    'Ice Golem',        'peaks',   2, 'ice golem',      [],                         { def: 2, hp: 1.1 }],
     ['frostgiant',  'Frost Giant',      'peaks',   3, 'frost giant',    ['ranged'],                 {}],
-    ['wyvern',      'Wyvern',           'peaks',   4, 'wyvern',         ['flying'],                 { spd: 2 }],
-    ['firegiant',   'Fire Giant',       'peaks',   5, 'fire giant',     ['breath'],                 {}],
+    ['wyvern',      'Wyvern',           'peaks',   4, 'wyvern',         ['flying', 'doubleStrike'], { spd: 2, dmg: 0.65 }],   // bite and sting
+    ['firegiant',   'Fire Giant',       'peaks',   5, 'fire giant',     ['breath'],                 { spd: 1 }],
     ['hydra',       'Hydra',            'peaks',   6, 'hydra',          ['regen', 'noRetaliation'], { spd: -1, dmg: 0.85 }],
     ['wyrm',        'Great Wyrm',       'peaks',   7, 'great wyrm',     ['flying', 'breath'],       {}]
   ];
@@ -144,13 +144,38 @@
   // Cost multipliers per faction and tier band [tiers 1-3, 4-5, 6-7], tuned with test/sim.js so that equal gold
   // buys equal strength. (Applied to gold; the extra resource count is fixed per tier.)
   var COST_TUNE = {
-    kingdom: [1.043, 0.913, 1.09], undead: [0.875, 1.02, 1.012], inferno: [0.974, 0.938, 0.858], horde: [1.015, 1.023, 0.946],
-    wilds: [1.054, 0.97, 1.011], sands: [0.968, 1.04, 1.099], deep: [1.041, 1.119, 0.96], peaks: [1.041, 0.977, 0.999]
+    kingdom: [1.067, 0.944, 1.054],
+    undead: [0.848, 1.034, 1.04],
+    inferno: [0.974, 0.933, 0.872],
+    horde: [1.01, 0.997, 0.954],
+    wilds: [1.031, 0.992, 1.007],
+    sands: [0.987, 1.034, 1.104],
+    deep: [1.046, 1.081, 0.976],
+    peaks: [1.052, 0.978, 0.972]
   };
   // HP multipliers per faction and tier band, tuned the same way (half of each correction goes to cost, half to hp)
   var HP_TUNE = {
-    kingdom: [0.96, 1.093, 0.917], undead: [1.143, 0.979, 0.987], inferno: [1.03, 1.066, 1.166], horde: [0.985, 0.978, 1.058],
-    wilds: [0.947, 1.033, 0.987], sands: [1.034, 0.961, 0.912], deep: [0.961, 0.891, 1.039], peaks: [0.954, 1.028, 0.999]
+    kingdom: [0.96, 1.06, 0.951],
+    undead: [1.143, 0.968, 0.963],
+    inferno: [1.03, 1.07, 1.154],
+    horde: [0.985, 1.003, 1.049],
+    wilds: [0.947, 1.011, 0.991],
+    sands: [1.034, 0.968, 0.905],
+    deep: [0.961, 0.919, 1.023],
+    peaks: [0.954, 1.026, 1.029]
+  };
+
+  // Per-unit multipliers [cost, hp], tuned by the same sim (see test/sim.js): inside a faction's band, a unit whose
+  // share of an army raises its win rate pays more, its band-mates less, so every unit is worth its price.
+  var UNIT_TUNE = {
+    militia: [1.027, 1], duelist: [1.005, 1], knight: [0.937, 1], warhawk: [1.045, 0.956], warlord: [0.956, 1.045], sovereign: [1.002, 0.994], colossus: [0.994, 1.002],
+    skeleton: [1.044, 1], zombie: [0.944, 1], ghoul: [1.045, 1], wight: [0.867, 1.156], mummy: [1.156, 0.867], vampyre: [1.031, 0.973], deathknight: [0.973, 1.031],
+    imp: [1.039, 1], mephit: [1.1, 1], zealot: [0.923, 1], succubus: [1.139, 0.879], vrock: [0.879, 1.139], pitdemon: [0.977, 1.022], balor: [1.022, 0.977],
+    goblin: [0.995, 1], hobgoblin: [1.031, 1], orc: [0.995, 1], gnoll: [0.941, 1.062], ogre: [1.062, 0.941], troll: [1, 0.999], hillgiant: [0.999, 1],
+    wolf: [0.994, 1], boar: [1.005, 1], dryad: [1.065, 1], panther: [1.019, 0.98], owlbear: [0.98, 1.019], treant: [1.073, 0.927], manticore: [0.927, 1.073],
+    jackal: [1.133, 1], scorpion: [0.922, 1], ushabti: [0.955, 1], sandgolem: [1.156, 0.863], anubis: [0.863, 1.156], sandworm: [1.018, 0.985], apep: [0.985, 1.018],
+    kobold: [1.034, 1], duergar: [1.07, 1], lizardfolk: [0.913, 1], umberhulk: [1.084, 0.919], xorn: [0.919, 1.084], purpleworm: [0.977, 1.02], blackdragon: [1.02, 0.977],
+    yeti: [0.998, 1], icegolem: [1.03, 1], frostgiant: [0.938, 1], wyvern: [1.094, 0.913], firegiant: [0.913, 1.094], hydra: [1.01, 0.989], wyrm: [0.989, 1.01]
   };
 
   // the hero spell's summon (not recruitable)
@@ -160,14 +185,15 @@
   };
 
   function band(tier) { return tier <= 3 ? 0 : tier <= 5 ? 1 : 2; }
-  function round5(n) { return Math.max(5, Math.round(n / 5) * 5); }
+  // prices in steps of 5 gold; the cheapest creatures (under 100) to the gold piece, so the tuner can price them finely
+  function round5(n) { return n < 100 ? Math.max(5, Math.round(n)) : Math.round(n / 5) * 5; }
 
   var UNITS = {}, FACTION_UNITS = {};
   function buildUnits() {
     UNIT_ROWS.forEach(function (row) {
       var key = row[0], fac = row[2], tier = row[3], tw = row[6] || {};
-      var b = TIER_BASE[tier], m = FACTION_MOD[fac];
-      var hpMul = m.hp * (tw.hp || 1) * HP_TUNE[fac][band(tier)], dmgMul = tw.dmg || 1;
+      var b = TIER_BASE[tier], m = FACTION_MOD[fac], ut = UNIT_TUNE[key] || [1, 1];
+      var hpMul = m.hp * (tw.hp || 1) * HP_TUNE[fac][band(tier)] * ut[1], dmgMul = tw.dmg || 1;
       var u = {
         key: key, name: row[1], faction: fac, tier: tier, model: row[4], abilities: row[5].slice(),
         hp: Math.max(1, Math.round(b.hp * hpMul)),
@@ -176,7 +202,7 @@
         dmg: [Math.max(1, Math.round(b.dmg[0] * dmgMul)), Math.max(1, Math.round(b.dmg[1] * dmgMul))],
         spd: Math.max(2, b.spd + m.spd + (tw.spd || 0)),
         growth: Math.max(1, Math.round(b.growth * m.growth)),
-        cost: { gold: round5(b.gold * COST_TUNE[fac][band(tier)]) }
+        cost: { gold: round5(b.gold * COST_TUNE[fac][band(tier)] * ut[0]) }
       };
       if (b.res) u.cost[m.res] = b.res;
       UNITS[key] = u;
@@ -276,6 +302,30 @@
   var START_BUILDINGS = ['dw1', 'tavern'];
   var START_RESOURCES = { gold: 7500, wood: 20, ore: 20, crystal: 5 };
   var HERO_COST = 2500, MAX_HEROES = 4, DAYS_WITHOUT_TOWN = 7;
+  /* Difficulty (st.difficulty; R.diff(st) reads the row). Everything here is about the computer rivals:
+       aiStart      their starting resources, x the normal purse (only in a game with a human)
+       aiIncome     their daily gold, x the normal income (only in a game with a human)
+       townPeace    no rival attacks another player's town up to and including this day
+       heroPeace    ... nor another player's hero in the field (a hero next to its town may still be driven off)
+       edge         how much stronger than a human's army (by R.armyStrength) a rival wants to be before it attacks
+       loss         the share of its army's value a rival accepts to lose in an attack on a human (x its usual limit)
+       raidGap      days a rival waits after an attack on the human before it attacks the human again
+       aiHeroes     how many heroes a rival keeps
+       aiReserve    the share of its gold a rival keeps back when recruiting (added to its personality's reserve)
+       aiBuildRest  it builds nothing on every Nth day (0: it builds every day)
+       guardEase    neutral guards within guardEaseRange tiles of the human's start are this much of their normal size */
+  var DIFFICULTY = {
+    easy:   { name: 'Easy', text: 'Rivals are poorer, slower to build, and only attack you with a clear edge.',
+      aiStart: 0.6, aiIncome: 0.75, townPeace: 42, heroPeace: 28, edge: 2, loss: 0.3, raidGap: 14, aiHeroes: 2,
+      aiReserve: 0.25, aiBuildRest: 3, guardEase: 0.6, guardEaseRange: 10 },
+    normal: { name: 'Normal', text: 'Rivals develop for three weeks before they come for you.',
+      aiStart: 1, aiIncome: 1, townPeace: 21, heroPeace: 10, edge: 1.15, loss: 0.6, raidGap: 4, aiHeroes: 3,
+      aiReserve: 0, aiBuildRest: 0, guardEase: 1, guardEaseRange: 0 },
+    hard:   { name: 'Hard', text: 'Rivals are richer and strike as soon as they can win.',
+      aiStart: 1.3, aiIncome: 1.2, townPeace: 14, heroPeace: 5, edge: 1, loss: 1.2, raidGap: 0, aiHeroes: 4,
+      aiReserve: 0, aiBuildRest: 0, guardEase: 1, guardEaseRange: 0 }
+  };
+  var DIFFICULTY_KEYS = ['easy', 'normal', 'hard'];
   // the guard of a town left with no garrison and no hero: weeks of growth of its tier 1 and 2 (x2 with walls)
   var TOWN_GUARD = [{ tier: 1, weeks: 2 }, { tier: 2, weeks: 1 }];
   // the faction-flavoured name of a building, for the UI
@@ -355,10 +405,10 @@
   DH.data = {
     RESOURCES: RESOURCES, RES_VALUE: RES_VALUE, TERRAIN: TERRAIN, ROAD_COST: ROAD_COST, NATIVE_COST: NATIVE_COST,
     MP_PER_DAY: MP_PER_DAY, DIAGONAL: DIAGONAL, ABILITIES: ABILITIES, TIER_BASE: TIER_BASE, FACTION_MOD: FACTION_MOD,
-    UNIT_ROWS: UNIT_ROWS, COST_TUNE: COST_TUNE, HP_TUNE: HP_TUNE, UNITS: UNITS, FACTION_UNITS: FACTION_UNITS, FACTIONS: FACTIONS,
+    UNIT_ROWS: UNIT_ROWS, COST_TUNE: COST_TUNE, HP_TUNE: HP_TUNE, UNIT_TUNE: UNIT_TUNE, UNITS: UNITS, FACTION_UNITS: FACTION_UNITS, FACTIONS: FACTIONS,
     FACTION_KEYS: FACTION_KEYS, BUILDINGS: BUILDINGS, BUILDING_KEYS: BUILDING_KEYS, BASE_TOWN_INCOME: BASE_TOWN_INCOME,
     START_BUILDINGS: START_BUILDINGS, START_RESOURCES: START_RESOURCES, HERO_COST: HERO_COST, MAX_HEROES: MAX_HEROES,
-    TOWN_GUARD: TOWN_GUARD,
+    TOWN_GUARD: TOWN_GUARD, DIFFICULTY: DIFFICULTY, DIFFICULTY_KEYS: DIFFICULTY_KEYS,
     DAYS_WITHOUT_TOWN: DAYS_WITHOUT_TOWN, MARKET: MARKET, MINES: MINES, SPELLS: SPELLS, SPELL_KEYS: SPELL_KEYS,
     XP_TABLE: XP_TABLE, HERO_NAMES: HERO_NAMES, NEUTRAL_LEVELS: NEUTRAL_LEVELS, TREASURE: TREASURE,
     costValue: costValue, unitPower: unitPower, buildingName: buildingName,

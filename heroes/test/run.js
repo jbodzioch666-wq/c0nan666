@@ -284,6 +284,89 @@ section('save -> load round trip and reproducibility', () => {
   eq(R.serialize(a), R.serialize(b), 'same seed, same game');
 });
 
+section('difficulty: saved, loaded, Normal by default, and what it changes', () => {
+  const pl = [{ faction: 'kingdom', human: true }, { faction: 'horde' }, { faction: 'deep' }];
+  const mk = d => R.newGame({ seed: 21, size: 'M', difficulty: d, players: pl });
+  const e = mk('easy'), n = mk('normal'), h = mk('hard');
+  eq(R.newGame({ seed: 21, size: 'S', players: pl }).difficulty, 'normal', 'no difficulty given: Normal');
+  eq(mk('nightmare').difficulty, 'normal', 'an unknown difficulty: Normal');
+  eq(JSON.stringify(D.DIFFICULTY_KEYS), '["easy","normal","hard"]', 'three levels');
+  ['easy', 'normal', 'hard'].forEach(k => eq(R.deserialize(R.serialize(mk(k))).difficulty, k, k + ' survives save and load'));
+  const old = JSON.parse(R.serialize(h)); delete old.difficulty;
+  eq(R.deserialize(JSON.stringify(old)).difficulty, 'normal', 'a save from before difficulty loads as Normal');
+  eq(R.diff(old).name, 'Normal', 'R.diff of a state without the field is Normal');
+  eq(R.diff(e).name, 'Easy', 'R.diff reads the row');
+  // the rivals' purse and income; the human's are never touched
+  ok(e.players[1].res.gold < n.players[1].res.gold && n.players[1].res.gold < h.players[1].res.gold, 'rival purse: easy < normal < hard');
+  eq(n.players[1].res.gold, D.START_RESOURCES.gold, 'Normal rivals start with the normal purse');
+  [e, n, h].forEach(s => eq(s.players[0].res.gold, D.START_RESOURCES.gold, s.difficulty + ': the human purse is the normal one'));
+  ok(R.income(e, 1).gold < R.income(n, 1).gold && R.income(n, 1).gold < R.income(h, 1).gold, 'rival income: easy < normal < hard');
+  eq(R.income(e, 0).gold, R.income(h, 0).gold, 'the human income does not change');
+  const aiOnly = R.newGame({ seed: 21, size: 'M', difficulty: 'hard', players: pl.map(p => ({ faction: p.faction })) });
+  eq(aiOnly.players[1].res.gold, D.START_RESOURCES.gold, 'no human in the game: no bonus');
+  eq(R.income(aiOnly, 1).gold, R.income(n, 1).gold, 'no human in the game: normal income');
+  // Easy thins the neutral guards around the human start (the same map otherwise)
+  const home = R.towns(n, 0)[0], near = s => { let c = 0; s.objects.forEach(o => { const a = o.type === 'neutral' ? o.army : o.guard;
+    if (a && Math.max(Math.abs(o.x - home.x), Math.abs(o.y - home.y)) <= D.DIFFICULTY.easy.guardEaseRange) a.forEach(g => { if (g) c += g.count; }); }); return c; };
+  const far = s => { let c = 0; s.objects.forEach(o => { const a = o.type === 'neutral' ? o.army : o.guard;
+    if (a && Math.max(Math.abs(o.x - home.x), Math.abs(o.y - home.y)) > D.DIFFICULTY.easy.guardEaseRange) a.forEach(g => { if (g) c += g.count; }); }); return c; };
+  ok(near(n) > 0 && near(e) < near(n), 'Easy: lighter guards near the human start (' + near(e) + ' < ' + near(n) + ')');
+  eq(near(h), near(n), 'Hard: the same guards as Normal');
+  eq(far(e), far(n), 'Easy: guards far from the human start are untouched');
+  eq(JSON.stringify(e.map), JSON.stringify(n.map), 'the same map at every difficulty');
+  // the peace: no rival walks into the human town (or hero) before the difficulty's day
+  ['easy', 'normal', 'hard'].forEach(k => {
+    const df = D.DIFFICULTY[k], st = R.newGame({ seed: 30, size: 'S', difficulty: k, players: [{ faction: 'kingdom', human: true }, { faction: 'horde' }] });
+    // a human with nothing but a single militia at home: an easy target from day 1
+    const hh = st.heroes.find(x => x.owner === 0); hh.army = [{ unit: 'militia', count: 1 }, null, null, null, null, null, null];
+    let first = null;
+    while (!st.over && st.day <= df.townPeace + 30 && first == null) {
+      if (!st.players[st.current].human) { const it = AI.turnSteps(st); let s; while (!(s = it.next()).done) if (s.value.battle && first == null) first = st.day; }
+      R.endTurn(st);
+    }
+    ok(first != null && first > df.townPeace, k + ': a defenceless human town is attacked, but only after day ' + df.townPeace + ' (day ' + first + ')');
+  });
+});
+
+section('less cascade: a captain for the heroless, the guard beside the garrison', () => {
+  const st = flatGame(8), ai = st.players[1], t = R.towns(st, 1)[0];
+  st.heroes = st.heroes.filter(h => h.owner !== 1);
+  const gold = ai.res.gold;
+  const ev = R.endTurn(st).concat(R.endTurn(st));
+  ok(ai.alive, 'a player with a town and no hero stays in the game');
+  const hs = R.heroesOf(st, 1);
+  eq(hs.length, 1, 'a captain arrives at dawn');
+  ok(hs[0].x === t.x && hs[0].y === t.y && R.armyStacks(hs[0].army).length > 0, 'in the town, with a small army');
+  eq(ai.res.gold - gold, R.income(st, 1).gold, 'free of charge');
+  ok(ev.some(e => e.type === 'hire' && e.free && e.hero === hs[0].id), 'a hire event marked free');
+  R.endTurn(st); R.endTurn(st);
+  eq(R.heroesOf(st, 1).length, 1, 'only while there is no hero at all');
+  // no town and no hero is still the end
+  const s2 = flatGame(9); R.towns(s2, 1)[0].owner = 0; s2.heroes = s2.heroes.filter(h => h.owner !== 1);
+  R.endTurn(s2); R.endTurn(s2);
+  ok(!s2.players[1].alive && s2.over && !R.heroesOf(s2, 1).length, 'no town and no hero: out, no captain');
+  // the townsfolk guard fights beside a garrison and a visiting hero, in the places they leave free
+  const s3 = flatGame(10), t3 = R.towns(s3, 1)[0], guard = R.armyStacks(R.townGuard(t3)), eh = R.heroesOf(s3, 1)[0];
+  eh.x = 0; eh.y = 0;
+  t3.garrison[0] = { unit: 'ghoul', count: 3 };
+  let d = R.townDefenders(s3, t3);
+  eq(d.army.length, 1 + guard.length, 'garrison + guard');
+  eh.x = t3.x; eh.y = t3.y;
+  d = R.townDefenders(s3, t3);
+  eq(d.army.length, R.armyStacks(eh.army).length + 1 + guard.length, 'hero + garrison + guard');
+  ok(d.hero === eh, 'led by the visiting hero');
+  for (let i = 0; i < 7; i++) t3.garrison[i] = { unit: 'ghoul', count: 1 };
+  eq(R.townDefenders(s3, t3).army.length, 7, 'seven stacks at most');
+  for (let i = 1; i < 7; i++) t3.garrison[i] = null;
+  const h3 = s3.heroes.find(x => x.owner === 0);
+  h3.x = t3.x - 2; h3.y = t3.y; h3.army = [{ unit: 'knight', count: 400 }, null, null, null, null, null, null];
+  R.moveHero(s3, h3.id, t3.x, t3.y);
+  const b3 = R.startBattle(s3);
+  eq(b3.stacks.filter(x => x.side === 1).length, d.army.length, 'the battle has them all');
+  B.quick(b3); R.resolveBattle(s3, b3);
+  ok(t3.owner === 0 && R.armyStacks(t3.garrison).length === 0, 'captured: nothing of the guard is left behind');
+});
+
 // ---------------------------------------------------------------- battles
 section('battle: damage formula', () => {
   eq(B.damageFactor(10, 10), 1, 'equal');
@@ -470,14 +553,19 @@ section('battle: save mid-battle and continue identically', () => {
 });
 
 // ---------------------------------------------------------------- balance and AI games
-if (!QUICK) section('balance sim (short)', () => {
+if (!QUICK) section('balance sim: every pairing within 38-62% in each tier band and overall', () => {
   const S = require('./sim.js');
-  const res = S.run(24);
-  const F = D.FACTION_KEYS;
-  Object.keys(res).forEach(name => F.forEach((f, i) => {
-    const avg = res[name][i].reduce((a, b, j) => a + (i === j ? 0 : b), 0) / (F.length - 1);
-    ok(avg >= 0.3 && avg <= 0.7, f + ' ' + name + ' average win rate ' + Math.round(avg * 100) + '% within 30-70%');
-  }));
+  const res = S.run(300), F = D.FACTION_KEYS, w = S.worst(res);
+  Object.keys(res).forEach(name => {
+    F.forEach((f, i) => {
+      const avg = res[name][i].reduce((a, b, j) => a + (i === j ? 0 : b), 0) / (F.length - 1);
+      ok(avg >= 0.44 && avg <= 0.56, f + ' ' + name + ' average win rate ' + Math.round(avg * 100) + '% within 44-56%');
+      F.forEach((g, j) => { if (j > i) ok(res[name][i][j] >= 0.38 && res[name][i][j] <= 0.62, name + ': ' + f + ' vs ' + g + ' ' + Math.round(res[name][i][j] * 100) + '% within 38-62%'); });
+    });
+    console.log('     ' + name + ': worst pairing ' + Math.round(w.bands[name].rate * 100) + '% (' + w.bands[name].pair + ')');
+  });
+  F.forEach((f, i) => F.forEach((g, j) => { if (j > i) ok(w.matrix[i][j] >= 0.38 && w.matrix[i][j] <= 0.62, 'overall: ' + f + ' vs ' + g + ' ' + Math.round(w.matrix[i][j] * 100) + '% within 38-62%'); }));
+  console.log('     overall: worst pairing ' + Math.round(w.overall.rate * 100) + '% (' + w.overall.pair + ')');
 });
 
 section('turn order skips the eliminated, one new day per round', () => {
@@ -515,22 +603,40 @@ section('AI turn steps: a battle against a human is handed to the caller', () =>
   ok(handed > 0, 'an AI attacked the human within 40 days');
 });
 
+if (!QUICK) section('pace: a passive human is left to learn the game (Easy and Normal, S and M)', () => {
+  const P = require('./pace.js');
+  let normalFalls = 0;
+  ['S', 'M'].forEach(size => {
+    const e = P.passiveStats(size, 'easy', 4), n = P.passiveStats(size, 'normal', 4);
+    ok(e.earliest == null || e.earliest >= 36, size + ' Easy: the town does not fall before week 6 (earliest day ' + e.earliest + ')');
+    ok(e.never >= 0.5, size + ' Easy: most towns never fall in 12 weeks (' + Math.round(e.never * 100) + '% never)');
+    ok(n.earliest == null || n.earliest >= 22, size + ' Normal: the town does not fall before week 4 (earliest day ' + n.earliest + ')');
+    ok(n.firstAttack == null || n.firstAttack >= 22, size + ' Normal: no attack on the human before week 4 (day ' + n.firstAttack + ')');
+    normalFalls += n.falls;
+    console.log('     ' + size + ': Easy earliest ' + e.earliest + ', ' + Math.round(e.never * 100) + '% never; Normal earliest ' + n.earliest + ', median ' + n.median + ', ' + Math.round(n.never * 100) + '% never');
+  });
+  ok(normalFalls >= 3, 'Normal: the rivals do come for a human who never leaves town (' + normalFalls + ' of 8 towns fell)');
+});
+
 if (!QUICK) section('AI vs AI: 4 players on M maps', () => {
+  let winners = 0;
   [1, 2, 3, 4, 5, 6].forEach(seed => {
     const facs = D.FACTION_KEYS.slice((seed * 2) % 8).concat(D.FACTION_KEYS).slice(0, 4);
     const st = R.newGame({ seed, size: 'M', players: facs.map(f => ({ faction: f, human: false })) });
     const t = Date.now();
     let turns = 0;
-    while (!st.over && st.day <= 120) {
+    while (!st.over && st.day <= 140) {
       const day = st.day, cur = st.current;
       AI.playTurn(st); R.endTurn(st); turns++;
       ok(!st.pending, 'seed ' + seed + ': no battle left pending');
       ok(st.current !== cur || st.day !== day || st.over, 'seed ' + seed + ': the turn moved on');
       if (turns > 2000) { ok(false, 'seed ' + seed + ': too many turns'); break; }
     }
-    ok(st.over || st.day > 120, 'seed ' + seed + ': a winner or 120 days');
+    ok(st.over || st.day > 140, 'seed ' + seed + ': a winner or 140 days');
+    if (st.over) { winners++; ok(st.day >= 22, 'seed ' + seed + ': nobody is wiped out in the first three weeks'); }
     console.log('     seed ' + seed + ' [' + facs.join(', ') + ']: ' + (st.over ? 'won by ' + st.players[st.winner].faction + ' on day ' + st.day : 'no winner after ' + (st.day - 1) + ' days') + ' (' + (Date.now() - t) + ' ms)');
   });
+  ok(winners >= 5, 'the games still end with a winner (' + winners + ' of 6 within 20 weeks)');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
