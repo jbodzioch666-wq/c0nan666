@@ -108,6 +108,8 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     await page.click('.fcard[data-faction="kingdom"]');
     await page.click('button[data-size="M"]');
     await page.click('button[data-rivals="2"]');
+    const sels = await page.$$('.rival select');
+    await sels[0].selectOption('sands'); await sels[1].selectOption('deep');   // the patient builders: the test's hero has time to wander
     await page.fill('#ng-seed', '4242');
     await page.evaluate(() => { const s = document.getElementById('ng-seed'); s.dispatchEvent(new Event('input')); });
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.fcard img')).every(i => i.src), null, { timeout: 90000 });
@@ -120,6 +122,12 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     await page.waitForTimeout(6000);   // figures and portraits come in
     const st0 = await page.evaluate(() => ({ players: DHApp.st.players.length, heroes: DHApp.st.heroes.length, w: DHApp.st.map.w, me: DHApp.me, sel: DHApp.sel }));
     ok(st0.players === 3 && st0.w === 36 && st0.sel != null, 'game set up: ' + JSON.stringify(st0));
+    // so the rivals' raids cannot end the test early: a strong garrison at home and a sturdier army on the hero
+    await page.evaluate(() => {
+      const st = DHApp.st, R = DH.rules, F = DH.data.FACTIONS[st.players[DHApp.me].faction], t = R.towns(st, DHApp.me)[0], h = R.heroesOf(st, DHApp.me)[0];
+      t.garrison[6] = { unit: F.units[6], count: 12 }; t.garrison[5] = { unit: F.units[5], count: 20 };
+      h.army[5] = { unit: F.units[3], count: 14 }; h.army[6] = { unit: F.units[4], count: 6 }; DHApp.refresh();
+    });
     await shot(page, 'map');
     await page.evaluate(() => DHApp.view.zoomBy(2.4)); await page.waitForTimeout(1800);
     await shot(page, 'map-far');
@@ -207,6 +215,17 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
         await empty.click(); await page.waitForTimeout(200);
         const after = await page.evaluate(hid => DH.rules.armyStacks(DH.rules.hero(DHApp.st, hid).army).length, hid);
         ok(after === before + 1, 'a stack moved from the garrison to the hero');
+        // split: half of the hero's first stack back into an empty garrison slot
+        const h0 = await page.evaluate(hid => DH.rules.hero(DHApp.st, hid).army.map(s => s ? s.count : 0), hid);
+        const big = h0.findIndex(c => c > 1);
+        if (big >= 0) {
+          await page.click('.aslot[data-row="1"][data-slot="' + big + '"]');
+          await page.click('#btn-split');
+          await page.click('.aslot[data-row="0"].empty'); await page.waitForTimeout(200);
+          const h1 = await page.evaluate(hid => DH.rules.hero(DHApp.st, hid).army.map(s => s ? s.count : 0), hid);
+          ok(h1[big] === h0[big] - Math.floor(h0[big] / 2), 'split half a stack off (' + h0[big] + ' -> ' + h1[big] + ')');
+          await shot(page, 'town-split');
+        }
       }
       await page.click('#btn-close');
     } else notes.push('the hero did not get home for the army swap');
@@ -215,12 +234,27 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     async function nearestNeutral() {
       return page.evaluate(() => {
         const st = DHApp.st, R = DH.rules, h = R.hero(st, DHApp.sel); if (!h) return null; let best = null;
-        st.objects.forEach(o => { if (o.type !== 'neutral') return; const p = R.findPath(st, h.id, o.x, o.y); if (!p) return; const s = R.armyStrength(o.army) / Math.max(1, R.armyStrength(h.army, h)); const sc = p.cost * (1 + s * 2); if (!best || sc < best.sc) best = { id: o.id, x: o.x, y: o.y, sc, days: p.days }; });
+        st.objects.forEach(o => { if (o.type !== 'neutral') return; const p = R.findPath(st, h.id, o.x, o.y); if (!p) return; const s = R.armyStrength(o.army) / Math.max(1, R.armyStrength(h.army, h)); const sc = p.cost + s * 6000; if (!best || sc < best.sc) best = { id: o.id, x: o.x, y: o.y, sc, days: p.days }; });
+        return best;
+      });
+    }
+    // the 3D battle: the hero is set down beside the weakest stack on the map (the walk itself was tested above),
+    // so a rival's raid on the way cannot spoil the run
+    async function besideWeakest() {
+      return page.evaluate(() => {
+        const st = DHApp.st, R = DH.rules; let h = R.heroesOf(st, DHApp.me)[0];
+        if (!h) { const t = R.towns(st, DHApp.me)[0]; st.players[DHApp.me].res.gold += 2500; const r = R.hireHero(st, t.id); h = r.hero; }
+        if (!h) return null;
+        let best = null;
+        st.objects.forEach(o => { if (o.type !== 'neutral') return; const s = R.armyStrength(o.army) / Math.max(1, R.armyStrength(h.army, h)); if (best && s >= best.s) return;
+          for (const d of [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1]]) { const x = o.x + d[0], y = o.y + d[1]; if (R.passable(st, x, y) && !R.objAt(st, x, y) && !R.heroAt(st, x, y)) { best = { s, id: o.id, x: o.x, y: o.y, fx: x, fy: y }; break; } } });
+        if (!best) return null;
+        h.x = best.fx; h.y = best.fy; h.mp = h.mpMax; DHApp.selectHero(h.id); DHApp.refresh();
         return best;
       });
     }
     async function fight(mode) {
-      const n = await nearestNeutral(); ok(n, 'a neutral stack to fight');
+      const n = mode === 'auto' ? await besideWeakest() : await nearestNeutral(); ok(n, 'a neutral stack to fight');
       log('neutral ' + JSON.stringify(n));
       const hidNow = await page.evaluate(() => DHApp.sel);
       const reached = await walkTo(page, hidNow, n.x, n.y, 6, () => !!document.querySelector('#dialogs .battle-ask') || !!DHApp.st.pending);
@@ -249,13 +283,20 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
       log('battle (' + mode + '): neutral ' + (res.gone ? 'defeated' : 'won'));
     }
     await fight('quick');
+    step = 'level-up';
+    const lvHero = await page.evaluate(() => { const h = DH.rules.heroesOf(DHApp.st, DHApp.me)[0]; if (!h) return null; DH.rules.gainXp(DHApp.st, h, DH.rules.xpForLevel(h.level + 1) - h.xp, []); DHApp.refresh(); DHApp.levelUps(); return { id: h.id, level: h.level }; });
+    if (lvHero) {
+      await page.waitForSelector('#dialogs .choice[data-choice="1"]');
+      await page.waitForTimeout(1200);
+      await shot(page, 'levelup');
+      await page.click('#dialogs .choice[data-choice="1"]');
+      await page.waitForTimeout(300);
+      ok(await page.evaluate(id => DH.rules.hero(DHApp.st, id).level, lvHero.id) === lvHero.level + 1, 'the level-up was applied');
+    } else notes.push('no hero for the level-up');
     const has3d = await page.evaluate(() => !!(window.DHBattleView && DHBattleView.open));
     if (has3d) {
       step = '3d battle';
-      if (await page.evaluate(() => !!DH.rules.heroesOf(DHApp.st, DHApp.me).length)) {
-        await page.evaluate(() => { const h = DH.rules.heroesOf(DHApp.st, DHApp.me)[0]; DHApp.selectHero(h.id); });
-        await fight('auto');
-      } else notes.push('no hero left for the 3D battle');
+      await fight('auto');
     } else notes.push('src/battle3d.js not there: the 3D battle was skipped');
 
     step = 'turns';
@@ -263,8 +304,9 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     for (let i = 0; i < 4; i++) {
       if (i === 2) await page.evaluate(() => { DHApp.settings.aiMoves = 'instant'; });
       await page.click('#btn-endturn');
+      if (i === 0) { await page.waitForTimeout(1500); await shot(page, 'ai-turn'); }
       const s = await settle(page);
-      if (s === 'end') break;
+      if (s === 'end') { notes.push('the game ended during the turns'); await shot(page, 'end'); await page.evaluate(() => { const e = document.getElementById('endscreen'); if (e) e.parentNode.removeChild(e); DHApp.st.over = false; }); break; }
       if (i === 0) { await page.waitForTimeout(400); await shot(page, 'new-day'); }
     }
     const day1 = await page.evaluate(() => DHApp.st.day);
@@ -288,6 +330,16 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     await page.waitForTimeout(3000);
     await shot(page, 'continued');
     const storage = await ctx.storageState();
+    step = 'victory';
+    await page.evaluate(() => {
+      const st = DHApp.st, me = DHApp.me;
+      st.heroes = st.heroes.filter(h => h.owner === me);
+      st.objects.forEach(o => { if (o.type === 'town') o.owner = me; });
+      const ev = []; DH.rules.checkPlayers(st, ev); DHApp.refresh(); DHApp.checkEnd();
+    });
+    await page.waitForSelector('#endscreen');
+    ok(await page.evaluate(() => /Victory/.test(document.getElementById('endscreen').textContent)), 'the victory screen');
+    await shot(page, 'victory');
     await ctx.close();
 
     // ------------------------------------------------------------ phone
@@ -303,6 +355,18 @@ async function walkTo(page, heroId, x, y, maxDays, until, arg) {
     await settle(pp);
     await pp.waitForTimeout(5000);
     await shot(pp, 'phone-map');
+    // the tavern by tap: hire a hero when the town square is free
+    const canHire = await pp.evaluate(() => { const st = DHApp.st, t = DH.rules.towns(st, DHApp.me)[0]; return !!t && t.built.indexOf('tavern') >= 0 && !DH.rules.heroAt(st, t.x, t.y) && st.players[DHApp.me].res.gold >= DH.data.HERO_COST && DH.rules.heroesOf(st, DHApp.me).length < DH.data.MAX_HEROES; });
+    if (canHire) {
+      const nh = await pp.evaluate(() => DH.rules.heroesOf(DHApp.st, DHApp.me).length);
+      await pp.tap('.tcard'); await pp.waitForSelector('#screen-town');
+      await pp.tap('button[data-tab="tavern"]'); await pp.waitForSelector('#btn-hire');
+      await pp.waitForTimeout(1200);
+      await shot(pp, 'phone-tavern');
+      await pp.tap('#btn-hire'); await pp.waitForTimeout(300);
+      ok(await pp.evaluate(() => DH.rules.heroesOf(DHApp.st, DHApp.me).length) === nh + 1, 'hired a hero at the tavern');
+      await pp.tap('#btn-close');
+    } else notes.push('phone: no tavern hire possible');
     const ph = await pp.evaluate(() => { const st = DHApp.st, h = DH.rules.heroesOf(st, DHApp.me)[0]; if (!h) return null; const r = DH.rules.reachableToday(st, h.id).filter(t => !DH.rules.objAt(st, t.x, t.y)); const t = r[Math.floor(r.length / 2)]; return t ? { id: h.id, x: t.x, y: t.y, hx: h.x, hy: h.y } : null; });
     if (ph) {
       await pp.evaluate(id => DHApp.selectHero(id), ph.id);

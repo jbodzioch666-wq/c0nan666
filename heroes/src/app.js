@@ -565,7 +565,7 @@
     var st = S.st; S.busy = true; refresh();
     var busyEl = el('div.busy'); document.getElementById('hud').appendChild(busyEl);
     function oneTurn() {
-      if (!S.st || S.st !== st || st.over || st.players[st.current].human) return Promise.resolve();
+      if (!S.st || S.st !== st || st.over || st.players[st.current].human || !st.players[S.me].alive) return Promise.resolve();
       var p = st.players[st.current];
       busyEl.textContent = D.FACTIONS[p.faction].name + ' is moving\u2026';
       var it = AI.turnSteps(st);
@@ -689,7 +689,7 @@
     var F = D.FACTIONS[t.faction];
     var tabs = el('div.tabs');
     var TABS = [['build', 'Buildings'], ['recruit', 'Recruit'], ['army', 'Armies'], ['tavern', 'Tavern'], ['market', 'Market'], ['guild', 'Mage Guild']];
-    var resLine = el('div.row', { style: { gap: '12px' } });
+    var resLine = el('div.row.head-extra', { style: { gap: '12px' } });
     var sc = openScreen('town', t.name, { tabs: tabs, icon: UI.pimg(D.UNITS[F.units[6]].model, 64), extra: resLine });
     sc.head.querySelector('img').style.cssText = 'width:52px;height:52px;border-radius:8px;border:1px solid var(--line2);background:#120f0b;object-fit:cover';
     function drawRes() { UI.clear(resLine); var p = st.players[S.me]; RES.forEach(function (r) { resLine.appendChild(el('div.res', [UI.icon(r), UI.fmtFull(p.res[r])])); }); }
@@ -862,6 +862,6 @@
   }
 
   S.boot = boot; S.refresh = refresh; S.openTown = openTown; S.openHero = openHero; S.endTurn = endTurn; S.writeSlot = writeSlot; S.loadSlot = loadSlot;
-  S.selectHero = selectHero; S.planPath = planPath; S.go = go;
+  S.selectHero = selectHero; S.planPath = planPath; S.go = go; S.levelUps = levelUps; S.checkEnd = checkEnd; S.openExchange = openExchange;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);

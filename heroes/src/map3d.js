@@ -256,7 +256,9 @@
     // ------------------------------------------------ sizing and the loop
     function resize() {
       var w = container.clientWidth || innerWidth, h = container.clientHeight || innerHeight;
-      if (w === V.w && h === V.h) return; V.w = w; V.h = h;
+      if (w === V.w && h === V.h) return;
+      if (!V.w) { V.cam.tdist = V.cam.dist = w < h ? 17 : 11; }     /* a phone held upright sees less across: start further out */
+      V.w = w; V.h = h;
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     }
     var last = performance.now(), raf = 0;
@@ -465,7 +467,7 @@
         var t = st.map.terrain[y * w + x], road = st.map.road[y * w + x], free = !busy[x + ',' + y] && !road;
         var gy = function (px, pz) { return groundY(px, pz); };
         if (t === 'forest' && free) {
-          var n = 2 + Math.floor(R() * 2.2);
+          var n = 3 + Math.floor(R() * 2.2);
           for (var i = 0; i < n; i++) { var px = x + 0.18 + R() * 0.64, pz = y + 0.18 + R() * 0.64; trees.push({ kind: R() < 0.25 ? 'pine' : 'oak', x: px, y: gy(px, pz) - 0.02, z: pz, scale: TREE_K * (0.8 + R() * 0.45), seed: (R() * 1e6) | 0 }); }
         } else if (free && ((t === 'grass' && R() < 0.06) || (t === 'snow' && R() < 0.1) || (t === 'swamp' && R() < 0.14) || (t === 'rough' && R() < 0.03))) {
           var px2 = x + 0.25 + R() * 0.5, pz2 = y + 0.25 + R() * 0.5;

@@ -56,6 +56,8 @@ input[type=range] { width: 100%; accent-color: var(--gold); min-height: 36px; }
 .panel-body { padding: 14px 16px; overflow: auto; flex: 1; touch-action: pan-y; }
 .close { position: relative; }
 .tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); background: rgba(0,0,0,0.25); overflow-x: auto; touch-action: pan-x; }
+.tabs { scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
 .tabs button { min-height: var(--tap); padding: 6px 14px; border: 0; background: transparent; color: var(--dim); font: 15px var(--serif);
   border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
 .tabs button.on { color: var(--gold2); border-bottom-color: var(--gold); }
@@ -236,5 +238,9 @@ input[type=range] { width: 100%; accent-color: var(--gold); min-height: 36px; }
   .hero-pic { width: 120px; height: 150px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .infobox { top: 84px; }
+  .panel-head { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+  .panel-head .res { font-size: 13px; }
+  .panel-head h2 { font-size: 20px; }
+  .panel-head .head-extra { order: 3; width: 100%; gap: 14px !important; }
   .levelup .choice { width: 130px; }
 }
