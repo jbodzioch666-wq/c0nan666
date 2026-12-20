@@ -2,59 +2,116 @@
  * DEPTHCRAWL AFK - icons.js  (icon paths; no DOM, no THREE)
  * ==========================================================================
  * Classic script: sets window.AFK_ICONS in the browser and module.exports
- * under Node. Paths are relative to afk/index.html. Every icon is a 128x128
- * WebP in afk/icons/, made with ComfyUI + FLUX.2 klein (one family: centred
- * object, three-quarter view, warm rim light, dark brown-black ground).
+ * under Node. Paths are relative to afk/index.html. Every icon is a WebP in
+ * afk/icons/ (128x128; class_ and people_ portraits 256x256), made with
+ * ComfyUI + FLUX.2 klein (one family: centred object, three-quarter view,
+ * warm rim light, dark brown-black ground).
  *
- * Key naming (keys match afk/src/data.js exactly):
- *   ore1..ore5, bar1..bar5, fish1..fish5, food1..food5, burnt  - MATS bag keys
- *     (tier 1..5 = Copper, Iron, Blacksteel, Moonsilver, Dragonglass;
- *      Minnow, Trout, Pike, Eel, Deepfin)
- *   hide, fang, trinket, tallow, resin, scale, gravesilver, bonedust - GOODS
- *   <base><tier> for every BASES key x tier 1..5, e.g. sword3, gloves5
- *     (same as the smithing RECIPES ids) - use AFK_ICONS.gear(base, tier)
- *   pick1..pick5, harpoon1..harpoon5 - tools (RECIPES ids) - AFK_ICONS.tool(tool, tier)
- *   coins, guide, nav_mining, nav_fishing, nav_smithing, nav_cooking, nav_combat,
- *   nav_hero, nav_merchant, nav_records, tab_bag, tab_equipment, tab_abilities
- * AFK_ICONS.get(key) returns the path or null.
+ * Keys match afk/src/data.js exactly (every key below is an own property):
+ *   Materials, tier t = 1..12, one icon per tier (colours run the same way
+ *   across a tier: Copper/Birch/Mintleaf/Flax/Minnow/Thin/Agate/Faint ...):
+ *     ore bar log plank herb fibre cloth fish skin leather gem ess  + t
+ *     food dish pot + t (foods and healing draughts); burnt
+ *   Elixirs might/guard/swift + t: one look per gear look (below), so
+ *     might7 is might6.webp.
+ *   Zone goods by id (hide, fang, ... voidshard, soulglass).
+ *   Collectibles by id: <zone>_trophy, <zone>_mount, <zone>_rare1/_rare2.
+ *   Gear: <base><t> for all 31 BASES (weapons, off-hands, plate helm..boots,
+ *     leather hood..treads, cloth cowl..slippers, ring, amulet), t = 1..12;
+ *     tools pick/axe/sickle/harpoon/knife + t (both = the RECIPES ids).
+ *     Looks: tiers 1-5 have their own picture, then one per tier group:
+ *     6-7 -> 6, 8-9 -> 8, 10-12 -> 10 (Stormsilver, Sunsteel, Starmetal).
+ *     sword7 therefore points at icons/sword6.webp. Use gear(base, tier) /
+ *     tool(tool, tier), which also clamp the tier.
+ *   Menu: coins, guide, nav_<tradeId> for all 13 trades, nav_combat, nav_hero,
+ *     nav_collection, nav_merchant, nav_records, tab_bag, tab_equipment,
+ *     tab_abilities.
+ *   New-game screen: class_<classId> (8), people_<peopleId> (8, 256 px),
+ *     faction_hearth, faction_thorn. portrait(kind, id) = get(kind + '_' + id).
+ * AFK_ICONS.get(key) returns the path or null. AFK_ICONS.FILES lists the
+ * distinct files; AFK_ICONS.lookOf(tier) gives the look tier.
  * ========================================================================== */
 (function () {
   'use strict';
 
   var DIR = 'icons/';
+  var NT = 12;
   var ICONS = {};
-  function add(k) { ICONS[k] = DIR + k + '.webp'; }
+  var FILES = [];
+  function file(f) { if (FILES.indexOf(f) < 0) FILES.push(f); return DIR + f + '.webp'; }
+  function add(k) { ICONS[k] = file(k); }
+  function alias(k, f) { ICONS[k] = file(f); }
 
-  var t;
-  for (t = 1; t <= 5; t++) {
-    ['ore', 'bar', 'fish', 'food'].forEach(function (p) { add(p + t); });
-  }
-  add('burnt');
-  ['hide', 'fang', 'trinket', 'tallow', 'resin', 'scale', 'gravesilver', 'bonedust'].forEach(add);
-  var GEAR_BASES = ['sword', 'dagger', 'staff', 'bow', 'shield', 'dirk', 'censer', 'quiver',
-    'helm', 'hauberk', 'greaves', 'gloves', 'boots'];
-  var TOOLS = ['pick', 'harpoon'];
-  GEAR_BASES.concat(TOOLS).forEach(function (b) { for (var i = 1; i <= 5; i++) add(b + i); });
-  ['coins', 'guide', 'nav_mining', 'nav_fishing', 'nav_smithing', 'nav_cooking', 'nav_combat',
-    'nav_hero', 'nav_merchant', 'nav_records', 'tab_bag', 'tab_equipment', 'tab_abilities'].forEach(add);
-
+  // look tier of an item tier: 1-5 own, 6-7 -> 6, 8-9 -> 8, 10-12 -> 10
   function clampTier(tier) {
     tier = Math.round(+tier || 1);
-    return tier < 1 ? 1 : tier > 5 ? 5 : tier;
+    return tier < 1 ? 1 : tier > NT ? NT : tier;
   }
-  // gear(baseKey, tier): per-tier icon (every base has all five); a base with no
-  // tier given gets its tier-1 icon. Unknown base: null.
-  function gear(base, tier) {
-    var k = base + clampTier(tier);
-    return ICONS[k] || ICONS[base] || null;
+  function lookOf(tier) {
+    var t = clampTier(tier);
+    return t <= 6 ? t : t <= 7 ? 6 : t <= 9 ? 8 : 10;
   }
 
+  var t;
+  var MAT_KINDS = ['ore', 'bar', 'log', 'plank', 'herb', 'fibre', 'cloth', 'fish', 'skin', 'leather', 'gem', 'ess',
+    'food', 'dish', 'pot'];
+  MAT_KINDS.forEach(function (p) { for (t = 1; t <= NT; t++) add(p + t); });
+  var ELIXIRS = ['might', 'guard', 'swift'];
+  ELIXIRS.forEach(function (p) { for (t = 1; t <= NT; t++) alias(p + t, p + lookOf(t)); });
+  add('burnt');
+
+  var GOODS = ['hide', 'fang', 'trinket', 'tallow', 'resin', 'scale', 'gravesilver', 'bonedust', 'pearl', 'kelp', 'tar',
+    'cog', 'geode', 'sunglass', 'venom', 'seal', 'gilt', 'warsteel', 'rimecore', 'tusk', 'idol', 'ink', 'amber', 'spore',
+    'scarab', 'linen', 'wyvernscale', 'stormquill', 'runestone', 'quicksilver', 'ambergris', 'stormpearl', 'brimstone',
+    'demonhorn', 'glacierheart', 'rimeglass', 'voidshard', 'soulglass'];
+  GOODS.forEach(add);
+
+  var ZONES = ['bramblewood', 'delvings', 'fen', 'barrows', 'saltmarrow', 'rustgut', 'ashdune', 'crownkeep', 'rimefang',
+    'drownchapel', 'thornwild', 'necropolis', 'wyrmspine', 'undervault', 'brinewrack', 'cinderthrone', 'frostcrown', 'abyss'];
+  var TWO_RARES = ['fen', 'necropolis'];
+  ZONES.forEach(function (z) {
+    add(z + '_trophy'); add(z + '_mount'); add(z + '_rare1');
+    if (TWO_RARES.indexOf(z) >= 0) add(z + '_rare2');
+  });
+
+  var GEAR_BASES = ['sword', 'dagger', 'staff', 'bow', 'mace', 'hammer', 'greataxe', 'wand',
+    'shield', 'dirk', 'censer', 'quiver', 'relic', 'grimoire',
+    'helm', 'hauberk', 'greaves', 'gloves', 'boots',
+    'hood', 'jerkin', 'breeches', 'bracers', 'treads',
+    'cowl', 'robe', 'trousers', 'wraps', 'slippers',
+    'ring', 'amulet'];
+  var TOOLS = ['pick', 'axe', 'sickle', 'harpoon', 'knife'];
+  GEAR_BASES.concat(TOOLS).forEach(function (b) { for (var i = 1; i <= NT; i++) alias(b + i, b + lookOf(i)); });
+
+  var TRADE_IDS = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning', 'smithing', 'woodworking',
+    'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting'];
+  ['coins', 'guide', 'nav_combat', 'nav_hero', 'nav_collection', 'nav_merchant', 'nav_records',
+    'tab_bag', 'tab_equipment', 'tab_abilities'].forEach(add);
+  TRADE_IDS.forEach(function (id) { add('nav_' + id); });
+
+  var CLASS_IDS = ['warden', 'purse', 'pyro', 'stalker', 'lantern', 'vow', 'reaver', 'hex'];
+  var PEOPLE_IDS = ['human', 'dwarf', 'gnome', 'halfling', 'orc', 'woodelf', 'tiefling', 'dragonborn'];
+  CLASS_IDS.forEach(function (id) { add('class_' + id); });
+  PEOPLE_IDS.forEach(function (id) { add('people_' + id); });
+  ['faction_hearth', 'faction_thorn'].forEach(add);
+
+  // gear(baseKey, tier): the base's icon for that tier's look; no tier = tier 1. Unknown base: null.
+  function gear(base, tier) {
+    return ICONS[base + clampTier(tier)] || ICONS[base] || null;
+  }
+  function get(k) { return Object.prototype.hasOwnProperty.call(ICONS, k) ? ICONS[k] : null; }
+  function portrait(kind, id) { return get(kind + '_' + id); }
+
   var API = ICONS;
-  Object.defineProperty(API, 'gear', { value: gear, enumerable: false });
-  Object.defineProperty(API, 'tool', { value: gear, enumerable: false });
-  Object.defineProperty(API, 'get', { value: function (k) { return ICONS[k] || null; }, enumerable: false });
-  Object.defineProperty(API, 'GEAR_BASES', { value: GEAR_BASES, enumerable: false });
-  Object.defineProperty(API, 'TOOLS', { value: TOOLS, enumerable: false });
+  function hide(name, v) { Object.defineProperty(API, name, { value: v, enumerable: false }); }
+  hide('gear', gear);
+  hide('tool', gear);
+  hide('get', get);
+  hide('portrait', portrait);
+  hide('lookOf', lookOf);
+  hide('GEAR_BASES', GEAR_BASES);
+  hide('TOOLS', TOOLS);
+  hide('FILES', FILES);
 
   if (typeof window !== 'undefined') window.AFK_ICONS = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
