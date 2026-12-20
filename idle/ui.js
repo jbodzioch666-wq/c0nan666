@@ -107,7 +107,7 @@ let reducedMotionPref = false;
 try { reducedMotionPref = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* ignore */ }
 const TABS = [
   { id: 'hero', name: 'Hero' }, { id: 'party', name: 'Party' }, { id: 'gear', name: 'Gear' },
-  { id: 'trades', name: 'Trades' }, { id: 'ascend', name: 'Ascend' }, { id: 'records', name: 'Records' }
+  { id: 'trades', name: 'Trades' }, { id: 'camp', name: 'Camp' }, { id: 'ascend', name: 'Ascend' }, { id: 'records', name: 'Records' }
 ];
 const ui = { muted: false, volume: 0.35, reduced: reducedMotionPref, buyMode: 1, tab: 'hero', recTab: 'ach', salvQ: 1, hintDone: false, quality: 'medium', tradeView: 'trades' };
 function applyUi(o) {
@@ -244,6 +244,7 @@ function openDialog(spec) {
   modal.textContent = ''; modal.appendChild(box); modal.hidden = false;
   const first = row.querySelector('.primary') || row.querySelector('button');
   if (first) first.focus({ preventScroll: true });
+  campRun(); // (the camp's 3D view rests while a dialog covers it)
 }
 function closeDialog() {
   if (!dlg) return;
@@ -251,6 +252,7 @@ function closeDialog() {
   if (d.spec.onClose) d.spec.onClose();
   if (d.prev && d.prev.focus && document.contains(d.prev)) d.prev.focus({ preventScroll: true });
   if (dlgQ.length) openDialog(dlgQ.shift());
+  else campRun();
 }
 modal.addEventListener('mousedown', (e) => { if (e.target === modal && dlg && !dlg.spec.sticky) closeDialog(); });
 modal.addEventListener('keydown', (e) => {
@@ -280,6 +282,8 @@ function offlineDialog(s) {
   if (s.deaths > 0) lines.push(['Deaths', F(s.deaths)]);
   const tl = s.tradeLevels || {};
   K.DEFS.trades.forEach((t) => { if (tl[t.id] > 0) lines.push([t.name, '+' + tl[t.id] + ' level' + (tl[t.id] > 1 ? 's' : '')]); });
+  // the camp: every construction that finished while away, with the level it reached
+  const campLines = (s.camp || []).map((c) => { const d = (K.DEFS.camp || []).find(x => x.id === c.id); return [d ? d.name : cap1(c.id), 'now level ' + c.level]; });
   if (s.achievements && s.achievements.length) lines.push(['Achievements', '+' + s.achievements.length]);
   const mats = s.mats || {}, used = s.potionsUsed || {};
   const matLines = K.DEFS.materials.filter(m => mats[m.id] >= 0.1).map(m => [m.name, '+' + matAmt(mats[m.id])]);
@@ -289,9 +293,10 @@ function offlineDialog(s) {
   openDialog({ title: 'While you were away', sub, build: (b) => {
     if (!lines.length) b.appendChild(h('p.sub', { text: 'Nothing much happened down there.' }));
     lines.forEach((l) => b.appendChild(kvRow(l[0], l[1])));
+    if (campLines.length) { b.appendChild(h('h3.sub-h', { text: 'Camp buildings finished' })); campLines.forEach((l) => b.appendChild(kvRow(l[0], l[1]))); }
     if (matLines.length) { b.appendChild(h('h3.sub-h', { text: 'Materials gathered' })); matLines.forEach((l) => b.appendChild(kvRow(l[0], l[1]))); }
     if (potLines.length) { b.appendChild(h('h3.sub-h', { text: 'Potions used (auto-drink)' })); potLines.forEach((l) => b.appendChild(kvRow(l[0], l[1]))); }
-    b.appendChild(h('p.note', { text: 'Void runes extend the offline limit and its pace.' }));
+    b.appendChild(h('p.note', { text: 'Void runes extend the offline limit and its pace; the camp\'s Storehouse extends the limit too.' }));
   }, buttons: [{ label: 'Back to the depths', primary: true }] });
 }
 
@@ -372,7 +377,7 @@ function settingsDialog() {
         }, null, true);
       } })));
     b.appendChild(h('h3.sub-h', { text: 'Keys' }));
-    b.appendChild(h('div.helplist', h('kbd', { text: 'Space' }), ' strike \u00a0 ', h('kbd', { text: '1' }), '\u2013', h('kbd', { text: '6' }), ' panels \u00a0 ',
+    b.appendChild(h('div.helplist', h('kbd', { text: 'Space' }), ' strike \u00a0 ', h('kbd', { text: '1' }), '\u2013', h('kbd', { text: String(TABS.length) }), ' panels \u00a0 ',
       h('kbd', { text: '\u2191' }), h('kbd', { text: '\u2193' }), ' or ', h('kbd', { text: '[' }), h('kbd', { text: ']' }), ' stairs \u00a0 ', h('kbd', { text: 'M' }), ' mute'));
     b.appendChild(h('p.note', { text: 'Depthcrawl Idle \u00b7 save format ' + K.VERSION + ' \u00b7 art ' + (D.VERSION || '') }));
   }, buttons: [{ label: 'Done', primary: true }], onClose: saveNow });
@@ -488,6 +493,7 @@ function syncMode() {
   fxCv.hidden = !s3;
   if (!s3) { const c = sc.fxCtx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fxCv.width, fxCv.height); }
   portraitGen++; pq.q.length = 0;
+  campMode(); // the camp's view follows the same switch (3D at the same quality, or its 2D strip)
 }
 // the hazard's weather: 1 in the first cycle, denser as its strength multiplier grows in later cycles, 0 where the region has none
 function hazardLevel() {
@@ -1062,6 +1068,24 @@ function onEvent(e, live) {
       break;
     }
     case 'craft': log('Crafted ' + (e.n > 1 ? e.n + ' \u00d7 ' : '') + e.name + '.', 'loot'); break;
+    // the camp (none of these come in a catch-up: its summary lists what finished)
+    case 'campStart':
+      log('The builders start on the ' + e.name + ': level ' + e.level + ', ' + FT(e.time) + ' of work.', 'new');
+      campFeed(true);
+      break;
+    case 'campDone': {
+      const row = V.camp(state).rows.find(r => r.id === e.id);
+      log('The ' + e.name + ' is now level ' + e.level + '.', 'good');
+      toast('The ' + e.name + ' is now level ' + e.level, row ? row.effectText : null, 'small', 4200);
+      if (live) sfx('levelUp', 1);
+      if (ui.tab !== 'camp') cmp.fresh = true; // (a dot on the Camp tab until it is opened)
+      campFeed(true);
+      break;
+    }
+    case 'campCancel':
+      log('Work on the ' + campName(e.id) + ' is called off. Its materials are back in the store.', '');
+      campFeed(true);
+      break;
     case 'kill':
       if (live) { sceneKill(e); sfx(e.boss ? 'vault' : 'monsterDie', 0.35); if (!e.boss) sfx('gold', 0.9); } else killMob(false);
       if (e.elite) log('Slew the elite ' + e.nm + '  +' + F(e.gold) + ' gold', 'loot');
@@ -1149,6 +1173,11 @@ function onEvent(e, live) {
       if (e.depthGained > 0) bits.push('depth ' + e.depthTo);
       const mg = e.mats ? Object.keys(e.mats).reduce((a, k) => a + e.mats[k], 0) : 0;
       if (mg >= 1) bits.push('+' + F(Math.floor(mg)) + ' materials');
+      (e.camp || []).forEach((c) => {
+        bits.push(campName(c.id) + ' ' + c.level); log('The ' + campName(c.id) + ' is now level ' + c.level + '.', 'good');
+        if (ui.tab !== 'camp') cmp.fresh = true;
+      });
+      if (e.camp && e.camp.length) campFeed(true);
       toast('Caught up ' + FT(e.seconds || e.requested || 0), bits.join(' \u00b7 ') || null, 'small');
       resetScene(); dirtyGear = true;
       break;
@@ -1270,7 +1299,8 @@ function fastHud() {
       const b = h('button.abil.elite' + (on ? '.on' : ''), { type: 'button', 'aria-label': 'Elite: ' + a.name + ': ' + a.desc, text: a.name + (on ? '!' : '') });
       setTip(b, () => [h('div.tt-name', { text: 'Elite: ' + a.name }), h('div', { text: a.desc }),
         b.classList.contains('suppressed') ? h('div.tt-stats', { text: 'Held by ' + nameOf('warlock') + '\'s Hex: it does nothing while the Hex lasts.' }) : null,
-        h('div.muted', { text: 'Elites have three times the health and pay four times the gold and experience. Not slain in ' + K.DEFS.balance.eliteFlee + ' s, they slip away.' })]);
+        // (the time an elite lingers is the view's: the camp's Watchtower adds to it)
+        h('div.muted', { text: 'Elites have three times the health and pay four times the gold and experience. Not slain in ' + Math.round(V.monster(state).fleeTime || K.DEFS.balance.eliteFlee) + ' s, they slip away.' })]);
       eliteChips[a.id] = b;
       R.mpAbil.appendChild(b);
     });
@@ -1426,7 +1456,9 @@ function showTab(id) {
   if (!panels[id]) return;
   ui.tab = id; hideTip();
   TABS.forEach((t) => { AT(tabBtns[t.id], 'aria-selected', t.id === id); C(panels[t.id].el, 'on', t.id === id); });
+  if (id === 'camp') { cmp.fresh = false; C(tabBtns.camp, 'has-new', false); if (!cmp.opened) { cmp.opened = true; campMode(); } }
   if (panels[id].update) panels[id].update();
+  campRun();
 }
 function buyModeSeg() {
   const seg = h('div.seg', { role: 'group', 'aria-label': 'Buy amount' });
@@ -2007,7 +2039,9 @@ function buildWorkshop(box) {
     return b;
   }
   // potions
-  add(box, h('h3.sub-h', { text: 'Potions' }), h('p.sec-sub', { text: 'One of each kind works at a time, for ' + FT(K.DEFS.balance.potionTime) + ' of play; Foraging makes them stronger. Auto-drink keeps one going, also while you are away, as long as the stock lasts.' }));
+  // (how long a potion lasts is the view's: the camp's Apothecary makes it longer)
+  const potTime = h('span', { text: FT(K.DEFS.balance.potionTime) });
+  add(box, h('h3.sub-h', { text: 'Potions' }), h('p.sec-sub', 'One of each kind works at a time, for ', potTime, ' of play; Foraging makes them stronger. Auto-drink keeps one going, also while you are away, as long as the stock lasts.'));
   K.DEFS.potions.forEach((d) => {
     const r = rows[d.id] = { name: h('span.up-name', { text: d.name }), have: h('span.up-lv'), timer: h('span.ws-timer'), eff: h('div.up-eff'), cost: h('div.up-hint'), buy: craftBtn(d.id) };
     r.drink = h('button.btn.small', { type: 'button', text: 'Drink', onclick: () => act(A.drink(state, d.id), 'potion') });
@@ -2046,6 +2080,7 @@ function buildWorkshop(box) {
     W0.recipes.forEach((r) => { byId[r.id] = r; });
     W0.mats.forEach((m) => { const c = matCells[m.id]; T(c.n, matAmt(m.count)); T(c.r, m.perMin > 0 ? '+' + m.perMin.toFixed(2) + ' / min' : '\u2014'); C(c.el, 'on', m.perMin > 0); });
     T(shardCell.n, F(state.shards));
+    if (W0.potions.length) T(potTime, FT(W0.potions[0].duration));
     W0.potions.forEach((p) => {
       const r = rows[p.id], rec = byId[p.id];
       T(r.have, p.stock + ' in stock'); T(r.timer, p.active ? FT(Math.ceil(p.timeLeft)) + ' left' : ''); C(r.row, 'best', p.active);
@@ -2072,6 +2107,296 @@ function buildWorkshop(box) {
   } };
 }
 
+// --------------------------------------------------------------- Camp panel
+// Seven buildings raised with trade materials, one construction at a time, kept through Ascend. The top of the tab is
+// the camp itself: the 3D view (camp3d.js, window.DCCamp3D, made the first time the tab opens, at the battle scene's
+// quality and calm) or, when that module is missing, fails, or the game is in 2D, a painted strip of the seven plots.
+// Under it the builders' strip, then one card per building. Everything updates in place a few times a second.
+const CAMP_DEFS = K.DEFS.camp || [];
+const CAMP_EMBLEM = { forge: 'anvil', tavern: 'tavern', library: 'scroll', shrine: 'altar', storehouse: 'chest', apothecary: 'cauldron', watchtower: 'banner' };
+const CAMP_TIER = ['Staked plot', 'Tent', 'Timber', 'Stone'];
+const campTierOf = (l) => K.campTier ? K.campTier(l) : l <= 0 ? 0 : l <= 3 ? 1 : l <= 7 ? 2 : 3;
+const campName = (id) => (CAMP_DEFS.find(d => d.id === id) || {}).name || cap1(String(id || ''));
+// c3 = the 3D camp (or null); off = it failed here (the strip until the page reloads); opened = the tab has been shown;
+// running = its render loop is on; onScreen = the view is scrolled into sight; sel = the selected building; fresh = a
+// building finished while the tab was closed (the tab's amber dot)
+const cmp = { c3: null, off: false, opened: false, running: false, onScreen: true, sel: null, fresh: false, feedKey: '', lastFeed: 0, quality: null, calm: null, cv: null, strip: null, box: null };
+function campWant3d() {
+  const M = window.DCCamp3D;
+  return !!M && typeof M.create === 'function' && !cmp.off && ui.quality !== '2d' && !s3Off && !!S3M && S3M.available();
+}
+// every call into the module goes through here: a throw turns the 3D view off and the 2D strip on
+function c3call(name, a, b) {
+  const c = cmp.c3; if (!c || typeof c[name] !== 'function') return undefined;
+  try { return c[name](a, b); } catch (e) { console.warn('camp3d.' + name + ' failed; showing the 2D camp', e); campDrop(true); return undefined; }
+}
+function campDrop(failed) {
+  const c = cmp.c3; if (!c) return;
+  cmp.c3 = null; if (failed) cmp.off = true;
+  if (cmp.running) { cmp.running = false; try { c.stop(); } catch (e) { /* ignore */ } }
+  try { c.dispose(); } catch (e) { /* ignore */ }
+  campShowMode();
+}
+function campShowMode() {
+  if (!cmp.box) return;
+  SHOW(cmp.cv, !!cmp.c3); SHOW(cmp.strip, !cmp.c3); C(cmp.box, 'is-3d', !!cmp.c3);
+}
+// make, keep or drop the 3D camp to match the settings (called when the tab first opens and on every quality change)
+function campMode() {
+  if (!cmp.opened) return;
+  if (campWant3d()) {
+    if (!cmp.c3) {
+      let c = null;
+      try { c = window.DCCamp3D.create({ canvas: cmp.cv, quality: ui.quality, calm: !!ui.reduced }) || null; }
+      catch (e) { console.warn('camp3d: create failed; showing the 2D camp', e); c = null; }
+      if (!c) cmp.off = true;
+      else { cmp.c3 = c; cmp.quality = ui.quality; cmp.calm = !!ui.reduced; cmp.feedKey = ''; }
+    } else if (cmp.quality !== ui.quality) { cmp.quality = ui.quality; c3call('setQuality', ui.quality); }
+  } else if (cmp.c3) campDrop(false);
+  campShowMode();
+  if (cmp.c3) { SHOW(cmp.cv, true); c3call('resize'); campFeed(true); if (cmp.sel) c3call('select', cmp.sel); }
+  campRun();
+}
+// its render loop runs only while it can be seen: the Camp tab open, the page visible, no dialog over it, in view
+function campRun() {
+  const want = !!cmp.c3 && ui.tab === 'camp' && !document.hidden && !dlg && cmp.onScreen;
+  if (want === cmp.running) return;
+  cmp.running = want;
+  if (want) { c3call('resize'); c3call('start'); } else c3call('stop');
+}
+// the settings it shares with the battle scene, followed as they change (slowUpdate)
+function campFollow() {
+  if (cmp.c3 && !campWant3d()) { campMode(); return; }
+  if (cmp.c3 && cmp.calm !== !!ui.reduced) { cmp.calm = !!ui.reduced; c3call('setCalm', cmp.calm); }
+  if (cmp.c3 && cmp.quality !== ui.quality) { cmp.quality = ui.quality; c3call('setQuality', ui.quality); }
+}
+// the levels and the job, whenever they change, and the job's progress about four times a second
+function campFeed(force, cv) {
+  if (!cmp.c3) return;
+  cv = cv || V.camp(state);
+  const levels = {}; let key = '';
+  for (const r of cv.rows) { levels[r.id] = r.level; key += r.level + ','; }
+  const job = cv.busy ? { id: cv.busy.id, progress: cv.busy.progress } : null;
+  key += job ? job.id : '-';
+  const now = performance.now();
+  if (!force && key === cmp.feedKey && (!job || now - cmp.lastFeed < 240)) return;
+  cmp.feedKey = key; cmp.lastFeed = now;
+  c3call('setState', { levels, job });
+}
+function campBadge(cv) {
+  C(tabBtns.camp, 'has-buy', !cv.busy && cv.rows.some(r => r.canBuild)); // builders free and something affordable
+  C(tabBtns.camp, 'has-new', cmp.fresh);                                  // a building finished while the tab was closed
+}
+// a building picked on the view (or a card tapped): its card is marked and, from the view, scrolled to
+let campRows = {};
+function campSelect(id, scroll) {
+  if (id && !campRows[id]) id = null;
+  cmp.sel = id;
+  c3call('select', id);
+  for (const k in campRows) { C(campRows[k].row, 'sel', k === id); AT(campRows[k].name, 'aria-pressed', k === id); }
+  for (const k in campTiles) C(campTiles[k].b, 'sel', k === id);
+  if (id && scroll) {
+    const r = campRows[id].row;
+    try { r.scrollIntoView({ block: 'nearest', behavior: ui.reduced ? 'auto' : 'smooth' }); } catch (e) { r.scrollIntoView(false); }
+    if (!ui.reduced) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
+  }
+}
+// the 2D camp: each plot painted for its tier - a staked plot, a canvas lean-to, a timber hall, a stone hall (the
+// Watchtower climbs instead: a platform, a timber tower, a stone keep). Static trusted markup, made from numbers only.
+function campArt(id, tier) {
+  const tall = id === 'watchtower';
+  const s = ['<svg viewBox="0 0 120 84" aria-hidden="true">', '<ellipse cx="60" cy="76" rx="54" ry="6.5" fill="#000" opacity=".35"/>'];
+  if (tier <= 0) {
+    s.push('<ellipse cx="60" cy="71" rx="40" ry="8.5" fill="#3a2c1c"/><ellipse cx="60" cy="70" rx="36" ry="6.5" fill="#4a3822"/>',
+      '<path d="M26 72L42 64L78 64L94 72Z" fill="none" stroke="#e8d5a8" stroke-width=".9" stroke-dasharray="2.4 1.6" opacity=".8"/>',
+      '<path d="M26 73v-12M94 73v-12M42 65v-10M78 65v-10" stroke="#a87e4a" stroke-width="2.4" stroke-linecap="round"/>',
+      '<path d="M94 61l10 2.6-10 2.6z" fill="#e8a54b"/>');
+  } else if (tier === 1 && !tall) {
+    s.push('<path d="M22 74L60 30L98 74Z" fill="#a8875a"/><path d="M60 30L98 74L60 74Z" fill="#7c6040"/>',
+      '<path d="M38 74L60 46" stroke="#8a6c46" stroke-width="1"/><path d="M82 74L60 46" stroke="#5e4830" stroke-width="1"/>',
+      '<path d="M51 74L60 52L69 74Z" fill="#1c140b"/><path d="M60 30V22" stroke="#6b4f2c" stroke-width="2"/><path d="M60 22l9 2.5-9 2.5z" fill="#e8a54b"/>',
+      '<path d="M22 74L10 77M98 74L110 77" stroke="#d8c08a" stroke-width=".8"/>');
+  } else if (tier === 1) {
+    s.push('<path d="M42 75L46 36M78 75L74 36M44 58L76 46M44 46L76 58" stroke="#7a5a34" stroke-width="2.6" stroke-linecap="round"/>',
+      '<rect x="36" y="32" width="48" height="5" rx="1" fill="#8a6a40"/><path d="M38 32V24M60 32V24M82 32V24M37 25H83" stroke="#a8875a" stroke-width="1.6"/>',
+      '<path d="M55 75V38M65 75V38M55 44H65M55 52H65M55 60H65M55 68H65" stroke="#b09060" stroke-width="1.1"/><path d="M82 24V12" stroke="#6b4f2c" stroke-width="1.6"/><path d="M82 12l9 2.4-9 2.4z" fill="#e8a54b"/>');
+  } else if (tier === 2 && !tall) {
+    s.push('<rect x="22" y="44" width="76" height="31" fill="#6e4d2b"/>',
+      '<path d="M22 50H98M22 56H98M22 62H98M22 68H98" stroke="#55391e" stroke-width="1"/>',
+      '<path d="M23.5 44V75M60 44V75M96.5 44V75" stroke="#3d2814" stroke-width="3"/>',
+      '<path d="M13 46L60 17L107 46Z" fill="#9a5332"/><path d="M60 17L107 46L60 46Z" fill="#7a3f25"/><path d="M13 46L60 17L107 46" fill="none" stroke="#3d2814" stroke-width="2" stroke-linejoin="round"/>',
+      '<rect x="53" y="57" width="14" height="18" fill="#21160b"/><rect x="31" y="52" width="10" height="8" fill="#ffcf7a"/><rect x="79" y="52" width="10" height="8" fill="#ffcf7a"/>',
+      '<path d="M36 52v8M31 56h10M84 52v8M79 56h10" stroke="#3d2814" stroke-width="1"/>');
+  } else if (tier === 2) {
+    s.push('<rect x="45" y="26" width="30" height="49" fill="#6e4d2b"/><path d="M45 34H75M45 42H75M45 50H75M45 58H75M45 66H75" stroke="#55391e" stroke-width="1"/>',
+      '<path d="M46.5 26V75M73.5 26V75" stroke="#3d2814" stroke-width="3"/><rect x="38" y="20" width="44" height="7" fill="#8a6a40"/>',
+      '<path d="M36 21L60 3L84 21Z" fill="#9a5332"/><path d="M60 3L84 21L60 21Z" fill="#7a3f25"/>',
+      '<rect x="57" y="34" width="6" height="10" fill="#ffcf7a"/><rect x="54" y="62" width="12" height="13" fill="#21160b"/>');
+  } else if (!tall) {
+    s.push('<rect x="15" y="40" width="90" height="35" fill="#7d7870"/>',
+      '<path d="M15 47H105M15 54H105M15 61H105M15 68H105" stroke="#5c5850" stroke-width="1"/>',
+      '<path d="M27 40v7M45 40v7M75 40v7M93 40v7M36 47v7M84 47v7M27 54v7M93 54v7M36 61v7M84 61v7M27 68v7M93 68v7" stroke="#5c5850" stroke-width="1"/>',
+      '<rect x="84" y="12" width="9" height="22" fill="#66625b"/><rect x="82.5" y="10" width="12" height="3.5" fill="#55514a"/>',
+      '<path d="M7 42L60 12L113 42Z" fill="#4a5866"/><path d="M60 12L113 42L60 42Z" fill="#36414d"/><path d="M7 42L60 12L113 42" fill="none" stroke="#1f262e" stroke-width="2" stroke-linejoin="round"/>',
+      '<path d="M51 75V61a9 9 0 0 1 18 0V75Z" fill="#1d140b"/><path d="M26 64V55a5 5 0 0 1 10 0V64Z" fill="#ffcf7a"/><path d="M84 64V55a5 5 0 0 1 10 0V64Z" fill="#ffcf7a"/>',
+      '<path d="M60 12V1" stroke="#c79a54" stroke-width="1.4"/><path d="M60 1.5h12l-3 3.5 3 3.5H60z" fill="#d1495b"/>');
+  } else {
+    s.push('<rect x="41" y="20" width="38" height="55" fill="#7d7870"/>',
+      '<path d="M41 28H79M41 36H79M41 44H79M41 52H79M41 60H79M41 68H79" stroke="#5c5850" stroke-width="1"/>',
+      '<path d="M37 14h46v8H37z" fill="#6b675f"/><path d="M37 14V8h7v6M51 14V8h7v6M62 14V8h7v6M76 14V8h7v6" fill="#7d7870"/>',
+      '<path d="M57 46V38a3 3 0 0 1 6 0V46Z" fill="#ffcf7a"/><path d="M53 75V65a7 7 0 0 1 14 0V75Z" fill="#1d140b"/>',
+      '<path d="M60 8V-3" stroke="#c79a54" stroke-width="1.4"/><path d="M60 -2.5h12l-3 3.5 3 3.5H60z" fill="#d1495b"/>');
+  }
+  s.push('</svg>');
+  return s.join('');
+}
+let campTiles = {};
+(function buildCamp() {
+  const P = panels.camp;
+  const sum = h('span.cp-sum');
+  add(P.el, h('div.sec-h', h('h2.display', { text: 'The Camp' }), sum));
+  const hint = h('p.sec-sub.cp-hint', { text: 'Trade materials build the camp: ore, fish, logs and herbs from the Trades panel. Every building is kept through Ascend.' });
+  // ---- the view: the 3D canvas (made on first open) or the painted strip
+  const cv = h('canvas.camp3d', { role: 'img', 'aria-label': 'Your camp in 3D. Tap a building to find its card below.' });
+  const strip = h('div.cp-strip', { role: 'group', 'aria-label': 'Your camp' });
+  const box = h('div.cp-view', cv, strip);
+  cmp.cv = cv; cmp.strip = strip; cmp.box = box;
+  SHOW(cv, false);
+  cv.addEventListener('click', (e) => { const id = c3call('pick', e.clientX, e.clientY); campSelect(id || null, !!id); if (id) sfx('hit', 0.2); });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (cmp.c3) c3call('resize'); }).observe(box);
+  if (window.IntersectionObserver) new IntersectionObserver((es) => { for (const e of es) cmp.onScreen = e.isIntersecting; campRun(); }).observe(box);
+  CAMP_DEFS.forEach((d, i) => {
+    const art = h('span.cpt-art'), em = h('canvas.cpt-em', { 'aria-hidden': 'true' });
+    const ring = h('span.cpt-ring', { 'aria-hidden': 'true' });
+    ring.innerHTML = '<svg viewBox="0 0 36 36"><circle class="rg-b" cx="18" cy="18" r="15"/><circle class="rg-f" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>';
+    const pc = h('span.cpt-pct'); ring.appendChild(pc);
+    const lv = h('span.cpt-lv');
+    const b = h('button.cp-tile', { type: 'button', 'data-id': d.id, onclick: () => { campSelect(d.id, true); } },
+      art, em, ring, h('span.cpt-plate', h('span.cpt-n', { text: d.name }), lv));
+    campTiles[d.id] = { b, art, em, ring, fg: ring.querySelector('.rg-f'), pc, lv, tier: -1, painted: false, key: '' };
+    strip.appendChild(b);
+  });
+  // ---- the builders
+  const crew = { t: h('div.cpc-t'), bar: h('i'), pct: h('span'), left: h('span.cpc-left'), note: h('div.cpc-note'), mats: h('div.cpc-mats'), confirmAt: -1e9 };
+  crew.barBox = h('div.cpc-bar', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, crew.bar);
+  crew.x = h('button.btn.small.cpc-x', { type: 'button', text: 'Cancel', onclick: () => {
+    if (!state.camp.job) return;
+    if (performance.now() - crew.confirmAt > 4000) { crew.confirmAt = performance.now(); P.update(); return; } // first tap: ask
+    crew.confirmAt = -1e9;
+    if (act(A.cancelBuild(state), 'loot')) toast('Construction cancelled', 'Every material was refunded.', 'small');
+  } });
+  crew.matCells = {};
+  K.DEFS.materials.forEach((m) => { const c = crew.matCells[m.id] = { n: h('b') }; c.el = h('span.cpc-mat', h('span.cpc-mk', { text: m.name }), c.n); crew.mats.appendChild(c.el); });
+  crew.el = h('div.cp-crew', { 'aria-live': 'polite' }, h('div.cpc-top', crew.t, crew.x), crew.barBox, h('div.cpc-sub', crew.pct, crew.left), crew.note, crew.mats);
+  add(P.el, hint, box, crew.el);
+  // ---- one card per building
+  const list = h('div.cp-list');
+  CAMP_DEFS.forEach((d) => {
+    const r = { name: h('button.cp-name', { type: 'button', text: d.name, 'aria-pressed': 'false', title: d.desc }), lv: h('span.up-lv'), tierT: h('span.cp-tier'), pips: h('span.cp-pips', { 'aria-hidden': 'true' }),
+      cur: h('span'), arrow: h('span.arrow', { text: ' \u2192 ' }), next: h('span.next'), cost: h('span.cp-cost'), why: h('span.cp-why'), chips: [], costKey: '',
+      bn: h('span.b-n'), bc: h('span.b-c'), pBar: h('i'), pLeft: h('span.b-c'), perkN: h('span'), perkList: h('ul.cp-perk-list'), perkKey: '' };
+    for (let i = 0; i < 10; i++) r.pips.appendChild(h('i.pp' + (i === 3 || i === 7 ? '.gap' : '')));
+    r.buy = h('button.buy.cp-buy', { type: 'button', onclick: () => { if (act(A.build(state, d.id), 'loot')) campSelect(d.id, false); } }, r.bn, r.bc);
+    r.prog = h('div.cp-prog', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('span.b-n', { text: 'Building' }), h('span.cp-pbar', r.pBar), r.pLeft);
+    r.done = h('div.cp-done', h('span.b-n', { text: 'Level 10' }), h('span.b-c', { text: 'Fully built' }));
+    const perks = (d.perks || []);
+    r.perks = perks.length ? h('details.cp-perks', h('summary', h('span', { text: 'Milestones ' }), r.perkN), r.perkList) : null;
+    r.row = h('div.up-row.cp-row', { 'data-id': d.id },
+      h('div.up-main', h('div.up-title', r.name, r.lv, r.pips, r.tierT), h('div.up-eff', r.cur, r.arrow, r.next), h('div.up-hint.cp-line', r.cost, r.why), r.perks),
+      r.buy, r.prog, r.done);
+    r.row.addEventListener('click', (e) => { if (e.target.closest('button.buy, details, .cp-prog')) return; campSelect(d.id, false); });
+    campRows[d.id] = r; list.appendChild(r.row);
+  });
+  add(P.el, list, h('p.sec-sub.cp-foot', { text: 'One building goes up at a time, also while you are away. Costs grow with each level; a cancelled job gives every material back.' }));
+
+  P.update = () => {
+    const cv0 = V.camp(state), busy = cv0.busy;
+    campBadge(cv0);
+    T(sum, cv0.built + ' / ' + cv0.total + ' levels');
+    SHOW(hint, cv0.standing === 0);
+    // the builders
+    if (busy) {
+      T(crew.t, 'Building: ' + busy.name + ' to level ' + busy.level);
+      W(crew.bar, busy.progress);
+      const p = Math.floor(busy.progress * 100);
+      T(crew.pct, p + '%'); T(crew.left, FT(Math.ceil(busy.left)) + ' left');
+      AT(crew.barBox, 'aria-valuenow', p); AT(crew.barBox, 'aria-valuetext', busy.name + ' level ' + busy.level + ': ' + p + '%, ' + FT(Math.ceil(busy.left)) + ' left');
+      const confirm = performance.now() - crew.confirmAt <= 4000, jr = cv0.rows.find(r => r.id === busy.id);
+      const refund = jr ? jr.cost.map(c => c.n + ' ' + c.name).join(' and ') : 'the materials';
+      T(crew.x, confirm ? 'Tap again to cancel' : 'Cancel'); C(crew.x, 'danger', confirm);
+      AT(crew.x, 'aria-label', confirm ? 'Confirm: cancel building the ' + busy.name + ' and get ' + refund + ' back' : 'Cancel building the ' + busy.name + ' (refunds ' + refund + ')');
+      T(crew.note, confirm ? 'Cancelling gives back ' + refund + ' in full. The work done is lost.' : '');
+      SHOW(crew.note, confirm);
+    } else {
+      T(crew.t, 'Builders are free'); W(crew.bar, 0); T(crew.left, ''); T(crew.pct, cv0.rows.some(r => r.canBuild) ? 'Choose a building below.' : 'Gather materials with the trades.');
+      crew.confirmAt = -1e9; SHOW(crew.note, false);
+    }
+    C(crew.el, 'busy', !!busy); SHOW(crew.x, !!busy); SHOW(crew.barBox, !!busy);
+    for (const m of K.DEFS.materials) T(crew.matCells[m.id].n, matAmt(state.mats[m.id] || 0));
+    // the painted strip (only drawn while it is the view)
+    const stripOn = !cmp.c3;
+    let paints = 1; // (one painted emblem per refresh: a first paint costs ~10 ms, so opening the tab never stalls a frame)
+    cv0.rows.forEach((row) => {
+      const tl = campTiles[row.id];
+      if (stripOn && tl) {
+        if (tl.tier !== row.tier) {
+          tl.tier = row.tier; tl.art.innerHTML = campArt(row.id, row.tier);
+          for (let k = 0; k < 4; k++) C(tl.b, 'tier-' + k, k === row.tier);
+        }
+        if (!tl.painted && paints-- > 0) { tl.painted = true; const c = hidpi(tl.em, 40, 40); try { D.drawObject(c, CAMP_EMBLEM[row.id] || 'sign', 20, 20, 38); } catch (e) { /* no picture: the building alone */ } }
+        T(tl.lv, row.maxed ? 'Lv 10 \u2605' : 'Lv ' + row.level);
+        const jp = row.building && busy ? busy.progress : 0;
+        SHOW(tl.ring, row.building); C(tl.b, 'building', row.building); C(tl.b, 'maxed', row.maxed); C(tl.b, 'can', row.canBuild);
+        if (row.building) { const off = (100 - jp * 100).toFixed(1); if (tl.fg.__o !== off) { tl.fg.__o = off; tl.fg.style.strokeDashoffset = off; } T(tl.pc, Math.floor(jp * 100) + '%'); }
+        AT(tl.b, 'aria-label', row.name + ', ' + (row.level ? 'level ' + row.level + ' (' + CAMP_TIER[row.tier].toLowerCase() + ')' : 'not built yet') + (row.building ? ', building level ' + busy.level + ', ' + Math.floor(jp * 100) + '% done' : '') + '. Show its card.');
+      }
+      // the card
+      const r = campRows[row.id]; if (!r) return;
+      T(r.lv, 'Lv ' + row.level + ' / ' + row.maxLevel);
+      const pips = r.pips.children; for (let i = 0; i < pips.length; i++) C(pips[i], 'on', i < row.level);
+      T(r.tierT, CAMP_TIER[row.tier]); SHOW(r.tierT, row.level > 0); C(r.tierT, 't' + row.tier, true);
+      for (let k = 0; k < 4; k++) if (k !== row.tier) C(r.tierT, 't' + k, false);
+      T(r.cur, row.effectText); SHOW(r.arrow, !row.maxed); T(r.next, row.maxed ? '' : row.nextText);
+      // the cost: have / need per material, a short one in red (the chips are made once per level and updated in place)
+      const ck = row.level + '|' + row.cost.map(c => c.k).join(',');
+      if (r.costKey !== ck) {
+        r.costKey = ck; r.cost.textContent = ''; r.chips = row.cost.map((c) => { const x = { el: h('span.cp-chip'), t: h('span') }; x.el.append(x.t); r.cost.appendChild(x.el); return x; });
+      }
+      row.cost.forEach((c, i) => {
+        const x = r.chips[i]; if (!x) return;
+        T(x.t, matAmt(Math.min(c.have, c.n)) + ' / ' + F(c.n) + ' ' + c.name); C(x.el, 'short', !c.ok);
+        AT(x.el, 'title', c.ok ? 'Have ' + matAmt(c.have) + ' ' + c.name : 'Short: ' + matAmt(c.have) + ' of ' + F(c.n) + ' ' + c.name);
+      });
+      const why = row.maxed || row.building || row.canBuild ? '' : row.whyNot || '';
+      T(r.why, why); C(r.why, 'busy', why === 'Builders are busy'); SHOW(r.why, !!why);
+      SHOW(r.cost, !row.maxed && !row.building); // (a job's materials are already paid)
+      // the action: Build, the job's progress, or "fully built"
+      SHOW(r.buy, !row.maxed && !row.building); SHOW(r.prog, row.building); SHOW(r.done, row.maxed);
+      if (!row.maxed && !row.building) {
+        T(r.bn, row.level ? 'Build Lv ' + (row.level + 1) : 'Build'); T(r.bc, FT(row.buildTime));
+        OFF(r.buy, !row.canBuild);
+        AT(r.buy, 'aria-label', 'Build the ' + row.name + ' to level ' + (row.level + 1) + ', ' + FT(row.buildTime) + ', costs ' + row.cost.map(c => c.n + ' ' + c.name).join(' and ') + (why ? '. ' + why : ''));
+        AT(r.buy, 'title', why || 'Takes ' + FT(row.buildTime) + ' of play');
+      }
+      if (row.building && busy) {
+        W(r.pBar, busy.progress); T(r.pLeft, FT(Math.ceil(busy.left)));
+        AT(r.prog, 'aria-valuenow', Math.floor(busy.progress * 100)); AT(r.prog, 'aria-label', 'Building level ' + busy.level + ': ' + Math.floor(busy.progress * 100) + '%, ' + FT(Math.ceil(busy.left)) + ' left');
+      }
+      C(r.row, 'building', row.building); C(r.row, 'maxed', row.maxed); C(r.row, 'unbuilt', row.level === 0 && !row.building);
+      // the milestones (behind a disclosure)
+      if (r.perks) {
+        const pk = row.perks.map(p => p.reached ? 1 : 0).join('');
+        if (r.perkKey !== pk) {
+          r.perkKey = pk; r.perkList.textContent = '';
+          row.perks.forEach((p) => r.perkList.appendChild(h('li' + (p.reached ? '.on' : ''), h('span.cp-pl', { text: p.reached ? '\u2713' : 'Lv ' + p.level, 'aria-label': p.reached ? 'Reached' : 'At level ' + p.level }), h('span', { text: p.text }))));
+          T(r.perkN, row.perks.filter(p => p.reached).length + ' / ' + row.perks.length);
+        }
+      }
+    });
+    campFeed(false, cv0);
+  };
+})();
+
 // ------------------------------------------------------------- Ascend panel
 function ascendConfirm() {
   const p = V.prestige(state);
@@ -2080,7 +2405,8 @@ function ascendConfirm() {
     (b) => {
       add(b, h('h3.sub-h', { text: 'You gain' }), h('ul.plain', h('li', { text: F(p.runesNow) + ' rune' + (p.runesNow === 1 ? '' : 's') + ' to spend on permanent rune tracks' })),
         h('h3.sub-h', { text: 'You lose' }), h('ul.plain', h('li', { text: 'Gold, shards, depth progress and hero level' }), h('li', { text: 'Training, the hired party, all gear and the pack' })),
-        h('h3.sub-h', { text: 'You keep' }), h('ul.plain', h('li', { text: 'Trades, runes and rune tracks, achievements, records and settings' }), h('li', { text: 'The Workshop: materials, potions, gems (socketed ones come back) and reagents' })));
+        h('h3.sub-h', { text: 'You keep' }), h('ul.plain', h('li', { text: 'Trades, runes and rune tracks, achievements, records and settings' }), h('li', { text: 'The Workshop: materials, potions, gems (socketed ones come back) and reagents' }),
+          h('li', { text: 'The Camp: every building, and a construction under way' + (state.camp.lv.tavern >= 3 ? '; the Tavern\'s regulars come along hired' : '') })));
     });
 }
 (function buildAscend() {
@@ -2208,7 +2534,9 @@ function slowUpdate() {
     C(tabBtns.gear, 'has-buy', V.inventory(state).items.some(i => i.compare && i.compare.upgrade));
     const p = V.prestige(state);
     C(tabBtns.ascend, 'has-buy', (p.available && p.runesNow >= 1) || V.runes(state).rows.some(r => r.affordable));
+    if (ui.tab !== 'camp') campBadge(V.camp(state)); // (the open Camp panel sets it from its own view)
   }
+  campFollow();
   dirtyGear = false;
   const P = panels[ui.tab]; if (P && P.update) P.update();
   if (emblemGen !== portraitGen) drawEmblem();
@@ -2284,7 +2612,7 @@ document.addEventListener('keydown', (e) => {
     if (tag === 'BUTTON' && kbFocus && el !== cv) return;
     e.preventDefault(); strike(); return;
   }
-  if (k >= '1' && k <= '6') { showTab(TABS[Number(k) - 1].id); return; }
+  if (k.length === 1 && k >= '1' && k <= String(TABS.length)) { showTab(TABS[Number(k) - 1].id); return; }
   if (k === 'ArrowDown' || k === ']') { e.preventDefault(); stairs(1); slowUpdate(); return; }
   if (k === 'ArrowUp' || k === '[') { e.preventDefault(); stairs(-1); slowUpdate(); return; }
   if (k === 'm' || k === 'M') { setMuted(!ui.muted); return; }
@@ -2294,7 +2622,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keyup', (e) => { // a Space keyup must not also click a mouse-focused button
   if ((e.key === ' ' || e.key === 'Spacebar') && !dlg && e.target && e.target.tagName === 'BUTTON' && !kbFocus) e.preventDefault();
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); campRun(); });
 window.addEventListener('pagehide', saveNow);
 window.addEventListener('beforeunload', saveNow);
 
@@ -2306,6 +2634,16 @@ handle.scene3d = { // QA: the 3D scene (null in 2D), its figures and renderer.in
   info() { return s3 ? Object.assign({ mode: s3on() ? '3d' : '2d (lost)' }, s3.info()) : { mode: '2d', quality: ui.quality, off: s3Off }; },
   auto: s3Auto, portraits: pq, get portraitGen() { return portraitGen; }
 };
+handle.camp3d = { // QA: the camp's 3D view (camp3d.js; null until the Camp tab first opens, and in its 2D strip)
+  get c3() { return cmp.c3; }, get mode() { return cmp.c3 ? '3d' : '2d'; }, get running() { return cmp.running; }, get selected() { return cmp.sel; },
+  info() {
+    if (!cmp.c3) return { mode: '2d', opened: cmp.opened, why: !cmp.opened ? 'not opened yet' : !window.DCCamp3D ? 'camp3d.js missing' : cmp.off ? 'failed' : 'the game is in 2D' };
+    let i = null; try { i = cmp.c3.info ? cmp.c3.info() : null; } catch (e) { i = { error: String(e) }; }
+    return Object.assign({ mode: '3d', running: cmp.running, quality: cmp.quality, calm: cmp.calm }, i || {});
+  },
+  select(id) { campSelect(id || null, true); return cmp.sel; }
+};
+handle.refresh = () => slowUpdate(); // QA: redraw the open panel and the tab dots now (after changing the state by hand)
 Object.defineProperty(handle, 'state', { get: () => state, enumerable: true });
 window.DCIdle = handle;
 

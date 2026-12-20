@@ -62,7 +62,8 @@ function makeT() {
       }, [SAVE_KEY, typeof seed === 'string' ? seed : JSON.stringify(seed)]);
     }
     const page = await ctx.newPage();
-    page.on('console', (m) => { if (m.type() === 'error') t.errors.push('console: ' + m.text()); });
+    // (camp3d.js is optional: while it is not in the tree its script tag fails to load, which the page tolerates)
+    page.on('console', (m) => { if (m.type() === 'error' && !(/ERR_FILE_NOT_FOUND/.test(m.text()) && /camp3d\.js$/.test((m.location() || {}).url || ''))) t.errors.push('console: ' + m.text()); });
     page.on('pageerror', (e) => t.errors.push('pageerror: ' + (e && e.message || e)));
     return page;
   };
@@ -134,7 +135,7 @@ const finiteState = (page) => page.evaluate(() => {
   };
   walk(window.DCIdle.state, 'state', 0); return bad.slice(0, 5);
 });
-const TAB_IDS = ['hero', 'party', 'gear', 'trades', 'ascend', 'records'];
+const TAB_IDS = ['hero', 'party', 'gear', 'trades', 'camp', 'ascend', 'records'];
 // which region key a depth belongs to, and one mid-region depth per region
 const regionDepths = (page) => page.evaluate(() => {
   const { core, state } = window.DCIdle, out = {};
@@ -204,7 +205,7 @@ test('strike', async (t) => {
 test('tabs', async (t) => {
   const page = await t.page();
   await boot(page, { figures: false });
-  const names = { hero: 'Hero', party: 'Party', gear: 'Gear', trades: 'Trades', ascend: 'Ascend', records: 'Records' };
+  const names = { hero: 'Hero', party: 'Party', gear: 'Gear', trades: 'Trades', camp: 'Camp', ascend: 'Ascend', records: 'Records' };
   const expectOnly = async (id, how) => {
     for (const o of TAB_IDS) {
       const vis = await page.isVisible('#panel-' + o), sel = await page.getAttribute('#tab-' + o, 'aria-selected');
@@ -212,7 +213,7 @@ test('tabs', async (t) => {
       check(sel === String(o === id), how + ': tab-' + o + ' aria-selected=' + sel);
     }
   };
-  for (let i = 0; i < 6; i++) { await page.keyboard.press(String(i + 1)); await expectOnly(TAB_IDS[i], 'key ' + (i + 1)); }
+  for (let i = 0; i < TAB_IDS.length; i++) { await page.keyboard.press(String(i + 1)); await expectOnly(TAB_IDS[i], 'key ' + (i + 1)); }
   await page.keyboard.press('1');
   for (const id of TAB_IDS.slice().reverse()) {
     await page.click('#tab-' + id); await expectOnly(id, 'click ' + names[id]);
@@ -559,6 +560,176 @@ test('phone party panel', async (t) => {
     wide: [...document.querySelectorAll('#panel-party *, #auraTray *, #herobar *')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > window.innerWidth + 1; }).map(e => e.className || e.tagName).slice(0, 5) }));
   check(r.sw <= r.iw && r.bw <= r.iw, 'horizontal scroll with the Party tab open: ' + JSON.stringify(r));
   check(r.wide.length === 0, 'elements past the right edge: ' + JSON.stringify(r.wide));
+});
+
+// ------------------------------------------------------------------- the Camp
+async function openCamp(page, touch) {
+  if (touch) await page.tap('#tab-camp'); else await page.click('#tab-camp');
+  await page.waitForFunction(() => document.getElementById('panel-camp').classList.contains('on'), null, { timeout: tmo(5000) });
+}
+const giveMats = (page, n) => page.evaluate((n) => { const s = window.DCIdle.state; for (const k of ['ore', 'fish', 'logs', 'herbs']) s.mats[k] = n; window.DCIdle.refresh(); }, n);
+const campRow = (id) => '#panel-camp .cp-row[data-id="' + id + '"]';
+// a fake DCCamp3D that records every call (installed before the page's scripts; a real camp3d.js cannot replace it)
+const CAMP_STUB = () => {
+  const calls = window.__c3calls = [];
+  const rec = (n) => function () { calls.push([n].concat([].slice.call(arguments))); };
+  const stub = { create(o) {
+    calls.push(['create', o && o.canvas && o.canvas.tagName, o && o.quality, o && o.calm]);
+    window.__c3canvas = o && o.canvas;
+    return { setState(s) { calls.push(['setState', JSON.parse(JSON.stringify(s))]); }, pick(x, y) { calls.push(['pick', x, y]); return window.__pickId || null; },
+      select: rec('select'), start: rec('start'), stop: rec('stop'), resize: rec('resize'), setQuality: rec('setQuality'), setCalm: rec('setCalm'), dispose: rec('dispose'), info() { return { stub: true }; } };
+  } };
+  Object.defineProperty(window, 'DCCamp3D', { get() { return stub; }, set() { /* keep the stub */ }, configurable: true });
+};
+
+test('camp build', async (t) => {
+  const page = await t.page();
+  await boot(page, { figures: false });
+  await page.evaluate(() => window.DCIdle.scene3d.setQuality('2d')); // (the strip: the same in every browser)
+  await openCamp(page);
+  await page.waitForFunction(() => document.querySelectorAll('#panel-camp .cp-row').length === 7, null, { timeout: tmo(5000) });
+  check(await page.isVisible('#panel-camp .cp-hint'), 'the first-time hint is missing while nothing stands');
+  await giveMats(page, 999);
+  await page.waitForFunction((s) => !document.querySelector(s + ' .cp-buy').classList.contains('is-off'), campRow('forge'), { timeout: tmo(5000) });
+  await page.click(campRow('forge') + ' .cp-buy');
+  await page.waitForFunction(() => window.DCIdle.state.camp.job && window.DCIdle.state.camp.job.id === 'forge', null, { timeout: tmo(3000) });
+  await page.waitForFunction(() => /Building: Forge to level 1/.test(document.querySelector('#panel-camp .cpc-t').textContent), null, { timeout: tmo(3000) });
+  const r = await page.evaluate(() => ({ prog: !document.querySelector('#panel-camp .cp-row[data-id="forge"] .cp-prog').hidden,
+    others: [...document.querySelectorAll('#panel-camp .cp-row:not([data-id="forge"]) .cp-buy')].map(b => b.classList.contains('is-off') && b.getAttribute('aria-disabled') === 'true'),
+    whys: [...document.querySelectorAll('#panel-camp .cp-row:not([data-id="forge"]) .cp-why')].map(w => w.textContent), cancel: !document.querySelector('#panel-camp .cpc-x').hidden }));
+  check(r.prog && r.cancel, 'the job shows no progress or no Cancel: ' + JSON.stringify(r));
+  check(r.others.every(Boolean) && r.whys.every(w => w === 'Builders are busy'), 'the other Build buttons should be off, saying why: ' + JSON.stringify(r));
+  // the time runs on: the Forge stands at level 1, says so, and logs it
+  await tickCore(page, 31, 0.5);
+  await page.waitForFunction(() => window.DCIdle.state.camp.lv.forge === 1 && /Lv 1 \/ 10/.test(document.querySelector('#panel-camp .cp-row[data-id="forge"] .up-lv').textContent), null, { timeout: tmo(5000) });
+  await page.waitForFunction(() => /The Forge is now level 1/.test(document.getElementById('log').textContent), null, { timeout: tmo(5000) });
+  check(await page.evaluate(() => /Builders are free/.test(document.querySelector('#panel-camp .cpc-t').textContent)), 'the builders strip did not return to idle');
+  check(!(await page.isVisible('#panel-camp .cp-hint')), 'the hint should go once a building stands');
+  // the tab dot: something affordable and the builders free
+  await page.click('#tab-hero'); await page.evaluate(() => window.DCIdle.refresh());
+  check(await page.evaluate(() => document.getElementById('tab-camp').classList.contains('has-buy')), 'the Camp tab has no dot with the builders free and materials in store');
+});
+
+test('camp cancel', async (t) => {
+  const page = await t.page();
+  await boot(page, { figures: false });
+  await openCamp(page);
+  await giveMats(page, 100);
+  await page.evaluate(() => { window.DCIdle.state.camp.lv.tavern = 3; window.DCIdle.refresh(); });
+  await page.click(campRow('tavern') + ' .cp-buy');
+  await page.waitForFunction(() => window.DCIdle.state.camp.job && window.DCIdle.state.camp.job.id === 'tavern', null, { timeout: tmo(3000) });
+  const paid = await page.evaluate(() => ({ fish: window.DCIdle.state.mats.fish, herbs: window.DCIdle.state.mats.herbs }));
+  check(paid.fish < 100 && paid.herbs < 100, 'nothing was paid: ' + JSON.stringify(paid));
+  await page.click('#panel-camp .cpc-x');
+  await page.waitForFunction(() => /Tap again/.test(document.querySelector('#panel-camp .cpc-x').textContent) && /in full/.test(document.querySelector('#panel-camp .cpc-note').textContent), null, { timeout: tmo(3000) });
+  check(await page.evaluate(() => !!window.DCIdle.state.camp.job), 'one tap must not cancel');
+  await page.click('#panel-camp .cpc-x');
+  await page.waitForFunction(() => !window.DCIdle.state.camp.job, null, { timeout: tmo(3000) });
+  const back = await page.evaluate(() => ({ fish: window.DCIdle.state.mats.fish, herbs: window.DCIdle.state.mats.herbs, lv: window.DCIdle.state.camp.lv.tavern }));
+  check(back.fish >= 99.9 && back.herbs >= 99.9 && back.lv === 3, 'not refunded: ' + JSON.stringify(back));
+  await page.waitForFunction(() => /called off/.test(document.getElementById('log').textContent), null, { timeout: tmo(3000) });
+});
+
+test('camp 3D wiring', async (t) => {
+  const page = await t.page();
+  await page.context().addInitScript(CAMP_STUB);
+  await boot(page, { figures: false });
+  if (!(await page.evaluate(() => window.DCIdle.scene3d.mode === '3d'))) t.skip('no WebGL: the camp stays 2D');
+  check(await page.evaluate(() => window.__c3calls.length === 0), 'the 3D camp must wait for the tab');
+  await giveMats(page, 999);
+  await page.evaluate(() => { window.DCIdle.state.camp.lv.shrine = 4; });
+  await openCamp(page);
+  await page.waitForFunction(() => window.__c3calls.some(c => c[0] === 'start'), null, { timeout: tmo(3000) });
+  let c = await page.evaluate(() => window.__c3calls);
+  const creates = c.filter(x => x[0] === 'create');
+  check(creates.length === 1 && creates[0][1] === 'CANVAS' && creates[0][2] === (await page.evaluate(() => window.DCIdle.ui.quality)), 'create: ' + JSON.stringify(creates));
+  check(await page.evaluate(() => window.__c3canvas === document.querySelector('#panel-camp canvas.camp3d') && !window.__c3canvas.hidden), 'not the camp canvas, or hidden');
+  check(await page.evaluate(() => document.querySelector('#panel-camp .cp-strip').hidden), 'the 2D strip shows beside the 3D view');
+  const st = c.filter(x => x[0] === 'setState').pop();
+  check(st && st[1].levels.shrine === 4 && st[1].levels.forge === 0 && st[1].job === null && Object.keys(st[1].levels).length === 7, 'setState levels: ' + JSON.stringify(st));
+  check(await page.evaluate(() => window.DCIdle.camp3d.mode === '3d' && window.DCIdle.camp3d.running), 'QA handle');
+  // a job: setState carries it with its progress, a few times a second
+  await page.click(campRow('library') + ' .cp-buy');
+  await sleep(1500);
+  c = await page.evaluate(() => window.__c3calls.filter(x => x[0] === 'setState' && x[1].job));
+  check(c.length >= 3 && c[0][1].job.id === 'library' && c[c.length - 1][1].job.progress > c[0][1].job.progress, 'job feed: ' + c.length + ' ' + JSON.stringify(c.slice(-1)));
+  check(c.length <= 12, 'setState too often: ' + c.length + ' in 1.5 s');
+  // tab switches stop and start it
+  const n0 = await page.evaluate(() => window.__c3calls.length);
+  await page.click('#tab-hero');
+  check(await page.evaluate((n) => window.__c3calls.slice(n).some(x => x[0] === 'stop') && !window.DCIdle.camp3d.running, n0), 'no stop when the tab closed');
+  await openCamp(page);
+  check(await page.evaluate((n) => window.__c3calls.slice(n).some(x => x[0] === 'start'), n0), 'no start when the tab opened again');
+  check(await page.evaluate(() => window.__c3calls.filter(x => x[0] === 'create').length === 1), 'created twice');
+  // a tap on the view picks a building: its card is selected and scrolled to
+  await page.evaluate(() => { window.__pickId = 'watchtower'; });
+  const box = await (await page.$('#panel-camp canvas.camp3d')).boundingBox();
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5);
+  await page.waitForFunction(() => document.querySelector('#panel-camp .cp-row[data-id="watchtower"]').classList.contains('sel'), null, { timeout: tmo(3000) });
+  c = await page.evaluate(() => window.__c3calls);
+  const pk = c.filter(x => x[0] === 'pick').pop();
+  check(pk && Math.abs(pk[1] - (box.x + box.width * 0.6)) < 2, 'pick got no client coordinates: ' + JSON.stringify(pk));
+  check(c.filter(x => x[0] === 'select').pop()[1] === 'watchtower', 'select(watchtower) not called');
+  await page.waitForFunction(() => { const r = document.querySelector('#panel-camp .cp-row[data-id="watchtower"]').getBoundingClientRect(), p = document.getElementById('panels').getBoundingClientRect(); return r.top >= p.top - 1 && r.bottom <= p.bottom + 1; }, null, { timeout: tmo(3000) }).catch(() => { throw new Error('the picked card was not scrolled into view'); });
+  // a tap on a card selects its building in the view
+  await page.click(campRow('forge') + ' .cp-name');
+  check(await page.evaluate(() => window.__c3calls.filter(x => x[0] === 'select').pop()[1] === 'forge'), 'card tap did not select(forge)');
+  // a dialog over it stops it; the settings switch follows
+  await openSettings(page);
+  check(await page.evaluate(() => !window.DCIdle.camp3d.running), 'still running under a dialog');
+  await closeDialog(page);
+  check(await page.evaluate(() => window.DCIdle.camp3d.running), 'not restarted after the dialog');
+  await page.evaluate(() => window.DCIdle.scene3d.setQuality('2d'));
+  check(await page.evaluate(() => window.__c3calls.some(x => x[0] === 'dispose') && !document.querySelector('#panel-camp .cp-strip').hidden), '2D quality should dispose the 3D camp and show the strip');
+  await page.evaluate(() => window.DCIdle.scene3d.setQuality('low'));
+  check(await page.evaluate(() => { const cr = window.__c3calls.filter(x => x[0] === 'create'); return cr.length === 2 && cr[1][2] === 'low'; }), 'back to 3D should create it again at the new quality');
+});
+
+test('camp 2D strip', async (t) => {
+  const page = await t.page();
+  await boot(page, { figures: false });
+  await page.evaluate(() => { window.DCIdle.scene3d.setQuality('2d'); Object.assign(window.DCIdle.state.camp.lv, { forge: 0, tavern: 1, library: 3, shrine: 4, storehouse: 7, apothecary: 8, watchtower: 10 }); });
+  await openCamp(page);
+  await page.waitForFunction(() => document.querySelectorAll('#panel-camp .cp-tile .cpt-art svg').length === 7, null, { timeout: tmo(5000) });
+  const r = await page.evaluate(() => [...document.querySelectorAll('#panel-camp .cp-tile')].map(b => [b.getAttribute('data-id'), [0, 1, 2, 3].find(k => b.classList.contains('tier-' + k)), b.querySelector('.cpt-lv').textContent]));
+  const want = { forge: 0, tavern: 1, library: 1, shrine: 2, storehouse: 2, apothecary: 3, watchtower: 3 };
+  check(r.length === 7 && r.every(x => want[x[0]] === x[1]), 'tiers: ' + JSON.stringify(r));
+  check(await page.evaluate(() => window.DCIdle.camp3d.mode === '2d' && !document.querySelector('#panel-camp .cp-strip').hidden), 'the strip is not the view');
+  await page.click('#panel-camp .cp-tile[data-id="apothecary"]');
+  await page.waitForFunction(() => document.querySelector('#panel-camp .cp-row[data-id="apothecary"]').classList.contains('sel'), null, { timeout: tmo(3000) });
+  // a job shows its ring
+  await page.evaluate(() => { const { core, state } = window.DCIdle; Object.assign(state.mats, { ore: 999, fish: 999, logs: 999, herbs: 999 }); core.actions.build(state, 'library'); core.tick(state, 60); window.DCIdle.refresh(); });
+  await page.waitForFunction(() => { const t = document.querySelector('#panel-camp .cp-tile[data-id="library"]'); return !t.querySelector('.cpt-ring').hidden && /%/.test(t.querySelector('.cpt-pct').textContent); }, null, { timeout: tmo(3000) });
+});
+
+test('camp phone', async (t) => {
+  const page = await t.page({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await boot(page, { figures: false });
+  await giveMats(page, 300);
+  await page.evaluate(() => { const { core, state } = window.DCIdle; Object.assign(state.camp.lv, { forge: 10, tavern: 5 }); core.actions.build(state, 'shrine'); });
+  await openCamp(page, true);
+  await page.waitForFunction(() => document.querySelectorAll('#panel-camp .cp-row').length === 7, null, { timeout: tmo(5000) });
+  await sleep(400);
+  const r = await page.evaluate(() => ({ iw: window.innerWidth, sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth,
+    wide: [...document.querySelectorAll('#panel-camp *, #tabs *')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > window.innerWidth + 1; }).map(e => e.className || e.tagName).slice(0, 5),
+    tall: Math.max(...[...document.querySelectorAll('#panel-camp .cp-row')].map(e => e.getBoundingClientRect().height)) }));
+  check(r.sw <= r.iw && r.bw <= r.iw, 'horizontal scroll with the Camp tab open: ' + JSON.stringify(r));
+  check(r.wide.length === 0, 'elements past the right edge: ' + JSON.stringify(r.wide));
+  check(r.tall < 420, 'a building card is too tall on a phone: ' + r.tall + 'px');
+});
+
+test('camp save and reload', async (t) => {
+  const page = await t.page();
+  await boot(page, { figures: false });
+  await page.evaluate(() => { const { core, state } = window.DCIdle; Object.assign(state.mats, { ore: 999, fish: 999, logs: 999, herbs: 999 }); Object.assign(state.camp.lv, { forge: 3, watchtower: 6 }); core.actions.build(state, 'apothecary'); core.tick(state, 10); window.DCIdle.save(); });
+  const before = await page.evaluate(() => JSON.parse(JSON.stringify(window.DCIdle.state.camp)));
+  await page.reload();
+  await page.waitForFunction(() => !!window.DCIdle && !!window.DCIdle.state, null, { timeout: tmo(30000) });
+  const after = await page.evaluate(() => JSON.parse(JSON.stringify(window.DCIdle.state.camp)));
+  check(after.lv.forge === 3 && after.lv.watchtower === 6, 'levels lost: ' + JSON.stringify(after.lv));
+  check(after.job && after.job.id === 'apothecary' && after.job.t <= before.job.t + 0.01 && after.job.t > 0, 'the job did not survive: ' + JSON.stringify(before.job) + ' -> ' + JSON.stringify(after.job));
+  await openCamp(page);
+  await page.waitForFunction(() => /Building: Apothecary to level 1/.test(document.querySelector('#panel-camp .cpc-t').textContent), null, { timeout: tmo(5000) });
 });
 
 // ------------------------------------------------------------------- runner
