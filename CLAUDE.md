@@ -18,9 +18,8 @@ and an offline catch-up are the same maths and can be tested headless.
 
 The full game (rules and data, v2, 2026-12-20): 8 classes, 8 peoples in 2 factions, 13 trades, 18 zones to level
 100, 12 material tiers, 10 gear slots, drop tables, rare beasts, collectibles, potions and elixirs, enchants, offline
-for all of it, save v2 with a v1 migration. The page (ui.js, scene3d.js) still shows only the core slice (see
-"UI follow-up" under Rules API). Stubs, not built yet: quests (zone `quests` ids only), talents, masterwork, house,
-loadouts, a simulated realm, achievements.
+for all of it, save v2 with a v1 migration; the page shows all of it (2026-12-20). Stubs, not built yet: quests
+(zone `quests` ids only), talents, masterwork, house, loadouts, a simulated realm, achievements.
 
 ### Stats and formulas
 
@@ -154,28 +153,61 @@ Layout chosen by the user 2026-12-20 from an idle MMO they play (its structure, 
 Full window, no page scroll; dark warm panels, thin dark-gold lines, amber accent, serif small-caps headings,
 rarity colours Common grey, Fine green, Superior blue, Heroic purple, Mythic orange-gold.
 
-- **Top bar**: title, hero name and "Level N People Class", Health / Mana (Pyromancer only) / XP bars with the
-  text inside, coins, the offline cap badge, Save (save text, copy, download) and Menu.
-- **Left nav** in groups: Gathering (Mining, Fishing), Crafting (Smithing, Cooking), Adventure (Combat, Hero),
-  Town (Merchant, Records); icon, name, level, a thin XP line, "!" when a level opened something.
+Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js holds no content tables.
+
+- **New game**: the hero's portrait (3D, in the chosen look) with name, summary of the pair's perks and Begin; the
+  8 classes as rows (small 3D picture, name, weapons, line; the chosen row opens its perks); the 8 peoples as rows
+  under their two factions (faction name and line); a people that can't be the class (`canPlay`) is greyed and
+  disabled with the reason ("Gnomes are never Vowblades"); picking a class the people can't be moves the people
+  to the first of the same faction who can.
+- **Top bar**: title, hero name and "Level N People Class · Faction", Health (and the Aegis ward) / Mana (casters;
+  Kindling) / XP bars with the text inside, coins, the offline cap badge, Save (save text, copy, download) and Menu.
+- **Left nav** in groups: Gathering (Mining, Woodcutting, Herbalism, Fishing, Skinning), Crafting (Smithing,
+  Woodworking, Leatherworking, Tailoring, Alchemy, Cooking, Enchanting, Jewelcrafting), Adventure (Combat, Hero,
+  Collection), Town (Merchant, Records); icon, name, level (red when at the trade cap), a thin XP line, "!" when a
+  level opened something, a band's zone opened or a first collectible came.
 - **Centre**: the 3D scene as a banner (37% of the column) with the **task card** over its top-left (task name,
   "N done / slain", the action or foe-HP bar, Stop, queued chips with x); then the **First steps** guide card
   (k of N, title, line, reward, Show me, Hide); then the selected page (scrolls); then the **log dock** with tabs
   All, Combat, Loot, Trades, Your story (the saved `state.log` milestones).
-  - Trade pages: header and level, description, notice of the next unlock, XP bar, tool line, a count choice, one
-    row per node / recipe (icon, level, time, XP, inputs -> output with have-counts, Start / Queue).
-  - Combat page: the hero's fight numbers (two rows, dotted), level-band pills (one per zone, built from ZONES),
-    the band's zone header with its kind tag and a Roam button, then **foe cards** (DC3D portrait, name, level and
-    health, difficulty word by level gap, XP, coins, every drop with its chance), Fight / Queue on each card;
-    a card fixes the fight to that foe (`foeLvl`, elite card `elite:'only'`).
-  - Hero (heroStats, perks, tools), Merchant (stacks, junk gear), Records (state.stats).
-- **Right column**: icon tabs Bag (help line with total value, rarity legend, square tiles: gear then
-  materials; a click opens a popover with stats, the worn compare and Equip / Sell / Salvage, or Use / Sell for
-  materials), Equipment (the 7 slots in a body layout plus the tools, summed stats), Abilities (class and people
-  perks, how often each fires, live counters in a fight).
-- **Phone** (<= 820 px): compact top bar, the scene on top, a bottom tab bar Tasks (page chips + page), Bag, Log.
-- Fights in the scene: hero on the left, the foe walks in from the right; strikes, hits, deaths and loot timed to
-  the rules' events. On return, an offline summary.
+  - Trade pages ("TRADE · LEVEL N"): description, the trade cap notice ("Mining can reach level 16 at your hero
+    level; reach hero level 10 to raise it to 40", red "Capped." when there), XP bar (full and "Capped at level N"
+    at the cap), tool line (tool and tier, speed, who makes better) or the craft speed line, the next unlock, 12
+    tier pills (named by the trade's material, level under; the page opens at the best tier the trade can do), a
+    count choice, then rows per node / recipe (icon, level, time, XP, "can make N", inputs with have-counts ->
+    output, Start / Queue), crafts grouped (Materials, Tools, Weapons and off-hands, Armour, Jewellery, Food,
+    Healing draughts, Elixirs); the hero's own class gear and armour family are marked. Enchanting: pick one of
+    the 10 slots (its current enchant shown), then that slot's enchant of each tier. Mining notes the gem chance.
+  - Combat page: the hero's fight numbers (health, weapon, power, speed, armour, damage/s, best food and potion
+    with counts, critical, block, working elixirs with time left), 9 level-band pills, the band's two zones as tabs
+    (kind tag from `Z.tag`, Open land / Delve), the zone header with Roam (elites now and then | no elites) and its
+    line, then **foe cards** from `foeDrops` (DC3D portrait, name, level range and health, difficulty word, XP,
+    coins, swing time, every drop with its exact chance down to 0.0002%: goods, essence, each gear rarity,
+    collectibles), Fight / Queue fix the hunt to that foe (`foe` index; elite card `elite:'only'`, gold); a
+    **rare beast** card per rare (purple-silver frame, title and kind, "Rare: appears now and then while you
+    roam", its trophy) with "Roam to find it" (rares only come while roaming).
+  - Hero: numbers, faction card, class kit and people perks side by side, the Stalker's companion chooser (four
+    beast cards with portraits, `setPet`) or the Hexbinder's Bound Spirit, working elixirs, slot enchants, tools.
+  - Collection: counts (collected, trophies, mounts, rare beasts slain); per band, each zone's elite trophy, rare
+    trophies and mount (found: name, count, when; not found: a dark silhouette and where it comes from with its
+    chance); a list of every rare beast with its portrait (greyed until slain) and kill count.
+  - Merchant (stacks grouped by kind, junk gear), Records (state.stats, every trade's level).
+- **Right column**: icon tabs Bag (help line with total value, rarity legend, gear tiles (rings: Wear left / right),
+  materials in groups with group chips: Food and drink, Ore and bars, Wood, Herbs and cloth, Fish, Hides and
+  leather, Gems and essences, Goods, Junk; a click opens a popover with stats and the worn compare and Equip / Sell
+  / Salvage, or for food, potions and elixirs Eat / Drink (`useItem`), plus the trade page that uses it), Equipment
+  (the 10 slots in a body layout: ring, head, neck / weapon, chest, off-hand / hands, legs, ring / feet; slot
+  enchants in violet; the 5 tools; summed stats), Abilities (all 8 class kits and 8 peoples: how often each fires,
+  live counters in a fight: next special, kindling, hex left, ward, Aegis used, sundered, rage, companion).
+- **Log**: every v2 event has a line (drinks, elixirs and their end, Mending / Mercy heals, the ward, sunder, hex
+  ticks, the companion's strikes, rare beast appears and falls, collectibles, enchants, bonus gathers); combat
+  lines to Combat, loot and collectibles to Loot, trade lines to Trades, the saved milestones (rare finds too) to
+  Your story.
+- **Phone** (<= 820 px): compact top bar, the scene on top, a bottom tab bar Tasks (page chips for all 18 pages,
+  scrolling, + page), Bag, Log.
+- Fights in the scene: hero on the left, the foe walks in from the right, the Stalker's beast or the Hexbinder's
+  Bound Spirit (a pale glowing specter) between them a step back; strikes, hits, deaths and loot timed to the
+  rules' events; a rare beast comes with a purple ring and banner. On return, an offline summary.
 
 ### First steps guide
 
@@ -205,19 +237,39 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
   `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/scene3d.js`, `src/icons.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
-- `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { key: url, gear(base, tier) }`, keys = the
-  data.js bag keys plus nav_*, tab_*, guide, coins. Optional: without it (or when an image fails) ui.js draws a
-  tinted tile with the item's initials, and the browser test ignores the missing file's load error.
+- `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
+  tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
+  food/dish/pot/might/guard/swift 1..12, burnt, the 38 goods), `<base><tier>` through gear() and `<tool><tier>`
+  through tool() (tiers 1..12), the collectible ids (`<zone>_trophy`, `<zone>_mount`, `<zone>_rareN`), `nav_<page>`
+  for the 18 pages, `tab_bag|equipment|abilities`, `people_<id>`, `pet_<fam>` (fallback when no portrait), coins;
+  `ui.iconKeys()` lists what a session asked for. Optional: without an icon (or when an image fails) ui.js draws a
+  tinted tile with the item's initials.
 - `afk/src/`: the game. Keep rule/simulation files free of DOM and THREE, exporting to `window` in the browser and
   to `module.exports` under Node, so they can be tested headless.
   - `data.js`, `rules.js`: the rules (see Rules API).
-  - `scenery3d.js` (DCScenery3D) and `fx3d.js` (DCFx3D): copied from Depthcrawl Idle's `idle/` (same author). The
-    zones use its regions beast (Bramblewood), dungeon (Old Delvings), swamp (Sunken Fen), undead (Barrow Downs);
-    mining the construct mine, fishing the swamp's bank; AFK's own `afkSmithy` (anvil) and `afkCamp` (brazier) are
-    added before its hazards. fx3d unchanged: fireball, rage, backstab, warcry, smite and heal are used.
-  - `scene3d.js` (AFKScene): the 3D view, no rules. Hero (DC3D.hero, class look + people race, gear tiers from worn
-    items: `heroLook`) left at (0, 0, 0.25), foe (DC3D.creature, roster entry; elites boss:true and a gold ring) at
-    foeX by its size, walking in on 'approach'. Blows are timed to the events (swing/cast -> clip, the hit number at
+  - `scenery3d.js` (DCScenery3D) and `fx3d.js` (DCFx3D): copied from Depthcrawl Idle's `idle/` (same author), with
+    AFK's additions marked "(Depthcrawl AFK)": a region may carry `tint` / `leaf` (multiplied into its materials,
+    ground, bark, leaves and grass); the trades' places `afkSmithy`, `afkCamp`, `afkGrove`, `afkHerbs`, `afkHunt`,
+    `afkWoodshop`, `afkTannery`, `afkLoom`, `afkStill`, `afkShrine`, `afkJeweller` (DC3D.scenery furniture, props,
+    trees, anvils, the forge; no blobs); and `afk_<zone>` places for the eight zones that share a region (a base
+    region's build in the zone's tint and air, the base's weather). Zone -> place (scene3d `ZONE_REGION`):
+    Bramblewood beast, Old Delvings dungeon, Sunken Fen swamp, Barrow Downs undead, Rustgut construct, Ashdune
+    desert, Hollowcrown Keep human, Rimefang tundra, Drowned Chapel sea, Abyssal Gate cultist; Saltmarrow (sandy
+    swamp), Thornwild (dark beast), Necropolis (dark desert), Wyrmspine (grey rock tundra), Undervault (cold
+    construct), Brinewrack (stormy sea), Cinder Throne (red dungeon), Frostcrown (bright ice tundra) their
+    afk_<zone>. Trade -> place (`WORK_REGION`): mining construct + ore rock, woodcutting afkGrove, herbalism
+    afkHerbs, fishing swamp, skinning afkHunt + the tier's quarry lying dead (a DC3D beast), smithing afkSmithy,
+    woodworking afkWoodshop, leatherworking afkTannery, tailoring afkLoom, alchemy afkStill, cooking afkCamp,
+    enchanting afkShrine, jewelcrafting afkJeweller. fx3d unchanged: fireball, rage, backstab, warcry, smite, heal,
+    curse (hex, enchanting), shield (Aegis) are used.
+  - `scene3d.js` (AFKScene): the 3D view, no rules. Hero (DC3D.hero: `CLASS_LOOK` warden Fighter, purse Rogue,
+    pyro Wizard, stalker Ranger, lantern Cleric (a holy book for the shield), vow Paladin, reaver Barbarian, hex
+    Warlock; `RACE` from the people; pieces at the look tier of what is worn (12 tiers mapped onto DC3D's 7 per
+    family), in the worn item's armour family; `heroLook`) left at (0, 0, 0.25), foe (DC3D.creature, roster entry;
+    elites boss:true and a gold ring, rares a purple ring and banner) at foeX by its size, walking in on 'approach';
+    the companion (`setCompanion(view.pet)`: wolf from the beast roster, hawk, panther, cave bear from the extras,
+    the Bound Spirit as the undead roster's specter made see-through) at (0.34, 0, -0.62) in fights, striking on
+    swing {hand: pet|spirit}. Ore crystals of all 12 tiers (`ORE`). Blows are timed to the events (swing/cast -> clip, the hit number at
     the clip's hitTime or the fireball's hitAt), DOM floating text, banners, DC3D.bursts. Camera from +z, 11 degrees
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. `sync(view)` repairs the
     foe when events were missed (a slow frame).
@@ -238,16 +290,25 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   Nothing renders while the tab is hidden.
 - Save: localStorage `depthcrawl-afk` = JSON `{v, lastSeen (ms), save: AFK.serialize(state)}`, every 10 s, on
   visibilitychange hidden, pagehide and beforeunload. Menu: auto-wear toggle, export/import save text, reset.
-- Debug hook `window.__afk`: `state`, `view()`, `scene` (`info()`: figures, region, event counts, fps), `ui`,
-  `timeScale` (get/set), `advance(s)`, `save()`, `load()`, `newGame(o)`, `awayFor(s)` (moves lastSeen back, reloads),
-  `lastOffline`. `game.foePortrait(zone, def)` draws a foe card's picture with `DC3D.portrait` (the roster entry).
+- Debug hook `window.__afk`: `state`, `view()`, `scene` (`info()`: figures, region, station, companion, event
+  counts, fps), `ui`, `timeScale` (get/set), `advance(s)`, `save()`, `load()`, `newGame(o)`, `awayFor(s)` (moves
+  lastSeen back, reloads), `lastOffline`, `setLevel(n)`, `grantGear(tier, rar)` (every slot in the class's own
+  weapons and family, rings, amulet, food). `game.foePortrait(zone, def)` draws a foe card's (or a pet's) picture
+  with `DC3D.portrait`; `game.portrait(o, size)` the new-game hero; `game.use(key)` eats / drinks from the bag.
 - Browser test: `node afk/test/browser.test.js` opens headed Chromium on the GPU on the left monitor (plus the flags
   that stop a covered window being throttled to 1 fps: without them a window under others crawls and tests time out).
-  Covers the new-game screen, every class to a kill, each zone mid-fight with a crit, an elite, nav pages and "!"
-  marks, the four trades from their pages with the task card, queue chips and Stop, the combat page's foe cards, the
-  guide (first kill pays, Show me, Hide), log tabs, the bag popover (equip, sell, use), equipment and abilities,
-  hero / merchant / records, save/reload and the Save button, a 2 h offline summary, fps, 1920x1080 and phone
-  390x844 (tasks, bag, log); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
+  Covers the new-game screen (class rows with pictures, faction groups), a disallowed pair, each of the 8 classes
+  (each with another people) to a first won fight (companion figures for Stalker and Hexbinder), one zone of each
+  band mid-fight with a different class, a tour of the other nine zones' places, an elite, a rare beast (callout,
+  task card, log), all 18 nav pages and "!" marks, mining / cooking with the task card, queue chips and Stop, all
+  13 trade pages starting a task in their place, the combat page (cards, bands, zone tabs, rare card, roam), the
+  guide, log tabs with the v2 events, the bag (rings, groups, popover equip / sell / use), equipment with 10 slots
+  and enchants, potion and elixir use, the Hexbinder's abilities, the pet chooser, the collection, hero / merchant
+  / records, save/reload, a v1 save loading in the page, a 2 h offline summary, fps, 1920x1080 and phone 390x844
+  (tasks, alchemy, collection, bag, equipment, log); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
+  A missing `models/parts/*_PARTS.js` is noted, not failed: the Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF) and
+  Dragonborn (DBN) heroes' figure data was never copied from the Idle build (`build-idle-3d.py` copies only
+  `DC_USED_PARTS`; `--parts all` would bring them), so DC3D builds those heroes without the shapes those files hold.
 
 ## Rules API
 
@@ -284,11 +345,9 @@ V1, and helpers tierFor(ilvl), gearAt(key, ilvl), affixScale(id, ilvl), enchValu
   Blow|Withering Hex|Dragon Breath}; cast {hex}; dot {name, amount, heal}; heal {source: Mending Light|Vow of
   Mercy, amount}; buff {kind, key, v, until}; ward {amount}; hit {ward} (soaked); sunder; drink {pot, amount}; buffEnd {kind}; collect {key,
   first}; loot {rare, ess, goodsList, collect}; craft {kept, n}; gather {gem}. `state.log` keeps the last 100 lines.
-- **UI follow-up** (ui.js and scene3d.js were not changed with v2): ui.js's CLASS_TEXT / PEOPLE_TEXT / ZONE_TEXT /
-  ZONE_KIND and SLOT_NAME know only the v1 ids (the new-game screen breaks on the new classes, so every browser
-  test fails at start); the smithing page reads `D.RECIPES[K.offhand + tier]` (null for the Bloodreaver; the shield
-  and staff moved to woodworking); scene3d's ZONE_REGION, ORE[tier-1] (tiers past 5), CLASS_LOOK and RACE cover
-  only v1. The class/people/zone text now lives in data.js (`name`, `role`, `line`, `perks`) for the UI to read.
+- **Assets follow-up**: the Gnome, Tiefling and Dragonborn heroes need their `models/parts` files (re-run
+  `build-idle-3d.py --parts all` on the Idle branch and copy); most v2 icons are still missing from `afk/icons/`
+  (the screen falls back to initials).
 
 Code and patterns to borrow (read only): Depthcrawl Idle's `idle/` on `claude/jolly-euler-pyeobq` (deterministic
 core.js with live and analytic forms, scene3d.js, fx3d.js, scenery3d.js, camp3d.js, ui.js, browser tests) and

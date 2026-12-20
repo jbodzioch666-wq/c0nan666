@@ -1,16 +1,17 @@
 /* ==========================================================================
  * DEPTHCRAWL AFK - scene3d.js  (the 3D fight view; THREE and DC3D only, no game rules)
  * ==========================================================================
- * One classic script, one global: AFKScene. It owns a WebGL canvas inside a container and draws the hero and the foe
- * (DC3D figures from m3d.js) in the zone's place (DCScenery3D, scenery3d.js), with the skill effects of fx3d.js
- * (DCFx3D), the particle bursts of DC3D.bursts and DOM text over the canvas (damage numbers, callouts, banners).
+ * One classic script, one global: AFKScene. It owns a WebGL canvas inside a container and draws the hero, the foe and the
+ * hero's companion (DC3D figures from m3d.js) in the zone's place (DCScenery3D, scenery3d.js), with the skill effects of
+ * fx3d.js (DCFx3D), the particle bursts of DC3D.bursts and DOM text over the canvas (damage numbers, callouts, banners).
  * main.js hands it the rules' events and a little of view(); it never reads the rules itself.
  *
  *   AFKScene.available()               -> true when THREE, DC3D and WebGL are there
  *   AFKScene.create({container, text}) -> scene | null
- *       text(e) -> string | null       labels for gather / craft / loot events (main.js names them from AFK_DATA)
+ *       text(e) -> string | null       labels for gather / craft / loot / drink / buff / collect events (main.js names them)
  *   scene
- *     .setHero({cls, people, gear})    the hero's look: class, people, worn items ({slot: {tier, rar}}); rebuilt when it changes
+ *     .setHero({cls, people, gear})    the hero's look: class, people, worn items ({slot: {tier, rar, base, fam}}); rebuilt when it changes
+ *     .setCompanion({kind, fam}|null)  the Stalker's beast (wolf | hawk | panther | bear) or the Hexbinder's Bound Spirit, by the hero in fights
  *     .setContext(ctx)                 {mode:'fight', zone} | {mode:'work', trade, tier}: the place, its light, the station
  *     .sync(v)                         every frame: {phase, foe} from view(): spawns or drops the foe figure to match
  *     .events(list)                    the rules' events of this frame, in order
@@ -19,15 +20,35 @@
  *     .dispose()
  *
  * The stage (world units = Depthcrawl tiles): the hero's feet at (0, 0, 0.25) facing +x (turned FACE toward the camera, a
- * three-quarter view), the foe at (foeX, 0, 0) facing -x, foeX from its size (1.15 - 2.8). The camera looks from +z, 11 degrees
- * down, drifting slowly side to side, at the distance that keeps both figures inside the view's safe area (clear of the bars).
+ * three-quarter view), the foe at (foeX, 0, 0) facing -x, foeX from its size (1.15 - 2.8), the companion behind the hero at
+ * (-0.35, 0, -0.45). The camera looks from +z, 11 degrees down, drifting slowly side to side, at the distance that keeps all the
+ * figures inside the view's safe area (clear of the bars).
+ * Places: each of the 18 zones has one (ZONE_REGION: a region of scenery3d.js, or an afk_<zone> variant of one in the zone's
+ * own tint, air and weather) with its own light (ZONE_LIGHT); each trade has its work place (WORK_REGION) and station.
  * ========================================================================== */
 (function () {
   'use strict';
 
-  var ZONE_REGION = { bramblewood: 'beast', delvings: 'dungeon', fen: 'swamp', barrows: 'undead' };
-  var ZONE_HAZARD = { bramblewood: 0.7, delvings: 0, fen: 0.75, barrows: 0.9 };
-  var WORK_REGION = { mining: 'construct', smithing: 'afkSmithy', fishing: 'swamp', cooking: 'afkCamp' };
+  // the zones' places: the first four and one zone of each other region use the region itself; zones that share a region use
+  // scenery3d's afk_<zone> variant of it
+  var ZONE_REGION = {
+    bramblewood: 'beast', delvings: 'dungeon', fen: 'swamp', barrows: 'undead',
+    saltmarrow: 'afk_saltmarrow', rustgut: 'construct', ashdune: 'desert', crownkeep: 'human',
+    rimefang: 'tundra', drownchapel: 'sea', thornwild: 'afk_thornwild', necropolis: 'afk_necropolis',
+    wyrmspine: 'afk_wyrmspine', undervault: 'afk_undervault', brinewrack: 'afk_brinewrack', cinderthrone: 'afk_cinderthrone',
+    frostcrown: 'afk_frostcrown', abyss: 'cultist'
+  };
+  // how thick each zone's weather is (scenery3d setHazard)
+  var ZONE_HAZARD = {
+    bramblewood: 0.7, delvings: 0, fen: 0.75, barrows: 0.9, saltmarrow: 0.3, rustgut: 0.6, ashdune: 0.9, crownkeep: 0.7,
+    rimefang: 0.9, drownchapel: 0.8, thornwild: 1.1, necropolis: 0.5, wyrmspine: 0.55, undervault: 0.45, brinewrack: 1.4,
+    cinderthrone: 0, frostcrown: 1.5, abyss: 1.4
+  };
+  var WORK_REGION = {
+    mining: 'construct', woodcutting: 'afkGrove', herbalism: 'afkHerbs', fishing: 'swamp', skinning: 'afkHunt',
+    smithing: 'afkSmithy', woodworking: 'afkWoodshop', leatherworking: 'afkTannery', tailoring: 'afkLoom', alchemy: 'afkStill',
+    cooking: 'afkCamp', enchanting: 'afkShrine', jewelcrafting: 'afkJeweller'
+  };
   var WORK_HAZARD = { mining: 0.6, smithing: 0.6, fishing: 0.5, cooking: 0.4 };
   // each place's light: hemi [sky, ground, intensity], key [colour, intensity], rim [colour, intensity], torch intensity
   var LIGHT = {
@@ -35,18 +56,49 @@
     dungeon:   { hemi: [0xd8dcea, 0x2a2018, 0.58], key: [0xffd6a0, 1.25], rim: [0x9fb4ff, 0.9],  torch: 1.4 },
     swamp:     { hemi: [0xcadcb8, 0x1a2214, 0.66], key: [0xeef2c0, 1.15], rim: [0x88c8a0, 0.95], torch: 0.2 },
     undead:    { hemi: [0xccccE4, 0x181020, 0.58], key: [0xccd4ff, 1.1],  rim: [0xb48cff, 1.1],  torch: 0.45 },
-    construct: { hemi: [0xe4d6c6, 0x302010, 0.66], key: [0xffcc98, 1.3],  rim: [0xffa060, 0.85], torch: 1.1 }
+    construct: { hemi: [0xe4d6c6, 0x302010, 0.66], key: [0xffcc98, 1.3],  rim: [0xffa060, 0.85], torch: 1.1 },
+    desert:    { hemi: [0xf2e0c4, 0x3a2614, 0.7],  key: [0xffe0b0, 1.35], rim: [0xffb070, 0.8],  torch: 0.6 },
+    tundra:    { hemi: [0xd8e6ff, 0x1a2230, 0.7],  key: [0xe8f0ff, 1.2],  rim: [0x9cc4ff, 1.0],  torch: 0.2 },
+    sea:       { hemi: [0xc8e4e4, 0x10201e, 0.64], key: [0xd8f4f0, 1.15], rim: [0x70d0c8, 1.0],  torch: 0.5 },
+    human:     { hemi: [0xdcdcea, 0x24202a, 0.66], key: [0xffe8c8, 1.25], rim: [0xa0b0e8, 0.85], torch: 0.8 },
+    cultist:   { hemi: [0xd0c4e4, 0x140c1c, 0.56], key: [0xe8d0ff, 1.1],  rim: [0xa070ff, 1.15], torch: 0.7 }
   };
-  LIGHT.afkSmithy = LIGHT.construct; LIGHT.afkCamp = LIGHT.beast;
-  var CLASS_LOOK = { warden: 'Fighter', purse: 'Rogue', pyro: 'Wizard', stalker: 'Ranger' };
-  var RACE = { human: 'Human', dwarf: 'Dwarf', orc: 'Half-Orc' };
+  // the zone variants: their own light
+  LIGHT.afk_saltmarrow = { hemi: [0xe0e8ee, 0x2a2a26, 0.78], key: [0xfff4e0, 1.35], rim: [0xa8c8e0, 0.9], torch: 0.1 };
+  LIGHT.afk_thornwild = { hemi: [0xb8d8b0, 0x0c140a, 0.6], key: [0xe8f4c0, 1.15], rim: [0x70c070, 1.1], torch: 0.15 };
+  LIGHT.afk_necropolis = { hemi: [0xd8c8b0, 0x1a1008, 0.5], key: [0xffc888, 1.3], rim: [0xd8a060, 0.9], torch: 1.4 };
+  LIGHT.afk_wyrmspine = { hemi: [0xe0e0e8, 0x2a2620, 0.78], key: [0xfff0d8, 1.35], rim: [0xc0c8e0, 0.9], torch: 0.1 };
+  LIGHT.afk_undervault = { hemi: [0xc8d4ea, 0x10141c, 0.6], key: [0xd0e0ff, 1.2], rim: [0x70a0ff, 1.0], torch: 0.9 };
+  LIGHT.afk_brinewrack = { hemi: [0xb0c8d4, 0x08121a, 0.6], key: [0xc8e0f0, 1.1], rim: [0x60b0d8, 1.2], torch: 0.3 };
+  LIGHT.afk_cinderthrone = { hemi: [0xeac0a0, 0x300a04, 0.6], key: [0xffa060, 1.35], rim: [0xff5020, 1.2], torch: 1.8 };
+  LIGHT.afk_frostcrown = { hemi: [0xeef4ff, 0x30384a, 0.85], key: [0xf4f8ff, 1.3], rim: [0xb8d8ff, 1.1], torch: 0.1 };
+  LIGHT.afkSmithy = LIGHT.construct; LIGHT.afkCamp = LIGHT.beast; LIGHT.afkGrove = LIGHT.beast; LIGHT.afkHerbs = LIGHT.beast;
+  LIGHT.afkHunt = LIGHT.beast; LIGHT.afkWoodshop = LIGHT.beast; LIGHT.afkTannery = LIGHT.beast; LIGHT.afkLoom = LIGHT.human;
+  LIGHT.afkStill = LIGHT.dungeon; LIGHT.afkShrine = LIGHT.cultist; LIGHT.afkJeweller = LIGHT.human;
+  // the class's Depthcrawl look (DC3D.CLASSES) and its own armour family; the people's DC3D race
+  var CLASS_LOOK = { warden: 'Fighter', purse: 'Rogue', pyro: 'Wizard', stalker: 'Ranger', lantern: 'Cleric', vow: 'Paladin', reaver: 'Barbarian', hex: 'Warlock' };
+  var CLASS_FAM = { warden: 'metal', purse: 'hide', pyro: 'cloth', stalker: 'hide', lantern: 'metal', vow: 'metal', reaver: 'hide', hex: 'cloth' };
+  var RACE = { human: 'Human', dwarf: 'Dwarf', gnome: 'Gnome', halfling: 'Halfling', orc: 'Half-Orc', woodelf: 'Wood Elf', tiefling: 'Tiefling', dragonborn: 'Dragonborn' };
   var GEAR_KEY = { weapon: 'weapon', offhand: 'offhand', head: 'head', chest: 'chest', legs: 'legs', hands: 'arms', feet: 'feet' };
-  // ore crystals of each tier (copper, iron, blacksteel, moonsilver, dragonglass)
+  // the companions: the Stalker's beasts and the Hexbinder's Bound Spirit (a roster entry by name, or a DC3D.EXTRAS name), their scale
+  var COMPANION = {
+    wolf: { roster: 'beast', nm: 'wolf', scale: 0.78 }, hawk: { nm: 'hawk', scale: 0.85 }, panther: { nm: 'panther', scale: 0.8 },
+    bear: { nm: 'cave bear', scale: 0.66 }, spirit: { roster: 'undead', nm: 'specter', scale: 0.82, ghost: true }
+  };
+  var PET_POS = { x: 0.34, z: -0.62 };
+  // the ore crystals of each tier (copper .. worldheart); the burst colours of the other gathering trades
   var ORE = [
     { col: 0xa0522d, emi: 0x1a0800, rock: '#8a7a6a', metal: 0.85, rough: 0.4 }, { col: 0x6f7378, emi: 0x000000, rock: '#7c7a74', metal: 0.9, rough: 0.45 },
     { col: 0x22262e, emi: 0x060a14, rock: '#5a5a5e', metal: 0.9, rough: 0.3 }, { col: 0xcfd8ec, emi: 0x202838, rock: '#8a8c92', metal: 0.9, rough: 0.2 },
-    { col: 0x0e2a1c, emi: 0x0a4a2a, rock: '#4a4e4a', metal: 0.1, rough: 0.06 }
+    { col: 0x0e2a1c, emi: 0x0a4a2a, rock: '#4a4e4a', metal: 0.1, rough: 0.06 }, { col: 0x9ab4d8, emi: 0x18304a, rock: '#6a7078', metal: 0.85, rough: 0.18 },
+    { col: 0xb08a3a, emi: 0x2a1800, rock: '#5e564c', metal: 0.95, rough: 0.25 }, { col: 0xf0c060, emi: 0x4a2a00, rock: '#8a7c64', metal: 0.95, rough: 0.15 },
+    { col: 0x2a1a3a, emi: 0x2a0a4a, rock: '#3e3a44', metal: 0.7, rough: 0.2 },  { col: 0xd8e8ff, emi: 0x3050a0, rock: '#6a6e80', metal: 0.6, rough: 0.08 },
+    { col: 0x80e8e0, emi: 0x10605a, rock: '#5a6a6a', metal: 0.3, rough: 0.05 }, { col: 0xc02a20, emi: 0x601008, rock: '#4a3a36', metal: 0.4, rough: 0.1 }
   ];
+  var WORK_BURST = { woodcutting: 0xc8a070, herbalism: 0x9ad070, skinning: 0x8a1010, woodworking: 0xd8b888, leatherworking: 0xa07850,
+    tailoring: 0xe8dcc0, alchemy: 0x80e0a0, enchanting: 0xb080ff, jewelcrafting: 0xfff0b0 };
+  var CARCASS = ['giant boar', 'wolf', 'giant elk', 'brown bear', 'giant crocodile', 'winter wolf', 'dire wolf', 'jackal', 'displacer beast', 'polar bear', 'wyvern', 'forest wyrm'];
+  var CAST_WORK = { cooking: 1, alchemy: 1, enchanting: 1, tailoring: 1 };
   var FISH = { x: 1.5, z: -3.6 };   // where the harpoon goes in (the Mire's water, past the reeds of its edge)
   var FACE = 0.42, HERO_Z = 0.25, FOV = 30, PITCH = 11 * Math.PI / 180;
   var SAFE = { x0: 0.06, x1: 0.94, y0: 0.2, y1: 0.9 };
@@ -55,30 +107,40 @@
     try { return !!(window.THREE && window.DC3D && window.DC3D.supported()); } catch (e) { return false; }
   }
 
-  // the game's look tier (0..6, a colour of metal, leather or cloth) for an item of tier 1..5 (copper, iron, blacksteel,
-  // moonsilver, dragonglass): metal bronze .. green, leather browns then black then green, cloth tan, blue, purple ...
-  var TIER_LOOK = { metal: [0, 1, 2, 3, 4], hide: [0, 1, 6, 2, 3], cloth: [1, 0, 2, 3, 4] };
-  function tierLook(fam, t) { var a = TIER_LOOK[fam] || TIER_LOOK.metal; return a[Math.max(1, Math.min(5, t)) - 1]; }
+  // the game's look tier (0..6, a colour of metal, leather or cloth) for an item of tier 1..12 (copper .. worldheart)
+  var TIER_LOOK = {
+    metal: [0, 1, 2, 3, 4, 5, 6, 6, 2, 3, 5, 6],
+    hide:  [0, 1, 6, 2, 3, 4, 5, 5, 6, 3, 4, 5],
+    cloth: [1, 0, 2, 3, 4, 5, 6, 6, 2, 3, 5, 6]
+  };
+  function tierLook(fam, t) { var a = TIER_LOOK[fam] || TIER_LOOK.metal; return a[Math.max(1, Math.min(12, t || 1)) - 1]; }
 
-  // the hero's look: the class's Depthcrawl look in the people's race, its pieces at the tier of what is worn
+  // the hero's look: the class's Depthcrawl look in the people's race, its pieces at the tier (and armour family) of what is worn
   function heroLook(o) {
-    var base = window.DC3D.CLASSES[CLASS_LOOK[o.cls] || 'Fighter'];
-    var look = JSON.parse(JSON.stringify(base));
+    var lk = CLASS_LOOK[o.cls] || 'Fighter', base = window.DC3D.CLASSES[lk] || window.DC3D.CLASSES.Fighter;
+    var look = JSON.parse(JSON.stringify(base)), own = CLASS_FAM[o.cls] || 'metal';
     look.race = RACE[o.people] || 'Human';
+    // the Lanternbearer carries a holy book for its relic, not the Cleric's shield
+    if (o.cls === 'lantern' && look.gear.offhand) look.gear.offhand = { basis: 'Tome', fam: 'cloth', tier: 2 };
     var g = o.gear || {};
     for (var s in GEAR_KEY) {
       var k = GEAR_KEY[s], piece = look.gear[k], it = g[s];
-      if (!piece) continue;
-      if (!it) {
-        // nothing worn there: no helm, no off-hand; the rest stays as plain gear of the lowest tier
-        // (a plain tunic and trousers for the unarmoured: cloth of the lowest tier, no gauntlets)
-        if (s === 'head' || s === 'offhand' || s === 'hands') { delete look.gear[k]; continue; }
-        if (!piece.staff) look.gear[k] = o.cls === 'pyro' ? { fam: 'cloth', tier: 1 } : { fam: 'hide', tier: 1 };
+      if (!piece) {
+        // the look has no piece there (the Barbarian's bare chest): a worn armour piece adds one of its own family
+        if (it && s !== 'weapon' && s !== 'offhand') look.gear[k] = { fam: it.fam || own, tier: tierLook(it.fam || own, it.tier) };
         continue;
       }
-      if (!piece.staff) piece.tier = tierLook(piece.fam || 'metal', it.tier);
+      if (!it) {
+        // nothing worn there: no helm, no off-hand; the rest stays as plain gear of the lowest tier
+        // (a plain tunic and trousers for the unarmoured: cloth for the casters, leather for the rest, no gauntlets)
+        if (s === 'head' || s === 'offhand' || s === 'hands') { delete look.gear[k]; continue; }
+        if (!piece.staff && s !== 'weapon') look.gear[k] = own === 'cloth' ? { fam: 'cloth', tier: 1 } : { fam: 'hide', tier: 1 };
+        continue;
+      }
+      if (piece.staff) continue;
+      if (s !== 'weapon' && s !== 'offhand' && it.fam) piece.fam = it.fam;
+      piece.tier = tierLook(piece.fam || 'metal', it.tier);
     }
-    if (g.head && !look.gear.head) { var fam = o.cls === 'pyro' ? 'cloth' : o.cls === 'warden' ? 'metal' : 'hide'; look.gear.head = { fam: fam, tier: tierLook(fam, g.head.tier) }; }
     return look;
   }
 
@@ -112,8 +174,9 @@
     // a plain floor under everything until the place is built (and where it has none)
     var floor = D3.ground({ radius: 30, color: '#26231f' }); floor.position.y = -0.002; scene.add(floor);
 
-    var Tm = 0, disposed = false, region = null, ctx = { mode: 'fight', zone: 'bramblewood' }, ctxKey = '';
+    var Tm = 0, disposed = false, region = null, lightKey = null, ctx = { mode: 'fight', zone: 'bramblewood' }, ctxKey = '';
     var hero = null, heroKey = '', heroNext = null, foe = null, corpses = [], heroDown = false, riseAt = 0;
+    var pet = null, petKey = '';
     var sched = [], last = { hero: null, foe: null }, counts = {}, deadKey = null;
     var station = null, workT = 0, workPeriod = 2, phase = 'idle';
     var camS = null, shake = 0, ering = null;
@@ -141,6 +204,12 @@
     function figH(f) { return f && f.h.height > 0 ? f.h.height * (f.h.object3D.scale.y || 1) : (f && f.kind === 'foe' ? 0.74 * (f.sizeK || 1) : 0.86); }
     function figR(f) { return f && f.h.height > 0 ? Math.max(0.15, f.h.radius * (f.h.object3D.scale.x || 1)) : (f && f.kind === 'foe' ? 0.32 * (f.sizeK || 1) : 0.3); }
     function foeX(f) { return Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)); }
+    // a roster entry by name (in the roster given, else any), or the name itself (DC3D builds EXTRAS and the nearest kind by name)
+    function entryByName(nm, roster) {
+      var keys = roster ? [roster] : D3.ROSTER_KEYS || [];
+      for (var k = 0; k < keys.length; k++) { var list = D3.ROSTERS[keys[k]] || []; for (var i = 0; i < list.length; i++) if (list[i].nm === nm) return list[i]; }
+      return nm;
+    }
 
     function setHero(spec) {
       var look = heroLook(spec), key = JSON.stringify(look);
@@ -160,8 +229,32 @@
         dropFig(old);
       };
     }
+    // the companion: built once per kind, shown in fights only
+    function setCompanion(c) {
+      var key = c ? (c.kind === 'spirit' ? 'spirit' : c.fam) : '';
+      if (key === petKey) return;
+      petKey = key;
+      if (pet) { dropFig(pet); pet = null; }
+      var M = COMPANION[key]; if (!M) return;
+      var f = mkFig('pet', entryByName(M.nm, M.roster), { scale: M.scale });
+      if (!f) return;
+      f.ghost = !!M.ghost; f.key = key;
+      f.h.object3D.position.set(PET_POS.x, 0, PET_POS.z);
+      f.h.object3D.rotation.y = Math.PI / 2 - 0.15;
+      f.onReady = function () { if (f.ghost) ghostly(f); };
+      pet = f;
+    }
+    // the Bound Spirit: see-through, a cold glow
+    function ghostly(f) {
+      f.h.object3D.traverse(function (m) {
+        if (!m.isMesh || !m.material) return;
+        var mats = Array.isArray(m.material) ? m.material : [m.material];
+        var out = mats.map(function (mt) { var c = mt.clone(); c.transparent = true; c.opacity = 0.62; c.depthWrite = false; if (c.emissive) { c.emissive.setHex(0x5a3aa0); c.emissiveIntensity = 0.6; } return c; });
+        m.material = Array.isArray(m.material) ? out : out[0]; m.castShadow = false; m.userData.afkOwn = true;
+      });
+    }
 
-    function foeKey(v) { return v ? [v.name, v.lvl, v.elite ? 1 : 0, v.maxHp].join('|') : ''; }
+    function foeKey(v) { return v ? [v.name, v.lvl, v.elite ? 1 : 0, v.rare ? 1 : 0, v.maxHp].join('|') : ''; }
     function foeEntry(v) {
       if (!v.extras && v.roster && D3.ROSTERS[v.roster]) {
         var e = D3.ROSTERS[v.roster][v.lvl - 1];
@@ -174,10 +267,10 @@
     function spawnFoe(v, walk) {
       if (foe) removeFoe(true);
       var entry = foeEntry(v);
-      var f = mkFig('foe', entry, { boss: !!v.elite });
+      var f = mkFig('foe', entry, { boss: !!(v.elite || v.rare) });
       if (!f) return;
-      f.key = foeKey(v); f.v = v; f.sizeK = v.sizeK || 1; f.elite = !!v.elite;
-      f.undead = !!(entry && entry.undead) || /mummy|wraith|lich|ghoul|wight|vampire/.test(v.name);
+      f.key = foeKey(v); f.v = v; f.sizeK = v.sizeK || 1; f.elite = !!v.elite; f.rare = !!v.rare;
+      f.undead = !!(entry && entry.undead) || /mummy|wraith|lich|ghoul|wight|vampire|specter|banshee/.test(v.name);
       f.x = foeX(f) + (walk ? 3.4 : 0); f.z = 0;
       f.h.object3D.rotation.y = -Math.PI / 2 + FACE;
       f.h.object3D.position.set(f.x, 0, 0);
@@ -196,7 +289,7 @@
       if (foe === f) foe = null;
       f.walk = null; f.dying = true;
       if (!f.ready || f.h.height <= 0) { dropFig(f); return; }
-      f.h.play('death', { dmg: f.elite ? 9 : 6, maxHp: 10 });
+      f.h.play('death', { dmg: f.elite || f.rare ? 9 : 6, maxHp: 10 });
       f.fadeAt = Tm + 2.0;
       corpses.push(f);
       while (corpses.length > 3) dropFig(corpses.shift());
@@ -217,15 +310,29 @@
         if (SC) SC.setRegion(reg);
       }
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
-      setStation(c.mode === 'work' && c.trade === 'mining' ? c.tier || 1 : 0);
+      setStation(c.mode === 'work' ? c.trade : null, c.tier || 1);
       if (c.mode === 'work') { if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop()); }
     }
-    // the ore rock the hero mines: one of the land's boulders with the tier's crystals growing out of it
-    function setStation(tier) {
-      if (station && station.tier === tier) return;
-      if (station) { scene.remove(station.g); station.g.traverse(function (m) { if (m.geometry && m.userData.own) m.geometry.dispose(); if (m.material && m.userData.own) m.material.dispose(); }); station = null; }
-      if (!tier) return;
-      var O = ORE[tier - 1], g = new T.Group();
+    // the work station by the hero: the ore rock (mining: a boulder with the tier's crystals growing out of it) or the quarry laid
+    // down on the hunting ground (skinning: a beast of the tier, fallen); the other trades' stations are part of their place
+    function setStation(trade, tier) {
+      var key = trade === 'mining' || trade === 'skinning' ? trade + tier : '';
+      if (station && station.key === key) return;
+      if (station) {
+        if (station.g) { scene.remove(station.g); station.g.traverse(function (m) { if (m.geometry && m.userData.own) m.geometry.dispose(); if (m.material && m.userData.own) m.material.dispose(); }); }
+        if (station.fig) dropFig(station.fig);
+        station = null;
+      }
+      if (!key) return;
+      if (trade === 'skinning') {
+        var f = mkFig('foe', entryByName(CARCASS[(tier - 1) % CARCASS.length]), { scale: tier >= 11 ? 0.55 : 0.85 });
+        if (!f) return;
+        f.h.object3D.position.set(0.95, 0, -0.05); f.h.object3D.rotation.y = -Math.PI / 2 + 0.9;
+        f.onReady = function () { f.h.play('death', { dmg: 2, maxHp: 10, from: [0, 1] }); };
+        station = { key: key, fig: f, x: 0.95, z: -0.05 };
+        return;
+      }
+      var O = ORE[tier - 1] || ORE[0], g = new T.Group();
       var rock = D3.scenery.boulder(0.34, 70 + tier, { color: O.rock });
       rock.scale.set(1.15, 0.85, 1); rock.position.y = 0.1; rock.castShadow = rock.receiveShadow = true; g.add(rock);
       var mat = new T.MeshStandardMaterial({ color: O.col, emissive: O.emi, roughness: O.rough, metalness: O.metal });
@@ -237,7 +344,7 @@
       }
       g.position.set(0.8, 0, 0.1);
       scene.add(g);
-      station = { tier: tier, g: g };
+      station = { key: key, g: g, x: 0.8, z: 0.1 };
     }
 
     // ------------------------------------------------------------- text over the canvas
@@ -251,7 +358,7 @@
       var p = f.h.object3D.position;
       return { x: p.x, y: figH(f) * (k == null ? 1 : k) + (f.h.lift || 0), z: p.z };
     }
-    // a floating line: cls 'dmg' | 'crit' | 'hurt' | 'miss' | 'heal' | 'xp' | 'coin' | 'item r0..r4' | 'call' | 'bleed' | 'gain'
+    // a floating line: cls 'dmg' | 'crit' | 'hurt' | 'miss' | 'heal' | 'xp' | 'coin' | 'item r0..r4' | 'call' | 'bleed' | 'gain' | 'hex' | 'ward' | 'pet'
     function float(where, text, cls, o) {
       if (!where) return;
       o = o || {};
@@ -298,6 +405,11 @@
       if (Tm < hero.busyTo) return Math.max(0.05, hero.busyTo - Tm - 0.2);
       return play(hero, 'attack');
     }
+    function petStrike() {
+      if (!pet || !pet.ready || !alive(pet)) return 0.2;
+      if (Tm < pet.busyTo) return Math.max(0.05, pet.busyTo - Tm - 0.2);
+      return play(pet, pet.ghost && (pet.h.anims || []).indexOf('cast') >= 0 ? 'cast' : 'attack');
+    }
     function heroShot(e) {
       var rel = Tm < (hero ? hero.busyTo : 0) ? 0.1 : play(hero, 'attack');
       var flight = 0.22;
@@ -329,7 +441,8 @@
     function heroCast(e) {
       if (!hero || !foe || !hero.ready) return 0.4;
       if (Tm >= hero.busyTo) play(hero, 'cast');
-      var r = FX && foe.ready ? FX.cast('fireball', hero.h, foe.h, { fromHeight: figH(hero) * 0.8 }) : null;
+      var r = null;
+      if (FX && foe.ready) r = e.hex ? FX.cast('curse', hero.h, foe.h) : FX.cast('fireball', hero.h, foe.h, { fromHeight: figH(hero) * 0.8 });
       var d = r ? r.hitAt : 0.45;
       if (e.special === 'Cinderfall') {
         var f = foe;
@@ -355,15 +468,23 @@
       if (e.type === 'miss') { float(p, 'Miss', 'miss'); return; }
       var big = e.type === 'crit';
       if (e.target === 'foe') {
-        float(p, big ? e.amount + '!' : String(e.amount), big ? 'crit' : (e.hand === 'off' ? 'dmg off' : 'dmg'));
+        var cls = big ? 'crit' : e.hand === 'off' ? 'dmg off' : e.hand === 'pet' || e.hand === 'spirit' ? 'dmg pet' : e.hand === 'breath' ? 'dmg breath' : 'dmg';
+        float(p, big ? e.amount + '!' : String(e.amount), cls);
         var bp = at(tgt, 0.55); BU.burst(bp.x - figR(tgt) * 0.3, bp.y, bp.z + 0.1, tgt.undead ? 0xbdb6a0 : 0x8a1010, big ? 26 : 12, big ? 1.1 : 0.7);
         if (big) shake = Math.max(shake, 5);
       } else {
         float(p, (e.type === 'block' ? 'Blocked ' : '-') + e.amount, e.type === 'block' ? 'block' : 'hurt');
         if (e.veil > 0) float(at(tgt, 0.95), 'Veil -' + Math.round(e.veil) + ' mana', 'veil', { jx: 0.2 });
+        if (e.ward > 0) float(at(tgt, 0.95), 'Ward -' + e.ward, 'ward', { jx: -0.2 });
         var hp2 = at(tgt, 0.6); BU.burst(hp2.x + 0.12, hp2.y, hp2.z + 0.1, e.type === 'block' ? 0xffe8b0 : 0x8a1010, e.type === 'block' ? 14 : 10, 0.7);
+        if (FX && e.ward > 0 && hero && hero.ready) FX.hit(hero.h, foe ? foe.h : null);
       }
       if (tgt.ready && alive(tgt) && Tm - tgt.flashAt > 0.25) { tgt.flashAt = Tm; tgt.h.play('hurt', { strength: big ? 1 : 0.7 }); }
+    }
+    function healFx(amount, label) {
+      if (!hero) return;
+      float(at(hero, 0.8), '+' + amount + (label ? ' ' + label : ''), 'heal');
+      if (FX && hero.ready && alive(hero)) FX.cast('heal', hero.h, hero.h);
     }
 
     // ------------------------------------------------------------- events
@@ -371,11 +492,20 @@
       counts[e.type] = (counts[e.type] || 0) + 1;
       var d, f;
       switch (e.type) {
-        case 'spawn': spawnFoe(e.foe, true); break;
+        case 'spawn':
+          spawnFoe(e.foe, true);
+          if (e.foe.rare) {
+            counts.rareSeen = (counts.rareSeen || 0) + 1;
+            banner('A rare beast appears', e.foe.title || e.foe.name, 'rare');
+            var rp = { x: foeX(foe || { h: { height: 0 } }) + 2.6, y: 0.4, z: 0 }; BU.burst(rp.x, rp.y, rp.z, 0xc8a8ff, 40, 1.0);
+          }
+          break;
         case 'approach': if (foe && foe.walk) foe.walk.dur = Math.max(0.5, e.dur - 0.2); break;
         case 'engage': if (foe && foe.walk) { foe.walk = null; foe.x = foeX(foe); if (foe.ready && alive(foe)) foe.h.play('idle'); } break;
         case 'swing':
           if (e.who === 'hero') {
+            if (e.hand === 'pet' || e.hand === 'spirit') { d = petStrike(); last.hero = { t: e.t, at: Tm + d }; break; }
+            if (e.hand === 'breath') { d = 0.25; last.hero = { t: e.t, at: Tm + d }; break; }
             d = e.hand === 'shot' ? heroShot(e) : heroStrike(e.hand === 'off');
             last.hero = { t: e.t, at: Tm + d };
           } else { d = foeStrike(); last.foe = { t: e.t, at: Tm + d }; }
@@ -387,15 +517,34 @@
           break;
         case 'stagger': f = foe; later(blowAt('hero', e) + 0.05, function () { float(at(f, 1.0), 'Staggered', 'call small'); }); break;
         case 'bleed': f = foe; if (f) { float(at(f, 0.6), String(e.amount), 'bleed'); var bp = at(f, 0.45); BU.burst(bp.x, bp.y, bp.z + 0.1, 0x9a0808, 8, 0.4); } break;
-        case 'eat':
-          float(at(hero, 0.8), '+' + e.amount, 'heal');
-          if (FX && hero && hero.ready && alive(hero)) FX.cast('heal', hero.h, hero.h);
+        case 'dot':
+          f = foe;
+          if (f) { float(at(f, 0.62), String(e.amount), 'hex'); var hp3 = at(f, 0.5); BU.burst(hp3.x, hp3.y, hp3.z + 0.1, 0x9a5aff, 8, 0.4); }
+          if (e.heal >= 1 && hero) float(at(hero, 0.78), '+' + Math.round(e.heal), 'heal small', { jx: -0.1 });
+          break;
+        case 'eat': healFx(e.amount); break;
+        case 'drink':
+          healFx(e.amount);
+          var pp = at(hero, 0.7); if (pp) BU.burst(pp.x + 0.1, pp.y, pp.z, 0xff5a6a, 18, 0.5);
+          break;
+        case 'heal': healFx(e.amount); break;
+        case 'ward':
+          if (FX && hero && hero.ready && alive(hero)) FX.cast('shield', hero.h, hero.h, { duration: 6 });
+          float(at(hero, 1.0), 'Ward ' + e.amount, 'ward', { jx: 0, rise: 30 });
+          break;
+        case 'sunder': f = foe; later(blowAt('hero', e) + 0.1, function () { float(at(f, 1.05), 'Armour sundered', 'call small'); var p = at(f, 0.5); if (p) BU.burst(p.x, p.y, p.z, 0xd8d8d8, 22, 1.0); }); break;
+        case 'buff': if (hero) { float(at(hero, 1.05), (o.text ? o.text(e) : null) || 'Elixir', 'gain', { jx: 0, life: 1.8 }); var bp2 = at(hero, 0.5); BU.burst(bp2.x, bp2.y, bp2.z, 0xffd060, 30, 0.8); } break;
+        case 'collect':
+          later((last.death || Tm) + 1.0, function () {
+            banner(e.first ? 'New for your collection' : 'Found again', (o.text ? o.text(e) : null) || e.name || '', 'coll');
+          });
           break;
         case 'foeDeath':
           f = foe; deadKey = foeKey(e.foe);
           d = blowAt('hero', e);
           last.death = d;
           later(d + 0.04, function () { killFoe(f); });
+          if (e.foe && e.foe.rare) later(d + 0.5, function () { banner('Rare beast slain', e.foe.title || e.foe.name, 'rare'); });
           break;
         case 'xp': later((last.death || Tm) + 0.35, function () { float(at(hero, 1.05), '+' + e.amount + ' XP', 'xp', { jx: 0 }); }); break;
         case 'levelUp':
@@ -410,7 +559,7 @@
             later(when + 0.6, function () {
               var p = cf ? { x: cf.h.object3D.position.x, y: 0.55, z: cf.h.object3D.position.z } : at(hero, 1);
               if (ev.coins) float(p, '+' + ev.coins + ' coins', 'coin', { jx: -0.1 });
-              var gl = o.text ? o.text({ type: 'lootGoods', goods: ev.goods }) : null;
+              var gl = o.text ? o.text({ type: 'lootGoods', goods: ev.goods, goodsList: ev.goodsList, ess: ev.ess }) : null;
               if (gl) later(Tm + 0.25, function () { float(p, gl, 'gain', { jx: 0.15, dy: -24 }); });
               if (ev.item) later(Tm + 0.5, function () { float(p, ev.item.name + (ev.item.to === 'worn' ? ' (worn)' : ev.item.to === 'sold' ? ' (sold)' : ''), 'item r' + ev.item.rar, { life: 2.2, rise: 60, jx: 0 }); BU.burst(p.x, 0.3, p.z, 0xffe7a0, 24, 0.8); });
             });
@@ -425,7 +574,7 @@
         case 'gather': case 'craft':
           (function (ev) {
             var s = o.text ? o.text(ev) : null;
-            var p = station ? { x: 0.8, y: 0.7, z: 0.1 } : ctx.trade === 'fishing' ? { x: FISH.x, y: 0.5, z: FISH.z } : at(hero, 1.0);
+            var p = station ? { x: station.x, y: 0.7, z: station.z } : ctx.trade === 'fishing' ? { x: FISH.x, y: 0.5, z: FISH.z } : ctx.mode === 'work' ? { x: 0.8, y: 0.75, z: 0.1 } : at(hero, 1.0);
             if (s) float(p, s, ev.burnt ? 'miss' : ev.item ? 'item r' + ev.item.rar : 'gain', { life: ev.item ? 2.0 : 1.4, jx: 0 });
           })(e);
           break;
@@ -438,16 +587,25 @@
       // (the callout between the two, at the hero's shoulder: over the head it ran into the bars on a near camera)
       var hp0 = at(hero, 0.92); if (hp0) { hp0.x += 0.5; float(hp0, n, 'call', { jx: 0, life: 1.4, rise: 26 }); }
       var f = foe;
-      if (n === 'Shield Slam') {
+      if (n === 'Shield Slam' || n === 'Judgement' || n === 'Sundering Blow') {
         later(Tm + 0.17, function () {
-          if (FX && hero && hero.ready && alive(hero)) FX.cast('warcry', hero.h, null);
+          if (FX && hero && hero.ready && alive(hero)) FX.cast(n === 'Judgement' ? 'smite' : 'warcry', n === 'Judgement' && f ? f.h : hero.h, null);
           shake = Math.max(shake, 6);
-          var p = at(f, 0.5); if (p) BU.burst(p.x - 0.2, p.y, p.z, 0xfff0c0, 30, 1.2);
+          var p = at(f, 0.5); if (p) BU.burst(p.x - 0.2, p.y, p.z, n === 'Judgement' ? 0xfff6c8 : 0xfff0c0, 30, 1.2);
         });
+      } else if (n === 'Smite') {
+        if (FX && f && f.ready && !f.dead) FX.cast('smite', f.h, f.h);
       } else if (n === 'Opening Strike') {
         if (FX && hero && hero.ready && f && f.ready) FX.cast('backstab', hero.h, f.h);
       } else if (n === 'Aimed Shot') {
         var p = at(hero, 0.7); if (p) BU.burst(p.x + 0.2, p.y, p.z, 0xffe08a, 16, 0.5);
+      } else if (n === 'Dragon Breath') {
+        if (FX && hero && hero.ready && f && f.ready) FX.cast('fireball', hero.h, f.h, { fromHeight: figH(hero) * 0.85 });
+        var hb = at(hero, 0.85); if (hb) BU.burst(hb.x + 0.2, hb.y, hb.z, 0xff8a30, 34, 1.1);
+      } else if (n === 'Mending Light') {
+        if (FX && hero && hero.ready) FX.cast('smite', hero.h, hero.h);
+      } else if (n === 'Aegis') {
+        shake = Math.max(shake, 3);
       }
     }
     function heroDie() {
@@ -476,6 +634,7 @@
     }
 
     // ------------------------------------------------------------- camera
+    function petShown() { return !!(pet && ctx.mode === 'fight' && !pet.dead); }
     function subjects() {
       var list = [];
       var hp = heroPos();
@@ -484,9 +643,12 @@
         var f = foe || corpses.filter(function (c) { return c.dying; }).pop();
         var fx = f ? foeX(f) : 1.6;
         list.push({ x: fx, z: 0, H: f ? figH(f) + (f.h.lift || 0) : 0.8, r: f ? figR(f) : 0.35 });
+        if (petShown()) list.push({ x: PET_POS.x, z: PET_POS.z, H: figH(pet) + (pet.h.lift || 0), r: figR(pet) });
       } else if (ctx.trade === 'fishing') {
         list.push({ x: FISH.x, z: FISH.z, H: 0.3, r: 0.5 });
-      } else list.push({ x: 0.9, z: 0.1, H: 0.7, r: 0.4 });
+      } else if (ctx.trade === 'woodcutting') {
+        list.push({ x: 1.05, z: -0.15, H: 1.1, r: 0.4 });
+      } else list.push({ x: station ? station.x : 0.9, z: station ? station.z : 0.1, H: 0.7, r: 0.45 });
       return list;
     }
     function heroPos() {
@@ -532,9 +694,9 @@
       return camS;
     }
 
-    // ------------------------------------------------------------- elite ring
+    // ------------------------------------------------------------- elite / rare ring
     function eliteRing() {
-      var want = foe && foe.elite && !foe.walk && foe.ready && alive(foe);
+      var want = foe && (foe.elite || foe.rare) && !foe.walk && foe.ready && alive(foe);
       if (want && !ering) {
         var c = document.createElement('canvas'); c.width = c.height = 128; var x = c.getContext('2d');
         var g = x.createRadialGradient(64, 64, 30, 64, 64, 64);
@@ -546,6 +708,7 @@
       }
       if (!ering) return;
       ering.visible = !!want; if (!want) return;
+      ering.material.color.setHex(foe.rare ? 0xb890ff : 0xffa040);
       var r = Math.max(0.7, figR(foe) * 2.2 + 0.35); ering.scale.set(r, 1, r);
       ering.position.set(foe.h.object3D.position.x, 0.02, 0);
       ering.material.opacity = 0.7 + Math.sin(Tm * 2.2) * 0.15;
@@ -573,23 +736,36 @@
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
-        // working: a stroke at the rock or the anvil, a cast of the harpoon, a turn of the food over the fire
+        // working: a stroke at the rock, the tree or the anvil, a cast of the harpoon, a turn of the food over the fire, a word at the shrine
         if (ctx.mode === 'work' && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown) {
           workT -= dt;
           if (workT <= 0 && Tm >= hero.busyTo) {
-            var tr = ctx.trade, per = tr === 'mining' || tr === 'smithing' ? workPeriod / 2 : workPeriod;
+            var tr = ctx.trade, per = tr === 'mining' || tr === 'smithing' || tr === 'woodcutting' ? workPeriod / 2 : workPeriod;
             workT = Math.max(0.9, per);
-            var ht = play(hero, tr === 'cooking' ? 'cast' : 'attack');
+            var ht = play(hero, CAST_WORK[tr] ? 'cast' : 'attack');
             later(Tm + ht, function () {
-              if (tr === 'mining') BU.burst(0.62, 0.32, 0.18, ORE[(ctx.tier || 1) - 1].col, 18, 0.9);
+              var sx = station ? station.x : 0.8, sz = station ? station.z : 0.15;
+              if (tr === 'mining') BU.burst(0.62, 0.32, 0.18, (ORE[(ctx.tier || 1) - 1] || ORE[0]).col, 18, 0.9);
               else if (tr === 'smithing') BU.burst(0.75, 0.45, 0.2, 0xffb040, 26, 1.3);
               else if (tr === 'fishing') BU.burst(FISH.x, -0.05, FISH.z, 0xbcd8e0, 26, 0.9);
-              else BU.burst(0.78, 0.75, 0.12, 0xff9a40, 14, 0.5);
+              else if (tr === 'cooking') BU.burst(0.78, 0.75, 0.12, 0xff9a40, 14, 0.5);
+              else if (tr === 'woodcutting') BU.burst(0.85, 0.45, 0.05, WORK_BURST[tr], 20, 1.0);
+              else if (tr === 'herbalism') BU.burst(0.6, 0.15, 0.25, WORK_BURST[tr], 16, 0.6);
+              else if (tr === 'enchanting') { BU.burst(0.95, 0.55, -0.1, WORK_BURST[tr], 30, 0.9); if (FX && hero && hero.ready) FX.cast('curse', hero.h, new T.Vector3(0.95, 0, -0.1)); }
+              else if (tr === 'alchemy') BU.burst(0.82, 0.5, 0.05, WORK_BURST[tr], 18, 0.6);
+              else BU.burst(sx - 0.1, 0.4, sz + 0.1, WORK_BURST[tr] || 0xffe0a0, 16, 0.7);
             });
           }
         }
       }
       if (heroNext) heroNext.h.update(dt);
+      // the companion, at the hero's back in fights
+      if (pet) {
+        var show = petShown();
+        pet.h.object3D.visible = show;
+        if (show) { pet.h.object3D.position.set(PET_POS.x, 0, PET_POS.z); pet.h.update(dt); }
+      }
+      if (station && station.fig) station.fig.h.update(dt);
       // the foe
       if (foe) {
         var fo = foe.h.object3D, fxp = foeX(foe);
@@ -648,6 +824,7 @@
 
     var API = {
       setHero: setHero,
+      setCompanion: setCompanion,
       reset: reset,
       setContext: setContext,
       sync: sync,
@@ -660,14 +837,16 @@
         var fig = function (f) { return f ? { name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), x: +f.h.object3D.position.x.toFixed(2) } : null; };
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
-          hero: fig(hero), heroPending: !!heroNext, foe: fig(foe), corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
+          hero: fig(hero), heroPending: !!heroNext, foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
+          station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
+          corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           texts: texts.length, fps: +fps.v.toFixed(1), camD: camS ? +camS.D.toFixed(2) : 0,
           renderer: { calls: ri.render.calls, triangles: ri.render.triangles, programs: ri.programs ? ri.programs.length : 0 }
         };
       },
       dispose: function () {
         if (disposed) return; disposed = true;
-        dropFig(hero); dropFig(heroNext); dropFig(foe); corpses.forEach(dropFig);
+        dropFig(hero); dropFig(heroNext); dropFig(foe); dropFig(pet); if (station && station.fig) dropFig(station.fig); corpses.forEach(dropFig);
         if (FX) FX.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
         try { R.dispose(); R.forceContextLoss(); } catch (e) { /* ignore */ }
         canvas.remove(); overlay.remove();
@@ -676,5 +855,5 @@
     return API;
   }
 
-  window.AFKScene = { available: available, create: create, heroLook: heroLook };
+  window.AFKScene = { available: available, create: create, heroLook: heroLook, ZONE_REGION: ZONE_REGION, WORK_REGION: WORK_REGION };
 })();

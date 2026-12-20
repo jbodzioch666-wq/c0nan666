@@ -9,7 +9,8 @@
  *
  * Debug hook (tests): window.__afk = { state, view(), scene, ui, timeScale (get/set), advance(seconds) (steps the game
  *   in 0.05 s slices through the scene and the UI), save(), load(), awayFor(seconds) (moves lastSeen back and reloads
- *   the page), newGame(o), lastOffline }
+ *   the page), newGame(o), lastOffline, setLevel(n) (a hero of level n, full health), grantGear(tier, rar) (every slot
+ *   in the class's own weapons and armour family, rings and amulet, and food of the tier) }
  * ========================================================================== */
 (function () {
   'use strict';
@@ -28,19 +29,27 @@
   }
 
   // ---- the scene's labels ----------------------------------------------------------
+  function matName(k) { return D.MATS[k] ? D.MATS[k].name : k; }
   function text(e) {
-    if (e.type === 'gather') return '+' + e.n + ' ' + D.MATS[e.out].name;
+    if (e.type === 'gather') return '+' + e.n + ' ' + matName(e.out) + (e.gem ? ', +1 ' + matName(e.gem) : '');
     if (e.type === 'craft') {
       if (e.burnt) return 'Burnt!';
       if (e.item) return e.item.name;
       var R = D.RECIPES[e.recipe];
-      return R.tool ? R.name : '+1 ' + D.MATS[e.out].name;
+      if (R.ench) return R.name.replace(/ \(.*\)$/, '');
+      return R.tool ? R.name : '+' + (e.n || 1) + ' ' + matName(e.out);
     }
-    if (e.type === 'lootGoods') return e.goods ? '+' + e.goods.n + ' ' + D.MATS[e.goods.key].name : null;
+    if (e.type === 'lootGoods') {
+      var l = (e.goodsList && e.goodsList.length ? e.goodsList : e.goods ? [e.goods] : []).map(function (g) { return '+' + g.n + ' ' + matName(g.key); });
+      if (e.ess) l.push('+' + e.ess.n + ' ' + matName(e.ess.key));
+      return l.length ? l.join(', ') : null;
+    }
     if (e.type === 'tradeLevel') return D.TRADES[e.trade].name;
+    if (e.type === 'buff') return matName(e.key);
+    if (e.type === 'collect') return D.COLLECTIBLES[e.key] ? D.COLLECTIBLES[e.key].name : e.name;
     return null;
   }
-  function heroSpec() { var g = {}; D.SLOTS.forEach(function (s) { var it = S.gear[s]; g[s] = it ? { tier: it.tier, rar: it.rar } : null; }); return { cls: S.cls, people: S.people, gear: g }; }
+  function heroSpec() { var g = {}; D.SLOTS.forEach(function (s) { var it = S.gear[s]; g[s] = it ? { tier: it.tier, rar: it.rar, base: it.base, fam: it.fam || (D.BASES[it.base] && D.BASES[it.base].fam) || null } : null; }); return { cls: S.cls, people: S.people, gear: g }; }
   function context() {
     var t = S.tasks[0];
     if (t && t.type === 'fight') return { mode: 'fight', zone: t.zone };
@@ -52,6 +61,7 @@
   function syncScene(v) {
     if (!scene) return;
     scene.setHero(heroSpec());
+    if (scene.setCompanion) scene.setCompanion(v.pet);
     var c = context() || ctxShown || { mode: 'fight', zone: A.zoneForLevel(S.hero.lvl).id };
     ctxShown = c;
     scene.setContext(c);
@@ -96,10 +106,16 @@
   var game = {
     get state() { return S; },
     act: function (fn) { if (!S) return null; var r = fn(S); ui.refresh(); save(); return r; },
+    // food, a potion or an elixir from the bag: its events go to the scene and the log like the loop's
+    use: function (key) {
+      if (!S) return null; var r = A.useItem(S, key);
+      if (r && r.events && r.events.length) { if (scene) scene.events(r.events); ui.events(r.events); }
+      ui.refresh(); save(); return r;
+    },
     start: function (o) {
       S = A.newGame({ name: o.name, people: o.people, cls: o.cls, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
       A.setTask(S, { type: 'fight', zone: 'bramblewood' });
-      ctxShown = null; if (scene) scene.reset(); save(); ui.hideNewGame(); ui.refresh();
+      ctxShown = null; if (scene) scene.reset(); save(); ui.hideNewGame(); if (ui.newHero) ui.newHero(); ui.refresh();
     },
     save: function () { save(); },
     exportSave: function () { return S ? A.serialize(S) : ''; },
@@ -108,10 +124,13 @@
       catch (e) { return e.message || String(e); }
     },
     reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } S = null; ui.showNewGame(); },
-    portrait: function (o) {
+    // the new-game picture of a class and people in plain first gear of the class's own armour family; size [w, h]
+    portrait: function (o, size) {
       if (!window.DC3D || !window.AFKScene || !window.AFKScene.available()) return Promise.resolve(null);
-      var g = {}; g.weapon = { tier: 1, rar: 0 }; g.offhand = { tier: 1, rar: 0 }; g.chest = { tier: 1, rar: 0 }; g.legs = { tier: 1, rar: 0 }; g.feet = { tier: 1, rar: 0 }; g.hands = { tier: 1, rar: 0 };
-      return window.DC3D.portrait({ hero: window.AFKScene.heroLook({ cls: o.cls, people: o.people, gear: g }) }, [300, 380]);
+      var K = D.CLASSES[o.cls], fam = K ? K.fam : 'metal', g = { weapon: { tier: 1, rar: 0 } };
+      if (K && K.offhand) g.offhand = { tier: 1, rar: 0 };
+      ['chest', 'legs', 'feet', 'hands'].forEach(function (s) { g[s] = { tier: 1, rar: 0, fam: fam }; });
+      return window.DC3D.portrait({ hero: window.AFKScene.heroLook({ cls: o.cls, people: o.people, gear: g }) }, size || [300, 380]).catch(function () { return null; });
     },
     // a foe card's picture: the roster entry (or the DC3D.EXTRAS name) drawn by DC3D's shared portrait renderer (cached there)
     foePortrait: function (zoneId, def) {
@@ -155,6 +174,15 @@
     save: save, load: readSave, newGame: function (o) { game.start(o); },
     awayFor: function (secs) { save(); var o = JSON.parse(localStorage.getItem(KEY)); o.lastSeen = Date.now() - secs * 1000; localStorage.setItem(KEY, JSON.stringify(o)); window.removeEventListener('beforeunload', save); window.removeEventListener('pagehide', save); S = null; location.reload(); },
     get lastOffline() { return lastOffline; },
+    // tests and screenshots: a hero of level n (XP 0, full health); gear of a tier in the class's own family (rings and amulet too)
+    setLevel: function (n) { if (!S) return; S.hero.lvl = Math.max(1, Math.min(D.CONST.maxLevel, n | 0)); S.hero.xp = 0; var st = A.heroStats(S); S.hero.hp = st.maxHp; S.hero.mana = st.maxMana; ui.refresh(); },
+    grantGear: function (tier, rar) {
+      if (!S) return; var K = D.CLASSES[S.cls], F = D.FAMILIES[K.fam].bases, t = tier || D.tierFor(S.hero.lvl), r = rar == null ? 1 : rar, il = D.TIERS[t - 1].lvl;
+      var b = { weapon: K.weapon, offhand: K.offhand, head: F.head, chest: F.chest, legs: F.legs, hands: F.hands, feet: F.feet, ring1: 'ring', ring2: 'ring', neck: 'amulet' };
+      for (var sl in b) if (b[sl]) S.gear[sl] = A.makeItem(S, b[sl], t, sl === 'weapon' ? Math.max(r, 2) : r, il);
+      S.bag['food' + t] = Math.max(S.bag['food' + t] || 0, 40);
+      var st = A.heroStats(S); S.hero.hp = st.maxHp; S.hero.mana = st.maxMana; ui.refresh();
+    },
     game: game
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

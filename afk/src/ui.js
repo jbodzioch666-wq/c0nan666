@@ -3,64 +3,89 @@
  * new-game screen)
  * ==========================================================================
  * One classic script, one global: AFKUI. No rules here: it reads the state, view() and guideView() and calls AFK's own
- * functions (setTask, queueTask, equip, sellItem ...) through the game object main.js hands it.
+ * functions (setTask, queueTask, equip, sellItem ...) through the game object main.js hands it. Every name, perk, zone,
+ * trade, slot and tier comes from data.js (AFK_DATA); nothing about the content is written here.
  *
- *   AFKUI.create(game) -> ui       game = { state (getter), act(fn(S)) (runs a change, saves, refreshes),
+ *   AFKUI.create(game) -> ui       game = { state (getter), act(fn(S)) (runs a change, saves, refreshes), use(bagKey) (food,
+ *                                           potion or elixir: its events go to the scene and the log),
  *                                           start({name, people, cls}), exportSave(), importSave(text) -> error|null,
  *                                           reset(), save(), portrait(look) -> Promise<canvas|null>,
- *                                           foePortrait(zoneId, foeDef, elite) -> Promise<canvas|null> }
+ *                                           foePortrait(zoneId|null, def) -> Promise<canvas|null> }
  *   ui.frame(view)        top bar, task card bars (every frame); nav, guide, page, bag redraw only when what they show changed
  *   ui.events(list)       the rules' events: lines in the log dock, "!" markers on the nav
- *   ui.page(name)         'mining' | 'fishing' | 'smithing' | 'cooking' | 'combat' | 'hero' | 'merchant' | 'records'
+ *   ui.page(name)         a trade id (mining ... jewelcrafting) | 'combat' | 'hero' | 'collection' | 'merchant' | 'records'
  *   ui.invTab(name)       'bag' | 'equipment' | 'abilities'          ui.logTab(name)  'all' | 'combat' | 'loot' | 'trades' | 'story'
  *   ui.mobile(name)       phone tab bar: 'tasks' | 'bag' | 'log'
  *   ui.showNewGame() / hideNewGame() / showOffline(summary, seconds) / showMenu() / showSave() / closeModal() / refresh()
- * Icons: window.AFK_ICONS (src/icons.js, optional) = { key: url, ..., gear(base, tier) -> url }; without it (or when an
- * image fails) every icon falls back to a tinted tile with the item's initials.
+ *   ui.iconKeys()         every icon key the screen has asked AFK_ICONS for so far (for matching the icon set)
+ * Icons: window.AFK_ICONS (src/icons.js, optional): get(key), gear(base, tier), tool(tool, tier); keys are the data.js bag
+ * keys, collectible ids, nav_<page>, tab_<tab>, pet_<fam>, coins. Without it (or when an image fails) every icon falls back
+ * to a tinted tile with the item's initials.
  * ========================================================================== */
 (function () {
   'use strict';
   var D = window.AFK_DATA, A = window.AFK, C = D.CONST;
 
-  // ---- text ---------------------------------------------------------------------
-  var CLASS_TEXT = {
-    warden: { role: 'Sword and shield', line: 'Stands in front and takes the blows.', perks: ['+20% health, takes 12% less damage', 'Every 4th swing is a Shield Slam: x1.8 damage, staggers the foe', 'Can raise a shield to block'] },
-    purse: { role: 'Twin daggers', line: 'Quick blades, lucky strikes, open veins.', perks: ['+12% critical chance', 'Twin Knives: the off-hand dirk strikes on its own rhythm for 40%', 'The first strike of every fight crits; every 3rd hit bleeds'] },
-    pyro: { role: 'Staff and censer', line: 'Fire that grows hotter the longer a fight lasts.', perks: ['Casts fire for 8 mana; Kindling adds +6% fire a cast (up to 5)', 'Every 5th cast is Cinderfall: x2.4 damage', 'Mana Veil: above half mana, 20% of each hit comes off mana', '-10% health'] },
-    stalker: { role: 'Bow and quiver', line: 'Shoots first, shoots often, rarely misses.', perks: ['+10% haste, +6% evasion', 'Two free shots while the foe closes in', 'Every 4th shot is an Aimed Shot: x2 damage, never misses'] }
-  };
-  var PEOPLE_TEXT = {
-    human: { line: 'Sturdy all-rounders and shrewd traders.', perks: ['+4% health and +4% power', 'Merchants pay 10% more'] },
-    dwarf: { line: 'Stubborn in a fight, at home under the rock.', perks: ['+5% block chance, even without a shield', 'Ore Sense: 8% chance of a second ore'] },
-    orc: { line: 'Hardest to put down when hurt the worst.', perks: ['Below 30% health, +15% power', 'Hearty: rests back 40% of health between fights'] }
-  };
-  var ZONE_TEXT = {
-    bramblewood: 'A tangled old wood of wolves, spiders and boar.',
-    delvings: 'Torch-lit halls dug by a people long gone, now full of gnolls and worse.',
-    fen: 'Black water and things that breathe it.',
-    barrows: 'Grey mounds of kings who will not stay buried.'
-  };
-  var ZONE_KIND = { bramblewood: ['wilds', 'Wilds'], delvings: ['delve', 'Delve'], fen: ['mire', 'Mire'], barrows: ['barrows', 'Barrows'] };
+  // ---- tables built from data.js ------------------------------------------------------
   var RARITY = D.RARITIES.map(function (r) { return r.name; });
-  var SLOT_NAME = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Head', chest: 'Chest', legs: 'Legs', hands: 'Hands', feet: 'Feet' };
+  var SLOT_NAME = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Head', chest: 'Chest', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring1: 'Ring', ring2: 'Ring', neck: 'Neck', ring: 'Ring' };
+  var SLOT_LONG = { ring1: 'Ring (left)', ring2: 'Ring (right)' };
   var REASON = { done: 'finished', materials: 'out of materials', level: 'level too low', food: 'out of food', defeats: 'too strong' };
+  var EXTRA_PAGES = { combat: 'Combat', hero: 'Hero', collection: 'Collection', merchant: 'Merchant', records: 'Records' };
+  var PAGE_NAME = {};
+  D.TRADE_IDS.forEach(function (t) { PAGE_NAME[t] = D.TRADES[t].name; });
+  for (var ep in EXTRA_PAGES) PAGE_NAME[ep] = EXTRA_PAGES[ep];
+  function tradesOf(g) { return D.TRADE_IDS.filter(function (t) { return D.TRADES[t].group === g; }); }
   var NAV = [
-    ['Gathering', [['mining', 'Mining'], ['fishing', 'Fishing']]],
-    ['Crafting', [['smithing', 'Smithing'], ['cooking', 'Cooking']]],
-    ['Adventure', [['combat', 'Combat'], ['hero', 'Hero']]],
-    ['Town', [['merchant', 'Merchant'], ['records', 'Records']]]
+    ['Gathering', tradesOf('gathering')],
+    ['Crafting', tradesOf('crafting')],
+    ['Adventure', ['combat', 'hero', 'collection']],
+    ['Town', ['merchant', 'records']]
   ];
-  var PAGE_NAME = { mining: 'Mining', fishing: 'Fishing', smithing: 'Smithing', cooking: 'Cooking', combat: 'Combat', hero: 'Hero', merchant: 'Merchant', records: 'Records' };
   var PAGE_DESC = {
-    mining: 'Break ore from the veins. Smiths turn it into bars, and bars into gear and tools.',
-    fishing: 'Spear fish in the pools. Cooks grill them into food that heals your hero mid-fight.',
-    smithing: 'Smelt ore into bars, then hammer bars into weapons, armour and better tools.',
-    cooking: 'Grill raw fish over the coals. Food is eaten in fights when health runs low.',
-    combat: 'Pick a foe and your hero fights it again and again, eating between fights. A defeat costs only time.',
-    hero: 'Your hero\'s numbers, perks and tools.',
+    combat: 'Pick a foe and your hero fights it again and again, eating and drinking between blows. A defeat costs only time.',
+    hero: 'Your hero\'s numbers, faction, kit and companions.',
+    collection: 'Trophies of the elites and rare beasts you have slain, and the rare mounts that sometimes come with them.',
     merchant: 'The merchant buys whatever you carry: materials and goods by the stack, gear one piece at a time.',
     records: 'Everything your hero has done, since the first day.'
   };
+  // which tier name each trade's rows go by, and the word for its work
+  var TRADE_MAT = { mining: 'ore', woodcutting: 'wood', herbalism: 'herb', fishing: 'fish', skinning: 'lea', smithing: 'ore', woodworking: 'wood',
+    leatherworking: 'lea', tailoring: 'fibre', alchemy: 'herb', cooking: 'fish', enchanting: 'ess', jewelcrafting: 'gem' };
+  var VERB = { mining: 'Mine', woodcutting: 'Cut', herbalism: 'Pick', fishing: 'Catch', skinning: 'Skin' };
+  var REFINE_VERB = { smithing: 'Smelt', woodworking: 'Plane', leatherworking: 'Tan', tailoring: 'Weave', alchemy: 'Brew', cooking: 'Cook' };
+  var MAKE_VERB = { smithing: 'Smith', woodworking: 'Make', leatherworking: 'Stitch', tailoring: 'Sew', jewelcrafting: 'Set' };
+  // the bag's material groups
+  var BAG_GROUPS = [
+    ['use', 'Food and drink', ['food', 'potion', 'elixir']], ['metal', 'Ore and bars', ['ore', 'bar']], ['wood', 'Wood', ['log', 'plank']],
+    ['plant', 'Herbs and cloth', ['herb', 'fibre', 'cloth']], ['fish', 'Fish', ['fish']], ['hide', 'Hides and leather', ['skin', 'leather']],
+    ['gem', 'Gems and essences', ['gem', 'essence']], ['goods', 'Goods', ['goods']], ['junk', 'Junk', ['junk']]
+  ];
+  var KIND_ORDER = ['food', 'potion', 'elixir', 'ore', 'bar', 'log', 'plank', 'herb', 'fibre', 'cloth', 'fish', 'skin', 'leather', 'gem', 'essence', 'goods', 'junk'];
+  var USE_PAGE = { ore: ['smithing', 'Smelt it'], bar: ['smithing', 'Smith with it'], log: ['woodworking', 'Plane it'], plank: ['woodworking', 'Work it'],
+    herb: ['alchemy', 'Brew with it'], fibre: ['tailoring', 'Weave it'], cloth: ['tailoring', 'Sew with it'], fish: ['cooking', 'Cook it'],
+    skin: ['leatherworking', 'Tan it'], leather: ['leatherworking', 'Stitch with it'], gem: ['jewelcrafting', 'Set it'], essence: ['enchanting', 'Enchant with it'] };
+  // recipe groups on the trade pages
+  function recipeGroup(R) {
+    if (R.ench) return [9, 'Enchants'];
+    if (R.tool) return [1, 'Tools'];
+    if (R.base) { var B = D.BASES[R.base]; return B.slot === 'weapon' || B.slot === 'offhand' ? [2, 'Weapons and off-hands'] : B.slot === 'ring' || B.slot === 'neck' ? [4, 'Jewellery'] : [3, 'Armour']; }
+    if (D.FOODS[R.out]) return [5, 'Food'];
+    if (D.POTIONS[R.out]) return [6, 'Healing draughts'];
+    if (D.ELIXIRS[R.out]) return [7, 'Elixirs'];
+    return [0, 'Materials'];
+  }
+  var ROWS = {};   // ROWS[trade][tier] = [{node} | {recipe}] in page order
+  D.TRADE_IDS.forEach(function (t) { ROWS[t] = {}; D.TIERS.forEach(function (T) { ROWS[t][T.t] = []; }); });
+  Object.keys(D.NODES).forEach(function (k) { var N = D.NODES[k]; ROWS[N.trade][N.tier].push({ node: N }); });
+  Object.keys(D.RECIPES).forEach(function (k) { var R = D.RECIPES[k]; ROWS[R.trade][R.tier].push({ recipe: R }); });
+  var NODE_ORDER = { ore: 0, log: 0, herb: 0, fibre: 1, fish: 0, skin: 0 };
+  D.TRADE_IDS.forEach(function (t) { for (var tt in ROWS[t]) ROWS[t][tt].sort(function (a, b) {
+    if (a.node) return (NODE_ORDER[a.node.id.replace(/\d+$/, '')] || 0) - (NODE_ORDER[b.node.id.replace(/\d+$/, '')] || 0);
+    var ga = recipeGroup(a.recipe)[0], gb = recipeGroup(b.recipe)[0];
+    return ga - gb || a.recipe.lvl - b.recipe.lvl || (D.SLOTS.indexOf(a.recipe.ench ? a.recipe.ench.slot : '') - D.SLOTS.indexOf(b.recipe.ench ? b.recipe.ench.slot : ''));
+  }); });
+  var PET_EDGE = { wolf: 'steady, the all-rounder', hawk: 'quick strikes, +8% accuracy', panther: '+12% critical chance', bear: 'slow, heavy blows that stagger' };
   var LOG_TABS = [['all', 'All'], ['combat', 'Combat'], ['loot', 'Loot'], ['trades', 'Trades'], ['story', 'Your story']];
 
   // ---- small helpers --------------------------------------------------------------
@@ -73,7 +98,15 @@
     return n.toLocaleString('en-US');
   }
   function pct(x, d) { return (x * 100).toFixed(d == null ? 0 : d) + '%'; }
-  function chance(x) { var p = x * 100; return (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p >= 0.1 ? p.toFixed(2) : p.toFixed(3).replace(/0+$/, '')) + '%'; }
+  // a drop chance: exact for the tiny ones too (0.0002%)
+  function chance(x) {
+    var p = x * 100;
+    if (p >= 99.95) return '100%';
+    if (p >= 10) return p.toFixed(0) + '%';
+    if (p >= 1) return p.toFixed(1).replace(/\.0$/, '') + '%';
+    if (p >= 0.1) return p.toFixed(2).replace(/0$/, '') + '%';
+    return String(+p.toPrecision(2)) + '%';
+  }
   function fmtTime(s) {
     s = Math.max(0, Math.round(s));
     var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
@@ -84,53 +117,75 @@
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function an(s) { return (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s; }
   function capWords(s) { return String(s).replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }); }
-  function matName(k) { return D.MATS[k] ? D.MATS[k].name : k; }
+  function matName(k) { return D.MATS[k] ? D.MATS[k].name : D.COLLECTIBLES[k] ? D.COLLECTIBLES[k].name : k; }
+  function matKind(k) { return D.MATS[k] ? D.MATS[k].kind : 'goods'; }
   function zoneName(id) { var z = A.zoneById(id); return z ? z.name : id; }
-  function foeDef(t) {
+  function zoneOfBand(b) { return [D.ZONES[2 * b], D.ZONES[2 * b + 1]]; }
+  function foeDefOf(t) {
     var Z = A.zoneById(t.zone); if (!Z) return null;
     if (t.elite === 'only') return Z.elite;
+    if (t.foe != null && Z.foes[t.foe]) return Z.foes[t.foe];
     if (t.foeLvl) for (var i = 0; i < Z.foes.length; i++) if (Z.foes[i].lvl === t.foeLvl) return Z.foes[i];
     return null;
   }
-  function plural(nm) { return /(ch|sh|s|x)$/.test(nm) ? nm + 'es' : /[^aeiou]y$/.test(nm) ? nm.slice(0, -1) + 'ies' : /wolf$/.test(nm) ? nm.slice(0, -1) + 'ves' : nm + 's'; }
+  function plural(nm) { return /(ch|sh|s|x)$/.test(nm) ? nm + 'es' : /[^aeiou]y$/.test(nm) ? nm.slice(0, -1) + 'ies' : /wolf$/.test(nm) ? nm.slice(0, -1) + 'ves' : /pack$/.test(nm) ? nm + 's' : nm + 's'; }
+  function recipeVerb(R) {
+    if (R.ench) return 'Enchant';
+    if (R.tool) return 'Make';
+    if (R.base) return MAKE_VERB[R.trade] || 'Make';
+    if (R.trade === 'smithing' && /^bar/.test(R.out)) return 'Smelt';
+    return REFINE_VERB[R.trade] || 'Make';
+  }
   function taskName(t) {
     if (!t) return 'Nothing to do';
     if (t.type === 'fight') {
-      var f = foeDef(t);
+      var f = foeDefOf(t);
       if (f) return 'Hunt ' + (t.elite === 'only' ? 'the elite ' + f.nm : plural(f.nm));
       return 'Fight in ' + zoneName(t.zone) + (t.elite === 'only' ? ' (elites only)' : t.elite === 'never' ? ' (no elites)' : '');
     }
-    if (t.type === 'gather') { var N = D.NODES[t.node]; return (N.trade === 'mining' ? 'Mine ' : 'Catch ') + matName(N.out).replace(/^Raw /, ''); }
-    var R = D.RECIPES[t.recipe]; return (R.trade === 'cooking' ? 'Cook ' : R.out ? 'Smelt ' : 'Smith ') + R.name.replace(/^Grilled /, '');
+    if (t.type === 'gather') { var N = D.NODES[t.node]; return (VERB[N.trade] || 'Gather') + ' ' + matName(N.out).replace(/^Raw /, ''); }
+    var R = D.RECIPES[t.recipe];
+    if (R.ench) return 'Enchant: ' + R.name.replace(/ Enchant \(.*\)$/, '') + ' (' + (SLOT_LONG[R.ench.slot] || SLOT_NAME[R.ench.slot]).toLowerCase() + ')';
+    return recipeVerb(R) + ' ' + R.name.replace(/^Grilled /, '');
   }
   function bar(cls, v, max, label) {
     var w = max > 0 ? Math.max(0, Math.min(100, v / max * 100)) : 0;
     return '<div class="bar ' + cls + '"><i style="width:' + w.toFixed(1) + '%"></i><span>' + (label || '') + '</span></div>';
   }
   function kv(k, v, cls) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b></div>'; }
+  function statNum(k, v) {
+    var pc = ['crit', 'haste', 'accuracy', 'evasion', 'block'].indexOf(k) >= 0;
+    return pc ? pct(v, 1) : k === 'power' ? v.toFixed(1) : String(Math.round(v));
+  }
   function itemStatLines(it) {
     var s = A.itemStats(it), out = [];
     if (s.dmax) out.push(['Damage', s.dmin.toFixed(1) + ' - ' + s.dmax.toFixed(1)], ['Speed', s.interval.toFixed(1) + ' s']);
     if (s.armour) out.push(['Armour', Math.round(s.armour)]);
     if (s.block) out.push(['Block', pct(s.block)]);
     if (s.mana) out.push(['Mana', '+' + Math.round(s.mana)]);
-    var base = A.itemStats({ base: it.base, tier: it.tier, rar: it.rar, slot: it.slot, aff: [] });
+    var base = A.itemStats({ base: it.base, tier: it.tier, ilvl: it.ilvl, rar: it.rar, slot: it.slot, aff: [] });
     if (base.power) out.push(['Power', '+' + base.power.toFixed(1)]);
+    if (base.hp) out.push(['Health', '+' + Math.round(base.hp)]);
     if (base.accuracy) out.push(['Accuracy', '+' + pct(base.accuracy)]);
     return out;
   }
-  function affText(a) {
-    var A2 = D.AFFIXES[a[0]], v = a[1];
-    var pc = ['crit', 'haste', 'accuracy', 'evasion', 'block'].indexOf(a[0]) >= 0;
-    return '+' + (pc ? pct(v, 1) : a[0] === 'power' ? v.toFixed(1) : Math.round(v)) + ' ' + A2.name;
-  }
+  function affText(a) { return '+' + statNum(a[0], a[1]) + ' ' + D.AFFIXES[a[0]].name; }
   function xpLabel(xp, nxt) { return nxt === Infinity ? 'Max level' : fmt(xp) + ' / ' + fmt(nxt) + ' XP'; }
+  function buffText(b) { var X = D.ELIXIR_KINDS[b.kind]; return '+' + pct(b.v, 1) + ' ' + (X ? X.text : b.stat); }
+  function bandOf(Z) { return Z.band; }
 
   // ---- icons (AFK_ICONS when there, else a tinted tile with initials) --------------------
+  var asked = {};
   function icons() { return window.AFK_ICONS || null; }
-  function iconUrl(key) { var I = icons(); return I && typeof I[key] === 'string' ? I[key] : null; }
-  function gearUrl(base, tier) { var I = icons(); try { return I && typeof I.gear === 'function' ? I.gear(base, tier) || null : null; } catch (e) { return null; } }
-  function initials(name) { var w = String(name).split(/[\s-]+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); }
+  function iconUrl(key) {
+    asked[key] = 1;
+    var I = icons(); if (!I) return null;
+    try { if (typeof I.get === 'function') return I.get(key) || null; } catch (e) { return null; }
+    return typeof I[key] === 'string' ? I[key] : null;
+  }
+  function gearUrl(base, tier) { asked[base + tier] = 1; var I = icons(); try { return I && typeof I.gear === 'function' ? I.gear(base, tier) || null : null; } catch (e) { return null; } }
+  function toolUrl(tool, tier) { asked[tool + tier] = 1; var I = icons(); try { return I && typeof I.tool === 'function' ? I.tool(tool, tier) || null : iconUrl(tool + tier); } catch (e) { return null; } }
+  function initials(name) { var w = String(name).replace(/^(Raw|The) /, '').split(/[\s-]+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); }
   function ico(url, fb, cls) {
     cls = 'ico ' + (cls || '');
     if (!url) return '<span class="' + cls + ' fb">' + esc(fb) + '</span>';
@@ -141,22 +196,31 @@
     var im = e.target; if (!im || im.tagName !== 'IMG' || !im.parentNode || !im.parentNode.hasAttribute || !im.parentNode.hasAttribute('data-fb')) return;
     var p = im.parentNode; p.classList.add('fb'); p.textContent = p.getAttribute('data-fb');
   }, true);
-  function matTint(k) { if (/^(ore|bar)/.test(k)) return 't' + D.MATS[k].tier; if (/^fish/.test(k)) return 'fish'; if (/^food|^burnt/.test(k)) return 'food'; return 't0'; }
+  function matTint(k) {
+    var M = D.MATS[k]; if (!M) return 't0';
+    if (M.kind === 'ore' || M.kind === 'bar') return 't' + Math.min(12, M.tier);
+    return 'k-' + M.kind;
+  }
   function matIcon(k, size) { return ico(iconUrl(k), initials(matName(k)), (size || '') + ' ' + matTint(k)); }
-  var BASE_CODE = { sword: 'Sw', dagger: 'Dg', staff: 'St', bow: 'Bw', shield: 'Sh', dirk: 'Dk', censer: 'Cn', quiver: 'Qv', helm: 'Hm', hauberk: 'Hb', greaves: 'Gr', gloves: 'Gl', boots: 'Bt' };
+  var BASE_CODE = { sword: 'Sw', dagger: 'Dg', staff: 'St', bow: 'Bw', mace: 'Mc', hammer: 'Wh', greataxe: 'Ax', wand: 'Wd', shield: 'Sh', dirk: 'Dk', censer: 'Cn',
+    quiver: 'Qv', relic: 'Rl', grimoire: 'Gr', helm: 'Hm', hauberk: 'Hb', greaves: 'Gv', gloves: 'Gl', boots: 'Bt', hood: 'Hd', jerkin: 'Jk', breeches: 'Br',
+    bracers: 'Bc', treads: 'Td', cowl: 'Cw', robe: 'Rb', trousers: 'Tr', wraps: 'Wr', slippers: 'Sl', ring: 'Rg', amulet: 'Am' };
   function itemIcon(it, size) { return baseIcon(it.base, it.tier, size); }
-  function baseIcon(base, tier, size) { return ico(gearUrl(base, tier), BASE_CODE[base] || initials(base), (size || '') + ' t' + tier); }
+  function baseIcon(base, tier, size) { return ico(gearUrl(base, tier), BASE_CODE[base] || initials(base), (size || '') + ' t' + Math.min(12, tier)); }
+  function toolIcon(tool, tier, size) { return ico(toolUrl(tool, tier), D.TOOLS[tool].name.split(' ').pop().slice(0, 2), (size || '') + ' t' + Math.min(12, tier)); }
   function navIcon(id, size) { return ico(iconUrl('nav_' + id), PAGE_NAME[id] ? PAGE_NAME[id].slice(0, 2) : id.slice(0, 2), (size || '') + ' navi'); }
   function coinIcon(size) { var u = iconUrl('coins'); return u ? ico(u, '', (size || 'xs') + ' plain coin img') : '<span class="ico ' + (size || 'xs') + ' coin"></span>'; }
   function recipeIcon(R, size) {
     if (R.base) return baseIcon(R.base, R.tier, size);
-    if (R.tool) return ico(iconUrl(R.tool + R.tier) || iconUrl(R.tool), initials(R.name.split(' ').pop()), (size || '') + ' t' + R.tier);
+    if (R.tool) return toolIcon(R.tool, R.tier, size);
+    if (R.ench) return ico(iconUrl('ess' + R.tier), initials(matName('ess' + R.tier)), (size || '') + ' k-essence');
     return matIcon(R.out, size);
   }
+  function collIcon(key, size, found) { var Co = D.COLLECTIBLES[key]; return ico(iconUrl(key), initials(Co.name), (size || '') + ' k-coll' + (found ? '' : ' unfound')); }
 
   function create(game) {
     var ui = {}, feed = [], marks = {}, portraits = {}, popAt = null;
-    var st8 = { page: 'combat', inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: null, band: null, roam: 'auto' };
+    var st8 = { page: 'combat', inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon' };
     var sig = { nav: '', card: '', guide: '', page: '', inv: '', log: '' };
     var el = {
       coins: $('#tCoins'), coinIco: $('#tCoinIco'), away: $('#tAway'),
@@ -177,8 +241,8 @@
     function topBar(v, S) {
       var H = v.hero;
       setText(el.heroName, H.name);
-      setText(el.heroSub, 'Level ' + H.lvl + ' ' + D.PEOPLES[H.people].name + ' ' + D.CLASSES[H.cls].name);
-      setBar(el.hp, H.hp, H.maxHp, 'Health ' + fmt(H.hp) + ' / ' + fmt(H.maxHp));
+      setText(el.heroSub, 'Level ' + H.lvl + ' ' + D.PEOPLES[H.people].name + ' ' + D.CLASSES[H.cls].name + ' \u00b7 ' + D.FACTIONS[S.faction || D.PEOPLES[H.people].faction].name.replace(/^The /, ''));
+      setBar(el.hp, H.hp, H.maxHp, 'Health ' + fmt(H.hp) + ' / ' + fmt(H.maxHp) + (v.ward ? '  \u00b7  Ward ' + fmt(v.ward) : ''));
       el.mana.style.display = H.maxMana ? '' : 'none';
       if (H.maxMana) setBar(el.mana, H.mana, H.maxMana, 'Mana ' + fmt(H.mana) + ' / ' + fmt(H.maxMana) + (v.kindle ? '  \u00b7  Kindling ' + v.kindle : ''));
       setBar(el.xp, H.xpNext === Infinity ? 1 : H.xp, H.xpNext === Infinity ? 1 : H.xpNext, H.xpNext === Infinity ? 'Max level' : 'XP ' + fmt(H.xp) + ' / ' + fmt(H.xpNext));
@@ -198,25 +262,30 @@
       if (sig.log === '') { sig.log = 'x'; renderLog(); }
     };
     ui.refresh = function () { for (var k in sig) sig[k] = ''; };
+    // a new hero: the last one's log lines and marks go
+    ui.newHero = function () { feed.length = 0; foeNm0 = null; for (var k in marks) delete marks[k]; st8.band = null; st8.zone = null; st8.tier = {}; ui.refresh(); renderLog(); };
+    ui.iconKeys = function () { return Object.keys(asked).sort(); };
 
     // ---- nav -------------------------------------------------------------------------------
     function navLevel(S, id) {
-      if (S.trades[id]) return { lvl: S.trades[id].lvl, xp: S.trades[id].xp, nxt: A.xpToNext(S.trades[id].lvl) };
+      if (S.trades[id]) { var T = S.trades[id], cp = A.tradeCap(S); return { lvl: T.lvl, xp: T.xp, nxt: A.xpToNext(T.lvl), capped: T.lvl >= cp && T.lvl < C.maxLevel }; }
       if (id === 'combat') return { lvl: S.hero.lvl, xp: S.hero.xp, nxt: A.xpToNext(S.hero.lvl) };
       if (id === 'hero') return { lvl: S.hero.lvl };
+      if (id === 'collection') return { lvl: Object.keys(S.collection || {}).length + '/' + Object.keys(D.COLLECTIBLES).length, small: true };
       return null;
     }
-    function navSig(S) { return st8.page + JSON.stringify(S.trades) + S.hero.lvl + '|' + Math.floor(S.hero.xp) + JSON.stringify(marks); }
+    function navSig(S) { return st8.page + JSON.stringify(S.trades) + S.hero.lvl + '|' + Math.floor(S.hero.xp) + JSON.stringify(marks) + Object.keys(S.collection || {}).length; }
     function renderNav(S) {
       var h = '';
       NAV.forEach(function (g) {
         h += '<div class="ng-h">' + g[0] + '</div>';
         g[1].forEach(function (p) {
-          var L = navLevel(S, p[0]);
-          h += '<button class="nv' + (st8.page === p[0] ? ' on' : '') + '" data-page="' + p[0] + '">' + navIcon(p[0]) +
-            '<span class="nm">' + p[1] + '</span><span class="lv">' + (L ? L.lvl : '') + '</span>' +
-            (L && L.nxt ? bar('thin ' + (p[0] === 'combat' ? 'xp' : 'gold'), L.nxt === Infinity ? 1 : L.xp, L.nxt === Infinity ? 1 : L.nxt) : '') +
-            (marks[p[0]] ? '<span class="new" title="Something new">!</span>' : '') + '</button>';
+          var L = navLevel(S, p);
+          var full = L && L.capped;
+          h += '<button class="nv' + (st8.page === p ? ' on' : '') + '" data-page="' + p + '">' + navIcon(p) +
+            '<span class="nm">' + PAGE_NAME[p] + '</span><span class="lv' + (L && L.small ? ' sm' : '') + (full ? ' capd' : '') + '"' + (full ? ' title="At the cap for your hero level"' : '') + '>' + (L ? L.lvl : '') + '</span>' +
+            (L && L.nxt ? bar('thin ' + (p === 'combat' ? 'xp' : full ? 'capb' : 'gold'), L.nxt === Infinity || full ? 1 : L.xp, L.nxt === Infinity || full ? 1 : L.nxt) : '') +
+            (marks[p] ? '<span class="new" title="Something new">!</span>' : '') + '</button>';
         });
       });
       el.nav.innerHTML = h;
@@ -232,17 +301,18 @@
     var cardEl = {};
     function taskCard(v, S) {
       var t = v.task, F = v.foe;
-      var key = JSON.stringify(t) + '|' + JSON.stringify(v.queue) + '|' + (F ? F.name + F.lvl + F.elite : '') + '|' + v.phase;
+      var key = JSON.stringify(t) + '|' + JSON.stringify(v.queue) + '|' + (F ? F.name + F.lvl + F.elite + F.rare : '') + '|' + v.phase;
       if (key !== sig.card) {
         sig.card = key;
         var h = '<div class="tt"><span class="tn"></span>' + (t ? '<button class="btn danger xs" data-act="cancel" data-i="0" title="Stop this task">Stop</button>' : '') + '</div>' +
           '<div class="ts"></div>' + '<div class="bar"><i></i><span></span></div>';
         if (v.queue.length) h += '<div class="chips">' + v.queue.map(function (q, i) {
           return '<span class="qchip" title="Queued"><span>' + (i + 1) + '. ' + esc(taskName(q)) + (q.count ? ' x' + q.count : '') + '</span><button class="x" data-act="cancel" data-i="' + (i + 1) + '" title="Remove">&times;</button></span>';
-        }).join('') + (v.queue.length > 1 ? '' : '') + '</div>';
+        }).join('') + '</div>';
         el.card.innerHTML = h;
         cardEl = { tn: el.card.querySelector('.tn'), ts: el.card.querySelector('.ts'), bar: el.card.querySelector('.bar') };
         el.card.classList.toggle('elite', !!(F && F.elite));
+        el.card.classList.toggle('rare', !!(F && F.rare));
       }
       var name = t ? taskName(t) : 'No task', sub = '', bv = 0, bm = 1, bl = '', bcls = 'gold';
       var p = v.phase;
@@ -250,7 +320,7 @@
       else if (t.type === 'fight') {
         var cnt = t.done + ' slain' + (t.count ? ' of ' + t.count : '');
         if (F) {
-          sub = cnt + ' \u00b7 ' + capWords(F.name) + ' lvl ' + F.lvl + (F.elite ? ' <em>Elite</em>' : '');
+          sub = cnt + ' \u00b7 ' + (F.rare ? esc(F.title) + ' (' + esc(F.name) + ')' : capWords(F.name)) + ' lvl ' + F.lvl + (F.elite ? ' <em>Elite</em>' : F.rare ? ' <em class="rare">Rare</em>' : '');
           bv = F.hp; bm = F.maxHp; bcls = 'fhp'; bl = (p === 'approach' ? 'Closing in \u00b7 ' : '') + fmt(F.hp) + ' / ' + fmt(F.maxHp);
         } else {
           sub = cnt + (v.streak > 1 ? ' \u00b7 streak ' + v.streak : '');
@@ -260,11 +330,10 @@
           else { bl = 'Looking for a foe'; }
         }
       } else {
-        var trade = p === 'gather' && v.action ? D.NODES[v.action.node].trade : p === 'craft' && v.action ? D.RECIPES[v.action.recipe].trade : null;
         var req = t.type === 'gather' ? D.NODES[t.node] : D.RECIPES[t.recipe];
         var tot = A.actionTime(S, req.trade, req.lvl);
         sub = t.done + ' done' + (t.count ? ' of ' + t.count : '') + ' \u00b7 ' + tot.toFixed(1) + ' s each';
-        if (v.action && trade) { bv = 1 - v.action.left / tot; bl = Math.max(0, v.action.left).toFixed(1) + ' s'; } else bl = 'Getting ready';
+        if (v.action) { bv = 1 - v.action.left / tot; bl = Math.max(0, v.action.left).toFixed(1) + ' s'; } else bl = 'Getting ready';
       }
       if (cardEl.tn.textContent !== name) cardEl.tn.textContent = name;
       if (cardEl.ts.innerHTML !== sub) cardEl.ts.innerHTML = sub;
@@ -300,9 +369,10 @@
     // ---- pages ---------------------------------------------------------------------------------
     function pageSig(S, v) {
       var p = st8.page, b = p + '|' + JSON.stringify(S.tasks) + '|' + S.hero.lvl + '|' + st8.count;
-      if (p === 'mining' || p === 'fishing' || p === 'smithing' || p === 'cooking') return b + JSON.stringify(S.trades[p]) + JSON.stringify(S.bag) + JSON.stringify(S.tools) + st8.tier;
-      if (p === 'combat') return b + st8.band + st8.roam + gearSig(S) + A.foodCount(S) + ':' + Object.keys(portraits).length;
-      if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools);
+      if (D.TRADES[p]) return b + JSON.stringify(S.trades) + JSON.stringify(S.bag) + JSON.stringify(S.tools) + JSON.stringify(S.ench) + st8.tier[p] + st8.enchSlot + S.people;
+      if (p === 'combat') return b + st8.band + st8.zone + st8.roam + gearSig(S) + JSON.stringify(S.bag) + Math.floor(S.clock / 20) + JSON.stringify(S.hero.buffs) + ':' + Object.keys(portraits).length;
+      if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length;
+      if (p === 'collection') return b + JSON.stringify(S.collection) + JSON.stringify(S.stats.rareKills) + ':' + Object.keys(portraits).length;
       if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(function (i) { return i.id; }).join(',') + gearSig(S) + S.coins;
       if (p === 'records') return b + JSON.stringify(S.stats) + Math.floor(S.clock / 10);
       return b;
@@ -310,34 +380,60 @@
     function gearSig(S) { return D.SLOTS.map(function (s) { return S.gear[s] ? S.gear[s].id : '-'; }).join(','); }
     function renderPage(S) {
       var p = st8.page, h = mnav();
-      if (p === 'mining' || p === 'fishing') h += gatherPage(S, p);
-      else if (p === 'smithing' || p === 'cooking') h += craftPage(S, p);
+      if (p === 'enchanting') h += enchantPage(S);
+      else if (D.TRADES[p]) h += tradePage(S, p);
       else if (p === 'combat') h += combatPage(S);
       else if (p === 'hero') h += heroPage(S);
+      else if (p === 'collection') h += collectionPage(S);
       else if (p === 'merchant') h += merchantPage(S);
       else if (p === 'records') h += recordsPage(S);
       var top = el.page.scrollTop;
       el.page.innerHTML = h;
       el.page.scrollTop = top;
-      if (p === 'combat') loadPortraits(S);
+      loadPortraits();
     }
     function mnav() {
       var h = '<div class="mnav">';
-      NAV.forEach(function (g) { g[1].forEach(function (p) { h += '<button class="chip' + (st8.page === p[0] ? ' on' : '') + '" data-page="' + p[0] + '">' + p[1] + (marks[p[0]] ? ' !' : '') + '</button>'; }); });
+      NAV.forEach(function (g) { g[1].forEach(function (p) { h += '<button class="chip' + (st8.page === p ? ' on' : '') + '" data-page="' + p + '">' + PAGE_NAME[p] + (marks[p] ? ' !' : '') + '</button>'; }); });
       return h + '</div>';
     }
     function pageHead(title, lvl, desc) {
-      return '<div class="ph"><h2>' + title + (lvl != null ? ' \u00b7 level ' + lvl : '') + '</h2></div><p class="pdesc">' + esc(desc) + '</p>';
+      return '<div class="ph"><h2>' + title + (lvl != null ? ' \u00b7 level ' + lvl : '') + '</h2></div>' + (desc ? '<p class="pdesc">' + esc(desc) + '</p>' : '');
+    }
+
+    // trade pages ---------------------------------------------------------------------------------
+    // the trade cap: "Mining can reach level 31 at your hero level; reach hero level 2 to raise it to 32."
+    function capNotice(S, tid) {
+      var L = S.hero.lvl, cp = A.tradeCap(S), st = S.trades[tid], nm = D.TRADES[tid].name;
+      if (cp >= C.maxLevel) return '';
+      var nextL = L + 1, nextCap = Math.min(C.maxLevel, nextL + (nextL < C.capHeroLvl ? C.capLow : C.capHigh));
+      if (L < C.capHeroLvl) { nextL = C.capHeroLvl; nextCap = Math.min(C.maxLevel, C.capHeroLvl + C.capHigh); }
+      var at = st.lvl >= cp;
+      return '<p class="notice' + (at ? ' capn' : '') + '">' + (at ? '<b>Capped.</b> ' : '') + esc(nm) + ' can reach level <b>' + cp + '</b> at your hero level; reach hero level <b>' + nextL + '</b> to raise it to <b>' + nextCap + '</b>.</p>';
     }
     function tradeHead(S, tid) {
-      var st = S.trades[tid], nxt = A.xpToNext(st.lvl), Tr = D.TRADES[tid];
-      var h = pageHead(PAGE_NAME[tid], st.lvl, PAGE_DESC[tid]);
-      h += '<div class="xprow">' + bar('xpb', nxt === Infinity ? 1 : st.xp, nxt === Infinity ? 1 : nxt, xpLabel(st.xp, nxt));
+      var st = S.trades[tid], nxt = A.xpToNext(st.lvl), Tr = D.TRADES[tid], cp = A.tradeCap(S), capped = st.lvl >= cp && st.lvl < C.maxLevel;
+      var h = pageHead(PAGE_NAME[tid], st.lvl, Tr.text);
+      h += capNotice(S, tid);
+      h += '<div class="xprow">' + bar('xpb' + (capped ? ' capb' : ''), nxt === Infinity || capped ? 1 : st.xp, nxt === Infinity || capped ? 1 : nxt, capped ? 'Capped at level ' + st.lvl + ' (full)' : xpLabel(st.xp, nxt));
+      var spd = [];
       if (Tr.tool) {
-        var tt = S.tools[Tr.tool], tn = D.TIERS[tt - 1].ore + (Tr.tool === 'pick' ? ' Pickaxe' : ' Harpoon');
-        h += '<span class="toolline">Tool: <b>' + tn + '</b> (' + Math.round((1 / Math.pow(C.toolMult, tt - 1) - 1) * 100) + '% faster)</span>';
-      } else h += '<span class="toolline">+' + Math.round(C.tradeSpeedPerLvl * 100) + '% speed for each level over a recipe\'s</span>';
+        var tt = S.tools[Tr.tool] || 1, To = D.TOOLS[Tr.tool];
+        h += '<span class="toolline">' + toolIcon(Tr.tool, tt, 'xs') + ' Tool: <b>' + esc(D.TIERS[tt - 1].ore + ' ' + To.name) + '</b> (' + Math.round((1 / Math.pow(C.toolMult, tt - 1) - 1) * 100) + '% faster; ' + esc(D.TRADES[To.maker].name) + ' makes better)</span>';
+      } else {
+        spd.push('+' + Math.round(C.tradeSpeedPerLvl * 100) + '% speed a level over a recipe\'s');
+        if (S.people === 'gnome') spd.push('Tinker: ' + pct(C.gnomeCraft) + ' faster');
+        h += '<span class="toolline">' + spd.join(' \u00b7 ') + '</span>';
+      }
+      if (S.hero.lvl > C.heroTradeFrom) h += '<span class="toolline">Hero level: +' + pct(C.heroTradeSpeed * (S.hero.lvl - C.heroTradeFrom), 1) + ' speed</span>';
       return h + '</div>';
+    }
+    function maxTierFor(S, tid) { var lv = S.trades[tid].lvl, t = 1; D.TIERS.forEach(function (T) { if (lv >= T.lvl) t = T.t; }); return t; }
+    function tierPills(S, tid, tier) {
+      var lv = S.trades[tid].lvl, mat = TRADE_MAT[tid];
+      return '<div class="bands tiers">' + D.TIERS.map(function (T) {
+        return '<button class="chip' + (T.t === tier ? ' on' : '') + (lv < T.lvl ? ' dimmed' : '') + '" data-act="tier" data-trade="' + tid + '" data-t="' + T.t + '" title="Tier ' + T.roman + ', level ' + T.lvl + '">' + esc(T[mat]) + ' <small>' + T.lvl + '</small></button>';
+      }).join('') + '</div>';
     }
     function countRow() {
       return '<div class="opts-row"><span>How many</span>' + [0, 5, 10, 25, 100].map(function (n) {
@@ -348,163 +444,271 @@
       return '<div class="ra">' + (cur ? '<span class="tag good">Working</span>' : '<button class="btn sm" data-act="' + kind + '" data-id="' + id + '"' + (ok ? '' : ' disabled') + '>Start</button>') +
         '<button class="btn sm ghost" data-act="q' + kind + '" data-id="' + id + '"' + (ok ? '' : ' disabled') + '>Queue</button></div>';
     }
-    function gatherPage(S, tid) {
-      var st = S.trades[tid], t0 = S.tasks[0];
-      var h = tradeHead(S, tid);
-      var nextN = null;
-      D.TIERS.forEach(function (T) { var N = D.NODES[(tid === 'mining' ? 'ore' : 'fish') + T.t]; if (!nextN && N.lvl > st.lvl) nextN = N; });
-      if (nextN) h += '<p class="notice">Level ' + nextN.lvl + ' opens the ' + esc(nextN.name) + '.</p>';
-      h += countRow() + '<div class="list">';
-      D.TIERS.forEach(function (T) {
-        var N = D.NODES[(tid === 'mining' ? 'ore' : 'fish') + T.t], ok = st.lvl >= N.lvl, t = A.actionTime(S, tid, N.lvl);
-        var cur = t0 && t0.type === 'gather' && t0.node === N.id;
-        var xp = Math.round(C.gatherXp * A.foeXp(N.lvl) * 10) / 10;
-        h += '<div class="rrow' + (ok ? '' : ' locked') + (cur ? ' cur' : '') + '">' + matIcon(N.out, 'lg') +
-          '<div><div class="rn">' + esc(N.name) + '</div><div class="rm">Level ' + N.lvl + ' \u00b7 ' + t.toFixed(1) + ' s \u00b7 ' + xp + ' XP</div></div>' +
-          '<div class="rio"><span class="arr">&rarr;</span><span class="inl ok">' + matIcon(N.out, 'xs') + esc(matName(N.out)) + '</span><small>have ' + fmt(S.bag[N.out] || 0) + '</small></div>' +
-          actBtns('gather', N.id, ok, cur) + '</div>';
+    function nodeRow(S, N) {
+      var tid = N.trade, st = S.trades[tid], t0 = S.tasks[0], ok = st.lvl >= N.lvl, t = A.actionTime(S, tid, N.lvl);
+      var cur = t0 && t0.type === 'gather' && t0.node === N.id;
+      var xp = Math.round(C.gatherXp * A.foeXp(N.lvl) * 10) / 10;
+      var extra = tid === 'mining' ? ' <small>+ ' + pct(C.gemChance) + ' ' + esc(matName('gem' + N.tier)) + '</small>' : '';
+      return '<div class="rrow' + (ok ? '' : ' locked') + (cur ? ' cur' : '') + '" data-row="' + N.id + '">' + matIcon(N.out, 'lg') +
+        '<div><div class="rn">' + esc(N.name) + '</div><div class="rm">Level ' + N.lvl + ' \u00b7 ' + t.toFixed(1) + ' s \u00b7 ' + xp + ' XP</div></div>' +
+        '<div class="rio"><span class="arr">&rarr;</span><span class="inl ok">' + matIcon(N.out, 'xs') + esc(matName(N.out)) + '</span><small>have ' + fmt(S.bag[N.out] || 0) + '</small>' + extra + '</div>' +
+        actBtns('gather', N.id, ok, cur) + '</div>';
+    }
+    function recipeOut(S, R) {
+      if (R.tool) return 'tool tier ' + R.tier + (S.tools[R.tool] >= R.tier ? ' <small>(have)</small>' : ' <small class="up">upgrade</small>');
+      if (R.base) {
+        var B = D.BASES[R.base], cls = B.classes || (B.cls ? [B.cls] : null), mine = !cls || cls.indexOf(S.cls) >= 0;
+        var fam = B.fam ? D.FAMILIES[B.fam].name : '';
+        return SLOT_NAME[B.slot] + (fam ? ' \u00b7 ' + fam : '') + ' \u00b7 item level ' + R.lvl + (cls ? ' <small class="' + (mine ? 'mine' : '') + '">' + esc(cls.map(function (c) { return D.CLASSES[c].name; }).join(', ')) + '</small>' : '') +
+          (B.fam && B.fam === D.CLASSES[S.cls].fam ? ' <small class="mine">your armour</small>' : '');
+      }
+      if (R.ench) return esc(SLOT_LONG[R.ench.slot] || SLOT_NAME[R.ench.slot]) + ' +' + statNum(R.ench.stat, D.enchValue(R.ench.slot, R.tier)) + ' ' + D.AFFIXES[R.ench.stat].name;
+      var extra = '';
+      if (D.ELIXIRS[R.out]) { var X = D.ELIXIRS[R.out]; extra = ' <small>' + esc(buffText({ kind: X.kind, v: X.v, stat: X.stat })) + ' for 1 h</small>'; }
+      else if (D.POTIONS[R.out]) extra = ' <small>heals ' + D.POTIONS[R.out].heal + '</small>';
+      else if (D.FOODS[R.out]) extra = ' <small>heals ' + D.FOODS[R.out].heal + '</small>';
+      return matIcon(R.out, 'xs') + esc(matName(R.out)) + ' <small>have ' + fmt(S.bag[R.out] || 0) + '</small>' + extra;
+    }
+    function recipeRow(S, R) {
+      var tid = R.trade, st = S.trades[tid], t0 = S.tasks[0], okL = st.lvl >= R.lvl, ins = [], can = 1e9;
+      for (var k in R.ins) {
+        var have = S.bag[k] || 0; can = Math.min(can, Math.floor(have / R.ins[k]));
+        ins.push('<span class="inl ' + (have >= R.ins[k] ? 'ok' : 'no') + '">' + R.ins[k] + ' ' + matIcon(k, 'xs') + esc(matName(k)) + ' <small>(' + fmt(have) + ')</small></span>');
+      }
+      var cur = t0 && t0.type === 'craft' && t0.recipe === R.id;
+      var t = A.actionTime(S, tid, R.lvl);
+      var mine = '';
+      if (R.base) { var B = D.BASES[R.base], cl = B.classes || (B.cls ? [B.cls] : null); if ((cl && cl.indexOf(S.cls) >= 0) || (B.fam && B.fam === D.CLASSES[S.cls].fam)) mine = ' mine'; }
+      return '<div class="rrow' + (okL ? '' : ' locked') + (cur ? ' cur' : '') + mine + '" data-row="' + R.id + '">' + recipeIcon(R, 'lg') +
+        '<div><div class="rn">' + esc(R.name) + '</div><div class="rm">Level ' + R.lvl + ' \u00b7 ' + t.toFixed(1) + ' s \u00b7 ' + A.recipeXp(R) + ' XP' + (okL && can > 0 && can < 1e9 ? ' \u00b7 can make ' + can : '') + '</div></div>' +
+        '<div class="rio">' + ins.join(' ') + '<span class="arr">&rarr;</span><span class="ok">' + recipeOut(S, R) + '</span></div>' +
+        actBtns('craft', R.id, okL && can > 0, cur) + '</div>';
+    }
+    function nextUnlock(S, tid) {
+      var lv = S.trades[tid].lvl, best = null;
+      D.TIERS.forEach(function (T) { ROWS[tid][T.t].forEach(function (r) { var d = r.node || r.recipe; if (d.lvl > lv && (!best || d.lvl < best.lvl)) best = d; }); });
+      return best ? '<p class="notice soft">Level ' + best.lvl + ' opens ' + esc(best.name) + '.</p>' : '';
+    }
+    function tradePage(S, tid) {
+      var tier = st8.tier[tid] || maxTierFor(S, tid);
+      var h = tradeHead(S, tid) + nextUnlock(S, tid) + tierPills(S, tid, tier) + countRow();
+      var rows = ROWS[tid][tier], grp = null;
+      h += '<div class="list">';
+      rows.forEach(function (r) {
+        if (r.recipe) {
+          var g = recipeGroup(r.recipe)[1];
+          if (g !== grp && D.TRADES[tid].kind === 'craft') { grp = g; h += '<div class="lgrp">' + g + (g === 'Elixirs' ? ' <small>one of each kind at a time; drink them from the bag</small>' : g === 'Healing draughts' ? ' <small>drunk in a fight below ' + pct(C.potBelow) + ' health, ' + C.potCd + ' s apart</small>' : '') + '</div>'; }
+          h += recipeRow(S, r.recipe);
+        } else h += nodeRow(S, r.node);
       });
       return h + '</div>';
     }
-    function craftPage(S, tid) {
-      var st = S.trades[tid], t0 = S.tasks[0], rows = [];
-      var h = tradeHead(S, tid);
-      if (tid === 'smithing') {
-        var maxT = 1; D.TIERS.forEach(function (T) { if (st.lvl >= T.lvl) maxT = T.t; });
-        var tier = st8.tier || maxT;
-        h += '<div class="opts-row"><span>Metal</span>' + D.TIERS.map(function (T) {
-          return '<button class="chip' + (T.t === tier ? ' on' : '') + (st.lvl < T.lvl ? ' dimmed' : '') + '" data-act="tier" data-t="' + T.t + '">' + esc(T.ore) + ' <small>' + T.lvl + '</small></button>';
-        }).join('') + '</div>';
-        var K = D.CLASSES[S.cls];
-        ['bar', 'pick', 'harpoon', K.weapon, K.offhand, 'helm', 'hauberk', 'greaves', 'gloves', 'boots'].forEach(function (b) { rows.push(D.RECIPES[b + tier]); });
-      } else D.TIERS.forEach(function (T) { rows.push(D.RECIPES['food' + T.t]); });
-      var nextR = null; rows.forEach(function (R) { if (!nextR && R.lvl > st.lvl) nextR = R; });
-      if (nextR) h += '<p class="notice">Level ' + nextR.lvl + ' opens ' + esc(nextR.name) + '.</p>';
+    // enchanting: a slot, then its enchants of every tier
+    function enchantPage(S) {
+      var tid = 'enchanting', sl = st8.enchSlot;
+      var h = tradeHead(S, tid) + nextUnlock(S, tid);
+      h += '<h3>Choose a slot</h3><div class="eslots">' + D.SLOTS.map(function (s) {
+        var en = S.ench[s], it = S.gear[s];
+        return '<button class="eslot' + (s === sl ? ' on' : '') + '" data-act="eslot" data-slot="' + s + '">' + (it ? itemIcon(it, 'sm') : '<span class="ico sm fb">' + SLOT_NAME[s].slice(0, 2) + '</span>') +
+          '<span><b>' + esc(SLOT_LONG[s] || SLOT_NAME[s]) + '</b><small>' + (en ? '+' + statNum(en.stat, D.enchValue(s, en.tier)) + ' ' + D.AFFIXES[en.stat].name + ' (' + D.TIERS[en.tier - 1].ess + ')' : 'not enchanted') + '</small></span></button>';
+      }).join('') + '</div>';
+      var En = D.ENCHANTS[sl], cur = S.ench[sl];
+      h += '<p class="pdesc">An enchant binds to the <b>' + esc((SLOT_LONG[sl] || SLOT_NAME[sl]).toLowerCase()) + '</b> slot, not the item: it stays through gear changes, and a new one replaces it. ' +
+        (SLOT_NAME[sl]) + ' enchants add <b>' + D.AFFIXES[En.stat].name + '</b>.' + (cur ? ' Now: +' + statNum(cur.stat, D.enchValue(sl, cur.tier)) + ' ' + D.AFFIXES[cur.stat].name + '.' : '') + '</p>';
       h += countRow() + '<div class="list">';
-      rows.forEach(function (R) {
-        var okL = st.lvl >= R.lvl, ins = [], can = 1e9;
-        for (var k in R.ins) {
-          var have = S.bag[k] || 0; can = Math.min(can, Math.floor(have / R.ins[k]));
-          ins.push('<span class="inl ' + (have >= R.ins[k] ? 'ok' : 'no') + '">' + R.ins[k] + ' ' + matIcon(k, 'xs') + esc(matName(k)) + ' <small>(' + fmt(have) + ')</small></span>');
-        }
-        var out = R.tool ? 'tool tier ' + R.tier + (S.tools[R.tool] >= R.tier ? ' <small>(have)</small>' : '') : R.base ? SLOT_NAME[D.BASES[R.base].slot] : esc(matName(R.out)) + ' <small>have ' + fmt(S.bag[R.out] || 0) + '</small>';
-        var cur = t0 && t0.type === 'craft' && t0.recipe === R.id;
-        var t = A.actionTime(S, tid, R.lvl);
-        h += '<div class="rrow' + (okL ? '' : ' locked') + (cur ? ' cur' : '') + '">' + recipeIcon(R, 'lg') +
-          '<div><div class="rn">' + esc(R.name) + '</div><div class="rm">Level ' + R.lvl + ' \u00b7 ' + t.toFixed(1) + ' s \u00b7 ' + A.recipeXp(R) + ' XP' + (okL && can > 0 && can < 1e9 ? ' \u00b7 can make ' + can : '') + '</div></div>' +
-          '<div class="rio">' + ins.join(' ') + '<span class="arr">&rarr;</span><span class="ok">' + out + '</span></div>' +
-          actBtns('craft', R.id, okL && can > 0, cur) + '</div>';
-      });
+      D.TIERS.forEach(function (T) { ROWS[tid][T.t].forEach(function (r) { if (r.recipe.ench.slot === sl) h += recipeRow(S, r.recipe); }); });
       return h + '</div>';
     }
 
-    // combat page
+    // combat page ---------------------------------------------------------------------------------
     function heroDps(S, st) {
       var avg = (st.wmin + st.wmax) / 2 + st.power * st.wInterval / C.powerDivisor;
       var d = avg / st.interval;
       if (S.cls === 'purse') d += ((st.offMin + st.offMax) / 2 + st.power * C.offInterval / C.powerDivisor) * C.offShare / st.offInterval;
-      return d * st.dmg * (1 + st.crit * (C.critMult - 1));
+      if (S.cls === 'hex') d *= 1 + C.hexShare;
+      if (st.pet) d += (st.pet.avg + st.power * st.pet.baseIvl / C.powerDivisor) * st.pet.share / st.pet.interval;
+      return d * st.dmg * (1 + st.crit * (st.critMult - 1));
     }
-    function difficulty(L, F, elite) {
-      var d = F + (elite ? 3 : 0) - L;
+    function difficulty(L, F, kind) {
+      var d = F + (kind === 'elite' ? 3 : kind === 'rare' ? 2 : 0) - L;
       if (d <= -3) return ['easy', 'Easy'];
       if (d <= 0) return ['fair', 'Fair fight'];
       if (d <= 2) return ['hard', 'Hard'];
       return ['deadly', 'Deadly'];
     }
-    function bestFoodLine(S) {
-      var best = null; for (var k in D.FOODS) if ((S.bag[k] || 0) > 0 && (!best || D.FOODS[k].heal > D.FOODS[best].heal)) best = k;
-      return best ? '<span class="inl">' + matIcon(best, 'xs') + esc(matName(best)) + ' x' + fmt(S.bag[best]) + '</span>' : 'none';
+    function bestOf(S, table) { var best = null; for (var k in table) if ((S.bag[k] || 0) > 0 && (!best || table[k].heal > table[best].heal)) best = k; return best; }
+    function consumableLine(S, table, count) {
+      var best = bestOf(S, table);
+      return best ? '<span class="inl">' + matIcon(best, 'xs') + esc(matName(best)) + ' <small>x' + fmt(S.bag[best]) + (count > S.bag[best] ? ' (' + fmt(count) + ' in all)' : '') + '</small></span>' : '<small>none</small>';
+    }
+    function buffsLine(S) {
+      var B = A.buffs(S), out = [];
+      for (var k in B) out.push('<span class="inl buffi" title="' + esc(buffText(B[k])) + '">' + matIcon(B[k].key, 'xs') + esc(matName(B[k].key)) + ' <small>' + esc(buffText(B[k])) + ', ' + fmtTime(B[k].until - S.clock) + ' left</small></span>');
+      return out.length ? out.join(' ') : '<small>none (brew them in Alchemy)</small>';
     }
     function combatPage(S) {
       var st = A.heroStats(S), L = S.hero.lvl, t0 = S.tasks[0];
       var h = pageHead('Combat', null, PAGE_DESC.combat);
-      h += '<div class="cstats">' + kv('Health', fmt(st.maxHp)) + kv('Damage', st.wmin.toFixed(1) + '\u2013' + st.wmax.toFixed(1) + ' +' + st.power.toFixed(1)) +
-        kv('Attack speed', st.interval.toFixed(2) + ' s') + kv('Armour', Math.round(st.armour)) + kv('Critical', pct(st.crit, 1)) + kv('Damage / s', heroDps(S, st).toFixed(1)) +
-        kv('Food', bestFoodLine(S), 'wide') + kv('Potion', 'none') + kv('Block', pct(st.block, 1)) + kv('Evasion', pct(st.evasion, 1)) + '</div>';
-      var band = st8.band || (t0 && t0.type === 'fight' ? t0.zone : A.zoneForLevel(L).id);
-      h += '<div class="bands">' + D.ZONES.map(function (Z) {
-        return '<button class="chip' + (Z.id === band ? ' on' : '') + (L < Z.min - 1 ? ' dimmed' : '') + '" data-act="band" data-zone="' + Z.id + '" title="' + esc(Z.name) + '">Level ' + Z.min + '\u2013' + Z.max + '</button>';
+      h += '<div class="cstats">' + kv('Health', fmt(st.maxHp)) + kv('Weapon', fmt(st.wmin) + '\u2013' + fmt(st.wmax)) + kv('Power', fmt(st.power)) +
+        kv('Speed', st.interval.toFixed(2) + ' s') + kv('Armour', fmt(st.armour)) + kv('Damage / s', fmt(heroDps(S, st))) +
+        kv('Food', consumableLine(S, D.FOODS, A.foodCount(S)), 'wide') + kv('Potion', consumableLine(S, D.POTIONS, A.potionCount(S)), 'wide') + kv('Critical', pct(st.crit, 1)) + kv('Block', pct(st.block, 1)) +
+        kv('Elixirs', buffsLine(S), 'full') + '</div>';
+      var curZ = t0 && t0.type === 'fight' ? A.zoneById(t0.zone) : null;
+      var band = st8.band != null ? st8.band : bandOf(curZ || A.zoneForLevel(L));
+      h += '<div class="bands">' + D.BANDS.map(function (B, i) {
+        return '<button class="chip' + (i === band ? ' on' : '') + (L < B[0] - 1 ? ' dimmed' : '') + '" data-act="band" data-band="' + i + '" title="' + esc(zoneOfBand(i).map(function (z) { return z.name; }).join(' and ')) + '">Level ' + B[0] + '\u2013' + B[1] + '</button>';
       }).join('') + '</div>';
-      var Z = A.zoneById(band), kind = ZONE_KIND[Z.id] || ['wilds', 'Wilds'];
-      var roaming = t0 && t0.type === 'fight' && t0.zone === Z.id && !t0.foeLvl && t0.elite !== 'only';
-      h += '<div class="zhead"><span class="zn">' + esc(Z.name) + ' (' + Z.min + '\u2013' + Z.max + ')</span><span class="kind ' + kind[0] + '">' + kind[1] + '</span><span class="sp"></span>' +
+      var Zs = zoneOfBand(band), zid = st8.zone && Zs.some(function (z) { return z.id === st8.zone; }) ? st8.zone : curZ && curZ.band === band ? curZ.id : Zs[0].id;
+      h += '<div class="ztabs">' + Zs.map(function (Z) {
+        return '<button class="ztab' + (Z.id === zid ? ' on' : '') + '" data-act="zone" data-zone="' + Z.id + '"><span class="zn">' + esc(Z.name) + '</span> <span class="kind ' + Z.kind + ' k-' + Z.tag + '">' + esc(cap(Z.tag)) + '</span> <small>' + (Z.kind === 'delve' ? 'Delve' : 'Open land') + '</small></button>';
+      }).join('') + '</div>';
+      var Z = A.zoneById(zid);
+      var roaming = t0 && t0.type === 'fight' && t0.zone === Z.id && t0.foe == null && !t0.foeLvl && t0.elite !== 'only';
+      h += '<div class="zhead" data-zid="' + Z.id + '"><span class="zn">' + esc(Z.name) + ' (' + Z.min + '\u2013' + Z.max + ')</span><span class="kind ' + Z.kind + ' k-' + Z.tag + '">' + esc(cap(Z.tag)) + '</span><span class="sp"></span>' +
         '<label>Roam <select data-act="roam">' + [['auto', 'elites now and then'], ['never', 'no elites']].map(function (m) { return '<option value="' + m[0] + '"' + (st8.roam === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></label>' +
-        (roaming ? '<span class="tag good">Roaming here</span>' : '<button class="btn sm ghost" data-act="roam-go" data-zone="' + Z.id + '" title="Foes near your level, picked for you">Roam the zone</button>') + '</div>' +
-        '<p class="pdesc">' + esc(ZONE_TEXT[Z.id] || '') + '</p>';
+        (roaming ? '<span class="tag good">Roaming here</span>' : '<button class="btn sm ghost" data-act="roam-go" data-zone="' + Z.id + '" title="Foes near your level, picked for you; rare beasts only show while roaming">Roam the zone</button>') + '</div>' +
+        '<p class="pdesc">' + esc(Z.desc || '') + '</p>';
       h += '<div class="foes">';
-      Z.foes.forEach(function (f) { h += foeCard(S, Z, f, false, t0, L); });
-      h += foeCard(S, Z, Z.elite, true, t0, L);
+      Z.foes.forEach(function (f) { h += foeCard(S, Z, f, 'normal', t0, L); });
+      h += foeCard(S, Z, Z.elite, 'elite', t0, L);
+      Z.rares.forEach(function (r) { h += foeCard(S, Z, r, 'rare', t0, L); });
       return h + '</div>';
     }
-    function foeCard(S, Z, f, elite, t0, L) {
-      var fs = A.foeStats(f, elite), dif = difficulty(L, f.lvl, elite);
-      var xp = Math.round(A.foeXp(f.lvl, elite) * A.gapScale(L, f.lvl));
-      var cm = elite ? C.eliteCoins : 1;
-      var c0 = Math.round(C.coinMin[0] + C.coinMin[1] * f.lvl) * cm, c1 = Math.round(C.coinMax[0] + C.coinMax[1] * f.lvl) * cm;
-      var cur = t0 && t0.type === 'fight' && t0.zone === Z.id && (elite ? t0.elite === 'only' : t0.foeLvl === f.lvl && t0.elite !== 'only');
-      var pk = pkey(Z.id, f, elite), src = portraits[pk];
-      var drops = '';
-      var gc = elite ? 1 : C.goodsChance;
-      Z.goods.forEach(function (g) { drops += '<div class="drop">' + matIcon(g, 'xs') + '<span>' + esc(matName(g)) + (elite ? ' x2' : '') + '</span><span class="dp">' + chance(gc / Z.goods.length) + '</span></div>'; });
-      var W = elite ? D.RARITY_WEIGHTS.elite : D.RARITY_WEIGHTS.normal, ws = W.reduce(function (a, b) { return a + b; }, 0), gch = elite ? C.eliteGearChance : C.gearChance;
-      var K = D.CLASSES[S.cls];
-      W.forEach(function (w, r) {
+    function dropRows(S, T, kind) {
+      var out = '', K = D.CLASSES[S.cls];
+      T.goods.forEach(function (g) { out += '<div class="drop">' + matIcon(g.key, 'xs') + '<span>' + esc(g.name) + (g.n > 1 ? ' x' + g.n : '') + '</span><span class="dp">' + chance(g.chance) + '</span></div>'; });
+      if (T.ess) out += '<div class="drop">' + matIcon(T.ess.key, 'xs') + '<span>' + esc(T.ess.name) + (T.ess.n > 1 ? ' x' + T.ess.n : '') + '</span><span class="dp">' + chance(T.ess.chance) + '</span></div>';
+      T.gear.rarity.forEach(function (w, r) {
         if (!w) return;
-        drops += '<div class="drop">' + baseIcon(K.weapon, Z.tier, 'xs') + '<span class="r' + r + 'c">' + RARITY[r] + ' gear</span><span class="dp">' + chance(gch * w / ws) + '</span></div>';
+        out += '<div class="drop">' + baseIcon(K.weapon, T.gear.tier, 'xs') + '<span class="r' + r + 'c">' + RARITY[r] + ' gear <small>ilvl ' + T.gear.ilvl + '</small></span><span class="dp">' + chance(T.gear.chance * w) + '</span></div>';
       });
-      return '<div class="foe' + (elite ? ' elite' : '') + (cur ? ' cur' : '') + '" data-act="hunt" data-zone="' + Z.id + '" data-lvl="' + f.lvl + '" data-elite="' + (elite ? 1 : 0) + '">' +
-        '<div class="pt" data-pk="' + esc(pk) + '">' + (src ? '<img src="' + src + '" alt="">' : '<span class="ph0">' + esc(initials(f.nm)) + '</span>') + '</div>' +
-        '<div class="fn">' + esc(f.nm) + (elite ? ' <small class="tag warn">Elite</small>' : '') + '</div>' +
-        '<div class="fl">Level ' + f.lvl + ' \u00b7 ' + fmt(fs.maxHp) + ' health</div>' +
-        '<div class="fx"><span class="diff ' + dif[0] + '">' + dif[1] + '</span><span>' + xp + ' XP</span></div>' +
-        '<div class="fx"><span class="inl">' + coinIcon() + ' ' + c0 + '\u2013' + c1 + '</span><span class="fl">' + (fs.interval).toFixed(1) + ' s swings</span></div>' +
-        '<div class="drops">' + drops + '</div>' +
-        '<div class="ra">' + (cur ? '<span class="tag good">Hunting</span>' : '<button class="btn sm" data-act="hunt-go">Fight</button>') + '<button class="btn sm ghost" data-act="hunt-q">Queue</button></div></div>';
+      T.collectibles.forEach(function (c) { out += '<div class="drop coll">' + collIcon(c.key, 'xs', !!(S.collection || {})[c.key]) + '<span>' + esc(c.name) + ' <small>' + c.kind + '</small></span><span class="dp">' + chance(c.chance) + '</span></div>'; });
+      return out;
     }
-    function pkey(zone, f, elite) { return zone + ':' + f.lvl + ':' + (elite ? 'e' : 'n'); }
+    function foeCard(S, Z, f, kind, t0, L) {
+      var T = A.foeDrops(Z, f), elite = kind === 'elite', rare = kind === 'rare';
+      var lvl = kind === 'normal' ? Math.max(f.lvl, Math.min(f.max, L)) : f.lvl;
+      var fs = A.foeStats({ lvl: lvl, sizeK: f.sizeK }, elite, rare), dif = difficulty(L, lvl, kind);
+      var xp = Math.round(A.foeXp(lvl, elite, rare) * A.gapScale(L, lvl) * A.xpBonus(S));
+      var c0 = Math.round(C.coinMin[0] + C.coinMin[1] * lvl) * (elite ? C.eliteCoins : rare ? C.rareCoins : 1), c1 = Math.round(C.coinMax[0] + C.coinMax[1] * lvl) * (elite ? C.eliteCoins : rare ? C.rareCoins : 1);
+      var cur = t0 && t0.type === 'fight' && t0.zone === Z.id && (elite ? t0.elite === 'only' : kind === 'normal' ? (t0.foe === f.i || (t0.foe == null && t0.foeLvl && t0.foeLvl >= f.lvl && t0.foeLvl <= f.max)) && t0.elite !== 'only' : false);
+      var pk = pkey(Z.id, kind, kind === 'rare' ? Z.rares.indexOf(f) : f.i || 0), src = portraits[pk];
+      var nm = rare ? f.title : f.nm, roamFrom = rare ? f.lvl - C.rareFrom : 0;
+      var btns;
+      if (rare) btns = L >= roamFrom ? '<button class="btn sm ghost wide" data-act="roam-go" data-zone="' + Z.id + '" title="Rare beasts only show while roaming">Roam to find it</button>' : '<span class="tag dim">Shows from level ' + roamFrom + '</span>';
+      else btns = (cur ? '<span class="tag good">Hunting</span>' : '<button class="btn sm" data-act="hunt-go">Fight</button>') + '<button class="btn sm ghost" data-act="hunt-q">Queue</button>';
+      return '<div class="foe' + (elite ? ' elite' : '') + (rare ? ' rare' : '') + (cur ? ' cur' : '') + '"' + (rare ? '' : ' data-act="hunt"') + ' data-zone="' + Z.id + '" data-kind="' + kind + '" data-i="' + (kind === 'normal' ? f.i : -1) + '" data-lvl="' + f.lvl + '">' +
+        '<div class="pt" data-pk="' + esc(pk) + '">' + (src ? '<img src="' + src + '" alt="">' : '<span class="ph0">' + esc(initials(f.nm)) + '</span>') + (rare ? '<span class="rb">Rare</span>' : elite ? '<span class="rb el">Elite</span>' : '') + '</div>' +
+        '<div class="fn">' + esc(nm) + (rare ? ' <small class="sp2">' + esc(f.nm) + '</small>' : '') + '</div>' +
+        (rare ? '<div class="fl rnote">Rare: appears now and then while you roam (' + chance(C.rareChance) + ' of foes)</div>' : '') +
+        '<div class="fl">Level ' + (kind === 'normal' && f.max > f.lvl ? f.lvl + '\u2013' + f.max : f.lvl) + ' \u00b7 ' + fmt(fs.maxHp) + ' health</div>' +
+        '<div class="fx"><span class="diff ' + dif[0] + '">' + dif[1] + '</span><span>' + fmt(xp) + ' XP</span></div>' +
+        '<div class="fx"><span class="inl">' + coinIcon() + ' ' + fmt(c0) + '\u2013' + fmt(c1) + '</span><span class="fl">' + fs.interval.toFixed(1) + ' s swings</span></div>' +
+        '<div class="drops">' + dropRows(S, T, kind) + '</div>' +
+        '<div class="ra">' + btns + '</div></div>';
+    }
+    function pkey(zone, kind, i) { return zone + ':' + kind + ':' + i; }
     var pending = {};
-    function loadPortraits(S) {
+    function defOfKey(pk) {
+      var p = pk.split(':');
+      if (p[0] === 'pet') return { zone: null, def: D.PETS[p[1]] ? D.PETS[p[1]].model : null };
+      var Z = A.zoneById(p[0]); if (!Z) return null;
+      return { zone: Z.id, def: p[1] === 'elite' ? Z.elite : p[1] === 'rare' ? Z.rares[+p[2]] : Z.foes[+p[2]] };
+    }
+    function loadPortraits() {
       if (!game.foePortrait) return;
       var nodes = el.page.querySelectorAll('.pt[data-pk]');
       Array.prototype.forEach.call(nodes, function (n) {
         var pk = n.getAttribute('data-pk'); if (portraits[pk] || pending[pk]) return;
-        var p = pk.split(':'), Z = A.zoneById(p[0]), elite = p[2] === 'e', f = elite ? Z.elite : Z.foes.filter(function (x) { return x.lvl === +p[1]; })[0];
+        var o = defOfKey(pk); if (!o || !o.def) return;
         pending[pk] = 1;
-        game.foePortrait(Z.id, f, elite).then(function (c) {
+        game.foePortrait(o.zone, o.def).then(function (c) {
           if (!c) return;
           try { portraits[pk] = c.toDataURL(); } catch (e) { return; }
-          var m = el.page.querySelector('.pt[data-pk="' + pk + '"]');
-          if (m) m.innerHTML = '<img src="' + portraits[pk] + '" alt="">';
+          var ms = el.page.querySelectorAll('.pt[data-pk="' + pk + '"]');
+          for (var i = 0; i < ms.length; i++) { var badge = ms[i].querySelector('.rb'); ms[i].innerHTML = '<img src="' + portraits[pk] + '" alt="">' + (badge ? badge.outerHTML : ''); }
         });
       });
     }
 
+    // hero page ---------------------------------------------------------------------------------------
     function heroPage(S) {
-      var st = A.heroStats(S), K = D.CLASSES[S.cls];
-      var h = pageHead('Hero', S.hero.lvl, S.name + ', ' + D.PEOPLES[S.people].name + ' ' + K.name + '. ' + CLASS_TEXT[S.cls].line);
+      var st = A.heroStats(S), K = D.CLASSES[S.cls], P = D.PEOPLES[S.people], F = D.FACTIONS[S.faction || P.faction];
+      var h = pageHead('Hero', S.hero.lvl, S.name + ', ' + P.name + ' ' + K.name + ' of ' + F.name + '. ' + K.line);
       h += '<div class="xprow">' + bar('xpb', S.hero.xp, A.xpToNext(S.hero.lvl), xpLabel(S.hero.xp, A.xpToNext(S.hero.lvl))) + '</div>';
       h += '<h3>Numbers</h3><div class="card grid3">' +
         kv('Health', fmt(st.maxHp)) + (st.maxMana ? kv('Mana', fmt(st.maxMana)) : kv('Mana', '-')) + kv('Power', st.power.toFixed(1)) +
         kv('Weapon', st.wmin.toFixed(1) + ' - ' + st.wmax.toFixed(1)) + kv('Attack speed', st.interval.toFixed(2) + ' s') + kv('Damage / s', heroDps(S, st).toFixed(1)) +
-        kv('Armour', Math.round(st.armour)) + kv('Damage taken', pct(st.taken)) + kv('Block', pct(st.block, 1)) +
-        kv('Critical', pct(st.crit, 1)) + kv('Haste', pct(st.haste, 1)) + kv('Accuracy', pct(st.accuracy, 1)) +
-        kv('Evasion', pct(st.evasion, 1)) + kv('Hit vs even foe', pct(A.hitChance(S.hero.lvl, S.hero.lvl, st.accuracy, 0))) + kv('Armour cut (even)', pct(A.armourReduction(st.armour, S.hero.lvl), 1)) + '</div>';
-      h += '<div class="grid2" style="column-gap:12px"><div class="card perks"><b>' + K.name + '</b> <small>' + CLASS_TEXT[S.cls].role + '</small><ul>' + CLASS_TEXT[S.cls].perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' +
-        '<div class="card perks"><b>' + D.PEOPLES[S.people].name + '</b><ul>' + PEOPLE_TEXT[S.people].perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div></div>';
-      h += '<h3>Tools</h3><div class="card grid2">' + kv('Pickaxe', esc(D.TIERS[S.tools.pick - 1].ore) + ' (tier ' + S.tools.pick + ')') + kv('Harpoon', esc(D.TIERS[S.tools.harpoon - 1].ore) + ' (tier ' + S.tools.harpoon + ')') + '</div>';
+        kv('Armour', fmt(st.armour)) + kv('Damage taken', pct(st.taken)) + kv('Block', pct(st.block, 1)) +
+        kv('Critical', pct(st.crit, 1) + ' <small>x' + st.critMult.toFixed(1) + '</small>') + kv('Haste', pct(st.haste, 1)) + kv('Accuracy', pct(st.accuracy, 1)) +
+        kv('Evasion', pct(st.evasion, 1)) + kv('Hit vs even foe', pct(A.hitChance(S.hero.lvl, S.hero.lvl, st.accuracy, 0))) + kv('Armour cut (even)', pct(A.armourReduction(st.armour, S.hero.lvl), 1)) +
+        kv('Healing taken', pct(st.healMul)) + kv('Hero XP from trades', '+' + pct(A.xpBonus(S) - 1, 1)) + kv('Trade cap', A.tradeCap(S)) + '</div>';
+      h += '<div class="card faction f-' + F.id + '"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span><small>' + F.peoples.map(function (p) { return D.PEOPLES[p].name; }).join(' \u00b7 ') + '</small></div>';
+      h += '<div class="grid2" style="column-gap:12px"><div class="card perks"><b>' + esc(K.name) + '</b> <small>' + esc(K.role) + '</small><ul>' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' +
+        '<div class="card perks"><b>' + esc(P.name) + '</b> <small>' + esc(P.line) + '</small><ul>' + P.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div></div>';
+      if (K.pet) {
+        var curPet = (S.pet && S.pet.fam) || 'wolf';
+        h += '<h3>Companion beast</h3><p class="hint">Your beast fights at your side on its own rhythm for ' + pct(C.petShare) + ' of a weapon strike. Change it at any time.</p><div class="pets">' + D.PET_IDS.map(function (id) {
+          var Pt = D.PETS[id], pk = 'pet:' + id, src = portraits[pk];
+          return '<button class="petc' + (id === curPet ? ' on' : '') + '" data-act="pet" data-fam="' + id + '"><div class="pt" data-pk="' + pk + '">' + (src ? '<img src="' + src + '" alt="">' : ico(iconUrl('pet_' + id), initials(Pt.name), 'lg')) + '</div>' +
+            '<b>' + esc(Pt.name) + '</b><small>every ' + Pt.interval.toFixed(1) + ' s \u00b7 ' + esc(PET_EDGE[id] || '') + '</small>' + (id === curPet ? '<span class="tag good">At your side</span>' : '<span class="tag dim">Call</span>') + '</button>';
+        }).join('') + '</div>';
+      } else if (S.cls === 'hex') {
+        h += '<h3>Bound Spirit</h3><div class="card"><b>' + esc(D.SPIRIT.name) + '</b><div class="hint">Strikes every ' + C.spiritInterval.toFixed(1) + ' s for ' + pct(C.spiritShare) + ' of a weapon strike and never misses.</div></div>';
+      }
+      var B = A.buffs(S), bk = Object.keys(B);
+      h += '<h3>Elixirs</h3>' + (bk.length ? '<div class="card grid2">' + bk.map(function (k) { return kv(esc(matName(B[k].key)), esc(buffText(B[k])) + ' \u00b7 ' + fmtTime(B[k].until - S.clock) + ' left'); }).join('') + '</div>' : '<p class="hint">No elixir is working. Brew them in Alchemy and drink them from the bag; each lasts an hour of play.</p>');
+      var en = D.SLOTS.filter(function (s) { return S.ench[s]; });
+      h += '<h3>Enchants</h3>' + (en.length ? '<div class="card grid2">' + en.map(function (s) { var e = S.ench[s]; return kv(esc(SLOT_LONG[s] || SLOT_NAME[s]), '+' + statNum(e.stat, D.enchValue(s, e.tier)) + ' ' + D.AFFIXES[e.stat].name); }).join('') + '</div>' : '<p class="hint">No slot is enchanted yet (Enchanting).</p>');
+      h += '<h3>Tools</h3><div class="card grid2">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1; return kv('<span class="inl">' + toolIcon(k, t, 'xs') + esc(D.TOOLS[k].name) + '</span>', esc(D.TIERS[t - 1].ore) + ' (tier ' + t + ') \u00b7 ' + esc(D.TRADES[D.TOOLS[k].trade].name)); }).join('') + '</div>';
       return h;
     }
+
+    // collection page ---------------------------------------------------------------------------------------
+    function collectionPage(S) {
+      var col = S.collection || {}, all = Object.keys(D.COLLECTIBLES), got = all.filter(function (k) { return col[k]; }).length;
+      var h = pageHead('Collection', null, PAGE_DESC.collection);
+      h += '<div class="cstats small">' + kv('Collected', got + ' / ' + all.length) + kv('Trophies', all.filter(function (k) { return col[k] && D.COLLECTIBLES[k].kind === 'trophy'; }).length) +
+        kv('Mounts', all.filter(function (k) { return col[k] && D.COLLECTIBLES[k].kind === 'mount'; }).length) + kv('Rare beasts slain', fmt(S.stats.rares || 0)) + '</div>';
+      D.BANDS.forEach(function (B, bi) {
+        h += '<div class="lgrp">Level ' + B[0] + '\u2013' + B[1] + '</div><div class="cbands">';
+        zoneOfBand(bi).forEach(function (Z) {
+          h += '<div class="czone"><div class="czh"><span class="zn">' + esc(Z.name) + '</span><span class="kind ' + Z.kind + ' k-' + Z.tag + '">' + esc(cap(Z.tag)) + '</span></div><div class="ctiles">';
+          var keys = [Z.trophy].concat(Z.rares.map(function (r) { return r.trophy; }), [Z.mount]);
+          keys.forEach(function (k) {
+            var Co = D.COLLECTIBLES[k], c = col[k], from = Co.from === 'elite' ? 'Elite: ' + Z.elite.nm + ' (' + chance(C.eliteTrophy) + ')' : Co.from === 'any' ? 'Any foe of the zone (' + chance(C.mountChance) + '), elites ' + chance(C.eliteMount) + ', rare beasts ' + chance(C.rareMount) : 'Rare beast: ' + (Z.rares.filter(function (r) { return r.id === Co.from; })[0] || {}).title + ' (' + chance(C.rareTrophy) + ')';
+            h += '<div class="ctile' + (c ? ' got' : '') + ' ' + Co.kind + '" title="' + esc(from) + '">' + collIcon(k, 'lg', !!c) +
+              '<div><b>' + (c ? esc(Co.name) : 'Not found yet') + '</b><small>' + cap(Co.kind) + (c ? (c.n > 1 ? ' \u00b7 x' + c.n : '') + ' \u00b7 found at ' + fmtTime(c.t) + ' of play' : ' \u00b7 ' + esc(from)) + '</small></div></div>';
+          });
+          h += '</div></div>';
+        });
+        h += '</div>';
+      });
+      h += '<h3>Rare beasts</h3><div class="rarelist">';
+      D.ZONES.forEach(function (Z) {
+        Z.rares.forEach(function (r, i) {
+          var n = (S.stats.rareKills || {})[r.id] || 0, pk = pkey(Z.id, 'rare', i), src = portraits[pk];
+          h += '<div class="rarec' + (n ? ' got' : '') + '"><div class="pt" data-pk="' + pk + '">' + (src ? '<img src="' + src + '" alt="">' : '<span class="ph0">' + esc(initials(r.nm)) + '</span>') + '</div>' +
+            '<div><b>' + esc(r.title) + '</b><small>' + esc(capWords(r.nm)) + ' \u00b7 level ' + r.lvl + ' \u00b7 ' + esc(Z.name) + '</small><small>' + (n ? 'Slain ' + n + (n > 1 ? ' times' : ' time') : 'Not met yet') + '</small></div></div>';
+        });
+      });
+      return h + '</div>';
+    }
+
+    // merchant and records ------------------------------------------------------------------------------
+    function bagKeys(S) { return Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0; }).sort(function (a, b) { return KIND_ORDER.indexOf(matKind(a)) - KIND_ORDER.indexOf(matKind(b)) || ((D.MATS[a] && D.MATS[a].tier) || 0) - ((D.MATS[b] && D.MATS[b].tier) || 0) || (a < b ? -1 : 1); }); }
     function merchantPage(S) {
       var h = pageHead('Merchant', null, PAGE_DESC.merchant);
-      if (S.people === 'human') h += '<p class="notice">As a Human you get 10% more for everything you sell.</p>';
-      var keys = Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0; }).sort(function (a, b) { return order(a) - order(b) || (a < b ? -1 : 1); });
+      if (S.people === 'human') h += '<p class="notice">As a Human you get ' + pct(C.humanSell) + ' more for everything you sell.</p>';
+      var keys = bagKeys(S);
       var total = 0; keys.forEach(function (k) { total += A.matValue(S, k) * S.bag[k]; });
       h += '<h3>Materials and goods <small>worth ' + fmt(total) + ' coins</small></h3>';
       if (!keys.length) h += '<p class="hint">Nothing to sell yet.</p>';
       else {
         h += '<table class="tbl">';
+        var lastG = null;
         keys.forEach(function (k) {
+          var g = groupOf(matKind(k)); if (g !== lastG) { lastG = g; h += '<tr class="tgrp"><td colspan="4">' + esc(groupName(g)) + '</td></tr>'; }
           var v = A.matValue(S, k);
           h += '<tr><td><span class="inl">' + matIcon(k, 'sm') + esc(matName(k)) + '</span></td><td class="n">x' + fmt(S.bag[k]) + '</td><td class="n"><span class="inl">' + coinIcon() + (v % 1 ? v.toFixed(1) : v) + ' each</span></td>' +
             '<td class="a">' + (v > 0 ? '<button class="btn xs ghost" data-act="sellMat1" data-k="' + k + '">Sell 1</button> <button class="btn xs" data-act="sellMat" data-k="' + k + '">Sell all ' + fmt(Math.round(v * S.bag[k])) + '</button>' : '<small>worthless</small>') + '</td></tr>';
@@ -518,27 +722,33 @@
       if (S.items.length) {
         h += '<table class="tbl">';
         S.items.slice().sort(function (a, b) { return A.itemScore(a) - A.itemScore(b); }).forEach(function (it) {
-          h += '<tr><td><span class="inl">' + itemIcon(it, 'sm') + '<span class="it r' + it.rar + '" data-item="' + it.id + '">' + esc(it.name) + '</span></span></td><td>' + RARITY[it.rar] + (isJunk(S, it) ? ' <small class="tag dim">junk</small>' : '') + '</td>' +
+          h += '<tr><td><span class="inl">' + itemIcon(it, 'sm') + '<span class="it r' + it.rar + '" data-item="' + it.id + '">' + esc(it.name) + '</span></span></td><td>' + RARITY[it.rar] + ' <small>ilvl ' + (it.ilvl || D.TIERS[it.tier - 1].lvl) + '</small>' + (isJunk(S, it) ? ' <small class="tag dim">junk</small>' : '') + '</td>' +
             '<td class="a"><button class="btn xs ghost" data-act="sell" data-id="' + it.id + '">Sell ' + fmt(A.itemValue(S, it)) + '</button> <button class="btn xs ghost" data-act="salvage" data-id="' + it.id + '">Salvage</button></td></tr>';
         });
         h += '</table>';
       }
       return h;
     }
-    function order(k) { return /^food|^burnt/.test(k) ? 0 : /^fish/.test(k) ? 1 : /^ore/.test(k) ? 2 : /^bar/.test(k) ? 3 : 4; }
-    function isJunk(S, it) { if (!A.usable(S, it) && D.BASES[it.base].cls && D.BASES[it.base].cls !== S.cls) return true; var w = S.gear[it.slot]; return !!w && A.itemScore(it) <= A.itemScore(w); }
+    function groupOf(kind) { for (var i = 0; i < BAG_GROUPS.length; i++) if (BAG_GROUPS[i][2].indexOf(kind) >= 0) return BAG_GROUPS[i][0]; return 'goods'; }
+    function groupName(g) { for (var i = 0; i < BAG_GROUPS.length; i++) if (BAG_GROUPS[i][0] === g) return BAG_GROUPS[i][1]; return g; }
+    function isJunk(S, it) {
+      var B = D.BASES[it.base], cl = B.classes || (B.cls ? [B.cls] : null);
+      if (cl && cl.indexOf(S.cls) < 0) return true;
+      var gs = A.gearSlotFor(S, it), w = S.gear[gs];
+      return !!w && A.itemScore(it, S) <= A.itemScore(w, S);
+    }
     function recordsPage(S) {
       var s = S.stats, h = pageHead('Records', null, PAGE_DESC.records);
       var made = 0; for (var k in (s.made || {})) made += s.made[k];
-      h += '<h3>Fighting</h3><div class="card grid3">' + kv('Foes slain', fmt(s.kills)) + kv('Elites slain', fmt(s.elites)) + kv('Defeats', fmt(s.defeats)) +
+      h += '<h3>Fighting</h3><div class="card grid3">' + kv('Foes slain', fmt(s.kills)) + kv('Elites slain', fmt(s.elites)) + kv('Rare beasts slain', fmt(s.rares || 0)) + kv('Defeats', fmt(s.defeats)) +
         kv('Best streak', fmt(s.bestStreak)) + kv('Current streak', fmt(s.streak)) + kv('Time fighting', fmtTime(s.fightTime)) +
-        kv('Experience earned', fmt(s.xp)) + kv('Food eaten', fmt(s.foodEaten)) + kv('Hero level', S.hero.lvl) + '</div>';
+        kv('Experience earned', fmt(s.xp)) + kv('Food eaten', fmt(s.foodEaten)) + kv('Potions drunk', fmt(s.potions || 0)) + kv('Hero level', S.hero.lvl) + kv('Collected', fmt(s.collected || 0)) + '</div>';
       h += '<h3>Trades</h3><div class="card grid3">' + kv('Gathered', fmt(s.gathered)) + kv('Crafted', fmt(s.crafted)) + kv('Made (not burnt)', fmt(made)) +
         D.TRADE_IDS.map(function (t) { return kv(D.TRADES[t].name + ' level', S.trades[t].lvl); }).join('') + '</div>';
       var got = s.got || {}, gk = Object.keys(got);
-      if (gk.length) h += '<div class="card grid3">' + gk.sort().map(function (k) { return kv(esc(matName(k)), fmt(got[k])); }).join('') + '</div>';
+      if (gk.length) h += '<h3>Gathered by kind</h3><div class="card grid3">' + gk.sort().map(function (k) { return kv(esc(matName(k)), fmt(got[k])); }).join('') + '</div>';
       h += '<h3>Wealth</h3><div class="card grid3">' + kv('Coins earned', fmt(s.coins)) + kv('Coins now', fmt(S.coins)) + kv('Items carried', S.items.length + ' / ' + C.bagSize) +
-        kv('Time played', fmtTime(S.clock)) + kv('First steps', A.guideView(S).step + ' / ' + D.GUIDE.length) + '</div>';
+        kv('Time played', fmtTime(S.clock)) + kv('First steps', A.guideView(S).step + ' / ' + D.GUIDE.length) + (S.migratedFrom ? kv('Save', 'carried over from v' + S.migratedFrom) : '') + '</div>';
       return h;
     }
 
@@ -550,10 +760,12 @@
     el.invTabs.addEventListener('click', function (e) { var b = e.target.closest('[data-inv]'); if (b) ui.invTab(b.getAttribute('data-inv')); });
     ui.invTab = function (n) { st8.inv = n; sig.inv = ''; renderInvTabs(); el.invBody.scrollTop = 0; closePop(); };
     function invSig(S, v) {
-      var b = st8.inv + '|' + gearSig(S) + '|' + S.hero.lvl;
-      if (st8.inv === 'bag') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.bag) + S.coins + S.settings.autoEquip;
+      var b = st8.inv + '|' + gearSig(S) + '|' + S.hero.lvl + JSON.stringify(S.ench);
+      if (st8.inv === 'bag') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.bag) + S.coins + S.settings.autoEquip + st8.bagTab;
       if (st8.inv === 'equipment') return b + JSON.stringify(S.tools) + S.settings.autoEquip;
-      var f = S.act && S.act.f; return b + (f ? [f.swings, f.hits, f.casts, f.shots, f.kindle, f.first].join(',') : '-') + v.streak + v.phase + (v.hero.hp < 0.3 * v.hero.maxHp);
+      var f = S.act && S.act.f;
+      return b + (f ? [f.swings, f.hits, f.casts, f.shots, f.kindle, f.first, f.aegis, f.sundered, Math.round(f.ward || 0), f.curse ? Math.round(f.curse.per * f.curse.left) : 0, f.mendCd > 0 ? 1 : 0, f.bleed ? 1 : 0].join(',') : '-') +
+        v.streak + v.phase + Math.round(v.hero.hp / Math.max(1, v.hero.maxHp) * 20) + JSON.stringify(S.pet) + Object.keys(A.buffs(S)).join(',') + Math.floor(S.clock / 30);
     }
     function renderInv(S, v) {
       var h = st8.inv === 'bag' ? bagHtml(S) : st8.inv === 'equipment' ? equipHtml(S) : abilHtml(S, v);
@@ -561,73 +773,123 @@
       if (popAt) refreshPop();
     }
     function bagHtml(S) {
-      var items = S.items.slice().sort(function (a, b) { return D.SLOTS.indexOf(a.slot) - D.SLOTS.indexOf(b.slot) || A.itemScore(b) - A.itemScore(a); });
+      var items = S.items.slice().sort(function (a, b) { return D.SLOTS.indexOf(a.slot === 'ring' ? 'ring1' : a.slot) - D.SLOTS.indexOf(b.slot === 'ring' ? 'ring1' : b.slot) || A.itemScore(b) - A.itemScore(a); });
       var worth = 0; S.items.forEach(function (it) { worth += A.itemValue(S, it); }); for (var k in S.bag) worth += A.matValue(S, k) * S.bag[k];
       var h = '<h2>Bag</h2><p class="hint">Click an item to wear, use or sell it. Merchant value of everything: <b>' + fmt(worth) + '</b> coins. Bag: ' + S.items.length + ' of ' + C.bagSize + '.</p>' +
         '<div class="legend">' + RARITY.map(function (r, i) { return '<span class="r' + i + 'c"><i style="background:var(--r' + i + ')"></i>' + r + '</span>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
       h += '<h3>Gear</h3><div class="grid">';
       items.forEach(function (it) {
-        var w = S.gear[it.slot], d = A.itemScore(it) - (w ? A.itemScore(w) : 0), use = A.usable(S, it);
+        var gs = A.gearSlotFor(S, it), w = S.gear[gs], d = A.itemScore(it, S) - (w ? A.itemScore(w, S) : 0), use = A.usable(S, it);
         var cmp = !use ? '' : d > 0.5 ? '<span class="cmp up">&#9650;</span>' : d < -0.5 ? '<span class="cmp down">&#9660;</span>' : '';
-        h += '<button class="tile r' + it.rar + (popAt && popAt.id === it.id ? ' sel' : '') + '" data-item="' + it.id + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + cmp + '</button>';
+        h += '<button class="tile r' + it.rar + (popAt && popAt.id === it.id ? ' sel' : '') + (use ? '' : ' nouse') + '" data-item="' + it.id + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + cmp + '</button>';
       });
-      var empty = Math.max(0, Math.min(8, C.bagSize - items.length)); if (items.length < 8) empty = 8 - items.length; else empty = (4 - items.length % 4) % 4;
+      var empty = items.length < 8 ? 8 - items.length : (4 - items.length % 4) % 4;
       for (var i = 0; i < empty; i++) h += '<div class="tile empty"></div>';
       h += '</div>';
-      var keys = Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0; }).sort(function (a, b) { return order(a) - order(b) || (a < b ? -1 : 1); });
-      h += '<h3>Materials</h3>' + (keys.length ? '<div class="grid">' + keys.map(function (k) {
-        return '<button class="tile mat' + (popAt && popAt.mat === k ? ' sel' : '') + '" data-mat="' + k + '" title="' + esc(matName(k)) + '">' + matIcon(k) + '<span class="cnt">' + fmt(S.bag[k]) + '</span></button>';
-      }).join('') + '</div>' : '<p class="hint">No materials yet.</p>');
+      var keys = bagKeys(S), groups = {};
+      keys.forEach(function (k2) { var g = groupOf(matKind(k2)); (groups[g] = groups[g] || []).push(k2); });
+      var tab = st8.bagTab !== 'all' && !groups[st8.bagTab] ? 'all' : st8.bagTab;
+      h += '<h3>Materials <small>' + keys.length + ' kinds</small></h3>';
+      if (!keys.length) return h + '<p class="hint">No materials yet.</p>';
+      h += '<div class="btabs"><button class="chip' + (tab === 'all' ? ' on' : '') + '" data-act="btab" data-g="all">All</button>' + BAG_GROUPS.filter(function (g) { return groups[g[0]]; }).map(function (g) {
+        return '<button class="chip' + (tab === g[0] ? ' on' : '') + '" data-act="btab" data-g="' + g[0] + '">' + g[1] + ' <small>' + groups[g[0]].length + '</small></button>';
+      }).join('') + '</div>';
+      BAG_GROUPS.forEach(function (g) {
+        if (!groups[g[0]] || (tab !== 'all' && tab !== g[0])) return;
+        h += '<div class="bgh">' + g[1] + '</div><div class="grid">' + groups[g[0]].map(function (k3) {
+          return '<button class="tile mat' + (popAt && popAt.mat === k3 ? ' sel' : '') + (D.POTIONS[k3] || D.ELIXIRS[k3] ? ' usable' : '') + '" data-mat="' + k3 + '" title="' + esc(matName(k3)) + '">' + matIcon(k3) + '<span class="cnt">' + fmt(S.bag[k3]) + '</span></button>';
+        }).join('') + '</div>';
+      });
       return h;
     }
+    var BODY = { ring1: [1, 1], head: [1, 2], neck: [1, 3], weapon: [2, 1], chest: [2, 2], offhand: [2, 3], hands: [3, 1], legs: [3, 2], ring2: [3, 3], feet: [4, 2] };
     function equipHtml(S) {
-      var st = A.heroStats(S);
-      var pos = { head: [1, 2], weapon: [2, 1], chest: [2, 2], offhand: [2, 3], hands: [3, 1], legs: [3, 2], feet: [4, 2] };
-      var h = '<h2>Equipment</h2><p class="hint">Click a piece to see it or take it off.</p><div class="body">';
+      var st = A.heroStats(S), K = D.CLASSES[S.cls];
+      var h = '<h2>Equipment</h2><p class="hint">Click a piece to see it or take it off. Enchants (violet) stay with the slot.</p><div class="body">';
       D.SLOTS.forEach(function (sl) {
-        var it = S.gear[sl], p = pos[sl];
-        h += '<div class="slotbox" style="grid-row:' + p[0] + ';grid-column:' + p[1] + '">' +
-          (it ? '<button class="tile r' + it.rar + '" data-item="' + it.id + '" data-worn="' + sl + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span></button>'
-            : '<div class="tile empty"></div>') + '<span class="sl">' + SLOT_NAME[sl] + '</span></div>';
+        var it = S.gear[sl], p = BODY[sl], en = S.ench[sl];
+        var none = sl === 'offhand' && !K.offhand;
+        h += '<div class="slotbox' + (en ? ' ench' : '') + '" data-slot="' + sl + '" style="grid-row:' + p[0] + ';grid-column:' + p[1] + '">' +
+          (it ? '<button class="tile r' + it.rar + '" data-item="' + it.id + '" data-worn="' + sl + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + (en ? '<span class="enb" title="Enchanted">&#10022;</span>' : '') + '</button>'
+            : '<div class="tile empty' + (none ? ' na' : '') + '" title="' + (none ? 'Two hands on the greataxe' : 'Empty') + '">' + (en ? '<span class="enb">&#10022;</span>' : '') + '</div>') +
+          '<span class="sl">' + (SLOT_NAME[sl]) + '</span>' + (en ? '<span class="en">+' + statNum(en.stat, D.enchValue(sl, en.tier)) + ' ' + D.AFFIXES[en.stat].name + '</span>' : '') + '</div>';
       });
-      h += '<div class="slotbox" style="grid-row:1;grid-column:1"><div class="tile mat" title="Pickaxe">' + ico(iconUrl('pick' + S.tools.pick) || iconUrl('pick'), 'Pk', 't' + S.tools.pick) + '<span class="tl">T' + S.tools.pick + '</span></div><span class="sl">Pickaxe</span></div>';
-      h += '<div class="slotbox" style="grid-row:1;grid-column:3"><div class="tile mat" title="Harpoon">' + ico(iconUrl('harpoon' + S.tools.harpoon) || iconUrl('harpoon'), 'Hp', 't' + S.tools.harpoon) + '<span class="tl">T' + S.tools.harpoon + '</span></div><span class="sl">Harpoon</span></div>';
       h += '</div><div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
+      h += '<h3>Tools</h3><div class="tools">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1; return '<div class="slotbox"><div class="tile mat" title="' + esc(D.TIERS[t - 1].ore + ' ' + D.TOOLS[k].name) + '">' + toolIcon(k, t) + '<span class="tl">T' + t + '</span></div><span class="sl">' + esc(D.TOOLS[k].name.split(' ').pop()) + '</span></div>'; }).join('') + '</div>';
       h += '<h3>All worn gear</h3><div class="card grid2">' + kv('Health', fmt(st.maxHp)) + kv('Power', st.power.toFixed(1)) + kv('Weapon', st.wmin.toFixed(1) + ' - ' + st.wmax.toFixed(1)) +
-        kv('Speed', st.interval.toFixed(2) + ' s') + kv('Armour', Math.round(st.armour)) + kv('Block', pct(st.block, 1)) + kv('Critical', pct(st.crit, 1)) + kv('Haste', pct(st.haste, 1)) +
+        kv('Speed', st.interval.toFixed(2) + ' s') + kv('Armour', fmt(st.armour)) + kv('Block', pct(st.block, 1)) + kv('Critical', pct(st.crit, 1)) + kv('Haste', pct(st.haste, 1)) +
         kv('Accuracy', pct(st.accuracy, 1)) + kv('Evasion', pct(st.evasion, 1)) + (st.maxMana ? kv('Mana', fmt(st.maxMana)) : '') + '</div>';
       return h;
     }
     function abil(name, freq, desc, live) { return '<div class="abil"><b>' + name + '</b><span class="af">' + freq + '</span><span class="ad">' + desc + '</span>' + (live ? '<span class="al">' + live + '</span>' : '') + '</div>'; }
     function nextIn(n, every, word) { var k = every - (n % every); return 'Next in ' + k + ' ' + word + (k > 1 ? 's' : ''); }
+    function ord(n) { return n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'); }
     function abilHtml(S, v) {
-      var st = A.heroStats(S), f = S.act && S.act.phase !== 'idle' && S.act.f, fighting = !!(S.act && S.act.foe);
-      var h = '<h2>Abilities</h2><p class="hint">Your hero uses these on their own. Live counts show during a fight.</p><h3>' + D.CLASSES[S.cls].name + '</h3><div class="card">';
-      if (S.cls === 'warden') {
-        h += abil('Shield Slam', 'every ' + C.slamEvery + 'th swing', 'x' + C.slamMult + ' damage; a hit delays the foe\'s next swing by ' + C.slamDelay + ' s.', fighting && f ? nextIn(f.swings, C.slamEvery, 'swing') : '');
-        h += abil('Bulwark', 'always', '+' + pct(C.wardenHp - 1) + ' health, ' + pct(1 - C.wardenTaken) + ' less damage taken.');
-        h += abil('Shield block', 'each hit taken', pct(st.block, 1) + ' chance to block ' + pct(C.blockReduce) + ' of a hit.');
-      } else if (S.cls === 'purse') {
-        h += abil('Opening Strike', 'first strike', 'The first strike of every fight crits and cannot miss.', fighting && f ? (f.first ? 'Ready' : 'Used this fight') : '');
-        h += abil('Twin Knives', 'every ' + st.offInterval.toFixed(1) + ' s', 'The off-hand dirk strikes on its own rhythm for ' + pct(C.offShare) + '.');
-        h += abil('Bleed', 'every ' + C.bleedEvery + 'rd hit', pct(C.bleedShare) + ' of the hit again over ' + C.bleedTime + ' s.', fighting && f ? nextIn(f.hits, C.bleedEvery, 'hit') : '');
-        h += abil('Keen Eye', 'always', '+' + pct(C.purseCrit) + ' critical chance.');
-      } else if (S.cls === 'pyro') {
-        h += abil('Firecast', 'each cast', 'Costs ' + C.castCost + ' mana; with none, the staff hits for half.');
-        h += abil('Kindling', '+1 a cast', '+' + pct(C.kindleStep) + ' fire damage a stack, up to ' + C.kindleMax + ', for the fight.', fighting ? 'Stacks ' + (v.kindle || 0) + ' / ' + C.kindleMax : '');
-        h += abil('Cinderfall', 'every ' + C.cinderEvery + 'th cast', 'x' + C.cinderMult + ' damage.', fighting && f ? nextIn(f.casts, C.cinderEvery, 'cast') : '');
-        h += abil('Mana Veil', 'above half mana', pct(C.veilShare) + ' of each hit taken comes off mana instead.', v.hero.maxMana ? (v.hero.mana > v.hero.maxMana / 2 ? 'Up' : 'Down') + ' (mana ' + fmt(v.hero.mana) + ')' : '');
-      } else {
-        h += abil('Free shots', C.freeShots + ' a fight', 'Shots loosed while the foe closes in.');
-        h += abil('Aimed Shot', 'every ' + C.aimedEvery + 'th shot', 'x' + C.aimedMult + ' damage and never misses.', fighting && f ? nextIn(f.shots, C.aimedEvery, 'shot') : '');
-        h += abil('Fleet', 'always', '+' + pct(C.stalkHaste) + ' haste, +' + pct(C.stalkEva) + ' evasion.');
+      var st = A.heroStats(S), f = S.act && S.act.phase !== 'idle' && S.act.f, fighting = !!(S.act && S.act.foe) && !!f, K = D.CLASSES[S.cls];
+      var hpk = v.hero.maxHp ? v.hero.hp / v.hero.maxHp : 1;
+      var h = '<h2>Abilities</h2><p class="hint">Your hero uses these on their own. Live counts show during a fight.</p><h3>' + esc(K.name) + ' <small>' + esc(K.role) + '</small></h3><div class="card">';
+      switch (S.cls) {
+        case 'warden':
+          h += abil('Shield Slam', 'every ' + ord(C.slamEvery) + ' swing', 'x' + C.slamMult + ' damage; a hit delays the foe\'s next swing by ' + C.slamDelay + ' s.', fighting ? nextIn(f.swings, C.slamEvery, 'swing') : '');
+          h += abil('Bulwark', 'always', '+' + pct(C.wardenHp - 1) + ' health, ' + pct(1 - C.wardenTaken) + ' less damage taken.');
+          h += abil('Shield block', 'each hit taken', pct(st.block, 1) + ' chance to block ' + pct(C.blockReduce) + ' of a hit.');
+          break;
+        case 'purse':
+          h += abil('Opening Strike', 'first strike', 'The first strike of every fight crits and cannot miss.', fighting ? (f.first ? 'Ready' : 'Used this fight') : '');
+          h += abil('Twin Knives', 'every ' + st.offInterval.toFixed(1) + ' s', 'The off-hand dirk strikes on its own rhythm for ' + pct(C.offShare) + '.');
+          h += abil('Bleed', 'every ' + ord(C.bleedEvery) + ' hit', pct(C.bleedShare) + ' of the hit again over ' + C.bleedTime + ' s.', fighting ? nextIn(f.hits, C.bleedEvery, 'hit') + (f.bleed ? ' \u00b7 bleeding now' : '') : '');
+          h += abil('Keen Eye', 'always', '+' + pct(C.purseCrit) + ' critical chance.');
+          break;
+        case 'pyro':
+          h += abil('Firecast', 'each cast', 'Costs ' + C.castCost + ' mana; with none, the staff hits for half.');
+          h += abil('Kindling', '+1 a cast', '+' + pct(C.kindleStep) + ' fire damage a stack, up to ' + C.kindleMax + ', for the fight.', fighting ? 'Stacks ' + (v.kindle || 0) + ' / ' + C.kindleMax : '');
+          h += abil('Cinderfall', 'every ' + ord(C.cinderEvery) + ' cast', 'x' + C.cinderMult + ' damage.', fighting ? nextIn(f.casts, C.cinderEvery, 'cast') : '');
+          h += abil('Mana Veil', 'above half mana', pct(C.veilShare) + ' of each hit taken comes off mana instead.', v.hero.maxMana ? (v.hero.mana > v.hero.maxMana / 2 ? 'Up' : 'Down') + ' (mana ' + fmt(v.hero.mana) + ')' : '');
+          break;
+        case 'stalker':
+          h += abil('Free shots', C.freeShots + ' a fight', 'Shots loosed while the foe closes in.');
+          h += abil('Aimed Shot', 'every ' + ord(C.aimedEvery) + ' shot', 'x' + C.aimedMult + ' damage and never misses.', fighting ? nextIn(f.shots, C.aimedEvery, 'shot') : '');
+          h += abil('Fleet', 'always', '+' + pct(C.stalkHaste) + ' haste, +' + pct(C.stalkEva) + ' evasion.');
+          if (st.pet) h += abil('Companion: ' + esc(st.pet.name), 'every ' + st.pet.interval.toFixed(1) + ' s', 'Strikes for ' + pct(st.pet.share) + ' of a weapon strike' + (st.pet.crit ? ', +' + pct(st.pet.crit) + ' crit' : '') + (st.pet.acc ? ', +' + pct(st.pet.acc) + ' accuracy' : '') + (st.pet.stagger ? ', staggers' : '') + '. Change it on the Hero page.', fighting ? 'Fighting at your side' : 'At your side');
+          break;
+        case 'lantern':
+          h += abil('Smite', 'every ' + ord(C.smiteEvery) + ' swing', 'x' + C.smiteMult + ' damage, never misses.', fighting ? nextIn(f.swings, C.smiteEvery, 'swing') : '');
+          h += abil('Mending Light', 'below ' + pct(C.mendBelow) + ' health', pct(C.mendCost) + ' of the mana heals ' + pct(C.mendHeal) + ' of health, ' + C.mendCd + ' s apart.', fighting ? (f.mendCd > 0 ? 'Again in ' + Math.ceil(f.mendCd) + ' s' : v.hero.mana >= C.mendCost * v.hero.maxMana ? 'Ready' : 'Not enough mana') : '');
+          h += abil('Hallowed', 'always', '+' + pct(K.hp - 1) + ' health, ' + pct(1 - C.lanternTaken) + ' less damage taken.');
+          break;
+        case 'vow':
+          h += abil('Judgement', 'every ' + ord(C.judgeEvery) + ' swing', 'x' + C.judgeMult + ' damage.', fighting ? nextIn(f.swings, C.judgeEvery, 'swing') : '');
+          h += abil('Vow of Mercy', 'each hit', 'Heals ' + pct(C.mercyShare) + ' of the damage dealt.');
+          h += abil('Aegis', 'once a fight', 'Below ' + pct(C.aegisBelow) + ' health, a ward soaks ' + pct(C.aegisShare) + ' of health.', fighting ? (v.ward ? 'Ward up: ' + fmt(v.ward) : f.aegis ? 'Used this fight' : 'Ready') : '');
+          h += abil('Shield block', 'each hit taken', pct(st.block, 1) + ' chance to block ' + pct(C.blockReduce) + ' of a hit.');
+          break;
+        case 'reaver':
+          h += abil('Blood Rage', 'as health falls', 'Up to +' + pct(C.rageMax) + ' damage at no health; now +' + pct(C.rageMax * Math.max(0, 1 - hpk)) + '.', fighting ? (hpk < 0.5 ? 'Raging' : 'Simmering') : '');
+          h += abil('Sundering Blow', 'every ' + ord(C.sunderEvery) + ' swing', 'x' + C.sunderMult + ' damage; the first one cuts the foe\'s armour ' + pct(C.sunderArmour) + ' for the fight.', fighting ? nextIn(f.swings, C.sunderEvery, 'swing') + (f.sundered ? ' \u00b7 armour sundered' : '') : '');
+          h += abil('Two hands', 'always', 'A greataxe: x' + C.twoHand + ' damage roll, no off-hand; +' + pct(K.hp - 1) + ' health.');
+          break;
+        case 'hex':
+          h += abil('Withering Hex', 'each cast', 'Costs ' + C.hexCost + ' mana; ' + pct(C.hexShare) + ' more of the hit over ' + C.hexTime + ' s, a tick a second.', fighting ? (v.curse ? 'Hex on the foe: ' + fmt(v.curse) + ' to come' : 'No hex on the foe') : '');
+          h += abil('Soul Siphon', 'each tick', pct(C.siphonShare) + ' of the hex damage heals you.');
+          if (st.pet) h += abil(esc(st.pet.name), 'every ' + st.pet.interval.toFixed(1) + ' s', 'Strikes for ' + pct(st.pet.share) + ' of a weapon strike and never misses.', fighting ? 'Bound and fighting' : 'Bound');
+          break;
       }
-      h += '</div><h3>' + D.PEOPLES[S.people].name + '</h3><div class="card">';
-      if (S.people === 'human') { h += abil('Hale', 'always', '+' + pct(C.humanHp) + ' health and +' + pct(C.humanPow) + ' power.'); h += abil('Haggler', 'each sale', 'Merchants pay ' + pct(C.humanSell) + ' more.'); }
-      else if (S.people === 'dwarf') { h += abil('Stoneskin', 'each hit taken', '+' + pct(C.dwarfBlock) + ' block chance, even without a shield.'); h += abil('Ore Sense', pct(C.dwarfOre) + ' of ore', 'A second ore from the vein.'); }
-      else { h += abil('Fury', 'below ' + pct(C.orcRageBelow) + ' health', '+' + pct(C.orcRage) + ' power.', fighting ? (v.hero.hp < C.orcRageBelow * v.hero.maxHp ? 'Raging' : 'Calm') : ''); h += abil('Hearty', 'each rest', 'Rests back ' + pct(C.orcRest) + ' of health between fights, not ' + pct(C.restPct) + '.'); }
-      h += '</div><h3>This hunt</h3><div class="card grid2">' + kv('Streak', v.streak) + kv('Food', fmt(v.food)) + kv('Eats below', pct(C.eatInFightBelow) + ' health') + kv('Rest', C.restTime + ' s') + '</div>';
+      var P = S.people;
+      h += '</div><h3>' + esc(D.PEOPLES[P].name) + ' <small>' + esc(D.FACTIONS[D.PEOPLES[P].faction].name) + '</small></h3><div class="card">';
+      switch (P) {
+        case 'human': h += abil('Hale', 'always', '+' + pct(C.humanHp) + ' health and +' + pct(C.humanPow) + ' power.'); h += abil('Haggler', 'each sale', 'Merchants pay ' + pct(C.humanSell) + ' more.'); break;
+        case 'dwarf': h += abil('Stoneskin', 'each hit taken', '+' + pct(C.dwarfBlock) + ' block chance, even without a shield.'); h += abil('Ore Sense', pct(C.dwarfOre) + ' of ore', 'A second ore from the vein.'); break;
+        case 'gnome': h += abil('Clever Strikes', 'each crit', 'Critical hits deal x' + (C.critMult + C.gnomeCritMult).toFixed(1) + ' instead of x' + C.critMult + '.'); h += abil('Tinker', 'each craft', 'Crafting is ' + pct(C.gnomeCraft) + ' faster.'); break;
+        case 'halfling': h += abil('Lucky', 'always', '+' + pct(C.halflingCrit) + ' critical chance; food and potions heal ' + pct(C.halflingHeal) + ' more.'); h += abil('Hearth Cook', 'each dish', 'Burns food half as often.'); break;
+        case 'orc': h += abil('Fury', 'below ' + pct(C.orcRageBelow) + ' health', '+' + pct(C.orcRage) + ' power.', fighting ? (hpk < C.orcRageBelow ? 'Raging' : 'Calm') : ''); h += abil('Hearty', 'each rest', 'Rests back ' + pct(C.orcRest) + ' of health between fights, not ' + pct(C.restPct) + '.'); h += abil('Butcher\'s Eye', pct(C.orcSkin) + ' of hides', 'A second hide.'); break;
+        case 'woodelf': h += abil('Fleetfoot', 'always', '+' + pct(C.elfEva) + ' evasion.'); h += abil('Herb Lore', pct(C.elfHerb) + ' of herbs', 'A second herb or fibre.'); break;
+        case 'tiefling': h += abil('Hellblood', 'always', '+' + pct(C.tieflingDmg) + ' damage.'); h += abil('Brewer', pct(C.tieflingBrew) + ' of brews', 'A second potion or elixir.'); break;
+        case 'dragonborn': h += abil('Dragon Breath', 'first strike', 'A gout of flame for ' + pct(C.breathMult) + ' of a strike, never misses.', fighting ? (f.first ? 'Ready' : 'Breathed this fight') : ''); h += abil('Forgeheart', pct(C.dragonKeep) + ' of crafts', 'Smithing and jewelcrafting keep their materials.'); break;
+      }
+      var B = A.buffs(S), bk = Object.keys(B);
+      h += '</div>' + (bk.length ? '<h3>Elixirs</h3><div class="card">' + bk.map(function (k) { return abil(esc(matName(B[k].key)), fmtTime(B[k].until - S.clock) + ' left', esc(buffText(B[k])) + '.'); }).join('') + '</div>' : '');
+      h += '<h3>This hunt</h3><div class="card grid2">' + kv('Streak', v.streak) + kv('Food', fmt(v.food)) + kv('Potions', fmt(v.potions)) + kv('Eats below', pct(C.eatInFightBelow) + ' health') + kv('Drinks below', pct(C.potBelow) + ' health') + kv('Rest', C.restTime + ' s') + '</div>';
       return h;
     }
 
@@ -638,30 +900,46 @@
       return null;
     }
     function itemPop(it, S, worn) {
-      var B = D.BASES[it.base], h = '<div class="tn r' + it.rar + '">' + esc(it.name) + '</div>' +
-        '<div class="ts">' + RARITY[it.rar] + ' \u00b7 ' + SLOT_NAME[it.slot] + ' \u00b7 tier ' + it.tier + (B.cls ? ' \u00b7 ' + D.CLASSES[B.cls].name : '') + (worn ? ' \u00b7 worn' : '') + '</div>';
+      var B = D.BASES[it.base], cl = B.classes || (B.cls ? [B.cls] : null);
+      var h = '<div class="tn r' + it.rar + '">' + esc(it.name) + '</div>' +
+        '<div class="ts">' + RARITY[it.rar] + ' \u00b7 ' + (worn ? (SLOT_LONG[worn] || SLOT_NAME[worn]) : SLOT_NAME[it.slot]) + ' \u00b7 item level ' + (it.ilvl || D.TIERS[it.tier - 1].lvl) + (B.fam ? ' \u00b7 ' + D.FAMILIES[B.fam].name : '') + (cl ? ' \u00b7 ' + cl.map(function (c) { return D.CLASSES[c].name; }).join(', ') : '') + (worn ? ' \u00b7 worn' : '') + '</div>';
       itemStatLines(it).forEach(function (l) { h += kv(l[0], l[1]); });
       it.aff.forEach(function (a) { h += '<div class="aff">' + affText(a) + '</div>'; });
+      if (worn && S.ench[worn]) { var e = S.ench[worn]; h += '<div class="aff ench">Slot enchant: +' + statNum(e.stat, D.enchValue(worn, e.tier)) + ' ' + D.AFFIXES[e.stat].name + '</div>'; }
+      if (B.fam && B.fam !== D.CLASSES[S.cls].fam) h += '<div class="tf">Not your armour family: ' + D.FAMILIES[D.CLASSES[S.cls].fam].name + ' gives a ' + D.CLASSES[S.cls].name + ' ' + pct(C.famBonus) + ' more armour.</div>';
       if (!worn) {
-        var w = S.gear[it.slot];
-        if (w) { var d = A.itemScore(it) - A.itemScore(w); h += '<div class="worn">Worn: <span class="it r' + w.rar + '">' + esc(w.name) + '</span> ' + (d > 0.5 ? '<span class="up">&#9650; this is better</span>' : d < -0.5 ? '<span class="down">&#9660; this is worse</span>' : '(about the same)') + '</div>'; }
+        var gs = A.gearSlotFor(S, it), w = S.gear[gs];
+        if (w) { var d = A.itemScore(it, S) - A.itemScore(w, S); h += '<div class="worn">Worn' + (it.slot === 'ring' ? ' (' + (SLOT_LONG[gs]).toLowerCase() + ')' : '') + ': <span class="it r' + w.rar + '">' + esc(w.name) + '</span> ' + (d > 0.5 ? '<span class="up">&#9650; this is better</span>' : d < -0.5 ? '<span class="down">&#9660; this is worse</span>' : '(about the same)') + '</div>'; }
         else h += '<div class="worn">Nothing worn in this slot.</div>';
       }
       var need = D.TIERS[it.tier - 1].lvl, use = A.usable(S, it);
-      h += '<div class="tf">Needs level ' + need + (B.cls && B.cls !== S.cls ? ' \u00b7 not your class' : '') + ' \u00b7 sells for ' + fmt(A.itemValue(S, it)) + ' coins</div><div class="row">';
-      if (worn) h += '<button class="btn sm ghost" data-act="unequip" data-slot="' + it.slot + '">Take off</button>';
-      else h += (use ? '<button class="btn sm" data-act="equip" data-id="' + it.id + '">Equip</button>' : '<button class="btn sm" disabled>Equip</button>') +
-        '<button class="btn sm ghost" data-act="sell" data-id="' + it.id + '">Sell ' + fmt(A.itemValue(S, it)) + '</button>' +
-        '<button class="btn sm ghost" data-act="salvage" data-id="' + it.id + '">Salvage: ' + D.SALVAGE_BARS[it.rar] + ' ' + esc(matName('bar' + it.tier)) + '</button>';
+      h += '<div class="tf">Needs level ' + need + (cl && cl.indexOf(S.cls) < 0 ? ' \u00b7 not your class' : '') + ' \u00b7 sells for ' + fmt(A.itemValue(S, it)) + ' coins</div><div class="row">';
+      var salv = D.SALVAGE_BARS[it.rar] + ' ' + matName({ ore: 'bar', wood: 'plank', lea: 'leather', fibre: 'cloth', gem: 'gem' }[B.mat || 'ore'] + it.tier);
+      if (worn) h += '<button class="btn sm ghost" data-act="unequip" data-slot="' + worn + '">Take off</button>';
+      else {
+        if (it.slot === 'ring' && use) h += '<button class="btn sm" data-act="equip" data-id="' + it.id + '" data-slot="ring1">Wear left</button><button class="btn sm" data-act="equip" data-id="' + it.id + '" data-slot="ring2">Wear right</button>';
+        else h += use ? '<button class="btn sm" data-act="equip" data-id="' + it.id + '">Equip</button>' : '<button class="btn sm" disabled>Equip</button>';
+        h += '<button class="btn sm ghost" data-act="sell" data-id="' + it.id + '">Sell ' + fmt(A.itemValue(S, it)) + '</button>' +
+          '<button class="btn sm ghost" data-act="salvage" data-id="' + it.id + '">Salvage: ' + esc(salv) + '</button>';
+      }
       return h + '</div>';
     }
     function matPop(k, S) {
-      var n = S.bag[k] || 0, v = A.matValue(S, k), M = D.MATS[k];
-      var use = /^ore/.test(k) ? ['smithing', 'Smelt it'] : /^bar/.test(k) ? ['smithing', 'Smith with it'] : /^fish/.test(k) ? ['cooking', 'Cook it'] : null;
-      var h = '<div class="tn">' + esc(matName(k)) + '</div><div class="ts">' + (M.goods ? 'Goods' : D.FOODS[k] ? 'Food' : /^ore/.test(k) ? 'Ore' : /^bar/.test(k) ? 'Metal bar' : /^fish/.test(k) ? 'Raw fish' : 'Material') + (M.tier ? ' \u00b7 tier ' + M.tier : '') + '</div>';
+      var n = S.bag[k] || 0, v = A.matValue(S, k), M = D.MATS[k] || {}, kind = M.kind || 'goods';
+      var use = USE_PAGE[kind] || null;
+      var h = '<div class="tn">' + esc(matName(k)) + '</div><div class="ts">' + esc(cap(kind)) + (M.tier ? ' \u00b7 tier ' + M.tier : '') + (M.zone ? ' \u00b7 ' + esc(zoneName(M.zone)) : '') + '</div>';
       h += kv('In the bag', fmt(n)) + kv('Merchant pays', (v % 1 ? v.toFixed(1) : v) + ' each');
-      if (D.FOODS[k]) h += kv('Heals', D.FOODS[k].heal + ' health') + '<div class="tf">Eaten on its own in a fight below ' + pct(C.eatInFightBelow) + ' health, best food first.</div>';
-      h += '<div class="row">' + (use ? '<button class="btn sm" data-act="usemat" data-p="' + use[0] + '">' + use[1] + '</button>' : '') +
+      var act = '';
+      if (D.FOODS[k]) { h += kv('Heals', D.FOODS[k].heal + ' health') + '<div class="tf">Eaten on its own in a fight below ' + pct(C.eatInFightBelow) + ' health, best food first.</div>'; act = '<button class="btn sm" data-act="use" data-k="' + k + '">Eat now</button>'; }
+      else if (D.POTIONS[k]) { h += kv('Heals', D.POTIONS[k].heal + ' health') + '<div class="tf">Drunk on its own in a fight below ' + pct(C.potBelow) + ' health (' + C.potCd + ' s apart), before food.</div>'; act = '<button class="btn sm" data-act="use" data-k="' + k + '">Drink now</button>'; }
+      else if (D.ELIXIRS[k]) {
+        var X = D.ELIXIRS[k], cur = A.buffs(S)[X.kind];
+        h += kv('Effect', esc(buffText({ kind: X.kind, v: X.v, stat: X.stat }))) + kv('Lasts', fmtTime(X.dur)) + kv('Needs level', D.TIERS[X.tier - 1].lvl);
+        if (cur) h += '<div class="tf">Working now: ' + esc(matName(cur.key)) + ', ' + fmtTime(cur.until - S.clock) + ' left. A stronger or equal one replaces it.</div>';
+        act = '<button class="btn sm" data-act="use" data-k="' + k + '">Drink</button>';
+      }
+      if (M.goods) h += '<div class="tf">A good of ' + esc(zoneName(M.zone)) + ': amulets, elixirs and enchants of its band need it.</div>';
+      h += '<div class="row">' + act + (use ? '<button class="btn sm ghost" data-act="usemat" data-p="' + use[0] + '">' + use[1] + '</button>' : '') +
         (v > 0 ? '<button class="btn sm ghost" data-act="sellMat1" data-k="' + k + '">Sell 1</button><button class="btn sm ghost" data-act="sellMat" data-k="' + k + '">Sell all ' + fmt(Math.round(v * n)) + '</button>' : '') + '</div>';
       return h;
     }
@@ -677,7 +955,7 @@
     function refreshPop() {
       var S = game.state; if (!S || !popAt) return closePop();
       if (popAt.mat) { if (!S.bag[popAt.mat]) return closePop(); el.pop.innerHTML = matPop(popAt.mat, S); }
-      else { var it = findItem(S, popAt.id, popAt.worn); if (!it) return closePop(); el.pop.innerHTML = itemPop(it, S, !!popAt.worn); }
+      else { var it = findItem(S, popAt.id, popAt.worn); if (!it) return closePop(); el.pop.innerHTML = itemPop(it, S, popAt.worn); }
       el.pop.classList.remove('hidden');
       return true;
     }
@@ -695,36 +973,61 @@
 
     // ---- the log dock --------------------------------------------------------------------------------
     var foeNm0 = null;
+    function who(e) {
+      if (e.hand === 'off') return 'Your off-hand strikes ';
+      if (e.hand === 'cast') return game.state && game.state.cls === 'hex' ? 'Your hex strikes ' : 'Your fire burns ';
+      if (e.hand === 'shot') return 'Your arrow hits ';
+      if (e.hand === 'pet') { var st = game.state, P = st && D.PETS[(st.pet && st.pet.fam) || 'wolf']; return 'Your ' + (P ? P.name.toLowerCase() : 'beast') + ' savages '; }
+      if (e.hand === 'spirit') return 'Your Bound Spirit strikes ';
+      if (e.hand === 'breath') return 'Your dragon breath scorches ';
+      return 'You hit ';
+    }
     function line(e) {
       // the foe's name: from its spawn event, else (a page just loaded mid-fight) from the state
-      var cf = game.state && game.state.act && game.state.act.foe, foeNm = foeNm0 || (cf ? 'the ' + cf.nm : 'the foe');
+      var cf = game.state && game.state.act && game.state.act.foe, foeNm = foeNm0 || (cf ? (cf.title || 'the ' + cf.nm) : 'the foe');
       switch (e.type) {
-        case 'spawn': foeNm0 = 'the ' + e.foe.name; return e.foe.elite ? ['elite', 'c', 'An elite ' + e.foe.name + ' (level ' + e.foe.lvl + ') comes out!'] : ['spawn', 'c', cap(an(e.foe.name)) + ' (level ' + e.foe.lvl + ') approaches.'];
-        case 'hit': return e.who === 'hero' ? ['hit', 'c', (e.hand === 'off' ? 'Your off-hand strikes ' : e.hand === 'cast' ? 'Your fire burns ' : e.hand === 'shot' ? 'Your arrow hits ' : 'You hit ') + foeNm + ' for ' + e.amount + '.'] : ['hurt', 'c', cap(foeNm) + ' hits you for ' + e.amount + '.'];
-        case 'crit': return ['crit', 'c', 'Critical! ' + e.amount + ' to ' + foeNm + (e.special && e.special !== 'Twin Knives' ? ' (' + e.special + ')' : '') + '.'];
-        case 'miss': return e.who === 'hero' ? ['miss', 'c', 'You miss ' + foeNm + '.'] : ['miss', 'c', cap(foeNm) + ' misses you.'];
+        case 'spawn':
+          foeNm0 = e.foe.rare ? e.foe.title : 'the ' + e.foe.name;
+          if (e.foe.rare) return ['rare', 'cs', 'A rare beast appears: ' + e.foe.title + ' (' + e.foe.name + ', level ' + e.foe.lvl + ')!'];
+          return e.foe.elite ? ['elite', 'c', 'An elite ' + e.foe.name + ' (level ' + e.foe.lvl + ') comes out!'] : ['spawn', 'c', cap(an(e.foe.name)) + ' (level ' + e.foe.lvl + ') approaches.'];
+        case 'hit': return e.who === 'hero' ? ['hit', 'c', who(e) + foeNm + ' for ' + e.amount + '.'] : ['hurt', 'c', cap(foeNm) + ' hits you for ' + e.amount + (e.ward ? ' (the ward soaks ' + e.ward + ')' : '') + '.'];
+        case 'crit': return ['crit', 'c', 'Critical! ' + e.amount + ' to ' + foeNm + (e.special && e.special !== 'Twin Knives' ? ' (' + e.special + ')' : e.hand === 'pet' || e.hand === 'spirit' ? ' (' + (e.hand === 'spirit' ? 'Bound Spirit' : 'your beast') + ')' : '') + '.'];
+        case 'miss': return e.who === 'hero' ? ['miss', 'c', (e.hand === 'pet' ? 'Your beast misses ' : 'You miss ') + foeNm + '.'] : ['miss', 'c', cap(foeNm) + ' misses you.'];
         case 'block': return ['block', 'c', 'You block ' + foeNm + ': ' + e.amount + ' gets through.'];
         case 'special': return e.name === 'Bleed' ? ['special', 'c', cap(foeNm) + ' is bleeding.'] : ['special', 'c', e.name + '!'];
         case 'bleed': return ['bleed', 'c', cap(foeNm) + ' bleeds for ' + e.amount + '.'];
+        case 'dot': return ['hex', 'c', 'Withering Hex eats at ' + foeNm + ' for ' + e.amount + (e.heal >= 1 ? ' (+' + Math.round(e.heal) + ' health)' : '') + '.'];
+        case 'heal': return ['heal', 'c', e.source + ' heals you for ' + e.amount + '.'];
+        case 'ward': return ['special', 'c', 'Aegis: a ward of ' + e.amount + ' surrounds you.'];
+        case 'sunder': return ['special', 'c', cap(foeNm) + '\'s armour is sundered.'];
         case 'stagger': return ['special', 'c', cap(foeNm) + ' is staggered.'];
         case 'eat': return ['heal', 'c', 'You eat ' + matName(e.food) + ' (+' + e.amount + ' health).'];
-        case 'foeDeath': return [e.foe && e.foe.elite ? 'elite' : 'kill', e.foe && e.foe.elite ? 'cs' : 'c', cap(foeNm) + ' falls (' + e.fightTime.toFixed(1) + ' s).'];
+        case 'drink': return ['heal', 'c', 'You drink ' + matName(e.potion) + ' (+' + e.amount + ' health).'];
+        case 'buff': return ['buff', 'c', 'You drink ' + matName(e.key) + ': ' + buffText(e) + ' for ' + fmtTime(e.until - (game.state ? game.state.clock : 0)) + '.'];
+        case 'buffEnd': var Xk = D.ELIXIR_KINDS[e.kind]; return ['buff', 'c', (Xk ? Xk.name : 'An elixir') + ' wears off.'];
+        case 'collect': return ['coll', 'ls', (e.first ? 'Collected: ' : 'Found another ') + e.name + ' (' + e.kind + ')' + (e.first ? '!' : '.')];
+        case 'foeDeath':
+          if (e.foe && e.foe.rare) return ['rare', 'cs', (e.foe.title || cap(foeNm)) + ', the rare beast, falls (' + e.fightTime.toFixed(1) + ' s)!'];
+          return [e.foe && e.foe.elite ? 'elite' : 'kill', e.foe && e.foe.elite ? 'cs' : 'c', cap(foeNm) + ' falls (' + e.fightTime.toFixed(1) + ' s).'];
         case 'xp': return ['xp', 'c', '+' + e.amount + ' XP.'];
         case 'levelUp': return ['level', 'cs', 'You reach level ' + e.level + '!'];
         case 'loot':
           var parts = [];
           if (e.coins) parts.push(e.coins + ' coins');
-          if (e.goods) parts.push(matName(e.goods.key) + (e.goods.n > 1 ? ' x' + e.goods.n : ''));
+          (e.goodsList && e.goodsList.length ? e.goodsList : e.goods ? [e.goods] : []).forEach(function (g) { parts.push(matName(g.key) + (g.n > 1 ? ' x' + g.n : '')); });
+          if (e.ess) parts.push(matName(e.ess.key) + (e.ess.n > 1 ? ' x' + e.ess.n : ''));
           if (e.item) parts.push(RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' (worn)' : e.item.to === 'sold' ? ' (bag full: sold)' : ''));
-          return ['loot', e.item && e.item.rar >= 2 ? 'ls' : 'l', 'Loot: ' + parts.join(', ') + '.', e.item ? e.item.rar : null];
+          return ['loot', e.item && e.item.rar >= 2 || e.rare ? 'ls' : 'l', 'Loot: ' + parts.join(', ') + '.', e.item ? e.item.rar : null];
         case 'heroDefeat': return ['defeat', 'c', 'You are defeated by ' + foeNm + '.'];
         case 'recover': return ['defeat', 'c', 'You crawl back to your feet (' + e.dur + ' s).'];
-        case 'gather': return ['gain', 't', '+' + e.n + ' ' + matName(e.out) + (e.bonus ? ' (Ore Sense)' : '') + '.'];
+        case 'gather': return ['gain', 't', '+' + e.n + ' ' + matName(e.out) + (e.bonus ? ' (' + ({ mining: 'Ore Sense', skinning: 'Butcher\'s Eye', herbalism: 'Herb Lore' }[e.trade] || 'bonus') + ')' : '') + (e.gem ? ', and a gem: ' + matName(e.gem) + '!' : '.')];
         case 'craft':
+          var R = D.RECIPES[e.recipe], kept = e.kept ? ' (Forgeheart kept the materials)' : '';
           if (e.burnt) return ['miss', 't', 'Burnt the fish.'];
-          if (e.item) return ['loot', e.item.rar >= 2 ? 'tls' : 'tl', 'Smithed ' + RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' (worn)' : '') + '.', e.item.rar];
-          if (D.RECIPES[e.recipe].tool) return ['gain', 'ts', 'Made a ' + D.RECIPES[e.recipe].name + ': it is put to use.'];
-          return ['gain', 't', 'Made ' + matName(e.out) + '.'];
+          if (e.item) return ['loot', e.item.rar >= 2 ? 'tls' : 'tl', 'Made ' + RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' (worn)' : '') + kept + '.', e.item.rar];
+          if (e.ench) return ['gain', 'ts', 'Enchanted the ' + (SLOT_LONG[e.ench.slot] || SLOT_NAME[e.ench.slot]).toLowerCase() + ' slot: +' + statNum(e.ench.stat, e.ench.value) + ' ' + D.AFFIXES[e.ench.stat].name + '.'];
+          if (R.tool) return ['gain', 'ts', 'Made a ' + R.name + ': it is put to use.'];
+          return ['gain', 't', 'Made ' + matName(e.out) + (e.n > 1 ? ' x' + e.n + ' (Brewer)' : '') + kept + '.'];
         case 'tradeLevel': return ['level', 'ts', D.TRADES[e.trade].name + ' reaches level ' + e.level + '!'];
         case 'taskStart': return ['task', '', 'Task: ' + taskName(e.task) + '.'];
         case 'taskEnd': return ['task', '', 'Task over: ' + taskName(e.task) + ' (' + (REASON[e.reason] || e.reason) + ').'];
@@ -742,6 +1045,7 @@
         if (open && st8.page !== e.trade) { marks[e.trade] = 1; }
       }
       if (e.type === 'levelUp') D.ZONES.forEach(function (Z) { if (Z.min === e.level && st8.page !== 'combat') marks.combat = 1; });
+      if (e.type === 'collect' && e.first && st8.page !== 'collection') marks.collection = 1;
     }
     ui.events = function (list) {
       var add = false, S = game.state;
@@ -752,17 +1056,20 @@
       }
       if (feed.length > 400) feed.splice(0, feed.length - 400);
       if (add && st8.log !== 'story') renderLog();
-      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat/.test(e.type); })) renderLog();
+      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn/.test(e.type); })) renderLog();
     };
     function renderLogTabs() { el.logTabs.innerHTML = LOG_TABS.map(function (t) { return '<button data-log="' + t[0] + '" class="' + (st8.log === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join(''); }
     el.logTabs.addEventListener('click', function (e) { var b = e.target.closest('[data-log]'); if (b) ui.logTab(b.getAttribute('data-log')); });
     ui.logTab = function (n) { st8.log = n; renderLogTabs(); renderLog(); el.logList.scrollTop = 0; };
+    function storyCls(m) {
+      return /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
+    }
     function renderLog() {
       var S = game.state, out = [], mode = st8.log;
       if (mode === 'story') {
         if (S) for (var j = S.log.length - 1; j >= 0 && out.length < 120; j--) {
           var m = S.log[j].msg; if (/^Task ended/.test(m)) continue;
-          out.push('<div class="ln ' + (/^First steps/.test(m) ? 'guide' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task') + '">' + esc(m) + '</div>');
+          out.push('<div class="ln ' + storyCls(m) + '">' + esc(m) + '</div>');
         }
       } else {
         var c = { combat: 'c', loot: 'l', trades: 't' }[mode];
@@ -784,23 +1091,28 @@
       if (b.tagName === 'SELECT' || (b.tagName === 'INPUT' && b.type === 'checkbox')) return;
       var card = b.closest('.foe'), res = null;
       function hunt(q) {
-        var z = card.getAttribute('data-zone'), lv = +card.getAttribute('data-lvl'), el2 = card.getAttribute('data-elite') === '1';
-        var t = el2 ? { type: 'fight', zone: z, elite: 'only', count: q ? count() : null } : { type: 'fight', zone: z, foeLvl: lv, elite: 'never', count: q ? count() : null };
+        var z = card.getAttribute('data-zone'), kind = card.getAttribute('data-kind'), i = +card.getAttribute('data-i');
+        if (kind === 'rare') return null;
+        var t = kind === 'elite' ? { type: 'fight', zone: z, elite: 'only', count: q ? count() : null } : { type: 'fight', zone: z, foe: i, elite: 'never', count: q ? count() : null };
         return game.act(function (S) { return q ? A.queueTask(S, t) : A.setTask(S, t); });
       }
       switch (a) {
         case 'hunt': case 'hunt-go': res = hunt(false); break;
         case 'hunt-q': res = hunt(true); break;
         case 'roam-go': res = game.act(function (S) { return A.setTask(S, { type: 'fight', zone: b.getAttribute('data-zone'), elite: st8.roam }); }); break;
-        case 'band': st8.band = b.getAttribute('data-zone'); break;
+        case 'band': st8.band = +b.getAttribute('data-band'); st8.zone = null; break;
+        case 'zone': st8.zone = b.getAttribute('data-zone'); break;
         case 'gather': res = game.act(function (S) { return A.setTask(S, { type: 'gather', node: id, count: count() }); }); break;
         case 'qgather': res = game.act(function (S) { return A.queueTask(S, { type: 'gather', node: id, count: count() }); }); break;
         case 'craft': res = game.act(function (S) { return A.setTask(S, { type: 'craft', recipe: id, count: count() }); }); break;
         case 'qcraft': res = game.act(function (S) { return A.queueTask(S, { type: 'craft', recipe: id, count: count() }); }); break;
         case 'cancel': res = game.act(function (S) { return A.cancelTask(S, +b.getAttribute('data-i')); }); break;
-        case 'tier': st8.tier = +b.getAttribute('data-t'); break;
+        case 'tier': st8.tier[b.getAttribute('data-trade')] = +b.getAttribute('data-t'); break;
+        case 'eslot': st8.enchSlot = b.getAttribute('data-slot'); break;
         case 'count': st8.count = +b.getAttribute('data-n'); break;
-        case 'equip': res = game.act(function (S) { return A.equip(S, +id); }); closePop(); break;
+        case 'btab': st8.bagTab = b.getAttribute('data-g'); break;
+        case 'pet': res = game.act(function (S) { return A.setPet(S, b.getAttribute('data-fam')); }); if (res && res.ok) toast(D.PETS[b.getAttribute('data-fam')].name + ' comes to your side.'); break;
+        case 'equip': res = game.act(function (S) { return A.equip(S, +id, b.getAttribute('data-slot') || undefined); }); closePop(); break;
         case 'unequip': res = game.act(function (S) { return A.unequip(S, b.getAttribute('data-slot')); }); closePop(); break;
         case 'sell': res = game.act(function (S) { return A.sellItem(S, +id); }); closePop(); break;
         case 'salvage': res = game.act(function (S) { return A.salvage(S, +id); }); closePop(); break;
@@ -808,13 +1120,22 @@
         case 'sellJunk': res = game.act(function (S) { var c = 0; S.items.filter(isJunk.bind(null, S)).forEach(function (i) { c += A.sellItem(S, i.id).coins || 0; }); return { ok: true, coins: c }; }); if (res) toast('Sold for ' + fmt(res.coins) + ' coins.'); break;
         case 'sellMat': res = game.act(function (S) { return A.sellMat(S, b.getAttribute('data-k')); }); if (popAt) refreshPop(); break;
         case 'sellMat1': res = game.act(function (S) { return A.sellMat(S, b.getAttribute('data-k'), 1); }); if (popAt) refreshPop(); break;
+        case 'use':
+          var uk = b.getAttribute('data-k');
+          res = game.use ? game.use(uk) : game.act(function (S) { return A.useItem(S, uk); });
+          if (res && res.ok) toast(D.ELIXIRS[uk] ? matName(uk) + ': ' + buffText(D.ELIXIRS[uk]) + ' for an hour.' : 'You ' + (D.FOODS[uk] ? 'eat ' : 'drink ') + matName(uk) + '.');
+          if (popAt) refreshPop();
+          break;
         case 'usemat': closePop(); ui.page(b.getAttribute('data-p')); break;
         default: return;
       }
       if (res && res.ok === false) toast(whyText(res.why));
       ui.refresh();
     }
-    function whyText(w) { return { level: 'Your level is too low.', materials: 'Not enough materials.', 'queue full': 'The queue is full (4 tasks).', 'cannot use': 'Your hero cannot use that yet.', 'bag full': 'The bag is full.' }[w] || String(w); }
+    function whyText(w) {
+      return { level: 'Your level is too low.', materials: 'Not enough materials.', 'queue full': 'The queue is full (' + C.queueMax + ' tasks).', 'cannot use': 'Your hero cannot use that yet.', 'bag full': 'The bag is full.',
+        'full health': 'You are at full health.', 'stronger active': 'A stronger elixir of that kind is working.', none: 'None left.', 'no companion': 'Only a Stalker has a companion beast.' }[w] || String(w);
+    }
     function onChange(ev) {
       var b = ev.target, a = b.getAttribute('data-act');
       if (a === 'roam') { st8.roam = b.value; sig.page = ''; }
@@ -884,14 +1205,15 @@
     ui.showOffline = function (s, secs) {
       var lines = [];
       var add = function (k, v) { lines.push(kv(k, v)); };
-      if (s.kills) add('Foes slain', fmt(s.kills) + (s.elites ? ' <small>(' + s.elites + ' elite' + (s.elites > 1 ? 's' : '') + ')</small>' : ''));
+      if (s.kills) add('Foes slain', fmt(s.kills) + (s.elites ? ' <small>(' + s.elites + ' elite' + (s.elites > 1 ? 's' : '') + ')</small>' : '') + (s.rares ? ' <small class="rarec">(' + s.rares + ' rare)</small>' : ''));
       if (s.defeats) add('Defeats', fmt(s.defeats));
       if (s.xp) add('Experience', '+' + fmt(s.xp) + ' XP');
       if (s.lvlTo > s.lvlFrom) add('Level', s.lvlFrom + ' &rarr; ' + s.lvlTo);
       if (s.coins) add('Coins', '+' + fmt(s.coins));
-      var list = function (o, k) { var a = []; for (var x in o) if (o[x]) a.push(fmt(o[x]) + ' ' + esc(matName(x))); if (a.length) add(k, a.join(', ')); };
-      list(s.goods, 'Goods'); list(s.gathered, 'Gathered'); list(s.crafted, 'Made'); list(s.used, 'Used up'); list(s.food, 'Food eaten');
+      var list = function (o, k) { var a = []; for (var x in o) if (o[x]) a.push(fmt(o[x]) + ' ' + esc(D.RECIPES[x] && !D.MATS[x] ? D.RECIPES[x].name : matName(x))); if (a.length) add(k, a.join(', ')); };
+      list(s.goods, 'Goods'); list(s.gathered, 'Gathered'); list(s.crafted, 'Made'); list(s.used, 'Used up'); list(s.food, 'Food eaten'); list(s.potions || {}, 'Potions drunk');
       var tl = []; for (var t in s.tradeLevels) tl.push(D.TRADES[t].name + ' +' + s.tradeLevels[t]); if (tl.length) add('Trade levels', tl.join(', '));
+      if (s.collected && s.collected.length) add('Collected', s.collected.map(function (c) { return esc(c.name); }).join(', '));
       if (s.guide && s.guide.length) add('First steps', s.guide.map(function (g) { return esc(g.title); }).join(', '));
       var items = s.items.map(function (it) { return '<div class="it r' + it.rar + '">' + esc(RARITY[it.rar] + ' ' + it.name) + (it.to === 'worn' ? ' <small>(worn)</small>' : it.to === 'sold' ? ' <small>(sold)</small>' : '') + '</div>'; });
       var ended = s.ended.map(function (e) { return '<div>' + esc(taskName(e)) + ': ' + esc(REASON[e.reason] || e.reason) + '</div>'; });
@@ -904,22 +1226,59 @@
     };
 
     // ---- new game ---------------------------------------------------------------------------
-    var pick = { people: 'human', cls: 'warden' };
+    var pick = { people: 'human', cls: 'warden' }, clsPics = {};
+    function whyNot(cls, people) { return D.PEOPLES[people].name + (/s$/.test(D.PEOPLES[people].name) ? '' : 's') + ' are never ' + plural(D.CLASSES[cls].name); }
+    function ngClassRows() {
+      return D.CLASS_IDS.map(function (c) {
+        var K = D.CLASSES[c], on = pick.cls === c, pic = clsPics[c + '|' + pick.people];
+        return '<button class="opt cl' + (on ? ' on' : '') + '" data-cls="' + c + '"><span class="cpic" data-cp="' + c + '">' + (pic ? '<img src="' + pic + '" alt="">' : baseIcon(K.weapon, 1, 'lg')) + '</span>' +
+          '<div><b>' + esc(K.name) + '<i>' + esc(K.role) + '</i></b><span>' + esc(K.line) + '</span>' +
+          (on ? '<ul class="inperks">' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') + '</div></button>';
+      }).join('');
+    }
+    function ngPeopleRows() {
+      return D.FACTION_IDS.map(function (fid) {
+        var F = D.FACTIONS[fid];
+        return '<div class="fac f-' + fid + '"><div class="fh"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span></div>' + F.peoples.map(function (p) {
+          var P = D.PEOPLES[p], ok = A.canPlay(pick.cls, p), on = pick.people === p;
+          return '<button class="opt pp' + (on ? ' on' : '') + (ok ? '' : ' off') + '" data-people="' + p + '"' + (ok ? '' : ' disabled aria-disabled="true" title="' + esc(whyNot(pick.cls, p)) + '"') + '>' + ico(iconUrl('people_' + p), P.name.slice(0, 2), 'lg navi') +
+            '<div><b>' + esc(P.name) + '</b><span>' + esc(P.line) + '</span>' + (ok ? (on ? '<ul class="inperks">' + P.perks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') : '<em class="why">' + esc(whyNot(pick.cls, p)) + '</em>') + '</div></button>';
+        }).join('') + '</div>';
+      }).join('');
+    }
     ui.showNewGame = function () {
       var h = '<div class="ng"><h1>Depthcrawl <span>AFK</span></h1><p class="tagline">Choose a hero. Give them work. Come back to the spoils.</p>' +
-        '<div class="ngrow"><div class="ngpre"><div class="pv" id="ngPortrait"></div><input id="ngName" maxlength="18" placeholder="Name your hero" value="' + esc(randomName()) + '"><div class="ngsum" id="ngSum"></div></div>' +
-        '<div class="ngcol"><h3>People</h3><div class="opts" id="ngPeople">' + D.PEOPLE_IDS.map(function (p) {
-          return '<button class="opt' + (pick.people === p ? ' on' : '') + '" data-people="' + p + '">' + ico(iconUrl('people_' + p), D.PEOPLES[p].name.slice(0, 2), 'lg navi') + '<div><b>' + D.PEOPLES[p].name + '</b><span>' + esc(PEOPLE_TEXT[p].line) + '</span></div></button>';
-        }).join('') + '</div></div><div class="ngcol cls"><h3>Class</h3><div class="opts" id="ngClass">' + D.CLASS_IDS.map(function (c) {
-          return '<button class="opt' + (pick.cls === c ? ' on' : '') + '" data-cls="' + c + '">' + baseIcon(D.CLASSES[c].weapon, 1, 'lg') + '<div><b>' + D.CLASSES[c].name + '<i>' + CLASS_TEXT[c].role + '</i></b><span>' + esc(CLASS_TEXT[c].line) + '</span></div></button>';
-        }).join('') + '</div><div class="row end" style="margin-top:18px"><button class="btn big" id="ngStart">Begin</button></div></div></div></div>';
+        '<div class="ngrow"><div class="ngpre"><div class="pv" id="ngPortrait"></div><input id="ngName" maxlength="18" placeholder="Name your hero" value="' + esc(randomName()) + '"><div class="ngsum" id="ngSum"></div>' +
+        '<button class="btn big" id="ngStart">Begin</button></div>' +
+        '<div class="ngcol cls"><h3>Class</h3><div class="opts" id="ngClass"></div></div>' +
+        '<div class="ngcol ppl"><h3>People</h3><div class="opts" id="ngPeople"></div></div></div></div>';
       el.ng.innerHTML = h; el.ng.classList.remove('hidden');
-      ngSummary(); preview();
+      ngRefresh(); preview();
     };
     ui.hideNewGame = function () { el.ng.classList.add('hidden'); el.ng.innerHTML = ''; };
-    function ngSummary() {
-      var s = $('#ngSum'); if (!s) return;
-      s.innerHTML = '<b>' + D.PEOPLES[pick.people].name + ' ' + D.CLASSES[pick.cls].name + '</b><ul>' + CLASS_TEXT[pick.cls].perks.concat(PEOPLE_TEXT[pick.people].perks).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    function ngRefresh() {
+      var c = $('#ngClass'), p = $('#ngPeople'); if (!c) return;
+      c.innerHTML = ngClassRows(); p.innerHTML = ngPeopleRows();
+      var s = $('#ngSum'), F = D.FACTIONS[D.PEOPLES[pick.people].faction];
+      s.innerHTML = '<b>' + esc(D.PEOPLES[pick.people].name + ' ' + D.CLASSES[pick.cls].name) + '</b><div class="fx2 f-' + F.id + '">' + esc(F.name) + '</div><ul>' +
+        D.CLASSES[pick.cls].perks.concat(D.PEOPLES[pick.people].perks).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    }
+    var picQ = [], picBusy = false;
+    function classPics() {
+      // the class rows' pictures, in the people picked, one at a time after the big preview
+      picQ = D.CLASS_IDS.map(function (c) { return c + '|' + pick.people; }).filter(function (k) { return !clsPics[k]; });
+      if (!picBusy) nextPic();
+    }
+    function nextPic() {
+      var k = picQ.shift(); if (!k) { picBusy = false; return; }
+      picBusy = true;
+      var p = k.split('|');
+      game.portrait({ cls: p[0], people: p[1] }, [96, 120]).then(function (cv) {
+        if (cv) { try { clsPics[k] = cv.toDataURL(); } catch (e) { /* ignore */ } }
+        var slot = el.ng.querySelector('.cpic[data-cp="' + p[0] + '"]');
+        if (slot && clsPics[k] && p[1] === pick.people) slot.innerHTML = '<img src="' + clsPics[k] + '" alt="">';
+        nextPic();
+      }, function () { nextPic(); });
     }
     function preview() {
       var box = $('#ngPortrait'); if (!box) return;
@@ -927,17 +1286,25 @@
       game.portrait({ cls: pick.cls, people: pick.people }).then(function (c) {
         if (!c || box.getAttribute('data-k') !== key) return;
         box.innerHTML = ''; var im = document.createElement('img'); im.src = c.toDataURL(); box.appendChild(im); box.classList.remove('loading');
+        classPics();
       });
     }
     el.ng.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      if (b.hasAttribute('data-people')) { pick.people = b.getAttribute('data-people'); }
-      else if (b.hasAttribute('data-cls')) { pick.cls = b.getAttribute('data-cls'); }
+      var b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.hasAttribute('data-people')) { if (!A.canPlay(pick.cls, b.getAttribute('data-people'))) return; pick.people = b.getAttribute('data-people'); }
+      else if (b.hasAttribute('data-cls')) {
+        pick.cls = b.getAttribute('data-cls');
+        if (!A.canPlay(pick.cls, pick.people)) {
+          // the people can't be this class: the first of the same faction who can, else the class's first
+          var fac = D.FACTIONS[D.PEOPLES[pick.people].faction].peoples.filter(function (p) { return A.canPlay(pick.cls, p); });
+          pick.people = fac[0] || D.CLASSES[pick.cls].peoples[0];
+        }
+      }
       else if (b.id === 'ngStart') { var nm = ($('#ngName').value || '').trim() || 'Hero'; game.start({ name: nm, people: pick.people, cls: pick.cls }); return; }
       else return;
-      var bs = el.ng.querySelectorAll('.opt'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-people') === pick.people || bs[i].getAttribute('data-cls') === pick.cls);
-      ngSummary(); preview();
+      ngRefresh(); preview();
     });
+    ui.ngPick = function () { return { cls: pick.cls, people: pick.people }; };
     function randomName() { var a = ['Aldric', 'Brenna', 'Corwin', 'Dara', 'Edda', 'Fenn', 'Garrick', 'Hild', 'Ivo', 'Jessa', 'Kael', 'Liss', 'Maren', 'Orrin', 'Rowan', 'Sabine', 'Torvald', 'Wren']; return a[Math.floor(Math.random() * a.length)]; }
 
     $('#menuBtn').addEventListener('click', function () { ui.showMenu(); });
@@ -947,5 +1314,5 @@
     return ui;
   }
 
-  window.AFKUI = { create: create, fmt: fmt, fmtTime: fmtTime, taskName: taskName };
+  window.AFKUI = { create: create, fmt: fmt, fmtTime: fmtTime, taskName: taskName, chance: chance };
 })();

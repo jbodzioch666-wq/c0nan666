@@ -1,7 +1,12 @@
 /* ==========================================================================
    Copied into Depthcrawl AFK from Depthcrawl Idle's idle/scenery3d.js (branch claude/jolly-euler-pyeobq, same author) and used as is,
-   but for the trades' work places added before the hazards (REGIONS.afkSmithy, REGIONS.afkCamp). AFK's zones use the regions
-   beast (Bramblewood), dungeon (The Old Delvings), swamp (Sunken Fen) and undead (Barrow Downs); mining uses construct.
+   but for AFK's additions, all marked "(Depthcrawl AFK)":
+   - kit(c): a region may carry tint [r,g,b] (multiplied into every material, ground and bark) and leaf [r,g,b] (trees, grass);
+   - the trades' work places, before the hazards: afkSmithy, afkCamp, afkGrove (woodcutting), afkHerbs (herbalism), afkHunt
+     (skinning; scene3d lays the quarry down), afkWoodshop, afkTannery, afkLoom (tailoring), afkStill (alchemy), afkShrine
+     (enchanting), afkJeweller; mining uses construct, fishing swamp;
+   - eight zone places afk_<zone> (AFK_ZONES): a base region's build in the zone's own tint, leaf and air, its base's weather.
+   AFK's 18 zones map to regions in scene3d.js (ZONE_REGION): the ten base regions once each, the other eight to afk_<zone>.
    ==========================================================================
    Depthcrawl Idle - scenery3d.js : the place each battle is fought in, in 3D
    --------------------------------------------------------------------------
@@ -1447,6 +1452,124 @@ REGIONS.afkCamp = {
     K.prop('brazier', 0.78, 0.12, { seed: 3, scale: 0.8 }); yield;
   }
 };
+/* (added for Depthcrawl AFK, v2) the other trades' places, each a region's diorama with the trade's own pieces by the hero:
+   afkGrove     the wood with a tall oak at the hero's side to fell, a felled trunk and a stump (woodcutting)
+   afkHerbs     the wood with a thicket of low shrubs and tall flowering grass round the hero (herbalism)
+   afkHunt      the wood's clearing, a hunting ground (skinning; scene3d.js lays the quarry down itself)
+   afkWoodshop  the clearing with a trestle bench, a felled trunk and the crates of the shop (woodworking)
+   afkTannery   the clearing with a drying rack, a bench and sacks of hides (leatherworking)
+   afkLoom      the keep's yard with a long table, a stool and a candle (tailoring)
+   afkStill     the dungeon's store room with a table of jars, casks and a brazier to boil over (alchemy)
+   afkShrine    the temple below, a shrine between candelabra (enchanting)
+   afkJeweller  the keep with a round table, a little anvil, a candle and a strongbox (jewelcrafting) */
+function* afkWoodTools(K) {
+  return {
+    wood: yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.78, 0.74, 0.7] }),
+    iron: yield* K.surface('iron', { rep: [2.2, 2.2], vc: true, env: 1.2, metal: 0.85 })
+  };
+}
+REGIONS.afkGrove = {
+  name: 'The Grove', look: REGIONS.beast.look,
+  build: function* (K) {
+    yield* REGIONS.beast.build(K);
+    K.add(K.trees([{ kind: 'oak', x: 1.05, z: -0.15, scale: 1.05, seed: 61 }], { tint: [0.8, 0.88, 0.72], bark: [0.86, 0.8, 0.72] }), { cast: true }); yield;
+    const log = K.trees([{ kind: 'pine', x: 0, z: 0, scale: 0.55, seed: 62, leaves: false }], { bark: [0.8, 0.74, 0.66] });
+    log.rotation.z = Math.PI / 2; K.add(log, { at: [-0.35, 0.09, -0.75], rot: 0.25, cast: true }); yield;
+    K.add(K.trees([{ kind: 'oak', x: 0, z: 0, scale: 0.16, seed: 63, leaves: false }], { bark: [0.8, 0.74, 0.66] }), { at: [-1.2, -0.02, -0.4], cast: true }); yield;
+  }
+};
+REGIONS.afkHerbs = {
+  name: 'The Herb Garden', look: REGIONS.beast.look,
+  build: function* (K) {
+    yield* REGIONS.beast.build(K);
+    const shrubs = [[0.85, -0.05, 0.3, 71], [1.25, 0.35, 0.24, 72], [0.55, -0.5, 0.26, 73], [1.6, -0.3, 0.32, 74], [-0.6, -0.55, 0.22, 75], [1.05, 0.75, 0.18, 76]]
+      .map(s => ({ kind: 'oak', x: s[0], z: s[1], scale: s[2], seed: s[3] }));
+    K.add(K.trees(shrubs, { tint: [0.95, 1.05, 0.7], bark: [0.7, 0.66, 0.58] }), { cast: true }); yield;
+    K.grass({ x0: -0.4, x1: 2.2, z0: -1.0, z1: 1.0, n: Math.round(6000 * K.q.grass), h: [0.18, 0.42], w: [0.01, 0.018], lean: 0.25, tint: [1.15, 1.05, 0.7], sun: [0.2, 1, -0.6], sunCol: [1, 0.95, 0.6],
+      dens: (x, z) => (Math.abs(x - 0) < 0.35 && Math.abs(z - 0.25) < 0.35) ? 0 : 1 });
+    yield;
+    K.prop('moss', 0.7, 0.45, { seed: 7, scale: 0.7 }); yield;
+  }
+};
+REGIONS.afkHunt = {
+  name: 'The Hunting Ground', look: REGIONS.beast.look,
+  build: function* (K) {
+    yield* REGIONS.beast.build(K);
+    K.prop('sacks', -0.9, -0.5, { seed: 4, scale: 0.7 }); yield;
+    K.prop('rack', 1.9, -0.8, { seed: 2, rot: -0.4, scale: 0.75 }); yield;
+  }
+};
+REGIONS.afkWoodshop = {
+  name: 'The Woodshop', look: REGIONS.beast.look,
+  build: function* (K) {
+    yield* REGIONS.beast.build(K);
+    K.furn('ltable', 0.82, 0.05, { rot: -0.25, scale: 0.42 }); yield;
+    const log = K.trees([{ kind: 'pine', x: 0, z: 0, scale: 0.5, seed: 64, leaves: false }], { bark: [0.8, 0.74, 0.66] });
+    log.rotation.z = Math.PI / 2; K.add(log, { at: [-0.4, 0.08, -0.7], rot: 0.15, cast: true }); yield;
+    K.prop('crate', 1.6, -0.55, { seed: 3, scale: 0.6 }); K.prop('crate', 1.95, -0.25, { seed: 5, rot: 0.5, scale: 0.5 }); yield;
+  }
+};
+REGIONS.afkTannery = {
+  name: 'The Tannery', look: REGIONS.beast.look,
+  build: function* (K) {
+    yield* REGIONS.beast.build(K);
+    K.prop('rack', 1.05, -0.35, { seed: 2, rot: -0.3, scale: 0.8 }); yield;
+    K.furn('ltable', 0.72, 0.25, { rot: -0.25, scale: 0.38 }); yield;
+    K.prop('sacks', 1.75, 0.1, { seed: 6, scale: 0.65 }); K.prop('barrel', -0.85, -0.45, { seed: 2, scale: 0.6 }); yield;
+  }
+};
+REGIONS.afkLoom = {
+  name: 'The Sewing Room', look: REGIONS.human.look,
+  build: function* (K) {
+    yield* REGIONS.human.build(K);
+    K.furn('ltable', 0.8, 0.05, { rot: -0.25, scale: 0.42 }); yield;
+    K.furn('stool', 0.35, -0.35, { scale: 0.45 }); K.furn('candle', 1.02, -0.05, { y: 0.39, scale: 0.4 }); yield;
+    K.furn('cask', 1.75, -0.45, { scale: 0.42 }); yield;
+  }
+};
+REGIONS.afkStill = {
+  name: 'The Still Room', look: REGIONS.dungeon.look,
+  build: function* (K) {
+    yield* REGIONS.dungeon.build(K);
+    K.furn('ltable', 0.82, 0.02, { rot: -0.25, scale: 0.42 }); yield;
+    K.furn('vase', 0.66, 0.08, { y: 0.39, scale: 0.28 }); K.furn('vase', 1.0, -0.06, { y: 0.39, scale: 0.22 }); K.furn('books', 0.88, 0.16, { y: 0.39, scale: 0.3 }); yield;
+    K.prop('brazier', 1.65, -0.35, { seed: 4, scale: 0.75 }); K.furn('cask', -0.8, -0.5, { scale: 0.42 }); yield;
+  }
+};
+REGIONS.afkShrine = {
+  name: 'The Shrine', look: REGIONS.cultist.look,
+  build: function* (K) {
+    yield* REGIONS.cultist.build(K);
+    K.prop('shrine', 0.95, -0.1, { seed: 2, scale: 0.75 }); yield;
+    K.furn('candelabra', 0.55, -0.55, { scale: 0.45 }); K.furn('candelabra', 1.5, -0.45, { scale: 0.45 }); yield;
+  }
+};
+REGIONS.afkJeweller = {
+  name: 'The Jeweller', look: REGIONS.human.look,
+  build: function* (K) {
+    yield* REGIONS.human.build(K);
+    const t = yield* afkWoodTools(K);
+    K.furn('rtable', 0.82, 0.05, { scale: 0.42 }); yield;
+    K.furn('candle', 0.98, -0.05, { y: 0.36, scale: 0.35 }); K.furn('chest', 1.6, -0.45, { rot: -0.3, scale: 0.38 }); yield;
+    K.anvil(-0.55, -0.45, { rot: 0.4, wood: t.wood, iron: t.iron, scale: 0.4 }); yield;
+  }
+};
+/* (Depthcrawl AFK, v2) zones that share a region get a place of their own: the region's diorama in the zone's tint, air and hazard.
+   afk_<zone> = { base region, tint (stone, earth, bark), leaf (leaves, grass), look (fog) }; the hazard is the base region's. */
+const AFK_ZONES = {
+  saltmarrow: { base: 'swamp', name: 'Saltmarrow Coast', tint: [1.35, 1.22, 1.0], leaf: [1.15, 1.0, 0.68], look: { fog: 0x39424a, near: 6, far: 26 } },
+  thornwild: { base: 'beast', name: 'Thornwild Deeps', tint: [0.72, 0.78, 0.7], leaf: [0.55, 0.72, 0.5], look: { fog: 0x050d08, near: 3, far: 15 } },
+  necropolis: { base: 'desert', name: 'The Sun-Drowned Necropolis', tint: [0.74, 0.7, 0.66], look: { fog: 0x100a06, near: 3, far: 15 } },
+  wyrmspine: { base: 'tundra', name: 'Wyrmspine Heights', tint: [0.66, 0.6, 0.55], look: { fog: 0x24211e, near: 5, far: 22 } },
+  undervault: { base: 'construct', name: 'The Undervault', tint: [0.78, 0.86, 1.02], look: { fog: 0x070910, near: 3, far: 16 } },
+  brinewrack: { base: 'sea', name: 'Brinewrack Reach', tint: [0.8, 0.9, 1.02], look: { fog: 0x061016, near: 3, far: 15 } },
+  cinderthrone: { base: 'dungeon', name: 'The Cinder Throne', tint: [0.95, 0.6, 0.48], look: { fog: 0x1c0703, near: 3, far: 14 } },
+  frostcrown: { base: 'tundra', name: 'The Frostcrown', tint: [1.55, 1.7, 1.95], look: { fog: 0x3a4a5e, near: 5, far: 22 } }
+};
+for (const id in AFK_ZONES) {
+  const Z = AFK_ZONES[id], B = REGIONS[Z.base];
+  REGIONS['afk_' + id] = { name: Z.name, look: Z.look, tint: Z.tint, leaf: Z.leaf || null, base: Z.base, build: B.build };
+}
 
 // ------------------------------------------------------------------ the hazards: each region's standing weather
 /* Each region but the Dungeon has a standing hazard in the game (core.js); HAZARDS[key] lays its weather over the finished diorama
@@ -1723,6 +1846,9 @@ const HAZARDS = {
   }
 };
 
+// (Depthcrawl AFK) a zone's own place keeps its base region's weather (the trades' places have none, as before)
+for (const id in AFK_ZONES) HAZARDS['afk_' + id] = HAZARDS[AFK_ZONES[id].base];
+
 // ------------------------------------------------------------------ the manager
 function create(o) {
   const T = window.THREE, D3 = window.DC3D;
@@ -1821,6 +1947,10 @@ function create(o) {
       if (o2.merge && obj.isMesh) { const k = obj.material.uuid + (obj.castShadow ? 'c' : '') + (obj.geometry.attributes.color ? 'v' : ''); (c.bins[k] || (c.bins[k] = [])).push(obj); }
       return obj;
     };
+    // (Depthcrawl AFK) a zone's place: its region's diorama in the zone's own tint (stone and earth: reg.tint; leaves and grass: reg.leaf)
+    const ZT = c.reg && c.reg.tint ? new T.Color(c.reg.tint[0], c.reg.tint[1], c.reg.tint[2]) : null;
+    const ZL = c.reg && (c.reg.leaf || c.reg.tint) ? (c.reg.leaf || c.reg.tint) : null;
+    const zl = (a) => ZL ? [(a ? a[0] : 1) * ZL[0], (a ? a[1] : 1) * ZL[1], (a ? a[2] : 1) * ZL[2]] : a;
     const K = {
       T, S, q: Q, lane: LANE, ref: {},
       n: (x) => x > 0 ? Math.max(1, Math.round(x * Q.density)) : 0,
@@ -1834,7 +1964,9 @@ function create(o) {
       },
       mat(theme, part, o2) {
         o2 = o2 || {}; const m = S.material(theme, part, o2);
+        if (m.userData.afkC) m.color.copy(m.userData.afkC);   // (AFK: a cached material a zone tinted gets its own colour back)
         if (o2.tint) m.color.setRGB(o2.tint[0], o2.tint[1], o2.tint[2]);
+        if (ZT) { if (!o2.tint && !m.userData.afkC) m.userData.afkC = m.color.clone(); m.color.multiply(ZT); }
         for (const k of ['map', 'normalMap', 'specularMap']) if (m[k]) m[k].anisotropy = 8;
         return m;
       },
@@ -1935,7 +2067,7 @@ function create(o) {
         p.used = true; p.L.position.set(x, y, z); p.L.color.setHex(col); p.base = intensity; p.L.intensity = intensity; p.L.distance = distance || 6; p.L.decay = 1.6; p.fl = flicker || 0;
         return p;
       },
-      trees(list, o2) { return S.trees(list, o2); },
+      trees(list, o2) { if (ZL) { o2 = Object.assign({}, o2 || {}); o2.tint = zl(o2.tint); if (ZT) o2.bark = [(o2.bark ? o2.bark[0] : 1) * ZT.r, (o2.bark ? o2.bark[1] : 1) * ZT.g, (o2.bark ? o2.bark[2] : 1) * ZT.b]; } return S.trees(list, o2); },
       boulder(r, seed, o2) { return S.boulder(r, seed, o2); },
       graves(L) { return S.graves(L); },
       bones() { return S.bones(); },
@@ -1956,7 +2088,7 @@ function create(o) {
           n++;
         }
         if (!n) return null;
-        const m = S.grass(A.slice(0, n * 4), B.slice(0, n * 4), { tint: g.tint, sun: g.sun, sunCol: g.sunCol });
+        const m = S.grass(A.slice(0, n * 4), B.slice(0, n * 4), { tint: ZL ? zl(g.tint) : g.tint, sun: g.sun, sunCol: g.sunCol });
         m.name = 'idle:grass'; return own(m, { cast: false, receive: true });
       },
       water(w) {
@@ -2271,6 +2403,7 @@ function create(o) {
         const map = surfTex(T, Sd, 'col', rep), orm = surfTex(T, Sd, 'orm', rep); ts.push(map, orm);
         const m = new T.MeshStandardMaterial({ map, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: o.metal === undefined ? 1 : o.metal, vertexColors: !!o.vc });
         if (o.tint) m.color.setRGB(o.tint[0], o.tint[1], o.tint[2]);
+        if (ZT) m.color.multiply(ZT);
         if (Q.density > 0.5) { m.normalMap = surfTex(T, Sd, 'nrm', rep); m.normalScale.set(o.ns || 1, o.ns || 1); ts.push(m.normalMap); }
         if (Sd.emi && o.glow) { m.emissiveMap = surfTex(T, Sd, 'emi', rep); m.emissive = new T.Color(o.glow); m.emissiveIntensity = o.glowK || 1; ts.push(m.emissiveMap); }
         if (o.env) { m.envMap = K.envTex(); m.envMapIntensity = o.env; }
