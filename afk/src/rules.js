@@ -886,6 +886,15 @@
   // one chunk of offline fighting by rate x time; returns seconds used
   function offlineFight(S, task, left, sum) {
     var chunk = Math.min(left, C.offlineChunk);
+    // a stretch shorter than the sample (a short absence, or the end of a long one) is played out exactly: a sample
+    // of a few seconds holds no kill and would wrongly end the task as too strong
+    if (chunk < C.offlineSample) {
+      var E0 = [];
+      if (S.act.phase !== 'idle' && S.act.phase !== 'rest' && S.act.phase !== 'recover') S.act = idleAct();
+      var used = stepInner(S, chunk, E0, { stopOnTaskChange: true });
+      absorb(sum, E0, S);
+      return Math.max(used, 1e-6);
+    }
     var c = clone(S);
     c.tasks = [Object.assign({}, task, { count: null, done: 0 })];
     c.act = idleAct();
@@ -953,9 +962,10 @@
       if (!task) { S.clock += left; sum.idle += left; break; }
       if (task.type === 'fight') {
         // a hero who is out of food still fights (normal foes need little); starving is judged by rate
+        var sampled = Math.min(left, C.offlineChunk) >= C.offlineSample;
         left -= offlineFight(S, task, left, sum);
-        // after a fight chunk the hero is rested and full
-        var st = heroStats(S); S.hero.hp = st.maxHp; S.hero.mana = st.maxMana;
+        // after a sampled fight chunk the hero is rested and full (a short one was played out as it fell)
+        if (sampled) { var st = heroStats(S); S.hero.hp = st.maxHp; S.hero.mana = st.maxMana; }
       } else {
         var E = [];
         var used = stepInner(S, left, E, { stopOnTaskChange: true });

@@ -1,0 +1,152 @@
+/* ==========================================================================
+ * DEPTHCRAWL AFK - main.js  (the loop: time, saves, offline catch-up; joins the rules, the scene and the UI)
+ * ==========================================================================
+ * requestAnimationFrame: real dt (clamped to 0.25 s) times the time scale goes into AFK.step; its events go to the scene
+ * (AFKScene) and the log (AFKUI). The save sits in localStorage under 'depthcrawl-afk' as JSON { v, lastSeen (ms),
+ * save (AFK.serialize) }, written every 10 s, when the tab is hidden and before unload. On load the time since lastSeen
+ * runs through AFK.offline and the summary is shown; a tab that comes back after more than 30 s does the same for the gap
+ * (a shorter gap is stepped at once, without the scene).
+ *
+ * Debug hook (tests): window.__afk = { state, view(), scene, ui, timeScale (get/set), advance(seconds) (steps the game
+ *   in 0.05 s slices through the scene and the UI), save(), load(), awayFor(seconds) (moves lastSeen back and reloads
+ *   the page), newGame(o), lastOffline }
+ * ========================================================================== */
+(function () {
+  'use strict';
+  var A = window.AFK, D = window.AFK_DATA;
+  var KEY = 'depthcrawl-afk';
+  var S = null, ui = null, scene = null, timeScale = 1, lastWall = 0, saveT = 0, lastOffline = null, hiddenAt = 0;
+
+  // ---- save ----------------------------------------------------------------------
+  function save() {
+    if (!S) return;
+    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, lastSeen: Date.now(), save: A.serialize(S) })); } catch (e) { /* storage refused */ }
+  }
+  function readSave() {
+    try { var raw = localStorage.getItem(KEY); if (!raw) return null; var o = JSON.parse(raw); return { S: A.deserialize(o.save), lastSeen: o.lastSeen || Date.now() }; }
+    catch (e) { console.warn('save unreadable: ' + (e && e.message)); return null; }
+  }
+
+  // ---- the scene's labels ----------------------------------------------------------
+  function text(e) {
+    if (e.type === 'gather') return '+' + e.n + ' ' + D.MATS[e.out].name;
+    if (e.type === 'craft') {
+      if (e.burnt) return 'Burnt!';
+      if (e.item) return e.item.name;
+      var R = D.RECIPES[e.recipe];
+      return R.tool ? R.name : '+1 ' + D.MATS[e.out].name;
+    }
+    if (e.type === 'lootGoods') return e.goods ? '+' + e.goods.n + ' ' + D.MATS[e.goods.key].name : null;
+    if (e.type === 'tradeLevel') return D.TRADES[e.trade].name;
+    return null;
+  }
+  function heroSpec() { var g = {}; D.SLOTS.forEach(function (s) { var it = S.gear[s]; g[s] = it ? { tier: it.tier, rar: it.rar } : null; }); return { cls: S.cls, people: S.people, gear: g }; }
+  function context() {
+    var t = S.tasks[0];
+    if (t && t.type === 'fight') return { mode: 'fight', zone: t.zone };
+    if (t && t.type === 'gather') { var N = D.NODES[t.node]; return { mode: 'work', trade: N.trade, tier: N.tier }; }
+    if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return { mode: 'work', trade: R.trade, tier: R.tier }; }
+    return null;   // no task: the place stays as it was
+  }
+  var ctxShown = null;
+  function syncScene(v) {
+    if (!scene) return;
+    scene.setHero(heroSpec());
+    var c = context() || ctxShown || { mode: 'fight', zone: A.zoneForLevel(S.hero.lvl).id };
+    ctxShown = c;
+    scene.setContext(c);
+    scene.sync(v);
+  }
+
+  // ---- stepping ------------------------------------------------------------------------
+  function step(dt, toScene) {
+    var E = A.step(S, dt);
+    if (E.length) {
+      if (toScene && scene) { var c = context(); if (c) { ctxShown = c; scene.setContext(c); } scene.events(E); }
+      ui.events(E);
+    }
+    return E;
+  }
+  function runOffline(secs, show) {
+    if (!(secs > 1)) return null;
+    var sum = A.offline(S, secs);
+    lastOffline = { summary: sum, seconds: secs };
+    if (show && (secs >= 60)) ui.showOffline(sum, secs);
+    save();
+    return sum;
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!S) { lastWall = now; return; }
+    var dt = lastWall ? (now - lastWall) / 1000 : 0; lastWall = now;
+    if (document.hidden) return;
+    if (dt > 30) { runOffline(dt, true); dt = 0; }
+    else if (dt > 2) { step(dt * timeScale, false); dt = 0; }
+    else if (dt > 0.25) { step(dt * timeScale, true); dt = 0; }   // (a slow frame: the scene still hears of it)
+    var gdt = Math.min(0.25, dt) * timeScale;
+    if (gdt > 0) step(gdt, true);
+    var v = A.view(S);
+    syncScene(v);
+    if (scene) scene.frame(gdt || 0.0001);
+    ui.frame(v);
+    saveT += dt; if (saveT > 10) { saveT = 0; save(); }
+  }
+
+  // ---- the game object the UI acts through --------------------------------------------------
+  var game = {
+    get state() { return S; },
+    act: function (fn) { if (!S) return null; var r = fn(S); ui.refresh(); save(); return r; },
+    start: function (o) {
+      S = A.newGame({ name: o.name, people: o.people, cls: o.cls, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
+      A.setTask(S, { type: 'fight', zone: 'bramblewood' });
+      ctxShown = null; if (scene) scene.reset(); save(); ui.hideNewGame(); ui.refresh();
+    },
+    exportSave: function () { return S ? A.serialize(S) : ''; },
+    importSave: function (txt) {
+      try { var n = A.deserialize(String(txt).trim()); S = n; ctxShown = null; if (scene) scene.reset(); save(); ui.refresh(); return null; }
+      catch (e) { return e.message || String(e); }
+    },
+    reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } S = null; ui.showNewGame(); },
+    portrait: function (o) {
+      if (!window.DC3D || !window.AFKScene || !window.AFKScene.available()) return Promise.resolve(null);
+      var g = {}; g.weapon = { tier: 1, rar: 0 }; g.offhand = { tier: 1, rar: 0 }; g.chest = { tier: 1, rar: 0 }; g.legs = { tier: 1, rar: 0 }; g.feet = { tier: 1, rar: 0 }; g.hands = { tier: 1, rar: 0 };
+      return window.DC3D.portrait({ hero: window.AFKScene.heroLook({ cls: o.cls, people: o.people, gear: g }) }, [300, 380]);
+    }
+  };
+
+  // ---- start ------------------------------------------------------------------------------
+  function boot() {
+    ui = window.AFKUI.create(game);
+    try { if (window.AFKScene && window.AFKScene.available()) scene = window.AFKScene.create({ container: document.getElementById('view'), text: text }); } catch (e) { console.warn('scene: ' + (e && e.stack || e)); scene = null; }
+    if (!scene) document.getElementById('view').classList.add('no3d');
+    var got = readSave();
+    if (got) {
+      S = got.S;
+      var away = (Date.now() - got.lastSeen) / 1000;
+      if (away > 2) runOffline(away, true);
+    } else ui.showNewGame();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { hiddenAt = Date.now(); save(); }
+      else if (hiddenAt && S) {
+        var gap = (Date.now() - hiddenAt) / 1000; hiddenAt = 0; lastWall = 0;
+        if (gap > 30) runOffline(gap, true); else if (gap > 0.25) step(gap, false);
+      }
+    });
+    window.addEventListener('beforeunload', save);
+    window.addEventListener('pagehide', save);
+    requestAnimationFrame(frame);
+  }
+
+  window.__afk = {
+    get state() { return S; },
+    view: function () { return S ? A.view(S) : null; },
+    get scene() { return scene; }, get ui() { return ui; },
+    get timeScale() { return timeScale; }, set timeScale(v) { timeScale = Math.max(0, +v || 0); },
+    advance: function (secs) { var n = Math.ceil(secs / 0.05), E = []; for (var i = 0; i < n; i++) E = E.concat(step(0.05, true)); return E.length; },
+    save: save, load: readSave, newGame: function (o) { game.start(o); },
+    awayFor: function (secs) { save(); var o = JSON.parse(localStorage.getItem(KEY)); o.lastSeen = Date.now() - secs * 1000; localStorage.setItem(KEY, JSON.stringify(o)); window.removeEventListener('beforeunload', save); window.removeEventListener('pagehide', save); S = null; location.reload(); },
+    get lastOffline() { return lastOffline; },
+    game: game
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();

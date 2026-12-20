@@ -503,3 +503,16 @@ test('browser form: data.js then rules.js as classic scripts set window.AFK_DATA
   ctx.window.AFK.setTask(S, { type: 'fight', zone: 'bramblewood' });
   assert.ok(ctx.window.AFK.step(S, 30).length > 10);
 });
+test('offline: a stretch shorter than the sample (a short absence, the tail of a long one) is played out, never ends the task', function () {
+  // (found by the browser test: 2 h and a few seconds ended a winning fight task as 'defeats' on its last 5 s chunk)
+  [5, 40, 7205, 2 * C.offlineChunk + 30].forEach(function (secs) {
+    var S = hero('warden', 'human', 3, 7);
+    fightTask(S);
+    A.queueTask(S, { type: 'gather', node: 'ore1', count: 5 });
+    run(S, 3);
+    var sum = A.offline(S, secs);
+    assert.ok(!sum.ended.some(function (e) { return e.reason === 'defeats'; }), secs + ' s: ' + JSON.stringify(sum.ended));
+    assert.strictEqual(S.tasks[0].type, 'fight', secs + ' s: the fight task is still first');
+    if (secs >= 40) assert.ok(sum.kills >= 1, secs + ' s: kills ' + sum.kills);
+  });
+});

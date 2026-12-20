@@ -2,29 +2,65 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Depthcrawl AFK</title>
-<style>
-  html, body { margin: 0; height: 100%; background: #0d1014; color: #f2ede4; font: 16px/1.5 Georgia, serif; }
-  main { display: grid; place-items: center; height: 100%; text-align: center; }
-  h1 { font-size: 2.4rem; letter-spacing: .12em; color: #e0a64a; margin: 0 0 .4em; }
-</style>
+<link rel="stylesheet" href="src/afk.css">
 </head>
 <body>
-<main>
-  <div>
-    <h1>DEPTHCRAWL AFK</h1>
-    <p id="status">A new game. Nothing here yet.</p>
-  </div>
-</main>
+<div id="app">
+  <header class="top">
+    <div class="brand">DEPTHCRAWL <span>AFK</span></div>
+    <div class="top-stats">
+      <span class="stat coin" title="Coins"><i></i><b id="tCoins">0</b></span>
+      <span class="stat food" title="Food in the bag"><i></i><b id="tFood">0</b></span>
+    </div>
+    <button id="menuBtn" class="btn ghost">Menu</button>
+  </header>
+  <main class="layout">
+    <section class="stage">
+      <div class="view" id="view"></div>
+      <div class="hud">
+        <div class="unit hero-bar">
+          <div class="lvl" id="hLvl">1</div>
+          <div class="ub">
+            <div class="un"><b id="hName">Hero</b><span id="hSub"></span></div>
+            <div class="bar hp" id="hHp"><i></i><span></span></div>
+            <div class="bar mana" id="hMana"><i></i><span></span></div>
+            <div class="bar xp" id="hXp"><i></i><span></span></div>
+          </div>
+        </div>
+        <div class="phase-box"><div id="phase"></div><div class="pbar" id="phaseBar"><i></i></div></div>
+        <div class="unit foe-bar off" id="foeBar">
+          <div class="ub">
+            <div class="un"><b id="fName"></b><span id="fSub"></span></div>
+            <div class="bar fhp" id="fHp"><i></i><span></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="ticker">
+      <div class="queue" id="queue"></div>
+      <div class="feed" id="feed"></div>
+    </section>
+    <aside class="side">
+      <nav class="tabs" id="tabs">
+        <button data-tab="zones">Zones</button><button data-tab="trades">Trades</button><button data-tab="hero">Hero</button><button data-tab="bag">Bag</button><button data-tab="log">Log</button>
+      </nav>
+      <div class="panel" id="panel"></div>
+    </aside>
+  </main>
+</div>
+<div id="newgame" class="screen hidden"></div>
+<div id="modal" class="modal hidden"></div>
+<div id="tip" class="tip hidden"></div>
 <script src="vendor/three.min.js"></script>
 <script src="m3d.js"></script>
-<script>
-  // Smoke check that the shared 3D runtime loaded; replaced once the game exists.
-  window.addEventListener('load', function () {
-    var ok = !!(window.DC3D && window.THREE);
-    document.getElementById('status').textContent += ok ? ' 3D runtime ready.' : ' 3D runtime missing.';
-  });
-</script>
+<script src="src/data.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/scenery3d.js"></script>
+<script src="src/fx3d.js"></script>
+<script src="src/scene3d.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
 </body>
 </html>

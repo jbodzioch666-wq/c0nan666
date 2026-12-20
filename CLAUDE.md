@@ -50,7 +50,9 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
 - Offline: up to 12 h, in 20 min chunks: simulate 10 min of the fight task on a copy of the save (its seed),
   grant `rate x 20 min` (kills, XP, coins, goods, food; level-ups at the chunk end), roll the gear drops with
   the save's RNG. If the food would run out, the fight task stops there (reason `food`) and the queue goes on.
-  Gathering and crafting are simulated exactly (cheap); crafting stops when materials run out. A foe that was
+  A fight stretch shorter than the 10 min sample (a short absence, the tail of a long one) is played out exactly
+  (a few seconds' sample held no kill and ended the task as too strong). Gathering and crafting are simulated
+  exactly (cheap); crafting stops when materials run out. A foe that was
   mid-fight when the tab closed is dropped. Live and offline agree within 10% over 2 h (tested).
 - Balance targets: a hero in gear of the zone's tier beats an even-level foe 90%+ of the time in 12-25 s; an
   elite takes 45-90 s and needs food; a level takes about 5 min at 1, 45 min at 10, 2 h at 19 (about 20 h online
@@ -151,11 +153,44 @@ zones, task queue, log. On return, an offline summary.
   them**; to follow a newer depthcrawl.html, re-run that tool and copy again. The `DC3D` API (creatures, heroes,
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
-- `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, then `src/`.
+- `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/scene3d.js`, `src/ui.js`, `src/main.js`. Works from file://.
 - `afk/src/`: the game. Keep rule/simulation files free of DOM and THREE, exporting to `window` in the browser and
   to `module.exports` under Node, so they can be tested headless.
+  - `data.js`, `rules.js`: the rules (see Rules API).
+  - `scenery3d.js` (DCScenery3D) and `fx3d.js` (DCFx3D): copied from Depthcrawl Idle's `idle/` (same author). The
+    zones use its regions beast (Bramblewood), dungeon (Old Delvings), swamp (Sunken Fen), undead (Barrow Downs);
+    mining the construct mine, fishing the swamp's bank; AFK's own `afkSmithy` (anvil) and `afkCamp` (brazier) are
+    added before its hazards. fx3d unchanged: fireball, rage, backstab, warcry, smite and heal are used.
+  - `scene3d.js` (AFKScene): the 3D view, no rules. Hero (DC3D.hero, class look + people race, gear tiers from worn
+    items: `heroLook`) left at (0, 0, 0.25), foe (DC3D.creature, roster entry; elites boss:true and a gold ring) at
+    foeX by its size, walking in on 'approach'. Blows are timed to the events (swing/cast -> clip, the hit number at
+    the clip's hitTime or the fireball's hitAt), DOM floating text, banners, DC3D.bursts. Camera from +z, 11 degrees
+    down, slow side drift, distance fitted so both figures sit inside the view's safe area. `sync(view)` repairs the
+    foe when events were missed (a slow frame).
+  - `ui.js` (AFKUI): new-game screen (portrait preview), HUD bars, the Zones / Trades / Hero / Bag / Log panels (redrawn
+    only when what they show changes), queue, log lines, item tooltips, offline summary and menu modals. `afk.css`.
+  - `main.js`: the loop and saves (see Page).
 - `afk/test/`: Node tests for the rules and Playwright browser tests. `node afk/test/rules.test.js` (node:test,
-  no npm deps); `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table.
+  no npm deps); `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
+  `node afk/test/browser.test.js [--only=name,...] [--shots=DIR]` (see Page).
+
+## Page
+
+- Loop (`main.js`): requestAnimationFrame; real dt clamped to 0.25 s, times the time scale, into `AFK.step`; events to
+  the scene and the log. A frame of 0.25 - 2 s still steps through the scene; longer is stepped silently; more than
+  30 s (a tab back from hidden, or on load from `lastSeen`) runs `AFK.offline` and shows the summary (from 60 s).
+  Nothing renders while the tab is hidden.
+- Save: localStorage `depthcrawl-afk` = JSON `{v, lastSeen (ms), save: AFK.serialize(state)}`, every 10 s, on
+  visibilitychange hidden, pagehide and beforeunload. Menu: auto-wear toggle, export/import save text, reset.
+- Debug hook `window.__afk`: `state`, `view()`, `scene` (`info()`: figures, region, event counts, fps), `ui`,
+  `timeScale` (get/set), `advance(s)`, `save()`, `load()`, `newGame(o)`, `awayFor(s)` (moves lastSeen back, reloads),
+  `lastOffline`.
+- Browser test: `node afk/test/browser.test.js` opens headed Chromium on the GPU on the left monitor (plus the flags
+  that stop a covered window being throttled to 1 fps: without them a window under others crawls and tests time out).
+  Covers the new-game screen, every class to a kill, each zone mid-fight with a crit, an elite, the four trades,
+  the hero and bag panels, save/reload, a 2 h offline summary, an fps sample and a phone-size page; screenshots go to
+  `--shots` (default `%TEMP%/afk-shots`).
 
 ## Rules API
 
