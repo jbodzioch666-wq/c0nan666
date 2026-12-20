@@ -21,10 +21,17 @@ seed and the same actions always give the same game. The whole game state and a 
 
 ```js
 var st = DH.rules.newGame({ seed: 1234, size: 'M',            // 'S' 28x28, 'M' 36x36, 'L' 48x48
+  difficulty: 'normal',                                      // 'easy' | 'normal' | 'hard' (D.DIFFICULTY_KEYS)
   players: [{ faction: 'kingdom', human: true, name: 'You' }, { faction: 'undead' }, { faction: 'wilds' }] });
 localStorage.dh_save = R.serialize(st);                      // a JSON string
 st = R.deserialize(localStorage.dh_save);                    // throws on something that is not a save
 ```
+
+Difficulty is about the computer rivals only: `D.DIFFICULTY[key]` = `{ name, text (a line for the menu), aiStart,
+aiIncome, townPeace, heroPeace, edge, loss, raidGap, aiHeroes, aiReserve, aiBuildRest, guardEase, guardEaseRange }`
+(see the comment in data.js and the table in CLAUDE.md). `R.diff(st)` gives the game's row; a save from before
+difficulty existed loads as Normal. `R.hasHuman(st)`: the purse and income multipliers only apply in a game with a
+human in it.
 
 Faction keys: `kingdom undead inferno horde wilds sands deep peaks` (`D.FACTION_KEYS`).
 
@@ -32,10 +39,11 @@ Faction keys: `kingdom undead inferno horde wilds sands deep peaks` (`D.FACTION_
 
 ```
 st = {
-  version: 1, seed, rng, size, day (1-based; week = floor((day-1)/7)+1), current (player id whose turn it is),
+  version: 1, seed, rng, size, difficulty, day (1-based; week = floor((day-1)/7)+1), current (player id whose turn it is),
   over: bool, winner: player id | null, pending: battle-in-waiting | null, nextId,
   map: { w, h, terrain: [key per tile, index y*w+x], road: [0|1 per tile] },
-  players: [{ id, faction, human, name, color, res: {gold, wood, ore, crystal}, alive, daysNoTown, ai: personality }],
+  players: [{ id, faction, human, name, color, res: {gold, wood, ore, crystal}, alive, daysNoTown, ai: personality,
+              raidDay? (the day this rival last attacked a human) }],
   heroes: [hero], objects: [object], fallen: [names of dead heroes]
 }
 hero = { id, owner, name, faction, cls (DC3D.CLASSES key: DC3D.hero(cls)), x, y, mp, mpMax,
@@ -74,7 +82,7 @@ All take the state first, act for `st.current`, and return `{ ok, reason }` or e
 | Market | `R.tradeQuote(give, get, amount)`; `R.trade(st, give, get, amount)` (needs a market in any of your towns) |
 | Level-up | `hero.levelUps[0].choices` -> `R.chooseLevel(st, heroId, 0 or 1)` (stats: `R.STAT_NAMES`) |
 | End the turn | `R.endTurn(st)` -> events |
-| Info | `R.income(st, pid)`, `R.towns(st, pid)`, `R.heroesOf(st, pid)`, `R.hero(st, id)`, `R.obj(st, id)`, `R.objAt(st, x, y)`, `R.heroAt(st, x, y)`, `R.armyStrength(army, hero)` (a threat estimate), `R.townGuard(town)`, `R.guildLevel(town)` |
+| Info | `R.income(st, pid)`, `R.towns(st, pid)`, `R.heroesOf(st, pid)`, `R.hero(st, id)`, `R.obj(st, id)`, `R.objAt(st, x, y)`, `R.heroAt(st, x, y)`, `R.armyStrength(army, hero)` (a threat estimate), `R.townGuard(town)`, `R.townDefenders(st, town)` -> `{army, hero}` (who fights if it is attacked), `R.guildLevel(town)`, `R.diff(st)` |
 
 `moveHero` walks as far as today's movement points allow, one event `{type:'move', hero, path:[{x,y}...]}` for the
 walk, then what happens on the last tile:
@@ -102,8 +110,9 @@ if (r.battle) {
 // or in one go: R.quickBattle(st)
 ```
 
-`st.pending.kind` is `'neutral' | 'guard' | 'hero' | 'town'`. A town with no garrison and no hero inside is held by
-its townsfolk guard (`R.townGuard(town)`: two weeks of its tier 1 and one of tier 2, twice that behind walls). Map
+`st.pending.kind` is `'neutral' | 'guard' | 'hero' | 'town'`. A town is defended by the visiting hero's stacks, then
+the garrison's, then its townsfolk guard in the army places left free (`R.townGuard(town)`: two weeks of its tier 1
+and one of tier 2, twice that behind walls; it costs nothing and is whole again at every attack). Map
 events after a battle: `{type:'battleResult', winner, kind, hero, result}`, `{type:'heroDefeated', hero, owner,
 name}`, `{type:'xp'}`, `{type:'levelUp'}`, plus the loot or capture events above. `b.map = {kind, terrain}` tells
 the battle view which backdrop to build.
@@ -114,7 +123,9 @@ the battle view which backdrop to build.
 (income paid, movement and mana restored, on day 8, 15 ... `newWeek` with creature growth), then
 `{type:'turnStart', player, day}`. `{type:'eliminated', player}` and `{type:'gameOver', winner}` can come from
 `endTurn`, `moveHero` or `resolveBattle`. A player is out when it has no town and no hero, or after 7 days without a
-town (`player.daysNoTown`). The last player standing wins (`st.over`, `st.winner`).
+town (`player.daysNoTown`). A player with a town and no hero left gets a captain for free at the next dawn:
+`{type:'hire', hero, town, free: true}` among the day's events. The last player standing wins (`st.over`,
+`st.winner`).
 
 ## The AI's turn
 
@@ -136,7 +147,11 @@ R.endTurn(st);
 ```
 
 AI personalities live in `D.FACTIONS[f].ai` (`aggression`, `reserve`, `magic`, `economy`); a copy is in
-`player.ai`.
+`player.ai`. How early and how readily a rival goes for another player comes from the difficulty row: no attacks on
+towns through day `townPeace` or on heroes in the field through `heroPeace` (between rivals too), and against a
+human an `edge` in strength, a `loss` limit and a `raidGap` between attacks. From day 15 only a rival's strongest
+hero collects the troops waiting in its towns. In battle the AI holds a stack back in rounds 1 and 2 rather than
+step into reach of an enemy that would strike it first (unless the enemy has shooters).
 
 ## Battles
 
@@ -200,7 +215,8 @@ Actions for `B.act(b, action)` (it throws an Error for an illegal one):
 `B.result(b)` = `{ winner, rounds, reason, sides: [{ survivors: [{slot, unit, count}], losses: [{unit, count}], xp,
 mana }] }`.
 
-Rules in short: initiative by speed each round (ties: attacker first); a stack moves up to its speed (fliers ignore
+Rules in short: initiative by speed each round (ties: attacker first); stacks that wait act at the end of the round
+in reverse order (the last to wait acts first, so the fastest stack has the last word); a stack moves up to its speed (fliers ignore
 blocking); a defender strikes back once a round; damage = count x roll x (attack vs defense: +5% a point over, -2.5%
 a point under, between x0.3 and x4) x (0.5 for shooters in contact or beyond 10 hexes); the top creature takes the
 leftover. Abilities: `ranged flying noRetaliation doubleStrike regen lifeDrain (half the damage) breath undead`.
@@ -215,6 +231,11 @@ uses it. `M.reachableFrom(map, objects, x, y)` floods the walkable tiles (towns 
 
 ## Tests and tools
 
-- `node test/run.js` - the rule tests (`quick` skips the balance sim and AI games); exit code 1 on failure.
-- `node test/sim.js [battles]` - the balance matrix; `node test/sim.js 80 --tune 20` re-tunes `D.COST_TUNE` /
-  `D.HP_TUNE` (paste the printed tables into data.js).
+- `node test/run.js` - the rule tests (`quick` skips the balance sim, the pace sim and the AI games); exit code 1 on
+  failure.
+- `node test/sim.js [battles] [--seed N]` - the balance matrix, with the worst pairing of each band;
+  `node test/sim.js 300 --tune 12` re-tunes `D.COST_TUNE` / `D.HP_TUNE` (per faction and band) and `D.UNIT_TUNE`
+  (per unit: `[cost, hp]` multipliers) - paste the printed tables into data.js; `node test/sim.js 300 --edge` shows
+  how steep battles are (the win rate of a 10% and a 20% bigger army).
+- `node test/pace.js [seeds] [--sizes S,M,L] [--diff easy,normal,hard]` - the pace table: the day a passive human's
+  town first falls; `node test/pace.js 12 --aivai` - the length of 4-player games between rivals.
