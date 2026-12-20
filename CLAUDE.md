@@ -468,7 +468,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -510,7 +510,20 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     swing {hand: pet|spirit}. Ore crystals of all 12 tiers (`ORE`). Blows are timed to the events (swing/cast -> clip, the hit number at
     the clip's hitTime or the fireball's hitAt), DOM floating text, banners, DC3D.bursts. Camera from +z, 11 degrees
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. `sync(view)` repairs the
-    foe when events were missed (a slow frame).
+    foe when events were missed (a slow frame). A `preview` context (main.js: a trade or the Combat page picked in the
+    menu) shows that place with the hero idle in their gear: no foe, corpses or work motion from the real task.
+  - `work3d.js` (AFKWork, used by scene3d): the hero at work. Per trade (`TRADES`) a motion of keyed poses on the DC3D
+    rig (hips, torso, head, legs by IK to planted feet, arms by IK to the tool's grip and an off-hand target; damped
+    least squares with joint limits and seeded retries), timed to the rules' gatherStart / craftStart (`cycle(dur)`;
+    strike trades land 1-2 blows a cycle, loops stroke n times), blended in and out over 0.12 s; the impact hook gives
+    scene3d the tool tip for bursts. The hero stands so the tool meets the place (`STATION`, the ore rock, the tree,
+    the carcass). Tools in hand (`TOOLS`): the hero's own gathering tool (`state.tools` tier and tempering tint the
+    metal) or the craft's tool (tier of the best smithing the hero can do); art from `afk/art/<name>.js`
+    (`window.AFKArt[name] = {box, p, n, c, i, grip, len}`, loaded on demand by script injection, a missing file is
+    fine: a DC3D weapon of that shape stands in). Work clothes (`CLOTHES`): the look rebuilt with a trade's jerkin or
+    robe, trousers, gloves and an art hat / apron; the class weapon, shield, helmet, cape and quiver are put away,
+    a worn chest of a fitting family is kept. `info()` (in `scene.info().work`): pose, key, blend, impacts, tip, IK
+    error, tool {name, key, tier, temper, art}, clothes.
   - `ui.js` (AFKUI): the screen in Design "Screen": top bar, nav, task card, guide, pages, log dock, bag column,
     popover, new-game screen (people and class lists, portrait, perk summary), offline summary, Save and Menu modals.
     Each region redraws only when its signature changes; the bars and the task card update every frame.
@@ -565,7 +578,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   turn-in, leaderboard tabs, the title chooser and no "null" on the Hero page, daily progress and done toast, an
   achievement toast and tabs, the record book, the item guide from the bag popover to a source page and its search,
   log General / Trade, the say box and the online list, a 2-day offline summary's realm block, phone market /
-  achievements / war / exchange / orders / guide and the log select; screenshots go to `--shots` (default `%TEMP%/afk-shots`).
+  achievements / war / exchange / orders / guide and the log select. Work tests: all 13 trades' poses (tool in hand,
+  fight gear away, work clothes, the tool reaching its work; the fight look back after), the hero's own tool tier and
+  tempering, a kept hide chest, a Stalker at the anvil, fps at work vs fighting, and the menu's place preview (the
+  mine while fighting, another zone on the Combat page with no foe, the fight back after); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
   A missing `models/parts/*_PARTS.js` is noted, not failed. The Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF, TFX_0-3)
   and Dragonborn (DBN) files were added 2026-12-20 from `build-idle-3d.py depthcrawl.html --parts all --kits none`
   (the Idle branch's tool run on this branch's rs-983 depthcrawl.html; its m3d.js came out byte-identical to ours).

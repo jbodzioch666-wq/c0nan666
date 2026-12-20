@@ -98,7 +98,6 @@
   var WORK_BURST = { woodcutting: 0xc8a070, herbalism: 0x9ad070, skinning: 0x8a1010, woodworking: 0xd8b888, leatherworking: 0xa07850,
     tailoring: 0xe8dcc0, alchemy: 0x80e0a0, enchanting: 0xb080ff, jewelcrafting: 0xfff0b0 };
   var CARCASS = ['giant boar', 'wolf', 'giant elk', 'brown bear', 'giant crocodile', 'winter wolf', 'dire wolf', 'jackal', 'displacer beast', 'polar bear', 'wyvern', 'forest wyrm'];
-  var CAST_WORK = { cooking: 1, alchemy: 1, enchanting: 1, tailoring: 1 };
   var FISH = { x: 1.5, z: -3.6 };   // where the harpoon goes in (the Mire's water, past the reeds of its edge)
   var FACE = 0.42, HERO_Z = 0.25, FOV = 30, PITCH = 11 * Math.PI / 180;
   var SAFE = { x0: 0.06, x1: 0.94, y0: 0.2, y1: 0.9 };
@@ -203,11 +202,15 @@
     var hero = null, heroKey = '', heroNext = null, foe = null, corpses = [], heroDown = false, riseAt = 0;
     var pet = null, petKey = '';
     var sched = [], last = { hero: null, foe: null }, counts = {}, deadKey = null;
-    var station = null, workT = 0, workPeriod = 2, phase = 'idle';
+    var station = null, workPeriod = 2, phase = 'idle';
     var camS = null, shake = 0, ering = null;
     var fps = { n: 0, t: 0, v: 0 };
     var arrows = [];
     var tmpV = new T.Vector3();
+    // the hero at work (work3d.js): tools in hand, work clothes, the trade's motion; heroSpec: the last setHero
+    var heroSpec = null, heroLookNow = null;
+    var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
+    function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
 
     // ------------------------------------------------------------- figures
     function mkFig(kind, what, opts) {
@@ -236,12 +239,18 @@
       return nm;
     }
 
-    function setHero(spec) {
-      var look = heroLook(spec), key = JSON.stringify(look);
+    function setHero(spec) { heroSpec = spec; refreshLook(); }
+    // the look shown: the worn gear in fights (and while viewing a place), the trade's work look at work
+    function refreshLook() {
+      if (!heroSpec) return;
+      var look = heroLook(heroSpec);
+      if (working()) look = WK.look(look, heroSpec, ctx.trade, ctx.tier);
+      var key = JSON.stringify(look);
       if (key === heroKey) return;
       heroKey = key;
       var f = mkFig('hero', look);
       if (!f) return;
+      f.look = look; f.work = working() ? ctx.trade : null;
       if (!hero) { hero = f; return; }
       // the new look swaps in once it is built (the old one stays up meanwhile)
       f.h.object3D.visible = false;
@@ -250,7 +259,9 @@
       f.onReady = function () {
         if (heroNext !== f) return;
         var old = hero; hero = f; heroNext = null; f.h.object3D.visible = true;
+        var oo = old.h.object3D; f.h.object3D.position.copy(oo.position); f.h.object3D.rotation.y = oo.rotation.y;
         if (heroDown) { f.h.play('death', { dmg: 5, maxHp: 10 }); f.busyTo = Tm + 1e9; }
+        if (WK) WK.detach(old);
         dropFig(old);
       };
     }
@@ -322,7 +333,7 @@
 
     // ------------------------------------------------------------- the place
     function setContext(c) {
-      var key = c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.tier || 1);
+      var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.tier || 1));
       if (key === ctxKey) return;
       ctxKey = key; ctx = c;
       var reg = c.mode === 'fight' ? ZONE_REGION[c.zone] || 'beast' : WORK_REGION[c.trade] || 'construct';
@@ -336,7 +347,9 @@
       }
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
       setStation(c.mode === 'work' ? c.trade : null, c.tier || 1);
-      if (c.mode === 'work') { if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop()); }
+      // (at work, or viewing a place, the real foe is not there: sync() brings it back when the real fight is shown again)
+      if (c.mode === 'work' || c.preview) { if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop()); sched.length = 0; }
+      refreshLook();
     }
     // the work station by the hero: the ore rock (mining: a boulder with the tier's crystals growing out of it) or the quarry laid
     // down on the hunting ground (skinning: a beast of the tier, fallen); the other trades' stations are part of their place
@@ -595,7 +608,7 @@
           later(d + 0.05, function () { heroDie(); });
           break;
         case 'recover': riseAt = Tm + Math.max(1, e.dur - 1.0); break;
-        case 'gatherStart': case 'craftStart': workPeriod = e.dur; if (workT <= 0 || workT > e.dur) workT = Math.min(0.4, e.dur * 0.2); break;
+        case 'gatherStart': case 'craftStart': workPeriod = e.dur; if (WK) WK.cycle(e.dur); break;
         case 'gather': case 'craft':
           (function (ev) {
             var s = o.text ? o.text(ev) : null;
@@ -649,13 +662,13 @@
     // ------------------------------------------------------------- sync with view()
     function sync(v) {
       phase = v.phase;
-      if (ctx.mode === 'fight') {
+      if (ctx.mode === 'fight' && !ctx.preview) {
         if (v.foe && v.foe.hp > 0 && (!foe || foe.key !== foeKey(v.foe)) && foeKey(v.foe) !== deadKey) spawnFoe(v.foe, v.phase === 'approach');
         // (the foe gone from the rules with no event seen - a step taken without the scene: it died, or it won and leaves)
         if (!v.foe && foe && !foe.walk) { if (v.phase === 'rest' || v.phase === 'loot') killFoe(foe); else removeFoe(false); }
       } else if (foe) removeFoe(true);
-      if (v.phase === 'recover' && !heroDown && !sched.length) heroDie();
-      if (v.phase !== 'recover' && heroDown && !sched.length) heroRise();
+      if (v.phase === 'recover' && !heroDown && !sched.length && !ctx.preview) heroDie();
+      if ((v.phase !== 'recover' || ctx.preview) && heroDown && !sched.length) heroRise();
     }
 
     // ------------------------------------------------------------- camera
@@ -677,6 +690,7 @@
       return list;
     }
     function heroPos() {
+      if (working()) { var wp = WK.place(ctx.trade, station, Math.PI / 2 - FACE); if (wp) return wp; }
       if (ctx.mode === 'work' && ctx.trade === 'fishing') return { x: 0.1, z: -1.9, rot: Math.atan2(FISH.x - 0.1, FISH.z + 1.9) };
       return { x: 0, z: HERO_Z, rot: Math.PI / 2 - FACE };
     }
@@ -761,27 +775,8 @@
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
-        // working: a stroke at the rock, the tree or the anvil, a cast of the harpoon, a turn of the food over the fire, a word at the shrine
-        if (ctx.mode === 'work' && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown) {
-          workT -= dt;
-          if (workT <= 0 && Tm >= hero.busyTo) {
-            var tr = ctx.trade, per = tr === 'mining' || tr === 'smithing' || tr === 'woodcutting' ? workPeriod / 2 : workPeriod;
-            workT = Math.max(0.9, per);
-            var ht = play(hero, CAST_WORK[tr] ? 'cast' : 'attack');
-            later(Tm + ht, function () {
-              var sx = station ? station.x : 0.8, sz = station ? station.z : 0.15;
-              if (tr === 'mining') BU.burst(0.62, 0.32, 0.18, (ORE[(ctx.tier || 1) - 1] || ORE[0]).col, 18, 0.9);
-              else if (tr === 'smithing') BU.burst(0.75, 0.45, 0.2, 0xffb040, 26, 1.3);
-              else if (tr === 'fishing') BU.burst(FISH.x, -0.05, FISH.z, 0xbcd8e0, 26, 0.9);
-              else if (tr === 'cooking') BU.burst(0.78, 0.75, 0.12, 0xff9a40, 14, 0.5);
-              else if (tr === 'woodcutting') BU.burst(0.85, 0.45, 0.05, WORK_BURST[tr], 20, 1.0);
-              else if (tr === 'herbalism') BU.burst(0.6, 0.15, 0.25, WORK_BURST[tr], 16, 0.6);
-              else if (tr === 'enchanting') { BU.burst(0.95, 0.55, -0.1, WORK_BURST[tr], 30, 0.9); if (FX && hero && hero.ready) FX.cast('curse', hero.h, new T.Vector3(0.95, 0, -0.1)); }
-              else if (tr === 'alchemy') BU.burst(0.82, 0.5, 0.05, WORK_BURST[tr], 18, 0.6);
-              else BU.burst(sx - 0.1, 0.4, sz + 0.1, WORK_BURST[tr] || 0xffe0a0, 16, 0.7);
-            });
-          }
-        }
+        // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
+        if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact });
       }
       if (heroNext) heroNext.h.update(dt);
       // the companion, at the hero's back in fights
@@ -838,6 +833,19 @@
       return true;
     }
 
+    // a stroke lands (work3d.js): chips of ore, sparks off the anvil, a splash, chips of wood, the shrine's glow ...
+    function workImpact(tr, tip, last) {
+      if (!tip) return;
+      var k = last ? 1.25 : 1;
+      if (tr === 'mining') { BU.burst(tip.x, tip.y, tip.z, (ORE[(ctx.tier || 1) - 1] || ORE[0]).col, Math.round(18 * k), 0.9); BU.burst(tip.x, tip.y, tip.z, 0xb8a890, 8, 0.6); shake = Math.max(shake, 1.5); }
+      else if (tr === 'smithing') { BU.burst(tip.x, tip.y + 0.01, tip.z, 0xffb040, Math.round(26 * k), 1.3); shake = Math.max(shake, 1.2); }
+      else if (tr === 'fishing') BU.burst(tip.x, Math.max(-0.05, tip.y), tip.z, 0xbcd8e0, 26, 0.9);
+      else if (tr === 'cooking') BU.burst(tip.x, tip.y + 0.03, tip.z, 0xff9a40, 10, 0.4);
+      else if (tr === 'enchanting') { BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr], 30, 0.9); if (FX && hero && hero.ready) FX.cast('curse', hero.h, new T.Vector3(0.95, 0, -0.1)); }
+      else if (tr === 'woodcutting') BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr], Math.round(20 * k), 1.0);
+      else BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr] || 0xffe0a0, last ? 14 : 6, last ? 0.7 : 0.4);
+    }
+
     // a new game: what the last hero left in the scene goes
     function reset() {
       if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop());
@@ -845,6 +853,14 @@
       for (var i = 0; i < texts.length; i++) texts[i].el.remove(); texts.length = 0;
       if (heroDown && hero) { heroDown = false; if (hero.ready) { hero.h.reset(); hero.busyTo = 0; } }
       heroDown = false;
+    }
+
+    // what the hero shows: the work look or the fight look, and whether the class's own weapon, shield, helm, cape are out
+    function lookInfo() {
+      if (!hero || !hero.look) return null;
+      var g = hero.look.gear || {}, r = hero.h.e && hero.h.e.rig, wpn = r && r.weapon && r.weapon !== hero.afkFbWeapon && r.weapon.visible && !!r.weapon.parent;
+      return { work: hero.work, classWeapon: !!(g.weapon && !hero.work) && !!wpn, weaponShown: !!wpn, shield: !!(r && r.shield && r.shield.visible), head: !!g.head, cape: !!g.cape,
+        chest: g.chest ? g.chest.fam + ':' + g.chest.col : null, arms: g.arms ? g.arms.fam : null, legs: g.legs ? g.legs.fam + ':' + g.legs.col : null, feet: g.feet ? g.feet.fam : null, tool: g.weapon && hero.work ? g.weapon.basis : null };
     }
 
     var API = {
@@ -862,7 +878,7 @@
         var fig = function (f) { return f ? { name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), x: +f.h.object3D.position.x.toFixed(2) } : null; };
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
-          hero: fig(hero), heroPending: !!heroNext, foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
+          hero: fig(hero), heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           texts: texts.length, fps: +fps.v.toFixed(1), camD: camS ? +camS.D.toFixed(2) : 0,

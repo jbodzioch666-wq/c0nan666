@@ -33,7 +33,7 @@ const cases = [];
 function test(name, fn) { cases.push({ name, fn }); }
 
 let browser, ctx, page, errors = [];
-const partsMissing = new Set();
+const partsMissing = new Set(), artMissing = new Set();
 async function newPage(o) {
   const c = await browser.newContext(Object.assign({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 }, o || {}));
   const p = await c.newPage();
@@ -43,10 +43,12 @@ async function newPage(o) {
   // DC3D builds those heroes without the shapes and says so; noted, not failed
   p.on('requestfailed', (r) => {
     const u = r.url(), m = /models\/parts\/(\w+)\.js/.exec(u);
+    const ar = /\/afk\/art\/(\w+)\.js/.exec(u);
     if (m) partsMissing.add(m[1]);
+    else if (ar) artMissing.add(ar[1]);   // (afk/art: tool and clothing models made apart; a missing one falls back to DC3D's pieces)
     else if (!(NO_ICONS && /icons/.test(u))) errors.push('load failed: ' + u.replace(/^.*\/afk\//, ''));
   });
-  p.on('pageerror', (e) => errors.push('pageerror: ' + (e && e.message || e)));
+  p.on('pageerror', (e) => errors.push('pageerror: ' + (e && e.message || e) + (e && e.stack ? ' @ ' + String(e.stack).split('\n').slice(1, 3).map(l => l.trim()).join(' < ') : '')));
   return { c, p };
 }
 const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name + '.png') });
@@ -1125,6 +1127,111 @@ test('fps', async () => {
   check(avg > 20, 'fps too low: ' + avg);
 });
 
+// ------------------------------------------------------------------ the hero at work (work3d.js)
+const WORK_TASKS = { mining: { type: 'gather', node: 'ore1' }, woodcutting: { type: 'gather', node: 'log1' }, herbalism: { type: 'gather', node: 'herb1' },
+  fishing: { type: 'gather', node: 'fish1' }, skinning: { type: 'gather', node: 'skin1' }, smithing: { type: 'craft', recipe: 'bar1' }, woodworking: { type: 'craft', recipe: 'plank1' },
+  leatherworking: { type: 'craft', recipe: 'leather1' }, tailoring: { type: 'craft', recipe: 'cloth1' }, alchemy: { type: 'craft', recipe: 'pot1' }, cooking: { type: 'craft', recipe: 'food1' },
+  enchanting: { type: 'craft', recipe: 'ench_weapon_1' }, jewelcrafting: { type: 'craft', recipe: 'ring1' } };
+async function workHero(p, cls, people) {
+  await p.evaluate(([cls, people]) => {
+    __afk.newGame({ name: 'Worker', people, cls }); const S = __afk.state;
+    for (const t in S.trades) S.trades[t].lvl = 20;
+    for (const k of ['ore1', 'log1', 'skin1', 'fibre1', 'fish1', 'herb1', 'ess1', 'fang', 'bar1', 'gem1']) S.bag[k] = 500;
+    __afk.timeScale = 1;
+  }, [cls, people]);
+}
+// the work look built and the trade's motion running
+async function waitWork(p, tr) {
+  await waitFn(p, (tr) => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.look && i.look.work === tr && i.work && i.work.pose === tr && i.work.blend >= 1; }, tr, 60000);
+}
+
+test('work-poses', async () => {
+  await ensure();
+  await workHero(page, 'warden', 'human');
+  const W = await page.evaluate(() => ({ trades: Object.keys(AFKWork.TRADES), tools: Object.fromEntries(Object.entries(AFKWork.TRADES).map(([k, v]) => [k, v.tool])), clothes: AFKWork.CLOTHES }));
+  check(W.trades.length === 13, 'work trades: ' + W.trades.join());
+  for (const tr of W.trades) {
+    await page.evaluate((t) => { AFK.clearTasks(__afk.state); const r = AFK.setTask(__afk.state, t); if (!r.ok) throw new Error('task ' + r.why); }, WORK_TASKS[tr]);
+    await waitWork(page, tr);
+    // a stroke lands where the tool is
+    const n0 = await page.evaluate(() => __afk.scene.info().work.impacts);
+    await waitFn(page, (n0) => __afk.scene.info().work.impacts > n0, n0, 20000);
+    const i = await page.evaluate(() => { const i = __afk.scene.info(); return { work: i.work, look: i.look }; });
+    check(i.work.tool && i.work.tool.name === W.tools[tr] && i.work.tool.shown, tr + ': tool in hand ' + JSON.stringify(i.work.tool));
+    check(!i.look.classWeapon && !i.look.shield && !i.look.head && !i.look.cape, tr + ': fight gear still out ' + JSON.stringify(i.look));
+    check(i.look.chest && i.look.chest.indexOf(W.clothes[tr].fam) === 0 && i.work.clothes && i.work.clothes.trade === tr, tr + ': work clothes ' + JSON.stringify(i.look) + ' ' + JSON.stringify(i.work.clothes));
+    check(i.work.tip && i.work.err && i.work.err[0] < 0.07, tr + ': the tool did not reach its work ' + JSON.stringify(i.work.err));
+  }
+  // to a fight: the class's weapon and the fight look come back, the work pose and tool go
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.look && !i.look.work && i.look.weaponShown && i.work && !i.work.pose && i.work.blend === 0; }, null, 30000);
+  const f = await page.evaluate(() => __afk.scene.info().look);
+  check(f.classWeapon && !f.tool, 'fight look: ' + JSON.stringify(f));
+});
+
+test('work-tools', async () => {
+  await ensure();
+  await workHero(page, 'reaver', 'orc');
+  // the hero's own pickaxe: its tier (and tempering) is what is held, and a better one made replaces it
+  await page.evaluate(() => { __afk.state.tools.pick = 3; AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'ore1' }); });
+  await waitWork(page, 'mining');
+  await waitFn(page, () => { const t = __afk.scene.info().work.tool; return t && t.key === 'pick' && t.tier === 3; }, null, 20000);
+  await page.evaluate(() => { __afk.state.tools.pick = 7; __afk.state.temperTools = Object.assign(__afk.state.temperTools || {}, { pick: 2 }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); const t = i.work.tool; return !i.heroPending && t && t.tier === 7 && t.temper === 2 && t.shown; }, null, 30000);
+  // worn leather stays on at work (a fitting chest); plate goes for the work clothes
+  await page.evaluate(() => { const S = __afk.state; S.gear.chest = AFK.makeItem(S, 'jerkin', 4, 1); AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'log1' }); });
+  const hide = await page.evaluate(() => AFK_DATA.BASES.jerkin && AFK_DATA.BASES.jerkin.fam);
+  await waitWork(page, 'woodcutting');
+  if (hide === 'hide') check(await page.evaluate(() => /^hide:#/.test(__afk.scene.info().look.chest) && __afk.scene.info().look.chest !== 'hide:' + AFKWork.CLOTHES.woodcutting.col), 'worn hide chest not kept: ' + await page.evaluate(() => __afk.scene.info().look.chest));
+  // a Stalker: no bow or quiver at work
+  await workHero(page, 'stalker', 'woodelf');
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'craft', recipe: 'bar1' }); });
+  await waitWork(page, 'smithing');
+  check(await page.evaluate(() => { const i = __afk.scene.info(); return !i.look.cape && !i.look.classWeapon && i.work.tool.name === 'smithhammer'; }), 'stalker at the anvil: ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().look)));
+  await shot(page, '60-work-stalker-smith');
+});
+
+test('work-fps', async () => {
+  await ensure();
+  await workHero(page, 'pyro', 'human');
+  await prep(page, 13, 3);
+  const meas = async () => { await sleep(1500); const s = []; for (let i = 0; i < 4; i++) { await sleep(1000); s.push(await page.evaluate(() => __afk.scene.info().fps)); } return s.reduce((a, b) => a + b, 0) / s.length; };
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  const fight = await meas();
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'log1' }); });
+  await waitWork(page, 'woodcutting');
+  const work = await meas();
+  notes.push('fps fighting in Bramblewood ' + fight.toFixed(1) + ', woodcutting in the grove ' + work.toFixed(1));
+  check(work > Math.min(fight * 0.75, 50), 'work poses cost frames: ' + work.toFixed(1) + ' vs ' + fight.toFixed(1));
+});
+
+test('view-place', async () => {
+  await ensure();
+  await workHero(page, 'warden', 'human');
+  await prep(page, 5, 1);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); __afk.ui.page('hero'); });
+  await waitStage(page, true);
+  // the Mining page shows the mine, the hero idle in their gear, no foe, while the fight goes on
+  await page.evaluate(() => __afk.ui.page('mining'));
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'construct' && !i.foe && i.ctx.preview && i.sceneryReady; }, null, 30000);
+  await sleep(1500);
+  const pv = await page.evaluate(() => { const i = __afk.scene.info(); return { foe: !!i.foe, corpses: i.corpses, pose: i.work && i.work.pose, look: i.look, phase: __afk.view().phase }; });
+  check(!pv.foe && !pv.pose && !pv.look.work, 'preview of the mine: ' + JSON.stringify(pv));
+  await shot(page, '61-view-mining');
+  // another zone on the Combat page: its place, and the real foe stays out of it
+  await page.evaluate(() => __afk.ui.page('combat'));
+  await waitFn(page, () => !!document.querySelector('#page .ztab[data-zone="delvings"]'));
+  await page.click('#page .ztab[data-zone="delvings"]');
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'dungeon' && i.ctx.preview && !i.foe && i.sceneryReady; }, null, 30000);
+  await sleep(1500);
+  check(await page.evaluate(() => !__afk.scene.info().foe && !__afk.scene.info().corpses), 'a foe in the previewed zone');
+  // leaving for a page with no place: the fight and its foe come back
+  await page.evaluate(() => __afk.ui.page('hero'));
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'beast' && !i.ctx.preview && !!i.foe && i.sceneryReady; }, null, 30000);
+});
+
 test('wide', async () => {
   await ensure();
   const save = await page.evaluate(() => { __afk.save(); return localStorage.getItem('depthcrawl-afk'); });
@@ -1199,6 +1306,7 @@ test('phone', async () => {
     console.log(results[results.length - 1].join('  '));
   }
   await browser.close();
+  if (artMissing.size) notes.push('work art not in afk/art yet (fallbacks shown): ' + [...artMissing].sort().join(', '));
   if (partsMissing.size) notes.push('figure data files missing from afk/models/parts (heroes built without them): ' + [...partsMissing].sort().join(', '));
   console.log('\n' + notes.join('\n'));
   console.log('\n' + results.filter(r => r[0] === 'PASS').length + ' passed, ' + fail + ' failed. Screenshots: ' + SHOTS);

@@ -1,0 +1,666 @@
+/* ==========================================================================
+ * DEPTHCRAWL AFK - work3d.js  (the hero at work: tools in hand, work clothes, work poses; THREE and DC3D only, no rules)
+ * ==========================================================================
+ * One classic script, one global: AFKWork. scene3d.js makes one driver and calls it each frame; nothing here reads the rules.
+ *
+ *   AFKWork.create({ T, D3, metal, ore, onChange }) -> driver
+ *     .look(fightLook, spec, trade, tier)  the work look: the fight look with the helm, shield, cape and class weapon put away,
+ *                                           the trade's work clothes where the worn pieces don't fit (worn legs, boots and fitting
+ *                                           chests and gloves stay), the tool's DC3D weapon basis in hand until its art file exists
+ *     .cycle(dur)                           a gather / craft action began (its stroke clock: the last stroke lands as it ends)
+ *     .place(trade, station, rot) -> {x, z, rot}  where the hero stands so the tool meets the rock, tree, anvil, table, water
+ *     .update(fig, dt, on, ctx, spec, hooks) pose the figure (after its DC3D update), hold the tool, hooks.impact(trade, tip, last)
+ *     .detach(fig)                          take our pieces off a figure before it is dropped
+ *     .info(fig, ctx, spec)
+ *
+ * The figure: DC3D's people rig (handle.e.rig): hips (position.y = height), torso, head, arms [right, left] {sh, el, hand},
+ * legs [right, left] {hip, knee, ankle}, the weapon group under the right hand. It faces +Z, its right hand on -X; the hero's frame
+ * is world units (0.86 high, shoulders at 0.656, hips 0.417). DC3D poses every joint in update(); we override after it: the body
+ * keys (drop, lean, twists) are set, the legs solved (damped least squares on hip x/z and knee) to keep the feet planted, the right
+ * arm to bring the tool's working end to the key's point, the left to the handle, its own point or its own tool. A trade's motion is
+ * keyframes per stroke (seconds around the impact, or phases of a loop), eased, blended with DC3D's own pose in and out.
+ *
+ * Tools and clothing art: afk/art/<name>.js sets (window.AFKArt = window.AFKArt || {})[name] = {box, p, n, c, i, i32?, grip, len}
+ * (the packed format of afk/models; metres, handle along +Y, grip at the origin, working end +Y, striking face +Z; clothing: an
+ * apron's origin the waist's front centre, a hat's where it sits on the head's top). Loaded by script injection on demand (file://
+ * works); a missing file is fine: the tool is then the DC3D weapon basis that fits (the runestone DC3D's crystal), no hat or apron.
+ * ========================================================================== */
+(function () {
+  'use strict';
+  var WPM = 0.86 / 1.75;            // world units per metre (the hero is 0.86 high, a man 1.75 m)
+  var GRIP_R = [0.026, -0.04, 0.03], GRIP_L = [-0.026, -0.04, 0.03];   // the fist's centre in the hand joint's frame (DC3D's weapon pivot)
+
+  // the tools: real length (m), where they meet the work ('face' the striking face, 'end' the tip, 'pan' a pan's middle, 'mid' a
+  // blade's middle), the DC3D basis standing in until the art exists, two: where the second hand holds the handle (m from the grip)
+  var TOOLS = {
+    pickaxe: { m: 0.9, c: 'face', fb: 'War Pick', two: -0.16 }, woodaxe: { m: 0.9, c: 'face', fb: 'Battleaxe', two: -0.16 },
+    sickle: { m: 0.45, c: 'mid', fb: 'Sickle' }, harpoon: { m: 1.8, c: 'end', fb: 'Spear', two: 0.24 }, skinknife: { m: 0.25, c: 'end', fb: 'Dagger' },
+    smithhammer: { m: 0.4, c: 'face', fb: 'Light Hammer' }, tongs: { m: 0.5, c: 'end' }, saw: { m: 0.65, c: 'mid', fb: 'Dagger' },
+    mallet: { m: 0.35, c: 'face', fb: 'Club' }, chisel: { m: 0.25, c: 'end', fb: 'Dagger' }, awl: { m: 0.15, c: 'end', fb: 'Dagger' },
+    headknife: { m: 0.16, c: 'end', fb: 'Dagger' }, shears: { m: 0.25, c: 'end', fb: 'Dagger' }, needle: { m: 0.1, c: 'end', fb: 'Dagger' },
+    pestle: { m: 0.2, c: 'end', fb: 'Club' }, mortar: { m: 0.15, c: 'end' }, ladle: { m: 0.4, c: 'end', fb: 'Club' },
+    fryingpan: { m: 0.5, c: 'pan' }, runestone: { m: 0.12, c: 'mid', fb: 'crystal', glow: 0xa070ff }, jewelhammer: { m: 0.22, c: 'face', fb: 'Light Hammer' },
+    loupe: { m: 0.08, c: 'end' }
+  };
+  // the gathering tools of the rules (state.tools) by trade
+  var GATHER_TOOL = { mining: 'pick', woodcutting: 'axe', herbalism: 'sickle', fishing: 'harpoon', skinning: 'knife' };
+
+  // the work clothes: the chest's family and colour when the worn chest doesn't fit (keep: the worn chest's families that do),
+  // gloves (worn hide gloves stay, else plain ones), a hat and an apron (art); no helm, shield, cape or class weapon
+  // (DC3D's hide at its plainest step is a belted jerkin, at 4 with a fur collar; its cloth a long robe, at 3 with stitched runes)
+  var CLOTHES = {
+    mining:         { fam: 'hide', dt: 0, col: '#6a5238', leg: '#3a3028', keep: ['hide'], gloves: '#4a3626', hat: 'cap_miner' },
+    woodcutting:    { fam: 'hide', dt: 4, col: '#5a4430', leg: '#3a3428', keep: ['hide'], gloves: '#5a4028' },
+    herbalism:      { fam: 'hide', dt: 0, col: '#6a6444', leg: '#4a4232', keep: ['hide', 'cloth'], hat: 'hat_brim' },
+    fishing:        { fam: 'hide', dt: 0, col: '#4e4e46', leg: '#363632', keep: ['hide', 'cloth'], hat: 'hat_brim' },
+    skinning:       { fam: 'hide', dt: 2, col: '#5a4028', leg: '#33291f', keep: ['hide'], gloves: '#3a2a1e', apron: 'apron_smith' },
+    smithing:       { fam: 'hide', dt: 0, col: '#4e3c2a', leg: '#2e2a26', keep: ['hide'], gloves: '#3e2c1e', apron: 'apron_smith' },
+    woodworking:    { fam: 'hide', dt: 0, col: '#7a6448', leg: '#3e3428', keep: ['hide', 'cloth'], apron: 'apron_smith' },
+    leatherworking: { fam: 'hide', dt: 1, col: '#5e4430', leg: '#33291f', keep: ['hide'], apron: 'apron_smith' },
+    tailoring:      { fam: 'cloth', dt: 1, col: '#4a4a5a', leg: '#2e2e36', keep: ['cloth', 'hide'] },
+    alchemy:        { fam: 'cloth', dt: 1, col: '#3e4a3a', leg: '#2a2e26', keep: ['cloth', 'hide'], apron: 'apron_cloth' },
+    cooking:        { fam: 'hide', dt: 0, col: '#a89878', leg: '#4a4238', keep: ['cloth', 'hide'], apron: 'apron_cloth' },
+    enchanting:     { fam: 'cloth', dt: 3, col: '#3a2c4a', leg: '#221a2c', keep: ['cloth'], hat: 'hood_cloth' },
+    jewelcrafting:  { fam: 'cloth', dt: 1, col: '#38384a', leg: '#26262e', keep: ['cloth', 'hide'] }
+  };
+
+  // ---- the motions. Keys (hero frame, +z forward, +x the hero's left): d hips drop, ln lean (torso x), tw torso twist (+ turns left),
+  // hy hips twist, hx head nod, f feet [lx, lz, rx, rz]; the main tool: p its working end's point (or g the grip's), v the handle's
+  // direction (grip to head), a the roll axis (the striking face = v x a); the left hand: l its point ('eye': by the eye), the handle
+  // (two-handed tools), or lp + lv + la for a tool of its own. Unset values come from the trade's base.
+  // kind 'strike': track [[seconds from the impact, key, ease]], n strokes a cycle; kind 'loop': track [[phase 0..1, key]], n loops.
+  var FEET = [0.085, 0.05, -0.085, -0.07], KNEEL = [0.1, 0.2, -0.09, -0.24];
+  var TRADES = {
+    mining: { tool: 'pickaxe', kind: 'strike', n: 2, at: 'H',
+      base: { f: [0.1, 0.1, -0.1, -0.1], a: [-1, 0, 0] },
+      keys: {
+        R: { d: 0.04, ln: 0.18, g: [-0.05, 0.42, 0.22], v: [0, 0.3, 0.95] },
+        W: { d: 0.0, ln: -0.12, tw: 0.08, hx: -0.1, g: [-0.04, 0.88, -0.02], v: [0, 0.3, -0.95] },
+        S: { d: 0.03, ln: 0.12, g: [-0.04, 0.78, 0.2], v: [0, 0.55, 0.83] },
+        H: { d: 0.09, ln: 0.48, hx: 0.25, p: [-0.03, 0.3, 0.6], v: [0, -0.1, 1] },
+        K: { d: 0.08, ln: 0.42, hx: 0.2, g: [-0.04, 0.42, 0.2], v: [0, 0.15, 0.99] }
+      },
+      track: [[-1.0, 'R'], [-0.46, 'W', 'io'], [-0.13, 'S', 'in'], [0, 'H', 'in'], [0.13, 'K', 'out'], [0.6, 'R', 'io']] },
+    woodcutting: { tool: 'woodaxe', kind: 'strike', n: 2, at: 'H', rot: 1.15, tree: { x: 1.05, z: -0.15, r: 0.16 },
+      // a forehand chop: the axe back over the right shoulder, down and across into the trunk at the belt, the bit biting from the right
+      base: { f: [0.1, 0.1, -0.11, -0.1], a: [0, -1, 0] },
+      keys: {
+        R: { d: 0.04, ln: 0.12, g: [-0.08, 0.44, 0.2], v: [0.15, -0.45, 0.88] },
+        W: { d: 0.02, ln: 0.0, tw: -0.6, hy: -0.25, g: [-0.17, 0.74, 0.02], v: [-0.25, 0.62, -0.74] },
+        S: { d: 0.05, ln: 0.12, tw: -0.3, hy: -0.12, g: [-0.15, 0.6, 0.16], v: [-0.62, 0.12, 0.78] },
+        H: { d: 0.07, ln: 0.22, tw: 0.12, hy: 0.06, hx: 0.08, p: [0.06, 0.47, 0.5], v: [0.38, -0.1, 0.92] },
+        K: { d: 0.06, ln: 0.18, tw: 0.06, hy: 0.03, g: [-0.06, 0.5, 0.16], v: [0.3, 0.0, 0.95] }
+      },
+      track: [[-1.0, 'R'], [-0.5, 'W', 'io'], [-0.14, 'S', 'in'], [0, 'H', 'in'], [0.14, 'K', 'out'], [0.62, 'R', 'io']] },
+    herbalism: { tool: 'sickle', kind: 'strike', n: 2, at: null,
+      base: { d: 0.2, ln: 0.5, hx: 0.3, f: KNEEL, a: [0, -1, 0] },
+      keys: {
+        R: { g: [-0.12, 0.25, 0.28], v: [0.35, 0.45, 0.82], l: [0.08, 0.18, 0.34] },
+        W: { tw: -0.15, g: [-0.15, 0.23, 0.33], v: [0.45, 0.3, 0.84], l: [0.07, 0.17, 0.35] },
+        H: { tw: 0.12, p: [0.02, 0.15, 0.3], v: [0.82, 0.25, 0.5], l: [0.07, 0.17, 0.33] },
+        K: { tw: 0.1, g: [-0.04, 0.24, 0.22], v: [0.6, 0.5, 0.6], l: [0.14, 0.3, 0.2] }
+      },
+      track: [[-1.1, 'R'], [-0.45, 'W', 'io'], [0, 'H', 'in'], [0.35, 'K', 'out'], [0.9, 'R', 'io']] },
+    fishing: { tool: 'harpoon', kind: 'strike', n: 1, at: 'H', fish: true,
+      base: { f: [0.09, 0.1, -0.09, -0.1], a: [-1, 0, 0] },
+      keys: {
+        R: { d: 0.03, ln: 0.18, g: [-0.06, 0.52, 0.16], v: [0.05, -0.45, 0.89] },
+        W: { d: 0.0, ln: 0.0, tw: -0.12, hx: 0.25, g: [-0.1, 0.7, 0.2], v: [0.05, -0.5, 0.86] },
+        H: { d: 0.08, ln: 0.4, hx: 0.4, p: [-0.04, -0.03, 0.67], v: [0.0, -0.78, 0.62] },
+        K: { d: 0.07, ln: 0.38, hx: 0.4, p: [-0.04, -0.02, 0.66], v: [0.0, -0.77, 0.63] },
+        B: { d: 0.04, ln: 0.25, g: [-0.06, 0.5, 0.16], v: [0, -0.55, 0.83] }
+      },
+      track: [[-1.6, 'R'], [-0.45, 'W', 'io'], [0, 'H', 'in'], [0.35, 'K'], [0.85, 'B', 'io'], [1.5, 'R', 'io']] },
+    skinning: { tool: 'skinknife', kind: 'strike', n: 3, at: 'H',
+      base: { d: 0.2, ln: 0.55, hx: 0.3, f: KNEEL, a: [-1, 0, 0] },
+      keys: {
+        R: { g: [-0.08, 0.25, 0.28], v: [0.3, -0.45, 0.84], l: [0.09, 0.21, 0.34] },
+        W: { g: [-0.1, 0.27, 0.34], v: [0.3, -0.5, 0.8], l: [0.09, 0.22, 0.35] },
+        H: { p: [0.0, 0.15, 0.38], v: [0.4, -0.6, 0.7], l: [0.09, 0.22, 0.33] },
+        K: { g: [-0.05, 0.23, 0.25], v: [0.35, -0.5, 0.79], l: [0.1, 0.24, 0.31] }
+      },
+      track: [[-0.5, 'R'], [-0.2, 'W', 'io'], [0, 'H', 'in'], [0.14, 'K', 'out'], [0.42, 'R', 'io']] },
+    smithing: { tool: 'smithhammer', off: 'tongs', kind: 'strike', n: 2, at: 'H',
+      base: { f: FEET, a: [-1, 0, 0], lp: [-0.04, 0.45, 0.4], lv: [-0.5, -0.15, 0.85], la: [0, -1, 0] },
+      keys: {
+        R: { d: 0.03, ln: 0.22, g: [-0.15, 0.55, 0.2], v: [0, 0.55, 0.83] },
+        W: { d: 0.0, ln: 0.0, tw: -0.12, hx: 0.1, g: [-0.17, 0.88, 0.0], v: [0, 0.45, -0.89] },
+        S: { d: 0.02, ln: 0.15, g: [-0.15, 0.74, 0.22], v: [0, 0.6, 0.8] },
+        H: { d: 0.06, ln: 0.36, hx: 0.25, p: [-0.06, 0.445, 0.4], v: [0, 0.05, 1] },
+        K: { d: 0.05, ln: 0.32, hx: 0.22, g: [-0.15, 0.56, 0.22], v: [0, 0.4, 0.92] }
+      },
+      track: [[-1.0, 'R'], [-0.48, 'W', 'io'], [-0.12, 'S', 'in'], [0, 'H', 'in'], [0.13, 'K', 'out'], [0.6, 'R', 'io']] },
+    woodworking: { tool: 'saw', kind: 'loop', n: 4, at: 0,
+      base: { d: 0.04, ln: 0.42, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.45, 0.89], l: [0.11, 0.44, 0.3] },
+      keys: { A: { p: [-0.06, 0.47, 0.22] }, B: { p: [-0.06, 0.41, 0.36], ln: 0.48 } },
+      track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    leatherworking: { tool: 'headknife', kind: 'loop', n: 2, at: 0,
+      base: { d: 0.04, ln: 0.45, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.7, 0.7], l: [0.11, 0.38, 0.3] },
+      keys: { A: { p: [-0.04, 0.37, 0.22] }, B: { p: [-0.04, 0.365, 0.34], ln: 0.52 }, C: { p: [-0.05, 0.42, 0.3], ln: 0.5 } },
+      track: [[0, 'A'], [0.55, 'B'], [0.75, 'C'], [1, 'A']] },
+    tailoring: { tool: 'needle', kind: 'loop', n: 2, at: 0,
+      base: { d: 0.02, ln: 0.32, hx: 0.3, f: FEET, a: [-1, 0, 0], l: [0.07, 0.42, 0.3] },
+      keys: {
+        A: { p: [-0.02, 0.41, 0.3], v: [0, -0.6, 0.8] },
+        B: { g: [-0.1, 0.55, 0.24], v: [-0.3, 0.4, 0.86] },
+        C: { g: [-0.26, 0.7, 0.1], v: [-0.6, 0.6, 0.5], tw: -0.12 },
+        D: { g: [-0.09, 0.5, 0.26], v: [0, -0.3, 0.95] }
+      },
+      track: [[0, 'A'], [0.3, 'B'], [0.55, 'C'], [0.8, 'D'], [1, 'A']] },
+    alchemy: { tool: 'pestle', off: 'mortar', kind: 'loop', n: 3, at: 0,
+      base: { d: 0.03, ln: 0.35, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.15, -0.95, 0.25], l: [0.05, 0.44, 0.31], lp: [0.03, 0.4, 0.3], lv: [0, 1, 0], la: [1, 0, 0] },
+      keys: { A: { p: [0.05, 0.43, 0.3] }, B: { p: [0.03, 0.43, 0.32] }, C: { p: [0.01, 0.43, 0.3] }, D: { p: [0.03, 0.43, 0.28] } },
+      track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
+    cooking: { tool: 'ladle', off: 'fryingpan', kind: 'loop', n: 2, at: 0,
+      base: { d: 0.02, ln: 0.25, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.25, -0.75, 0.6], l: [0.06, 0.58, 0.3], lv: [-0.3, 0.05, 0.95], la: [1, 0, 0.3] },
+      keys: {
+        A: { p: [0.06, 0.62, 0.38], lp: [0.02, 0.6, 0.38] }, B: { p: [0.03, 0.62, 0.41], lp: [0.02, 0.6, 0.38] },
+        C: { p: [0.0, 0.62, 0.38], lp: [0.02, 0.6, 0.38] }, D: { p: [0.03, 0.62, 0.35], lp: [0.02, 0.6, 0.38] },
+        F: { p: [0.06, 0.68, 0.36], lp: [0.02, 0.66, 0.37], lv: [-0.3, 0.3, 0.9], l: [0.06, 0.64, 0.3] }
+      },
+      track: [[0, 'F'], [0.12, 'A'], [0.35, 'B'], [0.6, 'C'], [0.82, 'D'], [1, 'F']] },
+    enchanting: { tool: 'runestone', kind: 'loop', n: 1, at: 0,
+      base: { d: 0.0, ln: 0.08, hx: -0.05, f: FEET, a: [-1, 0, 0], v: [0, 1, 0.1] },
+      keys: {
+        A: { g: [-0.03, 0.8, 0.3], l: [0.07, 0.8, 0.28], hx: -0.2, ln: -0.02 },
+        B: { g: [-0.12, 0.66, 0.32], l: [-0.02, 0.66, 0.3] },
+        C: { g: [-0.03, 0.55, 0.33], l: [0.07, 0.55, 0.31], ln: 0.12 },
+        D: { g: [0.05, 0.66, 0.32], l: [0.15, 0.66, 0.3] }
+      },
+      track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
+    jewelcrafting: { tool: 'jewelhammer', off: 'loupe', kind: 'strike', n: 6, at: 'H',
+      base: { d: 0.04, ln: 0.55, hx: 0.35, f: FEET, a: [-1, 0, 0], l: 'eye', lv: [0.3, 0.2, 0.9], la: [0, -1, 0] },
+      keys: {
+        R: { g: [-0.1, 0.5, 0.16], v: [0.2, 0.5, 0.84] },
+        H: { p: [-0.03, 0.375, 0.3], v: [0.2, 0.05, 1] },
+        K: { g: [-0.09, 0.47, 0.16], v: [0.2, 0.35, 0.92] }
+      },
+      track: [[-0.28, 'R'], [0, 'H', 'in'], [0.08, 'K', 'out'], [0.22, 'R', 'io']] }
+  };
+  // where each trade's work is met (world; the places' own pieces in scenery3d.js): the point the key 'at' lands on
+  var STATION = {
+    fishing: { x: 1.5, z: -3.6 },
+    smithing: { x: 0.72, z: 0.16 },        // the anvil's face
+    woodworking: { x: 0.7, z: 0.1 },       // the trestle bench's near edge
+    leatherworking: { x: 0.62, z: 0.3 },
+    tailoring: { x: 0.68, z: 0.1 },
+    alchemy: { x: 0.74, z: -0.04 },
+    cooking: { x: 0.78, z: 0.12 },         // the ladle over the brazier
+    enchanting: { x: 0.62, z: -0.06 },     // the stone held up before the shrine
+    jewelcrafting: { x: 0.72, z: 0.08 }
+  };
+
+  function ease(u, e) {
+    if (e === 'in') return Math.pow(u, 2.2);
+    if (e === 'out') return 1 - Math.pow(1 - u, 2.2);
+    return u * u * (3 - 2 * u);
+  }
+  function lerpA(a, b, u) { if (!a) return b; if (!b) return a; var o = []; for (var i = 0; i < a.length; i++) o.push(a[i] + (b[i] - a[i]) * u); return o; }
+  function norm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+  function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+
+  function create(o) {
+    var T = o.T, D3 = o.D3, METAL = o.metal || [], ORE = o.ore || [];
+    var onChange = o.onChange || function () {};
+    var V1 = new T.Vector3(), V2 = new T.Vector3(), V3 = new T.Vector3(), Q1 = new T.Quaternion(), Q2 = new T.Quaternion(), M1 = new T.Matrix4();
+
+    // ---------------------------------------------------------------- art files
+    var ART_ST = {}, GEO = {}, MATS = {};
+    function artData(name) {
+      var A = window.AFKArt;
+      if (A && A[name]) { ART_ST[name] = 'ok'; return A[name]; }
+      if (!ART_ST[name] && typeof document !== 'undefined') {
+        ART_ST[name] = 'loading';
+        var s = document.createElement('script'); s.src = 'art/' + name + '.js'; s.async = true;
+        s.onload = function () { ART_ST[name] = window.AFKArt && window.AFKArt[name] ? 'ok' : 'bad'; onChange(name); };
+        s.onerror = function () { ART_ST[name] = 'none'; onChange(name); };
+        document.head.appendChild(s);
+      }
+      return null;
+    }
+    function b64(s, Type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
+    // the art's mesh in two parts: metal (the greys: heads, blades, rivets) and the rest (wood, leather, cloth), so the metal takes the tier
+    function artGeo(name) {
+      if (GEO[name]) return GEO[name];
+      var d = artData(name); if (!d) return null;
+      var p = b64(d.p, Uint16Array), nn = b64(d.n, Int8Array), cc = b64(d.c, Uint8Array), ix = b64(d.i, d.i32 ? Uint32Array : Uint16Array), B = d.box, nv = p.length / 3;
+      var pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), metal = new Uint8Array(nv);
+      for (var i = 0; i < nv; i++) {
+        for (var a = 0; a < 3; a++) { pos[i * 3 + a] = B[a] + (B[a + 3] - B[a]) * p[i * 3 + a] / 65535; nor[i * 3 + a] = nn[i * 3 + a] / 127; col[i * 3 + a] = Math.pow(cc[i * 3 + a] / 255, 2.2); }
+        var r = cc[i * 3], g = cc[i * 3 + 1], bb = cc[i * 3 + 2], mx = Math.max(r, g, bb), mn = Math.min(r, g, bb);
+        metal[i] = mx > 30 && (mx - mn) / mx < 0.2 ? 1 : 0;
+      }
+      var parts = [[], []];
+      for (var t = 0; t < ix.length; t += 3) { var m = metal[ix[t]] + metal[ix[t + 1]] + metal[ix[t + 2]] >= 2 ? 1 : 0; parts[m].push(ix[t], ix[t + 1], ix[t + 2]); }
+      var mk = function (list) {
+        if (!list.length) return null;
+        var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+        g.setIndex(new T.BufferAttribute(nv > 65535 ? new Uint32Array(list) : new Uint16Array(list), 1)); g.computeBoundingSphere(); g.userData.keep = true; return g;
+      };
+      GEO[name] = { rest: mk(parts[0]), metal: mk(parts[1]), all: mk(Array.prototype.slice.call(ix)), box: B, d: d };
+      return GEO[name];
+    }
+    // the metal of a tier: the colour of our metals, the polish of its ore (the finer metals smoother, brighter), a glow on the last
+    function metalMat(tier, temper) {
+      var key = 'm' + tier + ':' + (temper || 0);
+      if (MATS[key]) return MATS[key];
+      var i = Math.max(0, Math.min(11, (tier || 1) - 1)), O = ORE[i] || { metal: 0.85, rough: 0.4, emi: 0 };
+      var c = new T.Color(METAL[i] || '#777777').lerp(new T.Color(0xffffff), 0.12 + i * 0.012).multiplyScalar(1.6);
+      var m = new T.MeshStandardMaterial({ color: c, vertexColors: true, metalness: Math.min(0.7, O.metal * 0.75), roughness: Math.max(0.14, O.rough * (1 - 0.03 * (temper || 0)) + 0.14) });
+      if (i >= 8 && O.emi) { m.emissive = new T.Color(O.emi); m.emissiveIntensity = 0.35; }
+      MATS[key] = m; return m;
+    }
+    function restMat() { return MATS.rest || (MATS.rest = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 })); }
+    function glowMat(col) { var k = 'glow' + col; return MATS[k] || (MATS[k] = new T.MeshStandardMaterial({ color: col, emissive: new T.Color(col), emissiveIntensity: 1.4, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92 })); }
+
+    // a tool (or a piece of clothing) as a group in its own metres frame (handle +Y, face +Z)
+    function artPiece(name, tier, temper, tint) {
+      var G = artGeo(name); if (!G) return null;
+      var g = new T.Group(), Tl = TOOLS[name]; g.name = 'afkArt:' + name;
+      if (Tl && Tl.glow) { var gm = new T.Mesh(G.all, restMat().clone()); gm.material.emissive = new T.Color(Tl.glow); gm.material.emissiveIntensity = 0.8; g.add(gm); }
+      else if (tint) { if (G.rest) g.add(new T.Mesh(G.rest, restMat())); if (G.metal) g.add(new T.Mesh(G.metal, metalMat(tier, temper))); }
+      else g.add(new T.Mesh(G.all, restMat()));
+      g.traverse(function (m) { if (m.isMesh) { m.castShadow = true; m.userData.afkOwn = true; } });
+      return { g: g, box: G.box, art: true, name: name };
+    }
+    // the stand-in: the figure's own DC3D weapon (built from the look's basis) or, for the runestone, DC3D's crystal
+    function fallbackPiece(name, fig) {
+      var Tl = TOOLS[name]; if (!Tl || !Tl.fb) return null;
+      if (Tl.fb === 'crystal') {
+        var geo = D3.scenery && D3.scenery.crystal ? D3.scenery.crystal() : null; if (!geo) return null;
+        geo.computeBoundingBox(); var bb = geo.boundingBox, k = Tl.m / Math.max(0.05, bb.max.y - bb.min.y);
+        var g = new T.Group(), m = new T.Mesh(geo, glowMat(Tl.glow || 0xa070ff)); m.scale.setScalar(k); g.add(m); g.name = 'afkFb:crystal';
+        return { g: g, box: [bb.min.x * k, bb.min.y * k, bb.min.z * k, bb.max.x * k, bb.max.y * k, bb.max.z * k], art: false, own: true, name: name };
+      }
+      var r = fig && fig.h.e && fig.h.e.rig, w = fig.afkFbWeapon || (r && r.weapon);
+      if (!w) return null;
+      fig.afkFbWeapon = w;
+      // DC3D's weapon: handle along +Y, head toward +X, fist at its origin; turned so its head faces +Z and scaled to the real length
+      if (w.parent) w.parent.remove(w);
+      w.position.set(0, 0, 0); w.rotation.set(0, -Math.PI / 2, 0); w.scale.setScalar(1); w.visible = true; w.updateMatrixWorld(true);
+      var box = new T.Box3().setFromObject(w);
+      var s = Tl.m / Math.max(0.05, box.max.y - box.min.y);
+      w.scale.setScalar(s);
+      var g = new T.Group(); g.name = 'afkFb:' + Tl.fb; g.add(w);
+      return { g: g, box: [box.min.x * s, box.min.y * s, box.min.z * s, box.max.x * s, box.max.y * s, box.max.z * s], art: false, dc: true, name: name };
+    }
+    // the point (metres, tool frame) where the tool meets the work
+    function contactOf(name, box) {
+      var Tl = TOOLS[name] || { c: 'end' }, x0 = box[0], y0 = box[1], z0 = box[2], x1 = box[3], y1 = box[4], z1 = box[5];
+      if (Tl.c === 'face') return [0, y1 - Math.min(0.05, (y1 - y0) * 0.12), z1];
+      if (Tl.c === 'pan') return [0, y1 - (x1 - x0) / 2, (z0 + z1) / 2];
+      if (Tl.c === 'mid') return [0, y0 + (y1 - y0) * 0.65, z1 * 0.5];
+      return [0, y1, 0];
+    }
+
+    // ---------------------------------------------------------------- the work look
+    function look(base, spec, trade, tier) {
+      var C = CLOTHES[trade]; if (!C) return base;
+      var L = JSON.parse(JSON.stringify(base)), g = L.gear || (L.gear = {}), worn = (spec && spec.gear) || {};
+      delete g.head; delete g.cape; delete g.offhand; delete g.ranged; L.ranged = false;
+      // the chest: the worn one if it suits the work, else plain work clothes
+      var wc = worn.chest;
+      if (!(wc && C.keep.indexOf(wc.fam) >= 0 && g.chest)) g.chest = { fam: C.fam, tier: C.dt, col: C.col };
+      // gloves for the rough trades: worn hide gloves, else plain ones; bare hands for the fine work
+      var wh = worn.hands;
+      if (C.gloves) { if (!(wh && wh.fam === 'hide' && g.arms)) g.arms = { fam: 'hide', tier: 2, col: C.gloves }; }
+      else delete g.arms;
+      // legs and boots: what is worn (heroLook made them); plain work ones when nothing is
+      if (!worn.legs) g.legs = { fam: 'hide', tier: 0, col: C.leg };
+      if (!worn.feet) g.feet = { fam: 'hide', tier: 2, col: '#3a2a1c' };
+      // the tool in hand: its DC3D basis until its art file is here (the metal in the tool's tier)
+      var S = TRADES[trade], Tl = S && TOOLS[S.tool], tt = toolTier(trade, spec, tier);
+      if (Tl && Tl.fb && Tl.fb !== 'crystal' && !artData(S.tool)) g.weapon = { basis: Tl.fb, tier: Math.min(6, Math.ceil(tt.tier / 2)), col: METAL[Math.max(0, Math.min(11, tt.tier - 1))] };
+      else delete g.weapon;
+      if (S && S.off) artData(S.off);
+      if (C.hat) artData(C.hat);
+      if (C.apron) artData(C.apron);
+      return L;
+    }
+    // the tier the tool in hand shows: the hero's own gathering tool (state.tools, its tempering), or for a craft the best metal the
+    // hero can smith (else the recipe's)
+    function toolTier(trade, spec, tier) {
+      var gt = GATHER_TOOL[trade];
+      if (gt) return { key: gt, tier: (spec && spec.tools && spec.tools[gt]) || 1, temper: (spec && spec.temper && spec.temper[gt]) || 0 };
+      return { key: null, tier: Math.max(1, (spec && spec.smith) || tier || 1), temper: 0 };
+    }
+
+    // ---------------------------------------------------------------- IK (damped least squares, numeric Jacobian)
+    var JAC = [], E0 = new T.Vector3();
+    // from where the limb is, and when that sticks (a joint at its limit) from a few plain seeds: the nearest wins
+    function solveBest(ch, tgt, iters) {
+      var js = ch.j;
+      solve(ch, tgt, iters);
+      if (ch.err < 0.012 || !ch.seeds) return;
+      if (ch.wait > 0) { ch.wait--; return; }   // (out of reach: the seeds are tried again a few frames on, not every frame)
+      var best = js.map(function (J) { return J.o.rotation[J.ax]; }), bestE = ch.err;
+      for (var s2 = 0; s2 < ch.seeds.length; s2++) {
+        var sd = ch.seeds[s2];
+        for (var k = 0; k < js.length; k++) js[k].o.rotation[js[k].ax] = sd[k];
+        solve(ch, tgt, iters + 4);
+        if (ch.err < bestE - 1e-4) { bestE = ch.err; best = js.map(function (J) { return J.o.rotation[J.ax]; }); }
+      }
+      for (var q = 0; q < js.length; q++) js[q].o.rotation[js[q].ax] = best[q];
+      ch.root.updateMatrixWorld(true); ch.err = bestE;
+      if (bestE > 0.012) ch.wait = 8;
+    }
+    function solve(ch, tgt, iters) {
+      var js = ch.j, n = js.length, h = 1e-3, lam2 = 0.0002;
+      for (var it = 0; it < iters; it++) {
+        ch.root.updateMatrixWorld(true);
+        ch.eff.getWorldPosition(E0);
+        var ex = tgt.x - E0.x, ey = tgt.y - E0.y, ez = tgt.z - E0.z;
+        if (ex * ex + ey * ey + ez * ez < 1e-8) break;
+        for (var k = 0; k < n; k++) {
+          var J = js[k], v0 = J.o.rotation[J.ax];
+          J.o.rotation[J.ax] = v0 + h; ch.root.updateMatrixWorld(true); ch.eff.getWorldPosition(V2);
+          JAC[k * 3] = (V2.x - E0.x) / h; JAC[k * 3 + 1] = (V2.y - E0.y) / h; JAC[k * 3 + 2] = (V2.z - E0.z) / h;
+          J.o.rotation[J.ax] = v0;
+        }
+        var a = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+        for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) { var s = 0; for (var q = 0; q < n; q++) s += JAC[q * 3 + r] * JAC[q * 3 + c]; a[r * 3 + c] = s + (r === c ? lam2 : 0); }
+        var det = a[0] * (a[4] * a[8] - a[5] * a[7]) - a[1] * (a[3] * a[8] - a[5] * a[6]) + a[2] * (a[3] * a[7] - a[4] * a[6]);
+        if (Math.abs(det) < 1e-16) break;
+        var inv = [(a[4] * a[8] - a[5] * a[7]) / det, (a[2] * a[7] - a[1] * a[8]) / det, (a[1] * a[5] - a[2] * a[4]) / det,
+          (a[5] * a[6] - a[3] * a[8]) / det, (a[0] * a[8] - a[2] * a[6]) / det, (a[2] * a[3] - a[0] * a[5]) / det,
+          (a[3] * a[7] - a[4] * a[6]) / det, (a[1] * a[6] - a[0] * a[7]) / det, (a[0] * a[4] - a[1] * a[3]) / det];
+        var x0 = inv[0] * ex + inv[1] * ey + inv[2] * ez, x1 = inv[3] * ex + inv[4] * ey + inv[5] * ez, x2 = inv[6] * ex + inv[7] * ey + inv[8] * ez;
+        for (var k2 = 0; k2 < n; k2++) {
+          var J2 = js[k2], dq = JAC[k2 * 3] * x0 + JAC[k2 * 3 + 1] * x1 + JAC[k2 * 3 + 2] * x2;
+          dq = Math.max(-0.5, Math.min(0.5, dq));
+          J2.o.rotation[J2.ax] = Math.max(J2.lo, Math.min(J2.hi, J2.o.rotation[J2.ax] + dq));
+        }
+      }
+      ch.root.updateMatrixWorld(true);
+      ch.eff.getWorldPosition(E0); ch.err = E0.distanceTo(tgt);
+    }
+
+    // ---------------------------------------------------------------- a figure's work kit (grips, chains, saved joint values)
+    function kitOf(fig) {
+      if (fig.afkWork) return fig.afkWork;
+      var r = fig.h.e && fig.h.e.rig; if (!r || !r.arms || r.arms.length < 2 || !r.legs || r.legs.length < 2 || !r.hips || !r.torso) return null;
+      var R = r.arms[0], L = r.arms[1];
+      if (!R.sh || !R.el || !R.hand || !L.sh || !L.el || !L.hand) return null;
+      var gR = new T.Group(); gR.name = 'afkGripR'; gR.position.fromArray(GRIP_R); R.hand.add(gR);
+      var gL = new T.Group(); gL.name = 'afkGripL'; gL.position.fromArray(GRIP_L); L.hand.add(gL);
+      fig.h.object3D.updateMatrixWorld(true);
+      var hs = new T.Vector3(); R.hand.getWorldScale(hs);
+      var ps = new T.Vector3(); r.hips.parent.getWorldScale(ps);
+      var legs = r.legs.map(function (Lg) {
+        var left = Lg.s > 0;
+        return { Lg: Lg, ch: { root: Lg.hip, eff: Lg.ankle || Lg.knee, j: [{ o: Lg.hip, ax: 'x', lo: -2.3, hi: 0.9 }, { o: Lg.hip, ax: 'z', lo: left ? -0.15 : -0.6, hi: left ? 0.6 : 0.15 }, { o: Lg.knee, ax: 'x', lo: 0, hi: 2.7 }] } };
+      });
+      var K2 = {
+        r: r, gR: gR, gL: gL, handS: hs.x, hipS: ps.y, hipY0: r.hipY || r.hips.position.y, legs: legs,
+        arm: [
+          { root: R.sh, eff: gR, j: [{ o: R.sh, ax: 'x', lo: -3.3, hi: 1.1 }, { o: R.sh, ax: 'z', lo: -1.8, hi: 0.95 }, { o: R.sh, ax: 'y', lo: -1.0, hi: 1.0 }, { o: R.el, ax: 'x', lo: -2.6, hi: -0.02 }],
+            seeds: [[-1.2, -0.25, 0, -0.6], [-2.4, -0.4, 0, -0.8], [-0.6, -0.6, 0, -1.6], [-1.3, 0.5, 0.3, -1.0], [-0.4, -1.3, 0, -0.4]] },
+          { root: L.sh, eff: gL, j: [{ o: L.sh, ax: 'x', lo: -3.3, hi: 1.1 }, { o: L.sh, ax: 'z', lo: -0.95, hi: 1.8 }, { o: L.sh, ax: 'y', lo: -1.0, hi: 1.0 }, { o: L.el, ax: 'x', lo: -2.6, hi: -0.02 }],
+            seeds: [[-1.2, 0.25, 0, -0.6], [-2.4, 0.4, 0, -0.8], [-0.6, 0.6, 0, -1.6], [-1.3, -0.5, -0.3, -1.0], [-0.4, 1.3, 0, -0.4]] }
+        ],
+        tool: null, toolKey: '', off: null, offKey: '', hat: null, hatKey: '', apron: null, apronKey: '', last: null
+      };
+      var J = [];
+      var add = function (obj, kind, ax) { J.push({ o: obj, k: kind, ax: ax }); };
+      add(r.hips, 'position', 'x'); add(r.hips, 'position', 'y'); add(r.hips, 'rotation', 'y'); add(r.hips, 'rotation', 'z');
+      add(r.torso, 'rotation', 'x'); add(r.torso, 'rotation', 'y'); add(r.torso, 'rotation', 'z');
+      if (r.head) { add(r.head, 'rotation', 'x'); add(r.head, 'rotation', 'y'); }
+      [R, L].forEach(function (A) { add(A.sh, 'rotation', 'x'); add(A.sh, 'rotation', 'y'); add(A.sh, 'rotation', 'z'); add(A.el, 'rotation', 'x'); add(A.hand, 'rotation', 'x'); add(A.hand, 'rotation', 'z'); });
+      r.legs.forEach(function (Lg) { add(Lg.hip, 'rotation', 'x'); add(Lg.hip, 'rotation', 'y'); add(Lg.hip, 'rotation', 'z'); add(Lg.knee, 'rotation', 'x'); if (Lg.ankle) add(Lg.ankle, 'rotation', 'x'); });
+      K2.J = J; K2.dc = new Float32Array(J.length); K2.sol = new Float32Array(J.length);
+      K2.limb = J.map(function (j) { return j.o !== r.hips && j.o !== r.torso && j.o !== r.head; });
+      fig.afkWork = K2;
+      return K2;
+    }
+    function dropPiece(P) {
+      if (!P) return;
+      if (P.g.parent) P.g.parent.remove(P.g);
+      if (P.own) P.g.traverse(function (m) { if (m.geometry) m.geometry.dispose(); });
+    }
+    function detach(fig) {
+      var K2 = fig && fig.afkWork; if (!K2) return;
+      dropPiece(K2.tool); dropPiece(K2.off); dropPiece(K2.hat); dropPiece(K2.apron);
+      if (K2.gR.parent) K2.gR.parent.remove(K2.gR); if (K2.gL.parent) K2.gL.parent.remove(K2.gL);
+      fig.afkWork = null;
+    }
+    // a tool into a grip: its metres frame scaled into the hand's units
+    function mount(K2, grip, name, tt, fig) {
+      var P = artPiece(name, tt.tier, tt.temper, true) || fallbackPiece(name, fig);
+      if (!P) return null;
+      P.g.scale.multiplyScalar(WPM / K2.handS); grip.add(P.g);
+      P.c = contactOf(name, P.box);
+      // the second hand on a long handle (kept on the handle the model has)
+      var two = (TOOLS[name] || {}).two;
+      P.two = !!two; P.s2 = two ? Math.max(P.box[1] + 0.03, Math.min(P.box[4] * 0.8, two)) : 0;
+      return P;
+    }
+    // the hat on the head, the apron on the hips (metres frames scaled by the hero's size)
+    function wearArt(K2, fig, name, where) {
+      var P = artPiece(name, 1, 0, false); if (!P) return null;
+      var r = K2.r, O = fig.h.object3D, hH = fig.h.height || 0.86, k = WPM * hH / 0.86, ws = new T.Vector3();
+      O.updateMatrixWorld(true);
+      if (where === 'head') {
+        var hd = r.head; if (!hd) return null; hd.getWorldScale(ws);
+        hd.getWorldPosition(V1); V2.set(0, 0, 0); O.localToWorld(V2);
+        V1.y = V2.y + hH * 0.985; hd.worldToLocal(V1);
+        P.g.position.copy(V1); P.g.scale.setScalar(k / ws.x); hd.add(P.g);
+      } else {
+        var hp = r.hips; hp.getWorldScale(ws);
+        var front = 0.085 * hH / 0.86;
+        V1.set(0, 0.5 * hH / 0.86, front); O.localToWorld(V1); hp.worldToLocal(V1);
+        P.g.position.copy(V1); P.g.scale.setScalar(k / ws.x); hp.add(P.g);
+      }
+      return P;
+    }
+
+    // ---------------------------------------------------------------- the clock and the pose
+    var cyc = { t0: -9, dur: 2, hitOnce: false, n: 0 }, Tm = 0, blend = 0, lastTrade = null, stat = { pose: null, phase: 0, impacts: 0, key: null, tip: null };
+    var fired = -1, poseTrade = null;
+    // an action began: the one before it ended now, on its last stroke (unless this is the task's first)
+    function cycle(dur) {
+      var ran = Tm - cyc.t0;
+      cyc.hitOnce = ran > cyc.dur * 0.7 && ran < cyc.dur * 1.4;
+      cyc.t0 = Tm; cyc.dur = Math.max(0.3, dur || 2); cyc.n++;
+    }
+    // the two keys of this moment and the mix between them
+    function keyAt(S, now) {
+      if (now - cyc.t0 > cyc.dur * 1.6) { cyc.t0 += cyc.dur * Math.floor((now - cyc.t0) / cyc.dur); cyc.n++; cyc.hitOnce = true; }   // (no events: the clock rolls on)
+      var u = Math.max(0, now - cyc.t0), s = cyc.dur / S.n, tr = S.track;
+      if (S.kind === 'loop') {
+        var ph = (u / s) % 1, i = 0;
+        while (i < tr.length - 2 && ph >= tr[i + 1][0]) i++;
+        var a = tr[i], b = tr[i + 1], w = (ph - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        return { a: a[1], b: b[1], w: ease(Math.max(0, Math.min(1, w)), b[2]), stroke: cyc.n * 64 + Math.floor(u / s), phase: u / cyc.dur, hit: ph < 0.06 };
+      }
+      // strokes land at s, 2s ... n s (the last as the action ends); around each, the track's seconds (squeezed when strokes are quick)
+      var k = Math.floor(u / s), tA = u - k * s, tB = s - tA;
+      var first = tr[0][0], lastT = tr[tr.length - 1][0], sc = Math.min(1, s / (lastT - first));
+      var t;
+      if (k > 0 || cyc.hitOnce) { if (tA <= lastT * sc) t = tA / sc; else if (tB <= -first * sc) t = -tB / sc; else t = lastT; }
+      else t = tB <= -first * sc ? -tB / sc : first;   // the first stroke of a task: from the ready stance
+      var j = 0;
+      while (j < tr.length - 2 && t >= tr[j + 1][0]) j++;
+      var A = tr[j], B = tr[j + 1], ww = (t - A[0]) / Math.max(1e-6, B[0] - A[0]);
+      return { a: A[1], b: B[1], w: ease(Math.max(0, Math.min(1, ww)), B[2]), stroke: cyc.n * 64 + k, phase: u / cyc.dur, hit: (k > 0 || cyc.hitOnce) && tA <= 0.06, last: k === 0 };
+    }
+    var NUMS = ['d', 'ln', 'tw', 'tz', 'hy', 'hx'], VECS = ['f', 'p', 'g', 'v', 'a', 'l', 'lp', 'lv', 'la'];
+    function fullKey(S, name) {
+      var k = S.keys[name], b = S.base, o = {};
+      NUMS.forEach(function (n) { o[n] = k[n] != null ? k[n] : b[n] != null ? b[n] : 0; });
+      VECS.forEach(function (n) { o[n] = k[n] !== undefined ? k[n] : b[n] !== undefined ? b[n] : null; });
+      if (k.g && !('p' in k)) o.p = null;
+      if (k.p && !('g' in k)) o.g = null;
+      if (!o.f) o.f = FEET;
+      return o;
+    }
+    // a key with its tool's grip worked out: g = p - R c (the tool's frame: x, v (handle), f (face))
+    function gripOf(key, P, which) {
+      var lft = which === 'l', p = lft ? key.lp : key.p, g = lft ? null : key.g, v = lft ? key.lv : key.v, a = lft ? key.la : key.a;
+      v = norm(v || [0, 0, 1]); a = a || [-1, 0, 0];
+      var f = cross(v, a); if (Math.hypot(f[0], f[1], f[2]) < 1e-3) f = cross(v, [0, 0, 1]); f = norm(f);
+      var x = cross(v, f);
+      if (g) return { g: g, v: v, f: f, x: x };
+      if (!p) return null;
+      var c = P ? P.c : [0, 0, 0], cw = [c[0] * WPM, c[1] * WPM, c[2] * WPM];
+      return { g: [p[0] - (x[0] * cw[0] + v[0] * cw[1] + f[0] * cw[2]), p[1] - (x[1] * cw[0] + v[1] * cw[1] + f[1] * cw[2]), p[2] - (x[2] * cw[0] + v[2] * cw[1] + f[2] * cw[2])], v: v, f: f, x: x };
+    }
+    function mixGrip(A, B, w) {
+      if (!A) return B; if (!B) return A;
+      var v = norm(lerpA(A.v, B.v, w)), f0 = lerpA(A.f, B.f, w), d = f0[0] * v[0] + f0[1] * v[1] + f0[2] * v[2];
+      var f = norm([f0[0] - v[0] * d, f0[1] - v[1] * d, f0[2] - v[2] * d]);
+      return { g: lerpA(A.g, B.g, w), v: v, f: f, x: cross(v, f) };
+    }
+    // the tool's frame (hero frame) -> world quaternion
+    function toolQuat(O, G, out) {
+      M1.makeBasis(V1.fromArray(G.x), V2.fromArray(G.v), V3.fromArray(G.f));
+      out.setFromRotationMatrix(M1);
+      return out.premultiply(O.getWorldQuaternion(Q2));
+    }
+    function setGripQuat(grip, wq) { grip.parent.updateMatrixWorld(true); grip.parent.getWorldQuaternion(Q1); grip.quaternion.copy(Q1.invert().multiply(wq)); }
+
+    function update(fig, dt, on, ctx, spec, hooks) {
+      Tm += dt;
+      var trade = ctx && ctx.trade, S = TRADES[trade];
+      var want = on && S && fig && fig.ready ? 1 : 0;
+      if (trade !== lastTrade) { lastTrade = trade; cyc.hitOnce = false; }
+      blend += (want - blend) * Math.min(1, dt / 0.12);
+      if (want && blend > 0.995) blend = 1;
+      if (!want && blend < 0.01) blend = 0;
+      // (the task left work while the pose fades: it fades out on the trade it was)
+      if (S) poseTrade = trade;
+      else if (blend > 0 && TRADES[poseTrade]) { trade = poseTrade; S = TRADES[trade]; }
+      else blend = 0;
+      if (!fig || !fig.ready || !fig.h.e) { stat.pose = null; return; }
+      var K2 = kitOf(fig); if (!K2) { stat.pose = null; return; }
+      var r = K2.r, O = fig.h.object3D;
+      // the pieces this trade wants on this figure
+      var C = (S && CLOTHES[trade]) || {}, tt = toolTier(trade, spec, ctx && ctx.tier), live = S && blend > 0 && fig.work === trade;   // (only on the work look: a fight figure keeps its weapon)
+      var tKey = live ? S.tool + ':' + tt.tier + ':' + tt.temper + ':' + (artData(S.tool) ? 'a' : 'f') : '';
+      if (tKey !== K2.toolKey) { dropPiece(K2.tool); K2.tool = tKey ? mount(K2, K2.gR, S.tool, tt, fig) : null; K2.toolKey = tKey; }
+      var oKey = live && S.off && artData(S.off) ? S.off + ':' + tt.tier : '';
+      if (oKey !== K2.offKey) { dropPiece(K2.off); K2.off = oKey ? mount(K2, K2.gL, S.off, tt, fig) : null; K2.offKey = oKey; }
+      var hKey = live && C.hat && artData(C.hat) ? C.hat : '';
+      if (hKey !== K2.hatKey) { dropPiece(K2.hat); K2.hat = hKey ? wearArt(K2, fig, C.hat, 'head') : null; K2.hatKey = hKey; }
+      var aKey = live && C.apron && artData(C.apron) ? C.apron : '';
+      if (aKey !== K2.apronKey) { dropPiece(K2.apron); K2.apron = aKey ? wearArt(K2, fig, C.apron, 'hips') : null; K2.apronKey = aKey; }
+      // the fight look's own weapon, shield and cape (while the work look is on its way): put away
+      var away = blend > 0.02, fb = fig.afkFbWeapon;
+      if (r.weapon && r.weapon !== fb) r.weapon.visible = !away;
+      ['shield', 'offWpn', 'tomeG', 'cape'].forEach(function (k) { var x = r[k]; if (x && x.isObject3D) x.visible = !away; });
+      if (blend <= 0) { stat.pose = null; return; }
+      if (K2.tool) K2.tool.g.visible = blend > 0.3;
+      if (K2.off) K2.off.g.visible = blend > 0.3;
+
+      // ---- the key of this moment
+      var kt = keyAt(S, Tm), A = fullKey(S, kt.a), B = fullKey(S, kt.b), w = kt.w, key = {};
+      NUMS.forEach(function (n) { key[n] = A[n] + (B[n] - A[n]) * w; });
+      key.f = lerpA(A.f, B.f, w);
+      var P = K2.tool, G = mixGrip(gripOf(A, P), gripOf(B, P), w);
+      var eye = A.l === 'eye' || B.l === 'eye';
+      var Lt = eye ? null : (A.l && B.l ? lerpA(A.l, B.l, w) : A.l || B.l);
+      var GL = (A.lp || B.lp) && K2.off ? mixGrip(gripOf(A, K2.off, 'l'), gripOf(B, K2.off, 'l'), w) : null;
+      key.ln += Math.sin(Tm * 2.1) * 0.012;   // (a breath while holding)
+
+      // ---- save DC3D's pose; the limbs start from the last solution
+      var J = K2.J, i;
+      for (i = 0; i < J.length; i++) K2.dc[i] = J[i].o[J[i].k][J[i].ax];
+      if (K2.last) for (i = 0; i < J.length; i++) if (K2.limb[i]) J[i].o[J[i].k][J[i].ax] = K2.last[i];
+
+      // ---- the body
+      r.hips.position.y = K2.hipY0 - key.d / K2.hipS; r.hips.position.x = 0;
+      r.hips.rotation.y = key.hy; r.hips.rotation.z = 0;
+      r.torso.rotation.x = key.ln; r.torso.rotation.y = key.tw - key.hy * 0.5; r.torso.rotation.z = key.tz;
+      if (r.head) { r.head.rotation.x = key.hx; r.head.rotation.y = 0; }
+      O.updateMatrixWorld(true);
+      // the legs: the feet planted where the key puts them, flat on the ground
+      for (i = 0; i < 2; i++) {
+        var Lg = K2.legs[i], left = Lg.Lg.s > 0;
+        var fx = left ? key.f[0] : key.f[2], fz = left ? key.f[1] : key.f[3];
+        Lg.Lg.hip.rotation.y = -key.hy * 0.7;
+        V3.set(fx, 0.006, fz); O.localToWorld(V3);
+        solve(Lg.ch, V3.clone(), 4);
+        if (Lg.Lg.ankle) Lg.Lg.ankle.rotation.x = -(Lg.Lg.hip.rotation.x + Lg.Lg.knee.rotation.x);
+      }
+      O.updateMatrixWorld(true);
+      // the right arm: the grip where the key puts the tool
+      var wq = new T.Quaternion();
+      if (G) {
+        V3.fromArray(G.g); O.localToWorld(V3);
+        solveBest(K2.arm[0], V3.clone(), 6);
+        toolQuat(O, G, wq);
+        setGripQuat(K2.gR, wq); K2.gR.updateMatrixWorld(true);
+      }
+      // the left: its own tool, the handle, a point, or the eye
+      var lt = null;
+      if (GL) { lt = new T.Vector3().fromArray(GL.g); O.localToWorld(lt); }
+      else if (P && P.two && G) { lt = new T.Vector3(0, P.s2, 0); P.g.localToWorld(lt); }
+      else if (eye && r.head) { var hp = new T.Vector3(); r.head.getWorldPosition(hp); O.worldToLocal(hp); hp.x += 0.03; hp.y -= 0.0; hp.z += 0.1; lt = O.localToWorld(hp); }
+      else if (Lt) { lt = new T.Vector3().fromArray(Lt); O.localToWorld(lt); }
+      else if (A.lp || B.lp) {
+        // (the off-hand tool's art not here: the hand where it would hold it)
+        var Tn = TOOLS[S.off] || { m: 0.2 }, nom = { c: [0, Tn.m * (Tn.c === 'pan' ? 0.6 : 1), 0] };
+        var GN = mixGrip(gripOf(A, nom, 'l'), gripOf(B, nom, 'l'), w);
+        if (GN) { lt = new T.Vector3().fromArray(GN.g); O.localToWorld(lt); }
+      }
+      if (lt) solveBest(K2.arm[1], lt, 6);
+      var wq2 = null;
+      if (K2.off) {
+        var GLq = GL || mixGrip(gripOf({ g: [0, 0, 0], v: A.lv, a: A.la }, null), gripOf({ g: [0, 0, 0], v: B.lv, a: B.la }, null), w);
+        wq2 = new T.Quaternion(); toolQuat(O, GLq, wq2); setGripQuat(K2.gL, wq2);
+      }
+      // ---- blend with DC3D's pose
+      for (i = 0; i < J.length; i++) K2.sol[i] = J[i].o[J[i].k][J[i].ax];
+      K2.last = Array.prototype.slice.call(K2.sol);
+      if (blend < 1) {
+        for (i = 0; i < J.length; i++) J[i].o[J[i].k][J[i].ax] = K2.dc[i] + (K2.sol[i] - K2.dc[i]) * blend;
+        O.updateMatrixWorld(true); if (G) setGripQuat(K2.gR, wq); if (wq2) setGripQuat(K2.gL, wq2);
+      }
+      // ---- the stroke lands: at the tool's working end
+      stat.err = [+(K2.arm[0].err || 0).toFixed(3), +(lt ? K2.arm[1].err || 0 : 0).toFixed(3), +(K2.legs[0].ch.err || 0).toFixed(3), +(K2.legs[1].ch.err || 0).toFixed(3)];
+      stat.pose = trade; stat.phase = +kt.phase.toFixed(3); stat.key = kt.a + '>' + kt.b + ':' + w.toFixed(2);
+      if (kt.hit && blend > 0.8 && kt.stroke !== fired && hooks && hooks.impact) {
+        fired = kt.stroke; stat.impacts++;
+        var tip = null;
+        O.updateMatrixWorld(true);
+        if (P) { tip = new T.Vector3().fromArray(P.c); P.g.localToWorld(tip); }
+        else if (G) { tip = new T.Vector3().fromArray(G.g); O.localToWorld(tip); }
+        stat.tip = tip ? [+tip.x.toFixed(3), +tip.y.toFixed(3), +tip.z.toFixed(3)] : null;
+        hooks.impact(trade, tip, !!kt.last);
+      }
+    }
+    // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
+    function place(trade, station, rot0) {
+      var S = TRADES[trade]; if (!S || S.at == null) return null;
+      var rot = S.rot != null ? S.rot : rot0;
+      var key = fullKey(S, S.at === 'H' ? 'H' : S.track[0][1]);
+      var pc = key.p || key.g; if (!pc) return null;
+      var st = STATION[trade];
+      if (trade === 'mining' && station) st = { x: station.x - 0.22, z: station.z + 0.04 };
+      if (trade === 'skinning' && station) st = { x: station.x - 0.13, z: station.z };
+      var cs = Math.cos(rot), sn = Math.sin(rot);
+      if (S.tree) {
+        // the edge bites the trunk: the trunk's middle lies past the edge, along its face
+        var v = norm(key.v), f = norm(cross(v, key.a)), fx = f[0] * cs + f[2] * sn, fz = -f[0] * sn + f[2] * cs;
+        st = { x: S.tree.x - fx * S.tree.r, z: S.tree.z - fz * S.tree.r };
+      }
+      if (!st) return null;
+      if (S.fish) rot = Math.atan2(st.x - 0.1, st.z + 1.9);
+      cs = Math.cos(rot); sn = Math.sin(rot);
+      return { x: st.x - (pc[0] * cs + pc[2] * sn), z: st.z - (-pc[0] * sn + pc[2] * cs), rot: rot };
+    }
+    function info(fig, ctx, spec) {
+      var trade = ctx && ctx.trade, S = TRADES[trade], K2 = fig && fig.afkWork, tt = toolTier(trade, spec, ctx && ctx.tier);
+      return {
+        pose: stat.pose, key: stat.key, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
+        tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
+        off: K2 && K2.off ? { name: K2.off.name, art: !!K2.off.art } : (S && S.off && stat.pose ? { name: S.off, art: false, missing: true } : null),
+        clothes: S && stat.pose ? { trade: trade, chest: CLOTHES[trade].fam, hat: K2 && K2.hat ? CLOTHES[trade].hat : null, apron: K2 && K2.apron ? CLOTHES[trade].apron : null } : null,
+        art: Object.assign({}, ART_ST)
+      };
+    }
+    return { look: look, cycle: cycle, update: update, place: place, detach: detach, info: info, toolTier: toolTier, artData: artData,
+      TRADES: TRADES, TOOLS: TOOLS, CLOTHES: CLOTHES };
+  }
+
+  window.AFKWork = { create: create, TRADES: TRADES, TOOLS: TOOLS, CLOTHES: CLOTHES, GATHER_TOOL: GATHER_TOOL };
+})();
