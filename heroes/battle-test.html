@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Depthcrawl Heroes - battle test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0908; color: #eadfc8; font-family: Georgia, serif; overflow: hidden; }
+  #field { position: fixed; inset: 0; }
+  #after { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+  #after pre { max-width: 90vw; max-height: 60vh; overflow: auto; background: #1a140e; border: 1px solid #6b5326; padding: 10px; font-size: 12px; }
+  #after button { min-height: 46px; padding: 0 18px; font: 16px Georgia, serif; background: #3a2e1c; color: #f0dcae; border: 1px solid #8a6a2a; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div id="field"></div>
+<div id="after"><div id="sum"></div><pre id="res"></pre><button id="again">Fight again</button></div>
+<script src="vendor/three.min.js"></script>
+<script src="m3d.js"></script>
+<script src="src/data.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/battle.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/battle3d.js"></script>
+<script>
+/* battle-test.html - a standalone 3D battle from URL parameters:
+     a, d       attacker / defender faction (kingdom undead inferno horde wilds sands deep peaks), or 'mixed'
+     tier       the highest tier in each army (1-7, default 7 for mixed, 4 otherwise); the army is tiers tier-6..tier
+     seed       the battle seed (default 5)
+     auto       1: both sides AI (watch it play out); default: the attacker is yours
+     human      'attacker' | 'defender' | 'both' | 'none'
+     terrain    grass deadland lava rough forest sand rock snow swamp (default: the defender's faction terrain)
+     weeks      army size in weeks of growth (default 2)
+     noend      1: no end screen (resolve at once)
+     heroes     0: no heroes */
+(function () {
+  var q = {}; location.search.replace(/^\?/, '').split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); });
+  var D = DH.data, B = DH.battle;
+  var seed = +q.seed || 5, weeks = +q.weeks || 2;
+  var MIXED_A = ['duelist', 'warhawk', 'gnoll', 'hydra', 'blackdragon', 'sovereign', 'manticore'];
+  var MIXED_D = ['skeleton', 'wight', 'sandworm', 'purpleworm', 'wyrm', 'balor', 'vampyre'];
+  function army(fac, tier, mixed) {
+    var out = [];
+    if (mixed) {
+      mixed.forEach(function (k) { var u = D.UNITS[k]; out.push({ unit: k, count: Math.max(1, Math.round(u.growth * weeks * (u.tier >= 6 ? 0.6 : 1))) }); });
+      return out;
+    }
+    var units = D.FACTIONS[fac].units, hi = Math.max(1, Math.min(7, tier)), lo = Math.max(1, hi - 6);
+    for (var t = lo; t <= hi; t++) { var u = D.UNITS[units[t - 1]]; out.push({ unit: u.key, count: Math.max(1, Math.round(u.growth * weeks)) }); }
+    return out;
+  }
+  function hero(fac, side) {
+    if (q.heroes === '0') return null;
+    var f = fac && D.FACTIONS[fac];
+    return { name: f ? D.HERO_NAMES[fac][side] : (side ? 'Morvane the Pale' : 'Sir Aldric Vane'), cls: f ? f.heroClass : (side ? 'Wizard' : 'Paladin'),
+      atk: 2, def: 2, pow: 3, kno: 4, mana: 40, spells: D.SPELL_KEYS.slice() };
+  }
+  var a = q.a || 'mixed', d = q.d || 'mixed', mixed = a === 'mixed' && d === 'mixed';
+  var tier = +q.tier || (mixed ? 7 : 4);
+  var human = q.human || (q.auto === '1' ? 'none' : 'attacker');
+  var humanSides = human === 'both' ? ['attacker', 'defender'] : human === 'none' ? [] : [human];
+  var terrain = q.terrain || (d !== 'mixed' ? D.FACTIONS[d].terrain : 'grass');
+
+  function makeBattle() {
+    return B.create({
+      seed: seed,
+      attacker: { army: army(a, tier, a === 'mixed' ? MIXED_A : null), hero: hero(a === 'mixed' ? null : a, 0), name: a === 'mixed' ? 'Alliance' : D.FACTIONS[a].name, ai: humanSides.indexOf('attacker') < 0 },
+      defender: { army: army(d, tier, d === 'mixed' ? MIXED_D : null), hero: hero(d === 'mixed' ? null : d, 1), name: d === 'mixed' ? 'Horde of the Deep' : D.FACTIONS[d].name, ai: humanSides.indexOf('defender') < 0 }
+    });
+  }
+  function go() {
+    document.getElementById('after').style.display = 'none';
+    var b = makeBattle();
+    b.map = { kind: 'hero', terrain: terrain };
+    var log = [];
+    var p = DHBattleView.open(document.getElementById('field'), b, {
+      humanSides: humanSides, terrain: terrain, endScreen: q.noend !== '1',
+      onLog: function (t) { log.push(t); }
+    });
+    window.__battle = { b: b, promise: p, log: log, result: undefined, done: false };
+    p.then(function (r) {
+      window.__battle.result = r; window.__battle.done = true;
+      document.getElementById('after').style.display = 'flex';
+      document.getElementById('sum').textContent = r ? (r.winner === 0 ? 'Attacker' : 'Defender') + ' wins in ' + r.rounds + ' rounds (' + r.reason + ')' : 'Closed';
+      document.getElementById('res').textContent = JSON.stringify(r, null, 1);
+    });
+  }
+  document.getElementById('again').addEventListener('click', function () { seed++; go(); });
+  window.__go = go;
+  if (!window.DC3D || !DC3D.supported()) { document.body.innerHTML = '<p style="padding:20px">This page needs WebGL.</p>'; return; }
+  go();
+})();
+</script>
+</body>
+</html>
