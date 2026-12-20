@@ -135,6 +135,7 @@ async function clicks(browser) {
         const tipTxt = await page.evaluate(() => { const t = document.querySelector('.dhb-tip'); return t && t.style.display !== 'none' ? t.textContent : ''; });
         ok(/Damage/.test(tipTxt), label + ': hovering an enemy previews the damage ("' + tipTxt.slice(0, 80) + '")');
         hovered = true;
+        await page.screenshot({ path: path.join(OUT, 'battle-hover.png') });
       }
       const n0 = await page.evaluate(() => __battle.log.length);
       await page.mouse.click(p.x - 3, p.y + 2);

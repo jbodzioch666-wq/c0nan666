@@ -140,6 +140,7 @@
     '.dhb-veil{position:absolute;inset:0;background:radial-gradient(#1c1610,#060504);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;transition:opacity .4s}',
     '.dhb-veil .t{font-size:22px;color:#f0c860}.dhb-veil .s{font-size:13px;color:#a89470}',
     '.dhb-veil .pb{width:min(320px,70vw);height:6px;border-radius:3px;background:#2a2016;overflow:hidden}.dhb-veil .pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,#f0c860);transition:width .2s}',
+    '.dhb-dim{position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.25),rgba(0,0,0,.6));z-index:4;pointer-events:none}',
     '.dhb-hidden{display:none!important}',
     '@media (max-width:700px),(max-height:500px){.dhb-hero{min-width:0;max-width:34vw;font-size:11px;padding:3px 6px}.dhb-hero b{font-size:12px}.dhb-hero .st{display:none}',
     '.dhb-oi{width:34px;height:40px}.dhb-oi.cur{width:44px;height:52px}.dhb-order{max-width:56vw;padding:3px 4px;gap:3px}.dhb-log{max-width:40vw;font-size:11px}.dhb-btn{min-width:46px;min-height:46px;padding:0 8px;font-size:13px}.dhb-ft{font-size:16px}}'
@@ -195,12 +196,12 @@
       '<button class="dhb-btn" data-a="speed" title="Animation speed">1x</button>' +
       '<button class="dhb-btn" data-a="skip" title="Skip animations (Space)">Skip</button>' +
       '</div>' +
-      '<div class="dhb-panel dhb-book dhb-hidden"></div><div class="dhb-panel dhb-end dhb-hidden"></div>' +
+      '<div class="dhb-dim dhb-hidden"></div><div class="dhb-panel dhb-book dhb-hidden"></div><div class="dhb-panel dhb-end dhb-hidden"></div>' +
       '<div class="dhb-veil"><div class="t">Mustering the armies&hellip;</div><div class="pb"><i></i></div><div class="s"></div></div>';
     container.appendChild(rootEl);
     var $ = function (q) { return rootEl.querySelector(q); };
     var cv = $('.dhb-cv'), fxEl = $('.dhb-fx'), orderEl = $('.dhb-order'), tipEl = $('.dhb-tip'), logEl = $('.dhb-log'),
-      barEl = $('.dhb-bar'), bookEl = $('.dhb-book'), endEl = $('.dhb-end'), veilEl = $('.dhb-veil'), bannerEl = $('.dhb-banner');
+      barEl = $('.dhb-bar'), bookEl = $('.dhb-book'), endEl = $('.dhb-end'), veilEl = $('.dhb-veil'), bannerEl = $('.dhb-banner'), dimEl = $('.dhb-dim');
     var heroEls = [rootEl.querySelector('.dhb-hero[data-s="0"]'), rootEl.querySelector('.dhb-hero[data-s="1"]')];
     var btn = {}; Array.prototype.forEach.call(barEl.querySelectorAll('button'), function (x) { btn[x.getAttribute('data-a')] = x; });
     btn.speed.textContent = speed + 'x';
@@ -247,7 +248,7 @@
     // ground: the terrain's own floor stone/earth over a wide plane, a darker apron beyond the field
     var groundMat = null;
     (function () {
-      try { groundMat = D3.scenery.material(LOOK.theme, LOOK.part, { tag: 'dhb', damp: LOOK.damp, wet: false }); } catch (e) { groundMat = null; }
+      try { groundMat = own(D3.scenery.material(LOOK.theme, LOOK.part, { tag: 'dhb', damp: LOOK.damp, wet: false }).clone()); } catch (e) { groundMat = null; }
       if (groundMat && groundMat.specular) { groundMat.specular.multiplyScalar(LOOK.spec != null ? LOOK.spec : 0.3); groundMat.shininess = Math.min(groundMat.shininess || 30, 20); }
       if (!groundMat) groundMat = own(new T.MeshStandardMaterial({ color: 0x5a5040, roughness: 0.95 }));
       if (LOOK.gk) groundMat.color.setRGB(LOOK.gk[0], LOOK.gk[1], LOOK.gk[2]);
@@ -318,8 +319,8 @@
     var arrowMesh = (function () {
       var s = new T.Shape(); s.moveTo(-0.07, -0.22); s.lineTo(0.07, -0.22); s.lineTo(0.07, 0.02); s.lineTo(0.16, 0.02); s.lineTo(0, 0.24); s.lineTo(-0.16, 0.02); s.lineTo(-0.07, 0.02); s.closePath();
       var g = own(new T.ShapeGeometry(s)); g.rotateX(-Math.PI / 2);
-      var m = new T.Mesh(g, own(new T.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.9, depthWrite: false, side: T.DoubleSide })));
-      m.position.y = 0.03; m.renderOrder = 5; m.visible = false; world.add(m); return m;
+      var m = new T.Mesh(g, own(new T.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: T.DoubleSide })));
+      m.scale.setScalar(1.35); m.position.y = 0.03; m.renderOrder = 19; m.visible = false; world.add(m); return m;
     })();
 
     // ---------------------------------------------------------------- backdrop and obstacles
@@ -432,8 +433,8 @@
       var s = (b.seed | 0) + 77, list = [], dead = [];
       b.obstacles.forEach(function (hx, i) {
         var p = hexXZ(hx), kind = LOOK.ob;
-        if (kind === 'tree') list.push({ kind: (LOOK.decor === 'forest' && i % 2) ? 'pine' : 'oak', x: p[0], y: 0, z: p[1], scale: 0.42 + R0() * 0.12, seed: s + i * 13 });
-        else if (kind === 'deadtree') { dead.push({ kind: 'oak', x: p[0], y: 0, z: p[1], scale: 0.4 + R0() * 0.12, seed: s + i * 13, leaves: false }); addRock(p[0] + 0.22, p[1] + 0.12, 0.16, s + i, '#6a6660'); }
+        if (kind === 'tree') list.push({ kind: (LOOK.decor === 'forest' && i % 2) ? 'pine' : 'oak', x: p[0], y: 0, z: p[1], scale: 0.27 + R0() * 0.05, seed: s + i * 13 });
+        else if (kind === 'deadtree') { dead.push({ kind: 'oak', x: p[0], y: 0, z: p[1], scale: 0.34 + R0() * 0.08, seed: s + i * 13, leaves: false }); addRock(p[0] + 0.22, p[1] + 0.12, 0.16, s + i, '#6a6660'); }
         else {
           addRock(p[0], p[1], 0.36 + R0() * 0.08, s + i * 3, LOOK.rock);
           addRock(p[0] + (R0() - 0.5) * 0.4, p[1] + (R0() - 0.5) * 0.3, 0.16 + R0() * 0.08, s + i * 3 + 1, LOOK.rock);
@@ -530,7 +531,7 @@
       var tier = u.tier || 4;
       var s = 1.3 * (0.94 + 0.025 * tier);
       if (h.height * s < 0.58) s = 0.58 / h.height;                       // tiny ones (wolf, hawk, jackal) read at a glance
-      var lim = 1.1 + 0.17 * tier;                                     // the big ones: about 2 hexes at tier 7
+      var lim = 1.2 + 0.1 * tier;                                     // the big ones: about 2 hexes at tier 7
       if (ext * s > lim) s = lim / ext;
       var maxH = 0.95 + 0.17 * tier;
       if (h.height * s > maxH) s = maxH / h.height;
@@ -927,7 +928,6 @@
       lastStrike = { att: f, def: t };
       if (useBreath) {
         var c = chest(f), tc = chest(t);
-        setTimeout(function () { }, 0);
         await wait(hit * 0.6);
         for (var i = 0; i < 18; i++) {
           var k = i / 18; glow(lerp(c.x, tc.x, 0.2), c.y + 0.1, lerp(c.z, tc.z, 0.2), '#ff8a30', { vx: (tc.x - c.x) * (1.4 + Math.random()), vy: (Math.random() - 0.4) * 0.6, vz: (tc.z - c.z) * (1.4 + Math.random()) + (Math.random() - 0.5) * 0.6, life: 0.5 + Math.random() * 0.3, size: 0.3 + Math.random() * 0.3, size1: 0.5 });
@@ -963,7 +963,7 @@
     var _v1 = new T.Vector3(), _v2 = new T.Vector3();
     async function missile(kind, a, z, dist) {
       var g = D3.projectile(kind);
-      g.scale.setScalar(kind === 'arrow' ? 1.35 : 1.6);
+      g.scale.setScalar(kind === 'arrow' ? 2.0 : 2.2);
       scene.add(g); inFlight++;
       var arc = Math.min(1.6, dist * 0.09), dur = 0.22 + dist * 0.04;
       var prev = a.clone();
@@ -972,6 +972,7 @@
         g.position.set(x, y, zz);
         _v1.set(x - prev.x, y - prev.y, zz - prev.z); if (_v1.lengthSq() > 1e-8) D3.aim(g, _v1.normalize());
         prev.set(x, y, zz);
+        glow(x, y, zz, '#fff2d0', { life: 0.22, size: 0.09, size1: 0.01 });
       });
       scene.remove(g); inFlight--;
       g.traverse(function (m) { if (m.isMesh && m.geometry && !m.geometry.userData.shared) { /* the game's ammo geometry is cached: leave it */ } });
@@ -1041,7 +1042,7 @@
         return true;
       });
     }
-    setInterval(function () { if (!closed) sweepCorpses(); }, 500);
+    var sweepIv = setInterval(function () { if (!closed) sweepCorpses(); }, 500);
 
     async function playSpell(e) {
       await settle();
@@ -1089,8 +1090,8 @@
           var hexes = [e.target].concat(B.neighbors(e.target));
           var falls = hexes.map(function (hx, n) {
             var q = hexXZ(hx);
-            return wait(n * 0.07).then(function () { return magicBolt(new T.Vector3(q[0] - 2.5, 9, q[1] - 3), new T.Vector3(q[0], 0.15, q[1]), col, 0.55, 0.42); })
-              .then(function () { bursts.burst(q[0], 0.1, q[1], '#5a4a3a', 14, 1.6); ringFx(q[0], q[1], '#ff8a30', 0.3, 1.3, 0.5); });
+            return wait(n * 0.1).then(function () { return magicBolt(new T.Vector3(q[0] - 2.2, 7, q[1] - 2.6), new T.Vector3(q[0], 0.15, q[1]), col, 0.85, 0.62); })
+              .then(function () { bursts.burst(q[0], 0.1, q[1], '#5a4a3a', 18, 1.8); glowBurst(q[0], 0.2, q[1], '#ffb040', 16, 2.2); ringFx(q[0], q[1], '#ff8a30', 0.3, 1.5, 0.6); });
           });
           await Promise.all(falls);
           shake = 0.35;
@@ -1413,7 +1414,7 @@
         };
         endEl.innerHTML = '<div class="dhb-end"><h2 style="color:' + (hs < 0 || res.winner === hs ? '#f0c860' : '#ff7a6a') + '">' + title + '</h2><div class="why">' + why + ' (' + res.rounds + ' rounds)</div>' +
           '<div class="dhb-cols">' + col(0) + col(1) + '</div><button class="dhb-btn dhb-continue" style="width:100%;margin-top:12px">Continue</button></div>';
-        endEl.classList.remove('dhb-hidden');
+        endEl.classList.remove('dhb-hidden'); dimEl.classList.remove('dhb-hidden');
         endEl.querySelector('.dhb-continue').addEventListener('click', function () { resolve(); });
       });
     }
@@ -1450,7 +1451,7 @@
       // compile every shader before the veil lifts, so the first blow does not stutter
       try { R.compile(scene, cam); } catch (e) { /* ignore */ }
       veil('', 1);
-      veilEl.style.opacity = 0; setTimeout(function () { veilEl.classList.add('dhb-hidden'); }, 450);
+      veilEl.style.opacity = 0; veilEl.style.pointerEvents = 'none'; setTimeout(function () { veilEl.classList.add('dhb-hidden'); }, 450);
       phase = 'play'; setButtons();
       banner('To battle!', 1.2);
       await run();
@@ -1474,6 +1475,8 @@
       await wait(0.6);
       var hs = human[0] !== human[1] ? (human[0] ? 0 : 1) : -1;
       banner(hs >= 0 ? (resultVal.winner === hs ? 'Victory!' : 'Defeat') : sideName[resultVal.winner] + ' wins', 1.5);
+      var wh = heroFig[resultVal.winner]; if (wh) { try { wh.h.play('cast'); } catch (e) { /* ignore */ } }
+      await wait(1.0);
       if (opts.endScreen !== false) await showEnd(resultVal);
       if (closed) return;
       var r = resultVal;
@@ -1484,7 +1487,7 @@
     self.close = function (val) {
       if (closed) return; closed = true;
       if (cur === self) cur = null;
-      cancelAnimationFrame(raf); clearInterval(wd);
+      cancelAnimationFrame(raf); clearInterval(wd); clearInterval(sweepIv);
       var w = waits; waits = []; w.forEach(function (x) { x.res(); });
       var tw = tweens; tweens = []; tw.forEach(function (x) { x.res(); });
       if (inputRes) { var r = inputRes; inputRes = null; r([]); }
