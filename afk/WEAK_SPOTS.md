@@ -22,6 +22,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
   tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest); the coat's hem is smooth
   under the skirt weights and does not swing. (2026-12-21)
+- **Tiefling face (`hex`)**: the skin reads grainy and shiny on the forehead and cheeks close up (the red skin edit's
+  photo noise and the flattened normals); the grimoire in idle reads as a pale box with red smears from the game's
+  camera distance. (2026-12-21, review)
 - **Hexbinder grimoire (`hex_grimoire`)**: the uvs are a patchwork (the remeshed block), so close up the cover shows
   small pale flecks along the seams and the iron corners read as pale gold; held by the fist on the cover's side, the
   fingers sit on the cover rather than round the spine. In a cast DC3D raises the arm to read: the shut book is held up
