@@ -25,7 +25,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
     try{ head = cp.execSync('git ls-tree --name-only HEAD models/', { cwd:ROOT, encoding:'utf8' }); }catch(e){ head = ''; }
     for (const p of head.split('\n').map(s=>s.trim()).filter(s=>/^models\/\w+\.js$/.test(s) && !TOUCHED.includes(s.slice(7, -3)))){ const was = cp.execSync('git show HEAD:' + p, { cwd:ROOT, maxBuffer:1 << 26 }), now = fs.readFileSync(path.join(ROOT, p)); if (!was.equals(now)) changed.push(p); }
     if (changed.length) throw new Error('the kits left alone are as they were: ' + changed); }
-  const DEAD = { 'giant crocodile':[1.2, 0.003], 'giant constrictor snake':[0.4, 0.01], 'poison wyrm':[0.4, 0.015], 'apep':[0.6, 0.011], 'giant frog':[1.2, 0.012], 'giant toad':[1.35, 0.016] };   /* (top / standing at most, stretched share of the triangles at most) */
+  const DEAD = { 'giant crocodile':[1.2, 0.003], 'giant constrictor snake':[0.4, 0.01], 'poison wyrm':[0.4, 0.015], 'apep':[0.6, 0.013] /* (RS-984: counted against the standing pose, whose fore-body now twists to level the head: 1.12%, it was 0.9%; the dead pose is as it was) */, 'giant frog':[1.2, 0.012], 'giant toad':[1.35, 0.016] };   /* (top / standing at most, stretched share of the triangles at most) */
   const r = await page.evaluate(async DEAD=>{ const T = THREE, out = { dead:{}, eyes:{} };
     out.ready = await mobkReady(['lion', 'rat', 'bear', 'wolf', 'croc', 'python', 'cobra', 'apep', 'frog', 'toad', 'thrall']);
     const sr = v=>{ v = Math.max(0, v/1.12); return v <= 0.0031308 ? v*12.92 : 1.055*Math.pow(v, 1/2.4) - 0.055; };

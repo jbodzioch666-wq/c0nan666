@@ -83,7 +83,7 @@ module.exports = async page=>{ page.setDefaultTimeout(0);
   for (const k in WANT){ const g = r.ground[k];
     if (g.deep){ if (g.under > 0.002*g.buried + 5 || !(g.hole < g.mound*1.2) || !(g.buried > 100)) fail('the ' + k + ' rises out of its hole: its tail down the hole, nothing under the floor away from it', g); }
     else if (Math.abs(g.low) > 0.03*g.H) fail('the ' + k + ' stands on the floor', g); }
-  const LIM = { 'asp':[20, 60], 'sandworm':[20, 60], 'greater sandworm':[20, 60], 'purple worm':[20, 60], 'remorhaz':[30, 120], 'remorhaz elder':[30, 120] };
+  const LIM = { 'asp':[20, 110] /* (RS-984: its fore-body twists to level the head - 70 on the wind-up, it was 26) */, 'sandworm':[20, 60], 'greater sandworm':[20, 60], 'purple worm':[20, 60], 'remorhaz':[30, 120], 'remorhaz elder':[30, 120] };
   for (const k in LIM){ const st = r.stretch[k], L = LIM[k]; for (const pn in st){ const hard = pn==='windup' || pn==='strike'; if (st[pn] > (hard ? L[1] : L[0])) fail('the ' + k + ' is not torn in the ' + pn + ' pose (limits ' + L + ')', st); } }
   for (const k of ['sandworm', 'greater sandworm', 'purple worm']){ const h = r.head[k]; if (!h.mouth || h.teeth < 20 || !(h.ahead > -0.02)) fail("the " + k + "'s maw of teeth is at its front, at or ahead of the head bone (the sandworm's deep in its gape, at the hinge)", h); }
   for (const k of ['asp', 'remorhaz', 'remorhaz elder']){ const h = r.head[k]; if (!(Math.abs(h.jaw) > 0.1)) fail('the ' + k + ' opens its jaw to strike', h); }

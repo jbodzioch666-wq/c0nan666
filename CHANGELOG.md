@@ -1,3 +1,10 @@
+## RS-984 - Heads Up
+
+Snakes held their heads wrong, and a snake that had struck once stood twisted for the rest of the fight.
+
+- **After a strike:** the giant constrictor snake, the asp, Apep and the forest wyrm no longer stand with the neck rolled over, the pale belly out and the head on its side once they have struck or been hit. The game took each strike's lunge for a short crawl out and back, and the body kept a kink at the foot of the neck. The coil now stays where it lies and only the fore-body reaches into the bite.
+- **Head level:** every crawling snake (the poison wyrm too) now carries its head the right way up: at rest, where it was tilted well over to one side, and after it has crawled away and turned back to you, where it could end up on its back. The neck twists low down, where it rises from the coil, and the belly of the raised part faces the way the snake looks.
+
 ## RS-983 - Eight Legs
 
 The spiders, scorpions and the crab were the last balloon-bodied creatures. All are rebuilt as realistic models that walk, strike and die on their old animation.
