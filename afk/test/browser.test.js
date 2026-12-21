@@ -805,6 +805,40 @@ test('save-reload', async () => {
   await page.evaluate(() => { __afk.timeScale = 1; });
 });
 
+test('characters', async () => {
+  // the Menu's characters: a second hero made from the Menu, both listed, the first taken up again (with its own save),
+  // the new-game screen's Back, the second deleted (2026-12-21)
+  await ensure();
+  await page.evaluate(() => { if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); __afk.save(); });
+  const first = await page.evaluate(() => ({ name: __afk.state.name, lvl: __afk.state.hero.lvl }));
+  await page.click('#menuBtn');
+  await waitFn(page, () => document.querySelectorAll('.charrow').length >= 1);
+  check(await page.evaluate(() => /Playing/.test(document.querySelector('.charrow.cur').innerText)), 'the hero being played is not marked');
+  await page.click('[data-m="newchar"]');
+  await waitFn(page, () => !!document.querySelector('#ngStart') && !!document.querySelector('#ngBack'));
+  await page.fill('#ngName', 'Second'); await page.click('#ngStart');
+  await waitFn(page, () => !!(__afk.state && __afk.state.name === 'Second'));
+  await page.click('#menuBtn');
+  await waitFn(page, () => document.querySelectorAll('.charrow').length === 2);
+  const rows = await page.$$eval('.charrow', r => r.map(x => x.innerText.replace(/\s+/g, ' ')));
+  check(rows.some(r => r.indexOf(first.name) >= 0 && /Play/.test(r)) && rows.some(r => /Second.*Playing/.test(r)), 'roster rows: ' + rows.join(' | '));
+  await Promise.all([page.waitForNavigation(), page.click('.charrow:not(.cur) [data-m="charplay"]')]);
+  await waitFn(page, () => !!(window.__afk && __afk.state));
+  const back = await page.evaluate(() => ({ name: __afk.state.name, lvl: __afk.state.hero.lvl }));
+  check(back.name === first.name && back.lvl === first.lvl, 'not the first hero back: ' + JSON.stringify([first, back]));
+  await page.evaluate(() => { if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); });
+  await page.click('#menuBtn'); await waitFn(page, () => !!document.querySelector('[data-m="newchar"]'));
+  await page.click('[data-m="newchar"]'); await waitFn(page, () => !!document.querySelector('#ngBack'));
+  await Promise.all([page.waitForNavigation(), page.click('#ngBack')]);
+  await waitFn(page, n => !!(window.__afk && __afk.state && __afk.state.name === n), first.name);
+  await page.evaluate(() => { if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); });
+  await page.click('#menuBtn'); await waitFn(page, () => document.querySelectorAll('.charrow').length === 2);
+  await page.click('.charrow:not(.cur) [data-m="chardel1"]'); await page.click('.charrow:not(.cur) [data-m="chardel2"]');
+  await waitFn(page, () => document.querySelectorAll('.charrow').length === 1);
+  check(await page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('depthcrawl-afk-char:') === 0).length === 0), 'a deleted hero left a save slot');
+  await page.click('#modal [data-m="close"]');
+});
+
 test('v1-save', async () => {
   // a v1 save (the rules test's migration case) in localStorage: the page loads it and plays on
   const v1 = {

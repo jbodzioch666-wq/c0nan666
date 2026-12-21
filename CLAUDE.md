@@ -652,6 +652,13 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   the scene and the log. A frame of 0.25 - 2 s still steps through the scene; longer is stepped silently; more than
   30 s (a tab back from hidden, or on load from `lastSeen`) runs `AFK.offline` and shows the summary (from 60 s).
   Nothing renders while the tab is hidden.
+- **Characters** (2026-12-21, the Menu): up to 8 heroes in one browser. The one being played keeps its save under
+  `depthcrawl-afk` as before; the others wait under `depthcrawl-afk-char:<id>` with their own lastSeen (taking one up
+  again reloads the page and runs its time away, so an idle hero carries on with its last task, capped as usual). Roster
+  `depthcrawl-afk-chars` = `{cur, list [{id, name, cls, people, lvl, seen}], back}` (a save from before joins it on the
+  first save). `game.characters / switchTo(id) / createNew() / cancelNew() / deleteChar(id) / reset()` (reset deletes the
+  hero being played and takes up the next). Menu: a Characters list (Play, Delete twice), Create new character; the
+  new-game screen has Back to my heroes when there are others. Test `characters`.
 - Save: localStorage `depthcrawl-afk` = JSON `{v, lastSeen (ms), save: AFK.serialize(state)}`, every 10 s, on
   visibilitychange hidden, pagehide and beforeunload. The realm clock: on load `syncClock(lastSeen)` first, so the
   offline catch-up runs the realm on from where the save left it (and progress made away counts toward the day it

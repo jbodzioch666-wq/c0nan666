@@ -25,6 +25,56 @@
     if (!S) return;
     clock();
     try { localStorage.setItem(KEY, JSON.stringify({ v: 1, lastSeen: Date.now(), save: A.serialize(S) })); } catch (e) { /* storage refused */ }
+    noteChar();
+  }
+
+  // ---- characters (2026-12-21) ------------------------------------------------------
+  // several heroes in one browser: the one being played keeps its save under KEY (as before); the others wait under
+  // CHAR_KEY + id with their own lastSeen, so a hero taken up again catches up on its time away like any return.
+  // The roster (ROSTER_KEY) is { cur: id, list: [{ id, name, cls, people, lvl, seen }] }.
+  var ROSTER_KEY = 'depthcrawl-afk-chars', CHAR_KEY = 'depthcrawl-afk-char:', MAX_CHARS = 8;
+  function roster() {
+    var r = null;
+    try { r = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); } catch (e) { r = null; }
+    if (!r || !r.list) r = { cur: null, list: [] };
+    return r;
+  }
+  function putRoster(r) { try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); } catch (e) { /* ignore */ } }
+  function newCharId() { return 'h' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+  // the hero being played, in the roster (a save from before characters existed joins it here)
+  function noteChar() {
+    if (!S) return;
+    var r = roster();
+    if (!r.cur || !r.list.some(function (c) { return c.id === r.cur; })) { r.cur = newCharId(); r.list.push({ id: r.cur }); }
+    var c = r.list.filter(function (x) { return x.id === r.cur; })[0];
+    c.name = S.name || 'Hero'; c.cls = S.cls; c.people = S.people; c.lvl = S.hero.lvl; c.seen = Date.now();
+    putRoster(r);
+  }
+  // put the hero being played away in its own slot (KEY emptied); false when storage refused
+  function shelve() {
+    if (!S) return true;
+    save();
+    var r = roster(), raw = localStorage.getItem(KEY);
+    try { if (raw && r.cur) localStorage.setItem(CHAR_KEY + r.cur, raw); localStorage.removeItem(KEY); } catch (e) { return false; }
+    return true;
+  }
+  // stop saving this page's state and reload (boot reads KEY and runs the time away)
+  function reloadAs() {
+    window.removeEventListener('beforeunload', save); window.removeEventListener('pagehide', save);
+    S = null; location.reload();
+  }
+  function charList() {
+    var r = roster();
+    return r.list.map(function (c) { return { id: c.id, name: c.name, cls: c.cls, people: c.people, lvl: c.lvl, seen: c.seen, cur: c.id === r.cur && !!S }; });
+  }
+  function switchChar(id) {
+    var r = roster(); if (!r.list.some(function (c) { return c.id === id; })) return 'unknown';
+    if (id === r.cur && S) return null;
+    var raw = localStorage.getItem(CHAR_KEY + id); if (!raw) return 'missing';
+    if (!shelve()) return 'storage';
+    try { localStorage.setItem(KEY, raw); localStorage.removeItem(CHAR_KEY + id); } catch (e) { return 'storage'; }
+    r = roster(); r.cur = id; putRoster(r);
+    reloadAs(); return null;
   }
   function readSave() {
     try { var raw = localStorage.getItem(KEY); if (!raw) return null; var o = JSON.parse(raw); return { S: A.deserialize(o.save), lastSeen: o.lastSeen || Date.now() }; }
@@ -145,6 +195,7 @@
     start: function (o) {
       S = A.newGame({ name: o.name, people: o.people, cls: o.cls, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, now: Date.now(), tz: new Date().getTimezoneOffset() });
       A.setTask(S, { type: 'fight', zone: 'bramblewood' });
+      var r = roster(); r.cur = newCharId(); r.list.push({ id: r.cur }); delete r.back; putRoster(r);
       ctxShown = null; if (scene) scene.reset(); save(); ui.hideNewGame(); if (ui.newHero) ui.newHero(); ui.refresh();
     },
     save: function () { save(); },
@@ -153,7 +204,33 @@
       try { var n = A.deserialize(String(txt).trim()); S = n; clock(); ctxShown = null; if (scene) scene.reset(); save(); ui.refresh(); return null; }
       catch (e) { return e.message || String(e); }
     },
-    reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } S = null; ui.showNewGame(); },
+    // characters: list, play another, make a new one (the one played now is kept), leave the new-game screen, delete
+    characters: charList,
+    maxCharacters: MAX_CHARS,
+    switchTo: switchChar,
+    createNew: function () {
+      if (roster().list.length >= MAX_CHARS) return 'full';
+      if (!shelve()) return 'storage';
+      var r = roster(); r.back = r.cur; r.cur = null; putRoster(r);
+      S = null; ctxShown = null; if (scene) scene.reset(); ui.showNewGame(); return null;
+    },
+    cancelNew: function () { var r = roster(); if (r.back) return switchChar(r.back); var o = r.list[0]; return o ? switchChar(o.id) : 'none'; },
+    canCancelNew: function () { return !S && roster().list.length > 0; },
+    deleteChar: function (id) {
+      var r = roster();
+      if (id && id !== r.cur) { try { localStorage.removeItem(CHAR_KEY + id); } catch (e) { /* ignore */ } r.list = r.list.filter(function (c) { return c.id !== id; }); putRoster(r); return null; }
+      return game.reset();
+    },
+    // delete the hero being played; the next one on the roster is taken up, else a new game
+    reset: function () {
+      var r = roster(), was = r.cur;
+      try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+      r.list = r.list.filter(function (c) { return c.id !== was; }); r.cur = null; putRoster(r);
+      S = null;
+      if (r.list.length) { var nx = r.list[0].id, raw = localStorage.getItem(CHAR_KEY + nx);
+        if (raw) { try { localStorage.setItem(KEY, raw); localStorage.removeItem(CHAR_KEY + nx); } catch (e) { /* ignore */ } r.cur = nx; putRoster(r); reloadAs(); return null; } }
+      ui.showNewGame(); return null;
+    },
     // the new-game picture of a class and race in plain first gear of the class's own armour family; size [w, h] (the realistic
     // body drawn by AFKScene.portrait when the pair has one, else DC3D.portrait)
     portrait: function (o, size) {

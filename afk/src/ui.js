@@ -1825,21 +1825,39 @@
       else if (m === 'import') { var err = game.importSave($('#saveText').value); if (err) toast('Could not load: ' + err); else { ui.closeModal(); toast('Save loaded.'); } }
       else if (m === 'reset1') { b.style.display = 'none'; $('#reset2').style.display = ''; }
       else if (m === 'reset2') { ui.closeModal(); game.reset(); }
+      else if (m === 'newchar') { var er2 = game.createNew(); if (er2) toast(er2 === 'full' ? 'Eight heroes at most: delete one first.' : 'Could not put this hero away: ' + er2); else ui.closeModal(); }
+      else if (m === 'charplay') { var er3 = game.switchTo(b.getAttribute('data-id')); if (er3) toast('Could not take up that hero: ' + er3); }
+      else if (m === 'chardel1') { b.style.display = 'none'; var c2 = b.parentNode.querySelector('[data-m="chardel2"]'); if (c2) c2.style.display = ''; }
+      else if (m === 'chardel2') { game.deleteChar(b.getAttribute('data-id')); if (game.state) ui.showMenu(); }
     });
     el.modal.addEventListener('change', function (e) {
       if (e.target.id === 'optAuto') game.act(function (S) { S.settings.autoEquip = e.target.checked; return { ok: true }; });
       if (e.target.id === 'optGuide') game.act(function (S) { return A.guideHide(S, !e.target.checked); });
     });
+    function fmtAway(ms) { var m = Math.floor(ms / 60000); return m < 60 ? Math.max(1, m) + ' min' : m < 2880 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' days'; }
     ui.showMenu = function () {
       var S = game.state;
+      var chars = game.characters ? game.characters() : [];
+      var charRows = chars.map(function (c) {
+        var P = D.PEOPLES[c.people], K = D.CLASSES[c.cls];
+        return '<div class="charrow' + (c.cur ? ' cur' : '') + '">' + ico(iconUrl('people_' + c.people), P ? P.name.slice(0, 2) : '?', 'lg navi') +
+          '<div class="cn"><b>' + esc(c.name || 'Hero') + '</b><small>Level ' + (c.lvl || 1) + ' ' + esc(P ? P.name : '') + ' ' + esc(K ? K.name : '') + (c.cur ? '' : c.seen ? ' \u00b7 away ' + fmtAway(Date.now() - c.seen) : '') + '</small></div>' +
+          (c.cur ? '<span class="tag good">Playing</span>' : '<button class="btn sm" data-m="charplay" data-id="' + esc(c.id) + '">Play</button>' +
+            '<button class="btn sm ghost" data-m="chardel1">Delete</button><button class="btn sm danger" data-m="chardel2" data-id="' + esc(c.id) + '" style="display:none">Delete for good</button>') + '</div>';
+      }).join('');
+      var full = chars.length >= (game.maxCharacters || 8);
       modal('<h2>Menu</h2>' +
+        '<h3>Characters <small>' + chars.length + ' of ' + (game.maxCharacters || 8) + '</small></h3>' +
+        '<p class="hint">Each hero keeps their own save, realm and time away: one you are not playing carries on with their last task, as when the game is closed.</p>' +
+        '<div class="chars">' + charRows + '</div>' +
+        '<div class="row"><button class="btn" data-m="newchar"' + (full ? ' disabled title="Eight heroes at most"' : '') + '>Create new character</button></div>' +
         '<div class="row"><label class="tog"><input type="checkbox" id="optAuto"' + (S && S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>' +
         '<div class="row"><label class="tog"><input type="checkbox" id="optGuide"' + (S && !(S.guide && S.guide.hidden) ? ' checked' : '') + '> Show the First steps guide</label></div>' +
         '<h3>Save</h3><p class="hint">The game saves itself in this browser every few seconds. Copy the text to keep it elsewhere, or paste a save to load it.</p>' +
         '<textarea id="saveText" spellcheck="false" placeholder="Save text"></textarea>' +
         '<div class="row"><button class="btn" data-m="export">Export</button><button class="btn ghost" data-m="download">Download</button><button class="btn ghost" data-m="import">Import</button></div>' +
-        '<h3>Start over</h3><div class="row"><button class="btn danger" data-m="reset1">Reset the game</button>' +
-        '<button class="btn danger" id="reset2" data-m="reset2" style="display:none">Yes, delete my hero for good</button></div>' +
+        '<h3>Delete this hero</h3><div class="row"><button class="btn danger" data-m="reset1">Delete ' + esc(S ? S.name : 'hero') + '</button>' +
+        '<button class="btn danger" id="reset2" data-m="reset2" style="display:none">Yes, delete ' + esc(S ? S.name : 'my hero') + ' for good</button></div>' +
         '<div class="row end"><button class="btn ghost" data-m="close">Close</button></div>', 'menu');
     };
     ui.showSave = function () {
@@ -1926,7 +1944,7 @@
     ui.showNewGame = function () {
       var h = '<div class="ng"><h1>Depthcrawl <span>AFK</span></h1><p class="tagline">Choose a hero. Give them work. Come back to the spoils.</p>' +
         '<div class="ngrow"><div class="ngpre"><div class="pv" id="ngPortrait"></div><input id="ngName" maxlength="18" placeholder="Name your hero" value="' + esc(randomName()) + '"><div class="ngsum" id="ngSum"></div>' +
-        '<button class="btn big" id="ngStart">Begin</button></div>' +
+        '<button class="btn big" id="ngStart">Begin</button>' + (game.canCancelNew && game.canCancelNew() ? '<button class="btn ghost" id="ngBack">Back to my heroes</button>' : '') + '</div>' +
         '<div class="ngcol cls"><h3>Class</h3><div class="opts" id="ngClass"></div></div>' +
         '<div class="ngcol ppl"><h3>Race</h3><div class="opts" id="ngPeople"></div></div></div></div>';
       el.ng.innerHTML = h; el.ng.classList.remove('hidden');
@@ -1978,6 +1996,7 @@
           pick.people = fac[0] || D.CLASSES[pick.cls].peoples[0];
         }
       }
+      else if (b.id === 'ngBack') { var e4 = game.cancelNew(); if (e4) toast('Could not go back: ' + e4); return; }
       else if (b.id === 'ngStart') { var nm = ($('#ngName').value || '').trim() || 'Hero'; game.start({ name: nm, people: pick.people, cls: pick.cls }); return; }
       else return;
       ngRefresh(); preview();
