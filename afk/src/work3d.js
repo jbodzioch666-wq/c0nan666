@@ -34,7 +34,7 @@
   // blade's middle), the DC3D basis standing in until the art exists, two: where the second hand holds the handle (m from the grip)
   var TOOLS = {
     pickaxe: { m: 0.9, c: 'face', fb: 'War Pick', two: -0.16 }, woodaxe: { m: 0.9, c: 'face', fb: 'Battleaxe', two: -0.16 },
-    sickle: { m: 0.45, c: 'mid', fb: 'Sickle' }, harpoon: { m: 1.8, c: 'end', fb: 'Spear', two: 0.24 }, skinknife: { m: 0.25, c: 'end', fb: 'Dagger' },
+    sickle: { m: 0.45, c: 'mid', fb: 'Sickle' }, harpoon: { m: 1.8, c: 'end', fb: 'Spear', two: 0.24, artLen: 1.8, artGrip: 0.1 }, skinknife: { m: 0.25, c: 'end', fb: 'Dagger' },
     smithhammer: { m: 0.4, c: 'face', fb: 'Light Hammer' }, tongs: { m: 0.5, c: 'end' }, saw: { m: 0.65, c: 'mid', fb: 'Dagger' },
     mallet: { m: 0.35, c: 'face', fb: 'Club' }, chisel: { m: 0.25, c: 'end', fb: 'Dagger' }, awl: { m: 0.15, c: 'end', fb: 'Dagger' },
     headknife: { m: 0.16, c: 'end', fb: 'Dagger' }, shears: { m: 0.25, c: 'end', fb: 'Dagger' }, needle: { m: 0.1, c: 'end', fb: 'Dagger' },
@@ -261,7 +261,14 @@
       else if (tint) { if (G.rest) g.add(new T.Mesh(G.rest, restMat())); if (G.metal) g.add(new T.Mesh(G.metal, metalMat(tier, temper))); }
       else g.add(new T.Mesh(G.all, restMat()));
       g.traverse(function (m) { if (m.isMesh) { m.castShadow = true; m.userData.afkOwn = true; } });
-      return { g: g, box: G.box, art: true, name: name };
+      var box = G.box;
+      // (artLen: scale the art to this length; artGrip: hold it this share of its length from the butt, not where the art put the grip)
+      if (Tl && (Tl.artLen || Tl.artGrip != null)) {
+        var k = Tl.artLen ? Tl.artLen / Math.max(0.05, box[4] - box[1]) : 1, dy = Tl.artGrip != null ? -(box[1] + (box[4] - box[1]) * Tl.artGrip) * k : 0;
+        var inner = new T.Group(); while (g.children.length) inner.add(g.children[0]); inner.scale.setScalar(k); inner.position.y = dy; g.add(inner);
+        box = [box[0] * k, box[1] * k + dy, box[2] * k, box[3] * k, box[4] * k + dy, box[5] * k];
+      }
+      return { g: g, box: box, art: true, name: name };
     }
     // the stand-in: the figure's own DC3D weapon (built from the look's basis) or, for the runestone, DC3D's crystal
     function fallbackPiece(name, fig) {
@@ -441,9 +448,17 @@
       O.updateMatrixWorld(true);
       if (where === 'head') {
         var hd = r.head; if (!hd) return null; hd.getWorldScale(ws);
-        hd.getWorldPosition(V1); V2.set(0, 0, 0); O.localToWorld(V2);
-        V1.y = V2.y + hH * 0.985; hd.worldToLocal(V1);
-        P.g.position.copy(V1); P.g.scale.setScalar(k / ws.x); hd.add(P.g);
+        // the head's own shape in its own frame (whatever the pose is now): the hat sits on its top, square to the head
+        var bb = new T.Box3(), tb = new T.Box3(), inv = new T.Matrix4().copy(hd.matrixWorld).invert(), mm = new T.Matrix4();
+        hd.traverse(function (m) {
+          if (!m.isMesh || !m.geometry || m.userData.afkOwn || !m.visible) return;
+          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+          tb.copy(m.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv, m.matrixWorld)); bb.union(tb);
+        });
+        if (!bb.isEmpty()) V1.set((bb.min.x + bb.max.x) / 2, bb.max.y - (bb.max.y - bb.min.y) * 0.04, (bb.min.z + bb.max.z) / 2 - (bb.max.z - bb.min.z) * 0.04);
+        else { hd.getWorldPosition(V1); V2.set(0, 0, 0); O.localToWorld(V2); V1.y = V2.y + hH * 0.985; hd.worldToLocal(V1); }
+        P.g.position.copy(V1); P.g.rotation.set(0, 0, 0); P.g.scale.setScalar(k / ws.x); hd.add(P.g);
+        P.headBox = bb.isEmpty() ? null : [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z];
       } else {
         var hp = r.hips; hp.getWorldScale(ws);
         var front = 0.085 * hH / 0.86;

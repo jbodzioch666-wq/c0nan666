@@ -520,7 +520,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     the carcass). Tools in hand (`TOOLS`): the hero's own gathering tool (`state.tools` tier and tempering tint the
     metal) or the craft's tool (tier of the best smithing the hero can do); art from `afk/art/<name>.js`
     (`window.AFKArt[name] = {box, p, n, c, i, grip, len}`, loaded on demand by script injection, a missing file is
-    fine: a DC3D weapon of that shape stands in). Work clothes (`CLOTHES`): the look rebuilt with a trade's jerkin or
+    fine: a DC3D weapon of that shape stands in). The art (2026-12-20): 24 image-to-3D pieces (FLUX.2 klein ->
+    TRELLIS.2 -> Blender, 3000 tris, vertex colours; scripts in `tools/afk-art/`): every tool but the loupe (came out
+    as a cylinder, dropped), apron_smith, apron_cloth, hat_brim, cap_miner (no hood: it failed). A tool may set
+    `artLen` / `artGrip` to rescale the art and move the grip (the harpoon). Hats sit on the top of the head joint's
+    own mesh box, square to the head. Work clothes (`CLOTHES`): the look rebuilt with a trade's jerkin or
     robe, trousers, gloves and an art hat / apron; the class weapon, shield, helmet, cape and quiver are put away,
     a worn chest of a fitting family is kept. `info()` (in `scene.info().work`): pose, key, blend, impacts, tip, IK
     error, tool {name, key, tier, temper, art}, clothes.
