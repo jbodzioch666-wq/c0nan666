@@ -37,6 +37,8 @@
     var r = null;
     try { r = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); } catch (e) { r = null; }
     if (!r || !r.list) r = { cur: null, list: [] };
+    // an entry with no save behind it (not the one being played, nor waiting in its slot) is dropped
+    r.list = r.list.filter(function (c) { if (c.id === r.cur) return true; try { return !!localStorage.getItem(CHAR_KEY + c.id); } catch (e) { return true; } });
     return r;
   }
   function putRoster(r) { try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); } catch (e) { /* ignore */ } }
@@ -72,8 +74,8 @@
     if (id === r.cur && S) return null;
     var raw = localStorage.getItem(CHAR_KEY + id); if (!raw) return 'missing';
     if (!shelve()) return 'storage';
+    r = roster(); r.cur = id; putRoster(r);   // (before the slot is emptied: roster() drops entries with no save behind them)
     try { localStorage.setItem(KEY, raw); localStorage.removeItem(CHAR_KEY + id); } catch (e) { return 'storage'; }
-    r = roster(); r.cur = id; putRoster(r);
     reloadAs(); return null;
   }
   function readSave() {
@@ -193,9 +195,13 @@
       ui.refresh(); save(); return r;
     },
     start: function (o) {
+      var S0 = S;
       S = A.newGame({ name: o.name, people: o.people, cls: o.cls, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, now: Date.now(), tz: new Date().getTimezoneOffset() });
       A.setTask(S, { type: 'fight', zone: 'bramblewood' });
-      var r = roster(); r.cur = newCharId(); r.list.push({ id: r.cur }); delete r.back; putRoster(r);
+      // a new game over a hero being played (import, the debug hook) replaces that hero in its roster entry
+      var r = roster(), had = S0 && r.cur && r.list.some(function (c) { return c.id === r.cur; });
+      if (!had) { r.cur = newCharId(); r.list.push({ id: r.cur }); }
+      delete r.back; putRoster(r);
       ctxShown = null; if (scene) scene.reset(); save(); ui.hideNewGame(); if (ui.newHero) ui.newHero(); ui.refresh();
     },
     save: function () { save(); },

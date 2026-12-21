@@ -472,8 +472,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 ## Files
 
-- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-983)
-  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch). **Never
+- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-984)
+  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-984 since 2026-12-21, models/ unchanged from rs-983). **Never
   edit them**; to follow a newer depthcrawl.html run `python tools/afk-m3d/build-idle-3d.py <depthcrawl.html> --parts all
   --kits used` (output `afk/` by default; check the diff). The `DC3D` API (creatures, heroes,
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
@@ -520,7 +520,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     the Bound Spirit as the undead roster's specter made see-through) at (0.34, 0, -0.62) in fights, striking on
     swing {hand: pet|spirit}. Ore crystals of all 12 tiers (`ORE`). Blows are timed to the events (swing/cast -> clip, the hit number at
     the clip's hitTime or the fireball's hitAt), DOM floating text, banners, DC3D.bursts. Camera from +z, 11 degrees
-    down, slow side drift, distance fitted so both figures sit inside the view's safe area. Heals name themselves in green over the hero, one line with the amount (2026-12-21): the food or draught, Mending Light, Vow of Mercy and Soul Siphon (those two at most every 4 s), Rest (the rest event carries `amount`); floating lines stay inside the view. A foe that has arrived goes back to its idle loop (a kit still loading at the walk-in's end stayed on 'walk'); the serpent kits (`SNAP_KITS`: python, asp) are swapped for a fresh figure after each strike (`freshFoe`), since DC3D's strike leaves the neck rolled over in their idle. `sync(view)` repairs the
+    down, slow side drift, distance fitted so both figures sit inside the view's safe area. Heals name themselves in green over the hero, one line with the amount (2026-12-21): the food or draught, Mending Light, Vow of Mercy and Soul Siphon (those two at most every 4 s), Rest (the rest event carries `amount`); floating lines stay inside the view. A foe that has arrived goes back to its idle loop (a kit still loading at the walk-in's end stayed on 'walk'); the serpents' neck roll after a strike was fixed at the source (Depthcrawl RS-984, m3d.js regenerated). `sync(view)` repairs the
     foe when events were missed (a slow frame). A `preview` context (main.js: a trade or the Combat page picked in the
     menu) shows that place with the hero idle in their gear: no foe, corpses or work motion from the real task.
   - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20, gear and portraits 2026-12-20): realistic hero bodies in place of

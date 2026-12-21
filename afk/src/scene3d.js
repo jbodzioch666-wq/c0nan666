@@ -336,18 +336,6 @@
       f.leaving = { t0: Tm }; f.h.play('walk'); f.h.object3D.rotation.y = Math.PI / 2 - 0.3;
       corpses.push(f);
     }
-    // the same foe as a fresh figure, swapped in when built (hidden until then); see SNAP_KITS
-    function freshFoe(old) {
-      var g = mkFig('foe', foeEntry(old.v), { boss: !!(old.elite || old.rare) }); if (!g) return;
-      old.swap = g; old.snaps = (old.snaps || 0) + 1;
-      ['key', 'v', 'sizeK', 'elite', 'rare', 'undead', 'x', 'z', 'snaps'].forEach(function (k) { g[k] = old[k]; });
-      g.h.object3D.rotation.y = old.h.object3D.rotation.y; g.h.object3D.position.copy(old.h.object3D.position); g.h.object3D.visible = false;
-      g.onReady = function () {
-        if (foe !== old || !alive(old)) { dropFig(g); return; }
-        g.h.object3D.visible = true; g.h.play('idle'); g.busyTo = old.busyTo; g.prevSt = 'idle';
-        foe = g; dropFig(old);
-      };
-    }
     function killFoe(f) {
       if (!f || f.dead) return;
       if (foe === f) foe = null;
@@ -460,7 +448,6 @@
 
     // ------------------------------------------------------------- blows
     function later(when, fn) { sched.push({ at: when, fn: fn }); }
-    var SNAP_KITS = { python: 1, asp: 1 };
     function play(f, clip, o2) {
       if (!f || !f.ready || !alive(f)) return 0;
       var an = f.h.anims || [];
@@ -844,10 +831,6 @@
           // (the python) stayed on its slither loop the whole fight and lay rolled over after its first strike)
           if (foe.ready && alive(foe) && foe.h.loop === 'walk' && foe.h.state === 'walk') foe.h.play('idle');
         }
-        // (the serpent kits' strike leaves the neck rolled over, belly out and the head turned up, and DC3D's idle keeps it:
-        // after their strike a fresh coiled copy, as before the first)
-        if (foe.ready && SNAP_KITS[foe.h.kit] && foe.prevSt === 'attack' && foe.h.state === 'idle' && alive(foe) && !foe.swap) freshFoe(foe);
-        if (foe) foe.prevSt = foe.h.state;
         fo.position.set(foe.x, 0, 0);
         foe.h.update(dt);
       }
