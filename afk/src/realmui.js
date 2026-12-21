@@ -143,7 +143,7 @@
     }
     function mkDetail(S, key) {
       var dv = A.marketView(S, key); if (!dv) return '<p class="hint">Pick an item.</p>';
-      var h = '<div class="mkh">' + matIcon(key, 'lg') + '<div><b>' + esc(dv.name) + '</b><small>' + esc(H.cap(dv.kind)) + (dv.tier ? ' \u00b7 tier ' + dv.tier : '') + ' \u00b7 you have ' + fmt(dv.have) + '</small></div>' +
+      var h = '<div class="mkh" data-tip="k:' + key + '">' + matIcon(key, 'lg') + '<div><b>' + esc(dv.name) + '</b><small>' + esc(H.cap(dv.kind)) + (dv.tier ? ' \u00b7 tier ' + dv.tier : '') + ' \u00b7 you have ' + fmt(dv.have) + '</small></div>' +
         '<div class="mkp"><span>' + coinIcon() + '<b>' + money(dv.price) + '</b></span><small>mid price \u00b7 merchant pays ' + money(dv.vendor) + '</small></div></div>';
       h += spark(dv.history);
       // the order book: offers to sell (asks) over offers to buy (bids)
@@ -174,15 +174,15 @@
     function myOrders(S, mv) {
       var rows = [];
       mv.listings.forEach(function (L) {
-        rows.push('<div class="mo">' + matIcon(L.key, 'sm') + '<div><b>Selling ' + fmt(L.n) + ' ' + esc(matName(L.key)) + '</b><small>at ' + money(L.price) + ' each \u00b7 ' + fmt(L.sold) + ' sold for ' + fmt(L.paid) + ' coins \u00b7 ends in ' + dur(L.until - S.realm.t) + '</small></div>' +
+        rows.push('<div class="mo" data-tip="k:' + L.key + '">' + matIcon(L.key, 'sm') + '<div><b>Selling ' + fmt(L.n) + ' ' + esc(matName(L.key)) + '</b><small>at ' + money(L.price) + ' each \u00b7 ' + fmt(L.sold) + ' sold for ' + fmt(L.paid) + ' coins \u00b7 ends in ' + dur(L.until - S.realm.t) + '</small></div>' +
           bar('thin2 good', L.n - L.left, L.n, fmt(L.n - L.left) + ' / ' + fmt(L.n)) + '<button class="btn xs danger" data-act="mkcancel" data-id="' + L.id + '">Cancel</button></div>');
       });
       mv.buys.forEach(function (B) {
-        rows.push('<div class="mo">' + matIcon(B.key, 'sm') + '<div><b>Buying ' + fmt(B.n) + ' ' + esc(matName(B.key)) + '</b><small>at ' + money(B.price) + ' each \u00b7 ' + fmt(B.escrow) + ' coins held \u00b7 ends in ' + dur(B.until - S.realm.t) + '</small></div>' +
+        rows.push('<div class="mo" data-tip="k:' + B.key + '">' + matIcon(B.key, 'sm') + '<div><b>Buying ' + fmt(B.n) + ' ' + esc(matName(B.key)) + '</b><small>at ' + money(B.price) + ' each \u00b7 ' + fmt(B.escrow) + ' coins held \u00b7 ends in ' + dur(B.until - S.realm.t) + '</small></div>' +
           bar('thin2 gold', B.got, B.n, fmt(B.got) + ' / ' + fmt(B.n)) + '<button class="btn xs danger" data-act="mkcancel" data-id="' + B.id + '">Cancel</button></div>');
       });
       mv.gear.forEach(function (G) {
-        rows.push('<div class="mo">' + H.itemIcon(G.item, 'sm') + '<div><b class="r' + G.item.rar + 'c">' + esc(G.item.name) + '</b><small>for ' + fmt(G.price) + ' (fair ' + fmt(G.fair) + ') \u00b7 ' +
+        rows.push('<div class="mo" data-tip="' + H.tipOf(G.item) + '">' + H.itemIcon(G.item, 'sm') + '<div><b class="r' + G.item.rar + 'c">' + esc(G.item.name) + '</b><small>for ' + fmt(G.price) + ' (fair ' + fmt(G.fair) + ') \u00b7 ' +
           (G.sellAt != null ? (G.sellAt > S.realm.t ? 'a buyer in about ' + dur(G.sellAt - S.realm.t) : 'selling') : '<span class="no">too dear: no buyer will take it</span>') + '</small></div><span></span>' +
           '<button class="btn xs danger" data-act="mkcancel" data-id="' + G.id + '">Take back</button></div>');
       });
@@ -192,7 +192,7 @@
       var h = '<h3>Gear offers <small>new in ' + dur(mv.offersIn) + '</small></h3>';
       h += mv.offers.length ? '<div class="goffers">' + mv.offers.map(function (o) {
         var it = o.item, use = A.usable(S, it);
-        return '<div class="goff r' + it.rar + '">' + H.itemIcon(it, 'lg') + '<div><b class="r' + it.rar + 'c">' + esc(it.name) + '</b><small>' + H.RARITY[it.rar] + ' ' + esc((H.SLOT_NAME[it.slot] || it.slot).toLowerCase()) + ' \u00b7 ilvl ' + it.ilvl + (use ? '' : ' \u00b7 <span class="no">not for you</span>') + '</small>' +
+        return '<div class="goff r' + it.rar + '" data-tip="' + H.tipOf(it) + '">' + H.itemIcon(it, 'lg') + '<div><b class="r' + it.rar + 'c">' + esc(it.name) + '</b><small>' + H.RARITY[it.rar] + ' ' + esc((H.SLOT_NAME[it.slot] || it.slot).toLowerCase()) + ' \u00b7 ilvl ' + it.ilvl + (use ? '' : ' \u00b7 <span class="no">not for you</span>') + '</small>' +
           '<small>' + H.itemStatLines(it).slice(0, 2).map(function (l) { return l[0] + ' ' + l[1]; }).join(' \u00b7 ') + (it.aff.length ? ' \u00b7 ' + it.aff.length + ' affix' + (it.aff.length > 1 ? 'es' : '') : '') + '</small></div>' +
           '<button class="btn sm" data-act="mkbuygear" data-i="' + o.i + '"' + (S.coins >= o.price ? '' : ' disabled') + '>' + coinIcon() + ' ' + fmt(o.price) + '</button></div>';
       }).join('') + '</div>' : '<p class="hint">Sold out until the next offers.</p>';
@@ -200,7 +200,7 @@
       h += '<h3>Sell gear <small>a buyer comes in half an hour to two hours at a fair price (up to ' + C.mkGearTop + ' x fair, slower)</small></h3>';
       h += items.length ? '<table class="tbl gsell">' + items.map(function (it) {
         var fair = gearFair(it), k = 'gp' + it.id;
-        return '<tr' + (it.id === st8.mk.hl ? ' class="hl"' : '') + '><td><span class="inl">' + H.itemIcon(it, 'sm') + '<span class="r' + it.rar + 'c">' + esc(it.name) + '</span></span></td><td class="n"><small>fair</small> ' + fmt(fair) + '<br><small>merchant ' + fmt(A.itemValue(S, it)) + '</small></td>' +
+        return '<tr' + (it.id === st8.mk.hl ? ' class="hl"' : '') + ' data-tip="' + H.tipOf(it) + '"><td><span class="inl">' + H.itemIcon(it, 'sm') + '<span class="r' + it.rar + 'c">' + esc(it.name) + '</span></span></td><td class="n"><small>fair</small> ' + fmt(fair) + '<br><small>merchant ' + fmt(A.itemValue(S, it)) + '</small></td>' +
           '<td class="a"><input class="lin num" type="number" min="1" data-in="' + k + '" value="' + esc(inp(k, fair)) + '"> <button class="btn xs" data-act="mklistgear" data-id="' + it.id + '">List</button></td></tr>';
       }).join('') + '</table>' + (S.items.length > 12 ? '<p class="hint">and ' + (S.items.length - 12) + ' more in the bag</p>' : '') : '<p class="hint">No gear in the bag.</p>';
       return h;
@@ -216,7 +216,7 @@
           '<button class="chip' + (m.have ? ' on' : '') + '" data-act="mkhave">In my bag</button></div><div class="btabs">' + MK_GROUPS.map(function (g) { return '<button class="chip' + (m.grp === g[0] ? ' on' : '') + '" data-act="mkgrp" data-g="' + g[0] + '">' + esc(g[1]) + '</button>'; }).join('') + '</div>' +
           '<div class="mkhd"><span></span><span>Item</span><span class="n">Have</span><span class="n">Sell</span><span class="n">Buy</span><span class="n">24 h</span></div><div class="mkrows">';
         items.slice(0, 90).forEach(function (it) {
-          h += '<button class="mkr' + (it.key === m.key ? ' on' : '') + '" data-act="mkpick" data-k="' + it.key + '">' + matIcon(it.key, 'sm') + '<span class="nm">' + esc(it.name) + '</span><span class="n">' + (it.have ? fmt(it.have) : '<small>-</small>') + '</span>' +
+          h += '<button class="mkr' + (it.key === m.key ? ' on' : '') + '" data-act="mkpick" data-k="' + it.key + '" data-tip="k:' + it.key + '">' + matIcon(it.key, 'sm') + '<span class="nm">' + esc(it.name) + '</span><span class="n">' + (it.have ? fmt(it.have) : '<small>-</small>') + '</span>' +
             '<span class="n">' + money(it.bid) + '</span><span class="n">' + money(it.ask) + '</span><span class="n">' + trend(it.change) + '</span></button>';
         });
         if (!items.length) h += '<p class="hint">Nothing matches.</p>';

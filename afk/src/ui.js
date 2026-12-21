@@ -218,11 +218,17 @@
   function gearUrl(base, tier) { asked[base + tier] = 1; var I = icons(); try { return I && typeof I.gear === 'function' ? I.gear(base, tier) || null : null; } catch (e) { return null; } }
   function toolUrl(tool, tier) { asked[tool + tier] = 1; var I = icons(); try { return I && typeof I.tool === 'function' ? I.tool(tool, tier) || null : iconUrl(tool + tier); } catch (e) { return null; } }
   function initials(name) { var w = String(name).replace(/^(Raw|The) /, '').split(/[\s-]+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); }
-  function ico(url, fb, cls) {
+  function ico(url, fb, cls, tip) {
     cls = 'ico ' + (cls || '');
-    if (!url) return '<span class="' + cls + ' fb">' + esc(fb) + '</span>';
-    return '<span class="' + cls + '" data-fb="' + esc(fb) + '"><img src="' + esc(url) + '" alt="" draggable="false"></span>';
+    var t = tip ? ' data-tip="' + esc(tip) + '"' : '';
+    if (!url) return '<span class="' + cls + ' fb"' + t + '>' + esc(fb) + '</span>';
+    return '<span class="' + cls + '" data-fb="' + esc(fb) + '"' + t + '><img src="' + esc(url) + '" alt="" draggable="false"></span>';
   }
+  // hover tooltips (2026-12-21): every item icon carries data-tip (k:<bag key>, i:<item id>, b:<base>:<tier>, t:<tool>:<tier>,
+  // c:<collectible>); ui.js's tooltip reads it. Items are kept by id (the latest copy) so a tip can find bag, worn, offered
+  // and listed gear alike.
+  var tipItems = {}, tipAnon = 0;
+  function tipOfItem(it) { var id = it.id != null ? 'n' + it.id : 'a' + (++tipAnon % 2000); tipItems[id] = it; return 'i:' + id; }
   // a failed image becomes the fallback tile (one listener for the whole page)
   document.addEventListener('error', function (e) {
     var im = e.target; if (!im || im.tagName !== 'IMG' || !im.parentNode || !im.parentNode.hasAttribute || !im.parentNode.hasAttribute('data-fb')) return;
@@ -233,13 +239,13 @@
     if (M.kind === 'ore' || M.kind === 'bar') return 't' + Math.min(12, M.tier);
     return 'k-' + M.kind;
   }
-  function matIcon(k, size) { return ico(iconUrl(k), initials(matName(k)), (size || '') + ' ' + matTint(k)); }
+  function matIcon(k, size) { return ico(iconUrl(k), initials(matName(k)), (size || '') + ' ' + matTint(k), D.MATS[k] ? 'k:' + k : D.COLLECTIBLES[k] ? 'c:' + k : null); }
   var BASE_CODE = { sword: 'Sw', dagger: 'Dg', staff: 'St', bow: 'Bw', mace: 'Mc', hammer: 'Wh', greataxe: 'Ax', wand: 'Wd', shield: 'Sh', dirk: 'Dk', censer: 'Cn',
     quiver: 'Qv', relic: 'Rl', grimoire: 'Gr', helm: 'Hm', hauberk: 'Hb', greaves: 'Gv', gloves: 'Gl', boots: 'Bt', hood: 'Hd', jerkin: 'Jk', breeches: 'Br',
     bracers: 'Bc', treads: 'Td', cowl: 'Cw', robe: 'Rb', trousers: 'Tr', wraps: 'Wr', slippers: 'Sl', ring: 'Rg', amulet: 'Am' };
-  function itemIcon(it, size) { return baseIcon(it.base, it.tier, size); }
-  function baseIcon(base, tier, size) { return ico(gearUrl(base, tier), BASE_CODE[base] || initials(base), (size || '') + ' t' + Math.min(12, tier)); }
-  function toolIcon(tool, tier, size) { return ico(toolUrl(tool, tier), D.TOOLS[tool].name.split(' ').pop().slice(0, 2), (size || '') + ' t' + Math.min(12, tier)); }
+  function itemIcon(it, size) { return ico(gearUrl(it.base, it.tier), BASE_CODE[it.base] || initials(it.base), (size || '') + ' t' + Math.min(12, it.tier), tipOfItem(it)); }
+  function baseIcon(base, tier, size) { return ico(gearUrl(base, tier), BASE_CODE[base] || initials(base), (size || '') + ' t' + Math.min(12, tier), D.BASES[base] ? 'b:' + base + ':' + tier : null); }
+  function toolIcon(tool, tier, size) { return ico(toolUrl(tool, tier), D.TOOLS[tool].name.split(' ').pop().slice(0, 2), (size || '') + ' t' + Math.min(12, tier), 't:' + tool + ':' + tier); }
   function navIcon(id, size) { return ico(iconUrl('nav_' + id), PAGE_NAME[id] ? PAGE_NAME[id].slice(0, 2) : id.slice(0, 2), (size || '') + ' navi'); }
   function coinIcon(size) { var u = iconUrl('coins'); return u ? ico(u, '', (size || 'xs') + ' plain coin img') : '<span class="ico ' + (size || 'xs') + ' coin"></span>'; }
   function recipeIcon(R, size) {
@@ -248,7 +254,7 @@
     if (R.ench) return ico(iconUrl('ess' + R.tier), initials(matName('ess' + R.tier)), (size || '') + ' k-essence');
     return matIcon(R.out, size);
   }
-  function collIcon(key, size, found) { var Co = D.COLLECTIBLES[key]; return ico(iconUrl(key), initials(Co.name), (size || '') + ' k-coll' + (found ? '' : ' unfound')); }
+  function collIcon(key, size, found) { var Co = D.COLLECTIBLES[key]; return ico(iconUrl(key), initials(Co.name), (size || '') + ' k-coll' + (found ? '' : ' unfound'), 'c:' + key); }
 
   function create(game) {
     var ui = {}, feed = [], marks = {}, portraits = {}, popAt = null;
@@ -268,7 +274,7 @@
       esc: esc, fmt: fmt, kv: kv, bar: bar, pct: pct, chance: chance, matIcon: matIcon, matName: matName, coinIcon: coinIcon, ico: ico, iconUrl: iconUrl, pageHead: pageHead,
       st8: st8, game: game, ui: ui, toast: toast, modal: modal, closePop: closePop, el: el, cap: cap, capWords: capWords, initials: initials, groupOf: groupOf, BAG_GROUPS: BAG_GROUPS,
       KIND_ORDER: KIND_ORDER, itemIcon: itemIcon, baseIcon: baseIcon, RARITY: RARITY, SLOT_NAME: SLOT_NAME, itemStatLines: itemStatLines, zoneName: zoneName,
-      titleSource: titleSource, statsHtml: statsHtml
+      titleSource: titleSource, statsHtml: statsHtml, tipOf: tipOfItem
     }) : null;
     ui.rx = RX;
     if ($('#tTokIco')) $('#tTokIco').innerHTML = matIcon('gtoken', 'sm');
@@ -306,6 +312,7 @@
 
     // ---- per frame --------------------------------------------------------------------------
     ui.frame = function (v) {
+      if (ui.tipTick) ui.tipTick();
       var S = game.state; if (!S) return;
       if (!qSeeded) seedProg(S);
       topBar(v, S);
@@ -1066,7 +1073,7 @@
       items.forEach(function (it) {
         var gs = A.gearSlotFor(S, it), w = S.gear[gs], d = A.itemScore(it, S) - (w ? A.itemScore(w, S) : 0), use = A.usable(S, it);
         var cmp = !use ? '' : d > 0.5 ? '<span class="cmp up">&#9650;</span>' : d < -0.5 ? '<span class="cmp down">&#9660;</span>' : '';
-        h += '<button class="tile r' + it.rar + (popAt && popAt.id === it.id ? ' sel' : '') + (use ? '' : ' nouse') + '" data-item="' + it.id + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + cmp + '</button>';
+        h += '<button class="tile r' + it.rar + (popAt && popAt.id === it.id ? ' sel' : '') + (use ? '' : ' nouse') + '" data-item="' + it.id + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + cmp + '</button>';
       });
       var empty = items.length < 8 ? 8 - items.length : (4 - items.length % 4) % 4;
       for (var i = 0; i < empty; i++) h += '<div class="tile empty"></div>';
@@ -1082,7 +1089,7 @@
       BAG_GROUPS.forEach(function (g) {
         if (!groups[g[0]] || (tab !== 'all' && tab !== g[0])) return;
         h += '<div class="bgh">' + g[1] + '</div><div class="grid">' + groups[g[0]].map(function (k3) {
-          return '<button class="tile mat' + (popAt && popAt.mat === k3 ? ' sel' : '') + (D.POTIONS[k3] || D.ELIXIRS[k3] ? ' usable' : '') + '" data-mat="' + k3 + '" title="' + esc(matName(k3)) + '">' + matIcon(k3) + '<span class="cnt">' + fmt(S.bag[k3]) + '</span></button>';
+          return '<button class="tile mat' + (popAt && popAt.mat === k3 ? ' sel' : '') + (D.POTIONS[k3] || D.ELIXIRS[k3] ? ' usable' : '') + '" data-mat="' + k3 + '">' + matIcon(k3) + '<span class="cnt">' + fmt(S.bag[k3]) + '</span></button>';
         }).join('') + '</div>';
       });
       return h;
@@ -1315,6 +1322,115 @@
     ui.closePop = closePop;
     document.addEventListener('mousedown', function (e) { if (popAt && !el.pop.contains(e.target) && !e.target.closest('[data-item],[data-mat]')) closePop(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closePop(); if (!el.modal.classList.contains('hidden')) ui.closeModal(); } });
+
+    // ---- hover tooltips (2026-12-21: the market's items) -----------------------------------------
+    // an element with data-tip="k:<bag key>" or "i:<n>" (an item put in tipItems by tipItem) shows a card by the mouse:
+    // the popover's facts without its buttons, plus for bag keys the market's prices and what the item is for
+    var tipEl = document.createElement('div'); tipEl.id = 'htip'; tipEl.className = 'pop htip hidden'; document.body.appendChild(tipEl);
+    var tipOn = null;
+    function noBtns(h) { var i = h.lastIndexOf('<div class="row">'); return i >= 0 ? h.slice(0, i) : h; }
+    function usesLine(g) {
+      var U = g.uses, out = [];
+      if (U.recipes.length) {
+        var names = U.recipes.slice(0, 3).map(function (r) { return r.name; });
+        out.push('Used in ' + U.recipes.length + ' recipe' + (U.recipes.length > 1 ? 's' : '') + ': ' + names.join(', ') + (U.recipes.length > 3 ? ', \u2026' : ''));
+      }
+      if (U.temper.length) out.push('Tempering gear slots');
+      if (U.tools.length) out.push('Tempering tools');
+      if (U.house.length) out.push('Building the house');
+      if (U.quests.length) out.push('Quest hand-ins');
+      if (U.orders) out.push('Guild orders');
+      if (U.war.length) out.push('The war effort');
+      return out;
+    }
+    function fromLine(g) {
+      var F = g.from, out = [];
+      if (F.nodes.length) out.push('Gathered: ' + F.nodes.slice(0, 2).map(function (n) { return D.TRADES[n.trade].name + ' ' + n.lvl; }).join(', '));
+      if (F.recipes.length) out.push('Made: ' + F.recipes.slice(0, 2).map(function (r) { return D.TRADES[r.trade].name + ' ' + r.lvl; }).join(', '));
+      if (F.drops.length) out.push('Dropped in ' + F.drops.map(function (d) { return zoneName(d.zone); }).filter(function (z, i, a) { return a.indexOf(z) === i; }).slice(0, 3).join(', '));
+      return out;
+    }
+    function matTip(k, S) {
+      var h = noBtns(matPop(k, S));
+      if (S.realm && D.MATS[k] && !D.MARKET_EXCLUDE[k]) {
+        var mv = A.marketView(S, k);
+        if (mv) {
+          var hist = mv.history || [], ch = hist.length > 1 ? mv.price / hist[0].price - 1 : 0;
+          h += '<div class="tsep">Market</div>' + kv('Mid price', money(mv.price)) + kv('Sell now', money(mv.bid) + ' each') + kv('Buy now', money(mv.ask) + ' each') +
+            kv('24 h', (Math.abs(ch) < 0.005 ? 'steady' : (ch > 0 ? '&#9650; ' : '&#9660; ') + (Math.abs(ch) * 100).toFixed(1) + '%'));
+          if (mv.vendor > 0) h += '<div class="tf">The market pays about ' + (mv.bid / mv.vendor).toFixed(1) + ' x what the merchant does.</div>';
+        }
+      }
+      var g = A.itemGuide && A.itemGuide(k);
+      if (g) {
+        if (g.text && !(D.MATS[k] && D.MATS[k].special)) h += '<div class="tf">' + esc(g.text) + '</div>';
+        var u = usesLine(g), f = fromLine(g);
+        if (f.length) h += '<div class="tsep">Comes from</div>' + f.map(function (x) { return '<div class="tl2">' + esc(x) + '</div>'; }).join('');
+        if (u.length) h += '<div class="tsep">For</div>' + u.map(function (x) { return '<div class="tl2">' + esc(x) + '</div>'; }).join('');
+      }
+      return h;
+    }
+    function money(v) { return v >= 100 ? fmt(Math.round(v)) : v >= 10 ? v.toFixed(1) : v.toFixed(2); }
+    function wornSlotOf(S, it) { for (var sl in S.gear) if (S.gear[sl] && S.gear[sl].id === it.id) return sl; return null; }
+    function baseTip(base, tier, S) {
+      var B = D.BASES[base], T = D.TIERS[tier - 1]; if (!B || !T) return '';
+      var g = A.itemGuide && A.itemGuide(base + tier);
+      var it = { id: -1, base: base, tier: tier, ilvl: T.lvl, rar: 0, slot: B.slot, fam: B.fam, aff: [], name: g ? g.name : base };
+      var h = noBtns(itemPop(it, S, null)).replace('<div class="ts">Common \u00b7 ', '<div class="ts">');
+      h += '<div class="tf">Numbers for a Common one of item level ' + T.lvl + '; Fine and better roll more and add affixes.</div>';
+      if (g && g.from.recipes.length) h += '<div class="tsep">Made by</div>' + g.from.recipes.slice(0, 2).map(function (r) { return '<div class="tl2">' + esc(D.TRADES[r.trade].name + ' ' + r.lvl + ': ' + Object.keys(r.ins).map(function (k) { return r.ins[k] + ' ' + matName(k); }).join(', ')) + '</div>'; }).join('');
+      return h;
+    }
+    function toolTip(tool, tier, S) {
+      var To = D.TOOLS[tool], T = D.TIERS[tier - 1]; if (!To || !T) return '';
+      var have = S.tools ? S.tools[tool] || 0 : 0, rk = S.temperTools ? S.temperTools[tool] || 0 : 0;
+      var h = '<div class="tn">' + esc(T[To.mat || 'ore'] + ' ' + To.name) + '</div><div class="ts">Tool \u00b7 tier ' + tier + ' \u00b7 ' + esc(D.TRADES[To.trade].name) + '</div>';
+      h += kv('Work speed', 'x' + (1 / Math.pow(0.9, tier - 1)).toFixed(2)) + kv('Made by', esc(D.TRADES[To.maker].name) + ' ' + T.lvl);
+      h += '<div class="tf">' + (have >= tier ? 'You have ' + (have > tier ? 'a better one' : 'this one') : have ? 'Yours is tier ' + have + '; this one is ' + Math.round((Math.pow(0.9, have - tier) - 1) * -100) + '% quicker' : 'You have none yet') + (rk ? ' \u00b7 your tool is tempered +' + rk : '') + '.</div>';
+      return h;
+    }
+    function collTip(k, S) {
+      var Co = D.COLLECTIBLES[k]; if (!Co) return '';
+      var c = S.collection && S.collection[k], Z = A.zoneById(Co.zone);
+      var from = Co.from === 'elite' ? 'The elite ' + Z.elite.nm + ' (' + chance(C.eliteTrophy) + ')' : Co.from === 'any' ? 'Any foe of the zone (' + chance(C.mountChance) + '), elites ' + chance(C.eliteMount) + ', rare beasts ' + chance(C.rareMount) : 'The rare beast ' + ((Z.rares.filter(function (r) { return r.id === Co.from; })[0] || {}).title || '') + ' (' + chance(C.rareTrophy) + ')';
+      return '<div class="tn">' + esc(Co.name) + '</div><div class="ts">' + esc(cap(Co.kind)) + ' \u00b7 ' + esc(Z.name) + '</div>' + kv('Found', c ? c.n + ' time' + (c.n > 1 ? 's' : '') : 'not yet') + '<div class="tf">From: ' + esc(from) + '</div>';
+    }
+    function tipHtml(spec, S) {
+      var m = /^([kibtc]):([^:]+)(?::(\d+))?$/.exec(spec || ''); if (!m) return '';
+      if (m[1] === 'k') return matTip(m[2], S);
+      if (m[1] === 'b') return baseTip(m[2], +m[3], S);
+      if (m[1] === 't') return toolTip(m[2], +m[3], S);
+      if (m[1] === 'c') return collTip(m[2], S);
+      var it = tipItems[m[2]]; if (!it) return '';
+      return noBtns(itemPop(it, S, it.id != null ? wornSlotOf(S, it) : null));
+    }
+    function placeTip(e) {
+      var pw = tipEl.offsetWidth, ph = tipEl.offsetHeight, x = e.clientX + 18, y = e.clientY + 14;
+      if (x + pw > window.innerWidth - 8) x = e.clientX - pw - 14;
+      if (y + ph > window.innerHeight - 8) y = Math.max(8, window.innerHeight - ph - 8);
+      tipEl.style.left = Math.max(8, x) + 'px'; tipEl.style.top = y + 'px';
+    }
+    function hideTip() { tipOn = null; tipEl.classList.add('hidden'); }
+    ui.hideTip = hideTip;
+    document.addEventListener('mouseover', function (e) {
+      var n = e.target.closest && e.target.closest('[data-tip]');
+      if (!n) { if (tipOn) hideTip(); return; }
+      if (n === tipOn) return;
+      var S = game.state, h = S ? tipHtml(n.getAttribute('data-tip'), S) : '';
+      if (!h) { hideTip(); return; }
+      tipOn = n; tipEl.innerHTML = h; tipEl.classList.remove('hidden'); placeTip(e);
+    });
+    // a page redraw replaces the node under the mouse: keep the card when the new node there carries the same tip
+    function tipRetarget(x, y) {
+      if (!tipOn || document.body.contains(tipOn)) return;
+      var spec = tipOn.getAttribute('data-tip'), at = document.elementFromPoint(x, y), n = at && at.closest && at.closest('[data-tip]');
+      if (n && n.getAttribute('data-tip') === spec) tipOn = n; else hideTip();
+    }
+    var tipXY = [0, 0];
+    document.addEventListener('mousemove', function (e) { tipXY = [e.clientX, e.clientY]; if (tipOn) { tipRetarget(e.clientX, e.clientY); if (tipOn) placeTip(e); } });
+    ui.tipTick = function () { if (tipOn) tipRetarget(tipXY[0], tipXY[1]); };
+    document.addEventListener('mousedown', hideTip, true);
+    document.addEventListener('wheel', hideTip, { passive: true });
 
     // ---- the log dock --------------------------------------------------------------------------------
     var foeNm0 = null;

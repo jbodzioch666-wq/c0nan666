@@ -364,6 +364,12 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   stats, the timeline with dates). **Item Guide** (searchable list; detail with sources and uses linking to the zone
   on Combat, the trade page at the tier, quests, the market; "Guide" in every bag popover). **Leaderboards** (17
   board chips, top 10 and your row).
+- **Hover tooltips** (2026-12-21): every item icon carries `data-tip` (set by ui.js's `ico` helpers: `k:<bag key>`,
+  `i:<item id>` (the item kept by id in `tipItems`), `b:<base>:<tier>`, `t:<tool>:<tier>`, `c:<collectible>`); one card by the
+  mouse (`#htip`) shows the popover's facts without buttons: gear stats, affixes, the worn compare; bag keys add the market
+  (mid, sell now, buy now, 24 h) and where it comes from and what it is for (`itemGuide`); a gear base shows a Common one of
+  its tier and its recipe; a tool its speed and maker; a collectible where it drops. Market rows, offers, orders and gear
+  rows carry the tip on the whole row. A page redraw keeps the card when the same tip is under the mouse. Off on touch.
 - **Top bar** also shows the chosen title under the hero name (hidden on phone); the offline badge reads
   `A.offlineCap` (the Shrine adds hours).
 - **Quest tracker** (`#qTrack`, bottom-left of the scene; top-right and short on phone): the focused quest, else

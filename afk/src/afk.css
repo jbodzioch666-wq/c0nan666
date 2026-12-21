@@ -369,6 +369,14 @@ label { color: var(--dim); font-size: 12px; display: inline-flex; align-items: c
 .pop .worn { font-size: 12px; color: var(--dim); margin-top: 4px; }
 .pop .worn .up { color: var(--good); } .pop .worn .down { color: var(--bad); }
 .pop .row { margin: 9px 0 0; gap: 5px; }
+/* hover tooltips on every item icon (2026-12-21) */
+.htip { z-index: 60; pointer-events: none; width: 300px; padding: 9px 12px; }
+.htip .tsep { margin-top: 7px; padding-top: 5px; border-top: 1px solid var(--line); color: var(--gold, #c9a44c); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.htip .tl2 { font-size: 12px; color: var(--dim); line-height: 1.35; }
+.htip .kv { font-size: 13px; }
+.ico[data-tip] { cursor: help; }
+button .ico[data-tip], a .ico[data-tip], .tile .ico[data-tip] { cursor: inherit; }
+@media (hover: none) { .htip { display: none !important; } }
 
 /* floating text over the view */
 .fnum { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 20px; color: #fff; white-space: nowrap; text-shadow: 0 2px 3px rgba(0, 0, 0, .9), 0 0 8px rgba(0, 0, 0, .5); will-change: transform, opacity; font-variant-numeric: tabular-nums; }
