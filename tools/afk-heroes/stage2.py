@@ -1,0 +1,207 @@
+# Depthcrawl AFK heroes, stage 2 (Blender 5.3, -b): the reference photo projected onto the model's front (where a ray from the front
+# sees the surface and it faces the camera), the model's own colours elsewhere matched to the photo (per-channel gains on an x-z grid
+# taken from the front), a low copy (decimated, unwrapped with the head given more texture), baked colour, normal and (metal) maps.
+#   blender -b --factory-startup -P stage2.py -- outdir name faces [metal]
+import bpy, sys, os, math, json
+import numpy as np
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+argv = sys.argv[sys.argv.index('--') + 1:]
+outd, name, FACES = argv[0], argv[1], int(argv[2])
+METAL = len(argv) > 3 and argv[3] == 'metal'
+RES = int(os.environ.get('RES', '2048'))
+log = open(os.path.join(outd, name + '_s2.log'), 'w'); sys.stdout = log; sys.stderr = log
+bpy.ops.wm.open_mainfile(filepath=os.path.join(outd, name + '_s1.blend'))
+hi = bpy.data.objects['hi']; me = hi.data
+fit = json.load(open(os.path.join(outd, name + '_fit.json')))
+K, TX, TY, PW, PH = fit['k'], fit['tx'], fit['ty'], fit['W'], fit['H']
+n = len(me.vertices)
+V = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3)
+N = np.empty(n * 3, np.float32); me.vertices.foreach_get('normal', N); N = N.reshape(-1, 3)
+# the model's colours per vertex (linear)
+ca = me.color_attributes[0]
+cl = np.empty(len(ca.data) * 4, np.float32); ca.data.foreach_get('color', cl); cl = cl.reshape(-1, 4)[:, :3]
+if ca.domain == 'CORNER':
+    vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi)
+    C = np.zeros((n, 3)); np.add.at(C, vi, cl); cnt = np.bincount(vi, minlength=n)[:, None]; C = C / np.maximum(cnt, 1)
+else:
+    C = cl.astype(np.float64)
+# the photo (its pixels as stored: sRGB values, bottom row first)
+ref = bpy.data.images.load(fit['ref']); ref.colorspace_settings.name = 'sRGB'
+P = np.array(ref.pixels[:], np.float32).reshape(PH, PW, 4)[::-1, :, :3]
+bg = np.array(fit['bg'], np.float32)
+Pm = np.abs(P - bg).max(2) > 0.10
+# the backdrop is what joins the photo's border through backdrop-coloured pixels (a flood from the edges): pale skin and
+# eye whites inside the figure that happen to be near the backdrop's grey stay the figure's
+bgc = ~Pm; out = np.zeros_like(bgc); out[0, :] = bgc[0, :]; out[-1, :] = bgc[-1, :]; out[:, 0] = bgc[:, 0]; out[:, -1] = bgc[:, -1]
+for _ in range(4000):
+    g = out.copy(); g[1:] |= out[:-1]; g[:-1] |= out[1:]; g[:, 1:] |= out[:, :-1]; g[:, :-1] |= out[:, 1:]; g &= bgc
+    if (g == out).all(): break
+    out = g
+Pm = ~out
+Plin = np.where(P <= 0.04045, P / 12.92, ((P + 0.055) / 1.055) ** 2.4)
+u = V[:, 0] * K + TX; v = TY - V[:, 2] * K
+ui = np.clip(np.round(u).astype(int), 0, PW - 1); vi_ = np.clip(np.round(v).astype(int), 0, PH - 1)
+inimg = (u >= 0) & (u < PW) & (v >= 0) & (v < PH)
+# seen from the front: the first surface a ray from -Y meets at this x, z is this point
+dg = bpy.context.evaluated_depsgraph_get(); tree = BVHTree.FromObject(hi, dg)
+vis = np.zeros(n, bool); d = Vector((0, 1, 0)); HFV = float(os.environ.get('HEADZ', '1.45')) + 0.02
+for i in range(n):
+    x, y, z = V[i]
+    hit = tree.ray_cast(Vector((float(x), -3.0, float(z))), d)
+    # (the face's hollows - eye sockets, under the brow and nose - are 1-3 cm behind what the ray meets first: still the face)
+    fc = z > HFV and abs(x) < 0.09
+    if hit[0] is not None and hit[0].y >= y - (0.045 if fc else 0.006): vis[i] = True
+facing = np.clip((-N[:, 1] - 0.12) / 0.38, 0, 1)
+# (the head: projected round to the cheeks and ears too - a stretched photo there matches better than the model's own colours)
+HF = float(os.environ.get('HEADZ', '1.45'))
+facing = np.where(V[:, 2] > HF, np.clip((-N[:, 1] + 0.35) / 0.4, 0, 1), facing)
+facing = np.where((V[:, 2] > HF + 0.02) & (np.abs(V[:, 0]) < 0.09), 1.0, facing)   # the front of the face: all photo
+er = Pm.copy()   # the photo's own edge (its background) is not projected: the mask eroded a little
+for _ in range(3):
+    e2 = er.copy(); e2[1:] &= er[:-1]; e2[:-1] &= er[1:]; e2[:, 1:] &= er[:, :-1]; e2[:, :-1] &= er[:, 1:]; er = e2
+w = vis * facing * inimg * er[vi_, ui]
+print('verts', n, 'visible', int(vis.sum()), 'projected', int((w > 0.5).sum()))
+# per-channel gains photo / model on a 2 cm grid over x, z from the well-seen points; filled outward, smoothed
+G = 0.02; x0 = V[:, 0].min()
+gx = np.clip(((V[:, 0] - x0) / G).astype(int), 0, None); gz = np.clip((V[:, 2] / G).astype(int), 0, None)
+NX, NZ = gx.max() + 1, gz.max() + 1
+good = w > 0.6
+lr = np.log((Plin[vi_, ui] + 0.03) / (C + 0.03))
+S = np.zeros((NX, NZ, 3)); Wt = np.zeros((NX, NZ))
+np.add.at(S, (gx[good], gz[good]), lr[good]); np.add.at(Wt, (gx[good], gz[good]), 1)
+have = Wt > 2; R = np.zeros((NX, NZ, 3)); R[have] = S[have] / Wt[have][:, None]
+glob = np.median(lr[good], 0); print('global log gain', glob)
+known = have.copy()
+for it in range(400):
+    if known.all(): break
+    acc = np.zeros_like(R); c = np.zeros((NX, NZ))
+    for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        acc += np.roll(np.roll(R * known[..., None], dx, 0), dz, 1); c += np.roll(np.roll(known, dx, 0), dz, 1)
+    new = (~known) & (c > 0); R[new] = acc[new] / c[new][:, None]; known |= new
+R[~known] = glob
+for it in range(6):
+    R = (R * 4 + np.roll(R, 1, 0) + np.roll(R, -1, 0) + np.roll(R, 1, 1) + np.roll(R, -1, 1)) / 8
+R = 0.6 * R + 0.4 * glob
+Fix = np.clip((C + 0.03) * np.exp(R[gx, gz]) - 0.03, 0, 1)
+# the head's sides (cheeks, the beard round the jaw, under the brow) take the photo's colour of the nearest well-projected
+# head points: the model's own colours there are grey and do not meet the photo
+hd = V[:, 2] > HF + 0.01; yc = float(np.median(V[hd, 1])) if hd.any() else 0.0
+src = np.where(hd & (w > 0.7))[0]; dst = np.where(hd & (w < 0.7) & (V[:, 2] < HF + 0.15) & (V[:, 1] < yc - 0.015))[0]
+if len(src) and len(dst):
+    PS = Plin[vi_[src], ui[src]]; VS = V[src]
+    for c0_ in range(0, len(dst), 2000):
+        dd = dst[c0_:c0_ + 2000]; D2 = ((V[dd][:, None, :] - VS[None, :, :]) ** 2).sum(2)
+        kk = np.argpartition(D2, 8, axis=1)[:, :8]; dk = np.sqrt(np.take_along_axis(D2, kk, 1)); wk = 1 / (dk + 0.004)
+        nc = (PS[kk] * wk[..., None]).sum(1) / wk.sum(1)[:, None]
+        f = np.clip((0.06 - dk.min(1)) / 0.03, 0, 1)[:, None]
+        Fix[dd] = Fix[dd] * (1 - f) + nc * f
+    print('head fill', len(dst), 'from', len(src))
+at = me.attributes.new('Fix', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.c_[Fix, np.ones(n)].astype(np.float32).ravel())
+at2 = me.attributes.new('pw', 'FLOAT', 'POINT'); at2.data.foreach_set('value', w.astype(np.float32))
+# the bake material: the photo where projected, the matched colours elsewhere (emission)
+mh = bpy.data.materials.new('hiE'); mh.use_nodes = True; nt = mh.node_tree; nt.nodes.clear()
+oo = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeEmission')
+fx = nt.nodes.new('ShaderNodeAttribute'); fx.attribute_name = 'Fix'
+pw_ = nt.nodes.new('ShaderNodeAttribute'); pw_.attribute_name = 'pw'
+tc = nt.nodes.new('ShaderNodeTexCoord'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Object'], sp.inputs[0])
+def mad(inp, a, b):
+    m = nt.nodes.new('ShaderNodeMath'); m.operation = 'MULTIPLY_ADD'; nt.links.new(inp, m.inputs[0]); m.inputs[1].default_value = a; m.inputs[2].default_value = b; return m.outputs[0]
+uu = mad(sp.outputs['X'], K / PW, TX / PW)
+vv = mad(sp.outputs['Z'], K / PH, 1 - TY / PH)
+cm = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(uu, cm.inputs['X']); nt.links.new(vv, cm.inputs['Y'])
+tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = ref; tx.extension = 'EXTEND'; tx.interpolation = 'Cubic'; nt.links.new(cm.outputs[0], tx.inputs['Vector'])
+mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
+nt.links.new(pw_.outputs['Fac'], mx.inputs['Factor']); nt.links.new(fx.outputs['Color'], mx.inputs[6]); nt.links.new(tx.outputs['Color'], mx.inputs[7])
+nt.links.new(mx.outputs[2], em.inputs['Color']); nt.links.new(em.outputs[0], oo.inputs['Surface'])
+me.materials.clear(); me.materials.append(mh)
+# ---- the low copy
+lo = hi.copy(); lo.data = me.copy(); lo.name = 'lo'; bpy.context.scene.collection.objects.link(lo)
+bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True); bpy.context.view_layer.objects.active = lo
+mod = lo.modifiers.new('dec', 'DECIMATE'); mod.ratio = FACES / max(1, len(lo.data.polygons)); mod.use_collapse_triangulate = True
+bpy.ops.object.modifier_apply(modifier='dec')
+for a in list(lo.data.color_attributes): lo.data.color_attributes.remove(a)
+for nm_ in ('pw', 'Fix'):
+    if nm_ in lo.data.attributes: lo.data.attributes.remove(lo.data.attributes[nm_])
+bpy.ops.object.shade_smooth()
+print('lo faces', len(lo.data.polygons), 'verts', len(lo.data.vertices))
+# unwrapped with the head made bigger for the time of the unwrap: more texture there
+lm = lo.data; nv = len(lm.vertices)
+L0 = np.empty(nv * 3, np.float32); lm.vertices.foreach_get('co', L0); L0 = L0.reshape(-1, 3)
+HZ = float(os.environ.get('HEADZ', '1.45'))
+sz = 1 + float(os.environ.get('HEADK', '1.3')) * np.clip((L0[:, 2] - HZ) / 0.06, 0, 1)
+up = L0[:, 2] > HZ + 0.06
+c0 = np.array([0, float(np.median(L0[up, 1])) if up.any() else 0.0, HZ])
+Ls = c0 + (L0 - c0) * sz[:, None]
+lm.vertices.foreach_set('co', Ls.astype(np.float32).ravel()); lm.update()
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.002, area_weight=0.0)
+bpy.ops.object.mode_set(mode='OBJECT')
+# the front of the face as one island, projected from the front (smart_project cut it across the eyes: a seam there smears them)
+FZ0 = float(os.environ.get('FACEZ', str(HZ - 0.03))); FS = float(os.environ.get('FACES_UV', '0.5'))
+pc = np.empty(len(lm.polygons) * 3, np.float32); lm.polygons.foreach_get('center', pc); pc = pc.reshape(-1, 3)
+pn = np.empty(len(lm.polygons) * 3, np.float32); lm.polygons.foreach_get('normal', pn); pn = pn.reshape(-1, 3)
+fm = (pc[:, 2] > FZ0) & (pn[:, 1] < -0.35) & (np.abs(pc[:, 0]) < 0.09)
+uvl = lm.uv_layers.active.data; ls = np.empty(len(lm.polygons), np.int64); lm.polygons.foreach_get('loop_start', ls)
+lt = np.empty(len(lm.polygons), np.int64); lm.polygons.foreach_get('loop_total', lt)
+lv = np.empty(len(lm.loops), np.int64); lm.loops.foreach_get('vertex_index', lv)
+uv = np.empty(len(lm.loops) * 2, np.float32); uvl.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+for f in np.where(fm)[0]:
+    for li in range(ls[f], ls[f] + lt[f]):
+        q = Ls[lv[li]]; uv[li] = (q[0] * FS + 0.5, (q[2] - HZ) * FS + 0.5)
+uvl.foreach_set('uv', uv.ravel()); lm.update()
+print('face island polygons', int(fm.sum()))
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.pack_islands(rotate=True, margin=0.002)
+bpy.ops.object.mode_set(mode='OBJECT')
+lm.vertices.foreach_set('co', L0.ravel()); lm.update()
+img = bpy.data.images.new(name + '_col', RES, RES); img.colorspace_settings.name = 'sRGB'
+nim = bpy.data.images.new(name + '_nrm', RES, RES); nim.colorspace_settings.name = 'Non-Color'
+ml = bpy.data.materials.new('loM'); ml.use_nodes = True; nt2 = ml.node_tree
+bs = nt2.nodes['Principled BSDF']; t1 = nt2.nodes.new('ShaderNodeTexImage'); t1.image = img
+nt2.links.new(t1.outputs['Color'], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = 0.7
+t2 = nt2.nodes.new('ShaderNodeTexImage'); t2.image = nim; nm2 = nt2.nodes.new('ShaderNodeNormalMap')
+lm.materials.clear(); lm.materials.append(ml)
+sc = bpy.context.scene; sc.render.engine = 'CYCLES'
+try:
+    pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices()
+    for d_ in pr.devices: d_.use = True
+    sc.cycles.device = 'GPU'
+except Exception as e: print('gpu', e)
+sc.cycles.samples = 4
+bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = 0.012; bk.max_ray_distance = 0.04; bk.margin = 6
+bpy.ops.object.select_all(action='DESELECT'); hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo
+nt2.nodes.active = t1; bpy.ops.object.bake(type='EMIT')
+img.filepath_raw = os.path.join(outd, name + '_col.png'); img.file_format = 'PNG'; img.save()
+nt2.nodes.active = t2; bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT')
+nim.filepath_raw = os.path.join(outd, name + '_nrm.png'); nim.file_format = 'PNG'; nim.save()
+nt2.links.new(t2.outputs['Color'], nm2.inputs['Color']); nt2.links.new(nm2.outputs['Normal'], bs.inputs['Normal'])
+if METAL:
+    # steel by its colour: little saturation, not dark (the photo's highlights included)
+    px = np.array(img.pixels[:]).reshape(-1, 4); rgb = px[:, :3]
+    mxc = rgb.max(1); mnc = rgb.min(1); sat = (mxc - mnc) / np.maximum(mxc, 1e-4)
+    m = np.clip((0.24 - sat) / 0.10, 0, 1) * np.clip((mxc - 0.10) / 0.10, 0, 1)
+    # not the head: a pale forehead or a bald crown in the light reads as steel by colour (baked mask: object z over the gorget)
+    zm = bpy.data.materials.new('zm'); zm.use_nodes = True; zt = zm.node_tree; zt.nodes.clear()
+    zo = zt.nodes.new('ShaderNodeOutputMaterial'); ze = zt.nodes.new('ShaderNodeEmission'); zc = zt.nodes.new('ShaderNodeTexCoord')
+    zs = zt.nodes.new('ShaderNodeSeparateXYZ'); zg = zt.nodes.new('ShaderNodeMath'); zg.operation = 'GREATER_THAN'
+    zg.inputs[1].default_value = float(os.environ.get('HEADZ', '1.45')) + 0.03
+    zt.links.new(zc.outputs['Object'], zs.inputs[0]); zt.links.new(zs.outputs['Z'], zg.inputs[0]); zt.links.new(zg.outputs[0], ze.inputs['Color'])
+    zt.links.new(ze.outputs[0], zo.inputs['Surface'])
+    old = [ms for ms in hi.data.materials]; hi.data.materials.clear(); hi.data.materials.append(zm)
+    zim = bpy.data.images.new(name + '_zm', RES, RES); zim.colorspace_settings.name = 'Non-Color'
+    tz = nt2.nodes.new('ShaderNodeTexImage'); tz.image = zim; nt2.nodes.active = tz; bpy.ops.object.bake(type='EMIT')
+    hz = np.array(zim.pixels[:]).reshape(-1, 4)[:, 0]
+    m = m * np.clip(1 - hz * 2, 0, 1)
+    print('head texels', float((hz > 0.5).mean()))
+    print('metal share', float((m > 0.5).mean()))
+    mr = bpy.data.images.new(name + '_mr', RES, RES); mr.colorspace_settings.name = 'Non-Color'
+    q = np.zeros_like(px); q[:, 0] = 1; q[:, 1] = 0.72 - 0.38 * m; q[:, 2] = m; q[:, 3] = 1
+    mr.pixels[:] = q.ravel(); mr.filepath_raw = os.path.join(outd, name + '_mr.png'); mr.file_format = 'PNG'; mr.save()
+    t3 = nt2.nodes.new('ShaderNodeTexImage'); t3.image = mr; sp3 = nt2.nodes.new('ShaderNodeSeparateColor')
+    nt2.links.new(t3.outputs['Color'], sp3.inputs['Color']); nt2.links.new(sp3.outputs['Green'], bs.inputs['Roughness']); nt2.links.new(sp3.outputs['Blue'], bs.inputs['Metallic'])
+    mr.pack()
+for im_ in (img, nim): im_.pack()
+bpy.data.objects.remove(hi)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(outd, name + '_s2.blend'))
+print('done'); log.close()

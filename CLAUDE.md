@@ -468,7 +468,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -512,6 +512,31 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. `sync(view)` repairs the
     foe when events were missed (a slow frame). A `preview` context (main.js: a trade or the Combat page picked in the
     menu) shows that place with the hero idle in their gear: no foe, corpses or work motion from the real task.
+  - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20): realistic hero bodies in place of DC3D's figure. Two so far:
+    `base` (a Human in linen shirt, leather vest, trousers, boots: every Human at work, and a Human Shieldwarden with no
+    chest piece) and `warden` (a Human Shieldwarden in plate over a dark red surcoat, in fights); every other hero keeps
+    the DC3D figure (scene3d `bodyFor(spec, work)`; `info().heroBody` 'warden' | 'base' | 'dc3d'). Files
+    `afk/art/heroes/<key>.js` (`window.AFKArt.hero_<key>`, loaded by script injection, a missing file = DC3D figure):
+    30000 tris, quantised positions / normals / tangents / UVs, 4 bones a vertex, colour 2048 and normal 1024 maps as
+    WebP data URIs (file:// can't upload image files to WebGL), the warden also a metal map (G roughness, B metal); 2.1 MB
+    and 2.5 MB. Binding (the skfKit way): the rig is first fitted to the body (rig.hipY, leg and shoulder sockets, neck
+    and head, thigh / shin / upper arm / forearm lengths in DC3D's offset groups; work3d's `hipY0` follows), its joints
+    turned into the body's A-pose, then 16 THREE.Bones are added as children of the DC3D joints the file names (hips,
+    torsoIn, neck, head, per side hip, knee, ankle, sh, el, hand) and the SkinnedMesh bound there; so every DC3D clip,
+    the death ragdoll and work3d's IK drive it. DC3D's own meshes stay (the ragdoll measures them, work3d seats hats on
+    the head mesh) on layer 31, which nothing draws; weapon, shield and off-hand pieces stay drawn. Re-attached when
+    DC3D stands up a fresh copy after a death; the hit flash goes to emissive; the plate's tint and roughness by the
+    chest's tier (`METAL_TINT`, `METAL_ROUGH`). For work3d the body leaves `rig.afkHipDC` (DC3D's hip height:
+    kneels and crouches go down to it, the body's ankle joint sitting above the sole) and `rig.afkGripY` (the tools held
+    at the body's fist centre; the real-proportioned forearm is shorter than DC3D's). Not shown on these bodies: DC3D helmets and capes. Pipeline in
+    `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
+    clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette),
+    `stage2.py` (Blender: the photo projected onto the front (backdrop by a flood from the photo's edge; the face's
+    hollows allowed; the head's sides from the nearest projected colours), per-channel colour match elsewhere, decimate
+    to 30k, unwrap with the head enlarged and the face one front-projected island, bake colour / normal / metal with no
+    metal on the head), `landmarks.py` + `spec/<key>.json` (joints by hand on a grid image), `stage3.py` (Blender:
+    armature by DC3D joint names, heat weights, the surcoat / skirt rule 0.82 hips + 0.18 thigh kept off the hands,
+    smoothing, rig.json), `pack.py` (the JS file); `run1/2/3.sh` and `view.sh` wrap them.
   - `work3d.js` (AFKWork, used by scene3d): the hero at work. Per trade (`TRADES`) a motion of keyed poses on the DC3D
     rig (hips, torso, head, legs by IK to planted feet, arms by IK to the tool's grip and an off-hand target; damped
     least squares with joint limits and seeded retries), timed to the rules' gatherStart / craftStart (`cycle(dur)`;
@@ -593,7 +618,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   achievements / war / exchange / orders / guide and the log select. Work tests: all 13 trades' poses (tool in hand,
   fight gear away, work clothes, the tool reaching its work; the fight look back after), the hero's own tool tier and
   tempering, a kept hide chest, a Stalker at the anvil, fps at work vs fighting, and the menu's place preview (the
-  mine while fighting, another zone on the Combat page with no foe, the fight back after); screenshots go to `--shots` (default `%TEMP%/afk-shots`).
+  mine while fighting, another zone on the Combat page with no foe, the fight back after). `hero-body`: a Human
+  Shieldwarden wears the warden body in a fight (a hand-weighted vertex stays on the rig's hand through a swing, DC3D's
+  meshes on layer 31, fps noted) and the base body mining; a Dwarf keeps the DC3D figure; screenshots go to `--shots` (default `%TEMP%/afk-shots`).
   A missing `models/parts/*_PARTS.js` is noted, not failed. The Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF, TFX_0-3)
   and Dragonborn (DBN) files were added 2026-12-20 from `build-idle-3d.py depthcrawl.html --parts all --kits none`
   (the Idle branch's tool run on this branch's rs-983 depthcrawl.html; its m3d.js came out byte-identical to ours).

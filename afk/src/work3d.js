@@ -426,8 +426,8 @@
       var r = fig.h.e && fig.h.e.rig; if (!r || !r.arms || r.arms.length < 2 || !r.legs || r.legs.length < 2 || !r.hips || !r.torso) return null;
       var R = r.arms[0], L = r.arms[1];
       if (!R.sh || !R.el || !R.hand || !L.sh || !L.el || !L.hand) return null;
-      var gR = new T.Group(); gR.name = 'afkGripR'; gR.position.fromArray(GRIP_R); R.hand.add(gR);
-      var gL = new T.Group(); gL.name = 'afkGripL'; gL.position.fromArray(GRIP_L); L.hand.add(gL);
+      var gR = new T.Group(); gR.name = 'afkGripR'; gR.position.fromArray(GRIP_R); if (r.afkGripY) gR.position.y = r.afkGripY[0]; R.hand.add(gR);
+      var gL = new T.Group(); gL.name = 'afkGripL'; gL.position.fromArray(GRIP_L); if (r.afkGripY) gL.position.y = r.afkGripY[1]; L.hand.add(gL);
       fig.h.object3D.updateMatrixWorld(true);
       var hs = new T.Vector3(); R.hand.getWorldScale(hs);
       var ps = new T.Vector3(); r.hips.parent.getWorldScale(ps);
@@ -735,7 +735,10 @@
       if (K2.last) for (i = 0; i < J.length; i++) if (K2.limb[i]) J[i].o[J[i].k][J[i].ax] = K2.last[i];
 
       // ---- the body
-      r.hips.position.y = K2.hipY0 - key.d / K2.hipS; r.hips.position.x = 0;
+      // (a realistic body (body3d.js) stands higher at the hips, its ankle joint above the sole; kneeling and crouching go down
+      // to DC3D's hip height, so the low stations are reached as with DC3D's figure)
+      var hx = r.afkHipDC !== undefined && r.afkHipDC < K2.hipY0 ? (K2.hipY0 - r.afkHipDC) * Math.min(1, Math.max(0, (key.d - 0.03) / 0.12)) : 0;
+      r.hips.position.y = K2.hipY0 - key.d / K2.hipS - hx; r.hips.position.x = 0;
       r.hips.rotation.y = key.hy; r.hips.rotation.z = 0;
       r.torso.rotation.x = key.ln; r.torso.rotation.y = key.tw - key.hy * 0.5; r.torso.rotation.z = key.tz;
       if (r.head) { r.head.rotation.x = key.hx; r.head.rotation.y = 0; }

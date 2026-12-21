@@ -212,6 +212,15 @@
     var heroSpec = null, heroLookNow = null;
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
     function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
+    // the realistic bodies (body3d.js): a Human at work wears the work-clothes body, a Human Shieldwarden in a fight the plate body
+    // (the work clothes with no chest worn); everyone else DC3D's own figure
+    var BODY = window.AFKBody ? window.AFKBody.create({ T: T, onChange: function () {} }) : null;
+    function bodyFor(spec, work) {
+      if (!BODY || !spec || spec.people !== 'human') return null;
+      if (work) return 'base';
+      if (spec.cls === 'warden') return spec.gear && spec.gear.chest ? 'warden' : 'base';
+      return null;
+    }
 
     // ------------------------------------------------------------- figures
     function mkFig(kind, what, opts) {
@@ -224,11 +233,12 @@
         if (f.dead) return;
         f.ready = !h.failed && h.height > 0;
         h.object3D.traverse(function (m) { if (m.isMesh) m.castShadow = true; });
+        if (BODY && f.bodyKey) BODY.update(f);
         if (f.onReady) { var fn = f.onReady; f.onReady = null; fn(); }
       });
       return f;
     }
-    function dropFig(f) { if (!f || f.dead) return; f.dead = true; try { f.h.dispose(); } catch (e) { /* ignore */ } }
+    function dropFig(f) { if (!f || f.dead) return; if (BODY) BODY.detach(f); f.dead = true; try { f.h.dispose(); } catch (e) { /* ignore */ } }
     function alive(f) { if (!f || f.dead) return false; var s = f.h.state; return s !== 'death' && s !== 'dead' && s !== 'gone' && s !== 'fade'; }
     function figH(f) { return f && f.h.height > 0 ? f.h.height * (f.h.object3D.scale.y || 1) : (f && f.kind === 'foe' ? 0.74 * (f.sizeK || 1) : 0.86); }
     function figR(f) { return f && f.h.height > 0 ? Math.max(0.15, f.h.radius * (f.h.object3D.scale.x || 1)) : (f && f.kind === 'foe' ? 0.32 * (f.sizeK || 1) : 0.3); }
@@ -240,7 +250,7 @@
       return nm;
     }
 
-    function setHero(spec) { heroSpec = spec; refreshLook(); }
+    function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk); if (bodyFor(spec, true)) BODY.want('base'); refreshLook(); }
     // the look shown: the worn gear in fights (and while viewing a place), the trade's work look at work
     function refreshLook() {
       if (!heroSpec) return;
@@ -252,6 +262,7 @@
       var f = mkFig('hero', look);
       if (!f) return;
       f.look = look; f.work = working() ? ctx.trade : null;
+      if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work), heroSpec.gear && heroSpec.gear.chest ? heroSpec.gear.chest.tier : 2);
       if (!hero) { hero = f; return; }
       // the new look swaps in once it is built (the old one stays up meanwhile)
       f.h.object3D.visible = false;
@@ -777,10 +788,11 @@
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
+        if (BODY) BODY.update(hero);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash });
       }
-      if (heroNext) heroNext.h.update(dt);
+      if (heroNext) { heroNext.h.update(dt); if (BODY) BODY.update(heroNext); }
       // the companion, at the hero's back in fights
       if (pet) {
         var show = petShown();
@@ -879,12 +891,13 @@
       project: project,
       get renderer() { return R; }, get camera() { return cam; }, get scene() { return scene; },
       get camHold() { return camHold; }, set camHold(v) { camHold = v || null; },
+      get heroFig() { return hero; },   // (tests: the hero's figure {h: DC3D handle, afkBody, afkWork})
       info: function () {
         var ri = R.info;
         var fig = function (f) { return f ? { name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), x: +f.h.object3D.position.x.toFixed(2) } : null; };
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
-          hero: fig(hero), heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
+          hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           texts: texts.length, fps: +fps.v.toFixed(1), camD: camS ? +camS.D.toFixed(2) : 0,

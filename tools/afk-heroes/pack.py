@@ -1,0 +1,44 @@
+"""Depthcrawl AFK heroes: a rigged model (stage3's <name>_rig.json and stage2's maps) packed for the game as afk/art/heroes/<name>.js.
+python pack.py outdir name "description" [--col 2048] [--nrm 1024] [--mr 1024]
+Sets (window.AFKArt = window.AFKArt || {})['hero_<name>'] = {
+  box [x0 y0 z0 x1 y1 z1] (metres, the game's frame: +Y up, faces +Z, the model's right hand on -X; bound in its A-pose),
+  p (uint16 x3, in box), n (int8 x3), t (int8 x4 tangent + sign), uv (uint16 x2, v up), si (uint8 x4 joint indices into hosts),
+  sw (uint8 x4 weights, sum 255), i (uint16 or uint32 if i32), hosts [DC3D joint names], joints {name: [x y z] metres},
+  tex {col, nrm, mr?} WebP data URIs (embedded: a page on file:// can't give WebGL a picture from a file) }."""
+import sys, os, json, base64, io, argparse
+import numpy as np
+from PIL import Image
+ap = argparse.ArgumentParser()
+ap.add_argument('outd'); ap.add_argument('name'); ap.add_argument('desc')
+ap.add_argument('--col', type=int, default=2048); ap.add_argument('--nrm', type=int, default=1024); ap.add_argument('--mr', type=int, default=1024)
+ap.add_argument('--art', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'afk', 'art', 'heroes'))
+a = ap.parse_args()
+R = json.load(open(os.path.join(a.outd, a.name + '_rig.json')))
+P = np.array(R['pos']); lo, hi = P.min(0), P.max(0)
+q = np.round((P - lo) / (hi - lo) * 65535).astype(np.uint16)
+n = np.round(np.array(R['nrm']) * 127).astype(np.int8)
+t = np.round(np.array(R['tan']) * 127).astype(np.int8)
+uv = np.round(np.clip(np.array(R['uv']), 0, 1) * 65535).astype(np.uint16)
+si = np.array(R['si'], np.uint8)
+sw = np.array(R['sw']); w8 = np.floor(sw * 255).astype(np.int32)
+rem = 255 - w8.sum(1); w8[np.arange(len(w8)), np.argmax(sw, 1)] += rem
+ix = np.array(R['idx']); i32 = ix.max() > 65535
+b = lambda arr: base64.b64encode(np.ascontiguousarray(arr).tobytes()).decode()
+def tex(path, size, q_):
+    im = Image.open(path).convert('RGB')
+    if im.width != size: im = im.resize((size, size), Image.LANCZOS)
+    bio = io.BytesIO(); im.save(bio, 'WEBP', quality=q_, method=6)
+    return 'data:image/webp;base64,' + base64.b64encode(bio.getvalue()).decode()
+T = {'col': tex(os.path.join(a.outd, a.name + '_col.png'), a.col, 86), 'nrm': tex(os.path.join(a.outd, a.name + '_nrm.png'), a.nrm, 90)}
+mrp = os.path.join(a.outd, a.name + '_mr.png')
+if os.path.exists(mrp): T['mr'] = tex(mrp, a.mr, 90)
+o = {'box': [round(float(x), 5) for x in list(lo) + list(hi)], 'p': b(q), 'n': b(n), 't': b(t), 'uv': b(uv), 'si': b(si), 'sw': b(w8.astype(np.uint8)),
+     'i': b(ix.astype(np.uint32 if i32 else np.uint16)), 'hosts': R['hosts'], 'joints': {k: [round(x, 5) for x in v] for k, v in R['joints'].items()}, 'tex': T}
+if i32: o['i32'] = True
+os.makedirs(a.art, exist_ok=True)
+out = os.path.join(a.art, a.name + '.js')
+with open(out, 'w', newline='\n') as f:
+    f.write('/* Depthcrawl AFK hero body: %s. FLUX picture (A-pose) -> TRELLIS.2 image-to-3D -> tools/afk-heroes (the photo projected onto the front, '
+            'decimated, baked, skinned to the DC3D joints); metres, bound in its A-pose. */\n' % a.desc)
+    f.write("(window.AFKArt = window.AFKArt || {})['hero_%s'] = %s;\n" % (a.name, json.dumps(o, separators=(',', ':'))))
+print(out, len(P), 'points', len(ix) // 3, 'triangles', os.path.getsize(out), 'bytes', {k: len(v) for k, v in T.items()})

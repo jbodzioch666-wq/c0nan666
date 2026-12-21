@@ -1180,6 +1180,53 @@ test('work-poses', async () => {
   check(f.classWeapon && !f.tool, 'fight look: ' + JSON.stringify(f));
 });
 
+// the realistic hero bodies (body3d.js): a Human Shieldwarden wears the plate body in a fight and the work-clothes body at work;
+// the skinned mesh rides the DC3D rig (a vertex of the sword hand stays on the rig's hand through a swing)
+test('hero-body', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Body', people: 'human', cls: 'warden' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); __afk.timeScale = 1; });
+  await waitStage(page, true);
+  await waitFn(page, () => __afk.scene.info().heroBody === 'warden', null, 30000);
+  const r = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, B = f.afkBody, m = B.mesh, rig = f.h.e.rig, hand = rig.arms.find((a) => a.s === -1).hand;
+    const sk = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, bi = B.bones.findIndex((b) => b.name === 'afkBody:hand-1');
+    let best = -1, bw = 0;
+    for (let i = 0; i < sk.count; i++) for (let j = 0; j < 4; j++) if (sk.getComponent(i, j) === bi && sw.getComponent(i, j) > bw) { bw = sw.getComponent(i, j); best = i; }
+    const V = new THREE.Vector3(), H = new THREE.Vector3(), out = [];
+    __afk.timeScale = 0; f.h.play('attack');
+    for (let k = 0; k < 6; k++) {
+      f.h.update(0.06); f.h.object3D.updateMatrixWorld(true);
+      m.getVertexPosition(best, V); m.localToWorld(V); hand.getWorldPosition(H);
+      out.push({ v: V.toArray(), h: H.toArray(), d: V.distanceTo(H) });
+    }
+    __afk.timeScale = 1;
+    const hidden = []; f.h.object3D.traverse((o) => { if (o.isMesh && o.userData.afkHid && (o.layers.mask >>> 0) !== ((1 << 31) >>> 0)) hidden.push((o.name || o.type) + ':' + o.layers.mask); });
+    return { w: bw, out, layersOk: hidden.length === 0, hidden: hidden.slice(0, 8), bones: B.bones.length, tris: m.geometry.index.count / 3 };
+  });
+  check(r.w > 0.5 && r.bones === 16, 'body bones ' + JSON.stringify({ w: r.w, bones: r.bones }));
+  check(r.out.every((o) => o.d < 0.08), 'hand vertex left the rig hand ' + JSON.stringify(r.out.map((o) => o.d)));
+  const mv = Math.hypot(...[0, 1, 2].map((i) => r.out[5].h[i] - r.out[0].h[i]));
+  check(mv > 0.05, 'the swing did not move the hand ' + mv);
+  check(r.layersOk, 'DC3D meshes not hidden ' + JSON.stringify(r.hidden));
+  await sleep(400);
+  await page.screenshot({ path: path.join(SHOTS, '70-body-warden.png') });
+  const fps = [];
+  for (let i = 0; i < 4; i++) { await sleep(1000); fps.push(await page.evaluate(() => __afk.scene.info().fps)); }
+  notes.push('fps with the warden body (Bramblewood, 1600x900): ' + fps.join(', '));
+  // at work: the work-clothes body
+  await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.look && i.look.work === 'mining' && i.work && i.work.pose === 'mining' && i.work.blend >= 1; }, null, 60000);
+  await waitFn(page, () => __afk.scene.info().heroBody === 'base', null, 30000);
+  await sleep(600);
+  await page.screenshot({ path: path.join(SHOTS, '70-body-base-mining.png') });
+  // another people keeps the DC3D figure
+  await page.evaluate(() => { __afk.newGame({ name: 'Dwarf', people: 'dwarf', cls: 'warden' }); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  check(await page.evaluate(() => __afk.scene.info().heroBody) === 'dc3d', 'a Dwarf wears a realistic body');
+});
+
 test('work-tools', async () => {
   await ensure();
   await workHero(page, 'reaver', 'orc');
