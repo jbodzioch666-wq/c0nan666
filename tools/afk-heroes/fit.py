@@ -69,3 +69,6 @@ m = sil(k, tx, ty); edge = m ^ ndimage.binary_erosion(m, iterations=2)
 ov = (im * 255).astype(np.uint8).copy(); ov[edge] = [255, 0, 255]
 if head: mh = hsil(head['k'], head['tx'], head['ty']); ov[mh ^ ndimage.binary_erosion(mh, iterations=2)] = [0, 160, 255]; ov[mask ^ ndimage.binary_erosion(mask, iterations=1)] = [0, 255, 0]
 Image.fromarray(ov).save(os.path.join(outd, name + '_fitov.png'))
+# the fitted model's own silhouette, eroded a little (stage2 adds it to the photo's mask with SILMASK=1: a pale garment against the
+# pale backdrop - the Dragonborn's cream skirt - fell out of the flood-filled mask and was baked from the model's own colours)
+Image.fromarray((ndimage.binary_erosion(m, iterations=4) * 255).astype(np.uint8)).save(os.path.join(outd, name + '_silmask.png'))

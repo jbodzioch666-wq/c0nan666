@@ -14,7 +14,7 @@ im = Image.open(fit['ref']).convert('RGB')
 def px(x, z): return (x * K + TX, TY - z * K)
 if len(sys.argv) < 4:
     d = ImageDraw.Draw(im)
-    for zc in range(0, 176, 5):
+    for zc in range(0, int(V[:, 2].max() * 100) + 6, 5):   # (to the model's own height: the Dragonborn is 1.89 m)
         z = zc / 100; y = TY - z * K; col = (255, 0, 0) if zc % 10 == 0 else (255, 160, 160)
         d.line([(0, y), (im.width, y)], fill=col, width=1)
         if zc % 10 == 0: d.text((4, y - 11), '%.2f' % z, fill=(200, 0, 0))

@@ -42,6 +42,9 @@ for _ in range(4000):
     if (g == out).all(): break
     out = g
 Pm = ~out
+if os.environ.get('SILMASK') == '1':   # (the fitted model's silhouette from fit.py added: pale cloth near the backdrop's grey)
+    sm = bpy.data.images.load(os.path.join(outd, name + '_silmask.png')); sm.colorspace_settings.name = 'Non-Color'
+    S_ = np.array(sm.pixels[:], np.float32).reshape(PH, PW, 4)[::-1, :, 0] > 0.5; print('silmask adds', int((S_ & ~Pm).sum()), 'px'); Pm |= S_
 Plin = np.where(P <= 0.04045, P / 12.92, ((P + 0.055) / 1.055) ** 2.4)
 u = V[:, 0] * K + TX; v = TY - V[:, 2] * K
 hf = fit.get('head')

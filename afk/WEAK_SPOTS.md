@@ -96,18 +96,36 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Gnome at the brazier**: cooking's IK error is 0.061-0.067 (the Halfling's 0.060-0.065), close to the test's 0.07 limit.
   (2026-12-21)
 
+- **Dragonborn: the crest is lumpy from behind** (lantern, dbwork): TRELLIS made the bony spines as rounded knobs on the
+  back of the head and neck; seen from behind it reads as warts more than a crest. scalefix only fixed its colour. (2026-12-21)
+- **Dragonborn: hats over the crest** (dbwork at work): the miner's cap and the herbalist's brim hat now sit on the body's own
+  head, above the eyes, but the crest's spines poke through the brim hat's crown. (2026-12-21)
+- **Dragonborn in another class's helm** (a Dragonborn Vowblade in dbwork): the vow sallet is scaled to the head's width, and
+  the snout sticks out of its open face well forward of the brim; it reads, but was not made for a snout. (2026-12-21)
+- **The lantern's flame is only an emissive**: no light on the hero or the ground (a point light would change every
+  program's light count); the glass glows, nothing round it does. (2026-12-21)
+- **The mace's head reads large** for a one-hander next to DC3D's foes even at 0.64 m; not checked against the tiers'
+  sizes. (2026-12-21)
+- **The censer's floor rest is untested in the game**: a lantern whose fist is nearer the floor than its chain is long lies
+  along the floor; with the Dragonborn's corpse propped up by DC3D's tail (below) the fist never came that low. (2026-12-21)
+- **Tailoring IK on the Dragonborn**: 5 cm off at its worst key (every other trade 0); not looked at closely. (2026-12-21)
+
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
 - **Forest wyrm after RS-984**: the neck's new twist raised the stretched-edge count at the head-joint bones under
   the antlers (test rs978 limits moved); close shots showed no tear but the antler joint was not checked up close. (2026-12-21)
 - **Depthcrawl test `snakesize`** fails on HEAD (an older failure about tall creatures' sizing, not from RS-984). (2026-12-21)
+- **DC3D's Dragonborn tail props a fallen body up** (2026-12-21): DC3D builds the Dragonborn with a tail outside the death
+  ragdoll's chain; after the fall the chain's joints lie on the floor but the whole figure is lifted about 0.6 m (torso at
+  0.74-0.82 m against a Human's 0.12-0.19 m; `m3dLiftNeed` raises a ragdoll by its lowest drawn mesh), so the corpse floats.
+  It happens with DC3D's own figure (`AFKBody.pick` swapped out) as with the lantern and dbwork bodies (DC3D's hidden meshes
+  still count: they are on layer 31, not invisible). A fix belongs in depthcrawl.html (the tail into the ragdoll, or left out
+  of the lift); not worked round here.
 
 ## Not built yet (follow-ups already planned)
 
-- Realistic bodies for the remaining classes: the Dragonborn Lanternbearer and the Dragonborn work body (the Tiefling
-  Hexbinder and Tiefling work body done 2026-12-21; the Half-Orc Bloodreaver and Half-Orc work body done 2026-12-21; the
-  Halfling Cutpurse and Halfling work body done 2026-12-21; the Gnome Pyromancer and Gnome work body done 2026-12-21). Until
-  then the Dragonborn uses DC3D's figure, and the Lanternbearer has no set of its own.
+- Realistic bodies: all eight classes and all eight races are done (the Dragonborn Lanternbearer and the Dragonborn work
+  body 2026-12-21, the last). DC3D's figure is now only the fallback when `AFKBody.pick` gives nothing.
 - Realm pages have no 3D; the Exchange's mounts and wolf coats are kept but not shown in the scene.
 - Most v2 icons are missing from `afk/icons/` (tiles fall back to initials).
 - A 3D house; the quest tracker could list a second quest.

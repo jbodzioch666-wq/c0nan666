@@ -202,3 +202,57 @@ Notes
   The censer's pendulum: three.js's Euler XYZ takes -Y to (sin z, -cos z cos x, -cos z sin x); with the signs wrong it hung
   on the mirror of gravity and a test of its hang caught it. DC3D's fire staff carries a glow sprite, not a mesh: the layer-31
   hiding skipped it and it floated beside the art. A portrait framed from all points shrank a Gnome under a 1.3 m staff.
+
+## The Dragonborn Lanternbearer and the Dragonborn work body (2026-12-21)
+
+Bodies at 1.89 m (DC3D's dragonborn dcH 0.9288 against a man's 0.86 at 1.75 m; `spec/lantern.json`, `spec/dbwork.json`).
+- lantern (seed 9100, 1024x1536, gen.py): "Full body photograph of a medieval fantasy dragonborn holy knight, a tall
+  powerfully built reptilian humanoid man, his whole head is a dragon-like reptile head with no human face: a short blunt
+  scaled snout with nostrils at the tip, a lipless reptile mouth closed, a heavy ridged brow over amber reptile eyes with slit
+  pupils, a row of small bony ridges down the back of the skull, two short swept-back horns behind the brow, the head and
+  neck covered in small overlapping deep bronze and copper metallic scales, no hair, no beard. He wears polished steel plate
+  armour: a steel breastplate and rounded steel pauldrons, steel vambraces and steel gauntlets, steel plate greaves and
+  sabatons, mail sleeves at the upper arms and a mail skirt to the knees, over all a long cream undyed linen surcoat to the
+  knees with a simple embroidered golden sun disc emblem on the chest, a brown leather belt with a small hooded brass lantern
+  hanging at the left hip. No helmet, no cape, no weapons in hand. Standing in an A-pose: [the usual A-pose, background and
+  photoreal lines]". Every picture gave tall upright bull horns whatever the prompt said. Two edits of hb9_lantern_9102
+  ("short thick horns ... swept back flat", seed 9200; "curving tightly backward and down around the side of the head",
+  seed 9400) still stood up. The edit that worked (seed 9300, edit.py on hb9_lantern_9102): "Image 1 shows a character. Show
+  exactly the same dragonborn knight with the same reptile head, the same scales, the same eyes and snout, the same armour,
+  linen surcoat, belt and lantern, in exactly the same A-pose, but with no big horns: instead a low crest of short bony
+  spines runs over the top and back of his skull, two very small stubby horns just behind the brow ridge no taller than a
+  thumb, and small pointed scaly frills at the back of the jaw. The outline of the head is compact and rounded. Plain light
+  grey studio background, photoreal, realistic" (pick hb9_lanternf_9300).
+- dbwork (seed 9500, edit.py on hb9_lanternf_9300): "Image 1 shows a character. Show the same dragonborn man with exactly
+  the same reptile head, the same crest of short bony spines, the same amber eyes, the same snout and the same brown-bronze
+  scales on his head, neck and hands, the same tall powerful build, in exactly the same A-pose with the arms out and the
+  hands open, now dressed in work clothes: an undyed linen shirt with the sleeves rolled up to the elbows showing his scaled
+  forearms, a laced sleeveless work vest of dark brown leather, a plain brown leather belt, fitted grey-brown wool trousers,
+  and worn brown leather boots to mid-calf, no armour, no surcoat, no lantern, no weapons. [front view, background,
+  photoreal]" (pick hb9_work_9502).
+- TRELLIS `--remesh 768 --faces 400000`; `HEADZ=1.62 SILMASK=1 UVSMOOTH=8 run2.sh lantern b 30000 metal` (metal share
+  0.52), `HEADZ=1.64 SILMASK=1 run2.sh dbwork b 30000`; no texfix (the photo face came out clean);
+  `scalefix.py b lantern --rough 0.9 --pale 0.42`, `scalefix.py b dbwork --pale 0.42`; pack.py.
+- lantern_mace (seed 9610, 768x1344): "a medieval flanged war mace seen from the side, a heavy rounded pear-shaped steel head
+  made of seven thick steel flanges set round the haft like the segments of an orange, each flange a tall rounded blade with
+  a curved outer edge, a short steel spike on top, a straight steel haft below the head, a grip wrapped in dark brown
+  leather, a small round steel pommel, polished but battle-worn steel, standing upright with the head at the top, side
+  view" + the usual object suffix (pick hb9_mace2_9615; the first prompt, "six raised straight steel flanges round a short
+  steel core", seed 9600, gave flat stars that TRELLIS would make a paper cut-out of). gear.py `{"len":0.7, "sizeAxis":"Y",
+  "origin":"grip", "gripf":0.15, "tris":5000, "res":1024, "cage":0.006, "solid":0.004, "remesh":0.0012, "metalSat":0.12,
+  "gain":1.6, "sat":0.85}` (metal share 0.59); packgear with no options; worn at fit len 0.64.
+- lantern_relic (seed 9700, 1024x1024): "a medieval hand lantern, a small hooded lantern of dark blackened iron and aged
+  brass, a square body with four tall clear glass panes in a frame of thin iron bars, a pointed pierced conical hood on top
+  with a round iron carrying ring at its peak, a short brass base, a warm candle flame glowing inside, hanging straight down
+  from its ring, side view" + suffix (pick hb9_lamp_9703). gear.py `{"len":0.34, "sizeAxis":"Y", "origin":"top",
+  "tris":6000, "res":1024, "cage":0.003, "solid":0.003, "remesh":0.0009, "metalSat":0.25, "gain":1.5, "sat":0.9}` (metal
+  0.76: the iron counts, the brass not); `panefix.py` (21.5% of texels made amber glass); packgear `--fill`.
+- lantern_helm (seed 9800): "a medieval open-faced knight's helmet for a creature with a large reptile head, ..." - all
+  four came with a lizard's head inside the helmet: no helm.
+- Traps: FLUX's dragonborn horns stand up whatever the words; ask for a crest of spines instead. The photo's mask lost the
+  pale cream surcoat and linen to the backdrop flood and leaked into the floor shadow (fit IoU 0.62 / 0.75): `SILMASK=1`.
+  The plate body's atlas came out confetti strips: `UVSMOOTH=8`. The head's sides and back baked a cold grey from the
+  model's own colours and a glossy roughness (the sky's grey in the sheen), the spine tips the backdrop's grey:
+  scalefix.py. The lantern's panes baked white and metal: panefix.py. A helmet prompt for a reptile head draws the head too.
+  DC3D's Dragonborn has a tail outside the death ragdoll; it props a fallen body (DC3D's figure or ours) about 0.6 m up
+  (WEAK_SPOTS, a source fix). work3d seated hats on DC3D's hidden head mesh, under the crest: it now uses the body's head.

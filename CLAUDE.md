@@ -564,10 +564,29 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     with an iron ferrule and an iron claw cage round a dull ember stone, 1.3 m, in DC3D's weapon frame, fit grip 0.1: its
     foot near the ground) and `pyro_censer` (a pierced brass censer on a short chain from the off hand, 0.28 m: the set's
     `censer`); no hood (the wild hair is the look); its `bare` is gnwork) and `gnwork` (the same Gnome in a linen shirt with
-    rolled sleeves, a brown wool waistcoat, grey-brown trousers and boots; 2026-12-21);
-    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork, halfling: hlwork, gnome: gnwork}
+    rolled sleeves, a brown wool waistcoat, grey-brown trousers and boots; 2026-12-21),
+    `lantern` (a Dragonborn Lanternbearer, 1.89 m (DC3D's dragonborn dcH 0.9288 against a man's 0.86 at 1.75 m): a reptile
+    head with a short snout, a ridged brow and a low crest of short bony spines (no tall horns: FLUX drew bull horns
+    upright until the prompt asked for a crest), bronze-brown scales, scaled hands, no tail; a steel breastplate with a sun
+    emblem, pauldrons, mail sleeves, a cream linen surcoat skirt, plate greaves; set `lantern_mace` (a flanged steel mace,
+    seven flanges, a leather grip, 0.64 m, fit grip 0.03) and `lantern_relic` (a hooded iron and brass hand lantern hung by
+    its ring from the off hand, 0.34 m: the set's `censer`, k 34, d 5, its glass panes glowing: `fit.censer.glow`); no helm
+    (every helm drawn had a lizard head inside it); its `bare` is dbwork) and `dbwork` (the same Dragonborn in a linen shirt,
+    a laced dark leather vest, grey wool trousers and boots; 2026-12-21);
+    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork, halfling: hlwork, gnome: gnwork,
+    dragonborn: dbwork}
     (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape, weapon, shield, offhand, bow, quiver, book, censer,
-    capeAngles}). Only the Dragonborn has no body yet (DC3D's figure). **Height** (2026-12-21): a body file carries `h` (its height in metres; 1.75 when absent: every body before
+    capeAngles}). Every race and every class has a body now (2026-12-21); DC3D's figure stands in only when `pick` gives
+    nothing (a race or class added later, a body file that fails to load). The tests reach that path by swapping
+    `window.AFKBody.pick` for `() => null` in the page (scene3d's `bodyFor` and `portrait` read it on each call) and
+    putting it back. **A glowing piece** (`material(..., {glow})`, a censer's `fit.censer.glow` [r, g, b], `glowLo` /
+    `glowHi`): an emissive on the art's bright texels (by brightness, smoothstep lo..hi), flickering on the figure's clock
+    (x 0.75..1.05); no light (a new point light would change every program's light count and rebuild the shaders). A censer
+    whose fist is nearer the floor than its chain is long (a body lying after the death fall) rests along the floor, tipped
+    the way it swung, not under it (DC3D lifts a fallen body by its lowest drawn mesh). **Hats on a body** (work3d
+    `wearArt`): body3d leaves the body's own head box on the rig (`r.afkHeadBox`, the points the head bone carries, in the
+    head joint's frame) and work3d seats its hats on it, not on DC3D's hidden head mesh (smaller and lower than a crested
+    head: the miner's cap sat over the Dragonborn's eyes); a hat is seated again when a body comes on or goes. **Height** (2026-12-21): a body file carries `h` (its height in metres; 1.75 when absent: every body before
     the Halfling was made at 1.75 and scaled to the rig); the body and its joints scale by `dcH / h`, a set's gear by `dcH /
     setH(set)` (the height of the body the set was designed on), so a set keeps its size against its own body: the warden's
     sword on a Halfling is a Halfling's sword, the Cutpurse's dagger on a Human a man's. The pipeline takes the height from
@@ -579,6 +598,16 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     atlas; the face island keeps the unsmoothed points; 0, the default, as before).
     `hairfix.py` (after texfix / bgfix) recolours the back and crown of the hair from the front hair's median colour,
     its soft edges worked in 3D (a texture blur does nothing on a confetti uv atlas).
+    The Dragonborn (2026-12-21): `SILMASK=1` (stage2) adds the model's own silhouette (fit.py writes `<name>_silmask.png`,
+    eroded 4 px) to the photo's mask, so pale cloth the backdrop flood took (the cream surcoat skirt, the linen shirt) is
+    still projected (fit IoU 0.62 / 0.75 there, the photo mask leaking into the floor shadow); `UVSMOOTH=8` for the plate
+    body too. `landmarks.py`'s grid runs to the body's own top (it stopped at 1.75 m). `scalefix.py outdir name [--rough
+    0.9] [--pale 0.42]` (after stage 3, before pack.py; keeps `_col_prescale.png` / `_mr_prescale.png`): the head and neck
+    skin above the neck joint less 4 cm, not steel by the metal map; cold texels (blue over red past 0.78) take the front
+    scales' own colour at their own brightness, `--pale` repaints the backdrop's pale grey baked on the crest's spine tips,
+    `--rough` sets the skin's least roughness (the bake left the head's sides glossy: grey sky in the sheen read as grey
+    scales). `panefix.py` (gear, after gear.py, before packgear): a lantern's near-white panes made warm amber with a
+    brighter middle, and not steel (they had baked white and counted as metal).
     **Small heroes at work** (work3d, 2026-12-21): a figure under 0.9 of a man's height (`sizeOf`: Halfling, Gnome, Dwarf)
     has the keys drawn in by its size (feet, hips' drop, the hands' places across the ground; heights by size x 0.92 away
     from the work, kept at the work's own height within 0.3 of the contact) and stands nearer (`place(..., size)`); at a
@@ -590,7 +619,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     with the greataxe; a Halfling of another class in hlwork with that class's set; a Human, Wood Elf, Tiefling or Half-Orc
     Cutpurse in their work body with the dagger and dirk; a Gnome of another class in gnwork with that class's set (DC3D's
     weapon where the class has none); a Human, Wood Elf, Tiefling, Half-Orc, Halfling or Dwarf Pyromancer in their work body
-    with the staff and censer. **Two hands** (a set's `fit.weapon.two`: true for the chop, or a DC3D blow name): DC3D's Barbarian
+    with the staff and censer; a Dragonborn of another class in dbwork with that class's set; a Human, Dwarf, Halfling, Gnome,
+    Wood Elf or Half-Orc Lanternbearer in their work body with the mace and lantern (Tieflings are never Lanternbearers).
+    Tall heroes at work: the Dragonborn (1.08 of a man) needs no step of its own: the keys as made reach every tool's work
+    (IK error 0 but tailoring 5 cm). **Two hands** (a set's `fit.weapon.two`: true for the chop, or a DC3D blow name): DC3D's Barbarian
     look carries a one-handed battleaxe (its weapon table has no greataxe), so `attach` sets the rig's `twoHand`, `grip2`
     and `swing` ('chop2') while the set's weapon is worn and clears DC3D's cached off-hand grip (`g2`, `g2arm`, measured
     again from the art); `drop` puts DC3D's flags back (the work body holds no axe). The left hand sits on the haft below
@@ -799,9 +831,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   swinging in an attack) and the base body mining; a Human Shieldwarden with no chest wears the base body with the warden's set;
   a Dwarf Vowblade wears the vow body (its helm, hammer and shield by name, DC3D's on layer 31, the hammer's art at the fist,
   the hit flash) and the dwork body mining with no set; a Dwarf Shieldwarden (dwork + the warden set with its cape) and a
-  Human Vowblade (base + the vow set); a Dragonborn keeps the DC3D figure; the new-game screen draws the Shieldwarden and
-  Vowblade rows and the big picture (Human Shieldwarden, Dwarf Vowblade, Human Vowblade on the base body) with bodies and a
-  Dragonborn Shieldwarden with DC3D; a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
+  Human Vowblade (base + the vow set); DC3D's figure with `AFKBody.pick` swapped out (a Dragonborn Bloodreaver: no body, no gear, nothing on layer 31); the new-game screen draws the Shieldwarden and
+  Vowblade rows and the big picture (Human Shieldwarden, Dwarf Vowblade, Human Vowblade on the base body) with bodies and, with
+  pick swapped out, a Dragonborn Hexbinder with DC3D; a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
   clip draws it and the limbs bend), the quiver on the torso through a death fall, the companion beside her, and elfwork
   mining with no set; a Wood Elf Bloodreaver in elfwork with the reaver axe and a Human Stalker in base with the bow and
   quiver; the Stalker's row and big picture, and the big pictures of four pairs with the face clear (`data-face` < 0.05);
@@ -823,8 +855,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   staff, the fight's fireball born within 0.45 of the figure's height of a hand, the hurt tint, staff and censer sane
   through the death fall, gnwork mining with no set; a Gnome Shieldwarden in gnwork with the warden set and a Human
   Pyromancer in base with the staff and censer; the Pyromancer row and the Gnome Pyromancer big picture (face clear; eight
-  pairs). `work-small`: a Halfling (hlwork) and a Gnome (gnwork) at all 13 trades, every tool reaching its work (IK error
-  < 0.07) and the crate only at cooking.
+  pairs); a Dragonborn Lanternbearer wears the lantern body at its rig height (dcH 0.929) with the mace and lantern by name
+  (DC3D's mace and tome on layer 31, the tome let go of), the mace at the fist, the lantern hanging below its pivot with its
+  flame glowing, the attack and cast clips moving the mace and keeping it at the fist, the fight's own Smite and Mending
+  Light, the hurt tint, the death fall, dbwork mining with no set; a Dragonborn Shieldwarden in dbwork with the warden set
+  (cape too) and a Human Lanternbearer in base with the mace and lantern; all 8 class rows show their own design's body
+  (`data-body` = `AFKBody.design(cls).key`), the Lanternbearer row and the Dragonborn and Human Lanternbearer big pictures
+  (face clear; ten pairs). `work-small`: a Halfling (hlwork) and a Gnome (gnwork) at all 13 trades, every tool reaching
+  its work (IK error < 0.07) and the crate only at cooking.
   `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
   (default `%TEMP%/afk-shots`).

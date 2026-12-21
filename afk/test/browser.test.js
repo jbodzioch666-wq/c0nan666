@@ -1361,9 +1361,14 @@ test('hero-body', async () => {
     await sleep(500);
     await page.screenshot({ path: path.join(SHOTS, '70-body-' + people + '-' + cls + '.png') });
   }
-  await page.evaluate(() => { __afk.newGame({ name: 'Drake', people: 'dragonborn', cls: 'warden' }); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  // DC3D's own figure, where no body is picked: every race and class has one now, so the test swaps AFKBody.pick for one that gives
+  // none (scene3d and the portraits ask window.AFKBody.pick each time) - the figure stays DC3D's, its meshes drawn, no gear art
+  await page.evaluate(() => { window.__afkPick0 = AFKBody.pick; AFKBody.pick = () => null; __afk.newGame({ name: 'Drake', people: 'dragonborn', cls: 'reaver' }); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
   await waitStage(page, true); await sleep(1500);
-  check(await page.evaluate(() => __afk.scene.info().heroBody) === 'dc3d', 'a Dragonborn wears a realistic body');
+  const fb0 = await page.evaluate(() => { const f = __afk.scene.heroFig; let hid = 0, drawn = 0; f.h.object3D.traverse((m) => { if (m.isMesh) { if (m.userData.afkHid) hid++; else if (m.layers.mask === 1) drawn++; } }); return { body: __afk.scene.info().heroBody, gear: __afk.scene.info().heroGear, hid, drawn }; });
+  await page.screenshot({ path: path.join(SHOTS, '70-body-dc3d-fallback.png') });
+  await page.evaluate(() => { AFKBody.pick = window.__afkPick0; });
+  check(fb0.body === 'dc3d' && !fb0.gear && fb0.hid === 0 && fb0.drawn > 3, 'the DC3D fallback ' + JSON.stringify(fb0));
   // the Wood Elf Stalker: its own body, the longbow's art in the left hand (DC3D's limbs hidden, the string drawn by the attack clip
   // and the limbs bending with it), the quiver on the back (still on the torso through the death fall), the companion beside her
   const bowOf = () => page.evaluate(() => {
@@ -1711,8 +1716,93 @@ test('hero-body', async () => {
   const hpy = await pyroOf();
   check(hpy.g.weapon === 'pyro_staff' && hpy.g.censer === 'pyro_censer' && hpy.staffIn && hpy.censerIn && hpy.staffD < 0.15 && hpy.wpnHidden.every(Boolean) && hpy.tomeHidden.every(Boolean), 'human pyromancer gear ' + JSON.stringify(hpy));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-pyro.png') });
-  // the new-game portraits: the Shieldwarden's row and the big picture of a Human Shieldwarden are the realistic body; another class
-  // (no body yet) keeps DC3D's picture
+  // the Dragonborn Lanternbearer: its own body (1.89 m, the rig's height) with the mace's art in the weapon fist and the hand lantern
+  // hung from the off hand (DC3D's mace and tome on layer 31, the tome let go of), its flame glowing; the attack and cast clips moving
+  // the mace, Smite and Mending Light at the foe and the hero, the hurt tint, both pieces sane through the death fall; the Dragonborn
+  // work body at work with no set
+  const lanternOf = () => page.evaluate(() => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, H = f.h.e.dcH || 0.86, i = __afk.scene.info(), B = f.afkBody;
+    const dc = (node) => { const o = []; if (node) node.traverse((m) => { if ((m.isMesh || m.isSprite) && !m.userData.afkOwn) o.push((m.layers.mask >>> 0) === ((1 << 31) >>> 0)); }); return o; };
+    const mc = f.h.object3D.getObjectByName('afkGear:lantern_mace'), ln = f.h.object3D.getObjectByName('afkGear:lantern_relic');
+    const under = (o, n0) => { for (let n = o; n; n = n.parent) if (n === n0) return true; return false; };
+    const hR = rig.arms[0].hand, hL = rig.arms[1].hand, tome = B && B.tomeWas ? B.tomeWas.tome : null;
+    const pv = ln ? ln.parent.getWorldPosition(new T.Vector3()) : null;
+    return { body: i.heroBody, g: i.heroGear, dcH: H, wpnHidden: dc(rig.weapon), tomeHidden: dc(tome), tomeLet: !rig.tome && !!tome, maceIn: !!mc && under(mc, rig.weapon), lampIn: !!ln && under(ln, hL),
+      maceD: mc ? mc.getWorldPosition(new T.Vector3()).distanceTo(hR.getWorldPosition(new T.Vector3())) / H : null,
+      hang: ln ? (pv.y - new T.Box3().setFromObject(ln).getCenter(new T.Vector3()).y) / H : null,
+      glow: ln && ln.material.userData.glow ? ln.material.userData.glow.r : 0 };
+  });
+  await page.evaluate(() => { __afk.newGame({ name: 'Lamp', people: 'dragonborn', cls: 'lantern' }); });
+  await prep(page, 13, 4);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'lantern' && !i.heroPending && g && g.weapon && g.censer; }, null, 60000);
+  await sleep(600);
+  const lt = await lanternOf();
+  check(lt.g.weapon === 'lantern_mace' && lt.g.censer === 'lantern_relic' && !lt.g.shield && !lt.g.helm && !lt.g.book && !lt.g.cape, 'lantern gear ' + JSON.stringify(lt.g));
+  check(lt.wpnHidden.length && lt.wpnHidden.every(Boolean) && lt.tomeHidden.length && lt.tomeHidden.every(Boolean) && lt.tomeLet, 'DC3D mace or tome still drawn ' + JSON.stringify(lt));
+  check(lt.maceIn && lt.lampIn && lt.maceD < 0.12 && lt.hang > 0.05 && lt.glow > 0.5, 'mace / lantern not in the hands, or no flame ' + JSON.stringify(lt));
+  check(Math.abs(lt.dcH - 0.929) < 0.02, 'the Dragonborn is not its rig height ' + lt.dcH);
+  const lclip = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, T = THREE, mc = f.h.object3D.getObjectByName('afkGear:lantern_mace'), hR = f.h.e.rig.arms[0].hand, H = f.h.e.dcH, res = {};
+    for (const clip of ['attack', 'cast']) {
+      const out = []; __afk.timeScale = 0; f.h.play(clip);
+      for (let k = 0; k < 14; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); const p = mc.getWorldPosition(new T.Vector3()); out.push({ p: p.toArray(), d: p.distanceTo(hR.getWorldPosition(new T.Vector3())) / H }); }
+      res[clip] = { mv: Math.max(...out.map((o) => Math.hypot(o.p[0] - out[0].p[0], o.p[1] - out[0].p[1], o.p[2] - out[0].p[2]))), d: Math.max(...out.map((o) => o.d)) };
+    }
+    __afk.timeScale = 1; return res;
+  });
+  check(lclip.attack.mv > 0.05 && lclip.attack.d < 0.12 && lclip.cast.d < 0.12, 'the attack / cast clips: the mace did not move or left the fist ' + JSON.stringify(lclip));
+  const lfl = await page.evaluate(async () => { const f = __afk.scene.heroFig; let m = 0; f.h.flash = 1; for (let k = 0; k < 4; k++) { await new Promise((r) => requestAnimationFrame(r)); m = Math.max(m, f.afkBody.mats[0].color.r); } return m; });   // (before the heal: Mending Light's green heal line and burst came with a hurt flash cut short)
+  check(lfl > 1.05, 'the lantern hurt tint ' + lfl);
+  // the fight's own Smite (at the foe) and Mending Light (at the hero): the effects start by the figure they are for
+  const lfx = await page.evaluate(async () => {
+    const S = __afk.state, sc = __afk.scene, frame = () => new Promise((r) => requestAnimationFrame(r)), out = {};
+    const c0 = (sc.info().counts || {}).special || 0, t0 = performance.now();
+    while (((sc.info().counts || {}).special || 0) <= c0 && performance.now() - t0 < 30000) await frame();
+    out.special = ((sc.info().counts || {}).special || 0) > c0;
+    // (Mending Light: the hero's health low and mana full; the kit heals below half)
+    S.hero.hp = Math.max(1, Math.floor(AFK.heroStats(S).maxHp * 0.3)); S.hero.mana = AFK.heroStats(S).maxMana;
+    const h0 = (sc.info().counts || {}).heal || 0, t1 = performance.now();
+    while (((sc.info().counts || {}).heal || 0) <= h0 && performance.now() - t1 < 30000) await frame();
+    out.heal = ((sc.info().counts || {}).heal || 0) > h0;
+    return out;
+  });
+  check(lfx.special && lfx.heal, 'no Smite or Mending Light in the fight ' + JSON.stringify(lfx));
+  await sleep(200); await page.screenshot({ path: path.join(SHOTS, '70-body-lantern-mending.png') });
+  await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-lantern.png') });
+  const ldeath = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, H = f.h.e.dcH || 0.86, d = [];
+    const bl = ['lantern_mace', 'lantern_relic'].map((n) => f.h.object3D.getObjectByName('afkGear:' + n));
+    __afk.timeScale = 0; f.h.play('death', { dmg: 5, maxHp: 10 });
+    for (let k = 0; k < 40; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); if (k % 8 === 7) bl.forEach((m) => { const a = m.getWorldPosition(new T.Vector3()); d.push([+(a.y / H).toFixed(3), +(a.distanceTo(rig.torso.getWorldPosition(new T.Vector3())) / H).toFixed(3)]); }); }
+    const vis = bl.every((m) => m.visible); f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, vis };
+  });
+  check(ldeath.vis && ldeath.d.every((x) => x.every(Number.isFinite) && x[0] > -0.05 && x[1] < 1.6), 'the mace or lantern went wrong in the death fall ' + JSON.stringify(ldeath));
+  await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.work && i.work.pose === 'mining' && i.work.blend >= 1 && i.heroBody === 'dbwork' && !i.heroPending; }, null, 60000);
+  check(await page.evaluate(() => { const g = __afk.scene.info().heroGear; return !g.weapon && !g.censer && !g.shield && !g.helm; }), 'lantern gear at work ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().heroGear)));
+  await sleep(600); await page.screenshot({ path: path.join(SHOTS, '70-body-dbwork-mining.png') });
+  // mismatched: a Dragonborn Shieldwarden in the Dragonborn work body with the warden's set (scaled up to the tall body); a Human
+  // Lanternbearer in base with the mace and lantern
+  await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'dragonborn', cls: 'warden' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'dbwork' && !i.heroPending && g && g.weapon && g.shield && g.helm; }, null, 60000);
+  const dw = await gearOf();
+  check(dw.g.weapon === 'warden_sword' && dw.g.shield === 'warden_shield' && dw.g.helm === 'warden_helm' && dw.g.cape === 'warden_cape' && dw.wpnOwn === 1 && dw.shOwn === 1 && dw.gripD < 0.12, 'dragonborn warden gear ' + JSON.stringify(dw));
+  await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-dragonborn-warden.png') });
+  await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'lantern' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.weapon && g.censer; }, null, 60000);
+  await sleep(400);
+  const hlt = await lanternOf();
+  check(hlt.g.weapon === 'lantern_mace' && hlt.g.censer === 'lantern_relic' && hlt.maceIn && hlt.lampIn && hlt.maceD < 0.12 && hlt.wpnHidden.every(Boolean) && hlt.tomeHidden.every(Boolean), 'human lanternbearer gear ' + JSON.stringify(hlt));
+  await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-lantern.png') });
+  // the new-game portraits: the Shieldwarden's row and the big picture of a Human Shieldwarden are the realistic body
   await page.evaluate(() => __afk.ui.showNewGame());
   await page.click('#ngClass [data-cls="warden"]'); await page.click('#ngPeople [data-people="human"]');
   await waitFn(page, () => { const b = document.querySelector('#ngPortrait'); return b && b.getAttribute('data-body') === 'warden' && b.querySelector('img'); }, null, 60000);
@@ -1729,7 +1819,7 @@ test('hero-body', async () => {
   // the Stalker's row and big picture are the Wood Elf Stalker; the big pictures are framed with the face clear of held gear
   // (data-face: the share of the face's screen box behind the bow, a hammer or a shield)
   const faces = {};
-  for (const [cls, people, body] of [['stalker', 'woodelf', 'stalker'], ['vow', 'dwarf', 'vow'], ['warden', 'human', 'warden'], ['stalker', 'human', 'base'], ['hex', 'tiefling', 'hex'], ['reaver', 'orc', 'reaver'], ['purse', 'halfling', 'purse'], ['pyro', 'gnome', 'pyro']]) {
+  for (const [cls, people, body] of [['stalker', 'woodelf', 'stalker'], ['vow', 'dwarf', 'vow'], ['warden', 'human', 'warden'], ['stalker', 'human', 'base'], ['hex', 'tiefling', 'hex'], ['reaver', 'orc', 'reaver'], ['purse', 'halfling', 'purse'], ['pyro', 'gnome', 'pyro'], ['lantern', 'dragonborn', 'lantern'], ['lantern', 'human', 'base']]) {
     await page.click('#ngClass [data-cls="' + cls + '"]'); await page.click('#ngPeople [data-people="' + people + '"]');
     await waitFn(page, ([k, b]) => { const e = document.querySelector('#ngPortrait'); return e && e.getAttribute('data-k') === k && e.getAttribute('data-body') === b && e.querySelector('img'); }, [people + cls, body], 60000);
     faces[people + cls] = +(await page.evaluate(() => document.querySelector('#ngPortrait').getAttribute('data-face')));
@@ -1753,13 +1843,23 @@ test('hero-body', async () => {
       await waitFn(page, () => { const s = document.querySelector('.cpic[data-cp="pyro"]'); return s && s.getAttribute('data-body') === 'pyro' && s.querySelector('img'); }, null, 60000);
       await page.screenshot({ path: path.join(SHOTS, '70-ng-pyro.png') });
     }
+    if (cls === 'lantern' && people === 'dragonborn') {
+      await waitFn(page, () => { const s = document.querySelector('.cpic[data-cp="lantern"]'); return s && s.getAttribute('data-body') === 'lantern' && s.querySelector('img'); }, null, 60000);
+      await page.screenshot({ path: path.join(SHOTS, '70-ng-lantern.png') });
+    }
   }
   check(Object.values(faces).every((v) => v < 0.05), 'a face is behind held gear in the big picture ' + JSON.stringify(faces));
-  // a race with no body yet (the Dragonborn) keeps DC3D's picture
-  await page.click('#ngClass [data-cls="warden"]'); await page.click('#ngPeople [data-people="dragonborn"]');
-  await waitFn(page, () => { const b = document.querySelector('#ngPortrait'); return b && b.getAttribute('data-k') === 'dragonbornwarden' && !b.classList.contains('loading') && !b.getAttribute('data-body'); }, null, 60000);
+  notes.push('new-game big pictures, face covered: ' + JSON.stringify(faces));
+  // every class row is its own design's realistic body in its race
+  const rows = await page.evaluate(() => Array.from(document.querySelectorAll('.cpic[data-cp]')).map((s) => [s.getAttribute('data-cp'), s.getAttribute('data-body'), AFKBody.design(s.getAttribute('data-cp')).key]));
+  check(rows.length === 8 && rows.every(([c, b, d]) => b && b === d), 'class rows without their body ' + JSON.stringify(rows));
+  // DC3D's picture where no body is picked (AFKBody.pick swapped for one that gives none, as in the fight above): a pair not drawn yet
+  await page.evaluate(() => { window.__afkPick0 = AFKBody.pick; AFKBody.pick = () => null; });
+  await page.click('#ngClass [data-cls="hex"]'); await page.click('#ngPeople [data-people="dragonborn"]');
+  await waitFn(page, () => { const b = document.querySelector('#ngPortrait'); return b && b.getAttribute('data-k') === 'dragonbornhex' && !b.classList.contains('loading') && b.querySelector('img') && !b.getAttribute('data-body'); }, null, 60000);
+  await page.evaluate(() => { AFKBody.pick = window.__afkPick0; });
   check(await page.evaluate(() => document.querySelector('.cpic[data-cp="warden"]').getAttribute('data-body')) === 'warden', 'the warden row lost its body picture');
-  await page.screenshot({ path: path.join(SHOTS, '70-ng-dragonborn.png') });
+  await page.screenshot({ path: path.join(SHOTS, '70-ng-dc3d-fallback.png') });
   await page.evaluate(() => { __afk.ui.hideNewGame(); });
 });
 

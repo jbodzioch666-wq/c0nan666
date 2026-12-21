@@ -593,7 +593,9 @@
         var hd = r.head; if (!hd) return null; hd.getWorldScale(ws);
         // the head's own shape in its own frame (whatever the pose is now): the hat sits on its top, square to the head
         var bb = new T.Box3(), tb = new T.Box3(), inv = new T.Matrix4().copy(hd.matrixWorld).invert(), mm = new T.Matrix4();
-        hd.traverse(function (m) {
+        // (a realistic body's own head, when body3d put one on: r.afkHeadBox, in the head's frame; else DC3D's head mesh)
+        if (r.afkHeadBox) bb.set(new T.Vector3().fromArray(r.afkHeadBox, 0), new T.Vector3().fromArray(r.afkHeadBox, 3));
+        else hd.traverse(function (m) {
           if (!m.isMesh || !m.geometry || m.userData.afkOwn || !m.visible) return;
           if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
           tb.copy(m.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv, m.matrixWorld)); bb.union(tb);
@@ -601,7 +603,7 @@
         if (!bb.isEmpty()) V1.set((bb.min.x + bb.max.x) / 2, bb.max.y - (bb.max.y - bb.min.y) * 0.04, (bb.min.z + bb.max.z) / 2 - (bb.max.z - bb.min.z) * 0.04);
         else { hd.getWorldPosition(V1); V2.set(0, 0, 0); O.localToWorld(V2); V1.y = V2.y + hH * 0.985; hd.worldToLocal(V1); }
         P.g.position.copy(V1); P.g.rotation.set(0, 0, 0); P.g.scale.setScalar(k / ws.x); hd.add(P.g);
-        P.headBox = bb.isEmpty() ? null : [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z];
+        P.headBox = bb.isEmpty() ? null : [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]; P.bodyBox = r.afkHeadBox || null;
       } else {
         var hp = r.hips; hp.getWorldScale(ws);
         var front = 0.085 * hH / 0.86;
@@ -727,7 +729,8 @@
       var oKey = live && S.off && artData(S.off) ? S.off + ':' + tt.tier : '';
       if (oKey !== K2.offKey) { dropPiece(K2.off); K2.off = oKey ? mount(K2, K2.gL, S.off, tt, fig) : null; K2.offKey = oKey; }
       var hKey = live && C.hat && artData(C.hat) ? C.hat : '';
-      if (hKey !== K2.hatKey) { dropPiece(K2.hat); K2.hat = hKey ? wearArt(K2, fig, C.hat, 'head') : null; K2.hatKey = hKey; }
+      // (seated again when a realistic body comes on or goes: its own head box)
+      if (hKey !== K2.hatKey || (K2.hat && K2.hat.bodyBox !== (K2.r.afkHeadBox || null))) { dropPiece(K2.hat); K2.hat = hKey ? wearArt(K2, fig, C.hat, 'head') : null; K2.hatKey = hKey; }
       var aKey = live && C.apron && artData(C.apron) ? C.apron : '';
       if (aKey !== K2.apronKey) { dropPiece(K2.apron); K2.apron = aKey ? wearArt(K2, fig, C.apron, 'hips') : null; K2.apronKey = aKey; }
       // the fight look's own weapon, shield and cape (while the work look is on its way): put away

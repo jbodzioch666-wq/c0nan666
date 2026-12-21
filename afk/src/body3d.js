@@ -92,9 +92,17 @@
         // (the portrait: the weapon arm left as DC3D's idle holds it, the staff upright beside the body - the default rest tips the
         // weapon down and a 1.3 m staff then lay across the picture; framed on the body alone, so the tall staff does not shrink a
         // small figure in the frame)
-        pose: { rest: { frame: 'body', o: { sh: [0.25, 0, 0.12], el: 0.3 } } } } }
+        pose: { rest: { frame: 'body', o: { sh: [0.25, 0, 0.12], el: 0.3 } } } } },
+    // the Dragonborn Lanternbearer (1.89 m: DC3D's dragonborn dcH 0.9288 against a man's 0.86 at 1.75 m): a reptile head with a short
+    // snout, amber slit eyes and a low crest of bony spines over the skull (no tall horns), bronze-brown scales on the head, neck and
+    // hands; a steel breastplate with a small gold sun disc and rounded pauldrons over mail sleeves, vambraces, a knee-length cream
+    // linen surcoat skirt over a mail skirt, plate greaves and sabatons, a belt with a small brass lantern at the hip; a flanged steel
+    // mace and a hooded iron and brass hand lantern hung from the off hand on its ring (in place of DC3D's tome: the censer's pendulum,
+    // its flame and panes glowing - an emissive, no light); no helm (the pictures put a second lizard head in it)
+    lantern: { cls: 'lantern', people: 'dragonborn', key: 'lantern', h: 1.89, bare: 'dbwork',
+      set: { weapon: 'lantern_mace', censer: 'lantern_relic', fit: { weapon: { len: 0.64, grip: 0.03 }, censer: { len: 0.34, k: 34, d: 5, glow: [0.9, 0.42, 0.12], glowLo: 0.5, glowHi: 0.9 } } } }
   };
-  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork', halfling: 'hlwork', gnome: 'gnwork' };
+  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork', halfling: 'hlwork', gnome: 'gnwork', dragonborn: 'dbwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
   // hem's height, the sword's length, the shield's height; a weapon's `two` (true or a DC3D blow name: 'chop2', 'cleave2') holds it
   // in both hands with DC3D's own two-hand pose and that blow (true: the chop)
@@ -196,15 +204,25 @@
       if (opt.side) m.side = opt.side;
       var tint = new T.Color(opt.noTint ? '#ffffff' : METAL_TINT[i]);
       if (mr) { m.roughnessMap = mr; m.metalnessMap = mr; m.metalness = opt.metal || 0.62; m.roughness = opt.noTint ? 1 : METAL_ROUGH[i] * (opt.rough || 1); }
-      if (mr && !opt.noTint) {
+      // (opt.glow [r, g, b]: the piece's bright texels - a lantern's flame and lit panes - give off that light; an emissive only, no
+      // light of its own: a new point light would change every program's light count and rebuild them all)
+      var tintOn = !!(mr && !opt.noTint), glow = opt.glow ? new T.Color(opt.glow[0], opt.glow[1], opt.glow[2]) : null;
+      if (tintOn || glow) {
         m.onBeforeCompile = function (sh) {
-          sh.uniforms.uTint = { value: tint };
-          sh.fragmentShader = 'uniform vec3 uTint;\n' + sh.fragmentShader.replace('#include <map_fragment>',
-            '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, texture2D(metalnessMap, vMetalnessMapUv).b);');
+          var pre = '', fs = sh.fragmentShader;
+          if (tintOn) {
+            sh.uniforms.uTint = { value: tint }; pre += 'uniform vec3 uTint;\n';
+            fs = fs.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, texture2D(metalnessMap, vMetalnessMapUv).b);');
+          }
+          if (glow) {
+            sh.uniforms.uGlow = { value: glow }; pre += 'uniform vec3 uGlow;\n';
+            fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlow * smoothstep(' + (opt.glowLo || 0.45).toFixed(3) + ', ' + (opt.glowHi || 0.8).toFixed(3) + ', dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));');
+          }
+          sh.fragmentShader = pre + fs;
         };
-        m.customProgramCacheKey = function () { return 'afkbody-tint'; };
+        m.customProgramCacheKey = function () { return 'afkbody-' + (tintOn ? 'tint' : '') + (glow ? '-glow' : ''); };
       }
-      m.userData.tint = tint; m.userData.afkBody = true;
+      m.userData.tint = tint; m.userData.glow = glow; m.userData.afkBody = true;
       return m;
     }
 
@@ -285,6 +303,9 @@
       fo.add(mesh); mesh.updateMatrixWorld(true);
       mesh.bind(new T.Skeleton(bones), mesh.matrixWorld);
       var B = { n: ++ATTN, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {} };
+      // the body's own head (the points the head bone carries, in the head joint's frame, as bound): work3d seats its hats on it - DC3D's
+      // own head mesh, hidden inside, is smaller and lower than a crested or long-haired head (the Dragonborn's cap sat over its eyes)
+      var hb0 = headBox(d, mesh, r); if (hb0) { r.afkHeadBox = [hb0.min.x, hb0.min.y, hb0.min.z, hb0.max.x, hb0.max.y, hb0.max.z]; B.headBoxOf = r; }
       // the set's gear
       var ctx = { fig: fig, r: r, fo: fo, k: k, J: J, d: d, mesh: mesh, bones: bones, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
       var own = new Set();
@@ -331,16 +352,22 @@
     }
     // the helm on the head: centred on the head's own points (those the head bone carries) at the bind, its width over the head's,
     // its top a little over the crown; the head bone shrunk a little inside it (no ear or nose through the steel)
-    function wearHelm(B, c, name, tier) {
-      var P = piece(B, name, tier); if (!P) return;
-      var hi = c.d.hosts.indexOf('head'), hb = c.bones[hi], r = c.r; if (hi < 0) return;
-      var g = c.mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, bb = new T.Box3();
+    // the body's head in the head joint's frame at the bind: the box of the points the head bone carries (null when none)
+    function headBox(d, mesh, r) {
+      var hi = d.hosts.indexOf('head'); if (hi < 0) return null;
+      var g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, bb = new T.Box3();
       for (var i = 0; i < pa.count; i++) {
         var w = 0; for (var j = 0; j < 4; j++) if (si.getComponent(i, j) === hi) w += sw.getComponent(i, j);
         if (w < 0.6) continue;
-        V1.fromBufferAttribute(pa, i); c.mesh.localToWorld(V1); r.head.worldToLocal(V1); bb.expandByPoint(V1);
+        V1.fromBufferAttribute(pa, i); mesh.localToWorld(V1); r.head.worldToLocal(V1); bb.expandByPoint(V1);
       }
-      if (bb.isEmpty()) return;
+      return bb.isEmpty() ? null : bb;
+    }
+    function wearHelm(B, c, name, tier) {
+      var P = piece(B, name, tier); if (!P) return;
+      var hi = c.d.hosts.indexOf('head'), hb = c.bones[hi], r = c.r; if (hi < 0) return;
+      var bb = headBox(c.d, c.mesh, r);
+      if (!bb) return;
       var u = c.unit(r.head), mpu = u / c.k;   // metres per head unit
       var F = fitOf(c.set, 'helm'), hw = (bb.max.x - bb.min.x) * mpu, pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
       var s = F.w * hw / aw;
@@ -473,19 +500,20 @@
     // damped pendulum toward the felt gravity (gravity less some of the fist's acceleration), so it hangs whatever the arm does and
     // swings with a walk, a cast or a fall
     function holdCenser(B, c, name, tier) {
-      var hand = c.Al.hand, P = piece(B, name, tier); if (!P) return false;
-      var F = fitOf(c.set, 'censer'), pb = P.box, s = F.len / (pb[4] - pb[1]), mpu = c.unit(hand) / c.k;
+      var F = fitOf(c.set, 'censer'), hand = c.Al.hand, P = piece(B, name, tier, F.glow ? { glow: F.glow, glowLo: F.glowLo, glowHi: F.glowHi } : null); if (!P) return false;
+      var pb = P.box, s = F.len / (pb[4] - pb[1]), mpu = c.unit(hand) / c.k;
       var G = new T.Group(); G.name = 'afkCenserPivot';
       G.position.set(0, (c.r.afkGripY && c.r.afkGripY[1]) || -0.06 / mpu, 0);
       P.m.scale.setScalar(s / mpu); P.m.position.set(-(pb[0] + pb[3]) / 2 * s / mpu, -pb[4] * s / mpu, -(pb[2] + pb[5]) / 2 * s / mpu);
       G.add(P.m); hand.add(G); B.gear.push(G);
       c.fo.getWorldScale(V2);
-      B.censer = { g: G, F: F, a: [0, 0], va: [0, 0], last: null, vel: null, acc: null, t: null, wk: c.k * V2.x };
+      B.censer = { g: G, F: F, a: [0, 0], va: [0, 0], last: null, vel: null, acc: null, t: null, wk: c.k * V2.x, glow: P.m.material.userData.glow, glow0: F.glow };
       B.shown.censer = name;
       return true;
     }
     var CQ = new T.Quaternion(), CU = new T.Vector3(0, -1, 0), CP = new T.Vector3(), CA = new T.Vector3(), CG = new T.Vector3();
-    function swingCenser(B, dt) {
+    var CF = new T.Vector3();
+    function swingCenser(B, dt, floorY) {
       var C = B.censer; if (!C || !(dt > 0)) return;
       dt = Math.min(dt, 0.05);
       var G = C.g, par = G.parent; par.updateWorldMatrix(true, false);
@@ -499,6 +527,15 @@
       // the felt gravity in the fist's frame: the angles (about x, then z) that hang the chain along it
       CG.set(0, -9.8 * C.wk, 0); if (C.acc) CG.addScaledVector(C.acc, -C.F.acc);
       par.getWorldQuaternion(CQ); CQ.invert(); CA.copy(CG).applyQuaternion(CQ).normalize();
+      // (the fist nearer the floor than the chain is long - a body lying after its death fall: the censer rests along the floor, tipped
+      // the way it swings, not hanging under it - DC3D lifts a fallen body by its lowest mesh, and a lantern under the floor held a
+      // Dragonborn's corpse half a metre up)
+      var cl = C.F.len * C.wk * 1.02, hp = CP.y - (floorY || 0), lying = floorY != null && hp < cl;
+      if (lying) {
+        CF.copy(CU).applyQuaternion(G.getWorldQuaternion(CQ)); CF.y = 0; if (CF.lengthSq() < 1e-6) CF.set(1, 0, 0); CF.normalize();
+        var ct = Math.max(0, hp) / cl, st = Math.sqrt(1 - ct * ct);
+        CA.set(CF.x * st, -ct, CF.z * st); par.getWorldQuaternion(CQ); CQ.invert(); CA.applyQuaternion(CQ).normalize();
+      }
       var tx = Math.atan2(-CA.z, -CA.y), tz = Math.atan2(CA.x, Math.hypot(CA.y, CA.z));   // (Euler XYZ: -Y goes to (sin z, -cos z cos x, -cos z sin x))
       var tg = [tx, tz], K = C.F.k, D = C.F.d;
       for (var i = 0; i < 2; i++) {
@@ -509,7 +546,8 @@
       G.rotation.set(C.a[0], 0, C.a[1]); G.updateWorldMatrix(true, false);
       // (the swing held: never further than max from hanging straight down in the world - a snap of the arm would throw it up)
       CA.copy(CU).applyQuaternion(G.getWorldQuaternion(CQ));
-      if (CA.y > -Math.cos(C.F.max)) { C.a[0] = tx; C.a[1] = tz; C.va[0] = C.va[1] = 0; G.rotation.set(tx, 0, tz); }
+      if (lying) { if (CA.y < -0.02 && hp + CA.y * cl < 0) { C.a[0] = tx; C.a[1] = tz; C.va[0] = C.va[1] = 0; G.rotation.set(tx, 0, tz); } }
+      else if (CA.y > -Math.cos(C.F.max)) { C.a[0] = tx; C.a[1] = tz; C.va[0] = C.va[1] = 0; G.rotation.set(tx, 0, tz); }
     }
     // the cape: a skinned sheet with a fixed yoke and two pendulum bones, hung from behind the neck; at the bind it is pushed back
     // band by band until it clears the body's back (and stays out once out: it falls straight from the shoulder blades and seat)
@@ -642,6 +680,7 @@
       B.bones.concat(B.capeBones || []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } });
       if (B.tomeWas) { B.tomeWas.r.tome = B.tomeWas.tome; B.tomeWas = null; }
+      if (B.headBoxOf) { delete B.headBoxOf.afkHeadBox; B.headBoxOf = null; }
       if (B.twoWas) { var tr = B.twoWas.r; tr.twoHand = B.twoWas.twoHand; tr.grip2 = B.twoWas.grip2; tr.swing = B.twoWas.swing; tr.g2 = null; tr.g2arm = null; B.twoWas = null; }
     }
     function norm(o) {
@@ -684,7 +723,12 @@
         var vis = fig.h.state !== 'gone';
         B.mesh.visible = vis; B.gear.forEach(function (m) { m.visible = vis; });
         if (B.cape) { var t = fig.h.t || 0; swing(B, dt != null ? dt : (B.cape.t == null ? 0 : t - B.cape.t)); B.cape.t = t; }
-        if (B.censer) { var t2 = fig.h.t || 0; swingCenser(B, dt != null ? dt : (B.censer.t == null ? 0 : t2 - B.censer.t)); B.censer.t = t2; }
+        if (B.censer) {
+          var t2 = fig.h.t || 0; fig.h.object3D.getWorldPosition(V3); swingCenser(B, dt != null ? dt : (B.censer.t == null ? 0 : t2 - B.censer.t), V3.y); B.censer.t = t2;
+          // (a lantern's flame: a soft flicker of its glow on the figure's own clock)
+          var gl = B.censer.glow, g0 = B.censer.glow0;
+          if (gl && g0) { var fk = 0.9 + 0.07 * Math.sin(t2 * 13.1) + 0.05 * Math.sin(t2 * 7.3 + 1.7) + 0.03 * Math.sin(t2 * 23.9); gl.setRGB(g0[0] * fk, g0[1] * fk, g0[2] * fk); }
+        }
       }
     }
     // the set's stance (POSE) laid over DC3D's pose of this frame: blended in while the figure idles, walks or flinches (its `idle`),
