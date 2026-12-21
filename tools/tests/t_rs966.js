@@ -42,7 +42,7 @@ module.exports = async page=>{ const errs = []; page.on('pageerror', e=>errs.pus
       run(e, 60, 0, 0, 0); st.t -= 2; run(eo, 60, 0, 0, 0);
       const bw = ()=>e.rig.sb.map(q=>q.h.getWorldPosition(new T.Vector3()));
       const sOld = (eo.rig.livePts || eo.rig.spine(st.t, 0, 0, 0)).length ? arcOf(eo.rig.livePts || eo.rig.spine(st.t, 0, 0, 0))*eo.root.scale.x : 0, sNew = arcOf(bw()); o.len = { old:+sOld.toFixed(3), kit:+sNew.toFixed(3) };
-      if (!(Math.abs(sNew/sOld - 1) < 0.06)) fail(kk + ': the chain as long as the old spine ' + JSON.stringify(o.len));
+      if (!(Math.abs(sNew/sOld - 1) < 0.08)) fail(   /* (RS-985: 8%, was 6% - a raised hide's bones now run on one smooth line, and the fold the raising made inside the bend at the foot of the neck, which was counted in the length (and tore the hide), is cut out: the snake 6.4% and the poison wyrm 6.1% shorter than the old tube's line) */ kk + ': the chain as long as the old spine ' + JSON.stringify(o.len));
       let Q = verts(sk); o.restBelly = +lowBy(sk, Q, 12, 28).toFixed(3); o.restBad = +stretch(sk, Q).toFixed(4);
       /* slither: the kit's bones and the old figure's line move alike - the same sideways wave about the line the holder runs along */
       const wave = (pts, x0)=>{ let a = 0; for (const p of pts) a = Math.max(a, Math.abs(p.x - x0)); return a; };

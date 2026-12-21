@@ -50372,7 +50372,7 @@ function mobkDragonWings(r, t, mv, wind, strike, e, dead, ed){
    hide as thick as the old tube (SRP_KIT.fat), its belly on the floor where the old belly was (r.off along each bone's up); a
    cobra's hood (o.frill) the neck's bones spread wide and flat as it rears or strikes. Its colours a texture unrolled from the
    picture (R.stex, by length and the way round), the vertex colours under it until it decodes */
-const MOBK_SGEO = {}, MOBK_STEX = {}, SRP_KIT = { fat:1.12, jaw:0.8, uv:12, rough:0.46, hoodW:1.9, hoodY:0.65, hood:[0.86, 0.945, 0.998] };
+const MOBK_SGEO = {}, MOBK_STEX = {}, SRP_KIT = { fat:1.12, jaw:0.8, uv:12, rough:0.46, hoodW:1.9, hoodY:0.65, hood:[0.86, 0.945, 0.998], turn:0.24 };   /* (turn, RS-985: the most the hide's middle line turns at one of its points - mobkSerpRound) */
 function mobkSerpGeo(n){
   if (MOBK_SGEO[n]) return MOBK_SGEO[n]; const S = MOBK_PARTS[n] && MOBK_PARTS[n].skin; if (!S) return null; const T = THREE;
   const b64 = s=>{ if (typeof s!=='string') return s; const r = atob(s), u = new Uint8Array(r.length); for (let i=0;i<r.length;i++) u[i] = r.charCodeAt(i); return u; }, lin = v=>{ v /= 255; return v <= 0.04045 ? v/12.92 : Math.pow((v + 0.055)/1.055, 2.4); };
@@ -50462,10 +50462,17 @@ function m3dSerpentKit(o){
   const anim = (r, t, mv, wind, strike, hurt, e)=>{ const crawl = r.crawl && e && e.holder; let pts = crawl ? r.crawl(r, t, mv, wind, strike, e) : r.spine(t, mv, wind, strike); if (crawl) r.livePts = pts;
     if (mv > 0.01 && !crawl){ const nn = pts.length - 1; pts = pts.map((p, i)=>{ const s = i/nn; return new T.Vector3(p.x + Math.sin(t*7 - s*10)*0.05*mv*(1 - s*0.75), p.y, p.z); }); }   /* (the old figure's slither, off its trail) */
     if (r.deep) pts = mobkWormDeep(pts, r.deep);   /* (RS-980) */
-    pts = mobkSerpSmooth(pts, 3);   /* (the corner where its trail leaves the coil, and the trail's own steps, smoothed: one skin over them creased there) */
-    const F = m3dSpineFrames(pts, r.up0); let fl = 0, B0 = null; if (r.crawl){ B0 = F.B.map(b=>b.clone()); m3dSpineLevel(r, pts, F, SRP_LEVEL.s0, r.end); }   /* (RS-984: the head level; B0 the ups before the twist, the way the bones are raised off the line) */
+    pts = mobkSerpSmooth(pts, 3);   /* (the corner where its trail leaves the coil, and the trail's own steps, smoothed: one skin over them creased there) */ const np0 = pts.length;
+    /* (RS-985) the hide's own middle line: the old line raised by off along its up (the hide's belly lies on the old tube's), the fold the raising makes inside a bend tighter than off cut
+       out, smoothed, the fore-body's corners rounded and its points set evenly (as many as the old line's); a hide that lies on its line (an eel, a burrowing worm) is left as it was. The bones used to stand on the old line and be raised from there one by one - so inside a bend
+       they crowded together (to a fifth of their spacing where the fore-body turns up off the floor) and outside one they spread (twice, over the head on the
+       wind-up): the hide was crushed and drawn out by turns, whatever the line's own spacing */
+    if (r.off){ const F0 = m3dSpineFrames(pts, r.up0), Q = [pts[0].clone().addScaledVector(F0.B[0], r.off)], v = mobkSerpPlace.v || (mobkSerpPlace.v = new T.Vector3()), n = pts.length;
+      for (let i=1;i<n;i++){ const q = pts[i].clone().addScaledVector(F0.B[i], r.off); if (i===n - 1 || v.subVectors(q, Q[Q.length - 1]).dot(F0.T[i]) > 0) Q.push(q); }   /* (a raised point that falls behind the last one is inside the fold: left out) */
+      pts = mobkSerpEven(mobkSerpRound(mobkSerpSmooth(Q, 0), SRP_KIT.turn, Math.floor(Q.length*0.55)), np0); }
+    const F = m3dSpineFrames(pts, r.up0); let fl = 0; if (r.crawl) m3dSpineLevel(r, pts, F, SRP_LEVEL.s0, r.end);   /* (RS-984: the head level, the fore-body twisted to it about the hide's own middle) */
     if (r.hoodN){ const iH = Math.floor(0.93*(pts.length - 1)), up = Math.abs(F.T[iH] ? F.T[iH].y : 0), rq = r.rearQ===undefined ? 1 : Math.max(0, (r.rearQ - 0.18)/0.82); fl = Math.max(strike, Math.min(rq, Math.min(1, Math.max(0, (up - 0.15)/0.4)))); fl = fl*fl*(3 - 2*fl); }   /* (as the old hood: flared as it rears or strikes) */
-    mobkSerpPlace(r, pts, F, fl, null, r.off, B0);
+    mobkSerpPlace(r, pts, F, fl, null, 0, null);
     r.jaw.rotation.x = Math.max(0, (eel ? 0.05 + wind*0.3 + strike*0.65 : 0.03 + wind*0.45 + strike*1.0) - 0.04)*jawK + jr;
     if (r.tongue){ r.tongue.visible = (Math.sin(t*3.1) > 0.55 || Math.sin(t*7.3) > 0.9) && strike < 0.2 && wind < 0.3; r.tongue.position.z = r.tz + Math.max(0, Math.sin(t*20))*0.008; }
     if (r.mouth && r.mPulse) r.mouth.scale.setScalar(1 + strike*0.2 + wind*0.1 + Math.sin(t*2)*0.03); };   /* (RS-980 kitMouth.pulse: the maw flexes wide on the wind-up and the bite, as the old worm's did) */
@@ -50505,6 +50512,17 @@ function mobkWormDead(e){
   if (r.jaw) r.jaw.rotation.x = (r.jawRest || 0) + WD.jaw*Math.min(1, tt/0.5); C.lift = 0; C.upY = 0; }
 function mobkSerpSmooth(P, k){ const T = THREE, n = P.length; let A = P.map(p=>p.clone()); if (n < 3) return A;
   for (let q=0;q<k;q++){ const B = A.map(p=>p.clone()); for (let i=1;i<n-1;i++) B[i].copy(A[i-1]).add(A[i+1]).addScaledVector(A[i], 2).multiplyScalar(0.25); A = B; } return A; }
+/* (RS-985) the line's points set evenly along it, the same line and as many points. The bones stand at their share of the POINTS (m3dOnSpine), and the old tube's line
+   is not even: where the fore-body rises off the floor its points lie half as far apart again as along the coil (0.033 against 0.022), and under the head half as far
+   (0.012 on the wind-up) - nothing to a tube, but a hide of one piece was drawn out 1.5 times up the rise and crushed under the head, and the tall back spines behind
+   the forest wyrm's head, on the outside of the bend there, fanned out to two and a half times their width */
+/* (RS-985) a line's sharp corners rounded: a point where the line turns more than lim is drawn toward the middle of its neighbours, again and again, until none
+   does, from point i0 on (the rest of the line is left as it is - smoothing all of it to take the corner out flattened the rise's S into a slope, and the coil's own tight inner turns are not corners) */
+function mobkSerpRound(P, lim, i0){ const n = P.length; if (n < 3 || !(lim > 0)) return P; const S = mobkSerpRound, a = S.a || (S.a = new THREE.Vector3()), b = S.b || (S.b = new THREE.Vector3());
+  for (let it=0;it<200;it++){ let any = false; for (let i=Math.max(1, i0 || 1);i<n-1;i++){ a.subVectors(P[i], P[i-1]); b.subVectors(P[i+1], P[i]); const la = a.length(), lb = b.length(); if (la < 1e-7 || lb < 1e-7) continue;
+      if (Math.acos(Math.max(-1, Math.min(1, a.dot(b)/(la*lb)))) > lim){ P[i].multiplyScalar(0.5).addScaledVector(P[i-1], 0.25).addScaledVector(P[i+1], 0.25); any = true; } } if (!any) break; } return P; }
+function mobkSerpEven(P, n){ const T = THREE, m = P.length; n = n || m; if (m < 3) return P; const L = [0]; for (let i=1;i<m;i++) L.push(L[i-1] + P[i].distanceTo(P[i-1])); const tot = L[m-1]; if (!(tot > 1e-6)) return P;
+  const A = [P[0].clone()]; let j = 1; for (let i=1;i<n-1;i++){ const d = tot*i/(n - 1); while (j < m - 1 && L[j] < d) j++; const k = (d - L[j-1])/Math.max(1e-9, L[j] - L[j-1]); A.push(new T.Vector3().lerpVectors(P[j-1], P[j], k)); } A.push(P[m-1].clone()); return A; }
 /* each bone on the line at its share of the way (the last, the head's, at the end), raised along its own up by off; a hood's bones
    spread (fl); roll[] turns the line's frames about it (the dead) */
 function mobkSerpPlace(r, pts, F, fl, roll, off, B0){
@@ -51487,7 +51505,7 @@ function m3dHumanoid(o){
       const dp = tuck || [[0,0,0],[0,-0.06,-0.09],[0,-0.17,-0.18],[0,-0.3,-0.25],[0,-0.42,-0.3]].map(p=>new T.Vector3(...p)), cv = new T.CatmullRomCurve3(dp);
       const tg = new T.TubeGeometry(cv, 20, 0.034*b, 8), pa = tg.attributes.position, seg = 21, rad = 9;
       for (let i=0;i<seg;i++){ const c = cv.getPointAt(i/(seg-1)), k = 1 - 0.85*(i/(seg-1)); for (let j=0;j<rad;j++){ const vi = i*rad + j, v = new T.Vector3().fromBufferAttribute(pa, vi).sub(c).multiplyScalar(k).add(c); pa.setXYZ(vi, v.x, v.y, v.z); } }
-      tg.computeVertexNormals(); if ((o.dbn || o.orc) && !tuck) FG.put(hips, 'tail', mats, wT, 1); else tail.add(new T.Mesh(tg, tm)); tail.userData.caps = dp.slice(1).map((p2, i)=>[dp[i], p2, 0.034*b*(1 - 0.85*i/(dp.length - 1)) + 0.012]);   /* (RS-459: for a cloak to drape over; with its spines) */
+      tg.computeVertexNormals(); if ((o.dbn || o.orc) && !tuck){ rig.tailLay = FG.put(hips, 'tail', mats, wT, 1); rig.tailPiv = [tail.position.x, tail.position.y, tail.position.z]; } else tail.add(new T.Mesh(tg, tm));   /* (RS-985: the sculpted tail hangs on the hips, not in the tail's own group: the death lays it down about the tail's root) */ tail.userData.caps = dp.slice(1).map((p2, i)=>[dp[i], p2, 0.034*b*(1 - 0.85*i/(dp.length - 1)) + 0.012]);   /* (RS-459: for a cloak to drape over; with its spines) */
       const sm = m3dMat(mats, '#d8ccb0', 'horn'); for (let i=tuck ? 5 : 2;i<((o.dbn || o.orc) && !tuck ? 0 : 8);i++){   /* (RS-762: tucked under a cape, its spines only where it comes out) */ const u = i/9, c = cv.getPointAt(u), tn = cv.getTangentAt(u), r = 0.034*b*(1 - 0.85*u), ny = -tn.z, nz = tn.y, dy = ny + 0.7*tn.y, dz = nz + 0.7*tn.z;
         m3dCone(tail, 0.01*(1-u*0.6), 0.034*(1-u*0.5), sm, c.x, c.y + ny*r*0.9, c.z + nz*r*0.9, Math.atan2(dz, dy)); }
     } else if (o.tfl && o.tail==='spade'){ tail.add(TFL.tailOn(pts, mats, { v:{ skin:o.tailCol || mpTone(skinHex, -0.12) } }, (rig.skirt ? 0.85 : 1)*Math.sqrt(b))); tail.userData.caps = pts.slice(1).map((p2, i)=>[pts[i], p2, 0.016*b]);   /* (RS-954: the tiefling's own, spade and all) */
@@ -51497,6 +51515,7 @@ function m3dHumanoid(o){
     if (rig.skirt && !tuck) tail.rotation.x = 0.2;   /* (RS-753: and over a robe it rides a little higher behind, clear of the hem the back leg kicks out) */
     rig.tailSwish = tuck ? 0.07 : 0.3; rig.tailTuck = !!tuck;   /* (RS-762: hanging under a cape it only stirs) */
     rig.tail = tail;
+    { const cp = tail.userData.caps, tp = cp && cp.length ? cp[cp.length - 1] : null; if (tp){ if (!rig.tailLay) rig.tailLay = tail; rig.tailTip = [tp[1].x, tp[1].y, tp[1].z, tp[2]]; } }   /* (RS-985: where its tip is and how thick, for m3dTailLay) */
   }
   if (o.aura){ const sp = new T.Sprite(M3D.glowMat('#'+o.aura.split(',').map(v=>(+v).toString(16).padStart(2,'0')).join(''), o.auraA||0.35)); sp.scale.setScalar(1.1); sp.position.y = 0.55; root.add(sp); }
   if (o.orc || o.mfl || (o.tfx!=null && TFX[o.tfx]) || mobKit(o.mobk)) try{ (mobKit(o.mobk) || (o.orc ? ORC : o.mfl ? MFL : TFX[o.tfx])).skin(root, rig, mats, o); }catch(err){ console.error(err); }   /* (RS-948: his one skinned body, on bones at the rig's joints) */
@@ -55480,6 +55499,18 @@ function m3dRbBox(objs, hold, skip){
     for (let i=0;i<8;i++){ v.set(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld).applyMatrix4(inv); box.expandByPoint(v); } });
   return box;
 }
+/* (RS-985) a dropped weapon's or shield's own box. m3dRbBox measures a thing along the holder's axes: for a staff or a bow held at a slant that is a fat box with the
+   thing as its diagonal, and it came to rest on that box's side - a staff propped up at an angle over the floor, now and then a bow or a staff standing on its end
+   beside the body. Here the box is taken along the thing's own axes (a blade's or a shaft's length is one of them), with the turn it is held at: a thin long box,
+   which the floor lays flat. obj must hang on hold itself. Returns the box in hold's frame as m3dRbMake wants it, the turn, and where obj's origin is from the box's middle */
+function m3dRbObb(obj, hold){
+  const T = THREE; if (obj.parent!==hold) return null; hold.updateMatrixWorld(true); const inv = new T.Matrix4().copy(obj.matrixWorld).invert(), M = new T.Matrix4(), bl = new T.Box3(), v = new T.Vector3();
+  obj.traverse(o=>{ if (!o.isMesh || !o.geometry || o.userData.arw || o.visible===false || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; M.multiplyMatrices(inv, o.matrixWorld);
+    for (let i=0;i<8;i++){ v.set(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z).applyMatrix4(M); bl.expandByPoint(v); } });
+  if (bl.isEmpty()) return null; const sc = obj.scale, cl = bl.getCenter(new T.Vector3()).multiply(sc), he = bl.getSize(new T.Vector3()).multiply(sc).multiplyScalar(0.5); he.set(Math.abs(he.x), Math.abs(he.y), Math.abs(he.z));
+  const c = cl.clone().applyQuaternion(obj.quaternion).add(obj.position);
+  return { box:new T.Box3(c.clone().sub(he), c.clone().add(he)), q:obj.quaternion.clone(), loc:cl.multiplyScalar(-1) };
+}
 /* a rigid box in the holder's frame (the floor is y = 0), standing for obj: obj is posed from it each step */
 function m3dRbMake(box, obj, hold, o){
   const T = THREE, c0 = box.getCenter(new T.Vector3()), he = box.getSize(new T.Vector3()).multiplyScalar(0.5); he.x = Math.max(he.x, 0.02); he.y = Math.max(he.y, 0.02); he.z = Math.max(he.z, 0.02);
@@ -55512,10 +55543,20 @@ function m3dRbStep(R, dt){
     R.v.multiplyScalar(touching ? 0.995 : 0.9995); R.w.multiplyScalar(touching ? 0.985 : 0.998); R.touch = touching;
     if (R.upright){ R.w.x = 0; R.w.z = 0; if (touching) R.w.y *= 0.96; }   /* (RS-432: a slumping body stays the way up it stood - it only turns about the vertical; RS-535: and the floor takes that spin out of it - a vulture went on turning, creeping round in a circle for good) */
   }
-  R.t += dt; if (R.v.x*R.v.x + R.v.z*R.v.z + R.w.lengthSq()*0.02 < 0.02 && R.touch) R.rest += dt; else R.rest = 0;   /* (barely moving, on the floor - whichever way up it lies; RS-535: along it - the step's own fall, caught by the floor, kept a heavy body from ever counting as still) */
+  /* (RS-985) a dropped thing lies down: on the floor but not on a broad side of it (standing on its end, leaning on an edge, tipping too slowly to count as moving),
+     it is turned on over, as its weight would, and it isn't at rest until it lies flat - it was counted still while it tipped, and left standing */
+  let flat = true, lain = false; if (R.lay && R.t < 6){ let bi = -1, by = -1; for (let i=0;i<3;i++){ if (!R.lay[i]) continue; const y = tmp.r.set(i===0 ? 1 : 0, i===1 ? 1 : 0, i===2 ? 1 : 0).applyQuaternion(R.q).y; if (Math.abs(y) > by){ by = Math.abs(y); bi = i; } }
+    flat = by > 0.985; if (!flat && R.lay[0] + R.lay[1] + R.lay[2]===2){ const li = R.lay.indexOf(false); flat = Math.abs(tmp.r.set(li===0 ? 1 : 0, li===1 ? 1 : 0, li===2 ? 1 : 0).applyQuaternion(R.q).y) < 0.1; }   /* (a shaft, as thick one way as the other, lies whichever way it has rolled) */
+    const u = bi >= 0 ? tmp.r.set(bi===0 ? 1 : 0, bi===1 ? 1 : 0, bi===2 ? 1 : 0).applyQuaternion(R.q) : null; if (u && u.y < 0) u.multiplyScalar(-1);
+    if (!flat && R.touch && u){ const ax = tmp.a.set(-u.z, 0, u.x); if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0); R.w.addScaledVector(ax, 16*Math.min(dt, 0.066)); }   /* (about the level axis that brings that side's own axis upright) */
+    lain = flat && R.x.y < Math.min(R.he.x, R.he.y, R.he.z)*1.5 + 0.01;
+    /* (flat on the floor it stops spinning and sliding, and - within a couple of degrees of lying square - is set square and held so: a thin shaft chatters on its corners,
+       hardly ever all down at once, and rocked and span on for seconds without ever counting as still) */
+    if (lain){ R.w.y *= 0.82; R.v.x *= 0.94; R.v.z *= 0.94; if (u && by > 0.9994){ R.q.premultiply(tmp.qi.setFromUnitVectors(u, n)).normalize(); R.w.x = 0; R.w.z = 0; R.v.y = 0; R.x.y = R.he.getComponent(bi); R.touch = true; } } }
+  R.t += dt; if (R.v.x*R.v.x + R.v.z*R.v.z + R.w.lengthSq()*0.02 < 0.02 && (R.touch || lain) && flat) R.rest += dt; else R.rest = 0;   /* (barely moving, on the floor - whichever way up it lies; RS-535: along it - the step's own fall, caught by the floor, kept a heavy body from ever counting as still) */
   if (R.rest > 0.4){ R.v.multiplyScalar(0.8); R.w.multiplyScalar(0.8); }   /* (settling: it comes to rest instead of creeping) */
 }
-function m3dRbPose(R){ const v = m3dRbPose.v || (m3dRbPose.v = new THREE.Vector3()); R.obj.quaternion.copy(R.q).multiply(R.Q0); R.obj.position.copy(v.copy(R.P0).sub(R.c0).applyQuaternion(R.q)).add(R.x); }
+function m3dRbPose(R){ const v = m3dRbPose.v || (m3dRbPose.v = new THREE.Vector3()); R.obj.quaternion.copy(R.q).multiply(R.Q0); R.obj.position.copy(R.loc ? v.copy(R.loc) : v.copy(R.P0).sub(R.c0)).applyQuaternion(R.q).add(R.x); }
 /* how a dying creature goes, by its kind */
 function m3dDeathKind(e, m){
   const r = e.rig || {}, nm = ((m && m.nm)||'').toLowerCase();
@@ -55599,8 +55640,10 @@ function m3dDeathPrep(e, m, hit){
   if (kind==='bird'){ for (const Wg of r.wings) if (Wg.sh) Wg.sh.traverse(o=>skip.add(o)); for (const g of r.legs||[]) if (g && g.traverse) g.traverse(o=>skip.add(o)); }   /* (a bird's body is what lands; its wings and legs ride along, limp) */
   if (kind==='man'){ e.drops = [];
     for (const it of [r.weapon, r.shield]){ if (!it || !it.parent || it.visible===false) continue; it.traverse(o=>{ if (o.userData && o.userData.upright){ o.userData.upright = false; M3D_UPS.delete(o); } }); hold.attach(it);
-      const box = m3dRbBox([it], hold); if (box.isEmpty()) continue; const s = it===r.weapon ? 1 : -1;
-      e.drops.push(m3dRbMake(box, it, hold, { v:new T.Vector3(b.x*1.2*B.k - b.z*s*rnd(0.3, 0.9), rnd(1.2, 2.2)*B.up, b.z*1.2*B.k + b.x*s*rnd(0.3, 0.9)), w:new T.Vector3(rnd(-9, 9), rnd(-4, 4), rnd(-9, 9)), g:11, bounce:0.25, mu:0.45 })); } }
+      const ob = m3dRbObb(it, hold), box = ob ? ob.box : m3dRbBox([it], hold); if (box.isEmpty()) continue; const s = it===r.weapon ? 1 : -1;
+      const R = m3dRbMake(box, it, hold, { v:new T.Vector3(b.x*1.2*B.k - b.z*s*rnd(0.3, 0.9), rnd(1.2, 2.2)*B.up, b.z*1.2*B.k + b.x*s*rnd(0.3, 0.9)), w:new T.Vector3(rnd(-9, 9), rnd(-4, 4), rnd(-9, 9)), g:11, bounce:0.25, mu:0.45 });
+      if (ob){ R.q.copy(ob.q); R.Q0.identity(); R.loc = ob.loc; R.lay = [0, 1, 2].map(i=>R.he.getComponent(i) <= 1.3*Math.min(R.he.x, R.he.y, R.he.z)); }   /* (RS-985: the thing's own box, turned as it is held, and it only rests lying on a broad side - see m3dRbObb) */
+      e.drops.push(R); } }
   if (e.chain) return;   /* (RS-376: a two-legged body falls as a chain of joints - see m3dChainMake) */
   const boxH = m3dRbBox([root], hold, skip); if (boxH.isEmpty()) return;
   const he = boxH.getSize(new T.Vector3()).multiplyScalar(0.5), sz = Math.max(he.x, he.z), K = B.k, tall = kind==='body' && he.y > 1.4*sz;
@@ -55696,6 +55739,11 @@ function m3dChainMake(e, B, b){
   return { p:P, c:C, h:H, hipLim:[{ h:10, k:11, a:12, max:0.34 }, { h:14, k:15, a:16, max:0.34 }], kk:[0.65, 0.55], damp:0.988, s, h0:Math.max(0.1, pts[0].y), v0, started:false, wall:G.gameMode===1 || G.gameMode===2, rot:hold.rotation.y, hx:hold.position.x, hz:hold.position.z, g:9.5, t:0, rest:0, upY:1, lift:0, x0:pts[0].clone(), kit,
     ...(rg ? { pose:m3dChainPoseRig, rig:rg } : {}) };
 }
+/* (RS-985) how far a body's hips and waist are down on the floor, 0 (up) to 1 (both lying on it). The two joints are close together and of different girth, so lying on the floor the line through them tips
+   40 degrees into it though the body lies flat: taken as the pelvis's own line, it drew the pelvis (and a kit's skirt or tabard, skinned to it) tipped up off the floor, and made the hip's limit
+   see flat thighs as bent well back - the push that never ended. Where the body lies, the line is taken between the joints' undersides instead */
+function m3dChainLie(C){ const P = C.p, g = Math.max(P[0].x.y - P[0].r, P[1].x.y - P[1].r)/(0.5*C.h0); return Math.max(0, Math.min(1, 1 - g)); }
+function m3dChainWall(wx, wz){ const t = G.map && G.map[Math.floor(wx)] ? G.map[Math.floor(wx)][Math.floor(wz)] : undefined; return t===undefined || t===T_WALL; }
 function m3dChainStep(e, dt){
   const T = THREE, C = e.chain, P = C.p, S = m3dChainStep, tmp = S.t || (S.t = { a:new T.Vector3(), x:new T.Vector3(), y:new T.Vector3(), f:new T.Vector3() });
   const steps = Math.min(8, Math.max(1, Math.ceil(dt/(1/120)))), h = Math.min(dt, 0.066)/steps;
@@ -55723,34 +55771,61 @@ function m3dChainStep(e, dt){
         const ds = up.dot(C.slump), dir = C.onBack ? (Math.abs(ds) > 1e-3 ? Math.sign(ds) : (side < -1e-3 ? -1 : 1)) : (side < -1e-3 ? -1 : 1)*(up.y > 0 ? 1 : -1), rate = 2.5*Math.max(1, Math.min(3, P.length/(3*C.thud[0].length)))*(C.onBack ? 1 : Math.max(0.3, Math.min(1, Math.abs(up.y)/0.5)))*dir;   /* (harder for a body with much hanging off its frame - a hydra's five necks drag on the floor against the turn) */   /* (toward the nearer side, whichever way it leans - back again if it has rolled on past - easing as it gets there) */
         if (C.onBack ? up.y > -0.6 : Math.abs(up.y) > 0.45) C.slumpLate = true; const c = fr[0], set = C.rollSets && C.rollSets[fi] && C.t > 1.2 && (C.onBack || Math.abs(up.y) > 0.45) ? (C.t > 2.5 ? C.rollAll || (C.rollAll = [...new Set(C.rollSets.flat())]) : C.rollSets[fi]) : fr;   /* (and still, later: the whole body turned over with it) */   /* (still standing after a moment: turned over with its legs, as one - planted, they held it sitting up) */
         if (P[c].x.y <= P[c].r + Math.max(0.05, 0.35*P[c].r) || C.t > 0.8) for (const i of set){ if (i===c) continue; tmp.a.subVectors(P[i].x, P[c].x); tmp.a.crossVectors(tmp.x, tmp.a); P[i].x.addScaledVector(tmp.a, rate*h); } }); }   /* (the whole frame turned about its centre, at about a turn and a half a second whatever its size) */
+    let cy0 = 0; for (const p of P) cy0 += p.x.y - p.xp.y;   /* (RS-985: how fast the whole body rises or falls as this step comes in - see the end of the step) */
     if (C.fw) tmp.f.subVectors(P[C.fw[1]].x, P[C.fw[0]].x).normalize(); else { tmp.x.subVectors(P[7].x, P[4].x).normalize(); tmp.y.subVectors(P[2].x, P[1].x).normalize(); tmp.f.crossVectors(tmp.x, tmp.y).normalize(); }   /* (the body's forward, for the hinges) */
     for (let it=0, nIt = C.t < 0.12 ? 30 : 16;it<nIt;it++){   /* (more passes while the throw is still stretching it) */
       for (const hg of C.h){ const a = P[hg.a].x, j = P[hg.j].x, bq = P[hg.b].x, mx = (a.x + bq.x)*0.5, my = (a.y + bq.y)*0.5, mz = (a.z + bq.z)*0.5;
         const d = (j.x - mx)*tmp.f.x + (j.y - my)*tmp.f.y + (j.z - mz)*tmp.f.z, want = hg.side*hg.min; if (hg.side > 0 ? d >= want : d <= want) continue;
         j.addScaledVector(tmp.f, (want - d)*0.7); bq.addScaledVector(tmp.f, -(want - d)*0.3); }   /* (the joint and its far end are moved, never its root: pushing a leg's root about turned a beast over its stretched legs) */
-      const hipPass = ()=>{ if (!C.hipLim) return; /* (RS-427) the hip as a joint in the body's own plane: from straight down the body, a thigh swings forward up to about 120
+      const hipPass = last=>{ if (!C.hipLim) return; /* (RS-427) the hip as a joint in the body's own plane: from straight down the body, a thigh swings forward up to about 120
            degrees and back only about 20 - measured from the spine, so a leg can't fold up behind the pelvis toward the head (a body on its back
            had its legs tucked up under it, looking cut off at the waist). Its sideways spread is left as it is */
-        const sp = tmp.y.subVectors(P[0].x, P[1].x).normalize(), fw = S.fw || (S.fw = new T.Vector3()), lt = S.lt || (S.lt = new T.Vector3());
+        const sp = tmp.y.subVectors(P[0].x, P[1].x), fw = S.fw || (S.fw = new T.Vector3()), lt = S.lt || (S.lt = new T.Vector3()); sp.y -= (P[0].r - P[1].r)*m3dChainLie(C); sp.normalize();   /* (RS-985: see m3dChainLie) */
         if (C.fw) fw.copy(tmp.f); else { const sx = lt.subVectors(P[7].x, P[4].x).normalize(); fw.subVectors(P[2].x, P[1].x).normalize(); fw.crossVectors(sx, fw); }   /* (the body's forward as it is now - from the start of the step it could be well out when it hits the floor) */
         fw.addScaledVector(sp, -fw.dot(sp)).normalize(); lt.crossVectors(sp, fw);
         for (const hl of C.hipLim){ const hp = P[hl.h].x, kn = P[hl.k].x; tmp.a.subVectors(kn, hp); const len = tmp.a.length() || 1e-6;
           const us = tmp.a.dot(sp)/len, uf = tmp.a.dot(fw)/len, ul = tmp.a.dot(lt)/len, m = Math.hypot(us, uf), th = Math.atan2(uf, us), lo = -(hl.back || 0.35), hi = hl.fwd || 2.1;
           if (m < 1e-4 || (th >= lo && th <= hi)) continue;
           const t2 = th > hi ? hi : lo, nx = (sp.x*Math.cos(t2) + fw.x*Math.sin(t2))*m + lt.x*ul, ny = (sp.y*Math.cos(t2) + fw.y*Math.sin(t2))*m + lt.y*ul, nz = (sp.z*Math.cos(t2) + fw.z*Math.sin(t2))*m + lt.z*ul;
-          const dx = hp.x + nx*len - kn.x, dy = hp.y + ny*len - kn.y, dz = hp.z + nz*len - kn.z;
-          for (const q of [hl.k, hl.a, hl.a + 1]){ const X = P[q].x; X.x += dx; X.y += dy; X.z += dz; } } };   /* (the knee, ankle and toe moved as one, so the shin keeps its length) */   /* (RS-413) a thigh swings back no more than a little past the body - the legs used to fold far back at the hips */
+          let dx = hp.x + nx*len - kn.x, dy = hp.y + ny*len - kn.y, dz = hp.z + nz*len - kn.z;
+          /* (RS-985) the limit only places the leg: it is one-sided (the leg is swung, the hips are not swung back), so as a push it was an outside force on the body.
+             It swung a leg folded past its limit down through the floor, the floor put it back, the bones lifted the hips to it, and the next pass did it again - 30 to 60
+             times a step, a ratchet that threw the whole body up at 3 to 20 a second (a corpse 2 to 9 times its height in the air, about one death in ten). So:
+             the leg's speed is left as it was (the turn is carried in where it was as well as where it is); and it is swung no further down than the floor lets it -
+             a thigh the floor stops is swung out sideways along the floor instead, to where its limit holds at that height (a leg caught under the body slides out
+             from under it); where no such place is, the step's last pass eases the rest of the body up off the leg, placed the same way, with no speed of its own,
+             at most a hip height a second and half a hip height in all; the little that is left after that is the leg's, as before */
+          let kf = 1; if (dy < 0){ let room = -Infinity; for (const q of [hl.k, hl.a, hl.a + 1]) if (!P[q].noFloor) room = Math.max(room, Math.min(0, P[q].r - P[q].x.y)); if (room > dy) kf = room/dy; }
+          if (kf < 1){ const ax = sp.x*Math.cos(t2) + fw.x*Math.sin(t2), ay = sp.y*Math.cos(t2) + fw.y*Math.sin(t2), az = sp.z*Math.cos(t2) + fw.z*Math.sin(t2), ys = (kn.y + dy*kf - hp.y)/len, R = Math.hypot(ay, lt.y);
+            if (R > 1e-4 && Math.abs(ys) <= R){ const p0 = Math.atan2(lt.y, ay), da = Math.acos(ys/R), pc = Math.atan2(ul, m); let ph = p0 + da, p2 = p0 - da; const wr = x=>Math.atan2(Math.sin(x), Math.cos(x)); if (Math.abs(wr(p2 - pc)) < Math.abs(wr(ph - pc))) ph = p2;
+              if (Math.cos(ph) > 0.15){ dx = hp.x + (ax*Math.cos(ph) + lt.x*Math.sin(ph))*len - kn.x; dy = hp.y + ys*len - kn.y; dz = hp.z + (az*Math.cos(ph) + lt.z*Math.sin(ph))*len - kn.z; kf = 1; } } }
+          for (const q of [hl.k, hl.a, hl.a + 1]){ const X = P[q].x, Xp = P[q].xp; X.x += dx*kf; X.y += dy*kf; X.z += dz*kf; Xp.x += dx*kf; Xp.y += dy*kf; Xp.z += dz*kf; }
+          if (last && kf < 1){ let rx = -dx*(1 - kf), ry = -dy*(1 - kf), rz = -dz*(1 - kf); const rl = Math.hypot(rx, ry, rz), mx = Math.max(0, Math.min(C.h0*h, 0.5*C.h0 - (C.hipRoom || 0))), k2 = rl > mx ? mx/Math.max(1e-9, rl) : 1; rx *= k2; ry *= k2; rz *= k2; C.hipRoom = (C.hipRoom || 0) + rl*k2;
+            for (let q=0;q<P.length;q++){ if (q===hl.k || q===hl.a || q===hl.a + 1) continue; const X = P[q].x, Xp = P[q].xp; X.x += rx; X.y += ry; X.z += rz; Xp.x += rx; Xp.y += ry; Xp.z += rz; }
+            const kr = (1 - kf)*(1 - k2); if (kr > 0) for (const q of [hl.k, hl.a, hl.a + 1]){ const X = P[q].x, Xp = P[q].xp; X.x += dx*kr; X.y += dy*kr; X.z += dz*kr; Xp.x += dx*kr; Xp.y += dy*kr; Xp.z += dz*kr; } } } };   /* (and what even that leaves is the leg's after all, as it always was drawn: what's drawn never has a leg folded past the hips - but placed, not thrown) */
       hipPass();
-      for (const p of P){ if (p.x.y < p.r && !p.noFloor){ const vy = p.x.y - p.xp.y; p.x.y = p.r;
+      for (const p of P){ if (p.x.y < p.r && !p.noFloor){ const vy = p.x.y - p.xp.y; p.x.y = p.r; if (p.xp.y < p.r) p.xp.y = p.r;   /* (RS-985: a joint the last passes of the step before left under the floor - the bones and the hips are solved last - is put back on it, not thrown up from it: it came up at its depth a step, a metre or two a second) */
         if (vy <= 0 && p.fr===undefined){ const vx = p.x.x - p.xp.x, vz = p.x.z - p.xp.z, sp = Math.hypot(vx, vz), dv = (p.mu===undefined ? 0.6 : p.mu)*C.g*h*h;   /* (the floor's friction: sliding, it's slowed by a fixed amount each step; slowed enough, it grips. A thrown body skids to a stop with its feet instead of tripping over them) */
           if (sp <= dv){ p.xp.x = p.x.x; p.xp.z = p.x.z; } else { const k = 1 - dv/sp; p.xp.x = p.x.x - vx*k; p.xp.z = p.x.z - vz*k; } } }   /* (a body frame's points aren't dragged one by one - the frame thuds as a whole, below - or the drag on the one point down would turn it over) */   /* (the floor, and its drag - on what comes down on it, not on a foot still leaving it: a beast thrown with its feet planted tripped over them and somersaulted) */
-        if (C.wall){ const a = C.rot, wx = C.hx + p.x.x*Math.cos(a) + p.x.z*Math.sin(a), wz = C.hz + (-p.x.x*Math.sin(a) + p.x.z*Math.cos(a)), t = G.map && G.map[Math.floor(wx)] ? G.map[Math.floor(wx)][Math.floor(wz)] : undefined;
-          if (t===undefined || t===T_WALL || Math.hypot(p.x.x, p.x.z) > (C.reach || 1.25)){ p.x.x = p.xp.x; p.x.z = p.xp.z; } } }   /* (the walls, and a tile's reach) */
+        if (C.wall){ /* (the walls, and a tile's reach. RS-985: a point is slid along them, not put back where it was: put back, it was pinned on the spot while the bones went on being
+             solved, and a bone between two pinned points could only be set right up and down - a tall body that slid to its reach's edge with a dozen joints pinned was thrown some 20 a second
+             straight up, metres into the air. Past the reach it is drawn back to the edge and is free to go round it; in a wall's tile it is put out at the nearest open side of it, and slides along the wall) */
+          const R = C.reach || 1.25, rr = p.x.x*p.x.x + p.x.z*p.x.z; if (rr > R*R){ const k = R/Math.sqrt(rr); p.x.x *= k; p.x.z *= k; const rp = p.xp.x*p.xp.x + p.xp.z*p.xp.z; if (rp > R*R){ const kp = R/Math.sqrt(rp); p.xp.x *= kp; p.xp.z *= kp; } }
+          const a = C.rot, ca = Math.cos(a), sa = Math.sin(a), wx = C.hx + p.x.x*ca + p.x.z*sa, wz = C.hz - p.x.x*sa + p.x.z*ca, x0 = p.x.x, z0 = p.x.z;
+          if (m3dChainWall(wx, wz)){ const ix = Math.floor(wx), iz = Math.floor(wz), E = 0.002; let nx = 0, nz = 0, bd = Infinity;   /* (out by the nearest side of the wall's tile that is open) */
+            if (!m3dChainWall(ix - 1, iz) && wx - ix < bd){ bd = wx - ix; nx = ix - E; nz = wz; } if (!m3dChainWall(ix + 1, iz) && ix + 1 - wx < bd){ bd = ix + 1 - wx; nx = ix + 1 + E; nz = wz; }
+            if (!m3dChainWall(ix, iz - 1) && wz - iz < bd){ bd = wz - iz; nx = wx; nz = iz - E; } if (!m3dChainWall(ix, iz + 1) && iz + 1 - wz < bd){ bd = iz + 1 - wz; nx = wx; nz = iz + 1 + E; }
+            if (bd===Infinity){ p.x.x = p.xp.x; p.x.z = p.xp.z; } else { const dx = nx - C.hx, dz = nz - C.hz; p.x.x = dx*ca - dz*sa; p.x.z = dx*sa + dz*ca;
+              if (m3dChainWall(C.hx + p.xp.x*ca + p.xp.z*sa, C.hz - p.xp.x*sa + p.xp.z*ca)){ p.xp.x += p.x.x - x0; p.xp.z += p.x.z - z0; } } } } }   /* (as the floor: a joint that was already in the wall - left there by the step's last passes - is put out of it, not thrown out) */
       for (const c of C.c){   /* (the bones last, so what's drawn has them right) */ const a = P[c.i], b = P[c.j]; tmp.a.subVectors(b.x, a.x); const d = tmp.a.length() || 1e-6, want = d < c.lo ? c.lo : d > c.hi ? c.hi : d; if (want===d) continue;
         const corr = (want - d)/d*0.5; a.x.addScaledVector(tmp.a, -corr); b.x.addScaledVector(tmp.a, corr); }
-      hipPass();   /* (RS-427: and the hips once more, so what's drawn never has a leg folded past them) */
+      hipPass(it===nIt - 1);   /* (RS-427: and the hips once more, so what's drawn never has a leg folded past them) */
     }
     if (C.thud) for (const fr of C.thud){ if (fr.some(i=>P[i].x.y <= P[i].r + 0.003)) for (const i of fr) P[i].xp.lerp(P[i].x, 0.06); }   /* (a body frame down on the floor thuds and lies: it loses its speed instead of rolling on over onto its back) */
+    /* (RS-985) and a last guard, whatever a pass does: bones, hinges, the floor and the walls only hold a body, none of them throws it. When a step's solving is done
+       the body as a whole rises no faster than it came into the step, or than 1.5 of its hip height a second if it came in slower (a kneeling body tipping over its
+       knees rises a little; a blow's own throw comes in with the step). What is over is taken off every joint alike, its limbs' own swing left as it is */
+    { const n = P.length; let cy = 0; for (const p of P) cy += p.x.y - p.xp.y; const up = cy/n - Math.max(cy0/n, 1.5*C.h0*h); if (up > 0) for (const p of P) p.xp.y += up; }
   }
   { const lim = 4*(C.reach || 1.25) + 2; let bad = false; for (const p of P){ const x = p.x; if (!(isFinite(x.x) && isFinite(x.y) && isFinite(x.z)) || Math.abs(x.x) > lim || Math.abs(x.z) > lim || x.y > lim || x.y < -lim){ bad = true; break; } }
     if (bad) for (let i=0;i<P.length;i++){ P[i].x.copy(snap[i]); P[i].xp.copy(snap[i]); } }
@@ -55768,7 +55843,7 @@ function m3dChainPose(e){
   const QZ = (zv, xh, out)=>{ t.z.copy(zv).normalize(); t.y.crossVectors(t.z, xh).normalize(); if (t.y.lengthSq() < 1e-6) t.y.set(0, 1, 0); t.x.crossVectors(t.y, t.z).normalize(); t.m.makeBasis(t.x, t.y, t.z); return out.setFromRotationMatrix(t.m); };
   const dir = (i, j)=>t.yv.subVectors(P[j].x, P[i].x), { qPel, qCh, qa, qb, xh } = t, root = e.root;
   root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
-  xh.subVectors(P[14].x, P[10].x); Q(dir(0, 1), xh, qPel); r.hips.position.copy(P[0].x).multiplyScalar(1/s); r.hips.quaternion.copy(qPel);
+  xh.subVectors(P[14].x, P[10].x); { const pv = dir(0, 1); pv.y -= (P[1].r - P[0].r)*m3dChainLie(C); Q(pv, xh, qPel); }   /* (RS-985: see m3dChainLie) */ r.hips.position.copy(P[0].x).multiplyScalar(1/s); r.hips.quaternion.copy(qPel);
   xh.subVectors(P[7].x, P[4].x); Q(dir(1, 2), xh, qCh); r.torso.quaternion.copy(qPel).invert().multiply(qCh);
   Q(dir(2, 3), xh, qa); r.neck.quaternion.copy(qCh).invert().multiply(qa); r.head.rotation.set(0, 0, 0);
   for (const [A, sh, el, hd] of [[r.arms[0], 4, 5, 6], [r.arms[1], 7, 8, 9]]){
@@ -55784,9 +55859,39 @@ function m3dChainPose(e){
   if (C.sksOf!==root){ C.sksOf = root; C.sks = []; root.traverse(o=>{ if (o.isSkinnedMesh && o.skeleton && o.geometry && o.geometry.attributes.skinIndex && o.geometry.attributes.skinWeight) C.sks.push(o); }); }   /* (RS-963: a skinned figure - a kit's hide, or the parts merged into skins (RS-578), as a kit's stand-in is - is read by its own skin, see m3dKitLift) */
   if (r.tfxTail && r.mobk && typeof mobkTailFlat==='function') mobkTailFlat(e, r, C);   /* (batch 13: a kit's stiff tail laid flat on the floor) */
   if (r.mkCape && r.mobk && typeof mobkCapeFlat==='function') mobkCapeFlat(e, r, C);   /* (RS-976: and its cape) */
+  /* (RS-985) a dragonborn's or a tiefling's tail is laid down once the figure's lift is known, and takes no part in it: drawn in to a point while the lift is measured */
+  const tl = r.tailLay && r.tailTip && r.tailLay.parent ? r.tailLay : null; if (tl){ if (!C.tlS) C.tlS = tl.scale.clone(); tl.scale.setScalar(1e-4); tl.updateMatrixWorld(true); }
   if (C.sks.length) m3dKitLift(e, C.sks, bb); else { bb.expandByObject(root); const low = bb.min.y - e.holder.matrixWorld.elements[13];
     const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need; }
+  if (tl){ tl.scale.copy(C.tlS); try{ m3dTailLay(e, r, C); }catch(err){} }
   t.v.set(0, 1, 0).applyQuaternion(qCh); C.upY = t.v.y;
+}
+/* (RS-985) the tail of a dying dragonborn or tiefling goes limp and lies on the floor. It is one stiff piece on the hips and was left as it stood: under a body
+   on its back it stuck straight down, and the whole figure was raised by its length to keep it out of the floor - a dragonborn's corpse floated half a body's
+   height over the ground, propped on its tail; face down, it stood up in the air. As the body falls the tail is turned about its root (eased in over the first
+   0.7 s) so that it runs out along the floor the way it pointed, its tip down on the ground (hanging straight down while the hips are still higher than it is
+   long), and so that the plane it curves in lies flat. r.tailLay is the piece (the tail's own group, or the sculpted tail's part, which turns about r.tailPiv),
+   r.tailTip its tip and thickness in the tail's frame */
+function m3dTailLay(e, r, C){
+  const T = THREE, J = r.tailLay, tip = r.tailTip, par = J && J.parent; if (!par) return;
+  const S = m3dTailLay, t = S.t || (S.t = { qp:new T.Quaternion(), q:new T.Quaternion(), qi:new T.Quaternion(), w:new T.Vector3(), s:new T.Vector3(), a:new T.Vector3(), l1:new T.Vector3(), l2:new T.Vector3(), l3:new T.Vector3(), f1:new T.Vector3(), f2:new T.Vector3(), f3:new T.Vector3(), x:new T.Vector3(), ml:new T.Matrix4(), mf:new T.Matrix4() });
+  const F = C.tl || (C.tl = { q0:J.quaternion.clone(), p0:J.position.clone(), piv:r.tailPiv ? new T.Vector3(r.tailPiv[0], r.tailPiv[1], r.tailPiv[2]) : null, ux:0, uz:0, sg:0 });
+  par.updateWorldMatrix(true, false); par.matrixWorld.decompose(t.w, t.qp, t.s); const sc = Math.abs(t.s.y) || 1, y0 = e.holder.matrixWorld.elements[13];
+  const rootY = t.a.copy(F.piv || F.p0).applyMatrix4(par.matrixWorld).y - y0 - ((tip[3] || 0.012) + 0.02)*sc;   /* (how far the root stands over where the tip's middle should come to lie: its own thickness and a little more over the floor - the figure has its lift by now) */
+  /* the piece's own frame at rest: along it to the tip, and across the plane it curves in (its x) */
+  t.l1.set(tip[0], tip[1], tip[2]); const L = t.l1.length()*sc; if (!(L > 1e-5)) return; t.l1.normalize(); t.l2.set(1, 0, 0).addScaledVector(t.l1, -t.l1.x).normalize(); t.l3.crossVectors(t.l1, t.l2);
+  t.qi.copy(t.qp).multiply(F.q0);   /* (the piece's rest turn, in the world as the hips now lie) */
+  t.f1.copy(t.l1).applyQuaternion(t.qi); t.x.copy(t.l2).applyQuaternion(t.qi);
+  const hl = Math.hypot(t.f1.x, t.f1.z); if (hl > 0.2){ F.ux = t.f1.x/hl; F.uz = t.f1.z/hl; } else if (!F.ux && !F.uz){ const dx = C.p[0].x.x - C.p[1].x.x, dz = C.p[0].x.z - C.p[1].x.z, dl = Math.hypot(dx, dz) || 1; t.a.set(dx/dl, 0, dz/dl).transformDirection(e.holder.matrixWorld); F.ux = t.a.x; F.uz = t.a.z; if (!F.ux && !F.uz) F.uz = -1; }   /* (the way it runs along the floor: as it points, or - pointing straight up or down - from the waist to the hips) */
+  const dy = Math.max(-1, Math.min(0.25, -rootY/L)), dh = Math.sqrt(Math.max(0, 1 - dy*dy)); t.f1.set(F.ux*dh, dy, F.uz*dh).normalize();
+  /* the plane it curves in: flat on the floor when the tail lies, as it was while it still hangs */
+  if (!F.sg && Math.abs(t.x.y) > 0.05) F.sg = t.x.y < 0 ? -1 : 1; const lie = Math.max(0, Math.min(1, dh*3 - 0.6));
+  t.f2.set(0, F.sg || 1, 0).multiplyScalar(lie).addScaledVector(t.x, 1 - lie); t.f2.addScaledVector(t.f1, -t.f2.dot(t.f1)); if (t.f2.lengthSq() < 1e-4){ t.f2.copy(t.x).addScaledVector(t.f1, -t.x.dot(t.f1)); if (t.f2.lengthSq() < 1e-4) t.f2.set(1, 0, 0).addScaledVector(t.f1, -t.f1.x); } t.f2.normalize(); t.f3.crossVectors(t.f1, t.f2);
+  t.ml.makeBasis(t.l1, t.l2, t.l3); t.mf.makeBasis(t.f1, t.f2, t.f3); t.mf.multiply(t.ml.transpose()); t.q.setFromRotationMatrix(t.mf);   /* (the turn that takes its own frame to where it should lie, in the world) */
+  const rest = rootY + t.x.copy(t.l1).applyQuaternion(t.qi).y*L, k0 = Math.max(Math.min(1, C.t/0.7), Math.min(1, 1 - rest/(0.3*L))), k = k0 >= 1 ? 1 : k0 <= 0 ? 0 : k0*k0*(3 - 2*k0);   /* (eased in - and all the way by the time the tip as it stood would reach the floor: a body down in a third of a second was hoisted on a tail still half turned) */
+  t.q.premultiply(t.qi.copy(t.qp).invert()); J.quaternion.copy(F.q0).slerp(t.q, k);
+  if (F.piv){ t.qi.copy(F.q0).invert().premultiply(J.quaternion); J.position.copy(F.piv).sub(F.p0).applyQuaternion(t.qi).multiplyScalar(-1).add(F.piv); }   /* (turned about the tail's root, not the hips' middle) */
+  J.updateMatrixWorld(true);
 }
 /* (RS-377) a four-legged body dies as a chain of joints too. The pelvis and the chest are each a rigid frame of five points - the
    centre, a point above it, the two leg roots, and the root of the tail or the neck - joined by a spine that bends and twists a
@@ -58929,7 +59034,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-984';
+const GAME_VERSION = 'rs-985';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

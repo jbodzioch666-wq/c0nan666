@@ -13,7 +13,8 @@ module.exports = async page=>{
       p.x = best[0]; p.y = best[1]; }
     const spots = []; for (let dx=-2;dx<=2;dx++) for (let dy=-2;dy<=2;dy++){ if (!dx && !dy) continue; const x = p.x+dx, y = p.y+dy; if (G.map[x][y]===T_FLOOR && (Math.abs(dx)+Math.abs(dy))%2===0) spots.push([x,y]); }
     const T = THREE, out = [], fr = async n=>{ for (let i=0;i<n;i++){ renderGame(); await new Promise(r=>setTimeout(r, 16)); } };
-    const ang = P=>{ const sp = new T.Vector3().subVectors(P[0].x, P[1].x).normalize(), x = new T.Vector3().subVectors(P[7].x, P[4].x).normalize(), y = new T.Vector3().subVectors(P[2].x, P[1].x).normalize(), f = new T.Vector3().crossVectors(x, y);
+    /* (RS-985) the body's line is the game's own: where the body lies, between the undersides of the hips and the waist (m3dChainLie) - the two joints are close together and of different girth, so on the floor the line through their middles tips 40 degrees into it though the body lies flat, and a thigh flat on the floor measured 40 degrees back */
+    const ang = (P, C)=>{ const sp = new T.Vector3().subVectors(P[0].x, P[1].x); if (C && typeof m3dChainLie==='function') sp.y -= (P[0].r - P[1].r)*m3dChainLie(C); sp.normalize(); const x = new T.Vector3().subVectors(P[7].x, P[4].x).normalize(), y = new T.Vector3().subVectors(P[2].x, P[1].x).normalize(), f = new T.Vector3().crossVectors(x, y);
       f.addScaledVector(sp, -f.dot(sp)).normalize(); return [[10,11],[14,15]].map(([h,k])=>{ const t = new T.Vector3().subVectors(P[k].x, P[h].x); return Math.atan2(t.dot(f), t.dot(sp))*57.3; }); };
     const kinds = ['melee','ranged','magic'];
     for (let i0=0;i0<names.length;i0+=spots.length){
@@ -24,7 +25,7 @@ module.exports = async page=>{
       G.mon.forEach((m, i)=>{ m.alive = 0; m3dKill(m, { dmg:20, maxHp:20, kind:kinds[(i0 + i) % 3], crit:(i % 2)===0 }); });
       FP.dt = 1/60; const lo = es.map(()=>999), hi = es.map(()=>-999), end = es.map(()=>null);
       for (let f=0;f<300;f++){ FP.t += 1/60; m3dSweep();
-        es.forEach((e,i)=>{ if (!e || !e.chain || !e.chain.hipLim || e.chain.t < 0.25) return; const a = ang(e.chain.p); lo[i] = Math.min(lo[i], ...a); hi[i] = Math.max(hi[i], ...a); end[i] = a; }); }
+        es.forEach((e,i)=>{ if (!e || !e.chain || !e.chain.hipLim || e.chain.t < 0.25) return; const a = ang(e.chain.p, e.chain); lo[i] = Math.min(lo[i], ...a); hi[i] = Math.max(hi[i], ...a); end[i] = a; }); }
       es.forEach((e, i)=>{ if (e && e.chain && e.chain.hipLim) out.push({ nm:batch[i], lo:+lo[i].toFixed(0), hi:+hi[i].toFixed(0), end:end[i] && end[i].map(v=>+v.toFixed(0)) }); });
       if (i0===0){ await fr(2); }
       for (const e of es) if (e && e.holder.parent && i0 + spots.length < names.length){ e.holder.parent.remove(e.holder); M3D.live.delete(e); }

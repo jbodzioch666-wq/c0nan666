@@ -1,3 +1,13 @@
+## RS-985 - Dead Weight
+
+The dead lie down properly. Five long-standing faults in how bodies fall and how the great snakes are drawn are fixed.
+
+- **No more flying corpses:** now and then a slain creature or hero shot several times its own height into the air before coming down. A leg folded under the body was pushed through the floor and back out, over and over, and each push lifted the whole body. Legs caught under a body now slide out sideways, and nothing that touches the floor is thrown up off it.
+- **Dragonborn and tiefling tails:** a dead dragonborn no longer hangs half its height above the ground, propped on a tail that stuck straight out of it. The tail goes limp and lies along the floor.
+- **Dropped bows and staves:** a bow or a staff let go of in death no longer comes to rest standing on its end. It topples and lies flat.
+- **Tabards and skirts:** the hips of a body lying flat now lie flat too. A dead knight's tabard, a robe's skirt and the like lie with the body, not tipped up off the floor.
+- **The forest wyrm:** the hide behind its head no longer tears open into flat shards when it rears or strikes. The raised fore-body of every crawling snake now follows one smooth line.
+
 ## RS-984 - Heads Up
 
 Snakes held their heads wrong, and a snake that had struck once stood twisted for the rest of the fight.

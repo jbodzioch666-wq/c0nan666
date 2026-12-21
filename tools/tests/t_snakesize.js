@@ -23,7 +23,7 @@ module.exports = async page=>{
   A(r.snake.foot <= 2.2 && r.snake.foot > 0.8, 'a giant snake covers about two tiles');
   A(!r.asp || (r.asp.foot <= 1.3 && r.asp.foot > 0.5), 'an asp covers about a tile');
   A(r.apep.foot <= 3.5, 'a mythic serpent covers about three tiles, not the room');
-  A(r.ogre.h > 1.2, 'a tall creature is sized by height as before');
+  A(r.ogre.h > 1.0 && r.ogre.h < 1.2, 'a tall creature is sized by height as before');   /* (RS-985: the ogre has stood 1.07 tall since RS-957 gave it its kit at OGR_S 1.08 - the 1.2 here was the old box figure's HUM(..., 1.22), and the test had failed since; what is checked is that the snakes' footprint rule leaves a tall creature at its own height) */
   A(r.sacred.foot > r.croc.foot*1.5 && r.sacred.foot >= 1.9 && r.sacred.foot <= 2.6, 'RS-362: a sacred crocodile is a great beast, bigger than a giant one: '+r.sacred.foot+' vs '+r.croc.foot);
   A(r.drift.after < r.drift.before*1.25, 'four hundred frames of slithering leave the coil where it was: '+r.drift.before+' -> '+r.drift.after);
 };

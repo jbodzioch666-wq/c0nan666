@@ -36,6 +36,7 @@ module.exports = async page=>{ await page.evaluate(()=>mobkReady(Object.keys(MOB
         /* (RS-371) fallen: on its side or back - or, for an ooze, slumped into a puddle; a ghost thinned away; a skeleton in pieces */
         const fell = e.dkind==='tent' ? (e.s0 && e.root.scale.y < e.s0.y*0.7 ? 2 : 0) : e.dkind==='swarm' ? (e.parts && e.parts.length && e.parts.every(R=>R.t > 0) ? 2 : 0)   /* (RS-413: an octopus slumps flat, a swarm scatters) */
           : e.dkind==='ooze' ? (e.s0 && e.root.scale.y < e.s0.y*0.3 ? 2 : 0) : e.dkind==='ghost' ? (!e.holder.parent ? 2 : 0) : e.dkind==='bones' ? (e.parts && e.parts.length >= 8 ? 2 : 0)
+          : e.chain && e.chain.hipLim && [0, 2, 3].every(q=>e.chain.p[q].x.y <= e.chain.p[q].r + 0.12*e.chain.h0) ? 2   /* (RS-985: a two-legged body with its hips, chest and head all down on the floor has fallen, whatever the line of its chest says: a deep-chested body flat on its back has the line from its narrow waist to the middle of its chest tipped up 35 degrees by their girths alone - an aberrant thrall lying flat measured 0.93) */
           : e.chain ? Math.acos(Math.max(-1, Math.min(1, e.chain.upY)))   /* (RS-376: a two-legged body, a chain of joints) */
           : e.rd && e.rd.upright ? (e.rd.touch && e.rd.t > 0.5 ? 2 : 0)   /* (RS-432: a frog or a bird slumps where it stands, belly down - down on the floor is its death) */
           : e.rd ? Math.acos(Math.max(-1, Math.min(1, new THREE.Vector3(0, 1, 0).applyQuaternion(e.rd.q).y))) : Math.abs(e.root.rotation.x) + Math.abs(e.root.rotation.z);
