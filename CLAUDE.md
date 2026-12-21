@@ -977,7 +977,7 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 - Show screenshots to the user by opening (Reading) them.
 - Weak spots: every known one is listed in `afk/WEAK_SPOTS.md`; add what you find. Fix them only when the user says, and
   then in both AFK and Depthcrawl.
-- Line endings: files are CRLF in the working tree and LF in git. Edit with the Edit tool or Python that keeps
+- Line endings: files are LF in git; in the working tree most are LF now too (core.autocrlf is on, so a fresh checkout gives CRLF): keep whatever a file has. Edit with the Edit tool or Python that keeps
   line endings; never `sed -i` in Git Bash. Check `git diff --stat` before committing.
 
 ## Testing
