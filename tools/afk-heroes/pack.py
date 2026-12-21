@@ -11,6 +11,7 @@ from PIL import Image
 ap = argparse.ArgumentParser()
 ap.add_argument('outd'); ap.add_argument('name'); ap.add_argument('desc')
 ap.add_argument('--col', type=int, default=2048); ap.add_argument('--nrm', type=int, default=1024); ap.add_argument('--mr', type=int, default=1024)
+ap.add_argument('--height', type=float, default=None, help='the body\'s height (m); default the spec\'s `height`, else 1.75 (written as h when not 1.75)')
 ap.add_argument('--art', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'afk', 'art', 'heroes'))
 a = ap.parse_args()
 R = json.load(open(os.path.join(a.outd, a.name + '_rig.json')))
@@ -35,6 +36,11 @@ if os.path.exists(mrp): T['mr'] = tex(mrp, a.mr, 90)
 o = {'box': [round(float(x), 5) for x in list(lo) + list(hi)], 'p': b(q), 'n': b(n), 't': b(t), 'uv': b(uv), 'si': b(si), 'sw': b(w8.astype(np.uint8)),
      'i': b(ix.astype(np.uint32 if i32 else np.uint16)), 'hosts': R['hosts'], 'joints': {k: [round(x, 5) for x in v] for k, v in R['joints'].items()}, 'tex': T}
 if i32: o['i32'] = True
+HT = a.height
+if HT is None:
+    sp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spec', a.name + '.json')
+    HT = json.load(open(sp)).get('height', 1.75) if os.path.exists(sp) else 1.75
+if abs(HT - 1.75) > 1e-6: o['h'] = HT   # (body3d fits the body to the rig's height by it: the gear keeps its design body's size)
 os.makedirs(a.art, exist_ok=True)
 out = os.path.join(a.art, a.name + '.js')
 with open(out, 'w', newline='\n') as f:

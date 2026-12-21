@@ -718,8 +718,29 @@
       } else list.push({ x: station ? station.x : 0.9, z: station ? station.z : 0.1, H: 0.7, r: 0.45 });
       return list;
     }
+    // a short hero at a high station (work3d's `step`: a Halfling at the brazier) stands on a crate (DC3D's own, its top `lift` up)
+    var stepBox = null;
+    function stepAt(hp) {
+      var on = !!(hp && hp.lift > 0);
+      if (on && !stepBox && D3.scenery && D3.scenery.prop) {
+        var g = D3.scenery.prop('crate', 3); if (g) {
+          var bb = new T.Box3().setFromObject(g), w = new T.Group(); w.name = 'afkStep'; w.add(g);
+          g.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+          w.userData.h = Math.max(1e-3, bb.max.y - bb.min.y); w.userData.w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
+          w.traverse(function (m) { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+          scene.add(w); stepBox = w;
+        }
+      }
+      if (!stepBox) return;
+      stepBox.visible = on;
+      if (on) {
+        // (as high as the lift; no narrower than the feet's stance - a Halfling's feet sit about 0.12 apart)
+        var k = hp.lift / stepBox.userData.h, kw = Math.max(k, 0.16 / stepBox.userData.w);
+        stepBox.scale.set(kw, k, kw); stepBox.position.set(hp.x, 0, hp.z); stepBox.rotation.y = hp.rot;
+      }
+    }
     function heroPos() {
-      if (working()) { var wp = WK.place(ctx.trade, station, Math.PI / 2 - FACE); if (wp) return wp; }
+      if (working()) { var wp = WK.place(ctx.trade, station, Math.PI / 2 - FACE, WK.sizeOf(hero)); if (wp) return wp; }
       if (ctx.mode === 'work' && ctx.trade === 'fishing') return { x: FISH_STAND.x, z: FISH_STAND.z, rot: Math.atan2(FISH.x - FISH_STAND.x, FISH.z - FISH_STAND.z) };
       return { x: 0, z: HERO_Z, rot: Math.PI / 2 - FACE };
     }
@@ -801,7 +822,8 @@
       // the hero
       if (hero) {
         var hp = heroPos(), ho = hero.h.object3D;
-        ho.position.set(hp.x, 0, hp.z);
+        ho.position.set(hp.x, hp.lift || 0, hp.z);
+        stepAt(hp);
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
@@ -920,7 +942,7 @@
         var fig = function (f) { return f ? { name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), x: +f.h.object3D.position.x.toFixed(2) } : null; };
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
-          hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
+          hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, step: stepBox && stepBox.visible ? +(stepBox.scale.y * stepBox.userData.h).toFixed(3) : 0, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           texts: texts.length, fps: +fps.v.toFixed(1), camD: camS ? +camS.D.toFixed(2) : 0,

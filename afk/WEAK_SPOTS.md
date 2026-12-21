@@ -56,6 +56,23 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   (DC3D's grip2 pose with their arm lengths). In the death fall the axe drops with DC3D's weapon frame. (2026-12-21)
 - **Bloodreaver helm**: none (every FLUX picture closed over the face); a worn head item does not show on the
   reaver body. (2026-12-21)
+- **Halfling Cutpurse body (`purse`)**: the uv atlas came out as confetti (many tiny islands), so the trousers, boots and
+  cloak are softer than other bodies'; the back of the hair was grey-green with a pale crown (`hairfix.py` made it brown,
+  it still reads a little olive under the forest light, and it is lumpy curls, not strands). (2026-12-21)
+- **Halfling work body (`hlwork`)**: a pale patch on the right shoulder (the bake's backdrop; `bgfix` took most of it).
+  The face is a decent adult face, but the head is large for the body: in a wide shot both Halflings can read a little
+  child-like. (2026-12-21)
+- **Cutpurse blades**: the dagger's tier tint is weak (the bake left little steel: metal share 0.31); the dirk is held
+  as DC3D holds its off-hand blade (point up and slightly back, not a reverse grip); no hood (TRELLIS was run on a hood
+  picture, hb7_hood_7502, but the cloak's own hood already lies on the shoulders and the pictures had neck capes: not
+  used, a worn head item does not show on the purse body). On a Human Cutpurse the dagger is scaled to the man (about
+  0.59 m: a long knife). (2026-12-21)
+- **Big sets on Halflings**: the Dwarf Vowblade's helm and hammer and the warden's helm read large on hlwork (the helm is
+  fitted to the head's width and a Halfling's head is big for its body; the hammer keeps its Dwarf-sized ratio).
+  (2026-12-21)
+- **Small heroes at work**: cooking and enchanting were out of a short hero's reach before (DC3D's own Halfling and
+  Dwarf: IK error 0.14-0.39); now the keys are drawn in and the cook stands on a crate. The crate is DC3D's plain prop,
+  scaled (a little squat); the Halfling's enchanting still shows the stone held up near the reach (err 0.06). (2026-12-21)
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
@@ -65,9 +82,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## Not built yet (follow-ups already planned)
 
-- Realistic bodies for the remaining classes: Halfling Cutpurse, Gnome Pyromancer, Dragonborn Lanternbearer, and each
-  race's work body (the Tiefling Hexbinder and Tiefling work body done 2026-12-21; the Half-Orc Bloodreaver and Half-Orc
-  work body done 2026-12-21). Until then those pairs use DC3D's figure.
+- Realistic bodies for the remaining classes: Gnome Pyromancer, Dragonborn Lanternbearer, and the Gnome and
+  Dragonborn work bodies (the Tiefling Hexbinder and Tiefling work body done 2026-12-21; the Half-Orc
+  Bloodreaver and Half-Orc work body done 2026-12-21; the Halfling Cutpurse and Halfling work body done 2026-12-21). Until
+  then those pairs use DC3D's figure.
 - Realm pages have no 3D; the Exchange's mounts and wolf coats are kept but not shown in the scene.
 - Most v2 icons are missing from `afk/icons/` (tiles fall back to initials).
 - A 3D house; the quest tracker could list a second quest.

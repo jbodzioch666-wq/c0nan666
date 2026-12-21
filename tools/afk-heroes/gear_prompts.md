@@ -114,3 +114,43 @@ Notes
   to the sword): the set's `fit.weapon.two` sets the rig's two-hand flags instead. Probing the texture by a triangle's vertex uvs
   misleads at island borders (sample inside the triangle). A probe page that leaves a full-window canvas on top blocks the
   new-game clicks.
+
+## Halfling Cutpurse (`purse`, `hlwork`, 2026-12-21)
+
+- Bodies are made at the race's height (spec `height`: 1.19 for the Halfling; run1.sh passes it to stage1.py, stage2's
+  HEADZ defaults to 1.45 x height / 1.75 (0.94 was used), pack.py writes `h`).
+- purse (seed 7100, `gen.py` 1024x1536, 6 pictures): "Full body photograph of a medieval fantasy halfling thief, a short
+  stocky grown man in his late thirties, small of stature with short sturdy legs, broad hands and a slightly large head for
+  his body, a realistic weathered adult face with crow's feet, a strong nose, light stubble on the jaw, shrewd hazel eyes,
+  thick curly chestnut-brown hair to the ears, ears slightly pointed at the tips. He wears a fitted dark charcoal-brown
+  leather jerkin with a row of small iron buckles down the front, a short dark grey wool hooded cloak with the hood down on
+  his shoulders, a wide leather belt with two knife sheaths and several small leather pouches, fingerless dark leather
+  gloves, dark wool trousers and soft dark leather boots to the calf, no armour, no weapons in hand. Standing in an A-pose:
+  (the hex A-pose words), plain light grey studio background, even studio lighting, photoreal, realistic, film still, no
+  text" (pick hb7_purse_7102). ("grown man in his late thirties", "crow's feet", "stubble" keep it from reading as a child.)
+- hlwork (`edit.py` of 7102, seed 7200, 4 pictures): "the same halfling man with exactly the same face, the same curly
+  chestnut-brown hair, the same stubble and the same short stocky build ... same A-pose ... an undyed linen shirt with the
+  sleeves rolled up to the elbows, a buttoned sleeveless waistcoat of brown wool, a plain brown leather belt, fitted
+  grey-brown wool trousers, and worn brown leather boots to mid-calf, no cloak, no hood, no gloves, no pouches, no knives,
+  no weapons" (pick hb7_work_7202).
+- Both: TRELLIS `--remesh 768 --faces 400000` (99 s / 48 s), stage1 at 1.19, fit IoU 0.79 / 0.71 (the floor shadow in the
+  mask lowers it; the outline fits), spec/purse.json (skirt [0.37, 0.6, 0.06] for the jerkin's hem) and spec/hlwork.json,
+  `texfix.py --eye 1.063 / 1.073 --photo --nrad 0.03`, `bgfix.py --zmax 0.97` (1708 / 14581 texels), then `hairfix.py b purse
+  --ytop 1.13 --yback 0.985` and `b hlwork --ytop 1.14 --yback 0.99` (the back hair came out grey-green with a pale crown).
+- purse_dagger (seed 7300, 768x1344, the gear suffix): "a medieval long dagger, a straight narrow double-edged polished steel
+  blade with a central ridge tapering to a sharp point, a plain straight steel cross-guard, a grip wrapped in dark brown
+  leather cord, a small round steel pommel, standing upright with the point at the top, side view" (pick hb7_dagger_7300).
+  gear.py `{"len":0.4, "sizeAxis":"Y", "origin":"grip", "gripf":0.13, "tris":4000, "res":1024, "cage":0.003,
+  "remesh":0.0006, "metalSat":0.12, "gain":1.7, "sat":0.75}` (inside out: flipped).
+- purse_dirk (seed 7400): "a plain medieval dirk, a short straight single-edged steel knife blade with a slightly clipped
+  point, a small plain steel cross-guard, a short grip of dark wood wrapped in dark leather, a plain steel butt cap, standing
+  upright with the point at the top, side view" (pick hb7_dirk_7403). Same params with len 0.3, gripf 0.17, tris 3500,
+  remesh 0.0005.
+- A hood (seed 7500, 6 pictures: "a medieval rogue's hood of thick dark charcoal grey wool, a close-fitting rounded cowl ...
+  the face opening wide and empty, short neck flap ending at the collar"): all came with neck capes; TRELLIS ran on 7502,
+  not used (the cloak's hood lies down on the shoulders already).
+- Traps: the bake's auto gain (2.45) made the steel pale and the leather grip maroon (gain 1.7 / sat 0.75). `hairfix`'s first
+  try blurred the weight in texture space: on a confetti atlas every island is smaller than the blur and nothing changed
+  (soft edges in 3D instead); a dry run must save nothing (it had written `_col_hair.png` over bgfix's result). HEADZ (the
+  face's band in stage2) is a height: for a short body it must scale. work3d's stations and keys were made for a man:
+  cooking and enchanting were out of a Halfling's (and a Dwarf's) reach even on DC3D's own figure (see work3d `small`).

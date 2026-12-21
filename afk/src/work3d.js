@@ -8,7 +8,8 @@
  *                                           the trade's work clothes where the worn pieces don't fit (worn legs, boots and fitting
  *                                           chests and gloves stay), the tool's DC3D weapon basis in hand until its art file exists
  *     .cycle(dur)                           a gather / craft action began (its stroke clock: the last stroke lands as it ends)
- *     .place(trade, station, rot) -> {x, z, rot}  where the hero stands so the tool meets the rock, tree, anvil, table, water
+ *     .place(trade, station, rot, size?) -> {x, z, rot}  where the hero stands so the tool meets the rock, tree, anvil, table, water
+ *                            (size: a short hero's against a man's, sizeOf: it stands nearer; lift: on a crate that high)
  *     .update(fig, dt, on, ctx, spec, hooks) pose the figure (after its DC3D update), hold the tool, hooks.impact(trade, tip, last)
  *     .detach(fig)                          take our pieces off a figure before it is dropped
  *     .info(fig, ctx, spec)
@@ -157,7 +158,8 @@
       base: { d: 0.03, ln: 0.35, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.15, -0.95, 0.25], l: [0.05, 0.44, 0.31], lp: [0.03, 0.4, 0.3], lv: [0, 1, 0], la: [1, 0, 0] },
       keys: { A: { p: [0.05, 0.43, 0.3] }, B: { p: [0.03, 0.43, 0.32] }, C: { p: [0.01, 0.43, 0.3] }, D: { p: [0.03, 0.43, 0.28] } },
       track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
-    cooking: { tool: 'ladle', off: 'fryingpan', kind: 'loop', n: 2, at: 0,
+    // (step: a short hero stands on a crate - the brazier's pot is at a man's chest, over a Halfling's head)
+    cooking: { tool: 'ladle', off: 'fryingpan', kind: 'loop', n: 2, at: 0, step: true,
       base: { d: 0.02, ln: 0.25, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.25, -0.75, 0.6], l: [0.06, 0.58, 0.3], lv: [-0.3, 0.05, 0.95], la: [1, 0, 0.3] },
       keys: {
         A: { p: [0.06, 0.62, 0.38], lp: [0.02, 0.6, 0.38] }, B: { p: [0.03, 0.62, 0.41], lp: [0.02, 0.6, 0.38] },
@@ -436,7 +438,7 @@
         return { Lg: Lg, ch: { root: Lg.hip, eff: Lg.ankle || Lg.knee, j: [{ o: Lg.hip, ax: 'x', lo: -2.3, hi: 0.9 }, { o: Lg.hip, ax: 'z', lo: left ? -0.15 : -0.6, hi: left ? 0.6 : 0.15 }, { o: Lg.knee, ax: 'x', lo: 0, hi: 2.7 }] } };
       });
       var K2 = {
-        r: r, gR: gR, gL: gL, handS: hs.x, hipS: ps.y, hipY0: r.hipY || r.hips.position.y, legs: legs,
+        r: r, gR: gR, gL: gL, handS: hs.x, hipS: ps.y, hipY0: r.hipY || r.hips.position.y, legs: legs, sz: sizeOf(fig),
         arm: [
           { root: R.sh, eff: gR, j: [{ o: R.sh, ax: 'x', lo: -3.3, hi: 1.1 }, { o: R.sh, ax: 'z', lo: -1.8, hi: 0.95 }, { o: R.sh, ax: 'y', lo: -1.0, hi: 1.0 }, { o: R.el, ax: 'x', lo: -2.6, hi: -0.02 }],
             seeds: [[-1.2, -0.25, 0, -0.6], [-2.4, -0.4, 0, -0.8], [-0.6, -0.6, 0, -1.6], [-1.3, 0.5, 0.3, -1.0], [-0.4, -1.3, 0, -0.4]] },
@@ -640,15 +642,44 @@
       return { a: A[1], b: B[1], w: ease(Math.max(0, Math.min(1, ww)), B[2]), stroke: cyc.n * 64 + k, phase: u / cyc.dur, hit: (k > 0 || cyc.hitOnce) && tA <= 0.06, last: k === 0, t: t };
     }
     var NUMS = ['d', 'ln', 'tw', 'tz', 'hy', 'hx', 'bd'], VECS = ['f', 'p', 'g', 'v', 'a', 'l', 'lp', 'lv', 'la'];
-    function fullKey(S, name) {
+    function fullKey(S, name, sz) {
       var k = S.keys[name], b = S.base, o = {};
       NUMS.forEach(function (n) { o[n] = k[n] != null ? k[n] : b[n] != null ? b[n] : 0; });
       VECS.forEach(function (n) { o[n] = k[n] !== undefined ? k[n] : b[n] !== undefined ? b[n] : null; });
       if (k.g && !('p' in k)) o.p = null;
       if (k.p && !('g' in k)) o.g = null;
       if (!o.f) o.f = FEET;
-      return o;
+      return sz && sz < 1 ? small(S, o, sz, liftOf(S, sz)) : o;
     }
+    // a short hero (a Halfling, a Gnome, a Dwarf: its figure under SMALL of a man's height): the keys were made for a man's reach, so
+    // they are drawn in - the feet and the hands' places across the ground by its size, the hips' drop too, and their heights by its
+    // size where the motion is the body's own (a wind-up overhead, a stone held up, a rod), but kept at the work's own height near
+    // the contact (the anvil's face, the bench, the brazier: those stand where they stand), blended over 0.3 of a man's units. At a
+    // `step` trade it stands on a crate `lift` high (world units; the figure's frame rises with it, the work's height does not)
+    var SMALL = 0.9;
+    function liftOf(S, sz) { return S && S.step && sz && sz < 1 ? +((1 - sz) * 0.62).toFixed(4) : 0; }
+    function contactY(S) {
+      if (S._yc !== undefined) return S._yc;
+      var at = S.at === 'H' ? 'H' : S.at === 0 ? S.track[0][1] : null, k = at && S.keys[at];
+      return (S._yc = !S.tree && k && k.p ? k.p[1] : null);
+    }
+    function small(S, o, s, lift) {
+      var yc = contactY(S), q = {}, n;
+      for (n in o) q[n] = o[n];
+      var pt = function (a) {
+        if (!a || typeof a === 'string') return a;
+        // (the body's own heights a little lower again: a short hero's shoulders sit lower for its height than a man's)
+        var kk = yc != null ? Math.max(0, Math.min(1, 1 - Math.abs(a[1] - yc) / 0.3)) : 0, yb = a[1] * s * 0.92;
+        var y = yb + (yc != null ? (yc - lift - yb) * kk : 0);
+        return [a[0] * s, y, a[2] * s];
+      };
+      ['p', 'g', 'l', 'lp'].forEach(function (n) { q[n] = pt(o[n]); });
+      q.f = o.f.map(function (v) { return v * s; });
+      q.d = o.d * s;
+      return q;
+    }
+    // the figure's size against a man's (1 for anyone over SMALL of it: the keys as made)
+    function sizeOf(fig) { var H = fig && fig.h && fig.h.e && fig.h.e.dcH, sz = H ? H / 0.86 : 1; return sz < SMALL ? sz : 1; }
     // a key with its tool's grip worked out: g = p - R c (the tool's frame: x, v (handle), f (face))
     function gripOf(key, P, which) {
       var lft = which === 'l', p = lft ? key.lp : key.p, g = lft ? null : key.g, v = lft ? key.lv : key.v, a = lft ? key.la : key.a;
@@ -712,7 +743,7 @@
       if (K2.off) K2.off.g.visible = blend > 0.3;
 
       // ---- the key of this moment
-      var kt = keyAt(S, Tm), A = fullKey(S, kt.a), B = fullKey(S, kt.b), w = kt.w, key = {};
+      var kt = keyAt(S, Tm), A = fullKey(S, kt.a, K2.sz), B = fullKey(S, kt.b, K2.sz), w = kt.w, key = {};
       NUMS.forEach(function (n) { key[n] = A[n] + (B[n] - A[n]) * w; });
       key.f = lerpA(A.f, B.f, w);
       // fishing: small twitches of the rod while the float waits, quick ones as the fish bites
@@ -811,12 +842,12 @@
       }
     }
     // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
-    function place(trade, station, rot0) {
+    function place(trade, station, rot0, sz) {
       var S = TRADES[trade]; if (!S || S.at == null) return null;
       // (fishing: on the bank, facing where the float lands)
       if (S.fish) return { x: FISH_STAND.x, z: FISH_STAND.z, rot: Math.atan2(STATION.fishing.x - FISH_STAND.x, STATION.fishing.z - FISH_STAND.z) };
       var rot = S.rot != null ? S.rot : rot0;
-      var key = fullKey(S, S.at === 'H' ? 'H' : S.track[0][1]);
+      var key = fullKey(S, S.at === 'H' ? 'H' : S.track[0][1], sz);
       var pc = key.p || key.g; if (!pc) return null;
       var st = STATION[trade];
       if (trade === 'mining' && station) st = { x: station.x - 0.22, z: station.z + 0.04 };
@@ -829,7 +860,7 @@
       }
       if (!st) return null;
       cs = Math.cos(rot); sn = Math.sin(rot);
-      return { x: st.x - (pc[0] * cs + pc[2] * sn), z: st.z - (-pc[0] * sn + pc[2] * cs), rot: rot };
+      return { x: st.x - (pc[0] * cs + pc[2] * sn), z: st.z - (-pc[0] * sn + pc[2] * cs), rot: rot, lift: liftOf(S, sz) };
     }
     function info(fig, ctx, spec) {
       var trade = ctx && ctx.trade, S = TRADES[trade], K2 = fig && fig.afkWork, tt = toolTier(trade, spec, ctx && ctx.tier);
@@ -842,7 +873,7 @@
         art: Object.assign({}, ART_ST)
       };
     }
-    return { look: look, cycle: cycle, update: update, place: place, detach: detach, info: info, toolTier: toolTier, artData: artData,
+    return { look: look, cycle: cycle, update: update, place: place, sizeOf: sizeOf, detach: detach, info: info, toolTier: toolTier, artData: artData,
       TRADES: TRADES, TOOLS: TOOLS, CLOTHES: CLOTHES };
   }
 

@@ -17,6 +17,9 @@ fit = json.load(open(os.path.join(outd, name + '_fit.json')))
 K, TX, TY, PW, PH = fit['k'], fit['tx'], fit['ty'], fit['W'], fit['H']
 n = len(me.vertices)
 V = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3)
+# (HEADZ, the chin's height: 1.45 m on a 1.75 m body by default, scaled with a shorter body's height - set it from the grid for a
+# race whose head is bigger for its height)
+if 'HEADZ' not in os.environ: os.environ['HEADZ'] = '%.3f' % (1.45 * float(V[:, 2].max()) / 1.75)
 N = np.empty(n * 3, np.float32); me.vertices.foreach_get('normal', N); N = N.reshape(-1, 3)
 # the model's colours per vertex (linear)
 ca = me.color_attributes[0]

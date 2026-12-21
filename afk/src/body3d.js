@@ -3,9 +3,10 @@
  * ==========================================================================
  * One classic script, one global: AFKBody. scene3d.js makes one driver and calls it for each hero figure.
  *
- *   AFKBody.BODIES         the class designs by class: { cls, people, key, bare?, set { helm, cape, weapon, shield, bow, quiver, book, fit?, pose? } } - each
+ *   AFKBody.BODIES         the class designs by class: { cls, people, key, h?, bare?, set { helm, cape, weapon, shield, offhand, bow, quiver, book, fit?, pose? } } - each
  *                          class's own body in its own race; `bare` the body worn when that class has no chest on; `set` its gear art
- *                          (worn by that class on any body; `fit` its own sizes over FIT)
+ *                          (worn by that class on any body; `fit` its own sizes over FIT, in metres of the design body: `h` its height,
+ *                          1.75 unless given, so a set keeps its size against the body it was made for)
  *   AFKBody.WORK           the work-clothes body by race: every hero of that race at work, and in fights a hero of that race whose
  *                          class's design is another race's (wearing the class's set)
  *   AFKBody.pick(spec, work) -> key | null   which body a hero {cls, people, gear} wears (work: at a trade): the class's design when
@@ -21,7 +22,7 @@
  *                            again when DC3D stands up a fresh copy (after a death); swings the cape; the hit flash
  *     .ready(fig) -> Promise  resolves once the body (and its gear) is on and every texture has loaded (portraits)
  *     .detach(fig)           take it off (before the figure is dropped)
- *     .info(fig) -> the body's key ('warden', 'base', 'vow', 'dwork', ...) | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield, bow, quiver, book } (names shown, or null), capeAngles, attach (the attach's serial)
+ *     .info(fig) -> the body's key ('warden', 'base', 'vow', 'dwork', ...) | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield, offhand, bow, quiver, book } (names shown, or null), capeAngles, attach (the attach's serial)
  *
  * A body file (tools/afk-heroes/pack.py) is an image-to-3D model bound in its A-pose: a skinned mesh whose bones are THREE.Bones
  * added as children of the DC3D joints it names (hips, torsoIn, neck, head; per side hip, knee, ankle, sh, el, hand), the way
@@ -75,13 +76,21 @@
     // laced dark brown leather jerkin with a cross strap, bracers over wraps, a kilt of leather strips over dark trousers, fur-topped
     // boots; a two-handed greataxe of dark iron on an ash haft (no helm: the ones made closed over the face; no off-hand)
     reaver: { cls: 'reaver', people: 'orc', key: 'reaver', bare: 'orcwork',
-      set: { weapon: 'reaver_axe', fit: { weapon: { len: 1.4, grip: 0.0, two: true } } } }
+      set: { weapon: 'reaver_axe', fit: { weapon: { len: 1.4, grip: 0.0, two: true } } } },
+    // the Halfling Cutpurse (1.19 m: `h`, the body's own height; its gear in that body's metres): curly chestnut hair, stubble, a
+    // fitted dark leather jerkin with small iron buckles, a grey wool hood down on a short shoulder cape, a belt with pouches and a
+    // sheathed knife, fingerless gloves, dark wool trousers, soft boots; a long dagger in the right hand and a plain dirk in the
+    // left (DC3D's twin knives: the off-hand blade its offWpn); no hood up (see WEAK_SPOTS)
+    purse: { cls: 'purse', people: 'halfling', key: 'purse', h: 1.19, bare: 'hlwork',
+      set: { weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { weapon: { len: 0.4, grip: 0.01 }, offhand: { len: 0.3, grip: 0.01 } } } }
   };
-  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork' };
+  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork', halfling: 'hlwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
   // hem's height, the sword's length, the shield's height; a weapon's `two` (true or a DC3D blow name: 'chop2', 'cleave2') holds it
   // in both hands with DC3D's own two-hand pose and that blow (true: the chop)
   var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9 }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78 },
+    // an off-hand blade's length and grip (DC3D's offWpn frame: as the weapon's)
+    offhand: { len: 0.3, grip: 0.03 },
     // a bow's length nock to nock, its brace (how far the string stands behind the grip, over the length) and the extra bend at a
     // full draw; a quiver's height (arrows in) and its gap off the back
     bow: { len: 1.45, brace: 0.11, flex: 0.5 }, quiver: { h: 0.78, gap: 0.01 },
@@ -103,6 +112,8 @@
   }
   function gearSet(spec, work) { if (!spec || work) return null; var d = design(spec.cls); return d && d.set || null; }
   function setOf(key) { for (var k in BODIES) if (BODIES[k].key === key) return BODIES[k].set || null; return null; }
+  // the height (metres) of the body a set was made for: its gear's sizes are that body's metres (1.75 unless the design says `h`)
+  function setH(set) { for (var k in BODIES) if (set && BODIES[k].set === set) return BODIES[k].h || 1.75; return 1.75; }
   function names(set) { var o = []; if (set) for (var p in set) if (p !== 'fit' && p !== 'pose' && typeof set[p] === 'string') o.push(set[p]); return o; }
   function fitOf(set, kind) { var f = {}, a = FIT[kind], b = set && set.fit && set.fit[kind], k; for (k in a) f[k] = a[k]; for (k in b) f[k] = b[k]; return f; }
 
@@ -206,8 +217,13 @@
       var by = function (a, s) { for (var i = 0; i < a.length; i++) if (a[i].s === s) return a[i]; return null; };
       var Ar = by(r.arms, -1), Al = by(r.arms, 1), Lr = by(r.legs, -1), Ll = by(r.legs, 1);
       if (!Ar || !Al || !Lr || !Ll || !r.hips || !r.torso || !r.torsoIn || !r.head) return null;
-      var fo = h.object3D, k = (E.dcH || 0.86) / 1.75, Jd = d.joints, J = {};
-      for (var nm in Jd) J[nm] = new T.Vector3(Jd[nm][0] * k, Jd[nm][1] * k, Jd[nm][2] * k);
+      // (kb: the figure's units a metre of this body - the body file's height `h` (1.75 m unless the spec gave another: a Halfling's
+      // 1.19) fills the rig's height; k: the same for the set's gear, by its own design body's height, so a piece keeps its size
+      // against the body it was made for: the warden's sword on a Halfling is a Halfling's sword, the Cutpurse's dagger on a Human
+      // a Human's)
+      var set = opt.set === undefined ? setOf(key) : opt.set;
+      var fo = h.object3D, kb = (E.dcH || 0.86) / (d.h || 1.75), k = (E.dcH || 0.86) / setH(set), Jd = d.joints, J = {};
+      for (var nm in Jd) J[nm] = new T.Vector3(Jd[nm][0] * kb, Jd[nm][1] * kb, Jd[nm][2] * kb);
       // (a fresh DC3D copy stands in the template's pose: the joints we fit are zeroed first)
       var joints = [r.hips, r.torso, r.torsoIn, r.neck, r.head, Ar.sh, Ar.el, Ar.hand, Al.sh, Al.el, Al.hand, Lr.hip, Lr.knee, Lr.ankle, Ll.hip, Ll.knee, Ll.ankle];
       joints.forEach(function (j) { if (j) j.rotation.set(0, 0, 0); });
@@ -250,14 +266,14 @@
         hip1: Ll.hip, knee1: Ll.knee, ankle1: Ll.ankle, sh1: Al.sh, el1: Al.el, hand1: Al.hand };
       var bones = d.hosts.map(function (n) { var b = new T.Bone(); b.name = 'afkBody:' + n; host[n].add(b); return b; });
       fo.updateMatrixWorld(true);
-      var g = geo('hero_' + key, d, k, true); if (!g) return null;
+      var g = geo('hero_' + key, d, kb, true); if (!g) return null;
       var mesh = new T.SkinnedMesh(g, material('hero_' + key, d, opt.chest));
       mesh.name = 'afkBody:' + key; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.afkOwn = true;
       fo.add(mesh); mesh.updateMatrixWorld(true);
       mesh.bind(new T.Skeleton(bones), mesh.matrixWorld);
       var B = { n: ++ATTN, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {} };
       // the set's gear
-      var set = opt.set === undefined ? setOf(key) : opt.set, ctx = { fig: fig, r: r, fo: fo, k: k, J: J, d: d, mesh: mesh, bones: bones, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
+      var ctx = { fig: fig, r: r, fo: fo, k: k, J: J, d: d, mesh: mesh, bones: bones, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
       var own = new Set();
       B.set = set || null;
       if (set) {
@@ -266,6 +282,7 @@
         if (set.cape && opt.cape) wearCape(B, ctx, set.cape);
         if (set.weapon && r.weapon) { if (holdIn(B, ctx, set.weapon, r.weapon, 'weapon', opt.weapon)) own.add(r.weapon); }
         if (set.shield && r.shield) { if (holdIn(B, ctx, set.shield, r.shield, 'shield', opt.offhand)) own.add(r.shield); }
+        if (set.offhand && r.offWpn) { if (holdIn(B, ctx, set.offhand, r.offWpn, 'offhand', opt.offhand)) own.add(r.offWpn); }
         if (set.bow && r.bowPiv) holdBow(B, ctx, set.bow, opt.weapon);
         if (set.quiver && r.quiver) { if (wearQuiver(B, ctx, set.quiver, opt.chest)) own.add(r.quiver); }
         if (set.book) { if (holdBook(B, ctx, set.book, opt.offhand) && r.tome) own.add(r.tome); }
@@ -319,15 +336,16 @@
       B.shown.helm = name;
     }
     // the weapon or shield art in DC3D's own frame for it (its meshes hidden): the sword's blade up the frame's +Y with its grip in
-    // the body's fist; the shield's face out (the frame's -Y) and its height along +Z, centred where DC3D's shield is
+    // the body's fist; the shield's face out (the frame's -Y) and its height along +Z, centred where DC3D's shield is; an off-hand
+    // blade (the Rogue's: DC3D's offWpn, a second weapon in the left hand) as the weapon, in the left fist
     function holdIn(B, c, name, node, kind, tier) {
       var P = piece(B, name, tier); if (!P) return false;
       var u = c.unit(node), mpu = u / c.k, pb = P.box;
-      if (kind === 'weapon') {
-        var Fw = fitOf(c.set, 'weapon'), s = Fw.len / (pb[4] - pb[1]);
+      if (kind === 'weapon' || kind === 'offhand') {
+        var Fw = fitOf(c.set, kind), s = Fw.len / (pb[4] - pb[1]);
         P.m.scale.setScalar(s / mpu); if (Fw.rot) P.m.rotation.y = Fw.rot;
         // the fist: the body's hand point in the weapon's frame (both ride the hand), kept on the blade's line
-        var fist = node.worldToLocal(c.fo.localToWorld(V1.copy(c.J.handR)));
+        var fist = node.worldToLocal(c.fo.localToWorld(V1.copy(kind === 'offhand' ? c.J.handL : c.J.handR)));
         P.m.position.set(0, Math.max(-0.2 / mpu, Math.min(0.1 / mpu, fist.y)) - Fw.grip / mpu, 0);
       } else {
         var bb = new T.Box3(), inv = new T.Matrix4().copy(node.matrixWorld).invert(), tb = new T.Box3(), mm = new T.Matrix4();
@@ -671,7 +689,7 @@
     function info(fig) { return fig && fig.afkBody ? fig.afkBody.key : 'dc3d'; }
     function gearInfo(fig) {
       var B = fig && fig.afkBody; if (!B) return null;
-      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, bow: B.shown.bow || null, quiver: B.shown.quiver || null, book: B.shown.book || null,
+      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, offhand: B.shown.offhand || null, bow: B.shown.bow || null, quiver: B.shown.quiver || null, book: B.shown.book || null,
         capeAngles: B.cape ? [B.cape.a[0], B.cape.a[1], B.cape.s[0]] : null, attach: B.n };
     }
     function status(key) { return ST['hero_' + key] || null; }

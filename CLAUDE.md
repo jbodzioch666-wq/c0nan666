@@ -551,13 +551,33 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     shoulders, a laced dark brown leather jerkin with a cross strap, bracers, a kilt of leather strips over dark trousers,
     fur-topped boots; set `reaver_axe` (a two-handed greataxe of blackened iron on an ash haft, 1.4 m, fit weapon `two`); no
     helm (every one made closed over the face), no off-hand; its `bare` is orcwork) and `orcwork` (the same Half-Orc in a
-    linen shirt with rolled sleeves, a laced dark brown leather vest, wool trousers and boots; 2026-12-21);
-    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork} (`info().heroBody` the key or
-    'dc3d', `info().heroGear` {helm, cape, weapon, shield, bow, quiver, book, capeAngles}). A Wood Elf of a class with no
+    linen shirt with rolled sleeves, a laced dark brown leather vest, wool trousers and boots; 2026-12-21),
+    `purse` (a Halfling Cutpurse, 1.19 m: a grown man in his late thirties, curly chestnut hair, stubble, a dark charcoal
+    leather jerkin with iron buckles, a grey wool hooded cloak with the hood down, a belt of pouches and sheaths, fingerless
+    gloves, dark trousers and soft boots; set `purse_dagger` (a long dagger, 0.4 m, in the right fist) and `purse_dirk` (a
+    short dirk, 0.3 m, in the left: the set's `offhand`, held in DC3D's `offWpn` frame, DC3D's off-hand blade to layer 31);
+    no helm (a hood was not used: the cloak's hood already lies on the shoulders); its `bare` is hlwork) and `hlwork` (the
+    same Halfling in a linen shirt with rolled sleeves, a brown wool waistcoat, wool trousers and boots; 2026-12-21);
+    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork, halfling: hlwork}
+    (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape, weapon, shield, offhand, bow, quiver, book,
+    capeAngles}). **Height** (2026-12-21): a body file carries `h` (its height in metres; 1.75 when absent: every body before
+    the Halfling was made at 1.75 and scaled to the rig); the body and its joints scale by `dcH / h`, a set's gear by `dcH /
+    setH(set)` (the height of the body the set was designed on), so a set keeps its size against its own body: the warden's
+    sword on a Halfling is a Halfling's sword, the Cutpurse's dagger on a Human a man's. The pipeline takes the height from
+    `spec/<key>.json` `height` (run1.sh -> stage1.py, stage2's HEADZ default, pack.py `--height`); a Halfling is 1.19 m
+    (DC3D's halfling dcH 0.585 against a man's 0.86 at 1.75 m), a Gnome would be about 1.09 m (stature 0.62).
+    `hairfix.py` (after texfix / bgfix) recolours the back and crown of the hair from the front hair's median colour,
+    its soft edges worked in 3D (a texture blur does nothing on a confetti uv atlas).
+    **Small heroes at work** (work3d, 2026-12-21): a figure under 0.9 of a man's height (`sizeOf`: Halfling, Gnome, Dwarf)
+    has the keys drawn in by its size (feet, hips' drop, the hands' places across the ground; heights by size x 0.92 away
+    from the work, kept at the work's own height within 0.3 of the contact) and stands nearer (`place(..., size)`); at a
+    `step` trade (cooking: the brazier's pot is at a man's chest) it stands on a DC3D crate `(1 - size) x 0.62` high
+    (`place` returns `lift`; `info().step`). A Wood Elf of a class with no
     set (Cutpurse ...) fights in elfwork with DC3D's weapon; a Human Stalker in base with the bow and quiver; a Tiefling
     Shieldwarden in tfwork with the warden set; a Human or Wood Elf Hexbinder in base / elfwork with the wand and grimoire;
     a Half-Orc Shieldwarden in orcwork with the warden set; a Human, Wood Elf or Tiefling Bloodreaver in their work body
-    with the greataxe. **Two hands** (a set's `fit.weapon.two`: true for the chop, or a DC3D blow name): DC3D's Barbarian
+    with the greataxe; a Halfling of another class in hlwork with that class's set; a Human, Wood Elf, Tiefling or Half-Orc
+    Cutpurse in their work body with the dagger and dirk. **Two hands** (a set's `fit.weapon.two`: true for the chop, or a DC3D blow name): DC3D's Barbarian
     look carries a one-handed battleaxe (its weapon table has no greataxe), so `attach` sets the rig's `twoHand`, `grip2`
     and `swing` ('chop2') while the set's weapon is worn and clears DC3D's cached off-hand grip (`g2`, `g2arm`, measured
     again from the art); `drop` puts DC3D's flags back (the work body holds no axe). The left hand sits on the haft below
@@ -772,7 +792,12 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   battleaxe on layer 31), two-handed (twoHand, chop2, the left hand on DC3D's off-hand grip), the chop moves the axe with both
   hands on it, the hurt tint, the axe on DC3D's weapon frame and near the body through the death fall, orcwork mining with no
   set and DC3D's two-hand flags back; a Half-Orc Shieldwarden in orcwork with the warden set and a Human Bloodreaver in base
-  with the axe in both hands; the Bloodreaver row and its big picture (face clear; six pairs in the check).
+  with the axe in both hands; the Bloodreaver row and its big picture (face clear; six pairs in the check); a Halfling
+  Cutpurse wears the purse body at its rig height (dcH 0.585) with the dagger and dirk by name in the fists (DC3D's blades on
+  layer 31), the attack clip moving both and keeping them at the fists, the hurt tint, both blades sane through the death
+  fall, hlwork mining with no set; a Halfling Shieldwarden in hlwork with the warden set (cape too) and a Human Cutpurse in
+  base with both blades; the Cutpurse row and the Halfling Cutpurse big picture (face clear; seven pairs). `work-small`: a
+  Halfling at all 13 trades in hlwork, every tool reaching its work (IK error < 0.07) and the crate only at cooking.
   `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
   (default `%TEMP%/afk-shots`).

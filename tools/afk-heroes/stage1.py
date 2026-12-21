@@ -1,11 +1,12 @@
-# Depthcrawl AFK heroes, stage 1 (Blender 5.3, -b): the raw TRELLIS.2 model cleaned, stood up, scaled to 1.75 m, feet on z = 0,
-# facing -Y (three.js +Z). Writes <out>/<name>_s1.blend and <name>_V.npy (the points, for fit.py).
-#   blender -b --factory-startup -P stage1.py -- raw.glb ref.png outdir name [rotZdeg]
+# Depthcrawl AFK heroes, stage 1 (Blender 5.3, -b): the raw TRELLIS.2 model cleaned, stood up, scaled to its height (1.75 m, or the
+# spec's `height`: a Halfling 1.19), feet on z = 0, facing -Y (three.js +Z). Writes <out>/<name>_s1.blend and <name>_V.npy (the points, for fit.py).
+#   blender -b --factory-startup -P stage1.py -- raw.glb ref.png outdir name [rotZdeg] [height]
 import bpy, bmesh, sys, os, math, json
 import numpy as np
 argv = sys.argv[sys.argv.index('--') + 1:]
 src, ref, outd, name = argv[:4]
 RZ = float(argv[4]) if len(argv) > 4 else 0.0
+HT = float(argv[5]) if len(argv) > 5 else 1.75
 os.makedirs(outd, exist_ok=True)
 log = open(os.path.join(outd, name + '_s1.log'), 'w'); sys.stdout = log; sys.stderr = log
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -40,11 +41,11 @@ kill = [v for c in isl[1:] if len(c) < 0.02 * len(isl[0]) for v in c]
 print('islands', [len(c) for c in isl[:8]], 'removing', len(kill))
 bmesh.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(me); bm.free()
 V = np.array([v.co for v in me.vertices]); lo_, hi_ = V.min(0), V.max(0)
-s = 1.75 / (hi_[2] - lo_[2]); c = (lo_ + hi_) / 2
+s = HT / (hi_[2] - lo_[2]); c = (lo_ + hi_) / 2
 V = (V - np.array([c[0], c[1], lo_[2]])) * s
 me.vertices.foreach_set('co', V.ravel()); me.update()
 # centre on the feet / pelvis: x by the mean of the lower body, y by the mean of all
-low = V[V[:, 2] < 0.9]
+low = V[V[:, 2] < 0.9 * HT / 1.75]
 off = np.array([np.median(low[:, 0]), np.median(V[:, 1]), 0]); V = V - off
 me.vertices.foreach_set('co', V.ravel()); me.update()
 print('bbox', V.min(0), V.max(0))
