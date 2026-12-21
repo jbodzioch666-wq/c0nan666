@@ -557,15 +557,26 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     gloves, dark trousers and soft boots; set `purse_dagger` (a long dagger, 0.4 m, in the right fist) and `purse_dirk` (a
     short dirk, 0.3 m, in the left: the set's `offhand`, held in DC3D's `offWpn` frame, DC3D's off-hand blade to layer 31);
     no helm (a hood was not used: the cloak's hood already lies on the shoulders); its `bare` is hlwork) and `hlwork` (the
-    same Halfling in a linen shirt with rolled sleeves, a brown wool waistcoat, wool trousers and boots; 2026-12-21);
-    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork, halfling: hlwork}
-    (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape, weapon, shield, offhand, bow, quiver, book,
-    capeAngles}). **Height** (2026-12-21): a body file carries `h` (its height in metres; 1.75 when absent: every body before
+    same Halfling in a linen shirt with rolled sleeves, a brown wool waistcoat, wool trousers and boots; 2026-12-21),
+    `pyro` (a Gnome Pyromancer, 1.085 m: a slight grown man in his fifties, white swept-back hair, a short white beard, a long
+    straight nose, large ears; a long ember-red wool robe with a charred ragged hem under an open charcoal over-robe, a short
+    padded mantle, a belt with pouches and vials, leather bracers, soft boots; set `pyro_staff` (a gnarled blackened oak staff
+    with an iron ferrule and an iron claw cage round a dull ember stone, 1.3 m, in DC3D's weapon frame, fit grip 0.1: its
+    foot near the ground) and `pyro_censer` (a pierced brass censer on a short chain from the off hand, 0.28 m: the set's
+    `censer`); no hood (the wild hair is the look); its `bare` is gnwork) and `gnwork` (the same Gnome in a linen shirt with
+    rolled sleeves, a brown wool waistcoat, grey-brown trousers and boots; 2026-12-21);
+    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork, halfling: hlwork, gnome: gnwork}
+    (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape, weapon, shield, offhand, bow, quiver, book, censer,
+    capeAngles}). Only the Dragonborn has no body yet (DC3D's figure). **Height** (2026-12-21): a body file carries `h` (its height in metres; 1.75 when absent: every body before
     the Halfling was made at 1.75 and scaled to the rig); the body and its joints scale by `dcH / h`, a set's gear by `dcH /
     setH(set)` (the height of the body the set was designed on), so a set keeps its size against its own body: the warden's
     sword on a Halfling is a Halfling's sword, the Cutpurse's dagger on a Human a man's. The pipeline takes the height from
     `spec/<key>.json` `height` (run1.sh -> stage1.py, stage2's HEADZ default, pack.py `--height`); a Halfling is 1.19 m
-    (DC3D's halfling dcH 0.585 against a man's 0.86 at 1.75 m), a Gnome would be about 1.09 m (stature 0.62).
+    (DC3D's halfling dcH 0.585 against a man's 0.86 at 1.75 m), a Gnome 1.085 m (dcH 0.5332). The photo fit (fit.py) keeps
+    every big piece of the photo's mask, not only the largest (a white beard on the pale backdrop cut the Gnome's head off);
+    the Gnomes were fitted with `HEADFIT=0` (the white hair and ears are not in the mask, so a head-only fit shrank the head).
+    `UVSMOOTH=n` (stage2) unwraps on a copy smoothed n times (8 for the pyro: its fuzzy wool and ragged hem made a confetti
+    atlas; the face island keeps the unsmoothed points; 0, the default, as before).
     `hairfix.py` (after texfix / bgfix) recolours the back and crown of the hair from the front hair's median colour,
     its soft edges worked in 3D (a texture blur does nothing on a confetti uv atlas).
     **Small heroes at work** (work3d, 2026-12-21): a figure under 0.9 of a man's height (`sizeOf`: Halfling, Gnome, Dwarf)
@@ -577,7 +588,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     Shieldwarden in tfwork with the warden set; a Human or Wood Elf Hexbinder in base / elfwork with the wand and grimoire;
     a Half-Orc Shieldwarden in orcwork with the warden set; a Human, Wood Elf or Tiefling Bloodreaver in their work body
     with the greataxe; a Halfling of another class in hlwork with that class's set; a Human, Wood Elf, Tiefling or Half-Orc
-    Cutpurse in their work body with the dagger and dirk. **Two hands** (a set's `fit.weapon.two`: true for the chop, or a DC3D blow name): DC3D's Barbarian
+    Cutpurse in their work body with the dagger and dirk; a Gnome of another class in gnwork with that class's set (DC3D's
+    weapon where the class has none); a Human, Wood Elf, Tiefling, Half-Orc, Halfling or Dwarf Pyromancer in their work body
+    with the staff and censer. **Two hands** (a set's `fit.weapon.two`: true for the chop, or a DC3D blow name): DC3D's Barbarian
     look carries a one-handed battleaxe (its weapon table has no greataxe), so `attach` sets the rig's `twoHand`, `grip2`
     and `swing` ('chop2') while the set's weapon is worn and clears DC3D's cached off-hand grip (`g2`, `g2arm`, measured
     again from the art); `drop` puts DC3D's flags back (the work body holds no axe). The left hand sits on the haft below
@@ -589,7 +602,15 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     book arm let down a little out at the side (o.sh [0.5, 0, -0.55], el 0.6: negative z is outward for the left arm
     here); in a cast DC3D raises it to read. The wand sits in DC3D's weapon frame (the Warlock's staff, held one-handed
     with a tome) and falls with it in the death fall; the book stays in the hand. (`KEEP` and work3d now name DC3D's
-    `tome`: the old `tomeG` named nothing, so a Hexbinder or Lanternbearer on a body lost DC3D's tome.) **The bow** (`holdBow`): the art is laid in DC3D's bow arc
+    `tome`: the old `tomeG` named nothing, so a Hexbinder or Lanternbearer on a body lost DC3D's tome.)
+    **The censer** (`holdCenser`, a set's `censer`, 2026-12-21): the art (its ring at the origin, hanging down) in a pivot
+    group at the left fist, swung every frame as a damped pendulum (`FIT.censer` k 40, d 5) toward the felt gravity (gravity
+    less 0.6 x the fist's acceleration, smoothed over 0.08 s), never more than 1.1 rad off straight down; DC3D's tome to
+    layer 31 and let go of (`rig.tome` set null while the body is on, so DC3D's off arm hangs instead of holding a book up to
+    read; `drop` gives it back). DC3D's sprites and points (the fire staff's glow) go to layer 31 with its meshes. The
+    fireball is DC3D's / fx3d's own: born at DC3D's casting hand (the left fist, thrust forward), about 0.3 of the figure's
+    height from it. A set's `pose.rest.frame: 'body'` frames the portrait on the body alone (the pyro: the 1.3 m staff is
+    cut by the edge, the figure keeps its size); its rest leaves the staff arm as DC3D's idle holds it (upright). **The bow** (`holdBow`): the art is laid in DC3D's bow arc
     (`rig.bowPiv` in the left hand; DC3D's limb mesh to layer 31), straightened, its grip on the arc's origin, 1.45 m, the
     tips found (the top and bottom 2% of its points) and `r._bw` rebuilt from them (DC3D's `m3dBowString` reads tipT /
     tipB / rest each frame, so its string and arrow follow the art); every frame `bowFlex` bends the limbs as a parabola,
@@ -778,9 +799,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   swinging in an attack) and the base body mining; a Human Shieldwarden with no chest wears the base body with the warden's set;
   a Dwarf Vowblade wears the vow body (its helm, hammer and shield by name, DC3D's on layer 31, the hammer's art at the fist,
   the hit flash) and the dwork body mining with no set; a Dwarf Shieldwarden (dwork + the warden set with its cape) and a
-  Human Vowblade (base + the vow set); a Gnome keeps the DC3D figure; the new-game screen draws the Shieldwarden and
+  Human Vowblade (base + the vow set); a Dragonborn keeps the DC3D figure; the new-game screen draws the Shieldwarden and
   Vowblade rows and the big picture (Human Shieldwarden, Dwarf Vowblade, Human Vowblade on the base body) with bodies and a
-  Gnome Pyromancer with DC3D; a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
+  Dragonborn Shieldwarden with DC3D; a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
   clip draws it and the limbs bend), the quiver on the torso through a death fall, the companion beside her, and elfwork
   mining with no set; a Wood Elf Bloodreaver in elfwork with the reaver axe and a Human Stalker in base with the bow and
   quiver; the Stalker's row and big picture, and the big pictures of four pairs with the face clear (`data-face` < 0.05);
@@ -796,8 +817,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   Cutpurse wears the purse body at its rig height (dcH 0.585) with the dagger and dirk by name in the fists (DC3D's blades on
   layer 31), the attack clip moving both and keeping them at the fists, the hurt tint, both blades sane through the death
   fall, hlwork mining with no set; a Halfling Shieldwarden in hlwork with the warden set (cape too) and a Human Cutpurse in
-  base with both blades; the Cutpurse row and the Halfling Cutpurse big picture (face clear; seven pairs). `work-small`: a
-  Halfling at all 13 trades in hlwork, every tool reaching its work (IK error < 0.07) and the crate only at cooking.
+  base with both blades; the Cutpurse row and the Halfling Cutpurse big picture (face clear); a Gnome Pyromancer wears the
+  pyro body at its rig height (dcH 0.533) with the staff and censer by name (DC3D's staff, its glow sprite and its tome on
+  layer 31, the tome let go of), the staff at the fist and the censer hanging below its pivot, the cast clip moving the
+  staff, the fight's fireball born within 0.45 of the figure's height of a hand, the hurt tint, staff and censer sane
+  through the death fall, gnwork mining with no set; a Gnome Shieldwarden in gnwork with the warden set and a Human
+  Pyromancer in base with the staff and censer; the Pyromancer row and the Gnome Pyromancer big picture (face clear; eight
+  pairs). `work-small`: a Halfling (hlwork) and a Gnome (gnwork) at all 13 trades, every tool reaching its work (IK error
+  < 0.07) and the crate only at cooking.
   `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
   (default `%TEMP%/afk-shots`).

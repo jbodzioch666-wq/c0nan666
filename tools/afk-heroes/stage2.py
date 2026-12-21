@@ -146,6 +146,14 @@ sz = 1 + float(os.environ.get('HEADK', '1.3')) * np.clip((L0[:, 2] - HZ) / 0.06,
 up = L0[:, 2] > HZ + 0.06
 c0 = np.array([0, float(np.median(L0[up, 1])) if up.any() else 0.0, HZ])
 Ls = c0 + (L0 - c0) * sz[:, None]
+Lf = Ls.copy()   # (the face island's points: never smoothed)
+# (UVSMOOTH n: the unwrap made on a copy smoothed n times by its neighbours - a fuzzy wool robe with a ragged hem decimates to a
+# surface so noisy that smart_project cut it into confetti: the Gnome Pyromancer's; 0, the default, as before)
+for _it in range(int(os.environ.get('UVSMOOTH', '0'))):
+    ev = np.empty(len(lm.edges) * 2, np.int64); lm.edges.foreach_get('vertices', ev); ev = ev.reshape(-1, 2)
+    acc = np.zeros_like(Ls); cnt = np.zeros(nv, np.float32)
+    np.add.at(acc, ev[:, 0], Ls[ev[:, 1]]); np.add.at(acc, ev[:, 1], Ls[ev[:, 0]]); np.add.at(cnt, ev[:, 0], 1); np.add.at(cnt, ev[:, 1], 1)
+    Ls = Ls * 0.5 + 0.5 * acc / np.maximum(cnt, 1)[:, None]
 lm.vertices.foreach_set('co', Ls.astype(np.float32).ravel()); lm.update()
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.002, area_weight=0.0)
@@ -165,7 +173,7 @@ lv = np.empty(len(lm.loops), np.int64); lm.loops.foreach_get('vertex_index', lv)
 uv = np.empty(len(lm.loops) * 2, np.float32); uvl.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
 for f in np.where(fm)[0]:
     for li in range(ls[f], ls[f] + lt[f]):
-        q = Ls[lv[li]]; uv[li] = (q[0] * FS + 0.5, (q[2] - HZ) * FS + 0.5)
+        q = Lf[lv[li]]; uv[li] = (q[0] * FS + 0.5, (q[2] - HZ) * FS + 0.5)
 uvl.foreach_set('uv', uv.ravel()); lm.update()
 print('face island polygons', int(fm.sum()))
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')

@@ -3,7 +3,7 @@
  * ==========================================================================
  * One classic script, one global: AFKBody. scene3d.js makes one driver and calls it for each hero figure.
  *
- *   AFKBody.BODIES         the class designs by class: { cls, people, key, h?, bare?, set { helm, cape, weapon, shield, offhand, bow, quiver, book, fit?, pose? } } - each
+ *   AFKBody.BODIES         the class designs by class: { cls, people, key, h?, bare?, set { helm, cape, weapon, shield, offhand, bow, quiver, book, censer, fit?, pose? } } - each
  *                          class's own body in its own race; `bare` the body worn when that class has no chest on; `set` its gear art
  *                          (worn by that class on any body; `fit` its own sizes over FIT, in metres of the design body: `h` its height,
  *                          1.75 unless given, so a set keeps its size against the body it was made for)
@@ -22,7 +22,7 @@
  *                            again when DC3D stands up a fresh copy (after a death); swings the cape; the hit flash
  *     .ready(fig) -> Promise  resolves once the body (and its gear) is on and every texture has loaded (portraits)
  *     .detach(fig)           take it off (before the figure is dropped)
- *     .info(fig) -> the body's key ('warden', 'base', 'vow', 'dwork', ...) | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield, offhand, bow, quiver, book } (names shown, or null), capeAngles, attach (the attach's serial)
+ *     .info(fig) -> the body's key ('warden', 'base', 'vow', 'dwork', ...) | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield, offhand, bow, quiver, book, censer } (names shown, or null), capeAngles, attach (the attach's serial)
  *
  * A body file (tools/afk-heroes/pack.py) is an image-to-3D model bound in its A-pose: a skinned mesh whose bones are THREE.Bones
  * added as children of the DC3D joints it names (hips, torsoIn, neck, head; per side hip, knee, ankle, sh, el, hand), the way
@@ -82,9 +82,19 @@
     // sheathed knife, fingerless gloves, dark wool trousers, soft boots; a long dagger in the right hand and a plain dirk in the
     // left (DC3D's twin knives: the off-hand blade its offWpn); no hood up (see WEAK_SPOTS)
     purse: { cls: 'purse', people: 'halfling', key: 'purse', h: 1.19, bare: 'hlwork',
-      set: { weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { weapon: { len: 0.4, grip: 0.01 }, offhand: { len: 0.3, grip: 0.01 } } } }
+      set: { weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { weapon: { len: 0.4, grip: 0.01 }, offhand: { len: 0.3, grip: 0.01 } } } },
+    // the Gnome Pyromancer (1.085 m): white swept-back hair, a short white beard, large ears; a long ember-red wool robe with a charred
+    // ragged hem under an open charcoal over-robe, a short padded mantle, a belt with pouches and vials, leather bracers, soft boots; a
+    // gnarled blackened staff with an iron claw cage round a dull ember stone, and a pierced brass censer hung on a short chain from the
+    // off hand (in place of DC3D's open tome: the arm hangs, the censer swings); no hood (the wild hair is the look)
+    pyro: { cls: 'pyro', people: 'gnome', key: 'pyro', h: 1.085, bare: 'gnwork',
+      set: { weapon: 'pyro_staff', censer: 'pyro_censer', fit: { weapon: { len: 1.3, grip: 0.1 } },
+        // (the portrait: the weapon arm left as DC3D's idle holds it, the staff upright beside the body - the default rest tips the
+        // weapon down and a 1.3 m staff then lay across the picture; framed on the body alone, so the tall staff does not shrink a
+        // small figure in the frame)
+        pose: { rest: { frame: 'body', o: { sh: [0.25, 0, 0.12], el: 0.3 } } } } }
   };
-  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork', halfling: 'hlwork' };
+  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork', halfling: 'hlwork', gnome: 'gnwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
   // hem's height, the sword's length, the shield's height; a weapon's `two` (true or a DC3D blow name: 'chop2', 'cleave2') holds it
   // in both hands with DC3D's own two-hand pose and that blow (true: the chop)
@@ -95,7 +105,10 @@
     // full draw; a quiver's height (arrows in) and its gap off the back
     bow: { len: 1.45, brace: 0.11, flex: 0.5 }, quiver: { h: 0.78, gap: 0.01 },
     // a book held in the off hand: its height, and its place in the hand's frame (pos metres from the fist, rot radians x y z)
-    book: { h: 0.27, pos: [0, 0, 0], rot: [0, 0, 0] } };
+    book: { h: 0.27, pos: [0, 0, 0], rot: [0, 0, 0] },
+    // a censer hung from the off hand: its length ring to foot (the art's origin its ring), and its pendulum (k: spring, d: damping,
+    // the fist's acceleration felt x acc, the chain held within max radians of hanging straight down)
+    censer: { len: 0.28, k: 40, d: 5, acc: 0.6, max: 1.1 } };
   // a set's own stance over DC3D's clips (radians, blended in over 0.15 s): `idle` while the figure idles, walks or flinches in a
   // fight, `rest` in the portraits (the weapon held low and the face clear). w: the weapon arm (a bow's: the left), o: the other arm;
   // sh [x, y, z] a turn of the shoulder and hand [x, y, z] a turn of the fist (and what it holds), both about the joint in the
@@ -286,6 +299,8 @@
         if (set.bow && r.bowPiv) holdBow(B, ctx, set.bow, opt.weapon);
         if (set.quiver && r.quiver) { if (wearQuiver(B, ctx, set.quiver, opt.chest)) own.add(r.quiver); }
         if (set.book) { if (holdBook(B, ctx, set.book, opt.offhand) && r.tome) own.add(r.tome); }
+        // (a censer: DC3D's tome hidden and let go of - rig.tome is what raises DC3D's off arm to read it; put back when the body comes off)
+        if (set.censer) { if (holdCenser(B, ctx, set.censer, opt.offhand) && r.tome) { own.add(r.tome); B.tomeWas = { r: r, tome: r.tome }; r.tome = null; } }
       }
       // a set's two-handed weapon (fit.weapon.two: the Bloodreaver's greataxe, where DC3D's look carries a one-handed battleaxe):
       // DC3D's own two-hand flags on the rig - the left hand on the haft below the right (m3dGrip2), the guard between blows and the
@@ -301,7 +316,8 @@
       // DC3D's own body out of sight (kept in the figure for its ragdoll and the hat's seat); the weapon and the off-hand drawn
       // unless the set brought its own
       var keep = new Set(); KEEP.forEach(function (kk) { var x = r[kk]; if (x && x.isObject3D && !own.has(x)) x.traverse(function (m) { keep.add(m); }); });
-      E.holder.traverse(function (m) { if (m.isMesh && !keep.has(m) && !m.userData.afkOwn) { m.layers.set(HIDE_LAYER); m.userData.afkHid = true; } });
+      // (sprites and points too: DC3D's fire staff carries a glow sprite at its head, left floating beside a set's own staff)
+      E.holder.traverse(function (m) { if ((m.isMesh || m.isSprite || m.isPoints) && !keep.has(m) && !m.userData.afkOwn) { m.layers.set(HIDE_LAYER); m.userData.afkHid = true; } });
       return B;
     }
     function sig(key, o) { return key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
@@ -453,6 +469,48 @@
       B.shown.book = name;
       return true;
     }
+    // a censer on its chain from the off hand: the art (its ring at the origin, hanging down -Y) in a pivot at the fist that swings as a
+    // damped pendulum toward the felt gravity (gravity less some of the fist's acceleration), so it hangs whatever the arm does and
+    // swings with a walk, a cast or a fall
+    function holdCenser(B, c, name, tier) {
+      var hand = c.Al.hand, P = piece(B, name, tier); if (!P) return false;
+      var F = fitOf(c.set, 'censer'), pb = P.box, s = F.len / (pb[4] - pb[1]), mpu = c.unit(hand) / c.k;
+      var G = new T.Group(); G.name = 'afkCenserPivot';
+      G.position.set(0, (c.r.afkGripY && c.r.afkGripY[1]) || -0.06 / mpu, 0);
+      P.m.scale.setScalar(s / mpu); P.m.position.set(-(pb[0] + pb[3]) / 2 * s / mpu, -pb[4] * s / mpu, -(pb[2] + pb[5]) / 2 * s / mpu);
+      G.add(P.m); hand.add(G); B.gear.push(G);
+      c.fo.getWorldScale(V2);
+      B.censer = { g: G, F: F, a: [0, 0], va: [0, 0], last: null, vel: null, acc: null, t: null, wk: c.k * V2.x };
+      B.shown.censer = name;
+      return true;
+    }
+    var CQ = new T.Quaternion(), CU = new T.Vector3(0, -1, 0), CP = new T.Vector3(), CA = new T.Vector3(), CG = new T.Vector3();
+    function swingCenser(B, dt) {
+      var C = B.censer; if (!C || !(dt > 0)) return;
+      dt = Math.min(dt, 0.05);
+      var G = C.g, par = G.parent; par.updateWorldMatrix(true, false);
+      G.getWorldPosition(CP);
+      if (C.last) {
+        var vx = (CP.x - C.last.x) / dt, vy = (CP.y - C.last.y) / dt, vz = (CP.z - C.last.z) / dt;
+        if (C.vel) { C.acc = C.acc || new T.Vector3(); CA.set((vx - C.vel.x) / dt, (vy - C.vel.y) / dt, (vz - C.vel.z) / dt).clampLength(0, 15 * C.wk); C.acc.lerp(CA, Math.min(1, dt / 0.08)); }
+        C.vel = C.vel || new T.Vector3(); C.vel.set(vx, vy, vz);
+      }
+      C.last = (C.last || new T.Vector3()).copy(CP);
+      // the felt gravity in the fist's frame: the angles (about x, then z) that hang the chain along it
+      CG.set(0, -9.8 * C.wk, 0); if (C.acc) CG.addScaledVector(C.acc, -C.F.acc);
+      par.getWorldQuaternion(CQ); CQ.invert(); CA.copy(CG).applyQuaternion(CQ).normalize();
+      var tx = Math.atan2(-CA.z, -CA.y), tz = Math.atan2(CA.x, Math.hypot(CA.y, CA.z));   // (Euler XYZ: -Y goes to (sin z, -cos z cos x, -cos z sin x))
+      var tg = [tx, tz], K = C.F.k, D = C.F.d;
+      for (var i = 0; i < 2; i++) {
+        // (the nearest turn to the target: no spin the long way round)
+        var e = tg[i] - C.a[i]; e = Math.atan2(Math.sin(e), Math.cos(e));
+        C.va[i] += (K * e - D * C.va[i]) * dt; C.a[i] += C.va[i] * dt;
+      }
+      G.rotation.set(C.a[0], 0, C.a[1]); G.updateWorldMatrix(true, false);
+      // (the swing held: never further than max from hanging straight down in the world - a snap of the arm would throw it up)
+      CA.copy(CU).applyQuaternion(G.getWorldQuaternion(CQ));
+      if (CA.y > -Math.cos(C.F.max)) { C.a[0] = tx; C.a[1] = tz; C.va[0] = C.va[1] = 0; G.rotation.set(tx, 0, tz); }
+    }
     // the cape: a skinned sheet with a fixed yoke and two pendulum bones, hung from behind the neck; at the bind it is pushed back
     // band by band until it clears the body's back (and stays out once out: it falls straight from the shoulder blades and seat)
     function wearCape(B, c, name) {
@@ -583,6 +641,7 @@
       B.mats.forEach(function (m) { m.dispose(); });
       B.bones.concat(B.capeBones || []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } });
+      if (B.tomeWas) { B.tomeWas.r.tome = B.tomeWas.tome; B.tomeWas = null; }
       if (B.twoWas) { var tr = B.twoWas.r; tr.twoHand = B.twoWas.twoHand; tr.grip2 = B.twoWas.grip2; tr.swing = B.twoWas.swing; tr.g2 = null; tr.g2arm = null; B.twoWas = null; }
     }
     function norm(o) {
@@ -625,6 +684,7 @@
         var vis = fig.h.state !== 'gone';
         B.mesh.visible = vis; B.gear.forEach(function (m) { m.visible = vis; });
         if (B.cape) { var t = fig.h.t || 0; swing(B, dt != null ? dt : (B.cape.t == null ? 0 : t - B.cape.t)); B.cape.t = t; }
+        if (B.censer) { var t2 = fig.h.t || 0; swingCenser(B, dt != null ? dt : (B.censer.t == null ? 0 : t2 - B.censer.t)); B.censer.t = t2; }
       }
     }
     // the set's stance (POSE) laid over DC3D's pose of this frame: blended in while the figure idles, walks or flinches (its `idle`),
@@ -689,7 +749,7 @@
     function info(fig) { return fig && fig.afkBody ? fig.afkBody.key : 'dc3d'; }
     function gearInfo(fig) {
       var B = fig && fig.afkBody; if (!B) return null;
-      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, offhand: B.shown.offhand || null, bow: B.shown.bow || null, quiver: B.shown.quiver || null, book: B.shown.book || null,
+      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, offhand: B.shown.offhand || null, bow: B.shown.bow || null, quiver: B.shown.quiver || null, book: B.shown.book || null, censer: B.shown.censer || null,
         capeAngles: B.cape ? [B.cape.a[0], B.cape.a[1], B.cape.s[0]] : null, attach: B.n };
     }
     function status(key) { return ST['hero_' + key] || null; }

@@ -11,7 +11,9 @@ H, W = im.shape[:2]
 bgc = np.median(np.concatenate([im[:20].reshape(-1, 3), im[:, :20].reshape(-1, 3), im[:, -20:].reshape(-1, 3)]), 0)
 mask = np.abs(im - bgc).max(2) > 0.10
 mask = ndimage.binary_opening(mask, iterations=2)
-lab, n = ndimage.label(mask); sz = ndimage.sum(mask, lab, range(1, n + 1)); mask = lab == (1 + int(np.argmax(sz)))
+# (the largest piece and any other big one: a white beard against the pale backdrop cut the Gnome's head off the body, and the
+# head fit then fitted to nothing)
+lab, n = ndimage.label(mask); sz = ndimage.sum(mask, lab, range(1, n + 1)); mask = np.isin(lab, 1 + np.where(sz >= 0.05 * sz.max())[0])
 mask = ndimage.binary_fill_holes(mask)
 rows = np.where(mask.any(1))[0]; cols = np.where(mask.any(0))[0]
 def sil(k, tx, ty):

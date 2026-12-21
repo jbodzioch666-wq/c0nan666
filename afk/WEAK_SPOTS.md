@@ -73,6 +73,28 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Small heroes at work**: cooking and enchanting were out of a short hero's reach before (DC3D's own Halfling and
   Dwarf: IK error 0.14-0.39); now the keys are drawn in and the cook stands on a crate. The crate is DC3D's plain prop,
   scaled (a little squat); the Halfling's enchanting still shows the stone held up near the reach (err 0.06). (2026-12-21)
+- **Gnome hair (`pyro`, `gnwork`)**: the white hair reads as smooth bright lumps from behind (a plaster-white cap with a few
+  streaks, not strands); `hairfix.py` took its cold blue-white cast, not the shape. (2026-12-21)
+- **Gnome work body (`gnwork`)**: the back of the waistcoat reads blocky and blotched close up (the bake's own colours
+  behind, where the photo did not reach). (2026-12-21)
+- **Gnome Pyromancer body (`pyro`)**: `UVSMOOTH=8` gave the robe big uv islands, but a band of tiny islands is left along
+  two edges of the atlas (the ragged hem and the fringe): those bits are soft; the charred hem is smooth geometry with the
+  fringe painted on. (2026-12-21)
+- **Pyromancer staff (`pyro_staff`)**: the iron claws came out pale grey (the bake's gain), not blackened iron; in the death
+  fall the staff drops with DC3D's weapon frame: in one run it ended standing upright on its end beside the body (as the
+  Stalker's bow does: DC3D's drop, shared), in another it rested propped across the body a little off the ground. On a Human Pyromancer the staff is scaled to the man (about 2.1 m: very tall). (2026-12-21)
+- **Pyromancer censer (`pyro_censer`)**: the chain is a single lumpy rod (TRELLIS), its uvs confetti; when DC3D thrusts the
+  left arm up in a cast, the censer swings out level with the fist for a moment (the pendulum lags the arm); the brass counts
+  as metal, so the tier tint colours it (copper tier: reddish brass). (2026-12-21)
+- **Pyromancer fireball**: it is born at DC3D's casting hand, the left fist that holds the censer (fx3d's `hand` spot), not
+  at the staff's ember stone. (2026-12-21)
+- **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body. (2026-12-21)
+- **Big sets on Gnomes**: the warden's helm reads very large on gnwork (a closed bascinet over a big head, fitted to the
+  head's width) and the warden's shield covers most of the body; the Vowblade and Bloodreaver sets cannot be worn by Gnomes
+  (no such pairs). The Cutpurse's blades (made at the Halfling's height) and the Hexbinder's wand and grimoire look right.
+  (2026-12-21)
+- **Gnome at the brazier**: cooking's IK error is 0.061-0.067 (the Halfling's 0.060-0.065), close to the test's 0.07 limit.
+  (2026-12-21)
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
@@ -82,10 +104,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## Not built yet (follow-ups already planned)
 
-- Realistic bodies for the remaining classes: Gnome Pyromancer, Dragonborn Lanternbearer, and the Gnome and
-  Dragonborn work bodies (the Tiefling Hexbinder and Tiefling work body done 2026-12-21; the Half-Orc
-  Bloodreaver and Half-Orc work body done 2026-12-21; the Halfling Cutpurse and Halfling work body done 2026-12-21). Until
-  then those pairs use DC3D's figure.
+- Realistic bodies for the remaining classes: the Dragonborn Lanternbearer and the Dragonborn work body (the Tiefling
+  Hexbinder and Tiefling work body done 2026-12-21; the Half-Orc Bloodreaver and Half-Orc work body done 2026-12-21; the
+  Halfling Cutpurse and Halfling work body done 2026-12-21; the Gnome Pyromancer and Gnome work body done 2026-12-21). Until
+  then the Dragonborn uses DC3D's figure, and the Lanternbearer has no set of its own.
 - Realm pages have no 3D; the Exchange's mounts and wolf coats are kept but not shown in the scene.
 - Most v2 icons are missing from `afk/icons/` (tiles fall back to initials).
 - A 3D house; the quest tracker could list a second quest.

@@ -1057,6 +1057,10 @@
         else bb.expandByObject(m);
       });
       if (bb.isEmpty()) { done(); return null; }
+      // (a set whose rest pose says frame: 'body' - a staff taller than its small bearer - is framed on the body alone: the held piece
+      // may be cut by the edge, the figure keeps its size in the picture)
+      var rs = fig.afkBody.set && fig.afkBody.set.pose && fig.afkBody.set.pose.rest;
+      if (rs && rs.frame === 'body') { var bm = fig.afkBody.mesh, bpa = bm.geometry.attributes.position; bb.makeEmpty(); for (var j2 = 0; j2 < bpa.count; j2 += 7) { bm.getVertexPosition(j2, v); bb.expandByPoint(bm.localToWorld(v)); } }
       var c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), cam = P.cam;
       cam.aspect = W / H; cam.fov = 24; cam.updateProjectionMatrix();
       var fh = Math.max(sz.y, Math.max(sz.x, sz.z) / cam.aspect) * 1.12, dist = fh / 2 / Math.tan(cam.fov * Math.PI / 360);

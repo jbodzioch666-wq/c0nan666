@@ -154,3 +154,51 @@ Notes
   (soft edges in 3D instead); a dry run must save nothing (it had written `_col_hair.png` over bgfix's result). HEADZ (the
   face's band in stage2) is a height: for a short body it must scale. work3d's stations and keys were made for a man:
   cooking and enchanting were out of a Halfling's (and a Dwarf's) reach even on DC3D's own figure (see work3d `small`).
+
+## Gnome Pyromancer (`pyro`, `gnwork`, 2026-12-21)
+
+- Height 1.085 m (DC3D's gnome dcH 0.5332 against a man's 0.86 at 1.75 m); spec `height` 1.085, HEADZ 0.88 (the chin, read off
+  the grid), `HEADFIT=0`.
+- pyro (seed 8100, `gen.py` 1024x1536, 6 pictures): "Full body photograph of a medieval fantasy gnome fire mage, a small slight
+  grown man in his fifties, only about three and a half feet tall with an adult's proportions, slender limbs, a realistic
+  weathered adult face with deep crow's feet and forehead lines, a long straight narrow nose, sharp high cheekbones, a narrow
+  pointed chin with a short neatly trimmed white beard, keen pale grey eyes under bushy white brows, wild swept-back white hair,
+  large ears with slightly pointed tips. He wears layered robes: a long under-robe of deep ember red wool falling to the ankles
+  with a singed and charred blackened hem, over it a shorter open charcoal black wool over-robe with scorched edges, a short
+  padded dark red tabard-like mantle over the shoulders and chest, a wide brown leather belt with small leather pouches and
+  three small glass vials in loops, brown leather bracers on the forearms, soft dark brown leather boots, no hat, no hood, no
+  goggles, no armour, no weapons in hand. Standing in an A-pose: (the stalker's A-pose words), plain light grey studio
+  background, even studio lighting, photoreal, realistic, film still, no text" (pick hb8_pyro_8103; all six were good adult
+  faces: "in his fifties", "crow's feet" and "an adult's proportions" kept the child look away; the robe came out knee
+  length).
+- gnwork (`edit.py` of 8103, seed 8200, 4 pictures): "the same small gnome man with exactly the same face, the same long
+  straight nose, the same short white beard, the same wild swept-back white hair, the same large pointed ears and the same
+  small slight build and height, in exactly the same A-pose ... an undyed linen shirt with the sleeves rolled up to the
+  elbows, a buttoned sleeveless waistcoat of brown wool, a plain brown leather belt, fitted grey-brown wool trousers, and worn
+  brown leather boots to mid-calf, no robe, no mantle, no bracers, no pouches, no vials, no weapons" (pick hb8_work_8201).
+- Both: TRELLIS `--remesh 768 --faces 400000` (81 s / 54 s), stage1 at 1.085, fit IoU 0.83 / 0.75, `run2.sh <n> b 30000` with
+  `HEADZ=0.88` (and `UVSMOOTH=8` for pyro), spec/pyro.json (skirt [0.2, 0.55, 0.06] for the robe; ankles 3.5 cm forward by
+  `yoff`) and spec/gnwork.json, `texfix.py --eye 0.972 / 0.977 --photo --nrad 0.03`, `hairfix.py b <n> --ytop 1.035 --yback
+  0.93 --xback 0.07 --ref 1.05,1.08 --lmax 1.15` (the back of the white hair was cold blue-white).
+- pyro_staff (seed 8300, `gen.py` 768x1344, the gear suffix): "a fire mage's tall walking staff, a long straight-ish shaft of
+  gnarled dark blackened oak wood with knots, an iron ferrule shod at the bottom end, a band of dark leather wrapped round the
+  middle as a grip, at the top a forged blackened iron cage of four curved iron claws holding a rough dull ember-orange glowing
+  stone the size of a plum, standing upright with the iron cage at the top, side view" (pick hb8_staff_8301: two leather
+  bands, the lower one at a quarter of the length is the grip). gear.py `{"len":1.3, "sizeAxis":"Y", "origin":"grip",
+  "gripf":0.25, "tris":5000, "res":1024, "cage":0.006, "remesh":0.0015, "metalSat":0.15, "gain":1.6, "sat":0.85}` (inside out:
+  flipped; metal share 0.22); packgear `--fill`.
+- pyro_censer (seed 8400, 1024x1024): "a small medieval hanging censer, a round pierced brass incense burner the size of an
+  apple with a domed lid full of small cut-out holes, faint smoke, blackened soot on the brass, three short fine iron chains
+  rising from its rim to a small iron ring at the top, hanging straight down from the ring, side view" (pick hb8_censer_8400:
+  it came with a single chain, the easiest for TRELLIS). gear.py `{"len":0.28, "sizeAxis":"Y", "origin":"top", "tris":5000,
+  "res":1024, "cage":0.003, "remesh":0.0007, "metalSat":0.55, "gain":1.5, "sat":0.9}` (metalSat 0.55: the brass counts as
+  metal and takes the tier tint; a 263 MB, 5.5 M point glb: rungear.sh now waits 25 minutes); packgear `--fill`.
+- No hood: the wild white hair is the look, and the earlier hood pictures all came with neck capes.
+- Traps: fit.py kept only the largest piece of the photo's mask; the white beard against the pale grey backdrop cut the head
+  off it and the head-only fit fitted to nothing (head IoU 0.03 at the body fit): fit.py now keeps every piece at least 5% of
+  the largest. Even then the white hair and the ears are not in the mask, and the head-only fit shrank gnwork's head 5%: both
+  Gnomes use `HEADFIT=0`. The fuzzy robe and ragged hem made a confetti atlas (as the Halfling's): `UVSMOOTH=8` unwraps a
+  smoothed copy; the first try fed the smoothed points to the face island too and squashed the face (it now keeps its own).
+  The censer's pendulum: three.js's Euler XYZ takes -Y to (sin z, -cos z cos x, -cos z sin x); with the signs wrong it hung
+  on the mirror of gravity and a test of its hang caught it. DC3D's fire staff carries a glow sprite, not a mesh: the layer-31
+  hiding skipped it and it floated beside the art. A portrait framed from all points shrank a Gnome under a 1.3 m staff.
