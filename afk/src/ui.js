@@ -1810,7 +1810,7 @@
         '<div class="ngrow"><div class="ngpre"><div class="pv" id="ngPortrait"></div><input id="ngName" maxlength="18" placeholder="Name your hero" value="' + esc(randomName()) + '"><div class="ngsum" id="ngSum"></div>' +
         '<button class="btn big" id="ngStart">Begin</button></div>' +
         '<div class="ngcol cls"><h3>Class</h3><div class="opts" id="ngClass"></div></div>' +
-        '<div class="ngcol ppl"><h3>People</h3><div class="opts" id="ngPeople"></div></div></div></div>';
+        '<div class="ngcol ppl"><h3>Race</h3><div class="opts" id="ngPeople"></div></div></div></div>';
       el.ng.innerHTML = h; el.ng.classList.remove('hidden');
       ngRefresh(); preview();
     };
