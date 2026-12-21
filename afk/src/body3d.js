@@ -321,7 +321,7 @@
         if (set.quiver && r.quiver) { if (wearQuiver(B, ctx, set.quiver, opt.chest)) own.add(r.quiver); }
         if (set.book) { if (holdBook(B, ctx, set.book, opt.offhand) && r.tome) own.add(r.tome); }
         // (a censer: DC3D's tome hidden and let go of - rig.tome is what raises DC3D's off arm to read it; put back when the body comes off)
-        if (set.censer) { if (holdCenser(B, ctx, set.censer, opt.offhand) && r.tome) { own.add(r.tome); B.tomeWas = { r: r, tome: r.tome }; r.tome = null; } }
+        if (set.censer) { if (holdCenser(B, ctx, set.censer, opt.offhand) && r.tome) { own.add(r.tome); B.tomeWas = { r: r, tome: r.tome }; r.tome = null; deathArm(B, fig); } }
       }
       // a set's two-handed weapon (fit.weapon.two: the Bloodreaver's greataxe, where DC3D's look carries a one-handed battleaxe):
       // DC3D's own two-hand flags on the rig - the left hand on the haft below the right (m3dGrip2), the guard between blows and the
@@ -672,8 +672,24 @@
         C.a[0] *= 0.7; C.a[1] *= 0.7; C.b1.rotation.x = C.a[0]; C.b2.rotation.x = C.a[1];
       }
     }
+    // (the death fall starts from the pose it is played in. DC3D's ragdoll from a tall body's rig with the off arm let down by
+    // the hip - the censer's arm, rig.tome let go of - now and then flung the corpse metres up (a Dragonborn Lanternbearer: 3 falls
+    // in 14 after a fight; with the tome kept, or on DC3D's own Dragonborn, never), so the fall starts with that arm raised as
+    // DC3D holds a tome; DC3D's own play, kept and put back by drop)
+    function deathArm(B, fig) {
+      var h = fig.h, r = B.tomeWas.r, own = Object.prototype.hasOwnProperty.call(h, 'play'), play0 = h.play;
+      h.play = function (a) {
+        if (a === 'death' && r.arms && r.arms[1] && !(this.e && this.e.dying >= 0)) {
+          var L = r.arms[1]; L.sh.rotation.set(-0.8, 0, -0.3); L.el.rotation.set(-0.9, 0, 0);
+          this.object3D.updateMatrixWorld(true);
+        }
+        return play0.apply(this, arguments);
+      };
+      B.playWas = { h: h, own: own, play: play0 };
+    }
     function drop(B) {
       if (!B) return;
+      if (B.playWas) { if (B.playWas.own) B.playWas.h.play = B.playWas.play; else delete B.playWas.h.play; B.playWas = null; }
       if (B.mesh.parent) B.mesh.parent.remove(B.mesh);
       B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.isSkinnedMesh) m.geometry.dispose(); });
       B.mats.forEach(function (m) { m.dispose(); });
@@ -702,7 +718,7 @@
       var B = fig.afkBody, want_ = fig.bodyKey, E = fig.h.e, opt = fig.bodyOpt || norm(2);
       if (B && (B.key !== want_ || B.sig !== sig(want_, opt) || B.e !== E)) {
         if (B.e === E) drop(B);
-        else { if (B.mesh.parent) B.mesh.parent.remove(B.mesh); B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); }); B.mats.forEach(function (m) { m.dispose(); }); }
+        else { if (B.playWas) { if (B.playWas.own) B.playWas.h.play = B.playWas.play; else delete B.playWas.h.play; } if (B.mesh.parent) B.mesh.parent.remove(B.mesh); B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); }); B.mats.forEach(function (m) { m.dispose(); }); }
         B = fig.afkBody = null;
       }
       if (!B && want_ && fig.ready && E && E.rig && loaded(want_, opt.set)) {

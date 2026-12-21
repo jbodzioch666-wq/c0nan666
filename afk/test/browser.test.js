@@ -1762,9 +1762,10 @@ test('hero-body', async () => {
     while (((sc.info().counts || {}).special || 0) <= c0 && performance.now() - t0 < 30000) await frame();
     out.special = ((sc.info().counts || {}).special || 0) > c0;
     // (Mending Light: the hero's health low and mana full; the kit heals below half)
-    S.hero.hp = Math.max(1, Math.floor(AFK.heroStats(S).maxHp * 0.3)); S.hero.mana = AFK.heroStats(S).maxMana;
+    // (kept low while a foe is up: once the fight ended, the rest and the 2% a second put the health back over half before the next)
+    const low = () => { const st = AFK.heroStats(S); if (__afk.view().phase === 'fight' && S.hero.hp > st.maxHp * 0.4) { S.hero.hp = Math.max(1, Math.floor(st.maxHp * 0.3)); S.hero.mana = st.maxMana; } };
     const h0 = (sc.info().counts || {}).heal || 0, t1 = performance.now();
-    while (((sc.info().counts || {}).heal || 0) <= h0 && performance.now() - t1 < 30000) await frame();
+    while (((sc.info().counts || {}).heal || 0) <= h0 && performance.now() - t1 < 30000) { low(); await frame(); }
     out.heal = ((sc.info().counts || {}).heal || 0) > h0;
     return out;
   });
@@ -1772,13 +1773,16 @@ test('hero-body', async () => {
   await sleep(200); await page.screenshot({ path: path.join(SHOTS, '70-body-lantern-mending.png') });
   await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-lantern.png') });
   const ldeath = await page.evaluate(async () => {
-    const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, H = f.h.e.dcH || 0.86, d = [];
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, H = f.h.e.dcH || 0.86, d = []; let ty = 0;
     const bl = ['lantern_mace', 'lantern_relic'].map((n) => f.h.object3D.getObjectByName('afkGear:' + n));
     __afk.timeScale = 0; f.h.play('death', { dmg: 5, maxHp: 10 });
-    for (let k = 0; k < 40; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); if (k % 8 === 7) bl.forEach((m) => { const a = m.getWorldPosition(new T.Vector3()); d.push([+(a.y / H).toFixed(3), +(a.distanceTo(rig.torso.getWorldPosition(new T.Vector3())) / H).toFixed(3)]); }); }
-    const vis = bl.every((m) => m.visible); f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, vis };
+    for (let k = 0; k < 40; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); ty = Math.max(ty, rig.torso.getWorldPosition(new T.Vector3()).y / H); if (k % 8 === 7) bl.forEach((m) => { const a = m.getWorldPosition(new T.Vector3()); d.push([+(a.y / H).toFixed(3), +(a.distanceTo(rig.torso.getWorldPosition(new T.Vector3())) / H).toFixed(3)]); }); }
+    const vis = bl.every((m) => m.visible); f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, vis, ty: +ty.toFixed(3) };
   });
   check(ldeath.vis && ldeath.d.every((x) => x.every(Number.isFinite) && x[0] > -0.05 && x[1] < 1.6), 'the mace or lantern went wrong in the death fall ' + JSON.stringify(ldeath));
+  // (the corpse not flung: the fall started with the lantern arm let down by the hip now and then threw it metres up; DC3D's
+  // Dragonborn tail props it at about 1.1)
+  check(ldeath.ty < 1.5, 'the Dragonborn flung in the death fall ' + JSON.stringify(ldeath));
   await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
   await waitFn(page, () => { const i = __afk.scene.info(); return i.work && i.work.pose === 'mining' && i.work.blend >= 1 && i.heroBody === 'dbwork' && !i.heroPending; }, null, 60000);
   check(await page.evaluate(() => { const g = __afk.scene.info().heroGear; return !g.weapon && !g.censer && !g.shield && !g.helm; }), 'lantern gear at work ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().heroGear)));

@@ -639,7 +639,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     group at the left fist, swung every frame as a damped pendulum (`FIT.censer` k 40, d 5) toward the felt gravity (gravity
     less 0.6 x the fist's acceleration, smoothed over 0.08 s), never more than 1.1 rad off straight down; DC3D's tome to
     layer 31 and let go of (`rig.tome` set null while the body is on, so DC3D's off arm hangs instead of holding a book up to
-    read; `drop` gives it back). DC3D's sprites and points (the fire staff's glow) go to layer 31 with its meshes. The
+    read; `drop` gives it back; the death fall is started with that arm raised as DC3D holds a tome (`deathArm` wraps the
+    handle's `play`): DC3D's ragdoll from our tall Dragonborn's rig with the arm let down by the hip now and then flung the
+    corpse metres up, 2026-12-21). DC3D's sprites and points (the fire staff's glow) go to layer 31 with its meshes. The
     fireball is DC3D's / fx3d's own: born at DC3D's casting hand (the left fist, thrust forward), about 0.3 of the figure's
     height from it. A set's `pose.rest.frame: 'body'` frames the portrait on the body alone (the pyro: the 1.3 m staff is
     cut by the edge, the figure keeps its size); its rest leaves the staff arm as DC3D's idle holds it (upright). **The bow** (`holdBow`): the art is laid in DC3D's bow arc

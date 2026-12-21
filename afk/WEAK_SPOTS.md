@@ -108,6 +108,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   sizes. (2026-12-21)
 - **The censer's floor rest is untested in the game**: a lantern whose fist is nearer the floor than its chain is long lies
   along the floor; with the Dragonborn's corpse propped up by DC3D's tail (below) the fist never came that low. (2026-12-21)
+- **Why a let-down arm flung the Dragonborn's ragdoll is not pinned down** (2026-12-21): with the censer's arm hanging by
+  the hip at the death's start (DC3D's tome let go of), DC3D's ragdoll on the lantern body's rig threw the corpse 2-8 m up in
+  about 1 fall in 5 after a fight (never with the tome kept, never on DC3D's own tome-less Dragonborn, never on a Human with
+  the same set). Worked round in AFK (`deathArm`: the fall starts with the arm raised as DC3D holds a tome; 40 falls, torso at
+  most 1.07 m; the Gnome Pyromancer 0.28 m); which pass of the solver injects the speed was not found. If another body flies, look there first.
 - **Tailoring IK on the Dragonborn**: 5 cm off at its worst key (every other trade 0); not looked at closely. (2026-12-21)
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
