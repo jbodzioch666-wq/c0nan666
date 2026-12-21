@@ -22,6 +22,8 @@ ap.add_argument('--eye', type=float, default=None, help='the eyes\' height (m); 
 ap.add_argument('--dry', action='store_true')
 ap.add_argument('--nrad', type=float, default=0.010, help='the face normals\' smoothing radius (m; the gaussian is 0.6 of it)')
 ap.add_argument('--photo', action='store_true', help='the face came out a clean photo: skip the skin-tone fixes (1, 1b) and flatten its normal map fully')
+ap.add_argument('--pale', action='store_true', help='also fill pale blotches on the nape and the hairline behind (the backdrop baked in under the hair: 3b)')
+ap.add_argument('--palelo', type=float, default=-0.12, help='with --pale: the lowest height looked at, from the neck joint (m)')
 a = ap.parse_args()
 rp = os.path.join(a.outd, a.name + '_rig_orig.json')
 R = json.load(open(rp if os.path.exists(rp) else os.path.join(a.outd, a.name + '_rig.json')))
@@ -111,6 +113,18 @@ ok = ~blot; bl3b, _ = gblur(C2, ok.astype(float), 0.004, 6.0)
 wB = np.clip((0.8 * Lb - L2) / (0.15 * Lb + 1e-4), 0, 1) * back
 C3 = C2 * (1 - wB[:, None]) + bl3b * wB[:, None]
 print('blotch texels filled', int((wB > 0.5).sum()))
+# 3b. (--pale) pale blotches behind: the nape up to the hairline behind the ears, texels well over the brightness round them and
+#     little coloured (the photo's grey backdrop, baked in where the hair meets the neck) are filled from round them
+if a.pale:
+    backP = (Q[:, 1] > neckY + a.palelo) & (Q[:, 1] < headY + 0.05) & (front < 0.25)
+    L3p = lum(C3); mxp = C3.max(1); mnp = C3.min(1); satp = (mxp - mnp) / np.maximum(mxp, 1e-4)
+    blp, _ = gblur(C3, np.ones(len(Q)), 0.004, 6.0); Lbp = lum(blp)
+    cold = C3[:, 2] >= 0.92 * C3[:, 0]   # (grey or blue-white: not a cream linen collar, not skin)
+    pale = backP & cold & (((L3p > 1.3 * Lbp) & (satp < 0.3)) | ((L3p > 0.45) & (satp < 0.25)))
+    okp = ~pale; blp2, _ = gblur(C3, okp.astype(float), 0.004, 5.0)
+    wP = np.clip(np.maximum((L3p / np.maximum(Lbp, 1e-3) - 1.15) / 0.2, (L3p - 0.4) / 0.1), 0, 1) * pale
+    C3 = C3 * (1 - wP[:, None]) + blp2 * wP[:, None]
+    print('pale texels filled', int((wP > 0.5).sum()))
 # 4. hair strands on the back and top of the head (the hair: darker than the skin, not skin-coloured)
 L3 = lum(C3); mx3 = C3.max(1); mn3 = C3.min(1); sat3 = (mx3 - mn3) / np.maximum(mx3, 1e-4)
 hair = head & (Q[:, 1] > eyeY - 0.03) & ((front < 0.2) | (Nq[:, 1] > 0.6)) & (L3 < 0.35)

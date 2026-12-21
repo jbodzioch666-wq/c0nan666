@@ -3,7 +3,7 @@
  * ==========================================================================
  * One classic script, one global: AFKBody. scene3d.js makes one driver and calls it for each hero figure.
  *
- *   AFKBody.BODIES         the class designs by class: { cls, people, key, bare?, set { helm, cape, weapon, shield, fit? } } - each
+ *   AFKBody.BODIES         the class designs by class: { cls, people, key, bare?, set { helm, cape, weapon, shield, bow, quiver, book, fit?, pose? } } - each
  *                          class's own body in its own race; `bare` the body worn when that class has no chest on; `set` its gear art
  *                          (worn by that class on any body; `fit` its own sizes over FIT)
  *   AFKBody.WORK           the work-clothes body by race: every hero of that race at work, and in fights a hero of that race whose
@@ -21,7 +21,7 @@
  *                            again when DC3D stands up a fresh copy (after a death); swings the cape; the hit flash
  *     .ready(fig) -> Promise  resolves once the body (and its gear) is on and every texture has loaded (portraits)
  *     .detach(fig)           take it off (before the figure is dropped)
- *     .info(fig) -> the body's key ('warden', 'base', 'vow', 'dwork') | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield } (names shown, or null), capeAngles, attach (the attach's serial)
+ *     .info(fig) -> the body's key ('warden', 'base', 'vow', 'dwork', ...) | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield, bow, quiver, book } (names shown, or null), capeAngles, attach (the attach's serial)
  *
  * A body file (tools/afk-heroes/pack.py) is an image-to-3D model bound in its A-pose: a skinned mesh whose bones are THREE.Bones
  * added as children of the DC3D joints it names (hips, torsoIn, neck, head; per side hip, knee, ankle, sh, el, hand), the way
@@ -43,7 +43,7 @@
 (function () {
   'use strict';
   var HIDE_LAYER = 31;
-  var KEEP = ['weapon', 'shield', 'offWpn', 'tomeG', 'ranged', 'bow', 'quiver'];
+  var KEEP = ['weapon', 'shield', 'offWpn', 'tome', 'ranged', 'bow', 'quiver'];
   // the plate's tint by tier (our metals over the model's own steel, which reads as iron): copper .. worldheart
   var METAL_TINT = ['#c8825a', '#ffffff', '#6a6e78', '#e4ecf8', '#6a9a82', '#b4c4e0', '#c8a060', '#f0c870', '#6a5a82', '#f4f8ff', '#80c0c0', '#b05040'];
   var METAL_ROUGH = [1.1, 1.0, 0.95, 0.85, 0.85, 0.8, 0.8, 0.75, 0.75, 0.7, 0.65, 0.65];
@@ -62,15 +62,25 @@
     stalker: { cls: 'stalker', people: 'woodelf', key: 'stalker', bare: 'elfwork',
       set: { bow: 'stalker_bow', quiver: 'stalker_quiver',
         // (the portrait: both arms let down; the bow hand not turned - DC3D keeps the bow upright by the forearm's own angle)
-        pose: { rest: { w: { sh: [0.3, 0, 0.12], el: 0.35 }, o: { sh: [0.3, 0, 0.1], el: 0.3 } } } } }
+        pose: { rest: { w: { sh: [0.3, 0, 0.12], el: 0.35 }, o: { sh: [0.3, 0, 0.1], el: 0.3 } } } } },
+    // the Tiefling Hexbinder: a knee-length dark violet wool coat over a charcoal tunic, belts with pouches and bone charms, small
+    // ram's horns curled close round the head; a blackthorn wand with a violet crystal in a bone claw, a closed grimoire in the
+    // off hand (no hood: the horns curl over the ears)
+    hex: { cls: 'hex', people: 'tiefling', key: 'hex', bare: 'tfwork',
+      set: { weapon: 'hex_wand', book: 'hex_grimoire', fit: { weapon: { len: 0.46, grip: 0.0 }, book: { pos: [-0.04, -0.03, 0.05], rot: [0, Math.PI / 2, 0] } },
+        // (between casts the book arm hangs a little out at the side, the book upright on the palm's outer side with the fingers
+        // round its cover, the fore edge forward - DC3D holds its open tome up to read, and a shut book there hid the face)
+        pose: { idle: { o: { sh: [0.5, 0, -0.55], el: 0.6 } } } } }
   };
-  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork' };
+  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
   // hem's height, the sword's length, the shield's height
   var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9 }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78 },
     // a bow's length nock to nock, its brace (how far the string stands behind the grip, over the length) and the extra bend at a
     // full draw; a quiver's height (arrows in) and its gap off the back
-    bow: { len: 1.45, brace: 0.11, flex: 0.5 }, quiver: { h: 0.78, gap: 0.01 } };
+    bow: { len: 1.45, brace: 0.11, flex: 0.5 }, quiver: { h: 0.78, gap: 0.01 },
+    // a book held in the off hand: its height, and its place in the hand's frame (pos metres from the fist, rot radians x y z)
+    book: { h: 0.27, pos: [0, 0, 0], rot: [0, 0, 0] } };
   // a set's own stance over DC3D's clips (radians, blended in over 0.15 s): `idle` while the figure idles, walks or flinches in a
   // fight, `rest` in the portraits (the weapon held low and the face clear). w: the weapon arm (a bow's: the left), o: the other arm;
   // sh [x, y, z] a turn of the shoulder and hand [x, y, z] a turn of the fist (and what it holds), both about the joint in the
@@ -252,6 +262,7 @@
         if (set.shield && r.shield) { if (holdIn(B, ctx, set.shield, r.shield, 'shield', opt.offhand)) own.add(r.shield); }
         if (set.bow && r.bowPiv) holdBow(B, ctx, set.bow, opt.weapon);
         if (set.quiver && r.quiver) { if (wearQuiver(B, ctx, set.quiver, opt.chest)) own.add(r.quiver); }
+        if (set.book) { if (holdBook(B, ctx, set.book, opt.offhand) && r.tome) own.add(r.tome); }
       }
       // DC3D's own body out of sight (kept in the figure for its ragdoll and the hat's seat); the weapon and the off-hand drawn
       // unless the set brought its own
@@ -392,6 +403,19 @@
       B.quiverFit = { zl: zl, zh: zh, rq: rq, tilt: G.rotation.x, z0: G.position.z };
       G.add(P.m); node.add(G); B.gear.push(G);
       B.shown.quiver = name;
+      return true;
+    }
+    // a closed book in the off hand (in place of DC3D's tome, open or shut): a child of the left hand, its middle at FIT.book.pos
+    // from the fist, turned by FIT.book.rot (the art: its height up +Y, its front cover toward +Z), so it goes wherever the arm does
+    function holdBook(B, c, name, tier) {
+      var hand = c.Al.hand, P = piece(B, name, tier); if (!P) return false;
+      var F = fitOf(c.set, 'book'), pb = P.box, s = F.h / (pb[4] - pb[1]), mpu = c.unit(hand) / c.k;
+      var G = new T.Group(); G.name = 'afkBookHold';
+      var gy = (c.r.afkGripY && c.r.afkGripY[1]) || -0.06 / mpu;
+      G.position.set(F.pos[0] / mpu, gy + F.pos[1] / mpu, F.pos[2] / mpu); G.rotation.set(F.rot[0], F.rot[1], F.rot[2]);
+      P.m.scale.setScalar(s / mpu); P.m.position.set(-(pb[0] + pb[3]) / 2 * s / mpu, -(pb[1] + pb[4]) / 2 * s / mpu, -(pb[2] + pb[5]) / 2 * s / mpu);
+      G.add(P.m); hand.add(G); B.gear.push(G); B.book = G;
+      B.shown.book = name;
       return true;
     }
     // the cape: a skinned sheet with a fixed yoke and two pendulum bones, hung from behind the neck; at the bind it is pushed back
@@ -629,7 +653,7 @@
     function info(fig) { return fig && fig.afkBody ? fig.afkBody.key : 'dc3d'; }
     function gearInfo(fig) {
       var B = fig && fig.afkBody; if (!B) return null;
-      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, bow: B.shown.bow || null, quiver: B.shown.quiver || null,
+      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, bow: B.shown.bow || null, quiver: B.shown.quiver || null, book: B.shown.book || null,
         capeAngles: B.cape ? [B.cape.a[0], B.cape.a[1], B.cape.s[0]] : null, attach: B.n };
     }
     function status(key) { return ST['hero_' + key] || null; }

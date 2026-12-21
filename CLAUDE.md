@@ -541,10 +541,24 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     chin), `stalker` (a Wood Elf Stalker in dark green and brown leather, a short leather skirt, knee guards, tall boots, two
     long braids, the hood down; set `stalker_bow` (a dark yew longbow with a green leather grip) and `stalker_quiver` (a
     tooled brown and green leather quiver full of grey-fletched arrows); its `bare` is elfwork) and `elfwork` (the same
-    Wood Elf in a linen shirt, a laced green leather vest, wool trousers and boots; 2026-12-21); `WORK` = {human: base,
-    dwarf: dwork, woodelf: elfwork} (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape, weapon, shield,
-    bow, quiver, capeAngles}). A Wood Elf of a class with no set (Bloodreaver, Hexbinder ...) fights in elfwork with DC3D's
-    weapon; a Human Stalker in base with the bow and quiver. **The bow** (`holdBow`): the art is laid in DC3D's bow arc
+    Wood Elf in a linen shirt, a laced green leather vest, wool trousers and boots; 2026-12-21), `hex` (a Tiefling Hexbinder
+    in a knee-length dark violet wool coat over a charcoal tunic, belts with pouches and bone charms, deep red-mauve skin,
+    small ram's horns curled close round the head over the ears; set `hex_wand` (a blackthorn wand wrapped in violet cord,
+    a violet crystal in a bone claw; fit weapon len 0.46) and `hex_grimoire` (a thick oxblood leather grimoire with iron
+    corners, clasp and sigil); no helm (a hood over the horns was not tried: they curl over the ears); its `bare` is tfwork)
+    and `tfwork` (the same Tiefling in a linen shirt, a laced brown leather vest, wool trousers and boots; 2026-12-21);
+    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork} (`info().heroBody` the key or 'dc3d',
+    `info().heroGear` {helm, cape, weapon, shield, bow, quiver, book, capeAngles}). A Wood Elf of a class with no set
+    (Bloodreaver ...) fights in elfwork with DC3D's weapon; a Human Stalker in base with the bow and quiver; a Tiefling
+    Shieldwarden in tfwork with the warden set; a Human or Wood Elf Hexbinder in base / elfwork with the wand and grimoire.
+    **The book** (`holdBook`, a set's `book`): the art in a group on the left hand (not DC3D's tome frame, which DC3D moves
+    between reading and carrying every frame), its middle at `FIT.book.pos` from the fist, turned by `FIT.book.rot`, 0.27 m
+    tall; DC3D's tome (`rig.tome`, open or shut) to layer 31. The Hexbinder's set: pos [-0.04, -0.03, 0.05], rot y 90
+    degrees (upright on the palm's outer side, the fingers round the cover, the fore edge forward) and an idle pose with the
+    book arm let down a little out at the side (o.sh [0.5, 0, -0.55], el 0.6: negative z is outward for the left arm
+    here); in a cast DC3D raises it to read. The wand sits in DC3D's weapon frame (the Warlock's staff, held one-handed
+    with a tome) and falls with it in the death fall; the book stays in the hand. (`KEEP` and work3d now name DC3D's
+    `tome`: the old `tomeG` named nothing, so a Hexbinder or Lanternbearer on a body lost DC3D's tome.) **The bow** (`holdBow`): the art is laid in DC3D's bow arc
     (`rig.bowPiv` in the left hand; DC3D's limb mesh to layer 31), straightened, its grip on the arc's origin, 1.45 m, the
     tips found (the top and bottom 2% of its points) and `r._bw` rebuilt from them (DC3D's `m3dBowString` reads tipT /
     tipB / rest each frame, so its string and arrow follow the art); every frame `bowFlex` bends the limbs as a parabola,
@@ -603,7 +617,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     front, into a 3D blur long in depth with a fine noise; dark blotches on the nape and collar behind are filled from
     around; hair on the back and top gets fine strands (a grid noise drawn out along y); texels within 6 mm of a uv seam take
     a fine 3D blur; the face's normal map is flattened 70% (the photo carries its own shading: the baked eye and nose hollows
-    drew dark smears); the face's vertex normals are smoothed (1 cm, `--nrad`). `--photo` (the elves, whose face island came
+    drew dark smears); the face's vertex normals are smoothed (1 cm, `--nrad`). `--pale` (the Tieflings) also fills cold
+    pale blotches (the photo's grey backdrop baked in where the hair meets the neck) on the nape and the hairline behind,
+    from `--palelo` (m from the neck joint) up. `bgfix.py outdir name [--zmax]` (after texfix, before pack.py; keeps
+    `_col_bg.png`): texels below zmax the colour of the photo's backdrop (between the legs, where the projection reached
+    past the figure's edge) are filled from round them. `--photo` (the elves, whose face island came
     out a clean photo): no skin-tone fixes (they grey-patched it), the face's middle (7 cm either side, chin to brow, the
     front half) flattened fully in the normal map, the bake's margins round it too (filtering pulled their bumps in as bright
     lines on the cheeks), and its vertex normals smoothed whatever way they face (`--nrad 0.03` for the elves).
@@ -732,7 +750,12 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   Gnome Pyromancer with DC3D; a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
   clip draws it and the limbs bend), the quiver on the torso through a death fall, the companion beside her, and elfwork
   mining with no set; a Wood Elf Bloodreaver in elfwork with DC3D's greataxe and a Human Stalker in base with the bow and
-  quiver; the Stalker's row and big picture, and the big pictures of four pairs with the face clear (`data-face` < 0.05).
+  quiver; the Stalker's row and big picture, and the big pictures of four pairs with the face clear (`data-face` < 0.05);
+  a Tiefling Hexbinder wears the hex body with the wand under the right hand and the grimoire under the left (DC3D's staff
+  and tome on layer 31), the cast clip moves the wand, the Bound Spirit shows, the death fall keeps the wand on DC3D's
+  weapon frame above the floor and the book in the hand; tfwork mining with no set; a Tiefling Shieldwarden in tfwork with
+  the warden set (cape too) and a Human Hexbinder in base with the wand and grimoire; the Hexbinder row and the Tiefling
+  Hexbinder big picture (face clear, in the five-pair check).
   `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
   (default `%TEMP%/afk-shots`).
@@ -883,6 +906,8 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
   (ComfyUI + FLUX + TRELLIS in `~/Tools`), never primitive blobs. Stop ComfyUI right after use.
 - Don't limit looks or physics for phone speed.
 - Show screenshots to the user by opening (Reading) them.
+- Weak spots: every known one is listed in `afk/WEAK_SPOTS.md`; add what you find. Fix them only when the user says, and
+  then in both AFK and Depthcrawl.
 - Line endings: files are CRLF in the working tree and LF in git. Edit with the Edit tool or Python that keeps
   line endings; never `sed -i` in Git Bash. Check `git diff --stat` before committing.
 

@@ -1429,6 +1429,70 @@ test('hero-body', async () => {
   const hb = await bowOf();
   check(hb.art === 1 && hb.inHand && hb.onTorso && hb.qd < 0.5, 'human stalker bow / quiver ' + JSON.stringify(hb));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-stalker.png') });
+  // the Tiefling Hexbinder: its own body, the wand's art in the weapon hand and the grimoire's in the off hand (DC3D's staff and tome
+  // on layer 31), the cast clip moving the wand, the Bound Spirit beside him, the gear still in the hands through the death fall
+  const hexOf = () => page.evaluate(() => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, i = __afk.scene.info(), T = THREE, H = f.h.e.dcH || 0.86;
+    const dc = (node) => { const o = []; if (node) node.traverse((m) => { if (m.isMesh && !m.userData.afkOwn) o.push((m.layers.mask >>> 0) === ((1 << 31) >>> 0)); }); return o; };
+    const art = (nm) => f.h.object3D.getObjectByName('afkGear:' + nm);
+    const under = (o, n0) => { for (let n = o; n; n = n.parent) if (n === n0) return true; return false; };
+    const w = art('hex_wand'), bk = art('hex_grimoire'), hR = rig.arms.find((a) => a.s === -1).hand, hL = rig.arms.find((a) => a.s === 1).hand;
+    const d = (o, h) => o ? o.getWorldPosition(new T.Vector3()).distanceTo(h.getWorldPosition(new T.Vector3())) / H : null;
+    return { body: i.heroBody, g: i.heroGear, wpnHidden: dc(rig.weapon), tomeHidden: dc(rig.tome), wandIn: !!w && under(w, hR), bookIn: !!bk && under(bk, hL), wandD: d(w, hR), bookD: d(bk, hL),
+      vis: !!w && w.visible && !!bk && bk.visible, pet: i.pet && i.pet.key, petShown: !!(i.pet && i.pet.shown) };
+  });
+  await page.evaluate(() => { __afk.newGame({ name: 'Hex', people: 'tiefling', cls: 'hex' }); });
+  await prep(page, 13, 4);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'hex' && !i.heroPending && g && g.weapon && g.book; }, null, 60000);
+  const hx = await hexOf();
+  check(hx.g.weapon === 'hex_wand' && hx.g.book === 'hex_grimoire' && !hx.g.shield && !hx.g.helm, 'hex gear ' + JSON.stringify(hx.g));
+  check(hx.wpnHidden.length && hx.wpnHidden.every(Boolean) && hx.tomeHidden.length && hx.tomeHidden.every(Boolean), 'DC3D staff or tome still drawn ' + JSON.stringify([hx.wpnHidden, hx.tomeHidden]));
+  check(hx.wandIn && hx.bookIn && hx.wandD < 0.2 && hx.bookD < 0.2, 'wand / grimoire not in the hands ' + JSON.stringify(hx));
+  await waitFn(page, () => { const p = __afk.scene.info().pet; return p && p.shown; }, null, 30000);
+  const cast = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, T = THREE, w = f.h.object3D.getObjectByName('afkGear:hex_wand'), out = [];
+    __afk.timeScale = 0; f.h.play('cast');
+    for (let k = 0; k < 12; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); out.push(w.getWorldPosition(new T.Vector3()).toArray()); }
+    const st = f.h.state; __afk.timeScale = 1; return { out, st };
+  });
+  const cm = Math.max(...cast.out.map((p) => Math.hypot(p[0] - cast.out[0][0], p[1] - cast.out[0][1], p[2] - cast.out[0][2])));
+  check(cm > 0.03, 'the cast clip did not move the wand ' + cm + ' ' + cast.st);
+  await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-hex.png') });
+  const hdeath = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, H = f.h.e.dcH || 0.86, d = [];
+    const w = f.h.object3D.getObjectByName('afkGear:hex_wand'), bk = f.h.object3D.getObjectByName('afkGear:hex_grimoire');
+    const hR = rig.arms.find((a) => a.s === -1).hand, hL = rig.arms.find((a) => a.s === 1).hand;
+    __afk.timeScale = 0; f.h.play('death', { dmg: 5, maxHp: 10 });
+    for (let k = 0; k < 40; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); if (k % 8 === 7) { const a = w.getWorldPosition(new T.Vector3()), b = bk.getWorldPosition(new T.Vector3()); d.push([+(a.y / H).toFixed(3), +(b.distanceTo(hL.getWorldPosition(new T.Vector3())) / H).toFixed(3), +(b.y / H).toFixed(3)]); } }
+    let wOn = false; for (let n = w; n; n = n.parent) if (n === rig.weapon) wOn = true;
+    f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, wOn, vis: w.visible && bk.visible };
+  });
+  // (DC3D lets the weapon fall from the hand as the body drops: the wand goes with DC3D's weapon frame, above the floor; the book stays in the hand)
+  check(hdeath.wOn && hdeath.vis && hdeath.d.every((x) => x.every(Number.isFinite) && x[0] > -0.05 && x[1] < 0.2 && x[2] > -0.05), 'the wand or grimoire went wrong in the death fall ' + JSON.stringify(hdeath));
+  // at work: the Tiefling work body, no set
+  await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.work && i.work.pose === 'mining' && i.work.blend >= 1 && i.heroBody === 'tfwork' && !i.heroPending; }, null, 60000);
+  check(await page.evaluate(() => { const g = __afk.scene.info().heroGear; return !g.weapon && !g.book && !g.shield; }), 'hex gear at work ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().heroGear)));
+  await sleep(600); await page.screenshot({ path: path.join(SHOTS, '70-body-tfwork-mining.png') });
+  // mismatched: a Tiefling Shieldwarden in the Tiefling work body with the warden's set; a Human Hexbinder in base with the wand and grimoire
+  await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'tiefling', cls: 'warden' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'tfwork' && !i.heroPending && g && g.weapon && g.shield && g.helm; }, null, 60000);
+  const tw = await gearOf();
+  check(tw.g.weapon === 'warden_sword' && tw.g.shield === 'warden_shield' && tw.g.helm === 'warden_helm' && tw.g.cape === 'warden_cape' && tw.wpnOwn === 1 && tw.shOwn === 1 && tw.gripD < 0.12, 'tiefling warden gear ' + JSON.stringify(tw));
+  await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-tiefling-warden.png') });
+  await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'hex' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.weapon && g.book; }, null, 60000);
+  const hh = await hexOf();
+  check(hh.g.weapon === 'hex_wand' && hh.g.book === 'hex_grimoire' && hh.wandIn && hh.bookIn && hh.tomeHidden.every(Boolean), 'human hexbinder gear ' + JSON.stringify(hh));
+  await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-hex.png') });
   // the new-game portraits: the Shieldwarden's row and the big picture of a Human Shieldwarden are the realistic body; another class
   // (no body yet) keeps DC3D's picture
   await page.evaluate(() => __afk.ui.showNewGame());
@@ -1447,13 +1511,17 @@ test('hero-body', async () => {
   // the Stalker's row and big picture are the Wood Elf Stalker; the big pictures are framed with the face clear of held gear
   // (data-face: the share of the face's screen box behind the bow, a hammer or a shield)
   const faces = {};
-  for (const [cls, people, body] of [['stalker', 'woodelf', 'stalker'], ['vow', 'dwarf', 'vow'], ['warden', 'human', 'warden'], ['stalker', 'human', 'base']]) {
+  for (const [cls, people, body] of [['stalker', 'woodelf', 'stalker'], ['vow', 'dwarf', 'vow'], ['warden', 'human', 'warden'], ['stalker', 'human', 'base'], ['hex', 'tiefling', 'hex']]) {
     await page.click('#ngClass [data-cls="' + cls + '"]'); await page.click('#ngPeople [data-people="' + people + '"]');
     await waitFn(page, ([k, b]) => { const e = document.querySelector('#ngPortrait'); return e && e.getAttribute('data-k') === k && e.getAttribute('data-body') === b && e.querySelector('img'); }, [people + cls, body], 60000);
     faces[people + cls] = +(await page.evaluate(() => document.querySelector('#ngPortrait').getAttribute('data-face')));
     if (cls === 'stalker' && people === 'woodelf') {
       await waitFn(page, () => { const s = document.querySelector('.cpic[data-cp="stalker"]'); return s && s.getAttribute('data-body') === 'stalker' && s.querySelector('img'); }, null, 60000);
       await page.screenshot({ path: path.join(SHOTS, '70-ng-stalker.png') });
+    }
+    if (cls === 'hex') {
+      await waitFn(page, () => { const s = document.querySelector('.cpic[data-cp="hex"]'); return s && s.getAttribute('data-body') === 'hex' && s.querySelector('img'); }, null, 60000);
+      await page.screenshot({ path: path.join(SHOTS, '70-ng-hex.png') });
     }
   }
   check(Object.values(faces).every((v) => v < 0.05), 'a face is behind held gear in the big picture ' + JSON.stringify(faces));

@@ -702,7 +702,7 @@
       // the fight look's own weapon, shield and cape (while the work look is on its way): put away
       var away = blend > 0.02, fb = fig.afkFbWeapon;
       if (r.weapon && r.weapon !== fb) r.weapon.visible = !away;
-      ['shield', 'offWpn', 'tomeG', 'cape'].forEach(function (k) { var x = r[k]; if (x && x.isObject3D) x.visible = !away; });
+      ['shield', 'offWpn', 'tome', 'cape'].forEach(function (k) { var x = r[k]; if (x && x.isObject3D) x.visible = !away; });
       // the fishing line and float: out while the rod is
       var fishOn = !!(live && S.fish && K2.tool && blend > 0.3);
       if (fishOn) lineKit(K2, O);

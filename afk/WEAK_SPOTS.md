@@ -19,6 +19,18 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Stalker quiver (`stalker_quiver`)**: the fletching looks like white paper strips close up (seen from behind). (2026-12-21)
 - **Stalker death fall**: the bow stays standing upright beside the body (DC3D's bow pivot), not lying on the ground.
   Shared with Depthcrawl's bow: fix at the source if it is DC3D's. (2026-12-21)
+- **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
+  tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest); the coat's hem is smooth
+  under the skirt weights and does not swing. (2026-12-21)
+- **Hexbinder grimoire (`hex_grimoire`)**: the uvs are a patchwork (the remeshed block), so close up the cover shows
+  small pale flecks along the seams and the iron corners read as pale gold; held by the fist on the cover's side, the
+  fingers sit on the cover rather than round the spine. In a cast DC3D raises the arm to read: the shut book is held up
+  as if read. (2026-12-21)
+- **Hexbinder wand (`hex_wand`)**: the violet cord is still bright (a strong purple next to the dark wood); in the
+  death fall it drops from the hand with DC3D's weapon frame (as other weapons do) while the book stays in the hand.
+  (2026-12-21)
+- **No hood for the Hexbinder**: a hood over the ram's horns was not tried (the horns curl over the ears); the set has
+  no helm, so a worn head item does not show on the hex body. (2026-12-21)
 - **Code tidy**: `AFKBody` still carries a debug field `B.quiverFit`. (2026-12-21)
 - **New-game screen**: a probe's click on the class rows was once blocked by a canvas over them; check whether a
   portrait canvas can cover the rows. (2026-12-21)
@@ -32,7 +44,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 ## Not built yet (follow-ups already planned)
 
 - Realistic bodies for the remaining classes: Half-Orc Bloodreaver, Halfling Cutpurse, Gnome Pyromancer, Dragonborn
-  Lanternbearer, and each race's work body (Tiefling Hexbinder in progress). Until then those pairs use DC3D's figure.
+  Lanternbearer, and each race's work body (the Tiefling Hexbinder and Tiefling work body done 2026-12-21). Until then those pairs use DC3D's figure.
 - Realm pages have no 3D; the Exchange's mounts and wolf coats are kept but not shown in the scene.
 - Most v2 icons are missing from `afk/icons/` (tiles fall back to initials).
 - A 3D house; the quest tracker could list a second quest.

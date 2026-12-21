@@ -18,6 +18,8 @@ product photograph, realistic materials, worn and used, medieval, no text, no ha
 | vow_shield | a round dwarven shield, front view, thick wooden shield faced in pale blue painted leather with a broad brass rim and a domed steel boss in the centre, an emblem painted in gold around the boss: a simple anvil beneath a six-pointed star, brass rivets round the rim, battle-scarred worn paint | hb3_shield_702 | `{"len":0.66,"sizeAxis":"Y","origin":"centre","tris":6000,"res":1024,"remesh":0.0015,"solid":0.008,"metalSat":0.2,"project":"<the picture>"}`; the back painted as plain dark boards (texmap); packgear `--paint` |
 | stalker_bow | a tall medieval longbow of dark polished yew wood, a single stave curved in a gentle even arc, thick limbs tapering to horn nock tips at both ends, a grip in the middle wrapped in dark green leather with a small arrow rest, unstrung with no bowstring, standing upright, side view showing its full curve (768x1344) | hb4_bow_802 | `{"len":1.0,"sizeAxis":"Y","origin":"centre","tris":5000,"res":1024,"solid":0.003,"remesh":0.0012,"metalSat":0.03,"cage":0.004}` (faces reversed by gear.py); body3d `holdBow` straightens it, finds the tips and grip, strings and bends it |
 | stalker_quiver | a medieval archer's back quiver, a long tapered tube of dark brown tooled leather with panels of dark green dyed leather, brass fittings and a stitched seam, a leather shoulder strap with a brass buckle, full of about twelve wooden arrows with grey goose feather fletching sticking out of the top, standing upright, front three-quarter view | hb4_quiver_901 | `{"len":0.62,"sizeAxis":"Y","origin":"centre","rot":[["X",90]],"tris":7000,"res":1024,"remesh":0.0018,"metalSat":0.1}` (TRELLIS laid it along Z: without `rot X 90` the size axis was wrong and the remesh never ran: 86k tris, 7 MB) |
+| hex_wand | a warlock's short magic wand of dark blackthorn wood, straight with a slight natural taper and knots, the handle wrapped in dark violet leather cord, a small blackened silver ferrule, its tip carved like a small clawed bone holding a small faceted deep violet crystal, standing upright with the crystal at the top, side view (768x1344) | hb5_wand_5600 | `{"len":0.46,"sizeAxis":"Y","origin":"grip","gripf":0.2,"tris":4000,"res":1024,"cage":0.003,"remesh":0.0007,"metalSat":0.12,"gain":2.4,"sat":0.75}` (the auto gain hit 4.0 on the dark wood and turned the violet cord neon pink: gain and sat set by hand) |
+| hex_grimoire | a thick medieval grimoire, a closed heavy book bound in dark oxblood brown tooled leather with raised bands on the spine, blackened iron corner guards on all four corners, a blackened iron clasp strap across the fore edge, a small engraved iron sigil plate in the centre of the front cover, thick yellowed page edges, standing upright, front three-quarter view showing the front cover and the spine | hb5_book_5702 | `{"len":0.27,"sizeAxis":"Y","origin":"centre","tris":5000,"res":1024,"solid":0.004,"remesh":0.002,"metalSat":0.12,"project":"<the picture>"}` (without `solid` the remeshed block stalled at 8.5k faces with confetti uvs; TRELLIS made a 764 MB, 16 M point glb: 10 minutes in Blender) |
 
 Notes
 - TRELLIS keeps the picture's camera: the side the picture shows faces +Z in the game frame (a back view of a cape: `rot Y 180`
@@ -52,3 +54,19 @@ Notes
   env, 0.26 m by default) and stage2 blends to it under the chin; the middle of the face takes the photo whatever the ray test
   says, and its creases join the face island (they were baked grey from the model's own colours). `texfix --photo` skips the
   skin-tone fixes (they grey-patched a clean photo face) and flattens the face's normal map fully.
+
+- hex (seed 5102 then two edits, from `gen.py` 1024x1536): "Full body photograph of a medieval fantasy tiefling warlock, a man in his
+  thirties ... a medieval knee-length robe-coat of dark violet wool layered over a charcoal grey wool tunic, ... a wide leather belt
+  and a second thin belt across the waist with small leather pouches and little bone charms ... Standing in an A-pose ..." (pick
+  hb5_hex_5102); FLUX klein would not make the skin red or the horns lie back from a text prompt (it drew human skin and tall horns
+  out to the sides): an edit made the skin "a deeper dusky red-mauve colour all over" (hb5_hexe_5201), a second edit at
+  `--w 1024 --h 1536` the horns "two small dark grey ridged horns like a young ram's, each growing from above a temple, curling
+  tightly back and down close around the side of the head above the ear, hugging the skull, compact" (pick hb5_hexg_5306). Asking
+  for horns "swept back" kept giving horns that stood up: the ram's curl is what stays inside the head's outline.
+- tfwork (seed 5500, an edit of the hex A-pose reference): the same man, horns, skin and A-pose, "an undyed linen shirt with the
+  sleeves rolled up to the elbows, a laced sleeveless work vest of dark brown leather, a plain brown leather belt, fitted grey-brown
+  wool trousers, and worn brown leather boots to mid-calf" (pick hb5_work_5502).
+- Both: TRELLIS `--remesh 768 --faces 400000`, `run2.sh <name> <dir> 30000`, spec/hex.json (skirt [0.53, 0.92, 0.09] for the coat),
+  `texfix.py --eye 1.618 / 1.63 --photo --nrad 0.03 --pale` (white and grey-blue blotches at the nape and behind the ears: the
+  backdrop under the hair), then `bgfix.py` (a white streak of backdrop down the inside of a trouser leg). The first `--pale` took
+  the cream linen collar for a blotch and painted it brown: it now fills only cold (grey or blue-white) texels.
