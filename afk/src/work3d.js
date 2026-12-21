@@ -9,7 +9,7 @@
  *                                           chests and gloves stay), the tool's DC3D weapon basis in hand until its art file exists
  *     .cycle(dur)                           a gather / craft action began (its stroke clock: the last stroke lands as it ends)
  *     .place(trade, station, rot, size?) -> {x, z, rot}  where the hero stands so the tool meets the rock, tree, anvil, table, water
- *                            (size: a short hero's against a man's, sizeOf: it stands nearer; lift: on a crate that high)
+ *                            (size: a short hero's against a man's, sizeOf: it stands nearer; lift: on a chest that high)
  *     .update(fig, dt, on, ctx, spec, hooks) pose the figure (after its DC3D update), hold the tool, hooks.impact(trade, tip, last)
  *     .detach(fig)                          take our pieces off a figure before it is dropped
  *     .info(fig, ctx, spec)
@@ -158,7 +158,7 @@
       base: { d: 0.03, ln: 0.35, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.15, -0.95, 0.25], l: [0.05, 0.44, 0.31], lp: [0.03, 0.4, 0.3], lv: [0, 1, 0], la: [1, 0, 0] },
       keys: { A: { p: [0.05, 0.43, 0.3] }, B: { p: [0.03, 0.43, 0.32] }, C: { p: [0.01, 0.43, 0.3] }, D: { p: [0.03, 0.43, 0.28] } },
       track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
-    // (step: a short hero stands on a crate - the brazier's pot is at a man's chest, over a Halfling's head)
+    // (step: a short hero stands on a chest - the brazier's pot is at a man's chest, over a Halfling's head)
     cooking: { tool: 'ladle', off: 'fryingpan', kind: 'loop', n: 2, at: 0, step: true,
       base: { d: 0.02, ln: 0.25, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.25, -0.75, 0.6], l: [0.06, 0.58, 0.3], lv: [-0.3, 0.05, 0.95], la: [1, 0, 0.3] },
       keys: {
@@ -374,11 +374,31 @@
 
     // ---------------------------------------------------------------- IK (damped least squares, numeric Jacobian)
     var JAC = [], E0 = new T.Vector3();
+    // the arm worked out outright: the elbow bent until the hand is as far off as the point is, the shoulder turned to it, the elbow out and
+    // down - for a point within reach that the search below sticks short of (a big chest's arms cross where a man's do not). True when
+    // it lands on it
+    var XE = new T.Vector3(), XF = new T.Vector3(), XD = new T.Vector3(), XC = new T.Vector3(), XP = new T.Vector3(), XQ = new T.Quaternion(), XR = new T.Quaternion();
+    function exact(ch, tgt) {
+      var sh = ch.root, el = ch.j[3].o, P = sh.parent, keep = [sh.rotation.x, sh.rotation.y, sh.rotation.z, el.rotation.x], e0 = ch.err;
+      ch.root.updateMatrixWorld(true);
+      sh.worldToLocal(el.getWorldPosition(XE)); el.worldToLocal(ch.eff.getWorldPosition(XF));
+      P.worldToLocal(XD.copy(tgt)).sub(sh.position); var d = XD.length(), lo = -2.6, hi = -0.02;
+      var hx = function (a) { var c = Math.cos(a), s = Math.sin(a); return XC.set(XE.x + XF.x, XE.y + XF.y * c - XF.z * s, XE.z + XF.y * s + XF.z * c); };
+      if (hx(hi).length() <= d) lo = hi; else for (var i = 0; i < 16; i++) { var m = (lo + hi) / 2; if (hx(m).length() > d) hi = m; else lo = m; }
+      var ph = (lo + hi) / 2; el.rotation.x = ph; hx(ph).normalize(); XD.normalize(); XQ.setFromUnitVectors(XC, XD);
+      XC.copy(XE).applyQuaternion(XQ); XC.addScaledVector(XD, -XC.dot(XD)); XP.set(ch.side * 0.9, -1, -0.25); XP.addScaledVector(XD, -XP.dot(XD));
+      if (XC.lengthSq() > 1e-8 && XP.lengthSq() > 1e-8) { XC.normalize(); XP.normalize(); var an = Math.atan2(XF.crossVectors(XC, XP).dot(XD), XC.dot(XP)); XQ.premultiply(XR.setFromAxisAngle(XD, an)); }
+      sh.quaternion.copy(XQ); sh.updateMatrixWorld(true);
+      ch.err = ch.eff.getWorldPosition(E0).distanceTo(tgt);
+      if (ch.err < 0.012 || ch.err < e0 * 0.3) return ch.err < 0.012;
+      sh.rotation.set(keep[0], keep[1], keep[2]); el.rotation.x = keep[3]; sh.updateMatrixWorld(true); ch.err = e0; return false;
+    }
     // from where the limb is, and when that sticks (a joint at its limit) from a few plain seeds: the nearest wins
     function solveBest(ch, tgt, iters) {
       var js = ch.j;
       solve(ch, tgt, iters);
       if (ch.err < 0.012 || !ch.seeds) return;
+      if (exact(ch, tgt)) return;
       if (ch.wait > 0) { ch.wait--; return; }   // (out of reach: the seeds are tried again a few frames on, not every frame)
       var best = js.map(function (J) { return J.o.rotation[J.ax]; }), bestE = ch.err;
       for (var s2 = 0; s2 < ch.seeds.length; s2++) {
@@ -390,6 +410,13 @@
       for (var q = 0; q < js.length; q++) js[q].o.rotation[js[q].ax] = best[q];
       ch.root.updateMatrixWorld(true); ch.err = bestE;
       if (bestE > 0.012) ch.wait = 8;
+    }
+    // an arm's whole length, shoulder to grip, world units
+    function limbLen(ch) {
+      if (ch.len) return ch.len;
+      var el = ch.j[3].o; ch.root.updateMatrixWorld(true);
+      var a = ch.root.getWorldPosition(new T.Vector3()), b = el.getWorldPosition(new T.Vector3()), c = ch.eff.getWorldPosition(new T.Vector3());
+      return (ch.len = a.distanceTo(b) + b.distanceTo(c));
     }
     function solve(ch, tgt, iters) {
       var js = ch.j, n = js.length, h = 1e-3, lam2 = 0.0002;
@@ -440,16 +467,17 @@
       var K2 = {
         r: r, gR: gR, gL: gL, handS: hs.x, hipS: ps.y, hipY0: r.hipY || r.hips.position.y, legs: legs, sz: sizeOf(fig),
         arm: [
-          { root: R.sh, eff: gR, j: [{ o: R.sh, ax: 'x', lo: -3.3, hi: 1.1 }, { o: R.sh, ax: 'z', lo: -1.8, hi: 0.95 }, { o: R.sh, ax: 'y', lo: -1.0, hi: 1.0 }, { o: R.el, ax: 'x', lo: -2.6, hi: -0.02 }],
+          { root: R.sh, eff: gR, side: -1, j: [{ o: R.sh, ax: 'x', lo: -3.3, hi: 1.1 }, { o: R.sh, ax: 'z', lo: -1.8, hi: 0.95 }, { o: R.sh, ax: 'y', lo: -1.0, hi: 1.0 }, { o: R.el, ax: 'x', lo: -2.6, hi: -0.02 }],
             seeds: [[-1.2, -0.25, 0, -0.6], [-2.4, -0.4, 0, -0.8], [-0.6, -0.6, 0, -1.6], [-1.3, 0.5, 0.3, -1.0], [-0.4, -1.3, 0, -0.4]] },
-          { root: L.sh, eff: gL, j: [{ o: L.sh, ax: 'x', lo: -3.3, hi: 1.1 }, { o: L.sh, ax: 'z', lo: -0.95, hi: 1.8 }, { o: L.sh, ax: 'y', lo: -1.0, hi: 1.0 }, { o: L.el, ax: 'x', lo: -2.6, hi: -0.02 }],
+          { root: L.sh, eff: gL, side: 1, j: [{ o: L.sh, ax: 'x', lo: -3.3, hi: 1.1 }, { o: L.sh, ax: 'z', lo: -0.95, hi: 1.8 }, { o: L.sh, ax: 'y', lo: -1.0, hi: 1.0 }, { o: L.el, ax: 'x', lo: -2.6, hi: -0.02 }],
             seeds: [[-1.2, 0.25, 0, -0.6], [-2.4, 0.4, 0, -0.8], [-0.6, 0.6, 0, -1.6], [-1.3, -0.5, -0.3, -1.0], [-0.4, 1.3, 0, -0.4]] }
         ],
+        hz0: r.hips.position.z, lean: new T.Vector3(),
         tool: null, toolKey: '', off: null, offKey: '', hat: null, hatKey: '', apron: null, apronKey: '', last: null
       };
       var J = [];
       var add = function (obj, kind, ax) { J.push({ o: obj, k: kind, ax: ax }); };
-      add(r.hips, 'position', 'x'); add(r.hips, 'position', 'y'); add(r.hips, 'rotation', 'y'); add(r.hips, 'rotation', 'z');
+      add(r.hips, 'position', 'x'); add(r.hips, 'position', 'y'); add(r.hips, 'position', 'z'); add(r.hips, 'rotation', 'y'); add(r.hips, 'rotation', 'z');
       add(r.torso, 'rotation', 'x'); add(r.torso, 'rotation', 'y'); add(r.torso, 'rotation', 'z');
       if (r.head) { add(r.head, 'rotation', 'x'); add(r.head, 'rotation', 'y'); }
       [R, L].forEach(function (A) { add(A.sh, 'rotation', 'x'); add(A.sh, 'rotation', 'y'); add(A.sh, 'rotation', 'z'); add(A.el, 'rotation', 'x'); add(A.hand, 'rotation', 'x'); add(A.hand, 'rotation', 'z'); });
@@ -577,8 +605,10 @@
     function mount(K2, grip, name, tt, fig) {
       var P = artPiece(name, tt.tier, tt.temper, true) || fallbackPiece(name, fig);
       if (!P) return null;
-      P.g.scale.multiplyScalar(WPM / K2.handS); grip.add(P.g);
-      P.c = contactOf(name, P.box);
+      // (a short hero's tools are made for it: smaller by about half of what it is under a man's size)
+      var ts = 1 - (1 - (K2.sz || 1)) * 0.55;
+      P.g.scale.multiplyScalar(WPM * ts / K2.handS); grip.add(P.g);
+      P.c = contactOf(name, P.box).map(function (v) { return v * ts; }); P.tip = contactOf(name, P.box); P.ts = ts;
       // the second hand on a long handle (kept on the handle the model has)
       var two = (TOOLS[name] || {}).two;
       P.two = !!two; P.s2 = two ? Math.max(P.box[1] + 0.03, Math.min(P.box[4] * 0.8, two)) : 0;
@@ -657,7 +687,7 @@
     // they are drawn in - the feet and the hands' places across the ground by its size, the hips' drop too, and their heights by its
     // size where the motion is the body's own (a wind-up overhead, a stone held up, a rod), but kept at the work's own height near
     // the contact (the anvil's face, the bench, the brazier: those stand where they stand), blended over 0.3 of a man's units. At a
-    // `step` trade it stands on a crate `lift` high (world units; the figure's frame rises with it, the work's height does not)
+    // `step` trade it stands on a chest `lift` high (world units; the figure's frame rises with it, the work's height does not)
     var SMALL = 0.9;
     function liftOf(S, sz) { return S && S.step && sz && sz < 1 ? +((1 - sz) * 0.62).toFixed(4) : 0; }
     function contactY(S) {
@@ -722,6 +752,7 @@
       if (!fig || !fig.ready || !fig.h.e) { stat.pose = null; return; }
       var K2 = kitOf(fig); if (!K2) { stat.pose = null; return; }
       var r = K2.r, O = fig.h.object3D;
+      r.hips.position.z = K2.hz0;   // (DC3D never sets it: the last frame's step in to the work goes)
       // the pieces this trade wants on this figure
       var C = (S && CLOTHES[trade]) || {}, tt = toolTier(trade, spec, ctx && ctx.tier), live = S && blend > 0 && fig.work === trade;   // (only on the work look: a fight figure keeps its weapon)
       var tKey = live ? S.tool + ':' + tt.tier + ':' + tt.temper + ':' + (artData(S.tool) ? 'a' : 'f') : '';
@@ -730,7 +761,8 @@
       if (oKey !== K2.offKey) { dropPiece(K2.off); K2.off = oKey ? mount(K2, K2.gL, S.off, tt, fig) : null; K2.offKey = oKey; }
       var hKey = live && C.hat && artData(C.hat) ? C.hat : '';
       // (seated again when a realistic body comes on or goes: its own head box)
-      if (hKey !== K2.hatKey || (K2.hat && K2.hat.bodyBox !== (K2.r.afkHeadBox || null))) { dropPiece(K2.hat); K2.hat = hKey ? wearArt(K2, fig, C.hat, 'head') : null; K2.hatKey = hKey; }
+      if (hKey !== K2.hatKey || (K2.hat && K2.hat.bodyBox !== (K2.r.afkHeadBox || null))) { dropPiece(K2.hat); K2.hat = hKey ? wearArt(K2, fig, C.hat, 'head') : null; K2.hatKey = hKey;
+        if (r.afkTuck) r.afkTuck(K2.hat ? K2.hat.g : null); }   // (a realistic body's crest, topknot or high hair drawn in under the hat)
       var aKey = live && C.apron && artData(C.apron) ? C.apron : '';
       if (aKey !== K2.apronKey) { dropPiece(K2.apron); K2.apron = aKey ? wearArt(K2, fig, C.apron, 'hips') : null; K2.apronKey = aKey; }
       // the fight look's own weapon, shield and cape (while the work look is on its way): put away
@@ -778,20 +810,44 @@
       if (r.head) { r.head.rotation.x = key.hx; r.head.rotation.y = 0; }
       O.updateMatrixWorld(true);
       // the legs: the feet planted where the key puts them, flat on the ground
-      for (i = 0; i < 2; i++) {
-        var Lg = K2.legs[i], left = Lg.Lg.s > 0;
-        var fx = left ? key.f[0] : key.f[2], fz = left ? key.f[1] : key.f[3];
-        Lg.Lg.hip.rotation.y = -key.hy * 0.7;
-        V3.set(fx, 0.006, fz); O.localToWorld(V3);
-        solve(Lg.ch, V3.clone(), 4);
-        if (Lg.Lg.ankle) Lg.Lg.ankle.rotation.x = -(Lg.Lg.hip.rotation.x + Lg.Lg.knee.rotation.x);
-      }
-      O.updateMatrixWorld(true);
+      // (a realistic body's ankle joint stands above its sole: the joint is put that much over the ground, or the boots sank into it)
+      var ankY = Math.max(0.006, r.afkAnkleY || 0), plant = function (its) {
+        for (var i = 0; i < 2; i++) {
+          var Lg = K2.legs[i], left = Lg.Lg.s > 0;
+          var fx = left ? key.f[0] : key.f[2], fz = left ? key.f[1] : key.f[3];
+          Lg.Lg.hip.rotation.y = -key.hy * 0.7;
+          V3.set(fx, ankY, fz); O.localToWorld(V3);
+          solve(Lg.ch, V3.clone(), its);
+          if (Lg.Lg.ankle) Lg.Lg.ankle.rotation.x = -(Lg.Lg.hip.rotation.x + Lg.Lg.knee.rotation.x);
+        }
+        O.updateMatrixWorld(true);
+      };
+      // where an arm is too short for its work (a short hero's, or a big chest's between them) the body goes to it: the hips are carried
+      // over the planted feet by what either hand lacks (each shoulder drawn to within an arm's length of its hand's place in turn), and
+      // the hips lowered where a stride is too long for the legs
+      var hip0 = r.hips.position.clone(), qO = O.getWorldQuaternion(new T.Quaternion()), qOi = qO.clone().invert(), Lz = K2.lean.set(0, 0, 0), carry = function () {
+        var m = 0.17; Lz.x = Math.max(-m, Math.min(m, Lz.x)); Lz.z = Math.max(-m, Math.min(m, Lz.z)); Lz.y = Math.max(-0.12, Math.min(0.02, Lz.y));
+        r.hips.position.set(hip0.x + Lz.x / K2.hipS, hip0.y + Lz.y / K2.hipS, hip0.z + Lz.z / K2.hipS); O.updateMatrixWorld(true);
+      };
+      var need = [G ? [K2.arm[0], new T.Vector3().fromArray(G.g)] : null, null];
+      if (GL) need[1] = [K2.arm[1], new T.Vector3().fromArray(GL.g)];
+      else if (P && P.two && G) need[1] = [K2.arm[1], new T.Vector3().fromArray(G.g).addScaledVector(V1.fromArray(G.v), P.s2 * 0.6 * WPM * (P.ts || 1))];
+      else if (Lt) need[1] = [K2.arm[1], new T.Vector3().fromArray(Lt)];
+      need.forEach(function (q) { if (q) { q[2] = O.worldToLocal(q[0].root.getWorldPosition(new T.Vector3())); q[3] = limbLen(q[0]) * 0.97; } });
+      for (var it0 = 0; it0 < 12; it0++) need.forEach(function (q) {
+        if (!q) return; V1.subVectors(q[1], q[2]).sub(Lz); var ex = V1.length() - q[3]; if (ex <= 0) return;
+        Lz.addScaledVector(V1.normalize(), ex); Lz.y = Math.max(-0.12, Math.min(0.02, Lz.y));
+      });
+      carry(); plant(4);
+      var legErr = function () { return Math.max(K2.legs[0].ch.err, K2.legs[1].ch.err); }, sunk = legErr(), ly0 = Lz.y;
+      if (sunk > 0.005) { Lz.y -= sunk; carry(); plant(4); if (legErr() > sunk * 0.8) { Lz.y = ly0; carry(); plant(4); } }
+      // (a point still past the arm: as far toward it as the arm goes, so the arm does not hunt about for it)
+      var within = function (ch, tgt) { ch.root.getWorldPosition(V1); V2.subVectors(tgt, V1); var d = V2.length(), m = limbLen(ch) * 0.99; ch.over = Math.max(0, d - m); return d > m ? V2.multiplyScalar(m / d).add(V1).clone() : tgt; };
       // the right arm: the grip where the key puts the tool
       var wq = new T.Quaternion();
       if (G) {
         V3.fromArray(G.g); O.localToWorld(V3);
-        solveBest(K2.arm[0], V3.clone(), 6);
+        solveBest(K2.arm[0], within(K2.arm[0], V3.clone()), 6); K2.arm[0].err += K2.arm[0].over;
         toolQuat(O, G, wq);
         setGripQuat(K2.gR, wq); K2.gR.updateMatrixWorld(true);
       }
@@ -811,7 +867,12 @@
         var GN = mixGrip(gripOf(A, nom, 'l'), gripOf(B, nom, 'l'), w);
         if (GN) { lt = new T.Vector3().fromArray(GN.g); O.localToWorld(lt); }
       }
-      if (lt) solveBest(K2.arm[1], lt, 6);
+      // (a two-handed tool's off hand slides up the handle as far as it must to reach it, as a hand does through a swing)
+      if (lt && !GL && P && P.two && G && !(Xf && cr > 0)) {
+        K2.arm[1].root.getWorldPosition(V1); var full = limbLen(K2.arm[1]) * 0.985, up0 = P.s2 < 0 ? -0.05 : 0.07;
+        for (var sl = 1; sl <= 6 && lt.distanceTo(V1) > full; sl++) { lt.set(0, P.s2 + (up0 - P.s2) * sl / 6, 0); P.g.localToWorld(lt); }
+      }
+      if (lt) { solveBest(K2.arm[1], within(K2.arm[1], lt), 8); K2.arm[1].err += K2.arm[1].over; }
       var wq2 = null;
       if (K2.off) {
         var GLq = GL || mixGrip(gripOf({ g: [0, 0, 0], v: A.lv, a: A.la }, null), gripOf({ g: [0, 0, 0], v: B.lv, a: B.la }, null), w);
@@ -838,7 +899,7 @@
         var tip = null;
         O.updateMatrixWorld(true);
         if (fishOn && K2.fl && K2.fl.on) tip = K2.fl.pos.clone();   // (fishing: the strike, at the float)
-        else if (P) { tip = new T.Vector3().fromArray(P.c); P.g.localToWorld(tip); }
+        else if (P) { tip = new T.Vector3().fromArray(P.tip); P.g.localToWorld(tip); }
         else if (G) { tip = new T.Vector3().fromArray(G.g); O.localToWorld(tip); }
         stat.tip = tip ? [+tip.x.toFixed(3), +tip.y.toFixed(3), +tip.z.toFixed(3)] : null;
         hooks.impact(trade, tip, !!kt.last);

@@ -100,6 +100,7 @@
   var CARCASS = ['giant boar', 'wolf', 'giant elk', 'brown bear', 'giant crocodile', 'winter wolf', 'dire wolf', 'jackal', 'displacer beast', 'polar bear', 'wyvern', 'forest wyrm'];
   // where the float lands (the Mire's water, past the reeds of its edge) and the bank the hero fishes from (work3d.js's)
   var FISH = window.AFKWork ? window.AFKWork.FISH.float : { x: 1.6, z: -3.9 }, FISH_STAND = window.AFKWork ? window.AFKWork.FISH.stand : { x: 0.95, z: -1.5 };
+  var LAMP = 2.4;   // (the hand lantern's light at its brightest)
   var FACE = 0.42, HERO_Z = 0.25, FOV = 30, PITCH = 11 * Math.PI / 180;
   var SAFE = { x0: 0.05, x1: 0.95, y0: 0.1, y1: 0.97 };   // (closer in, 2026-12-20: the user wanted the hero bigger)
 
@@ -199,6 +200,10 @@
     var sun = new T.DirectionalLight(0xffffff, 0.6); sun.target = target; sun.castShadow = true; scene.add(sun);
     var sunDir = new T.Vector3(0.28, 1.0, 0.32).normalize();
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
+    // the hand lantern's light (body3d's lamp): one soft point light that is always in the scene, dark while no lantern is held - lights
+    // coming and going change every program's light count and rebuild them all in the middle of a fight
+    // (made before the scenery and the effects, which compile theirs as they are made)
+    var lampL = new T.PointLight(0xffa24a, 0, 2.6, 1.6); lampL.name = 'afkLamp'; lampL.castShadow = false; scene.add(lampL);
     var SC = window.DCScenery3D ? window.DCScenery3D.create({ scene: scene, quality: 'high' }) : null;
     var FX = null;
     try { if (window.DCFx3D) FX = window.DCFx3D.create({ scene: scene, camera: cam, renderer: R, quality: 'high' }); } catch (e) { FX = null; }
@@ -214,7 +219,7 @@
     var camS = null, shake = 0, ering = null, camHold = null;   // (camHold: a fixed camera {cx, cz, ly, D, yaw} for close-up test shots)
     var fps = { n: 0, t: 0, v: 0 };
     var arrows = [];
-    var tmpV = new T.Vector3();
+    var tmpV = new T.Vector3(), tmpS = new T.Vector3();
     // the hero at work (work3d.js): tools in hand, work clothes, the trade's motion; heroSpec: the last setHero
     var heroSpec = null, heroLookNow = null;
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
@@ -499,7 +504,7 @@
       if (!hero || !foe || !hero.ready) return 0.4;
       if (Tm >= hero.busyTo) play(hero, 'cast');
       var r = null;
-      if (FX && foe.ready) r = e.hex ? FX.cast('curse', hero.h, foe.h) : FX.cast('fireball', hero.h, foe.h, { fromHeight: figH(hero) * 0.8 });
+      if (FX && foe.ready) r = e.hex ? FX.cast('curse', hero.h, foe.h) : FX.cast('fireball', hero.h, foe.h, { fromHeight: figH(hero) * 0.8, src: BODY && BODY.ember(hero, tmpS) ? (function (f) { return function (out) { return BODY.ember(f, out); }; })(hero) : null });   // (from the staff's ember stone when a set brings one)
       var d = r ? r.hitAt : 0.45;
       if (e.special === 'Cinderfall') {
         var f = foe;
@@ -718,12 +723,13 @@
       } else list.push({ x: station ? station.x : 0.9, z: station ? station.z : 0.1, H: 0.7, r: 0.45 });
       return list;
     }
-    // a short hero at a high station (work3d's `step`: a Halfling at the brazier) stands on a crate (DC3D's own, its top `lift` up)
+    // a short hero at a high station (work3d's `step`: a Halfling at the brazier) stands on the camp's flat-lidded travel chest (DC3D's
+    // own iron-bound one, in its own proportions for a Halfling or a Gnome, its lid `lift` up; a Dwarf's low step is a flatter one)
     var stepBox = null;
     function stepAt(hp) {
       var on = !!(hp && hp.lift > 0);
       if (on && !stepBox && D3.scenery && D3.scenery.prop) {
-        var g = D3.scenery.prop('crate', 3); if (g) {
+        var g = D3.scenery.prop('lchest', 3); if (g) {
           var bb = new T.Box3().setFromObject(g), w = new T.Group(); w.name = 'afkStep'; w.add(g);
           g.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
           w.userData.h = Math.max(1e-3, bb.max.y - bb.min.y); w.userData.w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
@@ -734,8 +740,8 @@
       if (!stepBox) return;
       stepBox.visible = on;
       if (on) {
-        // (as high as the lift; no narrower than the feet's stance - a Halfling's feet sit about 0.12 apart)
-        var k = hp.lift / stepBox.userData.h, kw = Math.max(k, 0.16 / stepBox.userData.w);
+        // (as high as the lift; no smaller than holds the feet: 0.28 across)
+        var k = hp.lift / stepBox.userData.h, kw = Math.max(k, 0.28 / stepBox.userData.w);
         stepBox.scale.set(kw, k, kw); stepBox.position.set(hp.x, 0, hp.z); stepBox.rotation.y = hp.rot;
       }
     }
@@ -831,6 +837,9 @@
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash });
       }
+      var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
+      if (lk > 0) lampL.position.copy(tmpS);
+      lampL.intensity += (lk * LAMP - lampL.intensity) * (lk > 0 ? Math.min(1, dt / 0.05) : 1);
       if (heroNext) { heroNext.h.update(dt); if (BODY) BODY.update(heroNext, dt); }
       // the companion, at the hero's back in fights
       if (pet) {
@@ -945,7 +954,7 @@
           hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, step: stepBox && stepBox.visible ? +(stepBox.scale.y * stepBox.userData.h).toFixed(3) : 0, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
-          texts: texts.length, fps: +fps.v.toFixed(1), camD: camS ? +camS.D.toFixed(2) : 0,
+          texts: texts.length, fps: +fps.v.toFixed(1), lamp: +lampL.intensity.toFixed(3), camD: camS ? +camS.D.toFixed(2) : 0,
           renderer: { calls: ri.render.calls, triangles: ri.render.triangles, programs: ri.programs ? ri.programs.length : 0 }
         };
       },

@@ -693,7 +693,11 @@ function create(o) {
   }
   function copySpot(d, s) { d.key = s.key; d.v = s.v; d.o = s.o; d.hd = s.hd; d.h0 = s.h0; d.ok = s.ok; d.p.copy(s.p); d.H = s.H; d.R = s.R; }
   // the caster's hand: chest high, a little towards the other end
-  function hand(e, s, out) { out.set(s.p.x + e.dx * (s.R * 0.7 + 0.06), s.p.y + s.H * 0.66, s.p.z + e.dz * (s.R * 0.7 + 0.06)); return out; }
+  // (Depthcrawl AFK) opts.src(out) -> bool: a fireball born somewhere else - the ember stone of a staff: followed until the ball leaves
+  // it, held there after, so the ball does not swing with the staff on its way
+  function hand(e, s, out) {
+    if (e.src && s === e.A) { if (!e.srcOk || e.t <= e.f[0]) e.srcOk = !!e.src(e.srcP) || e.srcOk; if (e.srcOk) return out.copy(e.srcP); }
+    return out.set(s.p.x + e.dx * (s.R * 0.7 + 0.06), s.p.y + s.H * 0.66, s.p.z + e.dz * (s.R * 0.7 + 0.06)); }
   function chest(s, out, f) { out.set(s.p.x, s.p.y + s.H * (f === undefined ? 0.55 : f), s.p.z); return out; }
 
   // ------------------------------------------------ effects
@@ -1409,7 +1413,7 @@ function create(o) {
     for (let i = 0; i < e.rb.length; i++) { if (e.rb[i] >= 0) rbGive(e.rb[i]); e.rb[i] = -1; }
     for (let i = 0; i < e.si.length; i++) { if (e.si[i] >= 0) { if (e.kind === 'frost') shardGive(e.si[i]); else if (e.kind === 'volley') arrowGive(e.si[i]); } e.si[i] = -1; }
     lightBack(e);
-    e.on = false; e.A.key = e.B.key = null; e.A.v = e.A.o = e.A.hd = e.B.v = e.B.o = e.B.hd = null;
+    e.on = false; e.src = null; e.A.key = e.B.key = null; e.A.v = e.A.o = e.A.hd = e.B.v = e.B.o = e.B.hd = null;
     for (const c of e.C) { c.key = null; c.v = c.o = c.hd = null; c.ok = false; }
   }
   const EMPTY = {};
@@ -1424,6 +1428,7 @@ function create(o) {
       if (!e) { // every slot taken: the oldest goes
         let old = FX[0]; for (const x of FX) if (x.id < old.id) old = x; endFx(old); e = old;
       }
+      e.src = opts.src || null; e.srcOk = false; if (e.src && !e.srcP) e.srcP = new T3.Vector3();
       e.on = true; e.kind = kind; e.id = nextId++; e.t = 0; e.done = 0; e.nC = 0;
       e.rb.fill(-1); e.si.fill(-1); e.f.fill(0); for (let i = 0; i < e.ms.length; i++) e.ms[i] = null;
       setSpot(e.A, from, opts.fromHeight); setSpot(e.B, to || from, to ? opts.toHeight : opts.fromHeight);

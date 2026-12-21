@@ -432,6 +432,7 @@ textarea { width: 100%; height: 90px; background: var(--bg); color: var(--text);
 .ngpre { display: flex; flex-direction: column; gap: 12px; }
 .pv { width: 100%; height: 400px; border-radius: 6px; border: 1px solid var(--gold-line); background: radial-gradient(ellipse at 50% 85%, #2e271c, #110e0b 70%); display: grid; place-items: center; overflow: hidden; }
 .pv img { width: 100%; height: 100%; object-fit: contain; }
+.pv > *, .opt .cpic { pointer-events: none; }   /* (pictures never take a click meant for the row under them) */
 .pv.loading::after { content: "..."; color: var(--faint); font-size: 22px; }
 .pv.loading img { opacity: .4; }
 #ngName { background: var(--panel); border: 1px solid var(--line2); color: var(--text); font: 18px var(--serif); padding: 9px 12px; border-radius: 5px; text-align: center; }

@@ -1797,7 +1797,9 @@
     // toasts stack in the bottom-right corner (over the bag, clear of the page and the log), three at most;
     // a quest toast (html) stays a little longer
     var toastBox = document.createElement('div'); toastBox.className = 'toasts'; document.body.appendChild(toastBox);
-    function toast(msg, cls, html) {
+    function toast(msg, cls, html, own) {
+      // (over the new-game screen only that screen's own words: the hero there has not begun, and one put away has no news)
+      if (!own && !el.ng.classList.contains('hidden')) return;
       var t = document.createElement('div'); t.className = 'toast' + (cls ? ' ' + cls : '');
       if (html) t.innerHTML = msg; else t.textContent = msg;
       toastBox.appendChild(t);
@@ -1948,6 +1950,7 @@
         '<div class="ngcol cls"><h3>Class</h3><div class="opts" id="ngClass"></div></div>' +
         '<div class="ngcol ppl"><h3>Race</h3><div class="opts" id="ngPeople"></div></div></div></div>';
       el.ng.innerHTML = h; el.ng.classList.remove('hidden');
+      toastBox.innerHTML = '';   // (the last hero's toasts go with it)
       ngRefresh(); preview();
     };
     ui.hideNewGame = function () { el.ng.classList.add('hidden'); el.ng.innerHTML = ''; };
@@ -1997,7 +2000,7 @@
           pick.people = fac[0] || D.CLASSES[pick.cls].peoples[0];
         }
       }
-      else if (b.id === 'ngBack') { var e4 = game.cancelNew(); if (e4) toast('Could not go back: ' + e4); return; }
+      else if (b.id === 'ngBack') { var e4 = game.cancelNew(); if (e4) toast('Could not go back: ' + e4, '', false, true); return; }
       else if (b.id === 'ngStart') { var nm = ($('#ngName').value || '').trim() || 'Hero'; game.start({ name: nm, people: pick.people, cls: pick.cls }); return; }
       else return;
       ngRefresh(); preview();
