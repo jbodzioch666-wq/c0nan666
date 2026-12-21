@@ -2024,3 +2024,13 @@ test('save migration v3 -> v4: the realm starts at the save\'s clock (board, dai
   var V1 = A.deserialize(JSON.stringify(v1));
   assert.strictEqual(V1.v, 4); assert.ok(V1.realm && V1.realm.orders.board.length === 4);
 });
+
+test('fishing rod: the fishing tool is a rod named by its wood (id harpoon kept for saves and recipes)', function () {
+  assert.strictEqual(D.TOOLS.harpoon.name, 'Fishing Rod');
+  assert.strictEqual(D.TRADES.fishing.tool, 'harpoon');
+  assert.strictEqual(D.RECIPES.harpoon1.name, D.TIERS[0].wood + ' Fishing Rod');
+  assert.strictEqual(D.RECIPES.harpoon12.name, D.TIERS[11].wood + ' Fishing Rod');
+  assert.strictEqual(D.RECIPES.harpoon1.trade, 'woodworking');
+  assert.ok(!/harpoon/i.test(JSON.stringify(D.TRADES)) || D.TRADES.fishing.tool === 'harpoon');
+  assert.ok(!/harpoon|spear fish/i.test(D.TRADES.fishing.text + D.TRADES.woodworking.text));
+});

@@ -510,7 +510,7 @@
       var spd = [];
       if (Tr.tool) {
         var tt = S.tools[Tr.tool] || 1, To = D.TOOLS[Tr.tool], tr = (S.temperTools || {})[Tr.tool] || 0;
-        h += '<span class="toolline">' + toolIcon(Tr.tool, tt, 'xs') + ' Tool: <b>' + esc(D.TIERS[tt - 1].ore + ' ' + To.name) + '</b>' + (tr ? ' <span class="trank" title="Tempered">+' + tr + '</span>' : '') +
+        h += '<span class="toolline">' + toolIcon(Tr.tool, tt, 'xs') + ' Tool: <b>' + esc(D.TIERS[tt - 1][To.mat || 'ore'] + ' ' + To.name) + '</b>' + (tr ? ' <span class="trank" title="Tempered">+' + tr + '</span>' : '') +
           ' (' + Math.round((1 / Math.pow(C.toolMult, tt - 1) - 1) * 100) + '% faster' + (tr ? ', tempered +' + pct(C.temperToolPct * tr) : '') + '; ' + esc(D.TRADES[To.maker].name) + ' makes better)</span>';
         h += toolTemperLine(S, Tr.tool);
       } else {
@@ -763,7 +763,7 @@
       h += '<h3>Elixirs</h3>' + (bk.length ? '<div class="card grid2">' + bk.map(function (k) { return kv(esc(matName(B[k].key)), esc(buffText(B[k])) + ' \u00b7 ' + fmtTime(B[k].until - S.clock) + ' left'); }).join('') + '</div>' : '<p class="hint">No elixir is working. Brew them in Alchemy and drink them from the bag; each lasts an hour of play.</p>');
       var en = D.SLOTS.filter(function (s) { return S.ench[s]; });
       h += '<h3>Enchants</h3>' + (en.length ? '<div class="card grid2">' + en.map(function (s) { var e = S.ench[s]; return kv(esc(SLOT_LONG[s] || SLOT_NAME[s]), '+' + statNum(e.stat, D.enchValue(s, e.tier)) + ' ' + D.AFFIXES[e.stat].name); }).join('') + '</div>' : '<p class="hint">No slot is enchanted yet (Enchanting).</p>');
-      h += '<h3>Tools</h3><div class="card grid2">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1, tr = (S.temperTools || {})[k] || 0; return kv('<span class="inl">' + toolIcon(k, t, 'xs') + esc(D.TOOLS[k].name) + '</span>', esc(D.TIERS[t - 1].ore) + ' (tier ' + t + ')' + (tr ? ' +' + tr : '') + ' \u00b7 ' + esc(D.TRADES[D.TOOLS[k].trade].name)); }).join('') + '</div>';
+      h += '<h3>Tools</h3><div class="card grid2">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1, tr = (S.temperTools || {})[k] || 0; return kv('<span class="inl">' + toolIcon(k, t, 'xs') + esc(D.TOOLS[k].name) + '</span>', esc(D.TIERS[t - 1][D.TOOLS[k].mat || 'ore']) + ' (tier ' + t + ')' + (tr ? ' +' + tr : '') + ' \u00b7 ' + esc(D.TRADES[D.TOOLS[k].trade].name)); }).join('') + '</div>';
       return h;
     }
 
@@ -1100,7 +1100,7 @@
           '<span class="sl">' + (SLOT_NAME[sl]) + '</span>' + (en ? '<span class="en">+' + statNum(en.stat, D.enchValue(sl, en.tier)) + ' ' + D.AFFIXES[en.stat].name + '</span>' : '') + '</div>';
       });
       h += '</div><div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
-      h += '<h3>Tools</h3><div class="tools">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1, tr = (S.temperTools || {})[k] || 0; return '<div class="slotbox"><button class="tile mat' + (st8.temper === k ? ' tsel' : '') + '" data-act="tsel" data-t="' + k + '" title="' + esc(D.TIERS[t - 1].ore + ' ' + D.TOOLS[k].name) + '">' + toolIcon(k, t) + '<span class="tl">T' + t + '</span>' + (tr ? '<span class="trb">+' + tr + '</span>' : '') + '</button><span class="sl">' + esc(D.TOOLS[k].name.split(' ').pop()) + '</span></div>'; }).join('') + '</div>';
+      h += '<h3>Tools</h3><div class="tools">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1, tr = (S.temperTools || {})[k] || 0; return '<div class="slotbox"><button class="tile mat' + (st8.temper === k ? ' tsel' : '') + '" data-act="tsel" data-t="' + k + '" title="' + esc(D.TIERS[t - 1][D.TOOLS[k].mat || 'ore'] + ' ' + D.TOOLS[k].name) + '">' + toolIcon(k, t) + '<span class="tl">T' + t + '</span>' + (tr ? '<span class="trb">+' + tr + '</span>' : '') + '</button><span class="sl">' + esc(D.TOOLS[k].name.split(' ').pop()) + '</span></div>'; }).join('') + '</div>';
       h += temperHtml(S);
       h += '<h3>All worn gear</h3><div class="card grid2">' + kv('Health', fmt(st.maxHp)) + kv('Power', st.power.toFixed(1)) + kv('Weapon', st.wmin.toFixed(1) + ' - ' + st.wmax.toFixed(1)) +
         kv('Speed', st.interval.toFixed(2) + ' s') + kv('Armour', fmt(st.armour)) + kv('Block', pct(st.block, 1)) + kv('Critical', pct(st.crit, 1)) + kv('Haste', pct(st.haste, 1)) +

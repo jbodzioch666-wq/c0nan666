@@ -98,7 +98,8 @@
   var WORK_BURST = { woodcutting: 0xc8a070, herbalism: 0x9ad070, skinning: 0x8a1010, woodworking: 0xd8b888, leatherworking: 0xa07850,
     tailoring: 0xe8dcc0, alchemy: 0x80e0a0, enchanting: 0xb080ff, jewelcrafting: 0xfff0b0 };
   var CARCASS = ['giant boar', 'wolf', 'giant elk', 'brown bear', 'giant crocodile', 'winter wolf', 'dire wolf', 'jackal', 'displacer beast', 'polar bear', 'wyvern', 'forest wyrm'];
-  var FISH = { x: 1.5, z: -3.6 };   // where the harpoon goes in (the Mire's water, past the reeds of its edge)
+  // where the float lands (the Mire's water, past the reeds of its edge) and the bank the hero fishes from (work3d.js's)
+  var FISH = window.AFKWork ? window.AFKWork.FISH.float : { x: 1.6, z: -3.9 }, FISH_STAND = window.AFKWork ? window.AFKWork.FISH.stand : { x: 0.95, z: -1.5 };
   var FACE = 0.42, HERO_Z = 0.25, FOV = 30, PITCH = 11 * Math.PI / 180;
   var SAFE = { x0: 0.06, x1: 0.94, y0: 0.2, y1: 0.9 };
 
@@ -203,7 +204,7 @@
     var pet = null, petKey = '';
     var sched = [], last = { hero: null, foe: null }, counts = {}, deadKey = null;
     var station = null, workPeriod = 2, phase = 'idle';
-    var camS = null, shake = 0, ering = null;
+    var camS = null, shake = 0, ering = null, camHold = null;   // (camHold: a fixed camera {cx, cz, ly, D, yaw} for close-up test shots)
     var fps = { n: 0, t: 0, v: 0 };
     var arrows = [];
     var tmpV = new T.Vector3();
@@ -683,7 +684,7 @@
         list.push({ x: fx, z: 0, H: f ? figH(f) + (f.h.lift || 0) : 0.8, r: f ? figR(f) : 0.35 });
         if (petShown()) list.push({ x: PET_POS.x, z: PET_POS.z, H: figH(pet) + (pet.h.lift || 0), r: figR(pet) });
       } else if (ctx.trade === 'fishing') {
-        list.push({ x: FISH.x, z: FISH.z, H: 0.3, r: 0.5 });
+        list.push({ x: FISH.x, z: FISH.z, H: 0.3, r: 0.3 });
       } else if (ctx.trade === 'woodcutting') {
         list.push({ x: 1.05, z: -0.15, H: 1.1, r: 0.4 });
       } else list.push({ x: station ? station.x : 0.9, z: station ? station.z : 0.1, H: 0.7, r: 0.45 });
@@ -691,7 +692,7 @@
     }
     function heroPos() {
       if (working()) { var wp = WK.place(ctx.trade, station, Math.PI / 2 - FACE); if (wp) return wp; }
-      if (ctx.mode === 'work' && ctx.trade === 'fishing') return { x: 0.1, z: -1.9, rot: Math.atan2(FISH.x - 0.1, FISH.z + 1.9) };
+      if (ctx.mode === 'work' && ctx.trade === 'fishing') return { x: FISH_STAND.x, z: FISH_STAND.z, rot: Math.atan2(FISH.x - FISH_STAND.x, FISH.z - FISH_STAND.z) };
       return { x: 0, z: HERO_Z, rot: Math.PI / 2 - FACE };
     }
     function camAt(c, D) {
@@ -726,6 +727,7 @@
       if (!camS) camS = { cx: want.cx, cz: want.cz, ly: want.ly, D: want.D, yaw: want.yaw };
       var a = 1 - Math.exp(-dt * 2.2);
       camS.cx += (want.cx - camS.cx) * a; camS.cz += (want.cz - camS.cz) * a; camS.ly += (want.ly - camS.ly) * a; camS.D += (want.D - camS.D) * a; camS.yaw = want.yaw;
+      if (camHold) { camAt(camHold, camHold.D); return camHold; }
       // a slow breath in and out
       camAt(camS, camS.D * (1 + 0.015 * Math.sin(Tm * 0.23)));
       if (shake > 0.3) { cam.position.x += (Math.random() - 0.5) * shake * 0.004 * camS.D; cam.position.y += (Math.random() - 0.5) * shake * 0.004 * camS.D; cam.updateMatrixWorld(true); }
@@ -776,7 +778,7 @@
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
-        if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact });
+        if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash });
       }
       if (heroNext) heroNext.h.update(dt);
       // the companion, at the hero's back in fights
@@ -846,6 +848,9 @@
       else BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr] || 0xffe0a0, last ? 14 : 6, last ? 0.7 : 0.4);
     }
 
+    // the float lands on the water (work3d.js): a small splash
+    function workSplash(p, k) { if (p) BU.burst(p.x, p.y + 0.01, p.z, 0xbcd8e0, Math.round(12 * (k || 1)), 0.45 * (k || 1)); }
+
     // a new game: what the last hero left in the scene goes
     function reset() {
       if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop());
@@ -873,6 +878,7 @@
       frame: frame,
       project: project,
       get renderer() { return R; }, get camera() { return cam; }, get scene() { return scene; },
+      get camHold() { return camHold; }, set camHold(v) { camHold = v || null; },
       info: function () {
         var ri = R.info;
         var fig = function (f) { return f ? { name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), x: +f.h.object3D.position.x.toFixed(2) } : null; };

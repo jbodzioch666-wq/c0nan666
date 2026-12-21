@@ -397,10 +397,10 @@
     mining:         { id: 'mining', name: 'Mining', kind: 'gather', tool: 'pick', group: 'gathering', text: 'Break ore (and now and then a gem) from the veins.' },
     woodcutting:    { id: 'woodcutting', name: 'Woodcutting', kind: 'gather', tool: 'axe', group: 'gathering', text: 'Fell trees for logs; woodworkers plane them into planks.' },
     herbalism:      { id: 'herbalism', name: 'Herbalism', kind: 'gather', tool: 'sickle', group: 'gathering', text: 'Pick herbs for potions and dishes, and fibre plants for cloth.' },
-    fishing:        { id: 'fishing', name: 'Fishing', kind: 'gather', tool: 'harpoon', group: 'gathering', text: 'Spear fish in the pools for the cook.' },
+    fishing:        { id: 'fishing', name: 'Fishing', kind: 'gather', tool: 'harpoon', group: 'gathering', text: 'Cast a line in the pools for fish for the cook.' },
     skinning:       { id: 'skinning', name: 'Skinning', kind: 'gather', tool: 'knife', group: 'gathering', text: 'Hunt the wild grounds for hides; leatherworkers tan them.' },
     smithing:       { id: 'smithing', name: 'Smithing', kind: 'craft', group: 'crafting', text: 'Smelt ore into bars; forge blades, maces, plate and tools.' },
-    woodworking:    { id: 'woodworking', name: 'Woodworking', kind: 'craft', group: 'crafting', text: 'Plane logs into planks; make bows, staves, wands, shields and harpoons.' },
+    woodworking:    { id: 'woodworking', name: 'Woodworking', kind: 'craft', group: 'crafting', text: 'Plane logs into planks; make bows, staves, wands, shields and fishing rods.' },
     leatherworking: { id: 'leatherworking', name: 'Leatherworking', kind: 'craft', group: 'crafting', text: 'Tan hides into leather; stitch leather armour and quivers.' },
     tailoring:      { id: 'tailoring', name: 'Tailoring', kind: 'craft', group: 'crafting', text: 'Weave fibre into cloth; sew robes and grimoires.' },
     alchemy:        { id: 'alchemy', name: 'Alchemy', kind: 'craft', group: 'crafting', text: 'Brew healing draughts for fights and elixirs that last an hour.' },
@@ -414,7 +414,8 @@
     pick:    { id: 'pick', name: 'Pickaxe', trade: 'mining', maker: 'smithing', mat: 'ore' },
     axe:     { id: 'axe', name: 'Felling Axe', trade: 'woodcutting', maker: 'smithing', mat: 'ore' },
     sickle:  { id: 'sickle', name: 'Sickle', trade: 'herbalism', maker: 'smithing', mat: 'ore' },
-    harpoon: { id: 'harpoon', name: 'Harpoon', trade: 'fishing', maker: 'woodworking', mat: 'ore' },
+    // (the fishing rod keeps the id 'harpoon' of the first versions: saves, state.tools, recipe ids harpoon1..12, icon keys)
+    harpoon: { id: 'harpoon', name: 'Fishing Rod', trade: 'fishing', maker: 'woodworking', mat: 'wood' },
     knife:   { id: 'knife', name: 'Skinning Knife', trade: 'skinning', maker: 'smithing', mat: 'ore' }
   };
   var TOOL_IDS = ['pick', 'axe', 'sickle', 'harpoon', 'knife'];
@@ -866,7 +867,7 @@
     TOOL_IDS.forEach(function (k) {
       var To = TOOLS[k];
       add({ id: k + t, trade: To.maker, lvl: lvlAt(t, 0), ins: To.maker === 'woodworking' ? mk('plank' + t, 2, 'bar' + t, 1) : mk('bar' + t, 2),
-        tool: k, name: T.ore + ' ' + To.name });
+        tool: k, name: T[To.mat || 'ore'] + ' ' + To.name });
     });
     // cooking (food: the v1 recipe ids)
     add({ id: 'food' + t, trade: 'cooking', lvl: lvlAt(t, 0), ins: mk('fish' + t, 1), out: 'food' + t, name: 'Grilled ' + T.fish, burn: true });

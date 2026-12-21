@@ -93,9 +93,9 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
 ### Trades
 
 - Gathering (tool): **Mining** (pickaxe; 5% gem), **Woodcutting** (axe), **Herbalism** (sickle; herbs and fibre),
-  **Fishing** (harpoon, made by woodworking), **Skinning** (knife). Crafting: **Smithing** (bars, swords, daggers,
+  **Fishing** (fishing rod, made by woodworking; id `harpoon` kept from v1), **Skinning** (knife). Crafting: **Smithing** (bars, swords, daggers,
   maces, warhammers, greataxes, dirks, censers, relics, plate, picks, axes, sickles, knives), **Woodworking**
-  (planks, bows, staves, wands, shields, harpoons), **Leatherworking** (leather, leather armour, quivers),
+  (planks, bows, staves, wands, shields, fishing rods), **Leatherworking** (leather, leather armour, quivers),
   **Tailoring** (cloth, cloth armour, grimoires), **Alchemy** (healing draughts, elixirs: need a zone good),
   **Cooking** (fish to food; herbed dishes heal x1.5), **Enchanting** (essences into a gear slot: `state.ench[slot]`,
   half a Fine affix of the tier, kept through gear changes), **Jewelcrafting** (rings, amulets).
@@ -523,7 +523,15 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     fine: a DC3D weapon of that shape stands in). The art (2026-12-20): 24 image-to-3D pieces (FLUX.2 klein ->
     TRELLIS.2 -> Blender, 3000 tris, vertex colours; scripts in `tools/afk-art/`): every tool but the loupe (came out
     as a cylinder, dropped), apron_smith, apron_cloth, hat_brim, cap_miner (no hood: it failed). A tool may set
-    `artLen` / `artGrip` to rescale the art and move the grip (the harpoon). Hats sit on the top of the head joint's
+    `artLen` / `artGrip` to rescale the art and move the grip. Fishing (2026-12-20, was a harpoon): a 2.2 m rod
+    (`afk/art/fishrod.js`: the image-to-3D butt with cord grip and winder reel, the cane shaft, wraps and guides added
+    by `tools/afk-art/fishrod.py`; its own copy of the positions bent toward the line each frame, `bd` in the keys; its
+    wood tinted by the rod's tier, `woodMat`: Birch pale ... Sunwood gold, Starpine blue),
+    cast from the bank (`FISH_STAND`, out of the water's mist and the reeds) to the float's spot (`STATION.fishing`):
+    rod back, flick, the float flies and lands with a splash (hook `splash`), bobs and twitches, dips at the bite, the
+    strike upward is the impact (at the float), the left hand winds the reel and the float comes back. The line is a
+    thin tube (a GL line is lost on the water), the float a lathe; `info().work.fish` {phase hang|fly|wait|reel,
+    float, water, at}, `info().work.t` the track time. Rod icons: `harpoon1..10.webp` (tier looks as other tools). Hats sit on the top of the head joint's
     own mesh box, square to the head. Work clothes (`CLOTHES`): the look rebuilt with a trade's jerkin or
     robe, trousers, gloves and an art hat / apron; the class weapon, shield, helmet, cape and quiver are put away,
     a worn chest of a fitting family is kept. `info()` (in `scene.info().work`): pose, key, blend, impacts, tip, IK
@@ -621,7 +629,7 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
 - Other: `useItem(state, key)` (food, potion or elixir; why: none|full health|level|stronger active|cannot use), `setPet(state, fam)`
   (Stalker only), guide as before (`guideView`, `guideHide`, `guideCount`).
 - State v2 adds: `faction`, `pet {fam, tamed}` (Stalker) or null, `hero.buffs {might|guard|swift: {key, v,
-  until}}`, `gear.ring1/ring2/neck`, 13 `trades`, 5 `tools` (pick, axe, sickle, harpoon, knife), `ench {slot: {tier,
+  until}}`, `gear.ring1/ring2/neck`, 13 `trades`, 5 `tools` (pick, axe, sickle, harpoon (the fishing rod), knife), `ench {slot: {tier,
   stat}}`, `collection {key: {n, first}}`, `stats.rares/rareKills/potions/collected`, `migratedFrom`.
 - Migration v1 -> v2 (`migrate`): items get ilvl (= tier level, same stats) and fam; the new slots, trades, tools,
   buffs, ench, collection, stats are filled; hero XP is trimmed to below the new level's need; a Stalker gets the

@@ -34,7 +34,9 @@
   // blade's middle), the DC3D basis standing in until the art exists, two: where the second hand holds the handle (m from the grip)
   var TOOLS = {
     pickaxe: { m: 0.9, c: 'face', fb: 'War Pick', two: -0.16 }, woodaxe: { m: 0.9, c: 'face', fb: 'Battleaxe', two: -0.16 },
-    sickle: { m: 0.45, c: 'mid', fb: 'Sickle' }, harpoon: { m: 1.8, c: 'end', fb: 'Spear', two: 0.24, artLen: 1.8, artGrip: 0.1 }, skinknife: { m: 0.25, c: 'end', fb: 'Dagger' },
+    sickle: { m: 0.45, c: 'mid', fb: 'Sickle' }, skinknife: { m: 0.25, c: 'end', fb: 'Dagger' },
+    // (the fishing rod: 2.2 m, the right hand on the cord grip, the left on the reel above it; bend: its shaft bows under the line)
+    fishrod: { m: 2.2, c: 'end', fb: 'Spear', two: 0.17, bend: true, wood: true },
     smithhammer: { m: 0.4, c: 'face', fb: 'Light Hammer' }, tongs: { m: 0.5, c: 'end' }, saw: { m: 0.65, c: 'mid', fb: 'Dagger' },
     mallet: { m: 0.35, c: 'face', fb: 'Club' }, chisel: { m: 0.25, c: 'end', fb: 'Dagger' }, awl: { m: 0.15, c: 'end', fb: 'Dagger' },
     headknife: { m: 0.16, c: 'end', fb: 'Dagger' }, shears: { m: 0.25, c: 'end', fb: 'Dagger' }, needle: { m: 0.1, c: 'end', fb: 'Dagger' },
@@ -43,7 +45,7 @@
     loupe: { m: 0.08, c: 'end' }
   };
   // the gathering tools of the rules (state.tools) by trade
-  var GATHER_TOOL = { mining: 'pick', woodcutting: 'axe', herbalism: 'sickle', fishing: 'harpoon', skinning: 'knife' };
+  var GATHER_TOOL = { mining: 'pick', woodcutting: 'axe', herbalism: 'sickle', fishing: 'harpoon', skinning: 'knife' };   // (the rules' fishing rod keeps the id 'harpoon')
 
   // the work clothes: the chest's family and colour when the worn chest doesn't fit (keep: the worn chest's families that do),
   // gloves (worn hide gloves stay, else plain ones), a hat and an apron (art); no helm, shield, cape or class weapon
@@ -101,16 +103,20 @@
         K: { tw: 0.1, g: [-0.04, 0.24, 0.22], v: [0.6, 0.5, 0.6], l: [0.14, 0.3, 0.2] }
       },
       track: [[-1.1, 'R'], [-0.45, 'W', 'io'], [0, 'H', 'in'], [0.35, 'K', 'out'], [0.9, 'R', 'io']] },
-    fishing: { tool: 'harpoon', kind: 'strike', n: 1, at: 'H', fish: true,
-      base: { f: [0.09, 0.1, -0.09, -0.1], a: [-1, 0, 0] },
+    // fishing with a rod from the bank: the rod back over the right shoulder, flicked forward, the line and float fly out and land
+    // on the water; a wait with small twitches while the float bobs; the bite, a strike upward (the impact: the catch, a splash at
+    // the float), the reel wound and the float back at the tip. bd: the rod's bend (m at the tip; + bows toward the line)
+    fishing: { tool: 'fishrod', kind: 'strike', n: 1, at: 'S', fish: { cast: -1.74, land: -1.28, reel: 0.08, home: 0.62 },
+      base: { f: [0.1, 0.12, -0.09, -0.08], a: [-1, 0, 0] },
       keys: {
-        R: { d: 0.03, ln: 0.18, g: [-0.06, 0.52, 0.16], v: [0.05, -0.45, 0.89] },
-        W: { d: 0.0, ln: 0.0, tw: -0.12, hx: 0.25, g: [-0.1, 0.7, 0.2], v: [0.05, -0.5, 0.86] },
-        H: { d: 0.08, ln: 0.4, hx: 0.4, p: [-0.04, -0.03, 0.67], v: [0.0, -0.78, 0.62] },
-        K: { d: 0.07, ln: 0.38, hx: 0.4, p: [-0.04, -0.02, 0.66], v: [0.0, -0.77, 0.63] },
-        B: { d: 0.04, ln: 0.25, g: [-0.06, 0.5, 0.16], v: [0, -0.55, 0.83] }
+        C: { d: 0.02, ln: -0.06, tw: -0.3, hy: -0.1, hx: -0.12, g: [-0.11, 0.74, 0.0], v: [0.12, 0.72, -0.68], bd: 0.1 },
+        F: { d: 0.04, ln: 0.14, tw: 0.04, hx: 0.05, g: [-0.08, 0.64, 0.22], v: [0.03, 0.62, 0.78], bd: -0.26 },
+        L: { d: 0.05, ln: 0.2, tw: 0.06, hx: 0.12, g: [-0.07, 0.52, 0.24], v: [0.02, 0.22, 0.97], bd: 0.04 },
+        W: { d: 0.04, ln: 0.12, tw: 0.02, hx: 0.16, g: [-0.07, 0.5, 0.2], v: [0.02, 0.4, 0.92], bd: 0.07 },
+        S: { d: 0.0, ln: -0.08, tw: -0.06, hx: 0.06, g: [-0.07, 0.68, 0.13], v: [0.02, 0.94, 0.34], bd: 0.55 },
+        Q: { d: 0.02, ln: 0.0, tw: -0.04, hx: 0.1, g: [-0.07, 0.6, 0.17], v: [0.02, 0.76, 0.65], bd: 0.32 }
       },
-      track: [[-1.6, 'R'], [-0.45, 'W', 'io'], [0, 'H', 'in'], [0.35, 'K'], [0.85, 'B', 'io'], [1.5, 'R', 'io']] },
+      track: [[-2.0, 'C'], [-1.74, 'F', 'in'], [-1.56, 'L', 'out'], [-1.1, 'W', 'io'], [-0.1, 'W'], [0, 'S', 'in'], [0.3, 'Q', 'out'], [0.62, 'Q'], [0.9, 'C', 'io']] },
     skinning: { tool: 'skinknife', kind: 'strike', n: 3, at: 'H',
       base: { d: 0.2, ln: 0.55, hx: 0.3, f: KNEEL, a: [-1, 0, 0] },
       keys: {
@@ -179,7 +185,7 @@
   };
   // where each trade's work is met (world; the places' own pieces in scenery3d.js): the point the key 'at' lands on
   var STATION = {
-    fishing: { x: 1.5, z: -3.6 },
+    fishing: { x: 1.6, z: -3.9 },          // where the float lands (the Mire's open water past the reeds); the hero stands on the bank
     smithing: { x: 0.72, z: 0.16 },        // the anvil's face
     woodworking: { x: 0.7, z: 0.1 },       // the trestle bench's near edge
     leatherworking: { x: 0.62, z: 0.3 },
@@ -189,6 +195,7 @@
     enchanting: { x: 0.62, z: -0.06 },     // the stone held up before the shrine
     jewelcrafting: { x: 0.72, z: 0.08 }
   };
+  var FISH_STAND = { x: 0.95, z: -1.5 }, WATER_Y = -0.07;   // the bank, short of the reeds and the mist on the water; the Mire's water
 
   function ease(u, e) {
     if (e === 'in') return Math.pow(u, 2.2);
@@ -251,6 +258,13 @@
       MATS[key] = m; return m;
     }
     function restMat() { return MATS.rest || (MATS.rest = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 })); }
+    // a wooden tool's wood by its tier (the rod: Birch, Ash, Yew, Ironbark, Bloodwood, Ghostwood, Stormoak, Sunwood, Duskwillow,
+    // Starpine, Aetherwood, Worldroot), multiplied into the art's own colours; the finer woods glossier
+    var WOOD_TINT = ['#fff4e0', '#e8d8c0', '#b89a80', '#a8a8a0', '#c87068', '#e8ecec', '#8a8478', '#ffd890', '#9a88a8', '#7088b8', '#88d0c8', '#c0a070'];
+    function woodMat(tier) {
+      var i = Math.max(0, Math.min(11, (tier || 1) - 1)), k = 'wood' + i;
+      return MATS[k] || (MATS[k] = new T.MeshStandardMaterial({ vertexColors: true, color: new T.Color(WOOD_TINT[i]), roughness: 0.74 - i * 0.03, metalness: 0, emissive: new T.Color(i >= 9 ? WOOD_TINT[i] : 0x000000), emissiveIntensity: i >= 9 ? 0.06 : 0 }));
+    }
     function glowMat(col) { var k = 'glow' + col; return MATS[k] || (MATS[k] = new T.MeshStandardMaterial({ color: col, emissive: new T.Color(col), emissiveIntensity: 1.4, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92 })); }
 
     // a tool (or a piece of clothing) as a group in its own metres frame (handle +Y, face +Z)
@@ -258,7 +272,7 @@
       var G = artGeo(name); if (!G) return null;
       var g = new T.Group(), Tl = TOOLS[name]; g.name = 'afkArt:' + name;
       if (Tl && Tl.glow) { var gm = new T.Mesh(G.all, restMat().clone()); gm.material.emissive = new T.Color(Tl.glow); gm.material.emissiveIntensity = 0.8; g.add(gm); }
-      else if (tint) { if (G.rest) g.add(new T.Mesh(G.rest, restMat())); if (G.metal) g.add(new T.Mesh(G.metal, metalMat(tier, temper))); }
+      else if (tint) { if (G.rest) g.add(new T.Mesh(G.rest, Tl && Tl.wood ? woodMat(tier) : restMat())); if (G.metal) g.add(new T.Mesh(G.metal, metalMat(tier, temper))); }
       else g.add(new T.Mesh(G.all, restMat()));
       g.traverse(function (m) { if (m.isMesh) { m.castShadow = true; m.userData.afkOwn = true; } });
       var box = G.box;
@@ -268,8 +282,32 @@
         var inner = new T.Group(); while (g.children.length) inner.add(g.children[0]); inner.scale.setScalar(k); inner.position.y = dy; g.add(inner);
         box = [box[0] * k, box[1] * k + dy, box[2] * k, box[3] * k, box[4] * k + dy, box[5] * k];
       }
-      return { g: g, box: box, art: true, name: name };
+      var P = { g: g, box: box, art: true, name: name };
+      // (a rod that bends: its own copy of the positions, bent along its length each frame by bendRod)
+      if (Tl && Tl.bend) {
+        var pa = null, rest = null;
+        g.traverse(function (m) {
+          if (!m.isMesh) return;
+          if (!pa) { rest = m.geometry.attributes.position.array.slice(); pa = new T.BufferAttribute(rest.slice(), 3); }
+          var gg = new T.BufferGeometry(); gg.setAttribute('position', pa); gg.setAttribute('normal', m.geometry.attributes.normal); gg.setAttribute('color', m.geometry.attributes.color);
+          gg.setIndex(m.geometry.index); gg.computeBoundingSphere(); m.geometry = gg; m.frustumCulled = false;
+        });
+        P.own = true; P.bend = { attr: pa, rest: rest, len: box[4], b: 0 };
+      }
+      return P;
     }
+    // the rod bowed: b metres at the tip toward +Z (the line's side), a quadratic bend kept near its length
+    function bendRod(P, b) {
+      var Bd = P && P.bend; if (!Bd || !Bd.attr || Math.abs(b - Bd.b) < 2e-4) return;
+      Bd.b = b;
+      var a = Bd.attr.array, r = Bd.rest, L = Bd.len, L4 = L * L * L * L;
+      for (var i = 0; i < a.length; i += 3) {
+        var y = r[i + 1]; if (y <= 0) continue;
+        var u = y / L; a[i + 2] = r[i + 2] + b * u * u; a[i + 1] = y - 2 * b * b * y * y * y / (3 * L4);
+      }
+      Bd.attr.needsUpdate = true;
+    }
+    function rodTip(P) { var b = P.bend ? P.bend.b : 0, L = P.box[4]; return [0, L - 2 * b * b / (3 * L), b]; }
     // the stand-in: the figure's own DC3D weapon (built from the look's basis) or, for the runestone, DC3D's crystal
     function fallbackPiece(name, fig) {
       var Tl = TOOLS[name]; if (!Tl || !Tl.fb) return null;
@@ -424,9 +462,112 @@
       if (P.g.parent) P.g.parent.remove(P.g);
       if (P.own) P.g.traverse(function (m) { if (m.geometry) m.geometry.dispose(); });
     }
+    // ---------------------------------------------------------------- the fishing line and its float (world pieces)
+    var FLOAT_GEO = null, FLOAT_MAT = null, LINE_MAT = null, LINE_N = 24;
+    // a cork float: a dark stem, the cork body, a white band and a red cap (a lathe in metres, its foot at the origin)
+    function floatGeo() {
+      if (FLOAT_GEO) return FLOAT_GEO;
+      var pr = [[0, 0], [0.0025, 0.0], [0.0028, 0.025], [0.009, 0.04], [0.016, 0.055], [0.019, 0.07], [0.016, 0.085], [0.009, 0.097], [0.0042, 0.103], [0.004, 0.13], [0.0038, 0.142], [0, 0.145]];
+      var g = new T.LatheGeometry(pr.map(function (q) { return new T.Vector2(q[0], q[1]); }), 14);
+      var pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new T.Color();
+      for (var i = 0; i < pos.count; i++) {
+        var y = pos.getY(i);
+        c.set(y < 0.03 ? 0x3a2e22 : y < 0.072 ? 0xb08a58 : y < 0.1 ? 0xe8e2d4 : 0xc8281e).convertSRGBToLinear();
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeVertexNormals(); g.translate(0, -0.06, 0); g.userData.keep = true;
+      FLOAT_GEO = g; FLOAT_MAT = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
+      LINE_MAT = new T.MeshBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.9 });   // (dark linen line: it reads on the pale water)
+      return g;
+    }
+    function lineKit(K2, O) {
+      if (K2.fl) return K2.fl;
+      floatGeo();
+      // the line: a thin four-sided tube along LINE_N points (a GL line is one pixel, lost on the water), rebuilt in place each frame
+      var lg = new T.BufferGeometry(), idx = [];
+      lg.setAttribute('position', new T.BufferAttribute(new Float32Array(LINE_N * 4 * 3), 3));
+      for (var i = 0; i < LINE_N - 1; i++) for (var j = 0; j < 4; j++) { var a0 = i * 4 + j, a1 = i * 4 + (j + 1) % 4; idx.push(a0, a0 + 4, a1, a1, a0 + 4, a1 + 4); }
+      lg.setIndex(idx);
+      var line = new T.Mesh(lg, LINE_MAT); line.frustumCulled = false; line.name = 'afkFishLine';
+      line.userData.pts = new Float32Array(LINE_N * 3);
+      var fl = new T.Mesh(FLOAT_GEO, FLOAT_MAT); fl.scale.setScalar(WPM * 1.5); fl.castShadow = true; fl.name = 'afkFloat';   // (a big pike float: it reads at the scene's distance)
+      K2.fl = { line: line, float: fl, pos: new T.Vector3(), rel: new T.Vector3(), from: new T.Vector3(), t: null, init: false, on: false };
+      return K2.fl;
+    }
+    function lineShow(K2, O, on) {
+      var F = K2.fl; if (!F) return;
+      if (on && !F.on && O.parent) { O.parent.add(F.line); O.parent.add(F.float); F.on = true; F.init = false; }
+      else if (!on && F.on) { if (F.line.parent) F.line.parent.remove(F.line); if (F.float.parent) F.float.parent.remove(F.float); F.on = false; }
+    }
+    // where the float is at track time t (the rod's tip at the world point tw), and the line between
+    var FV = new T.Vector3(), FW = new T.Vector3(), FC = new T.Vector3();
+    function fishLine(K2, O, S, kt, tw, dt, hooks) {
+      var F = K2.fl, X = S.fish, t = kt.t, st = STATION.fishing, prev = F.t;
+      FW.set(st.x, WATER_Y, st.z);
+      var hang = FV.copy(tw); hang.y -= 0.085;
+      var sag = 0, phase;
+      if (!F.init) { F.pos.copy(hang); F.init = true; }
+      if (t > X.cast && t < X.land) {
+        phase = 'fly';
+        if (prev == null || prev <= X.cast || prev >= X.land) F.rel.copy(F.pos);
+        var u = (t - X.cast) / (X.land - X.cast), e = 1 - Math.pow(1 - u, 1.6);
+        F.pos.lerpVectors(F.rel, FW, e); F.pos.y += Math.sin(Math.PI * u) * 0.32 * (1 - u * 0.3);
+        sag = 0.04;
+      } else if (t >= X.land && t < 0) {
+        phase = 'wait';
+        if (prev != null && prev < X.land && hooks && hooks.splash) hooks.splash(FW, 0.6);
+        // bobbing, and the bite just before the strike: quick dips
+        var bob = 0.004 * Math.sin(Tm * 2.6) + 0.002 * Math.sin(Tm * 4.3), bite = t > -0.5 ? (t + 0.5) / 0.5 : 0;
+        F.pos.set(FW.x + 0.01 * Math.sin(Tm * 0.7), WATER_Y + 0.004 + bob - bite * 0.016 * (0.5 + 0.5 * Math.sin(t * 46)), FW.z);
+        sag = bite > 0 ? 0.1 : 0.22;
+      } else if (t >= 0 && t < X.home) {
+        phase = 'reel';
+        if (prev == null || prev < 0 || prev >= X.home) F.from.copy(F.pos);
+        if (t < X.reel) { F.pos.copy(F.from); F.pos.y = WATER_Y + 0.01; }
+        else {
+          var v = (t - X.reel) / (X.home - X.reel), ev = v * v * (3 - 2 * v);
+          F.pos.lerpVectors(F.from, hang, ev); F.pos.y += Math.sin(Math.PI * v) * 0.12 * v;
+        }
+        sag = 0.02;
+      } else {
+        phase = 'hang';
+        F.pos.lerp(hang, 1 - Math.exp(-dt * 9));
+      }
+      F.t = t; F.phase = phase;
+      F.float.position.copy(F.pos);
+      // the line: tip to float, sagging as the phase has it (a quadratic curve; its middle sags half the control's drop)
+      var a = F.line.userData.pts, d = tw.distanceTo(F.pos);
+      FC.addVectors(tw, F.pos).multiplyScalar(0.5); FC.y -= sag * d * 2;
+      for (var i = 0; i < LINE_N; i++) {
+        var s2 = i / (LINE_N - 1), m0 = (1 - s2) * (1 - s2), m1 = 2 * s2 * (1 - s2), m2 = s2 * s2;
+        a[i * 3] = m0 * tw.x + m1 * FC.x + m2 * F.pos.x;
+        a[i * 3 + 1] = Math.max(WATER_Y + 0.002, m0 * tw.y + m1 * FC.y + m2 * F.pos.y);
+        a[i * 3 + 2] = m0 * tw.z + m1 * FC.z + m2 * F.pos.z;
+      }
+      tubeLine(F.line, a, 0.0028);
+    }
+    // the tube around the line's points: four corners square to each point's tangent
+    function tubeLine(m, a, r) {
+      var o = m.geometry.attributes.position.array, n = a.length / 3;
+      for (var i = 0; i < n; i++) {
+        var i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
+        var tx = a[i1 * 3] - a[i0 * 3], ty = a[i1 * 3 + 1] - a[i0 * 3 + 1], tz = a[i1 * 3 + 2] - a[i0 * 3 + 2], tl = Math.hypot(tx, ty, tz) || 1;
+        tx /= tl; ty /= tl; tz /= tl;
+        // u = t x up (or x), w = t x u
+        var ux = ty * 0 - tz * 1, uy = tz * 0 - tx * 0, uz = tx * 1 - ty * 0, ul = Math.hypot(ux, uy, uz);
+        if (ul < 1e-3) { ux = 0; uy = tz; uz = -ty; ul = Math.hypot(ux, uy, uz) || 1; }
+        ux /= ul; uy /= ul; uz /= ul;
+        var wx = ty * uz - tz * uy, wy = tz * ux - tx * uz, wz = tx * uy - ty * ux;
+        for (var j = 0; j < 4; j++) {
+          var cu = j === 0 ? r : j === 2 ? -r : 0, cw = j === 1 ? r : j === 3 ? -r : 0, k = (i * 4 + j) * 3;
+          o[k] = a[i * 3] + ux * cu + wx * cw; o[k + 1] = a[i * 3 + 1] + uy * cu + wy * cw; o[k + 2] = a[i * 3 + 2] + uz * cu + wz * cw;
+        }
+      }
+      m.geometry.attributes.position.needsUpdate = true;
+    }
     function detach(fig) {
       var K2 = fig && fig.afkWork; if (!K2) return;
-      dropPiece(K2.tool); dropPiece(K2.off); dropPiece(K2.hat); dropPiece(K2.apron);
+      dropPiece(K2.tool); dropPiece(K2.off); dropPiece(K2.hat); dropPiece(K2.apron); lineShow(K2, null, false);
       if (K2.gR.parent) K2.gR.parent.remove(K2.gR); if (K2.gL.parent) K2.gL.parent.remove(K2.gL);
       fig.afkWork = null;
     }
@@ -496,9 +637,9 @@
       var j = 0;
       while (j < tr.length - 2 && t >= tr[j + 1][0]) j++;
       var A = tr[j], B = tr[j + 1], ww = (t - A[0]) / Math.max(1e-6, B[0] - A[0]);
-      return { a: A[1], b: B[1], w: ease(Math.max(0, Math.min(1, ww)), B[2]), stroke: cyc.n * 64 + k, phase: u / cyc.dur, hit: (k > 0 || cyc.hitOnce) && tA <= 0.06, last: k === 0 };
+      return { a: A[1], b: B[1], w: ease(Math.max(0, Math.min(1, ww)), B[2]), stroke: cyc.n * 64 + k, phase: u / cyc.dur, hit: (k > 0 || cyc.hitOnce) && tA <= 0.06, last: k === 0, t: t };
     }
-    var NUMS = ['d', 'ln', 'tw', 'tz', 'hy', 'hx'], VECS = ['f', 'p', 'g', 'v', 'a', 'l', 'lp', 'lv', 'la'];
+    var NUMS = ['d', 'ln', 'tw', 'tz', 'hy', 'hx', 'bd'], VECS = ['f', 'p', 'g', 'v', 'a', 'l', 'lp', 'lv', 'la'];
     function fullKey(S, name) {
       var k = S.keys[name], b = S.base, o = {};
       NUMS.forEach(function (n) { o[n] = k[n] != null ? k[n] : b[n] != null ? b[n] : 0; });
@@ -562,6 +703,10 @@
       var away = blend > 0.02, fb = fig.afkFbWeapon;
       if (r.weapon && r.weapon !== fb) r.weapon.visible = !away;
       ['shield', 'offWpn', 'tomeG', 'cape'].forEach(function (k) { var x = r[k]; if (x && x.isObject3D) x.visible = !away; });
+      // the fishing line and float: out while the rod is
+      var fishOn = !!(live && S.fish && K2.tool && blend > 0.3);
+      if (fishOn) lineKit(K2, O);
+      lineShow(K2, O, fishOn);
       if (blend <= 0) { stat.pose = null; return; }
       if (K2.tool) K2.tool.g.visible = blend > 0.3;
       if (K2.off) K2.off.g.visible = blend > 0.3;
@@ -570,6 +715,14 @@
       var kt = keyAt(S, Tm), A = fullKey(S, kt.a), B = fullKey(S, kt.b), w = kt.w, key = {};
       NUMS.forEach(function (n) { key[n] = A[n] + (B[n] - A[n]) * w; });
       key.f = lerpA(A.f, B.f, w);
+      // fishing: small twitches of the rod while the float waits, quick ones as the fish bites
+      var Xf = S.fish, tk = kt.t;
+      if (Xf && tk != null && tk > Xf.land && tk < -0.04) {
+        var tq = Math.max(0, Math.sin(Tm * 1.3) * Math.sin(Tm * 3.7) - 0.3) * 0.12 + (tk > -0.5 ? 0.035 * Math.sin(tk * 46) : 0);
+        A = Object.assign({}, A, { v: [A.v[0], A.v[1] + tq, A.v[2]] }); B = Object.assign({}, B, { v: [B.v[0], B.v[1] + tq, B.v[2]] });
+        key.bd += tk > -0.5 ? 0.05 * (0.5 + 0.5 * Math.sin(tk * 46)) : 0;
+      }
+      if (K2.tool && K2.tool.bend) bendRod(K2.tool, key.bd);
       var P = K2.tool, G = mixGrip(gripOf(A, P), gripOf(B, P), w);
       var eye = A.l === 'eye' || B.l === 'eye';
       var Lt = eye ? null : (A.l && B.l ? lerpA(A.l, B.l, w) : A.l || B.l);
@@ -608,7 +761,11 @@
       // the left: its own tool, the handle, a point, or the eye
       var lt = null;
       if (GL) { lt = new T.Vector3().fromArray(GL.g); O.localToWorld(lt); }
-      else if (P && P.two && G) { lt = new T.Vector3(0, P.s2, 0); P.g.localToWorld(lt); }
+      else if (P && P.two && G) {
+        // (on a rod's reel: winding the line in, the hand turning the crank)
+        var cr = Xf && tk != null && tk > Xf.reel && tk < Xf.home ? Math.sin(Math.PI * (tk - Xf.reel) / (Xf.home - Xf.reel)) : 0, th = Tm * 13;
+        lt = new T.Vector3(0.035 * cr * Math.cos(th), P.s2, 0.035 * cr * (1 + Math.sin(th))); P.g.localToWorld(lt);
+      }
       else if (eye && r.head) { var hp = new T.Vector3(); r.head.getWorldPosition(hp); O.worldToLocal(hp); hp.x += 0.03; hp.y -= 0.0; hp.z += 0.1; lt = O.localToWorld(hp); }
       else if (Lt) { lt = new T.Vector3().fromArray(Lt); O.localToWorld(lt); }
       else if (A.lp || B.lp) {
@@ -630,14 +787,21 @@
         for (i = 0; i < J.length; i++) J[i].o[J[i].k][J[i].ax] = K2.dc[i] + (K2.sol[i] - K2.dc[i]) * blend;
         O.updateMatrixWorld(true); if (G) setGripQuat(K2.gR, wq); if (wq2) setGripQuat(K2.gL, wq2);
       }
+      // ---- the line from the rod's (bent) tip to the float
+      if (fishOn && K2.fl && K2.fl.on && P && tk != null) {
+        O.updateMatrixWorld(true);
+        var tw = new T.Vector3().fromArray(rodTip(P)); P.g.localToWorld(tw);
+        fishLine(K2, O, S, kt, tw, dt, hooks);
+      }
       // ---- the stroke lands: at the tool's working end
       stat.err = [+(K2.arm[0].err || 0).toFixed(3), +(lt ? K2.arm[1].err || 0 : 0).toFixed(3), +(K2.legs[0].ch.err || 0).toFixed(3), +(K2.legs[1].ch.err || 0).toFixed(3)];
-      stat.pose = trade; stat.phase = +kt.phase.toFixed(3); stat.key = kt.a + '>' + kt.b + ':' + w.toFixed(2);
+      stat.pose = trade; stat.phase = +kt.phase.toFixed(3); stat.t = kt.t != null ? +kt.t.toFixed(3) : null; stat.key = kt.a + '>' + kt.b + ':' + w.toFixed(2);
       if (kt.hit && blend > 0.8 && kt.stroke !== fired && hooks && hooks.impact) {
         fired = kt.stroke; stat.impacts++;
         var tip = null;
         O.updateMatrixWorld(true);
-        if (P) { tip = new T.Vector3().fromArray(P.c); P.g.localToWorld(tip); }
+        if (fishOn && K2.fl && K2.fl.on) tip = K2.fl.pos.clone();   // (fishing: the strike, at the float)
+        else if (P) { tip = new T.Vector3().fromArray(P.c); P.g.localToWorld(tip); }
         else if (G) { tip = new T.Vector3().fromArray(G.g); O.localToWorld(tip); }
         stat.tip = tip ? [+tip.x.toFixed(3), +tip.y.toFixed(3), +tip.z.toFixed(3)] : null;
         hooks.impact(trade, tip, !!kt.last);
@@ -646,6 +810,8 @@
     // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
     function place(trade, station, rot0) {
       var S = TRADES[trade]; if (!S || S.at == null) return null;
+      // (fishing: on the bank, facing where the float lands)
+      if (S.fish) return { x: FISH_STAND.x, z: FISH_STAND.z, rot: Math.atan2(STATION.fishing.x - FISH_STAND.x, STATION.fishing.z - FISH_STAND.z) };
       var rot = S.rot != null ? S.rot : rot0;
       var key = fullKey(S, S.at === 'H' ? 'H' : S.track[0][1]);
       var pc = key.p || key.g; if (!pc) return null;
@@ -659,16 +825,16 @@
         st = { x: S.tree.x - fx * S.tree.r, z: S.tree.z - fz * S.tree.r };
       }
       if (!st) return null;
-      if (S.fish) rot = Math.atan2(st.x - 0.1, st.z + 1.9);
       cs = Math.cos(rot); sn = Math.sin(rot);
       return { x: st.x - (pc[0] * cs + pc[2] * sn), z: st.z - (-pc[0] * sn + pc[2] * cs), rot: rot };
     }
     function info(fig, ctx, spec) {
       var trade = ctx && ctx.trade, S = TRADES[trade], K2 = fig && fig.afkWork, tt = toolTier(trade, spec, ctx && ctx.tier);
       return {
-        pose: stat.pose, key: stat.key, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
+        pose: stat.pose, key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
         tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
         off: K2 && K2.off ? { name: K2.off.name, art: !!K2.off.art } : (S && S.off && stat.pose ? { name: S.off, art: false, missing: true } : null),
+        fish: K2 && K2.fl && K2.fl.on ? { phase: K2.fl.phase || null, float: [+K2.fl.pos.x.toFixed(3), +K2.fl.pos.y.toFixed(3), +K2.fl.pos.z.toFixed(3)], water: WATER_Y, at: [STATION.fishing.x, STATION.fishing.z] } : null,
         clothes: S && stat.pose ? { trade: trade, chest: CLOTHES[trade].fam, hat: K2 && K2.hat ? CLOTHES[trade].hat : null, apron: K2 && K2.apron ? CLOTHES[trade].apron : null } : null,
         art: Object.assign({}, ART_ST)
       };
@@ -677,5 +843,5 @@
       TRADES: TRADES, TOOLS: TOOLS, CLOTHES: CLOTHES };
   }
 
-  window.AFKWork = { create: create, TRADES: TRADES, TOOLS: TOOLS, CLOTHES: CLOTHES, GATHER_TOOL: GATHER_TOOL };
+  window.AFKWork = { create: create, TRADES: TRADES, TOOLS: TOOLS, CLOTHES: CLOTHES, GATHER_TOOL: GATHER_TOOL, FISH: { stand: FISH_STAND, float: STATION.fishing, water: WATER_Y } };
 })();

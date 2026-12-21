@@ -4,6 +4,8 @@ M = {
  'woodaxe': ('woodaxe2_2001', "a felling axe (hickory haft, forged iron head)", 0.9, {'gripf': 0.1}),
  'sickle': ('sickle_1001', "a harvest sickle (curved iron blade, turned wooden handle)", 0.5, {'gripf': 0.12}),
  'harpoon': ('harpoon2_2003', "a fishing harpoon (barbed iron head on an ash shaft)", 1.4, {'gripf': 0.35}),
+ # the fishing rod's butt (2026-12-20, replaced the harpoon): process.py with these, then fishrod.py adds the cane shaft to 2.2 m
+ 'rodbutt': ('rodbutt_1002466947254_trellis', "a fishing rod's butt: cord grip, wooden winder reel", 0.55, {'gripf': 0.3, 'autoZ': False, 'tris': 2000}),
  'skinknife': ('skinknife_1001', "a skinning knife (antler handle)", 0.28, {'gripf': 0.18, 'flip': ['Y']}),
  'smithhammer': ('smithhammer_1002', "a smith's cross-peen hammer", 0.38, {'gripf': 0.2}),
  'tongsOld': ('tongs_1001', "blacksmith's forge tongs", 0.55, {'gripf': 0.15, 'flip': ['Y'], 'bright': 0.2}),

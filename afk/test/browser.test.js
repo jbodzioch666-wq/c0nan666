@@ -1161,6 +1161,16 @@ test('work-poses', async () => {
     check(!i.look.classWeapon && !i.look.shield && !i.look.head && !i.look.cape, tr + ': fight gear still out ' + JSON.stringify(i.look));
     check(i.look.chest && i.look.chest.indexOf(W.clothes[tr].fam) === 0 && i.work.clothes && i.work.clothes.trade === tr, tr + ': work clothes ' + JSON.stringify(i.look) + ' ' + JSON.stringify(i.work.clothes));
     check(i.work.tip && i.work.err && i.work.err[0] < 0.07, tr + ': the tool did not reach its work ' + JSON.stringify(i.work.err));
+    if (tr === 'fishing') {
+      // a rod from the bank: the strike lands at the float on the water, the float flies out on the cast and lies on the water
+      // while the hero waits, and the hero's feet are on dry ground (the bank, out of the water's mist)
+      const f = i.work.fish, tp = i.work.tip;
+      check(f && Math.abs(tp[1] - f.water) < 0.05 && Math.hypot(tp[0] - f.at[0], tp[2] - f.at[1]) < 0.15, 'fishing: the strike is not at the float on the water ' + JSON.stringify(tp) + ' ' + JSON.stringify(f));
+      await waitFn(page, () => { const w = __afk.scene.info().work; return w.fish && w.fish.phase === 'fly' && w.fish.float[1] > 0.1; }, null, 20000);
+      await waitFn(page, () => { const w = __afk.scene.info().work; return w.fish && w.fish.phase === 'wait' && Math.abs(w.fish.float[1] - w.fish.water) < 0.03; }, null, 20000);
+      const st = await page.evaluate(() => { const h = __afk.scene.info().hero, s = AFKWork.FISH; return { x: h.x, stand: s.stand, float: s.float }; });
+      check(Math.abs(st.x - st.stand.x) < 0.01 && st.stand.z > -1.6 && Math.hypot(st.float.x - st.stand.x, st.float.z - st.stand.z) > 1.8, 'fishing: the hero is not on the bank ' + JSON.stringify(st));
+    }
   }
   // to a fight: the class's weapon and the fight look come back, the work pose and tool go
   await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
