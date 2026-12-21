@@ -41,6 +41,10 @@ for _ in range(4000):
 Pm = ~out
 Plin = np.where(P <= 0.04045, P / 12.92, ((P + 0.055) / 1.055) ** 2.4)
 u = V[:, 0] * K + TX; v = TY - V[:, 2] * K
+hf = fit.get('head')
+if hf:   # (the head's own fit, blended in over the 5 cm under the chin: the photo's eyes on the model's sockets)
+    hw = np.clip((V[:, 2] - hf['z0'] + 0.06) / 0.05, 0, 1)
+    u = u * (1 - hw) + (V[:, 0] * hf['k'] + hf['tx']) * hw; v = v * (1 - hw) + (hf['ty'] - V[:, 2] * hf['k']) * hw
 ui = np.clip(np.round(u).astype(int), 0, PW - 1); vi_ = np.clip(np.round(v).astype(int), 0, PH - 1)
 inimg = (u >= 0) & (u < PW) & (v >= 0) & (v < PH)
 # seen from the front: the first surface a ray from -Y meets at this x, z is this point
@@ -61,6 +65,12 @@ er = Pm.copy()   # the photo's own edge (its background) is not projected: the m
 for _ in range(3):
     e2 = er.copy(); e2[1:] &= er[:-1]; e2[:-1] &= er[1:]; e2[:, 1:] &= er[:, :-1]; e2[:, :-1] &= er[:, 1:]; er = e2
 w = vis * facing * inimg * er[vi_, ui]
+# the middle of the face takes the photo whatever the ray found (a crease under an eye or beside the nose hid points from the ray, and
+# the model's own grey showed through there): the front half of the head, 5.5 cm either side of the middle, chin to brow
+_hm = (V[:, 2] > HF + 0.02) & (np.abs(V[:, 0]) < 0.055)
+if _hm.any():
+    _yc = float(np.median(V[_hm, 1])); _top = float(V[:, 2].max())
+    w = np.where(_hm & (V[:, 1] < _yc) & (V[:, 2] < _top - 0.09) & (N[:, 1] < 0.2) & inimg, 1.0, w)
 print('verts', n, 'visible', int(vis.sum()), 'projected', int((w > 0.5).sum()))
 # per-channel gains photo / model on a 2 cm grid over x, z from the well-seen points; filled outward, smoothed
 G = 0.02; x0 = V[:, 0].min()
@@ -142,6 +152,10 @@ FZ0 = float(os.environ.get('FACEZ', str(HZ - 0.03))); FS = float(os.environ.get(
 pc = np.empty(len(lm.polygons) * 3, np.float32); lm.polygons.foreach_get('center', pc); pc = pc.reshape(-1, 3)
 pn = np.empty(len(lm.polygons) * 3, np.float32); lm.polygons.foreach_get('normal', pn); pn = pn.reshape(-1, 3)
 fm = (pc[:, 2] > FZ0) & (pn[:, 1] < -0.35) & (np.abs(pc[:, 0]) < 0.09)
+# (and the creases in the middle of the face - under the eyes, beside the nose, polygons tilted up or down - so they take the photo
+# too: left to smart_project they made their own small islands, baked from the model's own grey colours there)
+yc_ = float(np.median(pc[(pc[:, 2] > FZ0) & (np.abs(pc[:, 0]) < 0.09), 1])) if ((pc[:, 2] > FZ0) & (np.abs(pc[:, 0]) < 0.09)).any() else 0.0
+fm |= (pc[:, 2] > FZ0 + 0.02) & (np.abs(pc[:, 0]) < 0.055) & (pn[:, 1] < 0.2) & (pc[:, 1] < yc_)
 uvl = lm.uv_layers.active.data; ls = np.empty(len(lm.polygons), np.int64); lm.polygons.foreach_get('loop_start', ls)
 lt = np.empty(len(lm.polygons), np.int64); lm.polygons.foreach_get('loop_total', lt)
 lv = np.empty(len(lm.loops), np.int64); lm.loops.foreach_get('vertex_index', lv)

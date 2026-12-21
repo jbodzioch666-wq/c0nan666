@@ -1982,6 +1982,7 @@
         if (!c || box.getAttribute('data-k') !== key) return;
         box.innerHTML = ''; var im = document.createElement('img'); im.src = c.toDataURL(); box.appendChild(im); box.classList.remove('loading');
         if (c.afkBody) box.setAttribute('data-body', c.afkBody); else box.removeAttribute('data-body');
+        if (c.afkFace) box.setAttribute('data-face', c.afkFace.cover); else box.removeAttribute('data-face');   // (the share of the face behind held gear)
         classPics();
       });
     }

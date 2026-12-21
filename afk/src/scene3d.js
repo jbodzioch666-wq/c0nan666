@@ -992,6 +992,40 @@
     PRQ = job.then(function () {}, function () {});
     return job.catch(function (e) { console.warn('AFKScene.portrait: ' + (e && e.message || e)); return null; });
   }
+  // the head's points (the body's above the neck joint, world) and the held pieces (every drawn rigid mesh but the helm: weapon,
+  // shield, bow, DC3D's own off-hand) as world boxes
+  function prFace(fig, B) {
+    var T = window.THREE, Bd = fig.afkBody, r = fig.h.e && fig.h.e.rig; if (!Bd || !r) return null;
+    var nk = (r.neck || r.head).getWorldPosition(new T.Vector3()), m = Bd.mesh, pa = m.geometry.attributes.position, v = new T.Vector3(), pts = [];
+    for (var i = 0; i < pa.count; i += 3) { m.getVertexPosition(i, v); m.localToWorld(v); if (v.y > nk.y) pts.push(v.clone()); }
+    if (!pts.length) return null;
+    var helm = B.gearInfo(fig), held = [];
+    fig.h.object3D.traverse(function (o) {
+      if (!o.isMesh || o.isSkinnedMesh || o.layers.mask !== 1 || !o.geometry) return;
+      if (helm && helm.helm && o.name === 'afkGear:' + helm.helm) return;
+      for (var p = o; p; p = p.parent) if (p.visible === false) return;
+      var ga = o.geometry.attributes.position, st = Math.max(1, Math.floor(ga.count / 4000));
+      for (var j = 0; j < ga.count; j += st) held.push(new T.Vector3().fromBufferAttribute(ga, j).applyMatrix4(o.matrixWorld));
+    });
+    return { pts: pts, held: held };
+  }
+  // the share of the face's screen box behind something held: a 24 x 24 grid over the box, a cell covered where a held point nearer
+  // the camera than the head's middle falls in it (and the cells beside it: the thing's own thickness between its points)
+  function prCover(F, cam) {
+    var T = window.THREE, v = new T.Vector3(), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, fz = 0, cp = cam.position, N = 24;
+    F.pts.forEach(function (p) { v.copy(p).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); fz += p.distanceTo(cp); });
+    fz /= F.pts.length;
+    if (!(x1 > x0 && y1 > y0)) return 0;
+    var grid = new Uint8Array(N * N), n = 0;
+    F.held.forEach(function (p) {
+      if (p.distanceTo(cp) >= fz) return;
+      v.copy(p).project(cam);
+      var gx = Math.floor((v.x - x0) / (x1 - x0) * N), gy = Math.floor((v.y - y0) / (y1 - y0) * N);
+      if (gx < -1 || gy < -1 || gx > N || gy > N) return;
+      for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) { var cx = gx + a, cy = gy + b; if (cx >= 0 && cy >= 0 && cx < N && cy < N && !grid[cy * N + cx]) { grid[cy * N + cx] = 1; n++; } }
+    });
+    return n / (N * N);
+  }
   function prDraw(o, key, W, H, ck) {
     if (PRC.has(ck)) return PRC.get(ck);
     var T = window.THREE, P = prSetup(), look = heroLook(o), h = window.DC3D.hero(look, {});
@@ -1002,7 +1036,8 @@
     return h.ready.then(function () {
       fig.ready = !h.failed && h.height > 0; if (!fig.ready) { done(); return null; }
       h.play('idle'); h.update(0.016);
-      B.set(fig, key, bodyOptOf(o, look, false));
+      var bo = bodyOptOf(o, look, false); bo.rest = true;   // (the set's portrait stance: the weapon low, the face clear)
+      B.set(fig, key, bo);
       return B.ready(fig);
     }).then(function (ok) {
       if (!ok || !fig.afkBody) { done(); return null; }
@@ -1012,18 +1047,29 @@
       var bb = new T.Box3(), v = new T.Vector3();
       O.traverse(function (m) {
         if (!m.isMesh || !m.visible || m.layers.mask !== 1) return;
+        for (var pa0 = m.parent; pa0; pa0 = pa0.parent) if (pa0.visible === false) return;   // (a hidden string half, the arrow)
         if (m.isSkinnedMesh) { var pa = m.geometry.attributes.position; for (var j = 0; j < pa.count; j += 7) { m.getVertexPosition(j, v); bb.expandByPoint(m.localToWorld(v)); } }
         else bb.expandByObject(m);
       });
       if (bb.isEmpty()) { done(); return null; }
-      var c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), cam = P.cam, yaw = -0.5;
+      var c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), cam = P.cam;
       cam.aspect = W / H; cam.fov = 24; cam.updateProjectionMatrix();
-      var fh = Math.max(sz.y, Math.max(sz.x, sz.z) / cam.aspect) * 1.1, dist = fh / 2 / Math.tan(cam.fov * Math.PI / 360);
-      cam.position.set(c.x + Math.sin(yaw) * dist, c.y + sz.y * 0.06, c.z + Math.cos(yaw) * dist); cam.lookAt(c.x, c.y, c.z);
+      var fh = Math.max(sz.y, Math.max(sz.x, sz.z) / cam.aspect) * 1.12, dist = fh / 2 / Math.tan(cam.fov * Math.PI / 360);
+      // the face kept clear: the camera's side picked so nothing held (the weapon, the shield, a bow) lies between it and the
+      // head - the front three-quarters from the weapon side first, then the other side, then nearer the front
+      var face = prFace(fig, B), best = null;
+      [-0.5, 0.5, -0.3, 0.3, 0].some(function (yaw) {
+        cam.position.set(c.x + Math.sin(yaw) * dist, c.y + sz.y * 0.06, c.z + Math.cos(yaw) * dist); cam.lookAt(c.x, c.y, c.z);
+        cam.updateMatrixWorld(true);
+        var cover = face ? prCover(face, cam) : 0;
+        if (!best || cover < best.cover - 1e-3) best = { yaw: yaw, cover: cover };
+        return cover < 0.04;
+      });
+      cam.position.set(c.x + Math.sin(best.yaw) * dist, c.y + sz.y * 0.06, c.z + Math.cos(best.yaw) * dist); cam.lookAt(c.x, c.y, c.z);
       var sz2 = P.r.getSize(new T.Vector2()); if (sz2.x !== W || sz2.y !== H) P.r.setSize(W, H, false);
       P.r.render(P.sc, cam);
       var out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(P.r.domElement, 0, 0, W, H);
-      out.afkBody = key;
+      out.afkBody = key; out.afkFace = { yaw: best.yaw, cover: +best.cover.toFixed(3) };
       done();
       PRC.set(ck, out); while (PRC.size > 40) PRC.delete(PRC.keys().next().value);
       return out;

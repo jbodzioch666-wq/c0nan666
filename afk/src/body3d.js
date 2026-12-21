@@ -54,12 +54,29 @@
       set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield' } },
     // the Dwarf Vowblade: steel and brass plate over a pale blue tabard; an open helm, a one-handed warhammer, a round shield
     vow: { cls: 'vow', people: 'dwarf', key: 'vow', bare: 'dwork',
-      set: { helm: 'vow_helm', weapon: 'vow_hammer', shield: 'vow_shield', fit: { weapon: { len: 0.8, grip: 0.03 }, shield: { h: 0.66 }, helm: { w: 1.22 } } } }
+      set: { helm: 'vow_helm', weapon: 'vow_hammer', shield: 'vow_shield', fit: { weapon: { len: 0.7, grip: 0.03 }, shield: { h: 0.66 }, helm: { w: 1.22 } },
+      // (a ready stance between blows: the fist at the hip, the hammer tipped forward and out, its head under the chin's height)
+      pose: { idle: { w: { sh: [0.25, 0, 0.1], hand: [0.5, 0, -0.4] } } } } },
+    // the Wood Elf Stalker: dark green and brown leather, a leather skirt, knee guards and tall boots, the hood down; a yew longbow
+    // (its string and arrow DC3D's own, drawn between the art's nocks) and a back quiver of green and brown leather
+    stalker: { cls: 'stalker', people: 'woodelf', key: 'stalker', bare: 'elfwork',
+      set: { bow: 'stalker_bow', quiver: 'stalker_quiver',
+        // (the portrait: both arms let down; the bow hand not turned - DC3D keeps the bow upright by the forearm's own angle)
+        pose: { rest: { w: { sh: [0.3, 0, 0.12], el: 0.35 }, o: { sh: [0.3, 0, 0.1], el: 0.3 } } } } }
   };
-  var WORK = { human: 'base', dwarf: 'dwork' };
+  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
   // hem's height, the sword's length, the shield's height
-  var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9 }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78 } };
+  var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9 }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78 },
+    // a bow's length nock to nock, its brace (how far the string stands behind the grip, over the length) and the extra bend at a
+    // full draw; a quiver's height (arrows in) and its gap off the back
+    bow: { len: 1.45, brace: 0.11, flex: 0.5 }, quiver: { h: 0.78, gap: 0.01 } };
+  // a set's own stance over DC3D's clips (radians, blended in over 0.15 s): `idle` while the figure idles, walks or flinches in a
+  // fight, `rest` in the portraits (the weapon held low and the face clear). w: the weapon arm (a bow's: the left), o: the other arm;
+  // sh [x, y, z] a turn of the shoulder and hand [x, y, z] a turn of the fist (and what it holds), both about the joint in the
+  // figure's own frame: x > 0 pitches forward and down (a weapon's head toward the foe, an arm back and down), z > 0 rolls outward
+  // (mirrored for the left), y yaws; el straightens the elbow by that much
+  var POSE = { rest: { w: { sh: [0.45, 0, 0.1], el: 0.5, hand: [2.2, 0, -1.0] }, o: { sh: [0.35, 0, 0.1], el: 0.3 } } };
   function design(cls) { for (var k in BODIES) if (BODIES[k].cls === cls) return BODIES[k]; return null; }
   function pick(spec, work) {
     if (!spec) return null;
@@ -70,7 +87,7 @@
   }
   function gearSet(spec, work) { if (!spec || work) return null; var d = design(spec.cls); return d && d.set || null; }
   function setOf(key) { for (var k in BODIES) if (BODIES[k].key === key) return BODIES[k].set || null; return null; }
-  function names(set) { var o = []; if (set) for (var p in set) if (p !== 'fit' && set[p]) o.push(set[p]); return o; }
+  function names(set) { var o = []; if (set) for (var p in set) if (p !== 'fit' && p !== 'pose' && typeof set[p] === 'string') o.push(set[p]); return o; }
   function fitOf(set, kind) { var f = {}, a = FIT[kind], b = set && set.fit && set.fit[kind], k; for (k in a) f[k] = a[k]; for (k in b) f[k] = b[k]; return f; }
 
   function create(o) {
@@ -226,12 +243,15 @@
       // the set's gear
       var set = opt.set === undefined ? setOf(key) : opt.set, ctx = { fig: fig, r: r, fo: fo, k: k, J: J, d: d, mesh: mesh, bones: bones, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
       var own = new Set();
+      B.set = set || null;
       if (set) {
         ctx.set = set;
         if (set.helm && opt.helm) wearHelm(B, ctx, set.helm, opt.head);
         if (set.cape && opt.cape) wearCape(B, ctx, set.cape);
         if (set.weapon && r.weapon) { if (holdIn(B, ctx, set.weapon, r.weapon, 'weapon', opt.weapon)) own.add(r.weapon); }
         if (set.shield && r.shield) { if (holdIn(B, ctx, set.shield, r.shield, 'shield', opt.offhand)) own.add(r.shield); }
+        if (set.bow && r.bowPiv) holdBow(B, ctx, set.bow, opt.weapon);
+        if (set.quiver && r.quiver) { if (wearQuiver(B, ctx, set.quiver, opt.chest)) own.add(r.quiver); }
       }
       // DC3D's own body out of sight (kept in the figure for its ragdoll and the hat's seat); the weapon and the off-hand drawn
       // unless the set brought its own
@@ -292,6 +312,86 @@
       }
       node.add(P.m);
       B.shown[kind] = name;
+      return true;
+    }
+    // the bow: the art in DC3D's bow frame (its arc: the bow along +Y, bulging toward +X, the grip at the origin) in place of DC3D's
+    // limbs, bent a little (a strung longbow's brace, more as it is drawn: its own copy of the points); DC3D's own string halves and
+    // arrow kept, spanned between the art's nocks (DC3D reads the tips from rig._bw, set here; its resting string moved to match)
+    function holdBow(B, c, name, tier) {
+      var r = c.r, piv = r.bowPiv, arc = piv.getObjectByName('bowArc'), g = arc && arc.parent, d = gdata(name); if (!arc || !d) return false;
+      var R = g.userData.bowR || 0.9, A = g.userData.bowA || 0.75, F = fitOf(c.set, 'bow');
+      var g0 = geo('gear_' + name, d, 1, false), geom = g0.clone(), pa = geom.attributes.position, n = pa.count, P = new Float32Array(n * 3), i;
+      // the tips (the top and bottom 2% of the points) and the grip (the middle 6%), metres
+      var y0 = 1e9, y1 = -1e9; for (i = 0; i < n; i++) { y0 = Math.min(y0, pa.getY(i)); y1 = Math.max(y1, pa.getY(i)); }
+      var h = y1 - y0, acc = function (lo, hi) { var x = 0, z = 0, m = 0; for (var j = 0; j < n; j++) { var y = pa.getY(j); if (y >= lo && y <= hi) { x += pa.getX(j); z += pa.getZ(j); m++; } } return m ? [x / m, z / m] : [0, 0]; };
+      var tt = acc(y1 - 0.02 * h, y1), tb = acc(y0, y0 + 0.02 * h), ym = (y0 + y1) / 2, gm = acc(ym - 0.03 * h, ym + 0.03 * h);
+      var bx = gm[0] - (tt[0] + tb[0]) / 2, bz = gm[1] - (tt[1] + tb[1]) / 2, bl = Math.hypot(bx, bz), co = bl > 1e-4 ? bx / bl : 1, si = bl > 1e-4 ? bz / bl : 0;
+      // into arc units: turned so the belly bulges toward +X, the grip on the origin, nock to nock F.len metres
+      var u = c.unit(arc), s = F.len * c.k / u / h;
+      for (i = 0; i < n; i++) {
+        var x = pa.getX(i) - gm[0], z = pa.getZ(i) - gm[1];
+        P[i * 3] = (x * co + z * si) * s; P[i * 3 + 1] = (pa.getY(i) - ym) * s; P[i * 3 + 2] = (-x * si + z * co) * s;
+      }
+      var tx = 0, tz = 0; [tt, tb].forEach(function (t) { var x = t[0] - gm[0], z = t[1] - gm[1]; tx += (x * co + z * si) * s / 2; tz += (-x * si + z * co) * s / 2; });
+      var hy = h * s / 2, L = 2 * hy;
+      geom.setAttribute('position', new T.BufferAttribute(P.slice(), 3));
+      var m = new T.Mesh(geom, material('gear_' + name, d, tier, { noTint: true }));
+      m.name = 'afkGear:' + name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.afkOwn = true;
+      arc.add(m); B.gear.push(m); B.mats.push(m.material);
+      // DC3D's limbs out of sight (its string halves, resting string and arrow are groups of their own and stay)
+      arc.children.forEach(function (ch) { if (ch.isMesh && ch !== m) { ch.layers.set(HIDE_LAYER); ch.userData.afkHid = true; } });
+      var str = arc.getObjectByName('bowStr');
+      var bw = { piv: piv, arc: arc, str: str, top: arc.getObjectByName('bowTop'), bot: arc.getObjectByName('bowBot'), arrow: arc.getObjectByName('bowArrow'), R: R, A: A,
+        rest: new T.Vector3(), tipT: new T.Vector3(), tipB: new T.Vector3() };
+      r._bw = bw;
+      B.bow = { m: m, P: P, pos: geom.attributes.position, hy: hy, L: L, tx: tx, tz: tz, brace: F.brace, flex: F.flex, bw: bw, str: str, sx0: R * Math.cos(A) - R, slen: 2 * R * Math.sin(A), k: -1 };
+      bowFlex(B, 0);
+      B.shown.bow = name;
+      return true;
+    }
+    // the stave bent by its brace (a parabola: the tips back by brace x length) and more as the string is drawn (drawK 0..1)
+    function bowFlex(B, k) {
+      var W = B.bow; if (!W || Math.abs(k - W.k) < 0.01) return;
+      W.k = k;
+      var dep = W.L * W.brace * (1 + W.flex * k), P = W.P, a = W.pos.array, hy = W.hy;
+      for (var i = 0; i < a.length; i += 3) { var t = P[i + 1] / hy; a[i] = P[i] - dep * t * t; a[i + 1] = P[i + 1]; a[i + 2] = P[i + 2]; }
+      W.pos.needsUpdate = true;
+      var xs = W.tx - dep;
+      W.bw.tipT.set(xs, hy, W.tz); W.bw.tipB.set(xs, -hy, W.tz); W.bw.rest.set(xs, 0, W.tz);
+      if (W.str) { W.str.position.set(xs - W.sx0, 0, W.tz); W.str.scale.set(1, W.L / W.slen, 1); }
+    }
+    // the quiver on DC3D's quiver frame (slung on the back from the left hip to the right shoulder: +Y up its length from the
+    // bottom, +Z toward the body): its tooled face out, pushed back until it clears the body's back (and a hood worn down)
+    function wearQuiver(B, c, name, tier) {
+      var P = piece(B, name, tier, { noTint: true }); if (!P) return false;
+      var node = c.r.quiver, F = fitOf(c.set, 'quiver'), pb = P.box, h = pb[4] - pb[1], s = F.h / h, npm = c.k / c.unit(node);   // (node units a metre)
+      P.m.rotation.y = Math.PI;
+      P.m.scale.setScalar(s * npm);
+      // the tube's own middle and depth (its lower half: the arrows above fan out and lean)
+      var ga = P.m.geometry.attributes.position, tx0 = 1e9, tx1 = -1e9, tz0 = 1e9, tz1 = -1e9, ymid = pb[1] + 0.5 * h;
+      for (var t = 0; t < ga.count; t++) { if (ga.getY(t) > ymid) continue; var gx = ga.getX(t), gz = ga.getZ(t); tx0 = Math.min(tx0, gx); tx1 = Math.max(tx1, gx); tz0 = Math.min(tz0, gz); tz1 = Math.max(tz1, gz); }
+      if (tx0 > tx1) { tx0 = pb[0]; tx1 = pb[3]; tz0 = pb[2]; tz1 = pb[5]; }
+      var cx = (tx0 + tx1) / 2, cz = (tz0 + tz1) / 2, rq = (tz1 - tz0) / 2 * s * npm;
+      P.m.position.set(cx * s * npm, -pb[1] * s * npm - 0.05 * F.h * npm, cz * s * npm);   // (turned: x and z mirrored)
+      // the body's back within the quiver's reach, in the quiver's frame (the body as bound: the A-pose)
+      // the body's back within the quiver's reach, in the quiver's frame (the body as bound: the A-pose), in a low band (the hip and
+      // the small of the back) and a high one (the shoulder blade); the few points furthest out (a braid, a hood's fold) left out
+      var bg = c.mesh.geometry.attributes.position, top = F.h * npm, fo = c.fo, lo = [], hi = [];
+      node.updateWorldMatrix(true, false); var M = new T.Matrix4().copy(node.matrixWorld).invert().multiply(fo.matrixWorld);
+      for (var i = 0; i < bg.count; i++) {
+        V1.fromBufferAttribute(bg, i).applyMatrix4(M);
+        if (Math.abs(V1.x) > rq * 1.5) continue;
+        if (V1.y >= 0 && V1.y < top * 0.3) lo.push(V1.z); else if (V1.y >= top * 0.42 && V1.y < top * 0.72) hi.push(V1.z);
+      }
+      var back = function (a) { if (a.length < 12) return null; a.sort(function (p, q) { return p - q; }); return a[Math.floor(a.length * 0.06)]; };
+      var zl = back(lo), zh = back(hi), gap = F.gap * npm, yl = top * 0.15, yh = top * 0.57;
+      if (zl == null) zl = zh; if (zh == null) zh = zl;
+      // a tilt group: the quiver's line laid against both bands (its axis rq + gap off the back at each)
+      var G = new T.Group(); G.name = 'afkQuiverTilt';
+      if (zl != null) { var tn = Math.max(-0.5, Math.min(0.5, (zh - zl) / (yh - yl))); G.rotation.x = Math.atan(tn); G.position.z = zl - rq - gap - yl * tn; }
+      B.quiverFit = { zl: zl, zh: zh, rq: rq, tilt: G.rotation.x, z0: G.position.z };
+      G.add(P.m); node.add(G); B.gear.push(G);
+      B.shown.quiver = name;
       return true;
     }
     // the cape: a skinned sheet with a fixed yoke and two pendulum bones, hung from behind the neck; at the bind it is pushed back
@@ -429,6 +529,7 @@
       if (typeof o === 'number' || o == null) { var t = o || 2; return { chest: t, head: t, weapon: t, offhand: t, helm: false, cape: false }; }
       var n = { chest: o.chest || 2, head: o.head || 2, weapon: o.weapon || 2, offhand: o.offhand || 2, helm: !!o.helm, cape: !!o.cape };
       if (o.set !== undefined) n.set = o.set;
+      if (o.rest) n.rest = true;
       return n;
     }
     function set(fig, key, o) { if (!fig) return; fig.bodyKey = key || null; fig.bodyOpt = norm(o); if (key) want(key, fig.bodyOpt.set); }
@@ -438,7 +539,7 @@
       for (var i = 0; i < ns.length; i++) { gdata(ns[i]); if (!gearDone(ns[i])) return false; }
       return true;
     }
-    function update(fig, dt) {
+    function update(fig, dt, noPose) {
       if (!fig || fig.dead) return;
       var B = fig.afkBody, want_ = fig.bodyKey, E = fig.h.e, opt = fig.bodyOpt || norm(2);
       if (B && (B.key !== want_ || B.sig !== sig(want_, opt) || B.e !== E)) {
@@ -451,6 +552,8 @@
         if (B) settle();
       }
       if (B) {
+        if (!noPose) stance(fig, B, dt);
+        if (B.bow) bowFlex(B, (B.bow.bw.piv.userData.drawK) || 0);   // (not from ready(): DC3D has not posed again in between)
         // the hurt: a short warm tint over the colours (the plate and skin keep their light and shade; DC3D's own flash is a
         // white-out on its toon figures, and a glow lit the whole steel body red)
         var fl = Math.min(1, fig.h.flash || 0), f2 = fl * fl;
@@ -464,13 +567,57 @@
         if (B.cape) { var t = fig.h.t || 0; swing(B, dt != null ? dt : (B.cape.t == null ? 0 : t - B.cape.t)); B.cape.t = t; }
       }
     }
+    // the set's stance (POSE) laid over DC3D's pose of this frame: blended in while the figure idles, walks or flinches (its `idle`),
+    // always in a portrait (its `rest`); the weapon arm is the one whose hand holds the weapon (a bow: the left)
+    var SQ = new T.Quaternion(), SE = new T.Euler();
+    var STANCE_ST = { idle: 1, walk: 1, hurt: 1 }, QR = new T.Quaternion(), QP = new T.Quaternion();
+    // a joint turned by Euler angles given in the figure's own frame (x pitch, toward the front for x < 0; y yaw; z roll; y and z
+    // mirrored for the right side), about its own pivot: the turn is carried into its parent's frame and laid over its pose
+    function turn(fo, j, e, s, w) {
+      fo.getWorldQuaternion(QR); j.parent.getWorldQuaternion(QP); QP.premultiply(QR.invert());   // (the parent in the figure's frame)
+      SE.set(e[0] * w, -s * e[1] * w, -s * e[2] * w); SQ.setFromEuler(SE);
+      SQ.premultiply(QR.copy(QP).invert()).multiply(QP);
+      j.quaternion.premultiply(SQ);
+    }
+    function stance(fig, B, dt) {
+      var set = B.set, opt = fig.bodyOpt || {}, P = null;
+      if (opt.rest) P = (set && set.pose && set.pose.rest) || POSE.rest;
+      else if (set && set.pose && set.pose.idle) P = set.pose.idle;
+      if (typeof window !== 'undefined' && window.__afkPose && (window.__afkPose.key == null || window.__afkPose.key === B.key)) P = window.__afkPose[opt.rest ? 'rest' : 'idle'] || P;
+      if (!P) { B.pw = 0; return; }
+      var on = opt.rest || !!STANCE_ST[fig.h.state];
+      var k = dt > 0 ? Math.min(1, dt / 0.15) : (dt == null ? 1 : 0);
+      B.pw = B.pw == null ? (on ? 1 : 0) : B.pw + ((on ? 1 : 0) - B.pw) * k;
+      var w = B.pw; if (w < 0.002) return;
+      var r = B.e.rig, arms = r.arms; if (!arms) return;
+      if (B.wArm == null) {
+        B.wArm = 0;
+        var hold = r.bowPiv || r.weapon;
+        for (var i = 0; i < arms.length; i++) { var n = hold; while (n && n !== arms[i].hand) n = n.parent; if (n) { B.wArm = i; break; } }
+      }
+      // (a joint DC3D did not pose again since the last frame - a stopped clock, a skipped update - still carries the last stance:
+      // it goes back to DC3D's own pose first, or the stance would pile up frame on frame)
+      var ST = B.stq || (B.stq = []), fo = fig.h.object3D;
+      for (var a = 0; a < arms.length; a++) {
+        var A = arms[a], p = P[a === B.wArm ? 'w' : 'o'], s = A.s || (a ? 1 : -1); if (!p) continue;
+        var J3 = [A.sh, A.el, A.hand];
+        for (var j = 0; j < 3; j++) {
+          var q = J3[j].quaternion, m = ST[a * 3 + j] || (ST[a * 3 + j] = { base: new T.Quaternion(), set: new T.Quaternion(2, 0, 0, 0) });
+          if (q.equals(m.set)) q.copy(m.base); else m.base.copy(q);
+        }
+        if (p.sh) turn(fo, A.sh, p.sh, s, w);
+        if (p.el) A.el.rotation.x = Math.min(0, A.el.rotation.x + p.el * w);
+        if (p.hand) turn(fo, A.hand, p.hand, s, w);
+        for (j = 0; j < 3; j++) ST[a * 3 + j].set.copy(J3[j].quaternion);
+      }
+    }
     // resolves when the figure wears its body (or will not) and nothing is loading
     function ready(fig) {
       return new Promise(function (res) {
         var n = 0;
         (function poll() {
           if (!fig || fig.dead || !fig.bodyKey) return res(false);
-          update(fig, 0);
+          update(fig, 0, true);
           if (fig.afkBody && PEND === 0) return res(true);
           var s = ST['hero_' + fig.bodyKey];
           if (s === 'none' || s === 'bad' || ++n > 2000) return res(!!fig.afkBody);   // (60 s: at start every body and set loads at once)
@@ -482,7 +629,7 @@
     function info(fig) { return fig && fig.afkBody ? fig.afkBody.key : 'dc3d'; }
     function gearInfo(fig) {
       var B = fig && fig.afkBody; if (!B) return null;
-      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null,
+      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, bow: B.shown.bow || null, quiver: B.shown.quiver || null,
         capeAngles: B.cape ? [B.cape.a[0], B.cape.a[1], B.cape.s[0]] : null, attach: B.n };
     }
     function status(key) { return ST['hero_' + key] || null; }

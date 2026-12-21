@@ -67,7 +67,7 @@ async function prep(p, lvl, t) {
     const S = __afk.state, A = AFK, D = AFK_DATA, K = D.CLASSES[S.cls];
     S.hero.lvl = lvl; S.hero.xp = 0;
     const bases = { weapon: K.weapon, offhand: K.offhand, head: 'helm', chest: 'hauberk', legs: 'greaves', hands: 'gloves', feet: 'boots' };
-    for (const sl in bases) S.gear[sl] = A.makeItem(S, bases[sl], t, sl === 'weapon' ? 2 : 1);
+    for (const sl in bases) if (bases[sl]) S.gear[sl] = A.makeItem(S, bases[sl], t, sl === 'weapon' ? 2 : 1);   // (a two-hander has no off-hand)
     S.bag['food' + t] = 40;
     const st = A.heroStats(S); S.hero.hp = st.maxHp; S.hero.mana = st.maxMana;
   }, [lvl, t]);
@@ -1364,6 +1364,71 @@ test('hero-body', async () => {
   await page.evaluate(() => { __afk.newGame({ name: 'Gnome', people: 'gnome', cls: 'warden' }); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
   await waitStage(page, true);
   check(await page.evaluate(() => __afk.scene.info().heroBody) === 'dc3d', 'a Gnome wears a realistic body');
+  // the Wood Elf Stalker: its own body, the longbow's art in the left hand (DC3D's limbs hidden, the string drawn by the attack clip
+  // and the limbs bending with it), the quiver on the back (still on the torso through the death fall), the companion beside her
+  const bowOf = () => page.evaluate(() => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, i = __afk.scene.info(), B = f.afkBody;
+    const piv = rig.bowPiv, hand = rig.arms.find((a) => a.s === 1).hand, T = THREE;
+    let art = 0, dc = 0; if (piv) piv.traverse((m) => { if (!m.isMesh) return; if (m.userData.afkOwn && m.visible) art++; else if ((m.layers.mask >>> 0) === ((1 << 31) >>> 0)) dc++; });
+    let inHand = false; for (let n = piv; n; n = n.parent) if (n === hand) inHand = true;
+    const q = f.h.object3D.getObjectByName('afkGear:stalker_quiver');
+    let onTorso = false; for (let n = q; n; n = n.parent) if (n === rig.torso) onTorso = true;
+    const qd = q ? q.getWorldPosition(new T.Vector3()).distanceTo(rig.torso.getWorldPosition(new T.Vector3())) / (f.h.e.dcH || 0.86) : null;
+    return { body: i.heroBody, g: i.heroGear, art, dc, inHand, onTorso, qd, pet: i.pet && i.pet.key, petShown: !!(i.pet && i.pet.shown) };
+  });
+  await page.evaluate(() => { __afk.newGame({ name: 'Elf', people: 'woodelf', cls: 'stalker' }); });
+  await prep(page, 13, 4);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'stalker' && !i.heroPending && g && g.bow && g.quiver; }, null, 60000);
+  const sb = await bowOf();
+  check(sb.g.bow === 'stalker_bow' && sb.g.quiver === 'stalker_quiver' && !sb.g.weapon && !sb.g.shield, 'stalker gear ' + JSON.stringify(sb.g));
+  check(sb.art === 1 && sb.inHand && sb.onTorso && sb.qd < 0.5, 'bow in the hand / quiver on the back ' + JSON.stringify(sb));
+  // (the clip stepped by hand with the clock stopped; a frame between steps lets the body bend the limbs to the draw)
+  const draw = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, B = f.afkBody, piv = f.h.e.rig.bowPiv, out = [], frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    __afk.timeScale = 0; f.h.play('attack');
+    for (let k = 0; k < 20; k++) { f.h.update(0.03); await frame(); out.push([+(piv.userData.drawK || 0).toFixed(3), +B.bow.bw.tipT.x.toFixed(4)]); }
+    __afk.timeScale = 1; return out;
+  });
+  const dk = draw.map((d) => d[0]), tx = draw.map((d) => d[1]);
+  check(Math.max(...dk) > 0.5 && Math.max(...tx) - Math.min(...tx) > 0.001, 'the bow did not draw and bend ' + JSON.stringify(draw));
+  await sleep(500);
+  await page.screenshot({ path: path.join(SHOTS, '70-body-stalker.png') });
+  check(sb.pet && sb.petShown, 'the companion is not beside the stalker ' + JSON.stringify([sb.pet, sb.petShown]));
+  const death = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, q = f.h.object3D.getObjectByName('afkGear:stalker_quiver'), d = [];
+    __afk.timeScale = 0; f.h.play('death', { dmg: 5, maxHp: 10 });
+    for (let k = 0; k < 40; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); if (k % 8 === 7) d.push(+(q.getWorldPosition(new T.Vector3()).distanceTo(rig.torso.getWorldPosition(new T.Vector3())) / (f.h.e.dcH || 0.86)).toFixed(3)); }
+    let onTorso = false; for (let n = q; n; n = n.parent) if (n === rig.torso) onTorso = true;
+    const vis = q.visible && q.parent.visible;
+    f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, onTorso, vis };
+  });
+  check(death.onTorso && death.vis && death.d.every((x) => x < 0.5), 'the quiver left the back in the death fall ' + JSON.stringify(death));
+  // at work: the Wood Elf work body, no bow or quiver
+  await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.work && i.work.pose === 'mining' && i.work.blend >= 1 && i.heroBody === 'elfwork' && !i.heroPending; }, null, 60000);
+  check(await page.evaluate(() => { const g = __afk.scene.info().heroGear; return !g.bow && !g.quiver && !g.weapon; }), 'stalker gear at work ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().heroGear)));
+  await sleep(600);
+  await page.screenshot({ path: path.join(SHOTS, '70-body-elfwork-mining.png') });
+  // mismatched: a Wood Elf Bloodreaver fights in the elf work body (no Bloodreaver set: DC3D's greataxe stays); a Human Stalker in the
+  // base body with the Stalker's bow and quiver
+  await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'woodelf', cls: 'reaver' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.heroBody === 'elfwork' && !i.heroPending; }, null, 60000);
+  const rg = await gearOf();
+  check(!rg.g.weapon && !rg.g.bow && !rg.g.quiver && rg.wpnHidden.length && !rg.wpnHidden.every(Boolean), 'woodelf reaver keeps DC3D greataxe ' + JSON.stringify(rg));
+  await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-woodelf-reaver.png') });
+  await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'stalker' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.bow && g.quiver; }, null, 60000);
+  const hb = await bowOf();
+  check(hb.art === 1 && hb.inHand && hb.onTorso && hb.qd < 0.5, 'human stalker bow / quiver ' + JSON.stringify(hb));
+  await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-stalker.png') });
   // the new-game portraits: the Shieldwarden's row and the big picture of a Human Shieldwarden are the realistic body; another class
   // (no body yet) keeps DC3D's picture
   await page.evaluate(() => __afk.ui.showNewGame());
@@ -1379,6 +1444,19 @@ test('hero-body', async () => {
   await page.screenshot({ path: path.join(SHOTS, '70-ng-vow.png') });
   await page.click('#ngPeople [data-people="human"]');
   await waitFn(page, () => { const b = document.querySelector('#ngPortrait'); return b && b.getAttribute('data-k') === 'humanvow' && b.getAttribute('data-body') === 'base' && b.querySelector('img'); }, null, 60000);
+  // the Stalker's row and big picture are the Wood Elf Stalker; the big pictures are framed with the face clear of held gear
+  // (data-face: the share of the face's screen box behind the bow, a hammer or a shield)
+  const faces = {};
+  for (const [cls, people, body] of [['stalker', 'woodelf', 'stalker'], ['vow', 'dwarf', 'vow'], ['warden', 'human', 'warden'], ['stalker', 'human', 'base']]) {
+    await page.click('#ngClass [data-cls="' + cls + '"]'); await page.click('#ngPeople [data-people="' + people + '"]');
+    await waitFn(page, ([k, b]) => { const e = document.querySelector('#ngPortrait'); return e && e.getAttribute('data-k') === k && e.getAttribute('data-body') === b && e.querySelector('img'); }, [people + cls, body], 60000);
+    faces[people + cls] = +(await page.evaluate(() => document.querySelector('#ngPortrait').getAttribute('data-face')));
+    if (cls === 'stalker' && people === 'woodelf') {
+      await waitFn(page, () => { const s = document.querySelector('.cpic[data-cp="stalker"]'); return s && s.getAttribute('data-body') === 'stalker' && s.querySelector('img'); }, null, 60000);
+      await page.screenshot({ path: path.join(SHOTS, '70-ng-stalker.png') });
+    }
+  }
+  check(Object.values(faces).every((v) => v < 0.05), 'a face is behind held gear in the big picture ' + JSON.stringify(faces));
   // a race with no body yet keeps DC3D's picture
   await page.click('#ngClass [data-cls="pyro"]'); await page.click('#ngPeople [data-people="gnome"]');
   await waitFn(page, () => { const b = document.querySelector('#ngPortrait'); return b && b.getAttribute('data-k') === 'gnomepyro' && !b.classList.contains('loading') && !b.getAttribute('data-body'); }, null, 60000);

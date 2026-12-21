@@ -1,5 +1,5 @@
 """Depthcrawl AFK heroes: clean a body's baked head colour (after stage 3, before pack.py).
-python texfix.py outdir name [--eye Y] [--dry]
+python texfix.py outdir name [--eye Y] [--photo] [--nrad M] [--dry]
 Works in the texture on the surface's own 3D points (the low mesh of <name>_rig.json rasterised in its uvs). Keeps the first
 colour as <name>_col_orig.png and writes the cleaned <name>_col.png:
   1. skin tone: the head's front texels that came out grey or blue (the model's own colours where the photo did not reach: under
@@ -20,6 +20,8 @@ from scipy import ndimage
 ap = argparse.ArgumentParser(); ap.add_argument('outd'); ap.add_argument('name')
 ap.add_argument('--eye', type=float, default=None, help='the eyes\' height (m); default head + 0.4 (top - head)')
 ap.add_argument('--dry', action='store_true')
+ap.add_argument('--nrad', type=float, default=0.010, help='the face normals\' smoothing radius (m; the gaussian is 0.6 of it)')
+ap.add_argument('--photo', action='store_true', help='the face came out a clean photo: skip the skin-tone fixes (1, 1b) and flatten its normal map fully')
 a = ap.parse_args()
 rp = os.path.join(a.outd, a.name + '_rig_orig.json')
 R = json.load(open(rp if os.path.exists(rp) else os.path.join(a.outd, a.name + '_rig.json')))
@@ -82,13 +84,14 @@ grey = head & (Q[:, 1] > headY + 0.015) & (front > 0.1) & ~eyes & ((Cq[:, 2] >= 
 # how grey: full where blue over red, partial for plain low saturation
 g = np.clip((Cq[:, 2] - Cq[:, 0] * 0.8) / 0.08, 0, 1); g = np.maximum(g, np.clip((0.2 - sat) / 0.1, 0, 1))
 g = g * grey
+if a.photo: g = g * 0
 C1 = Cq * (1 - g[:, None]) + np.clip(sk * Lq[:, None], 0, 1) * g[:, None]
 print('grey texels fixed', int((g > 0.5).sum()))
 # 1b. pale patches on the cheeks (a highlight or the backdrop baked onto the face between the eye and the mouth): texels much
 #     brighter than the skin round them (a 1 cm blur) are brought down to it
 cheek = head & (front > 0.3) & (Q[:, 1] < eyeY - 0.012) & (Q[:, 1] > eyeY - 0.07) & ~eyes
 L1_ = lum(C1); blc, _ = gblur(C1, np.ones(len(Q)), 0.004, 2.5); Lc = lum(blc)
-wC = np.clip((L1_ / np.maximum(Lc, 1e-3) - 1.08) / 0.12, 0, 1) * cheek
+wC = np.clip((L1_ / np.maximum(Lc, 1e-3) - 1.08) / 0.12, 0, 1) * cheek * (0 if a.photo else 1)
 C1 = C1 * (1 - wC[:, None]) + np.clip(C1 * (Lc / np.maximum(L1_, 1e-3))[:, None], 0, 1) * wC[:, None]
 print('pale cheek texels toned', int((wC > 0.5).sum()))
 # 2. stripes on the sides: a blur long front to back (z), short up and down
@@ -134,22 +137,33 @@ nsrc = os.path.join(a.outd, a.name + '_nrm_orig.png')
 if not os.path.exists(nsrc): Image.open(os.path.join(a.outd, a.name + '_nrm.png')).save(nsrc)
 nimg = np.asarray(Image.open(nsrc).convert('RGB')).astype(np.float64) / 255.0
 wF = head & (Q[:, 1] > headY + 0.01) & (front > 0.2)
-wF = np.clip((front - 0.2) / 0.3, 0, 1) * wF * 0.7
+wF = np.clip((front - 0.2) / 0.3, 0, 1) * wF * (1.0 if a.photo else 0.7)
+if a.photo:   # (the face's middle flat whichever way its texels face: folded facets kept their baked bumps and glinted)
+    _hz = np.median(Q[Q[:, 1] > headY, 2]) if (Q[:, 1] > headY).any() else 0.0
+    wF = np.maximum(wF, ((Q[:, 1] > headY) & (Q[:, 1] < topY - 0.09) & (Q[:, 2] > _hz)) * np.clip((0.07 - np.abs(Q[:, 0])) / 0.02, 0, 1))
 nq = nimg[have]; nq = nq * (1 - wF[:, None]) + np.array([0.5, 0.5, 1.0]) * wF[:, None]
 nout = nimg.copy(); nout[have] = nq
+if a.photo:   # (and the bake's margins round those texels: filtering pulled their bumps in as bright lines along the seams)
+    fm_ = np.zeros((H, W)); fm_[have] = wF; fm_ = ndimage.grey_dilation(fm_, size=(9, 9)); fm_[have] = wF
+    nout = nout * (1 - fm_[..., None]) + np.array([0.5, 0.5, 1.0]) * fm_[..., None]
 # 6. the face's vertex normals smoothed (1 cm round each point; creases in the image-to-3D face across the nose and under an
 #    eye caught the light as lines and grey patches), fading out by the face's edge
 from scipy.spatial import cKDTree as KD
 P0 = np.array(R['pos']); N0 = np.array(R['nrm'])
 fv = (P0[:, 1] > headY + 0.0) & (N0[:, 2] > 0.1)
+if a.photo:   # (and the folds in the face's middle whatever way they face - folded facets glinted on the cheeks)
+    _hz = np.median(P0[P0[:, 1] > headY, 2]) if (P0[:, 1] > headY).any() else 0.0
+    fv |= (P0[:, 1] > headY) & (P0[:, 1] < topY - 0.09) & (P0[:, 2] > _hz) & (np.abs(P0[:, 0]) < 0.07)
 Nw = N0.copy()
 if fv.any():
-    tr = KD(P0); idxs = tr.query_ball_point(P0[fv], 0.010)
+    tr = KD(P0); idxs = tr.query_ball_point(P0[fv], a.nrad)
     for j, (vi, nb) in enumerate(zip(np.where(fv)[0], idxs)):
-        d = np.linalg.norm(P0[nb] - P0[vi], axis=1); w = np.exp(-(d / 0.006) ** 2)
+        d = np.linalg.norm(P0[nb] - P0[vi], axis=1); w = np.exp(-(d / (0.6 * a.nrad)) ** 2)
         Nw[vi] = (N0[nb] * w[:, None]).sum(0)
     Nw[fv] /= np.maximum(np.linalg.norm(Nw[fv], axis=1), 1e-9)[:, None]
-    k = np.clip((N0[fv, 2] - 0.1) / 0.3, 0, 1)[:, None]; Nw[fv] = N0[fv] * (1 - k) + Nw[fv] * k
+    k = np.clip((N0[fv, 2] - 0.1) / 0.3, 0, 1)
+    if a.photo: k = np.maximum(k, np.clip((0.07 - np.abs(P0[fv, 0])) / 0.02, 0, 1))
+    k = k[:, None]; Nw[fv] = N0[fv] * (1 - k) + Nw[fv] * k
     Nw[fv] /= np.maximum(np.linalg.norm(Nw[fv], axis=1), 1e-9)[:, None]
 print('face normals smoothed', int(fv.sum()))
 if not a.dry:

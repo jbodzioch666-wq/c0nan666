@@ -525,24 +525,43 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     menu) shows that place with the hero idle in their gear: no foe, corpses or work motion from the real task.
   - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20, gear and portraits 2026-12-20): realistic hero bodies in place of
     DC3D's figure. One table says who wears what: `AFKBody.BODIES` {key: {cls, people, key, bare, set {helm, cape, weapon,
-    shield}}} (each class's own design in one race; `bare` the body when no chest is worn) and `AFKBody.WORK` {people: key}
+    shield, bow, quiver, fit, pose}}} (each class's own design in one race; `bare` the body when no chest is worn) and `AFKBody.WORK` {people: key}
     (the work-clothes body by race); `AFKBody.pick(spec, work)`, `AFKBody.gearSet(spec, work)` and `AFKBody.design(cls)`
     read it (scene3d's `bodyFor` is pick). **The rule** (2026-12-21): in a fight a class's own design body when the race is
     the design's (its `bare` body when no chest is worn), else the race's `WORK` body wearing the class's gear set (helm,
     cape, weapon, shield, fitted to that body: a Dwarf Shieldwarden fights in the Dwarf work body with the warden's set, a
     Human Vowblade in the Human base body with the Vowblade's); at work the race's `WORK` body with no set; DC3D's figure
-    only when the race has no body yet. A set may carry `fit` {weapon {len, grip, rot}, shield {h}, helm {w}} over
-    `AFKBody.FIT`. Four bodies: `base` (a Human in linen shirt, leather vest, trousers, boots), `warden` (a Human
+    only when the race has no body yet. A set may carry `fit` {weapon {len, grip, rot}, shield {h}, helm {w}, bow {len,
+    brace, flex}, quiver {h, gap}} over `AFKBody.FIT` and `pose` {idle, rest} (below). Six bodies: `base` (a Human in linen shirt, leather vest, trousers, boots), `warden` (a Human
     Shieldwarden in plate over a dark red surcoat; set `warden_helm`, `warden_cape`, `warden_sword`, `warden_shield`),
     `dwork` (a Dwarf in work clothes, the Vowblade's face) and `vow` (a Dwarf Vowblade in steel plate with brass trim over
     a pale blue tabard; set `vow_helm` (an open sallet with a brass brow band), `vow_hammer` (a square-headed warhammer),
     `vow_shield` (a round pale blue shield with a brass rim and the Vowblades' emblem, a gold star over an anvil); no
-    cape); `WORK` = {human: base, dwarf: dwork} (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape,
-    weapon, shield, capeAngles}). Files
+    cape; fit weapon len 0.7 and an idle pose: the fist at the hip, the hammer tipped forward and out, its head under the
+    chin), `stalker` (a Wood Elf Stalker in dark green and brown leather, a short leather skirt, knee guards, tall boots, two
+    long braids, the hood down; set `stalker_bow` (a dark yew longbow with a green leather grip) and `stalker_quiver` (a
+    tooled brown and green leather quiver full of grey-fletched arrows); its `bare` is elfwork) and `elfwork` (the same
+    Wood Elf in a linen shirt, a laced green leather vest, wool trousers and boots; 2026-12-21); `WORK` = {human: base,
+    dwarf: dwork, woodelf: elfwork} (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape, weapon, shield,
+    bow, quiver, capeAngles}). A Wood Elf of a class with no set (Bloodreaver, Hexbinder ...) fights in elfwork with DC3D's
+    weapon; a Human Stalker in base with the bow and quiver. **The bow** (`holdBow`): the art is laid in DC3D's bow arc
+    (`rig.bowPiv` in the left hand; DC3D's limb mesh to layer 31), straightened, its grip on the arc's origin, 1.45 m, the
+    tips found (the top and bottom 2% of its points) and `r._bw` rebuilt from them (DC3D's `m3dBowString` reads tipT /
+    tipB / rest each frame, so its string and arrow follow the art); every frame `bowFlex` bends the limbs as a parabola,
+    brace 0.11 of the length deepened by `flex` x the draw (`piv.userData.drawK`) and moves the tips and the rest string to
+    match. **The quiver** (`wearQuiver`): a child of `rig.quiver` (a torso child: it rides the death fall), 0.78 m, turned
+    to face back, laid against the back by a tilt group: the body's back measured in a low band (hip) and a high one
+    (shoulder blade) in the quiver's frame (the 6th percentile depth: a braid hanging there is left out), the tube's axis
+    its own radius + 1 cm off both. **Stance** (`stance`, `POSE`): a set's `pose.idle` adds turns to the weapon arm in
+    idle, walk and hurt (blended in over 0.15 s; shoulder and hand turns in the figure's frame: x > 0 pitches forward and
+    down, z > 0 rolls outward, mirrored for the left; `el` straightens the elbow); `rest` is used by the portraits (the
+    weapon hand down by the leg, `POSE.rest`, a set's own `pose.rest`: the Stalker lets both arms down). A guard puts each
+    joint back first when DC3D did not re-pose it (a stopped clock), so turns never pile up. Debug: `window.__afkPose`.
+    Files
     `afk/art/heroes/<key>.js` (`window.AFKArt.hero_<key>`, loaded by script injection, a missing file = DC3D figure):
     30000 tris, quantised positions / normals / tangents / UVs, 4 bones a vertex, colour 2048 and normal 1024 maps as
     WebP data URIs (file:// can't upload image files to WebGL), the warden also a metal map (G roughness, B metal); 2.1 MB
-    and 2.5 MB (vow 2.9 MB, dwork 2.4 MB). Binding (the skfKit way): the rig is first fitted to the body (rig.hipY, leg and shoulder sockets, neck
+    and 2.5 MB (vow 2.9 MB, dwork 2.4 MB, stalker 2.3 MB, elfwork 2.1 MB; no metal map for leather). Binding (the skfKit way): the rig is first fitted to the body (rig.hipY, leg and shoulder sockets, neck
     and head, thigh / shin / upper arm / forearm lengths in DC3D's offset groups; work3d's `hipY0` follows), its joints
     turned into the body's A-pose, then 16 THREE.Bones are added as children of the DC3D joints the file names (hips,
     torsoIn, neck, head, per side hip, knee, ankle, sh, el, hand) and the SkinnedMesh bound there; so every DC3D clip,
@@ -570,7 +589,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     the scene's clock runs (a test that freezes time and steps the clip by hand sees it stand still).
     **Portraits**: `AFKScene.portrait({cls, people, gear}, [w, h])` draws the pair's realistic body (when `pick` gives one)
     offscreen with its own renderer, lights and a small studio environment for the steel: idle, the cape settled (90
-    steps), the full figure framed from its points, the front three-quarters from the sword side; null otherwise.
+    steps), in the rest stance, the full figure framed from its points (x 1.12), turned so the face is clear: yaws -0.5, 0.5,
+    -0.3, 0.3, 0 are tried until less than 4% of the face's screen box (a 24 x 24 grid) is behind held gear nearer the
+    camera (`prFace` / `prCover`; the helm left out), else the best; the canvas carries `afkFace` {yaw, cover} and the big
+    picture `data-face`; null otherwise.
     `game.portrait` (main.js) tries it first, then `DC3D.portrait`; the canvas carries `afkBody`. The new-game class rows
     show each class's own design in its race (`AFKBody.design(cls).people`; other classes the race picked), the big picture
     the pair chosen; both mark `data-body` on their box.
@@ -581,7 +603,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     front, into a 3D blur long in depth with a fine noise; dark blotches on the nape and collar behind are filled from
     around; hair on the back and top gets fine strands (a grid noise drawn out along y); texels within 6 mm of a uv seam take
     a fine 3D blur; the face's normal map is flattened 70% (the photo carries its own shading: the baked eye and nose hollows
-    drew dark smears); the face's vertex normals are smoothed (1 cm).
+    drew dark smears); the face's vertex normals are smoothed (1 cm, `--nrad`). `--photo` (the elves, whose face island came
+    out a clean photo): no skin-tone fixes (they grey-patched it), the face's middle (7 cm either side, chin to brow, the
+    front half) flattened fully in the normal map, the bake's margins round it too (filtering pulled their bumps in as bright
+    lines on the cheeks), and its vertex normals smoothed whatever way they face (`--nrad 0.03` for the elves).
     **Gear pipeline** (`tools/afk-heroes/gear.py` in Blender via `rungear.sh raw.glb outdir name 'json params'`, then
     `packgear.py outdir name "description"`): the glb into the game frame (`rot`, `len` along `sizeAxis`, `origin` centre |
     top | grip (`gripf`) | base), small islands dropped, `shell` (a cape: only faces whose normal z < shell, the biggest
@@ -599,10 +624,12 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     other; `huefix.py` repaints cold (tabard-blue) patches on the head and beard from the warm colours round them. Prompts,
     picks and the parameters used: `tools/afk-heroes/gear_prompts.md`.
     `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
-    clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette),
+    clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette, then the
+    head on its own above the chin, `HEADFIT` 0.26 m, blended in by stage2 under the chin: the elves' heads sat 1.5 cm low),
     `stage2.py` (Blender: the photo projected onto the front (backdrop by a flood from the photo's edge; the face's
-    hollows allowed; the head's sides from the nearest projected colours), per-channel colour match elsewhere, decimate
-    to 30k, unwrap with the head enlarged and the face one front-projected island, bake colour / normal / metal with no
+    hollows allowed; the face's middle takes the photo whatever the ray found; the head's sides from the nearest projected
+    colours), per-channel colour match elsewhere, decimate
+    to 30k, unwrap with the head enlarged and the face one front-projected island (its creases tilted up or down too), bake colour / normal / metal with no
     metal on the head), `landmarks.py` + `spec/<key>.json` (joints by hand on a grid image), `stage3.py` (Blender:
     armature by DC3D joint names, heat weights, the surcoat / skirt rule 0.82 hips + 0.18 thigh kept off the hands,
     smoothing, rig.json), `pack.py` (the JS file); `run1/2/3.sh` and `view.sh` wrap them.
@@ -702,7 +729,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   the hit flash) and the dwork body mining with no set; a Dwarf Shieldwarden (dwork + the warden set with its cape) and a
   Human Vowblade (base + the vow set); a Gnome keeps the DC3D figure; the new-game screen draws the Shieldwarden and
   Vowblade rows and the big picture (Human Shieldwarden, Dwarf Vowblade, Human Vowblade on the base body) with bodies and a
-  Gnome Pyromancer with DC3D. `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
+  Gnome Pyromancer with DC3D; a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
+  clip draws it and the limbs bend), the quiver on the torso through a death fall, the companion beside her, and elfwork
+  mining with no set; a Wood Elf Bloodreaver in elfwork with DC3D's greataxe and a Human Stalker in base with the bow and
+  quiver; the Stalker's row and big picture, and the big pictures of four pairs with the face clear (`data-face` < 0.05).
+  `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
   (default `%TEMP%/afk-shots`).
   A missing `models/parts/*_PARTS.js` is noted, not failed. The Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF, TFX_0-3)

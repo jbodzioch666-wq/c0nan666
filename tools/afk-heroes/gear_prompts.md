@@ -16,6 +16,8 @@ product photograph, realistic materials, worn and used, medieval, no text, no ha
 | vow_helm | a dwarven warrior's open helmet with no visor and no face mask, the whole face opening wide and empty: a rounded steel dome with a raised crest ridge from front to back, a broad brass brow band with brass rivets, a short narrow nasal bar, two small steel cheek plates hanging at the sides, a short steel neck guard at the back, polished but battle-worn steel, seen from the front three-quarter view | hb3_helm_512 (500-503 came out as skull-face masks) | `{"len":0.3,"sizeAxis":"Y","origin":"centre","tris":9000,"res":1024,"remesh":0.0018}`; packgear `--rot "Y,-90" --median 3 --fill` (the face opening came out toward +X) |
 | vow_hammer | a heavy one-handed dwarven warhammer, a large rectangular block-shaped steel hammer head with flat striking faces, brass corner studs and brass bands, an engraved geometric knot panel on its side, a thick wooden haft wrapped in dark brown leather with brass rings and a brass pommel, standing upright with the hammer head at the top, side view | hb3_hammer_600 | `{"len":0.78,"sizeAxis":"Y","origin":"grip","gripf":0.16,"tris":5000,"res":1024,"remesh":0.0025,"solid":0.006}` (TRELLIS turned it inside out; remesh alone left holes and confetti uvs) |
 | vow_shield | a round dwarven shield, front view, thick wooden shield faced in pale blue painted leather with a broad brass rim and a domed steel boss in the centre, an emblem painted in gold around the boss: a simple anvil beneath a six-pointed star, brass rivets round the rim, battle-scarred worn paint | hb3_shield_702 | `{"len":0.66,"sizeAxis":"Y","origin":"centre","tris":6000,"res":1024,"remesh":0.0015,"solid":0.008,"metalSat":0.2,"project":"<the picture>"}`; the back painted as plain dark boards (texmap); packgear `--paint` |
+| stalker_bow | a tall medieval longbow of dark polished yew wood, a single stave curved in a gentle even arc, thick limbs tapering to horn nock tips at both ends, a grip in the middle wrapped in dark green leather with a small arrow rest, unstrung with no bowstring, standing upright, side view showing its full curve (768x1344) | hb4_bow_802 | `{"len":1.0,"sizeAxis":"Y","origin":"centre","tris":5000,"res":1024,"solid":0.003,"remesh":0.0012,"metalSat":0.03,"cage":0.004}` (faces reversed by gear.py); body3d `holdBow` straightens it, finds the tips and grip, strings and bends it |
+| stalker_quiver | a medieval archer's back quiver, a long tapered tube of dark brown tooled leather with panels of dark green dyed leather, brass fittings and a stitched seam, a leather shoulder strap with a brass buckle, full of about twelve wooden arrows with grey goose feather fletching sticking out of the top, standing upright, front three-quarter view | hb4_quiver_901 | `{"len":0.62,"sizeAxis":"Y","origin":"centre","rot":[["X",90]],"tris":7000,"res":1024,"remesh":0.0018,"metalSat":0.1}` (TRELLIS laid it along Z: without `rot X 90` the size axis was wrong and the remesh never ran: 86k tris, 7 MB) |
 
 Notes
 - TRELLIS keeps the picture's camera: the side the picture shows faces +Z in the game frame (a back view of a cape: `rot Y 180`
@@ -30,3 +32,23 @@ Notes
 - A shield's back: the projection and TRELLIS put the emblem on both sides; the back's texels (normal z < -0.3, inside the rim)
   are repainted plain (warden_shield, vow_shield).
 - The raw models are huge (4-14 M points): a piece takes 1-10 minutes in Blender, most of it the Python island search.
+- A piece TRELLIS lays along another axis than `sizeAxis` (the quiver came out lying along Z) is scaled by the wrong length and
+  the remesh voxel is then too small to run: the log shows only "decimated" lines and no "remeshed". Check the raw glb's extents
+  first and stand it up with `rot`.
+
+## Body references (FLUX.2 klein edit, `~/Tools/comfy-gen/edit.py`, 1024x1536)
+
+- stalker (seed 400, from the user's pick `4_stalker.png`): "Image 1 shows a character. Show the same wood elf woman with the same
+  face, the same pointed ears, the same two long braids, the same dark green and brown leather armour, short leather skirt, knee
+  guards and tall boots, her hood down on her back, now standing in an A-pose: both arms straight and held out and down about 40
+  degrees away from the body, hands open and empty with relaxed fingers, nothing in her hands, no bow, legs a little apart, facing
+  the camera straight on, full body from head to boots in frame, plain light grey studio background, photoreal, realistic" (pick
+  hb4_ref_402).
+- elfwork (seed 420, an edit of the Stalker A-pose reference): the same woman, the same A-pose, "an undyed linen shirt with the
+  sleeves rolled up to the elbows, a laced sleeveless vest of soft dark green leather, a plain brown leather belt, fitted brown wool
+  trousers, and soft brown leather boots to mid-calf, no armour, no hood, no weapons" (pick hb4_work_421).
+- Both: TRELLIS `--remesh 768 --faces 400000`, `run2.sh <name> <dir> 30000` (no metal), `texfix.py --eye 1.64 / 1.635 --photo`.
+  The elves' heads came out 1.5 cm low against the photo: fit.py now fits the head on its own (`head` in the fit json, HEADFIT
+  env, 0.26 m by default) and stage2 blends to it under the chin; the middle of the face takes the photo whatever the ray test
+  says, and its creases join the face island (they were baked grey from the model's own colours). `texfix --photo` skips the
+  skin-tone fixes (they grey-patched a clean photo face) and flattens the face's normal map fully.
