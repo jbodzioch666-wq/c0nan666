@@ -472,8 +472,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 ## Files
 
-- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-984)
-  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-984 since 2026-12-21, models/ unchanged from rs-983). **Never
+- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-985)
+  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-985 since 2026-12-21, models/ unchanged from rs-983; the run empties `afk/models/` first: put the three Idle scenery files back with `git checkout -- afk/models/camp-menhir.js afk/models/camp-portal.js afk/models/scenery-minecart.js` and drop parts files it adds that were not there, MFL and ORC on 2026-12-21). **Never
   edit them**; to follow a newer depthcrawl.html run `python tools/afk-m3d/build-idle-3d.py <depthcrawl.html> --parts all
   --kits used` (output `afk/` by default; check the diff). The `DC3D` API (creatures, heroes,
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
@@ -639,9 +639,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     group at the left fist, swung every frame as a damped pendulum (`FIT.censer` k 40, d 5) toward the felt gravity (gravity
     less 0.6 x the fist's acceleration, smoothed over 0.08 s), never more than 1.1 rad off straight down; DC3D's tome to
     layer 31 and let go of (`rig.tome` set null while the body is on, so DC3D's off arm hangs instead of holding a book up to
-    read; `drop` gives it back; the death fall is started with that arm raised as DC3D holds a tome (`deathArm` wraps the
-    handle's `play`): DC3D's ragdoll from our tall Dragonborn's rig with the arm let down by the hip now and then flung the
-    corpse metres up, 2026-12-21). DC3D's sprites and points (the fire staff's glow) go to layer 31 with its meshes. The
+    read; `drop` gives it back; the death fall starts from the pose as it is: Depthcrawl RS-985 took the fling out of DC3D's ragdoll (its hip limit pushed a folded leg through the floor over and over), so the `deathArm` work-round of 2026-12-21 is gone: 40 falls of the Dragonborn Lanternbearer without it, the torso never above 0.55 m). Since RS-985 DC3D also lays a Dragonborn's or Tiefling's tail on the floor in the fall (the corpse no longer floats on it: torso at 0.19-0.32 m at rest) and a dropped bow or staff lies flat. DC3D's sprites and points (the fire staff's glow) go to layer 31 with its meshes. The
     fireball is DC3D's / fx3d's own: born at DC3D's casting hand (the left fist, thrust forward), about 0.3 of the figure's
     height from it. A set's `pose.rest.frame: 'body'` frames the portrait on the body alone (the pyro: the 1.3 m staff is
     cut by the edge, the figure keeps its size); its rest leaves the staff arm as DC3D's idle holds it (upright). **The bow** (`holdBow`): the art is laid in DC3D's bow arc

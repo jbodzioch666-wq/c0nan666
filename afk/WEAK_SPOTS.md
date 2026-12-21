@@ -17,8 +17,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   shading on the cheeks, a hard photo edge in side view; the vest's back reads as smeary paint close up. (2026-12-21)
 - **Both Wood Elves (`stalker`, `elfwork`)**: faint facets on the cheeks close up. (2026-12-21)
 - **Stalker quiver (`stalker_quiver`)**: the fletching looks like white paper strips close up (seen from behind). (2026-12-21)
-- **Stalker death fall**: the bow stays standing upright beside the body (DC3D's bow pivot), not lying on the ground.
-  Shared with Depthcrawl's bow: fix at the source if it is DC3D's. (2026-12-21)
+- ~~**Stalker death fall**: the bow stays standing upright beside the body (DC3D's bow pivot), not lying on the ground.~~
+  Fixed at the source in Depthcrawl RS-985 (84c3f58: a dropped weapon falls in its own box and topples flat), m3d.js
+  regenerated: the bow lies flat (top at 0.12-0.13 m in 3 falls). Left: it rests 9 cm off the floor (its box is DC3D's
+  hidden bow arc's, wider than our art). (2026-12-21)
 - **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
   tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest); the coat's hem is smooth
   under the skirt weights and does not swing. (2026-12-21)
@@ -80,9 +82,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Gnome Pyromancer body (`pyro`)**: `UVSMOOTH=8` gave the robe big uv islands, but a band of tiny islands is left along
   two edges of the atlas (the ragged hem and the fringe): those bits are soft; the charred hem is smooth geometry with the
   fringe painted on. (2026-12-21)
-- **Pyromancer staff (`pyro_staff`)**: the iron claws came out pale grey (the bake's gain), not blackened iron; in the death
+- **Pyromancer staff (`pyro_staff`)**: the iron claws came out pale grey (the bake's gain), not blackened iron; ~~in the death
   fall the staff drops with DC3D's weapon frame: in one run it ended standing upright on its end beside the body (as the
-  Stalker's bow does: DC3D's drop, shared), in another it rested propped across the body a little off the ground. On a Human Pyromancer the staff is scaled to the man (about 2.1 m: very tall). (2026-12-21)
+  Stalker's bow does: DC3D's drop, shared), in another it rested propped across the body a little off the ground~~ (fixed in
+  Depthcrawl RS-985, 84c3f58: it lies flat, 0-0.10 m, in 3 falls). On a Human Pyromancer the staff is scaled to the man (about 2.1 m: very tall). (2026-12-21)
 - **Pyromancer censer (`pyro_censer`)**: the chain is a single lumpy rod (TRELLIS), its uvs confetti; when DC3D thrusts the
   left arm up in a cast, the censer swings out level with the fist for a moment (the pendulum lags the arm); the brass counts
   as metal, so the tier tint colours it (copper tier: reddish brass). (2026-12-21)
@@ -107,8 +110,13 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **The mace's head reads large** for a one-hander next to DC3D's foes even at 0.64 m; not checked against the tiers'
   sizes. (2026-12-21)
 - **The censer's floor rest is untested in the game**: a lantern whose fist is nearer the floor than its chain is long lies
-  along the floor; with the Dragonborn's corpse propped up by DC3D's tail (below) the fist never came that low. (2026-12-21)
-- **Why a let-down arm flung the Dragonborn's ragdoll is not pinned down** (2026-12-21): with the censer's arm hanging by
+  along the floor; with the Dragonborn's corpse propped up by DC3D's tail (below) the fist never came that low. Since
+  RS-985 the corpse lies on the floor, so the rest now happens, but no test looks at it; the Gnome's censer dips 1-3 cm
+  under the floor in the fall (3 falls). (2026-12-21)
+- ~~**Why a let-down arm flung the Dragonborn's ragdoll is not pinned down**~~ Fixed in Depthcrawl RS-985 (84c3f58): the
+  hip limit of DC3D's ragdoll is one-sided and pushed a leg folded past it through the floor, the floor put it back and
+  the bones lifted the hips, 30-60 times a step; any start pose with a leg folded under could do it. `deathArm` is removed
+  (40 falls without it: torso at most 0.55 m). The old note: with the censer's arm hanging by
   the hip at the death's start (DC3D's tome let go of), DC3D's ragdoll on the lantern body's rig threw the corpse 2-8 m up in
   about 1 fall in 5 after a fight (never with the tome kept, never on DC3D's own tome-less Dragonborn, never on a Human with
   the same set). Worked round in AFK (`deathArm`: the fall starts with the arm raised as DC3D holds a tome; 40 falls, torso at
@@ -117,10 +125,13 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
-- **Forest wyrm after RS-984**: the neck's new twist raised the stretched-edge count at the head-joint bones under
+- Fixed in Depthcrawl RS-985 (84c3f58), all three below: the wyrm's tears were on the back spines behind the head, not
+  at the antlers (stretched edges 184 / 464 / 316 standing / wind-up / strike, now 20 / 2 / 0; rs978's limits back);
+  `snakesize` was a stale test (the ogre has stood 1.07 since RS-957, the test wanted 1.2); the tail lies on the floor.
+- ~~**Forest wyrm after RS-984**~~: the neck's new twist raised the stretched-edge count at the head-joint bones under
   the antlers (test rs978 limits moved); close shots showed no tear but the antler joint was not checked up close. (2026-12-21)
-- **Depthcrawl test `snakesize`** fails on HEAD (an older failure about tall creatures' sizing, not from RS-984). (2026-12-21)
-- **DC3D's Dragonborn tail props a fallen body up** (2026-12-21): DC3D builds the Dragonborn with a tail outside the death
+- ~~**Depthcrawl test `snakesize`**~~ fails on HEAD (an older failure about tall creatures' sizing, not from RS-984). (2026-12-21)
+- ~~**DC3D's Dragonborn tail props a fallen body up**~~ (2026-12-21): DC3D builds the Dragonborn with a tail outside the death
   ragdoll's chain; after the fall the chain's joints lie on the floor but the whole figure is lifted about 0.6 m (torso at
   0.74-0.82 m against a Human's 0.12-0.19 m; `m3dLiftNeed` raises a ragdoll by its lowest drawn mesh), so the corpse floats.
   It happens with DC3D's own figure (`AFKBody.pick` swapped out) as with the lantern and dbwork bodies (DC3D's hidden meshes
