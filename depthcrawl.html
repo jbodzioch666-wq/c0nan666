@@ -55252,7 +55252,7 @@ function m3dPoseHumanoid(r, t, moving, wind, strike, hurt, e){
   /* (RS-173) the follow-through: the blow carries on past the strike - arm down and across, shoulders round, weight sinking
      onto bent knees - then eases back to guard; a hard hit taken staggers it, knees buckling and the body twisting away */
   { const fol = (e && e.fol) || 0, stag = Math.max(0, hurt - 0.55);
-    if (fol && r.wk!=='bow' && r.wk!=='xbow'){ R.sh.rotation.x += fol*0.4; R.el.rotation.x += fol*0.25; r.torso.rotation.y -= fol*0.32; r.torso.rotation.x += fol*0.12; r.hips.position.y -= fol*0.014; r.legs.forEach(L=>{ L.knee.rotation.x += fol*0.22; L.hip.rotation.x -= fol*0.1; }); }
+    if (fol && r.wk!=='bow' && r.wk!=='xbow'){ const f2 = r.grip2 && M3D_FOL2[r.swing] || M3D_FOL1; R.sh.rotation.x += fol*f2[0]; R.el.rotation.x += fol*f2[1]; r.torso.rotation.y -= fol*f2[2]; if (f2[3]) R.hand.rotation.x += fol*f2[3]; r.torso.rotation.x += fol*0.12; r.hips.position.y -= fol*0.014; r.legs.forEach(L=>{ L.knee.rotation.x += fol*0.22; L.hip.rotation.x -= fol*0.1; }); }
     if (stag){ r.hips.position.y -= stag*0.03; r.legs.forEach(L=>{ L.knee.rotation.x += stag*0.55; L.hip.rotation.x -= stag*0.25; }); r.torso.rotation.z = (r.torso.rotation.z||0) + stag*0.25*((e && e.hitSide)||1); R.sh.rotation.z -= stag*0.35; Lf.sh.rotation.z += stag*0.35; } }
   /* (RS-376) the feet: flat on the ground through the stance however the leg above them leans, pushed off from the toes as the
      leg leaves the ground, then lifted clear through the swing; standing, flat */
@@ -55291,6 +55291,10 @@ function rsFightNow(){
 }
 // how each kind of weapon is swung: a stab is a thrust from a bent elbow, a slash sweeps across, a crush comes
 // down from overhead (the base pose, made heavier), and a halberd's blow carries the whole body round
+/* (RS-986) how the follow-through carries the weapon arm on (RS-173): the shoulder on down and back, the elbow straightening, the shoulders turning, and for a blow
+   with both hands the wrist tipping the head on down. One hand: the arm swings on past the hip. Both hands on a great axe, a halberd or a greatsword: the arm is already
+   as low as it goes with the hands before the body, so it is the weapon that carries on (and the knees and the back, as before), not the fists back through the hips */
+const M3D_FOL1 = [0.4, 0.25, 0.32], M3D_FOL2 = { chop2:[0.12, 0.1, 0.1, 0.4], cleave2:[0.1, 0.1, 0.25, 0.25] };
 function m3dPoseSwing(r, wind, strike){
   const [R, Lf] = r.arms, sw = r.swing;
   if (sw==='stab'){ R.sh.rotation.x = -0.7 - wind*0.35 - strike*0.85; R.sh.rotation.z = -0.15; R.el.rotation.x = -1.0 - wind*0.9 + strike*1.0; r.torso.rotation.y = wind*0.35 - strike*0.3; }
@@ -55301,12 +55305,16 @@ function m3dPoseSwing(r, wind, strike){
      a greatsword is heaved up over the right shoulder and cleaved down and across the body, the weight stepping into it;
      a great axe or a halberd goes straight up overhead and comes down in a chop, the back bending into it;
      a spear or a trident is drawn back to the hip and driven forward in a lunge;
-     a quarterstaff is swung round from the right in a wide sweep at the head */
+     a quarterstaff is swung round from the right in a wide sweep at the head
+     (RS-986) the chop and the cleave end before the body: they came down to a weapon arm straight down at the hip and turned in, and the follow-through carried it
+     on back, so for about 0.15 s both fists and the shaft were in the pelvis and out behind it (fists up to 0.27 of the figure's height behind its front on a broad
+     orc, 0.2 on a dwarf). Now the arm stops out before the waist, the elbow not quite straight, and the wrist tips the head on down and forward - the blow lands
+     out before the figure at the same moment as before (m3dAtkCurve is as it was), the fists a third of its height before the hips. Probe zchop2, t_rs986 */
   else if (sw==='cleave2'){
-    R.sh.rotation.x = -0.75 - wind*1.95 + strike*0.75; R.sh.rotation.z = 0.35 - wind*0.6 + strike*0.15; R.el.rotation.x = -1.15 - wind*0.85 + strike*0.9;
+    R.sh.rotation.x = -0.75 - wind*1.95 + strike*0.1; R.sh.rotation.z = 0.35 - wind*0.6 + strike*0.4; R.el.rotation.x = -1.15 - wind*0.85 + strike*0.65; R.hand.rotation.x = strike*1.1;
     r.torso.rotation.y = wind*0.55 - strike*0.75; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.08 + strike*0.1; r.hips.rotation.y = (r.hips.rotation.y||0) + wind*0.15 - strike*0.2; }
   else if (sw==='chop2'){
-    R.sh.rotation.x = -0.7 - wind*2.15 + strike*0.4; R.sh.rotation.z = 0.55 - wind*0.2; R.el.rotation.x = -1.05 - wind*0.5 + strike*0.85;
+    R.sh.rotation.x = -0.7 - wind*2.15 - strike*0.3; R.sh.rotation.z = 0.55 - wind*0.2; R.el.rotation.x = -1.05 - wind*0.5 + strike*0.6; R.hand.rotation.x = strike*1.0;
     r.torso.rotation.y = wind*0.2 - strike*0.15; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.15 + strike*0.14; }
   else if (sw==='thrust2'){
     R.sh.rotation.x = -0.55 + wind*0.25 - strike*0.75; R.sh.rotation.z = 0.43 - wind*0.15 + strike*0.15; R.el.rotation.x = -1.4 - wind*0.3 + strike*1.2; R.hand.rotation.x = 0.6 - wind*0.1 + strike*0.8;   /* (the wrist tips the point forward: up at guard, level as it drives home) */
@@ -55493,9 +55501,13 @@ function m3dKill(m, hit){ const e = M3D.inst.get(m); if (e && e.holder.parent){ 
 // own; skeletons fall apart into a heap of bones; oozes collapse into a puddle; ghosts dissolve upward into nothing. The
 // harder the killing blow, the harder the throw - and it goes the way the blow went: a bolt or arrow knocks it flat back,
 // fire and lightning throw it up and aside, earth slams it down
+/* (RS-986) each thing under obj that is drawn. A part is hidden by its own flag or by a group above it: a bow's drawn string and its nocked arrow are meshes in groups
+   (bowTop, bowBot, bowArrow) that are switched off once the arrow has left, still where the draw left them - traverse() went into those groups, so they counted in a
+   dropped bow's box: 10-12 cm thick, not 4, and the bow came to rest up to 9 cm over the floor, on nothing. obj itself is always gone into (it is what was asked for) */
+function m3dRbSeen(obj, fn){ fn(obj); for (const c of obj.children) if (c.visible!==false) m3dRbSeen(c, fn); }
 function m3dRbBox(objs, hold, skip){
   const T = THREE; hold.updateMatrixWorld(true); const inv = new T.Matrix4().copy(hold.matrixWorld).invert(), box = new T.Box3(), v = new T.Vector3();
-  for (const obj of objs) obj.traverse(o=>{ if (!o.isMesh || !o.geometry || o.userData.arw || (skip && skip.has(o)) || o.visible===false || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
+  for (const obj of objs) m3dRbSeen(obj, o=>{ if (!o.isMesh || !o.geometry || o.userData.arw || (skip && skip.has(o)) || o.visible===false || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
     for (let i=0;i<8;i++){ v.set(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld).applyMatrix4(inv); box.expandByPoint(v); } });
   return box;
 }
@@ -55505,7 +55517,7 @@ function m3dRbBox(objs, hold, skip){
    which the floor lays flat. obj must hang on hold itself. Returns the box in hold's frame as m3dRbMake wants it, the turn, and where obj's origin is from the box's middle */
 function m3dRbObb(obj, hold){
   const T = THREE; if (obj.parent!==hold) return null; hold.updateMatrixWorld(true); const inv = new T.Matrix4().copy(obj.matrixWorld).invert(), M = new T.Matrix4(), bl = new T.Box3(), v = new T.Vector3();
-  obj.traverse(o=>{ if (!o.isMesh || !o.geometry || o.userData.arw || o.visible===false || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; M.multiplyMatrices(inv, o.matrixWorld);
+  m3dRbSeen(obj, o=>{ if (!o.isMesh || !o.geometry || o.userData.arw || o.visible===false || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; M.multiplyMatrices(inv, o.matrixWorld);
     for (let i=0;i<8;i++){ v.set(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z).applyMatrix4(M); bl.expandByPoint(v); } });
   if (bl.isEmpty()) return null; const sc = obj.scale, cl = bl.getCenter(new T.Vector3()).multiply(sc), he = bl.getSize(new T.Vector3()).multiply(sc).multiplyScalar(0.5); he.set(Math.abs(he.x), Math.abs(he.y), Math.abs(he.z));
   const c = cl.clone().applyQuaternion(obj.quaternion).add(obj.position);
@@ -59034,7 +59046,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-985';
+const GAME_VERSION = 'rs-986';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

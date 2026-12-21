@@ -1,3 +1,10 @@
+## RS-986 - Both Hands
+
+Two faults of the figures that fight on two legs: one in how the heavy two-handed weapons are swung, one in how a bow lies once its owner is dead.
+
+- **The great axe, the halberd and the greatsword:** the chop and the cleave no longer pass through the body. Both blows used to end with the weapon arm straight down at the hip, and the follow-through carried it on back, so for a moment both fists and the shaft were inside the pelvis and out behind it (worst on dwarves, orcs and giants). The blow now comes down over the head as before and ends out in front of the waist, the wrists carrying the head of the weapon on down. It lands at the same moment as before.
+- **Dropped bows:** a bow dropped by an archer who had loosed an arrow came to rest a little above the floor, lying on nothing. The drawn string and the arrow on it, hidden once the arrow has flown, were still counted as part of the bow. Only what you can see is counted now, and the bow lies on the floor.
+
 ## RS-985 - Dead Weight
 
 The dead lie down properly. Five long-standing faults in how bodies fall and how the great snakes are drawn are fixed.
