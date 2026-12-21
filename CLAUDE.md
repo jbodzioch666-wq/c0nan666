@@ -537,7 +537,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     `dwork` (a Dwarf in work clothes, the Vowblade's face) and `vow` (a Dwarf Vowblade in steel plate with brass trim over
     a pale blue tabard; set `vow_helm` (an open sallet with a brass brow band), `vow_hammer` (a square-headed warhammer),
     `vow_shield` (a round pale blue shield with a brass rim and the Vowblades' emblem, a gold star over an anvil); no
-    cape; fit weapon len 0.7 and an idle pose: the fist at the hip, the hammer tipped forward and out, its head under the
+    cape; fit weapon len 0.7, the head slimmed by a `shape`, and an idle pose: the fist at the hip, the hammer tipped forward and out, its head under the
     chin), `stalker` (a Wood Elf Stalker in dark green and brown leather, a short leather skirt, knee guards, tall boots, two
     long braids, the hood down; set `stalker_bow` (a dark yew longbow with a green leather grip) and `stalker_quiver` (a
     tooled brown and green leather quiver full of grey-fletched arrows); its `bare` is elfwork) and `elfwork` (the same
@@ -611,8 +611,12 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     **Small heroes at work** (work3d, 2026-12-21): a figure under 0.9 of a man's height (`sizeOf`: Halfling, Gnome, Dwarf)
     has the keys drawn in by its size (feet, hips' drop, the hands' places across the ground; heights by size x 0.92 away
     from the work, kept at the work's own height within 0.3 of the contact) and stands nearer (`place(..., size)`); at a
-    `step` trade (cooking: the brazier's pot is at a man's chest) it stands on a DC3D crate `(1 - size) x 0.62` high
-    (`place` returns `lift`; `info().step`). A Wood Elf of a class with no
+    `step` trade (cooking: the brazier's pot is at a man's chest) it stands on DC3D's flat-lidded travel chest (`prop('lchest')`)
+    `(1 - size) x 0.62` high (`place` returns `lift`; `info().step`). **Reach** (every hero): the hips are carried over the planted
+    feet until both shoulders are within an arm's length of their hands' places (12 rounds of each in turn, at most 0.17 across,
+    0.12 down), an arm the search sticks short with is worked out outright (`exact`), a two-handed tool's off hand slides up the
+    handle; the soles stand on the ground (`r.afkAnkleY`, the ankle joint's height from body3d); a short hero's tools are
+    smaller (`ts`, about half of its size's difference). Worst error of any trade and race about 0.01 (one hand of fishing 0.025). A Wood Elf of a class with no
     set (Cutpurse ...) fights in elfwork with DC3D's weapon; a Human Stalker in base with the bow and quiver; a Tiefling
     Shieldwarden in tfwork with the warden set; a Human or Wood Elf Hexbinder in base / elfwork with the wand and grimoire;
     a Half-Orc Shieldwarden in orcwork with the warden set; a Human, Wood Elf or Tiefling Bloodreaver in their work body
@@ -627,21 +631,37 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     and `swing` ('chop2') while the set's weapon is worn and clears DC3D's cached off-hand grip (`g2`, `g2arm`, measured
     again from the art); `drop` puts DC3D's flags back (the work body holds no axe). The left hand sits on the haft below
     the right (about 3-5 cm off DC3D's grip point through the chop).
+    **Code fixes of 2026-12-21** (body3d; where they differ from the older notes below, these hold): **sizes** `FIT.<kind>.small` is a
+    short body's own fit (`SMALL_H` 1.3 m: helm narrower with the head drawn smaller inside, shield 0.64), `max` a held piece's longest
+    in real metres (`clampLen`: dagger 0.44, dirk 0.34, staff 1.78 with its `foot` kept by the ground, censer 0.33, lantern 0.36),
+    `shape` [[art y, width factor, new y]] redraws a piece's profile (the axe's and staff's hafts thinner, the mace's and hammer's
+    heads smaller). **Nothing pokes through a helm or hat** (`tuckHead`; work3d calls `r.afkTuck(hat)`): the head's points are drawn in under
+    the shell, read as its least distance by direction from its middle (`closed`: visor slits too; `snout`: the share of a muzzle past an
+    open helm's brim) on the body's own copy of the points. **Arms** (`place` / `twoBone` / `limb`): two bones to a point with an
+    elbow pole and a wrist limit; `pose.idle.hold` {at, dir, edge} is a two-handed guard (`GUARD2`: the haft over the right
+    shoulder's side, the face clear), `offHand` closes the left fist on the art's own haft in every clip but the fall
+    (`fit.weapon.two`: metres below the right), `pose.cast.book` presents the shut grimoire before the chest. DC3D's own pieces a
+    set replaces are `visible = false` too (`unseen`: a dropped weapon falls in the box of what is visible). **`unstray`**: weight the
+    hanging hands lent to things at the belt goes back to the hips (the Lanternbearer's hip lantern drew out to a spike in a cast).
+    **Skirts** (`skirt`, `SKIRTS`: hex, pyro, lantern): the cloth the hips carry is given to four panels (front, back, sides) hung at the
+    waist, damped pendulums that open outward with the thigh behind them and the hips' motion; no thigh weight in the hem.
+    **The lantern's light**: `driver.lamp(fig, out)` -> scene3d's `afkLamp`, one point light always in the scene (made before the scenery
+    and effects compile), dark while no lantern is held; `info().lamp`. **The fireball** starts at the staff's ember stone
+    (`fit.weapon.ember`, `driver.ember(fig, out)`, fx3d's `opts.src`).
     **The book** (`holdBook`, a set's `book`): the art in a group on the left hand (not DC3D's tome frame, which DC3D moves
     between reading and carrying every frame), its middle at `FIT.book.pos` from the fist, turned by `FIT.book.rot`, 0.27 m
-    tall; DC3D's tome (`rig.tome`, open or shut) to layer 31. The Hexbinder's set: pos [-0.04, -0.03, 0.05], rot y 90
-    degrees (upright on the palm's outer side, the fingers round the cover, the fore edge forward) and an idle pose with the
+    tall; DC3D's tome (`rig.tome`, open or shut) to layer 31. The Hexbinder's set: pos [-0.012, -0.02, 0.095], rot y 90
+    degrees (the spine in the fist, the fore edge forward) and an idle pose with the
     book arm let down a little out at the side (o.sh [0.5, 0, -0.55], el 0.6: negative z is outward for the left arm
-    here); in a cast DC3D raises it to read. The wand sits in DC3D's weapon frame (the Warlock's staff, held one-handed
+    here); in a cast it is presented before the chest. The wand sits in DC3D's weapon frame (the Warlock's staff, held one-handed
     with a tome) and falls with it in the death fall; the book stays in the hand. (`KEEP` and work3d now name DC3D's
     `tome`: the old `tomeG` named nothing, so a Hexbinder or Lanternbearer on a body lost DC3D's tome.)
     **The censer** (`holdCenser`, a set's `censer`, 2026-12-21): the art (its ring at the origin, hanging down) in a pivot
-    group at the left fist, swung every frame as a damped pendulum (`FIT.censer` k 40, d 5) toward the felt gravity (gravity
-    less 0.6 x the fist's acceleration, smoothed over 0.08 s), never more than 1.1 rad off straight down; DC3D's tome to
+    group at the left fist, a weight on a chain worked out in the world every frame (`swingCenser`: gravity,
+    `FIT.censer` d damping, `lean` 0.48 rad the furthest from hanging down, never faster than 5 rad/s, pushed clear of the forearm; its
+    outline of 60 points kept out of the floor in a fall); DC3D's tome to
     layer 31 and let go of (`rig.tome` set null while the body is on, so DC3D's off arm hangs instead of holding a book up to
-    read; `drop` gives it back; the death fall starts from the pose as it is: Depthcrawl RS-985 took the fling out of DC3D's ragdoll (its hip limit pushed a folded leg through the floor over and over), so the `deathArm` work-round of 2026-12-21 is gone: 40 falls of the Dragonborn Lanternbearer without it, the torso never above 0.55 m). Since RS-985 DC3D also lays a Dragonborn's or Tiefling's tail on the floor in the fall (the corpse no longer floats on it: torso at 0.19-0.32 m at rest) and a dropped bow or staff lies flat. DC3D's sprites and points (the fire staff's glow) go to layer 31 with its meshes. The
-    fireball is DC3D's / fx3d's own: born at DC3D's casting hand (the left fist, thrust forward), about 0.3 of the figure's
-    height from it. A set's `pose.rest.frame: 'body'` frames the portrait on the body alone (the pyro: the 1.3 m staff is
+    read; `drop` gives it back; the death fall starts from the pose as it is: Depthcrawl RS-985 took the fling out of DC3D's ragdoll (its hip limit pushed a folded leg through the floor over and over), so the `deathArm` work-round of 2026-12-21 is gone: 40 falls of the Dragonborn Lanternbearer without it, the torso never above 0.55 m). Since RS-985 DC3D also lays a Dragonborn's or Tiefling's tail on the floor in the fall (the corpse no longer floats on it: torso at 0.19-0.32 m at rest) and a dropped bow or staff lies flat. DC3D's sprites and points (the fire staff's glow) go to layer 31 with its meshes. A set's `pose.rest.frame: 'body'` frames the portrait on the body alone (the pyro: the 1.3 m staff is
     cut by the edge, the figure keeps its size); its rest leaves the staff arm as DC3D's idle holds it (upright). **The bow** (`holdBow`): the art is laid in DC3D's bow arc
     (`rig.bowPiv` in the left hand; DC3D's limb mesh to layer 31), straightened, its grip on the arc's origin, 1.45 m, the
     tips found (the top and bottom 2% of its points) and `r._bw` rebuilt from them (DC3D's `m3dBowString` reads tipT /
@@ -842,7 +862,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   weapon frame above the floor and the book in the hand; tfwork mining with no set; a Tiefling Shieldwarden in tfwork with
   the warden set (cape too) and a Human Hexbinder in base with the wand and grimoire; the Hexbinder row and the Tiefling
   Hexbinder big picture (face clear); a Half-Orc Bloodreaver wears the reaver body with the axe by name in the fist (DC3D's
-  battleaxe on layer 31), two-handed (twoHand, chop2, the left hand on DC3D's off-hand grip), the chop moves the axe with both
+  battleaxe on layer 31), two-handed (twoHand, chop2, the left fist on the art's haft in idle, walk and chop, the haft clear of the face), the chop moves the axe with both
   hands on it, the hurt tint, the axe on DC3D's weapon frame and near the body through the death fall, orcwork mining with no
   set and DC3D's two-hand flags back; a Half-Orc Shieldwarden in orcwork with the warden set and a Human Bloodreaver in base
   with the axe in both hands; the Bloodreaver row and its big picture (face clear; six pairs in the check); a Halfling
@@ -852,7 +872,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   base with both blades; the Cutpurse row and the Halfling Cutpurse big picture (face clear); a Gnome Pyromancer wears the
   pyro body at its rig height (dcH 0.533) with the staff and censer by name (DC3D's staff, its glow sprite and its tome on
   layer 31, the tome let go of), the staff at the fist and the censer hanging below its pivot, the cast clip moving the
-  staff, the fight's fireball born within 0.45 of the figure's height of a hand, the hurt tint, staff and censer sane
+  staff, the fight's fireball born at the ember stone, the censer hanging within 0.55 rad of down and never jumping in a cast, never under the floor in three falls, the hurt tint, staff and censer sane
   through the death fall, gnwork mining with no set; a Gnome Shieldwarden in gnwork with the warden set and a Human
   Pyromancer in base with the staff and censer; the Pyromancer row and the Gnome Pyromancer big picture (face clear; eight
   pairs); a Dragonborn Lanternbearer wears the lantern body at its rig height (dcH 0.929) with the mace and lantern by name
@@ -862,7 +882,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   (cape too) and a Human Lanternbearer in base with the mace and lantern; all 8 class rows show their own design's body
   (`data-body` = `AFKBody.design(cls).key`), the Lanternbearer row and the Dragonborn and Human Lanternbearer big pictures
   (face clear; ten pairs). `work-small`: a Halfling (hlwork) and a Gnome (gnwork) at all 13 trades, every tool reaching
-  its work (IK error < 0.07) and the crate only at cooking.
+  its work and the travel chest (`step`) only at cooking, and a Dragonborn: both hands within 0.03 through the whole motion, the crest drawn in under its hats.
   `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
   (default `%TEMP%/afk-shots`).
