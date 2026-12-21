@@ -4,6 +4,11 @@ The user asked (2026-12-21) to keep every known weak spot here so they can be fi
 found (builders too: list what you saw in your report and here), with the date and where it shows; strike it
 through or delete it when fixed, naming the commit.
 
+**Fixing them (the user, 2026-12-21):** not yet: they are collected for now and fixed later, when the user says.
+When they are fixed, each is fixed in both games: AFK and Depthcrawl. A flaw in shared code (DC3D, m3d.js, the
+models) is fixed in depthcrawl.html as a release, then m3d.js is regenerated here; a flaw that shows in both games is
+fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
+
 ## Hero bodies and gear (body3d.js, afk/art/heroes)
 
 - **Dwarf Vowblade (`vow`)**: a dark patch on the crown of the head; faint specks on the helm (`vow_helm`). (2026-12-21)
