@@ -169,6 +169,11 @@
     return look;
   }
 
+  function bodyOptOf(spec, look) {
+    var g = (spec && spec.gear) || {}, t = function (it) { return it && it.tier || 1; };
+    return { chest: t(g.chest), head: t(g.head), weapon: t(g.weapon), offhand: t(g.offhand), helm: !!(look && look.gear && look.gear.head), cape: !!(look && look.gear && look.gear.cape) };
+  }
+
   function create(o) {
     if (!available()) return null;
     o = o || {};
@@ -212,15 +217,10 @@
     var heroSpec = null, heroLookNow = null;
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
     function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
-    // the realistic bodies (body3d.js): a Human at work wears the work-clothes body, a Human Shieldwarden in a fight the plate body
-    // (the work clothes with no chest worn); everyone else DC3D's own figure
+    // the realistic bodies (body3d.js, AFKBody.BODIES / WORK): a class's own design in its own race in fights, the race's work-clothes
+    // body at work; everyone else DC3D's own figure
     var BODY = window.AFKBody ? window.AFKBody.create({ T: T, onChange: function () {} }) : null;
-    function bodyFor(spec, work) {
-      if (!BODY || !spec || spec.people !== 'human') return null;
-      if (work) return 'base';
-      if (spec.cls === 'warden') return spec.gear && spec.gear.chest ? 'warden' : 'base';
-      return null;
-    }
+    function bodyFor(spec, work) { return BODY ? window.AFKBody.pick(spec, work) : null; }
 
     // ------------------------------------------------------------- figures
     function mkFig(kind, what, opts) {
@@ -250,7 +250,9 @@
       return nm;
     }
 
-    function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk); if (bodyFor(spec, true)) BODY.want('base'); refreshLook(); }
+    // the tiers a body tints by and the pieces its look shows (a helm when the head slot is worn, the cape when DC3D's look has one)
+    function bodyOpt(spec, look) { return bodyOptOf(spec, look); }
+    function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk); var wk = bodyFor(spec, true); if (wk) BODY.want(wk); refreshLook(); }
     // the look shown: the worn gear in fights (and while viewing a place), the trade's work look at work
     function refreshLook() {
       if (!heroSpec) return;
@@ -262,7 +264,7 @@
       var f = mkFig('hero', look);
       if (!f) return;
       f.look = look; f.work = working() ? ctx.trade : null;
-      if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work), heroSpec.gear && heroSpec.gear.chest ? heroSpec.gear.chest.tier : 2);
+      if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work), bodyOpt(heroSpec, look));
       if (!hero) { hero = f; return; }
       // the new look swaps in once it is built (the old one stays up meanwhile)
       f.h.object3D.visible = false;
@@ -788,11 +790,11 @@
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
-        if (BODY) BODY.update(hero);
+        if (BODY) BODY.update(hero, dt);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash });
       }
-      if (heroNext) { heroNext.h.update(dt); if (BODY) BODY.update(heroNext); }
+      if (heroNext) { heroNext.h.update(dt); if (BODY) BODY.update(heroNext, dt); }
       // the companion, at the hero's back in fights
       if (pet) {
         var show = petShown();
@@ -897,7 +899,7 @@
         var fig = function (f) { return f ? { name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), x: +f.h.object3D.position.x.toFixed(2) } : null; };
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
-          hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
+          hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           texts: texts.length, fps: +fps.v.toFixed(1), camD: camS ? +camS.D.toFixed(2) : 0,
@@ -915,5 +917,80 @@
     return API;
   }
 
-  window.AFKScene = { available: available, create: create, heroLook: heroLook, ZONE_REGION: ZONE_REGION, WORK_REGION: WORK_REGION };
+
+  // ---------------------------------------------------------------- portraits of the realistic bodies
+  // AFKScene.portrait({cls, people, gear}, [w, h]) -> Promise<canvas | null>: the hero drawn offscreen as a full figure from the front
+  // three-quarters (its sword side), standing idle in its look's gear, when AFKBody.pick gives it a realistic body; null when it has
+  // none (the caller draws DC3D.portrait). One renderer and one body driver for all of them, one job at a time, cached (40).
+  var PR = null, PRQ = Promise.resolve(), PRC = new Map();
+  function prSetup() {
+    if (PR) return PR;
+    var T = window.THREE, D3 = window.DC3D, cv = document.createElement('canvas');
+    var r = D3.renderer({ canvas: cv, antialias: true, alpha: true, shadows: false, pixelRatio: 1, preserveDrawingBuffer: true });
+    r.setClearColor(0x000000, 0);
+    var sc = new T.Scene();
+    sc.add(new T.HemisphereLight(0xdfe4ee, 0x2a2219, 0.75));
+    var key = new T.DirectionalLight(0xffe6c8, 2.1); key.position.set(-1.4, 2.2, 2.0); sc.add(key);
+    var fill = new T.DirectionalLight(0xc8d4ff, 0.55); fill.position.set(1.8, 0.8, 1.2); sc.add(fill);
+    var rim = new T.DirectionalLight(0xb0c4ff, 1.3); rim.position.set(1.2, 1.8, -2.2); sc.add(rim);
+    // a soft studio room for the steel to reflect (a warm floor, a pale ceiling, a brighter key side)
+    try {
+      var room = new T.Scene(), g = new T.SphereGeometry(5, 32, 16), cols = [], pa = g.attributes.position;
+      for (var i = 0; i < pa.count; i++) { var y = pa.getY(i) / 5, x = pa.getX(i) / 5, c = new T.Color().setRGB(0.18, 0.15, 0.12).lerp(new T.Color(0.95, 0.95, 1.0), Math.max(0, Math.min(1, y * 0.6 + 0.45))); c.multiplyScalar(1 + Math.max(0, -x) * 0.6); cols.push(c.r, c.g, c.b); }
+      g.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
+      room.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+      var pm = new T.PMREMGenerator(r); sc.environment = pm.fromScene(room, 0.04).texture; pm.dispose(); g.dispose();
+    } catch (e) { /* no room: lights only */ }
+    var cam = new T.PerspectiveCamera(24, 1, 0.02, 40);
+    PR = { r: r, sc: sc, cam: cam, body: window.AFKBody.create({ T: T, onChange: function () {} }) };
+    return PR;
+  }
+  function portrait(o, size) {
+    if (!available() || !window.AFKBody || !o) return Promise.resolve(null);
+    var key = window.AFKBody.pick(o, false); if (!key) return Promise.resolve(null);
+    var W = Math.round(size && size[0] || 300), H = Math.round(size && size[1] || 380), ck = key + '|' + W + 'x' + H + '|' + JSON.stringify(o.gear || {});
+    if (PRC.has(ck)) return Promise.resolve(PRC.get(ck));
+    var job = PRQ.then(function () { return prDraw(o, key, W, H, ck); });
+    PRQ = job.then(function () {}, function () {});
+    return job.catch(function (e) { console.warn('AFKScene.portrait: ' + (e && e.message || e)); return null; });
+  }
+  function prDraw(o, key, W, H, ck) {
+    if (PRC.has(ck)) return PRC.get(ck);
+    var T = window.THREE, P = prSetup(), look = heroLook(o), h = window.DC3D.hero(look, {});
+    if (!h) return null;
+    var fig = { kind: 'hero', h: h, ready: false, dead: false }, B = P.body;
+    P.sc.add(h.object3D);
+    var done = function () { B.detach(fig); fig.dead = true; P.sc.remove(h.object3D); try { h.dispose(); } catch (e) { /* ignore */ } };
+    return h.ready.then(function () {
+      fig.ready = !h.failed && h.height > 0; if (!fig.ready) { done(); return null; }
+      h.play('idle'); h.update(0.016);
+      B.set(fig, key, bodyOptOf(o, look));
+      return B.ready(fig);
+    }).then(function (ok) {
+      if (!ok || !fig.afkBody) { done(); return null; }
+      // the idle pose, and the cape settled
+      for (var i = 0; i < 90; i++) { h.update(1 / 60); B.update(fig, 1 / 60); }
+      var O = h.object3D; O.updateMatrixWorld(true);
+      var bb = new T.Box3(), v = new T.Vector3();
+      O.traverse(function (m) {
+        if (!m.isMesh || !m.visible || m.layers.mask !== 1) return;
+        if (m.isSkinnedMesh) { var pa = m.geometry.attributes.position; for (var j = 0; j < pa.count; j += 7) { m.getVertexPosition(j, v); bb.expandByPoint(m.localToWorld(v)); } }
+        else bb.expandByObject(m);
+      });
+      if (bb.isEmpty()) { done(); return null; }
+      var c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), cam = P.cam, yaw = -0.5;
+      cam.aspect = W / H; cam.fov = 24; cam.updateProjectionMatrix();
+      var fh = Math.max(sz.y, Math.max(sz.x, sz.z) / cam.aspect) * 1.1, dist = fh / 2 / Math.tan(cam.fov * Math.PI / 360);
+      cam.position.set(c.x + Math.sin(yaw) * dist, c.y + sz.y * 0.06, c.z + Math.cos(yaw) * dist); cam.lookAt(c.x, c.y, c.z);
+      var sz2 = P.r.getSize(new T.Vector2()); if (sz2.x !== W || sz2.y !== H) P.r.setSize(W, H, false);
+      P.r.render(P.sc, cam);
+      var out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(P.r.domElement, 0, 0, W, H);
+      out.afkBody = key;
+      done();
+      PRC.set(ck, out); while (PRC.size > 40) PRC.delete(PRC.keys().next().value);
+      return out;
+    }, function (e) { done(); throw e; });
+  }
+
+  window.AFKScene = { available: available, create: create, heroLook: heroLook, portrait: portrait, ZONE_REGION: ZONE_REGION, WORK_REGION: WORK_REGION };
 })();

@@ -1785,12 +1785,14 @@
     }
 
     // ---- new game ---------------------------------------------------------------------------
-    var pick = { people: 'human', cls: 'warden' }, clsPics = {};
+    var pick = { people: 'human', cls: 'warden' }, clsPics = {}, clsBody = {};
     function whyNot(cls, people) { return D.PEOPLES[people].name + (/s$/.test(D.PEOPLES[people].name) ? '' : 's') + ' are never ' + plural(D.CLASSES[cls].name); }
+    // a class row's picture: the class's own realistic design in its race (AFKBody.BODIES), else the class in the race picked
+    function rowPeople(c) { var d = window.AFKBody && window.AFKBody.design(c); return d ? d.people : pick.people; }
     function ngClassRows() {
       return D.CLASS_IDS.map(function (c) {
-        var K = D.CLASSES[c], on = pick.cls === c, pic = clsPics[c + '|' + pick.people];
-        return '<button class="opt cl' + (on ? ' on' : '') + '" data-cls="' + c + '"><span class="cpic" data-cp="' + c + '">' + (pic ? '<img src="' + pic + '" alt="">' : baseIcon(K.weapon, 1, 'lg')) + '</span>' +
+        var K = D.CLASSES[c], on = pick.cls === c, pic = clsPics[c + '|' + rowPeople(c)];
+        return '<button class="opt cl' + (on ? ' on' : '') + '" data-cls="' + c + '"><span class="cpic" data-cp="' + c + '"' + (pic && clsBody[c + '|' + rowPeople(c)] ? ' data-body="' + clsBody[c + '|' + rowPeople(c)] + '"' : '') + '>' + (pic ? '<img src="' + pic + '" alt="">' : baseIcon(K.weapon, 1, 'lg')) + '</span>' +
           '<div><b>' + esc(K.name) + '<i>' + esc(K.role) + '</i></b><span>' + esc(K.line) + '</span>' +
           (on ? '<ul class="inperks">' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') + '</div></button>';
       }).join('');
@@ -1824,8 +1826,8 @@
     }
     var picQ = [], picBusy = false;
     function classPics() {
-      // the class rows' pictures, in the people picked, one at a time after the big preview
-      picQ = D.CLASS_IDS.map(function (c) { return c + '|' + pick.people; }).filter(function (k) { return !clsPics[k]; });
+      // the class rows' pictures (each class's own design, or the class in the race picked), one at a time after the big preview
+      picQ = D.CLASS_IDS.map(function (c) { return c + '|' + rowPeople(c); }).filter(function (k) { return !clsPics[k]; });
       if (!picBusy) nextPic();
     }
     function nextPic() {
@@ -1833,9 +1835,9 @@
       picBusy = true;
       var p = k.split('|');
       game.portrait({ cls: p[0], people: p[1] }, [96, 120]).then(function (cv) {
-        if (cv) { try { clsPics[k] = cv.toDataURL(); } catch (e) { /* ignore */ } }
+        if (cv) { try { clsPics[k] = cv.toDataURL(); if (cv.afkBody) clsBody[k] = cv.afkBody; } catch (e) { /* ignore */ } }
         var slot = el.ng.querySelector('.cpic[data-cp="' + p[0] + '"]');
-        if (slot && clsPics[k] && p[1] === pick.people) slot.innerHTML = '<img src="' + clsPics[k] + '" alt="">';
+        if (slot && clsPics[k] && p[1] === rowPeople(p[0])) { slot.innerHTML = '<img src="' + clsPics[k] + '" alt="">'; if (cv && cv.afkBody) slot.setAttribute('data-body', cv.afkBody); }
         nextPic();
       }, function () { nextPic(); });
     }
@@ -1845,6 +1847,7 @@
       game.portrait({ cls: pick.cls, people: pick.people }).then(function (c) {
         if (!c || box.getAttribute('data-k') !== key) return;
         box.innerHTML = ''; var im = document.createElement('img'); im.src = c.toDataURL(); box.appendChild(im); box.classList.remove('loading');
+        if (c.afkBody) box.setAttribute('data-body', c.afkBody); else box.removeAttribute('data-body');
         classPics();
       });
     }

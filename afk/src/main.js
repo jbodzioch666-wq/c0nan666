@@ -152,13 +152,18 @@
       catch (e) { return e.message || String(e); }
     },
     reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } S = null; ui.showNewGame(); },
-    // the new-game picture of a class and people in plain first gear of the class's own armour family; size [w, h]
+    // the new-game picture of a class and race in plain first gear of the class's own armour family; size [w, h] (the realistic
+    // body drawn by AFKScene.portrait when the pair has one, else DC3D.portrait)
     portrait: function (o, size) {
       if (!window.DC3D || !window.AFKScene || !window.AFKScene.available()) return Promise.resolve(null);
       var K = D.CLASSES[o.cls], fam = K ? K.fam : 'metal', g = { weapon: { tier: 1, rar: 0 } };
       if (K && K.offhand) g.offhand = { tier: 1, rar: 0 };
       ['chest', 'legs', 'feet', 'hands'].forEach(function (s) { g[s] = { tier: 1, rar: 0, fam: fam }; });
-      return window.DC3D.portrait({ hero: window.AFKScene.heroLook({ cls: o.cls, people: o.people, gear: g }) }, size || [300, 380]).catch(function () { return null; });
+      var spec = { cls: o.cls, people: o.people, gear: g };
+      // the realistic body when the pair has one (AFKBody.BODIES), else DC3D's figure
+      return window.AFKScene.portrait(spec, size || [300, 380]).then(function (c) {
+        return c || window.DC3D.portrait({ hero: window.AFKScene.heroLook(spec) }, size || [300, 380]);
+      }).catch(function () { return null; });
     },
     // a foe card's picture: the roster entry (or the DC3D.EXTRAS name) drawn by DC3D's shared portrait renderer (cached there)
     foePortrait: function (zoneId, def) {

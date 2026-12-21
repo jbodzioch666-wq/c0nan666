@@ -512,10 +512,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. `sync(view)` repairs the
     foe when events were missed (a slow frame). A `preview` context (main.js: a trade or the Combat page picked in the
     menu) shows that place with the hero idle in their gear: no foe, corpses or work motion from the real task.
-  - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20): realistic hero bodies in place of DC3D's figure. Two so far:
-    `base` (a Human in linen shirt, leather vest, trousers, boots: every Human at work, and a Human Shieldwarden with no
-    chest piece) and `warden` (a Human Shieldwarden in plate over a dark red surcoat, in fights); every other hero keeps
-    the DC3D figure (scene3d `bodyFor(spec, work)`; `info().heroBody` 'warden' | 'base' | 'dc3d'). Files
+  - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20, gear and portraits 2026-12-20): realistic hero bodies in place of
+    DC3D's figure. One table says who wears what: `AFKBody.BODIES` {key: {cls, people, key, bare, set {helm, cape, weapon,
+    shield}}} (each class's own design in one race; `bare` the body when no chest is worn) and `AFKBody.WORK` {people: key}
+    (the work-clothes body by race); `AFKBody.pick(spec, work)` and `AFKBody.design(cls)` read it (scene3d's `bodyFor` is
+    pick). Two bodies so far: `base` (a Human in linen shirt, leather vest, trousers, boots: every Human at work, and a Human
+    Shieldwarden with no chest piece) and `warden` (a Human Shieldwarden in plate over a dark red surcoat, in fights, with its
+    set: `warden_helm`, `warden_cape`, `warden_sword`, `warden_shield`); every other hero keeps the DC3D figure
+    (`info().heroBody` 'warden' | 'base' | 'dc3d', `info().heroGear` {helm, cape, weapon, shield, capeAngles}). Files
     `afk/art/heroes/<key>.js` (`window.AFKArt.hero_<key>`, loaded by script injection, a missing file = DC3D figure):
     30000 tris, quantised positions / normals / tangents / UVs, 4 bones a vertex, colour 2048 and normal 1024 maps as
     WebP data URIs (file:// can't upload image files to WebGL), the warden also a metal map (G roughness, B metal); 2.1 MB
@@ -524,11 +528,53 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     turned into the body's A-pose, then 16 THREE.Bones are added as children of the DC3D joints the file names (hips,
     torsoIn, neck, head, per side hip, knee, ankle, sh, el, hand) and the SkinnedMesh bound there; so every DC3D clip,
     the death ragdoll and work3d's IK drive it. DC3D's own meshes stay (the ragdoll measures them, work3d seats hats on
-    the head mesh) on layer 31, which nothing draws; weapon, shield and off-hand pieces stay drawn. Re-attached when
-    DC3D stands up a fresh copy after a death; the hit flash goes to emissive; the plate's tint and roughness by the
-    chest's tier (`METAL_TINT`, `METAL_ROUGH`). For work3d the body leaves `rig.afkHipDC` (DC3D's hip height:
-    kneels and crouches go down to it, the body's ankle joint sitting above the sole) and `rig.afkGripY` (the tools held
-    at the body's fist centre; the real-proportioned forearm is shorter than DC3D's). Not shown on these bodies: DC3D helmets and capes. Pipeline in
+    the head mesh) on layer 31, which nothing draws; weapon, shield and off-hand pieces stay drawn unless the set has its
+    own. Re-attached (gear too) when DC3D stands up a fresh copy after a death. The hurt flash on these bodies is a short
+    warm tint (colour x (1 + 0.3 f^2, 1 - 0.1 f^2, 1 - 0.2 f^2), a faint emissive; f DC3D's flash), not DC3D's white-out. Steel is tinted by tier (`METAL_TINT`,
+    `METAL_ROUGH`, by the metal map's B): the plate by the chest's tier, the helm by the head's, sword and shield by
+    theirs (`scene3d bodyOptOf`: tiers, helm = a head piece worn, cape = DC3D's look has one).
+    **Gear art** (`afk/art/heroes/<name>.js`, `window.AFKArt.gear_<name>`, metres, +Y up, +Z the hero's front; colour,
+    normal and metal maps as WebP data URIs; fit numbers in `AFKBody.FIT`): the helm is a child of the head joint, centred
+    on the head's own points (the vertices the head bone carries) at the bind, 1.32 x the head's width, its top 2 cm over
+    the crown, and the head bone scaled 0.9 inside it (no ear or nose through the steel); the sword sits in DC3D's weapon
+    frame (blade +Y, guard on X) with its grip moved to the body's fist (`J.handR` in that frame, less `FIT.weapon.grip`),
+    1.02 m; the shield in DC3D's shield frame (art +Z out = the frame's -Y, art +Y = the frame's +Z), 0.78 m tall, its back
+    on DC3D's shield's back; DC3D's weapon and shield meshes go to layer 31. The cape is a SkinnedMesh of its own: the art's
+    outer back sheet (gear.py `shell`) scaled to 1.7 x the shoulders and down to 0.36 m off the ground, hung 3.5 cm behind
+    the neck joint, pushed back band by band (2 cm) at the bind until it clears the body's back by 1.8 cm (a push carried down:
+    it falls straight from the shoulder blades and seat); three bones, a yoke fixed to torsoIn (top 8-24% blends off it)
+    and two pendulums (the upper 45%, the lower 55% from there) swung toward the felt gravity (gravity less 0.6 x the
+    collar's acceleration, smoothed over 0.1 s and held to 12 m/s2; the aim kept within -0.3..1.2 rad) as damped springs
+    (k 70, d 9), held behind the legs (the least angle that clears the leg points 15 cm or more below its pivot by 7.5 cm:
+    hip, thigh, knee, shin, ankle for the upper half, knee to ankle for the lower), within -0.02..1.25 rad (upper) and
+    -0.15..0.9 (lower), sideways +-0.3, and lifted while its hem is under the floor (the death fall). It swings only while
+    the scene's clock runs (a test that freezes time and steps the clip by hand sees it stand still).
+    **Portraits**: `AFKScene.portrait({cls, people, gear}, [w, h])` draws the pair's realistic body (when `pick` gives one)
+    offscreen with its own renderer, lights and a small studio environment for the steel: idle, the cape settled (90
+    steps), the full figure framed from its points, the front three-quarters from the sword side; null otherwise.
+    `game.portrait` (main.js) tries it first, then `DC3D.portrait`; the canvas carries `afkBody`. The new-game class rows
+    show each class's own design in its race (`AFKBody.design(cls).people`; other classes the race picked), the big picture
+    the pair chosen; both mark `data-body` on their box.
+    **Head texture clean-up** (`tools/afk-heroes/texfix.py outdir name`, after stage 3, before pack.py; re-runnable, keeps
+    `_col_orig.png`, `_nrm_orig.png`, `_rig_orig.json`): rasterises the head and neck triangles into the texture to get
+    each texel's 3D point, then: grey or blue texels of the face (above the jaw) take the nearby skin's hue at their own
+    brightness; the stretched photo on the head's sides (ears, cheek to ear) blends, by how far the surface turns from the
+    front, into a 3D blur long in depth with a fine noise; dark blotches on the nape and collar behind are filled from
+    around; hair on the back and top gets fine strands (a grid noise drawn out along y); texels within 6 mm of a uv seam take
+    a fine 3D blur; the face's normal map is flattened 70% (the photo carries its own shading: the baked eye and nose hollows
+    drew dark smears); the face's vertex normals are smoothed (1 cm).
+    **Gear pipeline** (`tools/afk-heroes/gear.py` in Blender via `rungear.sh raw.glb outdir name 'json params'`, then
+    `packgear.py outdir name "description"`): the glb into the game frame (`rot`, `len` along `sizeAxis`, `origin` centre |
+    top | grip (`gripf`) | base), small islands dropped, `shell` (a cape: only faces whose normal z < shell, the biggest
+    sheet), colours brightened, the bake source decimated to 1.5M faces, the raw uvs, split normals and sharp edges dropped
+    (they stall the collapse), `remesh` (voxel size: a watertight copy first, for solid pieces: sword, helm; `solid`
+    thickens thin sheets first: the shield's face), or `sheet` [nx, nz] (a cape: a grid cast onto the model from behind, its
+    wrap round the sides held to 4 cm forward, the sides smoothed), decimated in steps (a planar dissolve when the collapse
+    stalls), smart-uv, colour / normal baked from the high copy (`project`: the FLUX picture itself laid over the faces
+    turned to the camera, `projBack` for a picture of the back; the model's own colours of a thin face are a blur of both
+    sides), metal by colour (`metalSat`). `packgear.py` options: `--rot "Y,-90"` (a piece TRELLIS turned), `--paint` (pale
+    paint ringed by coloured paint is not steel: the shield's emblem), `--fill` (bake misses filled), `--median 3`. Prompts,
+    picks and the parameters used: `tools/afk-heroes/gear_prompts.md`.
     `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
     clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette),
     `stage2.py` (Blender: the photo projected onto the front (backdrop by a flood from the photo's edge; the face's
@@ -592,7 +638,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   counts, fps), `ui`, `timeScale` (get/set), `advance(s)`, `save()`, `load()`, `newGame(o)`, `awayFor(s)` (moves
   lastSeen back, reloads), `lastOffline`, `setLevel(n)`, `grantGear(tier, rar)` (every slot in the class's own
   weapons and family, rings, amulet, food). `game.foePortrait(zone, def)` draws a foe card's (or a pet's) picture
-  with `DC3D.portrait`; `game.portrait(o, size)` the new-game hero; `game.use(key)` eats / drinks from the bag.
+  with `DC3D.portrait`; `game.portrait(o, size)` the new-game hero (the realistic body through `AFKScene.portrait` when there is one, else DC3D); `game.use(key)` eats / drinks from the bag.
 - Browser test: `node afk/test/browser.test.js` opens headed Chromium on the GPU on the left monitor (plus the flags
   that stop a covered window being throttled to 1 fps: without them a window under others crawls and tests time out).
   Covers the new-game screen (class rows with pictures, faction groups), a disallowed pair, each of the 8 classes
@@ -620,7 +666,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   tempering, a kept hide chest, a Stalker at the anvil, fps at work vs fighting, and the menu's place preview (the
   mine while fighting, another zone on the Combat page with no foe, the fight back after). `hero-body`: a Human
   Shieldwarden wears the warden body in a fight (a hand-weighted vertex stays on the rig's hand through a swing, DC3D's
-  meshes on layer 31, fps noted) and the base body mining; a Dwarf keeps the DC3D figure; screenshots go to `--shots` (default `%TEMP%/afk-shots`).
+  meshes on layer 31, fps noted), its set (helm, cape, sword, shield by name; DC3D's weapon and shield on layer 31; the cape
+  swinging in an attack) and the base body mining; a Dwarf keeps the DC3D figure; the new-game screen draws the Shieldwarden
+  row and the big picture (Human Shieldwarden) with the warden body and a Pyromancer with DC3D; screenshots go to `--shots`
+  (default `%TEMP%/afk-shots`).
   A missing `models/parts/*_PARTS.js` is noted, not failed. The Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF, TFX_0-3)
   and Dragonborn (DBN) files were added 2026-12-20 from `build-idle-3d.py depthcrawl.html --parts all --kits none`
   (the Idle branch's tool run on this branch's rs-983 depthcrawl.html; its m3d.js came out byte-identical to ours).

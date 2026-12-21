@@ -3,13 +3,20 @@
  * ==========================================================================
  * One classic script, one global: AFKBody. scene3d.js makes one driver and calls it for each hero figure.
  *
+ *   AFKBody.BODIES         the realistic bodies by key: { cls, people, key, bare?, set { helm, cape, weapon, shield } } - each class's
+ *                          own design (one race); `bare` the body worn when that class has no chest on; `set` its gear art
+ *   AFKBody.WORK           the work-clothes body by race (every hero of that race at work)
+ *   AFKBody.pick(spec, work) -> key | null   which body a hero {cls, people, gear} wears (work: at a trade)
+ *   AFKBody.design(cls) -> BODIES entry | null   the class's own design (the new-game class rows show it in its race)
  *   AFKBody.create({ T, onChange }) -> driver
- *     .want(key)             start loading a body's file (art/heroes/<key>.js) ahead of need
- *     .set(fig, key, tier)   the body this figure should wear: 'warden' | 'base' | null (DC3D's own); tier 1..12 tints the plate
- *     .update(fig)           after the figure's DC3D update: puts the body on once the figure and the file are ready, again when
- *                            DC3D stands up a fresh copy (after a death), and mirrors the hit flash
+ *     .want(key)             start loading a body's file (art/heroes/<key>.js) and its set's gear ahead of need
+ *     .set(fig, key, o)      the body this figure should wear (null: DC3D's own); o { chest, head, weapon, offhand: tiers 1..12,
+ *                            helm: bool (a head piece worn), cape: bool (the look has a cape) } (a number: every tier)
+ *     .update(fig, dt)       after the figure's DC3D update: puts the body and its gear on once the figure and the files are ready,
+ *                            again when DC3D stands up a fresh copy (after a death); swings the cape; the hit flash
+ *     .ready(fig) -> Promise  resolves once the body (and its gear) is on and every texture has loaded (portraits)
  *     .detach(fig)           take it off (before the figure is dropped)
- *     .info(fig) -> 'warden' | 'base' | 'dc3d'
+ *     .info(fig) -> 'warden' | 'base' | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield } (names shown, or null), capeAngles, attach (the attach's serial)
  *
  * A body file (tools/afk-heroes/pack.py) is an image-to-3D model bound in its A-pose: a skinned mesh whose bones are THREE.Bones
  * added as children of the DC3D joints it names (hips, torsoIn, neck, head; per side hip, knee, ankle, sh, el, hand), the way
@@ -19,7 +26,14 @@
  * joints are turned into the body's A-pose (arms out, legs apart: rotations aimed down each bone), then the bones are made and bound.
  * DC3D re-poses every joint each frame, so the A-pose lasts only for the bind. DC3D's own body and armour meshes stay in the figure
  * (its death ragdoll measures them, work3d seats hats on the head's) but go to layer 31, which no camera or shadow draws; the
- * weapon, shield and off-hand pieces stay drawn. A missing file leaves the DC3D figure as it was.
+ * weapon, shield and off-hand pieces stay drawn unless the body's set has its own. A missing file leaves the DC3D figure as it was.
+ *
+ * The gear art (tools/afk-heroes/gear.py + packgear.py: art/heroes/<name>.js, window.AFKArt['gear_<name>'], metres, +Y up, +Z the
+ * front, colour / normal / metal maps): the helm sits on the head (fitted to the head's own points at the bind, the head drawn a
+ * little smaller inside it), the sword in DC3D's weapon frame with its grip in the body's fist, the shield in DC3D's shield frame
+ * (its face out, its height along the forearm), the cape a skinned sheet of its own: a fixed yoke on the upper back and two
+ * pendulum bones (the upper and lower halves) swung by gravity and the back's own motion, kept behind the legs and off the ground.
+ * Steel in the gear (and the plate) is tinted by its tier like the plate (METAL_TINT / METAL_ROUGH).
  * ========================================================================== */
 (function () {
   'use strict';
@@ -29,67 +43,100 @@
   var METAL_TINT = ['#c8825a', '#ffffff', '#6a6e78', '#e4ecf8', '#6a9a82', '#b4c4e0', '#c8a060', '#f0c870', '#6a5a82', '#f4f8ff', '#80c0c0', '#b05040'];
   var METAL_ROUGH = [1.1, 1.0, 0.95, 0.85, 0.85, 0.8, 0.8, 0.75, 0.75, 0.7, 0.65, 0.65];
 
+  // ---------------------------------------------------------------- the bodies (the rollout adds entries here)
+  var BODIES = {
+    warden: { cls: 'warden', people: 'human', key: 'warden', bare: 'base',
+      set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield' } }
+  };
+  var WORK = { human: 'base' };
+  // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
+  // hem's height, the sword's length, the shield's height
+  var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9 }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78 } };
+  function design(cls) { for (var k in BODIES) if (BODIES[k].cls === cls) return BODIES[k]; return null; }
+  function pick(spec, work) {
+    if (!spec) return null;
+    if (work) return WORK[spec.people] || null;
+    var d = design(spec.cls);
+    if (!d || d.people !== spec.people) return null;
+    return spec.gear && spec.gear.chest ? d.key : (d.bare || null);
+  }
+  function setOf(key) { for (var k in BODIES) if (BODIES[k].key === key) return BODIES[k].set || null; return null; }
+
   function create(o) {
     var T = o.T, onChange = o.onChange || function () {};
-    var ST = {}, GEO = {}, TEX = {};
-    var V1 = new T.Vector3(), V2 = new T.Vector3();
+    var ST = {}, GEO = {}, TEX = {}, PEND = 0, WAIT = [];
+    var V1 = new T.Vector3(), V2 = new T.Vector3(), V3 = new T.Vector3(), Q1 = new T.Quaternion();
 
-    function data(key) {
-      var A = window.AFKArt, nm = 'hero_' + key;
-      if (A && A[nm]) { ST[key] = 'ok'; return A[nm]; }
-      if (!ST[key] && typeof document !== 'undefined') {
-        ST[key] = 'loading';
-        var s = document.createElement('script'); s.src = 'art/heroes/' + key + '.js'; s.async = true;
-        s.onload = function () { ST[key] = window.AFKArt && window.AFKArt[nm] ? 'ok' : 'bad'; onChange(key); };
-        s.onerror = function () { ST[key] = 'none'; onChange(key); };
+    function settle() { if (PEND > 0) return; var w = WAIT; WAIT = []; w.forEach(function (f) { f(); }); }
+    // an art file: 'hero_<key>' (a body) or 'gear_<name>' (a gear piece), both from art/heroes/
+    function file(nm, path) {
+      var A = window.AFKArt;
+      if (A && A[nm]) { ST[nm] = 'ok'; return A[nm]; }
+      if (!ST[nm] && typeof document !== 'undefined') {
+        ST[nm] = 'loading'; PEND++;
+        var s = document.createElement('script'); s.src = 'art/heroes/' + path + '.js'; s.async = true;
+        s.onload = function () { ST[nm] = window.AFKArt && window.AFKArt[nm] ? 'ok' : 'bad'; PEND--; onChange(path); settle(); };
+        s.onerror = function () { ST[nm] = 'none'; PEND--; onChange(path); settle(); };
         document.head.appendChild(s);
       }
       return null;
     }
+    function data(key) { return file('hero_' + key, key); }
+    function gdata(name) { return name ? file('gear_' + name, name) : null; }
+    function gearDone(name) { var s = ST['gear_' + name]; return !name || s === 'ok' || s === 'none' || s === 'bad'; }
+    function want(key) {
+      var d = data(key), set = setOf(key);
+      if (set) for (var p in set) gdata(set[p]);
+      return d;
+    }
     function b64(s, Type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
-    // the mesh in the figure's frame: metres x k (k: the figure's units per metre)
-    function geo(key, k) {
-      var id = key + ':' + k.toFixed(5); if (GEO[id]) return GEO[id];
-      var d = data(key); if (!d) return null;
+    // a mesh in the figure's frame: metres x k (k: the figure's units per metre; 1 for the gear, scaled by its node)
+    function geo(nm, d, k, skin) {
+      var id = nm + ':' + k.toFixed(5); if (GEO[id]) return GEO[id];
       var p = b64(d.p, Uint16Array), B = d.box, nv = p.length / 3, pos = new Float32Array(nv * 3);
       for (var i = 0; i < nv; i++) for (var a = 0; a < 3; a++) pos[i * 3 + a] = (B[a] + (B[a + 3] - B[a]) * p[i * 3 + a] / 65535) * k;
       var g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(pos, 3));
       g.setAttribute('normal', new T.BufferAttribute(b64(d.n, Int8Array), 3, true));
-      g.setAttribute('tangent', new T.BufferAttribute(b64(d.t, Int8Array), 4, true));
+      if (d.t) g.setAttribute('tangent', new T.BufferAttribute(b64(d.t, Int8Array), 4, true));
       g.setAttribute('uv', new T.BufferAttribute(b64(d.uv, Uint16Array), 2, true));
-      g.setAttribute('skinIndex', new T.BufferAttribute(b64(d.si, Uint8Array), 4));
-      g.setAttribute('skinWeight', new T.BufferAttribute(b64(d.sw, Uint8Array), 4, true));
+      if (skin) {
+        g.setAttribute('skinIndex', new T.BufferAttribute(b64(d.si, Uint8Array), 4));
+        g.setAttribute('skinWeight', new T.BufferAttribute(b64(d.sw, Uint8Array), 4, true));
+      }
       g.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
       g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.keep = true;
       GEO[id] = g; return g;
     }
-    function tex(key, which, srgb) {
-      var id = key + ':' + which; if (TEX[id] !== undefined) return TEX[id];
-      var d = data(key); if (!d || !d.tex || !d.tex[which]) return (TEX[id] = null);
+    function tex(nm, d, which, srgb) {
+      var id = nm + ':' + which; if (TEX[id] !== undefined) return TEX[id];
+      if (!d || !d.tex || !d.tex[which]) return (TEX[id] = null);
       var img = new Image(), t = new T.Texture(img);
       if (srgb) t.colorSpace = T.SRGBColorSpace;
-      t.anisotropy = 8;
-      img.onload = function () { t.needsUpdate = true; onChange(key); };
+      t.anisotropy = 8; PEND++;
+      img.onload = function () { t.needsUpdate = true; PEND--; onChange(nm); settle(); };
+      img.onerror = function () { PEND--; settle(); };
       img.src = d.tex[which];
       return (TEX[id] = t);
     }
-    function material(key, tier) {
-      var d = data(key), mr = tex(key, 'mr', false), i = Math.max(0, Math.min(11, (tier || 2) - 1));
-      var m = new T.MeshStandardMaterial({ map: tex(key, 'col', true), normalMap: tex(key, 'nrm', false), roughness: 0.82, metalness: 0 });
-      m.normalScale.set(0.8, 0.8);
-      if (mr) {
-        m.roughnessMap = mr; m.metalnessMap = mr; m.metalness = 0.62; m.roughness = METAL_ROUGH[i];
-        var tint = new T.Color(METAL_TINT[i]);
+    // the material: colour, normal and (where there is one) the metal map; the steel tinted by tier, a warm hurt tint (uHurt)
+    function material(nm, d, tier, opt) {
+      opt = opt || {};
+      var mr = tex(nm, d, 'mr', false), i = Math.max(0, Math.min(11, (tier || 2) - 1));
+      var m = new T.MeshStandardMaterial({ map: tex(nm, d, 'col', true), normalMap: tex(nm, d, 'nrm', false), roughness: 0.82, metalness: 0 });
+      m.normalScale.set(opt.ns || 0.8, opt.ns || 0.8);
+      if (opt.side) m.side = opt.side;
+      var tint = new T.Color(opt.noTint ? '#ffffff' : METAL_TINT[i]);
+      if (mr) { m.roughnessMap = mr; m.metalnessMap = mr; m.metalness = opt.metal || 0.62; m.roughness = opt.noTint ? 1 : METAL_ROUGH[i] * (opt.rough || 1); }
+      if (mr && !opt.noTint) {
         m.onBeforeCompile = function (sh) {
           sh.uniforms.uTint = { value: tint };
           sh.fragmentShader = 'uniform vec3 uTint;\n' + sh.fragmentShader.replace('#include <map_fragment>',
             '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, texture2D(metalnessMap, vMetalnessMapUv).b);');
         };
         m.customProgramCacheKey = function () { return 'afkbody-tint'; };
-        m.userData.tint = tint;
       }
-      m.userData.afkBody = true;
+      m.userData.tint = tint; m.userData.afkBody = true;
       return m;
     }
 
@@ -109,7 +156,8 @@
       var phi = Math.asin(Math.max(-1, Math.min(1, d.x))), alpha = Math.atan2(-d.z, -d.y);
       j.rotation.set(alpha, 0, phi); j.updateWorldMatrix(true, false);
     }
-    function attach(fig, key, tier) {
+    var ATTN = 0;   // (attaches so far: info for tests)
+    function attach(fig, key, opt) {
       var h = fig.h, E = h.e, r = E && E.rig, d = data(key); if (!r || !d) return null;
       var by = function (a, s) { for (var i = 0; i < a.length; i++) if (a[i].s === s) return a[i]; return null; };
       var Ar = by(r.arms, -1), Al = by(r.arms, 1), Lr = by(r.legs, -1), Ll = by(r.legs, 1);
@@ -158,43 +206,273 @@
         hip1: Ll.hip, knee1: Ll.knee, ankle1: Ll.ankle, sh1: Al.sh, el1: Al.el, hand1: Al.hand };
       var bones = d.hosts.map(function (n) { var b = new T.Bone(); b.name = 'afkBody:' + n; host[n].add(b); return b; });
       fo.updateMatrixWorld(true);
-      var g = geo(key, k); if (!g) return null;
-      var mesh = new T.SkinnedMesh(g, material(key, tier));
+      var g = geo('hero_' + key, d, k, true); if (!g) return null;
+      var mesh = new T.SkinnedMesh(g, material('hero_' + key, d, opt.chest));
       mesh.name = 'afkBody:' + key; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.afkOwn = true;
       fo.add(mesh); mesh.updateMatrixWorld(true);
       mesh.bind(new T.Skeleton(bones), mesh.matrixWorld);
+      var B = { n: ++ATTN, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {} };
+      // the set's gear
+      var set = setOf(key), ctx = { fig: fig, r: r, fo: fo, k: k, J: J, d: d, mesh: mesh, bones: bones, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
+      var own = new Set();
+      if (set) {
+        if (set.helm && opt.helm) wearHelm(B, ctx, set.helm, opt.head);
+        if (set.cape && opt.cape) wearCape(B, ctx, set.cape);
+        if (set.weapon && r.weapon) { if (holdIn(B, ctx, set.weapon, r.weapon, 'weapon', opt.weapon)) own.add(r.weapon); }
+        if (set.shield && r.shield) { if (holdIn(B, ctx, set.shield, r.shield, 'shield', opt.offhand)) own.add(r.shield); }
+      }
       // DC3D's own body out of sight (kept in the figure for its ragdoll and the hat's seat); the weapon and the off-hand drawn
-      var keep = new Set(); KEEP.forEach(function (kk) { var x = r[kk]; if (x && x.isObject3D) x.traverse(function (m) { keep.add(m); }); });
+      // unless the set brought its own
+      var keep = new Set(); KEEP.forEach(function (kk) { var x = r[kk]; if (x && x.isObject3D && !own.has(x)) x.traverse(function (m) { keep.add(m); }); });
       E.holder.traverse(function (m) { if (m.isMesh && !keep.has(m) && !m.userData.afkOwn) { m.layers.set(HIDE_LAYER); m.userData.afkHid = true; } });
-      return { key: key, tier: tier, e: E, mesh: mesh, bones: bones };
+      return B;
+    }
+    function sig(key, o) { return key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0].join(','); }
+    // a rigid gear piece: its mesh in metres under a node, scaled to the node's units
+    function piece(B, name, tier, opt) {
+      var d = gdata(name); if (!d) return null;
+      var m = new T.Mesh(geo('gear_' + name, d, 1, false), material('gear_' + name, d, tier, opt));
+      m.name = 'afkGear:' + name; m.castShadow = m.receiveShadow = true; m.userData.afkOwn = true;
+      B.gear.push(m); B.mats.push(m.material);
+      return { m: m, d: d, box: d.box };
+    }
+    // the helm on the head: centred on the head's own points (those the head bone carries) at the bind, its width over the head's,
+    // its top a little over the crown; the head bone shrunk a little inside it (no ear or nose through the steel)
+    function wearHelm(B, c, name, tier) {
+      var P = piece(B, name, tier); if (!P) return;
+      var hi = c.d.hosts.indexOf('head'), hb = c.bones[hi], r = c.r; if (hi < 0) return;
+      var g = c.mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, bb = new T.Box3();
+      for (var i = 0; i < pa.count; i++) {
+        var w = 0; for (var j = 0; j < 4; j++) if (si.getComponent(i, j) === hi) w += sw.getComponent(i, j);
+        if (w < 0.6) continue;
+        V1.fromBufferAttribute(pa, i); c.mesh.localToWorld(V1); r.head.worldToLocal(V1); bb.expandByPoint(V1);
+      }
+      if (bb.isEmpty()) return;
+      var u = c.unit(r.head), mpu = u / c.k;   // metres per head unit
+      var hw = (bb.max.x - bb.min.x) * mpu, pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
+      var s = FIT.helm.w * hw / aw;
+      var cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, top = bb.max.y * mpu + FIT.helm.top;
+      P.m.scale.setScalar(s / mpu);
+      P.m.position.set(cx - (pb[0] + pb[3]) / 2 * s / mpu, (top - pb[4] * s) / mpu, cz - (pb[2] + pb[5]) / 2 * s / mpu);
+      r.head.add(P.m);
+      hb.scale.setScalar(FIT.helm.shrink); B.headBone = hb;
+      B.shown.helm = name;
+    }
+    // the weapon or shield art in DC3D's own frame for it (its meshes hidden): the sword's blade up the frame's +Y with its grip in
+    // the body's fist; the shield's face out (the frame's -Y) and its height along +Z, centred where DC3D's shield is
+    function holdIn(B, c, name, node, kind, tier) {
+      var P = piece(B, name, tier); if (!P) return false;
+      var u = c.unit(node), mpu = u / c.k, pb = P.box;
+      if (kind === 'weapon') {
+        var s = FIT.weapon.len / (pb[4] - pb[1]);
+        P.m.scale.setScalar(s / mpu);
+        // the fist: the body's hand point in the weapon's frame (both ride the hand), kept on the blade's line
+        var fist = node.worldToLocal(c.fo.localToWorld(V1.copy(c.J.handR)));
+        P.m.position.set(0, Math.max(-0.2 / mpu, Math.min(0.1 / mpu, fist.y)) - FIT.weapon.grip / mpu, 0);
+      } else {
+        var bb = new T.Box3(), inv = new T.Matrix4().copy(node.matrixWorld).invert(), tb = new T.Box3(), mm = new T.Matrix4();
+        node.traverse(function (m) { if (m.isMesh && m.geometry && !m.userData.afkOwn) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); tb.copy(m.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv, m.matrixWorld)); bb.union(tb); } });
+        var s2 = FIT.shield.h / (pb[4] - pb[1]);
+        P.m.scale.setScalar(s2 / mpu); P.m.rotation.set(Math.PI / 2, 0, 0);
+        var cz = bb.isEmpty() ? 0 : (bb.min.z + bb.max.z) / 2, back = bb.isEmpty() ? 0 : bb.max.y;
+        // (art y -> frame z, art z -> frame -y: the art's back (its least z) against DC3D's shield's back)
+        P.m.position.set(-(pb[0] + pb[3]) / 2 * s2 / mpu, back + pb[2] * s2 / mpu, cz - (pb[1] + pb[4]) / 2 * s2 / mpu);
+      }
+      node.add(P.m);
+      B.shown[kind] = name;
+      return true;
+    }
+    // the cape: a skinned sheet with a fixed yoke and two pendulum bones, hung from behind the neck; at the bind it is pushed back
+    // band by band until it clears the body's back (and stays out once out: it falls straight from the shoulder blades and seat)
+    function wearCape(B, c, name) {
+      var d = gdata(name); if (!d) return;
+      var r = c.r, k = c.k, J = c.J, g0 = geo('gear_' + name, d, 1, false), g = g0.clone(), pa = g.attributes.position, pb = d.box;
+      var shW = J.shR.distanceTo(J.shL) / k, len = (J.neck.y / k) - FIT.cape.hem, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
+      var sx = FIT.cape.w * shW / aw, sy = len / ah, sz = (sx + sy) / 2;
+      var root = new T.Vector3(0, J.neck.y / k + 0.01, J.neck.z / k - 0.035);   // the collar, metres in the figure's frame
+      var n = pa.count, P = new Float32Array(n * 3);
+      for (var i = 0; i < n; i++) { P[i * 3] = pa.getX(i) * sx; P[i * 3 + 1] = pa.getY(i) * sy + root.y; P[i * 3 + 2] = pa.getZ(i) * sz + root.z; }
+      // the body's back by 2 cm bands (its points within the cape's width, not the arms), metres
+      var bg = c.mesh.geometry, bp = bg.attributes.position, bs = bg.attributes.skinIndex, bw = bg.attributes.skinWeight, hosts = c.d.hosts;
+      var armIdx = {}; ['sh-1', 'el-1', 'hand-1', 'sh1', 'el1', 'hand1'].forEach(function (nm) { armIdx[hosts.indexOf(nm)] = true; });
+      var NB = 100, back = new Float32Array(NB).fill(1e9), half = aw * sx / 2;
+      for (var v = 0; v < bp.count; v++) {
+        var arm = 0; for (var j = 0; j < 4; j++) if (armIdx[bs.getComponent(v, j)]) arm += bw.getComponent(v, j);
+        if (arm > 0.3) continue;
+        var x = bp.getX(v) / k, y = bp.getY(v) / k, z = bp.getZ(v) / k;
+        if (Math.abs(x) > half) continue;
+        var bi = Math.floor(y / 0.02); if (bi < 0 || bi >= NB) continue;
+        if (z < back[bi]) back[bi] = z;
+      }
+      // the cape's own front-most point by band; the push each band needs, carried down (a cape never comes back in)
+      var front = new Float32Array(NB).fill(-1e9);
+      for (i = 0; i < n; i++) { var b2 = Math.floor(P[i * 3 + 1] / 0.02); if (b2 >= 0 && b2 < NB && P[i * 3 + 2] > front[b2]) front[b2] = P[i * 3 + 2]; }
+      var push = new Float32Array(NB), carry = 0;
+      for (var bi2 = NB - 1; bi2 >= 0; bi2--) {
+        if (back[bi2] < 1e8 && front[bi2] > -1e8) carry = Math.min(carry, back[bi2] - FIT.cape.gap - front[bi2]);
+        push[bi2] = carry;
+      }
+      var top = 0; for (i = 0; i < n; i++) top = Math.max(top, P[i * 3 + 1]);
+      var L = top - Math.min.apply(null, Array.prototype.filter.call(P, function (q, ii) { return ii % 3 === 1; }));
+      // skin: bone 0 the yoke (fixed to the back), 1 the upper half, 2 the lower half
+      var si = new Uint8Array(n * 4), sw = new Float32Array(n * 4);
+      for (i = 0; i < n; i++) {
+        var yb = Math.max(0, Math.min(NB - 1, Math.floor(P[i * 3 + 1] / 0.02)));
+        P[i * 3 + 2] += push[yb];
+        var t = (top - P[i * 3 + 1]) / L;   // 0 at the collar, 1 at the hem
+        var w1 = Math.max(0, Math.min(1, (t - 0.08) / 0.16)), w2 = Math.max(0, Math.min(1, (t - 0.42) / 0.2));
+        si[i * 4] = 0; si[i * 4 + 1] = 1; si[i * 4 + 2] = 2; sw[i * 4] = 1 - w1; sw[i * 4 + 1] = w1 * (1 - w2); sw[i * 4 + 2] = w1 * w2;
+      }
+      for (i = 0; i < n * 3; i++) P[i] *= k;
+      g.setAttribute('position', new T.BufferAttribute(P, 3));
+      g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4));
+      g.computeBoundingBox(); g.computeBoundingSphere();
+      // the bones: the yoke at the collar (a child of torsoIn), the upper pendulum at the collar, the lower at 45% down
+      var fo = c.fo, ti = r.torsoIn, mk = function (parent, figPt) { var b = new T.Bone(); parent.add(b); b.position.copy(parent.worldToLocal(fo.localToWorld(V1.copy(figPt)))); b.updateMatrixWorld(true); return b; };
+      var rootF = root.clone().multiplyScalar(k), midF = new T.Vector3(0, (top - 0.45 * L) * k, root.z * k + push[Math.max(0, Math.floor((top - 0.45 * L) / 0.02))] * k);
+      var b0 = mk(ti, rootF), b1 = mk(ti, rootF), b2b = mk(b1, midF);
+      var m = new T.SkinnedMesh(g, material('gear_' + name, d, 2, { noTint: true, side: T.DoubleSide, ns: 1 }));
+      m.name = 'afkGear:' + name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.afkOwn = true;
+      fo.add(m); m.updateMatrixWorld(true); m.bind(new T.Skeleton([b0, b1, b2b]), m.matrixWorld);
+      B.gear.push(m); B.mats.push(m.material); B.capeBones = [b0, b1, b2b];
+      // the swing's state: angles (x back, z sideways) and their speeds for both halves; the obstacles: thighs, knees, shins, ankles
+      // (lengths in the torso's own units, where the swing is worked out; wk: world units a metre, for gravity and the floor)
+      var tu = k / c.unit(ti); fo.getWorldScale(V2);
+      B.cape = { b1: b1, b2: b2b, L1: 0.45 * L * tu, L2: 0.55 * L * tu, a: [0, 0], va: [0, 0], s: [0, 0], vs: [0, 0], last: null, vel: null, t: null,
+        legs: [[c.Lr.hip, c.Lr.knee, c.Lr.ankle], [c.Ll.hip, c.Ll.knee, c.Ll.ankle]], half: half * tu, rad: 0.075 * tu, near: 0.15 * tu, wk: k * V2.x };
+      B.shown.cape = name;
+    }
+    // the cape's swing: each half a damped pendulum toward the felt gravity (gravity less the collar's acceleration), held behind
+    // the legs (the least angle that clears each knee, shin and ankle by a limb's radius) and off the ground
+    var GW = new T.Vector3(), AL = new T.Vector3(), PT = new T.Vector3(), M4 = new T.Matrix4();
+    function swing(B, dt) {
+      var C = B.cape; if (!C || !(dt > 0)) return;
+      dt = Math.min(dt, 0.05);
+      var b1 = C.b1, par = b1.parent; par.updateWorldMatrix(true, false);
+      b1.getWorldPosition(PT);
+      // the collar's acceleration (world, figure units a second squared), smoothed
+      if (C.last) {
+        var vx = (PT.x - C.last.x) / dt, vy = (PT.y - C.last.y) / dt, vz = (PT.z - C.last.z) / dt;
+        // (smoothed over about 0.1 s and held to 12 m/s2: a clip's snap would throw the cape over the head)
+        if (C.vel) { C.acc = C.acc || new T.Vector3(); AL.set((vx - C.vel.x) / dt, (vy - C.vel.y) / dt, (vz - C.vel.z) / dt).clampLength(0, 12 * C.wk); C.acc.lerp(AL, Math.min(1, dt / 0.1)); }
+        C.vel = C.vel || new T.Vector3(); C.vel.set(vx, vy, vz);
+      }
+      C.last = (C.last || new T.Vector3()).copy(PT);
+      var gk = 9.8 * C.wk;
+      GW.set(0, -gk, 0); if (C.acc) GW.addScaledVector(C.acc, -0.6);
+      // into the collar's frame (the torso's)
+      par.getWorldQuaternion(Q1); Q1.invert(); AL.copy(GW).applyQuaternion(Q1);
+      var target = Math.max(-0.3, Math.min(1.2, Math.atan2(-AL.z, -AL.y))), side = Math.max(-0.5, Math.min(0.5, Math.atan2(AL.x, -AL.y)));
+      // the least angle behind the legs: each leg point in the collar's frame
+      M4.copy(par.matrixWorld).invert();
+      var lo1 = -0.02, lo2 = -0.02, piv = b1.position, L1 = C.L1;
+      var mid = V3.set(piv.x, piv.y - L1 * Math.cos(C.a[0]), piv.z - L1 * Math.sin(C.a[0]));
+      for (var l = 0; l < 2; l++) {
+        var pts = C.legs[l];
+        for (var q = 0; q < 5; q++) {
+          var A0 = pts[Math.min(2, q >> 1)], A1 = pts[Math.min(2, (q + 1) >> 1)];
+          A0.getWorldPosition(V1); A1.getWorldPosition(V2); V1.lerp(V2, (q & 1) ? 0.5 : 0).applyMatrix4(M4);
+          if (Math.abs(V1.x - piv.x) > C.half + C.rad) continue;
+          var dy = piv.y - V1.y, dz = piv.z - V1.z, dd = Math.hypot(dy, dz);
+          // (a point about level with the pivot says nothing: its angle runs off toward 90 degrees as the torso leans)
+          if (dd < 1e-4 || dy <= C.near) continue;
+          var need = Math.atan2(dz, dy) + Math.asin(Math.min(1, C.rad / dd));
+          if (dd <= L1 * 1.05) lo1 = Math.max(lo1, need);
+          else {
+            // the lower half from its own pivot (the upper half's end)
+            var dy2 = mid.y - V1.y, dz2 = mid.z - V1.z, d2 = Math.hypot(dy2, dz2);
+            if (q >= 2 && d2 > 1e-4 && dy2 > C.near) lo2 = Math.max(lo2, Math.atan2(dz2, dy2) + Math.asin(Math.min(1, C.rad / d2)));
+            lo1 = Math.max(lo1, need - 0.25);
+          }
+        }
+      }
+      var K = 70, D = 9;
+      for (var h2 = 0; h2 < 2; h2++) {
+        var base = h2 ? C.a[0] : 0, tgt = target - base, lo = (h2 ? lo2 - C.a[0] : lo1);
+        C.va[h2] += (K * (tgt - C.a[h2]) - D * C.va[h2]) * dt; C.a[h2] += C.va[h2] * dt;
+        var mn = Math.max(lo, h2 ? -0.15 : -0.02), mx = h2 ? 0.9 : 1.25;
+        if (C.a[h2] < mn) { C.a[h2] = mn; if (C.va[h2] < 0) C.va[h2] = 0; }
+        if (C.a[h2] > mx) { C.a[h2] = mx; if (C.va[h2] > 0) C.va[h2] = 0; }
+        var stg = (h2 ? 0.5 : 1) * side - (h2 ? C.s[0] * 0.5 : 0);
+        C.vs[h2] += (K * 0.6 * (stg - C.s[h2]) - D * C.vs[h2]) * dt; C.s[h2] += C.vs[h2] * dt;
+        C.s[h2] = Math.max(-0.3, Math.min(0.3, C.s[h2]));
+      }
+      C.b1.rotation.set(C.a[0], 0, C.s[0]); C.b2.rotation.set(C.a[1], 0, C.s[1]);
+      // off the ground: the hem's end lifted back toward the body while it is under the floor
+      for (var it = 0; it < 4; it++) {
+        C.b2.updateWorldMatrix(true, false); V1.set(0, -C.L2, 0); C.b2.localToWorld(V1);
+        if (V1.y > 0.01 * C.wk) break;
+        C.a[0] *= 0.7; C.a[1] *= 0.7; C.b1.rotation.x = C.a[0]; C.b2.rotation.x = C.a[1];
+      }
     }
     function drop(B) {
       if (!B) return;
       if (B.mesh.parent) B.mesh.parent.remove(B.mesh);
-      B.mesh.material.dispose();
-      B.bones.forEach(function (b) { if (b.parent) b.parent.remove(b); });
+      B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.isSkinnedMesh) m.geometry.dispose(); });
+      B.mats.forEach(function (m) { m.dispose(); });
+      B.bones.concat(B.capeBones || []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } });
     }
-
-    function set(fig, key, tier) { if (!fig) return; fig.bodyKey = key || null; fig.bodyTier = tier || 2; if (key) data(key); }
-    function update(fig) {
+    function norm(o) {
+      if (typeof o === 'number' || o == null) { var t = o || 2; return { chest: t, head: t, weapon: t, offhand: t, helm: false, cape: false }; }
+      return { chest: o.chest || 2, head: o.head || 2, weapon: o.weapon || 2, offhand: o.offhand || 2, helm: !!o.helm, cape: !!o.cape };
+    }
+    function set(fig, key, o) { if (!fig) return; fig.bodyKey = key || null; fig.bodyOpt = norm(o); if (key) want(key); }
+    function loaded(key) {
+      if (!data(key)) return false;
+      var st = setOf(key); if (st) for (var p in st) { gdata(st[p]); if (!gearDone(st[p])) return false; }
+      return true;
+    }
+    function update(fig, dt) {
       if (!fig || fig.dead) return;
-      var B = fig.afkBody, want = fig.bodyKey, E = fig.h.e;
-      if (B && (B.key !== want || B.tier !== fig.bodyTier || B.e !== E)) { if (B.e === E) drop(B); else { if (B.mesh.parent) B.mesh.parent.remove(B.mesh); B.mesh.material.dispose(); } B = fig.afkBody = null; }
-      if (!B && want && fig.ready && E && E.rig && data(want)) {
-        try { B = fig.afkBody = attach(fig, want, fig.bodyTier); } catch (e) { console.warn('AFKBody: ' + (e && e.message || e)); fig.bodyKey = null; B = null; }
+      var B = fig.afkBody, want_ = fig.bodyKey, E = fig.h.e, opt = fig.bodyOpt || norm(2);
+      if (B && (B.key !== want_ || B.sig !== sig(want_, opt) || B.e !== E)) {
+        if (B.e === E) drop(B);
+        else { if (B.mesh.parent) B.mesh.parent.remove(B.mesh); B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); }); B.mats.forEach(function (m) { m.dispose(); }); }
+        B = fig.afkBody = null;
+      }
+      if (!B && want_ && fig.ready && E && E.rig && loaded(want_)) {
+        try { B = fig.afkBody = attach(fig, want_, opt); } catch (e) { console.warn('AFKBody: ' + (e && e.stack || e)); fig.bodyKey = null; B = null; }
+        if (B) settle();
       }
       if (B) {
-        var fl = fig.h.flash || 0, m = B.mesh.material;
-        m.emissive.setRGB(fl * 0.3, fl * 0.27, fl * 0.24);
-        B.mesh.visible = fig.h.state !== 'gone';
+        // the hurt: a short warm tint over the colours (the plate and skin keep their light and shade; DC3D's own flash is a
+        // white-out on its toon figures, and a glow lit the whole steel body red)
+        var fl = Math.min(1, fig.h.flash || 0), f2 = fl * fl;
+        for (var i = 0; i < B.mats.length; i++) {
+          var mt = B.mats[i];
+          mt.color.setRGB(1 + 0.3 * f2, 1 - 0.1 * f2, 1 - 0.2 * f2);
+          if (mt.emissive) mt.emissive.setRGB(f2 * 0.035, f2 * 0.01, f2 * 0.003);
+        }
+        var vis = fig.h.state !== 'gone';
+        B.mesh.visible = vis; B.gear.forEach(function (m) { m.visible = vis; });
+        if (B.cape) { var t = fig.h.t || 0; swing(B, dt != null ? dt : (B.cape.t == null ? 0 : t - B.cape.t)); B.cape.t = t; }
       }
+    }
+    // resolves when the figure wears its body (or will not) and nothing is loading
+    function ready(fig) {
+      return new Promise(function (res) {
+        var n = 0;
+        (function poll() {
+          if (!fig || fig.dead || !fig.bodyKey) return res(false);
+          update(fig, 0);
+          if (fig.afkBody && PEND === 0) return res(true);
+          var s = ST['hero_' + fig.bodyKey];
+          if (s === 'none' || s === 'bad' || ++n > 600) return res(!!fig.afkBody);
+          setTimeout(poll, 30);
+        })();
+      });
     }
     function detach(fig) { if (fig && fig.afkBody) { drop(fig.afkBody); fig.afkBody = null; } }
     function info(fig) { return fig && fig.afkBody ? fig.afkBody.key : 'dc3d'; }
-    function status(key) { return ST[key] || null; }
-    return { want: data, set: set, update: update, detach: detach, info: info, status: status };
+    function gearInfo(fig) {
+      var B = fig && fig.afkBody; if (!B) return null;
+      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null,
+        capeAngles: B.cape ? [B.cape.a[0], B.cape.a[1], B.cape.s[0]] : null, attach: B.n };
+    }
+    function status(key) { return ST['hero_' + key] || null; }
+    return { want: want, set: set, update: update, ready: ready, detach: detach, info: info, gearInfo: gearInfo, status: status };
   }
 
-  window.AFKBody = { create: create };
+  window.AFKBody = { create: create, BODIES: BODIES, WORK: WORK, FIT: FIT, pick: pick, design: design, METAL_TINT: METAL_TINT };
 })();

@@ -1,0 +1,25 @@
+# Hero gear art: the pictures and the settings used (2026-12-20)
+
+FLUX.2 klein (distilled, 4 steps) through `~/Tools/comfy-gen/gen.py "<prompt><S>" --n 4 --name hb2_<piece> --seed <s>`, the pick
+through `~/Tools/comfy-gen/to3d.py out/<pick>.png --trellis` (TRELLIS.2: 20 s to 6 min each, 30-660 MB glb), then
+`rungear.sh` (gear.py in Blender) and `packgear.py`.
+
+S = ", a single object, isolated on a plain light grey background, studio lighting, whole object in frame with margin, photoreal
+product photograph, realistic materials, worn and used, medieval, no text, no hands, no person"
+
+| piece | prompt | pick | gear.py params |
+| --- | --- | --- | --- |
+| warden_helm | a medieval knight's visored great bascinet helmet, polished but battle-worn steel, rounded skull, pointed visor closed with eye slits and breathing holes, mail-free plate gorget, a narrow dark red leather trim band and brass rivets, front three-quarter view | hb2_helm_101 | `{"len":0.3,"sizeAxis":"Y","origin":"centre","tris":9000,"res":1024,"remesh":0.0018}`; packgear `--rot "Y,-90" --median 3` (the picture was a 3/4 view) |
+| warden_cape | a medieval knight's long cloak, heavy dark crimson red wool cape, hanging straight down as if worn by an invisible person, seen from the back, falling from shoulder width to the calves in vertical folds, a steel clasp chain at the collar, slightly weathered hem | hb2_cape_202 | `{"len":1.1,"sizeAxis":"Y","origin":"top","rot":[["Y",180]],"sheet":[56,110],"sheetTop":0.04,"tris":12000,"res":1024,"metalSat":0.12,"gain":5,"cage":0.03,"project":"<the picture>","projBack":true}`; packgear `--fill` |
+| warden_sword | a medieval knight's longsword, straight double-edged polished steel blade with a fuller, simple steel cross guard, grip wrapped in dark red leather, round steel pommel, standing upright, side view | hb2_sword_303 | `{"len":1.0,"sizeAxis":"Y","origin":"grip","gripf":0.1,"rot":[["Z",180]],"tris":5000,"res":1024,"cage":0.006,"remesh":0.0012}` |
+| warden_shield | a medieval heater shield, front view, wooden shield faced in dark crimson red painted leather with a worn steel rim, emblem painted in pale silver: a simple tower gate with a single flame rising above it, battle-scarred paint | hb2_shield_401 | `{"len":0.78,"sizeAxis":"Y","origin":"centre","tris":6000,"res":1024,"remesh":0.0015,"solid":0.008,"metalSat":0.2,"project":"<the picture>"}`; packgear `--paint` |
+
+Notes
+- TRELLIS keeps the picture's camera: the side the picture shows faces +Z in the game frame (a back view of a cape: `rot Y 180`
+  so its outer side faces the hero's back; an upright sword with the blade down: `rot Z 180`).
+- `remesh` (a voxel size) for solid pieces: the raw surface's decimation stalls at 20-40k faces otherwise. Thin sheets (a
+  shield's face) need `solid` first or the voxels lose them; a cape is a `sheet` (a shell cut by normals came out full of holes,
+  and the raw cloth collapses into shards).
+- The model's own colours are poor on thin or folded parts (the shield's face came out a blur of its emblem and its back):
+  `project` lays the FLUX picture over the faces turned to its camera.
+- The raw models are huge (4-14 M points): a piece takes 1-10 minutes in Blender, most of it the Python island search.

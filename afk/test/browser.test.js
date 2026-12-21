@@ -1215,6 +1215,24 @@ test('hero-body', async () => {
   const fps = [];
   for (let i = 0; i < 4; i++) { await sleep(1000); fps.push(await page.evaluate(() => __afk.scene.info().fps)); }
   notes.push('fps with the warden body (Bramblewood, 1600x900): ' + fps.join(', '));
+  // the warden's own gear art: helm (a head piece is worn), cape, sword and shield in place of DC3D's; the cape swings
+  await waitFn(page, () => { const g = __afk.scene.info().heroGear; return g && g.helm && g.cape && g.weapon && g.shield; }, null, 30000);
+  const ga = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, g = __afk.scene.info().heroGear;
+    const dc = (node) => { const o = []; if (node) node.traverse((m) => { if (m.isMesh && !m.userData.afkOwn) o.push((m.layers.mask >>> 0) === ((1 << 31) >>> 0)); }); return o; };
+    const own = (node) => { let n = 0; if (node) node.traverse((m) => { if (m.isMesh && m.userData.afkOwn && m.visible) n++; }); return n; };
+    const ang = []; f.h.play('attack');
+    for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 60)); ang.push(__afk.scene.info().heroGear.capeAngles); }
+    return { g, wpnHidden: dc(rig.weapon), shHidden: dc(rig.shield), wpnOwn: own(rig.weapon), shOwn: own(rig.shield), helmOn: own(rig.head), ang };
+  });
+  check(ga.g.helm === 'warden_helm' && ga.g.cape === 'warden_cape' && ga.g.weapon === 'warden_sword' && ga.g.shield === 'warden_shield', 'warden gear ' + JSON.stringify(ga.g));
+  check(ga.wpnHidden.length && ga.wpnHidden.every(Boolean) && ga.shHidden.every(Boolean), 'DC3D sword or shield still drawn ' + JSON.stringify([ga.wpnHidden, ga.shHidden]));
+  check(ga.wpnOwn === 1 && ga.shOwn === 1 && ga.helmOn >= 1, 'gear art not in the hand / on the head ' + JSON.stringify([ga.wpnOwn, ga.shOwn, ga.helmOn]));
+  const flat = ga.ang.filter(Boolean);
+  check(flat.length === ga.ang.length && flat.every((a) => a.every(Number.isFinite)), 'cape angles ' + JSON.stringify(ga.ang));
+  const spread = Math.max(...flat.map((a) => a[0])) - Math.min(...flat.map((a) => a[0])) + Math.max(...flat.map((a) => a[2])) - Math.min(...flat.map((a) => a[2]));
+  check(spread > 0.004, 'the cape did not swing ' + spread);
+  await page.screenshot({ path: path.join(SHOTS, '70-body-warden-gear.png') });
   // at work: the work-clothes body
   await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
   await waitFn(page, () => { const i = __afk.scene.info(); return i.look && i.look.work === 'mining' && i.work && i.work.pose === 'mining' && i.work.blend >= 1; }, null, 60000);
@@ -1225,6 +1243,19 @@ test('hero-body', async () => {
   await page.evaluate(() => { __afk.newGame({ name: 'Dwarf', people: 'dwarf', cls: 'warden' }); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
   await waitStage(page, true);
   check(await page.evaluate(() => __afk.scene.info().heroBody) === 'dc3d', 'a Dwarf wears a realistic body');
+  // the new-game portraits: the Shieldwarden's row and the big picture of a Human Shieldwarden are the realistic body; another class
+  // (no body yet) keeps DC3D's picture
+  await page.evaluate(() => __afk.ui.showNewGame());
+  await page.click('#ngClass [data-cls="warden"]'); await page.click('#ngPeople [data-people="human"]');
+  await waitFn(page, () => { const b = document.querySelector('#ngPortrait'); return b && b.getAttribute('data-body') === 'warden' && b.querySelector('img'); }, null, 60000);
+  await waitFn(page, () => { const s = document.querySelector('.cpic[data-cp="warden"]'); return s && s.getAttribute('data-body') === 'warden' && s.querySelector('img'); }, null, 60000);
+  await waitFn(page, () => document.querySelectorAll('.cpic img').length === 8, null, 60000);
+  await page.screenshot({ path: path.join(SHOTS, '70-ng-warden.png') });
+  await page.click('#ngClass [data-cls="pyro"]');
+  await waitFn(page, () => { const b = document.querySelector('#ngPortrait'); return b && b.getAttribute('data-k') === 'humanpyro' && !b.classList.contains('loading') && !b.getAttribute('data-body'); }, null, 60000);
+  check(await page.evaluate(() => document.querySelector('.cpic[data-cp="warden"]').getAttribute('data-body')) === 'warden', 'the warden row lost its body picture');
+  await page.screenshot({ path: path.join(SHOTS, '70-ng-pyro.png') });
+  await page.evaluate(() => { __afk.ui.hideNewGame(); });
 });
 
 test('work-tools', async () => {
