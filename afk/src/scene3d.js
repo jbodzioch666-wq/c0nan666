@@ -336,6 +336,18 @@
       f.leaving = { t0: Tm }; f.h.play('walk'); f.h.object3D.rotation.y = Math.PI / 2 - 0.3;
       corpses.push(f);
     }
+    // the same foe as a fresh figure, swapped in when built (hidden until then); see SNAP_KITS
+    function freshFoe(old) {
+      var g = mkFig('foe', foeEntry(old.v), { boss: !!(old.elite || old.rare) }); if (!g) return;
+      old.swap = g; old.snaps = (old.snaps || 0) + 1;
+      ['key', 'v', 'sizeK', 'elite', 'rare', 'undead', 'x', 'z', 'snaps'].forEach(function (k) { g[k] = old[k]; });
+      g.h.object3D.rotation.y = old.h.object3D.rotation.y; g.h.object3D.position.copy(old.h.object3D.position); g.h.object3D.visible = false;
+      g.onReady = function () {
+        if (foe !== old || !alive(old)) { dropFig(g); return; }
+        g.h.object3D.visible = true; g.h.play('idle'); g.busyTo = old.busyTo; g.prevSt = 'idle';
+        foe = g; dropFig(old);
+      };
+    }
     function killFoe(f) {
       if (!f || f.dead) return;
       if (foe === f) foe = null;
@@ -437,6 +449,9 @@
         if (u >= 1) { t.el.remove(); texts.splice(i, 1); continue; }
         var p = project(t.w.x, t.w.y, t.w.z);
         var y = p[1] - 14 - t.rise * (1 - Math.pow(1 - u, 2)) + t.dy;
+        // (kept inside the view: a long line over a figure near the edge would run off it)
+        if (!t.hw) t.hw = t.el.offsetWidth / 2 || 1;
+        p[0] = Math.max(t.hw + 4, Math.min(box.clientWidth - t.hw - 4, p[0]));
         var sc = t.el.classList.contains('crit') ? (u < 0.12 ? 0.6 + u / 0.12 * 0.7 : 1.3 - Math.min(0.3, (u - 0.12) * 1.2)) : 1;
         t.el.style.transform = 'translate(' + p[0].toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%) scale(' + sc.toFixed(3) + ')';
         t.el.style.opacity = u < 0.7 ? 1 : (1 - (u - 0.7) / 0.3).toFixed(3);
@@ -445,6 +460,7 @@
 
     // ------------------------------------------------------------- blows
     function later(when, fn) { sched.push({ at: when, fn: fn }); }
+    var SNAP_KITS = { python: 1, asp: 1 };
     function play(f, clip, o2) {
       if (!f || !f.ready || !alive(f)) return 0;
       var an = f.h.anims || [];
@@ -535,10 +551,19 @@
       }
       if (tgt.ready && alive(tgt) && Tm - tgt.flashAt > 0.25) { tgt.flashAt = Tm; tgt.h.play('hurt', { strength: big ? 1 : 0.7 }); }
     }
-    function healFx(amount, label) {
+    // a heal: the number in green over the hero and, like a special's callout, what healed (food, draught, Mending Light,
+    // Vow of Mercy, Soul Siphon, rest); sources that fire often name themselves at most every few seconds
+    var healSaid = {};
+    function healFx(amount, label, o2) {
       if (!hero) return;
-      float(at(hero, 0.8), '+' + amount + (label ? ' ' + label : ''), 'heal');
-      if (FX && hero.ready && alive(hero)) FX.cast('heal', hero.h, hero.h);
+      o2 = o2 || {};
+      var n = amount >= 1 ? ' +' + Math.round(amount) : '';
+      if (label && (!o2.every || !healSaid[label] || Tm - healSaid[label] > o2.every)) {
+        // one line, name and amount, a little below the specials' callouts (those sit at the shoulder, toward the foe)
+        healSaid[label] = Tm;
+        var hp0 = at(hero, 0.74); if (hp0) { hp0.x += 0.1; float(hp0, label + n, 'call heal' + (o2.small ? ' small' : ''), { jx: 0, life: 1.6, rise: 30 }); }
+      } else if (n) float(at(hero, 0.8), n.slice(1), 'heal' + (o2.small ? ' small' : ''), o2.small ? { jx: -0.1 } : null);
+      if (!o2.quiet && FX && hero.ready && alive(hero)) FX.cast('heal', hero.h, hero.h);
     }
 
     // ------------------------------------------------------------- events
@@ -574,14 +599,15 @@
         case 'dot':
           f = foe;
           if (f) { float(at(f, 0.62), String(e.amount), 'hex'); var hp3 = at(f, 0.5); BU.burst(hp3.x, hp3.y, hp3.z + 0.1, 0x9a5aff, 8, 0.4); }
-          if (e.heal >= 1 && hero) float(at(hero, 0.78), '+' + Math.round(e.heal), 'heal small', { jx: -0.1 });
+          if (e.heal >= 1 && hero) healFx(e.heal, 'Soul Siphon', { small: true, every: 4, quiet: true });
           break;
-        case 'eat': healFx(e.amount); break;
+        case 'eat': healFx(e.amount, (o.text ? o.text(e) : null) || 'Food'); break;
         case 'drink':
-          healFx(e.amount);
+          healFx(e.amount, (o.text ? o.text(e) : null) || 'Healing draught');
           var pp = at(hero, 0.7); if (pp) BU.burst(pp.x + 0.1, pp.y, pp.z, 0xff5a6a, 18, 0.5);
           break;
-        case 'heal': healFx(e.amount); break;
+        case 'heal': healFx(e.amount, e.source || 'Healed', e.source === 'Vow of Mercy' ? { every: 4, small: true, quiet: true } : null); break;
+        case 'rest': if (e.amount >= 1) later((last.death || Tm) + 1.1, function () { healFx(e.amount, 'Rest', { quiet: true }); }); break;
         case 'ward':
           if (FX && hero && hero.ready && alive(hero)) FX.cast('shield', hero.h, hero.h, { duration: 6 });
           float(at(hero, 1.0), 'Ward ' + e.amount, 'ward', { jx: 0, rise: 30 });
@@ -812,7 +838,16 @@
           foe.x = fxp + 3.4 * (1 - u) * (1 - u * 0.15);
           if (u >= 1) { foe.walk = null; if (foe.ready && alive(foe)) foe.h.play('idle'); }
           else if (foe.ready && foe.h.loop !== 'walk' && foe.h.state !== 'attack') foe.h.play('walk');
-        } else foe.x += (fxp - foe.x) * (1 - Math.exp(-dt * 6));
+        } else {
+          foe.x += (fxp - foe.x) * (1 - Math.exp(-dt * 6));
+          // (arrived: back on the idle loop. The walk-in's end plays 'idle' only on a ready figure; a kit still loading then
+          // (the python) stayed on its slither loop the whole fight and lay rolled over after its first strike)
+          if (foe.ready && alive(foe) && foe.h.loop === 'walk' && foe.h.state === 'walk') foe.h.play('idle');
+        }
+        // (the serpent kits' strike leaves the neck rolled over, belly out and the head turned up, and DC3D's idle keeps it:
+        // after their strike a fresh coiled copy, as before the first)
+        if (foe.ready && SNAP_KITS[foe.h.kit] && foe.prevSt === 'attack' && foe.h.state === 'idle' && alive(foe) && !foe.swap) freshFoe(foe);
+        if (foe) foe.prevSt = foe.h.state;
         fo.position.set(foe.x, 0, 0);
         foe.h.update(dt);
       }
@@ -894,6 +929,7 @@
       frame: frame,
       project: project,
       get renderer() { return R; }, get camera() { return cam; }, get scene() { return scene; },
+      get foeFig() { return foe; },   // (debug: the foe's figure, for probes)
       get camHold() { return camHold; }, set camHold(v) { camHold = v || null; },
       get heroFig() { return hero; },   // (tests: the hero's figure {h: DC3D handle, afkBody, afkWork})
       info: function () {

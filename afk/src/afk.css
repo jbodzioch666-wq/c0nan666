@@ -395,6 +395,7 @@ button .ico[data-tip], a .ico[data-tip], .tile .ico[data-tip] { cursor: inherit;
 .fnum.call { font-size: 19px; color: #ffe2a0; letter-spacing: .04em; text-transform: uppercase; text-shadow: 0 2px 3px #000, 0 0 12px rgba(255, 170, 60, .6); }
 .fnum.call.small { font-size: 13px; }
 .fnum.call.red { color: #ff7d70; text-shadow: 0 2px 3px #000, 0 0 12px rgba(255, 40, 30, .6); }
+.fnum.call.heal { color: #8ff09a; text-shadow: 0 2px 3px #000, 0 0 12px rgba(60, 220, 90, .55); }
 .fnum.item { font-size: 16px; font-weight: 700; }
 .fnum.dmg.pet { font-size: 16px; color: #d8e8c0; } .fnum.dmg.breath { color: #ffb070; }
 .fnum.hex { color: #b48cf0; font-size: 15px; } .fnum.ward { color: #ffe6a0; font-size: 14px; font-weight: 700; }

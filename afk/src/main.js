@@ -49,6 +49,8 @@
     }
     if (e.type === 'tradeLevel') return D.TRADES[e.trade].name;
     if (e.type === 'buff') return matName(e.key);
+    if (e.type === 'eat') return matName(e.food);
+    if (e.type === 'drink') return matName(e.potion);
     if (e.type === 'collect') return D.COLLECTIBLES[e.key] ? D.COLLECTIBLES[e.key].name : e.name;
     return null;
   }

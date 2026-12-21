@@ -1047,7 +1047,7 @@
       A.phase = 'rest'; A.left = C.restTime; A.foe = null; A.tm = {};
       var st = heroStats(S);
       A.restRate = (S.people === 'orc' ? C.orcRest : C.restPct) * (1 + (st.tal.rest || 0) + (st.house.rest || 0)) * st.maxHp / C.restTime;
-      ev(S, E, { type: 'rest', who: 'hero', dur: C.restTime });
+      ev(S, E, { type: 'rest', who: 'hero', dur: C.restTime, amount: Math.round(Math.min(A.restRate * C.restTime, Math.max(0, st.maxHp - S.hero.hp))) });
       return;
     }
     if (A.phase === 'rest' || A.phase === 'recover') {
