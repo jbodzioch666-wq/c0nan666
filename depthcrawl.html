@@ -55651,6 +55651,7 @@ function m3dDeathPrep(e, m, hit){
   if (kind==='serpent'){ try{ e.chain = m3dChainMakeSerpent(e, B, b); }catch(err){ console.error(err); e.chain = null; } if (!e.chain) return; }
   if (kind==='bird'){ for (const Wg of r.wings) if (Wg.sh) Wg.sh.traverse(o=>skip.add(o)); for (const g of r.legs||[]) if (g && g.traverse) g.traverse(o=>skip.add(o)); }   /* (a bird's body is what lands; its wings and legs ride along, limp) */
   if (kind==='man'){ e.drops = [];
+    if (r.bowPiv && r.wk==='bow'){ r.bowPiv.userData.drawK = 0; r.bowPiv.userData.loosed = false; m3dBowString(r); }   /* (RS-987: a bow that leaves the hand lets its string go - struck down in the middle of a draw, it fell with the string still pulled back and the arrow on it, in the box of all that) */
     for (const it of [r.weapon, r.shield]){ if (!it || !it.parent || it.visible===false) continue; it.traverse(o=>{ if (o.userData && o.userData.upright){ o.userData.upright = false; M3D_UPS.delete(o); } }); hold.attach(it);
       const ob = m3dRbObb(it, hold), box = ob ? ob.box : m3dRbBox([it], hold); if (box.isEmpty()) continue; const s = it===r.weapon ? 1 : -1;
       const R = m3dRbMake(box, it, hold, { v:new T.Vector3(b.x*1.2*B.k - b.z*s*rnd(0.3, 0.9), rnd(1.2, 2.2)*B.up, b.z*1.2*B.k + b.x*s*rnd(0.3, 0.9)), w:new T.Vector3(rnd(-9, 9), rnd(-4, 4), rnd(-9, 9)), g:11, bounce:0.25, mu:0.45 });
@@ -59046,7 +59047,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-986';
+const GAME_VERSION = 'rs-987';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

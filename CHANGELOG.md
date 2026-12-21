@@ -1,3 +1,7 @@
+## RS-987 - Loose String
+
+- **A bow dropped in the middle of a draw:** an archer struck down with the arrow on the string dropped the bow still drawn - the string stayed pulled back with the arrow on it, and the bow rested on all of that instead of on the floor. The string is let go as the bow leaves the hand: the arrow is gone, the string is straight, and the bow lies flat.
+
 ## RS-986 - Both Hands
 
 Two faults of the figures that fight on two legs: one in how the heavy two-handed weapons are swung, one in how a bow lies once its owner is dead.
