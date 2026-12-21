@@ -88,6 +88,11 @@ isl.sort(key=len, reverse=True)
 kill = [v for c in isl[1:] if len(c) < P.get('keep', 0.03) * len(isl[0]) for v in c]
 print('islands', [len(c) for c in isl[:8]], 'removing', len(kill))
 bmesh.ops.delete(bm, geom=kill, context='VERTS')
+# a mesh TRELLIS turned inside out (signed volume < 0: the hammer) breaks the voxel remesh (the inside is taken for outside): faces reversed
+bm.faces.ensure_lookup_table()
+_vol = sum(f.verts[0].co.dot(f.verts[1].co.cross(f.verts[2].co)) for f in bm.faces if len(f.verts) == 3) / 6
+print('signed volume', _vol)
+if _vol < 0 and P.get('flip', not ('shell' in P or 'sheet' in P)): bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); print('faces reversed')
 def shell_bm(bm, lim):
     # a cape's outer sheet: the faces facing back (game normal z = -Blender normal y < lim), then the biggest connected piece
     bm.faces.ensure_lookup_table(); bm.normal_update()

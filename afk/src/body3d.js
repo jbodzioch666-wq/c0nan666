@@ -3,20 +3,25 @@
  * ==========================================================================
  * One classic script, one global: AFKBody. scene3d.js makes one driver and calls it for each hero figure.
  *
- *   AFKBody.BODIES         the realistic bodies by key: { cls, people, key, bare?, set { helm, cape, weapon, shield } } - each class's
- *                          own design (one race); `bare` the body worn when that class has no chest on; `set` its gear art
- *   AFKBody.WORK           the work-clothes body by race (every hero of that race at work)
- *   AFKBody.pick(spec, work) -> key | null   which body a hero {cls, people, gear} wears (work: at a trade)
+ *   AFKBody.BODIES         the class designs by class: { cls, people, key, bare?, set { helm, cape, weapon, shield, fit? } } - each
+ *                          class's own body in its own race; `bare` the body worn when that class has no chest on; `set` its gear art
+ *                          (worn by that class on any body; `fit` its own sizes over FIT)
+ *   AFKBody.WORK           the work-clothes body by race: every hero of that race at work, and in fights a hero of that race whose
+ *                          class's design is another race's (wearing the class's set)
+ *   AFKBody.pick(spec, work) -> key | null   which body a hero {cls, people, gear} wears (work: at a trade): the class's design when
+ *                          the race is its race, else the race's work body, else none (DC3D's figure)
+ *   AFKBody.gearSet(spec, work) -> set | null   the gear art that body wears: the class's set in fights, none at work
  *   AFKBody.design(cls) -> BODIES entry | null   the class's own design (the new-game class rows show it in its race)
  *   AFKBody.create({ T, onChange }) -> driver
  *     .want(key)             start loading a body's file (art/heroes/<key>.js) and its set's gear ahead of need
  *     .set(fig, key, o)      the body this figure should wear (null: DC3D's own); o { chest, head, weapon, offhand: tiers 1..12,
- *                            helm: bool (a head piece worn), cape: bool (the look has a cape) } (a number: every tier)
+ *                            helm: bool (a head piece worn), cape: bool (the look has a cape), set: the gear set (gearSet; left
+ *                            out: the body's own design's) } (a number: every tier)
  *     .update(fig, dt)       after the figure's DC3D update: puts the body and its gear on once the figure and the files are ready,
  *                            again when DC3D stands up a fresh copy (after a death); swings the cape; the hit flash
  *     .ready(fig) -> Promise  resolves once the body (and its gear) is on and every texture has loaded (portraits)
  *     .detach(fig)           take it off (before the figure is dropped)
- *     .info(fig) -> 'warden' | 'base' | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield } (names shown, or null), capeAngles, attach (the attach's serial)
+ *     .info(fig) -> the body's key ('warden', 'base', 'vow', 'dwork') | 'dc3d';  .gearInfo(fig) -> { helm, cape, weapon, shield } (names shown, or null), capeAngles, attach (the attach's serial)
  *
  * A body file (tools/afk-heroes/pack.py) is an image-to-3D model bound in its A-pose: a skinned mesh whose bones are THREE.Bones
  * added as children of the DC3D joints it names (hips, torsoIn, neck, head; per side hip, knee, ankle, sh, el, hand), the way
@@ -46,21 +51,27 @@
   // ---------------------------------------------------------------- the bodies (the rollout adds entries here)
   var BODIES = {
     warden: { cls: 'warden', people: 'human', key: 'warden', bare: 'base',
-      set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield' } }
+      set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield' } },
+    // the Dwarf Vowblade: steel and brass plate over a pale blue tabard; an open helm, a one-handed warhammer, a round shield
+    vow: { cls: 'vow', people: 'dwarf', key: 'vow', bare: 'dwork',
+      set: { helm: 'vow_helm', weapon: 'vow_hammer', shield: 'vow_shield', fit: { weapon: { len: 0.8, grip: 0.03 }, shield: { h: 0.66 }, helm: { w: 1.22 } } } }
   };
-  var WORK = { human: 'base' };
+  var WORK = { human: 'base', dwarf: 'dwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
   // hem's height, the sword's length, the shield's height
   var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9 }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78 } };
   function design(cls) { for (var k in BODIES) if (BODIES[k].cls === cls) return BODIES[k]; return null; }
   function pick(spec, work) {
     if (!spec) return null;
-    if (work) return WORK[spec.people] || null;
-    var d = design(spec.cls);
-    if (!d || d.people !== spec.people) return null;
-    return spec.gear && spec.gear.chest ? d.key : (d.bare || null);
+    var d = design(spec.cls), own = d && d.people === spec.people, race = WORK[spec.people] || null;
+    if (work) return race || (own ? d.key : null);
+    if (own) return spec.gear && spec.gear.chest ? d.key : (d.bare || race || d.key);
+    return race;
   }
+  function gearSet(spec, work) { if (!spec || work) return null; var d = design(spec.cls); return d && d.set || null; }
   function setOf(key) { for (var k in BODIES) if (BODIES[k].key === key) return BODIES[k].set || null; return null; }
+  function names(set) { var o = []; if (set) for (var p in set) if (p !== 'fit' && set[p]) o.push(set[p]); return o; }
+  function fitOf(set, kind) { var f = {}, a = FIT[kind], b = set && set.fit && set.fit[kind], k; for (k in a) f[k] = a[k]; for (k in b) f[k] = b[k]; return f; }
 
   function create(o) {
     var T = o.T, onChange = o.onChange || function () {};
@@ -84,9 +95,9 @@
     function data(key) { return file('hero_' + key, key); }
     function gdata(name) { return name ? file('gear_' + name, name) : null; }
     function gearDone(name) { var s = ST['gear_' + name]; return !name || s === 'ok' || s === 'none' || s === 'bad'; }
-    function want(key) {
-      var d = data(key), set = setOf(key);
-      if (set) for (var p in set) gdata(set[p]);
+    function want(key, set) {
+      var d = data(key);
+      names(set === undefined ? setOf(key) : set).forEach(gdata);
       return d;
     }
     function b64(s, Type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
@@ -213,9 +224,10 @@
       mesh.bind(new T.Skeleton(bones), mesh.matrixWorld);
       var B = { n: ++ATTN, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {} };
       // the set's gear
-      var set = setOf(key), ctx = { fig: fig, r: r, fo: fo, k: k, J: J, d: d, mesh: mesh, bones: bones, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
+      var set = opt.set === undefined ? setOf(key) : opt.set, ctx = { fig: fig, r: r, fo: fo, k: k, J: J, d: d, mesh: mesh, bones: bones, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
       var own = new Set();
       if (set) {
+        ctx.set = set;
         if (set.helm && opt.helm) wearHelm(B, ctx, set.helm, opt.head);
         if (set.cape && opt.cape) wearCape(B, ctx, set.cape);
         if (set.weapon && r.weapon) { if (holdIn(B, ctx, set.weapon, r.weapon, 'weapon', opt.weapon)) own.add(r.weapon); }
@@ -227,7 +239,7 @@
       E.holder.traverse(function (m) { if (m.isMesh && !keep.has(m) && !m.userData.afkOwn) { m.layers.set(HIDE_LAYER); m.userData.afkHid = true; } });
       return B;
     }
-    function sig(key, o) { return key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0].join(','); }
+    function sig(key, o) { return key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
     // a rigid gear piece: its mesh in metres under a node, scaled to the node's units
     function piece(B, name, tier, opt) {
       var d = gdata(name); if (!d) return null;
@@ -249,13 +261,13 @@
       }
       if (bb.isEmpty()) return;
       var u = c.unit(r.head), mpu = u / c.k;   // metres per head unit
-      var hw = (bb.max.x - bb.min.x) * mpu, pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
-      var s = FIT.helm.w * hw / aw;
-      var cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, top = bb.max.y * mpu + FIT.helm.top;
+      var F = fitOf(c.set, 'helm'), hw = (bb.max.x - bb.min.x) * mpu, pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
+      var s = F.w * hw / aw;
+      var cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, top = bb.max.y * mpu + F.top;
       P.m.scale.setScalar(s / mpu);
       P.m.position.set(cx - (pb[0] + pb[3]) / 2 * s / mpu, (top - pb[4] * s) / mpu, cz - (pb[2] + pb[5]) / 2 * s / mpu);
       r.head.add(P.m);
-      hb.scale.setScalar(FIT.helm.shrink); B.headBone = hb;
+      hb.scale.setScalar(F.shrink); B.headBone = hb;
       B.shown.helm = name;
     }
     // the weapon or shield art in DC3D's own frame for it (its meshes hidden): the sword's blade up the frame's +Y with its grip in
@@ -264,15 +276,15 @@
       var P = piece(B, name, tier); if (!P) return false;
       var u = c.unit(node), mpu = u / c.k, pb = P.box;
       if (kind === 'weapon') {
-        var s = FIT.weapon.len / (pb[4] - pb[1]);
-        P.m.scale.setScalar(s / mpu);
+        var Fw = fitOf(c.set, 'weapon'), s = Fw.len / (pb[4] - pb[1]);
+        P.m.scale.setScalar(s / mpu); if (Fw.rot) P.m.rotation.y = Fw.rot;
         // the fist: the body's hand point in the weapon's frame (both ride the hand), kept on the blade's line
         var fist = node.worldToLocal(c.fo.localToWorld(V1.copy(c.J.handR)));
-        P.m.position.set(0, Math.max(-0.2 / mpu, Math.min(0.1 / mpu, fist.y)) - FIT.weapon.grip / mpu, 0);
+        P.m.position.set(0, Math.max(-0.2 / mpu, Math.min(0.1 / mpu, fist.y)) - Fw.grip / mpu, 0);
       } else {
         var bb = new T.Box3(), inv = new T.Matrix4().copy(node.matrixWorld).invert(), tb = new T.Box3(), mm = new T.Matrix4();
         node.traverse(function (m) { if (m.isMesh && m.geometry && !m.userData.afkOwn) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); tb.copy(m.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv, m.matrixWorld)); bb.union(tb); } });
-        var s2 = FIT.shield.h / (pb[4] - pb[1]);
+        var s2 = fitOf(c.set, 'shield').h / (pb[4] - pb[1]);
         P.m.scale.setScalar(s2 / mpu); P.m.rotation.set(Math.PI / 2, 0, 0);
         var cz = bb.isEmpty() ? 0 : (bb.min.z + bb.max.z) / 2, back = bb.isEmpty() ? 0 : bb.max.y;
         // (art y -> frame z, art z -> frame -y: the art's back (its least z) against DC3D's shield's back)
@@ -287,8 +299,8 @@
     function wearCape(B, c, name) {
       var d = gdata(name); if (!d) return;
       var r = c.r, k = c.k, J = c.J, g0 = geo('gear_' + name, d, 1, false), g = g0.clone(), pa = g.attributes.position, pb = d.box;
-      var shW = J.shR.distanceTo(J.shL) / k, len = (J.neck.y / k) - FIT.cape.hem, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
-      var sx = FIT.cape.w * shW / aw, sy = len / ah, sz = (sx + sy) / 2;
+      var Fc = fitOf(c.set, 'cape'), shW = J.shR.distanceTo(J.shL) / k, len = (J.neck.y / k) - Fc.hem, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
+      var sx = Fc.w * shW / aw, sy = len / ah, sz = (sx + sy) / 2;
       var root = new T.Vector3(0, J.neck.y / k + 0.01, J.neck.z / k - 0.035);   // the collar, metres in the figure's frame
       var n = pa.count, P = new Float32Array(n * 3);
       for (var i = 0; i < n; i++) { P[i * 3] = pa.getX(i) * sx; P[i * 3 + 1] = pa.getY(i) * sy + root.y; P[i * 3 + 2] = pa.getZ(i) * sz + root.z; }
@@ -309,7 +321,7 @@
       for (i = 0; i < n; i++) { var b2 = Math.floor(P[i * 3 + 1] / 0.02); if (b2 >= 0 && b2 < NB && P[i * 3 + 2] > front[b2]) front[b2] = P[i * 3 + 2]; }
       var push = new Float32Array(NB), carry = 0;
       for (var bi2 = NB - 1; bi2 >= 0; bi2--) {
-        if (back[bi2] < 1e8 && front[bi2] > -1e8) carry = Math.min(carry, back[bi2] - FIT.cape.gap - front[bi2]);
+        if (back[bi2] < 1e8 && front[bi2] > -1e8) carry = Math.min(carry, back[bi2] - Fc.gap - front[bi2]);
         push[bi2] = carry;
       }
       var top = 0; for (i = 0; i < n; i++) top = Math.max(top, P[i * 3 + 1]);
@@ -415,12 +427,15 @@
     }
     function norm(o) {
       if (typeof o === 'number' || o == null) { var t = o || 2; return { chest: t, head: t, weapon: t, offhand: t, helm: false, cape: false }; }
-      return { chest: o.chest || 2, head: o.head || 2, weapon: o.weapon || 2, offhand: o.offhand || 2, helm: !!o.helm, cape: !!o.cape };
+      var n = { chest: o.chest || 2, head: o.head || 2, weapon: o.weapon || 2, offhand: o.offhand || 2, helm: !!o.helm, cape: !!o.cape };
+      if (o.set !== undefined) n.set = o.set;
+      return n;
     }
-    function set(fig, key, o) { if (!fig) return; fig.bodyKey = key || null; fig.bodyOpt = norm(o); if (key) want(key); }
-    function loaded(key) {
+    function set(fig, key, o) { if (!fig) return; fig.bodyKey = key || null; fig.bodyOpt = norm(o); if (key) want(key, fig.bodyOpt.set); }
+    function loaded(key, set) {
       if (!data(key)) return false;
-      var st = setOf(key); if (st) for (var p in st) { gdata(st[p]); if (!gearDone(st[p])) return false; }
+      var ns = names(set === undefined ? setOf(key) : set);
+      for (var i = 0; i < ns.length; i++) { gdata(ns[i]); if (!gearDone(ns[i])) return false; }
       return true;
     }
     function update(fig, dt) {
@@ -431,7 +446,7 @@
         else { if (B.mesh.parent) B.mesh.parent.remove(B.mesh); B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); }); B.mats.forEach(function (m) { m.dispose(); }); }
         B = fig.afkBody = null;
       }
-      if (!B && want_ && fig.ready && E && E.rig && loaded(want_)) {
+      if (!B && want_ && fig.ready && E && E.rig && loaded(want_, opt.set)) {
         try { B = fig.afkBody = attach(fig, want_, opt); } catch (e) { console.warn('AFKBody: ' + (e && e.stack || e)); fig.bodyKey = null; B = null; }
         if (B) settle();
       }
@@ -458,7 +473,7 @@
           update(fig, 0);
           if (fig.afkBody && PEND === 0) return res(true);
           var s = ST['hero_' + fig.bodyKey];
-          if (s === 'none' || s === 'bad' || ++n > 600) return res(!!fig.afkBody);
+          if (s === 'none' || s === 'bad' || ++n > 2000) return res(!!fig.afkBody);   // (60 s: at start every body and set loads at once)
           setTimeout(poll, 30);
         })();
       });
@@ -474,5 +489,5 @@
     return { want: want, set: set, update: update, ready: ready, detach: detach, info: info, gearInfo: gearInfo, status: status };
   }
 
-  window.AFKBody = { create: create, BODIES: BODIES, WORK: WORK, FIT: FIT, pick: pick, design: design, METAL_TINT: METAL_TINT };
+  window.AFKBody = { create: create, BODIES: BODIES, WORK: WORK, FIT: FIT, pick: pick, gearSet: gearSet, design: design, METAL_TINT: METAL_TINT };
 })();

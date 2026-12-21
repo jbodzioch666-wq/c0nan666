@@ -169,9 +169,11 @@
     return look;
   }
 
-  function bodyOptOf(spec, look) {
+  // (work: at a trade - the body wears no class gear there)
+  function bodyOptOf(spec, look, work) {
     var g = (spec && spec.gear) || {}, t = function (it) { return it && it.tier || 1; };
-    return { chest: t(g.chest), head: t(g.head), weapon: t(g.weapon), offhand: t(g.offhand), helm: !!(look && look.gear && look.gear.head), cape: !!(look && look.gear && look.gear.cape) };
+    return { chest: t(g.chest), head: t(g.head), weapon: t(g.weapon), offhand: t(g.offhand), helm: !!(look && look.gear && look.gear.head), cape: !!(look && look.gear && look.gear.cape),
+      set: window.AFKBody ? window.AFKBody.gearSet(spec, !!work) : null };
   }
 
   function create(o) {
@@ -251,8 +253,8 @@
     }
 
     // the tiers a body tints by and the pieces its look shows (a helm when the head slot is worn, the cape when DC3D's look has one)
-    function bodyOpt(spec, look) { return bodyOptOf(spec, look); }
-    function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk); var wk = bodyFor(spec, true); if (wk) BODY.want(wk); refreshLook(); }
+    function bodyOpt(spec, look, work) { return bodyOptOf(spec, look, work); }
+    function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk, window.AFKBody.gearSet(spec, false)); var wk = bodyFor(spec, true); if (wk) BODY.want(wk, null); refreshLook(); }
     // the look shown: the worn gear in fights (and while viewing a place), the trade's work look at work
     function refreshLook() {
       if (!heroSpec) return;
@@ -264,7 +266,7 @@
       var f = mkFig('hero', look);
       if (!f) return;
       f.look = look; f.work = working() ? ctx.trade : null;
-      if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work), bodyOpt(heroSpec, look));
+      if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work), bodyOpt(heroSpec, look, !!f.work));
       if (!hero) { hero = f; return; }
       // the new look swaps in once it is built (the old one stays up meanwhile)
       f.h.object3D.visible = false;
@@ -948,7 +950,7 @@
   function portrait(o, size) {
     if (!available() || !window.AFKBody || !o) return Promise.resolve(null);
     var key = window.AFKBody.pick(o, false); if (!key) return Promise.resolve(null);
-    var W = Math.round(size && size[0] || 300), H = Math.round(size && size[1] || 380), ck = key + '|' + W + 'x' + H + '|' + JSON.stringify(o.gear || {});
+    var W = Math.round(size && size[0] || 300), H = Math.round(size && size[1] || 380), ck = key + '|' + o.cls + '|' + W + 'x' + H + '|' + JSON.stringify(o.gear || {});
     if (PRC.has(ck)) return Promise.resolve(PRC.get(ck));
     var job = PRQ.then(function () { return prDraw(o, key, W, H, ck); });
     PRQ = job.then(function () {}, function () {});
@@ -964,7 +966,7 @@
     return h.ready.then(function () {
       fig.ready = !h.failed && h.height > 0; if (!fig.ready) { done(); return null; }
       h.play('idle'); h.update(0.016);
-      B.set(fig, key, bodyOptOf(o, look));
+      B.set(fig, key, bodyOptOf(o, look, false));
       return B.ready(fig);
     }).then(function (ok) {
       if (!ok || !fig.afkBody) { done(); return null; }

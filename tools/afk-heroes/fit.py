@@ -35,7 +35,7 @@ for it in range(60):
         if step[1] < 0.4: break
 print('iou %.4f' % bi, 'k %.2f tx %.1f ty %.1f' % best)
 k, tx, ty = best
-json.dump({'k': k, 'tx': tx, 'ty': ty, 'W': W, 'H': H, 'iou': bi, 'bg': bgc.tolist()}, open(os.path.join(outd, name + '_fit.json'), 'w'))
+json.dump({'k': k, 'tx': tx, 'ty': ty, 'W': W, 'H': H, 'iou': bi, 'bg': bgc.tolist(), 'ref': os.path.abspath(ref).replace(os.sep, '/')}, open(os.path.join(outd, name + '_fit.json'), 'w'))
 m = sil(k, tx, ty); edge = m ^ ndimage.binary_erosion(m, iterations=2)
 ov = (im * 255).astype(np.uint8).copy(); ov[edge] = [255, 0, 255]; ov[mask ^ ndimage.binary_erosion(mask, iterations=1)] = [0, 255, 0]
 Image.fromarray(ov).save(os.path.join(outd, name + '_fitov.png'))

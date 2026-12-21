@@ -521,15 +521,23 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20, gear and portraits 2026-12-20): realistic hero bodies in place of
     DC3D's figure. One table says who wears what: `AFKBody.BODIES` {key: {cls, people, key, bare, set {helm, cape, weapon,
     shield}}} (each class's own design in one race; `bare` the body when no chest is worn) and `AFKBody.WORK` {people: key}
-    (the work-clothes body by race); `AFKBody.pick(spec, work)` and `AFKBody.design(cls)` read it (scene3d's `bodyFor` is
-    pick). Two bodies so far: `base` (a Human in linen shirt, leather vest, trousers, boots: every Human at work, and a Human
-    Shieldwarden with no chest piece) and `warden` (a Human Shieldwarden in plate over a dark red surcoat, in fights, with its
-    set: `warden_helm`, `warden_cape`, `warden_sword`, `warden_shield`); every other hero keeps the DC3D figure
-    (`info().heroBody` 'warden' | 'base' | 'dc3d', `info().heroGear` {helm, cape, weapon, shield, capeAngles}). Files
+    (the work-clothes body by race); `AFKBody.pick(spec, work)`, `AFKBody.gearSet(spec, work)` and `AFKBody.design(cls)`
+    read it (scene3d's `bodyFor` is pick). **The rule** (2026-12-21): in a fight a class's own design body when the race is
+    the design's (its `bare` body when no chest is worn), else the race's `WORK` body wearing the class's gear set (helm,
+    cape, weapon, shield, fitted to that body: a Dwarf Shieldwarden fights in the Dwarf work body with the warden's set, a
+    Human Vowblade in the Human base body with the Vowblade's); at work the race's `WORK` body with no set; DC3D's figure
+    only when the race has no body yet. A set may carry `fit` {weapon {len, grip, rot}, shield {h}, helm {w}} over
+    `AFKBody.FIT`. Four bodies: `base` (a Human in linen shirt, leather vest, trousers, boots), `warden` (a Human
+    Shieldwarden in plate over a dark red surcoat; set `warden_helm`, `warden_cape`, `warden_sword`, `warden_shield`),
+    `dwork` (a Dwarf in work clothes, the Vowblade's face) and `vow` (a Dwarf Vowblade in steel plate with brass trim over
+    a pale blue tabard; set `vow_helm` (an open sallet with a brass brow band), `vow_hammer` (a square-headed warhammer),
+    `vow_shield` (a round pale blue shield with a brass rim and the Vowblades' emblem, a gold star over an anvil); no
+    cape); `WORK` = {human: base, dwarf: dwork} (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape,
+    weapon, shield, capeAngles}). Files
     `afk/art/heroes/<key>.js` (`window.AFKArt.hero_<key>`, loaded by script injection, a missing file = DC3D figure):
     30000 tris, quantised positions / normals / tangents / UVs, 4 bones a vertex, colour 2048 and normal 1024 maps as
     WebP data URIs (file:// can't upload image files to WebGL), the warden also a metal map (G roughness, B metal); 2.1 MB
-    and 2.5 MB. Binding (the skfKit way): the rig is first fitted to the body (rig.hipY, leg and shoulder sockets, neck
+    and 2.5 MB (vow 2.9 MB, dwork 2.4 MB). Binding (the skfKit way): the rig is first fitted to the body (rig.hipY, leg and shoulder sockets, neck
     and head, thigh / shin / upper arm / forearm lengths in DC3D's offset groups; work3d's `hipY0` follows), its joints
     turned into the body's A-pose, then 16 THREE.Bones are added as children of the DC3D joints the file names (hips,
     torsoIn, neck, head, per side hip, knee, ankle, sh, el, hand) and the SkinnedMesh bound there; so every DC3D clip,
@@ -579,7 +587,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     stalls), smart-uv, colour / normal baked from the high copy (`project`: the FLUX picture itself laid over the faces
     turned to the camera, `projBack` for a picture of the back; the model's own colours of a thin face are a blur of both
     sides), metal by colour (`metalSat`). `packgear.py` options: `--rot "Y,-90"` (a piece TRELLIS turned), `--paint` (pale
-    paint ringed by coloured paint is not steel: the shield's emblem), `--fill` (bake misses filled), `--median 3`. Prompts,
+    paint ringed by coloured paint is not steel: the shield's emblem), `--fill` (bake misses filled), `--median 3`. A mesh
+    TRELLIS turned inside out (signed volume < 0) is reversed before the remesh (`flip`); a piece whose remesh still comes
+    out holed (the hammer: confetti uvs, missing faces) takes `solid` (0.006) before the voxels. `capecloth.py` rebuilds a
+    cape sheet (straight sides, an even hem, soft folds, its own wool maps); `facefix.py` mirrors one cheek onto a blotched
+    other; `huefix.py` repaints cold (tabard-blue) patches on the head and beard from the warm colours round them. Prompts,
     picks and the parameters used: `tools/afk-heroes/gear_prompts.md`.
     `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
     clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette),
@@ -673,8 +685,13 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   mine while fighting, another zone on the Combat page with no foe, the fight back after). `hero-body`: a Human
   Shieldwarden wears the warden body in a fight (a hand-weighted vertex stays on the rig's hand through a swing, DC3D's
   meshes on layer 31, fps noted), its set (helm, cape, sword, shield by name; DC3D's weapon and shield on layer 31; the cape
-  swinging in an attack) and the base body mining; a Dwarf keeps the DC3D figure; the new-game screen draws the Shieldwarden
-  row and the big picture (Human Shieldwarden) with the warden body and a Pyromancer with DC3D; screenshots go to `--shots`
+  swinging in an attack) and the base body mining; a Human Shieldwarden with no chest wears the base body with the warden's set;
+  a Dwarf Vowblade wears the vow body (its helm, hammer and shield by name, DC3D's on layer 31, the hammer's art at the fist,
+  the hit flash) and the dwork body mining with no set; a Dwarf Shieldwarden (dwork + the warden set with its cape) and a
+  Human Vowblade (base + the vow set); a Gnome keeps the DC3D figure; the new-game screen draws the Shieldwarden and
+  Vowblade rows and the big picture (Human Shieldwarden, Dwarf Vowblade, Human Vowblade on the base body) with bodies and a
+  Gnome Pyromancer with DC3D. `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
+  offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
   (default `%TEMP%/afk-shots`).
   A missing `models/parts/*_PARTS.js` is noted, not failed. The Gnome (GNM), Tiefling (TFH, TFB, TFL, TFHF, TFX_0-3)
   and Dragonborn (DBN) files were added 2026-12-20 from `build-idle-3d.py depthcrawl.html --parts all --kits none`
