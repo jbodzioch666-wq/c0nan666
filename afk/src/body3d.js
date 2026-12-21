@@ -79,7 +79,7 @@
     // laced dark brown leather jerkin with a cross strap, bracers over wraps, a kilt of leather strips over dark trousers, fur-topped
     // boots; a two-handed greataxe of dark iron on an ash haft (no helm: the ones made closed over the face; no off-hand)
     reaver: { cls: 'reaver', people: 'orc', key: 'reaver', bare: 'orcwork',
-      set: { weapon: 'reaver_axe', fit: { weapon: { len: 1.4, grip: 0.0, two: 0.24, shape: [[-0.421, 0.66, -0.421], [0.42, 0.62, 0.42], [0.54, 1, 0.54]] } },
+      set: { weapon: 'reaver_axe', fit: { weapon: { len: 1.4, grip: -0.18, two: 0.18, shape: [[-0.421, 0.66, -0.421], [0.42, 0.62, 0.42], [0.54, 1, 0.54]] } },
         // (the guard: the fists before the belt and the breastbone, the haft slanted up and out over the right shoulder's side, the
         // blade forward - the face clear; at: the right fist from its shoulder in arm lengths, dir: the haft's way, butt to head,
         // edge: the way the blade looks; all in the figure's own frame, x its left)
@@ -965,6 +965,23 @@
       else if (set && set.pose && set.pose.idle) P = set.pose.idle;
       if (typeof window !== 'undefined' && window.__afkPose && (window.__afkPose.key == null || window.__afkPose.key === B.key)) { P = window.__afkPose[opt.rest ? 'rest' : 'idle'] || P; C = window.__afkPose.cast || C; }
       var r = B.e.rig, arms = r.arms, two = B.haft && r.grip2 && !DOWN[st]; if (!arms || (!P && !C && !two)) { B.pw = 0; return; }
+      // (a joint DC3D did not pose again since the last frame - a stopped clock, a skipped update - still carries the last stance:
+      // it goes back to DC3D's own pose first, or the stance would pile up frame on frame. And a joint DC3D posed only in part: its
+      // swings write the weapon shoulder's x and z and never its y, so the y turn the last stance left there stayed through the whole
+      // blow - the two-handed chop came down beside the hip with the off hand off the haft; a turn DC3D left alone goes back to DC3D's)
+      var ST = B.stq || (B.stq = []), a, j, c, AX = ['x', 'y', 'z'];
+      for (a = 0; a < arms.length; a++) {
+        var J3 = [arms[a].sh, arms[a].el, arms[a].hand];
+        for (j = 0; j < 3; j++) {
+          var q = J3[j].quaternion, e = J3[j].rotation, m = ST[a * 3 + j] || (ST[a * 3 + j] = { base: new T.Quaternion(), set: new T.Quaternion(2, 0, 0, 0), be: [e.x, e.y, e.z], se: null });
+          if (q.equals(m.set)) q.copy(m.base);
+          else {
+            if (m.se) for (c = 0; c < 3; c++) if (e[AX[c]] === m.se[c] && m.se[c] !== m.be[c]) e[AX[c]] = m.be[c];
+            m.base.copy(q);
+          }
+          m.be[0] = e.x; m.be[1] = e.y; m.be[2] = e.z; m.se = null;
+        }
+      }
       var ease = function (w, on, tau) { var k = dt > 0 ? Math.min(1, dt / tau) : (dt == null ? 1 : 0); return w == null ? (on ? 1 : 0) : w + ((on ? 1 : 0) - w) * k; };
       B.pw = ease(B.pw, !!P && (opt.rest || !!STANCE_ST[st]), st === 'attack' || st === 'cast' ? 0.05 : 0.15); B.cw = ease(B.cw || 0, !!C && st === 'cast', 0.09);
       var w = B.pw, cw = B.cw; if (w < 0.002 && cw < 0.002 && !two) return;
@@ -974,16 +991,7 @@
         var hold = r.bowPiv || r.weapon;
         for (var i = 0; i < arms.length; i++) { var n = hold; while (n && n !== arms[i].hand) n = n.parent; if (n) { B.wArm = i; break; } }
       }
-      // (a joint DC3D did not pose again since the last frame - a stopped clock, a skipped update - still carries the last stance:
-      // it goes back to DC3D's own pose first, or the stance would pile up frame on frame)
-      var ST = B.stq || (B.stq = []), fo = fig.h.object3D, a, j;
-      for (a = 0; a < arms.length; a++) {
-        var J3 = [arms[a].sh, arms[a].el, arms[a].hand];
-        for (j = 0; j < 3; j++) {
-          var q = J3[j].quaternion, m = ST[a * 3 + j] || (ST[a * 3 + j] = { base: new T.Quaternion(), set: new T.Quaternion(2, 0, 0, 0) });
-          if (q.equals(m.set)) q.copy(m.base); else m.base.copy(q);
-        }
-      }
+      var fo = fig.h.object3D;
       if (P && w >= 0.002) for (a = 0; a < arms.length; a++) {
         var A = arms[a], p = P[a === B.wArm ? 'w' : 'o'], s = A.s || (a ? 1 : -1); if (!p) continue;
         if (p.sh) turn(fo, A.sh, p.sh, s, w);
@@ -996,7 +1004,7 @@
         place(fo, B, L, RT, null, C.book.pole); mix3(L, b3, cw);
       }
       if (two) offHand(fo, B, arms);
-      for (a = 0; a < arms.length; a++) { ST[a * 3].set.copy(arms[a].sh.quaternion); ST[a * 3 + 1].set.copy(arms[a].el.quaternion); ST[a * 3 + 2].set.copy(arms[a].hand.quaternion); }
+      for (a = 0; a < arms.length; a++) [arms[a].sh, arms[a].el, arms[a].hand].forEach(function (Jn, k) { var m2 = ST[a * 3 + k], e2 = Jn.rotation; m2.set.copy(Jn.quaternion); m2.se = [e2.x, e2.y, e2.z]; });
     }
     // ---- an arm put where it should be: two bones to a point, the elbow toward a pole, the hand turned as asked
     var DOWN = { death: 1, dead: 1, fade: 1, gone: 1 };

@@ -472,8 +472,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 ## Files
 
-- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-985)
-  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-985 since 2026-12-21, models/ unchanged from rs-983; the run empties `afk/models/` first: put the three Idle scenery files back with `git checkout -- afk/models/camp-menhir.js afk/models/camp-portal.js afk/models/scenery-minecart.js` and drop parts files it adds that were not there, MFL and ORC on 2026-12-21). **Never
+- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-987)
+  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-987 since 2026-12-21, models/ unchanged from rs-983; the kits are copied from the source worktree's `models/`, which a fresh checkout gives CRLF: turn them to LF there first or every kit shows as changed; the run empties `afk/models/` first: put the three Idle scenery files back with `git checkout -- afk/models/camp-menhir.js afk/models/camp-portal.js afk/models/scenery-minecart.js` and drop parts files it adds that were not there, MFL and ORC on 2026-12-21). **Never
   edit them**; to follow a newer depthcrawl.html run `python tools/afk-m3d/build-idle-3d.py <depthcrawl.html> --parts all
   --kits used` (output `afk/` by default; check the diff). The `DC3D` API (creatures, heroes,
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
@@ -631,6 +631,17 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     and `swing` ('chop2') while the set's weapon is worn and clears DC3D's cached off-hand grip (`g2`, `g2arm`, measured
     again from the art); `drop` puts DC3D's flags back (the work body holds no axe). The left hand sits on the haft below
     the right (about 3-5 cm off DC3D's grip point through the chop).
+    **The chop and the dropped bow** (2026-12-21, Depthcrawl RS-986 / RS-987, m3d.js regenerated): DC3D's `chop2` (and the greatsword's
+    `cleave2`) ended with the weapon arm straight down at the hip and the follow-through carried the fists and the haft through the
+    pelvis; both blows now end before the body (the hit moment unchanged). A dropped thing's box counts only what is drawn
+    (`m3dRbSeen`: the hidden drawn string and arrow kept a bow up to 9 cm up) and a bow lets its string go as it is dropped (dropped
+    in the middle of a draw the Stalker's bow lay 20 cm up, on its drawn string and arrow); it rests 1.7 cm over the floor now
+    (DC3D's box is never thinner than 0.054 of the height). Two things of body3d's own came out with it: `stance` left its last turn
+    on a joint DC3D poses only in part (DC3D's swings write the weapon shoulder's x and z, never its y), so the guard's y turn
+    stayed through the whole blow and the chop came down beside the hip with the left hand up to 6% off the haft: a turn DC3D left
+    alone now goes back to DC3D's own each frame (every set with a `pose.idle` swung a little off before); and the greataxe is held
+    at its butt (`fit.weapon` grip -0.18, two 0.18: the left fist 5 cm from the end, the fists 18 cm apart; it was held 41 cm up
+    the haft, and the butt went into the belly at the end of the chop).
     **Code fixes of 2026-12-21** (body3d; where they differ from the older notes below, these hold): **sizes** `FIT.<kind>.small` is a
     short body's own fit (`SMALL_H` 1.3 m: helm narrower with the head drawn smaller inside, shield 0.64), `max` a held piece's longest
     in real metres (`clampLen`: dagger 0.44, dirk 0.34, staff 1.78 with its `foot` kept by the ground, censer 0.33, lantern 0.36),
@@ -881,7 +892,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   Light, the hurt tint, the death fall, dbwork mining with no set; a Dragonborn Shieldwarden in dbwork with the warden set
   (cape too) and a Human Lanternbearer in base with the mace and lantern; all 8 class rows show their own design's body
   (`data-body` = `AFKBody.design(cls).key`), the Lanternbearer row and the Dragonborn and Human Lanternbearer big pictures
-  (face clear; ten pairs). `work-small`: a Halfling (hlwork) and a Gnome (gnwork) at all 13 trades, every tool reaching
+  (face clear; ten pairs); the greataxe's left-fist check is 0.03 through the whole chop (no allowance behind the hip), and the Stalker's dropped bow comes to rest with its lowest point within 2 cm of the floor. `reaver-chop`: the Bloodreaver on all six of its peoples (Human, Dwarf, Half-Orc, Wood Elf, Tiefling, Dragonborn): the left fist on the haft through the clip (0.03), the fists and the haft's butt before the body's skin from the blow on (0 on four; against the belt on the Dwarf and Half-Orc), the fist before the hips and the axe's head out before the figure when the blow lands. `work-small`: a Halfling (hlwork) and a Gnome (gnwork) at all 13 trades, every tool reaching
   its work and the travel chest (`step`) only at cooking, and a Dragonborn: both hands within 0.03 through the whole motion, the crest drawn in under its hats.
   `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`

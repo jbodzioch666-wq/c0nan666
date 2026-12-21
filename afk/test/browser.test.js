@@ -1448,9 +1448,19 @@ test('hero-body', async () => {
     for (let k = 0; k < 40; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); if (k % 8 === 7) d.push(+(q.getWorldPosition(new T.Vector3()).distanceTo(rig.torso.getWorldPosition(new T.Vector3())) / (f.h.e.dcH || 0.86)).toFixed(3)); }
     let onTorso = false; for (let n = q; n; n = n.parent) if (n === rig.torso) onTorso = true;
     const vis = q.visible && q.parent.visible;
-    f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, onTorso, vis };
+    // the dropped bow (after the shots above): let it come to rest, then its art's lowest point over the floor, in metres (a man 0.86 = 1.75 m)
+    const e = f.h.e, drop = (e.drops || [])[0], bow = f.h.object3D.getObjectByName('afkGear:stalker_bow'), v = new T.Vector3(); let steps = 40;
+    while (drop && drop.rest < 0.4 && steps < 400) { f.h.update(0.05); steps++; } f.h.object3D.updateMatrixWorld(true);
+    let lo = Infinity, hi = -Infinity; if (bow) { const P = bow.geometry.attributes.position; for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k).applyMatrix4(bow.matrixWorld); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); } }
+    const hy = e.holder.matrixWorld.elements[13], M = 1.75 / 0.86; let inDrop = false; for (let n = bow; n; n = n.parent) if (drop && n === drop.obj) inDrop = true;
+    const bowRest = { drops: (e.drops || []).length, inDrop, rest: drop ? +drop.rest.toFixed(2) : -1, steps, low: +((lo - hy) * M).toFixed(4), top: +((hi - hy) * M).toFixed(4), thick: drop ? +(Math.min(drop.he.x, drop.he.y, drop.he.z) * 2 * e.holder.scale.y * M).toFixed(4) : -1 };
+    f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, onTorso, vis, bowRest };
   });
   check(death.onTorso && death.vis && death.d.every((x) => x < 0.5), 'the quiver left the back in the death fall ' + JSON.stringify(death));
+  // (Depthcrawl RS-986: a bow dropped after a shot lay up to 9 cm over the floor, on the box of its hidden drawn string and arrow)
+  notes.push('the Stalker\'s dropped bow: ' + JSON.stringify(death.bowRest));
+  check(death.bowRest.drops >= 1 && death.bowRest.inDrop && death.bowRest.rest >= 0.4, 'the dropped bow did not come to rest ' + JSON.stringify(death.bowRest));
+  check(death.bowRest.low > -0.03 && death.bowRest.low < 0.02 && death.bowRest.top < 0.2, 'the dropped bow does not lie on the floor (its lowest point within 2 cm of it) ' + JSON.stringify(death.bowRest));
   // at work: the Wood Elf work body, no bow or quiver
   await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
   await waitFn(page, () => { const i = __afk.scene.info(); return i.work && i.work.pose === 'mining' && i.work.blend >= 1 && i.heroBody === 'elfwork' && !i.heroPending; }, null, 60000);
@@ -1574,10 +1584,10 @@ test('hero-body', async () => {
   check(r2h.two && r2h.grip2 && r2h.swing === 'chop2' && r2h.l < 0.02 && r2h.on && r2h.walk < 0.02 && r2h.walkOn, 'the off hand is not on the haft ' + JSON.stringify(r2h));
   check(r2h.side > 0.1, 'the haft stands before the face at guard ' + JSON.stringify(r2h));
   const chop = await page.evaluate(() => window.__clip('attack', 14, 0.05, window.__haft));
-  // (DC3D's chop carries the fists past the hip and behind the waist for a moment - WEAK_SPOTS, DC3D's own - where the left arm falls
-  // up to 6% short of the haft; before the body it is on it)
+  // (Depthcrawl RS-986: DC3D's chop ends before the body - it carried the fists past the hip and behind the waist, where the left arm fell
+  // up to 6% short of the haft, and this check allowed 0.08 there; the left fist is on the haft all through now)
   const cmv = Math.max(...chop.map((o) => Math.hypot(o.p[0] - chop[0].p[0], o.p[1] - chop[0].p[1], o.p[2] - chop[0].p[2])));
-  check(cmv > 0.05 && chop.every((o) => o.d < 0.12) && chop.every((o) => o.l < (o.back ? 0.08 : 0.03) && o.on), 'the chop: the axe did not move or left the hands ' + JSON.stringify({ cmv, d: chop.map((o) => +o.d.toFixed(3)), l: chop.map((o) => +o.l.toFixed(3) + (o.back ? 'b' : '')) }));
+  check(cmv > 0.05 && chop.every((o) => o.d < 0.12) && chop.every((o) => o.l < 0.03 && o.on), 'the chop: the axe did not move or left the hands ' + JSON.stringify({ cmv, d: chop.map((o) => +o.d.toFixed(3)), l: chop.map((o) => +o.l.toFixed(3)) }));
   const rfl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
   check(rfl > 1.05, 'the reaver hurt tint ' + rfl);
   await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-reaver.png') });
@@ -1946,6 +1956,67 @@ test('hero-body', async () => {
 // a short hero at work (a Halfling in its work body, 1.19 m; a Gnome in its own, 1.085 m: the smallest): the keys drawn in to its size,
 // every tool still reaching its work through the whole motion (both hands: 0.03, 6 cm); at the brazier it stands on a chest (work3d's
 // step), nowhere else. And the tall one: a Dragonborn, no step anywhere, its crest under the herbalist's hat and the miner's cap
+// the Bloodreaver's chop on all six of its peoples (Depthcrawl RS-986: DC3D's two-handed chop ended with the weapon arm straight down at the
+// hip and the follow-through carried both fists and the haft through the pelvis and out behind it; and body3d's stance left its own turn on
+// the weapon shoulder through the blow, see `stance`): through the attack clip and the way back to the guard the left fist is on the haft
+// (0.03 of the body's height, no allowance; the guard itself, the clip's first 0.04 s, is noted apart: the Dwarf's off hand is 0.031 off the
+// haft there, WEAK_SPOTS); from the blow on (DC3D's attack curve past 0.42) the fists and the haft below them are before the body: how far
+// behind the body's front they lie (the body's own skin but the arms and the head, as posed, within 3% of the height of the point across
+// and up) is 0 on four peoples, and on the broad Dwarf and Half-Orc the off hand and the butt are against the belt (fists 0.05, butt 0.08;
+// before RS-986 the fists were behind the hip joints); when the blow lands the weapon fist is before the hips, below the shoulder, the
+// axe's head out before the figure
+test('reaver-chop', async () => {
+  await ensure();
+  const all = {}, bad = [];
+  for (const people of ['human', 'dwarf', 'orc', 'woodelf', 'tiefling', 'dragonborn']) {
+    await page.evaluate((people) => { __afk.newGame({ name: 'Chop', people, cls: 'reaver' }); }, people);
+    await prep(page, 13, 3);
+    await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+    await waitStage(page, true);
+    await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody && i.heroBody !== 'dc3d' && !i.heroPending && g && g.weapon === 'reaver_axe'; }, null, 60000);
+    await sleep(300);
+    const r = await page.evaluate(() => {
+      const s = __afk.scene, f = s.heroFig, rig = f.h.e.rig, H = f.h.e.dcH || 0.86, T = THREE, O = f.h.object3D, ax = O.getObjectByName('afkGear:reaver_axe'), b = ax.geometry.boundingBox, sc = ax.getWorldScale(new T.Vector3()).x;
+      const hit = f.h.hitTime('attack'), rows = [], dt = 0.02, loc = (v) => O.worldToLocal(v), h = H / O.getWorldScale(new T.Vector3()).x;
+      // the body's skin but the arms and the head: the vertices those bones do not carry
+      const mesh = f.afkBody.mesh, sk = mesh.geometry.attributes.skinIndex, sw = mesh.geometry.attributes.skinWeight, arm = mesh.skeleton.bones.map((bn) => /afkBody:(sh|el|hand|head|neck)/.test(bn.name)), trunk = [];
+      for (let i = 0; i < sk.count; i += 2) { let w = 0; for (let k = 0; k < 4; k++) if (arm[sk.getComponent(i, k)]) w += sw.getComponent(i, k); if (w < 0.25) trunk.push(i); }
+      const pts = new Float32Array(trunk.length * 3), v = new T.Vector3();
+      const skin = () => { mesh.skeleton.update(); for (let n = 0; n < trunk.length; n++) { mesh.getVertexPosition(trunk[n], v); mesh.localToWorld(v); loc(v); pts[n * 3] = v.x; pts[n * 3 + 1] = v.y; pts[n * 3 + 2] = v.z; } };
+      // how far behind the body's front a point lies (0: before it, or beside or over the body), body heights
+      const behind = (p) => { let mz = -1e9; const R = 0.03 * h; for (let n = 0; n < trunk.length; n++) if (Math.abs(pts[n * 3] - p.x) < R && Math.abs(pts[n * 3 + 1] - p.y) < R && pts[n * 3 + 2] > mz) mz = pts[n * 3 + 2]; return mz < -1e8 ? 0 : Math.max(0, (mz - p.z) / h); };
+      __afk.timeScale = 0; f.h.play('attack');
+      for (let k = 0; k < 32; k++) {
+        s.frame(dt); O.updateMatrixWorld(true);
+        const gR = rig.arms[0].hand.localToWorld(new T.Vector3(0, rig.afkGripY[0], 0)), gL = rig.arms[1].hand.localToWorld(new T.Vector3(0, rig.afkGripY[1], 0));
+        const q = ax.worldToLocal(gL.clone()), qR = ax.worldToLocal(gR.clone()), fR = loc(gR.clone()), fL = loc(gL.clone()), hips = loc(rig.hips.getWorldPosition(new T.Vector3())), sh = loc(rig.arms[0].sh.getWorldPosition(new T.Vector3()));
+        const tip = loc(ax.localToWorld(new T.Vector3(0, b.max.y, 0))), atk = f.h.state === 'attack' ? (f.h.e.atk || 0) : -1, row = { t: +((k + 1) * dt).toFixed(2), st: f.h.state, atk, l: Math.hypot(q.x, q.z) * sc / H, on: q.y > b.min.y && q.y < 0.4, low: fR.y < sh.y - 0.05 * h, zR: (fR.z - hips.z) / h, zL: (fL.z - hips.z) / h, yR: fR.y / h, tip: [tip.z / h, tip.y / h], sh: sh.y / h, inF: 0, inH: 0 };
+        if (atk >= 0.42) { skin(); row.inF = Math.max(behind(fR), behind(fL));
+          // (the haft: from its butt to a third of the way from the weapon fist to the head)
+          const y0 = b.min.y, y1 = qR.y + (b.max.y - qR.y) / 3; for (let n = 0; n <= 8; n++) row.inH = Math.max(row.inH, behind(loc(ax.localToWorld(new T.Vector3(0, y0 + (y1 - y0) * n / 8, 0))))); }
+        rows.push(row);
+      }
+      f.h.play('idle'); __afk.timeScale = 1;
+      const blow = rows.filter((o) => o.atk >= 0.42), at = rows.reduce((a, o) => Math.abs(o.t - hit) < Math.abs(a.t - hit) ? o : a, rows[0]), r3 = (x) => +x.toFixed(3), chop = rows.filter((o) => o.t > 0.05), worst = chop.reduce((a, o) => o.l > a.l ? o : a, chop[0]);
+      return { body: __afk.scene.info().heroBody, two: !!rig.grip2, swing: rig.swing, hit: r3(hit), l: r3(worst.l), lAt: worst.t + ' ' + worst.st, lGuard: r3(Math.max(...rows.filter((o) => o.t <= 0.05).map((o) => o.l))), on: rows.every((o) => o.on), blowN: blow.length, skin: trunk.length,
+        inFist: r3(Math.max(...blow.map((o) => o.inF))), inHaft: r3(Math.max(...blow.map((o) => o.inH))), front: r3(Math.min(...blow.map((o) => Math.min(o.zR, o.zL)))), hitFist: r3(at.zR), hitLow: at.low, hitTip: at.tip.map(r3), hitSh: r3(at.sh), top: r3(Math.max(...rows.map((o) => o.yR))) };
+    });
+    all[people] = r;
+    const chk = (c, m) => { if (!c) bad.push(people + ': ' + m + ' ' + JSON.stringify(r)); };
+    chk(r.two && r.swing === 'chop2', 'the axe is not swung in both hands');
+    chk(r.l < 0.03 && r.on, 'the left fist leaves the haft in the chop');
+    chk(r.lGuard < 0.04, 'the left fist is off the haft in the guard');
+    chk(r.top > r.hitSh, 'the axe is not raised over the shoulder');
+    chk(r.blowN >= 8 && r.skin > 3000 && r.inFist < 0.06 && r.inHaft < 0.1 && (r.inFist < 0.01 && r.inHaft < 0.02 || people === 'dwarf' || people === 'orc'), 'a fist or the haft is behind the body\'s front in the blow');
+    chk(r.hitLow && r.hitFist > 0.15 && r.hitTip[0] > 0.4 && r.hitTip[1] < r.hitSh, 'when the blow lands the axe is not out before the figure');
+    if (people === 'dwarf' || people === 'dragonborn') { await page.evaluate(() => { window.__clipT = (t) => { const s = __afk.scene, f = s.heroFig; __afk.timeScale = 0; f.h.play('attack'); for (let k = 0; k < Math.round(t / 0.02); k++) s.frame(0.02); }; });
+      for (const t of [0.12, 0.2, 0.26]) { await page.evaluate((t) => window.__clipT(t), t); await sleep(120); await page.screenshot({ path: path.join(SHOTS, '72-chop-' + people + '-' + String(t).replace('.', '') + '.png') }); }
+      await page.evaluate(() => { __afk.scene.heroFig.h.play('idle'); __afk.timeScale = 1; }); }
+  }
+  notes.push('reaver chop (max left-fist gap and when; fists / haft behind the body\'s front in the blow; fists before the hips at least; fist and axe head when the blow lands): ' + Object.keys(all).map((k) => k + ' ' + all[k].body + ' ' + all[k].l + ' at ' + all[k].lAt + ', guard ' + all[k].lGuard + '; ' + all[k].inFist + ' / ' + all[k].inHaft + '; ' + all[k].front + '; ' + all[k].hitFist + ' ' + all[k].hitTip.join(',')).join(' | '));
+  check(!bad.length, bad.join('\n'));
+});
+
 test('work-small', async () => {
   await ensure();
   for (const [cls, people, body] of [['purse', 'halfling', 'hlwork'], ['pyro', 'gnome', 'gnwork'], ['lantern', 'dragonborn', 'dbwork']]) {

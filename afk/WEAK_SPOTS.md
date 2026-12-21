@@ -18,8 +18,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   shading on the cheeks, a hard photo edge in side view; the vest's back reads as smeary paint close up. (2026-12-21)
 - **Both Wood Elves (`stalker`, `elfwork`)**: faint facets on the cheeks close up. (2026-12-21)
 - **Stalker quiver (`stalker_quiver`)**: the fletching looks like white paper strips close up (seen from behind). (2026-12-21)
-- **Stalker's dropped bow** still rests up to 9 cm off the floor after any shot: the cause is DC3D's (see "Shared with
-  Depthcrawl" below), not our art: AFK now takes DC3D's hidden arc out of the drop's box (68f8f64). (2026-12-21)
+- **Dwarf Bloodreaver's guard**: the off hand is 0.031 of the height (about 4 cm) off the greataxe's haft while he stands in the
+  guard (the other five peoples 0 to 0.002); through the chop it is on it (0.001). (`reaver-chop` notes it, limit 0.04; 2026-12-21)
+- **Dwarf and Half-Orc Bloodreaver, the end of the chop**: the off hand and the haft's butt are against the belt, a little into the
+  belly (the fist 0.05 of the height behind the body's front, the butt 0.08, by `reaver-chop`'s measure; the other four 0 to 0.013):
+  DC3D's blow ends with the fists 0.11-0.14 before the hip joints and these two bodies are deep there. (2026-12-21)
 - **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
   tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest). (2026-12-21)
 - **Tiefling face (`hex`)**: the skin reads grainy and shiny on the forehead and cheeks close up (the red skin edit's
@@ -80,15 +83,22 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
-- **A bow dropped after a shot lies on an invisible box** (open, both games, 2026-12-21): `m3dRbObb` / `m3dRbBox` measure a dropped
-  weapon with `traverse` and skip a mesh only by its own `visible`; after a shot the drawn string's halves and the nocked
-  arrow are hidden by their groups (`bowTop`, `bowBot`, `bowArrow`), still where the draw left them, so they count: the box is 10-12 cm
-  thick (half 0.05-0.06), not 4 cm (0.02), and the bow rests up to 9 cm up. With `traverseVisible` (tried by hiding those
-  meshes in a probe) it rests at 0.7 cm.
-- **The two-handed chop goes through the body** (open, both games, 2026-12-21): `chop2`'s blow and follow-through leave the right arm
-  straight down at the hip (shoulder -0.3 + 0.4, elbow -0.2 + 0.25) turned inward, so for about 0.15 s both fists and the haft of
-  a greataxe or halberd are in the pelvis and behind it (DC3D's own Halberd figure at 0.18-0.25 s of the attack, and AFK's
-  Bloodreavers); there the left hand falls up to 5 cm short of the haft.
+- **Kit monsters' off hand leaves the grip at the top of a two-handed wind-up** (open, both games, 2026-12-21): the orc's is up to
+  0.076 of its height off the shaft, the frost giant's 0.066, the lizardfolk chieftain's 0.03 (`t_zchop2`'s gap; the hero looks stay
+  under 0.03 but the Dwarf's greatsword, 0.036). As before RS-986.
+- **The two-handed spear thrust ends in the floor** (open, both games, 2026-12-21): `thrust2` points down; a Dwarf's spearhead is
+  0.016 of the height under the floor at the end of the thrust (`t_zchop2` tipLow). Not touched in RS-986.
+- **Depthcrawl tests that fail without being on its known list** (2026-12-21): `rs438` and `rs964` fail on RS-985 and RS-987 alike;
+  `deaths`, `rs710` and `rs984` fail now and then under `--jobs=2` and pass alone; the kit tests (rs962 to rs983) need `models/*.js`
+  as LF in the working tree (a fresh checkout gives CRLF).
+
+- Fixed in Depthcrawl RS-986 (404e4fb) and RS-987 (1b62b04), m3d.js regenerated here the same day: **the two-handed chop went
+  through the body** (`chop2`, and the greatsword's `cleave2`, ended with the weapon arm straight down at the hip and the
+  follow-through carried both fists and the shaft through the pelvis: up to 0.2-0.3 of the height behind the body's front on dwarves,
+  orcs and giants, now 0 on every hero look and kit monster measured; here body3d's `stance` also left the guard's turn on the weapon
+  shoulder through the blow, fixed with it); **a bow dropped after a shot lay on an invisible box** (the hidden drawn string and
+  arrow were counted in the box: `m3dRbSeen` counts what is drawn; the Stalker's bow rests 1.7 cm over the floor, it was up to 9);
+  and a bow dropped in the middle of a draw kept its string drawn and the arrow on it (20 cm up here): the string is let go.
 
 - Fixed in Depthcrawl RS-985 (84c3f58), all three below: the wyrm's tears were on the back spines behind the head, not
   at the antlers (stretched edges 184 / 464 / 316 standing / wind-up / strike, now 20 / 2 / 0; rs978's limits back);
