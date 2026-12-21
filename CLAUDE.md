@@ -461,16 +461,21 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 - This file replaces the main game's CLAUDE.md on this branch. For the main game's rules read
   `git show origin/claude/depthcrawl-runescape:CLAUDE.md`. Leave the main game's files on this branch alone unless
   the user asks.
-- Never work in `C:\Users\c0nan\c0nan666` (the main game's checkout) or `C:\Users\c0nan\c0nan666-idle` (Depthcrawl
-  Idle, branch `claude/jolly-euler-pyeobq`). Reading them, or other branches with `git show`, is fine.
+- Never work in `C:\Users\c0nan\c0nan666` (the main game's checkout). Reading it, or other branches with `git show`, is
+  fine. Depthcrawl Idle was retired 2026-12-21 (AFK replaces it): its branch `claude/jolly-euler-pyeobq` is deleted.
+- **Fix shared bugs at the source** (the user, 2026-12-21): a bug that comes from the code AFK shares with Depthcrawl
+  (DC3D / `m3d.js`, the models) is fixed in `depthcrawl.html` on `claude/depthcrawl-runescape` as a release (its own
+  CLAUDE.md: test, version, changelog, itch zip, artifact; work in a separate worktree, never in `~/c0nan666`), then
+  `m3d.js` / `models/` are regenerated here with `tools/afk-m3d/`. No workaround in AFK's own code for it.
 - Leave `main`, `claude/depthcrawl-modern-graphics-qo0xgf` and pull request #1 alone. No force pushes.
 - End commit messages with the attribution lines the session gives.
 
 ## Files
 
-- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: copied unchanged from Depthcrawl
-  Idle's `idle/` (made by `tools/build-idle-3d.py` on the Idle branch from depthcrawl.html rs-983). **Never edit
-  them**; to follow a newer depthcrawl.html, re-run that tool and copy again. The `DC3D` API (creatures, heroes,
+- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-983)
+  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch). **Never
+  edit them**; to follow a newer depthcrawl.html run `python tools/afk-m3d/build-idle-3d.py <depthcrawl.html> --parts all
+  --kits used` (output `afk/` by default; check the diff). The `DC3D` API (creatures, heroes,
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
@@ -827,9 +832,8 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
 - **Later**: a 3D house (an art job); the quest tracker could also list a second quest.
 - **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
 
-Code and patterns to borrow (read only): Depthcrawl Idle's `idle/` on `claude/jolly-euler-pyeobq` (deterministic
-core.js with live and analytic forms, scene3d.js, fx3d.js, scenery3d.js, camp3d.js, ui.js, browser tests) and
-Depthcrawl Heroes in `~/depthcrawl-heroes`.
+Code and patterns to borrow (read only): Depthcrawl Heroes in `~/depthcrawl-heroes`. (Depthcrawl Idle, which AFK's
+scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 
 ## Working rules (the user's standing preferences)
 
