@@ -101,7 +101,7 @@
   // where the float lands (the Mire's water, past the reeds of its edge) and the bank the hero fishes from (work3d.js's)
   var FISH = window.AFKWork ? window.AFKWork.FISH.float : { x: 1.6, z: -3.9 }, FISH_STAND = window.AFKWork ? window.AFKWork.FISH.stand : { x: 0.95, z: -1.5 };
   var FACE = 0.42, HERO_Z = 0.25, FOV = 30, PITCH = 11 * Math.PI / 180;
-  var SAFE = { x0: 0.06, x1: 0.94, y0: 0.2, y1: 0.9 };
+  var SAFE = { x0: 0.05, x1: 0.95, y0: 0.1, y1: 0.97 };   // (closer in, 2026-12-20: the user wanted the hero bigger)
 
   function available() {
     try { return !!(window.THREE && window.DC3D && window.DC3D.supported()); } catch (e) { return false; }
@@ -731,7 +731,7 @@
       var S = subjects(), x0 = 1e9, x1 = -1e9, z = 0, H = 0;
       for (var i = 0; i < S.length; i++) { x0 = Math.min(x0, S[i].x - S[i].r); x1 = Math.max(x1, S[i].x + S[i].r); z += S[i].z; H = Math.max(H, S[i].H); }
       var want = { cx: (x0 + x1) / 2, cz: z / S.length, ly: Math.min(H, 1.6) * 0.42, yaw: 0.1 + 0.07 * Math.sin(Tm * 0.11) };
-      var lo = 2.2, hi = 40;
+      var lo = 1.4, hi = 40;
       if (fits(want, lo, S)) hi = lo;
       else for (var k = 0; k < 16; k++) { var m = (lo + hi) / 2; if (fits(want, m, S)) hi = m; else lo = m; }
       want.D = hi;
