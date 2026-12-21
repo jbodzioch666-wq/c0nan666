@@ -70,3 +70,47 @@ Notes
   `texfix.py --eye 1.618 / 1.63 --photo --nrad 0.03 --pale` (white and grey-blue blotches at the nape and behind the ears: the
   backdrop under the hair), then `bgfix.py` (a white streak of backdrop down the inside of a trouser leg). The first `--pale` took
   the cream linen collar for a blotch and painted it brown: it now fills only cold (grey or blue-white) texels.
+
+- reaver (seed 6100, `gen.py` 1024x1536): "Full body photograph of a medieval fantasy half-orc barbarian warrior, a powerfully built
+  broad-shouldered man in his thirties with grey-green skin, a heavy brow ridge, a broad nose, two small yellowed lower tusks rising
+  from his lower jaw over the upper lip, dark eyes, a stern weathered face, black hair shaved at the sides with a long braided
+  topknot, a short dark beard. He wears a heavy dark grey wolf fur mantle over both shoulders, a sleeveless dark brown leather jerkin
+  with a laced front and riveted leather straps crossing the chest, bare muscular arms, thick dark leather bracers over cloth wraps
+  on the forearms, a thick wide leather belt with an iron buckle, a knee-length kilt of overlapping dark leather strips over dark
+  leather trousers, heavy fur-trimmed leather boots. Standing in an A-pose: ..." (the hex prompt's A-pose words). FLUX made the
+  grey-green skin and the tusks from the text this time (no edit needed), but the arms only about 18 degrees out: an edit (seed
+  6200) "the same half-orc man with exactly the same face ... now standing in a wider A-pose: both arms straight and raised further
+  out to the sides, about 40 degrees away from the body, the hands clearly apart from the kilt, ... a clear gap between the legs"
+  (pick hb6_reavera_6202).
+- orcwork (seed 6300, an edit of hb6_reavera_6202): the same man, skin, small tusks, topknot and A-pose, "an undyed linen shirt
+  with the sleeves rolled up to the elbows, a laced sleeveless work vest of dark brown leather, a plain brown leather belt, fitted
+  grey-brown wool trousers, and worn brown leather boots to mid-calf, no fur, no armour, no bracers, no kilt, no weapons" (pick
+  hb6_work_6302).
+- Both: TRELLIS `--remesh 768 --faces 400000`, `run2.sh <name> <dir> 30000` (no metal), spec/reaver.json (skirt [0.55, 0.95, 0.1]
+  for the kilt; the kilt pulled landmarks.py's auto depth for the hips 10 cm forward: `yoff` puts them back), spec/orcwork.json,
+  `texfix.py --eye 1.595 / 1.588 --photo --nrad 0.03`, then:
+  - `furfix.py b reaver --l0 0.36 --tone 0.27`: the mantle's back came out near-white (the backdrop's colours projected onto the
+    fur from behind); pale neutral texels below the neck are brought to the fur's tone. It still renders pale from behind in the
+    key light (lighting, not the texture: about 105 grey).
+  - `skinfix.py b reaver --rg 1.85` / `b orcwork --rg 1.85 --y1 1.12 --lmax 0.68` (spare the linen sleeves): the bake left the arms
+    tan and the hands pink against a grey-green face.
+  - `tuskfix.py b reaver --y1 1.545 --keep 0.25` and `b orcwork --y0 1.485 --y1 1.538 --x0 0 --x1 0.06 --zf 0.14 --keep 0.3
+    --grow 0.02`: TRELLIS made the small tusks into ivory spikes 6-8 cm out of the mouth, pointing forward and down to the
+    collar (orcwork's whole muzzle stood out). Painting the texture did nothing: the spikes are geometry, their texels sit at the
+    lip. tuskfix presses the points back toward the face in the rig file (after every texfix, which rewrites the rig).
+- reaver_axe (seed 6400, `gen.py` 768x1344, the gear suffix): "a heavy two-handed medieval greataxe, a long straight haft of dark
+  weathered ash wood wrapped in dark brown leather strips at the grip and below the head, an iron butt cap, a broad single bearded
+  axe head of dark blackened forged iron with a long curved cutting edge, the edge worn bright and nicked, hammer marks on the
+  cheeks, a short square back spike, standing upright with the axe head at the top, side view" (pick hb6_axe_6400). gear.py
+  `{"len":1.4, "sizeAxis":"Y", "origin":"grip", "gripf":0.3, "tris":5000, "res":1024, "cage":0.006, "solid":0.004,
+  "remesh":0.0016, "metalSat":0.12, "gain":1.45, "sat":0.85}` (TRELLIS turned it inside out: gear.py's flip). The bake's auto
+  gain (2.8) made the blackened iron pale silver and the haft orange; gain 1.45 / sat 0.85 and `project` with the picture still
+  left it pale: the metal texels (the metal map's B) were darkened x0.38 by hand (the brightest edge texels kept at x0.8) before
+  packgear.
+- A barbarian half-helm (seed 6500, 6 pictures: "a simple rounded cap of dark blackened hammered iron ... a short nasal bar, no
+  visor, the face opening wide and empty, a band of thick dark grey wolf fur round the rim, two short curved grey horns"): every
+  one came out closed over the face (cheek plates, a mask): not used, the set has no helm.
+- Traps: DC3D's Barbarian is one-handed (a Battleaxe basis; DC3D's weapon table has no greataxe, so a 'Greataxe' basis falls back
+  to the sword): the set's `fit.weapon.two` sets the rig's two-hand flags instead. Probing the texture by a triangle's vertex uvs
+  misleads at island borders (sample inside the triangle). A probe page that leaves a full-window canvas on top blocks the
+  new-game clicks.

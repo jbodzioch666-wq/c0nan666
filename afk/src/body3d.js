@@ -70,11 +70,17 @@
       set: { weapon: 'hex_wand', book: 'hex_grimoire', fit: { weapon: { len: 0.46, grip: 0.0 }, book: { pos: [-0.04, -0.03, 0.05], rot: [0, Math.PI / 2, 0] } },
         // (between casts the book arm hangs a little out at the side, the book upright on the palm's outer side with the fingers
         // round its cover, the fore edge forward - DC3D holds its open tome up to read, and a shut book there hid the face)
-        pose: { idle: { o: { sh: [0.5, 0, -0.55], el: 0.6 } } } } }
+        pose: { idle: { o: { sh: [0.5, 0, -0.55], el: 0.6 } } } } },
+    // the Half-Orc Bloodreaver: grey-green skin, small lower tusks, a black topknot; a grey wolf-fur mantle over both shoulders, a
+    // laced dark brown leather jerkin with a cross strap, bracers over wraps, a kilt of leather strips over dark trousers, fur-topped
+    // boots; a two-handed greataxe of dark iron on an ash haft (no helm: the ones made closed over the face; no off-hand)
+    reaver: { cls: 'reaver', people: 'orc', key: 'reaver', bare: 'orcwork',
+      set: { weapon: 'reaver_axe', fit: { weapon: { len: 1.4, grip: 0.0, two: true } } } }
   };
-  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork' };
+  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
-  // hem's height, the sword's length, the shield's height
+  // hem's height, the sword's length, the shield's height; a weapon's `two` (true or a DC3D blow name: 'chop2', 'cleave2') holds it
+  // in both hands with DC3D's own two-hand pose and that blow (true: the chop)
   var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9 }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78 },
     // a bow's length nock to nock, its brace (how far the string stands behind the grip, over the length) and the extra bend at a
     // full draw; a quiver's height (arrows in) and its gap off the back
@@ -264,6 +270,17 @@
         if (set.quiver && r.quiver) { if (wearQuiver(B, ctx, set.quiver, opt.chest)) own.add(r.quiver); }
         if (set.book) { if (holdBook(B, ctx, set.book, opt.offhand) && r.tome) own.add(r.tome); }
       }
+      // a set's two-handed weapon (fit.weapon.two: the Bloodreaver's greataxe, where DC3D's look carries a one-handed battleaxe):
+      // DC3D's own two-hand flags on the rig - the left hand on the haft below the right (m3dGrip2), the guard between blows and the
+      // overhead chop ('chop2'); DC3D's own flags put back when the body comes off
+      var fw = set && set.weapon && set.fit && set.fit.weapon;
+      if (fw && fw.two && r.weapon && own.has(r.weapon)) {
+        B.twoWas = { twoHand: r.twoHand, grip2: r.grip2, swing: r.swing, r: r };
+        r.twoHand = true; r.grip2 = 1; r.swing = fw.two === true ? 'chop2' : fw.two;
+      }
+      // (a two-handed weapon: DC3D measured the off hand's grip below the fist and the arm's reach once, on its own figure - measured
+      // again now on the fitted arms and the weapon as held, the art included)
+      if (r.grip2) { r.g2 = null; r.g2arm = null; }
       // DC3D's own body out of sight (kept in the figure for its ragdoll and the hat's seat); the weapon and the off-hand drawn
       // unless the set brought its own
       var keep = new Set(); KEEP.forEach(function (kk) { var x = r[kk]; if (x && x.isObject3D && !own.has(x)) x.traverse(function (m) { keep.add(m); }); });
@@ -548,6 +565,7 @@
       B.mats.forEach(function (m) { m.dispose(); });
       B.bones.concat(B.capeBones || []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } });
+      if (B.twoWas) { var tr = B.twoWas.r; tr.twoHand = B.twoWas.twoHand; tr.grip2 = B.twoWas.grip2; tr.swing = B.twoWas.swing; tr.g2 = null; tr.g2arm = null; B.twoWas = null; }
     }
     function norm(o) {
       if (typeof o === 'number' || o == null) { var t = o || 2; return { chest: t, head: t, weapon: t, offhand: t, helm: false, cape: false }; }

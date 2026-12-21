@@ -1411,15 +1411,15 @@ test('hero-body', async () => {
   check(await page.evaluate(() => { const g = __afk.scene.info().heroGear; return !g.bow && !g.quiver && !g.weapon; }), 'stalker gear at work ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().heroGear)));
   await sleep(600);
   await page.screenshot({ path: path.join(SHOTS, '70-body-elfwork-mining.png') });
-  // mismatched: a Wood Elf Bloodreaver fights in the elf work body (no Bloodreaver set: DC3D's greataxe stays); a Human Stalker in the
-  // base body with the Stalker's bow and quiver
+  // mismatched: a Wood Elf Bloodreaver fights in the elf work body with the Bloodreaver's greataxe (DC3D's battleaxe on layer 31);
+  // a Human Stalker in the base body with the Stalker's bow and quiver
   await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'woodelf', cls: 'reaver' }); });
   await prep(page, 13, 3);
   await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(); return i.heroBody === 'elfwork' && !i.heroPending; }, null, 60000);
   const rg = await gearOf();
-  check(!rg.g.weapon && !rg.g.bow && !rg.g.quiver && rg.wpnHidden.length && !rg.wpnHidden.every(Boolean), 'woodelf reaver keeps DC3D greataxe ' + JSON.stringify(rg));
+  check(rg.g.weapon === 'reaver_axe' && !rg.g.bow && !rg.g.quiver && rg.wpnHidden.length && rg.wpnHidden.every(Boolean) && rg.wpnOwn === 1 && rg.gripD < 0.12, 'woodelf reaver with the reaver axe ' + JSON.stringify(rg));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-woodelf-reaver.png') });
   await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'stalker' }); });
   await prep(page, 13, 3);
@@ -1493,6 +1493,73 @@ test('hero-body', async () => {
   const hh = await hexOf();
   check(hh.g.weapon === 'hex_wand' && hh.g.book === 'hex_grimoire' && hh.wandIn && hh.bookIn && hh.tomeHidden.every(Boolean), 'human hexbinder gear ' + JSON.stringify(hh));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-hex.png') });
+  // the Half-Orc Bloodreaver: its own body, the greataxe's art in the fist (DC3D's battleaxe on layer 31) held in both hands (the
+  // set's two-handed weapon: DC3D's left hand on the haft below the right, the overhead chop), the grip kept through the swing, the hurt
+  // tint, the axe sane through the death fall; the Half-Orc work body at work
+  const reaverOf = () => page.evaluate(() => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, H = f.h.e.dcH || 0.86, T = THREE, hR = rig.arms[0].hand, hL = rig.arms[1].hand;
+    const ax = f.h.object3D.getObjectByName('afkGear:reaver_axe');
+    const g2 = rig.g2 ? rig.g2.clone().applyMatrix4(hR.matrixWorld) : null;
+    return { two: rig.twoHand, grip2: rig.grip2, swing: rig.swing, g2d: g2 ? g2.distanceTo(hL.localToWorld(new T.Vector3(0, -0.04, 0))) / H : null,
+      axD: ax ? ax.getWorldPosition(new T.Vector3()).distanceTo(hR.getWorldPosition(new T.Vector3())) / H : null };
+  });
+  await page.evaluate(() => { __afk.newGame({ name: 'Orc', people: 'orc', cls: 'reaver' }); });
+  await prep(page, 13, 4);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'reaver' && !i.heroPending && g && g.weapon; }, null, 60000);
+  const rv = await gearOf();
+  check(rv.g.weapon === 'reaver_axe' && !rv.g.shield && !rv.g.helm && !rv.g.cape, 'reaver gear ' + JSON.stringify(rv.g));
+  check(rv.wpnHidden.length && rv.wpnHidden.every(Boolean) && rv.wpnOwn === 1 && rv.gripD !== null && rv.gripD < 0.12, 'the axe not in the fist / DC3D axe drawn ' + JSON.stringify(rv));
+  await sleep(300);
+  const r2h = await reaverOf();
+  check(r2h.two && r2h.grip2 && r2h.swing === 'chop2' && r2h.g2d !== null && r2h.g2d < 0.08, 'the off hand is not on the haft ' + JSON.stringify(r2h));
+  const chop = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, H = f.h.e.dcH || 0.86, ax = f.h.object3D.getObjectByName('afkGear:reaver_axe'), hR = rig.arms[0].hand, hL = rig.arms[1].hand, out = [];
+    __afk.timeScale = 0; f.h.play('attack');
+    for (let k = 0; k < 14; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true);
+      const g2 = rig.g2 ? rig.g2.clone().applyMatrix4(hR.matrixWorld) : null;
+      out.push({ p: ax.getWorldPosition(new T.Vector3()).toArray(), d: ax.getWorldPosition(new T.Vector3()).distanceTo(hR.getWorldPosition(new T.Vector3())) / H, l: g2 ? g2.distanceTo(hL.localToWorld(new T.Vector3(0, -0.04, 0))) / H : 9 }); }
+    __afk.timeScale = 1; return out;
+  });
+  const cmv = Math.max(...chop.map((o) => Math.hypot(o.p[0] - chop[0].p[0], o.p[1] - chop[0].p[1], o.p[2] - chop[0].p[2])));
+  check(cmv > 0.05 && chop.every((o) => o.d < 0.12) && Math.max(...chop.map((o) => o.l)) < 0.12, 'the chop: the axe did not move or left the hands ' + JSON.stringify({ cmv, d: chop.map((o) => +o.d.toFixed(3)), l: chop.map((o) => +o.l.toFixed(3)) }));
+  const rfl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
+  check(rfl > 1.05, 'the reaver hurt tint ' + rfl);
+  await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-reaver.png') });
+  const rdeath = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, H = f.h.e.dcH || 0.86, ax = f.h.object3D.getObjectByName('afkGear:reaver_axe'), d = [];
+    __afk.timeScale = 0; f.h.play('death', { dmg: 5, maxHp: 10 });
+    for (let k = 0; k < 40; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); if (k % 8 === 7) { const a = ax.getWorldPosition(new T.Vector3()); d.push([+(a.y / H).toFixed(3), +(a.distanceTo(rig.torso.getWorldPosition(new T.Vector3())) / H).toFixed(3)]); } }
+    let on = false; for (let n = ax; n; n = n.parent) if (n === rig.weapon) on = true;
+    const vis = ax.visible; f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, on, vis };
+  });
+  // (DC3D lets the weapon fall from the hand as the body drops: the axe goes with DC3D's weapon frame, above the floor, near the body)
+  check(rdeath.on && rdeath.vis && rdeath.d.every((x) => x.every(Number.isFinite) && x[0] > -0.05 && x[1] < 1.6), 'the axe went wrong in the death fall ' + JSON.stringify(rdeath));
+  await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.work && i.work.pose === 'mining' && i.work.blend >= 1 && i.heroBody === 'orcwork' && !i.heroPending; }, null, 60000);
+  check(await page.evaluate(() => { const g = __afk.scene.info().heroGear; return !g.weapon && !g.shield && !g.helm; }), 'reaver gear at work ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().heroGear)));
+  // (DC3D's own two-hand flags back while the work body wears no set: no left hand reaching for a haft at the rock)
+  check(await page.evaluate(() => { const r = __afk.scene.heroFig.h.e.rig; return !r.twoHand && !r.grip2; }), 'the two-hand flags stayed on at work');
+  await sleep(600); await page.screenshot({ path: path.join(SHOTS, '70-body-orcwork-mining.png') });
+  // mismatched: a Half-Orc Shieldwarden in the Half-Orc work body with the warden's set; a Human Bloodreaver in base with the axe in
+  // both hands
+  await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'orc', cls: 'warden' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'orcwork' && !i.heroPending && g && g.weapon && g.shield && g.helm; }, null, 60000);
+  const ow = await gearOf();
+  check(ow.g.weapon === 'warden_sword' && ow.g.shield === 'warden_shield' && ow.g.helm === 'warden_helm' && ow.g.cape === 'warden_cape' && ow.wpnOwn === 1 && ow.shOwn === 1 && ow.gripD < 0.12, 'half-orc warden gear ' + JSON.stringify(ow));
+  await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-orc-warden.png') });
+  await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'reaver' }); });
+  await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.weapon; }, null, 60000);
+  const hr = await gearOf(); await sleep(300); const hr2 = await reaverOf();
+  check(hr.g.weapon === 'reaver_axe' && hr.wpnOwn === 1 && hr.gripD < 0.12 && hr.wpnHidden.every(Boolean) && hr2.two && hr2.g2d < 0.08, 'human reaver axe ' + JSON.stringify([hr, hr2]));
+  await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-reaver.png') });
   // the new-game portraits: the Shieldwarden's row and the big picture of a Human Shieldwarden are the realistic body; another class
   // (no body yet) keeps DC3D's picture
   await page.evaluate(() => __afk.ui.showNewGame());
@@ -1511,7 +1578,7 @@ test('hero-body', async () => {
   // the Stalker's row and big picture are the Wood Elf Stalker; the big pictures are framed with the face clear of held gear
   // (data-face: the share of the face's screen box behind the bow, a hammer or a shield)
   const faces = {};
-  for (const [cls, people, body] of [['stalker', 'woodelf', 'stalker'], ['vow', 'dwarf', 'vow'], ['warden', 'human', 'warden'], ['stalker', 'human', 'base'], ['hex', 'tiefling', 'hex']]) {
+  for (const [cls, people, body] of [['stalker', 'woodelf', 'stalker'], ['vow', 'dwarf', 'vow'], ['warden', 'human', 'warden'], ['stalker', 'human', 'base'], ['hex', 'tiefling', 'hex'], ['reaver', 'orc', 'reaver']]) {
     await page.click('#ngClass [data-cls="' + cls + '"]'); await page.click('#ngPeople [data-people="' + people + '"]');
     await waitFn(page, ([k, b]) => { const e = document.querySelector('#ngPortrait'); return e && e.getAttribute('data-k') === k && e.getAttribute('data-body') === b && e.querySelector('img'); }, [people + cls, body], 60000);
     faces[people + cls] = +(await page.evaluate(() => document.querySelector('#ngPortrait').getAttribute('data-face')));
@@ -1522,6 +1589,10 @@ test('hero-body', async () => {
     if (cls === 'hex') {
       await waitFn(page, () => { const s = document.querySelector('.cpic[data-cp="hex"]'); return s && s.getAttribute('data-body') === 'hex' && s.querySelector('img'); }, null, 60000);
       await page.screenshot({ path: path.join(SHOTS, '70-ng-hex.png') });
+    }
+    if (cls === 'reaver') {
+      await waitFn(page, () => { const s = document.querySelector('.cpic[data-cp="reaver"]'); return s && s.getAttribute('data-body') === 'reaver' && s.querySelector('img'); }, null, 60000);
+      await page.screenshot({ path: path.join(SHOTS, '70-ng-reaver.png') });
     }
   }
   check(Object.values(faces).every((v) => v < 0.05), 'a face is behind held gear in the big picture ' + JSON.stringify(faces));

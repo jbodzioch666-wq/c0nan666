@@ -546,11 +546,22 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     small ram's horns curled close round the head over the ears; set `hex_wand` (a blackthorn wand wrapped in violet cord,
     a violet crystal in a bone claw; fit weapon len 0.46) and `hex_grimoire` (a thick oxblood leather grimoire with iron
     corners, clasp and sigil); no helm (a hood over the horns was not tried: they curl over the ears); its `bare` is tfwork)
-    and `tfwork` (the same Tiefling in a linen shirt, a laced brown leather vest, wool trousers and boots; 2026-12-21);
-    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork} (`info().heroBody` the key or 'dc3d',
-    `info().heroGear` {helm, cape, weapon, shield, bow, quiver, book, capeAngles}). A Wood Elf of a class with no set
-    (Bloodreaver ...) fights in elfwork with DC3D's weapon; a Human Stalker in base with the bow and quiver; a Tiefling
-    Shieldwarden in tfwork with the warden set; a Human or Wood Elf Hexbinder in base / elfwork with the wand and grimoire.
+    and `tfwork` (the same Tiefling in a linen shirt, a laced brown leather vest, wool trousers and boots; 2026-12-21),
+    `reaver` (a Half-Orc Bloodreaver: grey-green skin, small lower tusks, a black topknot, a grey wolf-fur mantle over both
+    shoulders, a laced dark brown leather jerkin with a cross strap, bracers, a kilt of leather strips over dark trousers,
+    fur-topped boots; set `reaver_axe` (a two-handed greataxe of blackened iron on an ash haft, 1.4 m, fit weapon `two`); no
+    helm (every one made closed over the face), no off-hand; its `bare` is orcwork) and `orcwork` (the same Half-Orc in a
+    linen shirt with rolled sleeves, a laced dark brown leather vest, wool trousers and boots; 2026-12-21);
+    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork} (`info().heroBody` the key or
+    'dc3d', `info().heroGear` {helm, cape, weapon, shield, bow, quiver, book, capeAngles}). A Wood Elf of a class with no
+    set (Cutpurse ...) fights in elfwork with DC3D's weapon; a Human Stalker in base with the bow and quiver; a Tiefling
+    Shieldwarden in tfwork with the warden set; a Human or Wood Elf Hexbinder in base / elfwork with the wand and grimoire;
+    a Half-Orc Shieldwarden in orcwork with the warden set; a Human, Wood Elf or Tiefling Bloodreaver in their work body
+    with the greataxe. **Two hands** (a set's `fit.weapon.two`: true for the chop, or a DC3D blow name): DC3D's Barbarian
+    look carries a one-handed battleaxe (its weapon table has no greataxe), so `attach` sets the rig's `twoHand`, `grip2`
+    and `swing` ('chop2') while the set's weapon is worn and clears DC3D's cached off-hand grip (`g2`, `g2arm`, measured
+    again from the art); `drop` puts DC3D's flags back (the work body holds no axe). The left hand sits on the haft below
+    the right (about 3-5 cm off DC3D's grip point through the chop).
     **The book** (`holdBook`, a set's `book`): the art in a group on the left hand (not DC3D's tome frame, which DC3D moves
     between reading and carrying every frame), its middle at `FIT.book.pos` from the fist, turned by `FIT.book.rot`, 0.27 m
     tall; DC3D's tome (`rig.tome`, open or shut) to layer 31. The Hexbinder's set: pos [-0.04, -0.03, 0.05], rot y 90
@@ -639,7 +650,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     TRELLIS turned inside out (signed volume < 0) is reversed before the remesh (`flip`); a piece whose remesh still comes
     out holed (the hammer: confetti uvs, missing faces) takes `solid` (0.006) before the voxels. `capecloth.py` rebuilds a
     cape sheet (straight sides, an even hem, soft folds, its own wool maps); `facefix.py` mirrors one cheek onto a blotched
-    other; `huefix.py` repaints cold (tabard-blue) patches on the head and beard from the warm colours round them. Prompts,
+    other; `huefix.py` repaints cold (tabard-blue) patches on the head and beard from the warm colours round them; for the Half-Orcs `furfix.py` (pale backdrop colours left on the fur mantle's back brought to the fur's tone),
+    `skinfix.py` (the arms' and hands' skin given the face's hue: the bake left them tan and pink) and `tuskfix.py` (the
+    tusks TRELLIS stood 6-8 cm out of the mouth pressed back to short nubs, in the rig file). Prompts,
     picks and the parameters used: `tools/afk-heroes/gear_prompts.md`.
     `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
     clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette, then the
@@ -749,13 +762,17 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   Vowblade rows and the big picture (Human Shieldwarden, Dwarf Vowblade, Human Vowblade on the base body) with bodies and a
   Gnome Pyromancer with DC3D; a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
   clip draws it and the limbs bend), the quiver on the torso through a death fall, the companion beside her, and elfwork
-  mining with no set; a Wood Elf Bloodreaver in elfwork with DC3D's greataxe and a Human Stalker in base with the bow and
+  mining with no set; a Wood Elf Bloodreaver in elfwork with the reaver axe and a Human Stalker in base with the bow and
   quiver; the Stalker's row and big picture, and the big pictures of four pairs with the face clear (`data-face` < 0.05);
   a Tiefling Hexbinder wears the hex body with the wand under the right hand and the grimoire under the left (DC3D's staff
   and tome on layer 31), the cast clip moves the wand, the Bound Spirit shows, the death fall keeps the wand on DC3D's
   weapon frame above the floor and the book in the hand; tfwork mining with no set; a Tiefling Shieldwarden in tfwork with
   the warden set (cape too) and a Human Hexbinder in base with the wand and grimoire; the Hexbinder row and the Tiefling
-  Hexbinder big picture (face clear, in the five-pair check).
+  Hexbinder big picture (face clear); a Half-Orc Bloodreaver wears the reaver body with the axe by name in the fist (DC3D's
+  battleaxe on layer 31), two-handed (twoHand, chop2, the left hand on DC3D's off-hand grip), the chop moves the axe with both
+  hands on it, the hurt tint, the axe on DC3D's weapon frame and near the body through the death fall, orcwork mining with no
+  set and DC3D's two-hand flags back; a Half-Orc Shieldwarden in orcwork with the warden set and a Human Bloodreaver in base
+  with the axe in both hands; the Bloodreaver row and its big picture (face clear; six pairs in the check).
   `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
   (default `%TEMP%/afk-shots`).
