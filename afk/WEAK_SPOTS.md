@@ -127,6 +127,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   still count: they are on layer 31, not invisible). A fix belongs in depthcrawl.html (the tail into the ragdoll, or left out
   of the lift); not worked round here.
 
+## Screen
+
+- Quest toasts ("2 new quests") show over the new-game screen, on top of the race list, before the hero has begun
+  (seen in the hero-body test's class shots, 2026-12-21).
+
 ## Not built yet (follow-ups already planned)
 
 - Realistic bodies: all eight classes and all eight races are done (the Dragonborn Lanternbearer and the Dragonborn work
