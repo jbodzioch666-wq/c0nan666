@@ -76,16 +76,16 @@
     // ram's horns curled close round the head; a blackthorn wand with a violet crystal in a bone claw, a closed grimoire in the
     // off hand; a circlet of blackened iron, bone and a violet crystal with a short veil behind, the horns outside it
     hex: { cls: 'hex', people: 'tiefling', key: 'hex', bare: 'tfwork',
-      set: { helm: 'hex_helm', weapon: 'hex_wand', book: 'hex_grimoire', fit: { helm: { w: 1.36, top: -0.03, shrink: 1, snout: 1, keep: 0.02, sy: 0.85, sz: 1.1, dz: -0.008, small: { w: 1.3, shrink: 1, top: -0.02 }, on: { dbwork: { keep: 0.06, w: 1.3, top: 0.005, dz: -0.035 }, hex: { w: 1.03, top: -0.02 }, tfwork: { w: 1.03, top: -0.02 }, elfwork: { w: 0.95 } } },  weapon: { len: 0.46, grip: 0.0 }, book: { pos: [-0.012, -0.02, 0.095], rot: [0, Math.PI / 2, 0] } },
+      set: { helm: 'hex_helm', weapon: 'hex_wand', book: 'hex_grimoire', fit: { helm: { seat: { at: 0.075, room: 0.003, rim: [0.0525, 0.058, -0.047, 0.061] }, w: 1, top: 0, shrink: 1, snout: 1, keep: 0.02, gap: 0.002, drape: 0.061, small: { shrink: 1 }, on: { hex: { at: 0.098 }, tfwork: { at: 0.098 }, dbwork: { keep: 0.06 } } },  weapon: { len: 0.46, grip: 0.0 }, book: { pos: [-0.012, -0.02, 0.095], rot: [0, Math.PI / 2, 0] } },
         // (between casts the book arm hangs a little out at the side, the book upright on the palm's outer side with the fingers
         // round its cover, the fore edge forward - DC3D holds its open tome up to read, and a shut book there hid the face)
         // (a cast: the shut book presented to the foe, the forearm up before the shoulder, not held up to read)
         pose: { idle: { o: { sh: [0.5, 0, -0.55], el: 0.6 } }, cast: { book: { at: [0.12, -0.3, 0.56], pole: [0.5, -1, -0.2] } } } } },
     // the Half-Orc Bloodreaver: grey-green skin, small lower tusks, a black hair knot; a charcoal wolf-fur mantle over both shoulders, a
     // laced dark brown leather jerkin with a cross strap, bracers over wraps, a kilt of leather strips over dark trousers, fur-topped
-    // boots; a two-handed greataxe, a black forged head with a back spike on an ash haft ; a war cap of black iron plates and wolf fur, the face and tusks free (no off-hand)
+    // boots; a two-handed greataxe, a black forged head with a back spike on an ash haft ; an open war cap of iron plates with a narrow band of wolf fur, the face, tusks and ears free (no off-hand)
     reaver: { cls: 'reaver', people: 'orc', key: 'reaver', bare: 'orcwork',
-      set: { helm: 'reaver_helm', weapon: 'reaver_axe', fit: { helm: { w: 1.32, top: 0.02, shrink: 0.96, snout: 1, gap: 0.014, on: { dwork: { w: 1.2, sy: 0.92, top: 0.035 }, elfwork: { w: 0.86, top: 0.022 }, tfwork: { w: 1.0, top: 0.03 }, dbwork: { sy: 0.85, top: 0.045, dz: -0.02 } } },  weapon: { len: 1.4, grip: -0.18, two: 0.18, shape: [[-0.421, 0.66, -0.421], [0.42, 0.62, 0.42], [0.54, 1, 0.54]] } },
+      set: { helm: 'reaver_helm', weapon: 'reaver_axe', fit: { helm: { seat: { at: 0.088, room: 0.005, rim: [0.114, 0.12, -0.114, 0.0] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.01, hem: 0.08, small: { shrink: 1 }, on: { dbwork: { at: 0.078, back: 0.27 } } },  weapon: { len: 1.4, grip: -0.18, two: 0.18, shape: [[-0.421, 0.66, -0.421], [0.42, 0.62, 0.42], [0.54, 1, 0.54]] } },
         // (the guard: the fists before the belt and the breastbone, the haft slanted up and out over the right shoulder's side, the
         // blade forward - the face clear; at: the right fist from its shoulder in arm lengths, dir: the haft's way, butt to head,
         // edge: the way the blade looks; all in the figure's own frame, x its left)
@@ -95,13 +95,13 @@
     // sheathed knife, fingerless gloves, dark wool trousers, soft boots; a long dagger in the right hand and a plain dirk in the
     // left (DC3D's twin knives: the off-hand blade its offWpn); a close leather coif (the cloak's hood stays on the shoulders)
     purse: { cls: 'purse', people: 'halfling', key: 'purse', h: 1.19, bare: 'hlwork',
-      set: { helm: 'purse_helm', weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { helm: { w: 1.12, top: 0.012, shrink: 0.94, snout: 1, gap: 0.012, small: { w: 1.1, shrink: 0.92, top: 0.008 }, on: { gnwork: { dz: -0.012, sz: 1.08 }, elfwork: { w: 0.78 }, tfwork: { w: 0.86 } } },  weapon: { len: 0.4, grip: 0.01, max: 0.44 }, offhand: { len: 0.3, grip: 0.01, max: 0.34 } } } },
+      set: { helm: 'purse_helm', weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { helm: { w: 1.12, top: 0.012, shrink: 0.94, snout: 1, gap: 0.012, hem: 0.12, small: { w: 1.1, shrink: 0.92, top: 0.008 }, on: { gnwork: { dz: -0.012, sz: 1.08 }, tfwork: { w: 1.0 } } },  weapon: { len: 0.4, grip: 0.01, max: 0.44 }, offhand: { len: 0.3, grip: 0.01, max: 0.34 } } } },
     // the Gnome Pyromancer (1.085 m): white swept-back hair, a short white beard, large ears; a long ember-red wool robe with a charred
     // ragged hem under an open charcoal over-robe, a short padded mantle, a belt with pouches and vials, leather bracers, soft boots; a
     // gnarled blackened staff with an iron claw cage round a charred ember, its cracks glowing, and a pierced brass censer hung on a short chain from the
     // off hand (in place of DC3D's open tome: the arm hangs, the censer swings); an ember red wool hood with burnt edges
     pyro: { cls: 'pyro', people: 'gnome', key: 'pyro', h: 1.085, bare: 'gnwork',
-      set: { helm: 'pyro_helm', weapon: 'pyro_staff', censer: 'pyro_censer', fit: { helm: { w: 1.34, top: 0.02, shrink: 0.94, snout: 1, dz: -0.014, sy: 1.05, gap: 0.014, small: { w: 1.26, shrink: 0.94, top: 0.012 }, on: { dbwork: { sy: 0.88, dz: 0, w: 1.25 }, base: { w: 1.44 }, elfwork: { w: 0.95 }, tfwork: { w: 0.97 } } },  weapon: { len: 1.3, grip: 0.1, max: 1.78, foot: 0.325, shape: [[-0.325, 0.74, -0.325], [0.68, 0.74, 0.68], [0.78, 1, 0.78]], ember: [0, 0.875, 0], glow: [1.0, 0.2, 0.02], glowLo: 0.12, glowHi: 0.4 }, censer: { max: 0.33 } },
+      set: { helm: 'pyro_helm', weapon: 'pyro_staff', censer: 'pyro_censer', fit: { helm: { w: 1.34, top: 0.02, shrink: 0.94, snout: 1, dz: -0.014, sy: 1.05, gap: 0.014, hem: 0.12, small: { w: 1.26, shrink: 0.94, top: 0.012 }, on: { dbwork: { sy: 0.88, dz: 0, w: 1.25 }, base: { w: 1.44 }, tfwork: { w: 1.14 } } },  weapon: { len: 1.3, grip: 0.1, max: 1.78, foot: 0.325, shape: [[-0.325, 0.74, -0.325], [0.68, 0.74, 0.68], [0.78, 1, 0.78]], ember: [0, 0.875, 0], glow: [1.0, 0.2, 0.02], glowLo: 0.12, glowHi: 0.4 }, censer: { max: 0.33 } },
         // (the portrait: the weapon arm left as DC3D's idle holds it, the staff upright beside the body - the default rest tips the
         // weapon down and a 1.3 m staff then lay across the picture; framed on the body alone, so the tall staff does not shrink a
         // small figure in the frame)
@@ -124,6 +124,9 @@
   // helm: `closed` (no face opening: the whole head, tusks, snout and hair, is kept inside the steel), `snout` how much of a muzzle
   // past the brim of an open helm is left; `small` a short body's own numbers (SMALL_H); `max` a held piece's longest, real metres;
   // a helm's `gap`: how far inside its shell the head is kept (metres: a hood that hangs down to the neck, which bends in it);
+  // a helm's `seat` { at: how far under the points' top its rim lies, room: off the skull, rim: the art's own rim [half its inner width, its inner front, its inner back, its height] }: a cap or circlet sized by the skull itself;
+  // a helm's `drape`: the art's height under which it is cloth, laid on the hair and collar behind; `at`: the seat's own for one body, `back`: how far before the back of a snouted head it reaches;
+  // a helm's `hem`: long hair (free 2) comes out from under it behind: the hair so many metres over its hem makes the slope out to it;
   // a helm's `keep`: what stands further than this out of it (metres: horns through a circlet) is left out, not drawn in;
   // a helm's `sy` `sz` its height and depth over its width's scale, `dz` forward (metres), `tip` turned back (< 0) or down over the brow
   // (radians), `on` { body key: its own numbers there }: a head with horns, a crest or a tight knot of hair
@@ -765,14 +768,43 @@
       // (tipped about its own middle; its height and depth by their own factors)
       var W = HEADW[c.key] || [1, 0], cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2 - W[1] / mpu, top = bb.max.y * mpu + F.top - (W[5] || 0);
       var sy = s * (F.sy || 1), sz = s * (F.sz || 1);
+      if (F.seat) {   // (a piece worn on the skull itself, a cap or a circlet: its rim round the head as wide and deep as that is where the rim lies - no ears, horns or hair knot counted)
+        var S = F.seat, yR = bb.max.y * mpu - (W[5] || 0) - (F.at || S.at), q = [], zl = 1e9, zh = -1e9; B.headSkin.w.forEach(function (e) { if (e[1] < 0.6 || e[2]) return; V1.fromBufferAttribute(B.headSkin.g.attributes.position, e[0]).applyMatrix4(B.headSkin.toHead).multiplyScalar(mpu); if (Math.abs(V1.y - yR) > 0.015) return; q.push([V1.x, V1.z]); if (V1.z < zl) zl = V1.z; if (V1.z > zh) zh = V1.z; });
+        if (W[1] > 0) { if (F.back) zh = Math.min(zh, zl + F.back); else zl = Math.max(zl, zh - 0.24); }   // (a snout's brow reaches far before the skull: from the brow back, or `back` from behind)
+        var zm = (zl + zh) / 2, xs = q.filter(function (p) { return Math.abs(p[1] - zm) < (zh - zl) * 0.42; }).map(function (p) { return p[0]; }).sort(function (a, b) { return a - b; }), n9 = Math.floor(xs.length * 0.03);
+        if (xs.length > 20) {
+          var x0 = xs[n9], x1 = xs[xs.length - 1 - n9], half = Math.min((x1 - x0) / 2, (zh - zl) * 0.46); cx = (x0 + x1) / 2 / mpu;
+          s = (half + S.room) / S.rim[0]; sz = ((zh - zl) / 2 + S.room) / ((S.rim[1] - S.rim[2]) / 2); sy = (s + sz) / 2 * (F.sy || 1);
+          top = yR + (pb[4] - S.rim[3]) * sy; cz = zm / mpu + ((pb[2] + pb[5]) / 2 - (S.rim[1] + S.rim[2]) / 2) * sz / mpu;
+        }
+      }
       P.m.scale.set(s / mpu, sy / mpu, sz / mpu); P.m.rotation.x = F.tip || 0;
       V1.set((pb[0] + pb[3]) / 2 * s, (pb[1] + pb[4]) / 2 * sy, (pb[2] + pb[5]) / 2 * sz).applyEuler(P.m.rotation);
       P.m.position.set(cx - V1.x / mpu, (top - ah * sy / 2 - V1.y) / mpu, cz + ((F.dz || 0) - V1.z) / mpu);
       r.head.add(P.m);
+      if (F.drape != null) drape(B, P.m, r.head, F.drape, { x: cx, z: cz, unit: 1 / mpu });
       hb.scale.setScalar(F.shrink); B.headBone = hb;
       var tl = W[6];
-      tuckHead(B, P.m, { tail: tl ? [bb.max.y - tl[0] / mpu, bb.min.z + tl[1] / mpu] : null, closed: !!F.closed, snout: F.snout, keep: F.keep != null ? F.keep * c.k : null, gap: (F.gap || (F.closed ? 0.012 : 0.006)) * c.k });
+      tuckHead(B, P.m, { tail: tl ? [bb.max.y - tl[0] / mpu, bb.min.z + tl[1] / mpu] : null, closed: !!F.closed, snout: F.snout, keep: F.keep != null ? F.keep * c.k : null, hem: F.hem ? F.hem / mpu : 0, gap: (F.gap || (F.closed ? 0.012 : 0.006)) * c.k });
       B.shown.helm = name;
+    }
+    // the cloth behind a circlet (the art's points under `y0`) laid on the back of this very head: every point keeps its distance off the cloth's own
+    // inner side, and that falls from the ring as cloth does - straight down, a little in, out again over hair and collar. (a: the head's middle, head units)
+    function drape(B, m, head, y0, a) {
+      var g = m.geometry.clone(), pa = g.attributes.position, M = m.matrix, Mi, pb = B.headSkin.g.attributes.position, NA = 48, NH = 40, u = a.unit, dh = 0.008 * u, i, j, k, R = new Float32Array(NA * NH), S0 = new Float32Array(NA).fill(1e9), th = [];
+      m.updateMatrix(); Mi = new T.Matrix4().copy(M).invert(); var yr = V1.set(0, y0, 0).applyMatrix4(M).y, az = function (x, z) { return Math.atan2(x - a.x, z - a.z); }, col = function (t) { return ((t / Math.PI + 1) / 2 * NA + NA) % NA; };
+      for (i = 0; i < pb.count; i++) { V1.fromBufferAttribute(pb, i).applyMatrix4(B.headSkin.toHead); j = Math.floor((yr - V1.y) / dh); if (j < -1 || j >= NH) continue; var rr = Math.hypot(V1.x - a.x, V1.z - a.z); if (rr > 0.2 * u) continue; var c0 = Math.floor(col(az(V1.x, V1.z))); for (k = -1; k <= 1; k++) for (var q = -1; q <= 1; q++) { var jj = j + q; if (jj < 0 || jj >= NH) continue; var id = jj * NA + (c0 + k + NA) % NA; if (rr > R[id]) R[id] = rr; } }
+      // (the ring's inner side by direction, from the art just over the cloth)
+      for (i = 0; i < pa.count; i++) { if (pa.getY(i) < y0 || pa.getY(i) > y0 + 0.012) continue; V1.fromBufferAttribute(pa, i).applyMatrix4(M); k = Math.floor(col(az(V1.x, V1.z))); S0[k] = Math.min(S0[k], Math.hypot(V1.x - a.x, V1.z - a.z)); }
+      for (var n = 0; n < NA; n++) for (k = 0; k < NA; k++) if (S0[k] > 1e8) { var l = S0[(k + 1) % NA], p = S0[(k + NA - 1) % NA]; if (l < 1e8 || p < 1e8) S0[k] = Math.min(l, p); }
+      for (k = 0; k < NA; k++) { var last = S0[k]; for (j = 0; j < NH; j++) { last = Math.min(last + dh * 0.5, Math.max(R[j * NA + k] + 0.004 * u, last - dh * 0.45)); R[j * NA + k] = last; } }
+      for (n = 0; n < 3; n++) { var R2 = R.slice(); for (j = 0; j < NH; j++) for (k = 0; k < NA; k++) R[j * NA + k] = Math.max(R2[j * NA + k] - 0.003 * u, (R2[j * NA + k] * 2 + R2[j * NA + (k + 1) % NA] + R2[j * NA + (k + NA - 1) % NA] + (j ? R2[(j - 1) * NA + k] : R2[k]) + R2[Math.min(NH - 1, j + 1) * NA + k]) / 6); }
+      for (i = 0; i < pa.count; i++) {
+        if (pa.getY(i) >= y0) continue; V1.fromBufferAttribute(pa, i).applyMatrix4(M); var t = az(V1.x, V1.z), r0 = Math.hypot(V1.x - a.x, V1.z - a.z), d = (yr - V1.y) / dh, c1 = col(t), k0 = Math.floor(c1 - 0.5), fk = c1 - 0.5 - k0, j0 = Math.min(NH - 2, Math.floor(d)), fj = Math.min(1, d - j0); k0 = (k0 + NA) % NA;
+        var at = function (jq) { return R[jq * NA + k0] * (1 - fk) + R[jq * NA + (k0 + 1) % NA] * fk; }, s0 = S0[k0] * (1 - fk) + S0[(k0 + 1) % NA] * fk, r1 = at(j0) * (1 - fj) + at(j0 + 1) * fj, w = Math.min(1, d / 2), r2 = r0 * (1 - w) + (r1 + Math.max(0, r0 - s0)) * w;
+        V1.x = a.x + Math.sin(t) * r2; V1.z = a.z + Math.cos(t) * r2; V1.applyMatrix4(Mi); pa.setXYZ(i, V1.x, V1.y, V1.z);
+      }
+      g.computeBoundingBox(); g.computeBoundingSphere(); m.geometry = g; m.userData.afkOwnGeo = true;
     }
     // the head kept inside what is worn on it: the points the head bone carries that stand out through the helm (or the hat) are drawn
     // in to just under its shell - hair, ears, horns, tusks and a crest too (a copy of the body's points; `obj` null: the body as made).
@@ -808,6 +840,7 @@
           if (o.closed ? ((l < 1e8) + (rr < 1e8) + (up < 1e8) + (dn < 1e8) >= 2) : ((l < 1e8 && rr < 1e8) || (up < 1e8 && dn < 1e8))) m2[q0] = Math.min(l, rr, up, dn); }
         map = m2;
       }
+      var hem = null; if (o.hem) { hem = []; for (i = 0; i < pts.length; i += 3) { var h1 = Math.floor((Math.atan2(pts[i] - cx, pts[i + 2] - cz) / Math.PI + 1) / 2 * NP) % NP, h2 = Math.hypot(pts[i] - cx, pts[i + 2] - cz) - o.gap; if (!hem[h1] || pts[i + 1] < hem[h1][0]) hem[h1] = [pts[i + 1], h2]; } }
       var g = m.geometry, P0 = hs.g.attributes.position, P = new Float32Array(P0.array), sk = hs.shrink(), H0 = hs.toHead, Hi = new T.Matrix4().copy(H0).invert(), n1 = 0;
       hs.w.forEach(function (e) {
         // (where the point stands with the head bone drawn small: its other bones, the neck's, are not)
@@ -815,16 +848,27 @@
         V1.fromBufferAttribute(P0, e[0]).applyMatrix4(H0);
         if (o.tail && V1.y < o.tail[0] && V1.z < o.tail[1]) { V1.z = o.tail[1] + (o.tail[1] - V1.z) * 0.12; V1.x *= 0.9; }
         V1.multiplyScalar(sf);
+        // (o.hem: a thick mane that lies on the back (free 2) comes out behind under a hood's or a coif's hem: below it stays where it is, and the slope from the hem out to it is
+        // made of the hair over the hem, slid down - drawn straight from inside the hem to outside it lay in flat strips)
+        var slid = false;
+        if (hem && e[2] && V1.z < cz) {
+          var hx = V1.x - cx, hz = V1.z - cz, hr = Math.hypot(hx, hz), hp = hem[Math.floor((Math.atan2(hx, hz) / Math.PI + 1) / 2 * NP) % NP], dn = o.hem * 0.25, up = o.hem * 0.9;
+          if (hp && hr > hp[1]) {
+            if (V1.y <= hp[0] - dn) return;
+            if (V1.y < hp[0] + up) { var ht = (V1.y - hp[0] + dn) / (dn + up), hf = (hr + (hp[1] - hr) * ht) / hr; V1.set(cx + hx * hf, hp[0] - dn + 2 * dn * ht, cz + hz * hf); slid = true; }
+          }
+        }
         // (o.side: spines out at the sides of a skull pressed in, that far of the piece's half width: their way out led through the hood's open front, where nothing holds a point)
         if (o.side) { var sx9 = (bb.max.x - bb.min.x) / 2 * o.side, ax9 = Math.abs(V1.x - cx); if (ax9 > sx9 && V1.z < bb.max.z) V1.x = cx + (V1.x > cx ? 1 : -1) * (sx9 + (ax9 - sx9) * 0.12); }
-        if (e[2] && V1.y < bb.min.y + (bb.max.y - bb.min.y) * (o.closed ? 0.3 : 0.12)) return;   // (long hair (free 2) under the piece's rim falls as it is, out from under it)
+        if (e[2] && !hem && V1.y < bb.min.y + (bb.max.y - bb.min.y) * (o.closed ? 0.3 : 0.12)) return;   // (long hair (free 2) under the piece's rim falls as it is, out from under it)
         var x = V1.x - cx, y = V1.y - cy, z = V1.z - cz, r = Math.hypot(x, y, z), was = V2.copy(V1);
         if (r < 1e-6) return;
         var lim = map[bin(x, y, z, r)];
+        if (slid) lim = 1e9;
         if (lim < 1e8 && o.keep != null && r > lim + o.keep) return;   // (horns, ears and a knot of hair outside a circlet stay out)
         if (lim < 1e8 && r > lim - o.gap) { var f = Math.max(0.2 * r, lim - o.gap) / r; V1.set(cx + x * f, cy + y * f, cz + z * f); }
         else if (o.snout != null && V1.z > bb.max.z) V1.z = bb.max.z + (V1.z - bb.max.z) * o.snout;
-        if (V1.equals(was) && !o.tail) return;
+        if (V1.equals(was) && !o.tail && !slid) return;
         n1++; V1.multiplyScalar(1 / sf).applyMatrix4(Hi);
         for (var c3 = 0; c3 < 3; c3++) P[e[0] * 3 + c3] += (V1.getComponent(c3) - P[e[0] * 3 + c3]) * mv;
       });
@@ -1552,7 +1596,7 @@
     function drop(B) {
       if (!B) return;
       if (B.mesh.parent) B.mesh.parent.remove(B.mesh);
-      B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.isSkinnedMesh) m.geometry.dispose(); });
+      B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.isSkinnedMesh || m.userData.afkOwnGeo) m.geometry.dispose(); });
       B.mats.forEach(function (m) { m.dispose(); });
       B.bones.concat(B.capeBones || [], B.cloak ? B.cloak.net : []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } if (m.userData.afkUnseen) { m.visible = true; m.userData.afkUnseen = false; } });
