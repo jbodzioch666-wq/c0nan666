@@ -675,6 +675,67 @@ test('tempering', async () => {
   await waitFn(page, () => /Wyrdstone Shard/.test(document.querySelector('#page').textContent));
 });
 
+// the house as a 3D place (places3d.js, house3d.js, houserooms3d.js) on a page of its own
+test('house3d', async () => {
+  const { c, p } = await newPage();
+  try {
+    await p.goto(URL);
+    await waitFn(p, () => !!(window.__afk && __afk.scene && __afk.ui));
+    await p.evaluate(() => { __afk.newGame({ name: 'Homer', people: 'human', cls: 'warden' }); __afk.setLevel(6); __afk.timeScale = 1; });
+    await waitStage(p, true);
+    const before = await p.evaluate(() => { const i = __afk.scene.info(); return { lights: i.lights, region: i.region, kids: __afk.scene.scene.children.length }; });
+    const ready = () => waitFn(p, () => { const i = __afk.scene.info(); return i.place && i.place.ready && i.place.extra.queue === 0 && i.hero.ready && !i.heroPending; }, null, 60000);
+    const settled = (id) => waitFn(p, (id) => { const i = __afk.scene.info(); return i.place && i.place.focus === id && Math.abs(i.place.cam.tx - AFKPlaces.get('house').spots[id].cam.tx) < 0.05 && !i.place.hero.walk; }, id, 20000);
+    // below level 10: boarded up, and it says when it opens
+    await p.evaluate(() => __afk.ui.page('house')); await ready();
+    check(await p.evaluate(() => /level 10/.test(document.querySelector('.plabel').textContent) && /level 10/.test(document.querySelector('.placenav span').textContent)), 'the closed house does not say when it opens');
+    check(await p.evaluate(() => /Viewing your house/.test(document.querySelector('.viewnote').textContent)), 'the view note');
+    await shot(p, 'house3d-closed');
+    // level 30: open; the hearth first, the hero at home in work clothes with nothing in hand; what is built shows
+    await p.evaluate(() => { __afk.setLevel(30); const S = __afk.state; S.house.hearth = 2; S.coins = 1e6; __afk.ui.refresh(); }); await sleep(400); await ready();
+    const a = await p.evaluate(() => { const i = __afk.scene.info(); return { f: i.place.focus, label: !!document.querySelector('.plabel'), body: i.heroBody, gear: i.heroGear, look: i.look, rooms: i.place.extra.rooms, lit: i.place.lit, lights: i.lights, foe: i.foe }; });
+    check(a.f === 'hearth' && !a.label, 'open: ' + JSON.stringify(a));
+    check(a.body === 'base' && !a.gear.weapon && !a.gear.helm, 'the hero at home: ' + a.body + ' ' + JSON.stringify(a.gear));
+    check(a.rooms.hearth.lv === 2 && a.rooms.hearth.n > a.rooms.larder.n && a.lit > 0 && !a.foe, 'the hearth: ' + JSON.stringify(a.rooms.hearth));
+    check(a.lights === before.lights, 'light count ' + before.lights + ' -> ' + a.lights);
+    await shot(p, 'house3d-hearth');
+    // the arrows (button and key), then a card under the mouse, then a click on one
+    await p.click('.placenav [data-d="1"]'); await settled('larder');
+    await p.keyboard.press('ArrowRight'); await settled('armoury');
+    await p.keyboard.press('ArrowLeft'); await settled('larder');
+    await p.locator('.room[data-room="forge"]').scrollIntoViewIfNeeded(); await p.locator('.room[data-room="forge"] .rmt').hover(); await settled('forge');
+    check(await p.$eval('.room[data-room="forge"]', (e) => e.classList.contains('seen')), 'the card of the room in view is not marked');
+    await p.locator('.room[data-room="workshop"] .rmt').click(); await settled('workshop');
+    // Build: the camera goes there and the pieces come in
+    const n0 = await p.evaluate(() => { const S = __afk.state, c = AFK_DATA.roomCost('forge', 1); for (const k in c.ins) S.bag[k] = 99; __afk.ui.refresh(); return __afk.scene.info().place.extra.rooms.forge; });
+    await waitFn(p, () => !document.querySelector('.room[data-room="forge"] button').disabled);
+    await p.click('.room[data-room="forge"] button'); await sleep(900); await shot(p, 'house3d-build');
+    await waitFn(p, (n) => { const r = __afk.scene.info().place.extra; return r.rooms.forge.lv === 1 && r.rooms.forge.n > n && r.queue === 0; }, n0.n, 20000); await settled('forge');
+    const l1 = await p.evaluate(() => __afk.scene.info().place.extra.rooms.forge.n);
+    for (const l of [2, 3, 4]) { await p.evaluate((l) => { __afk.state.house.forge = l; __afk.ui.placeDirty = true; }, l); await waitFn(p, (l) => { const r = __afk.scene.info().place.extra; return r.rooms.forge.lv === l && r.queue === 0; }, l, 20000); }
+    check(await p.evaluate(() => __afk.scene.info().place.extra.rooms.forge.n) > l1, 'a raised forge shows no more');
+    // every room at every level is made without a complaint; each level changes what stands there
+    const lv = await p.evaluate(() => { const out = [], R = AFKHouseRooms.ROOMS, d = __afk.ui.placeData('house'); for (const id of AFK_DATA.ROOM_IDS) { let was = null; for (let l = 1; l <= AFK_DATA.ROOMS[id].max; l++) { const keys = []; const r = new Proxy({}, { get: (t, k) => (key) => { keys.push(k + ':' + key); } }); R[id](r, l, d); const k = keys.join(); if (k === was) out.push(id + ' ' + l); was = k; } } return out; });
+    check(!lv.length, 'levels that show nothing new: ' + lv.join(', '));
+    // the trophy hall follows the finds, the armoury the worn gear, the kennel the companion and its coat
+    const names = (id) => p.evaluate((id) => { const g = __afk.scene.places.P.h.rooms[id]; return Object.keys(g.on); }, id);
+    await p.evaluate(() => { __afk.state.house.trophy = 1; __afk.state.house.armoury = 1; __afk.state.house.kennel = 1; __afk.grantGear(4, 2); __afk.ui.placeSpot('house', 'trophy'); }); await sleep(500); await ready();
+    check(!(await names('trophy')).some((k) => /fen_rare1|crownkeep_mount/.test(k)), 'a find before it was found');
+    await p.evaluate(() => { __afk.state.collection.fen_rare1 = { n: 1, first: 1 }; __afk.state.collection.crownkeep_mount = { n: 1, first: 1 }; __afk.ui.placeDirty = true; }); await sleep(500); await ready();
+    const tr = await names('trophy'); check(tr.some((k) => /fen_rare1/.test(k)) && tr.some((k) => /crownkeep_mount/.test(k)), 'the finds are not in the trophy hall: ' + tr.join(' '));
+    await settled('trophy'); await shot(p, 'house3d-trophy');
+    const arm = await names('armoury'); check(arm.some((k) => /warden_sword/.test(k)) && arm.some((k) => /cuirassmetal4/.test(k)), 'the worn gear is not in the armoury: ' + arm.join(' '));
+    check((await names('kennel')).some((k) => /^pethound/.test(k)), 'no hound for a hero who fights alone');
+    // the button goes back to the fight; nothing is left behind
+    await p.click('.viewnote button'); await waitFn(p, (r) => { const i = __afk.scene.info(); return !i.place && i.region === r && i.sceneryReady && i.hero.ready && !i.heroPending; }, before.region, 30000);
+    await waitFn(p, () => { const i = __afk.scene.info(); return i.foe && i.foe.ready; }, null, 30000);
+    const z = await p.evaluate(() => { const i = __afk.scene.info(), sc = __afk.scene.scene; return { lights: i.lights, weapon: i.heroGear.weapon, left: sc.children.filter((o) => /afkPlace|place:/.test(o.name)).length, labels: document.querySelectorAll('.plabel').length, nav: document.querySelector('.placenav').style.display, view: !!__afk.scene.camera.view && __afk.scene.camera.view.enabled }; });
+    check(z.lights === before.lights && z.weapon === 'warden_sword' && !z.left && !z.labels && z.nav === 'none' && !z.view, 'after the house: ' + JSON.stringify(z));
+    // the page opened again shows it again
+    await p.evaluate(() => __afk.ui.page('mining')); await p.evaluate(() => __afk.ui.page('house')); await ready();
+  } finally { await c.close(); }
+});
+
 test('house', async () => {
   await ensure();
   await page.evaluate(() => { __afk.newGame({ name: 'Mason', people: 'human', cls: 'warden' }); AFK.guideHide(__afk.state, true); __afk.setLevel(30); __afk.state.coins = 0; __afk.ui.page('house'); });

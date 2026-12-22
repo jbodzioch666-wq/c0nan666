@@ -79,7 +79,7 @@
 
     function makeP(d) {
       var root = new T.Group(); root.name = 'afkPlace:' + d.id;
-      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], figs: [], labels: [], gone: [], pend: 0, wait: [], onceKeys: {}, dead: false };
+      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], figs: [], labels: [], gone: [], pend: 0, wait: [], show: [], onceKeys: {}, dead: false };
       function set(o3, o) {
         o3.position.set(o.x || 0, o.y || 0, o.z || 0); if (o.rot) o3.rotation.y = o.rot;
         if (o.scale != null) { if (Array.isArray(o.scale)) o3.scale.set(o.scale[0], o.scale[1], o.scale[2]); else o3.scale.setScalar(o.scale); }
@@ -146,7 +146,7 @@
         return H;
       }
       p.figure = function (spec, o) { o = o || {}; var f = env.body(spec, !!spec.work, false); return f ? handle(f, o) : null; };
-      p.creature = function (what, o) { o = o || {}; var f = env.creature(what, { ghost: o.ghost }); return f ? handle(f, o) : null; };
+      p.creature = function (what, o) { o = o || {}; var f = env.creature(what, { ghost: o.ghost, coat: o.coat }); return f ? handle(f, o) : null; };
       p.label = function (text, at, cls) {
         var el = document.createElement('div'); el.className = 'plabel ' + (cls || ''); el.textContent = text; env.overlay.appendChild(el);
         var l = { el: el, w: { x: at.x, y: at.y, z: at.z }, set: function (t) { if (el.textContent !== t) el.textContent = t; }, at: function (x, y, z) { l.w.x = x; l.w.y = y; l.w.z = z; }, remove: function () { el.remove(); var i = p.labels.indexOf(l); if (i >= 0) p.labels.splice(i, 1); } };
@@ -171,7 +171,7 @@
         var ok = w.mats.every(function (m) { var pr = R.properties.get(m).currentProgram; return !pr || !pr.isReady || pr.isReady(); });
         if (!ok && performance.now() - w.t0 < 5000) continue;
         if (w.tex.length) { try { R.initTexture(w.tex.shift()); } catch (e) { /* drawn later then */ } continue; }
-        w.hold.add(w.o3); P.wait.splice(i--, 1); P.pend--;
+        w.hold.add(w.o3); P.wait.splice(i--, 1); if (w.o.glint) P.pend--; else { w.o3.visible = false; P.show.push(w.o3); }
         if (w.hold.userData.wantContact) { var bb = new T.Box3().setFromObject(w.o3); w.hold.worldToLocal(bb.min); w.hold.worldToLocal(bb.max); P.contact((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2, Math.abs(bb.max.x - bb.min.x), Math.abs(bb.max.z - bb.min.z), 1, w.hold); }
         if (w.o.glint) glint(w.hold);
         if (w.o.onReady) w.o.onReady(w.o3);
@@ -181,8 +181,8 @@
     function glint(h) {
       var bb = new T.Box3().setFromObject(h); if (bb.isEmpty()) return;
       var c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3()), t0 = P.t, y0 = h.position.y;
-      for (var i = 0; i < 7; i++) env.BU.burst(c.x + (Math.random() - 0.5) * s.x, bb.min.y + 0.03, c.z + (Math.random() - 0.5) * s.z + 0.04, 0xb8a486, 9, 0.55);
-      env.BU.burst(c.x, c.y + s.y * 0.2, c.z + s.z * 0.4, 0xffd890, 26, 0.75);
+      for (var i = 0; i < 7; i++) env.BU.burst(c.x + (Math.random() - 0.5) * s.x, bb.min.y + 0.03, c.z + (Math.random() - 0.5) * s.z + 0.04, 0xf0dcb4, 9, 0.55);
+      env.BU.burst(c.x, c.y + s.y * 0.2, c.z + s.z * 0.4, 0xffe0a0, 26, 0.75);
       var sp = P.glow(c.x, c.y, bb.max.z + 0.06, Math.max(s.x, s.y) * 2.1, 0xffc878, 0), p = P;
       p.anims.push(function () { var u = (p.t - t0) / 1.5; if (u > 1.1) return; u = Math.min(1, u); h.position.y = y0 + 0.07 * Math.pow(1 - Math.min(1, u * 2.4), 2); sp.material.opacity = 0.75 * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u); if (u >= 1) sp.visible = false; });
     }
@@ -268,6 +268,8 @@
     function frame(dt, R, cam) {
       if (!P) return; P.t += dt; if (P.wait.length) pump(R, cam);
       P.group.visible = env.SC ? env.SC.ready : true;
+      // (a few pieces a frame are drawn for the first time, not a whole house in one)
+      for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { P.show.shift().visible = true; P.pend--; }
       for (var i = 0; i < P.anims.length; i++) P.anims[i](P.t, dt);
       P.figs.forEach(function (H) { if (H.wait && H.f.ready) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); } H.f.h.update(dt); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, dt); if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false; });
       if (cs) lamps(dt);

@@ -504,12 +504,12 @@ const RECIPES = {
     };
   } },
   houseStone: { w: 1024, h: 1024, *make() {
-    const n1 = gnoise(721), n2 = gnoise(722), n3 = gnoise(723), n4 = gnoise(724), V1 = voro(725, 7, 0.75);
+    const n1 = gnoise(721), n2 = gnoise(722), n3 = gnoise(723), n4 = gnoise(724), V1 = voro(725, 9, 0.8);
     return (u, v, o) => {
       const wx = fbmT(n1, u, v, 9, 2) * 0.016, wy = fbmT(n2, u, v, 9, 2) * 0.016, q = V1(frac(u + wx), frac(v + wy)), r = q.r, id = q.id, e = q.f2 - q.f1, r2 = hash1(id + 5), r3 = hash1(id + 77);
-      const m = sm(0.045, 0.13, e + fbmT(n3, u, v, 40, 2) * 0.02), fc = fbmT(n3, u, v, 24, 4), lo = fbmT(n4, u, v, 10, 3), dome = sm(0.04, 0.5, e);
-      const k = (0.66 + 0.4 * r) * (0.9 + 0.2 * fc + 0.1 * lo), warm = r2 * 0.07 - 0.02;
-      const mr = 0.60 + 0.07 * fc, mg = 0.545 + 0.06 * fc, mb = 0.455 + 0.05 * fc;
+      const m = sm(0.03, 0.1, e + fbmT(n3, u, v, 40, 2) * 0.025), fc = fbmT(n3, u, v, 24, 4), lo = fbmT(n4, u, v, 10, 3), dome = sm(0.04, 0.5, e);
+      const k = (0.52 + 0.55 * r) * (0.88 + 0.26 * fc + 0.12 * lo) * (0.8 + 0.2 * dome), warm = r2 * 0.1 - 0.04;
+      const mr = 0.40 + 0.07 * fc, mg = 0.36 + 0.06 * fc, mb = 0.30 + 0.05 * fc;
       o.r = mix(mr, (0.545 + warm) * k, m); o.g = mix(mg, (0.50 + warm * 0.4) * k, m); o.b = mix(mb, (0.445 - warm * 0.3 + r3 * 0.03) * k, m);
       o.h = m * (6 + dome * 11) + fc * 2.6 * m + (1 - m) * fc * 1.6 + ((q.dx * (r2 - 0.5) + q.dy * (r3 - 0.5)) * 9) * m; o.ro = 0.9; o.ao = 0.6 + 0.4 * Math.max(m, 0.2);
     };

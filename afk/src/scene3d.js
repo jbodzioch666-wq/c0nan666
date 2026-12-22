@@ -228,7 +228,7 @@
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
     // the 3D places (places3d.js: the house, the realm's places): shown for { mode: 'place', id, focus }
     var PL = window.AFKPlaces ? window.AFKPlaces.create({ T: T, D3: D3, scene: scene, SC: SC, BU: BU, overlay: overlay, get BODY() { return BODY; }, project: function (x, y, z) { return project(x, y, z); },
-      body: function (spec, work) { return placeBody(spec, work); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && o2.ghost) f.onReady = function () { ghostly(f); }; return f; }, drop: function (f) { dropFig(f); } }) : null;
+      body: function (spec, work) { return placeBody(spec, work); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && (o2.ghost || o2.coat)) f.onReady = function () { if (o2.ghost) ghostly(f); if (o2.coat) coat(f, o2.coat); }; return f; }, drop: function (f) { dropFig(f); } }) : null;
     var sunK = 0.6;
     function inPlace() { return !!(PL && ctx.mode === 'place'); }
     function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
@@ -316,9 +316,9 @@
     }
     // the companion: built once per kind, shown in fights only
     function setCompanion(c) {
-      var key = c ? (c.kind === 'spirit' ? 'spirit' : c.fam) : '';
-      if (key === petKey) return;
-      petKey = key;
+      var key = c ? (c.kind === 'spirit' ? 'spirit' : c.fam) : '', pk = key + (c && c.coat ? ':' + c.coat : '');
+      if (pk === petKey) return;
+      petKey = pk;
       if (pet) { dropFig(pet); pet = null; }
       var M = COMPANION[key]; if (!M) return;
       var f = mkFig('pet', entryByName(M.nm, M.roster), { scale: M.scale });
@@ -326,8 +326,22 @@
       f.ghost = !!M.ghost; f.key = key;
       f.h.object3D.position.set(PET_POS.x, 0, PET_POS.z);
       f.h.object3D.rotation.y = Math.PI / 2 - 0.15;
-      f.onReady = function () { if (f.ghost) ghostly(f); };
+      f.onReady = function () { if (f.ghost) ghostly(f); if (c.coat) coat(f, c.coat); };
       pet = f;
+    }
+    // a coat of the Exchange over the companion's own (its light and shade kept, its colour changed): the kennel shows it too (house3d.js)
+    var COAT = { pet_ashwolf: { col: [0.62, 0.65, 0.7], k: 0.92, lift: 0.75 }, pet_frosthawk: { col: [1.25, 1.36, 1.5], k: 0.94, lift: 0.6 } };
+    function coat(f, id) {
+      var C = COAT[id]; if (!C || !f.h) return;
+      f.h.object3D.traverse(function (m) {
+        if (!m.isMesh || !m.material || m.userData.afkCoat === id) return; m.userData.afkCoat = id;
+        var one = function (mt) {
+          var c2 = mt.clone(), was = mt.onBeforeCompile, ck = mt.customProgramCacheKey ? mt.customProgramCacheKey() : '';
+          c2.onBeforeCompile = function (sh, r) { if (was) was.call(mt, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  { float cl = pow(max(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0), ' + C.lift.toFixed(2) + '); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(' + C.col.map(function (v) { return v.toFixed(3); }).join(', ') + ') * cl, ' + C.k.toFixed(2) + '); }'); };
+          c2.customProgramCacheKey = function () { return ck + '|afkcoat:' + id; }; return c2;
+        };
+        m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); m.userData.afkOwn = true;
+      });
     }
     // the Bound Spirit: see-through, a cold glow
     function ghostly(f) {
