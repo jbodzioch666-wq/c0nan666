@@ -32,14 +32,15 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   no helm, so a worn head item does not show on the hex body. (2026-12-21)
 - **Half-Orcs and Halflings remade (9d0b72c, 2026-12-21)**: the tusks, mouths, hair, skin, mantle, greataxe, confetti
   atlas, proportions and blades of the old list are gone. What is left of them, all small:
-  - *The hair knot* is a loop with a gap under it from the side (TRELLIS's tail pressed up into the knot), not a round bun.
-  - *The Bloodreaver's nape*: behind the ear, where the head meets the mantle's dark lining, a ragged dark and pale edge close up.
   - *The mantle* has painted strands and their relief, no strand geometry: its outline is smooth from close by, and a smooth band runs over
     the collar behind the neck (no picture sees it).
   - *Sides of the clothes* (between the front and the back picture: the vests' and sleeves' sides) are filled from their neighbours: a soft
     seam down the shoulder close up.
   - *No Bloodreaver helm, no Cutpurse hood* (a worn head item does not show on `reaver` and `purse`): a later round. In the death fall the
     greataxe drops with DC3D's weapon frame; the dirk is held point up, as DC3D holds its off-hand blade.
+- Half-Orc: the fur mantle covers the Bloodreaver's nape, so most of the braids lie on the fur and only their ends show from behind; his hair is solid locks, without the sheet's loose hairs.
+- Half-Orc: from behind, dark hair-coloured patches on the shaved skull just under the hairline; a small dark point under the lower lip in exact profile; the ear's notch is a painted line, not a cut.
+- Half-Orc work body: grey-green blotches on the shirt collar's sides (from round 1), a ragged dark edge where the collar meets the neck.
 - **Gnomes and Dragonborn remade (art round 2, 2026-12-21)**: the plaster hair, the blotched waistcoat, the confetti atlas, the pale claws and
   ferrule, the lumpy chain, the tinted brass, the warts and the grey patches of the old list are gone. What is left of them, all small:
   - *Gnome hair*: strands from every side, but combed close and dense: from the game's distance the back reads as one smooth silver cap, and the

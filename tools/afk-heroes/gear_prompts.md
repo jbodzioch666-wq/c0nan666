@@ -360,3 +360,13 @@ is a TRELLIS model of its own (`bust.py`). The work folder with the raw models a
   for the staff. A bust's neck inside the clothes hid the spine from Blender's heat weights (the vest's back rose with the arms and poked through the
   cape): stage3 weights the body without it. stage2's `head fill` took 10 GB on half a million points: skipped for a bust. The metal map took the linen skirt for steel
   (pale, little coloured): spec `metal`.
+
+## The Half-Orc's head from the user's sheet (2026-12-22)
+- Enlarged x3: `edit.py` "Keep this exact picture of the half-orc's head: ... only sharper and more detailed: natural skin pores, fine stubble, fine hair strands. Nothing
+  added, nothing removed, nothing moved." (seed 31000, 1344x1536) alone made him redder and moved features 3-6 px (of 1344); `fuse.py` keeps the user's own pixels and adds only
+  the copy's finest grain, moved back into place (mean difference at the sheet's size 1.4-2.0 of 255).
+- For TRELLIS: "... Only the clothes are gone: a bare olive green neck, cut off at the base of the neck like a museum bust ..." (seed 31200, pick 31200), `pics.py` cuts it at the
+  neck; the back view cut the same way. `--seed 42 --remesh 1024 --faces 1200000`. The tusks came out right this time (a head alone, tusks clear of the cheek): no spikes.
+- Traps: TRELLIS's skin is a sheet of paper with a hollow inside (a signed distance from normals fails: unsigned distance and a flood from outside). Decimating the raw
+  strands left the face 3000 faulty triangles: one closed skin first. A tuft lying on a collar bakes a dent into the collar's normal map. A decimated bust's points are told
+  from the body's by their exact places, never by the nearest high point. Skin of one hue in the pictures, not in the game: the old spec `skin.ab` stays, headtex.py turns it olive.

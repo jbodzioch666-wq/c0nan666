@@ -137,8 +137,12 @@
     censer: { len: 0.28, d: 1.8, lean: 0.48 } };
   // a head's own width over its points' (the Dragonborn's jaw spines stand out at its sides: a helm fits the skull, the spines lie under it), and how far
   // the skull's middle lies behind the points' (its snout; metres);
-  // and how much higher a hat sits on it (a share of the head's height: a man's hat came down over its eyes), set back from the snout by a share of its depth and tipped back off it (radians)
-  var HEADW = { dbwork: [0.8, 0.045, 0.2, 0.2, -0.4], lantern: [0.8, 0.045, 0.2, 0.2, -0.4] };
+  // and how much higher a hat sits on it (a share of the head's height: a man's hat came down over its eyes), set back from the snout by a share of its depth and tipped back off it (radians);
+  // and how much lower a helm sits than the points' top (metres: a hair bun is pressed down under it),
+  // and [how far below the points' top, how far before their back (metres)]: what hangs behind there - braids - is pressed to the nape under a helm
+  var HEADW = { dbwork: [0.8, 0.045, 0.2, 0.2, -0.4], lantern: [0.8, 0.045, 0.2, 0.2, -0.4],
+    // (the Half-Orc's pointed ears stand out at the sides, his bun behind: the skull is narrower than the points and lies forward of their middle)
+    reaver: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]], orcwork: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]] };
   // the bodies whose long skirts swing (skirt(): four panels hung at the waist)
   var STRAY = { lantern: 0.21, hex: 0.27, warden: 0.33, vow: 0.4 };
   var SKIRTS = { hex: 1, pyro: 1, lantern: 1 };
@@ -733,12 +737,13 @@
       var u = c.unit(r.head), mpu = u / c.k;   // metres per head unit
       var F = fitOf(c.set, 'helm', c.real), hw = (bb.max.x - bb.min.x) * mpu * (HEADW[c.key] || [1])[0], pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
       var s = F.w * hw / aw;
-      var cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2 - (HEADW[c.key] || [1, 0])[1] / mpu, top = bb.max.y * mpu + F.top;
+      var cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2 - (HEADW[c.key] || [1, 0])[1] / mpu, top = bb.max.y * mpu + F.top - ((HEADW[c.key] || [])[5] || 0);
       P.m.scale.setScalar(s / mpu);
       P.m.position.set(cx - (pb[0] + pb[3]) / 2 * s / mpu, (top - pb[4] * s) / mpu, cz - (pb[2] + pb[5]) / 2 * s / mpu);
       r.head.add(P.m);
       hb.scale.setScalar(F.shrink); B.headBone = hb;
-      tuckHead(B, P.m, { closed: !!F.closed, snout: F.snout, gap: (F.closed ? 0.012 : 0.006) * c.k });
+      var tl = (HEADW[c.key] || [])[6];
+      tuckHead(B, P.m, { tail: tl ? [bb.max.y - tl[0] / mpu, bb.min.z + tl[1] / mpu] : null, closed: !!F.closed, snout: F.snout, gap: (F.closed ? 0.012 : 0.006) * c.k });
       B.shown.helm = name;
     }
     // the head kept inside what is worn on it: the points the head bone carries that stand out through the helm (or the hat) are drawn
@@ -779,13 +784,15 @@
       hs.w.forEach(function (e) {
         // (where the point stands with the head bone drawn small: its other bones, the neck's, are not)
         var sf = e[1] * sk + 1 - e[1], mv = Math.min(1, e[1] / 0.35);
-        V1.fromBufferAttribute(P0, e[0]).applyMatrix4(H0).multiplyScalar(sf);
+        V1.fromBufferAttribute(P0, e[0]).applyMatrix4(H0);
+        if (o.tail && V1.y < o.tail[0] && V1.z < o.tail[1]) { V1.z = o.tail[1] + (o.tail[1] - V1.z) * 0.12; V1.x *= 0.9; }
+        V1.multiplyScalar(sf);
         var x = V1.x - cx, y = V1.y - cy, z = V1.z - cz, r = Math.hypot(x, y, z), was = V2.copy(V1);
         if (r < 1e-6) return;
         var lim = map[bin(x, y, z, r)];
         if (lim < 1e8 && r > lim - o.gap) { var f = Math.max(0.2 * r, lim - o.gap) / r; V1.set(cx + x * f, cy + y * f, cz + z * f); }
         else if (o.snout != null && V1.z > bb.max.z) V1.z = bb.max.z + (V1.z - bb.max.z) * o.snout;
-        if (V1.equals(was)) return;
+        if (V1.equals(was) && !o.tail) return;
         n1++; V1.multiplyScalar(1 / sf).applyMatrix4(Hi);
         for (var c3 = 0; c3 < 3; c3++) P[e[0] * 3 + c3] += (V1.getComponent(c3) - P[e[0] * 3 + c3]) * mv;
       });

@@ -586,8 +586,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     a violet crystal in a bone claw; fit weapon len 0.46) and `hex_grimoire` (a thick oxblood leather grimoire with iron
     corners, clasp and sigil); no helm (a hood over the horns was not tried: they curl over the ears); its `bare` is tfwork)
     and `tfwork` (the same Tiefling in a linen shirt, a laced brown leather vest, wool trousers and boots; 2026-12-21),
-    `reaver` (a Half-Orc Bloodreaver: sage grey-green skin, small lower tusks, a
-    black hair knot over shaved sides, a short beard, a charcoal wolf-fur mantle with a dark lining over both
+    `reaver` (a Half-Orc Bloodreaver: olive to grey-brown skin and **the user's own head** (afk-user-heads/halforc_sheet.jpg and halforc_back.png, 2026-12-22): a heavy brow, amber eyes, a scar on the left cheek, stubble, two upward tusks, pointed ears, dark brown hair over shaved sides in a tied bun with three braids (one
+    head mesh (20000 tris) on both bodies; the braids lie on the shirt's collar or the mantle and ride the chest there. Don't redesign it. Both files about 43000 tris), a charcoal wolf-fur mantle with a dark lining over both
     shoulders, a laced dark brown leather jerkin with a cross strap, bracers, a kilt of leather strips over dark trousers,
     fur-topped boots; set `reaver_axe` (a two-handed greataxe: a black forged bearded head with a bright ground edge and a back spike, an ash haft with leather wraps, 1.4 m, fit weapon `two`); no
     helm (every one made closed over the face), no off-hand; its `bare` is orcwork) and `orcwork` (the same Half-Orc in a
@@ -806,6 +806,13 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     inside its jaw spines), and its hats: higher, further back and tipped back off the snout (`r.afkHatTip`, read by work3d `wearArt`). **Metal map R** (body3d `material`): 1 takes the tier's tint, 0 is metal of its own colour (brass: the
     censer, the lantern's foot, the sun; gear.py `brass`). `gn_db/run.sh`, `gn_db/gear.sh` remake these four and their gear (work folder
     `~/Tools/comfy-gen/afk-gn-db`).
+    **A head from the user's own views** (`tools/afk-heroes/orc_head/`, `run.sh`, work files `~/Tools/comfy-gen/afk-orc-head`): two TRELLIS heads (three-quarter view:
+    face, ears, front hair; back view: bun, braids, nape) are bent onto the pictures by landmarks (`warp.py`, `warpb.py`), made one closed skin on a 3 px grid
+    (`merge.py`, `unify.py`) and painted straight from the four pictures (`headpaint.py`, `paint.py`; `headtex.py` does the same again texel by texel on the body).
+    The studio's soft light is halved out of the skin (`gain` in paint.py: broad light and dark only, creases and pores stay), the normal map and vertex normals of the
+    face calmed. bust.py joins it as before; stage2 `BUSTLO=<npz>` takes the ready low head instead of decimating the bust.
+    body3d `HEADW` has two more fields: [5] how much lower a helm sits than the points' top (a bun is pressed under it), [6] [below the top, before the back] (m): what
+    hangs behind there (braids) is pressed to the nape under a helm (`tuckHead` o.tail).
     `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
     clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette, then the
     head on its own above the chin, `HEADFIT` 0.26 m, blended in by stage2 under the chin: the elves' heads sat 1.5 cm low),
