@@ -201,12 +201,12 @@
   // ================================================================== the market
   // the stalls, left to right: the page's groups each one sells (ui.js BAG_GROUPS), the goods on its counter and before it, its awning's dye
   var STALLS = [
-    { id: 'food', kinds: ['use', 'fish'], top: ['rl_goods_food', 'rl_goods_potions'], foot: ['rl_goods_food'], dye: 0xffffff },
-    { id: 'plant', kinds: ['plant'], top: ['rl_goods_herbs', 'rl_goods_cloth'], foot: ['rl_goods_cloth'], dye: 0x5a8a62 },
-    { id: 'metal', kinds: ['metal'], top: ['rl_goods_bars', 'rl_goods_ore'], foot: ['rl_goods_ore', 'rl_goods_bars'], dye: 0x46629e },
-    { id: 'wood', kinds: ['wood'], top: ['rl_goods_wood'], foot: ['rl_goods_wood', 'rl_goods_wood'], dye: 0xc89a3a },
-    { id: 'hide', kinds: ['hide'], top: ['rl_goods_hides'], foot: ['rl_goods_hides'], dye: 0x7e4a28 },
-    { id: 'goods', kinds: ['gem', 'goods', 'merchant'], top: ['rl_scales', 'rl_goods_potions'], foot: ['chest'], dye: 0x6a5088 }
+    { id: 'food', kinds: ['use', 'fish'], top: ['rl_goods_food', 'rl_goods_potions'], foot: ['rl_goods_food'], dye: 0xa8463c },
+    { id: 'plant', kinds: ['plant'], top: ['rl_goods_herbs', 'rl_goods_cloth'], foot: ['rl_goods_cloth'], dye: 0x5a8a5a },
+    { id: 'metal', kinds: ['metal'], top: ['rl_goods_bars', 'rl_goods_ore'], foot: ['rl_goods_ore', 'rl_goods_bars'], dye: 0x4a68a4 },
+    { id: 'wood', kinds: ['wood'], top: ['rl_goods_wood'], foot: ['rl_goods_wood', 'rl_goods_wood'], dye: 0xc08c30 },
+    { id: 'hide', kinds: ['hide'], top: ['rl_goods_hides'], foot: ['rl_goods_hides'], dye: 0x8a5a34 },
+    { id: 'goods', kinds: ['gem', 'goods', 'merchant'], top: ['rl_scales', 'rl_goods_potions'], foot: ['chest'], dye: 0x74588e }
   ];
   var SX = 1.95, SZ = -1.42, mkSpots = { street: { cam: { x: 0.5, y: 1.0, z: 3.4, tx: 0.5, ty: 0.68, tz: -1 }, fit: [4.2, 1.7], stand: heroSpot(0.05, -0.28, 0.5) } };
   var MKNAME = { street: 'The whole street', food: 'Food and draughts', plant: 'Herbs and cloth', metal: 'Ore and bars', wood: 'Wood', hide: 'Hides and leather', goods: 'Gems and goods' };
@@ -265,7 +265,7 @@
       K.motes({ n: 90, x0: -5, x1: 6, z0: -3, z1: 1, y0: 0.4, y1: 1.7, col: 0xffc070, size: 0.012 });
       // the stalls, their goods and their lanterns
       STALLS.forEach(function (s, i) {
-        var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, contact: [1.15, 0.5], onReady: function (o) { if (s.dye !== 0xffffff) dye(P, o, s.dye); } }); st.userData.stall = s.id;
+        var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, contact: [1.15, 0.5], onReady: function (o) { dye(P, o, s.dye); } }); st.userData.stall = s.id;
         s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.521, z: SZ + 0.04, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.62 }); });
         [-0.26, 0.22].forEach(function (dx, j) { P.prop(s.foot[j % s.foot.length] === 'chest' ? 'rl_goods_potions' : s.foot[j % s.foot.length], { x: x + dx, y: 0.132, z: SZ + 0.02, rot: j ? 0.1 : -0.12, scale: 0.55 }); });
         s.foot.forEach(function (g, j) { var o = { x: x + (j ? 0.36 : -0.38), z: SZ + 0.52 + j * 0.06, rot: j ? -0.5 : 0.35, scale: 0.72, contact: [0.34, 0.28] }; if (g === 'chest') { o.scale = 0.75; o.seed = 4; P.piece('lchest', o); } else P.prop(g, o); });
@@ -300,7 +300,7 @@
     o.traverse(function (m) {
       if (!m.isMesh) return; var mt = m.material.clone(); mt.userData = {}; m.material = mt; m.userData.afkDyed = true;
       mt.onBeforeCompile = function (s) { s.uniforms.uDye = { value: c }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUpY = position.y;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDye; varying float vUpY;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = smoothstep(1.55, 1.62, vUpY), l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); float red = clamp((diffuseColor.r - diffuseColor.g) * 5.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, uDye * (0.05 + l * 0.95), red), w); }'); };
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDye; varying float vUpY;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = smoothstep(1.55, 1.62, vUpY), l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); float red = smoothstep(0.1, 0.3, (diffuseColor.r - diffuseColor.g) / max(diffuseColor.r, 0.05)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, uDye * (0.06 + l), red) * 0.82, w); }'); };
       mt.customProgramCacheKey = function () { return 'rlDye'; };
     });
   }
@@ -435,10 +435,10 @@
       for (var i = 0; i < 4; i++) {
         var c = d.active ? d.cats[i] : null, q = B[i]; if (q && (!c || q.id !== c.id)) { q.list.forEach(P.take); q.l.remove(); q.s.remove(); P.take(q.mat); B[i] = q = null; }
         if (!c) continue;
-        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label(c.name, { x: HX[i], y: 0.1, z: HZ + 0.42 }), s: P.label('', { x: HX[i], y: -0.02, z: HZ + 0.42 }, 'sub') }; }
+        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label(c.name, { x: HX[i], y: 0, z: HZ + 0.44 }), s: P.label('', { x: HX[i], y: -0.13, z: HZ + 0.44 }, 'sub') }; }
         q.s.set(c.word); var n = c.pct <= 0 ? 0 : clamp(Math.ceil(c.pct / 100 * 6), 1, 9), nm = GOODS[c.kind];
         while (q.list.length > n) P.take(q.list.pop());
-        while (q.list.length < n) { var a = PILE[q.list.length], z = STACK[nm] || 0.3; q.list.push(P.prop(nm, { x: HX[i] + a[0], y: 0.035 + a[2] * z * 0.7, z: HZ + a[1], rot: a[3], scale: 0.7, glint: !!was })); }
+        while (q.list.length < n) { var a = PILE[q.list.length], z = STACK[nm] || 0.3; q.list.push(P.prop(nm, { x: HX[i] + a[0], y: 0.035 + a[2] * z * 0.8, z: HZ + a[1], rot: a[3], scale: 0.8, glint: !!was })); }
       }
       // the faction's mount, tethered, once a campaign was won for it
       var own = d.mounts.indexOf(mine) >= 0; if (own && !P.rlMount) { P.rlMount = P.prop(mine === 'hearth' ? 'rl_destrier' : 'rl_strider', { x: -2.35, z: -1.45, rot: mine === 'hearth' ? -0.75 : -0.75, contact: [1.1, 0.45], glint: !!was }); P.rlMountL = P.label(d.mountName, { x: -2.35, y: mine === 'hearth' ? 1.24 : 1.3, z: -1.4 });
