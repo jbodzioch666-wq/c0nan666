@@ -27,6 +27,7 @@
     whetstone_wheel: [0.66, 0.99, 0.80, 0, 'armoury'],
     workbench: [1.71, 0.94, 0.68, 0, 'workshop'],
     tanning_frame: [1.64, 1.79, 1.11, 0, 'workshop'],
+    yarn_basket: [0.52, 0.47, 0.52, 0, 'loom'],
     copper_still: [1.30, 1.59, 1.32, 0, 'still'],
     bookcase_full: [1.34, 2.19, 0.49, 1, 'library'],
     reading_desk: [1.51, 1.14, 0.89, 0, 'library'],
