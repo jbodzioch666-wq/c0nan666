@@ -5,4 +5,5 @@ H = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hdet', 'head
 s = s.replace(a, """    if P.get('marks', {}).get(k_):
         M_ = turn(V[MI[k_]], v['a'])[:, [0, 2]]; U_ = np.array([[u / q, w / q] for _, (u, w) in P['marks'][k_]]); A_ = M_ - M_.mean(0); B_ = (U_ - U_.mean(0)) * [1, -1]; s_ = (A_ * B_).sum() / (A_ * A_).sum(); t_ = U_.mean(0) - M_.mean(0) * [s_, -s_]; b_ = (s_, t_[0], t_[1], float(v['a'])); return b_, iou(b_), im, mk, q
 """ + a)
+s += "\nimport pickle; pickle.dump({k: {q: REG[k][q] for q in ('k', 'tx', 'ty', 'a', 'dx', 'dy', 'q')} | {'pic': views[k]['pic']} for k in REG}, open(base + '_views.pkl', 'wb'))\n"   # (how each picture lies on the head: headparts.py paints the eyes from the front one itself)
 exec(compile(s, H, 'exec'), {'__file__': H, '__name__': '__main__'})
