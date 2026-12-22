@@ -4,11 +4,11 @@ GEAR = {'sizeAxis': 'Y', 'origin': 'base', 'tris': 8000, 'res': 2048, 'gain': 1.
 IRON = ['iron', '(sat < 0.2) & (lum < 0.3)']
 P = {
  'stall': (2.45, 'floor', {'tris': 13000}, {'turn': 90, 'col': 2048, 'q': 74}),
- 'orderboard': (2.9, 'floor', {'tris': 9000}, {'col': 2048, 'q': 74}),
- 'counter': (1.02, 'floor', {}, {'metal': [IRON]}),
+ 'orderboard': (2.9, 'floor', {'tris': 9000}, {'turn': 180, 'col': 2048, 'q': 74}),
+ 'counter': (1.02, 'floor', {}, {'turn': 180, 'metal': [IRON]}),
  'tent': (2.9, 'floor', {'tris': 12000}, {'col': 2048, 'q': 74}),
  'palisade': (2.4, 'floor', {'tris': 9000}, {}),
- 'maptable': (1.3, 'floor', {'tris': 9000}, {}),
+ 'maptable': (1.3, 'floor', {'tris': 9000}, {'turn': 180, 'scale': [1.45, 1, 1.25], 'tone': 0.8}),
  'shield': (0.8, 'wall', {'tris': 5000}, {'metal': [['iron', 'lum < 0.4']]}),
  'scales': (0.72, 'floor', {'tris': 14000, 'cage': 0.006, 'merge': 0.0001}, {'metal': [['brass', '(hue > 25) & (hue < 75) & (y > 0.12)']]}),
  'lectern': (1.35, 'floor', {}, {}),

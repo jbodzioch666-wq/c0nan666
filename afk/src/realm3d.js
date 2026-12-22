@@ -78,10 +78,14 @@
     cloth.position.y = -h / 2 - 0.008; cloth.userData.dcNoJoin = true; grp.add(cloth, rod);
     [-1, 1].forEach(function (s) { var f = new T.Mesh(new T.SphereGeometry(0.02, 12, 8), brass(P)); f.position.x = s * (w / 2 + 0.05); grp.add(f); });
     var ph = hash(id + o.x) % 9, k = o.wind == null ? 0.018 : o.wind, H = P.add(grp, { x: o.x, y: o.y, z: o.z, rot: o.rot, into: o.into });
-    P.anims.push(function (t) { if (!H.visible) return; for (var i = 0; i < p.count; i++) { var d = 0.5 - b[i * 3 + 1] / h; p.array[i * 3] = b[i * 3]; p.array[i * 3 + 1] = b[i * 3 + 1]; p.array[i * 3 + 2] = d * k * (Math.sin(t * 1.5 - d * 5 + b[i * 3] * 6 + ph) + 0.5 * Math.sin(t * 2.7 - d * 8 + ph)) + d * d * k * 0.8 * Math.sin(t * 0.5 + ph); } p.needsUpdate = true; g.computeVertexNormals(); });
+    P.anims.push(function (t) { if (!H.visible) return; for (var i = 0; i < p.count; i++) { var d = 0.5 - b[i * 3 + 1] / h; p.array[i * 3] = b[i * 3]; p.array[i * 3 + 1] = b[i * 3 + 1]; p.array[i * 3 + 2] = Math.max(-0.025, d * k * (Math.sin(t * 1.5 - d * 5 + b[i * 3] * 6 + ph) + 0.5 * Math.sin(t * 2.7 - d * 8 + ph)) + d * d * k * 0.8 * Math.sin(t * 0.5 + ph)); } p.needsUpdate = true; g.computeVertexNormals(); });
     return H;
   }
-  function wood(P) { return P.rlWood || (P.rlWood = new P.T.MeshStandardMaterial({ color: 0x24170e, roughness: 0.7 })); }
+  function wood(P) {
+    if (P.rlWood) return P.rlWood; var c = canvas(256, 256), x = c.getContext('2d'), R = rng(12); x.fillStyle = '#35241a'; x.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 150; i++) { var y = R() * 256, a = R() * 6; x.strokeStyle = R() < 0.6 ? 'rgba(14,8,4,' + (0.1 + R() * 0.3) + ')' : 'rgba(110,78,50,' + R() * 0.2 + ')'; x.lineWidth = 0.6 + R() * 2; x.beginPath(); for (var u = 0; u <= 256; u += 16) x.lineTo(u, y + Math.sin(u * 0.0245 + a) * 2.5); x.stroke(); }
+    grain(x, 256, 256, 12, false, 5); return (P.rlWood = new P.T.MeshStandardMaterial({ map: texOf(P.T, c), roughness: 0.8 }));
+  }
   function brass(P) { return P.rlBrass || (P.rlBrass = new P.T.MeshStandardMaterial({ color: 0x8a6a30, roughness: 0.42, metalness: 0.6 })); }
   function iron(P) { return P.rlIron || (P.rlIron = new P.T.MeshStandardMaterial({ color: 0x26262a, roughness: 0.55, metalness: 0.5 })); }
 
@@ -139,7 +143,7 @@
             Q[q * 4] = 255; Q[q * 4 + 1] = clamp((o.rough - 0.45 * wet) * 255, 0, 255); Q[q * 4 + 3] = 255; continue;
           }
           H[q] = edge * (1 + (tn[2] - 0.5) * 0.35 * (1 - o.polish)) + ((a3 - 0.5) * 0.25 + (a4 - 0.5) * 0.18 + (a5 - 0.5) * 0.12 - pit * 0.5) * edge * (1 - o.polish);
-          var l = (0.86 + (tn[0] - 0.5) * o.vary + (a1 - 0.5) * 0.18 + (a2 - 0.5) * 0.14 + (a3 - 0.5) * 0.09 + (a5 - 0.5) * 0.1 - pit * 0.35) * (o.dark + (1 - o.dark) * edge), w = (tn[1] - 0.5) * 0.09 + (a2 - 0.5) * 0.06;
+          var l = (0.86 + (tn[0] - 0.5) * o.vary + (a1 - 0.5) * 0.18 + (a2 - 0.5) * 0.14 + (a3 - 0.5) * 0.09 + (a5 - 0.5) * 0.1 - pit * 0.35) * (o.dark + (1 - o.dark) * edge), w = (tn[1] - 0.5) * 0.05 + (a2 - 0.5) * 0.06;
           C[q * 4] = clamp(o.col[0] * l * (1 + w), 0, 255); C[q * 4 + 1] = clamp(o.col[1] * l, 0, 255); C[q * 4 + 2] = clamp(o.col[2] * l * (1 - w), 0, 255); C[q * 4 + 3] = 255;
           Q[q * 4] = 255; Q[q * 4 + 1] = clamp((o.rough + (a2 - 0.5) * 0.18 + (1 - edge) * 0.3) * 255, 0, 255); Q[q * 4 + 2] = 0; Q[q * 4 + 3] = 255;
         }
@@ -376,7 +380,7 @@
     update: function (P) { folkFrame(P); if (P.rlTok) P.rlTok.l.el.style.opacity = P.focus === 'counter' ? 1 : 0; },
     info: function (P) { var S = P.rlSheets || {}; return { sheets: Object.keys(S).length, ready: Object.keys(S).filter(function (k) { return S[k].ready; }).length, candles: (P.rlCand || []).filter(function (c) { return c.on; }).length, goods: Object.keys(P.rlGoods || {}).length, visitors: Object.keys(P.rlFolk || {}).map(function (i) { return P.rlFolk[i].o.name; }) }; }
   });
-  var CTOP = 0.5, SHW = 0.292, SHH = 0.352, PANY = 0.795, PANZ = 0.032;
+  var CTOP = 0.497, SHW = 0.292, SHH = 0.352, PANY = 0.795, PANZ = 0.032;
   function sheet(x, w, h, o) {
     x.fillStyle = '#d8c8a0'; x.fillRect(0, 0, w, h); blotches(x, w, h, 26, 0.16, hash(o.id)); x.strokeStyle = 'rgba(70,44,20,0.55)'; x.lineWidth = 3; x.strokeRect(14, 14, w - 28, h - 28);
     x.fillStyle = '#5a2a18'; x.textAlign = 'center'; x.font = 'italic 32px ' + SERIF; x.fillText(o.diff, w / 2, 62);
@@ -391,7 +395,7 @@
   // ================================================================== the war camp
   var HX = [0.92, 1.78, 2.64, 3.5], HZ = -1.35, warSpots = {
     camp: { cam: { x: 1.2, y: 1.12, z: 3.4, tx: 1.22, ty: 0.7, tz: -1.4 }, fit: [5.1, 1.8] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.3, -0.75, -Math.PI / 2 - 0.4) } };
-  HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.15, y: 0.95, z: 1.6, tx: x, ty: 0.42, tz: HZ }, fit: [1.5, 1.12], stand: heroSpot(x - 0.62, -0.92, Math.PI / 2 + 0.35) }; });
+  HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.12, y: 0.95, z: 1.6, tx: x, ty: 0.36, tz: HZ }, fit: [1.5, 1.22], stand: heroSpot(x - 0.42, -1.88, 0.75) }; });
   PL.add('warcamp', {
     name: 'the war camp', first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
     label: function (s, d) { var m = /^heap(\d)/.exec(s), c = m && d && d.cats[+m[1]]; return c ? c.name + ' ' + c.pct + '%' : s === 'mount' ? 'The tether' : m ? 'No heap now' : 'The whole camp'; }, stand: heroSpot(0.2, -0.85, -Math.PI / 2 - 0.3), aisle: -0.3, drift: 0.045, spots: warSpots,
@@ -421,7 +425,7 @@
         P.rlUp = {};
         [[mine, 1.34, -2.05, 0.5, 1.05], [foe, 2.2, -2.05, 0.42, 0.88]].forEach(function (q) {
           var g = new T.Group(), p = new T.Mesh(new T.CylinderGeometry(0.018, 0.026, 2.02, 12), wood(P)); p.position.y = 1.01; var k = new T.Mesh(new T.ConeGeometry(0.03, 0.11, 10), brass(P)); k.position.y = 2.07; g.add(p, k); P.add(g, { x: q[1], z: q[2], contact: [0.12, 0.12] });
-          P.rlUp[q[0]] = { h: banner(P, q[0], FAC[q[0]], { x: q[1], y: 1, z: q[2] + 0.035, w: q[3], h: q[4], wind: 0.05 }), y: null, bh: q[4], l: P.label('', { x: q[1], y: 2.2, z: q[2] }, 'sub') };
+          P.rlUp[q[0]] = { h: banner(P, q[0], FAC[q[0]], { x: q[1], y: 1, z: q[2] + 0.058, w: q[3], h: q[4], wind: 0.05 }), y: null, bh: q[4], l: P.label('', { x: q[1], y: 2.2, z: q[2] }, 'sub') };
         });
       }
       // (as high as the faction's progress: bare at nothing, the top at the goal; past the goal it stays there)
@@ -508,7 +512,7 @@
     },
     sync: function (P, d, was) {
       var T = P.T, i;
-      people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i] }; }), false, null);
+      people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i], cls: 'sub' }; }), false, null);
       // (the hero stands on a plinth when among the three, not beside it as well)
       P.def.spots.plinths.stand = d.top.some(function (o) { return o.you; }) ? null : undefined;
       // each plinth's brass plate: the place, the name, the value on the shown board
