@@ -1,6 +1,6 @@
 """Depthcrawl AFK heroes: the seam between a head's own hair and the long hair put behind it (hairback.py), and cloth painted on a braid (after loosehair.py, before pack.py; no Blender: it works on <name>_rig.json and
 _col.png). python hairseam.py outdir name json      json: z (above this the open edge of the head's own hair is laid down on the new hair), reach (m from the edge that bend with it), blend (m each side whose tone
-is brought together), front [y, z]: new hair before y (the face to -y) and over z is tucked by a helm like the head's own (a lock came through over the ear), tight: see below; braid [[|x|, y0, y1, z0, z1], least Lab L]: pale texels in
+is brought together), front [y, z]: new hair before y (the face to -y) and over z is tucked by a helm like the head's own (a lock came through over the ear), tight, trim, press: see below; braid [[|x|, y0, y1, z0, z1], least Lab L]: pale texels in
 the box lying on what the model itself made hair take the hair beside them."""
 import sys, os, json
 import numpy as np
@@ -9,6 +9,10 @@ from scipy.spatial import cKDTree
 H_ = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H_); from lab import lab, s2l, l2s
 outd, name, P = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]); j = lambda s: os.path.join(outd, name + s); R = json.load(open(j('_rig.json'))); G = np.array(R['pos'], float); X = np.stack([G[:, 0], -G[:, 2], G[:, 1]], 1); I = np.array(R['idx']).reshape(-1, 3); UV = np.array(R['uv']); N = np.array(R['nrm'], float); N = np.stack([N[:, 0], -N[:, 2], N[:, 1]], 1)
 Z = np.load(j('_C.npz')); V = np.load(j('_V.npy')).astype(float); p = Z['part'] > 0.5; bu = cKDTree(V[p]).query(X)[0] < cKDTree(V[~p]).query(X)[0]
+if P.get('trim'):   # ([[y, z] ...]: what is left of the body behind the first y and over this line goes: scraps of the old hair and torn tips of a vest's edge, inside the new hair but in the open under a hood)
+    L_ = np.array(P['trim']); m = ~bu & (X[:, 1] > L_[0, 0]) & (X[:, 2] > np.interp(X[:, 1], L_[:, 0], L_[:, 1])); k = ~m[I].any(1); print('triangles trimmed', int((~k).sum())); I = I[k]; R['idx'] = I.ravel().tolist()
+if P.get('press'):   # ([y0, y1, z, |x| least]: the edge between y0 and y1 pressed down to z: closed at the neck still, no tips standing up)
+    y0, y1, z0, xl = P['press']; m = ~bu & (X[:, 1] > y0) & (X[:, 1] < y1) & (X[:, 2] > z0) & (X[:, 2] < z0 + 0.09) & (np.abs(X[:, 0]) > xl); t = np.clip((X[m, 1] - y0) / 0.015, 0, 1); X[m, 2] -= (X[m, 2] - z0) * 0.85 * t; print('points pressed', int(m.sum()))
 _, iv = np.unique(np.round(X, 5), axis=0, return_inverse=True); iv = iv.ravel(); e = np.sort(np.r_[iv[I[:, :2]], iv[I[:, 1:]], iv[I[:, [2, 0]]]], 1); u, ct = np.unique(e, axis=0, return_counts=True); bd = np.zeros(iv.max() + 1, bool); bd[u[ct == 1].ravel()] = True; bd = bd[iv]
 if P.get('tight'):   # ([|x| most, |x| out to, y0, y1, z0, z1]: a lock behind the ear drawn in to the neck: it stood wider than a helm's cheek and hangs on the neck's bone more than on the head's, so no helm tucks it whole)
     xm, xo, y0, y1, z0, z1 = P['tight']; ML = lab(l2s(np.clip(Z['C'].astype(float), 0, 1))); hr = ((ML[:, 1] > 5) & (ML[:, 2] > 8) & (ML[:, 0] < 62))[cKDTree(V).query(X, k=5)[1]].mean(1) > 0.4; ax_ = np.abs(X[:, 0]); m = ~bu & hr & (ax_ > xm) & (ax_ < xo) & (X[:, 1] > y0) & (X[:, 1] < y1) & (X[:, 2] > z0) & (X[:, 2] < z1); X[m, 0] = np.sign(X[m, 0]) * (xm + (ax_[m] - xm) * 0.15); print('lock points drawn in', int(m.sum()))

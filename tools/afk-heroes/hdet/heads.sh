@@ -19,13 +19,13 @@ elif [ "$2" = human ]; then   # (h/human0.npz: m/humanq_42.glb turned 42 degrees
     [ $n = base ] && { mt=; D="a Human in work clothes, full brown hair swept to the side, a short brown beard, blue-grey eyes: a linen shirt, a buttoned brown leather vest, dark trousers, boots"; } || { mt=metal; D="a Human Shieldwarden, full brown hair swept to the side, a short brown beard, blue-grey eyes: steel plate over a dark red surcoat"; }
     python "$TW/hdet/headout.py" h/human4.npz m/humanhead_$n.glb "$(cat "$J/ho_$n.json")"; rm -f b/${n}_side.npz; fresh $n; python "$TW/bust.py" b $n m/humanhead_$n.glb "$(cat "$J/bj_$n.json")"; bl ../bust.py b/${n}_bust.log $n; bl hollow.py b/${n}_hollow.log $n 160 "[]" bust 1500 below
     NOBEND=1 python "$TW/register.py" b $n r/${n}_f.png r/${n}_b.png; python "$TW/landmarks.py" b $n "$TW/spec/$n.json"
-    UVCHART=60 UVSPLIT=1 FACEZ=9 BUSTF=16000 BUSTSKIN=8000 HEADZ=1.49 UVSMOOTH=8 bash "$T/run2.sh" $n "$W/b" 38000 $mt; bash "$T/run3.sh" $n "$W/b"; python "$TW/photobake.py" b $n --bump 1.6 --tone .72; python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$J/hm_$n.json")"; python "$TW/pack.py" b $n "$D"
+    UVCHART=60 UVSPLIT=1 FACEZ=9 BUSTF=16000 BUSTSKIN=8000 HEADZ=1.49 UVSMOOTH=8 bash "$T/run2.sh" $n "$W/b" $([ $n = warden ] && echo 39000 || echo 38000) $mt; bash "$T/run3.sh" $n "$W/b"; python "$TW/photobake.py" b $n --bump 1.6 --tone .72; python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$J/hm_$n.json")"; python "$TW/pack.py" b $n "$D"
   done
 else
   python "$TW/hdet/headpaint.py" "$J/dwarf.json"; python "$TW/hdet/solid.py" h/dwarfhair.npz h/dwarfhairs.npz '{"r":0.028,"R":0.05,"deep":0.008}'; python "$TW/hdet/headpaint.py" "$J/dwarf2.json"   # (a wide ball: TRELLIS makes loose locks as thin snakes)
   for n in vow dwork; do
     [ $n = vow ] && { e=1.608; mt=metal; D="a Dwarf Vowblade, steel plate with brass trim over a pale blue tabard, a red-brown beard and braids, long wavy hair"; } || { e=1.616; mt=; D="a Dwarf in work clothes: a linen shirt, a laced brown leather vest, wool trousers, boots, long wavy red-brown hair"; }
     fresh $n; python "$TW/hdet/hairback.py" b $n h/dwarfhair2.npz "$(cat "$J/dwj.json")"; bl ../bust.py b/${n}_bust.log $n; bl hollow.py b/${n}_hollow.log $n 160 "[]" bust 1200
-    UVCHART=60 UVSPLIT=1 BUSTF=14000 HEADZ=1.47 UVSMOOTH=8 bash "$T/run2.sh" $n "$W/b" 42000 $mt; bash "$T/run3.sh" $n "$W/b"; python "$TW/photobake.py" b $n --bump 1.0 --tone .72; python "$TW/texfix.py" b $n --eye $e --photo --normals --nrad 0.012; python "$TW/hdet/loosehair.py" b $n; python "$TW/pack.py" b $n "$D"
+    UVCHART=60 UVSPLIT=1 BUSTF=14000 HEADZ=1.47 UVSMOOTH=8 bash "$T/run2.sh" $n "$W/b" 42000 $mt; bash "$T/run3.sh" $n "$W/b"; python "$TW/photobake.py" b $n --bump 1.0 --tone .72; python "$TW/texfix.py" b $n --eye $e --photo --normals --nrad 0.012; python "$TW/hdet/loosehair.py" b $n; python "$TW/hdet/hairseam.py" b $n "$(cat "$J/seam_$n.json")"; python "$TW/pack.py" b $n "$D"
   done
 fi
