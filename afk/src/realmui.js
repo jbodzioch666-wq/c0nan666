@@ -230,7 +230,7 @@
 
     // ---- guild orders ----------------------------------------------------------------------
     RX.pages.orders = {
-      sig: function (S) { return Math.floor(S.realm.t / 60) + JSON.stringify(S.realm.orders) + JSON.stringify(S.bag); },
+      sig: function (S) { return (st8.ordPin || '') + '|' + Math.floor(S.realm.t / 60) + JSON.stringify(S.realm.orders) + JSON.stringify(S.bag); },
       render: function (S) {
         var ov = A.orderView(S), sd = ov.standing;
         var h = pageHead('Guild Orders', null, DESC.orders);
@@ -242,7 +242,7 @@
           '<small>' + ov.board.length + ' of ' + ov.slots + ' orders on the board \u00b7 new orders in ' + dur(ov.nextRefresh) + '</small></div>';
         h += '<div class="ords">' + ov.board.map(function (o) {
           var give = Math.min(o.have, o.left), Df = DIFF[o.diff] || {}, late = o.ends < 3600;
-          return '<div class="ord d-' + o.diff + (o.hard ? ' hard' : '') + '" data-oid="' + o.id + '"><div class="oh">' + matIcon(o.key, 'lg') + '<div><b>' + esc(o.name) + '</b><small>' + fmt(o.n) + ' wanted \u00b7 tier ' + o.tier + '</small></div><span class="sp"></span>' +
+          return '<div class="ord d-' + o.diff + (o.hard ? ' hard' : '') + ('' + o.id === '' + st8.ordPin ? ' on' : '') + '" data-act="osheet" data-id="' + o.id + '" data-oid="' + o.id + '"><div class="oh">' + matIcon(o.key, 'lg') + '<div><b>' + esc(o.name) + '</b><small>' + fmt(o.n) + ' wanted \u00b7 tier ' + o.tier + '</small></div><span class="sp"></span>' +
             '<span class="tag ' + (o.diff === 'grand' ? 'warn' : o.diff === 'sizeable' ? 'good' : 'dim') + '">' + esc(Df.name || o.diff) + '</span>' + (o.hard ? '<span class="tag bad" title="A tier above yours: pays 30% more">Hard</span>' : '') + '</div>' +
             bar('thin2 good', o.filled, o.n, fmt(o.filled) + ' / ' + fmt(o.n) + ' delivered') +
             '<div class="ol"><span>You have <b class="' + (o.have >= o.left ? 'ok' : o.have ? '' : 'no') + '">' + fmt(o.have) + '</b></span><span class="' + (late ? 'no' : '') + '">Ends in ' + dur(o.ends) + '</span></div>' +
@@ -554,7 +554,7 @@
     function stallOf(k) { return D.MATS[k] ? SPOT_OF[H.groupOf(D.MATS[k].kind)] || 'goods' : null; }
     var PLACE = {
       market: function () { return { id: 'market', focus: st8.spot.market || 'street' }; }, merchant: function () { return { id: 'market', focus: 'goods' }; },
-      orders: function () { return { id: 'guild', focus: 'board' }; }, exchange: function () { return { id: 'guild', focus: 'counter' }; }, daily: function () { return { id: 'guild', focus: 'daily' }; },
+      orders: function (S) { var on = st8.ordHover || st8.ordPin, id = on && S.realm.orders.board.some(function (o) { return '' + o.id === '' + on; }) ? on : null; return { id: 'guild', focus: id ? 'o' + id : 'board' }; }, exchange: function () { return { id: 'guild', focus: 'counter' }; }, daily: function () { return { id: 'guild', focus: 'daily' }; },
       war: function (S) { return { id: 'warcamp', focus: st8.spot.warcamp || 'camp' }; },
       realm: function () { return { id: 'hall', focus: 'plinths' }; }, leaderboards: function () { return { id: 'hall', focus: 'plinths' }; }, achievements: function () { return { id: 'hall', focus: 'plinths' }; },
       titles: function () { return { id: 'hall', focus: 'firsts' }; }, collection: function () { return { id: 'hall', focus: 'finds' }; }, records: function () { return { id: 'hall', focus: 'lectern' }; }, guide: function () { return { id: 'hall', focus: 'lectern' }; }
@@ -643,7 +643,8 @@
           break;
         case 'mkgear': H.closePop(); st8.mk.hl = +b.getAttribute('data-id'); navTo('market'); break;
         case 'mkof': H.closePop(); st8.mk.key = k; st8.mk.q = ''; st8.mk.grp = 'all'; st8.mk.have = false; clearMk(); navTo('market'); break;
-        // orders
+        // orders (a card: the 3D board looks at its sheet, again: at the whole board; so does the mouse over it)
+        case 'osheet': var os = b.getAttribute('data-id'); st8.ordPin = '' + st8.ordPin === os ? null : os; st8.ordHover = null; break;
         case 'ofill':
           var oid = +b.getAttribute('data-id');
           res = act(function (S) { return A.fillOrder(S, oid); });
@@ -683,6 +684,11 @@
       }
       return { res: res };
     };
+    var ordT = 0;
+    document.addEventListener('mouseover', function (e) {
+      if (st8.page !== 'orders') { st8.ordHover = null; return; } var c = e.target && e.target.closest ? e.target.closest('#page .ord') : null, id = c ? c.getAttribute('data-oid') : null;
+      clearTimeout(ordT); ordT = setTimeout(function () { st8.ordHover = id; }, id ? 180 : 450);   // (not at every card the mouse crosses)
+    });
     // typing: the value is kept (re-renders keep it); search boxes re-filter; the market's quote follows the amount
     RX.input = function (ev) {
       var t = ev.target, k = t.getAttribute && t.getAttribute('data-in'); if (!k) return false;

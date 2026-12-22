@@ -32,7 +32,7 @@
       var t0 = performance.now();
       while (P.rlLaying && performance.now() - t0 < 3) {
         if (!P.rlJob) { if (!P.rlNext) { P.rlLaying = false; P.pend--; break; } var d = P.rlNext; P.rlNext = null; P.rlJob = syn(P, d, P.rlWas || null); P.rlWas = d; }
-        try { if (P.rlJob.next().done) P.rlJob = null; } catch (e) { P.rlJob = null; console.warn('place ' + id + ': ' + (e && e.stack || e)); }
+        try { var st = P.rlJob.next(); if (st.done) P.rlJob = null; else if (st.value === 'wait') break; } catch (e) { P.rlJob = null; console.warn('place ' + id + ': ' + (e && e.stack || e)); }
       }
       // (what stands further off along the place than the view reaches is left out altogether)
       if (P.cam) for (var i = 0, L = P.group.children, w = def.reach || 9; i < L.length; i++) if (L[i].isGroup) L[i].visible = Math.abs(L[i].position.x - P.cam.tx) < w;
@@ -193,6 +193,26 @@
   var MUD = { rows: 1, cols: 1, col: [84, 65, 50], grass: [98, 96, 60], earth: true, vary: 0, joint: 0.0001, rough: 0.95, polish: 0, size: 2.6 };
   var LIME = { dark: 0.62, rows: 5, cols: 3, col: [158, 150, 137], vary: 0.17, joint: 0.0045, rough: 0.86, polish: 0, size: 1.5 }, SLAB = { dark: 0.5, rows: 3, cols: 3, col: [112, 105, 97], vary: 0.24, joint: 0.004, rough: 0.42, polish: 0.75, size: 1.8 }, SMOOTH = { dark: 0.8, rows: 1, cols: 1, col: [176, 168, 153], vary: 0, joint: 0.0001, rough: 0.7, polish: 0.35, size: 1.1 }, FOOT = { dark: 0.4, rows: 7, cols: 4, col: [128, 118, 106], vary: 0.34, joint: 0.006, rough: 0.9, polish: 0, size: 1.4 };
 
+  // tools hung on a rail of oak: work3d's own art (afk/art/<name>.js, painted by its corners), each as long as it says, its head up
+  function toolRail(P, x, y, z, list) {
+    var T = P.T, S = P.S.rbox, n = list.length, w = n * 0.135 + 0.08, g = new T.Group(), rail = new T.Mesh(S(w, 0.055, 0.028, 0.006).clone(), wood(P)); g.add(rail);
+    list.forEach(function (t, i) { var p = new T.Mesh(new T.CylinderGeometry(0.0055, 0.0055, 0.05, 8).rotateX(Math.PI / 2), iron(P)); p.position.set((i - (n - 1) / 2) * 0.135, -0.004, 0.03); g.add(p); });
+    var H = P.add(fuse(T, g), { x: x, y: y, z: z, cast: false });
+    list.forEach(function (t, i) {
+      art(t[0], function (d) {
+        if (!d || P.dead) return; var b = function (s, A) { var q = atob(s), u = new Uint8Array(q.length); for (var k = 0; k < q.length; k++) u[k] = q.charCodeAt(k); return new A(u.buffer); };
+        var p = b(d.p, Uint16Array), nn = b(d.n, Int8Array), cc = b(d.c, Uint8Array), B = d.box, pos = new Float32Array(p.length), nor = new Float32Array(p.length), col = new Float32Array(p.length), k, h = B[4] - B[1], s = t[1] / h;
+        for (k = 0; k < p.length; k++) { var a = k % 3; pos[k] = (B[a] + (B[a + 3] - B[a]) * p[k] / 65535 - (a === 1 ? B[4] : (B[a] + B[a + 3]) / 2)) * s; nor[k] = nn[k] / 127; col[k] = Math.pow(cc[k] / 255, 2.2); }
+        var g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.BufferAttribute(pos, 3)); g2.setAttribute('normal', new T.BufferAttribute(nor, 3)); g2.setAttribute('color', new T.BufferAttribute(col, 3)); g2.setIndex(new T.BufferAttribute(b(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
+        // (laid flat to the wall: its thin way toward the room)
+        var m = new T.Mesh(g2, P.rlTool || (P.rlTool = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.15 }))), wx = (B[3] - B[0]), wz = (B[5] - B[2]); if (wz > wx) m.rotation.y = Math.PI / 2;
+        P.add(m, { into: H, x: (i - (n - 1) / 2) * 0.135, y: 0.012, z: 0.02 + Math.min(wx, wz) * s / 2, cast: false });
+      });
+    });
+    return H;
+  }
+  function art(name, fn) { var A = window.AFKArt || {}; if (A[name]) { fn(A[name]); return; } var s = document.createElement('script'); s.src = 'art/' + name + '.js'; s.onload = function () { fn((window.AFKArt || {})[name]); }; s.onerror = function () { fn(null); }; document.head.appendChild(s); }
+
   // lime plaster, as a tiled picture with its own unevenness
   function plaster(K, col, seed) {
     var T = K.T, c = canvas(512, 512), x = c.getContext('2d'); x.fillStyle = css(col); x.fillRect(0, 0, 512, 512); blotches(x, 512, 512, 60, 0.1, seed || 4); blotches(x, 512, 512, 16, 0.12, (seed || 4) + 9, '70,52,34');
@@ -214,8 +234,10 @@
       var o = want[i], k = o ? [o.name, o.people, o.cls, D.tierFor(o.lvl || 1)].join('|') : '', q = F[i];
       if (q && q.k !== k) { q.H.remove(); q.l.remove(); P.take(q.s); delete F[i]; q = null; }
       if (o && !q) {
-        var s = spots[i], H = P.figure({ cls: o.cls, people: o.people, gear: o.gear || gearOf(o), work: work }, { x: s.x, y: s.y || 0, z: s.z, yaw: s.yaw, hz: 30 }); if (!H) continue;
-        F[i] = { k: k, H: H, at: s, o: o, l: P.label(o.name, { x: s.x, y: 1, z: s.z }, s.cls || ''), s: P.add(new P.T.Group(), { x: s.x, y: s.y || 0, z: s.z, contact: [0.3, 0.26] }) }; yield;
+        var s = spots[i], H = P.figure({ cls: o.cls, people: o.people, gear: o.gear || gearOf(o), work: work }, { x: s.x, y: s.y || 0, z: s.z, yaw: s.yaw, hz: 30, ease: true }); if (!H) continue;
+        F[i] = { k: k, H: H, at: s, o: o, l: P.label(o.name, { x: s.x, y: 1, z: s.z }, s.cls || ''), s: P.add(new P.T.Group(), { x: s.x, y: s.y || 0, z: s.z, contact: [0.3, 0.26] }) };
+        // (the next one is called in when this one stands there: one figure's making at a time)
+        for (var t0 = performance.now(); H.wait && performance.now() - t0 < 5000;) yield 'wait';
       }
       if (F[i]) F[i].o = o;
     }
@@ -235,20 +257,21 @@
 
   // ================================================================== the market
   // the stalls, left to right: the page's groups each one sells (ui.js BAG_GROUPS), the goods on its counter and before it, its awning's dye
+  // (goods: [piece, x, height, z from the stall's middle, turn, size]: its own kind in quantity - a full counter, the shelf under it, a heap before it)
   var STALLS = [
-    { id: 'food', kinds: ['use', 'fish'], top: ['rl_goods_food', 'rl_goods_potions'], foot: ['rl_goods_food'], dye: 0xa8463c },
-    { id: 'plant', kinds: ['plant'], top: ['rl_goods_herbs', 'rl_goods_cloth'], foot: ['rl_goods_cloth'], dye: 0x5a8a5a },
-    { id: 'metal', kinds: ['metal'], top: ['rl_goods_bars', 'rl_goods_ore'], foot: ['rl_goods_ore', 'rl_goods_bars'], dye: 0x4a68a4 },
-    { id: 'wood', kinds: ['wood'], top: ['rl_goods_wood'], foot: ['rl_goods_wood', 'rl_goods_wood'], dye: 0xc08c30 },
-    { id: 'hide', kinds: ['hide'], top: ['rl_goods_hides'], foot: ['rl_goods_hides'], dye: 0x8a5a34 },
-    { id: 'goods', kinds: ['gem', 'goods', 'merchant'], top: ['rl_scales', 'rl_goods_potions'], foot: ['chest'], dye: 0x74588e }
+    { id: 'food', kinds: ['use', 'fish'], dye: 0xa8463c, goods: [['rl_goods_food', -0.3, 0.521, 0.04, 0.12, 0.95], ['rl_goods_potions', 0.04, 0.521, 0.04, -0.1, 0.95], ['rl_goods_food', 0.33, 0.521, 0.04, 1.8, 0.9], ['rl_goods_food', -0.24, 0.132, 0.06, 0.05, 0.95], ['rl_goods_food', 0.22, 0.132, 0.06, -0.1, 0.95], ['rl_goods_food', -0.43, 0, 0.6, 0.1, 1.15], ['rl_goods_food', 0.03, 0, 0.62, -0.15, 1.15], ['rl_goods_food', -0.2, 0.282, 0.6, 0.3, 1.0924999999999998]] },
+    { id: 'plant', kinds: ['plant'], dye: 0x5a8a5a, goods: [['rl_goods_herbs', -0.3, 0.521, 0.04, 0.1, 0.92], ['rl_goods_herbs', 0.03, 0.521, 0.04, 1.7, 0.9], ['rl_goods_cloth', 0.34, 0.521, 0.04, 0.1, 0.82], ['rl_goods_cloth', -0.24, 0.132, 0.06, 0.05, 0.9], ['yarn_basket', 0.24, 0.132, 0.08, 0, 0.9], ['rl_goods_herbs', -0.42, 0, 0.6, 0.2, 1.2], ['yarn_basket', -0.06, 0, 0.68, 0, 0.95], ['rl_goods_herbs', -0.1, 0, 1.02, 1.3, 0.9]] },
+    { id: 'metal', kinds: ['metal'], dye: 0x4a68a4, goods: [['rl_goods_bars', -0.33, 0.521, 0.04, 1.6, 1.25], ['rl_goods_ore', 0.02, 0.521, 0.04, 0.1, 0.98], ['rl_goods_bars', 0.35, 0.521, 0.04, 1.4, 1.25], ['rl_goods_ore', -0.24, 0.132, 0.06, 0.05, 0.95], ['rl_goods_ore', 0.22, 0.132, 0.06, -0.1, 0.95], ['rl_goods_ore', -0.43, 0, 0.6, 0.2, 1.2], ['rl_goods_bars', -0.05, 0, 0.62, 1.5, 1.4], ['rl_goods_bars', -0.05, 0.29, 0.62, 1.7, 1.25]] },
+    { id: 'wood', kinds: ['wood'], dye: 0xc08c30, goods: [['rl_goods_wood', -0.23, 0.521, 0.04, 0.05, 1.02], ['rl_goods_wood', 0.25, 0.521, 0.04, -0.06, 1.02], ['rl_goods_wood', -0.24, 0.132, 0.06, 0.05, 0.95], ['rl_goods_wood', 0.22, 0.132, 0.06, -0.1, 0.95], ['rl_goods_wood', -0.45, 0, 0.6, 0.1, 1.25], ['rl_goods_wood', 0.05, 0, 0.62, -0.15, 1.25], ['rl_goods_wood', -0.2, 0.306, 0.6, 0.3, 1.1875], ['rl_goods_wood', 0.42, 0, 0.72, 0.5, 0.9]] },
+    { id: 'hide', kinds: ['hide'], dye: 0x8a5a34, goods: [['rl_goods_hides', -0.31, 0.521, 0.04, 0.12, 0.98], ['rl_goods_hides', 0.01, 0.521, 0.04, -0.1, 0.98], ['rl_goods_hides', 0.32, 0.521, 0.04, 0.2, 0.98], ['rl_goods_hides', -0.24, 0.132, 0.06, 0.05, 1.05], ['rl_goods_hides', 0.22, 0.132, 0.06, -0.1, 1.05], ['rl_goods_hides', -0.46, 0, 0.6, 0.1, 1.3], ['rl_goods_hides', 0.06, 0, 0.62, -0.15, 1.3], ['rl_goods_hides', -0.2, 0.364, 0.6, 0.3, 1.2349999999999999], ['tanning_frame', 0.92, 0, -0.42, -0.35, 1, [0.6, 0.22]]] },
+    { id: 'goods', kinds: ['gem', 'goods', 'merchant'], dye: 0x74588e, goods: [['coin_chest', -0.3, 0.521, 0.02, 0.2, 0.72], ['rl_scales', 0.03, 0.521, 0.02, -0.1, 0.98], ['rl_goods_potions', 0.34, 0.521, 0.04, 0.1, 0.8], ['rl_goods_ore', -0.24, 0.132, 0.06, 0.05, 0.9], ['rl_goods_potions', 0.22, 0.132, 0.06, 0, 0.95], ['coin_chest', -0.36, 0, 0.62, 0.35, 1.05, [0.5, 0.36]], ['rl_goods_potions', 0.1, 0, 0.66, -0.2, 1.1]] }
   ];
   var SX = 1.95, SZ = -1.42, mkSpots = { street: { cam: { x: 0.5, y: 1.0, z: 3.4, tx: 0.5, ty: 0.68, tz: -1 }, fit: [4.2, 1.7], stand: heroSpot(0.05, -0.28, 0.5) } };
   var MKNAME = { street: 'The whole street', food: 'Food and draughts', plant: 'Herbs and cloth', metal: 'Ore and bars', wood: 'Wood', hide: 'Hides and leather', goods: 'Gems and goods' };
   function stallX(i) { return (i - 2.5) * SX; }
   STALLS.forEach(function (s, i) { var x = stallX(i); mkSpots[s.id] = { cam: { x: x + 0.25, y: 0.98, z: 2.6, tx: x + 0.05, ty: 0.62, tz: SZ }, fit: [1.9, 1.42], stand: heroSpot(x + 0.72, -0.62, -Math.PI / 2 - 0.3) }; });
   add('market', {
-    name: 'the market', first: 'street', spots: mkSpots, order: ['street'].concat(STALLS.map(function (s) { return s.id; })),
+    name: 'the market', ease: true, first: 'street', spots: mkSpots, order: ['street'].concat(STALLS.map(function (s) { return s.id; })),
     label: function (s) { return MKNAME[s]; }, stand: heroSpot(0, -0.3, 0), aisle: -0.2, drift: 0.045,
     look: { fog: 0x1a1a2a, near: 3.5, far: 17 },
     light: { hemi: [0xa8b0d8, 0x241a14, 0.5], key: [0xffc890, 0.55], rim: [0x8098e0, 1.0], torch: 0.12, sun: 0.3 },
@@ -296,15 +319,13 @@
         hx += w + (R() < 0.3 ? 0.5 : 0.04); n++; yield;
       }
       // what stands about between the stalls
-      for (var p of [['salt_barrel', -3.95, -2.0, 0, 1.1], ['rl_goods_hides', 0.0, -1.95, 0.4, 1], ['rl_goods_cloth', 0.04, -1.5, -0.2, 0.7], ['salt_barrel', 3.86, -1.95, 1, 1.1], ['rl_goods_wood', -1.95, -1.95, -0.3, 1]]) P.prop(p[0], { x: p[1], z: p[2], rot: p[3], scale: p[4], cast: false, contact: [0.34 * p[4], 0.32 * p[4]] });
+      for (var p of [['salt_barrel', -3.95, -2.0, 0, 1.1], ['salt_barrel', -0.05, -1.95, 1, 1.1]]) P.prop(p[0], { x: p[1], z: p[2], rot: p[3], scale: p[4], cast: false, contact: [0.34 * p[4], 0.32 * p[4]] });
       K.prop('sacks', 2.0, -2.0, { rot: 0.5, seed: 5, scale: 0.8 }); yield;
       K.motes({ n: 90, x0: -5, x1: 6, z0: -3, z1: 1, y0: 0.4, y1: 1.7, col: 0xffc070, size: 0.012 });
       // the stalls, their goods and their lanterns
       var stall = function (s, i) {
         var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, cast: false, contact: [1.15, 0.5], onReady: function (o) { dye(P, o, s.dye); } }); st.userData.stall = s.id;
-        s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.521, z: SZ + 0.04, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.62, cast: false }); });
-        [-0.26, 0.22].forEach(function (dx, j) { P.prop(s.foot[j % s.foot.length] === 'chest' ? 'rl_goods_potions' : s.foot[j % s.foot.length], { x: x + dx, y: 0.132, z: SZ + 0.02, rot: j ? 0.1 : -0.12, scale: 0.55, cast: false /* in the awning's own shade */ }); });
-        s.foot.forEach(function (g, j) { var o = { x: x + (j ? 0.36 : -0.38), z: SZ + 0.52 + j * 0.06, rot: j ? -0.5 : 0.35, scale: 0.72, contact: [0.34, 0.28] }; if (g === 'chest') { o.scale = 0.75; o.seed = 4; P.piece('lchest', o); } else P.prop(g, o); });
+        s.goods.forEach(function (g) { P.prop(g[0], { x: x + g[1], y: g[2], z: SZ + g[3], rot: g[4], scale: g[5], cast: false, contact: g[2] ? null : g[6] || [0.36 * g[5], 0.32 * g[5]] }); });
         var L = lantern(P, x - 0.02, HB + 0.26, -0.8, 0.2, 1.25); (P.rlLamps || (P.rlLamps = {}))[s.id] = L.userData.lamp;
       };
       for (i = 0; i < STALLS.length; i++) { stall(STALLS[i], i); yield; }
@@ -345,7 +366,7 @@
   // ================================================================== the guild hall
   var BX = 0, BZ = -1.72, GZ = -2.0;
   add('guild', {
-    name: 'the Guild of Hands', first: 'board', stand: heroSpot(0.82, -0.85, -Math.PI / 2 - 0.35), aisle: -0.35, drift: 0.04,
+    name: 'the Guild of Hands', ease: true, first: 'board', stand: heroSpot(0.82, -0.85, -Math.PI / 2 - 0.35), aisle: -0.35, drift: 0.04,
     look: { fog: 0x140e0a, near: 3.5, far: 13 },
     light: { hemi: [0xe8d4b8, 0x2a1a10, 0.42], key: [0xffd8a4, 0.6], rim: [0xffb070, 0.45], torch: 0.18, sun: 0.35 },
     spots: {
@@ -363,6 +384,9 @@
       for (x = -6; x < 7; x += 0.27) K.beam(bd, x, -0.05, GZ, x + 0.266, 0, 5, function () { return 0.86 + 0.14 * Math.sin(x * 37); }); yield;
       K.wall({ mat: pl, x0: -6, x1: 7, z: GZ, h: H, ao: function (u, y) { return 0.55 + 0.45 * Math.min(1, (H - y) / 0.7); } });
       K.block(st, -6, 0, GZ, 7, 0.36, GZ + 0.07, function (a, y) { return 0.55 + y; }); K.beam(wd, -6, 0.36, GZ, 7, 0.44, GZ + 0.1, function () { return 0.85; }); yield;
+      // panelling up to the sills, a rail over the windows, a brace in every bay
+      for (x = -6; x < 7; x += 0.172) K.beam(bd, x, 0.43, GZ, x + 0.166, 0.72, GZ + 0.025 + (Math.sin(x * 91) > 0 ? 0.004 : 0), function () { return 0.78 + 0.2 * Math.sin(x * 57); });
+      K.beam(wd, -6, 0.72, GZ, 7, 0.765, GZ + 0.06, function () { return 0.95; }); K.beam(wd, -6, 1.56, GZ, 7, 1.63, GZ + 0.06, function () { return 0.75; }); yield;
       for (x = -5.6; x < 7; x += 1.42) { K.beam(wd, x - 0.07, 0.44, GZ, x + 0.07, H, GZ + 0.09, function () { return 0.8; });
         [-1, 1].forEach(function (s) { var m = new T.Mesh(K.S.rbox(0.06, 0.52, 0.06, 0.01).clone(), wd); m.rotation.z = s * 0.8; K.add(m, { at: [x + s * 0.2, H - 0.27, GZ + 0.06], merge: true, cast: true }); });
         K.beam(wd, x - 0.08, H - 0.02, GZ, x + 0.08, H + 0.14, 4, function () { return 0.7; }); yield; }
@@ -380,6 +404,10 @@
       P.prop('hearth_stone', { cast: false, x: -3.95, z: GZ + 0.08, contact: [1.2, 0.4], onReady: function () { P.flame(-4.0, 0.1, GZ + 0.33, 1.1); P.flame(-3.88, 0.1, GZ + 0.36, 0.85); P.glow(-3.95, 0.28, GZ + 0.5, 1.2, 0xff8a30, 0.45); P.lamp(-3.8, 0.4, GZ + 0.75, 0xff8a3c, 2.2, 3.4, 0.2); } });
       P.prop('arm_chair', { cast: false, x: -3.12, z: -1.3, rot: -0.7, contact: true }); P.prop('rl_goods_food', { x: -1.72, z: GZ + 0.4, rot: 0.3, scale: 0.8, contact: [0.34, 0.34] });
       P.furn('ltable', { x: -2.5, z: GZ + 0.42, tint: [0.62, 0.56, 0.5], contact: [0.85, 0.4] }); yield;
+      // the tools of the trades on their boards, a desk, the wool and the herbs
+      toolRail(P, -2.06, 1.24, GZ + 0.05, [['pickaxe', 0.42], ['woodaxe', 0.4], ['smithhammer', 0.27], ['tongs', 0.3], ['saw', 0.36], ['shears', 0.2]]); yield;
+      toolRail(P, 3.62, 1.3, GZ + 0.05, [['sickle', 0.24], ['mallet', 0.22], ['headknife', 0.17], ['ladle', 0.24], ['fryingpan', 0.26], ['skinknife', 0.17]]); yield;
+      P.prop('reading_desk', { x: 4.75, z: -1.45, rot: -0.5, cast: false, contact: true }); P.prop('yarn_basket', { x: -1.32, z: -1.62, contact: true }); P.prop('herb_shelf', { x: 4.3, z: GZ + 0.1, cast: false, contact: true });
       P.prop('rl_orderboard', { cast: false, x: BX, z: BZ, contact: [1.35, 0.3], onReady: function () { P.rlBoard = true; } }); yield;
       P.prop('rl_counter', { cast: false, x: 2.7, z: -1.12, contact: [1.4, 0.45] }); yield;
       P.prop('rl_scales', { x: 3.02, y: CTOP, z: -1.14, rot: -0.15 }); yield; P.prop('coin_chest', { x: 2.52, y: CTOP, z: -1.17, rot: 0.2, scale: 0.6, none: function (h) { P.piece('lchest', { into: h, scale: 1.1 }); } }); yield;
@@ -392,7 +420,7 @@
       // the board: a sheet an open order, in the order's own place (a sheet comes with a glint, one that is filled goes)
       var S = P.rlSheets || (P.rlSheets = {}), used = {}, T = P.T;
       d.orders.forEach(function (o) { used[o.id] = 1; });
-      for (var id in S) if (!used[id]) { P.take(S[id].h); delete S[id]; }
+      for (var id in S) if (!used[id]) { P.take(S[id].h); delete S[id]; delete P.def.spots['o' + id]; }
       var taken = {}; for (id in S) taken[S[id].slot] = 1;
       for (var o of d.orders) {
         var k = JSON.stringify(o), q = S[o.id]; if (q && q.k === k) continue;
@@ -400,6 +428,8 @@
         var c = card(P, SHW, SHH, 384, function (x, w, h) { sheet(x, w, h, o); }, { curl: 0.05, rough: 0.95 }), g = new T.Group(), nail = new T.Mesh(new T.SphereGeometry(0.008, 10, 8), iron(P)); nail.position.set(0, SHH / 2 - 0.016, 0.006); g.add(c, nail);
         var col = slot % 3, row = slot / 3 | 0;
         S[o.id] = { k: k, slot: slot, ready: o.ready, h: P.add(g, { x: BX + (col - 1) * (SHW + 0.026), y: PANY - (row - 0.5) * (SHH + 0.015), z: BZ + PANZ, glint: !!was && !q }) };
+        // (a card on the page looks at its own sheet: ui's focus 'o' + id)
+        var sx = BX + (col - 1) * (SHW + 0.026), sy = PANY - (row - 0.5) * (SHH + 0.015); P.def.spots['o' + o.id] = { cam: { x: sx + 0.06, y: sy + 0.05, z: -0.4, tx: sx, ty: sy, tz: BZ }, fit: [0.6, 0.46], stand: P.def.stand };
         S[o.id].h.rotation.z = ((hash(o.id) % 100) / 100 - 0.5) * 0.07; yield;
       }
       // what the first four orders ask for, by the board
@@ -437,9 +467,9 @@
     camp: { cam: { x: 1.36, y: 1.12, z: 3.4, tx: 1.38, ty: 0.7, tz: -1.4 }, fit: [5.3, 1.8] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.3, -0.75, -Math.PI / 2 - 0.4) } };
   HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.12, y: 0.95, z: 1.6, tx: x, ty: 0.32, tz: HZ }, fit: [1.5, 1.3], stand: heroSpot(x - 0.42, -1.88, 0.75) }; });
   add('warcamp', {
-    name: 'the war camp', first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
+    name: 'the war camp', ease: true, first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
     label: function (s, d) { var m = /^heap(\d)/.exec(s), c = m && d && d.cats[+m[1]]; return c ? c.name + ' ' + c.pct + '%' : s === 'mount' ? 'The tether' : m ? 'No heap now' : 'The whole camp'; }, stand: heroSpot(0.2, -0.85, -Math.PI / 2 - 0.3), aisle: -0.3, drift: 0.045, spots: warSpots,
-    look: { fog: 0x8d99a6, near: 5, far: 24 },
+    look: { fog: 0x9aa5b0, near: 3.2, far: 17 },
     light: { hemi: [0xdce8f8, 0x4a4234, 0.85], key: [0xfff0dc, 1.05], rim: [0xc4d8f4, 0.95], torch: 0.1, sun: 0.8 },
     build: function* (K, P) {
       var T = K.T, x, R = K.rng(41), j;
@@ -448,7 +478,8 @@
       K.ground({ mat: mud, x0: -26, x1: 28, z0: -22, z1: 8, step: 0.5, uv: { s: 1, r: 0.3 }, vary: 0.3, seed: 43, height: function (x, z) { return z < -4 ? (Math.sin(x * 0.7) + Math.cos(z * 0.9 + x * 0.3)) * 0.05 * Math.min(1, (-4 - z) / 2) : 0; } }); yield;
       K.grass({ x0: -9, x1: 11, z0: -7, z1: 0.9, n: Math.round(13000 * K.q.grass), h: [0.04, 0.12], tint: [1.25, 0.86, 0.7], sun: [0.3, 1, 0.4], sunCol: [0.9, 0.9, 0.8], dens: function (x, z) { return z < -3.6 ? 0.8 : z > -2.3 ? 0.05 : 0.3; } }); yield;
       K.decals({ kind: 'stain', n: 46, x0: -5, x1: 7, z0: -3, z1: 1.4, s: [0.6, 1.7], seed: 45 }); K.decals({ kind: 'litter', n: 30, x0: -5, x1: 7, z0: -3, z1: 1.2, s: [0.25, 0.6], seed: 46 }); yield;
-      K.add(K.trees([{ kind: 'pine', x: -6.6, z: -6.6, scale: 1.2, seed: 3 }, { kind: 'pine', x: 7.6, z: -7, scale: 1.35, seed: 4 }, { kind: 'pine', x: 2.4, z: -8, scale: 1.2, seed: 5 }, { kind: 'pine', x: -1.8, z: -7.6, scale: 1.05, seed: 6 }], { tint: [0.6, 0.72, 0.66], bark: [0.7, 0.66, 0.6] }), { cast: false }); yield;
+      K.add(K.trees([[-8.2, -8.6, 0.62, 21], [-4.4, -9.6, 0.7, 25], [-0.9, -11, 0.66, 24], [2.9, -10.2, 0.72, 31], [6.4, -9, 0.64, 26], [9.6, -9.8, 0.7, 27]].map(function (t) { return { kind: 'oak', x: t[0], z: t[1], scale: t[2], seed: t[3] }; }), { tint: [1.05, 1.0, 0.72], bark: [0.78, 0.72, 0.66] }), { cast: false }); yield;
+      K.mist({ y: 0.9, x0: -20, x1: 22, z0: -13, z1: -6.5, col: '200,208,216', opacity: 0.5, layers: 2 });
       K.mist({ y: 0.12, x0: -16, x1: 18, z0: -12, z1: -2.4, col: '214,222,230', opacity: 0.34, layers: 2 }); yield;
       for (j = 0; j < 11; j++) { P.prop('rl_palisade', { x: -9.4 + j * 1.86, z: -4.1 - 0.02 * Math.pow(j - 5.5, 2), rot: (j - 5.5) * -0.025 }); if (j % 2) yield; }
       P.prop('rl_tent', { x: -0.75, z: -3.0, rot: 0.12, contact: [1.7, 1.4] }); P.prop('rl_tent', { x: -3.9, z: -2.75, rot: 0.5, contact: [1.7, 1.4], scale: 0.92 }); P.prop('rl_tent', { x: 5.55, z: -2.7, rot: -0.5, contact: [1.7, 1.4], scale: 0.95 }); P.prop('rl_tent', { x: 1.75, z: -3.3, rot: -0.05, contact: [1.7, 1.4], scale: 0.86 });
@@ -475,7 +506,7 @@
       for (var i = 0; i < 4; i++) {
         var c = d.active ? d.cats[i] : null, q = B[i]; if (q && (!c || q.id !== c.id)) { q.list.forEach(P.take); q.l.remove(); P.take(q.mat); B[i] = q = null; }
         if (!c) continue;
-        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label('', { x: HX[i], y: -0.03, z: HZ + 0.44 }, 'sub') }; }
+        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label('', { x: HX[i], y: i % 2 ? -0.19 : -0.03, z: HZ + 0.44 }, 'sub') }; }
         q.l.set(c.name + ' ' + c.pct + '%'); var n = c.pct <= 0 ? 0 : clamp(Math.ceil(c.pct / 100 * 6), 1, 9), nm = GOODS[c.kind];
         while (q.list.length > n) P.take(q.list.pop());
         while (q.list.length < n) { var a = PILE[q.list.length], z = STACK[nm] || 0.3; q.list.push(P.prop(nm, { x: HX[i] + a[0], y: 0.035 + a[2] * z * 0.8, z: HZ + a[1], rot: a[3], scale: 0.8, glint: !!was })); } yield;
@@ -501,7 +532,7 @@
   // ================================================================== the hall of the realm
   var PX = [0, -1.02, 1.02], PH = [0.58, 0.36, 0.24], PZ = -1.15, FX = 4.7, TX = -7.4, LX = -3.75, WZ = -2.3;
   add('hall', {
-    name: 'the hall of the realm', reach: 6.6, first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
+    name: 'the hall of the realm', ease: true, reach: 6.6, first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
     look: { fog: 0x181a22, near: 4.5, far: 18 },
     light: { hemi: [0xc0ccea, 0x2a241e, 0.4], key: [0xffe8c8, 0.7], rim: [0xa8c0f0, 1.0], torch: 0.1, sun: 0.5 },
     spots: {
@@ -551,7 +582,7 @@
       P.prop('rl_lectern', { x: LX, z: -1.25, rot: 0.25, contact: [0.4, 0.4] });
       [[-0.42, -1.5], [0.36, -1.6]].forEach(function (c, i) { var st = new T.Group(), p = new T.Mesh(new T.LatheGeometry([[0.1, 0], [0.09, 0.02], [0.03, 0.05], [0.014, 0.1], [0.014, 0.36], [0.028, 0.38], [0.014, 0.4], [0.014, 0.66], [0.05, 0.7], [0.052, 0.712], [0, 0.712]].map(function (v) { return new T.Vector2(v[0], v[1]); }), 22), iron(P)); st.add(p); P.add(st, { x: LX + c[0], z: c[1], contact: [0.2, 0.2] }); candle(P, LX + c[0], 0.712, c[1], 0.027, 0.15); P.lamp(LX + c[0], 1.02, c[1] + 0.15, 0xffb468, 0.9, 2.2, 0.08); });
       banner(P, 'hearth', FAC.hearth, { x: 0, y: 2.05, z: WZ + 0.05, w: 0.62, h: 1.25, wind: 0.01 }); yield; banner(P, 'thorn', FAC.thorn, { x: LX - 0.05, y: 1.95, z: WZ + 0.05, w: 0.55, h: 1.1, wind: 0.01 });
-      P.lamp(0.2, 2.0, 0.35, 0xfff0d8, 2.4, 4.2, 0); P.lamp(FX, 1.7, -1.2, 0xffe0b0, 1.5, 3.2, 0); P.lamp(TX, 1.7, -1.2, 0xffe0b0, 1.5, 3.4, 0);
+      P.lamp(0.2, 2.0, 0.35, 0xfff0d8, 2.4, 4.2, 0); P.lamp(FX, 1.7, -1.2, 0xffe0b0, 1.9, 3.2, 0); P.lamp(TX, 1.7, -1.2, 0xffe0b0, 1.5, 3.4, 0);
     },
     sync: function* (P, d, was) {
       var T = P.T, i;
@@ -565,8 +596,8 @@
       var shield = function (f, i) {
         var k = f.holder + '|' + f.faction + '|' + f.you, q = S[i], row = i < 5 ? 0 : 1, x = FX + (row ? (i - 6.5) : (i - 2)) * 0.46, y = row ? 0.62 : 1.24; if (q && q.k === k) return;
         if (q) { P.take(q.p); if (q.sig) P.take(q.sig); }
-        q = S[i] = { k: k, id: f.id, on: !!f.holder, h: q ? q.h : P.prop('rl_shield', { x: x, y: y - 0.02, z: WZ + 0.015, scale: 0.92, onReady: function (o) { S[i].art = o; if (S[i].on) paint(P, S[i], f); } }), art: q ? q.art : null };
-        if (q.art && q.on) paint(P, q, f);
+        q = S[i] = { k: k, id: f.id, on: !!f.holder, h: q ? q.h : P.prop('rl_shield', { x: x, y: y - 0.02, z: WZ + 0.015, scale: 0.92, onReady: function (o) { S[i].art = o; bare(P, S[i]); if (S[i].on) paint(P, S[i], f); } }), art: q ? q.art : null };
+        if (q.art) bare(P, q); if (q.art && q.on) paint(P, q, f);
         q.p = P.add(plate(P, 0.42, 0.1, [f.name, f.holder ? f.holder : 'unclaimed'], !f.holder), { x: x, y: y - 0.085, z: WZ + 0.022, cast: false });
         if (was && q.on) { P.burst(x, y + 0.2, WZ + 0.2, 0xffd890, 40, 0.7); }
       };
@@ -606,12 +637,16 @@
     }, { rough: 0.5, metal: 0.35 });
     c.position.z = 0.006; g.add(c); return g;
   }
+  // a shield nobody holds: dark bare wood; a claimed one's own pale ground under its paint
+  function bare(P, q) {
+    q.art.traverse(function (m) { if (!m.isMesh) return; var o = m.userData.rlMat || (m.userData.rlMat = m.material); if (q.on) { m.material = o; return; } if (!P.rlBare) { P.rlBare = o.clone(); P.rlBare.color.setRGB(0.085, 0.052, 0.032); P.rlBare.roughness = 1; } m.material = P.rlBare; });
+  }
   // the holder's colours and the title's sign painted on a shield's own face: its shape again, the paint laid straight on from the front
   function paint(P, q, f) {
     var T = P.T, C = FAC[f.faction] || GUILD, src = null; q.art.traverse(function (m) { if (m.isMesh && !src) src = m; }); if (!src) return; if (q.sig) P.take(q.sig);
     var g0 = src.geometry, g = P.rlShieldGeo; if (!g) { g = P.rlShieldGeo = new T.BufferGeometry(); g.setAttribute('position', g0.attributes.position.clone()); g.setAttribute('normal', g0.attributes.normal.clone()); g0.computeBoundingBox(); var b = g0.boundingBox, uv = new Float32Array(g0.attributes.position.count * 2), p = g0.attributes.position; for (var i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - b.min.x) / (b.max.x - b.min.x); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y); } g.setAttribute('uv', new T.BufferAttribute(uv, 2)); var ix = g0.index.array, n = g0.attributes.normal, keep = []; for (i = 0; i < ix.length; i += 3) if (n.getZ(ix[i]) > 0.35 && n.getZ(ix[i + 1]) > 0.35 && n.getZ(ix[i + 2]) > 0.35) keep.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(keep); }
     var c = canvas(320, 400), x = c.getContext('2d'), sh = function (k) { x.beginPath(); var W = 160 * k, t = 200 - 178 * k; x.moveTo(160 - W, t); x.lineTo(160 + W, t); x.bezierCurveTo(160 + W, 200 + 60 * k, 160 + W * 0.75, 200 + 130 * k, 160, 200 + 190 * k); x.bezierCurveTo(160 - W * 0.75, 200 + 130 * k, 160 - W, 200 + 60 * k, 160 - W, t); x.closePath(); };
-    x.save(); sh(0.85); x.clip(); x.fillStyle = css(C.field, 1.25); x.fillRect(0, 0, 320, 400); x.fillStyle = css(C.edge); x.fillRect(0, 0, 320, 78); blotches(x, 320, 400, 26, 0.16, hash(f.id)); x.lineWidth = 14; x.strokeStyle = css(C.edge); sh(0.83); x.stroke(); sign(x, f.id, 160, 200, 78, css(C.sign, 1.05), 0.12); x.restore();
+    x.save(); sh(0.85); x.clip(); x.fillStyle = css(C.field, 1.7); x.fillRect(0, 0, 320, 400); x.fillStyle = css(C.edge); x.fillRect(0, 0, 320, 78); blotches(x, 320, 400, 26, 0.16, hash(f.id)); x.lineWidth = 14; x.strokeStyle = css(C.edge); sh(0.83); x.stroke(); sign(x, f.id, 160, 200, 78, css(C.sign, 1.2), 0.12); x.restore();
     // (chips and scratches down to the wood)
     x.globalCompositeOperation = 'destination-out'; var R = rng(hash(f.id)); for (i = 0; i < 26; i++) { x.globalAlpha = 0.35 + R() * 0.5; x.beginPath(); x.ellipse(R() * 320, R() * 400, 1 + R() * 9, 0.6 + R() * 1.6, R() * 3, 0, 7); x.fill(); }
     var m = new T.Mesh(g, new T.MeshStandardMaterial({ map: texOf(T, c), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), w = new T.Group(); w.add(m); w.scale.setScalar(M);
