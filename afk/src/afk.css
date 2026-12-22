@@ -789,8 +789,9 @@ h3 small a { color: var(--dim); text-decoration: none; } h3 small a.on { color: 
 .wfac .wfn { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar.wbar { height: 15px; } .bar.wbar span { line-height: 13px; font-size: 10.5px; }
 .bar.wbar.f-hearth i { background: linear-gradient(#e6b350, #a87422); } .bar.wbar.f-thorn i { background: linear-gradient(#cf5a4c, #8a2a22); }
+.wcat.on { border-color: var(--gold-line); }
 .wcats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.wcat { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; display: flex; flex-direction: column; gap: 4px; }
+.wcat { cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; display: flex; flex-direction: column; gap: 4px; }
 .wch { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .wch b { font-size: 14px; }
 .wrow { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
 .wrow.mine span { color: var(--gold2); font-weight: 600; }

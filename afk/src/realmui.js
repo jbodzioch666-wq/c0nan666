@@ -11,6 +11,7 @@
  *   RX.pages[id] = { render(S) -> html, sig(S) -> string }      the pages (ids in RX.ids)
  *   RX.navLevel(S, id) -> { lvl, small, bang, bangText } | null    RX.navSig(S)
  *   RX.click(act, button, ev) -> undefined (not ours) | { res }      RX.input(ev)  (live previews; values into st8.inp)
+ *   RX.pages[id].place(S) -> { id, focus }   the 3D place the page shows (realm3d.js); RX.placeData(id, S) -> plain JSON of what it shows
  *   RX.events(list)    toasts and nav marks for the realm's events (achievements batched)
  * Every name, perk and number comes from data.js / the rules' views; nothing about the content is written here.
  * ========================================================================== */
@@ -294,7 +295,7 @@
 
     // ---- the war effort ---------------------------------------------------------------------------
     RX.pages.war = {
-      sig: function (S) { var W = S.realm.war; return Math.floor(S.realm.t / 60) + JSON.stringify(W.cur ? [W.cur.mine, W.cur.tier, W.cur.points] : null) + W.history.length + JSON.stringify(S.bag); },
+      sig: function (S) { var W = S.realm.war; return (st8.spot.warcamp || '') + '|' + Math.floor(S.realm.t / 60) + JSON.stringify(W.cur ? [W.cur.mine, W.cur.tier, W.cur.points] : null) + W.history.length + JSON.stringify(S.bag); },
       render: function (S) {
         var W = A.warView(S), foe = D.FACTION_IDS.filter(function (f) { return f !== S.faction; })[0];
         var h = pageHead('War Effort', null, DESC.war);
@@ -307,8 +308,8 @@
               return '<div class="wfac' + (f === S.faction ? ' mine' : '') + ' f-' + f + '">' + ico(iconUrl('faction_' + f), f === 'hearth' ? 'HC' : 'TC', 'sm navi') + '<span class="wfn">' + esc(faction(f)) + (f === S.faction ? ' <small>(you)</small>' : '') + '</span>' +
                 bar('wbar f-' + f, Math.min(1.5, W.progress[f]), 1.5, pct(W.progress[f], 1)) + '</div>';
             }).join('') + '<small>Progress: the mean over the four categories of what was sent against the goal (counted up to 150%). The higher faction wins.</small></div>';
-          h += '<h3>Categories</h3><div class="wcats">' + W.cats.map(function (c) {
-            return '<div class="wcat"><div class="wch"><b>' + esc(c.name) + '</b><small>' + c.kinds.map(function (k) { return esc(matName(k + D.tierFor(S.hero.lvl)).replace(/^\S+ /, '')); }).join(', ') + ' of any tier</small><span class="sp"></span><small>you sent <b>' + fmt(c.mine) + '</b></small></div>' +
+          h += '<h3>Categories</h3><div class="wcats">' + W.cats.map(function (c, i) {
+            return '<div class="wcat' + (st8.spot.warcamp === 'heap' + i ? ' on' : '') + '" data-act="wcat" data-i="' + i + '"><div class="wch"><b>' + esc(c.name) + '</b><small>' + c.kinds.map(function (k) { return esc(matName(k + D.tierFor(S.hero.lvl)).replace(/^\S+ /, '')); }).join(', ') + ' of any tier</small><span class="sp"></span><small>you sent <b>' + fmt(c.mine) + '</b></small></div>' +
               D.FACTION_IDS.map(function (f) { return '<div class="wrow' + (f === S.faction ? ' mine' : '') + '"><span>' + esc(faction(f).replace(/^The /, '').split(' ')[0]) + '</span>' + bar('wbar f-' + f, c.total[f], c.goal[f], c.pct[f].toFixed(1) + '% of ' + fmt(c.goal[f])) + '</div>'; }).join('') + '</div>';
           }).join('') + '</div>';
           // turn-ins: the bag's wanted goods
@@ -547,6 +548,60 @@
         (W ? W.points : '-') + R.market.listings.length + R.market.buys.length + R.market.gear.length + Math.floor(R.wall / 600000);
     };
 
+    // ---- the 3D places (realm3d.js) ---------------------------------------------------------------------
+    // which place a page shows and where it looks; the pages ui.js draws itself (merchant, collection) ask RX.placeOf too
+    var SPOT_OF = { use: 'food', fish: 'food', metal: 'metal', wood: 'wood', plant: 'plant', hide: 'hide', gem: 'goods', goods: 'goods' };
+    function stallOf(k) { return D.MATS[k] ? SPOT_OF[H.groupOf(D.MATS[k].kind)] || 'goods' : null; }
+    var PLACE = {
+      market: function () { return { id: 'market', focus: st8.spot.market || 'street' }; }, merchant: function () { return { id: 'market', focus: 'goods' }; },
+      orders: function () { return { id: 'guild', focus: 'board' }; }, exchange: function () { return { id: 'guild', focus: 'counter' }; }, daily: function () { return { id: 'guild', focus: 'daily' }; },
+      war: function (S) { return { id: 'warcamp', focus: st8.spot.warcamp || 'camp' }; },
+      realm: function () { return { id: 'hall', focus: 'plinths' }; }, leaderboards: function () { return { id: 'hall', focus: 'plinths' }; }, achievements: function () { return { id: 'hall', focus: 'plinths' }; },
+      titles: function () { return { id: 'hall', focus: 'firsts' }; }, collection: function () { return { id: 'hall', focus: 'finds' }; }, records: function () { return { id: 'hall', focus: 'lectern' }; }, guide: function () { return { id: 'hall', focus: 'lectern' }; }
+    };
+    RX.placeOf = function (p) { return PLACE[p] || null; };
+    IDS.forEach(function (p) { if (RX.pages[p] && PLACE[p]) RX.pages[p].place = function (S) { return S.realm ? PLACE[p](S) : null; }; });
+    // the rivals about now, no two of one people (they share a body) and none of the hero's own
+    function folk(S, skip, n) {
+      var seen = {}; seen[S.people] = 1;
+      return A.rivalsView(S).filter(function (r) { return r.online; }).filter(function (r) { if (seen[r.people]) return false; seen[r.people] = 1; return true; }).slice(skip, skip + n).map(who);
+    }
+    function who(r) { return { name: r.name, people: r.people, cls: r.cls, lvl: r.lvl }; }
+    var kindOf = function (k) { return k.replace(/\d+$/, ''); };
+    RX.placeData = function (id, S) {
+      if (!S.realm) return null;
+      if (id === 'market') {
+        var key = st8.page === 'market' ? st8.mk.key : null, dv = key ? A.marketView(S, key) : null, it = null;
+        if (dv) { var p0 = A.marketPrice(S, key, Math.max(0, S.realm.t - 86400)), ch = p0 ? Math.round((dv.price / p0 - 1) * 1000) / 10 : 0; it = { key: key, name: dv.name, group: H.groupOf(D.MATS[key].kind), price: money(dv.price), change: ch, word: (ch > 0 ? '+' : '') + ch.toFixed(1) + '% in 24 h' }; }
+        return { item: it, shoppers: folk(S, 0, 3) };
+      }
+      if (id === 'guild') {
+        var ov = A.orderView(S), dv2 = A.dailyView(S), tk = ov.tokens;
+        return { orders: ov.board.map(function (o) { return { id: o.id, kind: kindOf(o.key), name: o.name || matName(o.key), n: o.n, filled: o.filled, ready: o.have >= o.left, diff: DIFF[o.diff] ? DIFF[o.diff].name + ' order' : '', pay: fmt(o.coins) + ' coins', pay2: o.tokens + ' guild tokens' }; }),
+          daily: dv2.tasks.map(function (t) { return { text: t.text, done: t.done }; }), tokens: tk, tokensText: fmt(tk) + ' guild tokens', visitors: folk(S, 3, 2) };
+      }
+      if (id === 'warcamp') {
+        var W = A.warView(S), foe = D.FACTION_IDS.filter(function (f) { return f !== S.faction; })[0], mate = A.rivalsView(S).filter(function (r) { return r.faction === S.faction && r.people !== S.people; }).sort(function (a, b) { return b.online - a.online || b.lvl - a.lvl; })[0], words = {};
+        [S.faction, foe].forEach(function (f) { words[f] = faction(f).replace(/^The /, '') + (W.active ? ' ' + pct(W.progress[f]) : ''); });
+        return { faction: S.faction, active: W.active, name: W.name || null, words: words, mountName: W.mount ? W.mount.name : '', mounts: D.FACTION_IDS.filter(function (f) { return D.REALM_MOUNTS[f] && W.mounts.indexOf(D.REALM_MOUNTS[f].id) >= 0; }),
+          progress: W.active ? { hearth: Math.round(W.progress.hearth * 100) / 100, thorn: Math.round(W.progress.thorn * 100) / 100 } : null, mate: mate ? who(mate) : null,
+          cats: W.active ? W.cats.map(function (c) { return { id: c.id, name: c.name, kind: c.kinds[0], pct: Math.round(c.pct[S.faction]), word: Math.round(c.pct[S.faction]) + '% of the goal' }; }) : [] };
+      }
+      if (id === 'hall') {
+        var bd = st8.page === 'leaderboards' ? st8.lb : st8.page === 'achievements' ? 'achievements' : 'level', lb = A.leaderboard(S, bd), rv = {}, col = S.collection || {}, tv = A.titlesView(S);
+        A.rivalsView(S).forEach(function (r) { rv[r.name] = r; });
+        var got = Object.keys(col).filter(function (k) { return D.COLLECTIBLES[k]; }), gear = {};
+        D.SLOTS.forEach(function (s) { var i = S.gear[s]; if (i) gear[s] = { tier: i.tier, rar: i.rar, base: i.base, fam: i.fam || (D.BASES[i.base] && D.BASES[i.base].fam) || null }; });
+        return { board: bd, boardName: lb.name, top: lb.top.slice(0, 3).map(function (r) { return { rank: r.rank, name: r.name, people: r.people, cls: r.cls, value: r.value, you: r.you, lvl: r.you ? S.hero.lvl : rv[r.name] ? rv[r.name].lvl : 1, gear: r.you ? gear : null }; }),
+          firsts: tv.firsts.map(function (f) { return { id: f.id, name: f.name, holder: f.holder ? f.holder.name : null, you: f.you, faction: !f.holder ? null : f.you ? S.faction : rv[f.holder.name] ? rv[f.holder.name].faction : null }; }),
+          found: got.length, foundText: got.length + ' of ' + Object.keys(D.COLLECTIBLES).length + ' collectibles found',
+          finds: got.filter(function (k) { return D.COLLECTIBLES[k].kind === 'trophy'; }).sort(function (a, b) { return (col[b].first || 0) - (col[a].first || 0) || (a < b ? -1 : 1); }).slice(0, 10).map(function (k) {
+            var Co = D.COLLECTIBLES[k], Z = A.zoneById(Co.zone), foe = Co.from === 'elite' ? Z.elite : Z.rares.filter(function (r) { return r.id === Co.from; })[0]; return { key: k, name: Co.name, zone: Z.name, roster: foe && foe.src !== 'extras' ? foe.roster || Z.roster : null, nm: foe ? foe.nm : null };
+          }) };
+      }
+      return null;
+    };
+
     // ---- clicks ------------------------------------------------------------------------------------
     function val(sel) { var n = H.el.page.querySelector(sel); return n ? n.value : null; }
     function clearMk() { ['mkn', 'mklp', 'mkln', 'mkbp', 'mkbn'].forEach(function (k) { delete st8.inp[k]; }); }
@@ -555,9 +610,9 @@
       switch (a) {
         // realm
         case 'rvsort': ev.preventDefault(); st8.rvSort = b.getAttribute('data-s'); break;
-        // market
-        case 'mkpick': st8.mk.key = k; clearMk(); break;
-        case 'mkgrp': st8.mk.grp = b.getAttribute('data-g'); break;
+        // market (the 3D place looks at the stall of the item or the group picked)
+        case 'mkpick': st8.mk.key = k; st8.spot.market = stallOf(k); clearMk(); break;
+        case 'mkgrp': st8.mk.grp = b.getAttribute('data-g'); st8.spot.market = st8.mk.grp === 'all' ? null : SPOT_OF[st8.mk.grp]; break;
         case 'mkhave': st8.mk.have = !st8.mk.have; break;
         case 'mksell': case 'mksellall':
           var sn = a === 'mksellall' ? null : Math.max(1, Math.floor(+val('[data-in="mkn"]') || 1));
@@ -603,7 +658,8 @@
             else H.toast('Bought ' + X.name + (res.title ? ': title "' + titleName(res.title) + '" earned' : res.bag ? ': bag ' + res.bag + ' slots' : res.offlineCap ? ': time away ' + Math.round(res.offlineCap / 3600) + ' h' : '') + '.');
           }
           break;
-        // war
+        // war (a category: the 3D camp looks at its heap, again: at the whole camp)
+        case 'wcat': st8.spot.warcamp = st8.spot.warcamp === 'heap' + b.getAttribute('data-i') ? null : 'heap' + b.getAttribute('data-i'); break;
         case 'wsend':
           var wn = b.getAttribute('data-n') ? +b.getAttribute('data-n') : null;
           res = act(function (S) { return A.warTurnIn(S, k, wn); });

@@ -1,0 +1,532 @@
+/* ==========================================================================
+ * DEPTHCRAWL AFK - realm3d.js  (the realm pages' 3D places: the market, the guild hall, the war camp, the hall of the realm)
+ * ==========================================================================
+ * Four places for places3d.js (AFKPlaces.add); scene3d shows them while a realm page is open. All that changes comes from the save, as plain
+ * JSON by realmui.js's placeData(id, S); nothing here reads the rules or makes up a name or a number.
+ *
+ *   market    a covered market at dusk: six stalls, one for each kind of goods the market trades (STALLS); the chosen item's stall is lit and
+ *             its slate shows the item and its price; up to three of the rivals who are online shop there. Data { item, shoppers }
+ *   guild     the hall of the Guild of Hands: the order board with a sheet pinned for each open order (a seal when the bag can fill it), a heap of
+ *             what each of the first orders asks for, three daily candles (lit when the task is done), the counter with the scales and the
+ *             token chest. Data { orders, daily, tokens, visitors }
+ *   warcamp   the hero's faction's camp on a cold morning: four heaps, one for each category of the campaign, as large as the faction's share of
+ *             the goal; both factions' banners as high as their progress; the faction's mount when it was earned; low fires and no heaps
+ *             between campaigns. Data { faction, active, name, cats, progress, mounts, mate }
+ *   hall      the great hall: three plinths with the top three of the shown board, nine shields for the realm firsts, a lectern with the record
+ *             book, the wall of finds. Data { board, top, firsts, finds, found, of }
+ *
+ * Units: P.M a metre (0.4914). The pieces are afk/art/props/rl_<name>.js (image-to-3D, tools/afk-realm/) and a few of the house's.
+ * ========================================================================== */
+(function () {
+  'use strict';
+  if (!window.AFKPlaces) return;
+  var D = window.AFK_DATA, PL = window.AFKPlaces, M = PL.UPM;
+  var SERIF = 'Georgia, "Times New Roman", serif';
+
+  // ------------------------------------------------------------------ small things all four use
+  function rng(s) { return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function canvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function texOf(T, c, srgb) { var t = new T.CanvasTexture(c); if (srgb !== false) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
+  function css(c, k) { k = k == null ? 1 : k; return 'rgb(' + Math.round(clamp(c[0] * k, 0, 255)) + ',' + Math.round(clamp(c[1] * k, 0, 255)) + ',' + Math.round(clamp(c[2] * k, 0, 255)) + ')'; }
+  // fine grain over a painted picture: threads (cloth), or specks (paper, plaster)
+  function grain(x, w, h, k, cloth, seed) {
+    var im = x.getImageData(0, 0, w, h), d = im.data, R = rng(seed || 7);
+    for (var j = 0; j < h; j++) { var row = (R() - 0.5) * k; for (var i = 0; i < w; i++) { var q = (j * w + i) * 4, n = (R() - 0.5) * k * 1.4 + (cloth ? row + ((i + j) & 1 ? k * 0.35 : -k * 0.35) + Math.sin(i * 0.9) * k * 0.3 : 0); d[q] = clamp(d[q] + n, 0, 255); d[q + 1] = clamp(d[q + 1] + n, 0, 255); d[q + 2] = clamp(d[q + 2] + n, 0, 255); } }
+    x.putImageData(im, 0, 0);
+  }
+  function blotches(x, w, h, n, a, seed, dark) {
+    var R = rng(seed || 3); for (var i = 0; i < n; i++) { var cx = R() * w, cy = R() * h, r = (0.06 + R() * 0.22) * w, g = x.createRadialGradient(cx, cy, 0, cx, cy, r), c = dark || (R() < 0.5 ? '0,0,0' : '255,244,220'); g.addColorStop(0, 'rgba(' + c + ',' + a * R() + ')'); g.addColorStop(1, 'rgba(' + c + ',0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+  }
+  // words set to fit a width, shrinking to a least size, then cut
+  function fitText(x, s, w, size, least, font) { for (var z = size; z >= least; z--) { x.font = (font || '') + z + 'px ' + SERIF; if (x.measureText(s).width <= w) return s; } while (s.length > 3 && x.measureText(s + '\u2026').width > w) s = s.slice(0, -1); return s + '\u2026'; }
+  function lines(x, s, w, most) { var out = [], cur = ''; s.split(' ').forEach(function (q) { var t = cur ? cur + ' ' + q : q; if (cur && x.measureText(t).width > w) { out.push(cur); cur = q; } else cur = t; }); if (cur) out.push(cur); if (out.length > most) { out.length = most; out[most - 1] += '\u2026'; } return out; }
+
+  // the signs the realm paints on its cloth and shields: strokes in a box -1 .. 1 (y down)
+  var SIGN = {
+    // the Compact's lit lamp; the Covenant's thorn branch; the Guild's open hand
+    hearth: function (x) { x.beginPath(); x.arc(0, -0.72, 0.16, 0, 7); x.stroke(); x.beginPath(); x.moveTo(-0.42, -0.5); x.lineTo(0.42, -0.5); x.lineTo(0.3, -0.34); x.lineTo(-0.3, -0.34); x.closePath(); x.fill(); x.strokeRect(-0.36, -0.3, 0.72, 0.86); x.fillRect(-0.48, 0.6, 0.96, 0.17);
+      x.beginPath(); x.moveTo(0, -0.2); x.bezierCurveTo(0.28, 0.1, 0.24, 0.42, 0, 0.44); x.bezierCurveTo(-0.24, 0.42, -0.28, 0.1, 0, -0.2); x.fill(); },
+    thorn: function (x) { x.beginPath(); x.moveTo(-0.1, 0.9); x.bezierCurveTo(-0.5, 0.3, 0.5, 0, 0, -0.9); x.stroke(); [[-0.16, 0.55, -1], [0.02, 0.22, 1], [0.13, -0.08, -1], [0.17, -0.36, 1], [0.1, -0.62, -1]].forEach(function (t) { x.beginPath(); x.moveTo(t[0], t[1] + 0.12); x.lineTo(t[0] + t[2] * 0.5, t[1] - 0.16); x.lineTo(t[0], t[1] - 0.1); x.closePath(); x.fill(); }); },
+    hand: function (x) { x.lineCap = 'round'; x.beginPath(); x.moveTo(-0.34, 0.1); x.lineTo(0.34, 0.1); x.lineTo(0.26, 0.72); x.quadraticCurveTo(0, 0.9, -0.24, 0.72); x.closePath(); x.fill(); var w = x.lineWidth; x.lineWidth = 0.17; [[-0.27, 0.1, -0.36, -0.55], [-0.08, 0.06, -0.12, -0.8], [0.1, 0.06, 0.12, -0.78], [0.27, 0.1, 0.34, -0.52], [0.28, 0.5, 0.64, 0.02]].forEach(function (f) { x.beginPath(); x.moveTo(f[0], f[1]); x.lineTo(f[2], f[3]); x.stroke(); }); x.lineWidth = w; },
+    // the nine realm firsts
+    rf_lvl60: function (x) { x.beginPath(); x.moveTo(-0.7, 0.7); x.lineTo(-0.1, -0.3); x.lineTo(0.15, 0.05); x.lineTo(0.35, -0.2); x.lineTo(0.8, 0.7); x.closePath(); x.fill(); x.beginPath(); x.moveTo(-0.1, -0.3); x.lineTo(-0.1, -0.9); x.stroke(); x.beginPath(); x.moveTo(-0.1, -0.9); x.lineTo(0.42, -0.72); x.lineTo(-0.1, -0.54); x.fill(); },
+    rf_lvl100: function (x) { x.beginPath(); x.moveTo(-0.7, 0.45); x.lineTo(-0.8, -0.4); x.lineTo(-0.36, 0); x.lineTo(0, -0.66); x.lineTo(0.36, 0); x.lineTo(0.8, -0.4); x.lineTo(0.7, 0.45); x.closePath(); x.fill(); x.fillRect(-0.7, 0.52, 1.4, 0.16); },
+    rf_gather100: function (x) { x.beginPath(); x.moveTo(-0.5, 0.8); x.lineTo(0.42, -0.42); x.stroke(); x.beginPath(); x.moveTo(-0.34, -0.72); x.quadraticCurveTo(0.42, -0.86, 0.8, 0.24); x.quadraticCurveTo(0.42, -0.42, -0.34, -0.72); x.fill(); },
+    rf_craft100: function (x) { x.fillRect(-0.62, -0.74, 1.1, 0.46); x.beginPath(); x.moveTo(-0.06, -0.3); x.lineTo(-0.06, 0.82); x.stroke(); },
+    rf_trades: function (x) { SIGN.hand(x); },
+    rf_quests: function (x) { for (var i = 0; i < 4; i++) { x.save(); x.rotate(i * Math.PI / 2); x.beginPath(); x.moveTo(0, -0.88); x.lineTo(0.18, 0); x.lineTo(-0.18, 0); x.closePath(); x.fill(); x.restore(); } x.beginPath(); x.arc(0, 0, 0.5, 0, 7); x.stroke(); },
+    rf_rares: function (x) { [-0.44, 0, 0.44].forEach(function (a) { x.beginPath(); x.moveTo(a - 0.18, -0.75); x.quadraticCurveTo(a + 0.24, 0, a - 0.06, 0.82); x.quadraticCurveTo(a + 0.02, 0, a - 0.18, -0.75); x.fill(); }); },
+    rf_collect: function (x) { x.beginPath(); x.moveTo(-0.42, -0.55); x.lineTo(0.42, -0.55); x.lineTo(0.76, -0.1); x.lineTo(0, 0.8); x.lineTo(-0.76, -0.1); x.closePath(); x.stroke(); x.beginPath(); x.moveTo(-0.76, -0.1); x.lineTo(0.76, -0.1); x.moveTo(-0.24, -0.1); x.lineTo(0, 0.8); x.lineTo(0.24, -0.1); x.stroke(); },
+    rf_temper: function (x) { x.beginPath(); x.moveTo(0, -0.95); x.lineTo(0.13, -0.7); x.lineTo(0.13, 0.3); x.lineTo(-0.13, 0.3); x.lineTo(-0.13, -0.7); x.closePath(); x.fill(); x.fillRect(-0.48, 0.32, 0.96, 0.13); x.fillRect(-0.07, 0.45, 0.14, 0.34); x.beginPath(); x.arc(0, 0.86, 0.1, 0, 7); x.fill(); }
+  };
+  function sign(x, id, cx, cy, r, col, w) { x.save(); x.translate(cx, cy); x.scale(r, r); x.fillStyle = x.strokeStyle = col; x.lineWidth = w || 0.11; x.lineJoin = 'round'; (SIGN[id] || SIGN.hand)(x); x.restore(); }
+  var FAC = { hearth: { field: [34, 50, 82], edge: [176, 138, 66], sign: [214, 178, 100] }, thorn: { field: [44, 66, 42], edge: [120, 44, 34], sign: [206, 196, 160] } };
+  var GUILD = { field: [92, 40, 30], edge: [178, 138, 64], sign: [222, 190, 120] };
+
+  // a hung cloth with its sign, moving in the draught: a pole, the cloth (w x h units) and its two finials; P.add's holder -> { h, cloth }
+  function banner(P, id, C, o) {
+    var T = P.T, c = canvas(256, 512), x = c.getContext('2d'), w = o.w || 0.42, h = o.h || 0.95;
+    x.fillStyle = css(C.field); x.fillRect(0, 0, 256, 512); blotches(x, 256, 512, 26, 0.16, hash(id));
+    x.strokeStyle = css(C.edge); x.lineWidth = 9; x.strokeRect(15, -12, 226, 484); x.lineWidth = 2; x.strokeRect(27, -12, 202, 472);
+    sign(x, id, 128, 200, 82, css(C.sign), 0.1); grain(x, 256, 512, 16, true, 5);
+    var g = new T.PlaneGeometry(w, h, 8, 18), p = g.attributes.position, b = new Float32Array(p.array), mat = new T.MeshStandardMaterial({ map: texOf(T, c), roughness: 0.95, metalness: 0, side: T.DoubleSide });
+    // (the lower edge cut in two points)
+    for (var i = 0; i < p.count; i++) { var v = (b[i * 3 + 1] + h / 2) / h, u = Math.abs(b[i * 3]) / (w / 2); if (v < 0.12) b[i * 3 + 1] += (0.12 - v) / 0.12 * (1 - u) * 0.11 * h; }
+    var cloth = new T.Mesh(g, mat), rod = new T.Mesh(new T.CylinderGeometry(0.011, 0.011, w + 0.1, 10).rotateZ(Math.PI / 2), wood(P)), grp = new T.Group();
+    cloth.position.y = -h / 2 - 0.008; cloth.userData.dcNoJoin = true; grp.add(cloth, rod);
+    [-1, 1].forEach(function (s) { var f = new T.Mesh(new T.SphereGeometry(0.02, 12, 8), brass(P)); f.position.x = s * (w / 2 + 0.05); grp.add(f); });
+    var ph = hash(id + o.x) % 9, k = o.wind == null ? 0.018 : o.wind, H = P.add(grp, { x: o.x, y: o.y, z: o.z, rot: o.rot, into: o.into });
+    P.anims.push(function (t) { if (!H.visible) return; for (var i = 0; i < p.count; i++) { var d = 0.5 - b[i * 3 + 1] / h; p.array[i * 3] = b[i * 3]; p.array[i * 3 + 1] = b[i * 3 + 1]; p.array[i * 3 + 2] = d * k * (Math.sin(t * 1.5 - d * 5 + b[i * 3] * 6 + ph) + 0.5 * Math.sin(t * 2.7 - d * 8 + ph)) + d * d * k * 0.8 * Math.sin(t * 0.5 + ph); } p.needsUpdate = true; g.computeVertexNormals(); });
+    return H;
+  }
+  function wood(P) { return P.rlWood || (P.rlWood = new P.T.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.75 })); }
+  function brass(P) { return P.rlBrass || (P.rlBrass = new P.T.MeshStandardMaterial({ color: 0x8a6a30, roughness: 0.42, metalness: 0.6 })); }
+  function iron(P) { return P.rlIron || (P.rlIron = new P.T.MeshStandardMaterial({ color: 0x26262a, roughness: 0.55, metalness: 0.5 })); }
+
+  // a painted card: a flat piece w x h with its own picture
+  function card(P, w, h, px, draw, o) {
+    var T = P.T, c = canvas(px, Math.round(px * h / w)), x = c.getContext('2d'); draw(x, c.width, c.height);
+    var m = new T.MeshStandardMaterial({ map: texOf(T, c), roughness: o && o.rough || 0.9, metalness: o && o.metal || 0, side: o && o.back ? T.DoubleSide : T.FrontSide, transparent: !!(o && o.cut), alphaTest: o && o.cut ? 0.5 : 0 });
+    if (o && o.cut) m.transparent = false;
+    var g = new T.PlaneGeometry(w, h, 6, 6);
+    if (o && o.curl) { var p = g.attributes.position; for (var i = 0; i < p.count; i++) { var u = p.getX(i) / w, v = p.getY(i) / h; p.setZ(i, o.curl * (Math.pow(Math.max(0, -v - 0.1), 2) * 1.6 + Math.pow(Math.abs(u), 3) * 0.7 * (0.5 - v))); } g.computeVertexNormals(); }
+    return new T.Mesh(g, m);
+  }
+  // a candle of wax with its flame; lit is a function
+  function candle(P, x, y, z, r, h, into, lit) {
+    var T = P.T, pts = [[0, 0], [r * 1.05, 0], [r, h * 0.1], [r * 0.97, h * 0.9], [r * 0.86, h], [r * 0.5, h * 0.985], [0, h * 0.96]].map(function (q) { return new T.Vector2(q[0], q[1]); });
+    var wax = P.rlWax || (P.rlWax = new T.MeshStandardMaterial({ color: 0xd8c9a0, roughness: 0.6, emissive: 0x3a2408, emissiveIntensity: 0.4 }));
+    var g = new T.Group(), b = new T.Mesh(new T.LatheGeometry(pts, 20), wax), w = new T.Mesh(new T.CylinderGeometry(r * 0.05, r * 0.05, r * 0.5, 6), iron(P)); w.position.y = h + r * 0.1; g.add(b, w);
+    var H = P.add(g, { x: x, y: y, z: z, into: into }), f = P.flame(0, h + r * 0.15, 0, r * 5.5, H), gl = P.glow(0, h + r * 1.1, 0, r * 13, 0xffb050, 0.5, H);
+    H.userData.light = function (on) { f.visible = gl.visible = on; }; H.userData.light(lit !== false); return H;
+  }
+  // an iron lantern with amber panes hung from (x, y, z): a chain, the cage, its glow and its lamp
+  function lantern(P, x, y, z, len, k, into) {
+    var T = P.T, g = new T.Group(), I = iron(P), pane = P.rlPane || (P.rlPane = new T.MeshStandardMaterial({ color: 0x8a5a20, emissive: 0xff9a3a, emissiveIntensity: 1.7, roughness: 0.4 }));
+    var add = function (geo, m, y0, x0, z0) { var q = new T.Mesh(geo, m); q.position.set(x0 || 0, y0, z0 || 0); g.add(q); return q; };
+    for (var i = 0; i * 0.022 < len; i++) { var l = add(new T.TorusGeometry(0.0095, 0.0026, 5, 10), I, -i * 0.022); l.scale.y = 1.45; if (i & 1) l.rotation.y = Math.PI / 2; }
+    var y0 = -len;
+    add(new T.ConeGeometry(0.075, 0.055, 6), I, y0 - 0.03); add(new T.CylinderGeometry(0.056, 0.05, 0.115, 6), pane, y0 - 0.115); add(new T.CylinderGeometry(0.066, 0.07, 0.016, 6), I, y0 - 0.062); add(new T.CylinderGeometry(0.06, 0.05, 0.022, 6), I, y0 - 0.182);
+    for (var a = 0; a < 6; a++) { var an = (a + 0.5) / 6 * Math.PI * 2; add(new T.CylinderGeometry(0.0045, 0.0045, 0.12, 5), I, y0 - 0.115, Math.sin(an) * 0.058, Math.cos(an) * 0.058); }
+    var H = P.add(g, { x: x, y: y, z: z, cast: false, into: into }), ph = x * 2.1 + z; P.glow(0, y0 - 0.115, 0.06, 0.5, 0xffa850, 0.5, H);
+    P.anims.push(function (t) { H.rotation.z = Math.sin(t * 0.9 + ph) * 0.02; H.rotation.x = Math.sin(t * 0.7 + ph * 1.7) * 0.014; });
+    H.userData.lamp = P.lamp(x, y + y0 - 0.14, z + 0.05, 0xffa24e, k || 1.5, 3.2, 0.06);
+    return H;
+  }
+  // lime plaster, as a tiled picture with its own unevenness
+  function plaster(K, col, seed) {
+    var T = K.T, c = canvas(512, 512), x = c.getContext('2d'); x.fillStyle = css(col); x.fillRect(0, 0, 512, 512); blotches(x, 512, 512, 60, 0.1, seed || 4); blotches(x, 512, 512, 16, 0.12, (seed || 4) + 9, '70,52,34');
+    x.strokeStyle = 'rgba(40,30,20,0.16)'; var R = rng(seed || 4); for (var i = 0; i < 9; i++) { x.lineWidth = 0.6 + R(); x.beginPath(); var px = R() * 512, py = R() * 512; x.moveTo(px, py); for (var j = 0; j < 7; j++) { px += (R() - 0.5) * 40; py += R() * 26; x.lineTo(px, py); } x.stroke(); }
+    grain(x, 512, 512, 13, false, 3); var t = texOf(T, c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(0.6, 0.6); K.upload(t);
+    return new T.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.6, roughness: 0.95, vertexColors: true });
+  }
+  // a rival (or the hero) as a figure: their class's gear at the tier of their level; key: who stands there now
+  function gearOf(o) {
+    var C = D.CLASSES[o.cls], t = D.tierFor(o.lvl || 1), F = D.FAMILIES[C.fam].bases, g = { weapon: { tier: t, rar: 1, base: C.weapon } };
+    if (C.offhand) g.offhand = { tier: t, rar: 1, base: C.offhand };
+    ['head', 'chest', 'legs', 'hands', 'feet'].forEach(function (s) { g[s] = { tier: t, rar: 1, base: F[s], fam: C.fam }; });
+    return g;
+  }
+  function people(P, list, spots, work, sub) {
+    var F = P.rlFolk || (P.rlFolk = {}), want = {};
+    list.slice(0, spots.length).forEach(function (o, i) { want[i] = o; });
+    for (var i = 0; i < spots.length; i++) {
+      var o = want[i], k = o ? [o.name, o.people, o.cls, D.tierFor(o.lvl || 1)].join('|') : '', q = F[i];
+      if (q && q.k !== k) { q.H.remove(); q.l.remove(); if (q.s) q.s.remove(); delete F[i]; q = null; }
+      if (o && !q) {
+        var s = spots[i], H = P.figure({ cls: o.cls, people: o.people, gear: o.gear || gearOf(o), work: work }, { x: s.x, y: s.y || 0, z: s.z, yaw: s.yaw }); if (!H) continue;
+        F[i] = { k: k, H: H, at: s, o: o, l: P.label(o.name, { x: s.x, y: 1, z: s.z }, s.cls || ''), s: null };
+      }
+      if (F[i]) F[i].o = o;
+    }
+    P.rlFolkText = sub;
+  }
+  // the names stay over their heads (the figure's own height, known when it stands there)
+  function folkFrame(P) {
+    var F = P.rlFolk; if (!F) return;
+    for (var i in F) { var q = F[i], h = q.H.f.h.height || 0.86, on = q.H.ready && !q.H.wait; q.l.at(q.at.x, (q.at.y || 0) + h + 0.07, q.at.z); q.l.el.style.opacity = on ? 1 : 0; if (P.rlFolkText) q.l.set(P.rlFolkText(q.o)); }
+  }
+  function heroSpot(x, z, yaw) { return { x: x, z: z, yaw: yaw }; }
+
+  // the prop a kind of goods is shown by, and its size there
+  var GOODS = { bar: 'rl_goods_bars', ore: 'rl_goods_ore', gem: 'rl_goods_ore', essence: 'rl_goods_potions', log: 'rl_goods_wood', plank: 'rl_goods_wood', leather: 'rl_goods_hides', skin: 'rl_goods_hides', cloth: 'rl_goods_cloth', fibre: 'rl_goods_cloth',
+    food: 'rl_goods_food', dish: 'rl_goods_food', fish: 'rl_goods_food', herb: 'rl_goods_herbs', pot: 'rl_goods_potions', potion: 'rl_goods_potions', might: 'rl_goods_potions', guard: 'rl_goods_potions', swift: 'rl_goods_potions', elixir: 'rl_goods_potions' };
+
+  // ================================================================== the market
+  // the stalls, left to right: the page's groups each one sells (ui.js BAG_GROUPS), the goods on its counter and before it, its awning's dye
+  var STALLS = [
+    { id: 'food', kinds: ['use', 'fish'], top: ['rl_goods_food', 'rl_goods_potions'], foot: ['rl_goods_food'], dye: 0xffffff },
+    { id: 'plant', kinds: ['plant'], top: ['rl_goods_herbs', 'rl_goods_cloth'], foot: ['rl_goods_cloth'], dye: 0x9ab0a0 },
+    { id: 'metal', kinds: ['metal'], top: ['rl_goods_bars', 'rl_goods_ore'], foot: ['rl_goods_ore', 'rl_goods_bars'], dye: 0x98a4c0 },
+    { id: 'wood', kinds: ['wood'], top: ['rl_goods_wood'], foot: ['rl_goods_wood', 'rl_goods_wood'], dye: 0xc8b080 },
+    { id: 'hide', kinds: ['hide'], top: ['rl_goods_hides'], foot: ['rl_goods_hides'], dye: 0xb89070 },
+    { id: 'goods', kinds: ['gem', 'goods', 'merchant'], top: ['rl_scales', 'rl_goods_potions'], foot: ['chest'], dye: 0xb0a0b8 }
+  ];
+  var SX = 1.95, SZ = -1.42, mkSpots = { street: { cam: { x: 0.5, y: 1.0, z: 3.4, tx: 0.5, ty: 0.68, tz: -1 }, fit: [4.2, 1.7], stand: heroSpot(0.05, -0.28, 0.5) } };
+  var MKNAME = { street: 'The whole street', food: 'Food and draughts', plant: 'Herbs and cloth', metal: 'Ore and bars', wood: 'Wood', hide: 'Hides and leather', goods: 'Gems and goods' };
+  function stallX(i) { return (i - 2.5) * SX; }
+  STALLS.forEach(function (s, i) { var x = stallX(i); mkSpots[s.id] = { cam: { x: x + 0.25, y: 0.98, z: 2.6, tx: x + 0.05, ty: 0.62, tz: SZ }, fit: [1.9, 1.42], stand: heroSpot(x + 0.62, -0.52, Math.PI - 0.55) }; });
+  PL.add('market', {
+    name: 'the market', first: 'street', spots: mkSpots, order: ['street'].concat(STALLS.map(function (s) { return s.id; })),
+    label: function (s) { return MKNAME[s]; }, stand: heroSpot(0, -0.3, 0), aisle: -0.2, drift: 0.045,
+    look: { fog: 0x1a1a2a, near: 3.5, far: 17 },
+    light: { hemi: [0xa8b0d8, 0x241a14, 0.5], key: [0xffc890, 0.55], rim: [0x8098e0, 1.0], torch: 0.12, sun: 0.3 },
+    build: function* (K, P) {
+      var T = K.T, i, x, R = K.rng(17);
+      var cob = K.mat('street', 'floor', { vc: true, tint: [0.62, 0.58, 0.56] }); yield;
+      var wd = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.62, 0.55, 0.48] });
+      var stone = K.mat('castle', 'wall', { vc: true, tint: [0.5, 0.47, 0.46] }); yield;
+      var pl = [plaster(K, [150, 134, 110], 4), plaster(K, [128, 104, 84], 21)]; yield;
+      K.sky({ top: 0x141a34, horizon: 0x7a4a48 }); K.skyline({ kind: 'hills', col: 0x1e1c2c, seed: 23, r: 46, h: 7, layer: 1 }); yield;
+      K.ground({ mat: cob, x0: -14, x1: 15, z0: -9, z1: 6, step: 0.4, uv: { s: 0.8, r: 0.06 }, vary: 0.35, seed: 31, ao: function (x, z) { return z < -0.9 ? 0.72 : 1; } }); yield;
+      K.decals({ kind: 'stain', n: 34, x0: -7, x1: 8, z0: -2, z1: 1.6, s: [0.5, 1.4], seed: 12 }); K.decals({ kind: 'litter', n: 40, x0: -7, x1: 8, z0: -2.2, z1: 1.4, s: [0.2, 0.5], seed: 14 }); yield;
+      // the market hall: two rows of oak posts on stone feet, braces up to the plates, tie beams, rafters and the boards over them
+      var ZB = -2.45, ZF = 0.95, HB = 1.62;
+      for (i = -4; i <= 4; i++) {
+        x = i * SX;
+        [ZB].forEach(function (z) {
+          K.block(stone, x - 0.12, 0, z - 0.12, x + 0.12, 0.17, z + 0.12, function () { return 0.75; }); K.beam(wd, x - 0.065, 0.17, z - 0.065, x + 0.065, HB, z + 0.065);
+          [-1, 1].forEach(function (s) { var g = K.S.rbox(0.05, 0.5, 0.05, 0.01).clone(); var m = new T.Mesh(g, wd); m.rotation.z = s * 0.78; K.add(m, { at: [x + s * 0.2, HB - 0.2, z], merge: true, cast: true }); });
+        });
+        K.beam(wd, x - 0.055, HB + 0.12, ZB - 0.3, x + 0.055, HB + 0.25, ZF + 0.4, function () { return 0.6; });
+        yield;
+      }
+      K.beam(wd, -4.6 * SX, HB, ZB - 0.07, 4.6 * SX, HB + 0.12, ZB + 0.07, function () { return 0.7; });
+      K.beam(wd, -4.6 * SX, HB + 0.25, -0.86, 4.6 * SX, HB + 0.36, -0.74, function () { return 0.55; }); yield;
+      for (x = -4.5 * SX; x < 4.5 * SX; x += 0.39) K.beam(wd, x - 0.028, HB + 0.36, ZB - 0.5, x + 0.028, HB + 0.44, ZF + 0.6, function () { return 0.45; });
+      K.roof({ mat: wd, x0: -4.6 * SX, x1: 4.6 * SX, z0: ZB - 0.6, z1: ZF + 0.7, step: 0.6, uv: 1.4, y: function () { return HB + 0.445; }, ao: function () { return 0.34; } }); yield;
+      // the houses across the lane behind: a stone foot, timber and plaster over it, lit windows, steep roofs
+      var lit = new T.MeshBasicMaterial({ color: 0xffb45a }), dim = new T.MeshBasicMaterial({ color: 0x1c1a22 }), roof = K.mat('graveyard', 'tombRoof', { vc: true, tint: [0.34, 0.3, 0.32] }), hx = -10.5, n = 0; yield;
+      while (hx < 11) {
+        var w = 2.2 + R() * 1.1, h1 = 1.15, h2 = 2.35 + R() * 0.5, z = -4.4 - R() * 0.5, m = pl[n % 2], sh = function () { return 0.62; };
+        K.block(stone, hx, 0, z - 1.6, hx + w, 0.42, z + 0.03, sh); K.block(m, hx, 0.42, z - 1.6, hx + w, h2, z, function (a, y) { return 0.5 + 0.12 * Math.min(1, y); });
+        for (var k = 0; k <= 3; k++) K.beam(wd, hx + (w - 0.09) * k / 3, 0.42, z, hx + (w - 0.09) * k / 3 + 0.09, h2, z + 0.045, sh);
+        [0.42, h1, h2 - 0.09].forEach(function (y) { K.beam(wd, hx, y, z + 0.005, hx + w, y + 0.09, z + 0.055, sh); }); yield;
+        for (k = 0; k < 3; k++) [0.62, 1.42].forEach(function (y, fl) {
+          var cx = hx + w * (k + 0.5) / 3, on = R() < 0.55; if (fl === 0 && k === n % 3) { K.beam(wd, cx - 0.2, 0, z + 0.02, cx + 0.2, 0.98, z + 0.06, function () { return 0.4; }); return; }
+          K.add(new T.Mesh(new T.PlaneGeometry(0.3, 0.38), on ? lit : dim), { at: [cx, y + 0.19, z + 0.012], receive: false });
+          [[-0.17, 0, 0.03, 0.42], [0.17, 0, 0.03, 0.42], [0, 0, 0.014, 0.4]].forEach(function (b) { K.beam(wd, cx + b[0] - b[2] / 2, y - 0.01, z + 0.01, cx + b[0] + b[2] / 2, y + 0.39, z + 0.03, sh); });
+          [[0, 0.03], [0.19, 0.014], [0.385, 0.03]].forEach(function (b) { K.beam(wd, cx - 0.185, y + b[0] - 0.012, z + 0.011, cx + 0.185, y + b[0] - 0.012 + b[1], z + 0.032, sh); });
+          if (on) K.glowAt(cx, y + 0.2, z + 0.07, 1.0, 0xff9a40, 0.26, true);
+        });
+        // the gable's roof slopes
+        [-1, 1].forEach(function (s) { var L = w * 0.62, g = K.S.rbox(L, 0.07, 1.95, 0.015).clone(); g.computeBoundingBox(); var U = g.attributes.uv, q = g.attributes.position; for (var v = 0; v < U.count; v++) U.setXY(v, q.getX(v) * 1.5, q.getZ(v) * 1.5); var me = new T.Mesh(g, roof); me.rotation.z = -s * 0.86; K.add(me, { at: [hx + w / 2 + s * w * 0.21, h2 + w * 0.23, z - 0.75], merge: true, cast: false }); });
+        { var gs = new T.Shape(); gs.moveTo(0, 0); gs.lineTo(w, 0); gs.lineTo(w / 2, w * 0.56); gs.closePath(); var gg = new T.ShapeGeometry(gs); K.add(new T.Mesh(gg, m), { at: [hx, h2 - 0.01, z - 0.02], merge: true }); }
+        hx += w + (R() < 0.3 ? 0.5 : 0.04); n++; yield;
+      }
+      // what stands about between the stalls
+      [['barrel', -3.95, -2.05, 0], ['crate', 0.0, -2.1, 0.3], ['sacks', 2.0, -2.0, 0.5], ['barrel', 3.82, -2.1, 1], ['crate', -1.95, -2.05, -0.4]].forEach(function (p) { K.prop(p[0], p[1], p[2], { rot: p[3], seed: 5 + p[1] * 3 | 0, scale: 0.8 }); }); yield;
+      K.motes({ n: 90, x0: -5, x1: 6, z0: -3, z1: 1, y0: 0.4, y1: 1.7, col: 0xffc070, size: 0.012 });
+      // the stalls, their goods and their lanterns
+      STALLS.forEach(function (s, i) {
+        var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, contact: [1.15, 0.5], onReady: function (o) { if (s.dye !== 0xffffff) dye(P, o, s.dye); } }); st.userData.stall = s.id;
+        s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.452, z: SZ + 0.02, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.6 }); });
+        s.foot.forEach(function (g, j) { var o = { x: x + (j ? 0.36 : -0.38), z: SZ + 0.52 + j * 0.06, rot: j ? -0.5 : 0.35, scale: 0.72, contact: [0.34, 0.28] }; if (g === 'chest') { o.scale = 0.75; o.seed = 4; P.piece('lchest', o); } else P.prop(g, o); });
+        var L = lantern(P, x - 0.02, HB + 0.26, -0.8, 0.2, 1.25); (P.rlLamps || (P.rlLamps = {}))[s.id] = L.userData.lamp;
+      });
+    },
+    sync: function (P, d, was) {
+      people(P, d.shoppers, [{ x: stallX(1) + 0.05, z: -0.62, yaw: Math.PI + 0.35 }, { x: stallX(3) - 0.35, z: -0.55, yaw: Math.PI - 0.6 }, { x: stallX(4) + 0.4, z: -0.3, yaw: -0.9 }], true, null);
+      // the slate by the chosen item's stall: its name and what it costs now
+      var s = d.item ? STALLS.filter(function (q) { return q.kinds.indexOf(d.item.group) >= 0; })[0] : null, k = d.item ? JSON.stringify(d.item) : '';
+      if (P.rlSlateK === k) return; P.rlSlateK = k; if (P.rlSlate) P.take(P.rlSlate); P.rlSlate = null; if (!s) return;
+      var it = d.item, T = P.T, g = new T.Group(), c = card(P, 0.4, 0.29, 512, function (x, w, h) {
+        x.fillStyle = '#20241f'; x.fillRect(0, 0, w, h); blotches(x, w, h, 24, 0.1, 6, '190,200,190'); x.fillStyle = '#e8e4d4'; x.textAlign = 'center'; x.globalAlpha = 0.93;
+        x.fillText(fitText(x, it.name, w - 50, 58, 26), w / 2, h * 0.3); x.fillText(fitText(x, it.price, w - 90, 104, 40, 'bold '), w / 2, h * 0.67); x.font = '34px ' + SERIF; x.fillStyle = it.change > 0 ? '#a8d890' : it.change < 0 ? '#e8a088' : '#c8c4b4'; x.fillText(it.word, w / 2, h * 0.9); x.globalAlpha = 1; grain(x, w, h, 22, false, 8);
+      });
+      c.position.z = 0.012; g.add(c); var fr = P.S.rbox; [[0, 0.155, 0.44, 0.026], [0, -0.155, 0.44, 0.026], [0.21, 0, 0.026, 0.3], [-0.21, 0, 0.026, 0.3]].forEach(function (b) { var m = new T.Mesh(fr(b[2], b[3], 0.03, 0.005).clone(), wood(P)); m.position.set(b[0], b[1], 0.004); g.add(m); });
+      var bk = new T.Mesh(new T.BoxGeometry(0.42, 0.3, 0.012), wood(P)); bk.position.z = -0.002; g.add(bk); g.rotation.x = -0.2;
+      var G = new T.Group(); g.position.y = 0.2; G.add(g); [[-0.17, 0.07], [0.17, 0.07]].forEach(function (b) { var m = new T.Mesh(fr(0.022, 0.42, 0.022, 0.004).clone(), wood(P)); m.position.set(b[0], 0.2, -0.035); m.rotation.x = 0.16; G.add(m); });
+      P.rlSlate = P.add(G, { x: stallX(STALLS.indexOf(s)) - 0.02, z: SZ + 0.98, rot: 0.1, contact: [0.4, 0.14] }); P.rlLit = s.id;
+    },
+    update: function (P, dt) {
+      folkFrame(P); var f = P.focus, L = P.rlLamps || {};
+      for (var k in L) { var want = f === 'street' ? 1.25 : k === f ? 2.7 : 0.55; L[k].k += (want - L[k].k) * (1 - Math.exp(-dt * 3)); }
+    },
+    info: function (P) { return { shoppers: Object.keys(P.rlFolk || {}).map(function (i) { return P.rlFolk[i].o.name; }), slate: P.data && P.data.item ? P.data.item.name : null, lit: P.focus }; }
+  });
+  // an awning in another dye: the piece's own cloth (its light, coloured upper part) under a tint, the timber left alone
+  function dye(P, o, col) {
+    var T = P.T, c = new T.Color(col);
+    o.traverse(function (m) {
+      if (!m.isMesh) return; var mt = m.material.clone(); mt.userData = {}; m.material = mt; m.userData.afkDyed = true;
+      mt.onBeforeCompile = function (s) { s.uniforms.uDye = { value: c }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUpY = position.y;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDye; varying float vUpY;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = smoothstep(1.55, 1.62, vUpY), l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); float red = clamp((diffuseColor.r - diffuseColor.g) * 5.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, uDye * l * 1.25, red), w); }'); };
+      mt.customProgramCacheKey = function () { return 'rlDye'; };
+    });
+  }
+
+  // ================================================================== the guild hall
+  var BX = 0, BZ = -1.72, GZ = -2.0;
+  PL.add('guild', {
+    name: 'the Guild of Hands', first: 'board', stand: heroSpot(0.66, -0.75, Math.PI - 0.5), aisle: -0.35, drift: 0.04,
+    look: { fog: 0x140e0a, near: 3.5, far: 13 },
+    light: { hemi: [0xe8d4b8, 0x2a1a10, 0.46], key: [0xffd8a4, 0.75], rim: [0xffb070, 0.45], torch: 0.18, sun: 0.35 },
+    spots: {
+      board: { cam: { x: 0.12, y: 0.92, z: 2.2, tx: 0.08, ty: 0.78, tz: -1.5 }, fit: [1.95, 1.42] },
+      counter: { cam: { x: 2.55, y: 0.95, z: 2.2, tx: 2.62, ty: 0.55, tz: -1.3 }, fit: [2.0, 1.2], stand: heroSpot(2.1, -0.52, Math.PI + 0.35) },
+      daily: { cam: { x: -2.4, y: 0.92, z: 1.8, tx: -2.5, ty: 0.62, tz: -1.7 }, fit: [2.0, 1.25], stand: heroSpot(-1.95, -0.8, Math.PI + 0.75) }
+    },
+    build: function* (K, P) {
+      var T = K.T, x, i, H = 1.95;
+      var wd = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.66, 0.56, 0.46] });
+      var bd = yield* K.surface('wood', { rep: [1 / 0.3, 1 / 1.7], vc: true, ns: 0.8, metal: 0, tint: [0.5, 0.42, 0.35] });
+      var st = K.mat('castle', 'wall', { vc: true, tint: [0.56, 0.52, 0.48] }); yield;
+      var pl = plaster(K, [176, 156, 124], 14); yield;
+      // the floor's broad boards, the wall: a stone foot, plaster between oak posts, a rail; beams and boards over it all
+      for (x = -6; x < 7; x += 0.27) K.beam(bd, x, -0.05, GZ, x + 0.266, 0, 5, function () { return 0.86 + 0.14 * Math.sin(x * 37); }); yield;
+      K.wall({ mat: pl, x0: -6, x1: 7, z: GZ, h: H, ao: function (u, y) { return 0.55 + 0.45 * Math.min(1, (H - y) / 0.7); } });
+      K.block(st, -6, 0, GZ, 7, 0.36, GZ + 0.07, function (a, y) { return 0.55 + y; }); K.beam(wd, -6, 0.36, GZ, 7, 0.44, GZ + 0.1, function () { return 0.85; }); yield;
+      for (x = -5.6; x < 7; x += 1.42) { K.beam(wd, x - 0.07, 0.44, GZ, x + 0.07, H, GZ + 0.09, function () { return 0.8; });
+        [-1, 1].forEach(function (s) { var m = new T.Mesh(K.S.rbox(0.06, 0.52, 0.06, 0.01).clone(), wd); m.rotation.z = s * 0.8; K.add(m, { at: [x + s * 0.2, H - 0.27, GZ + 0.06], merge: true, cast: true }); });
+        K.beam(wd, x - 0.08, H - 0.02, GZ, x + 0.08, H + 0.14, 4, function () { return 0.7; }); yield; }
+      K.beam(wd, -6, H - 0.12, GZ, 7, H, GZ + 0.12, function () { return 0.7; });
+      K.roof({ mat: bd, x0: -6, x1: 7, z0: GZ, z1: 4, step: 0.7, uv: 1.8, y: function () { return H + 0.14; }, ao: function () { return 0.42; } }); yield;
+      // a window of small panes, blue dusk behind it
+      [1.45, -1.42].forEach(function (wx) {
+        var gl = canvas(128, 160), q = gl.getContext('2d'), g = q.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, '#26325a'); g.addColorStop(1, '#6a6078'); q.fillStyle = g; q.fillRect(0, 0, 128, 160); q.strokeStyle = '#17120e'; q.lineWidth = 3.5; for (var a = -160; a < 300; a += 27) { q.beginPath(); q.moveTo(a, 0); q.lineTo(a + 110, 160); q.moveTo(a + 110, 0); q.lineTo(a, 160); q.stroke(); }
+        K.add(new T.Mesh(new T.PlaneGeometry(0.46, 0.6), new T.MeshBasicMaterial({ map: texOf(T, gl) })), { at: [wx, 1.12, GZ + 0.012], receive: false });
+        [[-0.26, 0.8, -0.22, 1.44], [0.22, 0.8, 0.26, 1.44], [-0.3, 0.76, 0.3, 0.82], [-0.28, 1.42, 0.28, 1.47]].forEach(function (b) { K.beam(wd, wx + b[0], b[1], GZ, wx + b[2], b[3], GZ + 0.07, function () { return 0.9; }); });
+      }); yield;
+      K.motes({ n: 70, x0: -4, x1: 5, z0: -1.8, z1: 1, y0: 0.3, y1: 1.7, col: 0xffd090, size: 0.011 });
+      // the hearth at the far left, the table of the daily candles beside it
+      P.prop('hearth_stone', { x: -3.9, z: GZ + 0.08, contact: [1.2, 0.4] }); P.flame(-3.96, 0.1, GZ + 0.33, 1.1); P.flame(-3.84, 0.1, GZ + 0.36, 0.85); P.glow(-3.9, 0.28, GZ + 0.5, 1.2, 0xff8a30, 0.45); P.lamp(-3.75, 0.4, GZ + 0.75, 0xff8a3c, 2.2, 3.4, 0.2);
+      P.furn('ltable', { x: -2.5, z: GZ + 0.42, tint: [0.62, 0.56, 0.5], contact: [0.85, 0.4] });
+      P.prop('rl_orderboard', { x: BX, z: BZ, contact: [1.35, 0.3], onReady: function () { P.rlBoard = true; } });
+      P.prop('rl_counter', { x: 2.7, z: -1.12, contact: [1.4, 0.45] });
+      P.prop('rl_scales', { x: 3.02, y: CTOP, z: -1.14, rot: -0.15 }); P.prop('coin_chest', { x: 2.52, y: CTOP, z: -1.17, rot: 0.2, scale: 0.42, none: function (h) { P.piece('lchest', { into: h, scale: 1.1 }); } });
+      P.prop('bookcase_full', { x: 2.35, z: GZ + 0.1, contact: true }); P.prop('larder_shelves', { x: 3.3, z: GZ + 0.1, contact: true });
+      candle(P, 2.18, CTOP, -1.05, 0.02, 0.1); P.lamp(2.35, CTOP + 0.32, -0.75, 0xffb060, 1.0, 2.6, 0.08);
+      banner(P, 'hand', GUILD, { x: 1.98 - 0.02, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 }); banner(P, 'hand', GUILD, { x: -0.98, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 });
+      lantern(P, -0.62, H - 0.02, -0.72, 0.16, 1.35); lantern(P, 0.78, H - 0.02, -0.72, 0.16, 1.35); lantern(P, 3.1, H - 0.02, -0.5, 0.2, 1.1);
+    },
+    sync: function (P, d, was) {
+      // the board: a sheet an open order, in the order's own place (a sheet comes with a glint, one that is filled goes)
+      var S = P.rlSheets || (P.rlSheets = {}), used = {}, T = P.T;
+      d.orders.forEach(function (o) { used[o.id] = 1; });
+      for (var id in S) if (!used[id]) { P.take(S[id].h); delete S[id]; }
+      var taken = {}; for (id in S) taken[S[id].slot] = 1;
+      d.orders.forEach(function (o) {
+        var k = JSON.stringify(o), q = S[o.id]; if (q && q.k === k) return;
+        var slot = q ? q.slot : 0; if (!q) while (taken[slot]) slot++; if (slot > 7) return; taken[slot] = 1; if (q) P.take(q.h);
+        var c = card(P, SHW, SHH, 384, function (x, w, h) { sheet(x, w, h, o); }, { curl: 0.05, rough: 0.95 }), g = new T.Group(), nail = new T.Mesh(new T.SphereGeometry(0.008, 10, 8), iron(P)); nail.position.set(0, SHH / 2 - 0.016, 0.006); g.add(c, nail);
+        var col = slot % 4, row = slot >> 2;
+        S[o.id] = { k: k, slot: slot, ready: o.ready, h: P.add(g, { x: BX + (col - 1.5) * (SHW + 0.022), y: PANY - (row - 0.5) * (SHH + 0.02), z: BZ + PANZ, glint: !!was && !q }) };
+        S[o.id].h.rotation.z = ((hash(o.id) % 100) / 100 - 0.5) * 0.07;
+      });
+      // what the first four orders ask for, by the board
+      var G = P.rlGoods || (P.rlGoods = {}), at = [[1.0, -1.2, 0.3], [-0.98, -1.18, -0.3], [1.42, -1.5, -0.2], [-1.42, -1.42, 0.35]];
+      for (var i = 0; i < 4; i++) { var o = d.orders[i], nm = o ? GOODS[o.kind] : null, q = G[i]; if (q && q.nm !== nm) { P.take(q.h); delete G[i]; q = null; } if (nm && !q) G[i] = { nm: nm, h: P.prop(nm, { x: at[i][0], z: at[i][1], rot: at[i][2], scale: 0.85, contact: [0.4, 0.34], glint: !!was }) }; }
+      // the day's three candles, lit when the task is done
+      var C = P.rlCand || (P.rlCand = []);
+      d.daily.forEach(function (t, i) {
+        var x = -2.5 + (i - 1) * 0.24, z = GZ + 0.4, c = C[i];
+        if (!c) { var dish = new T.Mesh(new T.CylinderGeometry(0.052, 0.04, 0.012, 20), brass(P)); P.add(dish, { x: x, y: 0.421, z: z }); c = C[i] = { h: candle(P, x, 0.427, z, 0.028, 0.17 - i * 0.025, null, false), lamp: P.lamp(x, 0.72, z + 0.16, 0xffb058, 0.75, 1.9, 0.1), on: null };  }
+        if (c.on !== t.done) { if (c.on === false && t.done) P.burst(x, 0.62, z, 0xffd080, 20, 0.35); c.on = t.done; c.h.userData.light(t.done); c.lamp.on = t.done; }
+        if (c.t !== t.text) { c.t = t.text; if (c.l) P.take(c.l); c.l = P.add(card(P, 0.2, 0.125, 320, function (x, w, h) { x.fillStyle = '#cdbb94'; x.fillRect(0, 0, w, h); blotches(x, w, h, 14, 0.14, i + 3); x.fillStyle = '#2a1c10'; x.textAlign = 'center'; x.font = '31px ' + SERIF; var L = lines(x, t.text, w - 30, 4); L.forEach(function (s, j) { x.fillText(s, w / 2, h / 2 + 11 + (j - (L.length - 1) / 2) * 36); }); grain(x, w, h, 12, false, 2); }), { x: x * 1.0, y: 0.35, z: GZ + 0.635, cast: false }); }
+      });
+      people(P, d.visitors, [{ x: -0.62, z: -0.72, yaw: Math.PI + 0.45 }, { x: 3.35, z: -0.45, yaw: Math.PI + 0.35 }], true, null);
+      var lt = d.tokens; if (P.rlTok == null || P.rlTok.t !== lt) { if (P.rlTok) P.rlTok.l.remove(); P.rlTok = { t: lt, l: P.label(d.tokensText, { x: 2.52, y: CTOP + 0.31, z: -1.1 }, 'sub') }; }
+    },
+    update: function (P) { folkFrame(P); if (P.rlTok) P.rlTok.l.el.style.opacity = P.focus === 'counter' ? 1 : 0; },
+    info: function (P) { var S = P.rlSheets || {}; return { sheets: Object.keys(S).length, ready: Object.keys(S).filter(function (k) { return S[k].ready; }).length, candles: (P.rlCand || []).filter(function (c) { return c.on; }).length, goods: Object.keys(P.rlGoods || {}).length, visitors: Object.keys(P.rlFolk || {}).map(function (i) { return P.rlFolk[i].o.name; }) }; }
+  });
+  var CTOP = 0.5, SHW = 0.215, SHH = 0.285, PANY = 0.79, PANZ = 0.06;
+  function sheet(x, w, h, o) {
+    x.fillStyle = '#d8c8a0'; x.fillRect(0, 0, w, h); blotches(x, w, h, 26, 0.16, hash(o.id)); x.strokeStyle = 'rgba(70,44,20,0.55)'; x.lineWidth = 3; x.strokeRect(14, 14, w - 28, h - 28);
+    x.fillStyle = '#5a2a18'; x.textAlign = 'center'; x.font = 'italic 32px ' + SERIF; x.fillText(o.diff, w / 2, 62);
+    x.fillStyle = '#24160c'; x.font = 'bold 47px ' + SERIF; var L = lines(x, o.name, w - 50, 2); L.forEach(function (s, i) { x.fillText(fitText(x, s, w - 44, 47, 28, 'bold '), w / 2, 126 + i * 50); });
+    var y = 126 + L.length * 50 + 24; x.font = '64px ' + SERIF; x.fillText(o.filled + ' / ' + o.n, w / 2, y + 34);
+    x.fillStyle = 'rgba(70,44,20,0.28)'; x.fillRect(50, y + 62, w - 100, 13); x.fillStyle = '#6a3a1c'; x.fillRect(50, y + 62, (w - 100) * clamp(o.filled / o.n, 0, 1), 13);
+    x.fillStyle = '#3a2412'; x.font = '29px ' + SERIF; x.fillText(o.pay, w / 2, y + 118); x.fillText(o.pay2, w / 2, y + 152);
+    grain(x, w, h, 12, false, 6);
+    if (o.ready) { x.save(); x.translate(w - 74, h - 66); x.fillStyle = '#6e1512'; x.beginPath(); for (var a = 0; a < 24; a++) { var r = 47 + (a % 3) * 3; x.lineTo(Math.cos(a / 24 * 6.283) * r, Math.sin(a / 24 * 6.283) * r); } x.fill(); x.fillStyle = '#8e2420'; x.beginPath(); x.arc(-3, -4, 35, 0, 7); x.fill(); sign(x, 'hand', -2, -2, 26, '#4c0c0a', 0.12); x.restore(); }
+  }
+
+  // ================================================================== the war camp
+  var HX = [1.15, 2.15, 3.15, 4.15], HZ = -1.35, warSpots = {
+    camp: { cam: { x: 1.0, y: 1.05, z: 3.4, tx: 1.05, ty: 0.68, tz: -1.4 }, fit: [4.6, 1.75] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.35, -0.75, -1.9) } };
+  HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.15, y: 0.95, z: 1.6, tx: x, ty: 0.42, tz: HZ }, fit: [1.5, 1.12], stand: heroSpot(x - 0.62, -0.82, Math.PI - 0.9) }; });
+  PL.add('warcamp', {
+    name: 'the war camp', first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
+    label: function (s, d) { var m = /^heap(\d)/.exec(s), c = m && d && d.cats[+m[1]]; return c ? c.name + ' ' + c.pct + '%' : s === 'mount' ? 'The tether' : m ? 'No heap now' : 'The whole camp'; }, stand: heroSpot(0.12, -0.55, Math.PI + 0.5), aisle: -0.3, drift: 0.045, spots: warSpots,
+    look: { fog: 0x8d99a6, near: 5, far: 24 },
+    light: { hemi: [0xdce8f8, 0x4a4234, 0.85], key: [0xfff0dc, 1.05], rim: [0xc4d8f4, 0.95], torch: 0.1, sun: 0.8 },
+    build: function* (K, P) {
+      var T = K.T, x, R = K.rng(41), j;
+      var mud = K.mat('siege', 'floor', { vc: true, tint: [0.78, 0.74, 0.66] }); yield;
+      K.sky({ top: 0x6d86a6, horizon: 0xc8ccd0 }); K.skyline({ kind: 'hills', col: 0x77828e, seed: 33, r: 48, h: 9, layer: 2 }); K.skyline({ kind: 'trees', col: 0x56605e, seed: 34, r: 40, h: 5.5, layer: 1 }); yield;
+      K.ground({ mat: mud, x0: -26, x1: 28, z0: -22, z1: 8, step: 0.5, uv: { s: 0.42, r: 0.3 }, vary: 0.35, seed: 43, height: function (x, z) { return z < -4 ? (Math.sin(x * 0.7) + Math.cos(z * 0.9 + x * 0.3)) * 0.05 * Math.min(1, (-4 - z) / 2) : 0; } }); yield;
+      K.grass({ x0: -9, x1: 11, z0: -7, z1: 0.9, n: Math.round(15000 * K.q.grass), h: [0.05, 0.16], tint: [0.86, 0.86, 0.66], sun: [0.3, 1, 0.4], sunCol: [0.9, 0.9, 0.8], dens: function (x, z) { var way = Math.abs(z + 0.5) < 0.9 && x > -2.6 && x < 5 ? 0.06 : 0.6; return z < -3.2 ? 0.9 : way; } }); yield;
+      K.decals({ kind: 'stain', n: 46, x0: -5, x1: 7, z0: -3, z1: 1.4, s: [0.6, 1.7], seed: 45 }); K.decals({ kind: 'litter', n: 30, x0: -5, x1: 7, z0: -3, z1: 1.2, s: [0.25, 0.6], seed: 46 }); yield;
+      K.add(K.trees([{ kind: 'pine', x: -6.6, z: -6.6, scale: 1.2, seed: 3 }, { kind: 'pine', x: 7.6, z: -7, scale: 1.35, seed: 4 }, { kind: 'pine', x: 2.4, z: -8, scale: 1.2, seed: 5 }, { kind: 'pine', x: -1.8, z: -7.6, scale: 1.05, seed: 6 }], { tint: [0.6, 0.72, 0.66], bark: [0.7, 0.66, 0.6] }), { cast: false }); yield;
+      K.mist({ y: 0.12, x0: -16, x1: 18, z0: -12, z1: -2.4, col: '214,222,230', opacity: 0.34, layers: 2 }); yield;
+      for (j = 0; j < 8; j++) { P.prop('rl_palisade', { x: -6.6 + j * 1.86, z: -4.1 - 0.12 * Math.abs(j - 3.5), rot: (j - 3.5) * -0.045 }); if (j % 2) yield; }
+      P.prop('rl_tent', { x: -0.55, z: -2.95, rot: 0.12, contact: [1.7, 1.4] }); P.prop('rl_tent', { x: -3.9, z: -2.75, rot: 0.5, contact: [1.7, 1.4], scale: 0.92 }); P.prop('rl_tent', { x: 5.55, z: -2.7, rot: -0.5, contact: [1.7, 1.4], scale: 0.95 }); P.prop('rl_tent', { x: 2.65, z: -3.25, rot: -0.05, contact: [1.7, 1.4], scale: 0.86 });
+      P.prop('rl_maptable', { x: 0.02, z: -1.22, rot: 0.1, contact: [0.85, 0.55] });
+      K.prop('rack', -1.0, -1.9, { rot: 0.25, seed: 3, scale: 0.8 }); K.prop('barrel', 0.62, -2.05, { seed: 4, scale: 0.8 }); K.prop('sacks', -1.35, -1.55, { rot: 1, seed: 8, scale: 0.7 }); yield;
+      // the fires: bright in a campaign, low between two
+      P.rlFires = [[0.72, -0.28 - 1.0], [4.75, -1.0], [-1.55, -0.72]].map(function (q, i) { var h = P.furn('brazier', { x: q[0], z: q[1], scale: 0.86, tint: [0.7, 0.66, 0.62], contact: [0.24, 0.24] }), f = P.flame(0, 0.42, 0, 1.0, h), g = P.glow(0, 0.5, 0.05, 0.75, 0xff9a40, 0.5, h); return { f: f, g: g, l: P.lamp(q[0], 0.62, q[1] + 0.12, 0xff9040, 1.5, 2.8, 0.22), h: h }; });
+      // the poles both factions' colours go up on
+      P.rlPoles = {};
+    },
+    sync: function (P, d, was) {
+      var T = P.T, mine = d.faction, foe = mine === 'hearth' ? 'thorn' : 'hearth';
+      if (!P.rlUp) {
+        P.rlUp = {};
+        [[mine, 0.95, -2.0, 0.5, 1.05], [foe, 1.62, -2.0, 0.42, 0.88]].forEach(function (q) {
+          var g = new T.Group(), p = new T.Mesh(new T.CylinderGeometry(0.018, 0.026, 2.02, 12), wood(P)); p.position.y = 1.01; var k = new T.Mesh(new T.ConeGeometry(0.03, 0.11, 10), brass(P)); k.position.y = 2.07; g.add(p, k); P.add(g, { x: q[1], z: q[2], contact: [0.12, 0.12] });
+          P.rlUp[q[0]] = { h: banner(P, q[0], FAC[q[0]], { x: q[1], y: 1, z: q[2] + 0.035, w: q[3], h: q[4], wind: 0.05 }), y: null, bh: q[4], l: P.label('', { x: q[1], y: 2.2, z: q[2] }, 'sub') };
+        });
+      }
+      // (as high as the faction's progress: bare at nothing, the top at the goal; past the goal it stays there)
+      P.rlWant = {}; [mine, foe].forEach(function (f) { var u = P.rlUp[f], pr = d.active ? d.progress[f] : 0; P.rlWant[f] = u.bh + 0.06 + clamp(pr, 0, 1) * (1.93 - u.bh - 0.06); if (u.y == null) u.y = P.rlWant[f]; u.l.set(d.words[f]); });
+      // the heaps: pieces of the category's goods, as many as the faction has of the goal (six at the goal, up to nine past it)
+      var B = P.rlHeaps || (P.rlHeaps = []);
+      for (var i = 0; i < 4; i++) {
+        var c = d.active ? d.cats[i] : null, q = B[i]; if (q && (!c || q.id !== c.id)) { q.list.forEach(P.take); q.l.remove(); q.s.remove(); P.take(q.mat); B[i] = q = null; }
+        if (!c) continue;
+        if (!q) { var mt = new T.Mesh(P.S.rbox(0.92, 0.035, 0.62, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.95, 0.65] }), l: P.label(c.name, { x: HX[i], y: 0.1, z: HZ + 0.42 }), s: P.label('', { x: HX[i], y: -0.02, z: HZ + 0.42 }, 'sub') }; }
+        q.s.set(c.word); var n = c.pct <= 0 ? 0 : clamp(Math.ceil(c.pct / 100 * 6), 1, 9), nm = GOODS[c.kind];
+        while (q.list.length > n) P.take(q.list.pop());
+        while (q.list.length < n) { var a = PILE[q.list.length], z = STACK[nm] || 0.3; q.list.push(P.prop(nm, { x: HX[i] + a[0], y: 0.035 + a[2] * z * 0.7, z: HZ + a[1], rot: a[3], scale: 0.7, glint: !!was })); }
+      }
+      // the faction's mount, tethered, once a campaign was won for it
+      var own = d.mounts.indexOf(mine) >= 0; if (own && !P.rlMount) { P.rlMount = P.prop(mine === 'hearth' ? 'rl_destrier' : 'rl_strider', { x: -2.35, z: -1.45, rot: mine === 'hearth' ? -0.75 : -0.75, contact: [1.1, 0.45], glint: !!was }); P.rlMountL = P.label(d.mountName, { x: -2.35, y: mine === 'hearth' ? 1.24 : 1.3, z: -1.4 });
+        var post = new T.Group(), a1 = new T.Mesh(P.S.rbox(0.06, 0.56, 0.06, 0.012).clone(), wood(P)); a1.position.y = 0.28; post.add(a1); var a2 = a1.clone(); a2.position.x = 0.62; post.add(a2); var a3 = new T.Mesh(P.S.rbox(0.8, 0.05, 0.05, 0.012).clone(), wood(P)); a3.position.set(0.31, 0.47, 0); post.add(a3); P.add(post, { x: -3.35, z: -1.0, rot: 0.5, contact: [0.8, 0.12] }); }
+      (P.rlFires || []).forEach(function (f) { f.l.k = f.l.base * (d.active ? 1 : 0.35); f.f.visible = d.active; f.g.material.opacity = d.active ? 0.5 : 0.24; });
+      people(P, d.mate ? [d.mate] : [], [{ x: -0.5, z: -0.72, yaw: Math.PI - 0.75 }], false, null);
+    },
+    update: function (P, dt) {
+      folkFrame(P); var U = P.rlUp || {}; for (var f in U) { var u = U[f]; u.y += (P.rlWant[f] - u.y) * (1 - Math.exp(-dt * 1.6)); u.h.position.y = u.y; u.l.el.style.opacity = P.focus === 'camp' ? 1 : 0; }
+      (P.rlHeaps || []).forEach(function (q, i) { if (q) q.l.el.style.opacity = q.s.el.style.opacity = P.focus === 'camp' || P.focus === 'heap' + i ? 1 : 0; });
+      if (P.rlMountL) P.rlMountL.el.style.opacity = P.focus === 'mount' ? 1 : 0;
+    },
+    info: function (P) { var U = P.rlUp || {}, b = {}; for (var f in U) b[f] = +U[f].h.position.y.toFixed(2); return { heaps: (P.rlHeaps || []).map(function (q) { return q ? { id: q.id, n: q.list.length } : null; }), banners: b, want: P.rlWant || null, mount: !!P.rlMount, mate: P.rlFolk && P.rlFolk[0] ? P.rlFolk[0].o.name : null }; }
+  });
+  // where the pieces of a heap go [x, z, layer, turn], and how high a layer is for each kind of goods
+  var PILE = [[-0.2, 0.08, 0, 0.1], [0.2, 0.1, 0, -0.12], [0, -0.16, 0, 0.05], [-0.1, 0.04, 1, -0.2], [0.17, 0.0, 1, 0.25], [0.02, 0.02, 2, 0.1], [-0.34, -0.2, 0, 0.3], [0.35, -0.2, 0, -0.3], [-0.24, -0.12, 1, 0.1]];
+  var STACK = { rl_goods_bars: 0.28, rl_goods_ore: 0.4, rl_goods_wood: 0.3, rl_goods_hides: 0.34, rl_goods_cloth: 0.36, rl_goods_food: 0.4, rl_goods_herbs: 0.4, rl_goods_potions: 0.36 };
+
+  // ================================================================== the hall of the realm
+  var PX = [0, -0.92, 0.92], PH = [0.5, 0.36, 0.26], PZ = -1.15, FX = 4.7, TX = -7.4, LX = -3.75, WZ = -2.3;
+  PL.add('hall', {
+    name: 'the hall of the realm', first: 'plinths', stand: heroSpot(1.75, -0.4, Math.PI + 0.85), aisle: 0, drift: 0.04,
+    look: { fog: 0x181a22, near: 4.5, far: 18 },
+    light: { hemi: [0xc8d2ea, 0x2a241e, 0.52], key: [0xffeccc, 0.85], rim: [0xa8c0f0, 0.95], torch: 0.15, sun: 0.55 },
+    spots: {
+      plinths: { cam: { x: 0.1, y: 0.95, z: 3.2, tx: 0.05, ty: 0.86, tz: -1.1 }, fit: [2.9, 1.85] },
+      firsts: { cam: { x: FX + 0.1, y: 1.0, z: 2.0, tx: FX, ty: 0.98, tz: WZ }, fit: [2.5, 1.5], stand: heroSpot(FX + 1.05, -1.1, Math.PI + 0.7) },
+      lectern: { cam: { x: LX + 0.35, y: 1.05, z: 1.4, tx: LX + 0.05, ty: 0.6, tz: -1.2 }, fit: [1.7, 1.25], stand: heroSpot(LX + 0.52, -1.02, Math.PI + 1.0) },
+      finds: { cam: { x: TX + 0.1, y: 1.0, z: 2.0, tx: TX, ty: 0.95, tz: WZ }, fit: [3.0, 1.5], stand: heroSpot(TX + 1.45, -1.0, Math.PI + 0.75) }
+    },
+    build: function* (K, P) {
+      var T = K.T, x, i, H = 4.6;
+      var wall = K.mat('castle', 'wall', { vc: true, tint: [0.72, 0.7, 0.7] }); yield;
+      var trim = yield* K.surface('templeStone', { rep: [1 / 2, 1 / 2], vc: true, metal: 0, tint: [1.5, 1.46, 1.36] });
+      var flo = yield* K.surface('templeFloor', { rep: [1 / 4, 1 / 4], vc: true, metal: 0, tint: [0.98, 0.94, 0.86] });
+      K.sky({ top: 0x7088b8, horizon: 0xc8d4e8 });
+      K.ground({ mat: flo, x0: -16, x1: 14, z0: WZ, z1: 7, step: 0.5, uv: { s: 1 }, vary: 0.2, seed: 51, ao: function (x, z) { return 0.55 + 0.45 * Math.min(1, (z - WZ) / 0.9); } }); yield;
+      var AO = function (u, y) { return 0.62 + 0.38 * Math.min(1, y / 0.6); };
+      // the back wall: plain stone where shields and finds hang, tall windows between (their glass bright with the day)
+      var glass = canvas(192, 512), q = glass.getContext('2d'), gr = q.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#e6eefc'); gr.addColorStop(1, '#a8bcd8'); q.fillStyle = gr; q.fillRect(0, 0, 192, 512); blotches(q, 192, 512, 40, 0.13, 8); q.strokeStyle = '#2a2c32'; q.lineWidth = 3.4;
+      for (var a = -520; a < 220; a += 32) { q.beginPath(); q.moveTo(a, 0); q.lineTo(a + 512 * 0.6, 512); q.moveTo(a + 512 * 0.6, 0); q.lineTo(a, 512); q.stroke(); } q.lineWidth = 9; q.beginPath(); q.moveTo(96, 0); q.lineTo(96, 512); q.stroke();
+      var gm = new T.MeshBasicMaterial({ map: texOf(T, glass), fog: false }); K.upload(gm.map); yield;
+      var WIN = [-10.6, -5.0, -2.5, -0.98, 0.98, 2.7, 7.0, 9.0];
+      var cuts = [-16]; WIN.forEach(function (w) { cuts.push(w - 0.45, w + 0.45); }); cuts.push(14);
+      K.wall({ mat: wall, x0: -16, x1: 14, z: WZ, h: 1.05, ao: AO });
+      for (i = 0; i < cuts.length - 1; i += 2) K.wall({ mat: wall, x0: cuts[i], x1: cuts[i + 1], z: WZ, y0: 1.05, h: H - 1.05, ao: function (u, y) { return AO(0, y + 1.05); } }); yield;
+      for (i = 0; i < WIN.length; i++) {
+        K.archWall({ mat: wall, x0: WIN[i] - 0.45, x1: WIN[i] + 0.45, z: WZ, y0: 1.05, h: H - 1.05, cx: WIN[i], w: 0.52, ah: 2.1, depth: 0.3, open: true, inAo: function (u) { return 0.75 + 0.25 * (1 - u); }, ao: function (u, y) { return AO(0, y + 1.05); }, side: trim });
+        K.add(new T.Mesh(new T.PlaneGeometry(0.6, 2.2), gm), { at: [WIN[i], 2.12, WZ - 0.2], receive: false });
+        K.block(trim, WIN[i] - 0.36, 0.98, WZ, WIN[i] + 0.36, 1.05, WZ + 0.09, function () { return 1; }); yield;
+        K.shaft({ x: WIN[i] + 0.35, z: WZ + 0.9, w: 0.62, h: 3.1, col: 0xc8d8f8, opacity: 0.1, tilt: 0.12 });
+      }
+      K.block(trim, -16, 0, WZ, 14, 0.12, WZ + 0.07, function () { return 0.85; }); K.block(trim, -16, 0.12, WZ, 14, 0.17, WZ + 0.045, function () { return 0.9; }); yield;
+      // columns along it, and the ribs that spring from them
+      [-13, -9.35, -5.75, -3.25, -1.75, 1.75, 3.35, 6.1, 8, 10].forEach(function (cx, k) { if (cx === -3.25 || cx === -5.75) return; K.column(trim, cx, WZ + 0.2, H, { r: 1.05, seed: 3 + k, ao: function (y) { return 0.6 + 0.4 * Math.min(1, y / 0.7); } }); }); yield;
+      K.roof({ mat: trim, x0: -16, x1: 14, z0: WZ, z1: 7, step: 0.6, uv: 0.5, y: function () { return H; }, ao: function () { return 0.4; } }); yield;
+      // the long carpet up to the plinths, its edge woven
+      var cp = canvas(256, 512), cx2 = cp.getContext('2d'); cx2.fillStyle = '#4a1816'; cx2.fillRect(0, 0, 256, 512); blotches(cx2, 256, 512, 30, 0.14, 11); cx2.strokeStyle = '#8a6a34'; cx2.lineWidth = 9; cx2.beginPath(); cx2.moveTo(20, 0); cx2.lineTo(20, 512); cx2.moveTo(236, 0); cx2.lineTo(236, 512); cx2.stroke(); cx2.lineWidth = 2.5; cx2.beginPath(); cx2.moveTo(34, 0); cx2.lineTo(34, 512); cx2.moveTo(222, 0); cx2.lineTo(222, 512); cx2.stroke(); grain(cx2, 256, 512, 20, true, 4);
+      var ct = texOf(T, cp); ct.wrapT = T.RepeatWrapping; ct.repeat.y = 4; K.upload(ct); var cm = new T.MeshStandardMaterial({ map: ct, roughness: 1 });
+      K.add(new T.Mesh(new T.PlaneGeometry(1.15, 7).rotateX(-Math.PI / 2), cm), { at: [0, 0.012, 2.95] }); yield;
+      // the three plinths: a stepped foot, a die with a sunk panel, a moulded cap
+      PX.forEach(function (x, i) {
+        var h = PH[i], w = 0.27, B = function (a, y0, y1, k) { K.add(new T.Mesh(rb(K, a * 2, y1 - y0, a * 2), trim), { at: [x, (y0 + y1) / 2, PZ], cast: true, merge: true }); };
+        B(w + 0.075, 0, 0.05); B(w + 0.04, 0.05, 0.09); B(w, 0.09, h - 0.07); B(w + 0.025, h - 0.07, h - 0.045); B(w + 0.055, h - 0.045, h);
+        P.contact(x, PZ, 0.72, 0.72, 1);
+      }); yield;
+      K.motes({ n: 110, x0: -9, x1: 7, z0: -2.1, z1: 1, y0: 0.4, y1: 3, col: 0xe8eeff, size: 0.011 });
+      // the lectern with its candles, the hangings of both factions
+      P.prop('rl_lectern', { x: LX, z: -1.25, rot: 0.25, contact: [0.4, 0.4] });
+      [[-0.42, -1.5], [0.36, -1.6]].forEach(function (c, i) { var st = new T.Group(), p = new T.Mesh(new T.LatheGeometry([[0.1, 0], [0.09, 0.02], [0.03, 0.05], [0.014, 0.1], [0.014, 0.36], [0.028, 0.38], [0.014, 0.4], [0.014, 0.66], [0.05, 0.7], [0.052, 0.712], [0, 0.712]].map(function (v) { return new T.Vector2(v[0], v[1]); }), 22), iron(P)); st.add(p); P.add(st, { x: LX + c[0], z: c[1], contact: [0.2, 0.2] }); candle(P, LX + c[0], 0.712, c[1], 0.027, 0.15); P.lamp(LX + c[0], 1.02, c[1] + 0.15, 0xffb468, 0.9, 2.2, 0.08); });
+      banner(P, 'hearth', FAC.hearth, { x: 0, y: 2.05, z: WZ + 0.05, w: 0.62, h: 1.25, wind: 0.01 }); banner(P, 'thorn', FAC.thorn, { x: LX - 0.05, y: 1.95, z: WZ + 0.05, w: 0.55, h: 1.1, wind: 0.01 });
+      P.lamp(0.2, 2.0, 0.35, 0xfff0d8, 2.4, 4.2, 0); P.lamp(FX, 1.7, -1.2, 0xffe0b0, 1.5, 3.2, 0); P.lamp(TX, 1.7, -1.2, 0xffe0b0, 1.5, 3.4, 0);
+    },
+    sync: function (P, d, was) {
+      var T = P.T, i;
+      people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i] }; }), false, null);
+      // (the hero stands on a plinth when among the three, not beside it as well)
+      P.def.spots.plinths.stand = d.top.some(function (o) { return o.you; }) ? null : undefined;
+      // each plinth's brass plate: the place, the name, the value on the shown board
+      var N = P.rlPlates || (P.rlPlates = []); for (i = 0; i < 3; i++) { var o = d.top[i], k = o ? o.rank + o.name + o.value + d.board : ''; if (N[i] && N[i].k === k) continue; if (N[i]) P.take(N[i].h); N[i] = null; if (o) N[i] = { k: k, h: P.add(plate(P, 0.42, 0.13, ['' + o.rank + '  ' + o.name, d.boardName + ': ' + o.value]), { x: PX[i], y: PH[i] / 2 + 0.012, z: PZ + 0.274, cast: false }) }; }
+      // the realm firsts: a shield each, bare wood until someone holds it, then in the holder's colours with its sign
+      var S = P.rlShields || (P.rlShields = []);
+      d.firsts.forEach(function (f, i) {
+        var k = f.holder + '|' + f.faction + '|' + f.you, q = S[i], row = i < 5 ? 0 : 1, x = FX + (row ? (i - 6.5) : (i - 2)) * 0.46, y = row ? 0.62 : 1.24; if (q && q.k === k) return;
+        if (q) { P.take(q.p); if (q.sig) P.take(q.sig); }
+        q = S[i] = { k: k, id: f.id, on: !!f.holder, h: q ? q.h : P.prop('rl_shield', { x: x, y: y - 0.02, z: WZ + 0.015, scale: 0.92, onReady: function (o) { S[i].art = o; if (S[i].on) paint(P, S[i], f); } }), art: q ? q.art : null };
+        if (q.art && q.on) paint(P, q, f);
+        q.p = P.add(plate(P, 0.42, 0.1, [f.name, f.holder ? f.holder : 'unclaimed'], !f.holder), { x: x, y: y - 0.085, z: WZ + 0.022, cast: false });
+        if (was && q.on) { P.burst(x, y + 0.2, WZ + 0.2, 0xffd890, 40, 0.7); }
+      });
+      // the wall of finds: the newest trophies as painted pictures of the beasts they came from; empty frames for the rest
+      var W = P.rlFinds || (P.rlFinds = []);
+      for (i = 0; i < 10; i++) {
+        var F = d.finds[i] || null, k2 = F ? F.key : '', w = W[i], x2 = TX + (i % 5 - 2) * 0.6, y2 = i < 5 ? 1.3 : 0.68; if (w && w.k === k2) continue; if (w) P.take(w.h);
+        W[i] = w = { k: k2, h: null }; frame(P, w, F, x2, y2);
+      }
+      if (!P.rlCount) P.rlCount = P.label('', { x: TX, y: 1.72, z: WZ + 0.05 }); P.rlCount.set(d.foundText);
+    },
+    update: function (P) {
+      folkFrame(P); if (P.rlCount) P.rlCount.el.style.opacity = P.focus === 'finds' ? 1 : 0; var F = P.rlFolk || {}; for (var i in F) if (P.focus !== 'plinths') F[i].l.el.style.opacity = 0;
+      // (the pictures one at a time, only while the wall is looked at: each is a beast's own kit)
+      if (P.focus === 'finds' && !P.rlBusy) { var w = (P.rlFinds || []).filter(function (q) { return q.want; })[0]; if (w) { P.rlBusy = true; var W = w.want; w.want = null; Promise.resolve(P.D3.portrait(W.entry, [240, 260], { background: null })).then(function (c) { P.rlBusy = false; if (P.dead || !c || w.h.userData.taken) return; W.done(c); }, function () { P.rlBusy = false; }); } }
+    },
+    info: function (P) { var F = P.rlFolk || {}; return { top: Object.keys(F).map(function (i) { return { name: F[i].o.name, cls: F[i].o.cls, people: F[i].o.people, body: F[i].H.f.bodyKey || 'dc3d', ready: F[i].H.ready }; }), shields: (P.rlShields || []).filter(function (s) { return s.on; }).length, finds: (P.rlFinds || []).filter(function (w) { return w.k; }).length, pictures: (P.rlFinds || []).filter(function (w) { return w.drawn; }).length }; }
+  });
+  function rb(K, w, h, d) { var g = K.S.rbox(w, h, d, 0.012).clone(), U = g.attributes.uv, p = g.attributes.position, n = g.attributes.normal; for (var i = 0; i < U.count; i++) U.setXY(i, Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : p.getX(i), Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) : p.getY(i)); return g; }
+  // an engraved brass plate of two lines
+  function plate(P, w, h, t, dull) {
+    var g = new P.T.Group(), c = card(P, w, h, 640, function (x, W, H) {
+      var gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, dull ? '#4c463c' : '#8a6c38'); gr.addColorStop(0.5, dull ? '#5a5346' : '#a98848'); gr.addColorStop(1, dull ? '#443e34' : '#7a5e2e'); x.fillStyle = gr; x.fillRect(0, 0, W, H); blotches(x, W, H, 20, 0.12, 5); x.strokeStyle = 'rgba(20,12,4,0.6)'; x.lineWidth = 5; x.strokeRect(9, 9, W - 18, H - 18);
+      x.textAlign = 'center'; x.fillStyle = dull ? '#1c1812' : '#1e1204'; x.fillText(fitText(x, t[0], W - 50, Math.round(H * 0.36), 22, 'bold '), W / 2, H * 0.46); x.fillText(fitText(x, t[1], W - 60, Math.round(H * 0.28), 20), W / 2, H * 0.82);
+    }, { rough: 0.5, metal: 0.35 });
+    c.position.z = 0.006; g.add(c, new P.T.Mesh(new P.T.BoxGeometry(w, h, 0.01), brass(P))); return g;
+  }
+  // the holder's colours and the title's sign painted on a shield's own face: its shape again, the paint laid straight on from the front
+  function paint(P, q, f) {
+    var T = P.T, C = FAC[f.faction] || GUILD, src = null; q.art.traverse(function (m) { if (m.isMesh && !src) src = m; }); if (!src) return; if (q.sig) P.take(q.sig);
+    var g0 = src.geometry, g = P.rlShieldGeo; if (!g) { g = P.rlShieldGeo = new T.BufferGeometry(); g.setAttribute('position', g0.attributes.position.clone()); g.setAttribute('normal', g0.attributes.normal.clone()); g0.computeBoundingBox(); var b = g0.boundingBox, uv = new Float32Array(g0.attributes.position.count * 2), p = g0.attributes.position; for (var i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - b.min.x) / (b.max.x - b.min.x); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y); } g.setAttribute('uv', new T.BufferAttribute(uv, 2)); var ix = g0.index.array, n = g0.attributes.normal, keep = []; for (i = 0; i < ix.length; i += 3) if (n.getZ(ix[i]) > 0.35 && n.getZ(ix[i + 1]) > 0.35 && n.getZ(ix[i + 2]) > 0.35) keep.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(keep); }
+    var c = canvas(320, 400), x = c.getContext('2d'), sh = function (k) { x.beginPath(); var W = 160 * k, t = 200 - 178 * k; x.moveTo(160 - W, t); x.lineTo(160 + W, t); x.bezierCurveTo(160 + W, 200 + 60 * k, 160 + W * 0.75, 200 + 130 * k, 160, 200 + 190 * k); x.bezierCurveTo(160 - W * 0.75, 200 + 130 * k, 160 - W, 200 + 60 * k, 160 - W, t); x.closePath(); };
+    x.save(); sh(0.85); x.clip(); x.fillStyle = css(C.field, 1.25); x.fillRect(0, 0, 320, 400); x.fillStyle = css(C.edge); x.fillRect(0, 0, 320, 78); blotches(x, 320, 400, 26, 0.16, hash(f.id)); x.lineWidth = 14; x.strokeStyle = css(C.edge); sh(0.83); x.stroke(); sign(x, f.id, 160, 200, 78, css(C.sign, 1.05), 0.12); x.restore();
+    // (chips and scratches down to the wood)
+    x.globalCompositeOperation = 'destination-out'; var R = rng(hash(f.id)); for (i = 0; i < 26; i++) { x.globalAlpha = 0.35 + R() * 0.5; x.beginPath(); x.ellipse(R() * 320, R() * 400, 1 + R() * 9, 0.6 + R() * 1.6, R() * 3, 0, 7); x.fill(); }
+    var m = new T.Mesh(g, new T.MeshStandardMaterial({ map: texOf(T, c), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), w = new T.Group(); w.add(m); w.scale.setScalar(M);
+    q.sig = P.add(w, { into: q.h });
+  }
+  function entryOf(P, F) { var L = F.roster && P.D3.ROSTERS && P.D3.ROSTERS[F.roster] || []; for (var i = 0; i < L.length; i++) if (L[i].nm === F.nm) return L[i]; return F.nm; }
+  // a carved frame with the painted picture of the beast a trophy was taken from (or bare canvas: not found yet)
+  function frame(P, w, F, x, y) {
+    var T = P.T, g = new T.Group(), W = 0.36, H = 0.39, cv = canvas(256, 278), c = cv.getContext('2d'), tx = texOf(T, cv);
+    var back = function () { var gr = c.createRadialGradient(128, 120, 20, 128, 140, 210); gr.addColorStop(0, F ? '#7a6a4c' : '#2c2822'); gr.addColorStop(1, F ? '#2a2016' : '#17140f'); c.fillStyle = gr; c.fillRect(0, 0, 256, 278); blotches(c, 256, 278, 20, 0.12, 9); };
+    back(); grain(c, 256, 278, 12, true, 4);
+    var pic = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshStandardMaterial({ map: tx, roughness: 0.7 })); pic.position.z = 0.014; g.add(pic);
+    var fm = F ? brass(P) : wood(P), fr = P.S.rbox; [[0, H / 2 + 0.018, W + 0.08, 0.044], [0, -H / 2 - 0.018, W + 0.08, 0.044], [W / 2 + 0.018, 0, 0.044, H], [-W / 2 - 0.018, 0, 0.044, H]].forEach(function (b) { [[b[2], b[3], 0.03, 0.012], [Math.max(0.018, b[2] - 0.022), Math.max(0.018, b[3] - 0.022), 0.044, 0.018]].forEach(function (d) { var m = new T.Mesh(fr(d[0], d[1], d[2], 0.006).clone(), fm); m.position.set(b[0], b[1], d[3]); g.add(m); }); });
+    var pl = plate(P, 0.34, 0.075, F ? [F.name, F.zone] : ['not found yet', ''], !F); pl.position.set(0, -H / 2 - 0.082, 0.01); g.add(pl);
+    w.h = P.add(g, { x: x, y: y, z: WZ + 0.006 });
+    if (F && F.nm) w.want = { entry: entryOf(P, F), done: function (img) { back(); var k = Math.max(256 / img.width, 278 / img.height) * 0.96; c.drawImage(img, 128 - img.width * k / 2, 150 - img.height * k / 2, img.width * k, img.height * k); c.fillStyle = 'rgba(60,40,16,0.16)'; c.fillRect(0, 0, 256, 278); grain(c, 256, 278, 14, true, 4); tx.needsUpdate = true; w.drawn = true; } };
+  }
+})();
