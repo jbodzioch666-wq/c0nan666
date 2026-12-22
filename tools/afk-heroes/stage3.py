@@ -34,6 +34,13 @@ if Z_ is not None and 'part' in Z_.files:
     def near(P):
         P = P[::2]; t = KDTree(len(P)); [t.insert(p_, i_) for i_, p_ in enumerate(P.tolist())]; t.balance(); return np.array([t.find(v)[2] for v in V.tolist()])
     bust = near(VV[pt]) < near(VV[~pt & (VV[:, 2] > J['torso'][2])])
+    # (a loose piece is the one or the other as a whole - the two were joined, never sewn: plate beside long hair went with the hair in points)
+    e_ = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get('vertices', e_); e_ = e_.reshape(-1, 2); lb = np.arange(n)
+    while True:
+        m_ = np.minimum(lb[e_[:, 0]], lb[e_[:, 1]]); l2 = lb.copy(); np.minimum.at(l2, e_[:, 0], m_); np.minimum.at(l2, e_[:, 1], m_); l2 = l2[l2]
+        if (l2 == lb).all(): break
+        lb = l2
+    fr_ = (np.bincount(lb, weights=bust, minlength=n) / np.maximum(np.bincount(lb, minlength=n), 1))[lb]; bust = np.where(fr_ > 0.85, True, np.where(fr_ < 0.15, False, bust))   # (a mixed one - welded at the collar - stays told point by point)
 def heat(ob):   # Blender's automatic weights, points x HOSTS
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
     bpy.ops.object.parent_set(type='ARMATURE_AUTO'); w = np.zeros((len(ob.data.vertices), len(HOSTS))); hs = {g.index: HOSTS.index(g.name) for g in ob.vertex_groups if g.name in HOSTS}

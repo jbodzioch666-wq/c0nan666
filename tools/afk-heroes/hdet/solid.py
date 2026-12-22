@@ -4,7 +4,7 @@ surface of what is filled and lays it back on the model's own outer points, so i
 python solid.py in.npz out.npz json     in.npz: V, C, F (headgraft.py's or headpaint.py's; lengths in its own units); the colours come from the nearest points. json: h (a cell, 0.0017), r (the
 ball, 0.0045), and for the wide gaps (a face with another model's hair set behind it) a big ball first: R (0.06), what lies `deep` (0.014) deeper than it gets is inside, but only in `core` [[|x|, y0, y1,
 z0, z1] ...] (it would also fill the hollow under a chin and the gap between two horns); plug [z, |x|, y]: a bust is open under the neck: the hull of all within |x| and behind y at that height; column [z, lean, widen]: the neck
-goes on under the plug down to z as a solid, to stand inside a collar; floor [z, |x|, z further out]: the
+goes on under the plug down to z as a solid, to stand inside a collar; slices [z0, z1]: see below; floor [z, |x|, z further out]: the
 model's own chest and shoulders under this are left out.
 (numpy, scipy; about 6 GB of memory)"""
 import sys, json
@@ -23,6 +23,8 @@ if 'plug' in P:
         z1, ln, wd = P['column']; cx, cy = [(q[:, i_].min() + q[:, i_].max()) / 2 for i_ in (0, 1)]; gx_, gy_ = (gx + 0.5) * h + o[0], (gy + 0.5) * h + o[1]; rx, ry = [np.ptp(q[:, i_]) / 2 for i_ in (0, 1)]
         for k_ in range(int((z1 - o[2]) / h), iz): t_ = (iz - k_) * h; f_ = 1 + wd * t_; X[:, :, k_] |= ((gx_ - cx) / rx / f_) ** 2 + ((gy_ - cy - ln * t_ / 2) / (ry - ln * t_ / 2)) ** 2 < 1
     print('plug', int(pl.sum()))
+if 'slices' in P:   # ([z0, z1]: between these heights whatever the outline of a slice goes round is inside; not for a head with horns or loose locks)
+    for k_ in range(int((P['slices'][0] - o[2]) / h), int((P['slices'][1] - o[2]) / h)): X[:, :, k_] = ndimage.binary_fill_holes(ndimage.binary_closing(X[:, :, k_], iterations=2)) | X[:, :, k_]
 # (first the big ball)
 ok = np.zeros(sh, bool); ax_ = [(np.arange(k_) + 0.5) * h + o[i_] for i_, k_ in enumerate(sh)]
 for xm, y0, y1, z0, z1 in P.get('core', [[9, -9, 9, -9, 9]]): ok |= (np.abs(ax_[0]) < xm)[:, None, None] & ((ax_[1] > y0) & (ax_[1] < y1))[None, :, None] & ((ax_[2] > z0) & (ax_[2] < z1))[None, None]

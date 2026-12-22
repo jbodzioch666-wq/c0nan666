@@ -80,7 +80,7 @@ def look(tag, hor, dep, flip, lo, hi):
         if tag in o_.get('not', []): no[m_] = 1
         elif 'pic' in o_: g_ = ndimage.gaussian_filter(im, (3, 3, 0)); b_ = np.stack([ndimage.map_coordinates(g_[..., i], [v2[m_], u2[m_]], order=1, mode='nearest') for i in range(3)], 1); no[m_] = ~within(labof(lin(b_)), o_['pic'])
         if tag == 'front' and o_.get('free'): no = no * (np.abs(Q[:, 0]) > o_['free'])   # (the face itself, within `free` of the middle: always the front picture)
-        w = w * (1 - no * (1 if tag in o_.get('not', []) else OWNW))
+        w = w * (1 - no * (1 if tag in o_.get('not', []) or o_.get('matte') else OWNW))
     return c, w * vis * smooth(face, lo, hi), vis, face
 F = look('front', lambda p: p[:, 0], lambda p: -p[:, 2], lambda m: m[:, 2], 0.05, 0.55)
 layers = [F]
@@ -106,7 +106,10 @@ good = tot > 0.6; print('seen', float(good.mean()), 'by', [round(float((w > 0.3)
 # whose shape is not the picture's to the scale) or only where no picture looks squarely
 BUST = np.zeros(n, bool); bs = SP.get('bust') or {}; z_ = np.load(j('_C.npz'))
 if 'part' in z_.files:
-    vv = np.load(j('_V.npy')); vv = np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1); tr_ = cKDTree(vv); BUST = z_['part'][tr_.query(Q)[1]] > 0.5; hv = z_['part'] > 0.5; d, i = cKDTree(vv[hv]).query(Q[BUST], k=4); w = 1 / (d + 0.0002) ** 2; cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None]
+    vv = np.load(j('_V.npy')); vv = np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1); tr_ = cKDTree(vv); BV = z_['part'][tr_.query(P)[1]] > 0.5
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components   # (each loose piece of the low mesh is the bust's or the body's as a whole: hair colour lay on the plate beside it)
+    _, inv_ = np.unique(np.round(P, 5), axis=0, return_inverse=True); inv_ = inv_.ravel(); e_ = inv_[np.r_[I[:, :2], I[:, 1:]]]; lb_ = connected_components(coo_matrix((np.ones(len(e_)), (e_[:, 0], e_[:, 1])), shape=(inv_.max() + 1,) * 2), False)[1][inv_]; fr_ = (np.bincount(lb_, weights=BV) / np.maximum(np.bincount(lb_), 1))[lb_]; BV = np.where(fr_ > 0.85, True, np.where(fr_ < 0.15, False, BV))   # (a mixed one, welded somewhere, point by point)
+    bt_ = np.zeros((RES, RES), bool); raster(uvp, RES, RES, 0.75, lambda y, x, L, t: bt_.__setitem__((y, x), BV[I[t][0]])); BUST = bt_[have]; hv = z_['part'] > 0.5; d, i = cKDTree(vv[hv]).query(Q[BUST], k=4); w = 1 / (d + 0.0002) ** 2; cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None]
     r_ = W2[BUST, 0] > 0.4; A_, B_ = np.log(cb[r_] + 0.01), np.log(col[BUST][r_] + 0.01); ma, mb = A_.mean(0), B_.mean(0); g_ = np.clip(B_.std() / max(A_.std(), 1e-3), 0.7, 1.3) if bs.get('pictures', 1) else 1.0; cb = np.clip(np.exp((np.log(cb + 0.01) - ma) * g_ + mb) - 0.01, 0, 1) * np.array(bs.get('gain', [1, 1, 1]))
     if bs.get('raw'): cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None] * np.array(bs.get('gain', [1, 1, 1]))   # (a head already painted from its own pictures, hdet/headpaint.py: as it is)
     if bs.get('fine'):   # (points painted finer than the mesh's, hdet/headpaint.py `fine`: {"npz", "s", "d"}, beside outdir; body metres = theirs x s + d, up z)
@@ -170,6 +173,9 @@ if mt:   # (steel, brass and cloth told apart by place and colour, before the to
     br_ &= warm & (sat > 0.3) & (mx > 0.25); st_ = ~cl_ & ~br_ & ~BUST & (sat < mt.get('sat', 0.17)) & (mx > 0.12); mr = np.zeros((RES, RES, 3), np.float32); mr[..., 0] = 1; mr[..., 1] = 0.85
     v_ = np.where(st_, 1.0, 0) + br_ * 0.9; ro = np.where(st_, 0.34 + 0.25 * (1 - smooth(mx, 0.12, 0.4)), np.where(br_, 0.4, 0.85)); q_ = np.zeros((RES, RES), np.float32); q_[have] = v_; q_ = ndimage.median_filter(q_, 5); r2_ = np.full((RES, RES), 0.85, np.float32); r2_[have] = ro; t_ = np.ones((RES, RES), np.float32); t_[have] = np.where(br_, 0, 1)
     mr[..., 1] = r2_; mr[..., 2] = q_; mr[..., 0] = t_; ix_ = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); Image.fromarray((mr[ix_[0], ix_[1]] * 255).astype(np.uint8)).save(j('_mr.png')); print('steel', round(float(st_.mean()), 3), 'brass', round(float(br_.mean()), 4))
+mt_ = [i_ for i_, o_ in enumerate(SP.get('kinds') or [], 1) if o_.get('matte')]
+if mt_ and os.path.exists(j('_mr.png')):   # (a bare hand beside its plate: stage2 made it half steel)
+    m2 = np.asarray(Image.open(j('_mr.png')).convert('RGB')).copy(); q_ = np.zeros((RES, RES), bool); q_[have] = np.isin(OWN, mt_) & ~BUST; q_ = np.asarray(Image.fromarray(q_).resize((m2.shape[1], m2.shape[0]), Image.NEAREST)); q_ = ndimage.binary_dilation(q_, iterations=2); m2[q_] = (255, 175, 0); Image.fromarray(m2).save(j('_mr.png')); print('matte texels', int(q_.sum()))
 col = col * a.tone
 out = base.copy(); out[have] = np.clip(srgb(col), 0, 1)
 idx = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); out = out[idx[0], idx[1]]

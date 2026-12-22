@@ -180,10 +180,13 @@ if 'part' in lo.data.attributes:   # (a head made on its own, bust.py: its share
     print('body', len(lo.data.polygons), 'bust', len(bu.data.polygons)); bpy.ops.object.select_all(action='DESELECT'); bu.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo; bpy.ops.object.join()
 else: dec(lo, FACES)
 for a in list(lo.data.color_attributes): lo.data.color_attributes.remove(a)
-for nm_ in ('pw', 'Fix', 'puv', 'part'):
+for nm_ in ('pw', 'Fix', 'puv'):
     if nm_ in lo.data.attributes: lo.data.attributes.remove(lo.data.attributes[nm_])
 # (points drawn together - a pressed-in hair tail - are one point: flat faces there made the bones' heat weights fail for the whole body)
-bm = bmesh.new(); bm.from_mesh(lo.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0012); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.0004)
+bm = bmesh.new(); bm.from_mesh(lo.data); pl_ = bm.verts.layers.float.get('part')   # (the bust and the body each on its own: welded together, the paint and the weights could not tell hair from the plate it lies on)
+for g_ in ([[v for v in bm.verts if v[pl_] > 0.5], [v for v in bm.verts if v[pl_] <= 0.5]] if pl_ else [list(bm.verts)]): bmesh.ops.remove_doubles(bm, verts=g_, dist=0.0012)
+if pl_: bm.verts.layers.float.remove(pl_)
+bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.0004)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(lo.data); bm.free()
 bpy.ops.object.shade_smooth()
 print('lo faces', len(lo.data.polygons), 'verts', len(lo.data.vertices))
