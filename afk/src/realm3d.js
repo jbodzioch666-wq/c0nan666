@@ -59,6 +59,10 @@
   function fitText(x, s, w, size, least, font) { for (var z = size; z >= least; z--) { x.font = (font || '') + z + 'px ' + SERIF; if (x.measureText(s).width <= w) return s; } while (s.length > 3 && x.measureText(s + '\u2026').width > w) s = s.slice(0, -1); return s + '\u2026'; }
   function lines(x, s, w, most) { var out = [], cur = ''; s.split(' ').forEach(function (q) { var t = cur ? cur + ' ' + q : q; if (cur && x.measureText(t).width > w) { out.push(cur); cur = q; } else cur = t; }); if (cur) out.push(cur); if (out.length > most) { out.length = most; out[most - 1] += '\u2026'; } return out; }
 
+  // under a roof the overhead light throws no shadow anyone sees from walls, beams and the big furniture (those have a soft one drawn under them):
+  // left out of the shadow pass, a fifth of a frame; people and small things still throw theirs
+  function indoors(K) { ['beam', 'block'].forEach(function (k) { var f = K[k]; K[k] = function () { var m = f.apply(K, arguments); m.castShadow = false; return m; }; }); }
+
   // the still parts of a group as one mesh a material (a lantern is forty little pieces: forty draws a frame otherwise)
   function fuse(T, g) {
     g.updateMatrixWorld(true); var inv = new T.Matrix4().copy(g.matrixWorld).invert(), bins = {}, m4 = new T.Matrix4();
@@ -106,7 +110,7 @@
     cloth.position.y = -h / 2 - 0.008; grp.add(cloth, rod);
     [-1, 1].forEach(function (s) { var f = new T.Mesh(new T.SphereGeometry(0.02, 12, 8), brass(P)); f.position.x = s * (w / 2 + 0.05); grp.add(f); });
     var ph = hash(id + o.x) % 9, k = o.wind == null ? 0.018 : o.wind, H = P.add(grp, { x: o.x, y: o.y, z: o.z, rot: o.rot, into: o.into });
-    P.anims.push(function (t) { if (!H.visible) return; for (var i = 0; i < p.count; i++) { var d = 0.5 - b[i * 3 + 1] / h; p.array[i * 3] = b[i * 3]; p.array[i * 3 + 1] = b[i * 3 + 1]; p.array[i * 3 + 2] = Math.max(-0.025, d * k * (Math.sin(t * 1.5 - d * 5 + b[i * 3] * 6 + ph) + 0.5 * Math.sin(t * 2.7 - d * 8 + ph)) + d * d * k * 0.8 * Math.sin(t * 0.5 + ph)); } p.needsUpdate = true; g.computeVertexNormals(); });
+    var at = -1; P.anims.push(function (t) { if (!H.visible || t - at < 0.031 || P.cam && Math.abs(P.cam.tx - o.x) > 3.6) return; at = t; for (var i = 0; i < p.count; i++) { var d = 0.5 - b[i * 3 + 1] / h; p.array[i * 3] = b[i * 3]; p.array[i * 3 + 1] = b[i * 3 + 1]; p.array[i * 3 + 2] = Math.max(-0.025, d * k * (Math.sin(t * 1.5 - d * 5 + b[i * 3] * 6 + ph) + 0.5 * Math.sin(t * 2.7 - d * 8 + ph)) + d * d * k * 0.8 * Math.sin(t * 0.5 + ph)); } p.needsUpdate = true; g.computeVertexNormals(); });
     return H;
   }
   function wood(P) {
@@ -206,10 +210,10 @@
     list.slice(0, spots.length).forEach(function (o, i) { want[i] = o; });
     for (var i = 0; i < spots.length; i++) {
       var o = want[i], k = o ? [o.name, o.people, o.cls, D.tierFor(o.lvl || 1)].join('|') : '', q = F[i];
-      if (q && q.k !== k) { q.H.remove(); q.l.remove(); if (q.s) q.s.remove(); delete F[i]; q = null; }
+      if (q && q.k !== k) { q.H.remove(); q.l.remove(); P.take(q.s); delete F[i]; q = null; }
       if (o && !q) {
-        var s = spots[i], H = P.figure({ cls: o.cls, people: o.people, gear: o.gear || gearOf(o), work: work }, { x: s.x, y: s.y || 0, z: s.z, yaw: s.yaw, hz: 60 }); if (!H) continue;
-        F[i] = { k: k, H: H, at: s, o: o, l: P.label(o.name, { x: s.x, y: 1, z: s.z }, s.cls || ''), s: null }; yield;
+        var s = spots[i], H = P.figure({ cls: o.cls, people: o.people, gear: o.gear || gearOf(o), work: work }, { x: s.x, y: s.y || 0, z: s.z, yaw: s.yaw, hz: 30 }); if (!H) continue;
+        F[i] = { k: k, H: H, at: s, o: o, l: P.label(o.name, { x: s.x, y: 1, z: s.z }, s.cls || ''), s: P.add(new P.T.Group(), { x: s.x, y: s.y || 0, z: s.z, contact: [0.3, 0.26] }) }; yield;
       }
       if (F[i]) F[i].o = o;
     }
@@ -218,7 +222,8 @@
   // the names stay over their heads (the figure's own height, known when it stands there)
   function folkFrame(P) {
     var F = P.rlFolk; if (!F) return;
-    for (var i in F) { var q = F[i], h = q.H.f.h.height || 0.86, on = q.H.ready && !q.H.wait; q.l.at(q.at.x, (q.at.y || 0) + h + 0.07, q.at.z); q.l.el.style.opacity = on ? 1 : 0; if (P.rlFolkText) q.l.set(P.rlFolkText(q.o)); }
+    for (var i in F) { var q = F[i], h = q.H.f.h.height || 0.86, on = q.H.ready && !q.H.wait; if (on && !q.quiet) { q.quiet = true; q.H.f.h.object3D.traverse(function (m) { m.castShadow = false; }); }   // (the soft shadow under them does)
+      q.l.at(q.at.x, (q.at.y || 0) + h + 0.07, q.at.z); q.l.el.style.opacity = on ? 1 : 0; if (P.rlFolkText) q.l.set(P.rlFolkText(q.o)); }
   }
   function heroSpot(x, z, yaw) { return { x: x, z: z, yaw: yaw }; }
 
@@ -246,7 +251,7 @@
     look: { fog: 0x1a1a2a, near: 3.5, far: 17 },
     light: { hemi: [0xa8b0d8, 0x241a14, 0.5], key: [0xffc890, 0.55], rim: [0x8098e0, 1.0], torch: 0.12, sun: 0.3 },
     build: function* (K, P) {
-      var T = K.T, i, x, R = K.rng(17);
+      var T = K.T, i, x, R = K.rng(17); indoors(K);
       var cob = K.mat('street', 'floor', { vc: true, tint: [0.62, 0.58, 0.56] }); yield;
       var wd = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.62, 0.55, 0.48] });
       var stn = yield* stone(K, 'foot', FOOT);
@@ -289,12 +294,12 @@
         hx += w + (R() < 0.3 ? 0.5 : 0.04); n++; yield;
       }
       // what stands about between the stalls
-      for (var p of [['salt_barrel', -3.95, -2.0, 0, 1.1], ['rl_goods_hides', 0.0, -1.95, 0.4, 1], ['rl_goods_cloth', 0.04, -1.5, -0.2, 0.7], ['salt_barrel', 3.86, -1.95, 1, 1.1], ['rl_goods_wood', -1.95, -1.95, -0.3, 1]]) P.prop(p[0], { x: p[1], z: p[2], rot: p[3], scale: p[4], contact: [0.34 * p[4], 0.32 * p[4]] });
+      for (var p of [['salt_barrel', -3.95, -2.0, 0, 1.1], ['rl_goods_hides', 0.0, -1.95, 0.4, 1], ['rl_goods_cloth', 0.04, -1.5, -0.2, 0.7], ['salt_barrel', 3.86, -1.95, 1, 1.1], ['rl_goods_wood', -1.95, -1.95, -0.3, 1]]) P.prop(p[0], { x: p[1], z: p[2], rot: p[3], scale: p[4], cast: false, contact: [0.34 * p[4], 0.32 * p[4]] });
       K.prop('sacks', 2.0, -2.0, { rot: 0.5, seed: 5, scale: 0.8 }); yield;
       K.motes({ n: 90, x0: -5, x1: 6, z0: -3, z1: 1, y0: 0.4, y1: 1.7, col: 0xffc070, size: 0.012 });
       // the stalls, their goods and their lanterns
       var stall = function (s, i) {
-        var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, contact: [1.15, 0.5], onReady: function (o) { dye(P, o, s.dye); } }); st.userData.stall = s.id;
+        var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, cast: false, contact: [1.15, 0.5], onReady: function (o) { dye(P, o, s.dye); } }); st.userData.stall = s.id;
         s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.521, z: SZ + 0.04, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.62, cast: false }); });
         [-0.26, 0.22].forEach(function (dx, j) { P.prop(s.foot[j % s.foot.length] === 'chest' ? 'rl_goods_potions' : s.foot[j % s.foot.length], { x: x + dx, y: 0.132, z: SZ + 0.02, rot: j ? 0.1 : -0.12, scale: 0.55, cast: false /* in the awning's own shade */ }); });
         s.foot.forEach(function (g, j) { var o = { x: x + (j ? 0.36 : -0.38), z: SZ + 0.52 + j * 0.06, rot: j ? -0.5 : 0.35, scale: 0.72, contact: [0.34, 0.28] }; if (g === 'chest') { o.scale = 0.75; o.seed = 4; P.piece('lchest', o); } else P.prop(g, o); });
@@ -347,7 +352,7 @@
       daily: { cam: { x: -2.4, y: 0.92, z: 1.8, tx: -2.55, ty: 0.58, tz: -1.7 }, fit: [1.75, 1.08], stand: heroSpot(-1.78, -0.92, -Math.PI / 2 - 0.35) }
     },
     build: function* (K, P) {
-      var T = K.T, x, i, H = 1.95;
+      var T = K.T, x, i, H = 1.95; indoors(K);
       var wd = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.66, 0.56, 0.46] });
       var bd = yield* K.surface('wood', { rep: [1 / 0.3, 1 / 1.7], vc: true, ns: 0.8, metal: 0, tint: [0.5, 0.42, 0.35] });
       var st = yield* stone(K, 'foot', FOOT);
@@ -370,13 +375,13 @@
       K.motes({ n: 70, x0: -4, x1: 5, z0: -1.8, z1: 1, y0: 0.3, y1: 1.7, col: 0xffd090, size: 0.011 });
       // the hearth at the far left, the table of the daily candles beside it
       // (the fire burns in the hearth's opening, and only when the hearth is there)
-      P.prop('hearth_stone', { x: -3.95, z: GZ + 0.08, contact: [1.2, 0.4], onReady: function () { P.flame(-4.0, 0.1, GZ + 0.33, 1.1); P.flame(-3.88, 0.1, GZ + 0.36, 0.85); P.glow(-3.95, 0.28, GZ + 0.5, 1.2, 0xff8a30, 0.45); P.lamp(-3.8, 0.4, GZ + 0.75, 0xff8a3c, 2.2, 3.4, 0.2); } });
-      P.prop('arm_chair', { x: -3.12, z: -1.3, rot: -0.7, contact: true }); P.prop('rl_goods_food', { x: -1.72, z: GZ + 0.4, rot: 0.3, scale: 0.8, contact: [0.34, 0.34] });
+      P.prop('hearth_stone', { cast: false, x: -3.95, z: GZ + 0.08, contact: [1.2, 0.4], onReady: function () { P.flame(-4.0, 0.1, GZ + 0.33, 1.1); P.flame(-3.88, 0.1, GZ + 0.36, 0.85); P.glow(-3.95, 0.28, GZ + 0.5, 1.2, 0xff8a30, 0.45); P.lamp(-3.8, 0.4, GZ + 0.75, 0xff8a3c, 2.2, 3.4, 0.2); } });
+      P.prop('arm_chair', { cast: false, x: -3.12, z: -1.3, rot: -0.7, contact: true }); P.prop('rl_goods_food', { x: -1.72, z: GZ + 0.4, rot: 0.3, scale: 0.8, contact: [0.34, 0.34] });
       P.furn('ltable', { x: -2.5, z: GZ + 0.42, tint: [0.62, 0.56, 0.5], contact: [0.85, 0.4] }); yield;
-      P.prop('rl_orderboard', { x: BX, z: BZ, contact: [1.35, 0.3], onReady: function () { P.rlBoard = true; } }); yield;
-      P.prop('rl_counter', { x: 2.7, z: -1.12, contact: [1.4, 0.45] }); yield;
+      P.prop('rl_orderboard', { cast: false, x: BX, z: BZ, contact: [1.35, 0.3], onReady: function () { P.rlBoard = true; } }); yield;
+      P.prop('rl_counter', { cast: false, x: 2.7, z: -1.12, contact: [1.4, 0.45] }); yield;
       P.prop('rl_scales', { x: 3.02, y: CTOP, z: -1.14, rot: -0.15 }); yield; P.prop('coin_chest', { x: 2.52, y: CTOP, z: -1.17, rot: 0.2, scale: 0.6, none: function (h) { P.piece('lchest', { into: h, scale: 1.1 }); } }); yield;
-      P.prop('bookcase_full', { x: 2.35, z: GZ + 0.1, contact: true }); yield; P.prop('larder_shelves', { x: 3.3, z: GZ + 0.1, contact: true }); yield;
+      P.prop('bookcase_full', { cast: false, x: 2.35, z: GZ + 0.1, contact: true }); yield; P.prop('larder_shelves', { cast: false, x: 3.3, z: GZ + 0.1, contact: true }); yield;
       candle(P, 2.18, CTOP, -1.05, 0.02, 0.1); yield; P.lamp(2.35, CTOP + 0.32, -0.75, 0xffb060, 1.0, 2.6, 0.08); yield;
       banner(P, 'hand', GUILD, { x: 1.98 - 0.02, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 }); yield; banner(P, 'hand', GUILD, { x: -0.98, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 }); yield;
       lantern(P, -0.62, H - 0.02, -0.72, 0.16, 1.35); yield; lantern(P, 0.78, H - 0.02, -0.72, 0.16, 1.35); yield; lantern(P, 3.1, H - 0.02, -0.5, 0.2, 1.1);
@@ -397,7 +402,7 @@
       }
       // what the first four orders ask for, by the board
       var G = P.rlGoods || (P.rlGoods = {}), at = [[1.0, -1.2, 0.3], [-0.98, -1.18, -0.3], [1.42, -1.5, -0.2], [-1.42, -1.42, 0.35]];
-      for (var i = 0; i < 4; i++) { o = d.orders[i]; var nm = o ? GOODS[o.kind] : null; q = G[i]; if (q && q.nm !== nm) { P.take(q.h); delete G[i]; q = null; } if (nm && !q) G[i] = { nm: nm, h: P.prop(nm, { x: at[i][0], z: at[i][1], rot: at[i][2], scale: 0.85, contact: [0.4, 0.34], glint: !!was }) }; }
+      for (var i = 0; i < 4; i++) { o = d.orders[i]; var nm = o ? GOODS[o.kind] : null; q = G[i]; if (q && q.nm !== nm) { P.take(q.h); delete G[i]; q = null; } if (nm && !q) G[i] = { nm: nm, h: P.prop(nm, { x: at[i][0], z: at[i][1], rot: at[i][2], scale: 0.85, cast: false, contact: [0.4, 0.34], glint: !!was }) }; }
       // the day's three candles, lit when the task is done
       var C = P.rlCand || (P.rlCand = []);
       var cand = function (t, i) {
@@ -504,7 +509,7 @@
       finds: { cam: { x: TX + 0.1, y: 1.0, z: 2.0, tx: TX, ty: 0.97, tz: WZ }, fit: [3.0, 1.6], stand: heroSpot(TX + 1.5, -1.0, -Math.PI / 2 - 0.45) }
     },
     build: function* (K, P) {
-      var T = K.T, x, i, H = 4.6;
+      var T = K.T, x, i, H = 4.6; indoors(K);
       var wall = yield* stone(K, 'lime', LIME), trim = yield* stone(K, 'smooth', SMOOTH), flo = yield* stone(K, 'slab', SLAB);
       K.sky({ top: 0x7088b8, horizon: 0xc8d4e8 });
       K.ground({ mat: flo, x0: -16, x1: 14, z0: WZ, z1: 7, step: 0.5, uv: { s: 1 }, vary: 0.2, seed: 51, ao: function (x, z) { return 0.55 + 0.45 * Math.min(1, (z - WZ) / 0.9); } }); yield;
@@ -521,7 +526,7 @@
         K.archWall({ mat: wall, x0: WIN[i] - 0.45, x1: WIN[i] + 0.45, z: WZ, y0: 1.05, h: H - 1.05, cx: WIN[i], w: 0.52, ah: 2.1, depth: 0.3, open: true, inAo: function (u) { return 0.75 + 0.25 * (1 - u); }, ao: function (u, y) { return AO(0, y + 1.05); }, side: trim });
         K.add(new T.Mesh(new T.PlaneGeometry(0.6, 2.2), gm), { at: [WIN[i], 2.12, WZ - 0.2], receive: false });
         K.block(trim, WIN[i] - 0.36, 0.98, WZ, WIN[i] + 0.36, 1.05, WZ + 0.09, function () { return 1; }); yield;
-        K.shaft({ x: WIN[i] + 0.35, z: WZ + 0.9, w: 0.62, h: 3.1, col: 0xc8d8f8, opacity: 0.17, tilt: 0.14 });
+        if (Math.abs(WIN[i]) < 1 || WIN[i] === -5) K.shaft({ x: WIN[i] + 0.35, z: WZ + 0.9, w: 0.62, h: 3.1, col: 0xc8d8f8, opacity: 0.2, tilt: 0.14 });
       }
       K.block(trim, -16, 0, WZ, 14, 0.12, WZ + 0.07, function () { return 0.85; }); K.block(trim, -16, 0.12, WZ, 14, 0.17, WZ + 0.045, function () { return 0.9; }); yield;
       // columns along it, and the ribs that spring from them
@@ -546,9 +551,9 @@
     },
     sync: function* (P, d, was) {
       var T = P.T, i;
-      yield* people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i], cls: 'sub' }; }), false, null);
       // (the hero stands on a plinth when among the three, not beside it as well)
       P.def.spots.plinths.stand = d.top.some(function (o) { return o.you; }) ? null : undefined;
+      yield* people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i], cls: 'sub' }; }), false, null);
       // each plinth's brass plate: the place, the name, the value on the shown board
       var N = P.rlPlates || (P.rlPlates = []); for (i = 0; i < 3; i++) { var o = d.top[i], k = o ? o.rank + o.name + o.value + d.board : ''; if (N[i] && N[i].k === k) continue; if (N[i]) P.take(N[i].h); N[i] = null; if (o) N[i] = { k: k, h: P.add(plate(P, 0.42, 0.13, ['' + o.rank + '  ' + o.name, d.boardName + ': ' + o.value]), { x: PX[i], y: PH[i] / 2 + 0.012, z: PZ + 0.274, cast: false }) }; yield; }
       // the realm firsts: a shield each, bare wood until someone holds it, then in the holder's colours with its sign
