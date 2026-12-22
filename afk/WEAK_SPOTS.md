@@ -12,16 +12,12 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## Hero bodies and gear (body3d.js, afk/art/heroes)
 
-- **No hood for the Hexbinder**: a hood over the ram's horns was not tried (the horns curl over the ears); the set has
-  no helm, so a worn head item does not show on the hex body. (2026-12-21)
 - **Half-Orcs and Halflings remade (9d0b72c, 2026-12-21)**: the tusks, mouths, hair, skin, mantle, greataxe, confetti
   atlas, proportions and blades of the old list are gone. What is left of them, all small:
   - *The mantle* has painted strands and their relief, no strand geometry: its outline is smooth from close by, and a smooth band runs over
     the collar behind the neck (no picture sees it).
   - *Sides of the clothes* (between the front and the back picture: the vests' and sleeves' sides) are filled from their neighbours: a soft
     seam down the shoulder close up.
-  - *No Bloodreaver helm, no Cutpurse hood* (a worn head item does not show on `reaver` and `purse`): a later round. In the death fall the
-    greataxe drops with DC3D's weapon frame; the dirk is held point up, as DC3D holds its off-hand blade.
 - Half-Orc: the fur mantle covers the Bloodreaver's nape, so most of the braids lie on the fur and only their ends show from behind; his hair is solid locks, without the sheet's loose hairs.
 - Half-Orc: from behind, dark hair-coloured patches on the shaved skull just under the hairline; a small dark point under the lower lip in exact profile; the ear's notch is a painted line, not a cut.
 - Half-Orc work body: grey-green blotches on the shirt collar's sides (from round 1), a ragged dark edge where the collar meets the neck.
@@ -32,6 +28,15 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Tiefling: a fine dark crack on the neck under the ear, dark specks on tfwork's collar behind, small dark notches in the horns, the wool behind hex's neck torn at the edge.
 - Human: a pale dent in the beard by each mouth corner; the shirt collar's edge a little ragged; his nose tip square in hard light from above.
 - `hdet/heads.sh` and `run.sh` were written from steps run by hand; only `bash -n` was run on them.
+- *reaver_helm*: the fur band has a step before each ear, where the brow roll of the first cap ended; its strands are paint and relief, the outline is smooth.
+- *purse_helm*: stands a finger off the cheeks (a stiff cap, not soft leather); its lower edge is cut straight, without a seam.
+- *pyro_helm*: a soft point on top; the opening hangs a little lower on the hero's right; the cheeks end in a slightly uneven line at the opening.
+- *hex_helm*: the veil is laid on the head once, it does not swing; on wide-eared heads (Gnome, Half-Orc) it widens over the ears; its corners stand off the Tiefling's and the Wood Elf's hair.
+- *Dwarf under the coif or the hood*: two torn flaps of the vest (dwork's own, else under his hair) stand up beside the hem.
+- *All four*: rigid; in the death fall they lie with the head.
+- **No helm for the Lanternbearer** (`lantern`): the only class whose worn head piece does not show (being made, 2026-12-22).
+- *Lanternbearer's collar*: what one sees beside the neck is now a plain brown inside; the collar itself is still crumpled.
+- *dbwork's collar corner*: not touched (a repair would have re-encoded the body's texture).
 - Wood Elf: hair still solid locks without the sheet's loose hairs, a shade darker than drawn; two dark ends of the side hair from behind; a tiny speck past her left brow; the ears' inside a little blotched.
 - `stalker`: tooling and hem vines softer than drawn; a soft blurred stripe down flank and thigh where no picture sees squarely, with a few green spots on belt and pouch.
 - `elfwork`: a few skin-coloured flecks low in the shirt's V.
@@ -50,11 +55,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *Shaded sides of the clothes* (gnwork, dbwork: trousers and shirt sleeves from the side): darker patches where the front and the back picture meet.
   - *Dragonborn crest*: three rows of spines, not one line; the face is broader than the old one and its mouth line reads as a slight smile; the head's
     scales are olive brown next to the red-brown hands and forearms.
-  - *Lanternbearer*: the steel collar behind the neck is crumpled, with two gaps beside the neck one can look through from close behind; a few small tears at the skirt's left hem (TRELLIS); the hip lantern is soft.
+  - *Lanternbearer*: the steel collar behind the neck is crumpled; a few small tears at the skirt's left hem (TRELLIS); the hip lantern is soft.
   - *dbwork's collar*: a ragged corner at the back right and a small brown smudge in its middle.
   - *lantern_mace*: seven standing blades, but on a round core (TRELLIS and FLUX both fill the middle): heavier than a real flanged mace.
   - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
-- **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body: a later round. (2026-12-21)
 - `hlwork`'s left hand is read as one mitt (fingers bent together). In gnwork the ring and little finger are grown together (art).
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
 - **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and

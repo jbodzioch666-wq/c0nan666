@@ -829,6 +829,25 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     stage3: points Blender's heat weights miss take theirs from a closed copy of the figure.
     `hdet/gearfix.py` mends a packed gear file's broken normal map: gear.py's bake leaves 30-60% of a piece's normals on their side (black and white specks on steel) when the piece was not remeshed
     cleanly; check new gear with it.
+    **Headwear** (2026-12-22; every class but the Lanternbearer has a head piece now; the "no helm" / "no hood" notes above are older):
+    - `reaver`: set adds `reaver_helm` (an open war cap: eight ribbed iron plates in a low point, a narrow band of charcoal wolf fur round the rim; ears and tusks free, the Half-Orc's bun under it).
+    - `purse`: set adds `purse_helm` (a close coif of dark stitched leather to the nape and the jaw, open at the throat; the cloak's hood stays on the shoulders).
+    - `pyro`: set adds `pyro_helm` (a close hood of ember red wool, its edges burnt black; the Tiefling's horns come out of its opening).
+    - `hex`: set adds `hex_helm` (a slim circlet of blackened iron on the brow, under the Tiefling's horns, with small bone points and a violet crystal in a bone claw; a short violet wool
+      veil lying on the back hair).
+    - **Headwear on every head** (2026-12-22). `fit.helm.seat` {at, room, rim [half inner width, inner front, inner back, height]} is for a piece worn on the skull itself (war cap, circlet): `wearHelm`
+      cuts the head at the rim's height (`at` under the points' top), leaves out ears and `free` points, and makes the rim as wide and as deep as that, plus `room`; so one set of numbers does every
+      race. By body only `on` {hex, tfwork: at (lower, under the horns); dbwork: at, back (how far before the back of a snouted head it reaches), keep}. The coif and the hood are fitted by width (`w`, HEADW) as
+      the other helms, with `on` for gnwork, tfwork, dbwork and base.
+      Other numbers: `sy`, `sz` (height and depth over the width's scale), `dz` (forward), `tip`, `gap` (how far inside its shell the head is kept), `keep` (what stands further out than this - ears, a
+      crest, a hair knot through a circlet - is left out, not drawn in), `drape` (the art's height under which it is cloth: `drape()` lays it on this very head's hair, neck and collar),
+      `hem` (tuckHead: a thick mane, `free` 2, comes out under the hem: the hair just over the hem is slid down to make the slope out to it; drawn straight it lay in flat strips).
+      Cloth, leather, fur, bone and crystal have a metal map of 0 and take no tier tint; the cap's iron and the circlet's do.
+    - `lantern.js` has a lining (`headwear/1_lining.py`): the breastplate's front faces behind the collar laid a second time turned round, so one no longer looks through.
+    - Tools: `tools/afk-heroes/headwear/`: `1_lining.py`; `2_headwear.sh <workdir>` remakes the four; `3_maps.py` a baked piece's colours (metal by place, `iron`, `fur` strands, `scorch` hem, `even`
+      cloth, `gem`, `paint`) and normals. gear.py: `cut` (an expression of x y z and the normal: what goes), `move` ([[x', y', z'] ...]: the points redrawn before the remesh: ear flaps drawn up into a rim).
+      Work folder `~/Tools/comfy-gen/afk-headwear` (m/, r/, to3d_up.py; `old_round4/`: the first war cap with ear flaps and the first circlet, with their body3d.js and commands).
+    - `hero-body-reaver|purse|pyro|hex` tests: each piece by name and nothing of the head through it, on the class's own race and on a Human (`helmOf(keep, face)`).
     **The Wood Elf Stalker**:
     - `stalker` (the user's own design, drawn from their sheets: a Wood Elf woman, freckled fair skin, green eyes, gold-green leaf markings, a crown braid with oak leaves and acorns, two
       thick braids over the shoulders, long hair with two thin leafed braids down the back; a tooled brown leather cuirass with crossed straps, layered pauldrons, a green undertunic with a leaf
