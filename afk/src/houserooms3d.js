@@ -166,7 +166,7 @@
   // ---- the workshop
   ROOMS.workshop = function (r, lv, d) {
     r.lamp('day', 0.1, 1.8, ZB + 0.8, SUNSET, 1.2, 3.4, 0); hangLamp(r, 'lan', -0.75, -1.6, 1.8);
-    r.prop('bench', 'workbench', 0.15, 0, -2.5, 0, { none: function (B) { B.table(0, 0, 1.9, 0.72, 0.88, 'square', 'oak'); B.box('oak', 0.3, 0.16, 0.1, -0.72, 0.8, 0.42); B.cyl('iron', 0.016, 0.016, 0.24, -0.72, 0.78, 0.5, PI / 2); B.cyl('oak', 0.012, 0.012, 0.26, -0.72, 0.78, 0.6, 0, 0, PI / 2); B.box('oak', 1.6, 0.03, 0.5, 0, 0.2, 0); } }); r.shade('bench', 0.15, -2.5, 2.1, 0.95);
+    r.prop('bench', 'workbench', 0.15, 0, -2.5, 0, { scale: 1.17, none: function (B) { B.table(0, 0, 1.9, 0.72, 0.88, 'square', 'oak'); B.box('oak', 0.3, 0.16, 0.1, -0.72, 0.8, 0.42); B.cyl('iron', 0.016, 0.016, 0.24, -0.72, 0.78, 0.5, PI / 2); B.cyl('oak', 0.012, 0.012, 0.26, -0.72, 0.78, 0.6, 0, 0, PI / 2); B.box('oak', 1.6, 0.03, 0.5, 0, 0.2, 0); } }); r.shade('bench', 0.15, -2.5, 2.1, 0.95);
     r.make('shavings', function (B) { for (var i = 0; i < 60; i++) { var x = -0.9 + B.R() * 2.1, z = -2.0 + B.R() * 0.6; B.tor('pale', 0.014 + B.R() * 0.014, 0.0035, x, 0.012, z, B.R() * 3, B.R() * 3, 0, 4.2, { seg: 9, sc: [1, 1, 3] }); } });
     r.make('cut', function (B) { B.box('pale', 1.5, 0.03, 0.24, -0.3, 0.9, -2.3); });
     r.make('planks', function (B) { for (var i = 0; i < 6; i++) B.box(i % 2 ? 'pale' : 'oak', 0.17, 2.2, 0.03, -2.0 + i * 0.075, 1.08, ZB + 0.32 + i * 0.012, -0.15, 0.2, 0.015 * (i - 2)); B.crate(1.75, 0, -2.6, 0.55, 0.38, 0.42, 0.1, 'pale', false); }); r.shade('planks', -1.8, -2.85, 0.8, 0.5);

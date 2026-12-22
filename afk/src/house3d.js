@@ -303,7 +303,7 @@
   if (window.AFKWork) for (var hm in HOME) { HOME[hm].kind = 'loop'; HOME[hm].at = null; HOME[hm].tool = null; window.AFKWork.TRADES['home_' + hm] = HOME[hm]; }
   var STOOL = { gnome: 0.22, halfling: 0.18, dwarf: 0.1 };   // (the footstool a short hero rests the feet on, metres)
   var STAND = {
-    hearth: function (lv) { return lv >= 2 ? { x: -1.33, z: -1.62, yaw: 0.95, seat: 0.5, via: [[-0.75, -1.1]] } : { x: 0.38, z: -1.75, yaw: -2.35, home: 'warm', via: [[0.45, -0.9]] }; },
+    hearth: function (lv) { return lv >= 2 ? { x: -1.33, z: -1.62, yaw: 0.95, seat: 0.545, via: [[-0.75, -1.1]] } : { x: 0.38, z: -1.75, yaw: -2.35, home: 'warm', via: [[0.45, -0.9]] }; },
     larder: function () { return { x: 0.68, z: -1.4, yaw: -0.35, home: 'carry', via: [[0.68, -0.75]] }; },
     armoury: function () { return { x: -1.74, z: -2.48, yaw: 1.35, home: 'rub', via: [[-1.8, -0.7], [-1.8, -1.9]] }; },
     forge: function () { return { trade: 'smithing', at: [0.62, -1.75], yaw: 0, via: [[1.1, -0.8], [1.08, -2.3]] }; },
@@ -312,7 +312,7 @@
     still: function () { return { trade: 'alchemy', at: [0.45, -1.95], yaw: 0, via: [[-0.5, -0.8], [-0.5, -2.3]] }; },
     garden: function () { return { x: -0.24, z: -2.3, yaw: -PI / 2, trade: 'herbalism', via: [[-0.2, -0.8]] }; },
     kennel: function (lv, d) { return { x: 0.02, z: -1.28, yaw: 1.42, home: d.pet === 'hawk' ? 'hawk' : d.pet === 'bear' ? 'petup' : 'pet', via: [[-0.1, -0.7]] }; },
-    library: function (lv) { return lv >= 4 ? { x: -1.35, z: -1.55, yaw: 0.85, seat: 0.5, book: true, via: [[-0.8, -1.0]] } : { x: -1.3, z: -1.55, yaw: 0.5, home: 'read', book: true, via: [[-1.3, -0.8]] }; },
+    library: function (lv) { return lv >= 4 ? { x: -1.35, z: -1.55, yaw: 0.85, seat: 0.545, book: true, via: [[-0.8, -1.0]] } : { x: -1.3, z: -1.55, yaw: 0.5, home: 'read', book: true, via: [[-1.3, -0.8]] }; },
     vault: function () { return { x: 1.62, z: -2.12, yaw: 0, home: 'count', via: [[1.0, -0.8], [1.02, -2.05]] }; },
     trophy: function () { return { x: -1.72, z: -1.15, yaw: 2.35, home: 'muse', via: [[-1.72, -0.7]] }; },
     shrine: function () { return { x: -0.72, z: -1.6, yaw: 2.75, home: 'pray', via: [[-0.72, -0.8]] }; }
