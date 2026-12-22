@@ -1,3 +1,12 @@
+## RS-988 - Steady Hands
+
+Four faults of the figures and the dungeon's fires, found from close by.
+
+- **The off hand on a two-handed weapon:** broad creatures with short arms let go of their weapon at the top of the wind-up - the axe went up in one hand while the other hung in the air beside it. Orcs, frost giants, lizardfolk chieftains, the castle's champions, the usurper king and the iron golem (the worst: a fifth of its height off the hilt), and a dwarf with a greatsword. The weapon arm now comes across just far enough for the other hand to stay on its grip. The blow lands where and when it did.
+- **The spear thrust:** a spear held in both hands was driven into the floor in front of your own feet, and a dwarf's spearhead ended under it. The thrust now goes out level at the height of a foe's chest, reaches further, and stays out as the weight follows it. Every spear carrier thrusts this way: you, kobolds, gnolls, merfolk, lizardfolk, the castle guard, the tomb's wardens.
+- **Fire:** the flame of a dungeon brazier, of the candles on a shrine and on the rune altar was two plain pale cones, one inside the other. It is a flame now: soft at its edge, yellow at the heart and deep orange at the tips, torn into tongues that rise and sway. A brazier burns as a fire of four flames over its coals. No light was added, so nothing else changes.
+- **Under the hood:** the box a falling figure is measured by no longer counts parts that are switched off (an archer's drawn string and arrow). Nothing you could see came of it.
+
 ## RS-987 - Loose String
 
 - **A bow dropped in the middle of a draw:** an archer struck down with the arrow on the string dropped the bow still drawn - the string stayed pulled back with the arrow on it, and the bow rested on all of that instead of on the floor. The string is let go as the bow leaves the hand: the arrow is gone, the string is straight, and the bow lies flat.

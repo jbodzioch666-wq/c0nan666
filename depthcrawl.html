@@ -4885,7 +4885,7 @@ function isoPlayerFall(e, dn){
   const T = THREE, r = e.root, t = (performance.now() - dn.at)/1000, k = Math.min(1, t/0.8), ease = k*k, after = Math.max(0, t - 0.8);
   if (!e.downed){ e.downed = true; e.rootY0d = r.position.y;
     const hold = e.holder; hold.updateMatrixWorld(true); const inv = new T.Matrix4().copy(r.matrixWorld).invert(), box = new T.Box3(), v = new T.Vector3();
-    r.traverse(o=>{ if (!o.isMesh || !o.geometry || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
+    m3dRbSeen(r, o=>{ if (!o.isMesh || !o.geometry || o.visible===false || (o.material && o.material.visible===false)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;   /* (RS-988: what is drawn - not a bow's hidden drawn string and arrow) */
       for (let i=0;i<8;i++){ v.set(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld).applyMatrix4(inv); box.expandByPoint(v); } });
     e.dcornP = box.isEmpty() ? null : [0,1,2,3,4,5,6,7].map(i=>new T.Vector3(i&1 ? box.max.x : box.min.x, i&2 ? box.max.y : box.min.y, i&4 ? box.max.z : box.min.z)); }
   const R = e.rig; if (R && R.arms){ const [A, B] = R.arms; for (const [J, sd] of [[A, 1], [B, -1]]) if (J && J.sh){ J.sh.rotation.z = sd*ease*1.25; J.sh.rotation.x = -ease*0.5; if (J.el) J.el.rotation.x = -ease*0.3; } }
@@ -18099,11 +18099,52 @@ function dgkCloth(k, col){ const key = 'gc:' + k; if (ISO.pm && ISO.pm[key]) ret
 function dgkLathe(k, pts, seg){ return dgkGeo('l:' + k, ()=>new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0], p[1])), seg||40)); }
 function dgkTube(k, pts, r, rs){ return dgkGeo('t:' + k, ()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0], p[1], p[2]||0))), 40, r, rs||10, false)); }
 function dgkMesh(par, geo, mat, x, y, z){ const m = new THREE.Mesh(geo, mat); m.position.set(x||0, y||0, z||0); m.castShadow = m.receiveShadow = true; par.add(m); return m; }
-function dgkFlame(par, s, x, y, z){   /* a flame of two additive cones, shaped as a drop */
+/* (RS-988) a flame that burns. It was two plain additive cones, one inside the other - a pale orange drop with a hard outline, which is what a brazier's fire
+   looked like from close by. Now: the same two shells (an outer one in the flame's colour, a hot inner one), each a drop of many rings whose points are moved in
+   the vertex shader - the whole flame leans and sways more toward its tip, ripples travel up its sides and its tip stretches and drops - and whose skin is
+   drawn in the fragment shader: bright where it faces you and fading to nothing at its outline (no edge), hot at the foot and the middle and cooling up and
+   out (the colour deepens toward the tips and pales in the heart, from the material's own colour - a flame recoloured cold burns blue the same way), torn
+   into tongues toward the tip by noise that rises through it. No light is added (a point light more would rebuild every program in the scene). The clock is
+   a shared uniform set as a flame is drawn (onBeforeRender), so a flame burns wherever it is put, with no loop of its own; each flame is out of step with
+   the others by where it stands. Still a MeshBasicMaterial with a colour, 0.22 high at scale 1, a group with two meshes; a clone keeps the shader */
+const DGK_FLAME_T = { value:0 };
+function dgkFlameTick(){ DGK_FLAME_T.value = (performance.now()*0.001) % 3600; }
+function dgkFlameShader(sh){
+  sh.uniforms.uFT = DGK_FLAME_T;
+  const noise = 'uniform float uFT; varying float vFH; varying float vFF; varying float vFS; varying float vFW; varying vec3 vFP;\n' +
+    'float dgkH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }\n' +
+    'float dgkN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);\n' +
+    '  return mix(mix(mix(dgkH(i), dgkH(i + vec3(1.0, 0.0, 0.0)), f.x), mix(dgkH(i + vec3(0.0, 1.0, 0.0)), dgkH(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),\n' +
+    '             mix(mix(dgkH(i + vec3(0.0, 0.0, 1.0)), dgkH(i + vec3(1.0, 0.0, 1.0)), f.x), mix(dgkH(i + vec3(0.0, 1.0, 1.0)), dgkH(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }\n';
+  sh.vertexShader = noise + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' +
+    '  float fh = clamp(position.y/0.22, 0.0, 1.0); vFS = fract(sin(dot(modelMatrix[3].xyz, vec3(12.9898, 78.233, 37.719)))*43758.5453)*40.0; float ft = uFT + vFS;\n' +
+    '  vFW = smoothstep(0.3, 1.0, length(modelMatrix[1].xyz));\n' +   /* (how wild: a candle's flame is a calm drop, a brazier's fire is torn) */
+    '  float rp = dgkN(vec3(position.x*42.0 + vFS, position.y*24.0 - ft*5.2, position.z*42.0));\n' +
+    '  transformed.xz *= 1.0 + (rp - 0.5)*(0.3 + 0.8*vFW)*smoothstep(0.08, 0.7, fh);\n' +
+    '  transformed.x += (sin(ft*7.3 + position.y*19.0)*0.011 + sin(ft*3.1 + 1.7)*0.012 + sin(ft*1.3)*0.006)*fh*fh;\n' +
+    '  transformed.z += (cos(ft*6.1 + position.y*16.0)*0.011 + sin(ft*2.3 + 0.4)*0.012 + cos(ft*1.7)*0.006)*fh*fh;\n' +
+    '  transformed.y *= 1.0 + (0.16*sin(ft*9.7) + 0.09*sin(ft*23.0 + 1.0) + 0.1*(dgkN(vec3(ft*2.1, vFS, 0.0)) - 0.5))*fh;\n' +
+    '  vFH = fh; vFP = position;\n')
+    .replace('#include <project_vertex>', '#include <project_vertex>\n  vFF = abs(dot(normalize(normalMatrix*normal), normalize(-mvPosition.xyz)));\n');
+  sh.fragmentShader = noise + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' +
+    '  { float ft = uFT + vFS;\n' +
+    '    float n1 = dgkN(vec3(vFP.x*46.0 + vFS, vFP.y*27.0 - ft*6.0, vFP.z*46.0)), n2 = dgkN(vec3(vFP.x*105.0, vFP.y*58.0 - ft*10.5, vFP.z*105.0 + vFS)), nn = n1*0.65 + n2*0.35;\n' +
+    '    float edge = smoothstep(0.02, 0.7, vFF), top = 1.0 - smoothstep(mix(0.62, 0.28 + nn*0.5, vFW), mix(1.0, 0.72 + nn*0.42, vFW), vFH), foot = smoothstep(0.0, 0.12, vFH);\n' +
+    '    float fa = edge*edge*top*foot*(0.45 + 0.65*nn);\n' +
+    '    float heat = clamp(edge*(1.15 - vFH*1.05)*(0.5 + 0.9*nn), 0.0, 1.0);\n' +
+    '    vec3 fc = pow(diffuseColor.rgb, vec3(2.2)), col = mix(mix(fc, fc*fc, 0.6)*0.85, fc, smoothstep(0.15, 0.6, heat)); col = mix(col, mix(fc, sqrt(fc), 0.7)*1.1, smoothstep(0.7, 1.0, heat));   /* (the colour is set as it looks (sRGB); the deep tips its square, the heart its root) */\n' +
+    '    diffuseColor.rgb = col; diffuseColor.a *= fa; }\n');
+}
+function dgkFlameKey(){ return 'dgkFlame'; }
+function dgkFlameClone(){ const c = THREE.MeshBasicMaterial.prototype.clone.call(this); c.onBeforeCompile = dgkFlameShader; c.customProgramCacheKey = dgkFlameKey; c.clone = dgkFlameClone; return c; }
+function dgkFlameMat(col, op){ const m = new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:op, blending:THREE.AdditiveBlending, depthWrite:false }); m.onBeforeCompile = dgkFlameShader; m.customProgramCacheKey = dgkFlameKey; m.clone = dgkFlameClone; return m; }
+function dgkFlame(par, s, x, y, z){   /* a flame of two additive shells, shaped as a drop, that the shader sets burning (see above) */
   const T = THREE, f = new T.Group(); f.position.set(x||0, y||0, z||0); f.scale.setScalar(s||1); par.add(f); f.userData.live = true;
-  const og = dgkGeo('flameO', ()=>{ const g = new T.LatheGeometry([[0,0],[0.045,0.02],[0.06,0.06],[0.05,0.11],[0.025,0.17],[0,0.22]].map(p=>new T.Vector2(p[0], p[1])), 16); return g; });
-  const o = new T.Mesh(og, new T.MeshBasicMaterial({ color:0xff7a20, transparent:true, opacity:0.85, blending:T.AdditiveBlending, depthWrite:false })), i = new T.Mesh(og, new T.MeshBasicMaterial({ color:0xffe080, transparent:true, opacity:0.95, blending:T.AdditiveBlending, depthWrite:false }));
-  i.scale.set(0.55, 0.6, 0.55); i.position.y = 0.005; f.add(o); f.add(i); return f; }
+  const og = dgkGeo('flameO3', ()=>{ const pts = [[0,0],[0.022,0.004],[0.04,0.014],[0.053,0.03],[0.06,0.05],[0.061,0.066],[0.058,0.084],[0.052,0.102],[0.044,0.12],[0.035,0.138],[0.027,0.154],[0.02,0.17],[0.014,0.186],[0.008,0.202],[0.003,0.214],[0,0.22]];
+    const cv = new T.SplineCurve(pts.map(p=>new T.Vector2(p[0], p[1]))), P = cv.getPoints(44); P[0].x = 0; P[44].x = 0; for (const q of P) q.x = Math.max(0, q.x);   /* (45 rings: the ripples and the torn tip need them - at 16 the outline showed its corners) */
+    return new T.LatheGeometry(P, 36); });
+  const o = new T.Mesh(og, dgkFlameMat(0xff7a20, 0.85)), i = new T.Mesh(og, dgkFlameMat(0xffe080, 0.95));
+  i.scale.set(0.55, 0.6, 0.55); i.position.y = 0.005; o.onBeforeRender = dgkFlameTick; o.frustumCulled = i.frustumCulled = false; f.add(o); f.add(i); return f; }
 function dgkRockGeo(s){ return dgkGeo('rock' + (s % 8), ()=>{ const T = THREE, g = new T.SphereGeometry(1, 22, 16), P = g.attributes.position, rnd = v3Rng(71 + (s % 8)*13), K = [], C = [];
   for (let i=0;i<6;i++){ const a = rnd()*6.283, b = Math.acos(rnd()*2 - 1), f = 1.5 + rnd()*2.2; K.push([Math.sin(b)*Math.cos(a)*f, Math.cos(b)*f, Math.sin(b)*Math.sin(a)*f, rnd()*6.283, 0.04 + rnd()*0.06]); }
   for (let i=0;i<4;i++){ const a = rnd()*6.283, b = Math.acos(rnd()*1.6 - 0.6); C.push([Math.sin(b)*Math.cos(a), Math.cos(b), Math.sin(b)*Math.sin(a), 0.6 + rnd()*0.22]); }
@@ -18416,8 +18457,10 @@ function dgPropModel(p, g, add, M, mats, h){
     add(dgkGeo('brazRing', ()=>{ const g2 = new T.TorusGeometry(0.137, 0.008, 10, 48); g2.rotateX(Math.PI/2); return g2; }), ir, 0, 0.3, 0);
     const coal = isoPropMat('dgCoal', '#2a1a10', { emissive:new T.Color('#ff4a10').convertSRGBToLinear(), emissiveIntensity:0.9, roughness:0.9 });
     for (let i=0;i<9;i++){ const a = i*0.7 + h(i), r = i ? 0.05 + h(i+10)*0.09 : 0, sc = 0.035 + h(i+20)*0.02, c = add(dgkRockGeo(i), coal, Math.cos(a)*r, 0.675 + (0.15 - r)*0.25, Math.sin(a)*r); c.scale.set(sc, sc*0.7, sc); }
-    const fl = dgkFlame(g, 1.6, 0, 0.69, 0), gl = glowSpr('rgba(255,150,60,1)', 1.1, 0.85, 0.55);
-    g.userData.anim = (t, ph)=>{ fl.scale.set(1.6*(0.9 + 0.15*Math.sin(t*13+ph)), 1.6*(0.85 + 0.3*Math.sin(t*9.7+ph*2) + 0.1*Math.sin(t*23+ph)), 1.6*(0.9 + 0.15*Math.cos(t*11+ph))); fl.rotation.y = t*2; gl.material.opacity = 0.45 + 0.12*Math.sin(t*15+ph); };
+    /* (RS-988) a fire, not one drop: the tall flame in the middle and three lower tongues round it over the coals, each on its own beat */
+    const fl = dgkFlame(g, 1.6, 0, 0.69, 0), gl = glowSpr('rgba(255,150,60,1)', 1.1, 0.85, 0.55), side = [0, 1, 2].map(i=>{ const a = i*2.094 + 0.5 + h(30+i), s0 = 0.9 + h(33+i)*0.35, f = dgkFlame(g, s0, Math.cos(a)*0.075, 0.68, Math.sin(a)*0.075); f.userData.s0 = s0; return f; });
+    g.userData.anim = (t, ph)=>{ fl.scale.set(1.6*(0.9 + 0.15*Math.sin(t*13+ph)), 1.6*(0.85 + 0.3*Math.sin(t*9.7+ph*2) + 0.1*Math.sin(t*23+ph)), 1.6*(0.9 + 0.15*Math.cos(t*11+ph))); gl.material.opacity = 0.45 + 0.12*Math.sin(t*15+ph);
+      side.forEach((f, i)=>{ const s0 = f.userData.s0, q = ph + i*2.3; f.scale.set(s0*(0.9 + 0.12*Math.sin(t*11+q)), s0*(0.8 + 0.28*Math.sin(t*8.3+q*2) + 0.1*Math.sin(t*19+q)), s0*(0.9 + 0.12*Math.cos(t*12+q))); }); };
   } else if (d==='puddle'){
     const pm = M('puddle', '#1a2430', { roughness:0.05, metalness:0.3, transparent:true, opacity:0.85 });
     const pv = Math.floor(h(3)*4), pd = add(dgkBlobGeo(pv, 0.3, 0.22), pm, 0, 0.008, 0); pd.scale.set(1, 1, 0.75); pd.rotation.y = h(4)*6.28; pd.castShadow = false;   /* (RS-869: a ragged edge, and the stone darkened wet round it) */
@@ -55200,7 +55243,7 @@ function m3dPoseBeast(r, t, moving, wind, strike, hurt, e){
 function m3dPoseHumanoid(r, t, moving, wind, strike, hurt, e){
   if (r.wk==='staff' && r.weapon && r.weapon.parent) m3dWpPiv(r).rotation.x = M3D_STAFF_X;   /* (back to its own angle - see the standing poses on the land and in town) */
   if (r.ups) for (const p of r.ups) M3D_UPS.add(p);
-  if (r.grip2 && r.arms){ const L2 = r.arms[1]; L2.sh.rotation.set(0, 0, 0); L2.el.rotation.set(0, 0, 0); r.arms[0].hand.rotation.set(0, 0, 0); if (r.hips) r.hips.rotation.y = 0; }   /* (RS-465: the left arm's reach and the hips' turn last frame, cleared) */
+  if (r.grip2 && r.arms){ const L2 = r.arms[1]; L2.sh.rotation.set(0, 0, 0); L2.el.rotation.set(0, 0, 0); r.arms[0].hand.rotation.set(0, 0, 0); if (r.hips) r.hips.rotation.y = 0; if (r._g2y){ r.arms[0].sh.rotation.y = 0; r._g2y = 0; } }   /* (RS-465: the left arm's reach and the hips' turn last frame, cleared) */
   const breath = Math.sin(t*2.2), walk = m3dStride(e, t, moving), sw = Math.sin(walk), dip = Math.cos(walk*2), mv = moving;
   /* (RS-376) two-legged, walked properly: the pelvis rides over the planted foot - dipping as each heel lands and rising as the
      other leg passes under, swaying across to the stance side, the free hip hiked, twisting with the stride - while the waist
@@ -55294,7 +55337,7 @@ function rsFightNow(){
 /* (RS-986) how the follow-through carries the weapon arm on (RS-173): the shoulder on down and back, the elbow straightening, the shoulders turning, and for a blow
    with both hands the wrist tipping the head on down. One hand: the arm swings on past the hip. Both hands on a great axe, a halberd or a greatsword: the arm is already
    as low as it goes with the hands before the body, so it is the weapon that carries on (and the knees and the back, as before), not the fists back through the hips */
-const M3D_FOL1 = [0.4, 0.25, 0.32], M3D_FOL2 = { chop2:[0.12, 0.1, 0.1, 0.4], cleave2:[0.1, 0.1, 0.25, 0.25] };
+const M3D_FOL1 = [0.4, 0.25, 0.32], M3D_FOL2 = { chop2:[0.12, 0.1, 0.1, 0.4], cleave2:[0.1, 0.1, 0.25, 0.25], thrust2:[0, 0, 0.1, -0.12] };   /* (RS-988: a thrust with both hands stays out at the foe as the weight sinks on - the one-handed follow-through swung the arm on down and put the spearhead under the floor) */
 function m3dPoseSwing(r, wind, strike){
   const [R, Lf] = r.arms, sw = r.swing;
   if (sw==='stab'){ R.sh.rotation.x = -0.7 - wind*0.35 - strike*0.85; R.sh.rotation.z = -0.15; R.el.rotation.x = -1.0 - wind*0.9 + strike*1.0; r.torso.rotation.y = wind*0.35 - strike*0.3; }
@@ -55317,7 +55360,7 @@ function m3dPoseSwing(r, wind, strike){
     R.sh.rotation.x = -0.7 - wind*2.15 - strike*0.3; R.sh.rotation.z = 0.55 - wind*0.2; R.el.rotation.x = -1.05 - wind*0.5 + strike*0.6; R.hand.rotation.x = strike*1.0;
     r.torso.rotation.y = wind*0.2 - strike*0.15; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.15 + strike*0.14; }
   else if (sw==='thrust2'){
-    R.sh.rotation.x = -0.55 + wind*0.25 - strike*0.75; R.sh.rotation.z = 0.43 - wind*0.15 + strike*0.15; R.el.rotation.x = -1.4 - wind*0.3 + strike*1.2; R.hand.rotation.x = 0.6 - wind*0.1 + strike*0.8;   /* (the wrist tips the point forward: up at guard, level as it drives home) */
+    R.sh.rotation.x = -0.55 + wind*0.25 - strike*0.75; R.sh.rotation.z = 0.43 - wind*0.15 + strike*0.15; R.el.rotation.x = -1.4 - wind*0.3 + strike*1.2; R.hand.rotation.x = 0.6 - wind*0.1 + strike*0.3;   /* (the wrist tips the point forward: up at guard, level as it drives home. RS-988: it tipped on by 0.8 and the point drove into the floor before the feet; by 0.3 the spear lies level at the height of a foe's chest) */
     r.torso.rotation.y = wind*0.4 - strike*0.25; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.05 + strike*0.2; }
   else if (sw==='sweep2'){
     R.sh.rotation.x = -1.2 - wind*0.35 + strike*0.1; R.sh.rotation.z = 0.65 + strike*0.15; R.el.rotation.x = -0.7 - wind*0.3 + strike*0.3;
@@ -55349,7 +55392,23 @@ function m3dGrip2(r){
   const T = THREE, K = m3dGrip2.K || (m3dGrip2.K = { a:new T.Vector3(), b:new T.Vector3(), c:new T.Vector3(), q:new T.Quaternion() });
   if (!r.g2) m3dGrip2Init(r);
   const R = r.arms[0]; R.hand.updateWorldMatrix(true, false);
+  m3dGrip2Near(r, K);
   m3dReachL(r, K.a.copy(r.g2).applyMatrix4(R.hand.matrixWorld));
+}
+/* (RS-988) the grip brought within the off arm's reach. A broad figure with short arms (an orc, a frost giant, a lizardfolk chieftain, a dwarf with a greatsword)
+   could not reach its grip at the top of a two-handed wind-up: the weapon arm carries it up and out past where the other arm ends, and the off hand hung in the
+   air up to 0.076 of the figure's height off the shaft. When the grip lies further from the off shoulder than the arm is long (less a little, so the elbow is
+   never locked straight), the weapon arm is turned about its own shoulder, straight toward the off shoulder, by the least angle that brings it within reach -
+   nothing when it is within reach already (every blow at the moment it lands), and the least angle moves as smoothly as the pose does. The turn is taken off
+   again at the start of the next pose (r._g2y: the swings write the weapon shoulder's x and z only) */
+function m3dGrip2Near(r, K){
+  const T = THREE, [R, L] = r.arms, m = m3dArmMeasure(r), P = L.sh.parent, PR = R.sh.parent, N = m3dGrip2Near.K || (m3dGrip2Near.K = { g:new T.Vector3(), s:new T.Vector3(), a:new T.Vector3(), ax:new T.Vector3(), v:new T.Vector3(), q:new T.Quaternion(), m:new T.Matrix4() });
+  const reach = K.b.copy(m.E).add(m.F).length()*0.985, g = P.worldToLocal(N.g.copy(r.g2).applyMatrix4(R.hand.matrixWorld)); if (g.distanceTo(L.sh.position) <= reach) return;
+  const s = PR===P ? N.s.copy(R.sh.position) : P.worldToLocal(R.sh.getWorldPosition(N.s)), a = N.a.copy(g).sub(s), ax = N.ax.copy(a).cross(N.v.copy(L.sh.position).sub(g)); if (ax.lengthSq() < 1e-12) return; ax.normalize();
+  const far = th=>N.v.copy(a).applyAxisAngle(ax, th).add(s).distanceTo(L.sh.position) > reach; let lo = 0, hi = 1.0;
+  if (far(hi)) lo = hi; else for (let i=0;i<14;i++){ const mid = (lo + hi)/2; if (far(mid)) lo = mid; else hi = mid; }
+  if (PR!==P){ ax.transformDirection(P.matrixWorld).transformDirection(N.m.copy(PR.matrixWorld).invert()); }
+  R.sh.quaternion.premultiply(N.q.setFromAxisAngle(ax, hi)); r._g2y = 1; R.hand.updateWorldMatrix(true, false);
 }
 /* the left hand put on a point (in the world): the elbow bent until the fist is as far from the shoulder, then the arm turned to it */
 function m3dReachL(r, tw){ r._g2d = m3dReachArm(r.arms[1], tw, m3dArmMeasure(r)); }
@@ -55602,9 +55661,12 @@ function m3dBlowOf(hit){
 }
 function m3dDeathPrep(e, m, hit){
   const T = THREE, root = e.root, hold = e.holder; hold.traverse(o=>{ if (o.__afz){ o.__afz = false; o.matrixAutoUpdate = true; } }); hold.updateMatrixWorld(true);   /* (RS-578: a joint that stood still long enough to be left as it was (RS-577) is woken - the fall turns every one of them) */
-  const rootInv = new T.Matrix4().copy(root.matrixWorld).invert(), boxR = new T.Box3(), v = new T.Vector3();
-  root.traverse(o=>{ if (!o.isMesh || !o.geometry || o.material && o.material.visible===false) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
-    for (let i=0;i<8;i++){ v.set(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld); boxR.expandByPoint(v.applyMatrix4(rootInv)); } });
+  /* (RS-988) the figure's box counts what is drawn (m3dRbBox goes through m3dRbSeen): it went into groups that are switched off - an archer's drawn string and nocked
+     arrow reached 0.8 of its height out before it. Nothing seen came of it (only the plain topple rests on these corners, and every creature falls as a chain, a
+     ragdoll or in parts now), but the box was wrong. A figure with nothing drawn at all is still measured whole, as before, so its fall is still made */
+  const boxR = m3dRbBox([root], root), v = new T.Vector3();
+  if (boxR.isEmpty()){ const rootInv = new T.Matrix4().copy(root.matrixWorld).invert(); root.traverse(o=>{ if (!o.isMesh || !o.geometry || o.material && o.material.visible===false) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
+    for (let i=0;i<8;i++){ v.set(i&1 ? b.max.x : b.min.x, i&2 ? b.max.y : b.min.y, i&4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld); boxR.expandByPoint(v.applyMatrix4(rootInv)); } }); }
   if (boxR.isEmpty()) return;
   e.dcorn = []; for (let i=0;i<8;i++) e.dcorn.push(new T.Vector3(i&1 ? boxR.max.x : boxR.min.x, i&2 ? boxR.max.y : boxR.min.y, i&4 ? boxR.max.z : boxR.min.z));   /* (root's own frame, for the plain topple) */
   e.rootY0 = root.position.y; e.s0 = root.scale.clone();
@@ -59047,7 +59109,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-987';
+const GAME_VERSION = 'rs-988';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{
