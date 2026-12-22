@@ -40,6 +40,7 @@ if not BL:
     X = place(q, B); print('placed: s %.4f d %s pitch %.2f' % (q[0], np.round(q[1:4], 4).tolist(), q[4] * 10), 'box', X.min(0).round(3), X.max(0).round(3))
     if 'taper' in P:   # ([[z, factor] ...]: the neck drawn in about its axis `ax`, to go inside a collar)
         y0, z0_, y1, z1_ = P['ax']; ay = np.interp(X[:, 2], [z0_, z1_], [y0, y1]); k_ = np.interp(X[:, 2], [a_[0] for a_ in P['taper']], [a_[1] for a_ in P['taper']]); X[:, 0] *= k_; X[:, 1] = ay + (X[:, 1] - ay) * k_
+    if 'taperx' in P: X[:, 0] *= np.interp(X[:, 2], [a_[0] for a_ in P['taperx']], [a_[1] for a_ in P['taperx']])   # (its width only: a neck that fills an open collar)
     if 'taperb' in P:   # (the same for the back of the neck only, front to back)
         y0, z0_, y1, z1_ = P['ax']; ay = np.interp(X[:, 2], [z0_, z1_], [y0, y1]); k_ = np.interp(X[:, 2], [a_[0] for a_ in P['taperb']], [a_[1] for a_ in P['taperb']]); X[:, 1] = np.where(X[:, 1] > ay, ay + (X[:, 1] - ay) * k_, X[:, 1])
     if 'drop' in P:   # ([z, factor, in]: what is under z drawn down by the factor, into the clothes: no gap to look through between neck and collar; `in`: its front goes back by this share of the way down)

@@ -1052,7 +1052,7 @@
     function invSig(S, v) {
       var b = st8.inv + '|' + gearSig(S) + '|' + S.hero.lvl + JSON.stringify(S.ench);
       if (st8.inv === 'bag') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.bag) + S.coins + S.settings.autoEquip + st8.bagTab;
-      if (st8.inv === 'equipment') return b + JSON.stringify(S.tools) + S.settings.autoEquip + JSON.stringify(S.temper) + JSON.stringify(S.temperTools) + st8.temper + S.coins + JSON.stringify(S.bag);
+      if (st8.inv === 'equipment') return b + JSON.stringify(S.tools) + S.settings.autoEquip + S.settings.headgear + JSON.stringify(S.temper) + JSON.stringify(S.temperTools) + st8.temper + S.coins + JSON.stringify(S.bag);
       if (st8.inv === 'loadouts') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.loadouts) + JSON.stringify(S.autoLoadout) + S.curLoadout + JSON.stringify(st8.loMsg) + st8.rename + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet);
       var f = S.act && S.act.f;
       return b + (f ? [f.swings, f.hits, f.casts, f.shots, f.kindle, f.first, f.aegis, f.sundered, Math.round(f.ward || 0), f.curse ? Math.round(f.curse.per * f.curse.left) : 0, f.mendCd > 0 ? 1 : 0, f.bleed ? 1 : 0].join(',') : '-') +
@@ -1095,6 +1095,13 @@
       return h;
     }
     var BODY = { ring1: [1, 1], head: [1, 2], neck: [1, 3], weapon: [2, 1], chest: [2, 2], offhand: [2, 3], hands: [3, 1], legs: [3, 2], ring2: [3, 3], feet: [4, 2] };
+    // the head slot's switch (looks only; S.settings.headgear, kept with the hero): a hooded class's hood up or down whatever it wears, else the worn head
+    // piece shown or hidden in fights and portraits; none for a class with no headwear of its own (AFKBody.headgear)
+    function headBtn(S) {
+      var kind = window.AFKBody && window.AFKBody.headgear ? window.AFKBody.headgear(S.cls) : null; if (!kind || (kind === 'helm' && !S.gear.head)) return '';
+      var on = window.AFKBody.headOn(S.cls, S.settings.headgear), t = kind === 'hood' ? (on ? 'Hood up' : 'Hood down') : on ? 'Hide headgear' : 'Show headgear';
+      return '<button class="btn sm ghost headtog' + (on ? ' on' : '') + '" data-act="headgear" aria-pressed="' + on + '" title="' + (kind === 'hood' ? 'The cloak&#39;s hood is ' + (on ? 'up: click to put it down' : 'down: click to put it up') : 'The worn head piece is ' + (on ? 'shown: click to hide it' : 'hidden: click to show it')) + ' (looks only)">' + t + '</button>';
+    }
     function equipHtml(S) {
       var st = A.heroStats(S), K = D.CLASSES[S.cls];
       var h = '<h2>Equipment</h2><p class="hint">Click a piece to see it or take it off. Enchants (violet) and tempering ranks (+N) stay with the slot.</p><div class="body">';
@@ -1104,7 +1111,7 @@
         h += '<div class="slotbox' + (en ? ' ench' : '') + '" data-slot="' + sl + '" style="grid-row:' + p[0] + ';grid-column:' + p[1] + '">' +
           (it ? '<button class="tile r' + it.rar + '" data-item="' + it.id + '" data-worn="' + sl + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + trb + (en ? '<span class="enb" title="Enchanted">&#10022;</span>' : '') + '</button>'
             : '<div class="tile empty' + (none ? ' na' : '') + '" title="' + (none ? 'Two hands on the greataxe' : 'Empty') + '">' + trb + (en ? '<span class="enb">&#10022;</span>' : '') + '</div>') +
-          '<span class="sl">' + (SLOT_NAME[sl]) + '</span>' + (en ? '<span class="en">+' + statNum(en.stat, D.enchValue(sl, en.tier)) + ' ' + D.AFFIXES[en.stat].name + '</span>' : '') + '</div>';
+          '<span class="sl">' + (SLOT_NAME[sl]) + '</span>' + (en ? '<span class="en">+' + statNum(en.stat, D.enchValue(sl, en.tier)) + ' ' + D.AFFIXES[en.stat].name + '</span>' : '') + (sl === 'head' ? headBtn(S) : '') + '</div>';
       });
       h += '</div><div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
       h += '<h3>Tools</h3><div class="tools">' + D.TOOL_IDS.map(function (k) { var t = S.tools[k] || 1, tr = (S.temperTools || {})[k] || 0; return '<div class="slotbox"><button class="tile mat' + (st8.temper === k ? ' tsel' : '') + '" data-act="tsel" data-t="' + k + '" title="' + esc(D.TIERS[t - 1][D.TOOLS[k].mat || 'ore'] + ' ' + D.TOOLS[k].name) + '">' + toolIcon(k, t) + '<span class="tl">T' + t + '</span>' + (tr ? '<span class="trb">+' + tr + '</span>' : '') + '</button><span class="sl">' + esc(D.TOOLS[k].name.split(' ').pop()) + '</span></div>'; }).join('') + '</div>';
@@ -1697,6 +1704,7 @@
         case 'unequip': res = game.act(function (S) { return A.unequip(S, b.getAttribute('data-slot')); }); closePop(); break;
         case 'sell': res = game.act(function (S) { return A.sellItem(S, +id); }); closePop(); break;
         case 'salvage': res = game.act(function (S) { return A.salvage(S, +id); }); closePop(); break;
+        case 'headgear': res = game.act(function (S) { S.settings.headgear = !window.AFKBody.headOn(S.cls, S.settings.headgear); return { ok: true }; }); break;
         case 'equipBest': res = game.act(function (S) { return A.equipBest(S); }); break;
         case 'sellJunk': res = game.act(function (S) { var c = 0; S.items.filter(isJunk.bind(null, S)).forEach(function (i) { c += A.sellItem(S, i.id).coins || 0; }); return { ok: true, coins: c }; }); if (res) toast('Sold for ' + fmt(res.coins) + ' coins.'); break;
         case 'sellMat': res = game.act(function (S) { return A.sellMat(S, b.getAttribute('data-k')); }); if (popAt) refreshPop(); break;

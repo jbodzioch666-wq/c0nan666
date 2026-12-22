@@ -40,6 +40,16 @@ LIN = None
 if SP.get('linen'):   # (pale cloth against green skin: a texel the model made linen takes no green from a picture that lies a little off)
     z_ = np.load(j('_C.npz')); vv = np.load(j('_V.npy')); LIN = z_['C'][cKDTree(np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1)).query(Q)[1]].min(1) > 0.36
 smooth = lambda x, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((x - lo) / (hi - lo), 0, 1))
+OWN = np.zeros(n, int)
+if SP.get('kinds'):   # (what the model itself says a texel is - skin, hair, linen, horn - by its own colour: `lab` [L0 L1 a0 a1 b0 b1] and place `box` [|x|0 |x|1 y0 y1 z0 z1], the first that fits; a picture's
+    # colour outside the kind's `pic` range (Lab too), or from a picture in its `not`, is not taken there, and like fills from like)
+    def labof(c): M_ = np.array([[.4124, .3576, .1805], [.2126, .7152, .0722], [.0193, .1192, .9505]]); X = np.clip(c, 0, 1) @ M_.T / np.array([.9505, 1, 1.089]); f = np.where(X > .008856, np.cbrt(X), 7.787 * X + 16 / 116); return np.stack([116 * f[:, 1] - 16, 500 * (f[:, 0] - f[:, 1]), 200 * (f[:, 1] - f[:, 2])], 1)
+    within = lambda v, r: np.all([(v[:, i] >= r[2 * i]) & (v[:, i] <= r[2 * i + 1]) for i in range(3)], 0)
+    z_ = np.load(j('_C.npz')); vv = np.load(j('_V.npy')); VQ = np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1); VL = labof(z_['C']); VA = np.c_[np.abs(VQ[:, 0]), VQ[:, 1:]]; VO = np.zeros(len(VQ), int)
+    for i_, o_ in enumerate(SP['kinds'], 1): VO[(VO == 0) & within(VL, o_['lab']) & (within(VA, o_['box']) if 'box' in o_ else True)] = i_
+    for _ in range(2): v_ = VO[cKDTree(VQ).query(VQ, k=13)[1]]; VO = np.argmax(np.stack([(v_ == k_).sum(1) for k_ in range(len(SP['kinds']) + 1)], 1), 1)   # (each point goes with most of its neighbours: no lone specks, no ragged edge)
+    d_, i_ = cKDTree(VQ).query(Q, k=24, distance_upper_bound=0.009); nb = np.r_[VO, -1][i_]; OWN = VO[cKDTree(VQ).query(Q)[1]]; OWNW = 1 - np.minimum(((nb != OWN[:, None]) & (nb >= 0)).sum(1) / np.maximum((nb >= 0).sum(1), 1) * 3, 1); print('own', np.bincount(OWN, minlength=len(SP['kinds']) + 1))   # (OWNW: how deep inside its kind a texel lies - near a border between two the picture is believed, or every hairline came out ragged)
+lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - 0.055)
 def look(tag, hor, dep, flip, lo, hi):
     """One picture: its colour and weight at every texel. hor(P): the picture's rightward metres, dep(P): the distance behind the front."""
     z = np.load(j('_' + tag + '.npz')); im = np.asarray(Image.open(str(z['ref'])).convert('RGB')).astype(np.float32) / 255; k, tx, ty, q = [float(z[c]) for c in ('k', 'tx', 'ty', 'Q')]
@@ -65,6 +75,12 @@ def look(tag, hor, dep, flip, lo, hi):
     np_ = SP.get('nape')
     if np_ and tag == 'back': w = w * (1 - smooth(y, np_[0], np_[0] + 0.006) * (1 - smooth(y, np_[1] - 0.006, np_[1])) * (np.abs(Q[:, 0]) < np_[2]))
     if tag == 'side': w = w * np.where((c.min(1) > 0.3) & (c[:, 1] < c[:, 0] * (1.03 if SP.get('fur') else 0)) & (y < SP.get('collar', 0)), 0, 1) * np.where((c.min(1) > 0.62) & (y < SP.get('collar', 0)), 0, 1)   # (the profile's shirt collar, on a body that wears none)
+    for i_, o_ in enumerate(SP.get('kinds') or [], 1):
+        m_ = OWN == i_; no = np.zeros(n)
+        if tag in o_.get('not', []): no[m_] = 1
+        elif 'pic' in o_: g_ = ndimage.gaussian_filter(im, (3, 3, 0)); b_ = np.stack([ndimage.map_coordinates(g_[..., i], [v2[m_], u2[m_]], order=1, mode='nearest') for i in range(3)], 1); no[m_] = ~within(labof(lin(b_)), o_['pic'])
+        if tag == 'front' and o_.get('free'): no = no * (np.abs(Q[:, 0]) > o_['free'])   # (the face itself, within `free` of the middle: always the front picture)
+        w = w * (1 - no * (1 if tag in o_.get('not', []) or o_.get('matte') else OWNW))
     return c, w * vis * smooth(face, lo, hi), vis, face
 F = look('front', lambda p: p[:, 0], lambda p: -p[:, 2], lambda m: m[:, 2], 0.05, 0.55)
 layers = [F]
@@ -73,13 +89,16 @@ if os.path.exists(j('_back.npz')): layers.append(look('back', lambda p: -p[:, 0]
 SIDE = os.path.exists(j('_side.npz'))
 if SIDE:
     zs = np.load(j('_side.npz')); zc = a.sidez if a.sidez is not None else float(zs['zc']) + 0.01; up = smooth(Q[:, 1], zc, zc + 0.03)
+    if SP.get('sidey'): up = up * smooth(-Q[:, 2], *SP['sidey'])   # (the profile only behind here: before it the front picture has the eye and the brow already)
     for sg in (1, -1):
         c, w, vis, f = look('side', lambda p: -p[:, 2], (lambda p: -p[:, 0]) if sg > 0 else (lambda p: p[:, 0]), (lambda m: m[:, 0]) if sg > 0 else (lambda m: -m[:, 0]), 0.35, 0.8); layers.append((c, w * up * 1.0, vis, f))
     # (the front picture owns the face's middle, and gives way at the sides of the head to the profile)
     s = layers[-1][1] + layers[-2][1]; mid = 1 - smooth(np.abs(Q[:, 0]), 0.03, 0.055) * up; layers[0] = (F[0], F[1] * np.maximum(1 - s, mid), F[2], F[3]); s2 = 1 - 0.9 * (1 - smooth(np.abs(Q[:, 0]), 0.03, 0.055)) * (Nq[:, 2] > 0.1)
     for i in (-1, -2): layers[i] = (layers[i][0], layers[i][1] * s2, layers[i][2], layers[i][3])
+for i_, sd in enumerate('LR'):   # (the whole body from its sides, hdet/bodyside.py: under the neck, where neither front nor back looks squarely)
+    if os.path.exists(j('_body%s.npz' % sd)):
+        sg = 1 - 2 * i_; c, w, vis, f = look('body' + sd, lambda p: -p[:, 2], lambda p: -p[:, 0] * sg, lambda m: m[:, 0] * sg, 0.3, 0.75); tz = float(np.load(j('_body%s.npz' % sd))['top']); layers.append((c, w * (1 - smooth(Q[:, 1], tz - 0.04, tz)), vis, f))
 # the pictures' light brought together: each one's mean lightness where two of them both see (a gain a channel, the front the rule)
-lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - 0.055)
 Wt = np.stack([l[1] for l in layers], 1); Ct = np.stack([lin(l[0]) for l in layers], 1); tot = Wt.sum(1)
 W2 = Wt ** 2; col = (Ct * W2[..., None]).sum(1) / np.maximum(W2.sum(1), 1e-9)[:, None]
 good = tot > 0.6; print('seen', float(good.mean()), 'by', [round(float((w > 0.3).mean()), 3) for w in Wt.T])
@@ -87,8 +106,15 @@ good = tot > 0.6; print('seen', float(good.mean()), 'by', [round(float((w > 0.3)
 # whose shape is not the picture's to the scale) or only where no picture looks squarely
 BUST = np.zeros(n, bool); bs = SP.get('bust') or {}; z_ = np.load(j('_C.npz'))
 if 'part' in z_.files:
-    vv = np.load(j('_V.npy')); vv = np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1); tr_ = cKDTree(vv); BUST = z_['part'][tr_.query(Q)[1]] > 0.5; hv = z_['part'] > 0.5; d, i = cKDTree(vv[hv]).query(Q[BUST], k=4); w = 1 / (d + 0.0002) ** 2; cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None]
-    r_ = W2[BUST, 0] > 0.4; A_, B_ = np.log(cb[r_] + 0.01), np.log(col[BUST][r_] + 0.01); ma, mb = A_.mean(0), B_.mean(0); g_ = np.clip(B_.std() / max(A_.std(), 1e-3), 0.7, 1.3) if bs.get('pictures', 1) else 1.0; cb = np.clip(np.exp((np.log(cb + 0.01) - ma) * g_ + mb) - 0.01, 0, 1) * np.array(bs.get('gain', [1, 1, 1])); print('bust texels', int(BUST.sum()), 'gain', np.exp(mb - ma).round(2), 'gamma', round(float(g_), 2))
+    vv = np.load(j('_V.npy')); vv = np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1); tr_ = cKDTree(vv); BV = z_['part'][tr_.query(P)[1]] > 0.5
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components   # (each loose piece of the low mesh is the bust's or the body's as a whole: hair colour lay on the plate beside it)
+    _, inv_ = np.unique(np.round(P, 5), axis=0, return_inverse=True); inv_ = inv_.ravel(); e_ = inv_[np.r_[I[:, :2], I[:, 1:]]]; lb_ = connected_components(coo_matrix((np.ones(len(e_)), (e_[:, 0], e_[:, 1])), shape=(inv_.max() + 1,) * 2), False)[1][inv_]; fr_ = (np.bincount(lb_, weights=BV) / np.maximum(np.bincount(lb_), 1))[lb_]; BV = np.where(fr_ > 0.85, True, np.where(fr_ < 0.15, False, BV))   # (a mixed one, welded somewhere, point by point)
+    bt_ = np.zeros((RES, RES), bool); raster(uvp, RES, RES, 0.75, lambda y, x, L, t: bt_.__setitem__((y, x), BV[I[t][0]])); BUST = bt_[have]; hv = z_['part'] > 0.5; d, i = cKDTree(vv[hv]).query(Q[BUST], k=4); w = 1 / (d + 0.0002) ** 2; cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None]
+    r_ = W2[BUST, 0] > 0.4; A_, B_ = np.log(cb[r_] + 0.01), np.log(col[BUST][r_] + 0.01); ma, mb = A_.mean(0), B_.mean(0); g_ = np.clip(B_.std() / max(A_.std(), 1e-3), 0.7, 1.3) if bs.get('pictures', 1) else 1.0; cb = np.clip(np.exp((np.log(cb + 0.01) - ma) * g_ + mb) - 0.01, 0, 1) * np.array(bs.get('gain', [1, 1, 1]))
+    if bs.get('raw'): cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None] * np.array(bs.get('gain', [1, 1, 1]))   # (a head already painted from its own pictures, hdet/headpaint.py: as it is)
+    if bs.get('fine'):   # (points painted finer than the mesh's, hdet/headpaint.py `fine`: {"npz", "s", "d"}, beside outdir; body metres = theirs x s + d, up z)
+        fz = np.load(os.path.join(a.outd, '..', bs['fine']['npz'])); fv = fz['V'] * bs['fine']['s'] + np.array(bs['fine']['d']); fv = np.stack([fv[:, 0], fv[:, 2], -fv[:, 1]], 1); d, i = cKDTree(fv).query(Q[BUST], k=5, workers=-1); w = 1 / (d + 0.00012) ** 2; cf = (fz['C'][i] * w[..., None]).sum(1) / w.sum(1)[:, None] * np.array(bs.get('gain', [1, 1, 1])); fw = 1 - smooth(d[:, 0], 0.0007, 0.0015); cb = cb * (1 - fw[:, None]) + cf * fw[:, None]; print('fine texels', int((fw > 0.5).sum()))
+    print('bust texels', int(BUST.sum()), 'gain', np.exp(mb - ma).round(2), 'gamma', round(float(g_), 2))
     pi_ = np.full(len(cb), float(bs.get('pictures', 1))); qb = Q[BUST]
     hb = smooth(cb.mean(1), 0.3, 0.45) * (1 - smooth((cb.max(1) - cb.min(1)) / np.maximum(cb.max(1), 1e-3), 0.25, 0.42)) if bs.get('hair') else np.zeros(len(cb))
     if bs.get('zp'):   # (under the beard and jaw no picture lies true: the bust's own neck there, in the skin tone of the front picture's cheeks, a little darker; hair stays hair)
@@ -108,11 +134,14 @@ if 'part' in z_.files:
 src = np.where(good & ~(DARK & (col.mean(1) > 0.09)) if SP.get('fur') else good & ~BUST)[0]; src = src[:: max(1, len(src) // 400000)]; K = 0.05; X_ = np.c_[Q, Nq * K]
 if SP.get('fur'): X_ = np.c_[X_, DARK * 0.3]   # (fur fills from fur, skin from skin)
 if LIN is not None: X_ = np.c_[X_, LIN * 0.3]
+if SP.get('kinds'): X_ = np.c_[X_, np.eye(len(SP['kinds']) + 1)[np.array([0] + [o_.get('fill', i_) for i_, o_ in enumerate(SP['kinds'], 1)])[OWN]] * 0.3]   # (`fill`: the number of the kind it is filled from)
 if SP.get('own'):   # (and like fills from like: by the model's own colours too, red sleeve from red sleeve and not from the black vest beside it)
     vv = np.load(j('_V.npy')); cm_ = np.sqrt(np.clip(z_['C'], 0, 1))[cKDTree(np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1)).query(Q, k=6)[1]].mean(1); X_ = np.c_[X_, cm_ * SP['own']]
 tr = cKDTree(X_[src]); dst = np.where(~good)[0]
 if len(dst):
-    d, i = tr.query(X_[dst], k=16); w = 1 / (d + 0.003) ** 2; near = (col[src[i]] * w[..., None]).sum(1) / w.sum(1)[:, None]
+    d, i = tr.query(X_[dst], k=16)
+    if SP.get('kinds'): q_ = OWN[dst] == 0; d[q_], i[q_] = cKDTree(X_[src][:, :6]).query(X_[dst][q_][:, :6], k=16)   # (of no kind: from whatever is beside it)
+    w = 1 / (d + 0.003) ** 2; near = (col[src[i]] * w[..., None]).sum(1) / w.sum(1)[:, None]
     one = col[src[i[:, 0]]]; b0 = lin(base[have][dst]); f = smooth(tot[dst], 0.05, 0.6)[:, None]; near = near * 0.6 + one * 0.4; near = near * (0.9 if 1 else 1)
     col[dst] = col[dst] * f + near * (1 - f)
 if bs.get('zp') and BUST.any():   # (the body's own bare skin under the bust's neck: that neck's tone, the model's own light and dark - the pictures' ragged edge of beard and collar lies on it)
@@ -144,6 +173,9 @@ if mt:   # (steel, brass and cloth told apart by place and colour, before the to
     br_ &= warm & (sat > 0.3) & (mx > 0.25); st_ = ~cl_ & ~br_ & ~BUST & (sat < mt.get('sat', 0.17)) & (mx > 0.12); mr = np.zeros((RES, RES, 3), np.float32); mr[..., 0] = 1; mr[..., 1] = 0.85
     v_ = np.where(st_, 1.0, 0) + br_ * 0.9; ro = np.where(st_, 0.34 + 0.25 * (1 - smooth(mx, 0.12, 0.4)), np.where(br_, 0.4, 0.85)); q_ = np.zeros((RES, RES), np.float32); q_[have] = v_; q_ = ndimage.median_filter(q_, 5); r2_ = np.full((RES, RES), 0.85, np.float32); r2_[have] = ro; t_ = np.ones((RES, RES), np.float32); t_[have] = np.where(br_, 0, 1)
     mr[..., 1] = r2_; mr[..., 2] = q_; mr[..., 0] = t_; ix_ = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); Image.fromarray((mr[ix_[0], ix_[1]] * 255).astype(np.uint8)).save(j('_mr.png')); print('steel', round(float(st_.mean()), 3), 'brass', round(float(br_.mean()), 4))
+mt_ = [i_ for i_, o_ in enumerate(SP.get('kinds') or [], 1) if o_.get('matte')]
+if mt_ and os.path.exists(j('_mr.png')):   # (a bare hand beside its plate: stage2 made it half steel)
+    m2 = np.asarray(Image.open(j('_mr.png')).convert('RGB')).copy(); q_ = np.zeros((RES, RES), bool); q_[have] = np.isin(OWN, mt_) & ~BUST; q_ = np.asarray(Image.fromarray(q_).resize((m2.shape[1], m2.shape[0]), Image.NEAREST)); q_ = ndimage.binary_dilation(q_, iterations=2); m2[q_] = (255, 175, 0); Image.fromarray(m2).save(j('_mr.png')); print('matte texels', int(q_.sum()))
 col = col * a.tone
 out = base.copy(); out[have] = np.clip(srgb(col), 0, 1)
 idx = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); out = out[idx[0], idx[1]]

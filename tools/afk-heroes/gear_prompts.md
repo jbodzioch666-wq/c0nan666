@@ -360,3 +360,62 @@ is a TRELLIS model of its own (`bust.py`). The work folder with the raw models a
   for the staff. A bust's neck inside the clothes hid the spine from Blender's heat weights (the vest's back rose with the arms and poked through the
   cape): stage3 weights the body without it. stage2's `head fill` took 10 GB on half a million points: skipped for a bust. The metal map took the linen skirt for steel
   (pale, little coloured): spec `metal`.
+
+## The Half-Orc's head from the user's sheet (2026-12-22)
+- Enlarged x3: `edit.py` "Keep this exact picture of the half-orc's head: ... only sharper and more detailed: natural skin pores, fine stubble, fine hair strands. Nothing
+  added, nothing removed, nothing moved." (seed 31000, 1344x1536) alone made him redder and moved features 3-6 px (of 1344); `fuse.py` keeps the user's own pixels and adds only
+  the copy's finest grain, moved back into place (mean difference at the sheet's size 1.4-2.0 of 255).
+- For TRELLIS: "... Only the clothes are gone: a bare olive green neck, cut off at the base of the neck like a museum bust ..." (seed 31200, pick 31200), `pics.py` cuts it at the
+  neck; the back view cut the same way. `--seed 42 --remesh 1024 --faces 1200000`. The tusks came out right this time (a head alone, tusks clear of the cheek): no spikes.
+- Traps: TRELLIS's skin is a sheet of paper with a hollow inside (a signed distance from normals fails: unsigned distance and a flood from outside). Decimating the raw
+  strands left the face 3000 faulty triangles: one closed skin first. A tuft lying on a collar bakes a dent into the collar's normal map. A decimated bust's points are told
+  from the body's by their exact places, never by the nearest high point. Skin of one hue in the pictures, not in the game: the old spec `skin.ab` stays, headtex.py turns it olive.
+
+## The Wood Elf Stalker from the user's sheets (2026-12-22)
+
+The user's art: `~/Tools/comfy-gen/afk-user-stalker/{body,detail,gear}_sheet.jpg`, `afk-user-heads/woodelf_sheet.jpg`, `woodelf_back.png`. Everything made from it is in `~/Tools/comfy-gen/afk-stalker-new`
+(`in/` crops, `o/` FLUX, `r/` retoned, `m/` TRELLIS, `h/` configs; the job scripts c*.sh, j*.sh, cloak.sh, g3.sh, work.sh, all_body.sh).
+- Sharpened views (edit.py, 1344x2256): "Keep this exact picture: the same framing, size, outline, pose and every design detail in exactly the same place, only much sharper and more detailed, like a high resolution
+  photograph. ..." front seed 31000 with the chest detail as image 2 (pick 31001), side 31100 (31102), back 31200 (31200).
+- Shorn, for TRELLIS and for the clothes under the hair: "Keep this exact picture ... Change only the hair: all of the long hair and all braids are gone, her hair is now very short and close to the skull like a shaved
+  buzz cut, no leaves. The neck, the collar, the shoulders and the chest are fully visible with nothing hanging over them ..." seeds 33000 (33002), 33100 (33102), 33200 (33202); elfwork 33300 on art round 3's front (33300),
+  its side 34000 (34002).
+- The head: `afk-hdet/elf_head_start/elfq.png` and `elfb.png` (three-quarter and back in a plain white top: skin, hair and cloth come apart by colour). TRELLIS seed 42, `--remesh 1024 --faces 1200000`.
+- Bow: the sheet's own picture with the string painted out and its grip from the sheet's close-up (`bow_pic.py`; every FLUX edit put the string back). Arrow: the sheet's own picture with the shaft shortened (the model's cells go to head and
+  feathers), drawn out again by gearfin's `stretch`; FLUX redrew the nock as a fork or claw. Quiver seed 32200 (32202), its side 32300 (32301). Cloak front 32500 (32501), back 32600 (32601).
+- The lowered hood: asked to lower it FLUX leaves it standing or adds a second one. What worked: its picture from behind (seed 33500, pick 33501) with everything above the collar painted out, then "Only the rough cut edge at the
+  very top is made clean ..." (33800). TRELLIS turned it round: the hood is at the model's back.
+- Traps: one collapse of hair and face together spends every triangle on the strands and leaves holes for a face: pieces. `gearfin.py` keeps `*_raw` maps: never delete them without a new bake. A TRELLIS body with a shaved head
+  grows a ponytail behind. Points two millimetres apart blur the tooling: the clothes are painted again texel by texel (`finish.py --views`).
+- No new pictures. The strap's leather: the lower band of `st_quivs_32301.png` (box 358 1116 424 1158, slope 0.045). Traps: never start low.py before place.py has written its file, nor two rigs of one body at once: the maps and the unwrap of different
+  builds get mixed.
+
+## Art round 3: Wood Elf, Tiefling, Dwarf, Human (2026-12-22)
+
+Made like the second Half-Orc (three pictures, the model bent to the front one), with the tools in `hdet/`; `hdet/run.sh <folder>` holds the order and every body's numbers (as a chain it has
+had a syntax check only; each step was run by hand). Work folder: `~/Tools/comfy-gen/afk-hdet`. Picks are listed in `hdet/pictures.json` (names in `~/Tools/comfy-gen/out`).
+
+- One person a race: the class body's head is sharpened (`edit.py`, 1024x1024, "Keep this exact picture ... only sharper and more detailed") and `compose.py` lays that one head on both bodies'
+  front pictures (it finds scale and place itself) and gives a Tiefling's skin one hue. Seeds: heads 21100-21402, fronts with open hands 20100-20803, backs 22100-22801.
+- `cut.py`: TRELLIS gave both Wood Elves a third braid down the back (it never sees it): cut off and closed. `hollow.py`: what no ray from outside reaches goes (inner layers came through the outer
+  ones after the decimation as brown patches); it also keeps to a head put on with bust.py (`bust`). `headput.py`: one body's head on another by a slanted cut.
+- `headview.py` renders the finished low model's head, or the whole body from either side; FLUX paints a clean photo over that render (seeds 26110-26803 heads, 27100-27802 bodies: "Turn this rough
+  patchy 3D render into one clean photoreal photograph of the same head in the same exact profile, keeping every outline and position exactly ..."); `sidepic.py` / `bodyside.py` bring its light to the
+  model's and lay it on. A profile made of the person alone had the ear 3 cm off. With a second picture of the person given as well FLUX ignored the outline: one picture only.
+- photobake spec `kinds` [{is, lab [L0 L1 a0 a1 b0 b1], box, pic, not, free, fill}]: what the model's own colours say a texel is decides which picture colours it may take. `sidey`: where the profile begins.
+- `UVSPLIT=1` (stage2): smart_project on a smoothed copy laid 2-5% of the faces over others (a hand's skin on the vest, dark notches in the hairline).
+- Gear: quiver (seed 24104, TRELLIS 42) `{"len":0.62,"sizeAxis":"Y","origin":"centre","tris":8000,"res":1024,"cage":0.006,"metalSat":0.02,"gain":1.5,"solid":0.002,"remesh":0.0022}` (feathers are thin:
+  without solid + remesh 18k loose triangles); grimoire (24301) `{"len":0.27,"sizeAxis":"Y","origin":"centre","rot":[["Y",-90]],"tris":5000,"res":1024,"cage":0.004,"metalSat":0.02,"gain":2.1,"sat":1.25}`.
+  `gearfix.py wand|helm|normals`: see its header; nine pieces' broken normal maps mended.
+- The Tiefling's head is the user's own (`~/Tools/comfy-gen/afk-user-heads`, four views). TRELLIS from the three-quarter view (face, ears, horns) and from the back (bun, hanging hair), both with the
+  clothes edited to a plain white top (seeds 28500, 28700); `headpaint.py` fits, bends and paints the model from the four pictures by landmarks (`hdet/heads/tief.json`), `headgraft.py` puts the back
+  hair behind the face, `headout.py` trims and places it, `bust.py` sets it on `hex` and `tfwork`, `headmarks.py` marks the horns (`free`) and the irises (`tex.eyes`). `BUSTSKIN` (stage2) keeps triangles for the face.
+- Traps: 1.2 M faces of loose curls over a torso ran TRELLIS out of the 12 GB: blank out clothes and arms first. A landmark for a wrist too far up the arm puts the fingers out of hands3d's reach (they stretch into spikes).
+- A head that TRELLIS made is two torn walls: decimated, its holes grow to a fingernail on the cheeks. `solid.py` first, always. Its numbers for the Tiefling: `hdet/heads/solid_tief.json`; the Dwarf's
+  hair `{"r":0.028,"R":0.05,"deep":0.008}` (a wide ball: loose locks come out as thin snakes otherwise).
+- TRELLIS's face reads old: flat-topped nose bridge, lids at two heights, hollow cheeks; and a picture's own shading is lit a second time by the game. `faceshape.py` + `headpaint.py` `light` + `headmarks.py` `calm`.
+  Check a face in neutral white light, held level to the camera, beside the picture, before looking at it in the forest. Skin measured (Lab, front view): picture 47/24/19, game neutral 52/30/22, forest 49/26/22.
+- Dwarf hair: dwb seed 29400 ("Show exactly this man from directly behind ..."), clothes blanked out before TRELLIS (seed 42, 1.2 M faces). base with open hands: fronts 28200, backs 28300, TRELLIS seed 7.
+- The Human's head: front seeds 30100-30105 (pick 30100) from apose_base_12's head and the race icon, three-quarter 30200-30204 (pick 30200), back 30400-30403 (pick 30401); FLUX would not draw a true profile
+  (30300-30304), so there is none. TRELLIS seed 42 from the three-quarter picture, turned 42 degrees. `heads.sh workdir human`.
+- stage2 welds the bust and the body each on its own now: welded together, hair colour and hair weights ran onto the plate beside it.

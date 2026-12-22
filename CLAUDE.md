@@ -431,6 +431,10 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   gone), pieces / missing / talent points / auto use; the last apply's report with missing pieces; three
   auto-switch selects for fighting, gathering, crafting), Abilities (all 8 class kits and 8 peoples: how often each fires,
   live counters in a fight: next special, kindling, hex left, ward, Aegis used, sundered, rage, companion).
+- **The head slot's switch** (2026-12-22, the user): a small button under the head slot. A class whose set has a hood (the Stalker) shows "Hood up" / "Hood down", usable with the
+  slot empty too, down until the hero chooses; a class with a helm shows "Hide headgear" / "Show headgear" while a head piece is worn; a class with neither has no button. Looks
+  only: `state.settings.headgear` (true | false, absent = the default), one per hero, saved, exported and switched with the character; no rule reads it. `AFKBody.headgear(cls)` ->
+  'hood' | 'helm' | null, `AFKBody.headOn(cls, v)`; new helms get the button by being in a set. Portraits take `{headgear}` too; the new-game screen shows the hood down.
 - **Log** (v4): tabs All, General, Trade, Faction (the realm's channels, read from `realmFeed` so they are full after a
   reload; rival names bold), Combat, Loot, Trades, Your story; on phone a select. A "N heroes active" pill (click:
   the rivals online) and a say box (`realmSay`, the line shows in General). Market, order, war, daily, achievement
@@ -577,17 +581,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     a pale blue tabard; set `vow_helm` (an open sallet with a brass brow band), `vow_hammer` (a square-headed warhammer),
     `vow_shield` (a round pale blue shield with a brass rim and the Vowblades' emblem, a gold star over an anvil); no
     cape; fit weapon len 0.7, the head slimmed by a `shape`, and an idle pose: the fist at the hip, the hammer tipped forward and out, its head under the
-    chin), `stalker` (a Wood Elf Stalker in dark green and brown leather, a short leather skirt, knee guards, tall boots, two
-    long braids, the hood down; set `stalker_bow` (a dark yew longbow with a green leather grip) and `stalker_quiver` (a
-    tooled brown and green leather quiver full of grey-fletched arrows); its `bare` is elfwork) and `elfwork` (the same
-    Wood Elf in a linen shirt, a laced green leather vest, wool trousers and boots; 2026-12-21), `hex` (a Tiefling Hexbinder
+    chin), `stalker` and `elfwork` (the Wood Elf Stalker and her work clothes, the user's own design: see "The Wood Elf Stalker" below), `hex` (a Tiefling Hexbinder
     in a knee-length dark violet wool coat over a charcoal tunic, belts with pouches and bone charms, deep red-mauve skin,
     small ram's horns curled close round the head over the ears; set `hex_wand` (a blackthorn wand wrapped in violet cord,
     a violet crystal in a bone claw; fit weapon len 0.46) and `hex_grimoire` (a thick oxblood leather grimoire with iron
     corners, clasp and sigil); no helm (a hood over the horns was not tried: they curl over the ears); its `bare` is tfwork)
     and `tfwork` (the same Tiefling in a linen shirt, a laced brown leather vest, wool trousers and boots; 2026-12-21),
-    `reaver` (a Half-Orc Bloodreaver: sage grey-green skin, small lower tusks, a
-    black hair knot over shaved sides, a short beard, a charcoal wolf-fur mantle with a dark lining over both
+    `reaver` (a Half-Orc Bloodreaver: olive to grey-brown skin and **the user's own head** (afk-user-heads/halforc_sheet.jpg and halforc_back.png, 2026-12-22): a heavy brow, amber eyes, a scar on the left cheek, stubble, two upward tusks, pointed ears, dark brown hair over shaved sides in a tied bun with three braids (one
+    head mesh (20000 tris) on both bodies; the braids lie on the shirt's collar or the mantle and ride the chest there. Don't redesign it. Both files about 43000 tris), a charcoal wolf-fur mantle with a dark lining over both
     shoulders, a laced dark brown leather jerkin with a cross strap, bracers, a kilt of leather strips over dark trousers,
     fur-topped boots; set `reaver_axe` (a two-handed greataxe: a black forged bearded head with a bright ground edge and a back spike, an ash haft with leather wraps, 1.4 m, fit weapon `two`); no
     helm (every one made closed over the face), no off-hand; its `bare` is orcwork) and `orcwork` (the same Half-Orc in a
@@ -806,6 +807,62 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     inside its jaw spines), and its hats: higher, further back and tipped back off the snout (`r.afkHatTip`, read by work3d `wearArt`). **Metal map R** (body3d `material`): 1 takes the tier's tint, 0 is metal of its own colour (brass: the
     censer, the lantern's foot, the sun; gear.py `brass`). `gn_db/run.sh`, `gn_db/gear.sh` remake these four and their gear (work folder
     `~/Tools/comfy-gen/afk-gn-db`).
+    **A head from the user's own views** (`tools/afk-heroes/orc_head/`, `run.sh`, work files `~/Tools/comfy-gen/afk-orc-head`): two TRELLIS heads (three-quarter view:
+    face, ears, front hair; back view: bun, braids, nape) are bent onto the pictures by landmarks (`warp.py`, `warpb.py`), made one closed skin on a 3 px grid
+    (`merge.py`, `unify.py`) and painted straight from the four pictures (`headpaint.py`, `paint.py`; `headtex.py` does the same again texel by texel on the body).
+    The studio's soft light is halved out of the skin (`gain` in paint.py: broad light and dark only, creases and pores stay), the normal map and vertex normals of the
+    face calmed. bust.py joins it as before; stage2 `BUSTLO=<npz>` takes the ready low head instead of decimating the bust.
+    body3d `HEADW` has two more fields: [5] how much lower a helm sits than the points' top (a bun is pressed under it), [6] [below the top, before the back] (m): what
+    hangs behind there (braids) is pressed to the nape under a helm (`tuckHead` o.tail).
+    **Art round 3 (2026-12-22)**: `stalker`, `elfwork`, `hex`, `tfwork`, `vow`, `dwork`, `warden`, `base`, `stalker_quiver` and `hex_grimoire` remade by the three-picture way with
+    `tools/afk-heroes/hdet/` (`run.sh` the bodies, `heads.sh` the heads made apart): the two bodies of a race are painted from one sharpened head picture (the same person); the profile and both sides of
+    the whole body are FLUX paintings over renders of the finished low model (`headview.py`), so ears, strands and sleeves lie where the model has them; a texel only takes a picture's colour that suits
+    what the model itself says is there (photobake spec `kinds`: skin, hair, linen, steel by colour and place); hidden inner layers go before the decimation (`hollow.py`); overlapping faces in the
+    atlas are put apart (`UVSPLIT=1`). The quiver is worn at 0.7 m (`FIT.quiver.h`, was 0.78).
+    **The Tiefling's head is the user's own design** (four views, 2026-12-22; one head on `hex` and `tfwork`): clear red skin, freckles, two tall ridged horns, ringed ears, yellow eyes, black hair half tied.
+    Two TRELLIS heads (three-quarter view: face, ears, horns; back view: bun, hair) joined (`headgraft.py`), filled into one closed skin (`solid.py`), the face evened (`faceshape.py`: both sides alike, lids
+    and nose bridge smooth, cheeks filled, the profile's line kept), painted from the four pictures by landmarks (`headpaint.py`; `light`: the studio's light and shade out of the skin; `fine`: the face front
+    in points 0.3 mm apart), `headmarks.py`: the face's normals from the even surface, `free` and the irises. A body file may carry `free` (1: points a helm, hat or hood neither measures nor tucks: his horns come
+    out through all of them; 2: tucked in above the rim but not measured: the Dwarf's long hair, which falls out from under it) and `tex.eyes` (added as a faint glow, no light).
+    **The Dwarf's hair** (`vow`, `dwork`): his face, beard and braids are his body's own, the long wavy hair behind a TRELLIS model from a picture from behind (`hairback.py`), hung on head and chest by height
+    (stage3 spec `bust.hang`). `base` has open hands: hands3d reads five fingers on every hand of all ten bodies of this round.
+    stage3: points Blender's heat weights miss take theirs from a closed copy of the figure.
+    `hdet/gearfix.py` mends a packed gear file's broken normal map: gear.py's bake leaves 30-60% of a piece's normals on their side (black and white specks on steel) when the piece was not remeshed
+    cleanly; check new gear with it.
+    **The Wood Elf Stalker**:
+    - `stalker` (the user's own design, drawn from their sheets: a Wood Elf woman, freckled fair skin, green eyes, gold-green leaf markings, a crown braid with oak leaves and acorns, two
+      thick braids over the shoulders, long hair with two thin leafed braids down the back; a tooled brown leather cuirass with crossed straps, layered pauldrons, a green undertunic with a leaf
+      brooch, bracers, belts with a pouch, green tunic panels with a vine hem, brown trousers, tall greaved boots) and `elfwork` (the same head on the linen shirt, laced green leather vest,
+      wool trousers, tall boots). Set: `stalker_bow` (a carved recurve with engraved brass leaf plates and tips), `stalker_arrow`, `stalker_quiver`, `stalker_cloak` with `stalker_hood_up` / `stalker_hood_down`.
+    - **A recurve bow** (`FIT.bow`): `brace: 0, draw` (the art is drawn strung: only the draw bends it, `draw` of its length), `nock` 0.9 (the string is tied below the tips, on the limbs'
+      back edge), `string` (its own colour, half as thick as DC3D's), `arrow` (metres). **The set's arrow** (`set.arrow`, `nockArrow`): in DC3D's `bowArrow` group in place of its plain one
+      (layer 31), its length kept (`straightArrow`: DC3D stretches its own with the string); `driver.arrow(fig)` gives scene3d's `fireArrow` the same one to fly.
+    - **The cloak** (`wearCloak`, `swingCloak`; a set's `cloak`, `hoodUp`, `hoodDown`; `FIT.cloak`): worn in every fight on every race that can be the class, never at work. Mantle and hood are laid over the
+      body's own shoulders at the bind and take the body's weights under them (arms only past the shoulder's side); what stands through (pauldrons) is drawn in under them on the
+      figure's own copy of the points. The cloth (art `w` 0..245; 255 = leather) hangs on a net of 15 x 9 points: gravity, lengths, the body's points as balls, the floor, the quiver
+      (`pinUnder`), a soft pull back to how it hung; opened to 1.75 rad from the front so both arms are free of it, moved off the back height by height (`clearBack`). `info().heroGear` `cloak`, `hood`.
+    - **Long hair** (a body file's `hair`, a byte a point: 0 none, else how far over the clothes it lies): laid over a lowered hood (`layHair`), kept inside a raised one. `dwork` / `vow` get theirs by the head's weights (`LONG`).
+    - `strap: 'stalker_strap'` (`strapOn`; the art file holds only the leather, `tile` metres a repeat, `w` its width): the quiver's strap over the right shoulder, across the chest and round the left flank, its ends inside
+      the tube. Each edge lies as a taut band does: the convex hull of the body and the cloak cut from shoulder to flank (72 steps), so it bridges hollows but never hangs; skinned to the body under it, the cloth
+      under it held down. `info().heroGear.strap`.
+    - The quiver over a cloak: laid against the cloth, never into the back under it (2.6 cm off the body's outermost points); `pinUnder` draws the cloth to its near side and `swingCloak` keeps every fold on the body's side of the tube.
+    - The cloak: `FIT.cloak.long` 1.09 (below the mantle), its lower rows hang from the top row whatever way the body leans; `inside(material)`: never darker than 0.6 of its own colour.
+    - Raised hoods: long hair without a mask (the Dwarf) pressed to the neck; a crested head (`HEADW[4] < 0`) gets a hood 12% wider and its side spines pressed in (`tuckHead` `o.side`).
+    - `clothfix.py` (after finish.py, before facefin.py): texels no picture saw squarely keep TRELLIS's bluish grey: they take the hue of the clean leather or cloth nearest; then a gain each for browns, greens and hair
+      toward the sheet's measured colours (`am.py` in the work folder: medians by height band, bluish share). `place.py` `hem`: cut edges drawn smooth (a collar cut by colour). `facefin.py` `stamp`: what is drawn on the skin in
+      one picture laid on as a ratio to the skin round it (her right cheek's marking). `gearfin.py` `gold`, `even`, `wool`. `strap.py`: a stitched band cut from a picture into a repeating texture.
+    - **Painted before it is made small** (`tools/afk-heroes/stalker_new/`, the way for a body whose design is given as pictures): 1. `retone.py`: a picture FLUX sharpened gets the given picture's own colours back.
+      2. TRELLIS on the figure with her hair shorn (a FLUX edit): the clothes whole under it. 3. `paintglb.py`: every point of the raw model painted from the front, side (mirrored) and back pictures.
+      4. The head from two models, one of the three-quarter picture, one of the picture from behind: `elfhead.py` (hdet/headpaint.py with scale and place from the landmarks), `headparts.py` (sorts skin, hair, leaves;
+      makes the front of the face anew as one fine sheet in the front picture's own colours: no torn lashes), `headjoin.py`. 5. `place.py` (head on body, hair over the clothes, what is never seen cut), `low.py` (Blender: decimated
+      piece by piece - skin, hair, leaves, clothes each its own share), `stage3.py`, `finish.py` (hair weights and mask, arm weights that strayed to the breast and the pouch, the clothes painted again texel by texel from the
+      pictures, relief, tone), `pack.py`. Gear: `paintglb.py`, `gear.py`, `gearfin.py`, `packgear.py`; the cloak `cloakart.py`. Work folder `~/Tools/comfy-gen/afk-stalker-new`.
+
+    - **The face** (`facefin.py`, after finish.py; the coordinator's four checks): the skin painted again texel by texel from the user's front, three-quarter and side pictures, each picture's own soft light first
+      brought even (`--shade` 0.68, its drift of hue `--hue` 0.45, highlights held down), brows, eyes and lips only from the front; the vertex normals smoothed over 11 mm and the normal map at 12%.
+      Check: `hc.js` / `hsh.py` / `meas.py` in the work folder (flat, neutral and forest light at the pictures' own crops). Flat colour, picture against game: forehead r/g 1.16 / 1.20, cheeks 1.31 and 1.21 /
+      1.31 and 1.28; eye to chin over eye spacing 1.65 / 1.59.
+    - body3d `HEADW.elfwork`: long ears are not skull, helms sit 1.6 cm lower over the crown braid.
     `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
     clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette, then the
     head on its own above the chin, `HEADFIT` 0.26 m, blended in by stage2 under the chin: the elves' heads sat 1.5 cm low),
@@ -1104,6 +1161,10 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
   finger skin's ends against the held thing (off its middle line, how far round it from the knuckle, how deep in it), the empty hand at ease; an unread hand is
   told in the notes. `work-small`: a step at the seven bench trades. `reaver-chop`: fists under 0.01 and haft under 0.02 behind the body's front on all six peoples (no
   exception for Dwarf and Half-Orc). `hero-body`: weapon in the fist is now measured from the closed fist's middle to the handle's own line, 0.03 (was wrist to art origin, 0.12).
+- the Stalker's nocked arrow is the set's own and keeps its length through the draw; the cloak in a fight with the hood down, up by the switch, up with the head slot empty, kept through a reload, down again; none at
+  work; on a Human Stalker; the warden's helm hidden and shown by the switch, no switch with the slot empty.
+- `hero-body` is nine parts (`hero-body-warden, -vow, -stalker, -hex, -reaver, -purse, -pyro, -lantern, -portraits`; `--only=hero-body` runs all), each on its own page state: run them at the same time in processes of their own,
+  four at a time (all nine with class-stalker and gear-small: about 80 s). A check that waits a fixed time for something that fades must stop the clock (`tintOf`).
 - Playwright and its browsers are in `~/c0nan666/tools/tests/node_modules`: require it from there
   (`require(process.env.USERPROFILE + '/c0nan666/tools/tests/node_modules/playwright')`), don't reinstall.
 - Run browser tests headed on the GPU, on the user's left monitor: Chromium args

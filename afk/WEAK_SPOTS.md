@@ -12,34 +12,33 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## Hero bodies and gear (body3d.js, afk/art/heroes)
 
-- **Dwarf Vowblade (`vow`)**: a dark patch on the crown of the head; faint specks on the helm (`vow_helm`). (2026-12-21)
-- **Human base body (`base`)**: the cheek repaired by facefix.py is a touch paler than the rest of the face. (2026-12-21)
-- **Wood Elf work body (`elfwork`)**: the face is softer than the Stalker's: the mouth slightly smeared, faint grey
-  shading on the cheeks, a hard photo edge in side view; the vest's back reads as smeary paint close up. (2026-12-21)
-- **Both Wood Elves (`stalker`, `elfwork`)**: faint facets on the cheeks close up. (2026-12-21)
-- **Stalker quiver (`stalker_quiver`)**: the fletching looks like white paper strips close up (seen from behind). (2026-12-21)
-- **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
-  tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest). (2026-12-21)
-- **Tiefling face (`hex`)**: the skin reads grainy and shiny on the forehead and cheeks close up (the red skin edit's
-  photo noise and the flattened normals); the grimoire in idle reads as a pale box with red smears from the game's
-  camera distance. (2026-12-21, review)
-- **Hexbinder grimoire (`hex_grimoire`)**: the uvs are a patchwork (the remeshed block), so close up the cover shows
-  small pale flecks along the seams and the iron corners read as pale gold. (2026-12-21)
-- **Hexbinder wand (`hex_wand`)**: the violet cord is still bright (a strong purple next to the dark wood); in the
-  death fall it drops from the hand with DC3D's weapon frame (as other weapons do) while the book stays in the hand.
-  (2026-12-21)
 - **No hood for the Hexbinder**: a hood over the ram's horns was not tried (the horns curl over the ears); the set has
   no helm, so a worn head item does not show on the hex body. (2026-12-21)
 - **Half-Orcs and Halflings remade (9d0b72c, 2026-12-21)**: the tusks, mouths, hair, skin, mantle, greataxe, confetti
   atlas, proportions and blades of the old list are gone. What is left of them, all small:
-  - *The hair knot* is a loop with a gap under it from the side (TRELLIS's tail pressed up into the knot), not a round bun.
-  - *The Bloodreaver's nape*: behind the ear, where the head meets the mantle's dark lining, a ragged dark and pale edge close up.
   - *The mantle* has painted strands and their relief, no strand geometry: its outline is smooth from close by, and a smooth band runs over
     the collar behind the neck (no picture sees it).
   - *Sides of the clothes* (between the front and the back picture: the vests' and sleeves' sides) are filled from their neighbours: a soft
     seam down the shoulder close up.
   - *No Bloodreaver helm, no Cutpurse hood* (a worn head item does not show on `reaver` and `purse`): a later round. In the death fall the
     greataxe drops with DC3D's weapon frame; the dirk is held point up, as DC3D holds its off-hand blade.
+- Half-Orc: the fur mantle covers the Bloodreaver's nape, so most of the braids lie on the fur and only their ends show from behind; his hair is solid locks, without the sheet's loose hairs.
+- Half-Orc: from behind, dark hair-coloured patches on the shaved skull just under the hairline; a small dark point under the lower lip in exact profile; the ear's notch is a painted line, not a cut.
+- Half-Orc work body: grey-green blotches on the shirt collar's sides (from round 1), a ragged dark edge where the collar meets the neck.
+- Shieldwarden's helm on a Wood Elf: the eye slit shows brow and cheek rather than the eyes from some angles; hair stands out under its back edge.
+- Shieldwarden's body (`warden`): two dark holes behind the pauldrons, on both sides of the back collar (the cape covers part of them), and a small nick in the red cloth under the collar.
+- Dwarf (`vow`, `dwork`): a step at the crown where his own smooth front hair meets the long hair behind (from the side); pale linen patches on dwork's braids by the collar; under a helm the hair comes out as straight
+  strands for a few centimetres; one lock pokes through the Vowblade's helm over the ear.
+- Tiefling: a fine dark crack on the neck under the ear, dark specks on tfwork's collar behind, small dark notches in the horns, the wool behind hex's neck torn at the edge.
+- Human: a pale dent in the beard by each mouth corner; the shirt collar's edge a little ragged; his nose tip square in hard light from above.
+- `hdet/heads.sh` and `run.sh` were written from steps run by hand; only `bash -n` was run on them.
+- Wood Elf: hair still solid locks without the sheet's loose hairs, a shade darker than drawn; two dark ends of the side hair from behind; a tiny speck past her left brow; the ears' inside a little blotched.
+- `stalker`: tooling and hem vines softer than drawn; a soft blurred stripe down flank and thigh where no picture sees squarely, with a few green spots on belt and pouch.
+- `elfwork`: a few skin-coloured flecks low in the shirt's V.
+- `stalker_bow`: the string lighter than drawn. The strap has no buckle.
+- `stalker_cloak`: hangs to the top of the boots; a hem corner can still fold over in a quick turn. A thin line of the Dwarf's hair may show between hood and mantle.
+- `stalker_bow` in the death fall: now and then (1 of 25 falls) it comes to rest standing on its narrow edge, 30 cm high, not flat (DC3D's box for a dropped thing). (2026-12-22)
+- Depthcrawl (shared): the plain arrow's fletching is two white squares close up (AFK's Stalker has its own arrow now).
 - **Gnomes and Dragonborn remade (art round 2, 2026-12-21)**: the plaster hair, the blotched waistcoat, the confetti atlas, the pale claws and
   ferrule, the lumpy chain, the tinted brass, the warts and the grey patches of the old list are gone. What is left of them, all small:
   - *Gnome hair*: strands from every side, but combed close and dense: from the game's distance the back reads as one smooth silver cap, and the
@@ -56,16 +55,13 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *lantern_mace*: seven standing blades, but on a round core (TRELLIS and FLUX both fill the middle): heavier than a real flanged mace.
   - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
 - **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body: a later round. (2026-12-21)
-- **Hands of the bodies made before art round 3** (`base`, `tfwork`: no thumb to be found, clenched lumps): left as their mesh has them, the handle put
-  through the fist; `warden` and `hlwork`'s left hand are read as one mitt (fingers bent together; the thumb stands off thick or thin handles). Only a new mesh
-  helps. In the new gnwork the ring and little finger are grown together (art).
+- `hlwork`'s left hand is read as one mitt (fingers bent together). In gnwork the ring and little finger are grown together (art).
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
 - **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and
   the handle lies aslant in the fist (up to about 60-100 degrees off for a few frames; most of the stroke 0).
 - **Waist at the table's edge**: a Halfling's or Gnome's apron still touches the table top a little.
 - **The bare left hand on the bench** lies on slightly curled fingers, 1-3 cm over the board; there is no cloth, plank or hide under it. The needle is hard to see in the fist.
 - **Mending Light's words** (screen): the spell's name and "Mending Light +53" float over the hero at once, one over the other. (2026-12-22)
-- **DC3D's arrow** (shared, Depthcrawl too): two plain white squares for its fletching, seen close up when the Stalker draws.
 - **Leather apron**: flat facets at its hips; its side corners stand off the hip a little from behind.
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
