@@ -7,7 +7,8 @@
 //     (mobDye warmL .06; checked by the seven portraits' dyes, the blotches by eye in the shots)
 //   death knight (and every portrait on its kit: Barrows brothers, raised knight): the cape on bone 15 (tools/mob3d/cape.py), pressed
 //     to the floor when it dies (mobkCapeFlat): the cape's 90th-percentile height over the floor / standing height, three seeds,
-//     .093 / .130 / .232 with it left standing (CAPE_FLAT.sq 1) -> .084 / .104 / .107
+//     .093 / .130 / .232 with it left standing (CAPE_FLAT.sq 1) -> .084 / .104 / .107 (RS-989: 24 seeds, and a cape lying on a prone body
+//     measured against that body: see the check)
 //   greater and black demon: a dead wing left standing up pressed down toward its root (mobkWingFlat): greater demon's top / standing
 //     .32 / .38 / .62 -> .32 / .32 / .36
 //   giant hyena pack: the laid pack's box as low as its posed hide (mobkSwarmLow): the lowest skin point -.020 / -.012 x standing
@@ -50,14 +51,20 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
     /* the deaths, three seeds each, a fixed step */
     const kill = (nm, si, fn)=>{ const rnd0 = Math.random; let sd = 12345 + si*7919; Math.random = ()=>{ sd = (sd*16807) % 2147483647; return (sd - 1)/2147483646; };
       try{ const [m, e] = make(nm); if (UNDEAD_PORTRAITS[nm]) m.undead = true; e.holder.rotation.y = si*2.1; pose(e); const hb = box(e), hgt = hb.max.y - hb.min.y; sc.remove(e.holder); new T.Group().add(e.holder);
-        m3dKill(m, { dmg:[30, 12, 60][si], maxHp:10, kind:['melee', 'ranged', 'magic'][si], crit:si!==1 }); const dt0 = FP.dt; FP.dt = 1/60; for (let i=0;i<260;i++) m3dSweep(); FP.dt = dt0;
+        m3dKill(m, { dmg:[30, 12, 60][si%3], maxHp:10, kind:['melee', 'ranged', 'magic'][si%3], crit:si%3!==1 }); const dt0 = FP.dt; FP.dt = 1/60; for (let i=0;i<260;i++) m3dSweep(); FP.dt = dt0;
         e.holder.parent && e.holder.parent.remove(e.holder); sc.add(e.holder); e.holder.updateMatrixWorld(true); const v = fn(e, hgt); sc.remove(e.holder); M3D.inst.delete(m); M3D.live.delete(e); return v; }
       finally{ Math.random = rnd0; } };
     const capeP90 = (e, hgt)=>{ const sk = skOf(e), Q = verts(sk), SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, hs = []; for (let i=0;i<SI.count;i++){ let w = 0; for (let c=0;c<4;c++) if (SI.getComponent(i, c)===15) w += SW.getComponent(i, c); if (w > 0.5) hs.push(Q[i*3+1]); } hs.sort((a, b)=>a - b); return hs.length ? +(hs[Math.floor(hs.length*0.9)]/hgt).toFixed(3) : null; };
     const topOf = (e, hgt)=>{ let hi = -1e9; for (const sk of sks(e)){ const Q = verts(sk); for (let i=1;i<Q.length;i+=3) hi = Math.max(hi, Q[i]); } return +(hi/hgt).toFixed(3); };
     const lowOf = (e, hgt)=>{ let lo = 1e9; for (const sk of sks(e)){ const Q = verts(sk); for (let i=1;i<Q.length;i+=3) lo = Math.min(lo, Q[i]); } return +(lo/hgt).toFixed(4); };
-    out.cape = [0, 1, 2].map(si=>kill('death knight', si, capeP90)); out.capeBarrows = [0, 1, 2].map(si=>kill('dharok', si, capeP90));
-    { const sq = CAPE_FLAT.sq; CAPE_FLAT.sq = 1; out.capeStanding = [0, 1, 2].map(si=>kill('death knight', si, capeP90)); CAPE_FLAT.sq = sq; }
+    /* (RS-989) 24 falls a figure, and what the cape lies on: the body's top under it (the rest of the skin in cells of 0.03 of the height), the share of the cape over the body, and how far the cape stands over that top */
+    const capeLie = (e, hgt)=>{ const sk = skOf(e), Q = verts(sk), SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, hs = [], cs = hgt*0.03, G = new Map(), key = i=>Math.round(Q[i*3]/cs) + ',' + Math.round(Q[i*3+2]/cs), wOf = i=>{ let w = 0; for (let c=0;c<4;c++) if (SI.getComponent(i, c)===15) w += SW.getComponent(i, c); return w; }, gaps = [], tops = [];
+      for (let i=0;i<SI.count;i++) if (wOf(i) < 0.05){ const k = key(i); G.set(k, Math.max(G.get(k) || 0, Q[i*3+1])); }
+      for (let i=0;i<SI.count;i++) if (wOf(i) > 0.5){ hs.push(Q[i*3+1]); const tp = G.get(key(i)); if (tp!==undefined){ gaps.push(Q[i*3+1] - tp); tops.push(tp); } }
+      const pc = a=>{ a.sort((x, y)=>x - y); return a.length ? +(a[Math.floor(a.length*0.9)]/hgt).toFixed(3) : 0; }; return { p90:pc(hs), over:+(tops.length/Math.max(1, hs.length)).toFixed(2), top:pc(tops), gap:pc(gaps) }; };
+    const S24 = [...Array(24).keys()]; out.capeLie = S24.map(si=>kill('death knight', si, capeLie)); out.capeLieBarrows = S24.map(si=>kill('dharok', si, capeLie));
+    out.cape = out.capeLie.slice(0, 3).map(x=>x.p90); out.capeBarrows = out.capeLieBarrows.slice(0, 3).map(x=>x.p90);
+    { const sv = Object.assign({}, CAPE_FLAT); CAPE_FLAT.sq = 1; CAPE_FLAT.under = 1; CAPE_FLAT.lay = 0; out.capeStanding = S24.map(si=>kill('death knight', si, capeP90)); Object.assign(CAPE_FLAT, sv); }
     out.gdTop = [0, 1, 2].map(si=>kill('greater demon', si, topOf));
     { const f = WING_FLAT.f; WING_FLAT.f = 1; out.gdTopUp = [0, 1, 2].map(si=>kill('greater demon', si, topOf)); WING_FLAT.f = f; }
     out.hyenaLow = [0, 1, 2].map(si=>kill('giant hyena pack', si, lowOf));
@@ -72,8 +79,12 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.
   if (!(r.uhRough <= 0.25)) F.push('umber hulk hide glossy: roughness ' + r.uhRough);
   if (!(r.mimicCut.n > 200 && r.mimicCut.sd < 0.01)) F.push('mimic lid cut on its line: ' + JSON.stringify(r.mimicCut));
   { const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'mob3d', 'mobs.json'), 'utf8')); if (!(M.o_octobody && M.o_octobody.rig.rimSnap > 0)) F.push('the octopus body rigged with rimSnap'); }
-  if (!(Math.max(...r.cape) < 0.13 && Math.max(...r.capeBarrows) < 0.13)) F.push('dead cape lies low: ' + r.cape + ' / ' + r.capeBarrows);
-  if (!(r.cape.reduce((a, b)=>a + b, 0) < 0.75*r.capeStanding.reduce((a, b)=>a + b, 0))) F.push('cape lower than left standing: ' + r.cape + ' vs ' + r.capeStanding);
+  /* (RS-989: 24 falls a figure, not 3. The limit is the same 0.13 of the standing height, over the floor - or, when the knight has fallen face down and the cape lies on its back and legs,
+     over the body under it: the back of a prone death knight is itself 0.2 to 0.24 up, so a cape on it cannot be under 0.13 from the floor without being sunk into the body. There it must be no
+     higher than the body it lies on, with a third of it or more over the body) */
+  for (const [nm, L] of [['death knight', r.capeLie], ['dharok', r.capeLieBarrows]]){ const bad = []; L.forEach((x, i)=>{ if (!(x.p90 < 0.13 || (x.over >= 0.3 && x.p90 <= x.top + 0.005 && x.gap < 0.13))) bad.push(i + ':' + JSON.stringify(x)); });
+    if (bad.length) F.push(nm + ': dead cape lies low in every fall: ' + bad.join(' ')); console.log('    cape ' + nm + ' p90 ' + L.map(x=>x.p90).join(' ') + ' | over the body: ' + L.filter(x=>x.p90 >= 0.13).map(x=>x.p90 + '/top ' + x.top + '/gap ' + x.gap).join(' ')); }
+  { const a = r.capeLie.reduce((s, x)=>s + x.p90, 0), b = r.capeStanding.reduce((s, x)=>s + x, 0); console.log('    cape left as it fell ' + r.capeStanding.join(' ')); if (!(a < 0.75*b)) F.push('cape lower than left standing: ' + a.toFixed(3) + ' vs ' + b.toFixed(3)); }
   if (!r.capeRest) F.push('standing, the cape group is untouched');
   /* (RS-985: seed by seed - the highest of the three was compared with the highest left standing, which leaned on one seed's fall leaving a wing right up (0.63); which seed falls how changes with the ragdoll. In each fall the pressed wing is no higher than the one left standing, and in one at least it is well lower) */
   if (!(Math.max(...r.gdTop) < 0.45 && r.gdTop.every((v, i)=>v <= r.gdTopUp[i] + 0.03) && r.gdTop.some((v, i)=>v < r.gdTopUp[i] - 0.08))) F.push('a dead demon\'s wing pressed down: ' + r.gdTop + ' vs ' + r.gdTopUp);

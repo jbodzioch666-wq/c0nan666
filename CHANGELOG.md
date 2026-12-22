@@ -1,3 +1,11 @@
+## RS-989 - Clear of the Body
+
+More of the two-handed blows of the big creatures, and a dead knight's cape.
+
+- **The greatsword cleave:** the usurper king, the iron golem, the death knight, the Barrows brothers and the frost giant warlord brought their fists and the hilt down through their own belly or breastplate at the end of the blow. They now turn square into the cut and carry the sword a little outward, so hands, hilt and blade stay in front of the body. The blade lands where and when it did.
+- **The axe raised:** orcs, frost giants, lizardfolk chieftains, warlords and the goblin warlord lifted a great axe with the fist beside the temple and the other arm across the face. The axe is now raised over the weapon shoulder with both hands on the haft below the chin and the face clear. The goblin warlord's fist no longer brushes its head.
+- **A fallen death knight's cape:** when a death knight or a Barrows brother fell face down, the cape stayed out level as a stiff board at the height of the shoulders, well over the legs. It now lies down along the back and the legs. Under a knight fallen on its back it is pressed flatter, so the body rests on the floor and not on the cape.
+
 ## RS-988 - Steady Hands
 
 Four faults of the figures and the dungeon's fires, found from close by.

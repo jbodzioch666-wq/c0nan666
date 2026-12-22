@@ -50240,7 +50240,7 @@ function mobkTailFlat(e, r, C){ const T = THREE, g = r.tfxTail, M = r.skf; if (!
    it is level, and left as it lies - down to CAPE_FLAT.sq of its height once it stands CAPE_FLAT.tilt of a quarter turn off level: the
    cloth lies crumpled on the ground behind the back. (Turning it level about its top, CAPE_FLAT.turn, tore it from the waist and swung it
    out behind as a board: off.) Over the 0.8 s of the fall (CAPE_FLAT.t) */
-const CAPE_FLAT = { t:0.8, sq:0.05, tilt:0.25, turn:0 };
+const CAPE_FLAT = { t:0.8, sq:0.05, tilt:0.25, turn:0, over:1, under:0.35, lay:1, leg:0.09 };
 function mobkCapeFlat(e, r, C){ const T = THREE, g = r.mkCape, M = r.skf; if (!g || !M || !M.skeleton) return;
   if (!C.cf){ C.cf = { n:null };
     try{ const bi = M.skeleton.bones.findIndex(b=>b.parent===g); if (bi < 0) return;
@@ -50250,14 +50250,23 @@ function mobkCapeFlat(e, r, C){ const T = THREE, g = r.mkCape, M = r.skf; if (!g
       if (P.length < 12) return; const c = P.reduce((a, p)=>a.add(p), new T.Vector3()).multiplyScalar(1/P.length), cv = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       for (const p of P){ const d = [p.x - c.x, p.y - c.y, p.z - c.z]; for (let a=0;a<3;a++) for (let b=0;b<3;b++) cv[a*3 + b] += d[a]*d[b]; }
       const pw = (v, dfl)=>{ for (let it=0;it<40;it++){ const x = [0, 1, 2].map(a=>cv[a*3]*v.x + cv[a*3 + 1]*v.y + cv[a*3 + 2]*v.z); v.set(x[0], x[1], x[2]); if (dfl) v.addScaledVector(dfl, -v.dot(dfl)); v.normalize(); } return v; };
-      const a1 = pw(new T.Vector3(0.1, 1, 0.2).normalize()), a2 = pw(new T.Vector3(1, 0.1, 0.3).normalize(), a1); C.cf.n = new T.Vector3().crossVectors(a1, a2).normalize(); C.cf.q0 = g.quaternion.clone(); C.cf.p0 = g.position.clone(); C.cf.c = c;
+      const a1 = pw(new T.Vector3(0.1, 1, 0.2).normalize()), a2 = pw(new T.Vector3(1, 0.1, 0.3).normalize(), a1); C.cf.n = new T.Vector3().crossVectors(a1, a2).normalize(); C.cf.q0 = g.quaternion.clone(); C.cf.p0 = g.position.clone(); C.cf.c = c; C.cf.hem = P.slice().sort((a, b)=>b.lengthSq() - a.lengthSq()).slice(0, Math.max(3, P.length>>4)).reduce((a, p)=>a.add(p), new T.Vector3()).multiplyScalar(1/Math.max(3, P.length>>4));   /* (RS-989: the hem's middle, the far end from the pivot at the top) */
     }catch(err){ C.cf.n = null; } }
   const F = C.cf; if (!F.n) return; const k0 = Math.min(1, C.t/CAPE_FLAT.t), k = k0*k0*(3 - 2*k0);
   g.matrixAutoUpdate = true; g.position.copy(F.p0); g.scale.set(1, 1, 1); g.quaternion.copy(F.q0); g.updateMatrixWorld(true);
   const qW = g.parent.getWorldQuaternion(new T.Quaternion()), nw = F.n.clone().applyQuaternion(qW.clone().multiply(F.q0)), up = new T.Vector3(0, nw.y < 0 ? -1 : 1, 0), tilt = 1 - Math.abs(nw.y);
   if (CAPE_FLAT.turn){ const qA = new T.Quaternion().setFromUnitVectors(nw, up), tq = qW.clone().invert().multiply(qA).multiply(qW).multiply(F.q0); g.quaternion.copy(F.q0).slerp(tq, k*CAPE_FLAT.turn); g.updateMatrixWorld(true); }   /* (turning it level about its top tore it from the waist and swung it out behind as a board: off) */
-  const f = 1 - (1 - CAPE_FLAT.sq)*Math.min(1, tilt/CAPE_FLAT.tilt)*k; if (f > 0.999) return;   /* (pressed toward the floor: the sheet's world heights scaled about the floor by f) */
-  const fy = e.holder.matrixWorld.elements[13], S = new T.Matrix4().set(1, 0, 0, 0, 0, f, 0, fy*(1 - f), 0, 0, 1, 0, 0, 0, 0, 1), Wm = S.multiply(g.matrixWorld);
+  /* (RS-989) a level sheet was left as it lay, and it is one stiff board: over a body face down it stood out level from the shoulders at the back's height, a hand or two over the legs and the floor
+     (a third of the falls); under a body face up it held the body up off the floor. Over the body it is now let down about its top (CAPE_FLAT.lay) until its hem lies on the legs (the higher knee or
+     ankle + CAPE_FLAT.leg of its length); under the body it is pressed to CAPE_FLAT.under of its height */
+  const fy = e.holder.matrixWorld.elements[13], lv = 1 - Math.min(1, tilt/CAPE_FLAT.tilt), pW = new T.Vector3().setFromMatrixPosition(g.matrixWorld), cW = F.c.clone().applyMatrix4(g.matrixWorld), over = cW.y > r.hips.getWorldPosition(new T.Vector3()).y;
+  let Wm = g.matrixWorld.clone(), laid = 0;
+  if (over && lv > 0 && CAPE_FLAT.lay && F.hem && r.legs){ const v = F.hem.clone().applyMatrix4(g.matrixWorld).sub(pW), len = v.length(), lh = Math.hypot(v.x, v.z); let yT = fy; const q = new T.Vector3();
+    for (const Lg of r.legs) for (const j of [Lg.knee, Lg.ankle]) if (j) yT = Math.max(yT, j.getWorldPosition(q).y); yT += CAPE_FLAT.leg*len;
+    if (len > 1e-6 && lh > 1e-6){ const ph = Math.atan2(v.y, lh), ph1 = Math.min(ph, Math.asin(Math.max(-1, Math.min(1, (yT - pW.y)/len)))), th = (ph1 - ph)*k*lv*CAPE_FLAT.lay;
+      if (th < -1e-5){ const ax = new T.Vector3(v.x, 0, v.z).normalize().cross(new T.Vector3(0, 1, 0)).normalize(); Wm = new T.Matrix4().makeTranslation(pW.x, pW.y, pW.z).multiply(new T.Matrix4().makeRotationAxis(ax, th)).multiply(new T.Matrix4().makeTranslation(-pW.x, -pW.y, -pW.z)).multiply(Wm); laid = 1; } } }
+  const fT = CAPE_FLAT.sq + ((over ? CAPE_FLAT.over : CAPE_FLAT.under) - CAPE_FLAT.sq)*lv, f = 1 - (1 - fT)*k; if (f > 0.999 && !laid) return;   /* (pressed toward the floor: the sheet's world heights scaled about the floor by f) */
+  Wm = new T.Matrix4().set(1, 0, 0, 0, 0, f, 0, fy*(1 - f), 0, 0, 1, 0, 0, 0, 0, 1).multiply(Wm);
   g.matrixAutoUpdate = false; g.matrix.copy(g.parent.matrixWorld).invert().multiply(Wm); g.matrixWorld.copy(Wm); for (const ch of g.children) ch.updateMatrixWorld(true); }
 /* (RS-976) a dead winged kit's wing that the fall left standing up off the body - lying on its side, the upper wing stood straight up in
    the air from the shoulder, its membrane stretched taut like a sail - is pressed down toward its own root: the wing's world heights over
@@ -55243,7 +55252,7 @@ function m3dPoseBeast(r, t, moving, wind, strike, hurt, e){
 function m3dPoseHumanoid(r, t, moving, wind, strike, hurt, e){
   if (r.wk==='staff' && r.weapon && r.weapon.parent) m3dWpPiv(r).rotation.x = M3D_STAFF_X;   /* (back to its own angle - see the standing poses on the land and in town) */
   if (r.ups) for (const p of r.ups) M3D_UPS.add(p);
-  if (r.grip2 && r.arms){ const L2 = r.arms[1]; L2.sh.rotation.set(0, 0, 0); L2.el.rotation.set(0, 0, 0); r.arms[0].hand.rotation.set(0, 0, 0); if (r.hips) r.hips.rotation.y = 0; if (r._g2y){ r.arms[0].sh.rotation.y = 0; r._g2y = 0; } }   /* (RS-465: the left arm's reach and the hips' turn last frame, cleared) */
+  if (r.grip2 && r.arms){ const L2 = r.arms[1]; L2.sh.rotation.set(0, 0, 0); L2.el.rotation.set(0, 0, 0); r.arms[0].hand.rotation.set(0, 0, 0); r._cw = 0; r._cs = 0; if (r.hips) r.hips.rotation.y = 0; if (r._g2y){ r.arms[0].sh.rotation.y = 0; r._g2y = 0; } }   /* (RS-465: the left arm's reach and the hips' turn last frame, cleared) */
   const breath = Math.sin(t*2.2), walk = m3dStride(e, t, moving), sw = Math.sin(walk), dip = Math.cos(walk*2), mv = moving;
   /* (RS-376) two-legged, walked properly: the pelvis rides over the planted foot - dipping as each heel lands and rising as the
      other leg passes under, swaying across to the stance side, the free hip hiked, twisting with the stride - while the waist
@@ -55338,6 +55347,20 @@ function rsFightNow(){
    with both hands the wrist tipping the head on down. One hand: the arm swings on past the hip. Both hands on a great axe, a halberd or a greatsword: the arm is already
    as low as it goes with the hands before the body, so it is the weapon that carries on (and the knees and the back, as before), not the fists back through the hips */
 const M3D_FOL1 = [0.4, 0.25, 0.32], M3D_FOL2 = { chop2:[0.12, 0.1, 0.1, 0.4], cleave2:[0.1, 0.1, 0.25, 0.25], thrust2:[0, 0, 0.1, -0.12] };   /* (RS-988: a thrust with both hands stays out at the foe as the weight sinks on - the one-handed follow-through swung the arm on down and put the spearhead under the floor) */
+/* (RS-989) the top of a kit monster's two-handed chop. The hero's wind-up (the elbow folded 1.3, the wrist cocked) on a broad image-to-3D figure put the fist beside
+   the temple and the off arm across the face on its way to the haft (an orc, a frost giant, a lizardfolk chieftain), and the goblin warlord's fist 0.067 of its height
+   from the middle of its head. For them the weapon hand's place at the top is given outright, from the shoulder in arm lengths (o: outward, up, forward: before the
+   shoulder at its own height, a little outside it) with the haft's line (d: up and back over the shoulder, the head out to the side of the skull), and blended in by
+   the wind-up, so guard and the blow from the hit on are as they were. The off hand then comes to the haft below the chin, not across the face. cleave2 unchanged */
+const M3D_KITW = { chop2:{ o:[0.15, 0, 0.5], d:[0.35, 0.55, -0.75], sw:0 }, cleave2:null };
+function m3dKitWind(r, wind, strike, q){ if (!q || !(wind > 0) || !r.grip2 || !r.weapon || r.sheathed) return; const T = THREE, R = r.arms[0], P = R.sh.parent, K = m3dKitWind.K || (m3dKitWind.K = { a:new T.Vector3(), d:new T.Vector3(), h:new T.Vector3(), q0:new T.Quaternion(), q1:new T.Quaternion(), q2:new T.Quaternion(), pt:new T.Vector3(0, -0.04, 0) });
+  if (!r.g2) m3dGrip2Init(r); const hx0 = R.hand.rotation.x; R.hand.rotation.x = 0; const m = m3dArmPt(R, K.pt); R.hand.rotation.x = hx0; const A = m.E.length() + m.F.length(), sx = R.sh.position.x < 0 ? -1 : 1, w = wind*wind*(3 - 2*wind);
+  K.q0.copy(R.sh.quaternion); const e0 = R.el.rotation.x; P.updateWorldMatrix(true, false);
+  m3dReachArm(R, P.localToWorld(K.a.set(sx*q.o[0], q.o[1], q.o[2]).multiplyScalar(A).add(R.sh.position)), m);
+  if (q.sw){ K.d.set(sx*q.o[0], q.o[1], q.o[2]).normalize(); R.sh.quaternion.premultiply(K.q1.setFromAxisAngle(K.d, sx*q.sw)); }
+  R.sh.quaternion.copy(K.q1.copy(K.q0).slerp(R.sh.quaternion, w)); R.el.rotation.set(e0 + (R.el.rotation.x - e0)*w, 0, 0); r._g2y = 1;
+  K.h.set(...m3dGrip(r.bw || 1)).sub(r.g2).normalize(); K.d.set(sx*q.d[0], q.d[1], q.d[2]).normalize().transformDirection(P.matrixWorld).applyQuaternion(R.el.getWorldQuaternion(K.q2).invert());
+  K.q0.copy(R.hand.quaternion); R.hand.quaternion.copy(K.q0.slerp(K.q1.setFromUnitVectors(K.h, K.d), w)); }
 function m3dPoseSwing(r, wind, strike){
   const [R, Lf] = r.arms, sw = r.swing;
   if (sw==='stab'){ R.sh.rotation.x = -0.7 - wind*0.35 - strike*0.85; R.sh.rotation.z = -0.15; R.el.rotation.x = -1.0 - wind*0.9 + strike*1.0; r.torso.rotation.y = wind*0.35 - strike*0.3; }
@@ -55355,10 +55378,10 @@ function m3dPoseSwing(r, wind, strike){
      out before the figure at the same moment as before (m3dAtkCurve is as it was), the fists a third of its height before the hips. Probe zchop2, t_rs986 */
   else if (sw==='cleave2'){
     R.sh.rotation.x = -0.75 - wind*1.95 + strike*0.1; R.sh.rotation.z = 0.35 - wind*0.6 + strike*0.4; R.el.rotation.x = -1.15 - wind*0.85 + strike*0.65; R.hand.rotation.x = strike*1.1;
-    r.torso.rotation.y = wind*0.55 - strike*0.75; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.08 + strike*0.1; r.hips.rotation.y = (r.hips.rotation.y||0) + wind*0.15 - strike*0.2; }
+    r.torso.rotation.y = wind*0.55 - strike*0.75; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.08 + strike*0.1; r.hips.rotation.y = (r.hips.rotation.y||0) + wind*0.15 - strike*0.2; if (r.mobk){ m3dKitWind(r, wind, strike, M3D_KITW.cleave2); r._cw = 1 - wind; r._cs = strike; } }
   else if (sw==='chop2'){
     R.sh.rotation.x = -0.7 - wind*2.15 - strike*0.3; R.sh.rotation.z = 0.55 - wind*0.2; R.el.rotation.x = -1.05 - wind*0.5 + strike*0.6; R.hand.rotation.x = strike*1.0;
-    r.torso.rotation.y = wind*0.2 - strike*0.15; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.15 + strike*0.14; }
+    r.torso.rotation.y = wind*0.2 - strike*0.15; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.15 + strike*0.14; if (r.mobk) m3dKitWind(r, wind, strike, M3D_KITW.chop2); }
   else if (sw==='thrust2'){
     R.sh.rotation.x = -0.55 + wind*0.25 - strike*0.75; R.sh.rotation.z = 0.43 - wind*0.15 + strike*0.15; R.el.rotation.x = -1.4 - wind*0.3 + strike*1.2; R.hand.rotation.x = 0.6 - wind*0.1 + strike*0.3;   /* (the wrist tips the point forward: up at guard, level as it drives home. RS-988: it tipped on by 0.8 and the point drove into the floor before the feet; by 0.3 the spear lies level at the height of a foe's chest) */
     r.torso.rotation.y = wind*0.4 - strike*0.25; r.torso.rotation.x = (r.torso.rotation.x||0) - wind*0.05 + strike*0.2; }
@@ -55378,7 +55401,7 @@ function m3dGrip2Init(r){
   const sz = box.getSize(new T.Vector3()), ax = sz.x >= sz.y && sz.x >= sz.z ? 'x' : sz.y >= sz.z ? 'y' : 'z', g0 = new T.Vector3(...m3dGrip(r.bw || 1));
   const tipUp = Math.abs(box.max[ax] - g0[ax]) >= Math.abs(box.min[ax] - g0[ax]) ? 1 : -1, butt = tipUp > 0 ? box.min[ax] : box.max[ax];
   const sep = r.wk==='greatsword' ? 0.075 : r.wk==='greataxe' ? 0.16 : r.wk==='staff' ? 0.15 : 0.24, room = Math.max(0.03, Math.abs(g0[ax] - butt) - 0.015);
-  const p = g0.clone(); p[ax] -= tipUp*Math.min(sep, room); r.g2 = p;
+  const p = g0.clone(); p[ax] -= tipUp*Math.min(sep, room); r.g2 = p; r.g2tip = g0.clone(); r.g2tip[ax] = tipUp > 0 ? box.max[ax] : box.min[ax]; r.g2butt = g0.clone(); r.g2butt[ax] = butt;
   r.g2arm = null; m3dArmMeasure(r);
 }
 /* the left arm's own measures: shoulder to elbow, elbow to the middle of the fist */
@@ -55392,9 +55415,61 @@ function m3dGrip2(r){
   const T = THREE, K = m3dGrip2.K || (m3dGrip2.K = { a:new T.Vector3(), b:new T.Vector3(), c:new T.Vector3(), q:new T.Quaternion() });
   if (!r.g2) m3dGrip2Init(r);
   const R = r.arms[0]; R.hand.updateWorldMatrix(true, false);
+  if (r._cw > 0 && r.mobk) m3dKitClear(r, r._cw);
   m3dGrip2Near(r, K);
   m3dReachL(r, K.a.copy(r.g2).applyMatrix4(R.hand.matrixWorld));
 }
+/* (RS-989) a broad image-to-3D figure's fists kept before its body in the cleave. The cleave ends with the weapon arm down across the belly, and on a figure with a deep
+   belly or a thick breastplate and short arms (the usurper king 0.092 of its height, the iron golem 0.079, the death knight and the Barrows brothers 0.062, the frost
+   giant warlord 0.019) the fists and the hilt were inside the body from just before the blow lands until the arms come back up. m3dKitFront is the body's front as the
+   figure is bound: per joint (hips, trunk, thighs) the farthest-forward point of the skin it carries in each cell of its own frame. When a fist's place lies behind it,
+   two turns bring them out, both about the upright through the weapon's tip, so the tip stays where it was and the blow lands at the same moment in the same place:
+   the trunk is turned back toward the front (the cleave twists the weapon shoulder back, out of reach of a place before the belly) and the weapon is swung a little
+   outward about its tip, each by the least angle that leaves both fists, the hilt's end and a point up the blade before the body with both arms in reach. What the
+   blow needs as it lands is worked out once a figure (m3dKitCal) and comes in with the blow itself (r._cs, weighted by r._cw: nothing in the wind-up), so no joint
+   jumps; from there until the arms are back up each moment gets whatever more it needs. The weapon arm is placed by the reach with its elbow kept on the side it was */
+function m3dKitFront(r){ if (r._kfront!==undefined) return r._kfront; r._kfront = null; const T = THREE, M = r.skf; if (!M || !M.skeleton || !r.hips || !r.torso || !r.arms) return null;
+  const JS = [r.hips, r.torso]; for (const Lg of r.legs || []) if (Lg.hip) JS.push(Lg.hip); const stop = new Set(r.arms.map(A=>A.sh)); if (r.head) stop.add(r.head); if (r.neck) stop.add(r.neck);
+  r.hips.updateWorldMatrix(true, true); const v = new T.Vector3(), hh = Math.max(1e-6, (r.head || r.torso).getWorldPosition(v).y - r.hips.getWorldPosition(new T.Vector3()).y), ws = JS.map(J=>J.getWorldScale(v).x || 1), cell = ws.map(s=>0.05*hh/s), grids = JS.map(()=>new Map());
+  const mats = M.skeleton.bones.map((b, bi)=>{ const ch = []; let j = -1; for (let q = b; q; q = q.parent){ if (stop.has(q)) return null; j = JS.indexOf(q); if (j >= 0) break; ch.push(q); } if (j < 0) return null;
+    const m = new T.Matrix4(); for (let i=ch.length-1;i>=0;i--){ ch[i].updateMatrix(); m.multiply(ch[i].matrix); } return { j, m:m.multiply(M.skeleton.boneInverses[bi]).multiply(M.bindMatrix) }; });
+  const P = M.geometry.attributes.position, SI = M.geometry.attributes.skinIndex, SW = M.geometry.attributes.skinWeight;
+  for (let k=0;k<P.count;k++){ let bw = 0, bi = 0; for (let c=0;c<4;c++){ const w = SW.getComponent(k, c); if (w > bw){ bw = w; bi = SI.getComponent(k, c); } } const B = mats[bi]; if (!B) continue;
+    v.fromBufferAttribute(P, k).applyMatrix4(B.m); const key = Math.round(v.x/cell[B.j])*4096 + Math.round(v.y/cell[B.j]), g = grids[B.j]; if (!(g.get(key) >= v.z)) g.set(key, v.z); }
+  return r._kfront = { JS, ws, cell, grids, pad:0.055*hh, v:new T.Vector3() }; }
+function m3dKitBehind(F, p){ let b = 0; for (let j=0;j<F.JS.length;j++){ const q = F.JS[j].worldToLocal(F.v.copy(p)), c = F.cell[j], cx = Math.round(q.x/c), cy = Math.round(q.y/c); let zf = -Infinity, n = 0;
+    for (let dx=-1;dx<=1;dx++) for (let dy=-1;dy<=1;dy++){ const z = F.grids[j].get((cx + dx)*4096 + cy + dy); if (z!==undefined){ n++; if (z > zf) zf = z; } } if (n >= 5 && (zf - q.z)*F.ws[j] + F.pad > 0) b = Math.max(b, (zf - q.z)*F.ws[j] + F.pad); } return b; }
+function m3dKitRef(r, F){ const T = THREE, R = r.arms[0], V = ()=>new T.Vector3(), Q = ()=>new T.Quaternion(), K = m3dKitRef.K || (m3dKitRef.K = { o:V(), f:V(), g:V(), p:V(), h:V(), t:V(), s:V(), sl:V(), ay:V(), a:V(), b:V(), z:V(), e0:V(), n:V(), c:V(), d:V(), sw:V(), qw:Q(), q:Q(), q2:Q(), rot:Q() });
+  R.hand.updateWorldMatrix(true, false); R.hand.localToWorld(K.f.set(0, -0.04, 0)); R.hand.localToWorld(K.g.copy(r.g2)); R.hand.localToWorld(K.p.copy(r.g2butt)); R.hand.getWorldPosition(K.o); R.hand.localToWorld(K.t.copy(r.g2tip)); R.hand.localToWorld(K.h.set(...m3dGrip(r.bw || 1)).lerp(r.g2tip, 0.3)); R.hand.getWorldQuaternion(K.qw); R.el.getWorldPosition(K.e0).sub(R.sh.getWorldPosition(K.a));
+  K.m = m3dArmPt(R, K.z.set(0, 0, 0)); K.reach = (K.m.E.length() + K.m.F.length())*(R.sh.getWorldScale(K.a).x || 1)*0.985; const mL = m3dArmMeasure(r); K.reachL = (mL.E.length() + mL.F.length())*(r.arms[1].sh.getWorldScale(K.a).x || 1)*0.98;
+  K.a.set(0, 0, 1).transformDirection(r.hips.matrixWorld); K.b.copy(K.o).sub(K.t); K.ay.set(0, K.b.z*K.a.x - K.b.x*K.a.z >= 0 ? 1 : -1, 0); K.ty0 = r.torso.rotation.y; K.tu = K.ty0 < 0 ? 1 : -1; return K; }
+/* the weapon turned s about the upright through its tip: a point of it, and what is wrong then (the trunk as it is now) - how far the fists and the butt are behind the body and how far out of each arm's reach */
+function m3dKitAt(K, p){ return K.a.copy(p).sub(K.t).applyQuaternion(K.rot).add(K.t); }
+function m3dKitBad(F, K, s){ K.rot.setFromAxisAngle(K.ay, s); return Math.max(0, m3dKitAt(K, K.o).distanceTo(K.s) - K.reach) + Math.max(0, m3dKitAt(K, K.g).distanceTo(K.sl) - K.reachL) + m3dKitBehind(F, m3dKitAt(K, K.f)) + m3dKitBehind(F, m3dKitAt(K, K.g)) + m3dKitBehind(F, m3dKitAt(K, K.p)) + m3dKitBehind(F, m3dKitAt(K, K.h)); }
+function m3dKitTrunk(r, K, u){ r.torso.rotation.y = K.ty0 + K.tu*u; r.torso.updateMatrixWorld(true); r.arms[0].sh.getWorldPosition(K.s); r.arms[1].sh.getWorldPosition(K.sl); }
+/* the least trunk turn from u0 on with which some turn of the weapon (from s0 on) clears, and the least turn of the weapon with it; when nothing clears, what is least wrong: [u, s] */
+function m3dKitSolve(r, F, K, u0, s0){ const uMax = Math.max(u0, Math.abs(K.ty0) + 0.3); let wu = u0, wsv = s0, wb = Infinity;
+  const least = u=>{ m3dKitTrunk(r, K, u); let hi = -1; for (let s=s0;s<=1.21;s+=0.06){ const x = m3dKitBad(F, K, s); if (x < wb){ wb = x; wu = u; wsv = s; } if (x <= 1e-9){ hi = s; break; } } if (hi <= s0) return hi; let lo = hi - 0.06; for (let i=0;i<7;i++){ const mid = (lo + hi)/2; if (m3dKitBad(F, K, mid) <= 1e-9) hi = mid; else lo = mid; } return hi; };
+  let bu = -1, bs = -1; for (let u=u0;u<=uMax + 1e-9;u+=0.1){ bs = least(u); if (bs >= 0){ bu = u; break; } }
+  if (bu > u0){ let lo = bu - 0.1; for (let i=0;i<6;i++){ const mid = (lo + bu)/2, s2 = least(mid); if (s2 >= 0){ bu = mid; bs = s2; } else lo = mid; } }
+  return bu < 0 ? [wu, wsv] : [bu, bs]; }
+/* how far the trunk has to be turned back when the blow lands (once a figure): the pose of that moment is put on, measured and taken off again */
+function m3dKitCal(r, F){ r._ku = 0; r._ks = 0; const R = r.arms[0], T = THREE, sv = [R.sh.quaternion.clone(), R.el.rotation.x, R.hand.quaternion.clone(), r.torso.rotation.x, r.torso.rotation.y, r.hips.rotation.y, r._cw, r._cs, r._g2y], fh = m3dAtkCurve(0.52).fol, f2 = M3D_FOL2.cleave2, q = M3D_KITW.cleave2;
+  try{ R.sh.rotation.set(0, 0, 0); R.el.rotation.set(0, 0, 0); R.hand.rotation.set(0, 0, 0); r.torso.rotation.x = 0; r.hips.rotation.y = 0; M3D_KITW.cleave2 = null; m3dPoseSwing(r, 0, 1); M3D_KITW.cleave2 = q;
+    R.sh.rotation.x += fh*f2[0]; R.el.rotation.x += fh*f2[1]; r.torso.rotation.y -= fh*f2[2]; R.hand.rotation.x += fh*f2[3]; r.torso.rotation.x += fh*0.12; r.hips.updateMatrixWorld(true);
+    const K = m3dKitRef(r, F), us = m3dKitSolve(r, F, K, 0, 0); r._ku = us[0]; r._ks = us[1]; }catch(err){ console.warn(err); }
+  R.sh.quaternion.copy(sv[0]); R.el.rotation.set(sv[1], 0, 0); R.hand.quaternion.copy(sv[2]); r.torso.rotation.x = sv[3]; r.torso.rotation.y = sv[4]; r.hips.rotation.y = sv[5]; r._cw = sv[6]; r._cs = sv[7]; r._g2y = sv[8]; r.hips.updateMatrixWorld(true); }
+function m3dKitClear(r, w){ if (!(r._cs > 0)) return; const F = m3dKitFront(r); if (!F || !r.g2tip) return;   /* (only in a blow: at guard the fists are before the body, and the first blow is when a figure's front is measured) */
+  const R = r.arms[0]; if (r._ku===undefined) m3dKitCal(r, F);
+  /* with the blow (r._cs, its strike) the turns it needs when it lands; once the wind-up is out of it (w 1), whatever more this moment needs */
+  const kc = Math.min(1, (r._cs || 0)*w*1.15), u0 = r._ku*kc, s0 = r._ks*kc, live = w > 0.999; if (u0 <= 1e-4 && s0 <= 1e-4 && !live) return; R.hand.updateWorldMatrix(true, false); const K = m3dKitRef(r, F);
+  if (u0 <= 1e-4 && s0 <= 1e-4 && m3dKitBehind(F, K.f) <= 0 && m3dKitBehind(F, K.g) <= 0 && m3dKitBehind(F, K.p) <= 0 && m3dKitBehind(F, K.h) <= 0) return;
+  const us = live ? m3dKitSolve(r, F, K, u0, s0) : [u0, s0]; m3dKitTrunk(r, K, us[0]); K.rot.setFromAxisAngle(K.ay, us[1]);
+  m3dReachArm(R, K.b.copy(m3dKitAt(K, K.o)), K.m);
+  { /* the elbow kept on the side it was on (the reach alone puts it where the turn from hanging is least: the arm would jump as the blow starts) */ R.el.updateWorldMatrix(true, false); R.sh.getWorldPosition(K.sw); K.n.copy(m3dKitAt(K, K.o)).sub(K.sw).normalize();
+    K.c.setFromMatrixPosition(R.el.matrixWorld).sub(K.sw); K.c.addScaledVector(K.n, -K.c.dot(K.n)); K.d.copy(K.e0).addScaledVector(K.n, -K.e0.dot(K.n));
+    if (K.c.lengthSq() > 1e-10 && K.d.lengthSq() > 1e-10){ const an = Math.atan2(K.b.crossVectors(K.c, K.d).dot(K.n), K.c.dot(K.d)); R.sh.parent.getWorldQuaternion(K.q); R.sh.quaternion.premultiply(K.q2.copy(K.q).invert().multiply(K.rot.setFromAxisAngle(K.n, an)).multiply(K.q)); K.rot.setFromAxisAngle(K.ay, us[1]); } }
+  R.hand.quaternion.copy(R.hand.parent.getWorldQuaternion(K.q).invert().multiply(K.q2.copy(K.rot).multiply(K.qw))); r._g2y = 1; R.hand.updateWorldMatrix(true, false); }
 /* (RS-988) the grip brought within the off arm's reach. A broad figure with short arms (an orc, a frost giant, a lizardfolk chieftain, a dwarf with a greatsword)
    could not reach its grip at the top of a two-handed wind-up: the weapon arm carries it up and out past where the other arm ends, and the off hand hung in the
    air up to 0.076 of the figure's height off the shaft. When the grip lies further from the off shoulder than the arm is long (less a little, so the elbow is
@@ -59109,7 +59184,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-988';
+const GAME_VERSION = 'rs-989';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{
