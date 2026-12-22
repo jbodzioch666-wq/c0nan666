@@ -49483,12 +49483,14 @@ function mobkFaceMat(mats, R, kind){ if (!R || !R.fk || !mobkFace(R.fk)) return 
 function mobKit(n){
   if (!n || typeof n!=='string') return null; if (MOBK[n]) return MOBK[n];
   if (!MOBK_RIGS[n]){ if (MOBK_LIST[n]!==undefined) mobkLoad(n); return null; }   /* (not here yet: asked for, and the figure is built without it for now) */
-  const R = MOBK_RIGS[n]; if (R.face && !R.fk) R.fk = n;
+  const R = MOBK_RIGS[n]; if (R.face && !R.fk) R.fk = n; let CG = null; if (R.cape) try{ CG = mobkCapeGrid(R, MOBK_PARTS[n].skin); }catch(err){ console.error(err); CG = null; }   /* (RS-990: a caped kit's cloth grid, see mobkCapeCloth) */
   const ex = (rig, s)=>{ if (s < 0){ if (!R.cape) return null; const g = new THREE.Group(); g.position.set(...R.cape); rig.hips.add(g); rig.mkCape = g; return g; }   /* (RS-976: a kit's cape on bone 15, hung from the hips at its top's middle (R.cape, tools/mob3d/cape.py) - standing it moves with the hips as before; dead, mobkCapeFlat lays it down) */
     if (!R.tail) return null; const g = new THREE.Group(); g.position.set(...R.tail); rig.hips.add(g); rig.tfxTail = g; return g; };
-  ex.more = rig=>{ const W = R.wing; if (!W) return []; rig.mkWings = []; rig.mkWingF = W.f; const h = [];   /* (RS-961: a winged kit's wings, two bones a side - the inner from its root on the back to the wing's wrist (W.r, from the pelvis, in the chest's frame), the outer from the wrist out (W.e) - bones 17 to 20, posed by m3dPoseMkWings) */
-    for (const s of [-1, 1]){ const a = new THREE.Group(), b = new THREE.Group(); a.position.set(-s*W.r[0], W.r[1], W.r[2]); rig.torsoIn.add(a); b.position.set(-s*W.e[0], W.e[1], W.e[2]); a.add(b); rig.mkWings.push({ s, a, b }); h.push(a, b); }
+  ex.more = rig=>{ const W = R.wing, h = []; if (W){ rig.mkWings = []; rig.mkWingF = W.f; }   /* (RS-961: a winged kit's wings, two bones a side - the inner from its root on the back to the wing's wrist (W.r, from the pelvis, in the chest's frame), the outer from the wrist out (W.e) - bones 17 to 20, posed by m3dPoseMkWings) */
+    if (W) for (const s of [-1, 1]){ const a = new THREE.Group(), b = new THREE.Group(); a.position.set(-s*W.r[0], W.r[1], W.r[2]); rig.torsoIn.add(a); b.position.set(-s*W.e[0], W.e[1], W.e[2]); a.add(b); rig.mkWings.push({ s, a, b }); h.push(a, b); }
+    const G = CG; if (G && rig.mkCape){ rig.capeG = G.id; rig.mkCapeB = []; for (let k=0;k<G.N;k++){ const b = new THREE.Group(); b.position.set(G.loc[k*3], G.loc[k*3+1], G.loc[k*3+2]); rig.mkCape.add(b); rig.mkCapeB.push(b); h.push(b); } }   /* (RS-990: the cape's cloth, a bone a crossing of its grid, see mobkCapeCloth) */
     return h; };
+
   try{ return (MOBK[n] = skfKit(MOBK_PARTS[n], R, 'mobk', ex, false, MOBK_PAINT)); }
   catch(e){ console.warn('Depthcrawl: the ' + n + ' kit is broken (' + e + '): its creatures keep their stand-in'); delete MOBK_RIGS[n]; delete MOBK_PARTS[n]; MOBK_ST[n] = 'fail'; return null; }
 }
@@ -50234,40 +50236,137 @@ function mobkTailFlat(e, r, C){ const T = THREE, g = r.tfxTail, M = r.skf; if (!
   const F = C.tf; if (!F.n) return; const k0 = Math.min(1, C.t/0.8), k = k0*k0*(3 - 2*k0);
   const qW = g.parent.getWorldQuaternion(new T.Quaternion()), nw = F.n.clone().applyQuaternion(qW.clone().multiply(F.q0)), up = new T.Vector3(0, nw.y < 0 ? -1 : 1, 0);
   const qA = new T.Quaternion().setFromUnitVectors(nw, up), tq = qW.clone().invert().multiply(qA).multiply(qW).multiply(F.q0); g.quaternion.copy(F.q0).slerp(tq, k); }
-/* (RS-976) a dead kit's cape laid down: a cape hung behind the back is one stiff sheet on the hips, and a body that fell on its side
-   stood it up beside itself like a wall. Its sheet (the points bone 15 holds, cape.py: its plane from their spread, as mobkTailFlat
-   finds a tail's) is pressed toward the floor by how far it stands off level - over the back of a body face down or under one face up
-   it is level, and left as it lies - down to CAPE_FLAT.sq of its height once it stands CAPE_FLAT.tilt of a quarter turn off level: the
-   cloth lies crumpled on the ground behind the back. (Turning it level about its top, CAPE_FLAT.turn, tore it from the waist and swung it
-   out behind as a board: off.) Over the 0.8 s of the fall (CAPE_FLAT.t) */
-const CAPE_FLAT = { t:0.8, sq:0.05, tilt:0.25, turn:0, over:1, under:0.35, lay:1, leg:0.09 };
-function mobkCapeFlat(e, r, C){ const T = THREE, g = r.mkCape, M = r.skf; if (!g || !M || !M.skeleton) return;
-  if (!C.cf){ C.cf = { n:null };
-    try{ const bi = M.skeleton.bones.findIndex(b=>b.parent===g); if (bi < 0) return;
-      const SI = M.geometry.attributes.skinIndex, SW = M.geometry.attributes.skinWeight, PA = M.geometry.attributes.position, inv = new T.Matrix4().multiplyMatrices(M.skeleton.boneInverses[bi], M.bindMatrix), P = [];   /* (the bind pose in the bone's frame - the bone sits on g unturned - whatever pose the body is in) */
-      for (let i=0;i<SI.count && P.length < 800;i+=2){ let w = 0; for (let c=0;c<4;c++) if (SI.getComponent(i, c)===bi) w += SW.getComponent(i, c); if (w < 0.8) continue;
-        P.push(new T.Vector3().fromBufferAttribute(PA, i).applyMatrix4(inv)); }
-      if (P.length < 12) return; const c = P.reduce((a, p)=>a.add(p), new T.Vector3()).multiplyScalar(1/P.length), cv = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-      for (const p of P){ const d = [p.x - c.x, p.y - c.y, p.z - c.z]; for (let a=0;a<3;a++) for (let b=0;b<3;b++) cv[a*3 + b] += d[a]*d[b]; }
-      const pw = (v, dfl)=>{ for (let it=0;it<40;it++){ const x = [0, 1, 2].map(a=>cv[a*3]*v.x + cv[a*3 + 1]*v.y + cv[a*3 + 2]*v.z); v.set(x[0], x[1], x[2]); if (dfl) v.addScaledVector(dfl, -v.dot(dfl)); v.normalize(); } return v; };
-      const a1 = pw(new T.Vector3(0.1, 1, 0.2).normalize()), a2 = pw(new T.Vector3(1, 0.1, 0.3).normalize(), a1); C.cf.n = new T.Vector3().crossVectors(a1, a2).normalize(); C.cf.q0 = g.quaternion.clone(); C.cf.p0 = g.position.clone(); C.cf.c = c; C.cf.hem = P.slice().sort((a, b)=>b.lengthSq() - a.lengthSq()).slice(0, Math.max(3, P.length>>4)).reduce((a, p)=>a.add(p), new T.Vector3()).multiplyScalar(1/Math.max(3, P.length>>4));   /* (RS-989: the hem's middle, the far end from the pivot at the top) */
-    }catch(err){ C.cf.n = null; } }
-  const F = C.cf; if (!F.n) return; const k0 = Math.min(1, C.t/CAPE_FLAT.t), k = k0*k0*(3 - 2*k0);
-  g.matrixAutoUpdate = true; g.position.copy(F.p0); g.scale.set(1, 1, 1); g.quaternion.copy(F.q0); g.updateMatrixWorld(true);
-  const qW = g.parent.getWorldQuaternion(new T.Quaternion()), nw = F.n.clone().applyQuaternion(qW.clone().multiply(F.q0)), up = new T.Vector3(0, nw.y < 0 ? -1 : 1, 0), tilt = 1 - Math.abs(nw.y);
-  if (CAPE_FLAT.turn){ const qA = new T.Quaternion().setFromUnitVectors(nw, up), tq = qW.clone().invert().multiply(qA).multiply(qW).multiply(F.q0); g.quaternion.copy(F.q0).slerp(tq, k*CAPE_FLAT.turn); g.updateMatrixWorld(true); }   /* (turning it level about its top tore it from the waist and swung it out behind as a board: off) */
-  /* (RS-989) a level sheet was left as it lay, and it is one stiff board: over a body face down it stood out level from the shoulders at the back's height, a hand or two over the legs and the floor
-     (a third of the falls); under a body face up it held the body up off the floor. Over the body it is now let down about its top (CAPE_FLAT.lay) until its hem lies on the legs (the higher knee or
-     ankle + CAPE_FLAT.leg of its length); under the body it is pressed to CAPE_FLAT.under of its height */
-  const fy = e.holder.matrixWorld.elements[13], lv = 1 - Math.min(1, tilt/CAPE_FLAT.tilt), pW = new T.Vector3().setFromMatrixPosition(g.matrixWorld), cW = F.c.clone().applyMatrix4(g.matrixWorld), over = cW.y > r.hips.getWorldPosition(new T.Vector3()).y;
-  let Wm = g.matrixWorld.clone(), laid = 0;
-  if (over && lv > 0 && CAPE_FLAT.lay && F.hem && r.legs){ const v = F.hem.clone().applyMatrix4(g.matrixWorld).sub(pW), len = v.length(), lh = Math.hypot(v.x, v.z); let yT = fy; const q = new T.Vector3();
-    for (const Lg of r.legs) for (const j of [Lg.knee, Lg.ankle]) if (j) yT = Math.max(yT, j.getWorldPosition(q).y); yT += CAPE_FLAT.leg*len;
-    if (len > 1e-6 && lh > 1e-6){ const ph = Math.atan2(v.y, lh), ph1 = Math.min(ph, Math.asin(Math.max(-1, Math.min(1, (yT - pW.y)/len)))), th = (ph1 - ph)*k*lv*CAPE_FLAT.lay;
-      if (th < -1e-5){ const ax = new T.Vector3(v.x, 0, v.z).normalize().cross(new T.Vector3(0, 1, 0)).normalize(); Wm = new T.Matrix4().makeTranslation(pW.x, pW.y, pW.z).multiply(new T.Matrix4().makeRotationAxis(ax, th)).multiply(new T.Matrix4().makeTranslation(-pW.x, -pW.y, -pW.z)).multiply(Wm); laid = 1; } } }
-  const fT = CAPE_FLAT.sq + ((over ? CAPE_FLAT.over : CAPE_FLAT.under) - CAPE_FLAT.sq)*lv, f = 1 - (1 - fT)*k; if (f > 0.999 && !laid) return;   /* (pressed toward the floor: the sheet's world heights scaled about the floor by f) */
-  Wm = new T.Matrix4().set(1, 0, 0, 0, 0, f, 0, fy*(1 - f), 0, 0, 1, 0, 0, 0, 0, 1).multiply(Wm);
-  g.matrixAutoUpdate = false; g.matrix.copy(g.parent.matrixWorld).invert().multiply(Wm); g.matrixWorld.copy(Wm); for (const ch of g.children) ch.updateMatrixWorld(true); }
+/* (RS-990) a kit's cape as cloth. RS-976 hung the cape (the points of bone 15, tools/mob3d/cape.py) from the hips as one stiff sheet and pressed it flat when the
+   figure died; it lay over a fallen body as a board, its edges in the air. The sheet is now a grid of CAPE_CLOTH.nc by nr cells cut from the kit's own mesh when
+   the kit is built (mobkCapeGrid): rows from the cape's top to its hem, columns from its left edge to its right at each height, each crossing at the cloth's own
+   depth there. Every crossing gets a bone of its own (after the kit's other bones), and bone 15's share of each point goes to the crossings round it. The
+   crossings are the points of a small cloth step (mobkCapeCloth): gravity, the cloth's own lengths (along, across, both diagonals, and every second crossing
+   against folding sharp), the top row held to the hips, the body as rounded bars measured from the kit's own skin (mobkCapeBodies: one a bone, as wide and deep as
+   the points that bone leads), the floor, friction where it touches. In life it is drawn back toward its sculpted hang (strongly at the top, hardly at the hem),
+   so it hangs as modelled and swings with the stride and the turn; dead, it is let go: it falls over the body or under it onto the floor, and sleeps once still.
+   Each crossing's bone is turned with the grid round it, so the folds sculpted into the mesh keep their depth and their light */
+const CAPE_CLOTH = { on:1, nc:6, nr:9, g:4.6, drag:[2.2, 1.4], it:6, bend:[0.5, 0.03], squash:[1, 0.05], pull:[0.55, 0.035], fric:[0.25, 0.75], fat:1.06, floor:0.014, still:0.016, stillT:0.5 };
+function mobkCapeGrid(R, S){ if (!S) return null; if (S._cg!==undefined) return S._cg; S._cg = null; if (!R.cape || !S.p || !S.j || !S.w || typeof S.j==='string') return null;   /* (kept on the kit's decoded skin, whose weights it rewrites: once a kit) */
+  const q = new Uint16Array(S.p.buffer, S.p.byteOffset, S.p.length >> 1), J = S.j, W = S.w, n = J.length >> 2, NC = CAPE_CLOTH.nc, NR = CAPE_CLOTH.nr, W1 = NC + 1, N = W1*(NR + 1), B = 15, bone0 = 17 + (R.wing ? 4 : 0);
+  const at = (i, k)=>S.lo[k] + q[i*3 + k]/65535*(S.hi[k] - S.lo[k]), ix = [], sh = [];
+  /* (the sculpture is one welded skin: below the collar a point is the cloak's or the body's, never between - the smoothed weights left the seat and the shins a
+     share of the cloak and the hem's corners half on the hips, and each was drawn out into a blade from the body to wherever the cloth lay - and the faces that
+     weld the cloak to the body there (the shins, the seat) are cut from it: their cloak corners become new points of the body's own, a finger behind it, so the
+     cloak hangs from its collar alone and the shins, sculpted open at the back, keep a back) */
+  const I16 = S.i && typeof S.i!=='string' && n < 65536 ? new Uint16Array(S.i.buffer, S.i.byteOffset, S.i.length >> 1) : null, capeW = i=>{ let s = 0; for (let c=0;c<4;c++){ const b = J[i*4 + c]; if (b===B || (b >= bone0 && b < bone0 + N)) s += W[i*4 + c]; } return s; };
+  const yTop = R.cape[1] + R.hipY, hgt = S.hi[1] - S.lo[1];
+  /* (the cloak's side hems, folded forward round the hips, were left to the hips whole: from the points the cloak leads, out along the skin - welded points share a
+     place, not a number - a point the hips or the chest lead that lies wider than the legs, below the collar, is the cloak's) */
+  if (I16){ const seen = new Uint8Array(n); let fr = [], xl = 0, xh = 0; for (let i=0;i<n;i++) if (capeW(i) >= 128){ seen[i] = 1; fr.push(i); const x = at(i, 0); if (x < xl) xl = x; if (x > xh) xh = x; } const wide = 0.62*Math.min(-xl, xh), nb = new Map(), link = (a2, b2)=>{ let l = nb.get(a2); if (!l) nb.set(a2, l = []); l.push(b2); };
+    const place = new Map(); for (let i=0;i<n;i++){ const k = q[i*3]*4294967296 + q[i*3 + 1]*65536 + q[i*3 + 2], o = place.get(k); if (o===undefined) place.set(k, i); else { link(i, o); link(o, i); } }
+    for (let t=0;t + 2 < I16.length;t += 3){ const a2 = I16[t], b2 = I16[t + 1], c2 = I16[t + 2]; link(a2, b2); link(b2, a2); link(a2, c2); link(c2, a2); link(b2, c2); link(c2, b2); }
+    while (fr.length){ const nx = []; for (const i of fr){ const l = nb.get(i); if (l) for (const v of l){ if (seen[v]) continue; seen[v] = 1; let big = 0; for (let c=1;c<4;c++) if (W[v*4 + c] > W[v*4 + big]) big = c; if (J[v*4 + big] > 1 || Math.abs(at(v, 0)) < wide || at(v, 1) > yTop - 0.07*hgt) continue;
+          for (let c=0;c<4;c++){ W[v*4 + c] = c===big ? 255 : 0; if (c!==big) J[v*4 + c] = 0; } J[v*4 + big] = B; nx.push(v); } } fr = nx; } }
+
+  for (let i=0;i<n;i++) for (let c=0;c<4;c++) if (J[i*4 + c]===B && W[i*4 + c] > 0){ ix.push(i); sh.push(c); break; }
+  if (ix.length < 60) return null; const y0 = R.cape[1] + R.hipY; let yB = Infinity; { const ys = []; for (let k=0;k<ix.length;k++) if (W[ix[k]*4 + sh[k]] > 200) ys.push(at(ix[k], 1)); if (ys.length < 20) return null; ys.sort((a, b)=>a - b); yB = ys[Math.floor(ys.length*0.01)]; }
+  if (!(y0 - yB > 0.05)) return null; const vOf = y=>Math.max(0, Math.min(1, (y0 - y)/(y0 - yB)));
+  /* each row's left and right edge: the 2nd and 98th in a hundred of the points about that height, rows with too few taking their neighbour's, then smoothed a little */
+  const x0 = new Float32Array(NR + 1).fill(NaN), x1 = new Float32Array(NR + 1).fill(NaN);
+  for (let j=0;j<=NR;j++){ const xs = []; for (const i of ix) if (Math.abs(vOf(at(i, 1))*NR - j) < 0.75) xs.push(at(i, 0)); if (xs.length < 8) continue; xs.sort((a, b)=>a - b); x0[j] = xs[Math.floor(xs.length*0.02)]; x1[j] = xs[Math.floor(xs.length*0.98)]; }
+  for (let p=0;p<=NR;p++) for (let j=0;j<=NR;j++) if (isNaN(x0[j])){ const a = j > 0 && !isNaN(x0[j-1]) ? j - 1 : j < NR && !isNaN(x0[j+1]) ? j + 1 : -1; if (a >= 0){ x0[j] = x0[a]; x1[j] = x1[a]; } }
+  if (isNaN(x0[0])) return null; { const a = Array.from(x0), b = Array.from(x1); for (let j=1;j<NR;j++){ x0[j] = 0.25*a[j-1] + 0.5*a[j] + 0.25*a[j+1]; x1[j] = 0.25*b[j-1] + 0.5*b[j] + 0.25*b[j+1]; } }
+  const uv = i=>{ const gv = vOf(at(i, 1))*NR, j = Math.min(NR - 1, Math.floor(gv)), f = gv - j, a = x0[j] + (x0[j+1] - x0[j])*f, b = x1[j] + (x1[j+1] - x1[j])*f; return [Math.max(0, Math.min(1, (at(i, 0) - a)/Math.max(1e-6, b - a)))*NC, gv]; };
+  /* each crossing's depth: the mean of the points nearest it; a crossing with none takes its neighbours' */
+  const zs = new Float64Array(N), zn = new Float64Array(N); for (const i of ix){ const g = uv(i), k = Math.round(g[1])*W1 + Math.round(g[0]); zs[k] += at(i, 2); zn[k]++; }
+  for (let p=0;p<NC + NR;p++){ let left = 0; const a = Array.from(zn); for (let k=0;k<N;k++) if (!a[k]){ let s = 0, c = 0; const i = k % W1, j = (k - i)/W1; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const i2 = i + di, j2 = j + dj; if (i2 < 0 || i2 > NC || j2 < 0 || j2 > NR) continue; const k2 = j2*W1 + i2; if (a[k2]){ s += zs[k2]/zn[k2]; c++; } } if (c){ zs[k] = s/c; zn[k] = 1; } else left++; } if (!left) break; }
+  const rest = new Float32Array(N*3), loc = new Float32Array(N*3); for (let j=0;j<=NR;j++) for (let i=0;i<=NC;i++){ const k = j*W1 + i; rest[k*3] = x0[j] + (x1[j] - x0[j])*i/NC; rest[k*3+1] = y0 - (y0 - yB)*j/NR; rest[k*3+2] = zn[k] ? zs[k]/zn[k] : R.cape[2] + R.hipY*0;
+    loc[k*3] = rest[k*3] - R.cape[0]; loc[k*3+1] = rest[k*3+1] - R.hipY - R.cape[1]; loc[k*3+2] = rest[k*3+2] - R.cape[2]; }
+  /* bone 15's share of each point to the four crossings of its cell (as many as its other bones leave room for) */
+  for (let m=0;m<ix.length;m++){ const i = ix[m], o = i*4, g = uv(i); let s = W[o + sh[m]];
+    if (s < 255){ const f2 = Math.max(0, Math.min(1, g[1])), s2 = Math.round(s + ((s >= 64 ? 255 : 0) - s)*f2), k2 = (255 - s2)/(255 - s); let sum = 0, big = -1; for (let c=0;c<4;c++) if (c!==sh[m]){ W[o + c] = Math.round(W[o + c]*k2); sum += W[o + c]; if (big < 0 || W[o + c] > W[o + big]) big = c; } s = 255 - sum; W[o + sh[m]] = s; }
+    const ci = Math.min(NC - 1, Math.floor(g[0])), rj = Math.min(NR - 1, Math.floor(g[1])), fu = g[0] - ci, fv = g[1] - rj;
+    let cs = [[rj*W1 + ci, (1 - fu)*(1 - fv)], [rj*W1 + ci + 1, fu*(1 - fv)], [(rj + 1)*W1 + ci, (1 - fu)*fv], [(rj + 1)*W1 + ci + 1, fu*fv]].sort((a, b)=>b[1] - a[1]);
+    W[o + sh[m]] = 0; const free = []; for (let c=0;c<4;c++) if (W[o + c]===0) free.push(c); cs = cs.slice(0, free.length).filter(x=>x[1] > 0.02); if (!cs.length) cs = [[rj*W1 + ci, 1]]; const tot = cs.reduce((a, x)=>a + x[1], 0); let used = 0;
+    cs.forEach((x, c)=>{ const w = c===cs.length - 1 ? s - used : Math.round(s*x[1]/tot); used += w; J[o + free[c]] = bone0 + x[0]; W[o + free[c]] = Math.max(0, w); }); }
+  if (I16){ const cl = new Map(), add = [];   /* (cloak point -> its twin on the body: [from, body point]) */
+    for (let t=0;t + 2 < I16.length;t += 3){ let hi = 0, lo = 255, top = -Infinity, bv = -1; for (let k=0;k<3;k++){ const v = I16[t + k], s = capeW(v); if (s > hi) hi = s; if (s < lo){ lo = s; bv = v; } const y = at(v, 1); if (y > top) top = y; }
+      if (!(hi >= 128 && lo < 64 && top < yTop - 0.1*hgt)) continue; for (let k=0;k<3;k++){ const v = I16[t + k]; if (capeW(v) < 128) continue; let c = cl.get(v); if (c===undefined){ if (n + add.length >= 65535){ c = bv; } else { c = n + add.length; add.push([v, bv]); } cl.set(v, c); } I16[t + k] = c; } }
+    if (add.length){ const n2 = n + add.length, grow = (a2, per)=>{ const o = new a2.constructor(n2*per); o.set(a2.subarray(0, n*per)); return o; }, P2 = grow(S.p, 6), q2 = new Uint16Array(P2.buffer), J2 = grow(J, 4), W2 = grow(W, 4), C2 = S.c && typeof S.c!=='string' && S.c.length===n*3 ? grow(S.c, 3) : null, FU = S.fu && S.fu.length===n*2 ? grow(S.fu, 2) : null, FW = S.fw && S.fw.length===n ? grow(S.fw, 1) : null, far = 0.04*hgt;
+      add.forEach((ab, m)=>{ const v = ab[0], b = ab[1], i = n + m; let d = [0, 1, 2].map(k=>at(v, k) - at(b, k)); const l = Math.hypot(d[0], d[1], d[2]), sc = l > far ? far/l : 1; for (let k=0;k<3;k++) q2[i*3 + k] = Math.max(0, Math.min(65535, Math.round((at(b, k) + d[k]*sc - S.lo[k])/(S.hi[k] - S.lo[k])*65535)));
+        for (let c=0;c<4;c++){ J2[i*4 + c] = J[b*4 + c]; W2[i*4 + c] = W[b*4 + c]; } if (C2) for (let k=0;k<3;k++) C2[i*3 + k] = C2[b*3 + k]; if (FU){ FU[i*2] = FU[b*2]; FU[i*2 + 1] = FU[b*2 + 1]; } if (FW) FW[i] = FW[b]; });
+      S.p = P2; S.j = J2; S.w = W2; if (C2) S.c = C2; if (FU) S.fu = FU; if (FW) S.fw = FW; } }
+  /* the cloth's ties: along, across, the diagonals (kind 0), every second crossing (kind 1); each crossing's own frame at rest (across, down, out) */
+  const ties = [], tk = [], tie = (a, b, k)=>{ ties.push(a, b); tk.push(k); }; for (let j=0;j<=NR;j++) for (let i=0;i<=NC;i++){ const k = j*W1 + i; if (i < NC) tie(k, k + 1, 0); if (j < NR) tie(k, k + W1, 0); if (i < NC && j < NR){ tie(k, k + W1 + 1, 0); tie(k + 1, k + W1, 0); } if (i < NC - 1) tie(k, k + 2, 1); if (j < NR - 1) tie(k, k + 2*W1, 1); }
+  const len = new Float32Array(tk.length); for (let t=0;t<tk.length;t++){ const a = ties[t*2]*3, b = ties[t*2+1]*3; len[t] = Math.hypot(loc[a] - loc[b], loc[a+1] - loc[b+1], loc[a+2] - loc[b+2]); }
+  const G = { NC, NR, W1, N, bone0, rest, loc, ties:Int16Array.from(ties), tk:Uint8Array.from(tk), len, rb:new Float32Array(N*9), H:R.H || 1, col:null }; mobkCapeBasis(G, loc, null, G.rb);
+  /* (how thick the sculpted cloth is at each crossing - its pleats stand a finger off the sheet: 9 in 10 of the crossing's points lie within this of it, across
+     the sheet. Lying on the floor a crossing rests that far over it, the pleats on the floor and not under it) */
+  { const th = []; for (let k=0;k<N;k++) th.push([]); for (let m=0;m<ix.length;m++){ const i = ix[m], g = uv(i), k = Math.min(NR, Math.round(g[1]))*W1 + Math.min(NC, Math.round(g[0])), b = k*9; th[k].push(Math.abs((at(i, 0) - rest[k*3])*G.rb[b + 6] + (at(i, 1) - rest[k*3 + 1])*G.rb[b + 7] + (at(i, 2) - rest[k*3 + 2])*G.rb[b + 8])); }
+    G.thick = Float32Array.from(th, a=>{ if (!a.length) return 0; a.sort((x, y)=>x - y); return Math.min(0.06*hgt, a[Math.floor(a.length*0.9)]); }); }
+  G.id = MOBK_CG.push(G); return (S._cg = G); }
+const MOBK_CG = [];   /* (the grids, by number: a figure's rig is copied from its template value by value, so it carries the number (rig.capeG), not the grid) */
+function mobkCapeOf(r){ return (r && r.capeG && MOBK_CG[r.capeG - 1]) || null; }
+/* (each crossing's frame from the grid round it - the points p, turned by the 3x3 of m (16 numbers) when given: across, down the cloth, and the sheet's normal
+   there, square to each other, as the columns of a turn. A crossing's bone is that turn now times its inverse at rest: a point keeps its distance from its
+   crossings, so nothing is drawn out into a spike however the grid is crumpled) */
+function mobkCapeBasis(G, p, m, out){ const W1 = G.W1, NC = G.NC, NR = G.NR; for (let j=0;j<=NR;j++) for (let i=0;i<=NC;i++){ const k = j*W1 + i, a0 = (j*W1 + Math.max(0, i - 1))*3, a1 = (j*W1 + Math.min(NC, i + 1))*3, d0 = (Math.max(0, j - 1)*W1 + i)*3, d1 = (Math.min(NR, j + 1)*W1 + i)*3;
+    let ax = p[a1] - p[a0], ay = p[a1+1] - p[a0+1], az = p[a1+2] - p[a0+2], dx = p[d1] - p[d0], dy = p[d1+1] - p[d0+1], dz = p[d1+2] - p[d0+2];
+    if (m){ let x = m[0]*ax + m[4]*ay + m[8]*az, y = m[1]*ax + m[5]*ay + m[9]*az, z = m[2]*ax + m[6]*ay + m[10]*az; ax = x; ay = y; az = z; x = m[0]*dx + m[4]*dy + m[8]*dz; y = m[1]*dx + m[5]*dy + m[9]*dz; z = m[2]*dx + m[6]*dy + m[10]*dz; dx = x; dy = y; dz = z; }
+    let l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; let nx = ay*dz - az*dy, ny = az*dx - ax*dz, nz = ax*dy - ay*dx; l = Math.hypot(nx, ny, nz); if (l < 1e-9){ nx = 0; ny = 0; nz = 1; l = 1; } nx /= l; ny /= l; nz /= l;
+    const o = k*9; out[o] = dy*nz - dz*ny; out[o+1] = dz*nx - dx*nz; out[o+2] = dx*ny - dy*nx; out[o+3] = dx; out[o+4] = dy; out[o+5] = dz; out[o+6] = nx; out[o+7] = ny; out[o+8] = nz; } }
+/* (RS-990) the body the cloth lies against: for each of the people's fifteen bones a rounded bar along the bone, fitted to the points that bone leads (the cape's
+   own left out) in the bone's frame as bound - its middle line through their middle, as wide and as deep as 92 in a hundred of them reach, as long as they run.
+   A crossing that hangs inside a bar as sculpted (the cloth against the seat) may stay as near as it hangs (lim) */
+function mobkCapeBodies(G, M){ const T = THREE, sk = M.skeleton, geo = M.geometry, P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, v = new T.Vector3(), mb = new T.Matrix4(), col = [], kid = { 0:1, 1:2, 3:4, 4:5, 6:7, 7:8, 9:10, 10:11, 12:13, 13:14 };
+  const pts = []; for (let b=0;b<15;b++) pts.push([]); const st = Math.max(1, Math.floor(P.count/9000));
+  for (let i=0;i<P.count;i+=st){ let bw = -1, bb = -1, cw = 0; for (let c=0;c<4;c++){ const w = SW.getComponent(i, c), b = SI.getComponent(i, c); if (b >= G.bone0 && b < G.bone0 + G.N) cw += w; if (w > bw){ bw = w; bb = b; } } if (cw > 0.3 || bb < 0 || bb > 14) continue; pts[bb].push(i); }
+  const at = b=>new T.Vector3().setFromMatrixPosition(mb.copy(sk.boneInverses[b]).invert()), pc = (a, f)=>{ a.sort((x, y)=>x - y); return a[Math.min(a.length - 1, Math.floor(a.length*f))]; };
+  for (let b=0;b<15;b++){ if (pts[b].length < 24 || !sk.boneInverses[b]) continue; mb.multiplyMatrices(sk.boneInverses[b], M.bindMatrix); const L = pts[b].map(i=>new T.Vector3().fromBufferAttribute(P, i).applyMatrix4(mb));
+    const t = new T.Vector3(); if (kid[b]!==undefined && sk.boneInverses[kid[b]]) t.copy(at(kid[b])).applyMatrix4(sk.boneInverses[b]); else for (const p of L) t.addScaledVector(p, 1/L.length); if (t.lengthSq() < 1e-8) t.set(0, 1, 0); t.normalize();
+    const e1 = new T.Vector3(1, 0, 0); e1.addScaledVector(t, -e1.dot(t)); if (e1.lengthSq() < 0.05){ e1.set(0, 0, 1); e1.addScaledVector(t, -e1.dot(t)); } e1.normalize(); const e2 = new T.Vector3().crossVectors(t, e1);
+    const o1 = L.map(p=>p.dot(e1)), o2 = L.map(p=>p.dot(e2)), ss = L.map(p=>p.dot(t)), c1 = pc(o1.slice(), 0.5), c2 = pc(o2.slice(), 0.5), r1 = Math.max(1e-3, pc(o1.map(x=>Math.abs(x - c1)), 0.92)), r2 = Math.max(1e-3, pc(o2.map(x=>Math.abs(x - c2)), 0.92)), rm = (r1 + r2)/2;
+    let sa = pc(ss.slice(), 0.03) + rm*0.8, sb = pc(ss.slice(), 0.97) - rm*0.8; if (sa > sb) sa = sb = (sa + sb)/2; const f = CAPE_CLOTH.fat;
+    const Lm = new T.Matrix4().makeBasis(e1.clone().multiplyScalar(r1*f), e2.clone().multiplyScalar(r2*f), t.clone().multiplyScalar(rm*f)).setPosition(e1.clone().multiplyScalar(c1).addScaledVector(e2, c2));
+    col.push({ b, L:Lm, za:sa/(rm*f), zb:sb/(rm*f), lim:new Float32Array(G.N).fill(1) }); }
+  for (const c of col){ const inv = new T.Matrix4().copy(c.L).invert().multiply(sk.boneInverses[c.b]); for (let k=0;k<G.N;k++){ if (!sk.boneInverses[G.bone0 + k]) continue; v.copy(at(G.bone0 + k)).applyMatrix4(inv); const d = Math.hypot(v.x, v.y, v.z - Math.max(c.za, Math.min(c.zb, v.z))); c.lim[k] = Math.max(0, Math.min(1, d - 0.04)); } }
+  return (G.col = col); }
+function mobkCapeCloth(e, r, dtIn, dead){ const G = mobkCapeOf(r), HB = r.mkCapeB, g = r.mkCape, M = r.skf, K = CAPE_CLOTH; if (!G || !HB || !g || !M || !M.skeleton || !K.on) return;
+  const T = THREE, S = mobkCapeCloth, N = G.N, W1 = G.W1, t = S.t || (S.t = { m:new T.Matrix4(), mi:new T.Matrix4(), fi:new T.Matrix4(), d:new T.Matrix4(), v:new T.Vector3(), A:new Float64Array(16*16), B:new Float64Array(16*16), rb:new Float32Array(N*9) });
+  if (t.rb.length < N*9) t.rb = new Float32Array(N*9); let F = e && e.holder; if (!F){ F = g; while (F.parent) F = F.parent; }
+  if (!dead) r.hips.updateWorldMatrix(true, true); if (!G.col) mobkCapeBodies(G, M);
+  let s = r._cc; if (!s) s = r._cc = { x:new Float32Array(N*3), p:new Float32Array(N*3), tg:new Float32Array(N*3), hit:new Uint8Array(N), fm:new T.Matrix4(), init:0, tm:0, ct:0, still:0, asleep:0, dead:0 };
+  t.fi.copy(F.matrixWorld).invert(); const Gf = t.m.multiplyMatrices(t.fi, g.matrixWorld), ge = Gf.elements, x = s.x, p = s.p, tg = s.tg, loc = G.loc, sg = Math.hypot(ge[0], ge[1], ge[2]);
+  for (let k=0;k<N;k++){ const a = loc[k*3], b = loc[k*3+1], c = loc[k*3+2]; tg[k*3] = ge[0]*a + ge[4]*b + ge[8]*c + ge[12]; tg[k*3+1] = ge[1]*a + ge[5]*b + ge[9]*c + ge[13]; tg[k*3+2] = ge[2]*a + ge[6]*b + ge[10]*c + ge[14]; }
+  const now = performance.now()/1000, C = e && e.chain; let dt = dtIn; if (dt===undefined){ if (dead && C){ dt = (C.t || 0) - s.ct; s.ct = C.t || 0; } else { dt = now - s.tm; } } s.tm = now;
+  let reset = !s.init || !(dt >= 0) || (!dead && dtIn===undefined && dt > 0.3); if (dead && !s.dead){ s.dead = 1; s.asleep = 0; s.still = 0; if (dtIn===undefined && C) dt = Math.min(dt, 0.05); }
+  if (!dead && s.init && !reset){ /* (in life the cloth lives in the world: carried with the figure's holder it would not feel the walk) */ const D = t.d.multiplyMatrices(t.fi, s.fm), de = D.elements; if (Math.hypot(de[12], de[13], de[14]) > 0.6*G.H) reset = true;
+    else for (const a of [x, p]) for (let k=0;k<N*3;k+=3){ const X = a[k], Y = a[k+1], Z = a[k+2]; a[k] = de[0]*X + de[4]*Y + de[8]*Z + de[12]; a[k+1] = de[1]*X + de[5]*Y + de[9]*Z + de[13]; a[k+2] = de[2]*X + de[6]*Y + de[10]*Z + de[14]; } }
+  s.fm.copy(F.matrixWorld); if (reset){ x.set(tg); p.set(tg); s.init = 1; s.asleep = 0; s.still = 0; dt = 0; }
+  dt = Math.min(dt, 0.05); const li = dead ? 1 : 0, H = G.H*sg;
+  if (dead && s.asleep){ let mv = 0; for (let i=0;i<W1*3;i++) mv = Math.max(mv, Math.abs(tg[i] - x[i])); if (mv < 0.002*H){ mobkCapePut(e, r, 0); return; } s.asleep = 0; s.still = 0; }
+  if (dt > 1e-5){ const steps = Math.min(4, Math.max(1, Math.ceil(dt*120))), h = dt/steps, col = G.col, nc = Math.min(16, col.length), bones = M.skeleton.bones, A = t.A, B = t.B, ties = G.ties, tk = G.tk, len = G.len, nt = tk.length;
+    for (let c=0;c<nc;c++){ t.d.multiplyMatrices(t.fi, bones[col[c].b].matrixWorld).multiply(col[c].L); A.set(t.d.elements, c*16); B.set(t.mi.copy(t.d).invert().elements, c*16); }
+    const fy = dead && C && e.holder ? K.floor*H : -Infinity,   /* (the floor, dead: the holder's own level) */
+     gh = K.g*H/0.977*h*h, kd = Math.max(0, 1 - K.drag[li]*h), bend = K.bend[li], sq = K.squash[li], hit = s.hit, thick = G.thick; let vmax = 0;
+    for (let q=0;q<steps;q++){ hit.fill(0);
+      for (let k=W1;k<N;k++){ const o = k*3, vx = (x[o] - p[o])*kd, vy = (x[o+1] - p[o+1])*kd, vz = (x[o+2] - p[o+2])*kd; p[o] = x[o]; p[o+1] = x[o+1]; p[o+2] = x[o+2]; x[o] += vx; x[o+1] += vy - gh; x[o+2] += vz;
+        if (!dead){ const f = (k - k % W1)/W1/G.NR, kp = 1 - Math.pow(1 - (K.pull[0] + (K.pull[1] - K.pull[0])*Math.pow(f, 0.6)), h*120); x[o] += (tg[o] - x[o])*kp; x[o+1] += (tg[o+1] - x[o+1])*kp; x[o+2] += (tg[o+2] - x[o+2])*kp; } }
+      for (let i=0;i<W1*3;i++){ x[i] = tg[i]; p[i] = tg[i]; }
+      for (let it=0;it<K.it;it++){
+        for (let n=0;n<nt;n++){ const a = ties[n*2], b = ties[n*2+1], oa = a*3, ob = b*3, dx = x[ob] - x[oa], dy = x[ob+1] - x[oa+1], dz = x[ob+2] - x[oa+2], L = Math.hypot(dx, dy, dz); if (L < 1e-9) continue; const l0 = len[n]*sg; let c = (L - l0)/L; if (tk[n]) c *= bend; else if (c < 0) c *= sq;
+          const pa = a < W1, pb = b < W1; if (pa && pb) continue; const wa = pa ? 0 : pb ? 1 : 0.5, wb = pb ? 0 : pa ? 1 : 0.5; x[oa] += dx*c*wa; x[oa+1] += dy*c*wa; x[oa+2] += dz*c*wa; x[ob] -= dx*c*wb; x[ob+1] -= dy*c*wb; x[ob+2] -= dz*c*wb; }
+        for (let c=0;c<nc;c++){ const o16 = c*16, lim = col[c].lim, za = col[c].za, zb = col[c].zb;
+          for (let k=W1;k<N;k++){ const lm = lim[k]; if (lm < 0.05) continue; const o = k*3, X = x[o], Y = x[o+1], Z = x[o+2], qx = B[o16]*X + B[o16+4]*Y + B[o16+8]*Z + B[o16+12]; if (qx > lm || qx < -lm) continue; const qy = B[o16+1]*X + B[o16+5]*Y + B[o16+9]*Z + B[o16+13]; if (qy > lm || qy < -lm) continue;
+            const qz = B[o16+2]*X + B[o16+6]*Y + B[o16+10]*Z + B[o16+14], zc = qz < za ? za : qz > zb ? zb : qz, dz = qz - zc, d2 = qx*qx + qy*qy + dz*dz; if (d2 >= lm*lm) continue; let d = Math.sqrt(d2), ux = qx, uy = qy, uz = dz; if (d < 1e-6){ ux = 0; uy = 1; uz = 0; d = 1; } const f = lm/d, nx = ux*f, ny = uy*f, nz = zc + uz*f;
+            x[o] = A[o16]*nx + A[o16+4]*ny + A[o16+8]*nz + A[o16+12]; x[o+1] = A[o16+1]*nx + A[o16+5]*ny + A[o16+9]*nz + A[o16+13]; x[o+2] = A[o16+2]*nx + A[o16+6]*ny + A[o16+10]*nz + A[o16+14]; hit[k] = 1; } }
+        if (fy > -1e9) for (let k=W1;k<N;k++){ const fk = fy + thick[k]*sg; if (x[k*3+1] < fk){ x[k*3+1] = fk; hit[k] = 1; } } }
+      const fr = 1 - K.fric[li]; for (let k=W1;k<N;k++){ const o = k*3; if (hit[k]){ p[o] = x[o] - (x[o] - p[o])*fr; p[o+1] = x[o+1] - (x[o+1] - p[o+1])*fr; p[o+2] = x[o+2] - (x[o+2] - p[o+2])*fr; } if (q===steps - 1) vmax = Math.max(vmax, Math.hypot(x[o] - p[o], x[o+1] - p[o+1], x[o+2] - p[o+2])/h); } }
+    for (let i=0;i<N*3;i++) if (!(x[i]===x[i]) || Math.abs(x[i] - tg[i]) > 6*H){ x.set(tg); p.set(tg); break; }
+    if (dead){ if (vmax < K.still*H) s.still += dt; else s.still = 0; if (s.still > K.stillT){ s.asleep = 1; p.set(x); } } s.v = vmax/H; }
+  mobkCapePut(e, r, 0); }
+/* (the crossings' bones: each at its point, with the grid's frame there now against its frame at rest - dy higher, for the moment a dead figure's lift is measured) */
+function mobkCapePut(e, r, dy){ const G = mobkCapeOf(r), HB = r.mkCapeB, g = r.mkCape, s = r._cc; if (!G || !HB || !g || !s || !s.init) return; const S = mobkCapeCloth, t = S.t, N = G.N, x = s.x; let F = e && e.holder; if (!F){ F = g; while (F.parent) F = F.parent; }
+  t.fi.copy(F.matrixWorld).invert(); const gi = t.mi.multiplyMatrices(t.fi, g.matrixWorld).invert().elements, rb = t.rb, r0 = G.rb; mobkCapeBasis(G, x, gi, rb);
+  for (let k=0;k<N;k++){ const h = HB[k], m = h.matrix.elements, o = k*3, b = k*9, X = x[o], Y = x[o+1] + dy, Z = x[o+2];
+    for (let c=0;c<3;c++) for (let rw=0;rw<3;rw++) m[c*4 + rw] = rb[b + rw]*r0[b + c] + rb[b + 3 + rw]*r0[b + 3 + c] + rb[b + 6 + rw]*r0[b + 6 + c];
+    m[12] = gi[0]*X + gi[4]*Y + gi[8]*Z + gi[12]; m[13] = gi[1]*X + gi[5]*Y + gi[9]*Z + gi[13]; m[14] = gi[2]*X + gi[6]*Y + gi[10]*Z + gi[14]; m[3] = m[7] = m[11] = 0; m[15] = 1; h.matrixAutoUpdate = false; h.matrixWorldNeedsUpdate = true; }
+  g.updateMatrixWorld(true); }
 /* (RS-976) a dead winged kit's wing that the fall left standing up off the body - lying on its side, the upper wing stood straight up in
    the air from the shoulder, its membrane stretched taut like a sail - is pressed down toward its own root: the wing's world heights over
    its root scaled by f, by how far its wrist points up from the root (WING_FLAT.f once it points WING_FLAT.up of the way straight up),
@@ -55319,6 +55418,7 @@ function m3dPoseHumanoid(r, t, moving, wind, strike, hurt, e){
   }
   if (r.tome) m3dTomeFollow(r, (r._tk===undefined ? (!(e && e.fight!==false) || !!r.sheathed) : r._tk < 0.5));
   if (r._g2) try{ m3dGrip2(r); }catch(err){ r.grip2 = 0; console.error(err); }   /* (RS-465: the left hand on a two-handed weapon) */
+  if (r.mkCapeB && !(e && (e.chain || e.rd))) try{ mobkCapeCloth(e, r); }catch(err){ console.error(err); r.mkCapeB = null; }   /* (RS-990: a kit's cape hangs and swings) */
 }
 // (RS-297) the open tome rests on the left palm wherever the arm has put it - a stooped wood elf's long arms, a dwarf's short
 // ones - laid on the hand with its pages tipped up toward the reader, rather than fixed in front of the chest
@@ -55351,10 +55451,15 @@ const M3D_FOL1 = [0.4, 0.25, 0.32], M3D_FOL2 = { chop2:[0.12, 0.1, 0.1, 0.4], cl
    the temple and the off arm across the face on its way to the haft (an orc, a frost giant, a lizardfolk chieftain), and the goblin warlord's fist 0.067 of its height
    from the middle of its head. For them the weapon hand's place at the top is given outright, from the shoulder in arm lengths (o: outward, up, forward: before the
    shoulder at its own height, a little outside it) with the haft's line (d: up and back over the shoulder, the head out to the side of the skull), and blended in by
-   the wind-up, so guard and the blow from the hit on are as they were. The off hand then comes to the haft below the chin, not across the face. cleave2 unchanged */
-const M3D_KITW = { chop2:{ o:[0.15, 0, 0.5], d:[0.35, 0.55, -0.75], sw:0 }, cleave2:null };
+   the wind-up, so guard and the blow from the hit on are as they were. The off hand then comes to the haft below the chin, not across the face.
+   (RS-990) cleave2 too: a kit monster's greatsword heaved up over the right shoulder had the forearms 0.055 to 0.095 of its height from the middle of its head (the
+   usurper king, the iron golem, the death knight, the frost giant warlord; 0.028 on the royal champions). The hilt's place at the top is before and outside the
+   right shoulder, just under its height (the fists before the chest, the face clear from the front too), the blade up and back over that shoulder; out: the share of the wind-up by which the given place is wholly out again (0.2: gone
+   by 0.46 of the clip - blended out to the very end of the wind-up it added its last tenth to the fastest moment of the blow and turned a forearm 0.77 rad in a
+   hundredth of the clip) */
+const M3D_KITW = { chop2:{ o:[0.15, 0, 0.5], d:[0.35, 0.55, -0.75], sw:0 }, cleave2:{ o:[0.38, -0.05, 0.42], d:[0.45, 0.7, -0.5], sw:0, out:0.2 } };
 function m3dKitWind(r, wind, strike, q){ if (!q || !(wind > 0) || !r.grip2 || !r.weapon || r.sheathed) return; const T = THREE, R = r.arms[0], P = R.sh.parent, K = m3dKitWind.K || (m3dKitWind.K = { a:new T.Vector3(), d:new T.Vector3(), h:new T.Vector3(), q0:new T.Quaternion(), q1:new T.Quaternion(), q2:new T.Quaternion(), pt:new T.Vector3(0, -0.04, 0) });
-  if (!r.g2) m3dGrip2Init(r); const hx0 = R.hand.rotation.x; R.hand.rotation.x = 0; const m = m3dArmPt(R, K.pt); R.hand.rotation.x = hx0; const A = m.E.length() + m.F.length(), sx = R.sh.position.x < 0 ? -1 : 1, w = wind*wind*(3 - 2*wind);
+  if (!r.g2) m3dGrip2Init(r); const hx0 = R.hand.rotation.x; R.hand.rotation.x = 0; const m = m3dArmPt(R, K.pt); R.hand.rotation.x = hx0; const A = m.E.length() + m.F.length(), sx = R.sh.position.x < 0 ? -1 : 1, wo = q.out ? Math.max(0, (wind - q.out)/(1 - q.out)) : wind, w = wo*wo*(3 - 2*wo);
   K.q0.copy(R.sh.quaternion); const e0 = R.el.rotation.x; P.updateWorldMatrix(true, false);
   m3dReachArm(R, P.localToWorld(K.a.set(sx*q.o[0], q.o[1], q.o[2]).multiplyScalar(A).add(R.sh.position)), m);
   if (q.sw){ K.d.set(sx*q.o[0], q.o[1], q.o[2]).normalize(); R.sh.quaternion.premultiply(K.q1.setFromAxisAngle(K.d, sx*q.sw)); }
@@ -56008,11 +56113,12 @@ function m3dChainPose(e){
   e.holder.updateMatrixWorld(true); const bb = S.bb || (S.bb = new T.Box3()); bb.makeEmpty();
   if (C.sksOf!==root){ C.sksOf = root; C.sks = []; root.traverse(o=>{ if (o.isSkinnedMesh && o.skeleton && o.geometry && o.geometry.attributes.skinIndex && o.geometry.attributes.skinWeight) C.sks.push(o); }); }   /* (RS-963: a skinned figure - a kit's hide, or the parts merged into skins (RS-578), as a kit's stand-in is - is read by its own skin, see m3dKitLift) */
   if (r.tfxTail && r.mobk && typeof mobkTailFlat==='function') mobkTailFlat(e, r, C);   /* (batch 13: a kit's stiff tail laid flat on the floor) */
-  if (r.mkCape && r.mobk && typeof mobkCapeFlat==='function') mobkCapeFlat(e, r, C);   /* (RS-976: and its cape) */
+  if (r.mkCapeB && r.mobk && typeof mobkCapePut==='function') try{ mobkCapePut(e, r, 6*(C.h0 || 1) + 2); }catch(err){ console.error(err); }   /* (RS-990: its cape's cloth takes no part in the lift, as the tail below: held up out of the way while it is measured - it keeps to the floor by itself, and a fold of it a finger under the floor must not raise the body) */
   /* (RS-985) a dragonborn's or a tiefling's tail is laid down once the figure's lift is known, and takes no part in it: drawn in to a point while the lift is measured */
   const tl = r.tailLay && r.tailTip && r.tailLay.parent ? r.tailLay : null; if (tl){ if (!C.tlS) C.tlS = tl.scale.clone(); tl.scale.setScalar(1e-4); tl.updateMatrixWorld(true); }
   if (C.sks.length) m3dKitLift(e, C.sks, bb); else { bb.expandByObject(root); const low = bb.min.y - e.holder.matrixWorld.elements[13];
     const need = m3dLiftNeed(e, low); if (need > 0) root.position.y += need; C.lift = need; }
+  if (r.mkCapeB && r.mobk && typeof mobkCapeCloth==='function') try{ e.holder.updateMatrixWorld(true); mobkCapeCloth(e, r, undefined, true); mobkCapePut(e, r, 0); }catch(err){ console.error(err); r.mkCapeB = null; }   /* (RS-990: and its cape, let go - it was pressed flat as a board, RS-976 - once the figure stands where it will be drawn: the lift is measured with the cape as it lay a moment ago) */
   if (tl){ tl.scale.copy(C.tlS); try{ m3dTailLay(e, r, C); }catch(err){} }
   t.v.set(0, 1, 0).applyQuaternion(qCh); C.upY = t.v.y;
 }
@@ -56376,7 +56482,7 @@ function m3dSweep(){
         e.root.position.x = Tn.bx*ez; e.root.position.z = Tn.bz*ez; r.head.rotation.z = Tn.rx*ez;
         if (d0 < 1.4){ e.holder.updateMatrixWorld(true); const dip = m3dLiftNeed(e, 0, true); if (dip) e.root.position.y += dip; } }   /* (RS-963: and laid on the floor by its own skin, up or down, until it lies still - the slack arms curled up off the floor left a kraken hanging a hand's width over it) */
       else if (e.parts){ for (const R of e.parts) if (d0 < 1.4 || R.rest < 0.4){ m3dRbStep(R, dt); m3dRbPose(R); } }   /* (a skeleton's bones, each on its own) */
-      else if (e.chain){ if (d0 < 1.4 || e.chain.rest < 0.4) m3dChainStep(e, dt); }   /* (RS-376: a two-legged body, as a chain of joints) */
+      else if (e.chain){ const ct0 = e.chain.t; if (d0 < 1.4 || e.chain.rest < 0.4) m3dChainStep(e, dt); if (e.chain.t===ct0 && e.rig && e.rig.mkCapeB && e.rig._cc && !e.rig._cc.asleep && typeof mobkCapeCloth==='function') try{ mobkCapeCloth(e, e.rig, dt, true); }catch(err){ console.error(err); e.rig.mkCapeB = null; } }   /* (RS-376: a two-legged body, as a chain of joints) */   /* (RS-990: the body lain still, its cape goes on falling until it too is still) */
       else if (e.rd){ if (d0 < 1.4 || e.rd.rest < 0.4) m3dRagdollStep(e, dt); }
       else { const bounce = after > 0 ? Math.abs(Math.sin(after*9))*0.05*Math.exp(-after*5) : 0;
         e.root.rotation.x = -ease*1.45*(e.fx||1); e.root.rotation.z = ease*(e.fz||0); m3dToppleLift(e); e.root.position.y += bounce; }
@@ -59184,7 +59290,7 @@ function renderOverlay0(){
 
 // ---- title screen (resume a saved adventurer, or start new) ----
 // the build's version: shown on the title screen, and read by tools/build-itch.sh to name the zip
-const GAME_VERSION = 'rs-989';
+const GAME_VERSION = 'rs-990';
 function buildTitleScreen(){
   const list = saveIndexList().slice().sort((a,b)=>b.lastPlayed-a.lastPlayed);
   let rows = list.map(e=>{

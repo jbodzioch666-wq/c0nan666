@@ -1,3 +1,11 @@
+## RS-990 - A Real Cape
+
+The death knight's cape is cloth now, and the big creatures raise a greatsword clear of the face.
+
+- **A cape of cloth:** the cape of a death knight and of the Barrows brothers was one stiff board. It is now a cloth that hangs from the collar, sways as its wearer walks and strikes, and lies against the back and the legs.
+- **The cape of the fallen:** when its wearer dies the cape falls with the body, drapes over it or spreads on the floor beside it, and comes to rest. No stiff edge is left standing in the air, and the body rests on the floor and not on the cape.
+- **The greatsword raised:** the usurper king, the iron golem, the death knight, the frost giant warlord and the royal champions heaved a greatsword up with the forearms across the face. They now draw it back before the right shoulder with both hands on the hilt, the blade up over the shoulder and the face clear. The blow lands where and when it did.
+
 ## RS-989 - Clear of the Body
 
 More of the two-handed blows of the big creatures, and a dead knight's cape.
