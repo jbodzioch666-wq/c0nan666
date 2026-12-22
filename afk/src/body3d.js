@@ -208,8 +208,20 @@
       }
       if (skin) unstray(nm.slice(5), d, g, k);
       g.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
+      faceOut(g);
       g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.keep = true;
       GEO[id] = g; return g;
+    }
+    // the triangles wound the way their normals point (the warden's cape sheet came the other way round: three takes a two-sided sheet's far side by
+    // the winding and turned its normals about - from behind it was lit as if from inside, in black patches along the folds, and from the
+    // front the rim light behind it made its dark red pink)
+    function faceOut(g) {
+      var p = g.attributes.position, n = g.attributes.normal, ix = g.index.array, bad = 0, all = 0, A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), i;
+      for (i = 0; i + 2 < ix.length; i += 3 * Math.max(1, Math.floor(ix.length / 6000))) {
+        A.fromBufferAttribute(p, ix[i]); B.fromBufferAttribute(p, ix[i + 1]).sub(A); C.fromBufferAttribute(p, ix[i + 2]).sub(A);
+        all++; if (B.cross(C).dot(A.fromBufferAttribute(n, ix[i])) < 0) bad++;
+      }
+      if (bad > all * 0.7) for (i = 0; i < ix.length; i += 3) { var t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
     }
     // points at the belt and the skirt that the A-pose's hanging hands lent some weight to (the lantern at the Lanternbearer's hip was
     // drawn out to a spike up to the raised arm in a cast): further than STRAY from the forearm's line, that weight goes to the hips, or
@@ -810,6 +822,7 @@
       var rootF = root.clone().multiplyScalar(k), midF = new T.Vector3(0, (top - 0.45 * L) * k, root.z * k + push[Math.max(0, Math.floor((top - 0.45 * L) / 0.02))] * k);
       var b0 = mk(ti, rootF), b1 = mk(ti, rootF), b2b = mk(b1, midF);
       var m = new T.SkinnedMesh(g, material('gear_' + name, d, 2, { noTint: true, side: T.DoubleSide, ns: 1 }));
+      m.material.envMapIntensity = 0.4;   // (wool: the portraits' bright studio room greyed its dark red)
       m.name = 'afkGear:' + name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.afkOwn = true;
       fo.add(m); m.updateMatrixWorld(true); m.bind(new T.Skeleton([b0, b1, b2b]), m.matrixWorld);
       B.gear.push(m); B.mats.push(m.material); B.capeBones = [b0, b1, b2b];
