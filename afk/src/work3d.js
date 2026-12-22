@@ -628,7 +628,9 @@
     }
     // the fingers on what this trade puts in each hand (a realistic body's: body3d's r.afkHands), and the grips moved to where those fists are
     function takeHold(K2, S) {
-      var Hd = K2.r.afkHands; if (!Hd) { if (K2.held) { K2.gR.position.fromArray(GRIP_R); K2.gL.position.fromArray(GRIP_L); if (K2.r.afkGripY) { K2.gR.position.y = K2.r.afkGripY[0]; K2.gL.position.y = K2.r.afkGripY[1]; } K2.arm[0].len = K2.arm[1].len = 0; K2.held = null; } return null; }
+      // (a hand whose fingers could not be read: the handle through the middle of its fist all the same)
+      if (K2.r.afkFist && K2.fistOf !== K2.r.afkFist) { K2.fistOf = K2.r.afkFist; [K2.gR, K2.gL].forEach(function (g, i) { if (!K2.r.afkHands || !K2.r.afkHands.has(i)) { g.position.copy(K2.r.afkFist(i)); K2.arm[i].len = 0; } }); }
+      var Hd = K2.r.afkHands; if (!Hd) { if (K2.held && !K2.r.afkFist) { K2.gR.position.fromArray(GRIP_R); K2.gL.position.fromArray(GRIP_L); if (K2.r.afkGripY) { K2.gR.position.y = K2.r.afkGripY[0]; K2.gL.position.y = K2.r.afkGripY[1]; } K2.arm[0].len = K2.arm[1].len = 0; K2.held = null; } return null; }
       var P = K2.tool, F = K2.off, two = P && P.two, key = Hd.n + '|' + (P ? P.name + P.art : '') + '|' + (F ? F.name : two ? 'two' : S.lh || '');
       var list = function (Q, y) { var o = []; Q.g.updateMatrix(); Q.g.children.forEach(function (c) { c.updateMatrix(); }); Q.g.traverse(function (m) { if (!m.isMesh) return; var M = new T.Matrix4(); for (var q = m; q && q !== Q.g.parent; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } if (y) M.premultiply(new T.Matrix4().makeTranslation(0, -y * Q.g.scale.y, 0)); if (Q.hold) M.premultiply(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V1.fromArray(Q.hold.dir).normalize(), V2.set(0, 1, 0)))); o.push([m.geometry, M]); }); return o; };
       if (K2.held !== key) {
