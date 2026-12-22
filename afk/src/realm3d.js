@@ -23,6 +23,22 @@
   var D = window.AFK_DATA, PL = window.AFKPlaces, M = PL.UPM;
   var SERIF = 'Georgia, "Times New Roman", serif';
 
+  // the state is laid out a piece a frame, not in the frame that brings it: a place's sync is a generator (yield after anything that draws a
+  // picture or stands up a figure), stepped here for a few ms a frame; newer state waits until the last is laid out
+  function add(id, def) {
+    var syn = def.sync, upd = def.update;
+    def.sync = function (P, d) { P.rlNext = d; if (!P.rlLaying) { P.rlLaying = true; P.pend++; } };
+    def.update = function (P, dt) {
+      var t0 = performance.now();
+      while (P.rlLaying && performance.now() - t0 < 3) {
+        if (!P.rlJob) { if (!P.rlNext) { P.rlLaying = false; P.pend--; break; } var d = P.rlNext; P.rlNext = null; P.rlJob = syn(P, d, P.rlWas || null); P.rlWas = d; }
+        try { if (P.rlJob.next().done) P.rlJob = null; } catch (e) { P.rlJob = null; console.warn('place ' + id + ': ' + (e && e.stack || e)); }
+      }
+      upd(P, dt);
+    };
+    PL.add(id, def);
+  }
+
   // ------------------------------------------------------------------ small things all four use
   function rng(s) { return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
@@ -42,6 +58,18 @@
   // words set to fit a width, shrinking to a least size, then cut
   function fitText(x, s, w, size, least, font) { for (var z = size; z >= least; z--) { x.font = (font || '') + z + 'px ' + SERIF; if (x.measureText(s).width <= w) return s; } while (s.length > 3 && x.measureText(s + '\u2026').width > w) s = s.slice(0, -1); return s + '\u2026'; }
   function lines(x, s, w, most) { var out = [], cur = ''; s.split(' ').forEach(function (q) { var t = cur ? cur + ' ' + q : q; if (cur && x.measureText(t).width > w) { out.push(cur); cur = q; } else cur = t; }); if (cur) out.push(cur); if (out.length > most) { out.length = most; out[most - 1] += '\u2026'; } return out; }
+
+  // the still parts of a group as one mesh a material (a lantern is forty little pieces: forty draws a frame otherwise)
+  function fuse(T, g) {
+    g.updateMatrixWorld(true); var inv = new T.Matrix4().copy(g.matrixWorld).invert(), bins = {}, m4 = new T.Matrix4();
+    g.traverse(function (m) { if (m.isMesh && !Array.isArray(m.material)) (bins[m.material.uuid] || (bins[m.material.uuid] = [])).push(m); });
+    for (var k in bins) {
+      var L = bins[k]; if (L.length < 2) continue; var pos = [], nor = [], uv = [];
+      L.forEach(function (m) { m4.multiplyMatrices(inv, m.matrixWorld); var q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); q.applyMatrix4(m4); var a = q.attributes, i; for (i = 0; i < a.position.array.length; i++) { pos.push(a.position.array[i]); nor.push(a.normal.array[i]); } for (i = 0; i < a.position.count * 2; i++) uv.push(a.uv ? a.uv.array[i] : 0); q.dispose(); m.parent.remove(m); });
+      var o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); o.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.add(new T.Mesh(o, L[0].material));
+    }
+    return g;
+  }
 
   // the signs the realm paints on its cloth and shields: strokes in a box -1 .. 1 (y down)
   var SIGN = {
@@ -75,7 +103,7 @@
     // (the lower edge cut in two points)
     for (var i = 0; i < p.count; i++) { var v = (b[i * 3 + 1] + h / 2) / h, u = Math.abs(b[i * 3]) / (w / 2); if (v < 0.12) b[i * 3 + 1] += (0.12 - v) / 0.12 * (1 - u) * 0.11 * h; }
     var cloth = new T.Mesh(g, mat), rod = new T.Mesh(new T.CylinderGeometry(0.011, 0.011, w + 0.1, 10).rotateZ(Math.PI / 2), wood(P)), grp = new T.Group();
-    cloth.position.y = -h / 2 - 0.008; cloth.userData.dcNoJoin = true; grp.add(cloth, rod);
+    cloth.position.y = -h / 2 - 0.008; grp.add(cloth, rod);
     [-1, 1].forEach(function (s) { var f = new T.Mesh(new T.SphereGeometry(0.02, 12, 8), brass(P)); f.position.x = s * (w / 2 + 0.05); grp.add(f); });
     var ph = hash(id + o.x) % 9, k = o.wind == null ? 0.018 : o.wind, H = P.add(grp, { x: o.x, y: o.y, z: o.z, rot: o.rot, into: o.into });
     P.anims.push(function (t) { if (!H.visible) return; for (var i = 0; i < p.count; i++) { var d = 0.5 - b[i * 3 + 1] / h; p.array[i * 3] = b[i * 3]; p.array[i * 3 + 1] = b[i * 3 + 1]; p.array[i * 3 + 2] = Math.max(-0.025, d * k * (Math.sin(t * 1.5 - d * 5 + b[i * 3] * 6 + ph) + 0.5 * Math.sin(t * 2.7 - d * 8 + ph)) + d * d * k * 0.8 * Math.sin(t * 0.5 + ph)); } p.needsUpdate = true; g.computeVertexNormals(); });
@@ -114,7 +142,7 @@
     var y0 = -len;
     add(new T.ConeGeometry(0.075, 0.055, 6), I, y0 - 0.03); add(new T.CylinderGeometry(0.056, 0.05, 0.115, 6), pane, y0 - 0.115); add(new T.CylinderGeometry(0.066, 0.07, 0.016, 6), I, y0 - 0.062); add(new T.CylinderGeometry(0.06, 0.05, 0.022, 6), I, y0 - 0.182);
     for (var a = 0; a < 6; a++) { var an = (a + 0.5) / 6 * Math.PI * 2; add(new T.CylinderGeometry(0.0045, 0.0045, 0.12, 5), I, y0 - 0.115, Math.sin(an) * 0.058, Math.cos(an) * 0.058); }
-    var H = P.add(g, { x: x, y: y, z: z, cast: false, into: into }), ph = x * 2.1 + z; P.glow(0, y0 - 0.115, 0.06, 0.5, 0xffa850, 0.5, H);
+    var H = P.add(fuse(T, g), { x: x, y: y, z: z, cast: false, into: into }), ph = x * 2.1 + z; P.glow(0, y0 - 0.115, 0.06, 0.5, 0xffa850, 0.5, H);
     P.anims.push(function (t) { H.rotation.z = Math.sin(t * 0.9 + ph) * 0.02; H.rotation.x = Math.sin(t * 0.7 + ph * 1.7) * 0.014; });
     H.userData.lamp = P.lamp(x, y + y0 - 0.14, z + 0.05, 0xffa24e, k || 1.5, 3.2, 0.06);
     return H;
@@ -173,15 +201,15 @@
     ['head', 'chest', 'legs', 'hands', 'feet'].forEach(function (s) { g[s] = { tier: t, rar: 1, base: F[s], fam: C.fam }; });
     return g;
   }
-  function people(P, list, spots, work, sub) {
+  function* people(P, list, spots, work, sub) {
     var F = P.rlFolk || (P.rlFolk = {}), want = {};
     list.slice(0, spots.length).forEach(function (o, i) { want[i] = o; });
     for (var i = 0; i < spots.length; i++) {
       var o = want[i], k = o ? [o.name, o.people, o.cls, D.tierFor(o.lvl || 1)].join('|') : '', q = F[i];
       if (q && q.k !== k) { q.H.remove(); q.l.remove(); if (q.s) q.s.remove(); delete F[i]; q = null; }
       if (o && !q) {
-        var s = spots[i], H = P.figure({ cls: o.cls, people: o.people, gear: o.gear || gearOf(o), work: work }, { x: s.x, y: s.y || 0, z: s.z, yaw: s.yaw }); if (!H) continue;
-        F[i] = { k: k, H: H, at: s, o: o, l: P.label(o.name, { x: s.x, y: 1, z: s.z }, s.cls || ''), s: null };
+        var s = spots[i], H = P.figure({ cls: o.cls, people: o.people, gear: o.gear || gearOf(o), work: work }, { x: s.x, y: s.y || 0, z: s.z, yaw: s.yaw, hz: 60 }); if (!H) continue;
+        F[i] = { k: k, H: H, at: s, o: o, l: P.label(o.name, { x: s.x, y: 1, z: s.z }, s.cls || ''), s: null }; yield;
       }
       if (F[i]) F[i].o = o;
     }
@@ -212,7 +240,7 @@
   var MKNAME = { street: 'The whole street', food: 'Food and draughts', plant: 'Herbs and cloth', metal: 'Ore and bars', wood: 'Wood', hide: 'Hides and leather', goods: 'Gems and goods' };
   function stallX(i) { return (i - 2.5) * SX; }
   STALLS.forEach(function (s, i) { var x = stallX(i); mkSpots[s.id] = { cam: { x: x + 0.25, y: 0.98, z: 2.6, tx: x + 0.05, ty: 0.62, tz: SZ }, fit: [1.9, 1.42], stand: heroSpot(x + 0.72, -0.62, -Math.PI / 2 - 0.3) }; });
-  PL.add('market', {
+  add('market', {
     name: 'the market', first: 'street', spots: mkSpots, order: ['street'].concat(STALLS.map(function (s) { return s.id; })),
     label: function (s) { return MKNAME[s]; }, stand: heroSpot(0, -0.3, 0), aisle: -0.2, drift: 0.045,
     look: { fog: 0x1a1a2a, near: 3.5, far: 17 },
@@ -261,20 +289,21 @@
         hx += w + (R() < 0.3 ? 0.5 : 0.04); n++; yield;
       }
       // what stands about between the stalls
-      for (var p of [['barrel', -3.95, -2.05, 0], ['crate', 0.0, -2.1, 0.3], ['sacks', 2.0, -2.0, 0.5], ['barrel', 3.82, -2.1, 1], ['crate', -1.95, -2.05, -0.4]]) { K.prop(p[0], p[1], p[2], { rot: p[3], seed: 5, scale: 0.8 }); yield; }
+      for (var p of [['salt_barrel', -3.95, -2.0, 0, 1.1], ['rl_goods_hides', 0.0, -1.95, 0.4, 1], ['rl_goods_cloth', 0.04, -1.5, -0.2, 0.7], ['salt_barrel', 3.86, -1.95, 1, 1.1], ['rl_goods_wood', -1.95, -1.95, -0.3, 1]]) P.prop(p[0], { x: p[1], z: p[2], rot: p[3], scale: p[4], contact: [0.34 * p[4], 0.32 * p[4]] });
+      K.prop('sacks', 2.0, -2.0, { rot: 0.5, seed: 5, scale: 0.8 }); yield;
       K.motes({ n: 90, x0: -5, x1: 6, z0: -3, z1: 1, y0: 0.4, y1: 1.7, col: 0xffc070, size: 0.012 });
       // the stalls, their goods and their lanterns
       var stall = function (s, i) {
         var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, contact: [1.15, 0.5], onReady: function (o) { dye(P, o, s.dye); } }); st.userData.stall = s.id;
-        s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.521, z: SZ + 0.04, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.62 }); });
-        [-0.26, 0.22].forEach(function (dx, j) { P.prop(s.foot[j % s.foot.length] === 'chest' ? 'rl_goods_potions' : s.foot[j % s.foot.length], { x: x + dx, y: 0.132, z: SZ + 0.02, rot: j ? 0.1 : -0.12, scale: 0.55 }); });
+        s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.521, z: SZ + 0.04, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.62, cast: false }); });
+        [-0.26, 0.22].forEach(function (dx, j) { P.prop(s.foot[j % s.foot.length] === 'chest' ? 'rl_goods_potions' : s.foot[j % s.foot.length], { x: x + dx, y: 0.132, z: SZ + 0.02, rot: j ? 0.1 : -0.12, scale: 0.55, cast: false /* in the awning's own shade */ }); });
         s.foot.forEach(function (g, j) { var o = { x: x + (j ? 0.36 : -0.38), z: SZ + 0.52 + j * 0.06, rot: j ? -0.5 : 0.35, scale: 0.72, contact: [0.34, 0.28] }; if (g === 'chest') { o.scale = 0.75; o.seed = 4; P.piece('lchest', o); } else P.prop(g, o); });
         var L = lantern(P, x - 0.02, HB + 0.26, -0.8, 0.2, 1.25); (P.rlLamps || (P.rlLamps = {}))[s.id] = L.userData.lamp;
       };
       for (i = 0; i < STALLS.length; i++) { stall(STALLS[i], i); yield; }
     },
-    sync: function (P, d, was) {
-      people(P, d.shoppers, [{ x: stallX(1) + 0.35, z: -0.68, yaw: -Math.PI / 2 - 0.45 }, { x: stallX(3) - 0.5, z: -0.62, yaw: Math.PI / 2 + 0.4 }, { x: stallX(4) + 0.3, z: -0.4, yaw: -1.25 }], true, null);
+    sync: function* (P, d, was) {
+      yield* people(P, d.shoppers, [{ x: stallX(1) + 0.35, z: -0.68, yaw: -Math.PI / 2 - 0.45 }, { x: stallX(3) - 0.5, z: -0.62, yaw: Math.PI / 2 + 0.4 }, { x: stallX(4) + 0.3, z: -0.4, yaw: -1.25 }], true, null);
       // the slate by the chosen item's stall: its name and what it costs now
       var s = d.item ? STALLS.filter(function (q) { return q.kinds.indexOf(d.item.group) >= 0; })[0] : null, k = d.item ? JSON.stringify(d.item) : '';
       if (P.rlSlateK === k) return; P.rlSlateK = k; if (P.rlSlate) P.take(P.rlSlate); P.rlSlate = null; if (!s) return;
@@ -287,7 +316,7 @@
       // (hung on two rings from the arm of a post beside the stall)
       var G = new T.Group(); g.position.y = 0.62; G.add(g); [[-0.27, 0.45, 0.034, 0.9, 0.034], [-0.03, 0.87, 0.56, 0.032, 0.032]].forEach(function (b) { var m = new T.Mesh(fr(b[2], b[3], b[4], 0.006).clone(), wood(P)); m.position.set(b[0], b[1], -0.01); G.add(m); });
       [-0.15, 0.15].forEach(function (x) { for (var i = 0; i < 4; i++) { var m = new T.Mesh(new T.TorusGeometry(0.011, 0.003, 6, 12), iron(P)); m.position.set(x, 0.795 + i * 0.018, -0.01); m.rotation.y = i & 1 ? Math.PI / 2 : 0; G.add(m); } });
-      P.rlSlate = P.add(G, { x: stallX(STALLS.indexOf(s)) - 0.8, z: SZ + 0.3, rot: 0.12, contact: [0.14, 0.14] });
+      P.rlSlate = P.add(fuse(T, G), { x: stallX(STALLS.indexOf(s)) - 0.8, z: SZ + 0.3, rot: 0.12, contact: [0.14, 0.14] });
     },
     update: function (P, dt) {
       folkFrame(P); var f = P.focus, L = P.rlLamps || {};
@@ -308,7 +337,7 @@
 
   // ================================================================== the guild hall
   var BX = 0, BZ = -1.72, GZ = -2.0;
-  PL.add('guild', {
+  add('guild', {
     name: 'the Guild of Hands', first: 'board', stand: heroSpot(0.82, -0.85, -Math.PI / 2 - 0.35), aisle: -0.35, drift: 0.04,
     look: { fog: 0x140e0a, near: 3.5, far: 13 },
     light: { hemi: [0xe8d4b8, 0x2a1a10, 0.42], key: [0xffd8a4, 0.6], rim: [0xffb070, 0.45], torch: 0.18, sun: 0.35 },
@@ -346,38 +375,39 @@
       P.furn('ltable', { x: -2.5, z: GZ + 0.42, tint: [0.62, 0.56, 0.5], contact: [0.85, 0.4] }); yield;
       P.prop('rl_orderboard', { x: BX, z: BZ, contact: [1.35, 0.3], onReady: function () { P.rlBoard = true; } }); yield;
       P.prop('rl_counter', { x: 2.7, z: -1.12, contact: [1.4, 0.45] }); yield;
-      P.prop('rl_scales', { x: 3.02, y: CTOP, z: -1.14, rot: -0.15 }); yield; P.prop('coin_chest', { x: 2.52, y: CTOP, z: -1.17, rot: 0.2, scale: 0.42, none: function (h) { P.piece('lchest', { into: h, scale: 1.1 }); } }); yield;
+      P.prop('rl_scales', { x: 3.02, y: CTOP, z: -1.14, rot: -0.15 }); yield; P.prop('coin_chest', { x: 2.52, y: CTOP, z: -1.17, rot: 0.2, scale: 0.6, none: function (h) { P.piece('lchest', { into: h, scale: 1.1 }); } }); yield;
       P.prop('bookcase_full', { x: 2.35, z: GZ + 0.1, contact: true }); yield; P.prop('larder_shelves', { x: 3.3, z: GZ + 0.1, contact: true }); yield;
       candle(P, 2.18, CTOP, -1.05, 0.02, 0.1); yield; P.lamp(2.35, CTOP + 0.32, -0.75, 0xffb060, 1.0, 2.6, 0.08); yield;
       banner(P, 'hand', GUILD, { x: 1.98 - 0.02, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 }); yield; banner(P, 'hand', GUILD, { x: -0.98, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 }); yield;
       lantern(P, -0.62, H - 0.02, -0.72, 0.16, 1.35); yield; lantern(P, 0.78, H - 0.02, -0.72, 0.16, 1.35); yield; lantern(P, 3.1, H - 0.02, -0.5, 0.2, 1.1);
     },
-    sync: function (P, d, was) {
+    sync: function* (P, d, was) {
       // the board: a sheet an open order, in the order's own place (a sheet comes with a glint, one that is filled goes)
       var S = P.rlSheets || (P.rlSheets = {}), used = {}, T = P.T;
       d.orders.forEach(function (o) { used[o.id] = 1; });
       for (var id in S) if (!used[id]) { P.take(S[id].h); delete S[id]; }
       var taken = {}; for (id in S) taken[S[id].slot] = 1;
-      d.orders.forEach(function (o) {
-        var k = JSON.stringify(o), q = S[o.id]; if (q && q.k === k) return;
-        var slot = q ? q.slot : 0; if (!q) while (taken[slot]) slot++; if (slot > 5) return; taken[slot] = 1; if (q) P.take(q.h);
+      for (var o of d.orders) {
+        var k = JSON.stringify(o), q = S[o.id]; if (q && q.k === k) continue;
+        var slot = q ? q.slot : 0; if (!q) while (taken[slot]) slot++; if (slot > 5) continue; taken[slot] = 1; if (q) P.take(q.h);
         var c = card(P, SHW, SHH, 384, function (x, w, h) { sheet(x, w, h, o); }, { curl: 0.05, rough: 0.95 }), g = new T.Group(), nail = new T.Mesh(new T.SphereGeometry(0.008, 10, 8), iron(P)); nail.position.set(0, SHH / 2 - 0.016, 0.006); g.add(c, nail);
         var col = slot % 3, row = slot / 3 | 0;
         S[o.id] = { k: k, slot: slot, ready: o.ready, h: P.add(g, { x: BX + (col - 1) * (SHW + 0.026), y: PANY - (row - 0.5) * (SHH + 0.015), z: BZ + PANZ, glint: !!was && !q }) };
-        S[o.id].h.rotation.z = ((hash(o.id) % 100) / 100 - 0.5) * 0.07;
-      });
+        S[o.id].h.rotation.z = ((hash(o.id) % 100) / 100 - 0.5) * 0.07; yield;
+      }
       // what the first four orders ask for, by the board
       var G = P.rlGoods || (P.rlGoods = {}), at = [[1.0, -1.2, 0.3], [-0.98, -1.18, -0.3], [1.42, -1.5, -0.2], [-1.42, -1.42, 0.35]];
-      for (var i = 0; i < 4; i++) { var o = d.orders[i], nm = o ? GOODS[o.kind] : null, q = G[i]; if (q && q.nm !== nm) { P.take(q.h); delete G[i]; q = null; } if (nm && !q) G[i] = { nm: nm, h: P.prop(nm, { x: at[i][0], z: at[i][1], rot: at[i][2], scale: 0.85, contact: [0.4, 0.34], glint: !!was }) }; }
+      for (var i = 0; i < 4; i++) { o = d.orders[i]; var nm = o ? GOODS[o.kind] : null; q = G[i]; if (q && q.nm !== nm) { P.take(q.h); delete G[i]; q = null; } if (nm && !q) G[i] = { nm: nm, h: P.prop(nm, { x: at[i][0], z: at[i][1], rot: at[i][2], scale: 0.85, contact: [0.4, 0.34], glint: !!was }) }; }
       // the day's three candles, lit when the task is done
       var C = P.rlCand || (P.rlCand = []);
-      d.daily.forEach(function (t, i) {
+      var cand = function (t, i) {
         var x = -2.5 + (i - 1) * 0.24, z = GZ + 0.4, c = C[i];
         if (!c) { var dish = new T.Mesh(new T.CylinderGeometry(0.052, 0.04, 0.012, 20), brass(P)); P.add(dish, { x: x, y: 0.421, z: z }); c = C[i] = { h: candle(P, x, 0.427, z, 0.028, 0.17 - i * 0.025, null, false), lamp: P.lamp(x, 0.72, z + 0.16, 0xffb058, 0.75, 1.9, 0.1), on: null };  }
         if (c.on !== t.done) { if (c.on === false && t.done) P.burst(x, 0.62, z, 0xffd080, 20, 0.35); c.on = t.done; c.h.userData.light(t.done); c.lamp.on = t.done; }
         if (c.t !== t.text) { c.t = t.text; if (c.l) P.take(c.l); c.l = P.add(card(P, 0.2, 0.125, 320, function (x, w, h) { x.fillStyle = '#cdbb94'; x.fillRect(0, 0, w, h); blotches(x, w, h, 14, 0.14, i + 3); x.fillStyle = '#2a1c10'; x.textAlign = 'center'; x.font = '31px ' + SERIF; var L = lines(x, t.text, w - 30, 4); L.forEach(function (s, j) { x.fillText(s, w / 2, h / 2 + 11 + (j - (L.length - 1) / 2) * 36); }); grain(x, w, h, 12, false, 2); }), { x: x * 1.0, y: 0.35, z: GZ + 0.635, cast: false }); }
-      });
-      people(P, d.visitors, [{ x: -0.7, z: -0.8, yaw: Math.PI / 2 + 0.55 }, { x: 3.3, z: -0.55, yaw: -Math.PI / 2 - 0.55 }], true, null);
+      };
+      for (i = 0; i < d.daily.length; i++) { cand(d.daily[i], i); yield; }
+      yield* people(P, d.visitors, [{ x: -0.7, z: -0.8, yaw: Math.PI / 2 + 0.55 }, { x: 3.3, z: -0.55, yaw: -Math.PI / 2 - 0.55 }], true, null);
       var lt = d.tokens; if (P.rlTok == null || P.rlTok.t !== lt) { if (P.rlTok) P.rlTok.l.remove(); P.rlTok = { t: lt, l: P.label(d.tokensText, { x: 2.52, y: CTOP + 0.31, z: -1.1 }, 'sub') }; }
     },
     update: function (P) { folkFrame(P); if (P.rlTok) P.rlTok.l.el.style.opacity = P.focus === 'counter' ? 1 : 0; },
@@ -399,7 +429,7 @@
   var HX = [0.92, 1.78, 2.64, 3.5], HZ = -1.35, warSpots = {
     camp: { cam: { x: 1.36, y: 1.12, z: 3.4, tx: 1.38, ty: 0.7, tz: -1.4 }, fit: [5.3, 1.8] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.3, -0.75, -Math.PI / 2 - 0.4) } };
   HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.12, y: 0.95, z: 1.6, tx: x, ty: 0.32, tz: HZ }, fit: [1.5, 1.3], stand: heroSpot(x - 0.42, -1.88, 0.75) }; });
-  PL.add('warcamp', {
+  add('warcamp', {
     name: 'the war camp', first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
     label: function (s, d) { var m = /^heap(\d)/.exec(s), c = m && d && d.cats[+m[1]]; return c ? c.name + ' ' + c.pct + '%' : s === 'mount' ? 'The tether' : m ? 'No heap now' : 'The whole camp'; }, stand: heroSpot(0.2, -0.85, -Math.PI / 2 - 0.3), aisle: -0.3, drift: 0.045, spots: warSpots,
     look: { fog: 0x8d99a6, near: 5, far: 24 },
@@ -416,13 +446,13 @@
       for (j = 0; j < 11; j++) { P.prop('rl_palisade', { x: -9.4 + j * 1.86, z: -4.1 - 0.02 * Math.pow(j - 5.5, 2), rot: (j - 5.5) * -0.025 }); if (j % 2) yield; }
       P.prop('rl_tent', { x: -0.75, z: -3.0, rot: 0.12, contact: [1.7, 1.4] }); P.prop('rl_tent', { x: -3.9, z: -2.75, rot: 0.5, contact: [1.7, 1.4], scale: 0.92 }); P.prop('rl_tent', { x: 5.55, z: -2.7, rot: -0.5, contact: [1.7, 1.4], scale: 0.95 }); P.prop('rl_tent', { x: 1.75, z: -3.3, rot: -0.05, contact: [1.7, 1.4], scale: 0.86 });
       P.prop('rl_maptable', { x: -0.32, z: -1.22, rot: 0.1, contact: [0.85, 0.55] });
-      K.prop('rack', -1.75, -1.95, { rot: 0.25, seed: 3, scale: 0.8 }); yield; K.prop('barrel', 0.62, -2.25, { seed: 4, scale: 0.8 }); yield; K.prop('sacks', -1.35, -1.55, { rot: 1, seed: 8, scale: 0.7 }); yield;
+      P.prop('weapon_rack', { x: -1.68, z: -2.05, rot: 0.25, contact: true }); P.prop('armour_stand', { x: 4.3, z: -2.1, rot: -0.4, contact: true }); P.prop('salt_barrel', { x: 0.62, z: -2.25, contact: true }); K.prop('sacks', -1.35, -1.55, { rot: 1, seed: 8, scale: 0.7 }); yield;
       // the fires: bright in a campaign, low between two
       P.rlFires = [[0.3, -1.85], [4.2, -1.3], [-1.6, -0.95]].map(function (q, i) { var h = P.furn('brazier', { x: q[0], z: q[1], scale: 0.86, tint: [0.7, 0.66, 0.62], contact: [0.24, 0.24] }), f = P.flame(0, 0.42, 0, 1.0, h), g = P.glow(0, 0.5, 0.05, 0.75, 0xff9a40, 0.5, h); return { f: f, g: g, l: P.lamp(q[0], 0.62, q[1] + 0.12, 0xff9040, 1.5, 2.8, 0.22), h: h }; });
       // the poles both factions' colours go up on
       P.rlPoles = {};
     },
-    sync: function (P, d, was) {
+    sync: function* (P, d, was) {
       var T = P.T, mine = d.faction, foe = mine === 'hearth' ? 'thorn' : 'hearth';
       if (!P.rlUp) {
         P.rlUp = {};
@@ -438,17 +468,17 @@
       for (var i = 0; i < 4; i++) {
         var c = d.active ? d.cats[i] : null, q = B[i]; if (q && (!c || q.id !== c.id)) { q.list.forEach(P.take); q.l.remove(); P.take(q.mat); B[i] = q = null; }
         if (!c) continue;
-        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label('', { x: HX[i], y: -0.03, z: HZ + 0.44 }) }; }
+        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label('', { x: HX[i], y: -0.03, z: HZ + 0.44 }, 'sub') }; }
         q.l.set(c.name + ' ' + c.pct + '%'); var n = c.pct <= 0 ? 0 : clamp(Math.ceil(c.pct / 100 * 6), 1, 9), nm = GOODS[c.kind];
         while (q.list.length > n) P.take(q.list.pop());
-        while (q.list.length < n) { var a = PILE[q.list.length], z = STACK[nm] || 0.3; q.list.push(P.prop(nm, { x: HX[i] + a[0], y: 0.035 + a[2] * z * 0.8, z: HZ + a[1], rot: a[3], scale: 0.8, glint: !!was })); }
+        while (q.list.length < n) { var a = PILE[q.list.length], z = STACK[nm] || 0.3; q.list.push(P.prop(nm, { x: HX[i] + a[0], y: 0.035 + a[2] * z * 0.8, z: HZ + a[1], rot: a[3], scale: 0.8, glint: !!was })); } yield;
       }
       // the faction's mount, tethered, once a campaign was won for it
       var own = d.mounts.indexOf(mine) >= 0; if (own && !P.rlMount) { P.rlMount = P.prop(mine === 'hearth' ? 'rl_destrier' : 'rl_strider', { x: -2.35, z: -1.45, rot: mine === 'hearth' ? -0.75 : -0.75, contact: [1.1, 0.45], glint: !!was }); if (mine === 'hearth') { [[0.47, 0.14], [0.47, 0.6], [-0.47, 0.14], [-0.47, 0.6]].forEach(function (g) { P.glow(g[0] * M, 1.0 * M, g[1] * M, 0.3, 0xffa440, 0.55, P.rlMount); }); P.lamp(-2.2, 0.5, -1.05, 0xffa850, 0.8, 1.8, 0.05); }   // (its four lanterns are lit)
         P.rlMountL = P.label(d.mountName, { x: -2.35, y: mine === 'hearth' ? 1.24 : 1.3, z: -1.4 });
-        var post = new T.Group(), a1 = new T.Mesh(P.S.rbox(0.06, 0.56, 0.06, 0.012).clone(), wood(P)); a1.position.y = 0.28; post.add(a1); var a2 = a1.clone(); a2.position.x = 0.62; post.add(a2); var a3 = new T.Mesh(P.S.rbox(0.8, 0.05, 0.05, 0.012).clone(), wood(P)); a3.position.set(0.31, 0.47, 0); post.add(a3); P.add(post, { x: -3.35, z: -1.0, rot: 0.5, contact: [0.8, 0.12] }); }
+        var post = new T.Group(), a1 = new T.Mesh(P.S.rbox(0.06, 0.56, 0.06, 0.012).clone(), wood(P)); a1.position.y = 0.28; post.add(a1); var a2 = a1.clone(); a2.position.x = 0.62; post.add(a2); var a3 = new T.Mesh(P.S.rbox(0.8, 0.05, 0.05, 0.012).clone(), wood(P)); a3.position.set(0.31, 0.47, 0); post.add(a3); P.add(fuse(T, post), { x: -3.35, z: -1.0, rot: 0.5, contact: [0.8, 0.12] }); }
       (P.rlFires || []).forEach(function (f) { f.l.k = f.l.base * (d.active ? 1 : 0.35); f.f.visible = d.active; f.g.material.opacity = d.active ? 0.5 : 0.24; });
-      people(P, d.mate ? [d.mate] : [], [{ x: -0.92, z: -0.95, yaw: Math.PI / 2 + 0.35 }], false, null);
+      yield* people(P, d.mate ? [d.mate] : [], [{ x: -0.92, z: -0.95, yaw: Math.PI / 2 + 0.35 }], false, null);
     },
     update: function (P, dt) {
       folkFrame(P); var U = P.rlUp || {}; for (var f in U) { var u = U[f]; u.y += (P.rlWant[f] - u.y) * (1 - Math.exp(-dt * 1.6)); u.h.position.y = u.y; u.l.el.style.opacity = P.focus === 'camp' ? 1 : 0; }
@@ -463,7 +493,7 @@
 
   // ================================================================== the hall of the realm
   var PX = [0, -1.02, 1.02], PH = [0.58, 0.36, 0.24], PZ = -1.15, FX = 4.7, TX = -7.4, LX = -3.75, WZ = -2.3;
-  PL.add('hall', {
+  add('hall', {
     name: 'the hall of the realm', first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
     look: { fog: 0x181a22, near: 4.5, far: 18 },
     light: { hemi: [0xc0ccea, 0x2a241e, 0.4], key: [0xffe8c8, 0.7], rim: [0xa8c0f0, 1.0], torch: 0.1, sun: 0.5 },
@@ -514,28 +544,29 @@
       banner(P, 'hearth', FAC.hearth, { x: 0, y: 2.05, z: WZ + 0.05, w: 0.62, h: 1.25, wind: 0.01 }); yield; banner(P, 'thorn', FAC.thorn, { x: LX - 0.05, y: 1.95, z: WZ + 0.05, w: 0.55, h: 1.1, wind: 0.01 });
       P.lamp(0.2, 2.0, 0.35, 0xfff0d8, 2.4, 4.2, 0); P.lamp(FX, 1.7, -1.2, 0xffe0b0, 1.5, 3.2, 0); P.lamp(TX, 1.7, -1.2, 0xffe0b0, 1.5, 3.4, 0);
     },
-    sync: function (P, d, was) {
+    sync: function* (P, d, was) {
       var T = P.T, i;
-      people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i], cls: 'sub' }; }), false, null);
+      yield* people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i], cls: 'sub' }; }), false, null);
       // (the hero stands on a plinth when among the three, not beside it as well)
       P.def.spots.plinths.stand = d.top.some(function (o) { return o.you; }) ? null : undefined;
       // each plinth's brass plate: the place, the name, the value on the shown board
-      var N = P.rlPlates || (P.rlPlates = []); for (i = 0; i < 3; i++) { var o = d.top[i], k = o ? o.rank + o.name + o.value + d.board : ''; if (N[i] && N[i].k === k) continue; if (N[i]) P.take(N[i].h); N[i] = null; if (o) N[i] = { k: k, h: P.add(plate(P, 0.42, 0.13, ['' + o.rank + '  ' + o.name, d.boardName + ': ' + o.value]), { x: PX[i], y: PH[i] / 2 + 0.012, z: PZ + 0.274, cast: false }) }; }
+      var N = P.rlPlates || (P.rlPlates = []); for (i = 0; i < 3; i++) { var o = d.top[i], k = o ? o.rank + o.name + o.value + d.board : ''; if (N[i] && N[i].k === k) continue; if (N[i]) P.take(N[i].h); N[i] = null; if (o) N[i] = { k: k, h: P.add(plate(P, 0.42, 0.13, ['' + o.rank + '  ' + o.name, d.boardName + ': ' + o.value]), { x: PX[i], y: PH[i] / 2 + 0.012, z: PZ + 0.274, cast: false }) }; yield; }
       // the realm firsts: a shield each, bare wood until someone holds it, then in the holder's colours with its sign
       var S = P.rlShields || (P.rlShields = []);
-      d.firsts.forEach(function (f, i) {
+      var shield = function (f, i) {
         var k = f.holder + '|' + f.faction + '|' + f.you, q = S[i], row = i < 5 ? 0 : 1, x = FX + (row ? (i - 6.5) : (i - 2)) * 0.46, y = row ? 0.62 : 1.24; if (q && q.k === k) return;
         if (q) { P.take(q.p); if (q.sig) P.take(q.sig); }
         q = S[i] = { k: k, id: f.id, on: !!f.holder, h: q ? q.h : P.prop('rl_shield', { x: x, y: y - 0.02, z: WZ + 0.015, scale: 0.92, onReady: function (o) { S[i].art = o; if (S[i].on) paint(P, S[i], f); } }), art: q ? q.art : null };
         if (q.art && q.on) paint(P, q, f);
         q.p = P.add(plate(P, 0.42, 0.1, [f.name, f.holder ? f.holder : 'unclaimed'], !f.holder), { x: x, y: y - 0.085, z: WZ + 0.022, cast: false });
         if (was && q.on) { P.burst(x, y + 0.2, WZ + 0.2, 0xffd890, 40, 0.7); }
-      });
+      };
+      for (i = 0; i < d.firsts.length; i++) { shield(d.firsts[i], i); yield; }
       // the wall of finds: the newest trophies as painted pictures of the beasts they came from; empty frames for the rest
       var W = P.rlFinds || (P.rlFinds = []);
       for (i = 0; i < 10; i++) {
         var F = d.finds[i] || null, k2 = F ? F.key : '', w = W[i], x2 = TX + (i % 5 - 2) * 0.6, y2 = i < 5 ? 1.25 : 0.65; if (w && w.k === k2) continue; if (w) P.take(w.h);
-        W[i] = w = { k: k2, h: null }; frame(P, w, F, x2, y2);
+        W[i] = w = { k: k2, h: null }; frame(P, w, F, x2, y2); yield;
       }
       if (!P.rlCount) P.rlCount = P.label('', { x: TX, y: 1.6, z: WZ + 0.05 }); P.rlCount.set(d.foundText);
     },
@@ -586,7 +617,7 @@
     var pic = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshStandardMaterial({ map: tx, roughness: 0.7 })); pic.position.z = 0.014; g.add(pic);
     var fm = F ? brass(P) : wood(P), fr = P.S.rbox; [[0, H / 2 + 0.018, W + 0.08, 0.044], [0, -H / 2 - 0.018, W + 0.08, 0.044], [W / 2 + 0.018, 0, 0.044, H], [-W / 2 - 0.018, 0, 0.044, H]].forEach(function (b) { [[b[2], b[3], 0.03, 0.012], [Math.max(0.018, b[2] - 0.022), Math.max(0.018, b[3] - 0.022), 0.044, 0.018]].forEach(function (d) { var m = new T.Mesh(fr(d[0], d[1], d[2], 0.006).clone(), fm); m.position.set(b[0], b[1], d[3]); g.add(m); }); });
     var pl = plate(P, 0.34, 0.075, F ? [F.name, F.zone] : ['not found yet', ''], !F); pl.position.set(0, -H / 2 - 0.082, 0.01); g.add(pl);
-    w.h = P.add(g, { x: x, y: y, z: WZ + 0.006 });
+    w.h = P.add(fuse(T, g), { x: x, y: y, z: WZ + 0.006 });
     if (F && F.nm) w.want = { entry: entryOf(P, F), done: function (img) { back(); var k = Math.max(256 / img.width, 278 / img.height) * 1.35; c.drawImage(img, 128 - img.width * k / 2, 146 - img.height * k * 0.44, img.width * k, img.height * k); c.fillStyle = 'rgba(60,40,16,0.16)'; c.fillRect(0, 0, 256, 278); grain(c, 256, 278, 14, true, 4); tx.needsUpdate = true; w.drawn = true; } };
   }
 })();

@@ -1113,8 +1113,8 @@ async function placeUp(pg, id, focus) {
   await page.click('#nav [data-page="' + pg + '"]'); await onPage(page, pg);
   await waitFn(page, ([id, focus]) => { const i = __afk.scene.info().place, d = AFKPlaces.get(id); return i && i.id === id && i.ready && i.focus === focus && Math.abs(i.cam.tx - d.spots[focus].cam.tx) < 0.08; }, [id, focus], 60000);
 }
-// the milliseconds a frame takes, drawn and waited for on the card (no screen rhythm in it)
-const frameMs = () => page.evaluate(() => { const s = __afk.scene, gl = s.renderer.getContext(), px = new Uint8Array(4), t = []; for (let k = 0; k < 150; k++) { const t0 = performance.now(); s.frame(0.016); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - t0); } t.sort((a, b) => a - b); return t[75]; });
+// the milliseconds a frame takes in the middle, one after the other as fast as they come, each waited for on the card (no screen rhythm in it)
+const frameMs = () => page.evaluate(() => { const s = __afk.scene, gl = s.renderer.getContext(), px = new Uint8Array(4), t = []; let dt = 0.004; for (let k = 0; k < 400; k++) { const t0 = performance.now(); if (k) dt = Math.max(0.001, (t0 - last) / 1000); var last = t0; s.frame(dt); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - t0); } return t.slice(100).sort((a, b) => a - b)[150]; });
 // back to the fight: nothing of the place left in the scene or over it, as many lights as before
 async function placeGone(name, lights) {
   const inPl = [await frameMs()];

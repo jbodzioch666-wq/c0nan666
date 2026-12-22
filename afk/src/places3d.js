@@ -35,7 +35,7 @@
  *     P.lamp(x, y, z, col, k, dist, flicker) -> {on, k, x, y, z}   a light: any number of them; the four nearest the camera's look are lit by the
  *                             scene's own pooled lights (their number never changes), fading over as the camera glides
  *     P.glow(x, y, z, size, col, op, into) / P.flame(x, y, z, size, into) / P.contact(x, z, w, d, k, into)
- *     P.figure({cls, people, gear, work}, {x, z, yaw, y, clip}) -> {f, ready, move(x, z, yaw), play(clip), remove()}   a hero body
+ *     P.figure({cls, people, gear, work}, {x, z, yaw, y, clip, hz (moved at most so many times a second: bystanders)}) -> {f, ready, move(x, z, yaw), play(clip), remove()}   a hero body
  *     P.creature(name | entry, {x, z, yaw, scale, clip, ghost}) -> the same
  *     P.label(text, {x, y, z}, cls) -> {el, set(text), at(x, y, z), remove()}      words over the banner
  *     P.once(key, fn)         fn() the first time only            P.burst(x, y, z, col, n, k)
@@ -141,7 +141,7 @@
           move: function (x, z, yaw) { f.h.object3D.position.set(x, o.y || 0, z); if (yaw != null) f.h.object3D.rotation.y = yaw; },
           play: function (c) { H.clip = c; if (f.ready) f.h.play(c); },
           remove: function () { var i = p.figs.indexOf(H); if (i >= 0) p.figs.splice(i, 1); env.drop(f); } };
-        if (o.scale) f.h.object3D.scale.setScalar(o.scale);
+        H.hz = o.hz || 0; if (o.scale) f.h.object3D.scale.setScalar(o.scale);
         H.move(o.x || 0, o.z || 0, o.yaw || 0); f.h.object3D.visible = false; H.wait = true; p.figs.push(H);
         return H;
       }
@@ -294,13 +294,20 @@
       return P.hero = { x: hero.x, z: hero.z, y: (hero.walk ? 0 : st.y || 0), lift: at ? st.lift || 0 : 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : at ? st.clip || (def.home ? 'ease' : 'idle') : 'ease', seat: st.seat, foot: st.foot, book: at && st.book, ph: hero.ph || 0, step: step, trade: at ? st.trade || null : null, tier: st.tier, place: true };
     }
 
+    // a figure is shown once its body is on and its shaders are linked (asked for while it is still out of sight): no stall in the frame it comes
+    function dressed(H, R, cam) {
+      var now = performance.now(); H.t0 = H.t0 || now; if (now - H.t0 > 6000) return true;
+      if (H.f.bodyKey && !H.f.afkBody) return now - H.t0 > 4000;
+      if (!H.mats) { try { H.mats = Array.from(R.compile(H.f.h.object3D, cam, scene)); } catch (e) { H.mats = []; } return false; }
+      return H.mats.every(function (m) { var pr = R.properties.get(m).currentProgram; return !pr || !pr.isReady || pr.isReady(); });
+    }
     function frame(dt, R, cam) {
       if (!P) return; P.t += dt; if (P.wait.length) pump(R, cam);
       P.group.visible = env.SC ? env.SC.ready : true;
       // (a few pieces a frame are drawn for the first time, not a whole house in one)
       for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { var o3 = P.show.shift(); o3.visible = true; P.pend--; if (o3.userData.big) break; }
       for (var i = 0; i < P.anims.length; i++) P.anims[i](P.t, dt);
-      P.figs.forEach(function (H) { if (H.wait && H.f.ready) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); } H.f.h.update(dt); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, dt); if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false; });
+      P.figs.forEach(function (H) { if (H.wait && H.f.ready && dressed(H, R, cam)) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); } var fd = dt; if (H.hz) { H.acc = (H.acc || 0) + dt; if (!H.wait && (H.show === false || H.acc < 1 / H.hz - 0.001)) fd = 0; else { fd = Math.min(0.1, H.acc); H.acc = 0; } }   /* (hz: moved at most so often) */ if (fd) { H.f.h.update(fd); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, fd); } if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false; });
       if (cs) lamps(dt);
       try { if (def.update) def.update(P, dt); } catch (e) { P.once('updErr', function () { console.warn('place ' + def.id + ' update: ' + (e && e.stack || e)); }); }
     }
