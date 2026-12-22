@@ -31,16 +31,14 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Half-Orc: the fur mantle covers the Bloodreaver's nape, so most of the braids lie on the fur and only their ends show from behind; his hair is solid locks, without the sheet's loose hairs.
 - Half-Orc: from behind, dark hair-coloured patches on the shaved skull just under the hairline; a small dark point under the lower lip in exact profile; the ear's notch is a painted line, not a cut.
 - Half-Orc work body: grey-green blotches on the shirt collar's sides (from round 1), a ragged dark edge where the collar meets the neck.
-- Wood Elf: hairis solid locks, darker than the sheet's and without its loose hairs; leaves are soft-edged, the acorns small and dark. A torn speck past her left brow; her right cheek's marking fainter than the left's.
-- Wood Elf: small dark ends where the side hair stops, seen from behind; the ears' inside a little blotched.
-- `elfwork`: a ragged edge where the shirt's collar meets the neck, and a thin line down the throat.
-- `stalker`: the leather's tooling and the hem's vines softer than drawn; grey-blue tint on the sides (no picture sees them squarely).
-- `stalker_bow`: the brass plates and tips are dark bronze, not the sheet's bright gold; its string is drawn lighter than the sheet's. `stalker_quiver`: no carrying strap (it would hang free in the air).
-- `stalker_cloak`: the inside goes nearly black in shadow, and a hem corner can fold over in a quick turn; shorter than the sheet's (mid-calf), open wide so both arms are free.
-- Dwarf Stalker, hood up: a tuft of his long hair shows over the mantle behind the hood. Tiefling: the raised hood covers the horns whole. Dragonborn: spines can prick through the raised hood's side.
 - Shieldwarden's helm on a Wood Elf: the eye slit shows brow and cheek rather than the eyes from some angles; hair stands out under its back edge.
+- Wood Elf: hair still solid locks without the sheet's loose hairs, a shade darker than drawn; two dark ends of the side hair from behind; a tiny speck past her left brow; the ears' inside a little blotched.
+- `stalker`: tooling and hem vines softer than drawn; a soft blurred stripe down flank and thigh where no picture sees squarely, with a few green spots on belt and pouch.
+- `elfwork`: a few skin-coloured flecks low in the shirt's V.
+- `stalker_bow`: the string lighter than drawn. The strap has no buckle.
+- `stalker_cloak`: hangs to the top of the boots; a hem corner can still fold over in a quick turn. A thin line of the Dwarf's hair may show between hood and mantle.
+- Tiefling Stalker, hood up: the raised hood covers the horns whole.
 - `stalker_bow` in the death fall: now and then (1 of 25 falls) it comes to rest standing on its narrow edge, 30 cm high, not flat (DC3D's box for a dropped thing). (2026-12-22)
-- Wood Elf Stalker (review): from the side the quiver stands about a hand's breadth off the back over the cloak; the whole armour is darker and greyer than the sheet's warm leather.
 - Dwarf (`vow`, `dwork`): the long hair from behind is flat straight streaks with a seam across the crown, a dent on dwork (being remade).
 - Human: `base` (brown hair, beard) and `warden` (nearly bald) are two men; one man, the brown-haired one, is being made.
 - Depthcrawl (shared): the plain arrow's fletching is two white squares close up (AFK's Stalker has its own arrow now).
