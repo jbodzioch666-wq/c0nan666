@@ -6,7 +6,8 @@ import sys, os, json, struct
 import numpy as np
 H_ = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H_); from lab import lab, l2s
 z = np.load(sys.argv[1]); P = json.loads(sys.argv[3]); V, C, F, own = z['V'].astype(float), z['C'].astype(float), z['F'], z['own']; rb = own[:, 0] / np.maximum(own[:, 2], 1e-4); hair = (own.max(1) < P['hair'][0]) & (rb < P['hair'][1])
-nx, ny, nr = P['neck']; keep = (V[:, 2] > P['z0']) | (hair & (V[:, 2] > P.get('zh', 0))) | ((np.hypot(V[:, 0] - nx, V[:, 1] - ny) < nr) & (V[:, 2] > P['z1'])); keep &= ~((own.min(1) > P['cloth']) & (V[:, 2] < P['z0'] + 0.03))
+nx, ny, nr = P['neck']; keep = (V[:, 2] > P['z0']) | (hair & (V[:, 2] > P.get('zh', 0))) | ((np.hypot(V[:, 0] - nx, V[:, 1] - ny) < nr) & (V[:, 2] > P['z1'])); keep |= (V[:, 1] < -0.05) & (np.abs(V[:, 0]) < 0.15)   # (the chin and a beard hang under z0, before the neck: cut there they were open underneath, and the lit inside of the far side showed as a bright line)
+keep &= ~((own.min(1) > P['cloth']) & (V[:, 2] < P['z0'] + 0.03))
 F = F[keep[F].all(1)]
 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
 e = np.r_[F[:, :2], F[:, 1:]]; l = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(V), len(V))), False)[1]; c = np.bincount(l[F[:, 0]], minlength=l.max() + 1); F = F[c[l[F[:, 0]]] > P.get('least', 500)]; u = np.unique(F); r = np.full(len(V), -1); r[u] = np.arange(len(u)); F = r[F]

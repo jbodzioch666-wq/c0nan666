@@ -439,3 +439,10 @@ for the other gear + ", no head, no mannequin, no face". gen.py / edit.py 1024x1
 - The refit (2026-12-22): both meshes redrawn, not made again. War cap: everything under a line round the head (from the brow roll's underside to 3 cm lower behind) drawn up to it, which closes the rim by
   itself; the fur made lower and thinner, the dome pointed 1.6 cm, the knob flattened; its metal one iron (`iron`). Circlet: the band's thickness halved and its height x0.72, bone points x0.4-0.5, the
   second crystal and the iron loop pressed flat into the band and painted iron, the veil halved in length.
+
+## Art round 3, repairs
+
+- Repairs (2026-12-22): `hdet/hairseam.py` (after loosehair.py, no Blender: works on the rig and the colour texture): the open edge of a head's own hair laid down on the hair behind it, their tones brought together,
+  a lock drawn in for the helm (`tight`), scraps of old hair and vest tips inside the hair trimmed or pressed down (`trim`, `press`), linen off the braids (`braid`). bust.py `skin` takes a fourth number, |x|: without it the
+  throat rule ate the Shieldwarden's red cloth beside the collar. headout.py keeps the chin's underside: it was cut off, and the lit inside of the far side was the bright line across the Tiefling's throat.
+  headmarks.py `neck`: a neck shaded as a round column. The warden is 39000 triangles, not 38000 or 40000: hands3d misread his left hand at 40000 (a mitt, fingers in spikes); try the count first when a baked hand is not 'five'.

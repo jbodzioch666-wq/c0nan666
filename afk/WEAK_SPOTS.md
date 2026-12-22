@@ -22,21 +22,18 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Half-Orc: from behind, dark hair-coloured patches on the shaved skull just under the hairline; a small dark point under the lower lip in exact profile; the ear's notch is a painted line, not a cut.
 - Half-Orc work body: grey-green blotches on the shirt collar's sides (from round 1), a ragged dark edge where the collar meets the neck.
 - Shieldwarden's helm on a Wood Elf: the eye slit shows brow and cheek rather than the eyes from some angles; hair stands out under its back edge.
-- Shieldwarden's body (`warden`): two dark holes behind the pauldrons, on both sides of the back collar (the cape covers part of them), and a small nick in the red cloth under the collar.
-- Dwarf (`vow`, `dwork`): a step at the crown where his own smooth front hair meets the long hair behind (from the side); pale linen patches on dwork's braids by the collar; under a helm the hair comes out as straight
-  strands for a few centimetres; one lock pokes through the Vowblade's helm over the ear.
-- Tiefling: a fine dark crack on the neck under the ear, dark specks on tfwork's collar behind, small dark notches in the horns, the wool behind hex's neck torn at the edge.
-- Human: a pale dent in the beard by each mouth corner; the shirt collar's edge a little ragged; his nose tip square in hard light from above.
 - `hdet/heads.sh` and `run.sh` were written from steps run by hand; only `bash -n` was run on them.
 - *reaver_helm*: the fur band has a step before each ear, where the brow roll of the first cap ended; its strands are paint and relief, the outline is smooth.
 - *purse_helm*: stands a finger off the cheeks (a stiff cap, not soft leather); its lower edge is cut straight, without a seam.
 - *pyro_helm*: a soft point on top; the opening hangs a little lower on the hero's right; the cheeks end in a slightly uneven line at the opening.
 - *hex_helm*: the veil is laid on the head once, it does not swing; on wide-eared heads (Gnome, Half-Orc) it widens over the ears; its corners stand off the Tiefling's and the Wood Elf's hair.
-- *Dwarf under the coif or the hood*: two torn flaps of the vest (dwork's own, else under his hair) stand up beside the hem.
 - *All four*: rigid; in the death fall they lie with the head.
 - **No helm for the Lanternbearer** (`lantern`): the only class whose worn head piece does not show (being made, 2026-12-22).
 - *Lanternbearer's collar*: what one sees beside the neck is now a plain brown inside; the collar itself is still crumpled.
 - *dbwork's collar corner*: not touched (a repair would have re-encoded the body's texture).
+- Tiefling: a faint edge at the sides of the throat under the jaw (hex); hair tips over tfwork's collar behind and a faint red stain on its upper edge; the wool torn at the edge behind hex's neck; small notches in the horns.
+- Dwarf: his hair comes out from under a helm as straight strands for a few centimetres; two short vest tips still show beside the Pyromancer's hood from behind; a narrow gap behind dwork's ear, between neck and hair, from the side.
+- Human: the shirt collar's edge a little ragged; forehead lines of the picture cut off square in close-up. A reddish patch in the hair behind the ear.
 - Wood Elf: hair still solid locks without the sheet's loose hairs, a shade darker than drawn; two dark ends of the side hair from behind; a tiny speck past her left brow; the ears' inside a little blotched.
 - `stalker`: tooling and hem vines softer than drawn; a soft blurred stripe down flank and thigh where no picture sees squarely, with a few green spots on belt and pouch.
 - `elfwork`: a few skin-coloured flecks low in the shirt's V.
