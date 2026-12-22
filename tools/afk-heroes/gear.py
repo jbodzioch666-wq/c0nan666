@@ -7,7 +7,7 @@
 # params: rot [[axis, deg], ...] applied in order (after the glTF frame: the picture's camera looks down -Z at the model's +Z face);
 #   len (metres along sizeAxis X|Y|Z), origin: centre | top (top centre) | grip (gripf up the Y extent, the handle's middle) | base,
 #   tris, res (texture size), keep (island fraction), shell (cape: keep only faces whose normal z < shell, the outer back sheet),
-#   bright (85th percentile luminance target), sat, metalSat (the saturation under which a texel is steel), brass ([sat, bright, brightest]: warm texels over these are brass, metal without the tier's tint), ember ([height, radius]: a charred stone with glowing cracks), cage (bake extrusion, m),
+#   bright (85th percentile luminance target), sat, metalSat (the saturation under which a texel is steel), brass ([sat, bright, brightest]: warm texels over these are brass, metal without the tier's tint), ember ([height, radius]: a charred stone with glowing cracks), cage (bake extrusion, m), cut (an expression of x y z nx ny nz: what goes),
 #   sheet ([nx, nz]: a cape's low copy as a grid cast onto the model from behind; sheetTop, sheetSlope, sheetWrap), remesh (voxel size, m: a clean watertight low copy first), solid (thicken by this, m, before the remesh: thin sheets), project (the FLUX picture, projected onto the front faces), projBg, projBack
 import bpy, bmesh, sys, os, math, json
 import numpy as np
@@ -86,6 +86,8 @@ for v in bm.verts:
     isl.append(comp)
 isl.sort(key=len, reverse=True)
 kill = [v for c in isl[1:] if len(c) < P.get('keep', 0.03) * len(isl[0]) for v in c]
+if P.get('cut'):   # (an expression of x, y, z - the game's frame, metres from the origin - and the normal nx, ny, nz: the points it is true for go: a floor TRELLIS closed a cap with, a hem too long)
+    bm.normal_update(); g_ = np.array([v.co for v in bm.verts]); n_ = np.array([v.normal for v in bm.verts]); q_ = eval(P['cut'], {'np': np, 'x': g_[:, 0], 'y': g_[:, 2], 'z': -g_[:, 1], 'nx': n_[:, 0], 'ny': n_[:, 2], 'nz': -n_[:, 1]}); k_ = set(np.where(q_)[0].tolist()); print('cut', len(k_)); kill = list({v.index: v for v in kill + [v for v in bm.verts if v.index in k_]}.values())
 print('islands', [len(c) for c in isl[:8]], 'removing', len(kill))
 bmesh.ops.delete(bm, geom=kill, context='VERTS')
 # a mesh TRELLIS turned inside out (signed volume < 0: the hammer) breaks the voxel remesh (the inside is taken for outside): faces reversed

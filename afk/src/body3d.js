@@ -73,18 +73,18 @@
         pose: { rest: { w: { sh: [0.3, 0, 0.12], el: 0.35 }, o: { sh: [0.3, 0, 0.1], el: 0.3 } } } } },
     // the Tiefling Hexbinder: a knee-length dark violet wool coat over a charcoal tunic, belts with pouches and bone charms, small
     // ram's horns curled close round the head; a blackthorn wand with a violet crystal in a bone claw, a closed grimoire in the
-    // off hand (no hood: the horns curl over the ears)
+    // off hand; a circlet of blackened iron, bone and a violet crystal with a short veil behind, the horns outside it
     hex: { cls: 'hex', people: 'tiefling', key: 'hex', bare: 'tfwork',
-      set: { weapon: 'hex_wand', book: 'hex_grimoire', fit: { weapon: { len: 0.46, grip: 0.0 }, book: { pos: [-0.012, -0.02, 0.095], rot: [0, Math.PI / 2, 0] } },
+      set: { helm: 'hex_helm', weapon: 'hex_wand', book: 'hex_grimoire', fit: { helm: { w: 1.36, top: -0.03, shrink: 1, snout: 1, keep: 0.02, sy: 0.85, sz: 1.1, dz: -0.008, small: { w: 1.3, shrink: 1, top: -0.02 }, on: { dbwork: { keep: 0.06, w: 1.3, top: 0.005, dz: -0.035 }, hex: { w: 1.03, top: -0.02 }, tfwork: { w: 1.03, top: -0.02 }, elfwork: { w: 0.95 } } },  weapon: { len: 0.46, grip: 0.0 }, book: { pos: [-0.012, -0.02, 0.095], rot: [0, Math.PI / 2, 0] } },
         // (between casts the book arm hangs a little out at the side, the book upright on the palm's outer side with the fingers
         // round its cover, the fore edge forward - DC3D holds its open tome up to read, and a shut book there hid the face)
         // (a cast: the shut book presented to the foe, the forearm up before the shoulder, not held up to read)
         pose: { idle: { o: { sh: [0.5, 0, -0.55], el: 0.6 } }, cast: { book: { at: [0.12, -0.3, 0.56], pole: [0.5, -1, -0.2] } } } } },
     // the Half-Orc Bloodreaver: grey-green skin, small lower tusks, a black hair knot; a charcoal wolf-fur mantle over both shoulders, a
     // laced dark brown leather jerkin with a cross strap, bracers over wraps, a kilt of leather strips over dark trousers, fur-topped
-    // boots; a two-handed greataxe, a black forged head with a back spike on an ash haft (no helm: the ones made closed over the face; no off-hand)
+    // boots; a two-handed greataxe, a black forged head with a back spike on an ash haft ; a war cap of black iron plates and wolf fur, the face and tusks free (no off-hand)
     reaver: { cls: 'reaver', people: 'orc', key: 'reaver', bare: 'orcwork',
-      set: { weapon: 'reaver_axe', fit: { weapon: { len: 1.4, grip: -0.18, two: 0.18, shape: [[-0.421, 0.66, -0.421], [0.42, 0.62, 0.42], [0.54, 1, 0.54]] } },
+      set: { helm: 'reaver_helm', weapon: 'reaver_axe', fit: { helm: { w: 1.32, top: 0.02, shrink: 0.96, snout: 1, gap: 0.014, on: { dwork: { w: 1.2, sy: 0.92, top: 0.035 }, elfwork: { w: 0.86, top: 0.022 }, tfwork: { w: 1.0, top: 0.03 }, dbwork: { sy: 0.85, top: 0.045, dz: -0.02 } } },  weapon: { len: 1.4, grip: -0.18, two: 0.18, shape: [[-0.421, 0.66, -0.421], [0.42, 0.62, 0.42], [0.54, 1, 0.54]] } },
         // (the guard: the fists before the belt and the breastbone, the haft slanted up and out over the right shoulder's side, the
         // blade forward - the face clear; at: the right fist from its shoulder in arm lengths, dir: the haft's way, butt to head,
         // edge: the way the blade looks; all in the figure's own frame, x its left)
@@ -92,15 +92,15 @@
     // the Halfling Cutpurse (1.19 m: `h`, the body's own height; its gear in that body's metres): short chestnut curls, stubble, a
     // fitted dark leather jerkin with small iron buckles, a grey wool hood down on a short shoulder cape, a belt with pouches and a
     // sheathed knife, fingerless gloves, dark wool trousers, soft boots; a long dagger in the right hand and a plain dirk in the
-    // left (DC3D's twin knives: the off-hand blade its offWpn); no hood up (see WEAK_SPOTS)
+    // left (DC3D's twin knives: the off-hand blade its offWpn); a close leather coif (the cloak's hood stays on the shoulders)
     purse: { cls: 'purse', people: 'halfling', key: 'purse', h: 1.19, bare: 'hlwork',
-      set: { weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { weapon: { len: 0.4, grip: 0.01, max: 0.44 }, offhand: { len: 0.3, grip: 0.01, max: 0.34 } } } },
+      set: { helm: 'purse_helm', weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { helm: { w: 1.12, top: 0.012, shrink: 0.94, snout: 1, gap: 0.012, small: { w: 1.1, shrink: 0.92, top: 0.008 }, on: { gnwork: { dz: -0.012, sz: 1.08 }, elfwork: { w: 0.78 }, tfwork: { w: 0.86 } } },  weapon: { len: 0.4, grip: 0.01, max: 0.44 }, offhand: { len: 0.3, grip: 0.01, max: 0.34 } } } },
     // the Gnome Pyromancer (1.085 m): white swept-back hair, a short white beard, large ears; a long ember-red wool robe with a charred
     // ragged hem under an open charcoal over-robe, a short padded mantle, a belt with pouches and vials, leather bracers, soft boots; a
     // gnarled blackened staff with an iron claw cage round a charred ember, its cracks glowing, and a pierced brass censer hung on a short chain from the
-    // off hand (in place of DC3D's open tome: the arm hangs, the censer swings); no hood (the wild hair is the look)
+    // off hand (in place of DC3D's open tome: the arm hangs, the censer swings); an ember red wool hood with burnt edges
     pyro: { cls: 'pyro', people: 'gnome', key: 'pyro', h: 1.085, bare: 'gnwork',
-      set: { weapon: 'pyro_staff', censer: 'pyro_censer', fit: { weapon: { len: 1.3, grip: 0.1, max: 1.78, foot: 0.325, shape: [[-0.325, 0.74, -0.325], [0.68, 0.74, 0.68], [0.78, 1, 0.78]], ember: [0, 0.875, 0], glow: [1.0, 0.2, 0.02], glowLo: 0.12, glowHi: 0.4 }, censer: { max: 0.33 } },
+      set: { helm: 'pyro_helm', weapon: 'pyro_staff', censer: 'pyro_censer', fit: { helm: { w: 1.34, top: 0.02, shrink: 0.94, snout: 1, dz: -0.014, sy: 1.05, gap: 0.014, small: { w: 1.26, shrink: 0.94, top: 0.012 }, on: { dbwork: { sy: 0.88, dz: 0, w: 1.25 }, base: { w: 1.44 }, elfwork: { w: 0.95 }, tfwork: { w: 0.97 } } },  weapon: { len: 1.3, grip: 0.1, max: 1.78, foot: 0.325, shape: [[-0.325, 0.74, -0.325], [0.68, 0.74, 0.68], [0.78, 1, 0.78]], ember: [0, 0.875, 0], glow: [1.0, 0.2, 0.02], glowLo: 0.12, glowHi: 0.4 }, censer: { max: 0.33 } },
         // (the portrait: the weapon arm left as DC3D's idle holds it, the staff upright beside the body - the default rest tips the
         // weapon down and a 1.3 m staff then lay across the picture; framed on the body alone, so the tall staff does not shrink a
         // small figure in the frame)
@@ -122,6 +122,10 @@
   // in both hands with DC3D's own two-hand pose and that blow (a number: the chop), the left hand put on the art's own haft (offHand)
   // helm: `closed` (no face opening: the whole head, tusks, snout and hair, is kept inside the steel), `snout` how much of a muzzle
   // past the brim of an open helm is left; `small` a short body's own numbers (SMALL_H); `max` a held piece's longest, real metres;
+  // a helm's `gap`: how far inside its shell the head is kept (metres: a hood that hangs down to the neck, which bends in it);
+  // a helm's `keep`: what stands further than this out of it (metres: horns through a circlet) is left out, not drawn in;
+  // a helm's `sy` `sz` its height and depth over its width's scale, `dz` forward (metres), `tip` turned back (< 0) or down over the brow
+  // (radians), `on` { body key: its own numbers there }: a head with horns, a crest or a tight knot of hair
   // `shape` [[art y, width factor, new y] ...]: a piece's profile redrawn along its height (a thinner haft, a smaller head)
   var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9, small: { w: 1.1, shrink: 0.75, top: 0.012 } }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78, small: { h: 0.64 } },
     // an off-hand blade's length and grip (DC3D's offWpn frame: as the weapon's)
@@ -731,14 +735,18 @@
       var bb = headBox(c.d, c.mesh, r);
       if (!bb) return;
       var u = c.unit(r.head), mpu = u / c.k;   // metres per head unit
-      var F = fitOf(c.set, 'helm', c.real), hw = (bb.max.x - bb.min.x) * mpu * (HEADW[c.key] || [1])[0], pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
+      var F = fitOf(c.set, 'helm', c.real), on = F.on && F.on[c.key]; if (on) for (var kk in on) F[kk] = on[kk];
+      var hw = (bb.max.x - bb.min.x) * mpu * (HEADW[c.key] || [1])[0], pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
       var s = F.w * hw / aw;
       var cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2 - (HEADW[c.key] || [1, 0])[1] / mpu, top = bb.max.y * mpu + F.top;
-      P.m.scale.setScalar(s / mpu);
-      P.m.position.set(cx - (pb[0] + pb[3]) / 2 * s / mpu, (top - pb[4] * s) / mpu, cz - (pb[2] + pb[5]) / 2 * s / mpu);
+      // (tipped about its own middle; its height and depth by their own factors)
+      var sy = s * (F.sy || 1), sz = s * (F.sz || 1);
+      P.m.scale.set(s / mpu, sy / mpu, sz / mpu); P.m.rotation.x = F.tip || 0;
+      V1.set((pb[0] + pb[3]) / 2 * s, (pb[1] + pb[4]) / 2 * sy, (pb[2] + pb[5]) / 2 * sz).applyEuler(P.m.rotation);
+      P.m.position.set(cx - V1.x / mpu, (top - ah * sy / 2 - V1.y) / mpu, cz + ((F.dz || 0) - V1.z) / mpu);
       r.head.add(P.m);
       hb.scale.setScalar(F.shrink); B.headBone = hb;
-      tuckHead(B, P.m, { closed: !!F.closed, snout: F.snout, gap: (F.closed ? 0.012 : 0.006) * c.k });
+      tuckHead(B, P.m, { closed: !!F.closed, snout: F.snout, keep: F.keep != null ? F.keep * c.k : null, gap: (F.gap || (F.closed ? 0.012 : 0.006)) * c.k });
       B.shown.helm = name;
     }
     // the head kept inside what is worn on it: the points the head bone carries that stand out through the helm (or the hat) are drawn
@@ -783,6 +791,7 @@
         var x = V1.x - cx, y = V1.y - cy, z = V1.z - cz, r = Math.hypot(x, y, z), was = V2.copy(V1);
         if (r < 1e-6) return;
         var lim = map[bin(x, y, z, r)];
+        if (lim < 1e8 && o.keep != null && r > lim + o.keep) return;   // (horns, ears and a knot of hair outside a circlet stay out)
         if (lim < 1e8 && r > lim - o.gap) { var f = Math.max(0.2 * r, lim - o.gap) / r; V1.set(cx + x * f, cy + y * f, cz + z * f); }
         else if (o.snout != null && V1.z > bb.max.z) V1.z = bb.max.z + (V1.z - bb.max.z) * o.snout;
         if (V1.equals(was)) return;
