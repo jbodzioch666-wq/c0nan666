@@ -387,3 +387,5 @@ The user's art: `~/Tools/comfy-gen/afk-user-stalker/{body,detail,gear}_sheet.jpg
   very top is made clean ..." (33800). TRELLIS turned it round: the hood is at the model's back.
 - Traps: one collapse of hair and face together spends every triangle on the strands and leaves holes for a face: pieces. `gearfin.py` keeps `*_raw` maps: never delete them without a new bake. A TRELLIS body with a shaved head
   grows a ponytail behind. Points two millimetres apart blur the tooling: the clothes are painted again texel by texel (`finish.py --views`).
+- No new pictures. The strap's leather: the lower band of `st_quivs_32301.png` (box 358 1116 424 1158, slope 0.045). Traps: never start low.py before place.py has written its file, nor two rigs of one body at once: the maps and the unwrap of different
+  builds get mixed.
