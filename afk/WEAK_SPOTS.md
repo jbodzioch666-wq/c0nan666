@@ -33,7 +33,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   (2026-12-21)
 - **No hood for the Hexbinder**: a hood over the ram's horns was not tried (the horns curl over the ears); the set has
   no helm, so a worn head item does not show on the hex body. (2026-12-21)
-- **Half-Orcs and Halflings remade (the commit "art round 1", 2026-12-21)**: the tusks, mouths, hair, skin, mantle, greataxe, confetti
+- **Half-Orcs and Halflings remade (9d0b72c, 2026-12-21)**: the tusks, mouths, hair, skin, mantle, greataxe, confetti
   atlas, proportions and blades of the old list are gone. What is left of them, all small:
   - *The hair knot* is a loop with a gap under it from the side (TRELLIS's tail pressed up into the knot), not a round bun.
   - *The Bloodreaver's nape*: behind the ear, where the head meets the mantle's dark lining, a ragged dark and pale edge close up.
