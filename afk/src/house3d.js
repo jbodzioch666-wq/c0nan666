@@ -217,9 +217,11 @@
     r.furn = function (key, kind, x, y, z, ry, o) { add(key, 'furn', [kind, x, y, z, ry], o); }; r.lamp = function (key, x, y, z, col, k, dist, fl) { add(key + ':lamp:' + k, 'lamp', [x, y, z, col, k, dist, fl]); };
     r.glow = function (key, x, y, z, s, col, op) { add(key + ':glow', 'glow', [x, y, z, s, col, op]); }; r.flame = function (key, x, y, z, s) { add(key + ':flame:' + s.toFixed(2), 'flame', [x, y, z, s]); }; r.shade = function (key, x, z, w, d) { add(key + ':shade', 'shade', [x, z, w, d]); };
     r.tool = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name, 'art', ['*' + name, x, y, z, rx, ry, rz], o); };
+    // many of one prop at [x, y (its middle), z, shade], drawn as one: half its height; one(B, q) draws a single one while the file is missing
+    r.boards = function (key, name, list, half, one) { add(key, 'boards', [name, list, half, one]); };
     r.creature = function (key, what, o) { add(key, 'creature', [what], o); }; r.art = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name, 'art', [name, x, y, z, rx, ry, rz], o); };
     // a lit candle: a flame at (x, y, z) and its glow; stick / dish: with its holder and wax, h high
-    r.candle = function (key, x, y, z, s) { r.flame(key, x, y, z, s || 0.17); r.glow(key, x, y + 0.02, z, 0.26, CANDLE, 0.55); };
+    r.candle = function (key, x, y, z, s) { r.flame(key, x, y - 0.004, z, (s || 0.17) * 1.6); r.glow(key, x, y + 0.025, z, 0.3, CANDLE, 0.75); };
     r.stick = function (key, x, y, z, h, holder, m) { r.make(key, function (B) { B.candle(x, y, z, h, holder || 'stick', m); }); r.candle(key + 'f', x, y + (holder === 'dish' ? 0.005 : 0.182) + h + 0.006, z); };
     r.box = null; return r;
   }
@@ -254,6 +256,10 @@
     else if (e.k === 'shade') { on.o = P.contact(a[0], a[1], a[2], a[3], 1, g); on.o.position.y = 0.006; }
     else if (e.k === 'art') { on.o = new T.Group(); on.o.position.set(a[1], a[2], a[3]); on.o.rotation.set(a[4] || 0, a[5] || 0, a[6] || 0); g.add(on.o); P.pend++;
       artData(a[0]).then(function (d) { return d ? artMesh(T, d, P.mats.steel.m.envMap) : null; }).then(function (m) { P.pend--; if (!m || P.dead || on.gone) return; if (o.fit) { var bb = new T.Box3().setFromObject(m), s = bb.getSize(new T.Vector3()); var c = bb.getCenter(new T.Vector3()), k = o.fit / Math.max(s.x, s.y, s.z); m.position.set(-c.x * k, (o.foot ? -bb.min.y : -c.y) * k, (o.back ? -bb.min.z : -c.z) * k); m.scale.setScalar(k); } P.add(m, { into: on.o, glint: j.glint }); }, function () { P.pend--; }); }
+    else if (e.k === 'boards') { on.o = new T.Group(); g.add(on.o); P.pend++; var stand = function () { P.add(made(function (B) { a[1].forEach(function (q) { a[3](B, q); }); }), { into: on.o, glint: j.glint }); };
+      (window.AFKProps ? window.AFKProps.load(a[0]) : Promise.resolve(null)).then(function (m) { P.pend--; if (P.dead || on.gone) return; var src = null; if (m) m.traverse(function (x) { if (x.isMesh && !src) src = x; }); if (!src) { stand(); return; }
+        var im = new T.InstancedMesh(src.geometry, src.material, a[1].length), mx = new T.Matrix4(), cl = new T.Color(); a[1].forEach(function (q, i) { im.setMatrixAt(i, mx.makeTranslation(q[0], q[1] - a[2], q[2])); im.setColorAt(i, cl.setRGB(q[3], q[3], q[3])); }); im.computeBoundingSphere(); P.add(im, { into: on.o, shared: true, glint: j.glint });
+      }, function () { P.pend--; if (!P.dead && !on.gone) stand(); }); }
     else if (e.k === 'creature') { var f = P.creature(a[0], { x: (X[j.id] + o.x) * U, z: o.z * U, yaw: o.yaw || 0, y: (o.y || 0) * U, scale: o.scale || 1, clip: o.clip, coat: o.coat }); if (f) { on.fig = f; if (o.tune) o.tune(f, P); } }
   }
 
@@ -295,9 +301,9 @@
     hawk:  { n: 1, base: { f: FEET, hx: -0.05, l: [0.12, 0.43, 0.02] }, keys: { A: { g: [-0.06, 0.62, 0.26] }, B: { g: [-0.04, 0.64, 0.29] } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
     read:  { n: 1, base: { f: FEET, hx: 0.36 }, keys: { A: { g: [-0.055, 0.555, 0.175], l: [0.055, 0.555, 0.175] }, B: { g: [-0.055, 0.56, 0.175], l: [0.055, 0.56, 0.175], hx: 0.42 } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
     count: { n: 1, base: { f: FEET, ln: 0.34, hx: 0.3 }, keys: { A: { g: [-0.12, 0.425, 0.27], l: [0.1, 0.415, 0.26] }, B: { g: [-0.05, 0.47, 0.29], l: [0.1, 0.415, 0.26] }, C: { g: [0.02, 0.425, 0.3], l: [0.1, 0.415, 0.26] } }, track: [[0, 'A'], [0.15, 'A'], [0.35, 'B'], [0.5, 'C'], [0.65, 'C'], [0.82, 'B'], [1, 'A']] },
-    muse:  { n: 1, base: { f: FEET, hx: -0.2 }, keys: { A: { g: [0.0, 0.7, 0.105], l: [-0.045, 0.52, 0.115] }, B: { g: [0.0, 0.705, 0.105], l: [-0.045, 0.523, 0.115], hx: -0.12, tw: 0.08 } }, track: [[0, 'A'], [0.4, 'A'], [0.55, 'B'], [0.85, 'B'], [1, 'A']] },
+    muse:  { n: 1, base: { f: FEET, hx: -0.2 }, keys: { A: { g: [-0.005, 0.7, 0.07], l: [-0.045, 0.52, 0.1] }, B: { g: [-0.005, 0.705, 0.07], l: [-0.045, 0.523, 0.1], hx: -0.12, tw: 0.08 } }, track: [[0, 'A'], [0.4, 'A'], [0.55, 'B'], [0.85, 'B'], [1, 'A']] },
     pray:  { n: 1, base: { d: 0.2, ln: 0.1, hx: 0.4, f: KNEEL }, keys: { A: { g: [-0.022, 0.4, 0.15], l: [0.022, 0.4, 0.15] }, B: { g: [-0.022, 0.405, 0.15], l: [0.022, 0.405, 0.15], ln: 0.13 } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
-plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [0.0, 0.7, 0.105], l: [-0.045, 0.52, 0.115], tw: -0.1 }, B: { g: [0.0, 0.704, 0.105], l: [-0.045, 0.523, 0.115], tw: 0.18, hx: -0.04 } }, track: [[0, 'A'], [0.35, 'A'], [0.5, 'B'], [0.85, 'B'], [1, 'A']] }
+plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [-0.005, 0.7, 0.07], l: [-0.045, 0.52, 0.1], tw: -0.1 }, B: { g: [-0.005, 0.704, 0.07], l: [-0.045, 0.523, 0.1], tw: 0.18, hx: -0.04 } }, track: [[0, 'A'], [0.35, 'A'], [0.5, 'B'], [0.85, 'B'], [1, 'A']] }
   };
   if (window.AFKWork) for (var hm in HOME) { HOME[hm].kind = 'loop'; HOME[hm].at = null; HOME[hm].tool = null; window.AFKWork.TRADES['home_' + hm] = HOME[hm]; }
   var STOOL = { gnome: 0.22, halfling: 0.18, dwarf: 0.1 };   // (the footstool a short hero rests the feet on, metres)
