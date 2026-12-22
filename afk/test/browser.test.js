@@ -1288,13 +1288,14 @@ async function bodyKit() {
     if (rig.weapon) { let art = null; rig.weapon.traverse((m) => { if (m.isMesh && m.userData.afkOwn) art = m; }); if (art) { const h = rig.arms[0].hand.localToWorld(rig.afkFist(0)), c = art.getWorldScale(new THREE.Vector3()).x; art.worldToLocal(h); gripD = Math.hypot(h.x, h.z) * c / (f.h.e.dcH || 0.86); if (!(h.y > art.geometry.boundingBox.min.y - 0.02 && h.y < art.geometry.boundingBox.max.y)) gripD = 9; } }   // (from the closed fist's middle to the art's own handle line)
     return { body: i.heroBody, g: i.heroGear, wpnHidden: dc(rig.weapon), shHidden: dc(rig.shield), wpnOwn: own(rig.weapon), shOwn: own(rig.shield), helmOn: own(rig.head), gripD };
   });
-  const helmOf = (keep, face) => page.evaluate(([keep, face]) => {   // (keep: a circlet's: what stands out further than this, in metres, under FIT's `keep` (0.02), the shell being read in other bins here - horns, ears, a crest - is meant to, and at the ring itself the horns lie on it: only what is under it, behind the veil, is looked at; face: an open hood's: the jaw and cheeks before this, in the art's metres, look out of its opening, and the nape's points that go half with the neck pass under its rim as the head turns; nor does what is lower than all of the piece - the ears under a cap - come through it)
+  const helmOf = (keep, face) => page.evaluate(([keep, face]) => {   // (keep: a circlet's: what stands out further than this, in metres, under FIT's `keep` (0.02), the shell being read in other bins here - horns, ears, a crest - is meant to, and at the ring itself the horns lie on it: only what is under it, behind the veil, is looked at; face: an open hood's: the jaw and cheeks before this, in the art's metres, look out of its opening, and the nape's points that go half with the neck pass under its rim as the head turns; nor does what is lower than the piece's rim on that side - the ears under a cap - come through it)
     const f = __afk.scene.heroFig, B = f.afkBody, m = B.mesh, T = THREE, H = f.h.e.dcH, rig = f.h.e.rig, V = new T.Vector3(); let hm = null; rig.head.traverse((o) => { if (/^afkGear:.*_helm$/.test(o.name)) hm = o; });
     f.h.object3D.updateMatrixWorld(true); const inv = new T.Matrix4().copy(hm.matrixWorld).invert(), bx = hm.geometry.boundingBox, c = bx.getCenter(new T.Vector3()), N = 24, map = {}, near = {}, kp = keep * H / 1.75 / hm.getWorldScale(new T.Vector3()).x;
     const key = (v) => { const r = v.length(); return Math.floor(Math.acos(v.y / r) / Math.PI * N) + ':' + Math.floor((Math.atan2(v.x, v.z) / Math.PI + 1) * N); };
     const pa = hm.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { V.fromBufferAttribute(pa, i).sub(c); const k = key(V); map[k] = Math.max(map[k] || 0, V.length()); near[k] = Math.min(near[k] || 9, V.length()); }
     if (keep) { const ix = hm.geometry.index, W = [0, 1, 2].map(() => new T.Vector3()); for (let i = 0; i < ix.count; i += 3) { W.forEach((w, j) => w.fromBufferAttribute(pa, ix.getX(i + j)).sub(c)); for (let a = 0; a <= 3; a++) for (let b = 0; b <= 3 - a; b++) { V.set(0, 0, 0).addScaledVector(W[0], a / 3).addScaledVector(W[1], b / 3).addScaledVector(W[2], (3 - a - b) / 3); const k = key(V); near[k] = Math.min(near[k] || 9, V.length()); } } }
-    let out = 0; B.headSkin.w.forEach(([i, w]) => { if (w < (face < 9 ? 0.8 : 0.6)) return; m.getVertexPosition(i, V); m.localToWorld(V).applyMatrix4(inv).sub(c); const r = map[key(V)]; if (r && V.z < face && (face === 9 || V.y > bx.min.y - c.y + 0.006) && !(keep && V.y > 0.02) && V.length() > r * 1.02 && !(keep && V.length() > near[key(V)] + kp)) out++; });
+    const rim = {}, azOf = (v) => Math.floor((Math.atan2(v.x, v.z) / Math.PI + 1) * 18) % 36; for (let i = 0; i < pa.count; i++) { V.fromBufferAttribute(pa, i).sub(c); const a = azOf(V); if (rim[a] == null || V.y < rim[a]) rim[a] = V.y; } const rimAt = (v) => { const a = azOf(v), q = [rim[a], rim[(a + 1) % 36], rim[(a + 35) % 36]].filter((y) => y != null); return q.length ? Math.max(...q) : bx.min.y - c.y; };
+    let out = 0; B.headSkin.w.forEach(([i, w]) => { if (w < (face < 9 ? 0.8 : 0.6)) return; m.getVertexPosition(i, V); m.localToWorld(V).applyMatrix4(inv).sub(c); const r = map[key(V)]; if (r && V.z < face && (face === 9 || V.y > rimAt(V) + 0.006) && !(keep && V.y > 0.02) && V.length() > r * 1.02 && !(keep && V.length() > near[key(V)] + kp)) out++; });
     const sc = hm.getWorldScale(new T.Vector3()).x; return { out, w: (bx.max.x - bx.min.x) * sc / H, tucked: B.tucked };
   }, [keep || 0, face || 9]);
   const lenOf = (nm) => page.evaluate((nm) => { const m = __afk.scene.heroFig.h.object3D.getObjectByName('afkGear:' + nm); const b = m.geometry.boundingBox; return (b.max.y - b.min.y) * m.getWorldScale(new THREE.Vector3()).y * 1.75 / 0.86; }, nm);
@@ -1895,10 +1896,11 @@ test('hero-body-lantern', async () => {
   await prep(page, 13, 4);
   await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
   await waitStage(page, true);
-  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'lantern' && !i.heroPending && g && g.weapon && g.censer; }, null, 60000);
+  await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'lantern' && !i.heroPending && g && g.weapon && g.censer && g.helm; }, null, 60000);
   await sleep(600);
   const lt = await lanternOf();
-  check(lt.g.weapon === 'lantern_mace' && lt.g.censer === 'lantern_relic' && !lt.g.shield && !lt.g.helm && !lt.g.book && !lt.g.cape, 'lantern gear ' + JSON.stringify(lt.g));
+  check(lt.g.weapon === 'lantern_mace' && lt.g.censer === 'lantern_relic' && !lt.g.shield && lt.g.helm === 'lantern_helm' && !lt.g.book && !lt.g.cape, 'lantern gear ' + JSON.stringify(lt.g));
+  const wh_lantern = await helmOf(0, 0.06); check(wh_lantern.out === 0 && wh_lantern.tucked > 0, 'the head stands out through lantern_helm ' + JSON.stringify(wh_lantern));
   check(lt.wpnHidden.length && lt.wpnHidden.every(Boolean) && lt.tomeHidden.length && lt.tomeHidden.every(Boolean) && lt.tomeLet, 'DC3D mace or tome still drawn ' + JSON.stringify(lt));
   check(lt.maceIn && lt.lampIn && lt.maceD < 0.03 && lt.hang > 0.05 && lt.glow > 0.5, 'mace / lantern not in the hands, or no flame ' + JSON.stringify(lt));
   check(Math.abs(lt.dcH - 0.929) < 0.02, 'the Dragonborn is not its rig height ' + lt.dcH);
@@ -1981,6 +1983,7 @@ test('hero-body-lantern', async () => {
   await sleep(400);
   const hlt = await lanternOf();
   check(hlt.g.weapon === 'lantern_mace' && hlt.g.censer === 'lantern_relic' && hlt.maceIn && hlt.lampIn && hlt.maceD < 0.03 && hlt.wpnHidden.every(Boolean) && hlt.tomeHidden.every(Boolean), 'human lanternbearer gear ' + JSON.stringify(hlt));
+  check(await page.evaluate(() => __afk.scene.info().heroGear.helm) === 'lantern_helm', 'no lantern_helm on a Human'); const hh_lantern = await helmOf(0, 0.06); check(hh_lantern.out === 0, 'a Human head stands out through lantern_helm ' + JSON.stringify(hh_lantern));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-lantern.png') });
 });
 // the new-game screen's pictures
