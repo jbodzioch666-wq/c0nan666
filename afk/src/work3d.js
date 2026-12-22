@@ -632,7 +632,7 @@
         });
         if (!bb.isEmpty()) V1.set((bb.min.x + bb.max.x) / 2, bb.max.y - (bb.max.y - bb.min.y) * 0.04, (bb.min.z + bb.max.z) / 2 - (bb.max.z - bb.min.z) * 0.04);
         else { hd.getWorldPosition(V1); V2.set(0, 0, 0); O.localToWorld(V2); V1.y = V2.y + hH * 0.985; hd.worldToLocal(V1); }
-        P.g.position.copy(V1); P.g.rotation.set(0, 0, 0); P.g.scale.setScalar(k / ws.x); hd.add(P.g);
+        P.g.position.copy(V1); P.g.rotation.set(r.afkHatTip || 0, 0, 0); P.g.scale.setScalar(k / ws.x); hd.add(P.g);   // (afkHatTip, body3d: tipped back off a snout)
         P.headBox = bb.isEmpty() ? null : [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]; P.bodyBox = r.afkHeadBox || null;
       } else {
         var hp = r.hips; hp.getWorldScale(ws);

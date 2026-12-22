@@ -1,0 +1,18 @@
+# run.sh workdir [body ...] : the Gnomes and the Dragonborn from their raw models and pictures to afk/art/heroes/ (2026-12-21; about 15 minutes,
+# up to 8 GB of memory). workdir (a C:/... path): m/<body>_trellis.glb and m/<body>.png, the two heads m/gnome_head.glb and m/dragon_head.glb,
+# r/<body>_f.png, _b.png, r/gn_s.png and each one's cut-out (...m.png, matte.py).
+T=$(cd "$(dirname "$0")/.." && pwd); TW=$(cygpath -m "$T"); W=$1; shift; cd "$W" || exit 1; mkdir -p b; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
+export UVCHART=60 FACEZ=9 FACES=33000
+body() {   # name, bust glb, its json, HEADZ (the chin), UVSMOOTH, the bust's triangles, description
+  bash "$T/run1.sh" $1 "$W/m/$1_trellis.glb" "$W/m/$1.png" "$W/b" | tail -1; python "$TW/register.py" "$W/b" $1 r/$1_f.png r/$1_b.png | tail -3
+  python "$TW/bust.py" b $1 m/$2 "$3" || return 1; rm -f b/$1_bust.log; "$BL" -b --factory-startup -P "$(cygpath -w "$T/bust.py")" -- "$W/b" $1
+  until grep -q "^done\|Trace" b/$1_bust.log 2>/dev/null; do sleep 1; done; tail -2 b/$1_bust.log; NOBEND=1 python "$TW/register.py" "$W/b" $1 r/$1_f.png r/$1_b.png | tail -2
+  case $1 in pyro) side="647 4405";; gnwork) side="619 4402";; *) side="";; esac; [ -n "$side" ] && SIDEONLY=1 python "$TW/register.py" "$W/b" $1 r/$1_f.png r/$1_b.png r/gn_s.png 0.895 3995 $side
+  rm -f b/$1_*orig* b/$1_col_s2.png b/$1_nrm_s2.png; HEADZ=$4 UVSMOOTH=$5 BUSTF=$6 bash "$T/run2.sh" $1 "$W/b" $FACES | grep -E "Error|done"; bash "$T/run3.sh" $1 "$W/b" | tail -2
+  python "$TW/photobake.py" b $1 --bump 2.0 --tone 0.62; python "$TW/pack.py" b $1 "$7"; }
+for n in ${*:-pyro gnwork lantern dbwork}; do case $n in
+pyro) body pyro gnome_head.glb '{"fit":[0.86,1.09],"ax":[-0.002,0.84,0.012,0.88],"neck":[[0.83,0.07],[0.868,0.062],[0.884,0.075],[0.892,0.2]],"skin":[[0.48,0.29,0.23,0.07],0.87],"clear":[[-0.2,0.878],[0.0,0.888],[0.03,0.905],[0.2,0.905]],"nearz":0.845,"near":0.003,"keepcol":[[1,0.13,0.13,0.17]],"viewz":0.9}' 0.885 14 12000 "a Gnome Pyromancer, a slight old man with white swept-back hair and a short beard, a dark red wool robe with a charred tattered hem under a charcoal over-robe, belt pouches";;
+gnwork) body gnwork gnome_head.glb '{"fit":[0.86,1.09],"ax":[-0.014,0.84,0.0,0.885],"neck":[[0.83,0.06],[0.84,0.058],[0.875,0.054],[0.888,0.066],[0.893,0.2]],"skin":[[0.48,0.29,0.23,0.07],0.87],"taperb":[[0.86,0.6],[0.905,0.66],[0.922,0.85],[0.94,1]],"drop":[0.872,1.5],"keepcol":[[1,0.94,0.88,0.02]],"keepz":0.905,"clear":[[-0.2,0.885],[-0.06,0.89],[0.0,0.9],[0.03,0.904],[0.2,0.905]],"nearz":0.845,"near":0.003,"dark":0.13,"viewz":0.9}' 0.885 10 12000 "a Gnome in work clothes: a linen shirt, a brown wool waistcoat, wool trousers, boots";;
+lantern) body lantern dragon_head.glb '{"yaw":90,"at":{"s":0.43,"d":[0,-0.066,1.707]},"ax":[0.0,1.5,0.02,1.6],"taper":[[1.54,0.92],[1.60,0.95],[1.70,1]],"drop":[1.585,2.6,0.7],"clear":[[-0.4,1.6],[-0.05,1.615],[0.3,1.615]],"x":0.17,"nearz":1.5,"near":0.004,"keepcol":[[1,1,1,0.045]],"keepz":2,"skin":[[0.51,0.28,0.21,0.09],1.585,0.04],"viewz":1.6}' 1.60 12 13000 "a Dragonborn Lanternbearer, bronze-brown scales and a crest of bony spines, steel plate over mail, a cream linen skirt, a brass lantern at the belt";;
+dbwork) body dbwork dragon_head.glb '{"yaw":90,"at":{"s":0.43,"d":[0,-0.066,1.707]},"ax":[0.0,1.5,0.015,1.6],"taper":[[1.54,0.76],[1.60,0.84],[1.70,1]],"taperb":[[1.54,0.8],[1.66,0.78],[1.70,0.88],[1.76,1]],"drop":[1.59,2.4,0.5],"clear":[[-0.4,1.6],[-0.12,1.6],[0.0,1.635],[0.04,1.666],[0.3,1.666]],"x":0.17,"nearz":1.53,"near":0.002,"dark":0.13,"keepcol":[[1,0.95,0.86,0.05]],"keepz":1.668,"viewz":1.6}' 1.62 10 13000 "a Dragonborn in work clothes: a linen shirt, a laced dark leather vest, grey wool trousers, boots";;
+esac; done

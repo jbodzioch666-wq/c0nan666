@@ -25,19 +25,31 @@ for b, h, t in BONES:
     eb = arm.edit_bones.new(b); eb.head = J[h].tolist(); eb.tail = J[t].tolist()
 for b, p in PARENT.items(): arm.edit_bones[b].parent = arm.edit_bones[p]
 bpy.ops.object.mode_set(mode='OBJECT')
-bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
-bpy.ops.object.parent_set(type='ARMATURE_AUTO')
-n = len(me.vertices)
-W = np.zeros((n, len(HOSTS)))
-for gi, g in enumerate(lo.vertex_groups):
-    if g.name not in HOSTS: continue
-    hi_ = HOSTS.index(g.name)
-    for v in me.vertices:
+n = len(me.vertices); V = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3)
+# a head made on its own (bust.py): which points are its (nearer the bust's points than the body's)
+_c = os.path.join(outd, name + '_C.npz'); Z_ = np.load(_c) if os.path.exists(_c) else None; bust = None
+if Z_ is not None and 'part' in Z_.files:
+    from mathutils.kdtree import KDTree
+    VV, pt = np.load(os.path.join(outd, name + '_V.npy')), Z_['part'] > 0.5
+    def near(P):
+        P = P[::2]; t = KDTree(len(P)); [t.insert(p_, i_) for i_, p_ in enumerate(P.tolist())]; t.balance(); return np.array([t.find(v)[2] for v in V.tolist()])
+    bust = near(VV[pt]) < near(VV[~pt & (VV[:, 2] > J['torso'][2])])
+def heat(ob):   # Blender's automatic weights, points x HOSTS
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
+    bpy.ops.object.parent_set(type='ARMATURE_AUTO'); w = np.zeros((len(ob.data.vertices), len(HOSTS))); hs = {g.index: HOSTS.index(g.name) for g in ob.vertex_groups if g.name in HOSTS}
+    for v in ob.data.vertices:
         for ge in v.groups:
-            if ge.group == g.index: W[v.index, hi_] = ge.weight
+            if ge.group in hs: w[v.index, hs[ge.group]] = ge.weight
+    return w
+W = None
+if bust is not None:   # (the body weighted without the bust: its neck, reaching down inside the clothes, hid the spine from them, and a vest's upper back went to the arms)
+    import bmesh
+    c2 = lo.copy(); c2.data = me.copy(); bpy.context.scene.collection.objects.link(c2); bm = bmesh.new(); bm.from_mesh(c2.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i_] for i_ in np.where(bust)[0]], context='VERTS'); bm.to_mesh(c2.data); bm.free()
+    Wb = heat(c2); bpy.data.objects.remove(c2)
+W = heat(lo)
+if bust is not None: W[~bust] = Wb
 empty = W.sum(1) < 1e-6
 print('verts', n, 'unweighted', int(empty.sum()))
-V = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3)
 # unweighted points (heat weighting failed somewhere): the nearest bone segment
 def segd(p, a, b):
     ab = b - a; t = np.clip(((p - a) @ ab) / (ab @ ab), 0, 1); return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
@@ -45,16 +57,23 @@ D = np.stack([segd(V, J[h], J[t]) for b, h, t in BONES], 1)
 order = [HOSTS.index(b) for b, h, t in BONES]
 if empty.any():
     nb = np.argmin(D[empty], 1); W[np.where(empty)[0], np.array(order)[nb]] = 1
+# a head made on its own (bust.py): the clothes round it ride the chest, never the neck (a collar and a vest's upper back swung up behind when
+# the head bowed), and the foot of the bust's neck, inside them, rides the chest too, giving way to the neck's own weights above the neck joint
+if bust is not None:
+    iT, iN, iH = [HOSTS.index(q) for q in ('torsoIn', 'neck', 'head')]; h_ = V[:, 2].max() / 1.75
+    k = np.where(bust, np.clip((J['neck'][2] + 0.045 * h_ - V[:, 2]) / (0.06 * h_), 0, 1), 1.0); mv = (W[:, iN] + W[:, iH]) * k; W[:, iT] += mv; W[:, iN] *= 1 - k; W[:, iH] *= 1 - k
+    print('bust points', int(bust.sum()), 'moved to the chest', int((mv > 0.2).sum()))
 # the skirt: between zlo and zhi, points outside the thigh (farther than R from its bone) ride mostly on the hips
 sk = spec.get('skirt')
 if sk:
-    zlo, zhi, R = sk
+    zlo, zhi, R = sk[:3]
     dR = segd(V, J['hipR'], J['kneeR']); dL = segd(V, J['hipL'], J['kneeL'])
     d = np.minimum(dR, dL); side = np.where(dR < dL, HOSTS.index('hip-1'), HOSTS.index('hip1'))
     inz = np.clip((zhi - V[:, 2]) / 0.05, 0, 1) * np.clip((V[:, 2] - zlo + 0.02) / 0.04, 0, 1)
     # (not the hands and forearms, which hang at the hem's height in the A-pose: only within the body's width, away from the arms)
     da = np.minimum.reduce([segd(V, J['el' + s], J['wr' + s]) for s in 'RL'] + [segd(V, J['wr' + s], J['hand' + s]) for s in 'RL'])
     k = inz * np.clip((d - R) / 0.03, 0, 1) * np.clip((0.30 - np.abs(V[:, 0])) / 0.04, 0, 1) * np.clip((da - 0.10) / 0.04, 0, 1)
+    if len(sk) > 3: k = k * np.clip((np.minimum(segd(V, J['kneeR'], J['ankleR']), segd(V, J['kneeL'], J['ankleL'])) - sk[3]) / 0.015, 0, 1)   # (a long hem over the boots: what lies this close to a shin is the boot)
     tgt = np.zeros_like(W); tgt[:, HOSTS.index('hips')] = 0.82; tgt[np.arange(n), side] += 0.18
     W = W * (1 - k[:, None]) + tgt * k[:, None]
     print('skirt points', int((k > 0.5).sum()))

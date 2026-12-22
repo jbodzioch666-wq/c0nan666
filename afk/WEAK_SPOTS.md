@@ -49,26 +49,26 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   hard shadow edges; cause not checked), and in the new-game portraits the dark red reads as pink. (2026-12-21, review of art round 1)
 - **Shield in the portraits**: the warden's shield lies tilted almost flat before the hip, not upright. (2026-12-21, review)
 - **The cook's fire**: the flame on the brazier is two plain pale cones close up. Check Depthcrawl for the same. (2026-12-21, review)
-- **Gnome hair (`pyro`, `gnwork`)**: the white hair reads as smooth bright lumps from behind (a plaster-white cap with a few
-  streaks, not strands); `hairfix.py` took its cold blue-white cast, not the shape. (2026-12-21)
-- **Gnome work body (`gnwork`)**: the back of the waistcoat reads blocky and blotched close up (the bake's own colours
-  behind, where the photo did not reach). (2026-12-21)
-- **Gnome Pyromancer body (`pyro`)**: `UVSMOOTH=8` gave the robe big uv islands, but a band of tiny islands is left along
-  two edges of the atlas (the ragged hem and the fringe): those bits are soft; the charred hem is smooth geometry with the
-  fringe painted on. (2026-12-21)
-- **Pyromancer staff (`pyro_staff`)**: the iron claws came out pale grey (the bake's gain), not blackened iron. (2026-12-21)
-- **Pyromancer censer (`pyro_censer`)**: the chain is a single lumpy rod (TRELLIS), its uvs confetti; the brass counts
-  as metal, so the tier tint colours it (copper tier: reddish brass). (2026-12-21)
-- **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body. (2026-12-21)
-
-- **Dragonborn: the crest is lumpy from behind** (lantern, dbwork): TRELLIS made the bony spines as rounded knobs on the
-  back of the head and neck; seen from behind it reads as warts more than a crest. scalefix only fixed its colour. (2026-12-21)
+- **Gnomes and Dragonborn remade (art round 2, 2026-12-21)**: the plaster hair, the blotched waistcoat, the confetti atlas, the pale claws and
+  ferrule, the lumpy chain, the tinted brass, the warts and the grey patches of the old list are gone. What is left of them, all small:
+  - *Gnome hair*: strands from every side, but combed close and dense: from the game's distance the back reads as one smooth silver cap, and the
+    dark forest's rim light turns it a little green-grey. The nape's tips are a thick rolled edge, not loose hairs.
+  - *Gnome beard and cheeks*: the jaw's underside keeps a few pale flecks where the front picture ends; the brows and the folds beside the nose are painted
+    dark, so under the forest's light the face looks harsher than its picture; one small grey-blue smudge on the right of the neck.
+  - *Pyromancer collar*: a small grey patch at the back of the collar's right corner; the sleeves' and the mantle's sides have soft black smears on the
+    red (no picture sees them).
+  - *Shaded sides of the clothes* (gnwork, dbwork: trousers and shirt sleeves from the side): darker patches where the front and the back picture meet.
+  - *Dragonborn crest*: three rows of spines, not one line; the face is broader than the old one and its mouth line reads as a slight smile; the head's
+    scales are olive brown next to the red-brown hands and forearms.
+  - *Lanternbearer*: the steel collar behind the neck is crumpled, with two gaps beside the neck one can look through from close behind; a few small tears at the skirt's left hem (TRELLIS); the hip lantern is soft.
+  - *dbwork's collar*: a ragged corner at the back right and a small brown smudge in its middle.
+  - *lantern_mace*: seven standing blades, but on a round core (TRELLIS and FLUX both fill the middle): heavier than a real flanged mace.
+  - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
+- **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body: a later round. (2026-12-21)
 
 - **Work benches on short heroes**: at the high tables (alchemy, tailoring) a Gnome's or a Halfling's face is half behind the
   table top and what stands on it; only the brazier has a step. The leather apron's neck loop stands up behind a
   kneeling short hero's head. (2026-12-21)
-- **The Dragonborn's brim hat**: the crest is under the crown, but the snout's tip just touches the brim's edge from below
-  when the head is bowed. (2026-12-21)
 - **The Halfling's dirk in the death fall** dips up to 1 cm into the floor on some falls (it stays rigid in the hand; nothing
   rests it as the censer is). (2026-12-21)
 

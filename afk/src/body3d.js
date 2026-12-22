@@ -93,10 +93,10 @@
       set: { weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { weapon: { len: 0.4, grip: 0.01, max: 0.44 }, offhand: { len: 0.3, grip: 0.01, max: 0.34 } } } },
     // the Gnome Pyromancer (1.085 m): white swept-back hair, a short white beard, large ears; a long ember-red wool robe with a charred
     // ragged hem under an open charcoal over-robe, a short padded mantle, a belt with pouches and vials, leather bracers, soft boots; a
-    // gnarled blackened staff with an iron claw cage round a dull ember stone, and a pierced brass censer hung on a short chain from the
+    // gnarled blackened staff with an iron claw cage round a charred ember, its cracks glowing, and a pierced brass censer hung on a short chain from the
     // off hand (in place of DC3D's open tome: the arm hangs, the censer swings); no hood (the wild hair is the look)
     pyro: { cls: 'pyro', people: 'gnome', key: 'pyro', h: 1.085, bare: 'gnwork',
-      set: { weapon: 'pyro_staff', censer: 'pyro_censer', fit: { weapon: { len: 1.3, grip: 0.1, max: 1.78, foot: 0.325, shape: [[-0.325, 0.74, -0.325], [0.68, 0.74, 0.68], [0.78, 1, 0.78]], ember: [0, 0.86, 0] }, censer: { max: 0.33 } },
+      set: { weapon: 'pyro_staff', censer: 'pyro_censer', fit: { weapon: { len: 1.3, grip: 0.1, max: 1.78, foot: 0.325, shape: [[-0.325, 0.74, -0.325], [0.68, 0.74, 0.68], [0.78, 1, 0.78]], ember: [0, 0.875, 0], glow: [1.0, 0.2, 0.02], glowLo: 0.12, glowHi: 0.4 }, censer: { max: 0.33 } },
         // (the portrait: the weapon arm left as DC3D's idle holds it, the staff upright beside the body - the default rest tips the
         // weapon down and a 1.3 m staff then lay across the picture; framed on the body alone, so the tall staff does not shrink a
         // small figure in the frame)
@@ -105,10 +105,12 @@
     // snout, amber slit eyes and a low crest of bony spines over the skull (no tall horns), bronze-brown scales on the head, neck and
     // hands; a steel breastplate with a small gold sun disc and rounded pauldrons over mail sleeves, vambraces, a knee-length cream
     // linen surcoat skirt over a mail skirt, plate greaves and sabatons, a belt with a small brass lantern at the hip; a flanged steel
-    // mace and a hooded iron and brass hand lantern hung from the off hand on its ring (in place of DC3D's tome: the censer's pendulum,
+    // mace and a hand lantern of black iron and brass hung from the off hand by its tall handle (in place of DC3D's tome: the censer's pendulum,
     // its flame and panes glowing - an emissive, no light); no helm (the pictures put a second lizard head in it)
     lantern: { cls: 'lantern', people: 'dragonborn', key: 'lantern', h: 1.89, bare: 'dbwork',
-      set: { weapon: 'lantern_mace', censer: 'lantern_relic', fit: { weapon: { len: 0.62, grip: 0.03, shape: [[0.25, 1, 0.25], [0.33, 0.7, 0.33], [0.597, 0.7, 0.53]] }, censer: { len: 0.34, d: 1.6, max: 0.36, lamp: true, glow: [0.9, 0.42, 0.12], glowLo: 0.5, glowHi: 0.9 } } } }
+      set: { weapon: 'lantern_mace', censer: 'lantern_relic', fit: { weapon: { len: 0.62, grip: 0.03, shape: [[0.25, 1, 0.25], [0.33, 0.7, 0.33], [0.597, 0.7, 0.53]] }, censer: { len: 0.44, d: 1.6, max: 0.46, lamp: true, glow: [0.95, 0.45, 0.13], glowLo: 0.2, glowHi: 0.75 } },
+        // (the portrait: the lantern arm a little out from the skirt, or the lantern hangs behind it)
+        pose: { rest: { w: { sh: [0.45, 0, 0.1], el: 0.5, hand: [2.2, 0, -1.0] }, o: { sh: [0.35, 0, -0.5], el: 0.3 } } } } }
   };
   var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork', halfling: 'hlwork', gnome: 'gnwork', dragonborn: 'dbwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
@@ -129,6 +131,10 @@
     // the world, whatever the arm does: d: damping a second, lean: the furthest it swings from hanging straight down, radians);
     // lamp: it gives light (scene3d's lantern light at its middle)
     censer: { len: 0.28, d: 1.8, lean: 0.48 } };
+  // a head's own width over its points' (the Dragonborn's jaw spines stand out at its sides: a helm fits the skull, the spines lie under it), and how far
+  // the skull's middle lies behind the points' (its snout; metres);
+  // and how much higher a hat sits on it (a share of the head's height: a man's hat came down over its eyes), set back from the snout by a share of its depth and tipped back off it (radians)
+  var HEADW = { dbwork: [0.8, 0.045, 0.2, 0.2, -0.4], lantern: [0.8, 0.045, 0.2, 0.2, -0.4] };
   // the bodies whose long skirts swing (skirt(): four panels hung at the waist)
   var STRAY = { lantern: 0.21, hex: 0.27, warden: 0.33, vow: 0.4 };
   var SKIRTS = { hex: 1, pyro: 1, lantern: 1 };
@@ -263,6 +269,7 @@
       if (opt.side) m.side = opt.side;
       var tint = new T.Color(opt.noTint ? '#ffffff' : METAL_TINT[i]);
       if (mr) { m.roughnessMap = mr; m.metalnessMap = mr; m.metalness = opt.metal || 0.62; m.roughness = opt.noTint ? 1 : METAL_ROUGH[i] * (opt.rough || 1); }
+      // (the map's R: 1 takes the tier's tint, 0 is metal of its own colour - brass)
       // (opt.glow [r, g, b]: the piece's bright texels - a lantern's flame and lit panes - give off that light; an emissive only, no
       // light of its own: a new point light would change every program's light count and rebuild them all)
       var tintOn = !!(mr && !opt.noTint), glow = opt.glow ? new T.Color(opt.glow[0], opt.glow[1], opt.glow[2]) : null;
@@ -271,7 +278,7 @@
           var pre = '', fs = sh.fragmentShader;
           if (tintOn) {
             sh.uniforms.uTint = { value: tint }; pre += 'uniform vec3 uTint;\n';
-            fs = fs.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, texture2D(metalnessMap, vMetalnessMapUv).b);');
+            fs = fs.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, texture2D(metalnessMap, vMetalnessMapUv).b * smoothstep(0.55, 0.85, texture2D(metalnessMap, vMetalnessMapUv).r));');
           }
           if (glow) {
             sh.uniforms.uGlow = { value: glow }; pre += 'uniform vec3 uGlow;\n';
@@ -279,7 +286,7 @@
           }
           sh.fragmentShader = pre + fs;
         };
-        m.customProgramCacheKey = function () { return 'afkbody-' + (tintOn ? 'tint' : '') + (glow ? '-glow' : ''); };
+        m.customProgramCacheKey = function () { return 'afkbody-' + (tintOn ? 'tint' : '') + (glow ? '-glow' + (opt.glowLo || 0.45) + '-' + (opt.glowHi || 0.8) : ''); };
       }
       m.userData.tint = tint; m.userData.glow = glow; m.userData.afkBody = true;
       return m;
@@ -365,7 +372,7 @@
       var B = { n: ++ATTN, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {} };
       // the body's own head (the points the head bone carries, in the head joint's frame, as bound): work3d seats its hats on it - DC3D's
       // own head mesh, hidden inside, is smaller and lower than a crested or long-haired head (the Dragonborn's cap sat over its eyes)
-      var hb0 = headBox(d, mesh, r); if (hb0) { r.afkHeadBox = [hb0.min.x, hb0.min.y, hb0.min.z, hb0.max.x, hb0.max.y, hb0.max.z]; B.headBoxOf = r; }
+      var hb0 = headBox(d, mesh, r); if (hb0) { r.afkHeadBox = [hb0.min.x, hb0.min.y, hb0.min.z, hb0.max.x, hb0.max.y + (hb0.max.y - hb0.min.y) * (HEADW[key] ? HEADW[key][2] : 0), hb0.max.z - (hb0.max.z - hb0.min.z) * (HEADW[key] ? HEADW[key][3] : 0)]; B.headBoxOf = r; } r.afkHatTip = HEADW[key] ? HEADW[key][4] : 0;
       // (the head's points and their share of the head bone, with the way from the bound body to the head joint: tuckHead works from these)
       var hi0 = d.hosts.indexOf('head'), si0 = g.attributes.skinIndex, sw0 = g.attributes.skinWeight, hw0 = [];
       for (var v0 = 0; v0 < si0.count; v0++) { var hq = 0; for (var j0 = 0; j0 < 4; j0++) if (si0.getComponent(v0, j0) === hi0) hq += sw0.getComponent(v0, j0); if (hq > 0.05) hw0.push([v0, Math.min(1, hq)]); }
@@ -373,7 +380,7 @@
       r.afkTuck = function (obj) { if (!(B.shown && B.shown.helm)) tuckHead(B, obj, { gap: 0.012 * kb, low: 0.12 }); };   // (work3d's hats)
       if (SKIRTS[key]) skirt(B, { r: r, fo: fo, k: kb, J: J, d: d, mesh: mesh, Lr: Lr, Ll: Ll });
       // the set's gear
-      var ctx = { fig: fig, r: r, fo: fo, k: k, real: (E.dcH || 0.86) / UPM, J: J, d: d, mesh: mesh, bones: bones, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
+      var ctx = { fig: fig, r: r, fo: fo, k: k, real: (E.dcH || 0.86) / UPM, J: J, d: d, mesh: mesh, bones: bones, key: key, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
       var own = new Set();
       B.set = set || null;
       if (set) {
@@ -439,9 +446,9 @@
       var bb = headBox(c.d, c.mesh, r);
       if (!bb) return;
       var u = c.unit(r.head), mpu = u / c.k;   // metres per head unit
-      var F = fitOf(c.set, 'helm', c.real), hw = (bb.max.x - bb.min.x) * mpu, pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
+      var F = fitOf(c.set, 'helm', c.real), hw = (bb.max.x - bb.min.x) * mpu * (HEADW[c.key] || [1])[0], pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
       var s = F.w * hw / aw;
-      var cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, top = bb.max.y * mpu + F.top;
+      var cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2 - (HEADW[c.key] || [1, 0])[1] / mpu, top = bb.max.y * mpu + F.top;
       P.m.scale.setScalar(s / mpu);
       P.m.position.set(cx - (pb[0] + pb[3]) / 2 * s / mpu, (top - pb[4] * s) / mpu, cz - (pb[2] + pb[5]) / 2 * s / mpu);
       r.head.add(P.m);
@@ -507,7 +514,7 @@
     // the body's fist; the shield's face out (the frame's -Y) and its height along +Z, centred where DC3D's shield is; an off-hand
     // blade (the Rogue's: DC3D's offWpn, a second weapon in the left hand) as the weapon, in the left fist
     function holdIn(B, c, name, node, kind, tier) {
-      var Fw = fitOf(c.set, kind, c.real), P = piece(B, name, tier, Fw.shape ? { shape: Fw.shape } : null); if (!P) return false;
+      var Fw = fitOf(c.set, kind, c.real), P = piece(B, name, tier, Fw.shape || Fw.glow ? { shape: Fw.shape, glow: Fw.glow, glowLo: Fw.glowLo, glowHi: Fw.glowHi } : null); if (!P) return false;
       var u = c.unit(node), mpu = u / c.k, pb = P.box;
       if (kind === 'weapon' || kind === 'offhand') {
         var len = clampLen(Fw, c.k), s = len / (pb[4] - pb[1]);

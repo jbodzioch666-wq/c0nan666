@@ -135,7 +135,7 @@ Notes
   no weapons" (pick hb7_work_7202).
 - Both: TRELLIS `--remesh 768 --faces 400000` (99 s / 48 s), stage1 at 1.19, fit IoU 0.79 / 0.71 (the floor shadow in the
   mask lowers it; the outline fits), spec/purse.json (skirt [0.37, 0.6, 0.06] for the jerkin's hem) and spec/hlwork.json,
-  `texfix.py --eye 1.063 / 1.073 --photo --nrad 0.03`, `bgfix.py --zmax 0.97` (1708 / 14581 texels), then `hairfix.py b purse
+  `texfix.py --eye 1.063 / 1.073 --photo --nrad 0.03`, `bgfix.py --zmax 0.97` (1708 / 14581 texels), then (a script since removed) `hairfix.py b purse
   --ytop 1.13 --yback 0.985` and `b hlwork --ytop 1.14 --yback 0.99` (the back hair came out grey-green with a pale crown).
 - purse_dagger (seed 7300, 768x1344, the gear suffix): "a medieval long dagger, a straight narrow double-edged polished steel
   blade with a central ridge tapering to a sharp point, a plain straight steel cross-guard, a grip wrapped in dark brown
@@ -155,7 +155,7 @@ Notes
   face's band in stage2) is a height: for a short body it must scale. work3d's stations and keys were made for a man:
   cooking and enchanting were out of a Halfling's (and a Dwarf's) reach even on DC3D's own figure (see work3d `small`).
 
-## Gnome Pyromancer (`pyro`, `gnwork`, 2026-12-21)
+## Gnome Pyromancer (`pyro`, `gnwork`, 2026-12-21; bodies and gear since remade, see the last section; hairfix.py is gone)
 
 - Height 1.085 m (DC3D's gnome dcH 0.5332 against a man's 0.86 at 1.75 m); spec `height` 1.085, HEADZ 0.88 (the chin, read off
   the grid), `HEADFIT=0`.
@@ -203,7 +203,7 @@ Notes
   on the mirror of gravity and a test of its hang caught it. DC3D's fire staff carries a glow sprite, not a mesh: the layer-31
   hiding skipped it and it floated beside the art. A portrait framed from all points shrank a Gnome under a 1.3 m staff.
 
-## The Dragonborn Lanternbearer and the Dragonborn work body (2026-12-21)
+## The Dragonborn Lanternbearer and the Dragonborn work body (2026-12-21; bodies and gear since remade, see the last section; scalefix.py is gone)
 
 Bodies at 1.89 m (DC3D's dragonborn dcH 0.9288 against a man's 0.86 at 1.75 m; `spec/lantern.json`, `spec/dbwork.json`).
 - lantern (seed 9100, 1024x1536, gen.py): "Full body photograph of a medieval fantasy dragonborn holy knight, a tall
@@ -314,3 +314,49 @@ pictures are lit for a studio, the game's lights add to that (the old skins read
 - Traps: points drawn together into one (the pressed tail) made Blender's heat weights fail for the whole body - stage2 merges them now, and
   stage3's log says `unweighted` (must be 0). register.py's demons pull a nose off its bridge where the skin has one colour: landmarks. A
   re-run of stage1 un-bends the model: run register.py after it.
+
+## The second Gnome and Dragonborn: a head of its own (2026-12-21)
+
+`pyro`, `gnwork`, `lantern`, `dbwork` and all four of their gear pieces remade, by the three-picture way above with one thing more: the head
+is a TRELLIS model of its own (`bust.py`). The work folder with the raw models and pictures: `~/Tools/comfy-gen/afk-gn-db` (`gn_db/run.sh <folder>`,
+`gn_db/gear.sh <folder>`; as chains they have had a syntax check, each step was run by hand).
+
+- Why: in a full figure the head is a seventh of the height, and TRELLIS never sees its back: strands came out as plaster, spines as warts. A
+  three-quarter picture of the head and neck alone gives real strands, single scales and spines all round, with colours fit to use as they are.
+  It comes out facing +Z (the Gnome) or +X (the Dragonborn: `yaw` 90).
+- pyro front (seed 21000, `edit.py` of hb8_pyro_8103, 1344x2016): "Show the same small slight old gnome man with the same face, the same large
+  pointed ears, the same short white beard and exactly the same clothes, with these changes: his white hair is thick, neatly combed straight
+  back from the forehead over the skull in fine strands, lying close to the head and ending at the nape of the neck, no loose flying wisps ...
+  The ragged burnt black hem of his long robe is torn into clear pointed tatters" + the A-pose words (pick art2_pyro_21003). gnwork front (seed
+  21300, edit of that into work clothes, the 8201 words, pick 21302). Backs: seeds 21400 (pick 21402), 21500 (pick 21502), the words of the
+  Half-Orc's. The head (seed 21600, "Keep this exact picture ... only sharper and more detailed" on gnwork's own crop, pick
+  art2_gnhead_21601) is set on both fronts, and `gn_db/1_pictures.py` makes the figure slighter (body x0.92 wide, head x0.95, legs x1.07) and
+  gives waistcoat and trousers one hue each (FLUX left green and pink clouds in the wool).
+- The Gnome's head (seed 21100, edit of a front crop of 21003, 1024x1024): "Show exactly the same man in three-quarter view, his head and neck
+  turned forty-five degrees to the left, at eye level with a long lens. The same deeply lined face, long straight nose, ... Bare neck, no clothes, cut off at
+  the base of the neck like a museum bust" (pick art2_gnq_21100). Profile (seed 21200, the Halfling's words, pick 21202).
+- lantern and dbwork fronts: the old pictures made sharp at 1344x2016 (seeds 22500, 22600: "Keep this exact picture ... only sharper and more
+  detailed", picks 22500, 22600). Asked for a changed crest from the front FLUX drew tall horns again. Backs: seed 22300 (22300), then seed
+  22700 on it ("the scales of the neck end at the round steel collar of the breastplate, nothing hangs over the armour", pick
+  art2_lanternc_22702); seed 22400 (pick 22403).
+- The Dragonborn's head (seed 22200, edit of a front crop of hb9_lanternf_9300): "Show exactly the same head and neck in three-quarter view, turned
+  forty-five degrees to the left ... Along the middle line of the skull, from above the brow over the crown and down the back of the neck, runs one crest of
+  short pointed bony spines, each about as long as a finger joint, leaning backwards, evenly spaced. A short row of small swept-back bony spines at the
+  back of the jaw. The rest of the head and neck is smooth overlapping scales with no spikes. Mouth closed." (pick art2_dbq_22200). TRELLIS
+  made three rows of the one crest.
+- TRELLIS: bodies `--remesh 768 --faces 400000`, heads and gear `--remesh 1024 --faces 1200000` / `800000`. The Lanternbearer's first model had a
+  torn skirt behind: `--seed 8` gave a whole one (try seeds before mending).
+- Gear pictures: mace (seed 23500, edit of hb9_mace2_9615: "its head made of seven separate thick upright steel blades standing round a narrow
+  steel core, like the fins of a dart, with deep dark gaps between the blades", pick art2_macee_23501; asked for flanges from words alone
+  FLUX draws a flat star); lantern (seed 23100, "a medieval hand lantern hanging straight down from its handle, a tall arched carrying handle of round iron bar with
+  a wooden grip bar at its top ...", pick art2_lamp_23100); censer (seed 23200, "... three straight chains of clear large oval dark iron links rising from three
+  small rings on its rim to one iron ring at the top ...", pick art2_censer_23203); staff (seed 23400, edit of hb8_staff_8301: "the four
+  curved claws of the cage and the ferrule at the foot are black forged iron ... The stone in the cage is a dark charred ember with a few thin cracks glowing
+  dull orange", pick art2_staffe_23401). TRELLIS modelled the cracks but left the stone pale: gear.py `ember` colours it by the depth of the cracks.
+- Traps: smart_project cut tatters and strands into thousands of uv crumbs: `UVCHART`; its first form laid an arm and the skirt beside it on the
+  same texels (a black glove): a piece that lies over itself is cut. The face as one front-projected island broke under the long nose: with a
+  head of its own `FACEZ=9` turns that island off. A bust's throat and the body's own skin under it: let them overlap (`near` small), or a
+  ragged hole shows between them; body cloth is kept by `keepcol` / `dark`. `packgear --fill` pulled the ember's orange into the black shaft: not
+  for the staff. A bust's neck inside the clothes hid the spine from Blender's heat weights (the vest's back rose with the arms and poked through the
+  cape): stage3 weights the body without it. stage2's `head fill` took 10 GB on half a million points: skipped for a bust. The metal map took the linen skirt for steel
+  (pale, little coloured): spec `metal`.
