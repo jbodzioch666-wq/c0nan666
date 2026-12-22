@@ -1,0 +1,10 @@
+{
+ "stalker": {"front": "art3_stf_20102", "back": "", "head": {"pic": "art3_sth_21100", "box": [352, 10, 330], "all": 1}},
+ "elfwork": {"front": "o/elfwork0.png", "back": "", "head": {"pic": "art3_sth_21100", "box": [345, 20, 340], "scales": [0.86, 1.1, 0.01], "oval": [0.5, 0.42, 0.21, 0.26]}},
+ "hex": {"front": "o/hex0.png", "back": "", "head": {"pic": "art3_hxh_21201", "box": [332, 30, 360], "all": 1}},
+ "tfwork": {"front": "o/tfwork0.png", "back": "", "head": {"pic": "art3_hxh_21201", "box": [332, 30, 360], "scales": [0.86, 1.14, 0.01], "oval": [0.5, 0.42, 0.2, 0.27]}},
+ "vow": {"front": "art3_vwf_20502", "back": "", "head": {"pic": "art3_vwh_21302", "box": [312, 40, 400], "all": 1}},
+ "dwork": {"front": "art3_dwf_20600", "back": "", "head": {"pic": "art3_vwh_21302", "box": [312, 40, 400], "scales": [0.86, 1.14, 0.01], "oval": [0.5, 0.33, 0.21, 0.22]}},
+ "warden": {"front": "art3_wdf_20701", "back": "", "head": {"pic": "art3_wdh_21402", "box": [382, 80, 270], "all": 1}},
+ "base": {"front": "art3_bsf_20803", "back": "", "head": {"pic": "art3_wdh_21402", "box": [382, 60, 270], "scales": [0.8, 1.2, 0.01], "oval": [0.5, 0.42, 0.23, 0.32]}}
+}
