@@ -714,6 +714,19 @@ test('house3d', async () => {
     const l1 = await p.evaluate(() => __afk.scene.info().place.extra.rooms.forge.n);
     for (const l of [2, 3, 4]) { await p.evaluate((l) => { __afk.state.house.forge = l; __afk.ui.placeDirty = true; }, l); await waitFn(p, (l) => { const r = __afk.scene.info().place.extra; return r.rooms.forge.lv === l && r.queue === 0; }, l, 20000); }
     check(await p.evaluate(() => __afk.scene.info().place.extra.rooms.forge.n) > l1, 'a raised forge shows no more');
+    // the hero works there: at the anvil with the hammer, the hands where the work is; the walk to the next room does not slide
+    await waitFn(p, () => { const w = __afk.scene.info().work; return w && w.pose === 'smithing' && w.blend === 1 && w.tool && w.tool.name === 'smithhammer'; }, null, 15000);
+    const we = await p.evaluate(() => Math.max(...__afk.scene.info().work.err)); check(we < 0.03, 'the hammer misses the anvil by ' + we);
+    await shot(p, 'house3d-smith');
+    const slide = await p.evaluate(async () => {
+      __afk.ui.placeSpot('house', 'armoury'); const r = [], V = new THREE.Vector3(); let last = null;
+      for (let i = 0; i < 400; i++) {
+        await new Promise((q) => requestAnimationFrame(q)); const S = __afk.scene, H = S.places.P.hero; if (!H || H.clip !== 'walk') { last = null; continue; }
+        const O = S.heroFig.h.object3D, t = performance.now(), feet = S.heroFig.h.e.rig.legs.map((L) => L.ankle.getWorldPosition(V).toArray()), now = { t, x: O.position.x, z: O.position.z, feet, rot: O.rotation.y };
+        if (last && t - last.t > 2 && Math.abs(now.rot - last.rot) < 0.002) { const body = Math.hypot(now.x - last.x, now.z - last.z), k = feet[0][1] < feet[1][1] ? 0 : 1; if (body > 1e-4) r.push(Math.hypot(feet[k][0] - last.feet[k][0], feet[k][2] - last.feet[k][2]) / body); } last = now;
+      } r.sort((a, b) => a - b); return { n: r.length, med: r[r.length >> 1] };
+    });
+    check(slide.n > 20 && slide.med < 0.3, 'the standing foot slides: ' + JSON.stringify(slide));
     // every room at every level is made without a complaint; each level changes what stands there
     const lv = await p.evaluate(() => { const out = [], R = AFKHouseRooms.ROOMS, d = __afk.ui.placeData('house'); for (const id of AFK_DATA.ROOM_IDS) { let was = null; for (let l = 1; l <= AFK_DATA.ROOMS[id].max; l++) { const keys = []; const r = new Proxy({}, { get: (t, k) => (key) => { keys.push(k + ':' + key); } }); R[id](r, l, d); const k = keys.join(); if (k === was) out.push(id + ' ' + l); was = k; } } return out; });
     check(!lv.length, 'levels that show nothing new: ' + lv.join(', '));

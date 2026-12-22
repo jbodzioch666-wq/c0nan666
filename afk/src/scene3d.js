@@ -995,7 +995,7 @@
       target.position.set(cs.cx, 0, cs.cz); target.updateMatrixWorld();
       L.key.position.copy(keyDir).multiplyScalar(8).add(target.position);
       sun.position.copy(sunDir).multiplyScalar(10).add(target.position);
-      var sc = sun.shadow.camera, Rr = 6; sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 24; sc.updateProjectionMatrix();
+      var sc = sun.shadow.camera, Rr = inPlace() && PL.def && PL.def.shadow || 6; sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 24; sc.updateProjectionMatrix();
       if (L.torch) L.torch.position.set(cs.cx - 1.8, 1.6, cs.cz + 1.4);
       if (PL && inPlace()) PL.frame(dt, R, cam);
       if (SC) {

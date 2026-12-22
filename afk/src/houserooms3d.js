@@ -17,18 +17,18 @@
   ROOMS.hearth = function (r, lv, d) {
     r.prop('hearth', 'hearth_stone', -0.55, 0, ZB, 0, { none: hearthStand }); r.shade('hearth', -0.55, -2.5, 2.4, 1.2);
     // the fire: logs across iron dogs, embers, three flames, its light on the room
-    r.make('fire', function (B) { [-1, 1].forEach(function (s) { B.box('iron', 0.03, 0.03, 0.42, -0.55 + s * 0.24, 0.24, ZB + 0.42); B.cyl('iron', 0.014, 0.018, 0.34, -0.55 + s * 0.24, 0.3, ZB + 0.62); B.sph('iron', 0.028, -0.55 + s * 0.24, 0.48, ZB + 0.62); });
+    r.make('fire', function (B) { B.at(0, -0.055, 0.14, 0, function () { [-1, 1].forEach(function (s) { B.box('iron', 0.03, 0.03, 0.42, -0.55 + s * 0.24, 0.24, ZB + 0.42); B.cyl('iron', 0.014, 0.018, 0.34, -0.55 + s * 0.24, 0.3, ZB + 0.62); B.sph('iron', 0.028, -0.55 + s * 0.24, 0.48, ZB + 0.62); });
       for (var i = 0; i < 4 + (lv > 2 ? 2 : 0); i++) B.cyl('dark', 0.045, 0.05, 0.62, -0.55 + (i % 2) * 0.04, 0.29 + Math.floor(i / 2) * 0.075, ZB + 0.33 + (i % 2) * 0.12, 0, (i % 2 ? 1 : -1) * 0.12, PI / 2, { seg: 9, col: [0.35, 0.28, 0.24] });
-      for (i = 0; i < 26; i++) B.sph('ember', 0.022 + B.R() * 0.024, -0.83 + B.R() * 0.56, 0.175 + B.R() * 0.03, ZB + 0.28 + B.R() * 0.28, [1.2, 0.7, 1], { seg: 6 }); });
-    [[-0.68, 0.33, 2.0], [-0.52, 0.36, 2.5], [-0.38, 0.33, 1.8]].forEach(function (f, i) { r.flame('f' + i, f[0], f[1], ZB + 0.4 + (i % 2) * 0.06, f[2] * (0.85 + lv * 0.05)); });
-    r.glow('fg', -0.55, 0.52, ZB + 0.55, 1.7, 0xff7a28, 0.5); r.lamp('fl', -0.5, 0.7, ZB + 1.15, FIRE, 2.7 + 0.25 * lv, 5.6, 0.16);
+      for (i = 0; i < 40; i++) B.sph('ember', 0.014 + B.R() * 0.02, -0.83 + B.R() * 0.56, 0.175 + B.R() * 0.03, ZB + 0.28 + B.R() * 0.28, [1.2, 0.7, 1], { seg: 6 }); }); });
+    [[-0.68, 0.27, 2.0], [-0.52, 0.3, 2.5], [-0.38, 0.27, 1.8]].forEach(function (f, i) { r.flame('f' + i, f[0], f[1], ZB + 0.54 + (i % 2) * 0.06, f[2] * (0.85 + lv * 0.05)); });
+    r.glow('fg', -0.55, 0.52, ZB + 0.7, 1.7, 0xff7a28, 0.5); r.lamp('fl', -0.5, 0.7, ZB + 1.3, FIRE, 2.7 + 0.25 * lv, 5.6, 0.16);
     r.make('basics', function (B) { B.stool(0.98, -2.15, 0.44, 'oak'); B.logs(-2.0, 0, -2.82, 0.42, 3 + (lv > 2 ? 2 : 0), 0.055, 0.38); B.jar(0.82, 0, -2.85, 0.13, 0.3, 'clay', 'cloth'); B.broom(1.0, -2.95, 0.1); B.bowl(0.98, 0.44, -2.15, 0.085, 0.06, 'oak', 'bread'); });
     r.shade('st', 0.98, -2.15, 0.4, 0.4);
     if (lv >= 2) {
       r.prop('chair', 'arm_chair', -1.33, 0, -1.62, 0.95, { none: function (B) { B.chair(0, 0, 0, { m: 'dark', w: 0.6, cushion: 'wine', fur: 'sacking' }); } }); r.shade('chair', -1.33, -1.62, 0.8, 0.8);
       r.make('rug', function (B) { B.rug(-0.45, -1.35, 1.9, 1.05, 0.04, 'red', 'brown', 'ochre'); });
-      r.make('mantel', function (B) { B.jar(-0.05, 1.42, ZB + 0.3, 0.06, 0.13, 'glazed'); B.bookstack(-1.0, 1.42, ZB + 0.3, 3, 0.7); }, { y: 0 });
-      r.stick('c1', 0.22, 1.42, ZB + 0.3, 0.13); r.stick('c2', -1.32, 1.42, ZB + 0.3, 0.1);
+      r.make('mantel', function (B) { B.jar(-0.2, 1.31, ZB + 0.86, 0.055, 0.13, 'glazed'); B.bookstack(-1.02, 1.31, ZB + 0.86, 3, 0.62); B.bottle(-0.05, 1.31, ZB + 0.85, 0.032, 0.17, 'clay'); }, { y: 0 });
+      r.stick('c1', 0.24, 1.31, ZB + 0.86, 0.12); r.stick('c2', -1.36, 1.31, ZB + 0.86, 0.09);
     }
     if (lv >= 3) {
       r.make('table', function (B) { B.table(1.35, -1.75, 1.25, 0.72, 0.76, 'turned', 'oak'); B.bench(1.35, -1.2, 1.1, 0, 'oak'); B.loaf(1.05, 0.76, -1.8, 0.11, 0.3); B.box('oak', 0.36, 0.02, 0.22, 1.07, 0.765, -1.8, 0, 0.2); B.mug(1.42, 0.76, -1.62, 0.04, 0.11); B.mug(1.78, 0.76, -1.85, 0.04, 0.11); B.plate(1.55, 0.76, -1.9, 0.12); B.cheese(1.55, 0.775, -1.9, 0.075, 0.06); B.jar(1.28, 0.76, -1.95, 0.075, 0.2, 'stoneware'); B.basket(1.76, 0.76, -1.62, 0.12, 0.08, 'apple'); });
@@ -39,7 +39,7 @@
     if (lv >= 4) {
       hangLamp(r, 'lan', 1.35, -1.7, 1.7);
       r.make('best', function (B) { B.shelf(-2.02 + 0.42 - 0.12, 1.62, ZB + 0.06, 0.55, 0.2, 2, 0.34, 'dark'); for (var i = 0; i < 3; i++) { B.plate(0, 0, 0, 0.001); B.lathe('steel', [[0, 0], [0.09, 0.004], [0.1, 0.012]], -1.9 + i * 0.19, 2.08, ZB + 0.12, 20, PI / 2 - 0.15); B.mug(-1.9 + i * 0.17, 1.64, ZB + 0.18, 0.035, 0.09); } });
-      r.make('ledge', function (B) { B.curtain(-0.55, 2.42, ZB + 0.52, 0.95, 0.62, 'green', { folds: 9, amp: 0.012, rod: 'brass' }); B.box('ochre', 0.95, 0.05, 0.008, -0.55, 1.84, ZB + 0.53); B.box('ochre', 0.34, 0.34, 0.006, -0.55, 2.12, ZB + 0.54, 0, 0, PI / 4); });
+      r.make('ledge', function (B) { [-0.78, -0.55, -0.34].forEach(function (x, i) { B.lathe('brass', [[0, 0], [0.06, 0.003], [0.075 + (i === 1 ? 0.02 : 0), 0.012]], x, 1.31 + 0.075 + (i === 1 ? 0.02 : 0), ZB + 0.8, 22, PI / 2 - 0.2); }); B.curtain(-1.95, 1.45, ZB + 0.14, 0.5, 0.75, 'green', { folds: 9, amp: 0.012, rod: 'brass' }); B.box('ochre', 0.24, 0.24, 0.006, -1.95, 1.1, ZB + 0.165, 0, 0, PI / 4); });
       r.make('hams', function (B) { B.ham(1.0, H - 0.17, -2.55, 0.8); B.ham(1.72, H - 0.17, -2.6, 0.7); B.onions(2.05, H - 0.2, -2.45, 9); B.bunch(1.36, H - 0.17, -2.62, 0.34, [0.42, 0.44, 0.26]); });
       r.make('silver', function (B) { B.bottle(1.62, 0.76, -1.98, 0.042, 0.27); B.plate(1.1, 0.76, -1.55, 0.12); B.rug(1.35, -0.42, 1.7, 0.7, -0.03, 'green', 'brown', 'linen'); });
     }
@@ -259,7 +259,7 @@
     r.make('straw', function (B) { B.straw(1.05, 0, -1.45, 1.4, 0.8, 130); B.bowl(0.35, 0, -1.55, 0.11, 0.06, 'steel', 'meat'); B.bowl(0.12, 0, -1.72, 0.11, 0.06, 'steel', 'navy'); });
     var p = d.pet && PETS[d.pet], hawk = d.pet === 'hawk';
     if (hawk) { r.make('perch', function (B) { B.cyl('dark', 0.03, 0.035, 1.05, 0.42, 0.52, -1.25); B.box('leather', 0.5, 0.07, 0.07, 0.42, 1.06, -1.25); B.box('dark', 0.5, 0.05, 0.08, 0.42, 0.03, -1.25); B.box('dark', 0.08, 0.05, 0.5, 0.42, 0.05, -1.25); }); }
-    r.creature('pet' + (d.pet || 'hound') + (d.coat || ''), p ? p[0] : 'wolf', { x: hawk ? 0.42 : 0.62, y: hawk ? 0.42 : 0, z: -1.2, yaw: -0.55, scale: p ? p[1] : 0.62, coat: d.coat }); r.shade('pet', hawk ? 0.42 : 0.62, -1.2, 0.6, 0.6);
+    r.creature('pet' + (d.pet || 'hound') + (d.coat || ''), p ? p[0] : 'wolf', { x: hawk ? 0.42 : 0.62, y: hawk ? 0.42 : 0, z: -1.2, yaw: -0.55, scale: p ? p[1] : 0.78, coat: d.coat }); r.shade('pet', hawk ? 0.42 : 0.62, -1.2, 0.6, 0.6);
     if (lv >= 2) r.make('run', function (B) { for (var i = 0; i < 5; i++) { B.cyl('old', 0.035, 0.04, 1.05, -2.05 + i * 0.52, 0.52, -2.75, 0, 0, 0, { seg: 9 }); } [0.35, 0.65, 0.92].forEach(function (y) { B.cyl('old', 0.022, 0.026, 2.3, -1.0, y, -2.71, 0, 0, PI / 2 + 0.01, { seg: 8 }); }); B.bale(-1.7, 0, -2.3, 0.85, 0.4, 0.45, 0.1); B.bale(-1.62, 0.4, -2.33, 0.8, 0.38, 0.44, -0.06); B.rope(-0.75, 0, -2.4, 0.13, 5); });
     if (lv >= 3) { r.make('dummy', function (B) { B.at(-1.05, 0, -1.5, 0.3, function () { B.box('old', 0.09, 1.55, 0.09, 0, 0.77, 0); B.box('old', 0.85, 0.07, 0.07, 0, 1.18, 0); B.box('old', 0.6, 0.07, 0.09, 0, 0.04, 0); B.box('old', 0.09, 0.07, 0.6, 0, 0.05, 0); B.sack(0, 0.72, 0, 0.2, 0.62, { m: 'sacking' }); B.sph('sacking', 0.13, 0, 1.5, 0, [1, 1.15, 1]); B.tor('straw', 0.21, 0.012, 0, 0.98, 0, PI / 2); }); }); r.shade('dummy', -1.05, -1.5, 0.7, 0.7); r.make('hurdle', function (B) { B.at(-0.2, 0, -2.25, 0.1, function () { [-1, 1].forEach(function (s) { B.box('old', 0.07, 0.62, 0.07, s * 0.42, 0.31, 0); B.box('old', 0.07, 0.05, 0.42, s * 0.42, 0.03, 0); }); B.cyl('red', 0.028, 0.028, 0.95, 0, 0.42, 0, 0, 0, PI / 2); B.cyl('linen', 0.028, 0.028, 0.95, 0, 0.58, 0, 0, 0, PI / 2); }); }); }
     if (lv >= 4) { r.make('best', function (B) { var c = facCols(d); banner(B, -1.15, 1.62, ZB + 0.1, 0.5, 0.95, c[0], c[1]); banner(B, 0.15, 1.62, ZB + 0.1, 0.5, 0.95, c[0], c[1]); B.table(1.95, -2.9 + 0.12, 0.5, 0.36, 0.6, 'square', 'old'); B.ham(1.92, 1.08, -2.75, 0.5); B.tor('leather', 0.075, 0.012, 2.0, 0.63, -2.7, PI / 2); B.sph('brass', 0.016, 2.0, 0.63, -2.62); }); r.creature('hound2', 'wolf', { x: -0.55, z: -1.95, yaw: 0.7, scale: 0.5 }); r.shade('hound2', -0.55, -1.95, 0.45, 0.45); }

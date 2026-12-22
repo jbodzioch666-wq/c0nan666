@@ -79,7 +79,7 @@
 
     function makeP(d) {
       var root = new T.Group(); root.name = 'afkPlace:' + d.id;
-      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], figs: [], labels: [], gone: [], pend: 0, wait: [], show: [], onceKeys: {}, dead: false };
+      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], figs: [], labels: [], gone: [], pend: 0, wait: [], show: [], done: {}, onceKeys: {}, dead: false };
       function set(o3, o) {
         o3.position.set(o.x || 0, o.y || 0, o.z || 0); if (o.rot) o3.rotation.y = o.rot;
         if (o.scale != null) { if (Array.isArray(o.scale)) o3.scale.set(o.scale[0], o.scale[1], o.scale[2]); else o3.scale.setScalar(o.scale); }
@@ -154,6 +154,9 @@
       };
       // where the hero stands to work a trade at a station (units), turned yaw: {x, z, rot, lift}; the hero's size against a man; what they do now
       p.workAt = function (trade, at, yaw) { return env.workAt ? env.workAt(trade, at, yaw) : null; }; p.heroSize = function () { return env.size ? env.size() : 1; }; p.hero = null;
+      // (a big part of the still shell: its shaders asked for now, drawn from the first frames one at a time, the nearest first)
+      p.part = function (g, x) { env.compile(g); g.userData.big = true; g.userData.px = x; g.visible = false; p.pend++; p.show.push(g); p.show.sort(function (a, b) { return (b.userData.big ? 1 : 0) - (a.userData.big ? 1 : 0) || Math.abs((a.userData.px || 0) - p.lookX()) - Math.abs((b.userData.px || 0) - p.lookX()); }); return g; };
+      p.lookX = function () { var q = d.spots[p.focus]; return q ? q.cam.tx : 0; };
       p.once = function (key, fn) { if (p.onceKeys[key]) return false; p.onceKeys[key] = true; fn(); return true; };
       p.burst = function (x, y, z, col, n, k) { env.BU.burst(x, y, z, col, n, k); };
       return p;
@@ -166,7 +169,15 @@
         var w = P.wait[i];
         if (w.hold.userData.taken) { P.wait.splice(i--, 1); P.pend--; continue; }
         if (w.st === 0) {
-          try { w.mats = Array.from(R.compile(w.o3, cam, scene)); } catch (e) { w.mats = []; }
+          // (a mesh at a time, and only a material not asked for yet: one new program a frame)
+          if (!w.list) { w.list = []; w.mats = []; w.o3.traverse(function (m) { if (m.material) w.list.push(m); }); }
+          var asked = false;
+          while (w.list.length && !asked) { var me = w.list.shift(); (Array.isArray(me.material) ? me.material : [me.material]).forEach(function (mt) { var k = mt.uuid + (me.isSkinnedMesh ? 's' : ''); if (P.done[k]) { w.mats.push(mt); return; } P.done[k] = true; asked = true; try { R.compile(me, cam, scene); w.mats.push(mt); } catch (e) { /* when it is drawn */ } }); }
+          if (w.list.length) break;
+          if (asked) { w.st = 0.5; break; }
+          w.st = 0.5;
+        }
+        if (w.st === 0.5) {
           w.tex = []; w.o3.traverse(function (m) { if (!m.material) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && w.tex.indexOf(mt[k]) < 0) w.tex.push(mt[k]); }); }); });
           w.st = 1; continue;
         }
@@ -287,7 +298,7 @@
       if (!P) return; P.t += dt; if (P.wait.length) pump(R, cam);
       P.group.visible = env.SC ? env.SC.ready : true;
       // (a few pieces a frame are drawn for the first time, not a whole house in one)
-      for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { P.show.shift().visible = true; P.pend--; }
+      for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { var o3 = P.show.shift(); o3.visible = true; P.pend--; if (o3.userData.big) break; }
       for (var i = 0; i < P.anims.length; i++) P.anims[i](P.t, dt);
       P.figs.forEach(function (H) { if (H.wait && H.f.ready) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); } H.f.h.update(dt); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, dt); if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false; });
       if (cs) lamps(dt);
