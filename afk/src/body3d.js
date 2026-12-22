@@ -122,7 +122,7 @@
     offhand: { len: 0.3, grip: 0.03 },
     // a bow's length nock to nock, its brace (how far the string stands behind the grip, over the length) and the extra bend at a
     // full draw; a quiver's height (arrows in) and its gap off the back
-    bow: { len: 1.45, brace: 0.11, flex: 0.5 }, quiver: { h: 0.78, gap: 0.01 },
+    bow: { len: 1.45, brace: 0.11, flex: 0.5 }, quiver: { h: 0.7, gap: 0.01 },
     // a book held in the off hand: its height, and its place in the hand's frame (pos metres from the fist, rot radians x y z)
     book: { h: 0.27, pos: [0, 0, 0], rot: [0, 0, 0] },
     // a censer hung from the off hand: its length ring to foot (the art's origin its ring), and its pendulum (a weight on a chain in
