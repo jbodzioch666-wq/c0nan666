@@ -1930,10 +1930,12 @@ test('hero-body-lantern', async () => {
     const low = () => { const st = AFK.heroStats(S); if (__afk.view().phase === 'fight' && S.hero.hp > st.maxHp * 0.4) { S.hero.hp = Math.max(1, Math.floor(st.maxHp * 0.3)); S.hero.mana = st.maxMana; } };
     const h0 = (sc.info().counts || {}).heal || 0, t1 = performance.now();
     while (((sc.info().counts || {}).heal || 0) <= h0 && performance.now() - t1 < 30000) { low(); await frame(); }
-    out.heal = ((sc.info().counts || {}).heal || 0) > h0;
+    out.heal = ((sc.info().counts || {}).heal || 0) > h0; await frame();
+    out.words = Array.from(document.querySelectorAll('div,span')).filter((x) => !x.children.length && /^Mending Light/.test(x.textContent) && x.classList.contains('call')).map((x) => x.textContent);
     return out;
   });
   check(lfx.special && lfx.heal, 'no Smite or Mending Light in the fight ' + JSON.stringify(lfx));
+  check(lfx.words.length === 1 && /^Mending Light \+\d+$/.test(lfx.words[0]), 'Mending Light is named once, with its amount ' + JSON.stringify(lfx.words));
   await sleep(200); await page.screenshot({ path: path.join(SHOTS, '70-body-lantern-mending.png') });
   await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-lantern.png') });
   const ldeath = await page.evaluate(async () => {

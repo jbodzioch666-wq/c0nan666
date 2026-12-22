@@ -665,8 +665,8 @@
     function special(e) {
       var n = e.name;
       if (n === 'Bleed') { if (foe) float(at(foe, 1.08), 'Bleeding', 'call small red'); return; }
-      // (the callout between the two, at the hero's shoulder: over the head it ran into the bars on a near camera)
-      var hp0 = at(hero, 0.92); if (hp0) { hp0.x += 0.5; float(hp0, n, 'call', { jx: 0, life: 1.4, rise: 26 }); }
+      // (the callout between the two, at the hero's shoulder: over the head it ran into the bars on a near camera; Mending Light's name comes with its amount, healFx)
+      var hp0 = n === 'Mending Light' ? null : at(hero, 0.92); if (hp0) { hp0.x += 0.5; float(hp0, n, 'call', { jx: 0, life: 1.4, rise: 26 }); }
       var f = foe;
       if (n === 'Shield Slam' || n === 'Judgement' || n === 'Sundering Blow') {
         later(Tm + 0.17, function () {

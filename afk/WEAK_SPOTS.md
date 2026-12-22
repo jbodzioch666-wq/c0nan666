@@ -62,7 +62,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   the handle lies aslant in the fist (up to about 60-100 degrees off for a few frames; most of the stroke 0).
 - **Waist at the table's edge**: a Halfling's or Gnome's apron still touches the table top a little.
 - **The bare left hand on the bench** lies on slightly curled fingers, 1-3 cm over the board; there is no cloth, plank or hide under it. The needle is hard to see in the fist.
-- **Mending Light's words** (screen): the spell's name and "Mending Light +53" float over the hero at once, one over the other. (2026-12-22)
 - **Leather apron**: flat facets at its hips; its side corners stand off the hip a little from behind.
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
