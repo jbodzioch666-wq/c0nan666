@@ -827,6 +827,15 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       figure's own copy of the points. The cloth (art `w` 0..245; 255 = leather) hangs on a net of 15 x 9 points: gravity, lengths, the body's points as balls, the floor, the quiver
       (`pinUnder`), a soft pull back to how it hung; opened to 1.75 rad from the front so both arms are free of it, moved off the back height by height (`clearBack`). `info().heroGear` `cloak`, `hood`.
     - **Long hair** (a body file's `hair`, a byte a point: 0 none, else how far over the clothes it lies): laid over a lowered hood (`layHair`), kept inside a raised one. `dwork` / `vow` get theirs by the head's weights (`LONG`).
+    - `strap: 'stalker_strap'` (`strapOn`; the art file holds only the leather, `tile` metres a repeat, `w` its width): the quiver's strap over the right shoulder, across the chest and round the left flank, its ends inside
+      the tube. Each edge lies as a taut band does: the convex hull of the body and the cloak cut from shoulder to flank (72 steps), so it bridges hollows but never hangs; skinned to the body under it, the cloth
+      under it held down. `info().heroGear.strap`.
+    - The quiver over a cloak: laid against the cloth, never into the back under it (2.6 cm off the body's outermost points); `pinUnder` draws the cloth to its near side and `swingCloak` keeps every fold on the body's side of the tube.
+    - The cloak: `FIT.cloak.long` 1.09 (below the mantle), its lower rows hang from the top row whatever way the body leans; `inside(material)`: never darker than 0.6 of its own colour.
+    - Raised hoods: long hair without a mask (the Dwarf) pressed to the neck; a crested head (`HEADW[4] < 0`) gets a hood 12% wider and its side spines pressed in (`tuckHead` `o.side`).
+    - `clothfix.py` (after finish.py, before facefin.py): texels no picture saw squarely keep TRELLIS's bluish grey: they take the hue of the clean leather or cloth nearest; then a gain each for browns, greens and hair
+      toward the sheet's measured colours (`am.py` in the work folder: medians by height band, bluish share). `place.py` `hem`: cut edges drawn smooth (a collar cut by colour). `facefin.py` `stamp`: what is drawn on the skin in
+      one picture laid on as a ratio to the skin round it (her right cheek's marking). `gearfin.py` `gold`, `even`, `wool`. `strap.py`: a stitched band cut from a picture into a repeating texture.
     - **Painted before it is made small** (`tools/afk-heroes/stalker_new/`, the way for a body whose design is given as pictures): 1. `retone.py`: a picture FLUX sharpened gets the given picture's own colours back.
       2. TRELLIS on the figure with her hair shorn (a FLUX edit): the clothes whole under it. 3. `paintglb.py`: every point of the raw model painted from the front, side (mirrored) and back pictures.
       4. The head from two models, one of the three-quarter picture, one of the picture from behind: `elfhead.py` (hdet/headpaint.py with scale and place from the landmarks), `headparts.py` (sorts skin, hair, leaves;
@@ -1139,6 +1148,8 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
   exception for Dwarf and Half-Orc). `hero-body`: weapon in the fist is now measured from the closed fist's middle to the handle's own line, 0.03 (was wrist to art origin, 0.12).
 - the Stalker's nocked arrow is the set's own and keeps its length through the draw; the cloak in a fight with the hood down, up by the switch, up with the head slot empty, kept through a reload, down again; none at
   work; on a Human Stalker; the warden's helm hidden and shown by the switch, no switch with the slot empty.
+- `hero-body` is nine parts (`hero-body-warden, -vow, -stalker, -hex, -reaver, -purse, -pyro, -lantern, -portraits`; `--only=hero-body` runs all), each on its own page state: run them at the same time in processes of their own,
+  four at a time (all nine with class-stalker and gear-small: about 80 s). A check that waits a fixed time for something that fades must stop the clock (`tintOf`).
 - Playwright and its browsers are in `~/c0nan666/tools/tests/node_modules`: require it from there
   (`require(process.env.USERPROFILE + '/c0nan666/tools/tests/node_modules/playwright')`), don't reinstall.
 - Run browser tests headed on the GPU, on the user's left monitor: Chromium args
