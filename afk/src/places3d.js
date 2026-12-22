@@ -152,6 +152,8 @@
         var l = { el: el, w: { x: at.x, y: at.y, z: at.z }, set: function (t) { if (el.textContent !== t) el.textContent = t; }, at: function (x, y, z) { l.w.x = x; l.w.y = y; l.w.z = z; }, remove: function () { el.remove(); var i = p.labels.indexOf(l); if (i >= 0) p.labels.splice(i, 1); } };
         p.labels.push(l); return l;
       };
+      // where the hero stands to work a trade at a station (units), turned yaw: {x, z, rot, lift}; the hero's size against a man; what they do now
+      p.workAt = function (trade, at, yaw) { return env.workAt ? env.workAt(trade, at, yaw) : null; }; p.heroSize = function () { return env.size ? env.size() : 1; }; p.hero = null;
       p.once = function (key, fn) { if (p.onceKeys[key]) return false; p.onceKeys[key] = true; fn(); return true; };
       p.burst = function (x, y, z, col, n, k) { env.BU.burst(x, y, z, col, n, k); };
       return p;
@@ -188,8 +190,8 @@
         var g = P.glow(x, c.y, bb.max.z + 0.05, 0.03 + (i % 3) * 0.012, 0xffd890, 0);
         p0.anims.push(function () { var u = (p0.t - t0 - i * 0.05) / 1.3; if (u < 0 || u > 1.2) return; u = Math.min(1, u); g.position.set(x + 0.04 * Math.sin(u * 5 + i), bb.min.y + s.y * (0.2 + (i * 0.37 % 0.6)) + 0.22 * u, bb.max.z + 0.05); g.material.opacity = Math.sin(u * Math.PI); g.visible = u < 1; });
       })(i);
-      var sp = P.glow(c.x, c.y, bb.max.z + 0.06, Math.max(s.x, s.y) * 2.1, 0xffc878, 0), p = P;
-      p.anims.push(function () { var u = (p.t - t0) / 1.5; if (u > 1.1) return; u = Math.min(1, u); h.position.y = y0 + 0.07 * Math.pow(1 - Math.min(1, u * 2.4), 2); sp.material.opacity = 0.75 * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u); if (u >= 1) sp.visible = false; });
+      var sp = P.glow(c.x, c.y, bb.max.z + 0.06, Math.max(s.x, s.y) * 2.1, 0xffc878, 0), p = P, gk = 0.75 / Math.max(1, Math.sqrt(P.wait.length + (P.glints = (P.glints || 0) + 1)) * 0.6);
+      p.anims.push(function () { var u = (p.t - t0) / 1.5; if (u > 1.1) return; u = Math.min(1, u); h.position.y = y0 + 0.07 * Math.pow(1 - Math.min(1, u * 2.4), 2); sp.material.opacity = gk * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u); if (u >= 1 && sp.visible) { sp.visible = false; p.glints--; } });
     }
 
     function show(id) {
@@ -258,16 +260,27 @@
     function heroStep(dt) {
       var sp = spotOf(), st = sp.stand !== undefined ? sp.stand : def.stand; if (!st) return null;
       var key = st.x + ',' + st.z;
-      if (hero.spot === null) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.walk = false; }
-      else if (hero.spot !== key) { hero.spot = key; hero.walk = true; var dx0 = st.x - hero.x, lim = 2.3; if (Math.abs(dx0) > lim) { hero.x = st.x - Math.sign(dx0) * lim; hero.z = def.aisle != null ? def.aisle : st.z; } hero.leg = 0; }
-      if (hero.walk) {
-        // (along the aisle in front of the walls, then to the place itself)
-        var ai = def.aisle != null && Math.abs(st.x - hero.x) > 0.5 ? def.aisle : null, tx = ai != null ? st.x : st.x, tz = ai != null ? ai : st.z;
-        var ex = tx - hero.x, ez = tz - hero.z, d = Math.hypot(ex, ez), v = 1.0 * dt;
-        if (ai != null && Math.abs(ez) > 0.04) { ex = Math.sign(ex) * Math.min(Math.abs(ex), Math.abs(ez)); d = Math.hypot(ex, ez); }
-        if (d <= v + 0.005) { if (ai == null) { hero.x = st.x; hero.z = st.z; hero.walk = false; } } else { hero.x += ex / d * v; hero.z += ez / d * v; hero.rot = Math.atan2(ex, ez); }
+      if (hero.spot === null) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.st = st; hero.walk = false; }
+      else if (hero.spot !== key) {
+        // (out the way they came in - a stand's `via`, points from the aisle to it - along the aisle, and in to the new place; the way from far off
+        // starts just out of view)
+        var dx0 = st.x - hero.x, lim = dx0 > 0 ? 1.95 : 1.7, ai = def.aisle, far = Math.abs(dx0) > lim, pts = [], old = hero.st || st, inn = st.via || [];
+        if (far) { hero.x = st.x - Math.sign(dx0) * lim; hero.z = ai != null ? ai : st.z; } else if (!hero.walk) (old.via || []).slice().reverse().forEach(function (q) { pts.push(q); });
+        if (ai != null) { var fr = pts.length ? pts[pts.length - 1] : [hero.x, hero.z], to = inn.length ? inn[0] : [st.x, st.z]; if (Math.abs(to[0] - fr[0]) > 0.3 || inn.length) { pts.push([fr[0] + Math.sign(to[0] - fr[0]) * Math.min(Math.abs(to[0] - fr[0]), Math.abs(ai - fr[1])) * 0.6, ai]); pts.push([to[0], ai]); } }
+        inn.forEach(function (q) { pts.push(q); }); pts.push([st.x, st.z]);
+        hero.spot = key; hero.st = st; hero.path = pts; hero.walk = true; hero.arrive = 0;
       }
-      return { x: hero.x, z: hero.z, y: st.y || 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : st.clip || (def.home ? 'ease' : 'idle'), seat: st.seat, place: true };
+      var k = env.size ? env.size() : 1, step = 0.27 * (0.35 + 0.65 * k);
+      if (hero.walk && dt > 0) {
+        var v = 0.66 * (0.45 + 0.55 * k) * dt, q = hero.path[0], ex = q[0] - hero.x, ez = q[1] - hero.z, d = Math.hypot(ex, ez);
+        while (d <= v + 0.01 && hero.path.length > 1) { hero.path.shift(); q = hero.path[0]; ex = q[0] - hero.x; ez = q[1] - hero.z; d = Math.hypot(ex, ez); }
+        if (d <= v + 0.005) { hero.x = st.x; hero.z = st.z; hero.walk = false; }
+        else { hero.x += ex / d * v; hero.z += ez / d * v; hero.rot = Math.atan2(ex, ez); hero.ph = ((hero.ph || 0) + v / (2 * step)) % 1; }
+      }
+      if (!hero.walk) hero.arrive = (hero.arrive || 0) + dt;
+      // (arrived: turned to the work first, then at it)
+      var at = !hero.walk && (hero.arrive > 0.35 || !hero.path);
+      return P.hero = { x: hero.x, z: hero.z, y: (hero.walk ? 0 : st.y || 0), lift: at ? st.lift || 0 : 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : at ? st.clip || (def.home ? 'ease' : 'idle') : 'ease', seat: st.seat, foot: st.foot, book: at && st.book, ph: hero.ph || 0, step: step, trade: at ? st.trade || null : null, tier: st.tier, place: true };
     }
 
     function frame(dt, R, cam) {

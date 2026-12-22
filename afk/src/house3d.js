@@ -232,19 +232,59 @@
 
   // ------------------------------------------------------------------ the place
   // where the hero stands in each room (metres), and which way they look (0: at us)
-  // [x, z, yaw, seat (metres: the hero sits)], by the room's level: out of the way of what the room shows - by the door, in the chair, on the bench
-  var DOORWAY = [-1.9, -0.72, 0.5];
-  var STAND = {
-    hearth: function (lv) { return lv >= 2 ? [-1.33, -1.62, 0.95, 0.5] : [1.2, -1.0, -0.45]; }, larder: DOORWAY, armoury: DOORWAY, forge: [1.22, -1.3, -0.5], workshop: DOORWAY,
-    loom: function (lv) { return lv ? [-0.55, -1.3, PI + 0.12, 0.5] : DOORWAY; }, still: DOORWAY, garden: [-0.25, -0.7, 0.15], kennel: [-1.72, -0.72, 0.7],
-    library: function (lv) { return lv >= 4 ? [-1.35, -1.55, 0.85, 0.5] : DOORWAY; }, vault: DOORWAY, trophy: function (lv) { return lv ? [-1.2, -1.72, 0.1, 0.45] : DOORWAY; }, shrine: [-0.92, -1.15, 2.6]
+  // What the hero does in each room, by its level: { x, z, yaw (metres, the room's frame), via (points from the aisle to there, so no one walks
+  // through a table), and one of: seat (sits: the seat's height; book), trade (a motion of work3d.js) with at (the station it is done at: the place is
+  // worked out from it), or a small motion of HOME }. Behind a bench they face us; none stands before what the room is about.
+  // HOME: motions in work3d's own terms (TRADES there: keys in the hero's frame, units; no tool)
+  var FEET = [0.085, 0.03, -0.085, -0.04], KNEEL = [0.1, 0.2, -0.09, -0.24], DOWN = [0.2, -0.6, 0.6];
+  var HOME = {
+    warm:  { n: 1, base: { f: FEET, ln: 0.12, hx: 0.2 }, keys: { A: { g: [-0.1, 0.5, 0.25], l: [0.1, 0.5, 0.25] }, B: { g: [-0.075, 0.525, 0.28], l: [0.075, 0.485, 0.27] } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    carry: { n: 1, base: { f: FEET, ln: 0.02, hx: 0.28 }, keys: { A: { g: [-0.092, 0.46, 0.19], l: [0.092, 0.46, 0.19] }, B: { g: [-0.092, 0.464, 0.19], l: [0.092, 0.464, 0.19], hx: 0.12, tw: 0.04 } }, track: [[0, 'A'], [0.5, 'A'], [0.62, 'B'], [0.88, 'B'], [1, 'A']] },
+    rub:   { n: 2, base: { f: FEET, ln: 0.1, hx: 0.12, g: [-0.1, 0.64, 0.24] }, keys: { A: { l: [0.03, 0.6, 0.235] }, B: { l: [0.06, 0.57, 0.23] }, C: { l: [0.03, 0.53, 0.225] }, D: { l: [0.0, 0.57, 0.23] } }, track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
+    pet:   { n: 1, base: { d: 0.2, ln: 0.32, hx: 0.12, f: KNEEL, l: [0.1, 0.27, 0.2] }, keys: { A: { g: [-0.03, 0.3, 0.26] }, B: { g: [-0.02, 0.29, 0.34] } }, track: [[0, 'A'], [0.35, 'B'], [0.6, 'B'], [1, 'A']] },
+    petup: { n: 1, base: { f: FEET, ln: 0.2, hx: 0.25, l: [0.12, 0.43, 0.02] }, keys: { A: { g: [-0.04, 0.46, 0.24] }, B: { g: [-0.03, 0.45, 0.31] } }, track: [[0, 'A'], [0.4, 'B'], [0.6, 'B'], [1, 'A']] },
+    hawk:  { n: 1, base: { f: FEET, hx: -0.05, l: [0.12, 0.43, 0.02] }, keys: { A: { g: [-0.06, 0.62, 0.26] }, B: { g: [-0.04, 0.64, 0.29] } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    read:  { n: 1, base: { f: FEET, hx: 0.36 }, keys: { A: { g: [-0.055, 0.555, 0.175], l: [0.055, 0.555, 0.175] }, B: { g: [-0.055, 0.56, 0.175], l: [0.055, 0.56, 0.175], hx: 0.42 } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    count: { n: 1, base: { f: FEET, ln: 0.34, hx: 0.3 }, keys: { A: { g: [-0.12, 0.425, 0.27], l: [0.1, 0.415, 0.26] }, B: { g: [-0.05, 0.47, 0.29], l: [0.1, 0.415, 0.26] }, C: { g: [0.02, 0.425, 0.3], l: [0.1, 0.415, 0.26] } }, track: [[0, 'A'], [0.15, 'A'], [0.35, 'B'], [0.5, 'C'], [0.65, 'C'], [0.82, 'B'], [1, 'A']] },
+    muse:  { n: 1, base: { f: FEET, hx: -0.2 }, keys: { A: { g: [0.0, 0.7, 0.105], l: [-0.045, 0.52, 0.115] }, B: { g: [0.0, 0.705, 0.105], l: [-0.045, 0.523, 0.115], hx: -0.12, tw: 0.08 } }, track: [[0, 'A'], [0.4, 'A'], [0.55, 'B'], [0.85, 'B'], [1, 'A']] },
+    pray:  { n: 1, base: { d: 0.2, ln: 0.1, hx: 0.4, f: KNEEL }, keys: { A: { g: [-0.022, 0.4, 0.15], l: [0.022, 0.4, 0.15] }, B: { g: [-0.022, 0.405, 0.15], l: [0.022, 0.405, 0.15], ln: 0.13 } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    hips:  { n: 1, base: { f: FEET, hx: -0.05 }, keys: { A: { g: [-0.135, 0.5, 0.0], l: [0.135, 0.5, 0.0], tw: -0.05 }, B: { g: [-0.135, 0.503, 0.0], l: [0.135, 0.503, 0.0], tw: 0.1, hx: -0.12 } }, track: [[0, 'A'], [0.35, 'A'], [0.5, 'B'], [0.85, 'B'], [1, 'A']] }
   };
-  function standOf(id, lv, people) { var s = STAND[id]; if (typeof s === 'function') s = s(lv);
-    var b = s[3] ? { gnome: 0.13, halfling: 0.12, dwarf: 0.06 }[people] || 0 : 0;   // (short thighs sit further back)
-    return { x: (X[id] + s[0] - Math.sin(s[2]) * b) * U, z: (s[1] - Math.cos(s[2]) * b) * U, yaw: s[2], clip: s[3] ? 'sit' : 'ease', seat: s[3] ? s[3] * U : 0 }; }
+  if (window.AFKWork) for (var hm in HOME) { HOME[hm].kind = 'loop'; HOME[hm].at = null; HOME[hm].tool = null; window.AFKWork.TRADES['home_' + hm] = HOME[hm]; }
+  var STOOL = { gnome: 0.22, halfling: 0.18, dwarf: 0.1 };   // (the footstool a short hero rests the feet on, metres)
+  var STAND = {
+    hearth: function (lv) { return lv >= 2 ? { x: -1.33, z: -1.62, yaw: 0.95, seat: 0.5, via: [[-0.75, -1.1]] } : { x: 0.38, z: -1.75, yaw: -2.35, home: 'warm', via: [[0.45, -0.9]] }; },
+    larder: function () { return { x: 0.68, z: -1.4, yaw: -0.35, home: 'carry', via: [[0.68, -0.75]] }; },
+    armoury: function () { return { x: -1.74, z: -2.48, yaw: 1.35, home: 'rub', via: [[-1.8, -0.7], [-1.8, -1.9]] }; },
+    forge: function () { return { trade: 'smithing', at: [0.62, -1.75], yaw: 0, via: [[1.1, -0.8], [1.08, -2.3]] }; },
+    workshop: function () { return { trade: 'woodworking', at: [-0.88, -2.3], yaw: PI / 2, via: [[-1.45, -0.8]] }; },
+    loom: function (lv) { return lv >= 3 ? { trade: 'tailoring', at: [1.3, -1.6], yaw: 0, via: [[0.5, -0.8], [0.52, -2.1]] } : { x: -0.55, z: -1.3, yaw: PI + 0.12, seat: 0.5, via: [[-0.55, -0.85]] }; },
+    still: function () { return { trade: 'alchemy', at: [0.45, -1.95], yaw: 0, via: [[-0.5, -0.8], [-0.5, -2.3]] }; },
+    garden: function () { return { x: -0.24, z: -2.3, yaw: -PI / 2, trade: 'herbalism', via: [[-0.2, -0.8]] }; },
+    kennel: function (lv, d) { return { x: 0.02, z: -1.28, yaw: 1.42, home: d.pet === 'hawk' ? 'hawk' : d.pet === 'bear' ? 'petup' : 'pet', via: [[-0.1, -0.7]] }; },
+    library: function (lv) { return lv >= 4 ? { x: -1.35, z: -1.55, yaw: 0.85, seat: 0.5, book: true, via: [[-0.8, -1.0]] } : { x: -1.3, z: -1.55, yaw: 0.5, home: 'read', book: true, via: [[-1.3, -0.8]] }; },
+    vault: function () { return { x: 1.62, z: -2.12, yaw: 0, home: 'count', via: [[1.0, -0.8], [1.02, -2.05]] }; },
+    trophy: function () { return { x: -1.72, z: -1.15, yaw: 2.35, home: 'muse', via: [[-1.72, -0.7]] }; },
+    shrine: function () { return { x: -0.72, z: -1.6, yaw: 2.75, home: 'pray', via: [[-0.72, -0.8]] }; }
+  };
+  function standOf(P, id, lv, d) {
+    var s = lv && d.open ? STAND[id](lv, d) : { x: -1.55, z: -0.85, yaw: 0.95, home: 'hips' }, sm = STOOL[d.people] || 0, x = s.x, z = s.z, yaw = s.yaw, o = { clip: s.seat ? 'sit' : 'ease', trade: s.trade || (s.home ? 'home_' + s.home : null), tier: 6, book: !!s.book };
+    if (s.at && P) { var w = P.workAt(s.trade, { x: s.at[0] * U, z: s.at[1] * U }, yaw); if (w) { x = w.x / U; z = w.z / U; o.lift = w.lift || 0; } else { x = s.at[0]; z = s.at[1] - 0.65; } }
+    if (s.seat) { var b = sm ? 0.05 + sm * 0.4 : 0; x -= Math.sin(yaw) * b; z -= Math.cos(yaw) * b; o.seat = s.seat * U; o.foot = sm * U; o.stool = sm; }   // (short thighs sit further back, the feet on a stool)
+    if (x == null) { x = 0; z = -1; }
+    o.x = (X[id] + x) * U; o.z = z * U; o.yaw = yaw; o.via = (s.via || []).map(function (q) { return [(X[id] + q[0]) * U, q[1] * U]; }); return o;
+  }
   var spots = {};
-  IDS.forEach(function (id) { var x = X[id] * U; spots[id] = { cam: { x: x + 0.12, y: 0.92, z: 2.6, tx: x, ty: 0.56, tz: -0.75 }, fit: [4.5 * U, 2.62 * U], stand: standOf(id, 0) }; });
+  IDS.forEach(function (id) { var x = X[id] * U; spots[id] = { cam: { x: x + 0.12, y: 0.92, z: 2.6, tx: x, ty: 0.56, tz: -0.75 }, fit: [4.5 * U, 2.62 * U], stand: standOf(null, id, 0, {}) }; });
 
+  // what the hero has in their hands or under their feet: a basket, an open book, a footstool - there while they are at it
+  function held(P) {
+    var H = P.hero, T = P.T; if (!P.hold) { P.hold = {}; [['book', function (B) { B.openbook(0, 0, 0, 0.85, 0); }], ['basket', function (B) { B.basket(0, -0.1, 0, 0.17, 0.16, 'apple'); }], ['stool', function (B) { B.box('dark', 0.46, 0.05, 0.32, 0, 0.975, 0); [-1, 1].forEach(function (s) { B.box('dark', 0.04, 0.95, 0.26, s * 0.18, 0.475, 0); }); }]].forEach(function (q) { var B = J.maker(T, P.S, P.mats, 7); q[1](B); var g = P.add(B.done(), {}); g.visible = false; g.scale.setScalar(U); P.hold[q[0]] = g; }); }
+    var sit = H && H.clip === 'sit', c = H ? Math.cos(H.rot) : 1, s = H ? Math.sin(H.rot) : 0, k = P.sz || 1, put = function (g, on, y, z, rx) { g.visible = !!on; if (on) { g.position.set(H.x + s * z, H.y + (H.lift || 0) + y, H.z + c * z); g.rotation.set(0, 0, 0); g.rotation.order = 'YXZ'; g.rotation.y = H.rot; g.rotation.x = rx || 0; } };
+    put(P.hold.book, H && H.book && (sit || H.trade), sit ? (H.seat + 0.135 * k) : 0.55 * k * (k < 0.9 ? 0.92 : 1), sit ? 0.225 * k : 0.2 * k, sit ? 0.5 : 0.75); P.hold.book.scale.setScalar(U * (0.4 + 0.6 * k));
+    put(P.hold.basket, H && H.trade === 'home_carry', 0.45 * k * (k < 0.9 ? 0.92 : 1), 0.2 * k, 0); P.hold.basket.scale.setScalar(U * (0.4 + 0.6 * k));
+    put(P.hold.stool, sit && H.foot > 0.01, 0, 0.21 * Math.max(0.62, k), 0); if (sit && H.foot > 0.01) P.hold.stool.scale.set(U, H.foot, U);
+  }
   window.AFKPlaces.add('house', {
     name: 'your house', first: 'hearth', order: IDS, spots: spots, home: true, stand: spots.hearth.stand, aisle: -0.35 * U, drift: 0.03, look: LOOK, light: LIGHT,
     label: function (id, d) { return d && !d.open ? D.ROOMS[id].name + ' \u00b7 opens at level ' + d.openAt : D.ROOMS[id].name + ' ' + (d ? d.rooms[id] || 0 : 0) + ' / ' + D.ROOMS[id].max; },
@@ -253,7 +293,10 @@
     update: function (P, dt) {
       if (!P.mats) return;
       if (!P.h) start(P);
-      if (P.next) { apply(P, P.next); IDS.forEach(function (id) { spots[id].stand = standOf(id, P.next.open ? P.next.rooms[id] || 0 : 0, P.next.people); }); P.next = null; }
+      if (P.next) { apply(P, P.next); P.now = P.next; P.next = null; P.sz = null; }
+      // (where they stand depends on their size: asked again when the hero's figure is there)
+      if (P.now && P.sz !== P.heroSize()) { P.sz = P.heroSize(); IDS.forEach(function (id) { spots[id].stand = standOf(P, id, P.now.rooms[id] || 0, P.now); }); }
+      held(P);
       var h = P.h, q = h.q, t0 = performance.now(), fx = X[P.focus] || 0;
       // (a level just built: its pieces come one after another, once the camera is there to see them)
       var near = P.cam && Math.abs(P.cam.tx - (X[P.focus] || 0) * U) < 0.25; h.gap = (h.gap || 0) - dt;
