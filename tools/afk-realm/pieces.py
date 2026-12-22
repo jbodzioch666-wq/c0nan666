@@ -14,7 +14,7 @@ P = {
  'lectern': (1.35, 'floor', {}, {'turn': 180, 'tone': 1.6}),
  'goods_bars': (0.46, 'floor', {}, {'metal': [['iron', 'sat < 0.28'], ['copper', '(sat > 0.45) & (hue < 28) & (y > 0.1)']]}),
  'goods_cloth': (0.62, 'floor', {}, {'tone': 1.45, 'sat': 0.72}), 'goods_food': (0.6, 'floor', {}, {'tone': 1.4, 'q': 72}), 'goods_herbs': (0.68, 'floor', {'tris': 14000, 'solid': 0.003, 'remesh': 0.0045, 'cage': 0.008}, {'q': 72}),
- 'goods_hides': (0.6, 'floor', {}, {'tone': 1.35}), 'goods_wood': (0.52, 'floor', {}, {'tone': 1.5}), 'goods_ore': (0.62, 'floor', {}, {'tone': 2.0, 'sat': 0.4}), 'goods_potions': (0.55, 'floor', {'tris': 13000, 'solid': 0.002, 'remesh': 0.0034, 'cage': 0.006}, {'q': 70, 'tone': 0.85, 'metal': [['glass', '(y > 0.33) & (lum < 0.35)']]}),
+ 'goods_hides': (0.6, 'floor', {}, {'tone': 1.35}), 'goods_wood': (0.52, 'floor', {}, {'tone': 1.5}), 'goods_ore': (0.62, 'floor', {}, {'tone': 2.0, 'sat': 0.4}), 'goods_potions': (0.55, 'floor', {'tris': 10000, 'solid': 0.002, 'remesh': 0.0034, 'cage': 0.006}, {'q': 66, 'col': 800, 'tone': 0.85, 'metal': [['glass', '(y > 0.33) & (lum < 0.35)']]}),
  'destrier': (2.15, 'floor', {'tris': 15000, 'smoothAngle': 60}, {'col': 2048, 'q': 74}),
  'strider': (2.3, 'floor', {'tris': 15000, 'smoothAngle': 60}, {'col': 2048, 'q': 74, 'tone': 1.35}),
 }

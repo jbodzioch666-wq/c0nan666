@@ -27,7 +27,7 @@
   function rng(s) { return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function canvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function canvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; }   // (read back for its grain: kept off the card)
   function texOf(T, c, srgb) { var t = new T.CanvasTexture(c); if (srgb !== false) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
   function css(c, k) { k = k == null ? 1 : k; return 'rgb(' + Math.round(clamp(c[0] * k, 0, 255)) + ',' + Math.round(clamp(c[1] * k, 0, 255)) + ',' + Math.round(clamp(c[2] * k, 0, 255)) + ')'; }
   // fine grain over a painted picture: threads (cloth), or specks (paper, plaster)
@@ -222,8 +222,8 @@
       var cob = K.mat('street', 'floor', { vc: true, tint: [0.62, 0.58, 0.56] }); yield;
       var wd = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.62, 0.55, 0.48] });
       var stn = yield* stone(K, 'foot', FOOT);
-      var pl = [plaster(K, [150, 134, 110], 4), plaster(K, [128, 104, 84], 21)]; yield;
-      K.sky({ top: 0x141a34, horizon: 0x7a4a48 }); K.skyline({ kind: 'hills', col: 0x1e1c2c, seed: 23, r: 46, h: 7, layer: 1 }); yield;
+      var pl = [plaster(K, [150, 134, 110], 4)]; yield; pl.push(plaster(K, [128, 104, 84], 21)); yield;
+      K.sky({ top: 0x141a34, horizon: 0x7a4a48 }); yield; K.skyline({ kind: 'hills', col: 0x1e1c2c, seed: 23, r: 46, h: 7, layer: 1 }); yield;
       K.ground({ mat: cob, x0: -14, x1: 15, z0: -9, z1: 6, step: 0.4, uv: { s: 0.8, r: 0.06 }, vary: 0.35, seed: 31, ao: function (x, z) { return z < -0.9 ? 0.72 : 1; } }); yield;
       K.decals({ kind: 'stain', n: 34, x0: -7, x1: 8, z0: -2, z1: 1.6, s: [0.5, 1.4], seed: 12 }); K.decals({ kind: 'litter', n: 40, x0: -7, x1: 8, z0: -2.2, z1: 1.4, s: [0.2, 0.5], seed: 14 }); yield;
       // the market hall: two rows of oak posts on stone feet, braces up to the plates, tie beams, rafters and the boards over them
@@ -261,16 +261,17 @@
         hx += w + (R() < 0.3 ? 0.5 : 0.04); n++; yield;
       }
       // what stands about between the stalls
-      [['barrel', -3.95, -2.05, 0], ['crate', 0.0, -2.1, 0.3], ['sacks', 2.0, -2.0, 0.5], ['barrel', 3.82, -2.1, 1], ['crate', -1.95, -2.05, -0.4]].forEach(function (p) { K.prop(p[0], p[1], p[2], { rot: p[3], seed: 5 + p[1] * 3 | 0, scale: 0.8 }); }); yield;
+      for (var p of [['barrel', -3.95, -2.05, 0], ['crate', 0.0, -2.1, 0.3], ['sacks', 2.0, -2.0, 0.5], ['barrel', 3.82, -2.1, 1], ['crate', -1.95, -2.05, -0.4]]) { K.prop(p[0], p[1], p[2], { rot: p[3], seed: 5, scale: 0.8 }); yield; }
       K.motes({ n: 90, x0: -5, x1: 6, z0: -3, z1: 1, y0: 0.4, y1: 1.7, col: 0xffc070, size: 0.012 });
       // the stalls, their goods and their lanterns
-      STALLS.forEach(function (s, i) {
+      var stall = function (s, i) {
         var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, contact: [1.15, 0.5], onReady: function (o) { dye(P, o, s.dye); } }); st.userData.stall = s.id;
         s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.521, z: SZ + 0.04, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.62 }); });
         [-0.26, 0.22].forEach(function (dx, j) { P.prop(s.foot[j % s.foot.length] === 'chest' ? 'rl_goods_potions' : s.foot[j % s.foot.length], { x: x + dx, y: 0.132, z: SZ + 0.02, rot: j ? 0.1 : -0.12, scale: 0.55 }); });
         s.foot.forEach(function (g, j) { var o = { x: x + (j ? 0.36 : -0.38), z: SZ + 0.52 + j * 0.06, rot: j ? -0.5 : 0.35, scale: 0.72, contact: [0.34, 0.28] }; if (g === 'chest') { o.scale = 0.75; o.seed = 4; P.piece('lchest', o); } else P.prop(g, o); });
         var L = lantern(P, x - 0.02, HB + 0.26, -0.8, 0.2, 1.25); (P.rlLamps || (P.rlLamps = {}))[s.id] = L.userData.lamp;
-      });
+      };
+      for (i = 0; i < STALLS.length; i++) { stall(STALLS[i], i); yield; }
     },
     sync: function (P, d, was) {
       people(P, d.shoppers, [{ x: stallX(1) + 0.35, z: -0.68, yaw: -Math.PI / 2 - 0.45 }, { x: stallX(3) - 0.5, z: -0.62, yaw: Math.PI / 2 + 0.4 }, { x: stallX(4) + 0.3, z: -0.4, yaw: -1.25 }], true, null);
@@ -342,14 +343,14 @@
       // (the fire burns in the hearth's opening, and only when the hearth is there)
       P.prop('hearth_stone', { x: -3.95, z: GZ + 0.08, contact: [1.2, 0.4], onReady: function () { P.flame(-4.0, 0.1, GZ + 0.33, 1.1); P.flame(-3.88, 0.1, GZ + 0.36, 0.85); P.glow(-3.95, 0.28, GZ + 0.5, 1.2, 0xff8a30, 0.45); P.lamp(-3.8, 0.4, GZ + 0.75, 0xff8a3c, 2.2, 3.4, 0.2); } });
       P.prop('arm_chair', { x: -3.12, z: -1.3, rot: -0.7, contact: true }); P.prop('rl_goods_food', { x: -1.72, z: GZ + 0.4, rot: 0.3, scale: 0.8, contact: [0.34, 0.34] });
-      P.furn('ltable', { x: -2.5, z: GZ + 0.42, tint: [0.62, 0.56, 0.5], contact: [0.85, 0.4] });
-      P.prop('rl_orderboard', { x: BX, z: BZ, contact: [1.35, 0.3], onReady: function () { P.rlBoard = true; } });
-      P.prop('rl_counter', { x: 2.7, z: -1.12, contact: [1.4, 0.45] });
-      P.prop('rl_scales', { x: 3.02, y: CTOP, z: -1.14, rot: -0.15 }); P.prop('coin_chest', { x: 2.52, y: CTOP, z: -1.17, rot: 0.2, scale: 0.42, none: function (h) { P.piece('lchest', { into: h, scale: 1.1 }); } });
-      P.prop('bookcase_full', { x: 2.35, z: GZ + 0.1, contact: true }); P.prop('larder_shelves', { x: 3.3, z: GZ + 0.1, contact: true });
-      candle(P, 2.18, CTOP, -1.05, 0.02, 0.1); P.lamp(2.35, CTOP + 0.32, -0.75, 0xffb060, 1.0, 2.6, 0.08);
-      banner(P, 'hand', GUILD, { x: 1.98 - 0.02, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 }); banner(P, 'hand', GUILD, { x: -0.98, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 });
-      lantern(P, -0.62, H - 0.02, -0.72, 0.16, 1.35); lantern(P, 0.78, H - 0.02, -0.72, 0.16, 1.35); lantern(P, 3.1, H - 0.02, -0.5, 0.2, 1.1);
+      P.furn('ltable', { x: -2.5, z: GZ + 0.42, tint: [0.62, 0.56, 0.5], contact: [0.85, 0.4] }); yield;
+      P.prop('rl_orderboard', { x: BX, z: BZ, contact: [1.35, 0.3], onReady: function () { P.rlBoard = true; } }); yield;
+      P.prop('rl_counter', { x: 2.7, z: -1.12, contact: [1.4, 0.45] }); yield;
+      P.prop('rl_scales', { x: 3.02, y: CTOP, z: -1.14, rot: -0.15 }); yield; P.prop('coin_chest', { x: 2.52, y: CTOP, z: -1.17, rot: 0.2, scale: 0.42, none: function (h) { P.piece('lchest', { into: h, scale: 1.1 }); } }); yield;
+      P.prop('bookcase_full', { x: 2.35, z: GZ + 0.1, contact: true }); yield; P.prop('larder_shelves', { x: 3.3, z: GZ + 0.1, contact: true }); yield;
+      candle(P, 2.18, CTOP, -1.05, 0.02, 0.1); yield; P.lamp(2.35, CTOP + 0.32, -0.75, 0xffb060, 1.0, 2.6, 0.08); yield;
+      banner(P, 'hand', GUILD, { x: 1.98 - 0.02, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 }); yield; banner(P, 'hand', GUILD, { x: -0.98, y: 1.86, z: GZ + 0.13, w: 0.34, h: 0.8, wind: 0.007 }); yield;
+      lantern(P, -0.62, H - 0.02, -0.72, 0.16, 1.35); yield; lantern(P, 0.78, H - 0.02, -0.72, 0.16, 1.35); yield; lantern(P, 3.1, H - 0.02, -0.5, 0.2, 1.1);
     },
     sync: function (P, d, was) {
       // the board: a sheet an open order, in the order's own place (a sheet comes with a glint, one that is filled goes)
@@ -406,7 +407,7 @@
     build: function* (K, P) {
       var T = K.T, x, R = K.rng(41), j;
       var mud = yield* stone(K, 'mud', MUD);
-      K.sky({ top: 0x6d86a6, horizon: 0xc8ccd0 }); K.skyline({ kind: 'hills', col: 0x77828e, seed: 33, r: 48, h: 9, layer: 2 }); K.skyline({ kind: 'trees', col: 0x56605e, seed: 34, r: 40, h: 5.5, layer: 1 }); yield;
+      K.sky({ top: 0x6d86a6, horizon: 0xc8ccd0 }); yield; K.skyline({ kind: 'hills', col: 0x77828e, seed: 33, r: 48, h: 9, layer: 2 }); yield; K.skyline({ kind: 'trees', col: 0x56605e, seed: 34, r: 40, h: 5.5, layer: 1 }); yield;
       K.ground({ mat: mud, x0: -26, x1: 28, z0: -22, z1: 8, step: 0.5, uv: { s: 1, r: 0.3 }, vary: 0.3, seed: 43, height: function (x, z) { return z < -4 ? (Math.sin(x * 0.7) + Math.cos(z * 0.9 + x * 0.3)) * 0.05 * Math.min(1, (-4 - z) / 2) : 0; } }); yield;
       K.grass({ x0: -9, x1: 11, z0: -7, z1: 0.9, n: Math.round(13000 * K.q.grass), h: [0.04, 0.12], tint: [1.25, 0.86, 0.7], sun: [0.3, 1, 0.4], sunCol: [0.9, 0.9, 0.8], dens: function (x, z) { return z < -3.6 ? 0.8 : z > -2.3 ? 0.05 : 0.3; } }); yield;
       K.decals({ kind: 'stain', n: 46, x0: -5, x1: 7, z0: -3, z1: 1.4, s: [0.6, 1.7], seed: 45 }); K.decals({ kind: 'litter', n: 30, x0: -5, x1: 7, z0: -3, z1: 1.2, s: [0.25, 0.6], seed: 46 }); yield;
@@ -415,7 +416,7 @@
       for (j = 0; j < 11; j++) { P.prop('rl_palisade', { x: -9.4 + j * 1.86, z: -4.1 - 0.02 * Math.pow(j - 5.5, 2), rot: (j - 5.5) * -0.025 }); if (j % 2) yield; }
       P.prop('rl_tent', { x: -0.75, z: -3.0, rot: 0.12, contact: [1.7, 1.4] }); P.prop('rl_tent', { x: -3.9, z: -2.75, rot: 0.5, contact: [1.7, 1.4], scale: 0.92 }); P.prop('rl_tent', { x: 5.55, z: -2.7, rot: -0.5, contact: [1.7, 1.4], scale: 0.95 }); P.prop('rl_tent', { x: 1.75, z: -3.3, rot: -0.05, contact: [1.7, 1.4], scale: 0.86 });
       P.prop('rl_maptable', { x: -0.32, z: -1.22, rot: 0.1, contact: [0.85, 0.55] });
-      K.prop('rack', -1.75, -1.95, { rot: 0.25, seed: 3, scale: 0.8 }); K.prop('barrel', 0.62, -2.25, { seed: 4, scale: 0.8 }); K.prop('sacks', -1.35, -1.55, { rot: 1, seed: 8, scale: 0.7 }); yield;
+      K.prop('rack', -1.75, -1.95, { rot: 0.25, seed: 3, scale: 0.8 }); yield; K.prop('barrel', 0.62, -2.25, { seed: 4, scale: 0.8 }); yield; K.prop('sacks', -1.35, -1.55, { rot: 1, seed: 8, scale: 0.7 }); yield;
       // the fires: bright in a campaign, low between two
       P.rlFires = [[0.3, -1.85], [4.2, -1.3], [-1.6, -0.95]].map(function (q, i) { var h = P.furn('brazier', { x: q[0], z: q[1], scale: 0.86, tint: [0.7, 0.66, 0.62], contact: [0.24, 0.24] }), f = P.flame(0, 0.42, 0, 1.0, h), g = P.glow(0, 0.5, 0.05, 0.75, 0xff9a40, 0.5, h); return { f: f, g: g, l: P.lamp(q[0], 0.62, q[1] + 0.12, 0xff9040, 1.5, 2.8, 0.22), h: h }; });
       // the poles both factions' colours go up on
@@ -509,7 +510,7 @@
       // the lectern with its candles, the hangings of both factions
       P.prop('rl_lectern', { x: LX, z: -1.25, rot: 0.25, contact: [0.4, 0.4] });
       [[-0.42, -1.5], [0.36, -1.6]].forEach(function (c, i) { var st = new T.Group(), p = new T.Mesh(new T.LatheGeometry([[0.1, 0], [0.09, 0.02], [0.03, 0.05], [0.014, 0.1], [0.014, 0.36], [0.028, 0.38], [0.014, 0.4], [0.014, 0.66], [0.05, 0.7], [0.052, 0.712], [0, 0.712]].map(function (v) { return new T.Vector2(v[0], v[1]); }), 22), iron(P)); st.add(p); P.add(st, { x: LX + c[0], z: c[1], contact: [0.2, 0.2] }); candle(P, LX + c[0], 0.712, c[1], 0.027, 0.15); P.lamp(LX + c[0], 1.02, c[1] + 0.15, 0xffb468, 0.9, 2.2, 0.08); });
-      banner(P, 'hearth', FAC.hearth, { x: 0, y: 2.05, z: WZ + 0.05, w: 0.62, h: 1.25, wind: 0.01 }); banner(P, 'thorn', FAC.thorn, { x: LX - 0.05, y: 1.95, z: WZ + 0.05, w: 0.55, h: 1.1, wind: 0.01 });
+      banner(P, 'hearth', FAC.hearth, { x: 0, y: 2.05, z: WZ + 0.05, w: 0.62, h: 1.25, wind: 0.01 }); yield; banner(P, 'thorn', FAC.thorn, { x: LX - 0.05, y: 1.95, z: WZ + 0.05, w: 0.55, h: 1.1, wind: 0.01 });
       P.lamp(0.2, 2.0, 0.35, 0xfff0d8, 2.4, 4.2, 0); P.lamp(FX, 1.7, -1.2, 0xffe0b0, 1.5, 3.2, 0); P.lamp(TX, 1.7, -1.2, 0xffe0b0, 1.5, 3.4, 0);
     },
     sync: function (P, d, was) {
