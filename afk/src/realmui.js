@@ -585,7 +585,7 @@
         [S.faction, foe].forEach(function (f) { words[f] = faction(f).replace(/^The /, '') + (W.active ? ' ' + pct(W.progress[f]) : ''); });
         return { faction: S.faction, active: W.active, name: W.name || null, words: words, mountName: W.mount ? W.mount.name : '', mounts: D.FACTION_IDS.filter(function (f) { return D.REALM_MOUNTS[f] && W.mounts.indexOf(D.REALM_MOUNTS[f].id) >= 0; }),
           progress: W.active ? { hearth: Math.round(W.progress.hearth * 100) / 100, thorn: Math.round(W.progress.thorn * 100) / 100 } : null, mate: mate ? who(mate) : null,
-          cats: W.active ? W.cats.map(function (c) { return { id: c.id, name: c.name, kind: c.kinds[0], pct: Math.round(c.pct[S.faction]), word: Math.round(c.pct[S.faction]) + '% of the goal' }; }) : [] };
+          cats: W.active ? W.cats.map(function (c) { return { id: c.id, name: c.name, kind: c.kinds[0], pct: Math.round(c.pct[S.faction]) }; }) : [] };
       }
       if (id === 'hall') {
         var bd = st8.page === 'leaderboards' ? st8.lb : st8.page === 'achievements' ? 'achievements' : 'level', lb = A.leaderboard(S, bd), rv = {}, col = S.collection || {}, tv = A.titlesView(S);

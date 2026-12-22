@@ -436,22 +436,23 @@
       // the heaps: pieces of the category's goods, as many as the faction has of the goal (six at the goal, up to nine past it)
       var B = P.rlHeaps || (P.rlHeaps = []);
       for (var i = 0; i < 4; i++) {
-        var c = d.active ? d.cats[i] : null, q = B[i]; if (q && (!c || q.id !== c.id)) { q.list.forEach(P.take); q.l.remove(); q.s.remove(); P.take(q.mat); B[i] = q = null; }
+        var c = d.active ? d.cats[i] : null, q = B[i]; if (q && (!c || q.id !== c.id)) { q.list.forEach(P.take); q.l.remove(); P.take(q.mat); B[i] = q = null; }
         if (!c) continue;
-        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label(c.name, { x: HX[i], y: 0, z: HZ + 0.44 }), s: P.label('', { x: HX[i], y: -0.13, z: HZ + 0.44 }, 'sub') }; }
-        q.s.set(c.word); var n = c.pct <= 0 ? 0 : clamp(Math.ceil(c.pct / 100 * 6), 1, 9), nm = GOODS[c.kind];
+        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label('', { x: HX[i], y: -0.03, z: HZ + 0.44 }) }; }
+        q.l.set(c.name + ' ' + c.pct + '%'); var n = c.pct <= 0 ? 0 : clamp(Math.ceil(c.pct / 100 * 6), 1, 9), nm = GOODS[c.kind];
         while (q.list.length > n) P.take(q.list.pop());
         while (q.list.length < n) { var a = PILE[q.list.length], z = STACK[nm] || 0.3; q.list.push(P.prop(nm, { x: HX[i] + a[0], y: 0.035 + a[2] * z * 0.8, z: HZ + a[1], rot: a[3], scale: 0.8, glint: !!was })); }
       }
       // the faction's mount, tethered, once a campaign was won for it
-      var own = d.mounts.indexOf(mine) >= 0; if (own && !P.rlMount) { P.rlMount = P.prop(mine === 'hearth' ? 'rl_destrier' : 'rl_strider', { x: -2.35, z: -1.45, rot: mine === 'hearth' ? -0.75 : -0.75, contact: [1.1, 0.45], glint: !!was }); P.rlMountL = P.label(d.mountName, { x: -2.35, y: mine === 'hearth' ? 1.24 : 1.3, z: -1.4 });
+      var own = d.mounts.indexOf(mine) >= 0; if (own && !P.rlMount) { P.rlMount = P.prop(mine === 'hearth' ? 'rl_destrier' : 'rl_strider', { x: -2.35, z: -1.45, rot: mine === 'hearth' ? -0.75 : -0.75, contact: [1.1, 0.45], glint: !!was }); if (mine === 'hearth') { [[0.47, 0.14], [0.47, 0.6], [-0.47, 0.14], [-0.47, 0.6]].forEach(function (g) { P.glow(g[0] * M, 1.0 * M, g[1] * M, 0.3, 0xffa440, 0.55, P.rlMount); }); P.lamp(-2.2, 0.5, -1.05, 0xffa850, 0.8, 1.8, 0.05); }   // (its four lanterns are lit)
+        P.rlMountL = P.label(d.mountName, { x: -2.35, y: mine === 'hearth' ? 1.24 : 1.3, z: -1.4 });
         var post = new T.Group(), a1 = new T.Mesh(P.S.rbox(0.06, 0.56, 0.06, 0.012).clone(), wood(P)); a1.position.y = 0.28; post.add(a1); var a2 = a1.clone(); a2.position.x = 0.62; post.add(a2); var a3 = new T.Mesh(P.S.rbox(0.8, 0.05, 0.05, 0.012).clone(), wood(P)); a3.position.set(0.31, 0.47, 0); post.add(a3); P.add(post, { x: -3.35, z: -1.0, rot: 0.5, contact: [0.8, 0.12] }); }
       (P.rlFires || []).forEach(function (f) { f.l.k = f.l.base * (d.active ? 1 : 0.35); f.f.visible = d.active; f.g.material.opacity = d.active ? 0.5 : 0.24; });
       people(P, d.mate ? [d.mate] : [], [{ x: -0.92, z: -0.95, yaw: Math.PI / 2 + 0.35 }], false, null);
     },
     update: function (P, dt) {
       folkFrame(P); var U = P.rlUp || {}; for (var f in U) { var u = U[f]; u.y += (P.rlWant[f] - u.y) * (1 - Math.exp(-dt * 1.6)); u.h.position.y = u.y; u.l.el.style.opacity = P.focus === 'camp' ? 1 : 0; }
-      (P.rlHeaps || []).forEach(function (q, i) { if (q) q.l.el.style.opacity = q.s.el.style.opacity = P.focus === 'camp' && window.innerWidth > 820 || P.focus === 'heap' + i ? 1 : 0; });   // (a phone has no room for four at once)
+      (P.rlHeaps || []).forEach(function (q, i) { if (q) q.l.el.style.opacity = P.focus === 'camp' && window.innerWidth > 820 || P.focus === 'heap' + i ? 1 : 0; });   // (a phone has no room for four at once)
       if (P.rlMountL) P.rlMountL.el.style.opacity = P.focus === 'mount' ? 1 : 0;
     },
     info: function (P) { var U = P.rlUp || {}, b = {}; for (var f in U) b[f] = +U[f].h.position.y.toFixed(2); return { heaps: (P.rlHeaps || []).map(function (q) { return q ? { id: q.id, n: q.list.length } : null; }), banners: b, want: P.rlWant || null, mount: !!P.rlMount, mate: P.rlFolk && P.rlFolk[0] ? P.rlFolk[0].o.name : null }; }
