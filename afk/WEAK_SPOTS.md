@@ -18,9 +18,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   shading on the cheeks, a hard photo edge in side view; the vest's back reads as smeary paint close up. (2026-12-21)
 - **Both Wood Elves (`stalker`, `elfwork`)**: faint facets on the cheeks close up. (2026-12-21)
 - **Stalker quiver (`stalker_quiver`)**: the fletching looks like white paper strips close up (seen from behind). (2026-12-21)
-- **Dwarf and Half-Orc Bloodreaver, the end of the chop**: the off hand and the haft's butt are against the belt, a little into the
-  belly (the fist 0.05 (Dwarf) and 0.03 (Half-Orc) of the height behind the body's front, the butt 0.08 and 0.07, by `reaver-chop`'s measure; the other four 0 to 0.013):
-  DC3D's blow ends with the fists 0.11-0.14 before the hip joints and these two bodies are deep there. (2026-12-21)
 - **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
   tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest). (2026-12-21)
 - **Tiefling face (`hex`)**: the skin reads grainy and shiny on the forehead and cheeks close up (the red skin edit's
@@ -39,15 +36,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *The Bloodreaver's nape*: behind the ear, where the head meets the mantle's dark lining, a ragged dark and pale edge close up.
   - *The mantle* has painted strands and their relief, no strand geometry: its outline is smooth from close by, and a smooth band runs over
     the collar behind the neck (no picture sees it).
-  - *Open hands* (every body: the A-pose picture's): a hilt or a tool's handle lies against the palm, the fingers do not close on it; it shows
-    most on the Halfling's work tools close up.
   - *Sides of the clothes* (between the front and the back picture: the vests' and sleeves' sides) are filled from their neighbours: a soft
     seam down the shoulder close up.
   - *No Bloodreaver helm, no Cutpurse hood* (a worn head item does not show on `reaver` and `purse`): a later round. In the death fall the
     greataxe drops with DC3D's weapon frame; the dirk is held point up, as DC3D holds its off-hand blade.
-- **Warden cape seen from behind (`warden_cape`)**: black patches with ragged edges under the collar and down the folds (they look like
-  hard shadow edges; cause not checked), and in the new-game portraits the dark red reads as pink. (2026-12-21, review of art round 1)
-- **Shield in the portraits**: the warden's shield lies tilted almost flat before the hip, not upright. (2026-12-21, review)
 - **Gnomes and Dragonborn remade (art round 2, 2026-12-21)**: the plaster hair, the blotched waistcoat, the confetti atlas, the pale claws and
   ferrule, the lumpy chain, the tinted brass, the warts and the grey patches of the old list are gone. What is left of them, all small:
   - *Gnome hair*: strands from every side, but combed close and dense: from the game's distance the back reads as one smooth silver cap, and the
@@ -64,12 +56,17 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *lantern_mace*: seven standing blades, but on a round core (TRELLIS and FLUX both fill the middle): heavier than a real flanged mace.
   - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
 - **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body: a later round. (2026-12-21)
-
-- **Work benches on short heroes**: at the high tables (alchemy, tailoring) a Gnome's or a Halfling's face is half behind the
-  table top and what stands on it; only the brazier has a step. The leather apron's neck loop stands up behind a
-  kneeling short hero's head. (2026-12-21)
-- **The Halfling's dirk in the death fall** dips up to 1 cm into the floor on some falls (it stays rigid in the hand; nothing
-  rests it as the censer is). (2026-12-21)
+- **Hands of the bodies made before art round 3** (`base`, `tfwork`: no thumb to be found, clenched lumps): left as their mesh has them, the handle put
+  through the fist; `warden` and `hlwork`'s left hand are read as one mitt (fingers bent together; the thumb stands off thick or thin handles). Only a new mesh
+  helps. In the new gnwork the ring and little finger are grown together (art).
+- **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
+- **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and
+  the handle lies aslant in the fist (up to about 60-100 degrees off for a few frames; most of the stroke 0).
+- **Waist at the table's edge**: a Halfling's or Gnome's apron still touches the table top a little.
+- **The bare left hand on the bench** lies on slightly curled fingers, 1-3 cm over the board; there is no cloth, plank or hide under it. The needle is hard to see in the fist.
+- **Mending Light's words** (screen): the spell's name and "Mending Light +53" float over the hero at once, one over the other. (2026-12-22)
+- **DC3D's arrow** (shared, Depthcrawl too): two plain white squares for its fletching, seen close up when the Stalker draws.
+- **Leather apron**: flat facets at its hips; its side corners stand off the hip a little from behind.
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 

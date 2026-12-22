@@ -479,7 +479,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -523,6 +523,45 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. Heals name themselves in green over the hero, one line with the amount (2026-12-21): the food or draught, Mending Light, Vow of Mercy and Soul Siphon (those two at most every 4 s), Rest (the rest event carries `amount`); floating lines stay inside the view. A foe that has arrived goes back to its idle loop (a kit still loading at the walk-in's end stayed on 'walk'); the serpents' neck roll after a strike was fixed at the source (Depthcrawl RS-984, m3d.js regenerated). `sync(view)` repairs the
     foe when events were missed (a slow frame). A `preview` context (main.js: a trade or the Combat page picked in the
     menu) shows that place with the hero idle in their gear: no foe, corpses or work motion from the real task.
+  - `hands3d.js` (AFKHands, used by body3d): the fingers of the realistic bodies, found in each body's own mesh when it is loaded (no
+    vertex numbers, no numbers of one body: a remade mesh needs nothing done; read on 2026-12-21 also on the half-done meshes of art rounds 2 and 3). Six readings are
+    tried (from the wrist landmark, 3 and 6 cm up the arm; five fingers, else one mitt) and the plainest kept. `build`: the hand's connected surface past the wrist
+    landmark, every point's distance from the wrist along the skin, and the merge tree of that distance (each fingertip starts a piece,
+    pieces join where two fingers meet: five long pieces are five fingers; the thumb the front one that joins lowest); the middle line,
+    knuckle, two joints, tip and thickness of each; the hand's frame `a` (across the palm toward the thumb, the way a handle runs), `d`
+    (toward the fingers), `n` (out of the palm) and the palm's surface. Then 15 bones a hand under the body's hand bone (named
+    `afkBody:hand-1:index1` ...) and the hand bone's weight dealt out to them, blended round each joint and between grown-together fingers.
+    A hand whose fingers are melted together is read as one ("mitt": four alike side by side, bent as one); one that cannot be read at all
+    (no thumb: a clenched lump) stays as its mesh has it, the handle put through the middle of its fist (the landmark).
+    `grip(M, sec, o)`: the fingers closed on a thing given by its cross-section at each finger: three joint angles a finger searched so that
+    every piece lies on the outline and none in it, where the thing sits against the palm, then the thumb round the other side, over
+    the thing or over the fingers. `relax`: the empty hand, a little curled, the A-pose's spread taken out. About 20 ms a grip, worked out once
+    a body and piece (`H.M.memo`). `AFKHands.build` is plain JS: it runs in Node on a body file.
+  - In `body3d.js`: `handOf` (a figure's hand), `cutter` / `gripOn` (a held piece's own cross-sections, only along its handle: up to where it
+    swells into a guard or a head), `holdRod` (weapon, off-hand blade: the hand's bone turned so the handle runs along the palm, the art moved against the
+    palm), `poseHands` (each frame, 0.07 s toward what is held or to ease; a weapon let go in the death fall opens the hand; the bow
+    hand turned on its wrist to the upright bow; the drawing hand hooked on the string; the forearm bone takes half of the hand's turn). The shield hand
+    is closed on a strap, a censer's ring in the fist, the book against the palm with its lower edge in the crook of the fingers.
+    `solveArm` / `place`: two bones and a hand to a point in plain math. For work3d: `r.afkHands` {tool, rod, free, put, flat, line, done},
+    `r.afkFist(i)` (the middle of what fist i holds, in the hand joint's frame), `r.afkApron`, `r.afkHeadPts`.
+    `info().heroGear.hands` [right, left] {read 'five' | 'one' (a mitt), holds, gap (m a finger), pen, off (radians between the handle and the palm's line, at work)}, null for an unread hand.
+  - **Work3d with hands**: after its own search each arm is worked out again (`putHand`): the hand turned until the tool's handle runs through the
+    fist (forearm rolled up to 1.7, wrist bent up to 1.15), the elbow swung to where the wrist bends least, followed a little a frame. `TOOLS`: `hold` (a
+    handle off the art's line: the saw's), `slim` (the pickaxe's, axe's, hammer's, rod's and tongs' handles drawn thinner: the art's were up to 11 cm through),
+    `thumb: -1` (pestle, ladle: held thumb up), `free` (the needle lies as the fist does). `TRADES` `lh`: a bare left hand `flat` on the piece or `rod` round stems.
+  - **Steps**: a short hero (Halfling, Gnome, Dwarf) stands on the chest at every bench trade now (`step`: smithing, woodworking, leatherworking,
+    tailoring, alchemy, cooking, jewelcrafting), `(1 - size) x` the work's height (cooking 0.22 more, woodworking 0.12: `up`) high; its tool's working end further out by what the tool is
+    too long for it. Replaces: "at a `step` trade (cooking ...) it stands ... `(1 - size) x 0.62`".
+  - **Benches**: the stations of woodworking, leatherworking, tailoring and alchemy stand 7-8 cm nearer the edge, so the hero is before the table and not in it.
+  - **Apron** (`wearApron`, `layApron`): laid on the body's own front as bound and skinned to it (the bib with the chest, the skirt with hips and thighs), the neck
+    strap bent over the shoulders and round the neck; kept a body and apron.
+  - **Brimmed hat**: pushed back on a head whose muzzle reaches past 16 cm until the snout is clear of the brim (`BRIM`, `info().work.clothes.tilt`).
+  - **The chop** (`clearBelly`): the weapon arm reached out until both fists and the haft's butt are before the body's own front (measured on its points,
+    carried by their bones). `guard`: the haft's way first, then the edge as far round as the wrist allows.
+  - **Off-hand blade in the fall** (`layFlat`): turned up about the fist where it would dip into the floor.
+  - **Winding** (`faceOut`): an art piece whose triangles are wound against its normals is turned round when loaded (the warden's cape: from behind it was lit as if
+    from inside - the black patches - and from the front its rim light made the red pink).
+  - **Portraits**: `POSE.rest` has a third arm, `shield`: the shield upright at the shoulder's side under the chin; the weapon's point before the feet.
   - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20, gear and portraits 2026-12-20): realistic hero bodies in place of
     DC3D's figure. One table says who wears what: `AFKBody.BODIES` {key: {cls, people, key, bare, set {helm, cape, weapon,
     shield, bow, quiver, fit, pose}}} (each class's own design in one race; `bare` the body when no chest is worn) and `AFKBody.WORK` {people: key}
@@ -1061,6 +1100,10 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 ## Testing
 
 - Run only the tests that touch the change (`--only=name,...`), once on the final files; no full runs unless the user asks (the user, 2026-12-22).
+- `hands`: every class's hold in a fight (11 pairs), through a blow and let go in the death fall, and the 13 trades of a Half-Orc, Halfling, Dragonborn and Gnome: the posed
+  finger skin's ends against the held thing (off its middle line, how far round it from the knuckle, how deep in it), the empty hand at ease; an unread hand is
+  told in the notes. `work-small`: a step at the seven bench trades. `reaver-chop`: fists under 0.01 and haft under 0.02 behind the body's front on all six peoples (no
+  exception for Dwarf and Half-Orc). `hero-body`: weapon in the fist is now measured from the closed fist's middle to the handle's own line, 0.03 (was wrist to art origin, 0.12).
 - Playwright and its browsers are in `~/c0nan666/tools/tests/node_modules`: require it from there
   (`require(process.env.USERPROFILE + '/c0nan666/tools/tests/node_modules/playwright')`), don't reinstall.
 - Run browser tests headed on the GPU, on the user's left monitor: Chromium args
