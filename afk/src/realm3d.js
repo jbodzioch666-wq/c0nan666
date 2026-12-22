@@ -81,7 +81,7 @@
     P.anims.push(function (t) { if (!H.visible) return; for (var i = 0; i < p.count; i++) { var d = 0.5 - b[i * 3 + 1] / h; p.array[i * 3] = b[i * 3]; p.array[i * 3 + 1] = b[i * 3 + 1]; p.array[i * 3 + 2] = d * k * (Math.sin(t * 1.5 - d * 5 + b[i * 3] * 6 + ph) + 0.5 * Math.sin(t * 2.7 - d * 8 + ph)) + d * d * k * 0.8 * Math.sin(t * 0.5 + ph); } p.needsUpdate = true; g.computeVertexNormals(); });
     return H;
   }
-  function wood(P) { return P.rlWood || (P.rlWood = new P.T.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.75 })); }
+  function wood(P) { return P.rlWood || (P.rlWood = new P.T.MeshStandardMaterial({ color: 0x24170e, roughness: 0.7 })); }
   function brass(P) { return P.rlBrass || (P.rlBrass = new P.T.MeshStandardMaterial({ color: 0x8a6a30, roughness: 0.42, metalness: 0.6 })); }
   function iron(P) { return P.rlIron || (P.rlIron = new P.T.MeshStandardMaterial({ color: 0x26262a, roughness: 0.55, metalness: 0.5 })); }
 
@@ -115,6 +115,46 @@
     H.userData.lamp = P.lamp(x, y + y0 - 0.14, z + 0.05, 0xffa24e, k || 1.5, 3.2, 0.06);
     return H;
   }
+  // dressed stone made at load (kept for the page's life): courses of blocks with fine joints and tooled faces, or slabs; its colour, a normal map
+  // worked out from its height and a roughness map. o { rows, cols (blocks a tile), col, vary, joint, rough, polish, size (units a tile) }
+  var STONES = {};
+  function* stone(K, key, o) {
+    var T = K.T, N = 1024, S = STONES[key];
+    if (!S) {
+      var R = rng(hash(key)), H = new Float32Array(N * N), C = new Uint8Array(N * N * 4), Q = new Uint8Array(N * N * 4), G = new Uint8Array(N * N * 4), i, j, t0 = performance.now();
+      var L = function (n) { var a = new Float32Array(n * n); for (var k = 0; k < a.length; k++) a[k] = R(); return function (u, v) { var x = u * n, y = v * n, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); var x0 = xi % n, x1 = (x0 + 1) % n, y0 = yi % n, y1 = (y0 + 1) % n; return (a[y0 * n + x0] * (1 - fx) + a[y0 * n + x1] * fx) * (1 - fy) + (a[y1 * n + x0] * (1 - fx) + a[y1 * n + x1] * fx) * fy; }; };
+      var n1 = L(8), n2 = L(23), n3 = L(67), n4 = L(190), n5 = L(420), rows = [], tone = [];
+      for (j = 0; j < o.rows; j++) { var cuts = [], off = (j % 2) * 0.5 + (R() - 0.5) * 0.2, c = []; for (i = 0; i < o.cols; i++) { cuts.push((i + off + (R() - 0.5) * 0.24) / o.cols); c.push([R(), R(), R()]); } rows.push(cuts); tone.push(c); }
+      var jw = o.joint / o.size;   // (a joint's half width, in tiles)
+      for (j = 0; j < N; j++) {
+        var v = j / N, rj = Math.min(o.rows - 1, Math.floor(v * o.rows)), fv = v * o.rows - rj, dv = Math.min(fv, 1 - fv) / o.rows, cu = rows[rj];
+        for (i = 0; i < N; i++) {
+          var u = i / N, d = 1, b = 0, bd = 9; for (var k = 0; k < cu.length; k++) { var e = u - cu[k]; e -= Math.floor(e); if (e < bd) { bd = e; b = k; } var e2 = Math.min(e, 1 - e); if (e2 < d) d = e2; }
+          var wob = (n3(u, v) - 0.5) * 0.004, m = Math.min(d, dv) + wob, edge = clamp((m - jw) / (jw * 2.4), 0, 1), q = j * N + i, tn = tone[rj][b];
+          var a1 = n1(u, v), a2 = n2(u, v), a3 = n3(u, v), a4 = n4(u, v), a5 = n5(u, v), pit = a4 > 0.8 ? (a4 - 0.8) * 2.2 : 0;
+          if (o.earth) {
+            // (trodden earth: ruts and lumps, wet hollows darker and smooth, straw-coloured grass worn into it)
+            var hh = a1 * 0.9 + a2 * 0.75 + a3 * 0.45 + a4 * 0.22 + a5 * 0.12, wet = clamp((0.95 - a1 * 0.9 - a2 * 0.75) * 3, 0, 1), gs = clamp((a1 * 0.6 + a3 * 0.7 - 0.72) * 3, 0, 1) * clamp(a5 * 1.8 - 0.35, 0, 1), lt = (0.62 + a3 * 0.3 + a4 * 0.24 + (a5 - 0.5) * 0.24) * (1 - 0.42 * wet);
+            H[q] = hh * (1 - 0.5 * wet) * 1.15; for (k = 0; k < 3; k++) C[q * 4 + k] = clamp((o.col[k] * (1 - gs) + o.grass[k] * gs) * lt, 0, 255); C[q * 4 + 3] = 255;
+            Q[q * 4] = 255; Q[q * 4 + 1] = clamp((o.rough - 0.45 * wet) * 255, 0, 255); Q[q * 4 + 3] = 255; continue;
+          }
+          H[q] = edge * (1 + (tn[2] - 0.5) * 0.35 * (1 - o.polish)) + ((a3 - 0.5) * 0.25 + (a4 - 0.5) * 0.18 + (a5 - 0.5) * 0.12 - pit * 0.5) * edge * (1 - o.polish);
+          var l = (0.86 + (tn[0] - 0.5) * o.vary + (a1 - 0.5) * 0.18 + (a2 - 0.5) * 0.14 + (a3 - 0.5) * 0.09 + (a5 - 0.5) * 0.1 - pit * 0.35) * (0.42 + 0.58 * edge), w = (tn[1] - 0.5) * 0.09 + (a2 - 0.5) * 0.06;
+          C[q * 4] = clamp(o.col[0] * l * (1 + w), 0, 255); C[q * 4 + 1] = clamp(o.col[1] * l, 0, 255); C[q * 4 + 2] = clamp(o.col[2] * l * (1 - w), 0, 255); C[q * 4 + 3] = 255;
+          Q[q * 4] = 255; Q[q * 4 + 1] = clamp((o.rough + (a2 - 0.5) * 0.18 + (1 - edge) * 0.3) * 255, 0, 255); Q[q * 4 + 2] = 0; Q[q * 4 + 3] = 255;
+        }
+        if (performance.now() - t0 > 7) { yield; t0 = performance.now(); }
+      }
+      for (j = 0; j < N; j++) { for (i = 0; i < N; i++) { var gx = (H[j * N + (i + 1) % N] - H[j * N + (i + N - 1) % N]) * 1.5, gy = (H[((j + 1) % N) * N + i] - H[((j + N - 1) % N) * N + i]) * 1.5, il = 1 / Math.sqrt(gx * gx + gy * gy + 1), z = (j * N + i) * 4; G[z] = (-gx * il * 0.5 + 0.5) * 255; G[z + 1] = (-gy * il * 0.5 + 0.5) * 255; G[z + 2] = (il * 0.5 + 0.5) * 255; G[z + 3] = 255; } if (performance.now() - t0 > 7) { yield; t0 = performance.now(); } }
+      S = STONES[key] = { C: C, G: G, Q: Q };
+    }
+    var tex = function (a, srgb) { var t = new T.DataTexture(a, N, N, T.RGBAFormat); if (srgb) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / o.size, 1 / o.size); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; K.upload(t); return t; };
+    var A = tex(S.C, true); yield; var B = tex(S.G); yield; var E = tex(S.Q); yield;
+    return new T.MeshStandardMaterial({ map: A, normalMap: B, normalScale: new T.Vector2(0.9, 0.9), roughnessMap: E, roughness: 1, metalness: 0, vertexColors: true });
+  }
+  var MUD = { rows: 1, cols: 1, col: [84, 65, 50], grass: [98, 96, 60], earth: true, vary: 0, joint: 0.0001, rough: 0.95, polish: 0, size: 2.6 };
+  var LIME = { rows: 5, cols: 3, col: [158, 150, 137], vary: 0.17, joint: 0.0045, rough: 0.86, polish: 0, size: 1.5 }, SLAB = { rows: 3, cols: 3, col: [112, 105, 97], vary: 0.24, joint: 0.004, rough: 0.42, polish: 0.75, size: 1.8 }, SMOOTH = { rows: 1, cols: 1, col: [176, 168, 153], vary: 0, joint: 0.0001, rough: 0.7, polish: 0.35, size: 1.1 }, FOOT = { rows: 7, cols: 4, col: [128, 118, 106], vary: 0.34, joint: 0.006, rough: 0.9, polish: 0, size: 1.4 };
+
   // lime plaster, as a tiled picture with its own unevenness
   function plaster(K, col, seed) {
     var T = K.T, c = canvas(512, 512), x = c.getContext('2d'); x.fillStyle = css(col); x.fillRect(0, 0, 512, 512); blotches(x, 512, 512, 60, 0.1, seed || 4); blotches(x, 512, 512, 16, 0.12, (seed || 4) + 9, '70,52,34');
@@ -158,16 +198,16 @@
   // the stalls, left to right: the page's groups each one sells (ui.js BAG_GROUPS), the goods on its counter and before it, its awning's dye
   var STALLS = [
     { id: 'food', kinds: ['use', 'fish'], top: ['rl_goods_food', 'rl_goods_potions'], foot: ['rl_goods_food'], dye: 0xffffff },
-    { id: 'plant', kinds: ['plant'], top: ['rl_goods_herbs', 'rl_goods_cloth'], foot: ['rl_goods_cloth'], dye: 0x9ab0a0 },
-    { id: 'metal', kinds: ['metal'], top: ['rl_goods_bars', 'rl_goods_ore'], foot: ['rl_goods_ore', 'rl_goods_bars'], dye: 0x98a4c0 },
-    { id: 'wood', kinds: ['wood'], top: ['rl_goods_wood'], foot: ['rl_goods_wood', 'rl_goods_wood'], dye: 0xc8b080 },
-    { id: 'hide', kinds: ['hide'], top: ['rl_goods_hides'], foot: ['rl_goods_hides'], dye: 0xb89070 },
-    { id: 'goods', kinds: ['gem', 'goods', 'merchant'], top: ['rl_scales', 'rl_goods_potions'], foot: ['chest'], dye: 0xb0a0b8 }
+    { id: 'plant', kinds: ['plant'], top: ['rl_goods_herbs', 'rl_goods_cloth'], foot: ['rl_goods_cloth'], dye: 0x5a8a62 },
+    { id: 'metal', kinds: ['metal'], top: ['rl_goods_bars', 'rl_goods_ore'], foot: ['rl_goods_ore', 'rl_goods_bars'], dye: 0x46629e },
+    { id: 'wood', kinds: ['wood'], top: ['rl_goods_wood'], foot: ['rl_goods_wood', 'rl_goods_wood'], dye: 0xc89a3a },
+    { id: 'hide', kinds: ['hide'], top: ['rl_goods_hides'], foot: ['rl_goods_hides'], dye: 0x7e4a28 },
+    { id: 'goods', kinds: ['gem', 'goods', 'merchant'], top: ['rl_scales', 'rl_goods_potions'], foot: ['chest'], dye: 0x6a5088 }
   ];
   var SX = 1.95, SZ = -1.42, mkSpots = { street: { cam: { x: 0.5, y: 1.0, z: 3.4, tx: 0.5, ty: 0.68, tz: -1 }, fit: [4.2, 1.7], stand: heroSpot(0.05, -0.28, 0.5) } };
   var MKNAME = { street: 'The whole street', food: 'Food and draughts', plant: 'Herbs and cloth', metal: 'Ore and bars', wood: 'Wood', hide: 'Hides and leather', goods: 'Gems and goods' };
   function stallX(i) { return (i - 2.5) * SX; }
-  STALLS.forEach(function (s, i) { var x = stallX(i); mkSpots[s.id] = { cam: { x: x + 0.25, y: 0.98, z: 2.6, tx: x + 0.05, ty: 0.62, tz: SZ }, fit: [1.9, 1.42], stand: heroSpot(x + 0.62, -0.52, Math.PI - 0.55) }; });
+  STALLS.forEach(function (s, i) { var x = stallX(i); mkSpots[s.id] = { cam: { x: x + 0.25, y: 0.98, z: 2.6, tx: x + 0.05, ty: 0.62, tz: SZ }, fit: [1.9, 1.42], stand: heroSpot(x + 0.72, -0.62, -Math.PI / 2 - 0.3) }; });
   PL.add('market', {
     name: 'the market', first: 'street', spots: mkSpots, order: ['street'].concat(STALLS.map(function (s) { return s.id; })),
     label: function (s) { return MKNAME[s]; }, stand: heroSpot(0, -0.3, 0), aisle: -0.2, drift: 0.045,
@@ -177,7 +217,7 @@
       var T = K.T, i, x, R = K.rng(17);
       var cob = K.mat('street', 'floor', { vc: true, tint: [0.62, 0.58, 0.56] }); yield;
       var wd = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.62, 0.55, 0.48] });
-      var stone = K.mat('castle', 'wall', { vc: true, tint: [0.5, 0.47, 0.46] }); yield;
+      var stn = yield* stone(K, 'foot', FOOT);
       var pl = [plaster(K, [150, 134, 110], 4), plaster(K, [128, 104, 84], 21)]; yield;
       K.sky({ top: 0x141a34, horizon: 0x7a4a48 }); K.skyline({ kind: 'hills', col: 0x1e1c2c, seed: 23, r: 46, h: 7, layer: 1 }); yield;
       K.ground({ mat: cob, x0: -14, x1: 15, z0: -9, z1: 6, step: 0.4, uv: { s: 0.8, r: 0.06 }, vary: 0.35, seed: 31, ao: function (x, z) { return z < -0.9 ? 0.72 : 1; } }); yield;
@@ -187,7 +227,7 @@
       for (i = -4; i <= 4; i++) {
         x = i * SX;
         [ZB].forEach(function (z) {
-          K.block(stone, x - 0.12, 0, z - 0.12, x + 0.12, 0.17, z + 0.12, function () { return 0.75; }); K.beam(wd, x - 0.065, 0.17, z - 0.065, x + 0.065, HB, z + 0.065);
+          K.block(stn, x - 0.12, 0, z - 0.12, x + 0.12, 0.17, z + 0.12, function () { return 0.75; }); K.beam(wd, x - 0.065, 0.17, z - 0.065, x + 0.065, HB, z + 0.065);
           [-1, 1].forEach(function (s) { var g = K.S.rbox(0.05, 0.5, 0.05, 0.01).clone(); var m = new T.Mesh(g, wd); m.rotation.z = s * 0.78; K.add(m, { at: [x + s * 0.2, HB - 0.2, z], merge: true, cast: true }); });
         });
         K.beam(wd, x - 0.055, HB + 0.12, ZB - 0.3, x + 0.055, HB + 0.25, ZF + 0.4, function () { return 0.6; });
@@ -201,7 +241,7 @@
       var lit = new T.MeshBasicMaterial({ color: 0xffb45a }), dim = new T.MeshBasicMaterial({ color: 0x1c1a22 }), roof = K.mat('graveyard', 'tombRoof', { vc: true, tint: [0.34, 0.3, 0.32] }), hx = -10.5, n = 0; yield;
       while (hx < 11) {
         var w = 2.2 + R() * 1.1, h1 = 1.15, h2 = 2.35 + R() * 0.5, z = -4.4 - R() * 0.5, m = pl[n % 2], sh = function () { return 0.62; };
-        K.block(stone, hx, 0, z - 1.6, hx + w, 0.42, z + 0.03, sh); K.block(m, hx, 0.42, z - 1.6, hx + w, h2, z, function (a, y) { return 0.5 + 0.12 * Math.min(1, y); });
+        K.block(stn, hx, 0, z - 1.6, hx + w, 0.42, z + 0.03, sh); K.block(m, hx, 0.42, z - 1.6, hx + w, h2, z, function (a, y) { return 0.5 + 0.12 * Math.min(1, y); });
         for (var k = 0; k <= 3; k++) K.beam(wd, hx + (w - 0.09) * k / 3, 0.42, z, hx + (w - 0.09) * k / 3 + 0.09, h2, z + 0.045, sh);
         [0.42, h1, h2 - 0.09].forEach(function (y) { K.beam(wd, hx, y, z + 0.005, hx + w, y + 0.09, z + 0.055, sh); }); yield;
         for (k = 0; k < 3; k++) [0.62, 1.42].forEach(function (y, fl) {
@@ -222,13 +262,14 @@
       // the stalls, their goods and their lanterns
       STALLS.forEach(function (s, i) {
         var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, contact: [1.15, 0.5], onReady: function (o) { if (s.dye !== 0xffffff) dye(P, o, s.dye); } }); st.userData.stall = s.id;
-        s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.452, z: SZ + 0.02, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.6 }); });
+        s.top.forEach(function (g, j) { var one = s.top.length === 1; P.prop(g, { x: x + (one ? 0.02 : j ? 0.27 : -0.27), y: 0.521, z: SZ + 0.04, rot: (j ? -0.25 : 0.2), scale: g === 'rl_scales' ? 1 : one ? 0.74 : 0.62 }); });
+        [-0.26, 0.22].forEach(function (dx, j) { P.prop(s.foot[j % s.foot.length] === 'chest' ? 'rl_goods_potions' : s.foot[j % s.foot.length], { x: x + dx, y: 0.132, z: SZ + 0.02, rot: j ? 0.1 : -0.12, scale: 0.55 }); });
         s.foot.forEach(function (g, j) { var o = { x: x + (j ? 0.36 : -0.38), z: SZ + 0.52 + j * 0.06, rot: j ? -0.5 : 0.35, scale: 0.72, contact: [0.34, 0.28] }; if (g === 'chest') { o.scale = 0.75; o.seed = 4; P.piece('lchest', o); } else P.prop(g, o); });
         var L = lantern(P, x - 0.02, HB + 0.26, -0.8, 0.2, 1.25); (P.rlLamps || (P.rlLamps = {}))[s.id] = L.userData.lamp;
       });
     },
     sync: function (P, d, was) {
-      people(P, d.shoppers, [{ x: stallX(1) + 0.05, z: -0.62, yaw: Math.PI + 0.35 }, { x: stallX(3) - 0.35, z: -0.55, yaw: Math.PI - 0.6 }, { x: stallX(4) + 0.4, z: -0.3, yaw: -0.9 }], true, null);
+      people(P, d.shoppers, [{ x: stallX(1) + 0.35, z: -0.68, yaw: -Math.PI / 2 - 0.45 }, { x: stallX(3) - 0.5, z: -0.62, yaw: Math.PI / 2 + 0.4 }, { x: stallX(4) + 0.3, z: -0.4, yaw: -1.25 }], true, null);
       // the slate by the chosen item's stall: its name and what it costs now
       var s = d.item ? STALLS.filter(function (q) { return q.kinds.indexOf(d.item.group) >= 0; })[0] : null, k = d.item ? JSON.stringify(d.item) : '';
       if (P.rlSlateK === k) return; P.rlSlateK = k; if (P.rlSlate) P.take(P.rlSlate); P.rlSlate = null; if (!s) return;
@@ -237,9 +278,11 @@
         x.fillText(fitText(x, it.name, w - 50, 58, 26), w / 2, h * 0.3); x.fillText(fitText(x, it.price, w - 90, 104, 40, 'bold '), w / 2, h * 0.67); x.font = '34px ' + SERIF; x.fillStyle = it.change > 0 ? '#a8d890' : it.change < 0 ? '#e8a088' : '#c8c4b4'; x.fillText(it.word, w / 2, h * 0.9); x.globalAlpha = 1; grain(x, w, h, 22, false, 8);
       });
       c.position.z = 0.012; g.add(c); var fr = P.S.rbox; [[0, 0.155, 0.44, 0.026], [0, -0.155, 0.44, 0.026], [0.21, 0, 0.026, 0.3], [-0.21, 0, 0.026, 0.3]].forEach(function (b) { var m = new T.Mesh(fr(b[2], b[3], 0.03, 0.005).clone(), wood(P)); m.position.set(b[0], b[1], 0.004); g.add(m); });
-      var bk = new T.Mesh(new T.BoxGeometry(0.42, 0.3, 0.012), wood(P)); bk.position.z = -0.002; g.add(bk); g.rotation.x = -0.2;
-      var G = new T.Group(); g.position.y = 0.2; G.add(g); [[-0.17, 0.07], [0.17, 0.07]].forEach(function (b) { var m = new T.Mesh(fr(0.022, 0.42, 0.022, 0.004).clone(), wood(P)); m.position.set(b[0], 0.2, -0.035); m.rotation.x = 0.16; G.add(m); });
-      P.rlSlate = P.add(G, { x: stallX(STALLS.indexOf(s)) - 0.02, z: SZ + 0.98, rot: 0.1, contact: [0.4, 0.14] }); P.rlLit = s.id;
+      var bk = new T.Mesh(new T.BoxGeometry(0.42, 0.3, 0.012), wood(P)); bk.position.z = -0.002; g.add(bk);
+      // (hung on two rings from the arm of a post beside the stall)
+      var G = new T.Group(); g.position.y = 0.62; G.add(g); [[-0.27, 0.45, 0.034, 0.9, 0.034], [-0.03, 0.87, 0.56, 0.032, 0.032]].forEach(function (b) { var m = new T.Mesh(fr(b[2], b[3], b[4], 0.006).clone(), wood(P)); m.position.set(b[0], b[1], -0.01); G.add(m); });
+      [-0.15, 0.15].forEach(function (x) { for (var i = 0; i < 4; i++) { var m = new T.Mesh(new T.TorusGeometry(0.011, 0.003, 6, 12), iron(P)); m.position.set(x, 0.795 + i * 0.018, -0.01); m.rotation.y = i & 1 ? Math.PI / 2 : 0; G.add(m); } });
+      P.rlSlate = P.add(G, { x: stallX(STALLS.indexOf(s)) - 0.8, z: SZ + 0.3, rot: 0.12, contact: [0.14, 0.14] });
     },
     update: function (P, dt) {
       folkFrame(P); var f = P.focus, L = P.rlLamps || {};
@@ -253,7 +296,7 @@
     o.traverse(function (m) {
       if (!m.isMesh) return; var mt = m.material.clone(); mt.userData = {}; m.material = mt; m.userData.afkDyed = true;
       mt.onBeforeCompile = function (s) { s.uniforms.uDye = { value: c }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUpY = position.y;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDye; varying float vUpY;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = smoothstep(1.55, 1.62, vUpY), l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); float red = clamp((diffuseColor.r - diffuseColor.g) * 5.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, uDye * l * 1.25, red), w); }'); };
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDye; varying float vUpY;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = smoothstep(1.55, 1.62, vUpY), l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); float red = clamp((diffuseColor.r - diffuseColor.g) * 5.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, uDye * (0.1 + l * 1.25), red), w); }'); };
       mt.customProgramCacheKey = function () { return 'rlDye'; };
     });
   }
@@ -261,20 +304,20 @@
   // ================================================================== the guild hall
   var BX = 0, BZ = -1.72, GZ = -2.0;
   PL.add('guild', {
-    name: 'the Guild of Hands', first: 'board', stand: heroSpot(0.66, -0.75, Math.PI - 0.5), aisle: -0.35, drift: 0.04,
+    name: 'the Guild of Hands', first: 'board', stand: heroSpot(0.82, -0.85, -Math.PI / 2 - 0.35), aisle: -0.35, drift: 0.04,
     look: { fog: 0x140e0a, near: 3.5, far: 13 },
-    light: { hemi: [0xe8d4b8, 0x2a1a10, 0.46], key: [0xffd8a4, 0.75], rim: [0xffb070, 0.45], torch: 0.18, sun: 0.35 },
+    light: { hemi: [0xe8d4b8, 0x2a1a10, 0.42], key: [0xffd8a4, 0.6], rim: [0xffb070, 0.45], torch: 0.18, sun: 0.35 },
     spots: {
       board: { cam: { x: 0.12, y: 0.92, z: 2.2, tx: 0.08, ty: 0.78, tz: -1.5 }, fit: [1.95, 1.42] },
-      counter: { cam: { x: 2.55, y: 0.95, z: 2.2, tx: 2.62, ty: 0.55, tz: -1.3 }, fit: [2.0, 1.2], stand: heroSpot(2.1, -0.52, Math.PI + 0.35) },
-      daily: { cam: { x: -2.4, y: 0.92, z: 1.8, tx: -2.5, ty: 0.62, tz: -1.7 }, fit: [2.0, 1.25], stand: heroSpot(-1.95, -0.8, Math.PI + 0.75) }
+      counter: { cam: { x: 2.55, y: 0.95, z: 2.2, tx: 2.62, ty: 0.55, tz: -1.3 }, fit: [2.0, 1.2], stand: heroSpot(1.92, -0.72, Math.PI / 2 + 0.3) },
+      daily: { cam: { x: -2.4, y: 0.92, z: 1.8, tx: -2.5, ty: 0.62, tz: -1.7 }, fit: [2.0, 1.25], stand: heroSpot(-1.72, -0.95, -Math.PI / 2 - 0.35) }
     },
     build: function* (K, P) {
       var T = K.T, x, i, H = 1.95;
       var wd = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.66, 0.56, 0.46] });
       var bd = yield* K.surface('wood', { rep: [1 / 0.3, 1 / 1.7], vc: true, ns: 0.8, metal: 0, tint: [0.5, 0.42, 0.35] });
-      var st = K.mat('castle', 'wall', { vc: true, tint: [0.56, 0.52, 0.48] }); yield;
-      var pl = plaster(K, [176, 156, 124], 14); yield;
+      var st = yield* stone(K, 'foot', FOOT);
+      var pl = plaster(K, [126, 104, 78], 14); yield;
       // the floor's broad boards, the wall: a stone foot, plaster between oak posts, a rail; beams and boards over it all
       for (x = -6; x < 7; x += 0.27) K.beam(bd, x, -0.05, GZ, x + 0.266, 0, 5, function () { return 0.86 + 0.14 * Math.sin(x * 37); }); yield;
       K.wall({ mat: pl, x0: -6, x1: 7, z: GZ, h: H, ao: function (u, y) { return 0.55 + 0.45 * Math.min(1, (H - y) / 0.7); } });
@@ -310,10 +353,10 @@
       var taken = {}; for (id in S) taken[S[id].slot] = 1;
       d.orders.forEach(function (o) {
         var k = JSON.stringify(o), q = S[o.id]; if (q && q.k === k) return;
-        var slot = q ? q.slot : 0; if (!q) while (taken[slot]) slot++; if (slot > 7) return; taken[slot] = 1; if (q) P.take(q.h);
+        var slot = q ? q.slot : 0; if (!q) while (taken[slot]) slot++; if (slot > 5) return; taken[slot] = 1; if (q) P.take(q.h);
         var c = card(P, SHW, SHH, 384, function (x, w, h) { sheet(x, w, h, o); }, { curl: 0.05, rough: 0.95 }), g = new T.Group(), nail = new T.Mesh(new T.SphereGeometry(0.008, 10, 8), iron(P)); nail.position.set(0, SHH / 2 - 0.016, 0.006); g.add(c, nail);
-        var col = slot % 4, row = slot >> 2;
-        S[o.id] = { k: k, slot: slot, ready: o.ready, h: P.add(g, { x: BX + (col - 1.5) * (SHW + 0.022), y: PANY - (row - 0.5) * (SHH + 0.02), z: BZ + PANZ, glint: !!was && !q }) };
+        var col = slot % 3, row = slot / 3 | 0;
+        S[o.id] = { k: k, slot: slot, ready: o.ready, h: P.add(g, { x: BX + (col - 1) * (SHW + 0.026), y: PANY - (row - 0.5) * (SHH + 0.015), z: BZ + PANZ, glint: !!was && !q }) };
         S[o.id].h.rotation.z = ((hash(o.id) % 100) / 100 - 0.5) * 0.07;
       });
       // what the first four orders ask for, by the board
@@ -327,13 +370,13 @@
         if (c.on !== t.done) { if (c.on === false && t.done) P.burst(x, 0.62, z, 0xffd080, 20, 0.35); c.on = t.done; c.h.userData.light(t.done); c.lamp.on = t.done; }
         if (c.t !== t.text) { c.t = t.text; if (c.l) P.take(c.l); c.l = P.add(card(P, 0.2, 0.125, 320, function (x, w, h) { x.fillStyle = '#cdbb94'; x.fillRect(0, 0, w, h); blotches(x, w, h, 14, 0.14, i + 3); x.fillStyle = '#2a1c10'; x.textAlign = 'center'; x.font = '31px ' + SERIF; var L = lines(x, t.text, w - 30, 4); L.forEach(function (s, j) { x.fillText(s, w / 2, h / 2 + 11 + (j - (L.length - 1) / 2) * 36); }); grain(x, w, h, 12, false, 2); }), { x: x * 1.0, y: 0.35, z: GZ + 0.635, cast: false }); }
       });
-      people(P, d.visitors, [{ x: -0.62, z: -0.72, yaw: Math.PI + 0.45 }, { x: 3.35, z: -0.45, yaw: Math.PI + 0.35 }], true, null);
+      people(P, d.visitors, [{ x: -0.7, z: -0.8, yaw: Math.PI / 2 + 0.55 }, { x: 3.3, z: -0.55, yaw: -Math.PI / 2 - 0.55 }], true, null);
       var lt = d.tokens; if (P.rlTok == null || P.rlTok.t !== lt) { if (P.rlTok) P.rlTok.l.remove(); P.rlTok = { t: lt, l: P.label(d.tokensText, { x: 2.52, y: CTOP + 0.31, z: -1.1 }, 'sub') }; }
     },
     update: function (P) { folkFrame(P); if (P.rlTok) P.rlTok.l.el.style.opacity = P.focus === 'counter' ? 1 : 0; },
     info: function (P) { var S = P.rlSheets || {}; return { sheets: Object.keys(S).length, ready: Object.keys(S).filter(function (k) { return S[k].ready; }).length, candles: (P.rlCand || []).filter(function (c) { return c.on; }).length, goods: Object.keys(P.rlGoods || {}).length, visitors: Object.keys(P.rlFolk || {}).map(function (i) { return P.rlFolk[i].o.name; }) }; }
   });
-  var CTOP = 0.5, SHW = 0.215, SHH = 0.285, PANY = 0.79, PANZ = 0.06;
+  var CTOP = 0.5, SHW = 0.292, SHH = 0.352, PANY = 0.795, PANZ = 0.032;
   function sheet(x, w, h, o) {
     x.fillStyle = '#d8c8a0'; x.fillRect(0, 0, w, h); blotches(x, w, h, 26, 0.16, hash(o.id)); x.strokeStyle = 'rgba(70,44,20,0.55)'; x.lineWidth = 3; x.strokeRect(14, 14, w - 28, h - 28);
     x.fillStyle = '#5a2a18'; x.textAlign = 'center'; x.font = 'italic 32px ' + SERIF; x.fillText(o.diff, w / 2, 62);
@@ -346,29 +389,29 @@
   }
 
   // ================================================================== the war camp
-  var HX = [1.15, 2.15, 3.15, 4.15], HZ = -1.35, warSpots = {
-    camp: { cam: { x: 1.0, y: 1.05, z: 3.4, tx: 1.05, ty: 0.68, tz: -1.4 }, fit: [4.6, 1.75] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.35, -0.75, -1.9) } };
-  HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.15, y: 0.95, z: 1.6, tx: x, ty: 0.42, tz: HZ }, fit: [1.5, 1.12], stand: heroSpot(x - 0.62, -0.82, Math.PI - 0.9) }; });
+  var HX = [0.92, 1.78, 2.64, 3.5], HZ = -1.35, warSpots = {
+    camp: { cam: { x: 1.2, y: 1.12, z: 3.4, tx: 1.22, ty: 0.7, tz: -1.4 }, fit: [5.1, 1.8] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.3, -0.75, -Math.PI / 2 - 0.4) } };
+  HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.15, y: 0.95, z: 1.6, tx: x, ty: 0.42, tz: HZ }, fit: [1.5, 1.12], stand: heroSpot(x - 0.62, -0.92, Math.PI / 2 + 0.35) }; });
   PL.add('warcamp', {
     name: 'the war camp', first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
-    label: function (s, d) { var m = /^heap(\d)/.exec(s), c = m && d && d.cats[+m[1]]; return c ? c.name + ' ' + c.pct + '%' : s === 'mount' ? 'The tether' : m ? 'No heap now' : 'The whole camp'; }, stand: heroSpot(0.12, -0.55, Math.PI + 0.5), aisle: -0.3, drift: 0.045, spots: warSpots,
+    label: function (s, d) { var m = /^heap(\d)/.exec(s), c = m && d && d.cats[+m[1]]; return c ? c.name + ' ' + c.pct + '%' : s === 'mount' ? 'The tether' : m ? 'No heap now' : 'The whole camp'; }, stand: heroSpot(0.2, -0.85, -Math.PI / 2 - 0.3), aisle: -0.3, drift: 0.045, spots: warSpots,
     look: { fog: 0x8d99a6, near: 5, far: 24 },
     light: { hemi: [0xdce8f8, 0x4a4234, 0.85], key: [0xfff0dc, 1.05], rim: [0xc4d8f4, 0.95], torch: 0.1, sun: 0.8 },
     build: function* (K, P) {
       var T = K.T, x, R = K.rng(41), j;
-      var mud = K.mat('siege', 'floor', { vc: true, tint: [0.78, 0.74, 0.66] }); yield;
+      var mud = yield* stone(K, 'mud', MUD);
       K.sky({ top: 0x6d86a6, horizon: 0xc8ccd0 }); K.skyline({ kind: 'hills', col: 0x77828e, seed: 33, r: 48, h: 9, layer: 2 }); K.skyline({ kind: 'trees', col: 0x56605e, seed: 34, r: 40, h: 5.5, layer: 1 }); yield;
-      K.ground({ mat: mud, x0: -26, x1: 28, z0: -22, z1: 8, step: 0.5, uv: { s: 0.42, r: 0.3 }, vary: 0.35, seed: 43, height: function (x, z) { return z < -4 ? (Math.sin(x * 0.7) + Math.cos(z * 0.9 + x * 0.3)) * 0.05 * Math.min(1, (-4 - z) / 2) : 0; } }); yield;
-      K.grass({ x0: -9, x1: 11, z0: -7, z1: 0.9, n: Math.round(15000 * K.q.grass), h: [0.05, 0.16], tint: [0.86, 0.86, 0.66], sun: [0.3, 1, 0.4], sunCol: [0.9, 0.9, 0.8], dens: function (x, z) { var way = Math.abs(z + 0.5) < 0.9 && x > -2.6 && x < 5 ? 0.06 : 0.6; return z < -3.2 ? 0.9 : way; } }); yield;
+      K.ground({ mat: mud, x0: -26, x1: 28, z0: -22, z1: 8, step: 0.5, uv: { s: 1, r: 0.3 }, vary: 0.3, seed: 43, height: function (x, z) { return z < -4 ? (Math.sin(x * 0.7) + Math.cos(z * 0.9 + x * 0.3)) * 0.05 * Math.min(1, (-4 - z) / 2) : 0; } }); yield;
+      K.grass({ x0: -9, x1: 11, z0: -7, z1: 0.9, n: Math.round(13000 * K.q.grass), h: [0.04, 0.12], tint: [1.25, 0.86, 0.7], sun: [0.3, 1, 0.4], sunCol: [0.9, 0.9, 0.8], dens: function (x, z) { return z < -3.6 ? 0.8 : z > -2.3 ? 0.05 : 0.3; } }); yield;
       K.decals({ kind: 'stain', n: 46, x0: -5, x1: 7, z0: -3, z1: 1.4, s: [0.6, 1.7], seed: 45 }); K.decals({ kind: 'litter', n: 30, x0: -5, x1: 7, z0: -3, z1: 1.2, s: [0.25, 0.6], seed: 46 }); yield;
       K.add(K.trees([{ kind: 'pine', x: -6.6, z: -6.6, scale: 1.2, seed: 3 }, { kind: 'pine', x: 7.6, z: -7, scale: 1.35, seed: 4 }, { kind: 'pine', x: 2.4, z: -8, scale: 1.2, seed: 5 }, { kind: 'pine', x: -1.8, z: -7.6, scale: 1.05, seed: 6 }], { tint: [0.6, 0.72, 0.66], bark: [0.7, 0.66, 0.6] }), { cast: false }); yield;
       K.mist({ y: 0.12, x0: -16, x1: 18, z0: -12, z1: -2.4, col: '214,222,230', opacity: 0.34, layers: 2 }); yield;
       for (j = 0; j < 8; j++) { P.prop('rl_palisade', { x: -6.6 + j * 1.86, z: -4.1 - 0.12 * Math.abs(j - 3.5), rot: (j - 3.5) * -0.045 }); if (j % 2) yield; }
-      P.prop('rl_tent', { x: -0.55, z: -2.95, rot: 0.12, contact: [1.7, 1.4] }); P.prop('rl_tent', { x: -3.9, z: -2.75, rot: 0.5, contact: [1.7, 1.4], scale: 0.92 }); P.prop('rl_tent', { x: 5.55, z: -2.7, rot: -0.5, contact: [1.7, 1.4], scale: 0.95 }); P.prop('rl_tent', { x: 2.65, z: -3.25, rot: -0.05, contact: [1.7, 1.4], scale: 0.86 });
-      P.prop('rl_maptable', { x: 0.02, z: -1.22, rot: 0.1, contact: [0.85, 0.55] });
-      K.prop('rack', -1.0, -1.9, { rot: 0.25, seed: 3, scale: 0.8 }); K.prop('barrel', 0.62, -2.05, { seed: 4, scale: 0.8 }); K.prop('sacks', -1.35, -1.55, { rot: 1, seed: 8, scale: 0.7 }); yield;
+      P.prop('rl_tent', { x: -0.75, z: -3.0, rot: 0.12, contact: [1.7, 1.4] }); P.prop('rl_tent', { x: -3.9, z: -2.75, rot: 0.5, contact: [1.7, 1.4], scale: 0.92 }); P.prop('rl_tent', { x: 5.55, z: -2.7, rot: -0.5, contact: [1.7, 1.4], scale: 0.95 }); P.prop('rl_tent', { x: 1.75, z: -3.3, rot: -0.05, contact: [1.7, 1.4], scale: 0.86 });
+      P.prop('rl_maptable', { x: -0.32, z: -1.22, rot: 0.1, contact: [0.85, 0.55] });
+      K.prop('rack', -1.75, -1.95, { rot: 0.25, seed: 3, scale: 0.8 }); K.prop('barrel', 0.62, -2.25, { seed: 4, scale: 0.8 }); K.prop('sacks', -1.35, -1.55, { rot: 1, seed: 8, scale: 0.7 }); yield;
       // the fires: bright in a campaign, low between two
-      P.rlFires = [[0.72, -0.28 - 1.0], [4.75, -1.0], [-1.55, -0.72]].map(function (q, i) { var h = P.furn('brazier', { x: q[0], z: q[1], scale: 0.86, tint: [0.7, 0.66, 0.62], contact: [0.24, 0.24] }), f = P.flame(0, 0.42, 0, 1.0, h), g = P.glow(0, 0.5, 0.05, 0.75, 0xff9a40, 0.5, h); return { f: f, g: g, l: P.lamp(q[0], 0.62, q[1] + 0.12, 0xff9040, 1.5, 2.8, 0.22), h: h }; });
+      P.rlFires = [[0.3, -1.85], [4.2, -1.3], [-1.6, -0.95]].map(function (q, i) { var h = P.furn('brazier', { x: q[0], z: q[1], scale: 0.86, tint: [0.7, 0.66, 0.62], contact: [0.24, 0.24] }), f = P.flame(0, 0.42, 0, 1.0, h), g = P.glow(0, 0.5, 0.05, 0.75, 0xff9a40, 0.5, h); return { f: f, g: g, l: P.lamp(q[0], 0.62, q[1] + 0.12, 0xff9040, 1.5, 2.8, 0.22), h: h }; });
       // the poles both factions' colours go up on
       P.rlPoles = {};
     },
@@ -376,7 +419,7 @@
       var T = P.T, mine = d.faction, foe = mine === 'hearth' ? 'thorn' : 'hearth';
       if (!P.rlUp) {
         P.rlUp = {};
-        [[mine, 0.95, -2.0, 0.5, 1.05], [foe, 1.62, -2.0, 0.42, 0.88]].forEach(function (q) {
+        [[mine, 1.34, -2.05, 0.5, 1.05], [foe, 2.2, -2.05, 0.42, 0.88]].forEach(function (q) {
           var g = new T.Group(), p = new T.Mesh(new T.CylinderGeometry(0.018, 0.026, 2.02, 12), wood(P)); p.position.y = 1.01; var k = new T.Mesh(new T.ConeGeometry(0.03, 0.11, 10), brass(P)); k.position.y = 2.07; g.add(p, k); P.add(g, { x: q[1], z: q[2], contact: [0.12, 0.12] });
           P.rlUp[q[0]] = { h: banner(P, q[0], FAC[q[0]], { x: q[1], y: 1, z: q[2] + 0.035, w: q[3], h: q[4], wind: 0.05 }), y: null, bh: q[4], l: P.label('', { x: q[1], y: 2.2, z: q[2] }, 'sub') };
         });
@@ -388,7 +431,7 @@
       for (var i = 0; i < 4; i++) {
         var c = d.active ? d.cats[i] : null, q = B[i]; if (q && (!c || q.id !== c.id)) { q.list.forEach(P.take); q.l.remove(); q.s.remove(); P.take(q.mat); B[i] = q = null; }
         if (!c) continue;
-        if (!q) { var mt = new T.Mesh(P.S.rbox(0.92, 0.035, 0.62, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.95, 0.65] }), l: P.label(c.name, { x: HX[i], y: 0.1, z: HZ + 0.42 }), s: P.label('', { x: HX[i], y: -0.02, z: HZ + 0.42 }, 'sub') }; }
+        if (!q) { var mt = new T.Mesh(P.S.rbox(0.8, 0.035, 0.6, 0.01).clone(), wood(P)); q = B[i] = { id: c.id, list: [], mat: P.add(mt, { x: HX[i], y: 0.017, z: HZ, contact: [0.84, 0.64] }), l: P.label(c.name, { x: HX[i], y: 0.1, z: HZ + 0.42 }), s: P.label('', { x: HX[i], y: -0.02, z: HZ + 0.42 }, 'sub') }; }
         q.s.set(c.word); var n = c.pct <= 0 ? 0 : clamp(Math.ceil(c.pct / 100 * 6), 1, 9), nm = GOODS[c.kind];
         while (q.list.length > n) P.take(q.list.pop());
         while (q.list.length < n) { var a = PILE[q.list.length], z = STACK[nm] || 0.3; q.list.push(P.prop(nm, { x: HX[i] + a[0], y: 0.035 + a[2] * z * 0.7, z: HZ + a[1], rot: a[3], scale: 0.7, glint: !!was })); }
@@ -397,11 +440,11 @@
       var own = d.mounts.indexOf(mine) >= 0; if (own && !P.rlMount) { P.rlMount = P.prop(mine === 'hearth' ? 'rl_destrier' : 'rl_strider', { x: -2.35, z: -1.45, rot: mine === 'hearth' ? -0.75 : -0.75, contact: [1.1, 0.45], glint: !!was }); P.rlMountL = P.label(d.mountName, { x: -2.35, y: mine === 'hearth' ? 1.24 : 1.3, z: -1.4 });
         var post = new T.Group(), a1 = new T.Mesh(P.S.rbox(0.06, 0.56, 0.06, 0.012).clone(), wood(P)); a1.position.y = 0.28; post.add(a1); var a2 = a1.clone(); a2.position.x = 0.62; post.add(a2); var a3 = new T.Mesh(P.S.rbox(0.8, 0.05, 0.05, 0.012).clone(), wood(P)); a3.position.set(0.31, 0.47, 0); post.add(a3); P.add(post, { x: -3.35, z: -1.0, rot: 0.5, contact: [0.8, 0.12] }); }
       (P.rlFires || []).forEach(function (f) { f.l.k = f.l.base * (d.active ? 1 : 0.35); f.f.visible = d.active; f.g.material.opacity = d.active ? 0.5 : 0.24; });
-      people(P, d.mate ? [d.mate] : [], [{ x: -0.5, z: -0.72, yaw: Math.PI - 0.75 }], false, null);
+      people(P, d.mate ? [d.mate] : [], [{ x: -0.92, z: -0.95, yaw: Math.PI / 2 + 0.35 }], false, null);
     },
     update: function (P, dt) {
       folkFrame(P); var U = P.rlUp || {}; for (var f in U) { var u = U[f]; u.y += (P.rlWant[f] - u.y) * (1 - Math.exp(-dt * 1.6)); u.h.position.y = u.y; u.l.el.style.opacity = P.focus === 'camp' ? 1 : 0; }
-      (P.rlHeaps || []).forEach(function (q, i) { if (q) q.l.el.style.opacity = q.s.el.style.opacity = P.focus === 'camp' || P.focus === 'heap' + i ? 1 : 0; });
+      (P.rlHeaps || []).forEach(function (q, i) { if (q) q.l.el.style.opacity = q.s.el.style.opacity = P.focus === 'camp' && window.innerWidth > 820 || P.focus === 'heap' + i ? 1 : 0; });   // (a phone has no room for four at once)
       if (P.rlMountL) P.rlMountL.el.style.opacity = P.focus === 'mount' ? 1 : 0;
     },
     info: function (P) { var U = P.rlUp || {}, b = {}; for (var f in U) b[f] = +U[f].h.position.y.toFixed(2); return { heaps: (P.rlHeaps || []).map(function (q) { return q ? { id: q.id, n: q.list.length } : null; }), banners: b, want: P.rlWant || null, mount: !!P.rlMount, mate: P.rlFolk && P.rlFolk[0] ? P.rlFolk[0].o.name : null }; }
@@ -411,22 +454,20 @@
   var STACK = { rl_goods_bars: 0.28, rl_goods_ore: 0.4, rl_goods_wood: 0.3, rl_goods_hides: 0.34, rl_goods_cloth: 0.36, rl_goods_food: 0.4, rl_goods_herbs: 0.4, rl_goods_potions: 0.36 };
 
   // ================================================================== the hall of the realm
-  var PX = [0, -0.92, 0.92], PH = [0.5, 0.36, 0.26], PZ = -1.15, FX = 4.7, TX = -7.4, LX = -3.75, WZ = -2.3;
+  var PX = [0, -1.02, 1.02], PH = [0.58, 0.36, 0.24], PZ = -1.15, FX = 4.7, TX = -7.4, LX = -3.75, WZ = -2.3;
   PL.add('hall', {
-    name: 'the hall of the realm', first: 'plinths', stand: heroSpot(1.75, -0.4, Math.PI + 0.85), aisle: 0, drift: 0.04,
+    name: 'the hall of the realm', first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
     look: { fog: 0x181a22, near: 4.5, far: 18 },
-    light: { hemi: [0xc8d2ea, 0x2a241e, 0.52], key: [0xffeccc, 0.85], rim: [0xa8c0f0, 0.95], torch: 0.15, sun: 0.55 },
+    light: { hemi: [0xc0ccea, 0x2a241e, 0.4], key: [0xffe8c8, 0.7], rim: [0xa8c0f0, 1.0], torch: 0.1, sun: 0.5 },
     spots: {
-      plinths: { cam: { x: 0.1, y: 0.95, z: 3.2, tx: 0.05, ty: 0.86, tz: -1.1 }, fit: [2.9, 1.85] },
-      firsts: { cam: { x: FX + 0.1, y: 1.0, z: 2.0, tx: FX, ty: 0.98, tz: WZ }, fit: [2.5, 1.5], stand: heroSpot(FX + 1.05, -1.1, Math.PI + 0.7) },
-      lectern: { cam: { x: LX + 0.35, y: 1.05, z: 1.4, tx: LX + 0.05, ty: 0.6, tz: -1.2 }, fit: [1.7, 1.25], stand: heroSpot(LX + 0.52, -1.02, Math.PI + 1.0) },
-      finds: { cam: { x: TX + 0.1, y: 1.0, z: 2.0, tx: TX, ty: 0.95, tz: WZ }, fit: [3.0, 1.5], stand: heroSpot(TX + 1.45, -1.0, Math.PI + 0.75) }
+      plinths: { cam: { x: 0.1, y: 0.95, z: 3.2, tx: 0.05, ty: 0.86, tz: -1.1 }, fit: [3.0, 1.95] },
+      firsts: { cam: { x: FX + 0.1, y: 1.0, z: 2.0, tx: FX, ty: 0.98, tz: WZ }, fit: [2.5, 1.5], stand: heroSpot(FX + 1.18, -1.15, -Math.PI / 2 - 0.5) },
+      lectern: { cam: { x: LX + 0.35, y: 1.05, z: 1.4, tx: LX + 0.05, ty: 0.6, tz: -1.2 }, fit: [1.7, 1.25], stand: heroSpot(LX + 0.55, -1.0, -Math.PI / 2 - 0.25) },
+      finds: { cam: { x: TX + 0.1, y: 1.0, z: 2.0, tx: TX, ty: 0.97, tz: WZ }, fit: [3.0, 1.6], stand: heroSpot(TX + 1.5, -1.0, -Math.PI / 2 - 0.45) }
     },
     build: function* (K, P) {
       var T = K.T, x, i, H = 4.6;
-      var wall = K.mat('castle', 'wall', { vc: true, tint: [0.72, 0.7, 0.7] }); yield;
-      var trim = yield* K.surface('templeStone', { rep: [1 / 2, 1 / 2], vc: true, metal: 0, tint: [1.5, 1.46, 1.36] });
-      var flo = yield* K.surface('templeFloor', { rep: [1 / 4, 1 / 4], vc: true, metal: 0, tint: [0.98, 0.94, 0.86] });
+      var wall = yield* stone(K, 'lime', LIME), trim = yield* stone(K, 'smooth', SMOOTH), flo = yield* stone(K, 'slab', SLAB);
       K.sky({ top: 0x7088b8, horizon: 0xc8d4e8 });
       K.ground({ mat: flo, x0: -16, x1: 14, z0: WZ, z1: 7, step: 0.5, uv: { s: 1 }, vary: 0.2, seed: 51, ao: function (x, z) { return 0.55 + 0.45 * Math.min(1, (z - WZ) / 0.9); } }); yield;
       var AO = function (u, y) { return 0.62 + 0.38 * Math.min(1, y / 0.6); };
@@ -442,7 +483,7 @@
         K.archWall({ mat: wall, x0: WIN[i] - 0.45, x1: WIN[i] + 0.45, z: WZ, y0: 1.05, h: H - 1.05, cx: WIN[i], w: 0.52, ah: 2.1, depth: 0.3, open: true, inAo: function (u) { return 0.75 + 0.25 * (1 - u); }, ao: function (u, y) { return AO(0, y + 1.05); }, side: trim });
         K.add(new T.Mesh(new T.PlaneGeometry(0.6, 2.2), gm), { at: [WIN[i], 2.12, WZ - 0.2], receive: false });
         K.block(trim, WIN[i] - 0.36, 0.98, WZ, WIN[i] + 0.36, 1.05, WZ + 0.09, function () { return 1; }); yield;
-        K.shaft({ x: WIN[i] + 0.35, z: WZ + 0.9, w: 0.62, h: 3.1, col: 0xc8d8f8, opacity: 0.1, tilt: 0.12 });
+        K.shaft({ x: WIN[i] + 0.35, z: WZ + 0.9, w: 0.62, h: 3.1, col: 0xc8d8f8, opacity: 0.17, tilt: 0.14 });
       }
       K.block(trim, -16, 0, WZ, 14, 0.12, WZ + 0.07, function () { return 0.85; }); K.block(trim, -16, 0.12, WZ, 14, 0.17, WZ + 0.045, function () { return 0.9; }); yield;
       // columns along it, and the ribs that spring from them
@@ -485,10 +526,10 @@
       // the wall of finds: the newest trophies as painted pictures of the beasts they came from; empty frames for the rest
       var W = P.rlFinds || (P.rlFinds = []);
       for (i = 0; i < 10; i++) {
-        var F = d.finds[i] || null, k2 = F ? F.key : '', w = W[i], x2 = TX + (i % 5 - 2) * 0.6, y2 = i < 5 ? 1.3 : 0.68; if (w && w.k === k2) continue; if (w) P.take(w.h);
+        var F = d.finds[i] || null, k2 = F ? F.key : '', w = W[i], x2 = TX + (i % 5 - 2) * 0.6, y2 = i < 5 ? 1.25 : 0.65; if (w && w.k === k2) continue; if (w) P.take(w.h);
         W[i] = w = { k: k2, h: null }; frame(P, w, F, x2, y2);
       }
-      if (!P.rlCount) P.rlCount = P.label('', { x: TX, y: 1.72, z: WZ + 0.05 }); P.rlCount.set(d.foundText);
+      if (!P.rlCount) P.rlCount = P.label('', { x: TX, y: 1.6, z: WZ + 0.05 }); P.rlCount.set(d.foundText);
     },
     update: function (P) {
       folkFrame(P); if (P.rlCount) P.rlCount.el.style.opacity = P.focus === 'finds' ? 1 : 0; var F = P.rlFolk || {}; for (var i in F) if (P.focus !== 'plinths') F[i].l.el.style.opacity = 0;
