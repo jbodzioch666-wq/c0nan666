@@ -23,5 +23,5 @@ a=np.concatenate([np.clip(o,0,1),im*(.3+.7*h[...,None])],1); Image.fromarray((a[
 # the lamp on the back picture (one side bright, one dark) brought to the profile's own light where the two meet, a colour gain a row
 sd=np.asarray(Image.open(R+'side.png').convert('RGB')).astype(float)/255; O=np.clip(o,0,1); row=lambda im,a,b:nd.gaussian_filter1d(nd.gaussian_filter(im,(3,3,0))[:,a:b].mean(1),45,axis=0)
 S_=row(sd,318,385); S_[:470]=S_[470]; S_[1180:]=S_[1180]; g=[np.clip((S_+.02)/(row(O,a,b)+.02),.55,1.5) for a,b in ((310,390),(955,1035))]
-t=np.clip((xx-340)/(1000-340),0,1)[...,None]; G=np.exp(np.log(g[0])[:,None]*(1-t)+np.log(g[1])[:,None]*t); k=np.clip((yy-440)/60,0,1)[...,None]*(1-.6*np.clip((yy-1150)/150,0,1)[...,None]); O=np.clip(O*G**(.85*k),0,1)
+t=np.clip((xx-340)/(1000-340),0,1)[...,None]; G=np.exp(np.log(g[0])[:,None]*(1-t)+np.log(g[1])[:,None]*t); k=np.clip((yy-440)/60,0,1)[...,None]*(1-.6*np.clip((yy-1150)/150,0,1)[...,None]); O=np.clip(O*G**(.55*k),0,1)
 Image.fromarray((O*255).astype(np.uint8)).save(R+'back_skin.png'); Image.fromarray((O[300:1500]*255).astype(np.uint8)).resize((800,714)).save('np.jpg')

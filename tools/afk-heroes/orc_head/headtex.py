@@ -1,6 +1,5 @@
 """5. python headtex.py body tone : after photobake.py, the head's own texels painted straight from the four pictures (sharper than by the
 model's points), its normal map calmed where the pictures bring their own shading (the face)."""
-import os
 import sys, json, numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -12,7 +11,8 @@ z=np.load(f'b/{n}_C.npz'); vv=np.load(f'b/{n}_V.npy'); vv=np.stack([vv[:,0],vv[:
 H=np.load('b/head_p.npz'); D=np.load(f'b/head_{n}.npz'); V0,V1=H['V'],D['V']; pt=Painter(V0,H['F'],H['C'],H['hang'])
 pos=np.full((RES,RES,3),np.nan,np.float32); tri=np.full((RES,RES),-1,np.int32); uv=UV*[RES,-RES]+[0,RES]
 BL=np.load(f'b/{n}_bustlo.npz')['V']; bv=cKDTree(np.stack([BL[:,0],BL[:,2],-BL[:,1]],1)).query(P)[0]<2e-4; 
-for t in np.where(bv[I].sum(1)>=2)[0]:
+qv=np.stack([P[:,0]/S,(P[:,1]-ez)/S-752,1240+(P[:,2]+ny)/S],1); hgv=H['hang'][cKDTree(V1).query(qv)[1]]; ts=np.where(bv[I].sum(1)>=2)[0]; ts=ts[np.argsort(hgv[I[ts]].sum(1),kind='stable')]   # (the braids last: where two pieces share texels it is they who are seen)
+for t in ts:
     p=uv[I[t]]; x0,y0=np.maximum(np.floor(p.min(0)-1).astype(int),0); x1,y1=np.minimum(np.ceil(p.max(0)+1).astype(int),RES-1)
     if x1<x0 or y1<y0: continue
     xs,ys=np.meshgrid(np.arange(x0,x1+1)+.5,np.arange(y0,y1+1)+.5); (ax,ay),(bx,by),(cx,cy)=p; d=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy)
@@ -25,7 +25,7 @@ d,i=cKDTree(V1).query(q,k=6); w=1/(d+.5)**2; w/=w.sum(1)[:,None]; q0=q+((V0-V1)[
 near=(H['C'][i]*w[...,None]).sum(1); col=[];tt=[]
 for a in range(0,len(q0),200000): c,t,_=pt.colour(q0[a:a+200000],nn[a:a+200000]); col.append(c);tt.append(t)
 col,tt=np.concatenate(col),np.concatenate(tt); f=sm(tt,.12,.4)[:,None]; col=col*f+near*(1-f); col=settle(q0,col,H['hang'][i[:,0]])
-col=col*tone
+g=(H['gain'][i]*w).sum(1); col=col*g[:,None]*tone
 import os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','orc_hl')); from lab import lab, rgb
 im=np.asarray(Image.open(f'b/{n}_col.png').convert('RGB')).astype(np.float32)/255; im=im.copy()
 # the body's own green skin given the new head's: olive, its light and dark kept, its middle brought to the neck's

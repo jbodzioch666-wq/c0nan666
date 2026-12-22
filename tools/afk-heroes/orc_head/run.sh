@@ -14,7 +14,7 @@ export UVCHART=60 FACEZ=9 FACES=38000 BUSTF=15000 HEADK=1.9
 for x in "reaver 1.415 14 .72" "orcwork 1.425 8 .70"; do set -- $x; n=$1; rm -f b/${n}_bust.log b/${n}_side.npz b/${n}_*orig* b/${n}_col_s2.png b/${n}_nrm_s2.png
 "$BL" -b --factory-startup -P "$(cygpath -w "$T/bust.py")" -- "$W/b" $n; wait_ b/${n}_bust.log
 HEADZ=$2 UVSMOOTH=$3 BUSTLO=$W/b/${n}_bustlo.npz bash "$T/run2.sh" $n $W/b $FACES; bash "$T/run3.sh" $n $W/b; cp b/${n}_rig.json b/${n}_rig0.json
-python "$T/photobake.py" b $n --bump 2.0 --tone $4; p headtex $n .7; p weights $n; done
+python "$T/photobake.py" b $n --bump 2.0 --tone $4; p headtex $n .74; p weights $n; done
 python "$T/pack.py" b reaver "a Half-Orc Bloodreaver with the user's own head: olive skin, small tusks, dark brown hair in a bun with braids, a charcoal wolf-fur mantle, dark leather jerkin, a kilt of leather strips"
 python "$T/pack.py" b orcwork "a Half-Orc in work clothes with the user's own head: a linen shirt, a laced dark leather vest, wool trousers, boots"
 p icon
