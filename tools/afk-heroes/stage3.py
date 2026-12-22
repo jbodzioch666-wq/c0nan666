@@ -70,7 +70,8 @@ if empty.any():
 # the head bowed), and the foot of the bust's neck, inside them, rides the chest too, giving way to the neck's own weights above the neck joint
 if bust is not None:
     iT, iN, iH = [HOSTS.index(q) for q in ('torsoIn', 'neck', 'head')]; h_ = V[:, 2].max() / 1.75
-    k = np.where(bust, np.clip((J['neck'][2] + 0.045 * h_ - V[:, 2]) / (0.06 * h_), 0, 1), 1.0); mv = (W[:, iN] + W[:, iH]) * k; W[:, iT] += mv; W[:, iN] *= 1 - k; W[:, iH] *= 1 - k
+    k = np.where(bust, np.clip((J['neck'][2] + 0.045 * h_ - V[:, 2]) / (0.06 * h_), 0, 1), 0.0 if (spec.get('bust') or {}).get('hang') else 1.0);   # (hang: only the hair is the bust's, the head is the body's own)
+    mv = (W[:, iN] + W[:, iH]) * k; W[:, iT] += mv; W[:, iN] *= 1 - k; W[:, iH] *= 1 - k
     hg = (spec.get('bust') or {}).get('hang')
     if hg:   # (long hair hanging on the back, [z0, z1]: the head's over z1, the chest's under z0, slowly between: no crease at the nape, no slit at the crown)
         hb_ = np.where(bust)[0]; t_ = np.clip((V[hb_, 2] - hg[0]) / (hg[1] - hg[0]), 0, 1); W[hb_] = 0; W[hb_, iH] = t_; W[hb_, iT] = 1 - t_

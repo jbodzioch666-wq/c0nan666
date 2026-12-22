@@ -291,6 +291,7 @@
       var m = new T.MeshStandardMaterial({ map: tex(nm, d, 'col', true), normalMap: tex(nm, d, 'nrm', false), roughness: 0.82, metalness: 0 });
       m.normalScale.set(opt.ns || 0.8, opt.ns || 0.8);
       if (opt.side) m.side = opt.side;
+      if (nm.slice(0, 5) === 'hero_') { m.side = T.DoubleSide; m.shadowSide = T.BackSide; }   // (a coat's collar seen from inside, past the neck: clothes are one skin thick there, and the forest showed through)
       var tint = new T.Color(opt.noTint ? '#ffffff' : METAL_TINT[i]);
       if (mr) { m.roughnessMap = mr; m.metalnessMap = mr; m.metalness = opt.metal || 0.62; m.roughness = opt.noTint ? 1 : METAL_ROUGH[i] * (opt.rough || 1); }
       // (the map's R: 1 takes the tier's tint, 0 is metal of its own colour - brass)
@@ -410,7 +411,7 @@
       var hb0 = headBox(d, mesh, r); if (hb0) { r.afkHeadBox = [hb0.min.x, hb0.min.y, hb0.min.z, hb0.max.x, hb0.max.y + (hb0.max.y - hb0.min.y) * (HEADW[key] ? HEADW[key][2] : 0), hb0.max.z - (hb0.max.z - hb0.min.z) * (HEADW[key] ? HEADW[key][3] : 0)]; B.headBoxOf = r; } r.afkHatTip = HEADW[key] ? HEADW[key][4] : 0;
       // (the head's points and their share of the head bone, with the way from the bound body to the head joint: tuckHead works from these)
       var fr0 = freeOf(d), hi0 = d.hosts.indexOf('head'), si0 = g.attributes.skinIndex, sw0 = g.attributes.skinWeight, hw0 = [];
-      for (var v0 = 0; v0 < si0.count; v0++) { var hq = 0; for (var j0 = 0; j0 < 4; j0++) if (si0.getComponent(v0, j0) === hi0) hq += sw0.getComponent(v0, j0); if (hq > 0.05 && !(fr0 && fr0[v0])) hw0.push([v0, Math.min(1, hq)]); }
+      for (var v0 = 0; v0 < si0.count; v0++) { var hq = 0; for (var j0 = 0; j0 < 4; j0++) if (si0.getComponent(v0, j0) === hi0) hq += sw0.getComponent(v0, j0); if (hq > 0.05 && !(fr0 && fr0[v0] === 1)) hw0.push([v0, Math.min(1, hq), !!fr0 && fr0[v0] === 2]); }
       B.headSkin = { g: g, w: hw0, head: r.head, toHead: new T.Matrix4().copy(r.head.matrixWorld).invert().multiply(mesh.matrixWorld), shrink: function () { return B.headBone ? B.headBone.scale.x : 1; } };
       r.afkTuck = function (obj) { if (!(B.shown && B.shown.helm)) tuckHead(B, obj, { gap: 0.012 * kb, low: 0.12 }); };   // (work3d's hats)
       // (the head's points in the head joint's frame, for a hat's brim)
@@ -718,7 +719,7 @@
     // the helm on the head: centred on the head's own points (those the head bone carries) at the bind, its width over the head's,
     // its top a little over the crown; the head bone shrunk a little inside it (no ear or nose through the steel)
     // the body's head in the head joint's frame at the bind: the box of the points the head bone carries (null when none)
-    // (d.free: 1 a point that a helm or hat neither measures nor tucks in - the Tiefling's tall horns, which come out through it)
+    // (d.free: 1 a point that a helm or hat neither measures nor tucks in - the Tiefling's tall horns, which come out through it; 2: tucked in, not measured - the Dwarf's long hair behind)
     function freeOf(d) { if (!d.free) return null; if (!d.freeA) { var t = atob(d.free); d.freeA = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) d.freeA[i] = t.charCodeAt(i); } return d.freeA; }
     function headBox(d, mesh, r) {
       var hi = d.hosts.indexOf('head'); if (hi < 0) return null;
@@ -786,6 +787,7 @@
         // (where the point stands with the head bone drawn small: its other bones, the neck's, are not)
         var sf = e[1] * sk + 1 - e[1], mv = Math.min(1, e[1] / 0.35);
         V1.fromBufferAttribute(P0, e[0]).applyMatrix4(H0).multiplyScalar(sf);
+        if (e[2] && V1.y < bb.min.y + (bb.max.y - bb.min.y) * (o.closed ? 0.3 : 0.12)) return;   // (long hair (free 2) under the piece's rim falls as it is, out from under it)
         var x = V1.x - cx, y = V1.y - cy, z = V1.z - cz, r = Math.hypot(x, y, z), was = V2.copy(V1);
         if (r < 1e-6) return;
         var lim = map[bin(x, y, z, r)];

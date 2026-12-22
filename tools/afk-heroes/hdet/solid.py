@@ -19,9 +19,9 @@ pad = int(max(r, R2) / h) + 4; lo_ = S.min(0); lo_[2] = min(lo_[2], P['column'][
 if 'plug' in P:
     from scipy.spatial import ConvexHull, Delaunay
     pz, px, py = P['plug']; q = S[(np.abs(S[:, 2] - pz) < 3 * h) & (np.abs(S[:, 0]) < px) & (S[:, 1] > py)][:, :2]; q = q[ConvexHull(q).vertices]; gx, gy = np.meshgrid(np.arange(sh[0]), np.arange(sh[1]), indexing='ij'); pl = Delaunay(q).find_simplex(np.stack([(gx + 0.5) * h + o[0], (gy + 0.5) * h + o[1]], -1).reshape(-1, 2)).reshape(sh[0], sh[1]) >= 0; iz = int((pz - o[2]) / h); X[:, :, iz - 2:iz + 2] |= pl[..., None]
-    if 'column' in P:   # ([z, lean, widen]: the neck goes on under the plug down to z, solid, leaning back and widening by so much a unit: it stands inside a collar with no gap)
+    if 'column' in P:   # ([z, lean, widen]: the neck goes on under the plug down to z, solid, its front going back and its sides out by so much a unit: it stands inside a collar with no gap)
         z1, ln, wd = P['column']; cx, cy = [(q[:, i_].min() + q[:, i_].max()) / 2 for i_ in (0, 1)]; gx_, gy_ = (gx + 0.5) * h + o[0], (gy + 0.5) * h + o[1]; rx, ry = [np.ptp(q[:, i_]) / 2 for i_ in (0, 1)]
-        for k_ in range(int((z1 - o[2]) / h), iz): t_ = (iz - k_) * h; f_ = 1 + wd * t_; X[:, :, k_] |= ((gx_ - cx) / rx) ** 2 + ((gy_ - cy - ln * t_) / ry) ** 2 < f_ ** 2
+        for k_ in range(int((z1 - o[2]) / h), iz): t_ = (iz - k_) * h; f_ = 1 + wd * t_; X[:, :, k_] |= ((gx_ - cx) / rx / f_) ** 2 + ((gy_ - cy - ln * t_ / 2) / (ry - ln * t_ / 2)) ** 2 < 1
     print('plug', int(pl.sum()))
 # (first the big ball)
 ok = np.zeros(sh, bool); ax_ = [(np.arange(k_) + 0.5) * h + o[i_] for i_, k_ in enumerate(sh)]

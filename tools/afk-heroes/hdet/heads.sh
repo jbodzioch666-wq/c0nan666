@@ -18,6 +18,6 @@ else
   for n in vow dwork; do
     [ $n = vow ] && { e=1.608; mt=metal; D="a Dwarf Vowblade, steel plate with brass trim over a pale blue tabard, a red-brown beard and braids, long wavy hair"; } || { e=1.616; mt=; D="a Dwarf in work clothes: a linen shirt, a laced brown leather vest, wool trousers, boots, long wavy red-brown hair"; }
     fresh $n; python "$TW/hdet/hairback.py" b $n h/dwarfhair2.npz "$(cat "$J/dwj.json")"; bl ../bust.py b/${n}_bust.log $n; bl hollow.py b/${n}_hollow.log $n 160 "[]" bust 1200
-    UVCHART=60 UVSPLIT=1 BUSTF=14000 HEADZ=1.47 UVSMOOTH=8 bash "$T/run2.sh" $n "$W/b" 42000 $mt; bash "$T/run3.sh" $n "$W/b"; python "$TW/photobake.py" b $n --bump 1.0 --tone .72; python "$TW/texfix.py" b $n --eye $e --photo --normals --nrad 0.012; python "$TW/pack.py" b $n "$D"
+    UVCHART=60 UVSPLIT=1 BUSTF=14000 HEADZ=1.47 UVSMOOTH=8 bash "$T/run2.sh" $n "$W/b" 42000 $mt; bash "$T/run3.sh" $n "$W/b"; python "$TW/photobake.py" b $n --bump 1.0 --tone .72; python "$TW/texfix.py" b $n --eye $e --photo --normals --nrad 0.012; python "$TW/hdet/loosehair.py" b $n; python "$TW/pack.py" b $n "$D"
   done
 fi
