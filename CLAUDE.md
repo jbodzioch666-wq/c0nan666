@@ -829,7 +829,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     stage3: points Blender's heat weights miss take theirs from a closed copy of the figure.
     `hdet/gearfix.py` mends a packed gear file's broken normal map: gear.py's bake leaves 30-60% of a piece's normals on their side (black and white specks on steel) when the piece was not remeshed
     cleanly; check new gear with it.
-    **Headwear** (2026-12-22; every class but the Lanternbearer has a head piece now; the "no helm" / "no hood" notes above are older):
+    **Headwear** (2026-12-22; every class has a head piece; the "no helm" / "no hood" notes above are older):
     - `reaver`: set adds `reaver_helm` (an open war cap: eight ribbed iron plates in a low point, a narrow band of charcoal wolf fur round the rim; ears and tusks free, the Half-Orc's bun under it).
     - `purse`: set adds `purse_helm` (a close coif of dark stitched leather to the nape and the jaw, open at the throat; the cloak's hood stays on the shoulders).
     - `pyro`: set adds `pyro_helm` (a close hood of ember red wool, its edges burnt black; the Tiefling's horns come out of its opening).
@@ -848,6 +848,13 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       cloth, `gem`, `paint`) and normals. gear.py: `cut` (an expression of x y z and the normal: what goes), `move` ([[x', y', z'] ...]: the points redrawn before the remesh: ear flaps drawn up into a rim).
       Work folder `~/Tools/comfy-gen/afk-headwear` (m/, r/, to3d_up.py; `old_round4/`: the first war cap with ear flaps and the first circlet, with their body3d.js and commands).
     - `hero-body-reaver|purse|pyro|hex` tests: each piece by name and nothing of the head through it, on the class's own race and on a Human (`helmOf(keep, face)`).
+    - `lantern`: set adds `lantern_helm` (an open helm of dark steel with a low ridged crown, a brass band with rivets and a brass sun at the brow, like the breastplate's, hinge bosses at the temples and a short
+      neck guard; snout, beard, tusks and ears free). Every class has a head piece now.
+    - Headwear on every head, `lantern_helm` is seated (`fit.helm.seat`) like the war cap and the circlet; by body only the Dragonborn's `on` {lantern, dbwork: at, back}. `lip`: a neck guard that flares
+      out: how far in of its edge the Dwarf's hair (free 2) is led, or the straight way to it cut through the hollow of the steel.
+    - `3_maps.py` `brass` [least colour, least brightness]: warm metal of its own colour, R 0 in the metal map: no tier tint. `2_headwear.sh <workdir> lantern` makes the piece.
+    - `helmOf(0, face)`: what is lower than the piece's own rim on that side is not counted (a cap's ears, the nape beside a neck guard); used for the war cap, coif, hood and this helm.
+    - `hero-body-lantern`: the helm by name and nothing of the head through it, on the Dragonborn and on a Human.
     **The Wood Elf Stalker**:
     - `stalker` (the user's own design, drawn from their sheets: a Wood Elf woman, freckled fair skin, green eyes, gold-green leaf markings, a crown braid with oak leaves and acorns, two
       thick braids over the shoulders, long hair with two thin leafed braids down the back; a tooled brown leather cuirass with crossed straps, layered pauldrons, a green undertunic with a leaf

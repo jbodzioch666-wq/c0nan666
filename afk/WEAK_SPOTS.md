@@ -28,7 +28,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - *pyro_helm*: a soft point on top; the opening hangs a little lower on the hero's right; the cheeks end in a slightly uneven line at the opening.
 - *hex_helm*: the veil is laid on the head once, it does not swing; on wide-eared heads (Gnome, Half-Orc) it widens over the ears; its corners stand off the Tiefling's and the Wood Elf's hair.
 - *All four*: rigid; in the death fall they lie with the head.
-- **No helm for the Lanternbearer** (`lantern`): the only class whose worn head piece does not show (being made, 2026-12-22).
+- *lantern_helm*: the crest is a blunt knob with a ridge, not a comb; the band has a few worn dark nicks beside the sun (the model's); on the Dragonborn two or three crest spines just under the neck guard
+  look pressed flat (seen from behind). Rigid; in the death fall it lies with the head.
+- *The lantern body's plate at tinted tiers*: pale blue patches on the right shoulder and the breast keep their own colour (its metal map; seen at tiers 1, 7 and 12, not made by this piece).
 - *Lanternbearer's collar*: what one sees beside the neck is now a plain brown inside; the collar itself is still crumpled.
 - *dbwork's collar corner*: not touched (a repair would have re-encoded the body's texture).
 - Tiefling: a faint edge at the sides of the throat under the jaw (hex); hair tips over tfwork's collar behind and a faint red stain on its upper edge; the wool torn at the edge behind hex's neck; small notches in the horns.

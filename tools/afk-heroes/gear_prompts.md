@@ -446,3 +446,8 @@ for the other gear + ", no head, no mannequin, no face". gen.py / edit.py 1024x1
   a lock drawn in for the helm (`tight`), scraps of old hair and vest tips inside the hair trimmed or pressed down (`trim`, `press`), linen off the braids (`braid`). bust.py `skin` takes a fourth number, |x|: without it the
   throat rule ate the Shieldwarden's red cloth beside the collar. headout.py keeps the chin's underside: it was cut off, and the lit inside of the far side was the bright line across the Tiefling's throat.
   headmarks.py `neck`: a neck shaded as a round column. The warden is 39000 triangles, not 38000 or 40000: hands3d misread his left hand at 40000 (a mitt, fingers in spikes); try the count first when a baked hand is not 'five'.
+- lantern_helm: seed 51001 ("An empty open steel helmet standing on its own on a table: a priest-knight's low rounded helm of dark polished battle-worn steel with a low raised crest ridge from front to back, a
+  narrow brass band riveted round the brow, a small round golden sun disc with short rays fixed at the middle of the brow, a short neck guard of two overlapping steel lames flaring at the back, no visor, no
+  nasal bar, no cheek plates, no face guard, the whole front wide open and empty, the dark leather lining inside visible, front three-quarter view" + the headwear suffix); TRELLIS as the others (54 s). The
+  picture's pointed cheek plates and its lopsided neck guard are cut to one line round the head (`cut`, the last 7 mm drawn up to it by `move` as a rolled rim), the spike pressed to 0.3 of its height.
+  `solid` 0.004: with 0.0015 a third of the normals came out broken after the cut.

@@ -111,9 +111,9 @@
     // hands; a steel breastplate with a small gold sun disc and rounded pauldrons over mail sleeves, vambraces, a knee-length cream
     // linen surcoat skirt over a mail skirt, plate greaves and sabatons, a belt with a small brass lantern at the hip; a flanged steel
     // mace and a hand lantern of black iron and brass hung from the off hand by its tall handle (in place of DC3D's tome: the censer's pendulum,
-    // its flame and panes glowing - an emissive, no light); no helm (the pictures put a second lizard head in it)
+    // its flame and panes glowing - an emissive, no light); an open helm of dark steel with a brass band and the sun at the brow
     lantern: { cls: 'lantern', people: 'dragonborn', key: 'lantern', h: 1.89, bare: 'dbwork',
-      set: { weapon: 'lantern_mace', censer: 'lantern_relic', fit: { weapon: { len: 0.62, grip: 0.03, shape: [[0.25, 1, 0.25], [0.33, 0.7, 0.33], [0.597, 0.7, 0.53]] }, censer: { len: 0.44, d: 1.6, max: 0.46, lamp: true, glow: [0.95, 0.45, 0.13], glowLo: 0.2, glowHi: 0.75 } },
+      set: { helm: 'lantern_helm', weapon: 'lantern_mace', censer: 'lantern_relic', fit: { helm: { seat: { at: 0.085, room: 0.005, rim: [0.092, 0.115, -0.1, -0.01] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.014, hem: 0.1, lip: 0.72, small: { shrink: 1 }, on: { lantern: { at: 0.078, back: 0.27 }, dbwork: { at: 0.078, back: 0.27 } } }, weapon: { len: 0.62, grip: 0.03, shape: [[0.25, 1, 0.25], [0.33, 0.7, 0.33], [0.597, 0.7, 0.53]] }, censer: { len: 0.44, d: 1.6, max: 0.46, lamp: true, glow: [0.95, 0.45, 0.13], glowLo: 0.2, glowHi: 0.75 } },
         // (the portrait: the lantern arm a little out from the skirt, or the lantern hangs behind it)
         pose: { rest: { w: { sh: [0.45, 0, 0.1], el: 0.5, hand: [2.2, 0, -1.0] }, o: { sh: [0.35, 0, -0.5], el: 0.3 } } } } }
   };
@@ -126,6 +126,7 @@
   // a helm's `gap`: how far inside its shell the head is kept (metres: a hood that hangs down to the neck, which bends in it);
   // a helm's `seat` { at: how far under the points' top its rim lies, room: off the skull, rim: the art's own rim [half its inner width, its inner front, its inner back, its height] }: a cap or circlet sized by the skull itself;
   // a helm's `drape`: the art's height under which it is cloth, laid on the hair and collar behind; `at`: the seat's own for one body, `back`: how far before the back of a snouted head it reaches;
+  // a helm's `lip`: a neck guard that flares out: how far in of its edge that hair is led, or the straight way to it cut through the hollow of the steel;
   // a helm's `hem`: long hair (free 2) comes out from under it behind: the hair so many metres over its hem makes the slope out to it;
   // a helm's `keep`: what stands further than this out of it (metres: horns through a circlet) is left out, not drawn in;
   // a helm's `sy` `sz` its height and depth over its width's scale, `dz` forward (metres), `tip` turned back (< 0) or down over the brow
@@ -785,7 +786,7 @@
       if (F.drape != null) drape(B, P.m, r.head, F.drape, { x: cx, z: cz, unit: 1 / mpu });
       hb.scale.setScalar(F.shrink); B.headBone = hb;
       var tl = W[6];
-      tuckHead(B, P.m, { tail: tl ? [bb.max.y - tl[0] / mpu, bb.min.z + tl[1] / mpu] : null, closed: !!F.closed, snout: F.snout, keep: F.keep != null ? F.keep * c.k : null, hem: F.hem ? F.hem / mpu : 0, gap: (F.gap || (F.closed ? 0.012 : 0.006)) * c.k });
+      tuckHead(B, P.m, { tail: tl ? [bb.max.y - tl[0] / mpu, bb.min.z + tl[1] / mpu] : null, closed: !!F.closed, snout: F.snout, keep: F.keep != null ? F.keep * c.k : null, hem: F.hem ? F.hem / mpu : 0, lip: F.lip, gap: (F.gap || (F.closed ? 0.012 : 0.006)) * c.k });
       B.shown.helm = name;
     }
     // the cloth behind a circlet (the art's points under `y0`) laid on the back of this very head: every point keeps its distance off the cloth's own
@@ -855,7 +856,7 @@
           var hx = V1.x - cx, hz = V1.z - cz, hr = Math.hypot(hx, hz), hp = hem[Math.floor((Math.atan2(hx, hz) / Math.PI + 1) / 2 * NP) % NP], dn = o.hem * 0.25, up = o.hem * 0.9;
           if (hp && hr > hp[1]) {
             if (V1.y <= hp[0] - dn) return;
-            if (V1.y < hp[0] + up) { var ht = (V1.y - hp[0] + dn) / (dn + up), hf = (hr + (hp[1] - hr) * ht) / hr; V1.set(cx + hx * hf, hp[0] - dn + 2 * dn * ht, cz + hz * hf); slid = true; }
+            if (V1.y < hp[0] + up) { var ht = (V1.y - hp[0] + dn) / (dn + up), hf = (hr + (hp[1] * (o.lip ? 1 - (1 - o.lip) * Math.max(0, Math.min(1, (-hz / hr - 0.6) * 4)) : 1) - hr) * ht) / hr; V1.set(cx + hx * hf, hp[0] - dn + 2 * dn * ht, cz + hz * hf); slid = true; }
           }
         }
         // (o.side: spines out at the sides of a skull pressed in, that far of the piece's half width: their way out led through the hood's open front, where nothing holds a point)
