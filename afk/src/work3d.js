@@ -143,7 +143,7 @@
       track: [[-1.0, 'R'], [-0.48, 'W', 'io'], [-0.12, 'S', 'in'], [0, 'H', 'in'], [0.13, 'K', 'out'], [0.6, 'R', 'io']] },
     woodworking: { tool: 'saw', lh: 'flat', step: true, up: 0.12, kind: 'loop', n: 4, at: 0,
       base: { d: 0.04, ln: 0.42, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.45, 0.89], l: [0.11, 0.405, 0.3] },
-      keys: { A: { p: [-0.06, 0.47, 0.22] }, B: { p: [-0.06, 0.41, 0.36], ln: 0.48 } },
+      keys: { A: { p: [-0.08, 0.455, 0.3] }, B: { p: [-0.08, 0.41, 0.42], ln: 0.48 } },
       track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
     leatherworking: { tool: 'headknife', lh: 'flat', step: true, kind: 'loop', n: 2, at: 0,
       base: { d: 0.04, ln: 0.45, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.7, 0.7], l: [0.11, 0.345, 0.3] },

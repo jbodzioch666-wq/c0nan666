@@ -12,7 +12,8 @@
  *   4. the hand's frame: `a` across the palm toward the thumb (the way a handle runs through the fist), `d` toward the fingers, `n` out
  *      of the palm; the palm's surface.
  * Then three bones a finger (the thumb too) under the hand bone, and the hand bone's weight shared out among them, blended round every
- * joint and between fingers that are grown together. A hand it cannot read (a clenched lump, fingers melted into one) is left as it is:
+ * joint and between fingers that are grown together. Fingers melted into one are
+ * read as one (`mitt`: four alike side by side, bent as one); a hand it cannot read at all (a clenched lump, no thumb) is left as it is:
  * `ok: false` and `why`.
  *
  *   AFKHands.build(T, { pos, index, si, sw, joints, hosts, h }) -> { sides: [right, left], bones: [{ name, parent, at }] } ; si / sw are
@@ -21,12 +22,11 @@
  *                          in the hand's frame, the thing's own middle its origin) at y along `a`; o { at: [d, n] fixed place, else the best
  *                          is sought against the palm; thumb: false (left out) }. pose { q: [quaternion a bone], c: the thing's middle (figure frame at the bind),
  *                          gap: how far each finger is from it (metres, the hand's size taken out), pen: how deep the worst one is in it }
- *   AFKHands.relax(M, k)    the empty hand: a little curled, the spread taken out; k 0..1 how closed (0.35 at ease)
+ *   AFKHands.relax(M, k)    the empty hand: a little curled, the spread taken out; k how much of the curl (1 unless given)
  * ========================================================================== */
 (function (root) {
   'use strict';
   var NF = 5;   // thumb, index, middle, ring, little
-  function v3(a, b, c) { return [a, b, c]; }
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function add(a, b, k) { k = k == null ? 1 : k; return [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]; }
   function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
