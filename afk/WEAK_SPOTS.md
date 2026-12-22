@@ -18,10 +18,8 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   shading on the cheeks, a hard photo edge in side view; the vest's back reads as smeary paint close up. (2026-12-21)
 - **Both Wood Elves (`stalker`, `elfwork`)**: faint facets on the cheeks close up. (2026-12-21)
 - **Stalker quiver (`stalker_quiver`)**: the fletching looks like white paper strips close up (seen from behind). (2026-12-21)
-- **Dwarf Bloodreaver's guard**: the off hand is 0.031 of the height (about 4 cm) off the greataxe's haft while he stands in the
-  guard (the other five peoples 0 to 0.002); through the chop it is on it (0.001). (`reaver-chop` notes it, limit 0.04; 2026-12-21)
 - **Dwarf and Half-Orc Bloodreaver, the end of the chop**: the off hand and the haft's butt are against the belt, a little into the
-  belly (the fist 0.05 of the height behind the body's front, the butt 0.08, by `reaver-chop`'s measure; the other four 0 to 0.013):
+  belly (the fist 0.05 (Dwarf) and 0.03 (Half-Orc) of the height behind the body's front, the butt 0.08 and 0.07, by `reaver-chop`'s measure; the other four 0 to 0.013):
   DC3D's blow ends with the fists 0.11-0.14 before the hip joints and these two bodies are deep there. (2026-12-21)
 - **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
   tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest). (2026-12-21)
@@ -35,29 +33,18 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   (2026-12-21)
 - **No hood for the Hexbinder**: a hood over the ram's horns was not tried (the horns curl over the ears); the set has
   no helm, so a worn head item does not show on the hex body. (2026-12-21)
-- **Half-Orc tusks (`reaver`, `orcwork`)**: TRELLIS made them long spikes; `tuskfix.py` pressed them back to short
-  ivory nubs at the corners of the mouth. The reaver's still reach the chin line and read a little long close up;
-  orcwork's mouth is a pressed-flat muzzle with pale lumpy bits (the tusks and lip melted together) and looks wrong
-  side-on. A fresh FLUX picture with the mouth shut and the tusks smaller would be the real fix. (2026-12-21)
-- **Half-Orc heads**: the topknot is jaggy (thin geometry); a dark smear along the side of the head by the ear; a
-  pale patch on the crown of the reaver. (2026-12-21)
-- **Bloodreaver fur mantle**: its back renders near-white in the key light (the texture is ~105 grey after
-  `furfix.py`; it reads as pale snow-coloured fur from behind), and the fur is smooth lumps, not strands. (2026-12-21)
-- **Half-Orc skin**: `skinfix.py` gave the arms and hands the face's grey-green, but the bake's tan still shows in
-  creases; the skin reads more grey-olive than green in warm light. (2026-12-21)
-- **Greataxe (`reaver_axe`)**: the head was darkened by hand (the bake made the iron pale); the haft has pale flecks
-  from the bake; the back spike is a blunt block. In the death fall the axe drops with DC3D's weapon frame. (2026-12-21)
-- **Bloodreaver helm**: none (every FLUX picture closed over the face); a worn head item does not show on the
-  reaver body. (2026-12-21)
-- **Halfling Cutpurse body (`purse`)**: the uv atlas came out as confetti (many tiny islands), so the trousers, boots and
-  cloak are softer than other bodies'; the back of the hair was grey-green with a pale crown (`hairfix.py` made it brown,
-  it still reads a little olive under the forest light, and it is lumpy curls, not strands). (2026-12-21)
-- **Halfling work body (`hlwork`)**: a pale patch on the right shoulder (the bake's backdrop; `bgfix` took most of it).
-  The face is a decent adult face, but the head is large for the body: in a wide shot both Halflings can read a little
-  child-like. (2026-12-21)
-- **Cutpurse blades**: the dagger's tier tint is weak (the bake left little steel: metal share 0.31); the dirk is held
-  as DC3D holds its off-hand blade (point up and slightly back, not a reverse grip); no hood (TRELLIS was run on a hood
-  picture, hb7_hood_7502, but the cloak's own hood already lies on the shoulders and the pictures had neck capes: not used, a worn head item does not show on the purse body). (2026-12-21)
+- **Half-Orcs and Halflings remade (the commit "art round 1", 2026-12-21)**: the tusks, mouths, hair, skin, mantle, greataxe, confetti
+  atlas, proportions and blades of the old list are gone. What is left of them, all small:
+  - *The hair knot* is a loop with a gap under it from the side (TRELLIS's tail pressed up into the knot), not a round bun.
+  - *The Bloodreaver's nape*: behind the ear, where the head meets the mantle's dark lining, a ragged dark and pale edge close up.
+  - *The mantle* has painted strands and their relief, no strand geometry: its outline is smooth from close by, and a smooth band runs over
+    the collar behind the neck (no picture sees it).
+  - *Open hands* (every body: the A-pose picture's): a hilt or a tool's handle lies against the palm, the fingers do not close on it; it shows
+    most on the Halfling's work tools close up.
+  - *Sides of the clothes* (between the front and the back picture: the vests' and sleeves' sides) are filled from their neighbours: a soft
+    seam down the shoulder close up.
+  - *No Bloodreaver helm, no Cutpurse hood* (a worn head item does not show on `reaver` and `purse`): a later round. In the death fall the
+    greataxe drops with DC3D's weapon frame; the dirk is held point up, as DC3D holds its off-hand blade.
 - **Gnome hair (`pyro`, `gnwork`)**: the white hair reads as smooth bright lumps from behind (a plaster-white cap with a few
   streaks, not strands); `hairfix.py` took its cold blue-white cast, not the shape. (2026-12-21)
 - **Gnome work body (`gnwork`)**: the back of the waistcoat reads blocky and blotched close up (the bake's own colours

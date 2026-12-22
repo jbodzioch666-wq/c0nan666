@@ -547,12 +547,13 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     a violet crystal in a bone claw; fit weapon len 0.46) and `hex_grimoire` (a thick oxblood leather grimoire with iron
     corners, clasp and sigil); no helm (a hood over the horns was not tried: they curl over the ears); its `bare` is tfwork)
     and `tfwork` (the same Tiefling in a linen shirt, a laced brown leather vest, wool trousers and boots; 2026-12-21),
-    `reaver` (a Half-Orc Bloodreaver: grey-green skin, small lower tusks, a black topknot, a grey wolf-fur mantle over both
+    `reaver` (a Half-Orc Bloodreaver: sage grey-green skin, small lower tusks, a
+    black hair knot over shaved sides, a short beard, a charcoal wolf-fur mantle with a dark lining over both
     shoulders, a laced dark brown leather jerkin with a cross strap, bracers, a kilt of leather strips over dark trousers,
-    fur-topped boots; set `reaver_axe` (a two-handed greataxe of blackened iron on an ash haft, 1.4 m, fit weapon `two`); no
+    fur-topped boots; set `reaver_axe` (a two-handed greataxe: a black forged bearded head with a bright ground edge and a back spike, an ash haft with leather wraps, 1.4 m, fit weapon `two`); no
     helm (every one made closed over the face), no off-hand; its `bare` is orcwork) and `orcwork` (the same Half-Orc in a
     linen shirt with rolled sleeves, a laced dark brown leather vest, wool trousers and boots; 2026-12-21),
-    `purse` (a Halfling Cutpurse, 1.19 m: a grown man in his late thirties, curly chestnut hair, stubble, a dark charcoal
+    `purse` (a Halfling Cutpurse, 1.19 m: a grown man with a man's proportions (about six and a half heads), short chestnut curls, greying stubble, a dark charcoal
     leather jerkin with iron buckles, a grey wool hooded cloak with the hood down, a belt of pouches and sheaths, fingerless
     gloves, dark trousers and soft boots; set `purse_dagger` (a long dagger, 0.4 m, in the right fist) and `purse_dirk` (a
     short dirk, 0.3 m, in the left: the set's `offhand`, held in DC3D's `offWpn` frame, DC3D's off-hand blade to layer 31);
@@ -754,10 +755,18 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     TRELLIS turned inside out (signed volume < 0) is reversed before the remesh (`flip`); a piece whose remesh still comes
     out holed (the hammer: confetti uvs, missing faces) takes `solid` (0.006) before the voxels. `capecloth.py` rebuilds a
     cape sheet (straight sides, an even hem, soft folds, its own wool maps); `facefix.py` mirrors one cheek onto a blotched
-    other; `huefix.py` repaints cold (tabard-blue) patches on the head and beard from the warm colours round them; for the Half-Orcs `furfix.py` (pale backdrop colours left on the fur mantle's back brought to the fur's tone),
-    `skinfix.py` (the arms' and hands' skin given the face's hue: the bake left them tan and pink) and `tuskfix.py` (the
-    tusks TRELLIS stood 6-8 cm out of the mouth pressed back to short nubs, in the rig file). Prompts,
+    other; `huefix.py` repaints cold (tabard-blue) patches on the head and beard from the warm colours round them; (the first Half-Orc's furfix, skinfix and tuskfix are gone with that body: see the three-picture way below). Prompts,
     picks and the parameters used: `tools/afk-heroes/gear_prompts.md`.
+    **Three pictures** (2026-12-21, the way for every new or remade body; so far `reaver`, `orcwork`, `purse`, `hlwork`): FLUX edits show the
+    same figure from behind and its head in profile; `matte.py` cuts them out (BiRefNet in ComfyUI); `register.py` bends the TRELLIS model to
+    its front picture (the picture's perspective had stayed in it: big boots, a squat head) and lays each picture on it by a smooth field of
+    small shifts (silhouette, the model's colours, landmarks in the spec: `face`, `profile`); `photobake.py` paints the texture from all of
+    them after stage 3 (the unseen from the nearest seen; hair, fur and weave as fine relief in the normal map; `--tone 0.6`: the studio's
+    light brought down for the game's), `texfix.py --normals` then only softens the face's normals. `headswap.py` puts one body's head on
+    another of the same person; `gearpaint.py` paints a flat gear piece from its picture with its metal map by height boxes. Tusks are painted on
+    the picture and raised 6 mm by stage2 (`<name>_tusk.png`), never given to TRELLIS (it makes spikes). `orc_hl/run.sh` remakes the four;
+    details and traps in `gear_prompts.md`. A hero holds the greataxe by `GUARD2` (body3d.js), the fists before the belly: the first point
+    asked too far to the right and a body could end with the axe beside it, the off hand short of the haft.
     `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
     clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette, then the
     head on its own above the chin, `HEADFIT` 0.26 m, blended in by stage2 under the chin: the elves' heads sat 1.5 cm low),

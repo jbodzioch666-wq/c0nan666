@@ -17,6 +17,18 @@ fit = json.load(open(os.path.join(outd, name + '_fit.json')))
 K, TX, TY, PW, PH = fit['k'], fit['tx'], fit['ty'], fit['W'], fit['H']
 n = len(me.vertices)
 V = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3)
+# (register.py bent the model to its picture and laid the picture on it by a field of small shifts: its points and that field)
+REG = np.load(os.path.join(outd, name + '_front.npz')) if fit.get('reg') else None
+def field(z, u, v, ch):
+    f = z[ch]; q = float(z['Q']); a = np.clip((v + 0.5) / q - 0.5, 0, f.shape[0] - 1.001); b = np.clip((u + 0.5) / q - 0.5, 0, f.shape[1] - 1.001); i = a.astype(int); j = b.astype(int); a = a - i; b = b - j
+    return (f[i, j] * (1 - b) + f[i, j + 1] * b) * (1 - a) + (f[i + 1, j] * (1 - b) + f[i + 1, j + 1] * b) * a
+if REG is not None:
+    V = np.load(os.path.join(outd, name + '_V.npy')).astype(np.float32); me.vertices.foreach_set('co', V.ravel()); me.update()
+    if os.path.exists(os.path.join(outd, name + '_tusk.png')):   # (small tusks painted on the picture: raised off the lip, rounded)
+        ti = bpy.data.images.load(os.path.join(outd, name + '_tusk.png')); ti.colorspace_settings.name = 'Non-Color'; tw, th = ti.size; TP = np.array(ti.pixels[:], np.float32).reshape(th, tw, 4)[::-1, :, 0]
+        u_, v_ = V[:, 0] * K + TX, TY - V[:, 2] * K; u_, v_ = u_ + field(REG, u_, v_, 'fx'), v_ + field(REG, u_, v_, 'fy'); f_ = V[:, 1] < np.median(V[V[:, 2] > V[:, 2].max() * 0.86, 1])
+        a_ = TP[np.clip(np.round(v_ * th / PH).astype(int), 0, th - 1), np.clip(np.round(u_ * tw / PW).astype(int), 0, tw - 1)] * f_
+        V[:, 1] -= float(os.environ.get('TUSKH', '0.006')) * np.sqrt(np.clip(a_, 0, 1)); me.vertices.foreach_set('co', V.ravel()); me.update(); print('tusk points', int((a_ > 0.5).sum()))
 # (HEADZ, the chin's height: 1.45 m on a 1.75 m body by default, scaled with a shorter body's height - set it from the grid for a
 # race whose head is bigger for its height)
 if 'HEADZ' not in os.environ: os.environ['HEADZ'] = '%.3f' % (1.45 * float(V[:, 2].max()) / 1.75)
@@ -36,17 +48,20 @@ bg = np.array(fit['bg'], np.float32)
 Pm = np.abs(P - bg).max(2) > 0.10
 # the backdrop is what joins the photo's border through backdrop-coloured pixels (a flood from the edges): pale skin and
 # eye whites inside the figure that happen to be near the backdrop's grey stay the figure's
+if REG is not None:   # (the cut-out picture's own mask)
+    M_ = REG['mask']; q_ = float(REG['Q']); Pm = M_[np.clip((np.arange(PH) / q_).astype(int), 0, M_.shape[0] - 1)][:, np.clip((np.arange(PW) / q_).astype(int), 0, M_.shape[1] - 1)]
 bgc = ~Pm; out = np.zeros_like(bgc); out[0, :] = bgc[0, :]; out[-1, :] = bgc[-1, :]; out[:, 0] = bgc[:, 0]; out[:, -1] = bgc[:, -1]
-for _ in range(4000):
+for _ in range(0 if REG is not None else 4000):
     g = out.copy(); g[1:] |= out[:-1]; g[:-1] |= out[1:]; g[:, 1:] |= out[:, :-1]; g[:, :-1] |= out[:, 1:]; g &= bgc
     if (g == out).all(): break
     out = g
-Pm = ~out
+if REG is None: Pm = ~out
 if os.environ.get('SILMASK') == '1':   # (the fitted model's silhouette from fit.py added: pale cloth near the backdrop's grey)
     sm = bpy.data.images.load(os.path.join(outd, name + '_silmask.png')); sm.colorspace_settings.name = 'Non-Color'
     S_ = np.array(sm.pixels[:], np.float32).reshape(PH, PW, 4)[::-1, :, 0] > 0.5; print('silmask adds', int((S_ & ~Pm).sum()), 'px'); Pm |= S_
 Plin = np.where(P <= 0.04045, P / 12.92, ((P + 0.055) / 1.055) ** 2.4)
 u = V[:, 0] * K + TX; v = TY - V[:, 2] * K
+if REG is not None: u, v = u + field(REG, u, v, 'fx'), v + field(REG, u, v, 'fy')
 hf = fit.get('head')
 if hf:   # (the head's own fit, blended in over the 5 cm under the chin: the photo's eyes on the model's sockets)
     hw = np.clip((V[:, 2] - hf['z0'] + 0.06) / 0.05, 0, 1)
@@ -123,8 +138,12 @@ pw_ = nt.nodes.new('ShaderNodeAttribute'); pw_.attribute_name = 'pw'
 tc = nt.nodes.new('ShaderNodeTexCoord'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Object'], sp.inputs[0])
 def mad(inp, a, b):
     m = nt.nodes.new('ShaderNodeMath'); m.operation = 'MULTIPLY_ADD'; nt.links.new(inp, m.inputs[0]); m.inputs[1].default_value = a; m.inputs[2].default_value = b; return m.outputs[0]
-uu = mad(sp.outputs['X'], K / PW, TX / PW)
-vv = mad(sp.outputs['Z'], K / PH, 1 - TY / PH)
+if REG is not None:
+    au = me.attributes.new('puv', 'FLOAT_VECTOR', 'POINT'); au.data.foreach_set('vector', np.stack([u / PW, 1 - v / PH, 0 * u], 1).astype(np.float32).ravel())
+    pa = nt.nodes.new('ShaderNodeAttribute'); pa.attribute_name = 'puv'; ps = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(pa.outputs['Vector'], ps.inputs[0]); uu, vv = ps.outputs['X'], ps.outputs['Y']
+else:
+    uu = mad(sp.outputs['X'], K / PW, TX / PW)
+    vv = mad(sp.outputs['Z'], K / PH, 1 - TY / PH)
 cm = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(uu, cm.inputs['X']); nt.links.new(vv, cm.inputs['Y'])
 tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = ref; tx.extension = 'EXTEND'; tx.interpolation = 'Cubic'; nt.links.new(cm.outputs[0], tx.inputs['Vector'])
 mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
@@ -137,8 +156,12 @@ bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True); bpy.context.v
 mod = lo.modifiers.new('dec', 'DECIMATE'); mod.ratio = FACES / max(1, len(lo.data.polygons)); mod.use_collapse_triangulate = True
 bpy.ops.object.modifier_apply(modifier='dec')
 for a in list(lo.data.color_attributes): lo.data.color_attributes.remove(a)
-for nm_ in ('pw', 'Fix'):
+for nm_ in ('pw', 'Fix', 'puv'):
     if nm_ in lo.data.attributes: lo.data.attributes.remove(lo.data.attributes[nm_])
+# (points drawn together - a pressed-in hair tail - are one point: flat faces there made the bones' heat weights fail for the whole body)
+import bmesh
+bm = bmesh.new(); bm.from_mesh(lo.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0012); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.0004)
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(lo.data); bm.free()
 bpy.ops.object.shade_smooth()
 print('lo faces', len(lo.data.polygons), 'verts', len(lo.data.vertices))
 # unwrapped with the head made bigger for the time of the unwrap: more texture there

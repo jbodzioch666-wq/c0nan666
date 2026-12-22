@@ -50,7 +50,8 @@
   var METAL_ROUGH = [1.1, 1.0, 0.95, 0.85, 0.85, 0.8, 0.8, 0.75, 0.75, 0.7, 0.65, 0.65];
 
   // ---------------------------------------------------------------- the bodies (the rollout adds entries here)
-  var GUARD2 = { at: [0.02, -0.46, 0.62], dir: [-0.56, 0.72, 0.42], edge: [0.1, 0, 1] };
+  var GUARD2 = { at: [0.32, -0.5, 0.62], dir: [-0.56, 0.72, 0.42], edge: [0.1, 0, 1] };
+  var GUARD2R = { at: [0.3, -0.5, 0.62], dir: [-0.75, 0.65, 0.2], edge: [0.1, 0, 1] };   // (the portraits: the haft further out over the shoulder, the face clear)
   var BODIES = {
     warden: { cls: 'warden', people: 'human', key: 'warden', bare: 'base',
       set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield', fit: { helm: { closed: true } } } },
@@ -75,16 +76,16 @@
         // round its cover, the fore edge forward - DC3D holds its open tome up to read, and a shut book there hid the face)
         // (a cast: the shut book presented to the foe, the forearm up before the shoulder, not held up to read)
         pose: { idle: { o: { sh: [0.5, 0, -0.55], el: 0.6 } }, cast: { book: { at: [0.12, -0.3, 0.56], pole: [0.5, -1, -0.2] } } } } },
-    // the Half-Orc Bloodreaver: grey-green skin, small lower tusks, a black topknot; a grey wolf-fur mantle over both shoulders, a
+    // the Half-Orc Bloodreaver: grey-green skin, small lower tusks, a black hair knot; a charcoal wolf-fur mantle over both shoulders, a
     // laced dark brown leather jerkin with a cross strap, bracers over wraps, a kilt of leather strips over dark trousers, fur-topped
-    // boots; a two-handed greataxe of dark iron on an ash haft (no helm: the ones made closed over the face; no off-hand)
+    // boots; a two-handed greataxe, a black forged head with a back spike on an ash haft (no helm: the ones made closed over the face; no off-hand)
     reaver: { cls: 'reaver', people: 'orc', key: 'reaver', bare: 'orcwork',
       set: { weapon: 'reaver_axe', fit: { weapon: { len: 1.4, grip: -0.18, two: 0.18, shape: [[-0.421, 0.66, -0.421], [0.42, 0.62, 0.42], [0.54, 1, 0.54]] } },
         // (the guard: the fists before the belt and the breastbone, the haft slanted up and out over the right shoulder's side, the
         // blade forward - the face clear; at: the right fist from its shoulder in arm lengths, dir: the haft's way, butt to head,
         // edge: the way the blade looks; all in the figure's own frame, x its left)
-        pose: { idle: { hold: GUARD2 }, rest: { hold: GUARD2 } } } },
-    // the Halfling Cutpurse (1.19 m: `h`, the body's own height; its gear in that body's metres): curly chestnut hair, stubble, a
+        pose: { idle: { hold: GUARD2 }, rest: { hold: GUARD2R } } } },
+    // the Halfling Cutpurse (1.19 m: `h`, the body's own height; its gear in that body's metres): short chestnut curls, stubble, a
     // fitted dark leather jerkin with small iron buckles, a grey wool hood down on a short shoulder cape, a belt with pouches and a
     // sheathed knife, fingerless gloves, dark wool trousers, soft boots; a long dagger in the right hand and a plain dirk in the
     // left (DC3D's twin knives: the off-hand blade its offWpn); no hood up (see WEAK_SPOTS)

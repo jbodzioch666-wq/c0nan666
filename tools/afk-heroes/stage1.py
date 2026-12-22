@@ -50,5 +50,11 @@ off = np.array([np.median(low[:, 0]), np.median(V[:, 1]), 0]); V = V - off
 me.vertices.foreach_set('co', V.ravel()); me.update()
 print('bbox', V.min(0), V.max(0))
 np.save(os.path.join(outd, name + '_V.npy'), V.astype(np.float32))
+# (the points' colours too, for register.py)
+ca = me.color_attributes[0]; cl = np.empty(len(ca.data) * 4, np.float32); ca.data.foreach_get('color', cl); cl = cl.reshape(-1, 4)[:, :3]
+if ca.domain == 'CORNER':
+    vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi); C = np.zeros((len(V), 3)); np.add.at(C, vi, cl); cl = C / np.maximum(np.bincount(vi, minlength=len(V)), 1)[:, None]
+E = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get('vertices', E)
+np.savez(os.path.join(outd, name + '_C.npz'), V=V.astype(np.float32), C=cl.astype(np.float32), E=E.reshape(-1, 2))
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(outd, name + '_s1.blend'))
 print('done'); log.close()

@@ -256,3 +256,61 @@ Bodies at 1.89 m (DC3D's dragonborn dcH 0.9288 against a man's 0.86 at 1.75 m; `
   scalefix.py. The lantern's panes baked white and metal: panefix.py. A helmet prompt for a reptile head draws the head too.
   DC3D's Dragonborn has a tail outside the death ragdoll; it props a fallen body (DC3D's figure or ours) about 0.6 m up
   (WEAK_SPOTS, a source fix). work3d seated hats on DC3D's hidden head mesh, under the crest: it now uses the body's head.
+
+## The second Half-Orc and Halfling, and the pipeline with three pictures (2026-12-21)
+
+`reaver`, `orcwork`, `purse`, `hlwork`, `reaver_axe` remade; the blades' textures repainted. What changed in the way of making: a body is now
+painted from a picture of its front, its back and its head in profile (FLUX edits of the same figure), each laid on the model exactly,
+and the model is bent to the front picture first (TRELLIS keeps the picture's perspective: big boots, a squat head). Order of the tools:
+
+1. Pictures (below), `matte.py` for each one's cut-out (BiRefNet in ComfyUI), TRELLIS on the front (`--remesh 768 --faces 400000`).
+2. `run1.sh`, then `register.py <dir> <name> front.png back.png` (each `x.png` with its cut-out `xm.png` beside it): fits, bends the
+   model to the front picture, writes the fields `_front.npz`, `_back.npz`; spec `tail` (a hanging hair tail pressed into its knot), `face`
+   (landmarks of the front: eyes, nose, mouth, chin). `SIDEONLY=1 register.py ... side.png zc k tx ty [ymax]` adds the profile (spec
+   `profile`: landmarks). Check `_regF/_regB/_regS.png`: the magenta outline is the model's, over the picture moved onto it.
+3. `run2.sh` (stage2 takes the bent points and the field; `<name>_tusk.png`, a mask on the front picture: the tusks raised 6 mm), `run3.sh`.
+4. `photobake.py <dir> <name> --bump 2 --tone 0.6`: the texture painted from the three pictures, the unseen filled from the nearest seen;
+   the fine relief of hair, fur and weave into the normal map. Spec keys: `skin` (an orc's one hue on the arms, the forehead's shine),
+   `fur` + `neck` + `headline` + `noskin` (a mantle round a neck: no skin on fur, no fur on skin), `linen`, `nape`, `collar`, `hair` (one hue).
+   `texfix.py --photo --normals` (only the face's normals), `pack.py`.
+5. Gear: `gearpaint.py` paints a flat piece from its picture and draws its metal map by height boxes.
+
+`orc_hl/run.sh <workdir>` runs 2-4 for these four; `orc_hl/1_tusks.py`, `2_reaver.py`, `3_all.py` compose their pictures (the models and pictures
+are kept in `~/Tools/comfy-gen/afk-orc-hl`, a ready workdir). Tone 0.6-0.7: the
+pictures are lit for a studio, the game's lights add to that (the old skins read nearly white).
+
+- reaver front (seed 11100, `edit.py` of hb6_reavera_6202, 1024x1536): "Show the same half-orc warrior man with the same face, the same black
+  beard and the same clothes, with these changes: his skin is a clear even sage grey-green orc skin colour everywhere ... His mouth is
+  closed. Only two tiny short blunt ivory lower tusk tips ... His black hair is shaved short at the sides and pulled back tight over the
+  skull into one small tight round knot at the back of the crown, no loose tail. The mantle over his shoulders is dark charcoal wolf fur
+  with long visible strands" + the A-pose words (pick art1_reaver_11101: no tusks at all, which is what TRELLIS wants). Hands made green
+  and 1344x2016: "Change only the skin colour of his arms, hands and fingers ..." (seed 11200, pick 11203). The head sharper: its crop at
+  1024 with "Keep this exact picture ... sharper and more detailed, natural skin pores ... one even matte sage grey-green. No tusks, no
+  teeth." (seed 11500, pick art1_rheadn_11501).
+- The tusks: FLUX only draws them hanging down (16 pictures, whatever the words). `1_tusks.py` cuts one ivory fang out of
+  art1_rheadt_11600, turns it upside down, small, and sets a mirrored pair rising from the lower lip on 11501. TRELLIS gets the picture
+  without tusks (no spikes); stage2 raises the painted ones.
+- orcwork front (seed 12100, edit of the composed reaver, "now dressed in work clothes: an undyed oat-coloured linen shirt ... no straps, no
+  weapons", pick 12101), the reaver's own face pasted on it (`3_all.py`: the same man).
+- purse front (seed 12200, edit of hb7_purse_7102, pick 12201), a new head (seed 12400: "Only his hair is trimmed: thick chestnut-brown curly
+  hair about two centimetres long ... ears small and free", pick art1_phead_12404), then `comp_p.py`: the head x0.82, the legs x1.2 - asked
+  for longer legs, FLUX changed nothing. hlwork front (seed 12500, edit of that, pick 12500).
+- Backs ("Image 1 shows a character from the front. Show exactly the same man in exactly the same clothes from directly behind, seen from the
+  back: ... Same framing and size ... arms out in the same A-pose"): seeds 11300 (reaver 11300), 12700 (orcwork 12700), 12600 (purse
+  12602), 12800 (hlwork 12801). Profiles ("Show exactly the same man in exact side profile, his head turned ninety degrees so he looks
+  straight to the left edge of the picture ... seen from the side at eye level with a long lens"): seeds 14100 (orc 14103), 14200 (halfling
+  14203).
+- The Bloodreaver's own head mesh had thin shards at the brow and hairline: `headswap.py` gives him the work body's head (the same man), and the
+  work shirt's collar comes along as the mantle's dark lining (without it there was a hole between neck and mantle).
+- reaver_axe (seed 13000, `gen.py` 768x1344: "a heavy two-handed medieval greataxe seen exactly from the side, a long straight slender haft of
+  dark weathered ash wood wrapped in dark brown leather strips at the grip and below the head, an iron butt cap, a big broad single bearded
+  axe head of black forged iron with hammer marks and a long curved cutting edge ground bright, ..." pick 13002; edit seed 13100: "remove the
+  spike on the top, and replace the square iron block on the left side with a slim curved iron back spike ...", pick art1_axee_13104).
+  TRELLIS `--remesh 768 --faces 300000` (20 s), gear.py `{"len":1.4,"sizeAxis":"Y","origin":"grip","gripf":0.3,"tris":5000,"res":1024,
+  "cage":0.006,"remesh":0.0014,"metalSat":0.12,"gain":1.45,"sat":0.85}`, `gearpaint.py g reaver_axe axe.png axe_m.png --flipx --metal
+  '[[-0.5,-0.33],[0.5,1.1]]' --tone 0.75`.
+- purse_dagger, purse_dirk: the old meshes, `gearpaint.py` from hb7_dagger_7300 / hb7_dirk_7403 `--sat 0.3 --metal '[[-0.06,-0.028],[0.05,0.4]]'
+  --tone 1.35 --dark 0.85` / `'[[-0.06,-0.034],[0.08,0.4]]' --tone 1.1 --dark 0.85` (the blade wholly steel: metal share 0.31 -> 0.58).
+- Traps: points drawn together into one (the pressed tail) made Blender's heat weights fail for the whole body - stage2 merges them now, and
+  stage3's log says `unweighted` (must be 0). register.py's demons pull a nose off its bridge where the skin has one colour: landmarks. A
+  re-run of stage1 un-bends the model: run register.py after it.
