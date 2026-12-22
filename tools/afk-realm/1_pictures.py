@@ -7,7 +7,7 @@ P = {
  'goods_bars': (64100, 'About forty small smelted iron ingots, each a slim brick the length of a hand, stacked like firewood in a neat rectangular pile, six side by side and seven layers high, every second layer turned crosswise, a few of the ingots copper, piled on a low rough oak board, front three-quarter view'),
  'goods_cloth': (61200, 'A stack of thick rolled bolts of woollen and linen cloth in muted dark blue, madder red, ochre and undyed cream, lying in an open low wooden crate, front three-quarter view'),
  'goods_food': (61300, 'A low wooden crate and two wicker baskets pushed together, full of round brown loaves, smoked fish, apples and turnips, front three-quarter view'),
- 'goods_herbs': (61400, 'Two wicker baskets pushed together heaped with bundles of dried and fresh green herbs, lavender and sage tied with twine, front three-quarter view'),
+ 'goods_herbs': (65000, 'A low open wooden crate packed full with thick tied bundles of herbs lying side by side: broad sage leaves, dense rosemary and stout sheaves of purple lavender, each bundle bound with twine, compact and solid, nothing thin sticking out, front three-quarter view'),
  'goods_hides': (63200, 'A tall stack of folded tanned brown leather hides and rolled furs bound with rope, lying on two rough hewn oak beams, front three-quarter view'),
  'goods_wood': (61600, 'A tidy stack of sawn oak planks and short split logs bound with two ropes, on two low bearers, front three-quarter view'),
  'goods_potions': (61700, 'An open wooden crate packed with straw and a dozen stoppered dark glass and stoneware bottles, red and green liquids, corks sealed with wax, front three-quarter view'),

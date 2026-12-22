@@ -242,8 +242,8 @@
       for (x = -4.5 * SX; x < 4.5 * SX; x += 0.39) K.beam(wd, x - 0.028, HB + 0.36, ZB - 0.5, x + 0.028, HB + 0.44, ZF + 0.6, function () { return 0.45; });
       K.roof({ mat: wd, x0: -4.6 * SX, x1: 4.6 * SX, z0: ZB - 0.6, z1: ZF + 0.7, step: 0.6, uv: 1.4, y: function () { return HB + 0.445; }, ao: function () { return 0.34; } }); yield;
       // the houses across the lane behind: a stone foot, timber and plaster over it, lit windows, steep roofs
-      var lit = new T.MeshBasicMaterial({ color: 0xffb45a }), dim = new T.MeshBasicMaterial({ color: 0x1c1a22 }), roof = K.mat('graveyard', 'tombRoof', { vc: true, tint: [0.34, 0.3, 0.32] }), hx = -10.5, n = 0; yield;
-      while (hx < 11) {
+      var lit = new T.MeshBasicMaterial({ color: 0xffb45a }), dim = new T.MeshBasicMaterial({ color: 0x1c1a22 }), roof = K.mat('graveyard', 'tombRoof', { vc: true, tint: [0.34, 0.3, 0.32] }), hx = -14.5, n = 0; yield;
+      while (hx < 14) {
         var w = 2.2 + R() * 1.1, h1 = 1.15, h2 = 2.35 + R() * 0.5, z = -4.4 - R() * 0.5, m = pl[n % 2], sh = function () { return 0.62; };
         K.block(stn, hx, 0, z - 1.6, hx + w, 0.42, z + 0.03, sh); K.block(m, hx, 0.42, z - 1.6, hx + w, h2, z, function (a, y) { return 0.5 + 0.12 * Math.min(1, y); });
         for (var k = 0; k <= 3; k++) K.beam(wd, hx + (w - 0.09) * k / 3, 0.42, z, hx + (w - 0.09) * k / 3 + 0.09, h2, z + 0.045, sh);
@@ -412,7 +412,7 @@
       K.decals({ kind: 'stain', n: 46, x0: -5, x1: 7, z0: -3, z1: 1.4, s: [0.6, 1.7], seed: 45 }); K.decals({ kind: 'litter', n: 30, x0: -5, x1: 7, z0: -3, z1: 1.2, s: [0.25, 0.6], seed: 46 }); yield;
       K.add(K.trees([{ kind: 'pine', x: -6.6, z: -6.6, scale: 1.2, seed: 3 }, { kind: 'pine', x: 7.6, z: -7, scale: 1.35, seed: 4 }, { kind: 'pine', x: 2.4, z: -8, scale: 1.2, seed: 5 }, { kind: 'pine', x: -1.8, z: -7.6, scale: 1.05, seed: 6 }], { tint: [0.6, 0.72, 0.66], bark: [0.7, 0.66, 0.6] }), { cast: false }); yield;
       K.mist({ y: 0.12, x0: -16, x1: 18, z0: -12, z1: -2.4, col: '214,222,230', opacity: 0.34, layers: 2 }); yield;
-      for (j = 0; j < 8; j++) { P.prop('rl_palisade', { x: -6.6 + j * 1.86, z: -4.1 - 0.12 * Math.abs(j - 3.5), rot: (j - 3.5) * -0.045 }); if (j % 2) yield; }
+      for (j = 0; j < 11; j++) { P.prop('rl_palisade', { x: -9.4 + j * 1.86, z: -4.1 - 0.02 * Math.pow(j - 5.5, 2), rot: (j - 5.5) * -0.025 }); if (j % 2) yield; }
       P.prop('rl_tent', { x: -0.75, z: -3.0, rot: 0.12, contact: [1.7, 1.4] }); P.prop('rl_tent', { x: -3.9, z: -2.75, rot: 0.5, contact: [1.7, 1.4], scale: 0.92 }); P.prop('rl_tent', { x: 5.55, z: -2.7, rot: -0.5, contact: [1.7, 1.4], scale: 0.95 }); P.prop('rl_tent', { x: 1.75, z: -3.3, rot: -0.05, contact: [1.7, 1.4], scale: 0.86 });
       P.prop('rl_maptable', { x: -0.32, z: -1.22, rot: 0.1, contact: [0.85, 0.55] });
       K.prop('rack', -1.75, -1.95, { rot: 0.25, seed: 3, scale: 0.8 }); K.prop('barrel', 0.62, -2.25, { seed: 4, scale: 0.8 }); K.prop('sacks', -1.35, -1.55, { rot: 1, seed: 8, scale: 0.7 }); yield;
