@@ -31,6 +31,7 @@
     yarn_basket: [0.52, 0.47, 0.52, 0, 'loom'],
     copper_still: [1.30, 1.59, 1.32, 0, 'still'],
     herb_shelf: [1.16, 1.89, 0.50, 1, 'still'],
+    herb_bed: [1.85, 0.84, 0.79, 0, 'garden'],
     dog_kennel: [1.15, 1.14, 0.91, 0, 'kennel'],
     bookcase_full: [1.34, 2.19, 0.49, 1, 'library'],
     reading_desk: [1.51, 1.14, 0.89, 0, 'library'],
@@ -41,7 +42,8 @@
     forge_bellows: [1.80, 0.88, 0.72, 0, 'forge'],
     dust_sheet_a: [2.11, 0.89, 1.03, 0, 'unbuilt'],
     dust_sheet_b: [1.02, 1.09, 0.91, 0, 'unbuilt'],
-    dust_sheet_c: [1.25, 1.79, 0.86, 0, 'unbuilt']
+    dust_sheet_c: [1.25, 1.79, 0.86, 0, 'unbuilt'],
+    herb_box: [1.85, 0.41, 0.79, 0, 'garden']
     // </sizes>
   };
   var ST = {}, WAIT = {}, MESH = {};
@@ -57,8 +59,15 @@
     img.src = src;
     return t;
   }
-  // the shared mesh of a piece, from its file; done() when its maps are decoded
+  // the shared mesh of a piece, from its file; done() when its maps are decoded. A piece may stand on another one (d.on: a garden bed on the
+  // empty box) and carry leaf cards (d.cards: photographs of plants on upright cards, cut out by their alpha)
   function build(name, d, done) {
+    if (!d.on) return mesh(name, d, false, done);
+    var left = d.cards ? 2 : 1, one = function () { if (--left === 0) done(); };
+    start(d.on); if (ST[d.on] !== 'loading') one(); else (WAIT[d.on] = WAIT[d.on] || []).push(one);
+    if (d.cards) mesh(name, d.cards, true, one);
+  }
+  function mesh(name, d, leaves, done) {
     var T = window.THREE, B = d.box, q = b64(d.p, Uint16Array), pos = new Float32Array(q.length), left = 1, i;
     var one = function () { if (--left === 0) done(); };
     for (i = 0; i < q.length; i++) { var a = i % 3; pos[i] = B[a] + (B[a + 3] - B[a]) * q[i] / 65535; }
@@ -73,6 +82,8 @@
     m.normalScale.set(0.9, 0.9);
     // (metal at 0.62 as the heroes' gear: the places have no surroundings for a full metal to mirror, it would go black)
     if (mr) { m.roughnessMap = mr; m.metalnessMap = mr; m.roughness = 1; m.metalness = 0.62; }
+    // (leaves: each card is there both ways round with the light of the whole bush in its normals, so one-sided)
+    if (leaves) { m.alphaTest = 0.42; m.roughness = 0.8; m.shadowSide = T.DoubleSide; }
     m.name = 'afkProp:' + name; m.userData.keep = true;
     var o = new T.Mesh(g, m);
     o.name = 'afkProp:' + name; o.castShadow = o.receiveShadow = true;
@@ -93,8 +104,9 @@
   }
   function make(name) {
     if (ST[name] !== 'ok') return null;
-    var m = MESH[name], g = new window.THREE.Group(), c = m.clone();   // (Mesh.clone shares geometry and material)
-    c.castShadow = c.receiveShadow = true; g.add(c); g.name = 'prop:' + name; g.userData.prop = name;
+    var g = new window.THREE.Group(), on = art(name).on;
+    [MESH[name], on && MESH[on]].forEach(function (m) { if (!m) return; var c = m.clone(); c.castShadow = c.receiveShadow = true; g.add(c); });   // (Mesh.clone shares geometry and material)
+    g.name = 'prop:' + name; g.userData.prop = name;
     return g;
   }
   function load(name) {
