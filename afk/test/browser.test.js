@@ -1326,6 +1326,16 @@ test('hero-body', async () => {
   check(flat.length === ga.ang.length && flat.every((a) => a.every(Number.isFinite)), 'cape angles ' + JSON.stringify(ga.ang));
   const spread = Math.max(...flat.map((a) => a[0])) - Math.min(...flat.map((a) => a[0])) + Math.max(...flat.map((a) => a[2])) - Math.min(...flat.map((a) => a[2]));
   check(spread > 0.004, 'the cape did not swing ' + spread);
+  // the head slot's switch for a class with a helm: hidden and shown again at once, and no switch with the slot empty
+  await page.evaluate(() => { __afk.ui.invTab('equipment'); });
+  const helmBtn = () => page.evaluate(() => { const b = document.querySelector('[data-act="headgear"]'); return b && b.textContent; });
+  check(await helmBtn() === 'Hide headgear', 'the helm switch ' + await helmBtn());
+  await page.click('[data-act="headgear"]'); await waitFn(page, () => { const g = __afk.scene.info().heroGear; return g && !g.helm && g.weapon; });
+  check(await helmBtn() === 'Show headgear', 'the helm switch, hidden ' + await helmBtn());
+  await page.click('[data-act="headgear"]'); await waitFn(page, () => { const g = __afk.scene.info().heroGear; return g && g.helm === 'warden_helm'; });
+  await page.evaluate(() => { const S = __afk.state; window.__hd = S.gear.head; S.gear.head = null; __afk.ui.refresh(); }); await sleep(300);
+  check(await helmBtn() === null, 'a helm switch with no helm worn');
+  await page.evaluate(() => { __afk.state.gear.head = window.__hd; __afk.ui.refresh(); });
   await page.screenshot({ path: path.join(SHOTS, '70-body-warden-gear.png') });
   // at work: the work-clothes body
   await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
@@ -1417,7 +1427,7 @@ test('hero-body', async () => {
   const bowOf = () => page.evaluate(() => {
     const f = __afk.scene.heroFig, rig = f.h.e.rig, i = __afk.scene.info(), B = f.afkBody;
     const piv = rig.bowPiv, hand = rig.arms.find((a) => a.s === 1).hand, T = THREE;
-    let art = 0, dc = 0; if (piv) piv.traverse((m) => { if (!m.isMesh) return; if (m.userData.afkOwn && m.visible) art++; else if ((m.layers.mask >>> 0) === ((1 << 31) >>> 0)) dc++; });
+    let art = 0, dc = 0; if (piv) piv.traverse((m) => { if (!m.isMesh || m.name === 'afkGear:stalker_arrow' || m.name === 'afkString') return; if (m.userData.afkOwn && m.visible) art++; else if ((m.layers.mask >>> 0) === ((1 << 31) >>> 0)) dc++; });
     let inHand = false; for (let n = piv; n; n = n.parent) if (n === hand) inHand = true;
     const q = f.h.object3D.getObjectByName('afkGear:stalker_quiver');
     let onTorso = false; for (let n = q; n; n = n.parent) if (n === rig.torso) onTorso = true;
@@ -1441,6 +1451,15 @@ test('hero-body', async () => {
   });
   const dk = draw.map((d) => d[0]), tx = draw.map((d) => d[1]);
   check(Math.max(...dk) > 0.5 && Math.max(...tx) - Math.min(...tx) > 0.001, 'the bow did not draw and bend ' + JSON.stringify(draw));
+  // (the nocked arrow: the set's own, DC3D's plain one on layer 31; as long drawn as at rest - DC3D stretches its own with the string)
+  const arrow = await page.evaluate(async () => {
+    const f = __afk.scene.heroFig, bw = f.afkBody.bow.bw, ar = bw.arrow, T = THREE, len = [], frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); let own = null, dc = 0;
+    ar.traverse((m) => { if (m.isMesh) { if (m.name === 'afkGear:stalker_arrow') own = m; else if (m.layers.mask === 1) dc++; } });
+    __afk.timeScale = 0; f.h.play('attack');
+    for (let k = 0; k < 14; k++) { f.h.update(0.03); await frame(); if (own && ar.visible) { own.updateWorldMatrix(true, false); const b = own.geometry.boundingBox; len.push(+new T.Vector3(0, b.max.y, 0).applyMatrix4(own.matrixWorld).distanceTo(new T.Vector3(0, b.min.y, 0).applyMatrix4(own.matrixWorld)).toFixed(4)); } }
+    __afk.timeScale = 1; return { own: !!own, dc, len };
+  });
+  check(arrow.own && arrow.dc === 0 && arrow.len.length > 2 && Math.max(...arrow.len) - Math.min(...arrow.len) < 0.002, 'the nocked arrow ' + JSON.stringify(arrow));
   await sleep(500);
   await page.screenshot({ path: path.join(SHOTS, '70-body-stalker.png') });
   check(sb.pet && sb.petShown, 'the companion is not beside the stalker ' + JSON.stringify([sb.pet, sb.petShown]));
@@ -1463,10 +1482,32 @@ test('hero-body', async () => {
   notes.push('the Stalker\'s dropped bow: ' + JSON.stringify(death.bowRest));
   check(death.bowRest.drops >= 1 && death.bowRest.inDrop && death.bowRest.rest >= 0.4, 'the dropped bow did not come to rest ' + JSON.stringify(death.bowRest));
   check(death.bowRest.low > -0.03 && death.bowRest.low < 0.02 && death.bowRest.top < 0.2, 'the dropped bow does not lie on the floor (its lowest point within 2 cm of it) ' + JSON.stringify(death.bowRest));
-  // at work: the Wood Elf work body, no bow or quiver
+  // the cloak: on in every fight, its hood down until the head slot's switch puts it up (whatever is worn there), at once and kept through a reload; its
+  // cloth a net that moves and stays behind the arms and off the floor; the pauldrons drawn in under the mantle
+  const cloakOf = () => page.evaluate(() => {
+    const f = __afk.scene.heroFig, B = f.afkBody, g = __afk.scene.info().heroGear, C = B.cloak, n = {}; f.h.object3D.traverse((m) => { if (m.isMesh && /^afkGear:stalker_(cloak|hood)/.test(m.name) && m.visible && m.layers.mask === 1) n[m.name.slice(8)] = 1; });
+    let low = 9, wild = 0; if (C) for (let i = 0; i < C.P.length; i += 3) { low = Math.min(low, C.P[i + 1]); if (!isFinite(C.P[i]) || Math.hypot(C.P[i], C.P[i + 2]) > 0.75) wild++; }
+    const b = document.querySelector('[data-act="headgear"]');
+    return { cloak: g.cloak, hood: g.hood, names: Object.keys(n).sort().join(), low: +low.toFixed(3), wild, under: B.cloaked && B.cloaked.under, text: b && b.textContent, title: b && b.title, set: __afk.state.settings.headgear };
+  });
+  const hoodIs = (h) => waitFn(page, (h) => { const i = __afk.scene.info(), g = i.heroGear; return !i.heroPending && g && g.cloak && g.hood === h; }, h, 60000);
+  await page.evaluate(() => { __afk.ui.invTab('equipment'); });
+  await hoodIs('down'); const c0 = await cloakOf();
+  check(c0.cloak === 'stalker_cloak' && c0.names === 'stalker_cloak,stalker_hood_down' && c0.text === 'Hood down' && c0.title && c0.set === undefined && c0.wild === 0 && c0.low >= 0 && c0.under > 50, 'the cloak in a fight, hood down ' + JSON.stringify(c0));
+  await page.click('[data-act="headgear"]'); await hoodIs('up'); await sleep(500); const c1 = await cloakOf();
+  check(c1.names === 'stalker_cloak,stalker_hood_up' && c1.text === 'Hood up' && c1.set === true && c1.wild === 0, 'the hood up by the switch ' + JSON.stringify(c1));
+  await page.screenshot({ path: path.join(SHOTS, '70-body-stalker-hood.png') });
+  await page.evaluate(() => { __afk.state.gear.head = null; __afk.ui.refresh(); }); await sleep(400);
+  check((await cloakOf()).hood === 'up', 'the hood fell with the head slot empty ' + JSON.stringify(await cloakOf()));
+  await page.evaluate(() => { __afk.save(); }); await page.reload(); await waitFn(page, () => !!(window.__afk && __afk.state && __afk.scene));
+  await page.evaluate(() => { if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); __afk.ui.invTab('equipment'); });
+  await waitStage(page, true); await hoodIs('up'); const c2 = await cloakOf();
+  check(c2.set === true && c2.text === 'Hood up', 'the switch over a reload ' + JSON.stringify(c2));
+  await page.click('[data-act="headgear"]'); await hoodIs('down');
+  // at work: the Wood Elf work body, no bow, quiver or cloak
   await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
   await waitFn(page, () => { const i = __afk.scene.info(); return i.work && i.work.pose === 'mining' && i.work.blend >= 1 && i.heroBody === 'elfwork' && !i.heroPending; }, null, 60000);
-  check(await page.evaluate(() => { const g = __afk.scene.info().heroGear; return !g.bow && !g.quiver && !g.weapon; }), 'stalker gear at work ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().heroGear)));
+  check(await page.evaluate(() => { const g = __afk.scene.info().heroGear; return !g.bow && !g.quiver && !g.weapon && !g.cloak && !g.hood; }), 'stalker gear at work ' + await page.evaluate(() => JSON.stringify(__afk.scene.info().heroGear)));
   await sleep(600);
   await page.screenshot({ path: path.join(SHOTS, '70-body-elfwork-mining.png') });
   // mismatched: a Wood Elf Bloodreaver fights in the elf work body with the Bloodreaver's greataxe (DC3D's battleaxe on layer 31);
@@ -1485,7 +1526,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.bow && g.quiver; }, null, 60000);
   const hb = await bowOf();
-  check(hb.art === 1 && hb.inHand && hb.onTorso && hb.qd < 0.5, 'human stalker bow / quiver ' + JSON.stringify(hb));
+  check(hb.art === 1 && hb.inHand && hb.onTorso && hb.qd < 0.5 && hb.g.cloak === 'stalker_cloak' && hb.g.hood === 'down', 'human stalker bow / quiver / cloak ' + JSON.stringify(hb));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-stalker.png') });
   // the Tiefling Hexbinder: its own body, the wand's art in the weapon hand and the grimoire's in the off hand (DC3D's staff and tome
   // on layer 31), the cast clip moving the wand, the Bound Spirit beside him, the gear still in the hands through the death fall
