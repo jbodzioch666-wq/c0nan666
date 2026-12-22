@@ -109,7 +109,7 @@
   function heroSpec() { var g = {}; D.SLOTS.forEach(function (s) { var it = S.gear[s]; g[s] = it ? { tier: it.tier, rar: it.rar, base: it.base, fam: it.fam || (D.BASES[it.base] && D.BASES[it.base].fam) || null } : null; }); 
     // (the tools the hero works with: their own gathering tools and tempering; for crafts the best metal they can smith)
     var sl = S.trades.smithing ? S.trades.smithing.lvl : 1, smith = 1; D.TIERS.forEach(function (T) { if (T.lvl <= sl) smith = Math.max(smith, T.t); });
-    return { cls: S.cls, people: S.people, gear: g, tools: Object.assign({}, S.tools), temper: Object.assign({}, S.temperTools || {}), smith: smith }; }
+    return { cls: S.cls, people: S.people, gear: g, headgear: S.settings.headgear, tools: Object.assign({}, S.tools), temper: Object.assign({}, S.temperTools || {}), smith: smith }; }
   function context() {
     var t = S.tasks[0];
     if (t && t.type === 'fight') return { mode: 'fight', zone: t.zone };

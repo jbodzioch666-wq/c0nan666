@@ -370,3 +370,20 @@ is a TRELLIS model of its own (`bust.py`). The work folder with the raw models a
 - Traps: TRELLIS's skin is a sheet of paper with a hollow inside (a signed distance from normals fails: unsigned distance and a flood from outside). Decimating the raw
   strands left the face 3000 faulty triangles: one closed skin first. A tuft lying on a collar bakes a dent into the collar's normal map. A decimated bust's points are told
   from the body's by their exact places, never by the nearest high point. Skin of one hue in the pictures, not in the game: the old spec `skin.ab` stays, headtex.py turns it olive.
+
+## The Wood Elf Stalker from the user's sheets (2026-12-22)
+
+The user's art: `~/Tools/comfy-gen/afk-user-stalker/{body,detail,gear}_sheet.jpg`, `afk-user-heads/woodelf_sheet.jpg`, `woodelf_back.png`. Everything made from it is in `~/Tools/comfy-gen/afk-stalker-new`
+(`in/` crops, `o/` FLUX, `r/` retoned, `m/` TRELLIS, `h/` configs; the job scripts c*.sh, j*.sh, cloak.sh, g3.sh, work.sh, all_body.sh).
+- Sharpened views (edit.py, 1344x2256): "Keep this exact picture: the same framing, size, outline, pose and every design detail in exactly the same place, only much sharper and more detailed, like a high resolution
+  photograph. ..." front seed 31000 with the chest detail as image 2 (pick 31001), side 31100 (31102), back 31200 (31200).
+- Shorn, for TRELLIS and for the clothes under the hair: "Keep this exact picture ... Change only the hair: all of the long hair and all braids are gone, her hair is now very short and close to the skull like a shaved
+  buzz cut, no leaves. The neck, the collar, the shoulders and the chest are fully visible with nothing hanging over them ..." seeds 33000 (33002), 33100 (33102), 33200 (33202); elfwork 33300 on art round 3's front (33300),
+  its side 34000 (34002).
+- The head: `afk-hdet/elf_head_start/elfq.png` and `elfb.png` (three-quarter and back in a plain white top: skin, hair and cloth come apart by colour). TRELLIS seed 42, `--remesh 1024 --faces 1200000`.
+- Bow: the sheet's own picture with the string painted out and its grip from the sheet's close-up (`bow_pic.py`; every FLUX edit put the string back). Arrow: the sheet's own picture with the shaft shortened (the model's cells go to head and
+  feathers), drawn out again by gearfin's `stretch`; FLUX redrew the nock as a fork or claw. Quiver seed 32200 (32202), its side 32300 (32301). Cloak front 32500 (32501), back 32600 (32601).
+- The lowered hood: asked to lower it FLUX leaves it standing or adds a second one. What worked: its picture from behind (seed 33500, pick 33501) with everything above the collar painted out, then "Only the rough cut edge at the
+  very top is made clean ..." (33800). TRELLIS turned it round: the hood is at the model's back.
+- Traps: one collapse of hair and face together spends every triangle on the strands and leaves holes for a face: pieces. `gearfin.py` keeps `*_raw` maps: never delete them without a new bake. A TRELLIS body with a shaved head
+  grows a ponytail behind. Points two millimetres apart blur the tooling: the clothes are painted again texel by texel (`finish.py --views`).

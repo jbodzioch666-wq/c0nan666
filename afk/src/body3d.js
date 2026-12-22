@@ -68,7 +68,8 @@
     // the Wood Elf Stalker: dark green and brown leather, a leather skirt, knee guards and tall boots, the hood down; a yew longbow
     // (its string and arrow DC3D's own, drawn between the art's nocks) and a back quiver of green and brown leather
     stalker: { cls: 'stalker', people: 'woodelf', key: 'stalker', bare: 'elfwork',
-      set: { bow: 'stalker_bow', quiver: 'stalker_quiver',
+      set: { bow: 'stalker_bow', arrow: 'stalker_arrow', quiver: 'stalker_quiver', cloak: 'stalker_cloak', hoodUp: 'stalker_hood_up', hoodDown: 'stalker_hood_down',
+        fit: { bow: { len: 1.45, brace: 0, draw: 0.055, nock: 0.9, arrow: 0.92, string: '#8d7450' } },
         // (the portrait: both arms let down; the bow hand not turned - DC3D keeps the bow upright by the forearm's own angle)
         pose: { rest: { w: { sh: [0.3, 0, 0.12], el: 0.35 }, o: { sh: [0.3, 0, 0.1], el: 0.3 } } } } },
     // the Tiefling Hexbinder: a knee-length dark violet wool coat over a charcoal tunic, belts with pouches and bone charms, small
@@ -124,11 +125,16 @@
   // past the brim of an open helm is left; `small` a short body's own numbers (SMALL_H); `max` a held piece's longest, real metres;
   // `shape` [[art y, width factor, new y] ...]: a piece's profile redrawn along its height (a thinner haft, a smaller head)
   var FIT = { helm: { w: 1.32, top: 0.02, shrink: 0.9, small: { w: 1.1, shrink: 0.75, top: 0.012 } }, cape: { w: 1.7, hem: 0.36, gap: 0.018 }, weapon: { len: 1.02, grip: 0.035 }, shield: { h: 0.78, small: { h: 0.64 } },
+    // a cloak's own body (metres: `sh` its shoulder joints apart, `neck` its neck joint's height), how far it stands off what it lies on (`gap`), how far it
+    // gives way before the body is drawn in under it (`give`), its axis behind the neck, the opening's half angle behind the arms, the net's top
+    // under the neck, the hair's height over it; a raised hood: room round the skull, the crown's, set back, the skull at its widest, the head's size in it
+    cloak: { sh: 0.33, neck: 1.45, gap: 0.012, give: 0.03, axis: 0.02, open: 1.75, hang: 0.13, hair: 0.004, room: 0.05, crown: 0.035, back: 0, skull: 0.18, shrink: 0.94, snout: 0.85 },
     // an off-hand blade's length and grip (DC3D's offWpn frame: as the weapon's)
     offhand: { len: 0.3, grip: 0.03 },
-    // a bow's length nock to nock, its brace (how far the string stands behind the grip, over the length) and the extra bend at a
-    // full draw; a quiver's height (arrows in) and its gap off the back
-    bow: { len: 1.45, brace: 0.11, flex: 0.5 }, quiver: { h: 0.78, gap: 0.01 },
+    // a bow's length tip to tip, its brace (how far the string stands behind the grip, over the length) and the extra bend at a
+    // full draw (a share of the brace, or `draw` over the length: a bow drawn strung in its art has no brace of ours); `nock`: how far
+    // out along the half length the string is tied (a recurve's below its tips); an arrow's length (`arrow`, metres: set.arrow); a quiver's height (arrows in) and its gap off the back
+    bow: { len: 1.45, brace: 0.11, flex: 0.5, nock: 1 }, quiver: { h: 0.7, gap: 0.01 },
     // a book held in the off hand: its height, and its place in the hand's frame (pos metres from the fist, rot radians x y z)
     book: { h: 0.27, pos: [0, 0, 0], rot: [0, 0, 0] },
     // a censer hung from the off hand: its length ring to foot (the art's origin its ring), and its pendulum (a weight on a chain in
@@ -142,10 +148,12 @@
   // and [how far below the points' top, how far before their back (metres)]: what hangs behind there - braids - is pressed to the nape under a helm
   var HEADW = { dbwork: [0.8, 0.045, 0.2, 0.2, -0.4], lantern: [0.8, 0.045, 0.2, 0.2, -0.4],
     // (the Half-Orc's pointed ears stand out at the sides, his bun behind: the skull is narrower than the points and lies forward of their middle)
-    reaver: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]], orcwork: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]] };
+    reaver: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]], orcwork: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]],
+    // (the Wood Elf's long ears stand out at the sides, her crown braid on top)
+    elfwork: [0.87, 0, 0, 0, 0, 0.016] };
   // the bodies whose long skirts swing (skirt(): four panels hung at the waist)
   var STRAY = { lantern: 0.21, hex: 0.27, warden: 0.33, vow: 0.4 };
-  var SKIRTS = { hex: 1, pyro: 1, lantern: 1 };
+  var SKIRTS = { hex: 1, pyro: 1, lantern: 1, stalker: 1 };
   // a set's own stance over DC3D's clips (radians, blended in over 0.15 s): `idle` while the figure idles, walks or flinches in a
   // fight, `rest` in the portraits (the weapon held low and the face clear). w: the weapon arm (a bow's: the left), o: the other arm;
   // sh [x, y, z] a turn of the shoulder and hand [x, y, z] a turn of the fist (and what it holds), both about the joint in the
@@ -164,6 +172,10 @@
   }
   function gearSet(spec, work) { if (!spec || work) return null; var d = design(spec.cls); return d && d.set || null; }
   function setOf(key) { for (var k in BODIES) if (BODIES[k].key === key) return BODIES[k].set || null; return null; }
+  // the head slot's switch (looks only): what a class has for the head - 'hood' (its set's cloak: up or down whatever is worn), 'helm' (shown or
+  // hidden while a head piece is worn), null - and whether it is on (v: the hero's own choice; none yet: a helm shown, a hood down)
+  function headgear(cls) { var d = design(cls), s = d && d.set; return s ? (s.hoodUp ? 'hood' : s.helm ? 'helm' : null) : null; }
+  function headOn(cls, v) { return v == null ? headgear(cls) !== 'hood' : !!v; }
   // the height (metres) of the body a set was made for: its gear's sizes are that body's metres (1.75 unless the design says `h`)
   function setH(set) { for (var k in BODIES) if (set && BODIES[k].set === set) return BODIES[k].h || 1.75; return 1.75; }
   function names(set) { var o = []; if (set) for (var p in set) if (p !== 'fit' && p !== 'pose' && typeof set[p] === 'string') o.push(set[p]); return o; }
@@ -395,7 +407,7 @@
       var g = geo('hero_' + key, d, kb, true); if (!g) return null;
       // (the finger bones, under the hand bones, where the mesh has its knuckles)
       var HD = g.userData.hands; if (HD) HD.bones.forEach(function (q) { var b = new T.Bone(), pb = bones[q.parent]; b.name = 'afkBody:' + q.name; b.position.copy(inP(pb, V3.fromArray(q.at).multiplyScalar(kb))); pb.add(b); b.updateMatrixWorld(true); bones.push(b); });
-      var mesh = new T.SkinnedMesh(g, material('hero_' + key, d, opt.chest));
+      var mesh = new T.SkinnedMesh(g, material('hero_' + key, d, opt.chest, d.hair ? { side: T.DoubleSide } : null));   // (long hair: sheets of it seen from inside)
       mesh.name = 'afkBody:' + key; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.afkOwn = true;
       fo.add(mesh); mesh.updateMatrixWorld(true);
       mesh.bind(new T.Skeleton(bones), mesh.matrixWorld);
@@ -424,8 +436,9 @@
       B.set = set || null;
       if (set) {
         ctx.set = set;
-        if (set.helm && opt.helm) wearHelm(B, ctx, set.helm, opt.head);
+        if (set.helm && opt.helm && opt.headOn) wearHelm(B, ctx, set.helm, opt.head);
         if (set.cape && opt.cape) wearCape(B, ctx, set.cape);
+        if (set.cloak) wearCloak(B, ctx, set, opt.headOn);
         if (set.weapon && r.weapon) { if (holdIn(B, ctx, set.weapon, r.weapon, 'weapon', opt.weapon)) own.add(r.weapon); }
         if (set.shield && r.shield) { if (holdIn(B, ctx, set.shield, r.shield, 'shield', opt.offhand)) own.add(r.shield); }
         if (set.offhand && r.offWpn) { if (holdIn(B, ctx, set.offhand, r.offWpn, 'offhand', opt.offhand)) own.add(r.offWpn); }
@@ -462,7 +475,7 @@
       return B;
     }
     function unseen(node) { if (node) node.traverse(function (m) { if ((m.isMesh || m.isSprite || m.isPoints) && !m.userData.afkOwn && m.layers.mask !== 1 && m.visible) { m.visible = false; m.userData.afkUnseen = true; } }); }
-    function sig(key, o) { return key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
+    function sig(key, o) { return key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0, o.headOn ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
     // a rigid gear piece: its mesh in metres under a node, scaled to the node's units
     function piece(B, name, tier, opt) {
       var d = gdata(name); if (!d) return null;
@@ -860,7 +873,7 @@
       // the tips (the top and bottom 2% of the points) and the grip (the middle 6%), metres
       var y0 = 1e9, y1 = -1e9; for (i = 0; i < n; i++) { y0 = Math.min(y0, pa.getY(i)); y1 = Math.max(y1, pa.getY(i)); }
       var h = y1 - y0, acc = function (lo, hi) { var x = 0, z = 0, m = 0; for (var j = 0; j < n; j++) { var y = pa.getY(j); if (y >= lo && y <= hi) { x += pa.getX(j); z += pa.getZ(j); m++; } } return m ? [x / m, z / m] : [0, 0]; };
-      var tt = acc(y1 - 0.02 * h, y1), tb = acc(y0, y0 + 0.02 * h), ym = (y0 + y1) / 2, gm = acc(ym - 0.03 * h, ym + 0.03 * h);
+      var nk = F.nock || 1, e1 = h * (1 - nk) / 2, tt = acc(y1 - e1 - 0.02 * h, y1 - e1 + 1e-6), tb = acc(y0 + e1 - 1e-6, y0 + e1 + 0.02 * h), ym = (y0 + y1) / 2, gm = acc(ym - 0.03 * h, ym + 0.03 * h);
       var bx = gm[0] - (tt[0] + tb[0]) / 2, bz = gm[1] - (tt[1] + tb[1]) / 2, bl = Math.hypot(bx, bz), co = bl > 1e-4 ? bx / bl : 1, si = bl > 1e-4 ? bz / bl : 0;
       // into arc units: turned so the belly bulges toward +X, the grip on the origin, nock to nock F.len metres
       var u = c.unit(arc), s = F.len * c.k / u / h;
@@ -869,6 +882,8 @@
         P[i * 3] = (x * co + z * si) * s; P[i * 3 + 1] = (pa.getY(i) - ym) * s; P[i * 3 + 2] = (-x * si + z * co) * s;
       }
       var tx = 0, tz = 0; [tt, tb].forEach(function (t) { var x = t[0] - gm[0], z = t[1] - gm[1]; tx += (x * co + z * si) * s / 2; tz += (-x * si + z * co) * s / 2; });
+      // (a recurve's string lies along the back edge of its limbs at the nock, not down their middle)
+      if (nk < 1) { var back = function (lo, hi) { var m = 1e9; for (var j = 0; j < n; j++) if (P[j * 3 + 1] >= lo && P[j * 3 + 1] <= hi) m = Math.min(m, P[j * 3]); return m; }, hn = h * s / 2 * nk, w0 = 0.02 * h * s; tx = (back(hn - w0, hn + w0) + back(-hn - w0, -hn + w0)) / 2; }
       var hy = h * s / 2, L = 2 * hy;
       geom.setAttribute('position', new T.BufferAttribute(P.slice(), 3));
       var m = new T.Mesh(geom, material('gear_' + name, d, tier, { noTint: true }));
@@ -880,23 +895,42 @@
       var bw = { piv: piv, arc: arc, str: str, top: arc.getObjectByName('bowTop'), bot: arc.getObjectByName('bowBot'), arrow: arc.getObjectByName('bowArrow'), R: R, A: A,
         rest: new T.Vector3(), tipT: new T.Vector3(), tipB: new T.Vector3() };
       r._bw = bw;
-      B.bow = { m: m, P: P, pos: geom.attributes.position, hy: hy, L: L, tx: tx, tz: tz, brace: F.brace, flex: F.flex, bw: bw, str: str, sx0: R * Math.cos(A) - R, slen: 2 * R * Math.sin(A), k: -1 };
+      B.bow = { m: m, P: P, pos: geom.attributes.position, hy: hy, L: L, tx: tx, tz: tz, brace: F.brace, flex: F.flex, draw: F.draw, nock: nk, bw: bw, str: str, sx0: R * Math.cos(A) - R, slen: 2 * R * Math.sin(A), k: -1 };
       // (the bow hand's fingers round its grip: up the bow the thumb, the palm behind)
       var Hb = B.hands[1]; if (Hb) { var kg = u / c.kb, sgn = Hb.M.sg; Hb.hold = gripOn(Hb, [[geom, scaled(kg, 0)]], [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, -sgn)]); Hb.hold.drops = true; B.bow.at = piv.position.clone(); }
       bowFlex(B, 0); geom.computeBoundingBox(); geom.computeBoundingSphere();   // (in the arc's units: DC3D's drop reads the box)
       B.shown.bow = name;
+      // (`string`: the string's own colour, half as thick as DC3D's white one: a copy in each of its three parts, theirs out of sight)
+      if (F.string) { var sm = new T.MeshStandardMaterial({ color: F.string, roughness: 0.8 }); B.mats.push(sm); [str, bw.top, bw.bot].forEach(function (q) { if (!q) return; q.children.slice().forEach(function (ch) { if (!ch.isMesh || ch.userData.afkOwn) return; var c2 = new T.Mesh(ch.geometry, sm); c2.position.copy(ch.position); c2.quaternion.copy(ch.quaternion); c2.scale.set(ch.scale.x * 0.5, ch.scale.y, ch.scale.z * 0.5); c2.userData.afkOwn = true; c2.name = 'afkString'; ch.layers.set(HIDE_LAYER); ch.userData.afkHid = true; q.add(c2); B.gear.push(c2); }); }); }
+      if (c.set.arrow && bw.arrow) nockArrow(B, c, c.set.arrow);
       return true;
     }
     // the stave bent by its brace (a parabola: the tips back by brace x length) and more as the string is drawn (drawK 0..1)
     function bowFlex(B, k) {
       var W = B.bow; if (!W || Math.abs(k - W.k) < 0.01) return;
       W.k = k;
-      var dep = W.L * W.brace * (1 + W.flex * k), P = W.P, a = W.pos.array, hy = W.hy;
+      var dep = W.L * (W.brace + (W.draw != null ? W.draw : W.brace * W.flex) * k), P = W.P, a = W.pos.array, hy = W.hy, hn = hy * W.nock;
       for (var i = 0; i < a.length; i += 3) { var t = P[i + 1] / hy; a[i] = P[i] - dep * t * t; a[i + 1] = P[i + 1]; a[i + 2] = P[i + 2]; }
       W.pos.needsUpdate = true;
-      var xs = W.tx - dep;
-      W.bw.tipT.set(xs, hy, W.tz); W.bw.tipB.set(xs, -hy, W.tz); W.bw.rest.set(xs, 0, W.tz);
-      if (W.str) { W.str.position.set(xs - W.sx0, 0, W.tz); W.str.scale.set(1, W.L / W.slen, 1); }
+      var xs = W.tx - dep * W.nock * W.nock;
+      W.bw.tipT.set(xs, hn, W.tz); W.bw.tipB.set(xs, -hn, W.tz); W.bw.rest.set(xs, 0, W.tz);
+      if (W.str) { W.str.position.set(xs - W.sx0, 0, W.tz); W.str.scale.set(1, W.L * W.nock / W.slen, 1); }
+    }
+    // the arrow on the string: the set's own art in DC3D's arrow group (`bowArrow`: its nock at the origin, its head along +X) in place of its
+    // plain one. DC3D draws its arrow out with the string; ours keeps its length (its matrix undoes the group's stretch)
+    function nockArrow(B, c, name) {
+      var P = piece(B, name, 1, { noTint: true }), ar = B.bow.bw.arrow; if (!P) return;
+      var L = fitOf(c.set, 'bow').arrow || 0.8, pb = P.box, k = L * c.k / c.unit(B.bow.bw.arc) / (pb[4] - pb[1]);   // (the art stands on its nock, +Y to the head)
+      ar.children.forEach(function (ch) { if (ch.isMesh) { ch.layers.set(HIDE_LAYER); ch.userData.afkHid = true; } });
+      var G = new T.Group(); G.name = 'afkArrow'; P.m.rotation.set(0, 0, -Math.PI / 2); P.m.scale.setScalar(k); P.m.position.set(-pb[1] * k, 0, 0); P.m.userData.arw = true; G.add(P.m); ar.add(G); B.gear.push(G); B.bow.arrow = G; B.shown.arrow = name;
+      // (DC3D stretches its arrow with the string: undone as the matrix is made, so never a frame late)
+      G.updateMatrix = function () { var s = ar.scale; this.scale.set(1 / (s.x || 1), 1 / (s.y || 1), 1 / (s.z || 1)); T.Object3D.prototype.updateMatrix.call(this); };
+    }
+    // the set's arrow for the one that flies (scene3d): a mesh of its own, its middle at the origin, -Z ahead as DC3D's, in figure units; null: DC3D's
+    function arrow(fig) {
+      var B = fig && fig.afkBody, W = B && B.bow; if (!W || !W.arrow) return null;
+      var m0 = W.arrow.children[0], k = m0.getWorldScale(new T.Vector3()).y, m = new T.Mesh(m0.geometry, m0.material.clone()), G = new T.Group(), b = m0.geometry.boundingBox;
+      m.rotation.set(-Math.PI / 2, 0, 0); m.position.set(0, 0, (b.min.y + b.max.y) / 2); G.add(m); G.scale.setScalar(k); G.name = 'afkFlyArrow'; m.castShadow = true; return G;
     }
     // the quiver on DC3D's quiver frame (slung on the back from the left hip to the right shoulder: +Y up its length from the
     // bottom, +Z toward the body): its tooled face out, pushed back until it clears the body's back (and a hood worn down)
@@ -921,13 +955,16 @@
         if (Math.abs(V1.x) > rq * 1.5) continue;
         if (V1.y >= 0 && V1.y < top * 0.3) lo.push(V1.z); else if (V1.y >= top * 0.42 && V1.y < top * 0.72) hi.push(V1.z);
       }
+      // (over a cloak: its mantle, a lowered hood and the cloth count as the back)
+      if (B.cloak) [B.cloak.CL, B.cloak.HO].forEach(function (O) { if (O) for (var i = 0; i < O.n; i++) { V1.set(O.P[i * 3], O.P[i * 3 + 1], O.P[i * 3 + 2]).applyMatrix4(M); if (Math.abs(V1.x) > rq * 1.5) continue; if (V1.y >= 0 && V1.y < top * 0.3) lo.push(V1.z); else if (V1.y >= top * 0.42 && V1.y < top * 0.72) hi.push(V1.z); } });
       var back = function (a) { if (a.length < 12) return null; a.sort(function (p, q) { return p - q; }); return a[Math.floor(a.length * 0.06)]; };
-      var zl = back(lo), zh = back(hi), gap = F.gap * npm, yl = top * 0.15, yh = top * 0.57;
+      var zl = back(lo), zh = back(hi), gap = (F.gap + (B.cloak ? 0.022 : 0)) * npm, yl = top * 0.15, yh = top * 0.57;
       if (zl == null) zl = zh; if (zh == null) zh = zl;
       // a tilt group: the quiver's line laid against both bands (its axis rq + gap off the back at each)
       var G = new T.Group(); G.name = 'afkQuiverTilt';
       if (zl != null) { var tn = Math.max(-0.5, Math.min(0.5, (zh - zl) / (yh - yl))); G.rotation.x = Math.atan(tn); G.position.z = zl - rq - gap - yl * tn; }
       G.add(P.m); node.add(G); B.gear.push(G);
+      pinUnder(B, node, rq * 1.7, top * 0.75);
       B.shown.quiver = name;
       return true;
     }
@@ -1215,6 +1252,224 @@
         C.a[0] *= 0.7; C.a[1] *= 0.7; C.b1.rotation.x = C.a[0]; C.b2.rotation.x = C.a[1];
       }
     }
+    // ---------------------------------------------------------------- the cloak (a set's `cloak`, with `hoodUp` / `hoodDown`)
+    // Three pieces of one garment in one frame (metres of the design body, the origin at the neck joint): the mantle with the cloth below it, and the
+    // hood raised or thrown back. The mantle and hood are laid over the body's own shoulders at the bind and carried by the body's own weights there;
+    // what of the body stands out through them (the pauldrons) is drawn in under them, the long hair laid over the lowered hood or kept inside the
+    // raised one. The cloth is a net of points hung from the mantle: gravity, its own lengths, kept off the body's points and the ground, pinned
+    // under the quiver, drawn softly back to how it hung at the bind (an arm drawn back swept it to one side, and nothing brought it round again). It hangs open behind the arms (`open`: how far round from the front it begins, radians), so they move free of it.
+    var CLK = { nc: 15, nr: 9 };
+    // a map of directions from a middle: the furthest (or nearest) of the points in each cell, gaps filled from the cells beside
+    function dirMap(list, C, far) {
+      var NT = 24, NP = 48, m = new Float32Array(NT * NP).fill(-1), i, j, k;
+      var cell = function (x, y, z, r) { return Math.min(NT - 1, Math.floor(Math.acos(Math.max(-1, Math.min(1, y / r))) / Math.PI * NT)) * NP + Math.floor((Math.atan2(x, z) / Math.PI + 1) / 2 * NP) % NP; };
+      for (i = 0; i < list.length; i += 3) { var x = list[i] - C.x, y = list[i + 1] - C.y, z = list[i + 2] - C.z, r = Math.hypot(x, y, z); if (r < 1e-6) continue; var b = cell(x, y, z, r); if (m[b] < 0 || (far ? r > m[b] : r < m[b])) m[b] = r; }
+      for (k = 0; k < 1; k++) { var q = m.slice(); for (i = 1; i < NT - 1; i++) for (j = 0; j < NP; j++) { var a = i * NP + j; if (m[a] >= 0) continue; var L = m[i * NP + (j + 1) % NP], R = m[i * NP + (j + NP - 1) % NP], U = m[a - NP], D = m[a + NP]; if (L >= 0 && R >= 0) q[a] = (L + R) / 2; else if (U >= 0 && D >= 0) q[a] = (U + D) / 2; } m = q; }
+      // (read smoothly between the cells' middles)
+      return function (x, y, z, r) {
+        var t = Math.acos(Math.max(-1, Math.min(1, y / r))) / Math.PI * NT - 0.5, p = (Math.atan2(x, z) / Math.PI + 1) / 2 * NP - 0.5, t0 = Math.floor(t), p0 = Math.floor(p), s = 0, w = 0;
+        for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) { var ti = Math.max(0, Math.min(NT - 1, t0 + a)), v = m[ti * NP + (p0 + b + NP) % NP], q = (a ? t - t0 : 1 - t + t0) * (b ? p - p0 : 1 - p + p0); if (v >= 0) { s += v * q; w += q; } }
+        return w > 0.3 ? s / w : -1;
+      };
+    }
+    function wearCloak(B, c, set, up) {
+      var d = gdata(set.cloak), hn = up ? set.hoodUp : set.hoodDown, dh = gdata(hn); if (!d) return;
+      var F = fitOf(set, 'cloak'), k = c.k, J = c.J, hosts = c.d.hosts, bg = B.headSkin.g, bp = B.mesh.geometry.attributes.position, bsi = bg.attributes.skinIndex, bsw = bg.attributes.skinWeight, hair = hairOf(c.key, c.d), nb = bp.count, i, j, q;
+      var iT = hosts.indexOf('torsoIn'), iN = hosts.indexOf('neck'), iH = hosts.indexOf('head'), iHp = hosts.indexOf('hips'), iSr = hosts.indexOf('sh-1'), iSl = hosts.indexOf('sh1'), arm = {}; ['el-1', 'hand-1', 'el1', 'hand1'].forEach(function (n) { arm[hosts.indexOf(n)] = 1; });
+      // the garment sized by the shoulders and the height of the neck (its design body's numbers in FIT)
+      var sx = J.shR.distanceTo(J.shL) / (F.sh * k) * k, sy = J.neck.y / F.neck, N0 = J.neck, C = new T.Vector3(0, N0.y - 0.13 * k, N0.z);
+      sx = sx * 0.65 + sy * 0.35;
+      var load = function (dd, nm) { var g = geo('gear_' + nm, dd, 1, false).clone(), pa = g.attributes.position, P = new Float32Array(pa.count * 3), i; for (i = 0; i < pa.count; i++) { P[i * 3] = pa.getX(i) * sx + N0.x; P[i * 3 + 1] = pa.getY(i) * sy + N0.y; P[i * 3 + 2] = pa.getZ(i) * sx + N0.z; } return { g: g, P: P, n: pa.count, name: nm, d: dd }; };
+      var CL = load(d, set.cloak), HO = dh ? load(dh, hn) : null, rig = b64(d.w, Uint8Array);   // (w: 255 the stiff mantle .. 0 the loose cloth)
+      // the body's shoulders by direction (its hair, head and forearms left out), and the mantle and hood pushed out to clear them - by `give` at most
+      var sh = [], bone = new Uint8Array(nb), low = N0.y - 0.42 * k;
+      for (i = 0; i < nb; i++) { var bw = 0, wh = 0, wa = 0; for (j = 0; j < 4; j++) { var w = bsw.getComponent(i, j), s0 = bsi.getComponent(i, j); if (w > bw) { bw = w; bone[i] = s0; } if (s0 === iH) wh += w; if (arm[s0]) wa += w; } if (bp.getY(i) > low && wh < 0.3 && wa < 0.3 && !(hair && hair[i])) sh.push(bp.getX(i), bp.getY(i), bp.getZ(i)); }
+      var body = dirMap(sh, C, true), push = function (O, free) { for (var i = 0; i < O.n; i++) { var x = O.P[i * 3] - C.x, y = O.P[i * 3 + 1] - C.y, z = O.P[i * 3 + 2] - C.z, r = Math.hypot(x, y, z), m = body(x, y, z, r), w = free ? free(i) : 1; if (m < 0 || !w) continue; var need = Math.min(F.give * k, m + F.gap * k - r); if (need > 0) { var f = 1 + need * w / r; O.P[i * 3] = C.x + x * f; O.P[i * 3 + 1] = C.y + y * f; O.P[i * 3 + 2] = C.z + z * f; } } };
+      push(CL, function (i) { return rig[i] / 255; }); if (HO && !up) push(HO);
+      if (HO && up) seatHood(B, c, HO, F);
+      // the loose cloth: opened from the front, its width drawn behind the arms, and hung a little off the back
+      var ax = N0.z + F.axis * k, open = F.open, top = -1e9, bot = 1e9;
+      for (i = 0; i < CL.n; i++) {
+        if (rig[i] > 251) continue;   // (leather)
+        var X = CL.P[i * 3], Z = CL.P[i * 3 + 2] - ax, a = Math.atan2(X, Z), r1 = Math.hypot(X, Z), dn = Math.min(1, Math.max(0, (N0.y + 0.015 * k - CL.P[i * 3 + 1]) / (0.06 * k))), o1 = 0.12 + (open - 0.12) * smoothstep(dn), a2 = (a < 0 ? -1 : 1) * (o1 + Math.max(0, Math.abs(a) - 0.12) * (Math.PI - o1) / (Math.PI - 0.12));
+        CL.P[i * 3] = Math.sin(a2) * r1; CL.P[i * 3 + 2] = ax + Math.cos(a2) * r1 * (1 - 0.25 * dn);
+      }
+      clearBack(CL, rig, sh.length ? bodyBack(bp, bsi, bsw, { a: arm, r: iSr, l: iSl }, iH, hair, nb, N0, k) : null, N0, k, F);
+      // under the garment: the body's points drawn in (the pauldrons), the hair inside a raised hood too, or laid over a lowered one
+      var cov = [], covUp = [];
+      var tri = function (O, out, ok) { var ix = O.g.index; for (var i = 0; i < ix.count; i += 3) { var a = ix.getX(i), b = ix.getX(i + 1), e = ix.getX(i + 2); if (ok && !(ok(a) && ok(b) && ok(e))) continue; for (var m = 0; m < 3; m++) out.push((O.P[a * 3 + m] + O.P[b * 3 + m] + O.P[e * 3 + m]) / 3); for (var v = 0; v < 3; v++) for (var m2 = 0; m2 < 3; m2++) out.push(O.P[[a, b, e][v] * 3 + m2]); } };
+      tri(CL, cov, function (i) { return rig[i] > 251; }); covUp = cov.slice(); if (HO) tri(HO, covUp, up ? function (i) { return HO.P[i * 3 + 1] < N0.y + 0.03 * k; } : null);
+      var inner = dirMap(up ? covUp : cov, C, false), gb = B.ownGeo || null, Pb;
+      if (!gb) { gb = new T.BufferGeometry(); for (var at in bg.attributes) gb.setAttribute(at, bg.attributes[at]); gb.setAttribute('position', new T.BufferAttribute(new Float32Array(bg.attributes.position.array), 3)); gb.setIndex(bg.index); gb.boundingBox = bg.boundingBox; gb.boundingSphere = bg.boundingSphere; }
+      Pb = gb.attributes.position; var under = 0, over = 0, hw = new Float32Array(nb); B.headSkin.w.forEach(function (e) { hw[e[0]] = e[1]; });
+      for (i = 0; i < nb; i++) {
+        var hx = Pb.getX(i) - C.x, hy = Pb.getY(i) - C.y, hz = Pb.getZ(i) - C.z, hr = Math.hypot(hx, hy, hz), isH = hair && hair[i], nape = up && (!hair || hair.guess) && hy < N0.y - C.y + 0.04 * k && hz < 0; if (hr > 0.6 * k || (isH && !up) || (!isH && !nape && (hw[i] > 0.05 || bone[i] === iN)) || arm[bone[i]]) continue;   // (nape: a body whose long hair has no mask of its own, under a raised hood)
+        var lim = inner(hx, hy, hz, hr); if (!(lim > 0 && hr > lim - 0.004 * k)) continue;
+        var f2 = Math.max(0.35, (lim - 0.004 * k) / hr); under++; Pb.setXYZ(i, C.x + hx * f2, C.y + hy * f2, C.z + hz * f2);
+      }
+      // (the back under the cloak drawn in a little from the neck to the waist, so no shirt shows between the leather's hem and the cloth; long hair without a mask flat to the neck under a raised hood)
+      for (i = 0; i < nb; i++) {
+        var by = Pb.getY(i), bz = Pb.getZ(i) - N0.z; if (bz > -0.01 * k || arm[bone[i]] || Math.abs(Pb.getX(i) - N0.x) > 0.24 * k) continue; var gs = up && hair && hair.guess;
+        if (gs) bz *= 1 - 0.6 * smoothstep((C.y + 0.02 * k - by) / (0.06 * k)) * smoothstep((by - N0.y + 0.36 * k) / (0.12 * k)); else if (!(hair && hair[i]) && !(hw[i] > 0.05)) bz += Math.min(0.035 * k, -0.4 * bz) * smoothstep((N0.y - by) / (0.05 * k)) * smoothstep((by - N0.y + 0.38 * k) / (0.14 * k)); else continue;
+        Pb.setZ(i, N0.z + bz);
+      }
+      if (hair && !up) over = layHair(Pb, hair, covUp, N0, k, F);
+      B.ownGeo = B.mesh.geometry = gb; B.cloaked = { under: under, over: over };
+      // the mantle's and the hood's weights: the body's own at the points nearest under them (no head or forearm), the raised hood going over to the head
+      var near = []; for (i = 0; i < nb; i++) if (!(hair && hair[i]) && bp.getY(i) > low && bone[i] !== iH && !arm[bone[i]]) near.push(i);
+      var cells = {}, cs = 0.05 * k, ck = function (x, y, z) { return Math.floor(x / cs) + ',' + Math.floor(y / cs) + ',' + Math.floor(z / cs); }; near.forEach(function (v) { var id = ck(bp.getX(v), bp.getY(v), bp.getZ(v)); (cells[id] = cells[id] || []).push(v); });
+      var wOf = function (x, y, z, out) {
+        for (var h = 0; h < hosts.length; h++) out[h] = 0; var s = 0, X = Math.floor(x / cs), Y = Math.floor(y / cs), Z = Math.floor(z / cs);
+        for (var rr = 1; rr <= 3 && s < 1e-9; rr++) for (var a = -rr; a <= rr; a++) for (var b = -rr; b <= rr; b++) for (var e = -rr; e <= rr; e++) { var l = cells[(X + a) + ',' + (Y + b) + ',' + (Z + e)]; if (l) for (var m = 0; m < l.length; m++) { var v = l[m], dx = bp.getX(v) - x, dy = bp.getY(v) - y, dz = bp.getZ(v) - z, w = 1 / (dx * dx + dy * dy + dz * dz + 0.0006 * k * k); w *= w; s += w; for (var j = 0; j < 4; j++) out[bsi.getComponent(v, j)] += w * bsw.getComponent(v, j); } }
+        // (the arms carry only its shoulders, never its front: an arm held out drew the mantle's corner off the chest to a cone)
+        var ae = 0.95 * smoothstep((Math.abs(x - N0.x) / J.shL.distanceTo(J.shR) - 0.32) / 0.2); [iSr, iSl].forEach(function (h2) { out[iT] += out[h2] * (1 - ae); out[h2] *= ae; });
+        if (!s) out[iT] = 1; else { var t = 0; for (h = 0; h < hosts.length; h++) { out[h] /= s; if (h === iN || h === iH || h === iHp || arm[h]) { out[iT] += out[h]; out[h] = 0; } t += out[h]; } for (h = 0; h < hosts.length; h++) out[h] /= t || 1; }
+        return out;
+      };
+      var W8 = new Float32Array(hosts.length), skinOf = function (O, more) {
+        var si = new Uint16Array(O.n * 4), sw = new Float32Array(O.n * 4), memo = {};
+        for (var i = 0; i < O.n; i++) {
+          var id = Math.round(O.P[i * 3] / (0.004 * k)) + ',' + Math.round(O.P[i * 3 + 1] / (0.004 * k)) + ',' + Math.round(O.P[i * 3 + 2] / (0.004 * k)), W = memo[id] || (memo[id] = Array.from(wOf(O.P[i * 3], O.P[i * 3 + 1], O.P[i * 3 + 2], W8)));
+          more(i, W, si, sw);
+        }
+        O.g.setAttribute('position', new T.BufferAttribute(O.P, 3)); O.g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); O.g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); O.g.computeBoundingBox(); O.g.computeBoundingSphere();
+      };
+      var best = function (W, n) { return W.map(function (w, h) { return [h, w]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n); };
+      var hangs = function (O) { var m = new T.SkinnedMesh(O.g, material('gear_' + O.name, O.d, 2, { noTint: true, side: T.DoubleSide, ns: 1 })); m.material.envMapIntensity = 0.5; m.name = 'afkGear:' + O.name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.afkOwn = true; c.fo.add(m); m.updateMatrixWorld(true); B.gear.push(m); B.mats.push(m.material); return m; };
+      // the net: its points' places at the bind (the cloth's own points by angle and height), the top row on the mantle's edge
+      var nc = CLK.nc, nr = CLK.nr, S = new Float32Array(nc * nr * 3), Nw = new Float32Array(nc * nr), yT = N0.y - F.hang * k, PAR = [];
+      for (i = 0; i < CL.n; i++) if (rig[i] < 240) { top = Math.max(top, CL.P[i * 3 + 1]); bot = Math.min(bot, CL.P[i * 3 + 1]); }
+      top = Math.min(top, yT);
+      var par = function (i) { var X = CL.P[i * 3], Z = CL.P[i * 3 + 2] - ax, a = Math.atan2(X, Z), u = a < 0 ? (2 * Math.PI + a) : a; return [Math.max(0, Math.min(nc - 1.001, (u - open) / (2 * Math.PI - 2 * open) * (nc - 1))), Math.max(0, Math.min(nr - 1.001, (top - CL.P[i * 3 + 1]) / (top - bot) * (nr - 1)))]; };
+      for (i = 0; i < CL.n; i++) { if (rig[i] > 250) continue; var pq = PAR[i] = par(i); for (var e2 = 0; e2 < 4; e2++) { var c0 = Math.floor(pq[0]) + (e2 & 1), r0 = Math.floor(pq[1]) + (e2 >> 1), wt = (e2 & 1 ? pq[0] % 1 : 1 - pq[0] % 1) * (e2 >> 1 ? pq[1] % 1 : 1 - pq[1] % 1), id2 = r0 * nc + c0; wt *= wt; Nw[id2] += wt; for (j = 0; j < 3; j++) S[id2 * 3 + j] += wt * CL.P[i * 3 + j]; } }
+      for (i = 0; i < nc * nr; i++) if (Nw[i] > 1e-6) for (j = 0; j < 3; j++) S[i * 3 + j] /= Nw[i];
+      for (q = 0; q < nr; q++) for (i = 0; i < nc; i++) { var id3 = q * nc + i; if (Nw[id3] > 1e-6) continue; var an = open + i / (nc - 1) * (2 * Math.PI - 2 * open), nn = q > 0 ? id3 - nc : id3, rr2 = q > 0 ? Math.hypot(S[nn * 3], S[nn * 3 + 2] - ax) : 0.2 * k; S[id3 * 3] = Math.sin(an) * rr2; S[id3 * 3 + 1] = top - q / (nr - 1) * (top - bot); S[id3 * 3 + 2] = ax + Math.cos(an) * rr2; }
+      var bones = B.bones.slice(0, hosts.length), b0 = bones.length, net = []; for (i = 0; i < nc * nr; i++) { var bn = new T.Bone(); bn.name = 'afkCloak'; bn.position.set(S[i * 3], S[i * 3 + 1], S[i * 3 + 2]); c.fo.add(bn); bn.updateMatrixWorld(true); net.push(bn); }
+      skinOf(CL, function (i, W, si, sw) {
+        var r = rig[i] / 255, l = best(W, r > 0.98 ? 4 : r > 0.02 ? 2 : 0), n = 0, s = 0; l.forEach(function (e) { s += e[1]; }); l.forEach(function (e) { si[i * 4 + n] = e[0]; sw[i * 4 + n] = r * e[1] / (s || 1); n++; });
+        if (n === 4) return; var pq = PAR[i] || par(i), cc = [0, 1, 2, 3].map(function (e) { return [(Math.floor(pq[1]) + (e >> 1)) * nc + Math.floor(pq[0]) + (e & 1), (e & 1 ? pq[0] % 1 : 1 - pq[0] % 1) * (e >> 1 ? pq[1] % 1 : 1 - pq[1] % 1)]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 4 - n), s2 = 0; cc.forEach(function (e) { s2 += e[1]; }); cc.forEach(function (e) { si[i * 4 + n] = b0 + e[0]; sw[i * 4 + n] = (1 - (l.length ? r : 0)) * e[1] / s2; n++; });
+      });
+      var m1 = hangs(CL); m1.bind(new T.Skeleton(bones.concat(net)), m1.matrixWorld); B.shown.cloak = set.cloak;
+      if (HO) {
+        skinOf(HO, function (i, W, si, sw) { var t = up ? smoothstep((HO.P[i * 3 + 1] - N0.y - 0.0 * k) / (0.1 * k)) : 0, l = best(W, t > 0 ? 3 : 4), s = 0; l.forEach(function (e) { s += e[1]; }); l.forEach(function (e, n) { si[i * 4 + n] = e[0]; sw[i * 4 + n] = (1 - t) * e[1] / (s || 1); }); if (t > 0) { si[i * 4 + 3] = iH; sw[i * 4 + 3] = t; } });
+        var m2 = hangs(HO); m2.bind(new T.Skeleton(bones), m2.matrixWorld); B.shown.hood = up ? 'up' : 'down';
+      }
+      // what the cloth is kept off: the body's outer points, one in each 5 cm cell, each on its bone (pushed out of a ball a little under the skin)
+      var seen = {}, balls = [], nA = bg.attributes.normal, inv = B.mesh.skeleton.boneInverses, bs = B.mesh.skeleton.bones, vv = new T.Vector3(), cb = 0.052 * k;
+      for (i = 0; i < nb; i++) {
+        var yy = Pb.getY(i); if (yy < 0.04 * k || bone[i] === iH || bone[i] === iN || (hair && hair[i]) || yy > N0.y - 0.02 * k) continue;
+        var idb = Math.floor(Pb.getX(i) / cb) + ',' + Math.floor(yy / cb) + ',' + Math.floor(Pb.getZ(i) / cb); if (seen[idb]) continue; seen[idb] = 1;
+        vv.set(Pb.getX(i) - nA.getX(i) * 0.02 * k, yy - nA.getY(i) * 0.02 * k, Pb.getZ(i) - nA.getZ(i) * 0.02 * k); balls.push({ b: bs[bone[i]], at: vv.clone().applyMatrix4(B.mesh.bindMatrix).applyMatrix4(inv[bone[i]]), p: new T.Vector3(), arm: /sh|el|hand/.test(hosts[bone[i]] || '') || bone[i] >= hosts.length });
+      }
+      var ti = c.r.torsoIn, toT = new T.Matrix4().copy(ti.matrixWorld).invert().multiply(c.fo.matrixWorld), pin = new Float32Array(nc * nr * 3); for (i = 0; i < nc * nr; i++) { vv.set(S[i * 3], S[i * 3 + 1], S[i * 3 + 2]).applyMatrix4(toT); pin[i * 3] = vv.x; pin[i * 3 + 1] = vv.y; pin[i * 3 + 2] = vv.z; }
+      B.cloak = { S: S, P: S.slice(), V: new Float32Array(nc * nr * 3), net: net, balls: balls, ti: ti, fo: c.fo, pin: pin, on: new Float32Array(nc * nr), k: k, t: null, CL: CL, HO: HO, R: 0.034 * k };
+      for (i = 0; i < nc; i++) B.cloak.on[i] = 1; for (i = nc; i < 2 * nc; i++) B.cloak.on[i] = 0.35;
+      B.cloak.rest = netRest(S, nc, nr);
+    }
+    // the long hair over the garment: what lies on the back moved back, what hangs before the shoulders forward, as sheets - on a net of 1.2 cm cells (across, up)
+    // the garment's outermost depth against the hair's own under side, the difference smoothed over the net - so strands keep their places by one another
+    function layHair(Pb, hair, cov, N0, k, F) {
+      var c = 0.012 * k, W = 60, H = 60, n = 0, y0 = N0.y - 0.5 * k, i, j, q;
+      [-1, 1].forEach(function (sg) {
+        var G = new Float32Array(W * H).fill(-9), U = new Float32Array(W * H).fill(9), cell = function (x, y) { var a = Math.round((x - N0.x) / c) + W / 2, b = Math.round((y - y0) / c); return a < 0 || b < 0 || a >= W || b >= H ? -1 : b * W + a; };
+        for (i = 0; i < cov.length; i += 3) { var d = (cov[i + 2] - N0.z) * sg; if (d < -0.02 * k) continue; q = cell(cov[i], cov[i + 1]); if (q >= 0) G[q] = Math.max(G[q], d); }
+        var mine = []; for (i = 0; i < hair.length; i++) if (hair[i] && (Pb.getZ(i) - N0.z) * sg > 0) { q = cell(Pb.getX(i), Pb.getY(i)); if (q >= 0) { mine.push(i); U[q] = Math.min(U[q], (Pb.getZ(i) - N0.z) * sg); } }
+        var S = new Float32Array(W * H), M = new Float32Array(W * H); for (q = 0; q < W * H; q++) if (G[q] > -8 && U[q] < 8) { S[q] = Math.max(0, G[q] + F.hair * k - U[q]); M[q] = 1; }
+        var blur = function (a, r) { for (var t = 0; t < 2; t++) { var o = new Float32Array(W * H); for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { var s = 0, w = 0; for (var e = -r; e <= r; e++) { var X = t ? x : x + e, Y = t ? y + e : y; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; var g = Math.exp(-e * e / (r * r * 0.5)); s += a[Y * W + X] * g; w += g; } o[y * W + x] = s / w; } a = o; } return a; };
+        for (var it = 0; it < 2; it++) { var A = blur(S.map(function (v, z) { return v * M[z]; }), 3), Bm = blur(M, 3); for (q = 0; q < W * H; q++) { var v = Bm[q] > 0.02 ? A[q] / Bm[q] : 0; S[q] = M[q] ? Math.max(v, it ? 0 : S[q]) : v; if (Bm[q] > 0.02) M[q] = 1; } }
+        // (hanging on from where it stands furthest out; eased in from above the collar)
+        for (j = H - 2; j >= 0; j--) for (i = 0; i < W; i++) S[j * W + i] = Math.max(S[j * W + i], S[(j + 1) * W + i] - 0.3 * c);
+        var D = S.slice(); for (j = 2; j < H - 2; j++) for (i = 2; i < W - 2; i++) { var mx = 0; for (var e2 = -2; e2 <= 2; e2++) for (var e3 = -2; e3 <= 2; e3++) mx = Math.max(mx, S[(j + e2) * W + i + e3]); D[j * W + i] = mx; }
+        S = blur(D, 2);
+        mine.forEach(function (v) { var x = (Pb.getX(v) - N0.x) / c + W / 2, y = (Pb.getY(v) - y0) / c, a = Math.floor(x), b = Math.floor(y); if (a < 0 || b < 0 || a > W - 2 || b > H - 2) return; var fx = x - a, fy = y - b, d = (S[b * W + a] * (1 - fx) + S[b * W + a + 1] * fx) * (1 - fy) + (S[(b + 1) * W + a] * (1 - fx) + S[(b + 1) * W + a + 1] * fx) * fy, e = smoothstep((N0.y + (sg > 0 ? 0.12 : 0.19) * k - Pb.getY(v)) / (0.11 * k)) * smoothstep((Pb.getZ(v) - N0.z) * sg / (0.03 * k)); if (d * e > 1e-4 * k) { Pb.setZ(v, Pb.getZ(v) + sg * d * e); n++; } });
+      });
+      return n;
+    }
+    // the body's back on a net of 3 cm cells (across, up): how far behind the neck it reaches there (its hair, head, arms and pauldrons left out)
+    function bodyBack(bp, si, sw, arm, iH, hair, nb, N0, k) {
+      var c = 0.03 * k, W = 24, H = 52, G = new Float32Array(W * H).fill(-9);
+      for (var i = 0; i < nb; i++) {
+        if (hair && hair[i]) continue; var w = 0; for (var j = 0; j < 4; j++) { var q = si.getComponent(i, j); if (arm.a[q] || q === iH || q === arm.r || q === arm.l) w += sw.getComponent(i, j); } if (w > 0.3) continue;
+        var a = Math.round((bp.getX(i) - N0.x) / c) + W / 2, b = Math.round(bp.getY(i) / c), d = N0.z - bp.getZ(i); if (a < 0 || a >= W || b < 0 || b >= H || d < -0.02 * k) continue; if (d > G[b * W + a]) G[b * W + a] = d;
+      }
+      return { G: G, W: W, H: H, c: c };
+    }
+    // the loose cloth moved off the back it was made without (a Half-Orc's or a Halfling's came through it): what each cell asks for, spread to its neighbours
+    // and kept on the way down, so the cloth falls straight from the shoulder blades
+    function clearBack(O, rig, M, N0, k, F) {
+      if (!M) return; var W = M.W, H = M.H, c = M.c, U = new Float32Array(W * H).fill(9), S = new Float32Array(W * H), i, j, q;
+      for (i = 0; i < O.n; i++) { if (rig[i] > 251) continue; var d = N0.z - O.P[i * 3 + 2]; if (d < 0) continue; var a = Math.round((O.P[i * 3] - N0.x) / c) + W / 2, b = Math.round(O.P[i * 3 + 1] / c); if (a < 0 || a >= W || b < 0 || b >= H) continue; q = b * W + a; if (d < U[q]) U[q] = d; }
+      for (q = 0; q < W * H; q++) if (M.G[q] > -8 && U[q] < 8) S[q] = Math.min(0.08 * k, Math.max(0, M.G[q] + 0.015 * k - U[q]));
+      for (var t = 0; t < 2; t++) { var D = S.slice(); for (j = 1; j < H - 1; j++) for (i = 1; i < W - 1; i++) { var m = 0; for (var e = -1; e <= 1; e++) for (var f = -1; f <= 1; f++) m = Math.max(m, S[(j + e) * W + i + f] - (t ? 0.004 * k : 0)); D[j * W + i] = m; } S = D; }
+      for (j = H - 2; j >= 0; j--) for (i = 0; i < W; i++) S[j * W + i] = Math.max(S[j * W + i], S[(j + 1) * W + i] - 0.004 * k);
+      for (i = 0; i < O.n; i++) { if (rig[i] > 251) continue; var x = Math.max(0, Math.min(W - 1.01, (O.P[i * 3] - N0.x) / c + W / 2)), y = Math.max(0, Math.min(H - 1.01, O.P[i * 3 + 1] / c)), a1 = Math.floor(x), b1 = Math.floor(y), fx = x - a1, fy = y - b1, v = (S[b1 * W + a1] * (1 - fx) + S[b1 * W + a1 + 1] * fx) * (1 - fy) + (S[(b1 + 1) * W + a1] * (1 - fx) + S[(b1 + 1) * W + a1 + 1] * fx) * fy; O.P[i * 3 + 2] -= v * smoothstep((N0.z - O.P[i * 3 + 2]) / (0.05 * k) + 0.2) * smoothstep((N0.y - 0.04 * k - O.P[i * 3 + 1]) / (0.08 * k)); }   // (not under the leather: it covers the back there)
+    }
+    // the raised hood on this head: its opening round the face, sized by the head as a helm is, its foot left where the mantle's collar is
+    function seatHood(B, c, HO, F) {
+      var bb = headBox(c.d, c.mesh, c.r); if (!bb) return;
+      var H = HEADW[c.key] || [1, 0], a = new T.Vector3(), lo = new T.Vector3(1e9, 1e9, 1e9), hi = new T.Vector3(-1e9, -1e9, -1e9), pa = B.headSkin.g.attributes.position, N = c.J.neck, k = c.k, i, hair = hairOf(c.key, c.d);
+      B.headSkin.w.forEach(function (e) { if (e[1] < 0.6 || (hair && hair[e[0]])) return; a.fromBufferAttribute(pa, e[0]); lo.min(a); hi.max(a); });
+      var h1 = -1e9, w0 = 1e9, w1 = -1e9, z0 = 1e9, z1 = -1e9, yf = N.y + 0.12 * k; for (i = 0; i < HO.n; i++) { h1 = Math.max(h1, HO.P[i * 3 + 1]); if (HO.P[i * 3 + 1] > yf) { w0 = Math.min(w0, HO.P[i * 3]); w1 = Math.max(w1, HO.P[i * 3]); z0 = Math.min(z0, HO.P[i * 3 + 2]); z1 = Math.max(z1, HO.P[i * 3 + 2]); } }
+      // (the ears and horns are drawn in under the hood: only the skull counts)
+      var hw = Math.min((hi.x - lo.x) * H[0], F.skull * k * (c.real / 1.75 * 0.5 + 0.5)), fw = Math.max(0.8, Math.min(1.5, (hw + F.room * k) / (w1 - w0))), fy = Math.max(0.6, Math.min(1.6, (hi.y + F.crown * k - N.y) / (h1 - N.y))), zh = (lo.z + hi.z) / 2 - H[1] * k, fz = Math.max(0.85, Math.min(1.5, (Math.min(hi.z - lo.z, 0.27 * k) + F.room * k) / (z1 - z0)));
+      for (i = 0; i < HO.n; i++) { var y = HO.P[i * 3 + 1] - N.y, t = smoothstep((y + 0.01 * k) / (0.1 * k)); HO.P[i * 3] = HO.P[i * 3] * (1 + (fw - 1) * t); HO.P[i * 3 + 1] = N.y + y * (1 + (fy - 1) * t); HO.P[i * 3 + 2] = HO.P[i * 3 + 2] + ((HO.P[i * 3 + 2] - (z0 + z1) / 2) * (fz - 1) + (zh + F.back * k - (z0 + z1) / 2)) * t; }
+      // the head inside it: ears, horns, crest and hair under the cloth (tuckHead reads it as a helm)
+      var g = HO.g.clone(); g.setAttribute('position', new T.BufferAttribute(HO.P.slice(), 3)); var m = new T.Mesh(g); c.fo.add(m); m.updateMatrixWorld(true);
+      var hb = c.bones[c.d.hosts.indexOf('head')]; hb.scale.setScalar(F.shrink); hb.updateMatrixWorld(true); B.headBone = hb; tuckHead(B, m, { gap: 0.007 * k, snout: F.snout, low: 0.45 }); c.fo.remove(m); g.dispose();
+    }
+    // the body file's hair (`hair`: 0 none, 1..255 how far out its layer lies): long hair and braids that lie over the clothes
+    var HAIR = {}, LONG = { dwork: 1, vow: 1 };
+    function hairOf(key, d) {
+      if (HAIR[key] !== undefined) return HAIR[key]; if (d.hair) return (HAIR[key] = b64(d.hair, Uint8Array)); if (!LONG[key]) return (HAIR[key] = null);
+      // (a body made before the mask, whose hair hangs on its shoulders: what the head bone carries behind and below the neck)
+      var p = b64(d.p, Uint16Array), si = b64(d.si, Uint8Array), sw = b64(d.sw, Uint8Array), n = p.length / 3, o = new Uint8Array(n), h = d.hosts.indexOf('head'), nk = d.joints.neck, Bx = d.box;
+      for (var i = 0; i < n; i++) { var w = 0; for (var j = 0; j < 4; j++) if (si[i * 4 + j] === h) w += sw[i * 4 + j]; if (w > 60 && Bx[1] + (Bx[4] - Bx[1]) * p[i * 3 + 1] / 65535 < nk[1] + 0.1 && Bx[2] + (Bx[5] - Bx[2]) * p[i * 3 + 2] / 65535 < nk[2] - 0.03) o[i] = 128; }
+      o.guess = true; return (HAIR[key] = o);
+    }
+    function netRest(S, nc, nr) {
+      var L = [], add = function (a, b, s) { L.push([a, b, Math.hypot(S[a * 3] - S[b * 3], S[a * 3 + 1] - S[b * 3 + 1], S[a * 3 + 2] - S[b * 3 + 2]), s]); };
+      for (var r = 0; r < nr; r++) for (var c = 0; c < nc; c++) { var i = r * nc + c; if (r + 1 < nr) add(i, i + nc, 1); if (c + 1 < nc) add(i, i + 1, 0.8); if (r + 1 < nr && c + 1 < nc) { add(i, i + nc + 1, 0.3); add(i + 1, i + nc, 0.3); } if (r + 2 < nr) add(i, i + 2 * nc, 0.25); if (c + 2 < nc) add(i, i + 2, 0.2); }
+      return L;
+    }
+    // the quiver lies over the cloak: the net's points under it are held to the back (a strap would)
+    function pinUnder(B, node, hx, y1) {
+      var C = B.cloak; if (!C) return; var M = new T.Matrix4().copy(node.matrixWorld).invert().multiply(C.fo.matrixWorld);
+      for (var i = CLK.nc; i < C.on.length; i++) { V1.set(C.S[i * 3], C.S[i * 3 + 1], C.S[i * 3 + 2]).applyMatrix4(M); if (Math.abs(V1.x) < hx && V1.y > -0.02 * y1 && V1.y < y1) C.on[i] = Math.max(C.on[i], 0.9 * smoothstep(1.6 - 1.6 * Math.abs(V1.x) / hx)); }
+    }
+    var KM = new T.Matrix4(), KV = new T.Vector3(), KX2 = new T.Vector3(), KY = new T.Vector3(), KZ = new T.Vector3(), KB = new T.Matrix4(), KR = new T.Matrix4();
+    function frameOf(P, i, nc, nr, out) {
+      var c = i % nc, r = (i - c) / nc, a = c > 0 ? i - 1 : i, b = c < nc - 1 ? i + 1 : i, u = r > 0 ? i - nc : i, d = r < nr - 1 ? i + nc : i;
+      KX2.set(P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]); KY.set(P[u * 3] - P[d * 3], P[u * 3 + 1] - P[d * 3 + 1], P[u * 3 + 2] - P[d * 3 + 2]).normalize(); KX2.addScaledVector(KY, -KX2.dot(KY)).normalize(); KZ.crossVectors(KX2, KY); return out.makeBasis(KX2, KY, KZ);
+    }
+    function swingCloak(B, dt, t, st) {
+      var C = B.cloak; if (!C) return; var nc = CLK.nc, nr = CLK.nr, n = nc * nr, P = C.P, V = C.V, i, j, k = C.k, G = -9.8 * k, sub = 3;
+      C.fo.updateWorldMatrix(true, true); KM.copy(C.fo.matrixWorld).invert(); KR.multiplyMatrices(KM, C.ti.matrixWorld);
+      var tg = C.tg || (C.tg = new Float32Array(n * 3)), was = C.was || (C.was = null);
+      for (i = 0; i < n; i++) { KV.set(C.pin[i * 3], C.pin[i * 3 + 1], C.pin[i * 3 + 2]).applyMatrix4(KR); tg[i * 3] = KV.x; tg[i * 3 + 1] = KV.y; tg[i * 3 + 2] = KV.z; }
+      if (!C.started) { C.started = true; P.set(tg); V.fill(0); }
+      if (dt > 0) {
+        dt = Math.min(dt, 0.05) / sub; C.balls.forEach(function (b) { b.p.copy(b.at).applyMatrix4(b.b.matrixWorld).applyMatrix4(KM); });
+        KX2.setFromMatrixColumn(KR, 2).normalize(); var bx = -KX2.x, by = -KX2.y, bz = -KX2.z, down = DOWN[st];   // (the torso's back)
+        var Q = C.Q || (C.Q = new Float32Array(n * 3)), damp = Math.exp(-4.5 * dt), wind = 0.5 * k * Math.sin(t * 1.3) + 0.3 * k * Math.sin(t * 2.9 + 1), R = C.R;
+        for (var s = 0; s < sub; s++) {
+          Q.set(P);
+          for (i = 0; i < n; i++) { if (C.on[i] >= 1) { for (j = 0; j < 3; j++) P[i * 3 + j] = tg[i * 3 + j]; continue; } V[i * 3 + 1] += G * dt; V[i * 3] += wind * 0.4 * dt; V[i * 3 + 2] -= Math.abs(wind) * 0.3 * dt; if (!down) { V[i * 3] += (tg[i * 3] - P[i * 3]) * 26 * dt; V[i * 3 + 2] += (tg[i * 3 + 2] - P[i * 3 + 2]) * 10 * dt; } for (j = 0; j < 3; j++) { P[i * 3 + j] += V[i * 3 + j] * dt * damp; if (C.on[i]) P[i * 3 + j] += (tg[i * 3 + j] - P[i * 3 + j]) * C.on[i]; } }
+          for (var it = 0; it < 5; it++) {
+            for (var l = 0; l < C.rest.length; l++) { var e = C.rest[l], a = e[0] * 3, b = e[1] * 3, dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, wa = C.on[e[0]] >= 0.85 ? 0 : 1, wb = C.on[e[1]] >= 0.85 ? 0 : 1; if (!(wa + wb)) continue; var f = (L - e[2]) / L * (L < e[2] ? e[3] * 0.4 : e[3]) / (wa + wb); if (wa) { P[a] += dx * f; P[a + 1] += dy * f; P[a + 2] += dz * f; } if (wb) { P[b] -= dx * f; P[b + 1] -= dy * f; P[b + 2] -= dz * f; } }
+            if (it % 2 === 0) for (i = nc; i < n; i++) {
+              if (C.on[i] >= 0.85) continue; var x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+              for (var q = 0; q < C.balls.length; q++) { var bl = C.balls[q], ex = x - bl.p.x, ey = y - bl.p.y, ez = z - bl.p.z, r2 = ex * ex + ey * ey + ez * ez; if (r2 >= R * R) continue; var rl = Math.sqrt(r2) || 1e-6; ex /= rl; ey /= rl; ez /= rl; if (!down) { var bk = ex * bx + ey * by + ez * bz; if (bk < 0.35) { ex += bx * (0.35 - bk); ey += by * (0.35 - bk); ez += bz * (0.35 - bk); var nl = Math.hypot(ex, ey, ez); ex /= nl; ey /= nl; ez /= nl; } } x = bl.p.x + ex * R; y = bl.p.y + ey * R; z = bl.p.z + ez * R; }
+              // (never further from where it would hang than its height down the cloth allows: a net thrown about in one frame rolled up into a ball)
+              if (!down) { var tx = x - tg[i * 3], ty = y - tg[i * 3 + 1], tz = z - tg[i * 3 + 2], tl = Math.sqrt(tx * tx + ty * ty + tz * tz), far = (0.05 + 0.055 * Math.floor(i / nc)) * k; if (tl > far) { far /= tl; x = tg[i * 3] + tx * far; y = tg[i * 3 + 1] + ty * far; z = tg[i * 3 + 2] + tz * far; } }
+              if (y < 0.012 * k) y = 0.012 * k; P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
+            }
+          }
+          for (i = 0; i < n * 3; i++) V[i] = Math.max(-6 * k, Math.min(6 * k, (P[i] - Q[i]) / dt));
+        }
+      } else for (i = 0; i < n; i++) if (C.on[i] >= 0.85) for (j = 0; j < 3; j++) P[i * 3 + j] = tg[i * 3 + j];
+      if (!C.R0) { C.R0 = []; for (i = 0; i < n; i++) C.R0.push(frameOf(C.S, i, nc, nr, new T.Matrix4()).clone().transpose()); }
+      for (i = 0; i < n; i++) { var bn = C.net[i]; bn.position.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); frameOf(P, i, nc, nr, KB).multiply(C.R0[i]); bn.quaternion.setFromRotationMatrix(KB); }
+    }
     function freeOwn(B) {
       if (B.ownGeo) { B.ownGeo.dispose(); B.ownGeo = null; }
       if (B.skirt) { B.skirt.geo.dispose(); B.skirt.b.forEach(function (b) { if (b.parent) b.parent.remove(b); }); B.skirt = null; }
@@ -1224,7 +1479,7 @@
       if (B.mesh.parent) B.mesh.parent.remove(B.mesh);
       B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.isSkinnedMesh) m.geometry.dispose(); });
       B.mats.forEach(function (m) { m.dispose(); });
-      B.bones.concat(B.capeBones || []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
+      B.bones.concat(B.capeBones || [], B.cloak ? B.cloak.net : []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } if (m.userData.afkUnseen) { m.visible = true; m.userData.afkUnseen = false; } });
       if (B.tomeWas) { B.tomeWas.r.tome = B.tomeWas.tome; B.tomeWas = null; }
       if (B.headBoxOf) { delete B.headBoxOf.afkHeadBox; delete B.headBoxOf.afkTuck; delete B.headBoxOf.afkAnkleY; delete B.headBoxOf.afkHands; delete B.headBoxOf.afkApron; delete B.headBoxOf.afkHeadPts; delete B.headBoxOf.afkFist; B.headBoxOf = null; }
@@ -1234,7 +1489,7 @@
     }
     function norm(o) {
       if (typeof o === 'number' || o == null) { var t = o || 2; return { chest: t, head: t, weapon: t, offhand: t, helm: false, cape: false }; }
-      var n = { chest: o.chest || 2, head: o.head || 2, weapon: o.weapon || 2, offhand: o.offhand || 2, helm: !!o.helm, cape: !!o.cape };
+      var n = { chest: o.chest || 2, head: o.head || 2, weapon: o.weapon || 2, offhand: o.offhand || 2, helm: !!o.helm, cape: !!o.cape, headOn: o.headOn !== false };
       if (o.set !== undefined) n.set = o.set;
       if (o.rest) n.rest = true;
       return n;
@@ -1261,7 +1516,7 @@
       if (B) {
         if (!noPose) stance(fig, B, dt);
         if (!B.hands.some(function (H) { return H && H.work; })) poseHands(B, fig.h.state, noPose ? null : dt);
-        if (B.bow) bowFlex(B, (B.bow.bw.piv.userData.drawK) || 0);   // (not from ready(): DC3D has not posed again in between)
+        if (B.bow) { bowFlex(B, (B.bow.bw.piv.userData.drawK) || 0); }   // (not from ready(): DC3D has not posed again in between)
         // the hurt: a short warm tint over the colours (the plate and skin keep their light and shade; DC3D's own flash is a
         // white-out on its toon figures, and a glow lit the whole steel body red)
         var fl = Math.min(1, fig.h.flash || 0), f2 = fl * fl;
@@ -1274,6 +1529,7 @@
         B.mesh.visible = vis; B.gear.forEach(function (m) { m.visible = vis; });
         if (B.cape) { var t = fig.h.t || 0; swing(B, dt != null ? dt : (B.cape.t == null ? 0 : t - B.cape.t)); B.cape.t = t; }
         if (B.skirt) { var t3 = fig.h.t || 0; swingSkirt(B, dt != null ? dt : (B.skirt.t == null ? 0 : t3 - B.skirt.t), t3, fig.h.state); B.skirt.t = t3; }
+        if (B.cloak) { var t4 = fig.h.t || 0; swingCloak(B, dt != null ? dt : (B.cloak.t == null ? 0 : t4 - B.cloak.t), t4, fig.h.state); B.cloak.t = t4; }
         if (B.flat) { fig.h.object3D.getWorldPosition(V3); layFlat(B, V3.y, !!DOWN[fig.h.state]); }
         if (B.censer) {
           var t2 = fig.h.t || 0; fig.h.object3D.getWorldPosition(V3); swingCenser(B, dt != null ? dt : (B.censer.t == null ? 0 : t2 - B.censer.t), V3.y); B.censer.t = t2;
@@ -1479,15 +1735,15 @@
     function info(fig) { return fig && fig.afkBody ? fig.afkBody.key : 'dc3d'; }
     function gearInfo(fig) {
       var B = fig && fig.afkBody; if (!B) return null;
-      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, offhand: B.shown.offhand || null, bow: B.shown.bow || null, quiver: B.shown.quiver || null, book: B.shown.book || null, censer: B.shown.censer || null,
+      return { helm: B.shown.helm || null, cape: B.shown.cape || null, weapon: B.shown.weapon || null, shield: B.shown.shield || null, offhand: B.shown.offhand || null, bow: B.shown.bow || null, arrow: B.shown.arrow || null, cloak: B.shown.cloak || null, hood: B.shown.hood || null, quiver: B.shown.quiver || null, book: B.shown.book || null, censer: B.shown.censer || null,
         capeAngles: B.cape ? [B.cape.a[0], B.cape.a[1], B.cape.s[0]] : null, attach: B.n,
         skirt: B.skirt ? B.skirt.a.slice() : null, tucked: B.tucked || 0, offHand: B.haft ? B.offErr : null,
         belly: B.pushed || 0,
         hands: B.hands.map(function (H) { if (!H) return null; var W = H.want, P = W && W.pose; return { read: H.M.mitt ? 'one' : 'five', holds: !!W, gap: P && P.gap ? P.gap.map(function (g) { return +(g / H.M.k).toFixed(4); }) : null, pen: P && P.gap ? +(Math.max(P.pen, P.penT) / H.M.k).toFixed(4) : null, off: H.off == null ? null : +H.off.toFixed(2) }; }) };
     }
     function status(key) { return ST['hero_' + key] || null; }
-    return { want: want, set: set, update: update, ready: ready, detach: detach, info: info, gearInfo: gearInfo, status: status, lamp: lamp, ember: ember };
+    return { want: want, set: set, update: update, ready: ready, detach: detach, info: info, gearInfo: gearInfo, status: status, lamp: lamp, ember: ember, arrow: arrow };
   }
 
-  window.AFKBody = { create: create, BODIES: BODIES, WORK: WORK, FIT: FIT, pick: pick, gearSet: gearSet, design: design, METAL_TINT: METAL_TINT };
+  window.AFKBody = { create: create, BODIES: BODIES, WORK: WORK, FIT: FIT, pick: pick, gearSet: gearSet, design: design, headgear: headgear, headOn: headOn, METAL_TINT: METAL_TINT };
 })();
