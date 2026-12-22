@@ -419,7 +419,26 @@
       }
       ctx = c; PL.focus(c.focus);
     }
-    function leavePlace() { PL.hide(); cam.clearViewOffset(); camS = null; if (hero) { hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
+    function leavePlace() { PL.hide(); cam.clearViewOffset(); camS = null; if (hero) { homePose(hero, null); hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
+    // at ease in a place: DC3D's idle holds the arms out for a weapon; with nothing in the hands they hang ('ease'), or the hero sits ('sit',
+    // seat: the seat's height in units) - laid over DC3D's idle after it has posed, so the breath and the looks about stay
+    function homePose(f, clip, seat) {
+      var r = f && f.ready && f.h.e && f.h.e.rig; if (!r || !r.arms || !r.legs) return;
+      var on = clip === 'ease' || clip === 'sit' ? clip : null; if (!on && !f.homePosed) return;
+      r.arms.forEach(function (A, i) {
+        var s = A.s || (i ? 1 : -1), q = f.h.t || 0;
+        if (!on) { A.sh.rotation.y = 0; A.el.rotation.y = 0; A.hand.rotation.set(0, 0, 0); return; }
+        if (on === 'ease') { A.sh.rotation.set(0.06 + 0.015 * Math.sin(q * 1.1 + i), 0, s * 0.13); A.el.rotation.set(-0.24, -s * 0.5, 0); A.hand.rotation.set(-0.04, -s * 0.9, 0); }
+        else { A.sh.rotation.set(-0.3 + 0.01 * Math.sin(q * 1.1 + i), 0, s * 0.2); A.el.rotation.set(-1.08, -s * 0.7, 0); A.hand.rotation.set(-0.1, -s * 0.9, 0); }
+      });
+      if (on === 'sit') {
+        var h = f.h.object3D; h.updateMatrixWorld(true); r.hips.getWorldPosition(tmpV); var y = tmpV.y - h.position.y;
+        if (y > 0.01) r.hips.position.y *= ((seat || 0.22) + 0.045) / y;
+        r.hips.rotation.set(-0.06, 0, 0);
+        r.legs.forEach(function (Lg, i) { var s = Lg.s || (i ? 1 : -1); Lg.hip.rotation.set(-1.42 - 0.1 * i, 0, s * 0.13); Lg.knee.rotation.set(1.38 - 0.16 * i, 0, 0); if (Lg.ankle) Lg.ankle.rotation.set(0.08 + 0.16 * i, 0, 0); });
+      } else if (f.homePosed === 'sit') { r.hips.rotation.set(0, 0, 0); r.legs.forEach(function (Lg) { Lg.hip.rotation.y = 0; Lg.hip.rotation.z = 0; }); }
+      f.homePosed = on;
+    }
     // the work station by the hero: the ore rock (mining: a boulder with the tier's crystals growing out of it) or the quarry laid
     // down on the hunting ground (skinning: a beast of the tier, fallen); the other trades' stations are part of their place
     function setStation(trade, tier) {
@@ -881,7 +900,7 @@
         var plc = inPlace(), hp = plc ? PL.heroStep(dt) || { x: 0, z: 0, rot: 0, hide: true } : heroPos(), ho = hero.h.object3D;
         if (plc) {
           ho.visible = !hp.hide && !!SC && SC.ready && !heroNext;
-          if (hero.ready && alive(hero) && hp.clip && hero.placeClip !== hp.clip) { hero.placeClip = hp.clip; hero.h.play(hp.clip); }
+          if (hero.ready && alive(hero) && hp.clip && hero.placeClip !== hp.clip) { hero.placeClip = hp.clip; hero.h.play(hp.clip === 'walk' ? 'walk' : 'idle'); }
           hp.lift = hp.y || 0;
         }
         ho.position.set(hp.x, hp.lift || 0, hp.z);
@@ -890,6 +909,7 @@
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
         if (BODY) BODY.update(hero, dt);
+        if (plc && !hp.hide) homePose(hero, hp.clip, hp.seat);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash });
       }
