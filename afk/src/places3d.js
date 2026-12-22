@@ -262,7 +262,7 @@
         if (ai != null && Math.abs(ez) > 0.04) { ex = Math.sign(ex) * Math.min(Math.abs(ex), Math.abs(ez)); d = Math.hypot(ex, ez); }
         if (d <= v + 0.005) { if (ai == null) { hero.x = st.x; hero.z = st.z; hero.walk = false; } } else { hero.x += ex / d * v; hero.z += ez / d * v; hero.rot = Math.atan2(ex, ez); }
       }
-      return { x: hero.x, z: hero.z, y: st.y || 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : st.clip || 'idle', place: true };
+      return { x: hero.x, z: hero.z, y: st.y || 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : st.clip || (def.home ? 'ease' : 'idle'), seat: st.seat, place: true };
     }
 
     function frame(dt, R, cam) {

@@ -480,6 +480,62 @@ const RECIPES = {
       o.h = -late * 2.2 + fib * 1.6 - ck * 8 - kc * 1.5 + weather * fib * 1.2; o.ro = 0.78 + 0.14 * weather; o.ao = 1 - 0.6 * ck;
     };
   } },
+  // (Depthcrawl AFK) a house's surfaces: floor boards worn along the middle (8 to the tile's width, their ends staggered), lime plaster laid by
+  // trowel, a wall of field stones in lime mortar, a floor of worn flags, a plain weave, tanned leather
+  houseBoards: { w: 1024, h: 1024, *make() {
+    const n1 = gnoise(701), n2 = gnoise(702), n3 = gnoise(703), n4 = gnoise(704), NB = 8;
+    return (u, v, o) => {
+      const b = Math.floor(u * NB), x = u * NB - b, off = hash1(b + 7), L = v * 2 + off * 2, e = Math.floor(L) % 2, y = L - Math.floor(L), id = b * 2 + e, r1 = hash1(id + 40), r2 = hash1(id + 90);
+      const ex = Math.min(x, 1 - x) * 128, ey = Math.min(y, 1 - y) * 512, gap = Math.min(sm(0.8, 3.2, ex), sm(0.8, 2.6, ey));
+      const t = x * (2.2 + r1 * 2) + r2 * 9 + fbmT(n1, u, v, 4, 3, 2) * (0.8 + r1), ring = frac(t), late = sm(0.5, 0.9, ring) * (1 - sm(0.92, 1, ring));
+      const fib = fbmT(n2, u, v, 96, 3, 4), wear = sm(-0.3, 0.55, fbmT(n3, u, v, 3, 3)), dirt = sm(0.15, 0.7, fbmT(n4, u, v, 5, 4));
+      const nail = Math.min(Math.hypot((x - 0.2) * 128, ey - 12), Math.hypot((x - 0.8) * 128, ey - 12)), nl = 1 - sm(2.2, 3.4, nail), edge = sm(0, 14, ex);
+      const k = (0.78 + 0.34 * r1) * (1 - 0.24 * late) * (0.92 + 0.12 * fib) * (0.82 + 0.18 * edge) * (1 - 0.22 * dirt) * (0.94 + 0.12 * wear) * (1 - 0.6 * nl);
+      o.r = 0.47 * k * (0.12 + 0.88 * gap); o.g = (0.325 + 0.02 * r2) * k * (0.1 + 0.9 * gap); o.b = (0.2 + 0.03 * wear) * k * (0.09 + 0.91 * gap);
+      o.h = -(1 - gap) * 9 - late * 1.1 + fib * 1.0 + (r1 - 0.5) * 2 - Math.pow(1 - sm(0, 9, ex), 2) * 2.4 + nl * 1.5; o.ro = 0.72 - 0.2 * wear + 0.12 * dirt; o.ao = 0.35 + 0.65 * gap;
+    };
+  } },
+  housePlaster: { w: 512, h: 512, *make() {
+    const n1 = gnoise(711), n2 = gnoise(712), n3 = gnoise(713), n4 = gnoise(714);
+    return (u, v, o) => {
+      const lo = fbmT(n1, u, v, 3, 4), tr = fbmT(n2, u, v, 5, 3, 14), fine = fbmT(n3, u, v, 64, 2), ck = (1 - sm(0.003, 0.014, Math.abs(fbmT(n4, u, v, 3, 3)))) * sm(0.2, 0.5, fbmT(n1, u + 0.4, v, 2, 2));
+      const st = sm(0.1, 0.75, fbmT(n4, u, v + 0.3, 2, 4)), k = (0.93 + 0.08 * lo + 0.04 * tr + 0.03 * fine) * (1 - 0.35 * ck);
+      o.r = mix(0.80, 0.68, st) * k; o.g = mix(0.735, 0.60, st) * k; o.b = mix(0.625, 0.465, st) * k; o.h = lo * 5 + tr * 3 + fine * 0.7 - ck * 3; o.ro = 0.93; o.ao = 1 - 0.3 * ck;
+    };
+  } },
+  houseStone: { w: 1024, h: 1024, *make() {
+    const n1 = gnoise(721), n2 = gnoise(722), n3 = gnoise(723), n4 = gnoise(724), V1 = voro(725, 7, 0.75);
+    return (u, v, o) => {
+      const wx = fbmT(n1, u, v, 9, 2) * 0.016, wy = fbmT(n2, u, v, 9, 2) * 0.016, q = V1(frac(u + wx), frac(v + wy)), r = q.r, id = q.id, e = q.f2 - q.f1, r2 = hash1(id + 5), r3 = hash1(id + 77);
+      const m = sm(0.045, 0.13, e + fbmT(n3, u, v, 40, 2) * 0.02), fc = fbmT(n3, u, v, 24, 4), lo = fbmT(n4, u, v, 10, 3), dome = sm(0.04, 0.5, e);
+      const k = (0.66 + 0.4 * r) * (0.9 + 0.2 * fc + 0.1 * lo), warm = r2 * 0.07 - 0.02;
+      const mr = 0.60 + 0.07 * fc, mg = 0.545 + 0.06 * fc, mb = 0.455 + 0.05 * fc;
+      o.r = mix(mr, (0.545 + warm) * k, m); o.g = mix(mg, (0.50 + warm * 0.4) * k, m); o.b = mix(mb, (0.445 - warm * 0.3 + r3 * 0.03) * k, m);
+      o.h = m * (6 + dome * 11) + fc * 2.6 * m + (1 - m) * fc * 1.6 + ((q.dx * (r2 - 0.5) + q.dy * (r3 - 0.5)) * 9) * m; o.ro = 0.9; o.ao = 0.6 + 0.4 * Math.max(m, 0.2);
+    };
+  } },
+  houseFlags: { w: 1024, h: 1024, *make() {
+    const A = ashlar(731, 1, [0.27, 0.21, 0.29, 0.23], 0.22, 0.42), n1 = gnoise(732), n2 = gnoise(733), n3 = gnoise(734);
+    return (u, v, o) => {
+      const w = fbmT(n1, u, v, 12, 2) * 0.004, a = A(u + w, v - w), r = hash1(a.id + 3), r2 = hash1(a.id + 61), e = Math.min(a.ex, a.ey) * 1024, g = sm(2, 7, e + fbmT(n2, u, v, 40, 2) * 2.5);
+      const lo = fbmT(n3, u, v, 6, 4), fc = fbmT(n2, u, v, 30, 4), k = (0.72 + 0.32 * r) * (0.92 + 0.14 * lo + 0.12 * fc);
+      o.r = mix(0.2, (0.47 + r2 * 0.05) * k, g); o.g = mix(0.18, 0.445 * k, g); o.b = mix(0.15, (0.405 - r2 * 0.02) * k, g);
+      o.h = g * 7 + sm(6, 40, e) * 3 + fc * 2 + lo * 4 + (a.lx - 0.15) * (r - 0.5) * 18; o.ro = 0.8 - 0.14 * sm(0, 0.5, lo) + 0.1 * (1 - g); o.ao = 0.45 + 0.55 * g;
+    };
+  } },
+  houseCloth: { w: 256, h: 256, *make() {
+    const n1 = gnoise(741), n2 = gnoise(742);
+    return (u, v, o) => {
+      const N = 32, a = u * N, b = v * N, i = Math.floor(a), j = Math.floor(b), x = a - i - 0.5, y = b - j - 0.5, over = (i + j) & 1, w = Math.sqrt(Math.max(0, 1 - 4 * (over ? x * x : y * y))), l = over ? 1 - Math.abs(y) * 1.1 : 1 - Math.abs(x) * 1.1;
+      const s = 0.9 + 0.2 * hash1(over ? i * 3 + 1 : j * 5 + 700) - 0.1, z = fbmT(n1, u, v, 16, 3), f = fbmT(n2, u, v, 4, 3), k = (0.62 + 0.36 * w * l) * s * (0.95 + 0.1 * z) * (0.95 + 0.1 * f);
+      o.r = o.g = o.b = 0.9 * k; o.h = w * l * 3.2 + z * 0.6; o.ro = 0.95; o.ao = 0.7 + 0.3 * w;
+    };
+  } },
+  houseLeather: { w: 256, h: 256, *make() {
+    const V1 = voro(751, 34, 0.9), n1 = gnoise(752), n2 = gnoise(753);
+    return (u, v, o) => { const q = V1(u, v), e = sm(0.02, 0.22, q.f2 - q.f1), lo = fbmT(n1, u, v, 3, 4), f = fbmT(n2, u, v, 20, 3), k = (0.78 + 0.2 * e) * (0.9 + 0.2 * lo) * (0.95 + 0.08 * f);
+      o.r = 0.62 * k; o.g = 0.6 * k; o.b = 0.58 * k; o.h = e * 1.8 + f + lo * 2; o.ro = 0.62 + 0.14 * f - 0.1 * lo; o.ao = 0.8 + 0.2 * e; };
+  } },
   // worked metal, worn: brass (dark in its recesses, bright where it rubs, a green bloom here and there) and iron (rust)
   brass: { w: 512, h: 512, *make() { return metalPx(341, 'brass'); } },
   iron: { w: 512, h: 512, *make() { return metalPx(351, 'iron'); } },

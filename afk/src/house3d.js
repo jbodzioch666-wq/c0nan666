@@ -1,19 +1,254 @@
-/* DEPTHCRAWL AFK - house3d.js: the hero's house as a 3D place (places3d.js). A plain room for now: the framework's test place. */
+/* ==========================================================================
+ * DEPTHCRAWL AFK - house3d.js  (the hero's house as a 3D place of places3d.js)
+ * ==========================================================================
+ * A long house cut open toward the camera: 13 rooms side by side in D.ROOM_IDS' order, each W metres wide - the timber house (hearth ... still
+ * room), the walled yard (herb garden, kennel) under the evening sky, the stone wing (library ... shrine). It shows the save (ui.placeData
+ * 'house'): every room at its own level, the worn gear in the armoury, the companion and its coat in the kennel, the finds in the trophy hall,
+ * coins in the vault.
+ *
+ * Three parts, each to be changed on its own:
+ *   LIGHT, LOOK       the light and the air
+ *   SHELL, shell()    walls, floors, windows, beams: SHELL says what each room is built of
+ *   ROOMS             (houserooms3d.js) what stands in a room at each level: ROOMS[id](r, lv, d) lists its pieces by key every time the state changes; a key that is
+ *                     new is built and put in, one that is gone is taken out (so a level only names what it adds or changes)
+ * All in metres, a room's own frame: x -2.3 .. 2.3, the back wall at z = ZB, the open side toward +z; a room is a group scaled to the
+ * figures' units (P.M).
+ *   r.make(key, fn(B), o)                 built by joinery3d.js             r.prop(key, name, x, y, z, ry, o)    a piece of props3d.js (o.none(B): stands in for it)
+ *   r.lamp(key, x, y, z, col, k, dist, fl)   r.flame(key, x, y, z, size)    r.candle(key, x, y, z)  a flame, its glow    r.shade(key, x, z, w, d)
+ *   r.creature(key, what, o)              r.art(key, name, x, y, z, rx, ry, rz, o)   a gear piece of the hero's class (art/heroes)
+ * ========================================================================== */
 (function () {
   'use strict';
-  if (!window.AFKPlaces) return;
-  var D = window.AFK_DATA, IDS = D.ROOM_IDS, W = 2.1, spots = {};
-  IDS.forEach(function (id, i) { spots[id] = { cam: { x: i * W, y: 1.0, z: 3, tx: i * W, ty: 0.55, tz: -0.6 }, fit: [2.1, 1.3], stand: { x: i * W, z: 0, yaw: 0.2 } }; });
+  if (!window.AFKPlaces || !window.AFKJoinery || !window.AFKHouseRooms) return;
+  var D = window.AFK_DATA, J = window.AFKJoinery, IDS = D.ROOM_IDS, U = window.AFKPlaces.UPM, PI = Math.PI;
+  var HR = window.AFKHouseRooms, W = HR.W, H = HR.H, ZB = HR.ZB, ZF = 0.95;      // a room's width, its ceiling, the back wall (houserooms3d.js), the floor's cut edge
+  var X = {}; IDS.forEach(function (id, i) { X[id] = i * W; });
+
+  // ------------------------------------------------------------------ the light and the air
+  var LOOK = { fog: 0x2a2630, near: 7, far: 60 };
+  var LIGHT = { hemi: [0xb8b4c4, 0x4a3524, 0.34], key: [0xffdcb4, 0.3], rim: [0x8fa4d8, 0.3], torch: 0.16, sun: 0.3 };
+  var CANDLE = HR.CANDLE, DUSK = HR.DUSK;
+
+  // ------------------------------------------------------------------ the shell
+  // wall / floor: joinery surfaces; win: [middle, width, foot, top] of the back wall's window; yard: open to the sky
+  var SHELL = {
+    hearth:   { wall: 'plaster', floor: 'boards', win: [1.55, 0.8, 1.0, 2.1] },
+    larder:   { wall: 'plaster', floor: 'flags', win: [1.35, 0.6, 1.35, 2.05] },
+    armoury:  { wall: 'plaster', floor: 'boards', win: null },
+    forge:    { wall: 'stone', floor: 'flags', win: [1.5, 0.7, 1.2, 2.1] },
+    workshop: { wall: 'plaster', floor: 'boards', win: [0.1, 1.1, 1.05, 2.15] },
+    loom:     { wall: 'plaster', floor: 'boards', win: [-0.55, 1.9, 0.85, 2.25] },
+    still:    { wall: 'plaster', floor: 'flags', win: [0.75, 0.7, 1.2, 2.1] },
+    garden:   { yard: true }, kennel: { yard: true },
+    library:  { wall: 'stone', floor: 'boards', win: [0.05, 0.8, 0.95, 2.45], arch: true },
+    vault:    { wall: 'stone', floor: 'flags', win: null },
+    trophy:   { wall: 'stone', floor: 'boards', win: null },
+    shrine:   { wall: 'stone', floor: 'flags', win: null }
+  };
+
+  function room0(id) { return X[id]; }
+  function* shell(K, P) {
+    var T = K.T, S = K.S, M = P.mats;
+    K.sky({ top: 0x2c3a62, horizon: 0xe09a6c, moon: [-0.5, 0.32, -1], moonCol: 0xfff0dc }); yield;
+    K.skyline({ kind: 'hills', col: 0x59506c, seed: 13, r: 46, h: 5.5, layer: 2 }); K.skyline({ kind: 'trees', col: 0x35333f, seed: 9, r: 40, h: 3.8, layer: 0 }); yield;
+    var put = function (B, cast) { var g = B.done(); g.scale.setScalar(U); return K.add(g, { cast: cast !== false }); };
+    // the ground outside, seen through the windows and over the yard's wall
+    var B = J.maker(T, S, M, 5); B.face('soil', { to: '+y', a0: -110, a1: 170, b0: -130, b1: ZB - 0.3, at: -0.05, step: 5, ao: function () { return 0.9; } }); B.face('soil', { to: '+y', a0: -110, a1: -W / 2, b0: ZB - 0.3, b1: 4, at: -0.05, step: 2, ao: function () { return 0.9; } }); put(B, false); yield;
+    for (var i = 0; i < IDS.length; i++) {
+      var id = IDS[i], C = SHELL[id]; if (C.yard) continue;
+      B = J.maker(T, S, M, 100 + i); (function (B, C, i, id) { B.at(X[id], 0, 0, 0, function () { indoors(B, C, i, id); }); })(B, C, i, id); put(B); yield;
+      if (C.win) { glass(K, P, id, C); yield; }
+    }
+    B = J.maker(T, S, M, 300); yard(B); put(B); yield; yardGreen(K); yield;
+  }
+  // a room: floor, back wall with its window, ceiling and beams, the wall on its left side (and its right one at a wing's end)
+  function indoors(B, C, i, id) {
+    var x0 = -W / 2, x1 = W / 2, w = C.win, stone = C.wall === 'stone';
+    var ao = function (x, y, z) { var c = Math.min(x - x0, x1 - x), k = 0.62 + 0.38 * Math.min(1, c / 0.55); return k * (0.68 + 0.32 * Math.min(1, y / 0.5)) * (0.6 + 0.4 * Math.min(1, (H - y) / 0.6)); };
+    B.face(C.floor, { to: '+y', a0: x0, a1: x1, b0: ZB, b1: ZF, at: 0, step: 0.25, grain: 2, ao: function (x, y, z) { return (0.55 + 0.45 * Math.min(1, (z - ZB) / 0.7)) * (0.7 + 0.3 * Math.min(1, Math.min(x - x0, x1 - x) / 0.4)); } });
+    B.box('dark', W, 0.16, 0.05, 0, -0.082, ZF + 0.02);
+    B.face(C.wall, { to: '+z', a0: x0, a1: x1, b0: 0, b1: H, at: ZB, holes: w ? [[w[0] - w[1] / 2, w[0] + w[1] / 2, w[2], w[3]]] : [], step: 0.22, ao: ao });
+    B.face('ceil', { to: '-y', a0: x0, a1: x1, b0: ZB, b1: 0.75, at: H, step: 0.3, grain: 0, ao: function (x, y, z) { return 0.75 * (0.6 + 0.4 * Math.min(1, (z - ZB) / 0.8)); } });
+    // the joists front to back, a cross beam on posts at the cut
+    for (var k = 0; k < 4; k++) B.box('dark', 0.13, 0.17, 0.75 - ZB, x0 + W * (k + 0.5) / 4, H - 0.085, (0.75 + ZB) / 2);
+    B.box('dark', W + 0.02, 0.24, 0.2, 0, H - 0.2, -1.12);
+    if (!stone) {
+      // the timber frame in the back wall: posts, a rail, a plinth of stone, braces
+      [x0 + 0.08, x1 - 0.08].forEach(function (x) { B.box('dark', 0.17, H, 0.12, x, H / 2, ZB + 0.04); });
+      var mid = w ? null : 0; if (w) [w[0] - w[1] / 2 - 0.08, w[0] + w[1] / 2 + 0.08].forEach(function (x) { if (Math.abs(x) < W / 2 - 0.25) B.box('dark', 0.13, H, 0.1, x, H / 2, ZB + 0.03); });
+      if (mid === 0) B.box('dark', 0.15, H, 0.1, 0, H / 2, ZB + 0.03);
+      B.box('dark', W, 0.16, 0.12, 0, H - 0.08, ZB + 0.04); B.box('dark', W, 0.1, 0.09, 0, 0.86, ZB + 0.025);
+      B.face('stone', { to: '+z', a0: x0, a1: x1, b0: 0, b1: 0.4, at: ZB + 0.05, step: 0.2, ao: ao }); B.box('stone', W, 0.05, 0.07, 0, 0.4, ZB + 0.035);
+    } else { for (k = 0; k < 9; k++) B.box('stone', W / 9 - 0.01, 0.16, 0.1, x0 + W * (k + 0.5) / 9, H - 0.09, ZB + 0.04); B.box('stone', W, 0.12, 0.06, 0, 0.06, ZB + 0.03); }
+    // the window's reveal, sill and lintel
+    if (w) {
+      var a = w[0] - w[1] / 2, b = w[0] + w[1] / 2, dp = 0.3, m = stone ? 'stone' : 'plaster', dk = function () { return 0.8; };
+      B.face(m, { to: '+x', a0: ZB - dp, a1: ZB, b0: w[2], b1: w[3], at: a, ao: dk }); B.face(m, { to: '-x', a0: ZB - dp, a1: ZB, b0: w[2], b1: w[3], at: b, ao: dk });
+      B.box('oak', w[1] + 0.16, 0.05, dp + 0.12, w[0], w[2] - 0.02, ZB - dp / 2 + 0.05); B.box(stone ? 'stone' : 'dark', w[1] + 0.3, 0.16, dp + 0.06, w[0], w[3] + 0.08, ZB - dp / 2 + 0.03);
+      if (stone) [a - 0.08, b + 0.08].forEach(function (x) { for (var q = 0, n = Math.round((w[3] - w[2]) / 0.27); q < n; q++) B.box('stone', 0.17 + (q % 2) * 0.07, 0.255, 0.08, x, w[2] + (w[3] - w[2]) * (q + 0.5) / n, ZB + 0.02); });
+      // the casement: a frame, mullions, leaded panes
+      var zf = ZB - dp + 0.06, n = Math.max(1, Math.round(w[1] / 0.5)); B.box('dark', w[1], 0.05, 0.06, w[0], w[2] + 0.025, zf); B.box('dark', w[1], 0.05, 0.06, w[0], w[3] - 0.025, zf);
+      for (k = 0; k <= n; k++) B.box('dark', 0.05, w[3] - w[2], 0.06, a + w[1] * k / n + (k ? k === n ? -0.025 : 0 : 0.025), (w[2] + w[3]) / 2, zf);
+      var py = Math.round((w[3] - w[2]) / 0.2); for (k = 1; k < py; k++) B.box('iron', w[1], 0.008, 0.01, w[0], w[2] + (w[3] - w[2]) * k / py, zf); for (k = 0; k < n; k++) [1, 2].forEach(function (q) { B.box('iron', 0.008, w[3] - w[2], 0.01, a + w[1] * (k + q / 3) / n, (w[2] + w[3]) / 2, zf); });
+    }
+    // the wall between this room and the one before it: the doorway is its front half
+    var prev = i && !SHELL[IDS[i - 1]].yard, next = i < IDS.length - 1 && !SHELL[IDS[i + 1]].yard; side(B, x0, C.wall, prev ? SHELL[IDS[i - 1]].wall : C.wall, prev);
+    if (!next) side(B, x1, C.wall, C.wall, false);
+  }
+  var DOOR = -1.12;   // where the walls between the rooms stop (the way through is in front of it)
+  function side(B, x, right, left, inner) {
+    var t = 0.13, z1 = DOOR, ao = function (px, y, z) { return (0.6 + 0.4 * Math.min(1, (z - ZB) / 0.6)) * (0.7 + 0.3 * Math.min(1, y / 0.5)) * (0.65 + 0.35 * Math.min(1, (H - y) / 0.6)); };
+    B.face(right, { to: '+x', a0: ZB, a1: z1, b0: 0, b1: H, at: x + t / 2, step: 0.25, ao: ao }); B.face(left, { to: '-x', a0: ZB, a1: z1, b0: 0, b1: H, at: x - t / 2, step: 0.25, ao: ao });
+    B.box('dark', 0.2, H, 0.2, x, H / 2, z1 + 0.05);
+    B.box('dark', 0.16, 0.2, 0.75 - z1, x, H - 0.1, (0.75 + z1) / 2); if (inner) { B.box('dark', 0.11, 0.6, 0.11, x, H - 0.42, z1 + 0.36, 0.78); }
+    if (right !== 'stone') { B.box('dark', 0.17, 0.12, z1 - ZB, x, 0.86, (z1 + ZB) / 2); B.box('dark', 0.16, 0.13, z1 - ZB, x, 0.07, (z1 + ZB) / 2); }
+    if (!inner) { B.face(left, { to: '-x', a0: z1, a1: 0.6, b0: 2.1, b1: H, at: x - t / 2, ao: ao }); B.face(right, { to: '+x', a0: z1, a1: 0.6, b0: 2.1, b1: H, at: x + t / 2, ao: ao }); B.box('dark', 0.18, 0.14, 1.8, x, 2.12, -0.24); }
+  }
+  // the glass and what comes through it: the last of the sun on the sill and the floor
+  function glass(K, P, id, C) {
+    var T = K.T, w = C.win, x = X[id] + w[0], y = (w[2] + w[3]) / 2;
+    var m = new T.MeshBasicMaterial({ color: 0xd8a884, transparent: true, opacity: 0.13, depthWrite: false, fog: false }); K.add(new T.Mesh(new T.PlaneGeometry(w[1] * U, (w[3] - w[2]) * U), m), { at: [x * U, y * U, (ZB - 0.25) * U], receive: false });
+  }
+  // the yard between the wings: a wall of field stones, a flagged path along the front, the wings' gables
+  function yard(B) {
+    var a = X.garden - W / 2 + 0.07, b = X.kennel + W / 2 - 0.07, hh = 1.75, i, x;
+    B.face('stone', { to: '+z', a0: a, a1: b, b0: 0, b1: hh, at: ZB, step: 0.3, ao: function (px, y) { return 0.6 + 0.4 * Math.min(1, y / 0.6); } });
+    for (x = a; x < b - 0.05; x += 0.42) B.box('stone', 0.41, 0.09, 0.42, x + 0.21, hh + 0.04 + B.R() * 0.012, ZB - 0.12, 0, (B.R() - 0.5) * 0.04, 0);
+    B.face('flags', { to: '+y', a0: a - 0.14, a1: b + 0.14, b0: -1.12, b1: ZF, at: -0.003, step: 0.4, grain: 2, ao: function (px, y, z) { return 0.72 + 0.28 * Math.min(1, (px - a) / 0.6); } });
+    B.face('soil', { to: '+y', a0: a, a1: b, b0: ZB, b1: -0.82, at: 0.001, step: 0.4, ao: function (px, y, z) { return 0.8 + 0.5 * Math.min(1, (z - ZB) / 0.8); } });
+    B.box('stone', b - a + 0.28, 0.16, 0.05, (a + b) / 2, -0.082, ZF + 0.02);
+    // the wings' walls beside it, the eaves over them
+    [[a - 0.07, 1], [b + 0.07, -1]].forEach(function (q) { for (i = 0; i < 6; i++) B.box('dark', 0.5, 0.05, 0.62, q[0] + q[1] * 0.12, H + 0.05 + i * 0.001, ZB + 0.3 + i * 0.63, 0, 0, q[1] * -0.32); B.box('dark', 0.1, 0.12, 3.9, q[0] + q[1] * 0.3, H - 0.04, ZB + 1.9); });
+    // a low hurdle between garden and kennel
+    var mx = (a + b) / 2; for (i = 0; i < 5; i++) B.cyl('old', 0.025, 0.03, 0.95, mx, 0.47, ZB + 0.25 + i * 0.5, 0, 0, 0, { seg: 8 }); for (i = 0; i < 6; i++) B.box('old', 0.022, 0.07, 2.2, mx + (i % 2 ? 0.02 : -0.02), 0.16 + i * 0.13, ZB + 1.25);
+  }
+  function yardGreen(K) {
+    var T = K.T, R = K.rng(77), n = 5200, A = new Float32Array(n * 4), Bb = new Float32Array(n * 4), k = 0, a = X.garden - W / 2 + 0.1, b = X.kennel + W / 2 - 0.1;
+    while (k < n) { var x = a + R() * (b - a), z = ZB + 0.05 + R() * 2.25, kn = x > X.garden + W / 2; if (kn && R() < 0.45) continue; A.set([x * U, 0, z * U, R()], k * 4); Bb.set([0.025 + R() * (z < ZB + 0.3 ? 0.11 : 0.04), 0.006 + R() * 0.005, R() * 6.283, 0.2 + R() * 0.3], k * 4); k++; }
+    // the meadow by the gable, a fence along it
+    var n2 = 5000, A2 = new Float32Array(n2 * 4), B2 = new Float32Array(n2 * 4); for (k = 0; k < n2; k++) { A2.set([(-2.45 - Math.pow(R(), 1.3) * 7) * U, -0.025, (1.2 - R() * 8.5) * U, R()], k * 4); B2.set([0.05 + R() * 0.12, 0.008 + R() * 0.007, R() * 6.283, 0.3 + R() * 0.4], k * 4); }
+    K.add(K.S.grass(A2, B2, { tint: [0.52, 0.54, 0.42], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.6, 0.4] }), { receive: true });
+    K.add(K.S.grass(A, Bb, { tint: [0.62, 0.66, 0.5], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.6, 0.4] }), { receive: true });
+    var t = [[X.garden - 1.6, -5.2, 0.95, 21], [X.garden + 1.4, -6.0, 1.15, 22], [X.kennel + 0.4, -5.4, 0.85, 23], [X.kennel + 2.4, -6.4, 1.2, 24], [X.loom - 1.6, -6.2, 1.0, 25], [X.hearth + 2.6, -5.6, 0.9, 26], [X.workshop + 0.9, -6.6, 1.1, 27], [-5.6, -4.6, 1.15, 28], [-3.6, -8, 0.95, 29]].map(function (q) { return { kind: 'oak', x: q[0] * U, z: q[1] * U, scale: q[2], seed: q[3] }; });
+    K.add(K.trees(t, { tint: [0.42, 0.44, 0.36], bark: [0.5, 0.44, 0.42] }), { cast: false });
+  }
+
+  // ------------------------------------------------------------------ the rooms
+  var ROOMS = HR.ROOMS;   // (houserooms3d.js)
+  // not built: bare boards, a dust sheet over what is there, a crate, a broom; hardly any light
+  function bare(r, id, d) {
+    var C = SHELL[id], s = IDS.indexOf(id);
+    r.lamp('dim', C.win ? C.win[0] : 0.4, 1.7, ZB + 0.9, DUSK, 0.55, 3.2, 0);
+    if (C.yard) {
+      r.make('weeds', function (B) { for (var i = 0; i < 16; i++) B.herb(-1.9 + B.R() * 3.8, 0, ZB + 0.3 + B.R() * 1.9, 0.12, 0.2 + B.R() * 0.3, 12, [0.2, 0.24, 0.12]); });
+      r.make('pile', function (B) { B.crate(1.35, 0, -2.4, 0.62, 0.42, 0.5, 0.35, 'old'); B.logs(-1.2, 0, -2.55, 0.9, 2, 0.055, 0.7); for (var i = 0; i < 5; i++) B.box('old', 0.14, 1.7, 0.025, 0.2 + i * 0.16, 0.8, ZB + 0.24, -0.2, 0, 0.03 * (i - 2)); }); r.shade('pile', 1.35, -2.4, 0.75, 0.6); return;
+    }
+    r.make('sheets', function (B) {
+      if (s % 3 === 0) { B.sheet(-0.55, -2.15, 1.7, 0.86, 0.8, 0.06, function (x, z) { return x < -0.35 ? 1 : 0.82; }); B.sheet(1.15, -1.95, 0.7, 1.05, 0.62, -0.4, function (x, z) { return z < -0.1 ? 1 : 0.62; }); }
+      else if (s % 3 === 1) { B.sheet(-1.0, -2.3, 1.0, 1.35, 0.6, 0.1); B.sheet(0.55, -1.9, 1.3, 0.72, 0.75, -0.15, function (x) { return 0.9 + 0.1 * Math.sin(x * 4); }); }
+      else { B.sheet(0.1, -2.25, 2.0, 0.92, 0.7, -0.05, function (x) { return x > 0.3 ? 1 : 0.72; }); B.sheet(-1.5, -1.7, 0.62, 0.55, 0.58, 0.5); }
+    });
+    r.make('stuff', function (B) { B.crate(1.72, 0, -2.6, 0.55, 0.42, 0.45, 0.2, 'old'); B.crate(1.7, 0.45, -2.62, 0.4, 0.3, 0.36, -0.25, 'old', false); for (var i = 0; i < 4; i++) B.box('old', 0.15, 2.1, 0.026, -1.95 + i * 0.13, 1.02, ZB + 0.27 + i * 0.012, -0.16, 0, 0.02 * (i - 1)); B.broom(1.25, -2.92, 0.2); });
+    r.piece('web', 'cobweb', 2.05, 1.9, ZB + 0.12, 0, { scale: 0.8, seed: 2 });
+    r.shade('a', 0, -2.1, 2.6, 1.3); r.shade('b', 1.72, -2.6, 0.7, 0.6);
+    if (C.win) r.make('nailed', function (B) { var w = C.win; for (var i = 0; i < 3; i++) B.box('old', w[1] + 0.3, 0.17, 0.03, w[0], w[2] + (w[3] - w[2]) * (0.2 + i * 0.3), ZB + 0.12, 0, 0, (i - 1) * 0.06 + 0.02); });
+  }
+
+  // ------------------------------------------------------------------ putting pieces in and out
+  // the hero gear files as things on a wall or a stand (the body files' format: quantised metres, pictures as data URIs)
+  var ART = {};
+  function b64(s, Type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
+  function artData(name) {   // ('*' name: a tool of the trades, art/<name>.js, in vertex colours)
+    if (ART[name]) return ART[name];
+    return (ART[name] = new Promise(function (res) {
+      var tl = name[0] === '*', k = tl ? name.slice(1) : 'gear_' + name; if (window.AFKArt && window.AFKArt[k]) return res(window.AFKArt[k]);
+      var s = document.createElement('script'); s.src = tl ? 'art/' + k + '.js' : 'art/heroes/' + name + '.js'; s.async = true; s.onload = function () { res(window.AFKArt && window.AFKArt[k] || null); }; s.onerror = function () { res(null); }; document.head.appendChild(s);
+    }));
+  }
+  function artMesh(T, d, env) {
+    if (!d.tex) {
+      var p0 = b64(d.p, Uint16Array), c0 = b64(d.c, Uint8Array), n0 = p0.length / 3, P0 = new Float32Array(n0 * 3), C0 = new Float32Array(n0 * 3); for (var q = 0; q < n0 * 3; q++) { P0[q] = d.box[q % 3] + (d.box[q % 3 + 3] - d.box[q % 3]) * p0[q] / 65535; C0[q] = Math.pow(c0[q] / 255, 2.0); }
+      var g0 = new T.BufferGeometry(); g0.setAttribute('position', new T.BufferAttribute(P0, 3)); g0.setAttribute('normal', new T.BufferAttribute(b64(d.n, Int8Array), 3, true)); g0.setAttribute('color', new T.BufferAttribute(C0, 3)); g0.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
+      return Promise.resolve(new T.Mesh(g0, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25, envMap: env, envMapIntensity: 0.7 })));
+    }
+    var pic = function (w, srgb) { if (!d.tex[w]) return Promise.resolve(null); return new Promise(function (res) { var im = new Image(); im.onload = function () { var t = new T.Texture(im); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; res(t); }; im.onerror = function () { res(null); }; im.src = d.tex[w]; }); };
+    return Promise.all([pic('col', true), pic('nrm'), pic('mr')]).then(function (t) {
+      var p = b64(d.p, Uint16Array), b = d.box, n = p.length / 3, pos = new Float32Array(n * 3); for (var i = 0; i < n; i++) for (var a = 0; a < 3; a++) pos[i * 3 + a] = b[a] + (b[a + 3] - b[a]) * p[i * 3 + a] / 65535;
+      var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(b64(d.n, Int8Array), 3, true)); g.setAttribute('uv', new T.BufferAttribute(b64(d.uv, Uint16Array), 2, true)); g.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
+      var m = new T.MeshStandardMaterial({ map: t[0], normalMap: t[1], roughness: 0.8, metalness: 0, side: T.DoubleSide }); if (t[2]) { m.roughnessMap = m.metalnessMap = t[2]; m.metalness = 0.75; m.roughness = 0.9; m.envMap = env; m.envMapIntensity = 1.1; }
+      return new T.Mesh(g, m);
+    });
+  }
+
+  // one room's list, by key
+  function lister() {
+    var L = {}, r = { L: L };
+    function add(key, sort, a, o) { L[key] = { k: sort, a: a, o: o || {} }; }
+    r.make = function (key, fn, o) { add(key, 'make', [fn], o); }; r.prop = function (key, name, x, y, z, ry, o) { add(key, 'prop', [name, x, y, z, ry], o); }; r.piece = function (key, kind, x, y, z, ry, o) { add(key, 'piece', [kind, x, y, z, ry], o); };
+    r.furn = function (key, kind, x, y, z, ry, o) { add(key, 'furn', [kind, x, y, z, ry], o); }; r.lamp = function (key, x, y, z, col, k, dist, fl) { add(key + ':lamp:' + k, 'lamp', [x, y, z, col, k, dist, fl]); };
+    r.glow = function (key, x, y, z, s, col, op) { add(key + ':glow', 'glow', [x, y, z, s, col, op]); }; r.flame = function (key, x, y, z, s) { add(key + ':flame:' + s.toFixed(2), 'flame', [x, y, z, s]); }; r.shade = function (key, x, z, w, d) { add(key + ':shade', 'shade', [x, z, w, d]); };
+    r.tool = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name, 'art', ['*' + name, x, y, z, rx, ry, rz], o); };
+    r.creature = function (key, what, o) { add(key, 'creature', [what], o); }; r.art = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name, 'art', [name, x, y, z, rx, ry, rz], o); };
+    // a lit candle: a flame at (x, y, z) and its glow; stick / dish: with its holder and wax, h high
+    r.candle = function (key, x, y, z, s) { r.flame(key, x, y, z, s || 0.17); r.glow(key, x, y + 0.02, z, 0.26, CANDLE, 0.55); };
+    r.stick = function (key, x, y, z, h, holder, m) { r.make(key, function (B) { B.candle(x, y, z, h, holder || 'stick', m); }); r.candle(key + 'f', x, y + (holder === 'dish' ? 0.005 : 0.182) + h + 0.006, z); };
+    r.box = null; return r;
+  }
+
+  function start(P) {
+    P.h = { rooms: {}, q: [], busy: false, first: true };
+    IDS.forEach(function (id) { var g = new P.T.Group(); g.name = 'room:' + id; g.scale.setScalar(U); g.position.x = X[id] * U; P.group.add(g); P.h.rooms[id] = { id: id, g: g, on: {}, lv: -1 }; });
+  }
+  function listOf(id, d) { var r = lister(), lv = d.rooms[id] || 0; if (lv > 0 && ROOMS[id]) ROOMS[id](r, lv, d); else bare(r, id, d); return r.L; }
+  // what changed: pieces out at once, new ones into the queue (the looked-at room's first), with dust and a glint when a level was built
+  function apply(P, d) {
+    var h = P.h; h.q = h.q.filter(function (j) { return j.keep; });
+    IDS.forEach(function (id) {
+      var Rm = h.rooms[id], lv = d.rooms[id] || 0, L = listOf(id, d), built = Rm.lv >= 0 && lv !== Rm.lv && !(d.rooms[id] === 0);
+      var pre = (Rm.lv > 0) !== (lv > 0) ? 'swap' : ''; if (Rm.lv < 0) pre = '';
+      for (var k in Rm.on) if (!L[k] || pre) { out(P, Rm.on[k]); delete Rm.on[k]; }
+      for (k in L) if (!Rm.on[k]) { Rm.on[k] = { wait: true }; h.q.push({ id: id, key: k, e: L[k], glint: built }); }
+      Rm.lv = lv;
+    });
+  }
+  function out(P, on) { on.gone = true; if (on.o) P.take(on.o); if (on.lamp) on.lamp.on = false; if (on.fig) on.fig.remove(); }
+  var seedN = 0;
+  function build(P, j) {
+    var Rm = P.h.rooms[j.id], on = Rm.on[j.key], e = j.e, a = e.a, o = e.o, T = P.T, g = Rm.g; if (!on || !on.wait) return; on.wait = false;
+    var made = function (fn) { var s = 7; for (var i = 0; i < j.key.length; i++) s = (s * 31 + j.key.charCodeAt(i)) | 0; var B = J.maker(T, P.S, P.mats, s + IDS.indexOf(j.id) * 977); fn(B); return B.done(); };
+    if (e.k === 'make') on.o = P.add(made(a[0]), { into: g, glint: j.glint, x: o.x, y: o.y, z: o.z });
+    else if (e.k === 'prop') on.o = P.prop(a[0], { into: g, x: a[1], y: a[2], z: a[3], rot: a[4], scale: (o.scale || 1) / U, glint: j.glint, none: o.none ? function (hold) { hold.scale.setScalar(o.scale || 1); var q = P.add(made(o.none), { into: hold, glint: j.glint }); return q; } : null });
+    else if (e.k === 'piece' || e.k === 'furn') on.o = P[e.k](a[0], { into: g, x: a[1], y: a[2], z: a[3], rot: a[4], scale: (o.scale || 1) * (e.k === 'furn' ? 2 : 1 / U), seed: o.seed, tint: o.tint, glint: j.glint });
+    else if (e.k === 'lamp') on.lamp = P.lamp((X[j.id] + a[0]) * U, a[1] * U, a[2] * U, a[3], a[4], a[5] * U, a[6]);
+    else if (e.k === 'glow') on.o = P.glow(a[0], a[1], a[2], a[3], a[4], a[5], g);
+    else if (e.k === 'flame') on.o = P.flame(a[0], a[1], a[2], a[3], g);
+    else if (e.k === 'shade') { on.o = P.contact(a[0], a[1], a[2], a[3], 1, g); on.o.position.y = 0.006; }
+    else if (e.k === 'art') { on.o = new T.Group(); on.o.position.set(a[1], a[2], a[3]); on.o.rotation.set(a[4] || 0, a[5] || 0, a[6] || 0); g.add(on.o); P.pend++;
+      artData(a[0]).then(function (d) { return d ? artMesh(T, d, P.mats.steel.m.envMap) : null; }).then(function (m) { P.pend--; if (!m || P.dead || on.gone) return; if (o.fit) { var bb = new T.Box3().setFromObject(m), s = bb.getSize(new T.Vector3()); var c = bb.getCenter(new T.Vector3()), k = o.fit / Math.max(s.x, s.y, s.z); m.position.set(-c.x * k, (o.foot ? -bb.min.y : -c.y) * k, (o.back ? -bb.min.z : -c.z) * k); m.scale.setScalar(k); } P.add(m, { into: on.o, glint: j.glint }); }, function () { P.pend--; }); }
+    else if (e.k === 'creature') { var f = P.creature(a[0], { x: (X[j.id] + o.x) * U, z: o.z * U, yaw: o.yaw || 0, y: (o.y || 0) * U, scale: o.scale || 1, clip: o.clip }); if (f) { on.fig = f; if (o.tune) o.tune(f, P); } }
+  }
+
+  // ------------------------------------------------------------------ the place
+  // where the hero stands in each room (metres), and which way they look (0: at us)
+  var STAND = { hearth: [0.12, -1.25, 0.25], larder: [0.75, -1.15, 0.5], armoury: [-0.25, -1.2, 0.3], forge: [0.15, -1.1, 0.3], workshop: [0.95, -1.15, -0.35], loom: [1.25, -1.2, -0.5], still: [0.85, -1.15, -0.35], garden: [0.35, -0.6, 0.3], kennel: [-0.35, -0.65, 0.45], library: [0.6, -1.1, -0.2], vault: [-0.55, -1.0, 0.35], trophy: [0, -0.95, 0.15], shrine: [0.85, -1.1, -0.35] };
+  var spots = {};
+  IDS.forEach(function (id) { var x = X[id] * U, s = STAND[id]; spots[id] = { cam: { x: x + 0.12, y: 0.92, z: 2.6, tx: x, ty: 0.56, tz: -0.75 }, fit: [4.5 * U, 2.62 * U], stand: { x: x + s[0] * U, z: s[1] * U, yaw: s[2] } }; });
+
   window.AFKPlaces.add('house', {
-    name: 'your house', first: 'hearth', order: IDS, spots: spots, home: true, stand: { x: 0, z: 0, yaw: 0.2 }, aisle: 0.3,
-    look: { fog: 0x14100c, near: 4, far: 16 },
-    light: { hemi: [0xdcd4c8, 0x2a2018, 0.5], key: [0xffe0b8, 0.7], rim: [0xa8b8e0, 0.5], torch: 0.3, sun: 0.4 },
-    label: function (id, d) { return D.ROOMS[id].name + ' ' + (d ? d.rooms[id] || 0 : 0) + ' / ' + D.ROOMS[id].max; },
-    build: function* (K, P) {
-      var fl = K.mat('dungeon', 'floor', { vc: true }); yield; var wl = K.mat('castle', 'wall', { vc: true }); yield;
-      K.ground({ mat: fl, x0: -3, x1: 13 * W, z0: -2, z1: 3 }); K.wall({ mat: wl, x0: -3, x1: 13 * W, z: -2, h: 1.5 }); yield;
-      IDS.forEach(function (id, i) { P.lamp(i * W, 0.9, -1.2, 0xffa050, 1.6, 3, 0.2); }); 
+    name: 'your house', first: 'hearth', order: IDS, spots: spots, home: true, stand: spots.hearth.stand, aisle: -0.35 * U, drift: 0.03, look: LOOK, light: LIGHT,
+    label: function (id, d) { return d && !d.open ? D.ROOMS[id].name + ' \u00b7 opens at level ' + d.openAt : D.ROOMS[id].name + ' ' + (d ? d.rooms[id] || 0 : 0) + ' / ' + D.ROOMS[id].max; },
+    build: function* (K, P) { P.mats = yield* J.mats(K); P.pend++; P.h0 = true; yield* shell(K, P); },
+    sync: function (P, d) { P.next = d; },
+    update: function (P, dt) {
+      if (!P.mats) return;
+      if (!P.h) start(P);
+      if (P.next) { apply(P, P.next); P.next = null; }
+      var h = P.h, q = h.q, t0 = performance.now(), fx = X[P.focus] || 0;
+      if (q.length) { q.sort(function (a, b) { return Math.abs(X[a.id] - fx) - Math.abs(X[b.id] - fx); }); while (q.length && performance.now() - t0 < 6) { var j = q.shift(); try { build(P, j); } catch (e) { console.warn('house ' + j.id + ' ' + j.key + ': ' + (e && e.stack || e)); } } }
+      if (P.h0 && !q.length) { P.h0 = false; P.pend--; }
+      // rooms out of sight are not walked through
+      if (P.cam) IDS.forEach(function (id) { h.rooms[id].g.visible = Math.abs(X[id] * U - P.cam.tx) < W * U * 1.9; });
     },
-    sync: function (P, d) { IDS.forEach(function (id, i) { P.once(id, function () { P.furn('ltable', { x: i * W + 0.5, z: -1.2, contact: true }); }); }); }
+    info: function (P) { var o = {}; if (P.h) IDS.forEach(function (id) { o[id] = { lv: P.h.rooms[id].lv, n: Object.keys(P.h.rooms[id].on).length }; }); return { rooms: o, queue: P.h ? P.h.q.length : -1 }; }
   });
 })();
