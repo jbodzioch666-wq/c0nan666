@@ -118,7 +118,7 @@
     return null;   // no task: the place stays as it was
   }
   var ctxShown = null, viewNote = null;
-  function sameCtx(a, b) { return !!(a && b && a.mode === b.mode && (a.mode === 'fight' ? a.zone === b.zone : a.trade === b.trade)); }
+  function sameCtx(a, b) { return !!(a && b && a.mode === b.mode && (a.mode === 'place' ? a.id === b.id : a.mode === 'fight' ? a.zone === b.zone : a.trade === b.trade)); }
   // a place picked in the left menu (a trade page, the Combat page's zone) shown for a while when the hero is not there (ui.viewPlace)
   function previewCtx() {
     var pv = ui.viewPlace ? ui.viewPlace() : null;
@@ -127,9 +127,22 @@
   }
   function noteView(pv) {
     if (!viewNote) { var st = document.getElementById('stage'); if (!st) return; viewNote = document.createElement('div'); viewNote.className = 'viewnote'; st.appendChild(viewNote); }
-    var t = pv ? 'Viewing ' + (pv.mode === 'fight' ? (A.zoneById(pv.zone) || {}).name : D.TRADES[pv.trade].name) : '';
-    if (viewNote.textContent !== t) viewNote.textContent = t;
+    var pd = pv && pv.mode === 'place' && window.AFKPlaces ? window.AFKPlaces.get(pv.id) : null;
+    var t = pv ? 'Viewing ' + (pd ? pd.name : pv.mode === 'fight' ? (A.zoneById(pv.zone) || {}).name : D.TRADES[pv.trade].name) : '';
+    // (a 3D place stays as long as its page is open: a button goes back to the hero's own work - ui.placeLeave)
+    var back = pd ? (S.tasks[0] && ui.taskName ? 'Back to ' + ui.taskName(S.tasks[0]) : 'Back to the hero') : '', k = t + '|' + back;
+    if (viewNote.getAttribute('data-k') !== k) {
+      viewNote.setAttribute('data-k', k); viewNote.textContent = t;
+      if (pd) { var b = document.createElement('button'); b.className = 'btn xs ghost'; b.textContent = back; b.addEventListener('click', function () { ui.placeLeave(); }); viewNote.appendChild(b); }
+    }
     viewNote.style.display = pv ? '' : 'none';
+  }
+  // the shown place's state, asked of the UI a few times a second and at once when the place or the save changes (ui.placeDirty)
+  var pdAt = 0, pdId = null;
+  function placeData(id) {
+    var now = performance.now(); if (id === pdId && now - pdAt < 300 && !ui.placeDirty) return;
+    pdId = id; pdAt = now; ui.placeDirty = false;
+    scene.placeData(ui.placeData(id));
   }
   function syncScene(v) {
     if (!scene) return;
@@ -140,6 +153,7 @@
     var c = pv || context() || (ctxShown && !ctxShown.preview ? ctxShown : null) || { mode: 'fight', zone: A.zoneForLevel(S.hero.lvl).id };
     ctxShown = c;
     scene.setContext(c);
+    if (c.mode === 'place') placeData(c.id);
     scene.sync(v);
   }
 
@@ -263,7 +277,7 @@
   // ---- start ------------------------------------------------------------------------------
   function boot() {
     ui = window.AFKUI.create(game);
-    try { if (window.AFKScene && window.AFKScene.available()) scene = window.AFKScene.create({ container: document.getElementById('view'), text: text }); } catch (e) { console.warn('scene: ' + (e && e.stack || e)); scene = null; }
+    try { if (window.AFKScene && window.AFKScene.available()) scene = window.AFKScene.create({ container: document.getElementById('view'), text: text, free: function () { return ui.freeRect(); } }); } catch (e) { console.warn('scene: ' + (e && e.stack || e)); scene = null; }
     if (!scene) document.getElementById('view').classList.add('no3d');
     var got = readSave();
     if (got) {

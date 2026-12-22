@@ -1,0 +1,290 @@
+/* ==========================================================================
+ * DEPTHCRAWL AFK - places3d.js  (3D places that are not fights or trades: the house, the realm's places; THREE and DC3D only)
+ * ==========================================================================
+ * One classic script, one global: AFKPlaces. A place is shown by scene3d when main.js hands it the context
+ * { mode: 'place', id, focus: '<spot>' | null, preview: true } (ui.viewPlace, for as long as the page is open). This file keeps the
+ * registry and the manager that builds, feeds, moves and frees the shown place; a place's own file (house3d.js, realm3d.js) only
+ * calls AFKPlaces.add.
+ *
+ *   AFKPlaces.add(id, {
+ *     name,                                          'your house' ("Viewing your house")
+ *     look: { fog, near, far },                      the air, as a region of scenery3d.js (units past the camera's distance)
+ *     light: { hemi: [sky, ground, k], key: [col, k], rim: [col, k], torch: k, sun: k },   as LIGHT in scene3d.js; sun: the shadow light
+ *     build: function* (K, P) {},                    the still shell, with scenery3d's kit K (yield after anything costly). K.light, and the
+ *                                                    lights of K.prop('brazier') / K.sconce, become P.lamp here; K.seen is always true
+ *     stand: { x, z, yaw, y, clip } | null,          where the hero stands (null: the hero is not in this place)
+ *     home: true,                                    the hero in the race's work clothes, no weapon (else as in a fight)
+ *     spots: { <spot>: { cam: { x, y, z, tx, ty, tz }, fit: [w, h], stand } },   the camera's place and what it looks at; fit: that much round
+ *                                                    the looked-at point always fits in the part of the banner the cards leave free (the
+ *                                                    camera goes nearer or further along its line); stand: the hero's place at this spot
+ *     first: '<spot>',                               shown when the focus is null (default: the first spot)
+ *     order: ['<spot>', ...],                        spots the arrows on the banner step through (none: no arrows)
+ *     label: function (spot, data) {},               the words between the arrows
+ *     sync: function (P, data, was) {},              the state (ui.placeData(id): plain JSON) changed; was: the data before, null the first time
+ *     update: function (P, dt) {},                   every frame
+ *     drift: 0.05 })                                 how far the camera sways (radians)
+ *
+ *   P  (one a showing; all it makes is freed when the place goes)
+ *     P.T, P.S, P.D3, P.M (units a metre, 0.4914), P.group, P.t (seconds shown), P.focus (the spot), P.data, P.cam {x, y, z, tx, ty, tz}
+ *     P.prop(name, o)         a piece of props3d.js (AFKProps), at once an empty group, filled when the file is there; real metres
+ *     P.furn(kind, o)         a DC3D house furnishing            P.piece(kind, o)  a DC3D dungeon furnishing (its flames move)
+ *     P.add(obj, o)           anything of your own
+ *         o: { x, y, z, rot, scale (a number or [x, y, z]), into (a group; default P.group), cast, seed, glint (comes in with dust and a glint),
+ *              contact: [w, d] | true (a soft shadow on the floor under it), shared (its shapes belong to others: not freed), onReady(obj) }
+ *     P.take(obj)             out again (freed with the place)
+ *     P.lamp(x, y, z, col, k, dist, flicker) -> {on, k, x, y, z}   a light: any number of them; the four nearest the camera's look are lit by the
+ *                             scene's own pooled lights (their number never changes), fading over as the camera glides
+ *     P.glow(x, y, z, size, col, op, into) / P.flame(x, y, z, size, into) / P.contact(x, z, w, d, k, into)
+ *     P.figure({cls, people, gear, work}, {x, z, yaw, y, clip}) -> {f, ready, move(x, z, yaw), play(clip), remove()}   a hero body
+ *     P.creature(name | entry, {x, z, yaw, scale, clip, ghost}) -> the same
+ *     P.label(text, {x, y, z}, cls) -> {el, set(text), at(x, y, z), remove()}      words over the banner
+ *     P.once(key, fn)         fn() the first time only            P.burst(x, y, z, col, n, k)
+ * ========================================================================== */
+(function () {
+  'use strict';
+  var DEFS = {}, UPM = 0.86 / 1.75;
+
+  function add(id, def) {
+    DEFS[id] = def; def.id = id;
+    // its still shell is a region of scenery3d.js: built a slice a frame, joined by material, its shaders compiled before it is shown
+    var SC = window.DCScenery3D;
+    if (SC && SC.REGIONS) SC.REGIONS['place:' + id] = { name: def.name, look: def.look, build: function* (K) {
+      var P = def.live; K.seen = function () { return true; }; K.clear = function () { return true; };
+      if (P) K.light = function (x, y, z, col, k, d, fl) { return P.lamp(x, y, z, col, k, d, fl); };
+      yield* def.build(K, P);
+    } };
+  }
+
+  // env (scene3d.js): { T, D3, scene, SC, BU, body(spec, work, home) -> fig, creature(what, o) -> fig, drop(fig), BODY, project, overlay, ready() }
+  function create(env) {
+    var T = env.T, D3 = env.D3, S = D3.scenery, scene = env.scene;
+    var P = null, def = null, dataStr = '', V = new T.Vector3();
+    var pool = env.SC && env.SC.pool || [];
+    var cs = null, off = { x: 0.5, y: 0.5 }, hero = { x: 0, z: 0, y: 0, rot: 0, to: null, spot: null, walk: false };
+
+    function glowTex() {
+      if (env.glow) return env.glow;
+      var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.34)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      return (env.glow = new T.CanvasTexture(c));
+    }
+    function shadeMat() {
+      if (env.shade) return env.shade;
+      var c = document.createElement('canvas'); c.width = c.height = 128; var x = c.getContext('2d'), im = x.createImageData(128, 128);
+      // (a rounded box's soft foot: dark under it, gone at the edge)
+      for (var j = 0; j < 128; j++) for (var i = 0; i < 128; i++) { var u = Math.max(0, Math.abs(i - 63.5) / 63.5 - 0.45) / 0.55, v = Math.max(0, Math.abs(j - 63.5) / 63.5 - 0.45) / 0.55, d = Math.min(1, Math.sqrt(u * u + v * v)); im.data[(j * 128 + i) * 4 + 3] = 255 * Math.pow(1 - d, 1.7); }
+      x.putImageData(im, 0, 0);
+      return (env.shade = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+    }
+
+    function makeP(d) {
+      var root = new T.Group(); root.name = 'afkPlace:' + d.id;
+      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], figs: [], labels: [], gone: [], pend: 0, wait: [], onceKeys: {}, dead: false };
+      function set(o3, o) {
+        o3.position.set(o.x || 0, o.y || 0, o.z || 0); if (o.rot) o3.rotation.y = o.rot;
+        if (o.scale != null) { if (Array.isArray(o.scale)) o3.scale.set(o.scale[0], o.scale[1], o.scale[2]); else o3.scale.setScalar(o.scale); }
+      }
+      function dress(o3, o) {
+        o3.traverse(function (m) { if (m.isMesh) { m.castShadow = o.cast !== false && !(m.material && m.material.transparent); m.receiveShadow = true; } });
+        if (o.shared) o3.traverse(function (m) { m.userData.afkShared = true; });
+      }
+      // a piece goes in when its shaders are ready (asked for off the frame, as scenery3d does), its pictures sent to the card before
+      function enter(o3, hold, o) {
+        dress(o3, o); p.pend++;
+        p.wait.push({ o3: o3, hold: hold, o: o, st: 0, t0: performance.now() });
+      }
+      function holder(o) {
+        var h = new T.Group(); set(h, o); (o.into || root).add(h);
+        if (o.contact) { var cw = o.contact === true ? null : o.contact; if (cw) { var sh = p.contact(0, 0, cw[0], cw[1], 1, h); sh.position.y = 0.004 / (h.scale.y || 1); } else h.userData.wantContact = true; }
+        return h;
+      }
+      p.add = function (obj, o) { o = o || {}; var h = holder(o); enter(obj, h, o); return h; };
+      p.prop = function (name, o) {
+        o = o || {}; var h = holder(o); h.name = 'prop:' + name;
+        var A = window.AFKProps; if (!A) { if (o.none) o.none(h); return h; }
+        p.pend++;
+        Promise.resolve(A.load(name)).then(function (m) {
+          p.pend--; if (p.dead || h.userData.taken) return;
+          if (!m) { if (o.none) o.none(h); return; }
+          var w = new T.Group(); w.add(m); w.scale.setScalar(UPM); var o2 = {}; for (var k in o) o2[k] = o[k]; o2.shared = true; enter(w, h, o2);
+        }, function () { p.pend--; if (!p.dead && o.none) o.none(h); });
+        return h;
+      };
+      p.furn = function (kind, o) { o = o || {}; var h = holder(o); h.name = 'furn:' + kind; try { var g = S.furn(kind); g.scale.setScalar(0.5); if (o.tint) g.traverse(function (m) { if (m.isMesh && m.material && m.material.color) { m.material = m.material.clone(); m.material.color.multiply(new T.Color(o.tint[0], o.tint[1], o.tint[2])); } }); enter(g, h, o); } catch (e) { console.warn('place furn ' + kind + ': ' + (e && e.message)); } return h; };
+      p.piece = function (kind, o) {
+        o = o || {}; var h = holder(o); h.name = 'piece:' + kind;
+        try { var g = S.prop(kind, o.seed || 1, {}), ud = g.userData, ph = (o.seed || 1) * 1.37;
+          if (ud.anim) p.anims.push(function (t) { if (h.visible) ud.anim(t, ph); }); if (ud.near) p.anims.push(function (t, dt) { if (h.visible) ud.near(t, ph, 9, dt); });
+          enter(g, h, o); } catch (e) { console.warn('place piece ' + kind + ': ' + (e && e.message)); }
+        return h;
+      };
+      p.take = function (h) { if (!h || h.userData.taken) return; h.userData.taken = true; if (h.parent) h.parent.remove(h); p.gone.push(h); };
+      p.lamp = function (x, y, z, col, k, dist, fl) {
+        var l = { x: x, y: y, z: z, col: col, k: k, base: k, dist: dist || 3, fl: fl || 0, on: true, ph: p.lamps.length * 1.7, L: { position: new T.Vector3(x, y, z) } };
+        p.lamps.push(l); return l;
+      };
+      p.glow = function (x, y, z, size, col, op, into) {
+        var sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: col, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: op == null ? 0.6 : op }));
+        sp.position.set(x, y, z); sp.scale.setScalar(size); sp.userData.op = sp.material.opacity; (into || root).add(sp); return sp;
+      };
+      p.flame = function (x, y, z, size, into) {
+        var g = S.flame(1), ph = (x * 7.3 + z * 3.1) % 6; g.position.set(x, y, z); (into || root).add(g);
+        p.anims.push(function (t) { g.scale.set(size * (0.9 + 0.12 * Math.sin(t * 13 + ph)), size * (0.85 + 0.22 * Math.sin(t * 9.7 + ph * 2) + 0.08 * Math.sin(t * 23 + ph)), size * (0.9 + 0.12 * Math.cos(t * 11 + ph))); g.rotation.y = t * 2; });
+        return g;
+      };
+      p.contact = function (x, z, w, d, k, into) {
+        var geo = env.shadeGeo || (env.shadeGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), m = new T.Mesh(geo, shadeMat());
+        m.position.set(x, 0.004, z); m.scale.set(w * 1.3, 1, d * 1.3); m.renderOrder = 1; m.userData.afkShared = true; m.receiveShadow = false; (into || root).add(m); return m;
+      };
+      function handle(f, o) {
+        var H = { f: f, get ready() { return f.ready; }, clip: o.clip || 'idle',
+          move: function (x, z, yaw) { f.h.object3D.position.set(x, o.y || 0, z); if (yaw != null) f.h.object3D.rotation.y = yaw; },
+          play: function (c) { H.clip = c; if (f.ready) f.h.play(c); },
+          remove: function () { var i = p.figs.indexOf(H); if (i >= 0) p.figs.splice(i, 1); env.drop(f); } };
+        if (o.scale) f.h.object3D.scale.setScalar(o.scale);
+        H.move(o.x || 0, o.z || 0, o.yaw || 0); f.h.object3D.visible = false; H.wait = true; p.figs.push(H);
+        return H;
+      }
+      p.figure = function (spec, o) { o = o || {}; var f = env.body(spec, !!spec.work, false); return f ? handle(f, o) : null; };
+      p.creature = function (what, o) { o = o || {}; var f = env.creature(what, { ghost: o.ghost }); return f ? handle(f, o) : null; };
+      p.label = function (text, at, cls) {
+        var el = document.createElement('div'); el.className = 'plabel ' + (cls || ''); el.textContent = text; env.overlay.appendChild(el);
+        var l = { el: el, w: { x: at.x, y: at.y, z: at.z }, set: function (t) { if (el.textContent !== t) el.textContent = t; }, at: function (x, y, z) { l.w.x = x; l.w.y = y; l.w.z = z; }, remove: function () { el.remove(); var i = p.labels.indexOf(l); if (i >= 0) p.labels.splice(i, 1); } };
+        p.labels.push(l); return l;
+      };
+      p.once = function (key, fn) { if (p.onceKeys[key]) return false; p.onceKeys[key] = true; fn(); return true; };
+      p.burst = function (x, y, z, col, n, k) { env.BU.burst(x, y, z, col, n, k); };
+      return p;
+    }
+
+    // the queue of pieces: shaders asked for, then waited on, then pictures sent, one picture a frame; whatever is ready goes in
+    function pump(R, cam) {
+      var t0 = performance.now();
+      for (var i = 0; i < P.wait.length && performance.now() - t0 < 5; i++) {
+        var w = P.wait[i];
+        if (w.hold.userData.taken) { P.wait.splice(i--, 1); P.pend--; continue; }
+        if (w.st === 0) {
+          try { w.mats = Array.from(R.compile(w.o3, cam, scene)); } catch (e) { w.mats = []; }
+          w.tex = []; w.o3.traverse(function (m) { if (!m.material) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && w.tex.indexOf(mt[k]) < 0) w.tex.push(mt[k]); }); }); });
+          w.st = 1; continue;
+        }
+        var ok = w.mats.every(function (m) { var pr = R.properties.get(m).currentProgram; return !pr || !pr.isReady || pr.isReady(); });
+        if (!ok && performance.now() - w.t0 < 5000) continue;
+        if (w.tex.length) { try { R.initTexture(w.tex.shift()); } catch (e) { /* drawn later then */ } continue; }
+        w.hold.add(w.o3); P.wait.splice(i--, 1); P.pend--;
+        if (w.hold.userData.wantContact) { var bb = new T.Box3().setFromObject(w.o3); w.hold.worldToLocal(bb.min); w.hold.worldToLocal(bb.max); P.contact((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2, Math.abs(bb.max.x - bb.min.x), Math.abs(bb.max.z - bb.min.z), 1, w.hold); }
+        if (w.o.glint) glint(w.hold);
+        if (w.o.onReady) w.o.onReady(w.o3);
+      }
+    }
+    // a new piece: dust off the floor round it, a warm glint over it, and it settles into place
+    function glint(h) {
+      var bb = new T.Box3().setFromObject(h); if (bb.isEmpty()) return;
+      var c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3()), t0 = P.t, y0 = h.position.y;
+      for (var i = 0; i < 7; i++) env.BU.burst(c.x + (Math.random() - 0.5) * s.x, bb.min.y + 0.03, c.z + (Math.random() - 0.5) * s.z + 0.04, 0xb8a486, 9, 0.55);
+      env.BU.burst(c.x, c.y + s.y * 0.2, c.z + s.z * 0.4, 0xffd890, 26, 0.75);
+      var sp = P.glow(c.x, c.y, bb.max.z + 0.06, Math.max(s.x, s.y) * 2.1, 0xffc878, 0), p = P;
+      p.anims.push(function () { var u = (p.t - t0) / 1.5; if (u > 1.1) return; u = Math.min(1, u); h.position.y = y0 + 0.07 * Math.pow(1 - Math.min(1, u * 2.4), 2); sp.material.opacity = 0.75 * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u); if (u >= 1) sp.visible = false; });
+    }
+
+    function show(id) {
+      if (P && P.def.id === id) return; hide();
+      def = DEFS[id]; if (!def) return;
+      P = def.live = makeP(def); P.group.visible = false; scene.add(P.group); dataStr = ''; cs = null; hero.spot = null; hero.to = null;
+    }
+    function hide() {
+      if (!P) return;
+      var p = P; P = null; def.live = null; def = null; p.dead = true;
+      p.figs.slice().forEach(function (H) { env.drop(H.f); }); p.labels.slice().forEach(function (l) { l.el.remove(); });
+      pool.forEach(function (q) { q.L.intensity = 0; q.afk = null; });
+      // (shapes that belong to others - a prop's shared mesh, the soft shadow - are taken out before the rest is freed)
+      var all = [p.group].concat(p.gone); p.wait.forEach(function (w) { all.push(w.o3); });
+      all.forEach(function (g) {
+        var sh = []; g.traverse(function (m) { if (m.userData.afkShared && (!m.parent || !m.parent.userData.afkShared)) sh.push(m); }); sh.forEach(function (m) { if (m.parent) m.parent.remove(m); });
+        if (g.userData.afkShared) return;
+        g.traverse(function (m) { if (m.isSprite && m.material) { m.material.dispose(); m.material.map = null; } });
+        try { S.release(g); } catch (e) { console.warn('place: release ' + (e && e.message || e)); }
+      });
+      if (p.group.parent) p.group.parent.remove(p.group);
+    }
+    function spotOf() { return def && (def.spots[P.focus] || def.spots[def.first] || def.spots[Object.keys(def.spots)[0]]); }
+    function focus(f) { if (P) P.focus = f && def.spots[f] ? f : def.first || Object.keys(def.spots)[0]; }
+    function sync(data) {
+      if (!P || !data) return; var s = JSON.stringify(data); if (s === dataStr) return;
+      var was = P.data; dataStr = s; P.data = JSON.parse(s);
+      try { if (def.sync) def.sync(P, P.data, was); } catch (e) { console.warn('place ' + def.id + ' sync: ' + (e && e.stack || e)); }
+    }
+
+    // ---- the lights: the pooled ones go to the lamps nearest what the camera looks at
+    function lamps(dt) {
+      if (!pool.length) return;
+      var on = P.lamps.filter(function (l) { return l.on && l.k > 0; });
+      on.forEach(function (l) { l.s = Math.hypot(l.x - cs.tx, (l.z - cs.tz) * 0.5) / Math.sqrt(0.3 + l.k) - (pool.some(function (q) { return q.afk === l; }) ? 0.12 : 0); });
+      on.sort(function (a, b) { return a.s - b.s; }); var top = on.slice(0, pool.length);
+      pool.forEach(function (q) {
+        q.f = q.f || 0;
+        if (q.afk && top.indexOf(q.afk) >= 0) { q.f = Math.min(1, q.f + dt / 0.3); }
+        else { q.f = Math.max(0, q.f - dt / 0.2); if (q.f <= 0) { q.afk = null; for (var i = 0; i < top.length; i++) if (!pool.some(function (r) { return r.afk === top[i]; })) { q.afk = top[i]; break; } } }
+        var l = q.afk; if (!l) { q.L.intensity = 0; return; }
+        q.L.position.set(l.x, l.y, l.z); q.L.color.setHex(l.col); q.L.distance = l.dist; q.L.decay = 1.6;
+        var t = P.t, fk = 1 + l.fl * (0.55 * Math.sin(t * 11 + l.ph) + 0.3 * Math.sin(t * 17.3 + l.ph * 2) + 0.15 * Math.sin(t * 29 + l.ph));
+        q.L.intensity = l.k * q.f * fk;
+      });
+    }
+
+    // ---- the camera: along the spot's own line, as far off as what must be seen (fit) needs in the part of the banner that is free
+    function camera(dt, cam, w, h, fov, free) {
+      var sp = spotOf(), c = sp.cam, tan = Math.tan(fov * Math.PI / 360), D = Math.hypot(c.x - c.tx, c.y - c.ty, c.z - c.tz) || 1, k = 1;
+      var fw = Math.max(0.2, free.x1 - free.x0), fh = Math.max(0.2, free.y1 - free.y0);
+      if (sp.fit) k = Math.max(sp.fit[0] / (2 * tan * (w / h) * fw), sp.fit[1] / (2 * tan * fh)) / D;
+      var want = { x: c.tx + (c.x - c.tx) * k, y: c.ty + (c.y - c.ty) * k, z: c.tz + (c.z - c.tz) * k, tx: c.tx, ty: c.ty, tz: c.tz }, ox = (free.x0 + free.x1) / 2, oy = (free.y0 + free.y1) / 2;
+      if (!cs) { cs = want; off.x = ox; off.y = oy; }
+      var far = Math.hypot(want.tx - cs.tx, want.tz - cs.tz), a = 1 - Math.exp(-dt * (far > 3 ? 2.4 : 3.2));
+      for (var q in want) cs[q] += (want[q] - cs[q]) * a;
+      off.x += (ox - off.x) * a; off.y += (oy - off.y) * a;
+      var dr = def.drift == null ? 0.05 : def.drift, yaw = dr * Math.sin(P.t * 0.13), dx = cs.x - cs.tx, dz = cs.z - cs.tz, br = 1 + 0.01 * Math.sin(P.t * 0.23);
+      cam.fov = fov; cam.position.set(cs.tx + (dx * Math.cos(yaw) + dz * Math.sin(yaw)) * br, cs.y, cs.tz + (dz * Math.cos(yaw) - dx * Math.sin(yaw)) * br); cam.lookAt(cs.tx, cs.ty, cs.tz);
+      cam.setViewOffset(w, h, (0.5 - off.x) * w, (0.5 - off.y) * h, w, h); cam.updateMatrixWorld(true);
+      P.cam = cs;
+      return { cx: cs.tx, cz: cs.tz, ly: cs.ty, D: cam.position.distanceTo(V.set(cs.tx, cs.ty, cs.tz)), yaw: 0 };
+    }
+
+    // ---- the hero: at the spot's own place, else the place's; walking there when it is near, from just outside the view when it is far
+    function heroStep(dt) {
+      var sp = spotOf(), st = sp.stand !== undefined ? sp.stand : def.stand; if (!st) return null;
+      var key = st.x + ',' + st.z;
+      if (hero.spot === null) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.walk = false; }
+      else if (hero.spot !== key) { hero.spot = key; hero.walk = true; var dx0 = st.x - hero.x, lim = 2.3; if (Math.abs(dx0) > lim) { hero.x = st.x - Math.sign(dx0) * lim; hero.z = def.aisle != null ? def.aisle : st.z; } hero.leg = 0; }
+      if (hero.walk) {
+        // (along the aisle in front of the walls, then to the place itself)
+        var ai = def.aisle != null && Math.abs(st.x - hero.x) > 0.5 ? def.aisle : null, tx = ai != null ? st.x : st.x, tz = ai != null ? ai : st.z;
+        var ex = tx - hero.x, ez = tz - hero.z, d = Math.hypot(ex, ez), v = 1.0 * dt;
+        if (ai != null && Math.abs(ez) > 0.04) { ex = Math.sign(ex) * Math.min(Math.abs(ex), Math.abs(ez)); d = Math.hypot(ex, ez); }
+        if (d <= v + 0.005) { if (ai == null) { hero.x = st.x; hero.z = st.z; hero.walk = false; } } else { hero.x += ex / d * v; hero.z += ez / d * v; hero.rot = Math.atan2(ex, ez); }
+      }
+      return { x: hero.x, z: hero.z, y: st.y || 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : st.clip || 'idle', place: true };
+    }
+
+    function frame(dt, R, cam) {
+      if (!P) return; P.t += dt; if (P.wait.length) pump(R, cam);
+      P.group.visible = env.SC ? env.SC.ready : true;
+      for (var i = 0; i < P.anims.length; i++) P.anims[i](P.t, dt);
+      P.figs.forEach(function (H) { if (H.wait && H.f.ready) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); } H.f.h.update(dt); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, dt); if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false; });
+      if (cs) lamps(dt);
+      try { if (def.update) def.update(P, dt); } catch (e) { P.once('updErr', function () { console.warn('place ' + def.id + ' update: ' + (e && e.stack || e)); }); }
+    }
+    function labels(w, h) {
+      if (!P) return;
+      P.labels.forEach(function (l) { var q = env.project(l.w.x, l.w.y, l.w.z), on = P.group.visible && q[2] < 1 && q[0] > -80 && q[0] < w + 80; l.el.style.display = on ? '' : 'none'; if (on) l.el.style.transform = 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) translate(-50%,-100%)'; });
+    }
+    function info() {
+      if (!P) return null;
+      var n = 0; P.group.traverse(function (m) { if (m.isMesh) n++; });
+      return { id: def.id, focus: P.focus, ready: !!(P.group.visible && P.data && !P.pend), pending: P.pend, meshes: n, lamps: P.lamps.filter(function (l) { return l.on; }).length, lit: pool.filter(function (q) { return q.afk; }).length, figures: P.figs.length,
+        cam: cs ? { tx: +cs.tx.toFixed(2), z: +cs.z.toFixed(2) } : null, hero: { x: +hero.x.toFixed(2), z: +hero.z.toFixed(2), walk: hero.walk }, extra: def.info ? def.info(P) : null };
+    }
+    return { show: show, hide: hide, focus: focus, sync: sync, frame: frame, camera: camera, labels: labels, heroStep: heroStep, info: info, get P() { return P; }, get def() { return def; } };
+  }
+
+  window.AFKPlaces = { add: add, get: function (id) { return DEFS[id] || null; }, ids: function () { return Object.keys(DEFS); }, create: create, UPM: UPM };
+})();

@@ -13,6 +13,8 @@
  *     .setHero({cls, people, gear})    the hero's look: class, people, worn items ({slot: {tier, rar, base, fam}}); rebuilt when it changes
  *     .setCompanion({kind, fam}|null)  the Stalker's beast (wolf | hawk | panther | bear) or the Hexbinder's Bound Spirit, by the hero in fights
  *     .setContext(ctx)                 {mode:'fight', zone} | {mode:'work', trade, tier}: the place, its light, the station
+ *                                      | {mode:'place', id, focus}: a place of places3d.js (the house, the realm's), its state by .placeData
+ *     .placeData(data)                 the shown place's state (ui.placeData: plain JSON)
  *     .sync(v)                         every frame: {phase, foe} from view(): spawns or drops the foe figure to match
  *     .events(list)                    the rules' events of this frame, in order
  *     .frame(dt)                       advance (game seconds: main scales dt by its time scale) and draw
@@ -224,6 +226,11 @@
     // the hero at work (work3d.js): tools in hand, work clothes, the trade's motion; heroSpec: the last setHero
     var heroSpec = null, heroLookNow = null;
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
+    // the 3D places (places3d.js: the house, the realm's places): shown for { mode: 'place', id, focus }
+    var PL = window.AFKPlaces ? window.AFKPlaces.create({ T: T, D3: D3, scene: scene, SC: SC, BU: BU, overlay: overlay, get BODY() { return BODY; }, project: function (x, y, z) { return project(x, y, z); },
+      body: function (spec, work) { return placeBody(spec, work); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && o2.ghost) f.onReady = function () { ghostly(f); }; return f; }, drop: function (f) { dropFig(f); } }) : null;
+    var sunK = 0.6;
+    function inPlace() { return !!(PL && ctx.mode === 'place'); }
     function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
     // the realistic bodies (body3d.js, AFKBody.BODIES / WORK): a class's own design in its own race in fights, the race's work-clothes
     // body at work; everyone else DC3D's own figure
@@ -260,16 +267,29 @@
 
     // the tiers a body tints by and the pieces its look shows (a helm when the head slot is worn, the cape when DC3D's look has one)
     function bodyOpt(spec, look, work) { return bodyOptOf(spec, look, work); }
+    // at home: the race's work-clothes body with nothing in hand (DC3D's figure in plain cloth where a race has no body)
+    function homeLook(look) {
+      var L2 = JSON.parse(JSON.stringify(look)), g = L2.gear || (L2.gear = {}); ['head', 'cape', 'weapon', 'offhand', 'ranged', 'arms'].forEach(function (k) { delete g[k]; }); L2.ranged = false;
+      g.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; return L2;
+    }
+    function atHome() { var d = inPlace() && window.AFKPlaces.get(ctx.id); return !!(d && d.home); }
+    // a hero body for a place (a rival on a plinth, a shopper): in the class's gear, or (work) in the race's work clothes
+    function placeBody(spec, work) {
+      var look = heroLook(spec); if (work) look = homeLook(look);
+      var f = mkFig('hero', look); if (!f) return null; f.look = look; f.work = null;
+      if (BODY) BODY.set(f, bodyFor(spec, work), bodyOpt(spec, look, work)); return f;
+    }
     function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk, window.AFKBody.gearSet(spec, false)); var wk = bodyFor(spec, true); if (wk) BODY.want(wk, null); refreshLook();
       // (the head slot's switch alone: the same figure, its body dressed again)
-      if (BODY && !working()) [hero, heroNext].forEach(function (f0) { var o0 = f0 && !f0.dead && f0.bodyKey && f0.bodyOpt, on = window.AFKBody.headOn(spec.cls, spec.headgear); if (o0 && o0.set && o0.headOn !== on) { var n0 = {}; for (var k0 in o0) n0[k0] = o0[k0]; n0.headOn = on; BODY.set(f0, f0.bodyKey, n0); } });
+      if (BODY && !working() && !atHome()) [hero, heroNext].forEach(function (f0) { var o0 = f0 && !f0.dead && f0.bodyKey && f0.bodyOpt, on = window.AFKBody.headOn(spec.cls, spec.headgear); if (o0 && o0.set && o0.headOn !== on) { var n0 = {}; for (var k0 in o0) n0[k0] = o0[k0]; n0.headOn = on; BODY.set(f0, f0.bodyKey, n0); } });
     }
     // the look shown: the worn gear in fights (and while viewing a place), the trade's work look at work
     function refreshLook() {
       if (!heroSpec) return;
       var look = heroLook(heroSpec);
       if (working()) look = WK.look(look, heroSpec, ctx.trade, ctx.tier);
-      var key = JSON.stringify(look);
+      var home = atHome(); if (home) look = homeLook(look);
+      var key = (home ? 'home' : '') + JSON.stringify(look);
       if (key === heroKey) {
         // (the same clothes for the next trade - a cloth chest kept at the brazier and at the shrine: no new figure, but its tools are the new trade's)
         if (working()) [heroNext || hero].forEach(function (f0) { if (f0 && f0.work) f0.work = ctx.trade; });
@@ -279,7 +299,7 @@
       var f = mkFig('hero', look);
       if (!f) return;
       f.look = look; f.work = working() ? ctx.trade : null;
-      if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work), bodyOpt(heroSpec, look, !!f.work));
+      if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work || home), bodyOpt(heroSpec, look, !!f.work || home));
       if (!hero) { hero = f; return; }
       // the new look swaps in once it is built (the old one stays up meanwhile)
       f.h.object3D.visible = false;
@@ -362,16 +382,15 @@
 
     // ------------------------------------------------------------- the place
     function setContext(c) {
+      if (c.mode === 'place' && PL && window.AFKPlaces.get(c.id)) { setPlace(c); return; }
       var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.tier || 1));
       if (key === ctxKey) return;
-      ctxKey = key; ctx = c;
+      ctxKey = key; if (inPlace()) leavePlace(); ctx = c;
       var reg = c.mode === 'fight' ? ZONE_REGION[c.zone] || 'beast' : WORK_REGION[c.trade] || 'construct';
       if (reg !== region) {
         region = reg;
         var B = LIGHT[reg] || LIGHT.dungeon;
-        L.hemi.color.setHex(B.hemi[0]); L.hemi.groundColor.setHex(B.hemi[1]); L.hemi.intensity = B.hemi[2];
-        L.key.color.setHex(B.key[0]); L.key.intensity = B.key[1]; L.rim.color.setHex(B.rim[0]); L.rim.intensity = B.rim[1];
-        if (L.torch) { L.torch.intensity = B.torch; L.torch.visible = B.torch > 0.05; }
+        setLight(B);
         if (SC) SC.setRegion(reg);
       }
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
@@ -380,6 +399,27 @@
       if (c.mode === 'work' || c.preview) { if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop()); sched.length = 0; }
       refreshLook();
     }
+    function setLight(B) {
+      L.hemi.color.setHex(B.hemi[0]); L.hemi.groundColor.setHex(B.hemi[1]); L.hemi.intensity = B.hemi[2];
+      L.key.color.setHex(B.key[0]); L.key.intensity = B.key[1]; L.rim.color.setHex(B.rim[0]); L.rim.intensity = B.rim[1];
+      if (L.torch) { L.torch.intensity = Math.max(0.06, B.torch); L.torch.visible = true; }   // (never out of the scene: a light fewer rebuilds every shader)
+      sun.intensity = B.sun == null ? sunK : B.sun;
+    }
+    // a place of places3d.js: its shell is a region of scenery3d ('place:<id>'), the rest the manager's; a new focus only moves the camera
+    function setPlace(c) {
+      var key = 'pl:' + c.id, d = window.AFKPlaces.get(c.id);
+      if (key !== ctxKey) {
+        ctxKey = key; if (inPlace()) leavePlace(); ctx = c; region = 'place:' + c.id;
+        setLight(d.light || LIGHT.human); PL.show(c.id);
+        if (SC) { SC.setRegion(region); SC.setHazard(0); }
+        setStation(null, 1); if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop()); sched.length = 0;
+        for (var i = 0; i < arrows.length; i++) { arrows[i].busy = false; arrows[i].g.visible = false; }
+        for (var j = 0; j < texts.length; j++) texts[j].el.remove(); texts.length = 0;
+        refreshLook();
+      }
+      ctx = c; PL.focus(c.focus);
+    }
+    function leavePlace() { PL.hide(); cam.clearViewOffset(); camS = null; if (hero) { hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
     // the work station by the hero: the ore rock (mining: a boulder with the tier's crystals growing out of it) or the quarry laid
     // down on the hunting ground (skinning: a beast of the tier, fallen); the other trades' stations are part of their place
     function setStation(trade, tier) {
@@ -755,6 +795,7 @@
       }
     }
     function heroPos() {
+      if (inPlace()) return PL.heroStep(0) || { x: 0, z: 0, rot: 0, hide: true };
       if (working()) { var wp = WK.place(ctx.trade, station, Math.PI / 2 - FACE, WK.sizeOf(hero)); if (wp) return wp; }
       if (ctx.mode === 'work' && ctx.trade === 'fishing') return { x: FISH_STAND.x, z: FISH_STAND.z, rot: Math.atan2(FISH.x - FISH_STAND.x, FISH.z - FISH_STAND.z) };
       return { x: 0, z: HERO_Z, rot: Math.PI / 2 - FACE };
@@ -780,6 +821,7 @@
     }
     function camUpdate(dt) {
       var w = box.clientWidth, h = box.clientHeight;
+      if (inPlace() && !camHold) return PL.camera(dt, cam, w, h, FOV, (o.free && o.free()) || { x0: 0.05, x1: 0.95, y0: 0.05, y1: 0.95 });
       cam.aspect = w / Math.max(1, h); cam.fov = FOV; cam.updateProjectionMatrix();
       var S = subjects(), x0 = 1e9, x1 = -1e9, z = 0, H = 0;
       for (var i = 0; i < S.length; i++) { x0 = Math.min(x0, S[i].x - S[i].r); x1 = Math.max(x1, S[i].x + S[i].r); z += S[i].z; H = Math.max(H, S[i].H); }
@@ -836,9 +878,14 @@
       if (riseAt && Tm >= riseAt) heroRise();
       // the hero
       if (hero) {
-        var hp = heroPos(), ho = hero.h.object3D;
+        var plc = inPlace(), hp = plc ? PL.heroStep(dt) || { x: 0, z: 0, rot: 0, hide: true } : heroPos(), ho = hero.h.object3D;
+        if (plc) {
+          ho.visible = !hp.hide && !!SC && SC.ready && !heroNext;
+          if (hero.ready && alive(hero) && hp.clip && hero.placeClip !== hp.clip) { hero.placeClip = hp.clip; hero.h.play(hp.clip); }
+          hp.lift = hp.y || 0;
+        }
         ho.position.set(hp.x, hp.lift || 0, hp.z);
-        stepAt(hp);
+        stepAt(plc ? null : hp);
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
@@ -892,6 +939,7 @@
       sun.position.copy(sunDir).multiplyScalar(10).add(target.position);
       var sc = sun.shadow.camera, Rr = 6; sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 24; sc.updateProjectionMatrix();
       if (L.torch) L.torch.position.set(cs.cx - 1.8, 1.6, cs.cz + 1.4);
+      if (PL && inPlace()) PL.frame(dt, R, cam);
       if (SC) {
         SC.frame(dt, { camera: cam, D0: cs.D, e: cam.position.y, cx: cs.cx }, R);
         floor.visible = !SC.ready;
@@ -905,6 +953,7 @@
       if (R.getContext().isContextLost()) return false;
       R.render(scene, cam);
       updateTexts();
+      if (inPlace()) PL.labels(w, h);
       var now = performance.now(); fps.n++; if (!fps.t) fps.t = now; if (now - fps.t >= 1000) { fps.v = fps.n * 1000 / (now - fps.t); fps.n = 0; fps.t = now; }
       return true;
     }
@@ -947,6 +996,8 @@
       setCompanion: setCompanion,
       reset: reset,
       setContext: setContext,
+      placeData: function (d) { if (inPlace()) PL.sync(d); },
+      get places() { return PL; },
       sync: sync,
       events: function (list) { for (var i = 0; i < list.length; i++) { try { onEvent(list[i]); } catch (e) { console.warn('scene event ' + list[i].type + ': ' + (e && e.stack || e)); } } },
       frame: frame,
@@ -963,13 +1014,14 @@
           hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, step: stepBox && stepBox.visible ? +(stepBox.scale.y * stepBox.userData.h).toFixed(3) : 0, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
+          place: inPlace() ? PL.info() : null, lights: (function () { var n = 0; scene.traverse(function (m) { if (m.isLight && m.visible) n++; }); return n; })(),
           texts: texts.length, fps: +fps.v.toFixed(1), lamp: +lampL.intensity.toFixed(3), camD: camS ? +camS.D.toFixed(2) : 0,
           renderer: { calls: ri.render.calls, triangles: ri.render.triangles, programs: ri.programs ? ri.programs.length : 0 }
         };
       },
       dispose: function () {
         if (disposed) return; disposed = true;
-        dropFig(hero); dropFig(heroNext); dropFig(foe); dropFig(pet); if (station && station.fig) dropFig(station.fig); corpses.forEach(dropFig);
+        dropFig(hero); dropFig(heroNext); dropFig(foe); dropFig(pet); if (inPlace()) PL.hide(); if (station && station.fig) dropFig(station.fig); corpses.forEach(dropFig);
         if (FX) FX.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
         try { R.dispose(); R.forceContextLoss(); } catch (e) { /* ignore */ }
         canvas.remove(); overlay.remove();

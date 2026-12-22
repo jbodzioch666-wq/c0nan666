@@ -2629,6 +2629,7 @@ function create(o) {
     background: bg,
     QUALITY,
     setRegion(key) { if (disposed) return; if (cur && cur.key === key) return; start(key); },
+    get pool() { return pool; },   // (Depthcrawl AFK: the pooled lights, for a place that hands them round itself - places3d.js)
     setHazard(level) { const v = Math.max(0, +level || 0); HZ.value = v; if (cur && cur.hz) cur.hz.visible = v > 0; },
     get hazard() { return HZ.value; },
     setCalm(on) { calm = !!on; },
