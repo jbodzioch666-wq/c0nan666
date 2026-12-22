@@ -805,7 +805,7 @@
       r.hips.position.z = K2.hz0;   // (DC3D never sets it: the last frame's step in to the work goes)
       // the pieces this trade wants on this figure
       var C = (S && CLOTHES[trade]) || {}, tt = toolTier(trade, spec, ctx && ctx.tier), live = S && blend > 0 && fig.work === trade;   // (only on the work look: a fight figure keeps its weapon)
-      var tKey = live ? S.tool + ':' + tt.tier + ':' + tt.temper + ':' + (artData(S.tool) ? 'a' : 'f') : '';
+      var tKey = live && S.tool ? S.tool + ':' + tt.tier + ':' + tt.temper + ':' + (artData(S.tool) ? 'a' : 'f') : '';
       if (tKey !== K2.toolKey) { dropPiece(K2.tool); K2.tool = tKey ? mount(K2, K2.gR, S.tool, tt, fig) : null; K2.toolKey = tKey; }
       var oKey = live && S.off && artData(S.off) ? S.off + ':' + tt.tier : '';
       if (oKey !== K2.offKey) { dropPiece(K2.off); K2.off = oKey ? mount(K2, K2.gL, S.off, tt, fig) : null; K2.offKey = oKey; }
@@ -976,14 +976,16 @@
       }
     }
     // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
-    function place(trade, station, rot0, sz) {
+    // (at {x, z}: a station of its own - the house's bench, its anvil - in place of the trade's place)
+    function place(trade, station, rot0, sz, at) {
       var S = TRADES[trade]; if (!S || S.at == null) return null;
       // (fishing: on the bank, facing where the float lands)
       if (S.fish) return { x: FISH_STAND.x, z: FISH_STAND.z, rot: Math.atan2(STATION.fishing.x - FISH_STAND.x, STATION.fishing.z - FISH_STAND.z) };
-      var rot = S.rot != null ? S.rot : rot0;
+      var rot = S.rot != null && !at ? S.rot : rot0;
       var key = fullKey(S, S.at === 'H' ? 'H' : S.track[0][1], sz);
       var pc = key.p || key.g; if (!pc) return null;
-      var st = STATION[trade];
+      var st = at || STATION[trade];
+      if (at) trade = '';
       if (trade === 'mining' && station) st = { x: station.x - 0.22, z: station.z + 0.04 };
       if (trade === 'skinning' && station) st = { x: station.x - 0.13, z: station.z };
       var cs = Math.cos(rot), sn = Math.sin(rot);

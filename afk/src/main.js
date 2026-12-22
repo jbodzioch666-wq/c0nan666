@@ -117,6 +117,8 @@
     if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return { mode: 'work', trade: R.trade, tier: R.tier }; }
     return null;   // no task: the place stays as it was
   }
+  // the coat or plumage bought at the Exchange for the companion of a kind (realm.unlocks), or null
+  function coatOf(fam) { var u = (S.realm && S.realm.unlocks) || [], c = null; u.forEach(function (k) { if (D.UNLOCKS[k] && D.UNLOCKS[k].pet === fam) c = k; }); return c; }
   var ctxShown = null, viewNote = null;
   function sameCtx(a, b) { return !!(a && b && a.mode === b.mode && (a.mode === 'place' ? a.id === b.id : a.mode === 'fight' ? a.zone === b.zone : a.trade === b.trade)); }
   // a place picked in the left menu (a trade page, the Combat page's zone) shown for a while when the hero is not there (ui.viewPlace)
@@ -135,7 +137,7 @@
       viewNote.setAttribute('data-k', k); viewNote.textContent = t;
       if (pd) { var b = document.createElement('button'); b.className = 'btn xs ghost'; b.textContent = back; b.addEventListener('click', function () { ui.placeLeave(); }); viewNote.appendChild(b); }
     }
-    viewNote.style.display = pv ? '' : 'none';
+    viewNote.classList.toggle('place', !!pd); viewNote.style.display = pv ? '' : 'none';
   }
   // the shown place's state, asked of the UI a few times a second and at once when the place or the save changes (ui.placeDirty)
   var pdAt = 0, pdId = null;
@@ -147,7 +149,7 @@
   function syncScene(v) {
     if (!scene) return;
     scene.setHero(heroSpec());
-    if (scene.setCompanion) scene.setCompanion(v.pet);
+    if (scene.setCompanion) scene.setCompanion(v.pet ? Object.assign({ coat: coatOf(v.pet.fam) }, v.pet) : null);
     var pv = previewCtx();
     noteView(pv);
     var c = pv || context() || (ctxShown && !ctxShown.preview ? ctxShown : null) || { mode: 'fight', zone: A.zoneForLevel(S.hero.lvl).id };

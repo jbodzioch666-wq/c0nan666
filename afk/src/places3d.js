@@ -79,7 +79,7 @@
 
     function makeP(d) {
       var root = new T.Group(); root.name = 'afkPlace:' + d.id;
-      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], figs: [], labels: [], gone: [], pend: 0, wait: [], onceKeys: {}, dead: false };
+      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], figs: [], labels: [], gone: [], pend: 0, wait: [], show: [], done: {}, onceKeys: {}, dead: false };
       function set(o3, o) {
         o3.position.set(o.x || 0, o.y || 0, o.z || 0); if (o.rot) o3.rotation.y = o.rot;
         if (o.scale != null) { if (Array.isArray(o.scale)) o3.scale.set(o.scale[0], o.scale[1], o.scale[2]); else o3.scale.setScalar(o.scale); }
@@ -146,12 +146,17 @@
         return H;
       }
       p.figure = function (spec, o) { o = o || {}; var f = env.body(spec, !!spec.work, false); return f ? handle(f, o) : null; };
-      p.creature = function (what, o) { o = o || {}; var f = env.creature(what, { ghost: o.ghost }); return f ? handle(f, o) : null; };
+      p.creature = function (what, o) { o = o || {}; var f = env.creature(what, { ghost: o.ghost, coat: o.coat }); return f ? handle(f, o) : null; };
       p.label = function (text, at, cls) {
         var el = document.createElement('div'); el.className = 'plabel ' + (cls || ''); el.textContent = text; env.overlay.appendChild(el);
         var l = { el: el, w: { x: at.x, y: at.y, z: at.z }, set: function (t) { if (el.textContent !== t) el.textContent = t; }, at: function (x, y, z) { l.w.x = x; l.w.y = y; l.w.z = z; }, remove: function () { el.remove(); var i = p.labels.indexOf(l); if (i >= 0) p.labels.splice(i, 1); } };
         p.labels.push(l); return l;
       };
+      // where the hero stands to work a trade at a station (units), turned yaw: {x, z, rot, lift}; the hero's size against a man; what they do now
+      p.workAt = function (trade, at, yaw) { return env.workAt ? env.workAt(trade, at, yaw) : null; }; p.heroSize = function () { return env.size ? env.size() : 1; }; p.hero = null;
+      // (a big part of the still shell: its shaders asked for now, drawn from the first frames one at a time, the nearest first)
+      p.part = function (g, x) { env.compile(g); g.userData.big = true; g.userData.px = x; g.visible = false; p.pend++; p.show.push(g); p.show.sort(function (a, b) { return (b.userData.big ? 1 : 0) - (a.userData.big ? 1 : 0) || Math.abs((a.userData.px || 0) - p.lookX()) - Math.abs((b.userData.px || 0) - p.lookX()); }); return g; };
+      p.lookX = function () { var q = d.spots[p.focus]; return q ? q.cam.tx : 0; };
       p.once = function (key, fn) { if (p.onceKeys[key]) return false; p.onceKeys[key] = true; fn(); return true; };
       p.burst = function (x, y, z, col, n, k) { env.BU.burst(x, y, z, col, n, k); };
       return p;
@@ -164,14 +169,22 @@
         var w = P.wait[i];
         if (w.hold.userData.taken) { P.wait.splice(i--, 1); P.pend--; continue; }
         if (w.st === 0) {
-          try { w.mats = Array.from(R.compile(w.o3, cam, scene)); } catch (e) { w.mats = []; }
+          // (a mesh at a time, and only a material not asked for yet: one new program a frame)
+          if (!w.list) { w.list = []; w.mats = []; w.o3.traverse(function (m) { if (m.material) w.list.push(m); }); }
+          var asked = false;
+          while (w.list.length && !asked) { var me = w.list.shift(); (Array.isArray(me.material) ? me.material : [me.material]).forEach(function (mt) { var k = mt.uuid + (me.isSkinnedMesh ? 's' : ''); if (P.done[k]) { w.mats.push(mt); return; } P.done[k] = true; asked = true; try { R.compile(me, cam, scene); w.mats.push(mt); } catch (e) { /* when it is drawn */ } }); }
+          if (w.list.length) break;
+          if (asked) { w.st = 0.5; break; }
+          w.st = 0.5;
+        }
+        if (w.st === 0.5) {
           w.tex = []; w.o3.traverse(function (m) { if (!m.material) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && w.tex.indexOf(mt[k]) < 0) w.tex.push(mt[k]); }); }); });
           w.st = 1; continue;
         }
         var ok = w.mats.every(function (m) { var pr = R.properties.get(m).currentProgram; return !pr || !pr.isReady || pr.isReady(); });
         if (!ok && performance.now() - w.t0 < 5000) continue;
         if (w.tex.length) { try { R.initTexture(w.tex.shift()); } catch (e) { /* drawn later then */ } continue; }
-        w.hold.add(w.o3); P.wait.splice(i--, 1); P.pend--;
+        w.hold.add(w.o3); P.wait.splice(i--, 1); if (w.o.glint) P.pend--; else { w.o3.visible = false; P.show.push(w.o3); }
         if (w.hold.userData.wantContact) { var bb = new T.Box3().setFromObject(w.o3); w.hold.worldToLocal(bb.min); w.hold.worldToLocal(bb.max); P.contact((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2, Math.abs(bb.max.x - bb.min.x), Math.abs(bb.max.z - bb.min.z), 1, w.hold); }
         if (w.o.glint) glint(w.hold);
         if (w.o.onReady) w.o.onReady(w.o3);
@@ -180,11 +193,16 @@
     // a new piece: dust off the floor round it, a warm glint over it, and it settles into place
     function glint(h) {
       var bb = new T.Box3().setFromObject(h); if (bb.isEmpty()) return;
-      var c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3()), t0 = P.t, y0 = h.position.y;
-      for (var i = 0; i < 7; i++) env.BU.burst(c.x + (Math.random() - 0.5) * s.x, bb.min.y + 0.03, c.z + (Math.random() - 0.5) * s.z + 0.04, 0xb8a486, 9, 0.55);
-      env.BU.burst(c.x, c.y + s.y * 0.2, c.z + s.z * 0.4, 0xffd890, 26, 0.75);
-      var sp = P.glow(c.x, c.y, bb.max.z + 0.06, Math.max(s.x, s.y) * 2.1, 0xffc878, 0), p = P;
-      p.anims.push(function () { var u = (p.t - t0) / 1.5; if (u > 1.1) return; u = Math.min(1, u); h.position.y = y0 + 0.07 * Math.pow(1 - Math.min(1, u * 2.4), 2); sp.material.opacity = 0.75 * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u); if (u >= 1) sp.visible = false; });
+      var c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3()), t0 = P.t, y0 = h.position.y, p0 = P;
+      // (puffs of dust along its foot, a few motes of light rising off it)
+      for (var i = 0; i < 6; i++) (function (i) {
+        var m = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: 0xb09a78, transparent: true, depthWrite: false, opacity: 0 })), x = c.x + ((i + 0.5) / 6 - 0.5) * (s.x + 0.1), v = (i / 5 - 0.5) * 0.25; P.group.add(m);
+        p0.anims.push(function () { var u = (p0.t - t0 - i * 0.03) / 1.1; if (u < 0 || u > 1.2) return; u = Math.min(1, u); m.position.set(x + v * u, bb.min.y + 0.03 + 0.1 * u, bb.max.z + 0.03); m.scale.setScalar(0.12 + 0.3 * Math.sqrt(u)); m.material.opacity = 0.42 * Math.min(1, u * 8) * (1 - u); m.visible = u < 1; });
+        var g = P.glow(x, c.y, bb.max.z + 0.05, 0.03 + (i % 3) * 0.012, 0xffd890, 0);
+        p0.anims.push(function () { var u = (p0.t - t0 - i * 0.05) / 1.3; if (u < 0 || u > 1.2) return; u = Math.min(1, u); g.position.set(x + 0.04 * Math.sin(u * 5 + i), bb.min.y + s.y * (0.2 + (i * 0.37 % 0.6)) + 0.22 * u, bb.max.z + 0.05); g.material.opacity = Math.sin(u * Math.PI); g.visible = u < 1; });
+      })(i);
+      var sp = P.glow(c.x, c.y, bb.max.z + 0.06, Math.max(s.x, s.y) * 2.1, 0xffc878, 0), p = P, gk = 0.75 / Math.max(1, Math.sqrt(P.wait.length + (P.glints = (P.glints || 0) + 1)) * 0.6);
+      p.anims.push(function () { var u = (p.t - t0) / 1.5; if (u > 1.1) return; u = Math.min(1, u); h.position.y = y0 + 0.07 * Math.pow(1 - Math.min(1, u * 2.4), 2); sp.material.opacity = gk * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u); if (u >= 1 && sp.visible) { sp.visible = false; p.glints--; } });
     }
 
     function show(id) {
@@ -253,21 +271,34 @@
     function heroStep(dt) {
       var sp = spotOf(), st = sp.stand !== undefined ? sp.stand : def.stand; if (!st) return null;
       var key = st.x + ',' + st.z;
-      if (hero.spot === null) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.walk = false; }
-      else if (hero.spot !== key) { hero.spot = key; hero.walk = true; var dx0 = st.x - hero.x, lim = 2.3; if (Math.abs(dx0) > lim) { hero.x = st.x - Math.sign(dx0) * lim; hero.z = def.aisle != null ? def.aisle : st.z; } hero.leg = 0; }
-      if (hero.walk) {
-        // (along the aisle in front of the walls, then to the place itself)
-        var ai = def.aisle != null && Math.abs(st.x - hero.x) > 0.5 ? def.aisle : null, tx = ai != null ? st.x : st.x, tz = ai != null ? ai : st.z;
-        var ex = tx - hero.x, ez = tz - hero.z, d = Math.hypot(ex, ez), v = 1.0 * dt;
-        if (ai != null && Math.abs(ez) > 0.04) { ex = Math.sign(ex) * Math.min(Math.abs(ex), Math.abs(ez)); d = Math.hypot(ex, ez); }
-        if (d <= v + 0.005) { if (ai == null) { hero.x = st.x; hero.z = st.z; hero.walk = false; } } else { hero.x += ex / d * v; hero.z += ez / d * v; hero.rot = Math.atan2(ex, ez); }
+      if (hero.spot === null) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.st = st; hero.walk = false; }
+      else if (hero.spot !== key) {
+        // (out the way they came in - a stand's `via`, points from the aisle to it - along the aisle, and in to the new place; the way from far off
+        // starts just out of view)
+        var dx0 = st.x - hero.x, lim = dx0 > 0 ? 1.95 : 1.7, ai = def.aisle, far = Math.abs(dx0) > lim, pts = [], old = hero.st || st, inn = st.via || [];
+        if (far) { hero.x = st.x - Math.sign(dx0) * lim; hero.z = ai != null ? ai : st.z; } else if (!hero.walk) (old.via || []).slice().reverse().forEach(function (q) { pts.push(q); });
+        if (ai != null) { var fr = pts.length ? pts[pts.length - 1] : [hero.x, hero.z], to = inn.length ? inn[0] : [st.x, st.z]; if (Math.abs(to[0] - fr[0]) > 0.3 || inn.length) { pts.push([fr[0] + Math.sign(to[0] - fr[0]) * Math.min(Math.abs(to[0] - fr[0]), Math.abs(ai - fr[1])) * 0.6, ai]); pts.push([to[0], ai]); } }
+        inn.forEach(function (q) { pts.push(q); }); pts.push([st.x, st.z]);
+        hero.spot = key; hero.st = st; hero.path = pts; hero.walk = true; hero.arrive = 0;
       }
-      return { x: hero.x, z: hero.z, y: st.y || 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : st.clip || (def.home ? 'ease' : 'idle'), seat: st.seat, place: true };
+      var k = env.size ? env.size() : 1, step = 0.27 * (0.35 + 0.65 * k);
+      if (hero.walk && dt > 0) {
+        var v = 0.66 * (0.45 + 0.55 * k) * dt, q = hero.path[0], ex = q[0] - hero.x, ez = q[1] - hero.z, d = Math.hypot(ex, ez);
+        while (d <= v + 0.01 && hero.path.length > 1) { hero.path.shift(); q = hero.path[0]; ex = q[0] - hero.x; ez = q[1] - hero.z; d = Math.hypot(ex, ez); }
+        if (d <= v + 0.005) { hero.x = st.x; hero.z = st.z; hero.walk = false; }
+        else { hero.x += ex / d * v; hero.z += ez / d * v; hero.rot = Math.atan2(ex, ez); hero.ph = ((hero.ph || 0) + v / (2 * step)) % 1; }
+      }
+      if (!hero.walk) hero.arrive = (hero.arrive || 0) + dt;
+      // (arrived: turned to the work first, then at it)
+      var at = !hero.walk && (hero.arrive > 0.35 || !hero.path);
+      return P.hero = { x: hero.x, z: hero.z, y: (hero.walk ? 0 : st.y || 0), lift: at ? st.lift || 0 : 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : at ? st.clip || (def.home ? 'ease' : 'idle') : 'ease', seat: st.seat, foot: st.foot, book: at && st.book, ph: hero.ph || 0, step: step, trade: at ? st.trade || null : null, tier: st.tier, place: true };
     }
 
     function frame(dt, R, cam) {
       if (!P) return; P.t += dt; if (P.wait.length) pump(R, cam);
       P.group.visible = env.SC ? env.SC.ready : true;
+      // (a few pieces a frame are drawn for the first time, not a whole house in one)
+      for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { var o3 = P.show.shift(); o3.visible = true; P.pend--; if (o3.userData.big) break; }
       for (var i = 0; i < P.anims.length; i++) P.anims[i](P.t, dt);
       P.figs.forEach(function (H) { if (H.wait && H.f.ready) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); } H.f.h.update(dt); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, dt); if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false; });
       if (cs) lamps(dt);

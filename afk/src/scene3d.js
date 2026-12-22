@@ -228,7 +228,7 @@
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
     // the 3D places (places3d.js: the house, the realm's places): shown for { mode: 'place', id, focus }
     var PL = window.AFKPlaces ? window.AFKPlaces.create({ T: T, D3: D3, scene: scene, SC: SC, BU: BU, overlay: overlay, get BODY() { return BODY; }, project: function (x, y, z) { return project(x, y, z); },
-      body: function (spec, work) { return placeBody(spec, work); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && o2.ghost) f.onReady = function () { ghostly(f); }; return f; }, drop: function (f) { dropFig(f); } }) : null;
+      body: function (spec, work) { return placeBody(spec, work); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && (o2.ghost || o2.coat)) f.onReady = function () { if (o2.ghost) ghostly(f); if (o2.coat) coat(f, o2.coat); }; return f; }, drop: function (f) { dropFig(f); }, workAt: function (trade, at, rot) { return WK && hero ? WK.place(trade, null, rot, WK.sizeOf(hero), at) : null; }, size: function () { return hero && hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1; }, compile: function (g) { try { R.compile(g, cam, scene); } catch (e) { /* when it is shown */ } } }) : null;
     var sunK = 0.6;
     function inPlace() { return !!(PL && ctx.mode === 'place'); }
     function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
@@ -316,9 +316,9 @@
     }
     // the companion: built once per kind, shown in fights only
     function setCompanion(c) {
-      var key = c ? (c.kind === 'spirit' ? 'spirit' : c.fam) : '';
-      if (key === petKey) return;
-      petKey = key;
+      var key = c ? (c.kind === 'spirit' ? 'spirit' : c.fam) : '', pk = key + (c && c.coat ? ':' + c.coat : '');
+      if (pk === petKey) return;
+      petKey = pk;
       if (pet) { dropFig(pet); pet = null; }
       var M = COMPANION[key]; if (!M) return;
       var f = mkFig('pet', entryByName(M.nm, M.roster), { scale: M.scale });
@@ -326,8 +326,22 @@
       f.ghost = !!M.ghost; f.key = key;
       f.h.object3D.position.set(PET_POS.x, 0, PET_POS.z);
       f.h.object3D.rotation.y = Math.PI / 2 - 0.15;
-      f.onReady = function () { if (f.ghost) ghostly(f); };
+      f.onReady = function () { if (f.ghost) ghostly(f); if (c.coat) coat(f, c.coat); };
       pet = f;
+    }
+    // a coat of the Exchange over the companion's own (its light and shade kept, its colour changed): the kennel shows it too (house3d.js)
+    var COAT = { pet_ashwolf: { col: [0.62, 0.65, 0.7], k: 0.92, lift: 0.75 }, pet_frosthawk: { col: [1.25, 1.36, 1.5], k: 0.94, lift: 0.6 } };
+    function coat(f, id) {
+      var C = COAT[id]; if (!C || !f.h) return;
+      f.h.object3D.traverse(function (m) {
+        if (!m.isMesh || !m.material || m.userData.afkCoat === id) return; m.userData.afkCoat = id;
+        var one = function (mt) {
+          var c2 = mt.clone(), was = mt.onBeforeCompile, ck = mt.customProgramCacheKey ? mt.customProgramCacheKey() : '';
+          c2.onBeforeCompile = function (sh, r) { if (was) was.call(mt, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  { float cl = pow(max(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0), ' + C.lift.toFixed(2) + '); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(' + C.col.map(function (v) { return v.toFixed(3); }).join(', ') + ') * cl, ' + C.k.toFixed(2) + '); }'); };
+          c2.customProgramCacheKey = function () { return ck + '|afkcoat:' + id; }; return c2;
+        };
+        m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); m.userData.afkOwn = true;
+      });
     }
     // the Bound Spirit: see-through, a cold glow
     function ghostly(f) {
@@ -419,24 +433,46 @@
       }
       ctx = c; PL.focus(c.focus);
     }
-    function leavePlace() { PL.hide(); cam.clearViewOffset(); camS = null; if (hero) { homePose(hero, null); hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
-    // at ease in a place: DC3D's idle holds the arms out for a weapon; with nothing in the hands they hang ('ease'), or the hero sits ('sit',
-    // seat: the seat's height in units) - laid over DC3D's idle after it has posed, so the breath and the looks about stay
-    function homePose(f, clip, seat) {
+    function leavePlace() { PL.hide(); cam.clearViewOffset(); camS = null; homeWork = null; if (hero) { homePose(hero, null); hero.work = null; if (WK) WK.detach(hero); hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
+    // the hero in a place, laid over DC3D's idle after it has posed (the breath and the looks about stay): 'ease' the arms hanging (DC3D holds
+    // them out for a weapon), 'sit' on a seat (hp.seat, units; hp.foot: how high the feet rest), 'walk' (hp.ph: the steps taken - the feet stand
+    // still on the floor while the body goes over them). The trades' and the house's own small motions are work3d's.
+    var LV = new T.Vector3();
+    // a leg to a foot's place (z forward, y up, figure's frame): hip and knee in the leg's own plane, the sole kept level (pitch: turned)
+    function legTo(O, Lg, z, y, pitch) {
+      if (!Lg.ankle) return; if (!Lg.afkL) { O.updateMatrixWorld(true); var h0 = Lg.hip.getWorldPosition(new T.Vector3()), k0 = Lg.knee.getWorldPosition(new T.Vector3()), a0 = Lg.ankle.getWorldPosition(new T.Vector3()); Lg.afkL = [h0.distanceTo(k0), k0.distanceTo(a0)]; }
+      Lg.hip.updateWorldMatrix(true, false); O.worldToLocal(Lg.hip.getWorldPosition(LV));
+      var A = Lg.afkL[0], B = Lg.afkL[1], dz = z - LV.z, dy = LV.y - y, d = Math.min((A + B) * 0.998, Math.max(Math.abs(A - B) * 1.02 + 0.01, Math.hypot(dz, dy)));
+      var kn = Math.PI - Math.acos(Math.max(-1, Math.min(1, (A * A + B * B - d * d) / (2 * A * B)))), th = Math.acos(Math.max(-1, Math.min(1, (A * A + d * d - B * B) / (2 * A * d))));
+      var hx = -(Math.atan2(dz, dy) + th); Lg.hip.rotation.set(hx, 0, (Lg.s || 1) * 0.03); Lg.knee.rotation.set(kn, 0, 0); Lg.ankle.rotation.set(-(hx + kn) + (pitch || 0), 0, 0);
+    }
+    function homePose(f, clip, hp) {
       var r = f && f.ready && f.h.e && f.h.e.rig; if (!r || !r.arms || !r.legs) return;
-      var on = clip === 'ease' || clip === 'sit' ? clip : null; if (!on && !f.homePosed) return;
+      var on = clip === 'ease' || clip === 'sit' || clip === 'walk' ? clip : null; if (!on && !f.homePosed) return;
+      var O = f.h.object3D, sz = (f.h.e.dcH || 0.86) / 0.86, q = f.h.t || 0, ank = Math.max(0.01, r.afkAnkleY || 0.035), ph = (hp && hp.ph || 0) * Math.PI * 2, book = !!(hp && hp.book);
+      if (!on) { r.arms.forEach(function (A) { A.sh.rotation.y = 0; A.el.rotation.y = 0; A.hand.rotation.set(0, 0, 0); }); r.hips.rotation.set(0, 0, 0); r.legs.forEach(function (Lg) { Lg.hip.rotation.y = 0; Lg.hip.rotation.z = 0; if (Lg.ankle) Lg.ankle.rotation.set(0, 0, 0); }); f.homePosed = null; return; }
       r.arms.forEach(function (A, i) {
-        var s = A.s || (i ? 1 : -1), q = f.h.t || 0;
-        if (!on) { A.sh.rotation.y = 0; A.el.rotation.y = 0; A.hand.rotation.set(0, 0, 0); return; }
-        if (on === 'ease') { A.sh.rotation.set(0.06 + 0.015 * Math.sin(q * 1.1 + i), 0, s * 0.13); A.el.rotation.set(-0.24, -s * 0.5, 0); A.hand.rotation.set(-0.04, -s * 0.9, 0); }
-        else { A.sh.rotation.set(-0.3 + 0.01 * Math.sin(q * 1.1 + i), 0, s * 0.2); A.el.rotation.set(-1.08, -s * 0.7, 0); A.hand.rotation.set(-0.1, -s * 0.9, 0); }
+        var s = A.s || (i ? 1 : -1), b = 0.015 * Math.sin(q * 1.1 + i);
+        if (on === 'sit' && book) { A.sh.rotation.set(-0.42 + b * 0.5, 0, s * 0.02); A.el.rotation.set(-1.28, -s * 0.35, 0); A.hand.rotation.set(-0.1, -s * 0.5, 0); }
+        else if (on === 'sit') { A.sh.rotation.set(-0.3 + b * 0.6, 0, s * 0.16); A.el.rotation.set(-0.98, -s * 0.7, 0); A.hand.rotation.set(-0.1, -s * 0.9, 0); }
+        else { var sw = on === 'walk' ? 0.3 * Math.sin(ph + (s > 0 ? Math.PI : 0)) : 0; A.sh.rotation.set(0.05 + b - sw, 0, s * 0.12); A.el.rotation.set(-0.24 - Math.max(0, sw) * 0.7, -s * 0.5, 0); A.hand.rotation.set(-0.04, -s * 0.9, 0); }
       });
+      if (on === 'ease') { if (f.homePosed && f.homePosed !== 'ease') { r.hips.rotation.set(0, 0, 0); r.legs.forEach(function (Lg) { Lg.hip.rotation.y = 0; }); } f.homePosed = on; return; }
+      O.updateMatrixWorld(true); O.worldToLocal(r.hips.getWorldPosition(LV)); var y = Math.max(0.01, LV.y);
       if (on === 'sit') {
-        var h = f.h.object3D; h.updateMatrixWorld(true); r.hips.getWorldPosition(tmpV); var y = tmpV.y - h.position.y;
-        if (y > 0.01) r.hips.position.y *= ((seat || 0.22) + 0.045) / y;
-        r.hips.rotation.set(-0.06, 0, 0);
-        r.legs.forEach(function (Lg, i) { var s = Lg.s || (i ? 1 : -1); Lg.hip.rotation.set(-1.42 - 0.1 * i, 0, s * 0.13); Lg.knee.rotation.set(1.38 - 0.16 * i, 0, 0); if (Lg.ankle) Lg.ankle.rotation.set(0.08 + 0.16 * i, 0, 0); });
-      } else if (f.homePosed === 'sit') { r.hips.rotation.set(0, 0, 0); r.legs.forEach(function (Lg) { Lg.hip.rotation.y = 0; Lg.hip.rotation.z = 0; }); }
+        r.hips.position.y *= ((hp.seat || 0.22) + 0.045 * sz) / y; r.hips.rotation.set(-0.05, 0, 0); O.updateMatrixWorld(true);
+        r.legs.forEach(function (Lg, i) { legTo(O, Lg, (0.2 + 0.045 * i) * Math.max(0.62, sz), (hp.foot || 0) + ank, 0); });
+        if (book && r.head) r.head.rotation.x = 0.42 + 0.03 * Math.sin(q * 0.4);
+      } else {
+        // (a step is hp.step long: the standing foot goes back under the body as fast as the body goes on)
+        var st = hp.step || 0.3; r.hips.position.y *= 0.972 + 0.012 * Math.cos(ph * 2); r.hips.rotation.set(0, 0.07 * Math.sin(ph), 0); if (r.torso) { r.torso.rotation.x = 0.04; r.torso.rotation.y = -0.09 * Math.sin(ph); } O.updateMatrixWorld(true);
+        r.legs.forEach(function (Lg) {
+          var s = Lg.s || 1, u = (((hp.ph || 0) + (s > 0 ? 0.5 : 0)) % 1 + 1) % 1, z, up = 0, pt = 0;
+          if (u < 0.5) { z = st * (0.5 - u * 2); pt = u < 0.08 ? -0.25 * (1 - u / 0.08) : u > 0.4 ? 0.4 * (u - 0.4) / 0.1 : 0; up = u > 0.4 ? 0.02 * (u - 0.4) / 0.1 : 0; }
+          else { var w = (u - 0.5) * 2, e = w * w * (3 - 2 * w); z = st * (-0.5 + e); up = 0.055 * Math.sin(Math.PI * w) * sz + 0.02 * (1 - w); pt = 0.4 * (1 - w) - 0.25 * w; }
+          legTo(O, Lg, z + 0.01, ank + up, pt);
+        });
+      }
       f.homePosed = on;
     }
     // the work station by the hero: the ore rock (mining: a boulder with the tier's crystals growing out of it) or the quarry laid
@@ -900,18 +936,20 @@
         var plc = inPlace(), hp = plc ? PL.heroStep(dt) || { x: 0, z: 0, rot: 0, hide: true } : heroPos(), ho = hero.h.object3D;
         if (plc) {
           ho.visible = !hp.hide && !!SC && SC.ready && !heroNext;
-          if (hero.ready && alive(hero) && hp.clip && hero.placeClip !== hp.clip) { hero.placeClip = hp.clip; hero.h.play(hp.clip === 'walk' ? 'walk' : 'idle'); }
-          hp.lift = hp.y || 0;
+          if (hero.ready && alive(hero) && hp.clip && hero.placeClip !== hp.clip) { hero.placeClip = hp.clip; hero.h.play('idle'); }
+          hp.lift = (hp.y || 0) + (hp.lift || 0);
         }
         ho.position.set(hp.x, hp.lift || 0, hp.z);
-        stepAt(plc ? null : hp);
+        stepAt(hp);
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
         if (BODY) BODY.update(hero, dt);
-        if (plc && !hp.hide) homePose(hero, hp.clip, hp.seat);
+        if (plc && !hp.hide) homePose(hero, hp.clip, hp);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
-        if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash });
+        // (in a place: the trade or the small motion the hero is about there, hp.trade)
+        if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1 } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
+        else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash });
       }
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
       if (lk > 0) lampL.position.copy(tmpS);
@@ -957,7 +995,7 @@
       target.position.set(cs.cx, 0, cs.cz); target.updateMatrixWorld();
       L.key.position.copy(keyDir).multiplyScalar(8).add(target.position);
       sun.position.copy(sunDir).multiplyScalar(10).add(target.position);
-      var sc = sun.shadow.camera, Rr = 6; sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 24; sc.updateProjectionMatrix();
+      var sc = sun.shadow.camera, Rr = inPlace() && PL.def && PL.def.shadow || 6; sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 24; sc.updateProjectionMatrix();
       if (L.torch) L.torch.position.set(cs.cx - 1.8, 1.6, cs.cz + 1.4);
       if (PL && inPlace()) PL.frame(dt, R, cam);
       if (SC) {
@@ -978,6 +1016,8 @@
       return true;
     }
 
+    var homeWork = null;
+    function placeImpact(tr, tip, last) { if (tip && WORK_BURST[tr] || tr === 'smithing') workImpact(tr, tip, last); }
     // a stroke lands (work3d.js): chips of ore, sparks off the anvil, a splash, chips of wood, the shrine's glow ...
     function workImpact(tr, tip, last) {
       if (!tip) return;

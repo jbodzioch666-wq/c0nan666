@@ -3,6 +3,7 @@
  "armour_stand": {"pick": 61400}, "weapon_rack": {"pick": 64503}, "whetstone_wheel": {"pick": 61600}, "workbench": {"pick": 61701},
  "tanning_frame": {"pick": 61801}, "loom_big": {"pick": 61902}, "yarn_basket": {"pick": 62002}, "copper_still": {"pick": 62102},
  "herb_shelf": {"pick": 62202}, "herb_bed": {"pick": 62301}, "dog_kennel": {"pick": 62402}, "bookcase_full": {"pick": 62501},
- "reading_desk": {"pick": 64700}, "vault_door": {"pick": 62700}, "coin_chest": {"pick": 62800}, "trophy_board": {"pick": 62901},
- "house_shrine": {"pick": 63001}, "forge_bellows": {"pick": 64601}
+ "reading_desk": {"pick": 64700}, "vault_door": {"pick": 62700}, "coin_chest": {"pick": 62800}, "trophy_board": {"pick": 62901, "gear": {"tris": 1400, "res": 1024}},
+ "house_shrine": {"pick": 63001}, "forge_bellows": {"pick": 64601},
+ "dust_sheet_a": {"pick": 63200}, "dust_sheet_b": {"pick": 63300}, "dust_sheet_c": {"pick": 63400}
 }

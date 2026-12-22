@@ -411,7 +411,8 @@
     // the arrows over the banner with the spot's words between them
     var navEl = null;
     function placeNav() {
-      var pv = ui.viewPlace(), def = pv && pv.mode === 'place' ? window.AFKPlaces.get(pv.id) : null, on = !!(def && def.order && def.order.length);
+      var pv = ui.viewPlace(); if (st8.page === 'house') markRoom(pv);
+      var def = pv && pv.mode === 'place' ? window.AFKPlaces.get(pv.id) : null, on = !!(def && def.order && def.order.length);
       if (!on) { if (navEl) navEl.style.display = 'none'; return; }
       if (!navEl) {
         navEl = document.createElement('div'); navEl.className = 'placenav'; navEl.innerHTML = '<button data-d="-1" title="Previous (left arrow)" aria-label="Previous">&#8249;</button><span></span><button data-d="1" title="Next (right arrow)" aria-label="Next">&#8250;</button>';
@@ -420,6 +421,8 @@
       navEl.style.display = ''; var f = pv.focus || def.first || def.order[0], t = def.label ? def.label(f, ui.placeData(pv.id)) : '';
       if (sig.placeNav !== t) { sig.placeNav = t; navEl.children[1].textContent = t; }
     }
+    // the card of the room the banner looks at is marked
+    function markRoom(pv) { var f = st8.page === 'house' && pv && pv.mode === 'place' ? pv.focus || 'hearth' : ''; Array.prototype.forEach.call(el.page.querySelectorAll('.room'), function (c) { c.classList.toggle('seen', c.getAttribute('data-room') === f); }); }
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       var pv = ui.viewPlace(); if (!pv || pv.mode !== 'place' || !document.getElementById('modal').classList.contains('hidden')) return;
@@ -974,6 +977,14 @@
       return h;
     }
 
+    // a room's card under the mouse (resting there a moment), or clicked, turns the banner to that room
+    var hovRoom = null, hovT = 0;
+    el.page.addEventListener('mousemove', function (e) {
+      var c = st8.page === 'house' && e.target.closest('.room'), id = c ? c.getAttribute('data-room') : null; if (id === hovRoom) return;
+      hovRoom = id; clearTimeout(hovT); if (id) hovT = setTimeout(function () { if (hovRoom === id && st8.page === 'house' && st8.placeOff !== 'house') ui.placeSpot('house', id); }, 220);
+    });
+    el.page.addEventListener('mouseleave', function () { hovRoom = null; clearTimeout(hovT); });
+    el.page.addEventListener('click', function (e) { var c = st8.page === 'house' && e.target.closest('.room'); if (c) ui.placeSpot('house', c.getAttribute('data-room')); });
     // the hero's house as the 3D place shows it (house3d.js): plain JSON of the save
     function houseData(S) {
       var g = {}; ['weapon', 'offhand', 'head', 'chest', 'legs', 'hands', 'feet'].forEach(function (sl) { var it = S.gear[sl]; if (it) g[sl] = { base: it.base, tier: it.tier, rar: it.rar, fam: it.fam || (D.BASES[it.base] && D.BASES[it.base].fam) || null }; });
@@ -1810,7 +1821,7 @@
           if (res && res.ok) toast((D.TOOLS[tt] ? D.TOOLS[tt].name : (SLOT_LONG[tt] || SLOT_NAME[tt]) + ' slot') + ' tempered to rank ' + res.rank + '.');
           break;
         // house
-        case 'build': var rid = id; res = game.act(function (S) { return A.buildRoom(S, rid); }); if (res && res.ok) toast(D.ROOMS[rid].name + (res.level > 1 ? ' raised to level ' + res.level : ' built') + '.'); break;
+        case 'build': var rid = id; res = game.act(function (S) { return A.buildRoom(S, rid); }); if (res && res.ok) ui.placeSpot('house', rid); if (res && res.ok) toast(D.ROOMS[rid].name + (res.level > 1 ? ' raised to level ' + res.level : ' built') + '.'); break;
         // loadouts
         case 'losave':
           var nm = (($('#loName') || {}).value || '').trim();

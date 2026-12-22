@@ -51,15 +51,18 @@
     var T = K.T, S = K.S, M = P.mats;
     K.sky({ top: 0x2c3a62, horizon: 0xe09a6c, moon: [-0.5, 0.32, -1], moonCol: 0xfff0dc }); yield;
     K.skyline({ kind: 'hills', col: 0x59506c, seed: 13, r: 46, h: 5.5, layer: 2 }); K.skyline({ kind: 'trees', col: 0x35333f, seed: 9, r: 40, h: 3.8, layer: 0 }); yield;
-    var put = function (B, cast) { var g = B.done(); g.scale.setScalar(U); return K.add(g, { cast: cast !== false }); };
+    var put = function (B, cast, x) { var g = B.done(); g.scale.setScalar(U); K.add(g, { cast: cast !== false }); g.children.forEach(function (m) { if (/plaster|boards|ceil|flags|earth|soil|glowroom|green/.test(m.name)) m.castShadow = false; }); return P.part(g, (x || 0) * U); };
     // the ground outside, seen through the windows and over the yard's wall
-    var B = J.maker(T, S, M, 5); B.face('soil', { to: '+y', a0: -110, a1: 170, b0: -130, b1: ZB - 0.3, at: -0.05, step: 5, ao: function () { return 0.9; } }); B.face('soil', { to: '+y', a0: -110, a1: -W / 2, b0: ZB - 0.3, b1: 4, at: -0.05, step: 2, ao: function () { return 0.9; } }); put(B, false); yield;
+    var B = J.maker(T, S, M, 5); B.face('earth', { to: '+y', a0: -110, a1: 170, b0: -130, b1: ZB - 0.3, at: -0.05, step: 5, ao: function () { return 0.9; } }); [[-110, -W / 2], [X.shrine + W / 2, 170]].forEach(function (q) { B.face('earth', { to: '+y', a0: q[0], a1: q[1], b0: ZB - 0.3, b1: 8, at: -0.05, step: 4 }); }); put(B, false); yield;
     for (var i = 0; i < IDS.length; i++) {
       var id = IDS[i], C = SHELL[id]; if (C.yard) continue;
-      B = J.maker(T, S, M, 100 + i); (function (B, C, i, id) { B.at(X[id], 0, 0, 0, function () { indoors(B, C, i, id); }); })(B, C, i, id); put(B); yield;
+      B = J.maker(T, S, M, 100 + i); (function (B, C, i, id) { B.at(X[id], 0, 0, 0, function () { indoors(B, C, i, id); }); })(B, C, i, id); yield; put(B, true, X[id]); yield;
       if (C.win) { glass(K, P, id, C); yield; }
     }
-    B = J.maker(T, S, M, 300); yard(B); put(B); yield; yardGreen(K); yield;
+    B = J.maker(T, S, M, 300); yard(B); yield; put(B, true, X.garden + W / 2); yield;
+    B = J.maker(T, S, M, 400); front(B); yield; put(B, true, -4); yield;
+    P.lamp(-2.67 * U, 1.7 * U, -0.8 * U, CANDLE, 1.7, 3.4 * U, 0.1); P.lamp(-3.4 * U, 1.0 * U, -0.95 * U, 0xff9c50, 1.2, 2.6 * U, 0.06); K.glowAt(-2.67 * U, 1.73 * U, -0.95 * U, 0.3, CANDLE, 0.6); K.glowAt(-3.35 * U, 1.0 * U, -1.2 * U, 0.9, 0xff9040, 0.28);
+    yardGreen(K); yield;
   }
   // a room: floor, back wall with its window, ceiling and beams, the wall on its left side (and its right one at a wing's end)
   function indoors(B, C, i, id) {
@@ -104,6 +107,30 @@
     if (right !== 'stone') { B.box('dark', 0.17, 0.12, z1 - ZB, x, 0.86, (z1 + ZB) / 2); B.box('dark', 0.16, 0.13, z1 - ZB, x, 0.07, (z1 + ZB) / 2); }
     if (!inner) { B.face(left, { to: '-x', a0: z1, a1: 0.6, b0: 2.1, b1: H, at: x - t / 2, ao: ao }); B.face(right, { to: '+x', a0: z1, a1: 0.6, b0: 2.1, b1: H, at: x + t / 2, ao: ao }); B.box('dark', 0.18, 0.14, 1.8, x, 2.12, -0.24); }
   }
+  // the house's front at its gable end, where the page opens: an entry of timber and plaster with a shingled roof, the door ajar and lit, a lantern by
+  // it, a window with a light in it, a flagged path to the road, a picket fence, a bench and a tub of flowers
+  function front(B) {
+    var x0 = -5.7, x1 = -2.36, z = -1.35, h = 2.35, dx = -3.35, dw = 0.92, dh = 1.98, wx = -4.75, i, k, ao = function (x, y) { return (0.6 + 0.4 * Math.min(1, y / 0.5)) * (0.65 + 0.35 * Math.min(1, (h + 0.1 - y) / 0.5)); };
+    B.face('plaster', { to: '+z', a0: x0, a1: x1, b0: 0, b1: h, at: z, holes: [[dx - dw / 2, dx + dw / 2, 0, dh], [wx - 0.36, wx + 0.36, 1.0, 1.8]], step: 0.22, ao: ao });
+    B.face('stone', { to: '+z', a0: x0, a1: dx - dw / 2, b0: 0, b1: 0.5, at: z + 0.05, ao: ao }); B.face('stone', { to: '+z', a0: dx + dw / 2, a1: x1, b0: 0, b1: 0.5, at: z + 0.05, ao: ao }); [[(x0 + dx - dw / 2) / 2, dx - dw / 2 - x0], [(x1 + dx + dw / 2) / 2, x1 - dx - dw / 2]].forEach(function (q) { B.box('stone', q[1], 0.05, 0.08, q[0], 0.5, z + 0.035); });
+    B.face('plaster', { to: '-x', a0: -4.6, a1: z, b0: 0, b1: h, at: x0, ao: function (x, y) { return 0.7 * ao(0, y); } });
+    [x0 + 0.08, dx - dw / 2 - 0.09, dx + dw / 2 + 0.09, x1 - 0.06].forEach(function (x) { B.box('dark', 0.16, h, 0.12, x, h / 2, z + 0.05); }); B.box('dark', x1 - x0, 0.16, 0.13, (x0 + x1) / 2, h - 0.08, z + 0.05); B.box('dark', dw + 0.3, 0.16, 0.15, dx, dh + 0.08, z + 0.05); B.box('dark', 1.35, 0.1, 0.09, -4.75, 0.93, z + 0.045); B.box('dark', 0.1, 1.3, 0.09, -5.35, 1.55, z + 0.03, 0, 0, 0.5);
+    // the door, open a third: warm light in the gap behind it
+    B.face('glowroom', { to: '+z', a0: dx - dw / 2, a1: dx + dw / 2, b0: 0, b1: dh, at: z - 0.35, step: 0.1, ao: function (x, y) { return 0.1 + 0.55 * Math.exp(-(Math.pow((y - 1.15) / 0.62, 2) + Math.pow((x - dx - 0.1) / 0.5, 2))); } }); [-1, 1].forEach(function (s) { B.box('oak', 0.03, dh, 0.36, dx + s * dw / 2, dh / 2, z - 0.17); });
+    B.at(dx - dw / 2 + 0.02, 0, z + 0.02, -0.95, function () { for (i = 0; i < 5; i++) B.box('oak', 0.17, dh - 0.05, 0.05, 0.09 + i * 0.176, dh / 2, 0); [0.35, 1.6].forEach(function (y) { B.box('iron', 0.72, 0.06, 0.014, 0.38, y, 0.032); B.box('iron', 0.72, 0.06, 0.014, 0.38, y, -0.032); }); B.tor('iron', 0.05, 0.01, 0.78, 1.0, 0.045); });
+    B.box('stone', 1.35, 0.13, 0.5, dx, 0.06, z + 0.28);
+    // the window with its shutters, a candle in it
+    B.box('glowroom', 0.72, 0.8, 0.02, wx, 1.4, z - 0.16, 0, 0, 0, { col: [0.5, 0.36, 0.22] }); [-0.36, 0, 0.36].forEach(function (q) { B.box('dark', 0.045, 0.86, 0.06, wx + q, 1.4, z); }); [1.0, 1.4, 1.8].forEach(function (y) { B.box('dark', 0.78, y === 1.4 ? 0.025 : 0.05, 0.06, wx, y, z); }); [-1, 1].forEach(function (s) { for (i = 0; i < 3; i++) B.box('green', 0.115, 0.84, 0.025, wx + s * (0.46 + i * 0.12), 1.4, z + 0.05 + i * 0.012, 0, s * -0.12); }); B.box('oak', 0.95, 0.05, 0.2, wx, 0.98, z + 0.09); for (i = 0; i < 5; i++) B.herb(wx - 0.32 + i * 0.16, 1.0, z + 0.12, 0.08, 0.16, 10, [0.2, 0.3, 0.12], [[0.7, 0.2, 0.2], [0.8, 0.7, 0.3], [0.7, 0.65, 0.75]][i % 3]);
+    // the roof: courses of shingles over the entry, a barge board
+    var L = x1 - x0 + 0.5, n = 9; for (k = 0; k < n; k++) { var u = k / n, yy = h - 0.12 + u * 1.25, zz = z + 0.42 - u * 1.5; for (i = 0; i < Math.round(L / 0.2); i++) B.box('old', 0.192, 0.026, 0.3, x0 - 0.22 + (i + (k % 2 ? 0.5 : 0) + 0.5) * 0.2, yy + B.R() * 0.012, zz, 0.69, (B.R() - 0.5) * 0.03, 0); }
+    B.box('dark', L, 0.13, 0.04, x0 - 0.22 + L / 2, h - 0.17, z + 0.53); B.box('dark', 0.05, 0.15, 2.0, x0 - 0.24, h + 0.5, z - 0.32, 0.69, 0, 0);
+    // by the door: a bench, a tub of flowers, a barrel, the milk can; the lantern on its bracket
+    B.bench(-4.72, z + 0.42, 1.05, 0, 'old', 0.44); B.barrel(-2.68, 0, z + 0.42, 0.2, 0.52, { open: 'navy', m: 'old' }); B.lathe('clay', [[0, 0], [0.12, 0], [0.17, 0.24], [0.185, 0.27], [0, 0.23]], -4.0, 0, z + 0.42, 18); B.herb(-4.0, 0.24, z + 0.42, 0.2, 0.36, 30, [0.2, 0.32, 0.14], [0.75, 0.3, 0.35]);
+    B.box('iron', 0.025, 0.025, 0.3, dx + 0.68, 1.95, z + 0.24); B.tube('iron', [[dx + 0.68, 1.72, z + 0.1], [dx + 0.68, 1.82, z + 0.2], [dx + 0.68, 1.94, z + 0.3]], 0.009, { n: 8 }); B.lantern(dx + 0.68, 1.9, z + 0.36);
+    // the path of flags to us, a picket fence with its gate open
+    for (i = 0; i < 26; i++) { var pz = z + 0.75 + Math.floor(i / 2) * 0.33, px = dx + (i % 2 ? 0.24 : -0.24) + (B.R() - 0.5) * 0.1 - (pz + 1) * 0.12; B.geo('flags', new B.T.CylinderGeometry(0.2 + B.R() * 0.05, 0.22 + B.R() * 0.05, 0.05, 7), px, -0.03 + B.R() * 0.012, pz, 0, B.R() * 3, 0, [1.15, 1, 0.75], { box: true }); }
+    for (i = 0; i < 17; i++) { var fx = -9.2 + i * 0.3; if (fx > -4.4) break; B.box('old', 0.075, 0.72, 0.022, fx, 0.34, 0.15, 0, 0, (B.R() - 0.5) * 0.05); B.geo('old', new B.T.ConeGeometry(0.053, 0.09, 4), fx, 0.74, 0.15, 0, PI / 4, 0, [1, 1, 0.3], { box: true }); if (i % 5 === 0) B.box('old', 0.09, 0.9, 0.09, fx, 0.4, 0.1); } [0.2, 0.52].forEach(function (y) { B.box('old', 4.8, 0.06, 0.03, -6.85, y, 0.12); });
+  }
   // the glass and what comes through it: the last of the sun on the sill and the floor
   function glass(K, P, id, C) {
     var T = K.T, w = C.win, x = X[id] + w[0], y = (w[2] + w[3]) / 2;
@@ -126,11 +153,12 @@
     var T = K.T, R = K.rng(77), n = 5200, A = new Float32Array(n * 4), Bb = new Float32Array(n * 4), k = 0, a = X.garden - W / 2 + 0.1, b = X.kennel + W / 2 - 0.1;
     while (k < n) { var x = a + R() * (b - a), z = ZB + 0.05 + R() * 2.25, kn = x > X.garden + W / 2; if (kn && R() < 0.45) continue; A.set([x * U, 0, z * U, R()], k * 4); Bb.set([0.025 + R() * (z < ZB + 0.3 ? 0.11 : 0.04), 0.006 + R() * 0.005, R() * 6.283, 0.2 + R() * 0.3], k * 4); k++; }
     // the meadow by the gable, a fence along it
-    var n2 = 5000, A2 = new Float32Array(n2 * 4), B2 = new Float32Array(n2 * 4); for (k = 0; k < n2; k++) { A2.set([(-2.45 - Math.pow(R(), 1.3) * 7) * U, -0.025, (1.2 - R() * 8.5) * U, R()], k * 4); B2.set([0.05 + R() * 0.12, 0.008 + R() * 0.007, R() * 6.283, 0.3 + R() * 0.4], k * 4); }
-    K.add(K.S.grass(A2, B2, { tint: [0.52, 0.54, 0.42], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.6, 0.4] }), { receive: true });
+    var n2 = 5000, A2 = new Float32Array(n2 * 4), B2 = new Float32Array(n2 * 4); for (k = 0; k < n2; k++) { var gx = R() < 0.7 ? -2.45 - Math.pow(R(), 1.1) * 7 : X.shrine + 2.45 + Math.pow(R(), 1.3) * 6, gz = 1.2 - R() * 8.5; if (gx > -5.7 && gx < -2 && gz < -1.3) gz = -1.2 + R() * 2.4; if (Math.abs(gx + 3.35 + (gz + 1) * 0.12) < 0.42 && gz > -1.3) gx -= 1.2; A2.set([gx * U, -0.025, gz * U, R()], k * 4); B2.set([0.02 + R() * R() * 0.08, 0.005 + R() * 0.005, R() * 6.283, 0.3 + R() * 0.4], k * 4); }
+    K.add(K.S.grass(A2, B2, { tint: [0.5, 0.52, 0.36], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.6, 0.4] }), { receive: true });
     K.add(K.S.grass(A, Bb, { tint: [0.62, 0.66, 0.5], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.6, 0.4] }), { receive: true });
-    var t = [[X.garden - 1.6, -5.2, 0.95, 21], [X.garden + 1.4, -6.0, 1.15, 22], [X.kennel + 0.4, -5.4, 0.85, 23], [X.kennel + 2.4, -6.4, 1.2, 24], [X.loom - 1.6, -6.2, 1.0, 25], [X.hearth + 2.6, -5.6, 0.9, 26], [X.workshop + 0.9, -6.6, 1.1, 27], [-5.6, -4.6, 1.15, 28], [-3.6, -8, 0.95, 29]].map(function (q) { return { kind: 'oak', x: q[0] * U, z: q[1] * U, scale: q[2], seed: q[3] }; });
-    K.add(K.trees(t, { tint: [0.42, 0.44, 0.36], bark: [0.5, 0.44, 0.42] }), { cast: false });
+    // (their crowns within the picture: young oaks and thorns behind the walls, taller ones further off)
+    var t = [[X.garden - 1.5, -5.0, 0.42, 21], [X.garden + 2.5, -5.2, 0.4, 25], [X.kennel + 1.5, -5.3, 0.43, 24], [X.kennel + 3.0, -7.4, 0.62, 31], [X.loom - 1.6, -6.2, 0.55, 26], [X.hearth + 2.6, -6.4, 0.5, 27], [X.workshop + 0.9, -7, 0.55, 28], [-3.0, -7.5, 0.6, 29], [-6.9, -3.6, 0.5, 32], [X.shrine + 4.0, -5.2, 0.55, 30], [X.shrine + 2.9, -7.4, 0.6, 33]].map(function (q) { return { kind: 'oak', x: q[0] * U, z: q[1] * U, scale: q[2], seed: q[3] }; });
+    K.add(K.trees(t, { tint: [1.0, 0.92, 0.62], bark: [0.62, 0.52, 0.46] }), { cast: false });
   }
 
   // ------------------------------------------------------------------ the rooms
@@ -143,10 +171,12 @@
       r.make('weeds', function (B) { for (var i = 0; i < 16; i++) B.herb(-1.9 + B.R() * 3.8, 0, ZB + 0.3 + B.R() * 1.9, 0.12, 0.2 + B.R() * 0.3, 12, [0.2, 0.24, 0.12]); });
       r.make('pile', function (B) { B.crate(1.35, 0, -2.4, 0.62, 0.42, 0.5, 0.35, 'old'); B.logs(-1.2, 0, -2.55, 0.9, 2, 0.055, 0.7); for (var i = 0; i < 5; i++) B.box('old', 0.14, 1.7, 0.025, 0.2 + i * 0.16, 0.8, ZB + 0.24, -0.2, 0, 0.03 * (i - 2)); }); r.shade('pile', 1.35, -2.4, 0.75, 0.6); return;
     }
+    if (!d.open && id === 'hearth') r.make('closed', function (B) { [[1.95, 0.07], [1.25, -0.05], [0.42, 0.1]].forEach(function (q, i) { B.box('old', 4.7, 0.19, 0.035, 0.0, q[0], 0.1 + i * 0.01, 0, 0, q[1]); [-2.2, 2.2].forEach(function (x) { B.sph('iron', 0.014, x, q[0] + x * q[1], 0.13, [1, 1, 0.5], { seg: 8 }); }); }); });
+    var up = function (v, a, b, lo) { var t = Math.max(0, Math.min(1, (v - a) / (b - a))); return lo + (1 - lo) * t * t * (3 - 2 * t); };   // (a rise under the cloth)
     r.make('sheets', function (B) {
-      if (s % 3 === 0) { B.sheet(-0.55, -2.15, 1.7, 0.86, 0.8, 0.06, function (x, z) { return x < -0.35 ? 1 : 0.82; }); B.sheet(1.15, -1.95, 0.7, 1.05, 0.62, -0.4, function (x, z) { return z < -0.1 ? 1 : 0.62; }); }
+      if (s % 3 === 0) { B.sheet(-0.55, -2.15, 1.7, 0.86, 0.8, 0.06, function (x) { return up(-x, 0.0, 0.5, 0.78); }); B.sheet(1.15, -1.95, 0.7, 1.05, 0.62, -0.4, function (x, z) { return up(-z, -0.1, 0.5, 0.58); }); }
       else if (s % 3 === 1) { B.sheet(-1.0, -2.3, 1.0, 1.35, 0.6, 0.1); B.sheet(0.55, -1.9, 1.3, 0.72, 0.75, -0.15, function (x) { return 0.9 + 0.1 * Math.sin(x * 4); }); }
-      else { B.sheet(0.1, -2.25, 2.0, 0.92, 0.7, -0.05, function (x) { return x > 0.3 ? 1 : 0.72; }); B.sheet(-1.5, -1.7, 0.62, 0.55, 0.58, 0.5); }
+      else { B.sheet(0.1, -2.25, 2.0, 0.92, 0.7, -0.05, function (x) { return up(x, 0.1, 0.55, 0.7); }); B.sheet(-1.5, -1.7, 0.62, 0.55, 0.58, 0.5); }
     });
     r.make('stuff', function (B) { B.crate(1.72, 0, -2.6, 0.55, 0.42, 0.45, 0.2, 'old'); B.crate(1.7, 0.45, -2.62, 0.4, 0.3, 0.36, -0.25, 'old', false); for (var i = 0; i < 4; i++) B.box('old', 0.15, 2.1, 0.026, -1.95 + i * 0.13, 1.02, ZB + 0.27 + i * 0.012, -0.16, 0, 0.02 * (i - 1)); B.broom(1.25, -2.92, 0.2); });
     r.piece('web', 'cobweb', 2.05, 1.9, ZB + 0.12, 0, { scale: 0.8, seed: 2 });
@@ -204,10 +234,10 @@
   function apply(P, d) {
     var h = P.h; h.q = h.q.filter(function (j) { return j.keep; });
     IDS.forEach(function (id) {
-      var Rm = h.rooms[id], lv = d.rooms[id] || 0, L = listOf(id, d), built = Rm.lv >= 0 && lv !== Rm.lv && !(d.rooms[id] === 0);
+      var Rm = h.rooms[id], lv = d.rooms[id] || 0, L = listOf(id, d), built = Rm.lv >= 0 && lv !== Rm.lv && !(d.rooms[id] === 0) && P.focus === id;
       var pre = (Rm.lv > 0) !== (lv > 0) ? 'swap' : ''; if (Rm.lv < 0) pre = '';
-      for (var k in Rm.on) if (!L[k] || pre) { out(P, Rm.on[k]); delete Rm.on[k]; }
-      for (k in L) if (!Rm.on[k]) { Rm.on[k] = { wait: true }; h.q.push({ id: id, key: k, e: L[k], glint: built }); }
+      for (var k in Rm.on) if (!L[k] || pre) { unbake(Rm); out(P, Rm.on[k]); delete Rm.on[k]; }
+      for (k in L) if (!Rm.on[k]) { unbake(Rm); Rm.on[k] = { wait: true }; h.q.push({ id: id, key: k, e: L[k], glint: built }); }
       Rm.lv = lv;
     });
   }
@@ -225,26 +255,104 @@
     else if (e.k === 'shade') { on.o = P.contact(a[0], a[1], a[2], a[3], 1, g); on.o.position.y = 0.006; }
     else if (e.k === 'art') { on.o = new T.Group(); on.o.position.set(a[1], a[2], a[3]); on.o.rotation.set(a[4] || 0, a[5] || 0, a[6] || 0); g.add(on.o); P.pend++;
       artData(a[0]).then(function (d) { return d ? artMesh(T, d, P.mats.steel.m.envMap) : null; }).then(function (m) { P.pend--; if (!m || P.dead || on.gone) return; if (o.fit) { var bb = new T.Box3().setFromObject(m), s = bb.getSize(new T.Vector3()); var c = bb.getCenter(new T.Vector3()), k = o.fit / Math.max(s.x, s.y, s.z); m.position.set(-c.x * k, (o.foot ? -bb.min.y : -c.y) * k, (o.back ? -bb.min.z : -c.z) * k); m.scale.setScalar(k); } P.add(m, { into: on.o, glint: j.glint }); }, function () { P.pend--; }); }
-    else if (e.k === 'creature') { var f = P.creature(a[0], { x: (X[j.id] + o.x) * U, z: o.z * U, yaw: o.yaw || 0, y: (o.y || 0) * U, scale: o.scale || 1, clip: o.clip }); if (f) { on.fig = f; if (o.tune) o.tune(f, P); } }
+    else if (e.k === 'creature') { var f = P.creature(a[0], { x: (X[j.id] + o.x) * U, z: o.z * U, yaw: o.yaw || 0, y: (o.y || 0) * U, scale: o.scale || 1, clip: o.clip, coat: o.coat }); if (f) { on.fig = f; if (o.tune) o.tune(f, P); } }
+  }
+
+  // A room that has stood unchanged a while is drawn as one mesh a material (its pieces are kept, unseen): a third of the drawing calls, in the
+  // picture and in the shadows. One material of one room a frame; a change in the room brings the pieces back.
+  function unbake(Rm) {
+    Rm.still = 0; if (!Rm.bake) return; Rm.bake.made.forEach(function (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }); Rm.bake.hid.forEach(function (m) { m.visible = true; }); Rm.bake = null;
+  }
+  function bake(P, dt) {
+    var h = P.h, T = P.T, near = IDS.slice().sort(function (a, b) { return Math.abs(X[a] - X[P.focus]) - Math.abs(X[b] - X[P.focus]); });
+    near.forEach(function (id) { h.rooms[id].still = (h.rooms[id].still || 0) + dt; });
+    for (var i = 0; i < near.length; i++) { var Rm = h.rooms[near[i]]; if (Rm.still < 2.2 || (Rm.bake && !Rm.bake.bins.length)) continue;
+      if (!Rm.bake) { var bins = {}; Rm.g.updateMatrixWorld(true); Rm.g.traverse(function (m) { if (m.isMesh && m.visible && /^joinery:/.test(m.name)) { var k = m.material.uuid; (bins[k] || (bins[k] = [])).push(m); } }); Rm.bake = { made: [], hid: [], bins: Object.keys(bins).map(function (k) { return bins[k]; }).filter(function (l) { return l.length > 1; }) }; return; }
+      Rm.g.updateMatrixWorld(true);
+      var L = Rm.bake.bins.shift(), inv = new T.Matrix4().copy(Rm.g.matrixWorld).invert(), M = new T.Matrix4(), N = new T.Matrix3(), V = new T.Vector3(), nv = 0, ni = 0;
+      L.forEach(function (m) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; });
+      var p = new Float32Array(nv * 3), n = new Float32Array(nv * 3), u = new Float32Array(nv * 2), c = new Float32Array(nv * 3), ix = new Uint32Array(ni), v0 = 0, i0 = 0;
+      L.forEach(function (m) { var a = m.geometry.attributes, cnt = a.position.count, id = m.geometry.index.array, j; M.multiplyMatrices(inv, m.matrixWorld); N.getNormalMatrix(M);
+        for (j = 0; j < cnt; j++) { V.fromBufferAttribute(a.position, j).applyMatrix4(M); p[(v0 + j) * 3] = V.x; p[(v0 + j) * 3 + 1] = V.y; p[(v0 + j) * 3 + 2] = V.z; V.fromBufferAttribute(a.normal, j).applyMatrix3(N).normalize(); n[(v0 + j) * 3] = V.x; n[(v0 + j) * 3 + 1] = V.y; n[(v0 + j) * 3 + 2] = V.z; }
+        u.set(a.uv.array, v0 * 2); c.set(a.color.array, v0 * 3); for (j = 0; j < id.length; j++) ix[i0 + j] = id[j] + v0; v0 += cnt; i0 += id.length; });
+      var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(n, 3)); g.setAttribute('uv', new T.BufferAttribute(u, 2)); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setIndex(new T.BufferAttribute(ix, 1)); g.computeBoundingSphere();
+      var o = new T.Mesh(g, L[0].material); o.name = 'house:baked'; o.castShadow = L[0].castShadow; o.receiveShadow = true; Rm.g.add(o); Rm.bake.made.push(o); L.forEach(function (m) { m.visible = false; Rm.bake.hid.push(m); }); return;
+    }
   }
 
   // ------------------------------------------------------------------ the place
   // where the hero stands in each room (metres), and which way they look (0: at us)
-  var STAND = { hearth: [0.12, -1.25, 0.25], larder: [0.75, -1.15, 0.5], armoury: [-0.25, -1.2, 0.3], forge: [0.15, -1.1, 0.3], workshop: [0.95, -1.15, -0.35], loom: [1.25, -1.2, -0.5], still: [0.85, -1.15, -0.35], garden: [0.35, -0.6, 0.3], kennel: [-0.35, -0.65, 0.45], library: [0.6, -1.1, -0.2], vault: [-0.55, -1.0, 0.35], trophy: [0, -0.95, 0.15], shrine: [0.85, -1.1, -0.35] };
+  // What the hero does in each room, by its level: { x, z, yaw (metres, the room's frame), via (points from the aisle to there, so no one walks
+  // through a table), and one of: seat (sits: the seat's height; book), trade (a motion of work3d.js) with at (the station it is done at: the place is
+  // worked out from it), or a small motion of HOME }. Behind a bench they face us; none stands before what the room is about.
+  // HOME: motions in work3d's own terms (TRADES there: keys in the hero's frame, units; no tool)
+  var FEET = [0.085, 0.03, -0.085, -0.04], KNEEL = [0.1, 0.2, -0.09, -0.24], DOWN = [0.2, -0.6, 0.6];
+  var HOME = {
+    warm:  { n: 1, base: { f: FEET, ln: 0.12, hx: 0.2 }, keys: { A: { g: [-0.1, 0.5, 0.25], l: [0.1, 0.5, 0.25] }, B: { g: [-0.075, 0.525, 0.28], l: [0.075, 0.485, 0.27] } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    carry: { n: 1, base: { f: FEET, ln: 0.02, hx: 0.28 }, keys: { A: { g: [-0.092, 0.46, 0.19], l: [0.092, 0.46, 0.19] }, B: { g: [-0.092, 0.464, 0.19], l: [0.092, 0.464, 0.19], hx: 0.12, tw: 0.04 } }, track: [[0, 'A'], [0.5, 'A'], [0.62, 'B'], [0.88, 'B'], [1, 'A']] },
+    rub:   { n: 2, base: { f: FEET, ln: 0.1, hx: 0.12, g: [-0.1, 0.64, 0.24] }, keys: { A: { l: [0.03, 0.6, 0.235] }, B: { l: [0.06, 0.57, 0.23] }, C: { l: [0.03, 0.53, 0.225] }, D: { l: [0.0, 0.57, 0.23] } }, track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
+    pet:   { n: 1, base: { d: 0.2, ln: 0.32, hx: 0.12, f: KNEEL, l: [0.1, 0.27, 0.2] }, keys: { A: { g: [-0.03, 0.262, 0.27] }, B: { g: [-0.02, 0.25, 0.35] } }, track: [[0, 'A'], [0.35, 'B'], [0.6, 'B'], [1, 'A']] },
+    petup: { n: 1, base: { f: FEET, ln: 0.2, hx: 0.25, l: [0.12, 0.43, 0.02] }, keys: { A: { g: [-0.04, 0.46, 0.24] }, B: { g: [-0.03, 0.45, 0.31] } }, track: [[0, 'A'], [0.4, 'B'], [0.6, 'B'], [1, 'A']] },
+    hawk:  { n: 1, base: { f: FEET, hx: -0.05, l: [0.12, 0.43, 0.02] }, keys: { A: { g: [-0.06, 0.62, 0.26] }, B: { g: [-0.04, 0.64, 0.29] } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    read:  { n: 1, base: { f: FEET, hx: 0.36 }, keys: { A: { g: [-0.055, 0.555, 0.175], l: [0.055, 0.555, 0.175] }, B: { g: [-0.055, 0.56, 0.175], l: [0.055, 0.56, 0.175], hx: 0.42 } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    count: { n: 1, base: { f: FEET, ln: 0.34, hx: 0.3 }, keys: { A: { g: [-0.12, 0.425, 0.27], l: [0.1, 0.415, 0.26] }, B: { g: [-0.05, 0.47, 0.29], l: [0.1, 0.415, 0.26] }, C: { g: [0.02, 0.425, 0.3], l: [0.1, 0.415, 0.26] } }, track: [[0, 'A'], [0.15, 'A'], [0.35, 'B'], [0.5, 'C'], [0.65, 'C'], [0.82, 'B'], [1, 'A']] },
+    muse:  { n: 1, base: { f: FEET, hx: -0.2 }, keys: { A: { g: [0.0, 0.7, 0.105], l: [-0.045, 0.52, 0.115] }, B: { g: [0.0, 0.705, 0.105], l: [-0.045, 0.523, 0.115], hx: -0.12, tw: 0.08 } }, track: [[0, 'A'], [0.4, 'A'], [0.55, 'B'], [0.85, 'B'], [1, 'A']] },
+    pray:  { n: 1, base: { d: 0.2, ln: 0.1, hx: 0.4, f: KNEEL }, keys: { A: { g: [-0.022, 0.4, 0.15], l: [0.022, 0.4, 0.15] }, B: { g: [-0.022, 0.405, 0.15], l: [0.022, 0.405, 0.15], ln: 0.13 } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
+    hips:  { n: 1, base: { f: FEET, hx: -0.05 }, keys: { A: { g: [-0.135, 0.5, 0.0], l: [0.135, 0.5, 0.0], tw: -0.05 }, B: { g: [-0.135, 0.503, 0.0], l: [0.135, 0.503, 0.0], tw: 0.1, hx: -0.12 } }, track: [[0, 'A'], [0.35, 'A'], [0.5, 'B'], [0.85, 'B'], [1, 'A']] }
+  };
+  if (window.AFKWork) for (var hm in HOME) { HOME[hm].kind = 'loop'; HOME[hm].at = null; HOME[hm].tool = null; window.AFKWork.TRADES['home_' + hm] = HOME[hm]; }
+  var STOOL = { gnome: 0.22, halfling: 0.18, dwarf: 0.1 };   // (the footstool a short hero rests the feet on, metres)
+  var STAND = {
+    hearth: function (lv) { return lv >= 2 ? { x: -1.33, z: -1.62, yaw: 0.95, seat: 0.5, via: [[-0.75, -1.1]] } : { x: 0.38, z: -1.75, yaw: -2.35, home: 'warm', via: [[0.45, -0.9]] }; },
+    larder: function () { return { x: 0.68, z: -1.4, yaw: -0.35, home: 'carry', via: [[0.68, -0.75]] }; },
+    armoury: function () { return { x: -1.74, z: -2.48, yaw: 1.35, home: 'rub', via: [[-1.8, -0.7], [-1.8, -1.9]] }; },
+    forge: function () { return { trade: 'smithing', at: [0.62, -1.75], yaw: 0, via: [[1.1, -0.8], [1.08, -2.3]] }; },
+    workshop: function () { return { trade: 'woodworking', at: [-0.88, -2.3], yaw: PI / 2, via: [[-1.45, -0.8]] }; },
+    loom: function (lv) { return lv >= 3 ? { trade: 'tailoring', at: [1.3, -1.6], yaw: 0, via: [[0.5, -0.8], [0.52, -2.1]] } : { x: -0.55, z: -1.3, yaw: PI + 0.12, seat: 0.5, via: [[-0.55, -0.85]] }; },
+    still: function () { return { trade: 'alchemy', at: [0.45, -1.95], yaw: 0, via: [[-0.5, -0.8], [-0.5, -2.3]] }; },
+    garden: function () { return { x: -0.24, z: -2.3, yaw: -PI / 2, trade: 'herbalism', via: [[-0.2, -0.8]] }; },
+    kennel: function (lv, d) { return { x: 0.02, z: -1.28, yaw: 1.42, home: d.pet === 'hawk' ? 'hawk' : d.pet === 'bear' ? 'petup' : 'pet', via: [[-0.1, -0.7]] }; },
+    library: function (lv) { return lv >= 4 ? { x: -1.35, z: -1.55, yaw: 0.85, seat: 0.5, book: true, via: [[-0.8, -1.0]] } : { x: -1.3, z: -1.55, yaw: 0.5, home: 'read', book: true, via: [[-1.3, -0.8]] }; },
+    vault: function () { return { x: 1.62, z: -2.12, yaw: 0, home: 'count', via: [[1.0, -0.8], [1.02, -2.05]] }; },
+    trophy: function () { return { x: -1.72, z: -1.15, yaw: 2.35, home: 'muse', via: [[-1.72, -0.7]] }; },
+    shrine: function () { return { x: -0.72, z: -1.6, yaw: 2.75, home: 'pray', via: [[-0.72, -0.8]] }; }
+  };
+  function standOf(P, id, lv, d) {
+    var s = lv && d.open ? STAND[id](lv, d) : { x: -1.55, z: -0.85, yaw: 0.95, home: 'hips' }, sm = STOOL[d.people] || 0, x = s.x, z = s.z, yaw = s.yaw, o = { clip: s.seat ? 'sit' : 'ease', trade: s.trade || (s.home ? 'home_' + s.home : null), tier: 6, book: !!s.book };
+    if (s.at && P) { var w = P.workAt(s.trade, { x: s.at[0] * U, z: s.at[1] * U }, yaw); if (w) { x = w.x / U; z = w.z / U; o.lift = w.lift || 0; } else { x = s.at[0]; z = s.at[1] - 0.65; } }
+    if (s.seat) { var b = sm ? 0.05 + sm * 0.4 : 0; x -= Math.sin(yaw) * b; z -= Math.cos(yaw) * b; o.seat = s.seat * U; o.foot = sm * U; o.stool = sm; }   // (short thighs sit further back, the feet on a stool)
+    if (x == null) { x = 0; z = -1; }
+    o.x = (X[id] + x) * U; o.z = z * U; o.yaw = yaw; o.via = (s.via || []).map(function (q) { return [(X[id] + q[0]) * U, q[1] * U]; }); return o;
+  }
   var spots = {};
-  IDS.forEach(function (id) { var x = X[id] * U, s = STAND[id]; spots[id] = { cam: { x: x + 0.12, y: 0.92, z: 2.6, tx: x, ty: 0.56, tz: -0.75 }, fit: [4.5 * U, 2.62 * U], stand: { x: x + s[0] * U, z: s[1] * U, yaw: s[2] } }; });
+  IDS.forEach(function (id) { var x = X[id] * U; spots[id] = { cam: { x: x + 0.12, y: 0.92, z: 2.6, tx: x, ty: 0.56, tz: -0.75 }, fit: [4.5 * U, 2.62 * U], stand: standOf(null, id, 0, {}) }; });
 
+  // what the hero has in their hands or under their feet: a basket, an open book, a footstool - there while they are at it
+  function held(P) {
+    var H = P.hero, T = P.T; if (!P.hold) { P.hold = {}; [['book', function (B) { B.openbook(0, 0, 0, 0.85, 0); }], ['basket', function (B) { B.basket(0, -0.1, 0, 0.17, 0.16, 'apple'); }], ['stool', function (B) { B.box('dark', 0.46, 0.05, 0.32, 0, 0.975, 0); [-1, 1].forEach(function (s) { B.box('dark', 0.04, 0.95, 0.26, s * 0.18, 0.475, 0); }); }]].forEach(function (q) { var B = J.maker(T, P.S, P.mats, 7); q[1](B); var g = P.add(B.done(), {}); g.visible = false; g.scale.setScalar(U); P.hold[q[0]] = g; }); }
+    var sit = H && H.clip === 'sit', c = H ? Math.cos(H.rot) : 1, s = H ? Math.sin(H.rot) : 0, k = P.sz || 1, put = function (g, on, y, z, rx) { g.visible = !!on; if (on) { g.position.set(H.x + s * z, H.y + (H.lift || 0) + y, H.z + c * z); g.rotation.set(0, 0, 0); g.rotation.order = 'YXZ'; g.rotation.y = H.rot; g.rotation.x = rx || 0; } };
+    put(P.hold.book, H && H.book && (sit || H.trade), sit ? (H.seat + 0.135 * k) : 0.55 * k * (k < 0.9 ? 0.92 : 1), sit ? 0.225 * k : 0.2 * k, sit ? 0.5 : 0.75); P.hold.book.scale.setScalar(U * (0.4 + 0.6 * k));
+    put(P.hold.basket, H && H.trade === 'home_carry', 0.45 * k * (k < 0.9 ? 0.92 : 1), 0.2 * k, 0); P.hold.basket.scale.setScalar(U * (0.4 + 0.6 * k));
+    put(P.hold.stool, sit && H.foot > 0.01, 0, 0.21 * Math.max(0.62, k), 0); if (sit && H.foot > 0.01) P.hold.stool.scale.set(U, H.foot, U);
+  }
   window.AFKPlaces.add('house', {
-    name: 'your house', first: 'hearth', order: IDS, spots: spots, home: true, stand: spots.hearth.stand, aisle: -0.35 * U, drift: 0.03, look: LOOK, light: LIGHT,
+    name: 'your house', first: 'hearth', order: IDS, spots: spots, home: true, stand: spots.hearth.stand, aisle: -0.35 * U, drift: 0.03, shadow: 3.0, look: LOOK, light: LIGHT,
     label: function (id, d) { return d && !d.open ? D.ROOMS[id].name + ' \u00b7 opens at level ' + d.openAt : D.ROOMS[id].name + ' ' + (d ? d.rooms[id] || 0 : 0) + ' / ' + D.ROOMS[id].max; },
     build: function* (K, P) { P.mats = yield* J.mats(K); P.pend++; P.h0 = true; yield* shell(K, P); },
-    sync: function (P, d) { P.next = d; },
+    sync: function (P, d) { P.next = d; if (!d.open && !P.shut) P.shut = P.label('Opens at hero level ' + d.openAt, { x: 0, y: 1.5 * U, z: 0.1 * U }, 'big'); if (d.open && P.shut) { P.shut.remove(); P.shut = null; } },
     update: function (P, dt) {
       if (!P.mats) return;
       if (!P.h) start(P);
-      if (P.next) { apply(P, P.next); P.next = null; }
+      if (P.next) { apply(P, P.next); P.now = P.next; P.next = null; P.sz = null; }
+      // (where they stand depends on their size: asked again when the hero's figure is there)
+      if (P.now && P.sz !== P.heroSize()) { P.sz = P.heroSize(); IDS.forEach(function (id) { spots[id].stand = standOf(P, id, P.now.rooms[id] || 0, P.now); }); }
+      held(P);
       var h = P.h, q = h.q, t0 = performance.now(), fx = X[P.focus] || 0;
-      if (q.length) { q.sort(function (a, b) { return Math.abs(X[a.id] - fx) - Math.abs(X[b.id] - fx); }); while (q.length && performance.now() - t0 < 6) { var j = q.shift(); try { build(P, j); } catch (e) { console.warn('house ' + j.id + ' ' + j.key + ': ' + (e && e.stack || e)); } } }
+      // (a level just built: its pieces come one after another, once the camera is there to see them)
+      var near = P.cam && Math.abs(P.cam.tx - (X[P.focus] || 0) * U) < 0.25; h.gap = (h.gap || 0) - dt;
+      if (q.length && q.every(function (j) { return j.glint; })) { if (near && h.gap <= 0) { h.gap = h.step = Math.min(0.14, Math.max(0.02, h.gap < -0.5 || !h.step ? 1.6 / q.length : h.step)); try { build(P, q.shift()); } catch (e) { console.warn('house: ' + (e && e.stack || e)); } } }
+      else if (q.length) { q.sort(function (a, b) { return Math.abs(X[a.id] - fx) - Math.abs(X[b.id] - fx); }); while (q.length && performance.now() - t0 < 6) { var n = q.findIndex(function (j2) { return !j2.glint; }); if (n < 0) break; var j = q.splice(n, 1)[0]; try { build(P, j); } catch (e) { console.warn('house ' + j.id + ' ' + j.key + ': ' + (e && e.stack || e)); } } }
+      if (q.length) q.forEach(function (j) { h.rooms[j.id].still = 0; }); else if (!P.wait.length && !P.show.length && !(P.glints > 0)) bake(P, dt);
       if (P.h0 && !q.length) { P.h0 = false; P.pend--; }
       // rooms out of sight are not walked through
       if (P.cam) IDS.forEach(function (id) { h.rooms[id].g.visible = Math.abs(X[id] * U - P.cam.tx) < W * U * 1.9; });

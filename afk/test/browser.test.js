@@ -43,7 +43,7 @@ async function newPage(o) {
   // DC3D builds those heroes without the shapes and says so; noted, not failed
   p.on('requestfailed', (r) => {
     const u = r.url(), m = /models\/parts\/(\w+)\.js/.exec(u);
-    const ar = /\/afk\/art\/((?:heroes\/)?\w+)\.js/.exec(u);
+    const ar = /\/afk\/art\/((?:heroes\/|props\/)?\w+)\.js/.exec(u);
     if (m) partsMissing.add(m[1]);
     else if (ar) artMissing.add(ar[1]);   // (afk/art: tool and clothing models made apart; a missing one falls back to DC3D's pieces)
     else if (!(NO_ICONS && /icons/.test(u))) errors.push('load failed: ' + u.replace(/^.*\/afk\//, ''));
@@ -673,6 +673,80 @@ test('tempering', async () => {
   await page.click('#page [data-act="band"][data-band="5"]');
   await page.click('#page [data-act="zone"][data-zone="thornwild"]');
   await waitFn(page, () => /Wyrdstone Shard/.test(document.querySelector('#page').textContent));
+});
+
+// the house as a 3D place (places3d.js, house3d.js, houserooms3d.js) on a page of its own
+test('house3d', async () => {
+  const { c, p } = await newPage();
+  try {
+    await p.goto(URL);
+    await waitFn(p, () => !!(window.__afk && __afk.scene && __afk.ui));
+    await p.evaluate(() => { __afk.newGame({ name: 'Homer', people: 'human', cls: 'warden' }); __afk.setLevel(6); __afk.timeScale = 1; });
+    await waitStage(p, true);
+    const before = await p.evaluate(() => { const i = __afk.scene.info(); return { lights: i.lights, region: i.region, kids: __afk.scene.scene.children.length }; });
+    const ready = () => waitFn(p, () => { const i = __afk.scene.info(); return i.place && i.place.ready && i.place.extra.queue === 0 && i.hero.ready && !i.heroPending; }, null, 60000);
+    const settled = (id) => waitFn(p, (id) => { const i = __afk.scene.info(); return i.place && i.place.focus === id && Math.abs(i.place.cam.tx - AFKPlaces.get('house').spots[id].cam.tx) < 0.05 && !i.place.hero.walk; }, id, 20000);
+    // below level 10: boarded up, and it says when it opens
+    await p.evaluate(() => __afk.ui.page('house')); await ready();
+    check(await p.evaluate(() => /level 10/.test(document.querySelector('.plabel').textContent) && /level 10/.test(document.querySelector('.placenav span').textContent)), 'the closed house does not say when it opens');
+    check(await p.evaluate(() => /Viewing your house/.test(document.querySelector('.viewnote').textContent)), 'the view note');
+    await shot(p, 'house3d-closed');
+    // level 30: open; the hearth first, the hero at home in work clothes with nothing in hand; what is built shows
+    await p.evaluate(() => { __afk.setLevel(30); const S = __afk.state; S.house.hearth = 2; S.coins = 1e6; __afk.ui.refresh(); }); await sleep(400); await ready();
+    const a = await p.evaluate(() => { const i = __afk.scene.info(); return { f: i.place.focus, label: !!document.querySelector('.plabel'), body: i.heroBody, gear: i.heroGear, look: i.look, rooms: i.place.extra.rooms, lit: i.place.lit, lights: i.lights, foe: i.foe }; });
+    check(a.f === 'hearth' && !a.label, 'open: ' + JSON.stringify(a));
+    check(a.body === 'base' && !a.gear.weapon && !a.gear.helm, 'the hero at home: ' + a.body + ' ' + JSON.stringify(a.gear));
+    check(a.rooms.hearth.lv === 2 && a.rooms.hearth.n > a.rooms.larder.n && a.lit > 0 && !a.foe, 'the hearth: ' + JSON.stringify(a.rooms.hearth));
+    check(a.lights === before.lights, 'light count ' + before.lights + ' -> ' + a.lights);
+    await shot(p, 'house3d-hearth');
+    // the arrows (button and key), then a card under the mouse, then a click on one
+    await p.click('.placenav [data-d="1"]'); await settled('larder');
+    await p.keyboard.press('ArrowRight'); await settled('armoury');
+    await p.keyboard.press('ArrowLeft'); await settled('larder');
+    await p.locator('.room[data-room="forge"]').scrollIntoViewIfNeeded(); await p.locator('.room[data-room="forge"] .rmt').hover(); await settled('forge');
+    check(await p.$eval('.room[data-room="forge"]', (e) => e.classList.contains('seen')), 'the card of the room in view is not marked');
+    await p.locator('.room[data-room="workshop"] .rmt').click(); await settled('workshop');
+    // Build: the camera goes there and the pieces come in
+    const n0 = await p.evaluate(() => { const S = __afk.state, c = AFK_DATA.roomCost('forge', 1); for (const k in c.ins) S.bag[k] = 99; __afk.ui.refresh(); return __afk.scene.info().place.extra.rooms.forge; });
+    await waitFn(p, () => !document.querySelector('.room[data-room="forge"] button').disabled);
+    await p.click('.room[data-room="forge"] button'); await sleep(900); await shot(p, 'house3d-build');
+    await waitFn(p, (n) => { const r = __afk.scene.info().place.extra; return r.rooms.forge.lv === 1 && r.rooms.forge.n > n && r.queue === 0; }, n0.n, 20000); await settled('forge');
+    const l1 = await p.evaluate(() => __afk.scene.info().place.extra.rooms.forge.n);
+    for (const l of [2, 3, 4]) { await p.evaluate((l) => { __afk.state.house.forge = l; __afk.ui.placeDirty = true; }, l); await waitFn(p, (l) => { const r = __afk.scene.info().place.extra; return r.rooms.forge.lv === l && r.queue === 0; }, l, 20000); }
+    check(await p.evaluate(() => __afk.scene.info().place.extra.rooms.forge.n) > l1, 'a raised forge shows no more');
+    // the hero works there: at the anvil with the hammer, the hands where the work is; the walk to the next room does not slide
+    await waitFn(p, () => { const w = __afk.scene.info().work; return w && w.pose === 'smithing' && w.blend === 1 && w.tool && w.tool.name === 'smithhammer'; }, null, 15000);
+    const we = await p.evaluate(() => Math.max(...__afk.scene.info().work.err)); check(we < 0.03, 'the hammer misses the anvil by ' + we);
+    await shot(p, 'house3d-smith');
+    const slide = await p.evaluate(async () => {
+      __afk.ui.placeSpot('house', 'armoury'); const r = [], V = new THREE.Vector3(); let last = null;
+      for (let i = 0; i < 400; i++) {
+        await new Promise((q) => requestAnimationFrame(q)); const S = __afk.scene, H = S.places.P.hero; if (!H || H.clip !== 'walk') { last = null; continue; }
+        const O = S.heroFig.h.object3D, t = performance.now(), feet = S.heroFig.h.e.rig.legs.map((L) => L.ankle.getWorldPosition(V).toArray()), now = { t, x: O.position.x, z: O.position.z, feet, rot: O.rotation.y };
+        if (last && t - last.t > 2 && Math.abs(now.rot - last.rot) < 0.002) { const body = Math.hypot(now.x - last.x, now.z - last.z), k = feet[0][1] < feet[1][1] ? 0 : 1; if (body > 1e-4) r.push(Math.hypot(feet[k][0] - last.feet[k][0], feet[k][2] - last.feet[k][2]) / body); } last = now;
+      } r.sort((a, b) => a - b); return { n: r.length, med: r[r.length >> 1] };
+    });
+    check(slide.n > 20 && slide.med < 0.3, 'the standing foot slides: ' + JSON.stringify(slide));
+    // every room at every level is made without a complaint; each level changes what stands there
+    const lv = await p.evaluate(() => { const out = [], R = AFKHouseRooms.ROOMS, d = __afk.ui.placeData('house'); for (const id of AFK_DATA.ROOM_IDS) { let was = null; for (let l = 1; l <= AFK_DATA.ROOMS[id].max; l++) { const keys = []; const r = new Proxy({}, { get: (t, k) => (key) => { keys.push(k + ':' + key); } }); R[id](r, l, d); const k = keys.join(); if (k === was) out.push(id + ' ' + l); was = k; } } return out; });
+    check(!lv.length, 'levels that show nothing new: ' + lv.join(', '));
+    // the trophy hall follows the finds, the armoury the worn gear, the kennel the companion and its coat
+    const names = (id) => p.evaluate((id) => { const g = __afk.scene.places.P.h.rooms[id]; return Object.keys(g.on); }, id);
+    await p.evaluate(() => { __afk.state.house.trophy = 1; __afk.state.house.armoury = 1; __afk.state.house.kennel = 1; __afk.grantGear(4, 2); __afk.ui.placeSpot('house', 'trophy'); }); await sleep(500); await ready();
+    check(!(await names('trophy')).some((k) => /fen_rare1|crownkeep_mount/.test(k)), 'a find before it was found');
+    await p.evaluate(() => { __afk.state.collection.fen_rare1 = { n: 1, first: 1 }; __afk.state.collection.crownkeep_mount = { n: 1, first: 1 }; __afk.ui.placeDirty = true; }); await sleep(500); await ready();
+    const tr = await names('trophy'); check(tr.some((k) => /fen_rare1/.test(k)) && tr.some((k) => /crownkeep_mount/.test(k)), 'the finds are not in the trophy hall: ' + tr.join(' '));
+    await settled('trophy'); await shot(p, 'house3d-trophy');
+    const arm = await names('armoury'); check(arm.some((k) => /warden_sword/.test(k)) && arm.some((k) => /cuirassmetal4/.test(k)), 'the worn gear is not in the armoury: ' + arm.join(' '));
+    check((await names('kennel')).some((k) => /^pethound/.test(k)), 'no hound for a hero who fights alone');
+    // the button goes back to the fight; nothing is left behind
+    await p.click('.viewnote button'); await waitFn(p, (r) => { const i = __afk.scene.info(); return !i.place && i.region === r && i.sceneryReady && i.hero.ready && !i.heroPending; }, before.region, 30000);
+    await waitFn(p, () => { const i = __afk.scene.info(); return i.foe && i.foe.ready; }, null, 30000);
+    const z = await p.evaluate(() => { const i = __afk.scene.info(), sc = __afk.scene.scene; return { lights: i.lights, weapon: i.heroGear.weapon, left: sc.children.filter((o) => /afkPlace|place:/.test(o.name)).length, labels: document.querySelectorAll('.plabel').length, nav: document.querySelector('.placenav').style.display, view: !!__afk.scene.camera.view && __afk.scene.camera.view.enabled }; });
+    check(z.lights === before.lights && z.weapon === 'warden_sword' && !z.left && !z.labels && z.nav === 'none' && !z.view, 'after the house: ' + JSON.stringify(z));
+    // the page opened again shows it again
+    await p.evaluate(() => __afk.ui.page('mining')); await p.evaluate(() => __afk.ui.page('house')); await ready();
+  } finally { await c.close(); }
 });
 
 test('house', async () => {
@@ -2483,6 +2557,44 @@ test('phone', async () => {
   await sleep(300);
   await p.screenshot({ path: path.join(SHOTS, '27-phone-log.png') });
   await c.close();
+});
+
+// ------------------------------------------------------------------ the house's furniture (props3d.js, art/props/)
+test('props', async () => {
+  await ensure();
+  const files = fs.readdirSync(path.join(__dirname, '..', 'art', 'props')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).sort();
+  const known = await page.evaluate(() => AFKProps.names().sort());
+  check(files.length && known.every(n => files.includes(n)), 'a piece in the size table has no file: ' + known.filter(n => !files.includes(n)).join(', '));
+  const r = await page.evaluate(async (names) => {
+    const out = {}, T = THREE;
+    AFKProps.want(names);
+    for (const n of names) {
+      const before = AFKProps.info(n), a = await AFKProps.load(n), b = await AFKProps.load(n);
+      if (!a || !b) { out[n] = { none: true }; continue; }
+      const box = new T.Box3().setFromObject(a), ma = a.children[0], mb = b.children[0], g = ma.geometry, m = ma.material;
+      let nan = 0; for (const v of g.attributes.position.array) if (!isFinite(v)) nan++;
+      const mk = AFKProps.make(n);
+      out[n] = { info: before || AFKProps.info(n), box: [...box.min.toArray(), ...box.max.toArray()], tris: g.index.count / 3, nan, two: a !== b && ma !== mb, shared: ma.geometry === mb.geometry && ma.material === mb.material && mk.children[0].geometry === g,
+        maps: [m.map, m.normalMap, m.roughnessMap, m.metalnessMap].map(t => t && t.image && t.image.width || 0), shadow: ma.castShadow && ma.receiveShadow };
+    }
+    out._none = await AFKProps.load('no_such_piece');
+    return out;
+  }, files);
+  check(r._none === null, 'a piece without a file should give null');
+  delete r._none; errors = errors.filter(e => !/no_such_piece/.test(e));
+  for (const n in r) {
+    const q = r[n]; check(!q.none, n + ' did not load');
+    const [x0, y0, z0, x1, y1, z1] = q.box, s = [x1 - x0, y1 - y0, z1 - z0], f = q.info;
+    [f.w, f.h, f.d].forEach((v, i) => check(Math.abs(v - s[i]) < 0.011, n + ': its box ' + s.map(v => v.toFixed(3)) + ' is not what info() says ' + [f.w, f.h, f.d]));
+    check(Math.abs(y0) < 0.002, n + ' does not stand on the ground: ' + y0);
+    if (f.wall) check(Math.abs(z0) < 0.002, n + ': a wall piece whose back is not at the wall: ' + z0);
+    else check(z0 < 0 && z1 > 0, n + ': its origin is outside its foot');
+    check(x0 < 0 && x1 > 0 && !q.nan && q.shadow, n + ': a broken mesh');
+    check(q.tris > 500 && q.tris <= 16000, n + ': ' + q.tris + ' triangles');
+    check(q.two && q.shared, n + ': its copies do not share geometry and material');
+    check(q.maps.every(w => w >= 256), n + ': maps ' + q.maps);
+  }
+  notes.push('props: ' + files.length + ' pieces, ' + Object.values(r).reduce((a, q) => a + q.tris, 0) + ' triangles in all');
 });
 
 // ------------------------------------------------------------------ run
