@@ -419,3 +419,23 @@ had a syntax check only; each step was run by hand). Work folder: `~/Tools/comfy
 - The Human's head: front seeds 30100-30105 (pick 30100) from apose_base_12's head and the race icon, three-quarter 30200-30204 (pick 30200), back 30400-30403 (pick 30401); FLUX would not draw a true profile
   (30300-30304), so there is none. TRELLIS seed 42 from the three-quarter picture, turned 42 degrees. `heads.sh workdir human`.
 - stage2 welds the bust and the body each on its own now: welded together, hair colour and hair weights ran onto the plate beside it.
+
+## Headwear (2026-12-22): reaver_helm, purse_helm, pyro_helm, hex_helm
+
+The earlier helms failed because the picture put a face in them. What works: "An empty ... standing on its own on a table ... the wide open front shows the empty dark lining inside, front
+three-quarter view" and at the end "no person, no head, no mannequin, no face". Then an edit of the pick for the shape ("nothing closes under the chin", "completely open down to the ground"). S as
+for the other gear + ", no head, no mannequin, no face". gen.py / edit.py 1024x1024. TRELLIS by `to3d_up.py --trellis --up 1024 --remesh 1024 --faces 800000`
+(a shell of fur or cloth takes 20 minutes and more at the workflow's 1536, 1-3 at 1024). Parameters: `headwear/2_headwear.sh`.
+- reaver_helm: seed 42002 ("An empty barbarian war cap ... a low rounded dome made of four dark blackened hammered iron plates riveted over dark brown leather, a thick band of charcoal grey wolf fur
+  all round the rim, two short fur-lined leather ear flaps ..."), edit seed 43001 ("an open cap without any bottom: the lower front strap, the leather floor and the lower back rim are gone ...").
+- purse_helm: seed 42101 ("An empty close-fitting leather coif cap ... sewn from narrow panels with visible stitching, covering the crown, the ears and the nape ..."), edit seed 43104 ("it is
+  shorter and has no neck skirt and no collar ... its front is completely open from the forehead down to the bottom ...").
+- pyro_helm: seed 43202 ("An empty wool hood ... a fire mage's close rounded hood of thick coarse dark ember red wool with soft folds, the wide open face opening edged with a broad scorched charcoal
+  black border, singed, burnt and frayed ... no shoulder cape, no point, no mask, nothing closes under the chin ...").
+- hex_helm: seed 44001 ("An empty warlock's circlet with a veil ... a narrow closed ring of blackened iron ... small carved pale bone points ... from the back half of the ring hangs a plain dark dusky
+  violet wool veil ..."), edit seed 45005 ("one dark violet faceted crystal held in a small carved bone claw sits exactly in the middle of the front of the iron ring; there is no second ring at the bottom ...").
+- Traps: gear.py's plain collapse crushed the hood (its loose threads ate the faces): `remesh`. A shell thinner than two voxels came out with 370 pinholes: `solid` 0.0065 with
+  `remesh` 0.0024 (count them by the mesh's Euler number). TRELLIS closes a cap with a floor: `cut` it, or tuckHead takes it for the shell and the face is drawn in.
+- The refit (2026-12-22): both meshes redrawn, not made again. War cap: everything under a line round the head (from the brow roll's underside to 3 cm lower behind) drawn up to it, which closes the rim by
+  itself; the fur made lower and thinner, the dome pointed 1.6 cm, the knob flattened; its metal one iron (`iron`). Circlet: the band's thickness halved and its height x0.72, bone points x0.4-0.5, the
+  second crystal and the iron loop pressed flat into the band and painted iron, the veil halved in length.
