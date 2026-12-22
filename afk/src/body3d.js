@@ -62,7 +62,9 @@
       set: { helm: 'vow_helm', weapon: 'vow_hammer', shield: 'vow_shield', fit: { weapon: { len: 0.7, grip: 0.03, shape: [[0.3, 1, 0.3], [0.38, 0.8, 0.4], [0.661, 0.8, 0.625]] }, shield: { h: 0.66, small: { h: 0.56 } },
         helm: { w: 1.22, snout: 0.4, small: { w: 1.06, shrink: 0.78, top: 0.012 } } },
       // (a ready stance between blows: the fist at the hip, the hammer tipped forward and out, its head under the chin's height)
-      pose: { idle: { w: { sh: [0.25, 0, 0.1], hand: [0.5, 0, -0.4] } } } } },
+      pose: { idle: { w: { sh: [0.25, 0, 0.1], hand: [0.5, 0, -0.4] } },
+        // (the portrait as POSE.rest, the forearm a little more upright under the smaller round shield)
+        rest: { w: { sh: [0.45, 0, 0.18], el: 0.5, hand: [1.1, 0, -0.45] }, o: { sh: [0.35, 0, 0.1], el: 0.3 }, shield: { sh: [0.75, -0.6, 0.1], el: -0.6 } } } } },
     // the Wood Elf Stalker: dark green and brown leather, a leather skirt, knee guards and tall boots, the hood down; a yew longbow
     // (its string and arrow DC3D's own, drawn between the art's nocks) and a back quiver of green and brown leather
     stalker: { cls: 'stalker', people: 'woodelf', key: 'stalker', bare: 'elfwork',
@@ -141,7 +143,7 @@
   // (mirrored for the left), y yaws; el straightens the elbow by that much
   // (`rest`: the weapon arm down, the wrist dropped so the point is before the feet; `shield`: that arm - the shield upright at the shoulder's
   // side, under the chin)
-  var POSE = { rest: { w: { sh: [0.45, 0, 0.18], el: 0.5, hand: [1.1, 0, -0.45] }, o: { sh: [0.35, 0, 0.1], el: 0.3 }, shield: { sh: [0.75, -0.6, 0.1], el: -0.52 } } };
+  var POSE = { rest: { w: { sh: [0.45, 0, 0.18], el: 0.5, hand: [1.1, 0, -0.45] }, o: { sh: [0.35, 0, 0.1], el: 0.3 }, shield: { sh: [0.75, -0.7, 0.1], el: -0.46 } } };
   function design(cls) { for (var k in BODIES) if (BODIES[k].cls === cls) return BODIES[k]; return null; }
   function pick(spec, work) {
     if (!spec) return null;
