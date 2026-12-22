@@ -44,6 +44,7 @@ if i32: o['i32'] = True
 if any(R.get('free', [])): o['free'] = b(np.array(R['free'], np.uint8))   # (hdet/headmarks.py: 1 a point a helm or hat leaves alone, tall horns; hdet/loosehair.py: 2 tucked but not measured, long hair)
 eyp = os.path.join(a.outd, a.name + '_eyes.png')
 if os.path.exists(eyp): T['eyes'] = tex(eyp, 1024, 85)   # (the irises on black: a faint glow)
+if R.get('hair'): o['hair'] = b(np.array(R['hair'], np.uint8))   # (long hair and braids over the clothes: how far out each point lies; body3d.js lays it over a cloak)
 HT = a.height
 if HT is None:
     sp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spec', a.name + '.json')

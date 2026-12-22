@@ -174,6 +174,7 @@
   function bodyOptOf(spec, look, work) {
     var g = (spec && spec.gear) || {}, t = function (it) { return it && it.tier || 1; };
     return { chest: t(g.chest), head: t(g.head), weapon: t(g.weapon), offhand: t(g.offhand), helm: !!(look && look.gear && look.gear.head), cape: !!(look && look.gear && look.gear.cape),
+      headOn: window.AFKBody ? window.AFKBody.headOn(spec && spec.cls, spec && spec.headgear) : true,   // (the head slot's switch: the hood up, the helm shown)
       set: window.AFKBody ? window.AFKBody.gearSet(spec, !!work) : null };
   }
 
@@ -259,7 +260,10 @@
 
     // the tiers a body tints by and the pieces its look shows (a helm when the head slot is worn, the cape when DC3D's look has one)
     function bodyOpt(spec, look, work) { return bodyOptOf(spec, look, work); }
-    function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk, window.AFKBody.gearSet(spec, false)); var wk = bodyFor(spec, true); if (wk) BODY.want(wk, null); refreshLook(); }
+    function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk, window.AFKBody.gearSet(spec, false)); var wk = bodyFor(spec, true); if (wk) BODY.want(wk, null); refreshLook();
+      // (the head slot's switch alone: the same figure, its body dressed again)
+      if (BODY && !working()) [hero, heroNext].forEach(function (f0) { var o0 = f0 && !f0.dead && f0.bodyKey && f0.bodyOpt, on = window.AFKBody.headOn(spec.cls, spec.headgear); if (o0 && o0.set && o0.headOn !== on) { var n0 = {}; for (var k0 in o0) n0[k0] = o0[k0]; n0.headOn = on; BODY.set(f0, f0.bodyKey, n0); } });
+    }
     // the look shown: the worn gear in fights (and while viewing a place), the trade's work look at work
     function refreshLook() {
       if (!heroSpec) return;
@@ -484,9 +488,10 @@
     }
     function fireArrow(dur, aimed) {
       if (!hero || !foe) return;
-      var a = null;
-      for (var i = 0; i < arrows.length; i++) if (!arrows[i].busy) { a = arrows[i]; break; }
-      if (!a) { if (arrows.length >= 8) return; var g = D3.projectile('arrow'); if (!g) return; g.scale.setScalar(1.2); scene.add(g); a = { g: g }; arrows.push(a); }
+      // (the set's own arrow when the body brings one, else DC3D's)
+      var a = null, own = hero.afkBody && hero.afkBody.shown.arrow || '';
+      for (var i = 0; i < arrows.length; i++) if (!arrows[i].busy && arrows[i].own === own) { a = arrows[i]; break; }
+      if (!a) { if (arrows.length >= 8) return; var g = own ? BODY.arrow(hero) : null; if (!g) { g = D3.projectile('arrow'); if (!g) return; g.scale.setScalar(1.2); } scene.add(g); a = { g: g, own: own }; arrows.push(a); }
       var hp = hero.h.object3D.position, fp = foe.h.object3D.position;
       a.busy = true; a.t0 = Tm; a.dur = dur; a.aimed = aimed; a.g.visible = true;
       a.from = new T.Vector3(hp.x + 0.25, figH(hero) * 0.66, hp.z);
@@ -1004,7 +1009,7 @@
   function portrait(o, size) {
     if (!available() || !window.AFKBody || !o) return Promise.resolve(null);
     var key = window.AFKBody.pick(o, false); if (!key) return Promise.resolve(null);
-    var W = Math.round(size && size[0] || 300), H = Math.round(size && size[1] || 380), ck = key + '|' + o.cls + '|' + W + 'x' + H + '|' + JSON.stringify(o.gear || {});
+    var W = Math.round(size && size[0] || 300), H = Math.round(size && size[1] || 380), ck = key + '|' + o.cls + '|' + W + 'x' + H + '|' + window.AFKBody.headOn(o.cls, o.headgear) + JSON.stringify(o.gear || {});
     if (PRC.has(ck)) return Promise.resolve(PRC.get(ck));
     var job = PRQ.then(function () { return prDraw(o, key, W, H, ck); });
     PRQ = job.then(function () {}, function () {});

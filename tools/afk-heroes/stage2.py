@@ -177,16 +177,20 @@ if 'part' in lo.data.attributes:   # (a head made on its own, bust.py: its share
     BF = int(os.environ.get('BUSTF', '9000')); bu = lo.copy(); bu.name = 'bust_'; bu.data = lo.data.copy(); bpy.context.scene.collection.objects.link(bu)
     for ob_, k_, nf_ in ((lo, 1, FACES - BF), (bu, 0, BF)):
         bm = bmesh.new(); bm.from_mesh(ob_.data); L_ = bm.verts.layers.float['part']; bmesh.ops.delete(bm, geom=[v for v in bm.verts if (v[L_] > 0.5) == bool(k_)], context='VERTS'); bm.to_mesh(ob_.data); bm.free(); dec(ob_, nf_)
+    if os.environ.get('BUSTLO'):   # (a low head made by itself - orc_head/lowhead.py: {V, F} in Blender's frame - in place of the bust's own decimation: the same head on every body)
+        zl = np.load(os.environ['BUSTLO']); ml = bpy.data.meshes.new('bustlo'); ml.from_pydata(zl['V'].tolist(), [], zl['F'].tolist()); ml.materials.append(mh); ml.polygons.foreach_set('use_smooth', np.ones(len(ml.polygons), bool)); bu.data = ml
     print('body', len(lo.data.polygons), 'bust', len(bu.data.polygons)); bpy.ops.object.select_all(action='DESELECT'); bu.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo; bpy.ops.object.join()
 else: dec(lo, FACES)
 for a in list(lo.data.color_attributes): lo.data.color_attributes.remove(a)
 for nm_ in ('pw', 'Fix', 'puv'):
     if nm_ in lo.data.attributes: lo.data.attributes.remove(lo.data.attributes[nm_])
 # (points drawn together - a pressed-in hair tail - are one point: flat faces there made the bones' heat weights fail for the whole body)
-bm = bmesh.new(); bm.from_mesh(lo.data); pl_ = bm.verts.layers.float.get('part')   # (the bust and the body each on its own: welded together, the paint and the weights could not tell hair from the plate it lies on)
-for g_ in ([[v for v in bm.verts if v[pl_] > 0.5], [v for v in bm.verts if v[pl_] <= 0.5]] if pl_ else [list(bm.verts)]): bmesh.ops.remove_doubles(bm, verts=g_, dist=0.0012)
+bm = bmesh.new(); bm.from_mesh(lo.data); own_ = []; pl_ = bm.verts.layers.float.get('part')   # (the bust and the body each on its own: welded together, the paint and the weights could not tell hair from the plate it lies on)
+if os.environ.get('BUSTLO'): own_ = set(map(tuple, np.load(os.environ['BUSTLO'])['V'].astype(np.float32).round(5).tolist()))   # (such a head is left as it was made)
+bd_ = [v for v in bm.verts if not own_ or tuple(np.float32(v.co[:]).round(5).tolist()) not in own_]
+for g_ in ([[v for v in bd_ if v[pl_] > 0.5], [v for v in bd_ if v[pl_] <= 0.5]] if pl_ else [bd_]): bmesh.ops.remove_doubles(bm, verts=g_, dist=0.0012)
+bd_ = [v for v in bd_ if v.is_valid] if own_ else bm.verts; bmesh.ops.dissolve_degenerate(bm, edges=bm.edges if not own_ else list({e for v in bd_ for e in v.link_edges}), dist=0.0004)
 if pl_: bm.verts.layers.float.remove(pl_)
-bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.0004)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(lo.data); bm.free()
 bpy.ops.object.shade_smooth()
 print('lo faces', len(lo.data.polygons), 'verts', len(lo.data.vertices))
