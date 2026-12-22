@@ -139,7 +139,7 @@
             Q[q * 4] = 255; Q[q * 4 + 1] = clamp((o.rough - 0.45 * wet) * 255, 0, 255); Q[q * 4 + 3] = 255; continue;
           }
           H[q] = edge * (1 + (tn[2] - 0.5) * 0.35 * (1 - o.polish)) + ((a3 - 0.5) * 0.25 + (a4 - 0.5) * 0.18 + (a5 - 0.5) * 0.12 - pit * 0.5) * edge * (1 - o.polish);
-          var l = (0.86 + (tn[0] - 0.5) * o.vary + (a1 - 0.5) * 0.18 + (a2 - 0.5) * 0.14 + (a3 - 0.5) * 0.09 + (a5 - 0.5) * 0.1 - pit * 0.35) * (0.42 + 0.58 * edge), w = (tn[1] - 0.5) * 0.09 + (a2 - 0.5) * 0.06;
+          var l = (0.86 + (tn[0] - 0.5) * o.vary + (a1 - 0.5) * 0.18 + (a2 - 0.5) * 0.14 + (a3 - 0.5) * 0.09 + (a5 - 0.5) * 0.1 - pit * 0.35) * (o.dark + (1 - o.dark) * edge), w = (tn[1] - 0.5) * 0.09 + (a2 - 0.5) * 0.06;
           C[q * 4] = clamp(o.col[0] * l * (1 + w), 0, 255); C[q * 4 + 1] = clamp(o.col[1] * l, 0, 255); C[q * 4 + 2] = clamp(o.col[2] * l * (1 - w), 0, 255); C[q * 4 + 3] = 255;
           Q[q * 4] = 255; Q[q * 4 + 1] = clamp((o.rough + (a2 - 0.5) * 0.18 + (1 - edge) * 0.3) * 255, 0, 255); Q[q * 4 + 2] = 0; Q[q * 4 + 3] = 255;
         }
@@ -153,7 +153,7 @@
     return new T.MeshStandardMaterial({ map: A, normalMap: B, normalScale: new T.Vector2(0.9, 0.9), roughnessMap: E, roughness: 1, metalness: 0, vertexColors: true });
   }
   var MUD = { rows: 1, cols: 1, col: [84, 65, 50], grass: [98, 96, 60], earth: true, vary: 0, joint: 0.0001, rough: 0.95, polish: 0, size: 2.6 };
-  var LIME = { rows: 5, cols: 3, col: [158, 150, 137], vary: 0.17, joint: 0.0045, rough: 0.86, polish: 0, size: 1.5 }, SLAB = { rows: 3, cols: 3, col: [112, 105, 97], vary: 0.24, joint: 0.004, rough: 0.42, polish: 0.75, size: 1.8 }, SMOOTH = { rows: 1, cols: 1, col: [176, 168, 153], vary: 0, joint: 0.0001, rough: 0.7, polish: 0.35, size: 1.1 }, FOOT = { rows: 7, cols: 4, col: [128, 118, 106], vary: 0.34, joint: 0.006, rough: 0.9, polish: 0, size: 1.4 };
+  var LIME = { dark: 0.62, rows: 5, cols: 3, col: [158, 150, 137], vary: 0.17, joint: 0.0045, rough: 0.86, polish: 0, size: 1.5 }, SLAB = { dark: 0.5, rows: 3, cols: 3, col: [112, 105, 97], vary: 0.24, joint: 0.004, rough: 0.42, polish: 0.75, size: 1.8 }, SMOOTH = { dark: 0.8, rows: 1, cols: 1, col: [176, 168, 153], vary: 0, joint: 0.0001, rough: 0.7, polish: 0.35, size: 1.1 }, FOOT = { dark: 0.4, rows: 7, cols: 4, col: [128, 118, 106], vary: 0.34, joint: 0.006, rough: 0.9, polish: 0, size: 1.4 };
 
   // lime plaster, as a tiled picture with its own unevenness
   function plaster(K, col, seed) {
@@ -487,7 +487,7 @@
       }
       K.block(trim, -16, 0, WZ, 14, 0.12, WZ + 0.07, function () { return 0.85; }); K.block(trim, -16, 0.12, WZ, 14, 0.17, WZ + 0.045, function () { return 0.9; }); yield;
       // columns along it, and the ribs that spring from them
-      [-13, -9.35, -5.75, -3.25, -1.75, 1.75, 3.35, 6.1, 8, 10].forEach(function (cx, k) { if (cx === -3.25 || cx === -5.75) return; K.column(trim, cx, WZ + 0.2, H, { r: 1.05, seed: 3 + k, ao: function (y) { return 0.6 + 0.4 * Math.min(1, y / 0.7); } }); }); yield;
+      [-13, -9.35, -5.75, -3.25, -1.75, 1.75, 3.35, 6.1, 8, 10].forEach(function (cx, k) { if (cx === -3.25 || cx === -5.75) return; pillar(K, trim, cx, WZ + 0.22, H, 0.135); }); yield;
       K.roof({ mat: trim, x0: -16, x1: 14, z0: WZ, z1: 7, step: 0.6, uv: 0.5, y: function () { return H; }, ao: function () { return 0.4; } }); yield;
       // the long carpet up to the plinths, its edge woven
       var cp = canvas(256, 512), cx2 = cp.getContext('2d'); cx2.fillStyle = '#4a1816'; cx2.fillRect(0, 0, 256, 512); blotches(cx2, 256, 512, 30, 0.14, 11); cx2.strokeStyle = '#8a6a34'; cx2.lineWidth = 9; cx2.beginPath(); cx2.moveTo(20, 0); cx2.lineTo(20, 512); cx2.moveTo(236, 0); cx2.lineTo(236, 512); cx2.stroke(); cx2.lineWidth = 2.5; cx2.beginPath(); cx2.moveTo(34, 0); cx2.lineTo(34, 512); cx2.moveTo(222, 0); cx2.lineTo(222, 512); cx2.stroke(); grain(cx2, 256, 512, 20, true, 4);
@@ -539,6 +539,17 @@
     info: function (P) { var F = P.rlFolk || {}; return { top: Object.keys(F).map(function (i) { return { name: F[i].o.name, cls: F[i].o.cls, people: F[i].o.people, body: F[i].H.f.bodyKey || 'dc3d', ready: F[i].H.ready }; }), shields: (P.rlShields || []).filter(function (s) { return s.on; }).length, finds: (P.rlFinds || []).filter(function (w) { return w.k; }).length, pictures: (P.rlFinds || []).filter(function (w) { return w.drawn; }).length }; }
   });
   function rb(K, w, h, d) { var g = K.S.rbox(w, h, d, 0.012).clone(), U = g.attributes.uv, p = g.attributes.position, n = g.attributes.normal; for (var i = 0; i < U.count; i++) U.setXY(i, Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : p.getX(i), Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) : p.getY(i)); return g; }
+  // a fluted column on a moulded foot, a moulded capital under the roof
+  function pillar(K, mat, x, z, h, r) {
+    var T = K.T, y0 = 0.24, y1 = h - 0.2, g = new T.CylinderGeometry(r * 0.94, r, y1 - y0, 96, 14, true), p = g.attributes.position, U = g.attributes.uv, i;
+    for (i = 0; i < p.count; i++) { var a = Math.atan2(p.getZ(i), p.getX(i)), v = (p.getY(i) + (y1 - y0) / 2) / (y1 - y0), e = Math.min(1, Math.min(v, 1 - v) * 22), k = 1 - 0.075 * e * Math.pow(Math.abs(Math.sin(a * 8)), 0.7); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); U.setXY(i, a / 6.283 * 1.1, v * (y1 - y0)); }
+    g.computeVertexNormals(); var sh = function (geo, y) { var q = geo.attributes.position, c = new Float32Array(q.count * 3); for (var i = 0; i < q.count; i++) { var v = 0.55 + 0.45 * Math.min(1, (q.getY(i) + y) / 0.7); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; } geo.setAttribute('color', new T.BufferAttribute(c, 3)); return geo; };
+    K.add(new T.Mesh(sh(g, (y0 + y1) / 2), mat), { at: [x, (y0 + y1) / 2, z], cast: true, merge: true });
+    var ring = function (L, y) { var q = new T.LatheGeometry(L.map(function (v) { return new T.Vector2(v[0] * r, v[1]); }), 48); K.add(new T.Mesh(sh(q, y), mat), { at: [x, y, z], cast: true, merge: true }); };
+    ring([[1.42, 0], [1.46, 0.02], [1.46, 0.045], [1.38, 0.065], [1.2, 0.075], [1.16, 0.095], [1.26, 0.115], [1.28, 0.135], [1.2, 0.15], [1.04, 0.158], [0.98, 0.17]], 0.09);
+    ring([[0.92, 0], [1.05, 0.012], [1.05, 0.03], [0.97, 0.045], [1.08, 0.09], [1.32, 0.13], [1.4, 0.15], [1.4, 0.17]], y1 - 0.01);
+    [[0, 0.09, 1.52], [h - 0.045, h, 1.5]].forEach(function (b) { var w = r * b[2] * 2; K.add(new T.Mesh(sh(rb(K, w, b[1] - b[0], w), b[0]), mat), { at: [x, (b[0] + b[1]) / 2, z], cast: true, merge: true }); });
+  }
   // an engraved brass plate of two lines
   function plate(P, w, h, t, dull) {
     var g = new P.T.Group(), c = card(P, w, h, 640, function (x, W, H) {
@@ -568,6 +579,6 @@
     var fm = F ? brass(P) : wood(P), fr = P.S.rbox; [[0, H / 2 + 0.018, W + 0.08, 0.044], [0, -H / 2 - 0.018, W + 0.08, 0.044], [W / 2 + 0.018, 0, 0.044, H], [-W / 2 - 0.018, 0, 0.044, H]].forEach(function (b) { [[b[2], b[3], 0.03, 0.012], [Math.max(0.018, b[2] - 0.022), Math.max(0.018, b[3] - 0.022), 0.044, 0.018]].forEach(function (d) { var m = new T.Mesh(fr(d[0], d[1], d[2], 0.006).clone(), fm); m.position.set(b[0], b[1], d[3]); g.add(m); }); });
     var pl = plate(P, 0.34, 0.075, F ? [F.name, F.zone] : ['not found yet', ''], !F); pl.position.set(0, -H / 2 - 0.082, 0.01); g.add(pl);
     w.h = P.add(g, { x: x, y: y, z: WZ + 0.006 });
-    if (F && F.nm) w.want = { entry: entryOf(P, F), done: function (img) { back(); var k = Math.max(256 / img.width, 278 / img.height) * 0.96; c.drawImage(img, 128 - img.width * k / 2, 150 - img.height * k / 2, img.width * k, img.height * k); c.fillStyle = 'rgba(60,40,16,0.16)'; c.fillRect(0, 0, 256, 278); grain(c, 256, 278, 14, true, 4); tx.needsUpdate = true; w.drawn = true; } };
+    if (F && F.nm) w.want = { entry: entryOf(P, F), done: function (img) { back(); var k = Math.max(256 / img.width, 278 / img.height) * 1.35; c.drawImage(img, 128 - img.width * k / 2, 146 - img.height * k * 0.44, img.width * k, img.height * k); c.fillStyle = 'rgba(60,40,16,0.16)'; c.fillRect(0, 0, 256, 278); grain(c, 256, 278, 14, true, 4); tx.needsUpdate = true; w.drawn = true; } };
   }
 })();
