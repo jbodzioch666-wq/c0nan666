@@ -314,7 +314,7 @@
     spots: {
       board: { cam: { x: 0.12, y: 0.92, z: 2.2, tx: 0.08, ty: 0.78, tz: -1.5 }, fit: [1.95, 1.42] },
       counter: { cam: { x: 2.55, y: 0.95, z: 2.2, tx: 2.62, ty: 0.55, tz: -1.3 }, fit: [2.0, 1.2], stand: heroSpot(1.92, -0.72, Math.PI / 2 + 0.3) },
-      daily: { cam: { x: -2.4, y: 0.92, z: 1.8, tx: -2.5, ty: 0.62, tz: -1.7 }, fit: [2.0, 1.25], stand: heroSpot(-1.72, -0.95, -Math.PI / 2 - 0.35) }
+      daily: { cam: { x: -2.4, y: 0.92, z: 1.8, tx: -2.55, ty: 0.58, tz: -1.7 }, fit: [1.75, 1.08], stand: heroSpot(-1.78, -0.92, -Math.PI / 2 - 0.35) }
     },
     build: function* (K, P) {
       var T = K.T, x, i, H = 1.95;
@@ -339,7 +339,9 @@
       }); yield;
       K.motes({ n: 70, x0: -4, x1: 5, z0: -1.8, z1: 1, y0: 0.3, y1: 1.7, col: 0xffd090, size: 0.011 });
       // the hearth at the far left, the table of the daily candles beside it
-      P.prop('hearth_stone', { x: -3.9, z: GZ + 0.08, contact: [1.2, 0.4] }); P.flame(-3.96, 0.1, GZ + 0.33, 1.1); P.flame(-3.84, 0.1, GZ + 0.36, 0.85); P.glow(-3.9, 0.28, GZ + 0.5, 1.2, 0xff8a30, 0.45); P.lamp(-3.75, 0.4, GZ + 0.75, 0xff8a3c, 2.2, 3.4, 0.2);
+      // (the fire burns in the hearth's opening, and only when the hearth is there)
+      P.prop('hearth_stone', { x: -3.95, z: GZ + 0.08, contact: [1.2, 0.4], onReady: function () { P.flame(-4.0, 0.1, GZ + 0.33, 1.1); P.flame(-3.88, 0.1, GZ + 0.36, 0.85); P.glow(-3.95, 0.28, GZ + 0.5, 1.2, 0xff8a30, 0.45); P.lamp(-3.8, 0.4, GZ + 0.75, 0xff8a3c, 2.2, 3.4, 0.2); } });
+      P.prop('arm_chair', { x: -3.12, z: -1.3, rot: -0.7, contact: true }); P.prop('rl_goods_food', { x: -1.72, z: GZ + 0.4, rot: 0.3, scale: 0.8, contact: [0.34, 0.34] });
       P.furn('ltable', { x: -2.5, z: GZ + 0.42, tint: [0.62, 0.56, 0.5], contact: [0.85, 0.4] });
       P.prop('rl_orderboard', { x: BX, z: BZ, contact: [1.35, 0.3], onReady: function () { P.rlBoard = true; } });
       P.prop('rl_counter', { x: 2.7, z: -1.12, contact: [1.4, 0.45] });
@@ -395,7 +397,7 @@
   // ================================================================== the war camp
   var HX = [0.92, 1.78, 2.64, 3.5], HZ = -1.35, warSpots = {
     camp: { cam: { x: 1.36, y: 1.12, z: 3.4, tx: 1.38, ty: 0.7, tz: -1.4 }, fit: [5.3, 1.8] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.3, -0.75, -Math.PI / 2 - 0.4) } };
-  HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.12, y: 0.95, z: 1.6, tx: x, ty: 0.36, tz: HZ }, fit: [1.5, 1.22], stand: heroSpot(x - 0.42, -1.88, 0.75) }; });
+  HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.12, y: 0.95, z: 1.6, tx: x, ty: 0.32, tz: HZ }, fit: [1.5, 1.3], stand: heroSpot(x - 0.42, -1.88, 0.75) }; });
   PL.add('warcamp', {
     name: 'the war camp', first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
     label: function (s, d) { var m = /^heap(\d)/.exec(s), c = m && d && d.cats[+m[1]]; return c ? c.name + ' ' + c.pct + '%' : s === 'mount' ? 'The tether' : m ? 'No heap now' : 'The whole camp'; }, stand: heroSpot(0.2, -0.85, -Math.PI / 2 - 0.3), aisle: -0.3, drift: 0.045, spots: warSpots,
@@ -536,7 +538,7 @@
       if (!P.rlCount) P.rlCount = P.label('', { x: TX, y: 1.6, z: WZ + 0.05 }); P.rlCount.set(d.foundText);
     },
     update: function (P) {
-      folkFrame(P); if (P.rlCount) P.rlCount.el.style.opacity = P.focus === 'finds' ? 1 : 0; var F = P.rlFolk || {}; for (var i in F) if (P.focus !== 'plinths') F[i].l.el.style.opacity = 0;
+      folkFrame(P); if (P.rlCount) P.rlCount.el.style.opacity = P.focus === 'finds' ? 1 : 0; var F = P.rlFolk || {}; for (var i in F) { F[i].H.show = Math.abs(P.cam ? P.cam.tx : 0) < 4.4; if (P.focus !== 'plinths') F[i].l.el.style.opacity = 0; }   // (out of sight at the far walls: not drawn)
       // (the pictures one at a time, only while the wall is looked at: each is a beast's own kit)
       if (P.focus === 'finds' && !P.rlBusy) { var w = (P.rlFinds || []).filter(function (q) { return q.want; })[0]; if (w) { P.rlBusy = true; var W = w.want; w.want = null; Promise.resolve(P.D3.portrait(W.entry, [240, 260], { background: null })).then(function (c) { P.rlBusy = false; if (P.dead || !c || w.h.userData.taken) return; W.done(c); }, function () { P.rlBusy = false; }); } }
     },
