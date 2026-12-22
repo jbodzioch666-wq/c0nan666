@@ -472,14 +472,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 ## Files
 
-- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-987)
-  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-987 since 2026-12-21, models/ unchanged from rs-983; the kits are copied from the source worktree's `models/`, which a fresh checkout gives CRLF: turn them to LF there first or every kit shows as changed; the run empties `afk/models/` first: put the three Idle scenery files back with `git checkout -- afk/models/camp-menhir.js afk/models/camp-portal.js afk/models/scenery-minecart.js` and drop parts files it adds that were not there, MFL and ORC on 2026-12-21). **Never
+- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-990)
+  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-990 since 2026-12-22, models/ unchanged from rs-983; the kits are copied from the source worktree's `models/`, which a fresh checkout gives CRLF: turn them to LF there first or every kit shows as changed; the run empties `afk/models/` first: put the three Idle scenery files back with `git checkout -- afk/models/camp-menhir.js afk/models/camp-portal.js afk/models/scenery-minecart.js` and drop parts files it adds that were not there, MFL and ORC on 2026-12-21). **Never
   edit them**; to follow a newer depthcrawl.html run `python tools/afk-m3d/build-idle-3d.py <depthcrawl.html> --parts all
   --kits used` (output `afk/` by default; check the diff). The `DC3D` API (creatures, heroes,
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -523,6 +523,45 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. Heals name themselves in green over the hero, one line with the amount (2026-12-21): the food or draught, Mending Light, Vow of Mercy and Soul Siphon (those two at most every 4 s), Rest (the rest event carries `amount`); floating lines stay inside the view. A foe that has arrived goes back to its idle loop (a kit still loading at the walk-in's end stayed on 'walk'); the serpents' neck roll after a strike was fixed at the source (Depthcrawl RS-984, m3d.js regenerated). `sync(view)` repairs the
     foe when events were missed (a slow frame). A `preview` context (main.js: a trade or the Combat page picked in the
     menu) shows that place with the hero idle in their gear: no foe, corpses or work motion from the real task.
+  - `hands3d.js` (AFKHands, used by body3d): the fingers of the realistic bodies, found in each body's own mesh when it is loaded (no
+    vertex numbers, no numbers of one body: a remade mesh needs nothing done; read on 2026-12-21 also on the half-done meshes of art rounds 2 and 3). Six readings are
+    tried (from the wrist landmark, 3 and 6 cm up the arm; five fingers, else one mitt) and the plainest kept. `build`: the hand's connected surface past the wrist
+    landmark, every point's distance from the wrist along the skin, and the merge tree of that distance (each fingertip starts a piece,
+    pieces join where two fingers meet: five long pieces are five fingers; the thumb the front one that joins lowest); the middle line,
+    knuckle, two joints, tip and thickness of each; the hand's frame `a` (across the palm toward the thumb, the way a handle runs), `d`
+    (toward the fingers), `n` (out of the palm) and the palm's surface. Then 15 bones a hand under the body's hand bone (named
+    `afkBody:hand-1:index1` ...) and the hand bone's weight dealt out to them, blended round each joint and between grown-together fingers.
+    A hand whose fingers are melted together is read as one ("mitt": four alike side by side, bent as one); one that cannot be read at all
+    (no thumb: a clenched lump) stays as its mesh has it, the handle put through the middle of its fist (the landmark).
+    `grip(M, sec, o)`: the fingers closed on a thing given by its cross-section at each finger: three joint angles a finger searched so that
+    every piece lies on the outline and none in it, where the thing sits against the palm, then the thumb round the other side, over
+    the thing or over the fingers. `relax`: the empty hand, a little curled, the A-pose's spread taken out. About 20 ms a grip, worked out once
+    a body and piece (`H.M.memo`). `AFKHands.build` is plain JS: it runs in Node on a body file.
+  - In `body3d.js`: `handOf` (a figure's hand), `cutter` / `gripOn` (a held piece's own cross-sections, only along its handle: up to where it
+    swells into a guard or a head), `holdRod` (weapon, off-hand blade: the hand's bone turned so the handle runs along the palm, the art moved against the
+    palm), `poseHands` (each frame, 0.07 s toward what is held or to ease; a weapon let go in the death fall opens the hand; the bow
+    hand turned on its wrist to the upright bow; the drawing hand hooked on the string; the forearm bone takes half of the hand's turn). The shield hand
+    is closed on a strap, a censer's ring in the fist, the book against the palm with its lower edge in the crook of the fingers.
+    `solveArm` / `place`: two bones and a hand to a point in plain math. For work3d: `r.afkHands` {tool, rod, free, put, flat, line, done},
+    `r.afkFist(i)` (the middle of what fist i holds, in the hand joint's frame), `r.afkApron`, `r.afkHeadPts`.
+    `info().heroGear.hands` [right, left] {read 'five' | 'one' (a mitt), holds, gap (m a finger), pen, off (radians between the handle and the palm's line, at work)}, null for an unread hand.
+  - **Work3d with hands**: after its own search each arm is worked out again (`putHand`): the hand turned until the tool's handle runs through the
+    fist (forearm rolled up to 1.7, wrist bent up to 1.15), the elbow swung to where the wrist bends least, followed a little a frame. `TOOLS`: `hold` (a
+    handle off the art's line: the saw's), `slim` (the pickaxe's, axe's, hammer's, rod's and tongs' handles drawn thinner: the art's were up to 11 cm through),
+    `thumb: -1` (pestle, ladle: held thumb up), `free` (the needle lies as the fist does). `TRADES` `lh`: a bare left hand `flat` on the piece or `rod` round stems.
+  - **Steps**: a short hero (Halfling, Gnome, Dwarf) stands on the chest at every bench trade now (`step`: smithing, woodworking, leatherworking,
+    tailoring, alchemy, cooking, jewelcrafting), `(1 - size) x` the work's height (cooking 0.22 more, woodworking 0.12: `up`) high; its tool's working end further out by what the tool is
+    too long for it. Replaces: "at a `step` trade (cooking ...) it stands ... `(1 - size) x 0.62`".
+  - **Benches**: the stations of woodworking, leatherworking, tailoring and alchemy stand 7-8 cm nearer the edge, so the hero is before the table and not in it.
+  - **Apron** (`wearApron`, `layApron`): laid on the body's own front as bound and skinned to it (the bib with the chest, the skirt with hips and thighs), the neck
+    strap bent over the shoulders and round the neck; kept a body and apron.
+  - **Brimmed hat**: pushed back on a head whose muzzle reaches past 16 cm until the snout is clear of the brim (`BRIM`, `info().work.clothes.tilt`).
+  - **The chop** (`clearBelly`): the weapon arm reached out until both fists and the haft's butt are before the body's own front (measured on its points,
+    carried by their bones). `guard`: the haft's way first, then the edge as far round as the wrist allows.
+  - **Off-hand blade in the fall** (`layFlat`): turned up about the fist where it would dip into the floor.
+  - **Winding** (`faceOut`): an art piece whose triangles are wound against its normals is turned round when loaded (the warden's cape: from behind it was lit as if
+    from inside - the black patches - and from the front its rim light made the red pink).
+  - **Portraits**: `POSE.rest` has a third arm, `shield`: the shield upright at the shoulder's side under the chin; the weapon's point before the feet.
   - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20, gear and portraits 2026-12-20): realistic hero bodies in place of
     DC3D's figure. One table says who wears what: `AFKBody.BODIES` {key: {cls, people, key, bare, set {helm, cape, weapon,
     shield, bow, quiver, fit, pose}}} (each class's own design in one race; `bare` the body when no chest is worn) and `AFKBody.WORK` {people: key}
@@ -559,19 +598,19 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     short dirk, 0.3 m, in the left: the set's `offhand`, held in DC3D's `offWpn` frame, DC3D's off-hand blade to layer 31);
     no helm (a hood was not used: the cloak's hood already lies on the shoulders); its `bare` is hlwork) and `hlwork` (the
     same Halfling in a linen shirt with rolled sleeves, a brown wool waistcoat, wool trousers and boots; 2026-12-21),
-    `pyro` (a Gnome Pyromancer, 1.085 m: a slight grown man in his fifties, white swept-back hair, a short white beard, a long
-    straight nose, large ears; a long ember-red wool robe with a charred ragged hem under an open charcoal over-robe, a short
-    padded mantle, a belt with pouches and vials, leather bracers, soft boots; set `pyro_staff` (a gnarled blackened oak staff
-    with an iron ferrule and an iron claw cage round a dull ember stone, 1.3 m, in DC3D's weapon frame, fit grip 0.1: its
-    foot near the ground) and `pyro_censer` (a pierced brass censer on a short chain from the off hand, 0.28 m: the set's
-    `censer`); no hood (the wild hair is the look); its `bare` is gnwork) and `gnwork` (the same Gnome in a linen shirt with
+    `pyro` (a Gnome Pyromancer, 1.085 m: a slight grown man in his fifties, white hair combed back to the nape, a short white beard,
+    a long straight nose, large ears; a long ember-red wool robe with a charred hem torn to tatters under an open charcoal over-robe, a
+    short mantle, a belt with pouches and vials, leather bracers, soft boots; set `pyro_staff` (a gnarled blackened oak staff
+    with a black iron ferrule and an iron cage of four claws round a charred ember, its cracks glowing (`fit.weapon.glow`), 1.3 m, in
+    DC3D's weapon frame, fit grip 0.1: its foot near the ground) and `pyro_censer` (a pierced brass censer on three link chains from the
+    off hand, 0.28 m: the set's `censer`); no hood; its `bare` is gnwork) and `gnwork` (the same Gnome in a linen shirt with
     rolled sleeves, a brown wool waistcoat, grey-brown trousers and boots; 2026-12-21),
     `lantern` (a Dragonborn Lanternbearer, 1.89 m (DC3D's dragonborn dcH 0.9288 against a man's 0.86 at 1.75 m): a reptile
-    head with a short snout, a ridged brow and a low crest of short bony spines (no tall horns: FLUX drew bull horns
-    upright until the prompt asked for a crest), bronze-brown scales, scaled hands, no tail; a steel breastplate with a sun
-    emblem, pauldrons, mail sleeves, a cream linen surcoat skirt, plate greaves; set `lantern_mace` (a flanged steel mace,
-    seven flanges, a leather grip, 0.64 m, fit grip 0.03) and `lantern_relic` (a hooded iron and brass hand lantern hung by
-    its ring from the off hand, 0.34 m: the set's `censer`, k 34, d 5, its glass panes glowing: `fit.censer.glow`); no helm
+    head with a blunt snout, a ridged brow and a crest of short bony spines from the brow over the skull and down the neck (no tall
+    horns), bronze-brown scales, scaled hands, no tail; a steel breastplate with a gold sun
+    emblem, pauldrons, mail sleeves, a cream linen skirt, a small brass lantern at the belt, plate greaves; set `lantern_mace` (a flanged
+    steel mace, seven standing blades, a leather grip, 0.62 m, fit grip 0.03) and `lantern_relic` (a hand lantern of blackened iron with a
+    brass foot, hung by its tall carrying handle from the off hand, 0.44 m: the set's `censer`, its amber panes glowing: `fit.censer.glow`); no helm
     (every helm drawn had a lizard head inside it); its `bare` is dbwork) and `dbwork` (the same Dragonborn in a linen shirt,
     a laced dark leather vest, grey wool trousers and boots; 2026-12-21);
     `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork, halfling: hlwork, gnome: gnwork,
@@ -594,21 +633,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     `spec/<key>.json` `height` (run1.sh -> stage1.py, stage2's HEADZ default, pack.py `--height`); a Halfling is 1.19 m
     (DC3D's halfling dcH 0.585 against a man's 0.86 at 1.75 m), a Gnome 1.085 m (dcH 0.5332). The photo fit (fit.py) keeps
     every big piece of the photo's mask, not only the largest (a white beard on the pale backdrop cut the Gnome's head off);
-    the Gnomes were fitted with `HEADFIT=0` (the white hair and ears are not in the mask, so a head-only fit shrank the head).
-    `UVSMOOTH=n` (stage2) unwraps on a copy smoothed n times (8 for the pyro: its fuzzy wool and ragged hem made a confetti
-    atlas; the face island keeps the unsmoothed points; 0, the default, as before).
-    `hairfix.py` (after texfix / bgfix) recolours the back and crown of the hair from the front hair's median colour,
-    its soft edges worked in 3D (a texture blur does nothing on a confetti uv atlas).
-    The Dragonborn (2026-12-21): `SILMASK=1` (stage2) adds the model's own silhouette (fit.py writes `<name>_silmask.png`,
-    eroded 4 px) to the photo's mask, so pale cloth the backdrop flood took (the cream surcoat skirt, the linen shirt) is
-    still projected (fit IoU 0.62 / 0.75 there, the photo mask leaking into the floor shadow); `UVSMOOTH=8` for the plate
-    body too. `landmarks.py`'s grid runs to the body's own top (it stopped at 1.75 m). `scalefix.py outdir name [--rough
-    0.9] [--pale 0.42]` (after stage 3, before pack.py; keeps `_col_prescale.png` / `_mr_prescale.png`): the head and neck
-    skin above the neck joint less 4 cm, not steel by the metal map; cold texels (blue over red past 0.78) take the front
-    scales' own colour at their own brightness, `--pale` repaints the backdrop's pale grey baked on the crest's spine tips,
-    `--rough` sets the skin's least roughness (the bake left the head's sides glossy: grey sky in the sheen read as grey
-    scales). `panefix.py` (gear, after gear.py, before packgear): a lantern's near-white panes made warm amber with a
-    brighter middle, and not steel (they had baked white and counted as metal).
+    a head-only fit can shrink a white-haired head: `HEADFIT=0`. `UVSMOOTH=n` (stage2) unwraps on a copy smoothed n times; `UVCHART=n` (with it)
+    lays the atlas out in big pieces instead of smart_project's confetti: every face to the nearest of 14 directions, pieces under n
+    faces joined to a neighbour, a piece that lies over itself (an arm beside a skirt) cut in two. `SILMASK=1` (stage2, only without
+    register.py) adds the model's own silhouette to the photo's mask (pale cloth the backdrop flood took). `panefix.py` (gear, after gear.py,
+    before packgear): a lantern's near-white panes made warm amber, brightest in the middle, and not steel.
     **Small heroes at work** (work3d, 2026-12-21): a figure under 0.9 of a man's height (`sizeOf`: Halfling, Gnome, Dwarf)
     has the keys drawn in by its size (feet, hips' drop, the hands' places across the ground; heights by size x 0.92 away
     from the work, kept at the work's own height within 0.3 of the contact) and stands nearer (`place(..., size)`); at a
@@ -645,7 +674,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     the haft, and the butt went into the belly at the end of the chop).
     **Code fixes of 2026-12-21** (body3d; where they differ from the older notes below, these hold): **sizes** `FIT.<kind>.small` is a
     short body's own fit (`SMALL_H` 1.3 m: helm narrower with the head drawn smaller inside, shield 0.64), `max` a held piece's longest
-    in real metres (`clampLen`: dagger 0.44, dirk 0.34, staff 1.78 with its `foot` kept by the ground, censer 0.33, lantern 0.36),
+    in real metres (`clampLen`: dagger 0.44, dirk 0.34, staff 1.78 with its `foot` kept by the ground, censer 0.33, lantern 0.46),
     `shape` [[art y, width factor, new y]] redraws a piece's profile (the axe's and staff's hafts thinner, the mace's and hammer's
     heads smaller). **Nothing pokes through a helm or hat** (`tuckHead`; work3d calls `r.afkTuck(hat)`): the head's points are drawn in under
     the shell, read as its least distance by direction from its middle (`closed`: visor slits too; `snout`: the share of a muzzle past an
@@ -757,7 +786,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     cape sheet (straight sides, an even hem, soft folds, its own wool maps); `facefix.py` mirrors one cheek onto a blotched
     other; `huefix.py` repaints cold (tabard-blue) patches on the head and beard from the warm colours round them; (the first Half-Orc's furfix, skinfix and tuskfix are gone with that body: see the three-picture way below). Prompts,
     picks and the parameters used: `tools/afk-heroes/gear_prompts.md`.
-    **Three pictures** (2026-12-21, the way for every new or remade body; so far `reaver`, `orcwork`, `purse`, `hlwork`): FLUX edits show the
+    **Three pictures** (2026-12-21, the way for every new or remade body; so far `reaver`, `orcwork`, `purse`, `hlwork`, `pyro`, `gnwork`, `lantern`, `dbwork`): FLUX edits show the
     same figure from behind and its head in profile; `matte.py` cuts them out (BiRefNet in ComfyUI); `register.py` bends the TRELLIS model to
     its front picture (the picture's perspective had stayed in it: big boots, a squat head) and lays each picture on it by a smooth field of
     small shifts (silhouette, the model's colours, landmarks in the spec: `face`, `profile`); `photobake.py` paints the texture from all of
@@ -767,6 +796,16 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     the picture and raised 6 mm by stage2 (`<name>_tusk.png`), never given to TRELLIS (it makes spikes). `orc_hl/run.sh` remakes the four;
     details and traps in `gear_prompts.md`. A hero holds the greataxe by `GUARD2` (body3d.js), the fists before the belly: the first point
     asked too far to the right and a body could end with the axe beside it, the off hand short of the haft.
+    **A head of its own** (2026-12-21: both Gnomes share one, both Dragonborn one): TRELLIS makes a head from a three-quarter picture of the
+    head alone at ten times the detail a full figure gives it (single strands, scales, true spines behind). `bust.py` fits it to the body's
+    own head, clears that and joins it (`part` 1 in `<name>_C.npz`); stage2 gives it its own share of the triangles (`BUSTF`), photobake.py
+    its own colours (spec `bust`: `pictures` 0 only its own, the Dragonborn; 1 the front and profile pictures over it, its own where they
+    do not reach, the Gnomes; `zp` / `cheek` the neck's tone, `hair`). photobake's `own` fills unseen cloth from like-coloured cloth, `metal` writes the metal
+    map by place (linen is never steel). stage3 weights the body without the bust (its neck inside the
+    clothes hid the spine: a vest's back went to the arm bones). body3d `HEADW`: how much of a head's points is skull (a helm on the Dragonborn fits
+    inside its jaw spines), and its hats: higher, further back and tipped back off the snout (`r.afkHatTip`, read by work3d `wearArt`). **Metal map R** (body3d `material`): 1 takes the tier's tint, 0 is metal of its own colour (brass: the
+    censer, the lantern's foot, the sun; gear.py `brass`). `gn_db/run.sh`, `gn_db/gear.sh` remake these four and their gear (work folder
+    `~/Tools/comfy-gen/afk-gn-db`).
     `tools/afk-heroes/` (A-pose references by FLUX.2 klein edit, TRELLIS.2 at 400k faces, then): `stage1.py` (Blender:
     clean, 1.75 m, centred), `fit.py` (system python: the reference photo fitted to the mesh's front silhouette, then the
     head on its own above the chin, `HEADFIT` 0.26 m, blended in by stage2 under the chin: the elves' heads sat 1.5 cm low),
@@ -1060,6 +1099,11 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 
 ## Testing
 
+- Run only the tests that touch the change (`--only=name,...`), once on the final files; no full runs unless the user asks (the user, 2026-12-22).
+- `hands`: every class's hold in a fight (11 pairs), through a blow and let go in the death fall, and the 13 trades of a Half-Orc, Halfling, Dragonborn and Gnome: the posed
+  finger skin's ends against the held thing (off its middle line, how far round it from the knuckle, how deep in it), the empty hand at ease; an unread hand is
+  told in the notes. `work-small`: a step at the seven bench trades. `reaver-chop`: fists under 0.01 and haft under 0.02 behind the body's front on all six peoples (no
+  exception for Dwarf and Half-Orc). `hero-body`: weapon in the fist is now measured from the closed fist's middle to the handle's own line, 0.03 (was wrist to art origin, 0.12).
 - Playwright and its browsers are in `~/c0nan666/tools/tests/node_modules`: require it from there
   (`require(process.env.USERPROFILE + '/c0nan666/tools/tests/node_modules/playwright')`), don't reinstall.
 - Run browser tests headed on the GPU, on the user's left monitor: Chromium args

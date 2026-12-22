@@ -32,16 +32,17 @@
   var GRIP_R = [0.026, -0.04, 0.03], GRIP_L = [-0.026, -0.04, 0.03];   // the fist's centre in the hand joint's frame (DC3D's weapon pivot)
 
   // the tools: real length (m), where they meet the work ('face' the striking face, 'end' the tip, 'pan' a pan's middle, 'mid' a
-  // blade's middle), the DC3D basis standing in until the art exists, two: where the second hand holds the handle (m from the grip)
+  // blade's middle), hold: a handle not along +Y through the art's origin (its middle and its way toward the head), free: it lies as the fist does (a needle), slim: [x, z, from, to] the handle drawn thinner by those
+  // shares below `from`, the art's own from `to` (the model's hafts are up to 11 cm through: no hand closes on that; tongs: their reins closer), thumb: -1 the thumb toward the butt (a pestle held down), the DC3D basis standing in until the art exists, two: where the second hand holds the handle (m from the grip)
   var TOOLS = {
-    pickaxe: { m: 0.9, c: 'face', fb: 'War Pick', two: -0.16 }, woodaxe: { m: 0.9, c: 'face', fb: 'Battleaxe', two: -0.16 },
+    pickaxe: { m: 0.9, c: 'face', fb: 'War Pick', two: -0.16, slim: [0.52, 0.5, 0.6, 0.68] }, woodaxe: { m: 0.9, c: 'face', fb: 'Battleaxe', two: -0.16, slim: [0.5, 0.5, 0.5, 0.61] },
     sickle: { m: 0.45, c: 'mid', fb: 'Sickle' }, skinknife: { m: 0.25, c: 'end', fb: 'Dagger' },
     // (the fishing rod: 2.2 m, the right hand on the cord grip, the left on the reel above it; bend: its shaft bows under the line)
-    fishrod: { m: 2.2, c: 'end', fb: 'Spear', two: 0.17, bend: true, wood: true },
-    smithhammer: { m: 0.4, c: 'face', fb: 'Light Hammer' }, tongs: { m: 0.5, c: 'end' }, saw: { m: 0.65, c: 'mid', fb: 'Dagger' },
+    fishrod: { m: 2.2, c: 'end', fb: 'Spear', two: 0.17, bend: true, wood: true, slim: [0.62, 0.62, 0.08, 0.14] },
+    smithhammer: { m: 0.4, c: 'face', fb: 'Light Hammer', slim: [0.66, 0.64, 0.13, 0.18] }, tongs: { m: 0.5, c: 'end', slim: [1, 0.5, 0.28, 0.42] }, saw: { m: 0.65, c: 'mid', fb: 'Dagger', hold: { at: [0, -0.034, 0.052], dir: [0, 0.55, -0.83] } },
     mallet: { m: 0.35, c: 'face', fb: 'Club' }, chisel: { m: 0.25, c: 'end', fb: 'Dagger' }, awl: { m: 0.15, c: 'end', fb: 'Dagger' },
-    headknife: { m: 0.16, c: 'end', fb: 'Dagger' }, shears: { m: 0.25, c: 'end', fb: 'Dagger' }, needle: { m: 0.1, c: 'end', fb: 'Dagger' },
-    pestle: { m: 0.2, c: 'end', fb: 'Club' }, mortar: { m: 0.15, c: 'end' }, ladle: { m: 0.4, c: 'end', fb: 'Club' },
+    headknife: { m: 0.16, c: 'end', fb: 'Dagger' }, shears: { m: 0.25, c: 'end', fb: 'Dagger' }, needle: { m: 0.1, c: 'end', fb: 'Dagger', free: true },
+    pestle: { m: 0.2, c: 'end', fb: 'Club', thumb: -1 }, mortar: { m: 0.15, c: 'end' }, ladle: { m: 0.4, c: 'end', fb: 'Club', thumb: -1 },
     fryingpan: { m: 0.5, c: 'pan' }, runestone: { m: 0.12, c: 'mid', fb: 'crystal', glow: 0xa070ff }, jewelhammer: { m: 0.22, c: 'face', fb: 'Light Hammer' },
     loupe: { m: 0.08, c: 'end' }
   };
@@ -71,10 +72,13 @@
   // hy hips twist, hx head nod, f feet [lx, lz, rx, rz]; the main tool: p its working end's point (or g the grip's), v the handle's
   // direction (grip to head), a the roll axis (the striking face = v x a); the left hand: l its point ('eye': by the eye), the handle
   // (two-handed tools), or lp + lv + la for a tool of its own. Unset values come from the trade's base.
+  // step: a short hero stands on a chest here (the benches, the anvil and the brazier are made for men: its face was behind the table top and
+  // what stands on it), as high as brings the work to where it is on a man (up: and higher, where a man's own reach is high already: a pan held level with the shoulder folds the arm, a saw's handle comes up to the chin); low: the contact may be as low as the hero is (a rock face)
+  // lh: a bare left hand's work - 'flat' the palm down on the piece, 'rod' closed on stems (else at ease)
   // kind 'strike': track [[seconds from the impact, key, ease]], n strokes a cycle; kind 'loop': track [[phase 0..1, key]], n loops.
   var FEET = [0.085, 0.05, -0.085, -0.07], KNEEL = [0.1, 0.2, -0.09, -0.24];
   var TRADES = {
-    mining: { tool: 'pickaxe', kind: 'strike', n: 2, at: 'H',
+    mining: { tool: 'pickaxe', low: true, kind: 'strike', n: 2, at: 'H',
       base: { f: [0.1, 0.1, -0.1, -0.1], a: [-1, 0, 0] },
       keys: {
         R: { d: 0.04, ln: 0.18, g: [-0.05, 0.42, 0.22], v: [0, 0.3, 0.95] },
@@ -95,7 +99,7 @@
         K: { d: 0.06, ln: 0.18, tw: 0.06, hy: 0.03, g: [-0.06, 0.5, 0.16], v: [0.3, 0.0, 0.95] }
       },
       track: [[-1.0, 'R'], [-0.5, 'W', 'io'], [-0.14, 'S', 'in'], [0, 'H', 'in'], [0.14, 'K', 'out'], [0.62, 'R', 'io']] },
-    herbalism: { tool: 'sickle', kind: 'strike', n: 2, at: null,
+    herbalism: { tool: 'sickle', lh: 'rod', kind: 'strike', n: 2, at: null,
       base: { d: 0.2, ln: 0.5, hx: 0.3, f: KNEEL, a: [0, -1, 0] },
       keys: {
         R: { g: [-0.12, 0.25, 0.28], v: [0.35, 0.45, 0.82], l: [0.08, 0.18, 0.34] },
@@ -118,16 +122,16 @@
         Q: { d: 0.02, ln: 0.0, tw: -0.04, hx: 0.1, g: [-0.07, 0.6, 0.17], v: [0.02, 0.76, 0.65], bd: 0.32 }
       },
       track: [[-2.0, 'C'], [-1.74, 'F', 'in'], [-1.56, 'L', 'out'], [-1.1, 'W', 'io'], [-0.1, 'W'], [0, 'S', 'in'], [0.3, 'Q', 'out'], [0.62, 'Q'], [0.9, 'C', 'io']] },
-    skinning: { tool: 'skinknife', kind: 'strike', n: 3, at: 'H',
+    skinning: { tool: 'skinknife', lh: 'flat', kind: 'strike', n: 3, at: 'H',
       base: { d: 0.2, ln: 0.55, hx: 0.3, f: KNEEL, a: [-1, 0, 0] },
       keys: {
-        R: { g: [-0.08, 0.25, 0.28], v: [0.3, -0.45, 0.84], l: [0.09, 0.21, 0.34] },
-        W: { g: [-0.1, 0.27, 0.34], v: [0.3, -0.5, 0.8], l: [0.09, 0.22, 0.35] },
-        H: { p: [0.0, 0.15, 0.38], v: [0.4, -0.6, 0.7], l: [0.09, 0.22, 0.33] },
-        K: { g: [-0.05, 0.23, 0.25], v: [0.35, -0.5, 0.79], l: [0.1, 0.24, 0.31] }
+        R: { g: [-0.08, 0.25, 0.28], v: [0.3, -0.45, 0.84], l: [0.09, 0.255, 0.34] },
+        W: { g: [-0.1, 0.27, 0.34], v: [0.3, -0.5, 0.8], l: [0.09, 0.265, 0.35] },
+        H: { p: [0.0, 0.15, 0.38], v: [0.4, -0.6, 0.7], l: [0.09, 0.265, 0.33] },
+        K: { g: [-0.05, 0.23, 0.25], v: [0.35, -0.5, 0.79], l: [0.1, 0.275, 0.31] }
       },
       track: [[-0.5, 'R'], [-0.2, 'W', 'io'], [0, 'H', 'in'], [0.14, 'K', 'out'], [0.42, 'R', 'io']] },
-    smithing: { tool: 'smithhammer', off: 'tongs', kind: 'strike', n: 2, at: 'H',
+    smithing: { tool: 'smithhammer', off: 'tongs', step: true, kind: 'strike', n: 2, at: 'H',
       base: { f: FEET, a: [-1, 0, 0], lp: [-0.04, 0.45, 0.4], lv: [-0.5, -0.15, 0.85], la: [0, -1, 0] },
       keys: {
         R: { d: 0.03, ln: 0.22, g: [-0.15, 0.55, 0.2], v: [0, 0.55, 0.83] },
@@ -137,16 +141,16 @@
         K: { d: 0.05, ln: 0.32, hx: 0.22, g: [-0.15, 0.56, 0.22], v: [0, 0.4, 0.92] }
       },
       track: [[-1.0, 'R'], [-0.48, 'W', 'io'], [-0.12, 'S', 'in'], [0, 'H', 'in'], [0.13, 'K', 'out'], [0.6, 'R', 'io']] },
-    woodworking: { tool: 'saw', kind: 'loop', n: 4, at: 0,
-      base: { d: 0.04, ln: 0.42, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.45, 0.89], l: [0.11, 0.44, 0.3] },
-      keys: { A: { p: [-0.06, 0.47, 0.22] }, B: { p: [-0.06, 0.41, 0.36], ln: 0.48 } },
+    woodworking: { tool: 'saw', lh: 'flat', step: true, up: 0.12, kind: 'loop', n: 4, at: 0,
+      base: { d: 0.04, ln: 0.42, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.45, 0.89], l: [0.11, 0.405, 0.3] },
+      keys: { A: { p: [-0.08, 0.455, 0.3] }, B: { p: [-0.08, 0.41, 0.42], ln: 0.48 } },
       track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
-    leatherworking: { tool: 'headknife', kind: 'loop', n: 2, at: 0,
-      base: { d: 0.04, ln: 0.45, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.7, 0.7], l: [0.11, 0.38, 0.3] },
+    leatherworking: { tool: 'headknife', lh: 'flat', step: true, kind: 'loop', n: 2, at: 0,
+      base: { d: 0.04, ln: 0.45, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.7, 0.7], l: [0.11, 0.345, 0.3] },
       keys: { A: { p: [-0.04, 0.37, 0.22] }, B: { p: [-0.04, 0.365, 0.34], ln: 0.52 }, C: { p: [-0.05, 0.42, 0.3], ln: 0.5 } },
       track: [[0, 'A'], [0.55, 'B'], [0.75, 'C'], [1, 'A']] },
-    tailoring: { tool: 'needle', kind: 'loop', n: 2, at: 0,
-      base: { d: 0.02, ln: 0.32, hx: 0.3, f: FEET, a: [-1, 0, 0], l: [0.07, 0.42, 0.3] },
+    tailoring: { tool: 'needle', lh: 'flat', step: true, kind: 'loop', n: 2, at: 0,
+      base: { d: 0.02, ln: 0.32, hx: 0.3, f: FEET, a: [-1, 0, 0], l: [0.07, 0.385, 0.3] },
       keys: {
         A: { p: [-0.02, 0.41, 0.3], v: [0, -0.6, 0.8] },
         B: { g: [-0.1, 0.55, 0.24], v: [-0.3, 0.4, 0.86] },
@@ -154,12 +158,11 @@
         D: { g: [-0.09, 0.5, 0.26], v: [0, -0.3, 0.95] }
       },
       track: [[0, 'A'], [0.3, 'B'], [0.55, 'C'], [0.8, 'D'], [1, 'A']] },
-    alchemy: { tool: 'pestle', off: 'mortar', kind: 'loop', n: 3, at: 0,
+    alchemy: { tool: 'pestle', off: 'mortar', step: true, kind: 'loop', n: 3, at: 0,
       base: { d: 0.03, ln: 0.35, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.15, -0.95, 0.25], l: [0.05, 0.44, 0.31], lp: [0.03, 0.4, 0.3], lv: [0, 1, 0], la: [1, 0, 0] },
       keys: { A: { p: [0.05, 0.43, 0.3] }, B: { p: [0.03, 0.43, 0.32] }, C: { p: [0.01, 0.43, 0.3] }, D: { p: [0.03, 0.43, 0.28] } },
       track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
-    // (step: a short hero stands on a chest - the brazier's pot is at a man's chest, over a Halfling's head)
-    cooking: { tool: 'ladle', off: 'fryingpan', kind: 'loop', n: 2, at: 0, step: true,
+    cooking: { tool: 'ladle', off: 'fryingpan', kind: 'loop', n: 2, at: 0, step: true, up: 0.22,
       base: { d: 0.02, ln: 0.25, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.25, -0.75, 0.6], l: [0.06, 0.58, 0.3], lv: [-0.3, 0.05, 0.95], la: [1, 0, 0.3] },
       keys: {
         A: { p: [0.06, 0.62, 0.38], lp: [0.02, 0.6, 0.38] }, B: { p: [0.03, 0.62, 0.41], lp: [0.02, 0.6, 0.38] },
@@ -176,7 +179,7 @@
         D: { g: [0.05, 0.66, 0.32], l: [0.15, 0.66, 0.3] }
       },
       track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
-    jewelcrafting: { tool: 'jewelhammer', off: 'loupe', kind: 'strike', n: 6, at: 'H',
+    jewelcrafting: { tool: 'jewelhammer', off: 'loupe', step: true, kind: 'strike', n: 6, at: 'H',
       base: { d: 0.04, ln: 0.55, hx: 0.35, f: FEET, a: [-1, 0, 0], l: 'eye', lv: [0.3, 0.2, 0.9], la: [0, -1, 0] },
       keys: {
         R: { g: [-0.1, 0.5, 0.16], v: [0.2, 0.5, 0.84] },
@@ -189,10 +192,10 @@
   var STATION = {
     fishing: { x: 1.6, z: -3.9 },          // where the float lands (the Mire's open water past the reeds); the hero stands on the bank
     smithing: { x: 0.72, z: 0.16 },        // the anvil's face
-    woodworking: { x: 0.7, z: 0.1 },       // the trestle bench's near edge
-    leatherworking: { x: 0.62, z: 0.3 },
-    tailoring: { x: 0.68, z: 0.1 },
-    alchemy: { x: 0.74, z: -0.04 },
+    woodworking: { x: 0.62, z: 0.1 },      // the trestle bench's near edge (so near that the hero stands before the bench, not in it)
+    leatherworking: { x: 0.54, z: 0.3 },
+    tailoring: { x: 0.6, z: 0.1 },
+    alchemy: { x: 0.67, z: -0.04 },
     cooking: { x: 0.78, z: 0.12 },         // the ladle over the brazier
     enchanting: { x: 0.62, z: -0.06 },     // the stone held up before the shrine
     jewelcrafting: { x: 0.72, z: 0.08 }
@@ -239,6 +242,11 @@
         var r = cc[i * 3], g = cc[i * 3 + 1], bb = cc[i * 3 + 2], mx = Math.max(r, g, bb), mn = Math.min(r, g, bb);
         metal[i] = mx > 30 && (mx - mn) / mx < 0.2 ? 1 : 0;
       }
+      var sl = TOOLS[name] && TOOLS[name].slim; if (sl) {
+        var e0 = [1e9, -1e9, 1e9, -1e9]; for (i = 0; i < nv; i++) if (pos[i * 3 + 1] < sl[2]) { e0[0] = Math.min(e0[0], pos[i * 3]); e0[1] = Math.max(e0[1], pos[i * 3]); e0[2] = Math.min(e0[2], pos[i * 3 + 2]); e0[3] = Math.max(e0[3], pos[i * 3 + 2]); }
+        var mx0 = (e0[0] + e0[1]) / 2, mz0 = (e0[2] + e0[3]) / 2;
+        for (i = 0; i < nv; i++) { var w = Math.max(0, Math.min(1, (pos[i * 3 + 1] - sl[2]) / (sl[3] - sl[2]))); w = w * w * (3 - 2 * w); pos[i * 3] = mx0 + (pos[i * 3] - mx0) * (sl[0] + (1 - sl[0]) * w); pos[i * 3 + 2] = mz0 + (pos[i * 3 + 2] - mz0) * (sl[1] + (1 - sl[1]) * w); }
+      }
       var parts = [[], []];
       for (var t = 0; t < ix.length; t += 3) { var m = metal[ix[t]] + metal[ix[t + 1]] + metal[ix[t + 2]] >= 2 ? 1 : 0; parts[m].push(ix[t], ix[t + 1], ix[t + 2]); }
       var mk = function (list) {
@@ -259,6 +267,7 @@
       if (i >= 8 && O.emi) { m.emissive = new T.Color(O.emi); m.emissiveIntensity = 0.35; }
       MATS[key] = m; return m;
     }
+    function apronMat() { return MATS.apron || (MATS.apron = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: T.DoubleSide })); }
     function restMat() { return MATS.rest || (MATS.rest = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 })); }
     // a wooden tool's wood by its tier (the rod: Birch, Ash, Yew, Ironbark, Bloodwood, Ghostwood, Stormoak, Sunwood, Duskwillow,
     // Starpine, Aetherwood, Worldroot), multiplied into the art's own colours; the finer woods glossier
@@ -598,6 +607,7 @@
     function detach(fig) {
       var K2 = fig && fig.afkWork; if (!K2) return;
       dropPiece(K2.tool); dropPiece(K2.off); dropPiece(K2.hat); dropPiece(K2.apron); lineShow(K2, null, false);
+      if (K2.r.afkHands) { K2.r.afkHands.free(0); K2.r.afkHands.free(1); }
       if (K2.gR.parent) K2.gR.parent.remove(K2.gR); if (K2.gL.parent) K2.gL.parent.remove(K2.gL);
       fig.afkWork = null;
     }
@@ -606,16 +616,40 @@
       var P = artPiece(name, tt.tier, tt.temper, true) || fallbackPiece(name, fig);
       if (!P) return null;
       // (a short hero's tools are made for it: smaller by about half of what it is under a man's size)
-      var ts = 1 - (1 - (K2.sz || 1)) * 0.55;
+      var ts = toolSize(K2.sz || 1);
       P.g.scale.multiplyScalar(WPM * ts / K2.handS); grip.add(P.g);
       P.c = contactOf(name, P.box).map(function (v) { return v * ts; }); P.tip = contactOf(name, P.box); P.ts = ts;
       // the second hand on a long handle (kept on the handle the model has)
       var two = (TOOLS[name] || {}).two;
+      // (a handle set off the art's own line, as a saw's pistol grip is: the fist on it, the tool hung from there)
+      P.hold = P.art && (TOOLS[name] || {}).hold || null; if (P.hold) P.g.position.fromArray(P.hold.at).multiplyScalar(-P.g.scale.x);
       P.two = !!two; P.s2 = two ? Math.max(P.box[1] + 0.03, Math.min(P.box[4] * 0.8, two)) : 0;
       return P;
     }
+    // the fingers on what this trade puts in each hand (a realistic body's: body3d's r.afkHands), and the grips moved to where those fists are
+    function takeHold(K2, S) {
+      // (a hand whose fingers could not be read: the handle through the middle of its fist all the same)
+      if (K2.r.afkFist && K2.fistOf !== K2.r.afkFist) { K2.fistOf = K2.r.afkFist; [K2.gR, K2.gL].forEach(function (g, i) { if (!K2.r.afkHands || !K2.r.afkHands.has(i)) { g.position.copy(K2.r.afkFist(i)); K2.arm[i].len = 0; } }); }
+      var Hd = K2.r.afkHands; if (!Hd) { if (K2.held && !K2.r.afkFist) { K2.gR.position.fromArray(GRIP_R); K2.gL.position.fromArray(GRIP_L); if (K2.r.afkGripY) { K2.gR.position.y = K2.r.afkGripY[0]; K2.gL.position.y = K2.r.afkGripY[1]; } K2.arm[0].len = K2.arm[1].len = 0; K2.held = null; } return null; }
+      var P = K2.tool, F = K2.off, two = P && P.two, key = Hd.n + '|' + (P ? P.name + P.art : '') + '|' + (F ? F.name : two ? 'two' : S.lh || '');
+      var list = function (Q, y) { var o = []; Q.g.updateMatrix(); Q.g.children.forEach(function (c) { c.updateMatrix(); }); Q.g.traverse(function (m) { if (!m.isMesh) return; var M = new T.Matrix4(); for (var q = m; q && q !== Q.g.parent; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } if (y) M.premultiply(new T.Matrix4().makeTranslation(0, -y * Q.g.scale.y, 0)); if (Q.hold) M.premultiply(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V1.fromArray(Q.hold.dir).normalize(), V2.set(0, 1, 0)))); o.push([m.geometry, M]); }); return o; };
+      if (K2.held !== key) {
+        K2.held = key; var W = P && Hd.tool(0, P.name + P.art + P.ts, list(P, 0)); if (!W) Hd.free(0);
+        var L = F ? Hd.tool(1, F.name + F.ts, list(F, 0)) : two ? Hd.tool(1, 'two' + P.name + P.art + P.ts, list(P, P.s2)) : S.lh === 'rod' ? Hd.rod(1, 0.012) : null; if (!L) Hd.free(1);
+        [[W, K2.gR], [L, K2.gL]].forEach(function (q) { if (q[0]) q[1].position.copy(q[0].c); }); K2.arm[0].len = K2.arm[1].len = 0;
+      }
+      return Hd;
+    }
+    // a brimmed hat's underside (its own metres: how low the brim hangs, where a muzzle starts - further out than any nose - and the brim's radius)
+    var BRIM = { hat_brim: { y: -0.157, r: 0.16, R: 0.225 } };
     // the hat on the head, the apron on the hips (metres frames scaled by the hero's size)
     function wearArt(K2, fig, name, where) {
+      // (on a realistic body: laid on its chest and skinned to it, body3d's wearApron)
+      if (where === 'hips' && K2.r.afkApron) {
+        var Ga = artGeo(name); if (!Ga) return null;
+        var ga = K2.r.afkApron([Ga.all], [apronMat()]); fig.h.object3D.add(ga); ga.updateMatrixWorld(true);
+        return { g: ga, box: Ga.box, art: true, name: name, on: K2.r.afkApron };
+      }
       var P = artPiece(name, 1, 0, false); if (!P) return null;
       var r = K2.r, O = fig.h.object3D, hH = fig.h.height || 0.86, k = WPM * hH / 0.86, ws = new T.Vector3();
       O.updateMatrixWorld(true);
@@ -632,7 +666,16 @@
         });
         if (!bb.isEmpty()) V1.set((bb.min.x + bb.max.x) / 2, bb.max.y - (bb.max.y - bb.min.y) * 0.04, (bb.min.z + bb.max.z) / 2 - (bb.max.z - bb.min.z) * 0.04);
         else { hd.getWorldPosition(V1); V2.set(0, 0, 0); O.localToWorld(V2); V1.y = V2.y + hH * 0.985; hd.worldToLocal(V1); }
-        P.g.position.copy(V1); P.g.rotation.set(0, 0, 0); P.g.scale.setScalar(k / ws.x); hd.add(P.g);
+        P.g.position.copy(V1); P.g.rotation.set(r.afkHatTip || 0, 0, 0); P.g.scale.setScalar(k / ws.x); hd.add(P.g);   // (afkHatTip, body3d: tipped back off a snout)
+        // (a brim over a long snout: the hat pushed back on the head until the muzzle is clear of the brim's underside)
+        if (BRIM[name] && r.afkHeadPts) {
+          var kk = P.g.scale.x, pts = r.afkHeadPts(), low = BRIM[name], clear = function (t) {
+            var c = Math.cos(t), s = Math.sin(t), m = 1e9;
+            pts.forEach(function (q) { var y = (q.y - V1.y) / kk, z = (q.z - V1.z) / kk, x = (q.x - V1.x) / kk, y1 = y * c + z * s, z1 = -y * s + z * c, ra = Math.hypot(x, z1); if (z1 > low.r && ra < low.R + 0.01) m = Math.min(m, low.y - y1); });
+            return m;
+          };
+          var tl = -(r.afkHatTip || 0), mx = Math.max(0.4, tl + 0.2); while (tl < mx && clear(tl) < 0.018) tl += 0.02; P.g.rotation.x = -tl; P.tilt = tl;
+        }
         P.headBox = bb.isEmpty() ? null : [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]; P.bodyBox = r.afkHeadBox || null;
       } else {
         var hp = r.hips; hp.getWorldScale(ws);
@@ -687,13 +730,14 @@
     // they are drawn in - the feet and the hands' places across the ground by its size, the hips' drop too, and their heights by its
     // size where the motion is the body's own (a wind-up overhead, a stone held up, a rod), but kept at the work's own height near
     // the contact (the anvil's face, the bench, the brazier: those stand where they stand), blended over 0.3 of a man's units. At a
-    // `step` trade it stands on a chest `lift` high (world units; the figure's frame rises with it, the work's height does not)
+    // `step` trade it stands on a chest `lift` high (the work's height x what it lacks of a man's size) (world units; the figure's frame rises with it, the work's height does not)
     var SMALL = 0.9;
-    function liftOf(S, sz) { return S && S.step && sz && sz < 1 ? +((1 - sz) * 0.62).toFixed(4) : 0; }
+    function toolSize(sz) { return 1 - (1 - sz) * 0.55; }
+    function liftOf(S, sz) { return S && S.step && sz && sz < 1 ? +((1 - sz) * (contactY(S) + (S.up || 0))).toFixed(4) : 0; }
     function contactY(S) {
       if (S._yc !== undefined) return S._yc;
       var at = S.at === 'H' ? 'H' : S.at === 0 ? S.track[0][1] : null, k = at && S.keys[at];
-      return (S._yc = !S.tree && k && k.p ? k.p[1] : null);
+      return (S._yc = !S.tree && !S.low && k && k.p ? k.p[1] : null);
     }
     function small(S, o, s, lift) {
       var yc = contactY(S), q = {}, n;
@@ -702,10 +746,16 @@
         if (!a || typeof a === 'string') return a;
         // (the body's own heights a little lower again: a short hero's shoulders sit lower for its height than a man's)
         var kk = yc != null ? Math.max(0, Math.min(1, 1 - Math.abs(a[1] - yc) / 0.3)) : 0, yb = a[1] * s * 0.92;
-        var y = yb + (yc != null ? (yc - lift - yb) * kk : 0);
-        return [a[0] * s, y, a[2] * s];
+        var y = yb + (yc != null ? (a[1] - lift - yb) * kk : 0);   // (a hand laid on the board beside the cut keeps its own height over it)
+        return [a[0] * s, y, a[2] * s + (S.step ? 0.13 * (1 - s) : 0)];   // (at a bench a little further out: it stands clear of the edge, its arms not folded up against it)
       };
       ['p', 'g', 'l', 'lp'].forEach(function (n) { q[n] = pt(o[n]); });
+      // (its tool is not as much smaller as it is (toolSize): the working end that much further out, so the fist is as far from the body as a
+      // man's is for his size and not in its ribs)
+      [['p', 'v', S.tool], ['lp', 'lv', S.off]].forEach(function (e) {
+        var t = TOOLS[e[2]]; if (!q[e[0]] || !t || !o[e[1]]) return;
+        var v = norm(o[e[1]]), l = t.m * (t.c === 'mid' ? 0.6 : 0.95) * WPM * (toolSize(s) - s); q[e[0]] = [q[e[0]][0] + v[0] * l, q[e[0]][1], q[e[0]][2] + v[2] * l];
+      });
       q.f = o.f.map(function (v) { return v * s; });
       q.d = o.d * s;
       return q;
@@ -764,7 +814,7 @@
       if (hKey !== K2.hatKey || (K2.hat && K2.hat.bodyBox !== (K2.r.afkHeadBox || null))) { dropPiece(K2.hat); K2.hat = hKey ? wearArt(K2, fig, C.hat, 'head') : null; K2.hatKey = hKey;
         if (r.afkTuck) r.afkTuck(K2.hat ? K2.hat.g : null); }   // (a realistic body's crest, topknot or high hair drawn in under the hat)
       var aKey = live && C.apron && artData(C.apron) ? C.apron : '';
-      if (aKey !== K2.apronKey) { dropPiece(K2.apron); K2.apron = aKey ? wearArt(K2, fig, C.apron, 'hips') : null; K2.apronKey = aKey; }
+      if (aKey !== K2.apronKey || (K2.apron && (K2.apron.on || null) !== (r.afkApron || null))) { dropPiece(K2.apron); K2.apron = aKey ? wearArt(K2, fig, C.apron, 'hips') : null; K2.apronKey = aKey; }
       // the fight look's own weapon, shield and cape (while the work look is on its way): put away
       var away = blend > 0.02, fb = fig.afkFbWeapon;
       if (r.weapon && r.weapon !== fb) r.weapon.visible = !away;
@@ -773,7 +823,8 @@
       var fishOn = !!(live && S.fish && K2.tool && blend > 0.3);
       if (fishOn) lineKit(K2, O);
       lineShow(K2, O, fishOn);
-      if (blend <= 0) { stat.pose = null; return; }
+      if (blend <= 0) { stat.pose = null; if (K2.held && r.afkHands) { r.afkHands.free(0); r.afkHands.free(1); K2.held = null; } return; }
+      var Hd = takeHold(K2, S);
       if (K2.tool) K2.tool.g.visible = blend > 0.3;
       if (K2.off) K2.off.g.visible = blend > 0.3;
 
@@ -796,7 +847,9 @@
       key.ln += Math.sin(Tm * 2.1) * 0.012;   // (a breath while holding)
 
       // ---- save DC3D's pose; the limbs start from the last solution
-      var J = K2.J, i;
+      var J = K2.J, i, AR = [r.arms[0].sh, r.arms[0].el, r.arms[0].hand, r.arms[1].sh, r.arms[1].el, r.arms[1].hand];
+      if (Hd) [0, 3].forEach(function (q) { AR[q].rotation.y = 0; AR[q + 1].rotation.y = AR[q + 1].rotation.z = 0; AR[q + 2].rotation.y = AR[q + 2].rotation.z = 0; });   // (what the last frame's turned hand left where DC3D writes nothing)
+      var dcQ = Hd && blend < 1 ? AR.map(function (o) { return o.quaternion.clone(); }) : null;
       for (i = 0; i < J.length; i++) K2.dc[i] = J[i].o[J[i].k][J[i].ax];
       if (K2.last) for (i = 0; i < J.length; i++) if (K2.limb[i]) J[i].o[J[i].k][J[i].ax] = K2.last[i];
 
@@ -833,9 +886,10 @@
       if (GL) need[1] = [K2.arm[1], new T.Vector3().fromArray(GL.g)];
       else if (P && P.two && G) need[1] = [K2.arm[1], new T.Vector3().fromArray(G.g).addScaledVector(V1.fromArray(G.v), P.s2 * 0.6 * WPM * (P.ts || 1))];
       else if (Lt) need[1] = [K2.arm[1], new T.Vector3().fromArray(Lt)];
-      need.forEach(function (q) { if (q) { q[2] = O.worldToLocal(q[0].root.getWorldPosition(new T.Vector3())); q[3] = limbLen(q[0]) * 0.97; } });
+      need.forEach(function (q) { if (q) { q[2] = O.worldToLocal(q[0].root.getWorldPosition(new T.Vector3())); q[3] = limbLen(q[0]) * (Hd ? 0.94 : 0.97); } });   // (a hand turned to a handle reaches less far than one held straight on)
       for (var it0 = 0; it0 < 12; it0++) need.forEach(function (q) {
-        if (!q) return; V1.subVectors(q[1], q[2]).sub(Lz); var ex = V1.length() - q[3]; if (ex <= 0) return;
+        if (!q) return; V1.subVectors(q[1], q[2]).sub(Lz); var ex = V1.length() - q[3], nr = Hd ? V1.length() - q[3] * 0.45 : 0; if (ex <= 0 && nr >= 0) return;
+        if (ex <= 0) ex = nr;   // (or too near: an arm folds only so far, the body draws back)
         Lz.addScaledVector(V1.normalize(), ex); Lz.y = Math.max(-0.12, Math.min(0.02, Lz.y));
       });
       carry(); plant(4);
@@ -847,7 +901,7 @@
       var wq = new T.Quaternion();
       if (G) {
         V3.fromArray(G.g); O.localToWorld(V3);
-        solveBest(K2.arm[0], within(K2.arm[0], V3.clone()), 6); K2.arm[0].err += K2.arm[0].over;
+        var rt = V3.clone(); solveBest(K2.arm[0], within(K2.arm[0], V3.clone()), 6); K2.arm[0].err += K2.arm[0].over;
         toolQuat(O, G, wq);
         setGripQuat(K2.gR, wq); K2.gR.updateMatrixWorld(true);
       }
@@ -881,10 +935,26 @@
       // ---- blend with DC3D's pose
       for (i = 0; i < J.length; i++) K2.sol[i] = J[i].o[J[i].k][J[i].ax];
       K2.last = Array.prototype.slice.call(K2.sol);
+      // the hands turned to what they hold (the search above only brings the fist to its place): the forearm rolled and the wrist bent until the
+      // handle runs through the fist, the arm worked out again under it, the elbow where the search had it
+      if (Hd) {
+        var elbow = function (ch) { ch.root.getWorldPosition(V1); ch.j[3].o.getWorldPosition(V2); return O.worldToLocal(V2).sub(O.worldToLocal(V1)).toArray(); };
+        if (G && Hd.has(0)) { var hd0 = P && P.hold, fr0 = P && (TOOLS[P.name] || {}).free; if (hd0) rt.add(new T.Vector3().fromArray(hd0.at).multiplyScalar(WPM * P.ts).applyQuaternion(wq)); K2.arm[0].err = Hd.put(O, r.arms[0], 0, rt, fr0 ? null : new T.Vector3().fromArray(hd0 ? norm(hd0.dir) : G.v).applyQuaternion(hd0 ? wq : qO), elbow(K2.arm[0]), P && (TOOLS[P.name] || {}).thumb); if (fr0) wq.setFromUnitVectors(V1.set(0, 1, 0), Hd.line(0, V2)); setGripQuat(K2.gR, wq); }
+        if (lt && Hd.has(1)) {
+          var lv = GL ? GL.v : P && P.two && G ? G.v : S.lh === 'rod' ? [0, 1, 0] : null;
+          if (lv) K2.arm[1].err = Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), elbow(K2.arm[1]));
+          else if (S.lh === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), elbow(K2.arm[1]));
+          if (wq2) setGripQuat(K2.gL, wq2);
+        }
+        O.updateMatrixWorld(true);
+      }
+      var putQ = dcQ && AR.map(function (o) { return o.quaternion.clone(); });
       if (blend < 1) {
         for (i = 0; i < J.length; i++) J[i].o[J[i].k][J[i].ax] = K2.dc[i] + (K2.sol[i] - K2.dc[i]) * blend;
+        if (dcQ) AR.forEach(function (o, q) { o.quaternion.copy(dcQ[q].slerp(putQ[q], blend)); });
         O.updateMatrixWorld(true); if (G) setGripQuat(K2.gR, wq); if (wq2) setGripQuat(K2.gL, wq2);
       }
+      if (Hd) Hd.done(dt);
       // ---- the line from the rod's (bent) tip to the float
       if (fishOn && K2.fl && K2.fl.on && P && tk != null) {
         O.updateMatrixWorld(true);
@@ -933,7 +1003,7 @@
         tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
         off: K2 && K2.off ? { name: K2.off.name, art: !!K2.off.art } : (S && S.off && stat.pose ? { name: S.off, art: false, missing: true } : null),
         fish: K2 && K2.fl && K2.fl.on ? { phase: K2.fl.phase || null, float: [+K2.fl.pos.x.toFixed(3), +K2.fl.pos.y.toFixed(3), +K2.fl.pos.z.toFixed(3)], water: WATER_Y, at: [STATION.fishing.x, STATION.fishing.z] } : null,
-        clothes: S && stat.pose ? { trade: trade, chest: CLOTHES[trade].fam, hat: K2 && K2.hat ? CLOTHES[trade].hat : null, apron: K2 && K2.apron ? CLOTHES[trade].apron : null } : null,
+        clothes: S && stat.pose ? { trade: trade, chest: CLOTHES[trade].fam, hat: K2 && K2.hat ? CLOTHES[trade].hat : null, tilt: K2 && K2.hat ? K2.hat.tilt || 0 : 0, apron: K2 && K2.apron ? CLOTHES[trade].apron : null } : null,
         art: Object.assign({}, ART_ST)
       };
     }

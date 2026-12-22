@@ -1297,9 +1297,9 @@ test('hero-body', async () => {
     }
     __afk.timeScale = 1;
     const hidden = []; f.h.object3D.traverse((o) => { if (o.isMesh && o.userData.afkHid && (o.layers.mask >>> 0) !== ((1 << 31) >>> 0)) hidden.push((o.name || o.type) + ':' + o.layers.mask); });
-    return { w: bw, out, layersOk: hidden.length === 0, hidden: hidden.slice(0, 8), bones: B.bones.length, tris: m.geometry.index.count / 3 };
+    return { w: bw, out, layersOk: hidden.length === 0, hidden: hidden.slice(0, 8), bones: B.bones.filter((b) => !/^afkBody:hand-?1:/.test(b.name)).length, fingers: B.bones.filter((b) => /^afkBody:hand-?1:/.test(b.name)).length, tris: m.geometry.index.count / 3 };
   });
-  check(r.w > 0.5 && r.bones === 16, 'body bones ' + JSON.stringify({ w: r.w, bones: r.bones }));
+  check(r.w > 0.5 && r.bones === 16 && r.fingers % 15 === 0, 'body bones ' + JSON.stringify({ w: r.w, bones: r.bones, fingers: r.fingers }));   // (and fifteen finger bones for each hand hands3d could read)
   check(r.out.every((o) => o.d < 0.08), 'hand vertex left the rig hand ' + JSON.stringify(r.out.map((o) => o.d)));
   const mv = Math.hypot(...[0, 1, 2].map((i) => r.out[5].h[i] - r.out[0].h[i]));
   check(mv > 0.05, 'the swing did not move the hand ' + mv);
@@ -1345,7 +1345,7 @@ test('hero-body', async () => {
     const own = (node) => { let n = 0; if (node) node.traverse((m) => { if (m.isMesh && m.userData.afkOwn && m.visible) n++; }); return n; };
     // the weapon art's grip end against the body's fist (the rig's hand)
     let gripD = null;
-    if (rig.weapon) { let art = null; rig.weapon.traverse((m) => { if (m.isMesh && m.userData.afkOwn) art = m; }); if (art) { const a = new THREE.Vector3(), h = new THREE.Vector3(); art.getWorldPosition(a); rig.arms.find((x) => x.s === -1).hand.getWorldPosition(h); gripD = a.distanceTo(h) / (f.h.e.dcH || 0.86); } }
+    if (rig.weapon) { let art = null; rig.weapon.traverse((m) => { if (m.isMesh && m.userData.afkOwn) art = m; }); if (art) { const h = rig.arms[0].hand.localToWorld(rig.afkFist(0)), c = art.getWorldScale(new THREE.Vector3()).x; art.worldToLocal(h); gripD = Math.hypot(h.x, h.z) * c / (f.h.e.dcH || 0.86); if (!(h.y > art.geometry.boundingBox.min.y - 0.02 && h.y < art.geometry.boundingBox.max.y)) gripD = 9; } }   // (from the closed fist's middle to the art's own handle line)
     return { body: i.heroBody, g: i.heroGear, wpnHidden: dc(rig.weapon), shHidden: dc(rig.shield), wpnOwn: own(rig.weapon), shOwn: own(rig.shield), helmOn: own(rig.head), gripD };
   });
   // a worn helm: how many of the head's points still stand out through its shell (seen from its middle, against the steel's nearest
@@ -1367,6 +1367,8 @@ test('hero-body', async () => {
     f.h.reset(); f.h.play('idle'); for (let k = 0; k < 10; k++) s.frame(1 / 50); __afk.timeScale = 1; return out;
   }, nms);
   // stepping a clip by the scene's own frames (the body's stances, the off hand and the hanging censer are laid over DC3D's pose there)
+  // how far a held piece's own handle line lies from the closed fist's middle, body heights (9: the fist is past its end)
+  await page.evaluate(() => { window.__fistOff = (m, i) => { const f = __afk.scene.heroFig, rig = f.h.e.rig, b = m.geometry.boundingBox; m.updateWorldMatrix(true, false); const q = m.worldToLocal(rig.arms[i].hand.localToWorld(rig.afkFist(i))); return q.y > b.min.y - 0.02 && q.y < b.max.y ? Math.hypot(q.x, q.z) * m.getWorldScale(new THREE.Vector3()).x / (f.h.e.dcH || 0.86) : 9; }; });
   await page.evaluate(() => { window.__clip = (clip, n, dt, fn) => { const s = __afk.scene, f = s.heroFig, out = []; __afk.timeScale = 0; f.h.play(clip); for (let k = 0; k < n; k++) { s.frame(dt); f.h.object3D.updateMatrixWorld(true); out.push(fn(f, k)); } __afk.timeScale = 1; return out; }; });
   await page.evaluate(() => { __afk.newGame({ name: 'Dwarf', people: 'dwarf', cls: 'vow' }); });
   await prep(page, 13, 4);
@@ -1376,7 +1378,7 @@ test('hero-body', async () => {
   const vg = await gearOf();
   check(vg.g.helm === 'vow_helm' && vg.g.weapon === 'vow_hammer' && vg.g.shield === 'vow_shield' && !vg.g.cape, 'vow gear ' + JSON.stringify(vg.g));
   check(vg.wpnHidden.length && vg.wpnHidden.every(Boolean) && vg.shHidden.every(Boolean) && vg.wpnOwn === 1 && vg.shOwn === 1 && vg.helmOn >= 1, 'vow gear in place ' + JSON.stringify(vg));
-  check(vg.gripD !== null && vg.gripD < 0.12, 'the hammer is not in the fist ' + vg.gripD);
+  check(vg.gripD !== null && vg.gripD < 0.03, 'the hammer is not in the fist ' + vg.gripD);
   const fl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; __afk.scene.heroFig.afkBody && 0; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
   await sleep(500);
   await page.screenshot({ path: path.join(SHOTS, '70-body-vow.png') });
@@ -1398,7 +1400,7 @@ test('hero-body', async () => {
     check(mg.g.weapon.indexOf(set + '_') === 0 && mg.g.shield.indexOf(set + '_') === 0 && mg.g.helm.indexOf(set + '_') === 0 && mg.wpnOwn === 1 && mg.shOwn === 1 && mg.helmOn >= 1, people + ' ' + cls + ' gear ' + JSON.stringify(mg));
     { const hm = await helmOf(); check(hm.out === 0, people + ' ' + cls + ': the head stands out through the helm ' + JSON.stringify(hm)); }
     if (set === 'warden') check(mg.g.cape === 'warden_cape', 'the warden cape on a dwarf ' + JSON.stringify(mg.g));
-    check(mg.gripD !== null && mg.gripD < 0.12, people + ' ' + cls + ' weapon not in the fist ' + mg.gripD);
+    check(mg.gripD !== null && mg.gripD < 0.03, people + ' ' + cls + ' weapon not in the fist ' + mg.gripD);
     await sleep(500);
     await page.screenshot({ path: path.join(SHOTS, '70-body-' + people + '-' + cls + '.png') });
   }
@@ -1475,7 +1477,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(); return i.heroBody === 'elfwork' && !i.heroPending; }, null, 60000);
   const rg = await gearOf();
-  check(rg.g.weapon === 'reaver_axe' && !rg.g.bow && !rg.g.quiver && rg.wpnHidden.length && rg.wpnHidden.every(Boolean) && rg.wpnOwn === 1 && rg.gripD < 0.12, 'woodelf reaver with the reaver axe ' + JSON.stringify(rg));
+  check(rg.g.weapon === 'reaver_axe' && !rg.g.bow && !rg.g.quiver && rg.wpnHidden.length && rg.wpnHidden.every(Boolean) && rg.wpnOwn === 1 && rg.gripD < 0.03, 'woodelf reaver with the reaver axe ' + JSON.stringify(rg));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-woodelf-reaver.png') });
   await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'stalker' }); });
   await prep(page, 13, 3);
@@ -1544,7 +1546,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'tfwork' && !i.heroPending && g && g.weapon && g.shield && g.helm; }, null, 60000);
   const tw = await gearOf();
-  check(tw.g.weapon === 'warden_sword' && tw.g.shield === 'warden_shield' && tw.g.helm === 'warden_helm' && tw.g.cape === 'warden_cape' && tw.wpnOwn === 1 && tw.shOwn === 1 && tw.gripD < 0.12, 'tiefling warden gear ' + JSON.stringify(tw));
+  check(tw.g.weapon === 'warden_sword' && tw.g.shield === 'warden_shield' && tw.g.helm === 'warden_helm' && tw.g.cape === 'warden_cape' && tw.wpnOwn === 1 && tw.shOwn === 1 && tw.gripD < 0.03, 'tiefling warden gear ' + JSON.stringify(tw));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-tiefling-warden.png') });
   await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'hex' }); });
   await prep(page, 13, 3);
@@ -1561,11 +1563,11 @@ test('hero-body', async () => {
   const reaverOf = () => page.evaluate(() => {
     window.__haft = (f) => {
       const rig = f.h.e.rig, H = f.h.e.dcH || 0.86, T = THREE, ax = f.h.object3D.getObjectByName('afkGear:reaver_axe'), b = ax.geometry.boundingBox, s = ax.getWorldScale(new T.Vector3()).x;
-      const p = rig.arms[1].hand.localToWorld(new T.Vector3(0, rig.afkGripY[1], 0)), q = ax.worldToLocal(p.clone());
+      const p = rig.arms[1].hand.localToWorld(rig.afkFist(1)), q = ax.worldToLocal(p.clone());
       const h = rig.head.getWorldPosition(new T.Vector3()), O = f.h.object3D, tip = O.worldToLocal(ax.localToWorld(new T.Vector3(0, b.max.y, 0))), hl = O.worldToLocal(h.clone());
       // (the haft at the head's height, how far to the side of the head it passes, body heights)
       const lo = O.worldToLocal(ax.localToWorld(new T.Vector3(0, b.min.y, 0))), u = (hl.y + 0.05 * H - lo.y) / (tip.y - lo.y), side = Math.abs(lo.x + (tip.x - lo.x) * u - hl.x) / H;
-      return { l: Math.hypot(q.x, q.z) * s / H, on: q.y > b.min.y && q.y < 0.4, side, back: O.worldToLocal(rig.arms[0].hand.localToWorld(new T.Vector3(0, rig.afkGripY[0], 0))).z < O.worldToLocal(rig.arms[0].sh.getWorldPosition(new T.Vector3())).z + 0.1 * H, d: ax.getWorldPosition(new T.Vector3()).distanceTo(rig.arms[0].hand.getWorldPosition(new T.Vector3())) / H, p: ax.getWorldPosition(new T.Vector3()).toArray() };
+      return { l: Math.hypot(q.x, q.z) * s / H, on: q.y > b.min.y && q.y < 0.4, side, back: O.worldToLocal(rig.arms[0].hand.localToWorld(rig.afkFist(0))).z < O.worldToLocal(rig.arms[0].sh.getWorldPosition(new T.Vector3())).z + 0.1 * H, d: __fistOff(ax, 0), p: ax.getWorldPosition(new T.Vector3()).toArray() };
     };
     const f = __afk.scene.heroFig, rig = f.h.e.rig, i = window.__clip('idle', 20, 1 / 60, window.__haft).pop();
     const w = window.__clip('walk', 40, 1 / 30, window.__haft); f.h.play('idle');
@@ -1578,7 +1580,7 @@ test('hero-body', async () => {
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'reaver' && !i.heroPending && g && g.weapon; }, null, 60000);
   const rv = await gearOf();
   check(rv.g.weapon === 'reaver_axe' && !rv.g.shield && !rv.g.helm && !rv.g.cape, 'reaver gear ' + JSON.stringify(rv.g));
-  check(rv.wpnHidden.length && rv.wpnHidden.every(Boolean) && rv.wpnOwn === 1 && rv.gripD !== null && rv.gripD < 0.12, 'the axe not in the fist / DC3D axe drawn ' + JSON.stringify(rv));
+  check(rv.wpnHidden.length && rv.wpnHidden.every(Boolean) && rv.wpnOwn === 1 && rv.gripD !== null && rv.gripD < 0.03, 'the axe not in the fist / DC3D axe drawn ' + JSON.stringify(rv));
   await sleep(300);
   const r2h = await reaverOf();
   check(r2h.two && r2h.grip2 && r2h.swing === 'chop2' && r2h.l < 0.02 && r2h.on && r2h.walk < 0.02 && r2h.walkOn, 'the off hand is not on the haft ' + JSON.stringify(r2h));
@@ -1587,7 +1589,7 @@ test('hero-body', async () => {
   // (Depthcrawl RS-986: DC3D's chop ends before the body - it carried the fists past the hip and behind the waist, where the left arm fell
   // up to 6% short of the haft, and this check allowed 0.08 there; the left fist is on the haft all through now)
   const cmv = Math.max(...chop.map((o) => Math.hypot(o.p[0] - chop[0].p[0], o.p[1] - chop[0].p[1], o.p[2] - chop[0].p[2])));
-  check(cmv > 0.05 && chop.every((o) => o.d < 0.12) && chop.every((o) => o.l < 0.03 && o.on), 'the chop: the axe did not move or left the hands ' + JSON.stringify({ cmv, d: chop.map((o) => +o.d.toFixed(3)), l: chop.map((o) => +o.l.toFixed(3)) }));
+  check(cmv > 0.05 && chop.every((o) => o.d < 0.03) && chop.every((o) => o.l < 0.03 && o.on), 'the chop: the axe did not move or left the hands ' + JSON.stringify({ cmv, d: chop.map((o) => +o.d.toFixed(3)), l: chop.map((o) => +o.l.toFixed(3)) }));
   const rfl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
   check(rfl > 1.05, 'the reaver hurt tint ' + rfl);
   await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-reaver.png') });
@@ -1614,7 +1616,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'orcwork' && !i.heroPending && g && g.weapon && g.shield && g.helm; }, null, 60000);
   const ow = await gearOf();
-  check(ow.g.weapon === 'warden_sword' && ow.g.shield === 'warden_shield' && ow.g.helm === 'warden_helm' && ow.g.cape === 'warden_cape' && ow.wpnOwn === 1 && ow.shOwn === 1 && ow.gripD < 0.12, 'half-orc warden gear ' + JSON.stringify(ow));
+  check(ow.g.weapon === 'warden_sword' && ow.g.shield === 'warden_shield' && ow.g.helm === 'warden_helm' && ow.g.cape === 'warden_cape' && ow.wpnOwn === 1 && ow.shOwn === 1 && ow.gripD < 0.03, 'half-orc warden gear ' + JSON.stringify(ow));
   const ohm = await helmOf(); check(ohm.out === 0 && ohm.tucked > 0, 'the tusks or topknot stand out through the warden helm ' + JSON.stringify(ohm));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-orc-warden.png') });
   await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'reaver' }); });
@@ -1623,7 +1625,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.weapon; }, null, 60000);
   const hr = await gearOf(); await sleep(300); const hr2 = await reaverOf();
-  check(hr.g.weapon === 'reaver_axe' && hr.wpnOwn === 1 && hr.gripD < 0.12 && hr.wpnHidden.every(Boolean) && hr2.two && hr2.l < 0.02 && hr2.on && hr2.walk < 0.02 && hr2.side > 0.1, 'human reaver axe ' + JSON.stringify([hr, hr2]));
+  check(hr.g.weapon === 'reaver_axe' && hr.wpnOwn === 1 && hr.gripD < 0.03 && hr.wpnHidden.every(Boolean) && hr2.two && hr2.l < 0.02 && hr2.on && hr2.walk < 0.02 && hr2.side > 0.1, 'human reaver axe ' + JSON.stringify([hr, hr2]));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-reaver.png') });
   // the Halfling Cutpurse: its own body (1.19 m, the rig's height) with the dagger's art in the right fist and the dirk's in the left
   // (DC3D's dagger and off-hand blade on layer 31), both moving with the attack clip and staying at the fists, the hurt tint, both
@@ -1633,9 +1635,8 @@ test('hero-body', async () => {
     const dc = (node) => { const o = []; if (node) node.traverse((m) => { if (m.isMesh && !m.userData.afkOwn) o.push((m.layers.mask >>> 0) === ((1 << 31) >>> 0)); }); return o; };
     const own = (node) => { let n = 0; if (node) node.traverse((m) => { if (m.isMesh && m.userData.afkOwn && m.visible) n++; }); return n; };
     const dg = f.h.object3D.getObjectByName('afkGear:purse_dagger'), dk = f.h.object3D.getObjectByName('afkGear:purse_dirk');
-    const at = (m, hand) => m ? m.getWorldPosition(new T.Vector3()).distanceTo(hand.getWorldPosition(new T.Vector3())) / H : null;
     return { body: i.heroBody, g: i.heroGear, dcH: H, wpnHidden: dc(rig.weapon), offHidden: dc(rig.offWpn), wpnOwn: own(rig.weapon), offOwn: own(rig.offWpn),
-      dgD: at(dg, rig.arms[0].hand), dkD: at(dk, rig.arms[1].hand) };
+      dgD: dg ? __fistOff(dg, 0) : null, dkD: dk ? __fistOff(dk, 1) : null };
   });
   await page.evaluate(() => { __afk.newGame({ name: 'Purse', people: 'halfling', cls: 'purse' }); });
   await prep(page, 13, 4);
@@ -1645,7 +1646,7 @@ test('hero-body', async () => {
   const pg = await purseOf();
   check(pg.g.weapon === 'purse_dagger' && pg.g.offhand === 'purse_dirk' && !pg.g.shield && !pg.g.helm && !pg.g.cape, 'purse gear ' + JSON.stringify(pg.g));
   check(pg.wpnHidden.length && pg.wpnHidden.every(Boolean) && pg.offHidden.length && pg.offHidden.every(Boolean), 'DC3D blades still drawn ' + JSON.stringify(pg));
-  check(pg.wpnOwn === 1 && pg.offOwn === 1 && pg.dgD < 0.12 && pg.dkD < 0.12, 'the blades are not in the fists ' + JSON.stringify(pg));
+  check(pg.wpnOwn === 1 && pg.offOwn === 1 && pg.dgD < 0.03 && pg.dkD < 0.03, 'the blades are not in the fists ' + JSON.stringify(pg));
   check(Math.abs(pg.dcH - 0.585) < 0.02, 'the Halfling is not its rig height ' + pg.dcH);
   const stab = await page.evaluate(async () => {
     const f = __afk.scene.heroFig, rig = f.h.e.rig, T = THREE, H = f.h.e.dcH || 0.86, out = [];
@@ -1654,11 +1655,11 @@ test('hero-body', async () => {
     __afk.timeScale = 0; f.h.play('attack');
     for (let k = 0; k < 14; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true);
       const a = dg.getWorldPosition(new T.Vector3()), b = dk.getWorldPosition(new T.Vector3());
-      out.push({ a: a.toArray(), b: b.toArray(), da: a.distanceTo(hR.getWorldPosition(new T.Vector3())) / H, db: b.distanceTo(hL.getWorldPosition(new T.Vector3())) / H }); }
+      out.push({ a: a.toArray(), b: b.toArray(), da: __fistOff(dg, 0), db: __fistOff(dk, 1) }); }
     __afk.timeScale = 1; return out;
   });
   const mvOf = (k) => Math.max(...stab.map((o) => Math.hypot(o[k][0] - stab[0][k][0], o[k][1] - stab[0][k][1], o[k][2] - stab[0][k][2])));
-  check(mvOf('a') > 0.03 && mvOf('b') > 0.02 && stab.every((o) => o.da < 0.12 && o.db < 0.12), 'the stab: a blade did not move or left its fist ' + JSON.stringify({ a: mvOf('a'), b: mvOf('b'), da: stab.map((o) => +o.da.toFixed(3)), db: stab.map((o) => +o.db.toFixed(3)) }));
+  check(mvOf('a') > 0.03 && mvOf('b') > 0.02 && stab.every((o) => o.da < 0.03 && o.db < 0.03), 'the stab: a blade did not move or left its fist ' + JSON.stringify({ a: mvOf('a'), b: mvOf('b'), da: stab.map((o) => +o.da.toFixed(3)), db: stab.map((o) => +o.db.toFixed(3)) }));
   const pfl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
   check(pfl > 1.05, 'the purse hurt tint ' + pfl);
   await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-purse.png') });
@@ -1682,7 +1683,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'hlwork' && !i.heroPending && g && g.weapon && g.shield && g.helm; }, null, 60000);
   const hw = await gearOf();
-  check(hw.g.weapon === 'warden_sword' && hw.g.shield === 'warden_shield' && hw.g.helm === 'warden_helm' && hw.g.cape === 'warden_cape' && hw.wpnOwn === 1 && hw.shOwn === 1 && hw.gripD < 0.12, 'halfling warden gear ' + JSON.stringify(hw));
+  check(hw.g.weapon === 'warden_sword' && hw.g.shield === 'warden_shield' && hw.g.helm === 'warden_helm' && hw.g.cape === 'warden_cape' && hw.wpnOwn === 1 && hw.shOwn === 1 && hw.gripD < 0.03, 'halfling warden gear ' + JSON.stringify(hw));
   const hhm = await helmOf(); check(hhm.out === 0 && hhm.w < 0.225, 'the warden helm on a Halfling ' + JSON.stringify(hhm)); notes.push('warden helm width over height: Halfling ' + hhm.w.toFixed(3));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-halfling-warden.png') });
   await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'purse' }); });
@@ -1691,7 +1692,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.weapon && g.offhand; }, null, 60000);
   const hp2 = await purseOf();
-  check(hp2.g.weapon === 'purse_dagger' && hp2.g.offhand === 'purse_dirk' && hp2.wpnOwn === 1 && hp2.offOwn === 1 && hp2.dgD < 0.12 && hp2.dkD < 0.12 && hp2.wpnHidden.every(Boolean) && hp2.offHidden.every(Boolean), 'human purse blades ' + JSON.stringify(hp2));
+  check(hp2.g.weapon === 'purse_dagger' && hp2.g.offhand === 'purse_dirk' && hp2.wpnOwn === 1 && hp2.offOwn === 1 && hp2.dgD < 0.03 && hp2.dkD < 0.03 && hp2.wpnHidden.every(Boolean) && hp2.offHidden.every(Boolean), 'human purse blades ' + JSON.stringify(hp2));
   const dl = await lenOf('purse_dagger'); check(dl < 0.46 && dl > 0.35, 'the dagger on a Human is ' + dl.toFixed(2) + ' m');
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-purse.png') });
   // the Gnome Pyromancer: its own body (1.085 m, the rig's height) with the staff's art in the weapon fist and the censer hung from the
@@ -1705,7 +1706,7 @@ test('hero-body', async () => {
     const hR = rig.arms[0].hand, hL = rig.arms[1].hand, tome = B && B.tomeWas ? B.tomeWas.tome : null;
     const pv = cn ? cn.parent.getWorldPosition(new T.Vector3()) : null;
     return { body: i.heroBody, g: i.heroGear, dcH: H, wpnHidden: dc(rig.weapon), tomeHidden: dc(tome), tomeLet: !rig.tome && !!tome, staffIn: !!st && under(st, rig.weapon), censerIn: !!cn && under(cn, hL),
-      staffD: st ? st.getWorldPosition(new T.Vector3()).distanceTo(hR.getWorldPosition(new T.Vector3())) / H : null,
+      staffD: st ? (() => { const q = st.worldToLocal(hR.localToWorld(rig.afkFist(0))); return Math.hypot(q.x, q.z) * st.getWorldScale(new T.Vector3()).x / H; })() : null,
       hang: cn ? (pv.y - new T.Box3().setFromObject(cn).getCenter(new T.Vector3()).y) / H : null };
   });
   await page.evaluate(() => { __afk.newGame({ name: 'Pyro', people: 'gnome', cls: 'pyro' }); });
@@ -1718,7 +1719,7 @@ test('hero-body', async () => {
   check(py.g.weapon === 'pyro_staff' && py.g.censer === 'pyro_censer' && !py.g.shield && !py.g.helm && !py.g.book && !py.g.cape, 'pyro gear ' + JSON.stringify(py.g));
   check(py.wpnHidden.length && py.wpnHidden.every(Boolean) && py.tomeHidden.length && py.tomeHidden.every(Boolean) && py.tomeLet, 'DC3D staff, glow or tome still drawn ' + JSON.stringify(py));
   // (the staff's grip at the fist; the censer below its pivot: hanging on its chain)
-  check(py.staffIn && py.censerIn && py.staffD < 0.15 && py.hang > 0.05, 'staff / censer not in the hands ' + JSON.stringify(py));
+  check(py.staffIn && py.censerIn && py.staffD < 0.03 && py.hang > 0.05, 'staff / censer not in the hands ' + JSON.stringify(py));
   check(Math.abs(py.dcH - 0.533) < 0.02, 'the Gnome is not its rig height ' + py.dcH);
   const pcast = await page.evaluate(async () => {
     const f = __afk.scene.heroFig, T = THREE, st = f.h.object3D.getObjectByName('afkGear:pyro_staff'), out = [];
@@ -1772,7 +1773,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'gnwork' && !i.heroPending && g && g.weapon && g.shield && g.helm; }, null, 60000);
   const gw = await gearOf();
-  check(gw.g.weapon === 'warden_sword' && gw.g.shield === 'warden_shield' && gw.g.helm === 'warden_helm' && gw.g.cape === 'warden_cape' && gw.wpnOwn === 1 && gw.shOwn === 1 && gw.gripD < 0.12, 'gnome warden gear ' + JSON.stringify(gw));
+  check(gw.g.weapon === 'warden_sword' && gw.g.shield === 'warden_shield' && gw.g.helm === 'warden_helm' && gw.g.cape === 'warden_cape' && gw.wpnOwn === 1 && gw.shOwn === 1 && gw.gripD < 0.03, 'gnome warden gear ' + JSON.stringify(gw));
   const ghm = await helmOf(), gsh = await lenOf('warden_shield'); check(ghm.out === 0 && ghm.w < 0.235 && gsh < 0.42, 'the warden helm or shield on a Gnome ' + JSON.stringify([ghm, gsh])); notes.push('warden helm width over height: Gnome ' + ghm.w.toFixed(3) + ', shield ' + gsh.toFixed(2) + ' m');
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-gnome-warden.png') });
   await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'human', cls: 'pyro' }); });
@@ -1782,7 +1783,7 @@ test('hero-body', async () => {
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.weapon && g.censer; }, null, 60000);
   await sleep(400);
   const hpy = await pyroOf();
-  check(hpy.g.weapon === 'pyro_staff' && hpy.g.censer === 'pyro_censer' && hpy.staffIn && hpy.censerIn && hpy.staffD < 0.15 && hpy.wpnHidden.every(Boolean) && hpy.tomeHidden.every(Boolean), 'human pyromancer gear ' + JSON.stringify(hpy));
+  check(hpy.g.weapon === 'pyro_staff' && hpy.g.censer === 'pyro_censer' && hpy.staffIn && hpy.censerIn && hpy.staffD < 0.03 && hpy.wpnHidden.every(Boolean) && hpy.tomeHidden.every(Boolean), 'human pyromancer gear ' + JSON.stringify(hpy));
   const sl = await lenOf('pyro_staff'); check(sl < 1.8 && sl > 1.6, 'the staff on a Human is ' + sl.toFixed(2) + ' m');
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-pyro.png') });
   // the Dragonborn Lanternbearer: its own body (1.89 m, the rig's height) with the mace's art in the weapon fist and the hand lantern
@@ -1797,7 +1798,7 @@ test('hero-body', async () => {
     const hR = rig.arms[0].hand, hL = rig.arms[1].hand, tome = B && B.tomeWas ? B.tomeWas.tome : null;
     const pv = ln ? ln.parent.getWorldPosition(new T.Vector3()) : null;
     return { body: i.heroBody, g: i.heroGear, dcH: H, wpnHidden: dc(rig.weapon), tomeHidden: dc(tome), tomeLet: !rig.tome && !!tome, maceIn: !!mc && under(mc, rig.weapon), lampIn: !!ln && under(ln, hL),
-      maceD: mc ? mc.getWorldPosition(new T.Vector3()).distanceTo(hR.getWorldPosition(new T.Vector3())) / H : null,
+      maceD: mc ? __fistOff(mc, 0) : null,
       hang: ln ? (pv.y - new T.Box3().setFromObject(ln).getCenter(new T.Vector3()).y) / H : null,
       glow: ln && ln.material.userData.glow ? ln.material.userData.glow.r : 0 };
   });
@@ -1810,7 +1811,7 @@ test('hero-body', async () => {
   const lt = await lanternOf();
   check(lt.g.weapon === 'lantern_mace' && lt.g.censer === 'lantern_relic' && !lt.g.shield && !lt.g.helm && !lt.g.book && !lt.g.cape, 'lantern gear ' + JSON.stringify(lt.g));
   check(lt.wpnHidden.length && lt.wpnHidden.every(Boolean) && lt.tomeHidden.length && lt.tomeHidden.every(Boolean) && lt.tomeLet, 'DC3D mace or tome still drawn ' + JSON.stringify(lt));
-  check(lt.maceIn && lt.lampIn && lt.maceD < 0.12 && lt.hang > 0.05 && lt.glow > 0.5, 'mace / lantern not in the hands, or no flame ' + JSON.stringify(lt));
+  check(lt.maceIn && lt.lampIn && lt.maceD < 0.03 && lt.hang > 0.05 && lt.glow > 0.5, 'mace / lantern not in the hands, or no flame ' + JSON.stringify(lt));
   check(Math.abs(lt.dcH - 0.929) < 0.02, 'the Dragonborn is not its rig height ' + lt.dcH);
   // the lantern's light: one lamp always in the scene (the light count never changes, so no program is rebuilt), lit by the lantern only
   const lampOf = () => page.evaluate(() => { let n = 0, d = null; __afk.scene.scene.traverse((o) => { if (o.name === 'afkLamp') { n++; const g = __afk.scene.heroFig.h.object3D.getObjectByName('afkGear:lantern_relic'); if (g) d = o.position.distanceTo(new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3())); } }); return { n, d, lit: __afk.scene.info().lamp }; });
@@ -1821,12 +1822,12 @@ test('hero-body', async () => {
     const f = __afk.scene.heroFig, T = THREE, mc = f.h.object3D.getObjectByName('afkGear:lantern_mace'), hR = f.h.e.rig.arms[0].hand, H = f.h.e.dcH, res = {};
     for (const clip of ['attack', 'cast']) {
       const out = []; __afk.timeScale = 0; f.h.play(clip);
-      for (let k = 0; k < 14; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); const p = mc.getWorldPosition(new T.Vector3()); out.push({ p: p.toArray(), d: p.distanceTo(hR.getWorldPosition(new T.Vector3())) / H }); }
+      for (let k = 0; k < 14; k++) { f.h.update(0.05); f.h.object3D.updateMatrixWorld(true); const p = mc.getWorldPosition(new T.Vector3()); out.push({ p: p.toArray(), d: __fistOff(mc, 0) }); }
       res[clip] = { mv: Math.max(...out.map((o) => Math.hypot(o.p[0] - out[0].p[0], o.p[1] - out[0].p[1], o.p[2] - out[0].p[2]))), d: Math.max(...out.map((o) => o.d)) };
     }
     __afk.timeScale = 1; return res;
   });
-  check(lclip.attack.mv > 0.05 && lclip.attack.d < 0.12 && lclip.cast.d < 0.12, 'the attack / cast clips: the mace did not move or left the fist ' + JSON.stringify(lclip));
+  check(lclip.attack.mv > 0.05 && lclip.attack.d < 0.03 && lclip.cast.d < 0.03, 'the attack / cast clips: the mace did not move or left the fist ' + JSON.stringify(lclip));
   const lfl = await page.evaluate(async () => { const f = __afk.scene.heroFig; let m = 0; f.h.flash = 1; for (let k = 0; k < 4; k++) { await new Promise((r) => requestAnimationFrame(r)); m = Math.max(m, f.afkBody.mats[0].color.r); } return m; });   // (before the heal: Mending Light's green heal line and burst came with a hurt flash cut short)
   check(lfl > 1.05, 'the lantern hurt tint ' + lfl);
   // the fight's own Smite (at the foe) and Mending Light (at the hero): the effects start by the figure they are for
@@ -1871,7 +1872,7 @@ test('hero-body', async () => {
   await waitStage(page, true);
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'dbwork' && !i.heroPending && g && g.weapon && g.shield && g.helm; }, null, 60000);
   const dw = await gearOf();
-  check(dw.g.weapon === 'warden_sword' && dw.g.shield === 'warden_shield' && dw.g.helm === 'warden_helm' && dw.g.cape === 'warden_cape' && dw.wpnOwn === 1 && dw.shOwn === 1 && dw.gripD < 0.12, 'dragonborn warden gear ' + JSON.stringify(dw));
+  check(dw.g.weapon === 'warden_sword' && dw.g.shield === 'warden_shield' && dw.g.helm === 'warden_helm' && dw.g.cape === 'warden_cape' && dw.wpnOwn === 1 && dw.shOwn === 1 && dw.gripD < 0.03, 'dragonborn warden gear ' + JSON.stringify(dw));
   const dhm = await helmOf(); check(dhm.out === 0, 'the snout or crest stands out through the warden helm ' + JSON.stringify(dhm));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-dragonborn-warden.png') });
   await page.evaluate(() => { __afk.newGame({ name: 'Mix', people: 'dragonborn', cls: 'vow' }); });
@@ -1890,7 +1891,7 @@ test('hero-body', async () => {
   await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === 'base' && !i.heroPending && g && g.weapon && g.censer; }, null, 60000);
   await sleep(400);
   const hlt = await lanternOf();
-  check(hlt.g.weapon === 'lantern_mace' && hlt.g.censer === 'lantern_relic' && hlt.maceIn && hlt.lampIn && hlt.maceD < 0.12 && hlt.wpnHidden.every(Boolean) && hlt.tomeHidden.every(Boolean), 'human lanternbearer gear ' + JSON.stringify(hlt));
+  check(hlt.g.weapon === 'lantern_mace' && hlt.g.censer === 'lantern_relic' && hlt.maceIn && hlt.lampIn && hlt.maceD < 0.03 && hlt.wpnHidden.every(Boolean) && hlt.tomeHidden.every(Boolean), 'human lanternbearer gear ' + JSON.stringify(hlt));
   await sleep(400); await page.screenshot({ path: path.join(SHOTS, '70-body-human-lantern.png') });
   // the new-game portraits: the Shieldwarden's row and the big picture of a Human Shieldwarden are the realistic body
   await page.evaluate(() => __afk.ui.showNewGame());
@@ -1954,16 +1955,15 @@ test('hero-body', async () => {
 });
 
 // a short hero at work (a Halfling in its work body, 1.19 m; a Gnome in its own, 1.085 m: the smallest): the keys drawn in to its size,
-// every tool still reaching its work through the whole motion (both hands: 0.03, 6 cm); at the brazier it stands on a chest (work3d's
-// step), nowhere else. And the tall one: a Dragonborn, no step anywhere, its crest under the herbalist's hat and the miner's cap
+// every tool still reaching its work through the whole motion (both hands: 0.03, 6 cm); at the benches, the anvil and the
+// brazier it stands on a chest (work3d's step), nowhere else. And the tall one: a Dragonborn, no step anywhere, its crest under the herbalist's hat and the miner's cap
 // the Bloodreaver's chop on all six of its peoples (Depthcrawl RS-986: DC3D's two-handed chop ended with the weapon arm straight down at the
 // hip and the follow-through carried both fists and the haft through the pelvis and out behind it; and body3d's stance left its own turn on
 // the weapon shoulder through the blow, see `stance`): through the attack clip and the way back to the guard the left fist is on the haft
-// (0.03 of the body's height, no allowance; the guard itself, the clip's first 0.04 s, is noted apart: the Dwarf's off hand is 0.031 off the
-// haft there, WEAK_SPOTS); from the blow on (DC3D's attack curve past 0.42) the fists and the haft below them are before the body: how far
+// (0.03 of the body's height, no allowance; the guard itself, the clip's first 0.04 s, is noted apart); from the blow on (DC3D's attack curve past 0.42) the fists and the haft below them are before the body: how far
 // behind the body's front they lie (the body's own skin but the arms and the head, as posed, within 3% of the height of the point across
-// and up) is 0 on four peoples, and on the broad Dwarf and Half-Orc the off hand and the butt are against the belt (fists 0.05, butt 0.08;
-// before RS-986 the fists were behind the hip joints); when the blow lands the weapon fist is before the hips, below the shoulder, the
+// and up) is under 0.01 for the fists and 0.02 for the haft on every people (body3d's clearBelly reaches the arm out where the belly is deep: the
+// Dwarf and the Half-Orc had 0.05 and 0.08; before RS-986 the fists were behind the hip joints); when the blow lands the weapon fist is before the hips, below the shoulder, the
 // axe's head out before the figure
 test('reaver-chop', async () => {
   await ensure();
@@ -1988,7 +1988,7 @@ test('reaver-chop', async () => {
       __afk.timeScale = 0; f.h.play('attack');
       for (let k = 0; k < 32; k++) {
         s.frame(dt); O.updateMatrixWorld(true);
-        const gR = rig.arms[0].hand.localToWorld(new T.Vector3(0, rig.afkGripY[0], 0)), gL = rig.arms[1].hand.localToWorld(new T.Vector3(0, rig.afkGripY[1], 0));
+        const gR = rig.arms[0].hand.localToWorld(rig.afkFist(0)), gL = rig.arms[1].hand.localToWorld(rig.afkFist(1));
         const q = ax.worldToLocal(gL.clone()), qR = ax.worldToLocal(gR.clone()), fR = loc(gR.clone()), fL = loc(gL.clone()), hips = loc(rig.hips.getWorldPosition(new T.Vector3())), sh = loc(rig.arms[0].sh.getWorldPosition(new T.Vector3()));
         const tip = loc(ax.localToWorld(new T.Vector3(0, b.max.y, 0))), atk = f.h.state === 'attack' ? (f.h.e.atk || 0) : -1, row = { t: +((k + 1) * dt).toFixed(2), st: f.h.state, atk, l: Math.hypot(q.x, q.z) * sc / H, on: q.y > b.min.y && q.y < 0.4, low: fR.y < sh.y - 0.05 * h, zR: (fR.z - hips.z) / h, zL: (fL.z - hips.z) / h, yR: fR.y / h, tip: [tip.z / h, tip.y / h], sh: sh.y / h, inF: 0, inH: 0 };
         if (atk >= 0.42) { skin(); row.inF = Math.max(behind(fR), behind(fL));
@@ -2007,7 +2007,7 @@ test('reaver-chop', async () => {
     chk(r.l < 0.03 && r.on, 'the left fist leaves the haft in the chop');
     chk(r.lGuard < 0.04, 'the left fist is off the haft in the guard');
     chk(r.top > r.hitSh, 'the axe is not raised over the shoulder');
-    chk(r.blowN >= 8 && r.skin > 3000 && r.inFist < 0.06 && r.inHaft < 0.1 && (r.inFist < 0.01 && r.inHaft < 0.02 || people === 'dwarf' || people === 'orc'), 'a fist or the haft is behind the body\'s front in the blow');
+    chk(r.blowN >= 8 && r.skin > 3000 && r.inFist < 0.01 && r.inHaft < 0.02, 'a fist or the haft is behind the body\'s front in the blow');
     chk(r.hitLow && r.hitFist > 0.15 && r.hitTip[0] > 0.4 && r.hitTip[1] < r.hitSh, 'when the blow lands the axe is not out before the figure');
     if (people === 'dwarf' || people === 'dragonborn') { await page.evaluate(() => { window.__clipT = (t) => { const s = __afk.scene, f = s.heroFig; __afk.timeScale = 0; f.h.play('attack'); for (let k = 0; k < Math.round(t / 0.02); k++) s.frame(0.02); }; });
       for (const t of [0.12, 0.2, 0.26]) { await page.evaluate((t) => window.__clipT(t), t); await sleep(120); await page.screenshot({ path: path.join(SHOTS, '72-chop-' + people + '-' + String(t).replace('.', '') + '.png') }); }
@@ -2034,12 +2034,143 @@ test('work-small', async () => {
       });
       errs[tr] = i.err.map((e) => +e.toFixed(3)).join('/');
       check(i.tool && i.tool.shown && i.err[0] < 0.03 && i.err[1] < 0.03, tr + ' (' + people + '): a hand did not reach its work ' + JSON.stringify(i.err));
-      check(tr === 'cooking' && people !== 'dragonborn' ? i.step > 0.05 : !i.step, tr + ' (' + people + '): the step ' + i.step);
+      check(people !== 'dragonborn' && ['smithing', 'woodworking', 'leatherworking', 'tailoring', 'alchemy', 'cooking', 'jewelcrafting'].includes(tr) ? i.step > 0.05 : !i.step, tr + ' (' + people + '): the step ' + i.step);
       if (people === 'dragonborn' && i.hat && i.hat !== 'hood_cloth') { check(i.tucked > 50, tr + ': the crest was not drawn in under the ' + i.hat + ' ' + i.tucked); if (tr === 'herbalism') { await sleep(200); await page.screenshot({ path: path.join(SHOTS, '71-dragonborn-hat.png') }); } }
       if (tr === 'cooking' || tr === 'enchanting' || tr === 'smithing') { await sleep(300); await page.screenshot({ path: path.join(SHOTS, '71-small-' + people + '-' + tr + '.png') }); }
     }
     notes.push(people + ' work IK err right/left (worst of 1.8 s): ' + JSON.stringify(errs));
   }
+});
+
+// the hands (hands3d.js): the fingers' own skin, as posed, against what is held. For hand i (0 right, 1 left) and the held meshes: the thing's
+// middle line through the fist (axis), each finger's end from it, how far round the handle the fingertips are from the knuckles, the thumb's
+// end, and how deep any finger skin lies inside the thing (a ray count is not needed: the nearest skin point against its section)
+const handProbe = (p) => p.evaluate(() => {
+  window.__hand = (i, held) => {
+    const T = THREE, f = __afk.scene.heroFig, B = f.afkBody, rig = f.h.e.rig, m = B.mesh, g = m.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bn = m.skeleton.bones, s = i ? 'hand1:' : 'hand-1:', H = f.h.e.dcH;
+    f.h.object3D.updateMatrixWorld(true); m.skeleton.update();
+    const info = __afk.scene.info().heroGear.hands[i]; if (!info) return null;
+    const A = rig.arms[i], fist = A.hand.localToWorld(rig.afkFist(i)), names = ['thumb', 'index', 'middle', 'ring', 'little'], id = (n) => bn.findIndex((b) => b.name === 'afkBody:' + s + n);
+    const mid = (bi) => { const c = new T.Vector3(), v = new T.Vector3(); let w = 0; for (let k = 0; k < si.count; k++) for (let j = 0; j < 4; j++) if (si.getComponent(k, j) === bi && sw.getComponent(k, j) > 0.6) { m.getVertexPosition(k, v); c.add(m.localToWorld(v)); w++; } return w ? c.divideScalar(w) : null; };
+    const at = (n) => bn[id(n)].getWorldPosition(new T.Vector3()), tips = names.map((n) => mid(id(n + '3')) || at(n + '3')), roots = names.map((n) => at(n + '1'));
+    // how much each finger is bent in all, from its knuckle to its end (radians)
+    const bend = names.slice(1).map((n, k) => { const a = at(n + '1'), b = at(n + '2'), c = at(n + '3'), d = tips[k + 1], u = b.clone().sub(a), v = c.clone().sub(b), w = d.clone().sub(c); return u.angleTo(v) + v.angleTo(w); });
+    const out = { read: info.read, holds: info.holds, bend: bend.map((x) => +x.toFixed(2)), finger: +(roots[2].distanceTo(at('middle2')) / H).toFixed(3) };
+    if (held) {
+      // the thing's middle line near the fist: the mean of its points in two slices either side, along its own handle
+      const obj = [].concat(held).map((n) => typeof n === 'string' ? f.h.object3D.getObjectByName(n) : n).filter(Boolean); if (!obj.length) return Object.assign(out, { none: true });
+      const pts = [], v = new T.Vector3(); obj.forEach((o) => o.traverse((q) => { if (!q.isMesh) return; const pa = q.geometry.attributes.position; for (let k = 0; k < pa.count; k++) { v.fromBufferAttribute(pa, k).applyMatrix4(q.matrixWorld); if (v.distanceTo(fist) < 0.09 * H) pts.push(v.clone()); } }));
+      const ax = roots[1].clone().sub(roots[4]).normalize();   // (across the knuckles: a handle runs with them)
+      const c = new T.Vector3(); pts.forEach((q) => c.add(q)); c.divideScalar(pts.length || 1);
+      const off = (q) => { const d = q.clone().sub(fist); return d.addScaledVector(ax, -d.dot(ax)); };
+      let r = 0; const rs = pts.map((q) => off(q).length()).sort((a, b) => a - b); r = rs[Math.floor(rs.length * 0.6)] || 0;
+      out.n = pts.length; out.r = +(r / H).toFixed(4);
+      out.tip = tips.map((q) => +(off(q).length() / H).toFixed(4));
+      out.round = tips.map((q, k) => +(off(q).angleTo(off(roots[Math.max(1, k)])) * 57.3).toFixed(0));   // (degrees round the handle from the knuckle)
+      out.gap = info.gap; out.pen = info.pen;
+    }
+    return out;
+  };
+});
+// closed round a handle: every finger's end at the handle (its own thickness and a little off it) and well round it from its knuckle, the thumb too, none deep in it
+function wraps(h, o) {
+  o = o || {}; if (!h) return 'the hand was not read'; if (h.none || !h.holds) return 'nothing held';
+  // (how far round: as far as the finger is long for a handle that thick, up to 80 degrees - the index, the middle and the ring finger; the little
+  // finger of a short hand need only lie on it; a needle or an awl is thinner than the fingertips are: they close on it, not round it)
+  const lim = h.r + 0.045, need = Math.min(80, 57.3 * 0.5 * h.finger * 2.1 / (h.r + 0.008)) * (o.round || 1), bad = [];
+  h.tip.forEach((d, k) => { if (d > (k ? lim : lim + 0.02)) bad.push((k ? 'finger ' + k : 'the thumb') + ' ' + d + ' off the middle (handle ' + h.r + ')'); });
+  const three = h.round.slice(1, 4).sort((a, b) => a - b); if (h.r > 0.006 && (three[1] < need || three[0] < need * 0.45)) bad.push('fingers only ' + h.round.slice(1).join('/') + ' degrees round, need ' + need.toFixed(0));
+  if (h.pen > 0.004) bad.push('a finger ' + h.pen + ' m in it');
+  return bad.join(', ');
+}
+// the bodies this test asks to be read: a hand hands3d leaves open is told in the notes, not failed (its mesh decides)
+test('hands', async () => {
+  await ensure();
+  const bad = [], seen = [], left = [];
+  const FIGHT = [['warden', 'human', 'warden_sword', null], ['vow', 'dwarf', 'vow_hammer', null], ['reaver', 'orc', 'reaver_axe', 'reaver_axe'], ['purse', 'halfling', 'purse_dagger', 'purse_dirk'], ['pyro', 'gnome', 'pyro_staff', null], ['lantern', 'dragonborn', 'lantern_mace', null], ['hex', 'tiefling', 'hex_wand', null], ['stalker', 'woodelf', null, 'stalker_bow'], ['warden', 'orc', 'warden_sword', null], ['vow', 'halfling', 'vow_hammer', null], ['reaver', 'dwarf', 'reaver_axe', 'reaver_axe']];
+  for (const [cls, people, wR, wL] of FIGHT) {
+    await page.evaluate(([cls, people]) => { __afk.newGame({ name: 'Hands', people, cls }); __afk.timeScale = 1; }, [cls, people]);
+    await prep(page, 13, 3); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+    await waitStage(page, true);
+    await waitFn(page, (w) => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody !== 'dc3d' && !i.heroPending && g && (g.weapon === w || g.bow === w); }, wR || wL, 60000);
+    await handProbe(page);
+    const r = await page.evaluate(([wR, wL]) => { const s = __afk.scene, f = s.heroFig; __afk.timeScale = 0; f.h.play('idle'); for (let k = 0; k < 40; k++) s.frame(0.02); const o = { idle: [__hand(0, wR && 'afkGear:' + wR), __hand(1, wL && 'afkGear:' + wL)], off: [], fall: null };
+      // through a blow the hands keep hold; let go in the death fall, the weapon hand opens
+      f.h.play('attack'); for (let k = 0; k < 20; k++) { s.frame(0.02); if (k % 4 === 3) o.off.push([__hand(0, wR && 'afkGear:' + wR), __hand(1, wL && 'afkGear:' + wL)]); }
+      f.h.play('death', { dmg: 5, maxHp: 10 }); for (let k = 0; k < 90; k++) s.frame(0.02); o.fall = [__hand(0), __hand(1)]; f.h.reset(); f.h.play('idle'); s.frame(0.02); __afk.timeScale = 1; return o; }, [wR, wL]);
+    const who = people + ' ' + cls; [0, 1].forEach((i) => {
+      const w = i ? wL : wR, h = r.idle[i], side = i ? ' left' : ' right'; if (!h) { left.push(who + side); return; }
+      if (w) { const e = wraps(h); if (e) bad.push(who + side + ': ' + e + ' ' + JSON.stringify(h)); seen.push(who + side + ' ' + h.round.join('/') + ' deg');
+        r.off.forEach((q, k) => { const e2 = wraps(q[i]); if (e2) bad.push(who + side + ' in the blow (' + k + '): ' + e2); }); }
+      else if (i === 0) { if (h.holds || h.read === 'five' && !h.bend.every((b) => b > 0.25 && b < 1.9)) bad.push(who + ' empty right hand not at ease ' + JSON.stringify(h)); }
+      else if (!h.holds) bad.push(who + ' left hand: nothing in it ' + JSON.stringify(h));
+      if (!i && r.fall[0].holds) bad.push(who + ': the weapon hand still closed in the fall');
+      if (!i && r.fall[0].read === 'five' && !r.fall[0].bend.every((b) => b > 0.25 && b < 1.9)) bad.push(who + ': the hand not at ease in the fall ' + JSON.stringify(r.fall[0].bend));
+    });
+    if (['reaver', 'purse', 'stalker'].includes(cls)) { await page.evaluate(() => { const f = __afk.scene.heroFig, v = f.h.e.rig.arms[0].hand.getWorldPosition(new THREE.Vector3()); __afk.scene.camHold = { cx: v.x, cz: v.z, ly: v.y, D: 0.5, yaw: f.h.object3D.rotation.y - 0.4 }; }); await sleep(300); await page.screenshot({ path: path.join(SHOTS, '73-hands-' + who.replace(' ', '-') + '.png') }); await page.evaluate(() => { __afk.scene.camHold = null; }); }
+  }
+  // at work: the tool in the right hand and the off hand's own (tongs, mortar, pan) or its place on a long handle; a bare left hand at ease
+  const TWO = ['mining', 'woodcutting', 'fishing'], OFF = ['smithing', 'alchemy', 'cooking'];
+  for (const [cls, people] of [['reaver', 'orc'], ['purse', 'halfling'], ['lantern', 'dragonborn'], ['pyro', 'gnome']]) {
+    await workHero(page, cls, people);
+    for (const tr of Object.keys(WORK_TASKS)) {
+      await page.evaluate((t) => { AFK.clearTasks(__afk.state); const r = AFK.setTask(__afk.state, t); if (!r.ok) throw new Error('task ' + r.why); }, WORK_TASKS[tr]);
+      await waitWork(page, tr); await waitFn(page, () => { const i = __afk.scene.info(), w = i.work; return !i.heroPending && i.heroBody !== 'dc3d' && w && w.tool && w.tool.shown && w.blend >= 1; }, null, 30000);
+      await handProbe(page); await sleep(500);
+      const h = await page.evaluate(([two, off]) => { const K = __afk.scene.heroFig.afkWork; return [__hand(0, K.tool && K.tool.g), __hand(1, two ? K.tool && K.tool.g : off ? K.off && K.off.g : null)]; }, [TWO.includes(tr), OFF.includes(tr)]);
+      const who = people + ' ' + tr;
+      h.forEach((q, i) => { if (!q) { left.push(who + (i ? ' left' : ' right')); return; }
+        if (!i || TWO.includes(tr) || OFF.includes(tr)) { const e = wraps(q, { round: tr === 'fishing' && i ? 0.5 : 1 }); if (e) bad.push(who + (i ? ' left' : ' right') + ': ' + e + ' ' + JSON.stringify(q)); }
+        else if (q.read === 'five' && !q.holds && !q.bend.every((b) => b > 0.2 && b < 1.9)) bad.push(who + ' left hand not at ease ' + JSON.stringify(q)); });
+    }
+  }
+  notes.push('hands closed on what they hold (how far round the handle from the knuckle: thumb/index/middle/ring/little): ' + seen.join(' | '));
+  notes.push('hands left as their mesh has them (hands3d could not read the fingers): ' + ([...new Set(left.map((x) => x))].join(', ') || 'none'));
+  fs.writeFileSync(path.join(SHOTS, '73-hands.txt'), bad.join('\n'));
+  check(!bad.length, bad.length + ' (all in 73-hands.txt): ' + bad.slice(0, 6).join(' | '));
+});
+
+// the small things about the bodies' gear: a cape (any gear art) wound the way its normals point (three lights the far side of a two-sided sheet
+// by the winding: black patches behind, pink in front), a shield upright in the portraits with the face clear, the off-hand blade over the floor in
+// the death falls, the herbalist's hat clear of a muzzle (and level on a man), the apron's strap at the neck
+test('gear-small', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Cape', people: 'orc', cls: 'warden' }); __afk.timeScale = 1; });
+  await prep(page, 13, 3); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await waitStage(page, true); await waitFn(page, () => { const i = __afk.scene.info(); return i.heroGear && i.heroGear.cape && !i.heroPending; }, null, 60000);
+  const wind = await page.evaluate(() => { const T = THREE, o = {}; __afk.scene.heroFig.h.object3D.traverse((m) => {
+    if (!/^afkGear:|^afkBody:/.test(m.name) || !m.geometry || !m.geometry.index) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, ix = g.index, A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(); let bad = 0, all = 0;
+    for (let i = 0; i + 2 < ix.count; i += 21) { A.fromBufferAttribute(p, ix.getX(i)); B.fromBufferAttribute(p, ix.getX(i + 1)).sub(A); C.fromBufferAttribute(p, ix.getX(i + 2)).sub(A); all++; if (B.cross(C).dot(A.fromBufferAttribute(n, ix.getX(i))) < 0) bad++; } o[m.name] = +(bad / all).toFixed(3); }); return o; });
+  check(wind['afkGear:warden_cape'] < 0.05 && Object.values(wind).every((x) => x < 0.3), 'gear wound against its normals ' + JSON.stringify(wind));
+  const por = await page.evaluate(async () => { const o = {}; for (const [cls, people] of [['warden', 'human'], ['warden', 'orc'], ['warden', 'halfling'], ['vow', 'dwarf'], ['vow', 'orc']]) {
+    const K = AFK_DATA.CLASSES[cls], S = AFK.newGame({ name: 'P', people, cls, seed: 3 }), g = {}, b = { weapon: K.weapon, offhand: K.offhand, head: 'helm', chest: 'hauberk', legs: 'greaves', hands: 'gloves', feet: 'boots' }; for (const s in b) if (b[s]) g[s] = AFK.makeItem(S, b[s], 3, 1);
+    const c = await AFKScene.portrait({ cls, people, gear: g }, [330, 410]); o[people + ' ' + cls] = c && c.afkFace; } return o; });
+  notes.push('shields in the portraits (share of upright), the face covered: ' + JSON.stringify(por));
+  check(Object.values(por).every((f) => f && f.shield > 0.75 && f.cover < 0.05), 'a shield not upright, or before the face ' + JSON.stringify(por));
+  // the Cutpurse's dirk: twenty falls
+  await page.evaluate(() => { __afk.newGame({ name: 'Dirk', people: 'halfling', cls: 'purse' }); }); await prep(page, 13, 3);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); }); await waitStage(page, true);
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.heroGear && i.heroGear.offhand === 'purse_dirk' && !i.heroPending; }, null, 60000);
+  const low = await page.evaluate(() => { const s = __afk.scene, f = s.heroFig, v = new THREE.Vector3(), o = []; __afk.timeScale = 0; for (let n = 0; n < 20; n++) { let w = 9; f.h.play('death', { dmg: 5, maxHp: 10 }); for (let k = 0; k < 130; k++) { s.frame(1 / 50); if (k % 3) continue; f.h.object3D.updateMatrixWorld(true); const m = f.h.object3D.getObjectByName('afkGear:purse_dirk'), a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) w = Math.min(w, v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).y); } o.push(+w.toFixed(4)); f.h.reset(); f.h.play('idle'); for (let k = 0; k < 6; k++) s.frame(1 / 50); } __afk.timeScale = 1; return o; });
+  notes.push('the dirk in twenty falls, its lowest point over the floor: ' + low.join(' '));
+  check(low.every((y) => y > -0.001), 'the dirk goes into the floor ' + low.join(' '));
+  // the hat and the apron
+  const hat = {}; for (const [cls, people] of [['lantern', 'dragonborn'], ['warden', 'orc']]) {
+    await workHero(page, cls, people); await page.evaluate((t) => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, t); }, WORK_TASKS.herbalism); await waitWork(page, 'herbalism');
+    await waitFn(page, () => { const i = __afk.scene.info(); return !i.heroPending && i.heroBody !== 'dc3d' && i.work.clothes && i.work.clothes.hat; }, null, 60000); await sleep(300);
+    hat[people] = await page.evaluate(() => { const T = THREE, f = __afk.scene.heroFig, K = f.afkWork, h = K.hat.g; f.h.object3D.updateMatrixWorld(true); let gap = 9; const brim = [], v = new T.Vector3(), b0 = new T.Matrix4().copy(h.matrixWorld).invert();
+      // (the front end of the face - its foremost tenth - against the hat's own points over it: the lowest of the brim there, less the skin)
+      h.traverse((m) => { if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) brim.push(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).applyMatrix4(b0).clone()); });
+      const m = f.afkBody.mesh, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, hb = m.skeleton.bones.findIndex((b) => b.name === 'afkBody:head'), face = []; m.skeleton.update();
+      for (let i = 0; i < si.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (si.getComponent(i, j) === hb) w += sw.getComponent(i, j); if (w > 0.6) { m.getVertexPosition(i, v); face.push(m.localToWorld(v).applyMatrix4(b0).clone()); } }
+      face.sort((a, b) => b.z - a.z); const n = Math.ceil(face.length / 10);
+      face.slice(0, n).filter((p) => Math.hypot(p.x, p.z) > 0.115).forEach((p) => { brim.forEach((q) => { if (Math.abs(q.x - p.x) < 0.02 && Math.abs(q.z - p.z) < 0.02) gap = Math.min(gap, q.y - p.y); }); }); return { gap: +gap.toFixed(3), tilt: __afk.scene.info().work.clothes.tilt }; });
+  }
+  check(hat.dragonborn.tilt > 0 && hat.dragonborn.gap > 0 && hat.orc.tilt === 0, 'the hat: ' + JSON.stringify(hat)); notes.push('the hat brim over the muzzle (metres clear, tilt): ' + JSON.stringify(hat));
+  await page.evaluate((t) => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, t); }, WORK_TASKS.smithing); await waitWork(page, 'smithing');
+  await waitFn(page, () => { const i = __afk.scene.info(); return !i.heroPending && i.work.clothes && i.work.clothes.apron && i.work.clothes.trade === 'smithing'; }, null, 60000); await sleep(400);
+  const ap = await page.evaluate(() => { const T = THREE, f = __afk.scene.heroFig, H = f.h.e.dcH, m = f.h.object3D.getObjectByName('afkApron').children[0], n = f.afkWork.r.neck.getWorldPosition(new T.Vector3()), v = new T.Vector3(); let top = -9, d = 0; f.h.object3D.updateMatrixWorld(true); for (let i = 0; i < m.geometry.attributes.position.count; i++) { m.getVertexPosition(i, v); m.localToWorld(v); if (v.y > top) { top = v.y; d = v.distanceTo(n); } } return { over: +((top - n.y) / H).toFixed(3), off: +(d / H).toFixed(3) }; });
+  check(ap.over < 0.08 && ap.off < 0.16, 'the apron\'s strap is not at the neck ' + JSON.stringify(ap));
 });
 
 test('work-tools', async () => {

@@ -7,7 +7,7 @@
 # params: rot [[axis, deg], ...] applied in order (after the glTF frame: the picture's camera looks down -Z at the model's +Z face);
 #   len (metres along sizeAxis X|Y|Z), origin: centre | top (top centre) | grip (gripf up the Y extent, the handle's middle) | base,
 #   tris, res (texture size), keep (island fraction), shell (cape: keep only faces whose normal z < shell, the outer back sheet),
-#   bright (85th percentile luminance target), sat, metalSat (the saturation under which a texel is steel), cage (bake extrusion, m),
+#   bright (85th percentile luminance target), sat, metalSat (the saturation under which a texel is steel), brass ([sat, bright, brightest]: warm texels over these are brass, metal without the tier's tint), ember ([height, radius]: a charred stone with glowing cracks), cage (bake extrusion, m),
 #   sheet ([nx, nz]: a cape's low copy as a grid cast onto the model from behind; sheetTop, sheetSlope, sheetWrap), remesh (voxel size, m: a clean watertight low copy first), solid (thicken by this, m, before the remesh: thin sheets), project (the FLUX picture, projected onto the front faces), projBg, projBack
 import bpy, bmesh, sys, os, math, json
 import numpy as np
@@ -126,6 +126,12 @@ C = np.clip(C * gain, 0, 1)
 if P.get('sat', 1.0) != 1.0:
     l = (C @ np.array([0.2126, 0.7152, 0.0722]))[:, None]; C = np.clip(l + (C - l) * P['sat'], 0, 1)
 print('gain', gain, 'verts', len(V2), 'bbox', V2.min(0), V2.max(0))
+if P.get('ember'):   # ([up, radius]: a cracked ember round the axis there, which the image-to-3D left pale: its crust charred, its cracks glowing by their depth under the crust)
+    uy, er = P['ember']; Rl = V2 - np.array([0, 0, uy]); rr = np.linalg.norm(Rl, axis=1); em = rr < er; d_ = Rl[em] / rr[em][:, None]; r_ = rr[em]
+    ti = np.clip(((d_[:, 2] + 1) * 6).astype(int), 0, 11); pi = np.clip(((np.arctan2(d_[:, 1], d_[:, 0]) / np.pi + 1) * 12).astype(int), 0, 23); R_ = np.zeros((12, 24)); np.maximum.at(R_, (ti, pi), r_)
+    for _ in range(2): R_ = np.maximum(R_, 0.97 * np.maximum.reduce([np.roll(R_, 1, 1), np.roll(R_, -1, 1), np.vstack([R_[1:], R_[-1:]]), np.vstack([R_[:1], R_[:-1]])]))
+    dep = np.clip((R_[ti, pi] - r_) / er, 0, 1); g_ = np.clip((dep - P.get('crack', 0.12)) / 0.12, 0, 1)[:, None]; rg = np.random.default_rng(3); cr = 0.022 * (0.7 + 0.6 * rg.random(len(r_)))[:, None] * np.array([1, 0.62, 0.44])
+    C[em] = cr * (1 - g_) + np.array([0.95, 0.30, 0.035]) * g_; print('ember points', int(em.sum()), 'glowing', float((g_ > 0.5).mean()))
 for a in list(me.color_attributes): me.color_attributes.remove(a)
 ca = me.color_attributes.new('col', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.c_[C, np.ones(len(C))].astype(np.float32).ravel())
 me.update()
@@ -310,7 +316,10 @@ px = np.array(img.pixels[:]).reshape(-1, 4); rgb = px[:, :3]
 mxc = rgb.max(1); mnc = rgb.min(1); sat = (mxc - mnc) / np.maximum(mxc, 1e-4)
 ms = P.get('metalSat', 0.22)
 m = np.clip((ms - sat) / 0.10, 0, 1) * np.clip((mxc - 0.06) / 0.10, 0, 1)
-q = np.zeros_like(px); q[:, 0] = 1; q[:, 1] = 0.75 - 0.4 * m; q[:, 2] = m; q[:, 3] = 1
+br = np.zeros(len(px))
+if P.get('brass'):   # ([least saturation, least brightness, most brightness]: warm metal of its own colour: metal in the map, no tier tint (R 0))
+    br = np.clip((sat - P['brass'][0]) / 0.06, 0, 1) * np.clip((mxc - P['brass'][1]) / 0.05, 0, 1) * (rgb[:, 0] > rgb[:, 2] * 1.25) * (mxc < P['brass'][2] if len(P['brass']) > 2 else 1); print('brass share', float((br > 0.5).mean()))
+q = np.zeros_like(px); q[:, 0] = 1 - br; q[:, 1] = 0.75 - 0.4 * np.maximum(m, br); q[:, 2] = np.maximum(m, 0.9 * br); q[:, 3] = 1
 mr = bpy.data.images.new(name + '_mr', RES, RES); mr.colorspace_settings.name = 'Non-Color'
 mr.pixels[:] = q.ravel(); mr.filepath_raw = os.path.join(outd, name + '_mr.png'); mr.file_format = 'PNG'; mr.save()
 print('metal share', float((m > 0.5).mean()))

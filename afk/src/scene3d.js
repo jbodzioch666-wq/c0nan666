@@ -266,7 +266,11 @@
       var look = heroLook(heroSpec);
       if (working()) look = WK.look(look, heroSpec, ctx.trade, ctx.tier);
       var key = JSON.stringify(look);
-      if (key === heroKey) return;
+      if (key === heroKey) {
+        // (the same clothes for the next trade - a cloth chest kept at the brazier and at the shrine: no new figure, but its tools are the new trade's)
+        if (working()) [heroNext || hero].forEach(function (f0) { if (f0 && f0.work) f0.work = ctx.trade; });
+        return;
+      }
       heroKey = key;
       var f = mkFig('hero', look);
       if (!f) return;
@@ -1088,6 +1092,8 @@
       P.r.render(P.sc, cam);
       var out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(P.r.domElement, 0, 0, W, H);
       out.afkBody = key; out.afkFace = { yaw: best.yaw, cover: +best.cover.toFixed(3) };
+      // (how upright a shield stands: its long way's share of straight up)
+      var shn = fig.afkBody.shown.shield, shm = shn && O.getObjectByName('afkGear:' + shn); if (shm) out.afkFace.shield = +new T.Vector3(0, 1, 0).transformDirection(shm.matrixWorld).y.toFixed(2);
       done();
       PRC.set(ck, out); while (PRC.size > 40) PRC.delete(PRC.keys().next().value);
       return out;

@@ -119,7 +119,7 @@ Fix = np.clip((C + 0.03) * np.exp(R[gx, gz]) - 0.03, 0, 1)
 # head points: the model's own colours there are grey and do not meet the photo
 hd = V[:, 2] > HF + 0.01; yc = float(np.median(V[hd, 1])) if hd.any() else 0.0
 src = np.where(hd & (w > 0.7))[0]; dst = np.where(hd & (w < 0.7) & (V[:, 2] < HF + 0.15) & (V[:, 1] < yc - 0.015))[0]
-if len(src) and len(dst):
+if len(src) and len(dst) and 'part' not in me.attributes:   # (not for a head made on its own, bust.py: photobake.py colours that, and half a million points here took 10 GB)
     PS = Plin[vi_[src], ui[src]]; VS = V[src]
     for c0_ in range(0, len(dst), 2000):
         dd = dst[c0_:c0_ + 2000]; D2 = ((V[dd][:, None, :] - VS[None, :, :]) ** 2).sum(2)
@@ -153,13 +153,20 @@ me.materials.clear(); me.materials.append(mh)
 # ---- the low copy
 lo = hi.copy(); lo.data = me.copy(); lo.name = 'lo'; bpy.context.scene.collection.objects.link(lo)
 bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True); bpy.context.view_layer.objects.active = lo
-mod = lo.modifiers.new('dec', 'DECIMATE'); mod.ratio = FACES / max(1, len(lo.data.polygons)); mod.use_collapse_triangulate = True
-bpy.ops.object.modifier_apply(modifier='dec')
+import bmesh
+def dec(ob, faces):
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    m_ = ob.modifiers.new('dec', 'DECIMATE'); m_.ratio = min(1, faces / max(1, len(ob.data.polygons))); m_.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='dec')
+if 'part' in lo.data.attributes:   # (a head made on its own, bust.py: its share of the triangles (BUSTF) told apart, or its scales and strands would take most of the body's)
+    BF = int(os.environ.get('BUSTF', '9000')); bu = lo.copy(); bu.data = lo.data.copy(); bpy.context.scene.collection.objects.link(bu)
+    for ob_, k_, nf_ in ((lo, 1, FACES - BF), (bu, 0, BF)):
+        bm = bmesh.new(); bm.from_mesh(ob_.data); L_ = bm.verts.layers.float['part']; bmesh.ops.delete(bm, geom=[v for v in bm.verts if (v[L_] > 0.5) == bool(k_)], context='VERTS'); bm.to_mesh(ob_.data); bm.free(); dec(ob_, nf_)
+    print('body', len(lo.data.polygons), 'bust', len(bu.data.polygons)); bpy.ops.object.select_all(action='DESELECT'); bu.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo; bpy.ops.object.join()
+else: dec(lo, FACES)
 for a in list(lo.data.color_attributes): lo.data.color_attributes.remove(a)
-for nm_ in ('pw', 'Fix', 'puv'):
+for nm_ in ('pw', 'Fix', 'puv', 'part'):
     if nm_ in lo.data.attributes: lo.data.attributes.remove(lo.data.attributes[nm_])
 # (points drawn together - a pressed-in hair tail - are one point: flat faces there made the bones' heat weights fail for the whole body)
-import bmesh
 bm = bmesh.new(); bm.from_mesh(lo.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0012); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.0004)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(lo.data); bm.free()
 bpy.ops.object.shade_smooth()
@@ -181,12 +188,72 @@ for _it in range(int(os.environ.get('UVSMOOTH', '0'))):
     np.add.at(acc, ev[:, 0], Ls[ev[:, 1]]); np.add.at(acc, ev[:, 1], Ls[ev[:, 0]]); np.add.at(cnt, ev[:, 0], 1); np.add.at(cnt, ev[:, 1], 1)
     Ls = Ls * 0.5 + 0.5 * acc / np.maximum(cnt, 1)[:, None]
 lm.vertices.foreach_set('co', Ls.astype(np.float32).ravel()); lm.update()
+def charts(lm, least):
+    # (UVCHART n, for cloth with tatters and strands of hair, which smart_project cuts to confetti: every face goes to the nearest of 14
+    # directions by its smoothed normal, pieces of fewer than n faces join the neighbour they share the longest border with, each piece is laid flat along its direction)
+    nf = len(lm.polygons); tri = np.empty(len(lm.loops), np.int64); lm.loops.foreach_get('vertex_index', tri); tri = tri.reshape(-1, 3); q = Ls[tri]; nr = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); ar = np.linalg.norm(nr, axis=1); nr = nr / np.maximum(ar, 1e-12)[:, None]
+    ek = {}; pairs = []
+    for f, t_ in enumerate(tri):
+        for i_ in range(3):
+            k_ = (min(t_[i_], t_[i_ - 1]), max(t_[i_], t_[i_ - 1])); o_ = ek.get(k_)
+            if o_ is None: ek[k_] = f
+            else: pairs.append((o_, f, float(np.linalg.norm(Ls[k_[0]] - Ls[k_[1]]))))
+    pr = np.array([p_[:2] for p_ in pairs]); pl = np.array([p_[2] for p_ in pairs])
+    for _ in range(6):
+        acc = nr * (ar[:, None] + 1e-9); np.add.at(acc, pr[:, 0], nr[pr[:, 1]] * ar[pr[:, 1]][:, None]); np.add.at(acc, pr[:, 1], nr[pr[:, 0]] * ar[pr[:, 0]][:, None]); nr = acc / np.maximum(np.linalg.norm(acc, axis=1), 1e-12)[:, None]
+    D_ = np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if abs(x) + abs(y) + abs(z) in (1, 3)], float); D_ /= np.linalg.norm(D_, axis=1)[:, None]; w_ = nr @ D_.T; w_[:, np.abs(D_).max(1) > 0.99] += 0.12; cls = np.argmax(w_, 1)
+    def comps2(cls):
+        par = np.arange(nf)
+        def fd(x):
+            while par[x] != x: par[x] = par[par[x]]; x = par[x]
+            return x
+        for (a_, b_) in pr[cls[pr[:, 0]] == cls[pr[:, 1]]]:
+            ra, rb = fd(a_), fd(b_)
+            if ra != rb: par[ra] = rb
+        return np.unique([fd(x) for x in range(nf)], return_inverse=True)[1]
+    for rnd in range(12):
+        lb = comps2(cls); sz = np.bincount(lb); bad = sz < least
+        if not bad.any(): break
+        A_, B_ = lb[pr[:, 0]], lb[pr[:, 1]]; m_ = A_ != B_; best = {}
+        for a_, b_, l_ in zip(A_[m_], B_[m_], pl[m_]):
+            for x_, y_ in ((a_, b_), (b_, a_)):
+                if bad[x_] and (sz[y_], y_) > (sz[x_], x_): best.setdefault(x_, {}); best[x_][y_] = best[x_].get(y_, 0) + l_
+        if not best: break
+        for x_, d_ in best.items(): y_ = max(d_, key=d_.get); cls[lb == x_] = cls[np.argmax(lb == y_)]
+    # (a piece that lies over itself - an arm beside the skirt, seen along the same way - would share its texels: what is hidden behind the rest of the piece becomes a piece of its own)
+    lay = np.zeros(nf, int); ctr = q.mean(1); w3 = np.random.default_rng(0).dirichlet([1, 1, 1], 12)
+    for rnd in range(4):
+        lb = comps2(cls * 8 + lay); new = np.zeros(nf, bool)
+        for c_ in range(lb.max() + 1):
+            g_ = np.where(lb == c_)[0]; d_ = D_[cls[g_[0]]]; u_ = np.cross([0, 0, 1.0] if abs(d_[2]) < 0.9 else [0, 1.0, 0], d_); u_ /= np.linalg.norm(u_); v_ = np.cross(d_, u_); smp = np.concatenate([np.einsum('k,fkj->fj', w_, q[g_]) for w_ in w3] + [ctr[g_]]); cu, cv = np.round(smp @ u_ / 0.004).astype(int), np.round(smp @ v_ / 0.004).astype(int); cu -= cu.min(); cv -= cv.min(); zz = np.full((cu.max() + 1, cv.max() + 1), -9.0); np.maximum.at(zz, (cu, cv), smp @ d_)
+            n0 = len(g_); new[g_] = ctr[g_] @ d_ < zz[cu[-n0:], cv[-n0:]] - 0.015
+        for _ in range(3):
+            v2 = np.zeros(nf); same = lb[pr[:, 0]] == lb[pr[:, 1]]; np.add.at(v2, pr[same, 0], new[pr[same, 1]] * 2.0 - 1); np.add.at(v2, pr[same, 1], new[pr[same, 0]] * 2.0 - 1); new = np.where(v2 > 0, True, np.where(v2 < 0, False, new))
+        if new.sum() < 40: break
+        lay = np.minimum(lay + new, 7)
+    key = cls * 8 + lay; lb = comps2(key)
+    for rnd in range(8):   # (crumbs of that cut join a neighbour again)
+        sz = np.bincount(lb); bad = sz < 12
+        if not bad.any(): break
+        A_, B_ = lb[pr[:, 0]], lb[pr[:, 1]]; m_ = A_ != B_; best = {}
+        for a_, b_, l_ in zip(A_[m_], B_[m_], pl[m_]):
+            for x_, y_ in ((a_, b_), (b_, a_)):
+                if bad[x_] and (sz[y_], y_) > (sz[x_], x_): best.setdefault(x_, {}); best[x_][y_] = best[x_].get(y_, 0) + l_
+        if not best: break
+        for x_, d_ in best.items(): y_ = max(d_, key=d_.get); o_ = np.argmax(lb == y_); key[lb == x_] = key[o_]
+        lb = comps2(key)
+    cls = key // 8
+    print('charts', lb.max() + 1, 'small', int((np.bincount(lb) < least).sum())); out = np.empty((nf, 3, 2))
+    for c_ in range(lb.max() + 1):
+        g_ = lb == c_; d_ = D_[cls[np.argmax(g_)]]; u_ = np.cross([0, 0, 1.0] if abs(d_[2]) < 0.9 else [0, 1.0, 0], d_); u_ /= np.linalg.norm(u_); v_ = np.cross(d_, u_); out[g_] = np.stack([q[g_] @ u_, q[g_] @ v_], -1) + [c_ * 3.0, 0]
+    lm.uv_layers.active.data.foreach_set('uv', (out * 0.1).astype(np.float32).ravel()); lm.update()
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.002, area_weight=0.0)
 bpy.ops.object.mode_set(mode='OBJECT')
+if os.environ.get('UVCHART'): charts(lm, int(os.environ['UVCHART']))
 if os.environ.get('UVSPLIT'): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hdet', 'uvsplit.py')).read()); uvsplit(lm, np)   # (faces lying over one another in the atlas put apart)
 # the front of the face as one island, projected from the front (smart_project cut it across the eyes: a seam there smears them)
-FZ0 = float(os.environ.get('FACEZ', str(HZ - 0.03))); FS = float(os.environ.get('FACES_UV', '0.5'))
+FZ0 = float(os.environ.get('FACEZ', str(HZ - 0.03))); FS = float(os.environ.get('FACES_UV', '0.1' if os.environ.get('UVCHART') else '0.5'))
 pc = np.empty(len(lm.polygons) * 3, np.float32); lm.polygons.foreach_get('center', pc); pc = pc.reshape(-1, 3)
 pn = np.empty(len(lm.polygons) * 3, np.float32); lm.polygons.foreach_get('normal', pn); pn = pn.reshape(-1, 3)
 fm = (pc[:, 2] > FZ0) & (pn[:, 1] < -0.35) & (np.abs(pc[:, 0]) < 0.09)
@@ -200,11 +267,11 @@ lv = np.empty(len(lm.loops), np.int64); lm.loops.foreach_get('vertex_index', lv)
 uv = np.empty(len(lm.loops) * 2, np.float32); uvl.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
 for f in np.where(fm)[0]:
     for li in range(ls[f], ls[f] + lt[f]):
-        q = Lf[lv[li]]; uv[li] = (q[0] * FS + 0.5, (q[2] - HZ) * FS + 0.5)
+        q = Lf[lv[li]]; uv[li] = (q[0] * FS - 5.0, (q[2] - HZ) * FS + 0.5)
 uvl.foreach_set('uv', uv.ravel()); lm.update()
 print('face island polygons', int(fm.sum()))
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.pack_islands(rotate=True, margin=0.002)
+bpy.ops.uv.pack_islands(rotate=True, margin=float(os.environ.get('UVGAP', '0.002')))
 bpy.ops.object.mode_set(mode='OBJECT')
 lm.vertices.foreach_set('co', L0.ravel()); lm.update()
 img = bpy.data.images.new(name + '_col', RES, RES); img.colorspace_settings.name = 'sRGB'

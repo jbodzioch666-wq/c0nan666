@@ -23,7 +23,12 @@ uv = np.round(np.clip(np.array(R['uv']), 0, 1) * 65535).astype(np.uint16)
 si = np.array(R['si'], np.uint8)
 sw = np.array(R['sw']); w8 = np.floor(sw * 255).astype(np.int32)
 rem = 255 - w8.sum(1); w8[np.arange(len(w8)), np.argmax(sw, 1)] += rem
-ix = np.array(R['idx']); i32 = ix.max() > 65535
+ix = np.array(R['idx'])
+# (crumbs a cut left floating - pieces of fewer than 12 triangles - are left out)
+_, pi_ = np.unique(P.round(5), axis=0, return_inverse=True); tj = pi_.ravel()[ix.reshape(-1, 3)]; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+_, lb = connected_components(coo_matrix((np.ones(2 * len(tj)), (np.r_[tj[:, 0], tj[:, 1]], np.r_[tj[:, 1], tj[:, 2]])), shape=(pi_.max() + 1,) * 2), False); ok = np.bincount(lb[tj[:, 0]])[lb[tj[:, 0]]] >= 12
+if not ok.all(): print('crumbs', int((~ok).sum())); ix = ix.reshape(-1, 3)[ok].ravel()
+i32 = ix.max() > 65535
 b = lambda arr: base64.b64encode(np.ascontiguousarray(arr).tobytes()).decode()
 def tex(path, size, q_):
     im = Image.open(path).convert('RGB')

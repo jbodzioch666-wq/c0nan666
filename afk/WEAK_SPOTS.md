@@ -18,9 +18,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   shading on the cheeks, a hard photo edge in side view; the vest's back reads as smeary paint close up. (2026-12-21)
 - **Both Wood Elves (`stalker`, `elfwork`)**: faint facets on the cheeks close up. (2026-12-21)
 - **Stalker quiver (`stalker_quiver`)**: the fletching looks like white paper strips close up (seen from behind). (2026-12-21)
-- **Dwarf and Half-Orc Bloodreaver, the end of the chop**: the off hand and the haft's butt are against the belt, a little into the
-  belly (the fist 0.05 (Dwarf) and 0.03 (Half-Orc) of the height behind the body's front, the butt 0.08 and 0.07, by `reaver-chop`'s measure; the other four 0 to 0.013):
-  DC3D's blow ends with the fists 0.11-0.14 before the hip joints and these two bodies are deep there. (2026-12-21)
 - **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
   tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest). (2026-12-21)
 - **Tiefling face (`hex`)**: the skin reads grainy and shiny on the forehead and cheeks close up (the red skin edit's
@@ -39,50 +36,51 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *The Bloodreaver's nape*: behind the ear, where the head meets the mantle's dark lining, a ragged dark and pale edge close up.
   - *The mantle* has painted strands and their relief, no strand geometry: its outline is smooth from close by, and a smooth band runs over
     the collar behind the neck (no picture sees it).
-  - *Open hands* (every body: the A-pose picture's): a hilt or a tool's handle lies against the palm, the fingers do not close on it; it shows
-    most on the Halfling's work tools close up.
   - *Sides of the clothes* (between the front and the back picture: the vests' and sleeves' sides) are filled from their neighbours: a soft
     seam down the shoulder close up.
   - *No Bloodreaver helm, no Cutpurse hood* (a worn head item does not show on `reaver` and `purse`): a later round. In the death fall the
     greataxe drops with DC3D's weapon frame; the dirk is held point up, as DC3D holds its off-hand blade.
-- **Warden cape seen from behind (`warden_cape`)**: black patches with ragged edges under the collar and down the folds (they look like
-  hard shadow edges; cause not checked), and in the new-game portraits the dark red reads as pink. (2026-12-21, review of art round 1)
-- **Shield in the portraits**: the warden's shield lies tilted almost flat before the hip, not upright. (2026-12-21, review)
-- **The cook's fire**: the flame on the brazier is two plain pale cones close up. Check Depthcrawl for the same. (2026-12-21, review)
-- **Gnome hair (`pyro`, `gnwork`)**: the white hair reads as smooth bright lumps from behind (a plaster-white cap with a few
-  streaks, not strands); `hairfix.py` took its cold blue-white cast, not the shape. (2026-12-21)
-- **Gnome work body (`gnwork`)**: the back of the waistcoat reads blocky and blotched close up (the bake's own colours
-  behind, where the photo did not reach). (2026-12-21)
-- **Gnome Pyromancer body (`pyro`)**: `UVSMOOTH=8` gave the robe big uv islands, but a band of tiny islands is left along
-  two edges of the atlas (the ragged hem and the fringe): those bits are soft; the charred hem is smooth geometry with the
-  fringe painted on. (2026-12-21)
-- **Pyromancer staff (`pyro_staff`)**: the iron claws came out pale grey (the bake's gain), not blackened iron. (2026-12-21)
-- **Pyromancer censer (`pyro_censer`)**: the chain is a single lumpy rod (TRELLIS), its uvs confetti; the brass counts
-  as metal, so the tier tint colours it (copper tier: reddish brass). (2026-12-21)
-- **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body. (2026-12-21)
-
-- **Dragonborn: the crest is lumpy from behind** (lantern, dbwork): TRELLIS made the bony spines as rounded knobs on the
-  back of the head and neck; seen from behind it reads as warts more than a crest. scalefix only fixed its colour. (2026-12-21)
-
-- **Work benches on short heroes**: at the high tables (alchemy, tailoring) a Gnome's or a Halfling's face is half behind the
-  table top and what stands on it; only the brazier has a step. The leather apron's neck loop stands up behind a
-  kneeling short hero's head. (2026-12-21)
-- **The Dragonborn's brim hat**: the crest is under the crown, but the snout's tip just touches the brim's edge from below
-  when the head is bowed. (2026-12-21)
-- **The Halfling's dirk in the death fall** dips up to 1 cm into the floor on some falls (it stays rigid in the hand; nothing
-  rests it as the censer is). (2026-12-21)
+- **Gnomes and Dragonborn remade (art round 2, 2026-12-21)**: the plaster hair, the blotched waistcoat, the confetti atlas, the pale claws and
+  ferrule, the lumpy chain, the tinted brass, the warts and the grey patches of the old list are gone. What is left of them, all small:
+  - *Gnome hair*: strands from every side, but combed close and dense: from the game's distance the back reads as one smooth silver cap, and the
+    dark forest's rim light turns it a little green-grey. The nape's tips are a thick rolled edge, not loose hairs.
+  - *Gnome beard and cheeks*: the jaw's underside keeps a few pale flecks where the front picture ends; the brows and the folds beside the nose are painted
+    dark, so under the forest's light the face looks harsher than its picture; one small grey-blue smudge on the right of the neck.
+  - *Pyromancer collar*: a small grey patch at the back of the collar's right corner; the sleeves' and the mantle's sides have soft black smears on the
+    red (no picture sees them).
+  - *Shaded sides of the clothes* (gnwork, dbwork: trousers and shirt sleeves from the side): darker patches where the front and the back picture meet.
+  - *Dragonborn crest*: three rows of spines, not one line; the face is broader than the old one and its mouth line reads as a slight smile; the head's
+    scales are olive brown next to the red-brown hands and forearms.
+  - *Lanternbearer*: the steel collar behind the neck is crumpled, with two gaps beside the neck one can look through from close behind; a few small tears at the skirt's left hem (TRELLIS); the hip lantern is soft.
+  - *dbwork's collar*: a ragged corner at the back right and a small brown smudge in its middle.
+  - *lantern_mace*: seven standing blades, but on a round core (TRELLIS and FLUX both fill the middle): heavier than a real flanged mace.
+  - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
+- **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body: a later round. (2026-12-21)
+- **Hands of the bodies made before art round 3** (`base`, `tfwork`: no thumb to be found, clenched lumps): left as their mesh has them, the handle put
+  through the fist; `warden` and `hlwork`'s left hand are read as one mitt (fingers bent together; the thumb stands off thick or thin handles). Only a new mesh
+  helps. In the new gnwork the ring and little finger are grown together (art).
+- **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
+- **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and
+  the handle lies aslant in the fist (up to about 60-100 degrees off for a few frames; most of the stroke 0).
+- **Waist at the table's edge**: a Halfling's or Gnome's apron still touches the table top a little.
+- **The bare left hand on the bench** lies on slightly curled fingers, 1-3 cm over the board; there is no cloth, plank or hide under it. The needle is hard to see in the fist.
+- **Mending Light's words** (screen): the spell's name and "Mending Light +53" float over the hero at once, one over the other. (2026-12-22)
+- **DC3D's arrow** (shared, Depthcrawl too): two plain white squares for its fletching, seen close up when the Stalker draws.
+- **Leather apron**: flat facets at its hips; its side corners stand off the hip a little from behind.
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
-- **Kit monsters' off hand leaves the grip at the top of a two-handed wind-up** (open, both games, 2026-12-21): the orc's is up to
-  0.076 of its height off the shaft, the frost giant's 0.066, the lizardfolk chieftain's 0.03 (`t_zchop2`'s gap; the hero looks stay
-  under 0.03 but the Dwarf's greatsword, 0.036). As before RS-986.
-- **The two-handed spear thrust ends in the floor** (open, both games, 2026-12-21): `thrust2` points down; a Dwarf's spearhead is
-  0.016 of the height under the floor at the end of the thrust (`t_zchop2` tipLow). Not touched in RS-986.
 - **Depthcrawl tests that fail without being on its known list** (2026-12-21): `rs438` and `rs964` fail on RS-985 and RS-987 alike;
   `deaths`, `rs710` and `rs984` fail now and then under `--jobs=2` and pass alone; the kit tests (rs962 to rs983) need `models/*.js`
   as LF in the working tree (a fresh checkout gives CRLF).
 
+- **The death knight kit** (both games, 2026-12-22): the shins are sculpted open at the back: once the cloth cape lies away from them a
+  hollow or thin strips show from behind (a cure needs the kit remade with closed legs); in the walk the back foot shows through the cape; its forearm turns 0.629 rad in 1%
+  of the cleave (rs989's limit 0.63: no margin).
+- **Kit monsters' open fingers** (both games, 2026-12-22): the hands lie on the shaft or hilt without closing.
+- Fixed in Depthcrawl RS-988 (c09fa1e), RS-989 (a0bf28f) and RS-990 (9c50bba), m3d.js regenerated here 2026-12-22: the off hand on the grip through every two-handed
+  wind-up, the spear thrust level at the foe, a burning shader flame on braziers and candles, greatsword fists before the body, wind-ups with the face clear, the death
+  knight's cape as cloth.
 - Fixed in Depthcrawl RS-986 (404e4fb) and RS-987 (1b62b04), m3d.js regenerated here the same day: **the two-handed chop went
   through the body** (`chop2`, and the greatsword's `cleave2`, ended with the weapon arm straight down at the hip and the
   follow-through carried both fists and the shaft through the pelvis: up to 0.2-0.3 of the height behind the body's front on dwarves,

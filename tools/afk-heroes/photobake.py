@@ -102,11 +102,34 @@ for i_, sd in enumerate('LR'):   # (the whole body from its sides, hdet/bodyside
 Wt = np.stack([l[1] for l in layers], 1); Ct = np.stack([lin(l[0]) for l in layers], 1); tot = Wt.sum(1)
 W2 = Wt ** 2; col = (Ct * W2[..., None]).sum(1) / np.maximum(W2.sum(1), 1e-9)[:, None]
 good = tot > 0.6; print('seen', float(good.mean()), 'by', [round(float((w > 0.3).mean()), 3) for w in Wt.T])
+# a head made on its own (bust.py): its points' own colours, brought to the front picture's light where that sees them; on their own (spec `bust` {"pictures": 0}: a head
+# whose shape is not the picture's to the scale) or only where no picture looks squarely
+BUST = np.zeros(n, bool); bs = SP.get('bust') or {}; z_ = np.load(j('_C.npz'))
+if 'part' in z_.files:
+    vv = np.load(j('_V.npy')); vv = np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1); tr_ = cKDTree(vv); BUST = z_['part'][tr_.query(Q)[1]] > 0.5; hv = z_['part'] > 0.5; d, i = cKDTree(vv[hv]).query(Q[BUST], k=4); w = 1 / (d + 0.0002) ** 2; cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None]
+    r_ = W2[BUST, 0] > 0.4; A_, B_ = np.log(cb[r_] + 0.01), np.log(col[BUST][r_] + 0.01); ma, mb = A_.mean(0), B_.mean(0); g_ = np.clip(B_.std() / max(A_.std(), 1e-3), 0.7, 1.3) if bs.get('pictures', 1) else 1.0; cb = np.clip(np.exp((np.log(cb + 0.01) - ma) * g_ + mb) - 0.01, 0, 1) * np.array(bs.get('gain', [1, 1, 1])); print('bust texels', int(BUST.sum()), 'gain', np.exp(mb - ma).round(2), 'gamma', round(float(g_), 2))
+    pi_ = np.full(len(cb), float(bs.get('pictures', 1))); qb = Q[BUST]
+    hb = smooth(cb.mean(1), 0.3, 0.45) * (1 - smooth((cb.max(1) - cb.min(1)) / np.maximum(cb.max(1), 1e-3), 0.25, 0.42)) if bs.get('hair') else np.zeros(len(cb))
+    if bs.get('zp'):   # (under the beard and jaw no picture lies true: the bust's own neck there, in the skin tone of the front picture's cheeks, a little darker; hair stays hair)
+        ck = bs['cheek']; m_ = (Wt[BUST, 0] > 0.5) & (qb[:, 1] > ck[0]) & (qb[:, 1] < ck[1]) & (np.abs(qb[:, 0]) > ck[2]) & (np.abs(qb[:, 0]) < ck[3]) & (qb[:, 2] > 0); nk = (qb[:, 1] < bs['zp'] - 0.005) & (hb < 0.3); t_ = np.median(col[BUST][m_], 0) * 0.8 / np.median(cb[nk], 0); print('neck tone', t_.round(2))
+        nw = (1 - smooth(qb[:, 1], bs['zp'], bs['zp'] + 0.03)) * (1 - hb); tg = np.median(col[BUST][m_], 0) * 0.8; Ln = cb.mean(1) / np.median(cb[nk].mean(1)); cb = cb * (1 - nw[:, None]) + (0.35 * cb * t_ + 0.65 * tg * Ln[:, None]) * nw[:, None]; pi_ *= smooth(qb[:, 1], bs['zp'] - 0.004, bs['zp'] + 0.014)
+    if bs.get('hair'):   # (the picture's bare forehead does not belong on the bust's fuller hair)
+        sp = (col[BUST].max(1) - col[BUST].min(1)) / np.maximum(col[BUST].max(1), 1e-3); pi_ *= 1 - hb * smooth(sp, 0.2, 0.34) * (qb[:, 1] > bs['hair']['face'][1] - 0.05)
+    if bs.get('hair'): cb = cb * (1 - (1 - bs['hair'].get('own', 0.65)) * hb)[:, None]
+    if bs.get('hair'):   # (white hair in the game's strong key light: brought down, its strands' light and dark drawn out)
+        h_ = bs['hair']
+    f = smooth(tot[BUST], 0.35, 0.8) * pi_; col[BUST] = col[BUST] * f[:, None] + cb * (1 - f[:, None]); good = good | BUST
+    if bs.get('hair'):
+        c_ = col[BUST]; L_ = c_.mean(1); st = (c_.max(1) - c_.min(1)) / np.maximum(c_.max(1), 1e-3); hw = smooth(L_, 0.2, 0.36) * (1 - smooth(st, 0.22, 0.4)) * np.where((qb[:, 2] > 0.045) & (np.abs(qb[:, 0]) < 0.04) & (qb[:, 1] > h_['face'][0]) & (qb[:, 1] < h_['face'][1]), 0, 1)
+        im_ = np.zeros((RES, RES), np.float32); im_[have] = col.mean(1); wt_ = ndimage.gaussian_filter(have.astype(np.float32), 9); lo_ = (ndimage.gaussian_filter(im_, 9) / np.maximum(wt_, 1e-3))[have][BUST]
+        n_ = h_['gain'] * lo_ * np.clip(L_ / np.maximum(lo_, 1e-3), 0.3, 1.8) ** h_['contrast']; ng = c_ * (n_ / np.maximum(L_, 1e-3))[:, None] * np.array(h_.get('tint', [1, 0.985, 0.95])); col[BUST] = c_ * (1 - hw[:, None]) + ng * hw[:, None]; print('hair texels', int((hw > 0.5).sum()))
 # the unseen: the 16 nearest seen texels by place and facing (3 cm of distance for a right angle)
-src = np.where(good & ~(DARK & (col.mean(1) > 0.09)) if SP.get('fur') else good)[0]; src = src[:: max(1, len(src) // 400000)]; K = 0.05; X_ = np.c_[Q, Nq * K]
+src = np.where(good & ~(DARK & (col.mean(1) > 0.09)) if SP.get('fur') else good & ~BUST)[0]; src = src[:: max(1, len(src) // 400000)]; K = 0.05; X_ = np.c_[Q, Nq * K]
 if SP.get('fur'): X_ = np.c_[X_, DARK * 0.3]   # (fur fills from fur, skin from skin)
 if LIN is not None: X_ = np.c_[X_, LIN * 0.3]
 if SP.get('kinds'): X_ = np.c_[X_, np.eye(len(SP['kinds']) + 1)[np.array([0] + [o_.get('fill', i_) for i_, o_ in enumerate(SP['kinds'], 1)])[OWN]] * 0.3]   # (`fill`: the number of the kind it is filled from)
+if SP.get('own'):   # (and like fills from like: by the model's own colours too, red sleeve from red sleeve and not from the black vest beside it)
+    vv = np.load(j('_V.npy')); cm_ = np.sqrt(np.clip(z_['C'], 0, 1))[cKDTree(np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1)).query(Q, k=6)[1]].mean(1); X_ = np.c_[X_, cm_ * SP['own']]
 tr = cKDTree(X_[src]); dst = np.where(~good)[0]
 if len(dst):
     d, i = tr.query(X_[dst], k=16)
@@ -114,6 +137,9 @@ if len(dst):
     w = 1 / (d + 0.003) ** 2; near = (col[src[i]] * w[..., None]).sum(1) / w.sum(1)[:, None]
     one = col[src[i[:, 0]]]; b0 = lin(base[have][dst]); f = smooth(tot[dst], 0.05, 0.6)[:, None]; near = near * 0.6 + one * 0.4; near = near * (0.9 if 1 else 1)
     col[dst] = col[dst] * f + near * (1 - f)
+if bs.get('zp') and BUST.any():   # (the body's own bare skin under the bust's neck: that neck's tone, the model's own light and dark - the pictures' ragged edge of beard and collar lies on it)
+    cq = z_['C'][tr_.query(Q)[1]]; sk_ = ~BUST & (Q[:, 1] > bs['zp'] - 0.08) & (Q[:, 1] < bs['zp']) & (np.abs(Q[:, 0]) < 0.07) & (Q[:, 2] > 0) & (np.abs(cq / np.maximum(cq.sum(1, keepdims=True), 1e-3) - [0.48, 0.29, 0.23]).max(1) < 0.13) & (cq.max(1) > 0.18) & (cq[:, 0] > 0.42 * cq.sum(1))
+    if sk_.sum() > 50: Ls_ = cq[sk_].mean(1); col[sk_] = tg * np.clip(Ls_ / np.median(Ls_), 0.75, 1.2)[:, None]; print('throat texels', int(sk_.sum()))
 sk = SP.get('skin')
 if sk:   # (a skin of one hue - an orc's green - where the arms' sides, seen by neither picture, came out grey or tan: ab the Lab hue at L 60, x the arms begin, y0 y1 their heights)
     if not SP.get('fur'): z_ = np.load(j('_C.npz')); vv = np.load(j('_V.npy')); cm = z_['C'][cKDTree(np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1)).query(Q)[1]]
@@ -130,6 +156,16 @@ if hr:   # (dark hair given one hue, a little lighter: under the forest's light 
     M3 = np.array([[.4124, .3576, .1805], [.2126, .7152, .0722], [.0193, .1192, .9505]]); WP = np.array([.9505, 1, 1.089]); X = np.clip(col, 0, 1) @ M3.T / WP; f = np.where(X > .008856, np.cbrt(X), 7.787 * X + 16 / 116); L_ = 116 * f[:, 1] - 16
     fc = (Nq[:, 2] > 0.1) & (Q[:, 1] < hr['face']) & (np.abs(Q[:, 0]) < 0.062); hs = (Q[:, 1] > hr['y']) * ~fc * (1 - smooth(L_, 40, 52)); hs = hs * (Q[:, 1] > np.interp(-Q[:, 2], [-0.03, 0.05], [hr['y'], hr['y'] + 0.025]))
     L2_ = L_ * hr['gain']; g_ = np.clip(L2_ / 35, 0.3, 1.4); fy = (L2_ + 16) / 116; f2 = np.stack([fy + hr['ab'][0] * g_ / 500, fy, fy - hr['ab'][1] * g_ / 200], 1); X2 = np.where(f2 > .2069, f2 ** 3, (f2 - 16 / 116) / 7.787) * WP; c2 = np.clip(X2 @ np.linalg.inv(M3).T, 0, 1); col = col * (1 - hs[:, None]) + c2 * hs[:, None]
+mt = SP.get('metal')
+if mt:   # (steel, brass and cloth told apart by place and colour, before the tone: `cloth` [[y0, y1, |x| max] ...] is never metal; brass keeps its own colour - R 0: body3d.js puts no tier tint there)
+    s_ = srgb(col); mx, mn = s_.max(1), s_.min(1); sat = (mx - mn) / np.maximum(mx, 1e-3); warm = (s_[:, 0] > s_[:, 2] * 1.3) & (s_[:, 1] > s_[:, 2] * 1.15)
+    cl_ = np.zeros(n, bool)
+    for y0, y1, xm in mt['cloth']: cl_ |= (Q[:, 1] > y0) & (Q[:, 1] < y1) & (np.abs(Q[:, 0]) < xm)
+    br_ = np.zeros(n, bool)
+    for x0, y0, x1, y1 in mt.get('brass', []): br_ |= (Q[:, 0] > x0) & (Q[:, 0] < x1) & (Q[:, 1] > y0) & (Q[:, 1] < y1) & (Q[:, 2] > 0)
+    br_ &= warm & (sat > 0.3) & (mx > 0.25); st_ = ~cl_ & ~br_ & ~BUST & (sat < mt.get('sat', 0.17)) & (mx > 0.12); mr = np.zeros((RES, RES, 3), np.float32); mr[..., 0] = 1; mr[..., 1] = 0.85
+    v_ = np.where(st_, 1.0, 0) + br_ * 0.9; ro = np.where(st_, 0.34 + 0.25 * (1 - smooth(mx, 0.12, 0.4)), np.where(br_, 0.4, 0.85)); q_ = np.zeros((RES, RES), np.float32); q_[have] = v_; q_ = ndimage.median_filter(q_, 5); r2_ = np.full((RES, RES), 0.85, np.float32); r2_[have] = ro; t_ = np.ones((RES, RES), np.float32); t_[have] = np.where(br_, 0, 1)
+    mr[..., 1] = r2_; mr[..., 2] = q_; mr[..., 0] = t_; ix_ = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); Image.fromarray((mr[ix_[0], ix_[1]] * 255).astype(np.uint8)).save(j('_mr.png')); print('steel', round(float(st_.mean()), 3), 'brass', round(float(br_.mean()), 4))
 col = col * a.tone
 out = base.copy(); out[have] = np.clip(srgb(col), 0, 1)
 idx = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); out = out[idx[0], idx[1]]
@@ -140,7 +176,9 @@ if a.bump > 0:   # hair, fur and weave: the picture's own fine relief as a heigh
     src_ = j('_nrm_orig.png') if os.path.exists(j('_nrm_orig.png')) else j('_nrm.png')
     if not os.path.exists(j('_nrm_s2.png')): Image.open(src_).save(j('_nrm_s2.png'))
     nm = np.asarray(Image.open(j('_nrm_s2.png')).convert('RGB')).astype(np.float32) / 127.5 - 1; L = out.mean(2); L = ndimage.gaussian_filter(L, 0.7); hp = L - ndimage.gaussian_filter(L, 5); hp = hp / (ndimage.gaussian_filter(L, 9) + 0.06)
-    gy, gx = np.gradient(hp); fade = np.zeros((RES, RES), np.float32); fc = (Q[:, 1] > headY - 0.02) & (np.abs(Q[:, 0]) < 0.075) & (Nq[:, 2] > 0.15); fade[have] = np.where(fc, 0.0, 1.0); fade[have] *= smooth(tot, 0.1, 0.7); fade = ndimage.gaussian_filter(fade, 3)
-    nm[..., 0] -= gx * a.bump * fade; nm[..., 1] += gy * a.bump * fade; nm /= np.linalg.norm(nm, axis=2, keepdims=True); nm = nm[idx[0], idx[1]]; Image.fromarray(((nm + 1) * 127.5).astype(np.uint8)).save(j('_nrm.png'))
+    if 'part' in z_.files:   # (bake rays lost between strands and scales left texels that look sideways: those take the relief round them)
+        bad = np.zeros((RES, RES), bool); bad[have] = BUST; bad &= nm[..., 2] < 0.45; ok_ = (~bad).astype(np.float32); g_ = ndimage.gaussian_filter(ok_, 4); nb = np.stack([ndimage.gaussian_filter(nm[..., i] * ok_, 4) / np.maximum(g_, 1e-3) for i in range(3)], -1); nm = np.where(bad[..., None], nb, nm); nm /= np.maximum(np.linalg.norm(nm, axis=2, keepdims=True), 1e-6)
+    gy, gx = np.gradient(hp); fade = np.zeros((RES, RES), np.float32); fc = (Q[:, 1] > headY - 0.02) & (np.abs(Q[:, 0]) < 0.075) & (Nq[:, 2] > 0.15); fade[have] = np.where(fc, 0.0, 1.0); fade[have] *= smooth(tot, 0.1, 0.7) * np.where(BUST, bs.get('bump', 0), 1); fade = ndimage.gaussian_filter(fade, 3)
+    nm[..., 0] -= gx * a.bump * fade; nm[..., 1] += gy * a.bump * fade; nm[np.linalg.norm(nm, axis=2) < 0.05] = (0, 0, 1); nm /= np.linalg.norm(nm, axis=2, keepdims=True); nm = nm[idx[0], idx[1]]; Image.fromarray(((nm + 1) * 127.5).astype(np.uint8)).save(j('_nrm.png'))
     if os.path.exists(j('_nrm_orig.png')): os.remove(j('_nrm_orig.png'))
 print('wrote', j('_col.png'))
