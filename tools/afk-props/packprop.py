@@ -5,7 +5,7 @@ What it does (numbers per piece in params.json, 'pack'):
   foot      m: every point lower than this over the lowest is pressed flat to the ground; the origin is the middle of the foot
   back      m: a wall piece's points nearer than this to its back are pressed flat to z = 0 (the wall); origin in the middle of the back edge
   scale     [x, y, z] a last stretch
-  tone, sat colour gain (linear) and saturation; hue [[r, g, b], share]: every texel drawn that far to this tint
+  tone, sat colour gain (linear, 0.5 unless given: the pictures' studio light brought down for the game's) and saturation; hue [[r, g, b], share]: every texel drawn that far to this tint
   metal     [[kind, rule], ...]: rule an expression over x y z (metres, final frame), lum, sat, hue (0..360), r g b (sRGB 0..1); kind iron |
             steel | brass | copper | gold | glass (glass is only smooth). The last rule that is true counts. Edges softened.
   relief    how strongly the colour's own fine detail (grain, joints, stitches) is added to the normal map; broken normals (on their side) are flat
@@ -41,7 +41,7 @@ for q in I:
 have = ~np.isnan(pos[..., 0]); near = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); spread = lambda a: a[tuple(near)]
 hole = have & (C.max(2) < 0.004)   # (rays that met nothing)
 if hole.any(): ok = have & ~hole; i2 = ndimage.distance_transform_edt(~ok, return_distances=False, return_indices=True); C = C[tuple(i2)]; print('missed texels filled', float(hole.sum() / have.sum()))
-L = s2l(C) * K.get('tone', 1.0); g = L @ np.array([0.2126, 0.7152, 0.0722]); L = g[..., None] + (L - g[..., None]) * K.get('sat', 1.0)
+L = s2l(C) * K.get('tone', 0.5); g = L @ np.array([0.2126, 0.7152, 0.0722]); L = g[..., None] + (L - g[..., None]) * K.get('sat', 1.0)
 if K.get('hue'): h, w = np.array(K['hue'][0]), K['hue'][1]; L = L * (1 - w) + g[..., None] * h / (h @ np.array([0.2126, 0.7152, 0.0722])) * w
 C = np.clip(l2s(np.clip(L, 0, 1)), 0, 1)
 E = {'np': np, 'x': np.nan_to_num(pos[..., 0]), 'y': np.nan_to_num(pos[..., 1]), 'z': np.nan_to_num(pos[..., 2])}

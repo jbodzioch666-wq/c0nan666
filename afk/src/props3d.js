@@ -18,6 +18,7 @@
   // the pieces' sizes [w, h, d, wall 1 | floor 0, room] (packprop.py writes this block)
   var SIZE = {
     // <sizes>
+    hearth_stone: [2.12, 2.39, 1.28, 1, 'hearth']
     // </sizes>
   };
   var ST = {}, WAIT = {}, MESH = {};
