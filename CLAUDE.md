@@ -829,7 +829,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     stage3: points Blender's heat weights miss take theirs from a closed copy of the figure.
     `hdet/gearfix.py` mends a packed gear file's broken normal map: gear.py's bake leaves 30-60% of a piece's normals on their side (black and white specks on steel) when the piece was not remeshed
     cleanly; check new gear with it.
-    **Headwear** (2026-12-22; every class has a head piece now, the "no helm" / "no hood" notes above are older):
+    **Headwear** (2026-12-22; every class but the Lanternbearer has a head piece now; the "no helm" / "no hood" notes above are older):
     - `reaver`: set adds `reaver_helm` (an open war cap: eight ribbed iron plates in a low point, a narrow band of charcoal wolf fur round the rim; ears and tusks free, the Half-Orc's bun under it).
     - `purse`: set adds `purse_helm` (a close coif of dark stitched leather to the nape and the jaw, open at the throat; the cloak's hood stays on the shoulders).
     - `pyro`: set adds `pyro_helm` (a close hood of ember red wool, its edges burnt black; the Tiefling's horns come out of its opening).

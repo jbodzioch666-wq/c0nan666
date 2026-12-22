@@ -34,6 +34,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - *hex_helm*: the veil is laid on the head once, it does not swing; on wide-eared heads (Gnome, Half-Orc) it widens over the ears; its corners stand off the Tiefling's and the Wood Elf's hair.
 - *Dwarf under the coif or the hood*: two torn flaps of the vest (dwork's own, else under his hair) stand up beside the hem.
 - *All four*: rigid; in the death fall they lie with the head.
+- **No helm for the Lanternbearer** (`lantern`): the only class whose worn head piece does not show (being made, 2026-12-22).
 - *Lanternbearer's collar*: what one sees beside the neck is now a plain brown inside; the collar itself is still crumpled.
 - *dbwork's collar corner*: not touched (a repair would have re-encoded the body's texture).
 - Wood Elf: hair still solid locks without the sheet's loose hairs, a shade darker than drawn; two dark ends of the side hair from behind; a tiny speck past her left brow; the ears' inside a little blotched.
