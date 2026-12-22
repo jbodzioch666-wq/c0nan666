@@ -9,15 +9,20 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 a = sys.argv[sys.argv.index('--') + 1:]; outd, name = a[:2]; NR = int(a[2]) if len(a) > 2 else 220; p = lambda s: os.path.join(outd, name + s)
+BU = len(a) > 4 and a[4] == 'bust'   # (after bust.py: only the head that is not the body's own, nothing restored first)
 log = open(p('_hollow.log'), 'w'); sys.stdout = log; sys.stderr = log
 for s in ('_s1.blend', '_V.npy', '_C.npz'):
-    if os.path.exists(p(s + '_full')): shutil.copy(p(s + '_full'), p(s))
+    if BU: pass
+    elif os.path.exists(p(s + '_full')): shutil.copy(p(s + '_full'), p(s))
     else: shutil.copy(p(s), p(s + '_full'))
 bpy.ops.wm.open_mainfile(filepath=p('_s1.blend')); hi = bpy.data.objects['hi']; me = hi.data; V = np.load(p('_V.npy')).astype(np.float32); me.vertices.foreach_set('co', V.ravel()); me.update(); n = len(V)
 N = np.empty(n * 3, np.float32); me.vertices.foreach_get('normal', N); N = N.reshape(-1, 3); tree = BVHTree.FromObject(hi, bpy.context.evaluated_depsgraph_get())
 i = np.arange(NR) + 0.5; ph = np.arccos(1 - 2 * i / NR); th = np.pi * (1 + 5 ** 0.5) * i; D = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1); DV = [Vector(d) for d in D]; UP = D[:, 2] > -0.3
-seen = np.zeros(n, bool); O = V + N * 0.0015
-for k in range(n):
+seen = np.zeros(n, bool); part = np.zeros(n, np.float32)
+if BU: me.attributes['part'].data.foreach_get('value', part); seen = part < 0.5
+if BU and len(a) > 6: UP[:] = True   # (a last argument, `below`: the bust is closed underneath (solid.py), what is seen from below - a chin - stays)
+O = V + N * 0.0015
+for k in np.where(~seen)[0]:
     c = D @ N[k]; hits = 0; o = Vector(O[k].tolist())
     for q in np.argsort(-c)[: NR // 2]:
         if c[q] < 0.08: break
@@ -42,8 +47,10 @@ for v in bm.verts:
         for e in x.link_edges:
             y = e.other_vert(x)
             if y not in done: done.add(y); st.append(y)
-    if len(c) < 400: crumbs += c
+    if len(c) < (int(a[5]) if BU and len(a) > 5 else 400): crumbs += c
 print('crumbs', len(crumbs)); bmesh.ops.delete(bm, geom=crumbs, context='VERTS'); f = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=80)['faces']; bmesh.ops.triangulate(bm, faces=f); print('small holes closed', len(f)); bm.to_mesh(me); bm.free(); me.update()
 n = len(me.vertices); V = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3); E = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get('vertices', E); ca = me.color_attributes[0]; c = np.empty(len(ca.data) * 4, np.float32); ca.data.foreach_get('color', c); c = c.reshape(-1, 4)[:, :3]
 if ca.domain == 'CORNER': vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi); C = np.zeros((n, 3)); np.add.at(C, vi, c); c = C / np.maximum(np.bincount(vi, minlength=n), 1)[:, None]
-np.save(p('_V.npy'), V); np.savez(p('_C.npz'), V=V, C=c.astype(np.float32), E=E.reshape(-1, 2)); bpy.ops.wm.save_as_mainfile(filepath=p('_s1.blend')); print('left', n); print('done'); log.close()
+np.save(p('_V.npy'), V); kw = {}
+if BU: pt = np.empty(n, np.float32); me.attributes['part'].data.foreach_get('value', pt); kw['part'] = pt
+np.savez(p('_C.npz'), V=V, C=c.astype(np.float32), E=E.reshape(-1, 2), **kw); bpy.ops.wm.save_as_mainfile(filepath=p('_s1.blend')); print('left', n); print('done'); log.close()

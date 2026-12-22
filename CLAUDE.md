@@ -814,6 +814,21 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     face calmed. bust.py joins it as before; stage2 `BUSTLO=<npz>` takes the ready low head instead of decimating the bust.
     body3d `HEADW` has two more fields: [5] how much lower a helm sits than the points' top (a bun is pressed under it), [6] [below the top, before the back] (m): what
     hangs behind there (braids) is pressed to the nape under a helm (`tuckHead` o.tail).
+    **Art round 3 (2026-12-22)**: `stalker`, `elfwork`, `hex`, `tfwork`, `vow`, `dwork`, `warden`, `base`, `stalker_quiver` and `hex_grimoire` remade by the three-picture way with
+    `tools/afk-heroes/hdet/` (`run.sh` the bodies, `heads.sh` the heads made apart): the two bodies of a race are painted from one sharpened head picture (the same person); the profile and both sides of
+    the whole body are FLUX paintings over renders of the finished low model (`headview.py`), so ears, strands and sleeves lie where the model has them; a texel only takes a picture's colour that suits
+    what the model itself says is there (photobake spec `kinds`: skin, hair, linen, steel by colour and place); hidden inner layers go before the decimation (`hollow.py`); overlapping faces in the
+    atlas are put apart (`UVSPLIT=1`). The quiver is worn at 0.7 m (`FIT.quiver.h`, was 0.78).
+    **The Tiefling's head is the user's own design** (four views, 2026-12-22; one head on `hex` and `tfwork`): clear red skin, freckles, two tall ridged horns, ringed ears, yellow eyes, black hair half tied.
+    Two TRELLIS heads (three-quarter view: face, ears, horns; back view: bun, hair) joined (`headgraft.py`), filled into one closed skin (`solid.py`), the face evened (`faceshape.py`: both sides alike, lids
+    and nose bridge smooth, cheeks filled, the profile's line kept), painted from the four pictures by landmarks (`headpaint.py`; `light`: the studio's light and shade out of the skin; `fine`: the face front
+    in points 0.3 mm apart), `headmarks.py`: the face's normals from the even surface, `free` and the irises. A body file may carry `free` (1: points a helm, hat or hood neither measures nor tucks: his horns come
+    out through all of them; 2: tucked in above the rim but not measured: the Dwarf's long hair, which falls out from under it) and `tex.eyes` (added as a faint glow, no light).
+    **The Dwarf's hair** (`vow`, `dwork`): his face, beard and braids are his body's own, the long wavy hair behind a TRELLIS model from a picture from behind (`hairback.py`), hung on head and chest by height
+    (stage3 spec `bust.hang`). `base` has open hands: hands3d reads five fingers on every hand of all ten bodies of this round.
+    stage3: points Blender's heat weights miss take theirs from a closed copy of the figure.
+    `hdet/gearfix.py` mends a packed gear file's broken normal map: gear.py's bake leaves 30-60% of a piece's normals on their side (black and white specks on steel) when the piece was not remeshed
+    cleanly; check new gear with it.
     **The Wood Elf Stalker**:
     - `stalker` (the user's own design, drawn from their sheets: a Wood Elf woman, freckled fair skin, green eyes, gold-green leaf markings, a crown braid with oak leaves and acorns, two
       thick braids over the shoulders, long hair with two thin leafed braids down the back; a tooled brown leather cuirass with crossed straps, layered pauldrons, a green undertunic with a leaf

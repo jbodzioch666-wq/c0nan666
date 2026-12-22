@@ -34,6 +34,13 @@ if Z_ is not None and 'part' in Z_.files:
     def near(P):
         P = P[::2]; t = KDTree(len(P)); [t.insert(p_, i_) for i_, p_ in enumerate(P.tolist())]; t.balance(); return np.array([t.find(v)[2] for v in V.tolist()])
     bust = near(VV[pt]) < near(VV[~pt & (VV[:, 2] > J['torso'][2])])
+    # (a loose piece is the one or the other as a whole - the two were joined, never sewn: plate beside long hair went with the hair in points)
+    e_ = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get('vertices', e_); e_ = e_.reshape(-1, 2); lb = np.arange(n)
+    while True:
+        m_ = np.minimum(lb[e_[:, 0]], lb[e_[:, 1]]); l2 = lb.copy(); np.minimum.at(l2, e_[:, 0], m_); np.minimum.at(l2, e_[:, 1], m_); l2 = l2[l2]
+        if (l2 == lb).all(): break
+        lb = l2
+    fr_ = (np.bincount(lb, weights=bust, minlength=n) / np.maximum(np.bincount(lb, minlength=n), 1))[lb]; bust = np.where(fr_ > 0.85, True, np.where(fr_ < 0.15, False, bust))   # (a mixed one - welded at the collar - stays told point by point)
 def heat(ob):   # Blender's automatic weights, points x HOSTS
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
     bpy.ops.object.parent_set(type='ARMATURE_AUTO'); w = np.zeros((len(ob.data.vertices), len(HOSTS))); hs = {g.index: HOSTS.index(g.name) for g in ob.vertex_groups if g.name in HOSTS}
@@ -50,6 +57,15 @@ W = heat(lo)
 if bust is not None: W[~bust] = Wb
 empty = W.sum(1) < 1e-6
 print('verts', n, 'unweighted', int(empty.sum()))
+if empty.sum() > 50:   # (torn or loose pieces stop Blender's heat: a closed copy of the figure, 1 cm cells, weighted instead, and each such point takes its nearest points' there)
+    from mathutils.kdtree import KDTree
+    c3 = lo.copy(); c3.data = me.copy(); bpy.context.scene.collection.objects.link(c3); m3 = c3.modifiers.new('r', 'REMESH'); m3.mode = 'VOXEL'; m3.voxel_size = 0.01; bpy.ops.object.select_all(action='DESELECT'); c3.select_set(True); bpy.context.view_layer.objects.active = c3; bpy.ops.object.modifier_apply(modifier='r')
+    W3 = heat(c3); g3 = np.where(W3.sum(1) > 1e-6)[0]; t3 = KDTree(max(len(g3), 1)); [t3.insert(c3.data.vertices[int(i_)].co, k_) for k_, i_ in enumerate(g3)]; t3.balance()
+    if len(g3) > 100:
+        for i_ in np.where(empty)[0]:
+            q_ = t3.find_n(V[i_].tolist(), 4)
+            if q_[0][2] < 0.03: w_ = np.array([1 / (x[2] + 0.002) for x in q_]); W[i_] = (W3[g3[[x[1] for x in q_]]] * w_[:, None]).sum(0) / w_.sum()
+    bpy.data.objects.remove(c3); empty = W.sum(1) < 1e-6; print('after the closed copy unweighted', int(empty.sum()))
 # unweighted points (heat weighting failed somewhere): the nearest bone segment
 def segd(p, a, b):
     ab = b - a; t = np.clip(((p - a) @ ab) / (ab @ ab), 0, 1); return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
@@ -61,7 +77,11 @@ if empty.any():
 # the head bowed), and the foot of the bust's neck, inside them, rides the chest too, giving way to the neck's own weights above the neck joint
 if bust is not None:
     iT, iN, iH = [HOSTS.index(q) for q in ('torsoIn', 'neck', 'head')]; h_ = V[:, 2].max() / 1.75
-    k = np.where(bust, np.clip((J['neck'][2] + 0.045 * h_ - V[:, 2]) / (0.06 * h_), 0, 1), 1.0); mv = (W[:, iN] + W[:, iH]) * k; W[:, iT] += mv; W[:, iN] *= 1 - k; W[:, iH] *= 1 - k
+    k = np.where(bust, np.clip((J['neck'][2] + 0.045 * h_ - V[:, 2]) / (0.06 * h_), 0, 1), 0.0 if (spec.get('bust') or {}).get('hang') else 1.0);   # (hang: only the hair is the bust's, the head is the body's own)
+    mv = (W[:, iN] + W[:, iH]) * k; W[:, iT] += mv; W[:, iN] *= 1 - k; W[:, iH] *= 1 - k
+    hg = (spec.get('bust') or {}).get('hang')
+    if hg:   # (long hair hanging on the back, [z0, z1]: the head's over z1, the chest's under z0, slowly between: no crease at the nape, no slit at the crown)
+        hb_ = np.where(bust)[0]; t_ = np.clip((V[hb_, 2] - hg[0]) / (hg[1] - hg[0]), 0, 1); W[hb_] = 0; W[hb_, iH] = t_; W[hb_, iT] = 1 - t_
     print('bust points', int(bust.sum()), 'moved to the chest', int((mv > 0.2).sum()))
 # the skirt: between zlo and zhi, points outside the thigh (farther than R from its bone) ride mostly on the hips
 sk = spec.get('skirt')

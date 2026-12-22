@@ -12,12 +12,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## Hero bodies and gear (body3d.js, afk/art/heroes)
 
-- **Human base body (`base`)**: the cheek repaired by facefix.py is a touch paler than the rest of the face. (2026-12-21)
-- **Tiefling Hexbinder (`hex`) and work body (`tfwork`)**: the hands are a lighter, more orange red than the face;
-  tfwork keeps a small grey patch at the centre of the nape (texfix `--pale` took the rest). (2026-12-21)
-- **Tiefling face (`hex`)**: the skin reads grainy and shiny on the forehead and cheeks close up (the red skin edit's
-  photo noise and the flattened normals); the grimoire in idle reads as a pale box with red smears from the game's
-  camera distance. (2026-12-21, review)
 - **No hood for the Hexbinder**: a hood over the ram's horns was not tried (the horns curl over the ears); the set has
   no helm, so a worn head item does not show on the hex body. (2026-12-21)
 - **Half-Orcs and Halflings remade (9d0b72c, 2026-12-21)**: the tusks, mouths, hair, skin, mantle, greataxe, confetti
@@ -32,15 +26,18 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Half-Orc: from behind, dark hair-coloured patches on the shaved skull just under the hairline; a small dark point under the lower lip in exact profile; the ear's notch is a painted line, not a cut.
 - Half-Orc work body: grey-green blotches on the shirt collar's sides (from round 1), a ragged dark edge where the collar meets the neck.
 - Shieldwarden's helm on a Wood Elf: the eye slit shows brow and cheek rather than the eyes from some angles; hair stands out under its back edge.
+- Shieldwarden's body (`warden`): two dark holes behind the pauldrons, on both sides of the back collar (the cape covers part of them), and a small nick in the red cloth under the collar.
+- Dwarf (`vow`, `dwork`): a step at the crown where his own smooth front hair meets the long hair behind (from the side); pale linen patches on dwork's braids by the collar; under a helm the hair comes out as straight
+  strands for a few centimetres; one lock pokes through the Vowblade's helm over the ear.
+- Tiefling: a fine dark crack on the neck under the ear, dark specks on tfwork's collar behind, small dark notches in the horns, the wool behind hex's neck torn at the edge.
+- Human: a pale dent in the beard by each mouth corner; the shirt collar's edge a little ragged; his nose tip square in hard light from above.
+- `hdet/heads.sh` and `run.sh` were written from steps run by hand; only `bash -n` was run on them.
 - Wood Elf: hair still solid locks without the sheet's loose hairs, a shade darker than drawn; two dark ends of the side hair from behind; a tiny speck past her left brow; the ears' inside a little blotched.
 - `stalker`: tooling and hem vines softer than drawn; a soft blurred stripe down flank and thigh where no picture sees squarely, with a few green spots on belt and pouch.
 - `elfwork`: a few skin-coloured flecks low in the shirt's V.
 - `stalker_bow`: the string lighter than drawn. The strap has no buckle.
 - `stalker_cloak`: hangs to the top of the boots; a hem corner can still fold over in a quick turn. A thin line of the Dwarf's hair may show between hood and mantle.
-- Tiefling Stalker, hood up: the raised hood covers the horns whole.
 - `stalker_bow` in the death fall: now and then (1 of 25 falls) it comes to rest standing on its narrow edge, 30 cm high, not flat (DC3D's box for a dropped thing). (2026-12-22)
-- Dwarf (`vow`, `dwork`): the long hair from behind is flat straight streaks with a seam across the crown, a dent on dwork (being remade).
-- Human: `base` (brown hair, beard) and `warden` (nearly bald) are two men; one man, the brown-haired one, is being made.
 - Depthcrawl (shared): the plain arrow's fletching is two white squares close up (AFK's Stalker has its own arrow now).
 - **Gnomes and Dragonborn remade (art round 2, 2026-12-21)**: the plaster hair, the blotched waistcoat, the confetti atlas, the pale claws and
   ferrule, the lumpy chain, the tinted brass, the warts and the grey patches of the old list are gone. What is left of them, all small:
@@ -58,9 +55,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *lantern_mace*: seven standing blades, but on a round core (TRELLIS and FLUX both fill the middle): heavier than a real flanged mace.
   - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
 - **No hood for the Pyromancer**: none was made; a worn head item does not show on the pyro body: a later round. (2026-12-21)
-- **Hands of the bodies made before art round 3** (`base`, `tfwork`: no thumb to be found, clenched lumps): left as their mesh has them, the handle put
-  through the fist; `warden` and `hlwork`'s left hand are read as one mitt (fingers bent together; the thumb stands off thick or thin handles). Only a new mesh
-  helps. In the new gnwork the ring and little finger are grown together (art).
+- `hlwork`'s left hand is read as one mitt (fingers bent together). In gnwork the ring and little finger are grown together (art).
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
 - **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and
   the handle lies aslant in the fist (up to about 60-100 degrees off for a few frames; most of the stroke 0).

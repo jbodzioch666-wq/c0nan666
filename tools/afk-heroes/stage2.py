@@ -156,9 +156,25 @@ bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True); bpy.context.v
 import bmesh
 def dec(ob, faces):
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
-    m_ = ob.modifiers.new('dec', 'DECIMATE'); m_.ratio = min(1, faces / max(1, len(ob.data.polygons))); m_.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='dec')
+    m_ = ob.modifiers.new('dec', 'DECIMATE'); m_.ratio = min(1, faces / max(1, len(ob.data.polygons))); m_.use_collapse_triangulate = True
+    want = int(os.environ.get('BUSTSKIN', '0')) if ob.name.startswith('bust_') else 0
+    if want:   # (BUSTSKIN n: about n of the bust's triangles for its skin (red over blue past 2 in its own colours): strands and curls took nearly all, and the face came out in facets)
+        ca_ = ob.data.color_attributes[0]; c_ = np.empty(len(ca_.data) * 4, np.float32); ca_.data.foreach_get('color', c_); c_ = c_.reshape(-1, 4); nv_ = len(ob.data.vertices)
+        if ca_.domain == 'CORNER': vi_ = np.empty(len(ob.data.loops), np.int32); ob.data.loops.foreach_get('vertex_index', vi_); t_ = np.zeros((nv_, 4)); np.add.at(t_, vi_, c_); c_ = t_ / np.maximum(np.bincount(vi_, minlength=nv_), 1)[:, None]
+        sk_ = ((c_[:, 0] > float(os.environ.get('BUSTRB', '2.0')) * c_[:, 2]) & (c_[:, 0] > 0.05)).astype(float); e_ = np.empty(len(ob.data.edges) * 2, np.int32); ob.data.edges.foreach_get('vertices', e_); e_ = e_.reshape(-1, 2); dg_ = np.maximum(np.bincount(e_.ravel(), minlength=nv_), 1)
+        for _ in range(12): a_ = np.zeros(nv_); np.add.at(a_, e_[:, 0], sk_[e_[:, 1]]); np.add.at(a_, e_[:, 1], sk_[e_[:, 0]]); sk_ = 0.5 * sk_ + 0.5 * a_ / dg_
+        g_ = ob.vertex_groups.new(name='dens'); lv_ = np.round((1 - np.clip(sk_ * 1.6 - 0.3, 0, 1)) * 10).astype(int)
+        for q_ in range(11): g_.add(np.where(lv_ == q_)[0].tolist(), max(q_ / 10, 0.02), 'REPLACE')
+        mk_ = ob.data.attributes.new('skn', 'FLOAT', 'POINT'); mk_.data.foreach_set('value', sk_.astype(np.float32)); m_.vertex_group = 'dens'; best_ = None
+        for f_ in (0.3, 1, 3, 10, 30, 100, 300):
+            m_.vertex_group_factor = f_; em_ = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data; s_ = np.empty(len(em_.vertices), np.float32); em_.attributes['skn'].data.foreach_get('value', s_); p_ = np.empty(len(em_.polygons) * 3, np.int32); em_.loops.foreach_get('vertex_index', p_); k_ = int((s_[p_.reshape(-1, 3)].mean(1) > 0.5).sum()); print('skin factor', f_, 'triangles', k_, 'of', len(em_.polygons))
+            if best_ is None or abs(k_ - want) < abs(best_[1] - want): best_ = (f_, k_)
+            if k_ > want: break
+        m_.vertex_group_factor = best_[0]
+    bpy.ops.object.modifier_apply(modifier='dec')
+    if want: ob.data.attributes.remove(ob.data.attributes['skn']); ob.vertex_groups.clear()
 if 'part' in lo.data.attributes:   # (a head made on its own, bust.py: its share of the triangles (BUSTF) told apart, or its scales and strands would take most of the body's)
-    BF = int(os.environ.get('BUSTF', '9000')); bu = lo.copy(); bu.data = lo.data.copy(); bpy.context.scene.collection.objects.link(bu)
+    BF = int(os.environ.get('BUSTF', '9000')); bu = lo.copy(); bu.name = 'bust_'; bu.data = lo.data.copy(); bpy.context.scene.collection.objects.link(bu)
     for ob_, k_, nf_ in ((lo, 1, FACES - BF), (bu, 0, BF)):
         bm = bmesh.new(); bm.from_mesh(ob_.data); L_ = bm.verts.layers.float['part']; bmesh.ops.delete(bm, geom=[v for v in bm.verts if (v[L_] > 0.5) == bool(k_)], context='VERTS'); bm.to_mesh(ob_.data); bm.free(); dec(ob_, nf_)
     if os.environ.get('BUSTLO'):   # (a low head made by itself - orc_head/lowhead.py: {V, F} in Blender's frame - in place of the bust's own decimation: the same head on every body)
@@ -166,12 +182,15 @@ if 'part' in lo.data.attributes:   # (a head made on its own, bust.py: its share
     print('body', len(lo.data.polygons), 'bust', len(bu.data.polygons)); bpy.ops.object.select_all(action='DESELECT'); bu.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo; bpy.ops.object.join()
 else: dec(lo, FACES)
 for a in list(lo.data.color_attributes): lo.data.color_attributes.remove(a)
-for nm_ in ('pw', 'Fix', 'puv', 'part'):
+for nm_ in ('pw', 'Fix', 'puv'):
     if nm_ in lo.data.attributes: lo.data.attributes.remove(lo.data.attributes[nm_])
 # (points drawn together - a pressed-in hair tail - are one point: flat faces there made the bones' heat weights fail for the whole body)
-bm = bmesh.new(); bm.from_mesh(lo.data); own_ = []
+bm = bmesh.new(); bm.from_mesh(lo.data); own_ = []; pl_ = bm.verts.layers.float.get('part')   # (the bust and the body each on its own: welded together, the paint and the weights could not tell hair from the plate it lies on)
 if os.environ.get('BUSTLO'): own_ = set(map(tuple, np.load(os.environ['BUSTLO'])['V'].astype(np.float32).round(5).tolist()))   # (such a head is left as it was made)
-bd_ = [v for v in bm.verts if not own_ or tuple(np.float32(v.co[:]).round(5).tolist()) not in own_]; bmesh.ops.remove_doubles(bm, verts=bd_, dist=0.0012); bd_ = [v for v in bd_ if v.is_valid] if own_ else bm.verts; bmesh.ops.dissolve_degenerate(bm, edges=bm.edges if not own_ else list({e for v in bd_ for e in v.link_edges}), dist=0.0004)
+bd_ = [v for v in bm.verts if not own_ or tuple(np.float32(v.co[:]).round(5).tolist()) not in own_]
+for g_ in ([[v for v in bd_ if v[pl_] > 0.5], [v for v in bd_ if v[pl_] <= 0.5]] if pl_ else [bd_]): bmesh.ops.remove_doubles(bm, verts=g_, dist=0.0012)
+bd_ = [v for v in bd_ if v.is_valid] if own_ else bm.verts; bmesh.ops.dissolve_degenerate(bm, edges=bm.edges if not own_ else list({e for v in bd_ for e in v.link_edges}), dist=0.0004)
+if pl_: bm.verts.layers.float.remove(pl_)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(lo.data); bm.free()
 bpy.ops.object.shade_smooth()
 print('lo faces', len(lo.data.polygons), 'verts', len(lo.data.vertices))

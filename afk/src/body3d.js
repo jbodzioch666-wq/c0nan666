@@ -307,13 +307,16 @@
       var m = new T.MeshStandardMaterial({ map: tex(nm, d, 'col', true), normalMap: tex(nm, d, 'nrm', false), roughness: 0.82, metalness: 0 });
       m.normalScale.set(opt.ns || 0.8, opt.ns || 0.8);
       if (opt.side) m.side = opt.side;
+      if (nm.slice(0, 5) === 'hero_') { m.side = T.DoubleSide; m.shadowSide = T.BackSide; }   // (a coat's collar seen from inside, past the neck: clothes are one skin thick there, and the forest showed through)
       var tint = new T.Color(opt.noTint ? '#ffffff' : METAL_TINT[i]);
       if (mr) { m.roughnessMap = mr; m.metalnessMap = mr; m.metalness = opt.metal || 0.62; m.roughness = opt.noTint ? 1 : METAL_ROUGH[i] * (opt.rough || 1); }
       // (the map's R: 1 takes the tier's tint, 0 is metal of its own colour - brass)
       // (opt.glow [r, g, b]: the piece's bright texels - a lantern's flame and lit panes - give off that light; an emissive only, no
       // light of its own: a new point light would change every program's light count and rebuild them all)
       var tintOn = !!(mr && !opt.noTint), glow = opt.glow ? new T.Color(opt.glow[0], opt.glow[1], opt.glow[2]) : null;
-      if (tintOn || glow) {
+      // (tex.eyes: irises on black, given off faintly - the Tiefling's; its own uniform, so the hurt flash's emissive stays the body's)
+      var eyes = tex(nm, d, 'eyes', true);
+      if (tintOn || glow || eyes) {
         m.onBeforeCompile = function (sh) {
           var pre = '', fs = sh.fragmentShader;
           if (tintOn) {
@@ -324,9 +327,10 @@
             sh.uniforms.uGlow = { value: glow }; pre += 'uniform vec3 uGlow;\n';
             fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlow * smoothstep(' + (opt.glowLo || 0.45).toFixed(3) + ', ' + (opt.glowHi || 0.8).toFixed(3) + ', dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));');
           }
+          if (eyes) { sh.uniforms.uEyes = { value: eyes }; pre += 'uniform sampler2D uEyes;\n'; fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += texture2D(uEyes, vMapUv).rgb * 1.0;'); }
           sh.fragmentShader = pre + fs;
         };
-        m.customProgramCacheKey = function () { return 'afkbody-' + (tintOn ? 'tint' : '') + (glow ? '-glow' + (opt.glowLo || 0.45) + '-' + (opt.glowHi || 0.8) : ''); };
+        m.customProgramCacheKey = function () { return 'afkbody-' + (tintOn ? 'tint' : '') + (eyes ? 'eyes' : '') + (glow ? '-glow' + (opt.glowLo || 0.45) + '-' + (opt.glowHi || 0.8) : ''); };
       }
       m.userData.tint = tint; m.userData.glow = glow; m.userData.afkBody = true;
       return m;
@@ -422,8 +426,8 @@
       // own head mesh, hidden inside, is smaller and lower than a crested or long-haired head (the Dragonborn's cap sat over its eyes)
       var hb0 = headBox(d, mesh, r); if (hb0) { r.afkHeadBox = [hb0.min.x, hb0.min.y, hb0.min.z, hb0.max.x, hb0.max.y + (hb0.max.y - hb0.min.y) * (HEADW[key] ? HEADW[key][2] : 0), hb0.max.z - (hb0.max.z - hb0.min.z) * (HEADW[key] ? HEADW[key][3] : 0)]; B.headBoxOf = r; } r.afkHatTip = HEADW[key] ? HEADW[key][4] : 0;
       // (the head's points and their share of the head bone, with the way from the bound body to the head joint: tuckHead works from these)
-      var hi0 = d.hosts.indexOf('head'), si0 = g.attributes.skinIndex, sw0 = g.attributes.skinWeight, hw0 = [];
-      for (var v0 = 0; v0 < si0.count; v0++) { var hq = 0; for (var j0 = 0; j0 < 4; j0++) if (si0.getComponent(v0, j0) === hi0) hq += sw0.getComponent(v0, j0); if (hq > 0.05) hw0.push([v0, Math.min(1, hq)]); }
+      var fr0 = freeOf(d), hi0 = d.hosts.indexOf('head'), si0 = g.attributes.skinIndex, sw0 = g.attributes.skinWeight, hw0 = [];
+      for (var v0 = 0; v0 < si0.count; v0++) { var hq = 0; for (var j0 = 0; j0 < 4; j0++) if (si0.getComponent(v0, j0) === hi0) hq += sw0.getComponent(v0, j0); if (hq > 0.05 && !(fr0 && fr0[v0] === 1)) hw0.push([v0, Math.min(1, hq), !!fr0 && fr0[v0] === 2]); }
       B.headSkin = { g: g, w: hw0, head: r.head, toHead: new T.Matrix4().copy(r.head.matrixWorld).invert().multiply(mesh.matrixWorld), shrink: function () { return B.headBone ? B.headBone.scale.x : 1; } };
       r.afkTuck = function (obj) { if (!(B.shown && B.shown.helm)) tuckHead(B, obj, { gap: 0.012 * kb, low: 0.12 }); };   // (work3d's hats)
       // (the head's points in the head joint's frame, for a hat's brim)
@@ -732,10 +736,13 @@
     // the helm on the head: centred on the head's own points (those the head bone carries) at the bind, its width over the head's,
     // its top a little over the crown; the head bone shrunk a little inside it (no ear or nose through the steel)
     // the body's head in the head joint's frame at the bind: the box of the points the head bone carries (null when none)
+    // (d.free: 1 a point that a helm or hat neither measures nor tucks in - the Tiefling's tall horns, which come out through it; 2: tucked in, not measured - the Dwarf's long hair behind)
+    function freeOf(d) { if (!d.free) return null; if (!d.freeA) { var t = atob(d.free); d.freeA = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) d.freeA[i] = t.charCodeAt(i); } return d.freeA; }
     function headBox(d, mesh, r) {
       var hi = d.hosts.indexOf('head'); if (hi < 0) return null;
-      var g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, bb = new T.Box3();
+      var g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, bb = new T.Box3(), fr = freeOf(d);
       for (var i = 0; i < pa.count; i++) {
+        if (fr && fr[i]) continue;
         var w = 0; for (var j = 0; j < 4; j++) if (si.getComponent(i, j) === hi) w += sw.getComponent(i, j);
         if (w < 0.6) continue;
         V1.fromBufferAttribute(pa, i); mesh.localToWorld(V1); r.head.worldToLocal(V1); bb.expandByPoint(V1);
@@ -802,6 +809,7 @@
         V1.multiplyScalar(sf);
         // (o.side: spines out at the sides of a skull pressed in, that far of the piece's half width: their way out led through the hood's open front, where nothing holds a point)
         if (o.side) { var sx9 = (bb.max.x - bb.min.x) / 2 * o.side, ax9 = Math.abs(V1.x - cx); if (ax9 > sx9 && V1.z < bb.max.z) V1.x = cx + (V1.x > cx ? 1 : -1) * (sx9 + (ax9 - sx9) * 0.12); }
+        if (e[2] && V1.y < bb.min.y + (bb.max.y - bb.min.y) * (o.closed ? 0.3 : 0.12)) return;   // (long hair (free 2) under the piece's rim falls as it is, out from under it)
         var x = V1.x - cx, y = V1.y - cy, z = V1.z - cz, r = Math.hypot(x, y, z), was = V2.copy(V1);
         if (r < 1e-6) return;
         var lim = map[bin(x, y, z, r)];
@@ -1306,7 +1314,7 @@
       tri(CL, cov, function (i) { return rig[i] > 251; }); covUp = cov.slice(); if (HO) tri(HO, covUp, up ? function (i) { return HO.P[i * 3 + 1] < N0.y + 0.03 * k; } : null);
       var inner = dirMap(up ? covUp : cov, C, false), gb = B.ownGeo || null, Pb;
       if (!gb) { gb = new T.BufferGeometry(); for (var at in bg.attributes) gb.setAttribute(at, bg.attributes[at]); gb.setAttribute('position', new T.BufferAttribute(new Float32Array(bg.attributes.position.array), 3)); gb.setIndex(bg.index); gb.boundingBox = bg.boundingBox; gb.boundingSphere = bg.boundingSphere; }
-      Pb = gb.attributes.position; var under = 0, over = 0, hw = new Float32Array(nb); B.headSkin.w.forEach(function (e) { hw[e[0]] = e[1]; });
+      Pb = gb.attributes.position; var under = 0, over = 0, hw = new Float32Array(nb); B.headSkin.w.forEach(function (e) { hw[e[0]] = e[1]; }); var fr1 = freeOf(c.d); if (fr1) for (i = 0; i < nb; i++) if (fr1[i] === 1) hw[i] = 1;   // (horns belong to the head though no hat measures them)
       for (i = 0; i < nb; i++) {
         var hx = Pb.getX(i) - C.x, hy = Pb.getY(i) - C.y, hz = Pb.getZ(i) - C.z, hr = Math.hypot(hx, hy, hz), isH = hair && hair[i], nape = up && (!hair || hair.guess) && hy < N0.y - C.y + 0.04 * k && hz < 0; if (hr > 0.6 * k || (isH && !up) || (!isH && !nape && (hw[i] > 0.05 || bone[i] === iN)) || arm[bone[i]]) continue;   // (nape: a body whose long hair has no mask of its own, under a raised hood)
         var lim = inner(hx, hy, hz, hr); if (!(lim > 0 && hr > lim - 0.004 * k)) continue;

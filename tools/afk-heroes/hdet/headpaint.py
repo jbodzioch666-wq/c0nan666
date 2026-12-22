@@ -21,7 +21,7 @@ def glb(f, yaw):
     B = np.stack([np.cos(a) * B[:, 0] - np.sin(a) * B[:, 2], B[:, 1], np.sin(a) * B[:, 0] + np.cos(a) * B[:, 2]], 1); B = np.stack([B[:, 0], -B[:, 2], B[:, 1]], 1); B -= (B.min(0) + B.max(0)) / 2; return B / np.ptp(B[:, 2]), C, F
 if P['glb'].endswith('.npz'): z = np.load(P['glb']); V, C, F = z['V'].astype(float), z['C'].astype(float), z['F']
 else: V, C, F = glb(P['glb'], P.get('yaw', 0))
-V[:, 2] -= V[:, 2].min(); QW = 512
+V[:, 2] -= P.get('z0', V[:, 2].min()); QW = 512   # (z0: the foot the landmarks were read from, when the model has got a longer neck since, solid.py)
 def normals(V): N = np.zeros_like(V); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); [np.add.at(N, F[:, k], f) for k in range(3)]; return N / np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
 def turn(X, a, m=1): t = np.radians(a); x = X[:, 0] * m; return np.stack([x * np.cos(t) - X[:, 1] * np.sin(t), x * np.sin(t) + X[:, 1] * np.cos(t), X[:, 2]], 1)
 views = P['views']; REG = {}
@@ -65,12 +65,16 @@ def at(k_, X):   # a point's place in the view's picture (pixels at QW)
 for k_ in P.get('bend', []):   # the model moved to where the picture has it (a smooth part of the field only; nothing under the neck)
     lay(k_); R = REG[k_]; R['dx'], R['dy'] = [ndimage.gaussian_filter(R[c], 4) for c in ('dx', 'dy')]; X = turn(V, R['a']); u, v, u2, v2 = at(k_, X); w = np.clip((V[:, 2] - P['bendz'][0]) / (P['bendz'][1] - P['bendz'][0]), 0, 1); du = (u2 - u) / R['k'] * w; dz = -(v2 - v) / R['k'] * w; t = np.radians(R['a']); V += np.stack([du * np.cos(t), -du * np.sin(t), dz], 1); print('bent to', k_, 'most %.4f' % np.hypot(du, dz).max())
 for k_ in views: lay(k_)
-N = normals(V); smooth = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); num = np.zeros_like(C); den = np.zeros(len(C)); own = s2l(l2s(np.clip(C, 0, 1)))
+N = normals(V); nv = len(V)
+if P.get('fine'):   # ([|x|, y most, z0, z1, points a triangle]: the face front painted finer than the model's points lie - an iris is 14 of them across; written to <out>_fine.npz for photobake.py)
+    b = P['fine']; q_ = (np.abs(V[:, 0]) < b[0]) & (V[:, 1] < b[1]) & (V[:, 2] > b[2]) & (V[:, 2] < b[3]); f_ = F[q_[F].all(1)]; rg = np.random.default_rng(3); w_ = rg.dirichlet((1, 1, 1), (len(f_), b[4])); mix = lambda x: (x[f_][:, None] * w_[..., None]).sum(2).reshape(-1, 3); V, N, C = np.r_[V, mix(V)], np.r_[N, mix(N)], np.r_[C, mix(C)]; N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
+smooth = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); num = np.zeros_like(C); den = np.zeros(len(C)); own = s2l(l2s(np.clip(C, 0, 1)))
 for k_ in views:
     v = views[k_]; R = REG[k_]; im = s2l(np.asarray(Image.open(v['pic']).convert('RGB')).astype(np.float64) / 255); inn = ndimage.distance_transform_edt(R['mk'])
     for m in (1, -1) if v.get('mirror') else (1,):
         X = turn(V, R['a'], m); n = turn(N, R['a'], m); u, w, u2, w2 = at(k_, X); g_ = R['k'] * 1.0; H, W = R['mk'].shape; zb = np.full((H, W), 9.0); ui, wi = np.clip(np.round(u).astype(int), 0, W - 1), np.clip(np.round(w).astype(int), 0, H - 1); np.minimum.at(zb, (wi, ui), X[:, 1]); zb = ndimage.minimum_filter(zb, 3); vis = smooth(zb[wi, ui] - X[:, 1], -0.016, -0.006)
         ok = smooth(np.array(ndimage.map_coordinates(inn, [w2, u2], order=1)), 0.8, 3.0) * (u2 > 1) * (u2 < W - 2) * (w2 < H - 2); f = smooth(-n[:, 1], *v.get('face', [0.15, 0.75])); W_ = (vis * ok * f * v.get('w', 1) * (v['mirror'] if m < 0 else 1)); W_ = W_ ** 2
+        if P.get('front') and k_ != 'f': b = P['front']; W_ = W_ * (1 - smooth(b[0] - np.abs(V[:, 0]), 0, 0.03) * smooth(b[1] - V[:, 1], 0, 0.03) * smooth(V[:, 2] - b[2], 0, 0.02) * smooth(b[3] - V[:, 2], 0, 0.02))   # ([|x|, y, z0, z1]: eyes, nose and mouth from one picture only: two of them make two pairs of lids)
         c = np.stack([ndimage.map_coordinates(im[..., i], [(w2 + 0.5) * R['q'] - 0.5, (u2 + 0.5) * R['q'] - 0.5], order=1, mode='nearest') for i in range(3)], 1)
         for q_ in P.get('kinds', []):   # (what the model says a point is: a picture's colour that cannot be that is not taken)
             if m == 1 and k_ == list(views)[0] and 'mask_' not in q_: L_ = own.max(1); r_ = own[:, 0] / np.maximum(own[:, 2], 1e-4); q_['mask_'] = (L_ >= q_['L'][0]) & (L_ < q_['L'][1]) & (r_ >= q_['rb'][0]) & (r_ < q_['rb'][1]) & (V[:, 1] > q_.get('ymin', -9)) & (V[:, 2] < q_.get('zmax', 9))
@@ -79,7 +83,21 @@ for k_ in views:
 seen = smooth(den, 0.02, 0.12); col = num / np.maximum(den, 1e-9)[:, None]
 # the unseen: the model's own colour there, brought to the nearest seen points' (hair to hair, skin to skin: by place and by the model's own colour)
 sr = np.where(seen > 0.95)[0]; sr = sr[:: max(1, len(sr) // 200000)]; fe = lambda i: np.c_[V[i] * 1.0, np.sqrt(own[i]) * 0.25]; ds = np.where(seen < 0.999)[0]; d, i = cKDTree(fe(sr)).query(fe(ds), k=8, workers=-1); w = 1 / (d + 0.004) ** 2; w /= w.sum(1, keepdims=True); nb = (col[sr[i]] * w[..., None]).sum(1); no = (own[sr[i]] * w[..., None]).sum(1); fl = nb * np.clip((own[ds].mean(1) + 0.01) / (no.mean(1) + 0.01), 0.55, 1.5)[:, None]; col[ds] = col[ds] * seen[ds][:, None] + fl * (1 - seen[ds][:, None])
-print('points', len(V), 'seen %.2f' % float((seen > 0.5).mean())); np.savez(P['out'], V=V.astype(np.float32), C=col.astype(np.float32), F=F, seen=seen.astype(np.float32), own=own.astype(np.float32))
+if P.get('light'):   # (the pictures' own soft light and shade taken out of the skin, by `k`: the game lights it once more; freckles, pores, lids and lips stay. Skin: `rb` red over blue, not darker than
+    # `dark` of the middle; s how wide a shade is; hue k for the colour; brow: how much the dark brows are lifted; z the lowest, box [|x|, y] where)
+    q = P['light']; Y = col @ [0.2126, 0.7152, 0.0722]; fr = (V[:, 1] < q['y']) & (V[:, 2] > q['z'][0]) & (V[:, 2] < q['z'][1]); rb_ = col[:, 0] / np.maximum(col[:, 2], 1e-4); m0 = fr & (rb_ > q['rb']) & (rb_ < 9) & (col[:, 1] < 0.62 * col[:, 0]); med = np.median(col[m0 & (np.abs(V[:, 0]) < 0.17)], 0); my = med @ [0.2126, 0.7152, 0.0722]; sk = m0 & (Y > q['dark'] * my)
+    g_ = 0.006; lo = V.min(0) - 0.05; sh = np.ceil((V.max(0) + 0.05 - lo) / g_).astype(int); ic = tuple(((V[sk] - lo) / g_).astype(int).T); LC = np.log(np.clip(col, 1e-4, 9)); den_ = np.zeros(sh); np.add.at(den_, ic, 1); den_ = ndimage.gaussian_filter(den_, q['s'] / g_); at_ = ((V - lo) / g_ - 0.5).T; fl = []
+    for c_ in range(3): n_ = np.zeros(sh); np.add.at(n_, ic, LC[sk, c_]); fl.append(ndimage.map_coordinates(ndimage.gaussian_filter(n_, q['s'] / g_), at_, order=1) / np.maximum(ndimage.map_coordinates(den_, at_, order=1), 1e-6))
+    fl = np.stack(fl, 1) - np.log(med); y_ = fl.mean(1, keepdims=True); yes = smooth(rb_, q['rb'] * 0.8, q['rb']) * smooth(Y, 0.15 * my, 0.4 * my) * smooth(ndimage.map_coordinates(den_, at_, order=1), 0.02, 0.2) * smooth(q['y'] + 0.02 - V[:, 1], 0, 0.04) * smooth(V[:, 2] - q['z'][0], 0, 0.03); tg_ = np.array(q.get('tint', [1, 1, 1])); hr_ = smooth(q['dark'] * my - Y, 0, 0.3 * my) * fr * (np.abs(V[:, 0]) < 0.16) * smooth(0.6 - V[:, 2], 0, 0.02)
+    hf = LC.mean(1) - np.log(med).mean() - y_[:, 0]; ln_ = np.clip(-0.12 - hf, 0, 1.2) * smooth(V[:, 1], -0.08, -0.05) * smooth(q.get('line', 0) - V[:, 2], 0, 0.02) * (own[:, 0] > 2 * own[:, 2])   # (line: under this height, behind the chin, a thin dark crack of the model's is filled)
+    ch = np.clip(-(q['k'] * y_ + q['hue'] * (fl - y_)), -0.9, 0.9); col = np.clip(col * np.exp(ch * np.maximum(yes, hr_ * 0.5)[:, None]) * (1 + (tg_ - 1) * yes[:, None]) * (1 + (q.get('brow', 1) - 1) * hr_)[:, None] * np.exp(ln_)[:, None], 0, 1); print('skin points', int(sk.sum()), 'middle', med.round(3), 'shade most', np.abs(y_[sk]).max().round(2))
+for z0, hw, xm, dp, g_ in P.get('rings', []):   # ([z, half height, |x| least, how far in from the ear's back edge, how bright]: a silver cuff round the ear's edge; in the pictures a few pixels, smeared to skin)
+    for s_ in (-1, 1):
+        m_ = (np.abs(V[:, 2] - z0) < hw) & (V[:, 0] * s_ > xm); 
+        m_ &= (own[:, 0] > 2 * own[:, 2])
+        if m_.any(): m_ &= V[:, 1] > np.percentile(V[m_, 1], 99.5) - dp; u_ = (V[m_, 2] - z0) / hw; col[m_] = (g_ * (0.25 + 0.75 * np.clip(1 - np.abs(u_ - 0.25) * 1.1, 0, 1)))[:, None] * np.array([0.96, 0.98, 1.0])
+if len(V) > nv: np.savez(base + '_fine.npz', V=np.r_[V[nv:], V[:nv]].astype(np.float32), C=np.r_[col[nv:], col[:nv]].astype(np.float32)); V, C, col, seen, N = V[:nv], C[:nv], col[:nv], seen[:nv], N[:nv]
+print('points', len(V), 'seen %.2f' % float((seen > 0.5).mean())); np.savez(P['out'], V=V.astype(np.float32), C=col.astype(np.float32), F=F, seen=seen.astype(np.float32), own=np.clip(C, 0, 1).astype(np.float32)); json.dump({k_: [[[round(float(q_), 5) for q_ in turn(V[[i_]], views[k_]['a'])[0][[0, 2]]], m_[1]] for i_, m_ in zip(MI[k_], P['marks'][k_])] for k_ in MI}, open(base + '_marks.json', 'w'))
 sh = [Image.fromarray((np.clip(REG[k_]['sheet'], 0, 1) * 255).astype(np.uint8)) for k_ in views]; W = Image.new('RGB', (sum(s.width for s in sh) // 2, sh[0].height // 2 * 1)); x = 0
 for s in sh: s = s.resize((s.width // 2, s.height // 2)); W.paste(s, (x, 0)); x += s.width
 W.save(base + '_reg.jpg', quality=90); out = []
