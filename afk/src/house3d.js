@@ -236,7 +236,7 @@
   var DOORWAY = [-1.9, -0.72, 0.5];
   var STAND = {
     hearth: function (lv) { return lv >= 2 ? [-1.33, -1.62, 0.95, 0.5] : [1.2, -1.0, -0.45]; }, larder: DOORWAY, armoury: DOORWAY, forge: [1.22, -1.3, -0.5], workshop: DOORWAY,
-    loom: function (lv) { return lv ? [-0.55, -1.3, PI + 0.12, 0.5] : DOORWAY; }, still: DOORWAY, garden: [-0.25, -0.7, 0.15], kennel: [-0.12, -0.75, 0.6],
+    loom: function (lv) { return lv ? [-0.55, -1.3, PI + 0.12, 0.5] : DOORWAY; }, still: DOORWAY, garden: [-0.25, -0.7, 0.15], kennel: [-1.72, -0.72, 0.7],
     library: function (lv) { return lv >= 4 ? [-1.35, -1.55, 0.85, 0.5] : DOORWAY; }, vault: DOORWAY, trophy: function (lv) { return lv ? [-1.2, -1.72, 0.1, 0.45] : DOORWAY; }, shrine: [-0.92, -1.15, 2.6]
   };
   function standOf(id, lv, people) { var s = STAND[id]; if (typeof s === 'function') s = s(lv);
