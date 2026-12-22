@@ -1117,13 +1117,13 @@ async function placeUp(pg, id, focus) {
 const frameMs = () => page.evaluate(() => { const s = __afk.scene, gl = s.renderer.getContext(), px = new Uint8Array(4), t = []; let dt = 0.004; for (let k = 0; k < 400; k++) { const t0 = performance.now(); if (k) dt = Math.max(0.001, (t0 - last) / 1000); var last = t0; s.frame(dt); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - t0); } return t.slice(100).sort((a, b) => a - b)[150]; });
 // back to the fight: nothing of the place left in the scene or over it, as many lights as before
 async function placeGone(name, lights) {
-  const inPl = [await frameMs()];
+  await sleep(2500); const inPl = await frameMs();   // (both once everything that was called in is there)
   await page.evaluate(() => __afk.ui.page('combat'));
   await waitFn(page, () => { const i = __afk.scene.info(); return !i.place && i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.foe && i.foe.ready; }, null, 60000);
   const left = await page.evaluate(() => { const n = []; __afk.scene.scene.traverse((o) => { if (/^(afkPlace|prop:|piece:|furn:)/.test(o.name)) n.push(o.name); }); return { n, labels: document.querySelectorAll('.plabel').length, lights: __afk.scene.info().lights, ctx: __afk.scene.info().ctx.mode }; });
   check(!left.n.length && !left.labels && left.lights === lights && left.ctx === 'fight', name + ' left behind: ' + JSON.stringify(left) + ', lights before ' + lights);
-  const f = await frameMs(); notes.push(name + ': ' + inPl[0].toFixed(2) + ' ms a frame, the Bramblewood fight right after ' + f.toFixed(2) + ' ms (' + Math.round(f / inPl[0] * 100) + '% of its frame rate)');
-  check(f / inPl[0] >= 0.8, name + ' is slower than 80% of the fight: ' + inPl[0].toFixed(2) + ' ms against ' + f.toFixed(2));
+  await sleep(2500); const f = await frameMs(); notes.push(name + ': ' + inPl.toFixed(2) + ' ms a frame, the Bramblewood fight right after ' + f.toFixed(2) + ' ms (' + Math.round(f / inPl * 100) + '% of its frame rate)');
+  check(f / inPl >= 0.8, name + ' is slower than 80% of the fight: ' + inPl.toFixed(2) + ' ms against ' + f.toFixed(2));
 }
 
 test('realm3d-market', async () => {

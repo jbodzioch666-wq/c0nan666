@@ -34,6 +34,8 @@
         if (!P.rlJob) { if (!P.rlNext) { P.rlLaying = false; P.pend--; break; } var d = P.rlNext; P.rlNext = null; P.rlJob = syn(P, d, P.rlWas || null); P.rlWas = d; }
         try { if (P.rlJob.next().done) P.rlJob = null; } catch (e) { P.rlJob = null; console.warn('place ' + id + ': ' + (e && e.stack || e)); }
       }
+      // (what stands further off along the place than the view reaches is left out altogether)
+      if (P.cam) for (var i = 0, L = P.group.children, w = def.reach || 9; i < L.length; i++) if (L[i].isGroup) L[i].visible = Math.abs(L[i].position.x - P.cam.tx) < w;
       upd(P, dt);
     };
     PL.add(id, def);
@@ -499,7 +501,7 @@
   // ================================================================== the hall of the realm
   var PX = [0, -1.02, 1.02], PH = [0.58, 0.36, 0.24], PZ = -1.15, FX = 4.7, TX = -7.4, LX = -3.75, WZ = -2.3;
   add('hall', {
-    name: 'the hall of the realm', first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
+    name: 'the hall of the realm', reach: 6.6, first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
     look: { fog: 0x181a22, near: 4.5, far: 18 },
     light: { hemi: [0xc0ccea, 0x2a241e, 0.4], key: [0xffe8c8, 0.7], rim: [0xa8c0f0, 1.0], torch: 0.1, sun: 0.5 },
     spots: {
@@ -600,7 +602,7 @@
       var gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, dull ? '#4c463c' : '#8a6c38'); gr.addColorStop(0.5, dull ? '#5a5346' : '#a98848'); gr.addColorStop(1, dull ? '#443e34' : '#7a5e2e'); x.fillStyle = gr; x.fillRect(0, 0, W, H); blotches(x, W, H, 20, 0.12, 5); x.strokeStyle = 'rgba(20,12,4,0.6)'; x.lineWidth = 5; x.strokeRect(9, 9, W - 18, H - 18);
       x.textAlign = 'center'; x.fillStyle = dull ? '#1c1812' : '#1e1204'; x.fillText(fitText(x, t[0], W - 50, Math.round(H * 0.36), 22, 'bold '), W / 2, H * 0.46); x.fillText(fitText(x, t[1], W - 60, Math.round(H * 0.28), 20), W / 2, H * 0.82);
     }, { rough: 0.5, metal: 0.35 });
-    c.position.z = 0.006; g.add(c, new P.T.Mesh(new P.T.BoxGeometry(w, h, 0.01), brass(P))); return g;
+    c.position.z = 0.006; g.add(c); return g;
   }
   // the holder's colours and the title's sign painted on a shield's own face: its shape again, the paint laid straight on from the front
   function paint(P, q, f) {
