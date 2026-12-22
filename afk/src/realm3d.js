@@ -520,6 +520,8 @@
       var glass = canvas(192, 512), q = glass.getContext('2d'), gr = q.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#e6eefc'); gr.addColorStop(1, '#a8bcd8'); q.fillStyle = gr; q.fillRect(0, 0, 192, 512); blotches(q, 192, 512, 40, 0.13, 8); q.strokeStyle = '#2a2c32'; q.lineWidth = 3.4;
       for (var a = -520; a < 220; a += 32) { q.beginPath(); q.moveTo(a, 0); q.lineTo(a + 512 * 0.6, 512); q.moveTo(a + 512 * 0.6, 0); q.lineTo(a, 512); q.stroke(); } q.lineWidth = 9; q.beginPath(); q.moveTo(96, 0); q.lineTo(96, 512); q.stroke();
       var gm = new T.MeshBasicMaterial({ map: texOf(T, glass), fog: false }); K.upload(gm.map); yield;
+      var bc = canvas(64, 256), bx = bc.getContext('2d'), bi = bx.createImageData(64, 256); for (i = 0; i < 64 * 256; i++) { var bu = Math.abs((i % 64) / 31.5 - 1), bv = (i >> 6) / 255; bi.data[i * 4] = bi.data[i * 4 + 1] = bi.data[i * 4 + 2] = 255; bi.data[i * 4 + 3] = 255 * Math.pow(1 - bu, 1.3) * Math.min(1, bv * 6) * Math.pow(1 - bv, 1.2); } bx.putImageData(bi, 0, 0);
+      var beamM = new T.MeshBasicMaterial({ map: texOf(T, bc), color: 0xc8d8f8, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, fog: false });
       var WIN = [-10.6, -5.0, -2.5, -0.98, 0.98, 2.7, 7.0, 9.0];
       var cuts = [-16]; WIN.forEach(function (w) { cuts.push(w - 0.45, w + 0.45); }); cuts.push(14);
       K.wall({ mat: wall, x0: -16, x1: 14, z: WZ, h: 1.05, ao: AO });
@@ -528,7 +530,7 @@
         K.archWall({ mat: wall, x0: WIN[i] - 0.45, x1: WIN[i] + 0.45, z: WZ, y0: 1.05, h: H - 1.05, cx: WIN[i], w: 0.52, ah: 2.1, depth: 0.3, open: true, inAo: function (u) { return 0.75 + 0.25 * (1 - u); }, ao: function (u, y) { return AO(0, y + 1.05); }, side: trim });
         K.add(new T.Mesh(new T.PlaneGeometry(0.6, 2.2), gm), { at: [WIN[i], 2.12, WZ - 0.2], receive: false });
         K.block(trim, WIN[i] - 0.36, 0.98, WZ, WIN[i] + 0.36, 1.05, WZ + 0.09, function () { return 1; }); yield;
-        if (Math.abs(WIN[i]) < 1 || WIN[i] === -5) K.shaft({ x: WIN[i] + 0.35, z: WZ + 0.9, w: 0.62, h: 3.1, col: 0xc8d8f8, opacity: 0.2, tilt: 0.14 });
+        if (Math.abs(WIN[i]) < 1 || WIN[i] === -5) { var sh = new T.Mesh(new T.PlaneGeometry(0.5, 2.7), beamM); sh.rotation.z = 0.16; sh.renderOrder = 3; K.add(sh, { at: [WIN[i] + 0.2, 1.4, WZ + 0.7], receive: false }); }   // (one sheet of light a window: crossed ones cost a tenth of a frame)
       }
       K.block(trim, -16, 0, WZ, 14, 0.12, WZ + 0.07, function () { return 0.85; }); K.block(trim, -16, 0.12, WZ, 14, 0.17, WZ + 0.045, function () { return 0.9; }); yield;
       // columns along it, and the ribs that spring from them
