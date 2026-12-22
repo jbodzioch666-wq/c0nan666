@@ -173,14 +173,13 @@
     }
     if (!d.open && id === 'hearth') r.make('closed', function (B) { [[1.95, 0.07], [1.25, -0.05], [0.42, 0.1]].forEach(function (q, i) { B.box('old', 4.7, 0.19, 0.035, 0.0, q[0], 0.1 + i * 0.01, 0, 0, q[1]); [-2.2, 2.2].forEach(function (x) { B.sph('iron', 0.014, x, q[0] + x * q[1], 0.13, [1, 1, 0.5], { seg: 8 }); }); }); });
     var up = function (v, a, b, lo) { var t = Math.max(0, Math.min(1, (v - a) / (b - a))); return lo + (1 - lo) * t * t * (3 - 2 * t); };   // (a rise under the cloth)
-    r.make('sheets', function (B) {
-      if (s % 3 === 0) { B.sheet(-0.55, -2.15, 1.7, 0.86, 0.8, 0.06, function (x) { return up(-x, 0.0, 0.5, 0.78); }); B.sheet(1.15, -1.95, 0.7, 1.05, 0.62, -0.4, function (x, z) { return up(-z, -0.1, 0.5, 0.58); }); }
-      else if (s % 3 === 1) { B.sheet(-1.0, -2.3, 1.0, 1.35, 0.6, 0.1); B.sheet(0.55, -1.9, 1.3, 0.72, 0.75, -0.15, function (x) { return 0.9 + 0.1 * Math.sin(x * 4); }); }
-      else { B.sheet(0.1, -2.25, 2.0, 0.92, 0.7, -0.05, function (x) { return up(x, 0.1, 0.55, 0.7); }); B.sheet(-1.5, -1.7, 0.62, 0.55, 0.58, 0.5); }
-    });
-    r.make('stuff', function (B) { B.crate(1.72, 0, -2.6, 0.55, 0.42, 0.45, 0.2, 'old'); B.crate(1.7, 0.45, -2.62, 0.4, 0.3, 0.36, -0.25, 'old', false); for (var i = 0; i < 4; i++) B.box('old', 0.15, 2.1, 0.026, -1.95 + i * 0.13, 1.02, ZB + 0.27 + i * 0.012, -0.16, 0, 0.02 * (i - 1)); B.broom(1.25, -2.92, 0.2); });
+    var A = function (x, z, ry) { r.prop('sheetA', 'dust_sheet_a', x, 0, z, ry, { none: function (B) { B.sheet(0, 0, 1.9, 0.86, 0.85, 0, function (q) { return up(-q, 0.0, 0.5, 0.78); }); } }); };
+    var Bb = function (x, z, ry) { r.prop('sheetB', 'dust_sheet_b', x, 0, z, ry, { none: function (B) { B.sheet(0, 0, 0.8, 1.05, 0.7, 0, function (q, w) { return up(-w, -0.1, 0.5, 0.58); }); } }); };
+    var Cc = function (x, z, ry) { r.prop('sheetC', 'dust_sheet_c', x, 0, z, ry, { none: function (B) { B.sheet(0, 0, 1.0, 1.6, 0.6, 0); } }); };
+    if (s % 3 === 0) { A(-0.45, -2.25, 0.05); Bb(0.95, -1.8, -0.45); } else if (s % 3 === 1) { Cc(-0.95, -2.5, 0.06); Bb(0.55, -2.0, 0.35); } else { Cc(-1.05, -2.5, -0.05); A(0.6, -2.0, -0.12); }
+    r.make('stuff', function (B) { B.crate(1.86, 0, -2.75, 0.55, 0.42, 0.45, 0.2, 'old'); B.crate(1.84, 0.45, -2.77, 0.4, 0.3, 0.36, -0.25, 'old', false); for (var i = 0; i < 4; i++) B.box('old', 0.15, 2.1, 0.026, -1.95 + i * 0.13, 1.02, ZB + 0.27 + i * 0.012, -0.16, 0, 0.02 * (i - 1)); B.broom(1.25, -2.92, 0.2); });
     r.piece('web', 'cobweb', 2.05, 1.9, ZB + 0.12, 0, { scale: 0.8, seed: 2 });
-    r.shade('a', 0, -2.1, 2.6, 1.3); r.shade('b', 1.72, -2.6, 0.7, 0.6);
+    r.shade('a', 0, -2.1, 2.6, 1.3); r.shade('b', 1.86, -2.75, 0.7, 0.6);
     if (C.win) r.make('nailed', function (B) { var w = C.win; for (var i = 0; i < 3; i++) B.box('old', w[1] + 0.3, 0.17, 0.03, w[0], w[2] + (w[3] - w[2]) * (0.2 + i * 0.3), ZB + 0.12, 0, 0, (i - 1) * 0.06 + 0.02); });
   }
 
@@ -247,7 +246,7 @@
     var Rm = P.h.rooms[j.id], on = Rm.on[j.key], e = j.e, a = e.a, o = e.o, T = P.T, g = Rm.g; if (!on || !on.wait) return; on.wait = false;
     var made = function (fn) { var s = 7; for (var i = 0; i < j.key.length; i++) s = (s * 31 + j.key.charCodeAt(i)) | 0; var B = J.maker(T, P.S, P.mats, s + IDS.indexOf(j.id) * 977); fn(B); return B.done(); };
     if (e.k === 'make') on.o = P.add(made(a[0]), { into: g, glint: j.glint, x: o.x, y: o.y, z: o.z });
-    else if (e.k === 'prop') on.o = P.prop(a[0], { into: g, x: a[1], y: a[2], z: a[3], rot: a[4], scale: (o.scale || 1) / U, glint: j.glint, none: o.none ? function (hold) { hold.scale.setScalar(o.scale || 1); var q = P.add(made(o.none), { into: hold, glint: j.glint }); return q; } : null });
+    else if (e.k === 'prop') on.o = P.prop(a[0], { into: g, x: a[1], y: a[2], z: a[3], rot: a[4], scale: Array.isArray(o.scale) ? o.scale.map(function (v) { return v / U; }) : (o.scale || 1) / U, glint: j.glint, none: o.none ? function (hold) { hold.scale.setScalar(typeof o.scale === 'number' ? o.scale : 1); var q = P.add(made(o.none), { into: hold, glint: j.glint }); return q; } : null });
     else if (e.k === 'piece' || e.k === 'furn') on.o = P[e.k](a[0], { into: g, x: a[1], y: a[2], z: a[3], rot: a[4], scale: (o.scale || 1) * (e.k === 'furn' ? 2 : 1 / U), seed: o.seed, tint: o.tint, glint: j.glint });
     else if (e.k === 'lamp') on.lamp = P.lamp((X[j.id] + a[0]) * U, a[1] * U, a[2] * U, a[3], a[4], a[5] * U, a[6]);
     else if (e.k === 'glow') on.o = P.glow(a[0], a[1], a[2], a[3], a[4], a[5], g);
@@ -298,7 +297,7 @@
     count: { n: 1, base: { f: FEET, ln: 0.34, hx: 0.3 }, keys: { A: { g: [-0.12, 0.425, 0.27], l: [0.1, 0.415, 0.26] }, B: { g: [-0.05, 0.47, 0.29], l: [0.1, 0.415, 0.26] }, C: { g: [0.02, 0.425, 0.3], l: [0.1, 0.415, 0.26] } }, track: [[0, 'A'], [0.15, 'A'], [0.35, 'B'], [0.5, 'C'], [0.65, 'C'], [0.82, 'B'], [1, 'A']] },
     muse:  { n: 1, base: { f: FEET, hx: -0.2 }, keys: { A: { g: [0.0, 0.7, 0.105], l: [-0.045, 0.52, 0.115] }, B: { g: [0.0, 0.705, 0.105], l: [-0.045, 0.523, 0.115], hx: -0.12, tw: 0.08 } }, track: [[0, 'A'], [0.4, 'A'], [0.55, 'B'], [0.85, 'B'], [1, 'A']] },
     pray:  { n: 1, base: { d: 0.2, ln: 0.1, hx: 0.4, f: KNEEL }, keys: { A: { g: [-0.022, 0.4, 0.15], l: [0.022, 0.4, 0.15] }, B: { g: [-0.022, 0.405, 0.15], l: [0.022, 0.405, 0.15], ln: 0.13 } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
-    hips:  { n: 1, base: { f: FEET, hx: -0.05 }, keys: { A: { g: [-0.135, 0.5, 0.0], l: [0.135, 0.5, 0.0], tw: -0.05 }, B: { g: [-0.135, 0.503, 0.0], l: [0.135, 0.503, 0.0], tw: 0.1, hx: -0.12 } }, track: [[0, 'A'], [0.35, 'A'], [0.5, 'B'], [0.85, 'B'], [1, 'A']] }
+plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [0.0, 0.7, 0.105], l: [-0.045, 0.52, 0.115], tw: -0.1 }, B: { g: [0.0, 0.704, 0.105], l: [-0.045, 0.523, 0.115], tw: 0.18, hx: -0.04 } }, track: [[0, 'A'], [0.35, 'A'], [0.5, 'B'], [0.85, 'B'], [1, 'A']] }
   };
   if (window.AFKWork) for (var hm in HOME) { HOME[hm].kind = 'loop'; HOME[hm].at = null; HOME[hm].tool = null; window.AFKWork.TRADES['home_' + hm] = HOME[hm]; }
   var STOOL = { gnome: 0.22, halfling: 0.18, dwarf: 0.1 };   // (the footstool a short hero rests the feet on, metres)
@@ -318,7 +317,7 @@
     shrine: function () { return { x: -0.72, z: -1.6, yaw: 2.75, home: 'pray', via: [[-0.72, -0.8]] }; }
   };
   function standOf(P, id, lv, d) {
-    var s = lv && d.open ? STAND[id](lv, d) : { x: -1.55, z: -0.85, yaw: 0.95, home: 'hips' }, sm = STOOL[d.people] || 0, x = s.x, z = s.z, yaw = s.yaw, o = { clip: s.seat ? 'sit' : 'ease', trade: s.trade || (s.home ? 'home_' + s.home : null), tier: 6, book: !!s.book };
+    var s = lv && d.open ? STAND[id](lv, d) : { x: -1.55, z: -0.85, yaw: 0.9, home: 'plan' }, sm = STOOL[d.people] || 0, x = s.x, z = s.z, yaw = s.yaw, o = { clip: s.seat ? 'sit' : 'ease', trade: s.trade || (s.home ? 'home_' + s.home : null), tier: 6, book: !!s.book };
     if (s.at && P) { var w = P.workAt(s.trade, { x: s.at[0] * U, z: s.at[1] * U }, yaw); if (w) { x = w.x / U; z = w.z / U; o.lift = w.lift || 0; } else { x = s.at[0]; z = s.at[1] - 0.65; } }
     if (s.seat) { var b = sm ? 0.05 + sm * 0.4 : 0; x -= Math.sin(yaw) * b; z -= Math.cos(yaw) * b; o.seat = s.seat * U; o.foot = sm * U; o.stool = sm; }   // (short thighs sit further back, the feet on a stool)
     if (x == null) { x = 0; z = -1; }

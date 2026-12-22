@@ -85,7 +85,7 @@
   ROOMS.armoury = function (r, lv, d) {
     hangLamp(r, 'lan', 0.35, -1.7, 2.1); r.lamp('fill', -1.4, 1.7, -1.6, CANDLE, 0.9, 2.6, 0.05);
     var set = (window.AFKBody && window.AFKBody.gearSet({ cls: d.cls }, false)) || {}, g = d.gear || {}, fam = g.chest ? g.chest.fam : null, ct = g.chest ? g.chest.tier : 1;
-    r.prop('stand', 'armour_stand', -1.15, 0, -2.45, 0.25, { none: function (B) { B.box('dark', 0.5, 0.05, 0.08, 0, 0.03, 0); B.box('dark', 0.08, 0.05, 0.5, 0, 0.055, 0); B.cyl('oak', 0.03, 0.035, 1.5, 0, 0.8, 0); B.box('oak', 0.46, 0.06, 0.05, 0, 1.34, 0); B.lathe('oak', [[0, 0], [0.035, 0], [0.07, 0.08], [0.068, 0.16], [0, 0.21]], 0, 1.5, 0, 16); } });
+    r.prop('stand', 'armour_stand', -1.15, 0, -2.45, 0.25, { scale: [0.7, 1, 1], none: function (B) { B.box('dark', 0.5, 0.05, 0.08, 0, 0.03, 0); B.box('dark', 0.08, 0.05, 0.5, 0, 0.055, 0); B.cyl('oak', 0.03, 0.035, 1.5, 0, 0.8, 0); B.box('oak', 0.46, 0.06, 0.05, 0, 1.34, 0); B.lathe('oak', [[0, 0], [0.035, 0], [0.07, 0.08], [0.068, 0.16], [0, 0.21]], 0, 1.5, 0, 16); } });
     r.shade('stand', -1.15, -2.45, 0.75, 0.65);
     if (fam) r.make('cuirass' + fam + ct, function (B) { cuirass(B, -1.15, 0, -2.45, 0.25, fam, ct); });
     if (g.head && set.helm) r.art('helm', set.helm, -1.15, 1.71, -2.44, 0, 0.25, 0, { fit: 0.36 });
