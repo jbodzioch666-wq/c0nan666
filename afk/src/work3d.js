@@ -211,6 +211,9 @@
   function norm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
 
+  // small motions that are no trade (a place's: the house's hero reading, counting ...), in the same terms; their maker adds them
+  var MOTIONS = {};
+  function motion(t) { return TRADES[t] || MOTIONS[t]; }
   function create(o) {
     var T = o.T, D3 = o.D3, METAL = o.metal || [], ORE = o.ore || [];
     var onChange = o.onChange || function () {};
@@ -365,7 +368,7 @@
       if (!worn.legs) g.legs = { fam: 'hide', tier: 0, col: C.leg };
       if (!worn.feet) g.feet = { fam: 'hide', tier: 2, col: '#3a2a1c' };
       // the tool in hand: its DC3D basis until its art file is here (the metal in the tool's tier)
-      var S = TRADES[trade], Tl = S && TOOLS[S.tool], tt = toolTier(trade, spec, tier);
+      var S = motion(trade), Tl = S && TOOLS[S.tool], tt = toolTier(trade, spec, tier);
       if (Tl && Tl.fb && Tl.fb !== 'crystal' && !artData(S.tool)) g.weapon = { basis: Tl.fb, tier: Math.min(6, Math.ceil(tt.tier / 2)), col: METAL[Math.max(0, Math.min(11, tt.tier - 1))] };
       else delete g.weapon;
       if (S && S.off) artData(S.off);
@@ -789,7 +792,7 @@
 
     function update(fig, dt, on, ctx, spec, hooks) {
       Tm += dt;
-      var trade = ctx && ctx.trade, S = TRADES[trade];
+      var trade = ctx && ctx.trade, S = motion(trade);
       var want = on && S && fig && fig.ready ? 1 : 0;
       if (trade !== lastTrade) { lastTrade = trade; cyc.hitOnce = false; }
       blend += (want - blend) * Math.min(1, dt / 0.12);
@@ -797,7 +800,7 @@
       if (!want && blend < 0.01) blend = 0;
       // (the task left work while the pose fades: it fades out on the trade it was)
       if (S) poseTrade = trade;
-      else if (blend > 0 && TRADES[poseTrade]) { trade = poseTrade; S = TRADES[trade]; }
+      else if (blend > 0 && motion(poseTrade)) { trade = poseTrade; S = motion(trade); }
       else blend = 0;
       if (!fig || !fig.ready || !fig.h.e) { stat.pose = null; return; }
       var K2 = kitOf(fig); if (!K2) { stat.pose = null; return; }
@@ -978,7 +981,7 @@
     // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
     // (at {x, z}: a station of its own - the house's bench, its anvil - in place of the trade's place)
     function place(trade, station, rot0, sz, at) {
-      var S = TRADES[trade]; if (!S || S.at == null) return null;
+      var S = motion(trade); if (!S || S.at == null) return null;
       // (fishing: on the bank, facing where the float lands)
       if (S.fish) return { x: FISH_STAND.x, z: FISH_STAND.z, rot: Math.atan2(STATION.fishing.x - FISH_STAND.x, STATION.fishing.z - FISH_STAND.z) };
       var rot = S.rot != null && !at ? S.rot : rot0;
@@ -999,7 +1002,7 @@
       return { x: st.x - (pc[0] * cs + pc[2] * sn), z: st.z - (-pc[0] * sn + pc[2] * cs), rot: rot, lift: liftOf(S, sz) };
     }
     function info(fig, ctx, spec) {
-      var trade = ctx && ctx.trade, S = TRADES[trade], K2 = fig && fig.afkWork, tt = toolTier(trade, spec, ctx && ctx.tier);
+      var trade = ctx && ctx.trade, S = motion(trade), K2 = fig && fig.afkWork, tt = toolTier(trade, spec, ctx && ctx.tier);
       return {
         pose: stat.pose, key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
         tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
@@ -1013,5 +1016,5 @@
       TRADES: TRADES, TOOLS: TOOLS, CLOTHES: CLOTHES };
   }
 
-  window.AFKWork = { create: create, TRADES: TRADES, TOOLS: TOOLS, CLOTHES: CLOTHES, GATHER_TOOL: GATHER_TOOL, FISH: { stand: FISH_STAND, float: STATION.fishing, water: WATER_Y } };
+  window.AFKWork = { create: create, TRADES: TRADES, MOTIONS: MOTIONS, TOOLS: TOOLS, CLOTHES: CLOTHES, GATHER_TOOL: GATHER_TOOL, FISH: { stand: FISH_STAND, float: STATION.fishing, water: WATER_Y } };
 })();

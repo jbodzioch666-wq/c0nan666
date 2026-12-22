@@ -290,7 +290,7 @@
   // What the hero does in each room, by its level: { x, z, yaw (metres, the room's frame), via (points from the aisle to there, so no one walks
   // through a table), and one of: seat (sits: the seat's height; book), trade (a motion of work3d.js) with at (the station it is done at: the place is
   // worked out from it), or a small motion of HOME }. Behind a bench they face us; none stands before what the room is about.
-  // HOME: motions in work3d's own terms (TRADES there: keys in the hero's frame, units; no tool)
+  // HOME: motions in work3d's own terms (as TRADES there: keys in the hero's frame, units; no tool)
   var FEET = [0.085, 0.03, -0.085, -0.04], KNEEL = [0.1, 0.2, -0.09, -0.24], DOWN = [0.2, -0.6, 0.6];
   var HOME = {
     warm:  { n: 1, base: { f: FEET, ln: 0.12, hx: 0.2 }, keys: { A: { g: [-0.1, 0.5, 0.25], l: [0.1, 0.5, 0.25] }, B: { g: [-0.075, 0.525, 0.28], l: [0.075, 0.485, 0.27] } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
@@ -305,7 +305,7 @@
     pray:  { n: 1, base: { d: 0.2, ln: 0.1, hx: 0.4, f: KNEEL }, keys: { A: { g: [-0.022, 0.4, 0.15], l: [0.022, 0.4, 0.15] }, B: { g: [-0.022, 0.405, 0.15], l: [0.022, 0.405, 0.15], ln: 0.13 } }, track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
 plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [-0.005, 0.7, 0.07], l: [-0.045, 0.52, 0.1], tw: -0.1 }, B: { g: [-0.005, 0.704, 0.07], l: [-0.045, 0.523, 0.1], tw: 0.18, hx: -0.04 } }, track: [[0, 'A'], [0.35, 'A'], [0.5, 'B'], [0.85, 'B'], [1, 'A']] }
   };
-  if (window.AFKWork) for (var hm in HOME) { HOME[hm].kind = 'loop'; HOME[hm].at = null; HOME[hm].tool = null; window.AFKWork.TRADES['home_' + hm] = HOME[hm]; }
+  if (window.AFKWork) for (var hm in HOME) { HOME[hm].kind = 'loop'; HOME[hm].at = null; HOME[hm].tool = null; window.AFKWork.MOTIONS['home_' + hm] = HOME[hm]; }
   var STOOL = { gnome: 0.22, halfling: 0.18, dwarf: 0.1 };   // (the footstool a short hero rests the feet on, metres)
   var STAND = {
     hearth: function (lv) { return lv >= 2 ? { x: -1.33, z: -1.62, yaw: 0.95, seat: 0.545, via: [[-0.75, -1.1]] } : { x: 0.38, z: -1.75, yaw: -2.35, home: 'warm', via: [[0.45, -0.9]] }; },
