@@ -70,7 +70,8 @@ def img(a, n_, q_):
     im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)); im = im.resize((n_, n_), Image.LANCZOS) if im.width != n_ else im
     bio = io.BytesIO(); im.save(bio, 'WEBP', quality=q_, method=6); return 'data:image/webp;base64,' + base64.b64encode(bio.getvalue()).decode()
 nr, mr_, mesh = img((NM + 1) / 2, min(1024, K.get("nrm", 1024)), 84), img(MR, min(512, K.get("nrm", 1024)), 86), len(I) * 8 + len(P) * 17
-for cs, q_ in ((K.get('col', RES), 84), (K.get('col', RES), 78), (min(1536, RES), 80), (min(1536, RES), 72), (1024, 80)):   # (a file under 1000 KB)
+for cs, q_ in ((K.get('col', RES), 84), (K.get('col', RES), 78), (min(1536, RES), 80), (min(1536, RES), 72), (1024, 80), (1024, 70)):   # (a file under 1000 KB)
+    if q_ == 70: nr = img((NM + 1) / 2, 1024, 70)
     T = {'col': img(spread(C), cs, q_), 'nrm': nr, 'mr': mr_}
     if sum(len(v) for v in T.values()) + mesh < 1000 * 1024: break
 print('   colour', cs, 'quality', q_)
