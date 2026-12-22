@@ -27,6 +27,10 @@ for k in range(n):
             if hits > 1: seen[k] = True; break
 ed = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2); keep = seen.copy()
 for _ in range(3): m = keep[ed].any(1); keep[ed[m].ravel()] = True
+js = p('_joints.json')
+if os.path.exists(js):   # (the hands whole: skin hidden between two fingers that touch is needed when they part, hands3d.js)
+    J = __import__('json').load(open(js))['joints']
+    for q in 'RL': keep |= (np.linalg.norm(V - np.array(J['wr' + q]), axis=1) < 0.24) & (np.abs(V[:, 0]) > abs(J['wr' + q][0]) - 0.04)
 for b in __import__('json').loads(a[3]) if len(a) > 3 else []: ax = np.abs(V[:, 0]); keep &= ~((ax > b[0]) & (ax < b[1]) & (V[:, 1] > b[2]) & (V[:, 1] < b[3]) & (V[:, 2] > b[4]) & (V[:, 2] < b[5]))
 print('points', n, 'seen', int(seen.sum()), 'kept', int(keep.sum()))
 bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[k] for k in np.where(~keep)[0]], context='VERTS'); done = set(); crumbs = []

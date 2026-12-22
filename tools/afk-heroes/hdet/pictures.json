@@ -342,8 +342,8 @@
   "side": "art3_wds_23400"
  },
  "base": {
-  "front": "art3_bsf_20803",
-  "back": "art3_bsb_22801",
+  "front": "art3_bsf2_28200",
+  "back": "art3_bsb2_28300",
   "head": {
    "pic": "art3_wdh_21402",
    "box": [
