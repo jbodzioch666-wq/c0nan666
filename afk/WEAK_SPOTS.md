@@ -48,7 +48,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Warden cape seen from behind (`warden_cape`)**: black patches with ragged edges under the collar and down the folds (they look like
   hard shadow edges; cause not checked), and in the new-game portraits the dark red reads as pink. (2026-12-21, review of art round 1)
 - **Shield in the portraits**: the warden's shield lies tilted almost flat before the hip, not upright. (2026-12-21, review)
-- **The cook's fire**: the flame on the brazier is two plain pale cones close up. Check Depthcrawl for the same. (2026-12-21, review)
 - **Gnomes and Dragonborn remade (art round 2, 2026-12-21)**: the plaster hair, the blotched waistcoat, the confetti atlas, the pale claws and
   ferrule, the lumpy chain, the tinted brass, the warts and the grey patches of the old list are gone. What is left of them, all small:
   - *Gnome hair*: strands from every side, but combed close and dense: from the game's distance the back reads as one smooth silver cap, and the
@@ -74,15 +73,17 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
-- **Kit monsters' off hand leaves the grip at the top of a two-handed wind-up** (open, both games, 2026-12-21): the orc's is up to
-  0.076 of its height off the shaft, the frost giant's 0.066, the lizardfolk chieftain's 0.03 (`t_zchop2`'s gap; the hero looks stay
-  under 0.03 but the Dwarf's greatsword, 0.036). As before RS-986.
-- **The two-handed spear thrust ends in the floor** (open, both games, 2026-12-21): `thrust2` points down; a Dwarf's spearhead is
-  0.016 of the height under the floor at the end of the thrust (`t_zchop2` tipLow). Not touched in RS-986.
 - **Depthcrawl tests that fail without being on its known list** (2026-12-21): `rs438` and `rs964` fail on RS-985 and RS-987 alike;
   `deaths`, `rs710` and `rs984` fail now and then under `--jobs=2` and pass alone; the kit tests (rs962 to rs983) need `models/*.js`
   as LF in the working tree (a fresh checkout gives CRLF).
 
+- **The death knight kit** (both games, 2026-12-22): the shins are sculpted open at the back: once the cloth cape lies away from them a
+  hollow or thin strips show from behind (a cure needs the kit remade with closed legs); in the walk the back foot shows through the cape; its forearm turns 0.629 rad in 1%
+  of the cleave (rs989's limit 0.63: no margin).
+- **Kit monsters' open fingers** (both games, 2026-12-22): the hands lie on the shaft or hilt without closing.
+- Fixed in Depthcrawl RS-988 (c09fa1e), RS-989 (a0bf28f) and RS-990 (9c50bba), m3d.js regenerated here 2026-12-22: the off hand on the grip through every two-handed
+  wind-up, the spear thrust level at the foe, a burning shader flame on braziers and candles, greatsword fists before the body, wind-ups with the face clear, the death
+  knight's cape as cloth.
 - Fixed in Depthcrawl RS-986 (404e4fb) and RS-987 (1b62b04), m3d.js regenerated here the same day: **the two-handed chop went
   through the body** (`chop2`, and the greatsword's `cleave2`, ended with the weapon arm straight down at the hip and the
   follow-through carried both fists and the shaft through the pelvis: up to 0.2-0.3 of the height behind the body's front on dwarves,
