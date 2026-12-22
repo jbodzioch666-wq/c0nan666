@@ -109,7 +109,3 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Realm pages have no 3D; the Exchange's mounts and wolf coats are kept but not shown in the scene.
 - Most v2 icons are missing from `afk/icons/` (tiles fall back to initials).
 - A 3D house; the quest tracker could list a second quest.
-
-## Housekeeping
-
-- The empty folder `C:\Users\c0nan\c0nan666-idle` (old Idle worktree) could not be removed: a program holds it open.
