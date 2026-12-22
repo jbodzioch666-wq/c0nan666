@@ -300,7 +300,7 @@
     o.traverse(function (m) {
       if (!m.isMesh) return; var mt = m.material.clone(); mt.userData = {}; m.material = mt; m.userData.afkDyed = true;
       mt.onBeforeCompile = function (s) { s.uniforms.uDye = { value: c }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUpY = position.y;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDye; varying float vUpY;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = smoothstep(1.55, 1.62, vUpY), l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); float red = clamp((diffuseColor.r - diffuseColor.g) * 5.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, uDye * (0.1 + l * 1.25), red), w); }'); };
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDye; varying float vUpY;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = smoothstep(1.55, 1.62, vUpY), l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); float red = clamp((diffuseColor.r - diffuseColor.g) * 5.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, uDye * (0.05 + l * 0.95), red), w); }'); };
       mt.customProgramCacheKey = function () { return 'rlDye'; };
     });
   }
@@ -394,7 +394,7 @@
 
   // ================================================================== the war camp
   var HX = [0.92, 1.78, 2.64, 3.5], HZ = -1.35, warSpots = {
-    camp: { cam: { x: 1.2, y: 1.12, z: 3.4, tx: 1.22, ty: 0.7, tz: -1.4 }, fit: [5.1, 1.8] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.3, -0.75, -Math.PI / 2 - 0.4) } };
+    camp: { cam: { x: 1.36, y: 1.12, z: 3.4, tx: 1.38, ty: 0.7, tz: -1.4 }, fit: [5.3, 1.8] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.3, -0.75, -Math.PI / 2 - 0.4) } };
   HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.12, y: 0.95, z: 1.6, tx: x, ty: 0.36, tz: HZ }, fit: [1.5, 1.22], stand: heroSpot(x - 0.42, -1.88, 0.75) }; });
   PL.add('warcamp', {
     name: 'the war camp', first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
@@ -455,7 +455,7 @@
   });
   // where the pieces of a heap go [x, z, layer, turn], and how high a layer is for each kind of goods
   var PILE = [[-0.2, 0.08, 0, 0.1], [0.2, 0.1, 0, -0.12], [0, -0.16, 0, 0.05], [-0.1, 0.04, 1, -0.2], [0.17, 0.0, 1, 0.25], [0.02, 0.02, 2, 0.1], [-0.34, -0.2, 0, 0.3], [0.35, -0.2, 0, -0.3], [-0.24, -0.12, 1, 0.1]];
-  var STACK = { rl_goods_bars: 0.28, rl_goods_ore: 0.4, rl_goods_wood: 0.3, rl_goods_hides: 0.34, rl_goods_cloth: 0.36, rl_goods_food: 0.4, rl_goods_herbs: 0.4, rl_goods_potions: 0.36 };
+  var STACK = { rl_goods_bars: 0.215, rl_goods_ore: 0.285, rl_goods_wood: 0.245, rl_goods_hides: 0.285, rl_goods_cloth: 0.285, rl_goods_food: 0.26, rl_goods_herbs: 0.27, rl_goods_potions: 0.25 };
 
   // ================================================================== the hall of the realm
   var PX = [0, -1.02, 1.02], PH = [0.58, 0.36, 0.24], PZ = -1.15, FX = 4.7, TX = -7.4, LX = -3.75, WZ = -2.3;
