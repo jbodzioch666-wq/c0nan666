@@ -266,7 +266,11 @@
       var look = heroLook(heroSpec);
       if (working()) look = WK.look(look, heroSpec, ctx.trade, ctx.tier);
       var key = JSON.stringify(look);
-      if (key === heroKey) return;
+      if (key === heroKey) {
+        // (the same clothes for the next trade - a cloth chest kept at the brazier and at the shrine: no new figure, but its tools are the new trade's)
+        if (working()) [heroNext || hero].forEach(function (f0) { if (f0 && f0.work) f0.work = ctx.trade; });
+        return;
+      }
       heroKey = key;
       var f = mkFig('hero', look);
       if (!f) return;
