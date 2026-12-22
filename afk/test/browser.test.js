@@ -2574,7 +2574,7 @@ test('props', async () => {
       const box = new T.Box3().setFromObject(a), ma = a.children[0], mb = b.children[0], g = ma.geometry, m = ma.material;
       let nan = 0; for (const v of g.attributes.position.array) if (!isFinite(v)) nan++;
       const mk = AFKProps.make(n);
-      out[n] = { info: before || AFKProps.info(n), box: [...box.min.toArray(), ...box.max.toArray()], tris: g.index.count / 3, nan, two: a !== b && ma !== mb, shared: ma.geometry === mb.geometry && ma.material === mb.material && mk.children[0].geometry === g,
+      out[n] = { info: before || AFKProps.info(n), box: [...box.min.toArray(), ...box.max.toArray()], tris: a.children.reduce((t, c) => t + c.geometry.index.count / 3, 0), nan, leaves: m.alphaTest > 0, two: a !== b && ma !== mb, shared: a.children.every((c, i) => c.geometry === b.children[i].geometry && c.material === b.children[i].material && mk.children[i].geometry === c.geometry),
         maps: [m.map, m.normalMap, m.roughnessMap, m.metalnessMap].map(t => t && t.image && t.image.width || 0), shadow: ma.castShadow && ma.receiveShadow };
     }
     out._none = await AFKProps.load('no_such_piece');
@@ -2592,7 +2592,7 @@ test('props', async () => {
     check(x0 < 0 && x1 > 0 && !q.nan && q.shadow, n + ': a broken mesh');
     check(q.tris > 500 && q.tris <= 16000, n + ': ' + q.tris + ' triangles');
     check(q.two && q.shared, n + ': its copies do not share geometry and material');
-    check(q.maps.every(w => w >= 256), n + ': maps ' + q.maps);
+    check((q.leaves ? q.maps.slice(0, 1) : q.maps).every(w => w >= 256), n + ': maps ' + q.maps);   // (leaf cards have only their picture)
   }
   notes.push('props: ' + files.length + ' pieces, ' + Object.values(r).reduce((a, q) => a + q.tris, 0) + ' triangles in all');
 });
