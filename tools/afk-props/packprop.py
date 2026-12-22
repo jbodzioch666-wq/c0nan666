@@ -5,6 +5,7 @@ What it does (numbers per piece in params.json, 'pack'):
   foot      m: every point lower than this over the lowest is pressed flat to the ground; the origin is the middle of the foot
   back      m: a wall piece's points nearer than this to its back are pressed flat to z = 0 (the wall); origin in the middle of the back edge
   scale     [x, y, z] a last stretch
+  squash    [rule, y0, f]: what stands over y0 there made f as high (a candle too tall)
   tone, sat colour gain (linear, 0.5 unless given: the pictures' studio light brought down for the game's) and saturation; hue [[r, g, b], share]: every texel drawn that far to this tint
   paint     [[rule, [r, g, b] linear, share, gain], ...]: those texels drawn toward a colour at their own brightness x gain
   metal     [[kind, rule], ...]: rule an expression over x y z (metres, final frame), lum, sat, hue (0..360), r g b (sRGB 0..1); kind iron |
@@ -29,6 +30,7 @@ P[:, 0] -= (base[:, 0].min() + base[:, 0].max()) / 2
 if not wall: P[:, 2] -= (base[:, 2].min() + base[:, 2].max()) / 2
 # triangles pressed to nothing go; normals of what is flat now
 A = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); I = I[np.linalg.norm(A, axis=1) > 1e-9]
+if K.get('squash'): rule, y0, f = K['squash']; q = np.broadcast_to(eval(rule, {'np': np, 'x': P[:, 0], 'y': P[:, 1], 'z': P[:, 2]}), len(P)) & (P[:, 1] > y0); P[q, 1] = y0 + f * (P[q, 1] - y0)
 lo, hi = P.min(0), P.max(0); print(name, 'size', (hi - lo).round(3), 'wanted', size, 'tris', len(I))
 s2l = lambda a: np.where(a <= 0.04045, a / 12.92, ((np.maximum(a, 0) + 0.055) / 1.055) ** 2.4); l2s = lambda a: np.where(a <= 0.0031308, a * 12.92, 1.055 * np.maximum(a, 1e-9) ** (1 / 2.4) - 0.055)
 C = np.asarray(Image.open(os.path.join(outd, name + '_col.png')).convert('RGB')).astype(np.float32) / 255; RES = C.shape[0]
@@ -67,8 +69,9 @@ k = K.get('relief', 3.0); hgt = fine(0.8) - fine(7); gy, gx = np.gradient(hgt); 
 def img(a, n_, q_):
     im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)); im = im.resize((n_, n_), Image.LANCZOS) if im.width != n_ else im
     bio = io.BytesIO(); im.save(bio, 'WEBP', quality=q_, method=6); return 'data:image/webp;base64,' + base64.b64encode(bio.getvalue()).decode()
-nr, mr_, mesh = img((NM + 1) / 2, 1024, 84), img(MR, 512, 86), len(I) * 8 + len(P) * 17
-for cs, q_ in ((K.get('col', RES), 84), (K.get('col', RES), 78), (min(1536, RES), 80), (min(1536, RES), 72), (1024, 80)):   # (a file under 1000 KB)
+nr, mr_, mesh = img((NM + 1) / 2, min(1024, K.get("nrm", 1024)), 84), img(MR, min(512, K.get("nrm", 1024)), 86), len(I) * 8 + len(P) * 17
+for cs, q_ in ((K.get('col', RES), 84), (K.get('col', RES), 78), (min(1536, RES), 80), (min(1536, RES), 72), (1024, 80), (1024, 70)):   # (a file under 1000 KB)
+    if q_ == 70: nr = img((NM + 1) / 2, 1024, 70)
     T = {'col': img(spread(C), cs, q_), 'nrm': nr, 'mr': mr_}
     if sum(len(v) for v in T.values()) + mesh < 1000 * 1024: break
 print('   colour', cs, 'quality', q_)

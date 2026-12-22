@@ -29,5 +29,6 @@ P = {
  'dust_sheet_a': ([2.0, 0.9, 0.9], 'floor', 'unbuilt', "A dusty old grey-white linen dust sheet draped over a long low chest that is completely hidden under it, the cloth falling in natural heavy folds to the floor all round, its plain sewn hem lying crumpled on the floor, creases and a little dust, nothing else visible, front three-quarter view"),
  'dust_sheet_b': ([0.8, 1.1, 0.8], 'floor', 'unbuilt', "A dusty old grey-white linen dust sheet draped over an armchair that is completely hidden under it, the cloth falling in natural heavy folds to the floor all round, its plain sewn hem lying crumpled on the floor, creases and a little dust, nothing else visible, front three-quarter view"),
  'dust_sheet_c': ([1.0, 1.8, 0.6], 'floor', 'unbuilt', "A dusty old grey-white linen dust sheet draped over a tall cupboard that is completely hidden under it, the cloth falling in natural heavy folds to the floor all round, its plain sewn hem lying crumpled on the floor, creases and a little dust, nothing else visible, front three-quarter view"),
+ 'herb_box': ([1.8, 0.45, 0.9], 'floor', 'garden', "(the empty bed: herb_bed's model with its plants cut off; no picture of its own)"),
 }
 SEED = 61000   # (picture k of piece i: SEED + 100 i + k)
