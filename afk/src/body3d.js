@@ -148,7 +148,9 @@
   // and [how far below the points' top, how far before their back (metres)]: what hangs behind there - braids - is pressed to the nape under a helm
   var HEADW = { dbwork: [0.8, 0.045, 0.2, 0.2, -0.4], lantern: [0.8, 0.045, 0.2, 0.2, -0.4],
     // (the Half-Orc's pointed ears stand out at the sides, his bun behind: the skull is narrower than the points and lies forward of their middle)
-    reaver: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]], orcwork: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]] };
+    reaver: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]], orcwork: [0.8, -0.021, 0, 0, 0, 0.028, [0.095, 0.055]],
+    // (the Wood Elf's long ears stand out at the sides, her crown braid on top)
+    elfwork: [0.87, 0, 0, 0, 0, 0.016] };
   // the bodies whose long skirts swing (skirt(): four panels hung at the waist)
   var STRAY = { lantern: 0.21, hex: 0.27, warden: 0.33, vow: 0.4 };
   var SKIRTS = { hex: 1, pyro: 1, lantern: 1, stalker: 1 };
@@ -915,14 +917,15 @@
       if (W.str) { W.str.position.set(xs - W.sx0, 0, W.tz); W.str.scale.set(1, W.L * W.nock / W.slen, 1); }
     }
     // the arrow on the string: the set's own art in DC3D's arrow group (`bowArrow`: its nock at the origin, its head along +X) in place of its
-    // plain one. DC3D draws its arrow out with the string; ours keeps its length (straightArrow undoes the group's stretch each frame)
+    // plain one. DC3D draws its arrow out with the string; ours keeps its length (its matrix undoes the group's stretch)
     function nockArrow(B, c, name) {
       var P = piece(B, name, 1, { noTint: true }), ar = B.bow.bw.arrow; if (!P) return;
       var L = fitOf(c.set, 'bow').arrow || 0.8, pb = P.box, k = L * c.k / c.unit(B.bow.bw.arc) / (pb[4] - pb[1]);   // (the art stands on its nock, +Y to the head)
       ar.children.forEach(function (ch) { if (ch.isMesh) { ch.layers.set(HIDE_LAYER); ch.userData.afkHid = true; } });
-      var G = new T.Group(); G.name = 'afkArrow'; P.m.rotation.set(0, 0, -Math.PI / 2); P.m.scale.setScalar(k); P.m.position.set(-pb[1] * k, 0, 0); P.m.userData.arw = true; G.add(P.m); ar.add(G); B.gear.push(G); B.bow.arrow = G; B.shown.arrow = name; straightArrow(B);
+      var G = new T.Group(); G.name = 'afkArrow'; P.m.rotation.set(0, 0, -Math.PI / 2); P.m.scale.setScalar(k); P.m.position.set(-pb[1] * k, 0, 0); P.m.userData.arw = true; G.add(P.m); ar.add(G); B.gear.push(G); B.bow.arrow = G; B.shown.arrow = name;
+      // (DC3D stretches its arrow with the string: undone as the matrix is made, so never a frame late)
+      G.updateMatrix = function () { var s = ar.scale; this.scale.set(1 / (s.x || 1), 1 / (s.y || 1), 1 / (s.z || 1)); T.Object3D.prototype.updateMatrix.call(this); };
     }
-    function straightArrow(B) { var W = B.bow; if (W && W.arrow) { var s = W.arrow.parent.scale; W.arrow.scale.set(1 / (s.x || 1), 1 / (s.y || 1), 1 / (s.z || 1)); } }
     // the set's arrow for the one that flies (scene3d): a mesh of its own, its middle at the origin, -Z ahead as DC3D's, in figure units; null: DC3D's
     function arrow(fig) {
       var B = fig && fig.afkBody, W = B && B.bow; if (!W || !W.arrow) return null;
@@ -1513,7 +1516,7 @@
       if (B) {
         if (!noPose) stance(fig, B, dt);
         if (!B.hands.some(function (H) { return H && H.work; })) poseHands(B, fig.h.state, noPose ? null : dt);
-        if (B.bow) { bowFlex(B, (B.bow.bw.piv.userData.drawK) || 0); straightArrow(B); }   // (not from ready(): DC3D has not posed again in between)
+        if (B.bow) { bowFlex(B, (B.bow.bw.piv.userData.drawK) || 0); }   // (not from ready(): DC3D has not posed again in between)
         // the hurt: a short warm tint over the colours (the plate and skin keep their light and shade; DC3D's own flash is a
         // white-out on its toon figures, and a glow lit the whole steel body red)
         var fl = Math.min(1, fig.h.flash || 0), f2 = fl * fl;

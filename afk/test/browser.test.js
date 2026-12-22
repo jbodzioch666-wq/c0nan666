@@ -1499,7 +1499,7 @@ test('hero-body', async () => {
   await page.screenshot({ path: path.join(SHOTS, '70-body-stalker-hood.png') });
   await page.evaluate(() => { __afk.state.gear.head = null; __afk.ui.refresh(); }); await sleep(400);
   check((await cloakOf()).hood === 'up', 'the hood fell with the head slot empty ' + JSON.stringify(await cloakOf()));
-  await page.evaluate(() => { __afk.save(); }); await page.reload(); await waitFn(page, () => !!(window.__afk && __afk.state && __afk.scene));
+  const helpers = await page.evaluate(() => { __afk.save(); return ['__clip', '__fistOff'].map((k) => [k, String(window[k])]); }); await page.reload(); await waitFn(page, () => !!(window.__afk && __afk.state && __afk.scene)); await page.evaluate((c) => { c.forEach(([k, f]) => { window[k] = eval('(' + f + ')'); }); }, helpers);
   await page.evaluate(() => { if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); __afk.ui.invTab('equipment'); });
   await waitStage(page, true); await hoodIs('up'); const c2 = await cloakOf();
   check(c2.set === true && c2.text === 'Hood up', 'the switch over a reload ' + JSON.stringify(c2));
