@@ -431,9 +431,11 @@
         for (var j = 0; j < texts.length; j++) texts[j].el.remove(); texts.length = 0;
         refreshLook();
       }
-      ctx = c; PL.focus(c.focus);
+      // (three works every matrix out again under a parent that works out its own: a place that says `still` keeps the scene's and its own still, so
+      // what it froze stays frozen)
+      scene.matrixAutoUpdate = !d.still; ctx = c; PL.focus(c.focus);
     }
-    function leavePlace() { PL.hide(); cam.clearViewOffset(); camS = null; homeWork = null; if (hero) { homePose(hero, null); hero.work = null; if (WK) WK.detach(hero); hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
+    function leavePlace() { PL.hide(); scene.matrixAutoUpdate = true; cam.clearViewOffset(); camS = null; homeWork = null; if (hero) { homePose(hero, null); hero.work = null; if (WK) WK.detach(hero); hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
     // the hero in a place, laid over DC3D's idle after it has posed (the breath and the looks about stay): 'ease' the arms hanging (DC3D holds
     // them out for a weapon), 'sit' on a seat (hp.seat, units; hp.foot: how high the feet rest), 'walk' (hp.ph: the steps taken - the feet stand
     // still on the floor while the body goes over them). The trades' and the house's own small motions are work3d's.
