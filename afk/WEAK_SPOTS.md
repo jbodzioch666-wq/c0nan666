@@ -45,6 +45,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     seam down the shoulder close up.
   - *No Bloodreaver helm, no Cutpurse hood* (a worn head item does not show on `reaver` and `purse`): a later round. In the death fall the
     greataxe drops with DC3D's weapon frame; the dirk is held point up, as DC3D holds its off-hand blade.
+- **Warden cape seen from behind (`warden_cape`)**: black patches with ragged edges under the collar and down the folds (they look like
+  hard shadow edges; cause not checked), and in the new-game portraits the dark red reads as pink. (2026-12-21, review of art round 1)
+- **Shield in the portraits**: the warden's shield lies tilted almost flat before the hip, not upright. (2026-12-21, review)
+- **The cook's fire**: the flame on the brazier is two plain pale cones close up. Check Depthcrawl for the same. (2026-12-21, review)
 - **Gnome hair (`pyro`, `gnwork`)**: the white hair reads as smooth bright lumps from behind (a plaster-white cap with a few
   streaks, not strands); `hairfix.py` took its cold blue-white cast, not the shape. (2026-12-21)
 - **Gnome work body (`gnwork`)**: the back of the waistcoat reads blocky and blotched close up (the bake's own colours
