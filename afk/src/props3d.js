@@ -30,6 +30,7 @@
     loom_big: [1.57, 1.89, 1.12, 0, 'loom'],
     yarn_basket: [0.52, 0.47, 0.52, 0, 'loom'],
     copper_still: [1.30, 1.59, 1.32, 0, 'still'],
+    herb_shelf: [1.16, 1.89, 0.50, 1, 'still'],
     dog_kennel: [1.15, 1.14, 0.91, 0, 'kennel'],
     bookcase_full: [1.34, 2.19, 0.49, 1, 'library'],
     reading_desk: [1.51, 1.14, 0.89, 0, 'library'],
