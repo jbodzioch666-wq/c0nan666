@@ -1,0 +1,86 @@
+/* Depthcrawl AFK - furniture and fittings for the 3D places (window.AFKProps).
+ *
+ *   AFKProps.load(name) -> Promise<Object3D | null>   a copy to place: metres, +Y up, +Z the front, the origin in the middle of the foot (a wall
+ *                                                     piece: the middle of its back's lower edge, so z = 0 is the wall). Copies share geometry and
+ *                                                     material. It resolves when the maps are ready too, so a piece never shows white; null when
+ *                                                     there is no such file (draw the place without it).
+ *   AFKProps.make(name) -> Object3D | null            the same at once, if the piece is loaded already
+ *   AFKProps.want([names])                            start loading, no waiting
+ *   AFKProps.info(name) -> {w, h, d, wall, room} | null   its size (known before the file is loaded for the pieces in SIZE)
+ *   AFKProps.names() -> [name]                        the pieces in SIZE
+ *
+ * Files: art/props/<name>.js sets window.AFKArt.prop_<name> = {box, p, n, uv, i, tex {col, nrm, mr}} (tools/afk-props/packprop.py; the format of
+ * the hero gear in body3d.js). mr: G roughness, B metal; R 1 is steel or iron, 0 a metal of its own colour (nothing here is tinted by tier, so
+ * R is only kept for the format). The scenes use 0.86 / 1.75 units a metre: scale the group the pieces stand in, not the pieces.
+ * Geometry, material and maps are kept for the page's life (userData.keep): a place that goes away must not dispose of them. */
+(function () {
+  'use strict';
+  // the pieces' sizes [w, h, d, wall 1 | floor 0, room] (packprop.py writes this block)
+  var SIZE = {
+    // <sizes>
+    // </sizes>
+  };
+  var ST = {}, WAIT = {}, MESH = {};
+  function b64(s, Type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
+  function art(name) { return (window.AFKArt || {})['prop_' + name] || null; }
+
+  function tex(src, srgb, done) {
+    var T = window.THREE, img = new Image(), t = new T.Texture(img);
+    if (srgb) t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 8; t.userData = { keep: true };
+    img.onload = function () { t.needsUpdate = true; done(); };
+    img.onerror = function () { done(); };
+    img.src = src;
+    return t;
+  }
+  // the shared mesh of a piece, from its file; done() when its maps are decoded
+  function build(name, d, done) {
+    var T = window.THREE, B = d.box, q = b64(d.p, Uint16Array), pos = new Float32Array(q.length), left = 1, i;
+    var one = function () { if (--left === 0) done(); };
+    for (i = 0; i < q.length; i++) { var a = i % 3; pos[i] = B[a] + (B[a + 3] - B[a]) * q[i] / 65535; }
+    var g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new T.BufferAttribute(b64(d.n, Int8Array), 3, true));
+    g.setAttribute('uv', new T.BufferAttribute(b64(d.uv, Uint16Array), 2, true));
+    g.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
+    g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.keep = true;
+    var map = function (k, srgb) { if (!d.tex || !d.tex[k]) return null; left++; return tex(d.tex[k], srgb, one); };
+    var m = new T.MeshStandardMaterial({ map: map('col', true), normalMap: map('nrm', false), roughness: 0.85, metalness: 0 }), mr = map('mr', false);
+    m.normalScale.set(0.9, 0.9);
+    // (metal at 0.62 as the heroes' gear: the places have no surroundings for a full metal to mirror, it would go black)
+    if (mr) { m.roughnessMap = mr; m.metalnessMap = mr; m.roughness = 1; m.metalness = 0.62; }
+    m.name = 'afkProp:' + name; m.userData.keep = true;
+    var o = new T.Mesh(g, m);
+    o.name = 'afkProp:' + name; o.castShadow = o.receiveShadow = true;
+    MESH[name] = o; one();
+  }
+  function settle(name, st) { ST[name] = st; var w = WAIT[name] || []; delete WAIT[name]; w.forEach(function (f) { f(); }); }
+  function start(name) {
+    if (ST[name]) return;
+    ST[name] = 'loading';
+    var made = function () {
+      var d = art(name); if (!d) return settle(name, 'bad');
+      try { build(name, d, function () { settle(name, 'ok'); }); } catch (e) { console.warn('AFKProps ' + name + ': ' + (e && e.message || e)); settle(name, 'bad'); }
+    };
+    if (art(name)) return made();
+    var s = document.createElement('script'); s.src = 'art/props/' + name + '.js'; s.async = true;
+    s.onload = made; s.onerror = function () { settle(name, 'none'); };
+    document.head.appendChild(s);
+  }
+  function make(name) {
+    if (ST[name] !== 'ok') return null;
+    var m = MESH[name], g = new window.THREE.Group(), c = m.clone();   // (Mesh.clone shares geometry and material)
+    c.castShadow = c.receiveShadow = true; g.add(c); g.name = 'prop:' + name; g.userData.prop = name;
+    return g;
+  }
+  function load(name) {
+    start(name);
+    return new Promise(function (ok) { if (ST[name] !== 'loading') ok(make(name)); else (WAIT[name] = WAIT[name] || []).push(function () { ok(make(name)); }); });
+  }
+  function info(name) {
+    var s = SIZE[name], d = art(name), b = d && d.box;
+    if (s) return { w: s[0], h: s[1], d: s[2], wall: !!s[3], room: s[4] };
+    return b ? { w: b[3] - b[0], h: b[4] - b[1], d: b[5] - b[2], wall: !!d.wall, room: d.room || null } : null;
+  }
+  window.AFKProps = { load: load, make: make, want: function (l) { (l || []).forEach(start); }, info: info, names: function () { return Object.keys(SIZE); }, state: function (name) { return ST[name] || null; } };
+})();

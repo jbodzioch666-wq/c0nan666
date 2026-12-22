@@ -144,10 +144,11 @@
       r.make('pile', function (B) { B.crate(1.35, 0, -2.4, 0.62, 0.42, 0.5, 0.35, 'old'); B.logs(-1.2, 0, -2.55, 0.9, 2, 0.055, 0.7); for (var i = 0; i < 5; i++) B.box('old', 0.14, 1.7, 0.025, 0.2 + i * 0.16, 0.8, ZB + 0.24, -0.2, 0, 0.03 * (i - 2)); }); r.shade('pile', 1.35, -2.4, 0.75, 0.6); return;
     }
     if (!d.open && id === 'hearth') r.make('closed', function (B) { [[1.95, 0.07], [1.25, -0.05], [0.42, 0.1]].forEach(function (q, i) { B.box('old', 4.7, 0.19, 0.035, 0.0, q[0], 0.1 + i * 0.01, 0, 0, q[1]); [-2.2, 2.2].forEach(function (x) { B.sph('iron', 0.014, x, q[0] + x * q[1], 0.13, [1, 1, 0.5], { seg: 8 }); }); }); });
+    var up = function (v, a, b, lo) { var t = Math.max(0, Math.min(1, (v - a) / (b - a))); return lo + (1 - lo) * t * t * (3 - 2 * t); };   // (a rise under the cloth)
     r.make('sheets', function (B) {
-      if (s % 3 === 0) { B.sheet(-0.55, -2.15, 1.7, 0.86, 0.8, 0.06, function (x, z) { return x < -0.35 ? 1 : 0.82; }); B.sheet(1.15, -1.95, 0.7, 1.05, 0.62, -0.4, function (x, z) { return z < -0.1 ? 1 : 0.62; }); }
+      if (s % 3 === 0) { B.sheet(-0.55, -2.15, 1.7, 0.86, 0.8, 0.06, function (x) { return up(-x, 0.0, 0.5, 0.78); }); B.sheet(1.15, -1.95, 0.7, 1.05, 0.62, -0.4, function (x, z) { return up(-z, -0.1, 0.5, 0.58); }); }
       else if (s % 3 === 1) { B.sheet(-1.0, -2.3, 1.0, 1.35, 0.6, 0.1); B.sheet(0.55, -1.9, 1.3, 0.72, 0.75, -0.15, function (x) { return 0.9 + 0.1 * Math.sin(x * 4); }); }
-      else { B.sheet(0.1, -2.25, 2.0, 0.92, 0.7, -0.05, function (x) { return x > 0.3 ? 1 : 0.72; }); B.sheet(-1.5, -1.7, 0.62, 0.55, 0.58, 0.5); }
+      else { B.sheet(0.1, -2.25, 2.0, 0.92, 0.7, -0.05, function (x) { return up(x, 0.1, 0.55, 0.7); }); B.sheet(-1.5, -1.7, 0.62, 0.55, 0.58, 0.5); }
     });
     r.make('stuff', function (B) { B.crate(1.72, 0, -2.6, 0.55, 0.42, 0.45, 0.2, 'old'); B.crate(1.7, 0.45, -2.62, 0.4, 0.3, 0.36, -0.25, 'old', false); for (var i = 0; i < 4; i++) B.box('old', 0.15, 2.1, 0.026, -1.95 + i * 0.13, 1.02, ZB + 0.27 + i * 0.012, -0.16, 0, 0.02 * (i - 1)); B.broom(1.25, -2.92, 0.2); });
     r.piece('web', 'cobweb', 2.05, 1.9, ZB + 0.12, 0, { scale: 0.8, seed: 2 });

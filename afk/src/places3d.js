@@ -180,9 +180,14 @@
     // a new piece: dust off the floor round it, a warm glint over it, and it settles into place
     function glint(h) {
       var bb = new T.Box3().setFromObject(h); if (bb.isEmpty()) return;
-      var c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3()), t0 = P.t, y0 = h.position.y;
-      for (var i = 0; i < 7; i++) env.BU.burst(c.x + (Math.random() - 0.5) * s.x, bb.min.y + 0.03, c.z + (Math.random() - 0.5) * s.z + 0.04, 0xf0dcb4, 9, 0.55);
-      env.BU.burst(c.x, c.y + s.y * 0.2, c.z + s.z * 0.4, 0xffe0a0, 26, 0.75);
+      var c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3()), t0 = P.t, y0 = h.position.y, p0 = P;
+      // (puffs of dust along its foot, a few motes of light rising off it)
+      for (var i = 0; i < 6; i++) (function (i) {
+        var m = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: 0xb09a78, transparent: true, depthWrite: false, opacity: 0 })), x = c.x + ((i + 0.5) / 6 - 0.5) * (s.x + 0.1), v = (i / 5 - 0.5) * 0.25; P.group.add(m);
+        p0.anims.push(function () { var u = (p0.t - t0 - i * 0.03) / 1.1; if (u < 0 || u > 1.2) return; u = Math.min(1, u); m.position.set(x + v * u, bb.min.y + 0.03 + 0.1 * u, bb.max.z + 0.03); m.scale.setScalar(0.12 + 0.3 * Math.sqrt(u)); m.material.opacity = 0.42 * Math.min(1, u * 8) * (1 - u); m.visible = u < 1; });
+        var g = P.glow(x, c.y, bb.max.z + 0.05, 0.03 + (i % 3) * 0.012, 0xffd890, 0);
+        p0.anims.push(function () { var u = (p0.t - t0 - i * 0.05) / 1.3; if (u < 0 || u > 1.2) return; u = Math.min(1, u); g.position.set(x + 0.04 * Math.sin(u * 5 + i), bb.min.y + s.y * (0.2 + (i * 0.37 % 0.6)) + 0.22 * u, bb.max.z + 0.05); g.material.opacity = Math.sin(u * Math.PI); g.visible = u < 1; });
+      })(i);
       var sp = P.glow(c.x, c.y, bb.max.z + 0.06, Math.max(s.x, s.y) * 2.1, 0xffc878, 0), p = P;
       p.anims.push(function () { var u = (p.t - t0) / 1.5; if (u > 1.1) return; u = Math.min(1, u); h.position.y = y0 + 0.07 * Math.pow(1 - Math.min(1, u * 2.4), 2); sp.material.opacity = 0.75 * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u); if (u >= 1) sp.visible = false; });
     }
