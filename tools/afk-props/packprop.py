@@ -6,6 +6,7 @@ What it does (numbers per piece in params.json, 'pack'):
   back      m: a wall piece's points nearer than this to its back are pressed flat to z = 0 (the wall); origin in the middle of the back edge
   scale     [x, y, z] a last stretch
   tone, sat colour gain (linear, 0.5 unless given: the pictures' studio light brought down for the game's) and saturation; hue [[r, g, b], share]: every texel drawn that far to this tint
+  paint     [[rule, [r, g, b] linear, share, gain], ...]: those texels drawn toward a colour at their own brightness x gain
   metal     [[kind, rule], ...]: rule an expression over x y z (metres, final frame), lum, sat, hue (0..360), r g b (sRGB 0..1); kind iron |
             steel | brass | copper | gold | glass (glass is only smooth). The last rule that is true counts. Edges softened.
   relief    how strongly the colour's own fine detail (grain, joints, stitches) is added to the normal map; broken normals (on their side) are flat
@@ -44,10 +45,15 @@ if hole.any(): ok = have & ~hole; i2 = ndimage.distance_transform_edt(~ok, retur
 L = s2l(C) * K.get('tone', 0.5); g = L @ np.array([0.2126, 0.7152, 0.0722]); L = g[..., None] + (L - g[..., None]) * K.get('sat', 1.0)
 if K.get('hue'): h, w = np.array(K['hue'][0]), K['hue'][1]; L = L * (1 - w) + g[..., None] * h / (h @ np.array([0.2126, 0.7152, 0.0722])) * w
 C = np.clip(l2s(np.clip(L, 0, 1)), 0, 1)
-E = {'np': np, 'x': np.nan_to_num(pos[..., 0]), 'y': np.nan_to_num(pos[..., 1]), 'z': np.nan_to_num(pos[..., 2])}
-B = np.stack([ndimage.gaussian_filter(spread(C)[..., k], 1.5) for k in range(3)], -1); mx, mn = B.max(2), B.min(2); dl = np.maximum(mx - mn, 1e-4); r, gr, b = B[..., 0], B[..., 1], B[..., 2]
-hue = np.where(mx == r, ((gr - b) / dl) % 6, np.where(mx == gr, (b - r) / dl + 2, (r - gr) / dl + 4)) * 60
-E.update(r=r, g=gr, b=b, lum=B @ np.array([0.2126, 0.7152, 0.0722]), sat=dl / np.maximum(mx, 1e-3), hue=hue)
+def feats(C):
+    E = {'np': np, 'x': np.nan_to_num(pos[..., 0]), 'y': np.nan_to_num(pos[..., 1]), 'z': np.nan_to_num(pos[..., 2])}
+    B = np.stack([ndimage.gaussian_filter(spread(C)[..., k], 1.5) for k in range(3)], -1); mx, mn = B.max(2), B.min(2); dl = np.maximum(mx - mn, 1e-4); r, gr, b = B[..., 0], B[..., 1], B[..., 2]
+    hue = np.where(mx == r, ((gr - b) / dl) % 6, np.where(mx == gr, (b - r) / dl + 2, (r - gr) / dl + 4)) * 60
+    E.update(r=r, g=gr, b=b, lum=B @ np.array([0.2126, 0.7152, 0.0722]), sat=dl / np.maximum(mx, 1e-3), hue=hue)
+    return E
+E = feats(C)
+for rule, col, share, gain in K.get('paint', []):
+    q = np.broadcast_to(eval(rule, dict(E)), have.shape) & have; w = ndimage.gaussian_filter(q.astype(np.float32), 1.2)[..., None] * share; L = s2l(C); g = L @ np.array([0.2126, 0.7152, 0.0722]); h = np.array(col); C = np.clip(l2s(np.clip(L * (1 - w) + g[..., None] * gain * h / (h @ np.array([0.2126, 0.7152, 0.0722])) * w, 0, 1)), 0, 1); E = feats(C); print('   painted %.3f' % (q.sum() / have.sum()))
 KIND = {'iron': (1, 0.5, 0.6), 'steel': (1, 0.36, 1.0), 'brass': (0, 0.36, 1.0), 'copper': (0, 0.36, 0.85), 'gold': (0, 0.32, 1.0), 'glass': (0, 0.14, 0.0), 'none': (1, 0.86, 0.0)}
 MR = np.zeros((RES, RES, 3), np.float32); MR[..., 0] = 1; MR[..., 1] = np.clip(0.9 - 0.12 * (E['lum'] - 0.3), 0.78, 0.94)
 for kind, rule in K.get('metal', []):
