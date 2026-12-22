@@ -21,7 +21,7 @@ def glb(f, yaw):
     B = np.stack([np.cos(a) * B[:, 0] - np.sin(a) * B[:, 2], B[:, 1], np.sin(a) * B[:, 0] + np.cos(a) * B[:, 2]], 1); B = np.stack([B[:, 0], -B[:, 2], B[:, 1]], 1); B -= (B.min(0) + B.max(0)) / 2; return B / np.ptp(B[:, 2]), C, F
 if P['glb'].endswith('.npz'): z = np.load(P['glb']); V, C, F = z['V'].astype(float), z['C'].astype(float), z['F']
 else: V, C, F = glb(P['glb'], P.get('yaw', 0))
-V[:, 2] -= V[:, 2].min(); QW = 512
+V[:, 2] -= P.get('z0', V[:, 2].min()); QW = 512   # (z0: the foot the landmarks were read from, when the model has got a longer neck since, solid.py)
 def normals(V): N = np.zeros_like(V); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); [np.add.at(N, F[:, k], f) for k in range(3)]; return N / np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
 def turn(X, a, m=1): t = np.radians(a); x = X[:, 0] * m; return np.stack([x * np.cos(t) - X[:, 1] * np.sin(t), x * np.sin(t) + X[:, 1] * np.cos(t), X[:, 2]], 1)
 views = P['views']; REG = {}
@@ -79,7 +79,7 @@ for k_ in views:
 seen = smooth(den, 0.02, 0.12); col = num / np.maximum(den, 1e-9)[:, None]
 # the unseen: the model's own colour there, brought to the nearest seen points' (hair to hair, skin to skin: by place and by the model's own colour)
 sr = np.where(seen > 0.95)[0]; sr = sr[:: max(1, len(sr) // 200000)]; fe = lambda i: np.c_[V[i] * 1.0, np.sqrt(own[i]) * 0.25]; ds = np.where(seen < 0.999)[0]; d, i = cKDTree(fe(sr)).query(fe(ds), k=8, workers=-1); w = 1 / (d + 0.004) ** 2; w /= w.sum(1, keepdims=True); nb = (col[sr[i]] * w[..., None]).sum(1); no = (own[sr[i]] * w[..., None]).sum(1); fl = nb * np.clip((own[ds].mean(1) + 0.01) / (no.mean(1) + 0.01), 0.55, 1.5)[:, None]; col[ds] = col[ds] * seen[ds][:, None] + fl * (1 - seen[ds][:, None])
-print('points', len(V), 'seen %.2f' % float((seen > 0.5).mean())); np.savez(P['out'], V=V.astype(np.float32), C=col.astype(np.float32), F=F, seen=seen.astype(np.float32), own=own.astype(np.float32))
+print('points', len(V), 'seen %.2f' % float((seen > 0.5).mean())); np.savez(P['out'], V=V.astype(np.float32), C=col.astype(np.float32), F=F, seen=seen.astype(np.float32), own=np.clip(C, 0, 1).astype(np.float32)); json.dump({k_: [[[round(float(q_), 5) for q_ in turn(V[[i_]], views[k_]['a'])[0][[0, 2]]], m_[1]] for i_, m_ in zip(MI[k_], P['marks'][k_])] for k_ in MI}, open(base + '_marks.json', 'w'))
 sh = [Image.fromarray((np.clip(REG[k_]['sheet'], 0, 1) * 255).astype(np.uint8)) for k_ in views]; W = Image.new('RGB', (sum(s.width for s in sh) // 2, sh[0].height // 2 * 1)); x = 0
 for s in sh: s = s.resize((s.width // 2, s.height // 2)); W.paste(s, (x, 0)); x += s.width
 W.save(base + '_reg.jpg', quality=90); out = []

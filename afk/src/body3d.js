@@ -297,7 +297,9 @@
       // (opt.glow [r, g, b]: the piece's bright texels - a lantern's flame and lit panes - give off that light; an emissive only, no
       // light of its own: a new point light would change every program's light count and rebuild them all)
       var tintOn = !!(mr && !opt.noTint), glow = opt.glow ? new T.Color(opt.glow[0], opt.glow[1], opt.glow[2]) : null;
-      if (tintOn || glow) {
+      // (tex.eyes: irises on black, given off faintly - the Tiefling's; its own uniform, so the hurt flash's emissive stays the body's)
+      var eyes = tex(nm, d, 'eyes', true);
+      if (tintOn || glow || eyes) {
         m.onBeforeCompile = function (sh) {
           var pre = '', fs = sh.fragmentShader;
           if (tintOn) {
@@ -308,9 +310,10 @@
             sh.uniforms.uGlow = { value: glow }; pre += 'uniform vec3 uGlow;\n';
             fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlow * smoothstep(' + (opt.glowLo || 0.45).toFixed(3) + ', ' + (opt.glowHi || 0.8).toFixed(3) + ', dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));');
           }
+          if (eyes) { sh.uniforms.uEyes = { value: eyes }; pre += 'uniform sampler2D uEyes;\n'; fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += texture2D(uEyes, vMapUv).rgb * 1.0;'); }
           sh.fragmentShader = pre + fs;
         };
-        m.customProgramCacheKey = function () { return 'afkbody-' + (tintOn ? 'tint' : '') + (glow ? '-glow' + (opt.glowLo || 0.45) + '-' + (opt.glowHi || 0.8) : ''); };
+        m.customProgramCacheKey = function () { return 'afkbody-' + (tintOn ? 'tint' : '') + (eyes ? 'eyes' : '') + (glow ? '-glow' + (opt.glowLo || 0.45) + '-' + (opt.glowHi || 0.8) : ''); };
       }
       m.userData.tint = tint; m.userData.glow = glow; m.userData.afkBody = true;
       return m;
@@ -406,8 +409,8 @@
       // own head mesh, hidden inside, is smaller and lower than a crested or long-haired head (the Dragonborn's cap sat over its eyes)
       var hb0 = headBox(d, mesh, r); if (hb0) { r.afkHeadBox = [hb0.min.x, hb0.min.y, hb0.min.z, hb0.max.x, hb0.max.y + (hb0.max.y - hb0.min.y) * (HEADW[key] ? HEADW[key][2] : 0), hb0.max.z - (hb0.max.z - hb0.min.z) * (HEADW[key] ? HEADW[key][3] : 0)]; B.headBoxOf = r; } r.afkHatTip = HEADW[key] ? HEADW[key][4] : 0;
       // (the head's points and their share of the head bone, with the way from the bound body to the head joint: tuckHead works from these)
-      var hi0 = d.hosts.indexOf('head'), si0 = g.attributes.skinIndex, sw0 = g.attributes.skinWeight, hw0 = [];
-      for (var v0 = 0; v0 < si0.count; v0++) { var hq = 0; for (var j0 = 0; j0 < 4; j0++) if (si0.getComponent(v0, j0) === hi0) hq += sw0.getComponent(v0, j0); if (hq > 0.05) hw0.push([v0, Math.min(1, hq)]); }
+      var fr0 = freeOf(d), hi0 = d.hosts.indexOf('head'), si0 = g.attributes.skinIndex, sw0 = g.attributes.skinWeight, hw0 = [];
+      for (var v0 = 0; v0 < si0.count; v0++) { var hq = 0; for (var j0 = 0; j0 < 4; j0++) if (si0.getComponent(v0, j0) === hi0) hq += sw0.getComponent(v0, j0); if (hq > 0.05 && !(fr0 && fr0[v0])) hw0.push([v0, Math.min(1, hq)]); }
       B.headSkin = { g: g, w: hw0, head: r.head, toHead: new T.Matrix4().copy(r.head.matrixWorld).invert().multiply(mesh.matrixWorld), shrink: function () { return B.headBone ? B.headBone.scale.x : 1; } };
       r.afkTuck = function (obj) { if (!(B.shown && B.shown.helm)) tuckHead(B, obj, { gap: 0.012 * kb, low: 0.12 }); };   // (work3d's hats)
       // (the head's points in the head joint's frame, for a hat's brim)
@@ -715,10 +718,13 @@
     // the helm on the head: centred on the head's own points (those the head bone carries) at the bind, its width over the head's,
     // its top a little over the crown; the head bone shrunk a little inside it (no ear or nose through the steel)
     // the body's head in the head joint's frame at the bind: the box of the points the head bone carries (null when none)
+    // (d.free: 1 a point that a helm or hat neither measures nor tucks in - the Tiefling's tall horns, which come out through it)
+    function freeOf(d) { if (!d.free) return null; if (!d.freeA) { var t = atob(d.free); d.freeA = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) d.freeA[i] = t.charCodeAt(i); } return d.freeA; }
     function headBox(d, mesh, r) {
       var hi = d.hosts.indexOf('head'); if (hi < 0) return null;
-      var g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, bb = new T.Box3();
+      var g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, bb = new T.Box3(), fr = freeOf(d);
       for (var i = 0; i < pa.count; i++) {
+        if (fr && fr[i]) continue;
         var w = 0; for (var j = 0; j < 4; j++) if (si.getComponent(i, j) === hi) w += sw.getComponent(i, j);
         if (w < 0.6) continue;
         V1.fromBufferAttribute(pa, i); mesh.localToWorld(V1); r.head.worldToLocal(V1); bb.expandByPoint(V1);

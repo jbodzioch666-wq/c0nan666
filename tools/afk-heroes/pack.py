@@ -41,6 +41,9 @@ if os.path.exists(mrp): T['mr'] = tex(mrp, a.mr, 90)
 o = {'box': [round(float(x), 5) for x in list(lo) + list(hi)], 'p': b(q), 'n': b(n), 't': b(t), 'uv': b(uv), 'si': b(si), 'sw': b(w8.astype(np.uint8)),
      'i': b(ix.astype(np.uint32 if i32 else np.uint16)), 'hosts': R['hosts'], 'joints': {k: [round(x, 5) for x in v] for k, v in R['joints'].items()}, 'tex': T}
 if i32: o['i32'] = True
+if any(R.get('free', [])): o['free'] = b(np.array(R['free'], np.uint8))   # (hdet/headmarks.py: 1 a point a helm or hat leaves alone, tall horns)
+eyp = os.path.join(a.outd, a.name + '_eyes.png')
+if os.path.exists(eyp): T['eyes'] = tex(eyp, 1024, 85)   # (the irises on black: a faint glow)
 HT = a.height
 if HT is None:
     sp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spec', a.name + '.json')

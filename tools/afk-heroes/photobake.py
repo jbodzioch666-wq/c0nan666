@@ -107,7 +107,9 @@ good = tot > 0.6; print('seen', float(good.mean()), 'by', [round(float((w > 0.3)
 BUST = np.zeros(n, bool); bs = SP.get('bust') or {}; z_ = np.load(j('_C.npz'))
 if 'part' in z_.files:
     vv = np.load(j('_V.npy')); vv = np.stack([vv[:, 0], vv[:, 2], -vv[:, 1]], 1); tr_ = cKDTree(vv); BUST = z_['part'][tr_.query(Q)[1]] > 0.5; hv = z_['part'] > 0.5; d, i = cKDTree(vv[hv]).query(Q[BUST], k=4); w = 1 / (d + 0.0002) ** 2; cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None]
-    r_ = W2[BUST, 0] > 0.4; A_, B_ = np.log(cb[r_] + 0.01), np.log(col[BUST][r_] + 0.01); ma, mb = A_.mean(0), B_.mean(0); g_ = np.clip(B_.std() / max(A_.std(), 1e-3), 0.7, 1.3) if bs.get('pictures', 1) else 1.0; cb = np.clip(np.exp((np.log(cb + 0.01) - ma) * g_ + mb) - 0.01, 0, 1) * np.array(bs.get('gain', [1, 1, 1])); print('bust texels', int(BUST.sum()), 'gain', np.exp(mb - ma).round(2), 'gamma', round(float(g_), 2))
+    r_ = W2[BUST, 0] > 0.4; A_, B_ = np.log(cb[r_] + 0.01), np.log(col[BUST][r_] + 0.01); ma, mb = A_.mean(0), B_.mean(0); g_ = np.clip(B_.std() / max(A_.std(), 1e-3), 0.7, 1.3) if bs.get('pictures', 1) else 1.0; cb = np.clip(np.exp((np.log(cb + 0.01) - ma) * g_ + mb) - 0.01, 0, 1) * np.array(bs.get('gain', [1, 1, 1]))
+    if bs.get('raw'): cb = (z_['C'][hv][i] * w[..., None]).sum(1) / w.sum(1)[:, None] * np.array(bs.get('gain', [1, 1, 1]))   # (a head already painted from its own pictures, hdet/headpaint.py: as it is)
+    print('bust texels', int(BUST.sum()), 'gain', np.exp(mb - ma).round(2), 'gamma', round(float(g_), 2))
     pi_ = np.full(len(cb), float(bs.get('pictures', 1))); qb = Q[BUST]
     hb = smooth(cb.mean(1), 0.3, 0.45) * (1 - smooth((cb.max(1) - cb.min(1)) / np.maximum(cb.max(1), 1e-3), 0.25, 0.42)) if bs.get('hair') else np.zeros(len(cb))
     if bs.get('zp'):   # (under the beard and jaw no picture lies true: the bust's own neck there, in the skin tone of the front picture's cheeks, a little darker; hair stays hair)
