@@ -6,7 +6,7 @@ json: yaw (degrees that turn the bust's face to the front: 0, or 90 when TRELLIS
 these heights is what the bust is fitted to), d [x, y, z] metres and s, pitch (degrees) added by hand after the fit; or `at` {s, d, pitch}: no
 fit at all; clear [[y, z] ...] (the body's points over this line, within x of the middle, go), near (and so do the body's points this
 close to the bust or inside it, over nearz: the old neck and beard; default 0.008), cut [[y, z] ...] (the bust kept over this line), neck [[z, r] ...] (and
-within this distance of the neck's axis `ax` [y0, z0, y1, z1] by height: no bust shoulders), taper [[z, factor] ...] (the neck drawn in), taperb (its back only), drop [z, factor] (its foot drawn down inside the clothes), back [[z, y] ...] (nor behind y at that height: a neck inside its collar), keepcol (body points of a colour like this are never cleared: cloth), dark (cloth darker than this is not cleared for being near), skin [[r, g, b, tolerance], z, least brightness] (the bare throat over z goes)."""
+within this distance of the neck's axis `ax` [y0, z0, y1, z1] by height: no bust shoulders), taper [[z, factor] ...] (the neck drawn in), taperb (its back only), drop [z, factor] (its foot drawn down inside the clothes), back [[z, y] ...] (nor behind y at that height: a neck inside its collar), keepcol (body points of a colour like this are never cleared: cloth), dark (cloth darker than this is not cleared for being near), skin [[r, g, b, tolerance], z, least brightness, |x|] (the bare throat over z goes; only within |x|: a red surcoat beside the collar went with it)."""
 import sys, os, json
 import numpy as np
 BL = '--' in sys.argv
@@ -61,7 +61,7 @@ if not BL:
     if P.get('keepcol'):   # (cloth keeps out of it: [r, g, b, tolerance] ... linear, whatever is nearer than the tolerance)
         for r_, g_, b_, t_ in P['keepcol']: kill &= ~((np.abs(VC / np.maximum(VC.sum(1, keepdims=True), 1e-3) - np.array([r_, g_, b_]) / (r_ + g_ + b_)).max(1) < t_) & (V[:, 2] < P.get('keepz', 9)))
     if P.get('skin'):   # ([[r, g, b, tolerance], z]: the body's own bare throat over z goes: the bust brings its own)
-        (r_, g_, b_, t_), zs_ = P['skin'][:2]; mx_ = P['skin'][2] if len(P['skin']) > 2 else 0.15; kill |= (np.abs(VC / np.maximum(VC.sum(1, keepdims=True), 1e-3) - np.array([r_, g_, b_]) / (r_ + g_ + b_)).max(1) < t_) & (VC.max(1) > mx_) & (V[:, 2] > zs_) & (np.abs(V[:, 0]) < xl)
+        (r_, g_, b_, t_), zs_ = P['skin'][:2]; mx_ = P['skin'][2] if len(P['skin']) > 2 else 0.15; kill |= (np.abs(VC / np.maximum(VC.sum(1, keepdims=True), 1e-3) - np.array([r_, g_, b_]) / (r_ + g_ + b_)).max(1) < t_) & (VC.max(1) > mx_) & (V[:, 2] > zs_) & (np.abs(V[:, 0]) < (P['skin'][3] if len(P['skin']) > 3 else xl))
         # (what is left of it lies just under the bust's: two skins in one place showed a ragged edge)
         sk_ = np.where(~kill & (np.abs(VC / np.maximum(VC.sum(1, keepdims=True), 1e-3) - np.array([r_, g_, b_]) / (r_ + g_ + b_)).max(1) < t_) & (V[:, 2] > zs_ - 0.05) & (np.abs(V[:, 0]) < xl))[0]
         if len(sk_): d_, i_ = tr.query(V[sk_]); h_ = ((V[sk_] - X[::2][i_]) * N[::2][i_]).sum(1); V[sk_] -= N[::2][i_] * (np.clip(h_ + 0.005, 0, 0.012) * np.clip((0.016 - d_) / 0.008, 0, 1))[:, None]

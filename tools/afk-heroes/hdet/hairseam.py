@@ -1,0 +1,38 @@
+"""Depthcrawl AFK heroes: the seam between a head's own hair and the long hair put behind it (hairback.py), and cloth painted on a braid (after loosehair.py, before pack.py; no Blender: it works on <name>_rig.json and
+_col.png). python hairseam.py outdir name json      json: z (above this the open edge of the head's own hair is laid down on the new hair), reach (m from the edge that bend with it), blend (m each side whose tone
+is brought together), front [y, z]: new hair before y (the face to -y) and over z is tucked by a helm like the head's own (a lock came through over the ear), tight: see below; braid [[|x|, y0, y1, z0, z1], least Lab L]: pale texels in
+the box lying on what the model itself made hair take the hair beside them."""
+import sys, os, json
+import numpy as np
+from PIL import Image
+from scipy.spatial import cKDTree
+H_ = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H_); from lab import lab, s2l, l2s
+outd, name, P = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]); j = lambda s: os.path.join(outd, name + s); R = json.load(open(j('_rig.json'))); G = np.array(R['pos'], float); X = np.stack([G[:, 0], -G[:, 2], G[:, 1]], 1); I = np.array(R['idx']).reshape(-1, 3); UV = np.array(R['uv']); N = np.array(R['nrm'], float); N = np.stack([N[:, 0], -N[:, 2], N[:, 1]], 1)
+Z = np.load(j('_C.npz')); V = np.load(j('_V.npy')).astype(float); p = Z['part'] > 0.5; bu = cKDTree(V[p]).query(X)[0] < cKDTree(V[~p]).query(X)[0]
+_, iv = np.unique(np.round(X, 5), axis=0, return_inverse=True); iv = iv.ravel(); e = np.sort(np.r_[iv[I[:, :2]], iv[I[:, 1:]], iv[I[:, [2, 0]]]], 1); u, ct = np.unique(e, axis=0, return_counts=True); bd = np.zeros(iv.max() + 1, bool); bd[u[ct == 1].ravel()] = True; bd = bd[iv]
+if P.get('tight'):   # ([|x| most, |x| out to, y0, y1, z0, z1]: a lock behind the ear drawn in to the neck: it stood wider than a helm's cheek and hangs on the neck's bone more than on the head's, so no helm tucks it whole)
+    xm, xo, y0, y1, z0, z1 = P['tight']; ML = lab(l2s(np.clip(Z['C'].astype(float), 0, 1))); hr = ((ML[:, 1] > 5) & (ML[:, 2] > 8) & (ML[:, 0] < 62))[cKDTree(V).query(X, k=5)[1]].mean(1) > 0.4; ax_ = np.abs(X[:, 0]); m = ~bu & hr & (ax_ > xm) & (ax_ < xo) & (X[:, 1] > y0) & (X[:, 1] < y1) & (X[:, 2] > z0) & (X[:, 2] < z1); X[m, 0] = np.sign(X[m, 0]) * (xm + (ax_[m] - xm) * 0.15); print('lock points drawn in', int(m.sum()))
+# 1. the edge laid down
+ed = np.where(bd & ~bu & (X[:, 2] > P['z']))[0]; hp = X[bu]; hn = N[bu]; f = np.zeros(len(X)); d3 = np.zeros_like(X); T = cKDTree(hp)
+F = I[bu[I].all(1)]; rng = np.random.default_rng(0); w = rng.dirichlet((1, 1, 1), (len(F), 8)); S = (X[F][:, None] * w[..., None]).sum(2).reshape(-1, 3); SN = np.repeat(N[F].sum(1), 8, 0); SN /= np.linalg.norm(SN, axis=1)[:, None]; TS = cKDTree(S); dd, k = TS.query(X[ed], k=12); q = S[k].mean(1); qn = SN[k].mean(1); qn /= np.linalg.norm(qn, axis=1)[:, None]
+off = ((X[ed] - q) * qn).sum(1); mv = -qn * np.clip(off + 0.0015, -0.012, 0.022)[:, None]; mv[dd[:, 0] > 0.03] = 0; te = cKDTree(X[ed]); near = np.where(~bu & (X[:, 2] > P['z'] - 0.02))[0]; d, k = te.query(X[near], k=6); w = 1 / (d + 0.003) ** 2; w /= w.sum(1, keepdims=True); t = np.clip(1 - d[:, 0] / P['reach'], 0, 1); t = t * t * (3 - 2 * t); X[near] += (mv[k] * w[..., None]).sum(1) * t[:, None]; print('edge points', len(ed), 'stood off mean %.4f most %.4f' % (off.mean(), off.max()))
+fn = np.cross(X[I[:, 1]] - X[I[:, 0]], X[I[:, 2]] - X[I[:, 0]]); vn = np.zeros((iv.max() + 1, 3)); [np.add.at(vn, iv[I[:, c]], fn) for c in range(3)]; vn = vn[iv]; vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None]; tt = np.zeros(len(X)); tt[near] = t; N = N * (1 - tt[:, None]) + vn * tt[:, None]
+hb = np.where(bu)[0]; d, k = cKDTree(X[ed]).query(X[hb]); t2 = np.clip(1 - d / P['reach'], 0, 1) * (X[hb, 2] > P['z'] - 0.02); N[hb] = N[hb] * (1 - 0.6 * t2[:, None]) + 0.6 * t2[:, None] * N[ed][k]; N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
+R['pos'] = np.stack([X[:, 0], X[:, 2], -X[:, 1]], 1).round(5).tolist(); R['nrm'] = np.stack([N[:, 0], N[:, 2], -N[:, 1]], 1).round(5).tolist()
+if 'front' in P: fr = np.array(R.get('free') or [0] * len(X)); m = (fr == 2) & (X[:, 1] < P['front'][0]) & (X[:, 2] > P['front'][1]); fr[m] = 0; R['free'] = fr.tolist(); print('tucked like his own', int(m.sum()))
+# 2. the paint: every texel's place
+A = np.asarray(Image.open(j('_col.png')).convert('RGB')); C = A.astype(float) / 255; S_ = C.shape[0]; pos = np.full((S_, S_, 3), np.nan, np.float32); own = np.zeros((S_, S_), bool)
+use = (X[I][:, :, 2].max(1) > 1.2)
+for t in I[use]:
+    a = UV[t] * [S_, -S_] + [0, S_]; x0, y0 = np.maximum(np.floor(a.min(0) - 1).astype(int), 0); x1, y1 = np.minimum(np.ceil(a.max(0) + 1).astype(int), S_ - 1); xs, ys = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5); (ax, ay), (bx, by), (cx, cy) = a; g = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+    if abs(g) < 1e-9: continue
+    l0 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / g; l1 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / g; l2 = 1 - l0 - l1; e_ = -1.5 / max(abs(g), 1) ** .5; m = (l0 >= e_) & (l1 >= e_) & (l2 >= e_)
+    if m.any(): yy, xx = (ys[m] - .5).astype(int), (xs[m] - .5).astype(int); pos[yy, xx] = l0[m][:, None] * X[t[0]] + l1[m][:, None] * X[t[1]] + l2[m][:, None] * X[t[2]]; own[yy, xx] = bu[t[0]]
+hv = ~np.isnan(pos[..., 0]); Q = pos[hv]; c = s2l(C[hv]); B = own[hv]; L = lab(C[hv]); hair = (L[:, 1] > 6) & (L[:, 2] > 8) & (L[:, 0] < 62)
+if P.get('blend'):   # (each side's mean tone, locally, drawn to the middle of the two)
+    d = te.query(Q)[0]; d2 = cKDTree(X[ed]).query(Q)[0]; d = np.minimum(d, d2); z_ = d < P['blend']; top = z_ & hair; k0, k1 = top & ~B, top & B; lc = np.log(c + 0.004); T0, T1 = cKDTree(Q[k0][::7]), cKDTree(Q[k1][::7]); m0, m1 = lc[k0][::7], lc[k1][::7]; q = np.where(top)[0]; a0 = m0[T0.query(Q[q], k=60, workers=-1)[1]].mean(1); a1 = m1[T1.query(Q[q], k=60, workers=-1)[1]].mean(1); t = np.clip(1 - d[q] / P['blend'], 0, 1); t = t * t * (3 - 2 * t); sg = np.where(B[q], -0.5, 0.5)[:, None]; c[q] = np.clip(np.exp(lc[q] + (a1 - a0) * sg * t[:, None]) - 0.004, 0, 1); print('blended texels', len(q), 'tones apart', np.abs((a1 - a0)).mean(0).round(2))
+if P.get('braid'):
+    (xa, xb, y0, y1, z0, z1), lm = P['braid']; bx_ = (np.abs(Q[:, 0]) > xa) & (np.abs(Q[:, 0]) < xb) & (Q[:, 1] > y0) & (Q[:, 1] < y1) & (Q[:, 2] > z0) & (Q[:, 2] < z1); ML = lab(l2s(np.clip(Z['C'].astype(float), 0, 1))); mk = ((ML[:, 1] > 5) & (ML[:, 2] > 8) & (ML[:, 0] < 62))[cKDTree(V).query(Q[bx_], k=5, workers=-1)[1]].mean(1) > 0.5; i = np.where(bx_)[0]; pale = (L[i, 0] > lm) & (L[i, 1] < 13); print('in the box', len(i), 'model hair', int(mk.sum()), 'pale', int((mk & pale).sum()))
+    from scipy import ndimage
+    im = np.zeros((S_, S_), bool); hi = np.argwhere(hv); im[tuple(hi[i[mk & pale]].T)] = True; im = ndimage.binary_dilation(im, iterations=5)[hv] & bx_; g_ = i[mk & ~pale & ~im[i]]; b_ = np.where(im)[0]; b_ = b_[np.isin(b_, i[mk])]; b2 = i[~mk & pale]; b2 = b2[cKDTree(Q[b_]).query(Q[b2])[0] < 0.006] if len(b_) and len(b2) else b2[:0]; b_ = np.unique(np.r_[b_, b2]); k = cKDTree(Q[g_]).query(Q[b_], k=6, workers=-1)[1]; c[b_] = 0.4 * c[g_][k[:, 0]] + 0.6 * c[g_][k].mean(1)
+out = C.copy(); out[hv] = np.clip(l2s(c), 0, 1); from scipy import ndimage; ix = ndimage.distance_transform_edt(~hv, return_distances=False, return_indices=True); far = ndimage.distance_transform_edt(~hv) < 6; o2 = out[ix[0], ix[1]]; out[far & ~hv] = o2[far & ~hv]; Image.fromarray((out * 255 + .5).astype(np.uint8)).save(j('_col.png')); json.dump(R, open(j('_rig.json'), 'w'))
