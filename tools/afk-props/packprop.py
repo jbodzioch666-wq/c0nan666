@@ -48,7 +48,7 @@ E = {'np': np, 'x': np.nan_to_num(pos[..., 0]), 'y': np.nan_to_num(pos[..., 1]),
 B = np.stack([ndimage.gaussian_filter(spread(C)[..., k], 1.5) for k in range(3)], -1); mx, mn = B.max(2), B.min(2); dl = np.maximum(mx - mn, 1e-4); r, gr, b = B[..., 0], B[..., 1], B[..., 2]
 hue = np.where(mx == r, ((gr - b) / dl) % 6, np.where(mx == gr, (b - r) / dl + 2, (r - gr) / dl + 4)) * 60
 E.update(r=r, g=gr, b=b, lum=B @ np.array([0.2126, 0.7152, 0.0722]), sat=dl / np.maximum(mx, 1e-3), hue=hue)
-KIND = {'iron': (1, 0.52, 1.0), 'steel': (1, 0.36, 1.0), 'brass': (0, 0.36, 1.0), 'copper': (0, 0.38, 1.0), 'gold': (0, 0.32, 1.0), 'glass': (0, 0.14, 0.0), 'none': (1, 0.86, 0.0)}
+KIND = {'iron': (1, 0.5, 0.6), 'steel': (1, 0.36, 1.0), 'brass': (0, 0.36, 1.0), 'copper': (0, 0.36, 0.85), 'gold': (0, 0.32, 1.0), 'glass': (0, 0.14, 0.0), 'none': (1, 0.86, 0.0)}
 MR = np.zeros((RES, RES, 3), np.float32); MR[..., 0] = 1; MR[..., 1] = np.clip(0.9 - 0.12 * (E['lum'] - 0.3), 0.78, 0.94)
 for kind, rule in K.get('metal', []):
     q = np.broadcast_to(eval(rule, dict(E)), have.shape) & have; q = ndimage.binary_opening(q, iterations=1); w = np.clip(ndimage.gaussian_filter(q.astype(np.float32), 1.2), 0, 1)[..., None]
