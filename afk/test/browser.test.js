@@ -1319,7 +1319,9 @@ async function bodyKit() {
     f.h.reset && f.h.reset(); __afk.timeScale = 1; return { d, onTorso, vis, bowRest };
   });
   const swingOf = (nm) => page.evaluate((nm) => { let last = null; return window.__clip('cast', 60, 1 / 60, (f) => { const g = f.h.object3D.getObjectByName('afkGear:' + nm).parent, d = new THREE.Vector3(0, -1, 0).applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion())), j = last ? last.angleTo(d) : 0; last = d.clone(); return [Math.acos(Math.min(1, -d.y)), j]; }); }, nm);
-  return { gearOf, helmOf, lenOf, fallOf, fall, swingOf };
+  // the hurt flash's warm tint on the body, with the clock stopped: it fades with real time, and one slow frame (other parts running beside this one) had it gone before it was read
+  const tintOf = () => page.evaluate(async () => { const f = __afk.scene.heroFig, ts = __afk.timeScale; let m = 0; __afk.timeScale = 0; for (let k = 0; k < 4; k++) { f.h.flash = 1; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); m = Math.max(m, f.afkBody.mats[0].color.r); } __afk.timeScale = ts; return m; });
+  return { gearOf, helmOf, lenOf, fallOf, fall, swingOf, tintOf };
 }
 // the warden body and its gear, the helm switch, a hero with no chest
 test('hero-body-warden', async () => {
@@ -1397,7 +1399,7 @@ test('hero-body-warden', async () => {
 });
 // the Vowblade, pairs whose race is not the design's, DC3D's figure where no body is picked
 test('hero-body-vow', async () => {
-  const { gearOf, helmOf } = await bodyKit();
+  const { gearOf, helmOf, tintOf } = await bodyKit();
   // the Dwarf Vowblade: its own body in fights with its helm, warhammer and shield (the hammer's art in the fist, DC3D's hidden),
   // the Dwarf work body at work; the hit flash on the plate
   // a worn helm: how many of the head's points still stand out through its shell (seen from its middle, against the steel's nearest
@@ -1415,7 +1417,7 @@ test('hero-body-vow', async () => {
   check(vg.g.helm === 'vow_helm' && vg.g.weapon === 'vow_hammer' && vg.g.shield === 'vow_shield' && !vg.g.cape, 'vow gear ' + JSON.stringify(vg.g));
   check(vg.wpnHidden.length && vg.wpnHidden.every(Boolean) && vg.shHidden.every(Boolean) && vg.wpnOwn === 1 && vg.shOwn === 1 && vg.helmOn >= 1, 'vow gear in place ' + JSON.stringify(vg));
   check(vg.gripD !== null && vg.gripD < 0.03, 'the hammer is not in the fist ' + vg.gripD);
-  const fl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; __afk.scene.heroFig.afkBody && 0; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
+  const fl = await tintOf();
   await sleep(500);
   await page.screenshot({ path: path.join(SHOTS, '70-body-vow.png') });
   await page.evaluate(() => { const S = __afk.state; S.bag.ore1 = 500; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
@@ -1622,7 +1624,7 @@ test('hero-body-hex', async () => {
 });
 // the Bloodreaver
 test('hero-body-reaver', async () => {
-  const { gearOf, helmOf } = await bodyKit();
+  const { gearOf, helmOf, tintOf } = await bodyKit();
   // the Half-Orc Bloodreaver: its own body, the greataxe's art in the fist (DC3D's battleaxe on layer 31) held in both hands (the
   // set's two-handed weapon: DC3D's left hand on the haft below the right, the overhead chop), the grip kept through the swing, the hurt
   // tint, the axe sane through the death fall; the Half-Orc work body at work
@@ -1657,7 +1659,7 @@ test('hero-body-reaver', async () => {
   // up to 6% short of the haft, and this check allowed 0.08 there; the left fist is on the haft all through now)
   const cmv = Math.max(...chop.map((o) => Math.hypot(o.p[0] - chop[0].p[0], o.p[1] - chop[0].p[1], o.p[2] - chop[0].p[2])));
   check(cmv > 0.05 && chop.every((o) => o.d < 0.03) && chop.every((o) => o.l < 0.03 && o.on), 'the chop: the axe did not move or left the hands ' + JSON.stringify({ cmv, d: chop.map((o) => +o.d.toFixed(3)), l: chop.map((o) => +o.l.toFixed(3)) }));
-  const rfl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
+  const rfl = await tintOf();
   check(rfl > 1.05, 'the reaver hurt tint ' + rfl);
   await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-reaver.png') });
   const rdeath = await page.evaluate(async () => {
@@ -1697,7 +1699,7 @@ test('hero-body-reaver', async () => {
 });
 // the Cutpurse
 test('hero-body-purse', async () => {
-  const { gearOf, helmOf, lenOf } = await bodyKit();
+  const { gearOf, helmOf, lenOf, tintOf } = await bodyKit();
   // the Halfling Cutpurse: its own body (1.19 m, the rig's height) with the dagger's art in the right fist and the dirk's in the left
   // (DC3D's dagger and off-hand blade on layer 31), both moving with the attack clip and staying at the fists, the hurt tint, both
   // blades sane through the death fall; the Halfling work body at work with no set
@@ -1731,7 +1733,7 @@ test('hero-body-purse', async () => {
   });
   const mvOf = (k) => Math.max(...stab.map((o) => Math.hypot(o[k][0] - stab[0][k][0], o[k][1] - stab[0][k][1], o[k][2] - stab[0][k][2])));
   check(mvOf('a') > 0.03 && mvOf('b') > 0.02 && stab.every((o) => o.da < 0.03 && o.db < 0.03), 'the stab: a blade did not move or left its fist ' + JSON.stringify({ a: mvOf('a'), b: mvOf('b'), da: stab.map((o) => +o.da.toFixed(3)), db: stab.map((o) => +o.db.toFixed(3)) }));
-  const pfl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
+  const pfl = await tintOf();
   check(pfl > 1.05, 'the purse hurt tint ' + pfl);
   await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-purse.png') });
   const pdeath = await page.evaluate(async () => {
@@ -1769,7 +1771,7 @@ test('hero-body-purse', async () => {
 });
 // the Pyromancer
 test('hero-body-pyro', async () => {
-  const { gearOf, helmOf, lenOf, fallOf, swingOf } = await bodyKit();
+  const { gearOf, helmOf, lenOf, fallOf, swingOf, tintOf } = await bodyKit();
   // the Gnome Pyromancer: its own body (1.085 m, the rig's height) with the staff's art in the weapon fist and the censer hung from the
   // off hand (DC3D's staff, its glow and its tome on layer 31, the tome let go of so the arm hangs), the cast clip moving the staff, the
   // fireball born at a hand, the hurt tint, the staff and censer sane through the death fall; the Gnome work body at work with no set
@@ -1821,7 +1823,7 @@ test('hero-body-pyro', async () => {
   // the censer in a cast: a heavy weight on its chain, never far off hanging straight down, no jump between frames
   const cw = await swingOf('pyro_censer');
   check(Math.max(...cw.map((a) => a[0])) < 0.55 && Math.max(...cw.map((a) => a[1])) < 0.12, 'the censer swung level or jumped in a cast ' + JSON.stringify([Math.max(...cw.map((a) => a[0])), Math.max(...cw.map((a) => a[1]))]));
-  const yfl = await page.evaluate(() => { const f = __afk.scene.heroFig; f.h.flash = 1; return new Promise((r) => setTimeout(() => r(f.afkBody.mats[0].color.r), 30)); });
+  const yfl = await tintOf();
   check(yfl > 1.05, 'the pyro hurt tint ' + yfl);
   await sleep(500); await page.screenshot({ path: path.join(SHOTS, '70-body-pyro.png') });
   const ydeath = await page.evaluate(async () => {
@@ -1863,7 +1865,7 @@ test('hero-body-pyro', async () => {
 });
 // the Lanternbearer
 test('hero-body-lantern', async () => {
-  const { gearOf, helmOf, fallOf, swingOf } = await bodyKit();
+  const { gearOf, helmOf, fallOf, swingOf, tintOf } = await bodyKit();
   // the Dragonborn Lanternbearer: its own body (1.89 m, the rig's height) with the mace's art in the weapon fist and the hand lantern
   // hung from the off hand (DC3D's mace and tome on layer 31, the tome let go of), its flame glowing; the attack and cast clips moving
   // the mace, Smite and Mending Light at the foe and the hero, the hurt tint, both pieces sane through the death fall; the Dragonborn
@@ -1906,7 +1908,7 @@ test('hero-body-lantern', async () => {
     __afk.timeScale = 1; return res;
   });
   check(lclip.attack.mv > 0.05 && lclip.attack.d < 0.03 && lclip.cast.d < 0.03, 'the attack / cast clips: the mace did not move or left the fist ' + JSON.stringify(lclip));
-  const lfl = await page.evaluate(async () => { const f = __afk.scene.heroFig; let m = 0; f.h.flash = 1; for (let k = 0; k < 4; k++) { await new Promise((r) => requestAnimationFrame(r)); m = Math.max(m, f.afkBody.mats[0].color.r); } return m; });   // (before the heal: Mending Light's green heal line and burst came with a hurt flash cut short)
+  const lfl = await tintOf();   // (before the heal: Mending Light's green heal line and burst came with a hurt flash cut short)
   check(lfl > 1.05, 'the lantern hurt tint ' + lfl);
   // the fight's own Smite (at the foe) and Mending Light (at the hero): the effects start by the figure they are for
   const lfx = await page.evaluate(async () => {
