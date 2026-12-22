@@ -19,10 +19,19 @@
   var SIZE = {
     // <sizes>
     hearth_stone: [2.12, 2.39, 1.28, 1, 'hearth'],
+    arm_chair: [0.77, 1.14, 0.65, 0, 'hearth'],
+    larder_shelves: [1.31, 1.94, 0.49, 1, 'larder'],
+    salt_barrel: [0.77, 0.75, 0.62, 0, 'larder'],
+    armour_stand: [0.82, 1.59, 0.77, 0, 'armoury'],
     whetstone_wheel: [0.66, 0.99, 0.80, 0, 'armoury'],
+    workbench: [1.71, 0.94, 0.68, 0, 'workshop'],
     tanning_frame: [1.64, 1.79, 1.11, 0, 'workshop'],
+    bookcase_full: [1.34, 2.19, 0.49, 1, 'library'],
     vault_door: [1.71, 2.19, 0.44, 1, 'vault'],
-    forge_bellows: [1.80, 0.88, 0.72, 0, 'forge']
+    forge_bellows: [1.80, 0.88, 0.72, 0, 'forge'],
+    dust_sheet_a: [2.11, 0.89, 1.03, 0, 'unbuilt'],
+    dust_sheet_b: [1.02, 1.09, 0.91, 0, 'unbuilt'],
+    dust_sheet_c: [1.25, 1.79, 0.86, 0, 'unbuilt']
     // </sizes>
   };
   var ST = {}, WAIT = {}, MESH = {};

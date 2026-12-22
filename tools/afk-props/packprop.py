@@ -61,7 +61,11 @@ k = K.get('relief', 3.0); hgt = fine(0.8) - fine(7); gy, gx = np.gradient(hgt); 
 def img(a, n_, q_):
     im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)); im = im.resize((n_, n_), Image.LANCZOS) if im.width != n_ else im
     bio = io.BytesIO(); im.save(bio, 'WEBP', quality=q_, method=6); return 'data:image/webp;base64,' + base64.b64encode(bio.getvalue()).decode()
-T = {'col': img(spread(C), K.get('col', RES), K.get('q', 84)), 'nrm': img((NM + 1) / 2, 1024, 84), 'mr': img(MR, 512, 86)}
+nr, mr_, mesh = img((NM + 1) / 2, 1024, 84), img(MR, 512, 86), len(I) * 8 + len(P) * 17
+for cs, q_ in ((K.get('col', RES), 84), (K.get('col', RES), 78), (min(1536, RES), 80), (min(1536, RES), 72), (1024, 80)):   # (a file under 1000 KB)
+    T = {'col': img(spread(C), cs, q_), 'nrm': nr, 'mr': mr_}
+    if sum(len(v) for v in T.values()) + mesh < 1000 * 1024: break
+print('   colour', cs, 'quality', q_)
 b64 = lambda a: base64.b64encode(np.ascontiguousarray(a).tobytes()).decode(); u = np.unique(I); re_ = np.zeros(len(P), np.int64); re_[u] = np.arange(len(u)); I = re_[I]; P, N, UV = P[u], N[u], UV[u]; i32 = len(P) > 65535
 o = {'box': [round(float(v), 4) for v in list(lo) + list(hi)], 'p': b64(np.round((P - lo) / np.maximum(hi - lo, 1e-6) * 65535).astype(np.uint16)), 'n': b64(np.round(N * 127).astype(np.int8)),
      'uv': b64(np.round(np.clip(UV, 0, 1) * 65535).astype(np.uint16)), 'i': b64(I.ravel().astype(np.uint32 if i32 else np.uint16)), 'tex': T, 'room': room}
