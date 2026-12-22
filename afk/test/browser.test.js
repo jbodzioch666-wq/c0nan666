@@ -2384,6 +2384,44 @@ test('phone', async () => {
   await c.close();
 });
 
+// ------------------------------------------------------------------ the house's furniture (props3d.js, art/props/)
+test('props', async () => {
+  await ensure();
+  const files = fs.readdirSync(path.join(__dirname, '..', 'art', 'props')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).sort();
+  const known = await page.evaluate(() => AFKProps.names().sort());
+  check(files.length && known.every(n => files.includes(n)), 'a piece in the size table has no file: ' + known.filter(n => !files.includes(n)).join(', '));
+  const r = await page.evaluate(async (names) => {
+    const out = {}, T = THREE;
+    AFKProps.want(names);
+    for (const n of names) {
+      const before = AFKProps.info(n), a = await AFKProps.load(n), b = await AFKProps.load(n);
+      if (!a || !b) { out[n] = { none: true }; continue; }
+      const box = new T.Box3().setFromObject(a), ma = a.children[0], mb = b.children[0], g = ma.geometry, m = ma.material;
+      let nan = 0; for (const v of g.attributes.position.array) if (!isFinite(v)) nan++;
+      const mk = AFKProps.make(n);
+      out[n] = { info: before || AFKProps.info(n), box: [...box.min.toArray(), ...box.max.toArray()], tris: g.index.count / 3, nan, two: a !== b && ma !== mb, shared: ma.geometry === mb.geometry && ma.material === mb.material && mk.children[0].geometry === g,
+        maps: [m.map, m.normalMap, m.roughnessMap, m.metalnessMap].map(t => t && t.image && t.image.width || 0), shadow: ma.castShadow && ma.receiveShadow };
+    }
+    out._none = await AFKProps.load('no_such_piece');
+    return out;
+  }, files);
+  check(r._none === null, 'a piece without a file should give null');
+  delete r._none; errors = errors.filter(e => !/no_such_piece/.test(e));
+  for (const n in r) {
+    const q = r[n]; check(!q.none, n + ' did not load');
+    const [x0, y0, z0, x1, y1, z1] = q.box, s = [x1 - x0, y1 - y0, z1 - z0], f = q.info;
+    [f.w, f.h, f.d].forEach((v, i) => check(Math.abs(v - s[i]) < 0.011, n + ': its box ' + s.map(v => v.toFixed(3)) + ' is not what info() says ' + [f.w, f.h, f.d]));
+    check(Math.abs(y0) < 0.002, n + ' does not stand on the ground: ' + y0);
+    if (f.wall) check(Math.abs(z0) < 0.002, n + ': a wall piece whose back is not at the wall: ' + z0);
+    else check(z0 < 0 && z1 > 0, n + ': its origin is outside its foot');
+    check(x0 < 0 && x1 > 0 && !q.nan && q.shadow, n + ': a broken mesh');
+    check(q.tris > 500 && q.tris <= 16000, n + ': ' + q.tris + ' triangles');
+    check(q.two && q.shared, n + ': its copies do not share geometry and material');
+    check(q.maps.every(w => w >= 256), n + ': maps ' + q.maps);
+  }
+  notes.push('props: ' + files.length + ' pieces, ' + Object.values(r).reduce((a, q) => a + q.tris, 0) + ' triangles in all');
+});
+
 // ------------------------------------------------------------------ run
 (async () => {
   // (a window covered by others on the desk must still draw at full rate: no occlusion throttling)

@@ -24,7 +24,7 @@ const PAGE = '<!doctype html><body style="margin:0;background:#222">' + ['vendor
     L.hemi.color.setHex(B.hemi[0]); L.hemi.groundColor.setHex(B.hemi[1]); L.hemi.intensity = B.hemi[2]; L.key.color.setHex(B.key[0]); L.key.intensity = B.key[1]; L.rim.color.setHex(B.rim[0]); L.rim.intensity = B.rim[1]; L.torch.intensity = B.torch;
     const sun = new T.DirectionalLight(0xffffff, 0.6); sun.target = tg; sun.castShadow = true; sc.add(sun); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3; sun.position.set(0.28, 1, 0.32).normalize().multiplyScalar(10); const q = sun.shadow.camera; q.left = q.bottom = -6; q.right = q.top = 6; q.near = 0.5; q.far = 24;
     L.key.position.set(0.35, 1, 0.85).normalize().multiplyScalar(8); L.torch.position.set(-1.8, 1.6, 1.4);
-    const fl = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ color: 0x5b4c3c, roughness: 0.95 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
+    const fl = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ color: new T.Color().setRGB(0.10, 0.075, 0.055), roughness: 0.95 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
     const U = 0.86 / 1.75, G = new T.Group(); G.scale.setScalar(U); sc.add(G); const cam = new T.PerspectiveCamera(30, 1, 0.02, 60);
     // the hero, as the portraits stand him up
     const o = { cls: 'warden', people: 'human', gear: {} }, look = AFKScene.heroLook ? AFKScene.heroLook(o) : { cls: 'Fighter', race: 'human' }, h = D3.hero(look, {}); let fig = null;
