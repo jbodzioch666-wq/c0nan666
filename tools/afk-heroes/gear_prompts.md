@@ -538,3 +538,4 @@ What the last look at the three bodies added:
 - `matmap.py` `poly` with kind `mail`: ring mail inside an outline keeps its own dark paint and is nearly no metal. As steel it takes the tier's plate and mirrors the sky: it came out white. `mail` its brightness.
 - `matmap.py` `crisp`: quilting and folds that the evened light washed out, drawn stronger (vow1 2.8).
 - `keephead.py` put `drop` (loose hair strands), `press` (a collar's back pushed in where it pokes through the hair). Bare neck between hair and pauldron reads as a hole from behind: a `cloth` box, stage `last`.
+- `quilt.py` (`quilt_<body>.json`, run by `mat` after matmap.py): where the front, side and back pictures differ in tone, a stitched tunic, its belt (seams), ring mail, leathers and rivets are painted from one source all the way round, in colour and normal map; of the pictures only the broad folds stay. No step at the sides, the same diamonds in front and behind.

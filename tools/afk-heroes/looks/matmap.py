@@ -46,7 +46,7 @@ MAIL = np.zeros(n, bool)
 def polys():
     def inside(pt): a_, b_ = np.array(pt, float), np.roll(np.array(pt, float), -1, 0); return sum((((u_[1] > Q[:, 1]) != (v_[1] > Q[:, 1])) & (Q[:, 0] < (v_[0] - u_[0]) * (Q[:, 1] - u_[1]) / (v_[1] - u_[1] + 1e-12) + u_[0])).astype(int) for u_, v_ in zip(a_, b_)) % 2 == 1
     for kd_, sd, pts in O.get('poly', []):
-        t_ = 0 if kd_ == 'mail' else KIND.index(kd_); m = inside(pts) & (Nq[:, 2] * sd > -.2) & (K != 4) & ((K != t_) | (kd_ == 'mail')); K[m] = t_; print('poly', kd_, int(m.sum()))
+        t_ = 0 if kd_ == 'mail' else KIND.index(kd_); m = inside(pts) & (Nq[:, 2] * sd > -.2) & ((K != 4) | (kd_ == 'mail') & ~BU & (Q[:, 1] < O.get('mailskin', -9))) & ((K != t_) | (kd_ == 'mail')); K[m] = t_; print('poly', kd_, int(m.sum()))
         if kd_ == 'mail': MAIL[m] = 1
 for x0, zf, zb, hh in O.get('belt', []):   # a leather belt: |x| to, its middle's height at the front and at the back, half its breadth
     f_ = np.clip((Q[:, 2] + .12) / .3, 0, 1); m = (np.abs(Q[:, 0]) < x0) & (np.abs(Q[:, 1] - (zb + (zf - zb) * f_)) < hh); K[m & (K != 2)] = 0
@@ -119,6 +119,7 @@ for near_, mm, *_ in EM:
 ml = np.zeros((S, S), np.float32); ml[have] = MAIL; ml = ndimage.gaussian_filter(ml, 1)[..., None] * [0, -.12, .08]   # (mail: its own dark paint, no tier's plate; hardly a metal, or the sky's mirror makes it white)
 mr = ml + np.stack([1 - sm[..., 2], np.clip(sm @ rough + hr * 0.2 - np.clip(hp, -.1, .1) * 0.6 * (sm[..., 1] + sm[..., 2]), .2, 1), sm @ metal], -1); Image.fromarray((np.clip(mr, 0, 1) * 255).astype(np.uint8)).save(j('_mr.png'))
 Image.fromarray((np.clip(sm[..., [1, 2, 3]], 0, 1) * 255).astype(np.uint8)).save(j('_mask.png'))
+kd_ = np.zeros((S, S), np.uint8); kd_[have] = np.where(MAIL, 6, K + 1); Image.fromarray(kd_).save(j('_kind.png'))   # (for quilt.py)
 em_ = O.get('emboss', 0)
 if em_ or EM:   # the gold stands out of the plate: a soft step at its edge in the normal map (kept in <name>_nrm_mm.png as it was before)
     if not os.path.exists(j('_nrm_mm.png')): Image.open(j('_nrm.png')).save(j('_nrm_mm.png'))

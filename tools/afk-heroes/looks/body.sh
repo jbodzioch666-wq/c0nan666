@@ -34,8 +34,8 @@ weigh) cp b/${n}_rig_s3.json b/${n}_rig.json
   [ -f "$TW/looks/finger_$n.json" ] && python "$TW/looks/finger.py" b $n "$(cat "$TW/looks/finger_$n.json")"
   [ -f "$TW/looks/tip_$n.json" ] && python "$TW/looks/shorttip.py" b $n "$(cat "$TW/looks/tip_$n.json")"
   node "$TW/looks/handcheck.js" b $n | grep labels;;
-paint) rm -f b/${n}_nrm_mm.png b/${n}_col_pb.png; python "$TW/photobake.py" b $n --bump $bump --tone $tone | grep -E "own|seen|bust|fine|Err"; [ -z "$keep" ] && python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$TW/looks/hm_$n.json")"; bash "$L/body.sh" "$W" $n mat;;
-mat) python "$TW/looks/matmap.py" b $n "$(cat "$TW/looks/mat_$n.json")"; B=b; [ -n "$keep" ] && { B=b/k; python "$TW/looks/keephead.py" put b $n "$keep" "$(cat "$TW/looks/put_$n.json" 2>/dev/null || echo {})" || exit 1; }; python "$TW/pack.py" $B $n "$D" ${quality:+--q $quality}
+paint) rm -f b/${n}_nrm_mm.png b/${n}_nrm_q.png b/${n}_col_pb.png; python "$TW/photobake.py" b $n --bump $bump --tone $tone | grep -E "own|seen|bust|fine|Err"; [ -z "$keep" ] && python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$TW/looks/hm_$n.json")"; bash "$L/body.sh" "$W" $n mat;;
+mat) python "$TW/looks/matmap.py" b $n "$(cat "$TW/looks/mat_$n.json")"; [ -f "$TW/looks/quilt_$n.json" ] && python "$TW/looks/quilt.py" b $n "$(cat "$TW/looks/quilt_$n.json")"; B=b; [ -n "$keep" ] && { B=b/k; python "$TW/looks/keephead.py" put b $n "$keep" "$(cat "$TW/looks/put_$n.json" 2>/dev/null || echo {})" || exit 1; }; python "$TW/pack.py" $B $n "$D" ${quality:+--q $quality}
   python "$TW/mask.py" "$TW/../../afk/art/heroes/$n.js" --pic $B/${n}_mask.png --vote 0 $([ -f $B/${n}_glow.png ] && echo --glow $B/${n}_glow.png) --view g/${n}_mask.png | tail -1; python "$TW/looks/bigmask.py" "$TW/../../afk/art/heroes/$n.js" $B/${n}_mask.png;;
 sides) for s in L R; do python "$TW/hdet/headview.py" b $n o/${n}_b$s.png body $s | tail -1 > o/${n}_b$s.txt; done;;
 lay) for s in L R; do python "$TW/hdet/bodyside.py" b $n $s o/${n}_b$s.png s/${n}_b$s.png "$(cut -d' ' -f2- o/${n}_b$s.txt)" 1.53; done;;
