@@ -1,10 +1,15 @@
 """Depthcrawl AFK heroes: another body's hands (the same person's: same height, same A-pose) put on a body whose own came out with a finger short. After body.sh `model`, before `head`.
 1. python handswap.py outdir name json      2. blender -b --factory-startup -P handswap.py -- outdir name
 json: from (the other body), skin [[L, a, b, tolerance] ...] this body's own skin in the model's colours, fskin the other's, z (what is under it may be hand, 0.86), wrist (its own is left over this height, so none looks up an empty sleeve), top (the other's hand is taken up to here), `lw` what lightness counts in the other's (0.4), `turn` 0..1 the hand turned to this body's own wrist-to-palm line, d [out, front, up] (m, moved by hand after wrist and palm were laid on each other).
+3. python handswap.py outdir name json joints   (after `low`)
 Works on the files `head` starts from (<name>_s1.blend.prebust, _V.npy.prebust, _C.npz.prebust; the ones before kept as *.prehand). <name>_hs.png to look at."""
 import sys, os, json, shutil
 import numpy as np
 BL = '--' in sys.argv; outd, name = (sys.argv[sys.argv.index('--') + 1:] if BL else sys.argv[1:])[:2]; p = lambda s, n=name: os.path.join(outd, n + s); FS = ('_s1.blend', '_V.npy', '_C.npz')
+if not BL and len(sys.argv) > 4:   # (3.) after `low`: the wrist and palm landmarks go with the new hands (hands3d.js starts at the wrist), the wrist `wrist2` m further along
+    O = json.loads(sys.argv[3]); R = json.load(open(p('_rig.json'))); j1 = json.load(open(p('_rig.json', O['from'])))['joints']; d = O.get('d', [0, 0, 0])
+    for s, k in (('L', 1), ('R', -1)): w, h = [np.array(j1[q + s]) + [k * d[0], d[2], d[1]] for q in ('wr', 'hand')]; a = (h - w) / np.linalg.norm(h - w); R['joints']['wr' + s] = (w + a * O.get('wrist2', .02)).round(4).tolist(); R['joints']['hand' + s] = h.round(4).tolist()
+    json.dump(R, open(p('_rig.json'), 'w')); print(name, 'wrists', R['joints']['wrL'], R['joints']['wrR']); sys.exit()
 if not BL:
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; from scipy.spatial import cKDTree; from PIL import Image
     O = json.loads(sys.argv[3]); src = O['from']; zt = O.get('z', .86)
