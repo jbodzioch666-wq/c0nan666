@@ -227,8 +227,9 @@
   }
 
   function start(P) {
+    P.group.updateMatrixWorld(true); P.group.matrixAutoUpdate = false;
     P.h = { rooms: {}, q: [], busy: false, first: true };
-    IDS.forEach(function (id) { var g = new P.T.Group(); g.name = 'room:' + id; g.scale.setScalar(U); g.position.x = X[id] * U; P.group.add(g); P.h.rooms[id] = { id: id, g: g, on: {}, lv: -1 }; });
+    IDS.forEach(function (id) { var g = new P.T.Group(); g.name = 'room:' + id; g.scale.setScalar(U); g.position.x = X[id] * U; P.group.add(g); g.updateMatrixWorld(true); g.matrixAutoUpdate = false; P.h.rooms[id] = { id: id, g: g, on: {}, lv: -1 }; });
   }
   function listOf(id, d) { var r = lister(), lv = d.rooms[id] || 0; if (lv > 0 && ROOMS[id]) ROOMS[id](r, lv, d); else bare(r, id, d); return r.L; }
   // what changed: pieces out at once, new ones into the queue (the looked-at room's first), with dust and a glint when a level was built
@@ -252,7 +253,7 @@
     else if (e.k === 'piece' || e.k === 'furn') on.o = P[e.k](a[0], { into: g, x: a[1], y: a[2], z: a[3], rot: a[4], scale: (o.scale || 1) * (e.k === 'furn' ? 2 : 1 / U), seed: o.seed, tint: o.tint, glint: j.glint });
     else if (e.k === 'lamp') on.lamp = P.lamp((X[j.id] + a[0]) * U, a[1] * U, a[2] * U, a[3], a[4], a[5] * U, a[6]);
     else if (e.k === 'glow') on.o = P.glow(a[0], a[1], a[2], a[3], a[4], a[5], g);
-    else if (e.k === 'flame') on.o = P.flame(a[0], a[1], a[2], a[3], g);
+    else if (e.k === 'flame') { on.o = P.flame(a[0], a[1], a[2], a[3], g); on.o.userData.flame = true; }
     else if (e.k === 'shade') { on.o = P.contact(a[0], a[1], a[2], a[3], 1, g); on.o.position.y = 0.006; }
     else if (e.k === 'art') { on.o = new T.Group(); on.o.position.set(a[1], a[2], a[3]); on.o.rotation.set(a[4] || 0, a[5] || 0, a[6] || 0); g.add(on.o); P.pend++;
       artData(a[0]).then(function (d) { return d ? artMesh(T, d, P.mats.steel.m.envMap) : null; }).then(function (m) { P.pend--; if (!m || P.dead || on.gone) return; if (o.fit) { var bb = new T.Box3().setFromObject(m), s = bb.getSize(new T.Vector3()); var c = bb.getCenter(new T.Vector3()), k = o.fit / Math.max(s.x, s.y, s.z); m.position.set(-c.x * k, (o.foot ? -bb.min.y : -c.y) * k, (o.back ? -bb.min.z : -c.z) * k); m.scale.setScalar(k); } P.add(m, { into: on.o, glint: j.glint }); }, function () { P.pend--; }); }
@@ -260,19 +261,21 @@
       (window.AFKProps ? window.AFKProps.load(a[0]) : Promise.resolve(null)).then(function (m) { P.pend--; if (P.dead || on.gone) return; var src = null; if (m) m.traverse(function (x) { if (x.isMesh && !src) src = x; }); if (!src) { stand(); return; }
         var im = new T.InstancedMesh(src.geometry, src.material, a[1].length), mx = new T.Matrix4(), cl = new T.Color(); a[1].forEach(function (q, i) { im.setMatrixAt(i, mx.makeTranslation(q[0], q[1] - a[2], q[2])); im.setColorAt(i, cl.setRGB(q[3], q[3], q[3])); }); im.computeBoundingSphere(); P.add(im, { into: on.o, shared: true, glint: j.glint });
       }, function () { P.pend--; if (!P.dead && !on.gone) stand(); }); }
-    else if (e.k === 'creature') { var f = P.creature(a[0], { x: (X[j.id] + o.x) * U, z: o.z * U, yaw: o.yaw || 0, y: (o.y || 0) * U, scale: o.scale || 1, clip: o.clip, coat: o.coat }); if (f) { on.fig = f; if (o.tune) o.tune(f, P); } }
+    else if (e.k === 'creature') { var f = P.creature(a[0], { x: (X[j.id] + o.x) * U, z: o.z * U, yaw: o.yaw || 0, y: (o.y || 0) * U, scale: o.scale || 1, clip: o.clip, coat: o.coat }); if (f) { on.fig = f; Rm.seen = null; if (o.tune) o.tune(f, P); } }
   }
 
   // A room that has stood unchanged a while is drawn as one mesh a material (its pieces are kept, unseen): a third of the drawing calls, in the
   // picture and in the shadows. One material of one room a frame; a change in the room brings the pieces back.
   function unbake(Rm) {
-    Rm.still = 0; if (!Rm.bake) return; Rm.bake.made.forEach(function (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }); Rm.bake.hid.forEach(function (m) { m.visible = true; }); Rm.bake = null;
+    Rm.still = 0; if (Rm.fixed) { Rm.fixed.forEach(function (o) { o.matrixWorldAutoUpdate = true; }); Rm.fixed = null; } if (!Rm.bake) return; Rm.bake.made.forEach(function (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }); Rm.bake.hid.forEach(function (m) { m.visible = true; }); Rm.bake = null;
   }
   function bake(P, dt) {
     var h = P.h, T = P.T, near = IDS.slice().sort(function (a, b) { return Math.abs(X[a] - X[P.focus]) - Math.abs(X[b] - X[P.focus]); });
     near.forEach(function (id) { h.rooms[id].still = (h.rooms[id].still || 0) + dt; });
     for (var i = 0; i < near.length; i++) { var Rm = h.rooms[near[i]]; if (Rm.still < 2.2 || (Rm.bake && !Rm.bake.bins.length)) continue;
-      if (!Rm.bake) { var bins = {}; Rm.g.updateMatrixWorld(true); Rm.g.traverse(function (m) { if (m.isMesh && m.visible && /^joinery:/.test(m.name)) { var k = m.material.uuid; (bins[k] || (bins[k] = [])).push(m); } }); Rm.bake = { made: [], hid: [], bins: Object.keys(bins).map(function (k) { return bins[k]; }).filter(function (l) { return l.length > 1; }) }; return; }
+      if (!Rm.bake) { var bins = {}; Rm.g.updateMatrixWorld(true); Rm.g.traverse(function (m) { if (m.isMesh && m.visible && /^joinery:/.test(m.name)) { var k = m.material.uuid; (bins[k] || (bins[k] = [])).push(m); } }); Rm.bake = { made: [], hid: [], bins: Object.keys(bins).map(function (k) { return bins[k]; }).filter(function (l) { return l.length > 1; }) };
+        // (what never moves is not worked out again each frame: all but the flames and glows, which hang straight in the room's group)
+        Rm.fixed = Rm.g.children.filter(function (o) { return !o.isSprite && !o.userData.flame; }); Rm.fixed.forEach(function (o) { o.updateMatrixWorld(true); o.matrixWorldAutoUpdate = false; }); return; }
       Rm.g.updateMatrixWorld(true);
       var L = Rm.bake.bins.shift(), inv = new T.Matrix4().copy(Rm.g.matrixWorld).invert(), M = new T.Matrix4(), N = new T.Matrix3(), V = new T.Vector3(), nv = 0, ni = 0;
       L.forEach(function (m) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; });
@@ -281,7 +284,7 @@
         for (j = 0; j < cnt; j++) { V.fromBufferAttribute(a.position, j).applyMatrix4(M); p[(v0 + j) * 3] = V.x; p[(v0 + j) * 3 + 1] = V.y; p[(v0 + j) * 3 + 2] = V.z; V.fromBufferAttribute(a.normal, j).applyMatrix3(N).normalize(); n[(v0 + j) * 3] = V.x; n[(v0 + j) * 3 + 1] = V.y; n[(v0 + j) * 3 + 2] = V.z; }
         u.set(a.uv.array, v0 * 2); c.set(a.color.array, v0 * 3); for (j = 0; j < id.length; j++) ix[i0 + j] = id[j] + v0; v0 += cnt; i0 += id.length; });
       var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(n, 3)); g.setAttribute('uv', new T.BufferAttribute(u, 2)); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setIndex(new T.BufferAttribute(ix, 1)); g.computeBoundingSphere();
-      var o = new T.Mesh(g, L[0].material); o.name = 'house:baked'; o.castShadow = L[0].castShadow; o.receiveShadow = true; Rm.g.add(o); Rm.bake.made.push(o); L.forEach(function (m) { m.visible = false; Rm.bake.hid.push(m); }); return;
+      var o = new T.Mesh(g, L[0].material); o.name = 'house:baked'; o.castShadow = L[0].castShadow; o.receiveShadow = true; Rm.g.add(o); o.updateMatrixWorld(true); o.matrixWorldAutoUpdate = false; Rm.bake.made.push(o); L.forEach(function (m) { m.visible = false; Rm.bake.hid.push(m); }); return;
     }
   }
 
@@ -341,7 +344,7 @@ plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [-0.005, 0.7, 0.07],
     put(P.hold.stool, sit && H.foot > 0.01, 0, 0.21 * Math.max(0.62, k), 0); if (sit && H.foot > 0.01) P.hold.stool.scale.set(U, H.foot, U);
   }
   window.AFKPlaces.add('house', {
-    name: 'your house', first: 'hearth', order: IDS, spots: spots, home: true, stand: spots.hearth.stand, aisle: -0.35 * U, drift: 0.03, shadow: 3.0, look: LOOK, light: LIGHT,
+    name: 'your house', first: 'hearth', order: IDS, spots: spots, home: true, stand: spots.hearth.stand, aisle: -0.35 * U, drift: 0.03, shadow: 3.0, still: true, look: LOOK, light: LIGHT,
     label: function (id, d) { return d && !d.open ? D.ROOMS[id].name + ' \u00b7 opens at level ' + d.openAt : D.ROOMS[id].name + ' ' + (d ? d.rooms[id] || 0 : 0) + ' / ' + D.ROOMS[id].max; },
     build: function* (K, P) { P.mats = yield* J.mats(K); P.pend++; P.h0 = true; yield* shell(K, P); },
     sync: function (P, d) { P.next = d; if (!d.open && !P.shut) P.shut = P.label('Opens at hero level ' + d.openAt, { x: 0, y: 1.5 * U, z: 0.1 * U }, 'big'); if (d.open && P.shut) { P.shut.remove(); P.shut = null; } },
@@ -360,7 +363,7 @@ plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [-0.005, 0.7, 0.07],
       if (q.length) q.forEach(function (j) { h.rooms[j.id].still = 0; }); else if (!P.wait.length && !P.show.length && !(P.glints > 0)) bake(P, dt);
       if (P.h0 && !q.length) { P.h0 = false; P.pend--; }
       // rooms out of sight are not walked through
-      if (P.cam) IDS.forEach(function (id) { h.rooms[id].g.visible = Math.abs(X[id] * U - P.cam.tx) < W * U * 1.9; });
+      if (P.cam) IDS.forEach(function (id) { var Rm = h.rooms[id], v = Math.abs(X[id] * U - P.cam.tx) < W * U * 1.9; if (Rm.g.visible === v && Rm.seen === v) return; Rm.g.visible = Rm.seen = v; Rm.g.matrixWorldAutoUpdate = v; if (v) Rm.g.updateMatrixWorld(true); for (var k in Rm.on) if (Rm.on[k].fig) Rm.on[k].fig.show = v; });
     },
     info: function (P) { var o = {}; if (P.h) IDS.forEach(function (id) { o[id] = { lv: P.h.rooms[id].lv, n: Object.keys(P.h.rooms[id].on).length }; }); return { rooms: o, queue: P.h ? P.h.q.length : -1 }; }
   });

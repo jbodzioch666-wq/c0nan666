@@ -435,6 +435,11 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   slot empty too, down until the hero chooses; a class with a helm shows "Hide headgear" / "Show headgear" while a head piece is worn; a class with neither has no button. Looks
   only: `state.settings.headgear` (true | false, absent = the default), one per hero, saved, exported and switched with the character; no rule reads it. `AFKBody.headgear(cls)` ->
   'hood' | 'helm' | null, `AFKBody.headOn(cls, v)`; new helms get the button by being in a set. Portraits take `{headgear}` too; the new-game screen shows the hood down.
+- **The house in 3D** (2026-12-22): while the House page is open the banner shows the hero's own house, for as long as the page is open (no 15 s
+  limit; the hero's work goes on unseen; "Viewing your house" with a button "Back to <task>" ends it until the page is opened again). It opens at the
+  hearth. A room's card under the mouse for 0.22 s, a click on it, the arrows at the banner's top right or the left / right keys glide the camera to that
+  room (`ui.placeSpot('house', id)`, `ui.placeStep(+-1)`); the card in view is outlined (`.room.seen`). Build / Raise turns the camera there and the new
+  pieces come in one after another with dust and a warm glint. Below hero level 10: boards across the front, dust sheets, "Opens at hero level 10".
 - **Log** (v4): tabs All, General, Trade, Faction (the realm's channels, read from `realmFeed` so they are full after a
   reload; rival names bold), Combat, Loot, Trades, Your story; on phone a select. A "N heroes active" pill (click:
   the rivals online) and a say box (`realmSay`, the line shows in General). Market, order, war, daily, achievement
@@ -923,6 +928,37 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     robe, trousers, gloves and an art hat / apron; the class weapon, shield, helmet, cape and quiver are put away,
     a worn chest of a fitting family is kept. `info()` (in `scene.info().work`): pose, key, blend, impacts, tip, IK
     error, tool {name, key, tier, temper, art}, clothes.
+  - `afk/src/places3d.js` (AFKPlaces): 3D places that are neither fight nor trade. The API is in its header. A place is `AFKPlaces.add(id, {...})`: its still
+    shell is a region of scenery3d.js (`place:<id>`, built in slices, shaders compiled before it is shown), what changes goes through `P` (pieces wait for their
+    shaders and pictures and are drawn for the first time four a frame). Lamps: any number of `P.lamp`; the four pooled scenery lights go to those nearest
+    what the camera looks at, so the light count never changes. The camera keeps a spot's `fit` inside the part of the banner no card covers (`ui.freeRect`, by
+    the camera's view offset). scene3d: `setPlace` / `leavePlace`, `homeLook` (the race's work body, nothing in hand), `homePose` ('ease': arms hanging; 'sit':
+    on a seat of a given height, the feet on the floor or a footstool; 'walk': the legs worked out so the standing foot stays where it is), `placeBody`. A place's `shadow` narrows the
+    shadow camera (house 3.0); `still: true` keeps what it froze (`matrixWorldAutoUpdate` false) from being worked out each frame. A stand may carry `via` (points from the aisle), `seat`, `foot`, `book`, `trade`, `lift`; `P.workAt(trade, point, yaw)`, `P.heroSize()`, `P.hero`, `P.part` (a big shell part drawn from the first frames on, one a frame). ui.js: `PLACE_OF` (a realm page brings `pages[p].place(S)`), `ui.placeData(id)` (plain JSON of the save),
+    `placeNav` (arrows). main.js asks for the data three times a second and at once after `ui.placeDirty`.
+  - `afk/src/house3d.js`: the house: LOOK / LIGHT, SHELL (what each room is built of) and `shell()`, where the hero stands, sits or works by room and level
+    (`STAND`: the trades' own motions of work3d.js at the house's anvil, bench, tables and beds; `HOME`: small motions in the same key format - warm, carry, rub, pet, hawk, read, count,
+    muse, pray, hips - kept in AFKWork.MOTIONS as `home_<name>`, no tool), `held` (basket, book, footstool), `bake` (a room unchanged for 2.2 s is drawn as one mesh a material), `front` (the
+    house's front at the hearth's side), the sync (pieces by key: new ones built 6 ms a frame, the looked-at room first, gone ones taken out). 13 rooms of 4.6 m side by side in
+    `D.ROOM_IDS` order: a timber house (hearth ... still room), a walled yard at dusk (garden, kennel), a stone wing (library ... shrine).
+  - `afk/src/houserooms3d.js`: `ROOMS[id](r, lv, d)`: what stands in a room at each level. A big piece asks for its prop file (props3d.js) and brings a stand-in
+    of joinery (`none`) for as long as the file is missing. Trophies are 38 small things on boards (`IS`: tooth, horn, crown, mask, bell ... by collectible), the 18
+    mounts bronzes on the ledges (`MIS`); an unfound one is an empty hook, an empty plinth.
+  - `afk/src/joinery3d.js` (AFKJoinery): furniture and small things made in code from boards, turned legs, staves, jars, cloth, in PBR surfaces; one mesh a
+    material a piece. `AFKJoinery.mats(K)` in a build, then `maker(T, S, M, seed)`. Usable by any place.
+  - scenery3d.js (additions marked): RECIPES houseBoards, housePlaster, houseStone, houseFlags, houseCloth, houseLeather; the manager's `pool`.
+  - **Coats of the Exchange** (`pet_ashwolf`, `pet_frosthawk`): shown on the companion in fights and in the kennel (scene3d `COAT`, `coat()`; main.js `coatOf`).
+  - work3d.js: `place(trade, station, rot, size, at)`: `at` {x, z} a station of one's own; a trade without a tool is allowed.
+  - `afk/src/props3d.js` (AFKProps, no rules, no scene): the furniture of the 3D places. `load(name) -> Promise<Object3D | null>` (a Group
+    `prop:<name>` with one mesh; copies share geometry and material; resolves when the maps are decoded, null when there is no file),
+    `make(name)` the same at once if loaded, `want([names])`, `info(name) -> {w, h, d, wall, room} | null` (known before loading, from the SIZE block that
+    packprop.py writes; a file outside it, the realm's `rl_`, once it is loaded), `names()`, `state(name)`. Metres, +Y up, +Z the front, origin the middle of the
+    foot; a wall piece's back is flat at z = 0. Place them in a group scaled 0.86 / 1.75. Geometry, material and maps carry `userData.keep`: never dispose of them.
+  - `afk/art/props/<name>.js`: `window.AFKArt.prop_<name>`, the hero gear's format (body3d `piece`) plus `room` and `wall`. Maps: colour up to 2048, normal 1024, mr 512
+    (G roughness, B metal, R 1 for iron and steel, 0 for brass, copper and gold; nothing here is tinted). Metalness 0.62 as the heroes' gear.
+  - `tools/afk-props/`: `pieces.py` (every piece: size, foot, room, prompt), `params.json` (pick, gear.py and packprop.py numbers), `1_pictures.py`, `2_models.sh`,
+    `3_bake.sh` (gear.py, then `packprop.py`; `PACK=1` packs again without Blender), `sheet.js` (each piece beside its picture in the game's lights, a man of 1.75 m
+    for size; `--line=a,b,c` a line-up). Pictures, raw models and bakes: `~/Tools/comfy-gen/afk-props` (p, m, g).
   - `ui.js` (AFKUI): the screen in Design "Screen": top bar, nav, task card, guide, pages, log dock, bag column,
     popover, new-game screen (people and class lists, portrait, perk summary), offline summary, Save and Menu modals.
     Each region redraws only when its signature changes; the bars and the task card update every frame.
@@ -1158,8 +1194,8 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
     no achievements, records or tokens (achievements already earned unlock at the first realm minute). Nothing old
     changes. `migratedFrom: 3`.
 - **UI follow-up** (v4 page done 2026-12-20): the realm pages have no 3D yet (a war camp or market scene could follow);
-  the Exchange's mounts and wolf coats are kept (`realm.owned`) but the scene does not show them yet.
-- **Later**: a 3D house (an art job); the quest tracker could also list a second quest.
+  the Exchange's mounts and wolf coats are kept (`realm.owned`); the coats show in fights and in the kennel (2026-12-22).
+- **Later**: the quest tracker could also list a second quest.
 - **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
 
 Code and patterns to borrow (read only): Depthcrawl Heroes in `~/depthcrawl-heroes`. (Depthcrawl Idle, which AFK's
@@ -1191,6 +1227,9 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
   work; on a Human Stalker; the warden's helm hidden and shown by the switch, no switch with the slot empty.
 - `hero-body` is nine parts (`hero-body-warden, -vow, -stalker, -hex, -reaver, -purse, -pyro, -lantern, -portraits`; `--only=hero-body` runs all), each on its own page state: run them at the same time in processes of their own,
   four at a time (all nine with class-stalker and gear-small: about 80 s). A check that waits a fixed time for something that fades must stop the clock (`tintOf`).
+- `house3d`: closed below 10; open at the hearth with the hero in work clothes and empty hands; arrows, key, hover, click; Build brings pieces; every level of every
+  room names something new; finds, worn gear, the hound; back to the fight with nothing left in the scene and the same light count.
+- Test `props`: every file loads, its box is what info() says, it stands on the ground (a wall piece's back at z = 0), copies share geometry and material, at most 16000 triangles.
 - Playwright and its browsers are in `~/c0nan666/tools/tests/node_modules`: require it from there
   (`require(process.env.USERPROFILE + '/c0nan666/tools/tests/node_modules/playwright')`), don't reinstall.
 - Run browser tests headed on the GPU, on the user's left monitor: Chromium args

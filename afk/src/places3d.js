@@ -130,7 +130,7 @@
       };
       p.flame = function (x, y, z, size, into) {
         var g = S.flame(1), ph = (x * 7.3 + z * 3.1) % 6; g.position.set(x, y, z); (into || root).add(g);
-        p.anims.push(function (t) { g.scale.set(size * (0.9 + 0.12 * Math.sin(t * 13 + ph)), size * (0.85 + 0.22 * Math.sin(t * 9.7 + ph * 2) + 0.08 * Math.sin(t * 23 + ph)), size * (0.9 + 0.12 * Math.cos(t * 11 + ph))); g.rotation.y = t * 2; });
+        p.anims.push(function (t) { if (into && !into.visible) return; g.scale.set(size * (0.9 + 0.12 * Math.sin(t * 13 + ph)), size * (0.85 + 0.22 * Math.sin(t * 9.7 + ph * 2) + 0.08 * Math.sin(t * 23 + ph)), size * (0.9 + 0.12 * Math.cos(t * 11 + ph))); g.rotation.y = t * 2; });
         return g;
       };
       p.contact = function (x, z, w, d, k, into) {
@@ -312,7 +312,13 @@
       // (a few pieces a frame are drawn for the first time, not a whole house in one)
       for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { var o3 = P.show.shift(); o3.visible = true; P.pend--; if (o3.userData.big) break; }
       for (var i = 0; i < P.anims.length; i++) P.anims[i](P.t, dt);
-      P.figs.forEach(function (H) { if (H.wait && H.f.ready && dressed(H, R, cam)) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); } var fd = dt; if (H.hz) { H.acc = (H.acc || 0) + dt; if (!H.wait && (H.show === false || H.acc < 1 / H.hz - 0.001)) fd = 0; else { fd = Math.min(0.1, H.acc); H.acc = 0; } }   /* (hz: moved at most so often) */ if (fd) { H.f.h.update(fd); if (H.ease && !(H.f.bodyOpt && H.f.bodyOpt.set) && env.ease) env.ease(H.f); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, fd); } if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false; });
+      P.figs.forEach(function (H) {
+        if (H.show === false && !H.wait) { H.f.h.object3D.visible = false; H.acc = 0; return; }   // (out of sight: at rest)
+        if (H.wait && H.f.ready && dressed(H, R, cam)) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); }
+        var fd = dt; if (H.hz) { H.acc = (H.acc || 0) + dt; if (!H.wait && H.acc < 1 / H.hz - 0.001) fd = 0; else { fd = Math.min(0.1, H.acc); H.acc = 0; } }   // (hz: moved at most so often)
+        if (fd) { H.f.h.update(fd); if (H.ease && !(H.f.bodyOpt && H.f.bodyOpt.set) && env.ease) env.ease(H.f); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, fd); }
+        if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false;
+      });
       if (cs) lamps(dt);
       try { if (def.update) def.update(P, dt); } catch (e) { P.once('updErr', function () { console.warn('place ' + def.id + ' update: ' + (e && e.stack || e)); }); }
     }
