@@ -1,5 +1,6 @@
 """Depthcrawl AFK: the Stalker's cloak out of two painted models (paintglb.py): the mantle with the cloth and the raised hood from the user's own cloak, the lowered hood from FLUX's picture
 of that hood thrown back. python cloakart.py cut cloak_p.glb hoodb_p.glb outdir   -> <outdir>/stalker_{cloak,hood_up,hood_down}_hi.npz for low.py (Blender's frame, metres, the origin at the neck joint)
+  another class's or shape's own (looks/stalker.sh): a fifth argument, its prefix (stalker), a sixth, json: {S, O, y [mantle from, to], line (hood over it), hS, hO (the lowered hood's), hood 0 (no lowered hood)}
 python cloakart.py pack outdir name "description" [col] [nrm]   -> afk/art/heroes/<name>.js: packgear.py's file with `w`, how stiff each point is (255 the leather mantle .. 0 the loose cloth)."""
 import sys, os, json, base64, subprocess
 import numpy as np
@@ -7,6 +8,7 @@ from scipy.spatial import cKDTree
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 smooth = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 if sys.argv[1] == 'cut':
+    PRE = sys.argv[5] if len(sys.argv) > 5 else 'stalker'; OP = json.loads(sys.argv[6]) if len(sys.argv) > 6 else {}
     from paintglb import read, srgb
     def load(f): _, V, C, F, _ = read(f); V = V - (V.min(0) + V.max(0)) / 2; return V / np.ptp(V[:, 1]), C[:, :3], F
     def seen(V, F, cell=0.0022, n=70):
@@ -22,9 +24,9 @@ if sys.argv[1] == 'cut':
     def out(name, V, C, F, w, s, o): P = (V - o) * s; np.savez(os.path.join(sys.argv[4], name + '_hi.npz'), n=1, V0=np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1).astype(np.float32), F0=F.astype(np.int32), C0=C.astype(np.float32), w=w.astype(np.float32)); print(name, len(V), 'faces', len(F), 'box', P.min(0).round(3), P.max(0).round(3))
     V, C, F = load(sys.argv[2]); s = srgb(C); green = s[:, 1] > s[:, 0] * 0.96; e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); g = green.astype(float); cnt = np.bincount(e.ravel(), minlength=len(V))
     for _ in range(25): a = np.zeros(len(V)); np.add.at(a, e[:, 0], g[e[:, 1]]); np.add.at(a, e[:, 1], g[e[:, 0]]); g = .5 * g + .5 * a / np.maximum(cnt, 1)
-    lea = (g < 0.5) & (V[:, 1] > 0.13) & (V[:, 1] < 0.312); line = 0.292 + 0.0 * V[:, 0]; hood = ~lea & (V[:, 1] > line); k = seen(V, F); w = np.where(lea, 1.0, 0.96 * smooth(V[:, 1], 0.2, 0.25)); S, O = 1.41, np.array([0, 0.262, -0.008])
-    out('stalker_cloak', *big(*cut(V, C, F, k & ~(~lea & (V[:, 1] > line + 0.012)), w)), S, O); out('stalker_hood_up', *big(*cut(V, C, F, hood, np.ones(len(V)))), S, O)
-    V, C, F = load(sys.argv[3]); x, y, z = V.T; yc = np.interp(z, [-.15, -.12, -.10, -.08, -.05, 0, .05, .1, .2], [.06, .2, .28, .33, .358, .388, .378, .35, .37]); bk = np.interp(y, [.0, .05, .2, .35], [-.109, -.107, -.1, -.088]); k = ((y > yc) & (z > -0.1)) | ((z < bk - 0.012) & (y > 0.03)); k &= ~((np.abs(x) > .19) & (z > -.02) & (y < .37)); out('stalker_hood_down', *big(*cut(V, C, F, k, np.ones(len(V)))), 0.7, np.array([0, 0.40, 0.035]))
+    lea = (g < 0.5) & (V[:, 1] > OP.get('y', [0.13, 0.312])[0]) & (V[:, 1] < OP.get('y', [0.13, 0.312])[1]); line = OP.get('line', 0.292) + 0.0 * V[:, 0]; hood = ~lea & (V[:, 1] > line); k = seen(V, F); w = np.where(lea, 1.0, 0.96 * smooth(V[:, 1], 0.2, 0.25)); S, O = OP.get('S', 1.41), np.array(OP.get('O', [0, 0.262, -0.008]))
+    out(PRE + '_cloak', *big(*cut(V, C, F, k & ~(~lea & (V[:, 1] > line + 0.012)), w)), S, O); out(PRE + '_hood_up', *big(*cut(V, C, F, hood, np.ones(len(V)))), S, O)
+    V, C, F = load(sys.argv[3]); x, y, z = V.T; yc = np.interp(z, [-.15, -.12, -.10, -.08, -.05, 0, .05, .1, .2], [.06, .2, .28, .33, .358, .388, .378, .35, .37]); bk = np.interp(y, [.0, .05, .2, .35], [-.109, -.107, -.1, -.088]); k = ((y > yc) & (z > -0.1)) | ((z < bk - 0.012) & (y > 0.03)); k &= ~((np.abs(x) > .19) & (z > -.02) & (y < .37)); out(PRE + '_hood_down', *big(*cut(V, C, F, k, np.ones(len(V)))), OP.get('hS', 0.7), np.array(OP.get('hO', [0, 0.40, 0.035])))
 else:
     outd, name, desc = sys.argv[2:5]; col, nrm = (sys.argv[5:7] + ['1024', '1024'])[:2]; subprocess.check_call([sys.executable, os.path.join(H, '..', 'packgear.py'), outd, name, desc, '--col', col, '--nrm', nrm]); f = os.path.join(H, '..', '..', '..', 'afk', 'art', 'heroes', name + '.js'); R = json.load(open(os.path.join(outd, name + '_lo.json'))); P = np.array(R['pos']); Z = np.load(os.path.join(outd, name + '_hi.npz')); Q = np.stack([Z['V0'][:, 0], Z['V0'][:, 2], -Z['V0'][:, 1]], 1); w = Z['w'][cKDTree(Q).query(P, k=4)[1]]; w = np.round(255 * np.where(np.median(w, 1) > 0.98, 1.0, np.minimum(w.mean(1), 0.96))).astype(np.uint8)   # (255: leather; cloth never over 245)
     s = open(f).read(); a = '"tex":'; assert s.count(a) == 1; s = s.replace(a, '"w":"%s",' % base64.b64encode(w.tobytes()).decode() + a); open(f, 'w', newline='\n').write(s); print('stiff', round(float((w > 200).mean()), 2), os.path.getsize(f))
