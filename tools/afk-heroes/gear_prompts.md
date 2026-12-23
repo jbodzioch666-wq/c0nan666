@@ -569,4 +569,6 @@ What the last look at the three bodies added:
 - cloakart.py `pack`: `hem` cuts a one-cloth cloak's front clean (g_stalker1.sh `HEM`), -9 only mends the corners whose normals stand off their face.
 - stage3.py `skirt`: a sixth number, the width of the step from leg to cloth (a wide step kinked the tall boots).
 - Fits (NEWFIT): stalker1 cloak long 0.82 (to the knee), stalker4 cloak open 2, long 1.04, axis -0.07 (behind the swinging leaf skirt).
+- The fourth bow was made twice: smooth cream limbs with rounded tines read as a dog's bone. FLUX forks only one end of a bow: `twinbow.py` lays the good half mirrored below the grip and draws the limbs in, one more edit makes it one object; `move` in g_stalker4.sh
+  thins what TRELLIS thickened. The wood tiers' dye repaints everything in mask R (tier 11 is ivory): brown wood that is to stay brown is `own`, only a ring by the grip takes the tier.
 - Look: `blow.js` with `--head=1` (hood up), `--clip=walk | death`, `--far`. Hands: `handcheck.js <work>/body/b/k stalkerN` before the tests.
