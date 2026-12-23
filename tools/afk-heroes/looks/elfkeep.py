@@ -2,7 +2,7 @@
 python elfkeep.py cut donor.js keep.npz             the loose pieces over the breast, and the skin of the hands cut off at the cuffs, their open wrists led 5 cm on into the sleeve. keep.jpg beside it. (stage2.py lays its atlas beside the body's: KEEPHEAD=keep.npz)
 python elfkeep.py put outdir name keep.npz '{...}'  after clothmap.py: the new clothes brought from the joints of their own picture (spec) to the donor's joints, bone by bone, by their weights; then the kept parts joined point for point, texel for texel, at their own places;
                                                     the hair laid on the new breast and back (`clear`, `hair`: metres off it; `most`), its bytes measured again. Writes outdir/k/<name>_*.
- json: wrist [m, ...]: the cuffs drawn this much on over the hand (R, L), tuck, cover: the hand's wrist laid under the cuff, neck [y0, y1, factor]: the kept neck narrowed under a tight collar, press / pull [[x, y, z, r, dx, dy, dz], ...] places of the clothes moved after all (metres), drop [[x0, y0, z0, x1, y1, z1], ...] triangles of the clothes that go"""
+ json: wrist [m, ...]: the cuffs drawn this much on over the hand (R, L), tuck, cover: the hand's wrist laid under the cuff, neck [y0, y1, factor]: the kept neck narrowed under a tight collar, press / pull [[x, y, z, r, dx, dy, dz], ...] places of the clothes moved after all (metres), sink [x0, x1, y0, r]: shoulder plates (out from x0 .. x1, above y0) laid on the arm, r thick, drop [[x0, y0, z0, x1, y1, z1], ...] triangles of the clothes that go"""
 import sys, os, json, base64
 import numpy as np
 from PIL import Image
@@ -36,6 +36,10 @@ if sys.argv[1] == 'cut':
 else:
     outd, name, kf = sys.argv[2:5]; O = json.loads(sys.argv[5]) if len(sys.argv) > 5 else {}; j = lambda s: os.path.join(outd, name + s); H = dict(np.load(kf)); R = json.load(open(j('_rig.json'))); S = 2048; HO = R['hosts']; J0 = {k: np.array(v, float) for k, v in R['joints'].items()}; J1 = {k: np.array(v, float) for k, v in json.loads(str(H['joints'])).items()}; assert list(H['hosts']) == HO
     P = np.array(R['pos'], float); N = np.array(R['nrm'], float); TA = np.array(R['tan'], float); I = np.array(R['idx']).reshape(-1, 3); UV = np.array(R['uv']); W = np.zeros((len(P), len(HO))); np.add.at(W, (np.repeat(np.arange(len(P)), 4), np.array(R['si']).ravel()), np.array(R['sw']).ravel()); W /= W.sum(1, keepdims=True)
+    for sg in (-1, 1) if 'sink' in O else ():   # (sink: shoulder plates no one sees under a cloak that brings its own: laid down on the arm, or they push that cloak's mantle out of its shape)
+        x0, x1, y0, r = O['sink']; A = np.array([[.1, 1.4, -.005], [.172, 1.375, .0], [.255, 1.21, -.018]]) * [sg, 1, 1]; bd, bq = np.full(len(P), 9.), np.zeros_like(P)
+        for a, c in zip(A[:-1], A[1:]): t = np.clip(((P - a) @ (c - a)) / ((c - a) @ (c - a)), 0, 1); q = a + t[:, None] * (c - a); e = np.linalg.norm(P - q, axis=1); k = e < bd; bd[k], bq[k] = e[k], q[k]
+        w = np.clip((sg * P[:, 0] - x0) / (x1 - x0), 0, 1) * np.clip((P[:, 1] - y0) / .05, 0, 1) * (bd > r); f = r + .12 * (bd - r); P += (w * (f / np.maximum(bd, 1e-6) - 1))[:, None] * (P - bq); m = w > .5; N[m] = ((P - bq) / np.linalg.norm(P - bq, axis=1)[:, None])[m]; print('sunk', int(m.sum()))
     # 1. from this picture's joints to the donor's
     SEG = {'hips': ('hips', 'torso'), 'torsoIn': ('torso', 'neck'), 'neck': ('neck', 'head'), 'head': ('head', 'top')}
     for s, k in (('-1', 'R'), ('1', 'L')): SEG.update({'hip' + s: ('hip' + k, 'knee' + k), 'knee' + s: ('knee' + k, 'ankle' + k), 'ankle' + s: ('ankle' + k, 'toe' + k), 'sh' + s: ('sh' + k, 'el' + k), 'el' + s: ('el' + k, 'wr' + k), 'hand' + s: ('wr' + k, 'hand' + k)})
