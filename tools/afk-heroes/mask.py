@@ -1,0 +1,138 @@
+"""Depthcrawl AFK heroes: the finish mask of a packed body or gear file (afk/art/heroes/<name>.js), worked out and written back into the file as tex.mask.
+python mask.py file.js [more.js ...] [options]
+The mask is a lossless WebP the size of the normal map: R = plate metal (steel), G = trim metal (brass, gold: borders, rivets, emblem), B = dyed cloth
+(surcoat, cape, gambeson, painted shield face); leather, skin, hair, dark sleeves black; R + G + B never over 1. body3d.js recolours by it (FINISH).
+What is what, texel by texel, in this order: steel = the metal map (mr's B) or plain grey of some brightness; trim = metal whose own colour is
+yellow (or mr's R near 0); cloth = the dye's hue (crimson) with some colour in it. The head (the points the head bone carries) and skin are left out. Then every
+texel takes the vote of its neighbours on the surface (not in the atlas: bakes are full of single wrong texels), edges soft by about a texel.
+Options (repeat freely; the later wins):
+  --hue cloth:320:14[:minsat[:minval:maxval]]   a kind's hue range in degrees (may pass 0), with least colour and brightness (0..1). kinds: cloth, trim
+  --box KIND:x0,y0,z0,x1,y1,z1[:WHAT]            the texels of that box (metres, the file's own frame; the model's right hand on -x) become KIND:
+                                                 steel | trim | cloth | none. WHAT limits it to texels that are now steel | trim | cloth | none, or pale
+                                                 (little colour, bright), dark, yellow, coloured, any (default)
+  --fill                                         texels that are nothing take the nearest kind on the surface (a piece with no bare leather: a shield)
+  --pic mask.png                                 a picture over the atlas: its red / green / blue / black texels are taken as they are, its transparent ones not
+  --only steel,cloth                             the kinds this piece has (the others stay black)
+  --grey 0.16:0.24                               how colourless and how bright a texel is steel though the metal map does not say so (0: metal map alone)
+  --near 0.004   --vote 20                       the vote: neighbours within so many metres, how many (0: none)
+  --glow glow.png                                also writes tex.glow (grey, half the size) from a picture over the atlas
+  --view out.png                                 a sheet: the atlas, the mask, the mask over the colours, and the piece from the front and back so
+  --out other.js                                 write there, not into the file itself   --dry  write nothing
+With the mask goes tex.lum: the mean brightness (linear) of the piece's steel, trim and cloth, which body3d divides by, so a finish looks the same on every piece.
+The present set (looked at 2026-12-22):
+  python mask.py $H/warden.js --box none:-0.24,0.98,-0.3,0.24,1.06,0.3 --box trim:-0.035,0.98,0.1,0.035,1.05,0.3:pale --box none:-1,0.6,-1,-0.4,0.97,1:cloth --box none:0.4,0.6,-1,1,0.97,1:cloth --box none:-1,-1,-1,1,0.085,1
+  python mask.py $H/warden_helm.js --box trim:-1,-1,-1,1,1,1:coloured
+  python mask.py $H/warden_cape.js --only cloth
+  python mask.py $H/warden_sword.js --fill --box none:-0.04,-0.04,-0.04,0.04,0.133,0.04:cloth --box trim:-0.2,-0.3,-0.1,0.2,0.152,0.1:steel
+  python mask.py $H/warden_shield.js --fill --box cloth:-0.2,-0.08,-1,0.2,0.345,1 --box trim:-0.112,-0.085,0,0.112,0.2,1:pale --box trim:-0.05,0.2,0,0.05,0.312,1:pale
+Line endings are kept as they are."""
+import sys, os, json, base64, io, argparse
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+from scipy.spatial import cKDTree
+KINDS = ['steel', 'trim', 'cloth']
+
+
+def load(path):
+    s = open(path, encoding='utf8', newline='').read(); i0 = s.index("'] = ") + 5; i1 = s.rindex(';')
+    return s[:i0], json.loads(s[i0:i1]), s[i1:]
+
+
+def arr(o, k, t): return np.frombuffer(base64.b64decode(o[k]), t)
+
+
+def pic(o, k, R, mode=Image.BILINEAR):
+    im = Image.open(io.BytesIO(base64.b64decode(o['tex'][k].split(',')[1]))).convert('RGB')
+    if im.width != R: im = im.resize((R, R), Image.LANCZOS if im.width > R else mode)
+    return np.asarray(im).astype(np.float32) / 255
+
+
+def points(o, R):
+    """each texel's point on the surface (nan: none), and how much of it the head bone carries"""
+    b = np.array(o['box']); P = arr(o, 'p', np.uint16).reshape(-1, 3) / 65535 * (b[3:] - b[:3]) + b[:3]; UV = arr(o, 'uv', np.uint16).reshape(-1, 2) / 65535
+    I = arr(o, 'i', np.uint32 if o.get('i32') else np.uint16).reshape(-1, 3); head = np.zeros(len(P))
+    if 'hosts' in o and 'head' in o['hosts']:
+        si = arr(o, 'si', np.uint8).reshape(-1, 4); sw = arr(o, 'sw', np.uint8).reshape(-1, 4) / 255; head = (sw * (si == o['hosts'].index('head'))).sum(1)
+    pos = np.full((R, R, 4), np.nan); xy = UV * [R, -R] + [0, R]; V = np.concatenate([P, head[:, None]], 1)
+    for q in I:
+        p = xy[q]; x0, y0 = np.maximum(np.floor(p.min(0) - 1).astype(int), 0); x1, y1 = np.minimum(np.ceil(p.max(0) + 1).astype(int), R - 1)
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5); (ax, ay), (bx, by), (cx, cy) = p; d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(d) < 1e-9: continue
+        l0 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / d; l1 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / d; l2 = 1 - l0 - l1
+        e = -0.75 / max(abs(d), 1) ** 0.5; m = (l0 >= e) & (l1 >= e) & (l2 >= e); pos[(ys[m] - 0.5).astype(int), (xs[m] - 0.5).astype(int)] = np.stack([l0[m], l1[m], l2[m]], 1) @ V[q]
+    return pos[..., :3], np.nan_to_num(pos[..., 3])
+
+
+def hsv(C):
+    mx, mn = C.max(-1), C.min(-1); d = np.maximum(mx - mn, 1e-6); r, g, b = C[..., 0], C[..., 1], C[..., 2]
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    return h, (mx - mn) / np.maximum(mx, 1e-3), mx
+
+
+def inhue(h, a, b): return (h >= a) & (h <= b) if a <= b else (h >= a) | (h <= b)
+
+
+def views(pos, have, img, H=900):
+    """the piece from the front and from behind, texel by texel (a quick look, no light)"""
+    Q = pos[have]; col = img[have]; lo, hi = Q.min(0), Q.max(0); s = (H - 20) / max(hi[1] - lo[1], (hi[0] - lo[0])); W = int((hi[0] - lo[0]) * s) + 20; out = []
+    for sg in (1, -1):
+        x = ((Q[:, 0] - lo[0]) if sg > 0 else (hi[0] - Q[:, 0])) * s + 10; y = (hi[1] - Q[:, 1]) * s + 10; o_ = np.argsort(Q[:, 2] * sg, kind='stable'); im = np.full((H, W, 3), 0.25, np.float32)
+        for dx in (0, 1):
+            for dy in (0, 1): im[np.clip(y[o_].astype(int) + dy, 0, H - 1), np.clip(x[o_].astype(int) + dx, 0, W - 1)] = col[o_]
+        out.append(im)
+    return np.concatenate(out, 1)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('files', nargs='+')
+    for k in ('hue', 'box'): ap.add_argument('--' + k, action='append', default=[])
+    ap.add_argument('--pic'); ap.add_argument('--only', default='steel,trim,cloth'); ap.add_argument('--grey', default='0.16:0.24'); ap.add_argument('--near', type=float, default=0.004)
+    ap.add_argument('--vote', type=int, default=20); ap.add_argument('--glow'); ap.add_argument('--view'); ap.add_argument('--out'); ap.add_argument('--fill', action='store_true'); ap.add_argument('--dry', action='store_true')
+    a = ap.parse_args([x if not (x.startswith('-') and x[1:2].isdigit()) else ' ' + x for x in sys.argv[1:]])
+    for f in a.files:
+        pre, o, post = load(f); nim = Image.open(io.BytesIO(base64.b64decode(o['tex']['nrm'].split(',')[1]))); R = nim.width
+        pos, head = points(o, R); have = ~np.isnan(pos[..., 0]); C = pic(o, 'col', R); M = pic(o, 'mr', R) if 'mr' in o['tex'] else np.zeros_like(C)
+        h, s, v = hsv(C); only = a.only.split(',')
+        rng = {'cloth': [318, 14, 0.24, 0.07, 0.75], 'trim': [22, 62, 0.28, 0.2, 1.0]}
+        for q in a.hue:
+            q = q.split(':'); w = [float(x) for x in q[1:]]; rng[q[0]] = w + rng[q[0]][len(w):]
+        w = {k: inhue(h, r[0], r[1]) & (s >= r[2]) & (v >= r[3]) & (v <= r[4]) for k, r in rng.items()}
+        gs, gv = [float(x) for x in (a.grey + ':0.24').split(':')[:2]]
+        metal = M[..., 2] > 0.5; grey = (s < gs) & (v > gv); body = head < 0.4
+        K = np.zeros((R, R), np.int8)   # 0 none, 1 steel, 2 trim, 3 cloth
+        K[w['cloth'] & ~metal] = 3; K[(metal | grey) & ~(w['cloth'] & ~metal)] = 1; K[metal & (w['trim'] | (M[..., 0] < 0.4))] = 2; K[~body | (inhue(h, 4, 40) & (s > 0.25) & (v > 0.42) & ~metal & ('hosts' in o))] = 0
+        what = {'any': lambda: np.ones_like(have), 'pale': lambda: (s < 0.22) & (v > 0.45), 'dark': lambda: v < 0.2, 'yellow': lambda: w['trim'], 'coloured': lambda: (s > 0.38) & (v > 0.05),
+                'none': lambda: K == 0, 'steel': lambda: K == 1, 'trim': lambda: K == 2, 'cloth': lambda: K == 3}
+        for q in a.box:
+            q = q.strip().split(':'); b = [float(x) for x in q[1].split(',')]; P = np.nan_to_num(pos, nan=1e9)
+            m = np.all((P >= b[:3]) & (P <= b[3:]), -1) & what[q[2] if len(q) > 2 else 'any'](); K[m] = -1 if q[0] == 'none' else KINDS.index(q[0]) + 1
+        if a.pic:
+            A = np.asarray(Image.open(a.pic).convert('RGBA').resize((R, R), Image.NEAREST)).astype(int); m = A[..., 3] > 127; c = A[..., :3]
+            K[m] = np.where(c.max(-1) < 60, 0, c.argmax(-1) + 1)[m]
+        for i, k in enumerate(KINDS):
+            if k not in only: K[K == i + 1] = 0
+        if a.fill:
+            e = have & (K == 0); g = have & (K > 0); K[e] = K[g][cKDTree(pos[g]).query(pos[e], workers=-1)[1]]
+        K[K < 0] = 0
+        W = np.stack([K == 1, K == 2, K == 3], -1).astype(np.float32); Q = pos[have]
+        if a.vote:   # the neighbours' vote on the surface; a rivet or a thin border of trim counts double
+            d, ix = cKDTree(Q).query(Q, k=a.vote, distance_upper_bound=a.near, workers=-1); ok = np.isfinite(d); ix = np.where(ok, ix, 0); wq = W[have]
+            m = (wq[ix] * ok[..., None]).sum(1) / np.maximum(ok.sum(1), 1)[:, None]; m[:, 1] *= 2; W[have] = np.clip((m - 0.5) * 4 + 0.5, 0, 1)
+        W *= have[..., None]; near = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); W = W[tuple(near)]   # (the margins round the islands)
+        W = W / np.maximum(W.sum(-1, keepdims=True), 1); W8 = (np.round(W * 8) * 31.875).astype(np.uint8)
+        bio = io.BytesIO(); Image.fromarray(W8).save(bio, 'WEBP', lossless=True, quality=100, method=6); o['tex']['mask'] = 'data:image/webp;base64,' + base64.b64encode(bio.getvalue()).decode()
+        lin = np.where(C <= 0.04045, C / 12.92, ((C + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722]); o['tex']['lum'] = [round(float((lin * W[..., i])[have].sum() / max(W[..., i][have].sum(), 1)), 4) for i in range(3)]
+        if a.glow:
+            bg = io.BytesIO(); Image.open(a.glow).convert('L').resize((R // 2, R // 2), Image.LANCZOS).convert('RGB').save(bg, 'WEBP', quality=88, method=6); o['tex']['glow'] = 'data:image/webp;base64,' + base64.b64encode(bg.getvalue()).decode()
+        print(os.path.basename(f), R, 'share of the surface:', ' '.join('%s %.2f' % (k, W[have][:, i].mean()) for i, k in enumerate(KINDS)), 'lum', o['tex']['lum'], 'mask', len(bio.getvalue()), 'bytes')
+        if a.view:
+            ov = C * 0.35 + W * 0.65; S = 900; r = lambda A: np.asarray(Image.fromarray((np.clip(A, 0, 1) * 255).astype(np.uint8)).resize((S, S))) / 255.0
+            row = np.concatenate([r(C), r(W), r(ov)], 1); vw = np.concatenate([views(pos, have, C, S), views(pos, have, ov, S)], 1); vw = vw[:, :max(row.shape[1], vw.shape[1])]; X = max(row.shape[1], vw.shape[1])
+            pad = lambda A: np.pad(A, ((0, 0), (0, X - A.shape[1]), (0, 0))); vp = a.view if len(a.files) == 1 else a.view.replace('.png', '_' + os.path.basename(f)[:-3] + '.png')
+            Image.fromarray((np.clip(np.concatenate([pad(row), pad(vw)], 0), 0, 1) * 255).astype(np.uint8)).save(vp)
+        if not a.dry: open(a.out or f, 'w', encoding='utf8', newline='').write(pre + json.dumps(o, separators=(',', ':')) + post)
+
+
+if __name__ == '__main__': main()
