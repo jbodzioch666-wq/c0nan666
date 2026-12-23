@@ -569,15 +569,23 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - **Winding** (`faceOut`): an art piece whose triangles are wound against its normals is turned round when loaded (the warden's cape: from behind it was lit as if
     from inside - the black patches - and from the front its rim light made the red pink).
   - **Portraits**: `POSE.rest` has a third arm, `shield`: the shield upright at the shoulder's side under the chin; the weapon's point before the feet.
-  - **Looks by material tier** (2026-12-22; the Shieldwarden first, the other classes as before):
+  - **Looks by material tier** (2026-12-22 the Shieldwarden, 2026-12-23 all classes):
     - **Shapes**: `BODIES.<cls>.shapes` in body3d.js, a list {from (first tier), key (body), set {pieces, fit}, stray?, headw?}. Warden: `warden1` tiers 1-3 (no cape), `warden` 4-6, `warden3` 7-9, `warden4` 10-12.
       Body and cape go by the chest's tier, helm, weapon and shield by their own items' (`gearSet` puts the set together, only what is worn is loaded). Tables by body key (STRAY, HEADW, SKIRTS) hold for all
-      shapes of a class (`perBody`), a shape may bring its own. `show`: the best-known look's tier, worn in the new-game pictures (`AFKBody.showTier`, main.js). A class without `shapes` keeps its one set.
-      A missing file: the class's nearest shape that has the piece, told once in the console. A file nobody wears for 20 s gives back its textures and points on the card (`sweep`; `info().heroArt`).
+      shapes of a class (`perBody`), a shape may bring its own. `show`: the best-known look's tier, worn in the new-game pictures (`AFKBody.showTier`, main.js). A class without written-out `shapes` gets four from its one set: `<cls>1`, `<cls>` (tiers 4-6), `<cls>3`, `<cls>4`,
+      pieces `<cls>N_<piece>`, with the set's fit; a new file's own numbers go into `NEWFIT` {body key: {set, fit, stray, headw, skirt}}. The quiver and its strap go by the off-hand item, cloak and hood by the chest.
+      A missing file: the class's nearest shape that has the piece, told in one console line a session. A file nobody wears for 20 s gives back its textures and points on the card (`sweep`; `info().heroArt`).
     - **A new look comes whole**: scene3d keeps the old hero in place until the new one's body, gear, shaders and textures are ready (`dressed`, at most 6 s).
     - **Finishes**: `finish3d.js` (AFKFinish): `METAL`, a row a tier (plate, trim, wear, grime, hammer marks, damascus, engraving, sheen, specks, glow; fields explained at the table), `CLOTH` the class's dye by tier,
-      `OVER` a class's own changes, `FAMILIES.hide` / `cloth` still empty. Used by every file that has `tex.mask` (R plate, G trim, B dyed cloth; `tex.lum` their mean brightness; made by
-      `tools/afk-heroes/mask.py`), optional `tex.glow` (grey) for Worldheart, else cracks and all trim glow. One shader for all tiers; no light added: metal mirrors a sky and floor made of the scene's hemisphere light.
+      `OVER` a class's own changes. Families `metal`, `hide` (leathers), `cloth` (`HUE`: the Pyromancer's and Hexbinder's main colours by tier), `wood` (bow, arrow, staff, wand); a file's family is `famOf(file, cls)`: a piece
+      by its name's last word, else the class's armour. Rows of the last three also have pebbles, scales, weave, nap, damask, wood grain, a dyed hem. Used by every file that has `tex.mask` (R the main stuff, G trim metal, B second cloth, dye or fur; `tex.lum` their mean brightness; made by
+      `tools/afk-heroes/mask.py`; the seven classes' second shapes: `masks7.sh`, which also is the example for new files; skin, hair, trousers and boots of other stuff stay black), optional `tex.glow` (grey) for Worldheart, else cracks and all trim glow. One shader for all tiers; no light added: metal mirrors a sky and floor made of the scene's hemisphere light.
+      - **Tier 4 is the approved look**: `AS_MADE` {class: 4}: `get` gives null and the files are worn as painted, without a finish (all but the Shieldwarden). A new shape for tiers 4-6 is to be right as painted at tier 4.
+      - **Trim on hide, cloth and wood is forged iron** (`forged`): dark, rough, 16% of the tier's own metal, bright only on real edges; never chrome or gold.
+      - **Leather**: natural or dyed colours, darker in the creases (`aEdge.x`), rubbed brown at the edges; boots and bracers darker and browner (`aEdge.y`, the points forearm, shin and foot carry: body3d `limbs`).
+      - **Patterns** (damask, tooling) are tone on tone and lie near hems, cuffs and borders: the mask's alpha (1 open cloth .. 0.25 at the edge; mask.py `--hem 0.05`), nearly gone on open cloth or without that channel.
+        They lie one way at a time (a narrow blend). Heartsilk glows only in a thin thread along the hem.
+      - mask.py also takes drawn outlines (`--poly KIND:front|back|both|front1|back1;x,y;...[:WHAT]`, ..1: the outermost layer only) and fading borders (`--soft m`).
     - `node afk/test/looks.js [--class --tiers --view --close --mix --no --light --pose=JSON --art=DIR --out]`: a sheet of the tiers side by side. Test `looks`.
     - All four shapes have their art (2026-12-23): Recruit `warden1` (a quilted crimson coat, kettle hat, round plank shield), Soldier `warden`, Guardian `warden3` (great helm with a battlement, the raised tower and
       flame), Champion `warden4` (gold flames, `tex.glow`). One head on all of them. The class's `set.pose` holds for every shape; `fit` is each shape's own.
@@ -1227,7 +1235,8 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 ## Testing
 
 - Run only the tests that touch the change (`--only=name,...`), once on the final files; no full runs unless the user asks (the user, 2026-12-22).
-- `hands`: every class's hold in a fight (8), through a blow and let go in the death fall, and the 13 trades of a Half-Orc, Halfling, Dragonborn and Gnome: the posed
+- **Gear for fights never runs trade tests** (the user, 2026-12-23): `hands-fight` [--cls=lantern,purse --tiers=2,8,11], not `hands-work`, `gear-small` or `work-*`.
+- `hands` is two tests: `hands-fight`: every class's hold in a fight (8), through a blow and let go in the death fall; `hands-work`: the 13 trades of a Half-Orc, Halfling, Dragonborn and Gnome: the posed
   finger skin's ends against the held thing (off its middle line, how far round it from the knuckle, how deep in it), the empty hand at ease; an unread hand is
   told in the notes. `work-small`: a step at the seven bench trades. `reaver-chop`: fists under 0.01 and haft under 0.02 behind the body's front. `hero-body`: weapon in the fist is now measured from the closed fist's middle to the handle's own line, 0.03 (was wrist to art origin, 0.12).
 - the Stalker's nocked arrow is the set's own and keeps its length through the draw; the cloak in a fight with the hood down, up by the switch, up with the head slot empty, kept through a reload, down again; none at

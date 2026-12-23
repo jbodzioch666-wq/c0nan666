@@ -259,7 +259,7 @@
     // body drawn by AFKScene.portrait, DC3D.portrait when that fails)
     portrait: function (o, size) {
       if (!window.DC3D || !window.AFKScene || !window.AFKScene.available()) return Promise.resolve(null);
-      // (a class whose looks change with its tier shows its best-known one: `show` in body3d.js BODIES - the Shieldwarden's tier 4, the Soldier in Moonsilver)
+      // (every class shows its best-known look: `show` in body3d.js BODIES, tier 4 - the second of its four shapes)
       var K = D.CLASSES[o.cls], fam = K ? K.fam : 'metal', t = window.AFKBody ? window.AFKBody.showTier(o.cls) : 1, g = { weapon: { tier: t, rar: 0 } };
       if (K && K.offhand) g.offhand = { tier: t, rar: 0 };
       ['chest', 'legs', 'feet', 'hands'].forEach(function (s) { g[s] = { tier: t, rar: 0, fam: fam }; });

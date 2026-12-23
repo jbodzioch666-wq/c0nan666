@@ -41,12 +41,13 @@ const out = path.resolve(opt('out', path.join(process.env.TEMP || '.', 'afk-shot
       sc.add(h.object3D); await h.ready; f.ready = true; h.play('idle'); h.update(0.016); const bo = AFKScene.bodyOpt(spec, look, false); if (q.rest) bo.rest = true;
       BODY.set(f, AFKBody.pick(spec, false), bo); await BODY.ready(f); for (let k = 0; k < 90; k++) { h.update(1 / 60); BODY.update(f, 1 / 60); }
       h.object3D.traverse((m) => { if (m.isMesh) m.castShadow = true; }); h.object3D.rotation.y = { front: 0.42, back: Math.PI + 0.35, side: Math.PI / 2, left: -0.75 }[q.view] || 0;
+      const bx = new T.Box3(); h.object3D.updateMatrixWorld(true); h.object3D.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && /^afkGear:/.test(m.name) && m.visible) bx.expandByObject(m, true); });   // (what is held: a tall staff, a long axe)
       const bh = f.afkBody ? (f.h.e.dcH || 0.86) : h.height, C = { true: [0.72, 0.62], chest: [0.72, 0.5], head: [0.92, 0.32], legs: [0.28, 0.6], gear: [0.55, 0.85] }[q.close];
-      const cy = C ? C[0] * bh : bh * 0.52, hh = C ? C[1] * bh : bh * 1.26, dist = hh / 2 / Math.tan(10 * Math.PI / 180); cam.position.set(0, cy + dist * 0.15, dist); cam.lookAt(0, cy, 0);
+      const cy = C ? C[0] * bh : bh * 0.52, hh = C ? C[1] * bh : Math.max(bh * 1.26, bx.isEmpty() ? 0 : Math.max((bx.max.y - cy) * 2.12, Math.max(-bx.min.x, bx.max.x) * 2.75 * q.H / q.W)), dist = hh / 2 / Math.tan(10 * Math.PI / 180); sc.fog.near = dist + 0.2; sc.fog.far = dist + 2.4; cam.position.set(0, cy + dist * 0.15, dist); cam.lookAt(0, cy, 0);
       R.render(sc, cam);
       const cx = (i % cols) * q.W, y0 = Math.floor(i / cols) * (q.H + LB); x.drawImage(cv, cx, y0, q.W, q.H);
-      const nm = D.TIERS[t - 1], name = (nm && (nm.ore || nm.name)) || 'Tier ' + t, lv = nm && (nm.lvl || nm.level); x.textAlign = 'center'; x.fillStyle = '#e8d9b8'; x.font = '600 21px Georgia, serif'; x.fillText(name, cx + q.W / 2, y0 + q.H + 23); x.fillStyle = '#8d8778'; x.font = '15px Georgia, serif'; x.fillText('Level ' + lv + ' - tier ' + t, cx + q.W / 2, y0 + q.H + 43);
-      const gi = BODY.gearInfo(f); wear.push(t + ': ' + BODY.info(f) + ' ' + (gi ? [gi.helm, gi.cape, gi.weapon, gi.shield, gi.offhand].filter(Boolean).join(' ') : ''));
+      const nm = D.TIERS[t - 1], fk = { metal: 'ore', hide: 'lea', cloth: 'fibre' }[K.fam], name = (nm && nm[fk]) || 'Tier ' + t, lv = nm && (nm.lvl || nm.level); x.textAlign = 'center'; x.fillStyle = '#e8d9b8'; x.font = '600 21px Georgia, serif'; x.fillText(name, cx + q.W / 2, y0 + q.H + 23); x.fillStyle = '#8d8778'; x.font = '15px Georgia, serif'; x.fillText('Level ' + lv + ' - tier ' + t, cx + q.W / 2, y0 + q.H + 43);
+      const gi = BODY.gearInfo(f); wear.push(t + ': ' + BODY.info(f) + ' ' + (gi ? ['helm', 'hood', 'cape', 'cloak', 'weapon', 'shield', 'offhand', 'bow', 'quiver', 'book', 'censer'].map((k) => gi[k]).filter(Boolean).join(' ') : ''));
       BODY.detach(f); sc.remove(h.object3D); try { h.dispose(); } catch (e) { /* ignore */ }
     }
     return { png: sheet.toDataURL('image/png'), wear, programs: R.info.programs.length };
