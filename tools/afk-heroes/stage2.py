@@ -336,7 +336,7 @@ bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.pack_islands(rotate=True, margin=float(os.environ.get('UVGAP', '0.002')))
 bpy.ops.object.mode_set(mode='OBJECT')
 if os.environ.get('KEEPHEAD'):
-    q_ = np.empty(len(lm.loops) * 2, np.float32); lm.uv_layers.active.data.foreach_get('uv', q_); np.save(os.path.join(outd, name + '_headuv.npy'), q_.reshape(-1, 3, 2)[nb_:]); bm = bmesh.new(); bm.from_mesh(lm); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i_] for i_ in range(nb_, len(bm.faces))], context='FACES'); bm.to_mesh(lm); bm.free(); lm.update(); print('body again', len(lm.polygons), len(lm.vertices), nv)
+    q_ = np.empty(len(lm.loops) * 2, np.float32); lm.uv_layers.active.data.foreach_get('uv', q_); np.save(os.path.join(outd, name + '_headuv.npy'), q_.reshape(-1, 3, 2)[nb_:]); bm = bmesh.new(); bm.from_mesh(lm); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i_] for i_ in range(nb_, len(bm.faces))], context='FACES'); bm.verts.ensure_lookup_table(); [bm.verts.remove(v_) for v_ in list(bm.verts)[nv:]]; bm.to_mesh(lm); bm.free(); lm.update(); print('body again', len(lm.polygons), len(lm.vertices), nv)
 lm.vertices.foreach_set('co', L0.ravel()); lm.update()
 img = bpy.data.images.new(name + '_col', RES, RES); img.colorspace_settings.name = 'sRGB'
 nim = bpy.data.images.new(name + '_nrm', RES, RES); nim.colorspace_settings.name = 'Non-Color'
