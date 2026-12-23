@@ -88,8 +88,17 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     1.7, Half-Orc 2.1, Dwarf 3.9, Gnome 2.4, Halfling 2.0, Tiefling 1.8, Dragonborn 1.8; the Wood Elf 1.2 passes), and on the
     Half-Orc and Dragonborn an elbow goes straight for a moment and the Half-Orc's right hand turned 73 degrees in a frame.
     The trunk is an ellipse fit, not the skin itself, and the vest and shirt are not in it.
+  - **Finished for the game (2026-12-23, last round)**: the elbow and roll table is made a few milliseconds a frame (a generator,
+    about 70 to 130 ms in all, slices of 4 to 6 ms on this PC, once 20 and 25 ms in a loaded test run; until it is done, about half
+    a second, the figure stays in DC3D's own pose and then eases into the stroke over 0.3 s (`K2.tk`: going straight from body3d's
+    own search to the table turned the forearm 123 degrees in a frame, which the `twist` test caught); its key has the body in it (`K2.bodyN`), so a hero in another shape or with another
+    tool gets its own. The head is held where the stroke lands from 0.035 s before the blow (eased: the Half-Orc's right hand
+    leapt 63 to 73 degrees in the frame of the blow), and no arm is drawn out straight (the grip at most 0.8 of the arm from its
+    shoulder outside the blow). Clearance in the test: 2.5 cm (about 2 cm is left as the far arm crosses the chest in the strike,
+    accepted). **Known fault, the Dwarf**: his far arm reads up to 4.6 cm inside the fitted trunk 0.13 s before the blow (the test
+    allows him 5 cm); from six sides it is before the vest and cannot be seen.
   - The swing is level, round the body (a felling stroke): from the side the last 0.05 s shows the haft level and shortening, not
-    coming down. Only woodcutting was tested and filmed; the other trades were not run.
+    coming down. Only woodcutting was filmed; of the other trades only the named tests were run (work-poses, work-small, work-tools, hands-work).
   - A fast action squeezes the whole stroke (as the old keys were): at the quickest tools it is frantic.
   - Old and new stand the hero in different places (each by its own impact), so switching `AFKMotion.off` moves him a step.
 - **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and

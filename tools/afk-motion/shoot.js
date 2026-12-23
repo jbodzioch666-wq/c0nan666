@@ -45,7 +45,8 @@ async function moments(page, list, each) {
       await H.chop(page, cls); await H.hold(page);
       await setOld(page, args.includes('--old'));
       await H.step(page, 1 / 60, 30);
-      await moments(page, [t], async () => {
+      await page.evaluate((t) => { for (let n = 0; n < 4000; n++) { window.__frame(1 / 60); if (Math.abs(__afk.scene.info().work.t - t) < 0.012) return; } throw new Error('look: never at ' + t); }, t);
+      await (async (each) => each())(async () => {
         for (const yaw of (argv[3] ? [+argv[3]] : [-1.2, -0.8, -0.45, 0, 0.4])) { await cam(page, Object.assign({}, CLOSE, { yaw })); await grab(page, path.join(out, 'look_' + cls + '_' + t + '_' + yaw + '.png'), CLOSE_BOX); }
         await cam(page, null); await grab(page, path.join(out, 'look_' + cls + '_' + t + '_game.png'), GAME_BOX);
         console.log(JSON.stringify(await page.evaluate(() => __afk.scene.info().work)));
