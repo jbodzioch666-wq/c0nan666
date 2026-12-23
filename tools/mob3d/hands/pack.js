@@ -1,0 +1,8 @@
+// hands.json -> the table in depthcrawl.html (MOBK_HANDS): per kit and hand the points that move, each entry's places as steps of STEP from the packed ones
+const W=require('./work.js'),fs=require('fs'),z=require('zlib'),{prep}=require('./prep.js');const H=JSON.parse(fs.readFileSync(W+'/hands.json')),STEP=.0003,by={};
+for(const k in H){const [kit,s,w]=k.split('|');((by[kit]=by[kit]||{})[s]=by[kit][s]||{})[w]=H[k];}
+const head={step:STEP,kits:{}},body=[];const vi=n=>{while(n>127){body.push(n&127|128);n>>>=7;}body.push(n);};
+for(const kit of Object.keys(by).sort()){const K=prep(kit,0).K,o=head.kits[kit]={};for(const s in by[kit]){const E=by[kit][s],ids=new Set(),D={};for(const w in E){const e=E[w],d=D[w]=new Map();e.mem.forEach((m,i)=>{for(const v of m){const q=[0,1,2].map(k=>Math.round((e.W[k]+e.out[i][k]-K.pos[v*3+k])/STEP));if(q.some(x=>x))d.set(v,q);if(q.some(x=>x))ids.add(v);}});}
+  const I=[...ids].sort((a,b)=>a-b);let l=0,h=2166136261;const raw=K.raw;for(const v of I)for(let k=0;k<3;k++)h=Math.imul(h^raw[v*3+k],16777619)>>>0;o[s]={n:I.length,h,e:[]};for(const v of I){vi(v-l);l=v;}
+  for(const w in E){const e=E[w],r={w};if(e.mode){if(e.mode!=='open'){r.c=e.c.map(x=>+x.toFixed(4));r.h=e.h.map(x=>+x.toFixed(4));}}else if(w!=='open')r.t=e.shift.map(x=>+x.toFixed(4));o[s].e.push(r);for(let k=0;k<3;k++){let p=0;for(const v of I){const q=(D[w].get(v)||[0,0,0])[k],d=q-p;p=q;vi(d<0?-d*2-1:d*2);}}}}}
+const j=Buffer.from(JSON.stringify(head)),b=Buffer.concat([Buffer.from(Uint32Array.of(j.length).buffer),j,Buffer.from(body)]),c=z.deflateRawSync(b,{level:9}).toString('base64');fs.writeFileSync(W+'/table.txt',c);console.log('entries',Object.keys(H).length,'raw',b.length,'b64',c.length);

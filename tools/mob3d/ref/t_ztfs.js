@@ -1,0 +1,17 @@
+// probe: the bare tiefling's skinned body in arm poses (RS-955), shots/ztfs_m.jpg, ztfs_f.jpg
+const fs = require('fs'), SHOTS = require('path').join(__dirname, 'shots');
+module.exports = async page=>{ page.setDefaultTimeout(0); const errs = []; page.on('pageerror', e=>errs.push(String(e).slice(0, 300)));
+  const r = await page.evaluate(async ()=>{ const T = THREE, shots = {}; goToCharCreate(); ccBegin(); if (G.ui==='worldPreview') confirmWorldPreview(); setUi('playing');
+    const TS = 480, cv = document.createElement('canvas'); cv.width = TS; cv.height = TS; const R = new T.WebGLRenderer({ canvas:cv, antialias:true, preserveDrawingBuffer:true }); R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping;
+    const sc = new T.Scene(); sc.background = new T.Color(0x56664a); sc.add(new T.HemisphereLight(0xdfe8ff, 0x3a3028, 1.0)); const d = new T.DirectionalLight(0xfff0d8, 2.4); d.position.set(-1, 2, 4); sc.add(d); const d2 = new T.DirectionalLight(0xfff0d8, 1.2); d2.position.set(1, 2, -4); sc.add(d2); const cam = new T.PerspectiveCamera(16, 1, 0.01, 80);
+    const poses = [a=>{}, a=>{ a.sh.rotation.x = -1.1; }, a=>{ a.sh.rotation.z = a.s*1.2; }, a=>{ a.sh.rotation.z = a.s*2.5; }, a=>{ a.sh.rotation.x = -0.5; a.el.rotation.x = -1.6; }, a=>{ a.sh.rotation.x = 0.8; }];
+    const views = [[0, 0.03, 1.55], [0, 0.05, -1.55], [1.1, 0.1, 1.1], [-1.2, 0.02, -0.9]];
+    for (const cfg of [{ fem:false }, { fem:true }, { fem:false, gloves:{ col:'#4a3420', kind:'leather' }, k:'g' }]){ const fem = cfg.fem; const o = Object.assign({ tfl:1, skin:'#b05050', iris:'#e0a020', hair:'#1c1612', hairStyle:'bald', outfit:'none', legWear:'skin', dwfC:TFL_CLOTH[0], dwfG:TFL_TRIM[0], leafDress:0, tail:'spade', fem, openHand:true }, cfg.gloves ? { gloves:cfg.gloves } : {}); Object.assign(o, tieflingLook(o)); delete o.eyes; const e = m3dInstance({}, HUM(o)); sc.add(e.holder);
+      const big = document.createElement('canvas'); big.width = TS*poses.length; big.height = TS*views.length; const bx = big.getContext('2d');
+      poses.forEach((P, pi)=>{ m3dPoseHumanoid(e.rig, 1.3, 0, 0, 0, 0, e); for (const a of e.rig.arms) P(a); const yc = 0.56;
+        views.forEach((v, vi)=>{ cam.position.set(v[0], yc + v[1], v[2]); cam.lookAt(0, yc, 0); R.render(sc, cam); bx.drawImage(cv, pi*TS, vi*TS); }); });
+      { m3dPoseHumanoid(e.rig, 1.3, 0, 0, 0, 0, e); const nb = document.createElement('canvas'); nb.width = TS*6; nb.height = TS*3; const nx = nb.getContext('2d'), c2 = new T.PerspectiveCamera(5.5, 1, 0.01, 80); let hd = null; e.holder.traverse(q=>{ if (q.userData && q.userData.part==='head' && !hd) hd = q; }); const bs = []; e.holder.traverse(q=>{ if (q.isSkinnedMesh && q.userData.part && q.userData.part.startsWith('bodyB')) bs.push(q); });
+        [0, 1, 2].forEach(row=>{ const hp = hd ? hd.parent : null; if (hp) hp.visible = row!==1; bs.forEach(q=>{ q.visible = row!==2; }); [[0, 0.02, 1.6], [1.6, 0.02, 0], [0, 0.04, -1.6], [0.6, -0.5, 1.4], [-1.2, 0.3, -1.1], [1.2, 0.1, 1.1]].forEach((v, vi)=>{ c2.position.set(v[0], 0.645 + v[1], v[2]); c2.lookAt(0, 0.645, 0); R.render(sc, c2); nx.drawImage(cv, vi*TS, row*TS); }); }); shots[(cfg.k || (fem ? 'f' : 'm')) + 'n'] = nb.toDataURL('image/jpeg', 0.92); }
+      shots[cfg.k || (fem ? 'f' : 'm')] = big.toDataURL('image/jpeg', 0.92); sc.remove(e.holder); }
+    return { shots }; });
+  for (const [k, v] of Object.entries(r.shots)) fs.writeFileSync(SHOTS + '/ztfs_' + k + '.jpg', Buffer.from(v.split(',')[1], 'base64')); if (errs.length) console.log('ERRS', errs.join(' | ')); };
