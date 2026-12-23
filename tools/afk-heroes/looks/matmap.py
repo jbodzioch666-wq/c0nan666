@@ -9,7 +9,7 @@ box [[kind, x0, y0, z0, x1, y1, z1, what] ...] (the file's frame), dirt (share o
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
 model [[kind, r, g, b, brightness from, to], ...] the materials' colours in the TRELLIS model (linear, the chroma counts; modelview.py lists them): where all its points round a texel (`modelk`; `modelsure` their share) are of one of them, that is what it is, whatever a picture says,
 dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b]], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
-gold stands out in the normal map). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
+gold stands out in the normal map). hide (true: for leather: `steel` is the main leather - it keeps its own hue, no metal; the metal and the roughness map go by it), rough and metal [rest, steel, gold, cloth, skin] over the defaults. Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
 from PIL import Image
@@ -92,11 +92,11 @@ for i, kd in enumerate((1, 2, 3)):
     key = np.c_[np.floor(Q[m] / size), np.round(Nq[m] * 1.4)].astype(int); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); cnt = np.bincount(inv); lg = np.log(L[m] + .01); mean = np.bincount(inv, weights=lg) / cnt; F = np.c_[Q[m], Nq[m] * size * 1.2]; cen = np.stack([np.bincount(inv, weights=F[:, q]) / cnt for q in range(6)], 1); g_ = cnt > 12
     dd, ix = cKDTree(cen[g_]).query(F, k=10, workers=-1); w = np.exp(-(dd / size) ** 2) * np.minimum(cnt[g_][ix], 400) + 1e-9; br = (mean[g_][ix] * w).sum(1) / w.sum(1); med = np.median(br); out = np.exp(lg - (br - med) * ev[i]) - .01
     if tn[i]: out = out * tn[i] / np.mean(np.clip(out, 0, 1))
-    hv = A[m] / np.maximum(L[m], 1e-4)[:, None]; hm = np.median(hv, 0) if kd != 1 else np.ones(3); hv = 1 * (hm + (np.clip(hv, 0, 3) - hm) * st[i]); hv /= np.maximum(hv @ Lw, 1e-4)[:, None]; lo = np.percentile(out, 0.5); hi = np.percentile(out, 99.5); new[m] = np.clip(out, lo, hi)[:, None] * hv
+    hv = A[m] / np.maximum(L[m], 1e-4)[:, None]; hm = np.median(hv, 0) if kd != 1 or O.get('hide') else np.ones(3); hv = 1 * (hm + (np.clip(hv, 0, 3) - hm) * st[i]); hv /= np.maximum(hv @ Lw, 1e-4)[:, None]; lo = np.percentile(out, 0.5); hi = np.percentile(out, 99.5); new[m] = np.clip(out, lo, hi)[:, None] * hv
 if O.get('rest'): m = K == 0; f_, c_ = O['rest']; l_ = (new[m] @ Lw)[:, None]; new[m] = np.clip(l_ + (new[m] - l_) * c_, 0, None) * f_
 sm = np.zeros((S, S, 5), np.float32); sm[have] = np.eye(5)[K]; near = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); sm = sm[tuple(near)]; sm = np.stack([ndimage.gaussian_filter(sm[..., q], 0.8) for q in range(5)], -1)
 out = C.copy(); out[have] = np.clip(srgb(new), 0, 1); out = out[tuple(near)]; Image.fromarray((out * 255 + .5).astype(np.uint8)).save(j('_col.png'))
-rough = np.array(O.get('rough', [0.74, 0.36, 0.34, 0.88, 0.68])); metal = np.array([0, 1.0, 1.0, 0, 0]); fine = np.zeros((S, S), np.float32); fine[have] = L; hr = np.zeros((S, S), np.float32); hr[have] = BU * np.clip((.16 - L) / .1, 0, 1); hr = ndimage.gaussian_filter(hr, 1.5)   # (hair and beard: matter than skin)
+rough = np.array(O.get('rough', [0.74, 0.62 if O.get('hide') else 0.36, 0.34, 0.88, 0.68])); metal = np.array(O.get('metal', [0, 0.0 if O.get('hide') else 1.0, 1.0, 0, 0])); fine = np.zeros((S, S), np.float32); fine[have] = L; hr = np.zeros((S, S), np.float32); hr[have] = BU * np.clip((.16 - L) / .1, 0, 1); hr = ndimage.gaussian_filter(hr, 1.5)   # (hair and beard: matter than skin)
 hp = fine - ndimage.gaussian_filter(fine, 4)
 for near_, mm, *_ in EM:
     t_ = np.zeros((S, S)); t_[have] = np.bincount(near_, mm, n); on = np.zeros(n, bool); on[near_[(mm > .02) & (mm < .98)]] = 1; w_ = np.zeros((S, S), bool); w_[have] = on; sm[w_] = 0; sm[w_, 2] = t_[w_]; sm[w_, 1] = 1 - t_[w_]

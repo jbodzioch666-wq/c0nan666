@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 ap = argparse.ArgumentParser()
 ap.add_argument('outd'); ap.add_argument('name'); ap.add_argument('desc')
-ap.add_argument('--col', type=int, default=2048); ap.add_argument('--nrm', type=int, default=1024); ap.add_argument('--mr', type=int, default=1024)
+ap.add_argument('--col', type=int, default=2048); ap.add_argument('--nrm', type=int, default=1024); ap.add_argument('--mr', type=int, default=1024); ap.add_argument('--q', default='86,90,90', help='WebP quality of colour, normal, metal map')
 ap.add_argument('--height', type=float, default=None, help='the body\'s height (m); default the spec\'s `height`, else 1.75 (written as h when not 1.75)')
 ap.add_argument('--art', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'afk', 'art', 'heroes'))
 a = ap.parse_args()
@@ -35,9 +35,10 @@ def tex(path, size, q_):
     if im.width != size: im = im.resize((size, size), Image.LANCZOS)
     bio = io.BytesIO(); im.save(bio, 'WEBP', quality=q_, method=6)
     return 'data:image/webp;base64,' + base64.b64encode(bio.getvalue()).decode()
-T = {'col': tex(os.path.join(a.outd, a.name + '_col.png'), a.col, 86), 'nrm': tex(os.path.join(a.outd, a.name + '_nrm.png'), a.nrm, 90)}
+QU = [int(v) for v in a.q.split(',')]
+T = {'col': tex(os.path.join(a.outd, a.name + '_col.png'), a.col, QU[0]), 'nrm': tex(os.path.join(a.outd, a.name + '_nrm.png'), a.nrm, QU[1])}
 mrp = os.path.join(a.outd, a.name + '_mr.png')
-if os.path.exists(mrp): T['mr'] = tex(mrp, a.mr, 90)
+if os.path.exists(mrp): T['mr'] = tex(mrp, a.mr, QU[2])
 o = {'box': [round(float(x), 5) for x in list(lo) + list(hi)], 'p': b(q), 'n': b(n), 't': b(t), 'uv': b(uv), 'si': b(si), 'sw': b(w8.astype(np.uint8)),
      'i': b(ix.astype(np.uint32 if i32 else np.uint16)), 'hosts': R['hosts'], 'joints': {k: [round(x, 5) for x in v] for k, v in R['joints'].items()}, 'tex': T}
 if i32: o['i32'] = True
