@@ -337,9 +337,9 @@ label { color: var(--dim); font-size: 12px; display: inline-flex; align-items: c
 .tile.empty:hover { filter: none; }
 .body { display: grid; grid-template-columns: repeat(3, 76px); grid-template-rows: repeat(4, 76px); gap: 8px; justify-content: center; margin: 4px 0 6px; }
 .body .slotbox { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.body .tile { width: 64px; height: 64px; }
+.body .tile { width: 64px; height: 64px; flex: none; }
 .body .sl, .tools .sl { font-size: 10.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; }
-.body { grid-template-rows: repeat(4, 92px); gap: 4px 10px; }
+.body { grid-template-rows: minmax(92px, auto) repeat(3, 92px); gap: 4px 10px; }
 .body .slotbox .headtog { padding: 2px 8px; font-size: 11px; white-space: nowrap; }
 .body .slotbox .headtog.on { border-color: #c89a4a; color: #f0d8a0; }
 .body .slotbox.ench .tile { box-shadow: 0 0 0 1px #9a7ae0, 0 0 10px rgba(160, 120, 240, .35); }
