@@ -458,9 +458,9 @@
     x.fillStyle = '#24160c'; x.font = 'bold 47px ' + SERIF; var L = lines(x, o.name, w - 50, 2); L.forEach(function (s, i) { x.fillText(fitText(x, s, w - 44, 47, 28, 'bold '), w / 2, 126 + i * 50); });
     var y = 126 + L.length * 50 + 24; x.font = '64px ' + SERIF; x.fillText(o.filled + ' / ' + o.n, w / 2, y + 34);
     x.fillStyle = 'rgba(70,44,20,0.28)'; x.fillRect(50, y + 62, w - 100, 13); x.fillStyle = '#6a3a1c'; x.fillRect(50, y + 62, (w - 100) * clamp(o.filled / o.n, 0, 1), 13);
-    x.fillStyle = '#3a2412'; x.font = '29px ' + SERIF; x.fillText(o.pay, w / 2, y + 118); x.fillText(o.pay2, w / 2, y + 152);
+    x.fillStyle = '#3a2412'; x.font = '29px ' + SERIF; var px = o.ready ? w * 0.38 : w / 2; x.fillText(o.pay, px, y + 118); x.fillText(o.pay2, px, y + 152);   // (room for the seal)
     grain(x, w, h, 12, false, 6);
-    if (o.ready) { x.save(); x.translate(w - 74, h - 66); x.fillStyle = '#6e1512'; x.beginPath(); for (var a = 0; a < 24; a++) { var r = 47 + (a % 3) * 3; x.lineTo(Math.cos(a / 24 * 6.283) * r, Math.sin(a / 24 * 6.283) * r); } x.fill(); x.fillStyle = '#8e2420'; x.beginPath(); x.arc(-3, -4, 35, 0, 7); x.fill(); sign(x, 'hand', -2, -2, 26, '#4c0c0a', 0.12); x.restore(); }
+    if (o.ready) { x.save(); x.translate(w - 66, h - 60); x.fillStyle = '#6e1512'; x.beginPath(); for (var a = 0; a < 24; a++) { var r = 47 + (a % 3) * 3; x.lineTo(Math.cos(a / 24 * 6.283) * r, Math.sin(a / 24 * 6.283) * r); } x.fill(); x.fillStyle = '#8e2420'; x.beginPath(); x.arc(-3, -4, 35, 0, 7); x.fill(); sign(x, 'hand', -2, -2, 26, '#4c0c0a', 0.12); x.restore(); }
   }
 
   // ================================================================== the war camp
@@ -522,7 +522,7 @@
     update: function (P, dt) {
       folkFrame(P); var U = P.rlUp || {}; for (var f in U) { var u = U[f]; u.y += (P.rlWant[f] - u.y) * (1 - Math.exp(-dt * 1.6)); u.h.position.y = u.y; u.l.el.style.opacity = P.focus === 'camp' ? 1 : 0; }
       (P.rlHeaps || []).forEach(function (q, i) { if (q) q.l.el.style.opacity = P.focus === 'camp' && window.innerWidth > 820 || P.focus === 'heap' + i ? 1 : 0; });   // (a phone has no room for four at once)
-      if (P.rlMountL) P.rlMountL.el.style.opacity = P.focus === 'mount' ? 1 : 0;
+      if (P.rlMountL) P.rlMountL.el.style.opacity = P.focus === 'mount' ? 1 : 0; if (P.focus !== 'camp' && P.rlFolk && P.rlFolk[0]) P.rlFolk[0].l.el.style.opacity = 0;   // (named in the whole camp only)
     },
     info: function (P) { var U = P.rlUp || {}, b = {}; for (var f in U) b[f] = +U[f].h.position.y.toFixed(2); return { heaps: (P.rlHeaps || []).map(function (q) { return q ? { id: q.id, n: q.list.length } : null; }), banners: b, want: P.rlWant || null, mount: !!P.rlMount, mate: P.rlFolk && P.rlFolk[0] ? P.rlFolk[0].o.name : null }; }
   });
