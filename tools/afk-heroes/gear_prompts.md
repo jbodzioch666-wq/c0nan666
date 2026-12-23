@@ -523,3 +523,8 @@ side renders (pictures.sh, last part), then `lay paint`. Work folder `~/Tools/co
 - Weapons whose head runs along Z in the game: keep the picture's frame until packgear.py, `--rot=Y,-90` there.
 - `worn_gear.js outprefix vow3 --fit='{...}' --tier=8 --shots=q,s,b,hq,hs,hb` shows the pieces worn before body3d.js has their numbers (it writes them into NEWFIT for that page only). Caps and open helms sit by `helm.seat` (the rim's inner half width, front and back in the
   art's own metres); `w` brought them down over the eyes. NEWFIT lies over the design's numbers: set what the new piece does not want to null (`shape`). `hem` 0.09 for the Dwarf's hair.
+- A helm for a long-haired head: the neck guard short behind (its hem over the nape), cheek plates that end at the mouth and splay a little. Longer ones let the neck through, press the hair away from the nape and draw the braids out in flat strips.
+  `rays.py` `move` redraws the points after the bake (no Blender, no lock). `hem` 0.03-0.09: try two or three. `seat` rim = the brow's lower edge; look from the front (`hf`): eyes and brows must be free.
+- A piece modelled from a `tinted` (blue) picture: give finish.py `"red":[90,99]`, else its steel counts as dyed cloth. A speckled mask makes the file 0.5 MB larger (it is lossless).
+- Fits found (NEWFIT, over the design's): vow1 helm seat at 0.078 room 0.006 rim [0.126, 0.127, -0.127, -0.06], gap 0.008, hem 0.09; vow3 seat at 0.078 room 0.01 rim [0.096, 0.12, -0.115, 0], gap 0.004, hem 0.03; vow4 seat at 0.076 room 0.013 rim [0.104, 0.118,
+  -0.104, 0.009], gap 0.003, hem 0.05; all w 1, top 0, shrink 1, snout 1, small.shrink 1, shape null. Hammers: grip 0.06, 0.05, 0.05, shape null. Shields: the design's 0.66 m.
