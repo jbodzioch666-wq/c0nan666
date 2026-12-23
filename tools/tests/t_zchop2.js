@@ -37,7 +37,7 @@ const run = async (page, opt)=>{ opt = opt || {}; await shotlib.install(page); i
           for (let dx=-1;dx<=1;dx++) for (let dy=-1;dy<=1;dy++){ const z = grids[j].get((cx + dx)*4096 + cy + dy); if (z!==undefined){ n++; if (z > zf) zf = z; } } if (n >= 5 && zf > q.z) b = Math.max(b, (zf - q.z)/H); } return b; };
       const res = { swing:r.swing, skin:nSkin, H:+H.toFixed(3), fist:0, shaft:0, at:0, fistW:0, shaftW:0, atW:0, guard:0, gap:0, gapBlow:0, moved:0, rows:[], tipHit:null, tipLow:null, fistHit:null, turn:0, turnAt:0, headGap:9, armGap:9, headAt:0 }, tip0 = new T.Vector3(), D0 = [], D1 = [new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()], w2 = new T.Vector3();
       for (let i=0;i<=100;i++){ const a = i/100, C = m3dAtkCurve(a); e.fol = C.fol; m3dPoseHumanoid(r, 1, 0, C.wind, C.strike, 0, e); hold.updateMatrixWorld(true);
-        const sy = R.sh.getWorldPosition(v).y, fR = R.hand.localToWorld(P.set(0, -0.04, 0)).clone(), fL = L.hand.localToWorld(P.set(0, -0.04, 0)).clone();
+        const sy = R.sh.getWorldPosition(v).y, fR = R.hand.localToWorld(P.set(0, -0.04, 0)).clone(), fL = L.hand.localToWorld(r.g2c ? P.copy(r.g2c) : P.set(0, -0.04, 0)).clone();   /* (RS-991: a kit's closed fist has its own middle) */
         let bf = 0, bs = 0; for (const f of [fR, fL]) bf = Math.max(bf, behind(f));
         for (const p of pts){ const w = R.hand.localToWorld(p.clone()); bs = Math.max(bs, behind(w)); }
         const tip = R.hand.localToWorld(P.copy(tipL)).clone(), hz = r.hips.getWorldPosition(v).z;

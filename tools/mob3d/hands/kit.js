@@ -1,0 +1,6 @@
+const fs=require('fs'),vm=require('vm'),L=fs.readFileSync(__dirname+'/../../../depthcrawl.html','utf8').split('\n');
+const a=L.findIndex(l=>l.startsWith('const zInflate')),b=L.findIndex((l,i)=>i>a&&l.startsWith('})();')),c=L.findIndex(l=>l.startsWith('function mobkData')),d=L.findIndex((l,i)=>i>c&&/^}|\}$/.test(l)&&L[i+1]&&/^(function|\/\*|const|let)/.test(L[i+1]));
+const ctx={atob,TextDecoder,TextEncoder,btoa,console};vm.createContext(ctx);vm.runInContext(L.slice(a,b+1).join('\n')+'\n'+L.slice(c,d+1).join('\n'),ctx);
+module.exports=n=>{let out;ctx.mobkLoaded=(a,b,r)=>{out={n:a,b,R:r}};vm.runInContext(fs.readFileSync((module.exports.dir||__dirname+'/../../../models/')+n+'.js','utf8'),ctx);
+ ctx._b=out.b;const S=out.S=vm.runInContext('mobkData(_b).skin',ctx),B=s=>{if(typeof s!=='string')return s;return new Uint8Array(Buffer.from(s,'base64'))};const p=B(S.p),q=new Uint16Array(p.buffer.slice(p.byteOffset,p.byteOffset+p.byteLength)),i=B(S.i);
+ out.raw=q;out.pos=new Float32Array(q.length);for(let k=0;k<q.length;k++)out.pos[k]=S.lo[k%3]+q[k]/65535*(S.hi[k%3]-S.lo[k%3]);out.index=new Uint16Array(i.buffer.slice(i.byteOffset,i.byteOffset+i.byteLength));out.si=B(S.j);out.sw=B(S.w);return out;};
