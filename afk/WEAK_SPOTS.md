@@ -66,6 +66,15 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **The bare left hand on the bench** lies on slightly curled fingers, 1-3 cm over the board; there is no cloth, plank or hide under it. The needle is hard to see in the fist.
 - **Leather apron**: flat facets at its hips; its side corners stand off the hip a little from behind.
 
+## 3D places (house, 2026-12-22)
+
+- House: the hero's way is a list of points by hand (house3d STAND `via`): new furniture must keep clear of it. The far meadow is plain and dark; trophies are small at 1600x900.
+- House: lamps throw no shadows (point lights are unshadowed everywhere in AFK), so light passes the walls between rooms a little.
+- First opening of the house (as of a trade's place) still has single long frames of 100-260 ms while shaders and 2048 pictures go to the card.
+- Props: `loom_big`'s pattern is soft blotches; `forge_bellows` reads as a barrel; `copper_still` lost its hammer marks, its flask is opaque; `herb_bed`'s plants are photographs on crossed cards (close up they show);
+  a pale patch on `dog_kennel`'s roof; two `bookcase_full` side by side are the same.
+- Test `work-small` takes 2.5 minutes in one block: split it by race as hero-body was.
+
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
 - **Depthcrawl tests that fail without being on its known list** (2026-12-21): `rs438` and `rs964` fail on RS-985 and RS-987 alike;
@@ -108,6 +117,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 - Realistic bodies: all eight classes and all eight races are done (the Dragonborn Lanternbearer and the Dragonborn work
   body 2026-12-21, the last). DC3D's figure is now only the fallback when `AFKBody.pick` gives nothing.
-- Realm pages have no 3D; the Exchange's mounts and wolf coats are kept but not shown in the scene.
+- Realm pages have no 3D; (being built, 2026-12-22).
 - Most v2 icons are missing from `afk/icons/` (tiles fall back to initials).
-- A 3D house; the quest tracker could list a second quest.
+- The quest tracker could list a second quest.

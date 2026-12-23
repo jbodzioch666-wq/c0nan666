@@ -451,3 +451,18 @@ for the other gear + ", no head, no mannequin, no face". gen.py / edit.py 1024x1
   nasal bar, no cheek plates, no face guard, the whole front wide open and empty, the dark leather lining inside visible, front three-quarter view" + the headwear suffix); TRELLIS as the others (54 s). The
   picture's pointed cheek plates and its lopsided neck guard are cut to one line round the head (`cut`, the last 7 mm drawn up to it by `move` as a rolled rim), the spike pressed to 0.3 of its height.
   `solid` 0.004: with 0.0015 a third of the normals came out broken after the cut.
+
+## House furniture (2026-12-22, tools/afk-props)
+
+- Suffix of every prompt: `S` in pieces.py. FLUX.2 klein, 3 pictures a piece at 1024 x 1024 (tall 896 x 1184, wide 1184 x 896), seeds 61000 + 100 x the piece's place + k.
+- TRELLIS.2 by `to3d_up.py --trellis --seed 42 --up 1024 --remesh 1024 --faces 800000` (45-110 s a piece); the solid remesh gives gear.py a clean closed mesh, so no `solid` / `remesh`
+  there and 99% of the normals are good. gear.py about a minute.
+- packprop.py `tone` 0.5: the pictures' studio light brought down; at 1.0 grey stone came out near white in the game's lights.
+- Decimation: a piece half boards, half leaves or strings (a floor loom with its warp, wicker, plants, hanging herbs) stalls at 17000-48000 triangles and eats the flat boards first. `propgear.py` (gear.py
+  with `parts` [[where, triangles, voxel, thicken]]) decimates each part on its own; the herbs of `herb_shelf` 7 mm voxels, thickened 10 mm. Wicker: `remesh` 0.0045, `solid` 0.004. Better still: ask
+  FLUX for closed shapes ("plump bundles, each one compact solid drop shape", "one flat taut piece of cloth, no loose threads").
+- Loom: two floor looms failed on their threads (seeds 61902, 64851); the upright tapestry loom (64901) has none.
+- Plants: `plants.py`. TRELLIS leaves are torn shells, closed up they look like cabbages. The bed is `herb_box` (empty, 65500) with photographs of single plants (cut out by matte.py) on three crossed cards each: 252
+  triangles; file `{on: 'herb_box', cards}`, props3d.js loads the box itself. Flax does not work this way: its thin stems vanish at a distance (alpha test).
+- An opening drawn black (the first kennel) comes back as a closed door: the picture must show the inside. TRELLIS adds what it cannot see: a second pipe behind the still (`cut`), a second lock on the chest.
+- packprop.py `paint` for colours TRELLIS lost (coins, brass, hanging herbs), `metal` by place and colour, `squash` (the desk's candle was half a metre), `scale`. It lowers the colour map until the file is under 1000 KB.

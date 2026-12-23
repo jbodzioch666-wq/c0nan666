@@ -258,7 +258,7 @@
 
   function create(game) {
     var ui = {}, feed = [], marks = {}, portraits = {}, popAt = null;
-    var st8 = { page: 'combat', inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon',
+    var st8 = { page: 'combat', spot: {}, placeOff: null, inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon',
       qband: null, qshow: {}, temper: 'weapon', trackHide: null, loMsg: null, rename: null, navShut: {}, who: false };
     var sig = { nav: '', card: '', guide: '', page: '', inv: '', log: '', track: '' };
     var el = {
@@ -325,8 +325,9 @@
       s = pageSig(S, v); if (s !== sig.page) { sig.page = s; renderPage(S); }
       s = invSig(S, v); if (s !== sig.inv) { sig.inv = s; renderInv(S, v); }
       if (sig.log === '') { sig.log = 'x'; renderLog(); }
+      placeNav();
     };
-    ui.refresh = function () { for (var k in sig) sig[k] = ''; qSeeded = false; };
+    ui.refresh = function () { for (var k in sig) sig[k] = ''; qSeeded = false; ui.placeDirty = true; };
     // the quests' progress as last seen (a log line when an objective finishes)
     var qSeeded = false;
     function seedProg(S) { qSeeded = true; for (var id in S.quests.active) qProg[id] = S.quests.active[id].slice(); }
@@ -372,7 +373,64 @@
     // the place the open page shows in the scene (a trade's work place at the page's tier, the Combat page's zone) for VIEW_MS after
     // the left-menu click (or a band / zone / tier pick); null otherwise. main.js shows it when it is not where the hero is working.
     var VIEW_MS = 15000;
+    // the 3D places (places3d.js): the page -> { id, focus }; a realm page brings its own (realmui.js: pages[p].place(S), placeData(id, S))
+    var PLACE_OF = {
+      house: function () { return { id: 'house', focus: st8.spot.house || null }; }
+    };
+    function placeOf() {
+      var S = game.state, p = st8.page, f = PLACE_OF[p] || (RX && RX.pages[p] && RX.pages[p].place), r = S && f ? f(S) : null;
+      return r && window.AFKPlaces && window.AFKPlaces.get(r.id) ? r : null;
+    }
+    // plain JSON of the state the place shows
+    ui.placeData = function (id) {
+      var S = game.state; if (!S) return null;
+      if (id === 'house') return houseData(S);
+      return RX && RX.placeData ? RX.placeData(id, S) : null;
+    };
+    ui.placeLeave = function () { st8.placeOff = st8.page; };
+    ui.taskName = function (t) { return taskName(t); };
+    // look at a spot of the shown place (the arrows on the banner, a room's card)
+    ui.placeSpot = function (id, spot) { st8.spot[id] = spot; st8.placeOff = null; ui.placeDirty = true; };
+    ui.placeStep = function (d) {
+      var r = placeOf(); if (!r) return; var def = window.AFKPlaces.get(r.id), o = def.order || []; if (!o.length) return;
+      var i = Math.max(0, o.indexOf(r.focus || def.first || o[0])); ui.placeSpot(r.id, o[(i + d + o.length) % o.length]);
+    };
+    // the part of the banner no card lies over, as shares of it: { x0, x1, y0, y1 } (looked up twice a second)
+    var freeAt = 0, freeR = { x0: 0.03, x1: 0.97, y0: 0.05, y1: 0.95 };
+    ui.freeRect = function () {
+      var now = performance.now(); if (now - freeAt < 500) return freeR; freeAt = now;
+      var b = el.card.parentNode.getBoundingClientRect(); if (!b.width || !b.height) return freeR;
+      var x0 = 0.02, y0 = 0.05, x1 = 0.98, cards = [el.card, document.getElementById('qTrack')], small = b.width < 560;
+      cards.forEach(function (c) {
+        if (!c) return; var q = c.getBoundingClientRect(); if (!q.width || !q.height) return;
+        if (small) y0 = Math.max(y0, Math.min(0.4, (q.bottom - b.top) / b.height));   // (a phone: the cards lie side by side along the top)
+        else x0 = Math.max(x0, Math.min(0.45, (q.right - b.left + 8) / b.width));
+      });
+      freeR = { x0: x0, x1: x1, y0: y0, y1: 0.93 }; return freeR;
+    };
+    // the arrows over the banner with the spot's words between them
+    var navEl = null;
+    function placeNav() {
+      var pv = ui.viewPlace(); if (st8.page === 'house') markRoom(pv);
+      var def = pv && pv.mode === 'place' ? window.AFKPlaces.get(pv.id) : null, on = !!(def && def.order && def.order.length);
+      if (!on) { if (navEl) navEl.style.display = 'none'; return; }
+      if (!navEl) {
+        navEl = document.createElement('div'); navEl.className = 'placenav'; navEl.innerHTML = '<button data-d="-1" title="Previous (left arrow)" aria-label="Previous">&#8249;</button><span></span><button data-d="1" title="Next (right arrow)" aria-label="Next">&#8250;</button>';
+        navEl.addEventListener('click', function (e) { var b = e.target.closest('[data-d]'); if (b) ui.placeStep(+b.getAttribute('data-d')); }); el.card.parentNode.appendChild(navEl);
+      }
+      navEl.style.display = ''; var f = pv.focus || def.first || def.order[0], t = def.label ? def.label(f, ui.placeData(pv.id)) : '';
+      if (sig.placeNav !== t) { sig.placeNav = t; navEl.children[1].textContent = t; }
+    }
+    // the card of the room the banner looks at is marked
+    function markRoom(pv) { var f = st8.page === 'house' && pv && pv.mode === 'place' ? pv.focus || 'hearth' : ''; Array.prototype.forEach.call(el.page.querySelectorAll('.room'), function (c) { c.classList.toggle('seen', c.getAttribute('data-room') === f); }); }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      var pv = ui.viewPlace(); if (!pv || pv.mode !== 'place' || !document.getElementById('modal').classList.contains('hidden')) return;
+      ui.placeStep(e.key === 'ArrowLeft' ? -1 : 1); e.preventDefault();
+    });
     ui.viewPlace = function () {
+      var pl = st8.placeOff === st8.page ? null : placeOf();
+      if (pl) return { mode: 'place', id: pl.id, focus: pl.focus || null };   // (for as long as the page is open)
       if (!st8.viewAt || Date.now() - st8.viewAt > VIEW_MS) return null;
       if (D.TRADES[st8.page]) return st8.viewTierOf === st8.page ? { mode: 'work', trade: st8.page, tier: st8.viewTier || 1 } : null;   // (once the page has drawn)
       if (st8.page === 'combat' && st8.viewZone) return { mode: 'fight', zone: st8.viewZone };
@@ -380,7 +438,7 @@
     };
     ui.page = function (name) {
       if (!PAGE_NAME[name]) return;
-      st8.page = name; delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
+      st8.page = name; st8.placeOff = null; delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
       st8.viewAt = Date.now();   // (the scene shows this page's place for a while: ui.viewPlace)
       if (st8.mobile !== 'tasks' && window.innerWidth <= 820) ui.mobile('tasks');
     };
@@ -917,6 +975,24 @@
         }).join('') + '</div>';
       }).join('') + '</div>';
       return h;
+    }
+
+    // a room's card under the mouse (resting there a moment), or clicked, turns the banner to that room
+    var hovRoom = null, hovT = 0;
+    el.page.addEventListener('mousemove', function (e) {
+      var c = st8.page === 'house' && e.target.closest('.room'), id = c ? c.getAttribute('data-room') : null; if (id === hovRoom) return;
+      hovRoom = id; clearTimeout(hovT); if (id) hovT = setTimeout(function () { if (hovRoom === id && st8.page === 'house' && st8.placeOff !== 'house') ui.placeSpot('house', id); }, 220);
+    });
+    el.page.addEventListener('mouseleave', function () { hovRoom = null; clearTimeout(hovT); });
+    el.page.addEventListener('click', function (e) { var c = st8.page === 'house' && e.target.closest('.room'); if (c) ui.placeSpot('house', c.getAttribute('data-room')); });
+    // the hero's house as the 3D place shows it (house3d.js): plain JSON of the save
+    function houseData(S) {
+      var g = {}; ['weapon', 'offhand', 'head', 'chest', 'legs', 'hands', 'feet'].forEach(function (sl) { var it = S.gear[sl]; if (it) g[sl] = { base: it.base, tier: it.tier, rar: it.rar, fam: it.fam || (D.BASES[it.base] && D.BASES[it.base].fam) || null }; });
+      var rooms = {}; D.ROOM_IDS.forEach(function (k) { rooms[k] = S.house[k] || 0; });
+      var un = (S.realm && S.realm.unlocks) || [], fam = S.pet ? S.pet.fam : null, coat = null;
+      un.forEach(function (u) { if (D.UNLOCKS[u] && D.UNLOCKS[u].pet === fam) coat = u; });
+      return { open: S.hero.lvl >= C.houseLvl, openAt: C.houseLvl, rooms: rooms, cls: S.cls, people: S.people, gear: g, pet: fam, coat: coat, finds: Object.keys(S.collection || {}).filter(function (k) { return D.COLLECTIBLES[k]; }).sort(),
+        rich: S.coins < 100 ? 0 : Math.min(6, Math.floor(Math.log(S.coins) / Math.LN10) - 1) };   // (coins by the power of ten: the vault's heap)
     }
 
     // house page ---------------------------------------------------------------------------------------------
@@ -1745,7 +1821,7 @@
           if (res && res.ok) toast((D.TOOLS[tt] ? D.TOOLS[tt].name : (SLOT_LONG[tt] || SLOT_NAME[tt]) + ' slot') + ' tempered to rank ' + res.rank + '.');
           break;
         // house
-        case 'build': var rid = id; res = game.act(function (S) { return A.buildRoom(S, rid); }); if (res && res.ok) toast(D.ROOMS[rid].name + (res.level > 1 ? ' raised to level ' + res.level : ' built') + '.'); break;
+        case 'build': var rid = id; res = game.act(function (S) { return A.buildRoom(S, rid); }); if (res && res.ok) ui.placeSpot('house', rid); if (res && res.ok) toast(D.ROOMS[rid].name + (res.level > 1 ? ' raised to level ' + res.level : ' built') + '.'); break;
         // loadouts
         case 'losave':
           var nm = (($('#loName') || {}).value || '').trim();
