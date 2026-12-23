@@ -1115,13 +1115,20 @@ async function placeUp(pg, id, focus) {
 }
 // the milliseconds a frame takes in the middle, one after the other as fast as they come, each waited for on the card (no screen rhythm in it)
 const frameMs = () => page.evaluate(() => { const s = __afk.scene, gl = s.renderer.getContext(), px = new Uint8Array(4), t = []; let dt = 0.004; for (let k = 0; k < 400; k++) { const t0 = performance.now(); if (k) dt = Math.max(0.001, (t0 - last) / 1000); var last = t0; s.frame(dt); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - t0); } return t.slice(100).sort((a, b) => a - b)[150]; });
+// the names over a place: whole inside the banner, none under a card or a box; the hero at ease there
+async function placeTidy(name) {
+  await sleep(900); const bad = await page.evaluate(() => { const s = document.querySelector('#stage').getBoundingClientRect(), B = [...document.querySelectorAll('.placenav, .viewnote, #taskCard, #qTrack')].map(n => n.getBoundingClientRect()).filter(q => q.width && q.height), o = [];
+    document.querySelectorAll('.plabel').forEach(n => { if (n.style.display === 'none' || n.style.opacity === '0') return; const q = n.getBoundingClientRect(); if (q.left < s.left - 1 || q.right > s.right + 1 || q.top < s.top - 1 || q.bottom > s.bottom + 1) o.push(n.textContent + ' out of the banner'); if (B.some(c => q.left < c.right - 1 && q.right > c.left + 1 && q.top < c.bottom - 1 && q.bottom > c.top + 1)) o.push(n.textContent + ' under a box'); });
+    const f = __afk.scene.heroFig; if (f.bodyOpt && f.bodyOpt.set && !f.bodyOpt.rest) o.push('the hero is on guard'); return o; });
+  check(!bad.length, name + ': ' + bad.join(', '));
+}
 // back to the fight: nothing of the place left in the scene or over it, as many lights as before
 async function placeGone(name, lights) {
   await sleep(2500); const inPl = await frameMs();   // (both once everything that was called in is there)
   await page.evaluate(() => __afk.ui.page('combat'));
   await waitFn(page, () => { const i = __afk.scene.info(); return !i.place && i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.foe && i.foe.ready; }, null, 60000);
-  const left = await page.evaluate(() => { const n = []; __afk.scene.scene.traverse((o) => { if (/^(afkPlace|prop:|piece:|furn:)/.test(o.name)) n.push(o.name); }); return { n, labels: document.querySelectorAll('.plabel').length, lights: __afk.scene.info().lights, ctx: __afk.scene.info().ctx.mode }; });
-  check(!left.n.length && !left.labels && left.lights === lights && left.ctx === 'fight', name + ' left behind: ' + JSON.stringify(left) + ', lights before ' + lights);
+  const left = await page.evaluate(() => { const n = []; __afk.scene.scene.traverse((o) => { if (/^(afkPlace|prop:|piece:|furn:)/.test(o.name)) n.push(o.name); }); return { n, labels: document.querySelectorAll('.plabel').length, lights: __afk.scene.info().lights, ctx: __afk.scene.info().ctx.mode, rest: !!__afk.scene.heroFig.bodyOpt.rest }; });
+  check(!left.n.length && !left.labels && left.lights === lights && left.ctx === 'fight' && !left.rest, name + ' left behind: ' + JSON.stringify(left) + ', lights before ' + lights);
   await sleep(2500); const f = await frameMs(); notes.push(name + ': ' + inPl.toFixed(2) + ' ms a frame, the Bramblewood fight right after ' + f.toFixed(2) + ' ms (' + Math.round(f / inPl * 100) + '% of its frame rate)');
   check(f / inPl >= 0.8, name + ' is slower than 80% of the fight: ' + inPl.toFixed(2) + ' ms against ' + f.toFixed(2));
 }
@@ -1139,7 +1146,7 @@ test('realm3d-market', async () => {
   await page.click('#page [data-act="mkgrp"][data-g="wood"]'); await waitFn(page, () => __afk.scene.info().place.focus === 'wood', null, 20000);
   // the merchant's page looks at the last stall
   await placeUp('merchant', 'market', 'goods');
-  await placeGone('market', L0);
+  await placeTidy('market'); await placeGone('market', L0);
 });
 
 test('realm3d-guild', async () => {
@@ -1148,6 +1155,11 @@ test('realm3d-guild', async () => {
   const want = () => page.evaluate(() => { const b = AFK.orderView(__afk.state).board; return { n: b.length, ready: b.filter(o => o.have >= o.left).length }; });
   let i = await plInfo(), w = await want(); check(i.extra.sheets === w.n && i.extra.ready === w.ready, 'sheets ' + JSON.stringify(i.extra) + ' for ' + JSON.stringify(w));
   await shot(page, '61-guild');
+  // the mouse on an order's card: its sheet; off it: the board; a click holds it there
+  const o2 = await page.evaluate(() => '' + AFK.orderView(__afk.state).board[1].id), sheetAt = (f) => waitFn(page, (f) => __afk.scene.info().place.focus === f, f, 8000);
+  await page.hover('#page .ord[data-oid="' + o2 + '"] .oh'); await sheetAt('o' + o2); await page.mouse.move(5, 5); await sheetAt('board');
+  await page.click('#page .ord[data-oid="' + o2 + '"] .oh'); await page.mouse.move(5, 5); await sheetAt('o' + o2); await sleep(1500); await shot(page, '61-guild-sheet');
+  await page.click('#page .ord[data-oid="' + o2 + '"] .oh'); await page.mouse.move(5, 5); await sheetAt('board');
   // the bag filled with what the first order asks for: its seal; delivered: one sheet fewer
   const id = await page.evaluate(() => { const S = __afk.state, o = AFK.orderView(S).board[0]; S.bag[o.key] = (S.bag[o.key] || 0) + o.n; __afk.ui.refresh(); return o.id; }); w = await want();
   await waitFn(page, (r) => __afk.scene.info().place.extra.ready === r, w.ready, 20000); await sleep(600); await shot(page, '61-guild-ready');
@@ -1159,7 +1171,7 @@ test('realm3d-guild', async () => {
   await page.evaluate(() => { __afk.state.realm.daily.tasks.filter(t => !t.done)[0].done = true; __afk.ui.refresh(); });
   await waitFn(page, (n) => __afk.scene.info().place.extra.candles === n, c0 + 1, 20000); await sleep(800); await shot(page, '61-daily');
   await placeUp('exchange', 'guild', 'counter'); await sleep(500); await shot(page, '61-exchange');
-  await placeGone('guild', L0);
+  await placeTidy('guild'); await placeGone('guild', L0);
 });
 
 test('realm3d-warcamp', async () => {
@@ -1167,6 +1179,7 @@ test('realm3d-warcamp', async () => {
   await placeUp('war', 'warcamp', 'camp');
   let i = await plInfo(); check(i.extra.heaps.length === 4 && i.extra.heaps.every(h => h && h.n >= 0) && !i.extra.mount, 'heaps ' + JSON.stringify(i.extra));
   await shot(page, '62-warcamp');
+  await placeTidy('warcamp');
   // goods sent: the first category to its goal; its heap and the banner grow
   await page.evaluate(() => { const S = __afk.state, W = S.realm.war.cur, f = S.faction, c = W.cats[0]; W.mine[c] += W.goal[f][c]; __afk.ui.refresh(); });
   await waitFn(page, (e) => { const x = __afk.scene.info().place.extra; return x.heaps[0].n > e.heaps[0].n && x.want.hearth > e.want.hearth + 0.05 && x.banners.hearth > e.banners.hearth + 0.03; }, i.extra, 20000);
@@ -1197,7 +1210,7 @@ test('realm3d-hall', async () => {
   await placeUp('collection', 'hall', 'finds'); await waitFn(page, () => { const x = __afk.scene.info().place.extra; return x.finds === 2 && x.pictures === 2; }, null, 60000); await sleep(500); await shot(page, '63-hall-finds');
   await placeUp('records', 'hall', 'lectern'); await sleep(500); await shot(page, '63-hall-lectern');
   await page.evaluate(() => { __afk.ui.st.lb = 'level'; }); await placeUp('leaderboards', 'hall', 'plinths'); await stands('level');
-  await placeGone('hall', L0);
+  await placeTidy('hall'); await placeGone('hall', L0);
 });
 
 test('realm-titles', async () => {

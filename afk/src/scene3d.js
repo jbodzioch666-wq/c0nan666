@@ -248,7 +248,7 @@
         if (f.dead) return;
         f.ready = !h.failed && h.height > 0;
         h.object3D.traverse(function (m) { if (m.isMesh) m.castShadow = true; });
-        if (BODY && f.bodyKey) BODY.update(f);
+        if (BODY && f.bodyKey && !f.later) BODY.update(f);   // (later: in a frame of its own - places3d.js)
         if (f.onReady) { var fn = f.onReady; f.onReady = null; fn(); }
       });
       return f;
@@ -275,8 +275,10 @@
     function atHome() { var d = inPlace() && window.AFKPlaces.get(ctx.id); return !!(d && d.home); }
     // a hero body for a place (a rival on a plinth, a shopper): in the class's gear, or (work) in the race's work clothes
     function placeBody(spec, work) {
-      var look = heroLook(spec); if (work) look = homeLook(look);
-      var f = mkFig('hero', look); if (!f) return null; f.look = look; f.work = null;
+      var look = heroLook(spec), dc = look; if (work) dc = look = homeLook(look);
+      // (DC3D's own figure is out of sight under the body: only what is held matters, its armour - a tenth of a second and more to make - is left out)
+      else if (bodyFor(spec, false)) { dc = JSON.parse(JSON.stringify(look)); var dg = dc.gear || {}; ['head', 'cape', 'arms', 'legs', 'feet'].forEach(function (k) { delete dg[k]; }); dg.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; }
+      var f = mkFig('hero', dc); if (f) f.later = true; if (!f) return null; f.look = look; f.work = null;
       if (BODY) BODY.set(f, bodyFor(spec, work), bodyOpt(spec, look, work)); return f;
     }
     function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk, window.AFKBody.gearSet(spec, false)); var wk = bodyFor(spec, true); if (wk) BODY.want(wk, null); refreshLook();

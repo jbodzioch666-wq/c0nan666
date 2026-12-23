@@ -229,6 +229,7 @@
   }
   function* people(P, list, spots, work, sub) {
     var F = P.rlFolk || (P.rlFolk = {}), want = {};
+    while (!P.group.visible) yield 'wait';   // (the shell first)
     list.slice(0, spots.length).forEach(function (o, i) { want[i] = o; });
     for (var i = 0; i < spots.length; i++) {
       var o = want[i], k = o ? [o.name, o.people, o.cls, D.tierFor(o.lvl || 1)].join('|') : '', q = F[i];
