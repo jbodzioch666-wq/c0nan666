@@ -62,6 +62,13 @@ mrpath = os.path.join(a.outd, a.name + '_mr.png')
 if a.paint: mrpath = paintfix(os.path.join(a.outd, a.name + '_col.png'), mrpath)
 T = {'col': tex(os.path.join(a.outd, a.name + '_col.png'), a.col, 88, a.median, a.fill), 'nrm': tex(os.path.join(a.outd, a.name + '_nrm.png'), a.nrm, 90),
      'mr': tex(mrpath, a.mr, 90)}
+for k_ in ('mask', 'glow'):   # (looks/finish.py, looks/cape.py: which texels are plate, trim and cloth, for the tiers' finishes; and what burns)
+    f_ = os.path.join(a.outd, a.name + '_' + k_ + '.png')
+    if os.path.exists(f_):
+        im_ = Image.open(f_).convert('RGB' if k_ == 'mask' else 'L').convert('RGB').resize((a.nrm, a.nrm), Image.LANCZOS); bio_ = io.BytesIO(); im_.save(bio_, 'WEBP', lossless=k_ == 'mask', quality=90, method=6); T[k_] = 'data:image/webp;base64,' + base64.b64encode(bio_.getvalue()).decode()
+if 'mask' in T:   # (the mean brightness, linear, of its plate, trim and cloth: finish3d.js divides by it; mask.py's `lum`)
+    m_ = np.asarray(Image.open(os.path.join(a.outd, a.name + '_mask.png')).convert('RGB'), np.float32) / 255; c_ = np.asarray(Image.open(os.path.join(a.outd, a.name + '_col.png')).convert('RGB'), np.float32) / 255
+    l_ = np.where(c_ <= 0.04045, c_ / 12.92, ((c_ + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722]); T['lum'] = [round(float((l_ * m_[..., k]).sum() / max(m_[..., k].sum(), 1)), 4) for k in range(3)]
 o = {'box': [round(float(x), 5) for x in list(lo) + list(hi)], 'p': b(q), 'n': b(n), 'uv': b(uv), 'i': b(ix.astype(np.uint32 if i32 else np.uint16)), 'tex': T}
 if i32: o['i32'] = True
 os.makedirs(a.art, exist_ok=True)
