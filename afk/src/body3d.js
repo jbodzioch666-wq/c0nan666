@@ -285,6 +285,12 @@
       return d;
     }
     function b64(s, Type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
+    // how much of each point the forearms, shins and feet carry (boots and bracers)
+    function limbs(d) {
+      var si = b64(d.si, Uint8Array), sw = b64(d.sw, Uint8Array), on = d.hosts.map(function (h) { return /^(el|knee|ankle)/.test(h) ? 1 / 255 : 0; }), o = new Float32Array(si.length / 4);
+      for (var i = 0; i < si.length; i++) o[i >> 2] += sw[i] * on[si[i]]; for (i = 0; i < o.length; i++) o[i] = Math.min(1, o[i]);
+      return o;
+    }
     // a mesh in the figure's frame: metres x k (k: the figure's units per metre; 1 for the gear, scaled by its node)
     function geo(nm, d, k, skin) {
       var id = nm + ':' + k.toFixed(5); if (GEO[id]) return GEO[id];
@@ -302,7 +308,7 @@
       if (skin) unstray(nm.slice(5), d, g, k);
       g.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
       faceOut(g);
-      if (d.tex && d.tex.mask && window.AFKFinish) window.AFKFinish.edges(T, g, 1 / k);
+      if (d.tex && d.tex.mask && window.AFKFinish) window.AFKFinish.edges(T, g, 1 / k, skin && limbs(d));
       // the fingers: found in the mesh, their bones and weights (hands3d.js; metres of the body file)
       if (skin && window.AFKHands) {
         var pm = new Float32Array(nv * 3); for (i = 0; i < pm.length; i++) pm[i] = pos[i] / k;

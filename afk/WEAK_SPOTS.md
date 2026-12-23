@@ -69,12 +69,12 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - *Shieldwarden's looks*: Guardian - the shoulder turrets are stubs, the cloth behind the knees has ragged edges in a long stride, gold blotchy on some shoulder edges, the helm's breathing holes
   uneven. Champion - a cloth-like weave on the skirt plates close up, a pale squiggle on one greave, a dark hole in the breast's flame. Recruit - the right back strap breaks off at the shoulder blade, the quilting
   is faint, red specks on the bracers. Flat steel and blades seen square on look nearly black in a fight (they mirror the dark ground). The icons of the gear do not follow the new looks.
-- *Looks by tier, the other seven classes* (2026-12-23): the masks of the present bodies are cut by colour, bone and height, so some borders are ragged close up (the Hexbinder's
-  lapels at the shoulders, the Cutpurse's jerkin at the armholes and its hem, the Bloodreaver's jerkin under the fur and his kilt's hem, the back of the Vowblade's skirt). The Vowblade's
-  cuirass back is half steel, half cloth, as his texture paints it. Baked shadows and holes of the old textures stay in every finish.
-- *Damask* (Sunsilk, Aetherweave, Heartsilk): laid on from three sides, not along the cloth: on a shoulder or sleeve two directions of the pattern blend. The Pyromancer's staff is so
-  dark in its texture that its wood shows little of its own grain.
-- *The Stalker's Scaled tier*: green leather with green cloth; the red Bloodwood bow stands out more than the armour.
+- *Looks by tier, the other seven classes* (2026-12-23; the present bodies, tiers 4-6 once their new shapes are in): the masks lie on old textures, whose baked shadows, holes and colour patches stay in every
+  finish. The Vowblade: brass borders on the front of his skirt and on the shoulder ragged, small cloth-blue flecks on the upper arm's steel, brass blotches on the hammer's face; his cuirass back is half steel, half
+  cloth, as painted. The Stalker: a few green patches on shoulder, collar and belt pouch; the acorn at her throat keeps its own colour. The Hexbinder's belt stays as painted.
+- *Tier 4 is worn as painted* (`AS_MADE`), so beside tiers 3 and 5 its trim is brighter (the war cap's steel, the bow's brass) and its boots redder.
+- *Leathers*: Heavy and Void, and Dusk and Wyrm, are close at the size of the fight banner; Sunscale is still the loudest of them. Scales lie one way at a time: at a shoulder's side their rows break in a narrow seam.
+- *Heartsilk's thread* runs along the hem the mask finds: on the Pyromancer's torn hood it breaks into short pieces. *Damask* on Sunsilk and Aetherweave hardly shows at the banner's size (meant to be faint).
 - *A change of tier*: DC3D still builds its own hidden figure for the new gear in one go (100-300 ms the first time).
 
 ## 3D places (house, 2026-12-22)
