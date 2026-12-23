@@ -1,0 +1,12 @@
+# pyro1: the numbers of body.sh / pyro.sh (at 1.75 m)
+seed=42
+hz=1.49
+tris=21500
+bf=0
+keep=h/gnome175.npz
+share=0.24
+tone=.72
+bump=1.4
+hem="--hem 0.05"
+D="a Gnome Pyromancer, the Ash Apprentice: a singed brick red wool robe under a leather apron, brown trousers and shoes; the Pyromancer's own head"
+quality=81,85,74

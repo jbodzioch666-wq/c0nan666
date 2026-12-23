@@ -78,7 +78,7 @@
       set: { helm: 'vow_helm', weapon: 'vow_hammer', shield: 'vow_shield', fit: { weapon: { len: 0.7, grip: 0.03, shape: [[0.3, 1, 0.3], [0.38, 0.8, 0.4], [0.661, 0.8, 0.625]] }, shield: { h: 0.66, small: { h: 0.56 } },
         helm: { w: 1.22, snout: 0.4, small: { w: 1.06, shrink: 0.78, top: 0.012 } } },
       // (a ready stance between blows: the fist at the hip, the hammer tipped forward and out, its head under the chin's height)
-      pose: { idle: { w: { sh: [0.25, 0, 0.1], hand: [0.5, 0, -0.4] } },
+      pose: { idle: { w: { sh: [0.25, 0, 0.1], hand: [0.5, 0, -0.4] }, o: { sh: [0.42, 0, 0.6] } },   // (o: the shield arm down and out: the fist beside the face, not before the mouth)
         // (the portrait as POSE.rest, the forearm a little more upright under the smaller round shield)
         rest: { w: { sh: [0.45, 0, 0.18], el: 0.5, hand: [1.1, 0, -0.45] }, o: { sh: [0.35, 0, 0.1], el: 0.3 }, shield: { sh: [0.75, -0.6, 0.1], el: -0.6 } } } } },
     // the Wood Elf Stalker: dark green and brown leather, a leather skirt, knee guards and tall boots, the hood down; a yew longbow
@@ -121,7 +121,8 @@
         // (the portrait: the weapon arm left as DC3D's idle holds it, the staff upright beside the body - the default rest tips the
         // weapon down and a 1.3 m staff then lay across the picture; framed on the body alone, so the tall staff does not shrink a
         // small figure in the frame)
-        pose: { rest: { frame: 'body', o: { sh: [0.25, 0, 0.12], el: 0.3 } } } } },
+        pose: { idle: { w: { hand: [0, 0, 0.5] } },   // (between blows the staff leans out, clear of his face)
+          rest: { frame: 'body', o: { sh: [0.25, 0, 0.12], el: 0.3 } } } } },
     // the Dragonborn Lanternbearer (1.89 m: DC3D's dragonborn dcH 0.9288 against a man's 0.86 at 1.75 m): a reptile head with a short
     // snout, amber slit eyes and a low crest of bony spines over the skull (no tall horns), bronze-brown scales on the head, neck and
     // hands; a steel breastplate with a small gold sun disc and rounded pauldrons over mail sleeves, vambraces, a knee-length cream
@@ -140,7 +141,15 @@
     // (the Lanternbearer: his three helms are seated on the skull as the present one; the stones of the last mace and the glass of the lanterns give off light)
     lantern1: { fit: { helm: { on: null, at: 0.085, back: 0.26, tip: -0.3, sy: 0.82, seat: { at: 0.062, room: 0.005, rim: [0.106, 0.106, -0.106, -0.062] } }, weapon: { len: 0.6, shape: null }, censer: { len: 0.4 } } },
     lantern3: { fit: { helm: { on: null, at: 0.08, back: 0.25, tip: -0.32, sy: 0.92, seat: { at: 0.062, room: 0.005, rim: [0.095, 0.108, -0.105, -0.03] } }, weapon: { len: 0.62, shape: null } } },
-    lantern4: { fit: { helm: { on: null, at: 0.08, back: 0.25, tip: -0.3, seat: { at: 0.062, room: 0.005, rim: [0.102, 0.118, -0.118, -0.03] } }, weapon: { len: 0.64, shape: null, glow: [0.95, 0.42, 0.1], glowLo: 0.3, glowHi: 0.8 }, censer: { len: 0.46 } } }
+    lantern4: { fit: { helm: { on: null, at: 0.08, back: 0.25, tip: -0.3, seat: { at: 0.062, room: 0.005, rim: [0.102, 0.118, -0.118, -0.03] } }, weapon: { len: 0.64, shape: null, glow: [0.95, 0.42, 0.1], glowLo: 0.3, glowHi: 0.8 }, censer: { len: 0.46 } } },
+    // (the Pyromancer's staffs: the shaft a little thinner, its wrap drawn down to where the fist holds it, the ember's own cracks glow - not the brass, which is darker than glowLo)
+    pyro1: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.19, 0.8, 0.02], [0.38, 0.8, 0.19], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0], glowLo: 0.1, glowHi: 0.35 } } },
+    pyro3: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.185, 0.8, 0.02], [0.365, 0.8, 0.19], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0], glowLo: 0.28, glowHi: 0.45 } } },
+    pyro4: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.24, 0.8, 0.05], [0.327, 0.8, 0.14], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0.02], glowLo: 0.28, glowHi: 0.45 }, censer: { glow: [1, 0.25, 0.03], glowLo: 0.25, glowHi: 0.5 } } },
+    // (the Vowblade's caps and helms are seated on the skull; `shape: null`: the present hammer's and helm's own redrawing is not theirs)
+    vow1: { fit: { helm: { seat: { at: 0.078, room: 0.006, rim: [0.126, 0.127, -0.127, -0.06] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.008, hem: 0.09, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.06, shape: null } } },
+    vow3: { fit: { helm: { seat: { at: 0.078, room: 0.01, rim: [0.096, 0.12, -0.115, 0] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.004, hem: 0.03, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: null } } },
+    vow4: { fit: { helm: { seat: { at: 0.076, room: 0.013, rim: [0.104, 0.118, -0.104, 0.009] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.003, hem: 0.05, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: [[0.2, 1.18, 0.2], [0.32, 1, 0.32]] } } }
   };
   (function () {
     for (var c in BODIES) {

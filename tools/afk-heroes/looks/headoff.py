@@ -1,6 +1,6 @@
 """Depthcrawl AFK heroes: a body's own head taken off (the class's finished head goes on in its place: keephead.py).
 1. python headoff.py outdir name json      2. blender -b --factory-startup -P headoff.py -- outdir name      (after register.py; numpy, scipy)
-json: line [[y, z] ...] (Blender's frame, the front is -y: what is over this line within |x| < `x` goes), skin [r, g, b, tolerance, z] (linear; what has that hue over z goes too, within `x`), neck [y, z0, z1, factor] (the stump that is left between
+json: line [[y, z] ...] (Blender's frame, the front is -y: what is over this line within |x| < `x` goes), skin [r, g, b, tolerance, z, (least brightness: dark red leather has skin's hue, and a collar came out full of holes)] (linear; what has that hue over z goes too, within `x`), neck [y, z0, z1, factor] (the stump that is left between
 z0 and z1 drawn in about the axis x 0, y; neckskin [r, g, b, tolerance]: only what has that hue), keep (points of the body `line` never takes: |x| over this),
 wide {head: npz, y: the neck's axis, gap, fade, z: [from, to]} (the collar drawn out by direction and height until the finished head's own neck stands inside it: a lizard's throat reaches forward where the picture's did not),
 trim [[y, z], [y, z]] (the collar cut off clean and straight at the plane through these two points, front and back, within `x`), lip [in, down] (m: the cut edge turned in and down, so a thin collar has a thick rim)."""
@@ -11,7 +11,7 @@ outd, name = (sys.argv[sys.argv.index('--') + 1:] if BL else sys.argv[1:])[:2]; 
 if not BL:
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; from PIL import Image
     O = json.loads(sys.argv[3]); V = np.load(p('_V.npy')).astype(float); z = np.load(p('_C.npz')); C, E = z['C'][:len(V)], z['E']; xl = O.get('x', .12); kill = (V[:, 2] > np.interp(V[:, 1], *np.array(O['line']).T)) & (np.abs(V[:, 0]) < xl)
-    if 'skin' in O: r, g, b, t, zs = O['skin']; kill |= (np.abs(C / np.maximum(C.sum(1, keepdims=True), 1e-3) - np.array([r, g, b]) / (r + g + b)).max(1) < t) & (V[:, 2] > zs) & (np.abs(V[:, 0]) < xl)
+    if 'skin' in O: r, g, b, t, zs = O['skin'][:5]; kill |= (np.abs(C / np.maximum(C.sum(1, keepdims=True), 1e-3) - np.array([r, g, b]) / (r + g + b)).max(1) < t) & (V[:, 2] > zs) & (C.mean(1) > (O['skin'] + [0])[5]) & (np.abs(V[:, 0]) < xl)
     if 'neck' in O:
         y, z0, z1, f = O['neck']; m = (V[:, 2] > z0) & (np.hypot(V[:, 0], V[:, 1] - y) < O.get('r', .1))
         if 'neckskin' in O: r_, g_, b_, t_ = O['neckskin']; m &= np.abs(C / np.maximum(C.sum(1, keepdims=True), 1e-3) - np.array([r_, g_, b_]) / (r_ + g_ + b_)).max(1) < t_

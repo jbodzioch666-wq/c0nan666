@@ -109,13 +109,13 @@
     // the Stalker's forest greens
     stalker: ['#4f5440', '#3a4030', '#263120', '#2c3e28', '#1f2c22', '#2a3636', '#2c351f', '#33361f', '#19231f', '#182b28', '#39462f', '#141d13'],
     // the Pyromancer's over-robe: soot, charcoal and ash
-    pyro: ['#352b24', '#28251d', '#4a392b', '#211c1b', '#401f24', '#1f252c', '#1f1116', '#2c0f0c', '#200e10', '#2a1110', '#3a1612', '#0c0908'],
+    pyro: ['#352b24', '#28251d', '#4a392b', '#211c1b', '#401f24', '#1f252c', '#1f1116', '#2c0f0c', '#200e10', '#17110f', '#2b2624', '#15100f'],
     // the Hexbinder's tunic and lapels
     hex: ['#3e3b44', '#2b2c27', '#413948', '#22222b', '#2b2b3d', '#1f262f', '#1c121c', '#241a2e', '#1a1424', '#17132e', '#2a2038', '#0a060a']
   };
   // the cloth classes' own main colour by tier (in place of the row's): the Pyromancer's ember reds, the Hexbinder's violets
   var HUE = {
-    pyro: ['#6a4836', '#4a2a1a', '#5e3a30', '#4a1a1c', '#4a2e34', '#45201d', '#40141a', '#5a3312', '#170b10', '#34101a', '#6e604e', '#200a0a'],
+    pyro: ['#6a4836', '#4a2a1a', '#5e3a30', '#4a1a1c', '#4a2e34', '#45201d', '#40141a', '#5a3312', '#170b10', '#4a1420', '#6e604e', '#2c0d0b'],
     hex: ['#62555c', '#3a3732', '#53465a', '#46304e', '#444659', '#2c2a40', '#2e1828', '#54371f', '#120c1c', '#1a1936', '#6a6472', '#1a0a14']
   };
   // a class's own changes to a tier's finish: { cls: { tier: { field: value } } }
