@@ -2,7 +2,7 @@
 #   model   the TRELLIS model stood up, bent to its front picture, its hidden inside taken out
 #   head    the Human's finished head (h/human4.npz, m/humanhead_warden.glb: heads.sh human) on it, the pictures laid on again
 #   low     the emblems cut out of the pictures and the model laid flat under them (emblem.py), decimated, unwrapped, baked, weighted (Blender)
-#   weigh   only low's last part, from stage 3's own weights (no Blender): hang.py, strayarm.py, finger.py, shorttip.py, then the hands' reading; `mat` after it packs it
+#   weigh   only low's last part, from stage 3's own weights (no Blender): hang.py, strayarm.py, roundtip.py, finger.py, shorttip.py, then the hands' reading; `mat` after it packs it
 #   paint   colours from the pictures, materials and masks (matmap.py), packed, tex.mask / lum / glow (mask.py)
 #   mat     only paint's second half: matmap.py, pack, mask
 #   sides   o/<body>_bL|bR.png: the finished model from its sides, for FLUX to paint over (pictures.sh sides)
@@ -10,9 +10,8 @@
 # workdir (~/Tools/comfy-gen/afk-warden-grand/body is one): m/<body>_<seed>.glb and <body>.png, r/<body>_f.png _b.png and cut-outs (...m.png). Pictures, seeds, picks: pictures.sh.
 # A body's own numbers and parameters: p_<body>.sh (with `keep=<head.npz>` the finished head of the class's present body is put on as it is - keephead.py, off_<body>.json, put_<body>.json - instead of a bust), and what there is of
 # emb_ hang_ stray_ finger_ tip_ col_ press_ mat_<body>.json. A picture m/<body>.png, the model's; spec/<body>.json the joints.
-# `scale` and `height` (p_<body>.sh): a small people is made at 1.75 m like all the others (every number of these tools is a man's) and brought to its own height at the end. `maskopt=(--hem 0.05 ...)`: more of mask.py's options (leather, cloth).
 # WRAP: a command put before every Blender step (a lock).
-L=$(cd "$(dirname "$0")" && pwd); T=$(cd "$L/.." && pwd); TW=$(cygpath -m "$T"); W=$1; n=$2; shift 2; cd "$W" || exit 1; mkdir -p b g; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
+L=$(cd "$(dirname "$0")" && pwd); T=$(cd "$L/.." && pwd); TW=$(cygpath -m "$T"); W=$1; n=$2; shift 2; cd "$W" || exit 1; W=$(pwd -W); mkdir -p b g; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
 bl() { local s=$1 l=$2; shift 2; rm -f "$l"; "$BL" -b --factory-startup -P "$(cygpath -w "$T/$s")" -- "$W/b" "$@"; until grep -q "^done\|Traceback" "$l" 2>/dev/null; do sleep 1; done; sleep 1; grep -v "Info\|^$\|Fra:" "$l" | tail -4; }
 . "$L/p_$n.sh"   # this body's numbers
 seed=${SEED:-$seed}; tris=${TRIS:-$tris}
@@ -31,12 +30,13 @@ low) rm -f b/${n}_*orig* b/${n}_col_s2.png b/${n}_nrm_s2.png b/${n}_col_pb.png b
 weigh) cp b/${n}_rig_s3.json b/${n}_rig.json
   [ -f "$TW/looks/hang_$n.json" ] && python "$TW/looks/hang.py" b $n "$(cat "$TW/looks/hang_$n.json")"
   [ -n "$keep" ] && python "$TW/looks/strayarm.py" b $n "$(cat "$TW/looks/stray_$n.json" 2>/dev/null || echo {})"
+  [ -f "$TW/looks/round_$n.json" ] && python "$TW/looks/roundtip.py" b $n "$(cat "$TW/looks/round_$n.json")"
   [ -f "$TW/looks/finger_$n.json" ] && python "$TW/looks/finger.py" b $n "$(cat "$TW/looks/finger_$n.json")"
   [ -f "$TW/looks/tip_$n.json" ] && python "$TW/looks/shorttip.py" b $n "$(cat "$TW/looks/tip_$n.json")"
   node "$TW/looks/handcheck.js" b $n | grep labels;;
-paint) rm -f b/${n}_nrm_mm.png b/${n}_col_pb.png; python "$TW/photobake.py" b $n --bump $bump --tone $tone | grep -E "own|seen|bust|fine|Err"; [ -z "$keep" ] && python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$TW/looks/hm_$n.json")"; bash "$L/body.sh" "$W" $n mat;;
-mat) python "$TW/looks/matmap.py" b $n "$(cat "$TW/looks/mat_$n.json")"; B=b; [ -n "$keep" ] && { B=b/k; python "$TW/looks/keephead.py" put b $n "$keep" "$(cat "$TW/looks/put_$n.json" 2>/dev/null || echo {})" || exit 1; }; [ -n "$scale" ] && python "$TW/looks/rescale.py" $B/${n}_rig.json $scale; python "$TW/pack.py" $B $n "$D" ${quality:+--q $quality} ${height:+--height $height}
-  python "$TW/mask.py" "$TW/../../afk/art/heroes/$n.js" --pic $B/${n}_mask.png --vote 0 "${maskopt[@]}" $([ -f $B/${n}_glow.png ] && echo --glow $B/${n}_glow.png) --view g/${n}_mask.png | tail -1; [ -n "$maskopt" ] || python "$TW/looks/bigmask.py" "$TW/../../afk/art/heroes/$n.js" $B/${n}_mask.png;;
+paint) rm -f b/${n}_nrm_mm.png b/${n}_nrm_q.png b/${n}_col_pb.png; python "$TW/photobake.py" b $n --bump $bump --tone $tone | grep -E "own|seen|bust|fine|Err"; [ -z "$keep" ] && python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$TW/looks/hm_$n.json")"; bash "$L/body.sh" "$W" $n mat;;
+mat) python "$TW/looks/matmap.py" b $n "$(cat "$TW/looks/mat_$n.json")"; [ -f "$TW/looks/quilt_$n.json" ] && python "$TW/looks/quilt.py" b $n "$(cat "$TW/looks/quilt_$n.json")"; B=b; [ -n "$keep" ] && { B=b/k; python "$TW/looks/keephead.py" put b $n "$keep" "$(cat "$TW/looks/put_$n.json" 2>/dev/null || echo {})" || exit 1; }; [ -f "$TW/looks/still_$n.json" ] && python "$TW/looks/stillback.py" $B $n "$(cat "$TW/looks/still_$n.json")"; python "$TW/pack.py" $B $n "$D" ${quality:+--q $quality}
+  python "$TW/mask.py" "$TW/../../afk/art/heroes/$n.js" --pic $B/${n}_mask.png --vote 0 $([ -f $B/${n}_glow.png ] && echo --glow $B/${n}_glow.png) --view g/${n}_mask.png | tail -1; python "$TW/looks/bigmask.py" "$TW/../../afk/art/heroes/$n.js" $B/${n}_mask.png;;
 sides) for s in L R; do python "$TW/hdet/headview.py" b $n o/${n}_b$s.png body $s | tail -1 > o/${n}_b$s.txt; done;;
 lay) for s in L R; do python "$TW/hdet/bodyside.py" b $n $s o/${n}_b$s.png s/${n}_b$s.png "$(cut -d' ' -f2- o/${n}_b$s.txt)" 1.53; done;;
 esac; done
