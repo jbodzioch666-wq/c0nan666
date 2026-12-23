@@ -137,7 +137,8 @@
   // Every shape starts from the design's pieces and fit; NEWFIT { body key: { set: { piece: file | null (not worn) }, fit: { piece: numbers over the design's }, stray?, headw?, skirt? } } is
   // where a new file gets its own numbers. (The Shieldwarden's are written out in his entry.)
   var NEWFIT = {
-    reaver1: { fit: { weapon: { shape: null } } }
+    reaver1: { fit: { weapon: { shape: null } } },
+    reaver4: { fit: { weapon: { shape: null } }, skirt: 1 }
   };
   (function () {
     for (var c in BODIES) {

@@ -4,7 +4,7 @@ json (expressions speak of x y z, metres from the piece's origin, nx ny nz the n
  paint [{pic, mask, on: front | back | both, only: expr}]   a picture seen square-on laid on by the two outlines (finish.py's)
  kinds [[expr, kind], ...]   the later wins; main (R) unless told: main | trim (G) | second (B) | own | metal (the last two keep their colour in every finish)
  vote n   texels voting (3 mm);  tint [[expr, [r, g, b] sRGB 0-255, share, light kept], ...] recoloured;  gain [[expr, times], ...]
- fur [[expr, strength], ...]  strands drawn into fur (`strand` how long, 7);  rough {kind: r}, shine [[expr, metalness, roughness], ...];  glow [[expr, strength], ...] -> _glow.png;  relief k  the colours' own fine light and dark in the normal map
+ fur [[expr, strength], ...]  strands drawn into fur (`strand` how long, 7);  rough {kind: r}, shine [[expr, metalness, roughness], ...];  glow [[expr, strength], ...] -> _glow.png;  rim m   an open cap's lowest edge: slivers that stand out of it within m of its lower line are drawn in to the radius just over it (_lo.json written again from _lo_g.json);  relief k  the colours' own fine light and dark in the normal map
 Writes _col, _nrm, _mr, _mask (and _glow)."""
 import sys, os, json
 import numpy as np
@@ -13,6 +13,10 @@ from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 H_ = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(H_, '..', 'hdet')); src = open(os.path.join(H_, 'finish.py'), encoding='utf8').read(); src = src[src.index('from lab import lab'):]; g = {'sys': sys, 'os': os, 'json': json, 'np': np, 'Image': Image, 'nd': nd}
 exec(src[:src.index('# ---- the kinds')], g); o, n, P, p, Q, N, have, idx, S, V, lab = [g[k] for k in ('o', 'n', 'P', 'p', 'Q', 'N', 'have', 'idx', 'S', 'V', 'lab')]; col = np.clip(g['col'], 0, 1); lin, srgb = g['lin'], g['srgb']
+if P.get('rim'):
+    R_ = json.load(open(p('_lo_g.json'))); X_ = np.array(R_['pos']); r_ = np.hypot(X_[:, 0], X_[:, 2]); a_ = (np.degrees(np.arctan2(X_[:, 0], X_[:, 2])) // 10).astype(int); q_ = r_.copy()
+    for b_ in np.unique(a_): m = a_ == b_; y_ = X_[m, 1].min(); c_ = m & (X_[:, 1] > y_ + P['rim']) & (X_[:, 1] < y_ + .024); e_ = m & (X_[:, 1] <= y_ + P['rim']); q_[e_] = np.minimum(q_[e_], np.percentile(r_[c_], 97) if c_.sum() > 5 else 9)
+    X_[:, [0, 2]] *= (q_ / np.maximum(r_, 1e-6))[:, None]; print(n, 'rim points drawn in', int((q_ < r_ - 1e-4).sum())); R_['pos'] = X_.round(5).tolist(); json.dump(R_, open(p('_lo.json'), 'w'))
 T = cKDTree(Q); LB = lab(col.reshape(1, -1, 3).astype(np.float64)).reshape(-1, 3); _, i = T.query(Q, k=16, distance_upper_bound=P.get('smooth', .002), workers=-1); ok = i < len(Q); i = np.where(ok, i, 0); LM = (LB[i] * ok[..., None]).sum(1) / ok.sum(1)[:, None]
 V.update(L=LM[:, 0], A=LM[:, 1], B=LM[:, 2], r=np.hypot(Q[:, 0], Q[:, 2])); ev = lambda s: np.broadcast_to(np.asarray(eval(s, dict(V))), len(Q))
 KN = ['main', 'trim', 'second', 'own', 'metal']; K = np.zeros(len(Q), int)
