@@ -448,7 +448,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   lines to Combat, loot and collectibles to Loot, trade lines to Trades, the saved milestones (rare finds too) to
   Your story. v3: "New quest", "Quest step done" (only when an objective finishes), "Quest done", "Questline
   complete", loadout changes (to Your story too).
-- **Phone** (<= 820 px): compact top bar, the scene on top, a bottom tab bar Tasks (page chips for all 31 pages,
+- **Phone** (<= 820 px): compact top bar (name over level and class, no faction; no Save button: the Menu has the save box), the scene on top, a bottom tab bar Tasks (page chips for all 31 pages,
   scrolling, + page), Bag, Log.
 - Fights in the scene: hero on the left, the foe walks in from the right, the Stalker's beast or the Hexbinder's
   Bound Spirit (a pale glowing specter) between them a step back; strikes, hits, deaths and loot timed to the

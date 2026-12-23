@@ -299,7 +299,7 @@
     function topBar(v, S) {
       var H = v.hero;
       setText(el.heroName, H.name);
-      setText(el.heroSub, 'Level ' + H.lvl + ' ' + D.CLASSES[H.cls].name + ' \u00b7 ' + D.FACTIONS[S.faction].name.replace(/^The /, ''));
+      setText(el.heroSub, (window.innerWidth < 380 ? 'Lv ' : 'Level ') + H.lvl + ' ' + D.CLASSES[H.cls].name + (window.innerWidth <= 820 ? '' : ' \u00b7 ' + D.FACTIONS[S.faction].name.replace(/^The /, '')));   // (a phone has no room for the faction)
       setBar(el.hp, H.hp, H.maxHp, 'Health ' + fmt(H.hp) + ' / ' + fmt(H.maxHp) + (v.ward ? '  \u00b7  Ward ' + fmt(v.ward) : ''));
       el.mana.style.display = H.maxMana ? '' : 'none';
       if (H.maxMana) setBar(el.mana, H.mana, H.maxMana, 'Mana ' + fmt(H.mana) + ' / ' + fmt(H.maxMana) + (v.kindle ? '  \u00b7  Kindling ' + v.kindle : ''));

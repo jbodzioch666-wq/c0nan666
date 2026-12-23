@@ -614,8 +614,10 @@ a[data-act] { color: var(--gold); }
   #app { grid-template-rows: auto minmax(0, 1fr) 52px; }
   .top { flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px; }
   .brand { display: none; }
-  .who { border-left: 0; padding-left: 0; flex: 1; flex-direction: row; align-items: baseline; gap: 8px; }
-  .who b { font-size: 15px; } .who span { font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+  .who { border-left: 0; padding-left: 0; flex: 1 1 0; }
+  .who b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; } .who span { font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+  .coins { font-size: 13px; gap: 2px; } .coins .ico { width: 18px; height: 18px; }
+  #saveBtn { display: none; }   /* (the Menu has the same save box) */
   .top-r { gap: 6px; } .top-r .btn.sm { padding: 2px 7px; font-size: 11px; } .top-r { gap: 5px; } .top-r .btn.snd { padding: 3px 1px; border-color: transparent; background: none; } .badge { display: none; }
   .vitals { order: 5; flex-basis: 100%; max-width: none; margin: 0; }
   .bar { height: 12px; } .bar span { line-height: 10px; font-size: 9.5px; }
