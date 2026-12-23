@@ -3,7 +3,7 @@
 L=$(cd "$(dirname "$0")" && pwd); TW=$(cygpath -m "$L/.."); W=$1; n=$2; shift 2; cd "$W" || exit 1; . "$L/p_$n.sh"
 for s in "$@"; do case $s in
 paint) echo "== $n paint"; rm -f b/${n}_nrm_mm.png b/${n}_col_pb.png; python "$TW/photobake.py" b $n --bump $bump --tone $tone | grep -E "own|seen|fine|Err"; bash "$L/hex.sh" "$W" $n mat;;
-mat) echo "== $n mat"; python "$TW/looks/clothmap.py" b $n "$(cat "$TW/looks/cloth_$n.json")" || exit 1; rm -f b/k/${n}_glow.png; python "$TW/looks/keephead.py" put b $n "$keep" "$(cat "$TW/looks/put_$n.json")" || exit 1
+mat) echo "== $n mat"; python "$TW/looks/clothmap.py" b $n "$(cat "$TW/looks/cloth_$n.json")" || exit 1; [ $n = hex3 ] && { python "$TW/looks/hex3hem.py" b $n || exit 1; }; rm -f b/k/${n}_glow.png; python "$TW/looks/keephead.py" put b $n "$keep" "$(cat "$TW/looks/put_$n.json")" || exit 1
   python "$TW/pack.py" b/k $n "$D" ${quality:+--q $quality}
   python "$TW/mask.py" "$TW/../../afk/art/heroes/$n.js" --pic b/k/${n}_mask.png --vote 0 $hem $([ -f b/k/${n}_glow.png ] && echo --glow b/k/${n}_glow.png) --view g/${n}_mask.png | tail -2;;
 *) bash "$L/body.sh" "$W" $n $s;;

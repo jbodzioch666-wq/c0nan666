@@ -7,7 +7,7 @@ json: like [[kind, "#rrggbb", (weight of a miss, 1)], ...] prototypes in the pai
  poly [[kind, "front" | "back" | "both", [[x, y] ...], WHAT], ...] an outline on that view, what faces that way;  vote [[metres, neighbours], ...]
  even {kind: share of the broad light taken out}, size (m, what is broad), tone {kind: linear mean}, sat {kind: colour kept}, hue {kind: [r, g, b] sRGB, share}: a kind's own colour brought to that hue
  dye [[x0, y0, z0, x1, y1, z1, kind, [r, g, b], (what it was: WHAT)], ...] a stain in a box: that colour, its own light and dark
- rule [[kind, expression, ([r, g, b] painted over, only a little of its light and dark left)], ...] last of all, the later wins: x y z nx ny nz | L A B the painted colour in Lab | l a b the model's own there | main trim second own metal skin: what it is now; `last` the same after the closing vote, L0 A0 B0 the texel's own colour (thin threads)
+ rule [[kind, expression, ([r, g, b] painted over, only a little of its light and dark left; "near": in the colour of that kind within 5 cm round it)], ...] last of all, the later wins: x y z nx ny nz | L A B the painted colour in Lab | l a b the model's own there | main trim second own metal skin: what it is now; `last` the same after the closing vote, L0 A0 B0 the texel's own colour (thin threads)
  power {kind: g}: light and dark of a kind drawn further apart (g > 1: black velvet whose folds read)
  rough {kind: r}, glow {"like": ["#rrggbb", tolerance in Lab], "boxes": [[...6]], "stones": [[...6]]} -> <name>_glow.png: coloured threads that glow, stones whole;  emboss: trim and gold thread stand out in the normal map
 Writes <name>_col.png, _mr.png (R 1, G roughness, B metal), _mask.png (R main, G trim, B second), _glow.png, _mat.jpg to look at. Starts every time from <name>_col_pb.png / _nrm_mm.png, photobake's own."""
@@ -68,11 +68,12 @@ place(False); print(name, 'texels', n, {q: round(float((K == i).mean()), 3) for 
 if O.get('rule'):
     ml = lab(srgb(np.clip(vc[iv].mean(1), 0, 1))); kk_ = cKDTree(Q).query(Q, k=12, workers=-1)[1]; sL = LB[kk_].mean(1)
     F_ = np.c_[Q, Nq * .02]; soft = cKDTree(F_[::4]).query(F_, k=48, workers=-1)[1]   # (a soft edge, 4 to 6 mm: a stain cut out by colour had teeth; by facing too: a dyed lining came through a thin plate)
-    def put(m, dy):
+    def put(m, dy, kd_=None):
         if not dy or not m.any(): return m
+        if dy[0] == 'near': dr = cKDTree(Q[m][::5]).query(Q, distance_upper_bound=.05, workers=-1)[0]; r_ = np.isfinite(dr) & ~m & (K == kx(kd_)) & (dr > .004); dy = [np.median(col[r_], 0) * 255 if r_.sum() > 50 else np.median(col[m], 0) * 255]
         w = m[::4][soft].mean(1); t_ = np.clip((w - .25) / .4, 0, 1); t_ = t_ * t_ * (3 - 2 * t_); l_ = np.clip(lin(col) @ [.2126, .7152, .0722], .0005, 1); f_ = lin(np.array(dy[0]) / 255) * (np.clip(l_ / np.median(l_[m]), .4, 2.2) ** .35)[:, None]; col[:] = srgb(lin(col) * (1 - t_[:, None]) + f_ * t_[:, None]); return w > .45
     def rules(what):
-     for kd, ex, *dy in what: g = dict(np=np, x=Q[:, 0], y=Q[:, 1], z=Q[:, 2], nx=Nq[:, 0], ny=Nq[:, 1], nz=Nq[:, 2], L=sL[:, 0], A=sL[:, 1], B=sL[:, 2], l=ml[:, 0], a=ml[:, 1], b=ml[:, 2], ax=np.abs(Q[:, 0]), L0=LB[:, 0], A0=LB[:, 1], B0=LB[:, 2], **{q: K == i for i, q in enumerate(KIND)}); m = put(eval(ex, g), dy); K[m] = kx(kd)
+     for kd, ex, *dy in what: g = dict(np=np, x=Q[:, 0], y=Q[:, 1], z=Q[:, 2], nx=Nq[:, 0], ny=Nq[:, 1], nz=Nq[:, 2], L=sL[:, 0], A=sL[:, 1], B=sL[:, 2], l=ml[:, 0], a=ml[:, 1], b=ml[:, 2], ax=np.abs(Q[:, 0]), L0=LB[:, 0], A0=LB[:, 1], B0=LB[:, 2], **{q: K == i for i, q in enumerate(KIND)}); m = put(eval(ex, g), dy, kd); K[m] = kx(kd)
     rules(O['rule']); ix = T.query(Q, k=16, workers=-1)[1]; W = np.stack([(K[ix] == q).sum(1) for q in range(NK)], 1); K = W.argmax(1).astype(np.int8); rules(O.get('last', [])); print('ruled', {q: round(float((K == i).mean()), 3) for i, q in enumerate(KIND)})
 for q in O.get('dye', []):
     m = what(q[8] if len(q) > 8 else 'any', np.all((Q >= q[:3]) & (Q <= q[3:6]), 1)); l_ = col[m].mean(1, keepdims=True); col[m] = np.array(q[7]) * np.clip(l_ / np.median(l_), .6, 1.4) if m.any() else 0; K[m] = kx(q[6]); print('dye', q[6], int(m.sum()))
