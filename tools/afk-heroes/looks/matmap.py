@@ -9,7 +9,7 @@ box [[kind, x0, y0, z0, x1, y1, z1, what, "after" (the vote) | "last" (`model` t
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
 model [[kind, r, g, b, brightness from, to], ...] the materials' colours in the TRELLIS model (linear, the chroma counts; modelview.py lists them): where all its points round a texel (`modelk`; `modelsure` their share) are of one of them, that is what it is, whatever a picture says,
 dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | leather | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, poly [[kind, side 1 front | -1 back, [[x, y], ...]], ...] (all but skin inside an outline seen from the front: a mail collar between tunic and neck; kind "mail": rings that keep their own dark paint and take no tier's metal, `mail` their brightness (.4)), crisp (cloth's fine drawing made stronger: 1.8), hands2 {"even": .75, "from": .06} (bare hands all skin, their dark hollows brought up, flecks on bare arms gone), neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
-gold stands out in the normal map). hide (true: for leather: `steel` is the main leather - it keeps its own hue, no metal; the metal and the roughness map go by it), rough and metal [rest, steel, gold, cloth, skin] over the defaults. Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
+gold stands out in the normal map). hide (true: for leather: `steel` is the main leather - it keeps its own hue, no metal; the metal and the roughness map go by it), rough and metal [rest, steel, gold, cloth, skin] over the defaults. own_ [gold, cloth]: these kinds are evened as such but keep their painted colour at every tier (not in the mask). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
 from PIL import Image
@@ -118,7 +118,7 @@ for near_, mm, *_ in EM:
     t_ = np.zeros((S, S)); t_[have] = np.bincount(near_, mm, n); on = np.zeros(n, bool); on[near_[(mm > .02) & (mm < .98)]] = 1; w_ = np.zeros((S, S), bool); w_[have] = on; sm[w_] = 0; sm[w_, 2] = t_[w_]; sm[w_, 1] = 1 - t_[w_]
 ml = np.zeros((S, S), np.float32); ml[have] = MAIL; ml = ndimage.gaussian_filter(ml, 1)[..., None] * [0, -.12, .08]   # (mail: its own dark paint, no tier's plate; hardly a metal, or the sky's mirror makes it white)
 mr = ml + np.stack([1 - sm[..., 2], np.clip(sm @ rough + hr * 0.2 - np.clip(hp, -.1, .1) * 0.6 * (sm[..., 1] + sm[..., 2]), .2, 1), sm @ metal], -1); Image.fromarray((np.clip(mr, 0, 1) * 255).astype(np.uint8)).save(j('_mr.png'))
-Image.fromarray((np.clip(sm[..., [1, 2, 3]], 0, 1) * 255).astype(np.uint8)).save(j('_mask.png'))
+Image.fromarray((np.clip(sm[..., [1, 2, 3]], 0, 1) * [k_ not in O.get('own_', []) for k_ in KIND[1:4]] * 255).astype(np.uint8)).save(j('_mask.png'))
 kd_ = np.zeros((S, S), np.uint8); kd_[have] = np.where(MAIL, 6, K + 1); Image.fromarray(kd_).save(j('_kind.png'))   # (for quilt.py)
 em_ = O.get('emboss', 0)
 if em_ or EM:   # the gold stands out of the plate: a soft step at its edge in the normal map (kept in <name>_nrm_mm.png as it was before)

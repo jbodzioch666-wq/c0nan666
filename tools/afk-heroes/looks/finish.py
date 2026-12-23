@@ -15,6 +15,7 @@ json (expressions speak of x y z, the game's frame in metres, nx ny nz the norma
  strap {pts, w, rgb}   a kettle hat's chin strap
  patch {x, y0, y1, drop: expr, ridge [m, waves]}   a clean steel sheet over the back in place of the triangles `drop` takes away
  seam [lo, hi]  how dark a line must be to glow
+ hide true   a piece of leather: `steel` is its main leather, no metal but the gold
  glow [[kind | "seam" | "fuller", expr, strength], ...]
 Writes _col, _nrm, _mr, _mask (R steel, G gold, B cloth) and _glow (only with `glow`)."""
 import sys, os, json
@@ -115,7 +116,7 @@ if P.get('wear'):   # ([strength, metres]: a used surface: broad faint clouds an
 save = lambda A, s: Image.fromarray((np.clip(A, 0, 1)[idx] * 255 + 0.5).astype(np.uint8)).save(p(s))
 save(back(srgb(out)), '_col.png')
 mk = np.stack([W['steel'], W['gold'], W['cloth']], 1); save(back(mk), '_mask.png')
-metal = np.clip(W['steel'] + W['gold'], 0, 1); wr = np.clip(0.5 - 0.25 * det, 0.3, 0.75); ro = P.get('rough', {}); r_ = W['steel'] * ro.get('steel', 0.40) + W['gold'] * ro.get('gold', 0.42) + (1 - metal) * ro.get('rest', 0.85); r_ = np.clip(r_ - 0.12 * np.clip(det, -1, 0.5) * metal, 0.28, 0.95); mr = np.stack([1 - W['gold'], r_, metal], 1); save(back(mr), '_mr.png')
+metal = W['gold'] * 0.6 if P.get('hide') else np.clip(W['steel'] + W['gold'], 0, 1); wr = np.clip(0.5 - 0.25 * det, 0.3, 0.75); ro = P.get('rough', {}); r_ = W['steel'] * ro.get('steel', 0.62 if P.get('hide') else 0.40) + W['gold'] * ro.get('gold', 0.42) + np.clip(1 - W['steel'] - W['gold'], 0, 1) * ro.get('rest', 0.85); r_ = np.clip(r_ - 0.12 * np.clip(det, -1, 0.5) * metal, 0.28, 0.95); mr = np.stack([1 - W['gold'], r_, metal], 1); save(back(mr), '_mr.png')
 # ---- relief: gear.py's bake where it is sound, the trim raised, the colours' own fine relief
 B = np.asarray(Image.open(p('_nrm_g.png')).convert('RGB').resize((S, S), Image.BILINEAR)).astype(np.float32) / 127.5 - 1; ok = nd.binary_opening(have & (B[..., 2] > 0.6), iterations=1); w = ok.astype(np.float32); g = nd.gaussian_filter(w, 3); fl = np.stack([nd.gaussian_filter(B[..., i] * w, 3) / np.maximum(g, 1e-3) for i in (0, 1)], -1) * st(g, 0.02, 0.15)[..., None]; N2 = np.where(ok[..., None], B[..., :2], fl) * P.get('bake', 1.0)
 if P.get('flat'): k = back(ev(P['flat']))[..., None]; N2 = N2 * (1 - k)
