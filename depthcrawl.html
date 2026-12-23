@@ -50245,7 +50245,7 @@ function mobkTailFlat(e, r, C){ const T = THREE, g = r.tfxTail, M = r.skf; if (!
    the points that bone leads), the floor, friction where it touches. In life it is drawn back toward its sculpted hang (strongly at the top, hardly at the hem),
    so it hangs as modelled and swings with the stride and the turn; dead, it is let go: it falls over the body or under it onto the floor, and sleeps once still.
    Each crossing's bone is turned with the grid round it, so the folds sculpted into the mesh keep their depth and their light */
-const CAPE_CLOTH = { on:1, nc:6, nr:9, g:4.6, drag:[2.2, 1.4], it:6, bend:[0.5, 0.03], squash:[1, 0.05], pull:[0.55, 0.035], fric:[0.25, 0.75], fat:1.06, floor:0.014, still:0.016, stillT:0.5 };
+const CAPE_CLOTH = { on:1, nc:6, nr:9, g:4.6, drag:[2.2, 1.4], it:6, bend:[0.5, 0.03], squash:[1, 0.05], pull:[0.55, 0.035], fric:[0.25, 0.75], fat:1.06, legs:[3, 4, 5, 9, 10, 11], heel:1.35, back:0.3, floor:0.014, still:0.016, stillT:0.5 };
 function mobkCapeGrid(R, S){ if (!S) return null; if (S._cg!==undefined) return S._cg; S._cg = null; if (!R.cape || !S.p || !S.j || !S.w || typeof S.j==='string') return null;   /* (kept on the kit's decoded skin, whose weights it rewrites: once a kit) */
   const q = new Uint16Array(S.p.buffer, S.p.byteOffset, S.p.length >> 1), J = S.j, W = S.w, n = J.length >> 2, NC = CAPE_CLOTH.nc, NR = CAPE_CLOTH.nr, W1 = NC + 1, N = W1*(NR + 1), B = 15, bone0 = 17 + (R.wing ? 4 : 0);
   const at = (i, k)=>S.lo[k] + q[i*3 + k]/65535*(S.hi[k] - S.lo[k]), ix = [], sh = [];
@@ -50325,7 +50325,19 @@ function mobkCapeBodies(G, M){ const T = THREE, sk = M.skeleton, geo = M.geometr
     const Lm = new T.Matrix4().makeBasis(e1.clone().multiplyScalar(r1*f), e2.clone().multiplyScalar(r2*f), t.clone().multiplyScalar(rm*f)).setPosition(e1.clone().multiplyScalar(c1).addScaledVector(e2, c2));
     col.push({ b, L:Lm, za:sa/(rm*f), zb:sb/(rm*f), lim:new Float32Array(G.N).fill(1) }); }
   for (const c of col){ const inv = new T.Matrix4().copy(c.L).invert().multiply(sk.boneInverses[c.b]); for (let k=0;k<G.N;k++){ if (!sk.boneInverses[G.bone0 + k]) continue; v.copy(at(G.bone0 + k)).applyMatrix4(inv); const d = Math.hypot(v.x, v.y, v.z - Math.max(c.za, Math.min(c.zb, v.z))); c.lim[k] = Math.max(0, Math.min(1, d - 0.04)); } }
+  /* (RS-991) in life the legs push the cloth back, not out, and more than its crossings: the crossings stand a calf's breadth apart, so a calf went through between them, and a leg
+     swung back past one pushed it out on the wrong side. The points tried: each crossing, and half way between two and between four (as four crossings each); as sculpted each
+     stays as near as it hangs (bl). A foot's bar is a little fatter (heel): the heel stands out of it */
+  const W1 = G.W1, bs = []; for (let j=1;j<=G.NR;j++) for (let i=0;i<=G.NC;i++){ const k = j*W1 + i; bs.push(k, k, k, k); if (i < G.NC) bs.push(k, k, k + 1, k + 1); if (j < G.NR) bs.push(k, k, k + W1, k + W1); if (i < G.NC && j < G.NR) bs.push(k, k + 1, k + W1, k + W1 + 1); }
+  G.bs = Int16Array.from(bs); const w = new T.Vector3(), pt = new T.Vector3();
+  for (const c of col){ if (!CAPE_CLOTH.legs.includes(c.b)) continue; const inv = new T.Matrix4().copy(c.L).invert().multiply(sk.boneInverses[c.b]), e4 = inv.elements; c.bl = new Float32Array(bs.length/4).fill(1);
+    for (let q=0;q<c.bl.length;q++){ pt.set(0, 0, 0); for (let m=0;m<4;m++) pt.addScaledVector(at(G.bone0 + bs[q*4 + m]), 0.25); pt.applyMatrix4(inv); let lm = c.b % 6===5 ? CAPE_CLOTH.heel : 1; while (lm > 0 && mobkCapeBack(pt.x, pt.y, pt.z, -e4[8], -e4[9], -e4[10], c.za, c.zb, lm) > 0) lm -= 0.05; c.bl[q] = Math.max(0, lm); } }
   return (G.col = col); }
+/* (RS-991) how far a point must go along (dx, dy, dz) to come out behind a bar (round, of radius R, from za to zb along z, its ends round); 0 when it is behind it already or passes it by */
+function mobkCapeBack(x, y, z, dx, dy, dz, za, zb, R){ let t = 0; const a = dx*dx + dy*dy, b = x*dx + y*dy, c = x*x + y*y - R*R;
+  if (a > 1e-12){ const D = b*b - a*c; if (D > 0){ const s = (Math.sqrt(D) - b)/a, zz = z + dz*s; if (zz >= za && zz <= zb) t = s; } }
+  const A = a + dz*dz; for (let k=0;k<2;k++){ const zc = z - (k ? zb : za), B = b + zc*dz, D = B*B - A*(x*x + y*y + zc*zc - R*R); if (D > 0){ const s = (Math.sqrt(D) - B)/A; if (s > t) t = s; } }
+  return t; }
 function mobkCapeCloth(e, r, dtIn, dead){ const G = mobkCapeOf(r), HB = r.mkCapeB, g = r.mkCape, M = r.skf, K = CAPE_CLOTH; if (!G || !HB || !g || !M || !M.skeleton || !K.on) return;
   const T = THREE, S = mobkCapeCloth, N = G.N, W1 = G.W1, t = S.t || (S.t = { m:new T.Matrix4(), mi:new T.Matrix4(), fi:new T.Matrix4(), d:new T.Matrix4(), v:new T.Vector3(), A:new Float64Array(16*16), B:new Float64Array(16*16), rb:new Float32Array(N*9) });
   if (t.rb.length < N*9) t.rb = new Float32Array(N*9); let F = e && e.holder; if (!F){ F = g; while (F.parent) F = F.parent; }
@@ -50343,7 +50355,7 @@ function mobkCapeCloth(e, r, dtIn, dead){ const G = mobkCapeOf(r), HB = r.mkCape
   if (dt > 1e-5){ const steps = Math.min(4, Math.max(1, Math.ceil(dt*120))), h = dt/steps, col = G.col, nc = Math.min(16, col.length), bones = M.skeleton.bones, A = t.A, B = t.B, ties = G.ties, tk = G.tk, len = G.len, nt = tk.length;
     for (let c=0;c<nc;c++){ t.d.multiplyMatrices(t.fi, bones[col[c].b].matrixWorld).multiply(col[c].L); A.set(t.d.elements, c*16); B.set(t.mi.copy(t.d).invert().elements, c*16); }
     const fy = dead && C && e.holder ? K.floor*H : -Infinity,   /* (the floor, dead: the holder's own level) */
-     gh = K.g*H/0.977*h*h, kd = Math.max(0, 1 - K.drag[li]*h), bend = K.bend[li], sq = K.squash[li], hit = s.hit, thick = G.thick; let vmax = 0;
+     gh = K.g*H/0.977*h*h, kd = Math.max(0, 1 - K.drag[li]*h), bend = K.bend[li], sq = K.squash[li], hit = s.hit, thick = G.thick, bk = Math.hypot(ge[8], ge[10]) || 1, bx = -ge[8]/bk, by = 0, bz = -ge[10]/bk;   /* (bx, by, bz: straight back from the hips) */ let vmax = 0;
     for (let q=0;q<steps;q++){ hit.fill(0);
       for (let k=W1;k<N;k++){ const o = k*3, vx = (x[o] - p[o])*kd, vy = (x[o+1] - p[o+1])*kd, vz = (x[o+2] - p[o+2])*kd; p[o] = x[o]; p[o+1] = x[o+1]; p[o+2] = x[o+2]; x[o] += vx; x[o+1] += vy - gh; x[o+2] += vz;
         if (!dead){ const f = (k - k % W1)/W1/G.NR, kp = 1 - Math.pow(1 - (K.pull[0] + (K.pull[1] - K.pull[0])*Math.pow(f, 0.6)), h*120); x[o] += (tg[o] - x[o])*kp; x[o+1] += (tg[o+1] - x[o+1])*kp; x[o+2] += (tg[o+2] - x[o+2])*kp; } }
@@ -50352,6 +50364,11 @@ function mobkCapeCloth(e, r, dtIn, dead){ const G = mobkCapeOf(r), HB = r.mkCape
         for (let n=0;n<nt;n++){ const a = ties[n*2], b = ties[n*2+1], oa = a*3, ob = b*3, dx = x[ob] - x[oa], dy = x[ob+1] - x[oa+1], dz = x[ob+2] - x[oa+2], L = Math.hypot(dx, dy, dz); if (L < 1e-9) continue; const l0 = len[n]*sg; let c = (L - l0)/L; if (tk[n]) c *= bend; else if (c < 0) c *= sq;
           const pa = a < W1, pb = b < W1; if (pa && pb) continue; const wa = pa ? 0 : pb ? 1 : 0.5, wb = pb ? 0 : pa ? 1 : 0.5; x[oa] += dx*c*wa; x[oa+1] += dy*c*wa; x[oa+2] += dz*c*wa; x[ob] -= dx*c*wb; x[ob+1] -= dy*c*wb; x[ob+2] -= dz*c*wb; }
         for (let c=0;c<nc;c++){ const o16 = c*16, lim = col[c].lim, za = col[c].za, zb = col[c].zb;
+          if (!dead && col[c].bl){ if (it < K.it - 3) continue; const bs = G.bs, bl = col[c].bl, dx = B[o16]*bx + B[o16+4]*by + B[o16+8]*bz, dy = B[o16+1]*bx + B[o16+5]*by + B[o16+9]*bz, dz = B[o16+2]*bx + B[o16+6]*by + B[o16+10]*bz, far = K.back*H;   /* (RS-991: a leg pushes the cloth back) */
+            for (let q=0;q<bl.length;q++){ if (bl[q] < 0.05) continue; const a = bs[q*4]*3, b = bs[q*4+1]*3, c2 = bs[q*4+2]*3, d2 = bs[q*4+3]*3, X = (x[a] + x[b] + x[c2] + x[d2])/4, Y = (x[a+1] + x[b+1] + x[c2+1] + x[d2+1])/4, Z = (x[a+2] + x[b+2] + x[c2+2] + x[d2+2])/4;
+              const s1 = Math.min(far, mobkCapeBack(B[o16]*X + B[o16+4]*Y + B[o16+8]*Z + B[o16+12], B[o16+1]*X + B[o16+5]*Y + B[o16+9]*Z + B[o16+13], B[o16+2]*X + B[o16+6]*Y + B[o16+10]*Z + B[o16+14], dx, dy, dz, za, zb, bl[q])); if (!(s1 > 0)) continue;
+              for (let m=0;m<4;m++){ const k = bs[q*4+m]; if (k < W1 || (m && k===bs[q*4+m-1])) continue; x[k*3] += bx*s1; x[k*3+1] += by*s1; x[k*3+2] += bz*s1; hit[k] = 1; } }
+            continue; }
           for (let k=W1;k<N;k++){ const lm = lim[k]; if (lm < 0.05) continue; const o = k*3, X = x[o], Y = x[o+1], Z = x[o+2], qx = B[o16]*X + B[o16+4]*Y + B[o16+8]*Z + B[o16+12]; if (qx > lm || qx < -lm) continue; const qy = B[o16+1]*X + B[o16+5]*Y + B[o16+9]*Z + B[o16+13]; if (qy > lm || qy < -lm) continue;
             const qz = B[o16+2]*X + B[o16+6]*Y + B[o16+10]*Z + B[o16+14], zc = qz < za ? za : qz > zb ? zb : qz, dz = qz - zc, d2 = qx*qx + qy*qy + dz*dz; if (d2 >= lm*lm) continue; let d = Math.sqrt(d2), ux = qx, uy = qy, uz = dz; if (d < 1e-6){ ux = 0; uy = 1; uz = 0; d = 1; } const f = lm/d, nx = ux*f, ny = uy*f, nz = zc + uz*f;
             x[o] = A[o16]*nx + A[o16+4]*ny + A[o16+8]*nz + A[o16+12]; x[o+1] = A[o16+1]*nx + A[o16+5]*ny + A[o16+9]*nz + A[o16+13]; x[o+2] = A[o16+2]*nx + A[o16+6]*ny + A[o16+10]*nz + A[o16+14]; hit[k] = 1; } }

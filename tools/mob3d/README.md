@@ -805,6 +805,12 @@ no longer counts against the html's 32 MiB; each is only fetched when a creature
   kit. In game `mobKit` hangs bone 15 from the hips (standing: unchanged), and `mobkCapeFlat` (called from `m3dChainPose`) presses
   the cape's world heights toward the floor by how far its sheet stands off level (`CAPE_FLAT`: sq .05 once it stands .25 of a
   quarter turn off level, over .8 s). Turning the sheet level (`CAPE_FLAT.turn`) tore it from the waist: off.
+  RS-991 `calfback.py <name>` (after `cape.py`, in place): `cape.py` goes by place alone, and the death knight's calves and heels reach as
+  far back as its cut, so their back plates had gone to the cape's bone and the cloth carried them off (RS-990 cut them from the shins,
+  which then stood open behind). The faces the cape's bone leads fall into pieces that do not touch: the great one is the cloak, the small ones
+  low down are the legs' again, their weights spread from the points round them. Mesh, paint and point order unchanged. **`pack.py`'s own copy of the
+  html's block is behind the html** (RS-985 and RS-990 changed the html only): after `pack.py <name>` take the html back
+  (`git checkout -- depthcrawl.html`) and set only the kit's hash in `MOBK_LIST` (the first 8 of the LF file's sha1).
 - **Dead wings** (`mobkWingFlat`, `WING_FLAT`, called in `m3dKitLift` before the floor lift): a wing whose wrist points up from its
   root has its heights over the root scaled to `f` .3 - no more wings standing like sails off a body lying on its side.
 - **Swarm boxes** (`mobkSwarmLow`): a laid pack beast's rigid box reaches as low as its posed hide (hyenas sank 1-2% into the floor).
