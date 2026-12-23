@@ -97,6 +97,15 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     shoulder outside the blow). Clearance in the test: 2.5 cm (about 2 cm is left as the far arm crosses the chest in the strike,
     accepted). **Known fault, the Dwarf**: his far arm reads up to 4.6 cm inside the fitted trunk 0.13 s before the blow (the test
     allows him 5 cm); from six sides it is before the vest and cannot be seen.
+  - **The clock's leaps (2026-12-23)**: the game ends an action on its last stroke and work3d sets its clock to the blow (`cycle`),
+    or back to the ready stance; a figure that was not there yet leapt (56 to 83 degrees of the hand in a normal frame, Wood Elf
+    and Half-Orc). For a clip, before the blow, the shown time now catches up (2.5 times the pace, or what brings it there in
+    0.12 s, forward or back; `K2.pt`, `K2.lead` in `update`), and the chips wait for the bit (`K2.due`; none while the figure
+    waits for its table). A stroke's small differences are counted from rest to rest (`K2.vn`): the action's stroke number
+    changes at the blow and the hand leapt 8 to 19 degrees there. Left: in the first seconds after a new hero the scene has
+    frames of 60 to 240 ms and the stroke moves that far in one (the test judges the turn as a rate, by `info().work.dt`).
+    Not the chop's: work3d fires the impact twice about 11 ms apart when its own clock reaches the action's end a frame before
+    the game says so (17 of 53 blows on the old keys, 11 of 44 on the clip, 45 s of the Wood Elf): chips and sound may double.
   - The swing is level, round the body (a felling stroke): from the side the last 0.05 s shows the haft level and shortening, not
     coming down. Only woodcutting was filmed; of the other trades only the named tests were run (work-poses, work-small, work-tools, hands-work).
   - A fast action squeezes the whole stroke (as the old keys were): at the quickest tools it is frantic.

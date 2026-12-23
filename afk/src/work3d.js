@@ -1277,8 +1277,8 @@
       }
       // ---- the stroke lands: at the tool's working end
       stat.err = [+(K2.arm[0].err || 0).toFixed(3), +(lt ? K2.arm[1].err || 0 : 0).toFixed(3), +(K2.legs[0].ch.err || 0).toFixed(3), +(K2.legs[1].ch.err || 0).toFixed(3)];
-      stat.pose = trade; stat.phase = +kt.phase.toFixed(3); stat.t = kt.t != null ? +kt.t.toFixed(3) : null; stat.key = kt.a + '>' + kt.b + ':' + w.toFixed(2);
-      if (kt.hit && blend > 0.8 && kt.stroke !== fired && hooks && hooks.impact) {
+      stat.pose = trade; stat.dt = dt; stat.phase = +kt.phase.toFixed(3); stat.t = kt.t != null ? +kt.t.toFixed(3) : null; stat.key = kt.a + '>' + kt.b + ':' + w.toFixed(2);
+      if (kt.hit && blend > 0.8 && !(MC && K2.tk < 0.6) && kt.stroke !== fired && hooks && hooks.impact) {   // (no chips while the figure still waits for its table)
         fired = kt.stroke; stat.impacts++;
         var tip = null;
         O.updateMatrixWorld(true);
@@ -1318,7 +1318,7 @@
     function info(fig, ctx, spec) {
       var trade = ctx && ctx.trade, S = motion(trade), K2 = fig && fig.afkWork, tt = toolTier(trade, spec, ctx && ctx.tier);
       return {
-        pose: stat.pose, clip: stat.clip || null, tableMs: stat.tableMs || 0, tableTop: stat.tableTop || 0, table: !!(fig && fig.afkWork && fig.afkWork.mo && fig.afkWork.mo.tab && fig.afkWork.tk >= 1), deep: (function () { var K9 = fig && fig.afkWork, F9 = K9 ? bodyFit(fig, K9.r) : null; return F9 ? [armIn(F9, K9.r.arms[0]), armIn(F9, K9.r.arms[1])] : null; })(), key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
+        pose: stat.pose, dt: stat.dt || 0, clip: stat.clip || null, tableMs: stat.tableMs || 0, tableTop: stat.tableTop || 0, table: !!(fig && fig.afkWork && fig.afkWork.mo && fig.afkWork.mo.tab && fig.afkWork.tk >= 1), deep: (function () { var K9 = fig && fig.afkWork, F9 = K9 ? bodyFit(fig, K9.r) : null; return F9 ? [armIn(F9, K9.r.arms[0]), armIn(F9, K9.r.arms[1])] : null; })(), key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
         tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
         off: K2 && K2.off ? { name: K2.off.name, art: !!K2.off.art } : (S && S.off && stat.pose ? { name: S.off, art: false, missing: true } : null),
         fish: K2 && K2.fl && K2.fl.on ? { phase: K2.fl.phase || null, float: [+K2.fl.pos.x.toFixed(3), +K2.fl.pos.y.toFixed(3), +K2.fl.pos.z.toFixed(3)], water: WATER_Y, at: [STATION.fishing.x, STATION.fishing.z] } : null,

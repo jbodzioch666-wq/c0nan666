@@ -49,6 +49,7 @@ async function chop(page, cls) {
     __afk.ui.page('woodcutting');
   }, cls);
   await page.waitForFunction(() => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.heroBody && i.heroBody !== 'dc3d' && i.look && i.look.work === 'woodcutting' && i.work && i.work.pose === 'woodcutting' && i.work.blend >= 1 && i.work.tool && i.work.tool.art; }, null, { timeout: 90000, polling: 50 });
+  await page.waitForFunction(() => window.__afkOldChop || __afk.scene.info().work.table, null, { timeout: 30000, polling: 50 });   // (the elbow table made and eased in)
   await page.waitForTimeout(400);
 }
 // from here on frames run only by step()

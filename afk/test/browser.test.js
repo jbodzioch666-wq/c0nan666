@@ -2447,20 +2447,21 @@ test('chop-motion', async () => {
     await waitFn(page, () => { const i = __afk.scene.info(); return !i.heroPending && i.heroBody !== 'dc3d' && i.work.clip === 'chop' && i.work.tool && i.work.tool.art && i.work.table; }, null, 30000);
     const run = () => page.evaluate(() => new Promise((res) => {
       const s = __afk.scene, K = s.heroFig.afkWork, r = K.r, T = THREE, tree = AFKWork.TRADES.woodcutting.tree, v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3();
-      const o = { n: 0, slide: 0, arm: 0, gap: 0, turn: 0, turnAt: 0, deep: 0, elbow: 9, knee: 9, miss: null, clip: null }, ank = [[], []], t0 = performance.now(), i0 = s.info().work.impacts, q0 = new T.Quaternion(); let tq = 0;
+      const o = { n: 0, slide: 0, arm: 0, gap: 0, turn: 0, turnAt: 0, turnDt: 0, turnFrom: null, raw: 0, rawDt: 0, hits: 0, deep: 0, elbow: 9, knee: 9, miss: null, clip: null }, ank = [[], []], t0 = performance.now(), i0 = s.info().work.impacts, q0 = new T.Quaternion(); let tq = 0, tLast = null;
       const tick = () => {
         const w = s.info().work; o.n++; o.clip = w.clip;
         if (w.pose === 'woodcutting' && w.blend >= 1 && w.err) {
           o.arm = Math.max(o.arm, w.err[0], w.err[1]); if (w.deep) o.deep = Math.max(o.deep, w.deep[0], w.deep[1]);
           const now = performance.now(), hq = r.arms[0].hand.quaternion;
-          if (tq) { const dt = (now - tq) / 1000; if (dt < 0.05) { const tn = q0.angleTo(hq) * 180 / Math.PI * Math.min(1, (1 / 60) / dt); if (tn > o.turn) { o.turn = tn; o.turnAt = w.t; } } }
+          if (tq) { const dt = Math.max((now - tq) / 1000, w.dt || 0), raw = q0.angleTo(hq) * 180 / Math.PI, tn = raw * Math.min(1, (1 / 60) / dt); if (raw > o.raw) { o.raw = raw; o.rawDt = dt; } if (tn > o.turn) { o.turn = tn; o.turnAt = w.t; o.turnDt = dt; o.turnFrom = tLast; } }   /* (a rate: degrees per 1/60 s. The frame's length is the longer of this page's own and the one the scene gave the figure, work.dt: in the first seconds after a new hero the scene has frames of 60 to 240 ms (measured 2026-12-23) and the stroke rightly moves that far in one) */
+          tLast = w.t;
           q0.copy(hq); tq = now;
           r.legs.forEach((L, i) => ank[i].push(L.ankle.getWorldPosition(new T.Vector3())));
           r.arms.forEach((A) => { o.elbow = Math.min(o.elbow, -A.el.rotation.x); }); r.legs.forEach((L) => { o.knee = Math.min(o.knee, L.knee.rotation.x); });
           const P = K.tool; if (P) { a.set(0, 0, 0); P.g.localToWorld(a); b.set(0, 1, 0); P.g.localToWorld(b); b.sub(a).normalize(); K.gL.getWorldPosition(v).sub(a); const gp = v.addScaledVector(b, -v.dot(b)).length(); o.gap = Math.max(o.gap, gp); }
-          if (o.miss == null && w.impacts > i0 && w.tip) o.miss = Math.hypot(w.tip[0] - tree.x, w.tip[2] - tree.z) - tree.r;
+          o.hits = w.impacts - i0; if (o.miss == null && w.impacts > i0 && w.tip) o.miss = Math.hypot(w.tip[0] - tree.x, w.tip[2] - tree.z) - tree.r;
         }
-        if (performance.now() - t0 < 3200) return requestAnimationFrame(tick);
+        if (performance.now() - t0 < (o.hits >= 2 ? 3200 : 8000)) return requestAnimationFrame(tick);   /* (two blows at least: a window without one read 'null' once; the blows and frames seen are in the notes) */
         ank.forEach((l) => { l.forEach((q) => { o.slide = Math.max(o.slide, Math.hypot(q.x - l[0].x, q.z - l[0].z)); }); });
         res(o);
       };
@@ -2475,7 +2476,7 @@ test('chop-motion', async () => {
     const dl = cls === 'vow' ? 0.0246 : DEEP;
     if (!(N.deep <= dl)) bad.push(who + 'an arm ' + (N.deep * 203).toFixed(1) + ' cm inside the body (limit ' + (dl * 203).toFixed(1) + ')');
     if (N.turn > tl) bad.push(who + 'the right wrist turned ' + N.turn.toFixed(0) + ' degrees in a frame (limit ' + tl + ')');
-    notes.push('chop ' + cls + ': elbow table ' + (await page.evaluate(() => __afk.scene.info().work.tableMs)).toFixed(0) + ' ms in slices of at most ' + (await page.evaluate(() => __afk.scene.info().work.tableTop)).toFixed(1) + ' ms, arm in body ' + (N.deep * 203).toFixed(1) + ' cm, fists ' + N.arm.toFixed(4) + ' / ' + N.gap.toFixed(4) + ', right wrist ' + N.turn.toFixed(0) + ' deg a frame (at ' + N.turnAt + ')');
+    notes.push('chop ' + cls + ': elbow table ' + (await page.evaluate(() => __afk.scene.info().work.tableMs)).toFixed(0) + ' ms in slices of at most ' + (await page.evaluate(() => __afk.scene.info().work.tableTop)).toFixed(1) + ' ms, arm in body ' + (N.deep * 203).toFixed(1) + ' cm, fists ' + N.arm.toFixed(4) + ' / ' + N.gap.toFixed(4) + ', right wrist ' + N.turn.toFixed(0) + ' deg per 1/60 s (at ' + N.turnFrom + ' > ' + N.turnAt + ', frame ' + (N.turnDt * 1000).toFixed(0) + ' ms; most in any frame ' + N.raw.toFixed(0) + ' deg in ' + (N.rawDt * 1000).toFixed(0) + ' ms), ' + N.hits + ' blows in ' + N.n + ' frames');
     if (N.elbow < 0.05 || N.knee < 0.05) bad.push(who + 'a joint locked straight: elbow ' + N.elbow.toFixed(2) + ' knee ' + N.knee.toFixed(2));
     if (N.miss == null || Math.abs(N.miss) > 0.02) bad.push(who + 'the bit is not at the bark as the stroke lands: ' + N.miss);
     if (cls === 'warden') {
