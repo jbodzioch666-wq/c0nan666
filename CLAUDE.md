@@ -333,6 +333,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
 - **Top bar**: title, hero name and "Level N Class · Faction", Health (and the Aegis ward) / Mana (casters;
   Kindling) / XP bars with the text inside, coins, guild tokens (click: Exchange) and warbonds, the offline cap badge,
   Save (save text, copy, download) and Menu.
+- **Sound** (2026-12-23): a speaker button in the top bar (mute; on phone too) and in the Menu a Mute box and three sliders: Overall, Effects, Surroundings. On at a moderate level by default.
 - **Left nav** in groups: Gathering (Mining, Woodcutting, Herbalism, Fishing, Skinning), Crafting (Smithing,
   Woodworking, Leatherworking, Tailoring, Alchemy, Cooking, Enchanting, Jewelcrafting), Adventure (Combat, Quests,
   Talents, Hero), Realm (Realm, Market, Guild Orders, Exchange, War Effort, Daily Tasks, Achievements, Collection,
@@ -486,7 +487,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/sound.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier, cls), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -1041,6 +1042,17 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - Names (`places3d.js` `labels`): whole inside the banner, moved clear of the task card, quest tracker, arrows, note and one another; one whose own point lies behind a card is not shown. `.plabel` has a dark outline.
   - Order cards carry `data-act="osheet"`: hover looks at the sheet (`st8.ordHover`), a click holds it (`st8.ordPin`); the place adds a spot `o<id>` a sheet.
   - A place's figure on a realistic body gets DC3D's figure without armour under it (`placeBody`): 20-40 ms to make instead of 100 and more. Figures are called in one at a time, after the shell; their pictures go to the card one a frame.
+  - `sound.js` (AFKSound, 2026-12-23; no rules, no THREE): every sound of the game. **Real recordings only** (the user: "real sounds", no digital beeps): no oscillator, no noise made in code, no synth files.
+    `play(name, {pan, gain, rate, delay, peak})`, `ambience(ctx)` (main.js gives the shown place), `foe(v)` -> {fam, mat, gait, rate}, `set({on, master, fx, amb})`, `info()`, `skip(ms)`; the scene's calls
+    `swing, bow, cast, foeSwing, hit, foeDeath, step, special, heal, work, fishCast, fishLand`. Hooked in scene3d.js where a thing is seen (`later(blowAt(...))`, work3d's `hooks.impact` / `splash` / `cast`), not where
+    the rules' event comes; a whoosh is laid so that its loudest moment is just before the blow (`peak`). Coins and gear put on: main.js `game.act` compares before and after.
+    - Nothing exists before the first click or key (no AudioContext, no file). Hidden tab: suspended. A slow frame, an absence, `__afk.advance`: `skip`. At most 16 voices, 6 new ones in 0.1 s, a least gap a sound
+      (`GAP`; also catches the impact hook firing twice), never the same take twice running, pitch +-6%, level -22%.
+    - Tables: `GAIN` (how loud each sound plays: the clips are all evened to one loudness), `FOES` (name -> voice family, body, gait; elites and rares deeper), `ZONE` / `TRADE` / `PLACE` (a place's beds, several at once,
+      each played twice, left and right, from different points of its loop). A new foe, zone, trade or place needs its line: test `sound` asks for it.
+    - Buses: effects and surroundings into one compressor, then the master. Settings in localStorage `depthcrawl-afk-sound`, a browser's, not a hero's.
+  - `afk/art/sound/<group>.js` (`window.AFKArt.sound_<group>`, base64 MP3, 11 MB in all, loaded when needed: `fight`, `hero`, `magic`, `ui`, `f_<foe family>`, `t_<trade>`, `b_<bed>`), `CREDITS.md` (every source,
+    author, page, licence: CC0 or public domain only). Made by `tools/afk-sound/` (`sounds.json` the cuts, `build.py`, README.md how to add a sound); sources in `~/Tools/comfy-gen/afk-sound/src`.
   - `ui.js` (AFKUI): the screen in Design "Screen": top bar, nav, task card, guide, pages, log dock, bag column,
     popover, new-game screen (the 8 heroes by faction, portrait, kit), offline summary, Save and Menu modals.
     Each region redraws only when its signature changes; the bars and the task card update every frame.
@@ -1300,6 +1312,8 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
   four at a time (all nine with class-stalker and gear-small: about 80 s). A check that waits a fixed time for something that fades must stop the clock (`tintOf`).
 - `house3d`: closed below 10; open at the hearth with the hero in work clothes and empty hands; arrows, key, hover, click; Build brings pieces; every level of every
   room names something new; finds, worn gear, the hound; back to the fight with nothing left in the scene and the same light count.
+- `sound` (about 45 s; the tests' browser is started muted, the player runs the same): nothing before a gesture; whooshes, blows and deaths of a melee, a bow and a caster class against the picture's time; one sound a
+  blow of the pick; every foe, trade and place has its files, all decode, none clips; mute, sliders, reload; an absence and a hidden tab silent; the button on a phone.
 - Test `props`: every file loads, its box is what info() says, it stands on the ground (a wall piece's back at z = 0), copies share geometry and material, at most 16000 triangles.
 - `realm3d-market`, `realm3d-guild`, `realm3d-warcamp`, `realm3d-hall`: each place on its pages, its state followed (another item; an order ready and delivered, a daily done; goods sent, the campaign won; another board, a
   realm first, two finds), and back to the fight with nothing left in the scene, as many lights as before, a frame no slower than 1 / 0.8 of the Bramblewood fight's (measured without the screen's rhythm).

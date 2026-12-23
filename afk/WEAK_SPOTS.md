@@ -245,3 +245,17 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Realistic bodies: all eight classes and all eight races are done (the Dragonborn Lanternbearer and the Dragonborn work
   body 2026-12-21, the last). DC3D's figure is now only the fallback when `AFKBody.pick` gives nothing.
 - The quest tracker could list a second quest.
+
+## Sound (2026-12-23)
+
+- Nobody has listened to it while it was made: clips were chosen by what their pages say, by spectrogram and by an audio-text model (CLAP). A listening pass should come first; how loud a sound plays is `GAIN` in `sound.js`.
+- Doubtful clips (weak match or an odd picture): `bow_draw`, `wear_cloth`, `t_awl`, `t_file`, `t_splash`, `step_water`, `f_insect_a` (a real ant, magnified), `f_owl_h`, `f_woman_a`, `level` (two bowls, one cleaned by its author),
+  `cast_hex` (whispers played backwards), `f_iron_a` (a groaning gate), `b_hall` (wind round a cabin, only its lows), `f_dragon_d.0` and `f_demon_a.5` (their pages call them a dragon's breath and a velociraptor: voices, how made is not said), `f_man_d.1` (close to the microphone, saturated).
+- No real CC0 or public domain recording was found of: a wolf's or bear's fight as such (dog, bison and pig growls stand in), a panther (house cats slowed down and two lions), a dragon (alligators, a hot spring called Dragon's Mouth and
+  slowed growls), a hawk's fight cry (eagle and osprey), sea monsters (a humpback, frogs, the spring), giants and demons (men's voices slowed), a jester's laugh good enough (he sounds as the other men), a hammer drawing sparks on armour for the Sundering Blow
+  (the shield slam deeper, with steel), a spoon in a pot (cooking only sizzles).
+- One man's voice does most human foes and seven heroes, pitched; the Stalker has one woman's gasp at a few pitches and shouts nothing.
+- Women foes (hag, dryad, succubus) share a screech and that gasp.
+- The surroundings loop every 10 to 34 s; two or three at once of different length hide it, a very attentive ear may hear a bird come round.
+- The house has one bed for all rooms (the yard and the forge too), the hero's walk in the 3D places makes no steps, rain or thunder of the scenery's weather is not tied to the picture.
+- A sound asked for while its file is still coming is left out: the first foe of a new family may be mute for a blow.

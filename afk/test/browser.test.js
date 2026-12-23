@@ -2632,10 +2632,92 @@ test('props', async () => {
   notes.push('props: ' + files.length + ' pieces, ' + Object.values(r).reduce((a, q) => a + q.tris, 0) + ' triangles in all');
 });
 
+// real recordings, played with the picture (sound.js): nothing before a gesture, blows heard as they land, every foe, trade and place has its
+// files, mute and sliders kept, a hidden tab and an absence silent. (The browser is started muted: the player runs the same.)
+test('sound', async () => {
+  const { c, p } = await newPage();
+  try {
+    await p.goto(URL); await waitFn(p, () => !!(window.__afk && __afk.ui && window.AFKSound));
+    await p.evaluate(() => { __afk.newGame({ name: 'Ears', cls: 'warden' }); }); await prep(p, 14, 3);
+    await p.evaluate(() => { window.__marks = []; const A = AFKSound; for (const k of ['swing', 'bow', 'cast', 'hit', 'foeDeath']) { const o = A[k]; A[k] = function (...a) { __marks.push({ k, t: performance.now(), d: k === 'swing' ? a[1] : k === 'bow' ? a[0] : k === 'cast' ? a[1] : 0, how: a[1], type: a[0] && a[0].type, target: a[0] && a[0].target }); return o.apply(A, a); }; } });
+    await waitStage(p, false); await sleep(400);
+    const s0 = await p.evaluate(() => AFKSound.info());
+    check(s0.state === 'none' && !s0.started && !Object.keys(s0.groups).length && !errors.length, 'something before the first gesture: ' + JSON.stringify([s0.state, s0.started, s0.groups, errors]));
+    // the first click opens it
+    await p.click('#hName');
+    await waitFn(p, () => { const i = AFKSound.info(); return i.state === 'running' && ['ui', 'fight', 'hero'].every(g => i.groups[g] === 'ready') && i.beds.length > 0; });
+    // a fight of a melee class, a bow and a caster: whooshes, blows that sound as the number shows, a death
+    const W = { warden: { zone: 'barrows', sw: ['sw_blade'], hit: ['hit_flesh', 'hit_metal', 'hit_bone'] }, stalker: { zone: 'bramblewood', sw: ['bow_loose'], hit: ['arrow_hit', 'hit_bone'] }, pyro: { zone: 'bramblewood', sw: ['cast_fire'], hit: ['fire_hit'] } };
+    for (const cls in W) {
+      if (cls !== 'warden') { await p.evaluate((cls) => __afk.newGame({ name: 'Ears', cls }), cls); await prep(p, 14, 3); }
+      await p.evaluate((z) => { AFK.setTask(__afk.state, { type: 'fight', zone: z, foe: 0 }); AFK.cancelTask && __afk.state.tasks.length > 1 && AFK.cancelTask(__afk.state, 0); __marks.length = 0; window.__n0 = AFKSound.info().counts; window.__d0 = __afk.scene.info().counts.foeDeath || 0; }, W[cls].zone);
+      await waitFn(p, ([w, cls]) => { const n = AFKSound.info().counts, g = (k) => (n[k] || 0) - (__n0[k] || 0); return w.sw.some(g) && w.hit.some(g) && Object.keys(n).some(k => /^f_\w+_d$/.test(k) && g(k)) && g('fall'); }, [W[cls], cls], 60000);
+      const r = await p.evaluate(() => ({ marks: __marks.slice(), log: AFKSound.info().log }));
+      let near = 0, off = [];
+      for (const m of r.marks.filter(m => m.k === 'hit' && m.target === 'foe' && m.type !== 'miss')) {
+        const s = r.log.find(l => /^(hit_|arrow_hit|fire_hit)/.test(l.name) && Math.abs(l.t - m.t) < 30); if (s) { near++; if (s.at - m.t > 30) off.push(s.at - m.t); }
+      }
+      check(near && !off.length, cls + ': blows not heard as they land ' + JSON.stringify([near, off]));
+      // the whoosh is loudest as the blade arrives (within a tenth of a second of the blow), never after it
+      const lag = r.marks.filter(m => m.k === 'swing').map(m => { const s = r.log.find(l => /^sw_/.test(l.name) && Math.abs(l.t - m.t) < 5); return s ? s.peak - (m.t + m.d * 1000) : null; }).filter(v => v != null);
+      if (cls === 'warden') check(lag.length && lag.every(v => v > -160 && v < 25), 'whooshes off the blow: ' + lag.map(Math.round));
+      const same = r.log.some((l, i) => { const q = r.log.slice(0, i).reverse().find(x => x.name === l.name); return q && q.take === l.take && !/^(level|quest|find)$/.test(l.name); });
+      check(!same, cls + ': the same take twice running');
+      notes.push('sound ' + cls + ': ' + r.marks.length + ' calls, ' + near + ' blows, whoosh against blow ' + lag.map(Math.round).join('/') + ' ms');
+    }
+    // one sound a blow of the pick, though the hook can fire twice
+    await p.evaluate(() => { const S = __afk.state; AFK.clearTasks(S); AFK.setTask(S, { type: 'gather', node: 'ore1' }); });
+    await waitFn(p, () => { const i = AFKSound.info(); return i.groups.t_mining === 'ready' && i.log.filter(l => l.name === 't_mine').length >= 4; }, null, 40000);
+    const mine = await p.evaluate(() => AFKSound.info().log.filter(l => l.name === 't_mine').map(l => l.t));
+    check(mine.slice(1).every((t, i) => t - mine[i] > 500), 'more than a sound a blow: ' + mine);
+    // every foe, trade and place has its sounds, every file decodes, none clips
+    const T = await p.evaluate(async () => {
+      const A = AFKSound, D = AFK_DATA, N = new Set(A.names()), bad = [], T = A.tables, fam = new Set();
+      for (const z of D.ZONES) { for (const f of [...z.foes, z.elite, ...(z.rares || [])]) { const F = A.foe({ name: f.nm }); fam.add(F.fam); if (!F.known) bad.push('foe ' + f.nm); if (!N.has('f_' + F.fam + '_a')) bad.push('voice ' + F.fam); if (T.MAT[F.mat] === undefined || T.MAT[F.mat] && !N.has(T.MAT[F.mat])) bad.push('body ' + F.mat); } if (!(T.ZONE[z.id] || []).length || !T.ZONE[z.id].every(b => N.has('b_' + b[0]))) bad.push('zone ' + z.id); }
+      for (const t in D.TRADES) if (!A.groups().includes('t_' + t) || !(T.TRADE[t] || []).length || !T.TRADE[t].every(b => N.has('b_' + b[0]))) bad.push('trade ' + t);
+      for (const q of ['house', 'market', 'guild', 'warcamp', 'hall']) if (!(T.PLACE[q] || []).every(b => N.has('b_' + b[0])) || !T.PLACE[q]) bad.push('place ' + q);
+      for (const g in T.GAIN) if (!N.has(g)) bad.push('gain of no sound: ' + g);
+      for (const n of N) if (!/^[bf]_/.test(n) && !T.GAIN[n]) bad.push('no gain: ' + n);
+      for (const g of A.groups()) A.load(g);
+      while (Object.values(A.decoded).some(G => G.state === 'loading')) await new Promise(r => setTimeout(r, 30));
+      let n = 0, hi = 0, short = [];
+      for (const g in A.decoded) { const G = A.decoded[g]; if (G.state !== 'ready') bad.push('file ' + g); for (const s in G.bufs) for (const X of G.bufs[s]) { n++; const d = X.b.getChannelData(0); let m = 0, flat = 0, run = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > m) m = v; if (v > 0.999) { run++; if (run > flat) flat = run; } else run = 0; } hi = Math.max(hi, m); if (flat > 3 || m < 0.03) bad.push(s + '.' + X.i + ' peak ' + m.toFixed(2) + ' flat ' + flat); if (X.b.duration < 0.08) short.push(s); } }
+      return { bad, n, hi, short, fam: fam.size, err: A.info().errors };
+    });
+    check(T.hi <= 1 && !T.bad.length && !T.err.length && !T.short.length, 'sounds missing or broken: ' + JSON.stringify(T).slice(0, 600));
+    notes.push('sound: ' + T.n + ' clips decoded, highest peak ' + T.hi.toFixed(2) + ', ' + T.fam + ' foe families');
+    // the speaker and the sliders, kept through a reload in a key of their own
+    await p.click('#sndBtn'); await sleep(500);
+    const off = await p.evaluate(() => { const i = AFKSound.info(); return { on: i.on, state: i.state, beds: i.beds.length, cls: document.querySelector('#sndBtn').className, play: AFKSound.play('coins') }; });
+    check(!off.on && off.state === 'suspended' && !off.beds && /off/.test(off.cls) && !off.play, 'mute: ' + JSON.stringify(off));
+    await p.click('#menuBtn'); await p.click('#sndMute');
+    await p.evaluate(() => { const r = document.querySelector('[data-vol="fx"]'); r.value = 35; r.dispatchEvent(new Event('input', { bubbles: true })); });
+    await sleep(200); await shot(p, 'sound-menu');
+    await waitFn(p, () => AFKSound.info().state === 'running' && AFKSound.get().fx === 0.35 && AFKSound.info().beds.length > 0);
+    // a two-hour absence: no burst of noise as the page comes back
+    await p.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); __afk.save(); });
+    await p.evaluate(() => __afk.awayFor(7200)).catch(() => {});
+    await waitFn(p, () => !!(window.__afk && __afk.lastOffline && document.querySelector('#modal .offline')));
+    check(await p.evaluate(() => { const g = AFKSound.get(), i = AFKSound.info(); return g.fx === 0.35 && g.on && i.started === 0 && !/sound/i.test(AFK.serialize(__afk.state)); }), 'settings after a reload');
+    await p.click('#modal [data-m="close"]'); await waitFn(p, () => AFKSound.info().state === 'running' && AFKSound.info().groups.fight === 'ready'); await sleep(500);
+    const b0 = await p.evaluate(() => { const n = AFKSound.info().started; __afk.advance(120); return n; }); await sleep(250);
+    const b1 = await p.evaluate(() => AFKSound.info().started); check(b1 - b0 <= 6, 'two skipped minutes made ' + (b1 - b0) + ' sounds');
+    // hidden: the card is let go, nothing plays
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }); await sleep(300);
+    const h = await p.evaluate(() => ({ s: AFKSound.info().state, p: AFKSound.play('coins'), v: AFKSound.info().voices })); check(h.s === 'suspended' && !h.p, 'a hidden tab: ' + JSON.stringify(h));
+    await p.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFn(p, () => AFKSound.info().state === 'running');
+    // on a phone the button is there and the top bar holds
+    await p.setViewportSize({ width: 390, height: 844 }); await sleep(400); await shot(p, 'sound-phone');
+    const ph = await p.evaluate(() => { const b = document.querySelector('#sndBtn').getBoundingClientRect(), w = document.querySelector('.who').getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width, sw: document.documentElement.scrollWidth, same: Math.abs(b.top + b.height / 2 - w.top - w.height / 2) < 14 }; });
+    check(ph.w > 15 && ph.l >= 0 && ph.r <= 390 && ph.sw <= 390 && ph.same, 'the button on a phone: ' + JSON.stringify(ph));
+  } finally { await c.close(); }
+});
+
 // ------------------------------------------------------------------ run
 (async () => {
   // (a window covered by others on the desk must still draw at full rate: no occlusion throttling)
-  const args = ['--ignore-gpu-blocklist', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'];
+  const args = ['--ignore-gpu-blocklist', '--mute-audio', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'];
   if (SOFT) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader');
   else args.push('--window-position=' + POS);
   browser = await pw.chromium.launch({ headless: SOFT, args });
