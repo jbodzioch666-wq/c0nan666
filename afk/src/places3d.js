@@ -13,6 +13,7 @@
  *     build: function* (K, P) {},                    the still shell, with scenery3d's kit K (yield after anything costly). K.light, and the
  *                                                    lights of K.prop('brazier') / K.sconce, become P.lamp here; K.seen is always true
  *     stand: { x, z, yaw, y, clip } | null,          where the hero stands (null: the hero is not in this place)
+ *     ease: true,                                    the hero stands at ease here: the weapon down by the leg, the shield low (POSE.rest)
  *     home: true,                                    the hero in the race's work clothes, no weapon (else as in a fight)
  *     spots: { <spot>: { cam: { x, y, z, tx, ty, tz }, fit: [w, h], stand } },   the camera's place and what it looks at; fit: that much round
  *                                                    the looked-at point always fits in the part of the banner the cards leave free (the
@@ -35,7 +36,7 @@
  *     P.lamp(x, y, z, col, k, dist, flicker) -> {on, k, x, y, z}   a light: any number of them; the four nearest the camera's look are lit by the
  *                             scene's own pooled lights (their number never changes), fading over as the camera glides
  *     P.glow(x, y, z, size, col, op, into) / P.flame(x, y, z, size, into) / P.contact(x, z, w, d, k, into)
- *     P.figure({cls, people, gear, work}, {x, z, yaw, y, clip}) -> {f, ready, move(x, z, yaw), play(clip), remove()}   a hero body
+ *     P.figure({cls, people, gear, work}, {x, z, yaw, y, clip, hz (moved at most so many times a second: bystanders), ease (at ease: arms down)}) -> {f, ready, move(x, z, yaw), play(clip), remove()}   a hero body
  *     P.creature(name | entry, {x, z, yaw, scale, clip, ghost}) -> the same
  *     P.label(text, {x, y, z}, cls) -> {el, set(text), at(x, y, z), remove()}      words over the banner
  *     P.once(key, fn)         fn() the first time only            P.burst(x, y, z, col, n, k)
@@ -141,7 +142,7 @@
           move: function (x, z, yaw) { f.h.object3D.position.set(x, o.y || 0, z); if (yaw != null) f.h.object3D.rotation.y = yaw; },
           play: function (c) { H.clip = c; if (f.ready) f.h.play(c); },
           remove: function () { var i = p.figs.indexOf(H); if (i >= 0) p.figs.splice(i, 1); env.drop(f); } };
-        if (o.scale) f.h.object3D.scale.setScalar(o.scale);
+        H.hz = o.hz || 0; H.ease = !!o.ease; if (o.ease && f.bodyOpt && f.bodyOpt.set) f.bodyOpt.rest = true; if (o.scale) f.h.object3D.scale.setScalar(o.scale);
         H.move(o.x || 0, o.z || 0, o.yaw || 0); f.h.object3D.visible = false; H.wait = true; p.figs.push(H);
         return H;
       }
@@ -294,20 +295,51 @@
       return P.hero = { x: hero.x, z: hero.z, y: (hero.walk ? 0 : st.y || 0), lift: at ? st.lift || 0 : 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : at ? st.clip || (def.home ? 'ease' : 'idle') : 'ease', seat: st.seat, foot: st.foot, book: at && st.book, ph: hero.ph || 0, step: step, trade: at ? st.trade || null : null, tier: st.tier, place: true };
     }
 
+    // a figure is shown once its body is on and its shaders are linked (asked for while it is still out of sight): no stall in the frame it comes
+    function dressed(H, R, cam) {
+      var now = performance.now(); H.t0 = H.t0 || now; if (now - H.t0 > 6000) return true;
+      if (H.f.bodyKey && !H.f.afkBody) return now - H.t0 > 4000;
+      if (!H.mats) { try { H.mats = Array.from(R.compile(H.f.h.object3D, cam, scene)); } catch (e) { H.mats = []; } return false; }
+      if (!H.mats.every(function (m) { var pr = R.properties.get(m).currentProgram; return !pr || !pr.isReady || pr.isReady(); })) return false;
+      // (then its pictures go to the card, one a frame over all the figures)
+      if (!H.tex) { H.tex = []; H.f.h.object3D.traverse(function (m) { if (!m.material || m.layers.mask !== 1) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && mt[k].image && H.tex.indexOf(mt[k]) < 0) H.tex.push(mt[k]); }); }); }); }
+      if (H.tex.length && P.texAt !== P.t) { P.texAt = P.t; try { R.initTexture(H.tex.shift()); } catch (e) { /* drawn later then */ } }
+      return !H.tex.length;
+    }
     function frame(dt, R, cam) {
       if (!P) return; P.t += dt; if (P.wait.length) pump(R, cam);
       P.group.visible = env.SC ? env.SC.ready : true;
       // (a few pieces a frame are drawn for the first time, not a whole house in one)
       for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { var o3 = P.show.shift(); o3.visible = true; P.pend--; if (o3.userData.big) break; }
       for (var i = 0; i < P.anims.length; i++) P.anims[i](P.t, dt);
-      P.figs.forEach(function (H) { if (H.show === false && !H.wait) { H.f.h.object3D.visible = false; return; }
-        if (H.wait && H.f.ready) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); } H.f.h.update(dt); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, dt); if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false; });
+      P.figs.forEach(function (H) {
+        if (H.show === false && !H.wait) { H.f.h.object3D.visible = false; H.acc = 0; return; }   // (out of sight: at rest)
+        if (H.wait && H.f.ready && dressed(H, R, cam)) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); }
+        var fd = dt; if (H.hz) { H.acc = (H.acc || 0) + dt; if (!H.wait && H.acc < 1 / H.hz - 0.001) fd = 0; else { fd = Math.min(0.1, H.acc); H.acc = 0; } }   // (hz: moved at most so often)
+        if (fd) { H.f.h.update(fd); if (H.ease && !(H.f.bodyOpt && H.f.bodyOpt.set) && env.ease) env.ease(H.f); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, fd); }
+        if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false;
+      });
       if (cs) lamps(dt);
       try { if (def.update) def.update(P, dt); } catch (e) { P.once('updErr', function () { console.warn('place ' + def.id + ' update: ' + (e && e.stack || e)); }); }
     }
+    // the words over the place: whole inside the banner, clear of the cards and boxes on it and of one another
+    var boxes = [], boxAt = 0;
     function labels(w, h) {
       if (!P) return;
-      P.labels.forEach(function (l) { var q = env.project(l.w.x, l.w.y, l.w.z), on = P.group.visible && q[2] < 1 && q[0] > -80 && q[0] < w + 80; l.el.style.display = on ? '' : 'none'; if (on) l.el.style.transform = 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) translate(-50%,-100%)'; });
+      var now = performance.now(), set = [], st = env.overlay.parentNode;
+      if (now - boxAt > 400) { boxAt = now; boxes = []; var sr = st.getBoundingClientRect(); document.querySelectorAll('.placenav, .viewnote, #taskCard, #qTrack').forEach(function (n) { var q = n.getBoundingClientRect(); if (q.width && q.height) boxes.push([q.left - sr.left - 4, q.top - sr.top - 3, q.right - sr.left + 4, q.bottom - sr.top + 3]); }); }
+      P.labels.forEach(function (l) {
+        var q = env.project(l.w.x, l.w.y, l.w.z), t = l.el.textContent; if (l.mt !== t) { l.mt = t; l.el.style.display = ''; l.lw = l.el.offsetWidth; l.lh = l.el.offsetHeight; }
+        var on = P.group.visible && t && q[2] < 1 && q[0] > 8 && q[0] < w - 8 && l.el.style.opacity !== '0', hw = l.lw / 2 + 4, x = Math.max(hw, Math.min(w - hw, q[0])), y = Math.max(l.lh + 3, Math.min(h - 3, q[1]));
+        if (on) for (var k = 0; k < 3; k++) boxes.concat(set).forEach(function (b, i) {
+          if (!on || x + hw <= b[0] || x - hw >= b[2] || y <= b[1] || y - l.lh >= b[3]) return;
+          // (whose own point lies behind a box is not named; else it moves aside: under a box at the top, over one at the foot, up from another name)
+          if (i < boxes.length && q[0] > b[0] && q[0] < b[2] && b[3] - b[1] > 60) { on = false; return; }
+          if (i < boxes.length && b[3] - b[1] > 60) x = b[2] + hw; else if (i >= boxes.length) { if (b[1] - l.lh > 3) y = b[1] - 1; else y = b[3] + l.lh + 1; } else y = b[1] < h / 2 ? b[3] + l.lh : b[1] - 1;
+        });
+        l.el.style.display = on ? '' : 'none'; if (!on) return; set.push([x - hw + 3, y - l.lh, x + hw - 3, y]);
+        l.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%)';
+      });
     }
     function info() {
       if (!P) return null;

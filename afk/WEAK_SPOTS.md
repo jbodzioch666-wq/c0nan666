@@ -75,6 +75,16 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   a pale patch on `dog_kennel`'s roof; two `bookcase_full` side by side are the same.
 - Test `work-small` takes 2.5 minutes in one block: split it by race as hero-body was.
 
+- Realm places: rivals of one people share one body and one set of work clothes, so at most one of a people is about in the market and the guild hall; the hero's own people never is.
+- Hall: only the ten newest trophies hang there, as pictures of the beast; mounts found are counted, not shown.
+- Hall: a hero on a plinth is also at the other spots (lectern, shields, finds): two of them if both came into one view, which no spot shows.
+- War camp: the mounts are standing models without motion.
+- Phone (390 wide): the camp's four heaps do not fit in the first view (the arrows go to each); names of the heaps only show at the heap.
+- Realm places: gems share the ore crate's model, fish the food basket, essences and elixirs the bottle crate, fibre the cloth. The plates in the hall are too small to read at 1600x900. The camp's far hills are flat.
+- A Bloodreaver's greataxe rests on the shoulder beside the head in peaceful places too (its set has no other rest that keeps both hands on it).
+- First opening: single frames of about 130 ms in the hall and market; the market takes about 3.5 s until everyone stands there; the hall's trophy pictures fill in one by one over several seconds.
+- `goods_herbs` is 1.2 MB (the limit set for a piece was 1 MB).
+
 ## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
 
 - **Depthcrawl tests that fail without being on its known list** (2026-12-21): `rs438` and `rs964` fail on RS-985 and RS-987 alike;
@@ -117,6 +127,5 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 - Realistic bodies: all eight classes and all eight races are done (the Dragonborn Lanternbearer and the Dragonborn work
   body 2026-12-21, the last). DC3D's figure is now only the fallback when `AFKBody.pick` gives nothing.
-- Realm pages have no 3D; (being built, 2026-12-22).
 - Most v2 icons are missing from `afk/icons/` (tiles fall back to initials).
 - The quest tracker could list a second quest.

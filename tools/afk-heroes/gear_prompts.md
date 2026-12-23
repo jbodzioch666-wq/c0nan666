@@ -466,3 +466,13 @@ for the other gear + ", no head, no mannequin, no face". gen.py / edit.py 1024x1
   triangles; file `{on: 'herb_box', cards}`, props3d.js loads the box itself. Flax does not work this way: its thin stems vanish at a distance (alpha test).
 - An opening drawn black (the first kennel) comes back as a closed door: the picture must show the inside. TRELLIS adds what it cannot see: a second pipe behind the still (`cut`), a second lock on the chest.
 - packprop.py `paint` for colours TRELLIS lost (coins, brass, hanging herbs), `metal` by place and colour, `squash` (the desk's candle was half a metre), `scale`. It lowers the colour map until the file is under 1000 KB.
+
+## The realm's pieces (2026-12-22, tools/afk-realm)
+
+Prompts and first seeds: `tools/afk-realm/1_pictures.py`. Picks: stall 61001, goods_cloth 61202, goods_food 61302, goods_wood 61601, goods_potions 61702, goods_ore 61801, scales 61901, orderboard 62001,
+counter 62101, tent 62202, palisade 62300, maptable 62400, shield 62500, lectern 62601, strider 62802, goods_hides 63202, goods_bars 64100, goods_herbs 65000, destrier 63300 with the lantern under its chin
+edited away (edit.py seed 64300: "Keep this exact picture of the horse ... Only take away the one lantern that hangs under the horse's chin ..."). TRELLIS `to3d_up.py --trellis --up 1024 --remesh 1024 --faces 800000 --seed 42`.
+- Thin things (straw, leaves, wicker) make gear.py's collapse stop far short (80,000 triangles) or crush the rest: `solid` 0.002-0.003 with `remesh` 0.0034-0.0045. Wicker baskets of loose sprigs failed three
+  times; a crate of thick bundles worked at once. "Bars" gave rods on a modern pallet, then a pyramid of huge blocks; "slim bricks the length of a hand, stacked like firewood" gave ingots.
+- pack.py `mirror`: the shield came with a grip through its face on one side; its clean half is laid on the other.
+- TRELLIS took 30 s to 10 min a piece: minutes when the card's 12 GB were full (a game window open beside it costs about 1 GB).

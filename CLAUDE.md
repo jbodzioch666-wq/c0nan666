@@ -440,6 +440,8 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   hearth. A room's card under the mouse for 0.22 s, a click on it, the arrows at the banner's top right or the left / right keys glide the camera to that
   room (`ui.placeSpot('house', id)`, `ui.placeStep(+-1)`); the card in view is outlined (`.room.seen`). Build / Raise turns the camera there and the new
   pieces come in one after another with dust and a warm glint. Below hero level 10: boards across the front, dust sheets, "Opens at hero level 10".
+- **The realm in 3D** (2026-12-22): the realm pages show a place in the banner, as the House page does: Market and Merchant the market street, Guild Orders, Daily Tasks and
+  Exchange the guild hall, War Effort the war camp, Realm, Leaderboards, Achievements, Titles, Collection, Record Book and Item Guide the great hall. Each follows the save (Files: `realm3d.js`).
 - **Log** (v4): tabs All, General, Trade, Faction (the realm's channels, read from `realmFeed` so they are full after a
   reload; rival names bold), Combat, Loot, Trades, Your story; on phone a select. A "N heroes active" pill (click:
   the rivals online) and a say box (`realmSay`, the line shows in General). Market, order, war, daily, achievement
@@ -959,6 +961,27 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - `tools/afk-props/`: `pieces.py` (every piece: size, foot, room, prompt), `params.json` (pick, gear.py and packprop.py numbers), `1_pictures.py`, `2_models.sh`,
     `3_bake.sh` (gear.py, then `packprop.py`; `PACK=1` packs again without Blender), `sheet.js` (each piece beside its picture in the game's lights, a man of 1.75 m
     for size; `--line=a,b,c` a line-up). Pictures, raw models and bakes: `~/Tools/comfy-gen/afk-props` (p, m, g).
+  - `afk/src/realm3d.js`: the realm pages' 3D places (places3d.js), driven by plain JSON from realmui.js (`RX.placeOf(page)` -> place and spot,
+    `RX.placeData(id, S)` -> its state); no rules, no names or numbers of its own.
+    - **market** (Market, Merchant): a covered street at dusk, six stalls (`STALLS`: which of the bag's groups each one sells, its goods, its awning's dye); the picked item or group moves the camera to its
+      stall, brings up its lantern and the others down; a slate beside it shows the item, its price now and its change in 24 h; up to three rivals who are online shop there in work clothes (never two of a people).
+    - **guild** (Guild Orders `board`, Daily Tasks `daily`, Exchange `counter`): a sheet an open order (name, filled / wanted, pay; a wax seal when the bag can fill it; its own place on the board until it is
+      gone), a heap of what each of the first four orders asks for, a candle a daily task (lit when done, the task on a card under it), the counter with scales and token chest (tokens over it).
+    - **warcamp** (War Effort): the hero's faction's camp; four heaps, one a category of the campaign (`ceil(6 x share of the goal)`, 1 to 9 pieces), both factions' banners as high as their progress, the
+      faction's strongest rival about at the map table, the faction's mount at the tether once earned; no campaign: no heaps, banners down, fires low. A category's card on the page moves the camera to its heap.
+    - **hall** (Realm, Leaderboards, Achievements `plinths`; Titles `firsts`; Collection `finds`; Record Book, Item Guide `lectern`): the shown board's top three on plinths in their own people and class with
+      gear of their level's tier (the hero in the worn gear, and then not beside the plinths); nine shields, painted in the holder's faction's colours once a realm first is claimed, holder on the plate; the ten
+      newest trophies as painted pictures of the beasts they came from (DC3D.portrait, one at a time, only while looked at).
+    - Stone, earth and plaster are made at load (`stone()`, kept for the page's life); cloths, sheets, plates and signs are drawn on canvases. Lights through `P.lamp` only.
+  - `afk/art/props/rl_<name>.js`: the realm's own pieces, made by `tools/afk-realm/` (1_pictures.py FLUX prompts and seeds, TRELLIS.2 with `--up 1024 --remesh 1024 --faces 800000 --seed 42`, 3_bake.sh: gear.py, then
+    pack.py, which runs the house props' packer with this folder's table `pieces.py`; sheet.js: each piece beside its picture). Work folder `~/Tools/comfy-gen/afk-realm`.
+  - `P.figure(..., {hz})`: a bystander moved at most so many times a second (the cloak and hair are the cost: 0.5-1 ms a frame for three).
+  - A figure is shown when its body is on and its shaders are linked (`dressed`), at the latest after 6 s.
+  - Realm places lay their state out over several frames (`add` in realm3d.js: a place's sync is a generator); `info().ready` waits for it.
+  - A place's `ease: true` (all four realm places): the hero and the bodies there stand in the portraits' stance (`bodyOpt.rest`: weapon by the leg, shield low), bodies in work clothes with their arms down (scene3d `homePose` 'ease').
+  - Names (`places3d.js` `labels`): whole inside the banner, moved clear of the task card, quest tracker, arrows, note and one another; one whose own point lies behind a card is not shown. `.plabel` has a dark outline.
+  - Order cards carry `data-act="osheet"`: hover looks at the sheet (`st8.ordHover`), a click holds it (`st8.ordPin`); the place adds a spot `o<id>` a sheet.
+  - A place's figure on a realistic body gets DC3D's figure without armour under it (`placeBody`): 20-40 ms to make instead of 100 and more. Figures are called in one at a time, after the shell; their pictures go to the card one a frame.
   - `ui.js` (AFKUI): the screen in Design "Screen": top bar, nav, task card, guide, pages, log dock, bag column,
     popover, new-game screen (people and class lists, portrait, perk summary), offline summary, Save and Menu modals.
     Each region redraws only when its signature changes; the bars and the task card update every frame.
@@ -1193,8 +1216,7 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
     the hero; tick there, no history replayed), fills a board of orders, the day's tasks, gear offers; new stats 0,
     no achievements, records or tokens (achievements already earned unlock at the first realm minute). Nothing old
     changes. `migratedFrom: 3`.
-- **UI follow-up** (v4 page done 2026-12-20): the realm pages have no 3D yet (a war camp or market scene could follow);
-  the Exchange's mounts and wolf coats are kept (`realm.owned`); the coats show in fights and in the kennel (2026-12-22).
+- **UI follow-up**: the realm pages got their 3D places 2026-12-22; the Exchange's mounts and wolf coats are kept (`realm.owned`); the coats show in fights and in the kennel (2026-12-22).
 - **Later**: the quest tracker could also list a second quest.
 - **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
 
@@ -1230,6 +1252,8 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 - `house3d`: closed below 10; open at the hearth with the hero in work clothes and empty hands; arrows, key, hover, click; Build brings pieces; every level of every
   room names something new; finds, worn gear, the hound; back to the fight with nothing left in the scene and the same light count.
 - Test `props`: every file loads, its box is what info() says, it stands on the ground (a wall piece's back at z = 0), copies share geometry and material, at most 16000 triangles.
+- `realm3d-market`, `realm3d-guild`, `realm3d-warcamp`, `realm3d-hall`: each place on its pages, its state followed (another item; an order ready and delivered, a daily done; goods sent, the campaign won; another board, a
+  realm first, two finds), and back to the fight with nothing left in the scene, as many lights as before, a frame no slower than 1 / 0.8 of the Bramblewood fight's (measured without the screen's rhythm).
 - Playwright and its browsers are in `~/c0nan666/tools/tests/node_modules`: require it from there
   (`require(process.env.USERPROFILE + '/c0nan666/tools/tests/node_modules/playwright')`), don't reinstall.
 - Run browser tests headed on the GPU, on the user's left monitor: Chromium args

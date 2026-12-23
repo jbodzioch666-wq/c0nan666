@@ -228,7 +228,7 @@
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
     // the 3D places (places3d.js: the house, the realm's places): shown for { mode: 'place', id, focus }
     var PL = window.AFKPlaces ? window.AFKPlaces.create({ T: T, D3: D3, scene: scene, SC: SC, BU: BU, overlay: overlay, get BODY() { return BODY; }, project: function (x, y, z) { return project(x, y, z); },
-      body: function (spec, work) { return placeBody(spec, work); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && (o2.ghost || o2.coat)) f.onReady = function () { if (o2.ghost) ghostly(f); if (o2.coat) coat(f, o2.coat); }; return f; }, drop: function (f) { dropFig(f); }, workAt: function (trade, at, rot) { return WK && hero ? WK.place(trade, null, rot, WK.sizeOf(hero), at) : null; }, size: function () { return hero && hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1; }, compile: function (g) { try { R.compile(g, cam, scene); } catch (e) { /* when it is shown */ } } }) : null;
+      body: function (spec, work) { return placeBody(spec, work); }, ease: function (f) { homePose(f, 'ease', null); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && (o2.ghost || o2.coat)) f.onReady = function () { if (o2.ghost) ghostly(f); if (o2.coat) coat(f, o2.coat); }; return f; }, drop: function (f) { dropFig(f); }, workAt: function (trade, at, rot) { return WK && hero ? WK.place(trade, null, rot, WK.sizeOf(hero), at) : null; }, size: function () { return hero && hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1; }, compile: function (g) { try { R.compile(g, cam, scene); } catch (e) { /* when it is shown */ } } }) : null;
     var sunK = 0.6;
     function inPlace() { return !!(PL && ctx.mode === 'place'); }
     function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
@@ -248,7 +248,7 @@
         if (f.dead) return;
         f.ready = !h.failed && h.height > 0;
         h.object3D.traverse(function (m) { if (m.isMesh) m.castShadow = true; });
-        if (BODY && f.bodyKey) BODY.update(f);
+        if (BODY && f.bodyKey && !f.later) BODY.update(f);   // (later: in a frame of its own - places3d.js)
         if (f.onReady) { var fn = f.onReady; f.onReady = null; fn(); }
       });
       return f;
@@ -275,8 +275,10 @@
     function atHome() { var d = inPlace() && window.AFKPlaces.get(ctx.id); return !!(d && d.home); }
     // a hero body for a place (a rival on a plinth, a shopper): in the class's gear, or (work) in the race's work clothes
     function placeBody(spec, work) {
-      var look = heroLook(spec); if (work) look = homeLook(look);
-      var f = mkFig('hero', look); if (!f) return null; f.look = look; f.work = null;
+      var look = heroLook(spec), dc = look; if (work) dc = look = homeLook(look);
+      // (DC3D's own figure is out of sight under the body: only what is held matters, its armour - a tenth of a second and more to make - is left out)
+      else if (bodyFor(spec, false)) { dc = JSON.parse(JSON.stringify(look)); var dg = dc.gear || {}; ['head', 'cape', 'arms', 'legs', 'feet'].forEach(function (k) { delete dg[k]; }); dg.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; }
+      var f = mkFig('hero', dc); if (f) f.later = true; if (!f) return null; f.look = look; f.work = null;
       if (BODY) BODY.set(f, bodyFor(spec, work), bodyOpt(spec, look, work)); return f;
     }
     function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk, window.AFKBody.gearSet(spec, false)); var wk = bodyFor(spec, true); if (wk) BODY.want(wk, null); refreshLook();
@@ -947,6 +949,8 @@
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
         hero.h.update(dt);
         if (BODY) BODY.update(hero, dt);
+        // (a peaceful place: the set's stance of the portraits, the weapon down by the leg, the shield low)
+        if (hero.bodyOpt) { var pd = plc && window.AFKPlaces.get(ctx.id); if (pd && pd.ease) hero.bodyOpt.rest = true; else if (hero.bodyOpt.rest) hero.bodyOpt.rest = false; }
         if (plc && !hp.hide) homePose(hero, hp.clip, hp);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         // (in a place: the trade or the small motion the hero is about there, hp.trade)

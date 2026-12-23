@@ -378,7 +378,7 @@
       house: function () { return { id: 'house', focus: st8.spot.house || null }; }
     };
     function placeOf() {
-      var S = game.state, p = st8.page, f = PLACE_OF[p] || (RX && RX.pages[p] && RX.pages[p].place), r = S && f ? f(S) : null;
+      var S = game.state, p = st8.page, f = PLACE_OF[p] || (RX && RX.placeOf && RX.placeOf(p)), r = S && f ? f(S) : null;
       return r && window.AFKPlaces && window.AFKPlaces.get(r.id) ? r : null;
     }
     // plain JSON of the state the place shows
