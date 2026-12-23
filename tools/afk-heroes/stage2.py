@@ -328,9 +328,15 @@ if os.environ.get('UVRELAX'):   # (the body's pieces - all under the head - laid
             if best is None or q_ > best[0] * 1.02: took += best is not None; best = (q_, u3, f_)
         res[g_] = (best[1][g_] - best[1][g_].mean((0, 1))) * best[2] * float(os.environ.get('UVBODY', '1')) + [20 + c_ * 2, 0]
     uvl.foreach_set('uv', res.astype(np.float32).ravel()); lm.update(); print('relaxed', took, 'of', lab.max() + 1, 'least before', round(float(np.median(so[low_])), 4))
+if os.environ.get('KEEPHEAD'):   # (looks/keephead.py: a finished head's own pieces are laid in the atlas beside the body's: KEEPSHARE of what is filled; the head itself is joined after matmap.py)
+    zk = np.load(os.environ['KEEPHEAD']); nb_ = len(lm.polygons); uvl = lm.uv_layers.active; q_ = np.empty(len(lm.loops) * 2, np.float32); uvl.data.foreach_get('uv', q_); q_ = q_.reshape(-1, 3, 2); ar_ = lambda t: np.abs((t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0])).sum() / 2
+    ku = zk['uv'][zk['idx']]; sh_ = float(os.environ.get('KEEPSHARE', '0.32')); ku = ku * math.sqrt(ar_(q_) * sh_ / (1 - sh_) / ar_(ku)) + [-60, 0]; kp = zk['pos']; mk = bpy.data.meshes.new('keep'); mk.from_pydata(np.stack([kp[:, 0], -kp[:, 2], kp[:, 1]], 1).tolist(), [], zk['idx'].tolist()); mk.uv_layers.new(name=uvl.name); mk.uv_layers[0].data.foreach_set('uv', ku.astype(np.float32).ravel())
+    ko = bpy.data.objects.new('keep', mk); bpy.context.scene.collection.objects.link(ko); bpy.ops.object.select_all(action='DESELECT'); ko.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo; bpy.ops.object.join(); print('kept head', len(lm.polygons) - nb_, 'of', len(zk['idx']))
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.pack_islands(rotate=True, margin=float(os.environ.get('UVGAP', '0.002')))
 bpy.ops.object.mode_set(mode='OBJECT')
+if os.environ.get('KEEPHEAD'):
+    q_ = np.empty(len(lm.loops) * 2, np.float32); lm.uv_layers.active.data.foreach_get('uv', q_); np.save(os.path.join(outd, name + '_headuv.npy'), q_.reshape(-1, 3, 2)[nb_:]); bm = bmesh.new(); bm.from_mesh(lm); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i_] for i_ in range(nb_, len(bm.faces))], context='FACES'); bm.to_mesh(lm); bm.free(); lm.update(); print('body again', len(lm.polygons), len(lm.vertices), nv)
 lm.vertices.foreach_set('co', L0.ravel()); lm.update()
 img = bpy.data.images.new(name + '_col', RES, RES); img.colorspace_settings.name = 'sRGB'
 nim = bpy.data.images.new(name + '_nrm', RES, RES); nim.colorspace_settings.name = 'Non-Color'
