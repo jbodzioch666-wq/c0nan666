@@ -5,6 +5,7 @@ tris=23500
 bf=0
 keep=h/dwarfhead.npz
 share=0.32
+quality=81,85,74
 tone=.72
 bump=1.2
 D="a Dwarf Vowblade, the Oathkeeper: steel plate with brass borders and runes, a four-pointed brass star, a dark blue wool skirt; the Vowblade's own head"
