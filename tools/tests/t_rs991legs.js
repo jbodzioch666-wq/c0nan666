@@ -33,4 +33,6 @@ module.exports = async page=>{ page.setDefaultTimeout(0); const F = [];
   for (const [nm, x] of [['standing', r.stand]].concat(r.walk.map((x, i)=>['walking ' + i, x]))) if (!(x.inside <= 40 && x.outside > 500)) F.push(nm + ': the lower legs are closed from every side: ' + JSON.stringify(x));
   if (!(r.standThrough[0] <= 12)) F.push('standing, the legs stay before the cape: ' + r.standThrough);
   if (!(r.through <= 0.02 && r.throughMax <= 0.1)) F.push('walking, the legs stay before the cape: ' + r.through + ' at most ' + r.throughMax);
+  /* (lying dead: no plate or cloth drawn out into a blade between two parts; the hip plates and the cloak had points led by the arms and the chest, tools/mob3d/armstray.py; 0.36 of its height before, 0.10 now) */
+  const S = (await require('./t_zstretch').stretch(page, ['deathknight'], 12))[0][2]; console.log('stretch, dead:', JSON.stringify(S.worst)); if (!(S.worst && S.worst.length===12 && Math.max(...S.worst) <= 0.13)) F.push('dead, nothing is drawn out: ' + JSON.stringify(S.worst || S));
   if (F.length) throw new Error(F.join('; ')); };
