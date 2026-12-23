@@ -140,6 +140,7 @@
   var NEWFIT = {
     // (the Bloodreaver's axes were made with thin hafts, `shape: null`: the present one's redrawing is not theirs)
     reaver1: { fit: { weapon: { shape: null } } },
+    reaver3: { fit: { weapon: { shape: null } }, skirt: 1 },
     reaver4: { fit: { weapon: { shape: null } }, skirt: 1 },
     // (the Lanternbearer: his three helms are seated on the skull as the present one; the stones of the last mace and the glass of the lanterns give off light)
     lantern1: { fit: { helm: { on: null, at: 0.085, back: 0.26, tip: -0.3, sy: 0.82, seat: { at: 0.062, room: 0.005, rim: [0.106, 0.106, -0.106, -0.062] } }, weapon: { len: 0.6, shape: null }, censer: { len: 0.4 } } },

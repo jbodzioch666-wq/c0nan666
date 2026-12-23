@@ -8,7 +8,7 @@ json: like [[kind, "#rrggbb", (weight of a miss, 1)], ...] prototypes in the pai
  even {kind: share of the broad light taken out}, size (m, what is broad), tone {kind: linear mean}, sat {kind: colour kept}, hue {kind: [r, g, b] sRGB, share}: a kind's own colour brought to that hue
  dye [[x0, y0, z0, x1, y1, z1, kind, [r, g, b], (what it was: WHAT)], ...] a stain in a box: that colour, its own light and dark
  rule [[kind, expression, ([r, g, b] painted over, only a little of its light and dark left)], ...] last of all, the later wins: x y z nx ny nz | L A B the painted colour in Lab | l a b the model's own there | main trim second own metal skin: what it is now; `last` the same after the closing vote, L0 A0 B0 the texel's own colour (thin threads)
- power {kind: g}: light and dark of a kind drawn further apart (g > 1: black velvet whose folds read)
+ fur [[expression of x y z nx ny nz own second, strength], ...], strand (how long, 7): strands drawn into fur no picture showed any in;  power {kind: g}: light and dark of a kind drawn further apart (g > 1: black velvet whose folds read)
  rough {kind: r}, glow {"like": ["#rrggbb", tolerance in Lab], "boxes": [[...6]], "stones": [[...6]]} -> <name>_glow.png: coloured threads that glow, stones whole;  emboss: trim and gold thread stand out in the normal map
 Writes <name>_col.png, _mr.png (R 1, G roughness, B metal), _mask.png (R main, G trim, B second), _glow.png, _mat.jpg to look at. Starts every time from <name>_col_pb.png / _nrm_mm.png, photobake's own."""
 import sys, os, json
@@ -89,6 +89,12 @@ for i, kd in enumerate(KIND):
     hv = A[m] / np.maximum(L[m], 1e-4)[:, None]; hm = np.median(hv, 0); sk = st.get(kd, 1); hv = hm + (np.clip(hv, 0, 4) - hm) * sk
     if kd in hu: t_ = lin(np.array(hu[kd][:3], float) / 255); t_ = t_ / (t_ @ Lw); hv = hv * (1 - hu[kd][3]) + t_ * hu[kd][3]
     hv /= np.maximum(hv @ Lw, 1e-4)[:, None]; new[m] = np.clip(out, np.percentile(out, .5), np.percentile(out, 99.7))[:, None] * hv
+if O.get('fur'):   # (clothgear.py's strands)
+    g_ = np.random.default_rng(5); an = np.zeros(n)
+    for f_, w_ in ((300, 1.), (650, .7), (130, .6)): G_ = g_.random((64, 64, 64)); an += w_ * (ndimage.map_coordinates(G_, np.stack([Q[:, 0] * f_ + Q[:, 1] * f_ * .12 * np.sin(Q[:, 0] * 40), Q[:, 1] * f_ / O.get('strand', 7), Q[:, 2] * f_ + Q[:, 1] * f_ * .12 * np.cos(Q[:, 2] * 35)], 0), order=1, mode='grid-wrap') - .5)
+    an /= an.std(); w = np.zeros(n); dF = dict(np=np, x=Q[:, 0], y=Q[:, 1], z=Q[:, 2], nx=Nq[:, 0], ny=Nq[:, 1], nz=Nq[:, 2], own=K == kx('own'), second=K == kx('second'))
+    for ex, k_ in O['fur']: w = np.where(eval(ex, dF), k_, w)
+    new *= np.exp(an * w)[:, None]
 near = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); sm = np.zeros((S, S, NK), np.float32); sm[have] = np.eye(NK)[K]; sm = sm[tuple(near)]; sm = np.stack([ndimage.gaussian_filter(sm[..., q], .8) for q in range(NK)], -1)
 out = C.copy(); out[have] = np.clip(srgb(new), 0, 1); out = out[tuple(near)]; Image.fromarray((out * 255 + .5).astype(np.uint8)).save(j('_col.png'))
 ro = {'main': .88, 'trim': .42, 'second': .88, 'own': .62, 'metal': .36, 'skin': .68, **O.get('rough', {})}; rough = np.array([ro[k] for k in KIND]); fine = np.zeros((S, S), np.float32); fine[have] = L; hp = fine - ndimage.gaussian_filter(fine, 4)
