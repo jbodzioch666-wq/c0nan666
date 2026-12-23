@@ -2347,6 +2347,57 @@ test('work-tools', async () => {
   await shot(page, '60-work-stalker-smith');
 });
 
+// the twist and half-way joints (twist3d.js): their bones after the hosts and fingers, the weights from the file's own, the hand's roll shared
+// out along the forearm, a bent wrist and elbow keeping their width, the switch for comparing
+test('twist', async () => {
+  await ensure();
+  await workHero(page, 'warden');
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'log1' }); });
+  await waitWork(page, 'woodcutting');
+  await waitFn(page, () => __afk.scene.info().heroBody === 'base' && __afk.scene.heroFig.afkBody);
+  const gpu0 = await page.evaluate(() => __afk.scene.info().gpu);
+  const r = await page.evaluate(() => {
+    const f = __afk.scene.heroFig, B = f.afkBody, m = B.mesh, sk = m.skeleton, tw = B.twist, S = tw && tw.sets, T = THREE; if (!tw) return null;
+    __afk.timeScale = 0;
+    const names = sk.bones.slice(B.bones.length).map((b) => b.name), n = S.on.si.length / 4; let sums = true, top = 0;
+    for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 4; j++) { t += S.on.sw[i * 4 + j]; if (S.on.sw[i * 4 + j]) top = Math.max(top, S.on.si[i * 4 + j]); } if (t !== 255) sums = false; }
+    // a stroke: the forearm's roll and its three bones; the skin of the right wrist's ring by both sets
+    const d = AFKArt.hero_base, J = d.joints, kb = (f.h.e.dcH || 0.86) / (d.h || 1.75), pa = m.geometry.attributes.position.array, E = J.elR, W = J.wrR, ax = [W[0] - E[0], W[1] - E[1], W[2] - E[2]], L = Math.hypot(...ax), ring = [];
+    for (let i = 0; i < n; i++) { const p = [pa[i * 3] / kb - E[0], pa[i * 3 + 1] / kb - E[1], pa[i * 3 + 2] / kb - E[2]], al = (p[0] * ax[0] + p[1] * ax[1] + p[2] * ax[2]) / L; if (Math.abs(al - 0.97 * L) < 0.012 && Math.hypot(p[0] - ax[0] * al / L, p[1] - ax[1] * al / L, p[2] - ax[2] * al / L) < 0.06) ring.push(i); }
+    const spread = (set) => {   // the ring's mean distance from its middle, as skinned
+      const bm = sk.boneMatrices, P = ring.map((i) => { const v = new T.Vector3(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]).applyMatrix4(m.bindMatrix), o = new T.Vector3(); for (let j = 0; j < 4; j++) { const w = set.sw[i * 4 + j] / 255; if (w) o.addScaledVector(v.clone().applyMatrix4(new T.Matrix4().fromArray(bm, set.si[i * 4 + j] * 16)), w); } return o.applyMatrix4(m.bindMatrixInverse); });
+      const c = P.reduce((a, b) => a.add(b), new T.Vector3()).multiplyScalar(1 / P.length); return P.reduce((a, b) => a + b.distanceTo(c), 0) / P.length;
+    };
+    const rest = (() => { const P = ring.map((i) => new T.Vector3(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2])), c = P.reduce((a, b) => a.add(b.clone()), new T.Vector3()).multiplyScalar(1 / P.length); return P.reduce((a, b) => a + b.distanceTo(c), 0) / P.length; })();
+    const b3 = sk.bones.find((b) => b.name === 'afkBody:el-1~tw3'), b1 = sk.bones.find((b) => b.name === 'afkBody:el-1~tw1');
+    let maxRoll = 0, third = 0, jump = 0, last = null, off = 9, on = 9, lq = new T.Quaternion();
+    for (let i = 0; i < 150; i++) {
+      __afk.scene.frame(1 / 60); f.h.object3D.updateMatrixWorld(true); sk.update();
+      const a = tw.rolls()['el-1'], a3 = 2 * Math.atan2(Math.hypot(b3.quaternion.x, b3.quaternion.y, b3.quaternion.z), Math.abs(b3.quaternion.w)), a1 = 2 * Math.atan2(Math.hypot(b1.quaternion.x, b1.quaternion.y, b1.quaternion.z), Math.abs(b1.quaternion.w));
+      maxRoll = Math.max(maxRoll, Math.abs(a)); third = Math.max(third, Math.abs(a1 * 3 - a3)); if (last != null) jump = Math.max(jump, b3.quaternion.angleTo(lq)); last = a; lq.copy(b3.quaternion);
+      off = Math.min(off, spread(S.off) / rest); on = Math.min(on, spread(S.on) / rest);
+    }
+    __afk.timeScale = 1;
+    return { extra: names.length, names: names.slice(0, 12), hosts: B.bones.filter((b) => !/^afkBody:hand-?1:/.test(b.name)).length, sums, top, bones: sk.bones.length, state: S.state, changed: S.changed, ring: ring.length, maxRoll, third, jump, off, on, n: B.n };
+  });
+  check(r, 'no twist bones on the base body');
+  check(r.extra === 24 && r.hosts === 16 && r.names.join() === AFKTwistNames(-1).join(), 'twist bones ' + JSON.stringify(r.names) + ' ' + r.extra + ' / hosts ' + r.hosts);
+  check(r.sums && r.top < r.bones && r.state === true && r.changed > 2000, 'twist weights ' + JSON.stringify({ sums: r.sums, top: r.top, bones: r.bones, state: r.state, changed: r.changed }));
+  check(r.maxRoll > 0.5 && r.third < 0.02 && r.jump < 1.0, 'the forearm roll ' + JSON.stringify({ max: r.maxRoll, third: r.third, jump: r.jump }));   // (the hand rolls on the haft; a third of it in the first bone; no flip between frames)
+  check(r.ring > 20 && r.on > r.off + 0.02 && r.on > 0.85, 'the wrist keeps its width: ' + r.off.toFixed(3) + ' before, ' + r.on.toFixed(3) + ' with the twist bones (' + r.ring + ' points)');
+  notes.push('twist: right wrist ring at its thinnest over a chop ' + r.off.toFixed(2) + ' of its width before, ' + r.on.toFixed(2) + ' after; forearm roll up to ' + (r.maxRoll * 180 / Math.PI).toFixed(0) + ' degrees');
+  // the switch: the body bound again with the file's own weights, and back; nothing left behind
+  await page.evaluate(() => { window.__afkNoTwist = true; });
+  await waitFn(page, (n) => { const B = __afk.scene.heroFig.afkBody; return B && B.n > n && B.twist && B.twist.sets.state === false; }, r.n);
+  await page.evaluate(() => { window.__afkNoTwist = false; });
+  await waitFn(page, (n) => { const B = __afk.scene.heroFig.afkBody; return B && B.n > n + 1 && B.twist.sets.state === true; }, r.n);
+  await waitWork(page, 'woodcutting'); await sleep(300);
+  const gpu1 = await page.evaluate(() => __afk.scene.info().gpu);
+  check(gpu1.geometries <= gpu0.geometries && gpu1.textures <= gpu0.textures, 'the switch left art behind ' + JSON.stringify([gpu0, gpu1]));
+  await shot(page, '62-twist-woodcutting');
+});
+const AFKTwistNames = (s) => ['sh~tw0', 'sh~tw1', 'sh~mid', 'el~mid', 'el~tw1', 'el~tw2', 'el~tw3', 'hand~mid', 'hip~tw0', 'hip~tw1', 'hip~mid', 'knee~mid'].map((n) => 'afkBody:' + n.replace('~', s + '~'));
+
 test('work-fps', async () => {
   await ensure();
   await workHero(page, 'pyro');

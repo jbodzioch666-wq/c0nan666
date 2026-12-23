@@ -486,7 +486,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -544,6 +544,24 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     every piece lies on the outline and none in it, where the thing sits against the palm, then the thumb round the other side, over
     the thing or over the fingers. `relax`: the empty hand, a little curled, the A-pose's spread taken out. About 20 ms a grip, worked out once
     a body and piece (`H.M.memo`). `AFKHands.build` is plain JS: it runs in Node on a body file.
+  - `twist3d.js` (AFKTwist, used by body3d; trial 2026-12-23, branch afk-twist): twist and half-way joints for every realistic body, made when a
+    body file is loaded from its sixteen host bones and their weights (no art re-made; a new body in the same format gets them). Twelve bones
+    a side, appended after the hosts and the fingers (`afkBody:sh-1~tw0` ...; `B.bones` stays hosts + fingers, `B.twist.bones` these, the skeleton
+    has all): forearm `el~tw1..3` (a third, two thirds, all of the hand's roll about the forearm), upper arm `sh~tw0/1` and thigh `hip~tw0/1`
+    (none and half of the joint's roll; made but **not used**: `AFKTwist.ROLL` { sh, hip } false - nothing showed at the shoulder and the upper arm's rings of skin lost up to a fifth of their area), and half-way bones `sh~mid`, `el~mid`,
+    `hand~mid`, `hip~mid`, `knee~mid` (half the joint's swing). `weights`: a point shared by the two bones of a joint goes to the nearer one
+    and the half-way bone (the same turn, the blended bones half as far apart: a bend keeps its width), only near the joint (`near`: the back
+    blew up like a balloon when points a hand's width from the shoulder kept their distance from it); a segment's weight is dealt along the
+    bone to its twist bones, for points of the trunk only close to the bone (`nearSeg`, `own`). Four influences a point, the strongest kept.
+    The roll: swing and twist about the bone (the shoulder's measured from an arm held out sideways), shaped by `shape` - all of it up to a
+    limit (72 degrees at a shoulder or hip, 115 on a forearm), none at 180, so nothing flips and no pose depends on the one before. The
+    bones pose themselves in `updateMatrixWorld` / `updateWorldMatrix` from the joints' own rotations: no call each frame, right for the
+    renderer, shadows, the ragdoll and whoever reads the skin (about 0.007 ms a figure a walk of its tree, 13 walks a frame).
+    Switches: `AFKTwist.OFF[key] = true` or `{ arm, leg, mid, shmid, shtw, hipmid: true }` (before the body's file is first used), and
+    `window.__afkNoTwist = true` (every body bound again with its file's own weights: body3d's `sig`). Both sets of weights stay in
+    `geometry.userData.twist` / `B.twist.sets` { on, off, state }. `tools/afk-heroes/twistcheck.js` measures a body before and after in the
+    same poses (rings of skin round each bone, edge stretch; `--shots` close-up sheets, `--extra` a fight: rest, blow, walk, death;
+    `--off=base:shmid+shtw` to try parts). Test `twist`. Not solved by it: see WEAK_SPOTS.md ("Joints").
   - In `body3d.js`: `handOf` (a figure's hand), `cutter` / `gripOn` (a held piece's own cross-sections, only along its handle: up to where it
     swells into a guard or a head), `holdRod` (weapon, off-hand blade: the hand's bone turned so the handle runs along the palm, the art moved against the
     palm), `poseHands` (each frame, 0.07 s toward what is held or to ease; a weapon let go in the death fall opens the hand; the bow

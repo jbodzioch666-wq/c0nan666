@@ -290,6 +290,8 @@
         try { g.userData.hands = window.AFKHands.build(T, { pos: pm, index: g.index.array, si: g.attributes.skinIndex.array, sw: g.attributes.skinWeight.array, joints: d.joints, hosts: d.hosts, h: d.h || 1.75 }); }
         catch (e) { console.warn('AFKHands ' + nm + ': ' + (e && e.message || e)); }
       }
+      // the twist and half-way joints: their weights from the file's own (twist3d.js)
+      if (skin && window.AFKTwist) { try { window.AFKTwist.weights(g, d, nm.slice(5), k); } catch (e) { console.warn('AFKTwist ' + nm + ': ' + (e && e.message || e)); } }
       g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.keep = true;
       GEO[id] = g; return g;
     }
@@ -470,11 +472,13 @@
       var g = geo('hero_' + key, d, kb, true); if (!g) return null;
       // (the finger bones, under the hand bones, where the mesh has its knuckles)
       var HD = g.userData.hands; if (HD) HD.bones.forEach(function (q) { var b = new T.Bone(), pb = bones[q.parent]; b.name = 'afkBody:' + q.name; b.position.copy(inP(pb, V3.fromArray(q.at).multiplyScalar(kb))); pb.add(b); b.updateMatrixWorld(true); bones.push(b); });
+      // (the twist and half-way bones, numbered after those: twist3d.js; B.bones stays the hosts and the fingers)
+      var TW = window.AFKTwist && g.userData.twist ? window.AFKTwist.attach(T, g, { host: host, fo: fo }) : null; if (TW) window.AFKTwist.use(g, window.AFKTwist.on(key));
       var mesh = new T.SkinnedMesh(g, material('hero_' + key, d, opt.chest, d.hair ? { side: T.DoubleSide, unit: 1 / kb } : { unit: 1 / kb }));   // (long hair: sheets of it seen from inside)
       mesh.name = 'afkBody:' + key; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.afkOwn = true;
       fo.add(mesh); mesh.updateMatrixWorld(true);
-      mesh.bind(new T.Skeleton(bones), mesh.matrixWorld);
-      var B = { n: ++ATTN, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {}, hands: [null, null] };
+      mesh.bind(new T.Skeleton(TW ? bones.concat(TW.bones) : bones), mesh.matrixWorld);
+      var B = { n: ++ATTN, twist: TW, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {}, hands: [null, null] };
       if (HD) B.hands = HD.sides.map(function (M, i) { return handOf(M, i, { A: i ? Al : Ar, bones: bones, hosts: d.hosts, kb: kb, unit: unit, inP: inP, fo: fo }); });
       B.hands.forEach(function (H, i) { if (H) r.afkGripY[i] = Math.min(-0.03, H.neutral.c.y); }); r.afkHands = handApi(B);
       // (the middle of what each fist holds, or would, in the hand joint's frame)
@@ -538,7 +542,7 @@
       return B;
     }
     function unseen(node) { if (node) node.traverse(function (m) { if ((m.isMesh || m.isSprite || m.isPoints) && !m.userData.afkOwn && m.layers.mask !== 1 && m.visible) { m.visible = false; m.userData.afkUnseen = true; } }); }
-    function sig(key, o) { return key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0, o.headOn ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
+    function sig(key, o) { return (window.__afkNoTwist ? '~' : '') + key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0, o.headOn ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
     // a rigid gear piece: its mesh in metres under a node, scaled to the node's units
     function piece(B, name, tier, opt) {
       var d = gdata(name); if (!d) return null;
@@ -1642,6 +1646,8 @@
       for (i = 0; i < n; i++) { var bn = C.net[i]; bn.position.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); frameOf(P, i, nc, nr, KB).multiply(C.R0[i]); bn.quaternion.setFromRotationMatrix(KB); }
     }
     function freeOwn(B) {
+      // (each skeleton's bone texture: one was left on the GPU at every new bind - after a death, a change of look)
+      if (B.mesh.skeleton) B.mesh.skeleton.dispose(); B.gear.forEach(function (m) { if (m.isSkinnedMesh && m.skeleton) m.skeleton.dispose(); });
       if (B.ownGeo) { B.ownGeo.dispose(); B.ownGeo = null; }
       if (B.skirt) { B.skirt.geo.dispose(); B.skirt.b.forEach(function (b) { if (b.parent) b.parent.remove(b); }); B.skirt = null; }
     }
@@ -1650,7 +1656,7 @@
       if (B.mesh.parent) B.mesh.parent.remove(B.mesh);
       B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.isSkinnedMesh || m.userData.afkOwnGeo) m.geometry.dispose(); });
       B.mats.forEach(free);
-      B.bones.concat(B.capeBones || [], B.cloak ? B.cloak.net : []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
+      B.bones.concat(B.twist ? B.twist.bones : [], B.capeBones || [], B.cloak ? B.cloak.net : []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } if (m.userData.afkUnseen) { m.visible = true; m.userData.afkUnseen = false; } });
       if (B.tomeWas) { B.tomeWas.r.tome = B.tomeWas.tome; B.tomeWas = null; }
       if (B.headBoxOf) { delete B.headBoxOf.afkHeadBox; delete B.headBoxOf.afkTuck; delete B.headBoxOf.afkAnkleY; delete B.headBoxOf.afkHands; delete B.headBoxOf.afkApron; delete B.headBoxOf.afkHeadPts; delete B.headBoxOf.afkFist; B.headBoxOf = null; }
