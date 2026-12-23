@@ -8,7 +8,7 @@ even [share of the broad light taken out of steel, gold, cloth], size (m, what i
 box [[kind, x0, y0, z0, x1, y1, z1, what] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
 model [[kind, r, g, b, brightness from, to], ...] the materials' colours in the TRELLIS model (linear, the chroma counts; modelview.py lists them): where all its points round a texel (`modelk`; `modelsure` their share) are of one of them, that is what it is, whatever a picture says,
-dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b]], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
+dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
 gold stands out in the normal map). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
@@ -71,16 +71,16 @@ if O.get('plates') or O.get('own') or O.get('model'):
     if O.get('own'): SK = (np.abs((vc / vs)[iv] - [.57, .265, .165]).max(2) < .07).mean(1) > .8; m = hands & SK & (K != 4); NEW |= m; K[m] = 4
     if O.get('own'): m = RED & (K != 3) & (K != 4) & ~PL; NEW |= m; K[m] = 3
     for kd in (0, 1, 2, 3, 4) if O.get('model') else (0, 1, 3, 4):   # their colour: from the nearest texels that were of that kind before
-        m = NEW & (K == kd) & ~((kd == 4) & ((hue < 34) | (hue > 340)) & (sat > .15) & (mx > .35)); s0 = (K == kd) & ~NEW & ((mx < .45) & (b < g) if kd == 0 and not O.get('model') else True)
+        m = NEW & (K == kd) & ~((kd == 4) & np.where(Q[:, 1] > 1.2, ((hue < 34) | (hue > 340)) & (sat > .15) & (mx > .35), ((hue < 40) | (hue > 330)) & (sat > .1) & (mx > .2))); s0 = (K == kd) & ~NEW & ((mx < .45) & (b < g) if kd == 0 and not O.get('model') else True)
         if m.sum() < 9 or s0.sum() < 500: continue
         near_ = lambda A_, c_, k_: (lambda di: (c_[di[1]] * (1 / (di[0] + .004) ** 2)[..., None]).sum(1) / (1 / (di[0] + .004) ** 2).sum(1)[:, None])(cKDTree(A_).query(Q[m], k=min(k_, len(A_)), workers=-1))
         own_ = col[m]; lo_ = own_.mean(1, keepdims=True); col[m] = near_(Q[s0][::9], col[s0][::9], 40) * np.clip(lo_ / np.maximum(near_(Q[m][::5], lo_[::5], 30), 1e-3), .65, 1.4)   # (its hue from them, its own fine drawing)
 if O.get('neck'):
     yn = O['neck']; s0 = BU & (np.abs(Q[:, 1] - yn - .012) < .012) & (hue < 40) & (mx > .3); m = BU & (Q[:, 1] < yn + .012); t = np.clip((yn + .012 - Q[m, 1]) / .012, 0, 1)[:, None]; lm = lambda c: c.mean(1, keepdims=True); tone = np.median(col[s0], 0); col[m] = col[m] * (1 - t) + t * tone * np.clip(lm(col[m]) / np.maximum(ndimage.gaussian_filter1d(lm(col[m]), 1), 1e-3), .9, 1.1); print('neck', int(m.sum()), tone.round(2))
-for x0, y0, z0, x1, y1, z1, what, c_ in O.get('dye', []):   # a stain in a box: its hue from c_, its own light and dark (crimson | skin | grey, or all that is no cloth)
+for x0, y0, z0, x1, y1, z1, what, c_, *up_ in O.get('dye', []):   # a stain in a box: its hue from c_, its own light and dark (crimson | skin | grey, or all that is no cloth)
     m = ~BU & np.all((Q >= [x0, y0, z0]) & (Q <= [x1, y1, z1]), 1) & {'crimson': (K == 0) & ((hue > 310) | (hue < 12)) & (sat > .2), 'skin': (hue < 45) & (mx > .3) & (K != 1), 'grey': (K != 3) & (sat < .3), 'all': K != 3}[what]
     if m.sum() < 9: continue
-    lo_ = col[m].mean(1, keepdims=True); col[m] = np.array(c_) * np.clip(lo_ / np.median(lo_), .6, 1.4); K[m] = 0; print('dye', what, int(m.sum()))
+    lo_ = col[m].mean(1, keepdims=True); col[m] = np.array(c_) * np.clip(lo_ / np.median(lo_), .6, up_[0] if up_ else 1.4); K[m] = 0; print('dye', what, int(m.sum()))
 print(name, 'texels', n, {q: round(float((K == i).mean()), 3) for i, q in enumerate(KIND)})
 if FILL.any(): s0 = np.where((K == 0) & ~FILL & (mx < .4))[0]; col[FILL] = col[s0][cKDTree(Q[s0]).query(Q[FILL], k=12)[1]].mean(1)   # (plate's pale colour on what a box says is wool or leather)
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)
