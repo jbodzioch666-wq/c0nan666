@@ -8,11 +8,7 @@ even [share of the broad light taken out of steel, gold, cloth], size (m, what i
 box [[kind, x0, y0, z0, x1, y1, z1, what, "after" (the vote) | "last" (`model` too: it has the last word over the others)] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
 model [[kind, r, g, b, brightness from, to], ...] the materials' colours in the TRELLIS model (linear, the chroma counts; modelview.py lists them): where all its points round a texel (`modelk`; `modelsure` their share) are of one of them, that is what it is, whatever a picture says,
-<<<<<<< HEAD
-dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b]], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
-=======
 dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
->>>>>>> looks2-vow
 gold stands out in the normal map). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
@@ -67,10 +63,7 @@ if O.get('model'):   # what the TRELLIS model itself is made of there: its colou
     kv = np.array([KIND.index(q[0]) for q in pr])[ds.argmin(1)]; kv[ds.min(1) > O.get('modeltol', .12)] = -1; dv, iv = cKDTree(VV).query(Q, k=O.get('modelk', 6), workers=-1); kn = kv[iv]; top_ = kn[:, 0]; sure = ((kn == top_[:, None]).mean(1) >= O.get('modelsure', 1.0)) & (top_ >= 0) & ~BU
     for near_, mm, gx_, gy_, dd_ in EM: sure[near_] &= ~((dd_ < .012) | (top_[near_] == 2))   # (nor the lump TRELLIS made of the emblem)
     m = sure & (K != top_); print('by the model', round(float(m.mean()), 3), {q: int((m & (top_ == i)).sum()) for i, q in enumerate(KIND)}); NEW |= m; K[m] = top_[m]
-<<<<<<< HEAD
-=======
 K0 = K.copy(); boxes('last'); NEW |= K != K0
->>>>>>> looks2-vow
 if O.get('plates') or O.get('own') or O.get('model'):
     zc = np.load(j('_C.npz')); vc = zc['C'][:, :3].astype(np.float32); vv = VV if 'part' not in zc.files else VV[zc['part'] < .5]; vc = vc if 'part' not in zc.files else vc[zc['part'] < .5]; vs = np.maximum(vc.sum(1, keepdims=True), 1e-4); ow = O['own'] if isinstance(O.get('own'), list) else [.54, .215, .125, -1, 3]; red = ((vc / vs)[:, 0] > ow[0]) & ((vc / vs)[:, 1] < ow[1]) & ((vc / vs)[:, 2] > ow[2])
     dv, iv = cKDTree(vv).query(Q, k=6, workers=-1); RED = (red[iv].mean(1) > .8) & (Q[:, 1] > ow[3]) & (Q[:, 1] < ow[4])
@@ -79,11 +72,7 @@ if O.get('plates') or O.get('own') or O.get('model'):
     if O.get('own'): SK = (np.abs((vc / vs)[iv] - [.57, .265, .165]).max(2) < .07).mean(1) > .8; m = hands & SK & (K != 4); NEW |= m; K[m] = 4
     if O.get('own'): m = RED & (K != 3) & (K != 4) & ~PL; NEW |= m; K[m] = 3
     for kd in (0, 1, 2, 3, 4) if O.get('model') else (0, 1, 3, 4):   # their colour: from the nearest texels that were of that kind before
-<<<<<<< HEAD
-        m = NEW & (K == kd) & ~((kd == 4) & ((hue < 34) | (hue > 340)) & (sat > .15) & (mx > .35)); s0 = (K == kd) & ~NEW & ((mx < .45) & (b < g) if kd == 0 and not O.get('model') else True)
-=======
         m = NEW & (K == kd) & ~((kd == 4) & np.where(Q[:, 1] > 1.2, ((hue < 34) | (hue > 340)) & (sat > .15) & (mx > .35), ((hue < 40) | (hue > 330)) & (sat > .1) & (mx > .2))); s0 = (K == kd) & ~NEW & ((mx < .45) & (b < g) if kd == 0 and not O.get('model') else True)
->>>>>>> looks2-vow
         if m.sum() < 9 or s0.sum() < 500: continue
         near_ = lambda A_, c_, k_: (lambda di: (c_[di[1]] * (1 / (di[0] + .004) ** 2)[..., None]).sum(1) / (1 / (di[0] + .004) ** 2).sum(1)[:, None])(cKDTree(A_).query(Q[m], k=min(k_, len(A_)), workers=-1))
         own_ = col[m]; lo_ = own_.mean(1, keepdims=True); col[m] = near_(Q[s0][::9], col[s0][::9], 40) * np.clip(lo_ / np.maximum(near_(Q[m][::5], lo_[::5], 30), 1e-3), .65, 1.4)   # (its hue from them, its own fine drawing)
