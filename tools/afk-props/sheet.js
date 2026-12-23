@@ -10,7 +10,7 @@ const { chromium } = require(path.join(process.env.USERPROFILE, 'c0nan666/tools/
 const argv = process.argv.slice(2), opt = n => { const a = argv.find(x => x.startsWith('--' + n + '=')); return a ? a.slice(n.length + 3) : null; };
 const pos = argv.filter(a => !a.startsWith('--')), OUT = pos[0], LIGHT = opt('light') || 'human'; fs.mkdirSync(OUT, { recursive: true });
 const AFK = path.join(__dirname, '..', '..', 'afk');
-const PAGE = '<!doctype html><body style="margin:0;background:#222">' + ['vendor/three.min.js', 'm3d.js', 'src/data.js', 'src/hands3d.js', 'src/body3d.js', 'src/scene3d.js', 'src/props3d.js'].map(s => `<script src="${s}"></script>`).join('') + '</body>';
+const PAGE = '<!doctype html><body style="margin:0;background:#222">' + ['vendor/three.min.js', 'm3d.js', 'src/data.js', 'src/hands3d.js', 'src/twist3d.js', 'src/body3d.js', 'src/scene3d.js', 'src/props3d.js'].map(s => `<script src="${s}"></script>`).join('') + '</body>';
 (async () => {
   const b = await chromium.launch({ headless: false, args: ['--ignore-gpu-blocklist', '--window-position=-1608,228', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
   const p = await b.newPage({ viewport: { width: 1200, height: 800 } }); p.on('pageerror', e => console.log('pageerror', e.message)); p.on('console', m => { if (m.type() === 'error') console.log(m.text()); });

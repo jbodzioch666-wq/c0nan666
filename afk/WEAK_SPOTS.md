@@ -89,6 +89,25 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   is faint, red specks on the bracers. Flat steel and blades seen square on look nearly black in a fight (they mirror the dark ground). The icons of the gear do not follow the new looks.
 - *A change of tier*: DC3D still builds its own hidden figure for the new gear in one go (100-300 ms the first time).
 
+## Joints (twist3d.js trial, 2026-12-23; measured with tools/afk-heroes/twistcheck.js)
+
+- **Woodcutting, the left hand's roll on the haft is not decided**: over three strokes in a row the left hand's roll about its forearm at
+  the wind-up was 133, 133 and 25 degrees, and after the blow -55 and -118 (the right hand: 20 to 80 every stroke). A fist on a round haft
+  may roll freely and the arm solver takes another roll each stroke; the wrist is wrung by up to 130 degrees. The twist bones spread the
+  roll along the forearm (the wrist ring keeps 0.87 of its area in place of 0.44 to 0.72) but the forearm's skin still turns round. It is
+  the motion's to fix (work3d.js / body3d's putHand: keep the off hand's roll near its rest).
+- **Woodcutting wind-up**: both fists pass before the face, the rolled sleeve covers the mouth from the front (base and orcwork).
+- **Shoulders**: raised or forward arms still dent the vest's shoulder seam and the armpit. The half-way bone only takes points within
+  12 cm of the joint (further out it blew the back up); the bodies' shoulder weights reach over the whole upper back, so a real cure is
+  better weights there (register.py / stage3) or a collar-bone joint, not more bones at run time.
+- **Triangles between arm and trunk**: the image-to-3D meshes are grown together under the arm and between the thighs; those triangles
+  stretch 3 to 7 times their length whatever the skinning (upper arm, thigh and hip rows of twistcheck's edge column).
+- **Rigid armour bends**: pauldrons, vambraces and greaves are skinned like cloth; an elbow or knee guard bends with the joint.
+- **A rolled upper arm or thigh** still wrings the shoulder or hip: their twist bones are made but not used (`AFKTwist.ROLL`): with them the
+  upper arm's rings lost up to a fifth of their area (sleeve points that share the trunk kept the roll, their neighbours did not) and the
+  shoulder blades swelled. A hand rolled more than 115 degrees: the rest stays at the wrist.
+- Each new bind of a body left one skeleton texture on the GPU (after every death or change of look): fixed here (freeOwn).
+
 ## 3D places (house, 2026-12-22)
 
 - House: the hero's way is a list of points by hand (house3d STAND `via`): new furniture must keep clear of it. The far meadow is plain and dark; trophies are small at 1600x900.
