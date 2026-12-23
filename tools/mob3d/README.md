@@ -10,7 +10,7 @@ bugbear, gnoll, ogre and troll (RS-957) followed.
 | `mob.py` | The driver: `gen`, `pick`, `to3d`, `rig`, `pack` |
 | `rig.py` | Blender: finds the joints from the mesh, weights, swings the arms down, exports `out/<name>.json` and check renders |
 | `fliprig.py`, `flipdump.py` | RS-979: the rigger for a flippered swimmer (`body: flipper`), in plain Python (numpy, scipy, trimesh); Blender only reads the mesh out and thins it (`flipdump.py`). See Flippers |
-| `pack.py` | Writes each kit to `models/<kit>.js` (repo root, beside the html) and the list of kits into `depthcrawl.html` between `MOBK-BEGIN` and `MOBK-END` (in place, CRLF kept, idempotent) |
+| `pack.py` | Writes each kit to `models/<kit>.js` (repo root, beside the html) and its hash into `MOBK_LIST` in `depthcrawl.html` (only the kits named; nothing else in the html changes) |
 | `img/` | The chosen FLUX pictures |
 | `glb/` | The Pixal3D meshes (7 MB each, gitignored) |
 | `out/` | `<name>.json` (the rigged kit), `<name>_sheet.jpg` (check renders), `<name>_log.txt` (gitignored except the json) |
@@ -70,7 +70,7 @@ So the page stays under its host's 32 MiB limit however many kits come, and **th
 - A kit that can't be had (no file, a broken one, 15 s) keeps its stand-in with one `console.warn`; nothing throws.
 - Tests and probes: `await page.evaluate(()=>mobkReady(Object.keys(MOBK_LIST)))` before building kit figures (`mobkReady(names)` resolves
   `{ name:'ok'|'fail' }`). `MOBK_PARTS`/`MOBK_RIGS` hold the kits that have loaded. `t_rs959` tests the loading; `ZSIDE_DIR=<unpacked itch zip> node tools/tests/run.js --headed zsideitch` checks a built zip from disk and over http.
-- `pack.py --list` only rewrites the html's block and `MOBK_LIST` from what is in `models/`; `--drop=<kit>` deletes the file.
+- `pack.py --list` makes `MOBK_LIST` anew from what is in `models/`; `--drop=<kit>` deletes the file.
 
 ## What is automatic
 
@@ -805,6 +805,16 @@ no longer counts against the html's 32 MiB; each is only fetched when a creature
   kit. In game `mobKit` hangs bone 15 from the hips (standing: unchanged), and `mobkCapeFlat` (called from `m3dChainPose`) presses
   the cape's world heights toward the floor by how far its sheet stands off level (`CAPE_FLAT`: sq .05 once it stands .25 of a
   quarter turn off level, over .8 s). Turning the sheet level (`CAPE_FLAT.turn`) tore it from the waist: off.
+  RS-991 `calfback.py <name>` (after `cape.py`, in place): `cape.py` goes by place alone, and the death knight's calves and heels reach as
+  far back as its cut, so their back plates had gone to the cape's bone and the cloth carried them off (RS-990 cut them from the shins,
+  which then stood open behind). The faces the cape's bone leads fall into pieces that do not touch: the great one is the cloak, the small ones
+  low down are the legs' again, their weights spread from the points round them. Mesh, paint and point order unchanged.
+  Then `armstray.py <name>` (in place): the same fault from the arms and the chest. The left hand led part of the left hip plate and the chest
+  the plates' and tabard's lower halves; the upper arms led the cloak below the shoulders. An arm flung out in death drew them into flat blades.
+  The hands' and arms' own points are not touched. `t_zstretch.js` (tools/tests, not in the full run) measures it for any people's-rig kit:
+  the longest growth of any edge over a set of falls, and which bones lead its ends (`ZK=deathknight ZV=1`).
+- **`pack.py` leaves the html's code alone** (RS-991): it writes `models/<kit>.js` and that kit's hash in `MOBK_LIST`, nothing else. The
+  kits' code is edited in the html; older notes below and above that speak of pack.py's CODE and once-hooks mean the html's MOBK block now.
 - **Dead wings** (`mobkWingFlat`, `WING_FLAT`, called in `m3dKitLift` before the floor lift): a wing whose wrist points up from its
   root has its heights over the root scaled to `f` .3 - no more wings standing like sails off a body lying on its side.
 - **Swarm boxes** (`mobkSwarmLow`): a laid pack beast's rigid box reaches as low as its posed hide (hyenas sank 1-2% into the floor).

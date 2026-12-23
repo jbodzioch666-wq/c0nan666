@@ -1,3 +1,11 @@
+## RS-991 - Closed Hands
+
+Monsters grip what they hold, and the death knight is whole again from behind.
+
+- **Closed hands:** orcs, bandits, knights, cultists, giants, skeletons and most other armed monsters held their weapons on stiff open fingers. They now close their fingers round the handle, with both hands on the big weapons. Archers hold the bow in a closed hand, empty hands hang relaxed, and a monster that falls lets go. The goblin, the ogre and the hill giant keep the weapon hand they had, as do the stone golem and the duergar scout's crossbow hands.
+- **The death knight's calves:** the back plates of its greaves swung along with its cape and left the shins hollow from behind. They are part of its legs again, on the Barrows brothers Dharok, Guthan, Verac and Torag and the necromancer's raised knight too.
+- **Its cape and hip plates:** in the walk the leg swinging back pushes the cape out instead of going through it, the hip plates and cloak keep their shape when it falls, and the pale scraps at its waist and cape are gone.
+
 ## RS-990 - A Real Cape
 
 The death knight's cape is cloth now, and the big creatures raise a greatsword clear of the face.
