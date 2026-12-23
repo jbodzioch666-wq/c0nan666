@@ -7,7 +7,7 @@ form), <name>_col.png again with the studio's broad light taken out of steel, go
 even [share of the broad light taken out of steel, gold, cloth], size (m, what is broad), tone [brightness steel, gold, cloth (linear means)], sat [colour kept],
 box [[kind, x0, y0, z0, x1, y1, z1, what] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
-rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
+dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b]], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
 gold stands out in the normal map). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
@@ -71,6 +71,10 @@ if O.get('plates') or O.get('own'):
         own_ = col[m]; lo_ = own_.mean(1, keepdims=True); col[m] = near_(Q[s0][::9], col[s0][::9], 40) * np.clip(lo_ / np.maximum(near_(Q[m][::5], lo_[::5], 30), 1e-3), .65, 1.4)   # (its hue from them, its own fine drawing)
 if O.get('neck'):
     yn = O['neck']; s0 = BU & (np.abs(Q[:, 1] - yn - .012) < .012) & (hue < 40) & (mx > .3); m = BU & (Q[:, 1] < yn + .012); t = np.clip((yn + .012 - Q[m, 1]) / .012, 0, 1)[:, None]; lm = lambda c: c.mean(1, keepdims=True); tone = np.median(col[s0], 0); col[m] = col[m] * (1 - t) + t * tone * np.clip(lm(col[m]) / np.maximum(ndimage.gaussian_filter1d(lm(col[m]), 1), 1e-3), .9, 1.1); print('neck', int(m.sum()), tone.round(2))
+for x0, y0, z0, x1, y1, z1, what, c_ in O.get('dye', []):   # a stain in a box: its hue from c_, its own light and dark (crimson | skin | grey, or all that is no cloth)
+    m = ~BU & np.all((Q >= [x0, y0, z0]) & (Q <= [x1, y1, z1]), 1) & {'crimson': (K == 0) & ((hue > 310) | (hue < 12)) & (sat > .2), 'skin': (hue < 45) & (mx > .3) & (K != 1), 'grey': (K != 3) & (sat < .3), 'all': K != 3}[what]
+    if m.sum() < 9: continue
+    lo_ = col[m].mean(1, keepdims=True); col[m] = np.array(c_) * np.clip(lo_ / np.median(lo_), .6, 1.4); K[m] = 0; print('dye', what, int(m.sum()))
 print(name, 'texels', n, {q: round(float((K == i).mean()), 3) for i, q in enumerate(KIND)})
 if FILL.any(): s0 = np.where((K == 0) & ~FILL & (mx < .4))[0]; col[FILL] = col[s0][cKDTree(Q[s0]).query(Q[FILL], k=12)[1]].mean(1)   # (plate's pale colour on what a box says is wool or leather)
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)

@@ -23,7 +23,9 @@ head) rm -f b/${n}_V_emb.npy b/${n}_emb?.npz; for s in _s1.blend _V.npy _C.npz _
 low) rm -f b/${n}_*orig* b/${n}_col_s2.png b/${n}_nrm_s2.png b/${n}_col_pb.png b/${n}_nrm_mm.png;
   [ -f b/${n}_V_emb.npy ] && cp b/${n}_V_emb.npy b/${n}_V.npy; [ -f "$TW/looks/emb_$n.json" ] && python "$TW/looks/emblem.py" b $n "$(cat "$TW/looks/emb_$n.json")"
   export UVCHART=60 UVSPLIT=1 FACEZ=9 BUSTF=$bf BUSTSKIN=7000 HEADZ=$hz UVSMOOTH=8 UVRELAX=60; $WRAP bash "$T/run2.sh" $n "$W/b" $tris metal | grep -E "Error|done|bust|charts|unwrap|relaxed"; $WRAP bash "$T/run3.sh" $n "$W/b" | tail -4
-  [ -f "$TW/looks/hang_$n.json" ] && python "$TW/looks/hang.py" b $n "$(cat "$TW/looks/hang_$n.json")";;
+  [ -f "$TW/looks/hang_$n.json" ] && python "$TW/looks/hang.py" b $n "$(cat "$TW/looks/hang_$n.json")"
+  [ -f "$TW/looks/tip_$n.json" ] && python "$TW/looks/shorttip.py" b $n "$(cat "$TW/looks/tip_$n.json")"
+  true;;
 paint) rm -f b/${n}_nrm_mm.png b/${n}_col_pb.png; python "$TW/photobake.py" b $n --bump $bump --tone $tone | grep -E "own|seen|bust|fine|Err"; python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$TW/looks/hm_$n.json")"; bash "$L/body.sh" "$W" $n mat;;
 mat) python "$TW/looks/matmap.py" b $n "$(cat "$TW/looks/mat_$n.json")"; python "$TW/pack.py" b $n "$D"
   python "$TW/mask.py" "$TW/../../afk/art/heroes/$n.js" --pic b/${n}_mask.png --vote 0 $([ -f b/${n}_glow.png ] && echo --glow b/${n}_glow.png) --view g/${n}_mask.png | tail -1; python "$TW/looks/bigmask.py" "$TW/../../afk/art/heroes/$n.js" b/${n}_mask.png;;
