@@ -140,7 +140,7 @@
     // the Cutpurse
     purse1: { fit: { weapon: { grip: 0.01 }, offhand: { grip: 0.01 } } },
     purse3: { skirt: 1, fit: { weapon: { grip: -0.03 }, offhand: { grip: -0.022 } } },
-    purse4: { skirt: 1, fit: { weapon: { grip: -0.025 }, offhand: { grip: -0.012 } } }
+    purse4: { skirt: 1, fit: { weapon: { grip: -0.018 }, offhand: { grip: -0.018 } } }
   };
   (function () {
     for (var c in BODIES) {
