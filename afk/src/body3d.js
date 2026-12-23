@@ -137,17 +137,14 @@
   // Every shape starts from the design's pieces and fit; NEWFIT { body key: { set: { piece: file | null (not worn) }, fit: { piece: numbers over the design's }, stray?, headw?, skirt? } } is
   // where a new file gets its own numbers. (The Shieldwarden's are written out in his entry.)
   var NEWFIT = {
-<<<<<<< HEAD
     // (the Pyromancer's staffs: the shaft a little thinner, its wrap drawn down to where the fist holds it, the ember's own cracks glow - not the brass, which is darker than glowLo)
     pyro1: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.19, 0.8, 0.02], [0.38, 0.8, 0.19], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0], glowLo: 0.1, glowHi: 0.35 } } },
     pyro3: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.185, 0.8, 0.02], [0.365, 0.8, 0.19], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0], glowLo: 0.28, glowHi: 0.45 } } },
-    pyro4: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.24, 0.8, 0.05], [0.327, 0.8, 0.14], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0.02], glowLo: 0.28, glowHi: 0.45 }, censer: { glow: [1, 0.25, 0.03], glowLo: 0.25, glowHi: 0.5 } } }
-=======
+    pyro4: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.24, 0.8, 0.05], [0.327, 0.8, 0.14], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0.02], glowLo: 0.28, glowHi: 0.45 }, censer: { glow: [1, 0.25, 0.03], glowLo: 0.25, glowHi: 0.5 } } },
     // (the Vowblade's caps and helms are seated on the skull; `shape: null`: the present hammer's and helm's own redrawing is not theirs)
     vow1: { fit: { helm: { seat: { at: 0.078, room: 0.006, rim: [0.126, 0.127, -0.127, -0.06] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.008, hem: 0.09, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.06, shape: null } } },
     vow3: { fit: { helm: { seat: { at: 0.078, room: 0.01, rim: [0.096, 0.12, -0.115, 0] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.004, hem: 0.03, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: null } } },
     vow4: { fit: { helm: { seat: { at: 0.076, room: 0.013, rim: [0.104, 0.118, -0.104, 0.009] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.003, hem: 0.05, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: [[0.2, 1.18, 0.2], [0.32, 1, 0.32]] } } }
->>>>>>> claude/depthcrawl-afk
   };
   (function () {
     for (var c in BODIES) {
