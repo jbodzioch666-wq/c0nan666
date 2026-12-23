@@ -94,6 +94,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **The death knight kit** (both games, 2026-12-22): the shins are sculpted open at the back: once the cloth cape lies away from them a
   hollow or thin strips show from behind (a cure needs the kit remade with closed legs); in the walk the back foot shows through the cape; its forearm turns 0.629 rad in 1%
   of the cleave (rs989's limit 0.63: no margin).
+- **Kit monsters' skin stretched in death** (both games, 2026-12-22; longest edge growth over 8 falls, share of the height; Depthcrawl's probe `t_zstretch`, cure as the death knight's `tools/mob3d/armstray.py`):
+  uwight 0.19 (hem), soldier 0.17 (right hand to thigh), vrock 0.15 (arm to wing), treant 0.13, yeti, piratecaptain, firegiant, greaterdemon 0.12, king, mummy, dagannoth 0.11. Worst to see: uwight, king, greaterdemon.
+- **Waist twisted in death** (both games, 2026-12-22): in about a quarter of the death knight's falls the trunk ends turned more than 120 degrees at the waist, which pinches it thin: DC3D's shared ragdoll, so
+  likely every people-shaped monster.
 - **Kit monsters' open fingers** (both games, 2026-12-22): the hands lie on the shaft or hilt without closing.
 - Fixed in Depthcrawl RS-988 (c09fa1e), RS-989 (a0bf28f) and RS-990 (9c50bba), m3d.js regenerated here 2026-12-22: the off hand on the grip through every two-handed
   wind-up, the spear thrust level at the foe, a burning shader flame on braziers and candles, greatsword fists before the body, wind-ups with the face clear, the death
