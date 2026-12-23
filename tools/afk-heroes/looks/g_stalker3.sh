@@ -1,5 +1,5 @@
 # stalker3: the numbers of gear_stalker.sh (CUT cloakart.py's, CLOAK / HOOD gearfin.py's, MC / MH mask.py's)
-CUT='{}'
+CUT='{"hx":0.095,"bk":0.018,"el":[0.25,0.36,0.35]}'
 CLOAK='"metal":[[-0.02,0.12,0.72,1.0,0.35,1,0.3,0.4,0],[-1.4,-0.4,0.7,1.0,0.3,1,0.3,0.5,0]],"rough":[[-2,2,0.92]],"bump":1.6,"tone":0.98,"floor":2.1,"even":0.6'
 HOOD='"rough":[[-2,2,0.95]],"bump":1.6,"tone":0.98,"floor":2.1'
 DC="a moss green cloak with a gold vine hem, its mantle of three rows of leather leaves edged in gold, a bronze leaf clasp"

@@ -67,7 +67,8 @@ else:
                 side = np.abs((ab - ah[i] + np.pi) % (2 * np.pi) - np.pi) < .3; q = side & (np.abs(t - th[i]) < .009); en[i] = np.percentile(t[side], 97) if side.sum() > 4 else end   # (a cuff cut askew ends elsewhere on each side)
                 if q.sum() > 2: new[i] = min(rh[i], max(np.percentile(rb[q], 45) - O['tuck'], .006))
             w = np.clip((en - O.get('cover', .012) - th) / .012 + 1, 0, 1) * np.where(th > .03, np.clip(1 - (rh - new - .012) / .012, 0, 1), 1);   # (further on what stands far out is the thumb: left)
-            r2 = rh + (new - rh) * w; hp[m] += np.outer((r2 - rh) * np.cos(ah), e1) + np.outer((r2 - rh) * np.sin(ah), e2); print('hand', k, 'cuff ends', round(float(end), 3), 'points tucked', int((r2 < rh - .001).sum()), 'most mm', round(float((rh - r2).max() * 1000), 1))
+            r2 = rh + (new - rh) * w; st = (m >= NP) & (th < end - .025); r2[st] = np.minimum(r2[st], .008); up_ = np.where(st, np.maximum(th, end - .045) - th, 0);   # (the drawn-on wrist ends as a thin stalk in the middle of the cuff)
+            hp[m] += np.outer(up_, d) + np.outer((r2 - rh) * np.cos(ah), e1) + np.outer((r2 - rh) * np.sin(ah), e2); print('hand', k, 'cuff ends', round(float(end), 3), 'points tucked', int((r2 < rh - .001).sum()), 'most mm', round(float((rh - r2).max() * 1000), 1))
     ng = len(hi); hi = np.r_[hi, H['xidx']]   # (the wrists' own: one texel of skin, no place in the atlas)
     if 'neck' in O: y0, y1, f = O['neck']; m = (part == 1) & (hb == 0) & (hp[:, 1] < y1); g = 1 - (1 - f) * np.clip((y1 - hp[m, 1]) / (y1 - y0), 0, 1); hp[m, 0] *= g; zc = J1['neck'][2] + .02; hp[m, 2] = zc + (hp[m, 2] - zc) * g
     # 2. braids and long hair on the new breast and back: the difference of the old clothes' and the new ones' surface, spread softly, then whatever still lies too deep drawn out
