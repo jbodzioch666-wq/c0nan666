@@ -476,3 +476,20 @@ edited away (edit.py seed 64300: "Keep this exact picture of the horse ... Only 
   times; a crate of thick bundles worked at once. "Bars" gave rods on a modern pallet, then a pyramid of huge blocks; "slim bricks the length of a hand, stacked like firewood" gave ingots.
 - pack.py `mirror`: the shield came with a grip through its face on one side; its clean half is laid on the other.
 - TRELLIS took 30 s to 10 min a piece: minutes when the card's 12 GB were full (a game window open beside it costs about 1 GB).
+
+## The Shieldwarden's looks: gear (2026-12-22, tools/afk-heroes/looks)
+
+- `looks/gear.sh pictures | models | bake | paint [names]` holds every pick, seed and parameter; prompts in `pics.sh` (FLUX edits of the armour's design picture) and `pics2.sh`. Work folder
+  `~/Tools/comfy-gen/afk-warden-grand/gear` (p, m, g). Picks: w4_helmc 9123, w4_swordb 9213, w4_shield 9302 -> shieldc 9320; w3_helmc 9520, w3_swordb 9614, w3_shieldb 9711 -> shieldc 9720; w1_helmk 9912,
+  w1_swordb 9962, w1_shield 9971; bands w4 9430, w3 9833. TRELLIS as the others, seed 42, 10-120 s a piece.
+- FLUX draws a sword "with the point at the top" with its guard halfway up the blade; "hanging with its point straight down, the hilt at the top" is right every time.
+- It will not make an emblem larger however it is asked: `bigger.py` cuts it out by its gold, enlarges it over the old one, and an edit "show exactly the same picture, only sharper" draws it clean. `mirror.py`: both halves alike.
+- A steel face before a grey backdrop is a hole for TRELLIS (the Guardian's shield came as an empty frame): `tint.py` paints it blue for the model only, the true picture is laid on after.
+- A three-quarter picture of a helm comes back facing +Z, even on both sides. What it cannot see it invents: a gold horn behind the Champion's helm, pressed flat by `move` and replaced by a clean ridged
+  sheet (finish.py `patch`). The kettle hat came with a bowl under its brim: `cut`, then `solid` 0.004 (0.0012 left the brim speckled).
+- `finish.py` (after gear.py, before packgear.py): the picture laid on by the two outlines row by row, what is steel, gold, cloth, leather told by colour, each kind given its neutral colour with the studio's light
+  taken out, normals mended, `_mask`, `_glow`. `kinds: "model"` for a raised emblem (the picture's edge lies beside the model's). `liner`: a dark sheet inside a closed helm: no skin in the slits.
+  `bulge`: a flat shield's normals opened out as a shallow bowl's; without it the whole face mirrors one dark spot of a fight scene. `strap`: the kettle hat's chin strap, measured on the Human head (`worn.js --head`).
+- `cape.py`: a cape made whole in code (sheet, folds, hem) with the embroidery of a flat FLUX picture of its border.
+- packgear.py packs `<name>_mask.png` and `_glow.png` when they are there and writes `tex.lum`.
+- Looking: `sheet.js` (pieces beside their pictures, `--maps`, `--studio`), `worn.js` (the hero in a fight, `--fit` to try numbers).
