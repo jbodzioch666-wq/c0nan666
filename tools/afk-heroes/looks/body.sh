@@ -30,6 +30,7 @@ low) rm -f b/${n}_*orig* b/${n}_col_s2.png b/${n}_nrm_s2.png b/${n}_col_pb.png b
   export UVCHART=60 UVSPLIT=1 FACEZ=9 BUSTF=$bf BUSTSKIN=7000 HEADZ=$hz UVSMOOTH=8 UVRELAX=60; [ -n "$keep" ] && export HEADZ=2.5 KEEPHEAD="$W/$keep" KEEPSHARE=${share:-0.32}; $WRAP bash "$T/run2.sh" $n "$W/b" $tris metal | grep -E "Error|done|bust|charts|unwrap|relaxed"; $WRAP bash "$T/run3.sh" $n "$W/b" | tail -4; cp b/${n}_rig.json b/${n}_rig_s3.json; bash "$L/body.sh" "$W" $n weigh;;
 weigh) cp b/${n}_rig_s3.json b/${n}_rig.json
   [ -f "$TW/looks/calm_$n.json" ] && python "$TW/looks/calm.py" b $n "$(cat "$TW/looks/calm_$n.json")"
+  [ -f "$TW/looks/coathang_$n.json" ] && python "$TW/looks/coathang.py" b $n "$(cat "$TW/looks/coathang_$n.json")"
   [ -f "$TW/looks/hang_$n.json" ] && python "$TW/looks/hang.py" b $n "$(cat "$TW/looks/hang_$n.json")"
   [ -n "$keep" ] && python "$TW/looks/strayarm.py" b $n "$(cat "$TW/looks/stray_$n.json" 2>/dev/null || echo {})"
   [ -f "$TW/looks/round_$n.json" ] && python "$TW/looks/roundtip.py" b $n "$(cat "$TW/looks/round_$n.json")"
