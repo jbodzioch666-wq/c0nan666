@@ -474,6 +474,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   the user asks.
 - Never work in `C:\Users\c0nan\c0nan666` (the main game's checkout). Reading it, or other branches with `git show`, is
   fine. Depthcrawl Idle was retired 2026-12-21 (AFK replaces it): its branch `claude/jolly-euler-pyeobq` is deleted.
+- **Depthcrawl is on hold** (the user, 2026-12-22): work only on AFK. No changes to depthcrawl.html, its models or releases until the user says so. A flaw that can only be cured there goes in `afk/WEAK_SPOTS.md`,
+  "Saved for later: Depthcrawl"; still no workaround for it in AFK's own code. The next rule holds again once Depthcrawl is taken up.
 - **Fix shared bugs at the source** (the user, 2026-12-21): a bug that comes from the code AFK shares with Depthcrawl
   (DC3D / `m3d.js`, the models) is fixed in `depthcrawl.html` on `claude/depthcrawl-runescape` as a release (its own
   CLAUDE.md: test, version, changelog, itch zip, artifact; work in a separate worktree, never in `~/c0nan666`), then
@@ -1233,8 +1235,7 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
   (ComfyUI + FLUX + TRELLIS in `~/Tools`), never primitive blobs. Stop ComfyUI right after use.
 - Don't limit looks or physics for phone speed.
 - Show screenshots to the user by opening (Reading) them.
-- Weak spots: every known one is listed in `afk/WEAK_SPOTS.md`; add what you find. Fix them only when the user says, and
-  then in both AFK and Depthcrawl.
+- Weak spots: every known one is listed in `afk/WEAK_SPOTS.md`; add what you find. Fix them only when the user says (AFK only while Depthcrawl is on hold).
 - Line endings: files are LF in git; in the working tree most are LF now too (core.autocrlf is on, so a fresh checkout gives CRLF): keep whatever a file has. Edit with the Edit tool or Python that keeps
   line endings; never `sed -i` in Git Bash. Check `git diff --stat` before committing.
 

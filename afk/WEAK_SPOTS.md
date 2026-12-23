@@ -85,8 +85,12 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - First opening: single frames of about 130 ms in the hall and market; the market takes about 3.5 s until everyone stands there; the hall's trophy pictures fill in one by one over several seconds.
 - `goods_herbs` is 1.2 MB (the limit set for a piece was 1 MB).
 
-## Shared with Depthcrawl (fix in depthcrawl.html, then regenerate m3d.js)
+## Saved for later: Depthcrawl (its code and models, shared with AFK)
 
+The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can only be cured in depthcrawl.html or its models is written here and waits until the user says so.
+
+- **RS-991 is not on the playable link yet**: the artifact (HbAcDu7KguzBDBaXMuopFz) still has RS-990. The branch, the changelog and the itch zip are at RS-991. Missing: publishing `depthcrawl.html` and `models/deathknight.js` from
+  `C:\Users\c0nan\c0nan666-rs985` (this session may not attach files from there without `/add-dir`).
 - **Depthcrawl tests that fail without being on its known list** (2026-12-21): `rs438` and `rs964` fail on RS-985 and RS-987 alike;
   `deaths`, `rs710` and `rs984` fail now and then under `--jobs=2` and pass alone; the kit tests (rs962 to rs983) need `models/*.js`
   as LF in the working tree (a fresh checkout gives CRLF).
