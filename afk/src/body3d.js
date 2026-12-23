@@ -11,8 +11,8 @@
  *                          same person in work clothes) at a trade (work) and with no chest on
  *   AFKBody.gearSet(spec, work) -> set | null   the gear art that body wears: the class's set in fights, none at work
  *   AFKBody.design(cls) -> BODIES entry | null   the class's own design
- *   A class with looks by tier (`shapes`, see BODIES.warden) has a body and a set of pieces for every few tiers: pick gives the body of the chest's
- *                          tier, gearSet a set put together piece by piece (the cape by the chest, the helm by the head, the weapon and the
+ *   Every class has looks by tier (`shapes`, see BODIES.warden and NEWFIT): a body and a set of pieces for every few tiers: pick gives the body of the chest's
+ *                          tier, gearSet a set put together piece by piece (cape and cloak by the chest, the helm by the head, the weapon and the
  *                          off-hand by their own items). A shape whose file is missing falls back to the class's nearest one that is there.
  *   AFKBody.shapeAt(cls, tier) -> the shape | null;  AFKBody.showTier(cls) -> the tier of the class's best-known look (new-game pictures)
  *   AFKBody.create({ T, onChange }) -> driver
@@ -133,6 +133,22 @@
         // (the portrait: the lantern arm a little out from the skirt, or the lantern hangs behind it)
         pose: { rest: { w: { sh: [0.45, 0, 0.1], el: 0.5, hand: [2.2, 0, -1.0] }, o: { sh: [0.35, 0, -0.5], el: 0.3 } } } } }
   };
+  // The other seven's four looks: the shape of tiers 4-6 is the design's own body and set, 1, 3 and 4 are its files under `<key><n>` (vow3, vow3_hammer ...).
+  // Every shape starts from the design's pieces and fit; NEWFIT { body key: { set: { piece: file | null (not worn) }, fit: { piece: numbers over the design's }, stray?, headw?, skirt? } } is
+  // where a new file gets its own numbers. (The Shieldwarden's are written out in his entry.)
+  var NEWFIT = {};
+  (function () {
+    for (var c in BODIES) {
+      var d = BODIES[c]; if (d.shapes) continue; d.show = 4;
+      d.shapes = [1, 2, 3, 4].map(function (n) {
+        var key = n === 2 ? d.key : d.key + n, own = NEWFIT[key] || {}, s = { from: n * 3 - 2, key: key, set: { fit: {}, pose: d.set.pose, h: d.h || 1.75 } }, p, q;
+        for (p in own) if (p !== 'set' && p !== 'fit') s[p] = own[p];
+        for (p in d.set) if (typeof d.set[p] === 'string' && !(own.set && own.set[p] === null)) s.set[p] = own.set && own.set[p] || d.set[p].replace(d.key + '_', key + '_');
+        [d.set.fit, own.fit].forEach(function (f) { for (p in f) { var o = s.set.fit[p] || (s.set.fit[p] = {}); for (q in f[p]) o[q] = f[p][q]; } });
+        return s;
+      });
+    }
+  })();
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
   // hem's height, the sword's length, the shield's height; a weapon's `two` (metres from the right fist down the haft to the left, or a DC3D blow name: 'chop2', 'cleave2') holds it
   // in both hands with DC3D's own two-hand pose and that blow (a number: the chop), the left hand put on the art's own haft (offHand)
@@ -188,26 +204,29 @@
   function design(cls) { for (var k in BODIES) if (BODIES[k].cls === cls) return BODIES[k]; return null; }
   // ---- looks by tier
   var SHAPE = {}, OWNER = {};   // body key -> { d: the class's design, s: its shape }; art file name -> the class whose piece it is (finish3d.js dyes by it)
-  (function () { for (var k in BODIES) { var d = BODIES[k]; (d.shapes || [{ from: 1, key: d.key, set: d.set }]).forEach(function (s) { SHAPE[s.key] = { d: d, s: s }; OWNER[s.key] = d.cls; names(s.set).forEach(function (n) { OWNER[n] = d.cls; }); }); } })();
+  (function () { for (var k in BODIES) { var d = BODIES[k]; d.shapes.forEach(function (s) { SHAPE[s.key] = { d: d, s: s }; OWNER[s.key] = d.cls; names(s.set).forEach(function (n) { OWNER[n] = d.cls; }); }); } })();
   // a table's entry for a body: the shape's own number, the key's, else that of the class's design
   function perBody(tab, key, own) { var q = SHAPE[key]; return q && q.s[own] !== undefined ? q.s[own] : tab[key] !== undefined ? tab[key] : q ? tab[q.d.key] : undefined; }
-  function shapeAt(cls, tier) { var d = design(cls), o = null; if (d && d.shapes) d.shapes.forEach(function (s) { if (!o || (tier || 1) >= s.from) o = s; }); return o; }
+  function shapeAt(cls, tier) { var d = design(cls), o = null; if (d) d.shapes.forEach(function (s) { if (!o || (tier || 1) >= s.from) o = s; }); return o; }
   function showTier(cls) { var d = design(cls); return d && d.show || 1; }
   // files that were asked for and are not there (told once): the class's nearest shape that has the piece stands in
-  var MISS = {}, MISSN = 0, SETS = {};
-  function missing(name) { if (MISS[name]) return; MISS[name] = true; MISSN++; if (SHAPE[name] && SHAPE[name].d.shapes || !SHAPE[name] && OWNER[name] && design(OWNER[name]).shapes) console.info('AFKBody: no art/heroes/' + name + '.js yet, the nearest shape stands in'); }
+  var MISS = {}, MISSN = 0, SETS = {}, TOLD = [];
+  function missing(name) {
+    if (MISS[name]) return; MISS[name] = true; MISSN++;
+    if (SHAPE[name] || OWNER[name]) TOLD.push(name); if (TOLD.length === 1) setTimeout(function () { console.info('AFKBody: no art yet for ' + TOLD.slice(0, 4).join(', ') + (TOLD.length > 4 ? ' and ' + (TOLD.length - 4) + ' more' : '') + ' (art/heroes/): the nearest shape stands in, now and for any other'); }, 1500);
+  }
   function nearest(d, s, has) { var i = d.shapes.indexOf(s), o = null, bd = 99; d.shapes.forEach(function (q, j) { var w = Math.abs(j - i) + (j < i ? 0.5 : 0); if (has(q) && w < bd) { bd = w; o = q; } }); return o; }
-  function realKey(key) { var q = SHAPE[key]; if (!q || !q.d.shapes || !MISS[key]) return key; var s = nearest(q.d, q.s, function (e) { return !MISS[e.key]; }); return s ? s.key : key; }
+  function realKey(key) { var q = SHAPE[key]; if (!q || !MISS[key]) return key; var s = nearest(q.d, q.s, function (e) { return !MISS[e.key]; }); return s ? s.key : key; }
   function pick(spec, work) {
     var d = spec && design(spec.cls); if (!d) return null;
     var c = !work && spec.gear && spec.gear.chest; if (!c) return d.bare;
-    return d.shapes ? realKey(shapeAt(spec.cls, c.tier).key) : d.key;
+    return realKey(shapeAt(spec.cls, c.tier).key);
   }
   // the pieces of a hero in shapes: each from the shape of its own item's tier (a head or off-hand slot left empty: no piece, nothing to load; no chest:
   // the cape of the class's best-known look), kept by their names so that a set stays one object
   function gearSet(spec, work) {
-    if (!spec || work) return null; var d = design(spec.cls); if (!d || !d.shapes) return d && d.set || null;
-    var g = spec.gear || {}, o = { fit: {}, pose: d.set.pose, h: d.h || 1.75 }, slot = { helm: g.head, shield: g.offhand, offhand: g.offhand, book: g.offhand, censer: g.offhand, weapon: g.weapon || {}, bow: g.weapon || {}, arrow: g.weapon || {} };
+    if (!spec || work) return null; var d = design(spec.cls); if (!d) return null;
+    var g = spec.gear || {}, o = { fit: {}, pose: d.set.pose, h: d.h || 1.75 }, slot = { helm: g.head, shield: g.offhand, offhand: g.offhand, book: g.offhand, censer: g.offhand, weapon: g.weapon || {}, bow: g.weapon || {}, arrow: g.weapon || {}, quiver: g.offhand || {}, strap: g.offhand || {} };
     ['helm', 'cape', 'cloak', 'hoodUp', 'hoodDown', 'weapon', 'bow', 'arrow', 'quiver', 'strap', 'shield', 'offhand', 'book', 'censer'].forEach(function (p) {
       var it = p in slot ? slot[p] : g.chest || { set: d.set }; if (!it) return;
       var s = it.set ? { set: d.set } : shapeAt(spec.cls, it.tier); if (!s.set[p]) return;
@@ -364,8 +383,8 @@
       // (tex.eyes: irises on black, given off faintly - the Tiefling's; its own uniform, so the hurt flash's emissive stays the body's)
       var eyes = tex(nm, d, 'eyes', true);
       // (a finish mask: the tier's own metal, trim and dye in place of the tint)
-      var mask = window.AFKFinish ? tex(nm, d, 'mask', false) : null, fin = mask && window.AFKFinish.get('metal', tier, OWNER[nm.slice(5)]), finish = null;
-      if (fin) { tintOn = false; m.roughness = 1; finish = window.AFKFinish.apply(T, m, { fin: fin, mask: mask, glow: tex(nm, d, 'glow', false), lum: d.tex.lum, unit: opt.unit }); }
+      var mask = window.AFKFinish ? tex(nm, d, 'mask', false) : null, own = OWNER[nm.slice(5)], fin = mask && window.AFKFinish.get(window.AFKFinish.famOf(nm.slice(5), own), tier, own), finish = null;
+      if (fin) { tintOn = false; m.roughness = 1; finish = window.AFKFinish.apply(T, m, { fin: fin, mask: mask, glow: tex(nm, d, 'glow', false), lum: d.tex.lum, box: d.box, unit: opt.unit }); }
       if (tintOn || glow || eyes || finish) {
         m.onBeforeCompile = function (sh) {
           if (finish) finish(sh);
@@ -376,7 +395,7 @@
           }
           if (glow) {
             sh.uniforms.uGlow = { value: glow }; pre += 'uniform vec3 uGlow;\n';
-            fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlow * smoothstep(' + (opt.glowLo || 0.45).toFixed(3) + ', ' + (opt.glowHi || 0.8).toFixed(3) + ', dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));');
+            fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlow * smoothstep(' + (opt.glowLo || 0.45).toFixed(3) + ', ' + (opt.glowHi || 0.8).toFixed(3) + ', dot(' + (finish ? 'sampledDiffuseColor.rgb * (1.0 - fAll)' : 'diffuseColor.rgb') + ', vec3(0.299, 0.587, 0.114)));');   // (a finish: only what it leaves in its own colours glows)
           }
           if (eyes) { sh.uniforms.uEyes = { value: eyes }; pre += 'uniform sampler2D uEyes;\n'; fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += texture2D(uEyes, vMapUv).rgb * 1.0;'); }
           sh.fragmentShader = pre + fs;
@@ -389,7 +408,7 @@
     // A class's shapes are many files: one that nobody has worn for a while gives the card its pictures and points back (they are sent
     // again when it is put on: the decoded files stay)
     var USE = {}, IDLE = {}, swept = 0, KEEPS = 20000;
-    function free(m) { var nm = m.userData.nm, o = OWNER[nm && nm.slice(5)]; m.dispose(); if (!nm || !USE[nm]) return; if (!--USE[nm] && o && design(o).shapes) IDLE[nm] = performance.now(); }
+    function free(m) { var nm = m.userData.nm, o = OWNER[nm && nm.slice(5)]; m.dispose(); if (!nm || !USE[nm]) return; if (!--USE[nm] && o) IDLE[nm] = performance.now(); }
     function sweep() {
       var now = performance.now(); if (now - swept < 1000) return; swept = now;
       for (var nm in IDLE) { if (USE[nm]) { delete IDLE[nm]; continue; } if (now - IDLE[nm] < KEEPS) continue; delete IDLE[nm]; for (var a in TEX) if (TEX[a] && a.indexOf(nm + ':') === 0) TEX[a].dispose(); for (var b in GEO) if (b.indexOf(nm + ':') === 0 || b.indexOf(nm + '~') === 0) (GEO[b].g || GEO[b]).dispose(); }
@@ -506,7 +525,7 @@
         if (set.shield && r.shield) { if (holdIn(B, ctx, set.shield, r.shield, 'shield', opt.offhand)) own.add(r.shield); }
         if (set.offhand && r.offWpn) { if (holdIn(B, ctx, set.offhand, r.offWpn, 'offhand', opt.offhand)) own.add(r.offWpn); }
         if (set.bow && r.bowPiv) holdBow(B, ctx, set.bow, opt.weapon);
-        if (set.quiver && r.quiver) { if (wearQuiver(B, ctx, set.quiver, opt.chest)) own.add(r.quiver); }
+        if (set.quiver && r.quiver) { if (wearQuiver(B, ctx, set.quiver, opt.offhand)) own.add(r.quiver); }
         if (set.book) { if (holdBook(B, ctx, set.book, opt.offhand) && r.tome) own.add(r.tome); }
         // (a censer: DC3D's tome hidden and let go of - rig.tome is what raises DC3D's off arm to read it; put back when the body comes off)
         if (set.censer) { if (holdCenser(B, ctx, set.censer, opt.offhand) && r.tome) { own.add(r.tome); B.tomeWas = { r: r, tome: r.tome }; r.tome = null; } }
@@ -814,7 +833,7 @@
       var bb = headBox(c.d, c.mesh, r);
       if (!bb) return;
       var u = c.unit(r.head), mpu = u / c.k;   // metres per head unit
-      var F = fitOf(c.set, 'helm', c.real), on = F.on && F.on[c.key]; if (on) for (var kk in on) F[kk] = on[kk];
+      var F = fitOf(c.set, 'helm', c.real), on = F.on && perBody(F.on, c.key); if (on) for (var kk in on) F[kk] = on[kk];
       var hw = (bb.max.x - bb.min.x) * mpu * (perBody(HEADW, c.key, 'headw') || [1])[0], pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
       var s = F.w * hw / aw;
       // (tipped about its own middle; its height and depth by their own factors)
@@ -1001,7 +1020,8 @@
       if (nk < 1) { var back = function (lo, hi) { var m = 1e9; for (var j = 0; j < n; j++) if (P[j * 3 + 1] >= lo && P[j * 3 + 1] <= hi) m = Math.min(m, P[j * 3]); return m; }, hn = h * s / 2 * nk, w0 = 0.02 * h * s; tx = (back(hn - w0, hn + w0) + back(-hn - w0, -hn + w0)) / 2; }
       var hy = h * s / 2, L = 2 * hy;
       geom.setAttribute('position', new T.BufferAttribute(P.slice(), 3));
-      var m = new T.Mesh(geom, material('gear_' + name, d, tier, { noTint: true }));
+      var m = new T.Mesh(geom, material('gear_' + name, d, tier, { noTint: true, unit: 1 / s }));
+      geom.setAttribute('aFin', new T.BufferAttribute(P, 3));   // (the finish's grain stays on the wood as the limbs bend)
       m.name = 'afkGear:' + name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.afkOwn = true;
       arc.add(m); B.gear.push(m); B.mats.push(m.material);
       // DC3D's limbs out of sight (its string halves, resting string and arrow are groups of their own and stay)
@@ -1017,7 +1037,7 @@
       B.shown.bow = name;
       // (`string`: the string's own colour, half as thick as DC3D's white one: a copy in each of its three parts, theirs out of sight)
       if (F.string) { var sm = new T.MeshStandardMaterial({ color: F.string, roughness: 0.8 }); B.mats.push(sm); [str, bw.top, bw.bot].forEach(function (q) { if (!q) return; q.children.slice().forEach(function (ch) { if (!ch.isMesh || ch.userData.afkOwn) return; var c2 = new T.Mesh(ch.geometry, sm); c2.position.copy(ch.position); c2.quaternion.copy(ch.quaternion); c2.scale.set(ch.scale.x * 0.5, ch.scale.y, ch.scale.z * 0.5); c2.userData.afkOwn = true; c2.name = 'afkString'; ch.layers.set(HIDE_LAYER); ch.userData.afkHid = true; q.add(c2); B.gear.push(c2); }); }); }
-      if (c.set.arrow && bw.arrow) nockArrow(B, c, c.set.arrow);
+      if (c.set.arrow && bw.arrow) nockArrow(B, c, c.set.arrow, tier);
       return true;
     }
     // the stave bent by its brace (a parabola: the tips back by brace x length) and more as the string is drawn (drawK 0..1)
@@ -1033,18 +1053,20 @@
     }
     // the arrow on the string: the set's own art in DC3D's arrow group (`bowArrow`: its nock at the origin, its head along +X) in place of its
     // plain one. DC3D draws its arrow out with the string; ours keeps its length (its matrix undoes the group's stretch)
-    function nockArrow(B, c, name) {
-      var P = piece(B, name, 1, { noTint: true }), ar = B.bow.bw.arrow; if (!P) return;
+    function nockArrow(B, c, name, tier) {
+      var P = piece(B, name, tier, { noTint: true }), ar = B.bow.bw.arrow; if (!P) return;
       var L = fitOf(c.set, 'bow').arrow || 0.8, pb = P.box, k = L * c.k / c.unit(B.bow.bw.arc) / (pb[4] - pb[1]);   // (the art stands on its nock, +Y to the head)
       ar.children.forEach(function (ch) { if (ch.isMesh) { ch.layers.set(HIDE_LAYER); ch.userData.afkHid = true; } });
       var G = new T.Group(); G.name = 'afkArrow'; P.m.rotation.set(0, 0, -Math.PI / 2); P.m.scale.setScalar(k); P.m.position.set(-pb[1] * k, 0, 0); P.m.userData.arw = true; G.add(P.m); ar.add(G); B.gear.push(G); B.bow.arrow = G; B.shown.arrow = name;
       // (DC3D stretches its arrow with the string: undone as the matrix is made, so never a frame late)
       G.updateMatrix = function () { var s = ar.scale; this.scale.set(1 / (s.x || 1), 1 / (s.y || 1), 1 / (s.z || 1)); T.Object3D.prototype.updateMatrix.call(this); };
     }
+    // a material of its own with the same look (three's clone drops the shader's hook, and would write the finish's pictures out as text)
+    function twin(m) { var u = m.userData, c; m.userData = {}; c = m.clone(); m.userData = u; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }
     // the set's arrow for the one that flies (scene3d): a mesh of its own, its middle at the origin, -Z ahead as DC3D's, in figure units; null: DC3D's
     function arrow(fig) {
       var B = fig && fig.afkBody, W = B && B.bow; if (!W || !W.arrow) return null;
-      var m0 = W.arrow.children[0], k = m0.getWorldScale(new T.Vector3()).y, m = new T.Mesh(m0.geometry, m0.material.clone()), G = new T.Group(), b = m0.geometry.boundingBox;
+      var m0 = W.arrow.children[0], k = m0.getWorldScale(new T.Vector3()).y, m = new T.Mesh(m0.geometry, twin(m0.material)), G = new T.Group(), b = m0.geometry.boundingBox;
       m.rotation.set(-Math.PI / 2, 0, 0); m.position.set(0, 0, (b.min.y + b.max.y) / 2); G.add(m); G.scale.setScalar(k); G.name = 'afkFlyArrow'; m.castShadow = true; return G;
     }
     // the quiver on DC3D's quiver frame (slung on the back from the left hip to the right shoulder: +Y up its length from the
@@ -1082,7 +1104,7 @@
       if (zl != null) { var tn = Math.max(-0.5, Math.min(0.5, (zh - zl) / (yh - yl))); G.rotation.x = Math.atan(tn); G.position.z = zl - rq - gap - yl * tn; }
       G.add(P.m); node.add(G); B.gear.push(G);
       G.updateWorldMatrix(true, true); pinUnder(B, G, rq * 1.7, top * 0.75, rq);
-      if (c.set.strap) strapOn(B, c, c.set.strap, P.m, [cx, pb[1] + 0.6 * h, cz], [cx, pb[1] + 0.09 * h, cz]);
+      if (c.set.strap) strapOn(B, c, c.set.strap, tier, P.m, [cx, pb[1] + 0.6 * h, cz], [cx, pb[1] + 0.09 * h, cz]);
       B.shown.quiver = name;
       return true;
     }
@@ -1454,7 +1476,7 @@
         O.g.setAttribute('position', new T.BufferAttribute(O.P, 3)); O.g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); O.g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); O.g.computeBoundingBox(); O.g.computeBoundingSphere();
       };
       var best = function (W, n) { return W.map(function (w, h) { return [h, w]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n); };
-      var hangs = function (O) { var m = new T.SkinnedMesh(O.g, material('gear_' + O.name, O.d, 2, { noTint: true, side: T.DoubleSide, ns: 1 })); m.material.envMapIntensity = 0.5; inside(m.material); m.name = 'afkGear:' + O.name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.afkOwn = true; c.fo.add(m); m.updateMatrixWorld(true); B.gear.push(m); B.mats.push(m.material); return m; };
+      var hangs = function (O) { var m = new T.SkinnedMesh(O.g, material('gear_' + O.name, O.d, c.chest || 2, { noTint: true, side: T.DoubleSide, ns: 1, unit: 1 / k })); m.material.envMapIntensity = 0.5; inside(m.material); m.name = 'afkGear:' + O.name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.afkOwn = true; c.fo.add(m); m.updateMatrixWorld(true); B.gear.push(m); B.mats.push(m.material); return m; };
       // the net: its points' places at the bind (the cloth's own points by angle and height), the top row on the mantle's edge
       var nc = CLK.nc, nr = CLK.nr, S = new Float32Array(nc * nr * 3), Nw = new Float32Array(nc * nr), yT = N0.y - F.hang * k, PAR = [];
       for (i = 0; i < CL.n; i++) if (rig[i] < 240) { top = Math.max(top, CL.P[i * 3 + 1]); bot = Math.min(bot, CL.P[i * 3 + 1]); }
@@ -1539,7 +1561,7 @@
     // the body file's hair (`hair`: 0 none, 1..255 how far out its layer lies): long hair and braids that lie over the clothes
     var HAIR = {}, LONG = { dwork: 1, vow: 1 };
     function hairOf(key, d) {
-      if (HAIR[key] !== undefined) return HAIR[key]; if (d.hair) return (HAIR[key] = b64(d.hair, Uint8Array)); if (!LONG[key]) return (HAIR[key] = null);
+      if (HAIR[key] !== undefined) return HAIR[key]; if (d.hair) return (HAIR[key] = b64(d.hair, Uint8Array)); if (!perBody(LONG, key)) return (HAIR[key] = null);
       // (a body made before the mask, whose hair hangs on its shoulders: what the head bone carries behind and below the neck)
       var p = b64(d.p, Uint16Array), si = b64(d.si, Uint8Array), sw = b64(d.sw, Uint8Array), n = p.length / 3, o = new Uint8Array(n), h = d.hosts.indexOf('head'), nk = d.joints.neck, Bx = d.box;
       for (var i = 0; i < n; i++) { var w = 0; for (var j = 0; j < 4; j++) if (si[i * 4 + j] === h) w += sw[i * 4 + j]; if (w > 60 && Bx[1] + (Bx[4] - Bx[1]) * p[i * 3 + 1] / 65535 < nk[1] + 0.1 && Bx[2] + (Bx[5] - Bx[2]) * p[i * 3 + 2] / 65535 < nk[2] - 0.03) o[i] = 128; }
@@ -1564,7 +1586,7 @@
     // the quiver's strap: over the right shoulder, across the chest and round the left hip, from inside the tube back into it. Its two edges each lie as a taut band does, on the outline
     // (the convex hull) of what is under them - the body and the cloak cut from the right shoulder to the left flank, the ends led over to the quiver behind - so it
     // never hangs in the air; skinned to the body under it
-    function strapOn(B, c, name, qm, a0, b0) {
+    function strapOn(B, c, name, tier, qm, a0, b0) {
       var d = gdata(name); if (!d) return; var k = c.k, hosts = c.d.hosts, g0 = B.headSkin.g, pos = B.mesh.geometry.attributes.position, bsi = g0.attributes.skinIndex, bsw = g0.attributes.skinWeight, hair = hairOf(c.key, c.d), nH = hosts.length, i, j, q;
       var M = new T.Matrix4().copy(c.fo.matrixWorld).invert().multiply(qm.matrixWorld), A = new T.Vector3().fromArray(a0).applyMatrix4(M), E = new T.Vector3().fromArray(b0).applyMatrix4(M), N0 = c.J.neck, O = new T.Vector3(N0.x + (c.J.shR.x - N0.x) * 0.6, N0.y, N0.z), W0 = new T.Vector3(N0.x + (c.J.shL.x - N0.x) * 0.95, c.J.hips.y + 0.1 * k, N0.z), U = O.clone().sub(W0).normalize(), F = new T.Vector3(0, 0, 1), N = new T.Vector3().crossVectors(U, F);
       A.sub(O); E.sub(O); var qa = [A.dot(U), A.dot(F)], qe = [E.dot(U), E.dot(F)], na = A.dot(N), ne = E.dot(N);
@@ -1592,15 +1614,16 @@
       }
       for (i = 0; i < ns; i++) { var Wm = new Float32Array(nH), cn = 0; for (q = -5; q <= 5; q++) if (WS[i + q]) { cn++; for (j = 0; j < nH; j++) Wm[j] += WS[i + q][j]; } var top4 = Array.from(Wm).map(function (w, h) { return [w / cn, h]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 4), s4 = top4.reduce(function (a, b) { return a + b[0]; }, 0); for (q = 0; q < 8; q++) for (j = 0; j < 4; j++) { si[(i * 8 + q) * 4 + j] = top4[j][1]; sw[(i * 8 + q) * 4 + j] = top4[j][0] / s4; } if (i) { q = i * 8; [[0, 1], [2, 3], [4, 5], [6, 7]].forEach(function (f) { ix.push(q - 8 + f[0], q - 8 + f[1], q + f[0], q + f[0], q - 8 + f[1], q + f[1]); }); } }
       var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pa, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); g.setIndex(ix); g.computeVertexNormals();
-      var mt = material('gear_' + name, d, 2, { noTint: true, side: T.DoubleSide }); [mt.map, mt.normalMap].forEach(function (t) { if (t) t.wrapT = T.RepeatWrapping; }); mt.roughness = 0.65;
+      var mt = material('gear_' + name, d, tier, { noTint: true, side: T.DoubleSide, unit: 1 / k }); [mt.map, mt.normalMap].concat(mt.userData.texs || []).forEach(function (t) { if (t) t.wrapT = T.RepeatWrapping; }); if (!mt.userData.fin) mt.roughness = 0.65;
       var m = new T.SkinnedMesh(g, mt); m.name = 'afkGear:' + name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.afkOwn = true; c.fo.add(m); m.updateMatrixWorld(true); m.bind(new T.Skeleton(B.bones.slice(0, nH), B.mesh.skeleton.boneInverses.slice(0, nH)), m.matrixWorld); B.gear.push(m); B.mats.push(mt); B.shown.strap = name;
       // (the cloth under it held down)
       if (B.cloak) for (i = CLK.nc; i < B.cloak.on.length; i++) { var dm = 1e9; for (q = 0; q < ns; q++) dm = Math.min(dm, Math.hypot(B.cloak.S[i * 3] - pa[q * 24], B.cloak.S[i * 3 + 1] - pa[q * 24 + 1], B.cloak.S[i * 3 + 2] - pa[q * 24 + 2])); B.cloak.on[i] = Math.max(B.cloak.on[i], 0.8 * smoothstep(1.5 - dm / (0.06 * k))); }
     }
     // the wool's inside: what little light comes through and round it (turned from every lamp it lay black): never darker than six tenths of its own colour
     function inside(m) {
-      m.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.6);\n#include <opaque_fragment>'); };
-      m.customProgramCacheKey = function () { return 'afkbody-inside'; };
+      var was = m.onBeforeCompile, ck = m.customProgramCacheKey();
+      m.onBeforeCompile = function (sh, r) { was.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.6);\n#include <opaque_fragment>'); };
+      m.customProgramCacheKey = function () { return 'afkbody-inside' + (m.userData.fin ? ck : ''); };
     }
     var KM = new T.Matrix4(), KV = new T.Vector3(), KX2 = new T.Vector3(), KY = new T.Vector3(), KZ = new T.Vector3(), KB = new T.Matrix4(), KR = new T.Matrix4();
     function frameOf(P, i, nc, nr, out) {
@@ -1669,7 +1692,7 @@
     // a file of a shape turned out not to be there: the nearest shape's in its place (a set's piece by its own kind)
     function mend(fig) {
       fig.missN = MISSN; var k = realKey(fig.bodyKey), s = fig.bodyOpt && fig.bodyOpt.set, d = s && OWNER[names(s)[0]] && design(OWNER[names(s)[0]]), n = null;
-      if (d && d.shapes) names(s).forEach(function (nm) {
+      if (d) names(s).forEach(function (nm) {
         if (!MISS[nm]) return; if (!n) { n = { fit: {} }; for (var a in s) if (a !== 'fit') n[a] = s[a]; for (a in s.fit) n.fit[a] = s.fit[a]; }
         for (var p in s) if (s[p] === nm) { var own = d.shapes.filter(function (q) { return q.set[p] === nm; })[0], q2 = own && nearest(d, own, function (e) { return e.set[p] && !MISS[e.set[p]]; }); if (q2) { n[p] = q2.set[p]; if (q2.set.fit && q2.set.fit[p]) n.fit[p] = q2.set.fit[p]; else delete n.fit[p]; } else delete n[p]; }
       });

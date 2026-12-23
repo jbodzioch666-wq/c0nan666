@@ -1541,10 +1541,12 @@ test('looks', async () => {
     // the table: every tier's body and pieces; an empty head slot asks for no helm; work and a bare chest as ever
     const tab = await page.evaluate(() => { const o = [], g = (t) => ({ chest: { tier: t }, head: { tier: t }, weapon: { tier: t }, offhand: { tier: t } }), n = (s) => ['helm', 'cape', 'weapon', 'shield'].map((k) => s[k] || '-').join(' ');
       for (let t = 1; t <= 12; t++) { const s = { cls: 'warden', gear: g(t) }; o.push(AFKBody.pick(s) + ' ' + n(AFKBody.gearSet(s)) + (AFKBody.gearSet(s) === AFKBody.gearSet({ cls: 'warden', gear: g(t) }) ? '' : ' (not one object)')); }
-      const b = { cls: 'warden', gear: { weapon: { tier: 4 } } }; return { o, bare: AFKBody.pick(b) + ' ' + n(AFKBody.gearSet(b)), work: AFKBody.pick({ cls: 'warden', gear: g(9) }, true) + ' ' + AFKBody.gearSet({ cls: 'warden', gear: g(9) }, true), vow: AFKBody.gearSet({ cls: 'vow', gear: g(9) }) === AFKBody.design('vow').set && AFKBody.pick({ cls: 'vow', gear: g(9) }) === 'vow' }; });
+      const b = { cls: 'warden', gear: { weapon: { tier: 4 } } }; return { o, bare: AFKBody.pick(b) + ' ' + n(AFKBody.gearSet(b)), work: AFKBody.pick({ cls: 'warden', gear: g(9) }, true) + ' ' + AFKBody.gearSet({ cls: 'warden', gear: g(9) }, true), 
+        others: Object.keys(AFK_DATA.CLASSES).filter((c) => c !== 'warden').flatMap((c) => [1, 5, 8, 11].map((t, k) => { const s = { cls: c, gear: g(t) }, st = AFKBody.gearSet(s), want = c + ['1', '', '3', '4'][k], was = AFKBody.design(c).set;
+          return AFKBody.pick(s) !== want || st !== AFKBody.gearSet({ cls: c, gear: g(t) }) || Object.keys(was).some((p) => typeof was[p] === 'string' && was[p].indexOf(c + '_') === 0 && st[p] !== want + was[p].slice(c.length)) ? c + ' ' + t + ': ' + AFKBody.pick(s) + ' ' + JSON.stringify(st) : ''; })).filter(Boolean) }; });
     const P = [1, 1, 1, '', '', '', 3, 3, 3, 4, 4, 4];
     P.forEach((s, i) => { const p = 'warden' + s, w = `${p} ${p}_helm ${s === 1 ? '-' : p + '_cape'} ${p}_sword ${p}_shield`; check(tab.o[i] === w, `tier ${i + 1}: ${tab.o[i]}, not ${w}`); });
-    check(tab.bare === 'base - warden_cape warden_sword -' && tab.work === 'base null' && tab.vow, 'bare, work or another class ' + JSON.stringify(tab));
+    check(tab.bare === 'base - warden_cape warden_sword -' && tab.work === 'base null' && !tab.others.length, 'bare, work or another class ' + JSON.stringify(tab));
     // in a fight
     const wear = (o) => page.evaluate((o) => { const S = __afk.state, B = { weapon: 'sword', offhand: 'shield', head: 'helm', chest: 'hauberk', legs: 'greaves', hands: 'gloves', feet: 'boots' }; for (const s in B) S.gear[s] = AFK.makeItem(S, B[s], o[s] || o.all, 1); S.hero.lvl = 95; S.hero.hp = AFK.heroStats(S).maxHp; }, o);
     const at = async (key, gear) => { await waitFn(page, ([k, g]) => { const i = __afk.scene.info(); return !i.heroPending && i.heroBody === k && i.heroGear && ['helm', 'cape', 'weapon', 'shield'].every((p) => (i.heroGear[p] || '-') === g[p]); }, [key, gear], 40000); return page.evaluate(() => { const i = __afk.scene.info(); return { lights: i.lights, tiers: i.heroGear.tiers, art: i.heroArt, programs: i.gpu.programs }; }); };
@@ -1564,7 +1566,7 @@ test('looks', async () => {
     await shot(page, '71-looks-mixed');
     await wear({ all: 12 }); const d = await at('warden4', all(4, { shield: 'warden3_shield' })); check(d.tiers.warden3_shield === 12 && d.lights === a.lights, 'the stand-in shield ' + JSON.stringify(d));
     // the head slot's switch is there for every shape
-    check(await page.evaluate(() => { __afk.ui.invTab('equipment'); return AFKBody.headgear('warden') === 'helm' && AFKBody.showTier('warden') === 4 && AFKBody.showTier('vow') === 1; }), 'headgear or show tier');
+    check(await page.evaluate(() => { __afk.ui.invTab('equipment'); return AFKBody.headgear('warden') === 'helm' && AFKBody.showTier('warden') === 4 && AFKBody.showTier('vow') === 4; }), 'headgear or show tier');
     await shot(page, '71-looks-worldheart'); if (stood.length) notes.push('stood in for by the Soldier\'s files: ' + [...new Set(stood)].sort().join(', '));
   } finally { await page.unroute(/heroes\/warden[134]\w*\.js/, give); }
 });
