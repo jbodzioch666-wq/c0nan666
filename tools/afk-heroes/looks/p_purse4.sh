@@ -10,5 +10,5 @@ tone=.72
 bump=1.4
 scale=0.68
 height=1.19
-maskopt=(--hem 0.05)
+maskopt=(--hem 0.05 --box none:-9,-9,-9,9,9,9:trim --box none:-9,-9,-9,9,9,9:cloth)
 D="a Halfling Cutpurse, the Nightfeather: a black leather tailcoat cut in feathers with pale gold piping, a feather guard on one shoulder, a plum lining; the Cutpurse's own head"

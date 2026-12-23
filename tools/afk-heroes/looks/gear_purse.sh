@@ -18,4 +18,12 @@ models)
   model p4_dagger p/p4_dagger_1420.png 42 400000
   model p4_dirk p/p4_dirk_1452.png 42 400000
 ;;
+bake)   # (the coifs keep the present coif's cut - the throat open, the nape down to a slant - and so its fit)
+  C='"origin":"centre","sizeAxis":"Y","tris":9000,"res":2048,"solid":0.002,"remesh":0.0016,"cage":0.004,"gain":1.0,"smoothAngle":60,"cut":"(y<-0.1+0.06*z)|((y<0.0)&(z>0.072))"'
+  bake p1_helm "{\"len\":0.3,$C}"
+  bake p3_helm "{\"len\":0.3,$C}"
+  bake p4_helm "{\"len\":0.3,$C}"
+  # (the blades' pictures point down)
+  for q in p1_dagger:0.4 p1_dirk:0.3 p3_dagger:0.4 p3_dirk:0.3 p4_dagger:0.42 p4_dirk:0.32; do bake ${q%:*} "{\"rot\":[[\"Z\",180]],\"len\":${q#*:},\"sizeAxis\":\"Y\",\"origin\":\"grip\",\"gripf\":0.15,\"tris\":3500,\"res\":1024,\"remesh\":0.0008,\"cage\":0.003}"; done
+;;
 esac

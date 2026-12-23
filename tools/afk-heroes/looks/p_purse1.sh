@@ -10,5 +10,5 @@ tone=.72
 bump=1.4
 scale=0.68
 height=1.19
-maskopt=(--hem 0.05)
+maskopt=(--hem 0.05 --box none:-9,-9,-9,9,9,9:trim)
 D="a Halfling Cutpurse, the Pickpocket: a patched jerkin of scuffed light brown leather, a dull red wool scarf, a linen shirt, knee breeches and grey wool stockings; the Cutpurse's own head"
