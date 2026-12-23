@@ -315,6 +315,8 @@
         try { g.userData.hands = window.AFKHands.build(T, { pos: pm, index: g.index.array, si: g.attributes.skinIndex.array, sw: g.attributes.skinWeight.array, joints: d.joints, hosts: d.hosts, h: d.h || 1.75 }); }
         catch (e) { console.warn('AFKHands ' + nm + ': ' + (e && e.message || e)); }
       }
+      // the twist and half-way joints: their weights from the file's own (twist3d.js)
+      if (skin && window.AFKTwist) { try { window.AFKTwist.weights(g, d, nm.slice(5), k); } catch (e) { console.warn('AFKTwist ' + nm + ': ' + (e && e.message || e)); } }
       g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.keep = true;
       GEO[id] = g; return g;
     }
@@ -495,11 +497,13 @@
       var g = geo('hero_' + key, d, kb, true); if (!g) return null;
       // (the finger bones, under the hand bones, where the mesh has its knuckles)
       var HD = g.userData.hands; if (HD) HD.bones.forEach(function (q) { var b = new T.Bone(), pb = bones[q.parent]; b.name = 'afkBody:' + q.name; b.position.copy(inP(pb, V3.fromArray(q.at).multiplyScalar(kb))); pb.add(b); b.updateMatrixWorld(true); bones.push(b); });
+      // (the twist and half-way bones, numbered after those: twist3d.js; B.bones stays the hosts and the fingers)
+      var TW = window.AFKTwist && g.userData.twist ? window.AFKTwist.attach(T, g, { host: host, fo: fo }) : null; if (TW) window.AFKTwist.use(g, window.AFKTwist.on(key));
       var mesh = new T.SkinnedMesh(g, material('hero_' + key, d, opt.chest, d.hair ? { side: T.DoubleSide, unit: 1 / kb } : { unit: 1 / kb }));   // (long hair: sheets of it seen from inside)
       mesh.name = 'afkBody:' + key; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.afkOwn = true;
       fo.add(mesh); mesh.updateMatrixWorld(true);
-      mesh.bind(new T.Skeleton(bones), mesh.matrixWorld);
-      var B = { n: ++ATTN, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {}, hands: [null, null] };
+      mesh.bind(new T.Skeleton(TW ? bones.concat(TW.bones) : bones), mesh.matrixWorld);
+      var B = { n: ++ATTN, twist: TW, key: key, sig: sig(key, opt), e: E, mesh: mesh, bones: bones, gear: [], mats: [mesh.material], cape: null, shown: {}, hands: [null, null] };
       if (HD) B.hands = HD.sides.map(function (M, i) { return handOf(M, i, { A: i ? Al : Ar, bones: bones, hosts: d.hosts, kb: kb, unit: unit, inP: inP, fo: fo }); });
       B.hands.forEach(function (H, i) { if (H) r.afkGripY[i] = Math.min(-0.03, H.neutral.c.y); }); r.afkHands = handApi(B);
       // (the middle of what each fist holds, or would, in the hand joint's frame)
@@ -563,7 +567,7 @@
       return B;
     }
     function unseen(node) { if (node) node.traverse(function (m) { if ((m.isMesh || m.isSprite || m.isPoints) && !m.userData.afkOwn && m.layers.mask !== 1 && m.visible) { m.visible = false; m.userData.afkUnseen = true; } }); }
-    function sig(key, o) { return key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0, o.headOn ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
+    function sig(key, o) { return (window.__afkNoTwist ? '~' : '') + key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0, o.headOn ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
     // a rigid gear piece: its mesh in metres under a node, scaled to the node's units
     function piece(B, name, tier, opt) {
       var d = gdata(name); if (!d) return null;
@@ -680,7 +684,8 @@
         tool: function (i, key, list, o) { var H = B.hands[i]; if (!H) return null; if (!H.cache[key]) H.cache[key] = gripOn(H, list.map(function (e) { return [e[0], new T.Matrix4().makeScale(1 / H.mu, 1 / H.mu, 1 / H.mu).multiply(e[1])]; }), null, o); return (H.work = H.cache[key]); },
         rod: function (i, r) { var H = B.hands[i]; if (!H) return null; var key = 'rod' + r; if (!H.cache[key]) H.cache[key] = gripRod(H, r); return (H.work = H.cache[key]); },
         free: function (i) { if (B.hands[i]) B.hands[i].work = null; },
-        put: function (fo, A, i, at, dir, pole, thumb) { var H = B.hands[i], W = H.work || H.neutral; return putHand(fo, B, A, H, W.c, at, dir, pole, null, thumb); },
+        put: function (fo, A, i, at, dir, pole, thumb, fix, roll) { var H = B.hands[i], W = H.work || H.neutral; return putHand(fo, B, A, H, W.c, at, dir, pole, null, thumb, fix, roll); },
+        roll: function (i) { var S = B.hands[i] && B.hands[i].sw; return S && S.rl; },   // (after a put with `fix` and a roll: [the roll the haft asks of the forearm, how far the haft stands off the forearm's line])   // (fix: the elbow as `pole` has it, not sought; a number: and that share of the turn at most)
         // (the way across the palm, toward the thumb, world)
         line: function (i, out) { var H = B.hands[i]; return out.copy(H.a).applyQuaternion(H.joint.getWorldQuaternion(HT)); },
         // (the palm laid on something, facing `way`)
@@ -691,38 +696,41 @@
     // the hand turned so the line across its palm (or `line`) runs along `dir` (thumb -1: the thumb to the butt), the fist's middle c
     // at `at`. The elbow is swung round from where `pole` has it to where the wrist bends least: sought wide when a hand takes hold, then
     // followed a little a frame
-    function putHand(fo, B, A, H, c, at, dir, pole, line, thumb) {
+    function putHand(fo, B, A, H, c, at, dir, pole, line, thumb, fix, roll) {
       var y = new T.Vector3(), L = limb(B, A), was = L.fist, la = line || H.a, S = H.sw, H1 = B.e.dcH || 0.86, pw = new T.Vector3(), p0 = new T.Vector3().fromArray(pole);
       armFrame(fo, A); (SO.e0 = SO.e0 || new T.Quaternion()).copy(SO.Pq).multiply(A.sh.quaternion).multiply(A.el.quaternion);
       var ax = at.clone().sub(SO.S).normalize().applyQuaternion(SO.Fq.clone().invert());
       if (!S || S.of !== c) S = H.sw = { of: c, psi: 0, goal: 0, sg: thumb || 1, n: 0, fresh: true };
       L.fist = c;
-      var sg = S.sg, full = 1, tq = new T.Quaternion(), turned = function (e, q) { if (!dir) return q.copy(e); aimHand(e, q, la, dir, sg); return full === 1 ? q : q.copy(tq.copy(e).slerp(q, full)); };
+      var sg = S.sg, full = 1, tq = new T.Quaternion(), turned = function (e, q) { if (!dir) return q.copy(e); aimHand(e, q, la, dir, sg, fix ? roll : undefined); return full === 1 ? q : q.copy(tq.copy(e).slerp(q, full)); };
       var go = function (psi, f) {   // (f: how much of the turn; 1 all of it)
         full = f == null ? 1 : f; var err = solveArm(L, at, turned, pw.copy(p0).applyAxisAngle(ax, psi).toArray(), 16);
         var off = dir ? Math.acos(Math.max(-1, Math.min(1, y.copy(la).applyQuaternion(SO.q).dot(dir) * sg))) : 0, q = HT.copy(SO.e).invert().multiply(SO.q), bend = 2 * Math.acos(Math.min(1, Math.hypot(q.y, q.w))), tw = 2 * Math.atan2(Math.abs(q.y), Math.abs(q.w));
         return { E: 25 * err / H1 + 2 * off * off + 0.5 * bend * bend + 0.08 * tw * tw + 0.05 * psi * psi, err: err, off: off, psi: psi };
       };
       var best = null, R, n, scan = function () { best = null; for (n = -6; n <= 6; n++) { R = go(n * 0.28); if (!best || R.E < best) { best = R.E; S.goal = n * 0.28; } } };
-      if (S.fresh) { scan(); S.psi = S.goal; S.fresh = false; }
+      if (fix) S.psi = S.goal = 0;
+      else if (S.fresh) { scan(); S.psi = S.goal; S.fresh = false; }
       else if (Math.abs(S.goal - S.psi) > 0.05) S.psi += Math.max(-0.05, Math.min(0.05, S.goal - S.psi));
       else {
         R = go(S.psi); best = R.E; S.n++;
         var q1 = Math.max(-1.7, Math.min(1.7, S.psi + (S.n & 1 ? 0.04 : -0.04))), bad = R.off > 0.45 || R.err > 0.01 * H1; R = go(q1); if (R.E < best - 1e-4) { best = R.E; S.psi = q1; }
         S.goal = S.psi; if (bad && S.n % 16 === 0) { var b0 = best; scan(); if (best > b0 * 0.7) S.goal = S.psi; }   // (stuck: sought wide again now and then, and gone over to smoothly)
       }
-      R = go(S.psi);
+      var cap = typeof fix === 'number' ? fix : 1; R = go(S.psi, cap);   // (fix as a number: no more than that share of the hand's turn)
       // (a bent wrist falls short of the thing: only as far bent as still reaches it)
-      var tol = 0.016 * H1, f0; if (R.err > tol) { f0 = 0; var f1 = 1; for (n = 0; n < 6; n++) { var fm = (f0 + f1) / 2; if (go(S.psi, fm).err > tol) f1 = fm; else f0 = fm; } R = go(S.psi, f0); if (R.err > tol * 1.2) { var R0 = go(0, 0); if (R0.err > R.err) R = go(S.psi, f0); else R = R0; } }
-      L.fist = was; H.off = R.off; H.f = f0 == null ? 1 : f0; setArm(A);
+      var tol = 0.016 * H1, f0; if (R.err > tol) { f0 = 0; var f1 = cap; for (n = 0; n < 6; n++) { var fm = (f0 + f1) / 2; if (go(S.psi, fm).err > tol) f1 = fm; else f0 = fm; } R = go(S.psi, f0); if (R.err > tol * 1.2) { var R0 = go(0, 0); if (R0.err > R.err) R = go(S.psi, f0); else R = R0; } }
+      L.fist = was; H.off = R.off; H.f = f0 == null ? cap : f0; setArm(A); if (fix && roll != null) S.rl = [AT, AH];
       return R.err;
     }
     // the hand's turn that brings its own line `la` onto a world direction: the forearm rolled first, as far as it rolls, the wrist bent for the rest
     var AD = new T.Vector3(), AV = new T.Vector3(), AY = new T.Vector3(0, 1, 0);
-    function aimHand(e, q, la, dir, sg) {
+    var AT = 0, AH = 0;
+    function aimHand(e, q, la, dir, sg, rl) {   // (rl, the chop's own: the forearm's roll as given, from the stroke's table - NaN: as found, and noted in AT, AH)
       AD.copy(dir).multiplyScalar(sg || 1).applyQuaternion(W1.copy(e).invert());
       var t = Math.atan2(AD.x, AD.z) - Math.atan2(la.x, la.z); t = Math.atan2(Math.sin(t), Math.cos(t));
-      t = Math.max(-1.7, Math.min(1.7, t)) * Math.min(1, Math.hypot(AD.x, AD.z) / 0.35);   // (nearly along the forearm: which way round says little)
+      if (rl != null) { AT = t; AH = Math.hypot(AD.x, AD.z); t = rl === rl ? rl : Math.max(-1.7, Math.min(1.7, t)) * Math.min(1, AH / 0.35); }
+      else t = Math.max(-1.7, Math.min(1.7, t)) * Math.min(1, Math.hypot(AD.x, AD.z) / 0.35);   // (nearly along the forearm: which way round says little)
       W2.setFromAxisAngle(AY, t); AV.copy(la).applyQuaternion(W2);
       return q.copy(e).multiply(most(W3.setFromUnitVectors(AV, AD), 1.15)).multiply(W2);
     }
@@ -1671,6 +1679,8 @@
       for (i = 0; i < n; i++) { var bn = C.net[i]; bn.position.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); frameOf(P, i, nc, nr, KB).multiply(C.R0[i]); bn.quaternion.setFromRotationMatrix(KB); }
     }
     function freeOwn(B) {
+      // (each skeleton's bone texture: one was left on the GPU at every new bind - after a death, a change of look)
+      if (B.mesh.skeleton) B.mesh.skeleton.dispose(); B.gear.forEach(function (m) { if (m.isSkinnedMesh && m.skeleton) m.skeleton.dispose(); });
       if (B.ownGeo) { B.ownGeo.dispose(); B.ownGeo = null; }
       if (B.skirt) { B.skirt.geo.dispose(); B.skirt.b.forEach(function (b) { if (b.parent) b.parent.remove(b); }); B.skirt = null; }
     }
@@ -1679,7 +1689,7 @@
       if (B.mesh.parent) B.mesh.parent.remove(B.mesh);
       B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.isSkinnedMesh || m.userData.afkOwnGeo) m.geometry.dispose(); });
       B.mats.forEach(free);
-      B.bones.concat(B.capeBones || [], B.cloak ? B.cloak.net : []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
+      B.bones.concat(B.twist ? B.twist.bones : [], B.capeBones || [], B.cloak ? B.cloak.net : []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } if (m.userData.afkUnseen) { m.visible = true; m.userData.afkUnseen = false; } });
       if (B.tomeWas) { B.tomeWas.r.tome = B.tomeWas.tome; B.tomeWas = null; }
       if (B.headBoxOf) { delete B.headBoxOf.afkHeadBox; delete B.headBoxOf.afkTuck; delete B.headBoxOf.afkAnkleY; delete B.headBoxOf.afkHands; delete B.headBoxOf.afkApron; delete B.headBoxOf.afkHeadPts; delete B.headBoxOf.afkFist; B.headBoxOf = null; }
