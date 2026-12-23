@@ -115,6 +115,11 @@ def main():
         tw = tq * np.array([0, 1, 0, 1.0]); tw = qnorm(tw); sw = qnorm(qmul(tq, qconj(tw))); idq = np.zeros_like(sw); idq[:, 3] = 1
         sw = np.where(sw[:, 3:4] < 0, -sw, sw); tq2 = qnorm(qmul(qslerp(idq, sw, rc['lean']), tw))
         Dc2 = qnorm(qmul(Dp, tq2)); Dh = qnorm(qmul(Dc2, qmul(qconj(Dc), Dh))); tq = tq2; Dc = Dc2
+    if rc.get('coil'):
+        # (the chest turned further about the spine while the tool is back, so the far shoulder comes round to the haft and that arm
+        # passes before the chest, not through it; the head stays as the clip has it)
+        wc = smooth((T - first) / 0.16) * (1 - smooth((T + 0.16) / 0.16)); an = np.radians(rc['coil']) * wc / 2
+        qc = np.stack([np.zeros(len(T)), np.sin(an), np.zeros(len(T)), np.cos(an)], 1); tq = qnorm(qmul(tq, qc)); Dc = qnorm(qmul(Dp, tq))
     ch['hq'] = Dp; ch['tq'] = tq; ch['nq'] = qnorm(qmul(qconj(Dc), Dh))
     # ---- feet
     plant = {}

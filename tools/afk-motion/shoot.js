@@ -79,8 +79,8 @@ async function moments(page, list, each) {
       }
     } else if (mode === 'wind') {   // (the wind-up from the game's camera, every body: are the fists clear of the face?)
       for (const cls of H.CLASSES) {
-        await H.chop(page, cls); await H.hold(page); await setOld(page, args.includes('--old')); await H.step(page, 1 / 30, 150); await cam(page, null);
-        await moments(page, [-0.55, -0.38, -0.2], async (t) => { await grab(page, path.join(out, 'wind_' + cls + '_' + (t + 1).toFixed(2) + '.png'), GAME_BOX); });
+        await H.chop(page, cls); await H.hold(page); await setOld(page, args.includes('--old')); await H.step(page, 1 / 30, 150); const CL = args.includes('--close'); await cam(page, CL ? CLOSE : null);
+        await moments(page, [-0.55, -0.38, -0.2], async (t) => { await grab(page, path.join(out, 'wind_' + cls + '_' + (t + 1).toFixed(2) + '.png'), CL ? CLOSE_BOX : GAME_BOX); });
       }
     } else if (mode === 'video') {
       const cls = argv[1] || 'warden';

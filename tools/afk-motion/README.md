@@ -65,6 +65,10 @@ keys, each elbow tried at 25 swings about the shoulder-to-fist line, and one smo
 programming on reach error, wrist roll and bend, and the change from key to key). `clipHand` reads that table each
 frame and does one arm solution a hand. `clipGrip` can hold the haft trailing the right forearm (`LAG`); it is off,
 because it bent the swing. `shoot.js strip warden,reaver` + `sheet.py strip` show twelve moments from -0.5 to +0.1 s.
+`coil` turns the chest further about the spine while the tool is back. The arms are kept out of the body: work3d fits
+the trunk and head once a body (`bodyFit`), the table costs an arm inside it and holds the hands further out where the far
+arm has no way before the chest (`armIn`, `info().work.deep`; `measure.js --noclear` shows the table without it).
+`shoot.js wind [--close]` shoots the wind-up on every body.
 `measure.js --strokes=6` prints each fist's worst distance from the haft, the right wrist's worst turn in a frame, and
 the worst roll and bend of each wrist.
 

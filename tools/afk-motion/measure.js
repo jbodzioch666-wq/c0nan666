@@ -14,7 +14,7 @@ const H = require('./harness.js');
 const ARGS = process.argv.slice(2), NS = +((ARGS.find((a) => a.startsWith('--strokes=')) || '=1').split('=')[1]);
 const list = (ARGS.find((a) => !a.startsWith('--')) || H.CLASSES.join(',')).split(',');
 (async () => {
-  const { browser, page, errors } = await H.open();
+  const { browser, page, errors } = await H.open(ARGS.includes('--noclear') ? { flags: { __afkNoClear: true } } : {});
   const rows = [];
   try {
     for (const cls of list) {
@@ -27,7 +27,7 @@ const list = (ARGS.find((a) => !a.startsWith('--')) || H.CLASSES.join(',')).spli
           const T = THREE, s = __afk.scene, f = s.heroFig, K = f.afkWork, r = K.r, O = f.h.object3D, CM = 100 * 1.75 / 0.86, tree = AFKWork.TRADES.woodcutting.tree;
           const js = { hips: r.hips, chest: r.torso, head: r.head, shoulderR: r.arms[0].sh, elbowR: r.arms[0].el, wristR: r.arms[0].hand, shoulderL: r.arms[1].sh, elbowL: r.arms[1].el, wristL: r.arms[1].hand,
             hipR: r.legs[0].hip, kneeR: r.legs[0].knee, ankleR: r.legs[0].ankle, hipL: r.legs[1].hip, kneeL: r.legs[1].knee, ankleL: r.legs[1].ankle };
-          const prev = {}, ank = [[], []], out = { slide: 0, sink: 0, gap: 0, jump: 0, jumpAt: '', miss: null, elbow: [9, -9], knee: [9, -9], frames: 0, legErr: 0, armErr: 0, wr: 0, fist: [0, 0], roll: [0, 0], rollAt: ['', ''], bend: [0, 0] };
+          const prev = {}, ank = [[], []], out = { slide: 0, sink: 0, gap: 0, jump: 0, jumpAt: '', miss: null, elbow: [9, -9], knee: [9, -9], frames: 0, legErr: 0, armErr: 0, wr: 0, fist: [0, 0], roll: [0, 0], rollAt: ['', ''], bend: [0, 0], deep: [0, 0], deepAt: ['', ''] };
           const v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(); let t0 = null, imp0 = s.info().work.impacts, last = s.info().work.t, done = false;
           window.__wk.ms = 0; window.__wk.n = 0;
           let wraps = 0; for (let n = 0; n < 600 * NS && !done; n++) {
@@ -42,7 +42,7 @@ const list = (ARGS.find((a) => !a.startsWith('--')) || H.CLASSES.join(',')).spli
             r.arms.forEach((A, i) => { const q = A.hand.quaternion, s2 = q.w < 0 ? -1 : 1, tw = 2 * Math.atan2(q.y * s2, q.w * s2) * 180 / Math.PI, bd = 2 * Math.acos(Math.min(1, Math.hypot(q.y, q.w))) * 180 / Math.PI; if (Math.abs(tw) > Math.abs(out.roll[i])) { out.roll[i] = tw; out.rollAt[i] = w.t; } out.bend[i] = Math.max(out.bend[i], bd); });
             for (const A of r.arms) { const e = -A.el.rotation.x * 180 / Math.PI; out.elbow[0] = Math.min(out.elbow[0] === 9 ? e : out.elbow[0], e); out.elbow[1] = Math.max(out.elbow[1], e); }
             for (const L of r.legs) { const e = L.knee.rotation.x * 180 / Math.PI; out.knee[0] = Math.min(out.knee[0] === 9 ? e : out.knee[0], e); out.knee[1] = Math.max(out.knee[1], e); }
-            out.fist[0] = Math.max(out.fist[0], w.err[0] * CM); out.fist[1] = Math.max(out.fist[1], w.err[1] * CM); out.armErr = Math.max(out.armErr, w.err[0] * CM, w.err[1] * CM); out.legErr = Math.max(out.legErr, w.err[2] * CM, w.err[3] * CM);
+            if (w.deep) w.deep.forEach((d, i) => { if (d * CM > out.deep[i]) { out.deep[i] = d * CM; out.deepAt[i] = w.t; } }); out.fist[0] = Math.max(out.fist[0], w.err[0] * CM); out.fist[1] = Math.max(out.fist[1], w.err[1] * CM); out.armErr = Math.max(out.armErr, w.err[0] * CM, w.err[1] * CM); out.legErr = Math.max(out.legErr, w.err[2] * CM, w.err[3] * CM);
             if (out.miss == null && w.impacts > imp0 && w.tip) out.miss = Math.abs(Math.hypot(w.tip[0] - tree.x, w.tip[2] - tree.z) - tree.r) * CM;
           }
           ank.forEach((l) => { const m = l.reduce((p, q) => p.add(q), new T.Vector3()).multiplyScalar(1 / l.length); l.forEach((q) => { out.slide = Math.max(out.slide, Math.hypot(q.x - m.x, q.z - m.z) * CM); }); });
@@ -51,7 +51,7 @@ const list = (ARGS.find((a) => !a.startsWith('--')) || H.CLASSES.join(',')).spli
         }, NS);
         rows.push(Object.assign({ who: H.PEOPLE[cls], how: old ? 'old' : 'new' }, r));
         const f = (x) => (x == null ? '  -  ' : x.toFixed(2).padStart(5));
-        console.log((H.PEOPLE[cls] + ' ' + (old ? 'old' : 'new')).padEnd(15), 'slide', f(r.slide), 'sink', f(r.sink), 'miss', f(r.miss), 'gap', f(r.gap), 'jump', f(r.jump), ('(' + r.jumpAt + ')').padEnd(24), 'elbow', r.elbow.map((x) => x.toFixed(0)).join('..'), 'knee', r.knee.map((x) => x.toFixed(0)).join('..'), 'reach err arm', f(r.armErr), 'leg', f(r.legErr), 'ms', r.ms.toFixed(3), 'frames', r.frames, '| fist off R/L', r.fist.map((x) => x.toFixed(1)).join('/'), 'wristR turn', r.wr.toFixed(0), '| wrist roll R', r.roll[0].toFixed(0) + ' (at ' + r.rollAt[0] + ') L', r.roll[1].toFixed(0) + ' (at ' + r.rollAt[1] + ')', 'bend', r.bend.map((x) => x.toFixed(0)).join('/'));
+        console.log((H.PEOPLE[cls] + ' ' + (old ? 'old' : 'new')).padEnd(15), 'slide', f(r.slide), 'sink', f(r.sink), 'miss', f(r.miss), 'gap', f(r.gap), 'jump', f(r.jump), ('(' + r.jumpAt + ')').padEnd(24), 'elbow', r.elbow.map((x) => x.toFixed(0)).join('..'), 'knee', r.knee.map((x) => x.toFixed(0)).join('..'), 'reach err arm', f(r.armErr), 'leg', f(r.legErr), 'ms', r.ms.toFixed(3), 'frames', r.frames, '| fist off R/L', r.fist.map((x) => x.toFixed(1)).join('/'), 'wristR turn', r.wr.toFixed(0), '| wrist roll R', r.roll[0].toFixed(0) + ' (at ' + r.rollAt[0] + ') L', r.roll[1].toFixed(0) + ' (at ' + r.rollAt[1] + ')', 'bend', r.bend.map((x) => x.toFixed(0)).join('/'), '| arm in body R', r.deep[0].toFixed(1) + ' (at ' + r.deepAt[0] + ') L', r.deep[1].toFixed(1) + ' (at ' + r.deepAt[1] + ')');
       }
     }
     if (errors.length) console.log('PAGE ERRORS', errors.slice(0, 6));

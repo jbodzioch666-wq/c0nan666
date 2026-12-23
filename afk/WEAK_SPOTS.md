@@ -77,6 +77,17 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     0.2 to 0.4 cm, right wrist 16 to 30 degrees a frame; the Half-Orc's left fist is 2.56 cm from the haft's line at one moment
     (the Gnome 1.43), and the Gnome's right elbow moves 43 degrees in the frame of the blow.
   - The elbow and roll table is made in the frame of the first chop, 63 to 154 ms once per body and tool (not spread over frames).
+  - **The left arm through the chest in the wind-up** (round three's look, held half of each stroke): the hands now wind up before
+    the right shoulder with the chest turned further right (recipe `top`, `coil`), the elbow table costs an arm in the body, and
+    where the left arm still has no way before the chest the hands are held further out from the spine (`tab.th[2]`, `clipGrip`'s
+    push). The check: `bodyFit` (the trunk as eight ellipses up the spine from the body's own bound skin, the head from its box)
+    and `armIn` (four points down each upper arm from a third of the way and four down each forearm, with the arm's thickness),
+    `info().work.deep`, `measure.js` ("arm in body"; `--noclear` is the table without it). Before: left arm 13 to 24 cm inside on
+    every body. Now, fixed step: 1.3 to 2.2 cm on seven bodies and 4.6 cm on the Dwarf, always 0.12 to 0.17 s before the blow
+    (the arm crossing the chest as the hands come over). **`chop-motion` fails on it** (limit 1.5 cm, one real-time run: Human
+    1.7, Half-Orc 2.1, Dwarf 3.9, Gnome 2.4, Halfling 2.0, Tiefling 1.8, Dragonborn 1.8; the Wood Elf 1.2 passes), and on the
+    Half-Orc and Dragonborn an elbow goes straight for a moment and the Half-Orc's right hand turned 73 degrees in a frame.
+    The trunk is an ellipse fit, not the skin itself, and the vest and shirt are not in it.
   - The swing is level, round the body (a felling stroke): from the side the last 0.05 s shows the haft level and shortening, not
     coming down. Only woodcutting was tested and filmed; the other trades were not run.
   - A fast action squeezes the whole stroke (as the old keys were): at the quickest tools it is frantic.

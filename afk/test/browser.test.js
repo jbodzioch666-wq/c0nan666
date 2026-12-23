@@ -2422,7 +2422,7 @@ test('chop-motion', async () => {
   const bad = [];
   /* the limits, on every body, in real-time play with the strokes varying: either fist within 2.5 cm of the haft (0.0123 units), the right
      hand turning at most 50 degrees in a 60 fps frame. No body has its own allowance: never widen these (the faults are in WEAK_SPOTS) */
-  const FIST = 0.0123, TURN = 50;
+  const FIST = 0.0123, TURN = 50, DEEP = 0.0074;   // (DEEP: no point of an arm more than 1.5 cm inside the trunk or the head, work3d's armIn)
   for (const cls of ['warden', 'reaver', 'vow', 'stalker', 'pyro', 'purse', 'hex', 'lantern']) {
     await workHero(page, cls);
     await page.evaluate(() => { AFKMotion.off = false; AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'log1' }); });
@@ -2430,11 +2430,11 @@ test('chop-motion', async () => {
     await waitFn(page, () => { const i = __afk.scene.info(); return !i.heroPending && i.heroBody !== 'dc3d' && i.work.clip === 'chop' && i.work.tool && i.work.tool.art; }, null, 30000);
     const run = () => page.evaluate(() => new Promise((res) => {
       const s = __afk.scene, K = s.heroFig.afkWork, r = K.r, T = THREE, tree = AFKWork.TRADES.woodcutting.tree, v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3();
-      const o = { n: 0, slide: 0, arm: 0, gap: 0, turn: 0, elbow: 9, knee: 9, miss: null, clip: null }, ank = [[], []], t0 = performance.now(), i0 = s.info().work.impacts, q0 = new T.Quaternion(); let tq = 0;
+      const o = { n: 0, slide: 0, arm: 0, gap: 0, turn: 0, deep: 0, elbow: 9, knee: 9, miss: null, clip: null }, ank = [[], []], t0 = performance.now(), i0 = s.info().work.impacts, q0 = new T.Quaternion(); let tq = 0;
       const tick = () => {
         const w = s.info().work; o.n++; o.clip = w.clip;
         if (w.pose === 'woodcutting' && w.blend >= 1 && w.err) {
-          o.arm = Math.max(o.arm, w.err[0], w.err[1]);
+          o.arm = Math.max(o.arm, w.err[0], w.err[1]); if (w.deep) o.deep = Math.max(o.deep, w.deep[0], w.deep[1]);
           const now = performance.now(), hq = r.arms[0].hand.quaternion;
           if (tq) { const dt = (now - tq) / 1000; if (dt < 0.05) o.turn = Math.max(o.turn, q0.angleTo(hq) * 180 / Math.PI * Math.min(1, (1 / 60) / dt)); }
           q0.copy(hq); tq = now;
@@ -2454,8 +2454,9 @@ test('chop-motion', async () => {
     if (N.slide > 0.002) bad.push(who + 'a planted foot slid ' + N.slide.toFixed(4));
     const fl = FIST, tl = TURN;
     if (N.arm > fl || N.gap > fl) bad.push(who + 'a fist off the haft ' + N.arm.toFixed(4) + ' / ' + N.gap.toFixed(4) + ' (limit ' + fl + ')');
+    if (!(N.deep <= DEEP)) bad.push(who + 'an arm ' + (N.deep * 203).toFixed(1) + ' cm inside the body (limit 1.5)');
     if (N.turn > tl) bad.push(who + 'the right wrist turned ' + N.turn.toFixed(0) + ' degrees in a frame (limit ' + tl + ')');
-    notes.push('chop ' + cls + ': elbow table ' + (await page.evaluate(() => __afk.scene.info().work.tableMs)).toFixed(0) + ' ms, fists ' + N.arm.toFixed(4) + ' / ' + N.gap.toFixed(4) + ', right wrist ' + N.turn.toFixed(0) + ' deg a frame');
+    notes.push('chop ' + cls + ': elbow table ' + (await page.evaluate(() => __afk.scene.info().work.tableMs)).toFixed(0) + ' ms, arm in body ' + (N.deep * 203).toFixed(1) + ' cm, fists ' + N.arm.toFixed(4) + ' / ' + N.gap.toFixed(4) + ', right wrist ' + N.turn.toFixed(0) + ' deg a frame');
     if (N.elbow < 0.05 || N.knee < 0.05) bad.push(who + 'a joint locked straight: elbow ' + N.elbow.toFixed(2) + ' knee ' + N.knee.toFixed(2));
     if (N.miss == null || Math.abs(N.miss) > 0.02) bad.push(who + 'the bit is not at the bark as the stroke lands: ' + N.miss);
     if (cls === 'warden') {
