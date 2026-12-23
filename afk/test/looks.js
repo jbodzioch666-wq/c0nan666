@@ -17,6 +17,7 @@ const out = path.resolve(opt('out', path.join(process.env.TEMP || '.', 'afk-shot
 (async () => {
   const b = await pw.chromium.launch({ headless: false, args: ['--ignore-gpu-blocklist', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--window-position=' + (process.env.DC_TEST_POS || '-1608,228')] });
   const p = await b.newPage({ viewport: { width: 1200, height: 700 } });
+  if (opt('notwist', null)) await p.addInitScript(() => { window.__afkNoTwist = true; });   // (--notwist: the arms without twist3d's bones, to compare)
   p.on('console', (m) => { if (/error|warn/.test(m.type()) && !/Failed to load|deprecated|three.min/.test(m.text())) console.log(m.type() + ': ' + m.text().slice(0, 1500)); }); p.on('pageerror', (e) => console.log('pageerror: ' + e.message));
   if (art) await p.route(/\/art\/heroes\/\w+\.js/, (r) => { const f = path.join(art, path.basename(new URL(r.request().url()).pathname)); return fs.existsSync(f) ? r.fulfill({ path: f, contentType: 'text/javascript' }) : r.continue(); });
   await p.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);

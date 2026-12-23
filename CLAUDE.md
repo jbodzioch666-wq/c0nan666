@@ -486,7 +486,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -544,6 +544,24 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     every piece lies on the outline and none in it, where the thing sits against the palm, then the thumb round the other side, over
     the thing or over the fingers. `relax`: the empty hand, a little curled, the A-pose's spread taken out. About 20 ms a grip, worked out once
     a body and piece (`H.M.memo`). `AFKHands.build` is plain JS: it runs in Node on a body file.
+  - `twist3d.js` (AFKTwist, used by body3d; trial 2026-12-23, branch afk-twist): twist and half-way joints for every realistic body, made when a
+    body file is loaded from its sixteen host bones and their weights (no art re-made; a new body in the same format gets them). Twelve bones
+    a side, appended after the hosts and the fingers (`afkBody:sh-1~tw0` ...; `B.bones` stays hosts + fingers, `B.twist.bones` these, the skeleton
+    has all): forearm `el~tw1..3` (a third, two thirds, all of the hand's roll about the forearm), upper arm `sh~tw0/1` and thigh `hip~tw0/1`
+    (none and half of the joint's roll; made but **not used**: `AFKTwist.ROLL` { sh, hip } false - nothing showed at the shoulder and the upper arm's rings of skin lost up to a fifth of their area), and half-way bones `sh~mid`, `el~mid`,
+    `hand~mid`, `hip~mid`, `knee~mid` (half the joint's swing). `weights`: a point shared by the two bones of a joint goes to the nearer one
+    and the half-way bone (the same turn, the blended bones half as far apart: a bend keeps its width), only near the joint (`near`: the back
+    blew up like a balloon when points a hand's width from the shoulder kept their distance from it); a segment's weight is dealt along the
+    bone to its twist bones, for points of the trunk only close to the bone (`nearSeg`, `own`). Four influences a point, the strongest kept.
+    The roll: swing and twist about the bone (the shoulder's measured from an arm held out sideways), shaped by `shape` - all of it up to a
+    limit (72 degrees at a shoulder or hip, 115 on a forearm), none at 180, so nothing flips and no pose depends on the one before. The
+    bones pose themselves in `updateMatrixWorld` / `updateWorldMatrix` from the joints' own rotations: no call each frame, right for the
+    renderer, shadows, the ragdoll and whoever reads the skin (about 0.007 ms a figure a walk of its tree, 13 walks a frame).
+    Switches: `AFKTwist.OFF[key] = true` or `{ arm, leg, mid, shmid, shtw, hipmid: true }` (before the body's file is first used), and
+    `window.__afkNoTwist = true` (every body bound again with its file's own weights: body3d's `sig`). Both sets of weights stay in
+    `geometry.userData.twist` / `B.twist.sets` { on, off, state }. `tools/afk-heroes/twistcheck.js` measures a body before and after in the
+    same poses (rings of skin round each bone, edge stretch; `--shots` close-up sheets, `--extra` a fight: rest, blow, walk, death;
+    `--off=base:shmid+shtw` to try parts). Test `twist`. Not solved by it: see WEAK_SPOTS.md ("Joints").
   - In `body3d.js`: `handOf` (a figure's hand), `cutter` / `gripOn` (a held piece's own cross-sections, only along its handle: up to where it
     swells into a guard or a head), `holdRod` (weapon, off-hand blade: the hand's bone turned so the handle runs along the palm, the art moved against the
     palm), `poseHands` (each frame, 0.07 s toward what is held or to ease; a weapon let go in the death fall opens the hand; the bow
@@ -588,6 +606,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       - mask.py also takes drawn outlines (`--poly KIND:front|back|both|front1|back1;x,y;...[:WHAT]`, ..1: the outermost layer only) and fading borders (`--soft m`).
     - `node afk/test/looks.js [--class --tiers --view --close --mix --no --light --pose=JSON --art=DIR --out]`: a sheet of the tiers side by side. Test `looks`.
     - All four shapes have their art (2026-12-23): Recruit `warden1` (a quilted crimson coat, kettle hat, round plank shield), Soldier `warden`, Guardian `warden3` (great helm with a battlement, the raised tower and
+    - The Vowblade's (2026-12-23): Squire `vow1` (quilted pale blue coat, iron cap with a nose bar, plank shield with a white star), `vow` 4-6, Oathkeeper `vow3` (steel and rune-cut brass, a raised star, square hammer, anvil and star
+      shield), High Vow `vow4` (rayed pauldrons, plate strips, crowned helm, star hammer, fluted star shield; `tex.glow`). One head (`looks/keephead.py`). Fits in `NEWFIT`; his shield arm stands out to the side between blows (`pose.idle.o`).
+      How: `tools/afk-heroes/looks/` `pictures_vow.sh`, `p_vow<n>.sh`, `body.sh` (keep), `pics_vow.sh`, `gear_vow.sh`, and the Vowblade's sections of `gear_prompts.md`.
       flame), Champion `warden4` (gold flames, `tex.glow`). One head on all of them. The class's `set.pose` holds for every shape; `fit` is each shape's own.
     - How they were made: `tools/afk-heroes/looks/` (`pictures.sh`, `body.sh` the bodies; `pics.sh`, `gear.sh` the gear; `sheet.js`, `worn.js` to look), picks and traps in `gear_prompts.md`; work folder
       `~/Tools/comfy-gen/afk-warden-grand`. hands3d follows a hand 0.28 m along the skin: a longer finger's end shows as a spike in a fist (`shorttip.py`). Cloth hanging behind the knees sticks to the shins by
@@ -911,6 +932,19 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     metal on the head), `landmarks.py` + `spec/<key>.json` (joints by hand on a grid image), `stage3.py` (Blender:
     armature by DC3D joint names, heat weights, the surcoat / skirt rule 0.82 hips + 0.18 thigh kept off the hands,
     smoothing, rig.json), `pack.py` (the JS file); `run1/2/3.sh` and `view.sh` wrap them.
+  - `motion3d.js` (AFKMotion, used by work3d; loaded before it): recorded motion for the people's rig. A clip is
+    `afk/art/motion/<name>.js` (`AFKMotionData[name]`, made offline by `tools/afk-motion/retarget.py` from a CC0 clip and a
+    recipe; its README says how to add one): keys around the impact at 0, channels free of any skeleton's sizes (pelvis and
+    feet in leg lengths, fists from their shoulders in arm lengths, turns from the rest pose). `clip(name)` (script
+    injection, null until it has come), `sample`, `body(clip, t, M, vr, life)` (the pose for a body of those lengths, this
+    stroke's small differences `vary(clip, stroke)`, a breath and an easing grip between strokes). A trade with `clip` in
+    work3d's `TRADES` (woodcutting: `chop`, Quaternius UAL2 `TreeChopping_Loop`) is posed by it (`clipPose`): hips, chest
+    and head set, the legs worked out to the clip's planted feet (soles turned flat), the right fist's path and the haft
+    from the clip, the right hand sliding up the haft in the wind-up and back down to the left in the strike (the clip's `sl`, `clipGrip`), then `clipHand` (the haft held trailing the right forearm, `LAG` in `clipGrip`, is off: it bent the swing): each elbow's swing about the shoulder-to-fist line is read from a table made once per body and tool (`clipTable`: the stroke sampled at the clip's keys, one smooth looped path chosen by dynamic programming, a generator worked about 3 ms a frame, keyed by clip, tool and body `K2.bodyN`; until it is done the figure stays in DC3D's pose and then eases in over 0.3 s, `K2.tk`, and `info().work.table` is true only after that; when the game's clock leaps to the blow or back to ready, the shown time catches up before the blow instead of leaping, `K2.pt`/`K2.lead`, the chips wait for the bit, `K2.due`, and a stroke's small differences are counted rest to rest, `K2.vn`; it also costs an arm inside the trunk, `bodyFit`/`armIn`, `info().work.deep`, and holds the hands further out where the far arm has no way before the chest, `tab.th[2]`), and body3d's `put(..., fix, roll)` takes the elbow as given (a number: the share of the hand's turn) and the forearm's roll from the same table (`tab.rl`, one unbroken looped path: `aimHand`'s own angle leaps where the haft passes the forearm's line; without `fix` body3d runs its old code); corrections: the head of the tool held where it struck while it is in the
+    wood (this body's own impact point, which `place()` stands the hero by), the grip drawn in where the second hand could
+    not reach, the hips lowered where a leg is short. `AFKMotion.off = true`, `window.__afkOldChop` or `?oldchop` bring the
+    trade's old keys back to compare. `info().work.clip`. Test `chop-motion`; `tools/afk-motion/` (`shoot.js`, `sheet.py`,
+    `measure.js`: stills, a side-by-side animation and one stroke in numbers, old against new).
   - `work3d.js` (AFKWork, used by scene3d): the hero at work. Per trade (`TRADES`) a motion of keyed poses on the DC3D
     rig (hips, torso, head, legs by IK to planted feet, arms by IK to the tool's grip and an off-hand target; damped
     least squares with joint limits and seeded retries), timed to the rules' gatherStart / craftStart (`cycle(dur)`;
