@@ -1,9 +1,11 @@
 """Depthcrawl AFK heroes: a body's own head taken off (the class's finished head goes on in its place: keephead.py).
 1. python headoff.py outdir name json      2. blender -b --factory-startup -P headoff.py -- outdir name      (after register.py; numpy, scipy)
-json: line [[y, z] ...] (Blender's frame, the front is -y: what is over this line within |x| < `x` goes), skin [r, g, b, tolerance, z, (least brightness: dark red leather has skin's hue, and a collar came out full of holes)] (linear; what has that hue over z goes too, within `x`), neck [y, z0, z1, factor] (the stump that is left between
+json: line [[y, z] ...] (Blender's frame, the front is -y: what is over this line within |x| < `x` goes), skin [r, g, b, tolerance, z, (least brightness: dark red leather has skin's hue, and a collar came out full of holes)] (linear; what has that hue over z goes too, within `skinx`, else `x`), neck [y, z0, z1, factor] (the stump that is left between
 z0 and z1 drawn in about the axis x 0, y; neckskin [r, g, b, tolerance]: only what has that hue), keep (points of the body `line` never takes: |x| over this),
 wide {head: npz, y: the neck's axis, gap, fade, z: [from, to]} (the collar drawn out by direction and height until the finished head's own neck stands inside it: a lizard's throat reaches forward where the picture's did not),
-trim [[y, z], [y, z]] (the collar cut off clean and straight at the plane through these two points, front and back, within `x`), lip [in, down] (m: the cut edge turned in and down, so a thin collar has a thick rim)."""
+trim [[y, z], [y, z]] (the collar cut off clean and straight at the plane through these two points, front and back, within `x`), lip [in, down] (m: the cut edge turned in and down, so a thin collar has a thick rim),
+fit [head.npz, z0, z1, gap, ring z0, ring z1, front degrees] (the body's own neck stays and goes up inside a head that has none: between z0 and z1 its sides and back are brought to `gap` inside the head's own ring,
+its points between the ring heights; the front - under the chin - left as it is; about x 0, y `axis`; `like` [r, g, b shares, tolerance]: only what has the skin's colour)."""
 import sys, os, json
 import numpy as np
 BL = '--' in sys.argv
@@ -16,6 +18,11 @@ if not BL:
         y, z0, z1, f = O['neck']; m = (V[:, 2] > z0) & (np.hypot(V[:, 0], V[:, 1] - y) < O.get('r', .1))
         if 'neckskin' in O: r_, g_, b_, t_ = O['neckskin']; m &= np.abs(C / np.maximum(C.sum(1, keepdims=True), 1e-3) - np.array([r_, g_, b_]) / (r_ + g_ + b_)).max(1) < t_
         k = 1 - (1 - f) * np.clip((V[m, 2] - z0) / (z1 - z0), 0, 1); V[m, 0] *= k; V[m, 1] = y + (V[m, 1] - y) * k
+    if 'fit' in O:
+        hf, z0, z1, gap, r0, r1, fr = O['fit']; ay = O.get('axis', 0); V[:, 1] -= ay; H = np.load(hf)['pos']; H = np.stack([H[:, 0], -H[:, 2] - ay, H[:, 1]], 1); a_ = lambda X: np.arctan2(X[:, 0], X[:, 1]); q = H[(H[:, 2] > r0) & (H[:, 2] < r1)]; q = q[np.abs(a_(q)) < np.pi - np.radians(fr)]   # (angle 0: the nape)
+        g = np.linspace(-np.pi, np.pi, 73); d = np.abs((a_(q)[None] - g[:, None] + np.pi) % (2 * np.pi) - np.pi); w = np.exp(-(d / .12) ** 2) + 1e-9; ring = (w * np.hypot(q[:, 0], q[:, 1])).sum(1) / w.sum(1); m = (V[:, 2] > z0) & (np.hypot(V[:, 0], V[:, 1]) < O.get('r', .1)) & ~kill; m &= (np.abs(C / np.maximum(C.sum(1, keepdims=True), 1e-3) - np.array(O['like'][:3])).max(1) < O['like'][3]) if 'like' in O else True; X = V[m]; an = a_(X); rr = np.hypot(X[:, 0], X[:, 1])
+        top = (X[:, 2] > z1 - .012) & (X[:, 2] < z1 + .012); d = np.abs((an[top][None] - g[:, None] + np.pi) % (2 * np.pi) - np.pi); w = np.exp(-(d / .12) ** 2) + 1e-9; mine = (w * rr[top]).sum(1) / w.sum(1); k = np.interp(an, g, (ring - gap) / mine); s = lambda t: t * t * (3 - 2 * t); u = s(np.clip((X[:, 2] - z0) / (z1 - z0), 0, 1)) * s(np.clip((np.pi - np.abs(an) - np.radians(fr)) / .35, 0, 1)); k = 1 + (k - 1) * u
+        V[m, 0] *= k; V[m, 1] *= k; V[:, 1] += ay; print('neck brought to the head: share of its own radius', np.percentile(k, [5, 50, 95]).round(2))
     if 'wide' in O:
         w = O['wide']; H = np.load(w['head'])['pos']; ay, gap, fade, (z0, z1) = w['y'], w.get('gap', .005), w.get('fade', .1), w['z']; NA, dz = 48, .008; NZ = int((z1 - z0) / dz) + 1
         def pol(x, y, z): return np.hypot(x, y - ay), ((np.arctan2(x, ay - y) / (2 * np.pi) + 1) % 1) * NA, (z - z0) / dz

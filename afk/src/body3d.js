@@ -142,6 +142,10 @@
     hex1: { fit: { helm: { on: null, drape: null, at: 0.098, seat: { at: 0.098, room: 0.003, rim: [0.0788, 0.0778, -0.0793, -0.0139] } } } },
     hex3: { fit: { helm: { on: null, drape: null, at: 0.098, seat: { at: 0.098, room: 0.003, rim: [0.0791, 0.0786, -0.0827, -0.0151] } } } },
     hex4: { fit: { helm: { on: null, drape: null, at: 0.098, seat: { at: 0.098, room: 0.003, rim: [0.077, 0.0816, -0.0804, -0.0174] } } } },
+    // (the Bloodreaver's axes were made with thin hafts, `shape: null`: the present one's redrawing is not theirs)
+    reaver1: { fit: { weapon: { shape: null } } },
+    reaver3: { fit: { weapon: { shape: null } }, skirt: 1 },
+    reaver4: { fit: { weapon: { shape: null } }, skirt: 1 },
     // (the Lanternbearer: his three helms are seated on the skull as the present one; the stones of the last mace and the glass of the lanterns give off light)
     lantern1: { fit: { helm: { on: null, at: 0.085, back: 0.26, tip: -0.3, sy: 0.82, seat: { at: 0.062, room: 0.005, rim: [0.106, 0.106, -0.106, -0.062] } }, weapon: { len: 0.6, shape: null }, censer: { len: 0.4 } } },
     lantern3: { fit: { helm: { on: null, at: 0.08, back: 0.25, tip: -0.32, sy: 0.92, seat: { at: 0.062, room: 0.005, rim: [0.095, 0.108, -0.105, -0.03] } }, weapon: { len: 0.62, shape: null } } },
