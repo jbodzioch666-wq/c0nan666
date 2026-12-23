@@ -1299,6 +1299,12 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 - Line endings: files are LF in git; in the working tree most are LF now too (core.autocrlf is on, so a fresh checkout gives CRLF): keep whatever a file has. Edit with the Edit tool or Python that keeps
   line endings; never `sed -i` in Git Bash. Check `git diff --stat` before committing.
 
+## Phone link
+
+- The user's private page of the game (2026-12-23): <https://claude.ai/artifact/RL4sVVGaPvaCRtea1tbQP2>, artifact slug `c504d843-0c80-4e3e-bd4a-c4c05a880079`. Always the same slug; saves live in the phone's browser.
+- `python tools/afk-phone/build.py <outdir>` makes the hosted copy (icons in three script packs, no Download button). Only `index.html`, `src/iconpack*.js` and `src/iconshim.js` differ from `afk/`; publish just the files that
+  changed (publish_files keeps the rest; at most 64 MB and 256 files a call; new icons: all packs again).
+
 ## Testing
 
 - Run only the tests that touch the change (`--only=name,...`), once on the final files; no full runs unless the user asks (the user, 2026-12-22).
