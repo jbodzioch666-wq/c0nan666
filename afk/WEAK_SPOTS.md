@@ -131,6 +131,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   `lantern.sh` alone does not remake lantern4 (cuff weights and wrist landmarks were done by hand).
 - Cutpurse, new shapes (2026-12-23): purse1: ragged pouch edges close up, a lighter brown strip between breeches and socks; purse3: the knives on the chest strap read as a dark tangle close up with small torn spots, the breast's tooling smeared beside the
   front seam; purse4: patches of outer leather in the tails' lining (seen from low in front), a sliver of the back collar under the coif; all three: finger ends angular in extreme close-up. His making needs his own versions of six shared scripts (CLAUDE.md).
+- **Bloodreaver, new shapes (2026-12-23): the left armpit looks torn** for a moment in the wind-up, both arms over the head (reaver1, 3, 4; worst on reaver3): cloth and skin stretch there.
+  Also: faint upright streaks on the front of the neck; reaver1: a small flap behind the left shoulder strap, dark wedges at the nape under the cap, a small grey tip by the fist from the side; reaver3: the fur on the back flatter than on the shoulder, the
+  collar's inside dark with a hard edge, a brown patch under the shoulder fur, pale patches on the bracers, hem plates and buckle muddy brown at tiers 7 and 8; reaver4: the axe's bear reads like an ape, glossy bracers, small black gaps between the skirt's scales.
   cloth, as painted. The Stalker: a few green patches on shoulder, collar and belt pouch; the acorn at her throat keeps its own colour. The Hexbinder's belt stays as painted.
 - *Tier 4 is worn as painted* (`AS_MADE`), so beside tiers 3 and 5 its trim is brighter (the war cap's steel, the bow's brass) and its boots redder.
 - *Leathers*: Heavy and Void, and Dusk and Wyrm, are close at the size of the fight banner; Sunscale is still the loudest of them. Scales lie one way at a time: at a shoulder's side their rows break in a narrow seam.

@@ -618,6 +618,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - The Cutpurse's (2026-12-23): `purse1` (patched tan vest, red scarf, knee socks), `purse` 4-6, `purse3` (tooled long jerkin, black shoulder cape, knife strap), `purse4` (long tailed coat with chevrons, layered shoulders, plum lining), each with
       coif, dagger and dirk. The long coat's piping is gold: `pipe` in `OVER` (finish3d.js) in place of forged iron. The dagger stands beside his face (`pose.idle.w`). How: `p_purse<n>.sh`, `gear_purse.sh`, `calm.py`, `coathang.py`; his versions of the
       shared scripts (body.sh, finish.py, headoff.py, keephead.py, matmap.py, strayarm.py) differ from those kept here: `git show 52a5a58:tools/afk-heroes/looks/<file>`.
+    - The Bloodreaver's (2026-12-23): `reaver1` (raw hide vest, rope belt, wrapped forearms, woodsman's axe), `reaver` 4-6, `reaver3` (grey wolf fur over one shoulder, leather cuirass, war kilt with a fur hem), `reaver4` (black fur, scale leather, bear
+      plaque, a ram's skull on the shoulder, bear cap with ram's horns, double axe), each with cap and axe. The user's own head on all of them. The furs of 3 and 4 keep their own colour at every tier. How: `reaver.sh`, `gear_reaver.sh`; `looks/blow.js`
+      shows any class's blow in stills.
     - How they were made: `tools/afk-heroes/looks/` (`pictures.sh`, `body.sh` the bodies; `pics.sh`, `gear.sh` the gear; `sheet.js`, `worn.js` to look), picks and traps in `gear_prompts.md`; work folder
       `~/Tools/comfy-gen/afk-warden-grand`. hands3d follows a hand 0.28 m along the skin: a longer finger's end shows as a spike in a fist (`shorttip.py`). Cloth hanging behind the knees sticks to the shins by
       heat weights (`hang.py`). TRELLIS makes an emblem a lump: take it out of the picture, raise it from the picture in the maps (`plain.py`, `emblem.py`).
