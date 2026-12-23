@@ -2,7 +2,7 @@
 #   model   the TRELLIS model stood up, bent to its front picture, its hidden inside taken out
 #   head    the Human's finished head (h/human4.npz, m/humanhead_warden.glb: heads.sh human) on it, the pictures laid on again
 #   low     the emblems cut out of the pictures and the model laid flat under them (emblem.py), decimated, unwrapped, baked, weighted (Blender)
-#   weigh   only low's last part, from stage 3's own weights (no Blender): hang.py, strayarm.py, finger.py, shorttip.py, then the hands' reading; `mat` after it packs it
+#   weigh   only low's last part, from stage 3's own weights (no Blender): hang.py, strayarm.py, roundtip.py, finger.py, shorttip.py, then the hands' reading; `mat` after it packs it
 #   paint   colours from the pictures, materials and masks (matmap.py), packed, tex.mask / lum / glow (mask.py)
 #   mat     only paint's second half: matmap.py, pack, mask
 #   sides   o/<body>_bL|bR.png: the finished model from its sides, for FLUX to paint over (pictures.sh sides)
@@ -30,6 +30,7 @@ low) rm -f b/${n}_*orig* b/${n}_col_s2.png b/${n}_nrm_s2.png b/${n}_col_pb.png b
 weigh) cp b/${n}_rig_s3.json b/${n}_rig.json
   [ -f "$TW/looks/hang_$n.json" ] && python "$TW/looks/hang.py" b $n "$(cat "$TW/looks/hang_$n.json")"
   [ -n "$keep" ] && python "$TW/looks/strayarm.py" b $n "$(cat "$TW/looks/stray_$n.json" 2>/dev/null || echo {})"
+  [ -f "$TW/looks/round_$n.json" ] && python "$TW/looks/roundtip.py" b $n "$(cat "$TW/looks/round_$n.json")"
   [ -f "$TW/looks/finger_$n.json" ] && python "$TW/looks/finger.py" b $n "$(cat "$TW/looks/finger_$n.json")"
   [ -f "$TW/looks/tip_$n.json" ] && python "$TW/looks/shorttip.py" b $n "$(cat "$TW/looks/tip_$n.json")"
   node "$TW/looks/handcheck.js" b $n | grep labels;;

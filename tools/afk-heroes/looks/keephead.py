@@ -2,7 +2,7 @@
 python keephead.py cut donor.js head.npz '{...}'     what is the head: json `box` [y from, |x| to], `hue` [from, to], `sat` (least; `tsat` in the braids over their band) (hair and skin by colour), `all` (over this height everything), `tubes` [[[y, x, half width], ...] ...] braids: under
                                                      `tubey` only what lies in a tube or in the `beard` [[y, half width] ...] or the `neck` [y0, y1, r] stays, `tie` [y0, y1, |x|, half width, z from] the band of the braids, of any colour, `front` (z from for those two). Pictures: head.jpg beside it.
 python keephead.py put outdir name head.npz '{...}'  after matmap.py: the head joined to outdir/<name>_rig.json and its maps, everything written to outdir/k/ (pack.py outdir/k name). Its texels lie where stage2 left room for them (KEEPHEAD=head.npz:
-                                                     <name>_headuv.npy). Beard, braids and hair move with the breast and back under them: json `rest` [y0, y1] (full under y0, none over y1), `clear` (m, how far over the new surface), `sink` (m, the open edge goes this deep), `taper` [y from, over so many m, x, half width, how far] (the beard's middle drawn down to a point where the cut left it square)."""
+                                                     <name>_headuv.npy). Beard, braids and hair move with the breast and back under them: json `rest` [y0, y1] (full under y0, none over y1), `clear` (m, how far over the new surface), `sink` (m, the open edge goes this deep), `taper` [y from, over so many m, x, half width, how far] (the beard's middle drawn down to a point where the cut left it square), `drop` [[x0, y0, x1, y1], ...] loose strands of the hair behind that go."""
 import sys, os, json, re, base64, io
 import numpy as np
 from PIL import Image
@@ -48,6 +48,7 @@ if __name__ == '__main__' and sys.argv[1] == 'put':
     P = np.array(R['pos']); I = np.array(R['idx']).reshape(-1, 3); UV = np.array(R['uv']); hp = H['pos'].copy(); hi, huv = H['idx'], H['uv']; free = H['free']; cor = np.load(j('_headuv.npy')).reshape(-1, 3, 2); nuv = np.zeros((len(hp), 2)); nuv[hi.ravel()] = cor.reshape(-1, 2)
     odd = np.argwhere(np.abs(nuv[hi] - cor).max(2) > 1e-4)   # (a point two pieces of the atlas touch in: the packer laid them apart, a triangle would run right across the atlas)
     if len(odd): hi = hi.copy(); v = hi[odd[:, 0], odd[:, 1]]; hi[odd[:, 0], odd[:, 1]] = len(hp) + np.arange(len(odd)); nuv = np.r_[nuv, cor[odd[:, 0], odd[:, 1]]]; hp = np.r_[hp, hp[v]]; free = np.r_[free, free[v]]; huv = np.r_[huv, huv[v]]; H.update({k_: np.r_[H[k_], H[k_][v]] for k_ in ('pos', 'nrm', 'tan', 'si', 'sw')}); print('corners parted', len(odd))
+    for q_ in O.get('drop', []): ct = hp[hi].mean(1); hi = hi[~(np.all((ct[:, :2] > q_[:2]) & (ct[:, :2] < q_[2:4]), 1) & (free[hi].min(1) > 0))]
     # 1. beard, braids and hair on the new breast and back
     px, k, ox, oy = 640, 1000, -.32, 1.69; ip = lambda A, X, Y: ndimage.map_coordinates(A, [(oy - Y) * k - .5, (X - ox) * k - .5], order=1, mode='nearest'); y0, y1 = O.get('rest', [1.40, 1.53]); w = lambda y: (lambda t: 1 - t * t * (3 - 2 * t))(np.clip((y - y0) / (y1 - y0), 0, 1)); sm = O.get('soft', .05) * k
     fill = lambda A, ok: A[tuple(ndimage.distance_transform_edt(~ok, return_distances=False, return_indices=True))]

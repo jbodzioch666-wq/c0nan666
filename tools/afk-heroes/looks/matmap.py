@@ -8,7 +8,7 @@ even [share of the broad light taken out of steel, gold, cloth], size (m, what i
 box [[kind, x0, y0, z0, x1, y1, z1, what, "after" (the vote) | "last" (`model` too: it has the last word over the others)] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
 model [[kind, r, g, b, brightness from, to], ...] the materials' colours in the TRELLIS model (linear, the chroma counts; modelview.py lists them): where all its points round a texel (`modelk`; `modelsure` their share) are of one of them, that is what it is, whatever a picture says,
-dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
+dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, poly [[kind, side 1 front | -1 back, [[x, y], ...]], ...] (all but skin inside an outline seen from the front: a mail collar between tunic and neck), hands2 {"even": .75, "from": .06} (bare hands all skin, their dark hollows brought up, flecks on bare arms gone), neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
 gold stands out in the normal map). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
@@ -42,6 +42,9 @@ def boxes(when):
         elif w != 'any': m &= {'dark': dark, 'pale': pale, 'yellow': yellow, 'warm': warm, 'grey': pale | (sat < .3) & ~yellow, 'coloured': coloured}[w] if w in ('dark', 'pale', 'yellow', 'warm', 'grey', 'coloured') else K == KIND.index(w)
         if q[0] == 'rest': FILL[m & (K == 1) & (sat < .16) & (mx > .4)] = 1
         K[m] = KIND.index(q[0])
+def polys():
+    def inside(pt): a_, b_ = np.array(pt, float), np.roll(np.array(pt, float), -1, 0); return sum((((u_[1] > Q[:, 1]) != (v_[1] > Q[:, 1])) & (Q[:, 0] < (v_[0] - u_[0]) * (Q[:, 1] - u_[1]) / (v_[1] - u_[1] + 1e-12) + u_[0])).astype(int) for u_, v_ in zip(a_, b_)) % 2 == 1
+    for kd_, sd, pts in O.get('poly', []): m = inside(pts) & (Nq[:, 2] * sd > -.2) & (K != 4) & (K != KIND.index(kd_)); K[m] = KIND.index(kd_); print('poly', kd_, int(m.sum()))
 for x0, zf, zb, hh in O.get('belt', []):   # a leather belt: |x| to, its middle's height at the front and at the back, half its breadth
     f_ = np.clip((Q[:, 2] + .12) / .3, 0, 1); m = (np.abs(Q[:, 0]) < x0) & (np.abs(Q[:, 1] - (zb + (zf - zb) * f_)) < hh); K[m & (K != 2)] = 0
 boxes('first'); K[BU] = 4
@@ -63,7 +66,7 @@ if O.get('model'):   # what the TRELLIS model itself is made of there: its colou
     kv = np.array([KIND.index(q[0]) for q in pr])[ds.argmin(1)]; kv[ds.min(1) > O.get('modeltol', .12)] = -1; dv, iv = cKDTree(VV).query(Q, k=O.get('modelk', 6), workers=-1); kn = kv[iv]; top_ = kn[:, 0]; sure = ((kn == top_[:, None]).mean(1) >= O.get('modelsure', 1.0)) & (top_ >= 0) & ~BU
     for near_, mm, gx_, gy_, dd_ in EM: sure[near_] &= ~((dd_ < .012) | (top_[near_] == 2))   # (nor the lump TRELLIS made of the emblem)
     m = sure & (K != top_); print('by the model', round(float(m.mean()), 3), {q: int((m & (top_ == i)).sum()) for i, q in enumerate(KIND)}); NEW |= m; K[m] = top_[m]
-K0 = K.copy(); boxes('last'); NEW |= K != K0
+K0 = K.copy(); boxes('last'); polys(); by_ = (K != K0) & (K == 4) & (mx > .4) & (r > b); NEW |= K != K0; NEW &= ~by_   # (skin by a box keeps its paint)
 if O.get('plates') or O.get('own') or O.get('model'):
     zc = np.load(j('_C.npz')); vc = zc['C'][:, :3].astype(np.float32); vv = VV if 'part' not in zc.files else VV[zc['part'] < .5]; vc = vc if 'part' not in zc.files else vc[zc['part'] < .5]; vs = np.maximum(vc.sum(1, keepdims=True), 1e-4); ow = O['own'] if isinstance(O.get('own'), list) else [.54, .215, .125, -1, 3]; red = ((vc / vs)[:, 0] > ow[0]) & ((vc / vs)[:, 1] < ow[1]) & ((vc / vs)[:, 2] > ow[2])
     dv, iv = cKDTree(vv).query(Q, k=6, workers=-1); RED = (red[iv].mean(1) > .8) & (Q[:, 1] > ow[3]) & (Q[:, 1] < ow[4])
@@ -78,6 +81,13 @@ if O.get('plates') or O.get('own') or O.get('model'):
         own_ = col[m]; lo_ = own_.mean(1, keepdims=True); col[m] = near_(Q[s0][::9], col[s0][::9], 40) * np.clip(lo_ / np.maximum(near_(Q[m][::5], lo_[::5], 30), 1e-3), .65, 1.4)   # (its hue from them, its own fine drawing)
 if O.get('neck'):
     yn = O['neck']; s0 = BU & (np.abs(Q[:, 1] - yn - .012) < .012) & (hue < 40) & (mx > .3); m = BU & (Q[:, 1] < yn + .012); t = np.clip((yn + .012 - Q[m, 1]) / .012, 0, 1)[:, None]; lm = lambda c: c.mean(1, keepdims=True); tone = np.median(col[s0], 0); col[m] = col[m] * (1 - t) + t * tone * np.clip(lm(col[m]) / np.maximum(ndimage.gaussian_filter1d(lm(col[m]), 1), 1e-3), .9, 1.1); print('neck', int(m.sum()), tone.round(2))
+if O.get('hands2'):   # bare hands: all of it skin past the wrist (a painted sleeve's gold on a thumb, a nail as steel), the pictures' dark red hollows brought up to the lit side's tone; flecks of leather on bare arms
+    e2 = O['hands2']; hw = np.array([(np.array(R['sw']).reshape(-1, 4) * (np.array(R['si']).reshape(-1, 4) == R['hosts'].index(h_))).sum(1) for h_ in ('hand-1', 'hand1')]); tq = tid[have]
+    for i_, s_n in enumerate('RL'):
+        wr, hd = np.array(R['joints']['wr' + s_n]), np.array(R['joints']['hand' + s_n]); ax_ = (hd - wr) / np.linalg.norm(hd - wr); m = (hw[i_][I[tq]].min(1) > .6) & ((Q - wr) @ ax_ > e2.get('from', .06)); sk = m & (K == 4) & (mx > .35); K[m] = 4; M = np.median(col[sk], 0); lm = col[m].mean(1); g_ = np.random.default_rng(1).permutation(m.sum())[:6000]
+        br = lm[g_][cKDTree(Q[m][g_]).query(Q[m], k=60, workers=-1)[1]].mean(1); gain = np.clip((M.mean() / np.maximum(br, .02)) ** e2.get('even', .75), .75, 3)[:, None]; c2 = col[m] * gain; l2 = c2.mean(1, keepdims=True); col[m] = c2 * .35 + .65 * l2 * M / M.mean(); print('hand', s_n, int(m.sum()), M.round(2), 'gain', np.percentile(gain, [5, 50, 95]).round(2))
+    g_ = np.random.default_rng(1).permutation(n)[:n // 12]; z_ = np.where((K != 4) & (np.abs(Q[:, 0]) > .28) & (Q[:, 1] > 1.0))[0]; dd, ix = cKDTree(Q[g_]).query(Q[z_], k=90, distance_upper_bound=.022, workers=-1); ok = np.isfinite(dd); fr_ = ((K[g_][np.where(ok, ix, 0)] == 4) & ok).sum(1) / np.maximum(ok.sum(1), 1); z_ = z_[fr_ > .62]; za = np.where((K == 4) & (np.abs(Q[:, 0]) > .28) & (Q[:, 1] > 1.0) & (Q[:, 1] < 1.3))[0]; zs = za[(mx[za] > .35)][::9]; lm_ = col[za].mean(1) / np.median(col[zs].mean(1)[cKDTree(Q[zs]).query(Q[za], k=60, workers=-1)[1]], 1) if len(zs) > 60 else np.ones(len(za)); z_ = np.unique(np.r_[z_, za[lm_ < .68]])
+    if len(z_): s0 = np.where((K == 4) & (np.abs(Q[:, 0]) > .25) & (mx > .35))[0][::7]; di = cKDTree(Q[s0]).query(Q[z_], k=200, workers=-1)[1]; col[z_] = np.median(col[s0][di], 1); K[z_] = 4; print('flecks on bare arms', len(z_))
 for x0, y0, z0, x1, y1, z1, what, c_, *up_ in O.get('dye', []):   # a stain in a box: its hue from c_, its own light and dark (crimson | skin | grey, or all that is no cloth)
     m = ~BU & np.all((Q >= [x0, y0, z0]) & (Q <= [x1, y1, z1]), 1) & {'crimson': (K == 0) & ((hue > 310) | (hue < 12)) & (sat > .2), 'skin': (hue < 45) & (mx > .3) & (K != 1), 'grey': (K != 3) & (sat < .3), 'all': K != 3}[what]
     if m.sum() < 9: continue
