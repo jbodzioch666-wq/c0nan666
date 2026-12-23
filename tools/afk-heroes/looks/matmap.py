@@ -105,7 +105,7 @@ for i, kd in enumerate((1, 2, 3)):
     # broad light: the mean of like texels in cells of `size` that face a like way, read smoothly between the cells
     key = np.c_[np.floor(Q[m] / size), np.round(Nq[m] * 1.4)].astype(int); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); cnt = np.bincount(inv); lg = np.log(L[m] + .01); mean = np.bincount(inv, weights=lg) / cnt; F = np.c_[Q[m], Nq[m] * size * 1.2]; cen = np.stack([np.bincount(inv, weights=F[:, q]) / cnt for q in range(6)], 1); g_ = cnt > 12
     dd, ix = cKDTree(cen[g_]).query(F, k=10, workers=-1); w = np.exp(-(dd / size) ** 2) * np.minimum(cnt[g_][ix], 400) + 1e-9; br = (mean[g_][ix] * w).sum(1) / w.sum(1); med = np.median(br); out = np.exp(lg - (br - med) * ev[i]) - .01
-    if i == 2 and O.get('crisp'): lo_ = np.log(out + .01); fb = lo_[::4][cKDTree(Q[m][::4]).query(Q[m], k=24, workers=-1)[1]].mean(1); out = np.exp(fb + (lo_ - fb) * O['crisp']) - .01   # (quilting and folds the soft light washed out)
+    if i == 2 and O.get('crisp'): lo_ = np.log(out + .01); fb = lo_[::4][cKDTree(Q[m][::4]).query(Q[m], k=24, workers=-1)[1]].mean(1); out = np.exp(fb + np.clip((lo_ - fb) * O['crisp'], -.4, .3)) - .01   # (quilting and folds the soft light washed out)
     if tn[i]: out = out * tn[i] / np.mean(np.clip(out, 0, 1))
     hv = A[m] / np.maximum(L[m], 1e-4)[:, None]; hm = np.median(hv, 0) if kd != 1 else np.ones(3); hv = 1 * (hm + (np.clip(hv, 0, 3) - hm) * st[i]); hv /= np.maximum(hv @ Lw, 1e-4)[:, None]; lo = np.percentile(out, 0.5); hi = np.percentile(out, 99.5); new[m] = np.clip(out, lo, hi)[:, None] * hv
 if MAIL.any(): new[MAIL] *= O.get('mail', .4)
