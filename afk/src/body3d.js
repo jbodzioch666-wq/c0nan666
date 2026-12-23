@@ -136,7 +136,9 @@
   // The other seven's four looks: the shape of tiers 4-6 is the design's own body and set, 1, 3 and 4 are its files under `<key><n>` (vow3, vow3_hammer ...).
   // Every shape starts from the design's pieces and fit; NEWFIT { body key: { set: { piece: file | null (not worn) }, fit: { piece: numbers over the design's }, stray?, headw?, skirt? } } is
   // where a new file gets its own numbers. (The Shieldwarden's are written out in his entry.)
-  var NEWFIT = {};
+  var NEWFIT = {
+    reaver1: { fit: { weapon: { shape: null } } }
+  };
   (function () {
     for (var c in BODIES) {
       var d = BODIES[c]; if (d.shapes) continue; d.show = 4;

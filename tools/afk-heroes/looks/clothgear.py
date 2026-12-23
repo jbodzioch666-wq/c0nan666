@@ -4,7 +4,7 @@ json (expressions speak of x y z, metres from the piece's origin, nx ny nz the n
  paint [{pic, mask, on: front | back | both, only: expr}]   a picture seen square-on laid on by the two outlines (finish.py's)
  kinds [[expr, kind], ...]   the later wins; main (R) unless told: main | trim (G) | second (B) | own | metal (the last two keep their colour in every finish)
  vote n   texels voting (3 mm);  tint [[expr, [r, g, b] sRGB 0-255, share, light kept], ...] recoloured;  gain [[expr, times], ...]
- rough {kind: r}, shine [[expr, metalness, roughness], ...];  glow [[expr, strength], ...] -> _glow.png;  relief k  the colours' own fine light and dark in the normal map
+ fur [[expr, strength], ...]  strands drawn into fur (`strand` how long, 7);  rough {kind: r}, shine [[expr, metalness, roughness], ...];  glow [[expr, strength], ...] -> _glow.png;  relief k  the colours' own fine light and dark in the normal map
 Writes _col, _nrm, _mr, _mask (and _glow)."""
 import sys, os, json
 import numpy as np
@@ -22,6 +22,12 @@ for ex, k_ in P.get('gain', []): col = np.where(ev(ex).astype(bool)[:, None], sr
 for ex, c, sh, kp in P.get('tint', []):
     m = ev(ex).astype(bool)
     if m.any(): l_ = lin(col[m]) @ [.2126, .7152, .0722]; t_ = lin(np.array(c) / 255.) * (np.maximum(l_, 1e-4) / np.median(l_))[:, None] ** kp; col[m] = srgb(np.clip(lin(col[m]) * (1 - sh) + t_ * sh, 0, 1))
+if P.get('fur'):   # (strands drawn into the fur: noise in space, long down its fall: headwear/3_maps.py's)
+    g_ = np.random.default_rng(5); an = np.zeros(len(Q))
+    for f_, w_ in ((420, 1.), (900, .7), (170, .6)): G_ = g_.random((64, 64, 64)); u = np.stack([Q[:, 0] * f_ + Q[:, 1] * f_ * .12 * np.sin(Q[:, 0] * 90), Q[:, 1] * f_ / P.get('strand', 7), Q[:, 2] * f_ + Q[:, 1] * f_ * .12 * np.cos(Q[:, 2] * 80)], 0); an += w_ * (nd.map_coordinates(G_, u, order=1, mode='grid-wrap') - .5)
+    an /= an.std(); w = np.zeros(len(Q))
+    for ex, k_ in P['fur']: w = np.where(ev(ex).astype(bool), k_, w)
+    col = srgb(np.clip(lin(col) * np.exp(an * w)[:, None], 0, 1))
 def pic(v): A = np.zeros((S, S) + v.shape[1:], np.float32); A[have] = v; return A[idx]
 sm = np.stack([nd.gaussian_filter(pic((K == q).astype(np.float32)), .8) for q in range(5)], -1); Image.fromarray((pic(col.astype(np.float32)) * 255 + .5).astype(np.uint8)).save(p('_col.png'))
 ro = {'main': .88, 'trim': .42, 'second': .88, 'own': .75, 'metal': .36, **P.get('rough', {})}; R_ = np.array([ro[k] for k in KN])[K]; M = np.isin(K, (1, 4)).astype(float)
