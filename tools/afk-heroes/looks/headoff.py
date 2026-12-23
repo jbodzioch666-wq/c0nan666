@@ -1,7 +1,8 @@
 """Depthcrawl AFK heroes: a body's own head taken off (the class's finished head goes on in its place: keephead.py).
 1. python headoff.py outdir name json      2. blender -b --factory-startup -P headoff.py -- outdir name      (after register.py; numpy, scipy)
 json: line [[y, z] ...] (Blender's frame, the front is -y: what is over this line within |x| < `x` goes), skin [r, g, b, tolerance, z] (linear; what has that hue over z goes too, within `x`), neck [y, z0, z1, factor] (the stump that is left between
-z0 and z1 drawn in about the axis x 0, y), keep (points of the body `line` never takes: |x| over this)."""
+z0 and z1 drawn in about the axis x 0, y), fit [head.npz, z0, z1, gap, ring z0, ring z1, front degrees] (the body's own neck stays and goes up inside a head that has none: between z0 and z1 its sides and back are brought to `gap` inside the head's own
+ring (its points between the ring heights), the front - under the chin - left as it is), keep (points of the body `line` never takes: |x| over this)."""
 import sys, os, json
 import numpy as np
 BL = '--' in sys.argv
@@ -11,6 +12,11 @@ if not BL:
     O = json.loads(sys.argv[3]); V = np.load(p('_V.npy')).astype(float); z = np.load(p('_C.npz')); C, E = z['C'][:len(V)], z['E']; xl = O.get('x', .12); kill = (V[:, 2] > np.interp(V[:, 1], *np.array(O['line']).T)) & (np.abs(V[:, 0]) < xl)
     if 'skin' in O: r, g, b, t, zs = O['skin']; kill |= (np.abs(C / np.maximum(C.sum(1, keepdims=True), 1e-3) - np.array([r, g, b]) / (r + g + b)).max(1) < t) & (V[:, 2] > zs) & (np.abs(V[:, 0]) < xl)
     if 'neck' in O: y, z0, z1, f = O['neck']; m = (V[:, 2] > z0) & (np.hypot(V[:, 0], V[:, 1] - y) < O.get('r', .1)); k = 1 - (1 - f) * np.clip((V[m, 2] - z0) / (z1 - z0), 0, 1); V[m, 0] *= k; V[m, 1] = y + (V[m, 1] - y) * k
+    if 'fit' in O:
+        hf, z0, z1, gap, r0, r1, fr = O['fit']; H = np.load(hf)['pos']; H = np.stack([H[:, 0], -H[:, 2], H[:, 1]], 1); a_ = lambda X: np.arctan2(X[:, 0], X[:, 1]); q = H[(H[:, 2] > r0) & (H[:, 2] < r1)]; q = q[np.abs(a_(q)) < np.pi - np.radians(fr)]   # (angle 0: the nape)
+        g = np.linspace(-np.pi, np.pi, 73); d = np.abs((a_(q)[None] - g[:, None] + np.pi) % (2 * np.pi) - np.pi); w = np.exp(-(d / .12) ** 2) + 1e-9; ring = (w * np.hypot(q[:, 0], q[:, 1])).sum(1) / w.sum(1); m = (V[:, 2] > z0) & (np.hypot(V[:, 0], V[:, 1]) < O.get('r', .1)) & ~kill; X = V[m]; an = a_(X); rr = np.hypot(X[:, 0], X[:, 1])
+        top = (X[:, 2] > z1 - .012) & (X[:, 2] < z1 + .012); d = np.abs((an[top][None] - g[:, None] + np.pi) % (2 * np.pi) - np.pi); w = np.exp(-(d / .12) ** 2) + 1e-9; mine = (w * rr[top]).sum(1) / w.sum(1); k = np.interp(an, g, (ring - gap) / mine); s = lambda t: t * t * (3 - 2 * t); u = s(np.clip((X[:, 2] - z0) / (z1 - z0), 0, 1)) * s(np.clip((np.pi - np.abs(an) - np.radians(fr)) / .35, 0, 1)); k = 1 + (k - 1) * u
+        V[m, 0] *= k; V[m, 1] *= k; print('neck brought to the head: share of its own radius', np.percentile(k, [5, 50, 95]).round(2))
     e = E[~kill[E].any(1)]; nc, lb = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(V),) * 2), False); sz = np.bincount(lb, minlength=nc); kill |= (sz[lb] < .004 * sz.max()) & (V[:, 2] > O.get('loose', 1.3)); np.savez(p('_off.npz'), kill=kill, V=V.astype(np.float32)); print('head points off', int(kill.sum()), 'left', int((~kill).sum()))
     out = []; A, K = V[~kill], np.clip(C[~kill], 0, 1) ** .45; S = 1000
     for h, d in ((A[:, 0], A[:, 1]), (A[:, 1], A[:, 0]), (-A[:, 0], -A[:, 1])):
