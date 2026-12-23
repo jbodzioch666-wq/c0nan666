@@ -8,3 +8,4 @@ share=0.26
 tone=.72
 bump=1.2
 D="a Dragonborn Lanternbearer, the Dawnbearer: enamelled plate with short thick golden shoulder rays, a great golden sun with an amber stone on the breast, a high golden collar, a long split skirt with golden embroidery; the Lanternbearer's own head"
+quality=81,85,74

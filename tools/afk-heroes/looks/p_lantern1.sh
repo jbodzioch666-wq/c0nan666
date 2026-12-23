@@ -8,3 +8,4 @@ share=0.26
 tone=.72
 bump=1.2
 D="a Dragonborn Lanternbearer, the Acolyte: ring mail over a cream linen tunic and a grey quilted gambeson, leather straps crossed under an iron sun, boots; the Lanternbearer's own head"
+quality=81,85,74

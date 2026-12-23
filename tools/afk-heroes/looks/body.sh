@@ -11,7 +11,7 @@
 # A body's own numbers and parameters: p_<body>.sh (with `keep=<head.npz>` the finished head of the class's present body is put on as it is - keephead.py, off_<body>.json, put_<body>.json - instead of a bust), and what there is of
 # emb_ hang_ stray_ finger_ tip_ col_ press_ mat_<body>.json. A picture m/<body>.png, the model's; spec/<body>.json the joints.
 # WRAP: a command put before every Blender step (a lock).
-L=$(cd "$(dirname "$0")" && pwd); T=$(cd "$L/.." && pwd); TW=$(cygpath -m "$T"); W=$1; n=$2; shift 2; cd "$W" || exit 1; mkdir -p b g; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
+L=$(cd "$(dirname "$0")" && pwd); T=$(cd "$L/.." && pwd); TW=$(cygpath -m "$T"); W=$1; n=$2; shift 2; cd "$W" || exit 1; W=$(pwd -W); mkdir -p b g; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
 bl() { local s=$1 l=$2; shift 2; rm -f "$l"; "$BL" -b --factory-startup -P "$(cygpath -w "$T/$s")" -- "$W/b" "$@"; until grep -q "^done\|Traceback" "$l" 2>/dev/null; do sleep 1; done; sleep 1; grep -v "Info\|^$\|Fra:" "$l" | tail -4; }
 . "$L/p_$n.sh"   # this body's numbers
 seed=${SEED:-$seed}; tris=${TRIS:-$tris}

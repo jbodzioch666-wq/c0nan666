@@ -8,3 +8,4 @@ share=0.26
 tone=.72
 bump=1.2
 D="a Dragonborn Lanternbearer, the Sunward: steel plate fluted in rays with gold borders and golden suns, steel tassets over a long cream skirt with golden embroidery; the Lanternbearer's own head"
+quality=81,85,74

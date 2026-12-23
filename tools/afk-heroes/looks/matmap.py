@@ -5,10 +5,10 @@ with most of its neighbours on the surface. Writes <name>_mr.png (G roughness, B
 form), <name>_col.png again with the studio's broad light taken out of steel, gold and cloth (their fine drawing stays), <name>_glow.png when asked, and
 <name>_mat.jpg to look at. json: steel [greatest colour, least brightness], gold [h0, h1, least colour, least brightness], cloth [h0, h1, least colour],
 even [share of the broad light taken out of steel, gold, cloth], size (m, what is broad), tone [brightness steel, gold, cloth (linear means)], sat [colour kept],
-box [[kind, x0, y0, z0, x1, y1, z1, what, "after" (the vote) | "last" (`model` too: it has the last word over the others)] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
+box [[kind, x0, y0, z0, x1, y1, z1, what, "after" (the vote) | "last" (`model` too: it has the last word over the others)] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "stone": [boxes: what is `rest` in them, a set stone], "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
 model [[kind, r, g, b, brightness from, to], ...] the materials' colours in the TRELLIS model (linear, the chroma counts; modelview.py lists them): where all its points round a texel (`modelk`; `modelsure` their share) are of one of them, that is what it is, whatever a picture says,
-dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
+dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, mail [[x0, y0, z0, x1, y1, z1, brightness] ...] (ring mail made one grey), amber [box ...] (a set stone), skin [[box, [r, g, b]] flat: x0 .. z1, colour] (the body's own neck in the finished head's colour), neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
 gold stands out in the normal map). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
@@ -82,6 +82,12 @@ for x0, y0, z0, x1, y1, z1, what, c_, *up_ in O.get('dye', []):   # a stain in a
     m = ~BU & np.all((Q >= [x0, y0, z0]) & (Q <= [x1, y1, z1]), 1) & {'crimson': (K == 0) & ((hue > 310) | (hue < 12)) & (sat > .2), 'skin': (hue < 45) & (mx > .3) & (K != 1), 'grey': (K != 3) & (sat < .3), 'all': K != 3}[what]
     if m.sum() < 9: continue
     lo_ = col[m].mean(1, keepdims=True); col[m] = np.array(c_) * np.clip(lo_ / np.median(lo_), .6, up_[0] if up_ else 1.4); K[m] = 0; print('dye', what, int(m.sum()))
+for x0, y0, z0, x1, y1, z1, tone_ in O.get('mail', []):   # ring mail the picture showed skin or cloth through: one dark steel grey, the rings' own light and dark kept
+    m = (K == 0) & ~BU & np.all((Q >= [x0, y0, z0]) & (Q <= [x1, y1, z1]), 1); lo_ = col[m].mean(1); s0 = np.arange(0, len(lo_), 7); br = lo_[s0][cKDTree(Q[m][s0]).query(Q[m], k=60, workers=-1)[1]].mean(1); col[m] = (np.array([.97, 1, 1.05]) * tone_)[None] * np.clip(lo_ / np.maximum(br, .02), .35, 2.1)[:, None]; print('mail', int(m.sum()))
+for x0, y0, z0, x1, y1, z1, c_ in O.get('skin', []):   # the body's own neck under a finished head: that head's colour, its own light and dark
+    m = (K == 4) & np.all((Q >= [x0, y0, z0]) & (Q <= [x1, y1, z1]), 1); lo_ = col[m].mean(1); s0 = np.arange(0, len(lo_), 5); br = lo_[s0][cKDTree(Q[m][s0]).query(Q[m], k=60, workers=-1)[1]].mean(1); col[m] = np.array(c_)[None] * np.clip(lo_ / np.maximum(br, .02), .5, 1.6)[:, None]; print('neck skin', int(m.sum()))
+for x0, y0, z0, x1, y1, z1 in O.get('amber', []):   # a set stone
+    m = (K == 0) & np.all((Q >= [x0, y0, z0]) & (Q <= [x1, y1, z1]), 1); lo_ = col[m].mean(1); lo_ = np.clip((lo_ - np.percentile(lo_, 3)) / max(np.ptp(np.percentile(lo_, [3, 97])), .02), 0, 1.3)[:, None]; col[m] = np.clip(np.array([.72, .26, .03]) * (1 - lo_) + np.array([1., .68, .2]) * lo_, 0, 1); print('stone', int(m.sum()))
 print(name, 'texels', n, {q: round(float((K == i).mean()), 3) for i, q in enumerate(KIND)})
 if FILL.any(): s0 = np.where((K == 0) & ~FILL & (mx < .4))[0]; col[FILL] = col[s0][cKDTree(Q[s0]).query(Q[FILL], k=12)[1]].mean(1)   # (plate's pale colour on what a box says is wool or leather)
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)
@@ -130,6 +136,7 @@ gl = O.get('glow')
 if gl:   # what burns: the emblem, and thin seams: steel or dark texels within `seam` of a border's edge, where plate meets plate
     G = np.zeros(n, np.float32); em = (K == 2) & np.any([np.all((Q >= b_[:3]) & (Q <= b_[3:]), 1) for b_ in gl['box']], 0); G[em] = 1
     for near_, mm, *_ in EM: G[near_] = np.maximum(G[near_] * (mm > .02), mm)
+    for b_ in gl.get('stone', []): G[(K == 0) & np.all((Q >= b_[:3]) & (Q <= b_[3:]), 1)] = 1
     gd = (K == 2) & ~em
     if gl.get('seam'):
         d1 = cKDTree(Q[gd][::2]).query(Q, distance_upper_bound=0.02, workers=-1)[0]; dk = L < np.percentile(L[K == 1], 100) * 0 + gl.get('dark', 0.55) * ndimage.median(L[K == 1]); G = np.maximum(G, np.where((K == 1) & (d1 < gl['seam']) & (d1 > 0.0006), np.clip(1 - d1 / gl['seam'], 0, 1) ** 0.5, 0))
