@@ -9,7 +9,7 @@
 #   lay     FLUX's side pictures s/<body>_bL|bR.png laid on; then `paint` again
 # workdir (~/Tools/comfy-gen/afk-warden-grand/body is one): m/<body>_<seed>.glb and <body>.png, r/<body>_f.png _b.png and cut-outs (...m.png). Pictures, seeds, picks: pictures.sh.
 # A body's own numbers and parameters: p_<body>.sh (with `keep=<head.npz>` the finished head of the class's present body is put on as it is - keephead.py, off_<body>.json, put_<body>.json - instead of a bust), and what there is of
-# emb_ hang_ finger_ tip_ col_ press_ mat_<body>.json. A picture m/<body>.png, the model's; spec/<body>.json the joints.
+# emb_ hang_ stray_ finger_ tip_ col_ press_ mat_<body>.json. A picture m/<body>.png, the model's; spec/<body>.json the joints.
 # WRAP: a command put before every Blender step (a lock).
 L=$(cd "$(dirname "$0")" && pwd); T=$(cd "$L/.." && pwd); TW=$(cygpath -m "$T"); W=$1; n=$2; shift 2; cd "$W" || exit 1; mkdir -p b g; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
 bl() { local s=$1 l=$2; shift 2; rm -f "$l"; "$BL" -b --factory-startup -P "$(cygpath -w "$T/$s")" -- "$W/b" "$@"; until grep -q "^done\|Traceback" "$l" 2>/dev/null; do sleep 1; done; sleep 1; grep -v "Info\|^$\|Fra:" "$l" | tail -4; }
@@ -29,7 +29,7 @@ low) rm -f b/${n}_*orig* b/${n}_col_s2.png b/${n}_nrm_s2.png b/${n}_col_pb.png b
   export UVCHART=60 UVSPLIT=1 FACEZ=9 BUSTF=$bf BUSTSKIN=7000 HEADZ=$hz UVSMOOTH=8 UVRELAX=60; [ -n "$keep" ] && export HEADZ=2.5 KEEPHEAD="$W/$keep" KEEPSHARE=${share:-0.32}; $WRAP bash "$T/run2.sh" $n "$W/b" $tris metal | grep -E "Error|done|bust|charts|unwrap|relaxed"; $WRAP bash "$T/run3.sh" $n "$W/b" | tail -4; cp b/${n}_rig.json b/${n}_rig_s3.json; bash "$L/body.sh" "$W" $n weigh;;
 weigh) cp b/${n}_rig_s3.json b/${n}_rig.json
   [ -f "$TW/looks/hang_$n.json" ] && python "$TW/looks/hang.py" b $n "$(cat "$TW/looks/hang_$n.json")"
-  [ -n "$keep" ] && python "$TW/looks/strayarm.py" b $n
+  [ -n "$keep" ] && python "$TW/looks/strayarm.py" b $n "$(cat "$TW/looks/stray_$n.json" 2>/dev/null || echo {})"
   [ -f "$TW/looks/finger_$n.json" ] && python "$TW/looks/finger.py" b $n "$(cat "$TW/looks/finger_$n.json")"
   [ -f "$TW/looks/tip_$n.json" ] && python "$TW/looks/shorttip.py" b $n "$(cat "$TW/looks/tip_$n.json")"
   node "$TW/looks/handcheck.js" b $n | grep labels;;
