@@ -2238,13 +2238,18 @@ function wraps(h, o) {
   return bad.join(', ');
 }
 // the bodies this test asks to be read: a hand hands3d leaves open is told in the notes, not failed (its mesh decides)
-test('hands', async () => {
+// --cls=a,b: these classes only; --tiers=2,8,11: the gear of these tiers (their shapes' own pieces), else tier 4
+test('hands-fight', async () => {
   await ensure();
   const bad = [], seen = [], left = [];
   const FIGHT = [['warden', 'warden_sword', null], ['vow', 'vow_hammer', null], ['reaver', 'reaver_axe', 'reaver_axe'], ['purse', 'purse_dagger', 'purse_dirk'], ['pyro', 'pyro_staff', null], ['lantern', 'lantern_mace', null], ['hex', 'hex_wand', null], ['stalker', null, 'stalker_bow']];
-  for (const [cls, wR, wL] of FIGHT) {
+  const CLS = opt('cls') ? opt('cls').split(',') : null, TIERS = (opt('tiers') || '4').split(',').map(Number);
+  const piece = (cls, w, t) => w && w.replace(cls + '_', cls + (t < 4 ? '1' : t < 7 ? '' : t < 10 ? '3' : '4') + '_');
+  for (const [cls, w0, w1] of FIGHT) for (const tier of TIERS) {
+    if (CLS && !CLS.includes(cls)) continue;
+    const wR = piece(cls, w0, tier), wL = piece(cls, w1, tier);
     await page.evaluate((cls) => { __afk.newGame({ name: 'Hands', cls }); __afk.timeScale = 1; }, cls);
-    await prep(page, 15, 4); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+    await prep(page, 15, tier); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
     await waitStage(page, true);
     await waitFn(page, (w) => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody !== 'dc3d' && !i.heroPending && g && (g.weapon === w || g.bow === w); }, wR || wL, 60000);
     await handProbe(page);
@@ -2252,7 +2257,7 @@ test('hands', async () => {
       // through a blow the hands keep hold; let go in the death fall, the weapon hand opens
       f.h.play('attack'); for (let k = 0; k < 20; k++) { s.frame(0.02); if (k % 4 === 3) o.off.push([__hand(0, wR && 'afkGear:' + wR), __hand(1, wL && 'afkGear:' + wL)]); }
       f.h.play('death', { dmg: 5, maxHp: 10 }); for (let k = 0; k < 90; k++) s.frame(0.02); o.fall = [__hand(0), __hand(1)]; f.h.reset(); f.h.play('idle'); s.frame(0.02); __afk.timeScale = 1; return o; }, [wR, wL]);
-    const who = cls; [0, 1].forEach((i) => {
+    const who = cls + (tier === 4 ? '' : ' T' + tier); [0, 1].forEach((i) => {
       const w = i ? wL : wR, h = r.idle[i], side = i ? ' left' : ' right'; if (!h) { left.push(who + side); return; }
       if (w) { const e = wraps(h); if (e) bad.push(who + side + ': ' + e + ' ' + JSON.stringify(h)); seen.push(who + side + ' ' + h.round.join('/') + ' deg');
         r.off.forEach((q, k) => { const e2 = wraps(q[i]); if (e2) bad.push(who + side + ' in the blow (' + k + '): ' + e2); }); }
@@ -2263,6 +2268,12 @@ test('hands', async () => {
     });
     if (['reaver', 'purse', 'stalker'].includes(cls)) { await page.evaluate(() => { const f = __afk.scene.heroFig, v = f.h.e.rig.arms[0].hand.getWorldPosition(new THREE.Vector3()); __afk.scene.camHold = { cx: v.x, cz: v.z, ly: v.y, D: 0.5, yaw: f.h.object3D.rotation.y - 0.4 }; }); await sleep(300); await page.screenshot({ path: path.join(SHOTS, '73-hands-' + who.replace(' ', '-') + '.png') }); await page.evaluate(() => { __afk.scene.camHold = null; }); }
   }
+  handsDone('73-hands-fight.txt', bad, seen, left);
+});
+
+test('hands-work', async () => {
+  await ensure();
+  const bad = [], seen = [], left = [];
   // at work: the tool in the right hand and the off hand's own (tongs, mortar, pan) or its place on a long handle; a bare left hand at ease
   const TWO = ['mining', 'woodcutting', 'fishing'], OFF = ['smithing', 'alchemy', 'cooking'];
   for (const cls of ['reaver', 'purse', 'lantern', 'pyro']) {
@@ -2278,11 +2289,15 @@ test('hands', async () => {
         else if (q.read === 'five' && !q.holds && !q.bend.every((b) => b > 0.2 && b < 1.9)) bad.push(who + ' left hand not at ease ' + JSON.stringify(q)); });
     }
   }
-  notes.push('hands closed on what they hold (how far round the handle from the knuckle: thumb/index/middle/ring/little): ' + seen.join(' | '));
-  notes.push('hands left as their mesh has them (hands3d could not read the fingers): ' + ([...new Set(left.map((x) => x))].join(', ') || 'none'));
-  fs.writeFileSync(path.join(SHOTS, '73-hands.txt'), bad.join('\n'));
-  check(!bad.length, bad.length + ' (all in 73-hands.txt): ' + bad.slice(0, 6).join(' | '));
+  handsDone('73-hands-work.txt', bad, seen, left);
 });
+
+function handsDone(file, bad, seen, left) {
+  if (seen.length) notes.push('hands closed on what they hold (how far round the handle from the knuckle: thumb/index/middle/ring/little): ' + seen.join(' | '));
+  notes.push('hands left as their mesh has them (hands3d could not read the fingers): ' + ([...new Set(left.map((x) => x))].join(', ') || 'none'));
+  fs.writeFileSync(path.join(SHOTS, file), bad.join('\n'));
+  check(!bad.length, bad.length + ' (all in ' + file + '): ' + bad.slice(0, 6).join(' | '));
+}
 
 // the small things about the bodies' gear: a cape (any gear art) wound the way its normals point (three lights the far side of a two-sided sheet
 // by the winding: black patches behind, pink in front), a shield upright in the portraits with the face clear, the off-hand blade over the floor in

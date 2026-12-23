@@ -1235,7 +1235,8 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 ## Testing
 
 - Run only the tests that touch the change (`--only=name,...`), once on the final files; no full runs unless the user asks (the user, 2026-12-22).
-- `hands`: every class's hold in a fight (8), through a blow and let go in the death fall, and the 13 trades of a Half-Orc, Halfling, Dragonborn and Gnome: the posed
+- **Gear for fights never runs trade tests** (the user, 2026-12-23): `hands-fight` [--cls=lantern,purse --tiers=2,8,11], not `hands-work`, `gear-small` or `work-*`.
+- `hands` is two tests: `hands-fight`: every class's hold in a fight (8), through a blow and let go in the death fall; `hands-work`: the 13 trades of a Half-Orc, Halfling, Dragonborn and Gnome: the posed
   finger skin's ends against the held thing (off its middle line, how far round it from the knuckle, how deep in it), the empty hand at ease; an unread hand is
   told in the notes. `work-small`: a step at the seven bench trades. `reaver-chop`: fists under 0.01 and haft under 0.02 behind the body's front. `hero-body`: weapon in the fist is now measured from the closed fist's middle to the handle's own line, 0.03 (was wrist to art origin, 0.12).
 - the Stalker's nocked arrow is the set's own and keeps its length through the draw; the cloak in a fight with the hood down, up by the switch, up with the head slot empty, kept through a reload, down again; none at
