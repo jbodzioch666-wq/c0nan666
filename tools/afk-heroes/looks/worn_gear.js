@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/* Pieces worn by a class in a fight, before its table in body3d.js knows them: <prefix>_<piece>.js put in the class's present set, on its present body, in the light of the fight; the finish is the tier's.
- *   node worn_gear.js outprefix vow4 [--cls=vow] [--pieces=helm,hammer:weapon,shield] [--fit='{"helm":{...}}': whole fits] [--shots=q,b,s,f,g,h,hf,hs,hb,sw,wl,sh] [--tier=10] [--dye=#8fb0c4: the dyed cloth, while finish3d.js has none for the class] */
+/* Pieces worn by a class in a fight, before its table in body3d.js knows their fit: <prefix>_<piece>.js by the tier's shape (NEWFIT, only here), on that shape's body, in the light of the fight; the finish is the tier's.
+ *   node worn_gear.js outprefix vow4 [--cls=vow] [--fit='{"helm":{...}}': whole fits] [--shots=q,b,s,f,g,h,hf,hs,hb,sw,wl,sh] [--tier=10] [--dye=#8fb0c4: the dyed cloth, while finish3d.js has none for the class] */
 'use strict';
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), sleep = ms => new Promise(r => setTimeout(r, ms));
 const { chromium } = require(path.join(process.env.USERPROFILE, 'c0nan666/tools/tests/node_modules/playwright'));
@@ -10,15 +10,14 @@ const SH = { q: [0.6, 2.0, 0.5], b: [Math.PI, 2.0, 0.5], s: [-1.45, 2.0, 0.5], f
 (async () => {
   const b = await chromium.launch({ headless: false, args: ['--ignore-gpu-blocklist', '--window-position=-1608,228', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const p = await b.newPage({ viewport: { width: 620, height: 800 } }); p.on('pageerror', e => console.log('pageerror', e.message)); p.on('console', m => { if (/AFKBody|AFKScene|Shader/.test(m.text())) console.log(m.text().slice(0, 300)); });
-  const CLS = opt('cls') || PRE.replace(/\d+$/, ''), PC = (opt('pieces') || 'helm,hammer:weapon,shield').split(',').map(q => q.split(':')), js = (f, a, b) => p.route('**/src/' + f + '*', r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(AFK, 'src', f), 'utf8').replace(a, () => b) }));
-  await js('body3d.js', 'tier, OWNER[nm.slice(5)])', "tier, OWNER[nm.slice(5)] || '" + CLS + "')");
+  const CLS = opt('cls') || PRE.replace(/\d+$/, ''), js = (f, a, b) => p.route('**/src/' + f + '*', r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(AFK, 'src', f), 'utf8').replace(a, () => b) }));
+  await js('body3d.js', 'var NEWFIT = {};', 'var NEWFIT = ' + JSON.stringify({ [PRE]: { fit: JSON.parse(opt('fit') || '{}') } }) + ';');
   if (opt('dye')) await js('finish3d.js', 'var CLOTH = {', 'var CLOTH = { ' + CLS + ": Array(12).fill('" + opt('dye') + "'),");
   await p.goto(pathToFileURL(path.join(AFK, 'index.html')).href); await p.waitForFunction(() => window.__afk && __afk.scene && __afk.ui);
-  await p.evaluate(([fit, PC, PRE, CLS, tier]) => {
-    const s = AFKBody.BODIES[CLS].set; for (const [f, k] of PC) { s[k || f] = PRE + '_' + f; if (fit[k || f]) s.fit[k || f] = fit[k || f]; }
+  await p.evaluate(([CLS, tier]) => {
     __afk.newGame({ name: 'Probe', cls: CLS }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(12, tier * 8)); __afk.grantGear(tier, 2); __afk.ui.refresh(); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); __afk.timeScale = 1;
     const box = document.querySelector('canvas.scene3d').parentElement; box.style.cssText += ';position:fixed;left:0;top:0;width:' + innerWidth + 'px;height:' + innerHeight + 'px;z-index:9999'; const st = document.createElement('style'); st.textContent = '.scene-fx,#taskCard,#qTrack,.toasts,#toasts{display:none!important}'; document.head.appendChild(st);
-  }, [JSON.parse(opt('fit') || '{}'), PC, PRE, CLS, +(opt('tier') || { 1: 2, 3: 8, 4: 10 }[PRE.slice(-1)] || 5)]);
+  }, [CLS, +(opt('tier') || { 1: 2, 3: 8, 4: 10 }[PRE.slice(-1)] || 5)]);
   await p.waitForFunction(() => { const i = __afk.scene.info(), g = i.heroGear, s_ = AFKBody.BODIES[__afk.state.cls].set; return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && g && (!s_.helm || g.helm) && (!s_.weapon || g.weapon) && (!s_.shield || g.shield); }, null, { timeout: 60000 }); await sleep(1500);
   await p.evaluate(() => { const h = __afk.scene.heroFig.h, pl = h.play.bind(h); h.play = () => pl('idle'); pl('idle'); }); await sleep(900);
   console.log(JSON.stringify(await p.evaluate(() => __afk.scene.info().heroGear)));

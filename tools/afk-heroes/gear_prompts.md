@@ -507,3 +507,19 @@ side renders (pictures.sh, last part), then `lay paint`. Work folder `~/Tools/co
 - `shorttip.py`: hands3d.js follows a hand 0.28 m along the skin; the end of a longer finger stays with the palm and a closed fist shows it as a spike.
 - The atlas (`UVRELAX` in stage2.py): no piece is larger in it than on the body; one sliver of four points once took the whole atlas.
 - Left as they are: warden3's shoulder turrets are stubs, not towers (seeds 7 and 42 were tried).
+
+## The Vowblade's gear for looks 1, 3 and 4 (2026-12-23, looks/): what the next class's gear maker should know
+
+- Start from `pics_vow.sh` (prompts by round) and `gear_vow.sh` (`mattes | models | bake | paint [names]`, every piece's numbers in one place); `heavy.sh "who" [comfy] -- cmd` holds the shared lock and runs ComfyUI only as long as the command.
+  Queue a batch of steps in one hold: the steps are short (4 pictures 40 s, a model 20-60 s, a bake 20 s), the wait is not. A fresh worktree's `.sh` files have CRLF: turn rungear.sh and mattes.sh to LF first (git sees no change).
+- Pictures. Weapons and shields: an edit of the armour's design picture. Open helms: text only (gen.py); an edit draws a face into the opening. Never "skull" (say dome). Say what is there, not what is missing ("no nose guard" gives one).
+  "Rays" and "spikes" become needles: "a low king's crown with broad short triangular points". Bright steel on the grey backdrop goes through `tint.py` for the model. A weapon must be seen square from the side: with a slanted head it came four-sided and turned 45 degrees.
+- Look at the raw glb from six sides before the bake: a shield came with its emblem on both faces, a helm looked along -X, a hammer's head was twice too long. `rot` and `move` in the bake put it right; a head or haft is drawn in by `move` (FLUX's hafts are 5.5 cm
+  thick, 3.4 cm lies well in the fist).
+- Plain, regular shapes are better stated than taken from the model: `v4_shield` draws the whole face anew in `move` (a dome with 16 flutes; which points are the front: over a height by the distance from the middle, measured on the raw model half way between front and back); `rays.py` sets clean cut stars and crown rays after the
+  lump was pressed flat. Measure on the raw glb first: guesses (the mean of a little cell) took the straps behind for the back and left slots.
+- finish.py tells kinds by colour; where that fails (a white star on pale blue planks, brass in brown light) say it by place, or by the texel's Lab colour (`L A B` in `rest`, `force`, `part`).
+- Flat steel faces came out nearly black in the fight: `crown.py` leans their normals outward from a point (hammer heads), `bulge` in finish.py does it for shields.
+- Weapons whose head runs along Z in the game: keep the picture's frame until packgear.py, `--rot=Y,-90` there.
+- `worn_gear.js outprefix vow3 --fit='{...}' --tier=8 --shots=q,s,b,hq,hs,hb` shows the pieces worn before body3d.js has their numbers (it writes them into NEWFIT for that page only). Caps and open helms sit by `helm.seat` (the rim's inner half width, front and back in the
+  art's own metres); `w` brought them down over the eyes. NEWFIT lies over the design's numbers: set what the new piece does not want to null (`shape`). `hem` 0.09 for the Dwarf's hair.

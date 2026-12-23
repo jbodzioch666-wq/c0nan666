@@ -1,6 +1,6 @@
 """Clean cast ornaments of flat facets set on a finished piece: python rays.py outdir name json   (after finish.py, before packgear.py; finish.py again before running it twice)
 FLUX and TRELLIS give rays and star points as needles, stumps and torn edges, though the picture shows plain cut facets: press the lump flat in gear.py's `move`, then set the clean one here.
-json { glow: how strongly it burns with the last tier (0..1, needs _glow.png), gold: [r, g, b], and one or both of
+json { glow: how strongly its ridges burn with the last tier (0..1, needs _glow.png), gold: [r, g, b], and one or both of
  crown: { base: [y at z 0, y a metre of z] the band's top line, band: [x half, z half, z middle] the ellipse the rays stand on, dome: [[y, radius] ...] what they lean on (its x half), gap: metres off it,
    rays: [[azimuth degrees (both sides), height, width] ...], thick: metres the ridge stands out, sink: metres they start under the line }
  stars: [{ at: [x, y], surf: [[distance from the piece's middle, z] ...] what it lies on, long, short: its points' reach (upright and level ones, slanting ones), valley, thick, edge: how far its rim stands off }] }
@@ -15,7 +15,7 @@ for t in np.array(R['idx']).reshape(-1, 3): d_.polygon([tuple(q) for q in U[t]],
 e = nd.distance_transform_cdt(~np.pad(np.asarray(im) > 0, 1, constant_values=True), 'chessboard')[1:-1, 1:-1]; cy, cx = np.unravel_index(np.argmax(e), e.shape); h = int(min(e[cy, cx] - 3, 90)); print('free square', 2 * h, 'at', cx, cy)
 if h < 8: sys.exit('no free place in the atlas')
 rg = np.random.default_rng(2); k = 2 * h; f = nd.gaussian_filter(rg.random((k, k)), (0.6, 5)); f = (f - f.mean()) / f.std(); cl = nd.gaussian_filter(rg.random((k, k)), k / 9); cl = (cl - cl.mean()) / cl.std(); L = 1 + 0.035 * f + 0.06 * cl
-for s, v in (('_col', np.array(P.get('gold', [186, 138, 62]))[None, None] * L[..., None]), ('_nrm', np.stack([128 + 3 * f, 128 + 0 * f, 255 + 0 * f], 2)), ('_mr', np.stack([0 * f, 98 - 8 * cl, 255 + 0 * f], 2)), ('_mask', np.stack([0 * f, 255 + 0 * f, 0 * f], 2)), ('_glow', 255 * P.get('glow', 0) + 0 * f)):
+for s, v in (('_col', np.array(P.get('gold', [186, 138, 62]))[None, None] * L[..., None]), ('_nrm', np.stack([128 + 3 * f, 128 + 0 * f, 255 + 0 * f], 2)), ('_mr', np.stack([0 * f, 98 - 8 * cl, 255 + 0 * f], 2)), ('_mask', np.stack([0 * f, 255 + 0 * f, 0 * f], 2)), ('_glow', 255 * P.get('glow', 0) * np.exp(-(np.arange(k)[:, None] / k if P.get('stars') else abs(np.arange(k)[None] / k - 0.5)) / 0.13) + 0 * f)):
     if os.path.exists(p(s + '.png')): A = np.array(Image.open(p(s + '.png'))); z = A.shape[0] / S; a, b = (int((q - h) * z) for q in (cy, cx)); m = int(k * z); v = np.asarray(Image.fromarray(np.clip(v, 0, 255).astype(np.uint8)).resize((m, m))); A[a:a + m, b:b + m] = v; Image.fromarray(A).save(p(s + '.png'))
 h -= 3
 def add(tri):   # flat facets; each corner (point, (u, v) in the gold square)
