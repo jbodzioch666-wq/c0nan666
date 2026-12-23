@@ -111,7 +111,7 @@
     // sheathed knife, fingerless gloves, dark wool trousers, soft boots; a long dagger in the right hand and a plain dirk in the
     // left (DC3D's twin knives: the off-hand blade its offWpn); a close leather coif (the cloak's hood stays on the shoulders)
     purse: { cls: 'purse', people: 'halfling', key: 'purse', h: 1.19, bare: 'hlwork',
-      set: { helm: 'purse_helm', weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { helm: { w: 1.12, top: 0.012, shrink: 0.94, snout: 1, gap: 0.012, hem: 0.12, small: { w: 1.1, shrink: 0.92, top: 0.008 }, on: { gnwork: { dz: -0.012, sz: 1.08 }, tfwork: { w: 1.0 } } },  weapon: { len: 0.4, grip: 0.01, max: 0.44 }, offhand: { len: 0.3, grip: 0.01, max: 0.34 } } } },
+      set: { helm: 'purse_helm', weapon: 'purse_dagger', offhand: 'purse_dirk', fit: { helm: { w: 1.12, top: 0.012, shrink: 0.94, snout: 1, gap: 0.012, hem: 0.12, small: { w: 1.1, shrink: 0.92, top: 0.008 }, on: { gnwork: { dz: -0.012, sz: 1.08 }, tfwork: { w: 1.0 } } },  weapon: { len: 0.4, grip: 0.01, max: 0.44 }, offhand: { len: 0.3, grip: 0.01, max: 0.34 } }, pose: { idle: { w: { hand: [0, 0, 0.4] } } } } },   // (between blows the dagger stands beside his face, not before it)
     // the Gnome Pyromancer (1.085 m): white swept-back hair, a short white beard, large ears; a long ember-red wool robe with a charred
     // ragged hem under an open charcoal over-robe, a short padded mantle, a belt with pouches and vials, leather bracers, soft boots; a
     // gnarled blackened staff with an iron claw cage round a charred ember, its cracks glowing, and a pierced brass censer hung on a short chain from the
@@ -149,7 +149,11 @@
     // (the Vowblade's caps and helms are seated on the skull; `shape: null`: the present hammer's and helm's own redrawing is not theirs)
     vow1: { fit: { helm: { seat: { at: 0.078, room: 0.006, rim: [0.126, 0.127, -0.127, -0.06] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.008, hem: 0.09, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.06, shape: null } } },
     vow3: { fit: { helm: { seat: { at: 0.078, room: 0.01, rim: [0.096, 0.12, -0.115, 0] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.004, hem: 0.03, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: null } } },
-    vow4: { fit: { helm: { seat: { at: 0.076, room: 0.013, rim: [0.104, 0.118, -0.104, 0.009] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.003, hem: 0.05, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: [[0.2, 1.18, 0.2], [0.32, 1, 0.32]] } } }
+    vow4: { fit: { helm: { seat: { at: 0.076, room: 0.013, rim: [0.104, 0.118, -0.104, 0.009] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.003, hem: 0.05, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: [[0.2, 1.18, 0.2], [0.32, 1, 0.32]] } } },
+    // the Cutpurse
+    purse1: { fit: { weapon: { grip: 0.01 }, offhand: { grip: 0.01 } } },
+    purse3: { skirt: 1, fit: { weapon: { grip: -0.03 }, offhand: { grip: -0.022 } } },
+    purse4: { skirt: 1, fit: { weapon: { grip: -0.018 }, offhand: { grip: -0.018 } } }
   };
   (function () {
     for (var c in BODIES) {

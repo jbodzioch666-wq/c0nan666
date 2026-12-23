@@ -119,7 +119,8 @@
     hex: ['#62555c', '#3a3732', '#53465a', '#46304e', '#444659', '#2c2a40', '#2e1828', '#54371f', '#120c1c', '#1a1936', '#6a6472', '#1a0a14']
   };
   // a class's own changes to a tier's finish: { cls: { tier: { field: value } } }
-  var OVER = { vow: { 6: { trim: ['#8c7240', 0.32] } }, lantern: { 6: { trim: ['#94783e', 0.3] } } };   // (his brass borders, the Lanternbearer's gold sun)
+  var OVER = { vow: { 6: { trim: ['#8c7240', 0.32] } }, lantern: { 6: { trim: ['#94783e', 0.3] } },
+    purse: { 10: { pipe: ['#b08a42', 0.4] }, 11: { pipe: ['#c79c4c', 0.38] }, 12: { pipe: ['#8a4a26', 0.42] } } };   // (his brass borders, the Lanternbearer's gold sun; `pipe`: the Cutpurse's long coat is piped in gold, not forged iron)
   // the looks the user approved: at this tier the class wears its files in their own painted colours, no finish on them
   var AS_MADE = { vow: 4, lantern: 4, reaver: 4, purse: 4, stalker: 4, pyro: 4, hex: 4 };
   // trim on leather, cloth and wood is forged iron, blackened and rough, with a hint of the tier's own metal
@@ -133,7 +134,7 @@
     var i = Math.max(0, Math.min(11, (tier || 1) - 1)), f = {}, k, a = F[i], b = OVER[cls] && OVER[cls][i + 1];
     if (CLOTH[cls]) f.cloth = CLOTH[cls][i];
     for (k in a) f[k] = a[k]; if (fam === 'cloth' && HUE[cls]) f.plate = [HUE[cls][i], a.plate[1], a.plate[2]]; for (k in b) f[k] = b[k]; f.tier = i + 1; f.fam = fam || 'metal';
-    if (f.fam !== 'metal') { f.trim = forged(f.trim[0]); f.trefl = 0.3; }
+    if (f.fam !== 'metal') { f.trim = f.pipe || forged(f.trim[0]); f.trefl = f.pipe ? 0.7 : 0.3; }
    
     return f;
   }

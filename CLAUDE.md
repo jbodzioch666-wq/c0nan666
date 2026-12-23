@@ -615,6 +615,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - The Lanternbearer's (2026-12-23): `lantern1` (mail cape and crossed straps over a cream tunic and quilted coat, knobbed mace, pierced lantern), `lantern` 4-6, `lantern3` (fluted plate, sunburst, tassets, cream skirt with gold borders),
       `lantern4` (a great sun with an amber stone, rayed pauldrons, crowned helm, sun mace; `tex.glow`). How: `looks/lantern.sh`, `gear_lantern.sh`, `flame.py`, `shortray.py`; lantern4's cuffs were mended by hand (its rig is in
       `~/Tools/comfy-gen/afk-looks2/lantern/body/b/lantern4_rig_s3.json`).
+    - The Cutpurse's (2026-12-23): `purse1` (patched tan vest, red scarf, knee socks), `purse` 4-6, `purse3` (tooled long jerkin, black shoulder cape, knife strap), `purse4` (long tailed coat with chevrons, layered shoulders, plum lining), each with
+      coif, dagger and dirk. The long coat's piping is gold: `pipe` in `OVER` (finish3d.js) in place of forged iron. The dagger stands beside his face (`pose.idle.w`). How: `p_purse<n>.sh`, `gear_purse.sh`, `calm.py`, `coathang.py`; his versions of the
+      shared scripts (body.sh, finish.py, headoff.py, keephead.py, matmap.py, strayarm.py) differ from those kept here: `git show 52a5a58:tools/afk-heroes/looks/<file>`.
     - How they were made: `tools/afk-heroes/looks/` (`pictures.sh`, `body.sh` the bodies; `pics.sh`, `gear.sh` the gear; `sheet.js`, `worn.js` to look), picks and traps in `gear_prompts.md`; work folder
       `~/Tools/comfy-gen/afk-warden-grand`. hands3d follows a hand 0.28 m along the skin: a longer finger's end shows as a spike in a fist (`shorttip.py`). Cloth hanging behind the knees sticks to the shins by
       heat weights (`hang.py`). TRELLIS makes an emblem a lump: take it out of the picture, raise it from the picture in the maps (`plain.py`, `emblem.py`).

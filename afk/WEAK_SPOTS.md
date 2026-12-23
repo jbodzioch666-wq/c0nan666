@@ -129,6 +129,8 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Lanternbearer, new shapes (2026-12-23): lantern1: a brown strip on the back under the mail, the tunic opens a little at the armpit in a cast, blotchy hand skin close up, its pierced lantern hardly glows; lantern3: the breast collar's gold rim slightly jagged;
   lantern4: the breast sun's ray tips stand 2-3 cm off the plate, a faint leaf-shaped stain at the back hem, a hard edge under the belt's gold band, square gold patches on the hip plates, the backs of the hands smooth in places; the sun mace is seen edge-on from the front.
   `lantern.sh` alone does not remake lantern4 (cuff weights and wrist landmarks were done by hand).
+- Cutpurse, new shapes (2026-12-23): purse1: ragged pouch edges close up, a lighter brown strip between breeches and socks; purse3: the knives on the chest strap read as a dark tangle close up with small torn spots, the breast's tooling smeared beside the
+  front seam; purse4: patches of outer leather in the tails' lining (seen from low in front), a sliver of the back collar under the coif; all three: finger ends angular in extreme close-up. His making needs his own versions of six shared scripts (CLAUDE.md).
   cloth, as painted. The Stalker: a few green patches on shoulder, collar and belt pouch; the acorn at her throat keeps its own colour. The Hexbinder's belt stays as painted.
 - *Tier 4 is worn as painted* (`AS_MADE`), so beside tiers 3 and 5 its trim is brighter (the war cap's steel, the bow's brass) and its boots redder.
 - *Leathers*: Heavy and Void, and Dusk and Wyrm, are close at the size of the fight banner; Sunscale is still the loudest of them. Scales lie one way at a time: at a shoulder's side their rows break in a narrow seam.
