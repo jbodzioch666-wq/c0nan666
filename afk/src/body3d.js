@@ -78,7 +78,7 @@
       set: { helm: 'vow_helm', weapon: 'vow_hammer', shield: 'vow_shield', fit: { weapon: { len: 0.7, grip: 0.03, shape: [[0.3, 1, 0.3], [0.38, 0.8, 0.4], [0.661, 0.8, 0.625]] }, shield: { h: 0.66, small: { h: 0.56 } },
         helm: { w: 1.22, snout: 0.4, small: { w: 1.06, shrink: 0.78, top: 0.012 } } },
       // (a ready stance between blows: the fist at the hip, the hammer tipped forward and out, its head under the chin's height)
-      pose: { idle: { w: { sh: [0.25, 0, 0.1], hand: [0.5, 0, -0.4] } },
+      pose: { idle: { w: { sh: [0.25, 0, 0.1], hand: [0.5, 0, -0.4] }, o: { sh: [0.42, 0, 0.6] } },   // (o: the shield arm down and out: the fist beside the face, not before the mouth)
         // (the portrait as POSE.rest, the forearm a little more upright under the smaller round shield)
         rest: { w: { sh: [0.45, 0, 0.18], el: 0.5, hand: [1.1, 0, -0.45] }, o: { sh: [0.35, 0, 0.1], el: 0.3 }, shield: { sh: [0.75, -0.6, 0.1], el: -0.6 } } } } },
     // the Wood Elf Stalker: dark green and brown leather, a leather skirt, knee guards and tall boots, the hood down; a yew longbow
@@ -136,7 +136,12 @@
   // The other seven's four looks: the shape of tiers 4-6 is the design's own body and set, 1, 3 and 4 are its files under `<key><n>` (vow3, vow3_hammer ...).
   // Every shape starts from the design's pieces and fit; NEWFIT { body key: { set: { piece: file | null (not worn) }, fit: { piece: numbers over the design's }, stray?, headw?, skirt? } } is
   // where a new file gets its own numbers. (The Shieldwarden's are written out in his entry.)
-  var NEWFIT = {};
+  var NEWFIT = {
+    // (the Vowblade's caps and helms are seated on the skull; `shape: null`: the present hammer's and helm's own redrawing is not theirs)
+    vow1: { fit: { helm: { seat: { at: 0.078, room: 0.006, rim: [0.126, 0.127, -0.127, -0.06] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.008, hem: 0.09, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.06, shape: null } } },
+    vow3: { fit: { helm: { seat: { at: 0.078, room: 0.01, rim: [0.096, 0.12, -0.115, 0] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.004, hem: 0.03, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: null } } },
+    vow4: { fit: { helm: { seat: { at: 0.076, room: 0.013, rim: [0.104, 0.118, -0.104, 0.009] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.003, hem: 0.05, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: [[0.2, 1.18, 0.2], [0.32, 1, 0.32]] } } }
+  };
   (function () {
     for (var c in BODIES) {
       var d = BODIES[c]; if (d.shapes) continue; d.show = 4;
