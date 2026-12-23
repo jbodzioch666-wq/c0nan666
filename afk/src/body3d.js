@@ -136,7 +136,12 @@
   // The other seven's four looks: the shape of tiers 4-6 is the design's own body and set, 1, 3 and 4 are its files under `<key><n>` (vow3, vow3_hammer ...).
   // Every shape starts from the design's pieces and fit; NEWFIT { body key: { set: { piece: file | null (not worn) }, fit: { piece: numbers over the design's }, stray?, headw?, skirt? } } is
   // where a new file gets its own numbers. (The Shieldwarden's are written out in his entry.)
-  var NEWFIT = {};
+  var NEWFIT = {
+    // (the Pyromancer's staffs: the shaft a little thinner, its wrap drawn down to where the fist holds it, the ember's own cracks glow - not the brass, which is darker than glowLo)
+    pyro1: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.19, 0.8, 0.02], [0.38, 0.8, 0.19], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0], glowLo: 0.1, glowHi: 0.35 } } },
+    pyro3: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.185, 0.8, 0.02], [0.365, 0.8, 0.19], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0], glowLo: 0.28, glowHi: 0.45 } } },
+    pyro4: { fit: { weapon: { shape: [[-0.325, 0.8, -0.325], [0.24, 0.8, 0.05], [0.327, 0.8, 0.14], [0.75, 0.8, 0.75], [0.8, 1, 0.8]], ember: [0, 0.881, 0.02], glowLo: 0.28, glowHi: 0.45 }, censer: { glow: [1, 0.25, 0.03], glowLo: 0.25, glowHi: 0.5 } } }
+  };
   (function () {
     for (var c in BODIES) {
       var d = BODIES[c]; if (d.shapes) continue; d.show = 4;
