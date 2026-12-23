@@ -59,6 +59,57 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
 - `hlwork`'s left hand is read as one mitt (fingers bent together). In gnwork the ring and little finger are grown together (art).
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
+- **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
+  - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
+    stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
+    are made by the recipe (`tools/afk-motion/clips/chop.json`), not recorded. No step, no heel lift, no weight going from foot to foot
+    beyond the clip's own few centimetres of the hips.
+  - Round three (2026-12-23), the look first: the wind-up beside the right shoulder with the haft back over it, one arc round to
+    the bark, the fists low at the blow (recipe `low`, `top`, `arc`, `slide` 0.35), the right hand a third of an arm up the haft at
+    the top and down at the left hand as it lands, a long haft clear to the head on all eight bodies. The haft is no longer held
+    trailing the forearm (`LAG` in `clipGrip`, now off: held, it steadied the wrist but tipped the haft up at the blow and drew the
+    hands in to the chest).
+  - The hand's one-frame turn-over (the haft passing the line of the right forearm; body3d's `aimHand` takes that angle afresh each
+    frame) is cured for the chop by playing the forearm's roll back from the stroke's table (`tab.rl` in `clipTable`: followed from
+    the blow on the nearest branch, held near the forearm's line, within 1.7 rad, smoothed and looped; `put`'s ninth argument, only
+    with `fix`). `chop-motion` passes at 0.0123 units and 50 degrees a frame on all eight bodies (one real-time run: fists at most
+    0.0064, right hand 4 to 19 degrees a frame, the Human 46 once, most likely the frame the table is made in). Fixed step: fists
+    0.2 to 0.4 cm, right wrist 16 to 30 degrees a frame; the Half-Orc's left fist is 2.56 cm from the haft's line at one moment
+    (the Gnome 1.43), and the Gnome's right elbow moves 43 degrees in the frame of the blow.
+  - The elbow and roll table is made in the frame of the first chop, 63 to 154 ms once per body and tool (not spread over frames).
+  - **The left arm through the chest in the wind-up** (round three's look, held half of each stroke): the hands now wind up before
+    the right shoulder with the chest turned further right (recipe `top`, `coil`), the elbow table costs an arm in the body, and
+    where the left arm still has no way before the chest the hands are held further out from the spine (`tab.th[2]`, `clipGrip`'s
+    push). The check: `bodyFit` (the trunk as eight ellipses up the spine from the body's own bound skin, the head from its box)
+    and `armIn` (four points down each upper arm from a third of the way and four down each forearm, with the arm's thickness),
+    `info().work.deep`, `measure.js` ("arm in body"; `--noclear` is the table without it). Before: left arm 13 to 24 cm inside on
+    every body. Now, fixed step: 1.3 to 2.2 cm on seven bodies and 4.6 cm on the Dwarf, always 0.12 to 0.17 s before the blow
+    (the arm crossing the chest as the hands come over). **`chop-motion` fails on it** (limit 1.5 cm, one real-time run: Human
+    1.7, Half-Orc 2.1, Dwarf 3.9, Gnome 2.4, Halfling 2.0, Tiefling 1.8, Dragonborn 1.8; the Wood Elf 1.2 passes), and on the
+    Half-Orc and Dragonborn an elbow goes straight for a moment and the Half-Orc's right hand turned 73 degrees in a frame.
+    The trunk is an ellipse fit, not the skin itself, and the vest and shirt are not in it.
+  - **Finished for the game (2026-12-23, last round)**: the elbow and roll table is made a few milliseconds a frame (a generator,
+    about 70 to 130 ms in all, slices of 4 to 6 ms on this PC, once 20 and 25 ms in a loaded test run; until it is done, about half
+    a second, the figure stays in DC3D's own pose and then eases into the stroke over 0.3 s (`K2.tk`: going straight from body3d's
+    own search to the table turned the forearm 123 degrees in a frame, which the `twist` test caught); its key has the body in it (`K2.bodyN`), so a hero in another shape or with another
+    tool gets its own. The head is held where the stroke lands from 0.035 s before the blow (eased: the Half-Orc's right hand
+    leapt 63 to 73 degrees in the frame of the blow), and no arm is drawn out straight (the grip at most 0.8 of the arm from its
+    shoulder outside the blow). Clearance in the test: 2.5 cm (about 2 cm is left as the far arm crosses the chest in the strike,
+    accepted). **Known fault, the Dwarf**: his far arm reads up to 4.6 cm inside the fitted trunk 0.13 s before the blow (the test
+    allows him 5 cm); from six sides it is before the vest and cannot be seen.
+  - **The clock's leaps (2026-12-23)**: the game ends an action on its last stroke and work3d sets its clock to the blow (`cycle`),
+    or back to the ready stance; a figure that was not there yet leapt (56 to 83 degrees of the hand in a normal frame, Wood Elf
+    and Half-Orc). For a clip, before the blow, the shown time now catches up (2.5 times the pace, or what brings it there in
+    0.12 s, forward or back; `K2.pt`, `K2.lead` in `update`), and the chips wait for the bit (`K2.due`; none while the figure
+    waits for its table). A stroke's small differences are counted from rest to rest (`K2.vn`): the action's stroke number
+    changes at the blow and the hand leapt 8 to 19 degrees there. Left: in the first seconds after a new hero the scene has
+    frames of 60 to 240 ms and the stroke moves that far in one (the test judges the turn as a rate, by `info().work.dt`).
+    Not the chop's: work3d fires the impact twice about 11 ms apart when its own clock reaches the action's end a frame before
+    the game says so (17 of 53 blows on the old keys, 11 of 44 on the clip, 45 s of the Wood Elf): chips and sound may double.
+  - The swing is level, round the body (a felling stroke): from the side the last 0.05 s shows the haft level and shortening, not
+    coming down. Only woodcutting was filmed; of the other trades only the named tests were run (work-poses, work-small, work-tools, hands-work).
+  - A fast action squeezes the whole stroke (as the old keys were): at the quickest tools it is frantic.
+  - Old and new stand the hero in different places (each by its own impact), so switching `AFKMotion.off` moves him a step.
 - **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and
   the handle lies aslant in the fist (up to about 60-100 degrees off for a few frames; most of the stroke 0).
 - **Waist at the table's edge**: a Halfling's or Gnome's apron still touches the table top a little.
@@ -76,6 +127,25 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - *Leathers*: Heavy and Void, and Dusk and Wyrm, are close at the size of the fight banner; Sunscale is still the loudest of them. Scales lie one way at a time: at a shoulder's side their rows break in a narrow seam.
 - *Heartsilk's thread* runs along the hem the mask finds: on the Pyromancer's torn hood it breaks into short pieces. *Damask* on Sunsilk and Aetherweave hardly shows at the banner's size (meant to be faint).
 - *A change of tier*: DC3D still builds its own hidden figure for the new gear in one go (100-300 ms the first time).
+
+## Joints (twist3d.js trial, 2026-12-23; measured with tools/afk-heroes/twistcheck.js)
+
+- **Woodcutting, the left hand's roll on the haft is not decided**: over three strokes in a row the left hand's roll about its forearm at
+  the wind-up was 133, 133 and 25 degrees, and after the blow -55 and -118 (the right hand: 20 to 80 every stroke). A fist on a round haft
+  may roll freely and the arm solver takes another roll each stroke; the wrist is wrung by up to 130 degrees. The twist bones spread the
+  roll along the forearm (the wrist ring keeps 0.87 of its area in place of 0.44 to 0.72) but the forearm's skin still turns round. It is
+  the motion's to fix (work3d.js / body3d's putHand: keep the off hand's roll near its rest).
+- **Woodcutting wind-up**: both fists pass before the face, the rolled sleeve covers the mouth from the front (base and orcwork).
+- **Shoulders**: raised or forward arms still dent the vest's shoulder seam and the armpit. The half-way bone only takes points within
+  12 cm of the joint (further out it blew the back up); the bodies' shoulder weights reach over the whole upper back, so a real cure is
+  better weights there (register.py / stage3) or a collar-bone joint, not more bones at run time.
+- **Triangles between arm and trunk**: the image-to-3D meshes are grown together under the arm and between the thighs; those triangles
+  stretch 3 to 7 times their length whatever the skinning (upper arm, thigh and hip rows of twistcheck's edge column).
+- **Rigid armour bends**: pauldrons, vambraces and greaves are skinned like cloth; an elbow or knee guard bends with the joint.
+- **A rolled upper arm or thigh** still wrings the shoulder or hip: their twist bones are made but not used (`AFKTwist.ROLL`): with them the
+  upper arm's rings lost up to a fifth of their area (sleeve points that share the trunk kept the roll, their neighbours did not) and the
+  shoulder blades swelled. A hand rolled more than 115 degrees: the rest stays at the wrist.
+- Each new bind of a body left one skeleton texture on the GPU (after every death or change of look): fixed here (freeOwn).
 
 ## 3D places (house, 2026-12-22)
 
