@@ -2362,6 +2362,56 @@ test('work-fps', async () => {
   check(work > Math.min(fight * 0.75, 50), 'work poses cost frames: ' + work.toFixed(1) + ' vs ' + fight.toFixed(1));
 });
 
+// the recorded chop (motion3d.js, afk/art/motion/chop.js) on the Human and the two ends of the sizes (Half-Orc, Gnome): the clip is the
+// one playing; through a whole stroke the planted ankles stay where they stand (0.002), both fists reach the haft (0.03;
+// 0.075 in the 0.16 s of the strike itself, where a broad body's right arm cannot follow yet), no elbow is straight or knee bent back; the stroke lands with the bit at the trunk's bark (0.02; the old keys bury the head 0.14 deep); and
+// with AFKMotion.off the old keys are back, the pose still reaching
+test('chop-motion', async () => {
+  await ensure();
+  const bad = [];
+  for (const cls of ['warden', 'reaver', 'pyro']) {
+    await workHero(page, cls);
+    await page.evaluate(() => { AFKMotion.off = false; AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'log1' }); });
+    await waitWork(page, 'woodcutting');
+    await waitFn(page, () => { const i = __afk.scene.info(); return !i.heroPending && i.heroBody !== 'dc3d' && i.work.clip === 'chop' && i.work.tool && i.work.tool.art; }, null, 30000);
+    const run = () => page.evaluate(() => new Promise((res) => {
+      const s = __afk.scene, K = s.heroFig.afkWork, r = K.r, T = THREE, tree = AFKWork.TRADES.woodcutting.tree, v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3();
+      const o = { n: 0, slide: 0, arm: 0, gap: 0, quick: 0, elbow: 9, knee: 9, miss: null, clip: null }, ank = [[], []], t0 = performance.now(), i0 = s.info().work.impacts;
+      const tick = () => {
+        const w = s.info().work; o.n++; o.clip = w.clip;
+        if (w.pose === 'woodcutting' && w.blend >= 1 && w.err) {
+          const qk = w.t > -0.2 && w.t < -0.04;   // (the quick of the strike: see WEAK_SPOTS, the broad bodies' right fist)
+          if (qk) o.quick = Math.max(o.quick, w.err[0], w.err[1]); else o.arm = Math.max(o.arm, w.err[0], w.err[1]);
+          r.legs.forEach((L, i) => ank[i].push(L.ankle.getWorldPosition(new T.Vector3())));
+          r.arms.forEach((A) => { o.elbow = Math.min(o.elbow, -A.el.rotation.x); }); r.legs.forEach((L) => { o.knee = Math.min(o.knee, L.knee.rotation.x); });
+          const P = K.tool; if (P) { a.set(0, 0, 0); P.g.localToWorld(a); b.set(0, 1, 0); P.g.localToWorld(b); b.sub(a).normalize(); K.gL.getWorldPosition(v).sub(a); const gp = v.addScaledVector(b, -v.dot(b)).length(); if (qk) o.quick = Math.max(o.quick, gp); else o.gap = Math.max(o.gap, gp); }
+          if (o.miss == null && w.impacts > i0 && w.tip) o.miss = Math.hypot(w.tip[0] - tree.x, w.tip[2] - tree.z) - tree.r;
+        }
+        if (performance.now() - t0 < 3200) return requestAnimationFrame(tick);
+        ank.forEach((l) => { l.forEach((q) => { o.slide = Math.max(o.slide, Math.hypot(q.x - l[0].x, q.z - l[0].z)); }); });
+        res(o);
+      };
+      requestAnimationFrame(tick);
+    }));
+    const N = await run(), who = cls + ': ';
+    if (N.clip !== 'chop') bad.push(who + 'the clip is not playing');
+    if (N.slide > 0.002) bad.push(who + 'a planted foot slid ' + N.slide.toFixed(4));
+    if (N.arm > 0.03 || N.gap > 0.03 || N.quick > 0.075) bad.push(who + 'a fist off the haft ' + N.arm.toFixed(3) + ' / ' + N.gap.toFixed(3) + ', in the strike ' + N.quick.toFixed(3));
+    if (N.elbow < 0.05 || N.knee < 0.05) bad.push(who + 'a joint locked straight: elbow ' + N.elbow.toFixed(2) + ' knee ' + N.knee.toFixed(2));
+    if (N.miss == null || Math.abs(N.miss) > 0.02) bad.push(who + 'the bit is not at the bark as the stroke lands: ' + N.miss);
+    if (cls === 'warden') {
+      await shot(page, '80-chop-motion');
+      await page.evaluate(() => { AFKMotion.off = true; });
+      await waitFn(page, () => __afk.scene.info().work.clip == null, null, 10000);
+      const O = await run();
+      if (O.clip || O.arm > 0.03) bad.push('the old keys with AFKMotion.off: ' + JSON.stringify(O));
+      await page.evaluate(() => { AFKMotion.off = false; });
+      notes.push('chop: bit to bark as it lands ' + N.miss.toFixed(3) + ' (old keys ' + (O.miss == null ? '-' : O.miss.toFixed(3)) + '), feet slide ' + N.slide.toFixed(4) + ', fists ' + N.arm.toFixed(3) + ' / ' + N.gap.toFixed(3));
+    }
+  }
+  check(!bad.length, bad.join(' | '));
+});
+
 test('view-place', async () => {
   await ensure();
   await workHero(page, 'warden');

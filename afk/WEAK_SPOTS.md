@@ -59,6 +59,24 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
 - `hlwork`'s left hand is read as one mitt (fingers bent together). In gnwork the ring and little finger are grown together (art).
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
+- **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
+  - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
+    stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
+    are made by the recipe (`tools/afk-motion/clips/chop.json`), not recorded. No step, no heel lift, no weight going from foot to foot
+    beyond the clip's own few centimetres of the hips.
+  - The elbows are chosen by work3d (`clipHand`: the swing about the shoulder-to-fist line where the forearm rolls least, followed
+    at a limb's pace), not by the clip (its elbow made the fists miss by 20 cm) and not by body3d's own search. The wrist's roll stays
+    under about 85 degrees on every body (the old keys: up to 139 right, 161 left), but in the quick of the strike (0.15 to 0.04 s
+    before the blow) the right wrist still turns 60-100 degrees in one frame on six of the eight bodies, the roll is held to 80 there
+    by letting the haft lie aslant in the fist for those frames, and the right wrist is bent to its limit (66 degrees) for much of the
+    stroke. The right fist is up to 4 cm off its place in the Dwarf's wind-up (arm folded close). Elbows fold to 155 degrees on the
+    small and broad bodies at the top.
+  - In the quick of the strike a broad body's right fist leaves the haft: Half-Orc up to 12 cm, Dwarf 6 cm, for 20-50 ms of some
+    strokes (the arm's solver cannot bring the turned hand there at any elbow; test `chop-motion` allows 0.075 there).
+  - work3d.update costs about 0.9 ms a frame on five bodies (0.25 on the Human, Half-Orc, Elf; the old keys 0.2): the elbow search
+    tries three to twelve arm solutions a hand a frame.
+  - A fast action squeezes the whole stroke (as the old keys were): at the quickest tools it is frantic.
+  - Old and new stand the hero in different places (each by its own impact), so switching `AFKMotion.off` moves him a step.
 - **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and
   the handle lies aslant in the fist (up to about 60-100 degrees off for a few frames; most of the stroke 0).
 - **Waist at the table's edge**: a Halfling's or Gnome's apron still touches the table top a little.

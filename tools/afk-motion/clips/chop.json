@@ -1,0 +1,17 @@
+{
+  "name": "chop",
+  "about": "felling a tree: a forehand chop down and across from over the right shoulder (woodcutting)",
+  "source": "ual2/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb",
+  "clip": "TreeChopping_Loop",
+  "credit": "Quaternius, Universal Animation Library 2 (Standard), TreeChopping_Loop - CC0 1.0",
+  "mirror": false,
+  "lean": 0.7,
+  "impact": "auto",
+  "time": [[-0.80, 0.30], [-0.26, 0.77], [-0.19, 0.84], [0, "loop"], [0.12, 0.12], [0.50, 0.30]],
+  "tool": {
+    "hand": "r", "length": 0.76, "two": 0.10,
+    "cut": [0.72, -0.4, -0.57], "haft": [0.62, -0.1, 0.78], "low": [0.0, -0.2, -0.11], "top": [-0.34, 0.02, 0.24], "topK": 0.85,
+    "cock": 115, "lift": 0.55, "lead": 2.4, "rest": 42, "over": 7, "release": 1.0, "stick": 0.12,
+    "reach": 0.78
+  }
+}

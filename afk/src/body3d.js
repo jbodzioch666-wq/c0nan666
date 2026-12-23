@@ -655,7 +655,7 @@
         tool: function (i, key, list, o) { var H = B.hands[i]; if (!H) return null; if (!H.cache[key]) H.cache[key] = gripOn(H, list.map(function (e) { return [e[0], new T.Matrix4().makeScale(1 / H.mu, 1 / H.mu, 1 / H.mu).multiply(e[1])]; }), null, o); return (H.work = H.cache[key]); },
         rod: function (i, r) { var H = B.hands[i]; if (!H) return null; var key = 'rod' + r; if (!H.cache[key]) H.cache[key] = gripRod(H, r); return (H.work = H.cache[key]); },
         free: function (i) { if (B.hands[i]) B.hands[i].work = null; },
-        put: function (fo, A, i, at, dir, pole, thumb) { var H = B.hands[i], W = H.work || H.neutral; return putHand(fo, B, A, H, W.c, at, dir, pole, null, thumb); },
+        put: function (fo, A, i, at, dir, pole, thumb, fix) { var H = B.hands[i], W = H.work || H.neutral; return putHand(fo, B, A, H, W.c, at, dir, pole, null, thumb, fix); },   // (fix: the elbow as `pole` has it, not sought; a number: and that share of the turn at most)
         // (the way across the palm, toward the thumb, world)
         line: function (i, out) { var H = B.hands[i]; return out.copy(H.a).applyQuaternion(H.joint.getWorldQuaternion(HT)); },
         // (the palm laid on something, facing `way`)
@@ -666,7 +666,7 @@
     // the hand turned so the line across its palm (or `line`) runs along `dir` (thumb -1: the thumb to the butt), the fist's middle c
     // at `at`. The elbow is swung round from where `pole` has it to where the wrist bends least: sought wide when a hand takes hold, then
     // followed a little a frame
-    function putHand(fo, B, A, H, c, at, dir, pole, line, thumb) {
+    function putHand(fo, B, A, H, c, at, dir, pole, line, thumb, fix) {
       var y = new T.Vector3(), L = limb(B, A), was = L.fist, la = line || H.a, S = H.sw, H1 = B.e.dcH || 0.86, pw = new T.Vector3(), p0 = new T.Vector3().fromArray(pole);
       armFrame(fo, A); (SO.e0 = SO.e0 || new T.Quaternion()).copy(SO.Pq).multiply(A.sh.quaternion).multiply(A.el.quaternion);
       var ax = at.clone().sub(SO.S).normalize().applyQuaternion(SO.Fq.clone().invert());
@@ -679,17 +679,18 @@
         return { E: 25 * err / H1 + 2 * off * off + 0.5 * bend * bend + 0.08 * tw * tw + 0.05 * psi * psi, err: err, off: off, psi: psi };
       };
       var best = null, R, n, scan = function () { best = null; for (n = -6; n <= 6; n++) { R = go(n * 0.28); if (!best || R.E < best) { best = R.E; S.goal = n * 0.28; } } };
-      if (S.fresh) { scan(); S.psi = S.goal; S.fresh = false; }
+      if (fix) S.psi = S.goal = 0;
+      else if (S.fresh) { scan(); S.psi = S.goal; S.fresh = false; }
       else if (Math.abs(S.goal - S.psi) > 0.05) S.psi += Math.max(-0.05, Math.min(0.05, S.goal - S.psi));
       else {
         R = go(S.psi); best = R.E; S.n++;
         var q1 = Math.max(-1.7, Math.min(1.7, S.psi + (S.n & 1 ? 0.04 : -0.04))), bad = R.off > 0.45 || R.err > 0.01 * H1; R = go(q1); if (R.E < best - 1e-4) { best = R.E; S.psi = q1; }
         S.goal = S.psi; if (bad && S.n % 16 === 0) { var b0 = best; scan(); if (best > b0 * 0.7) S.goal = S.psi; }   // (stuck: sought wide again now and then, and gone over to smoothly)
       }
-      R = go(S.psi);
+      var cap = typeof fix === 'number' ? fix : 1; R = go(S.psi, cap);   // (fix as a number: no more than that share of the hand's turn)
       // (a bent wrist falls short of the thing: only as far bent as still reaches it)
-      var tol = 0.016 * H1, f0; if (R.err > tol) { f0 = 0; var f1 = 1; for (n = 0; n < 6; n++) { var fm = (f0 + f1) / 2; if (go(S.psi, fm).err > tol) f1 = fm; else f0 = fm; } R = go(S.psi, f0); if (R.err > tol * 1.2) { var R0 = go(0, 0); if (R0.err > R.err) R = go(S.psi, f0); else R = R0; } }
-      L.fist = was; H.off = R.off; H.f = f0 == null ? 1 : f0; setArm(A);
+      var tol = 0.016 * H1, f0; if (R.err > tol) { f0 = 0; var f1 = cap; for (n = 0; n < 6; n++) { var fm = (f0 + f1) / 2; if (go(S.psi, fm).err > tol) f1 = fm; else f0 = fm; } R = go(S.psi, f0); if (R.err > tol * 1.2) { var R0 = go(0, 0); if (R0.err > R.err) R = go(S.psi, f0); else R = R0; } }
+      L.fist = was; H.off = R.off; H.f = f0 == null ? cap : f0; setArm(A);
       return R.err;
     }
     // the hand's turn that brings its own line `la` onto a world direction: the forearm rolled first, as far as it rolls, the wrist bent for the rest

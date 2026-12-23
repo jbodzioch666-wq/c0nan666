@@ -486,7 +486,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -903,6 +903,20 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     metal on the head), `landmarks.py` + `spec/<key>.json` (joints by hand on a grid image), `stage3.py` (Blender:
     armature by DC3D joint names, heat weights, the surcoat / skirt rule 0.82 hips + 0.18 thigh kept off the hands,
     smoothing, rig.json), `pack.py` (the JS file); `run1/2/3.sh` and `view.sh` wrap them.
+  - `motion3d.js` (AFKMotion, used by work3d; loaded before it): recorded motion for the people's rig. A clip is
+    `afk/art/motion/<name>.js` (`AFKMotionData[name]`, made offline by `tools/afk-motion/retarget.py` from a CC0 clip and a
+    recipe; its README says how to add one): keys around the impact at 0, channels free of any skeleton's sizes (pelvis and
+    feet in leg lengths, fists from their shoulders in arm lengths, turns from the rest pose). `clip(name)` (script
+    injection, null until it has come), `sample`, `body(clip, t, M, vr, life)` (the pose for a body of those lengths, this
+    stroke's small differences `vary(clip, stroke)`, a breath and an easing grip between strokes). A trade with `clip` in
+    work3d's `TRADES` (woodcutting: `chop`, Quaternius UAL2 `TreeChopping_Loop`) is posed by it (`clipPose`): hips, chest
+    and head set, the legs worked out to the clip's planted feet (soles turned flat), the right fist's path and the haft
+    from the clip, then the usual arm searches and `clipHand` (each elbow swung to where the forearm rolls least, the roll held
+    under 80 degrees: body3d's `put(..., fix)` takes the elbow as given, a number the share of the hand's turn); corrections: the head of the tool held where it struck while it is in the
+    wood (this body's own impact point, which `place()` stands the hero by), the grip drawn in where the second hand could
+    not reach, the hips lowered where a leg is short. `AFKMotion.off = true`, `window.__afkOldChop` or `?oldchop` bring the
+    trade's old keys back to compare. `info().work.clip`. Test `chop-motion`; `tools/afk-motion/` (`shoot.js`, `sheet.py`,
+    `measure.js`: stills, a side-by-side animation and one stroke in numbers, old against new).
   - `work3d.js` (AFKWork, used by scene3d): the hero at work. Per trade (`TRADES`) a motion of keyed poses on the DC3D
     rig (hips, torso, head, legs by IK to planted feet, arms by IK to the tool's grip and an off-hand target; damped
     least squares with joint limits and seeded retries), timed to the rules' gatherStart / craftStart (`cycle(dur)`;
