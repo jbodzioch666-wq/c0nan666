@@ -507,3 +507,34 @@ side renders (pictures.sh, last part), then `lay paint`. Work folder `~/Tools/co
 - `shorttip.py`: hands3d.js follows a hand 0.28 m along the skin; the end of a longer finger stays with the palm and a closed fist shows it as a spike.
 - The atlas (`UVRELAX` in stage2.py): no piece is larger in it than on the body; one sliver of four points once took the whole atlas.
 - Left as they are: warden3's shoulder turrets are stubs, not towers (seeds 7 and 42 were tried).
+
+## The Vowblade's other three shapes, and how to do the next class (looks/, 2026-12-23)
+
+`vow1` (the Squire, tiers 1-3), `vow3` (the Oathkeeper, 7-9), `vow4` (the High Vow, 10-12), beside `vow` (4-6). Prompts, seeds and picks: `looks/pictures_vow.sh`. Work folder `~/Tools/comfy-gen/afk-looks2/vow/body` (p pictures,
+r picks, m models, o renders, s FLUX's sides, b build, h the head). All numbers of a body stand in files of its own: `p_` (script), `off_`, `put_`, `emb_`, `mat_`, `finger_`, `tip_`, `hang_<body>.json` in looks/, joints in `spec/<body>.json`.
+What was new against the Shieldwarden's: the head is not made again and not decimated again, it is the present body's own, point for point.
+1. `keephead.py cut <present body>.js h/head.npz '{...}'` (`keep_vow.json`): head, beard, braids and hair out of the game file. Look at the picture beside it.
+2. FLUX edits of the design (4-5 seeds): "Keep this picture as it is ... Change these things only": the man shorn and clean-shaven (else hair and beard are baked into the plate), open hands with five separate fingers, neutral satin
+   steel, flat light. What FLUX will not do (make a spike shorter) `squash.py` does in the picture, one more edit cleans it.
+3. TRELLIS from the cut-out (seed 42 did for all three). Then the back: `rawview.py model.glb out.png` renders the model from behind and FLUX makes a photograph of that render. An invented back has its plates elsewhere.
+4. `spec/<body>.json` from the present body's; look at `b/<body>_jov.png`. `modelview.py b <body>` lists the few flat colours TRELLIS gave the materials: they go into `mat_<body>.json` `model`, which decides what is steel, cloth, skin.
+5. `body.sh <workdir> <body> model head low paint`, look, `sides`, FLUX over the two sides, `lay paint`. Only model, head, low and FLUX need the graphics card. `mat` alone after a change in `mat_` or `put_`; `weigh mat` after one
+   in `finger_`, `tip_` or `hang_`.
+Traps:
+- `register.py` runs while the picture's own head is still on the model; after `headoff.py` the pictures slid and the star came out skewed.
+- `emblem.py`: a star that TRELLIS raised to a pyramid needs `deep` 0.06 and `lean` 0.3 (only 16 mm were moved before); an emblem with glare in the picture gets its outline by hand (`poly`), else it has holes.
+- Hands: `handcheck.js b <body>` says how hands3d.js reads them. "Not followed" points are a spike on the closed fist: `tip_`. Only labels 0 and -1 is a mitt: `finger.py b <body> find R '[[tip], [knuckle]]'` seeks a turn of the index of a
+  few mm that gives five fingers.
+- Heat weights give what hangs beside a hand (a strip of a plate skirt, a tasset) to the hand; it flew with the fist. `strayarm.py` gives it back to the hips (what the surface joins to the hand within 0.17 m of the arm's line is the arm's; 0.13 took
+  thumb tips); only below the wrist, or a bracer's flare tears. A strip grown together with a thumb: `stray_<body>.json` {"not": [box], "cut": 1}; take the box's edge from a picture of the hand, 3 cm too far takes the thumb. `weigh` always starts from `_rig_s3.json`.
+- Mat boxes: plain ones come first, "after" the vote among neighbours, "last" after `model` (a patch the TRELLIS model itself has). They change the material and its colour; leather is dyed by `dye` (not over the greaves: it repaints steel too).
+- Size: 42000 triangles of which the head is 18200; `quality` in `p_<body>.sh` (WebP colour, normal, metal) keeps a file near 2.6 MB.
+- The kept head has no neck: `off_` leaves a stump, drawn in, under the hair. A cut beard ends square: `taper` in `put_`.
+
+What the last look at the three bodies added:
+
+- `roundtip.py` (`round_<body>.json`): a thumb or finger end that a cut left flat or pointed is taken off and a clean round end built. Too long an end stands off the shield strap: `info().heroGear.hands` gap under 0.008.
+- `matmap.py` `hands2`: bare hands all skin, the pictures' dark red undersides brought up to the lit side (they looked like wedges beside the face), leather flecks off bare arms. A box to skin keeps the paint where it is skin already.
+- `matmap.py` `poly` with kind `mail`: ring mail inside an outline keeps its own dark paint and is nearly no metal. As steel it takes the tier's plate and mirrors the sky: it came out white. `mail` its brightness.
+- `matmap.py` `crisp`: quilting and folds that the evened light washed out, drawn stronger (vow1 2.8).
+- `keephead.py` put `drop` (loose hair strands), `press` (a collar's back pushed in where it pokes through the hair). Bare neck between hair and pauldron reads as a hole from behind: a `cloth` box, stage `last`.
