@@ -1218,7 +1218,7 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
     changes. `migratedFrom: 3`.
 - **UI follow-up**: the realm pages got their 3D places 2026-12-22; the Exchange's mounts and wolf coats are kept (`realm.owned`); the coats show in fights and in the kennel (2026-12-22).
 - **Later**: the quest tracker could also list a second quest.
-- **Assets follow-up**: most v2 icons are still missing from `afk/icons/` (the screen falls back to initials).
+- Icons are complete (2026-12-22): every bag key, gear base, tool and collectible, and all a session asks for on the 31 pages (`ui.iconKeys()`), has a picture. Tiers 6-7, 8-9 and 10-12 share one.
 
 Code and patterns to borrow (read only): Depthcrawl Heroes in `~/depthcrawl-heroes`. (Depthcrawl Idle, which AFK's
 scenery3d.js and fx3d.js came from, is retired and its branch deleted.)

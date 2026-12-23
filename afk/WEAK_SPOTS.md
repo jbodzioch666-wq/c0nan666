@@ -127,5 +127,4 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 - Realistic bodies: all eight classes and all eight races are done (the Dragonborn Lanternbearer and the Dragonborn work
   body 2026-12-21, the last). DC3D's figure is now only the fallback when `AFKBody.pick` gives nothing.
-- Most v2 icons are missing from `afk/icons/` (tiles fall back to initials).
 - The quest tracker could list a second quest.
