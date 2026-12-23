@@ -66,6 +66,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Leather apron**: flat facets at its hips; its side corners stand off the hip a little from behind.
 - *Finishes by tier (finish3d.js)*: without a `tex.glow` picture all trim glows with Worldheart, the sword's guard and pommel too. Aetherite and Sunsteel are close at the size of the fight banner: warm
   white steel with gold; the scrollwork only reads close up. The finish costs about 0.45 ms a frame more than the plain steel (hero alone, banner size).
+- *Shieldwarden's looks*: Guardian - the shoulder turrets are stubs, the cloth behind the knees has ragged edges in a long stride, gold blotchy on some shoulder edges, the helm's breathing holes
+  uneven. Champion - a cloth-like weave on the skirt plates close up, a pale squiggle on one greave, a dark hole in the breast's flame. Recruit - the right back strap breaks off at the shoulder blade, the quilting
+  is faint, red specks on the bracers. Flat steel and blades seen square on look nearly black in a fight (they mirror the dark ground). The icons of the gear do not follow the new looks.
 - *A change of tier*: DC3D still builds its own hidden figure for the new gear in one go (100-300 ms the first time).
 
 ## 3D places (house, 2026-12-22)

@@ -493,3 +493,17 @@ edited away (edit.py seed 64300: "Keep this exact picture of the horse ... Only 
 - `cape.py`: a cape made whole in code (sheet, folds, hem) with the embroidery of a flat FLUX picture of its border.
 - packgear.py packs `<name>_mask.png` and `_glow.png` when they are there and writes `tex.lum`.
 - Looking: `sheet.js` (pieces beside their pictures, `--maps`, `--studio`), `worn.js` (the hero in a fight, `--fit` to try numbers).
+## The Shieldwarden's other three shapes (looks/, 2026-12-22)
+
+`warden1` (Recruit, tiers 1-3), `warden3` (Guardian, 7-9), `warden4` (Champion, 10-12), beside `warden` (4-6). `looks/pictures.sh` has every prompt, seed and pick; `bash looks/body.sh <workdir> <body> model head low paint sides`, FLUX over the
+side renders (pictures.sh, last part), then `lay paint`. Work folder `~/Tools/comfy-gen/afk-warden-grand/body`. The head is the present warden's (`h/human4.npz`), never made again.
+- Seeds of TRELLIS: warden4 7 (of 7, 42), warden3 42 (of 7, 42; from the picture with a plain breast), warden1 11 (of 3, 7, 11, 42).
+- An emblem from TRELLIS is a lump. `plain.py` paints it out of the picture first, the model is made with a plain breast, `emblem.py` cuts it out of the picture again: its outline, metal and relief go into the maps at the texture's own
+  sharpness. `backemblem.py` puts the front's emblem on the back's picture. `press.py` lays a round plate that came out as a half ball down.
+- `matmap.py` says what each texel is made of (steel, gold, dyed cloth, skin, the rest) and writes mr, tex.mask and tex.glow from one answer; all its options are in its header. A picture's edge or shadow misleads by colour alone: `own` asks
+  the TRELLIS model, `plates` says where the only steel is, `belt`, `box` and `dye` are for what is left.
+- `collar.py` moves a high collar out to the new head's neck and takes the model's own beard away (the grey beard counted as steel and showed through the mouth).
+- `hang.py`: cloth that hangs behind the knees lower than the plates over it is stuck to the shins by heat weights and tears in a stride.
+- `shorttip.py`: hands3d.js follows a hand 0.28 m along the skin; the end of a longer finger stays with the palm and a closed fist shows it as a spike.
+- The atlas (`UVRELAX` in stage2.py): no piece is larger in it than on the body; one sliver of four points once took the whole atlas.
+- Left as they are: warden3's shoulder turrets are stubs, not towers (seeds 7 and 42 were tried).

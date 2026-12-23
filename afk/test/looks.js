@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Depthcrawl AFK - a sheet of a class's looks by material tier, side by side in the game's own light (no test: a picture to look at).
  *   node afk/test/looks.js [--class=warden] [--tiers=1-12] [--view=front|back|side|left] [--close[=chest|head|legs|gear]] [--mix=chest:12,head:1,weapon:7,offhand:4] [--no=head,offhand]
- *        [--size=WxH a figure] [--per=6 a row] [--light=forest|dungeon] [--rest] [--art=DIR] [--out=FILE.png]
+ *        [--size=WxH a figure] [--per=6 a row] [--light=forest|dungeon] [--rest] [--pose=JSON] [--art=DIR] [--out=FILE.png]
  * --tiers takes lists too (4,5,6). --mix: those slots at those tiers, the rest at the column's. --no: slots left empty. --rest: the portraits' stance.
  * --art=DIR: hero art files taken from there first (art not merged yet); a file that is nowhere is stood in for by the class's nearest shape.
  * Default out: %TEMP%/afk-shots/looks-<class>[-view].png. Playwright as in browser.test.js. */
@@ -21,6 +21,7 @@ const out = path.resolve(opt('out', path.join(process.env.TEMP || '.', 'afk-shot
   if (art) await p.route(/\/art\/heroes\/\w+\.js/, (r) => { const f = path.join(art, path.basename(new URL(r.request().url()).pathname)); return fs.existsSync(f) ? r.fulfill({ path: f, contentType: 'text/javascript' }) : r.continue(); });
   await p.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
   await p.waitForFunction(() => window.AFKScene && window.AFKBody && window.DC3D && window.__afk);
+  if (opt('pose', null)) await p.evaluate((o) => { window.__afkPose = { idle: o }; }, JSON.parse(opt('pose')));   // (--pose: a stance to try, body3d's pose.idle)
   const res = await p.evaluate(async (q) => {
     const T = THREE, D = AFK_DATA, K = D.CLASSES[q.cls], F = D.FAMILIES[K.fam].bases, cols = q.per, rows = Math.ceil(q.tiers.length / cols), LB = 54, dpr = 1;
     const cv = document.createElement('canvas'), R = DC3D.renderer({ canvas: cv, antialias: true, shadows: true, pixelRatio: dpr, preserveDrawingBuffer: true }); R.setSize(q.W, q.H, false); 

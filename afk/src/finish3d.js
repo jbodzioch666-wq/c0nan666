@@ -32,7 +32,7 @@
     /* 4 Moonsilver  */ { plate: ['#939eaf', 0.3, 0.94], trim: ['#7c89a2', 0.3], det: 0.8, edge: ['#f4f8ff', 0.4], grime: ['#2e333d', 0.6, 0.05], mott: 0.15, sheen: ['#a8c4f4', 0.25], refl: 0.95 },
     /* 5 Dragonglass */ { plate: ['#0a1c16', 0.13, 0.6], trim: ['#48685a', 0.24], det: 0.4, edge: ['#3d7a62', 0.4], grime: ['#030c08', 0.5, 0.1], mott: 0.4, sheen: ['#2f9c74', 0.45], refl: 2.2 },
     /* 6 Stormsilver */ { plate: ['#4e5b6c', 0.32, 0.9], trim: ['#a3b0c2', 0.3], det: 0.6, edge: ['#c4d4e8', 0.4], grime: ['#1c232e', 0.6, 0.05], mott: 0.12, dam: 1, sheen: ['#7c98c0', 0.25], refl: 1.0 },
-    /* 7 Duskgold    */ { plate: ['#6e5128', 0.38, 0.88], trim: ['#2a1f18', 0.42], det: 0.75, edge: ['#c4a262', 0.5], grime: ['#22160a', 0.85, 0.4], mott: 0.5, eng: ['#2a1a09', 0.45, 0], refl: 1.0 },
+    /* 7 Duskgold    */ { plate: ['#5a3c1c', 0.4, 0.88], trim: ['#2a1f18', 0.42], det: 0.75, edge: ['#c4a262', 0.5], grime: ['#22160a', 0.85, 0.4], mott: 0.5, eng: ['#2a1a09', 0.45, 0], refl: 1.0 },
     /* 8 Sunsteel    */ { plate: ['#a08a5e', 0.2, 0.95], trim: ['#cf8c1e', 0.24], det: 0.7, edge: ['#fff2d4', 0.35], grime: ['#3d3122', 0.55, 0], mott: 0.1, eng: ['#7a5a28', 0.35, 0], sheen: ['#ffb650', 0.45], refl: 1.1 },
     /* 9 Voidiron    */ { plate: ['#1a1522', 0.32, 0.82], trim: ['#b2b5c6', 0.28], det: 0.55, edge: ['#6f6288', 0.6], grime: ['#0a0710', 0.5, 0.15], mott: 0.4, eng: ['#6a5a94', 0.35, 0], sheen: ['#6a48a8', 0.4], refl: 1.35 },
     /* 10 Starmetal  */ { plate: ['#15243a', 0.22, 0.88], trim: ['#cc9128', 0.24], det: 0.55, edge: ['#6884a8', 0.4], grime: ['#070f1a', 0.5, 0], mott: 0.25, sheen: ['#3c6cb0', 0.35], spk: 1, refl: 1.4 },
@@ -43,7 +43,7 @@
   var FAMILIES = { metal: METAL, hide: null, cloth: null };
   // the class's own dye by tier: the Shieldwarden's reds, from faded brick to deep crimson, near black with Voidiron and Worldheart
   var CLOTH = {
-    warden: ['#6e3a2e', '#5a2c28', '#48191c', '#46131a', '#38111a', '#3f131e', '#43180f', '#4c1016', '#1c1019', '#440e19', '#460e15', '#180d0e']
+    warden: ['#4e2420', '#4c2220', '#48191c', '#46131a', '#38111a', '#3f131e', '#43180f', '#4c1016', '#1c1019', '#440e19', '#460e15', '#180d0e']
   };
   // a class's own changes to a tier's finish: { cls: { tier: { field: value } } }
   var OVER = {};

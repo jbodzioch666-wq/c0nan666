@@ -64,7 +64,9 @@
     // screen's pictures wear that. A shape: { from: its first tier, key: its body, set: its pieces with their own `fit` (metres; over FIT; `fit.helm.closed`:
     // a visor over the whole face), stray?, headw?: its body's own numbers in place of the class's in STRAY / HEADW }. A piece left out is not worn.
     warden: { cls: 'warden', people: 'human', key: 'warden', bare: 'base', show: 4,
-      set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield', fit: { helm: { closed: true } } },
+      set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield', fit: { helm: { closed: true } },
+        // (between blows the shield arm let down a little: the fist behind the shield, not beside the chin)
+        pose: { idle: { o: { sh: [0.42, 0, 0.15] } } } },
       shapes: [
         { from: 1, key: 'warden1', set: { helm: 'warden1_helm', weapon: 'warden1_sword', shield: 'warden1_shield', fit: { helm: { closed: false, w: 1.58, sy: 0.8, top: 0.018, shrink: 0.95 }, weapon: { len: 0.88 }, shield: { h: 0.62 } } } },
         { from: 4, key: 'warden', set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield', fit: { helm: { closed: true } } } },
@@ -188,7 +190,7 @@
   var SHAPE = {}, OWNER = {};   // body key -> { d: the class's design, s: its shape }; art file name -> the class whose piece it is (finish3d.js dyes by it)
   (function () { for (var k in BODIES) { var d = BODIES[k]; (d.shapes || [{ from: 1, key: d.key, set: d.set }]).forEach(function (s) { SHAPE[s.key] = { d: d, s: s }; OWNER[s.key] = d.cls; names(s.set).forEach(function (n) { OWNER[n] = d.cls; }); }); } })();
   // a table's entry for a body: the shape's own number, the key's, else that of the class's design
-  function by(tab, key, own) { var q = SHAPE[key]; return q && q.s[own] !== undefined ? q.s[own] : tab[key] !== undefined ? tab[key] : q ? tab[q.d.key] : undefined; }
+  function perBody(tab, key, own) { var q = SHAPE[key]; return q && q.s[own] !== undefined ? q.s[own] : tab[key] !== undefined ? tab[key] : q ? tab[q.d.key] : undefined; }
   function shapeAt(cls, tier) { var d = design(cls), o = null; if (d && d.shapes) d.shapes.forEach(function (s) { if (!o || (tier || 1) >= s.from) o = s; }); return o; }
   function showTier(cls) { var d = design(cls); return d && d.show || 1; }
   // files that were asked for and are not there (told once): the class's nearest shape that has the piece stands in
@@ -306,7 +308,7 @@
     // drawn out to a spike up to the raised arm in a cast): further than STRAY from the forearm's line, that weight goes to the hips, or
     // above the waist to the chest. (metres of a 1.75 m body: each body's gap between its sleeve and its strays)
     function unstray(key, d, g, k) {
-      var lim = by(STRAY, key, 'stray'); if (!lim) return; lim *= (d.h || 1.75) / 1.75;
+      var lim = perBody(STRAY, key, 'stray'); if (!lim) return; lim *= (d.h || 1.75) / 1.75;
       var pa = g.attributes.position, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, H = d.hosts, hips = H.indexOf('hips'), chest = H.indexOf('torsoIn'), P = new T.Vector3(), A = new T.Vector3(), B = new T.Vector3(), Q = new T.Vector3();
       [['R', -1], ['L', 1]].forEach(function (q) {
         var e = H.indexOf('el' + q[1]), h = H.indexOf('hand' + q[1]); A.fromArray(d.joints['el' + q[0]]); B.fromArray(d.joints['hand' + q[0]]).sub(A);
@@ -481,7 +483,7 @@
       if (fig.afkWork && fig.afkWork.r === r) { fig.afkWork.gR.position.y = r.afkGripY[0]; fig.afkWork.gL.position.y = r.afkGripY[1]; }
       // the body's own head (the points the head bone carries, in the head joint's frame, as bound): work3d seats its hats on it - DC3D's
       // own head mesh, hidden inside, is smaller and lower than a crested or long-haired head (the Dragonborn's cap sat over its eyes)
-      var HW = by(HEADW, key, 'headw'), hb0 = headBox(d, mesh, r); if (hb0) { r.afkHeadBox = [hb0.min.x, hb0.min.y, hb0.min.z, hb0.max.x, hb0.max.y + (hb0.max.y - hb0.min.y) * (HW ? HW[2] : 0), hb0.max.z - (hb0.max.z - hb0.min.z) * (HW ? HW[3] : 0)]; B.headBoxOf = r; } r.afkHatTip = HW ? HW[4] : 0;
+      var HW = perBody(HEADW, key, 'headw'), hb0 = headBox(d, mesh, r); if (hb0) { r.afkHeadBox = [hb0.min.x, hb0.min.y, hb0.min.z, hb0.max.x, hb0.max.y + (hb0.max.y - hb0.min.y) * (HW ? HW[2] : 0), hb0.max.z - (hb0.max.z - hb0.min.z) * (HW ? HW[3] : 0)]; B.headBoxOf = r; } r.afkHatTip = HW ? HW[4] : 0;
       // (the head's points and their share of the head bone, with the way from the bound body to the head joint: tuckHead works from these)
       var fr0 = freeOf(d), hi0 = d.hosts.indexOf('head'), si0 = g.attributes.skinIndex, sw0 = g.attributes.skinWeight, hw0 = [];
       for (var v0 = 0; v0 < si0.count; v0++) { var hq = 0; for (var j0 = 0; j0 < 4; j0++) if (si0.getComponent(v0, j0) === hi0) hq += sw0.getComponent(v0, j0); if (hq > 0.05 && !(fr0 && fr0[v0] === 1)) hw0.push([v0, Math.min(1, hq), !!fr0 && fr0[v0] === 2]); }
@@ -489,7 +491,7 @@
       r.afkTuck = function (obj) { if (!(B.shown && B.shown.helm)) tuckHead(B, obj, { gap: 0.012 * kb, low: 0.12 }); };   // (work3d's hats)
       // (the head's points in the head joint's frame, for a hat's brim)
       r.afkHeadPts = function () { var o = [], pa9 = g.attributes.position; hw0.forEach(function (e) { if (e[1] > 0.6) o.push(new T.Vector3().fromBufferAttribute(pa9, e[0]).applyMatrix4(B.headSkin.toHead)); }); return o; };
-      if (by(SKIRTS, key, 'skirt')) skirt(B, { r: r, fo: fo, k: kb, J: J, d: d, mesh: mesh, Lr: Lr, Ll: Ll });
+      if (perBody(SKIRTS, key, 'skirt')) skirt(B, { r: r, fo: fo, k: kb, J: J, d: d, mesh: mesh, Lr: Lr, Ll: Ll });
       // the set's gear
       var ctx = { chest: opt.chest, g: g, fig: fig, r: r, fo: fo, k: k, kb: kb, real: (E.dcH || 0.86) / UPM, J: J, d: d, mesh: mesh, bones: bones, key: key, unit: unit, Ar: Ar, Al: Al, Lr: Lr, Ll: Ll };
       r.afkApron = function (g0, mats) { return wearApron(B, ctx, g0, mats); };
@@ -813,10 +815,10 @@
       if (!bb) return;
       var u = c.unit(r.head), mpu = u / c.k;   // metres per head unit
       var F = fitOf(c.set, 'helm', c.real), on = F.on && F.on[c.key]; if (on) for (var kk in on) F[kk] = on[kk];
-      var hw = (bb.max.x - bb.min.x) * mpu * (by(HEADW, c.key, 'headw') || [1])[0], pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
+      var hw = (bb.max.x - bb.min.x) * mpu * (perBody(HEADW, c.key, 'headw') || [1])[0], pb = P.box, aw = pb[3] - pb[0], ah = pb[4] - pb[1];
       var s = F.w * hw / aw;
       // (tipped about its own middle; its height and depth by their own factors)
-      var W = by(HEADW, c.key, 'headw') || [1, 0], cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2 - W[1] / mpu, top = bb.max.y * mpu + F.top - (W[5] || 0);
+      var W = perBody(HEADW, c.key, 'headw') || [1, 0], cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2 - W[1] / mpu, top = bb.max.y * mpu + F.top - (W[5] || 0);
       var sy = s * (F.sy || 1), sz = s * (F.sz || 1);
       if (F.seat) {   // (a piece worn on the skull itself, a cap or a circlet: its rim round the head as wide and deep as that is where the rim lies - no ears, horns or hair knot counted)
         var S = F.seat, yR = bb.max.y * mpu - (W[5] || 0) - (F.at || S.at), q = [], zl = 1e9, zh = -1e9; B.headSkin.w.forEach(function (e) { if (e[1] < 0.6 || e[2]) return; V1.fromBufferAttribute(B.headSkin.g.attributes.position, e[0]).applyMatrix4(B.headSkin.toHead).multiplyScalar(mpu); if (Math.abs(V1.y - yR) > 0.015) return; q.push([V1.x, V1.z]); if (V1.z < zl) zl = V1.z; if (V1.z > zh) zh = V1.z; });
@@ -1524,7 +1526,7 @@
     // the raised hood on this head: its opening round the face, sized by the head as a helm is, its foot left where the mantle's collar is
     function seatHood(B, c, HO, F) {
       var bb = headBox(c.d, c.mesh, c.r); if (!bb) return;
-      var H = by(HEADW, c.key, 'headw') || [1, 0], a = new T.Vector3(), lo = new T.Vector3(1e9, 1e9, 1e9), hi = new T.Vector3(-1e9, -1e9, -1e9), pa = B.headSkin.g.attributes.position, N = c.J.neck, k = c.k, i, hair = hairOf(c.key, c.d);
+      var H = perBody(HEADW, c.key, 'headw') || [1, 0], a = new T.Vector3(), lo = new T.Vector3(1e9, 1e9, 1e9), hi = new T.Vector3(-1e9, -1e9, -1e9), pa = B.headSkin.g.attributes.position, N = c.J.neck, k = c.k, i, hair = hairOf(c.key, c.d);
       B.headSkin.w.forEach(function (e) { if (e[1] < 0.6 || (hair && hair[e[0]])) return; a.fromBufferAttribute(pa, e[0]); lo.min(a); hi.max(a); });
       var h1 = -1e9, w0 = 1e9, w1 = -1e9, z0 = 1e9, z1 = -1e9, yf = N.y + 0.12 * k; for (i = 0; i < HO.n; i++) { h1 = Math.max(h1, HO.P[i * 3 + 1]); if (HO.P[i * 3 + 1] > yf) { w0 = Math.min(w0, HO.P[i * 3]); w1 = Math.max(w1, HO.P[i * 3]); z0 = Math.min(z0, HO.P[i * 3 + 2]); z1 = Math.max(z1, HO.P[i * 3 + 2]); } }
       // (the ears and horns are drawn in under the hood: only the skull counts)
