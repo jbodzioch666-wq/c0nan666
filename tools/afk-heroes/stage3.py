@@ -89,7 +89,8 @@ if sk:
     zlo, zhi, R = sk[:3]
     dR = segd(V, J['hipR'], J['kneeR']); dL = segd(V, J['hipL'], J['kneeL'])
     d = np.minimum(dR, dL); side = np.where(dR < dL, HOSTS.index('hip-1'), HOSTS.index('hip1'))
-    inz = np.clip((zhi - V[:, 2]) / 0.05, 0, 1) * np.clip((V[:, 2] - zlo + 0.02) / 0.04, 0, 1)
+    zl = np.where(V[:, 1] > 0.5 * (J['kneeR'][1] + J['kneeL'][1]) + 0.04, sk[4], zlo) if len(sk) > 4 else zlo   # (a fifth number: how far down the cloth hangs behind the legs)
+    inz = np.clip((zhi - V[:, 2]) / 0.05, 0, 1) * np.clip((V[:, 2] - zl + 0.02) / 0.04, 0, 1)
     # (not the hands and forearms, which hang at the hem's height in the A-pose: only within the body's width, away from the arms)
     da = np.minimum.reduce([segd(V, J['el' + s], J['wr' + s]) for s in 'RL'] + [segd(V, J['wr' + s], J['hand' + s]) for s in 'RL'])
     k = inz * np.clip((d - R) / 0.03, 0, 1) * np.clip((0.30 - np.abs(V[:, 0])) / 0.04, 0, 1) * np.clip((da - 0.10) / 0.04, 0, 1)

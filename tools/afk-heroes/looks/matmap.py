@@ -5,7 +5,9 @@ with most of its neighbours on the surface. Writes <name>_mr.png (G roughness, B
 form), <name>_col.png again with the studio's broad light taken out of steel, gold and cloth (their fine drawing stays), <name>_glow.png when asked, and
 <name>_mat.jpg to look at. json: steel [greatest colour, least brightness], gold [h0, h1, least colour, least brightness], cloth [h0, h1, least colour],
 even [share of the broad light taken out of steel, gold, cloth], size (m, what is broad), tone [brightness steel, gold, cloth (linear means)], sat [colour kept],
-box [[kind, x0, y0, z0, x1, y1, z1, what] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, emboss (how strongly the
+box [[kind, x0, y0, z0, x1, y1, z1, what] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
+(the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
+rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
 gold stands out in the normal map). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
@@ -54,6 +56,21 @@ for i in range(9):   # the emblems cut out of the pictures (emblem.py): outline,
     dm = ndimage.distance_transform_edt(e['m'] < 0.5) / k; s_ = lambda a: ndimage.map_coordinates(a, [v, u], order=1, mode='nearest'); near = np.where((Nq[:, 2] * sg > 0.2) & (Q[:, 2] * sg > 0) & ~BU & (s_(dm) < 0.02) & (u > u0) & (u < u1) & (v > v0) & (v < v1))[0]
     zz = Q[near, 2] * sg; cell = (u[near] / 6).astype(int) * 10000 + (v[near] / 6).astype(int); _, inv = np.unique(cell, return_inverse=True); top = np.full(inv.max() + 1, -9.0); np.maximum.at(top, inv, zz); near = near[zz > top[inv] - 0.02]
     mm = s_(e['m'])[near]; K[near[mm > .5]] = 2; m_ = (mm <= .5) & (K[near] == 2) & (s_(dm)[near] < 0.012) & (v[near] < float(e['low']) - 6); K[near[m_]] = 1; gv, gu = np.gradient(e['h'] * k); EM.append((near, mm, s_(gu)[near] * sg, -s_(gv)[near], s_(dm)[near]))
+PL = np.zeros(n, bool); NEW = np.zeros(n, bool)
+if O.get('plates') or O.get('own'):
+    zc = np.load(j('_C.npz')); vc = zc['C'][:, :3].astype(np.float32); vv = VV if 'part' not in zc.files else VV[zc['part'] < .5]; vc = vc if 'part' not in zc.files else vc[zc['part'] < .5]; vs = np.maximum(vc.sum(1, keepdims=True), 1e-4); ow = O['own'] if isinstance(O.get('own'), list) else [.54, .215, .125, -1, 3]; red = ((vc / vs)[:, 0] > ow[0]) & ((vc / vs)[:, 1] < ow[1]) & ((vc / vs)[:, 2] > ow[2])
+    dv, iv = cKDTree(vv).query(Q, k=6, workers=-1); RED = (red[iv].mean(1) > .8) & (Q[:, 1] > ow[3]) & (Q[:, 1] < ow[4])
+    for sd, x, y, rx, ry, force, dome in O.get('plates', []): m = (((Q[:, 0] - x) / rx) ** 2 + ((Q[:, 1] - y) / ry) ** 2 < 1) & ((Nq[:, 2] * sd > .15) & (Q[:, 2] * sd > 0) if sd else True); PL |= m; fc = m & bool(force) & ~BU & (Nq[:, 2] * sd > .4); NEW |= fc & (K != 1); K[fc] = 1
+    if O.get('plates'): m = (K == 1) & ~PL; NEW |= m; K[m] = 0
+    if O.get('own'): SK = (np.abs((vc / vs)[iv] - [.57, .265, .165]).max(2) < .07).mean(1) > .8; m = hands & SK & (K != 4); NEW |= m; K[m] = 4
+    if O.get('own'): m = RED & (K != 3) & (K != 4) & ~PL; NEW |= m; K[m] = 3
+    for kd in (0, 1, 3, 4):   # their colour: from the nearest texels that were of that kind before
+        m = NEW & (K == kd); s0 = (K == kd) & ~NEW & ((mx < .45) & (b < g) if kd == 0 else True)
+        if m.sum() < 9 or s0.sum() < 500: continue
+        near_ = lambda A_, c_, k_: (lambda di: (c_[di[1]] * (1 / (di[0] + .004) ** 2)[..., None]).sum(1) / (1 / (di[0] + .004) ** 2).sum(1)[:, None])(cKDTree(A_).query(Q[m], k=min(k_, len(A_)), workers=-1))
+        own_ = col[m]; lo_ = own_.mean(1, keepdims=True); col[m] = near_(Q[s0][::9], col[s0][::9], 40) * np.clip(lo_ / np.maximum(near_(Q[m][::5], lo_[::5], 30), 1e-3), .65, 1.4)   # (its hue from them, its own fine drawing)
+if O.get('neck'):
+    yn = O['neck']; s0 = BU & (np.abs(Q[:, 1] - yn - .012) < .012) & (hue < 40) & (mx > .3); m = BU & (Q[:, 1] < yn + .012); t = np.clip((yn + .012 - Q[m, 1]) / .012, 0, 1)[:, None]; lm = lambda c: c.mean(1, keepdims=True); tone = np.median(col[s0], 0); col[m] = col[m] * (1 - t) + t * tone * np.clip(lm(col[m]) / np.maximum(ndimage.gaussian_filter1d(lm(col[m]), 1), 1e-3), .9, 1.1); print('neck', int(m.sum()), tone.round(2))
 print(name, 'texels', n, {q: round(float((K == i).mean()), 3) for i, q in enumerate(KIND)})
 if FILL.any(): s0 = np.where((K == 0) & ~FILL & (mx < .4))[0]; col[FILL] = col[s0][cKDTree(Q[s0]).query(Q[FILL], k=12)[1]].mean(1)   # (plate's pale colour on what a box says is wool or leather)
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)
@@ -66,6 +83,7 @@ for i, kd in enumerate((1, 2, 3)):
     dd, ix = cKDTree(cen[g_]).query(F, k=10, workers=-1); w = np.exp(-(dd / size) ** 2) * np.minimum(cnt[g_][ix], 400) + 1e-9; br = (mean[g_][ix] * w).sum(1) / w.sum(1); med = np.median(br); out = np.exp(lg - (br - med) * ev[i]) - .01
     if tn[i]: out = out * tn[i] / np.mean(np.clip(out, 0, 1))
     hv = A[m] / np.maximum(L[m], 1e-4)[:, None]; hm = np.median(hv, 0) if kd != 1 else np.ones(3); hv = 1 * (hm + (np.clip(hv, 0, 3) - hm) * st[i]); hv /= np.maximum(hv @ Lw, 1e-4)[:, None]; lo = np.percentile(out, 0.5); hi = np.percentile(out, 99.5); new[m] = np.clip(out, lo, hi)[:, None] * hv
+if O.get('rest'): m = K == 0; f_, c_ = O['rest']; l_ = (new[m] @ Lw)[:, None]; new[m] = np.clip(l_ + (new[m] - l_) * c_, 0, None) * f_
 sm = np.zeros((S, S, 5), np.float32); sm[have] = np.eye(5)[K]; near = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); sm = sm[tuple(near)]; sm = np.stack([ndimage.gaussian_filter(sm[..., q], 0.8) for q in range(5)], -1)
 out = C.copy(); out[have] = np.clip(srgb(new), 0, 1); out = out[tuple(near)]; Image.fromarray((out * 255 + .5).astype(np.uint8)).save(j('_col.png'))
 rough = np.array(O.get('rough', [0.74, 0.36, 0.34, 0.88, 0.68])); metal = np.array([0, 1.0, 1.0, 0, 0]); fine = np.zeros((S, S), np.float32); fine[have] = L; hr = np.zeros((S, S), np.float32); hr[have] = BU * np.clip((.16 - L) / .1, 0, 1); hr = ndimage.gaussian_filter(hr, 1.5)   # (hair and beard: matter than skin)
@@ -87,6 +105,16 @@ if em_ or EM:   # the gold stands out of the plate: a soft step at its edge in t
             G3 = np.stack([gx_, gy_, np.zeros_like(gx_)], 1); G3 -= (G3 * Nq[near_]).sum(1)[:, None] * Nq[near_]; q_ = np.zeros((n, 3), np.float32); q_[near_, 0] = (G3 * Tn[tq[near_]]).sum(1); q_[near_, 1] = (G3 * Bn[tq[near_]]).sum(1); q_[near_, 2] = np.clip(1.3 - dd_ / 0.008, 0, 1); f_ = np.zeros((S, S, 3), np.float32); f_[have] = q_
             nm[..., :2] = nm[..., :2] * (1 - f_[..., 2:] * O.get('calm', 0.8)) - f_[..., :2]; nm[..., 2] = np.sqrt(np.clip(1 - (nm[..., :2] ** 2).sum(-1), 0.05, 1)) * np.where(f_[..., 2] > 0, 1, 0) + nm[..., 2] * (f_[..., 2] <= 0)
     nm /= np.maximum(np.linalg.norm(nm, axis=2, keepdims=True), 1e-6); Image.fromarray(((nm + 1) * 127.5).astype(np.uint8)).save(j('_nrm.png'))
+DM = [q for q in O.get('plates', []) if q[6]]
+if DM:   # a hammered bowl, not the decimated model's facets: the points' normals from the bowl, the normal map still there
+    nm = np.asarray(Image.open(j('_nrm.png')).convert('RGB')).astype(np.float32) / 127.5 - 1; fl = np.zeros(n, bool); NN = N.copy()
+    for sd, x, y, rx, ry, _, dome in DM:
+        r = lambda q: ((q[:, 0] - x) / rx, (q[:, 1] - y) / ry); X, Y = r(P); on = (X * X + Y * Y < 1.05) & (N[:, 2] * sd > .1) & (P[:, 2] * sd > 0); X, Y, zz = X[on], Y[on], P[on, 2]
+        if on.sum() < 6: continue
+        co = np.linalg.lstsq(np.stack([np.ones(on.sum()), X, Y, X * X + Y * Y], 1), zz, rcond=None)[0]
+        g_ = np.stack([-(co[1] * sd) / rx + 2 * dome * X / rx, -(co[2] * sd) / ry + 2 * dome * Y / ry, np.full(on.sum(), float(sd))], 1); g_ /= np.linalg.norm(g_, axis=1)[:, None]; w_ = np.clip((1.05 - np.hypot(X, Y)) / .15, 0, 1)[:, None]; k_ = N[on] * (1 - w_) + g_ * w_; NN[on] = k_ / np.linalg.norm(k_, axis=1)[:, None]
+        X, Y = r(Q); fl |= (X * X + Y * Y < .97) & (Nq[:, 2] * sd > .1) & (Q[:, 2] * sd > 0) & (K == 1)
+    w_ = np.zeros((S, S), np.float32); w_[have] = fl; w_ = ndimage.gaussian_filter(w_, 1)[..., None]; nm = nm * (1 - w_) + np.array([0, 0, 1]) * w_; nm /= np.maximum(np.linalg.norm(nm, axis=2, keepdims=True), 1e-6); Image.fromarray(((nm + 1) * 127.5).astype(np.uint8)).save(j('_nrm.png')); R['nrm'] = NN.round(5).tolist(); json.dump(R, open(j('_rig.json'), 'w'))
 gl = O.get('glow')
 if gl:   # what burns: the emblem, and thin seams: steel or dark texels within `seam` of a border's edge, where plate meets plate
     G = np.zeros(n, np.float32); em = (K == 2) & np.any([np.all((Q >= b_[:3]) & (Q <= b_[3:]), 1) for b_ in gl['box']], 0); G[em] = 1
