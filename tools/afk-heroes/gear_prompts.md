@@ -530,3 +530,11 @@ Traps:
 - Mat boxes: plain ones come first, "after" the vote among neighbours, "last" after `model` (a patch the TRELLIS model itself has). They change the material and its colour; leather is dyed by `dye` (not over the greaves: it repaints steel too).
 - Size: 42000 triangles of which the head is 18200; `quality` in `p_<body>.sh` (WebP colour, normal, metal) keeps a file near 2.6 MB.
 - The kept head has no neck: `off_` leaves a stump, drawn in, under the hair. A cut beard ends square: `taper` in `put_`.
+
+What the last look at the three bodies added:
+
+- `roundtip.py` (`round_<body>.json`): a thumb or finger end that a cut left flat or pointed is taken off and a clean round end built. Too long an end stands off the shield strap: `info().heroGear.hands` gap under 0.008.
+- `matmap.py` `hands2`: bare hands all skin, the pictures' dark red undersides brought up to the lit side (they looked like wedges beside the face), leather flecks off bare arms. A box to skin keeps the paint where it is skin already.
+- `matmap.py` `poly` with kind `mail`: ring mail inside an outline keeps its own dark paint and is nearly no metal. As steel it takes the tier's plate and mirrors the sky: it came out white. `mail` its brightness.
+- `matmap.py` `crisp`: quilting and folds that the evened light washed out, drawn stronger (vow1 2.8).
+- `keephead.py` put `drop` (loose hair strands), `press` (a collar's back pushed in where it pokes through the hair). Bare neck between hair and pauldron reads as a hole from behind: a `cloth` box, stage `last`.
