@@ -293,6 +293,41 @@ for f in np.where(fm)[0]:
         q = Lf[lv[li]]; uv[li] = (q[0] * FS - 5.0, (q[2] - HZ) * FS + 0.5)
 uvl.foreach_set('uv', uv.ravel()); lm.update()
 print('face island polygons', int(fm.sum()))
+if os.environ.get('UVRELAX'):   # (the body's pieces - all under the head - laid out again on their real shape with the least stretch: laid flat along one direction of a smoothed copy a texel was 2.6 times as long as wide)
+    lm.vertices.foreach_set('co', Lf.astype(np.float32).ravel()); lm.update(); keep = uv.copy(); bm = bmesh.new(); bm.from_mesh(lm); bm.faces.ensure_lookup_table(); ul = bm.loops.layers.uv.active
+    for e in bm.edges:
+        lk = e.link_loops; e.seam = len(lk) != 2 or any((x_ - y_).length > 1e-5 for x_, y_ in ((lk[0][ul].uv, lk[1].link_loop_next[ul].uv), (lk[0].link_loop_next[ul].uv, lk[1][ul].uv)))
+    bm.to_mesh(lm); bm.free()
+    t3 = lv.reshape(-1, 3); p3 = Lf[t3].astype(np.float64)   # the pieces, by the seams
+    par = np.arange(len(t3)); ek = {}
+    def fd(x):
+        while par[x] != x: par[x] = par[par[x]]; x = par[x]
+        return x
+    sm_ = np.empty(len(lm.edges), bool); lm.edges.foreach_get('use_seam', sm_); le = np.empty(len(lm.loops), np.int64); lm.loops.foreach_get('edge_index', le)
+    for li, e in enumerate(le):
+        if sm_[e]: continue
+        if e in ek: par[fd(li // 3)] = fd(ek[e])
+        else: ek[e] = li // 3
+    lab = np.unique([fd(x) for x in range(len(t3))], return_inverse=True)[1].ravel(); e1, e2 = p3[:, 1] - p3[:, 0], p3[:, 2] - p3[:, 0]; a3 = np.linalg.norm(np.cross(e1, e2), axis=1) + 1e-12
+    z3 = L0[t3][:, :, 2].mean(1); low_ = ((np.bincount(lab, a3 * z3) / np.bincount(lab, a3) < HZ - 0.01) & (np.bincount(lab, fm) == 0))[lab]
+    lm.polygons.foreach_set('select', np.zeros(len(lm.polygons), bool)); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT'); lm.polygons.foreach_set('select', low_); lm.update(); bpy.ops.object.mode_set(mode='EDIT')
+    try: bpy.ops.uv.unwrap(method='MINIMUM_STRETCH', fill_holes=True, correct_aspect=True, iterations=int(os.environ['UVRELAX']), no_flip=True, margin=0.001)
+    except TypeError as e: print('unwrap', e); bpy.ops.uv.unwrap(method='MINIMUM_STRETCH', margin=0.001)
+    bpy.ops.object.mode_set(mode='OBJECT'); uvl = lm.uv_layers.active.data; new = np.empty(len(lm.loops) * 2, np.float32); uvl.foreach_get('uv', new); new = np.nan_to_num(new).reshape(-1, 3, 2).astype(np.float64); old_ = keep.reshape(-1, 3, 2).astype(np.float64);
+    # each brought to one scale (0.1 a metre), or left as it was where that is the better of the two
+    def strain(u3):   # (the least texels a metre of each triangle, and its area there)
+        x = np.linalg.norm(e1, axis=1) + 1e-9; bx = (e2 * e1).sum(1) / x; by = a3 / x; d1, d2 = u3[:, 1] - u3[:, 0], u3[:, 2] - u3[:, 0]; J = np.zeros((len(u3), 2, 2)); J[:, :, 0] = d1 / x[:, None]; J[:, :, 1] = (d2 - J[:, :, 0] * bx[:, None]) / by[:, None]; return np.linalg.svd(J, compute_uv=False)[:, 1], d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]
+    res = keep.reshape(-1, 3, 2).copy(); took = 0; (so, ao), (sn, an) = strain(old_), strain(new)
+    for c_ in range(lab.max() + 1):
+        g_ = np.where((lab == c_) & low_)[0]
+        if not len(g_): continue
+        best = None
+        for u3, s_, a_ in ((old_, so, ao), (new, sn, an)):
+            f_ = 0.1 * np.sqrt(a3[g_].sum() / max(np.abs(a_[g_]).sum(), 1e-15)); o_ = np.argsort(s_[g_]); w_ = np.cumsum(a3[g_][o_]); q_ = s_[g_][o_][np.searchsorted(w_, w_[-1] * 0.1)] * f_ * (0.3 if min((a3[g_] * (a_[g_] > 0)).sum(), (a3[g_] * (a_[g_] < 0)).sum()) > 0.03 * w_[-1] and u3 is new else 1)
+            f_ = min(f_, 0.13 * np.linalg.norm(np.ptp(p3[g_].reshape(-1, 3), axis=0)) / max(np.ptp(u3[g_].reshape(-1, 2), axis=0).max(), 1e-12))   # (a sliver of no breadth is not blown up)
+            if best is None or q_ > best[0] * 1.02: took += best is not None; best = (q_, u3, f_)
+        res[g_] = (best[1][g_] - best[1][g_].mean((0, 1))) * best[2] * float(os.environ.get('UVBODY', '1')) + [20 + c_ * 2, 0]
+    uvl.foreach_set('uv', res.astype(np.float32).ravel()); lm.update(); print('relaxed', took, 'of', lab.max() + 1, 'least before', round(float(np.median(so[low_])), 4))
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.pack_islands(rotate=True, margin=float(os.environ.get('UVGAP', '0.002')))
 bpy.ops.object.mode_set(mode='OBJECT')
