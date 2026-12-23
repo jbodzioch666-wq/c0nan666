@@ -171,7 +171,7 @@ def main():
             elif t <= 0:
                 # (the head still going back as the hands start forward, then let go: late and fast)
                 tau = (t - top0) / (0 - top0); bump = ov * np.sin(np.pi * min(1, tau / 0.45)) if tau < 0.45 else 0
-                ph[k] = (ck + bump) * (1 - smooth(max(0, (tau - 0.12) / 0.88)) ** rel)
+                x = max(0, (tau - 0.12) / 0.88); ph[k] = (ck + bump) * (1 - (x if TL.get('arc') else smooth(x)) ** rel)   # (`arc`: one even arc that is still moving as it lands)
             elif t <= stick: ph[k] = 0
             else: ph[k] = rs * smooth((t - stick) / (last - stick))
         tv = np.cos(ph)[:, None] * vi - np.sin(ph)[:, None] * u

@@ -851,7 +851,7 @@
       // the haft turns with the arm that swings it: until the blow it trails this body's own forearm (the elbow where it hangs
       // easy, then where it is found to be) by LAG at least, on the side the swing comes from - a wrist cocks and lets go, it does not let the haft pass
       // through the forearm's line (there the hand would have to turn over)
-      var wl = P ? 1 : 0;
+      var wl = 0;   /* (off since 2026-12-23: held at LAG it steadied the wrist but bent the swing - the haft tipped up at the blow, the hands came in to the chest; see WEAK_SPOTS) */
       if (wl > 0) {
         var E0 = gripPole(V1, g, -1), cE = Math.cos(thR || 0), sE = Math.sin(thR || 0); E0.o = [E0.o[0] * cE + E0.w[0] * sE, E0.o[1] * cE + E0.w[1] * sE, E0.o[2] * cE + E0.w[2] * sE];   /* (the elbow where the stroke's table has it, once there is one) */
         var dS = Math.min(LL * 0.999, Math.hypot(g[0] - V1.x, g[1] - V1.y, g[2] - V1.z)), hE = Math.sqrt(Math.max(0, LL * LL / 4 - dS * dS / 4));
@@ -1135,12 +1135,6 @@
         if (G && Hd.has(0)) { var hd0 = P && P.hold, fr0 = P && (TOOLS[P.name] || {}).free; if (hd0) rt.add(new T.Vector3().fromArray(hd0.at).multiplyScalar(WPM * P.ts).applyQuaternion(wq)); var dr0 = fr0 ? null : new T.Vector3().fromArray(hd0 ? norm(hd0.dir) : G.v).applyQuaternion(hd0 ? wq : qO), th0 = P && (TOOLS[P.name] || {}).thumb; var MT = G.e0 && dr0 && Hd.put.length > 7 && K2.mo && K2.mo.imp ? K2.mo : null;
           if (MT && (!MT.tab || MT.tab.k !== MT.imp.k)) {   // (once a body and tool; then the pose of this moment again)
             var kI = MT.imp.k, tb0 = performance.now(), T1 = clipTable(K2, MT.C, O, P, MT, Hd, qO, th0);
-            // (the haft trails the forearm, and the forearm is where the elbow is: once more with the elbows found)
-            clipBody(K2, O, window.AFKMotion.body(MT.C, 0, MT, null, 0, MO)); MT.imp = clipGrip(K2, O, MO, P, null, tabAt(T1, 0, 0)); MT.imp.k = kI;
-            for (var ps = 0; ps < 2; ps++) {
-              if (ps) { clipBody(K2, O, window.AFKMotion.body(MT.C, 0, MT, null, 0, MO)); MT.imp = clipGrip(K2, O, MO, P, null, tabAt(T1, 0, 0)); MT.imp.k = kI; }
-              T1 = clipTable(K2, MT.C, O, P, MT, Hd, qO, th0, T1);
-            }
             MT.tab = T1; MT.tab.k = kI; stat.tableMs = performance.now() - tb0;
             clipBody(K2, O, window.AFKMotion.body(MT.C, MT.kt.t, MT, window.AFKMotion.vary(MT.C, MT.kt.stroke), Tm, MO));
           }

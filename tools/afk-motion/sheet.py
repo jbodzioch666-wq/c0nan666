@@ -37,6 +37,9 @@ def main():
             p = os.path.join(out, 'chop_%s.png' % cls); stack(rows, labels).save(p); print(p)
         rows = [row([Image.open(os.path.join(D, '%s_%s_close_5.png' % (c, tag))) for c in PEOPLE], 400) for tag in ('old', 'new')]
         p = os.path.join(out, 'chop_impact_all.png'); stack(rows, ['OLD at the impact: ' + ', '.join(PEOPLE.values()), 'NEW at the impact: ' + ', '.join(PEOPLE.values())]).save(p); print(p)
+    elif mode == 'strip':   # strip DIR OUT.png cls,cls: shoot.js strip's twelve moments, a row a body
+        out = sys.argv[3]; rows = [row([Image.open(f) for f in sorted(glob.glob(os.path.join(D, 'strip_%s_*.png' % c)))], 300) for c in sys.argv[4].split(',')]
+        stack(rows, ['%s - twelve moments from -0.50 to +0.10 s' % PEOPLE[c] for c in sys.argv[4].split(',')]).save(out); print(out)
     elif mode == 'video':
         out = sys.argv[3]; cls = sys.argv[4] if len(sys.argv) > 4 else 'warden'; fr = []
         n = len(glob.glob(os.path.join(D, cls + '_old_*.png')))

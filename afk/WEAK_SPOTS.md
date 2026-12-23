@@ -64,25 +64,23 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
     are made by the recipe (`tools/afk-motion/clips/chop.json`), not recorded. No step, no heel lift, no weight going from foot to foot
     beyond the clip's own few centimetres of the hips.
-  - The elbows are read from a table made once per body and tool (`clipTable` in work3d: one smooth looped path of the elbow's
-    swing through the stroke, chosen over the clip's keys), the right hand slides up the haft in the wind-up and down to the left
-    hand in the strike, and the haft is kept trailing the right forearm (`LAG`). Measured over six varied strokes at 60 fps
-    (`tools/afk-motion/measure.js --strokes=6`): either fist within 0.8 cm of the haft and the right wrist turning at most
-    16 degrees a frame on seven bodies. **Known fault, the Halfling**: right fist 1.6 cm off (target 1.5) and the right wrist
-    36 degrees in one frame (target 35) at 0.19 s before the blow; test `chop-motion` holds that body to 0.0085 / 38 and the
-    others to 0.0074 / 35. The right wrist is bent to its limit (66 degrees) for part of the stroke on most bodies, and its roll
-    reaches 78-82 degrees on the Dwarf and Halfling.
-  - **Test `chop-motion` fails as it stands (run once, 2026-12-23, real time)** on two things the fixed-step measure did not show,
-    left failing and not widened: the Half-Orc's right hand turned 57 degrees in one frame (the test counts the whole turn of the
-    hand bone, not only its roll; which moment is not found yet), and the Dwarf's left fist was 0.0244 units (5 cm) from the haft's
-    line at some moment (`measure.js` shows the same as `gap 5.46`: its place is on its target, the target is off the haft, most
-    likely where the left arm's reach pulls it in). Only woodcutting was tested and filmed this round; the other trades were not run.
-  - The wind-up is low, beside the right shoulder at chest height (the recipe's `top`), so that no forearm crosses the face from
-    the game's camera; the Tiefling's forearm still passes his chin and the Dragonborn's fist the end of his snout. A higher
-    wind-up put the left forearm across every face.
-  - The haft still goes from over the shoulder to level in the last 0.12 s, and at 0.05 s before the blow it stands nearly upright
-    before the hands: quick, and on the broad bodies the hands are close to the head as it lands.
-  - The table's making is a one-time stall when a body first chops with a tool (about 100 to 200 ms).
+  - Round three (2026-12-23), the look first: the wind-up beside the right shoulder with the haft back over it, one arc round to
+    the bark, the fists low at the blow (recipe `low`, `top`, `arc`, `slide` 0.35), the right hand a third of an arm up the haft at
+    the top and down at the left hand as it lands, a long haft clear to the head on all eight bodies. The haft is no longer held
+    trailing the forearm (`LAG` in `clipGrip`, now off: held, it steadied the wrist but tipped the haft up at the blow and drew the
+    hands in to the chest).
+  - **The price, and test `chop-motion` fails on it (limits 0.0123 units = 2.5 cm and 50 degrees a frame, every body, not widened)**:
+    where the haft passes the line of the right forearm, 0.06 to 0.15 s before the blow, the hand turns over in one frame. Real time,
+    one run: Half-Orc 85 degrees and fists 0.0140 / 0.0136; Human 51 degrees; Gnome left fist 0.0151; Tiefling 0.0130; Dragonborn
+    0.0150 / 0.0189; Dwarf, Wood Elf and Halfling pass. Fixed step (`measure.js --strokes=6`): right wrist 16 Human, 100 Half-Orc,
+    86 Dwarf, 36 Wood Elf, 67 Gnome, 67 Halfling, 76 Tiefling, 102 Dragonborn degrees; right fist 0.4 to 3.1 cm. What blocks it:
+    body3d's hand takes its turn to the haft as a forearm roll held to 1.7 rad and then a wrist bend held to 66 degrees, so for a
+    haft swinging through the forearm's line there are two answers and it jumps from one to the other; the elbow table cannot choose
+    that away. A hand free to turn about the haft (a round handle), or a roll carried from frame to frame in `aimHand`, would.
+  - The elbow table is made in one pass now, 61 to 112 ms once per body and tool, still in the frame of the first chop (not yet
+    spread over frames or made at load).
+  - The swing is level, round the body (a felling stroke): from the side the last 0.05 s shows the haft level and shortening, not
+    coming down. Only woodcutting was tested and filmed; the other trades were not run.
   - A fast action squeezes the whole stroke (as the old keys were): at the quickest tools it is frantic.
   - Old and new stand the hero in different places (each by its own impact), so switching `AFKMotion.off` moves him a step.
 - **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and

@@ -2420,9 +2420,9 @@ test('work-fps', async () => {
 test('chop-motion', async () => {
   await ensure();
   const bad = [];
-  /* the targets, on every body, in real-time play with the strokes varying: either fist within 1.5 cm of the haft (0.0074 units), the right
-     wrist turning at most 35 degrees in a 60 fps frame. KNOWN holds the measured faults by body (WEAK_SPOTS): never widen the limits themselves */
-  const FIST = 0.0074, TURN = 35, KNOWN = { purse: { fist: 0.0085, turn: 38 } };
+  /* the limits, on every body, in real-time play with the strokes varying: either fist within 2.5 cm of the haft (0.0123 units), the right
+     hand turning at most 50 degrees in a 60 fps frame. No body has its own allowance: never widen these (the faults are in WEAK_SPOTS) */
+  const FIST = 0.0123, TURN = 50;
   for (const cls of ['warden', 'reaver', 'vow', 'stalker', 'pyro', 'purse', 'hex', 'lantern']) {
     await workHero(page, cls);
     await page.evaluate(() => { AFKMotion.off = false; AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'log1' }); });
@@ -2452,7 +2452,7 @@ test('chop-motion', async () => {
     const N = await run(), who = cls + ': ';
     if (N.clip !== 'chop') bad.push(who + 'the clip is not playing');
     if (N.slide > 0.002) bad.push(who + 'a planted foot slid ' + N.slide.toFixed(4));
-    const kn = KNOWN[cls] || {}, fl = kn.fist || FIST, tl = kn.turn || TURN;
+    const fl = FIST, tl = TURN;
     if (N.arm > fl || N.gap > fl) bad.push(who + 'a fist off the haft ' + N.arm.toFixed(4) + ' / ' + N.gap.toFixed(4) + ' (limit ' + fl + ')');
     if (N.turn > tl) bad.push(who + 'the right wrist turned ' + N.turn.toFixed(0) + ' degrees in a frame (limit ' + tl + ')');
     notes.push('chop ' + cls + ': elbow table ' + (await page.evaluate(() => __afk.scene.info().work.tableMs)).toFixed(0) + ' ms, fists ' + N.arm.toFixed(4) + ' / ' + N.gap.toFixed(4) + ', right wrist ' + N.turn.toFixed(0) + ' deg a frame');

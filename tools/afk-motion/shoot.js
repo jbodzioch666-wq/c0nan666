@@ -65,6 +65,18 @@ async function moments(page, list, each) {
         }
         console.log('shot', cls);
       }
+    } else if (mode === 'strip') {   // (twelve moments from -0.5 to +0.1 s, close camera: `strip warden,reaver`; the fists' distances to the bit are printed)
+      const ST = []; for (let i = 0; i < 12; i++) ST.push(+(-0.5 + i * 0.6 / 11).toFixed(3));
+      for (const cls of (argv[1] || 'warden,reaver').split(',')) {
+        await H.chop(page, cls); await H.hold(page); await setOld(page, args.includes('--old')); await cam(page, Object.assign({}, CLOSE, { yaw: +opt('yaw', CLOSE.yaw) })); await H.step(page, 1 / 60, 40);
+        const rows = [];
+        await moments(page, ST, async (t) => {
+          await grab(page, path.join(out, 'strip_' + cls + '_' + String(ST.indexOf(t)).padStart(2, '0') + '.png'), CLOSE_BOX);
+          rows.push(await page.evaluate(() => { const s = __afk.scene, K = s.heroFig.afkWork, w = s.info().work, T = THREE, a = K.gR.getWorldPosition(new T.Vector3()), b = K.gL.getWorldPosition(new T.Vector3()), tp = new T.Vector3().fromArray(w.tip), el = K.r.arms[0].el.getWorldPosition(new T.Vector3()), hf = tp.clone().sub(a).normalize(), fa = a.clone().sub(el).normalize(), ch = K.r.chest ? K.r.chest.getWorldPosition(new T.Vector3()) : a;
+            return [w.t.toFixed(2), (a.distanceTo(tp) * 203).toFixed(0), (b.distanceTo(tp) * 203).toFixed(0), (Math.acos(hf.dot(fa)) * 57.3).toFixed(0), (Math.asin(hf.y) * 57.3).toFixed(0), (a.y * 203).toFixed(0)].join('/'); }));
+        });
+        console.log(cls, 't / R fist to bit cm / L fist to bit cm / haft to forearm deg / haft up deg / R fist height cm:', rows.join('  '));
+      }
     } else if (mode === 'wind') {   // (the wind-up from the game's camera, every body: are the fists clear of the face?)
       for (const cls of H.CLASSES) {
         await H.chop(page, cls); await H.hold(page); await setOld(page, args.includes('--old')); await H.step(page, 1 / 30, 150); await cam(page, null);
