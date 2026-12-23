@@ -560,3 +560,13 @@ What the last look at the three bodies added:
 - A piece modelled from a `tinted` (blue) picture: give finish.py `"red":[90,99]`, else its steel counts as dyed cloth. A speckled mask makes the file 0.5 MB larger (it is lossless).
 - Fits found (NEWFIT, over the design's): vow1 helm seat at 0.078 room 0.006 rim [0.126, 0.127, -0.127, -0.06], gap 0.008, hem 0.09; vow3 seat at 0.078 room 0.01 rim [0.096, 0.12, -0.115, 0], gap 0.004, hem 0.03; vow4 seat at 0.076 room 0.013 rim [0.104, 0.118,
   -0.104, 0.009], gap 0.003, hem 0.05; all w 1, top 0, shrink 1, snout 1, small.shrink 1, shape null. Hammers: grip 0.06, 0.05, 0.05, shape null. Shields: the design's 0.66 m.
+
+## The Stalker's looks 1, 3 and 4 (2026-12-23, looks/)
+
+- Order: `pictures_stalker.sh` (every prompt and seed), `models_stalker.sh`, the bodies `body.sh <work>/body stalkerN` with `p_stalkerN.sh` (`elf=1`: her own head, long hair and hands kept, elfkeep.py; numbers in `off_`, `put_`,
+  `cloth_stalkerN.json`), the gear `gear_stalker.sh <work> paint | strap | low | fin | apaint | abake | afin N` (numbers in `g_stalkerN.sh`, colour kinds in `cloaks_stalker.json`, `afin_stalker.json`).
+- The cloak brings its own mantle: `sink` in put lays the body's shoulder plates down under it. `boot` parts a boot top from the skirt it was grown together with. headoff.py `cut` has a least |x| so a skirt beside the hands stays.
+- cloakart.py `pack`: `hem` cuts a one-cloth cloak's front clean (g_stalker1.sh `HEM`), -9 only mends the corners whose normals stand off their face.
+- stage3.py `skirt`: a sixth number, the width of the step from leg to cloth (a wide step kinked the tall boots).
+- Fits (NEWFIT): stalker1 cloak long 0.82 (to the knee), stalker4 cloak open 2, long 1.04, axis -0.07 (behind the swinging leaf skirt).
+- Look: `blow.js` with `--head=1` (hood up), `--clip=walk | death`, `--far`. Hands: `handcheck.js <work>/body/b/k stalkerN` before the tests.
