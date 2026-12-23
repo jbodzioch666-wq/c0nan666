@@ -66,10 +66,10 @@
     warden: { cls: 'warden', people: 'human', key: 'warden', bare: 'base', show: 4,
       set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield', fit: { helm: { closed: true } } },
       shapes: [
-        { from: 1, key: 'warden1', set: { helm: 'warden1_helm', weapon: 'warden1_sword', shield: 'warden1_shield', fit: { helm: { closed: false } } } },
+        { from: 1, key: 'warden1', set: { helm: 'warden1_helm', weapon: 'warden1_sword', shield: 'warden1_shield', fit: { helm: { closed: false, w: 1.58, sy: 0.8, top: 0.018, shrink: 0.95 }, weapon: { len: 0.88 }, shield: { h: 0.62 } } } },
         { from: 4, key: 'warden', set: { helm: 'warden_helm', cape: 'warden_cape', weapon: 'warden_sword', shield: 'warden_shield', fit: { helm: { closed: true } } } },
-        { from: 7, key: 'warden3', set: { helm: 'warden3_helm', cape: 'warden3_cape', weapon: 'warden3_sword', shield: 'warden3_shield', fit: { helm: { closed: true } } } },
-        { from: 10, key: 'warden4', set: { helm: 'warden4_helm', cape: 'warden4_cape', weapon: 'warden4_sword', shield: 'warden4_shield', fit: { helm: { closed: true } } } }
+        { from: 7, key: 'warden3', set: { helm: 'warden3_helm', cape: 'warden3_cape', weapon: 'warden3_sword', shield: 'warden3_shield', fit: { helm: { closed: true, w: 1.26 }, shield: { h: 0.76 } } } },
+        { from: 10, key: 'warden4', set: { helm: 'warden4_helm', cape: 'warden4_cape', weapon: 'warden4_sword', shield: 'warden4_shield', fit: { helm: { closed: true }, shield: { h: 0.8 } } } }
       ] },
     // the Dwarf Vowblade: steel and brass plate over a pale blue tabard; an open helm, a one-handed warhammer, a round shield
     vow: { cls: 'vow', people: 'dwarf', key: 'vow', bare: 'dwork',
