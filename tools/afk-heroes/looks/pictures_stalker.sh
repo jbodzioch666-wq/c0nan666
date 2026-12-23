@@ -1,5 +1,6 @@
 # pictures_stalker.sh workdir step ... : the pictures of the Stalker's other shapes, stalker1 / stalker3 / stalker4 (2026-12-23). ComfyUI must run (FLUX.2 klein edit). A record as much as a script: look at each before the next step.
 # Head, hair and hands are not made: they are the present Stalker's own (elfkeep.py), so every picture shows her SHORN: collar, breast and back are free. Design pictures: ../../designs/picks/stalker<n>.png (r/s4.png: antler.py, the tines half as long).
+# Picks: fronts f1_90102 f3_90203 f4_90300 | cloak 1 c1f_91011 c1b_91060 h1_91311 | cloak 3 c3f_91102 c3b_91151 h3_91321 | cloak 4 c4f_91201 c4b_91253 h4_91341
 # workdir has body/ and gear/. Picks are named where they are used (stalker.sh).
 W=$1; cd "$W" || exit 1; shift; CG=~/Tools/comfy-gen; D=$(cygpath -m $CG/afk-looks2/designs/picks); N=$(cygpath -m $CG/afk-stalker-new)
 ed() { local n=$1 s=$2 k=$3 w=$4 h=$5 p=$6; shift 6; python $CG/edit.py "$p" "$@" --n $k --w $w --h $h --seed $s --name sk_$n --out $O | tail -1; }
@@ -22,6 +23,11 @@ cloaks) O=gear/p
  ed h1 91300 2 1024 1344 "Keep this exact picture of an empty cloak seen from behind, its lowered hood lying in soft heavy folds on the back. Change only the cloth: hood and cloak are of plain undyed grey-green coarse homespun wool. $S." $N/o/st_hub_33800.png
  ed h3 91320 2 1024 1344 "Keep this exact picture of an empty cloak seen from behind, its lowered hood lying in soft heavy folds on the back. Change only the cloth: hood and cloak are of deep moss green wool, the rim of the lowered hood has a narrow embroidered gold vine border. $S." $N/o/st_hub_33800.png
  ed h4 91340 2 1024 1344 "Keep this exact picture of an empty cloak seen from behind, its lowered hood lying in soft heavy folds on the back. Change only the cloth: hood and cloak are of dark forest green wool, the rim of the lowered hood is bordered with one row of small flat gold leaves. $S." $N/o/st_hub_33800.png;;
+cloak1) O=gear/p   # (91000 .. 91052, a brown shoulder cape on a grey cloak, came out in patches: one cloth)
+ P1="Change only the material: hood, cloak and the shoulder cape lying over the shoulders are now all of one and the same plain thick homespun wool in one single even colour, a muted grey-green like dried sage. The shoulder cape has one simple straight hem all round. No leather, no metal, no ornament, no leaves, no second colour."
+ ed c1f 91010 4 1024 1344 "$C. $P1 It is closed at the throat by one small plain wooden toggle on a cord loop; the front edges hang straight down with a straight hem. $S." $N/r/cloak_f.png
+ ed c1b 91060 3 1024 1344 "$C, seen from behind. $P1 $S." $N/r/cloak_b.png
+ ed h1 91310 2 1024 1344 "Keep this exact picture of an empty cloak seen from behind, its lowered hood lying in soft heavy folds on the back. Change only the cloth: hood and cloak are of one plain thick homespun wool in one single even colour, a muted grey-green like dried sage. $S." $N/o/st_hub_33800.png;;
 arms) O=gear/p
  ed b1 92000 4 1024 1024 "One plain simple wooden bow without any bowstring, standing upright and seen exactly from the side as in image 1, whole, from tip to tip: a hunter's straight self bow of pale ash wood, one smooth round stave in one shallow even curve, slowly thinning toward both tips, a little bark left on its back, the grip in the middle wrapped in plain brown hide. No metal, no carving, no string. $S." $N/r/bow.png
  ed b3 92100 4 1024 1024 "Show one bow without any bowstring in exactly the same place, size, curve and side view as in image 1. Change its make: both limbs are carved from reddish brown wood as long slender overlapping leaves with veins, a bronze leaf plate lies above and below the leather-wrapped grip, small bronze leaf tips. No string. $S." $N/r/bow.png
