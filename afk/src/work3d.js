@@ -890,8 +890,8 @@
     // the wrist bends least (the roll counts most: it wrings the forearm), near the easy side; sought over the whole swing every frame,
     // so it is the same at the same moment of every stroke
     var ROLL = 9, PK = [-1.5, -1.125, -0.75, -0.375, 0, 0.375, 0.75, 1.125, 1.5], PE = [];
-    function poleCost(Hd, O, A, i, at, dir, E, th, thumb, was, share) {
-      var c = Math.cos(th), sn = Math.sin(th), err = Hd.put(O, A, i, at, dir, [E.a[0] * 0.5 + E.o[0] * c + E.w[0] * sn, E.a[1] * 0.5 + E.o[1] * c + E.w[1] * sn, E.a[2] * 0.5 + E.o[2] * c + E.w[2] * sn], thumb, share == null ? true : share);
+    function poleCost(Hd, O, A, i, at, dir, E, th, thumb, was, share, roll) {
+      var c = Math.cos(th), sn = Math.sin(th), err = Hd.put(O, A, i, at, dir, [E.a[0] * 0.5 + E.o[0] * c + E.w[0] * sn, E.a[1] * 0.5 + E.o[1] * c + E.w[1] * sn, E.a[2] * 0.5 + E.o[2] * c + E.w[2] * sn], thumb, share == null ? true : share, roll);
       var q = A.hand.quaternion, tw = 2 * Math.atan2(Math.abs(q.y), Math.abs(q.w)), bd = 2 * Math.acos(Math.min(1, Math.hypot(q.y, q.w)));
       var of = Math.acos(Math.max(-1, Math.min(1, Hd.line(i, V3).dot(dir) * (thumb || 1)))); PE[0] = err; PE[3] = of; PE[1] = 2 * Math.atan2(q.w < 0 ? -q.y : q.y, Math.abs(q.w)); PE[2] = bd; return (was == null ? 0 : 0.6 * (PE[1] - was) * (PE[1] - was)) + 3 * of * of + ((i ? -PE[1] : PE[1]) > 0.3 ? 3 * tw * tw : 0) + tw * tw + 0.5 * bd * bd + 0.12 * th * th + 3000 * Math.max(0, err - 0.003) + (tw > 1.3 ? 6 * (tw - 1.3) * (tw - 1.3) : 0);
     }
@@ -933,6 +933,31 @@
       }
       // and how much of its turn to the haft each hand takes at each key: all of it, or as much as still leaves the fist on its
       // place (a wrist at the end of its bend lets the haft lie a little aslant in the fist, it does not let go)
+      // the forearm's roll through the stroke, one unbroken looped path (body3d's own way takes the angle of the haft about the forearm
+      // afresh each frame: where the haft passes the forearm's line that angle leaps, and the hand turned over in one frame): the roll
+      // the haft asks at each key, followed from the blow both ways on the nearest branch, held where the haft lies near the forearm's
+      // line (there it says little), kept within what a forearm rolls, smoothed, and closed between strokes
+      tab.rl = [new Float64Array(n), new Float64Array(n)];
+      var raw = [new Float64Array(n), new Float64Array(n)], rw = [new Float64Array(n), new Float64Array(n)], j0 = 0;
+      for (j = 0; j < n; j++) {
+        if (Math.abs(ts[j]) < Math.abs(ts[j0])) j0 = j;
+        B = AM.body(C, ts[j], M, null, 0, MO); clipBody(K2, O, B); G = clipGrip(K2, O, B, P, M.imp, tab.th[2][j]);
+        dir.fromArray(G.v).applyQuaternion(qO);
+        for (h = 0; h < 2; h++) {
+          E = h ? G.e1 : G.e0; if (!E || !Hd.has(h) || !Hd.roll) continue;
+          at.fromArray(h ? G.l : G.g); O.localToWorld(at);
+          poleCost(Hd, O, r.arms[h], h, at, dir, E, tab.th[h][j], h ? null : thumb, null, true, NaN); var sw = Hd.roll(h); if (sw) { raw[h][j] = sw[0]; rw[h][j] = Math.min(1, sw[1] / 0.35); }
+        }
+      }
+      for (h = 0; h < 2; h++) {
+        var u = tab.rl[h], near = function (x, ref) { return x + 2 * Math.PI * Math.round((ref - x) / (2 * Math.PI)); };
+        u[j0] = Math.max(-1.7, Math.min(1.7, raw[h][j0])) * rw[h][j0];
+        for (j = j0 + 1; j < n; j++) u[j] = rw[h][j] < 0.25 ? u[j - 1] : u[j - 1] + (near(raw[h][j], u[j - 1]) - u[j - 1]) * rw[h][j];
+        for (j = j0 - 1; j >= 0; j--) u[j] = rw[h][j] < 0.25 ? u[j + 1] : u[j + 1] + (near(raw[h][j], u[j + 1]) - u[j + 1]) * rw[h][j];
+        for (j = 0; j < n; j++) u[j] = Math.max(-1.7, Math.min(1.7, u[j]));
+        var gp = u[n - 1] - u[0], t9 = ts[n - 1]; for (j = 0; j < n; j++) if (ts[j] > t9 - 0.3) u[j] -= gp * (ts[j] - (t9 - 0.3)) / 0.3;   /* (closed: the stroke's end eased to its beginning) */
+        for (k = 0; k < 2; k++) { var u1 = u.slice(); for (j = 1; j < n - 1; j++) u[j] = 0.25 * u1[j - 1] + 0.5 * u1[j] + 0.25 * u1[j + 1]; }
+      }
       tab.sh = [new Float64Array(n).fill(1), new Float64Array(n).fill(1)];
       for (j = 0; j < n; j++) {
         B = AM.body(C, ts[j], M, null, 0, MO); clipBody(K2, O, B); G = clipGrip(K2, O, B, P, M.imp, tab.th[2][j]);
@@ -940,7 +965,7 @@
         for (h = 0; h < 2; h++) {
           E = h ? G.e1 : G.e0; if (!E || !Hd.has(h)) continue;
           at.fromArray(h ? G.l : G.g); O.localToWorld(at);
-          for (k = 0; k < 6; k++) { poleCost(Hd, O, r.arms[h], h, at, dir, E, tab.th[h][j], h ? null : thumb, null, k ? 1 - k * 0.12 : true); if (PE[0] <= 0.005) break; }
+          for (k = 0; k < 6; k++) { poleCost(Hd, O, r.arms[h], h, at, dir, E, tab.th[h][j], h ? null : thumb, null, k ? 1 - k * 0.12 : true, Hd.roll ? tab.rl[h][j] : undefined); if (PE[0] <= 0.005) break; }
           tab.sh[h][j] = k ? 1 - Math.min(k, 5) * 0.12 : 1;
         }
       }
@@ -949,7 +974,8 @@
     }
     function clipHand(Hd, O, A, i, at, dir, E, thumb, tab, t) {
       var k, th = tabAt(tab, i, t), j = tab.i, sh = tab.sh[i][j] + (tab.sh[i][j + 1] - tab.sh[i][j]) * Math.max(0, Math.min(1, (t - tab.t[j]) / (tab.t[j + 1] - tab.t[j])));
-      poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, sh > 0.995 ? true : sh);
+      var fr = Math.max(0, Math.min(1, (t - tab.t[j]) / (tab.t[j + 1] - tab.t[j])));
+      poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, sh > 0.995 ? true : sh, Hd.roll ? tab.rl[i][j] + (tab.rl[i][j + 1] - tab.rl[i][j]) * fr : undefined);
       // (still wrung, in the quick of the stroke: the hand turns to the haft only as far as a forearm rolls; the haft lies a little aslant in the fist)
       if (Math.abs(PE[1]) > ROLL) { var f0 = 0, f1 = 1, fm; for (k = 0; k < 4; k++) { fm = (f0 + f1) / 2; poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, fm); if (Math.abs(PE[1]) > ROLL) f1 = fm; else f0 = fm; } poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, f0 < 0.3 ? true : f0); }
       return PE[0];

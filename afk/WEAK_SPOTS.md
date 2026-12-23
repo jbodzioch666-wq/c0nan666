@@ -69,16 +69,14 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     the top and down at the left hand as it lands, a long haft clear to the head on all eight bodies. The haft is no longer held
     trailing the forearm (`LAG` in `clipGrip`, now off: held, it steadied the wrist but tipped the haft up at the blow and drew the
     hands in to the chest).
-  - **The price, and test `chop-motion` fails on it (limits 0.0123 units = 2.5 cm and 50 degrees a frame, every body, not widened)**:
-    where the haft passes the line of the right forearm, 0.06 to 0.15 s before the blow, the hand turns over in one frame. Real time,
-    one run: Half-Orc 85 degrees and fists 0.0140 / 0.0136; Human 51 degrees; Gnome left fist 0.0151; Tiefling 0.0130; Dragonborn
-    0.0150 / 0.0189; Dwarf, Wood Elf and Halfling pass. Fixed step (`measure.js --strokes=6`): right wrist 16 Human, 100 Half-Orc,
-    86 Dwarf, 36 Wood Elf, 67 Gnome, 67 Halfling, 76 Tiefling, 102 Dragonborn degrees; right fist 0.4 to 3.1 cm. What blocks it:
-    body3d's hand takes its turn to the haft as a forearm roll held to 1.7 rad and then a wrist bend held to 66 degrees, so for a
-    haft swinging through the forearm's line there are two answers and it jumps from one to the other; the elbow table cannot choose
-    that away. A hand free to turn about the haft (a round handle), or a roll carried from frame to frame in `aimHand`, would.
-  - The elbow table is made in one pass now, 61 to 112 ms once per body and tool, still in the frame of the first chop (not yet
-    spread over frames or made at load).
+  - The hand's one-frame turn-over (the haft passing the line of the right forearm; body3d's `aimHand` takes that angle afresh each
+    frame) is cured for the chop by playing the forearm's roll back from the stroke's table (`tab.rl` in `clipTable`: followed from
+    the blow on the nearest branch, held near the forearm's line, within 1.7 rad, smoothed and looped; `put`'s ninth argument, only
+    with `fix`). `chop-motion` passes at 0.0123 units and 50 degrees a frame on all eight bodies (one real-time run: fists at most
+    0.0064, right hand 4 to 19 degrees a frame, the Human 46 once, most likely the frame the table is made in). Fixed step: fists
+    0.2 to 0.4 cm, right wrist 16 to 30 degrees a frame; the Half-Orc's left fist is 2.56 cm from the haft's line at one moment
+    (the Gnome 1.43), and the Gnome's right elbow moves 43 degrees in the frame of the blow.
+  - The elbow and roll table is made in the frame of the first chop, 63 to 154 ms once per body and tool (not spread over frames).
   - The swing is level, round the body (a felling stroke): from the side the last 0.05 s shows the haft level and shortening, not
     coming down. Only woodcutting was tested and filmed; the other trades were not run.
   - A fast action squeezes the whole stroke (as the old keys were): at the quickest tools it is frantic.
