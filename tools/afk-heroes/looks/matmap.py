@@ -8,7 +8,7 @@ even [share of the broad light taken out of steel, gold, cloth], size (m, what i
 box [[kind, x0, y0, z0, x1, y1, z1, what, "after" (the vote) | "last" (`model` too: it has the last word over the others)] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "stone": [boxes: what is `rest` in them, a set stone], "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
 model [[kind, r, g, b, brightness from, to], ...] the materials' colours in the TRELLIS model (linear, the chroma counts; modelview.py lists them): where all its points round a texel (`modelk`; `modelsure` their share) are of one of them, that is what it is, whatever a picture says,
-dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, mail [[x0, y0, z0, x1, y1, z1, brightness] ...] (ring mail made one grey), amber [box ...] (a set stone), skin [[box, [r, g, b]] flat: x0 .. z1, colour] (the body's own neck in the finished head's colour), neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
+dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, islands {kind: cells} (specks smaller than that go to what is round them), mail [[x0, y0, z0, x1, y1, z1, brightness] ...] (ring mail made one grey), amber [box ...] (a set stone), skin [[box, [r, g, b]] flat: x0 .. z1, colour] (the body's own neck in the finished head's colour), neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
 gold stands out in the normal map). Run it again as often as you like: it starts from <name>_col_pb.png / _nrm_mm.png, photobake's own (body.sh removes them before a new paint)."""
 import sys, os, json
 import numpy as np
@@ -63,7 +63,12 @@ if O.get('model'):   # what the TRELLIS model itself is made of there: its colou
     kv = np.array([KIND.index(q[0]) for q in pr])[ds.argmin(1)]; kv[ds.min(1) > O.get('modeltol', .12)] = -1; dv, iv = cKDTree(VV).query(Q, k=O.get('modelk', 6), workers=-1); kn = kv[iv]; top_ = kn[:, 0]; sure = ((kn == top_[:, None]).mean(1) >= O.get('modelsure', 1.0)) & (top_ >= 0) & ~BU
     for near_, mm, gx_, gy_, dd_ in EM: sure[near_] &= ~((dd_ < .012) | (top_[near_] == 2))   # (nor the lump TRELLIS made of the emblem)
     m = sure & (K != top_); print('by the model', round(float(m.mean()), 3), {q: int((m & (top_ == i)).sum()) for i, q in enumerate(KIND)}); NEW |= m; K[m] = top_[m]
-K0 = K.copy(); boxes('last'); NEW |= K != K0
+K0 = K.copy(); boxes('last')
+if O.get('islands'):   # specks: a patch of a kind smaller than so many cells of 2.5 mm goes to what lies round it
+    G3_ = np.round((Q - Q.min(0)) / .0025).astype(int) + 1; small = np.zeros(n, bool)
+    for kd, least in O['islands'].items(): m = np.where((K == KIND.index(kd)) & ~BU)[0]; vx = np.zeros(G3_.max(0) + 2, bool); vx[tuple(G3_[m].T)] = 1; lb = ndimage.label(vx, np.ones((3, 3, 3)))[0]; small[m] = np.bincount(lb.ravel())[lb[tuple(G3_[m].T)]] < least
+    big = np.where(~small & ~BU)[0]; ix = big[cKDTree(Q[big]).query(Q[small], k=24, workers=-1)[1]]; K[small] = np.stack([(K[ix] == q).sum(1) for q in range(5)], 1).argmax(1); print('specks', int(small.sum()))
+NEW |= K != K0
 if O.get('plates') or O.get('own') or O.get('model'):
     zc = np.load(j('_C.npz')); vc = zc['C'][:, :3].astype(np.float32); vv = VV if 'part' not in zc.files else VV[zc['part'] < .5]; vc = vc if 'part' not in zc.files else vc[zc['part'] < .5]; vs = np.maximum(vc.sum(1, keepdims=True), 1e-4); ow = O['own'] if isinstance(O.get('own'), list) else [.54, .215, .125, -1, 3]; red = ((vc / vs)[:, 0] > ow[0]) & ((vc / vs)[:, 1] < ow[1]) & ((vc / vs)[:, 2] > ow[2])
     dv, iv = cKDTree(vv).query(Q, k=6, workers=-1); RED = (red[iv].mean(1) > .8) & (Q[:, 1] > ow[3]) & (Q[:, 1] < ow[4])

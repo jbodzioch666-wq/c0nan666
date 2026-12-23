@@ -138,9 +138,9 @@
   // where a new file gets its own numbers. (The Shieldwarden's are written out in his entry.)
   var NEWFIT = {
     // (the Lanternbearer: his three helms are seated on the skull as the present one; the stones of the last mace and the glass of the lanterns give off light)
-    lantern1: { fit: { helm: { seat: { at: 0.085, room: 0.005, rim: [0.106, 0.106, -0.106, -0.062] } }, weapon: { len: 0.6, shape: null }, censer: { len: 0.4 } } },
-    lantern3: { fit: { helm: { seat: { at: 0.085, room: 0.005, rim: [0.095, 0.108, -0.105, -0.03] } }, weapon: { len: 0.62, shape: null } } },
-    lantern4: { fit: { helm: { seat: { at: 0.085, room: 0.005, rim: [0.102, 0.118, -0.118, -0.03] } }, weapon: { len: 0.64, shape: null, glow: [0.95, 0.42, 0.1], glowLo: 0.3, glowHi: 0.8 }, censer: { len: 0.46 } } }
+    lantern1: { fit: { helm: { on: null, at: 0.085, back: 0.26, tip: -0.3, sy: 0.82, seat: { at: 0.062, room: 0.005, rim: [0.106, 0.106, -0.106, -0.062] } }, weapon: { len: 0.6, shape: null }, censer: { len: 0.4 } } },
+    lantern3: { fit: { helm: { on: null, at: 0.08, back: 0.25, tip: -0.32, sy: 0.92, seat: { at: 0.062, room: 0.005, rim: [0.095, 0.108, -0.105, -0.03] } }, weapon: { len: 0.62, shape: null } } },
+    lantern4: { fit: { helm: { on: null, at: 0.08, back: 0.25, tip: -0.3, seat: { at: 0.062, room: 0.005, rim: [0.102, 0.118, -0.118, -0.03] } }, weapon: { len: 0.64, shape: null, glow: [0.95, 0.42, 0.1], glowLo: 0.3, glowHi: 0.8 }, censer: { len: 0.46 } } }
   };
   (function () {
     for (var c in BODIES) {
