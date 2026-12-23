@@ -1,4 +1,4 @@
-"""python strayarm.py outdir name '{"reach": 0.17, "not": [[x0, y0, z0, x1, y1, z1], ...]}' : after stage3 - what hangs beside a hand (a tasset, a strip of plate skirt, a pouch) and got a share of the hand's or forearm's weight goes back to the hips: it flew along with the fist as a dark wedge.
+"""python strayarm.py outdir name '{"reach": 0.17, "not": [[x0, y0, z0, x1, y1, z1], ...], "cut": 1}' : after stage3 - what hangs beside a hand (a tasset, a strip of plate skirt, a pouch) and got a share of the hand's or forearm's weight goes back to the hips: it flew along with the fist as a dark wedge.
 An arm's own skin is what can be reached along the surface from the hand's middle without leaving `reach` (m) round the line shoulder - elbow - wrist - fingertips; all else lower than a little over the wrist (`under`) loses its arm weights (not higher: the flare of a bracer at the elbow is the arm's own)."""
 import sys, os, json
 import numpy as np
@@ -31,6 +31,7 @@ for s, k in (('R', -1), ('L', 1)):
             for k_ in EX: EX[k_].append(np.array(R[k_], float).reshape(len(P), -1)[i] if k_ != 'pos' else mid)
             WX.append(W[i]); nv = len(P) + len(WX) - 1; I[t] = [v if own[v] else nv for v in I[t]]; drop[t] = 0
         DROP |= drop; print('  joined faces', len(f), 'capped', len(fb))
+for q in O.get('not', []) if O.get('cut') else []: DROP |= np.all((P[np.minimum(I, len(P) - 1)] >= q[:3]) & (P[np.minimum(I, len(P) - 1)] <= q[3:]), 2).all(1) & (I < len(P)).all(1)   # "cut": the stub of the strip in the box goes
 if DROP.any() or WX:
     for k in EX:
         a_ = np.array(R[k], float).reshape(len(P), -1); a_ = np.r_[a_, np.array(EX[k]).reshape(-1, a_.shape[1])]; R[k] = a_.round(5).tolist() if isinstance(R[k][0], list) else a_.round(5).ravel().tolist()
