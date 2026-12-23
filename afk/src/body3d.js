@@ -121,7 +121,8 @@
         // (the portrait: the weapon arm left as DC3D's idle holds it, the staff upright beside the body - the default rest tips the
         // weapon down and a 1.3 m staff then lay across the picture; framed on the body alone, so the tall staff does not shrink a
         // small figure in the frame)
-        pose: { rest: { frame: 'body', o: { sh: [0.25, 0, 0.12], el: 0.3 } } } } },
+        pose: { idle: { w: { hand: [0, 0, 0.5] } },   // (between blows the staff leans out, clear of his face)
+          rest: { frame: 'body', o: { sh: [0.25, 0, 0.12], el: 0.3 } } } } },
     // the Dragonborn Lanternbearer (1.89 m: DC3D's dragonborn dcH 0.9288 against a man's 0.86 at 1.75 m): a reptile head with a short
     // snout, amber slit eyes and a low crest of bony spines over the skull (no tall horns), bronze-brown scales on the head, neck and
     // hands; a steel breastplate with a small gold sun disc and rounded pauldrons over mail sleeves, vambraces, a knee-length cream
