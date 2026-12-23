@@ -74,6 +74,8 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   a pale patch on `dog_kennel`'s roof; two `bookcase_full` side by side are the same.
 - Test `work-small` takes 2.5 minutes in one block: split it by race as hero-body was.
 
+- New-game screen: the Bloodreaver stands right of the middle in the big picture (the raised axe widens the frame).
+- Phone: the top bar cuts off the class name ("Level 22 Bl...").
 - `afk/icons/class_*.webp` show the old heroes (hooded or armoured Humans); nothing asks for them now, the hero lists use `people_<id>` (right race; the Gnome there is an old woman, in the game a bearded man).
 - One race a class (2026-12-22): the fit code and numbers for a set on another race's body (body3d `on`, `small`, `max`, some of `HEADW`) are no longer reached; left in.
 - Realm places: rivals of one class share one body and one set of work clothes, so at most one of a class is about in the market and the guild hall; the hero's own class never is.
