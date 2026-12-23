@@ -483,8 +483,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 ## Files
 
-- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-990)
-  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-990 since 2026-12-22, models/ unchanged from rs-983; the kits are copied from the source worktree's `models/`, which a fresh checkout gives CRLF: turn them to LF there first or every kit shows as changed; the run empties `afk/models/` first: put the three Idle scenery files back with `git checkout -- afk/models/camp-menhir.js afk/models/camp-portal.js afk/models/scenery-minecart.js` and drop parts files it adds that were not there, MFL and ORC on 2026-12-21). **Never
+- `afk/m3d.js`, `afk/vendor/three.min.js` (three.js 0.159.0), `afk/models/`: made from depthcrawl.html (rs-991)
+  by `tools/afk-m3d/build-idle-3d.py` (with its shim `idle-3d-shim.js`; moved here from the retired Idle branch; m3d.js from rs-991 since 2026-12-22, models/ unchanged from rs-983 but deathknight.js (rs-991); the kits are copied from the source worktree's `models/`, which a fresh checkout gives CRLF: turn them to LF there first or every kit shows as changed; the run empties `afk/models/` first: put the three Idle scenery files back with `git checkout -- afk/models/camp-menhir.js afk/models/camp-portal.js afk/models/scenery-minecart.js` and drop parts files it adds that were not there, MFL and ORC on 2026-12-21). **Never
   edit them**; to follow a newer depthcrawl.html run `python tools/afk-m3d/build-idle-3d.py <depthcrawl.html> --parts all
   --kits used` (output `afk/` by default; check the diff). The `DC3D` API (creatures, heroes,
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.

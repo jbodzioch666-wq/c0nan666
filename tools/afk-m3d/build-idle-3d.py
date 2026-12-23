@@ -90,6 +90,7 @@ PATCHES = [
 ]
 
 BIG_DATA = 100000          # a string literal this long is embedded data
+KEEP_INLINE = {'MOBK_HANDS'}   # small and needed by every armed kit: stays in m3d.js (RS-991, the closed hands)
 PARTS_DIR = 'parts'        # under <out>/models/
 
 # ------------------------------------------------------------------ a small JavaScript tokenizer
@@ -359,7 +360,7 @@ def main():
     parts = []; data_files = {}; data_bytes = 0
     for i in order:
         s = stmts[i]; text = src[s['start']:s['end']]
-        if s['big']:
+        if s['big'] and not (s['names'] and s['names'][0] in KEEP_INLINE):
             base = s['names'][0] if s['names'] else 'DATA%d' % i
             pieces = []; last = s['start']
             for k, (b0, b1) in enumerate(s['big']):
