@@ -1,6 +1,7 @@
 # pictures_purse.sh workdir step ... : the pictures of purse1 / purse3 / purse4 (2026-12-23), before body.sh. ComfyUI must run (heavy.sh "who" comfy -- bash pictures_purse.sh ...). Look at each picture before the next step.
 # The head is the present Cutpurse's own (keephead.py), so the pictures show the man clean-shaven and cropped: nothing of stubble and curls is baked into collar or scarf.
 # Design pictures: ../../designs/picks/purse1.png, purse3.png, purse4.png (r/p4s.png: purse4 with its feather crest drawn down by squash.py 318 0.45 186 341).
+# picks of the sides steps: 1 L 81602 R 81607, 3 L 83603 R 83606, 4 L 84601 R 84607 -> s/purse<n>_bL.png, _bR.png, then body.sh ... lay paint
 T=$(cygpath -m "$(cd "$(dirname "$0")/.." && pwd)"); W=$1; shift; cd "$W" || exit 1; mkdir -p p r m/t s o h; CG=~/Tools/comfy-gen; D=$(cygpath -m $CG/afk-looks2/designs/picks)
 ed() { local n=$1 s=$2 k=$3 w=$4 h=$5 p=$6; shift 6; python $CG/edit.py "$p" "$@" --n $k --w $w --h $h --seed $s --name $n --out p | sed 's/.*[\\/]//'; }   # name, first seed, how many, size, prompt, pictures
 t3() { python $CG/to3d.py "$W/m/$1.png" --trellis --remesh 1024 --faces 600000 --seed $2 --out "$W/m/t" | tail -1; mv m/t/$1_trellis.glb m/$1_$2.glb; }
