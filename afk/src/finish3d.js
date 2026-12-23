@@ -101,7 +101,7 @@
     // the Vowblade's blues, from washed-out pale to deep
     vow: ['#7c8993', '#697885', '#56677b', '#758fa4', '#4d707a', '#566f8c', '#334a62', '#345885', '#1c2138', '#203766', '#2c4a80', '#131726'],
     // the Lanternbearer's cream and gold
-    lantern: ['#a89878', '#9a8c72', '#8c7a5c', '#aea48c', '#a8a684', '#a4a8a8', '#a87e40', '#d2ac58', '#4a4054', '#c09a4c', '#e0d4b4', '#4c3018'],
+    lantern: ['#a89878', '#9a8c72', '#8c7a5c', '#aea48c', '#a8a684', '#a4a8a8', '#b3a585', '#cfc3a6', '#4a4054', '#d2c8b0', '#e0d4b4', '#3a332e'],
     // the Bloodreaver's furs and rags: charcoal and blood red
     reaver: ['#4d423a', '#3b3129', '#252321', '#2c2b28', '#2a2822', '#2b2e33', '#271817', '#1f1210', '#1a131a', '#201a20', '#2a1814', '#130909'],
     // the Cutpurse's greys and dark greens
