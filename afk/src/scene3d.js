@@ -232,8 +232,7 @@
     var sunK = 0.6;
     function inPlace() { return !!(PL && ctx.mode === 'place'); }
     function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
-    // the realistic bodies (body3d.js, AFKBody.BODIES / WORK): a class's own design in its own race in fights, the race's work-clothes
-    // body at work; everyone else DC3D's own figure
+    // the realistic bodies (body3d.js, AFKBody.BODIES): a class's own design in fights, the same person in work clothes at work
     var BODY = window.AFKBody ? window.AFKBody.create({ T: T, onChange: function () {} }) : null;
     function bodyFor(spec, work) { return BODY ? window.AFKBody.pick(spec, work) : null; }
 
@@ -267,13 +266,13 @@
 
     // the tiers a body tints by and the pieces its look shows (a helm when the head slot is worn, the cape when DC3D's look has one)
     function bodyOpt(spec, look, work) { return bodyOptOf(spec, look, work); }
-    // at home: the race's work-clothes body with nothing in hand (DC3D's figure in plain cloth where a race has no body)
+    // at home: the hero's work-clothes body with nothing in hand (DC3D's figure in plain cloth without one)
     function homeLook(look) {
       var L2 = JSON.parse(JSON.stringify(look)), g = L2.gear || (L2.gear = {}); ['head', 'cape', 'weapon', 'offhand', 'ranged', 'arms'].forEach(function (k) { delete g[k]; }); L2.ranged = false;
       g.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; return L2;
     }
     function atHome() { var d = inPlace() && window.AFKPlaces.get(ctx.id); return !!(d && d.home); }
-    // a hero body for a place (a rival on a plinth, a shopper): in the class's gear, or (work) in the race's work clothes
+    // a hero body for a place (a rival on a plinth, a shopper): in the class's gear, or (work) in work clothes
     function placeBody(spec, work) {
       var look = heroLook(spec), dc = look; if (work) dc = look = homeLook(look);
       // (DC3D's own figure is out of sight under the body: only what is held matters, its armour - a tenth of a second and more to make - is left out)

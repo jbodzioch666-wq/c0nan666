@@ -8,7 +8,7 @@ the World of AFK notes the user brought up), but don't copy any existing game's 
 
 ## Design
 
-An idle RPG in the browser, single-player, no server. Pick a people and a class, choose a task (fight in a zone,
+An idle RPG in the browser, single-player, no server. Pick one of eight heroes (a class, each of one fixed race), choose a task (fight in a zone,
 gather, craft), close the tab, come back to the results. Fights play out in a 3D scene with the Depthcrawl
 models; panels around it show the hero, gear, trades, zones and a log. World of AFK publishes no formulas (only perk
 modifiers), so every formula here is our own. Keep the rules deterministic (seeded RNG), so a fight, an hour online
@@ -16,13 +16,13 @@ and an offline catch-up are the same maths and can be tested headless.
 
 ### Scope
 
-The full game (rules and data, v2, 2026-12-20): 8 classes, 8 peoples in 2 factions, 13 trades, 18 zones to level
+The full game (rules and data, v2, 2026-12-20): 8 classes (each one hero of one race; no choice of race since 2026-12-22, so art only has to fit one body a class) in 2 factions, 13 trades, 18 zones to level
 100, 12 material tiers, 10 gear slots, drop tables, rare beasts, collectibles, potions and elixirs, enchants, offline
 for all of it, save v2 with a v1 migration; the page shows all of it (2026-12-20). v3 (2026-12-20, rules and
 page): zone questlines, talents, tempering (slot ranks), the house, loadouts; save v3 with a v2 migration. v4 (2026-12-20,
 rules and page): a simulated realm (rivals, feed, market, guild
 orders, token exchange, war effort, leaderboards, realm-first titles), daily tasks, achievements, the record book, the
-item guide; save v4 with a v3 migration.
+item guide; save v4 with a v3 migration. Save v5 (2026-12-22): the race follows from the class.
 
 ### Stats and formulas
 
@@ -35,11 +35,11 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
   clamped to the new need). XP from a foe of level F `8 + 5F`, x3 elite, x6 rare; scaled down by the level gap
   `clamp(1 - 0.1(L - F - 2), 0.2, 1.2)` when L > F + 2; x `xpBonus` (+0.05% per trade level above 1, summed over
   all 13 trades: the brief's 0.2% gave +30% at 100 and broke the curve).
-- Hero base: HP `50 + 14L`, power `3.4 + 1.6L`, scaled by class and people; mana for casters `40 + 6L`, +4% of max a
+- Hero base: HP `50 + 14L`, power `3.4 + 1.6L`, scaled by class; mana for casters `40 + 6L`, +4% of max a
   second in a fight, full after each rest. Out of a fight HP and mana come back 2% a second.
 - Class damage multiplier (hidden knob on all the hero's damage, set so kits are even): Shieldwarden 1.41,
   Cutpurse 1.00, Pyromancer 1.045, Stalker 0.69 (its beast does the rest), Lanternbearer 1.29, Vowblade 1.36,
-  Bloodreaver 1.06, Hexbinder 0.955. Two-handers hit x1.30.
+  Bloodreaver 1.09, Hexbinder 0.955. Two-handers hit x1.30.
 - Swing: weapon roll + power x interval / 2.5; interval / (1 + haste). Daggers 1.7 s, wands 2.0, swords and maces
   2.4, bows and warhammers 2.6, staves 2.8, greataxes 3.2.
 - Hit `clamp(0.90 + 0.02(level gap) + accuracy - evasion, 0.50, 0.98)`; crit 5% + gear + perks, x1.6; block 30%;
@@ -58,37 +58,34 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
   stretches (< 10 min) are played out exactly; gathering and crafting always are. Live and offline agree within
   10% over 2 h for every class (tested; tests switch auto-equip off, gear luck otherwise swamps the 10%).
 
-### Classes (look from DC3D.hero; `canPlay(cls, people)`)
+### Classes (one hero each: `D.CLASSES[cls].people` is the only source; faction by the race)
 
-- **Shieldwarden** (Fighter, sword + shield, plate): HP x1.20, takes 12% less; every 4th swing Shield Slam x1.8
-  that staggers; blocks. All peoples.
-- **Cutpurse** (Rogue, dagger + dirk, leather): +12% crit; Twin Knives (off-hand on its own 1.7 s rhythm, 40%);
-  first strike crits; every 3rd hit bleeds. Not Dragonborn.
-- **Pyromancer** (Wizard, staff + censer, cloth): HP x0.90; 8-mana casts; Kindling +6%/cast (5); every 5th cast
-  Cinderfall x2.4; Mana Veil. All peoples.
-- **Stalker** (Ranger, bow + quiver, leather): +10% haste, +6% evasion; 2 free shots; every 4th Aimed Shot x2,
+Race and faction are never chosen and the race is not shown on its own. Internally `people` stays (state, views, rivals, roster), always derived from
+the class. What was the race's bonus is part of the kit (last in each line; the rule code reads `S.people` for some of it).
+
+The Hearthward Compact:
+- **Shieldwarden** (`warden`, Human; Fighter, sword + shield, plate): HP x1.20 x1.04, power +4%, takes 12% less; every 4th swing Shield Slam x1.8
+  that staggers; blocks. Haggler: merchants pay 10% more.
+- **Vowblade** (`vow`, Dwarf; Paladin, warhammer + shield, plate): Vow of Mercy heals 8% of damage dealt; Aegis: once a fight,
+  below 40% health, a ward soaks 25% of health; every 5th swing Judgement x2.2; blocks, +5% block. Ore Sense: 8% second ore.
+- **Pyromancer** (`pyro`, Gnome; Wizard, staff + censer, cloth): HP x0.90; 8-mana casts; Kindling +6%/cast (5); every 5th cast
+  Cinderfall x2.4; Mana Veil. Clever Strikes: crits x1.8. Tinker: crafting 8% faster.
+- **Cutpurse** (`purse`, Halfling; Rogue, dagger + dirk, leather): +15% crit; Twin Knives (off-hand on its own 1.7 s rhythm, 40%);
+  first strike crits; every 3rd hit bleeds. Well Fed: food and potions heal 25% more. Hearth Cook: burns food half as often.
+
+The Thornmarch Covenant:
+- **Stalker** (`stalker`, Wood Elf; Ranger, bow + quiver, leather): +10% haste, +11% evasion; 2 free shots; every 4th Aimed Shot x2,
   never misses; a **companion beast** (30% of the hero's swing, own rhythm): wolf 2.0 s, hawk 1.5 s (+accuracy),
-  panther 1.8 s (+crit), bear 2.8 s (staggers). `setPet(state, fam)`. Not Gnome.
-- **Lanternbearer** (Cleric, mace + holy relic, plate, caster): HP x1.15, takes 8% less; every 3rd swing Smite x1.6,
-  never misses; Mending Light: below half health a quarter of the mana heals 20% of health (8 s apart). Not Tiefling.
-- **Vowblade** (Paladin, warhammer + shield, plate): Vow of Mercy heals 8% of damage dealt; Aegis: once a fight,
-  below 40% health, a ward soaks 25% of health; every 5th swing Judgement x2.2; blocks. Human, Dwarf, Halfling,
-  Half-Orc, Dragonborn.
-- **Bloodreaver** (Barbarian, greataxe two-handed, leather): HP x1.15; Blood Rage up to +50% damage as health
-  falls; every 3rd swing Sundering Blow x1.5 and -30% foe armour for the fight. Not Gnome or Halfling.
-- **Hexbinder** (Warlock, wand + grimoire, cloth, caster): HP x0.90; 6-mana casts lay a Withering Hex (25% more
+  panther 1.8 s (+crit), bear 2.8 s (staggers). `setPet(state, fam)`. Herb Lore: 8% second herb or fibre.
+- **Bloodreaver** (`reaver`, Half-Orc; Barbarian, greataxe two-handed, leather): HP x1.15; Blood Rage up to +50% damage as health
+  falls; every 3rd swing Sundering Blow x1.5 and -30% foe armour for the fight. Last Fury: below 30% HP +15% power. Hearty: rests back 40%.
+  Butcher's Eye: 8% second hide.
+- **Hexbinder** (`hex`, Tiefling; Warlock, wand + grimoire, cloth, caster): HP x0.90; 6-mana casts lay a Withering Hex (25% more
   over 5 s, ticks a second apart); Soul Siphon heals 30% of hex damage; a **Bound Spirit** strikes every 3 s for
-  35%, never misses. Not Dwarf or Halfling.
-
-### Peoples and factions (look race from DC3D.hero)
-
-- **The Hearthward Compact**: **Human** (+4% HP and power; merchants pay 10% more), **Dwarf** (+5% block; 8% second
-  ore), **Gnome** (crits x1.8; crafting 8% faster), **Halfling** (+3% crit, food and potions heal 25% more; burns
-  food half as often).
-- **The Thornmarch Covenant**: **Half-Orc** (below 30% HP +15% power, rests back 40%; 8% second hide), **Wood Elf**
-  (+5% evasion; 8% second herb or fibre), **Tiefling** (+4% damage; 10% second potion or elixir), **Dragonborn**
-  (Dragon Breath after the first strike of a fight, 30% of a strike, never misses; 8% chance smithing and
-  jewelcrafting keep their materials).
+  35%, never misses. Hellblood: +4% damage. Brewer: 10% second potion or elixir.
+- **Lanternbearer** (`lantern`, Dragonborn; Cleric, mace + holy relic, plate, caster): HP x1.15, takes 8% less; every 3rd swing Smite x1.6,
+  never misses; Mending Light: below half health a quarter of the mana heals 20% of health (8 s apart). Dragon Breath after the first strike of a
+  fight (30% of a strike, never misses). Forgeheart: 8% chance smithing and jewelcrafting keep their materials.
 
 ### Trades
 
@@ -152,11 +149,10 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
 - Elites (zone top + 1): 100% won in 25-64 s (bare: 45-69 s), 0-1.7 food or potions a fight; Stalker slowest.
 - What each system adds to kills an hour at 90-100 (quick run): talents +19% (the brief's +15-25%), tempering
   +19%, house +7%; together about +50% (bare 160-170 an hour, all 231-258).
-- Classes, kills an hour by band (all systems): 14.6% apart at 1-10 (no talents yet), 4-6% at 10-50, 9-12% after.
-  Talent values were evened for that: Pyromancer's Kindling node adds per stack (a higher cap did nothing in short
+- Classes, kills an hour by band (all systems, `--quick`, each class with its own race's bonuses): 13.5% apart at 1-10 (no talents yet), 5-6% at 10-60,
+  8-10% after. Talent values were evened for that: Pyromancer's Kindling node adds per stack (a higher cap did nothing in short
   fights), Lanternbearer's Smite nodes x0.5, Shieldwarden's Slam Drill and Stalker's Pack Hunter lowered, damage
   nodes 2.5% (Shieldwarden, Stalker), 3% (most), 3.5% (Pyromancer, Bloodreaver, Hexbinder); Kennel pet 6% -> 4%.
-- Peoples: 3.2% apart (vs Human on the same classes: Dragonborn +2.7%, Tiefling +2.0%, the rest within 0.8%).
 - Hours online to level with all systems (target): 10 1.6 (1.5), 20 9.5 (12), 35 39.1 (40), 50 97.2 (90), 60 153
   (150), 100 609 (600). Bare (v2 play on the v3 curve): 10 1.8, 20 11.3, 35 48.9, 50 133, 60 229, 100 1135.
 - Trade hours on the trades' own curve (`balance.js --trades`; best node, best tools; all systems = tool tempering,
@@ -249,7 +245,7 @@ once a realm minute (`realmTick` 60 s). It never draws from `state.rng` (its ran
 seed), so fights and the balance table are unchanged; gear offers and crates swap in a hashed RNG for the call.
 `state.realm.wall` / `tz` follow the real clock for daily tasks and "heroes active" (the page calls `syncClock`).
 
-- **Rivals** (`D.RIVAL_*`): 40 from the seed, 5 of each people, an allowed class, their faction; names from our
+- **Rivals** (`D.RIVAL_*`): 40 from the seed, 5 of each class (drawn as 5 of each people, the class follows), their faction; names from our
   lists (given names by people + family names). Personalities: 14 casual (0.04-0.12 play hours per realm hour), 14
   steady (0.14-0.26), 9 fast (0.30-0.45), 3 "never logs off" (0.55-0.72), with skill 0.8-1.2, a head start of 0-16
   play hours and a weekly wave (+-30%). Level = the hero's hours-to-level table (`RIVAL_LVL_HOURS`, 60 at 153 h,
@@ -331,12 +327,10 @@ rarity colours Common grey, Fine green, Superior blue, Heroic purple, Mythic ora
 
 Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js holds no content tables.
 
-- **New game**: the hero's portrait (3D, in the chosen look) with name, summary of the pair's perks and Begin; the
-  8 classes as rows (small 3D picture, name, weapons, line; the chosen row opens its perks); the 8 peoples as rows
-  under their two factions (faction name and line); a people that can't be the class (`canPlay`) is greyed and
-  disabled with the reason ("Gnomes are never Vowblades"); picking a class the people can't be moves the people
-  to the first of the same faction who can.
-- **Top bar**: title, hero name and "Level N People Class · Faction", Health (and the Aegis ward) / Mana (casters;
+- **New game**: one step. Left the picked hero's big portrait (3D), the name and Begin, the kit (all perks); right the 8 heroes under their two factions
+  (name and line; four each in `D.FACTIONS[f].classes` order) as rows that fill the height: portrait, class name, weapons, line. All of it on the screen at
+  1600x900. Phone: portrait, then the rows (the picked one opens its perks), name and Begin always at the bottom.
+- **Top bar**: title, hero name and "Level N Class · Faction", Health (and the Aegis ward) / Mana (casters;
   Kindling) / XP bars with the text inside, coins, guild tokens (click: Exchange) and warbonds, the offline cap badge,
   Save (save text, copy, download) and Menu.
 - **Left nav** in groups: Gathering (Mining, Woodcutting, Herbalism, Fishing, Skinning), Crafting (Smithing,
@@ -397,7 +391,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
     collectibles), Fight / Queue fix the hunt to that foe (`foe` index; elite card `elite:'only'`, gold); a
     **rare beast** card per rare (purple-silver frame, title and kind, "Rare: appears now and then while you
     roam", its trophy) with "Roam to find it" (rares only come while roaming).
-  - Hero: numbers, faction card, class kit and people perks side by side, the Stalker's companion chooser (four
+  - Hero: numbers, faction card with its four classes, the kit in one card, the Stalker's companion chooser (four
     beast cards with portraits, `setPet`) or the Hexbinder's Bound Spirit, working elixirs, slot enchants, tools.
   - Collection: counts (collected, trophies, mounts, rare beasts slain); per band, each zone's elite trophy, rare
     trophies and mount (found: name, count, when; not found: a dark silhouette and where it comes from with its
@@ -429,7 +423,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   hero level needed, cost with have-counts (Wyrdstone Shards past rank 10), Temper; summed stats), Loadouts (save
   current with a name, per set: Apply, Save here, Rename, Delete (asks once), the pieces as icons (dashed when
   gone), pieces / missing / talent points / auto use; the last apply's report with missing pieces; three
-  auto-switch selects for fighting, gathering, crafting), Abilities (all 8 class kits and 8 peoples: how often each fires,
+  auto-switch selects for fighting, gathering, crafting), Abilities (the 8 class kits: how often each fires,
   live counters in a fight: next special, kindling, hex left, ward, Aegis used, sundered, rage, companion).
 - **The head slot's switch** (2026-12-22, the user): a small button under the head slot. A class whose set has a hood (the Stalker) shows "Hood up" / "Hood down", usable with the
   slot empty too, down until the hero chooses; a class with a helm shows "Hide headgear" / "Show headgear" while a head piece is worn; a class with neither has no button. Looks
@@ -576,14 +570,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     from inside - the black patches - and from the front its rim light made the red pink).
   - **Portraits**: `POSE.rest` has a third arm, `shield`: the shield upright at the shoulder's side under the chin; the weapon's point before the feet.
   - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20, gear and portraits 2026-12-20): realistic hero bodies in place of
-    DC3D's figure. One table says who wears what: `AFKBody.BODIES` {key: {cls, people, key, bare, set {helm, cape, weapon,
-    shield, bow, quiver, fit, pose}}} (each class's own design in one race; `bare` the body when no chest is worn) and `AFKBody.WORK` {people: key}
-    (the work-clothes body by race); `AFKBody.pick(spec, work)`, `AFKBody.gearSet(spec, work)` and `AFKBody.design(cls)`
-    read it (scene3d's `bodyFor` is pick). **The rule** (2026-12-21): in a fight a class's own design body when the race is
-    the design's (its `bare` body when no chest is worn), else the race's `WORK` body wearing the class's gear set (helm,
-    cape, weapon, shield, fitted to that body: a Dwarf Shieldwarden fights in the Dwarf work body with the warden's set, a
-    Human Vowblade in the Human base body with the Vowblade's); at work the race's `WORK` body with no set; DC3D's figure
-    only when the race has no body yet. A set may carry `fit` {weapon {len, grip, rot}, shield {h}, helm {w}, bow {len,
+    DC3D's figure. One table says who wears what: `AFKBody.BODIES`
+    {cls: {cls, people, key, bare, set {helm, cape, weapon, shield, bow, quiver, fit, pose}}}, read by `AFKBody.pick(spec, work)`, `AFKBody.gearSet(spec,
+    work)` and `AFKBody.design(cls)` (scene3d's `bodyFor` is pick). **The rule** (2026-12-22, one race a class): in a fight the class's own body with its set;
+    with no chest worn its `bare` body (its race's work clothes) with the set; at work the `bare` body with no set. No other pair exists, so new gear is
+    fitted to its own class's two bodies only (the fit numbers for other races, `on`, `small`, `max`, are left from before). A set may carry `fit` {weapon {len, grip, rot}, shield {h}, helm {w}, bow {len,
     brace, flex}, quiver {h, gap}} over `AFKBody.FIT` and `pose` {idle, rest} (below). Six bodies: `base` (a Human in linen shirt, leather vest, trousers, boots), `warden` (a Human
     Shieldwarden in plate over a dark red surcoat; set `warden_helm`, `warden_cape`, `warden_sword`, `warden_shield`),
     `dwork` (a Dwarf in work clothes, the Vowblade's face) and `vow` (a Dwarf Vowblade in steel plate with brass trim over
@@ -623,11 +614,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     brass foot, hung by its tall carrying handle from the off hand, 0.44 m: the set's `censer`, its amber panes glowing: `fit.censer.glow`); no helm
     (every helm drawn had a lizard head inside it); its `bare` is dbwork) and `dbwork` (the same Dragonborn in a linen shirt,
     a laced dark leather vest, grey wool trousers and boots; 2026-12-21);
-    `WORK` = {human: base, dwarf: dwork, woodelf: elfwork, tiefling: tfwork, orc: orcwork, halfling: hlwork, gnome: gnwork,
-    dragonborn: dbwork}
     (`info().heroBody` the key or 'dc3d', `info().heroGear` {helm, cape, weapon, shield, offhand, bow, quiver, book, censer,
-    capeAngles}). Every race and every class has a body now (2026-12-21); DC3D's figure stands in only when `pick` gives
-    nothing (a race or class added later, a body file that fails to load). The tests reach that path by swapping
+    capeAngles}). DC3D's figure stands in only when a body
+    file fails to load. The tests reach that path by swapping
     `window.AFKBody.pick` for `() => null` in the page (scene3d's `bodyFor` and `portrait` read it on each call) and
     putting it back. **A glowing piece** (`material(..., {glow})`, a censer's `fit.censer.glow` [r, g, b], `glowLo` /
     `glowHi`): an emissive on the art's bright texels (by brightness, smoothstep lo..hi), flickering on the figure's clock
@@ -639,7 +628,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     head: the miner's cap sat over the Dragonborn's eyes); a hat is seated again when a body comes on or goes. **Height** (2026-12-21): a body file carries `h` (its height in metres; 1.75 when absent: every body before
     the Halfling was made at 1.75 and scaled to the rig); the body and its joints scale by `dcH / h`, a set's gear by `dcH /
     setH(set)` (the height of the body the set was designed on), so a set keeps its size against its own body: the warden's
-    sword on a Halfling is a Halfling's sword, the Cutpurse's dagger on a Human a man's. The pipeline takes the height from
+    sword on a Halfling is a Halfling's sword, the Cutpurse's dagger on a Human a man's (such pairs are gone since 2026-12-22). The pipeline takes the height from
     `spec/<key>.json` `height` (run1.sh -> stage1.py, stage2's HEADZ default, pack.py `--height`); a Halfling is 1.19 m
     (DC3D's halfling dcH 0.585 against a man's 0.86 at 1.75 m), a Gnome 1.085 m (dcH 0.5332). The photo fit (fit.py) keeps
     every big piece of the photo's mask, not only the largest (a white beard on the pale backdrop cut the Gnome's head off);
@@ -656,15 +645,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     feet until both shoulders are within an arm's length of their hands' places (12 rounds of each in turn, at most 0.17 across,
     0.12 down), an arm the search sticks short with is worked out outright (`exact`), a two-handed tool's off hand slides up the
     handle; the soles stand on the ground (`r.afkAnkleY`, the ankle joint's height from body3d); a short hero's tools are
-    smaller (`ts`, about half of its size's difference). Worst error of any trade and race about 0.01 (one hand of fishing 0.025). A Wood Elf of a class with no
-    set (Cutpurse ...) fights in elfwork with DC3D's weapon; a Human Stalker in base with the bow and quiver; a Tiefling
-    Shieldwarden in tfwork with the warden set; a Human or Wood Elf Hexbinder in base / elfwork with the wand and grimoire;
-    a Half-Orc Shieldwarden in orcwork with the warden set; a Human, Wood Elf or Tiefling Bloodreaver in their work body
-    with the greataxe; a Halfling of another class in hlwork with that class's set; a Human, Wood Elf, Tiefling or Half-Orc
-    Cutpurse in their work body with the dagger and dirk; a Gnome of another class in gnwork with that class's set (DC3D's
-    weapon where the class has none); a Human, Wood Elf, Tiefling, Half-Orc, Halfling or Dwarf Pyromancer in their work body
-    with the staff and censer; a Dragonborn of another class in dbwork with that class's set; a Human, Dwarf, Halfling, Gnome,
-    Wood Elf or Half-Orc Lanternbearer in their work body with the mace and lantern (Tieflings are never Lanternbearers).
+    smaller (`ts`, about half of its size's difference). Worst error of any trade and race about 0.01 (one hand of fishing 0.025). 
     Tall heroes at work: the Dragonborn (1.08 of a man) needs no step of its own: the keys as made reach every tool's work
     (IK error 0 but tailoring 5 cm). **Two hands** (a set's `fit.weapon.two`: true for the chop, or a DC3D blow name): DC3D's Barbarian
     look carries a one-handed battleaxe (its weapon table has no greataxe), so `attach` sets the rig's `twoHand`, `grip2`
@@ -756,15 +737,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     hip, thigh, knee, shin, ankle for the upper half, knee to ankle for the lower), within -0.02..1.25 rad (upper) and
     -0.15..0.9 (lower), sideways +-0.3, and lifted while its hem is under the floor (the death fall). It swings only while
     the scene's clock runs (a test that freezes time and steps the clip by hand sees it stand still).
-    **Portraits**: `AFKScene.portrait({cls, people, gear}, [w, h])` draws the pair's realistic body (when `pick` gives one)
+    **Portraits**: `AFKScene.portrait({cls, people, gear}, [w, h])` draws the class's realistic body (when `pick` gives one)
     offscreen with its own renderer, lights and a small studio environment for the steel: idle, the cape settled (90
     steps), in the rest stance, the full figure framed from its points (x 1.12), turned so the face is clear: yaws -0.5, 0.5,
     -0.3, 0.3, 0 are tried until less than 4% of the face's screen box (a 24 x 24 grid) is behind held gear nearer the
     camera (`prFace` / `prCover`; the helm left out), else the best; the canvas carries `afkFace` {yaw, cover} and the big
     picture `data-face`; null otherwise.
-    `game.portrait` (main.js) tries it first, then `DC3D.portrait`; the canvas carries `afkBody`. The new-game class rows
-    show each class's own design in its race (`AFKBody.design(cls).people`; other classes the race picked), the big picture
-    the pair chosen; both mark `data-body` on their box.
+    `game.portrait` (main.js) tries it first, then `DC3D.portrait`; the canvas carries `afkBody`. The new-game rows
+    and big picture show each class's hero; both mark `data-body` on their box.
     **Head texture clean-up** (`tools/afk-heroes/texfix.py outdir name`, after stage 3, before pack.py; re-runnable, keeps
     `_col_orig.png`, `_nrm_orig.png`, `_rig_orig.json`): rasterises the head and neck triangles into the texture to get
     each texel's 3D point, then: grey or blue texels of the face (above the jaw) take the nearby skin's hue at their own
@@ -856,14 +836,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - Tools: `tools/afk-heroes/headwear/`: `1_lining.py`; `2_headwear.sh <workdir>` remakes the four; `3_maps.py` a baked piece's colours (metal by place, `iron`, `fur` strands, `scorch` hem, `even`
       cloth, `gem`, `paint`) and normals. gear.py: `cut` (an expression of x y z and the normal: what goes), `move` ([[x', y', z'] ...]: the points redrawn before the remesh: ear flaps drawn up into a rim).
       Work folder `~/Tools/comfy-gen/afk-headwear` (m/, r/, to3d_up.py; `old_round4/`: the first war cap with ear flaps and the first circlet, with their body3d.js and commands).
-    - `hero-body-reaver|purse|pyro|hex` tests: each piece by name and nothing of the head through it, on the class's own race and on a Human (`helmOf(keep, face)`).
+    - `hero-body-reaver|purse|pyro|hex` tests: each piece by name and nothing of the head through it (`helmOf(keep, face)`).
     - `lantern`: set adds `lantern_helm` (an open helm of dark steel with a low ridged crown, a brass band with rivets and a brass sun at the brow, like the breastplate's, hinge bosses at the temples and a short
       neck guard; snout, beard, tusks and ears free). Every class has a head piece now.
     - Headwear on every head, `lantern_helm` is seated (`fit.helm.seat`) like the war cap and the circlet; by body only the Dragonborn's `on` {lantern, dbwork: at, back}. `lip`: a neck guard that flares
       out: how far in of its edge the Dwarf's hair (free 2) is led, or the straight way to it cut through the hollow of the steel.
     - `3_maps.py` `brass` [least colour, least brightness]: warm metal of its own colour, R 0 in the metal map: no tier tint. `2_headwear.sh <workdir> lantern` makes the piece.
     - `helmOf(0, face)`: what is lower than the piece's own rim on that side is not counted (a cap's ears, the nape beside a neck guard); used for the war cap, coif, hood and this helm.
-    - `hero-body-lantern`: the helm by name and nothing of the head through it, on the Dragonborn and on a Human.
+    - `hero-body-lantern`: the helm by name and nothing of the head through it.
     **The Wood Elf Stalker**:
     - `stalker` (the user's own design, drawn from their sheets: a Wood Elf woman, freckled fair skin, green eyes, gold-green leaf markings, a crown braid with oak leaves and acorns, two
       thick braids over the shoulders, long hair with two thin leafed braids down the back; a tooled brown leather cuirass with crossed straps, layered pauldrons, a green undertunic with a leaf
@@ -872,7 +852,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - **A recurve bow** (`FIT.bow`): `brace: 0, draw` (the art is drawn strung: only the draw bends it, `draw` of its length), `nock` 0.9 (the string is tied below the tips, on the limbs'
       back edge), `string` (its own colour, half as thick as DC3D's), `arrow` (metres). **The set's arrow** (`set.arrow`, `nockArrow`): in DC3D's `bowArrow` group in place of its plain one
       (layer 31), its length kept (`straightArrow`: DC3D stretches its own with the string); `driver.arrow(fig)` gives scene3d's `fireArrow` the same one to fly.
-    - **The cloak** (`wearCloak`, `swingCloak`; a set's `cloak`, `hoodUp`, `hoodDown`; `FIT.cloak`): worn in every fight on every race that can be the class, never at work. Mantle and hood are laid over the
+    - **The cloak** (`wearCloak`, `swingCloak`; a set's `cloak`, `hoodUp`, `hoodDown`; `FIT.cloak`): worn in every fight, never at work. Mantle and hood are laid over the
       body's own shoulders at the bind and take the body's weights under them (arms only past the shoulder's side); what stands through (pauldrons) is drawn in under them on the
       figure's own copy of the points. The cloth (art `w` 0..245; 255 = leather) hangs on a net of 15 x 9 points: gravity, lengths, the body's points as balls, the floor, the quiver
       (`pinUnder`), a soft pull back to how it hung; opened to 1.75 rad from the front so both arms are free of it, moved off the back height by height (`clearBack`). `info().heroGear` `cloak`, `hood`.
@@ -966,7 +946,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - `afk/src/realm3d.js`: the realm pages' 3D places (places3d.js), driven by plain JSON from realmui.js (`RX.placeOf(page)` -> place and spot,
     `RX.placeData(id, S)` -> its state); no rules, no names or numbers of its own.
     - **market** (Market, Merchant): a covered street at dusk, six stalls (`STALLS`: which of the bag's groups each one sells, its goods, its awning's dye); the picked item or group moves the camera to its
-      stall, brings up its lantern and the others down; a slate beside it shows the item, its price now and its change in 24 h; up to three rivals who are online shop there in work clothes (never two of a people).
+      stall, brings up its lantern and the others down; a slate beside it shows the item, its price now and its change in 24 h; up to three rivals who are online shop there in work clothes (never two of one class).
     - **guild** (Guild Orders `board`, Daily Tasks `daily`, Exchange `counter`): a sheet an open order (name, filled / wanted, pay; a wax seal when the bag can fill it; its own place on the board until it is
       gone), a heap of what each of the first four orders asks for, a candle a daily task (lit when done, the task on a card under it), the counter with scales and token chest (tokens over it).
     - **warcamp** (War Effort): the hero's faction's camp; four heaps, one a category of the campaign (`ceil(6 x share of the goal)`, 1 to 9 pieces), both factions' banners as high as their progress, the
@@ -985,7 +965,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - Order cards carry `data-act="osheet"`: hover looks at the sheet (`st8.ordHover`), a click holds it (`st8.ordPin`); the place adds a spot `o<id>` a sheet.
   - A place's figure on a realistic body gets DC3D's figure without armour under it (`placeBody`): 20-40 ms to make instead of 100 and more. Figures are called in one at a time, after the shell; their pictures go to the card one a frame.
   - `ui.js` (AFKUI): the screen in Design "Screen": top bar, nav, task card, guide, pages, log dock, bag column,
-    popover, new-game screen (people and class lists, portrait, perk summary), offline summary, Save and Menu modals.
+    popover, new-game screen (the 8 heroes by faction, portrait, kit), offline summary, Save and Menu modals.
     Each region redraws only when its signature changes; the bars and the task card update every frame.
     `ui.page(name)`, `ui.invTab(name)`, `ui.logTab(name)`, `ui.mobile(name)`, `ui.say(text)`, `ui.st` (the UI's own
     choices). `afk.css`.
@@ -1025,14 +1005,14 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   with `DC3D.portrait`; `game.portrait(o, size)` the new-game hero (the realistic body through `AFKScene.portrait` when there is one, else DC3D); `game.use(key)` eats / drinks from the bag.
 - Browser test: `node afk/test/browser.test.js` opens headed Chromium on the GPU on the left monitor (plus the flags
   that stop a covered window being throttled to 1 fps: without them a window under others crawls and tests time out).
-  Covers the new-game screen (class rows with pictures, faction groups), a disallowed pair, each of the 8 classes
-  (each with another people) to a first won fight (companion figures for Stalker and Hexbinder), one zone of each
+  Covers the new-game screen (8 heroes in two factions, all on the screen, phone), each of the 8 classes
+  to a first won fight (companion figures for Stalker and Hexbinder), one zone of each
   band mid-fight with a different class, a tour of the other nine zones' places, an elite, a rare beast (callout,
   task card, log), all 21 nav pages and "!" marks, mining / cooking with the task card, queue chips and Stop, all
   13 trade pages starting a task in their place, the combat page (cards, bands, zone tabs, rare card, roam), the
   guide, log tabs with the v2 events, the bag (rings, groups, popover equip / sell / use), equipment with 10 slots
   and enchants, potion and elixir use, the Hexbinder's abilities, the pet chooser, the collection, hero / merchant
-  / records, save/reload, a v1 save loading in the page, a 2 h offline summary, fps, 1920x1080 and phone 390x844
+  / records, save/reload, a v1 save and a v4 save of old pairs loading in the page (body, top bar, log line, roster), a 2 h offline summary, fps, 1920x1080 and phone 390x844
   (tasks, alchemy, collection, quests, talents, house, bag, equipment, log). v3 tests: quests (page, focus and
   tracker, the Go button's fight, a quest finishing in a fight with toast and log lines, gather / craft objective
   buttons, a whole line giving a title chosen on the Hero page and shown in the top bar, the nav "!"), talents
@@ -1053,38 +1033,26 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   meshes on layer 31, fps noted), its set (helm, cape, sword, shield by name; DC3D's weapon and shield on layer 31; the cape
   swinging in an attack) and the base body mining; a Human Shieldwarden with no chest wears the base body with the warden's set;
   a Dwarf Vowblade wears the vow body (its helm, hammer and shield by name, DC3D's on layer 31, the hammer's art at the fist,
-  the hit flash) and the dwork body mining with no set; a Dwarf Shieldwarden (dwork + the warden set with its cape) and a
-  Human Vowblade (base + the vow set); DC3D's figure with `AFKBody.pick` swapped out (a Dragonborn Bloodreaver: no body, no gear, nothing on layer 31); the new-game screen draws the Shieldwarden and
-  Vowblade rows and the big picture (Human Shieldwarden, Dwarf Vowblade, Human Vowblade on the base body) with bodies and, with
-  pick swapped out, a Dragonborn Hexbinder with DC3D; a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
+  the hit flash) and the dwork body mining with no set; DC3D's figure with `AFKBody.pick` swapped out (no body, no gear, nothing on layer 31); a Wood Elf Stalker wears the stalker body with the bow's art in the left hand (the attack
   clip draws it and the limbs bend), the quiver on the torso through a death fall, the companion beside her, and elfwork
-  mining with no set; a Wood Elf Bloodreaver in elfwork with the reaver axe and a Human Stalker in base with the bow and
-  quiver; the Stalker's row and big picture, and the big pictures of four pairs with the face clear (`data-face` < 0.05);
+  mining with no set;
   a Tiefling Hexbinder wears the hex body with the wand under the right hand and the grimoire under the left (DC3D's staff
   and tome on layer 31), the cast clip moves the wand, the Bound Spirit shows, the death fall keeps the wand on DC3D's
-  weapon frame above the floor and the book in the hand; tfwork mining with no set; a Tiefling Shieldwarden in tfwork with
-  the warden set (cape too) and a Human Hexbinder in base with the wand and grimoire; the Hexbinder row and the Tiefling
-  Hexbinder big picture (face clear); a Half-Orc Bloodreaver wears the reaver body with the axe by name in the fist (DC3D's
+  weapon frame above the floor and the book in the hand; tfwork mining with no set; a Half-Orc Bloodreaver wears the reaver body with the axe by name in the fist (DC3D's
   battleaxe on layer 31), two-handed (twoHand, chop2, the left fist on the art's haft in idle, walk and chop, the haft clear of the face), the chop moves the axe with both
   hands on it, the hurt tint, the axe on DC3D's weapon frame and near the body through the death fall, orcwork mining with no
-  set and DC3D's two-hand flags back; a Half-Orc Shieldwarden in orcwork with the warden set and a Human Bloodreaver in base
-  with the axe in both hands; the Bloodreaver row and its big picture (face clear; six pairs in the check); a Halfling
+  set and DC3D's two-hand flags back; a Halfling
   Cutpurse wears the purse body at its rig height (dcH 0.585) with the dagger and dirk by name in the fists (DC3D's blades on
   layer 31), the attack clip moving both and keeping them at the fists, the hurt tint, both blades sane through the death
-  fall, hlwork mining with no set; a Halfling Shieldwarden in hlwork with the warden set (cape too) and a Human Cutpurse in
-  base with both blades; the Cutpurse row and the Halfling Cutpurse big picture (face clear); a Gnome Pyromancer wears the
+  fall, hlwork mining with no set; a Gnome Pyromancer wears the
   pyro body at its rig height (dcH 0.533) with the staff and censer by name (DC3D's staff, its glow sprite and its tome on
   layer 31, the tome let go of), the staff at the fist and the censer hanging below its pivot, the cast clip moving the
   staff, the fight's fireball born at the ember stone, the censer hanging within 0.55 rad of down and never jumping in a cast, never under the floor in three falls, the hurt tint, staff and censer sane
-  through the death fall, gnwork mining with no set; a Gnome Shieldwarden in gnwork with the warden set and a Human
-  Pyromancer in base with the staff and censer; the Pyromancer row and the Gnome Pyromancer big picture (face clear; eight
-  pairs); a Dragonborn Lanternbearer wears the lantern body at its rig height (dcH 0.929) with the mace and lantern by name
+  through the death fall, gnwork mining with no set; a Dragonborn Lanternbearer wears the lantern body at its rig height (dcH 0.929) with the mace and lantern by name
   (DC3D's mace and tome on layer 31, the tome let go of), the mace at the fist, the lantern hanging below its pivot with its
   flame glowing, the attack and cast clips moving the mace and keeping it at the fist, the fight's own Smite and Mending
-  Light, the hurt tint, the death fall, dbwork mining with no set; a Dragonborn Shieldwarden in dbwork with the warden set
-  (cape too) and a Human Lanternbearer in base with the mace and lantern; all 8 class rows show their own design's body
-  (`data-body` = `AFKBody.design(cls).key`), the Lanternbearer row and the Dragonborn and Human Lanternbearer big pictures
-  (face clear; ten pairs); the greataxe's left-fist check is 0.03 through the whole chop (no allowance behind the hip), and the Stalker's dropped bow comes to rest with its lowest point within 2 cm of the floor. `reaver-chop`: the Bloodreaver on all six of its peoples (Human, Dwarf, Half-Orc, Wood Elf, Tiefling, Dragonborn): the left fist on the haft through the clip (0.03), the fists and the haft's butt before the body's skin from the blow on (0 on four; against the belt on the Dwarf and Half-Orc), the fist before the hips and the axe's head out before the figure when the blow lands. `work-small`: a Halfling (hlwork) and a Gnome (gnwork) at all 13 trades, every tool reaching
+  Light, the hurt tint, the death fall, dbwork mining with no set; `-portraits`: the new-game rows and big pictures of
+  all 8 heroes on their own bodies (`data-body` = the class), the face clear of held gear (`data-face` < 0.05); the greataxe's left-fist check is 0.03 through the whole chop (no allowance behind the hip), and the Stalker's dropped bow comes to rest with its lowest point within 2 cm of the floor. `reaver-chop`: the left fist on the haft through the clip (0.03), the fists and the haft's butt before the body's skin from the blow on, the fist before the hips and the axe's head out before the figure when the blow lands. `work-small`: a Halfling (hlwork) and a Gnome (gnwork) at all 13 trades, every tool reaching
   its work and the travel chest (`step`) only at cooking, and a Dragonborn: both hands within 0.03 through the whole motion, the crest drawn in under its hats.
   `tips`: hover tooltips on a bag material, an equipment slot, a tool, a market row, a gear
   offer, a smithing recipe and a collectible, each starting with the item's name. Screenshots go to `--shots`
@@ -1095,7 +1063,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
 
 ## Rules API
 
-`afk/src/data.js` (window.AFK_DATA: CONST, GEAR, TIERS, ZONES, BANDS, CLASSES, PEOPLES, FACTIONS, PETS, SPIRIT,
+`afk/src/data.js` (window.AFK_DATA: CONST, GEAR, TIERS, ZONES, BANDS, CLASSES, PEOPLES (id, name, race, faction, cls: internal), FACTIONS ({name, line, classes}), PETS, SPIRIT,
 TRADES, TOOLS, BASES, FAMILIES, SLOTS, RECIPES, NODES, MATS, FOODS, POTIONS, ELIXIRS, ENCHANTS, COLLECTIBLES, GUIDE,
 V1, v3: QUESTS, QUESTLINES, TITLES, TALENTS, TALENT_NODES, TALENT_FX, ROOMS, ROOM_IDS, ROOM_REQ; v4: RIVAL_NAMES,
 RIVAL_FAMILIES, RIVAL_KINDS, RIVAL_KIND_IDS, RIVAL_LVL_HOURS, RIVAL_TRADE_HOURS, RIVAL_SHARES, REALM_FIRSTS, REALM_FIRST_IDS,
@@ -1105,12 +1073,11 @@ gearAt(key, ilvl), affixScale(id, ilvl), enchValue(slot, tier), bandGoods(t), te
 temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
 `afk/src/rules.js` (window.AFK). State is plain JSON; time enters only as `dt`; RNG (mulberry32) is `state.rng`.
 
-- `newGame({name, people, cls, seed})` (an illegal pair falls back to the class's first people), `canPlay(cls,
-  people)`, `step(state, dt) -> events`, `view(state)` (phase, phaseLeft, task, queue, foe {name, roster, extras,
+- `newGame({name, cls, seed, pet})` (a `people` passed in is ignored), `step(state, dt) -> events`, `view(state)` (phase, phaseLeft, task, queue, foe {name, roster, extras,
   kit, sizeK, lvl, elite, rare, title, hp, maxHp, zone}, hero {lvl, xp, xpNext, hp, maxHp, mana, maxMana}, faction,
   kindle, ward, curse, pet, buffs, potions, streak, action, coins, food), `heroStats(state)` (also critMult, healMul,
   pet), `offline(state, seconds) -> summary` (as before plus rares, potions {key: n}, collected [key]),
-  `serialize` / `deserialize(str)` (v1 saves migrate; throws on a bad save or an unknown class/people).
+  `serialize` / `deserialize(str)` (v1 saves migrate; throws on a bad save or an unknown class; the people always follows from the class).
 - Tasks (current + 3 queued): `setTask`, `queueTask`, `cancelTask(i)`, `clearTasks`; `{type:'fight', zone, foe?
   (index), foeLvl?, elite?: auto|never|only, count?}` | `{type:'gather', node: ore|log|herb|fibre|fish|skin 1..12,
   count?}` | `{type:'craft', recipe, count?}`. They return `{ok, why}`.
@@ -1218,6 +1185,9 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
     the hero; tick there, no history replayed), fills a board of orders, the day's tasks, gear offers; new stats 0,
     no achievements, records or tokens (achievements already earned unlock at the first realm minute). Nothing old
     changes. `migratedFrom: 3`.
+  - Migration v4 -> v5: `people` and `faction` become the class's; everything else is kept (gear, trades, realm, mounts, war points, tier and warbonds: what
+    was sent counts for the new faction). HP and mana are held to the new most; when the race really changed the log says so once. Any older save or
+    save text with any pair loads the same way; main.js `roster()` puts the waiting heroes' entries right. `migratedFrom: 4`.
 - **UI follow-up**: the realm pages got their 3D places 2026-12-22; the Exchange's mounts and wolf coats are kept (`realm.owned`); the coats show in fights and in the kennel (2026-12-22).
 - **Later**: the quest tracker could also list a second quest.
 - Icons are complete (2026-12-22): every bag key, gear base, tool and collectible, and all a session asks for on the 31 pages (`ui.iconKeys()`), has a picture. Tiers 6-7, 8-9 and 10-12 share one.
@@ -1242,12 +1212,11 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 ## Testing
 
 - Run only the tests that touch the change (`--only=name,...`), once on the final files; no full runs unless the user asks (the user, 2026-12-22).
-- `hands`: every class's hold in a fight (11 pairs), through a blow and let go in the death fall, and the 13 trades of a Half-Orc, Halfling, Dragonborn and Gnome: the posed
+- `hands`: every class's hold in a fight (8), through a blow and let go in the death fall, and the 13 trades of a Half-Orc, Halfling, Dragonborn and Gnome: the posed
   finger skin's ends against the held thing (off its middle line, how far round it from the knuckle, how deep in it), the empty hand at ease; an unread hand is
-  told in the notes. `work-small`: a step at the seven bench trades. `reaver-chop`: fists under 0.01 and haft under 0.02 behind the body's front on all six peoples (no
-  exception for Dwarf and Half-Orc). `hero-body`: weapon in the fist is now measured from the closed fist's middle to the handle's own line, 0.03 (was wrist to art origin, 0.12).
+  told in the notes. `work-small`: a step at the seven bench trades. `reaver-chop`: fists under 0.01 and haft under 0.02 behind the body's front. `hero-body`: weapon in the fist is now measured from the closed fist's middle to the handle's own line, 0.03 (was wrist to art origin, 0.12).
 - the Stalker's nocked arrow is the set's own and keeps its length through the draw; the cloak in a fight with the hood down, up by the switch, up with the head slot empty, kept through a reload, down again; none at
-  work; on a Human Stalker; the warden's helm hidden and shown by the switch, no switch with the slot empty.
+  work; the warden's helm hidden and shown by the switch, no switch with the slot empty.
 - `hero-body` is nine parts (`hero-body-warden, -vow, -stalker, -hex, -reaver, -purse, -pyro, -lantern, -portraits`; `--only=hero-body` runs all), each on its own page state: run them at the same time in processes of their own,
   four at a time (all nine with class-stalker and gear-small: about 80 s). A check that waits a fixed time for something that fades must stop the clock (`tintOf`).
 - `house3d`: closed below 10; open at the hearth with the hero in work clothes and empty hands; arrows, key, hover, click; Build brings pieces; every level of every

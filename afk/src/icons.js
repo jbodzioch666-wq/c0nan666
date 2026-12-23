@@ -26,7 +26,7 @@
  *   Menu: coins, guide, nav_<tradeId> for all 13 trades, nav_combat, nav_hero,
  *     nav_collection, nav_merchant, nav_records, tab_bag, tab_equipment,
  *     tab_abilities.
- *   New-game screen: class_<classId> (8), people_<peopleId> (8, 256 px),
+ *   class_<classId> (8; not asked for now), people_<peopleId> (8, 256 px: a class's hero by its race, in lists),
  *     faction_hearth, faction_thorn. portrait(kind, id) = get(kind + '_' + id).
  *   The realm (v4): currencies gtoken (Guild Token), warbond, mark (Mason's
  *     Mark), wyrd (Wyrdstone Shard), standing (guild standing);

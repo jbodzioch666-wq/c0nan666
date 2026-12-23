@@ -7,8 +7,8 @@ var D = require(path.join(__dirname, '../src/data.js'));
 var A = require(path.join(__dirname, '../src/rules.js'));
 var C = D.CONST, I = A._internal;
 
-function hero(cls, people, L, seed) {
-  var S = A.newGame({ cls: cls, people: people || 'human', seed: seed == null ? 1 : seed });
+function hero(cls, L, seed) {
+  var S = A.newGame({ cls: cls, seed: seed == null ? 1 : seed });
   S.hero.lvl = L || 1;
   // Fine gear of the hero's level, armour of the class's family
   var L0 = S.hero.lvl, t = D.tierFor(L0), K = D.CLASSES[S.cls];
@@ -63,38 +63,37 @@ test('formulas: foe stats, elites, intervals by size', function () {
 });
 
 // ---------------------------------------------------------------- hero stats
-test('hero stats: base, class and people', function () {
-  var w = A.newGame({ cls: 'warden', people: 'dwarf' }); w.gear.weapon = null;
-  var st = A.heroStats(w);
-  assert.strictEqual(st.maxHp, Math.round((50 + 14) * 1.2));
-  near(st.power, C.heroPowBase + C.heroPowPerLvl, 1e-9);
-  near(st.block, 0.05, 1e-9);          // dwarf block without a shield
-  near(st.taken, 0.88, 1e-9);
-  var h = A.newGame({ cls: 'pyro', people: 'human' }); h.gear.weapon = null;
-  st = A.heroStats(h);
-  assert.strictEqual(st.maxHp, Math.round(64 * 0.9 * 1.04));
-  near(st.power, (C.heroPowBase + C.heroPowPerLvl) * 1.04, 1e-9);
-  assert.strictEqual(st.maxMana, 40 + 6);
-  var p = A.newGame({ cls: 'purse', people: 'orc' });
-  near(A.heroStats(p).crit, 0.05 + 0.12, 1e-9);
-  var s = A.newGame({ cls: 'stalker', people: 'orc' });
-  st = A.heroStats(s);
-  near(st.haste, 0.10, 1e-9); near(st.evasion, 0.06, 1e-9);
+test('hero stats: base and class kits (with what came from their people)', function () {
+  function bare(cls) { var S = A.newGame({ cls: cls }); S.gear.weapon = null; return A.heroStats(S); }
+  var pow = C.heroPowBase + C.heroPowPerLvl, st = bare('warden');
+  assert.strictEqual(st.maxHp, Math.round((50 + 14) * 1.2 * 1.04));
+  near(st.power, pow * 1.04, 1e-9); near(st.taken, 0.88, 1e-9); near(st.block, 0, 1e-9);
+  st = bare('vow');
+  assert.strictEqual(st.maxHp, Math.round(64 * D.CLASSES.vow.hp)); near(st.power, pow, 1e-9);
+  near(st.block, 0.05, 1e-9);          // without a shield
+  st = bare('pyro');
+  assert.strictEqual(st.maxHp, Math.round(64 * 0.9)); assert.strictEqual(st.maxMana, 40 + 6);
+  near(st.critMult, C.critMult + C.gnomeCritMult, 1e-9);
+  st = bare('purse');
+  near(st.crit, 0.05 + 0.12 + 0.03, 1e-9); near(st.healMul, 1.25, 1e-9);
+  st = A.heroStats(A.newGame({ cls: 'stalker' }));
+  near(st.haste, 0.10, 1e-9); near(st.evasion, 0.06 + 0.05, 1e-9);
   near(st.interval, 2.6 / 1.1, 1e-9);
+  near(bare('hex').dmg, D.CLASSES.hex.dmg * 1.04, 1e-9);
   // gear adds: a shield gives block and armour
-  var g = hero('warden', 'human', 3);
+  var g = hero('warden', 3);
   st = A.heroStats(g);
   assert.ok(st.armour > 0); near(st.block, D.GEAR.shieldBlock, 1e-9);
 });
 
 // ---------------------------------------------------------------- determinism and saves
 test('determinism: same seed, same events; other seed differs', function () {
-  function go(seed) { var S = hero('purse', 'orc', 3, seed); fightTask(S); return JSON.stringify(run(S, 900)); }
+  function go(seed) { var S = hero('purse', 3, seed); fightTask(S); return JSON.stringify(run(S, 900)); }
   assert.strictEqual(go(42), go(42));
   assert.notStrictEqual(go(42), go(43));
 });
 test('save round trip: serialize/deserialize keeps the game identical', function () {
-  var S = hero('pyro', 'human', 7, 5);
+  var S = hero('pyro', 7, 5);
   fightTask(S); run(S, 123.4);
   var str = A.serialize(S);
   var T = A.deserialize(str);
@@ -109,7 +108,7 @@ test('save round trip: serialize/deserialize keeps the game identical', function
 
 // ---------------------------------------------------------------- fight flow
 test('fight flow: approach, engage, kill, loot, rest, next foe', function () {
-  var S = hero('warden', 'human', 3, 9); fightTask(S, { foeLvl: 3, elite: 'never' });
+  var S = hero('warden', 3, 9); fightTask(S, { foeLvl: 3, elite: 'never' });
   var E = run(S, 120), types = E.map(function (e) { return e.type; });
   ['taskStart', 'spawn', 'approach', 'engage', 'swing', 'foeDeath', 'xp', 'loot', 'rest'].forEach(function (t) {
     assert.ok(types.indexOf(t) >= 0, 'missing ' + t);
@@ -127,7 +126,7 @@ test('fight flow: approach, engage, kill, loot, rest, next foe', function () {
   near(g0.t - s0.t, C.approachTime, 1e-6);
 });
 test('defeat: 15 s recovery, streak resets, then fights on', function () {
-  var S = hero('purse', 'human', 1, 3); S.bag = {};
+  var S = hero('purse', 1, 3); S.bag = {};
   fightTask(S, { elite: 'only' });       // a level-1 hero against the owlbear
   var E = run(S, 200);
   var d = E.find(function (e) { return e.type === 'heroDefeat'; });
@@ -138,7 +137,7 @@ test('defeat: 15 s recovery, streak resets, then fights on', function () {
   assert.ok(S.stats.defeats >= 1);
 });
 test('food: eaten in a fight below 35% and between fights below 60%', function () {
-  var S = hero('purse', 'human', 10, 4); S.bag = { food1: 50 };
+  var S = hero('purse', 10, 4); S.bag = { food1: 50 };
   fightTask(S, { elite: 'only' });       // the zone's elite at its top level
   var E = run(S, 400);
   var eats = E.filter(function (e) { return e.type === 'eat'; });
@@ -149,7 +148,7 @@ test('food: eaten in a fight below 35% and between fights below 60%', function (
 
 // ---------------------------------------------------------------- class perks
 test('Shieldwarden: every 4th swing is a Shield Slam that delays the foe swing by 0.6 s', function () {
-  var S = hero('warden', 'human', 8, 2); fightTask(S, { foeLvl: 8, elite: 'never' });
+  var S = hero('warden', 8, 2); fightTask(S, { foeLvl: 8, elite: 'never' });
   var E = run(S, 60);
   var swings = E.filter(function (e) { return e.type === 'swing' && e.who === 'hero'; });
   swings.slice(0, 8).forEach(function (e, i) { assert.strictEqual(e.special, (i + 1) % 4 === 0 ? 'Shield Slam' : null); });
@@ -177,7 +176,7 @@ test('Shieldwarden: every 4th swing is a Shield Slam that delays the foe swing b
   assert.ok(foeIvl > 0);
 });
 test('Cutpurse: opening crit, Twin Knives on their own rhythm, bleed every 3rd hit', function () {
-  var S = hero('purse', 'human', 4, 6); fightTask(S, { foeLvl: 4, elite: 'never' }); S.settings.autoEquip = false;
+  var S = hero('purse', 4, 6); fightTask(S, { foeLvl: 4, elite: 'never' }); S.settings.autoEquip = false;
   var E = run(S, 200);
   // the first strike of every fight crits
   var engaged = false;
@@ -196,7 +195,7 @@ test('Cutpurse: opening crit, Twin Knives on their own rhythm, bleed every 3rd h
   near(b[1].t - b[0].t, 1, 1e-6);
 });
 test('Pyromancer: casts cost mana, Kindling stacks to 5, Cinderfall every 5th cast, Mana Veil, empty staff', function () {
-  var S = hero('pyro', 'human', 8, 7); fightTask(S, { foeLvl: 8, elite: 'never' });
+  var S = hero('pyro', 8, 7); fightTask(S, { foeLvl: 8, elite: 'never' });
   var E = run(S, 25);
   var casts = [];
   for (var i = 0; i < E.length && E[i].type !== 'foeDeath'; i++) if (E[i].type === 'cast') casts.push(E[i]);
@@ -208,7 +207,7 @@ test('Pyromancer: casts cost mana, Kindling stacks to 5, Cinderfall every 5th ca
   var hitsTaken = E.filter(function (e) { return (e.type === 'hit' || e.type === 'block') && e.who === 'foe'; });
   assert.ok(hitsTaken.some(function (e) { return e.veil > 0; }));
   // without mana the staff hits for half and there is no veil
-  var T = hero('pyro', 'human', 8, 7); fightTask(T, { foeLvl: 8, elite: 'never' });
+  var T = hero('pyro', 8, 7); fightTask(T, { foeLvl: 8, elite: 'never' });
   var saved = C.castCost; C.castCost = 1e9;
   T.hero.mana = 0;
   var E2 = run(T, 25);
@@ -217,14 +216,14 @@ test('Pyromancer: casts cost mana, Kindling stacks to 5, Cinderfall every 5th ca
   assert.ok(!E2.some(function (e) { return e.type === 'cast'; }));
 });
 test('Stalker: 2 free shots while the foe closes, Aimed Shot every 4th shot never misses', function () {
-  var S = hero('stalker', 'human', 3, 8); fightTask(S, { foeLvl: 3, elite: 'never' });
+  var S = hero('stalker', 3, 8); fightTask(S, { foeLvl: 3, elite: 'never' });
   var E = run(S, 5);
   var eng = E.find(function (e) { return e.type === 'engage'; });
   var free = E.filter(function (e) { return e.type === 'swing' && e.free && e.t < eng.t; });
   assert.ok(!E.some(function (e) { return e.type === 'swing' && e.hand === 'pet' && e.t < eng.t; }), 'the companion waits for the engage');
   assert.strictEqual(free.length, 2);
   // low hit chance: a level-1 stalker against a level-5 foe; aimed shots still land
-  var T = hero('stalker', 'human', 1, 11); T.bag = { food1: 1000 };
+  var T = hero('stalker', 1, 11); T.bag = { food1: 1000 };
   fightTask(T, { foeLvl: 5, elite: 'never' });
   var E2 = run(T, 600), aimed = 0;
   for (var i = 0; i < E2.length; i++) {
@@ -238,54 +237,45 @@ test('Stalker: 2 free shots while the foe closes, Aimed Shot every 4th shot neve
   shots.slice(0, 12).forEach(function (e, i) { if ((i + 1) % 4 === 0) assert.strictEqual(e.special, 'Aimed Shot'); });
 });
 
-// ---------------------------------------------------------------- people perks
-test('Half-Orc: rage below 30% HP and hearty rest', function () {
-  // rage: the same strike with the same RNG hits harder at low HP
+// ---------------------------------------------------------------- the rest of the kits
+test('Bloodreaver: Last Fury below 30% HP and hearty rest', function () {
+  // the same strike with the same RNG hits harder below 30% than Blood Rage alone makes it
   function strike(hpShare) {
-    var S = hero('warden', 'orc', 10, 21); fightTask(S, { foeLvl: 10, elite: 'never' });
+    var S = hero('reaver', 10, 21); fightTask(S, { foeLvl: 10, elite: 'never' });
     run(S, 0.01); I.engage(S, []);
     S.hero.hp = A.heroStats(S).maxHp * hpShare;
     var E = []; I.heroAttack(S, E, false);
     var h = E.find(function (e) { return e.type === 'hit' || e.type === 'crit'; });
     return h ? h.amount : 0;
   }
-  var lo = strike(0.2), hi = strike(1);
-  assert.ok(lo > hi, 'rage ' + lo + ' vs ' + hi);
+  var lo = strike(0.299), hi = strike(0.301);
+  assert.ok(lo > hi * 1.05, 'fury ' + lo + ' vs ' + hi);
   // hearty: 40% of max back over the rest instead of 25%
-  function restGain(people) {
-    var S = hero('warden', people, 5, 2); S.bag = {};
-    fightTask(S, { foeLvl: 5, elite: 'never' });
-    var E = run(S, 200);
-    var r = E.find(function (e) { return e.type === 'rest'; });
-    var after = E.find(function (e) { return e.type === 'spawn' && e.t > r.t; });
-    return { r: r, after: after, S: S };
-  }
   // measure the rate directly on the act
-  var S = hero('warden', 'orc', 5, 2); fightTask(S, { foeLvl: 5, elite: 'never' });
+  var S = hero('reaver', 5, 2); fightTask(S, { foeLvl: 5, elite: 'never' });
   while (S.act.phase !== 'rest') run(S, 0.5);
   near(S.act.restRate * C.restTime / A.heroStats(S).maxHp, 0.40, 1e-9);
-  var H = hero('warden', 'human', 5, 2); fightTask(H, { foeLvl: 5, elite: 'never' });
+  var H = hero('warden', 5, 2); fightTask(H, { foeLvl: 5, elite: 'never' });
   while (H.act.phase !== 'rest') run(H, 0.5);
   near(H.act.restRate * C.restTime / A.heroStats(H).maxHp, 0.25, 1e-9);
-  assert.ok(restGain('orc').r);
 });
-test('Dwarf: blocks without a shield, Ore Sense ~8% second ore', function () {
-  var S = hero('pyro', 'dwarf', 6, 3); fightTask(S, { foeLvl: 6, elite: 'never' });
+test('Vowblade: blocks without a shield, Ore Sense ~8% second ore', function () {
+  var S = hero('vow', 6, 3); S.gear.offhand = null; fightTask(S, { foeLvl: 6, elite: 'never' });
   var E = run(S, 1200);
   var taken = E.filter(function (e) { return e.who === 'foe' && (e.type === 'hit' || e.type === 'block'); });
   var blocks = taken.filter(function (e) { return e.type === 'block'; }).length / taken.length;
   assert.ok(blocks > 0.02 && blocks < 0.09, 'block share ' + blocks);
-  var M = A.newGame({ cls: 'warden', people: 'dwarf', seed: 4 });
+  var M = A.newGame({ cls: 'vow', seed: 4 });
   A.setTask(M, { type: 'gather', node: 'ore1' });
   var G = run(M, 3000).filter(function (e) { return e.type === 'gather'; });
   var bonus = G.filter(function (e) { return e.n === 2; }).length / G.length;
   assert.ok(bonus > 0.04 && bonus < 0.12, 'ore sense ' + bonus);
-  var N = A.newGame({ cls: 'warden', people: 'human', seed: 4 });
+  var N = A.newGame({ cls: 'warden', seed: 4 });
   A.setTask(N, { type: 'gather', node: 'ore1' });
   assert.ok(!run(N, 600).some(function (e) { return e.type === 'gather' && e.n === 2; }));
 });
-test('Human: merchants pay 10% more', function () {
-  var H = A.newGame({ cls: 'warden', people: 'human' }), W = A.newGame({ cls: 'warden', people: 'dwarf' });
+test('Shieldwarden: merchants pay 10% more', function () {
+  var H = A.newGame({ cls: 'warden' }), W = A.newGame({ cls: 'vow' });
   var it = A.makeItem(H, 'helm', 3, 2);
   assert.strictEqual(A.itemValue(H, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value * 1.1));
   assert.strictEqual(A.itemValue(W, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value));
@@ -293,7 +283,7 @@ test('Human: merchants pay 10% more', function () {
 
 // ---------------------------------------------------------------- loot and gear
 test('loot: coins every kill, gear at about the drop rate, rarity sets affix count', function () {
-  var S = hero('warden', 'human', 3, 12); fightTask(S, { foeLvl: 3, elite: 'never' }); S.settings.autoEquip = false;
+  var S = hero('warden', 3, 12); fightTask(S, { foeLvl: 3, elite: 'never' }); S.settings.autoEquip = false;
   var E = run(S, 3 * 3600);
   var loots = E.filter(function (e) { return e.type === 'loot'; });
   assert.ok(loots.length > 300);
@@ -305,13 +295,13 @@ test('loot: coins every kill, gear at about the drop rate, rarity sets affix cou
   var ids = it.aff.map(function (a) { return a[0]; });
   assert.strictEqual(new Set(ids).size, ids.length);   // no duplicate affixes
   // elites drop more and rarer
-  var T = hero('warden', 'human', 10, 13); fightTask(T, { elite: 'only' });
+  var T = hero('warden', 10, 13); fightTask(T, { elite: 'only' });
   var E2 = run(T, 3600).filter(function (e) { return e.type === 'loot'; });
   assert.ok(E2.length > 10);
   assert.ok(E2.filter(function (e) { return e.item; }).every(function (e) { return e.item.rar >= 1; }));
 });
 test('gear: equip, unequip, class limits, sell, salvage, equip best', function () {
-  var S = A.newGame({ cls: 'stalker', people: 'human', seed: 3 });
+  var S = A.newGame({ cls: 'stalker', seed: 3 });
   var bow = A.makeItem(S, 'bow', 1, 3), sword = A.makeItem(S, 'sword', 1, 3), high = A.makeItem(S, 'helm', 3, 0);
   S.items.push(bow, sword, high);
   assert.strictEqual(A.equip(S, sword.id).ok, false);
@@ -330,12 +320,12 @@ test('gear: equip, unequip, class limits, sell, salvage, equip best', function (
   A.equipBest(S);
   assert.strictEqual(S.gear.weapon.base, 'bow');
   S.bag.hide = 10; var m = A.sellMat(S, 'hide');
-  assert.strictEqual(m.coins, Math.round(D.MATS.hide.value * 1.1 * 10));
+  assert.strictEqual(m.coins, Math.round(D.MATS.hide.value * 10));
 });
 
 // ---------------------------------------------------------------- trades
 test('trades: action time, tool tiers, level gates, xp and levels', function () {
-  var S = A.newGame({ cls: 'warden', people: 'human', seed: 1 });
+  var S = A.newGame({ cls: 'warden', seed: 1 });
   near(A.actionTime(S, 'mining', 1), 3, 1e-9);
   near(A.actionTime(S, 'smithing', 1), 4, 1e-9);
   S.tools.pick = 3; near(A.actionTime(S, 'mining', 1), 3 * 0.81, 1e-9);
@@ -355,7 +345,7 @@ test('trades: action time, tool tiers, level gates, xp and levels', function () 
   assert.ok(S.trades.mining.lvl >= 3);
 });
 test('trades: smithing bars, gear and tools; cooking with burns; craft stops without materials', function () {
-  var S = A.newGame({ cls: 'warden', people: 'dwarf', seed: 2 });
+  var S = A.newGame({ cls: 'warden', seed: 2 });
   S.bag = { ore1: 10 };
   assert.strictEqual(A.setTask(S, { type: 'craft', recipe: 'bar2' }).why, 'level');
   assert.ok(A.setTask(S, { type: 'craft', recipe: 'bar1' }).ok);
@@ -374,7 +364,7 @@ test('trades: smithing bars, gear and tools; cooking with burns; craft stops wit
   S.trades.smithing.lvl = 5; S.bag.bar2 = 2;
   A.setTask(S, { type: 'craft', recipe: 'pick2' }); run(S, 5);
   assert.strictEqual(S.tools.pick, 2);
-  var K = A.newGame({ cls: 'pyro', people: 'human', seed: 3 });
+  var K = A.newGame({ cls: 'pyro', seed: 3 });
   K.bag = { fish1: 200 };
   A.setTask(K, { type: 'craft', recipe: 'food1' });
   var E3 = run(K, 4000);
@@ -385,7 +375,7 @@ test('trades: smithing bars, gear and tools; cooking with burns; craft stops wit
   assert.strictEqual((K.bag.food1 || 0) + (K.bag.burnt || 0), 200);
 });
 test('task queue: up to 4, counted tasks run in order', function () {
-  var S = hero('warden', 'human', 2, 5);
+  var S = hero('warden', 2, 5);
   assert.ok(A.setTask(S, { type: 'fight', zone: 'bramblewood', count: 2, elite: 'never' }).ok);
   assert.ok(A.queueTask(S, { type: 'gather', node: 'fish1', count: 3 }).ok);
   assert.ok(A.queueTask(S, { type: 'craft', recipe: 'food1', count: 3 }).ok);
@@ -403,11 +393,11 @@ test('task queue: up to 4, counted tasks run in order', function () {
 
 // ---------------------------------------------------------------- offline
 test('offline: agrees with live play within 10% (kills, xp, coins; 2 h, two seeds each)', function () {
-  [['warden', 'human', 3], ['purse', 'human', 1], ['pyro', 'orc', 12], ['stalker', 'dwarf', 18], ['warden', 'dwarf', 7]].forEach(function (c) {
+  [['warden', 3], ['purse', 1], ['pyro', 12], ['stalker', 18], ['warden', 7]].forEach(function (c) {
     var live = { kills: 0, xp: 0, coins: 0 }, off = { kills: 0, xp: 0, coins: 0 };
     [77, 78].forEach(function (seed) {
       // auto-wear off: drops now follow the foe's level, and one lucky weapon would swamp the rate comparison
-      var L = hero(c[0], c[1], c[2], seed); L.settings.autoEquip = false;
+      var L = hero(c[0], c[1], seed); L.settings.autoEquip = false;
       var O = A.clone(L);
       fightTask(L); fightTask(O);
       var l = A.newSummary(L, 0, 0); A.absorb(l, run(L, 2 * 3600), L);
@@ -423,7 +413,7 @@ test('offline: agrees with live play within 10% (kills, xp, coins; 2 h, two seed
   });
 });
 test('offline: capped at 12 h, deterministic, levels the hero, drops items', function () {
-  var S = hero('purse', 'human', 2, 31); S.hero.lvl = 2; fightTask(S);
+  var S = hero('purse', 2, 31); S.hero.lvl = 2; fightTask(S);
   var T = A.clone(S);
   var a = A.offline(S, 20 * 3600), b = A.offline(T, 20 * 3600);
   assert.strictEqual(a.seconds, 12 * 3600); assert.ok(a.capped);
@@ -433,7 +423,7 @@ test('offline: capped at 12 h, deterministic, levels the hero, drops items', fun
   assert.ok(a.kills > 500);
 });
 test('offline: a run that would starve stops when the food runs out', function () {
-  var S = hero('purse', 'human', 10, 8); S.bag = { food1: 6 };
+  var S = hero('purse', 10, 8); S.bag = { food1: 6 };
   fightTask(S, { elite: 'only' });
   A.queueTask(S, { type: 'gather', node: 'ore1' });
   var sum = A.offline(S, 3 * 3600);
@@ -443,14 +433,14 @@ test('offline: a run that would starve stops when the food runs out', function (
   assert.ok(sum.gathered.ore1 > 100, 'next task ran');
 });
 test('offline: gathering and crafting are exact; crafting stops when materials run out', function () {
-  var S = A.newGame({ cls: 'warden', people: 'human', seed: 3 });
+  var S = A.newGame({ cls: 'warden', seed: 3 });
   A.setTask(S, { type: 'gather', node: 'ore1' });
   var sum = A.offline(S, 3600);
-  var L = A.newGame({ cls: 'warden', people: 'human', seed: 3 });
+  var L = A.newGame({ cls: 'warden', seed: 3 });
   A.setTask(L, { type: 'gather', node: 'ore1' }); run(L, 3600);
   assert.strictEqual(S.bag.ore1, L.bag.ore1);
   assert.strictEqual(sum.gathered.ore1, L.bag.ore1);
-  var K = A.newGame({ cls: 'warden', people: 'human', seed: 3 }); K.bag = { ore1: 20 };
+  var K = A.newGame({ cls: 'warden', seed: 3 }); K.bag = { ore1: 20 };
   A.setTask(K, { type: 'craft', recipe: 'bar1' });
   var s2 = A.offline(K, 3600);
   assert.strictEqual(s2.crafted.bar1, 10); assert.strictEqual(s2.stoppedBy, 'materials');
@@ -502,7 +492,7 @@ test('data: every recipe input exists, every recipe output is known', function (
   for (var n in D.NODES) { var N = D.NODES[n]; assert.ok(D.MATS[N.out] && D.TRADES[N.trade].kind === 'gather' && D.TOOLS[D.TRADES[N.trade].tool], n); }
 });
 test('out of a fight the hero heals 2% a second (idle, gathering, crafting)', function () {
-  var S = hero('pyro', 'human', 5, 1);
+  var S = hero('pyro', 5, 1);
   var st = A.heroStats(S);
   S.hero.hp = 1; S.hero.mana = 0;
   A.setTask(S, { type: 'gather', node: 'fish1' });
@@ -518,14 +508,14 @@ test('browser form: data.js then rules.js as classic scripts set window.AFK_DATA
   vm.runInContext('var window = this.window;' + fs.readFileSync(path.join(__dirname, '../src/data.js'), 'utf8'), ctx);
   vm.runInContext('var window = this.window;' + fs.readFileSync(path.join(__dirname, '../src/rules.js'), 'utf8'), ctx);
   assert.ok(ctx.window.AFK_DATA && ctx.window.AFK);
-  var S = ctx.window.AFK.newGame({ cls: 'stalker', people: 'dwarf', seed: 9 });
+  var S = ctx.window.AFK.newGame({ cls: 'stalker', seed: 9 });
   ctx.window.AFK.setTask(S, { type: 'fight', zone: 'bramblewood' });
   assert.ok(ctx.window.AFK.step(S, 30).length > 10);
 });
 test('offline: a stretch shorter than the sample (a short absence, the tail of a long one) is played out, never ends the task', function () {
   // (found by the browser test: 2 h and a few seconds ended a winning fight task as 'defeats' on its last 5 s chunk)
   [5, 40, 7205, 2 * C.offlineChunk + 30].forEach(function (secs) {
-    var S = hero('warden', 'human', 3, 7);
+    var S = hero('warden', 3, 7);
     fightTask(S);
     A.queueTask(S, { type: 'gather', node: 'ore1', count: 5 });
     run(S, 3);
@@ -536,7 +526,7 @@ test('offline: a stretch shorter than the sample (a short absence, the tail of a
   });
 });
 test('first steps guide: goals in order, coins paid once, checked offline, survives a save, old saves start at 0', function () {
-  var S = A.newGame({ cls: 'warden', people: 'human', seed: 3 });
+  var S = A.newGame({ cls: 'warden', seed: 3 });
   assert.deepStrictEqual(S.guide, { step: 0, hidden: false });
   var g0 = A.guideView(S);
   assert.strictEqual(g0.goal.id, D.GUIDE[0].id); assert.strictEqual(g0.total, D.GUIDE.length); assert.strictEqual(g0.have, 0);
@@ -595,8 +585,8 @@ function fights(E) {
   return out;
 }
 // set up a fight against an even foe of the hero's zone, engaged at once
-function engaged(cls, people, L, seed, extra) {
-  var S = hero(cls, people, L, seed); fightTask(S, Object.assign({ foeLvl: L, elite: 'never' }, extra || {}));
+function engaged(cls, L, seed, extra) {
+  var S = hero(cls, L, seed); fightTask(S, Object.assign({ foeLvl: L, elite: 'never' }, extra || {}));
   run(S, 0.01); I.engage(S, []);
   return S;
 }
@@ -608,42 +598,41 @@ function foeLands(S) {
 }
 function withConst(o, fn) { var old = {}; for (var k in o) { old[k] = C[k]; C[k] = o[k]; } try { return fn(); } finally { for (var k2 in old) C[k2] = old[k2]; } }
 
-test('data: 8 classes, 8 peoples in 2 factions of 4, 13 trades, 12 tiers, 10 gear slots, class gear and families', function () {
+test('data: 8 classes in 2 factions of 4, one people each, 13 trades, 12 tiers, 10 gear slots, class gear and families', function () {
   assert.strictEqual(D.CLASS_IDS.length, 8); assert.strictEqual(D.PEOPLE_IDS.length, 8); assert.strictEqual(D.TRADE_IDS.length, 13);
   assert.strictEqual(D.TIERS.length, 12); assert.strictEqual(D.SLOTS.length, 10);
   D.FACTION_IDS.forEach(function (f) {
-    assert.strictEqual(D.FACTIONS[f].peoples.length, 4);
-    D.FACTIONS[f].peoples.forEach(function (p) { assert.strictEqual(D.PEOPLES[p].faction, f); });
+    assert.strictEqual(D.FACTIONS[f].classes.length, 4);
+    D.FACTIONS[f].classes.forEach(function (c) { assert.strictEqual(D.PEOPLES[D.CLASSES[c].people].faction, f); });
   });
   var looks = {};
   D.CLASS_IDS.forEach(function (c) {
     var K = D.CLASSES[c];
-    assert.ok(K.name && K.role && K.line && K.perks.length >= 3 && K.peoples.length >= 5, c);
+    assert.ok(K.name && K.role && K.line && K.perks.length >= 4 && D.PEOPLES[K.people].cls === c, c);
     assert.ok(D.FAMILIES[K.fam], c + ' family'); looks[K.look] = 1;
-    var S = A.newGame({ cls: c, people: K.peoples[0] });
+    var S = A.newGame({ cls: c });
     assert.ok(A.usable(S, A.makeItem(S, K.weapon, 1, 0)), c + ' weapon');
     if (K.offhand) assert.ok(A.usable(S, A.makeItem(S, K.offhand, 1, 0)), c + ' off-hand');
   });
   assert.strictEqual(Object.keys(looks).length, 8, 'one DC3D hero look each');
-  D.PEOPLE_IDS.forEach(function (p) { assert.ok(D.PEOPLES[p].perks.length === 2 && D.PEOPLES[p].race, p); });
+  D.PEOPLE_IDS.forEach(function (p) { assert.ok(D.PEOPLES[p].race && D.CLASSES[D.PEOPLES[p].cls].people === p, p); });
   assert.strictEqual(D.TRADE_IDS.filter(function (t) { return D.TRADES[t].kind === 'gather'; }).length, 5);
   D.TIERS.forEach(function (T, i) { if (i) assert.ok(T.lvl > D.TIERS[i - 1].lvl); });
   // the v1 tiers are unchanged
   assert.deepStrictEqual(D.TIERS.slice(0, 5).map(function (T) { return T.lvl + T.ore + T.fish; }), ['1CopperMinnow', '5IronTrout', '10BlacksteelPike', '15MoonsilverEel', '20DragonglassDeepfin']);
 });
 
-test('classes and peoples: canPlay restrictions, newGame falls back to an allowed people, faction stored', function () {
-  assert.ok(A.canPlay('warden', 'tiefling')); assert.ok(!A.canPlay('vow', 'tiefling')); assert.ok(!A.canPlay('reaver', 'gnome'));
-  var S = A.newGame({ cls: 'vow', people: 'tiefling' });
-  assert.strictEqual(S.people, D.CLASSES.vow.peoples[0]);
-  assert.strictEqual(A.newGame({ cls: 'hex', people: 'tiefling' }).faction, 'thorn');
-  assert.strictEqual(A.newGame({ cls: 'warden', people: 'gnome' }).faction, 'hearth');
-  // every v1 combination is still allowed
-  D.V1.classes.forEach(function (c) { D.V1.peoples.forEach(function (p) { assert.ok(A.canPlay(c, p), c + ' ' + p); }); });
+// the one hero of each class
+var PAIRS = { warden: 'human', vow: 'dwarf', pyro: 'gnome', purse: 'halfling', stalker: 'woodelf', reaver: 'orc', hex: 'tiefling', lantern: 'dragonborn' };
+test('a class is one hero: people and faction follow from it, a people passed in is ignored', function () {
+  Object.keys(PAIRS).forEach(function (c, i) {
+    var S = A.newGame({ cls: c, people: 'human' });
+    assert.strictEqual(S.people, PAIRS[c]); assert.strictEqual(S.faction, i < 4 ? 'hearth' : 'thorn');
+  });
 });
 
 test('Lanternbearer: Smite every 3rd swing never misses; Mending Light below half health, a quarter of the mana, 8 s apart', function () {
-  var S = hero('lantern', 'human', 5, 3); fightTask(S, { foeLvl: 9, elite: 'never' }); S.bag = { food1: 500 };
+  var S = hero('lantern', 5, 3); fightTask(S, { foeLvl: 9, elite: 'never' }); S.bag = { food1: 500 };
   var E = run(S, 900);
   fights(E).forEach(function (F) {
     F.filter(function (e) { return e.type === 'swing' && e.who === 'hero'; }).forEach(function (e, i) { assert.strictEqual(e.special, (i + 1) % 3 === 0 ? 'Smite' : null); });
@@ -651,7 +640,7 @@ test('Lanternbearer: Smite every 3rd swing never misses; Mending Light below hal
   var sm = E.filter(function (e) { return e.who === 'hero' && e.special === 'Smite' && /hit|crit|miss/.test(e.type); });
   assert.ok(sm.length > 20 && sm.every(function (e) { return e.type !== 'miss'; }));
   assert.ok(E.some(function (e) { return e.who === 'hero' && e.type === 'miss' && !e.special; }), 'plain swings can miss');
-  var T = engaged('lantern', 'human', 20, 4), st = A.heroStats(T);
+  var T = engaged('lantern', 20, 4), st = A.heroStats(T);
   T.hero.hp = 0.3 * st.maxHp; T.hero.mana = st.maxMana;
   var E2 = foeLands(T), h = E2.find(function (e) { return e.type === 'heal'; });
   assert.ok(h && h.source === 'Mending Light'); near(h.amount, C.mendHeal * st.maxHp, 1);
@@ -662,12 +651,12 @@ test('Lanternbearer: Smite every 3rd swing never misses; Mending Light below hal
 });
 
 test('Vowblade: Judgement every 5th swing, Vow of Mercy heals 8% of damage dealt, Aegis once a fight soaks 25% of health', function () {
-  var S = hero('vow', 'dwarf', 20, 5); fightTask(S, { foeLvl: 20, elite: 'never' });
+  var S = hero('vow', 20, 5); fightTask(S, { foeLvl: 20, elite: 'never' });
   var E = run(S, 300);
   fights(E).forEach(function (F) {
     F.filter(function (e) { return e.type === 'swing' && e.who === 'hero'; }).forEach(function (e, i) { assert.strictEqual(e.special, (i + 1) % 5 === 0 ? 'Judgement' : null); });
   });
-  var T = engaged('vow', 'human', 20, 6), st = A.heroStats(T);
+  var T = engaged('vow', 20, 6), st = A.heroStats(T);
   T.hero.hp = st.maxHp * 0.5;
   var E2 = []; I.heroAttack(T, E2, false);
   var hit = E2.find(function (e) { return e.who === 'hero' && (e.type === 'hit' || e.type === 'crit'); }), hl = E2.find(function (e) { return e.type === 'heal'; });
@@ -683,21 +672,21 @@ test('Vowblade: Judgement every 5th swing, Vow of Mercy heals 8% of damage dealt
 });
 
 test('Bloodreaver: two-hander, no off-hand; Sundering Blow every 3rd swing cuts armour 30% once; Blood Rage grows as health falls', function () {
-  var S = A.newGame({ cls: 'reaver', people: 'orc', seed: 2 });
+  var S = A.newGame({ cls: 'reaver', seed: 2 });
   assert.ok(D.BASES[S.gear.weapon.base].twoHand);
   assert.ok(!A.usable(S, A.makeItem(S, 'shield', 1, 0)));
-  var R = hero('reaver', 'human', 20, 7); fightTask(R, { foeLvl: 20, elite: 'never' });
+  var R = hero('reaver', 20, 7); fightTask(R, { foeLvl: 20, elite: 'never' });
   var E = run(R, 300);
   fights(E).forEach(function (F) {
     F.filter(function (e) { return e.type === 'swing' && e.who === 'hero'; }).forEach(function (e, i) { assert.strictEqual(e.special, (i + 1) % 3 === 0 ? 'Sundering Blow' : null); });
     assert.ok(F.filter(function (e) { return e.type === 'sunder'; }).length <= 1);
   });
   assert.ok(E.some(function (e) { return e.type === 'sunder'; }));
-  var T = engaged('reaver', 'human', 20, 8), a0 = T.act.foe.armour;
+  var T = engaged('reaver', 20, 8), a0 = T.act.foe.armour;
   T.act.f.swings = 2; I.heroAttack(T, [], false);
   if (T.act.f.sundered) near(T.act.foe.armour, a0 * (1 - C.sunderArmour), 1e-9);
   function strike(share) {
-    var U = engaged('reaver', 'human', 20, 21); U.hero.hp = A.heroStats(U).maxHp * share;
+    var U = engaged('reaver', 20, 21); U.hero.hp = A.heroStats(U).maxHp * share;
     var E2 = []; I.heroAttack(U, E2, false);
     var h = E2.find(function (e) { return e.type === 'hit' || e.type === 'crit'; }); return h ? h.amount : 0;
   }
@@ -706,7 +695,7 @@ test('Bloodreaver: two-hander, no off-hand; Sundering Blow every 3rd swing cuts 
 });
 
 test('Hexbinder: casts cost 6 mana and lay a Withering Hex (ticks a second apart, Soul Siphon heals); the Bound Spirit strikes every 3 s and never misses', function () {
-  var S = hero('hex', 'tiefling', 12, 9); fightTask(S, { foeLvl: 12, elite: 'never' });
+  var S = hero('hex', 12, 9); fightTask(S, { foeLvl: 12, elite: 'never' });
   var E = run(S, 400);
   var casts = E.filter(function (e) { return e.type === 'cast'; });
   assert.ok(casts.length > 20 && casts.every(function (e) { return e.hex; }));
@@ -718,18 +707,18 @@ test('Hexbinder: casts cost 6 mana and lay a Withering Hex (ticks a second apart
   assert.ok(sp.length >= 2); near(sp[1].t - sp[0].t, C.spiritInterval / (1 + A.heroStats(S).haste), 2e-3);
   assert.ok(!E.some(function (e) { return e.type === 'miss' && e.hand === 'spirit'; }));
   assert.ok(E.some(function (e) { return (e.type === 'hit' || e.type === 'crit') && e.hand === 'spirit'; }));
-  var T = engaged('hex', 'human', 12, 10), st = A.heroStats(T);
+  var T = engaged('hex', 12, 10), st = A.heroStats(T);
   T.hero.mana = st.maxMana; T.act.f.curse = { left: 3, per: 40 }; T.act.tm.dot = 0.5; T.hero.hp = st.maxHp / 2;
   var E2 = run(T, 1.0), dt = E2.find(function (e) { return e.type === 'dot'; });
   assert.ok(dt && dt.heal > 0, 'siphon heals');
   near(dt.heal, dt.amount * C.siphonShare, 0.1);
-  var U = engaged('hex', 'human', 12, 11), m0 = U.hero.mana = A.heroStats(U).maxMana;
+  var U = engaged('hex', 12, 11), m0 = U.hero.mana = A.heroStats(U).maxMana;
   var E3 = []; I.heroAttack(U, E3, false);
   near(U.hero.mana, m0 - C.hexCost, 1e-9);
 });
 
 test('Stalker companion: strikes on its own rhythm from the engage; families differ (hawk 1.5 s, bear staggers); setPet; others have none', function () {
-  var S = hero('stalker', 'woodelf', 10, 12); fightTask(S, { foeLvl: 10, elite: 'never' });
+  var S = hero('stalker', 10, 12); fightTask(S, { foeLvl: 10, elite: 'never' });
   assert.deepStrictEqual(S.pet, { fam: 'wolf', tamed: [] });
   var E = run(S, 120), st = A.heroStats(S);
   var F = fights(E)[0], ps = F.filter(function (e) { return e.type === 'swing' && e.hand === 'pet'; });
@@ -744,36 +733,32 @@ test('Stalker companion: strikes on its own rhythm from the engage; families dif
   assert.strictEqual(A.view(S).pet.fam, 'bear');
 });
 
-test('people perks: Gnome crits and crafts, Halfling luck and cooking, Wood Elf evasion and herbs, Tiefling damage and brews, Dragonborn breath and forge, Half-Orc hides', function () {
-  var g = A.newGame({ cls: 'warden', people: 'gnome' }), h = A.newGame({ cls: 'warden', people: 'human' });
-  near(A.heroStats(g).critMult, C.critMult + C.gnomeCritMult, 1e-9);
+test('kits: Pyromancer crafts faster, Cutpurse eats and cooks better, Stalker herbs, Hexbinder brews, Lanternbearer breath and forge, Bloodreaver hides', function () {
+  var g = A.newGame({ cls: 'pyro' });
   near(A.actionTime(g, 'smithing', 1), C.craftTime / (1 + C.gnomeCraft), 1e-9);
   near(A.actionTime(g, 'mining', 1), C.gatherTime, 1e-9);
-  var hf = A.newGame({ cls: 'warden', people: 'halfling' });
-  near(A.heroStats(hf).crit - A.heroStats(h).crit, C.halflingCrit, 1e-9);
+  var hf = A.newGame({ cls: 'purse' });
   hf.hero.hp = 1; assert.ok(A.useItem(hf, 'food1').ok); near(hf.hero.hp, 1 + D.FOODS.food1.heal * (1 + C.halflingHeal), 1e-6);
-  function burnt(p) { var K = A.newGame({ cls: 'pyro', people: p, seed: 3 }); K.bag = { fish1: 600 }; A.setTask(K, { type: 'craft', recipe: 'food1' }); run(K, 3000); return (K.bag.burnt || 0) / 600; }
-  var bh = burnt('human'), bf = burnt('halfling');
+  function burnt(c) { var K = A.newGame({ cls: c, seed: 3 }); K.bag = { fish1: 600 }; A.setTask(K, { type: 'craft', recipe: 'food1' }); run(K, 3000); return (K.bag.burnt || 0) / 600; }
+  var bh = burnt('warden'), bf = burnt('purse');
   assert.ok(bf < bh * 0.7 && bf > bh * 0.3, 'burn ' + bf + ' vs ' + bh);
-  near(A.heroStats(A.newGame({ cls: 'warden', people: 'woodelf' })).evasion, C.elfEva, 1e-9);
-  function doubles(p, node) { var M = A.newGame({ cls: 'warden', people: p, seed: 4 }); A.setTask(M, { type: 'gather', node: node }); var G = run(M, 3000).filter(function (e) { return e.type === 'gather'; }); return G.filter(function (e) { return e.n === 2; }).length / G.length; }
-  var d = doubles('woodelf', 'herb1'); assert.ok(d > 0.04 && d < 0.12, 'herb lore ' + d);
-  assert.ok(doubles('woodelf', 'fibre1') > 0.04);
-  assert.strictEqual(doubles('human', 'herb1'), 0);
-  var o = doubles('orc', 'skin1'); assert.ok(o > 0.04 && o < 0.12, 'butcher ' + o);
-  near(A.heroStats(A.newGame({ cls: 'warden', people: 'tiefling' })).dmg, D.CLASSES.warden.dmg * (1 + C.tieflingDmg), 1e-9);
-  var T = A.newGame({ cls: 'pyro', people: 'tiefling', seed: 5 }); T.bag = { herb1: 1000 };
+  function doubles(c, node) { var M = A.newGame({ cls: c, seed: 4 }); A.setTask(M, { type: 'gather', node: node }); var G = run(M, 3000).filter(function (e) { return e.type === 'gather'; }); return G.filter(function (e) { return e.n === 2; }).length / G.length; }
+  var d = doubles('stalker', 'herb1'); assert.ok(d > 0.04 && d < 0.12, 'herb lore ' + d);
+  assert.ok(doubles('stalker', 'fibre1') > 0.04);
+  assert.strictEqual(doubles('warden', 'herb1'), 0);
+  var o = doubles('reaver', 'skin1'); assert.ok(o > 0.04 && o < 0.12, 'butcher ' + o);
+  var T = A.newGame({ cls: 'hex', seed: 5 }); T.bag = { herb1: 1000 };
   A.setTask(T, { type: 'craft', recipe: 'pot1' });
   var B = run(T, 3000).filter(function (e) { return e.type === 'craft'; }), two = B.filter(function (e) { return e.n === 2; }).length / B.length;
   assert.ok(two > 0.05 && two < 0.16, 'brewer ' + two);
   assert.strictEqual(T.bag.pot1, B.length + B.filter(function (e) { return e.n === 2; }).length);
-  var Db = hero('warden', 'dragonborn', 5, 6); fightTask(Db, { foeLvl: 5, elite: 'never' });
+  var Db = hero('lantern', 5, 6); fightTask(Db, { foeLvl: 5, elite: 'never' });
   fights(run(Db, 200)).forEach(function (F) {
     var i = F.findIndex(function (e) { return e.type === 'special' && e.name === 'Dragon Breath'; });
     assert.ok(i >= 0, 'breath each fight');
     assert.ok(F.filter(function (e) { return e.hand === 'breath'; }).every(function (e) { return e.type !== 'miss'; }));
   });
-  var Sm = A.newGame({ cls: 'warden', people: 'dragonborn', seed: 7 }); Sm.bag = { ore1: 2000 };
+  var Sm = A.newGame({ cls: 'lantern', seed: 7 }); Sm.bag = { ore1: 2000 };
   A.setTask(Sm, { type: 'craft', recipe: 'bar1' });
   var Bc = run(Sm, 3000).filter(function (e) { return e.type === 'craft'; }), kept = Bc.filter(function (e) { return e.kept; }).length;
   assert.ok(kept / Bc.length > 0.04 && kept / Bc.length < 0.13, 'forgeheart ' + kept / Bc.length);
@@ -781,7 +766,7 @@ test('people perks: Gnome crits and crafts, Halfling luck and cooking, Wood Elf 
 });
 
 test('gathering trades: woodcutting, herbalism, skinning with their tools; mining finds gems', function () {
-  var S = A.newGame({ cls: 'warden', people: 'human', seed: 8 });
+  var S = A.newGame({ cls: 'warden', seed: 8 });
   [['log1', 'woodcutting', 'axe'], ['herb1', 'herbalism', 'sickle'], ['fibre1', 'herbalism', 'sickle'], ['skin1', 'skinning', 'knife']].forEach(function (x) {
     assert.strictEqual(D.TRADES[x[1]].tool, x[2]);
     A.setTask(S, { type: 'gather', node: x[0], count: 5 });
@@ -798,7 +783,7 @@ test('gathering trades: woodcutting, herbalism, skinning with their tools; minin
 });
 
 test('crafting trades: woodworking, leatherworking, tailoring, alchemy, cooking dishes, jewelcrafting, enchanting; crafted gear has the recipe level as item level', function () {
-  var S = A.newGame({ cls: 'stalker', people: 'human', seed: 9 }); S.settings.autoEquip = false;
+  var S = A.newGame({ cls: 'stalker', seed: 9 }); S.settings.autoEquip = false;
   D.TRADE_IDS.forEach(function (t) { S.trades[t].lvl = 30; });
   S.hero.lvl = 30;
   S.bag = { log1: 4, skin1: 2, fibre1: 2, herb1: 6, fish1: 1, plank1: 5, bar1: 4, leather1: 5, cloth1: 6, gem1: 3, ess1: 2, hide: 3, fang: 3, trinket: 2, tallow: 2 };
@@ -856,7 +841,7 @@ test('trades level on their own curve (tradeXpToNext), gentler than the hero\'s;
 });
 
 test('hero and trades help each other: +0.05% hero XP per trade level, +0.5% trade speed per hero level past 20', function () {
-  var S = hero('warden', 'human', 3, 11);
+  var S = hero('warden', 3, 11);
   assert.strictEqual(A.xpBonus(S), 1);
   S.trades.mining.lvl = 41; S.trades.cooking.lvl = 21;
   near(A.xpBonus(S), 1 + C.tradeXpBonus * 60, 1e-12);
@@ -868,7 +853,7 @@ test('hero and trades help each other: +0.05% hero XP per trade level, +0.5% tra
 });
 
 test('potions: drunk below 45% health, 12 s apart, apart from food; consumed offline too', function () {
-  var S = hero('purse', 'human', 10, 12); S.bag = { pot1: 40 };
+  var S = hero('purse', 10, 12); S.bag = { pot1: 40 };
   fightTask(S, { elite: 'only' });
   var E = run(S, 600);
   var dr = E.filter(function (e) { return e.type === 'drink'; });
@@ -880,7 +865,7 @@ test('potions: drunk below 45% health, 12 s apart, apart from food; consumed off
     for (var i = 1; i < d.length; i++) assert.ok(d[i].t - d[i - 1].t >= C.potCd - 1e-6);
   });
   assert.ok(!E.some(function (e) { return e.type === 'eat'; }), 'no food carried');
-  var T = hero('purse', 'human', 10, 13); T.bag = { food1: 300, pot1: 300 };
+  var T = hero('purse', 10, 13); T.bag = { food1: 300, pot1: 300 };
   fightTask(T, { elite: 'only' });
   var sum = A.offline(T, 2 * 3600);
   assert.ok(sum.potions.pot1 > 10, 'offline potions ' + JSON.stringify(sum.potions));
@@ -888,7 +873,7 @@ test('potions: drunk below 45% health, 12 s apart, apart from food; consumed off
 });
 
 test('elixirs: a timed buff (hero.buffs) that ends after an hour, honoured offline; useItem checks', function () {
-  var S = hero('warden', 'human', 10, 14); S.bag.might1 = 2; S.bag.might3 = 1; S.bag.swift1 = 1;
+  var S = hero('warden', 10, 14); S.bag.might1 = 2; S.bag.might3 = 1; S.bag.swift1 = 1;
   var d0 = A.heroStats(S).dmg, h0 = A.heroStats(S).haste;
   var r = A.useItem(S, 'might1');
   assert.ok(r.ok); near(A.heroStats(S).dmg, d0 * (1 + D.ELIXIRS.might1.v), 1e-9);
@@ -902,7 +887,7 @@ test('elixirs: a timed buff (hero.buffs) that ends after an hour, honoured offli
   assert.ok(E.some(function (e) { return e.type === 'buffEnd' && e.kind === 'might'; }));
   near(A.heroStats(S).dmg, d0, 1e-9);
   // offline: an elixir drunk before a 3 h absence lasts its hour only
-  var T = hero('warden', 'human', 10, 15); T.bag.might1 = 1; T.settings.autoEquip = false; fightTask(T, { elite: 'never' });
+  var T = hero('warden', 10, 15); T.bag.might1 = 1; T.settings.autoEquip = false; fightTask(T, { elite: 'never' });
   var U = A.clone(T);
   A.useItem(T, 'might1');
   var a = A.offline(T, 3 * 3600), b = A.offline(U, 3 * 3600);
@@ -911,14 +896,14 @@ test('elixirs: a timed buff (hero.buffs) that ends after an hour, honoured offli
 });
 
 test('rare beasts: about 1 spawn in 200 once the hero is near their level; titled, stronger, big rewards, counted in stats', function () {
-  var S = hero('warden', 'human', 9, 16), task = { zone: 'bramblewood', elite: 'never' }, n = 0;
+  var S = hero('warden', 9, 16), task = { zone: 'bramblewood', elite: 'never' }, n = 0;
   for (var i = 0; i < 40000; i++) if (I.pickFoe(S, task).kind === 'rare') n++;
   assert.ok(n / 40000 > C.rareChance * 0.7 && n / 40000 < C.rareChance * 1.3, 'rare rate ' + n / 40000);
-  var L1 = hero('warden', 'human', 1, 17), m = 0;
+  var L1 = hero('warden', 1, 17), m = 0;
   for (var j = 0; j < 5000; j++) if (I.pickFoe(L1, task).kind === 'rare') m++;
   assert.strictEqual(m, 0, 'not for a level-1 hero');
   withConst({ rareChance: 1 }, function () {
-    var T = hero('warden', 'human', 10, 18); fightTask(T, { elite: 'never' });
+    var T = hero('warden', 10, 18); fightTask(T, { elite: 'never' });
     var E = run(T, 200);
     var sp = E.find(function (e) { return e.type === 'spawn'; });
     assert.ok(sp.foe.rare && sp.foe.title === 'Mother Ashpelt' && sp.foe.name === 'panther');
@@ -931,13 +916,13 @@ test('rare beasts: about 1 spawn in 200 once the hero is near their level; title
 
 test('collectibles: rare drops go to state.collection (count, first time flagged); offline rolls them kill by kill', function () {
   withConst({ mountChance: 1 }, function () {
-    var S = hero('warden', 'human', 5, 19); fightTask(S, { foeLvl: 5, elite: 'never' });
+    var S = hero('warden', 5, 19); fightTask(S, { foeLvl: 5, elite: 'never' });
     var E = run(S, 120), co = E.filter(function (e) { return e.type === 'collect'; });
     assert.ok(co.length >= 2);
     assert.ok(co[0].first && !co[1].first && co[0].key === 'bramblewood_mount');
     assert.strictEqual(S.collection.bramblewood_mount.n, co.length);
     assert.strictEqual(S.stats.collected, 1);
-    var T = hero('warden', 'human', 5, 20); fightTask(T, { foeLvl: 5, elite: 'never' });
+    var T = hero('warden', 5, 20); fightTask(T, { foeLvl: 5, elite: 'never' });
     var sum = A.offline(T, 2 * 3600);
     assert.ok(T.collection.bramblewood_mount.n >= sum.kills - 1 - sum.elites, 'offline ' + T.collection.bramblewood_mount.n + ' of ' + sum.kills);
     assert.ok(sum.collected.length > 0);
@@ -966,7 +951,7 @@ test('foeDrops: exact tables (chances sum right, per foe, elite and rare kinds) 
   var Z0 = D.ZONES[0];
   assert.notDeepStrictEqual(A.foeDrops(Z0, Z0.foes[0]).goods.map(function (g) { return g.chance; }), A.foeDrops(Z0, Z0.foes[1]).goods.map(function (g) { return g.chance; }));
   // live: goods, essences and gear at the table's rates; drops at the foe's level
-  var S = hero('warden', 'human', 15, 21); fightTask(S, { foeLvl: 15, elite: 'never' }); S.settings.autoEquip = false;
+  var S = hero('warden', 15, 21); fightTask(S, { foeLvl: 15, elite: 'never' }); S.settings.autoEquip = false;
   var L = run(S, 4 * 3600).filter(function (e) { return e.type === 'loot'; }), T0 = A.foeDrops('fen', { name: 'shambling mound', lvl: 15 });
   var g = L.filter(function (e) { return e.goodsList.length; }).length / L.length, es = L.filter(function (e) { return e.ess; }).length / L.length;
   // each zone good is rolled on its own: P(any) = 1 - prod(1 - chance)
@@ -1028,7 +1013,7 @@ test('save migration v1 -> v2: v1 ids keep working, items keep their stats, new 
   near(A.itemStats(S.gear.head).armour, oldHelm, 1e-9);
   assert.strictEqual(S.items[0].ilvl, 5);
   assert.deepStrictEqual(S.pet, { fam: 'wolf', tamed: [] });
-  assert.strictEqual(S.faction, 'hearth');
+  assert.strictEqual(S.people, 'woodelf'); assert.strictEqual(S.faction, 'thorn');   // (a Dwarf Stalker in v1)
   assert.deepStrictEqual(S.hero.buffs, {}); assert.deepStrictEqual(S.ench, {}); assert.deepStrictEqual(S.collection, {});
   assert.strictEqual(S.stats.rares, 0); assert.strictEqual(S.stats.kills, 900);
   assert.strictEqual(S.hero.lvl, 20); assert.ok(S.hero.xp < A.xpToNext(20));
@@ -1049,10 +1034,10 @@ test('save migration v1 -> v2: v1 ids keep working, items keep their stats, new 
 });
 
 test('offline with the new systems: the new classes (pet, spirit, heals, wards, rage) agree with live play within 10%', function () {
-  [['hex', 'tiefling', 25], ['lantern', 'dwarf', 40], ['vow', 'human', 55], ['reaver', 'orc', 70], ['stalker', 'woodelf', 90]].forEach(function (c) {
+  [['hex', 25], ['lantern', 40], ['vow', 55], ['reaver', 70], ['stalker', 90]].forEach(function (c) {
     var live = { kills: 0, xp: 0, coins: 0 }, off = { kills: 0, xp: 0, coins: 0 };
     [81, 82].forEach(function (seed) {
-      var L = hero(c[0], c[1], c[2], seed); L.settings.autoEquip = false; L.bag['pot' + D.tierFor(c[2])] = 500;
+      var L = hero(c[0], c[1], seed); L.settings.autoEquip = false; L.bag['pot' + D.tierFor(c[1])] = 500;
       var O = A.clone(L);
       fightTask(L); fightTask(O);
       var l = A.newSummary(L, 0, 0); A.absorb(l, run(L, 2 * 3600), L);
@@ -1069,7 +1054,7 @@ test('offline with the new systems: the new classes (pet, spirit, heals, wards, 
 
 test('offline: rare beasts are rolled kill by kill and paid out (xp, coins, gear, trophy chance)', function () {
   withConst({ rareChance: 0.1 }, function () {
-    var S = hero('warden', 'human', 10, 23); fightTask(S, { elite: 'never' }); S.settings.autoEquip = false;
+    var S = hero('warden', 10, 23); fightTask(S, { elite: 'never' }); S.settings.autoEquip = false;
     var sum = A.offline(S, 2 * 3600);
     assert.ok(sum.rares > 10, 'rares ' + sum.rares);
     assert.strictEqual(S.stats.rares, sum.rares);
@@ -1123,7 +1108,7 @@ test('questlines: 18 zones x 4 quests with titles, text and trackable objectives
 });
 
 test('quests: slay a zone foe and hand over goods (consumed); rewards coins, XP, a fixed-rarity item of the quest level, a Mason\'s Mark; the next quest opens', function () {
-  var S = hero('warden', 'human', 2, 5); S.settings.autoEquip = false;
+  var S = hero('warden', 2, 5); S.settings.autoEquip = false;
   A.setTask(S, { type: 'fight', zone: 'bramblewood', foe: 0 });
   var E = A.step(S, 600);
   var d = E.find(function (e) { return e.type === 'questDone' && e.id === 'bramblewood_q1'; });
@@ -1151,7 +1136,7 @@ test('quests: slay a zone foe and hand over goods (consumed); rewards coins, XP,
 });
 
 test('quests: gather, craft and slay-any objectives count from play; level objectives check the hero; the elite ends the line: title, marks, a talent point from delve lines', function () {
-  var S = hero('warden', 'human', 7, 6); S.settings.autoEquip = false;
+  var S = hero('warden', 7, 6); S.settings.autoEquip = false;
   S.quests.done = { bramblewood_q1: 0, bramblewood_q2: 0 }; S.quests.active = { bramblewood_q3: [0, 0, 0] };
   S.bag.ore1 = 0;
   A.setTask(S, { type: 'gather', node: 'ore1', count: 10 });
@@ -1161,7 +1146,7 @@ test('quests: gather, craft and slay-any objectives count from play; level objec
   assert.ok(S.quests.done.bramblewood_q3 != null, 'quest 3 done: ' + JSON.stringify(S.quests.active.bramblewood_q3));
   assert.ok(S.quests.active.bramblewood_q4);
   // the elite ends the line (open land: no talent point)
-  var S2 = hero('warden', 'human', 16, 7); S2.settings.autoEquip = false;
+  var S2 = hero('warden', 16, 7); S2.settings.autoEquip = false;
   S2.quests.done = { bramblewood_q1: 0, bramblewood_q2: 0, bramblewood_q3: 0, delvings_q1: 0, delvings_q2: 0, delvings_q3: 0 };
   S2.quests.active = { bramblewood_q4: [0], delvings_q4: [0] };
   A.setTask(S2, { type: 'fight', zone: 'bramblewood', elite: 'only', count: 1 });
@@ -1177,21 +1162,21 @@ test('quests: gather, craft and slay-any objectives count from play; level objec
   assert.strictEqual(S2.talents.bonus, 1); assert.strictEqual(A.talentPoints(S2), A.levelTalentPoints(16) + 1);
   assert.strictEqual(S2.stats.questlines, 2);
   // slay any foe of the zone (Barrow Downs, quest 1)
-  var S3 = hero('warden', 'human', 12, 8); S3.settings.autoEquip = false;
+  var S3 = hero('warden', 12, 8); S3.settings.autoEquip = false;
   A.questTick(S3, []);   // hero() set the level after newGame: open the zones' first quests (kills before that don't count)
   assert.ok(S3.quests.active.barrows_q1);
   A.setTask(S3, { type: 'fight', zone: 'barrows' });
   run(S3, 600);
   assert.ok(S3.quests.done.barrows_q1 != null);
   // a level objective
-  var S4 = hero('warden', 'human', 44, 9);
+  var S4 = hero('warden', 44, 9);
   S4.quests.done.ashdune_q1 = 0; S4.quests.done.ashdune_q2 = 0; delete S4.quests.active.ashdune_q1; S4.quests.active.ashdune_q3 = [12, 0];
   A.step(S4, 0.01); assert.ok(S4.quests.active.ashdune_q3, 'level 44 is short');
   S4.hero.lvl = 45; A.step(S4, 0.01); assert.ok(S4.quests.done.ashdune_q3 != null);
 });
 
 test('quests offline: progress from the offline counts (fights by the sample\'s foe shares, gathering exact); rewards in the summary', function () {
-  var S = hero('warden', 'human', 3, 8); S.settings.autoEquip = false;
+  var S = hero('warden', 3, 8); S.settings.autoEquip = false;
   delete S.quests.active.bramblewood_q1; S.quests.done.bramblewood_q1 = 0; S.quests.active.bramblewood_q2 = [0, 0];
   A.setTask(S, { type: 'fight', zone: 'bramblewood', foe: 1 });
   var sum = A.offline(S, 2 * 3600);
@@ -1212,7 +1197,7 @@ test('talents: points by level (+ questline points), prerequisites by branch dep
     T.nodes.forEach(function (id) { var N = D.TALENT_NODES[id]; assert.ok(D.TALENT_FX[N.key], id); assert.ok(!names[N.name], N.name); names[N.name] = 1; assert.ok(N.text.length > 5); });
     assert.strictEqual(T.build.length, 33);
   });
-  var S = hero('warden', 'human', 9, 1);
+  var S = hero('warden', 9, 1);
   assert.strictEqual(A.learnTalent(S, 'warden_a0').why, 'points');
   S.hero.lvl = 20;   // 3 points
   assert.strictEqual(A.learnTalent(S, 'purse_a0').why, 'class');
@@ -1244,7 +1229,7 @@ test('talents: points by level (+ questline points), prerequisites by branch dep
 
 test('talent effects on stats: crit, damage, health, armour, haste, block, evasion, less damage taken, healing, rest, XP, trade speed', function () {
   function cmp(cls, key, fn) {
-    var a = hero(cls, 'human', 30, 2), b = withRank(A.clone(a), nodeOf(cls, key), 1);
+    var a = hero(cls, 30, 2), b = withRank(A.clone(a), nodeOf(cls, key), 1);
     return fn(a, b, D.TALENT_NODES[nodeOf(cls, key)].v);
   }
   cmp('warden', 'crit', function (a, b, v) { near(A.heroStats(b).crit - A.heroStats(a).crit, v, 1e-9); });
@@ -1270,7 +1255,7 @@ test('talent effects in fights: specials sooner and harder, the first strike, ma
   function pair(cls, key, rank, L, prep) {
     var out = [];
     [0, rank].forEach(function (r) {
-      var S = hero(cls, 'human', L || 30, 11); S.settings.autoEquip = false; S.bag = {};
+      var S = hero(cls, L || 30, 11); S.settings.autoEquip = false; S.bag = {};
       withRank(S, r ? nodeOf(cls, key) : null, r);
       if (prep) prep(S);
       A.setTask(S, { type: 'fight', zone: A.zoneForLevel(S.hero.lvl).id, elite: 'only' });
@@ -1346,7 +1331,7 @@ test('talent effects in fights: specials sooner and harder, the first strike, ma
 });
 
 test('tempering: from level 24 each slot has its own rank 0-20 (+2% of the item\'s numbers, +2 health a rank, kept through item changes); costs from many trades and coins; past rank 10 Wyrdstone Shards; tools 0-10 for speed', function () {
-  var S = hero('warden', 'human', 23, 3);
+  var S = hero('warden', 23, 3);
   assert.strictEqual(A.temper(S, 'weapon').why, 'level');
   assert.strictEqual(A.temperView(S).unlocked, false);
   S.hero.lvl = 30; S.coins = 0;
@@ -1395,7 +1380,7 @@ test('tempering: from level 24 each slot has its own rank 0-20 (+2% of the item\
 });
 
 test('house: rooms built with coins, goods and Mason\'s Marks give lasting bonuses (bag, offline cap, trade speed, herb yield, food, rest, armour, XP, companion, trophies)', function () {
-  var S = hero('stalker', 'human', 9, 4);
+  var S = hero('stalker', 9, 4);
   assert.strictEqual(D.ROOM_IDS.length, 13);
   assert.strictEqual(A.buildRoom(S, 'vault').why, 'level');
   S.hero.lvl = 12; S.coins = 1e8;
@@ -1417,7 +1402,7 @@ test('house: rooms built with coins, goods and Mason\'s Marks give lasting bonus
   A.clearTasks(S); var sum = A.offline(S, 30 * 3600);
   assert.strictEqual(sum.seconds, C.offlineCap + 6 * 3600); assert.ok(sum.capped);
   // trade speed, herb yield, food, rest, armour, XP, companion, trophies
-  var B = hero('stalker', 'human', 30, 4), H = A.clone(B);
+  var B = hero('stalker', 30, 4), H = A.clone(B);
   H.house = { forge: 2, garden: 4, larder: 2, hearth: 3, armoury: 5, library: 5, kennel: 4, trophy: 2 };
   near(A.actionTime(B, 'smithing', 1) / A.actionTime(H, 'smithing', 1), 1.10, 1e-9);
   near(A.actionTime(B, 'jewelcrafting', 1) / A.actionTime(H, 'jewelcrafting', 1), 1.10, 1e-9);
@@ -1426,7 +1411,7 @@ test('house: rooms built with coins, goods and Mason\'s Marks give lasting bonus
   near(A.heroStats(H).armour / A.heroStats(B).armour, 1.15, 1e-9);
   near(A.heroXpMul(H), 1.10, 1e-9);
   near(A.heroStats(H).pet.share / A.heroStats(B).pet.share, 1.16, 1e-9);
-  var W = hero('warden', 'human', 30, 4), W2 = A.clone(W); W2.house = { kennel: 4 };
+  var W = hero('warden', 30, 4), W2 = A.clone(W); W2.house = { kennel: 4 };
   near(A.heroStats(W2).dmg / A.heroStats(W).dmg, 1.06, 1e-9);
   [B, H].forEach(function (S) { S.act = { phase: 'loot', left: 0, tm: {}, foe: null, f: { eatCd: 0, potCd: 0, mendCd: 0 } }; I.phaseEnd(S, []); });
   near(H.act.restRate / B.act.restRate, 1.30, 1e-9);
@@ -1438,7 +1423,7 @@ test('house: rooms built with coins, goods and Mason\'s Marks give lasting bonus
   var eb = A.useItem(B, 'food3').events[0].amount, eh = A.useItem(H, 'food3').events[0].amount;
   near(eh / eb, 1.16, 0.01);
   // herb garden: +4% a second herb a level
-  var G = A.newGame({ cls: 'warden', people: 'human', seed: 12 }); G.house = { garden: 4 };
+  var G = A.newGame({ cls: 'warden', seed: 12 }); G.house = { garden: 4 };
   A.setTask(G, { type: 'gather', node: 'herb1', count: 1500 });
   var ge = run(G, 1500 * 3).filter(function (e) { return e.type === 'gather'; });
   var bonus = ge.filter(function (e) { return e.bonus; }).length / ge.length;
@@ -1451,7 +1436,7 @@ test('house: rooms built with coins, goods and Mason\'s Marks give lasting bonus
 });
 
 test('loadouts: save up to 5 (gear, talents, companion), apply in one call (missing items reported), delete, auto-switch per task type live and offline; a worn loadout follows automatic upgrades', function () {
-  var S = hero('stalker', 'human', 30, 5); S.settings.autoEquip = false;
+  var S = hero('stalker', 30, 5); S.settings.autoEquip = false;
   var bow1 = S.gear.weapon.id;
   A.learnTalent(S, 'stalker_a0'); A.learnTalent(S, 'stalker_a0'); A.learnTalent(S, 'stalker_a0'); A.learnTalent(S, 'stalker_a1'); A.learnTalent(S, 'stalker_a1');
   var build1 = JSON.parse(JSON.stringify(S.talents.ranks));
@@ -1482,7 +1467,7 @@ test('loadouts: save up to 5 (gear, talents, companion), apply in one call (miss
   assert.strictEqual(S.autoLoadout.gather, 3); assert.strictEqual(S.autoLoadout.craft, null); assert.strictEqual(S.loadouts.length, 4);
   assert.strictEqual(A.loadoutView(S).list.length, 4);
   // auto-switch: a gathering task wears the gathering loadout, a fight the fighting one
-  var T = hero('stalker', 'human', 30, 6); T.settings.autoEquip = false;
+  var T = hero('stalker', 30, 6); T.settings.autoEquip = false;
   var fightBow = T.gear.weapon.id;
   A.saveLoadout(T, 'Fight');
   var gb = A.makeItem(T, 'bow', 1, 0, 1); T.items.push(gb); A.equip(T, gb.id);
@@ -1509,7 +1494,7 @@ test('loadouts: save up to 5 (gear, talents, companion), apply in one call (miss
 });
 
 test('save migration v2 -> v3: quests open for the zones reached, talents start empty with the level\'s points, no ranks, rooms or loadouts; the game runs on and round-trips', function () {
-  var S = hero('hex', 'tiefling', 37, 9); fightTask(S); run(S, 300);
+  var S = hero('hex', 37, 9); fightTask(S); run(S, 300);
   var o = JSON.parse(A.serialize(S)); o.v = 2; var st = o.state; st.v = 2;
   ['quests', 'titles', 'title', 'talents', 'temper', 'temperTools', 'house', 'loadouts', 'autoLoadout', 'curLoadout'].forEach(function (k) { delete st[k]; });
   delete st.stats.quests; delete st.stats.questlines;
@@ -1533,12 +1518,12 @@ test('save migration v2 -> v3: quests open for the zones reached, talents start 
 });
 
 test('offline with talents, tempering and the house: agrees with live play within 10%', function () {
-  [['vow', 'dwarf', 60], ['pyro', 'gnome', 45], ['stalker', 'orc', 80]].forEach(function (c) {
+  [['vow', 60], ['pyro', 45], ['stalker', 80]].forEach(function (c) {
     var live = { kills: 0, xp: 0, coins: 0 }, off = { kills: 0, xp: 0, coins: 0 };
     [91, 92].forEach(function (seed) {
-      var L = hero(c[0], c[1], c[2], seed); L.settings.autoEquip = false; L.bag['pot' + D.tierFor(c[2])] = 500;
+      var L = hero(c[0], c[1], seed); L.settings.autoEquip = false; L.bag['pot' + D.tierFor(c[1])] = 500;
       L.talents.bonus = 4; A.talentAuto(L);
-      D.SLOTS.forEach(function (sl) { L.temper[sl] = Math.floor((c[2] - 24) / 4); });
+      D.SLOTS.forEach(function (sl) { L.temper[sl] = Math.floor((c[1] - 24) / 4); });
       L.house = { armoury: 3, kennel: 3, library: 3, hearth: 3, larder: 3, trophy: 2 };
       var O = A.clone(L);
       fightTask(L); fightTask(O);
@@ -1555,10 +1540,10 @@ test('offline with talents, tempering and the house: agrees with live play withi
 
 // ---------------------------------------------------------------- v4: the simulated realm
 var RI = A._internal;
-function realmGame(seed, o) { return A.newGame(Object.assign({ cls: 'warden', people: 'human', seed: seed == null ? 3 : seed, now: Date.UTC(2026, 11, 21, 12), tz: 0 }, o || {})); }
+function realmGame(seed, o) { return A.newGame(Object.assign({ cls: 'warden', seed: seed == null ? 3 : seed, now: Date.UTC(2026, 11, 21, 12), tz: 0 }, o || {})); }
 function adv(S, secs) { return A.realmAdvance(S, secs, [], false); }
 
-test('realm rivals: 40 from the seed (5 of each people, allowed classes, factions, personalities), the same seed gives the same realm', function () {
+test('realm rivals: 40 from the seed (5 of each class, factions, personalities), the same seed gives the same realm', function () {
   var S = realmGame(3), T = realmGame(3), U = realmGame(4);
   var rv = RI.realmData(S).rivals;
   assert.strictEqual(rv.length, 40);
@@ -1568,13 +1553,17 @@ test('realm rivals: 40 from the seed (5 of each people, allowed classes, faction
   rv.forEach(function (r) {
     assert.ok(!names[r.given], 'unique given name ' + r.given); names[r.given] = 1;
     per[r.people] = (per[r.people] || 0) + 1; kinds[r.kind] = (kinds[r.kind] || 0) + 1;
-    assert.ok(A.canPlay(r.cls, r.people), r.cls + ' ' + r.people);
+    assert.strictEqual(PAIRS[r.cls], r.people);
     assert.strictEqual(r.faction, D.PEOPLES[r.people].faction);
     assert.ok(r.fav.length >= 2 && r.fav.length <= 3);
     assert.ok(r.fav.some(function (t) { return D.TRADES[t].kind === 'gather'; }) && r.fav.some(function (t) { return D.TRADES[t].kind === 'craft'; }));
   });
   D.PEOPLE_IDS.forEach(function (p) { assert.strictEqual(per[p], 5); });
   assert.deepStrictEqual(kinds, { casual: 14, steady: 14, fast: 9, nolife: 3 });
+  // a realm from before v5 keeps its rivals: all but the class is as v4 made it (hash of v4's own list for this seed)
+  var h = 5381, s = JSON.stringify(rv.map(function (r) { return Object.assign({}, r, { cls: 0 }); }));
+  for (var i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0;
+  assert.strictEqual(h, 1050489813);
 });
 
 test('realm rivals: closed-form progress by realm time, never going back; plausible rates by personality; trade caps', function () {
@@ -1917,14 +1906,14 @@ test('achievements: ~150 in 11 categories with points and some titles; a sample 
   var fish = V.cats.filter(function (c) { return c.id === 'trades'; })[0].list.filter(function (a) { return a.id === 'fishing_50'; })[0];
   assert.strictEqual(fish.have, 25); assert.strictEqual(fish.need, 50); assert.strictEqual(fish.done, false);
   // offline: earned during an absence they land in the summary
-  var O = hero('warden', 'human', 5, 28);
+  var O = hero('warden', 5, 28);
   fightTask(O); var sum = A.offline(O, 3600);
   assert.ok(sum.realm.achievements.some(function (a) { return a.id === 'kills_10'; }));
   assert.ok(O.ach.zone_bramblewood);
 });
 
 test('record book: biggest hit, fastest elite, streak, coins in an hour (live), richest; a timeline of firsts with dates', function () {
-  var S = hero('warden', 'human', 12, 31); A.syncClock(S, Date.UTC(2026, 11, 21, 10), 0);
+  var S = hero('warden', 12, 31); A.syncClock(S, Date.UTC(2026, 11, 21, 10), 0);
   fightTask(S); for (var i = 0; i < 120; i++) run(S, 60);   // live play comes in small steps
   A.setTask(S, { type: 'fight', zone: 'bramblewood', elite: 'only' }); run(S, 300);
   var V = A.recordView(S), B = {};
@@ -1938,7 +1927,7 @@ test('record book: biggest hit, fastest elite, streak, coins in an hour (live), 
   var txt = V.timeline.map(function (t) { return t.text; });
   assert.ok(txt.indexOf('First foe slain.') >= 0 && txt.indexOf('First elite slain.') >= 0, txt.join(' | '));
   assert.ok(V.timeline.every(function (t) { return t.wall > 0 && t.t >= 0; }));
-  var S2 = hero('warden', 'human', 12, 32); fightTask(S2); var E = run(S2, 600), mx = 0;
+  var S2 = hero('warden', 12, 32); fightTask(S2); var E = run(S2, 600), mx = 0;
   E.forEach(function (e) { if ((e.type === 'hit' || e.type === 'crit') && e.who === 'hero') mx = Math.max(mx, e.amount); });
   assert.strictEqual(S2.records.best.bigHit.v, mx);
   S2.hero.lvl = 20; A.realmChecks(S2);
@@ -2001,13 +1990,13 @@ test('realm: deterministic and offline-safe (an absence equals the same realm ti
 });
 
 test('save migration v3 -> v4: the realm starts at the save\'s clock (board, daily tasks, no tokens), new stats 0, nothing old changes; runs on and round-trips', function () {
-  var S = hero('vow', 'dwarf', 33, 41); fightTask(S); run(S, 600);
+  var S = hero('vow', 33, 41); fightTask(S); run(S, 600);
   S.quests.done.bramblewood_q1 = 1; S.house.vault = 1; S.titles.push('title_bramblewood');
   var o = JSON.parse(A.serialize(S)); o.v = 3; var st = o.state; st.v = 3;
   delete st.realm; delete st.ach; delete st.records; delete st.bag.gtoken; delete st.bag.warbond;
   ['ordersFilled', 'marketSold', 'marketBought', 'exchangeBought', 'warTurnIns', 'warPoints', 'warWins', 'dailyDone', 'zoneKills'].forEach(function (k) { delete st.stats[k]; });
   var T = A.deserialize(JSON.stringify(o));
-  assert.strictEqual(T.v, 4); assert.strictEqual(C.saveVersion, 4); assert.strictEqual(T.migratedFrom, 3);
+  assert.strictEqual(T.v, C.saveVersion); assert.strictEqual(T.migratedFrom, 3);
   assert.strictEqual(T.realm.t, Math.round(st.clock)); assert.strictEqual(T.realm.orders.board.length, 4);
   assert.strictEqual(T.realm.daily.tasks.length, 3); assert.deepStrictEqual(T.realm.firsts, {});
   assert.strictEqual(T.stats.ordersFilled, 0); assert.deepStrictEqual(T.stats.zoneKills, {}); assert.deepStrictEqual(T.ach, {});
@@ -2022,7 +2011,47 @@ test('save migration v3 -> v4: the realm starts at the save\'s clock (board, dai
     gear: { weapon: { id: 1, base: 'sword', slot: 'weapon', tier: 1, rar: 0, name: 'x', aff: [] } }, items: [], bag: { food1: 3 }, coins: 7, trades: {}, tools: {}, tasks: [],
     stats: { kills: 3 }, settings: {}, log: [] } };
   var V1 = A.deserialize(JSON.stringify(v1));
-  assert.strictEqual(V1.v, 4); assert.ok(V1.realm && V1.realm.orders.board.length === 4);
+  assert.strictEqual(V1.v, C.saveVersion); assert.ok(V1.realm && V1.realm.orders.board.length === 4);
+});
+
+test('save migration v4 -> v5: a hero of any old people becomes the class\'s own, everything else kept, told once', function () {
+  assert.strictEqual(C.saveVersion, 5);
+  var note = function (S) { return S.log.filter(function (l) { return /one hero with a look of its own/.test(l.msg); }).length; };
+  function v4(S, people) { var o = JSON.parse(A.serialize(S)); o.v = 4; o.state.v = 4; o.state.people = people; o.state.faction = D.PEOPLES[people].faction; return o; }
+  Object.keys(PAIRS).forEach(function (c, i) {
+    var S = hero(c, 30, 50 + i), old = Object.keys(PAIRS)[(i + 3) % 8], was = PAIRS[old];
+    fightTask(S); run(S, 60); A.talentAuto(S); S.house.vault = 1; S.coins = 777;
+    S.realm.mounts = ['war_hearth'];
+    var o = v4(S, was), st = o.state; st.hero.hp = 1e6; st.hero.mana = 1e6;
+    var T = A.deserialize(JSON.stringify(o)), h = A.heroStats(T);
+    assert.strictEqual(T.v, 5); assert.strictEqual(T.migratedFrom, 4);
+    assert.strictEqual(T.people, PAIRS[c]); assert.strictEqual(T.faction, D.PEOPLES[PAIRS[c]].faction);
+    assert.strictEqual(T.hero.hp, h.maxHp); assert.strictEqual(T.hero.mana, h.maxMana);
+    assert.strictEqual(T.hero.lvl, 30); assert.strictEqual(T.hero.xp, st.hero.xp);
+    ['name', 'cls', 'gear', 'items', 'bag', 'coins', 'trades', 'tools', 'talents', 'quests', 'house', 'realm', 'pet', 'stats', 'tasks', 'rng', 'ach', 'records'].forEach(function (k) { assert.deepStrictEqual(T[k], st[k], c + ' ' + k); });
+    assert.strictEqual(note(T), 1); assert.strictEqual(/now stands with/.test(T.log[T.log.length - 1].msg), D.PEOPLES[was].faction !== T.faction);
+    var U = A.deserialize(A.serialize(T)); assert.strictEqual(note(U), 1);   // (once)
+    assert.ok(run(U, 200).some(function (e) { return e.type === 'foeDeath'; }), c + ' plays on');
+    // the class's own people already: nothing to tell
+    assert.strictEqual(note(A.deserialize(JSON.stringify(v4(S, PAIRS[c])))), 0);
+  });
+});
+test('save migration v4 -> v5 in a war: own points, tier and warbonds kept and counted for the new faction; an impossible v1 pair loads', function () {
+  var S = realmGame(3, { cls: 'stalker' }); adv(S, 2.5 * 86400);
+  assert.ok(S.realm.war.cur);
+  S.hero.lvl = 20; D.WAR_CAT_IDS.forEach(function (c) { S.bag[D.WAR_CATS[c].kinds[0] + 3] = 30; });
+  A.warView(S).wanted.forEach(function (k) { A.warTurnIn(S, k); });
+  var o = JSON.parse(A.serialize(S)); o.v = 4; o.state.people = 'human'; o.state.faction = 'hearth';
+  var T = A.deserialize(JSON.stringify(o)), a = A.warView(S), b = A.warView(T);
+  assert.ok(a.you.points > 0 && b.faction === 'thorn'); assert.deepStrictEqual(b.you, a.you); assert.strictEqual(T.bag.warbond, S.bag.warbond);
+  assert.deepStrictEqual(b.progress, a.progress); assert.strictEqual(b.mount.faction, 'thorn');
+  adv(T, 7 * 86400); assert.strictEqual(T.realm.war.cur, null); assert.strictEqual(T.realm.war.history.length, 1); assert.strictEqual(T.realm.war.history[0].points, a.you.points);
+  // a Gnome Vowblade could never be made; an unknown people is no reason to refuse a save either
+  ['gnome', 'giant'].forEach(function (p) {
+    var v = { format: 'depthcrawl-afk', v: 1, state: { cls: 'vow', people: p, seed: 5, rng: 5, nextId: 3, clock: 100, name: 'Old', hero: { lvl: 4, xp: 10, hp: 50, mana: 0 },
+      gear: { weapon: { id: 1, base: 'hammer', slot: 'weapon', tier: 1, rar: 0, name: 'x', aff: [] } }, items: [], bag: {}, coins: 7, trades: {}, tools: {}, tasks: [], stats: { kills: 3 }, settings: {}, log: [] } };
+    var V = A.deserialize(JSON.stringify(v)); assert.strictEqual(V.people, 'dwarf'); assert.strictEqual(V.faction, 'hearth'); assert.strictEqual(V.hero.hp, 50);
+  });
 });
 
 test('fishing rod: the fishing tool is a rod named by its wood (id harpoon kept for saves and recipes)', function () {

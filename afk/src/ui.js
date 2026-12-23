@@ -8,7 +8,7 @@
  *
  *   AFKUI.create(game) -> ui       game = { state (getter), act(fn(S)) (runs a change, saves, refreshes), use(bagKey) (food,
  *                                           potion or elixir: its events go to the scene and the log),
- *                                           start({name, people, cls}), exportSave(), importSave(text) -> error|null,
+ *                                           start({name, cls}), exportSave(), importSave(text) -> error|null,
  *                                           reset(), save(), portrait(look) -> Promise<canvas|null>,
  *                                           foePortrait(zoneId|null, def) -> Promise<canvas|null> }
  *   ui.frame(view)        top bar, task card bars (every frame); nav, guide, page, bag redraw only when what they show changed
@@ -297,7 +297,7 @@
     function topBar(v, S) {
       var H = v.hero;
       setText(el.heroName, H.name);
-      setText(el.heroSub, 'Level ' + H.lvl + ' ' + D.PEOPLES[H.people].name + ' ' + D.CLASSES[H.cls].name + ' \u00b7 ' + D.FACTIONS[S.faction || D.PEOPLES[H.people].faction].name.replace(/^The /, ''));
+      setText(el.heroSub, 'Level ' + H.lvl + ' ' + D.CLASSES[H.cls].name + ' \u00b7 ' + D.FACTIONS[S.faction].name.replace(/^The /, ''));
       setBar(el.hp, H.hp, H.maxHp, 'Health ' + fmt(H.hp) + ' / ' + fmt(H.maxHp) + (v.ward ? '  \u00b7  Ward ' + fmt(v.ward) : ''));
       el.mana.style.display = H.maxMana ? '' : 'none';
       if (H.maxMana) setBar(el.mana, H.mana, H.maxMana, 'Mana ' + fmt(H.mana) + ' / ' + fmt(H.maxMana) + (v.kindle ? '  \u00b7  Kindling ' + v.kindle : ''));
@@ -795,8 +795,8 @@
 
     // hero page ---------------------------------------------------------------------------------------
     function heroPage(S) {
-      var st = A.heroStats(S), K = D.CLASSES[S.cls], P = D.PEOPLES[S.people], F = D.FACTIONS[S.faction || P.faction];
-      var h = pageHead('Hero', S.hero.lvl, S.name + ', ' + P.name + ' ' + K.name + ' of ' + F.name + '. ' + K.line);
+      var st = A.heroStats(S), K = D.CLASSES[S.cls], F = D.FACTIONS[S.faction];
+      var h = pageHead('Hero', S.hero.lvl, S.name + ', ' + K.name + ' of ' + F.name.replace(/^The/, 'the') + '. ' + K.line);
       h += '<div class="xprow">' + bar('xpb', S.hero.xp, A.xpToNext(S.hero.lvl), xpLabel(S.hero.xp, A.xpToNext(S.hero.lvl))) + '</div>';
       h += '<h3>Numbers</h3><div class="card grid3">' +
         kv('Health', fmt(st.maxHp)) + (st.maxMana ? kv('Mana', fmt(st.maxMana)) : kv('Mana', '-')) + kv('Power', st.power.toFixed(1)) +
@@ -811,9 +811,8 @@
       }).join('') + '</div><p class="hint">The title you pick shows under your name. <a href="#" data-act="gopage" data-p="titles">All titles and the realm firsts</a></p>' : '<p class="hint">Finish a zone\'s questline to earn its title (Quests).</p>');
       var tfx = fxList(A.talentFx(S));
       h += '<h3>Talents</h3><p class="hint">' + (tfx.length ? esc(tfx.join(', ')) + '. ' : 'None learned yet. ') + '<a href="#" data-act="gopage" data-p="talents">Talents</a></p>';
-      h += '<div class="card faction f-' + F.id + '"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span><small>' + F.peoples.map(function (p) { return D.PEOPLES[p].name; }).join(' \u00b7 ') + '</small></div>';
-      h += '<div class="grid2" style="column-gap:12px"><div class="card perks"><b>' + esc(K.name) + '</b> <small>' + esc(K.role) + '</small><ul>' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' +
-        '<div class="card perks"><b>' + esc(P.name) + '</b> <small>' + esc(P.line) + '</small><ul>' + P.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div></div>';
+      h += '<div class="card faction f-' + F.id + '"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span><small>' + F.classes.map(function (c) { return D.CLASSES[c].name; }).join(' \u00b7 ') + '</small></div>';
+      h += '<div class="card perks kit"><b>' + esc(K.name) + '</b> <small>' + esc(K.role) + '</small><ul>' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
       if (K.pet) {
         var curPet = (S.pet && S.pet.fam) || 'wolf';
         h += '<h3>Companion beast</h3><p class="hint">Your beast fights at your side on its own rhythm for ' + pct(C.petShare) + ' of a weapon strike. Change it at any time.</p><div class="pets">' + D.PET_IDS.map(function (id) {
@@ -1055,7 +1054,7 @@
     function bagKeys(S) { return Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0; }).sort(function (a, b) { return KIND_ORDER.indexOf(matKind(a)) - KIND_ORDER.indexOf(matKind(b)) || ((D.MATS[a] && D.MATS[a].tier) || 0) - ((D.MATS[b] && D.MATS[b].tier) || 0) || (a < b ? -1 : 1); }); }
     function merchantPage(S) {
       var h = pageHead('Merchant', null, PAGE_DESC.merchant);
-      if (S.people === 'human') h += '<p class="notice">As a Human you get ' + pct(C.humanSell) + ' more for everything you sell.</p>';
+      if (S.people === 'human') h += '<p class="notice">Haggler: you get ' + pct(C.humanSell) + ' more for everything you sell.</p>';
       var keys = bagKeys(S);
       var total = 0; keys.forEach(function (k) { total += A.matValue(S, k) * S.bag[k]; });
       h += '<h3>Materials and goods <small>worth ' + fmt(total) + ' coins</small></h3>';
@@ -1257,60 +1256,62 @@
       switch (S.cls) {
         case 'warden':
           h += abil('Shield Slam', 'every ' + ord(C.slamEvery) + ' swing', 'x' + C.slamMult + ' damage; a hit delays the foe\'s next swing by ' + C.slamDelay + ' s.', fighting ? nextIn(f.swings, C.slamEvery, 'swing') : '');
-          h += abil('Bulwark', 'always', '+' + pct(C.wardenHp - 1) + ' health, ' + pct(1 - C.wardenTaken) + ' less damage taken.');
+          h += abil('Bulwark', 'always', '+' + pct(C.wardenHp * (1 + C.humanHp) - 1) + ' health, +' + pct(C.humanPow) + ' power, ' + pct(1 - C.wardenTaken) + ' less damage taken.');
           h += abil('Shield block', 'each hit taken', pct(st.block, 1) + ' chance to block ' + pct(C.blockReduce) + ' of a hit.');
+          h += abil('Haggler', 'each sale', 'Merchants pay ' + pct(C.humanSell) + ' more.');
           break;
         case 'purse':
           h += abil('Opening Strike', 'first strike', 'The first strike of every fight crits and cannot miss.', fighting ? (f.first ? 'Ready' : 'Used this fight') : '');
           h += abil('Twin Knives', 'every ' + st.offInterval.toFixed(1) + ' s', 'The off-hand dirk strikes on its own rhythm for ' + pct(C.offShare) + '.');
           h += abil('Bleed', 'every ' + ord(C.bleedEvery) + ' hit', pct(C.bleedShare) + ' of the hit again over ' + C.bleedTime + ' s.', fighting ? nextIn(f.hits, C.bleedEvery, 'hit') + (f.bleed ? ' \u00b7 bleeding now' : '') : '');
-          h += abil('Keen Eye', 'always', '+' + pct(C.purseCrit) + ' critical chance.');
+          h += abil('Keen Eye', 'always', '+' + pct(C.purseCrit + C.halflingCrit) + ' critical chance.');
+          h += abil('Well Fed', 'each bite', 'Food and potions heal ' + pct(C.halflingHeal) + ' more.');
+          h += abil('Hearth Cook', 'each dish', 'Burns food half as often.');
           break;
         case 'pyro':
           h += abil('Firecast', 'each cast', 'Costs ' + C.castCost + ' mana; with none, the staff hits for half.');
           h += abil('Kindling', '+1 a cast', '+' + pct(C.kindleStep) + ' fire damage a stack, up to ' + C.kindleMax + ', for the fight.', fighting ? 'Stacks ' + (v.kindle || 0) + ' / ' + C.kindleMax : '');
           h += abil('Cinderfall', 'every ' + ord(C.cinderEvery) + ' cast', 'x' + C.cinderMult + ' damage.', fighting ? nextIn(f.casts, C.cinderEvery, 'cast') : '');
           h += abil('Mana Veil', 'above half mana', pct(C.veilShare) + ' of each hit taken comes off mana instead.', v.hero.maxMana ? (v.hero.mana > v.hero.maxMana / 2 ? 'Up' : 'Down') + ' (mana ' + fmt(v.hero.mana) + ')' : '');
+          h += abil('Clever Strikes', 'each crit', 'Critical hits deal x' + (C.critMult + C.gnomeCritMult).toFixed(1) + ' instead of x' + C.critMult + '.');
+          h += abil('Tinker', 'each craft', 'Crafting is ' + pct(C.gnomeCraft) + ' faster.');
           break;
         case 'stalker':
           h += abil('Free shots', C.freeShots + ' a fight', 'Shots loosed while the foe closes in.');
           h += abil('Aimed Shot', 'every ' + ord(C.aimedEvery) + ' shot', 'x' + C.aimedMult + ' damage and never misses.', fighting ? nextIn(f.shots, C.aimedEvery, 'shot') : '');
-          h += abil('Fleet', 'always', '+' + pct(C.stalkHaste) + ' haste, +' + pct(C.stalkEva) + ' evasion.');
+          h += abil('Fleet', 'always', '+' + pct(C.stalkHaste) + ' haste, +' + pct(C.stalkEva + C.elfEva) + ' evasion.');
           if (st.pet) h += abil('Companion: ' + esc(st.pet.name), 'every ' + st.pet.interval.toFixed(1) + ' s', 'Strikes for ' + pct(st.pet.share) + ' of a weapon strike' + (st.pet.crit ? ', +' + pct(st.pet.crit) + ' crit' : '') + (st.pet.acc ? ', +' + pct(st.pet.acc) + ' accuracy' : '') + (st.pet.stagger ? ', staggers' : '') + '. Change it on the Hero page.', fighting ? 'Fighting at your side' : 'At your side');
+          h += abil('Herb Lore', pct(C.elfHerb) + ' of herbs', 'A second herb or fibre.');
           break;
         case 'lantern':
           h += abil('Smite', 'every ' + ord(C.smiteEvery) + ' swing', 'x' + C.smiteMult + ' damage, never misses.', fighting ? nextIn(f.swings, C.smiteEvery, 'swing') : '');
           h += abil('Mending Light', 'below ' + pct(C.mendBelow) + ' health', pct(C.mendCost) + ' of the mana heals ' + pct(C.mendHeal) + ' of health, ' + C.mendCd + ' s apart.', fighting ? (f.mendCd > 0 ? 'Again in ' + Math.ceil(f.mendCd) + ' s' : v.hero.mana >= C.mendCost * v.hero.maxMana ? 'Ready' : 'Not enough mana') : '');
           h += abil('Hallowed', 'always', '+' + pct(K.hp - 1) + ' health, ' + pct(1 - C.lanternTaken) + ' less damage taken.');
+          h += abil('Dragon Breath', 'first strike', 'A gout of flame for ' + pct(C.breathMult) + ' of a strike, never misses.', fighting ? (f.first ? 'Ready' : 'Breathed this fight') : '');
+          h += abil('Forgeheart', pct(C.dragonKeep) + ' of crafts', 'Smithing and jewelcrafting keep their materials.');
           break;
         case 'vow':
           h += abil('Judgement', 'every ' + ord(C.judgeEvery) + ' swing', 'x' + C.judgeMult + ' damage.', fighting ? nextIn(f.swings, C.judgeEvery, 'swing') : '');
           h += abil('Vow of Mercy', 'each hit', 'Heals ' + pct(C.mercyShare) + ' of the damage dealt.');
           h += abil('Aegis', 'once a fight', 'Below ' + pct(C.aegisBelow) + ' health, a ward soaks ' + pct(C.aegisShare) + ' of health.', fighting ? (v.ward ? 'Ward up: ' + fmt(v.ward) : f.aegis ? 'Used this fight' : 'Ready') : '');
-          h += abil('Shield block', 'each hit taken', pct(st.block, 1) + ' chance to block ' + pct(C.blockReduce) + ' of a hit.');
+          h += abil('Shield block', 'each hit taken', pct(st.block, 1) + ' chance to block ' + pct(C.blockReduce) + ' of a hit; ' + pct(C.dwarfBlock) + ' of it even without a shield.');
+          h += abil('Ore Sense', pct(C.dwarfOre) + ' of ore', 'A second ore from the vein.');
           break;
         case 'reaver':
           h += abil('Blood Rage', 'as health falls', 'Up to +' + pct(C.rageMax) + ' damage at no health; now +' + pct(C.rageMax * Math.max(0, 1 - hpk)) + '.', fighting ? (hpk < 0.5 ? 'Raging' : 'Simmering') : '');
           h += abil('Sundering Blow', 'every ' + ord(C.sunderEvery) + ' swing', 'x' + C.sunderMult + ' damage; the first one cuts the foe\'s armour ' + pct(C.sunderArmour) + ' for the fight.', fighting ? nextIn(f.swings, C.sunderEvery, 'swing') + (f.sundered ? ' \u00b7 armour sundered' : '') : '');
           h += abil('Two hands', 'always', 'A greataxe: x' + C.twoHand + ' damage roll, no off-hand; +' + pct(K.hp - 1) + ' health.');
+          h += abil('Last Fury', 'below ' + pct(C.orcRageBelow) + ' health', '+' + pct(C.orcRage) + ' power.', fighting ? (hpk < C.orcRageBelow ? 'Burning' : 'Calm') : '');
+          h += abil('Hearty', 'each rest', 'Rests back ' + pct(C.orcRest) + ' of health between fights, not ' + pct(C.restPct) + '.');
+          h += abil('Butcher\'s Eye', pct(C.orcSkin) + ' of hides', 'A second hide.');
           break;
         case 'hex':
           h += abil('Withering Hex', 'each cast', 'Costs ' + C.hexCost + ' mana; ' + pct(C.hexShare) + ' more of the hit over ' + C.hexTime + ' s, a tick a second.', fighting ? (v.curse ? 'Hex on the foe: ' + fmt(v.curse) + ' to come' : 'No hex on the foe') : '');
           h += abil('Soul Siphon', 'each tick', pct(C.siphonShare) + ' of the hex damage heals you.');
           if (st.pet) h += abil(esc(st.pet.name), 'every ' + st.pet.interval.toFixed(1) + ' s', 'Strikes for ' + pct(st.pet.share) + ' of a weapon strike and never misses.', fighting ? 'Bound and fighting' : 'Bound');
+          h += abil('Hellblood', 'always', '+' + pct(C.tieflingDmg) + ' damage.');
+          h += abil('Brewer', pct(C.tieflingBrew) + ' of brews', 'A second potion or elixir.');
           break;
-      }
-      var P = S.people;
-      h += '</div><h3>' + esc(D.PEOPLES[P].name) + ' <small>' + esc(D.FACTIONS[D.PEOPLES[P].faction].name) + '</small></h3><div class="card">';
-      switch (P) {
-        case 'human': h += abil('Hale', 'always', '+' + pct(C.humanHp) + ' health and +' + pct(C.humanPow) + ' power.'); h += abil('Haggler', 'each sale', 'Merchants pay ' + pct(C.humanSell) + ' more.'); break;
-        case 'dwarf': h += abil('Stoneskin', 'each hit taken', '+' + pct(C.dwarfBlock) + ' block chance, even without a shield.'); h += abil('Ore Sense', pct(C.dwarfOre) + ' of ore', 'A second ore from the vein.'); break;
-        case 'gnome': h += abil('Clever Strikes', 'each crit', 'Critical hits deal x' + (C.critMult + C.gnomeCritMult).toFixed(1) + ' instead of x' + C.critMult + '.'); h += abil('Tinker', 'each craft', 'Crafting is ' + pct(C.gnomeCraft) + ' faster.'); break;
-        case 'halfling': h += abil('Lucky', 'always', '+' + pct(C.halflingCrit) + ' critical chance; food and potions heal ' + pct(C.halflingHeal) + ' more.'); h += abil('Hearth Cook', 'each dish', 'Burns food half as often.'); break;
-        case 'orc': h += abil('Fury', 'below ' + pct(C.orcRageBelow) + ' health', '+' + pct(C.orcRage) + ' power.', fighting ? (hpk < C.orcRageBelow ? 'Raging' : 'Calm') : ''); h += abil('Hearty', 'each rest', 'Rests back ' + pct(C.orcRest) + ' of health between fights, not ' + pct(C.restPct) + '.'); h += abil('Butcher\'s Eye', pct(C.orcSkin) + ' of hides', 'A second hide.'); break;
-        case 'woodelf': h += abil('Fleetfoot', 'always', '+' + pct(C.elfEva) + ' evasion.'); h += abil('Herb Lore', pct(C.elfHerb) + ' of herbs', 'A second herb or fibre.'); break;
-        case 'tiefling': h += abil('Hellblood', 'always', '+' + pct(C.tieflingDmg) + ' damage.'); h += abil('Brewer', pct(C.tieflingBrew) + ' of brews', 'A second potion or elixir.'); break;
-        case 'dragonborn': h += abil('Dragon Breath', 'first strike', 'A gout of flame for ' + pct(C.breathMult) + ' of a strike, never misses.', fighting ? (f.first ? 'Ready' : 'Breathed this fight') : ''); h += abil('Forgeheart', pct(C.dragonKeep) + ' of crafts', 'Smithing and jewelcrafting keep their materials.'); break;
       }
       var B = A.buffs(S), bk = Object.keys(B);
       h += '</div>' + (bk.length ? '<h3>Elixirs</h3><div class="card">' + bk.map(function (k) { return abil(esc(matName(B[k].key)), fmtTime(B[k].until - S.clock) + ' left', esc(buffText(B[k])) + '.'); }).join('') + '</div>' : '');
@@ -1719,7 +1720,7 @@
     function renderWho(S) {
       var on = A.rivalsView(S).filter(function (r) { return r.online; }).sort(function (a, b) { return b.lvl - a.lvl; });
       el.whoPop.innerHTML = '<div class="wph"><b>Online now</b><small>' + on.length + ' of the 40 rivals you know</small><button class="x" data-who="close">&times;</button></div>' + (on.length ? on.map(function (r) {
-        return '<div class="wpr"><span class="dot on"></span><b class="rname">' + esc(r.name) + '</b><small>' + r.lvl + ' ' + esc(D.PEOPLES[r.people].name) + ' ' + esc(D.CLASSES[r.cls].name) + '</small><span class="ftag f-' + r.faction + '"></span></div>';
+        return '<div class="wpr"><span class="dot on"></span><b class="rname">' + esc(r.name) + '</b><small>' + r.lvl + ' ' + esc(D.CLASSES[r.cls].name) + '</small><span class="ftag f-' + r.faction + '"></span></div>';
       }).join('') : '<small>None of them right now.</small>') + '<div class="wpf"><a href="#" data-who="realm">All rivals (Realm)</a></div>';
     }
     if (el.actPill) el.actPill.addEventListener('click', function () { var S = game.state; if (!S || !S.realm) return; st8.who = !st8.who; el.whoPop.classList.toggle('hidden', !st8.who); if (st8.who) renderWho(S); });
@@ -1925,9 +1926,9 @@
       var S = game.state;
       var chars = game.characters ? game.characters() : [];
       var charRows = chars.map(function (c) {
-        var P = D.PEOPLES[c.people], K = D.CLASSES[c.cls];
-        return '<div class="charrow' + (c.cur ? ' cur' : '') + '">' + ico(iconUrl('people_' + c.people), P ? P.name.slice(0, 2) : '?', 'lg navi') +
-          '<div class="cn"><b>' + esc(c.name || 'Hero') + '</b><small>Level ' + (c.lvl || 1) + ' ' + esc(P ? P.name : '') + ' ' + esc(K ? K.name : '') + (c.cur ? '' : c.seen ? ' \u00b7 away ' + fmtAway(Date.now() - c.seen) : '') + '</small></div>' +
+        var K = D.CLASSES[c.cls];
+        return '<div class="charrow' + (c.cur ? ' cur' : '') + '">' + ico(iconUrl('people_' + c.people), K ? K.name.slice(0, 2) : '?', 'lg navi') +
+          '<div class="cn"><b>' + esc(c.name || 'Hero') + '</b><small>Level ' + (c.lvl || 1) + ' ' + esc(K ? K.name : '') + (c.cur ? '' : c.seen ? ' \u00b7 away ' + fmtAway(Date.now() - c.seen) : '') + '</small></div>' +
           (c.cur ? '<span class="tag good">Playing</span>' : '<button class="btn sm" data-m="charplay" data-id="' + esc(c.id) + '">Play</button>' +
             '<button class="btn sm ghost" data-m="chardel1">Delete</button><button class="btn sm danger" data-m="chardel2" data-id="' + esc(c.id) + '" style="display:none">Delete for good</button>') + '</div>';
       }).join('');
@@ -2005,67 +2006,56 @@
     }
 
     // ---- new game ---------------------------------------------------------------------------
-    var pick = { people: 'human', cls: 'warden' }, clsPics = {}, clsBody = {};
-    function whyNot(cls, people) { return D.PEOPLES[people].name + (/s$/.test(D.PEOPLES[people].name) ? '' : 's') + ' are never ' + plural(D.CLASSES[cls].name); }
-    // a class row's picture: the class's own realistic design in its race (AFKBody.BODIES), else the class in the race picked
-    function rowPeople(c) { var d = window.AFKBody && window.AFKBody.design(c); return d ? d.people : pick.people; }
-    function ngClassRows() {
-      return D.CLASS_IDS.map(function (c) {
-        var K = D.CLASSES[c], on = pick.cls === c, pic = clsPics[c + '|' + rowPeople(c)];
-        return '<button class="opt cl' + (on ? ' on' : '') + '" data-cls="' + c + '"><span class="cpic" data-cp="' + c + '"' + (pic && clsBody[c + '|' + rowPeople(c)] ? ' data-body="' + clsBody[c + '|' + rowPeople(c)] + '"' : '') + '>' + (pic ? '<img src="' + pic + '" alt="">' : baseIcon(K.weapon, 1, 'lg')) + '</span>' +
-          '<div><b>' + esc(K.name) + '<i>' + esc(K.role) + '</i></b><span>' + esc(K.line) + '</span>' +
-          (on ? '<ul class="inperks">' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') + '</div></button>';
-      }).join('');
-    }
-    function ngPeopleRows() {
-      return D.FACTION_IDS.map(function (fid) {
-        var F = D.FACTIONS[fid];
-        return '<div class="fac f-' + fid + '"><div class="fh"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span></div>' + F.peoples.map(function (p) {
-          var P = D.PEOPLES[p], ok = A.canPlay(pick.cls, p), on = pick.people === p;
-          return '<button class="opt pp' + (on ? ' on' : '') + (ok ? '' : ' off') + '" data-people="' + p + '"' + (ok ? '' : ' disabled aria-disabled="true" title="' + esc(whyNot(pick.cls, p)) + '"') + '>' + ico(iconUrl('people_' + p), P.name.slice(0, 2), 'lg navi') +
-            '<div><b>' + esc(P.name) + '</b><span>' + esc(P.line) + '</span>' + (ok ? (on ? '<ul class="inperks">' + P.perks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') : '<em class="why">' + esc(whyNot(pick.cls, p)) + '</em>') + '</div></button>';
-        }).join('') + '</div>';
+    // one step: pick one of the eight heroes (four a faction), name them, begin
+    var pick = 'warden', clsPics = {}, clsBody = {};
+    function perkList(K, c) { return '<ul' + (c ? ' class="' + c + '"' : '') + '>' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>'; }
+    function ngRows(fid) {
+      return D.FACTIONS[fid].classes.map(function (c) {
+        var K = D.CLASSES[c], on = pick === c, pic = clsPics[c];
+        // (the perks in the picked row show on a phone only: a wide screen has them beside the portrait)
+        return '<button class="opt cl' + (on ? ' on' : '') + '" data-cls="' + c + '"><span class="cpic" data-cp="' + c + '"' + (clsBody[c] ? ' data-body="' + clsBody[c] + '"' : '') + '>' + (pic ? '<img src="' + pic + '" alt="">' : baseIcon(K.weapon, 1, 'lg')) + '</span>' +
+          '<div><b>' + esc(K.name) + '</b><i>' + esc(K.role) + '</i><span>' + esc(K.line) + '</span>' + (on ? perkList(K, 'inperks') : '') + '</div></button>';
       }).join('');
     }
     ui.showNewGame = function () {
-      var h = '<div class="ng"><h1>Depthcrawl <span>AFK</span></h1><p class="tagline">Choose a hero. Give them work. Come back to the spoils.</p>' +
-        '<div class="ngrow"><div class="ngpre"><div class="pv" id="ngPortrait"></div><input id="ngName" maxlength="18" placeholder="Name your hero" value="' + esc(randomName()) + '"><div class="ngsum" id="ngSum"></div>' +
-        '<button class="btn big" id="ngStart">Begin</button>' + (game.canCancelNew && game.canCancelNew() ? '<button class="btn ghost" id="ngBack">Back to my heroes</button>' : '') + '</div>' +
-        '<div class="ngcol cls"><h3>Class</h3><div class="opts" id="ngClass"></div></div>' +
-        '<div class="ngcol ppl"><h3>Race</h3><div class="opts" id="ngPeople"></div></div></div></div>';
+      var h = '<div class="ng"><div class="nghead"><div><h1>Depthcrawl <span>AFK</span></h1><p class="tagline">Choose a hero. Give them work. Come back to the spoils.</p></div>' +
+        (game.canCancelNew && game.canCancelNew() ? '<button class="btn ghost" id="ngBack">Back to my heroes</button>' : '') + '</div>' +
+        '<div class="ngrow"><div class="ngpre"><div class="pv" id="ngPortrait"></div>' +
+        '<div class="nggo"><input id="ngName" maxlength="18" placeholder="Name your hero" value="' + esc(randomName()) + '"><button class="btn big" id="ngStart">Begin</button></div>' +
+        '<div class="ngsum" id="ngSum"></div></div><div class="ngfacs" id="ngClass">' +
+        D.FACTION_IDS.map(function (fid) { var F = D.FACTIONS[fid]; return '<div class="fac f-' + fid + '"><div class="fh"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span></div><div class="opts" data-fac="' + fid + '"></div></div>'; }).join('') +
+        '</div></div></div>';
       el.ng.innerHTML = h; el.ng.classList.remove('hidden');
       toastBox.innerHTML = '';   // (the last hero's toasts go with it)
       ngRefresh(); preview();
     };
     ui.hideNewGame = function () { el.ng.classList.add('hidden'); el.ng.innerHTML = ''; };
     function ngRefresh() {
-      var c = $('#ngClass'), p = $('#ngPeople'); if (!c) return;
-      c.innerHTML = ngClassRows(); p.innerHTML = ngPeopleRows();
-      var s = $('#ngSum'), F = D.FACTIONS[D.PEOPLES[pick.people].faction];
-      s.innerHTML = '<b>' + esc(D.PEOPLES[pick.people].name + ' ' + D.CLASSES[pick.cls].name) + '</b><div class="fx2 f-' + F.id + '">' + esc(F.name) + '</div><ul>' +
-        D.CLASSES[pick.cls].perks.concat(D.PEOPLES[pick.people].perks).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+      var s = $('#ngSum'); if (!s) return;
+      D.FACTION_IDS.forEach(function (fid) { el.ng.querySelector('.opts[data-fac="' + fid + '"]').innerHTML = ngRows(fid); });
+      var K = D.CLASSES[pick], F = D.FACTIONS[D.PEOPLES[K.people].faction];
+      s.innerHTML = '<b>' + esc(K.name) + '</b><div class="fx2 f-' + F.id + '">' + esc(F.name) + '</div>' + perkList(K);
     }
     var picQ = [], picBusy = false;
     function classPics() {
-      // the class rows' pictures (each class's own design, or the class in the race picked), one at a time after the big preview
-      picQ = D.CLASS_IDS.map(function (c) { return c + '|' + rowPeople(c); }).filter(function (k) { return !clsPics[k]; });
+      // the rows' pictures, one at a time after the big preview
+      picQ = D.CLASS_IDS.filter(function (c) { return !clsPics[c]; });
       if (!picBusy) nextPic();
     }
     function nextPic() {
-      var k = picQ.shift(); if (!k) { picBusy = false; return; }
+      var c = picQ.shift(); if (!c) { picBusy = false; return; }
       picBusy = true;
-      var p = k.split('|');
-      game.portrait({ cls: p[0], people: p[1] }, [96, 120]).then(function (cv) {
-        if (cv) { try { clsPics[k] = cv.toDataURL(); if (cv.afkBody) clsBody[k] = cv.afkBody; } catch (e) { /* ignore */ } }
-        var slot = el.ng.querySelector('.cpic[data-cp="' + p[0] + '"]');
-        if (slot && clsPics[k] && p[1] === rowPeople(p[0])) { slot.innerHTML = '<img src="' + clsPics[k] + '" alt="">'; if (cv && cv.afkBody) slot.setAttribute('data-body', cv.afkBody); }
+      game.portrait({ cls: c }, [260, 325]).then(function (cv) {
+        if (cv) { try { clsPics[c] = cv.toDataURL(); if (cv.afkBody) clsBody[c] = cv.afkBody; } catch (e) { /* ignore */ } }
+        var slot = el.ng.querySelector('.cpic[data-cp="' + c + '"]');
+        if (slot && clsPics[c]) { slot.innerHTML = '<img src="' + clsPics[c] + '" alt="">'; if (clsBody[c]) slot.setAttribute('data-body', clsBody[c]); }
         nextPic();
       }, function () { nextPic(); });
     }
     function preview() {
       var box = $('#ngPortrait'); if (!box) return;
-      var key = pick.people + pick.cls; box.setAttribute('data-k', key); box.classList.add('loading');
-      game.portrait({ cls: pick.cls, people: pick.people }).then(function (c) {
+      var key = pick; box.setAttribute('data-k', key); box.classList.add('loading');
+      game.portrait({ cls: key }, [560, 690]).then(function (c) {
         if (!c || box.getAttribute('data-k') !== key) return;
         box.innerHTML = ''; var im = document.createElement('img'); im.src = c.toDataURL(); box.appendChild(im); box.classList.remove('loading');
         if (c.afkBody) box.setAttribute('data-body', c.afkBody); else box.removeAttribute('data-body');
@@ -2075,21 +2065,13 @@
     }
     el.ng.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.hasAttribute('data-people')) { if (!A.canPlay(pick.cls, b.getAttribute('data-people'))) return; pick.people = b.getAttribute('data-people'); }
-      else if (b.hasAttribute('data-cls')) {
-        pick.cls = b.getAttribute('data-cls');
-        if (!A.canPlay(pick.cls, pick.people)) {
-          // the people can't be this class: the first of the same faction who can, else the class's first
-          var fac = D.FACTIONS[D.PEOPLES[pick.people].faction].peoples.filter(function (p) { return A.canPlay(pick.cls, p); });
-          pick.people = fac[0] || D.CLASSES[pick.cls].peoples[0];
-        }
-      }
+      if (b.hasAttribute('data-cls')) pick = b.getAttribute('data-cls');
       else if (b.id === 'ngBack') { var e4 = game.cancelNew(); if (e4) toast('Could not go back: ' + e4, '', false, true); return; }
-      else if (b.id === 'ngStart') { var nm = ($('#ngName').value || '').trim() || 'Hero'; game.start({ name: nm, people: pick.people, cls: pick.cls }); return; }
+      else if (b.id === 'ngStart') { var nm = ($('#ngName').value || '').trim() || 'Hero'; game.start({ name: nm, cls: pick }); return; }
       else return;
       ngRefresh(); preview();
     });
-    ui.ngPick = function () { return { cls: pick.cls, people: pick.people }; };
+    ui.ngPick = function () { return { cls: pick }; };
     function randomName() { var a = ['Aldric', 'Brenna', 'Corwin', 'Dara', 'Edda', 'Fenn', 'Garrick', 'Hild', 'Ivo', 'Jessa', 'Kael', 'Liss', 'Maren', 'Orrin', 'Rowan', 'Sabine', 'Torvald', 'Wren']; return a[Math.floor(Math.random() * a.length)]; }
 
     $('#menuBtn').addEventListener('click', function () { ui.showMenu(); });

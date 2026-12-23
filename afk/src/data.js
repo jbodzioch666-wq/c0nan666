@@ -15,7 +15,7 @@
   // ---- Tunable constants ------------------------------------------------------
   // See CLAUDE.md "Design" for the final numbers and why.
   var CONST = {
-    saveVersion: 4,
+    saveVersion: 5,
     maxLevel: 100,          // hero and trade level cap
 
     // XP to the next level: round(xpA * L^xpP + xpB + xpC * max(0, L - xpL)^xpQ)
@@ -84,7 +84,8 @@
     mercyShare: 0.08, judgeEvery: 5, judgeMult: 2.2, aegisBelow: 0.40, aegisShare: 0.25,
     rageMax: 0.50, sunderEvery: 3, sunderMult: 1.5, sunderArmour: 0.30,
     hexCost: 6, hexShare: 0.25, hexTime: 5, spiritInterval: 3.0, spiritShare: 0.35, siphonShare: 0.30,
-    // people perks
+    // the rest of the class kits, by the class's people (warden human, vow dwarf, reaver orc, stalker woodelf, pyro gnome,
+    // purse halfling, hex tiefling, lantern dragonborn)
     humanHp: 0.04, humanPow: 0.04, humanSell: 0.10,
     dwarfBlock: 0.05, dwarfOre: 0.08,
     orcRageBelow: 0.30, orcRage: 0.15, orcRest: 0.40, orcSkin: 0.08,
@@ -321,36 +322,35 @@
   var SLOT_BASES = FAMILIES.metal.bases;
   var ARMOUR_SLOTS = ['head', 'chest', 'legs', 'hands', 'feet'];
 
-  // ---- Classes and peoples -----------------------------------------------------
+  // ---- Classes ------------------------------------------------------------------
+  // Each class is one hero of one people (people: PEOPLES key; its body, names and faction follow from it).
   // pow: class power multiplier; dmg: class multiplier on all the hero's damage (tuning knobs that even out kills per
-  // hour across the kits). fam: armour family worn best. peoples: who may play it. look: DC3D.CLASSES key.
-  var ALL_P = ['human', 'dwarf', 'gnome', 'halfling', 'orc', 'woodelf', 'tiefling', 'dragonborn'];
-  function but() { var x = [].slice.call(arguments); return ALL_P.filter(function (p) { return x.indexOf(p) < 0; }); }
+  // hour across the kits). fam: armour family worn best. look: DC3D.CLASSES key.
   var CLASSES = {
-    warden:  { id: 'warden', name: 'Shieldwarden', look: 'Fighter', weapon: 'sword', offhand: 'shield', fam: 'metal', hp: 1.20, pow: 1, dmg: 1.41, peoples: ALL_P,
+    warden:  { id: 'warden', name: 'Shieldwarden', look: 'Fighter', weapon: 'sword', offhand: 'shield', fam: 'metal', hp: 1.20, pow: 1, dmg: 1.41, people: 'human',
       role: 'Sword and shield', line: 'Stands in front and takes the blows.',
-      perks: ['+20% health, takes 12% less damage', 'Every 4th swing is a Shield Slam: x1.8 damage, staggers the foe', 'Can raise a shield to block'] },
-    purse:   { id: 'purse', name: 'Cutpurse', look: 'Rogue', weapon: 'dagger', offhand: 'dirk', fam: 'hide', hp: 1.00, pow: 1, dmg: 1.00, peoples: but('dragonborn'),
+      perks: ['+25% health, +4% power, takes 12% less damage', 'Every 4th swing is a Shield Slam: x1.8 damage, staggers the foe', 'Can raise a shield to block', 'Haggler: merchants pay 10% more'] },
+    purse:   { id: 'purse', name: 'Cutpurse', look: 'Rogue', weapon: 'dagger', offhand: 'dirk', fam: 'hide', hp: 1.00, pow: 1, dmg: 1.00, people: 'halfling',
       role: 'Twin daggers', line: 'Quick blades, lucky strikes, open veins.',
-      perks: ['+12% critical chance', 'Twin Knives: the off-hand dirk strikes on its own rhythm for 40%', 'The first strike of every fight crits; every 3rd hit bleeds'] },
-    pyro:    { id: 'pyro', name: 'Pyromancer', look: 'Wizard', weapon: 'staff', offhand: 'censer', fam: 'cloth', hp: 0.90, pow: 1, dmg: 1.045, caster: true, peoples: ALL_P,
+      perks: ['+15% critical chance', 'Twin Knives: the off-hand dirk strikes on its own rhythm for 40%', 'The first strike of every fight crits; every 3rd hit bleeds', 'Well Fed: food and potions heal 25% more', 'Hearth Cook: burns food half as often'] },
+    pyro:    { id: 'pyro', name: 'Pyromancer', look: 'Wizard', weapon: 'staff', offhand: 'censer', fam: 'cloth', hp: 0.90, pow: 1, dmg: 1.045, caster: true, people: 'gnome',
       role: 'Staff and censer', line: 'Fire that grows hotter the longer a fight lasts.',
-      perks: ['Casts fire for 8 mana; Kindling adds +6% fire a cast (up to 5)', 'Every 5th cast is Cinderfall: x2.4 damage', 'Mana Veil: above half mana, 20% of each hit comes off mana', '-10% health'] },
-    stalker: { id: 'stalker', name: 'Stalker', look: 'Ranger', weapon: 'bow', offhand: 'quiver', fam: 'hide', hp: 1.00, pow: 1, dmg: 0.69, pet: true, peoples: but('gnome'),
+      perks: ['Casts fire for 8 mana; Kindling adds +6% fire a cast (up to 5)', 'Every 5th cast is Cinderfall: x2.4 damage', 'Mana Veil: above half mana, 20% of each hit comes off mana', 'Clever Strikes: critical hits deal x1.8 instead of x1.6', 'Tinker: crafting is 8% faster', '-10% health'] },
+    stalker: { id: 'stalker', name: 'Stalker', look: 'Ranger', weapon: 'bow', offhand: 'quiver', fam: 'hide', hp: 1.00, pow: 1, dmg: 0.69, pet: true, people: 'woodelf',
       role: 'Bow, quiver and beast', line: 'Shoots first, shoots often, and never hunts alone.',
-      perks: ['+10% haste, +6% evasion', 'Two free shots while the foe closes in', 'Every 4th shot is an Aimed Shot: x2 damage, never misses', 'A companion beast fights at your side on its own rhythm'] },
-    lantern: { id: 'lantern', name: 'Lanternbearer', look: 'Cleric', weapon: 'mace', offhand: 'relic', fam: 'metal', hp: 1.15, pow: 1, dmg: 1.29, caster: true, peoples: but('tiefling'),
+      perks: ['+10% haste, +11% evasion', 'Two free shots while the foe closes in', 'Every 4th shot is an Aimed Shot: x2 damage, never misses', 'A companion beast fights at your side on its own rhythm', 'Herb Lore: 8% chance of a second herb or fibre'] },
+    lantern: { id: 'lantern', name: 'Lanternbearer', look: 'Cleric', weapon: 'mace', offhand: 'relic', fam: 'metal', hp: 1.15, pow: 1, dmg: 1.29, caster: true, people: 'dragonborn',
       role: 'Mace and holy relic', line: 'Carries a light into the dark, and mends what the dark breaks.',
-      perks: ['+15% health, takes 8% less damage', 'Mending Light: below half health, a quarter of the mana heals 20% of health (8 s apart)', 'Every 3rd swing is a Smite: x1.6, never misses'] },
-    vow:     { id: 'vow', name: 'Vowblade', look: 'Paladin', weapon: 'hammer', offhand: 'shield', fam: 'metal', hp: 1.10, pow: 1, dmg: 1.36, peoples: ['human', 'dwarf', 'halfling', 'orc', 'dragonborn'],
+      perks: ['+15% health, takes 8% less damage', 'Mending Light: below half health, a quarter of the mana heals 20% of health (8 s apart)', 'Every 3rd swing is a Smite: x1.6, never misses', 'Dragon Breath: the first strike of each fight is followed by a gout of flame for 30% of a strike (never misses)', 'Forgeheart: 8% chance smithing and jewelcrafting keep their materials'] },
+    vow:     { id: 'vow', name: 'Vowblade', look: 'Paladin', weapon: 'hammer', offhand: 'shield', fam: 'metal', hp: 1.10, pow: 1, dmg: 1.36, people: 'dwarf',
       role: 'Warhammer and shield', line: 'Sworn to finish every fight it starts.',
-      perks: ['Vow of Mercy: heals 8% of the damage it deals', 'Aegis: once a fight, below 40% health, a ward soaks 25% of health', 'Every 5th swing is a Judgement: x2.2 damage', 'Can raise a shield to block'] },
-    reaver:  { id: 'reaver', name: 'Bloodreaver', look: 'Barbarian', weapon: 'greataxe', offhand: null, fam: 'hide', hp: 1.15, pow: 1, dmg: 1.06, peoples: but('gnome', 'halfling'),
+      perks: ['Vow of Mercy: heals 8% of the damage it deals', 'Aegis: once a fight, below 40% health, a ward soaks 25% of health', 'Every 5th swing is a Judgement: x2.2 damage', 'Can raise a shield to block; +5% block chance even without one', 'Ore Sense: 8% chance of a second ore'] },
+    reaver:  { id: 'reaver', name: 'Bloodreaver', look: 'Barbarian', weapon: 'greataxe', offhand: null, fam: 'hide', hp: 1.15, pow: 1, dmg: 1.09, people: 'orc',
       role: 'Greataxe, two hands', line: 'Grows deadlier with every wound.',
-      perks: ['+15% health; a two-handed greataxe (no off-hand)', 'Blood Rage: up to +50% damage as health falls', 'Every 3rd swing is a Sundering Blow: x1.5, and the foe\'s armour drops 30% for the fight'] },
-    hex:     { id: 'hex', name: 'Hexbinder', look: 'Warlock', weapon: 'wand', offhand: 'grimoire', fam: 'cloth', hp: 0.90, pow: 1, dmg: 0.955, caster: true, peoples: but('dwarf', 'halfling'),
+      perks: ['+15% health; a two-handed greataxe (no off-hand)', 'Blood Rage: up to +50% damage as health falls', 'Every 3rd swing is a Sundering Blow: x1.5, and the foe\'s armour drops 30% for the fight', 'Last Fury: below 30% health, +15% power', 'Hearty: rests back 40% of health between fights', 'Butcher\'s Eye: 8% chance of a second hide'] },
+    hex:     { id: 'hex', name: 'Hexbinder', look: 'Warlock', weapon: 'wand', offhand: 'grimoire', fam: 'cloth', hp: 0.90, pow: 1, dmg: 0.955, caster: true, people: 'tiefling',
       role: 'Wand, grimoire and spirit', line: 'Curses that eat at the foe, and a bound spirit that never tires.',
-      perks: ['Casts for 6 mana; each cast lays a Withering Hex: 25% more over 5 s', 'A Bound Spirit strikes on its own 3 s rhythm', 'Soul Siphon: 30% of hex damage heals you', '-10% health'] }
+      perks: ['Casts for 6 mana; each cast lays a Withering Hex: 25% more over 5 s', 'A Bound Spirit strikes on its own 3 s rhythm', 'Soul Siphon: 30% of hex damage heals you', 'Hellblood: +4% damage', 'Brewer: 10% chance of a second potion or elixir', '-10% health'] }
   };
   var CLASS_IDS = ['warden', 'purse', 'pyro', 'stalker', 'lantern', 'vow', 'reaver', 'hex'];
   // the Stalker's companions (state.pet.fam); model: what the scene draws. Each strikes for petShare x a weapon strike at
@@ -364,32 +364,27 @@
   var PET_IDS = ['wolf', 'hawk', 'panther', 'bear'];
   var SPIRIT = { name: 'Bound Spirit', model: { src: 'extras', nm: 'imp' } };
 
+  // classes: the faction's four, in the new-game screen's order
   var FACTIONS = {
     hearth: { id: 'hearth', name: 'The Hearthward Compact', line: 'Towns, roads and guild halls: the old peoples who keep the lamps lit.',
-      peoples: ['human', 'dwarf', 'gnome', 'halfling'] },
+      classes: ['warden', 'vow', 'pyro', 'purse'] },
     thorn:  { id: 'thorn', name: 'The Thornmarch Covenant', line: 'Wild-born and fire-blooded, sworn to the borderlands no crown can hold.',
-      peoples: ['orc', 'woodelf', 'tiefling', 'dragonborn'] }
+      classes: ['stalker', 'reaver', 'hex', 'lantern'] }
   };
   var FACTION_IDS = ['hearth', 'thorn'];
-  // race: DC3D hero race
+  // The peoples, internal only (a hero's or rival's people picks its body, its names and its faction; the player picks a
+  // class). race: DC3D hero race; cls: the one class of that people (from CLASSES).
   var PEOPLES = {
-    human:      { id: 'human', name: 'Human', race: 'Human', faction: 'hearth', line: 'Sturdy all-rounders and shrewd traders.',
-      perks: ['+4% health and +4% power', 'Merchants pay 10% more'] },
-    dwarf:      { id: 'dwarf', name: 'Dwarf', race: 'Dwarf', faction: 'hearth', line: 'Stubborn in a fight, at home under the rock.',
-      perks: ['+5% block chance, even without a shield', 'Ore Sense: 8% chance of a second ore'] },
-    gnome:      { id: 'gnome', name: 'Gnome', race: 'Gnome', faction: 'hearth', line: 'Small, sharp and always taking something apart.',
-      perks: ['Clever Strikes: critical hits deal x1.8 instead of x1.6', 'Tinker: crafting is 8% faster'] },
-    halfling:   { id: 'halfling', name: 'Halfling', race: 'Halfling', faction: 'hearth', line: 'Lucky, well fed and hard to pin down.',
-      perks: ['Lucky: +3% critical chance; food and potions heal 25% more', 'Hearth Cook: burns food half as often'] },
-    orc:        { id: 'orc', name: 'Half-Orc', race: 'Half-Orc', faction: 'thorn', line: 'Hardest to put down when hurt the worst.',
-      perks: ['Below 30% health, +15% power; rests back 40% of health between fights', 'Butcher\'s Eye: 8% chance of a second hide'] },
-    woodelf:    { id: 'woodelf', name: 'Wood Elf', race: 'Wood Elf', faction: 'thorn', line: 'Quiet feet and old knowledge of green things.',
-      perks: ['Fleetfoot: +5% evasion', 'Herb Lore: 8% chance of a second herb or fibre'] },
-    tiefling:   { id: 'tiefling', name: 'Tiefling', race: 'Tiefling', faction: 'thorn', line: 'Fire in the blood, and a gift for dangerous mixtures.',
-      perks: ['Hellblood: +4% damage', 'Brewer: 10% chance of a second potion or elixir'] },
-    dragonborn: { id: 'dragonborn', name: 'Dragonborn', race: 'Dragonborn', faction: 'thorn', line: 'Scaled, proud, and born with a furnace in the chest.',
-      perks: ['Dragon Breath: the first strike of each fight is followed by a gout of flame for 30% of a strike (never misses)', 'Forgeheart: 8% chance smithing and jewelcrafting keep their materials'] }
+    human:      { id: 'human', name: 'Human', race: 'Human', faction: 'hearth' },
+    dwarf:      { id: 'dwarf', name: 'Dwarf', race: 'Dwarf', faction: 'hearth' },
+    gnome:      { id: 'gnome', name: 'Gnome', race: 'Gnome', faction: 'hearth' },
+    halfling:   { id: 'halfling', name: 'Halfling', race: 'Halfling', faction: 'hearth' },
+    orc:        { id: 'orc', name: 'Half-Orc', race: 'Half-Orc', faction: 'thorn' },
+    woodelf:    { id: 'woodelf', name: 'Wood Elf', race: 'Wood Elf', faction: 'thorn' },
+    tiefling:   { id: 'tiefling', name: 'Tiefling', race: 'Tiefling', faction: 'thorn' },
+    dragonborn: { id: 'dragonborn', name: 'Dragonborn', race: 'Dragonborn', faction: 'thorn' }
   };
+  for (var pc in CLASSES) PEOPLES[CLASSES[pc].people].cls = pc;
   var PEOPLE_IDS = ['human', 'dwarf', 'gnome', 'halfling', 'orc', 'woodelf', 'tiefling', 'dragonborn'];
 
   // ---- Trades ---------------------------------------------------------------------

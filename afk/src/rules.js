@@ -7,19 +7,19 @@
  * random number comes from a mulberry32 generator whose state is in the save.
  *
  * ---- API -------------------------------------------------------------------
- *   AFK.newGame({name, people, cls, seed, pet})  -> state (plain JSON)
+ *   AFK.newGame({name, cls, seed, pet})     -> state (plain JSON; people and faction follow from the class)
  *   AFK.step(state, dt)                     -> [event]   advance the game dt s
  *   AFK.view(state)                         -> what is happening now (for UI)
  *   AFK.heroStats(state)                    -> derived stats
  *   AFK.offline(state, seconds)             -> summary   catch-up (cap 12 h + 2 h a Shrine level)
- *   AFK.serialize(state) -> string    AFK.deserialize(str) -> state (throws on garbage; migrates v1 saves)
+ *   AFK.serialize(state) -> string    AFK.deserialize(str) -> state (throws on garbage; migrates older saves)
  *   Guide:  guideView(state) -> {step, total, done, hidden, goal, have, need}; guideHide(state, hide)
  *   Tasks:  setTask(state, task) / queueTask(state, task) / cancelTask(state, i) / clearTasks(state)
  *           task = {type:'fight', zone, foeLvl?, foe? (index in zone.foes), elite?:'auto'|'never'|'only', count?}
  *                | {type:'gather', node, count?} | {type:'craft', recipe, count?}
  *   Gear:   equip(state, itemId, slot?) / unequip(state, slot) / sellItem / sellMat / salvage / equipBest /
  *           usable(state, item) / itemStats(item, fam?) / itemValue(state, item) / itemScore(item, state?)
- *   Items:  useItem(state, bagKey) (food, potion, elixir); setPet(state, fam); canPlay(cls, people)
+ *   Items:  useItem(state, bagKey) (food, potion, elixir); setPet(state, fam)
  *   Info:   foeDrops(zone, foe) (exact drop table), tradeCap(state), xpBonus(state), buffs(state)
  *   Formulas (pure): xpToNext(L) (hero), tradeXpToNext(L) (trades), foeXp(F, elite, rare), gapScale(L, F), hitChance(aL, dL, acc, eva),
  *           armourReduction(A, attackerLvl), foeStats(foe, elite, rare), actionTime(state, trade, reqLvl)
@@ -127,7 +127,6 @@
     for (var i = 0; i < Z.foes.length; i++) if (Z.foes[i].lvl <= lvl) d = Z.foes[i];
     return d;
   }
-  function canPlay(cls, people) { var K = D.CLASSES[cls]; return !!(K && D.PEOPLES[people] && K.peoples.indexOf(people) >= 0); }
 
   // ---- Items --------------------------------------------------------------------------
   function ilvlOf(it) { return it.ilvl || D.TIERS[it.tier - 1].lvl; }
@@ -303,8 +302,7 @@
   function newGame(o) {
     o = o || {};
     var cls = D.CLASSES[o.cls] ? o.cls : 'warden';
-    var people = D.PEOPLES[o.people] ? o.people : 'human';
-    if (!canPlay(cls, people)) people = D.CLASSES[cls].peoples[0];
+    var people = D.CLASSES[cls].people;
     var seed = hashSeed(o.seed == null ? 12345 : o.seed);
     var S = {
       v: C.saveVersion, seed: seed, rng: seed, nextId: 1, clock: 0,
@@ -1915,14 +1913,13 @@
       for (j = 0; j < pool.length; j++) { g = pool[(st + j) % pool.length]; if (!used[g]) break; }
       used[g] = 1;
       var fam = D.RIVAL_FAMILIES[Math.floor(hr(seed, 4, i, 0) * D.RIVAL_FAMILIES.length)];
-      var cl = D.CLASS_IDS.filter(function (c) { return canPlay(c, people); }), cls = cl[Math.floor(hr(seed, 5, i, 0) * cl.length)];
       var K = D.RIVAL_KINDS[kinds[i]];
       function rr(r, k) { return r[0] + (r[1] - r[0]) * hr(seed, k, i, 0); }
       var t1 = GATHER_IDS[Math.floor(hr(seed, 9, i, 0) * GATHER_IDS.length)], t2 = CRAFT_IDS[Math.floor(hr(seed, 10, i, 0) * CRAFT_IDS.length)];
       var fav = hr(seed, 11, i, 0) < 0.5 ? [t1, t2] : [t2, t1];
       if (hr(seed, 12, i, 0) < 0.6) { var rest = D.TRADE_IDS.filter(function (t) { return fav.indexOf(t) < 0; }); fav.push(rest[Math.floor(hr(seed, 13, i, 0) * rest.length)]); }
       var shares = {}; fav.forEach(function (t, k) { shares[t] = D.RIVAL_SHARES[k]; });
-      out.push({ i: i, id: 'r' + i, name: g + ' ' + fam, given: g, people: people, cls: cls, faction: D.PEOPLES[people].faction, kind: K.id,
+      out.push({ i: i, id: 'r' + i, name: g + ' ' + fam, given: g, people: people, cls: D.PEOPLES[people].cls, faction: D.PEOPLES[people].faction, kind: K.id,
         rate: rr(K.rate, 6), skill: rr(K.skill, 7), head: rr(K.head, 8), tskill: rr([0.8, 1.25], 15), luck: rr([0.6, 1.5], 16), phase: hr(seed, 14, i, 0) * 2 * Math.PI, fav: fav, shares: shares,
         other: K.id === 'nolife' ? C.rivalOtherNolife : C.rivalOther });
     }
@@ -3004,18 +3001,23 @@
       if (S.hero && S.stats) addV4(S);
       if (S.migratedFrom == null) S.migratedFrom = v;
     }
+    // v4 -> v5: races are gone, each class is one hero (deserialize sets people and faction from the class). Everything
+    // is kept: war points, tier and warbonds count on for the class's faction, mounts already won stay.
+    if (v < 5 && S.migratedFrom == null) S.migratedFrom = v;
   }
   function deserialize(str) {
     var o = typeof str === 'string' ? JSON.parse(str) : str;
     if (!o || o.format !== 'depthcrawl-afk' || !o.state) throw new Error('not a Depthcrawl AFK save');
     if (o.v > C.saveVersion) throw new Error('save is from a newer version (' + o.v + ')');
     var S = o.state;
-    if (!D.CLASSES[S.cls] || !D.PEOPLES[S.people]) throw new Error('unknown class or people');
+    if (!D.CLASSES[S.cls]) throw new Error('unknown class');
     if (S.act && S.act.left === -1) S.act.left = Infinity;
+    // people and faction always follow from the class (before v5 a hero could be of another people)
+    var was = S.people, wasF = D.PEOPLES[was] ? D.PEOPLES[was].faction : S.faction;
+    S.people = D.CLASSES[S.cls].people; S.faction = D.PEOPLES[S.people].faction;
     migrate(S, o.v || 1);
     // repair: fill fields a fresh game has
-    var fresh = newGame({ cls: S.cls, people: S.people, seed: S.seed, name: S.name });
-    fresh.people = S.people; fresh.faction = D.PEOPLES[S.people].faction;
+    var fresh = newGame({ cls: S.cls, seed: S.seed, name: S.name });
     for (var k in fresh) if (S[k] === undefined || (S[k] === null && k !== 'pet')) S[k] = fresh[k];
     ['hero', 'stats', 'settings', 'tools', 'trades', 'quests', 'talents', 'autoLoadout'].forEach(function (k2) {
       for (var j in fresh[k2]) if (S[k2][j] == null) S[k2][j] = fresh[k2][j];
@@ -3032,6 +3034,12 @@
     if (!S.act || !S.act.phase) S.act = idleAct();
     if (S.act.f) ['potCd', 'mendCd', 'ward'].forEach(function (k3) { if (S.act.f[k3] == null) S.act.f[k3] = 0; });
     S.tasks = (S.tasks || []).filter(function (t) { return !!normTask(t); });
+    if (was !== S.people) {   // another hero's body: its health and mana may be over the new maximum; told once, in "Your story"
+      var st = heroStats(S);
+      S.hero.hp = Math.min(S.hero.hp, st.maxHp); S.hero.mana = Math.min(S.hero.mana, st.maxMana);
+      log(S, 'Every class is now one hero with a look of its own, so ' + S.name + ' the ' + D.CLASSES[S.cls].name + ' looks different' +
+        (wasF !== S.faction ? ' and now stands with ' + D.FACTIONS[S.faction].name : '') + '. Level, gear, trades and deeds are all as they were.');
+    }
     S.v = C.saveVersion;
     return S;
   }
@@ -3044,7 +3052,7 @@
     equip: equip, unequip: unequip, equipBest: equipBest, sellItem: sellItem, sellMat: sellMat, salvage: salvage,
     usable: usable, itemStats: itemStats, itemValue: itemValue, itemScore: itemScore, matValue: matValue, gearSlotFor: gearSlotFor,
     makeItem: makeItem, rollGear: rollGear, recipeXp: recipeXp, foeDrops: foeDrops, makeFoe: makeFoe,
-    useItem: useItem, setPet: setPet, canPlay: canPlay, buffs: buffs, tradeCap: tradeCap, xpBonus: xpBonus,
+    useItem: useItem, setPet: setPet, buffs: buffs, tradeCap: tradeCap, xpBonus: xpBonus,
     guideView: guideView, guideCount: guideCount, guideHide: guideHide, guideTick: guideTick,
     xpToNext: xpToNext, tradeXpToNext: tradeXpToNext, foeXp: foeXp, gapScale: gapScale, hitChance: hitChance, armourReduction: armourReduction,
     foeStats: foeStats, actionTime: actionTime, zoneById: zoneById, zoneForLevel: zoneForLevel, coverDef: coverDef,

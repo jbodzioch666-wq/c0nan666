@@ -14,7 +14,7 @@
  *                                                    lights of K.prop('brazier') / K.sconce, become P.lamp here; K.seen is always true
  *     stand: { x, z, yaw, y, clip } | null,          where the hero stands (null: the hero is not in this place)
  *     ease: true,                                    the hero stands at ease here: the weapon down by the leg, the shield low (POSE.rest)
- *     home: true,                                    the hero in the race's work clothes, no weapon (else as in a fight)
+ *     home: true,                                    the hero in work clothes, no weapon (else as in a fight)
  *     spots: { <spot>: { cam: { x, y, z, tx, ty, tz }, fit: [w, h], stand } },   the camera's place and what it looks at; fit: that much round
  *                                                    the looked-at point always fits in the part of the banner the cards leave free (the
  *                                                    camera goes nearer or further along its line); stand: the hero's place at this spot

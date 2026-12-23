@@ -21,12 +21,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Half-Orc: the fur mantle covers the Bloodreaver's nape, so most of the braids lie on the fur and only their ends show from behind; his hair is solid locks, without the sheet's loose hairs.
 - Half-Orc: from behind, dark hair-coloured patches on the shaved skull just under the hairline; a small dark point under the lower lip in exact profile; the ear's notch is a painted line, not a cut.
 - Half-Orc work body: grey-green blotches on the shirt collar's sides (from round 1), a ragged dark edge where the collar meets the neck.
-- Shieldwarden's helm on a Wood Elf: the eye slit shows brow and cheek rather than the eyes from some angles; hair stands out under its back edge.
 - `hdet/heads.sh` and `run.sh` were written from steps run by hand; only `bash -n` was run on them.
 - *reaver_helm*: the fur band has a step before each ear, where the brow roll of the first cap ended; its strands are paint and relief, the outline is smooth.
 - *purse_helm*: stands a finger off the cheeks (a stiff cap, not soft leather); its lower edge is cut straight, without a seam.
 - *pyro_helm*: a soft point on top; the opening hangs a little lower on the hero's right; the cheeks end in a slightly uneven line at the opening.
-- *hex_helm*: the veil is laid on the head once, it does not swing; on wide-eared heads (Gnome, Half-Orc) it widens over the ears; its corners stand off the Tiefling's and the Wood Elf's hair.
+- *hex_helm*: the veil is laid on the head once, it does not swing; its corners stand off the Tiefling's hair.
 - *All four*: rigid; in the death fall they lie with the head.
 - *lantern_helm*: the crest is a blunt knob with a ridge, not a comb; the band has a few worn dark nicks beside the sun (the model's); on the Dragonborn two or three crest spines just under the neck guard
   look pressed flat (seen from behind). Rigid; in the death fall it lies with the head.
@@ -34,13 +33,13 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - *Lanternbearer's collar*: what one sees beside the neck is now a plain brown inside; the collar itself is still crumpled.
 - *dbwork's collar corner*: not touched (a repair would have re-encoded the body's texture).
 - Tiefling: a faint edge at the sides of the throat under the jaw (hex); hair tips over tfwork's collar behind and a faint red stain on its upper edge; the wool torn at the edge behind hex's neck; small notches in the horns.
-- Dwarf: his hair comes out from under a helm as straight strands for a few centimetres; two short vest tips still show beside the Pyromancer's hood from behind; a narrow gap behind dwork's ear, between neck and hair, from the side.
+- Dwarf: his hair comes out from under a helm as straight strands for a few centimetres; a narrow gap behind dwork's ear, between neck and hair, from the side.
 - Human: the shirt collar's edge a little ragged; forehead lines of the picture cut off square in close-up. A reddish patch in the hair behind the ear.
 - Wood Elf: hair still solid locks without the sheet's loose hairs, a shade darker than drawn; two dark ends of the side hair from behind; a tiny speck past her left brow; the ears' inside a little blotched.
 - `stalker`: tooling and hem vines softer than drawn; a soft blurred stripe down flank and thigh where no picture sees squarely, with a few green spots on belt and pouch.
 - `elfwork`: a few skin-coloured flecks low in the shirt's V.
 - `stalker_bow`: the string lighter than drawn. The strap has no buckle.
-- `stalker_cloak`: hangs to the top of the boots; a hem corner can still fold over in a quick turn. A thin line of the Dwarf's hair may show between hood and mantle.
+- `stalker_cloak`: hangs to the top of the boots; a hem corner can still fold over in a quick turn.
 - `stalker_bow` in the death fall: now and then (1 of 25 falls) it comes to rest standing on its narrow edge, 30 cm high, not flat (DC3D's box for a dropped thing). (2026-12-22)
 - Depthcrawl (shared): the plain arrow's fletching is two white squares close up (AFK's Stalker has its own arrow now).
 - **Gnomes and Dragonborn remade (art round 2, 2026-12-21)**: the plaster hair, the blotched waistcoat, the confetti atlas, the pale claws and
@@ -75,7 +74,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   a pale patch on `dog_kennel`'s roof; two `bookcase_full` side by side are the same.
 - Test `work-small` takes 2.5 minutes in one block: split it by race as hero-body was.
 
-- Realm places: rivals of one people share one body and one set of work clothes, so at most one of a people is about in the market and the guild hall; the hero's own people never is.
+- `afk/icons/class_*.webp` show the old heroes (hooded or armoured Humans); nothing asks for them now, the hero lists use `people_<id>` (right race; the Gnome there is an old woman, in the game a bearded man).
+- One race a class (2026-12-22): the fit code and numbers for a set on another race's body (body3d `on`, `small`, `max`, some of `HEADW`) are no longer reached; left in.
+- Realm places: rivals of one class share one body and one set of work clothes, so at most one of a class is about in the market and the guild hall; the hero's own class never is.
 - Hall: only the ten newest trophies hang there, as pictures of the beast; mounts found are counted, not shown.
 - Hall: a hero on a plinth is also at the other spots (lectern, shields, finds): two of them if both came into one view, which no spot shows.
 - War camp: the mounts are standing models without motion.

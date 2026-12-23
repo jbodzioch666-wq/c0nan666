@@ -70,7 +70,7 @@
     function curAmt(cur, n) { return '<span class="inl camt">' + curIcon(cur) + fmt(n) + '</span>'; }
     function faction(f) { return D.FACTIONS[f] ? D.FACTIONS[f].name : f; }
     function facTag(f) { return '<span class="ftag f-' + f + '">' + esc(faction(f).replace(/^The /, '').replace(/ (Compact|Covenant)$/, '')) + '</span>'; }
-    function heroWho(o) { return esc((D.PEOPLES[o.people] || {}).name || '') + ' ' + esc((D.CLASSES[o.cls] || {}).name || ''); }
+    function heroWho(o) { return esc((D.CLASSES[o.cls] || {}).name || ''); }
     function navTo(page) { H.ui.page(page); }
     function act(fn) {
       // an action: its events (and realm checks: achievements, firsts) go to the log and the toasts
@@ -561,7 +561,7 @@
     };
     RX.placeOf = function (p) { return PLACE[p] || null; };
     IDS.forEach(function (p) { if (RX.pages[p] && PLACE[p]) RX.pages[p].place = function (S) { return S.realm ? PLACE[p](S) : null; }; });
-    // the rivals about now, no two of one people (they share a body) and none of the hero's own
+    // the rivals about now, no two of one class (they share a body) and none of the hero's own
     function folk(S, skip, n) {
       var seen = {}; seen[S.people] = 1;
       return A.rivalsView(S).filter(function (r) { return r.online; }).filter(function (r) { if (seen[r.people]) return false; seen[r.people] = 1; return true; }).slice(skip, skip + n).map(who);

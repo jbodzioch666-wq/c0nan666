@@ -4,15 +4,13 @@
  * One classic script, one global: AFKBody. scene3d.js makes one driver and calls it for each hero figure.
  *
  *   AFKBody.BODIES         the class designs by class: { cls, people, key, h?, bare?, set { helm, cape, weapon, shield, offhand, bow, quiver, book, censer, fit?, pose? } } - each
- *                          class's own body in its own race; `bare` the body worn when that class has no chest on; `set` its gear art
- *                          (worn by that class on any body; `fit` its own sizes over FIT, in metres of the design body: `h` its height,
+ *                          class's own body; `bare` the same person in work clothes; `set` its gear art
+ *                          (worn on both; `fit` its own sizes over FIT, in metres of the design body: `h` its height,
  *                          1.75 unless given, so a set keeps its size against the body it was made for)
- *   AFKBody.WORK           the work-clothes body by race: every hero of that race at work, and in fights a hero of that race whose
- *                          class's design is another race's (wearing the class's set)
- *   AFKBody.pick(spec, work) -> key | null   which body a hero {cls, people, gear} wears (work: at a trade): the class's design when
- *                          the race is its race, else the race's work body, else none (DC3D's figure)
+ *   AFKBody.pick(spec, work) -> key | null   which body a hero {cls, gear} wears: the class's design in a fight, its `bare` body (the
+ *                          same person in work clothes) at a trade (work) and with no chest on
  *   AFKBody.gearSet(spec, work) -> set | null   the gear art that body wears: the class's set in fights, none at work
- *   AFKBody.design(cls) -> BODIES entry | null   the class's own design (the new-game class rows show it in its race)
+ *   AFKBody.design(cls) -> BODIES entry | null   the class's own design
  *   AFKBody.create({ T, onChange }) -> driver
  *     .want(key)             start loading a body's file (art/heroes/<key>.js) and its set's gear ahead of need
  *     .set(fig, key, o)      the body this figure should wear (null: DC3D's own); o { chest, head, weapon, offhand: tiers 1..12,
@@ -117,7 +115,6 @@
         // (the portrait: the lantern arm a little out from the skirt, or the lantern hangs behind it)
         pose: { rest: { w: { sh: [0.45, 0, 0.1], el: 0.5, hand: [2.2, 0, -1.0] }, o: { sh: [0.35, 0, -0.5], el: 0.3 } } } } }
   };
-  var WORK = { human: 'base', dwarf: 'dwork', woodelf: 'elfwork', tiefling: 'tfwork', orc: 'orcwork', halfling: 'hlwork', gnome: 'gnwork', dragonborn: 'dbwork' };
   // how each gear piece of a set fits (metres): the helm's width over the head's, the cape's width over the shoulders' and its
   // hem's height, the sword's length, the shield's height; a weapon's `two` (metres from the right fist down the haft to the left, or a DC3D blow name: 'chop2', 'cleave2') holds it
   // in both hands with DC3D's own two-hand pose and that blow (a number: the chop), the left hand put on the art's own haft (offHand)
@@ -172,11 +169,8 @@
   var POSE = { rest: { w: { sh: [0.45, 0, 0.18], el: 0.5, hand: [1.1, 0, -0.45] }, o: { sh: [0.35, 0, 0.1], el: 0.3 }, shield: { sh: [0.75, -0.7, 0.1], el: -0.46 } } };
   function design(cls) { for (var k in BODIES) if (BODIES[k].cls === cls) return BODIES[k]; return null; }
   function pick(spec, work) {
-    if (!spec) return null;
-    var d = design(spec.cls), own = d && d.people === spec.people, race = WORK[spec.people] || null;
-    if (work) return race || (own ? d.key : null);
-    if (own) return spec.gear && spec.gear.chest ? d.key : (d.bare || race || d.key);
-    return race;
+    var d = spec && design(spec.cls);
+    return !d ? null : !work && spec.gear && spec.gear.chest ? d.key : d.bare;
   }
   function gearSet(spec, work) { if (!spec || work) return null; var d = design(spec.cls); return d && d.set || null; }
   function setOf(key) { for (var k in BODIES) if (BODIES[k].key === key) return BODIES[k].set || null; return null; }
@@ -1865,5 +1859,5 @@
     return { want: want, set: set, update: update, ready: ready, detach: detach, info: info, gearInfo: gearInfo, status: status, lamp: lamp, ember: ember, arrow: arrow };
   }
 
-  window.AFKBody = { create: create, BODIES: BODIES, WORK: WORK, FIT: FIT, pick: pick, gearSet: gearSet, design: design, headgear: headgear, headOn: headOn, METAL_TINT: METAL_TINT };
+  window.AFKBody = { create: create, BODIES: BODIES, FIT: FIT, pick: pick, gearSet: gearSet, design: design, headgear: headgear, headOn: headOn, METAL_TINT: METAL_TINT };
 })();

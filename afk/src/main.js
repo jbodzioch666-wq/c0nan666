@@ -38,6 +38,8 @@
     try { r = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); } catch (e) { r = null; }
     if (!r || !r.list) r = { cur: null, list: [] };
     // an entry with no save behind it (not the one being played, nor waiting in its slot) is dropped
+    // (people follows from the class: an entry written before the races went may name another)
+    r.list.forEach(function (c) { if (D.CLASSES[c.cls]) c.people = D.CLASSES[c.cls].people; });
     r.list = r.list.filter(function (c) { if (c.id === r.cur) return true; try { return !!localStorage.getItem(CHAR_KEY + c.id); } catch (e) { return true; } });
     return r;
   }
@@ -212,7 +214,7 @@
     },
     start: function (o) {
       var S0 = S;
-      S = A.newGame({ name: o.name, people: o.people, cls: o.cls, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, now: Date.now(), tz: new Date().getTimezoneOffset() });
+      S = A.newGame({ name: o.name, cls: o.cls, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, now: Date.now(), tz: new Date().getTimezoneOffset() });
       A.setTask(S, { type: 'fight', zone: 'bramblewood' });
       // a new game over a hero being played (import, the debug hook) replaces that hero in its roster entry
       var r = roster(), had = S0 && r.cur && r.list.some(function (c) { return c.id === r.cur; });
@@ -253,15 +255,14 @@
         if (raw) { try { localStorage.setItem(KEY, raw); localStorage.removeItem(CHAR_KEY + nx); } catch (e) { /* ignore */ } r.cur = nx; putRoster(r); reloadAs(); return null; } }
       ui.showNewGame(); return null;
     },
-    // the new-game picture of a class and race in plain first gear of the class's own armour family; size [w, h] (the realistic
-    // body drawn by AFKScene.portrait when the pair has one, else DC3D.portrait)
+    // the new-game picture of a class in plain first gear of the class's own armour family; size [w, h] (the realistic
+    // body drawn by AFKScene.portrait, DC3D.portrait when that fails)
     portrait: function (o, size) {
       if (!window.DC3D || !window.AFKScene || !window.AFKScene.available()) return Promise.resolve(null);
       var K = D.CLASSES[o.cls], fam = K ? K.fam : 'metal', g = { weapon: { tier: 1, rar: 0 } };
       if (K && K.offhand) g.offhand = { tier: 1, rar: 0 };
       ['chest', 'legs', 'feet', 'hands'].forEach(function (s) { g[s] = { tier: 1, rar: 0, fam: fam }; });
-      var spec = { cls: o.cls, people: o.people, gear: g };
-      // the realistic body when the pair has one (AFKBody.BODIES), else DC3D's figure
+      var spec = { cls: o.cls, people: K && K.people, gear: g };
       return window.AFKScene.portrait(spec, size || [300, 380]).then(function (c) {
         return c || window.DC3D.portrait({ hero: window.AFKScene.heroLook(spec) }, size || [300, 380]);
       }).catch(function () { return null; });
