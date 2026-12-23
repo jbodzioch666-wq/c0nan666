@@ -929,8 +929,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     stroke's small differences `vary(clip, stroke)`, a breath and an easing grip between strokes). A trade with `clip` in
     work3d's `TRADES` (woodcutting: `chop`, Quaternius UAL2 `TreeChopping_Loop`) is posed by it (`clipPose`): hips, chest
     and head set, the legs worked out to the clip's planted feet (soles turned flat), the right fist's path and the haft
-    from the clip, then the usual arm searches and `clipHand` (each elbow swung to where the forearm rolls least, the roll held
-    under 80 degrees: body3d's `put(..., fix)` takes the elbow as given, a number the share of the hand's turn); corrections: the head of the tool held where it struck while it is in the
+    from the clip, the right hand sliding up the haft in the wind-up and back down to the left in the strike (the clip's `sl`, `clipGrip`), the haft kept trailing this body's own right forearm (`LAG`), then `clipHand`: each elbow's swing about the shoulder-to-fist line is read from a table made once per body and tool (`clipTable`: the stroke sampled at the clip's keys, one smooth looped path chosen by dynamic programming, two passes, about 100 to 200 ms), and body3d's `put(..., fix)` takes the elbow as given (a number: the share of the hand's turn); corrections: the head of the tool held where it struck while it is in the
     wood (this body's own impact point, which `place()` stands the hero by), the grip drawn in where the second hand could
     not reach, the hips lowered where a leg is short. `AFKMotion.off = true`, `window.__afkOldChop` or `?oldchop` bring the
     trade's old keys back to compare. `info().work.clip`. Test `chop-motion`; `tools/afk-motion/` (`shoot.js`, `sheet.py`,

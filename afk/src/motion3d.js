@@ -112,6 +112,9 @@
       out.tf[0] = v[1] * a[2] - v[2] * a[1]; out.tf[1] = v[2] * a[0] - v[0] * a[2]; out.tf[2] = v[0] * a[1] - v[1] * a[0];
       var fl = Math.hypot(out.tf[0], out.tf[1], out.tf[2]) || 1; out.tf[0] /= fl; out.tf[1] /= fl; out.tf[2] /= fl;   // (the haft may leave the swing's plane at the top)
     }
+    // (1 while the tool swings free: not from just before the blow until it is out of the wood again)
+    out.free = t < 0 ? 1 - sstep((t + 0.12) / 0.1) : sstep((t - (C.stick || 0) - 0.02) / 0.15);
+    out.sl = S.sl ? S.sl[0] * M.arm : 0;   // (how far up the haft from the tool's own grip this hand is)
     // in the wood: 1 from the impact until the tool is wrenched out
     out.stuck = C.stick != null && t >= 0 ? (t <= C.stick ? 1 : 1 - sstep((t - C.stick) / 0.1)) : 0;
     out.dy = (vr.dy || 0) * (t < 0 ? sstep((t - top) / (0 - top)) : 1 - sstep((t - C.stick) / 0.25));

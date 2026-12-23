@@ -64,17 +64,25 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
     are made by the recipe (`tools/afk-motion/clips/chop.json`), not recorded. No step, no heel lift, no weight going from foot to foot
     beyond the clip's own few centimetres of the hips.
-  - The elbows are chosen by work3d (`clipHand`: the swing about the shoulder-to-fist line where the forearm rolls least, followed
-    at a limb's pace), not by the clip (its elbow made the fists miss by 20 cm) and not by body3d's own search. The wrist's roll stays
-    under about 85 degrees on every body (the old keys: up to 139 right, 161 left), but in the quick of the strike (0.15 to 0.04 s
-    before the blow) the right wrist still turns 60-100 degrees in one frame on six of the eight bodies, the roll is held to 80 there
-    by letting the haft lie aslant in the fist for those frames, and the right wrist is bent to its limit (66 degrees) for much of the
-    stroke. The right fist is up to 4 cm off its place in the Dwarf's wind-up (arm folded close). Elbows fold to 155 degrees on the
-    small and broad bodies at the top.
-  - In the quick of the strike a broad body's right fist leaves the haft: Half-Orc up to 12 cm, Dwarf 6 cm, for 20-50 ms of some
-    strokes (the arm's solver cannot bring the turned hand there at any elbow; test `chop-motion` allows 0.075 there).
-  - work3d.update costs about 0.9 ms a frame on five bodies (0.25 on the Human, Half-Orc, Elf; the old keys 0.2): the elbow search
-    tries three to twelve arm solutions a hand a frame.
+  - The elbows are read from a table made once per body and tool (`clipTable` in work3d: one smooth looped path of the elbow's
+    swing through the stroke, chosen over the clip's keys), the right hand slides up the haft in the wind-up and down to the left
+    hand in the strike, and the haft is kept trailing the right forearm (`LAG`). Measured over six varied strokes at 60 fps
+    (`tools/afk-motion/measure.js --strokes=6`): either fist within 0.8 cm of the haft and the right wrist turning at most
+    16 degrees a frame on seven bodies. **Known fault, the Halfling**: right fist 1.6 cm off (target 1.5) and the right wrist
+    36 degrees in one frame (target 35) at 0.19 s before the blow; test `chop-motion` holds that body to 0.0085 / 38 and the
+    others to 0.0074 / 35. The right wrist is bent to its limit (66 degrees) for part of the stroke on most bodies, and its roll
+    reaches 78-82 degrees on the Dwarf and Halfling.
+  - **Test `chop-motion` fails as it stands (run once, 2026-12-23, real time)** on two things the fixed-step measure did not show,
+    left failing and not widened: the Half-Orc's right hand turned 57 degrees in one frame (the test counts the whole turn of the
+    hand bone, not only its roll; which moment is not found yet), and the Dwarf's left fist was 0.0244 units (5 cm) from the haft's
+    line at some moment (`measure.js` shows the same as `gap 5.46`: its place is on its target, the target is off the haft, most
+    likely where the left arm's reach pulls it in). Only woodcutting was tested and filmed this round; the other trades were not run.
+  - The wind-up is low, beside the right shoulder at chest height (the recipe's `top`), so that no forearm crosses the face from
+    the game's camera; the Tiefling's forearm still passes his chin and the Dragonborn's fist the end of his snout. A higher
+    wind-up put the left forearm across every face.
+  - The haft still goes from over the shoulder to level in the last 0.12 s, and at 0.05 s before the blow it stands nearly upright
+    before the hands: quick, and on the broad bodies the hands are close to the head as it lands.
+  - The table's making is a one-time stall when a body first chops with a tool (about 100 to 200 ms).
   - A fast action squeezes the whole stroke (as the old keys were): at the quickest tools it is frantic.
   - Old and new stand the hero in different places (each by its own impact), so switching `AFKMotion.off` moves him a step.
 - **Forearm in a line with the tool** (orc at the chop's end in woodcutting, a Halfling skinning): for some frames of the stroke the wrist does not bend far enough and

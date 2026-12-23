@@ -179,28 +179,35 @@ def main():
         # (wound back, the head stands up out of the swing's plane: over the shoulder, and off the line of both forearms)
         if TL.get('lift'):
             tv = tv - ax * (TL['lift'] * smooth((ph - np.radians(40)) / np.radians(80)))[:, None]; tv /= np.linalg.norm(tv, axis=1, keepdims=True)
+        # (the upper hand slides: up the haft toward the head as the tool goes back, down to the other hand as it comes in, as a
+        # feller's does - the fist on the clip's path is that hand; the tool and the second hand hang `sl` below it)
+        slm = float(TL.get('slide', 0)) * arm * np.clip(ph / ck, 0, 1) ** float(TL.get('slideP', 1))
         # in the wood: the head stays where it struck while the fists shift
         L = TL['length']; head0 = gw[i_imp] + L * vi; inw = (T >= 0) & (T <= stick)
         fade = np.where(T < 0, 0, np.where(T <= stick, 1, 1 - smooth((T - stick) / 0.1)))
-        gw = gw + (head0 - L * tv - gw) * fade[:, None]
+        gw = gw + (head0 - (L - slm[:, None]) * tv - gw) * fade[:, None]
         # both hands on it: the grip drawn in until the second hand's place is within that arm's reach (softly: no corner)
         o = {'r': 'l', 'l': 'r'}[h]; so = cp + qrot(Dc, tr.rpos('upper', o) - cr); two = TL.get('two', 0.1); R = TL.get('reach', 0.9) * arm
-        d = so - (gw - two * tv); dl = np.linalg.norm(d, axis=1); ex = dl - R; soft = 0.03 * np.log1p(np.exp(np.clip(ex / 0.03, -30, 30)))
+        d = so - (gw - (two + slm)[:, None] * tv); dl = np.linalg.norm(d, axis=1); ex = dl - R; soft = 0.03 * np.log1p(np.exp(np.clip(ex / 0.03, -30, 30)))
         gw = gw + d / dl[:, None] * soft[:, None]
         sh = cp + qrot(Dc, tr.rpos('upper', h) - cr)
+        # (never nearer its own shoulder than an arm folds without the forearm lying along the upper arm)
+        dn = gw - sh; ln = np.linalg.norm(dn, axis=1); near = float(TL.get('near', 0)) * arm; pushed = np.maximum(0, near - ln).max()
+        gw = sh + dn / ln[:, None] * (ln + 0.04 * np.log1p(np.exp(np.clip((near - ln) / 0.04, -30, 30))))[:, None]
         ch[h + 'h'] = qrot(qconj(Dc), gw - sh) / arm
+        ch['sl'] = (slm / arm)[:, None]
         ch['tv'] = tv
         meta.update(a=[round(float(x), 4) for x in ax], strike=strike, top=top0, stick=stick, two=two, tool=h,
                     cut=[round(float(x), 3) for x in u], haft=[round(float(x), 3) for x in vi])
         print('impact at clip %.3f s (fist %.1f m/s); it comes in along %s, the haft %s, roll axis %s' % (ci, vmax, np.round(u, 2), np.round(vi, 2), np.round(ax, 2)))
-        print('drawn in for the second hand: up to %.2f m' % soft.max())
+        print('drawn in for the second hand: up to %.2f m; pushed off its shoulder: up to %.2f m; fist from shoulder %.2f..%.2f arm' % (soft.max(), pushed, np.linalg.norm(gw - sh, axis=1).min() / arm, np.linalg.norm(gw - sh, axis=1).max() / arm))
     # ---- quaternions on one side, then the keys
     for k in ('hq', 'tq', 'nq'):
         q = ch[k]
         for i in range(1, len(q)):
             if np.dot(q[i], q[i - 1]) < 0: q[i] = -q[i]
         if q[0][3] < 0: q *= -1
-    lever = dict(hp=leg, hq=0.5, tq=0.5, nq=0.3, fl=leg, fr=leg, rh=arm, lh=arm, re=0.15, le=0.15, tv=0.6)
+    lever = dict(hp=leg, hq=0.5, tq=0.5, nq=0.3, fl=leg, fr=leg, rh=arm, lh=arm, re=0.15, le=0.15, tv=0.6, sl=arm)
     names = list(ch.keys()); keys = sorted(set([0, len(T) - 1, int(np.argmin(np.abs(T)))] + [int(np.argmin(np.abs(T - k))) for k in gt]))
     def err(keys):
         e = np.zeros(len(T))

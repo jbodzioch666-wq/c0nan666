@@ -837,21 +837,46 @@
       O.updateMatrixWorld(true);
     }
     // the grip for this moment: {g, v, f, x} in the figure's frame, and p the tool's working end
-    function clipGrip(K2, O, B, P, imp) {
-      var c = P ? P.c : [0, 0, 0], v = B.tv, f = B.tf, x = cross(v, f), k;
-      var off = [0, 0, 0]; for (k = 0; k < 3; k++) off[k] = (x[k] * c[0] + v[k] * c[1] + f[k] * c[2]) * WPM;
+    var LAG = 0.95;   // (55 degrees)
+    function tabAt(tab, i, t) {
+      var ts = tab.t, n = ts.length, j = tab.i || 0; t = t < ts[0] ? ts[0] : t > ts[n - 1] ? ts[n - 1] : t;
+      if (j > n - 2 || ts[j] > t) j = 0; while (j < n - 2 && ts[j + 1] <= t) j++; tab.i = j;
+      var y = tab.th[i]; return y[j] + (y[j + 1] - y[j]) * (t - ts[j]) / (ts[j + 1] - ts[j]);
+    }
+    function clipGrip(K2, O, B, P, imp, thR) {
+      var c = P ? P.c : [0, 0, 0], v = B.tv, f = B.tf, x, k;
       O.worldToLocal(K2.arm[0].root.getWorldPosition(V1));
-      var far = limbLen(K2.arm[0]) * 0.93, l = Math.hypot(B.rh[0], B.rh[1], B.rh[2]), s = l > far ? far / l : 1;
+      var LL = limbLen(K2.arm[0]), far = LL * 0.93, near = LL * 0.62, l = Math.hypot(B.rh[0], B.rh[1], B.rh[2]), s = l > far ? far / l : l < near ? near / l : 1, sld = P ? B.sl || 0 : 0;
       var g = [V1.x + B.rh[0] * s, V1.y + B.rh[1] * s + B.dy, V1.z + B.rh[2] * s];
-      if (imp && B.stuck > 0) for (k = 0; k < 3; k++) g[k] += (imp.p[k] + (k === 1 ? B.dy : 0) - off[k] - g[k]) * B.stuck;
+      // the haft turns with the arm that swings it: until the blow it trails this body's own forearm (the elbow where it hangs
+      // easy, then where it is found to be) by LAG at least, on the side the swing comes from - a wrist cocks and lets go, it does not let the haft pass
+      // through the forearm's line (there the hand would have to turn over)
+      var wl = P ? 1 : 0;
+      if (wl > 0) {
+        var E0 = gripPole(V1, g, -1), cE = Math.cos(thR || 0), sE = Math.sin(thR || 0); E0.o = [E0.o[0] * cE + E0.w[0] * sE, E0.o[1] * cE + E0.w[1] * sE, E0.o[2] * cE + E0.w[2] * sE];   /* (the elbow where the stroke's table has it, once there is one) */
+        var dS = Math.min(LL * 0.999, Math.hypot(g[0] - V1.x, g[1] - V1.y, g[2] - V1.z)), hE = Math.sqrt(Math.max(0, LL * LL / 4 - dS * dS / 4));
+        var fa = norm([E0.a[0] * dS / 2 - E0.o[0] * hE, E0.a[1] * dS / 2 - E0.o[1] * hE, E0.a[2] * dS / 2 - E0.o[2] * hE]), ax = cross(B.tf, B.tv), lg = cross(ax, v);   /* (ax: the swing's axis as the clip has it; lg: the way the swing comes from) */
+        var ld = lg[0] * fa[0] + lg[1] * fa[1] + lg[2] * fa[2], lp = norm([lg[0] - fa[0] * ld, lg[1] - fa[1] * ld, lg[2] - fa[2] * ld]);
+        var an = Math.atan2(v[0] * lp[0] + v[1] * lp[1] + v[2] * lp[2], v[0] * fa[0] + v[1] * fa[1] + v[2] * fa[2]), kk = Math.min(1, Math.max(0, (LAG - an) / 0.3)) * wl; kk = kk * kk * (3 - 2 * kk);
+        if (kk > 0) {
+          var cL = Math.cos(LAG), sL = Math.sin(LAG);
+          v = norm([v[0] + (fa[0] * cL + lp[0] * sL - v[0]) * kk, v[1] + (fa[1] * cL + lp[1] * sL - v[1]) * kk, v[2] + (fa[2] * cL + lp[2] * sL - v[2]) * kk]);
+          f = norm(cross(v, ax));
+        }
+      }
+      // (in the wood it lies as it struck)
+      if (imp && B.stuck > 0) { var st = B.stuck; v = norm([v[0] + (imp.v[0] - v[0]) * st, v[1] + (imp.v[1] - v[1]) * st, v[2] + (imp.v[2] - v[2]) * st]); f = norm([f[0] + (imp.f[0] - f[0]) * st, f[1] + (imp.f[1] - f[1]) * st, f[2] + (imp.f[2] - f[2]) * st]); f = norm(cross(v, cross(f, v))); }
+      x = cross(v, f);
+      var off = [0, 0, 0]; for (k = 0; k < 3; k++) off[k] = (x[k] * c[0] + v[k] * c[1] + f[k] * c[2]) * WPM;
+      if (imp && B.stuck > 0) for (k = 0; k < 3; k++) g[k] += (imp.p[k] + (k === 1 ? B.dy : 0) - off[k] + v[k] * sld - g[k]) * B.stuck;
       // (the second hand's place on the haft within that arm's reach: the grip comes to it)
       if (P && P.two) {
         O.worldToLocal(K2.arm[1].root.getWorldPosition(V2));
-        var d2 = P.s2 * WPM * (P.ts || 1), dx = V2.x - (g[0] + v[0] * d2), dy = V2.y - (g[1] + v[1] * d2), dz = V2.z - (g[2] + v[2] * d2), dl = Math.hypot(dx, dy, dz), R2 = limbLen(K2.arm[1]) * 0.84;
+        var d2 = P.s2 * WPM * (P.ts || 1) - sld, dx = V2.x - (g[0] + v[0] * d2), dy = V2.y - (g[1] + v[1] * d2), dz = V2.z - (g[2] + v[2] * d2), dl = Math.hypot(dx, dy, dz), R2 = limbLen(K2.arm[1]) * 0.84;
         if (dl > R2 && !(imp && B.stuck > 0.5)) { var m = (1 - R2 / dl); g[0] += dx * m; g[1] += dy * m; g[2] += dz * m; }
       }
-      var out = { g: g, v: [v[0], v[1], v[2]], f: [f[0], f[1], f[2]], x: x, p: [g[0] + off[0], g[1] + off[1], g[2] + off[2]] };
-      out.e0 = gripPole(V1, g, -1); if (P && P.two) out.e1 = gripPole(V2, [g[0] + v[0] * d2, g[1] + v[1] * d2, g[2] + v[2] * d2], 1);
+      var out = { g: g, v: [v[0], v[1], v[2]], f: [f[0], f[1], f[2]], x: x, sl: sld, p: [g[0] + off[0] - v[0] * sld, g[1] + off[1] - v[1] * sld, g[2] + off[2] - v[2] * sld] };
+      out.e0 = gripPole(V1, g, -1); if (P && P.two) { out.l = [g[0] + v[0] * d2, g[1] + v[1] * d2, g[2] + v[2] * d2]; out.e1 = gripPole(V2, out.l, 1); }
       return out;
     }
     // an elbow's place for a hand on the haft: the line from the shoulder to the fist, and beside it the side an easy elbow hangs
@@ -864,51 +889,89 @@
     // the hand put on the haft with the elbow chosen on purpose: swung round the shoulder-to-fist line to where the forearm rolls and
     // the wrist bends least (the roll counts most: it wrings the forearm), near the easy side; sought over the whole swing every frame,
     // so it is the same at the same moment of every stroke
-    var ROLL = 1.4, PK = [-1.5, -1.125, -0.75, -0.375, 0, 0.375, 0.75, 1.125, 1.5], PE = [];
+    var ROLL = 9, PK = [-1.5, -1.125, -0.75, -0.375, 0, 0.375, 0.75, 1.125, 1.5], PE = [];
     function poleCost(Hd, O, A, i, at, dir, E, th, thumb, was, share) {
       var c = Math.cos(th), sn = Math.sin(th), err = Hd.put(O, A, i, at, dir, [E.a[0] * 0.5 + E.o[0] * c + E.w[0] * sn, E.a[1] * 0.5 + E.o[1] * c + E.w[1] * sn, E.a[2] * 0.5 + E.o[2] * c + E.w[2] * sn], thumb, share == null ? true : share);
       var q = A.hand.quaternion, tw = 2 * Math.atan2(Math.abs(q.y), Math.abs(q.w)), bd = 2 * Math.acos(Math.min(1, Math.hypot(q.y, q.w)));
-      var of = Math.acos(Math.max(-1, Math.min(1, Hd.line(i, V3).dot(dir) * (thumb || 1)))); PE[0] = err; PE[3] = of; PE[1] = 2 * Math.atan2(q.w < 0 ? -q.y : q.y, Math.abs(q.w)); PE[2] = bd; return (was == null ? 0 : 0.6 * (PE[1] - was) * (PE[1] - was)) + 3 * of * of + (i === 0 && PE[1] > 0 ? 1.5 * tw * tw : 0) + tw * tw + 0.5 * bd * bd + 0.12 * th * th + 3000 * Math.max(0, err - 0.003) + (tw > 1.3 ? 6 * (tw - 1.3) * (tw - 1.3) : 0);
+      var of = Math.acos(Math.max(-1, Math.min(1, Hd.line(i, V3).dot(dir) * (thumb || 1)))); PE[0] = err; PE[3] = of; PE[1] = 2 * Math.atan2(q.w < 0 ? -q.y : q.y, Math.abs(q.w)); PE[2] = bd; return (was == null ? 0 : 0.6 * (PE[1] - was) * (PE[1] - was)) + 3 * of * of + ((i ? -PE[1] : PE[1]) > 0.3 ? 3 * tw * tw : 0) + tw * tw + 0.5 * bd * bd + 0.12 * th * th + 3000 * Math.max(0, err - 0.003) + (tw > 1.3 ? 6 * (tw - 1.3) * (tw - 1.3) : 0);
     }
-    function clipHand(Hd, O, A, i, at, dir, E, thumb, St, dt) {
-      var k, best = 0, c, th = St[i];
-      if (th == null) {   // (taking hold: sought over the whole swing)
-        for (k = 0; k < PK.length; k++) { c = poleCost(Hd, O, A, i, at, dir, E, PK[k], thumb); if (best === 0 || c < best) { best = c; th = PK[k]; } }
-      } else {            // (then followed: the elbow goes over to the better side at a limb's pace, never at once)
-        var h = 0.12, w0 = St[i + 2], c0 = poleCost(Hd, O, A, i, at, dir, E, th, thumb, w0), cm = poleCost(Hd, O, A, i, at, dir, E, th - h, thumb, w0), cp = poleCost(Hd, O, A, i, at, dir, E, th + h, thumb, w0);
-        var d = cm - 2 * c0 + cp, st = d > 1e-6 ? h * 0.5 * (cm - cp) / d : (cm < cp ? -h : h), most = 6 * Math.min(0.05, dt || 0.016);
-        if (cm >= c0 && cp >= c0 && d <= 1e-6) st = 0;
-        // (the haft aslant in the fist or the forearm wrung, and no better near by: over to the best of the whole swing)
-        if ((PE[3] > 0.5 || Math.abs(St[i + 2]) > 1.75) && Math.abs(st) < most * 0.5) {
-          var b2 = c0, t2 = th; for (k = 0; k < PK.length; k++) { c = poleCost(Hd, O, A, i, at, dir, E, PK[k], thumb); if (c < b2 * 0.8) { b2 = c; t2 = PK[k]; } }
-          st = t2 - th;
+    // the elbows of the whole stroke, worked out once a body and tool: at each of the clip's keys every place of the elbow is
+    // tried, then one path is chosen through them (the least wrung and bent, the fist on its place first, the elbow moving little
+    // from key to key and back where it began: the stroke loops) - no seeking while it plays, and every stroke the same
+    var TK = []; for (var tk0 = -3; tk0 <= 3.001; tk0 += 0.25) TK.push(tk0);
+    function clipTable(K2, C, O, P, M, Hd, qO, thumb, was) {
+      var AM = window.AFKMotion, r = K2.r, ts = C.t, n = ts.length, m = TK.length, cs = [[], []], rl = [[], []], j, k, h, a, b;
+      var at = new T.Vector3(), dir = new T.Vector3();
+      for (j = 0; j < n; j++) {
+        var B = AM.body(C, ts[j], M, null, 0, MO); clipBody(K2, O, B); var G = clipGrip(K2, O, B, P, M.imp, was ? was.th[0][j] : 0);
+        dir.fromArray(G.v).applyQuaternion(qO);
+        for (h = 0; h < 2; h++) {
+          var E = h ? G.e1 : G.e0, c = new Float64Array(m), q = new Float64Array(m); cs[h].push(c); rl[h].push(q); if (!E || !Hd.has(h)) continue;
+          at.fromArray(h ? G.l : G.g); O.localToWorld(at);
+          for (k = 0; k < m; k++) { c[k] = poleCost(Hd, O, r.arms[h], h, at, dir, E, TK[k], h ? null : thumb); q[k] = PE[1]; }
         }
-        th = Math.max(-1.5, Math.min(1.5, th + Math.max(-most, Math.min(most, st))));
       }
-      St[i] = th; poleCost(Hd, O, A, i, at, dir, E, th, thumb);
-      // (the fist cannot get there with the elbow so: at once to where it can - a reach comes before an easy wrist)
-      if (PE[0] > 0.008) { var b3 = PE[0], t3 = th; for (k = 0; k < PK.length; k++) { poleCost(Hd, O, A, i, at, dir, E, PK[k], thumb); if (PE[0] < b3 - 0.002) { b3 = PE[0]; t3 = PK[k]; } } St[i] = th = t3; poleCost(Hd, O, A, i, at, dir, E, th, thumb); }
+      var tab = { t: ts, th: [new Float64Array(n), new Float64Array(n), was ? was.th[0] : new Float64Array(n)] };   // (th[2]: the right elbow the haft was set by)
+      for (h = 0; h < 2; h++) {
+        var best = Infinity, path = null;
+        for (var s0 = 0; s0 < m; s0++) {   // (each place to begin and end at)
+          var D = new Float64Array(m).fill(Infinity), back = []; D[s0] = cs[h][0][s0];
+          for (j = 1; j < n; j++) {
+            var D2 = new Float64Array(m), bk = new Int8Array(m), dtk = Math.max(0.012, ts[j] - ts[j - 1]), lam = 0.012 / (dtk * dtk);   // (a turn in a short while costs more)
+            for (b = 0; b < m; b++) {
+              var bc = Infinity, bi = 0;
+              for (a = 0; a < m; a++) { if (D[a] === Infinity) continue; var dth = TK[b] - TK[a], dr = rl[h][j][b] - rl[h][j - 1][a], cc = D[a] + lam * dth * dth + 2.5 * dr * dr; if (cc < bc) { bc = cc; bi = a; } }
+              D2[b] = bc + cs[h][j][b]; bk[b] = bi;
+            }
+            D = D2; back.push(bk);
+          }
+          if (D[s0] < best) { best = D[s0]; path = [s0]; for (j = n - 2, b = s0; j >= 0; j--) { b = back[j][b]; path.unshift(b); } }
+        }
+        for (j = 0; j < n; j++) tab.th[h][j] = TK[path[j]];
+        // (smoothed once: the steps of the grid taken out)
+        var sm = tab.th[h].slice(); for (j = 1; j < n - 1; j++) tab.th[h][j] = 0.25 * sm[j - 1] + 0.5 * sm[j] + 0.25 * sm[j + 1];
+      }
+      // and how much of its turn to the haft each hand takes at each key: all of it, or as much as still leaves the fist on its
+      // place (a wrist at the end of its bend lets the haft lie a little aslant in the fist, it does not let go)
+      tab.sh = [new Float64Array(n).fill(1), new Float64Array(n).fill(1)];
+      for (j = 0; j < n; j++) {
+        B = AM.body(C, ts[j], M, null, 0, MO); clipBody(K2, O, B); G = clipGrip(K2, O, B, P, M.imp, tab.th[2][j]);
+        dir.fromArray(G.v).applyQuaternion(qO);
+        for (h = 0; h < 2; h++) {
+          E = h ? G.e1 : G.e0; if (!E || !Hd.has(h)) continue;
+          at.fromArray(h ? G.l : G.g); O.localToWorld(at);
+          for (k = 0; k < 6; k++) { poleCost(Hd, O, r.arms[h], h, at, dir, E, tab.th[h][j], h ? null : thumb, null, k ? 1 - k * 0.12 : true); if (PE[0] <= 0.005) break; }
+          tab.sh[h][j] = k ? 1 - Math.min(k, 5) * 0.12 : 1;
+        }
+      }
+      for (h = 0; h < 2; h++) { var s1 = tab.sh[h].slice(); for (j = 1; j < n - 1; j++) tab.sh[h][j] = Math.min(s1[j], 0.25 * s1[j - 1] + 0.5 * s1[j] + 0.25 * s1[j + 1]); }
+      return tab;
+    }
+    function clipHand(Hd, O, A, i, at, dir, E, thumb, tab, t) {
+      var k, th = tabAt(tab, i, t), j = tab.i, sh = tab.sh[i][j] + (tab.sh[i][j + 1] - tab.sh[i][j]) * Math.max(0, Math.min(1, (t - tab.t[j]) / (tab.t[j + 1] - tab.t[j])));
+      poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, sh > 0.995 ? true : sh);
       // (still wrung, in the quick of the stroke: the hand turns to the haft only as far as a forearm rolls; the haft lies a little aslant in the fist)
-      if (Math.abs(PE[1]) > ROLL) { var f0 = 0, f1 = 1, fm; for (k = 0; k < 4; k++) { fm = (f0 + f1) / 2; poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, fm); if (Math.abs(PE[1]) > ROLL) f1 = fm; else f0 = fm; } poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, f0 < 0.3 ? true : f0); }   /* (no part of the turn helps: the hand is the wrong way round for a moment, left whole) */
-      St[i + 2] = PE[1];   // (and which way round the hand was: it stays that way round)
+      if (Math.abs(PE[1]) > ROLL) { var f0 = 0, f1 = 1, fm; for (k = 0; k < 4; k++) { fm = (f0 + f1) / 2; poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, fm); if (Math.abs(PE[1]) > ROLL) f1 = fm; else f0 = fm; } poleCost(Hd, O, A, i, at, dir, E, th, thumb, null, f0 < 0.3 ? true : f0); }
       return PE[0];
     }
     function clipPose(K2, C, kt, O, P) {
-      var AM = window.AFKMotion, r = K2.r, M = K2.mo || (K2.mo = { imp: null, th: [] });
+      var AM = window.AFKMotion, r = K2.r, M = K2.mo || (K2.mo = { imp: null, tab: null });
       M.leg = K2.legLen; M.arm = limbLen(K2.arm[0]) * 0.97; M.hipY = K2.hipY0 * K2.hipS; M.ankY = Math.max(0.006, r.afkAnkleY || 0);
       var ik = P ? C.name + ':' + P.name + ':' + P.c[1].toFixed(4) : '';
       // this body's own impact: where its tool's working end is as the stroke lands (place() stands the hero by it)
-      if (P && (!M.imp || M.imp.k !== ik)) { clipBody(K2, O, AM.body(C, 0, M, null, 0, MO)); M.imp = clipGrip(K2, O, MO, P, null); M.imp.k = ik; }
+      if (P && (!M.imp || M.imp.k !== ik)) { M.tab = null; clipBody(K2, O, AM.body(C, 0, M, null, 0, MO)); M.imp = clipGrip(K2, O, MO, P, null); M.imp.k = ik; }
+      M.kt = kt; M.C = C;
       var B = AM.body(C, kt.t, M, AM.vary(C, kt.stroke), Tm, MO);
       clipBody(K2, O, B); clipFeet(K2, O, B);
       var e = Math.max(K2.legs[0].ch.err, K2.legs[1].ch.err);
       if (e > 0.004) { r.hips.position.y -= e / K2.hipS; O.updateMatrixWorld(true); clipFeet(K2, O, B); }   // (a stride too long for these legs: the hips come down to it)
       K2.moOn = true; lastKit = K2;
-      var G = clipGrip(K2, O, B, P, M.imp); G.rest = B.rest;
+      var G = clipGrip(K2, O, B, P, M.imp, M.tab ? tabAt(M.tab, 2, kt.t) : 0); G.rest = B.rest;
+      if (P && !P.hold) P.g.position.y = -G.sl / K2.handS;   // (the tool hung below the sliding hand)
       return G;
     }
     // (the joints DC3D never writes, back as they were made)
-    function clipClear(K2) { K2.moOn = false; if (K2.mo) K2.mo.th = []; K2.legs.forEach(function (Lg) { if (Lg.Lg.ankle) Lg.Lg.ankle.rotation.y = Lg.Lg.ankle.rotation.z = 0; Lg.Lg.hip.rotation.y = Lg.Lg.hip.rotation.z = 0; }); }
+    function clipClear(K2) { K2.moOn = false; if (K2.tool && !K2.tool.hold) K2.tool.g.position.y = 0;  K2.legs.forEach(function (Lg) { if (Lg.Lg.ankle) Lg.Lg.ankle.rotation.y = Lg.Lg.ankle.rotation.z = 0; Lg.Lg.hip.rotation.y = Lg.Lg.hip.rotation.z = 0; }); }
 
     function update(fig, dt, on, ctx, spec, hooks) {
       Tm += dt;
@@ -1069,10 +1132,22 @@
       // handle runs through the fist, the arm worked out again under it, the elbow where the search had it
       if (Hd) {
         var elbow = function (ch) { ch.root.getWorldPosition(V1); ch.j[3].o.getWorldPosition(V2); return O.worldToLocal(V2).sub(O.worldToLocal(V1)).toArray(); };
-        if (G && Hd.has(0)) { var hd0 = P && P.hold, fr0 = P && (TOOLS[P.name] || {}).free; if (hd0) rt.add(new T.Vector3().fromArray(hd0.at).multiplyScalar(WPM * P.ts).applyQuaternion(wq)); var dr0 = fr0 ? null : new T.Vector3().fromArray(hd0 ? norm(hd0.dir) : G.v).applyQuaternion(hd0 ? wq : qO), th0 = P && (TOOLS[P.name] || {}).thumb; K2.arm[0].err = G.e0 && dr0 && Hd.put.length > 7 ? clipHand(Hd, O, r.arms[0], 0, rt, dr0, G.e0, th0, K2.mo.th, dt) : Hd.put(O, r.arms[0], 0, rt, dr0, elbow(K2.arm[0]), th0); if (fr0) wq.setFromUnitVectors(V1.set(0, 1, 0), Hd.line(0, V2)); setGripQuat(K2.gR, wq); }
+        if (G && Hd.has(0)) { var hd0 = P && P.hold, fr0 = P && (TOOLS[P.name] || {}).free; if (hd0) rt.add(new T.Vector3().fromArray(hd0.at).multiplyScalar(WPM * P.ts).applyQuaternion(wq)); var dr0 = fr0 ? null : new T.Vector3().fromArray(hd0 ? norm(hd0.dir) : G.v).applyQuaternion(hd0 ? wq : qO), th0 = P && (TOOLS[P.name] || {}).thumb; var MT = G.e0 && dr0 && Hd.put.length > 7 && K2.mo && K2.mo.imp ? K2.mo : null;
+          if (MT && (!MT.tab || MT.tab.k !== MT.imp.k)) {   // (once a body and tool; then the pose of this moment again)
+            var kI = MT.imp.k, tb0 = performance.now(), T1 = clipTable(K2, MT.C, O, P, MT, Hd, qO, th0);
+            // (the haft trails the forearm, and the forearm is where the elbow is: once more with the elbows found)
+            clipBody(K2, O, window.AFKMotion.body(MT.C, 0, MT, null, 0, MO)); MT.imp = clipGrip(K2, O, MO, P, null, tabAt(T1, 0, 0)); MT.imp.k = kI;
+            for (var ps = 0; ps < 2; ps++) {
+              if (ps) { clipBody(K2, O, window.AFKMotion.body(MT.C, 0, MT, null, 0, MO)); MT.imp = clipGrip(K2, O, MO, P, null, tabAt(T1, 0, 0)); MT.imp.k = kI; }
+              T1 = clipTable(K2, MT.C, O, P, MT, Hd, qO, th0, T1);
+            }
+            MT.tab = T1; MT.tab.k = kI; stat.tableMs = performance.now() - tb0;
+            clipBody(K2, O, window.AFKMotion.body(MT.C, MT.kt.t, MT, window.AFKMotion.vary(MT.C, MT.kt.stroke), Tm, MO));
+          }
+          K2.arm[0].err = MT ? clipHand(Hd, O, r.arms[0], 0, rt, dr0, G.e0, th0, MT.tab, MT.kt.t) : Hd.put(O, r.arms[0], 0, rt, dr0, elbow(K2.arm[0]), th0); if (fr0) wq.setFromUnitVectors(V1.set(0, 1, 0), Hd.line(0, V2)); setGripQuat(K2.gR, wq); }
         if (lt && Hd.has(1)) {
           var lv = GL ? GL.v : P && P.two && G ? G.v : S.lh === 'rod' ? [0, 1, 0] : null;
-          if (lv) K2.arm[1].err = G && G.e1 && Hd.put.length > 7 ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.th, dt) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), elbow(K2.arm[1]));
+          if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), elbow(K2.arm[1]));
           else if (S.lh === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), elbow(K2.arm[1]));
           if (wq2) setGripQuat(K2.gL, wq2);
         }
@@ -1134,7 +1209,7 @@
     function info(fig, ctx, spec) {
       var trade = ctx && ctx.trade, S = motion(trade), K2 = fig && fig.afkWork, tt = toolTier(trade, spec, ctx && ctx.tier);
       return {
-        pose: stat.pose, clip: stat.clip || null, key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
+        pose: stat.pose, clip: stat.clip || null, tableMs: stat.tableMs || 0, key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
         tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
         off: K2 && K2.off ? { name: K2.off.name, art: !!K2.off.art } : (S && S.off && stat.pose ? { name: S.off, art: false, missing: true } : null),
         fish: K2 && K2.fl && K2.fl.on ? { phase: K2.fl.phase || null, float: [+K2.fl.pos.x.toFixed(3), +K2.fl.pos.y.toFixed(3), +K2.fl.pos.z.toFixed(3)], water: WATER_Y, at: [STATION.fishing.x, STATION.fishing.z] } : null,

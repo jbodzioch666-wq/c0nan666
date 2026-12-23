@@ -58,10 +58,14 @@ How the retarget works (the header of `retarget.py` has the channel list):
 ## At run time (work3d.js)
 
 `clipPose` sets the hips, chest and head, works the legs out to the clip's planted feet, and gives the grip and the haft.
-The arms are then solved by the game's own search and `clipHand`: each elbow is swung about the shoulder-to-fist line to
-where the forearm rolls least for the palm to lie along the haft (followed at a limb's pace, so the same at the same
-moment of every stroke), and the wrist's roll is held to 80 degrees (the haft lies a little aslant in the fist for those
-frames). `measure.js` prints the worst roll and bend of each wrist.
+The right hand slides along the haft (`slide`, the clip's `sl` channel: up the haft at the top, down to the left hand
+as it lands), is kept at least `near` arm lengths from its shoulder, and the haft is kept trailing this body's own right
+forearm by `LAG` (work3d), so the wrist never has to turn through the forearm's line. The elbows come from `clipTable`:
+once per body and tool the stroke is posed at the clip's keys, each elbow tried at 25 swings about the shoulder-to-fist
+line, and one smooth looped path is chosen (dynamic programming on reach error, wrist roll and bend, and the change from
+key to key; a second pass uses the first's right elbow for the forearm). `clipHand` reads that table each frame and does
+one arm solution a hand. `measure.js --strokes=6` prints each fist's worst distance from the haft, the right wrist's
+worst turn in a frame, and the worst roll and bend of each wrist.
 
 Clips in the two Standard packs that could serve other motions: `Farm_Harvest`, `Farm_PlantSeed`, `Farm_Watering`
 (herbalism), `Fixing_Kneeling` (kneeling crafts, skinning), `PickUp_Table`, `Interact`, `Chest_Open`, `Consume`,
