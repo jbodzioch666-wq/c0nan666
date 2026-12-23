@@ -83,6 +83,8 @@ if bust is not None:
     if hg:   # (long hair hanging on the back, [z0, z1]: the head's over z1, the chest's under z0, slowly between: no crease at the nape, no slit at the crown)
         hb_ = np.where(bust)[0]; t_ = np.clip((V[hb_, 2] - hg[0]) / (hg[1] - hg[0]), 0, 1); W[hb_] = 0; W[hb_, iH] = t_; W[hb_, iT] = 1 - t_
     print('bust points', int(bust.sum()), 'moved to the chest', int((mv > 0.2).sum()))
+if spec.get('headless'):   # (the head is put on later, keephead.py: collar and breast ride the chest, never the neck)
+    iT, iN, iH = [HOSTS.index(q) for q in ('torsoIn', 'neck', 'head')]; W[:, iT] += W[:, iN] + W[:, iH]; W[:, iN] = 0; W[:, iH] = 0
 # the skirt: between zlo and zhi, points outside the thigh (farther than R from its bone) ride mostly on the hips
 sk = spec.get('skirt')
 if sk:

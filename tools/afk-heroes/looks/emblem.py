@@ -1,10 +1,10 @@
 """Depthcrawl AFK heroes: a crisp emblem. TRELLIS makes of a small raised emblem a crumpled patch. This cuts the emblem's own outline out of the picture, takes the
 patch off the model (before stage2: a smooth plate under it, by the plate round it), and matmap.py then lays outline, metal and relief on from the picture.
-python emblem.py outdir name '[["front", u0, v0, u1, v1, {"sat": 0.3, "hue": [28, 62], "raise": 0.003}], ["back", ...]]'   (boxes in the picture's pixels, a loose fit round the emblem)
+python emblem.py outdir name '[["front", u0, v0, u1, v1, {"sat": 0.3, "hue": [28, 62], "raise": 0.003}], ["back", ...]]'   (boxes in the picture's pixels, a loose fit round the emblem; "poly": [[u, v] ...] its outline by hand where a glare eats into its gold; "deep": how far off the plate TRELLIS's lump stands, "lean" < 1: the plate leans to what lies behind)
 Writes <name>_emb<i>.npz (soft outline and height, in the picture's pixels) and <name>_V.npy (the model's points; as they were: _V_emb.npy), <name>_emb.jpg to look at."""
 import sys, os, json
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 outd, name = sys.argv[1:3]; L = json.loads(sys.argv[3]); j = lambda s: os.path.join(outd, name + s)
 if not os.path.exists(j('_V_emb.npy')): np.save(j('_V_emb.npy'), np.load(j('_V.npy')))
@@ -16,6 +16,7 @@ for i, (tag, u0, v0, u1, v1, o) in enumerate(L):
     lb, n = ndimage.label(m); sz = ndimage.sum(m, lb, range(1, n + 1)); m = np.isin(lb, 1 + np.where(sz > max(sz) * 0.04)[0])
     for a_ in o.get('add', []): m[a_[1] - v0:a_[3] - v0, a_[0] - u0:a_[2] - u0] = 1   # (a glare)
     if 'add' in o: m = ndimage.gaussian_filter(m.astype(np.float32), 2) > 0.5
+    if 'poly' in o: di_ = Image.new('L', (4 * (u1 - u0), 4 * (v1 - v0))); ImageDraw.Draw(di_).polygon([((x_ - u0) * 4, (y_ - v0) * 4) for x_, y_ in o['poly']], fill=255); m = np.asarray(di_.resize((u1 - u0, v1 - v0), Image.LANCZOS)) > 127
     if 'cut' in o: vv, uu = np.mgrid[v0:v1, u0:u1]; m &= ~((vv > o['cut'][0]) & (np.abs(uu - o['cut'][1]) > o['cut'][2]))   # (below that line only its tip: a border runs there)
     M = np.zeros((H, W), np.float32); M[v0:v1, u0:u1] = m; soft = ndimage.gaussian_filter(M, 1.0); lum = im.mean(2); fine = ndimage.gaussian_filter(lum, 1.2) - ndimage.gaussian_filter(lum, 7)
     inn = ndimage.distance_transform_edt(M > 0.5) / k; rise = o.get('raise', 0.003); hgt = rise * (0.45 * np.clip(inn / 0.0012, 0, 1) + 0.55 * np.clip(inn / 0.009, 0, 1) ** 0.7) + np.clip(fine, -0.12, 0.12) * M * o.get('fine', 0.008); hgt = ndimage.gaussian_filter(hgt, 1.0)
