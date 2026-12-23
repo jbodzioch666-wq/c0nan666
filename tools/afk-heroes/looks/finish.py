@@ -1,6 +1,6 @@
 """The Shieldwarden's new gear (looks 1, 3, 4): a baked piece's colours made neutral, its trim crisp, its masks drawn. After gear.py, before packgear.py.
 python finish.py outdir name json        (re-runnable: gear.py's own maps kept as _col_g.png, _nrm_g.png)
-json (expressions speak of x y z, the game's frame in metres, nx ny nz the normal, az degrees round the up axis from the front; from `rest` on also of L A B, the texel's own Lab colour):
+json (expressions speak of x y z, the game's frame in metres, nx ny nz the normal, az degrees round the up axis from the front; from `rest` on also of L A B, the texel's own Lab colour, and L5 A5, the same evened over 5 texels):
  paint [{pic, on: front|back|both, flipy, flipx, sym: l|r, only: expr, bg, mask (its cut-out by matte.py; else told from the backdrop)}]  a picture seen square-on laid on by the two outlines, row by row (sym: that half of the picture on both sides)
  sides  true: the narrow sides (between front and back) take the nearest painted colours
  rest [[expr, kind], ...]     there, all that is not cloth, leather or dark is `kind`
@@ -68,7 +68,7 @@ if P.get('sides') and painted.any():
 # ---- the kinds
 def back(v, fill=0.0): A = np.full((S, S) + v.shape[1:], fill, np.float32); A[have] = v; return A
 def smooth(v, s): A = back(v); w = nd.gaussian_filter(have.astype(np.float32), s); return (nd.gaussian_filter(A, s) / np.maximum(w, 1e-3))[have]
-KC = C[have] if P.get('kinds') == 'model' else col; LB = lab(KC.reshape(1, -1, 3).astype(np.float64)).reshape(-1, 3); a_, b_ = smooth(LB[:, 1], 0.7), smooth(LB[:, 2], 0.7); V.update(L=smooth(LB[:, 0], 0.7), A=a_, B=b_); lo, hi = P.get('warm', [9, 16]); gold = st(b_ - 0.35 * np.maximum(a_, 0), lo, hi); lo, hi = P.get('red', [14, 22]); red = st(a_ - 0.45 * np.maximum(b_, 0), lo, hi) * (1 - gold)
+KC = C[have] if P.get('kinds') == 'model' else col; LB = lab(KC.reshape(1, -1, 3).astype(np.float64)).reshape(-1, 3); a_, b_ = smooth(LB[:, 1], 0.7), smooth(LB[:, 2], 0.7); V.update(L=smooth(LB[:, 0], 0.7), A=a_, B=b_, A5=smooth(LB[:, 1], 5), L5=smooth(LB[:, 0], 5)); lo, hi = P.get('warm', [9, 16]); gold = st(b_ - 0.35 * np.maximum(a_, 0), lo, hi); lo, hi = P.get('red', [14, 22]); red = st(a_ - 0.45 * np.maximum(b_, 0), lo, hi) * (1 - gold)
 W = {'gold': gold, 'cloth': red if P.get('redis', 'cloth') == 'cloth' else red * 0, 'leather': red if P.get('redis') == 'leather' else red * 0, 'dark': np.zeros(len(Q), np.float32), 'wood': np.zeros(len(Q), np.float32)}
 if P.get('soot'): W['dark'] = 1 - st(smooth(LB[:, 0], 0.7), *P['soot'])   # (holes and slits: under that lightness)
 for k in ('gold', 'cloth', 'leather'): W[k] = W[k] * (1 - W['dark'])
