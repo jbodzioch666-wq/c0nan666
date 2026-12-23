@@ -5,6 +5,7 @@ tris=21500
 bf=0
 keep=h/dwarfhead.npz
 share=0.32
+quality=81,85,74
 tone=.72
 bump=1.4
 D="a Dwarf Vowblade, the Squire: a pale blue quilted tunic, dark ring mail round the neck, brown leather shoulders, bracers and boots; the Vowblade's own head"
