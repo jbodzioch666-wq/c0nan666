@@ -5,6 +5,10 @@ tris=24500
 bf=0
 keep=h/dwarfhead.npz
 share=0.32
+<<<<<<< HEAD
+=======
+quality=81,85,74
+>>>>>>> looks2-vow
 tone=.72
 bump=1.2
 D="a Dwarf Vowblade, the High Vow: pointed steel plate edged in gold, a large eight-pointed gold star, a skirt of steel strips over white wool; the Vowblade's own head"
