@@ -4,7 +4,9 @@ import sys, os, json
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-outd, name = sys.argv[1:3]; O = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}; p = os.path.join(outd, name + '_rig.json'); R = json.load(open(p)); P = np.array(R['pos'], float).reshape(-1, 3); I = np.array(R['idx']).reshape(-1, 3); H = R['hosts']; J = R['joints']
+outd, name = sys.argv[1:3]; O = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {};
+if O.get('off'): print(name, 'strayarm off'); sys.exit()   # (hands that are pieces of their own, handswap.py: the sleeve is no stray)
+p = os.path.join(outd, name + '_rig.json'); R = json.load(open(p)); P = np.array(R['pos'], float).reshape(-1, 3); I = np.array(R['idx']).reshape(-1, 3); H = R['hosts']; J = R['joints']
 si, sw = np.array(R['si']).reshape(-1, 4), np.array(R['sw'], float).reshape(-1, 4); W = np.zeros((len(P), len(H))); [np.add.at(W, (np.arange(len(P)), si[:, k]), sw[:, k]) for k in range(4)]
 at = np.unique(P.round(5), axis=0, return_inverse=True)[1].ravel(); T = at[I]; e = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]; n = at.max() + 1; Q = np.zeros((n, 3)); Q[at] = P
 EX = {k: [] for k in ('pos', 'nrm', 'tan', 'uv') if k in R}; WX = []; DROP = np.zeros(len(I), bool); PER = [k for k in R if k not in EX and k not in ('si', 'sw', 'idx') and isinstance(R[k], list) and len(R[k]) == len(P)]

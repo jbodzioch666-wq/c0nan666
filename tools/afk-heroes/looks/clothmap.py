@@ -67,7 +67,7 @@ for near, k in O.get('vote', [[0.0025, 24], [0.0025, 24]]):
 place(False); print(name, 'texels', n, {q: round(float((K == i).mean()), 3) for i, q in enumerate(KIND)})
 if O.get('rule'):
     ml = lab(srgb(np.clip(vc[iv].mean(1), 0, 1))); kk_ = cKDTree(Q).query(Q, k=12, workers=-1)[1]; sL = LB[kk_].mean(1)
-    soft = cKDTree(Q[::4]).query(Q, k=48, workers=-1)[1]   # (a soft edge, 4 to 6 mm: a stain cut out by colour had teeth)
+    F_ = np.c_[Q, Nq * .02]; soft = cKDTree(F_[::4]).query(F_, k=48, workers=-1)[1]   # (a soft edge, 4 to 6 mm: a stain cut out by colour had teeth; by facing too: a dyed lining came through a thin plate)
     def put(m, dy):
         if not dy or not m.any(): return m
         w = m[::4][soft].mean(1); t_ = np.clip((w - .25) / .4, 0, 1); t_ = t_ * t_ * (3 - 2 * t_); l_ = np.clip(lin(col) @ [.2126, .7152, .0722], .0005, 1); f_ = lin(np.array(dy[0]) / 255) * (np.clip(l_ / np.median(l_[m]), .4, 2.2) ** .35)[:, None]; col[:] = srgb(lin(col) * (1 - t_[:, None]) + f_ * t_[:, None]); return w > .45

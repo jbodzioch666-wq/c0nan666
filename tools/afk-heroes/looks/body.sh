@@ -11,7 +11,7 @@
 # A body's own numbers and parameters: p_<body>.sh (with `keep=<head.npz>` the finished head of the class's present body is put on as it is - keephead.py, off_<body>.json, put_<body>.json - instead of a bust), and what there is of
 # emb_ hang_ stray_ finger_ tip_ col_ press_ mat_<body>.json. A picture m/<body>.png, the model's; spec/<body>.json the joints.
 # WRAP: a command put before every Blender step (a lock).
-L=$(cd "$(dirname "$0")" && pwd); T=$(cd "$L/.." && pwd); TW=$(cygpath -m "$T"); W=$1; n=$2; shift 2; cd "$W" || exit 1; mkdir -p b g; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
+L=$(cd "$(dirname "$0")" && pwd); T=$(cd "$L/.." && pwd); TW=$(cygpath -m "$T"); W=$1; n=$2; shift 2; cd "$W" || exit 1; W=$(pwd -W); mkdir -p b g; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
 bl() { local s=$1 l=$2; shift 2; rm -f "$l"; "$BL" -b --factory-startup -P "$(cygpath -w "$T/$s")" -- "$W/b" "$@"; until grep -q "^done\|Traceback" "$l" 2>/dev/null; do sleep 1; done; sleep 1; grep -v "Info\|^$\|Fra:" "$l" | tail -4; }
 . "$L/p_$n.sh"   # this body's numbers
 seed=${SEED:-$seed}; tris=${TRIS:-$tris}
@@ -34,8 +34,8 @@ weigh) cp b/${n}_rig_s3.json b/${n}_rig.json
   [ -f "$TW/looks/finger_$n.json" ] && python "$TW/looks/finger.py" b $n "$(cat "$TW/looks/finger_$n.json")"
   [ -f "$TW/looks/tip_$n.json" ] && python "$TW/looks/shorttip.py" b $n "$(cat "$TW/looks/tip_$n.json")"
   node "$TW/looks/handcheck.js" b $n | grep labels;;
-paint) rm -f b/${n}_nrm_mm.png b/${n}_col_pb.png; python "$TW/photobake.py" b $n --bump $bump --tone $tone | grep -E "own|seen|bust|fine|Err"; [ -z "$keep" ] && python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$TW/looks/hm_$n.json")"; bash "$L/body.sh" "$W" $n mat;;
-mat) python "$TW/looks/matmap.py" b $n "$(cat "$TW/looks/mat_$n.json")"; B=b; [ -n "$keep" ] && { B=b/k; python "$TW/looks/keephead.py" put b $n "$keep" "$(cat "$TW/looks/put_$n.json" 2>/dev/null || echo {})" || exit 1; }; python "$TW/pack.py" $B $n "$D" ${quality:+--q $quality}
+paint) rm -f b/${n}_nrm_mm.png b/${n}_nrm_q.png b/${n}_col_pb.png; python "$TW/photobake.py" b $n --bump $bump --tone $tone | grep -E "own|seen|bust|fine|Err"; [ -z "$keep" ] && python "$TW/hdet/headmarks.py" b $n h/human4.npz "$(cat "$TW/looks/hm_$n.json")"; bash "$L/body.sh" "$W" $n mat;;
+mat) python "$TW/looks/matmap.py" b $n "$(cat "$TW/looks/mat_$n.json")"; [ -f "$TW/looks/quilt_$n.json" ] && python "$TW/looks/quilt.py" b $n "$(cat "$TW/looks/quilt_$n.json")"; B=b; [ -n "$keep" ] && { B=b/k; python "$TW/looks/keephead.py" put b $n "$keep" "$(cat "$TW/looks/put_$n.json" 2>/dev/null || echo {})" || exit 1; }; [ -f "$TW/looks/still_$n.json" ] && python "$TW/looks/stillback.py" $B $n "$(cat "$TW/looks/still_$n.json")"; python "$TW/pack.py" $B $n "$D" ${quality:+--q $quality}
   python "$TW/mask.py" "$TW/../../afk/art/heroes/$n.js" --pic $B/${n}_mask.png --vote 0 $([ -f $B/${n}_glow.png ] && echo --glow $B/${n}_glow.png) --view g/${n}_mask.png | tail -1; python "$TW/looks/bigmask.py" "$TW/../../afk/art/heroes/$n.js" $B/${n}_mask.png;;
 sides) for s in L R; do python "$TW/hdet/headview.py" b $n o/${n}_b$s.png body $s | tail -1 > o/${n}_b$s.txt; done;;
 lay) for s in L R; do python "$TW/hdet/bodyside.py" b $n $s o/${n}_b$s.png s/${n}_b$s.png "$(cut -d' ' -f2- o/${n}_b$s.txt)" 1.53; done;;

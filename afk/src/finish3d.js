@@ -101,7 +101,7 @@
     // the Vowblade's blues, from washed-out pale to deep
     vow: ['#7c8993', '#697885', '#56677b', '#758fa4', '#4d707a', '#566f8c', '#334a62', '#345885', '#1c2138', '#203766', '#2c4a80', '#131726'],
     // the Lanternbearer's cream and gold
-    lantern: ['#a89878', '#9a8c72', '#8c7a5c', '#aea48c', '#a8a684', '#a4a8a8', '#a87e40', '#d2ac58', '#4a4054', '#c09a4c', '#e0d4b4', '#4c3018'],
+    lantern: ['#a89878', '#9a8c72', '#8c7a5c', '#aea48c', '#a8a684', '#a4a8a8', '#b3a585', '#cfc3a6', '#4a4054', '#d2c8b0', '#e0d4b4', '#3a332e'],
     // the Bloodreaver's furs and rags: charcoal and blood red
     reaver: ['#4d423a', '#3b3129', '#252321', '#2c2b28', '#2a2822', '#2b2e33', '#271817', '#1f1210', '#1a131a', '#201a20', '#2a1814', '#130909'],
     // the Cutpurse's greys and dark greens
@@ -109,17 +109,18 @@
     // the Stalker's forest greens
     stalker: ['#4f5440', '#3a4030', '#263120', '#2c3e28', '#1f2c22', '#2a3636', '#2c351f', '#33361f', '#19231f', '#182b28', '#39462f', '#141d13'],
     // the Pyromancer's over-robe: soot, charcoal and ash
-    pyro: ['#352b24', '#28251d', '#4a392b', '#211c1b', '#401f24', '#1f252c', '#1f1116', '#2c0f0c', '#200e10', '#2a1110', '#3a1612', '#0c0908'],
+    pyro: ['#352b24', '#28251d', '#4a392b', '#211c1b', '#401f24', '#1f252c', '#1f1116', '#2c0f0c', '#200e10', '#17110f', '#2b2624', '#15100f'],
     // the Hexbinder's tunic and lapels
     hex: ['#3e3b44', '#2b2c27', '#413948', '#22222b', '#2b2b3d', '#1f262f', '#1c121c', '#241a2e', '#1a1424', '#17132e', '#2a2038', '#0a060a']
   };
   // the cloth classes' own main colour by tier (in place of the row's): the Pyromancer's ember reds, the Hexbinder's violets
   var HUE = {
-    pyro: ['#6a4836', '#4a2a1a', '#5e3a30', '#4a1a1c', '#4a2e34', '#45201d', '#40141a', '#5a3312', '#170b10', '#34101a', '#6e604e', '#200a0a'],
+    pyro: ['#6a4836', '#4a2a1a', '#5e3a30', '#4a1a1c', '#4a2e34', '#45201d', '#40141a', '#5a3312', '#170b10', '#4a1420', '#6e604e', '#2c0d0b'],
     hex: ['#62555c', '#3a3732', '#53465a', '#46304e', '#444659', '#2c2a40', '#2e1828', '#54371f', '#120c1c', '#1a1936', '#6a6472', '#1a0a14']
   };
   // a class's own changes to a tier's finish: { cls: { tier: { field: value } } }
-  var OVER = { vow: { 6: { trim: ['#8c7240', 0.32] } }, lantern: { 6: { trim: ['#94783e', 0.3] } } };   // (his brass borders, the Lanternbearer's gold sun)
+  var OVER = { vow: { 6: { trim: ['#8c7240', 0.32] } }, lantern: { 6: { trim: ['#94783e', 0.3] } },
+    purse: { 10: { pipe: ['#b08a42', 0.4] }, 11: { pipe: ['#c79c4c', 0.38] }, 12: { pipe: ['#8a4a26', 0.42] } } };   // (his brass borders, the Lanternbearer's gold sun; `pipe`: the Cutpurse's long coat is piped in gold, not forged iron)
   // the looks the user approved: at this tier the class wears its files in their own painted colours, no finish on them
   var AS_MADE = { vow: 4, lantern: 4, reaver: 4, purse: 4, stalker: 4, pyro: 4, hex: 4 };
   // trim on leather, cloth and wood is forged iron, blackened and rough, with a hint of the tier's own metal
@@ -133,7 +134,7 @@
     var i = Math.max(0, Math.min(11, (tier || 1) - 1)), f = {}, k, a = F[i], b = OVER[cls] && OVER[cls][i + 1];
     if (CLOTH[cls]) f.cloth = CLOTH[cls][i];
     for (k in a) f[k] = a[k]; if (fam === 'cloth' && HUE[cls]) f.plate = [HUE[cls][i], a.plate[1], a.plate[2]]; for (k in b) f[k] = b[k]; f.tier = i + 1; f.fam = fam || 'metal';
-    if (f.fam !== 'metal') { f.trim = forged(f.trim[0]); f.trefl = 0.3; }
+    if (f.fam !== 'metal') { f.trim = f.pipe || forged(f.trim[0]); f.trefl = f.pipe ? 0.7 : 0.3; }
    
     return f;
   }
