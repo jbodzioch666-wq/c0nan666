@@ -49330,7 +49330,7 @@ const MOBK_LIST = {   /* (the kits in models/, each with a hash of its file) */
   cultist:'6a81171a',
   cultpriest:'baa186f5',
   dagannoth:'074bda7f',
-  deathknight:'da8e985a',
+  deathknight:'bb445108',
   demon:'3955c0c2',
   displacer:'124fbc5f',
   dragon:'c394d57f',
@@ -50328,7 +50328,8 @@ function mobkCapeBodies(G, M){ const T = THREE, sk = M.skeleton, geo = M.geometr
   /* (RS-991) in life the legs push the cloth back, not out, and more than its crossings: the crossings stand a calf's breadth apart, so a calf went through between them, and a leg
      swung back past one pushed it out on the wrong side. The points tried: each crossing, and half way between two and between four (as four crossings each); as sculpted each
      stays as near as it hangs (bl). A foot's bar is a little fatter (heel): the heel stands out of it */
-  const W1 = G.W1, bs = []; for (let j=1;j<=G.NR;j++) for (let i=0;i<=G.NC;i++){ const k = j*W1 + i; bs.push(k, k, k, k); if (i < G.NC) bs.push(k, k, k + 1, k + 1); if (j < G.NR) bs.push(k, k, k + W1, k + W1); if (i < G.NC && j < G.NR) bs.push(k, k + 1, k + W1, k + W1 + 1); }
+  const W1 = G.W1, bs = []; if (sk.boneInverses[1]){ G.cp = new Float32Array(W1*3); for (let k=0;k<W1;k++) at(G.bone0 + k).applyMatrix4(sk.boneInverses[1]).toArray(G.cp, k*3); }   /* (its top row, in the chest's frame) */
+  for (let j=1;j<=G.NR;j++) for (let i=0;i<=G.NC;i++){ const k = j*W1 + i; bs.push(k, k, k, k); if (i < G.NC) bs.push(k, k, k + 1, k + 1); if (j < G.NR) bs.push(k, k, k + W1, k + W1); if (i < G.NC && j < G.NR) bs.push(k, k + 1, k + W1, k + W1 + 1); }
   G.bs = Int16Array.from(bs); const w = new T.Vector3(), pt = new T.Vector3();
   for (const c of col){ if (!CAPE_CLOTH.legs.includes(c.b)) continue; const inv = new T.Matrix4().copy(c.L).invert().multiply(sk.boneInverses[c.b]), e4 = inv.elements; c.bl = new Float32Array(bs.length/4).fill(1);
     for (let q=0;q<c.bl.length;q++){ pt.set(0, 0, 0); for (let m=0;m<4;m++) pt.addScaledVector(at(G.bone0 + bs[q*4 + m]), 0.25); pt.applyMatrix4(inv); let lm = c.b % 6===5 ? CAPE_CLOTH.heel : 1; while (lm > 0 && mobkCapeBack(pt.x, pt.y, pt.z, -e4[8], -e4[9], -e4[10], c.za, c.zb, lm) > 0) lm -= 0.05; c.bl[q] = Math.max(0, lm); } }
@@ -50345,6 +50346,8 @@ function mobkCapeCloth(e, r, dtIn, dead){ const G = mobkCapeOf(r), HB = r.mkCape
   let s = r._cc; if (!s) s = r._cc = { x:new Float32Array(N*3), p:new Float32Array(N*3), tg:new Float32Array(N*3), hit:new Uint8Array(N), fm:new T.Matrix4(), init:0, tm:0, ct:0, still:0, asleep:0, dead:0 };
   t.fi.copy(F.matrixWorld).invert(); const Gf = t.m.multiplyMatrices(t.fi, g.matrixWorld), ge = Gf.elements, x = s.x, p = s.p, tg = s.tg, loc = G.loc, sg = Math.hypot(ge[0], ge[1], ge[2]);
   for (let k=0;k<N;k++){ const a = loc[k*3], b = loc[k*3+1], c = loc[k*3+2]; tg[k*3] = ge[0]*a + ge[4]*b + ge[8]*c + ge[12]; tg[k*3+1] = ge[1]*a + ge[5]*b + ge[9]*c + ge[13]; tg[k*3+2] = ge[2]*a + ge[6]*b + ge[10]*c + ge[14]; }
+  /* (RS-991: the top row is sewn to the chest, where the rest of the cloak is; pinned to the hips it tore from the cloak above it when the trunk was bent or twisted, most of all lying dead) */
+  if (G.cp && M.skeleton.bones[1]){ const ce = t.d.multiplyMatrices(t.fi, M.skeleton.bones[1].matrixWorld).elements, cp = G.cp; for (let k=0;k<W1*3;k+=3) for (let q=0;q<3;q++) tg[k+q] = ce[q]*cp[k] + ce[4+q]*cp[k+1] + ce[8+q]*cp[k+2] + ce[12+q]; }
   const now = performance.now()/1000, C = e && e.chain; let dt = dtIn; if (dt===undefined){ if (dead && C){ dt = (C.t || 0) - s.ct; s.ct = C.t || 0; } else { dt = now - s.tm; } } s.tm = now;
   let reset = !s.init || !(dt >= 0) || (!dead && dtIn===undefined && dt > 0.3); if (dead && !s.dead){ s.dead = 1; s.asleep = 0; s.still = 0; if (dtIn===undefined && C) dt = Math.min(dt, 0.05); }
   if (!dead && s.init && !reset){ /* (in life the cloth lives in the world: carried with the figure's holder it would not feel the walk) */ const D = t.d.multiplyMatrices(t.fi, s.fm), de = D.elements; if (Math.hypot(de[12], de[13], de[14]) > 0.6*G.H) reset = true;
