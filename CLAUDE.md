@@ -607,6 +607,20 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - `node afk/test/looks.js [--class --tiers --view --close --mix --no --light --pose=JSON --art=DIR --out]`: a sheet of the tiers side by side. Test `looks`.
     - All four shapes have their art (2026-12-23): Recruit `warden1` (a quilted crimson coat, kettle hat, round plank shield), Soldier `warden`, Guardian `warden3` (great helm with a battlement, the raised tower and
       flame), Champion `warden4` (gold flames, `tex.glow`). One head on all of them. The class's `set.pose` holds for every shape; `fit` is each shape's own.
+    - The Vowblade's (2026-12-23): Squire `vow1` (quilted pale blue coat, iron cap with a nose bar, plank shield with a white star), `vow` 4-6, Oathkeeper `vow3` (steel and rune-cut brass, a raised star, square hammer, anvil and star
+      shield), High Vow `vow4` (rayed pauldrons, plate strips, crowned helm, star hammer, fluted star shield; `tex.glow`). One head (`looks/keephead.py`). Fits in `NEWFIT`; his shield arm stands out to the side between blows (`pose.idle.o`).
+      How: `tools/afk-heroes/looks/` `pictures_vow.sh`, `p_vow<n>.sh`, `body.sh` (keep), `pics_vow.sh`, `gear_vow.sh`, and the Vowblade's sections of `gear_prompts.md`.
+    - The Pyromancer's (2026-12-23): `pyro1` (faded brick wool, scorched apron), `pyro` 4-6, `pyro3` (wine robe, charcoal over-robe with flame embroidery, leather mantle), `pyro4` (black velvet with glowing cracks, petal collar; `tex.glow`), each with hood, staff
+      and censer. The staff leans out from the face between blows (`pose.idle.w`). How: `looks/pyro.sh`, `clothmap.py`, `gear_pyro.sh`, `clothgear.py`; `stillback.py` keeps a mantle's back closed when the arms go up.
+    - The Lanternbearer's (2026-12-23): `lantern1` (mail cape and crossed straps over a cream tunic and quilted coat, knobbed mace, pierced lantern), `lantern` 4-6, `lantern3` (fluted plate, sunburst, tassets, cream skirt with gold borders),
+      `lantern4` (a great sun with an amber stone, rayed pauldrons, crowned helm, sun mace; `tex.glow`). How: `looks/lantern.sh`, `gear_lantern.sh`, `flame.py`, `shortray.py`; lantern4's cuffs were mended by hand (its rig is in
+      `~/Tools/comfy-gen/afk-looks2/lantern/body/b/lantern4_rig_s3.json`).
+    - The Cutpurse's (2026-12-23): `purse1` (patched tan vest, red scarf, knee socks), `purse` 4-6, `purse3` (tooled long jerkin, black shoulder cape, knife strap), `purse4` (long tailed coat with chevrons, layered shoulders, plum lining), each with
+      coif, dagger and dirk. The long coat's piping is gold: `pipe` in `OVER` (finish3d.js) in place of forged iron. The dagger stands beside his face (`pose.idle.w`). How: `p_purse<n>.sh`, `gear_purse.sh`, `calm.py`, `coathang.py`; his versions of the
+      shared scripts (body.sh, finish.py, headoff.py, keephead.py, matmap.py, strayarm.py) differ from those kept here: `git show 52a5a58:tools/afk-heroes/looks/<file>`.
+    - The Bloodreaver's (2026-12-23): `reaver1` (raw hide vest, rope belt, wrapped forearms, woodsman's axe), `reaver` 4-6, `reaver3` (grey wolf fur over one shoulder, leather cuirass, war kilt with a fur hem), `reaver4` (black fur, scale leather, bear
+      plaque, a ram's skull on the shoulder, bear cap with ram's horns, double axe), each with cap and axe. The user's own head on all of them. The furs of 3 and 4 keep their own colour at every tier. How: `reaver.sh`, `gear_reaver.sh`; `looks/blow.js`
+      shows any class's blow in stills.
     - How they were made: `tools/afk-heroes/looks/` (`pictures.sh`, `body.sh` the bodies; `pics.sh`, `gear.sh` the gear; `sheet.js`, `worn.js` to look), picks and traps in `gear_prompts.md`; work folder
       `~/Tools/comfy-gen/afk-warden-grand`. hands3d follows a hand 0.28 m along the skin: a longer finger's end shows as a spike in a fist (`shorttip.py`). Cloth hanging behind the knees sticks to the shins by
       heat weights (`hang.py`). TRELLIS makes an emblem a lump: take it out of the picture, raise it from the picture in the maps (`plain.py`, `emblem.py`).

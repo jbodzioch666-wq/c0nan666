@@ -539,3 +539,24 @@ What the last look at the three bodies added:
 - `matmap.py` `crisp`: quilting and folds that the evened light washed out, drawn stronger (vow1 2.8).
 - `keephead.py` put `drop` (loose hair strands), `press` (a collar's back pushed in where it pokes through the hair). Bare neck between hair and pauldron reads as a hole from behind: a `cloth` box, stage `last`.
 - `quilt.py` (`quilt_<body>.json`, run by `mat` after matmap.py): where the front, side and back pictures differ in tone, a stitched tunic, its belt (seams), ring mail, leathers and rivets are painted from one source all the way round, in colour and normal map; of the pictures only the broad folds stay. No step at the sides, the same diamonds in front and behind.
+
+## The Vowblade's gear for looks 1, 3 and 4 (2026-12-23, looks/): what the next class's gear maker should know
+
+- Start from `pics_vow.sh` (prompts by round) and `gear_vow.sh` (`mattes | models | bake | paint [names]`, every piece's numbers in one place); `heavy.sh "who" [comfy] -- cmd` holds the shared lock and runs ComfyUI only as long as the command.
+  Queue a batch of steps in one hold: the steps are short (4 pictures 40 s, a model 20-60 s, a bake 20 s), the wait is not. A fresh worktree's `.sh` files have CRLF: turn rungear.sh and mattes.sh to LF first (git sees no change).
+- Pictures. Weapons and shields: an edit of the armour's design picture. Open helms: text only (gen.py); an edit draws a face into the opening. Never "skull" (say dome). Say what is there, not what is missing ("no nose guard" gives one).
+  "Rays" and "spikes" become needles: "a low king's crown with broad short triangular points". Bright steel on the grey backdrop goes through `tint.py` for the model. A weapon must be seen square from the side: with a slanted head it came four-sided and turned 45 degrees.
+- Look at the raw glb from six sides before the bake: a shield came with its emblem on both faces, a helm looked along -X, a hammer's head was twice too long. `rot` and `move` in the bake put it right; a head or haft is drawn in by `move` (FLUX's hafts are 5.5 cm
+  thick, 3.4 cm lies well in the fist).
+- Plain, regular shapes are better stated than taken from the model: `v4_shield` draws the whole face anew in `move` (a dome with 16 flutes; which points are the front: over a height by the distance from the middle, measured on the raw model half way between front and back); `rays.py` sets clean cut stars and crown rays after the
+  lump was pressed flat. Measure on the raw glb first: guesses (the mean of a little cell) took the straps behind for the back and left slots.
+- finish.py tells kinds by colour; where that fails (a white star on pale blue planks, brass in brown light) say it by place, or by the texel's Lab colour (`L A B` in `rest`, `force`, `part`).
+- Flat steel faces came out nearly black in the fight: `crown.py` leans their normals outward from a point (hammer heads), `bulge` in finish.py does it for shields.
+- Weapons whose head runs along Z in the game: keep the picture's frame until packgear.py, `--rot=Y,-90` there.
+- `worn_gear.js outprefix vow3 --fit='{...}' --tier=8 --shots=q,s,b,hq,hs,hb` shows the pieces worn before body3d.js has their numbers (it writes them into NEWFIT for that page only). Caps and open helms sit by `helm.seat` (the rim's inner half width, front and back in the
+  art's own metres); `w` brought them down over the eyes. NEWFIT lies over the design's numbers: set what the new piece does not want to null (`shape`). `hem` 0.09 for the Dwarf's hair.
+- A helm for a long-haired head: the neck guard short behind (its hem over the nape), cheek plates that end at the mouth and splay a little. Longer ones let the neck through, press the hair away from the nape and draw the braids out in flat strips.
+  `rays.py` `move` redraws the points after the bake (no Blender, no lock). `hem` 0.03-0.09: try two or three. `seat` rim = the brow's lower edge; look from the front (`hf`): eyes and brows must be free.
+- A piece modelled from a `tinted` (blue) picture: give finish.py `"red":[90,99]`, else its steel counts as dyed cloth. A speckled mask makes the file 0.5 MB larger (it is lossless).
+- Fits found (NEWFIT, over the design's): vow1 helm seat at 0.078 room 0.006 rim [0.126, 0.127, -0.127, -0.06], gap 0.008, hem 0.09; vow3 seat at 0.078 room 0.01 rim [0.096, 0.12, -0.115, 0], gap 0.004, hem 0.03; vow4 seat at 0.076 room 0.013 rim [0.104, 0.118,
+  -0.104, 0.009], gap 0.003, hem 0.05; all w 1, top 0, shrink 1, snout 1, small.shrink 1, shape null. Hammers: grip 0.06, 0.05, 0.05, shape null. Shields: the design's 0.66 m.
