@@ -5,7 +5,7 @@ with most of its neighbours on the surface. Writes <name>_mr.png (G roughness, B
 form), <name>_col.png again with the studio's broad light taken out of steel, gold and cloth (their fine drawing stays), <name>_glow.png when asked, and
 <name>_mat.jpg to look at. json: steel [greatest colour, least brightness], gold [h0, h1, least colour, least brightness], cloth [h0, h1, least colour],
 even [share of the broad light taken out of steel, gold, cloth], size (m, what is broad), tone [brightness steel, gold, cloth (linear means)], sat [colour kept],
-box [[kind, x0, y0, z0, x1, y1, z1, what] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
+box [[kind, x0, y0, z0, x1, y1, z1, what, "after" (the vote) | "last" (`model` too: it has the last word over the others)] ...] (the file's frame), dirt (share of the brown spots taken out of steel), glow {"box": [[x0, y0, z0, x1, y1, z1] ...] the emblems, "seam": m}, plates [[side 1 front | -1 back | 0 both, x, y, rx, ry, force, dome], ...]
 (the only steel there is: ellipses; `force`: all of it is steel; `dome` (m): its normals are a smooth bowl's), own (true, or [least red share, greatest green, least blue, lowest y, highest y]: where the TRELLIS model itself is crimson there is cloth, whatever a picture's dirt or edge says),
 model [[kind, r, g, b, brightness from, to], ...] the materials' colours in the TRELLIS model (linear, the chroma counts; modelview.py lists them): where all its points round a texel (`modelk`; `modelsure` their share) are of one of them, that is what it is, whatever a picture says,
 dye [[x0, y0, z0, x1, y1, z1, crimson | skin | grey | all, [r, g, b], how much lighter at most (1.4)], ...] stains on leather, rest [brightness, colour] of leather and wool, neck (the head's own neck under this height takes the skin's colour from just over it), emboss (how strongly the
@@ -35,7 +35,7 @@ warm = (r - b > .025) & (mx < .5); FILL = np.zeros(n, bool)
 dark, pale, yellow, coloured = mx < .2, (sat < .22) & (mx > .45), (hue > 28) & (hue < 66) & (sat > .22), sat > .3
 def boxes(when):
     for q in O.get('box', []):
-        if (len(q) > 8 and q[8] == 'after') != when: continue
+        if (q[8] if len(q) > 8 else 'first') != when: continue
         m = np.all((Q >= q[1:4]) & (Q <= q[4:7]), 1); w = q[7] if len(q) > 7 else 'any'
         if w.startswith('back'): m &= Nq[:, 2] < 0
         elif w.startswith('front'): m &= Nq[:, 2] > 0
@@ -44,11 +44,11 @@ def boxes(when):
         K[m] = KIND.index(q[0])
 for x0, zf, zb, hh in O.get('belt', []):   # a leather belt: |x| to, its middle's height at the front and at the back, half its breadth
     f_ = np.clip((Q[:, 2] + .12) / .3, 0, 1); m = (np.abs(Q[:, 0]) < x0) & (np.abs(Q[:, 1] - (zb + (zf - zb) * f_)) < hh); K[m & (K != 2)] = 0
-boxes(False); K[BU] = 4
+boxes('first'); K[BU] = 4
 T = cKDTree(Q); keepg = K == 2
 for near, k in O.get('vote', [[0.0035, 24], [0.0035, 24], [0.006, 32]]):
     dd, ix = T.query(Q, k=k, distance_upper_bound=near, workers=-1); ok = np.isfinite(dd); ix = np.where(ok, ix, 0); W = np.stack([((K[ix] == q) & ok).sum(1) for q in range(5)], 1).astype(np.float32); W[:, 2] *= 1.15; K = np.where(W.sum(1) > 3, W.argmax(1), K).astype(np.int8)
-K[BU] = 4; boxes(True)
+K[BU] = 4; boxes('after')
 EM = []
 for i in range(9):   # the emblems cut out of the pictures (emblem.py): outline, metal and relief straight from there
     if not os.path.exists(j('_emb%d.npz' % i)): break
@@ -63,6 +63,7 @@ if O.get('model'):   # what the TRELLIS model itself is made of there: its colou
     kv = np.array([KIND.index(q[0]) for q in pr])[ds.argmin(1)]; kv[ds.min(1) > O.get('modeltol', .12)] = -1; dv, iv = cKDTree(VV).query(Q, k=O.get('modelk', 6), workers=-1); kn = kv[iv]; top_ = kn[:, 0]; sure = ((kn == top_[:, None]).mean(1) >= O.get('modelsure', 1.0)) & (top_ >= 0) & ~BU
     for near_, mm, gx_, gy_, dd_ in EM: sure[near_] &= ~((dd_ < .012) | (top_[near_] == 2))   # (nor the lump TRELLIS made of the emblem)
     m = sure & (K != top_); print('by the model', round(float(m.mean()), 3), {q: int((m & (top_ == i)).sum()) for i, q in enumerate(KIND)}); NEW |= m; K[m] = top_[m]
+K0 = K.copy(); boxes('last'); NEW |= K != K0
 if O.get('plates') or O.get('own') or O.get('model'):
     zc = np.load(j('_C.npz')); vc = zc['C'][:, :3].astype(np.float32); vv = VV if 'part' not in zc.files else VV[zc['part'] < .5]; vc = vc if 'part' not in zc.files else vc[zc['part'] < .5]; vs = np.maximum(vc.sum(1, keepdims=True), 1e-4); ow = O['own'] if isinstance(O.get('own'), list) else [.54, .215, .125, -1, 3]; red = ((vc / vs)[:, 0] > ow[0]) & ((vc / vs)[:, 1] < ow[1]) & ((vc / vs)[:, 2] > ow[2])
     dv, iv = cKDTree(vv).query(Q, k=6, workers=-1); RED = (red[iv].mean(1) > .8) & (Q[:, 1] > ow[3]) & (Q[:, 1] < ow[4])
