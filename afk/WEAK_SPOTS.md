@@ -124,6 +124,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   on his hands: those pictures are his tier 4-6 gloves in the lower tier's finish, a little pink at the fingertips. The Stalker's gloves of tiers 1-3 are only small green cuffs, several classes' gloves only bracers or
   sleeves, as they are worn. Trousers, boots and gloves the finish does not colour look alike from tier to tier within a shape (Hexbinder and Pyromancer boots, Stalker boots from 40). The long open coats of 70-90 (Cutpurse,
   Hexbinder) show a dark lining where the legs were. The legs' picture has the coat's or belt's lower half, which the chest's shows too.
+  The Stalker's bows of tiers 10-12 look nearly the same; thin weapons are faint at 48 px (Pyromancer staffs of tiers 4-6, greataxe hafts of tiers 10-12).
 - *Looks by tier, the other seven classes* (2026-12-23; the present bodies, tiers 4-6 once their new shapes are in): the masks lie on old textures, whose baked shadows, holes and colour patches stay in every
   finish. The Vowblade: brass borders on the front of his skirt and on the shoulder ragged, small cloth-blue flecks on the upper arm's steel, brass blotches on the hammer's face; his cuirass back is half steel, half
 - Vowblade, new shapes (2026-12-23): vow4_helm has a few torn flakes between the crown's rays at the sides and back, close up; vow3_helm jagged hair ends over the neck guard; vow3_shield's rim knotwork rough; the gold on vow4's front skirt strips ragged close up;
