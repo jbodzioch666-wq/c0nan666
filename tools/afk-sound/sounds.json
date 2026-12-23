@@ -1,0 +1,8272 @@
+{
+ "sources": {
+  "10342": {
+   "file": "fsd50k_wav/10342.wav",
+   "name": "ghost bottle hospital bed.aif",
+   "author": "batchku",
+   "page": "https://freesound.org/s/10342/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "10347": {
+   "file": "fsd50k_wav/10347.wav",
+   "name": "4th dimension banshee death.aif",
+   "author": "batchku",
+   "page": "https://freesound.org/s/10347/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "10360": {
+   "file": "fsd50k_wav/10360.wav",
+   "name": "fingernails won't save you 2.aif",
+   "author": "batchku",
+   "page": "https://freesound.org/s/10360/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "10362": {
+   "file": "fsd50k_wav/10362.wav",
+   "name": "fingernails won't save you.aif",
+   "author": "batchku",
+   "page": "https://freesound.org/s/10362/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "109359": {
+   "file": "fsd50k_wav/109359.wav",
+   "name": "wood breaking.aiff",
+   "author": "SoundCollectah",
+   "page": "https://freesound.org/s/109359/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "118967": {
+   "file": "fsd50k_wav/118967.wav",
+   "name": "Dog Whine 2.wav",
+   "author": "esperri",
+   "page": "https://freesound.org/s/118967/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "118969": {
+   "file": "fsd50k_wav/118969.wav",
+   "name": "Dog Whine 4.wav",
+   "author": "esperri",
+   "page": "https://freesound.org/s/118969/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "118979": {
+   "file": "fsd50k_wav/118979.wav",
+   "name": "Windchimes 2.wav",
+   "author": "esperri",
+   "page": "https://freesound.org/s/118979/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "124372": {
+   "file": "fsd50k_wav/124372.wav",
+   "name": "23 FIACCOLA PASS.aiff",
+   "author": "lollosound",
+   "page": "https://freesound.org/s/124372/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "127555": {
+   "file": "fsd50k_wav/127555.wav",
+   "name": "Leather.wav",
+   "author": "romulofs",
+   "page": "https://freesound.org/s/127555/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "128227": {
+   "file": "fsd50k_wav/128227.wav",
+   "name": "Injured Grunts",
+   "author": "trettfilms",
+   "page": "https://freesound.org/s/128227/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "137231": {
+   "file": "fsd50k_wav/137231.wav",
+   "name": "Apple crunch.wav",
+   "author": "xenognosis",
+   "page": "https://freesound.org/s/137231/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "140327": {
+   "file": "fsd50k_wav/140327.wav",
+   "name": "ANT SOUND",
+   "author": "130221",
+   "page": "https://freesound.org/s/140327/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "140776": {
+   "file": "fsd50k_wav/140776.wav",
+   "name": "Grass sounds",
+   "author": "RyanPounders12",
+   "page": "https://freesound.org/s/140776/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "144159": {
+   "file": "fsd50k_wav/144159.wav",
+   "name": "BreakingNeck.wav",
+   "author": "cinevid",
+   "page": "https://freesound.org/s/144159/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "146343": {
+   "file": "fsd50k_wav/146343.wav",
+   "name": "Animal - Dog, Retriever (Teen)",
+   "author": "colinpoh",
+   "page": "https://freesound.org/s/146343/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "146961": {
+   "file": "fsd50k_wav/146961.wav",
+   "name": "catHisses3.wav",
+   "author": "Zabuhailo",
+   "page": "https://freesound.org/s/146961/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "146962": {
+   "file": "fsd50k_wav/146962.wav",
+   "name": "catHisses2.wav",
+   "author": "Zabuhailo",
+   "page": "https://freesound.org/s/146962/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "146963": {
+   "file": "fsd50k_wav/146963.wav",
+   "name": "catHisses1.wav",
+   "author": "Zabuhailo",
+   "page": "https://freesound.org/s/146963/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "146966": {
+   "file": "fsd50k_wav/146966.wav",
+   "name": "catHowlingAndGrowls.wav",
+   "author": "Zabuhailo",
+   "page": "https://freesound.org/s/146966/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "148972": {
+   "file": "fsd50k_wav/148972.wav",
+   "name": "Squelch_4.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/148972/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "154637": {
+   "file": "fsd50k_wav/154637.wav",
+   "name": "Velociraptor_Growls.aif",
+   "author": "crcavol",
+   "page": "https://freesound.org/s/154637/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "158620": {
+   "file": "fsd50k_wav/158620.wav",
+   "name": "Dog eating a bone and growling",
+   "author": "poorenglishjuggler",
+   "page": "https://freesound.org/s/158620/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "159645": {
+   "file": "fsd50k_wav/159645.wav",
+   "name": "CHAIR,_WOODEN_SQUEAKS2.wav",
+   "author": "rightpurdy",
+   "page": "https://freesound.org/s/159645/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "164594": {
+   "file": "fsd50k_wav/164594.wav",
+   "name": "Water splash 1.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/164594/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "164595": {
+   "file": "fsd50k_wav/164595.wav",
+   "name": "Water splash 6.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/164595/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "166124": {
+   "file": "fsd50k_wav/166124.wav",
+   "name": "Groan_male.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/166124/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "166972": {
+   "file": "fsd50k_wav/166972.wav",
+   "name": "Slap_002.wav",
+   "author": "jamesabels",
+   "page": "https://freesound.org/s/166972/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "171233": {
+   "file": "fsd50k_wav/171233.wav",
+   "name": "clock / music-box spring mechanism wind-up",
+   "author": "OrbitalChiller",
+   "page": "https://freesound.org/s/171233/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "172624": {
+   "file": "fsd50k_wav/172624.wav",
+   "name": "RippingCloth2.wav",
+   "author": "FrogPrince79",
+   "page": "https://freesound.org/s/172624/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "176227": {
+   "file": "fsd50k_wav/176227.wav",
+   "name": "Clank2.wav",
+   "author": "markgia",
+   "page": "https://freesound.org/s/176227/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "176913": {
+   "file": "fsd50k_wav/176913.wav",
+   "name": "double breath.wav",
+   "author": "mickmon",
+   "page": "https://freesound.org/s/176913/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "181578": {
+   "file": "fsd50k_wav/181578.wav",
+   "name": "Whoosh02.wav",
+   "author": "kingsrow",
+   "page": "https://freesound.org/s/181578/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "185069": {
+   "file": "fsd50k_wav/185069.wav",
+   "name": "dragonroar.wav",
+   "author": "juryduty",
+   "page": "https://freesound.org/s/185069/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "186374": {
+   "file": "fsd50k_wav/186374.wav",
+   "name": "Bonfire Being Lit",
+   "author": "samararaine",
+   "page": "https://freesound.org/s/186374/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "186747": {
+   "file": "fsd50k_wav/186747.wav",
+   "name": "Splash-eau-goudron2.wav",
+   "author": "rombart",
+   "page": "https://freesound.org/s/186747/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "187136": {
+   "file": "fsd50k_wav/187136.wav",
+   "name": "BodyFall.wav",
+   "author": "000600",
+   "page": "https://freesound.org/s/187136/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "188204": {
+   "file": "fsd50k_wav/188204.wav",
+   "name": "Wooden chair, slide scrape on wood floor.wav",
+   "author": "SpliceSound",
+   "page": "https://freesound.org/s/188204/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "188234": {
+   "file": "fsd50k_wav/188234.wav",
+   "name": "bacon-frying.flac",
+   "author": "wjoojoo",
+   "page": "https://freesound.org/s/188234/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "189223": {
+   "file": "fsd50k_wav/189223.wav",
+   "name": "Fence Rattle 2 Rear.wav",
+   "author": "Starvolt",
+   "page": "https://freesound.org/s/189223/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "191433": {
+   "file": "fsd50k_wav/191433.wav",
+   "name": "Hornuggla, tiggande ungar, Orkesta kyrka.wav",
+   "author": "ratotosk",
+   "page": "https://freesound.org/s/191433/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "193058": {
+   "file": "fsd50k_wav/193058.wav",
+   "name": "ratchet.wav",
+   "author": "Nomadyag",
+   "page": "https://freesound.org/s/193058/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "193812": {
+   "file": "fsd50k_wav/193812.wav",
+   "name": "Four_Voices_Whispering_6.wav",
+   "author": "geoneo0",
+   "page": "https://freesound.org/s/193812/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "196718": {
+   "file": "fsd50k_wav/196718.wav",
+   "name": "SZ_Zombies_04.wav",
+   "author": "PaulMorek",
+   "page": "https://freesound.org/s/196718/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "196720": {
+   "file": "fsd50k_wav/196720.wav",
+   "name": "SZ_Zombies_02.wav",
+   "author": "PaulMorek",
+   "page": "https://freesound.org/s/196720/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "196721": {
+   "file": "fsd50k_wav/196721.wav",
+   "name": "SZ_Zombies_01.wav",
+   "author": "PaulMorek",
+   "page": "https://freesound.org/s/196721/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "196723": {
+   "file": "fsd50k_wav/196723.wav",
+   "name": "SZ_Zombies_05.wav",
+   "author": "PaulMorek",
+   "page": "https://freesound.org/s/196723/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "204110": {
+   "file": "fsd50k_wav/204110.wav",
+   "name": "Rocks in a bucket.wav",
+   "author": "Hortilux",
+   "page": "https://freesound.org/s/204110/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "204347": {
+   "file": "fsd50k_wav/204347.wav",
+   "name": "Window Whoosh",
+   "author": "junkfood2121",
+   "page": "https://freesound.org/s/204347/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "211453": {
+   "file": "fsd50k_wav/211453.wav",
+   "name": "Drop Coins 3",
+   "author": "FlatHill",
+   "page": "https://freesound.org/s/211453/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "211454": {
+   "file": "fsd50k_wav/211454.wav",
+   "name": "Drop Coins 2",
+   "author": "FlatHill",
+   "page": "https://freesound.org/s/211454/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "218893": {
+   "file": "fsd50k_wav/218893.wav",
+   "name": "not quite human grunts 1",
+   "author": "Halgrimm",
+   "page": "https://freesound.org/s/218893/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "218894": {
+   "file": "fsd50k_wav/218894.wav",
+   "name": "human grunts 2",
+   "author": "Halgrimm",
+   "page": "https://freesound.org/s/218894/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "218895": {
+   "file": "fsd50k_wav/218895.wav",
+   "name": "human grunts 3",
+   "author": "Halgrimm",
+   "page": "https://freesound.org/s/218895/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "233152": {
+   "file": "fsd50k_wav/233152.wav",
+   "name": "Pig - Scream 2 - 96kHz.wav",
+   "author": "JarredGibb",
+   "page": "https://freesound.org/s/233152/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "233155": {
+   "file": "fsd50k_wav/233155.wav",
+   "name": "Pig - Scream 1 - 96kHz.wav",
+   "author": "JarredGibb",
+   "page": "https://freesound.org/s/233155/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "233162": {
+   "file": "fsd50k_wav/233162.wav",
+   "name": "Pig - Snort 5 - 96kHz.wav",
+   "author": "JarredGibb",
+   "page": "https://freesound.org/s/233162/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "233170": {
+   "file": "fsd50k_wav/233170.wav",
+   "name": "Pig - Grunt 2 - 96kHz.wav",
+   "author": "JarredGibb",
+   "page": "https://freesound.org/s/233170/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "233172": {
+   "file": "fsd50k_wav/233172.wav",
+   "name": "Pig - Grunt 4 - 96kHz.wav",
+   "author": "JarredGibb",
+   "page": "https://freesound.org/s/233172/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "233173": {
+   "file": "fsd50k_wav/233173.wav",
+   "name": "Pig - Grunt 5 (deep) - 96kHz.wav",
+   "author": "JarredGibb",
+   "page": "https://freesound.org/s/233173/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "233175": {
+   "file": "fsd50k_wav/233175.wav",
+   "name": "Pig - Grunt and Squeal 2 - 96kHz.wav",
+   "author": "JarredGibb",
+   "page": "https://freesound.org/s/233175/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "233176": {
+   "file": "fsd50k_wav/233176.wav",
+   "name": "Pig - Grunt and Squeal 3 - 96kHz.wav",
+   "author": "JarredGibb",
+   "page": "https://freesound.org/s/233176/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "234235": {
+   "file": "fsd50k_wav/234235.wav",
+   "name": "Small Bones Breaking.wav",
+   "author": "ProductionNow",
+   "page": "https://freesound.org/s/234235/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "234237": {
+   "file": "fsd50k_wav/234237.wav",
+   "name": "Eating Juicy Meat.wav",
+   "author": "ProductionNow",
+   "page": "https://freesound.org/s/234237/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "235459": {
+   "file": "fsd50k_wav/235459.wav",
+   "name": "Gong_Hits_slow.wav",
+   "author": "jcdecha",
+   "page": "https://freesound.org/s/235459/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "236293": {
+   "file": "fsd50k_wav/236293.wav",
+   "name": "Stepping in puddles w ambient rain.wav",
+   "author": "mffm",
+   "page": "https://freesound.org/s/236293/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "241591": {
+   "file": "fsd50k_wav/241591.wav",
+   "name": "pandoramachineannalisaloefflerscreams_03.flac",
+   "author": "pushkin",
+   "page": "https://freesound.org/s/241591/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "244926": {
+   "file": "fsd50k_wav/244926.wav",
+   "name": "fire-whoosh.wav",
+   "author": "hnhnh",
+   "page": "https://freesound.org/s/244926/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "249158": {
+   "file": "fsd50k_wav/249158.wav",
+   "name": "SplittingWood.wav",
+   "author": "MHockett",
+   "page": "https://freesound.org/s/249158/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "249160": {
+   "file": "fsd50k_wav/249160.wav",
+   "name": "CompoundBow_CloseTarget.wav",
+   "author": "MHockett",
+   "page": "https://freesound.org/s/249160/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "249791": {
+   "file": "fsd50k_wav/249791.wav",
+   "name": "Scream.wav",
+   "author": "FngerSounds",
+   "page": "https://freesound.org/s/249791/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "249809": {
+   "file": "fsd50k_wav/249809.wav",
+   "name": "Waving Torch.wav",
+   "author": "spookymodem",
+   "page": "https://freesound.org/s/249809/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "249811": {
+   "file": "fsd50k_wav/249811.wav",
+   "name": "Crunching Bones.wav",
+   "author": "spookymodem",
+   "page": "https://freesound.org/s/249811/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "251424": {
+   "file": "fsd50k_wav/251424.wav",
+   "name": "pukanie3.wav",
+   "author": "colo777",
+   "page": "https://freesound.org/s/251424/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "254871": {
+   "file": "fsd50k_wav/254871.wav",
+   "name": "swish whip.wav",
+   "author": "blukotek",
+   "page": "https://freesound.org/s/254871/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "256603": {
+   "file": "fsd50k_wav/256603.wav",
+   "name": "Male Grunts",
+   "author": "Kodack",
+   "page": "https://freesound.org/s/256603/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "256862": {
+   "file": "fsd50k_wav/256862.wav",
+   "name": "Howling Wind",
+   "author": "Kodack",
+   "page": "https://freesound.org/s/256862/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "262000": {
+   "file": "fsd50k_wav/262000.wav",
+   "name": "Hammer.aif",
+   "author": "olliehahn12",
+   "page": "https://freesound.org/s/262000/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "269111": {
+   "file": "fsd50k_wav/269111.wav",
+   "name": "Hissing",
+   "author": "VisualPony",
+   "page": "https://freesound.org/s/269111/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "269484": {
+   "file": "fsd50k_wav/269484.wav",
+   "name": "Chopping",
+   "author": "editor_adp",
+   "page": "https://freesound.org/s/269484/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "270590": {
+   "file": "fsd50k_wav/270590.wav",
+   "name": "Small Dog Snarl and Bark",
+   "author": "michorvath",
+   "page": "https://freesound.org/s/270590/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "271456": {
+   "file": "fsd50k_wav/271456.wav",
+   "name": "Drinking.wav",
+   "author": "bdunis4",
+   "page": "https://freesound.org/s/271456/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "273466": {
+   "file": "fsd50k_wav/273466.wav",
+   "name": "Big door creak.wav",
+   "author": "jemburyturner",
+   "page": "https://freesound.org/s/273466/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "276577": {
+   "file": "fsd50k_wav/276577.wav",
+   "name": "Dragons Dying Breath",
+   "author": "MickBoere",
+   "page": "https://freesound.org/s/276577/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "280205": {
+   "file": "fsd50k_wav/280205.wav",
+   "name": "flapping cloth.wav",
+   "author": "memuse",
+   "page": "https://freesound.org/s/280205/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "316579": {
+   "file": "fsd50k_wav/316579.wav",
+   "name": "Water_Paddle_med_017.wav",
+   "author": "EpicWizard",
+   "page": "https://freesound.org/s/316579/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "316915": {
+   "file": "fsd50k_wav/316915.wav",
+   "name": "Cats Fighting Amplified",
+   "author": "Rudmer_Rotteveel",
+   "page": "https://freesound.org/s/316915/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "319529": {
+   "file": "fsd50k_wav/319529.wav",
+   "name": "metal-hammer-hit-01.wav",
+   "author": "Vehicle",
+   "page": "https://freesound.org/s/319529/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "321889": {
+   "file": "fsd50k_wav/321889.wav",
+   "name": "Hammer and anvil",
+   "author": "Duasun",
+   "page": "https://freesound.org/s/321889/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "323558": {
+   "file": "fsd50k_wav/323558.wav",
+   "name": "Creak 3.wav",
+   "author": "jameswrowles",
+   "page": "https://freesound.org/s/323558/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "326782": {
+   "file": "fsd50k_wav/326782.wav",
+   "name": "Sword_Clash (12).wav",
+   "author": "JohnBuhr",
+   "page": "https://freesound.org/s/326782/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "326795": {
+   "file": "fsd50k_wav/326795.wav",
+   "name": "Sword_Clash (46).wav",
+   "author": "JohnBuhr",
+   "page": "https://freesound.org/s/326795/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "326802": {
+   "file": "fsd50k_wav/326802.wav",
+   "name": "Sword_Clash (52).wav",
+   "author": "JohnBuhr",
+   "page": "https://freesound.org/s/326802/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "326841": {
+   "file": "fsd50k_wav/326841.wav",
+   "name": "Sword_Clash (2).wav",
+   "author": "JohnBuhr",
+   "page": "https://freesound.org/s/326841/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "326848": {
+   "file": "fsd50k_wav/326848.wav",
+   "name": "Sword_Clash (40).wav",
+   "author": "JohnBuhr",
+   "page": "https://freesound.org/s/326848/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "326850": {
+   "file": "fsd50k_wav/326850.wav",
+   "name": "Sword_Clash (39).wav",
+   "author": "JohnBuhr",
+   "page": "https://freesound.org/s/326850/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "326851": {
+   "file": "fsd50k_wav/326851.wav",
+   "name": "Sword_Clash (38).wav",
+   "author": "JohnBuhr",
+   "page": "https://freesound.org/s/326851/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "329908": {
+   "file": "fsd50k_wav/329908.wav",
+   "name": "Random Grunting",
+   "author": "jlaclare",
+   "page": "https://freesound.org/s/329908/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "332668": {
+   "file": "fsd50k_wav/332668.wav",
+   "name": "big thud2.wav",
+   "author": "Reitanna",
+   "page": "https://freesound.org/s/332668/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "336591": {
+   "file": "fsd50k_wav/336591.wav",
+   "name": "knife sharpen 04.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/336591/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "336615": {
+   "file": "fsd50k_wav/336615.wav",
+   "name": "egg - shell crunch - wide - dried 04.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/336615/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "336630": {
+   "file": "fsd50k_wav/336630.wav",
+   "name": "shell crunch - wide 08.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/336630/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "340493": {
+   "file": "fsd50k_wav/340493.wav",
+   "name": "Steel_On_Steel_Impacts_Many.wav",
+   "author": "mickyman5000",
+   "page": "https://freesound.org/s/340493/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "340498": {
+   "file": "fsd50k_wav/340498.wav",
+   "name": "Steel_Drum_Bangs.wav",
+   "author": "mickyman5000",
+   "page": "https://freesound.org/s/340498/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "340940": {
+   "file": "fsd50k_wav/340940.wav",
+   "name": "screech.wav",
+   "author": "Chesshunter",
+   "page": "https://freesound.org/s/340940/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "341178": {
+   "file": "fsd50k_wav/341178.wav",
+   "name": "Growling Beast",
+   "author": "pnthr",
+   "page": "https://freesound.org/s/341178/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "341937": {
+   "file": "fsd50k_wav/341937.wav",
+   "name": "Sizzling meat 2.wav",
+   "author": "Qwirkie",
+   "page": "https://freesound.org/s/341937/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "344407": {
+   "file": "fsd50k_wav/344407.wav",
+   "name": "Male Gasp 1.wav",
+   "author": "jawbutch",
+   "page": "https://freesound.org/s/344407/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "344415": {
+   "file": "fsd50k_wav/344415.wav",
+   "name": "Male Gasp 4.wav",
+   "author": "jawbutch",
+   "page": "https://freesound.org/s/344415/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "345450": {
+   "file": "fsd50k_wav/345450.wav",
+   "name": "Male_Death_03",
+   "author": "Artmasterrich",
+   "page": "https://freesound.org/s/345450/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "346328": {
+   "file": "fsd50k_wav/346328.wav",
+   "name": "Bright Tibetan Bell Ding B Note - cleaner",
+   "author": "isteak",
+   "page": "https://freesound.org/s/346328/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "346692": {
+   "file": "fsd50k_wav/346692.wav",
+   "name": "Body fall_04.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/346692/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "346693": {
+   "file": "fsd50k_wav/346693.wav",
+   "name": "Body fall_03.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/346693/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "346694": {
+   "file": "fsd50k_wav/346694.wav",
+   "name": "Body fall_02.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/346694/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "346695": {
+   "file": "fsd50k_wav/346695.wav",
+   "name": "Body fall_01.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/346695/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "349277": {
+   "file": "fsd50k_wav/349277.wav",
+   "name": "Coin on coins_01.wav",
+   "author": "Adam_N",
+   "page": "https://freesound.org/s/349277/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "353233": {
+   "file": "fsd50k_wav/353233.wav",
+   "name": "Ship Bell Single Ring",
+   "author": "Sojan",
+   "page": "https://freesound.org/s/353233/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "353799": {
+   "file": "fsd50k_wav/353799.wav",
+   "name": "Footsteps_6_Dirt_shoe.wav",
+   "author": "monte32",
+   "page": "https://freesound.org/s/353799/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "354098": {
+   "file": "fsd50k_wav/354098.wav",
+   "name": "rip of a rotten bough slowly, close up, cracking, H6.wav",
+   "author": "Bini_trns",
+   "page": "https://freesound.org/s/354098/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "363090": {
+   "file": "fsd50k_wav/363090.wav",
+   "name": "Coins Being Dropped-Assorted",
+   "author": "FractalStudios",
+   "page": "https://freesound.org/s/363090/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "364785": {
+   "file": "fsd50k_wav/364785.wav",
+   "name": "#5 Metal Tap.wav",
+   "author": "LittleLuigi",
+   "page": "https://freesound.org/s/364785/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "369428": {
+   "file": "fsd50k_wav/369428.wav",
+   "name": "Small Gong_Soft Hit_RAW",
+   "author": "cabled_mess",
+   "page": "https://freesound.org/s/369428/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "369981": {
+   "file": "fsd50k_wav/369981.wav",
+   "name": "Stone dropping to ground_northern87",
+   "author": "northern87",
+   "page": "https://freesound.org/s/369981/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "371279": {
+   "file": "fsd50k_wav/371279.wav",
+   "name": "Dog/Gremlin",
+   "author": "elliotrambach",
+   "page": "https://freesound.org/s/371279/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "372531": {
+   "file": "fsd50k_wav/372531.wav",
+   "name": "Dog Shih Tzu Growling 01.wav",
+   "author": "Glitchedtones",
+   "page": "https://freesound.org/s/372531/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "376799": {
+   "file": "fsd50k_wav/376799.wav",
+   "name": "Crashing Waves into Rocks 1",
+   "author": "amholma",
+   "page": "https://freesound.org/s/376799/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "377337": {
+   "file": "fsd50k_wav/377337.wav",
+   "name": "Zombie Breathing Groan",
+   "author": "xSylviaMoonx",
+   "page": "https://freesound.org/s/377337/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "378915": {
+   "file": "fsd50k_wav/378915.wav",
+   "name": "Tearing_cloth.WAV",
+   "author": "13FPanska_Cerny_Jan",
+   "page": "https://freesound.org/s/378915/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "384213": {
+   "file": "fsd50k_wav/384213.wav",
+   "name": "Woman scream.wav",
+   "author": "Vidrik",
+   "page": "https://freesound.org/s/384213/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386105": {
+   "file": "fsd50k_wav/386105.wav",
+   "name": "Anvil - Lokomo A 100 kg - Hammer on back 1 time and bright",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386105/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386108": {
+   "file": "fsd50k_wav/386108.wav",
+   "name": "Anvil - Lokomo 125 kg - Hammer on 16mm steel 1 time",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386108/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386116": {
+   "file": "fsd50k_wav/386116.wav",
+   "name": "Anvil - Lokomo A 100 kg - Forging hot steel 1 time",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386116/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386119": {
+   "file": "fsd50k_wav/386119.wav",
+   "name": "Anvil - Lokomo A 100 kg - Forging very hot steel 1 time",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386119/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386122": {
+   "file": "fsd50k_wav/386122.wav",
+   "name": "Anvil - Lokomo A 100 kg - Forging extremely hot steel 1 time",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386122/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386129": {
+   "file": "fsd50k_wav/386129.wav",
+   "name": "Anvil - Lokomo 125 kg - Hammer on 6mm steel 1 time",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386129/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386162": {
+   "file": "fsd50k_wav/386162.wav",
+   "name": "Gas furnace - Relaxed ignition ",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386162/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386163": {
+   "file": "fsd50k_wav/386163.wav",
+   "name": "Gas furnace - Ignition tight",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386163/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386164": {
+   "file": "fsd50k_wav/386164.wav",
+   "name": "Gas furnace - Ignition long",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386164/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386222": {
+   "file": "fsd50k_wav/386222.wav",
+   "name": "Wood - Chopping 4",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386222/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386223": {
+   "file": "fsd50k_wav/386223.wav",
+   "name": "Wood - Chopping 1",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386223/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386224": {
+   "file": "fsd50k_wav/386224.wav",
+   "name": "Wood - Chopping 1 snappy",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386224/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386226": {
+   "file": "fsd50k_wav/386226.wav",
+   "name": "Wood - Steel on Wood 1",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386226/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "386385": {
+   "file": "fsd50k_wav/386385.wav",
+   "name": "Torch - Ignite flame on soft",
+   "author": "ldezem",
+   "page": "https://freesound.org/s/386385/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "387957": {
+   "file": "fsd50k_wav/387957.wav",
+   "name": "Metal sound 9 (knife unsheathed)",
+   "author": "giddster",
+   "page": "https://freesound.org/s/387957/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "389518": {
+   "file": "fsd50k_wav/389518.wav",
+   "name": "Splash.wav",
+   "author": "APallot",
+   "page": "https://freesound.org/s/389518/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "389523": {
+   "file": "fsd50k_wav/389523.wav",
+   "name": "Singing Bowl_23042017 02 [RAW]",
+   "author": "cabled_mess",
+   "page": "https://freesound.org/s/389523/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "389524": {
+   "file": "fsd50k_wav/389524.wav",
+   "name": "Singing Bowl_23042017 01 [RAW]",
+   "author": "cabled_mess",
+   "page": "https://freesound.org/s/389524/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "389692": {
+   "file": "fsd50k_wav/389692.wav",
+   "name": "Tiny Hammer on Stone.wav",
+   "author": "meggiepie",
+   "page": "https://freesound.org/s/389692/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "389771": {
+   "file": "fsd50k_wav/389771.wav",
+   "name": "swishes.wav",
+   "author": "buzbe20",
+   "page": "https://freesound.org/s/389771/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "390460": {
+   "file": "fsd50k_wav/390460.wav",
+   "name": "AKRICH_Antoine_2016_2017_EauQuiBout.mp3",
+   "author": "iut_Paris8",
+   "page": "https://freesound.org/s/390460/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "390556": {
+   "file": "fsd50k_wav/390556.wav",
+   "name": "aleteo 3.2.wav",
+   "author": "jos1964",
+   "page": "https://freesound.org/s/390556/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "390558": {
+   "file": "fsd50k_wav/390558.wav",
+   "name": "aleteo 2.wav",
+   "author": "jos1964",
+   "page": "https://freesound.org/s/390558/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "390858": {
+   "file": "fsd50k_wav/390858.wav",
+   "name": "RockScrape03.wav",
+   "author": "nickyg11p",
+   "page": "https://freesound.org/s/390858/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "391446": {
+   "file": "fsd50k_wav/391446.wav",
+   "name": "Slotted Spoon whoosh.wav",
+   "author": "saturdaysoundguy",
+   "page": "https://freesound.org/s/391446/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "391496": {
+   "file": "fsd50k_wav/391496.wav",
+   "name": "Two Saucers 170504_1507.wav",
+   "author": "megashroom",
+   "page": "https://freesound.org/s/391496/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "391952": {
+   "file": "fsd50k_wav/391952.wav",
+   "name": "swing",
+   "author": "ssierra1202",
+   "page": "https://freesound.org/s/391952/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "391974": {
+   "file": "fsd50k_wav/391974.wav",
+   "name": "Waves and Rocks",
+   "author": "brentsimpson",
+   "page": "https://freesound.org/s/391974/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "392668": {
+   "file": "fsd50k_wav/392668.wav",
+   "name": "Ambience INT water drip dropping cave grotto spooky (quinta da regaleira portugal).flac",
+   "author": "corkob",
+   "page": "https://freesound.org/s/392668/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "394178": {
+   "file": "fsd50k_wav/394178.wav",
+   "name": "Longbow Release 1.wav",
+   "author": "saturdaysoundguy",
+   "page": "https://freesound.org/s/394178/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "394180": {
+   "file": "fsd50k_wav/394180.wav",
+   "name": "Arrow Loose and Flyby",
+   "author": "saturdaysoundguy",
+   "page": "https://freesound.org/s/394180/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "394185": {
+   "file": "fsd50k_wav/394185.wav",
+   "name": "Arrow  Loose.wav",
+   "author": "saturdaysoundguy",
+   "page": "https://freesound.org/s/394185/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "394338": {
+   "file": "fsd50k_wav/394338.wav",
+   "name": "Drawing a sword",
+   "author": "Denys",
+   "page": "https://freesound.org/s/394338/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "394673": {
+   "file": "fsd50k_wav/394673.wav",
+   "name": "Scary old rusty gate squeaking",
+   "author": "ihitokage",
+   "page": "https://freesound.org/s/394673/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "395921": {
+   "file": "fsd50k_wav/395921.wav",
+   "name": "Very angry dog",
+   "author": "locontrario23",
+   "page": "https://freesound.org/s/395921/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "396048": {
+   "file": "fsd50k_wav/396048.wav",
+   "name": "hard breath.wav",
+   "author": "rezidentevil",
+   "page": "https://freesound.org/s/396048/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "396429": {
+   "file": "fsd50k_wav/396429.wav",
+   "name": "ClothingEquip.mp3",
+   "author": "SoundEffEcks",
+   "page": "https://freesound.org/s/396429/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "396799": {
+   "file": "fsd50k_wav/396799.wav",
+   "name": "Male Death 2",
+   "author": "scorpion67890",
+   "page": "https://freesound.org/s/396799/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "399070": {
+   "file": "fsd50k_wav/399070.wav",
+   "name": "Crowd Waiting Menin Gate 2016.wav",
+   "author": "Stitlown",
+   "page": "https://freesound.org/s/399070/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "399234": {
+   "file": "fsd50k_wav/399234.wav",
+   "name": "Bar chimes 01.wav",
+   "author": "ubik83",
+   "page": "https://freesound.org/s/399234/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "399449": {
+   "file": "fsd50k_wav/399449.wav",
+   "name": "cemeterygate16.aif",
+   "author": "celadon_noise",
+   "page": "https://freesound.org/s/399449/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "399453": {
+   "file": "fsd50k_wav/399453.wav",
+   "name": "cemeterygate3.aif",
+   "author": "celadon_noise",
+   "page": "https://freesound.org/s/399453/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "399626": {
+   "file": "fsd50k_wav/399626.wav",
+   "name": "Male grunt.MP3",
+   "author": "SoundsForHim",
+   "page": "https://freesound.org/s/399626/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400112": {
+   "file": "fsd50k_wav/400112.wav",
+   "name": "Natural Metal Coin Sound 4.wav",
+   "author": "shnur_",
+   "page": "https://freesound.org/s/400112/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400113": {
+   "file": "fsd50k_wav/400113.wav",
+   "name": "Natural Metal Coin Sound 3.wav",
+   "author": "shnur_",
+   "page": "https://freesound.org/s/400113/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400115": {
+   "file": "fsd50k_wav/400115.wav",
+   "name": "Natural Metal Coin Sound 1.wav",
+   "author": "shnur_",
+   "page": "https://freesound.org/s/400115/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400116": {
+   "file": "fsd50k_wav/400116.wav",
+   "name": "Natural Metal Coin Sound 5.wav",
+   "author": "shnur_",
+   "page": "https://freesound.org/s/400116/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400414": {
+   "file": "fsd50k_wav/400414.wav",
+   "name": "oheň kamna.wav",
+   "author": "speedyrce",
+   "page": "https://freesound.org/s/400414/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400575": {
+   "file": "fsd50k_wav/400575.wav",
+   "name": "MèoQuạu.wav",
+   "author": "SieuAmThanh",
+   "page": "https://freesound.org/s/400575/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400605": {
+   "file": "fsd50k_wav/400605.wav",
+   "name": "Harmony Bell",
+   "author": "newagesoup",
+   "page": "https://freesound.org/s/400605/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400702": {
+   "file": "fsd50k_wav/400702.wav",
+   "name": "HORSE BLOWS FARM AMBIANCE.wav",
+   "author": "ohmypro",
+   "page": "https://freesound.org/s/400702/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "400997": {
+   "file": "fsd50k_wav/400997.wav",
+   "name": "Deep Thumps.wav",
+   "author": "eardeer",
+   "page": "https://freesound.org/s/400997/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "401041": {
+   "file": "fsd50k_wav/401041.wav",
+   "name": "GateShutThumps.wav",
+   "author": "eardeer",
+   "page": "https://freesound.org/s/401041/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "402402": {
+   "file": "fsd50k_wav/402402.wav",
+   "name": "splatter.wav",
+   "author": "MattLeschuck",
+   "page": "https://freesound.org/s/402402/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "403643": {
+   "file": "fsd50k_wav/403643.wav",
+   "name": "Wood_Bones_Break_Quick_Dry - 03.wav",
+   "author": "LamaMakesMusic",
+   "page": "https://freesound.org/s/403643/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "404060": {
+   "file": "fsd50k_wav/404060.wav",
+   "name": "Hand_Saw_000910_0408.wav",
+   "author": "AlexanderChe",
+   "page": "https://freesound.org/s/404060/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "404829": {
+   "file": "fsd50k_wav/404829.wav",
+   "name": "Water splash",
+   "author": "nilbul",
+   "page": "https://freesound.org/s/404829/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "405112": {
+   "file": "fsd50k_wav/405112.wav",
+   "name": "WoodType_1_Footstep_LeatherBoot.wav",
+   "author": "monte32",
+   "page": "https://freesound.org/s/405112/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "405705": {
+   "file": "fsd50k_wav/405705.wav",
+   "name": "found matress hit.wav",
+   "author": "apinasaundi",
+   "page": "https://freesound.org/s/405705/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "405756": {
+   "file": "fsd50k_wav/405756.wav",
+   "name": "sizzle1-water-into-hot-pan.wav",
+   "author": "davidh4976",
+   "page": "https://freesound.org/s/405756/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "406271": {
+   "file": "fsd50k_wav/406271.wav",
+   "name": "hit - wooden 03.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/406271/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "406273": {
+   "file": "fsd50k_wav/406273.wav",
+   "name": "hit - wooden 01.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/406273/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "406274": {
+   "file": "fsd50k_wav/406274.wav",
+   "name": "hit - wooden 08.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/406274/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "406276": {
+   "file": "fsd50k_wav/406276.wav",
+   "name": "hit - wooden 06.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/406276/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "406277": {
+   "file": "fsd50k_wav/406277.wav",
+   "name": "hit - wooden 05.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/406277/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "406278": {
+   "file": "fsd50k_wav/406278.wav",
+   "name": "hit - wooden 09.wav",
+   "author": "Anthousai",
+   "page": "https://freesound.org/s/406278/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "410404": {
+   "file": "fsd50k_wav/410404.wav",
+   "name": "Fire.000924_0418.wav",
+   "author": "AlexanderChe",
+   "page": "https://freesound.org/s/410404/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "411070": {
+   "file": "fsd50k_wav/411070.wav",
+   "name": "Crumpling Leaves",
+   "author": "Hjkloom11",
+   "page": "https://freesound.org/s/411070/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "411482": {
+   "file": "fsd50k_wav/411482.wav",
+   "name": "singing bowl - single strike 3",
+   "author": "s-light",
+   "page": "https://freesound.org/s/411482/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "411487": {
+   "file": "fsd50k_wav/411487.wav",
+   "name": "singing bowl - single strike 5",
+   "author": "s-light",
+   "page": "https://freesound.org/s/411487/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "412558": {
+   "file": "fsd50k_wav/412558.wav",
+   "name": "Combust.wav",
+   "author": "GrimGrum",
+   "page": "https://freesound.org/s/412558/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "412748": {
+   "file": "fsd50k_wav/412748.wav",
+   "name": "creek.MP3",
+   "author": "imagiatv",
+   "page": "https://freesound.org/s/412748/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "413292": {
+   "file": "fsd50k_wav/413292.wav",
+   "name": "Fist Hitting Hand",
+   "author": "Timmeh515",
+   "page": "https://freesound.org/s/413292/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "413826": {
+   "file": "fsd50k_wav/413826.wav",
+   "name": "Chicken Scream - Roar",
+   "author": "Henlord",
+   "page": "https://freesound.org/s/413826/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "414030": {
+   "file": "fsd50k_wav/414030.wav",
+   "name": "Metal Filing",
+   "author": "dekker462",
+   "page": "https://freesound.org/s/414030/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "414213": {
+   "file": "fsd50k_wav/414213.wav",
+   "name": "gasp.wav",
+   "author": "iokera",
+   "page": "https://freesound.org/s/414213/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "415136": {
+   "file": "fsd50k_wav/415136.wav",
+   "name": "singing bowl - single strike 5",
+   "author": "s-light",
+   "page": "https://freesound.org/s/415136/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "415892": {
+   "file": "fsd50k_wav/415892.wav",
+   "name": "pilaf is boiling in cauldron 2",
+   "author": "Selector",
+   "page": "https://freesound.org/s/415892/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "416285": {
+   "file": "fsd50k_wav/416285.wav",
+   "name": "empty bottles bumping together",
+   "author": "Fugeni",
+   "page": "https://freesound.org/s/416285/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "416886": {
+   "file": "fsd50k_wav/416886.wav",
+   "name": "Hammer Hitting a Head",
+   "author": "WhiteLineFever",
+   "page": "https://freesound.org/s/416886/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "416889": {
+   "file": "fsd50k_wav/416889.wav",
+   "name": "Hammer Hitting a Head",
+   "author": "WhiteLineFever",
+   "page": "https://freesound.org/s/416889/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "416890": {
+   "file": "fsd50k_wav/416890.wav",
+   "name": "Hammer Hitting a Head",
+   "author": "WhiteLineFever",
+   "page": "https://freesound.org/s/416890/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "417116": {
+   "file": "fsd50k_wav/417116.wav",
+   "name": "Tibetan bowl_right hit.wav",
+   "author": "dersinnsspace",
+   "page": "https://freesound.org/s/417116/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "417117": {
+   "file": "fsd50k_wav/417117.wav",
+   "name": "Tibetan bowl_left hit.wav",
+   "author": "dersinnsspace",
+   "page": "https://freesound.org/s/417117/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "419469": {
+   "file": "fsd50k_wav/419469.wav",
+   "name": "11 - coins on a table.wav",
+   "author": "14G_Panska_Vagnerova_Adela",
+   "page": "https://freesound.org/s/419469/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "419928": {
+   "file": "fsd50k_wav/419928.wav",
+   "name": "Chopping wood.wav",
+   "author": "14FPanskaSilovsky_Petr",
+   "page": "https://freesound.org/s/419928/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "420552": {
+   "file": "fsd50k_wav/420552.wav",
+   "name": "Footsteps_Snow_06.wav",
+   "author": "MarcMatthewsMusic",
+   "page": "https://freesound.org/s/420552/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "421829": {
+   "file": "fsd50k_wav/421829.wav",
+   "name": "Tibetan bowl_center hit.wav",
+   "author": "dersinnsspace",
+   "page": "https://freesound.org/s/421829/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "422756": {
+   "file": "fsd50k_wav/422756.wav",
+   "name": "Footsteps_Stone_2.wav",
+   "author": "KieranKeegan",
+   "page": "https://freesound.org/s/422756/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "422762": {
+   "file": "fsd50k_wav/422762.wav",
+   "name": "Footsteps_Stone_4.wav",
+   "author": "KieranKeegan",
+   "page": "https://freesound.org/s/422762/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "422856": {
+   "file": "fsd50k_wav/422856.wav",
+   "name": "Footsteps_Cave_01.wav",
+   "author": "IPaddeh",
+   "page": "https://freesound.org/s/422856/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "423493": {
+   "file": "fsd50k_wav/423493.wav",
+   "name": "pouring water 4.wav",
+   "author": "swordofkings128",
+   "page": "https://freesound.org/s/423493/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "423494": {
+   "file": "fsd50k_wav/423494.wav",
+   "name": "pouring water 3.wav",
+   "author": "swordofkings128",
+   "page": "https://freesound.org/s/423494/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "424381": {
+   "file": "fsd50k_wav/424381.wav",
+   "name": "Scissors cut paper",
+   "author": "Maxyspb",
+   "page": "https://freesound.org/s/424381/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "426372": {
+   "file": "fsd50k_wav/426372.wav",
+   "name": "Door Knock",
+   "author": "pbharri",
+   "page": "https://freesound.org/s/426372/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "427085": {
+   "file": "fsd50k_wav/427085.wav",
+   "name": "Forest Birds singing",
+   "author": "Maxyspb",
+   "page": "https://freesound.org/s/427085/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "427722": {
+   "file": "fsd50k_wav/427722.wav",
+   "name": "05. Suspiro madre.wav",
+   "author": "lemigoga",
+   "page": "https://freesound.org/s/427722/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "427823": {
+   "file": "fsd50k_wav/427823.wav",
+   "name": "Whoosh #1",
+   "author": "Kinoton",
+   "page": "https://freesound.org/s/427823/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "427972": {
+   "file": "fsd50k_wav/427972.wav",
+   "name": "male grunt.wav",
+   "author": "lipalearning",
+   "page": "https://freesound.org/s/427972/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "428931": {
+   "file": "fsd50k_wav/428931.wav",
+   "name": "BOLACHA",
+   "author": "PauloSilva1",
+   "page": "https://freesound.org/s/428931/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "431893": {
+   "file": "fsd50k_wav/431893.wav",
+   "name": "Walking on dust.wav",
+   "author": "JanIsAGuy",
+   "page": "https://freesound.org/s/431893/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "434143": {
+   "file": "fsd50k_wav/434143.wav",
+   "name": "Cork pop.wav",
+   "author": "mfearnley",
+   "page": "https://freesound.org/s/434143/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "50924": {
+   "file": "fsd50k_wav/50924.wav",
+   "name": "Vocal Man Hit 'Ohhh'.aif",
+   "author": "RutgerMuller",
+   "page": "https://freesound.org/s/50924/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "59992": {
+   "file": "fsd50k_wav/59992.wav",
+   "name": "Swosh Sword Swing",
+   "author": "qubodup",
+   "page": "https://freesound.org/s/59992/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "59995": {
+   "file": "fsd50k_wav/59995.wav",
+   "name": "swosh-08.flac - \"stick cutting air\"",
+   "author": "qubodup",
+   "page": "https://freesound.org/s/59995/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "60004": {
+   "file": "fsd50k_wav/60004.wav",
+   "name": "Fast Sword Swing Sound",
+   "author": "qubodup",
+   "page": "https://freesound.org/s/60004/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "60024": {
+   "file": "fsd50k_wav/60024.wav",
+   "name": "swosh swinging sword 37.flac",
+   "author": "qubodup",
+   "page": "https://freesound.org/s/60024/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "69571": {
+   "file": "fsd50k_wav/69571.wav",
+   "name": "Lions two.mp3",
+   "author": "Bidone",
+   "page": "https://freesound.org/s/69571/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "93346": {
+   "file": "fsd50k_wav/93346.wav",
+   "name": "Fabric Rip.wav",
+   "author": "fotoshop",
+   "page": "https://freesound.org/s/93346/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "95264": {
+   "file": "fsd50k_wav/95264.wav",
+   "name": "tree_creak_06.wav",
+   "author": "Department64",
+   "page": "https://freesound.org/s/95264/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "97167": {
+   "file": "fsd50k_wav/97167.wav",
+   "name": "Skinnjacka.wav",
+   "author": "Ryding",
+   "page": "https://freesound.org/s/97167/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "9886": {
+   "file": "fsd50k_wav/9886.wav",
+   "name": "WoodSaw1.wav",
+   "author": "Pingel",
+   "page": "https://freesound.org/s/9886/",
+   "licence": "CC0 1.0 (FSD50K)"
+  },
+  "anhinga": {
+   "file": "nps/nri-AnhingaEVER.mp3",
+   "name": "nri-AnhingaEVER",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-anhinga.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "artpot": {
+   "file": "nps/yell-YELLArtistPaintPots141124.mp3",
+   "name": "yell-YELLArtistPaintPots141124",
+   "author": "NPS & MSU Acoustic Atlas / Jennifer Jerrett",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-artistpaintpots.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "baldeagle": {
+   "file": "nps/nri-BaldEagleYELL.mp3",
+   "name": "nri-BaldEagleYELL",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-bald-eagle.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "bison": {
+   "file": "nps/nri-BisonYELL.mp3",
+   "name": "nri-BisonYELL",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-bison.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "bison14": {
+   "file": "nps/yell-YELLMM8K2005914Bison.mp3",
+   "name": "yell-YELLMM8K2005914Bison",
+   "author": "NPS/Shan Burson",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-bison.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "bison18": {
+   "file": "nps/yell-YELLMM8K2005918Bison.mp3",
+   "name": "yell-YELLMM8K2005918Bison",
+   "author": "NPS/Shan Burson",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-bison.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "cabinwind": {
+   "file": "nps/yell-YELLCabinSoundsWind20160912T032.mp3",
+   "name": "yell-YELLCabinSoundsWind20160912T032",
+   "author": "NPS/Peter Comley",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "coymoja": {
+   "file": "nps/nri-CoyotesMOJA.mp3",
+   "name": "nri-CoyotesMOJA",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-coyotes.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "crickets": {
+   "file": "nps/nri-Cricket.mp3",
+   "name": "nri-Cricket",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-crickets.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "dawn": {
+   "file": "nps/yell-YELLDawnChorus.mp3",
+   "name": "yell-YELLDawnChorus",
+   "author": "NPS/Jennifer Jerrett",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-dawnchorus.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "dragon": {
+   "file": "nps/yell-DragonsMouth.mp3",
+   "name": "yell-DragonsMouth",
+   "author": "NPS/David Restivo",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-dragonsmouth.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "elk1": {
+   "file": "nps/yell-ElkBugle1.mp3",
+   "name": "yell-ElkBugle1",
+   "author": "NPS/Jennifer Jerrett",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-elk.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "elk2": {
+   "file": "nps/yell-ElkBugle2.mp3",
+   "name": "yell-ElkBugle2",
+   "author": "NPS/Jennifer Jerrett",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-elk.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "elkcalf": {
+   "file": "nps/yell-YELLMJ23ElkCalf20051116.mp3",
+   "name": "yell-YELLMJ23ElkCalf20051116",
+   "author": "NPS/Jennifer Jerrett",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-elk.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "elkgrsa": {
+   "file": "nps/nri-ElkBuglingGRSA.mp3",
+   "name": "nri-ElkBuglingGRSA",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-elk.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "frogs": {
+   "file": "nps/yell-ChorusFrogs.mp3",
+   "name": "yell-ChorusFrogs",
+   "author": "NPS/Neal Herbert",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-chorusfrogs.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "gator": {
+   "file": "nps/nri-AlligatorEVER1.mp3",
+   "name": "nri-AlligatorEVER1",
+   "author": "National Park Service",
+   "page": "https://www.nps.gov/subjects/sound/sounds-alligator.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "growler": {
+   "file": "nps/yell-NorrisBlackGrowler.mp3",
+   "name": "yell-NorrisBlackGrowler",
+   "author": "NPS/Jennifer Jerrett",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-blackgrowler.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "gull": {
+   "file": "nps/588a7add-3839-4eb9-86f1-66cfd867224a.mp3",
+   "name": "588a7add-3839-4eb9-86f1-66cfd867224a",
+   "author": "National Park Service",
+   "page": "https://www.nps.gov/subjects/sound/sounds-western-gull.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "humpback": {
+   "file": "nps/nri-HumpbackGLBA.mp3",
+   "name": "nri-HumpbackGLBA",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-humpback-whale.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "kindling": {
+   "file": "nps/yell-YELLChopKindling20160913T0011.mp3",
+   "name": "yell-YELLChopKindling20160913T0011",
+   "author": "NPS/Peter Comley",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "osprey": {
+   "file": "nps/nri-OspreyGRTE.mp3",
+   "name": "nri-OspreyGRTE",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-osprey.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "owl": {
+   "file": "nps/nri-SpottedOwlYOSE.mp3",
+   "name": "nri-SpottedOwlYOSE",
+   "author": "NPS",
+   "page": "https://www.nps.gov/subjects/sound/sounds-spotted-owl.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "paintpot": {
+   "file": "nps/yell-FountainPaintPot.mp3",
+   "name": "yell-FountainPaintPot",
+   "author": "NPS/Jennifer Jerrett",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-fountainpaintpots.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "pigfrog": {
+   "file": "nps/nri-PigFrogEvergladesNP.mp3",
+   "name": "nri-PigFrogEvergladesNP",
+   "author": "National Park Service",
+   "page": "https://www.nps.gov/subjects/sound/sounds-pigfrog.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "redfox": {
+   "file": "nps/yell-YELLMJ23200837redfox.mp3",
+   "name": "yell-YELLMJ23200837redfox",
+   "author": "NPS / Shan Burson",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-redfox.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "split": {
+   "file": "nps/yell-YELLSplitLogs20160913T002.mp3",
+   "name": "yell-YELLSplitLogs20160913T002",
+   "author": "NPS/Peter Comley",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "stove": {
+   "file": "nps/yell-YELLPealeCabinWoodstove20160914T15ms.mp3",
+   "name": "yell-YELLPealeCabinWoodstove20160914T15ms",
+   "author": "NPS/Peter Comley",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "thunder": {
+   "file": "nps/nri-Thunder.mp3",
+   "name": "nri-Thunder",
+   "author": "National Park Service",
+   "page": "https://www.nps.gov/subjects/sound/sounds-thunder.htm",
+   "licence": "public domain (US National Park Service)"
+  },
+  "windtrees": {
+   "file": "nps/yell-040201LowerGeyserBasinWindInTreesBinaural01011.mp3",
+   "name": "yell-040201LowerGeyserBasinWindInTreesBinaural01011",
+   "author": "NPS/Peter Comley",
+   "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm",
+   "licence": "public domain (US National Park Service)"
+  }
+ },
+ "slots": {
+  "sw_blade": {
+   "group": "fight",
+   "label": "a sword swinging through the air",
+   "takes": [
+    {
+     "src": "59992",
+     "cut": [
+      0.038,
+      0.416
+     ],
+     "hp": 120
+    },
+    {
+     "src": "60024",
+     "cut": [
+      0.077,
+      0.557
+     ],
+     "hp": 120
+    },
+    {
+     "src": "59995",
+     "cut": [
+      0.011,
+      0.33
+     ],
+     "hp": 120
+    },
+    {
+     "src": "391952",
+     "cut": [
+      0.035,
+      0.369
+     ],
+     "hp": 120
+    },
+    {
+     "src": "60004",
+     "cut": [
+      0.023,
+      0.383
+     ],
+     "hp": 120
+    },
+    {
+     "src": "427823",
+     "cut": [
+      0.146,
+      0.477
+     ],
+     "hp": 120
+    }
+   ]
+  },
+  "sw_heavy": {
+   "group": "fight",
+   "label": "a heavy stick whooshing through the air",
+   "takes": [
+    {
+     "src": "427823",
+     "cut": [
+      0.146,
+      0.477
+     ],
+     "rate": 0.6,
+     "hp": 90
+    },
+    {
+     "src": "60024",
+     "cut": [
+      0.077,
+      0.557
+     ],
+     "rate": 0.55,
+     "hp": 90
+    },
+    {
+     "src": "59992",
+     "cut": [
+      0.038,
+      0.416
+     ],
+     "rate": 0.55,
+     "hp": 90
+    },
+    {
+     "src": "389771",
+     "cut": [
+      0.359,
+      0.591
+     ],
+     "rate": 0.7,
+     "hp": 90
+    },
+    {
+     "src": "389771",
+     "cut": [
+      1.487,
+      1.701
+     ],
+     "rate": 0.7,
+     "hp": 90
+    }
+   ]
+  },
+  "sw_knife": {
+   "group": "fight",
+   "label": "a light twig swished through the air",
+   "takes": [
+    {
+     "src": "391952",
+     "cut": [
+      0.035,
+      0.369
+     ],
+     "rate": 1.15,
+     "hp": 150
+    },
+    {
+     "src": "391446",
+     "cut": [
+      5.483,
+      5.676
+     ],
+     "hp": 150
+    },
+    {
+     "src": "391446",
+     "cut": [
+      7.193,
+      7.482
+     ],
+     "hp": 150
+    },
+    {
+     "src": "254871",
+     "cut": [
+      1.019,
+      1.326
+     ],
+     "hp": 150
+    },
+    {
+     "src": "254871",
+     "cut": [
+      2.597,
+      2.871
+     ],
+     "hp": 150
+    },
+    {
+     "src": "254871",
+     "cut": [
+      4.271,
+      4.503
+     ],
+     "hp": 150
+    }
+   ]
+  },
+  "bow_draw": {
+   "group": "fight",
+   "label": "a bow being drawn, wood creaking",
+   "takes": [
+    {
+     "src": "323558",
+     "cut": [
+      3.185,
+      3.846
+     ]
+    },
+    {
+     "src": "323558",
+     "cut": [
+      4.001,
+      4.705
+     ]
+    },
+    {
+     "src": "127555",
+     "cut": [
+      3.81,
+      4.17
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "127555",
+     "cut": [
+      4.23,
+      5.03
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "bow_loose": {
+   "group": "fight",
+   "label": "a bow string twang, arrow released",
+   "takes": [
+    {
+     "src": "394178",
+     "cut": [
+      0.062,
+      0.528
+     ]
+    },
+    {
+     "src": "394185",
+     "cut": [
+      0.083,
+      0.435
+     ]
+    },
+    {
+     "src": "394180",
+     "cut": [
+      0.008,
+      0.612
+     ]
+    }
+   ]
+  },
+  "arrow_hit": {
+   "group": "fight",
+   "label": "an arrow hitting a target, thud",
+   "takes": [
+    {
+     "src": "249160",
+     "cut": [
+      10.412,
+      10.599
+     ]
+    },
+    {
+     "src": "269484",
+     "cut": [
+      0.437,
+      0.6
+     ]
+    },
+    {
+     "src": "269484",
+     "cut": [
+      1.355,
+      1.512
+     ]
+    },
+    {
+     "src": "269484",
+     "cut": [
+      4.28,
+      4.443
+     ]
+    },
+    {
+     "src": "269484",
+     "cut": [
+      4.709,
+      4.854
+     ]
+    }
+   ]
+  },
+  "hit_flesh": {
+   "group": "fight",
+   "label": "a dull punch into a body",
+   "takes": [
+    {
+     "src": "416886",
+     "cut": [
+      0.05,
+      0.27
+     ]
+    },
+    {
+     "src": "416889",
+     "cut": [
+      0.026,
+      0.219
+     ]
+    },
+    {
+     "src": "416890",
+     "cut": [
+      0.074,
+      0.318
+     ]
+    },
+    {
+     "src": "413292",
+     "cut": [
+      6.137,
+      6.375
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "413292",
+     "cut": [
+      9.383,
+      9.561
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "413292",
+     "cut": [
+      17.306,
+      17.439
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "413292",
+     "cut": [
+      20.51,
+      20.649
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "405705",
+     "cut": [
+      0.002,
+      0.506
+     ]
+    }
+   ]
+  },
+  "hit_metal": {
+   "group": "fight",
+   "label": "a sword hitting steel armour",
+   "takes": [
+    {
+     "src": "326782",
+     "cut": [
+      0,
+      0.393
+     ],
+     "rate": 0.82
+    },
+    {
+     "src": "326841",
+     "cut": [
+      0,
+      0.291
+     ],
+     "rate": 0.82
+    },
+    {
+     "src": "326848",
+     "cut": [
+      0,
+      0.453
+     ],
+     "rate": 0.82
+    },
+    {
+     "src": "326850",
+     "cut": [
+      0,
+      0.453
+     ],
+     "rate": 0.82
+    },
+    {
+     "src": "326851",
+     "cut": [
+      0,
+      0.453
+     ],
+     "rate": 0.82
+    },
+    {
+     "src": "326795",
+     "cut": [
+      0,
+      0.372
+     ],
+     "rate": 0.82
+    },
+    {
+     "src": "326802",
+     "cut": [
+      0.317,
+      0.867
+     ],
+     "rate": 0.82
+    }
+   ]
+  },
+  "hit_bone": {
+   "group": "fight",
+   "label": "bones cracking",
+   "takes": [
+    {
+     "src": "234235",
+     "cut": [
+      1.139,
+      1.329
+     ]
+    },
+    {
+     "src": "234235",
+     "cut": [
+      2.753,
+      3.222
+     ]
+    },
+    {
+     "src": "234235",
+     "cut": [
+      3.638,
+      3.78
+     ]
+    },
+    {
+     "src": "403643",
+     "cut": [
+      0,
+      0.5
+     ]
+    },
+    {
+     "src": "144159",
+     "cut": [
+      0,
+      0.7
+     ]
+    },
+    {
+     "src": "249811",
+     "cut": [
+      1.16,
+      1.464
+     ]
+    },
+    {
+     "src": "249811",
+     "cut": [
+      3.92,
+      4.173
+     ]
+    }
+   ]
+  },
+  "hit_stone": {
+   "group": "fight",
+   "label": "a rock hitting rock",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "389692",
+       "cut": [
+        2.195,
+        2.547
+       ],
+       "rate": 0.7
+      },
+      {
+       "src": "369981",
+       "cut": [
+        0.479,
+        0.93
+       ],
+       "hp": 90,
+       "db": 2
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "389692",
+       "cut": [
+        3.803,
+        4.062
+       ],
+       "rate": 0.7
+      },
+      {
+       "src": "369981",
+       "cut": [
+        4.595,
+        5.082
+       ],
+       "hp": 90,
+       "db": 2
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "389692",
+       "cut": [
+        4.775,
+        4.908
+       ],
+       "rate": 0.7
+      },
+      {
+       "src": "369981",
+       "cut": [
+        9.545,
+        10.038
+       ],
+       "hp": 90,
+       "db": 2
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "389692",
+       "cut": [
+        5.438,
+        5.583
+       ],
+       "rate": 0.7
+      },
+      {
+       "src": "369981",
+       "cut": [
+        13.181,
+        13.479
+       ],
+       "hp": 90,
+       "db": 2
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "389692",
+       "cut": [
+        5.588,
+        5.946
+       ],
+       "rate": 0.7
+      },
+      {
+       "src": "369981",
+       "cut": [
+        16.037,
+        16.458
+       ],
+       "hp": 90,
+       "db": 2
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "389692",
+       "cut": [
+        5.966,
+        6.183
+       ],
+       "rate": 0.7
+      },
+      {
+       "src": "369981",
+       "cut": [
+        24.557,
+        24.963
+       ],
+       "hp": 90,
+       "db": 2
+      }
+     ]
+    }
+   ]
+  },
+  "hit_wood": {
+   "group": "fight",
+   "label": "a hard hit on wood",
+   "takes": [
+    {
+     "src": "386223",
+     "cut": [
+      0,
+      0.267
+     ]
+    },
+    {
+     "src": "386224",
+     "cut": [
+      0,
+      0.354
+     ]
+    },
+    {
+     "src": "386226",
+     "cut": [
+      0,
+      0.261
+     ]
+    },
+    {
+     "src": "419928",
+     "cut": [
+      0.827,
+      1.331
+     ]
+    },
+    {
+     "src": "419928",
+     "cut": [
+      5.324,
+      5.828
+     ]
+    },
+    {
+     "src": "419928",
+     "cut": [
+      6.884,
+      7.388
+     ]
+    },
+    {
+     "src": "406273",
+     "cut": [
+      0,
+      0.117
+     ]
+    }
+   ]
+  },
+  "hit_slime": {
+   "group": "fight",
+   "label": "a wet squelch",
+   "takes": [
+    {
+     "src": "148972",
+     "cut": [
+      0.17,
+      0.732
+     ]
+    },
+    {
+     "src": "402402",
+     "cut": [
+      0.011,
+      0.333
+     ]
+    },
+    {
+     "src": "186747",
+     "cut": [
+      0.002,
+      0.483
+     ]
+    },
+    {
+     "src": "234237",
+     "cut": [
+      1.802,
+      2.211
+     ]
+    },
+    {
+     "src": "234237",
+     "cut": [
+      3.122,
+      3.626
+     ]
+    },
+    {
+     "src": "234237",
+     "cut": [
+      5.633,
+      6.137
+     ]
+    },
+    {
+     "src": "234237",
+     "cut": [
+      7.223,
+      7.662
+     ]
+    }
+   ]
+  },
+  "crit": {
+   "group": "fight",
+   "label": "a very deep heavy thump",
+   "takes": [
+    {
+     "src": "400997",
+     "cut": [
+      0.254,
+      0.858
+     ]
+    },
+    {
+     "src": "400997",
+     "cut": [
+      6.035,
+      6.624
+     ]
+    },
+    {
+     "src": "400997",
+     "cut": [
+      8.795,
+      9.399
+     ]
+    },
+    {
+     "src": "400997",
+     "cut": [
+      13.949,
+      14.553
+     ]
+    },
+    {
+     "src": "401041",
+     "cut": [
+      0.299,
+      0.894
+     ]
+    },
+    {
+     "src": "401041",
+     "cut": [
+      3.614,
+      4.101
+     ]
+    }
+   ]
+  },
+  "block_wood": {
+   "group": "fight",
+   "label": "a blow on a wooden shield",
+   "takes": [
+    {
+     "src": "251424",
+     "cut": [
+      8.111,
+      8.515
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "251424",
+     "cut": [
+      10.856,
+      11.26
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "251424",
+     "cut": [
+      14.297,
+      14.701
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "426372",
+     "cut": [
+      5.537,
+      5.841
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "406271",
+     "cut": [
+      0,
+      0.231
+     ],
+     "rate": 0.75
+    },
+    {
+     "src": "406276",
+     "cut": [
+      0,
+      0.171
+     ],
+     "rate": 0.75
+    }
+   ]
+  },
+  "block_steel": {
+   "group": "fight",
+   "label": "a blow on a steel shield",
+   "takes": [
+    {
+     "src": "340493",
+     "cut": [
+      0.806,
+      1.251
+     ]
+    },
+    {
+     "src": "340493",
+     "cut": [
+      2.591,
+      2.985
+     ]
+    },
+    {
+     "src": "340493",
+     "cut": [
+      3.146,
+      3.597
+     ]
+    },
+    {
+     "src": "340493",
+     "cut": [
+      6.485,
+      6.825
+     ]
+    },
+    {
+     "src": "319529",
+     "cut": [
+      0.011,
+      0.715
+     ]
+    },
+    {
+     "src": "176227",
+     "cut": [
+      9.752,
+      10.456
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "176227",
+     "cut": [
+      12.17,
+      12.825
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "fall": {
+   "group": "fight",
+   "label": "a body falling to the ground",
+   "takes": [
+    {
+     "src": "346692",
+     "cut": [
+      0.476,
+      0.816
+     ]
+    },
+    {
+     "src": "346693",
+     "cut": [
+      0.863,
+      1.086
+     ]
+    },
+    {
+     "src": "346694",
+     "cut": [
+      0.545,
+      0.924
+     ]
+    },
+    {
+     "src": "346695",
+     "cut": [
+      0.623,
+      0.858
+     ]
+    },
+    {
+     "src": "187136",
+     "cut": [
+      0.359,
+      0.666
+     ]
+    }
+   ]
+  },
+  "step": {
+   "group": "fight",
+   "label": "a footstep on dirt",
+   "takes": [
+    {
+     "src": "353799",
+     "cut": [
+      0.323,
+      0.675
+     ]
+    },
+    {
+     "src": "353799",
+     "cut": [
+      2.282,
+      2.636
+     ]
+    },
+    {
+     "src": "353799",
+     "cut": [
+      3.314,
+      3.668
+     ]
+    },
+    {
+     "src": "353799",
+     "cut": [
+      4.181,
+      4.535
+     ]
+    },
+    {
+     "src": "353799",
+     "cut": [
+      4.295,
+      4.649
+     ]
+    },
+    {
+     "src": "353799",
+     "cut": [
+      5.282,
+      5.636
+     ]
+    },
+    {
+     "src": "431893",
+     "cut": [
+      0.662,
+      0.966
+     ]
+    },
+    {
+     "src": "431893",
+     "cut": [
+      1.493,
+      1.797
+     ]
+    },
+    {
+     "src": "431893",
+     "cut": [
+      2.756,
+      3.06
+     ]
+    },
+    {
+     "src": "431893",
+     "cut": [
+      7.001,
+      7.305
+     ]
+    }
+   ]
+  },
+  "step_heavy": {
+   "group": "fight",
+   "label": "a heavy footstep, thud",
+   "takes": [
+    {
+     "src": "405112",
+     "cut": [
+      0.128,
+      0.489
+     ],
+     "rate": 0.6,
+     "lp": 2500
+    },
+    {
+     "src": "405112",
+     "cut": [
+      3.155,
+      3.552
+     ],
+     "rate": 0.6,
+     "lp": 2500
+    },
+    {
+     "src": "405112",
+     "cut": [
+      6.506,
+      6.855
+     ],
+     "rate": 0.6,
+     "lp": 2500
+    },
+    {
+     "src": "405112",
+     "cut": [
+      7.343,
+      7.626
+     ],
+     "rate": 0.6,
+     "lp": 2500
+    },
+    {
+     "src": "332668",
+     "cut": [
+      0.035,
+      0.507
+     ]
+    }
+   ]
+  },
+  "step_snow": {
+   "group": "fight",
+   "label": "a footstep in snow",
+   "takes": [
+    {
+     "src": "420552",
+     "cut": [
+      0.062,
+      0.516
+     ]
+    },
+    {
+     "src": "420552",
+     "cut": [
+      0.617,
+      1.014
+     ]
+    },
+    {
+     "src": "420552",
+     "cut": [
+      3.014,
+      3.468
+     ]
+    },
+    {
+     "src": "420552",
+     "cut": [
+      3.764,
+      4.206
+     ]
+    },
+    {
+     "src": "420552",
+     "cut": [
+      4.874,
+      5.328
+     ]
+    }
+   ]
+  },
+  "step_stone": {
+   "group": "fight",
+   "label": "a boot on stone floor",
+   "takes": [
+    {
+     "src": "422756",
+     "cut": [
+      0.038,
+      0.186
+     ]
+    },
+    {
+     "src": "422856",
+     "cut": [
+      0.167,
+      0.571
+     ]
+    },
+    {
+     "src": "422856",
+     "cut": [
+      0.905,
+      1.309
+     ]
+    },
+    {
+     "src": "405112",
+     "cut": [
+      0.128,
+      0.482
+     ]
+    },
+    {
+     "src": "405112",
+     "cut": [
+      6.506,
+      6.855
+     ]
+    },
+    {
+     "src": "405112",
+     "cut": [
+      7.343,
+      7.626
+     ]
+    }
+   ]
+  },
+  "step_water": {
+   "group": "fight",
+   "label": "stepping in water",
+   "takes": [
+    {
+     "src": "236293",
+     "cut": [
+      1.151,
+      1.545
+     ]
+    },
+    {
+     "src": "236293",
+     "cut": [
+      1.544,
+      2.048
+     ]
+    },
+    {
+     "src": "236293",
+     "cut": [
+      5.351,
+      5.855
+     ]
+    },
+    {
+     "src": "236293",
+     "cut": [
+      7.259,
+      7.71
+     ]
+    },
+    {
+     "src": "236293",
+     "cut": [
+      18.041,
+      18.545
+     ]
+    }
+   ]
+  },
+  "wings": {
+   "group": "fight",
+   "label": "large wings flapping",
+   "takes": [
+    {
+     "src": "390558",
+     "cut": [
+      0.749,
+      1.122
+     ]
+    },
+    {
+     "src": "390558",
+     "cut": [
+      0.917,
+      1.421
+     ]
+    },
+    {
+     "src": "390558",
+     "cut": [
+      1.088,
+      1.592
+     ]
+    },
+    {
+     "src": "390556",
+     "cut": [
+      0.782,
+      1.089
+     ]
+    },
+    {
+     "src": "390556",
+     "cut": [
+      0.917,
+      1.245
+     ]
+    },
+    {
+     "src": "390556",
+     "cut": [
+      1.055,
+      1.559
+     ]
+    }
+   ]
+  },
+  "man_effort": {
+   "group": "hero",
+   "label": "a man grunting with effort",
+   "takes": [
+    {
+     "src": "218894",
+     "cut": [
+      0,
+      0.38
+     ]
+    },
+    {
+     "src": "218894",
+     "cut": [
+      2.3,
+      2.6
+     ]
+    },
+    {
+     "src": "218894",
+     "cut": [
+      4.04,
+      4.5
+     ]
+    },
+    {
+     "src": "218894",
+     "cut": [
+      6.15,
+      6.71
+     ]
+    },
+    {
+     "src": "218894",
+     "cut": [
+      8.02,
+      8.28
+     ]
+    },
+    {
+     "src": "218895",
+     "cut": [
+      0,
+      0.47
+     ]
+    },
+    {
+     "src": "218895",
+     "cut": [
+      2.6,
+      2.94
+     ]
+    },
+    {
+     "src": "218895",
+     "cut": [
+      5.75,
+      6.14
+     ]
+    },
+    {
+     "src": "218895",
+     "cut": [
+      9.71,
+      10.07
+     ]
+    },
+    {
+     "src": "218895",
+     "cut": [
+      11.11,
+      11.36
+     ]
+    },
+    {
+     "src": "344407",
+     "cut": [
+      0.167,
+      0.612
+     ]
+    },
+    {
+     "src": "344415",
+     "cut": [
+      0.149,
+      0.753
+     ]
+    }
+   ]
+  },
+  "man_hurt": {
+   "group": "hero",
+   "label": "a man grunting in pain",
+   "takes": [
+    {
+     "src": "256603",
+     "cut": [
+      0.25,
+      0.93
+     ]
+    },
+    {
+     "src": "256603",
+     "cut": [
+      3.6,
+      4.19
+     ]
+    },
+    {
+     "src": "256603",
+     "cut": [
+      6.95,
+      7.57
+     ]
+    },
+    {
+     "src": "399626",
+     "cut": [
+      0.53,
+      0.87
+     ]
+    },
+    {
+     "src": "50924",
+     "cut": [
+      0,
+      0.36
+     ]
+    }
+   ]
+  },
+  "man_death": {
+   "group": "hero",
+   "label": "a man dying groan",
+   "takes": [
+    {
+     "src": "396799",
+     "cut": [
+      0,
+      1.88
+     ]
+    },
+    {
+     "src": "166124",
+     "cut": [
+      0.38,
+      2.26
+     ]
+    }
+   ]
+  },
+  "woman_effort": {
+   "group": "hero",
+   "label": "a woman breathing out with effort",
+   "takes": [
+    {
+     "src": "414213",
+     "cut": [
+      0.536,
+      0.87
+     ]
+    },
+    {
+     "src": "427722",
+     "cut": [
+      1.22,
+      1.79
+     ]
+    },
+    {
+     "src": "176913",
+     "cut": [
+      0,
+      0.381
+     ]
+    }
+   ]
+  },
+  "woman_hurt": {
+   "group": "hero",
+   "label": "a woman gasping",
+   "takes": [
+    {
+     "src": "414213",
+     "cut": [
+      0.536,
+      0.87
+     ],
+     "rate": 0.94
+    },
+    {
+     "src": "414213",
+     "cut": [
+      0.536,
+      0.87
+     ],
+     "rate": 1.06
+    },
+    {
+     "src": "414213",
+     "cut": [
+      0.536,
+      0.87
+     ],
+     "rate": 1.0
+    }
+   ]
+  },
+  "cast_fire": {
+   "group": "magic",
+   "label": "fire whoosh, burst of flame",
+   "takes": [
+    {
+     "src": "412558",
+     "cut": [
+      0.3,
+      1.3
+     ],
+     "hp": 70
+    },
+    {
+     "src": "124372",
+     "cut": [
+      0.6,
+      1.8
+     ],
+     "hp": 70
+    },
+    {
+     "src": "249809",
+     "cut": [
+      0.15,
+      1.0
+     ],
+     "hp": 70
+    },
+    {
+     "src": "249809",
+     "cut": [
+      1.95,
+      2.9
+     ],
+     "hp": 70
+    },
+    {
+     "src": "249809",
+     "cut": [
+      2.5,
+      3.5
+     ],
+     "hp": 70
+    },
+    {
+     "src": "386385",
+     "cut": [
+      0,
+      0.75
+     ]
+    }
+   ]
+  },
+  "fire_hit": {
+   "group": "magic",
+   "label": "a burst of flame igniting",
+   "takes": [
+    {
+     "src": "386163",
+     "cut": [
+      0,
+      1.394
+     ]
+    },
+    {
+     "src": "181578",
+     "cut": [
+      1.814,
+      3.418
+     ]
+    },
+    {
+     "src": "386164",
+     "cut": [
+      0,
+      1.397
+     ]
+    },
+    {
+     "src": "386162",
+     "cut": [
+      0,
+      1.397
+     ]
+    }
+   ]
+  },
+  "fire_big": {
+   "group": "magic",
+   "label": "a big fire roaring up",
+   "takes": [
+    {
+     "src": "186374",
+     "cut": [
+      1.445,
+      2.436
+     ]
+    },
+    {
+     "src": "181578",
+     "cut": [
+      1.814,
+      4.218
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "244926",
+     "cut": [
+      2.372,
+      2.706
+     ],
+     "rate": 0.75,
+     "hp": 50
+    }
+   ]
+  },
+  "cast_hex": {
+   "group": "magic",
+   "label": "ghostly whispering",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "193812",
+       "cut": [
+        2.06,
+        3.01
+       ],
+       "rev": 1,
+       "rate": 0.75
+      },
+      {
+       "src": "396048",
+       "cut": [
+        0.32,
+        1.51
+       ],
+       "rate": 0.6,
+       "db": -5
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "193812",
+       "cut": [
+        3.01,
+        3.83
+       ],
+       "rev": 1,
+       "rate": 0.75
+      },
+      {
+       "src": "396048",
+       "cut": [
+        1.51,
+        2.31
+       ],
+       "rate": 0.6,
+       "db": -5
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "193812",
+       "cut": [
+        3.83,
+        5.03
+       ],
+       "rev": 1,
+       "rate": 0.75
+      },
+      {
+       "src": "396048",
+       "cut": [
+        0.32,
+        1.51
+       ],
+       "rate": 0.6,
+       "db": -5
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "193812",
+       "cut": [
+        6.45,
+        7.65
+       ],
+       "rev": 1,
+       "rate": 0.75
+      },
+      {
+       "src": "396048",
+       "cut": [
+        1.51,
+        2.31
+       ],
+       "rate": 0.6,
+       "db": -5
+      }
+     ]
+    }
+   ]
+  },
+  "hex_hit": {
+   "group": "magic",
+   "label": "eerie scraping strings, dark",
+   "takes": [
+    {
+     "src": "10342",
+     "cut": [
+      0.36,
+      1.14
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "10342",
+     "cut": [
+      1.14,
+      2.24
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "10362",
+     "cut": [
+      0,
+      0.94
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "10362",
+     "cut": [
+      0.94,
+      2.03
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "10360",
+     "cut": [
+      0,
+      0.98
+     ],
+     "rate": 0.6
+    }
+   ]
+  },
+  "smite": {
+   "group": "magic",
+   "label": "a small gong and a burst of fire",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "369428",
+       "cut": [
+        0.065,
+        2.049
+       ]
+      },
+      {
+       "src": "386163",
+       "cut": [
+        0,
+        0.794
+       ],
+       "db": -3
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "235459",
+       "cut": [
+        0.095,
+        2.099
+       ]
+      },
+      {
+       "src": "386385",
+       "cut": [
+        0,
+        0.537
+       ],
+       "db": -3
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "235459",
+       "cut": [
+        7.574,
+        9.578
+       ]
+      },
+      {
+       "src": "386385",
+       "cut": [
+        0,
+        0.537
+       ],
+       "db": -3
+      }
+     ]
+    }
+   ]
+  },
+  "heal": {
+   "group": "magic",
+   "label": "a soft singing bowl with chimes",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "389524",
+       "cut": [
+        0,
+        2.6
+       ]
+      },
+      {
+       "src": "118979",
+       "cut": [
+        0.365,
+        2.19
+       ],
+       "db": -9,
+       "at": 0.1
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "415136",
+       "cut": [
+        0,
+        2.603
+       ]
+      },
+      {
+       "src": "118979",
+       "cut": [
+        0.365,
+        2.19
+       ],
+       "db": -9,
+       "at": 0.1
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "421829",
+       "cut": [
+        0,
+        2.594
+       ]
+      },
+      {
+       "src": "118979",
+       "cut": [
+        0.365,
+        2.19
+       ],
+       "db": -9,
+       "at": 0.1
+      }
+     ]
+    }
+   ]
+  },
+  "ward": {
+   "group": "magic",
+   "label": "a deep singing bowl struck",
+   "takes": [
+    {
+     "src": "400605",
+     "cut": [
+      0.116,
+      2.52
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "417117",
+     "cut": [
+      0,
+      2.394
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "slam": {
+   "group": "magic",
+   "label": "a heavy clang of a shield",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "340493",
+       "cut": [
+        2.591,
+        2.985
+       ],
+       "rate": 0.75
+      },
+      {
+       "src": "400997",
+       "cut": [
+        6.035,
+        6.624
+       ]
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "340493",
+       "cut": [
+        3.146,
+        3.597
+       ],
+       "rate": 0.75
+      },
+      {
+       "src": "400997",
+       "cut": [
+        13.949,
+        14.653
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "judgement": {
+   "group": "magic",
+   "label": "a big bell struck with a heavy thud",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "353233",
+       "cut": [
+        0.122,
+        1.926
+       ],
+       "rate": 0.6
+      },
+      {
+       "src": "401041",
+       "cut": [
+        0.299,
+        0.894
+       ],
+       "db": 1
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "353233",
+       "cut": [
+        0.122,
+        1.926
+       ],
+       "rate": 0.6
+      },
+      {
+       "src": "401041",
+       "cut": [
+        3.614,
+        4.101
+       ],
+       "db": 1
+      }
+     ]
+    }
+   ]
+  },
+  "coins": {
+   "group": "ui",
+   "label": "a few coins dropped on coins",
+   "takes": [
+    {
+     "src": "400113",
+     "cut": [
+      0.311,
+      0.51
+     ]
+    },
+    {
+     "src": "400115",
+     "cut": [
+      0.185,
+      0.498
+     ]
+    },
+    {
+     "src": "349277",
+     "cut": [
+      0.095,
+      0.27
+     ]
+    },
+    {
+     "src": "363090",
+     "cut": [
+      15.68,
+      15.834
+     ]
+    },
+    {
+     "src": "363090",
+     "cut": [
+      16.814,
+      17.124
+     ]
+    },
+    {
+     "src": "363090",
+     "cut": [
+      22.922,
+      23.253
+     ]
+    },
+    {
+     "src": "419469",
+     "cut": [
+      0.245,
+      0.849
+     ]
+    },
+    {
+     "src": "419469",
+     "cut": [
+      0.413,
+      1.017
+     ]
+    },
+    {
+     "src": "419469",
+     "cut": [
+      3.065,
+      3.402
+     ]
+    }
+   ]
+  },
+  "coins_big": {
+   "group": "ui",
+   "label": "many coins falling",
+   "takes": [
+    {
+     "src": "211453",
+     "cut": [
+      0,
+      1.6
+     ],
+     "hp": 500
+    },
+    {
+     "src": "211454",
+     "cut": [
+      1.35,
+      2.86
+     ],
+     "hp": 300
+    },
+    {
+     "src": "400116",
+     "cut": [
+      0.5,
+      1.2
+     ]
+    }
+   ]
+  },
+  "get_soft": {
+   "group": "ui",
+   "label": "picking up a leather bag",
+   "takes": [
+    {
+     "src": "97167",
+     "cut": [
+      0.34,
+      0.78
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      3.79,
+      4.43
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      4.84,
+      5.43
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      7.96,
+      8.48
+     ]
+    },
+    {
+     "src": "396429",
+     "cut": [
+      0.75,
+      1.45
+     ]
+    }
+   ]
+  },
+  "get_metal": {
+   "group": "ui",
+   "label": "a metal thing picked up",
+   "takes": [
+    {
+     "src": "387957",
+     "cut": [
+      0.6,
+      1.13
+     ]
+    },
+    {
+     "src": "387957",
+     "cut": [
+      6.19,
+      6.48
+     ]
+    },
+    {
+     "src": "336591",
+     "cut": [
+      0.083,
+      0.426
+     ]
+    }
+   ]
+  },
+  "wear_cloth": {
+   "group": "ui",
+   "label": "cloth rustling",
+   "takes": [
+    {
+     "src": "280205",
+     "cut": [
+      4.034,
+      4.479
+     ],
+     "hp": 180
+    },
+    {
+     "src": "280205",
+     "cut": [
+      7.346,
+      7.677
+     ],
+     "hp": 180
+    },
+    {
+     "src": "97167",
+     "cut": [
+      7.96,
+      8.48
+     ],
+     "rate": 1.1
+    },
+    {
+     "src": "378915",
+     "cut": [
+      10.59,
+      11.0
+     ],
+     "lp": 5000
+    }
+   ]
+  },
+  "wear_leather": {
+   "group": "ui",
+   "label": "putting on a leather jacket",
+   "takes": [
+    {
+     "src": "396429",
+     "cut": [
+      0.33,
+      1.52
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      0.34,
+      0.81
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      7.96,
+      8.48
+     ]
+    }
+   ]
+  },
+  "wear_plate": {
+   "group": "ui",
+   "label": "metal plates and chain rattling",
+   "takes": [
+    {
+     "src": "189223",
+     "cut": [
+      1.96,
+      2.86
+     ]
+    },
+    {
+     "src": "189223",
+     "cut": [
+      8.7,
+      9.36
+     ]
+    },
+    {
+     "src": "189223",
+     "cut": [
+      9.36,
+      10.19
+     ]
+    }
+   ]
+  },
+  "wear_blade": {
+   "group": "ui",
+   "label": "a sword drawn from a sheath",
+   "takes": [
+    {
+     "src": "394338",
+     "cut": [
+      0.08,
+      0.78
+     ]
+    },
+    {
+     "src": "387957",
+     "cut": [
+      0.6,
+      1.13
+     ]
+    }
+   ]
+  },
+  "eat": {
+   "group": "ui",
+   "label": "biting and chewing an apple",
+   "takes": [
+    {
+     "src": "137231",
+     "cut": [
+      4.53,
+      5.19
+     ]
+    },
+    {
+     "src": "137231",
+     "cut": [
+      12.77,
+      13.16
+     ]
+    },
+    {
+     "src": "137231",
+     "cut": [
+      14.63,
+      15.09
+     ]
+    },
+    {
+     "src": "137231",
+     "cut": [
+      22.89,
+      23.24
+     ]
+    },
+    {
+     "src": "428931",
+     "cut": [
+      1.91,
+      2.51
+     ]
+    },
+    {
+     "src": "428931",
+     "cut": [
+      7.37,
+      7.63
+     ]
+    }
+   ]
+  },
+  "drink": {
+   "group": "ui",
+   "label": "a cork pulled, gulps",
+   "takes": [
+    {
+     "src": "271456",
+     "cut": [
+      9.49,
+      10.09
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "434143",
+       "cut": [
+        0.674,
+        1.078
+       ],
+       "hp": 130
+      },
+      {
+       "src": "271456",
+       "cut": [
+        9.49,
+        10.09
+       ],
+       "at": 0.35
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "434143",
+       "cut": [
+        3.464,
+        3.868
+       ],
+       "hp": 130
+      },
+      {
+       "src": "271456",
+       "cut": [
+        9.49,
+        10.09
+       ],
+       "at": 0.35
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "434143",
+       "cut": [
+        8.888,
+        9.292
+       ],
+       "hp": 130
+      },
+      {
+       "src": "271456",
+       "cut": [
+        9.49,
+        10.09
+       ],
+       "at": 0.35
+      }
+     ]
+    }
+   ]
+  },
+  "level": {
+   "group": "ui",
+   "label": "a bell rung",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "346328",
+       "cut": [
+        0,
+        2.994
+       ],
+       "rate": 0.75
+      },
+      {
+       "src": "389524",
+       "cut": [
+        0,
+        3.0
+       ],
+       "db": -2
+      }
+     ]
+    }
+   ]
+  },
+  "quest": {
+   "group": "ui",
+   "label": "a horn call, or a bell",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "353233",
+       "cut": [
+        0.122,
+        2.526
+       ],
+       "rate": 0.8
+      },
+      {
+       "src": "400605",
+       "cut": [
+        0.116,
+        2.52
+       ],
+       "db": -3
+      }
+     ]
+    }
+   ]
+  },
+  "find": {
+   "group": "ui",
+   "label": "bar chimes",
+   "takes": [
+    {
+     "src": "399234",
+     "cut": [
+      2.27,
+      4.59
+     ]
+    }
+   ]
+  },
+  "tick": {
+   "group": "ui",
+   "label": "a soft wooden tick",
+   "takes": [
+    {
+     "src": "406277",
+     "cut": [
+      0,
+      0.114
+     ],
+     "lp": 5000
+    },
+    {
+     "src": "406278",
+     "cut": [
+      0,
+      0.114
+     ],
+     "lp": 5000
+    },
+    {
+     "src": "406274",
+     "cut": [
+      0,
+      0.114
+     ],
+     "lp": 5000
+    }
+   ]
+  },
+  "rare_call": {
+   "group": "fight",
+   "label": "a deep distant animal call",
+   "takes": [
+    {
+     "src": "elkgrsa",
+     "cut": [
+      7.97,
+      9.97
+     ],
+     "rate": 0.5,
+     "lp": 1800
+    },
+    {
+     "src": "bison18",
+     "cut": [
+      9.66,
+      10.76
+     ],
+     "rate": 0.6,
+     "lp": 1500
+    },
+    {
+     "src": "gator",
+     "cut": [
+      21.57,
+      23.97
+     ],
+     "rate": 0.6,
+     "lp": 1500
+    }
+   ]
+  },
+  "f_wolf_a": {
+   "group": "f_wolf",
+   "label": "a wolf growling or barking attacking",
+   "takes": [
+    {
+     "src": "158620",
+     "cut": [
+      14.09,
+      15.07
+     ],
+     "rate": 0.85
+    },
+    {
+     "src": "158620",
+     "cut": [
+      19.1,
+      19.66
+     ],
+     "rate": 0.85
+    },
+    {
+     "src": "341178",
+     "cut": [
+      0.9,
+      2.0
+     ]
+    },
+    {
+     "src": "341178",
+     "cut": [
+      5.38,
+      6.25
+     ]
+    },
+    {
+     "src": "395921",
+     "cut": [
+      0.96,
+      1.9
+     ],
+     "rate": 0.85
+    },
+    {
+     "src": "395921",
+     "cut": [
+      5.31,
+      6.29
+     ],
+     "rate": 0.85
+    }
+   ]
+  },
+  "f_wolf_h": {
+   "group": "f_wolf",
+   "label": "a wolf growling or barking hurt",
+   "takes": [
+    {
+     "src": "118967",
+     "cut": [
+      2.04,
+      2.52
+     ],
+     "rate": 0.85
+    },
+    {
+     "src": "118967",
+     "cut": [
+      7.42,
+      8.0
+     ],
+     "rate": 0.85
+    },
+    {
+     "src": "146343",
+     "cut": [
+      0.03,
+      0.28
+     ],
+     "rate": 0.85
+    },
+    {
+     "src": "146343",
+     "cut": [
+      2.24,
+      2.49
+     ],
+     "rate": 0.85
+    }
+   ]
+  },
+  "f_wolf_d": {
+   "group": "f_wolf",
+   "label": "a wolf growling or barking dying",
+   "takes": [
+    {
+     "src": "118967",
+     "cut": [
+      7.42,
+      8.0
+     ],
+     "rate": 0.65
+    },
+    {
+     "src": "118969",
+     "cut": [
+      0.22,
+      1.6
+     ],
+     "rate": 0.65
+    }
+   ]
+  },
+  "f_jackal_a": {
+   "group": "f_jackal",
+   "label": "a coyote yelping attacking",
+   "takes": [
+    {
+     "src": "coymoja",
+     "cut": [
+      0.12,
+      0.92
+     ],
+     "rate": 0.9,
+     "hp": 200
+    },
+    {
+     "src": "coymoja",
+     "cut": [
+      0.92,
+      1.67
+     ],
+     "rate": 0.9,
+     "hp": 200
+    },
+    {
+     "src": "coymoja",
+     "cut": [
+      1.67,
+      2.64
+     ],
+     "rate": 0.9,
+     "hp": 200
+    },
+    {
+     "src": "redfox",
+     "cut": [
+      0.63,
+      1.16
+     ],
+     "rate": 0.9,
+     "hp": 200
+    },
+    {
+     "src": "redfox",
+     "cut": [
+      7.61,
+      8.05
+     ],
+     "rate": 0.9,
+     "hp": 200
+    }
+   ]
+  },
+  "f_jackal_h": {
+   "group": "f_jackal",
+   "label": "a coyote yelping hurt",
+   "takes": [
+    {
+     "src": "coymoja",
+     "cut": [
+      0.7,
+      1.07
+     ],
+     "rate": 1.1,
+     "hp": 200
+    },
+    {
+     "src": "coymoja",
+     "cut": [
+      1.07,
+      1.39
+     ],
+     "rate": 1.1,
+     "hp": 200
+    },
+    {
+     "src": "coymoja",
+     "cut": [
+      1.39,
+      1.84
+     ],
+     "rate": 1.1,
+     "hp": 200
+    }
+   ]
+  },
+  "f_jackal_d": {
+   "group": "f_jackal",
+   "label": "a coyote yelping dying",
+   "takes": [
+    {
+     "src": "redfox",
+     "cut": [
+      0.63,
+      1.16
+     ],
+     "rate": 0.7,
+     "hp": 150
+    },
+    {
+     "src": "redfox",
+     "cut": [
+      7.61,
+      8.05
+     ],
+     "rate": 0.7,
+     "hp": 150
+    }
+   ]
+  },
+  "f_cat_a": {
+   "group": "f_cat",
+   "label": "a big cat snarling attacking",
+   "takes": [
+    {
+     "src": "400575",
+     "cut": [
+      0.88,
+      1.42
+     ],
+     "rate": 0.5
+    },
+    {
+     "src": "400575",
+     "cut": [
+      7.37,
+      8.1
+     ],
+     "rate": 0.5
+    },
+    {
+     "src": "316915",
+     "cut": [
+      6.31,
+      7.03
+     ],
+     "rate": 0.48
+    },
+    {
+     "src": "316915",
+     "cut": [
+      11.86,
+      12.48
+     ],
+     "rate": 0.48
+    },
+    {
+     "src": "69571",
+     "cut": [
+      7.49,
+      8.62
+     ]
+    },
+    {
+     "src": "69571",
+     "cut": [
+      14.47,
+      15.35
+     ]
+    },
+    {
+     "src": "69571",
+     "cut": [
+      16.59,
+      17.59
+     ]
+    }
+   ]
+  },
+  "f_cat_h": {
+   "group": "f_cat",
+   "label": "a big cat snarling hurt",
+   "takes": [
+    {
+     "src": "316915",
+     "cut": [
+      6.31,
+      6.82
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "316915",
+     "cut": [
+      11.78,
+      12.29
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "400575",
+     "cut": [
+      0.88,
+      1.39
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "400575",
+     "cut": [
+      7.37,
+      7.88
+     ],
+     "rate": 0.6
+    }
+   ]
+  },
+  "f_cat_d": {
+   "group": "f_cat",
+   "label": "a big cat snarling dying",
+   "takes": [
+    {
+     "src": "146966",
+     "cut": [
+      0,
+      1.25
+     ],
+     "rate": 0.5
+    },
+    {
+     "src": "146966",
+     "cut": [
+      2.94,
+      4.12
+     ],
+     "rate": 0.5
+    },
+    {
+     "src": "69571",
+     "cut": [
+      14.47,
+      15.35
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "f_bear_a": {
+   "group": "f_bear",
+   "label": "a bear growling attacking",
+   "takes": [
+    {
+     "src": "341178",
+     "cut": [
+      0.9,
+      1.8
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "341178",
+     "cut": [
+      5.38,
+      6.25
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "341178",
+     "cut": [
+      7.02,
+      7.92
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "bison",
+     "cut": [
+      0.95,
+      2.22
+     ]
+    },
+    {
+     "src": "bison",
+     "cut": [
+      3.34,
+      4.07
+     ]
+    }
+   ]
+  },
+  "f_bear_h": {
+   "group": "f_bear",
+   "label": "a bear growling hurt",
+   "takes": [
+    {
+     "src": "bison14",
+     "cut": [
+      1.6,
+      2.13
+     ]
+    },
+    {
+     "src": "bison14",
+     "cut": [
+      2.13,
+      2.88
+     ]
+    },
+    {
+     "src": "bison14",
+     "cut": [
+      5.54,
+      6.28
+     ]
+    }
+   ]
+  },
+  "f_bear_d": {
+   "group": "f_bear",
+   "label": "a bear growling dying",
+   "takes": [
+    {
+     "src": "bison18",
+     "cut": [
+      6.18,
+      7.38
+     ],
+     "rate": 0.85
+    },
+    {
+     "src": "bison18",
+     "cut": [
+      9.66,
+      10.76
+     ],
+     "rate": 0.85
+    }
+   ]
+  },
+  "f_boar_a": {
+   "group": "f_boar",
+   "label": "a pig grunting angrily attacking",
+   "takes": [
+    {
+     "src": "233170",
+     "cut": [
+      0.083,
+      0.489
+     ]
+    },
+    {
+     "src": "233172",
+     "cut": [
+      0.134,
+      0.465
+     ]
+    },
+    {
+     "src": "233173",
+     "cut": [
+      0.908,
+      1.218
+     ]
+    },
+    {
+     "src": "233175",
+     "cut": [
+      0.812,
+      1.544
+     ]
+    }
+   ]
+  },
+  "f_boar_h": {
+   "group": "f_boar",
+   "label": "a pig grunting angrily hurt",
+   "takes": [
+    {
+     "src": "233176",
+     "cut": [
+      1.124,
+      1.755
+     ]
+    },
+    {
+     "src": "233162",
+     "cut": [
+      0.254,
+      0.858
+     ]
+    }
+   ]
+  },
+  "f_boar_d": {
+   "group": "f_boar",
+   "label": "a pig grunting angrily dying",
+   "takes": [
+    {
+     "src": "233155",
+     "cut": [
+      0.43,
+      1.95
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "233152",
+     "cut": [
+      0.35,
+      2.06
+     ],
+     "rate": 0.75
+    }
+   ]
+  },
+  "f_elk_a": {
+   "group": "f_elk",
+   "label": "an elk calling attacking",
+   "takes": [
+    {
+     "src": "elk1",
+     "cut": [
+      3.75,
+      5.15
+     ]
+    },
+    {
+     "src": "elk1",
+     "cut": [
+      6.86,
+      7.42
+     ]
+    },
+    {
+     "src": "400702",
+     "cut": [
+      6.15,
+      6.71
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "400702",
+     "cut": [
+      17.75,
+      18.24
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "f_elk_h": {
+   "group": "f_elk",
+   "label": "an elk calling hurt",
+   "takes": [
+    {
+     "src": "elkcalf",
+     "cut": [
+      6.87,
+      7.35
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "elkcalf",
+     "cut": [
+      7.87,
+      8.465
+     ],
+     "rate": 0.7
+    }
+   ]
+  },
+  "f_elk_d": {
+   "group": "f_elk",
+   "label": "an elk calling dying",
+   "takes": [
+    {
+     "src": "elk2",
+     "cut": [
+      2.48,
+      3.94
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "elk2",
+     "cut": [
+      12.93,
+      14.11
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "f_insect_a": {
+   "group": "f_insect",
+   "label": "an insect clicking and rasping attacking",
+   "takes": [
+    {
+     "src": "140327",
+     "cut": [
+      1.54,
+      2.39
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "140327",
+     "cut": [
+      10.65,
+      11.45
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "140327",
+     "cut": [
+      15.53,
+      16.13
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "140327",
+     "cut": [
+      16.13,
+      16.86
+     ],
+     "rate": 0.6
+    }
+   ]
+  },
+  "f_insect_h": {
+   "group": "f_insect",
+   "label": "an insect clicking and rasping hurt",
+   "takes": [
+    {
+     "src": "336615",
+     "cut": [
+      0.236,
+      0.54
+     ]
+    },
+    {
+     "src": "336630",
+     "cut": [
+      0.608,
+      0.99
+     ]
+    },
+    {
+     "src": "336630",
+     "cut": [
+      0.743,
+      1.147
+     ]
+    },
+    {
+     "src": "336630",
+     "cut": [
+      0.998,
+      1.233
+     ]
+    }
+   ]
+  },
+  "f_insect_d": {
+   "group": "f_insect",
+   "label": "an insect clicking and rasping dying",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "336630",
+       "cut": [
+        0.743,
+        1.251
+       ],
+       "rate": 0.7
+      },
+      {
+       "src": "140327",
+       "cut": [
+        10.39,
+        11.45
+       ],
+       "rate": 0.45,
+       "db": -2
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "336630",
+       "cut": [
+        0.998,
+        1.233
+       ],
+       "rate": 0.7
+      },
+      {
+       "src": "140327",
+       "cut": [
+        14.88,
+        15.8
+       ],
+       "rate": 0.45,
+       "db": -2
+      }
+     ]
+    }
+   ]
+  },
+  "f_snake_a": {
+   "group": "f_snake",
+   "label": "a snake hissing attacking",
+   "takes": [
+    {
+     "src": "269111",
+     "cut": [
+      0.32,
+      0.92
+     ]
+    },
+    {
+     "src": "269111",
+     "cut": [
+      0.92,
+      1.91
+     ]
+    },
+    {
+     "src": "146961",
+     "cut": [
+      0.71,
+      1.71
+     ],
+     "rate": 0.75
+    },
+    {
+     "src": "146963",
+     "cut": [
+      0.19,
+      1.0
+     ],
+     "rate": 0.75
+    }
+   ]
+  },
+  "f_snake_h": {
+   "group": "f_snake",
+   "label": "a snake hissing hurt",
+   "takes": [
+    {
+     "src": "146962",
+     "cut": [
+      0,
+      0.4
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "146962",
+     "cut": [
+      0.4,
+      0.99
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "f_snake_d": {
+   "group": "f_snake",
+   "label": "a snake hissing dying",
+   "takes": [
+    {
+     "src": "269111",
+     "cut": [
+      0.75,
+      1.92
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "146962",
+     "cut": [
+      0.12,
+      1.19
+     ],
+     "rate": 0.5
+    }
+   ]
+  },
+  "f_reptile_a": {
+   "group": "f_reptile",
+   "label": "an alligator bellowing attacking",
+   "takes": [
+    {
+     "src": "gator",
+     "cut": [
+      8.28,
+      9.67
+     ]
+    },
+    {
+     "src": "gator",
+     "cut": [
+      15.92,
+      16.99
+     ]
+    },
+    {
+     "src": "gator",
+     "cut": [
+      22.84,
+      24.28
+     ]
+    }
+   ]
+  },
+  "f_reptile_h": {
+   "group": "f_reptile",
+   "label": "an alligator bellowing hurt",
+   "takes": [
+    {
+     "src": "gator",
+     "cut": [
+      22.86,
+      23.55
+     ],
+     "rate": 1.25
+    },
+    {
+     "src": "gator",
+     "cut": [
+      23.55,
+      24.28
+     ],
+     "rate": 1.25
+    },
+    {
+     "src": "233173",
+     "cut": [
+      0.72,
+      1.315
+     ],
+     "rate": 0.7
+    }
+   ]
+  },
+  "f_reptile_d": {
+   "group": "f_reptile",
+   "label": "an alligator bellowing dying",
+   "takes": [
+    {
+     "src": "gator",
+     "cut": [
+      15.96,
+      17.94
+     ],
+     "rate": 0.75
+    },
+    {
+     "src": "gator",
+     "cut": [
+      22.97,
+      24.97
+     ],
+     "rate": 0.75
+    }
+   ]
+  },
+  "f_bird_a": {
+   "group": "f_bird",
+   "label": "a hawk or a chicken screeching attacking",
+   "takes": [
+    {
+     "src": "baldeagle",
+     "cut": [
+      0.04,
+      0.73
+     ],
+     "hp": 500
+    },
+    {
+     "src": "baldeagle",
+     "cut": [
+      0.73,
+      1.56
+     ],
+     "hp": 500
+    },
+    {
+     "src": "osprey",
+     "cut": [
+      0.03,
+      0.75
+     ],
+     "hp": 600
+    },
+    {
+     "src": "osprey",
+     "cut": [
+      2.41,
+      3.41
+     ],
+     "hp": 600
+    },
+    {
+     "src": "413826",
+     "cut": [
+      0.01,
+      1.13
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "f_bird_h": {
+   "group": "f_bird",
+   "label": "a hawk or a chicken screeching hurt",
+   "takes": [
+    {
+     "src": "gull",
+     "cut": [
+      0.09,
+      0.64
+     ],
+     "rate": 0.8,
+     "hp": 400
+    },
+    {
+     "src": "gull",
+     "cut": [
+      0.64,
+      1.23
+     ],
+     "rate": 0.8,
+     "hp": 400
+    },
+    {
+     "src": "anhinga",
+     "cut": [
+      4.28,
+      4.87
+     ]
+    }
+   ]
+  },
+  "f_bird_d": {
+   "group": "f_bird",
+   "label": "a hawk or a chicken screeching dying",
+   "takes": [
+    {
+     "src": "413826",
+     "cut": [
+      0.01,
+      1.69
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "gull",
+     "cut": [
+      0.09,
+      1.24
+     ],
+     "rate": 0.6,
+     "hp": 300
+    }
+   ]
+  },
+  "f_owl_a": {
+   "group": "f_owl",
+   "label": "an owl screeching attacking",
+   "takes": [
+    {
+     "src": "191433",
+     "cut": [
+      4.32,
+      5.19
+     ],
+     "rate": 0.85,
+     "hp": 500
+    },
+    {
+     "src": "191433",
+     "cut": [
+      9.23,
+      10.18
+     ],
+     "rate": 0.85,
+     "hp": 500
+    },
+    {
+     "src": "191433",
+     "cut": [
+      24.68,
+      25.57
+     ],
+     "rate": 0.85,
+     "hp": 500
+    },
+    {
+     "src": "owl",
+     "cut": [
+      1.86,
+      3.01
+     ]
+    }
+   ]
+  },
+  "f_owl_h": {
+   "group": "f_owl",
+   "label": "an owl screeching hurt",
+   "takes": [
+    {
+     "src": "191433",
+     "cut": [
+      4.18,
+      4.69
+     ],
+     "rate": 0.95,
+     "hp": 500
+    },
+    {
+     "src": "191433",
+     "cut": [
+      9.23,
+      9.79
+     ],
+     "rate": 0.95,
+     "hp": 500
+    }
+   ]
+  },
+  "f_owl_d": {
+   "group": "f_owl",
+   "label": "an owl screeching dying",
+   "takes": [
+    {
+     "src": "191433",
+     "cut": [
+      4.18,
+      5.19
+     ],
+     "rate": 0.6,
+     "hp": 300
+    },
+    {
+     "src": "191433",
+     "cut": [
+      9.23,
+      10.18
+     ],
+     "rate": 0.6,
+     "hp": 300
+    }
+   ]
+  },
+  "f_dragon_a": {
+   "group": "f_dragon",
+   "label": "a dragon roaring attacking",
+   "takes": [
+    {
+     "src": "185069",
+     "cut": [
+      3.96,
+      5.46
+     ]
+    },
+    {
+     "src": "185069",
+     "cut": [
+      7.49,
+      8.99
+     ]
+    },
+    {
+     "src": "185069",
+     "cut": [
+      11.48,
+      12.98
+     ]
+    },
+    {
+     "src": "69571",
+     "cut": [
+      14.47,
+      15.35
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "69571",
+     "cut": [
+      16.59,
+      17.49
+     ],
+     "rate": 0.6
+    }
+   ]
+  },
+  "f_dragon_h": {
+   "group": "f_dragon",
+   "label": "a dragon roaring hurt",
+   "takes": [
+    {
+     "src": "185069",
+     "cut": [
+      7.49,
+      8.14
+     ]
+    },
+    {
+     "src": "185069",
+     "cut": [
+      12.71,
+      13.56
+     ]
+    },
+    {
+     "src": "gator",
+     "cut": [
+      22.84,
+      23.55
+     ]
+    }
+   ]
+  },
+  "f_dragon_d": {
+   "group": "f_dragon",
+   "label": "a dragon roaring dying",
+   "takes": [
+    {
+     "src": "276577",
+     "cut": [
+      1.31,
+      3.69
+     ],
+     "rate": 0.85
+    },
+    {
+     "src": "69571",
+     "cut": [
+      14.47,
+      15.35
+     ],
+     "rate": 0.5
+    }
+   ]
+  },
+  "f_man_a": {
+   "group": "f_man",
+   "label": "a man shouting in a fight attacking",
+   "takes": [
+    {
+     "src": "427972",
+     "cut": [
+      0.55,
+      0.91
+     ]
+    },
+    {
+     "src": "427972",
+     "cut": [
+      6.79,
+      7.21
+     ]
+    },
+    {
+     "src": "427972",
+     "cut": [
+      8.11,
+      8.41
+     ]
+    },
+    {
+     "src": "427972",
+     "cut": [
+      9.18,
+      9.57
+     ]
+    },
+    {
+     "src": "427972",
+     "cut": [
+      15.28,
+      15.6
+     ]
+    },
+    {
+     "src": "218894",
+     "cut": [
+      2.3,
+      2.6
+     ],
+     "rate": 0.9
+    },
+    {
+     "src": "218894",
+     "cut": [
+      4.04,
+      4.5
+     ],
+     "rate": 0.9
+    }
+   ]
+  },
+  "f_man_h": {
+   "group": "f_man",
+   "label": "a man shouting in a fight hurt",
+   "takes": [
+    {
+     "src": "256603",
+     "cut": [
+      0.25,
+      0.93
+     ],
+     "rate": 0.93
+    },
+    {
+     "src": "256603",
+     "cut": [
+      3.6,
+      4.19
+     ],
+     "rate": 0.93
+    },
+    {
+     "src": "256603",
+     "cut": [
+      6.95,
+      7.57
+     ],
+     "rate": 0.93
+    },
+    {
+     "src": "128227",
+     "cut": [
+      1.15,
+      1.6
+     ]
+    },
+    {
+     "src": "128227",
+     "cut": [
+      2.15,
+      2.45
+     ]
+    },
+    {
+     "src": "128227",
+     "cut": [
+      8.73,
+      9.14
+     ]
+    },
+    {
+     "src": "128227",
+     "cut": [
+      10.43,
+      10.74
+     ]
+    }
+   ]
+  },
+  "f_man_d": {
+   "group": "f_man",
+   "label": "a man shouting in a fight dying",
+   "takes": [
+    {
+     "src": "345450",
+     "cut": [
+      0.04,
+      1.52
+     ]
+    },
+    {
+     "src": "396799",
+     "cut": [
+      0,
+      1.8
+     ],
+     "rate": 0.93
+    },
+    {
+     "src": "249791",
+     "cut": [
+      0.38,
+      1.59
+     ],
+     "rate": 0.9
+    }
+   ]
+  },
+  "f_woman_a": {
+   "group": "f_woman",
+   "label": "a woman shouting attacking",
+   "takes": [
+    {
+     "src": "414213",
+     "cut": [
+      0.536,
+      0.87
+     ],
+     "rate": 0.9
+    },
+    {
+     "src": "414213",
+     "cut": [
+      0.536,
+      0.87
+     ],
+     "rate": 0.84
+    },
+    {
+     "src": "340940",
+     "cut": [
+      1.85,
+      2.65
+     ],
+     "rate": 0.9,
+     "lp": 4500
+    }
+   ]
+  },
+  "f_woman_h": {
+   "group": "f_woman",
+   "label": "a woman shouting hurt",
+   "takes": [
+    {
+     "src": "384213",
+     "cut": [
+      0.65,
+      1.17
+     ],
+     "rate": 0.95
+    },
+    {
+     "src": "384213",
+     "cut": [
+      10.89,
+      11.44
+     ],
+     "rate": 0.95
+    },
+    {
+     "src": "414213",
+     "cut": [
+      0.536,
+      0.87
+     ],
+     "rate": 0.95
+    }
+   ]
+  },
+  "f_woman_d": {
+   "group": "f_woman",
+   "label": "a woman shouting dying",
+   "takes": [
+    {
+     "src": "384213",
+     "cut": [
+      0.65,
+      1.17
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "241591",
+     "cut": [
+      0.42,
+      1.61
+     ],
+     "rate": 0.85
+    }
+   ]
+  },
+  "f_goblin_a": {
+   "group": "f_goblin",
+   "label": "a small goblin creature snarling attacking",
+   "takes": [
+    {
+     "src": "371279",
+     "cut": [
+      6.03,
+      6.68
+     ]
+    },
+    {
+     "src": "371279",
+     "cut": [
+      6.68,
+      7.26
+     ]
+    },
+    {
+     "src": "371279",
+     "cut": [
+      10.33,
+      11.18
+     ]
+    },
+    {
+     "src": "270590",
+     "cut": [
+      1.06,
+      1.36
+     ]
+    },
+    {
+     "src": "218893",
+     "cut": [
+      0.01,
+      0.57
+     ],
+     "rate": 1.25
+    },
+    {
+     "src": "218893",
+     "cut": [
+      5.92,
+      6.54
+     ],
+     "rate": 1.25
+    }
+   ]
+  },
+  "f_goblin_h": {
+   "group": "f_goblin",
+   "label": "a small goblin creature snarling hurt",
+   "takes": [
+    {
+     "src": "372531",
+     "cut": [
+      0,
+      0.7
+     ],
+     "rate": 1.2
+    },
+    {
+     "src": "218893",
+     "cut": [
+      0.01,
+      0.57
+     ],
+     "rate": 1.35
+    },
+    {
+     "src": "218893",
+     "cut": [
+      5.92,
+      6.52
+     ],
+     "rate": 1.35
+    }
+   ]
+  },
+  "f_goblin_d": {
+   "group": "f_goblin",
+   "label": "a small goblin creature snarling dying",
+   "takes": [
+    {
+     "src": "218895",
+     "cut": [
+      0,
+      0.47
+     ],
+     "rate": 1.3
+    },
+    {
+     "src": "218895",
+     "cut": [
+      1.17,
+      1.6
+     ],
+     "rate": 1.3
+    }
+   ]
+  },
+  "f_brute_a": {
+   "group": "f_brute",
+   "label": "an ogre grunting attacking",
+   "takes": [
+    {
+     "src": "329908",
+     "cut": [
+      1.58,
+      2.57
+     ],
+     "rate": 0.66
+    },
+    {
+     "src": "329908",
+     "cut": [
+      2.71,
+      3.7
+     ],
+     "rate": 0.66
+    },
+    {
+     "src": "329908",
+     "cut": [
+      4.51,
+      5.29
+     ],
+     "rate": 0.66
+    },
+    {
+     "src": "427972",
+     "cut": [
+      6.79,
+      7.21
+     ],
+     "rate": 0.62
+    },
+    {
+     "src": "427972",
+     "cut": [
+      15.28,
+      15.6
+     ],
+     "rate": 0.62
+    },
+    {
+     "src": "218893",
+     "cut": [
+      0.01,
+      0.57
+     ],
+     "rate": 0.75
+    },
+    {
+     "src": "218893",
+     "cut": [
+      5.92,
+      6.54
+     ],
+     "rate": 0.75
+    }
+   ]
+  },
+  "f_brute_h": {
+   "group": "f_brute",
+   "label": "an ogre grunting hurt",
+   "takes": [
+    {
+     "src": "128227",
+     "cut": [
+      2.15,
+      2.45
+     ],
+     "rate": 0.66
+    },
+    {
+     "src": "128227",
+     "cut": [
+      8.73,
+      9.14
+     ],
+     "rate": 0.66
+    },
+    {
+     "src": "128227",
+     "cut": [
+      10.43,
+      10.74
+     ],
+     "rate": 0.66
+    },
+    {
+     "src": "256603",
+     "cut": [
+      0.25,
+      0.811
+     ],
+     "rate": 0.66
+    },
+    {
+     "src": "256603",
+     "cut": [
+      6.95,
+      7.511
+     ],
+     "rate": 0.66
+    }
+   ]
+  },
+  "f_brute_d": {
+   "group": "f_brute",
+   "label": "an ogre grunting dying",
+   "takes": [
+    {
+     "src": "166124",
+     "cut": [
+      0.38,
+      2.116
+     ],
+     "rate": 0.62
+    },
+    {
+     "src": "396799",
+     "cut": [
+      0,
+      1.68
+     ],
+     "rate": 0.6
+    }
+   ]
+  },
+  "f_undead_a": {
+   "group": "f_undead",
+   "label": "a zombie moaning attacking",
+   "takes": [
+    {
+     "src": "196723",
+     "cut": [
+      0.09,
+      1.09
+     ]
+    },
+    {
+     "src": "196723",
+     "cut": [
+      1.09,
+      2.03
+     ]
+    },
+    {
+     "src": "196718",
+     "cut": [
+      0.19,
+      1.57
+     ]
+    },
+    {
+     "src": "377337",
+     "cut": [
+      1.23,
+      2.37
+     ]
+    },
+    {
+     "src": "377337",
+     "cut": [
+      2.37,
+      3.32
+     ]
+    }
+   ]
+  },
+  "f_undead_h": {
+   "group": "f_undead",
+   "label": "a zombie moaning hurt",
+   "takes": [
+    {
+     "src": "196720",
+     "cut": [
+      0.26,
+      0.84
+     ]
+    },
+    {
+     "src": "196721",
+     "cut": [
+      1.52,
+      2.37
+     ]
+    },
+    {
+     "src": "196721",
+     "cut": [
+      2.41,
+      3.26
+     ]
+    }
+   ]
+  },
+  "f_undead_d": {
+   "group": "f_undead",
+   "label": "a zombie moaning dying",
+   "takes": [
+    {
+     "src": "196723",
+     "cut": [
+      0.09,
+      2.19
+     ],
+     "rate": 0.75
+    },
+    {
+     "src": "196721",
+     "cut": [
+      0.31,
+      2.41
+     ],
+     "rate": 0.75
+    }
+   ]
+  },
+  "f_ghost_a": {
+   "group": "f_ghost",
+   "label": "a ghostly wail attacking",
+   "takes": [
+    {
+     "src": "10347",
+     "cut": [
+      1.52,
+      2.795
+     ],
+     "rate": 0.85
+    },
+    {
+     "layers": [
+      {
+       "src": "10360",
+       "cut": [
+        0,
+        0.98
+       ],
+       "rate": 0.75
+      },
+      {
+       "src": "396048",
+       "cut": [
+        0.32,
+        1.22
+       ],
+       "rate": 0.6
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "10360",
+       "cut": [
+        0.98,
+        1.7
+       ],
+       "rate": 0.75
+      },
+      {
+       "src": "396048",
+       "cut": [
+        1.51,
+        2.31
+       ],
+       "rate": 0.6
+      }
+     ]
+    }
+   ]
+  },
+  "f_ghost_h": {
+   "group": "f_ghost",
+   "label": "a ghostly wail hurt",
+   "takes": [
+    {
+     "src": "10342",
+     "cut": [
+      0.36,
+      0.91
+     ]
+    },
+    {
+     "src": "10342",
+     "cut": [
+      0.91,
+      1.56
+     ]
+    },
+    {
+     "src": "10347",
+     "cut": [
+      2.91,
+      3.61
+     ]
+    }
+   ]
+  },
+  "f_ghost_d": {
+   "group": "f_ghost",
+   "label": "a ghostly wail dying",
+   "takes": [
+    {
+     "src": "10347",
+     "cut": [
+      2.03,
+      3.71
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "10360",
+     "cut": [
+      0,
+      1.96
+     ],
+     "rate": 0.7
+    }
+   ]
+  },
+  "f_stone_a": {
+   "group": "f_stone",
+   "label": "heavy stones grinding attacking",
+   "takes": [
+    {
+     "src": "188204",
+     "cut": [
+      17.16,
+      17.835
+     ],
+     "rate": 0.45
+    },
+    {
+     "src": "188204",
+     "cut": [
+      23.34,
+      24.015
+     ],
+     "rate": 0.45
+    },
+    {
+     "src": "188204",
+     "cut": [
+      24.21,
+      24.885
+     ],
+     "rate": 0.45
+    },
+    {
+     "src": "390858",
+     "cut": [
+      0,
+      0.75
+     ],
+     "rate": 0.5
+    }
+   ]
+  },
+  "f_stone_h": {
+   "group": "f_stone",
+   "label": "heavy stones grinding hurt",
+   "takes": [
+    {
+     "src": "204110",
+     "cut": [
+      2.498,
+      2.958
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "204110",
+     "cut": [
+      2.924,
+      3.428
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "369981",
+     "cut": [
+      9.545,
+      10.038
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "369981",
+     "cut": [
+      24.557,
+      24.963
+     ],
+     "rate": 0.7
+    }
+   ]
+  },
+  "f_stone_d": {
+   "group": "f_stone",
+   "label": "heavy stones grinding dying",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "204110",
+       "cut": [
+        2.04,
+        3.44
+       ],
+       "rate": 0.5
+      },
+      {
+       "src": "369981",
+       "cut": [
+        9.545,
+        10.038
+       ],
+       "rate": 0.55,
+       "db": 1
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "204110",
+       "cut": [
+        2.04,
+        3.44
+       ],
+       "rate": 0.5
+      },
+      {
+       "src": "369981",
+       "cut": [
+        24.557,
+        24.963
+       ],
+       "rate": 0.55,
+       "db": 1
+      }
+     ]
+    }
+   ]
+  },
+  "f_iron_a": {
+   "group": "f_iron",
+   "label": "heavy rusty metal groaning attacking",
+   "takes": [
+    {
+     "src": "399449",
+     "cut": [
+      0,
+      1.05
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "399453",
+     "cut": [
+      1.99,
+      2.89
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "394673",
+     "cut": [
+      7.82,
+      8.57
+     ],
+     "rate": 0.5
+    },
+    {
+     "src": "394673",
+     "cut": [
+      8.85,
+      9.6
+     ],
+     "rate": 0.5
+    }
+   ]
+  },
+  "f_iron_d": {
+   "group": "f_iron",
+   "label": "heavy rusty metal groaning dying",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "399453",
+       "cut": [
+        0,
+        1.26
+       ],
+       "rate": 0.45
+      },
+      {
+       "src": "340498",
+       "cut": [
+        1.565,
+        2.097
+       ],
+       "rate": 0.55,
+       "at": 0.5
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "399453",
+       "cut": [
+        0,
+        1.26
+       ],
+       "rate": 0.45
+      },
+      {
+       "src": "340498",
+       "cut": [
+        3.203,
+        3.906
+       ],
+       "rate": 0.55,
+       "at": 0.5
+      }
+     ]
+    }
+   ]
+  },
+  "f_treant_a": {
+   "group": "f_treant",
+   "label": "old wood creaking and groaning attacking",
+   "takes": [
+    {
+     "src": "273466",
+     "cut": [
+      0.96,
+      2.01
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "273466",
+     "cut": [
+      2.16,
+      3.21
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "159645",
+     "cut": [
+      0.66,
+      1.01
+     ],
+     "rate": 0.55
+    },
+    {
+     "src": "159645",
+     "cut": [
+      4.16,
+      4.985
+     ],
+     "rate": 0.55
+    },
+    {
+     "src": "159645",
+     "cut": [
+      5.4,
+      6.19
+     ],
+     "rate": 0.55
+    }
+   ]
+  },
+  "f_treant_h": {
+   "group": "f_treant",
+   "label": "old wood creaking and groaning hurt",
+   "takes": [
+    {
+     "src": "354098",
+     "cut": [
+      1,
+      1.8
+     ]
+    },
+    {
+     "src": "354098",
+     "cut": [
+      3,
+      3.8
+     ]
+    },
+    {
+     "src": "354098",
+     "cut": [
+      5,
+      5.8
+     ]
+    },
+    {
+     "src": "109359",
+     "cut": [
+      1.031,
+      1.407
+     ]
+    },
+    {
+     "src": "109359",
+     "cut": [
+      1.58,
+      2.184
+     ]
+    }
+   ]
+  },
+  "f_treant_d": {
+   "group": "f_treant",
+   "label": "old wood creaking and groaning dying",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "354098",
+       "cut": [
+        4,
+        6.2
+       ],
+       "rate": 0.8
+      },
+      {
+       "src": "249158",
+       "cut": [
+        1.673,
+        1.911
+       ],
+       "rate": 0.7,
+       "at": 0.9
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "354098",
+       "cut": [
+        6.5,
+        8.7
+       ],
+       "rate": 0.8
+      },
+      {
+       "src": "249158",
+       "cut": [
+        1.673,
+        1.911
+       ],
+       "rate": 0.7,
+       "at": 0.9
+      }
+     ]
+    }
+   ]
+  },
+  "f_ooze_a": {
+   "group": "f_ooze",
+   "label": "mud bubbling and squelching attacking",
+   "takes": [
+    {
+     "src": "paintpot",
+     "cut": [
+      30.31,
+      30.5
+     ]
+    },
+    {
+     "src": "paintpot",
+     "cut": [
+      47.58,
+      48.12
+     ]
+    },
+    {
+     "src": "paintpot",
+     "cut": [
+      96.55,
+      96.86
+     ]
+    },
+    {
+     "src": "paintpot",
+     "cut": [
+      114.01,
+      114.35
+     ]
+    },
+    {
+     "src": "artpot",
+     "cut": [
+      70.64,
+      70.99
+     ]
+    },
+    {
+     "src": "artpot",
+     "cut": [
+      88.77,
+      89.07
+     ]
+    }
+   ]
+  },
+  "f_ooze_h": {
+   "group": "f_ooze",
+   "label": "mud bubbling and squelching hurt",
+   "takes": [
+    {
+     "src": "234237",
+     "cut": [
+      2.77,
+      3.37
+     ]
+    },
+    {
+     "src": "234237",
+     "cut": [
+      5.51,
+      6.06
+     ]
+    },
+    {
+     "src": "234237",
+     "cut": [
+      7.16,
+      7.56
+     ]
+    }
+   ]
+  },
+  "f_sea_a": {
+   "group": "f_sea",
+   "label": "a deep sea monster call attacking",
+   "takes": [
+    {
+     "src": "humpback",
+     "cut": [
+      0.17,
+      1.47
+     ]
+    },
+    {
+     "src": "humpback",
+     "cut": [
+      2.52,
+      3.6
+     ]
+    },
+    {
+     "src": "humpback",
+     "cut": [
+      5.1,
+      6.55
+     ]
+    },
+    {
+     "src": "dragon",
+     "cut": [
+      43.98,
+      45.33
+     ]
+    },
+    {
+     "src": "dragon",
+     "cut": [
+      53.76,
+      54.41
+     ]
+    }
+   ]
+  },
+  "f_sea_h": {
+   "group": "f_sea",
+   "label": "a deep sea monster call hurt",
+   "takes": [
+    {
+     "src": "humpback",
+     "cut": [
+      0.17,
+      0.62
+     ],
+     "rate": 1.2
+    },
+    {
+     "src": "humpback",
+     "cut": [
+      5.7,
+      6.49
+     ],
+     "rate": 1.2
+    },
+    {
+     "src": "pigfrog",
+     "cut": [
+      0.66,
+      1.22
+     ],
+     "rate": 0.7
+    }
+   ]
+  },
+  "f_sea_d": {
+   "group": "f_sea",
+   "label": "a deep sea monster call dying",
+   "takes": [
+    {
+     "src": "humpback",
+     "cut": [
+      0.17,
+      1.47
+     ],
+     "rate": 0.7
+    },
+    {
+     "src": "humpback",
+     "cut": [
+      5.1,
+      7.06
+     ],
+     "rate": 0.7
+    }
+   ]
+  },
+  "f_worm_a": {
+   "group": "f_worm",
+   "label": "a huge burrowing beast rumbling attacking",
+   "takes": [
+    {
+     "src": "gator",
+     "cut": [
+      15.92,
+      16.82
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "gator",
+     "cut": [
+      22.84,
+      23.74
+     ],
+     "rate": 0.6
+    },
+    {
+     "src": "dragon",
+     "cut": [
+      43.98,
+      45.18
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "dragon",
+     "cut": [
+      53.76,
+      54.63
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "185069",
+     "cut": [
+      7.49,
+      8.54
+     ],
+     "rate": 0.7
+    }
+   ]
+  },
+  "f_worm_h": {
+   "group": "f_worm",
+   "label": "a huge burrowing beast rumbling hurt",
+   "takes": [
+    {
+     "src": "185069",
+     "cut": [
+      7.49,
+      8.14
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "185069",
+     "cut": [
+      12.71,
+      13.39
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "f_worm_d": {
+   "group": "f_worm",
+   "label": "a huge burrowing beast rumbling dying",
+   "takes": [
+    {
+     "src": "gator",
+     "cut": [
+      22.18,
+      23.58
+     ],
+     "rate": 0.5
+    },
+    {
+     "src": "276577",
+     "cut": [
+      1.31,
+      3.27
+     ],
+     "rate": 0.7
+    }
+   ]
+  },
+  "f_demon_a": {
+   "group": "f_demon",
+   "label": "a demon growling attacking",
+   "takes": [
+    {
+     "src": "341178",
+     "cut": [
+      5.38,
+      6.13
+     ],
+     "rate": 0.5
+    },
+    {
+     "src": "341178",
+     "cut": [
+      7.02,
+      7.77
+     ],
+     "rate": 0.5
+    },
+    {
+     "src": "218893",
+     "cut": [
+      0.01,
+      0.57
+     ],
+     "rate": 0.55
+    },
+    {
+     "src": "218893",
+     "cut": [
+      5.92,
+      6.54
+     ],
+     "rate": 0.55
+    },
+    {
+     "src": "218893",
+     "cut": [
+      7.69,
+      8.44
+     ],
+     "rate": 0.55
+    },
+    {
+     "src": "154637",
+     "cut": [
+      5.38,
+      6.58
+     ],
+     "rate": 0.8
+    }
+   ]
+  },
+  "f_demon_h": {
+   "group": "f_demon",
+   "label": "a demon growling hurt",
+   "takes": [
+    {
+     "src": "218893",
+     "cut": [
+      0.01,
+      0.562
+     ],
+     "rate": 0.65
+    },
+    {
+     "src": "218893",
+     "cut": [
+      5.92,
+      6.473
+     ],
+     "rate": 0.65
+    },
+    {
+     "src": "218893",
+     "cut": [
+      10.96,
+      11.25
+     ],
+     "rate": 0.65
+    }
+   ]
+  },
+  "f_demon_d": {
+   "group": "f_demon",
+   "label": "a demon growling dying",
+   "takes": [
+    {
+     "src": "276577",
+     "cut": [
+      1.31,
+      3.41
+     ],
+     "rate": 0.75
+    },
+    {
+     "src": "166124",
+     "cut": [
+      0.38,
+      1.78
+     ],
+     "rate": 0.5
+    }
+   ]
+  },
+  "t_mine": {
+   "group": "t_mining",
+   "label": "a pickaxe striking stone",
+   "takes": [
+    {
+     "layers": [
+      {
+       "src": "321889",
+       "cut": [
+        10.856,
+        11.36
+       ],
+       "db": -7,
+       "hp": 600
+      },
+      {
+       "src": "369981",
+       "cut": [
+        0.479,
+        0.93
+       ]
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "321889",
+       "cut": [
+        14.441,
+        14.945
+       ],
+       "db": -7,
+       "hp": 600
+      },
+      {
+       "src": "369981",
+       "cut": [
+        4.595,
+        5.082
+       ]
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "321889",
+       "cut": [
+        17.693,
+        18.197
+       ],
+       "db": -7,
+       "hp": 600
+      },
+      {
+       "src": "369981",
+       "cut": [
+        9.545,
+        10.038
+       ]
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "321889",
+       "cut": [
+        18.191,
+        18.695
+       ],
+       "db": -7,
+       "hp": 600
+      },
+      {
+       "src": "369981",
+       "cut": [
+        13.181,
+        13.479
+       ]
+      }
+     ]
+    },
+    {
+     "layers": [
+      {
+       "src": "321889",
+       "cut": [
+        23.786,
+        24.29
+       ],
+       "db": -7,
+       "hp": 600
+      },
+      {
+       "src": "369981",
+       "cut": [
+        24.557,
+        24.963
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "t_crumbs": {
+   "group": "t_mining",
+   "label": "small stones falling",
+   "takes": [
+    {
+     "src": "204110",
+     "cut": [
+      0.35,
+      0.9
+     ]
+    },
+    {
+     "src": "204110",
+     "cut": [
+      2.03,
+      2.66
+     ]
+    },
+    {
+     "src": "204110",
+     "cut": [
+      2.68,
+      3.46
+     ]
+    },
+    {
+     "src": "369981",
+     "cut": [
+      9.545,
+      10.038
+     ],
+     "rate": 1.4
+    },
+    {
+     "src": "369981",
+     "cut": [
+      24.557,
+      24.963
+     ],
+     "rate": 1.4
+    }
+   ]
+  },
+  "t_axe": {
+   "group": "t_woodcutting",
+   "label": "an axe chopping into a tree",
+   "takes": [
+    {
+     "src": "split",
+     "cut": [
+      2.354,
+      2.958
+     ]
+    },
+    {
+     "src": "split",
+     "cut": [
+      18.545,
+      18.834
+     ]
+    },
+    {
+     "src": "split",
+     "cut": [
+      33.386,
+      33.99
+     ]
+    },
+    {
+     "src": "kindling",
+     "cut": [
+      3.131,
+      3.618
+     ]
+    },
+    {
+     "src": "kindling",
+     "cut": [
+      11.828,
+      12.285
+     ]
+    },
+    {
+     "src": "kindling",
+     "cut": [
+      15.002,
+      15.462
+     ]
+    },
+    {
+     "src": "386222",
+     "cut": [
+      3.005,
+      3.357
+     ]
+    },
+    {
+     "src": "386222",
+     "cut": [
+      8.945,
+      9.234
+     ]
+    },
+    {
+     "src": "386222",
+     "cut": [
+      12.065,
+      12.237
+     ]
+    },
+    {
+     "src": "386222",
+     "cut": [
+      15.026,
+      15.27
+     ]
+    },
+    {
+     "src": "419928",
+     "cut": [
+      0.827,
+      1.331
+     ]
+    },
+    {
+     "src": "419928",
+     "cut": [
+      5.324,
+      5.828
+     ]
+    },
+    {
+     "src": "419928",
+     "cut": [
+      6.884,
+      7.388
+     ]
+    }
+   ]
+  },
+  "t_creak": {
+   "group": "t_woodcutting",
+   "label": "a tree creaking",
+   "takes": [
+    {
+     "src": "95264",
+     "cut": [
+      6.84,
+      8.29
+     ]
+    },
+    {
+     "src": "95264",
+     "cut": [
+      8.86,
+      9.83
+     ]
+    },
+    {
+     "src": "95264",
+     "cut": [
+      14.8,
+      15.41
+     ]
+    }
+   ]
+  },
+  "t_sickle": {
+   "group": "t_herbalism",
+   "label": "cutting through grass stems",
+   "takes": [
+    {
+     "src": "140776",
+     "cut": [
+      4.14,
+      4.64
+     ]
+    },
+    {
+     "src": "140776",
+     "cut": [
+      5.6,
+      6.12
+     ]
+    },
+    {
+     "src": "140776",
+     "cut": [
+      6.91,
+      7.36
+     ]
+    },
+    {
+     "src": "140776",
+     "cut": [
+      7.36,
+      7.86
+     ]
+    },
+    {
+     "src": "140776",
+     "cut": [
+      9.34,
+      9.74
+     ]
+    },
+    {
+     "src": "411070",
+     "cut": [
+      1.85,
+      2.2
+     ]
+    },
+    {
+     "src": "411070",
+     "cut": [
+      7.2,
+      7.67
+     ]
+    }
+   ]
+  },
+  "t_cast": {
+   "group": "t_fishing",
+   "label": "a fishing rod whipped through the air",
+   "takes": [
+    {
+     "src": "254871",
+     "cut": [
+      1.019,
+      1.326
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "254871",
+     "cut": [
+      2.597,
+      2.871
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "254871",
+     "cut": [
+      4.271,
+      4.503
+     ],
+     "rate": 0.8
+    },
+    {
+     "src": "60024",
+     "cut": [
+      0.077,
+      0.557
+     ],
+     "rate": 0.9
+    }
+   ]
+  },
+  "t_reel": {
+   "group": "t_fishing",
+   "label": "a ratchet clicking",
+   "takes": [
+    {
+     "src": "171233",
+     "cut": [
+      0.07,
+      0.9
+     ]
+    },
+    {
+     "src": "171233",
+     "cut": [
+      1.65,
+      2.42
+     ]
+    },
+    {
+     "src": "171233",
+     "cut": [
+      3.02,
+      3.8
+     ]
+    },
+    {
+     "src": "193058",
+     "cut": [
+      0.095,
+      0.324
+     ]
+    }
+   ]
+  },
+  "t_plop": {
+   "group": "t_fishing",
+   "label": "a small plop into water",
+   "takes": [
+    {
+     "src": "389518",
+     "cut": [
+      5.603,
+      6.207
+     ]
+    },
+    {
+     "src": "389518",
+     "cut": [
+      8.108,
+      8.712
+     ]
+    },
+    {
+     "src": "389518",
+     "cut": [
+      11.027,
+      11.493
+     ]
+    },
+    {
+     "src": "389518",
+     "cut": [
+      14.708,
+      15.312
+     ]
+    },
+    {
+     "src": "166972",
+     "cut": [
+      0.026,
+      0.288
+     ]
+    }
+   ]
+  },
+  "t_splash": {
+   "group": "t_fishing",
+   "label": "a splash of water",
+   "takes": [
+    {
+     "src": "164594",
+     "cut": [
+      0.134,
+      0.42
+     ]
+    },
+    {
+     "src": "164595",
+     "cut": [
+      0.962,
+      1.29
+     ]
+    },
+    {
+     "src": "404829",
+     "cut": [
+      0.032,
+      0.366
+     ]
+    },
+    {
+     "src": "316579",
+     "cut": [
+      0.248,
+      0.612
+     ]
+    }
+   ]
+  },
+  "t_skin": {
+   "group": "t_skinning",
+   "label": "a knife cutting through hide",
+   "takes": [
+    {
+     "src": "172624",
+     "cut": [
+      3.8,
+      4.38
+     ]
+    },
+    {
+     "src": "172624",
+     "cut": [
+      4.38,
+      4.96
+     ]
+    },
+    {
+     "src": "172624",
+     "cut": [
+      4.96,
+      5.35
+     ]
+    },
+    {
+     "src": "93346",
+     "cut": [
+      0.59,
+      1.09
+     ]
+    },
+    {
+     "src": "93346",
+     "cut": [
+      1.09,
+      1.56
+     ]
+    },
+    {
+     "src": "378915",
+     "cut": [
+      4.09,
+      4.69
+     ]
+    },
+    {
+     "src": "378915",
+     "cut": [
+      6.68,
+      7.25
+     ]
+    },
+    {
+     "src": "378915",
+     "cut": [
+      10.59,
+      11.0
+     ]
+    }
+   ]
+  },
+  "t_anvil": {
+   "group": "t_smithing",
+   "label": "a hammer striking hot steel on an anvil",
+   "takes": [
+    {
+     "src": "386116",
+     "cut": [
+      0,
+      0.519
+     ]
+    },
+    {
+     "src": "386119",
+     "cut": [
+      0,
+      0.498
+     ]
+    },
+    {
+     "src": "386122",
+     "cut": [
+      0,
+      0.51
+     ]
+    },
+    {
+     "src": "386108",
+     "cut": [
+      0,
+      0.957
+     ]
+    },
+    {
+     "src": "386105",
+     "cut": [
+      0,
+      1.094
+     ]
+    },
+    {
+     "src": "386129",
+     "cut": [
+      0,
+      0.819
+     ]
+    }
+   ]
+  },
+  "t_saw": {
+   "group": "t_woodworking",
+   "label": "a hand saw cutting wood",
+   "takes": [
+    {
+     "src": "404060",
+     "cut": [
+      1.81,
+      2.39
+     ]
+    },
+    {
+     "src": "404060",
+     "cut": [
+      12.72,
+      13.08
+     ]
+    },
+    {
+     "src": "404060",
+     "cut": [
+      13.08,
+      13.59
+     ]
+    },
+    {
+     "src": "404060",
+     "cut": [
+      13.59,
+      13.95
+     ]
+    },
+    {
+     "src": "404060",
+     "cut": [
+      19.65,
+      20.02
+     ]
+    },
+    {
+     "src": "9886",
+     "cut": [
+      11.15,
+      11.58
+     ]
+    },
+    {
+     "src": "9886",
+     "cut": [
+      11.69,
+      12.01
+     ]
+    }
+   ]
+  },
+  "t_awl": {
+   "group": "t_leatherworking",
+   "label": "leather creaking and a small thud",
+   "takes": [
+    {
+     "src": "127555",
+     "cut": [
+      2.72,
+      2.98
+     ]
+    },
+    {
+     "src": "127555",
+     "cut": [
+      3.51,
+      3.75
+     ]
+    },
+    {
+     "src": "127555",
+     "cut": [
+      3.81,
+      4.17
+     ]
+    },
+    {
+     "src": "127555",
+     "cut": [
+      4.23,
+      4.78
+     ]
+    },
+    {
+     "src": "127555",
+     "cut": [
+      4.78,
+      5.23
+     ]
+    }
+   ]
+  },
+  "t_tap": {
+   "group": "t_leatherworking",
+   "label": "a mallet tapping leather",
+   "takes": [
+    {
+     "src": "262000",
+     "cut": [
+      0.323,
+      0.577
+     ],
+     "rate": 0.8,
+     "lp": 3500
+    },
+    {
+     "src": "262000",
+     "cut": [
+      1.07,
+      1.324
+     ],
+     "rate": 0.8,
+     "lp": 3500
+    },
+    {
+     "src": "262000",
+     "cut": [
+      1.85,
+      2.104
+     ],
+     "rate": 0.8,
+     "lp": 3500
+    },
+    {
+     "src": "262000",
+     "cut": [
+      8.963,
+      9.217
+     ],
+     "rate": 0.8,
+     "lp": 3500
+    }
+   ]
+  },
+  "t_needle": {
+   "group": "t_tailoring",
+   "label": "thread drawn through cloth",
+   "takes": [
+    {
+     "src": "97167",
+     "cut": [
+      0.34,
+      0.68
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      1.06,
+      1.61
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      3.74,
+      4.1
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      4.1,
+      4.61
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      4.62,
+      5.18
+     ]
+    },
+    {
+     "src": "97167",
+     "cut": [
+      7.96,
+      8.48
+     ]
+    }
+   ]
+  },
+  "t_shears": {
+   "group": "t_tailoring",
+   "label": "scissors cutting",
+   "takes": [
+    {
+     "src": "424381",
+     "cut": [
+      0,
+      0.51
+     ]
+    },
+    {
+     "src": "424381",
+     "cut": [
+      1.1,
+      1.59
+     ]
+    },
+    {
+     "src": "424381",
+     "cut": [
+      1.59,
+      2.18
+     ]
+    },
+    {
+     "src": "424381",
+     "cut": [
+      2.23,
+      2.76
+     ]
+    }
+   ]
+  },
+  "t_pour": {
+   "group": "t_alchemy",
+   "label": "pouring liquid into glass",
+   "takes": [
+    {
+     "src": "423493",
+     "cut": [
+      0,
+      1.21
+     ]
+    },
+    {
+     "src": "423493",
+     "cut": [
+      1.21,
+      2.49
+     ]
+    },
+    {
+     "src": "423493",
+     "cut": [
+      2.49,
+      3.79
+     ]
+    },
+    {
+     "src": "423494",
+     "cut": [
+      0,
+      0.91
+     ]
+    },
+    {
+     "src": "423494",
+     "cut": [
+      0.95,
+      2.15
+     ]
+    }
+   ]
+  },
+  "t_glass": {
+   "group": "t_alchemy",
+   "label": "glass clinking softly",
+   "takes": [
+    {
+     "src": "416285",
+     "cut": [
+      1.229,
+      1.633
+     ]
+    },
+    {
+     "src": "416285",
+     "cut": [
+      2.765,
+      2.97
+     ]
+    },
+    {
+     "src": "391496",
+     "cut": [
+      0.56,
+      0.729
+     ]
+    },
+    {
+     "src": "391496",
+     "cut": [
+      2.06,
+      2.298
+     ]
+    }
+   ]
+  },
+  "t_bubble": {
+   "group": "t_alchemy",
+   "label": "water bubbling",
+   "takes": [
+    {
+     "src": "390460",
+     "cut": [
+      7.64,
+      8.83
+     ]
+    },
+    {
+     "src": "390460",
+     "cut": [
+      9.85,
+      11.35
+     ]
+    },
+    {
+     "src": "415892",
+     "cut": [
+      13.38,
+      14.74
+     ]
+    },
+    {
+     "src": "415892",
+     "cut": [
+      14.74,
+      16.24
+     ]
+    }
+   ]
+  },
+  "t_sizzle": {
+   "group": "t_cooking",
+   "label": "meat sizzling in a pan",
+   "takes": [
+    {
+     "src": "341937",
+     "cut": [
+      1.99,
+      3.47
+     ]
+    },
+    {
+     "src": "341937",
+     "cut": [
+      7.34,
+      8.94
+     ]
+    },
+    {
+     "src": "188234",
+     "cut": [
+      12.18,
+      13.24
+     ]
+    },
+    {
+     "src": "188234",
+     "cut": [
+      15.84,
+      17.42
+     ]
+    },
+    {
+     "src": "405756",
+     "cut": [
+      1.89,
+      3.64
+     ]
+    }
+   ]
+  },
+  "t_hum": {
+   "group": "t_enchanting",
+   "label": "a singing bowl humming",
+   "takes": [
+    {
+     "src": "411487",
+     "cut": [
+      0,
+      3.003
+     ]
+    },
+    {
+     "src": "411482",
+     "cut": [
+      0,
+      3.0
+     ]
+    },
+    {
+     "src": "389523",
+     "cut": [
+      0,
+      2.994
+     ]
+    },
+    {
+     "src": "417116",
+     "cut": [
+      0,
+      2.994
+     ]
+    }
+   ]
+  },
+  "t_jewel": {
+   "group": "t_jewelcrafting",
+   "label": "a tiny hammer tapping on metal",
+   "takes": [
+    {
+     "src": "389692",
+     "cut": [
+      2.195,
+      2.449
+     ]
+    },
+    {
+     "src": "389692",
+     "cut": [
+      4.775,
+      4.908
+     ]
+    },
+    {
+     "src": "389692",
+     "cut": [
+      5.966,
+      6.183
+     ]
+    },
+    {
+     "src": "364785",
+     "cut": [
+      0.494,
+      0.798
+     ]
+    },
+    {
+     "src": "364785",
+     "cut": [
+      0.596,
+      0.9
+     ]
+    },
+    {
+     "src": "364785",
+     "cut": [
+      0.749,
+      1.053
+     ]
+    },
+    {
+     "src": "364785",
+     "cut": [
+      1.031,
+      1.335
+     ]
+    },
+    {
+     "src": "262000",
+     "cut": [
+      1.07,
+      1.332
+     ]
+    },
+    {
+     "src": "262000",
+     "cut": [
+      1.85,
+      2.118
+     ]
+    },
+    {
+     "src": "262000",
+     "cut": [
+      8.963,
+      9.231
+     ]
+    }
+   ]
+  },
+  "t_file": {
+   "group": "t_jewelcrafting",
+   "label": "a small file on metal",
+   "takes": [
+    {
+     "src": "414030",
+     "cut": [
+      1.14,
+      1.84
+     ]
+    },
+    {
+     "src": "414030",
+     "cut": [
+      5.05,
+      5.46
+     ]
+    },
+    {
+     "src": "414030",
+     "cut": [
+      6.77,
+      7.14
+     ]
+    }
+   ]
+  },
+  "b_birds": {
+   "group": "b_birds",
+   "label": "birds singing in a forest",
+   "takes": [
+    {
+     "src": "dawn",
+     "cut": [
+      4,
+      30
+     ],
+     "hp": 250
+    }
+   ],
+   "loop": 1
+  },
+  "b_birds2": {
+   "group": "b_birds2",
+   "label": "birds singing in a wood",
+   "takes": [
+    {
+     "src": "427085",
+     "cut": [
+      0,
+      24
+     ],
+     "hp": 250
+    }
+   ],
+   "loop": 1
+  },
+  "b_leaves": {
+   "group": "b_leaves",
+   "label": "wind in the trees",
+   "takes": [
+    {
+     "src": "windtrees",
+     "cut": [
+      14,
+      40
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_frogs": {
+   "group": "b_frogs",
+   "label": "frogs at a pond",
+   "takes": [
+    {
+     "src": "frogs",
+     "cut": [
+      26,
+      41.352
+     ],
+     "hp": 200
+    }
+   ],
+   "loop": 1
+  },
+  "b_mud": {
+   "group": "b_mud",
+   "label": "mud bubbling",
+   "takes": [
+    {
+     "src": "artpot",
+     "cut": [
+      30,
+      54
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_night": {
+   "group": "b_night",
+   "label": "crickets at night",
+   "takes": [
+    {
+     "src": "crickets",
+     "cut": [
+      0,
+      24
+     ],
+     "hp": 300
+    }
+   ],
+   "loop": 1
+  },
+  "b_drips": {
+   "group": "b_drips",
+   "label": "water dripping in a cave",
+   "takes": [
+    {
+     "src": "392668",
+     "cut": [
+      0,
+      19.6
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_stream": {
+   "group": "b_stream",
+   "label": "a stream flowing",
+   "takes": [
+    {
+     "src": "412748",
+     "cut": [
+      1,
+      27
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_draught": {
+   "group": "b_draught",
+   "label": "wind around a cabin",
+   "takes": [
+    {
+     "src": "cabinwind",
+     "cut": [
+      2,
+      24
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_desert": {
+   "group": "b_desert",
+   "label": "dry wind over open ground",
+   "takes": [
+    {
+     "src": "windtrees",
+     "cut": [
+      88,
+      114
+     ],
+     "lp": 2500,
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_snow": {
+   "group": "b_snow",
+   "label": "a winter storm at a window",
+   "takes": [
+    {
+     "src": "204347",
+     "cut": [
+      0,
+      14.4
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_gale": {
+   "group": "b_gale",
+   "label": "strong wind gusts howling",
+   "takes": [
+    {
+     "src": "256862",
+     "cut": [
+      0,
+      25
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_sea": {
+   "group": "b_sea",
+   "label": "waves on a shore",
+   "takes": [
+    {
+     "src": "391974",
+     "cut": [
+      0,
+      23.6
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_surf": {
+   "group": "b_surf",
+   "label": "big waves crashing on rocks",
+   "takes": [
+    {
+     "src": "376799",
+     "cut": [
+      0,
+      23.5
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_rain": {
+   "group": "b_rain",
+   "label": "rain and thunder",
+   "takes": [
+    {
+     "src": "thunder",
+     "cut": [
+      2,
+      28
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_fire": {
+   "group": "b_fire",
+   "label": "a fire crackling in a hearth",
+   "takes": [
+    {
+     "src": "stove",
+     "cut": [
+      18,
+      36.859
+     ],
+     "hp": 140
+    }
+   ],
+   "loop": 1
+  },
+  "b_camp": {
+   "group": "b_camp",
+   "label": "a wood fire crackling outside",
+   "takes": [
+    {
+     "src": "410404",
+     "cut": [
+      0,
+      16.6
+     ],
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_forge": {
+   "group": "b_forge",
+   "label": "a furnace fire roaring",
+   "takes": [
+    {
+     "src": "400414",
+     "cut": [
+      0,
+      19.2
+     ],
+     "hp": 160
+    }
+   ],
+   "loop": 1
+  },
+  "b_crowd2": {
+   "group": "b_crowd2",
+   "label": "a waiting crowd murmuring",
+   "takes": [
+    {
+     "src": "399070",
+     "cut": [
+      0,
+      11.98
+     ],
+     "lp": 2200,
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_vent": {
+   "group": "b_vent",
+   "label": "steam roaring from a vent in the earth",
+   "takes": [
+    {
+     "src": "growler",
+     "cut": [
+      4,
+      30
+     ],
+     "lp": 3500,
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_deep": {
+   "group": "b_deep",
+   "label": "deep belching and water in a cavern",
+   "takes": [
+    {
+     "src": "dragon",
+     "cut": [
+      10,
+      46
+     ],
+     "rate": 1,
+     "lp": 1600,
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  },
+  "b_hall": {
+   "group": "b_hall",
+   "label": "a big quiet building",
+   "takes": [
+    {
+     "src": "cabinwind",
+     "cut": [
+      2,
+      24
+     ],
+     "lp": 700,
+     "hp": 90
+    }
+   ],
+   "loop": 1
+  }
+ }
+}
