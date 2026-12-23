@@ -486,7 +486,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -569,6 +569,16 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - **Winding** (`faceOut`): an art piece whose triangles are wound against its normals is turned round when loaded (the warden's cape: from behind it was lit as if
     from inside - the black patches - and from the front its rim light made the red pink).
   - **Portraits**: `POSE.rest` has a third arm, `shield`: the shield upright at the shoulder's side under the chin; the weapon's point before the feet.
+  - **Looks by material tier** (2026-12-22; the Shieldwarden first, the other classes as before):
+    - **Shapes**: `BODIES.<cls>.shapes` in body3d.js, a list {from (first tier), key (body), set {pieces, fit}, stray?, headw?}. Warden: `warden1` tiers 1-3 (no cape), `warden` 4-6, `warden3` 7-9, `warden4` 10-12.
+      Body and cape go by the chest's tier, helm, weapon and shield by their own items' (`gearSet` puts the set together, only what is worn is loaded). Tables by body key (STRAY, HEADW, SKIRTS) hold for all
+      shapes of a class (`by`), a shape may bring its own. `show`: the best-known look's tier, worn in the new-game pictures (`AFKBody.showTier`, main.js). A class without `shapes` keeps its one set.
+      A missing file: the class's nearest shape that has the piece, told once in the console. A file nobody wears for 20 s gives back its textures and points on the card (`sweep`; `info().heroArt`).
+    - **A new look comes whole**: scene3d keeps the old hero in place until the new one's body, gear, shaders and textures are ready (`dressed`, at most 6 s).
+    - **Finishes**: `finish3d.js` (AFKFinish): `METAL`, a row a tier (plate, trim, wear, grime, hammer marks, damascus, engraving, sheen, specks, glow; fields explained at the table), `CLOTH` the class's dye by tier,
+      `OVER` a class's own changes, `FAMILIES.hide` / `cloth` still empty. Used by every file that has `tex.mask` (R plate, G trim, B dyed cloth; `tex.lum` their mean brightness; made by
+      `tools/afk-heroes/mask.py`), optional `tex.glow` (grey) for Worldheart, else cracks and all trim glow. One shader for all tiers; no light added: metal mirrors a sky and floor made of the scene's hemisphere light.
+    - `node afk/test/looks.js [--class --tiers --view --close --mix --no --light --art=DIR --out]`: a sheet of the tiers side by side. Test `looks`.
   - `body3d.js` (AFKBody, used by scene3d; pilot 2026-12-20, gear and portraits 2026-12-20): realistic hero bodies in place of
     DC3D's figure. One table says who wears what: `AFKBody.BODIES`
     {cls: {cls, people, key, bare, set {helm, cape, weapon, shield, bow, quiver, fit, pose}}}, read by `AFKBody.pick(spec, work)`, `AFKBody.gearSet(spec,
@@ -718,7 +728,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     the death ragdoll and work3d's IK drive it. DC3D's own meshes stay (the ragdoll measures them, work3d seats hats on
     the head mesh) on layer 31, which nothing draws; weapon, shield and off-hand pieces stay drawn unless the set has its
     own. Re-attached (gear too) when DC3D stands up a fresh copy after a death. The hurt flash on these bodies is a short
-    warm tint (colour x (1 + 0.3 f^2, 1 - 0.1 f^2, 1 - 0.2 f^2), a faint emissive; f DC3D's flash), not DC3D's white-out. Steel is tinted by tier (`METAL_TINT`,
+    warm tint (colour x (1 + 0.3 f^2, 1 - 0.1 f^2, 1 - 0.2 f^2), a faint emissive; f DC3D's flash), not DC3D's white-out. A file without a finish mask has its steel tinted by tier (`METAL_TINT`,
     `METAL_ROUGH`, by the metal map's B): the plate by the chest's tier, the helm by the head's, sword and shield by
     theirs (`scene3d bodyOptOf`: tiers, helm = a head piece worn, cape = DC3D's look has one).
     **Gear art** (`afk/art/heroes/<name>.js`, `window.AFKArt.gear_<name>`, metres, +Y up, +Z the hero's front; colour,

@@ -298,11 +298,11 @@
     // a figure is shown once its body is on and its shaders are linked (asked for while it is still out of sight): no stall in the frame it comes
     function dressed(H, R, cam) {
       var now = performance.now(); H.t0 = H.t0 || now; if (now - H.t0 > 6000) return true;
-      if (H.f.bodyKey && !H.f.afkBody) return now - H.t0 > 4000;
+      if (H.f.bodyKey && !(env.BODY ? env.BODY.whole(H.f) : H.f.afkBody)) return now - H.t0 > 4000;
       if (!H.mats) { try { H.mats = Array.from(R.compile(H.f.h.object3D, cam, scene)); } catch (e) { H.mats = []; } return false; }
       if (!H.mats.every(function (m) { var pr = R.properties.get(m).currentProgram; return !pr || !pr.isReady || pr.isReady(); })) return false;
       // (then its pictures go to the card, one a frame over all the figures)
-      if (!H.tex) { H.tex = []; H.f.h.object3D.traverse(function (m) { if (!m.material || m.layers.mask !== 1) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && mt[k].image && H.tex.indexOf(mt[k]) < 0) H.tex.push(mt[k]); }); }); }); }
+      if (!H.tex) { H.tex = env.BODY ? env.BODY.pictures(H.f) : []; H.f.h.object3D.traverse(function (m) { if (!m.material || m.layers.mask !== 1) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && mt[k].image && H.tex.indexOf(mt[k]) < 0) H.tex.push(mt[k]); }); }); }); }
       if (H.tex.length && P.texAt !== P.t) { P.texAt = P.t; try { R.initTexture(H.tex.shift()); } catch (e) { /* drawn later then */ } }
       return !H.tex.length;
     }

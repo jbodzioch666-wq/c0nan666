@@ -306,7 +306,9 @@
       f.h.object3D.visible = false;
       if (heroNext) dropFig(heroNext);
       heroNext = f;
-      f.onReady = function () {
+      // (and once its body and gear are on, their shaders linked and their pictures on the card - `dressed` below: a new tier may be another
+      // body from a file of its own, and the figure was shown bare or in DC3D's own until it had come)
+      f.swap = function () {
         if (heroNext !== f) return;
         var old = hero; hero = f; heroNext = null; f.h.object3D.visible = true;
         var oo = old.h.object3D; f.h.object3D.position.copy(oo.position); f.h.object3D.rotation.y = oo.rotation.y;
@@ -314,6 +316,15 @@
         if (WK) WK.detach(old);
         dropFig(old);
       };
+    }
+    function dressed(f) {
+      if (!f.ready) return false;
+      var now = performance.now(); f.t0 = f.t0 || now; if (!BODY || !f.bodyKey || now - f.t0 > 6000) return true;
+      if (!BODY.whole(f)) return false;
+      if (!f.mats) { try { f.mats = Array.from(R.compile(f.h.object3D, cam, scene)); } catch (e) { f.mats = []; } f.pics = BODY.pictures(f); return false; }
+      if (!f.mats.every(function (m) { var p = R.properties.get(m).currentProgram; return !p || !p.isReady || p.isReady(); })) return false;
+      while (f.pics.length) { var t = f.pics.shift(), q = R.properties.get(t); if (q.__version === t.version) continue; try { R.initTexture(t); } catch (e) { continue; } return false; }
+      return true;
     }
     // the companion: built once per kind, shown in fights only
     function setCompanion(c) {
@@ -959,7 +970,7 @@
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
       if (lk > 0) lampL.position.copy(tmpS);
       lampL.intensity += (lk * LAMP - lampL.intensity) * (lk > 0 ? Math.min(1, dt / 0.05) : 1);
-      if (heroNext) { heroNext.h.update(dt); if (BODY) BODY.update(heroNext, dt); }
+      if (heroNext) { heroNext.h.update(dt); if (BODY) BODY.update(heroNext, dt); if (heroNext.swap && dressed(heroNext)) heroNext.swap(); }
       // the companion, at the hero's back in fights
       if (pet) {
         var show = petShown();
@@ -1076,7 +1087,7 @@
         var fig = function (f) { return f ? { name: f.h.name, state: f.h.state, ready: f.ready, model: f.h.model, kit: f.h.kit, height: +f.h.height.toFixed(2), x: +f.h.object3D.position.x.toFixed(2) } : null; };
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
-          hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, work: WK ? WK.info(hero, ctx, heroSpec) : null, step: stepBox && stepBox.visible ? +(stepBox.scale.y * stepBox.userData.h).toFixed(3) : 0, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
+          hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, heroArt: BODY && BODY.mem(), gpu: { textures: R.info.memory.textures, geometries: R.info.memory.geometries, programs: R.info.programs.length }, work: WK ? WK.info(hero, ctx, heroSpec) : null, step: stepBox && stepBox.visible ? +(stepBox.scale.y * stepBox.userData.h).toFixed(3) : 0, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           place: inPlace() ? PL.info() : null, lights: (function () { var n = 0; scene.traverse(function (m) { if (m.isLight && m.visible) n++; }); return n; })(),
@@ -1213,7 +1224,7 @@
       var sz2 = P.r.getSize(new T.Vector2()); if (sz2.x !== W || sz2.y !== H) P.r.setSize(W, H, false);
       P.r.render(P.sc, cam);
       var out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(P.r.domElement, 0, 0, W, H);
-      out.afkBody = key; out.afkFace = { yaw: best.yaw, cover: +best.cover.toFixed(3) };
+      out.afkBody = fig.afkBody.key; out.afkFace = { yaw: best.yaw, cover: +best.cover.toFixed(3) };
       // (how upright a shield stands: its long way's share of straight up)
       var shn = fig.afkBody.shown.shield, shm = shn && O.getObjectByName('afkGear:' + shn); if (shm) out.afkFace.shield = +new T.Vector3(0, 1, 0).transformDirection(shm.matrixWorld).y.toFixed(2);
       done();
@@ -1222,5 +1233,5 @@
     }, function (e) { done(); throw e; });
   }
 
-  window.AFKScene = { available: available, create: create, heroLook: heroLook, portrait: portrait, ZONE_REGION: ZONE_REGION, WORK_REGION: WORK_REGION };
+  window.AFKScene = { available: available, create: create, heroLook: heroLook, bodyOpt: bodyOptOf, portrait: portrait, ZONE_REGION: ZONE_REGION, WORK_REGION: WORK_REGION };
 })();

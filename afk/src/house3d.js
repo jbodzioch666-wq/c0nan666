@@ -194,17 +194,19 @@
       var s = document.createElement('script'); s.src = tl ? 'art/' + k + '.js' : 'art/heroes/' + name + '.js'; s.async = true; s.onload = function () { res(window.AFKArt && window.AFKArt[k] || null); }; s.onerror = function () { res(null); }; document.head.appendChild(s);
     }));
   }
-  function artMesh(T, d, env) {
+  function artMesh(T, d, env, o) {   // (o { tier, cls }: a piece with a finish mask in its tier's own metal, finish3d.js)
     if (!d.tex) {
       var p0 = b64(d.p, Uint16Array), c0 = b64(d.c, Uint8Array), n0 = p0.length / 3, P0 = new Float32Array(n0 * 3), C0 = new Float32Array(n0 * 3); for (var q = 0; q < n0 * 3; q++) { P0[q] = d.box[q % 3] + (d.box[q % 3 + 3] - d.box[q % 3]) * p0[q] / 65535; C0[q] = Math.pow(c0[q] / 255, 2.0); }
       var g0 = new T.BufferGeometry(); g0.setAttribute('position', new T.BufferAttribute(P0, 3)); g0.setAttribute('normal', new T.BufferAttribute(b64(d.n, Int8Array), 3, true)); g0.setAttribute('color', new T.BufferAttribute(C0, 3)); g0.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
       return Promise.resolve(new T.Mesh(g0, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25, envMap: env, envMapIntensity: 0.7 })));
     }
     var pic = function (w, srgb) { if (!d.tex[w]) return Promise.resolve(null); return new Promise(function (res) { var im = new Image(); im.onload = function () { var t = new T.Texture(im); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; res(t); }; im.onerror = function () { res(null); }; im.src = d.tex[w]; }); };
-    return Promise.all([pic('col', true), pic('nrm'), pic('mr')]).then(function (t) {
+    var fin = d.tex.mask && o && o.tier && window.AFKFinish ? window.AFKFinish.get('metal', o.tier, o.cls) : null;
+    return Promise.all([pic('col', true), pic('nrm'), pic('mr'), fin ? pic('mask') : null, fin ? pic('glow') : null]).then(function (t) {
       var p = b64(d.p, Uint16Array), b = d.box, n = p.length / 3, pos = new Float32Array(n * 3); for (var i = 0; i < n; i++) for (var a = 0; a < 3; a++) pos[i * 3 + a] = b[a] + (b[a + 3] - b[a]) * p[i * 3 + a] / 65535;
       var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(b64(d.n, Int8Array), 3, true)); g.setAttribute('uv', new T.BufferAttribute(b64(d.uv, Uint16Array), 2, true)); g.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
       var m = new T.MeshStandardMaterial({ map: t[0], normalMap: t[1], roughness: 0.8, metalness: 0, side: T.DoubleSide }); if (t[2]) { m.roughnessMap = m.metalnessMap = t[2]; m.metalness = 0.75; m.roughness = 0.9; m.envMap = env; m.envMapIntensity = 1.1; }
+      if (fin && t[3]) { m.onBeforeCompile = window.AFKFinish.apply(T, m, { fin: fin, mask: t[3], glow: t[4], lum: d.tex.lum }); m.customProgramCacheKey = function () { return 'afkart-fin'; }; }
       return new T.Mesh(g, m);
     });
   }
@@ -219,7 +221,7 @@
     r.tool = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name, 'art', ['*' + name, x, y, z, rx, ry, rz], o); };
     // many of one prop at [x, y (its middle), z, shade], drawn as one: half its height; one(B, q) draws a single one while the file is missing
     r.boards = function (key, name, list, half, one) { add(key, 'boards', [name, list, half, one]); };
-    r.creature = function (key, what, o) { add(key, 'creature', [what], o); }; r.art = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name, 'art', [name, x, y, z, rx, ry, rz], o); };
+    r.creature = function (key, what, o) { add(key, 'creature', [what], o); }; r.art = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name + (o && o.tier ? '|' + o.tier : ''), 'art', [name, x, y, z, rx, ry, rz], o); };
     // a lit candle: a flame at (x, y, z) and its glow; stick / dish: with its holder and wax, h high
     r.candle = function (key, x, y, z, s) { r.flame(key, x, y - 0.004, z, (s || 0.17) * 1.6); r.glow(key, x, y + 0.025, z, 0.3, CANDLE, 0.75); };
     r.stick = function (key, x, y, z, h, holder, m) { r.make(key, function (B) { B.candle(x, y, z, h, holder || 'stick', m); }); r.candle(key + 'f', x, y + (holder === 'dish' ? 0.005 : 0.182) + h + 0.006, z); };
@@ -256,7 +258,7 @@
     else if (e.k === 'flame') { on.o = P.flame(a[0], a[1], a[2], a[3], g); on.o.userData.flame = true; }
     else if (e.k === 'shade') { on.o = P.contact(a[0], a[1], a[2], a[3], 1, g); on.o.position.y = 0.006; }
     else if (e.k === 'art') { on.o = new T.Group(); on.o.position.set(a[1], a[2], a[3]); on.o.rotation.set(a[4] || 0, a[5] || 0, a[6] || 0); g.add(on.o); P.pend++;
-      artData(a[0]).then(function (d) { return d ? artMesh(T, d, P.mats.steel.m.envMap) : null; }).then(function (m) { P.pend--; if (!m || P.dead || on.gone) return; if (o.fit) { var bb = new T.Box3().setFromObject(m), s = bb.getSize(new T.Vector3()); var c = bb.getCenter(new T.Vector3()), k = o.fit / Math.max(s.x, s.y, s.z); m.position.set(-c.x * k, (o.foot ? -bb.min.y : -c.y) * k, (o.back ? -bb.min.z : -c.z) * k); m.scale.setScalar(k); } P.add(m, { into: on.o, glint: j.glint }); }, function () { P.pend--; }); }
+      artData(a[0]).then(function (d) { return d ? artMesh(T, d, P.mats.steel.m.envMap, o) : null; }).then(function (m) { P.pend--; if (!m || P.dead || on.gone) return; if (o.fit) { var bb = new T.Box3().setFromObject(m), s = bb.getSize(new T.Vector3()); var c = bb.getCenter(new T.Vector3()), k = o.fit / Math.max(s.x, s.y, s.z); m.position.set(-c.x * k, (o.foot ? -bb.min.y : -c.y) * k, (o.back ? -bb.min.z : -c.z) * k); m.scale.setScalar(k); } P.add(m, { into: on.o, glint: j.glint }); }, function () { P.pend--; }); }
     else if (e.k === 'boards') { on.o = new T.Group(); g.add(on.o); P.pend++; var stand = function () { P.add(made(function (B) { a[1].forEach(function (q) { a[3](B, q); }); }), { into: on.o, glint: j.glint }); };
       (window.AFKProps ? window.AFKProps.load(a[0]) : Promise.resolve(null)).then(function (m) { P.pend--; if (P.dead || on.gone) return; var src = null; if (m) m.traverse(function (x) { if (x.isMesh && !src) src = x; }); if (!src) { stand(); return; }
         var im = new T.InstancedMesh(src.geometry, src.material, a[1].length), mx = new T.Matrix4(), cl = new T.Color(); a[1].forEach(function (q, i) { im.setMatrixAt(i, mx.makeTranslation(q[0], q[1] - a[2], q[2])); im.setColorAt(i, cl.setRGB(q[3], q[3], q[3])); }); im.computeBoundingSphere(); P.add(im, { into: on.o, shared: true, glint: j.glint });

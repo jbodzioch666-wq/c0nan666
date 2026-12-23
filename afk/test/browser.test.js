@@ -966,7 +966,7 @@ test('v1-save', async () => {
   await p.reload(); await waitFn(p, () => !!(window.__afk && __afk.state && __afk.state.name === 'Grum'));
   await waitStage(p, true); await waitFn(p, () => { const i = __afk.scene.info(); return !i.heroPending && i.heroBody !== 'dc3d'; }, null, 60000);
   const o4 = await own();
-  check(o4.people === 'human' && o4.body === 'warden' && /Level 13 Shieldwarden · Hearthward Compact/.test(o4.top) && o4.told === 1, 'the v4 Half-Orc Shieldwarden ' + JSON.stringify(o4));
+  check(o4.people === 'human' && /^warden/.test(o4.body) && /Level 13 Shieldwarden · Hearthward Compact/.test(o4.top) && o4.told === 1, 'the v4 Half-Orc Shieldwarden ' + JSON.stringify(o4));
   await p.evaluate(() => __afk.ui.page('hero')); await sleep(900); await p.screenshot({ path: path.join(SHOTS, '19-v4-save.png') });
   await p.click('#menuBtn'); await waitFn(p, () => document.querySelectorAll('.charrow').length >= 2);
   const rows = await p.$$eval('.charrow', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ')).join(' | ')), pic = await p.$$eval('.charrow:not(.cur)', (r) => r.map((x) => x.innerHTML).join(' '));
@@ -1524,11 +1524,55 @@ async function bodyKit() {
   const tintOf = () => page.evaluate(async () => { const f = __afk.scene.heroFig, ts = __afk.timeScale; let m = 0; __afk.timeScale = 0; for (let k = 0; k < 4; k++) { f.h.flash = 1; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); m = Math.max(m, f.afkBody.mats[0].color.r); } __afk.timeScale = ts; return m; });
   return { gearOf, helmOf, lenOf, fallOf, fall, swingOf, tintOf };
 }
+// Looks by material tier (body3d.js BODIES.warden.shapes): the right body and pieces for every tier, mixed gear, a missing file, a change of tier in a
+// running fight. Shape files that are not in afk/art/heroes yet are stood in for by the Soldier's under their names.
+test('looks', async () => {
+  const dir = path.join(__dirname, '..', 'art', 'heroes'), stood = [];
+  const give = (r) => {
+    const f = /(\w+)\.js(\?|$)/.exec(r.request().url())[1], own = path.join(dir, f + '.js');
+    if (f === 'warden4_shield') return r.abort();   // (the one that is "not there")
+    if (fs.existsSync(own)) return r.continue();
+    stood.push(f); const base = f.replace(/^warden\d/, 'warden'); return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(dir, base + '.js'), 'utf8').replace(/\['(hero|gear)_\w+'\]/, (m, k) => `['${k}_${f}']`) });
+  };
+  await ensure(); await page.route(/heroes\/warden[134]\w*\.js/, give);
+  try {
+    await page.reload(); await waitFn(page, () => window.__afk && __afk.scene && window.AFKBody); await ensure();
+    await page.evaluate(() => { __afk.newGame({ name: 'Looks', cls: 'warden' }); __afk.state.settings.autoEquip = false; });
+    // the table: every tier's body and pieces; an empty head slot asks for no helm; work and a bare chest as ever
+    const tab = await page.evaluate(() => { const o = [], g = (t) => ({ chest: { tier: t }, head: { tier: t }, weapon: { tier: t }, offhand: { tier: t } }), n = (s) => ['helm', 'cape', 'weapon', 'shield'].map((k) => s[k] || '-').join(' ');
+      for (let t = 1; t <= 12; t++) { const s = { cls: 'warden', gear: g(t) }; o.push(AFKBody.pick(s) + ' ' + n(AFKBody.gearSet(s)) + (AFKBody.gearSet(s) === AFKBody.gearSet({ cls: 'warden', gear: g(t) }) ? '' : ' (not one object)')); }
+      const b = { cls: 'warden', gear: { weapon: { tier: 4 } } }; return { o, bare: AFKBody.pick(b) + ' ' + n(AFKBody.gearSet(b)), work: AFKBody.pick({ cls: 'warden', gear: g(9) }, true) + ' ' + AFKBody.gearSet({ cls: 'warden', gear: g(9) }, true), vow: AFKBody.gearSet({ cls: 'vow', gear: g(9) }) === AFKBody.design('vow').set && AFKBody.pick({ cls: 'vow', gear: g(9) }) === 'vow' }; });
+    const P = [1, 1, 1, '', '', '', 3, 3, 3, 4, 4, 4];
+    P.forEach((s, i) => { const p = 'warden' + s, w = `${p} ${p}_helm ${s === 1 ? '-' : p + '_cape'} ${p}_sword ${p}_shield`; check(tab.o[i] === w, `tier ${i + 1}: ${tab.o[i]}, not ${w}`); });
+    check(tab.bare === 'base - warden_cape warden_sword -' && tab.work === 'base null' && tab.vow, 'bare, work or another class ' + JSON.stringify(tab));
+    // in a fight
+    const wear = (o) => page.evaluate((o) => { const S = __afk.state, B = { weapon: 'sword', offhand: 'shield', head: 'helm', chest: 'hauberk', legs: 'greaves', hands: 'gloves', feet: 'boots' }; for (const s in B) S.gear[s] = AFK.makeItem(S, B[s], o[s] || o.all, 1); S.hero.lvl = 95; S.hero.hp = AFK.heroStats(S).maxHp; }, o);
+    const at = async (key, gear) => { await waitFn(page, ([k, g]) => { const i = __afk.scene.info(); return !i.heroPending && i.heroBody === k && i.heroGear && ['helm', 'cape', 'weapon', 'shield'].every((p) => (i.heroGear[p] || '-') === g[p]); }, [key, gear], 40000); return page.evaluate(() => { const i = __afk.scene.info(); return { lights: i.lights, tiers: i.heroGear.tiers, art: i.heroArt, programs: i.gpu.programs }; }); };
+    const all = (s, x) => Object.assign({ helm: `warden${s}_helm`, cape: s === 1 ? '-' : `warden${s}_cape`, weapon: `warden${s}_sword`, shield: `warden${s}_shield` }, x);
+    await wear({ all: 1 }); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); __afk.timeScale = 1; }); await waitStage(page, true);
+    const a = await at('warden1', all(1)); check(Object.values(a.tiers).every((t) => t === 1) && Object.keys(a.tiers).length === 4, 'finishes at tier 1 ' + JSON.stringify(a.tiers));
+    // a change of tier while it fights: in every frame drawn the hero stands there whole, in the old look or the new; then nothing is left of the old
+    await page.evaluate(() => { window.__sw = { seen: {}, bad: 0, worst: 0, on: true }; let t0 = performance.now(); const f = () => { const w = window.__sw, h = __afk.scene.heroFig, t = performance.now(); w.worst = Math.max(w.worst, t - t0); t0 = t; const k = h && h.afkBody && h.h.object3D.visible ? h.afkBody.key + ':' + h.afkBody.gear.length : 'none'; w.seen[k] = (w.seen[k] || 0) + 1; if (w.on) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    await wear({ all: 8 }); const b = await at('warden3', all(3)); await sleep(300);
+    const sw = await page.evaluate(() => { window.__sw.on = false; const n = {}; __afk.scene.heroFig.h.object3D.parent.traverse((m) => { if (m.isMesh && /^afk(Body|Gear):/.test(m.name)) n[m.name] = (n[m.name] || 0) + 1; }); return Object.assign(window.__sw, { n }); });
+    check(Object.keys(sw.seen).sort().join() === 'warden1:3,warden3:4', 'frames of a wrong hero in the change ' + JSON.stringify(sw.seen));
+    check(Object.keys(sw.n).every((k) => /^afk(Body|Gear):warden3/.test(k) && sw.n[k] === 1) && Object.keys(b.art.use).every((k) => /_warden3/.test(k)), 'the old look left behind ' + JSON.stringify([sw.n, b.art]));
+    check(b.lights === a.lights, `lights ${a.lights} -> ${b.lights}`); notes.push(`tier 1 to 8 in a fight: longest frame ${Math.round(sw.worst)} ms, shader programs ${a.programs} -> ${b.programs}`);
+    // mixed gear: each piece by its own item; and the shield that is not there: the nearest shape's
+    await wear({ all: 12, head: 1, weapon: 5, offhand: 7 }); const c = await at('warden4', { helm: 'warden1_helm', cape: 'warden4_cape', weapon: 'warden_sword', shield: 'warden3_shield' });
+    check(JSON.stringify(Object.entries(c.tiers).sort()) === JSON.stringify([['warden1_helm', 1], ['warden3_shield', 7], ['warden4', 12], ['warden4_cape', 12], ['warden_sword', 5]].sort()), 'finishes of mixed gear ' + JSON.stringify(c.tiers));
+    await shot(page, '71-looks-mixed');
+    await wear({ all: 12 }); const d = await at('warden4', all(4, { shield: 'warden3_shield' })); check(d.tiers.warden3_shield === 12 && d.lights === a.lights, 'the stand-in shield ' + JSON.stringify(d));
+    // the head slot's switch is there for every shape
+    check(await page.evaluate(() => { __afk.ui.invTab('equipment'); return AFKBody.headgear('warden') === 'helm' && AFKBody.showTier('warden') === 4 && AFKBody.showTier('vow') === 1; }), 'headgear or show tier');
+    await shot(page, '71-looks-worldheart'); if (stood.length) notes.push('stood in for by the Soldier\'s files: ' + [...new Set(stood)].sort().join(', '));
+  } finally { await page.unroute(/heroes\/warden[134]\w*\.js/, give); }
+});
 // the warden body and its gear, the helm switch, a hero with no chest
 test('hero-body-warden', async () => {
   await bodyKit();
   await page.evaluate(() => { __afk.newGame({ name: 'Body', cls: 'warden' }); });
-  await prep(page, 13, 3);
+  await prep(page, 15, 4);   // (tier 4: the Soldier's shape; the others are the test 'looks')
   await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); __afk.timeScale = 1; });
   await waitStage(page, true);
   await waitFn(page, () => __afk.scene.info().heroBody === 'warden', null, 30000);
@@ -2198,7 +2242,7 @@ test('hands', async () => {
   const FIGHT = [['warden', 'warden_sword', null], ['vow', 'vow_hammer', null], ['reaver', 'reaver_axe', 'reaver_axe'], ['purse', 'purse_dagger', 'purse_dirk'], ['pyro', 'pyro_staff', null], ['lantern', 'lantern_mace', null], ['hex', 'hex_wand', null], ['stalker', null, 'stalker_bow']];
   for (const [cls, wR, wL] of FIGHT) {
     await page.evaluate((cls) => { __afk.newGame({ name: 'Hands', cls }); __afk.timeScale = 1; }, cls);
-    await prep(page, 13, 3); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+    await prep(page, 15, 4); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
     await waitStage(page, true);
     await waitFn(page, (w) => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody !== 'dc3d' && !i.heroPending && g && (g.weapon === w || g.bow === w); }, wR || wL, 60000);
     await handProbe(page);
@@ -2244,14 +2288,14 @@ test('hands', async () => {
 test('gear-small', async () => {
   await ensure();
   await page.evaluate(() => { __afk.newGame({ name: 'Cape', cls: 'warden' }); __afk.timeScale = 1; });
-  await prep(page, 13, 3); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+  await prep(page, 15, 4); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
   await waitStage(page, true); await waitFn(page, () => { const i = __afk.scene.info(); return i.heroGear && i.heroGear.cape && !i.heroPending; }, null, 60000);
   const wind = await page.evaluate(() => { const T = THREE, o = {}; __afk.scene.heroFig.h.object3D.traverse((m) => {
     if (!/^afkGear:|^afkBody:/.test(m.name) || !m.geometry || !m.geometry.index) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, ix = g.index, A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(); let bad = 0, all = 0;
     for (let i = 0; i + 2 < ix.count; i += 21) { A.fromBufferAttribute(p, ix.getX(i)); B.fromBufferAttribute(p, ix.getX(i + 1)).sub(A); C.fromBufferAttribute(p, ix.getX(i + 2)).sub(A); all++; if (B.cross(C).dot(A.fromBufferAttribute(n, ix.getX(i))) < 0) bad++; } o[m.name] = +(bad / all).toFixed(3); }); return o; });
   check(wind['afkGear:warden_cape'] < 0.05 && Object.values(wind).every((x) => x < 0.3), 'gear wound against its normals ' + JSON.stringify(wind));
   const por = await page.evaluate(async () => { const o = {}; for (const cls of ['warden', 'vow']) {
-    const K = AFK_DATA.CLASSES[cls], S = AFK.newGame({ name: 'P', cls, seed: 3 }), g = {}, b = { weapon: K.weapon, offhand: K.offhand, head: 'helm', chest: 'hauberk', legs: 'greaves', hands: 'gloves', feet: 'boots' }; for (const s in b) if (b[s]) g[s] = AFK.makeItem(S, b[s], 3, 1);
+    const K = AFK_DATA.CLASSES[cls], S = AFK.newGame({ name: 'P', cls, seed: 3 }), g = {}, b = { weapon: K.weapon, offhand: K.offhand, head: 'helm', chest: 'hauberk', legs: 'greaves', hands: 'gloves', feet: 'boots' }; for (const s in b) if (b[s]) g[s] = AFK.makeItem(S, b[s], 4, 1);
     const c = await AFKScene.portrait({ cls, people: K.people, gear: g }, [330, 410]); o[cls] = c && c.afkFace; } return o; });
   notes.push('shields in the portraits (share of upright), the face covered: ' + JSON.stringify(por));
   check(Object.values(por).every((f) => f && f.shield > 0.75 && f.cover < 0.05), 'a shield not upright, or before the face ' + JSON.stringify(por));

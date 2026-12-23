@@ -64,6 +64,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Waist at the table's edge**: a Halfling's or Gnome's apron still touches the table top a little.
 - **The bare left hand on the bench** lies on slightly curled fingers, 1-3 cm over the board; there is no cloth, plank or hide under it. The needle is hard to see in the fist.
 - **Leather apron**: flat facets at its hips; its side corners stand off the hip a little from behind.
+- *Finishes by tier (finish3d.js)*: without a `tex.glow` picture all trim glows with Worldheart, the sword's guard and pommel too. Aetherite and Sunsteel are close at the size of the fight banner: warm
+  white steel with gold; the scrollwork only reads close up. The finish costs about 0.45 ms a frame more than the plain steel (hero alone, banner size).
+- *A change of tier*: DC3D still builds its own hidden figure for the new gear in one go (100-300 ms the first time).
 
 ## 3D places (house, 2026-12-22)
 
