@@ -623,6 +623,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       shows any class's blow in stills.
     - The Hexbinder's (2026-12-23): `hex1` (patched wool coat, cowl, rope belt with bones), `hex` 4-6, `hex3` (belted velvet robe with moon borders, leather shoulder plates), `hex4` (long open black velvet coat, silver borders, rib collar, crystals;
       `tex.glow`), each with circlet, wand and grimoire. His dyes (`HUE.hex`) stay between violet and black at every tier, as the approved design. How: `hex.sh`, `plates.py`, `shoulderball.py` (cloth in a shoulder joint under plates).
+    - The Stalker's (2026-12-23): `stalker1` (laced deerskin vest over linen, green shoulder cape, cloak to the knee), `stalker` 4-6 (the user's own design: never change it), `stalker3` (leather leaves with gold veins), `stalker4` (moulded cuirass, leaf
+      skirt, short antlers on the shoulders, brooch with a green stone, leaf-hemmed cloak), each with bow, arrow, quiver, strap, cloak and both hoods. Her head, hair and hands on all. Gold edges from 40 up: `pipe` in `OVER`. How: `gear_prompts.md`.
     - How they were made: `tools/afk-heroes/looks/` (`pictures.sh`, `body.sh` the bodies; `pics.sh`, `gear.sh` the gear; `sheet.js`, `worn.js` to look), picks and traps in `gear_prompts.md`; work folder
       `~/Tools/comfy-gen/afk-warden-grand`. hands3d follows a hand 0.28 m along the skin: a longer finger's end shows as a spike in a fist (`shorttip.py`). Cloth hanging behind the knees sticks to the shins by
       heat weights (`hang.py`). TRELLIS makes an emblem a lump: take it out of the picture, raise it from the picture in the maps (`plain.py`, `emblem.py`).

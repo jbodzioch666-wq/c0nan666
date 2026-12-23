@@ -158,6 +158,10 @@
     vow1: { fit: { helm: { seat: { at: 0.078, room: 0.006, rim: [0.126, 0.127, -0.127, -0.06] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.008, hem: 0.09, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.06, shape: null } } },
     vow3: { fit: { helm: { seat: { at: 0.078, room: 0.01, rim: [0.096, 0.12, -0.115, 0] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.004, hem: 0.03, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: null } } },
     vow4: { fit: { helm: { seat: { at: 0.076, room: 0.013, rim: [0.104, 0.118, -0.104, 0.009] }, w: 1, top: 0, shrink: 1, snout: 1, gap: 0.003, hem: 0.05, shape: null, small: { shrink: 1 } }, weapon: { grip: 0.05, shape: [[0.2, 1.18, 0.2], [0.32, 1, 0.32]] } } },
+    // (the Stalker's plain first cloak ends at the knee)
+    stalker1: { fit: { cloak: { long: 0.82, give: 0.07, gap: 0.024 } } },
+    // (the fourth's hangs further behind, off the wide leaf skirt)
+    stalker4: { fit: { cloak: { open: 2, long: 1.04, axis: -0.07 } } },
     // the Cutpurse
     purse1: { fit: { weapon: { grip: 0.01 }, offhand: { grip: 0.01 } } },
     purse3: { skirt: 1, fit: { weapon: { grip: -0.03 }, offhand: { grip: -0.022 } } },

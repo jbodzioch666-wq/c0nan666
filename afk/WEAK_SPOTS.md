@@ -137,6 +137,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Hexbinder, new shapes (2026-12-23): after the death fall the robes are hollow seen from below and hex4's skirt fans into sharp folds; hex3: with the arm fully raised the sleeve's edge at the armpit is ragged and a small dark tear shows on the back of the
   upper arm, no moon on a bit of the hem at the right hip, a thin violet fringe on some plate edges at tier 8; hex1: the neckline at the cowl slightly jagged; hex4: a corner of the lining sticks forward at the front hem from the side, the lining at the back slit
   patchy, the back half of the circlet is leather, not bone, the crystals only glow at tier 12. A loose curl of hair off the jaw (in the present head too).
+- Stalker, new shapes (2026-12-23): stalker4's bow reads as a smooth bone (being remade); its cloak covers part of the lowered hood's gold leaves, the skirt's inner side ragged beside the thigh from low in front, a scrap of boot colour on the back of the skirt in some
+  steps, a reddish spot beside the brooch's gem at tier 12, mottled upper hip leaves; stalker3: the leafed bow a little shaggy close up; stalker1: ragged edge between skin and wrist wrap close up, a tongue of leather behind the left boot top when the knee bends, a
+  pale patch on the belt at the left hip.
   cloth, as painted. The Stalker: a few green patches on shoulder, collar and belt pouch; the acorn at her throat keeps its own colour. The Hexbinder's belt stays as painted.
 - *Tier 4 is worn as painted* (`AS_MADE`), so beside tiers 3 and 5 its trim is brighter (the war cap's steel, the bow's brass) and its boots redder.
 - *Leathers*: Heavy and Void, and Dusk and Wyrm, are close at the size of the fight banner; Sunscale is still the loudest of them. Scales lie one way at a time: at a shoulder's side their rows break in a narrow seam.

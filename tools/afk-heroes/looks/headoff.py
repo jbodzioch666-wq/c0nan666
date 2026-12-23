@@ -5,7 +5,8 @@ z0 and z1 drawn in about the axis x 0, y; neckskin [r, g, b, tolerance]: only wh
 wide {head: npz, y: the neck's axis, gap, fade, z: [from, to]} (the collar drawn out by direction and height until the finished head's own neck stands inside it: a lizard's throat reaches forward where the picture's did not),
 trim [[y, z], [y, z]] (the collar cut off clean and straight at the plane through these two points, front and back, within `x`), lip [in, down] (m: the cut edge turned in and down, so a thin collar has a thick rim),
 fit [head.npz, z0, z1, gap, ring z0, ring z1, front degrees] (the body's own neck stays and goes up inside a head that has none: between z0 and z1 its sides and back are brought to `gap` inside the head's own ring,
-its points between the ring heights; the front - under the chin - left as it is; about x 0, y `axis`; `like` [r, g, b shares, tolerance]: only what has the skin's colour)."""
+its points between the ring heights; the front - under the chin - left as it is; about x 0, y `axis`; `like` [r, g, b shares, tolerance]: only what has the skin's colour),
+cut [[x, y, z, nx, ny, nz, r, (least |x|)], ...] (what lies beyond that plane within r of its point goes: a hand at the cuff, not the skirt beside it)."""
 import sys, os, json
 import numpy as np
 BL = '--' in sys.argv
@@ -14,6 +15,7 @@ if not BL:
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; from PIL import Image
     O = json.loads(sys.argv[3]); V = np.load(p('_V.npy')).astype(float); z = np.load(p('_C.npz')); C, E = z['C'][:len(V)], z['E']; xl = O.get('x', .12); kill = (V[:, 2] > np.interp(V[:, 1], *np.array(O['line']).T)) & (np.abs(V[:, 0]) < xl)
     if 'skin' in O: r, g, b, t, zs = O['skin'][:5]; kill |= (np.abs(C / np.maximum(C.sum(1, keepdims=True), 1e-3) - np.array([r, g, b]) / (r + g + b)).max(1) < t) & (V[:, 2] > zs) & (C.mean(1) > (O['skin'] + [0])[5]) & (np.abs(V[:, 0]) < xl)
+    for q in O.get('cut', []): d = V - q[:3]; kill |= (d @ np.array(q[3:6]) > 0) & (np.linalg.norm(d, axis=1) < q[6]) & (np.abs(V[:, 0]) > (q + [0])[7])
     if 'neck' in O:
         y, z0, z1, f = O['neck']; m = (V[:, 2] > z0) & (np.hypot(V[:, 0], V[:, 1] - y) < O.get('r', .1))
         if 'neckskin' in O: r_, g_, b_, t_ = O['neckskin']; m &= np.abs(C / np.maximum(C.sum(1, keepdims=True), 1e-3) - np.array([r_, g_, b_]) / (r_ + g_ + b_)).max(1) < t_

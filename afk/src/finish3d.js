@@ -120,7 +120,8 @@
   };
   // a class's own changes to a tier's finish: { cls: { tier: { field: value } } }
   var OVER = { vow: { 6: { trim: ['#8c7240', 0.32] } }, lantern: { 6: { trim: ['#94783e', 0.3] } },
-    purse: { 10: { pipe: ['#b08a42', 0.4] }, 11: { pipe: ['#c79c4c', 0.38] }, 12: { pipe: ['#8a4a26', 0.42] } } };   // (his brass borders, the Lanternbearer's gold sun; `pipe`: the Cutpurse's long coat is piped in gold, not forged iron)
+    purse: { 10: { pipe: ['#b08a42', 0.4] }, 11: { pipe: ['#c79c4c', 0.38] }, 12: { pipe: ['#8a4a26', 0.42] } },
+    stalker: { 7: { pipe: ['#94703a', 0.45] }, 8: { pipe: ['#b08c42', 0.4] }, 9: { pipe: ['#8a8698', 0.4] }, 10: { pipe: ['#a8843e', 0.42] }, 11: { pipe: ['#b8924a', 0.4] }, 12: { pipe: ['#8a4a26', 0.42] } } };   // (his brass borders, the Lanternbearer's gold sun; `pipe`: the Cutpurse's long coat is piped in gold, the Stalker's leaves are edged in it, not in forged iron)
   // the looks the user approved: at this tier the class wears its files in their own painted colours, no finish on them
   var AS_MADE = { vow: 4, lantern: 4, reaver: 4, purse: 4, stalker: 4, pyro: 4, hex: 4 };
   // trim on leather, cloth and wood is forged iron, blackened and rough, with a hint of the tier's own metal
