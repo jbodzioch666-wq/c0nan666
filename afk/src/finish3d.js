@@ -111,16 +111,17 @@
     // the Pyromancer's over-robe: soot, charcoal and ash
     pyro: ['#352b24', '#28251d', '#4a392b', '#211c1b', '#401f24', '#1f252c', '#1f1116', '#2c0f0c', '#200e10', '#17110f', '#2b2624', '#15100f'],
     // the Hexbinder's tunic and lapels
-    hex: ['#3e3b44', '#2b2c27', '#413948', '#22222b', '#2b2b3d', '#1f262f', '#1c121c', '#241a2e', '#1a1424', '#17132e', '#2a2038', '#0a060a']
+    hex: ['#3e3b44', '#2a2830', '#413948', '#22222b', '#2b2b3d', '#1f262f', '#1c121c', '#241a2e', '#1a1424', '#17132e', '#2a2038', '#0a060a']
   };
   // the cloth classes' own main colour by tier (in place of the row's): the Pyromancer's ember reds, the Hexbinder's violets
   var HUE = {
     pyro: ['#6a4836', '#4a2a1a', '#5e3a30', '#4a1a1c', '#4a2e34', '#45201d', '#40141a', '#5a3312', '#170b10', '#4a1420', '#6e604e', '#2c0d0b'],
-    hex: ['#62555c', '#3a3732', '#53465a', '#46304e', '#444659', '#2c2a40', '#2e1828', '#54371f', '#120c1c', '#1a1936', '#6a6472', '#1a0a14']
+    hex: ['#5a525c', '#3c3640', '#453a4b', '#46304e', '#444659', '#2c2a40', '#2e1828', '#2b1026', '#120c1c', '#15122e', '#3a3348', '#1a0a14']
   };
   // a class's own changes to a tier's finish: { cls: { tier: { field: value } } }
   var OVER = { vow: { 6: { trim: ['#8c7240', 0.32] } }, lantern: { 6: { trim: ['#94783e', 0.3] } },
-    purse: { 10: { pipe: ['#b08a42', 0.4] }, 11: { pipe: ['#c79c4c', 0.38] }, 12: { pipe: ['#8a4a26', 0.42] } } };   // (his brass borders, the Lanternbearer's gold sun; `pipe`: the Cutpurse's long coat is piped in gold, not forged iron)
+    purse: { 10: { pipe: ['#b08a42', 0.4] }, 11: { pipe: ['#c79c4c', 0.38] }, 12: { pipe: ['#8a4a26', 0.42] } },
+    stalker: { 7: { pipe: ['#94703a', 0.45] }, 8: { pipe: ['#b08c42', 0.4] }, 9: { pipe: ['#8a8698', 0.4] }, 10: { pipe: ['#a8843e', 0.42] }, 11: { pipe: ['#b8924a', 0.4] }, 12: { pipe: ['#8a4a26', 0.42] } } };   // (his brass borders, the Lanternbearer's gold sun; `pipe`: the Cutpurse's long coat is piped in gold, the Stalker's leaves are edged in it, not in forged iron)
   // the looks the user approved: at this tier the class wears its files in their own painted colours, no finish on them
   var AS_MADE = { vow: 4, lantern: 4, reaver: 4, purse: 4, stalker: 4, pyro: 4, hex: 4 };
   // trim on leather, cloth and wood is forged iron, blackened and rough, with a hint of the tier's own metal

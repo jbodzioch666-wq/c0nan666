@@ -138,6 +138,10 @@
   // Every shape starts from the design's pieces and fit; NEWFIT { body key: { set: { piece: file | null (not worn) }, fit: { piece: numbers over the design's }, stray?, headw?, skirt? } } is
   // where a new file gets its own numbers. (The Shieldwarden's are written out in his entry.)
   var NEWFIT = {
+    // (the Hexbinder's circlets: rings on the skull under the horns, the rim their lower edge, no veil; the Bone Shroud's rides a little lower)
+    hex1: { fit: { helm: { on: null, drape: null, at: 0.098, seat: { at: 0.098, room: 0.003, rim: [0.0788, 0.0778, -0.0793, -0.0139] } } } },
+    hex3: { fit: { helm: { on: null, drape: null, at: 0.098, seat: { at: 0.098, room: 0.003, rim: [0.0791, 0.0786, -0.0827, -0.0151] } } } },
+    hex4: { fit: { helm: { on: null, drape: null, at: 0.098, seat: { at: 0.098, room: 0.003, rim: [0.077, 0.0816, -0.0804, -0.0174] } } } },
     // (the Bloodreaver's axes were made with thin hafts, `shape: null`: the present one's redrawing is not theirs)
     reaver1: { fit: { weapon: { shape: null } } },
     reaver3: { fit: { weapon: { shape: null } }, skirt: 1 },
