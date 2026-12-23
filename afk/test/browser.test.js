@@ -413,6 +413,32 @@ test('log-tabs', async () => {
   check(await page.$$eval('#logList .ln', ls => ls.length > 5), 'all tab');
 });
 
+// a picture for every piece of gear: each base, tier and class looking gives a file that is there; armour of the class's own family is its own
+test('icons-gear', async () => {
+  await ensure();
+  const r = await page.evaluate(() => {
+    const D = AFK_DATA, I = AFK_ICONS, files = {}, bad = [];
+    for (const b of Object.keys(D.BASES)) for (let t = 1; t <= 12; t++) for (const c of Object.keys(D.CLASSES).concat([null])) {
+      const u = I.gear(b, t, c), B = D.BASES[b];
+      if (!u) { bad.push(b + t + ' ' + c); continue; }
+      files[u] = 1;
+      if (c && B.fam && (D.CLASSES[c].fam === B.fam) !== (u.indexOf('g_' + c + '_') >= 0)) {
+        // (a fixed class's picture is also its own)
+        bad.push('whose ' + b + t + ' ' + c + ' ' + u);
+      }
+      if (c === null && u !== I.get(b + t)) bad.push('get ' + b + t);
+    }
+    const own = (c) => ['weapon', 'offhand'].every(k => !D.CLASSES[c][k] || I.gear(D.CLASSES[c][k], 7, c) === 'icons/g_' + c + '_' + k + '7.webp');
+    return { bad, own: Object.keys(D.CLASSES).filter(c => !own(c)), files: Object.keys(files), all: I.FILES };
+  });
+  check(!r.bad.length, 'no or wrong picture: ' + r.bad.slice(0, 6).join(', '));
+  check(!r.own.length, 'weapon or off-hand not the class\'s own: ' + r.own.join(', '));
+  const dir = path.join(__dirname, '..', 'icons'), there = new Set(fs.readdirSync(dir));
+  const miss = r.files.concat(r.all.map(f => 'icons/' + String(f).replace(/^icons\//, '').replace(/\.webp$/, '') + '.webp')).filter(f => !there.has(f.slice(6)));
+  check(!miss.length, 'files missing: ' + miss.slice(0, 6).join(', '));
+  check(r.files.filter(f => /\/g_/.test(f)).length === 660, 'gear pictures: ' + r.files.length);
+});
+
 test('bag', async () => {
   await ensure();
   await page.evaluate(() => { __afk.newGame({ name: 'Brenna', cls: 'stalker' }); });

@@ -119,7 +119,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   white steel with gold; the scrollwork only reads close up. The finish costs about 0.45 ms a frame more than the plain steel (hero alone, banner size).
 - *Shieldwarden's looks*: Guardian - the shoulder turrets are stubs, the cloth behind the knees has ragged edges in a long stride, gold blotchy on some shoulder edges, the helm's breathing holes
   uneven. Champion - a cloth-like weave on the skirt plates close up, a pale squiggle on one greave, a dark hole in the breast's flame. Recruit - the right back strap breaks off at the shoulder blade, the quilting
-  is faint, red specks on the bracers. Flat steel and blades seen square on look nearly black in a fight (they mirror the dark ground). The icons of the gear do not follow the new looks.
+  is faint, red specks on the bracers. Flat steel and blades seen square on look nearly black in a fight (they mirror the dark ground).
+- *Gear pictures* (tools/afk-icons, 2026-12-23): armour is cut out of the body, so edges at neck, wrist and upper arm are ragged in places (Vowblade 15-30, Bloodreaver bracers' tops). The Cutpurse of tiers 1-3 wears nothing
+  on his hands: those pictures are his tier 4-6 gloves in the lower tier's finish, a little pink at the fingertips. The Stalker's gloves of tiers 1-3 are only small green cuffs, several classes' gloves only bracers or
+  sleeves, as they are worn. Trousers, boots and gloves the finish does not colour look alike from tier to tier within a shape (Hexbinder and Pyromancer boots, Stalker boots from 40). The long open coats of 70-90 (Cutpurse,
+  Hexbinder) show a dark lining where the legs were. The legs' picture has the coat's or belt's lower half, which the chest's shows too.
 - *Looks by tier, the other seven classes* (2026-12-23; the present bodies, tiers 4-6 once their new shapes are in): the masks lie on old textures, whose baked shadows, holes and colour patches stay in every
   finish. The Vowblade: brass borders on the front of his skirt and on the shoulder ragged, small cloth-blue flecks on the upper arm's steel, brass blotches on the hammer's face; his cuirass back is half steel, half
 - Vowblade, new shapes (2026-12-23): vow4_helm has a few torn flakes between the crown's rays at the sides and back, close up; vow3_helm jagged hair ends over the neck guard; vow3_shield's rim knotwork rough; the gold on vow4's front skirt strips ragged close up;

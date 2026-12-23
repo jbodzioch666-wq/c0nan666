@@ -5,7 +5,9 @@
  * under Node. Paths are relative to afk/index.html. Every icon is a WebP in
  * afk/icons/ (128x128; class_ and people_ portraits 256x256), made with
  * ComfyUI + FLUX.2 klein (one family: centred object, three-quarter view,
- * warm rim light, dark brown-black ground).
+ * warm rim light, dark brown-black ground). The worn gear is not painted but
+ * photographed: tools/afk-icons/shoot.js takes the 3D pieces the heroes wear,
+ * tier by tier, in the same light and ground. Run it again when a look changes.
  *
  * Keys match afk/src/data.js exactly (every key below is an own property):
  *   Materials, tier t = 1..12, one icon per tier (colours run the same way
@@ -16,13 +18,18 @@
  *     might7 is might6.webp.
  *   Zone goods by id (hide, fang, ... voidshard, soulglass).
  *   Collectibles by id: <zone>_trophy, <zone>_mount, <zone>_rare1/_rare2.
- *   Gear: <base><t> for all 31 BASES (weapons, off-hands, plate helm..boots,
- *     leather hood..treads, cloth cowl..slippers, ring, amulet), t = 1..12;
- *     tools pick/axe/sickle/harpoon/knife + t (both = the RECIPES ids).
- *     Looks: tiers 1-5 have their own picture, then one per tier group:
- *     6-7 -> 6, 8-9 -> 8, 10-12 -> 10 (Stormsilver, Sunsteel, Starmetal).
- *     sword7 therefore points at icons/sword6.webp. Use gear(base, tier) /
- *     tool(tool, tier), which also clamp the tier.
+ *   Gear: <base><t> for all 31 BASES, t = 1..12. Weapons, off-hands and armour
+ *     are g_<class>_<slot><t>.webp (slot weapon, offhand, head, chest, legs,
+ *     hands, feet), a picture for every tier. gear(base, tier, cls): cls is the
+ *     class looking. A weapon or an off-hand shows its own class's piece (the
+ *     shield the Vowblade's for a Vowblade, else the Shieldwarden's); armour the
+ *     looking class's own when the family is its own, else a fixed class's:
+ *     plate the Shieldwarden's, leather the Stalker's, cloth the Pyromancer's.
+ *     No class given (and the plain keys, sword7): those fixed ones.
+ *     Ring, amulet and the tools pick/axe/sickle/harpoon/knife + t (both = the
+ *     RECIPES ids): 1-5 have their own picture, then one per tier group:
+ *     6-7 -> 6, 8-9 -> 8, 10-12 -> 10. ring7 therefore points at
+ *     icons/ring6.webp. gear() and tool(tool, tier) also clamp the tier.
  *   Menu: coins, guide, nav_<tradeId> for all 13 trades, nav_combat, nav_hero,
  *     nav_collection, nav_merchant, nav_records, tab_bag, tab_equipment,
  *     tab_abilities.
@@ -86,14 +93,28 @@
     if (TWO_RARES.indexOf(z) >= 0) add(z + '_rare2');
   });
 
-  var GEAR_BASES = ['sword', 'dagger', 'staff', 'bow', 'mace', 'hammer', 'greataxe', 'wand',
-    'shield', 'dirk', 'censer', 'quiver', 'relic', 'grimoire',
-    'helm', 'hauberk', 'greaves', 'gloves', 'boots',
-    'hood', 'jerkin', 'breeches', 'bracers', 'treads',
-    'cowl', 'robe', 'trousers', 'wraps', 'slippers',
-    'ring', 'amulet'];
+  // worn gear: base -> [slot, the class whose picture it is when nobody (or another family's class) looks, family]
+  var CLASS_IDS = ['warden', 'purse', 'pyro', 'stalker', 'lantern', 'vow', 'reaver', 'hex'];
+  var FAM_OF = { warden: 'metal', vow: 'metal', lantern: 'metal', purse: 'hide', stalker: 'hide', reaver: 'hide', pyro: 'cloth', hex: 'cloth' };
+  var WORN = {};
+  [['sword', 'warden'], ['dagger', 'purse'], ['staff', 'pyro'], ['bow', 'stalker'], ['mace', 'lantern'], ['hammer', 'vow'], ['greataxe', 'reaver'],
+    ['wand', 'hex']].forEach(function (b) { WORN[b[0]] = ['weapon', b[1]]; });
+  [['shield', 'warden'], ['dirk', 'purse'], ['censer', 'pyro'], ['quiver', 'stalker'], ['relic', 'lantern'], ['grimoire', 'hex']].forEach(function (b) { WORN[b[0]] = ['offhand', b[1]]; });
+  [['metal', 'warden', ['helm', 'hauberk', 'greaves', 'gloves', 'boots']], ['hide', 'stalker', ['hood', 'jerkin', 'breeches', 'bracers', 'treads']],
+    ['cloth', 'pyro', ['cowl', 'robe', 'trousers', 'wraps', 'slippers']]].forEach(function (f) {
+    ['head', 'chest', 'legs', 'hands', 'feet'].forEach(function (sl, i) { WORN[f[2][i]] = [sl, f[1], f[0]]; });
+  });
+  var GEAR_BASES = Object.keys(WORN).concat(['ring', 'amulet']);
+  function wornFile(base, tier, cls) {
+    var W = WORN[base], c = W[1];
+    if (W[2] ? FAM_OF[cls] === W[2] : base === 'shield' && cls === 'vow') c = cls;
+    return 'g_' + c + '_' + W[0] + tier;
+  }
   var TOOLS = ['pick', 'axe', 'sickle', 'harpoon', 'knife'];
-  GEAR_BASES.concat(TOOLS).forEach(function (b) { for (var i = 1; i <= NT; i++) alias(b + i, b + lookOf(i)); });
+  Object.keys(WORN).forEach(function (b) {
+    for (var i = 1; i <= NT; i++) { alias(b + i, wornFile(b, i)); CLASS_IDS.forEach(function (c) { file(wornFile(b, i, c)); }); }
+  });
+  ['ring', 'amulet'].concat(TOOLS).forEach(function (b) { for (var i = 1; i <= NT; i++) alias(b + i, b + lookOf(i)); });
 
   var TRADE_IDS = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning', 'smithing', 'woodworking',
     'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting'];
@@ -101,7 +122,6 @@
     'tab_bag', 'tab_equipment', 'tab_abilities'].forEach(add);
   TRADE_IDS.forEach(function (id) { add('nav_' + id); });
 
-  var CLASS_IDS = ['warden', 'purse', 'pyro', 'stalker', 'lantern', 'vow', 'reaver', 'hex'];
   var PEOPLE_IDS = ['human', 'dwarf', 'gnome', 'halfling', 'orc', 'woodelf', 'tiefling', 'dragonborn'];
   CLASS_IDS.forEach(function (id) { add('class_' + id); });
   PEOPLE_IDS.forEach(function (id) { add('people_' + id); });
@@ -124,8 +144,9 @@
     x_t_provisioner: 'title_realm', x_t_banner: 'title_realm', x_pet_ashwolf: 'pet_ashwolf', x_pet_frosthawk: 'pet_frosthawk' };
   Object.keys(X_ALIAS).forEach(function (k) { alias(k, X_ALIAS[k]); });
 
-  // gear(baseKey, tier): the base's icon for that tier's look; no tier = tier 1. Unknown base: null.
-  function gear(base, tier) {
+  // gear(baseKey, tier, cls): the base's icon at that tier as the class `cls` wears it; no tier = tier 1. Unknown base: null.
+  function gear(base, tier, cls) {
+    if (Object.prototype.hasOwnProperty.call(WORN, base)) return DIR + wornFile(base, clampTier(tier), cls) + '.webp';
     return ICONS[base + clampTier(tier)] || ICONS[base] || null;
   }
   function get(k) { return Object.prototype.hasOwnProperty.call(ICONS, k) ? ICONS[k] : null; }
@@ -134,7 +155,7 @@
   var API = ICONS;
   function hide(name, v) { Object.defineProperty(API, name, { value: v, enumerable: false }); }
   hide('gear', gear);
-  hide('tool', gear);
+  hide('tool', function (tool, tier) { return gear(tool, tier); });
   hide('get', get);
   hide('portrait', portrait);
   hide('lookOf', lookOf);

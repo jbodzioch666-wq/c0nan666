@@ -22,7 +22,7 @@
  *   ui.mobile(name)       phone tab bar: 'tasks' | 'bag' | 'log'
  *   ui.showNewGame() / hideNewGame() / showOffline(summary, seconds) / showMenu() / showSave() / closeModal() / refresh()
  *   ui.iconKeys()         every icon key the screen has asked AFK_ICONS for so far (for matching the icon set)
- * Icons: window.AFK_ICONS (src/icons.js, optional): get(key), gear(base, tier), tool(tool, tier); keys are the data.js bag
+ * Icons: window.AFK_ICONS (src/icons.js, optional): get(key), gear(base, tier, cls), tool(tool, tier); keys are the data.js bag
  * keys, collectible ids, nav_<page>, tab_<tab>, pet_<fam>, coins. Without it (or when an image fails) every icon falls back
  * to a tinted tile with the item's initials.
  * ========================================================================== */
@@ -215,7 +215,8 @@
     try { if (typeof I.get === 'function') return I.get(key) || null; } catch (e) { return null; }
     return typeof I[key] === 'string' ? I[key] : null;
   }
-  function gearUrl(base, tier) { asked[base + tier] = 1; var I = icons(); try { return I && typeof I.gear === 'function' ? I.gear(base, tier) || null : null; } catch (e) { return null; } }
+  var lookCls = null;   // (the class looking: its own armour's pictures: icons.js gear)
+  function gearUrl(base, tier) { asked[base + tier] = 1; var I = icons(); try { return I && typeof I.gear === 'function' ? I.gear(base, tier, lookCls ? lookCls() : null) || null : null; } catch (e) { return null; } }
   function toolUrl(tool, tier) { asked[tool + tier] = 1; var I = icons(); try { return I && typeof I.tool === 'function' ? I.tool(tool, tier) || null : iconUrl(tool + tier); } catch (e) { return null; } }
   function initials(name) { var w = String(name).replace(/^(Raw|The) /, '').split(/[\s-]+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); }
   function ico(url, fb, cls, tip) {
@@ -258,6 +259,7 @@
 
   function create(game) {
     var ui = {}, feed = [], marks = {}, portraits = {}, popAt = null;
+    lookCls = function () { return game.state ? game.state.cls : null; };
     var st8 = { page: 'combat', spot: {}, placeOff: null, inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon',
       qband: null, qshow: {}, temper: 'weapon', trackHide: null, loMsg: null, rename: null, navShut: {}, who: false };
     var sig = { nav: '', card: '', guide: '', page: '', inv: '', log: '', track: '' };
