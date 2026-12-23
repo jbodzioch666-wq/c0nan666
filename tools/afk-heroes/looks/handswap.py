@@ -1,6 +1,6 @@
 """Depthcrawl AFK heroes: another body's hands (the same person's: same height, same A-pose) put on a body whose own came out with a finger short. After body.sh `model`, before `head`.
 1. python handswap.py outdir name json      2. blender -b --factory-startup -P handswap.py -- outdir name
-json: from (the other body), skin [[L, a, b, tolerance] ...] this body's own skin in the model's colours, fskin the other's, z (what is under it may be hand, 0.86), wrist (its own is left over this height, so none looks up an empty sleeve), top (the other's hand is taken up to here), `lw` what lightness counts in the other's (0.4), `turn` 0..1 the hand turned to this body's own wrist-to-palm line, d [out, front, up] (m, moved by hand after wrist and palm were laid on each other).
+json: from (the other body), skin [[L, a, b, tolerance] ...] this body's own skin in the model's colours, fskin the other's, z (what is under it may be hand, 0.86), wrist (its own is left over this height, so none looks up an empty sleeve), top (the other's hand is taken up to here), `lw` what lightness counts in the other's (0.4), `grey` (its colourless points under this chroma are given its skin's colour: mail on the back of a hand), `turn` 0..1 the hand turned to this body's own wrist-to-palm line, d [out, front, up] (m, moved by hand after wrist and palm were laid on each other).
 3. python handswap.py outdir name json joints   (after `low`)
 Works on the files `head` starts from (<name>_s1.blend.prebust, _V.npy.prebust, _C.npz.prebust; the ones before kept as *.prehand). <name>_hs.png to look at."""
 import sys, os, json, shutil
@@ -29,7 +29,10 @@ if not BL:
     for i, s in enumerate('RL'):
         k = new[i] & (W[:, 2] < O.get('top', .86)); a, b = np.array(j1['wr' + s]), np.array(j0['wr' + s]); u, v = np.array(j1['hand' + s]) - a, np.array(j0['hand' + s]) - b; u /= np.linalg.norm(u); v = u * np.linalg.norm(v) * (1 - O.get('turn', 0)) + v * O.get('turn', 0); v /= np.linalg.norm(v); x = np.cross(u, v); c = u @ v; K = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]]); M = np.eye(3) + K + K @ K / (1 + c)
         d = np.array(O.get('d', [0, 0, 0]), float) * [-1 if s == 'R' else 1, -1, 1]; pos[k] = (W[k] - a) @ M.T + b + d; add.append(k)
-    take = add[0] | add[1]; np.savez(p('_hs.npz'), kill=kill, take=take, pos=pos.astype(np.float32), src=src); print('off', int(kill.sum()), 'on', int(take.sum())); rows = []
+    take = add[0] | add[1]
+    if O.get('grey'):   # (what is colourless on the other's hand - its mail - in its skin's colour)
+        q = lab(D); g_ = take & (np.hypot(q[:, 1], q[:, 2]) < O['grey']); s_ = np.median(D[take & (q[:, 1] > 8)], 0); D[g_] = s_ * np.clip(D[g_].mean(1) / np.median(D[g_].mean(1)), .5, 1.6)[:, None]; print('grey dyed', int(g_.sum()))
+    np.savez(p('_hs.npz'), kill=kill, take=take, pos=pos.astype(np.float32), src=src, D=D[take]); print('off', int(kill.sum()), 'on', int(take.sum())); rows = []
     A, KA = np.concatenate([V[~kill], pos[take]]), np.clip(np.concatenate([C[~kill], D[take] * [1, 1, 1]]), 0, 1) ** .45; ty = np.r_[np.zeros((~kill).sum()), np.ones(take.sum())]
     for P_, K_ in ((V, np.clip(C, 0, 1) ** .45), (A, KA)):
         r_ = []
@@ -47,7 +50,7 @@ else:
     log = open(p('_hs.log'), 'w'); sys.stdout = log; sys.stderr = log; Z = np.load(p('_hs.npz')); src = str(Z['src'])
     bpy.ops.wm.open_mainfile(filepath=p('_s1.blend.prehand')); hi = bpy.data.objects['hi']; me = hi.data; me.vertices.foreach_set('co', np.load(p('_V.npy.prehand')).astype(np.float32).ravel()); C = np.load(open(p('_C.npz.prehand'), 'rb'))['C'][~Z['kill']]
     with bpy.data.libraries.load(p('_s1.blend.prebust', src)) as (a, b): b.objects = ['hi']
-    ot = b.objects[0]; bpy.context.scene.collection.objects.link(ot); ot.data.vertices.foreach_set('co', Z['pos'].ravel()); D = np.load(open(p('_C.npz.prebust', src), 'rb'))['C'][:len(Z['take'])][Z['take']]
+    ot = b.objects[0]; bpy.context.scene.collection.objects.link(ot); ot.data.vertices.foreach_set('co', Z['pos'].ravel()); D = Z['D']
     for ob, gone in ((hi, Z['kill']), (ot, ~Z['take'])): bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.where(gone)[0]], context='VERTS'); bm.to_mesh(ob.data); bm.free()
     print('colours', [[(c.name, c.domain, c.data_type) for c in o.data.color_attributes] for o in (hi, ot)]); bpy.ops.object.select_all(action='DESELECT'); ot.select_set(True); hi.select_set(True); bpy.context.view_layer.objects.active = hi; bpy.ops.object.join(); me = hi.data; me.update(); n = len(me.vertices)
     V = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3); E = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get('vertices', E); C = np.concatenate([C, D]); assert len(C) == n, (len(C), n)
