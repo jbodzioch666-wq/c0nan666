@@ -1,9 +1,11 @@
 # gear_stalker.sh workdir step n ... : the Stalker's gear of her shapes n (1 3 4), after models_stalker.sh. workdir/gear: r/ pictures and cut-outs, m/ models, h/ views, g/ bakes.
 #   paint n   every point of cloak, raised and lowered hood painted from the pictures (paintglb.py), cut apart (cloakart.py)        no lock
+#   strap n   the quiver's strap cut from its flat picture                                                                        no lock
 #   low n     made small and baked (Blender: under heavy.sh)
 #   fin n     finished, packed, masked                                                                                              no lock
 W=$1; T=$(cygpath -m "$(cd "$(dirname "$0")/.." && pwd)"); cd "$W/gear" || exit 1; W=$(cygpath -m "$PWD"); shift; st=$1; shift; N=$T/stalker_new; H=$T/../../afk/art/heroes; mkdir -p h g m; BL="$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe"
 for n in "$@"; do . "$T/looks/g_stalker$n.sh"; case $st in
+strap) python $N/strap.py p/sk_${STRAP[0]}.png ${STRAP[@]:1:4} 0 $H/stalker${n}_strap.js stalker${n}_strap "$DS"; rm strap.png; python $T/mask.py $H/stalker${n}_strap.js "${MS[@]}" | tail -1;;
 paint) echo '{"yaw":0,"match":0,"views":[{"pic":"r/cloak'$n'f.png","mask":"r/cloak'$n'fm.png","yaw":0,"lo":0.1,"hi":0.45,"edge":3.5},{"pic":"r/cloak'$n'b.png","mask":"r/cloak'$n'bm.png","yaw":180,"lo":0.1,"hi":0.45,"edge":3.5}]}' > h/cloak$n.json
   echo '{"yaw":0,"match":0,"views":[{"pic":"r/hood'$n'b.png","mask":"r/hood'$n'bm.png","yaw":180,"lo":0.1,"hi":0.45,"edge":2}]}' > h/hood$n.json
   for x in cloak hood; do python $N/paintglb.py m/$x$n.glb m/$x${n}_p.glb h/$x$n.json h/$x$n.jpg | tail -2; done; python $N/cloakart.py cut m/cloak${n}_p.glb m/hood${n}_p.glb g stalker$n "$CUT";;

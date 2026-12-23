@@ -1,0 +1,6 @@
+"""python selfbow.py bow.png out.png : the Stalker's first bow - a recurve in its picture bent to one shallow curve, the upper limb mirrored down (then FLUX over it)."""
+import numpy as np, sys; from PIL import Image; from scipy import ndimage as nd
+a=np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(float); bg=np.median(a[:,:40],1)[:,None]; d=a[...,0]-a[...,2]; d[:, :350]=0; d[:,700:]=0; m=nd.binary_closing(nd.binary_opening(d>9,iterations=1),iterations=4); lb,n=nd.label(m); m=lb==np.bincount(lb.ravel())[1:].argmax()+1
+ys=np.where(m.any(1))[0]; cx=np.array([np.where(m[y])[0].mean() for y in ys]); y0,y1=ys[0],ys[-1]; cx=nd.gaussian_filter1d(cx,3); t=2*(ys-y0)/(y1-y0)-1; tgt=cx.min()+4+62*np.abs(t)**2.0; s=np.zeros(len(a)); s[ys]=tgt-cx; s[:y0]=s[y0]; s[y1+1:]=s[y1]
+o=np.repeat(bg,a.shape[1],1); yy,xx=np.mgrid[0:len(a),0:a.shape[1]]; w=nd.gaussian_filter(nd.binary_dilation(m,iterations=5).astype(float),1.2)
+f=lambda q: nd.map_coordinates(q,[yy,xx-s[:,None]],order=1,mode='nearest'); W=f(w)[...,None]; o=o*(1-W)+np.stack([f(a[...,k]) for k in range(3)],-1)*W; k0=(y0+y1)//2-10; h=len(o)-k0; h=min(h,k0); o[k0:k0+h]=o[k0-h:k0][::-1]; o[k0+h:]=bg[k0+h:]; Image.fromarray(o.clip(0,255).astype(np.uint8)).save(sys.argv[2])
