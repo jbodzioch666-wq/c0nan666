@@ -570,6 +570,11 @@
 
     // ------------------------------------------------------------- blows
     function later(when, fn) { sched.push({ at: when, fn: fn }); }
+    // what is seen is heard (sound.js): from where it stands on the screen, and what the hero has on
+    var SN = window.AFKSound || null;
+    function pan(f) { if (!f || !f.h || !box.clientWidth) return 0; var p = f.h.object3D.position; return Math.max(-1, Math.min(1, project(p.x, 0.6, p.z)[0] / box.clientWidth * 2 - 1)) * 0.75; }
+    function heard() { var g = heroSpec && heroSpec.gear || {}; return { cls: heroSpec && heroSpec.cls, shield: g.offhand ? g.offhand.tier : 0, chest: !!g.chest, pet: pet && pet.key }; }
+    function cls() { return heroSpec && heroSpec.cls; }
     function play(f, clip, o2) {
       if (!f || !f.ready || !alive(f)) return 0;
       var an = f.h.anims || [];
@@ -593,6 +598,7 @@
       var rel = Tm < (hero ? hero.busyTo : 0) ? 0.1 : play(hero, 'attack');
       var flight = 0.22;
       later(Tm + rel, function () { fireArrow(flight, e.special === 'Aimed Shot'); });
+      if (SN) SN.bow(rel, pan(hero));
       return rel + flight;
     }
     function fireArrow(dur, aimed) {
@@ -624,9 +630,11 @@
       var r = null;
       if (FX && foe.ready) r = e.hex ? FX.cast('curse', hero.h, foe.h) : FX.cast('fireball', hero.h, foe.h, { fromHeight: figH(hero) * 0.8, src: BODY && BODY.ember(hero, tmpS) ? (function (f) { return function (out) { return BODY.ember(f, out); }; })(hero) : null });   // (from the staff's ember stone when a set brings one)
       var d = r ? r.hitAt : 0.45;
+      if (SN) SN.cast(!!e.hex, d, e.special === 'Cinderfall', pan(hero));
       if (e.special === 'Cinderfall') {
         var f = foe;
         later(Tm + d, function () {
+          if (SN) SN.special('Cinderfall', pan(f), 0);
           if (FX && f && f.ready && !f.dead) FX.cast('rage', f.h, null, { duration: 1.3 });
           var p = at(f, 0.5); if (p) { BU.burst(p.x, p.y, p.z, 0xff7a20, 60, 1.4); BU.burst(p.x, 0.1, p.z, 0xffc060, 30, 0.9); }
           shake = Math.max(shake, 7);
@@ -645,6 +653,7 @@
       var tgt = e.target === 'foe' ? foe : hero;
       if (!tgt || tgt.dead) return;
       var p = at(tgt, 0.72);
+      if (SN) SN.hit(e, e.hand === 'pet' || e.hand === 'spirit' || e.hand === 'breath' ? e.hand : e.target === 'foe' && last.hero && last.hero.how || 'strike', (e.target === 'foe' ? tgt : foe || tgt).v, heard(), pan(tgt));
       if (e.type === 'miss') { float(p, 'Miss', 'miss'); return; }
       var big = e.type === 'crit';
       if (e.target === 'foe') {
@@ -674,6 +683,7 @@
         var hp0 = at(hero, 0.74); if (hp0) { hp0.x += 0.1; float(hp0, label + n, 'call heal' + (o2.small ? ' small' : ''), { jx: 0, life: 1.6, rise: 30 }); }
       } else if (n) float(at(hero, 0.8), n.slice(1), 'heal' + (o2.small ? ' small' : ''), o2.small ? { jx: -0.1 } : null);
       if (!o2.quiet && FX && hero.ready && alive(hero)) FX.cast('heal', hero.h, hero.h);
+      if (SN && !o2.quiet && !o2.mute) SN.heal(pan(hero));
     }
 
     // ------------------------------------------------------------- events
@@ -686,6 +696,7 @@
           if (e.foe.rare) {
             counts.rareSeen = (counts.rareSeen || 0) + 1;
             banner('A rare beast appears', e.foe.title || e.foe.name, 'rare');
+            if (SN) SN.rareCall(0.5);
             var rp = { x: foeX(foe || { h: { height: 0 } }) + 2.6, y: 0.4, z: 0 }; BU.burst(rp.x, rp.y, rp.z, 0xc8a8ff, 40, 1.0);
           }
           break;
@@ -696,10 +707,11 @@
             if (e.hand === 'pet' || e.hand === 'spirit') { d = petStrike(); last.hero = { t: e.t, at: Tm + d }; break; }
             if (e.hand === 'breath') { d = 0.25; last.hero = { t: e.t, at: Tm + d }; break; }
             d = e.hand === 'shot' ? heroShot(e) : heroStrike(e.hand === 'off');
-            last.hero = { t: e.t, at: Tm + d };
-          } else { d = foeStrike(); last.foe = { t: e.t, at: Tm + d }; }
+            if (SN && e.hand !== 'shot') SN.swing(cls(), d, pan(hero), e.hand === 'off');
+            last.hero = { t: e.t, at: Tm + d, how: e.hand === 'shot' ? 'shot' : 'strike' };
+          } else { d = foeStrike(); if (SN && foe) SN.foeSwing(foe.v, d, pan(foe)); last.foe = { t: e.t, at: Tm + d }; }
           break;
-        case 'cast': d = heroCast(e); last.hero = { t: e.t, at: Tm + d }; break;
+        case 'cast': d = heroCast(e); last.hero = { t: e.t, at: Tm + d, how: e.hex ? 'hex' : 'cast' }; break;
         case 'special': special(e); break;
         case 'hit': case 'crit': case 'miss': case 'block':
           (function (ev) { later(blowAt(ev.who, ev), function () { showHit(ev); }); })(e);
@@ -711,21 +723,24 @@
           if (f) { float(at(f, 0.62), String(e.amount), 'hex'); var hp3 = at(f, 0.5); BU.burst(hp3.x, hp3.y, hp3.z + 0.1, 0x9a5aff, 8, 0.4); }
           if (e.heal >= 1 && hero) healFx(e.heal, 'Soul Siphon', { small: true, every: 4, quiet: true });
           break;
-        case 'eat': healFx(e.amount, (o.text ? o.text(e) : null) || 'Food'); break;
+        case 'eat': healFx(e.amount, (o.text ? o.text(e) : null) || 'Food', { mute: true }); if (SN) SN.play('eat', { pan: pan(hero) }); break;
         case 'drink':
-          healFx(e.amount, (o.text ? o.text(e) : null) || 'Healing draught');
+          healFx(e.amount, (o.text ? o.text(e) : null) || 'Healing draught', { mute: true });
+          if (SN) SN.play('drink', { pan: pan(hero) });
           var pp = at(hero, 0.7); if (pp) BU.burst(pp.x + 0.1, pp.y, pp.z, 0xff5a6a, 18, 0.5);
           break;
         case 'heal': healFx(e.amount, e.source || 'Healed', e.source === 'Vow of Mercy' ? { every: 4, small: true, quiet: true } : null); break;
         case 'rest': if (e.amount >= 1) later((last.death || Tm) + 1.1, function () { healFx(e.amount, 'Rest', { quiet: true }); }); break;
         case 'ward':
           if (FX && hero && hero.ready && alive(hero)) FX.cast('shield', hero.h, hero.h, { duration: 6 });
+          if (SN) SN.special('Aegis', pan(hero));
           float(at(hero, 1.0), 'Ward ' + e.amount, 'ward', { jx: 0, rise: 30 });
           break;
         case 'sunder': f = foe; later(blowAt('hero', e) + 0.1, function () { float(at(f, 1.05), 'Armour sundered', 'call small'); var p = at(f, 0.5); if (p) BU.burst(p.x, p.y, p.z, 0xd8d8d8, 22, 1.0); }); break;
-        case 'buff': if (hero) { float(at(hero, 1.05), (o.text ? o.text(e) : null) || 'Elixir', 'gain', { jx: 0, life: 1.8 }); var bp2 = at(hero, 0.5); BU.burst(bp2.x, bp2.y, bp2.z, 0xffd060, 30, 0.8); } break;
+        case 'buff': if (SN) SN.play('drink', { pan: pan(hero) }); if (hero) { float(at(hero, 1.05), (o.text ? o.text(e) : null) || 'Elixir', 'gain', { jx: 0, life: 1.8 }); var bp2 = at(hero, 0.5); BU.burst(bp2.x, bp2.y, bp2.z, 0xffd060, 30, 0.8); } break;
         case 'collect':
           later((last.death || Tm) + 1.0, function () {
+            if (SN) SN.play('find');
             banner(e.first ? 'New for your collection' : 'Found again', (o.text ? o.text(e) : null) || e.name || '', 'coll');
           });
           break;
@@ -733,13 +748,14 @@
           f = foe; deadKey = foeKey(e.foe);
           d = blowAt('hero', e);
           last.death = d;
-          later(d + 0.04, function () { killFoe(f); });
+          later(d + 0.04, function () { if (SN && f && !f.dead) SN.foeDeath(f.v, pan(f)); killFoe(f); });
           if (e.foe && e.foe.rare) later(d + 0.5, function () { banner('Rare beast slain', e.foe.title || e.foe.name, 'rare'); });
           break;
         case 'xp': later((last.death || Tm) + 0.35, function () { float(at(hero, 1.05), '+' + e.amount + ' XP', 'xp', { jx: 0 }); }); break;
         case 'levelUp':
           later((last.death || Tm) + 0.7, function () {
             banner('Level ' + e.level, 'Your hero grows stronger', 'lvl');
+            if (SN) SN.play('level');
             if (FX && hero && hero.ready && alive(hero)) FX.cast('smite', hero.h, hero.h);
             var p = at(hero, 0.1); if (p) BU.burst(p.x, 0.1, p.z, 0xffd27a, 50, 1.2);
           });
@@ -749,6 +765,8 @@
             later(when + 0.6, function () {
               var p = cf ? { x: cf.h.object3D.position.x, y: 0.55, z: cf.h.object3D.position.z } : at(hero, 1);
               if (ev.coins) float(p, '+' + ev.coins + ' coins', 'coin', { jx: -0.1 });
+              if (SN && ev.coins) SN.play('coins', { pan: 0.2, gain: 0.8 });
+              if (SN && ev.item) SN.play(ev.item.fam === 'metal' || /sword|dagger|mace|hammer|axe|ring|amulet/.test(ev.item.base) ? 'get_metal' : 'get_soft', { pan: 0.2, delay: 0.5 });
               var gl = o.text ? o.text({ type: 'lootGoods', goods: ev.goods, goodsList: ev.goodsList, ess: ev.ess }) : null;
               if (gl) later(Tm + 0.25, function () { float(p, gl, 'gain', { jx: 0.15, dy: -24 }); });
               if (ev.item) later(Tm + 0.5, function () { float(p, ev.item.name + (ev.item.to === 'worn' ? ' (worn)' : ev.item.to === 'sold' ? ' (sold)' : ''), 'item r' + ev.item.rar, { life: 2.2, rise: 60, jx: 0 }); BU.burst(p.x, 0.3, p.z, 0xffe7a0, 24, 0.8); });
@@ -768,7 +786,7 @@
             if (s) float(p, s, ev.burnt ? 'miss' : ev.item ? 'item r' + ev.item.rar : 'gain', { life: ev.item ? 2.0 : 1.4, jx: 0 });
           })(e);
           break;
-        case 'tradeLevel': banner((o.text ? o.text(e) : e.trade) || e.trade, 'Level ' + e.level, 'trade'); break;
+        case 'tradeLevel': if (SN) SN.play('level', { gain: 0.7, rate: 1.12 }); banner((o.text ? o.text(e) : e.trade) || e.trade, 'Level ' + e.level, 'trade'); break;
       }
     }
     function special(e) {
@@ -777,6 +795,7 @@
       // (the callout between the two, at the hero's shoulder: over the head it ran into the bars on a near camera; Mending Light's name comes with its amount, healFx)
       var hp0 = n === 'Mending Light' ? null : at(hero, 0.92); if (hp0) { hp0.x += 0.5; float(hp0, n, 'call', { jx: 0, life: 1.4, rise: 26 }); }
       var f = foe;
+      if (SN && n !== 'Aegis') SN.special(n, pan(n === 'Dragon Breath' ? hero : f), n === 'Dragon Breath' ? 0 : n === 'Smite' ? 0.1 : 0.17);
       if (n === 'Shield Slam' || n === 'Judgement' || n === 'Sundering Blow') {
         later(Tm + 0.17, function () {
           if (FX && hero && hero.ready && alive(hero)) FX.cast(n === 'Judgement' ? 'smite' : 'warcry', n === 'Judgement' && f ? f.h : hero.h, null);
@@ -800,6 +819,7 @@
     }
     function heroDie() {
       if (!hero) return; heroDown = true;
+      if (SN && !ctx.preview) SN.heroDeath(cls(), pan(hero));
       if (hero.ready) { hero.h.play('death', { dmg: 5, maxHp: 10 }); hero.busyTo = Tm + 1e9; }
       else hero.onReady = function () { if (heroDown) { hero.h.play('death', { dmg: 5, maxHp: 10 }); hero.busyTo = Tm + 1e9; } };
       if (foe) removeFoe(false);
@@ -965,7 +985,7 @@
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         // (in a place: the trade or the small motion the hero is about there, hp.trade)
         if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1 } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
-        else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash });
+        else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash, cast: function () { if (SN) SN.fishCast(pan(hero)); } });
       }
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
       if (lk > 0) lampL.position.copy(tmpS);
@@ -984,6 +1004,7 @@
         if (foe.walk) {
           var u = Math.min(1, (Tm - foe.walk.t0) / foe.walk.dur);
           foe.x = fxp + 3.4 * (1 - u) * (1 - u * 0.15);
+          if (SN && foe.ready && foe.gait !== 0 && Tm >= (foe.stepAt || 0) && u < 0.96) { foe.gait = SN.gait(foe.v); foe.stepAt = Tm + foe.gait; if (foe.gait) SN.step(foe.v, ctx.zone, pan(foe)); }
           if (u >= 1) { foe.walk = null; if (foe.ready && alive(foe)) foe.h.play('idle'); }
           else if (foe.ready && foe.h.loop !== 'walk' && foe.h.state !== 'attack') foe.h.play('walk');
         } else {
@@ -1033,9 +1054,10 @@
     }
 
     var homeWork = null;
-    function placeImpact(tr, tip, last) { if (tip && WORK_BURST[tr] || tr === 'smithing') workImpact(tr, tip, last); }
+    function placeImpact(tr, tip, last) { if (tip && WORK_BURST[tr] || tr === 'smithing') workImpact(tr, tip, last); else if (SN) SN.work(tr, last, pan(hero)); }
     // a stroke lands (work3d.js): chips of ore, sparks off the anvil, a splash, chips of wood, the shrine's glow ...
     function workImpact(tr, tip, last) {
+      if (SN) SN.work(tr, last, pan(hero) + 0.1);
       if (!tip) return;
       var k = last ? 1.25 : 1;
       if (tr === 'mining') { BU.burst(tip.x, tip.y, tip.z, (ORE[(ctx.tier || 1) - 1] || ORE[0]).col, Math.round(18 * k), 0.9); BU.burst(tip.x, tip.y, tip.z, 0xb8a890, 8, 0.6); shake = Math.max(shake, 1.5); }
@@ -1048,7 +1070,7 @@
     }
 
     // the float lands on the water (work3d.js): a small splash
-    function workSplash(p, k) { if (p) BU.burst(p.x, p.y + 0.01, p.z, 0xbcd8e0, Math.round(12 * (k || 1)), 0.45 * (k || 1)); }
+    function workSplash(p, k) { if (SN) SN.fishLand(0.25); if (p) BU.burst(p.x, p.y + 0.01, p.z, 0xbcd8e0, Math.round(12 * (k || 1)), 0.45 * (k || 1)); }
 
     // a new game: what the last hero left in the scene goes
     function reset() {

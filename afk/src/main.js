@@ -15,6 +15,7 @@
 (function () {
   'use strict';
   var A = window.AFK, D = window.AFK_DATA;
+  var SND = window.AFKSound || null;   // (sound.js)
   var KEY = 'depthcrawl-afk';
   var S = null, ui = null, scene = null, timeScale = 1, lastWall = 0, saveT = 0, lastOffline = null, hiddenAt = 0;
 
@@ -149,12 +150,13 @@
     scene.placeData(ui.placeData(id));
   }
   function syncScene(v) {
+    var pv = previewCtx();
+    var c = pv || context() || (ctxShown && !ctxShown.preview ? ctxShown : null) || { mode: 'fight', zone: A.zoneForLevel(S.hero.lvl).id };
+    if (SND) SND.ambience(c);
     if (!scene) return;
     scene.setHero(heroSpec());
     if (scene.setCompanion) scene.setCompanion(v.pet ? Object.assign({ coat: coatOf(v.pet.fam) }, v.pet) : null);
-    var pv = previewCtx();
     noteView(pv);
-    var c = pv || context() || (ctxShown && !ctxShown.preview ? ctxShown : null) || { mode: 'fight', zone: A.zoneForLevel(S.hero.lvl).id };
     ctxShown = c;
     scene.setContext(c);
     if (c.mode === 'place') placeData(c.id);
@@ -168,6 +170,7 @@
       // (while the scene shows a previewed place, the hero's real work is not drawn there: scene.sync puts it right on the way back)
       if (toScene && scene && !previewCtx()) { var c = context(); if (c) { ctxShown = c; scene.setContext(c); } scene.events(E); }
       ui.events(E);
+      if (toScene && SND) SND.events(E);
     }
     return E;
   }
@@ -182,9 +185,10 @@
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!S) { lastWall = now; return; }
+    if (!S) { lastWall = now; if (SND) SND.ambience(null); return; }
     var dt = lastWall ? (now - lastWall) / 1000 : 0; lastWall = now;
     if (document.hidden) return;
+    if (dt > 0.25 && SND) SND.skip(dt > 2 ? 600 : 250);   // (what piled up in a slow frame or an absence is not heard)
     if (dt > 30) { runOffline(dt, true); dt = 0; }
     else if (dt > 2) { step(dt * timeScale, false); dt = 0; }
     else if (dt > 0.25) { step(dt * timeScale, true); dt = 0; }   // (a slow frame: the scene still hears of it)
@@ -202,7 +206,8 @@
     get state() { return S; },
     // an action; then the realm's checks at once (achievements, realm firsts, milestones), not at the next realm minute
     act: function (fn) {
-      if (!S) return null; var r = fn(S);
+      if (!S) return null; var b4 = SND && SND.before(S), r = fn(S);
+      if (SND) SND.after(b4, S);
       if (S && S.realm) { var E = A.realmChecks(S, []); if (E.length) ui.events(E); }
       ui.refresh(); save(); return r;
     },
@@ -309,7 +314,7 @@
     view: function () { return S ? A.view(S) : null; },
     get scene() { return scene; }, get ui() { return ui; },
     get timeScale() { return timeScale; }, set timeScale(v) { timeScale = Math.max(0, +v || 0); },
-    advance: function (secs) { var n = Math.ceil(secs / 0.05), E = []; for (var i = 0; i < n; i++) E = E.concat(step(0.05, true)); return E.length; },
+    advance: function (secs) { if (SND) SND.skip(250); var n = Math.ceil(secs / 0.05), E = []; for (var i = 0; i < n; i++) E = E.concat(step(0.05, true)); return E.length; },
     save: save, load: readSave, newGame: function (o) { game.start(o); },
     awayFor: function (secs) { save(); var o = JSON.parse(localStorage.getItem(KEY)); o.lastSeen = Date.now() - secs * 1000; localStorage.setItem(KEY, JSON.stringify(o)); window.removeEventListener('beforeunload', save); window.removeEventListener('pagehide', save); S = null; location.reload(); },
     get lastOffline() { return lastOffline; },
@@ -322,7 +327,7 @@
       S.bag['food' + t] = Math.max(S.bag['food' + t] || 0, 40);
       var st = A.heroStats(S); S.hero.hp = st.maxHp; S.hero.mana = st.maxMana; ui.refresh();
     },
-    game: game
+    game: game, sound: SND
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

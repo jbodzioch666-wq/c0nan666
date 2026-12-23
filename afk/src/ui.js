@@ -1924,6 +1924,31 @@
       if (e.target.id === 'optGuide') game.act(function (S) { return A.guideHide(S, !e.target.checked); });
     });
     function fmtAway(ms) { var m = Math.floor(ms / 60000); return m < 60 ? Math.max(1, m) + ' min' : m < 2880 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' days'; }
+    // ---- sound (sound.js): the speaker in the top bar, the Menu's sliders
+    var SN = window.AFKSound || null, VOL = [['master', 'Overall'], ['fx', 'Effects'], ['amb', 'Surroundings']];
+    function soundRows() {
+      if (!SN) return ''; var s = SN.get();
+      return '<h3>Sound</h3><div class="row"><label class="tog"><input type="checkbox" id="sndMute"' + (s.on ? '' : ' checked') + '> Mute</label></div>' +
+        VOL.map(function (v) { var n = Math.round(s[v[0]] * 100); return '<label class="vol' + (s.on ? '' : ' off') + '"><span>' + v[1] + '</span><input type="range" min="0" max="100" value="' + n + '" data-vol="' + v[0] + '"><b>' + n + '%</b></label>'; }).join('');
+    }
+    function sndBtn() {
+      var b = $('#sndBtn'); if (!b) return; if (!SN) { b.style.display = 'none'; return; }
+      var on = SN.get().on; b.classList.toggle('off', !on); b.title = on ? 'Sound on (click to mute)' : 'Sound off (click to hear)'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.2h2.6L8 3.2v9.6L4.6 9.8H2z" fill="currentColor"/>' +
+        (on ? '<path d="M10.3 5.8a3.2 3.2 0 0 1 0 4.4M12.3 4a6 6 0 0 1 0 8"/>' : '<path d="M10.6 6.2l3.6 3.6M14.2 6.2l-3.6 3.6"/>') + '</svg>';
+      var m = $('#sndMute'); if (m) { m.checked = !on; el.modal.querySelectorAll('.vol').forEach(function (r) { r.classList.toggle('off', !on); }); }
+    }
+    el.modal.addEventListener('input', function (e) {
+      var k = e.target.getAttribute && e.target.getAttribute('data-vol'); if (!k || !SN) return;
+      var o = {}; o[k] = e.target.value / 100; SN.set(o); e.target.parentNode.querySelector('b').textContent = e.target.value + '%';
+    });
+    el.modal.addEventListener('change', function (e) {
+      if (e.target.id === 'sndMute' && SN) { SN.set({ on: !e.target.checked }); sndBtn(); }
+      else if (e.target.getAttribute('data-vol') === 'fx' || e.target.getAttribute('data-vol') === 'master') { if (SN) SN.play('coins'); }   // (a sample at the new level)
+    });
+    if ($('#sndBtn')) { sndBtn(); $('#sndBtn').addEventListener('click', function () { SN.set({ on: !SN.get().on }); sndBtn(); }); }
+    // a main button or a page row: the lightest tick of wood
+    document.addEventListener('click', function (e) { if (SN && e.target.closest && e.target.closest('button:not(#sndBtn), .btn, [data-page], [data-nav]')) SN.play('tick'); });
     ui.showMenu = function () {
       var S = game.state;
       var chars = game.characters ? game.characters() : [];
@@ -1942,6 +1967,7 @@
         '<div class="row"><button class="btn" data-m="newchar"' + (full ? ' disabled title="Eight heroes at most"' : '') + '>Create new character</button></div>' +
         '<div class="row"><label class="tog"><input type="checkbox" id="optAuto"' + (S && S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>' +
         '<div class="row"><label class="tog"><input type="checkbox" id="optGuide"' + (S && !(S.guide && S.guide.hidden) ? ' checked' : '') + '> Show the First steps guide</label></div>' +
+        soundRows() +
         '<h3>Save</h3><p class="hint">The game saves itself in this browser every few seconds. Copy the text to keep it elsewhere, or paste a save to load it.</p>' +
         '<textarea id="saveText" spellcheck="false" placeholder="Save text"></textarea>' +
         '<div class="row"><button class="btn" data-m="export">Export</button><button class="btn ghost" data-m="download">Download</button><button class="btn ghost" data-m="import">Import</button></div>' +

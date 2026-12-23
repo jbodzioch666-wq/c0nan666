@@ -559,6 +559,7 @@
       if (!F.init) { F.pos.copy(hang); F.init = true; }
       if (t > X.cast && t < X.land) {
         phase = 'fly';
+        if (prev != null && prev <= X.cast && hooks && hooks.cast) hooks.cast();
         if (prev == null || prev <= X.cast || prev >= X.land) F.rel.copy(F.pos);
         var u = (t - X.cast) / (X.land - X.cast), e = 1 - Math.pow(1 - u, 1.6);
         F.pos.lerpVectors(F.rel, FW, e); F.pos.y += Math.sin(Math.PI * u) * 0.32 * (1 - u * 0.3);
