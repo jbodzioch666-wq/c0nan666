@@ -1509,7 +1509,7 @@ REGIONS.afkCamp = {
   }
 };
 /* (added for Depthcrawl AFK, v2) the other trades' places, each a region's diorama with the trade's own pieces by the hero:
-   afkGrove     the wood with a tall oak at the hero's side to fell, a felled trunk and a stump (woodcutting)
+   afkGrove     the clearing of the wood that is felled (woodcutting): trees3d.js puts the trees of its kind in, a pile of logs, a stump
    afkHerbs     the wood with a thicket of low shrubs and tall flowering grass round the hero (herbalism)
    afkHunt      the wood's clearing, a hunting ground (skinning; scene3d.js lays the quarry down itself)
    afkWoodshop  the clearing with a trestle bench, a felled trunk and the crates of the shop (woodworking)
@@ -1524,14 +1524,13 @@ function* afkWoodTools(K) {
     iron: yield* K.surface('iron', { rep: [2.2, 2.2], vc: true, env: 1.2, metal: 0.85 })
   };
 }
-REGIONS.afkGrove = {
+REGIONS.afkGrove = {   // (its trees, logs, stump and fallen leaves are of the wood that is felled: trees3d.js grows them, scene3d.js says which)
   name: 'The Grove', look: REGIONS.beast.look,
   build: function* (K) {
-    yield* REGIONS.beast.build(K);
-    K.add(K.trees([{ kind: 'oak', x: 1.05, z: -0.15, scale: 1.05, seed: 61 }], { tint: [0.8, 0.88, 0.72], bark: [0.86, 0.8, 0.72] }), { cast: true }); yield;
-    const log = K.trees([{ kind: 'pine', x: 0, z: 0, scale: 0.55, seed: 62, leaves: false }], { bark: [0.8, 0.74, 0.66] });
-    log.rotation.z = Math.PI / 2; K.add(log, { at: [-0.35, 0.09, -0.75], rot: 0.25, cast: true }); yield;
-    K.add(K.trees([{ kind: 'oak', x: 0, z: 0, scale: 0.16, seed: 63, leaves: false }], { bark: [0.8, 0.74, 0.66] }), { at: [-1.2, -0.02, -0.4], cast: true }); yield;
+    // (the clearing without its own oaks, and without what hangs on them)
+    const bare = Object.create(K); bare.trees = () => new K.T.Group(); bare.boughs = () => []; bare.hang = (o) => o.pts.length ? K.hang(o) : null;
+    yield* REGIONS.beast.build(bare);
+    for (const t0 = performance.now(); window.AFKTrees && window.AFKTrees.pending() && performance.now() - t0 < 16000;) yield 'wait';
   }
 };
 REGIONS.afkHerbs = {
