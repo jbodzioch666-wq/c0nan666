@@ -310,3 +310,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Leatherworking: the round knife is held upright and cuts with its lower edge; on the short heroes it looks a little stiff.
 - Tailoring: in one of the five stitches the Human's elbow comes up to his shoulder's height (1.3 cm over it) as the thread is pulled; all others stay below.
 - An action cut short in the middle of a stitch takes the arm back to the start in 0.6 s (`back` in work3d's TRADES): quick, but no leap.
+
+## The smithy (smithy3d.js, 2026-12-23)
+
+- Nobody but the hero works there: the bellows, the grindstone and the chain stand still, the bar in the fire is always the same one.
+- What the hammer strikes on the anvil is work3d's cold dark bar, not a glowing one, and the blow's flecks are square from close by (both as before).
+- The field stone of the back wall is the house's (large rounded stones with even joints); on a phone, where little else is seen, it looks a little tidy.
+- On a phone the hood and all that is right of the forge lie behind the quest card or outside the picture; the fire and the ash hole are seen.
+- Colours given in code are taken as they are (colour management is off in the game): a grey of 0.4 comes out light. Look before trusting a number.
+- Going to and fro between smithing and mining leaves one geometry a round on the card; it did before the smithy too, not searched for.

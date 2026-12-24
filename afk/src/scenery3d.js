@@ -2,7 +2,7 @@
    Copied into Depthcrawl AFK from Depthcrawl Idle's idle/scenery3d.js (branch claude/jolly-euler-pyeobq, same author) and used as is,
    but for AFK's additions, all marked "(Depthcrawl AFK)":
    - kit(c): a region may carry tint [r,g,b] (multiplied into every material, ground and bark) and leaf [r,g,b] (trees, grass);
-   - the trades' work places, before the hazards: afkSmithy, afkCamp, afkGrove (woodcutting), afkHerbs (herbalism), afkHunt
+   - the trades' work places, before the hazards: afkSmithy (smithy3d.js), afkCamp, afkGrove (woodcutting), afkHerbs (herbalism), afkHunt
      (skinning; scene3d lays the quarry down), afkWoodshop, afkTannery, afkLoom (tailoring), afkStill (alchemy), afkShrine
      (enchanting), afkJeweller; mining uses construct, fishing swamp;
    - eight zone places afk_<zone> (AFK_ZONES): a base region's build in the zone's own tint, leaf and air, its base's weather.
@@ -1488,18 +1488,8 @@ REGIONS.construct = {
 // ------------------------------------------------------------------ Depthcrawl AFK: the trades' work places
 /* (added for Depthcrawl AFK) The places a trade is worked in: a region's diorama with the trade's station set by the battle line,
    where the hero stands (scene3d.js puts the hero at x 0 and the station's own props, an ore rock or the fishing spot, itself).
-   afkSmithy  the mine's stope (its own forge glowing off to the left) with an anvil at the hero's side (smithing)
+   afkSmithy  a blacksmith's shop: a place of its own, in smithy3d.js (smithing)
    afkCamp    the wood's clearing with a brazier burning at the hero's side (cooking) */
-REGIONS.afkSmithy = {
-  name: 'The Smithy',
-  look: REGIONS.construct.look,
-  build: function* (K) {
-    yield* REGIONS.construct.build(K);
-    const wood = yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.78, 0.74, 0.7] });
-    const iron = yield* K.surface('iron', { rep: [2.2, 2.2], vc: true, env: 1.2, metal: 0.85 });
-    K.anvil(0.72, 0.18, { rot: -0.35, wood, iron, scale: 0.62 }); yield;
-  }
-};
 REGIONS.afkCamp = {
   name: 'The Camp',
   look: REGIONS.beast.look,
@@ -1931,6 +1921,8 @@ function create(o) {
   function freeCurrent() {
     if (!cur) return;
     for (const p of pool) { p.used = false; p.base = 0; p.L.intensity = 0; }
+    // (props3d.js's pieces share their geometry, material and pictures for the page's life: out of the place before it is freed)
+    if (cur.root) { const kept = []; cur.root.traverse(x => { if (x.userData.prop) kept.push(x); }); for (const x of kept) x.parent.remove(x); }
     if (cur.root) { try { S.release(cur.root); } catch (e) { console.warn('scenery: release ' + (e && e.message || e)); } }
     cur = null; ready = false; fog.near = 1e4; fog.far = 2e4;
   }
@@ -2027,6 +2019,7 @@ function create(o) {
     const zl = (a) => ZL ? [(a ? a[0] : 1) * ZL[0], (a ? a[1] : 1) * ZL[1], (a ? a[2] : 1) * ZL[2]] : a;
     const K = {
       T, S, q: Q, lane: LANE, ref: {},
+      get view() { return { R: rendRef, cam: camRef, scene }; },   // (Depthcrawl AFK: for a place that asks for shaders itself)
       n: (x) => x > 0 ? Math.max(1, Math.round(x * Q.density)) : 0,
       rng,
       seen: (x) => Math.abs(x - 0.5) < SEEN,

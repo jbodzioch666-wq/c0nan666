@@ -51,7 +51,7 @@
     smithing: 'afkSmithy', woodworking: 'afkWoodshop', leatherworking: 'afkTannery', tailoring: 'afkLoom', alchemy: 'afkStill',
     cooking: 'afkCamp', enchanting: 'afkShrine', jewelcrafting: 'afkJeweller'
   };
-  var WORK_HAZARD = { mining: 0.6, smithing: 0.6, fishing: 0.5, cooking: 0.4 };
+  var WORK_HAZARD = { mining: 0.6, smithing: 1, fishing: 0.5, cooking: 0.4 };
   // each place's light: hemi [sky, ground, intensity], key [colour, intensity], rim [colour, intensity], torch intensity
   var LIGHT = {
     beast:     { hemi: [0xd6ead0, 0x1e2a16, 0.72], key: [0xfff0c8, 1.3],  rim: [0xa8d8a0, 0.85], torch: 0.25 },
@@ -74,7 +74,8 @@
   LIGHT.afk_brinewrack = { hemi: [0xb0c8d4, 0x08121a, 0.6], key: [0xc8e0f0, 1.1], rim: [0x60b0d8, 1.2], torch: 0.3 };
   LIGHT.afk_cinderthrone = { hemi: [0xeac0a0, 0x300a04, 0.6], key: [0xffa060, 1.35], rim: [0xff5020, 1.2], torch: 1.8 };
   LIGHT.afk_frostcrown = { hemi: [0xeef4ff, 0x30384a, 0.85], key: [0xf4f8ff, 1.3], rim: [0xb8d8ff, 1.1], torch: 0.1 };
-  LIGHT.afkSmithy = LIGHT.construct; LIGHT.afkCamp = LIGHT.beast; LIGHT.afkGrove = LIGHT.beast; LIGHT.afkHerbs = LIGHT.beast;
+  LIGHT.afkSmithy = { hemi: [0xb0acc0, 0x4a3020, 0.4], key: [0xffd8ac, 0.62], rim: [0xff9a58, 1.1], torch: 0.3, sun: 0.12 };   // (the forge does the rest: smithy3d.js)
+  LIGHT.afkCamp = LIGHT.beast; LIGHT.afkGrove = LIGHT.beast; LIGHT.afkHerbs = LIGHT.beast;
   LIGHT.afkHunt = LIGHT.beast; LIGHT.afkWoodshop = LIGHT.beast; LIGHT.afkTannery = LIGHT.beast; LIGHT.afkLoom = LIGHT.human;
   LIGHT.afkStill = LIGHT.dungeon; LIGHT.afkShrine = LIGHT.cultist; LIGHT.afkJeweller = LIGHT.human;
   // the class's Depthcrawl look (DC3D.CLASSES) and its own armour family; the people's DC3D race
