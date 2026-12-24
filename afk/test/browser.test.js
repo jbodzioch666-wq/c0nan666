@@ -897,6 +897,27 @@ test('trade-xp', async () => {
   check(navW === exp, 'nav trade bar ' + navW + ' vs ' + exp);
 });
 
+// the bars say the XP an hour of what is being done: a trade's while it is worked, the hero's in a fight; as the totals say it; none when idle
+test('xp-hour', async () => {
+  await ensure();
+  const top = () => page.evaluate(() => document.querySelector('#xpBar span, #tXp span') ? document.querySelector('#xpBar span, #tXp span').textContent : [...document.querySelectorAll('.bar span')].map((e) => e.textContent).find((t) => /^XP /.test(t)));
+  await page.evaluate(() => { __afk.newGame({ name: 'Delver', cls: 'warden' }); __afk.setLevel(20); const S = __afk.state; for (const t in S.trades) S.trades[t].lvl = 20; __afk.ui.page('mining'); __afk.timeScale = 0; });
+  check(!/\/ h/.test(await top()), 'an hourly rate with no task: ' + await top());
+  const run = (task, s) => page.evaluate(([task, s]) => { const S = __afk.state, sum = () => S.stats.xp; AFK.clearTasks(S); AFK.setTask(S, task); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const T = S.trades.mining, x0 = [T.lvl, T.xp], h0 = [S.hero.lvl, S.hero.xp], c0 = S.clock; let q = Object.keys(S.quests.done).length; __afk.advance(s);
+    const all = (a, b, f) => { let n = b[1] - a[1]; for (let l = a[0]; l < b[0]; l++) n += f(l); return n; };
+    requestAnimationFrame(() => requestAnimationFrame(() => ok({ trade: all(x0, [T.lvl, T.xp], AFK.tradeXpToNext) / (S.clock - c0) * 3600, hero: all(h0, [S.hero.lvl, S.hero.xp], AFK.xpToNext) / (S.clock - c0) * 3600, quests: Object.keys(S.quests.done).length - q,
+      page: document.querySelector('#page .xprow .bar span').textContent, })));
+  }))); }, [task, s]);
+  const num = (t) => { const m = /([\d.,]+)([kM]?) \/ h/.exec(t); return m ? parseFloat(m[1].replace(/,/g, '')) * (m[2] === 'k' ? 1e3 : m[2] === 'M' ? 1e6 : 1) : null; };
+  const mine = await run({ type: 'gather', node: 'ore1' }, 120); notes.push('mining: ' + mine.page + ' (totals ' + Math.round(mine.trade) + ')');
+  check(num(mine.page) && Math.abs(num(mine.page) / mine.trade - 1) < 0.08, 'mining says ' + mine.page + ', the totals ' + mine.trade); check(!num(await top()), 'the hero\'s bar has a rate while mining: ' + await top());
+  const fight = await run({ type: 'fight', zone: 'barrows' }, 560), t = await top(); notes.push('fight: ' + t + ' (totals ' + Math.round(fight.hero) + ')');
+  check(num(t), 'no rate in a fight: ' + t); if (!fight.quests) check(Math.abs(num(t) / fight.hero - 1) < 0.15, 'the fight says ' + t + ', the totals ' + fight.hero); check(!num(fight.page), 'mining still has a rate in a fight: ' + fight.page);
+  await shot(page, 'xp-hour'); await page.setViewportSize({ width: 390, height: 844 }); await sleep(300); await shot(page, 'xp-hour-phone'); await page.setViewportSize({ width: 1600, height: 900 });
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); __afk.timeScale = 1; }); await sleep(200); check(!num(await top()), 'still a rate when idle: ' + await top());
+});
+
 test('offline-quests', async () => {
   await ensure();
   await page.evaluate(() => { __afk.newGame({ name: 'Away', cls: 'warden' }); });
