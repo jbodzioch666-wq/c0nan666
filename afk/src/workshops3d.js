@@ -8,6 +8,7 @@
  *   AFKWorkshops.tick(trade, tier, stock, house)   each frame of a hero at either trade (work3d.js): the wood stacked, leaning and in the clamps, the
  *                                                  shavings and the timber under the saw take the colour of the wood of that tier (as trees3d.js
  *                                                  fells it); the hides on the frame and the beam that of the tier's leather (benchwork3d.js COL)
+ *   AFKWorkshops.kit                               the frame of such a build, for places in other files (sanctum3d.js)
  *   AFKWorkshops.info()                            (tests) { shop, tier }: the shop that stands, the tier it is dyed for
  *
  * The rooms, in metres (a man is 1.75; the group is scaled U; x to the right, +z toward us; the back wall at ZB). The points of contact are work3d's
@@ -340,5 +341,5 @@
     }
   };
 
-  window.AFKWorkshops = { tick: tick, WOOD: WOOD, info: function () { const me = live(); return { shop: me && me.up ? me.trade : null, tier: me ? me.tier : 0 }; } };
+  window.AFKWorkshops = { tick: tick, WOOD: WOOD, kit: { calls, settle, surfaces, parts, shade }, info: function () { const me = live(); return { shop: me && me.up ? me.trade : null, tier: me ? me.tier : 0 }; } };
 })();

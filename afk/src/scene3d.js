@@ -79,7 +79,8 @@
   LIGHT.afkTannery = { hemi: [0xb0b0a4, 0x3a2a1a, 0.38], key: [0xffdcb0, 0.62], rim: [0xffa868, 1.0], torch: 0.25, sun: 0.14 };   // (workshops3d.js: a lamp, coals, a small window)
   LIGHT.afkCamp = LIGHT.beast; LIGHT.afkGrove = LIGHT.beast; LIGHT.afkHerbs = LIGHT.beast;
   LIGHT.afkHunt = LIGHT.beast;
-  LIGHT.afkStill = LIGHT.dungeon; LIGHT.afkShrine = LIGHT.cultist;
+  LIGHT.afkStill = LIGHT.dungeon;
+  LIGHT.afkShrine = { hemi: [0xa4b2d8, 0x342a24, 0.36], key: [0xffdcb4, 0.62], rim: [0x9cbcff, 1.05], torch: 0.2, sun: 0.14 };   // (sanctum3d.js: candles, moonlight through a window)
   LIGHT.afkLoom = { hemi: [0xfff0dc, 0x6a5038, 0.62], key: [0xffe4bc, 0.95], rim: [0xffd8a0, 1.0], torch: 0.25, sun: 0.35 }; LIGHT.afkJeweller = { hemi: [0x9a90b0, 0x3a261c, 0.38], key: [0xffd0a0, 0.7], rim: [0xffa868, 1.0], torch: 0.25, sun: 0.14 };   // (finecraft3d.js: an evening window; a lamp and a small furnace)
   // the class's Depthcrawl look (DC3D.CLASSES) and its own armour family; the people's DC3D race
   var CLASS_LOOK = { warden: 'Fighter', purse: 'Rogue', pyro: 'Wizard', stalker: 'Ranger', lantern: 'Cleric', vow: 'Paladin', reaver: 'Barbarian', hex: 'Warlock' };
@@ -425,7 +426,7 @@
     // ------------------------------------------------------------- the place
     function setContext(c) {
       if (c.mode === 'place' && PL && window.AFKPlaces.get(c.id)) { setPlace(c); return; }
-      var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.trade === 'herbalism' && c.node || c.tier || 1));
+      var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.trade === 'herbalism' && c.node || c.tier || 1) + (c.slot ? ':' + c.slot : ''));
       if (key === ctxKey) return;
       ctxKey = key; if (inPlace()) leavePlace(); ctx = c;
       var reg = c.mode === 'fight' ? ZONE_REGION[c.zone] || 'beast' : WORK_REGION[c.trade] || 'construct', QU = window.AFKQuarry;
@@ -439,6 +440,7 @@
       if (TR) TR.set(reg === 'afkGrove' ? c.tier || 1 : null);   // (the wood that is felled)
       if (PT) PT.set(reg === 'afkHerbs' ? c.node || 'herb' + (c.tier || 1) : null);   // (the plant that is picked)
       if (window.AFKFinecraft) window.AFKFinecraft.set(reg === 'afkLoom' || reg === 'afkJeweller' ? c.tier || 1 : null);   // (the cloth on the shelves, the stones on the bench)
+      if (window.AFKSanctum) window.AFKSanctum.set(reg === 'afkShrine' ? c.tier || 1 : null, c.slot);   // (the essence, and the piece on the plinth)
       if (QY) QY.set(/^afkHunt\d/.test(reg) ? 'skin' + (c.tier || 1) : null);   // (the animal that is skinned)
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
       setStation(c.mode === 'work' ? c.trade : null, c.tier || 1);
@@ -456,7 +458,7 @@
     function setPlace(c) {
       var key = 'pl:' + c.id, d = window.AFKPlaces.get(c.id);
       if (key !== ctxKey) {
-        if (TR) TR.set(null); if (PT) PT.set(null); if (QY) QY.set(null); if (window.AFKFinecraft) window.AFKFinecraft.set(null);
+        if (TR) TR.set(null); if (PT) PT.set(null); if (QY) QY.set(null); if (window.AFKFinecraft) window.AFKFinecraft.set(null); if (window.AFKSanctum) window.AFKSanctum.set(null);
         ctxKey = key; if (inPlace()) leavePlace(); ctx = c; region = 'place:' + c.id;
         setLight(d.light || LIGHT.human); PL.show(c.id);
         if (SC) { SC.setRegion(region); SC.setHazard(0); }
@@ -1114,7 +1116,7 @@
       else if (tr === 'smithing') { BU.burst(tip.x, tip.y + 0.01, tip.z, 0xffb040, Math.round(26 * k), 1.3); shake = Math.max(shake, 1.2); }
       else if (tr === 'fishing') BU.burst(tip.x, Math.max(-0.05, tip.y), tip.z, 0xbcd8e0, 26, 0.9);
       else if (tr === 'cooking') BU.burst(tip.x, tip.y + 0.03, tip.z, 0xff9a40, 10, 0.4);
-      else if (tr === 'enchanting') { BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr], 30, 0.9); if (FX && hero && hero.ready) FX.cast('curse', hero.h, new T.Vector3(0.95, 0, -0.1)); }
+      else if (tr === 'enchanting') { if (window.AFKSanctum) window.AFKSanctum.hit(tip); }   // (the light runs out through the lines: sanctum3d.js)
       else if (tr === 'woodcutting') { BU.burst(tip.x, tip.y, tip.z, TR ? TR.chip() : WORK_BURST[tr], Math.round(20 * k), 1.0); if (TR) TR.hit([tip.x, tip.y, tip.z]); }
       else if (tr === 'herbalism' && PT) { BU.burst(tip.x, tip.y, tip.z, window.AFKPlants.chip(workPlant()), last ? 14 : 6, last ? 0.7 : 0.4); window.AFKPlants.cut(tip, last); }
       else BU.burst(tip.x, tip.y, tip.z, tr === 'skinning' && window.AFKQuarry && window.AFKQuarry.chip(ctx.tier || 1) || WORK_BURST[tr] || 0xffe0a0, last ? 14 : 6, last ? 0.7 : 0.4);

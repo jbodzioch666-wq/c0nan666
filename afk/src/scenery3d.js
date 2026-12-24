@@ -1506,7 +1506,7 @@ REGIONS.afkCamp = {
    afkWoodshop, afkTannery   the joiner's shop and the tannery's workroom: places of their own, in workshops3d.js (woodworking, leatherworking)
    afkLoom      a tailor's shop: a place of its own, in finecraft3d.js (tailoring)
    afkStill     the dungeon's store room with a table of jars, casks and a brazier to boil over (alchemy)
-   afkShrine    the temple below, a shrine between candelabra (enchanting)
+   afkShrine    an enchanter's chamber: a place of its own, in sanctum3d.js (enchanting)
    afkJeweller  a jeweller's workshop: a place of its own, in finecraft3d.js (jewelcrafting) */
 REGIONS.afkGrove = {   // (its trees, logs, stump and fallen leaves are of the wood that is felled: trees3d.js grows them, scene3d.js says which)
   name: 'The Grove', look: REGIONS.beast.look,
@@ -1543,14 +1543,6 @@ REGIONS.afkStill = {
     K.furn('ltable', 0.82, 0.02, { rot: -0.25, scale: 0.42 }); yield;
     K.furn('vase', 1.02, 0.14, { y: 0.39, scale: 0.26 }); K.furn('vase', 1.0, -0.06, { y: 0.39, scale: 0.22 }); K.furn('books', 0.88, 0.16, { y: 0.39, scale: 0.3 }); yield;
     K.prop('brazier', 1.65, -0.35, { seed: 4, scale: 0.75 }); K.furn('cask', -0.8, -0.5, { scale: 0.42 }); yield;
-  }
-};
-REGIONS.afkShrine = {
-  name: 'The Shrine', look: REGIONS.cultist.look,
-  build: function* (K) {
-    yield* REGIONS.cultist.build(K);
-    K.prop('shrine', 0.95, -0.1, { seed: 2, scale: 0.75 }); yield;
-    K.furn('candelabra', 0.55, -0.55, { scale: 0.45 }); K.furn('candelabra', 1.5, -0.45, { scale: 0.45 }); yield;
   }
 };
 /* (Depthcrawl AFK, v2) zones that share a region get a place of their own: the region's diorama in the zone's tint, air and hazard.

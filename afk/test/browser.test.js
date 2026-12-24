@@ -310,7 +310,7 @@ test('trade-pages', async () => {
     __afk.timeScale = 4;
   });
   // what stands in the scene: each shop's own pieces, the props' files' pieces, the lights
-  const standing = () => page.evaluate(() => { const o = { smithy: 0, tailor: 0, jeweller: 0, woodshop: 0, tannery: 0, props: 0, lights: 0 }; let r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((x) => { const m = /^(smithy|tailor|jeweller|woodshop|tannery):/.exec(x.name); if (m) o[m[1]]++; if (/^afkProp:/.test(x.name)) o.props++; if (x.isLight) o.lights++; }); return o; }), stood = {};
+  const standing = () => page.evaluate(() => { const o = { smithy: 0, tailor: 0, jeweller: 0, woodshop: 0, tannery: 0, sanctum: 0, props: 0, lights: 0 }; let r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((x) => { const m = /^(smithy|tailor|jeweller|woodshop|tannery|sanctum):/.exec(x.name); if (m) o[m[1]]++; if (/^afkProp:/.test(x.name)) o.props++; if (x.isLight) o.lights++; }); return o; }), stood = {};
   for (const t of await page.evaluate(() => AFK_DATA.TRADE_IDS)) {
     const id = TRADE_START[t], isNode = await page.evaluate((id) => !!AFK_DATA.NODES[id], id);
     await page.click('#nav [data-page="' + t + '"]');
@@ -361,6 +361,17 @@ test('trade-pages', async () => {
     await page.evaluate(([t, lvl]) => { __afk.state.trades[t].lvl = 5; __afk.state.bag[lvl + 2] = 60; }, [t, lvl]); await go({ type: 'craft', recipe: recipe + 2 }, region); await waitFn(page, () => AFKWorkshops.info().tier === 2, null, 5000);
     await go({ type: 'gather', node: 'ore1' }, 'construct'); const m2 = await standing(); check(!m2[shop] && !m2.props && m2.lights === stood[t].lights, 'left of the ' + shop + ' in the mine: ' + JSON.stringify(m2)); check(await page.evaluate(() => !AFKWorkshops.info().shop), 'the ' + shop + ' is still held on to');
   }
+  // enchanting has the enchanter's chamber (sanctum3d.js): the lines, vials and motes in the essence's colour, the piece on the plinth by the slot, no shader or light more for it
+  check(await page.evaluate(() => AFKScene.WORK_REGION.enchanting === 'afkShrine' && DCScenery3D.REGIONS.afkShrine.name === 'The Enchanter\'s Chamber'), 'enchanting is not in its chamber');
+  await page.evaluate(() => { const S = __afk.state; S.hero.lvl = 100; S.trades.enchanting.lvl = 100; for (const r of ['ench_weapon_1', 'ench_weapon_9', 'ench_head_9']) for (const k in AFK_DATA.RECIPES[r].ins) S.bag[k] = 900; });
+  const lit = []; let full = null; for (const [r, n, piece] of [['ench_weapon_1', 1, 'blade'], ['ench_weapon_9', 9, 'blade'], ['ench_head_9', 9, 'helm']]) {
+    await go({ type: 'craft', recipe: r }, 'afkShrine'); await waitFn(page, ([n, p]) => { const i = AFKSanctum.info(); return i.place === 'sanctum' && i.tier === n && i.piece === p; }, [n, piece], 8000); lit.push(await page.evaluate(() => AFKSanctum.info().col));
+    await waitFn(page, () => { let r = __afk.scene.heroFig.h.object3D, k = 0; while (r.parent) r = r.parent; r.traverse((x) => { if (/^afkProp:/.test(x.name)) k++; }); return k >= 3; }, null, 20000);
+    const s = await standing(); if (full) check(s.sanctum === full.sanctum && s.props === full.props && s.lights === full.lights, 'the chamber at ' + r + ': ' + JSON.stringify(s) + ' first ' + JSON.stringify(full)); else full = s;
+  }
+  check(full.sanctum >= 10 && full.lights === stood.enchanting.lights, 'the chamber is not furnished: ' + JSON.stringify(full)); check(lit[0] !== lit[1] && lit[1] === lit[2], 'the essence\'s colour does not follow: ' + lit);
+  for (const o in stood) if (o !== 'enchanting') check(!stood[o].sanctum, o + ': pieces of the chamber');
+  await go({ type: 'gather', node: 'ore1' }, 'construct'); const m3 = await standing(); check(!m3.sanctum && !m3.props && m3.lights === full.lights && (await page.evaluate(() => AFKSanctum.info().place)) === null, 'left of the chamber in the mine: ' + JSON.stringify(m3));
   check(await page.evaluate(() => !!__afk.state.ench.weapon), 'the weapon enchant did not land');
   await page.evaluate(() => { __afk.timeScale = 1; AFK.cancelTask(__afk.state, 0); });
 });

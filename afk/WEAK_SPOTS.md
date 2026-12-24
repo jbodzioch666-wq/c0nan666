@@ -326,6 +326,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - On a cold page the joiner's shop is there about 0.2 s later than the clearing it replaces (1.4 against 1.15 s, mean of 8), and its workbench and the goods (files of their own) come in up to 2 s after the room.
 - On a phone the Gnome's head at the saw is behind the task card, as it was in the clearing: he stands on the chest and the camera does not mind the cards at work.
 
+## The enchanter's chamber (sanctum3d.js, 2026-12-24)
+
+- The stone is held up over the ring, beside the plinth, not over the piece that is enchanted (the motion and its place are as they were); the Gnome does not reach the plinth's top.
+- On a phone the standing stone's wheel, the chart and the window's upper half lie behind the cards.
+- The pieces on the plinth (blade, shield, helm, bracers, amulet and ring) are simple ones made in code, the same at every tier and for every class; chest, legs and feet all show the bracers.
+- The faint first essence is grey and white by its icon: its lines look like chalk between two works.
+- The lectern, the desk and the tall bookcase are files of their own and come in after the room on a cold page.
+- The bed of sound keeps its faint crickets from outside the window (`night`).
+
 ## The smithy (smithy3d.js, 2026-12-23)
 
 - Nobody but the hero works there: the bellows, the grindstone and the chain stand still, the bar in the fire is always the same one.
