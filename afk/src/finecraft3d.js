@@ -5,6 +5,9 @@
  * 'The Jeweller's Workshop'. Made the way of smithy3d.js. joinery3d.js, props3d.js and benchwork3d.js are asked for when a place is BUILT.
  * One small global: AFKFinecraft.set(tier): the tier that is worked (scene3d.js says it; null: another place is shown): some of the bolts and the coat on the form are of that
  * tier's cloth, the cut stones of that tier's gem. AFKFinecraft.info() (tests).
+ * AFKFinecraft.TAILOR, JEWELLER: what stands in the two shops, piece by piece (PIECES: fn(B), joinery3d.js's maker), their materials and lights, for the
+ * hero's own house (house_loom3d.js, house_forge3d.js); stuffs(M, T) adds those the house has not, home(M, tier) dyes them. The shops are made of the
+ * same pieces, in one row: a piece must not take more or fewer of B.R()'s numbers than before.
  *
  * The rooms, in metres (a man is 1.75; the group is scaled U; x to the right, +z toward us). The hero stands about x 0.4, the work lies at
  * AT (work3d.js's STATION over U), where benchwork3d.js puts the cloth or the ring. The benches have a frame of their own (bench()): the point of
@@ -29,9 +32,11 @@
   let TIER = 1, LIVE = null;
   function dye() {
     if (!LIVE) return; const M = LIVE.M, t = TIER - 1;
+    paint(M, t); LIVE.tier = TIER;
+  }
+  function paint(M, t) {
     if (M.tier && window.AFKBenchWork) { const c = window.AFKBenchWork.COL.tailoring[t]; M.tier.m.color.set(c).multiplyScalar(0.95); M.tier2.m.color.set(c).multiplyScalar(0.7); }
     if (M.gem) { M.gem.m.color.setRGB(...GEM[t]); M.gem.m.emissive.setRGB(...GEM[t].map((v) => v * 0.3)); }
-    LIVE.tier = TIER;
   }
   // a skin over a grid: f(u, v) -> [x, y, z], u round (closed) or across, v along
   function skin(T, nu, nv, f, closed) {
@@ -203,48 +208,53 @@
     B.bench(0, 1.02, 1.1, 0, m, 0.5);
   }
 
-  function* tThings(B) {
-    B.at(-2.95, 0, -2.95, 0.42, () => loom(B)); yield;
-    // the case of cloth behind the hero, the tall one by the fitting corner
-    clothCase(B, -0.27, 2.5, [[0.42, [['r', ['brown', 'green', 'linen']], ['f', 0.72, 4, ['linen']], ['r', ['tier', 'tier2', 'tier']], ['f', 0.66, 4, ['blue', 'blue', 'violet']]]], [0.36, [['f', 0.7, 4, ['tier', 'tier2']], ['r', ['red', 'ochre']], ['f', 0.74, 4, ['green', 'green', 'brown']], ['r', ['linen', 'violet']]]], [0.36, [['r', ['blue', 'linen']], ['f', 0.68, 4, ['ochre', 'ochre', 'red']], ['f', 0.6, 3, ['linen', 'tier']], ['f', 0.72, 4, ['red']]]], [0.36, [['f', 0.7, 4, ['violet', 'blue']], ['r', ['green', 'tier']], ['r', ['ochre', 'brown']], ['f', 0.62, 3, ['linen', 'brown']]]]], 0.44); yield;
-    clothCase(B, 5.45, 1.75, [[0.44, [['r', ['linen', 'linen', 'brown']], ['f', 0.7, 4, ['red', 'red', 'violet']], ['r', ['tier2', 'green', 'tier']]]], [0.4, [['f', 0.74, 4, ['ochre', 'linen']], ['r', ['blue', 'violet']], ['f', 0.7, 4, ['tier', 'tier', 'tier2']]]], [0.4, [['r', ['red', 'red']], ['f', 0.66, 4, ['blue', 'green']], ['r', ['linen', 'ochre']]]], [0.4, [['f', 0.6, 3, ['brown', 'linen']], ['f', 0.7, 4, ['green']], ['r', ['violet', 'tier']]]]], 0.44); yield;
-    // on top of the low case: hat boxes, spare rolls standing in a crock
-    for (const [x, r, h, m] of [[-1.1, 0.19, 0.2, 'red'], [-0.62, 0.16, 0.16, 'ochre'], [-1.08, 0.15, 0.14, 'blue']]) { const y = x === -1.08 ? 1.905 : 1.7; B.lathe(m, [[0, 0], [r, 0], [r, h * 0.7], [r * 1.05, h * 0.7], [r * 1.05, h], [r * 1.02, h * 1.02], [0, h * 1.04]], x, y, TZ + 0.34, 26); }
-    // the window: linen curtains gathered to the sides on an iron rod, cushions on the seat, a coat length thrown over its end
-    const W = WIN, y0 = W.y - W.h / 2; for (const s of [-1, 1]) B.curtain(W.x + s * (W.w / 2 + 0.02), 2.44, TZ + 0.24, 0.42, 1.72, 'linen', { tie: 0.62, folds: 44, amp: 0.03 }); B.cyl('iron', 0.014, 0.014, W.w + 0.7, W.x, 2.45, TZ + 0.24, 0, 0, PI / 2); for (const s of [-1, 1]) { B.sph('iron', 0.03, W.x + s * (W.w / 2 + 0.36), 2.45, TZ + 0.24); B.tor('red', 0.1, 0.016, W.x + s * (W.w / 2 + 0.02), 1.37, TZ + 0.24, PI / 2, 0, 0, null, { sc: [1.15, 0.55, 1] }); }
-    B.box('red', W.w + 0.2, 0.075, 0.42, W.x, y0 - 0.06, TZ + 0.26, 0, 0, 0, { col: [0.95, 0.95, 0.95] }); for (const s of [-1, 1]) B.cyl('red', 0.038, 0.038, W.w + 0.2, W.x, y0 - 0.06, TZ + 0.26 + s * 0.21, 0, 0, PI / 2, { seg: 12 }); pillow(B, 'ochre', W.x + 0.9, y0 + 0.17, TZ + 0.2, 0.38, 0.17, -0.3, 0.1); pillow(B, 'blue', W.x - 0.86, y0 + 0.16, TZ + 0.21, 0.36, 0.16, -0.35, -0.12); folded(B, W.x + 0.25, y0 - 0.02, TZ + 0.1, 0.4, 0.3, 0.13, 3, ['tier', 'linen', 'tier2']); yield;
-    // the rail of finished clothes on the left
+  const TP = {};
+  TP.loom = (B) => B.at(-2.95, 0, -2.95, 0.42, () => loom(B));
+  // the case of cloth behind the hero, the tall one by the fitting corner (rows: the lowest so many)
+  TP.lowCase = (B, rows) => clothCase(B, -0.27, 2.5, [[0.42, [['r', ['brown', 'green', 'linen']], ['f', 0.72, 4, ['linen']], ['r', ['tier', 'tier2', 'tier']], ['f', 0.66, 4, ['blue', 'blue', 'violet']]]], [0.36, [['f', 0.7, 4, ['tier', 'tier2']], ['r', ['red', 'ochre']], ['f', 0.74, 4, ['green', 'green', 'brown']], ['r', ['linen', 'violet']]]], [0.36, [['r', ['blue', 'linen']], ['f', 0.68, 4, ['ochre', 'ochre', 'red']], ['f', 0.6, 3, ['linen', 'tier']], ['f', 0.72, 4, ['red']]]], [0.36, [['f', 0.7, 4, ['violet', 'blue']], ['r', ['green', 'tier']], ['r', ['ochre', 'brown']], ['f', 0.62, 3, ['linen', 'brown']]]]].slice(0, rows || 4), 0.44);
+  TP.tallCase = (B, rows) => clothCase(B, 5.45, 1.75, [[0.44, [['r', ['linen', 'linen', 'brown']], ['f', 0.7, 4, ['red', 'red', 'violet']], ['r', ['tier2', 'green', 'tier']]]], [0.4, [['f', 0.74, 4, ['ochre', 'linen']], ['r', ['blue', 'violet']], ['f', 0.7, 4, ['tier', 'tier', 'tier2']]]], [0.4, [['r', ['red', 'red']], ['f', 0.66, 4, ['blue', 'green']], ['r', ['linen', 'ochre']]]], [0.4, [['f', 0.6, 3, ['brown', 'linen']], ['f', 0.7, 4, ['green']], ['r', ['violet', 'tier']]]]].slice(0, rows || 4), 0.44);
+  // on top of the low case: hat boxes
+  TP.hatBoxes = (B) => { for (const [x, r, h, m] of [[-1.1, 0.19, 0.2, 'red'], [-0.62, 0.16, 0.16, 'ochre'], [-1.08, 0.15, 0.14, 'blue']]) { const y = x === -1.08 ? 1.905 : 1.7; B.lathe(m, [[0, 0], [r, 0], [r, h * 0.7], [r * 1.05, h * 0.7], [r * 1.05, h], [r * 1.02, h * 1.02], [0, h * 1.04]], x, y, TZ + 0.34, 26); } };
+  // the window: linen curtains gathered to the sides on an iron rod; cushions on the seat, a coat length thrown over its end
+  TP.curtains = (B, m) => { const W = WIN; for (const s of [-1, 1]) B.curtain(W.x + s * (W.w / 2 + 0.02), 2.44, TZ + 0.24, 0.42, 1.72, m || 'linen', { tie: 0.62, folds: 44, amp: 0.03 }); B.cyl('iron', 0.014, 0.014, W.w + 0.7, W.x, 2.45, TZ + 0.24, 0, 0, PI / 2); for (const s of [-1, 1]) { B.sph('iron', 0.03, W.x + s * (W.w / 2 + 0.36), 2.45, TZ + 0.24); B.tor('red', 0.1, 0.016, W.x + s * (W.w / 2 + 0.02), 1.37, TZ + 0.24, PI / 2, 0, 0, null, { sc: [1.15, 0.55, 1] }); } };
+  TP.seat = (B) => { const W = WIN, y0 = W.y - W.h / 2;
+    B.box('red', W.w + 0.2, 0.075, 0.42, W.x, y0 - 0.06, TZ + 0.26, 0, 0, 0, { col: [0.95, 0.95, 0.95] }); for (const s of [-1, 1]) B.cyl('red', 0.038, 0.038, W.w + 0.2, W.x, y0 - 0.06, TZ + 0.26 + s * 0.21, 0, 0, PI / 2, { seg: 12 }); pillow(B, 'ochre', W.x + 0.9, y0 + 0.17, TZ + 0.2, 0.38, 0.17, -0.3, 0.1); pillow(B, 'blue', W.x - 0.86, y0 + 0.16, TZ + 0.21, 0.36, 0.16, -0.35, -0.12); folded(B, W.x + 0.25, y0 - 0.02, TZ + 0.1, 0.4, 0.3, 0.13, 3, ['tier', 'linen', 'tier2']); };
+  // the rail of finished clothes on the left (n: so many of them)
+  TP.rail = (B, n) => {
     B.cyl('oak', 0.018, 0.018, 1.75, -4.95, 1.72, -2.9, 0, 0, PI / 2); for (const s of [-1, 1]) { B.box('oak', 0.05, 1.75, 0.05, -4.95 + s * 0.88, 0.875, -2.9); B.box('oak', 0.06, 0.05, 0.6, -4.95 + s * 0.88, 0.03, -2.9); }
-    [['violet', 1.1], ['brown', 0.8], ['green', 1.0], ['linen', 0.75], ['red', 1.15], ['blue', 0.85], ['ochre', 0.8]].forEach((q, i) => hung(B, -5.65 + i * 0.235, 1.72, -2.9, q[0], q[1], 0.2)); yield;
-    // skeins of dyed yarn on a rod between the posts over the window's right
-    B.cyl('dark', 0.013, 0.013, 1.9, 5.42, 2.36, TZ + 0.62, 0, 0, PI / 2); ['red', 'ochre', 'green', 'tier', 'blue', 'violet', 'linen', 'brown'].forEach((m, i) => { const x = 4.66 + i * 0.215, z = TZ + 0.62; for (let k = 0; k < 9; k++) { const a = k * 2.4, w = 0.008 + 0.046 * ((k * 3) % 7) / 6; B.tube(m, [[x - w * 0.5, 2.37, z], [x - w, 2.2, z + Math.sin(a) * 0.02], [x - w * 0.95, 1.98, z + Math.sin(a) * 0.026], [x, 1.9 - 0.012 * (k % 3), z + Math.sin(a) * 0.02], [x + w * 0.95, 1.98, z + Math.cos(a) * 0.026], [x + w, 2.2, z + Math.cos(a) * 0.02], [x + w * 0.5, 2.37, z]], 0.0125, { n: 22, seg: 6, closed: true }); } B.tor(m, 0.038, 0.012, x, 2.27, z, PI / 2, 0, 0, null, { sc: [1.2, 0.8, 1.6] }); });
-    // the fitting corner: a tall glass in a frame, a round step to stand on, a curtain on a rail
+    [['violet', 1.1], ['brown', 0.8], ['green', 1.0], ['linen', 0.75], ['red', 1.15], ['blue', 0.85], ['ochre', 0.8]].slice(0, n || 7).forEach((q, i) => hung(B, -5.65 + i * 0.235, 1.72, -2.9, q[0], q[1], 0.2)); };
+  // skeins of dyed yarn on a rod between the posts over the window's right
+  TP.skeins = (B) => {
+    B.cyl('dark', 0.013, 0.013, 1.9, 5.42, 2.36, TZ + 0.62, 0, 0, PI / 2); ['red', 'ochre', 'green', 'tier', 'blue', 'violet', 'linen', 'brown'].forEach((m, i) => { const x = 4.66 + i * 0.215, z = TZ + 0.62; for (let k = 0; k < 9; k++) { const a = k * 2.4, w = 0.008 + 0.046 * ((k * 3) % 7) / 6; B.tube(m, [[x - w * 0.5, 2.37, z], [x - w, 2.2, z + Math.sin(a) * 0.02], [x - w * 0.95, 1.98, z + Math.sin(a) * 0.026], [x, 1.9 - 0.012 * (k % 3), z + Math.sin(a) * 0.02], [x + w * 0.95, 1.98, z + Math.cos(a) * 0.026], [x + w, 2.2, z + Math.cos(a) * 0.02], [x + w * 0.5, 2.37, z]], 0.0125, { n: 22, seg: 6, closed: true }); } B.tor(m, 0.038, 0.012, x, 2.27, z, PI / 2, 0, 0, null, { sc: [1.2, 0.8, 1.6] }); }); };
+  // the fitting corner: a tall glass in a frame, a round step to stand on, a curtain on a rail
+  TP.fitting = (B) => {
     B.tilt(8.0, 0, -3.2, -0.07, -0.55, 0, () => { B.box('dark', 0.07, 1.85, 0.05, -0.36, 0.98, 0); B.box('dark', 0.07, 1.85, 0.05, 0.36, 0.98, 0); B.box('dark', 0.79, 0.09, 0.05, 0, 1.9, 0); B.box('dark', 0.79, 0.08, 0.05, 0, 0.12, 0); B.box('dark', 0.66, 1.76, 0.015, 0, 1.0, -0.02); }); B.lathe('oak', [[0, 0], [0.46, 0], [0.47, 0.03], [0.44, 0.05], [0.44, 0.13], [0.47, 0.145], [0.465, 0.165], [0.44, 0.17]], 6.7, 0, -1.75, 40); B.geo('green', new B.T.CylinderGeometry(0.45, 0.45, 0.012, 40), 6.7, 0.166, -1.75, 0, 0, 0, null, { box: true });
-    B.curtain(8.85, 2.4, -3.0, 0.9, 2.36, 'green', { folds: 26, amp: 0.045, rod: 'brass' });
-  }
-  function* tForms(B) {
-    // the half-made coat of the tier's cloth: one sleeve in, one still to come, tacked down the front; a measuring tape round the neck
-    B.at(FORM[0], 0, FORM[1], FORM[2], () => { form(B); garment(B, 'tier', { hem: 0.5, flare: 0.1, folds: 8, gap: 0.2, lapel: 0.5, trim: 'tier2', collar: 'tier2', sleeves: [-1], cuff: 'tier2', tack: true }); for (const s of [-1, 1]) B.tube('ochre', [[s * 0.066, 1.53, -0.05], [s * 0.082, 1.53, 0.02], [s * 0.074, 1.49, 0.09], [s * 0.072, 1.38, 0.146], [s * 0.074, 1.25, 0.146], [s * 0.07, 1.12 - s * 0.05, 0.137]], 0.0085, { n: 26, seg: 6 }); }); yield;
-    B.at(ROBE[0], 0, ROBE[1], ROBE[2], () => { form(B); garment(B, 'red', { hem: 0.1, flare: 0.16, folds: 7, deep: 0.03, gap: 0.05, lapel: 0.35, trim: 'ochre', belt: 'black', collar: 'ochre', sleeves: [-1, 1], cuff: 'ochre', wide: 0.6 }); }); yield;
-  }
-  function* tBench(B) {
-    const h = TOP.tailoring;
-    // the cutting table: wide enough to lay a coat out on
-    bench(B, 'tailoring', () => {
-      B.table(0.55, 0.36, 1.42, 1.06, h, 'square', 'oak'); B.box('oak', 1.4, 0.03, 1.04, 0.55, h - 0.0175, 0.36, 0, 0, 0, { col: [0.75, 0.75, 0.75] });
+  };
+  TP.corner = (B) => B.curtain(8.85, 2.4, -3.0, 0.9, 2.36, 'green', { folds: 26, amp: 0.045, rod: 'brass' });
+  function* tThings(B) { const Q = TP; Q.loom(B); yield; Q.lowCase(B); yield; Q.tallCase(B); yield; Q.hatBoxes(B); Q.curtains(B); Q.seat(B); yield; Q.rail(B); yield; Q.skeins(B); Q.fitting(B); Q.corner(B); }
+  // the half-made coat of the tier's cloth: one sleeve in, one still to come, tacked down the front; a measuring tape round the neck
+  TP.coat = (B) => B.at(FORM[0], 0, FORM[1], FORM[2], () => { form(B); garment(B, 'tier', { hem: 0.5, flare: 0.1, folds: 8, gap: 0.2, lapel: 0.5, trim: 'tier2', collar: 'tier2', sleeves: [-1], cuff: 'tier2', tack: true }); for (const s of [-1, 1]) B.tube('ochre', [[s * 0.066, 1.53, -0.05], [s * 0.082, 1.53, 0.02], [s * 0.074, 1.49, 0.09], [s * 0.072, 1.38, 0.146], [s * 0.074, 1.25, 0.146], [s * 0.07, 1.12 - s * 0.05, 0.137]], 0.0085, { n: 26, seg: 6 }); });
+  TP.robe = (B) => B.at(ROBE[0], 0, ROBE[1], ROBE[2], () => { form(B); garment(B, 'red', { hem: 0.1, flare: 0.16, folds: 7, deep: 0.03, gap: 0.05, lapel: 0.35, trim: 'ochre', belt: 'black', collar: 'ochre', sleeves: [-1, 1], cuff: 'ochre', wide: 0.6 }); });
+  function* tForms(B) { TP.coat(B); yield; TP.robe(B); yield; }
+  const onTable = (fn) => (B) => bench(B, 'tailoring', () => fn(B, TOP.tailoring));
+  // the cutting table: wide enough to lay a coat out on
+  TP.table = onTable((B, h) => {
+      B.table(0.55, 0.36, 1.42, 1.06, h, 'square', 'oak'); B.box('oak', 1.4, 0.03, 1.04, 0.55, h - 0.0175, 0.36, 0, 0, 0, { col: [0.75, 0.75, 0.75] }); });
+  TP.pattern = onTable((B, h) => {
       // the pattern: a sheet of paper with a sleeve and a back drawn on it, the cloth it is for under it, the shears, chalk
-      B.box('tier', 0.56, 0.008, 0.4, 0.33, h + 0.004, 0.6, 0, 0.04, 0); B.box('paper', 0.42, 0.0022, 0.3, 0.32, h + 0.0092, 0.6, 0, -0.05, 0); for (const L of [[[0.15, 0.5], [0.151, 0.501], [0.151, 0.69], [0.153, 0.691], [0.25, 0.7], [0.251, 0.699], [0.262, 0.655], [0.31, 0.63], [0.34, 0.632], [0.342, 0.63], [0.342, 0.52], [0.34, 0.518], [0.27, 0.51], [0.21, 0.525], [0.152, 0.5], [0.15, 0.5]], [[0.37, 0.52], [0.371, 0.519], [0.47, 0.505], [0.471, 0.507], [0.48, 0.67], [0.478, 0.672], [0.43, 0.695], [0.385, 0.68], [0.383, 0.678], [0.37, 0.52]], [[0.2, 0.55], [0.2, 0.67]], [[0.425, 0.53], [0.43, 0.67]]]) B.tube('black', L.map((p) => [p[0], h + 0.0108, p[1]]), 0.0011, { n: 90, seg: 4 });
-      shears(B, 0.02, h + 0.004, 0.62, 1.95, 1.05); B.box('linen', 0.034, 0.008, 0.02, 0.1, h + 0.004, 0.5, 0, 0.5, 0, { col: [1.3, 1.3, 1.3] }); B.box('blue', 0.03, 0.008, 0.02, 0.06, h + 0.004, 0.475, 0, -0.3, 0);
-      // a stand of thread on pegs, a pin cushion, the iron on its trivet, folded lengths waiting at the far end
-      for (let r = 0; r < 3; r++) { B.box('dark', 0.07, 0.028 + r * 0.035, 0.44, 0.86 + r * 0.07, h + 0.014 + r * 0.0175, 0.62); ['red', 'ochre', 'green', 'blue', 'tier', 'violet', 'linen', 'brown'].forEach((m, i) => spool(B, 0.86 + r * 0.07, h + 0.028 + r * 0.035, 0.44 + i * 0.052, ['red', 'ochre', 'green', 'blue', 'tier', 'violet', 'linen', 'brown'][(i * 3 + r * 2) % 8], 1.05)); }
-      B.sph('red', 0.05, 0.66, h + 0.028, 0.74, [1, 0.62, 1], { seg: 18 }); for (let i = 0; i < 12; i++) { const a = i * 2.4, q = Math.sqrt(i / 12) * 0.032; B.cyl('steel', 0.0008, 0.0008, 0.03, 0.66 + Math.cos(a) * q, h + 0.066, 0.74 + Math.sin(a) * q, Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3, { seg: 4 }); B.sph(['linen', 'ochre', 'blue'][i % 3], 0.0034, 0.66 + Math.cos(a) * q * 1.14, h + 0.081, 0.74 + Math.sin(a) * q * 1.14, null, { seg: 6 }); }
-      folded(B, 0.95, h, -0.12, 0.42, 0.3, 0.16, 5, ['linen', 'tier', 'violet', 'tier2', 'ochre']);
-      B.candle(0.72, h, -0.06, 0.13, 'stick'); B.candle(1.17, h, 0.32, 0.11, 'stick');
-    }); yield;
-    // a basket of offcuts beside it, a stool
-    B.stool(-0.72, -1.3, 0.46, 'oak'); folded(B, -0.72, 0.46, -1.42, 0.26, 0.24, 0.07, 2, ['green', 'linen']);
-    yield;
-  }
+      B.box('tier', 0.56, 0.008, 0.4, 0.33, h + 0.004, 0.6, 0, 0.04, 0); B.box('paper', 0.42, 0.0022, 0.3, 0.32, h + 0.0092, 0.6, 0, -0.05, 0); for (const L of [[[0.15, 0.5], [0.151, 0.501], [0.151, 0.69], [0.153, 0.691], [0.25, 0.7], [0.251, 0.699], [0.262, 0.655], [0.31, 0.63], [0.34, 0.632], [0.342, 0.63], [0.342, 0.52], [0.34, 0.518], [0.27, 0.51], [0.21, 0.525], [0.152, 0.5], [0.15, 0.5]], [[0.37, 0.52], [0.371, 0.519], [0.47, 0.505], [0.471, 0.507], [0.48, 0.67], [0.478, 0.672], [0.43, 0.695], [0.385, 0.68], [0.383, 0.678], [0.37, 0.52]], [[0.2, 0.55], [0.2, 0.67]], [[0.425, 0.53], [0.43, 0.67]]]) B.tube('black', L.map((p) => [p[0], h + 0.0108, p[1]]), 0.0011, { n: 90, seg: 4 }); });
+  TP.shears = onTable((B, h) => { shears(B, 0.02, h + 0.004, 0.62, 1.95, 1.05); B.box('linen', 0.034, 0.008, 0.02, 0.1, h + 0.004, 0.5, 0, 0.5, 0, { col: [1.3, 1.3, 1.3] }); B.box('blue', 0.03, 0.008, 0.02, 0.06, h + 0.004, 0.475, 0, -0.3, 0); });
+  // a stand of thread on pegs, a pin cushion, folded lengths waiting at the far end, two candles
+  TP.threads = onTable((B, h) => {
+      for (let r = 0; r < 3; r++) { B.box('dark', 0.07, 0.028 + r * 0.035, 0.44, 0.86 + r * 0.07, h + 0.014 + r * 0.0175, 0.62); ['red', 'ochre', 'green', 'blue', 'tier', 'violet', 'linen', 'brown'].forEach((m, i) => spool(B, 0.86 + r * 0.07, h + 0.028 + r * 0.035, 0.44 + i * 0.052, ['red', 'ochre', 'green', 'blue', 'tier', 'violet', 'linen', 'brown'][(i * 3 + r * 2) % 8], 1.05)); } });
+  TP.pins = onTable((B, h) => {
+      B.sph('red', 0.05, 0.66, h + 0.028, 0.74, [1, 0.62, 1], { seg: 18 }); for (let i = 0; i < 12; i++) { const a = i * 2.4, q = Math.sqrt(i / 12) * 0.032; B.cyl('steel', 0.0008, 0.0008, 0.03, 0.66 + Math.cos(a) * q, h + 0.066, 0.74 + Math.sin(a) * q, Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3, { seg: 4 }); B.sph(['linen', 'ochre', 'blue'][i % 3], 0.0034, 0.66 + Math.cos(a) * q * 1.14, h + 0.081, 0.74 + Math.sin(a) * q * 1.14, null, { seg: 6 }); } });
+  TP.lengths = onTable((B, h) => {
+      folded(B, 0.95, h, -0.12, 0.42, 0.3, 0.16, 5, ['linen', 'tier', 'violet', 'tier2', 'ochre']); });
+  TP.candles = onTable((B, h) => { B.candle(0.72, h, -0.06, 0.13, 'stick'); B.candle(1.17, h, 0.32, 0.11, 'stick'); });
+  // a stool beside it, folded cloth on it
+  TP.stool = (B) => { B.stool(-0.72, -1.3, 0.46, 'oak'); folded(B, -0.72, 0.46, -1.42, 0.26, 0.24, 0.07, 2, ['green', 'linen']); };
+  function* tBench(B) { const Q = TP; Q.table(B); Q.pattern(B); Q.shears(B); Q.threads(B); Q.pins(B); Q.lengths(B); Q.candles(B); yield; Q.stool(B); yield; }
   // the evening over the roofs: a low sun, warm; the glass a little uneven
   function town(T) {
     const t = tex(T, 512, 360, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#8fb0cc'); g.addColorStop(0.35, '#d9d3bd'); g.addColorStop(0.6, '#ffe2a6'); g.addColorStop(0.72, '#ffd488'); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -312,6 +322,22 @@
   function gemAt(B, m, kind, x, y, z, r, rx, ry, rz) { const k = 0.8 + B.R() * 0.45; B.geo(m, stone(B.T, kind), x, y, z, rx || 0, ry == null ? B.R() * 6 : ry, rz || 0, r, { col: [k, k, k] }); }
   const HUE = [[0.55, 0.03, 0.05], [0.04, 0.12, 0.55], [0.03, 0.42, 0.17], [0.85, 0.6, 0.12], [0.8, 0.86, 0.95], [0.34, 0.08, 0.45]];   // (g0 .. g5: ruby, sapphire, emerald, topaz, diamond, amethyst)
 
+  function gems(M, T, env) {
+    const jewel = (c) => ({ m: new T.MeshStandardMaterial({ color: new T.Color(...c), emissive: new T.Color(...c.map((v) => v * 0.3)), roughness: 0.06, metalness: 0.25, envMap: env, envMapIntensity: 2.6, vertexColors: true }), s: [1, 1] }); M.gem = jewel(GEM[0]); HUE.forEach((c, i) => { M['g' + i] = jewel(c); });
+  }
+  // the globe's skin of glass; the gathered light (a picture); the fire in the furnace's mouth, melted gold in the crucible
+  function globe(T, env) { const m = new T.Mesh(new T.SphereGeometry(0.098, 36, 24), new T.MeshStandardMaterial({ color: 0xbfd4d8, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.26, envMap: env, envMapIntensity: 2.4, depthWrite: false })); m.renderOrder = 3; return m; }
+  const spotLight = (T) => tex(T, 96, 96, (x, w) => { const g = x.createRadialGradient(48, 48, 2, 48, 48, 47); g.addColorStop(0, '#ffe9b8'); g.addColorStop(0.22, '#e09a4c'); g.addColorStop(0.5, '#5a3414'); g.addColorStop(0.72, '#24140a'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, w, w); x.globalCompositeOperation = 'lighter'; x.strokeStyle = 'rgba(255,200,120,0.25)'; for (let i = 0; i < 4; i++) { x.beginPath(); x.ellipse(48 + 6 * Math.sin(i * 2), 48 + 5 * Math.cos(i * 3), 20 + i * 5, 13 + i * 5, i, 0, 7); x.stroke(); } });
+  // [the globe, the bright spot on the bench, the light in the globe] of a bench whose contact is at `at`
+  function globeLight(T, env, at) {
+    const h = TOP.jewelcrafting, on = (x, z) => { const p = place('jewelcrafting', x, z); return [p[0] + at[0] - AT.jewelcrafting[0], p[1] + at[1] - AT.jewelcrafting[1]]; }, G = on(0.55, 0.19), pp = on(0.2, 0.22), gy = h + 0.232;
+    const ball = globe(T, env), spot = spotLight(T); ball.position.set(G[0], gy, G[1]);
+    const add = (o) => new T.MeshBasicMaterial(Object.assign({ map: spot, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }, o)), pool = new T.Mesh(new T.PlaneGeometry(0.62, 0.42).rotateX(-PI / 2), add({ color: 0x9a7a50 })); pool.position.set(pp[0], h + 0.004, pp[1]); pool.rotation.y = YAW; pool.renderOrder = 2;
+    const core = new T.Sprite(new T.SpriteMaterial({ map: spot, color: 0xffd9a0, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); core.position.set(G[0], gy, G[1]); core.scale.setScalar(0.17); return [ball, pool, core];
+  }
+  function mouthFire(T) { const [kx, kz] = KILN, hot = tex(T, 64, 64, (x) => { const g = x.createRadialGradient(32, 40, 2, 32, 36, 34); g.addColorStop(0, '#fff0b8'); g.addColorStop(0.3, '#ffb040'); g.addColorStop(0.62, '#e04c0c'); g.addColorStop(1, '#3a0c04'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }), fire = new T.Mesh(new T.PlaneGeometry(0.44, 0.4), new T.MeshBasicMaterial({ map: hot, fog: false })); fire.position.set(kx, 0.69, kz + 0.2); return fire; }
+  function melted(T) { const m = new T.Mesh(new T.CircleGeometry(0.052, 24).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0xffb845, fog: false })); m.position.set(KILN[0] + 0.33, 0.565, KILN[1] + 0.28); return m; }
+
   // a face of old brickwork toward us: every brick its own colour, a little in or out; the mortar behind
   function bricks(B, x0, x1, y0, y1, z, ao, far) {
     B.face('cut', { to: '+z', a0: x0, a1: x1, b0: y0, b1: y1, at: z, ao: (x, y) => 0.55 * ao(x, y) }); const h = 0.078, l = 0.235; let n = 0;
@@ -353,23 +379,29 @@
   function plier(B, x, y, z, l, rz) { B.tilt(x, y, z, 0, 0, rz || 0, () => { for (const s of [-1, 1]) { B.tube('steel', [[s * 0.004, l * 0.3, 0], [s * 0.005, l * 0.12, 0], [-s * 0.004, 0, 0], [-s * 0.014, -l * 0.18, 0]], 0.0038, { n: 10, seg: 6 }); B.tube(s > 0 ? 'red' : 'red', [[-s * 0.014, -l * 0.17, 0], [-s * 0.021, -l * 0.42, 0], [-s * 0.015, -l * 0.7, 0]], 0.0052, { n: 10, seg: 7 }); } B.cyl('steel', 0.009, 0.009, 0.009, 0, 0, 0, PI / 2, 0, 0, { seg: 14 }); }); }
   const graver = (B, x, y, z, l, rx) => B.tilt(x, y, z, rx || 0, 0, 0, () => { B.lathe('oak', [[0, 0], [0.011, 0.003], [0.013, 0.012], [0.008, 0.028], [0.006, 0.045], [0.005, 0.05], [0, 0.05]], 0, 0, 0, 12); B.cyl('steel', 0.0012, 0.0024, l, 0, -l / 2, 0, 0, 0, 0, { seg: 6 }); });
 
-  function* jThings(B) {
-    // the cabinet of little drawers behind him: some stand open, stones in them
+  const JP = {};
+  // the cabinet of little drawers behind him: some stand open, stones in them
+  JP.cabinet = (B) => {
     const [cx, cw, ch] = CAB, z = JZ + 0.1, d = 0.44, nx = 8, ny = 5; B.box('dark', cw, ch - 0.13, d, cx, (ch - 0.05) / 2 + 0.04, z + d / 2); B.box('dark', cw + 0.08, 0.05, d + 0.07, cx, ch - 0.025, z + d / 2 + 0.01); B.box('dark', cw + 0.06, 0.1, d + 0.04, cx, 0.05, z + d / 2 + 0.01);
     const dw = (cw - 0.08) / nx, dh = (ch - 0.24) / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = cx - cw / 2 + 0.04 + dw * (i + 0.5), y = 0.14 + dh * (j + 0.5), out = [[2, 3, 0.16], [5, 4, 0.1], [6, 2, 0.05]].find((q) => q[0] === i && q[1] === j), o = out ? out[2] : 0, k = 0.95 + B.R() * 0.4, c = [k, k, k];
       B.box('oak', dw - 0.014, dh - 0.014, 0.022, x, y, z + d + 0.008 + o, 0, 0, 0, { col: c, grain: 0 }); B.box('oak', dw - 0.05, dh - 0.05, 0.008, x, y, z + d + 0.021 + o, 0, 0, 0, { col: [k * 0.8, k * 0.8, k * 0.8], grain: 0 }); B.sph('brass', 0.0115, x, y - 0.004, z + d + 0.037 + o, null, { seg: 10 }); B.box('paper', dw * 0.36, 0.022, 0.002, x, y + dh * 0.26, z + d + 0.0265 + o);
       if (o) { for (const s of [-1, 1]) B.box('oak', 0.01, dh - 0.05, o, x + s * (dw / 2 - 0.014), y - 0.01, z + d + o / 2); B.box('velvet', dw - 0.04, dh - 0.07, o, x, y - 0.012, z + d + o / 2); for (let q = 0; q < 7; q++) gemAt(B, ['gem', 'g0', 'g1', 'gem'][q % 4], 'round', x + (q % 3 - 1) * 0.045, y + dh / 2 - 0.037, z + d + o * (0.25 + 0.3 * Math.floor(q / 3)), 0.013); GL.push([x + 0.03, y + dh / 2 - 0.02, z + d + o * 0.6, 0.07]); } }
-    yield; B.box('red', 0.26, 0.035, 0.2, -0.52, ch + 0.02, z + 0.24, 0, 0.1, 0); B.box('dark', 0.24, 0.13, 0.18, -0.52, ch + 0.1, z + 0.24, 0, 0.1, 0); B.box('brass', 0.05, 0.04, 0.01, -0.51, ch + 0.11, z + 0.334, 0, 0.1, 0); B.bookstack(-0.2, ch, z + 0.24, 3, 0.9);
-    // the case on the wall over it: velvet, three necklaces behind glass
+  };
+  JP.onCabinet = (B) => { const ch = CAB[2], z = JZ + 0.1; B.box('red', 0.26, 0.035, 0.2, -0.52, ch + 0.02, z + 0.24, 0, 0.1, 0); B.box('dark', 0.24, 0.13, 0.18, -0.52, ch + 0.1, z + 0.24, 0, 0.1, 0); B.box('brass', 0.05, 0.04, 0.01, -0.51, ch + 0.11, z + 0.334, 0, 0.1, 0); B.bookstack(-0.2, ch, z + 0.24, 3, 0.9); };
+  // the case on the wall over it: velvet, three necklaces behind glass
+  JP.necklaces = (B) => {
     const vx = -0.72, vy = 1.86, vw = 1.3, vh = 0.6; B.box('velvet', vw, vh, 0.02, vx, vy, JZ + 0.05); for (const s of [-1, 1]) { B.box('dark', 0.06, vh + 0.1, 0.17, vx + s * vw / 2, vy, JZ + 0.1); B.box('dark', vw + 0.1, 0.06, 0.17, vx, vy + s * vh / 2, JZ + 0.1); B.box('brass', 0.014, vh - 0.04, 0.012, vx + s * vw / 6, vy, JZ + 0.18); }
-    [['gold', 'g1'], ['steel', 'gem'], ['gold', 'g2']].forEach((q, i) => bust(B, vx + (i - 1) * vw / 3, vy - vh / 2 + 0.05, JZ + 0.12, 0, 1.2, q[0], q[1], i === 1)); B.box('glass', vw - 0.06, vh - 0.06, 0.004, vx, vy, JZ + 0.182, 0, 0, 0, { col: [0.6, 0.7, 0.8] }); yield;
-    // the counter: panelled in cherry wood, brass at its foot
-    B.at(CTR[0], 0, CTR[1], CTR[2], () => { const w = 2.3, d = 0.62, h = CTR[3]; B.box('cherry', w - 0.06, h - 0.1, d - 0.08, 0, h / 2, -0.03); B.at(0, 0.08, 0, 0, () => wainscot(B, 'cherry', -w / 2 + 0.02, w / 2 - 0.02, d / 2 - 0.08, h - 0.17, 4, 1.15)); for (const q of [-1, 1]) B.at(q * (w / 2 - 0.05), 0.08, 0, q * PI / 2, () => wainscot(B, 'cherry', -d / 2 + 0.03, d / 2 - 0.03, 0, h - 0.17, 1, 0.8)); B.box('cherry', w + 0.12, 0.045, d + 0.14, 0, h - 0.022, 0, 0, 0, 0, { col: [1.35, 1.3, 1.25] }); B.box('cherry', w + 0.05, 0.1, d + 0.06, 0, 0.05, 0); B.box('brass', w + 0.055, 0.014, 0.01, 0, 0.1, d / 2 + 0.032); }); yield;
+    [['gold', 'g1'], ['steel', 'gem'], ['gold', 'g2']].forEach((q, i) => bust(B, vx + (i - 1) * vw / 3, vy - vh / 2 + 0.05, JZ + 0.12, 0, 1.2, q[0], q[1], i === 1)); B.box('glass', vw - 0.06, vh - 0.06, 0.004, vx, vy, JZ + 0.182, 0, 0, 0, { col: [0.6, 0.7, 0.8] }); };
+  // the counter: panelled in cherry wood, brass at its foot
+  JP.counter = (B) => {
+    B.at(CTR[0], 0, CTR[1], CTR[2], () => { const w = 2.3, d = 0.62, h = CTR[3]; B.box('cherry', w - 0.06, h - 0.1, d - 0.08, 0, h / 2, -0.03); B.at(0, 0.08, 0, 0, () => wainscot(B, 'cherry', -w / 2 + 0.02, w / 2 - 0.02, d / 2 - 0.08, h - 0.17, 4, 1.15)); for (const q of [-1, 1]) B.at(q * (w / 2 - 0.05), 0.08, 0, q * PI / 2, () => wainscot(B, 'cherry', -d / 2 + 0.03, d / 2 - 0.03, 0, h - 0.17, 1, 0.8)); B.box('cherry', w + 0.12, 0.045, d + 0.14, 0, h - 0.022, 0, 0, 0, 0, { col: [1.35, 1.3, 1.25] }); B.box('cherry', w + 0.05, 0.1, d + 0.06, 0, 0.05, 0); B.box('brass', w + 0.055, 0.014, 0.01, 0, 0.1, d / 2 + 0.032); }); };
+  JP.wares = (B) => {
     // on it: busts with necklaces, trays of rings, a glass dome over the best piece, a cloth and a lamp
     const top = onCounter(0, 0)[1] + 0.001, on = (x, z) => { const p = onCounter(x, z); return [p[0], p[2]]; };
     [[-0.72, -0.05, 'gold', 'g0', 1.15, 0.1], [0.05, -0.08, 'steel', 'gem', 1.4, 0.12], [0.62, -0.06, 'gold', 'g2', 1.15, 0.3]].forEach((q) => { const p = on(q[0], q[1]); bust(B, p[0], top + 0.02, p[1], q[5], q[4], q[2], q[3], true); });
-    [[-0.34, 0.16], [0.36, 0.17], [0.88, 0.16]].forEach((q, i) => { const p = on(q[0], q[1]); tray(B, p[0], top + 0.035, p[1], CTR[2], 0.3, 0.19, i === 1 ? 'stones' : 'rings', i === 1 ? 5 : 7, 3, i ? 'gold' : 'steel', i === 1 ? ['gem', 'gem', 'g1', 'g3'] : ['g0', 'gem', 'g1', 'g4'], 0.32); }); yield;
-    // the little furnace: a banded pot of fire clay on a stone foot, its mouth alight, a crucible on the lip, a pipe up the wall
+    [[-0.34, 0.16], [0.36, 0.17], [0.88, 0.16]].forEach((q, i) => { const p = on(q[0], q[1]); tray(B, p[0], top + 0.035, p[1], CTR[2], 0.3, 0.19, i === 1 ? 'stones' : 'rings', i === 1 ? 5 : 7, 3, i ? 'gold' : 'steel', i === 1 ? ['gem', 'gem', 'g1', 'g3'] : ['g0', 'gem', 'g1', 'g4'], 0.32); }); };
+  // the little furnace: a banded pot of fire clay on a stone foot, its mouth alight, a pipe up the wall
+  JP.furnace = (B) => {
     const [kx, kz] = KILN; B.at(kx, 0, kz, 0, () => bricks(B, -0.43, 0.43, 0, 0.42, 0.34, () => 0.95)); for (const q of [-1, 1]) B.at(kx, 0, kz, q * PI / 2, () => bricks(B, -0.36, 0.36, 0, 0.42, 0.41, () => 0.7)); B.box('cut', 0.94, 0.07, 0.8, kx, 0.455, kz);
     { const T = B.T, pts = [[0.3, 0], [0.33, 0.05], [0.335, 0.3], [0.31, 0.46], [0.24, 0.6], [0.13, 0.68], [0.115, 0.74]], c = new T.SplineCurve(pts.map((p) => new T.Vector2(p[0], p[1]))).getPoints(26), a0 = 0.4, g = new T.LatheGeometry(c, 60), P = g.attributes.position, I = g.index.array, keep = [];
       for (let i = 0; i < I.length; i += 3) { let x = 0, y = 0, zz = 0; for (let k = 0; k < 3; k++) { x += P.getX(I[i + k]) / 3; y += P.getY(I[i + k]) / 3; zz += P.getZ(I[i + k]) / 3; } const u = x / 0.135, v = (y - 0.2) / 0.13; if (zz > 0 && u * u * (v > 0 ? 1 : 0.8) + Math.max(0, v) * v < 1 && v > -0.85) continue; keep.push(I[i], I[i + 1], I[i + 2]); } g.setIndex(keep);
@@ -377,30 +409,44 @@
       for (let i = 0; i < 9; i++) { const a = PI * (i + 0.5) / 9 , r = 0.158; B.tilt(kx + Math.cos(a) * r, 0.69 + Math.sin(a) * r * 0.98, kz + Math.sqrt(Math.max(0, 0.33 * 0.33 - Math.pow(Math.cos(a) * r, 2))) + 0.004, 0, Math.cos(a) * 0.45, a - PI / 2, () => B.box('clay', 0.052, 0.045, 0.05, 0, 0, 0, 0, 0, 0, { col: [0.42 + 0.22 * B.R(), 0.36, 0.33] })); }
       for (const y of [0.05, 0.42]) { const r = y < 0.1 ? 0.338 : 0.326; B.lathe('iron', [[r, y - 0.018], [r + 0.006, y - 0.018], [r + 0.005, y + 0.018], [r - 0.004, y + 0.018]], kx, 0.49, kz, 40); } B.box('clay', 0.34, 0.04, 0.16, kx, 0.51, kz + 0.33, 0, 0, 0, { col: [0.45, 0.42, 0.4] });
       B.tube('iron', [...Array(15)].map((_, i) => { const a = PI * i / 14, x = Math.cos(a) * 0.15, y = i === 0 || i === 14 ? 0.53 : 0.68 + Math.sin(a) * 0.155; return [kx + x, y, kz + Math.sqrt(0.335 * 0.335 - x * x) - 0.2 * Math.max(0, y - 0.79) + 0.006]; }), 0.021, { n: 60, seg: 8, col: [0.8, 0.7, 0.66] }); }
-    B.cyl('iron', 0.085, 0.1, 1.6, kx, 2.02, kz - 0.04, 0, 0, 0, { seg: 22, col: [0.7, 0.66, 0.66] }); for (const y of [1.3, 1.9]) B.tor('iron', 0.096, 0.009, kx, y, kz - 0.04, PI / 2); yield;
-    const pot = [[0, 0], [0.036, 0], [0.05, 0.03], [0.062, 0.09], [0.054, 0.09], [0.045, 0.035], [0, 0.02]]; B.lathe('soot', pot, kx + 0.33, 0.49, kz + 0.28, 20, 0, 0, 0, { col: [2.2, 2, 2] }); B.lathe('soot', pot, kx - 0.34, 0.49, kz + 0.24, 20, 0, 0, 0, { col: [2, 1.9, 1.9] }); B.ingots(kx - 0.86, 0, kz + 0.1, 5, 'gold', 0.3); B.sack(kx - 0.72, 0, kz - 0.32, 0.17, 0.42, { m: 'black' });
-    // under and beside the barred window: a shelf with bottles of acid and pumice, a candle; the ledger on the chest's far side
+    B.cyl('iron', 0.085, 0.1, 1.6, kx, 2.02, kz - 0.04, 0, 0, 0, { seg: 22, col: [0.7, 0.66, 0.66] }); for (const y of [1.3, 1.9]) B.tor('iron', 0.096, 0.009, kx, y, kz - 0.04, PI / 2); };
+  JP.crucibles = (B) => { const [kx, kz] = KILN;
+    const pot = [[0, 0], [0.036, 0], [0.05, 0.03], [0.062, 0.09], [0.054, 0.09], [0.045, 0.035], [0, 0.02]]; B.lathe('soot', pot, kx + 0.33, 0.49, kz + 0.28, 20, 0, 0, 0, { col: [2.2, 2, 2] }); B.lathe('soot', pot, kx - 0.34, 0.49, kz + 0.24, 20, 0, 0, 0, { col: [2, 1.9, 1.9] }); B.ingots(kx - 0.86, 0, kz + 0.1, 5, 'gold', 0.3); B.sack(kx - 0.72, 0, kz - 0.32, 0.17, 0.42, { m: 'black' }); };
+  // under the barred window: a shelf with bottles of acid and pumice, a candle
+  JP.shelf = (B) => {
     B.shelf(4.4, 1.02, JZ + 0.07, 1.3, 0.24, 1, 0.3, 'dark'); [[3.95, 0.045, 0.17], [4.08, 0.035, 0.22], [4.2, 0.04, 0.15], [4.86, 0.05, 0.13]].forEach((q, i) => B.bottle(q[0], 1.036, JZ + 0.2, q[1], q[2], i % 2 ? 'glazed' : 'black')); B.jar(4.72, 1.036, JZ + 0.2, 0.06, 0.13, 'clay', 'cloth'); B.candle(4.42, 1.036, JZ + 0.2, 0.1, 'dish', 'brass');
-  }
-  function* jBench(B) {
-    const h = TOP.jewelcrafting;
-    bench(B, 'jewelcrafting', () => {
+  };
+  function* jThings(B) { const Q = JP; Q.cabinet(B); yield; Q.onCabinet(B); Q.necklaces(B); yield; Q.counter(B); yield; Q.wares(B); yield; Q.furnace(B); yield; Q.crucibles(B); Q.shelf(B); }
+  const onBench = (fn) => (B) => bench(B, 'jewelcrafting', () => fn(B, TOP.jewelcrafting));
+  JP.bench = onBench((B, h) => {
       // the heavy bench: thick boards on two chests of drawers, a leather apron slung before him to catch the filings
       for (let i = 0; i < 5; i++) { const k = 1.15 + 0.2 * B.R(); B.box('dark', 1.22, 0.05, 0.1835, 0.19, h - 0.025, -0.08 + i * 0.18, 0, 0, 0, { col: [k, k, k] }); }; B.box('dark', 1.2, 0.03, 0.88, 0.19, h - 0.0175, 0.28, 0, 0, 0, { col: [0.8, 0.8, 0.8] }); B.box('brass', 1.225, 0.008, 0.008, 0.19, h - 0.012, 0.728);
       for (const x of [-0.27, 0.62]) { B.box('dark', 0.3, h - 0.06, 0.78, x, (h - 0.05) / 2, 0.31); for (let j = 0; j < 3; j++) { const y = 0.13 + j * 0.18, s = x < 0 ? -1 : 1; for (const q of [-1, 1]) { B.box('oak', 0.018, 0.155, 0.34, x + s * 0.153, y, 0.31 + q * 0.185, 0, 0, 0, { col: [0.9, 0.85, 0.8] }); B.sph('brass', 0.013, x + s * 0.175, y, 0.31 + q * 0.185, null, { seg: 10 }); } B.box('oak', 0.25, 0.155, 0.018, x, y, 0.703, 0, 0, 0, { col: [0.9, 0.85, 0.8] }); B.sph('brass', 0.013, x, y, 0.722, null, { seg: 10 }); } }
       B.geo('leather', skin(B.T, 16, 10, (u, v) => [mix(-0.1, 0.45, u), h - 0.06 - 0.17 * Math.sin(v * PI * 0.94) * (0.6 + 0.4 * Math.sin(u * PI)), mix(-0.15, 0.1, v)]), 0, 0, 0, 0, 0, 0, null, { uvs: [0.5, 0.5] });
-      // the gallery at the back of the bench: a low case of drawers, pliers and gravers in the rack along it
-      const gz = 0.62, gy = h; B.box('dark', 0.86, 0.15, 0.13, 0.3, gy + 0.075, gz); B.box('dark', 0.9, 0.016, 0.16, 0.3, gy + 0.158, gz); for (let i = 0; i < 7; i++) { const x = -0.07 + i * 0.123; for (const s of [-1, 1]) { B.box('oak', 0.11, 0.11, 0.012, x, gy + 0.077, gz + s * 0.068, 0, 0, 0, { col: [1 + 0.3 * B.R(), 0.95, 0.9], grain: 0 }); B.sph('brass', 0.008, x, gy + 0.077, gz + s * 0.081, null, { seg: 8 }); } }
-      B.box('dark', 0.5, 0.012, 0.05, 0.44, gy + 0.26, gz); for (const s of [-1, 1]) B.box('dark', 0.02, 0.1, 0.05, 0.44 + s * 0.24, gy + 0.21, gz); [0.23, 0.3, 0.37].forEach((x, i) => plier(B, x, gy + 0.275, gz, 0.13 + i * 0.012, 0)); for (let i = 0; i < 7; i++) graver(B, 0.44 + i * 0.03, gy + 0.262, gz, 0.07, 0);
-      // stones on velvet, tipped to the light; gold wire, a tray of rings, a small vice, the loupe
+  });
+  // the gallery at the back of the bench: a low case of drawers, pliers and gravers in the rack along it
+  JP.gallery = onBench((B, gy) => {
+      const gz = 0.62; B.box('dark', 0.86, 0.15, 0.13, 0.3, gy + 0.075, gz); B.box('dark', 0.9, 0.016, 0.16, 0.3, gy + 0.158, gz); for (let i = 0; i < 7; i++) { const x = -0.07 + i * 0.123; for (const s of [-1, 1]) { B.box('oak', 0.11, 0.11, 0.012, x, gy + 0.077, gz + s * 0.068, 0, 0, 0, { col: [1 + 0.3 * B.R(), 0.95, 0.9], grain: 0 }); B.sph('brass', 0.008, x, gy + 0.077, gz + s * 0.081, null, { seg: 8 }); } }
+  });
+  JP.rack = onBench((B, gy) => {
+      const gz = 0.62; B.box('dark', 0.5, 0.012, 0.05, 0.44, gy + 0.26, gz); for (const s of [-1, 1]) B.box('dark', 0.02, 0.1, 0.05, 0.44 + s * 0.24, gy + 0.21, gz); [0.23, 0.3, 0.37].forEach((x, i) => plier(B, x, gy + 0.275, gz, 0.13 + i * 0.012, 0)); for (let i = 0; i < 7; i++) graver(B, 0.44 + i * 0.03, gy + 0.262, gz, 0.07, 0);
+  });
+  // stones on velvet, a tray of rings; gold wire, the loupe, loose stones
+  JP.trays = onBench((B, gy) => {
       tray(B, -0.12, gy + 0.03, 0.46, 0, 0.26, 0.19, 'stones', 4, 3, 'gold', ['gem', 'gem', 'gem', 'g4'], 0); tray(B, 0.24, gy + 0.006, 0.45, 0.05, 0.25, 0.17, 'rings', 6, 3, 'gold', ['gem', 'gem', 'g4'], 0);
+  });
+  JP.wire = onBench((B, gy) => {
       for (let i = 0; i < 3; i++) B.tor('gold', 0.034 + i * 0.003, 0.0016, 0.53, gy + 0.004 + i * 0.004, 0.42, PI / 2, 0, 0, null, { seg: 30 }); B.tor('brass', 0.024, 0.004, 0.44, gy + 0.005, 0.27, PI / 2); B.tube('brass', [[0.46, gy + 0.005, 0.285], [0.53, gy + 0.005, 0.32]], 0.004, { n: 4 }); for (let i = 0; i < 5; i++) gemAt(B, 'gem', i % 2 ? 'step' : 'round', 0.44 + (i % 3) * 0.028, gy + 0.009, 0.14 + (i > 2 ? 0.03 : 0), 0.009);
-      // the lamp: a brass oil lamp, and before it the globe of water that throws its light on the work
+  });
+  // the lamp: a brass oil lamp, and before it the globe of water that throws its light on the work
+  JP.lamp = onBench((B, gy) => {
       B.lathe('brass', [[0, 0], [0.062, 0], [0.065, 0.012], [0.03, 0.026], [0.012, 0.05], [0.014, 0.11], [0.026, 0.125], [0.05, 0.14], [0.058, 0.165], [0.05, 0.19], [0.02, 0.2], [0.013, 0.205], [0.013, 0.215], [0, 0.215]], 0.72, gy, 0.2, 26);
+  });
+  JP.globe = onBench((B, gy) => {
       B.lathe('brass', [[0, 0], [0.06, 0], [0.062, 0.01], [0.022, 0.022], [0.01, 0.045], [0.011, 0.1], [0.03, 0.118], [0.05, 0.142], [0.046, 0.142], [0.02, 0.122], [0, 0.12]], 0.55, gy, 0.19, 24); B.cyl('brass', 0.016, 0.014, 0.03, 0.55, gy + 0.334, 0.19);
-    }); yield;
-    B.stool(0.0, -0.95, 0.5, 'dark'); yield;
-  }
+  });
+  JP.stool = (B) => B.stool(0.0, -0.95, 0.5, 'dark');
+  function* jBench(B) { const Q = JP; Q.bench(B); Q.gallery(B); Q.rack(B); Q.trays(B); Q.wire(B); Q.lamp(B); Q.globe(B); yield; Q.stool(B); yield; }
   function night(T) {
     const t = tex(T, 128, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1c2c56'); g.addColorStop(0.55, '#4a5e8e'); g.addColorStop(0.8, '#9a7c86'); g.addColorStop(1, '#3a3044'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#141626'; x.beginPath(); x.moveTo(0, h); [[0, 0.8], [18, 0.8], [30, 0.66], [42, 0.8], [66, 0.82], [66, 0.62], [74, 0.52], [82, 0.62], [82, 0.84], [108, 0.76], [128, 0.8]].forEach((p) => x.lineTo(p[0], p[1] * h)); x.lineTo(w, h); x.fill(); x.fillStyle = '#ffc870'; x.fillRect(72, 90, 4, 6); x.fillRect(100, 108, 4, 5); x.fillStyle = 'rgba(255,255,240,0.8)'; for (let i = 0; i < 16; i++) x.fillRect((i * 47) % 128, (i * 29) % 52, 1, 1); });
     const me = new T.Mesh(new T.PlaneGeometry(JW.w, JW.h), new T.MeshBasicMaterial({ map: t, fog: false })); me.position.set(JW.x, JW.y, JZ + 0.02); return me;
@@ -413,22 +459,18 @@
       const T = K.T, Q = order(J_PROPS), root = new T.Group(); GL.length = 0;
       const M = yield* window.AFKJoinery.mats(K, J_MATS); const C = { dark: [0.3, 0.18, 0.13], oak: [0.5, 0.32, 0.21], plaster: [0.4, 0.36, 0.33], red: [0.24, 0.035, 0.04] }; for (const k in C) M[k].m.color.setRGB(...C[k]);
       M.floor = { m: M.oak.m.clone(), s: M.oak.s }; M.floor.m.color.setRGB(0.3, 0.19, 0.14); M.floor.m.roughness = 1.5; metals(M); M.cherry = { m: M.dark.m.clone(), s: M.dark.s }; M.cherry.m.color.setRGB(0.42, 0.19, 0.12); M.soot = { m: M.plaster.m.clone(), s: [0.6, 0.6] }; M.soot.m.color.setRGB(0.13, 0.11, 0.1); M.wall = { m: M.plaster.m.clone(), s: M.plaster.s }; M.wall.m.color.setRGB(0.085, 0.17, 0.145); M.cut = { m: M.plaster.m.clone(), s: [0.8, 0.8] }; M.cut.m.color.setRGB(0.26, 0.24, 0.23); M.paper.m.color.setRGB(0.5, 0.42, 0.3); M.velvet = { m: M.linen.m.clone(), s: M.linen.s }; M.velvet.m.color.setRGB(0.1, 0.03, 0.06); M.ochre = { m: M.linen.m.clone(), s: M.linen.s }; M.ochre.m.color.setRGB(0.4, 0.26, 0.09);
-      const jewel = (c) => ({ m: new T.MeshStandardMaterial({ color: new T.Color(...c), emissive: new T.Color(...c.map((v) => v * 0.3)), roughness: 0.06, metalness: 0.25, envMap: K.envTex(), envMapIntensity: 2.6, vertexColors: true }), s: [1, 1] }); M.gem = jewel(GEM[0]); HUE.forEach((c, i) => { M['g' + i] = jewel(c); });
+      gems(M, T, K.envTex());
       LIVE = { M, root, name: 'jeweller' }; dye();
       const part = builder(K, M, 'jeweller'); yield* part('shell', 701, jShell); yield* part('things', 702, jThings); const g1 = GL.length; yield* part('bench', 703, jBench);
       for (let i = g1; i < GL.length; i++) { const p = place('jewelcrafting', GL[i][0], GL[i][2]); GL[i] = [p[0], GL[i][1], p[1], GL[i][3]]; }
       if (window.AFKBenchWork) yield* window.AFKBenchWork.place(K, 'jewelcrafting');
       const rug = carpet(T, 3.0, 1.8, ['#43121a', '#1d1a1c', '#8f7040', '#120e12'], 711); yield; K.upload(rug.children[0].material.map); K.add(rug, { at: [1.05 * U, 0, -0.1 * U], rot: -0.04 }); yield;
       root.name = 'jeweller:light'; root.scale.setScalar(U); root.add(night(T)); yield;
-      const h = TOP.jewelcrafting, L = place('jewelcrafting', 0.72, 0.2), G = place('jewelcrafting', 0.55, 0.19), tb = place('jewelcrafting', 0.19, 0.28), kx = KILN[0], kz = KILN[1];
+      const h = TOP.jewelcrafting, L = place('jewelcrafting', 0.72, 0.2), tb = place('jewelcrafting', 0.19, 0.28), kx = KILN[0], kz = KILN[1];
       // the globe: a skin of glass, water in it that gathers the lamp's light, its bright spot on the bench by the ring
-      const gy = h + 0.232, globe = new T.Mesh(new T.SphereGeometry(0.098, 36, 24), new T.MeshStandardMaterial({ color: 0xbfd4d8, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.26, envMap: K.envTex(), envMapIntensity: 2.4, depthWrite: false })); globe.position.set(G[0], gy, G[1]); globe.renderOrder = 3; root.add(globe);
-      const spot = tex(T, 96, 96, (x, w) => { const g = x.createRadialGradient(48, 48, 2, 48, 48, 47); g.addColorStop(0, '#ffe9b8'); g.addColorStop(0.22, '#e09a4c'); g.addColorStop(0.5, '#5a3414'); g.addColorStop(0.72, '#24140a'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, w, w); x.globalCompositeOperation = 'lighter'; x.strokeStyle = 'rgba(255,200,120,0.25)'; for (let i = 0; i < 4; i++) { x.beginPath(); x.ellipse(48 + 6 * Math.sin(i * 2), 48 + 5 * Math.cos(i * 3), 20 + i * 5, 13 + i * 5, i, 0, 7); x.stroke(); } });
-      const add = (o) => new T.MeshBasicMaterial(Object.assign({ map: spot, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }, o)), pool = new T.Mesh(new T.PlaneGeometry(0.62, 0.42).rotateX(-PI / 2), add({ color: 0x9a7a50 })), pp = place('jewelcrafting', 0.2, 0.22); pool.position.set(pp[0], h + 0.004, pp[1]); pool.rotation.y = YAW; pool.renderOrder = 2; root.add(pool);
-      const core = new T.Sprite(new T.SpriteMaterial({ map: spot, color: 0xffd9a0, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); core.position.set(G[0], gy, G[1]); core.scale.setScalar(0.17); root.add(core);
+      const [ball, pool, core] = globeLight(T, K.envTex(), AT.jewelcrafting); root.add(ball, pool, core);
       // the fire in the furnace's mouth, melted gold in the crucible
-      const hot = tex(T, 64, 64, (x) => { const g = x.createRadialGradient(32, 40, 2, 32, 36, 34); g.addColorStop(0, '#fff0b8'); g.addColorStop(0.3, '#ffb040'); g.addColorStop(0.62, '#e04c0c'); g.addColorStop(1, '#3a0c04'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }), fire = new T.Mesh(new T.PlaneGeometry(0.44, 0.4), new T.MeshBasicMaterial({ map: hot, fog: false })); fire.position.set(kx, 0.69, kz + 0.2); root.add(fire);
-      const melt = new T.Mesh(new T.CircleGeometry(0.052, 24).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0xffb845, fog: false })); melt.position.set(kx + 0.33, 0.565, kz + 0.28); root.add(melt);
+      const fire = mouthFire(T); root.add(fire, melted(T));
       root.add(shade(T, [[tb[0], tb[1], 1.25, 0.95, YAW], [CAB[0], JZ + 0.34, CAB[1] + 0.1, 0.7], [CTR[0], CTR[1], 2.35, 0.95, CTR[2]], [kx, kz, 1.05, 0.9], [4.35, -2.55, 0.85, 1.0, -0.35], [kx - 0.86, kz + 0.1, 0.4, 0.4], [kx - 0.72, kz - 0.32, 0.45, 0.45], [0.0, -0.95, 0.45, 0.45]])); yield;
       const cn = [[4.42, 1.036 + 0.111, JZ + 0.2]], q = onCounter(-1.0, -0.05);
       const st = window.AFKJoinery.maker(T, K.S, M, 704); cn.push([q[0], st.candle(q[0], q[1], q[2], 0.16, 'stick', 'brass'), q[2]]); const sg = st.done(); sg.name = 'jeweller:candle'; root.add(sg);
@@ -442,7 +484,18 @@
     }
   };
 
+  // ---- at home: the materials the house's own have not (kept: a piece that is taken out must not free them), dyed by the tier that is worked
+  function stuffs(M, T) {
+    GL.length = 0; if (M.tier) return M; const env = M.steel.m.envMap, like = (n, of, c) => { M[n] = { m: M[of].m.clone(), s: M[of].s }; M[n].m.name = n; if (c) M[n].m.color.setRGB(...c); };
+    like('tier', 'linen'); like('tier2', 'linen'); like('velvet', 'linen', [0.1, 0.03, 0.06]); like('cherry', 'dark', [0.42, 0.19, 0.12]); gems(M, T, env);
+    for (const k of ['tier', 'tier2', 'velvet', 'cherry', 'gem', 'g0', 'g1', 'g2', 'g3', 'g4', 'g5']) M[k].m.userData.keep = true; paint(M, 0); M.tier.m.userData.dyed = 1; return M;
+  }
+  function home(M, tier) { const t = Math.max(1, Math.min(12, tier | 0 || 1)); if (!M || !M.tier || M.tier.m.userData.dyed === t) return; paint(M, t - 1); M.tier.m.userData.dyed = t; }
+
   window.AFKFinecraft = {
+    TAILOR: { U, ZB: TZ, H: TH, WIN, FORM, ROBE, AT: AT.tailoring, TOP: TOP.tailoring, YAW, PIECES: TP, place: (x, z) => place('tailoring', x, z), folded, roll, clothCase, form, garment, hung, spool, pillow, shears, glass, near: tNear },
+    JEWELLER: { U, ZB: JZ, KILN, CAB, AT: AT.jewelcrafting, TOP: TOP.jewelcrafting, YAW, PIECES: JP, place: (x, z) => place('jewelcrafting', x, z), bust, tray, gemAt, plier, graver, globeLight, mouthFire, melted },
+    carpet, sparks, stuffs, home,
     set: function (tier) { if (!tier) { LIVE = null; return; } TIER = Math.max(1, Math.min(12, tier | 0)); dye(); },
     info: function () { return { tier: TIER, shop: LIVE ? LIVE.name : null, dyed: LIVE ? LIVE.tier : 0, cloth: LIVE && LIVE.M.tier ? LIVE.M.tier.m.color.getHexString() : null, gem: LIVE && LIVE.M.gem ? LIVE.M.gem.m.color.getHexString() : null }; }
   };

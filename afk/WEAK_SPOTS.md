@@ -321,7 +321,6 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 - The work on the benches (`benchwork3d.js`) stands still: no stitch is added, the ring does not change, the cut does not grow; the cloth does not give under the hand.
 - The ring is a big one (3.7 cm) so that it can be read; from the game's camera it is still a few pixels. The cut in the hide shows only close. At each tap the square pale flecks of the blow cover the ring for a moment (they are bone-coloured, not metal).
-- The house's sewing table keeps its own violet cloth without a thread; only the left hand is laid on it.
 - Tailoring: the needle is too small to be seen from the game's camera; the Gnome's waist touches the table's edge; the Dwarf's forearm goes up to 3.2 cm into his clothes (limit of the test 3.5).
 - The Tiefling's left hand is read as half closed: two of its fingers stay about 2 cm over the cloth and the hide. Thumbs stay 1-3 cm up on most.
 - Leatherworking: the round knife is held upright and cuts with its lower edge; on the short heroes it looks a little stiff.
@@ -355,6 +354,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Colours given in code are taken as they are (colour management is off in the game): a grey of 0.4 comes out light. Look before trusting a number.
 - Going to and fro between smithing and mining leaves one geometry a round on the card; it did before the smithy too, not searched for.
 
+## The forge and the loom room at home (house_forge3d.js, house_loom3d.js, 2026-12-24)
+
+- Forge: the copper hood of level 4 reads as dull red metal, hardly any gleam. On a phone neither the armour on its stand nor the jeweller's corner is seen from the anvil.
+- Forge: while a ring is made the open door to the armoury takes the left third of the picture (the task card lies over its upper half).
+- Loom room: the loom stands still; on a wide screen the clothes rail and half of the loom lie behind the cards, the fitting corner of level 4 is outside the picture on the right.
+
 ## The tailor's shop and the jeweller's workshop (finecraft3d.js, 2026-12-24)
 
 - Nobody but the hero works there: the loom, the scales and the furnace's crucibles stand still; what lives is the candles, the fire, the dust and the stones' glints.
@@ -377,6 +382,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - When the next task is another trade with a room, the picture goes there as through a door; the hero is at the work after 3.6-4.1 s, no sooner than on foot before (3.3-3.6 s); why it takes so long was not searched for.
 - From a cold page the cook is seen after about 1.9 s (3.4 s before 2026-12-24).
 - The benches of jewelcrafting and tailoring are there only while that trade is worked.
+- The leatherworker's bench, the cook's stand and the sawn timber on its trestles are there only while that trade is worked; the leatherworker's takes the place of the saddle horse and the half-made chair.
 - On a phone the task card cuts the longer rooms short ("in your worksh...").
 - About once a session Chrome's console says "glGetProgramiv: Program object expected"; it does so without the house too, nothing is seen of it, not searched for.
 
