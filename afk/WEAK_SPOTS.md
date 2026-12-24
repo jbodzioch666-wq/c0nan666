@@ -59,6 +59,18 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - *lantern_relic*: the pendulum tips it as one piece with its handle; the hand does not close on the grip (every body's open hands).
 - `hlwork`'s left hand is read as one mitt (fingers bent together). In gnwork the ring and little finger are grown together (art).
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
+- **The recorded trades (mining, smithing, woodworking, fishing; 2026-12-23, branch `afk-work`)**: what is not right yet.
+  - Eight trades still play hand-made keys: herbalism, skinning, leatherworking, tailoring, alchemy, cooking, enchanting, jewelcrafting (takes for
+    all but enchanting are named in `tools/afk-motion/README.md`; skinning has no true one).
+  - The performers mimed with empty hands: every tool's angle is made. Mining and smithing both come from one take of "chopping wood"; the
+    smith's blows were two-handed there, his left arm with the tongs is the old keys'. The saw plays at half its recorded pace with the stroke
+    twice as long (the real one was 10 to 15 cm); in fishing the way of the fists is drawn 40 to 80% beside the head and the reeling is the old keys'.
+  - The saw's blade is held at about 27 degrees to the timber's top and the fist does not sink as it cuts; the kerf never gets deeper, the timber is never
+    cut through, and in the house's workshop there is none (its bench stands otherwise): the saw cuts the air over the bench's edge there.
+  - The human hand on a thin handle stands a little open at the top of the hammer's swing (hands3d's grip on this handle; the wrist is at its limit, 66 degrees).
+  - A stroke's elbow table is made while the first stroke plays: for the first seconds after a body or tool change that one stroke repeats.
+  - The wrists turn up to 51 degrees in a 1/60 s in the pickaxe's blow (real-time play, the Human); not seen as a jump in the stills or animations.
+  - The Tiefling's left arm brushes 2.5 cm into the fitted trunk at the pickaxe's wind-up (under the vest).
 - **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
   - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft

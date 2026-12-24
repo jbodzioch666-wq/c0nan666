@@ -1,7 +1,9 @@
 """Lay shoot.js's stills out as contact sheets, and its frames as a side-by-side animation.
   python -P sheet.py look  DIR OUT.png                 every look_* still in DIR in a row
   python -P sheet.py sheet DIR OUTDIR                  chop_<class>.png (old over new, game camera and close), chop_impact_all.png
-  python -P sheet.py video DIR OUT.webp [class]        old left, new right"""
+  python -P sheet.py video DIR OUT.webp [class]        old left, new right
+  python -P sheet.py trade DIR OUT.png trade tag,tag   trade.js strip's rows (a tag: warden, warden_old, warden_game)
+  python -P sheet.py tvideo DIR OUT.webp trade class   trade.js video's frames, old left, new right"""
 import glob, os, sys
 from PIL import Image, ImageDraw, ImageFont
 
@@ -40,6 +42,14 @@ def main():
     elif mode == 'strip':   # strip DIR OUT.png cls,cls: shoot.js strip's twelve moments, a row a body
         out = sys.argv[3]; rows = [row([Image.open(f) for f in sorted(glob.glob(os.path.join(D, 'strip_%s_*.png' % c)))], 300) for c in sys.argv[4].split(',')]
         stack(rows, ['%s - twelve moments from -0.50 to +0.10 s' % PEOPLE[c] for c in sys.argv[4].split(',')]).save(out); print(out)
+    elif mode == 'trade':
+        tags = sys.argv[5].split(','); rows = [row([Image.open(f) for f in sorted(glob.glob(os.path.join(D, 'tr_%s_%s_[0-9][0-9].png' % (sys.argv[4], c))))], int(sys.argv[6]) if len(sys.argv) > 6 else 330) for c in tags]
+        stack(rows, ['%s - %s %s' % (sys.argv[4], PEOPLE[c.split('_')[0]], ' '.join(c.split('_')[1:])) for c in tags]).save(sys.argv[3]); print(sys.argv[3])
+    elif mode == 'tvideo':
+        tr, cls = sys.argv[4], sys.argv[5]; fr = []
+        for a, b in zip(*[sorted(glob.glob(os.path.join(D, 'tv_%s_%s_%s_*.png' % (tr, cls, k)))) for k in ('old', 'new')]):
+            im = row([Image.open(a), Image.open(b)], 420); d = ImageDraw.Draw(im); d.text((8, 6), 'OLD keys', fill=(255, 240, 200), font=font(20)); d.text((im.width // 2 + 8, 6), 'NEW recorded', fill=(255, 240, 200), font=font(20)); fr.append(im)
+        fr[0].save(sys.argv[3], save_all=True, append_images=fr[1:], duration=33, loop=0, quality=72, method=4); print(sys.argv[3], len(fr), 'frames', os.path.getsize(sys.argv[3]) // 1024, 'KB')
     elif mode == 'video':
         out = sys.argv[3]; cls = sys.argv[4] if len(sys.argv) > 4 else 'warden'; fr = []
         n = len(glob.glob(os.path.join(D, cls + '_old_*.png')))

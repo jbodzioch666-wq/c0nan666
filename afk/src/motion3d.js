@@ -17,6 +17,8 @@
  *                             clock for breath between strokes. out: hip [x, y, z], hq, tq, nq (quaternions [x, y, z, w]), cq = hq * tq,
  *                             foot [l, r] { x, y, z, yaw, pitch }, rh / lh the fists from their shoulders (figure frame, world units),
  *                             re / le the elbows' side (figure frame), tv the haft and tf the striking face, rest 0..1 (between strokes)
+ *   A clip with `takes` (retake.py, v: 2): several strokes of one recorded take; sample / body take one of clip.takes. kind 'strike' or 'loop'
+ *                             (0 .. last, the impact at 0), beat (the seconds a stroke likes to have), plant, fish: see retake.py. body adds bd (a rod's bend)
  *   AFKMotion.vary(clip, stroke) -> vr    small differences from stroke to stroke, the same for the same stroke number
  *   AFKMotion.off = true (or window.__afkOldChop, or ?oldchop in the address): the callers keep to their own keys
  * ========================================================================== */
@@ -26,7 +28,7 @@
   function off() { return !!(API.off || root.__afkOldChop || (root.location && /[?&]oldchop\b/.test(root.location.search || ''))); }
   function clip(name, onReady) {
     var D = root.AFKMotionData;
-    if (D && D[name]) { if (!D[name]._ok) prep(D[name]); return D[name]; }
+    if (D && D[name]) { if (!D[name]._ok) (D[name].takes ? prepTakes : prep)(D[name]); return D[name]; }
     if (ST[name] === 'none' || !root.document) return null;
     if (onReady) (WAIT[name] = WAIT[name] || []).push(onReady);
     if (!ST[name]) {
@@ -37,6 +39,11 @@
       root.document.head.appendChild(s);
     }
     return null;
+  }
+  // a clip of several strokes (retake.py, v: 2): each stroke a clip of its own (C.takes[i]: what they share copied in), any may follow any
+  function prepTakes(C) {
+    C.takes.forEach(function (K, i) { for (var k in C) if (k !== 'takes' && !(k in K)) K[k] = C[k]; K.i = i; prep(K); });
+    C._ok = true;
   }
   // the keys' tangents, once
   function prep(C) {
@@ -89,7 +96,8 @@
     var ts = t + (vr.hold || 0) * (t > top && t < 0 ? Math.sin(Math.PI * (t - top) / (0 - top)) : 0);
     var S = sample(C, ts, SM), L = M.leg, i;
     var br = Math.sin(life * 1.9), br2 = Math.sin(life * 1.9 - 0.9);                                                      // a breath, the shoulders after the belly
-    out.rest = rest; out.wTop = wTop;
+    if (C.v === 2) rest = 0;   // (its strokes meet in the recorded pose between two blows: nothing eased, no pause made)
+    out.rest = rest; out.wTop = wTop; out.bd = S.bd ? S.bd[0] : 0;
     out.hip = out.hip || [0, 0, 0];
     out.hip[0] = S.hp[0] * L; out.hip[1] = M.hipY + S.hp[1] * L + br * 0.0025 * rest; out.hip[2] = S.hp[2] * L;
     out.hq = out.hq || [0, 0, 0, 1]; out.tq = out.tq || [0, 0, 0, 1]; out.nq = out.nq || [0, 0, 0, 1]; out.cq = out.cq || [0, 0, 0, 1];
