@@ -2206,12 +2206,12 @@ test('death-rest', async () => {
     await waitFn(page, (k) => { const i = __afk.scene.info(); return i.heroBody === k && !i.heroPending; }, key, 60000);
     const r = await page.evaluate(() => {
       const f = __afk.scene.heroFig, O = f.h.object3D, m = f.afkBody.mesh, H = f.h.e.dcH || 0.86, v = new THREE.Vector3(), g0 = m.geometry, y = f.h.e.root.position.y; __afk.timeScale = 0; f.h.play('death', { dmg: 5, maxHp: 10 });
-      const ms = []; for (let k = 0; k < 120; k++) { const t = performance.now(); __afk.scene.frame(0.025); ms.push(performance.now() - t); } O.updateMatrixWorld(true); m.skeleton.update(); const fl = O.getWorldPosition(new THREE.Vector3()).y; let lo = 9, long = 0;
-      const n = m.geometry.attributes.position.count; for (let i = 0; i < n; i += 2) { m.getVertexPosition(i, v); m.localToWorld(v); if (!Number.isFinite(v.y)) lo = NaN; lo = Math.min(lo, v.y - fl); }
+      const ms = []; for (let k = 0; k < 120; k++) { const t = performance.now(); __afk.scene.frame(0.025); ms.push(performance.now() - t); } O.updateMatrixWorld(true); m.skeleton.update(); const fl = O.getWorldPosition(new THREE.Vector3()).y, net = f.afkBody.skirt && f.afkBody.skirt.net, cl = net && net.cl; let lo = 9, hem = 9;   // (the body, and a falling coat's cloth: a corner of its hem may dip under the ground unseen)
+      const n = m.geometry.attributes.position.count; for (let i = 0; i < n; i += 2) { m.getVertexPosition(i, v); m.localToWorld(v); if (!Number.isFinite(v.y)) lo = NaN; if (cl && cl[i]) hem = Math.min(hem, v.y - fl); else lo = Math.min(lo, v.y - fl); }
       const own = m.geometry !== g0; f.h.reset(); f.h.play('idle'); __afk.scene.frame(0.02); __afk.scene.frame(0.02); __afk.timeScale = 1;
-      return { lo: +(lo / H).toFixed(3), own, back: m.geometry === g0, ms: +ms.sort((a, b) => a - b)[60].toFixed(1), y: +Math.abs(f.h.e.root.position.y - y).toFixed(3) };
+      return { lo: +(lo / H).toFixed(3), hem: +(hem / H).toFixed(3), own, back: m.geometry === g0, ms: +ms.sort((a, b) => a - b)[60].toFixed(1), y: +Math.abs(f.h.e.root.position.y - y).toFixed(3) };
     });
-    rows.push(key + ' ' + r.lo + ' (' + r.ms + ' ms a frame)'); if (!(r.lo > -0.05 && r.lo < 0.03 && r.own && r.back && r.y < 0.05)) bad.push(key + ' ' + JSON.stringify(r));
+    rows.push(key + ' ' + r.lo + ' (' + r.ms + ' ms a frame)'); if (!(r.lo > -0.015 && r.lo < 0.03 && r.hem > -0.08 && r.own && r.back && r.y < 0.05)) bad.push(key + ' ' + JSON.stringify(r));
   }
   notes.push('the dead, lowest skin over the ground (body heights): ' + rows.join(', ')); check(!bad.length, 'the dead do not rest on the ground ' + bad.join(' | '));
 });
