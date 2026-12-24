@@ -57,7 +57,7 @@
     talents: 'Points come with your levels and from the delve questlines. Spend them in three branches; deeper talents need points in their branch first. A reset gives every point back for coins.',
     house: 'Your own house in town. Each room you build or raise gives a lasting bonus; the higher levels need Mason\'s Marks from quests.',
     collection: 'Trophies of the elites and rare beasts you have slain, and the rare mounts that sometimes come with them.',
-    merchant: 'The merchant buys whatever you carry: materials and goods by the stack, gear one piece at a time.',
+    merchant: 'The merchant buys whatever you carry: materials and goods by the stack, gear one piece at a time or all at once.',
     records: 'Everything your hero has done, since the first day.'
   };
   // which tier name each trade's rows go by, and the word for its work
@@ -460,6 +460,7 @@
       return null;
     };
     ui.page = function (name) {
+      st8.bulk = null;
       if (!PAGE_NAME[name]) return;
       st8.page = name; st8.placeOff = null; delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
       st8.viewAt = Date.now();   // (the scene shows this page's place for a while: ui.viewPlace)
@@ -546,7 +547,7 @@
       if (p === 'combat') return b + st8.band + st8.zone + st8.roam + gearSig(S) + JSON.stringify(S.bag) + Math.floor(S.clock / 20) + JSON.stringify(S.hero.buffs) + ':' + Object.keys(portraits).length;
       if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.title + S.titles.join() + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length;
       if (p === 'collection') return b + JSON.stringify(S.collection) + JSON.stringify(S.stats.rareKills) + ':' + Object.keys(portraits).length;
-      if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(function (i) { return i.id; }).join(',') + gearSig(S) + S.coins;
+      if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(function (i) { return i.id; }).join(',') + gearSig(S) + S.coins + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts);
       if (RX && RX.pages[p] && S.realm) return b + RX.pages[p].sig(S);
       return b;
     }
@@ -1090,7 +1091,7 @@
       var junk = S.items.filter(isJunk.bind(null, S)), jv = 0; junk.forEach(function (it) { jv += A.itemValue(S, it); });
       h += '<h3>Gear <small>' + S.items.length + ' in the bag</small></h3><div class="row">' +
         '<button class="btn sm" data-act="sellJunk"' + (junk.length ? '' : ' disabled') + '>Sell junk (' + junk.length + ') for ' + fmt(jv) + '</button>' +
-        '<small>Junk: gear you cannot use, or worse than what you wear.</small></div>';
+        '<small>Junk: gear you cannot use, or worse than what you wear.</small></div>' + (S.items.length ? bulkHtml(S) : '');
       if (S.items.length) {
         h += '<table class="tbl">';
         S.items.slice().sort(function (a, b) { return A.itemScore(a) - A.itemScore(b); }).forEach(function (it) {
@@ -1103,7 +1104,29 @@
     }
     function groupOf(kind) { for (var i = 0; i < BAG_GROUPS.length; i++) if (BAG_GROUPS[i][2].indexOf(kind) >= 0) return BAG_GROUPS[i][0]; return 'goods'; }
     function groupName(g) { for (var i = 0; i < BAG_GROUPS.length; i++) if (BAG_GROUPS[i][0] === g) return BAG_GROUPS[i][1]; return g; }
+    // a piece of a saved loadout: never junk, never in "all"
+    function inSet(S, it) { return (S.loadouts || []).some(function (lo) { for (var sl in lo.gear) if (lo.gear[sl] === it.id) return true; return false; }); }
+    // Sell all / Salvage all: every piece in the bag but those of a saved loadout. The first click asks and remembers the pieces, so a drop that comes in between is not taken along (st8.bulk {kind, ids})
+    function bulkItems(S) { return S.items.filter(function (it) { return st8.bulk ? st8.bulk.ids.indexOf(it.id) >= 0 : !inSet(S, it); }); }
+    function bulkHtml(S) {
+      var L = bulkItems(S), n = L.length, v = 0; L.forEach(function (it) { v += A.itemValue(S, it); });
+      if (st8.bulk && n) {
+        var up = L.filter(function (it) { return A.usable(S, it) && A.compareItem(S, it).d > SAME; }).length, sell = st8.bulk.kind === 'sell';
+        return '<div class="row bulk"><span>' + (sell ? 'Sell ' : 'Salvage ') + n + (n === 1 ? ' piece' : ' pieces') + (sell ? ' for <b>' + fmt(v) + '</b> coins' : ' into materials') + '?' + (up ? ' <b class="warn">' + up + (up === 1 ? ' is' : ' are') + ' better than what you wear.</b>' : '') + '</span>' +
+          '<button class="btn sm danger" data-act="bulkYes">' + (sell ? 'Yes, sell all' : 'Yes, salvage all') + '</button><button class="btn sm ghost" data-act="bulkNo">Keep them</button></div>';
+      }
+      var kept = S.items.length - n, dis = n ? '' : ' disabled';
+      return '<div class="row bulk"><button class="btn sm" data-act="bulk" data-k="sell"' + dis + '>Sell all gear (' + n + ')</button><button class="btn sm" data-act="bulk" data-k="salvage"' + dis + '>Salvage all gear (' + n + ')</button>' +
+        (kept && !st8.bulk ? '<small>' + kept + (kept === 1 ? ' piece of your loadouts stays' : ' pieces of your loadouts stay') + '.</small>' : '') + '</div>';
+    }
+    function bulkDo(S) {
+      var sell = st8.bulk.kind === 'sell', L = bulkItems(S), c = 0, got = {}; st8.bulk = null;
+      L.forEach(function (it) { if (sell) { c += A.sellItem(S, it.id).coins || 0; return; } var r = A.salvage(S, it.id); if (!r.ok) return; got[r.key] = (got[r.key] || 0) + r.bars; if (r.essKey) got[r.essKey] = (got[r.essKey] || 0) + r.ess; });
+      var K = Object.keys(got).sort(function (a, b) { return got[b] - got[a]; }), t = K.slice(0, 4).map(function (k) { return got[k] + ' ' + matName(k); }).join(', ') + (K.length > 4 ? ' and ' + (K.length - 4) + ' more kinds' : '');
+      return { ok: true, text: sell ? 'Sold ' + L.length + ' for ' + fmt(c) + ' coins.' : 'Salvaged ' + L.length + ': ' + t + '.' };
+    }
     function isJunk(S, it) {
+      if (inSet(S, it)) return false;
       var B = D.BASES[it.base], cl = B.classes || (B.cls ? [B.cls] : null);
       if (cl && cl.indexOf(S.cls) < 0) return true;
       var gs = A.gearSlotFor(S, it), w = S.gear[gs];
@@ -1140,10 +1163,10 @@
       el.invTabs.innerHTML = INV_TABS.map(function (t) { return '<button data-inv="' + t[0] + '" class="' + (st8.inv === t[0] ? 'on' : '') + '">' + ico(iconUrl(t[2]), t[1].slice(0, 2), 'sm navi') + '<span>' + t[1] + '</span></button>'; }).join('');
     }
     el.invTabs.addEventListener('click', function (e) { var b = e.target.closest('[data-inv]'); if (b) ui.invTab(b.getAttribute('data-inv')); });
-    ui.invTab = function (n) { st8.inv = n; sig.inv = ''; renderInvTabs(); el.invBody.scrollTop = 0; closePop(); };
+    ui.invTab = function (n) { st8.bulk = null; st8.inv = n; sig.inv = ''; renderInvTabs(); el.invBody.scrollTop = 0; closePop(); };
     function invSig(S, v) {
       var b = st8.inv + '|' + gearSig(S) + '|' + S.hero.lvl + JSON.stringify(S.ench);
-      if (st8.inv === 'bag') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.bag) + S.coins + S.settings.autoEquip + st8.bagTab;
+      if (st8.inv === 'bag') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.bag) + S.coins + S.settings.autoEquip + st8.bagTab + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts);
       if (st8.inv === 'equipment') return b + JSON.stringify(S.tools) + S.settings.autoEquip + S.settings.headgear + JSON.stringify(S.temper) + JSON.stringify(S.temperTools) + st8.temper + S.coins + JSON.stringify(S.bag);
       if (st8.inv === 'loadouts') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.loadouts) + JSON.stringify(S.autoLoadout) + S.curLoadout + JSON.stringify(st8.loMsg) + st8.rename + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet);
       var f = S.act && S.act.f;
@@ -1161,7 +1184,7 @@
       var h = '<h2>Bag</h2><p class="hint">Click an item to wear, use or sell it. Merchant value of everything: <b>' + fmt(worth) + '</b> coins. Bag: ' + S.items.length + ' of ' + A.bagSize(S) + '.</p>' +
         '<div class="legend">' + RARITY.map(function (r, i) { return '<span class="r' + i + 'c"><i style="background:var(--r' + i + ')"></i>' + r + '</span>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
-      h += '<h3>Gear</h3><div class="grid">';
+      h += '<h3>Gear</h3>' + (S.items.length ? bulkHtml(S) : '') + '<div class="grid">';
       items.forEach(function (it) {
         var d = A.compareItem(S, it).d, use = A.usable(S, it);
         var cmp = !use ? '' : d > SAME ? '<span class="cmp up">&#9650;</span>' : d < -SAME ? '<span class="cmp down">&#9660;</span>' : '';
@@ -1802,6 +1825,9 @@
         case 'sell': res = game.act(function (S) { return A.sellItem(S, +id); }); closePop(); break;
         case 'salvage': res = game.act(function (S) { return A.salvage(S, +id); }); closePop(); break;
         case 'headgear': res = game.act(function (S) { S.settings.headgear = !window.AFKBody.headOn(S.cls, S.settings.headgear); return { ok: true }; }); break;
+        case 'bulk': st8.bulk = null; var bk = b.getAttribute('data-k'); game.act(function (S) { st8.bulk = { kind: bk, ids: bulkItems(S).map(function (it) { return it.id; }) }; return { ok: true }; }); closePop(); break;
+        case 'bulkNo': st8.bulk = null; break;
+        case 'bulkYes': if (!st8.bulk) break; res = game.act(bulkDo); closePop(); if (res) toast(res.text); break;
         case 'equipBest': res = game.act(function (S) { return A.equipBest(S); }); break;
         case 'sellJunk': res = game.act(function (S) { var c = 0; S.items.filter(isJunk.bind(null, S)).forEach(function (i) { c += A.sellItem(S, i.id).coins || 0; }); return { ok: true, coins: c }; }); if (res) toast('Sold for ' + fmt(res.coins) + ' coins.'); break;
         case 'sellMat': res = game.act(function (S) { return A.sellMat(S, b.getAttribute('data-k')); }); if (popAt) refreshPop(); break;

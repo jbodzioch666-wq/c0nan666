@@ -169,6 +169,7 @@ h3 { font-size: 15px; color: var(--gold); margin: 18px 0 8px; text-transform: lo
 .tag { font-size: 11px; border-radius: 3px; padding: 1px 6px; font-weight: 600; letter-spacing: .03em; }
 .tag.good { background: rgba(108, 192, 112, .14); color: #8fd893; }
 .tag.warn { background: rgba(227, 144, 60, .16); color: #f0a868; }
+.row.bulk { flex-wrap: wrap; } .row.bulk .warn { color: #f08a7c; }
 .tag.bad { background: rgba(216, 80, 63, .16); color: #f08a7c; }
 .tag.dim { background: rgba(255, 255, 255, .06); color: var(--dim); }
 select { background: var(--panel2); color: var(--text); border: 1px solid var(--line2); border-radius: 4px; padding: 2px 5px; font: inherit; font-size: 12px; }

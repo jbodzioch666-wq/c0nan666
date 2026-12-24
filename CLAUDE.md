@@ -428,6 +428,8 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   gone), pieces / missing / talent points / auto use; the last apply's report with missing pieces; three
   auto-switch selects for fighting, gathering, crafting), Abilities (the 8 class kits: how often each fires,
   live counters in a fight: next special, kindling, hex left, ward, Aegis used, sundered, rage, companion).
+- **Sell all gear / Salvage all gear** (2026-12-24, the user: "just for gear"): in the Bag over the gear and on the Merchant page. Every piece in the bag but those of a saved loadout (`inSet`: never junk either); never materials, food or
+  worn gear. The first click asks (count, coins, how many are better than what is worn); only the pieces there at that click go, a drop in between stays. Test `bulk-gear`.
 - **The head slot's switch** (2026-12-22, the user): a small button under the head slot. A class whose set has a hood (the Stalker) shows "Hood up" / "Hood down", usable with the
   slot empty too, down until the hero chooses; a class with a helm shows "Hide headgear" / "Show headgear" while a head piece is worn; a class with neither has no button. Looks
   only: `state.settings.headgear` (true | false, absent = the default), one per hero, saved, exported and switched with the character; no rule reads it. `AFKBody.headgear(cls)` ->

@@ -552,6 +552,25 @@ test('bag', async () => {
   await page.click('#invTabs [data-inv="bag"]');
 });
 
+// Sell all and Salvage all: gear only, a question first, a loadout's pieces and what dropped in between stay
+test('bulk-gear', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Broom', cls: 'warden' }); }); await prep(page, 20, 3);
+  const set = () => page.evaluate(() => { const S = __afk.state; AFK.clearTasks(S); S.settings.autoEquip = false; S.items.length = 0; S.loadouts.length = 0; for (const [b, t, r] of [['helm', 1, 0], ['sword', 2, 1], ['hood', 3, 2], ['ring', 3, 3], ['helm', 4, 4]]) S.items.push(AFK.makeItem(S, b, t, r));
+    S.loadouts.push({ name: 'Set', gear: { head: S.items[0].id }, talents: {}, pet: null }); S.coins = 100; S.bag = { ore3: 14, food3: 12 }; __afk.ui.invTab('bag'); __afk.ui.refresh(); return { keep: S.items[0].id, worth: S.items.slice(1).reduce((a, it) => a + AFK.itemValue(S, it), 0) }; });
+  const now = () => page.evaluate(() => { const S = __afk.state; return { ids: S.items.map((i) => i.id), coins: S.coins, bag: Object.assign({}, S.bag), worn: Object.keys(S.gear).filter((k) => S.gear[k]).length }; }), txt = () => page.$eval('#invBody .bulk', (e) => e.textContent);
+  let s = await set(); const w0 = (await now()).worn; await waitFn(page, () => /Sell all gear \(4\)/.test(document.querySelector('#invBody .bulk').textContent)); check(/1 piece of your loadouts/.test(await txt()), 'the loadout\'s piece is not named: ' + await txt()); await shot(page, 'bulk-bag');
+  await page.click('#invBody [data-act="bulk"][data-k="sell"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulkYes"]')); check((await now()).ids.length === 5, 'sold without asking'); check(/better than what you wear/.test(await txt()), 'no word of the better helm: ' + await txt()); await shot(page, 'bulk-ask');
+  await page.click('#invBody [data-act="bulkNo"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulk"]')); check((await now()).ids.length === 5, 'Keep them sold something');
+  await page.click('#invBody [data-act="bulk"][data-k="sell"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulkYes"]'));
+  const late = await page.evaluate(() => { const S = __afk.state, it = AFK.makeItem(S, 'boots' in AFK_DATA.BASES ? 'boots' : 'helm', 3, 4); S.items.push(it); __afk.ui.refresh(); return it.id; });
+  await page.click('#invBody [data-act="bulkYes"]'); let n = await now(); check(JSON.stringify(n.ids) === JSON.stringify([s.keep, late]), 'left: ' + n.ids + ', wanted ' + [s.keep, late]); check(n.coins === 100 + s.worth, 'coins ' + n.coins + ', wanted ' + (100 + s.worth)); check(n.bag.ore3 === 14 && n.bag.food3 === 12 && Object.keys(n.bag).length === 2, 'materials touched: ' + JSON.stringify(n.bag)); check(n.worn === w0, 'worn gear touched');
+  // the merchant's page has them too; salvage gives materials, no coins
+  s = await set(); await page.evaluate(() => __afk.ui.page('merchant')); await page.click('#page [data-act="bulk"][data-k="salvage"]'); await waitFn(page, () => !!document.querySelector('#page [data-act="bulkYes"]')); await shot(page, 'bulk-merchant'); await page.click('#page [data-act="bulkYes"]');
+  n = await now(); check(n.ids.length === 1 && n.ids[0] === s.keep && n.coins === 100, 'salvage left ' + JSON.stringify(n)); check(Object.keys(n.bag).length > 2 && n.bag.ore3 === 14 && n.bag.food3 === 12, 'no materials: ' + JSON.stringify(n.bag));
+  await page.setViewportSize({ width: 390, height: 844 }); await set(); await page.evaluate(() => __afk.ui.mobile('bag')); await sleep(300); await page.click('#invBody [data-act="bulk"][data-k="sell"]'); await sleep(200); await shot(page, 'bulk-phone'); await page.evaluate(() => __afk.ui.mobile('tasks')); await page.setViewportSize({ width: 1600, height: 900 });
+});
+
 test('potions', async () => {
   await ensure();
   await page.evaluate(() => { __afk.newGame({ name: 'Brewer', cls: 'hex' }); });
