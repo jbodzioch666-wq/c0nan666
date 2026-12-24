@@ -906,7 +906,7 @@
     { id: 'bars', title: 'Into the furnace', page: 'smithing', reward: 20, check: { made: 'bar1', n: 5 },
       text: 'Smelt 5 Copper Bars: each takes 2 ore.' },
     { id: 'wear', title: 'Wear your own work', page: 'smithing', reward: 25, check: { worn: 2 },
-      text: 'Smith a piece of copper armour (boots and gauntlets take one bar) and put it on.' },
+      text: 'Wear a second piece of gear. Smithing 3 opens copper boots and gauntlets, one bar each: smelt on until then. A piece from a foe or a quest counts too.' },
     { id: 'fish', title: 'A line in the water', page: 'fishing', reward: 15, check: { got: 'fish1', n: 10 },
       text: 'Catch 10 Raw Minnow at the Minnow Pool.' },
     { id: 'cook', title: 'Supper over coals', page: 'cooking', reward: 20, check: { made: 'food1', n: 5 },
