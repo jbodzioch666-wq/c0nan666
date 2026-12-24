@@ -1322,6 +1322,8 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 ## Phone link
 
 - The user's private page of the game (2026-12-23): <https://claude.ai/artifact/RL4sVVGaPvaCRtea1tbQP2>, artifact slug `c504d843-0c80-4e3e-bd4a-c4c05a880079`. Always the same slug; saves live in the phone's browser.
+- **An artifact version holds at most 256 MB** (268.4 million bytes): build.py packs the 3D shapes of art/ without loss (`unpack.js` in the page gives the same bytes back; `check.js <outdir>` compares) and prints the total.
+  Always publish art/ files from <outdir>, not from `afk/`; packed and plain files may be mixed.
 - `python tools/afk-phone/build.py <outdir>` makes the hosted copy (icons in three script packs, no Download button). Only `index.html`, `src/iconpack*.js` and `src/iconshim.js` differ from `afk/`; publish just the files that
   changed (publish_files keeps the rest; at most 64 MB and 256 files a call; new icons: all packs again).
 
