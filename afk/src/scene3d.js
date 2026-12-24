@@ -76,8 +76,9 @@
   LIGHT.afk_frostcrown = { hemi: [0xeef4ff, 0x30384a, 0.85], key: [0xf4f8ff, 1.3], rim: [0xb8d8ff, 1.1], torch: 0.1 };
   LIGHT.afkSmithy = { hemi: [0xb0acc0, 0x4a3020, 0.4], key: [0xffd8ac, 0.62], rim: [0xff9a58, 1.1], torch: 0.3, sun: 0.12 };   // (the forge does the rest: smithy3d.js)
   LIGHT.afkCamp = LIGHT.beast; LIGHT.afkGrove = LIGHT.beast; LIGHT.afkHerbs = LIGHT.beast;
-  LIGHT.afkHunt = LIGHT.beast; LIGHT.afkWoodshop = LIGHT.beast; LIGHT.afkTannery = LIGHT.beast; LIGHT.afkLoom = LIGHT.human;
-  LIGHT.afkStill = LIGHT.dungeon; LIGHT.afkShrine = LIGHT.cultist; LIGHT.afkJeweller = LIGHT.human;
+  LIGHT.afkHunt = LIGHT.beast; LIGHT.afkWoodshop = LIGHT.beast; LIGHT.afkTannery = LIGHT.beast;
+  LIGHT.afkStill = LIGHT.dungeon; LIGHT.afkShrine = LIGHT.cultist;
+  LIGHT.afkLoom = { hemi: [0xfff0dc, 0x6a5038, 0.62], key: [0xffe4bc, 0.95], rim: [0xffd8a0, 1.0], torch: 0.25, sun: 0.35 }; LIGHT.afkJeweller = { hemi: [0x9a90b0, 0x3a261c, 0.38], key: [0xffd0a0, 0.7], rim: [0xffa868, 1.0], torch: 0.25, sun: 0.14 };   // (finecraft3d.js: an evening window; a lamp and a small furnace)
   // the class's Depthcrawl look (DC3D.CLASSES) and its own armour family; the people's DC3D race
   var CLASS_LOOK = { warden: 'Fighter', purse: 'Rogue', pyro: 'Wizard', stalker: 'Ranger', lantern: 'Cleric', vow: 'Paladin', reaver: 'Barbarian', hex: 'Warlock' };
   var CLASS_FAM = { warden: 'metal', purse: 'hide', pyro: 'cloth', stalker: 'hide', lantern: 'metal', vow: 'metal', reaver: 'hide', hex: 'cloth' };
@@ -433,6 +434,7 @@
       }
       if (TR) TR.set(reg === 'afkGrove' ? c.tier || 1 : null);   // (the wood that is felled)
       if (PT) PT.set(reg === 'afkHerbs' ? c.node || 'herb' + (c.tier || 1) : null);   // (the plant that is picked)
+      if (window.AFKFinecraft) window.AFKFinecraft.set(reg === 'afkLoom' || reg === 'afkJeweller' ? c.tier || 1 : null);   // (the cloth on the shelves, the stones on the bench)
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
       setStation(c.mode === 'work' ? c.trade : null, c.tier || 1);
       // (at work, or viewing a place, the real foe is not there: sync() brings it back when the real fight is shown again)
@@ -449,7 +451,7 @@
     function setPlace(c) {
       var key = 'pl:' + c.id, d = window.AFKPlaces.get(c.id);
       if (key !== ctxKey) {
-        if (TR) TR.set(null); if (PT) PT.set(null);
+        if (TR) TR.set(null); if (PT) PT.set(null); if (window.AFKFinecraft) window.AFKFinecraft.set(null);
         ctxKey = key; if (inPlace()) leavePlace(); ctx = c; region = 'place:' + c.id;
         setLight(d.light || LIGHT.human); PL.show(c.id);
         if (SC) { SC.setRegion(region); SC.setHazard(0); }

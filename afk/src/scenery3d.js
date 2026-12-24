@@ -1505,16 +1505,10 @@ REGIONS.afkCamp = {
    afkHunt      the wood's clearing, a hunting ground (skinning; scene3d.js lays the quarry down itself)
    afkWoodshop  the clearing with a trestle bench, a felled trunk and the crates of the shop (woodworking)
    afkTannery   the clearing with a drying rack, a bench and sacks of hides (leatherworking)
-   afkLoom      the keep's yard with a long table, a stool and a candle (tailoring)
+   afkLoom      a tailor's shop: a place of its own, in finecraft3d.js (tailoring)
    afkStill     the dungeon's store room with a table of jars, casks and a brazier to boil over (alchemy)
    afkShrine    the temple below, a shrine between candelabra (enchanting)
-   afkJeweller  the keep with a round table, a little anvil, a candle and a strongbox (jewelcrafting) */
-function* afkWoodTools(K) {
-  return {
-    wood: yield* K.surface('wood', { rep: [1 / 0.42, 1 / 1.7], vc: true, ns: 0.7, metal: 0, tint: [0.78, 0.74, 0.7] }),
-    iron: yield* K.surface('iron', { rep: [2.2, 2.2], vc: true, env: 1.2, metal: 0.85 })
-  };
-}
+   afkJeweller  a jeweller's workshop: a place of its own, in finecraft3d.js (jewelcrafting) */
 REGIONS.afkGrove = {   // (its trees, logs, stump and fallen leaves are of the wood that is felled: trees3d.js grows them, scene3d.js says which)
   name: 'The Grove', look: REGIONS.beast.look,
   build: function* (K) {
@@ -1563,16 +1557,6 @@ REGIONS.afkTannery = {
     if (window.AFKBenchWork) yield* window.AFKBenchWork.place(K, 'leatherworking');
   }
 };
-REGIONS.afkLoom = {
-  name: 'The Sewing Room', look: REGIONS.human.look,
-  build: function* (K) {
-    yield* REGIONS.human.build(K);
-    K.furn('ltable', 0.8, 0.05, { rot: -0.25, scale: 0.42 }); yield;
-    K.furn('stool', 0.35, -0.35, { scale: 0.45 }); K.furn('candle', 1.02, -0.05, { y: 0.39, scale: 0.4 }); yield;
-    K.furn('cask', 1.75, -0.45, { scale: 0.42 }); yield;
-    if (window.AFKBenchWork) yield* window.AFKBenchWork.place(K, 'tailoring');
-  }
-};
 REGIONS.afkStill = {
   name: 'The Still Room', look: REGIONS.dungeon.look,
   build: function* (K) {
@@ -1588,17 +1572,6 @@ REGIONS.afkShrine = {
     yield* REGIONS.cultist.build(K);
     K.prop('shrine', 0.95, -0.1, { seed: 2, scale: 0.75 }); yield;
     K.furn('candelabra', 0.55, -0.55, { scale: 0.45 }); K.furn('candelabra', 1.5, -0.45, { scale: 0.45 }); yield;
-  }
-};
-REGIONS.afkJeweller = {
-  name: 'The Jeweller', look: REGIONS.human.look,
-  build: function* (K) {
-    yield* REGIONS.human.build(K);
-    const t = yield* afkWoodTools(K);
-    K.furn('rtable', 0.82, 0.05, { scale: 0.42 }); yield;
-    K.furn('candle', 0.98, -0.05, { y: 0.36, scale: 0.35 }); K.furn('chest', 1.6, -0.45, { rot: -0.3, scale: 0.38 }); yield;
-    K.anvil(-0.55, -0.45, { rot: 0.4, wood: t.wood, iron: t.iron, scale: 0.4 }); yield;
-    if (window.AFKBenchWork) yield* window.AFKBenchWork.place(K, 'jewelcrafting');
   }
 };
 /* (Depthcrawl AFK, v2) zones that share a region get a place of their own: the region's diorama in the zone's tint, air and hazard.
