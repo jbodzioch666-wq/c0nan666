@@ -88,6 +88,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - Taking up a trade has single frames of 30 to 90 ms: the apron laid on the body (about 60 ms) and each hand's grip (about 15 ms), once a body; fishing has one of 35 to 40 ms each time it is taken up.
   - The wrists turn up to 51 degrees in a 1/60 s in the pickaxe's blow (real-time play, the Human); not seen as a jump in the stills or animations.
   - The Tiefling's left arm brushes 2.5 cm into the fitted trunk at the pickaxe's wind-up (under the vest).
+- Skinning: the first stroke right after a switch of place can fall short of the hide (12.9 cm once, the Stalker at the drake): she is still easing into the kneel.
 - **The recorded stirring (cooking, alchemy; 2026-12-23, branch `afk-w-stir`)**: what is not right yet.
   - Alchemy: a blue vase of the still room's table (scenery3d.js, `afkStill`) stands between the game's camera and the mortar and hides most of the
     mortar and the grinding hand. It should stand elsewhere on the table.
