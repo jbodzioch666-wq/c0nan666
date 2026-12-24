@@ -51,7 +51,7 @@
     smithing: 'afkSmithy', woodworking: 'afkWoodshop', leatherworking: 'afkTannery', tailoring: 'afkLoom', alchemy: 'afkStill',
     cooking: 'afkCamp', enchanting: 'afkShrine', jewelcrafting: 'afkJeweller'
   };
-  var WORK_HAZARD = { mining: 0.6, smithing: 1, fishing: 0.5, cooking: 0.4 };
+  var WORK_HAZARD = { mining: 0.6, smithing: 1, skinning: 1, fishing: 0.5, cooking: 0.4 };
   // each place's light: hemi [sky, ground, intensity], key [colour, intensity], rim [colour, intensity], torch intensity
   var LIGHT = {
     beast:     { hemi: [0xd6ead0, 0x1e2a16, 0.72], key: [0xfff0c8, 1.3],  rim: [0xa8d8a0, 0.85], torch: 0.25 },
@@ -213,6 +213,7 @@
     var SC = window.DCScenery3D ? window.DCScenery3D.create({ scene: scene, quality: 'high' }) : null;
     var TR = window.AFKTrees && SC ? window.AFKTrees.create({ scene: scene }) : null;   // (the grove of the wood that is felled: trees3d.js)
     var PT = window.AFKPlants && SC ? window.AFKPlants.create({ scene: scene }) : null;   // (the plants that are picked: plants3d.js)
+    var QY = window.AFKQuarry && SC ? window.AFKQuarry.create({ scene: scene }) : null;   // (the animal that is skinned: quarry3d.js)
     var FX = null;
     try { if (window.DCFx3D) FX = window.DCFx3D.create({ scene: scene, camera: cam, renderer: R, quality: 'high' }); } catch (e) { FX = null; }
     var BU = D3.bursts(scene);
@@ -424,15 +425,17 @@
       var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.trade === 'herbalism' && c.node || c.tier || 1));
       if (key === ctxKey) return;
       ctxKey = key; if (inPlace()) leavePlace(); ctx = c;
-      var reg = c.mode === 'fight' ? ZONE_REGION[c.zone] || 'beast' : WORK_REGION[c.trade] || 'construct';
+      var reg = c.mode === 'fight' ? ZONE_REGION[c.zone] || 'beast' : WORK_REGION[c.trade] || 'construct', QU = window.AFKQuarry;
+      if (reg === 'afkHunt' && QU) reg = QU.region(c.tier || 1);   // (each hunting ground its own land: quarry3d.js)
       if (reg !== region) {
         region = reg;
-        var B = LIGHT[reg] || LIGHT.dungeon;
+        var B = /^afkHunt\d/.test(reg) && QU.light(c.tier || 1) || LIGHT[reg] || LIGHT.dungeon;
         setLight(B);
         if (SC) SC.setRegion(reg);
       }
       if (TR) TR.set(reg === 'afkGrove' ? c.tier || 1 : null);   // (the wood that is felled)
       if (PT) PT.set(reg === 'afkHerbs' ? c.node || 'herb' + (c.tier || 1) : null);   // (the plant that is picked)
+      if (QY) QY.set(/^afkHunt\d/.test(reg) ? 'skin' + (c.tier || 1) : null);   // (the animal that is skinned)
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
       setStation(c.mode === 'work' ? c.trade : null, c.tier || 1);
       // (at work, or viewing a place, the real foe is not there: sync() brings it back when the real fight is shown again)
@@ -449,7 +452,7 @@
     function setPlace(c) {
       var key = 'pl:' + c.id, d = window.AFKPlaces.get(c.id);
       if (key !== ctxKey) {
-        if (TR) TR.set(null); if (PT) PT.set(null);
+        if (TR) TR.set(null); if (PT) PT.set(null); if (QY) QY.set(null);
         ctxKey = key; if (inPlace()) leavePlace(); ctx = c; region = 'place:' + c.id;
         setLight(d.light || LIGHT.human); PL.show(c.id);
         if (SC) { SC.setRegion(region); SC.setHazard(0); }
@@ -521,6 +524,7 @@
       }
       if (!key) return;
       if (trade === 'skinning') {
+        if (QY && !QY.failed('skin' + tier)) { station = { key: key, lie: QY.lie, x: 0.95, z: -0.05, wait: 0, r: window.AFKQuarry.wide(tier) }; return; }   // (quarry3d.js; the old carcass when its file is missing)
         var f = mkFig('foe', entryByName(CARCASS[(tier - 1) % CARCASS.length]), { scale: tier >= 11 ? 0.55 : 0.85 });
         if (!f) return;
         f.h.object3D.position.set(0.95, 0, -0.05); f.h.object3D.rotation.y = -Math.PI / 2 + 0.9;
@@ -879,7 +883,7 @@
         list.push({ x: FISH.x, z: FISH.z, H: 0.3, r: 0.3 });
       } else if (ctx.trade === 'woodcutting') {
         list.push({ x: 1.05, z: -0.15, H: 1.1, r: 0.4 });
-      } else list.push({ x: station ? station.x : 0.9, z: station ? station.z : 0.1, H: 0.7, r: 0.45 });
+      } else list.push({ x: station ? station.x + (station.r ? station.r - 0.45 : 0) : 0.9, z: station ? station.z : 0.1, H: 0.7, r: station && station.r || 0.45 });
       return list;
     }
     // a short hero at a high station (work3d's `step`: a Halfling at the brazier) stands on the camp's flat-lidded travel chest (DC3D's
@@ -1017,7 +1021,7 @@
         // (in a place: the trade or the small motion the hero is about there, hp.trade)
         if (WK && working() && plc) { homeWork = null; WK.update(hero, dt, hp.trade === ctx.trade && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash }); }
         else if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1, node: hp.node || null, house: true } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
-        else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && !(station && station.fig && station.calm < 40 && (station.wait += dt) < 8) && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash, cast: function () { if (SN) SN.fishCast(pan(hero)); } });
+        else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && !(station && (station.fig && station.calm < 40 || station.lie && !station.lie()) && (station.wait += dt) < 8) && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash, cast: function () { if (SN) SN.fishCast(pan(hero)); } });
       }
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
       if (lk > 0) lampL.position.copy(tmpS);
@@ -1029,6 +1033,7 @@
         pet.h.object3D.visible = show;
         if (show) { pet.h.object3D.position.set(PET_POS.x, 0, PET_POS.z); pet.h.update(dt); }
       }
+      if (station && station.lie && QY.failed(station.key.replace('skinning', 'skin'))) { station = null; setStation('skinning', ctx.tier || 1); }
       if (station && station.fig) {
         // (the quarry has lain there a while: its fall is worked out unseen in the first moments, 4 s of it over 40 frames, and only then is it shown)
         if (station.fig.ready && station.calm < 41) { for (var cq = 0; cq < 6; cq++) station.fig.h.update(1 / 60); if (++station.calm === 40 && WK && hero) WK.place('skinning', station, Math.PI / 2 - FACE, WK.sizeOf(hero)); if (station.calm === 41) station.fig.h.object3D.visible = true; }
@@ -1077,6 +1082,7 @@
         scene.background = SC.background;
         if (TR) TR.frame(dt, { R: R, cam: cam, busy: busy, shown: SC.ready && region === 'afkGrove' });
         if (PT) PT.frame(dt, { R: R, cam: cam, busy: busy, shown: SC.ready && region === 'afkHerbs' });
+        if (QY) QY.frame(dt, { R: R, cam: cam, busy: busy, shown: SC.ready && /^afkHunt\d/.test(region) });
         if (SC.ready && !lay.warmed) { lay.warmed = true; if (FX) FX.warm(R); }
         if (!SC.ready) lay.warmed = false;
       }
@@ -1107,7 +1113,7 @@
       else if (tr === 'enchanting') { BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr], 30, 0.9); if (FX && hero && hero.ready) FX.cast('curse', hero.h, new T.Vector3(0.95, 0, -0.1)); }
       else if (tr === 'woodcutting') { BU.burst(tip.x, tip.y, tip.z, TR ? TR.chip() : WORK_BURST[tr], Math.round(20 * k), 1.0); if (TR) TR.hit([tip.x, tip.y, tip.z]); }
       else if (tr === 'herbalism' && PT) { BU.burst(tip.x, tip.y, tip.z, window.AFKPlants.chip(workPlant()), last ? 14 : 6, last ? 0.7 : 0.4); window.AFKPlants.cut(tip, last); }
-      else BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr] || 0xffe0a0, last ? 14 : 6, last ? 0.7 : 0.4);
+      else BU.burst(tip.x, tip.y, tip.z, tr === 'skinning' && window.AFKQuarry && window.AFKQuarry.chip(ctx.tier || 1) || WORK_BURST[tr] || 0xffe0a0, last ? 14 : 6, last ? 0.7 : 0.4);
     }
 
     // the float lands on the water (work3d.js): a small splash
@@ -1151,7 +1157,7 @@
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
           hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, heroArt: BODY && BODY.mem(), gpu: { textures: R.info.memory.textures, geometries: R.info.memory.geometries, programs: R.info.programs.length }, work: WK ? WK.info(hero, ctx, heroSpec) : null, step: stepBox && stepBox.visible ? +(stepBox.scale.y * stepBox.userData.h).toFixed(3) : 0, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
-          trees: TR ? TR.info() : null, plants: PT ? PT.info() : null,
+          trees: TR ? TR.info() : null, plants: PT ? PT.info() : null, quarry: QY ? QY.info() : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           place: inPlace() ? PL.info() : null, lights: (function () { var n = 0; scene.traverse(function (m) { if (m.isLight && m.visible) n++; }); return n; })(),
@@ -1162,7 +1168,7 @@
       dispose: function () {
         if (disposed) return; disposed = true;
         dropFig(hero); dropFig(heroNext); dropFig(foe); dropFig(pet); if (inPlace()) PL.hide(); if (station && station.fig) dropFig(station.fig); corpses.forEach(dropFig);
-        if (FX) FX.dispose(); if (TR) TR.dispose(); if (PT) PT.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
+        if (FX) FX.dispose(); if (TR) TR.dispose(); if (PT) PT.dispose(); if (QY) QY.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
         try { R.dispose(); R.forceContextLoss(); } catch (e) { /* ignore */ }
         canvas.remove(); overlay.remove();
       }
