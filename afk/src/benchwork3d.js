@@ -5,6 +5,9 @@
  * afkLoom, afkJeweller, afkTannery): built, linked and freed with it, so none of them is ever anywhere else.
  *
  *   yield* AFKBenchWork.place(K, trade)       in a place's build (K: scenery3d's kit)
+ *   yield* AFKBenchWork.bench(K, trade)       -> a set of its own to be put anywhere (the hero's house): { g, trade, ... }, g at the point of contact,
+ *                                             turned as the hero stands; K: { T, surface, envTex }; AFKBenchWork.use(it) when it is worked at,
+ *                                             AFKBenchWork.rest(it) each frame (no thread in the air), use(null) when it is put away
  *   AFKBenchWork.parts(T, trade)              -> [{ mat, g }]: the still geometry alone, by material
  *   AFKBenchWork.tick(o)                      each frame of a hero at such a bench (work3d's update, its last line): the tier's colour, the
  *                                             thread from needle to cloth, and how far this body's left hand is to be lifted to lie on the piece
@@ -180,7 +183,7 @@
 
   // ---- in a trade's place
   var LIVE = null, ST = { trade: null, tier: 0, thread: false, lift: 0, gap: 0 };
-  function* place(K, trade) {
+  function* bench(K, trade) {
     var T = K.T, S = {}, g = new T.Group(), L = yield* MAKE[trade](T); yield;
     if (trade === 'tailoring') {
       S.cloth = yield* K.surface('houseCloth', { vc: true, ns: 0.9 }); S.cloth.side = T.DoubleSide; S.under = S.cloth.clone(); S.under2 = S.cloth.clone(); S.stitch = new T.MeshStandardMaterial({ color: 0xe9dfc6, roughness: 0.8, vertexColors: true });
@@ -193,9 +196,15 @@
     yield; g.name = 'work:bench:' + trade; L.forEach(function (p) { var m = new T.Mesh(p.g, S[p.mat]); m.name = 'bench:' + p.mat; g.add(m); });
     var me = { trade: trade, g: g, S: S, tier: 0, n: 0, thread: null };
     if (trade === 'tailoring') { var th = me.thread = threadMesh(T, S.stitch); th.visible = false; g.add(th); }
-    K.add(g, { at: [AT[trade][0], 0, AT[trade][1]], rot: YAW, cast: true }); if (me.thread) me.thread.castShadow = false;
-    dye(me, 1); LIVE = me;
-    K.anim(function () { if (me.n > 0) me.n--; else if (me.thread) me.thread.visible = false; });   // (nobody sewing: no thread in the air)
+    dye(me, 1); me.id = ++MADE; return me;
+  }
+  var MADE = 0;
+  function rest(me) { if (me.n > 0) me.n--; else if (me.thread) me.thread.visible = false; }   // (nobody sewing: no thread in the air)
+  function use(me) { LIVE = me || null; }
+  function* place(K, trade) {
+    var me = yield* bench(K, trade);
+    K.add(me.g, { at: [AT[trade][0], 0, AT[trade][1]], rot: YAW, cast: true }); if (me.thread) me.thread.castShadow = false;
+    use(me); K.anim(function () { rest(me); });
     yield;
   }
   // the place that is up, if it is one of these; let go of as soon as the scenery has taken it down
@@ -240,7 +249,7 @@
   // o: { T, O (the figure's root), K2, trade, tier, body, skin, on (the clip plays, its elbows are known), c [x, y, z, lift]: the contact in the
   //      figure's frame and the height that frame stands at, house, dt, needle [x, y, z] world: the needle's eye }
   function tick(o) {
-    var K2 = o.K2, up = live(), me = up && up.trade === o.trade ? up : null, here = HEIGHT[o.trade] && (me || o.house), key = here ? o.trade + ':' + o.body + ':' + (o.house ? 'h' : '') : '';
+    var K2 = o.K2, up = live(), me = up && up.trade === o.trade ? up : null, here = HEIGHT[o.trade] && (me || o.house), key = here ? o.trade + ':' + o.body + ':' + (o.house ? 'h' : '') + (me ? me.id : '') : '';
     if (K2.layKey !== key) { K2.layKey = key; K2.layTo = 0; K2.layN = 0; K2.layW = 0; K2.layA = 0; K2.layDir = K2.layAt = null; if (me && me.trade === 'jewelcrafting') { var p = me.g.localToWorld(new o.T.Vector3(0.143, MD.y, 0)), d2 = new o.T.Vector3(-1, 0, 0).transformDirection(me.g.matrixWorld); K2.layAt = [p.x, p.y, p.z, d2.x, d2.y, d2.z, 0.0195]; } }
     if (here && !K2.layAt && o.on && K2.layN < 7 && Math.abs((K2.lay || 0) - K2.layTo) < 1e-4 && (K2.layW += o.dt) > 0.1) {
       var G = o.skin ? gapOf(o.T, o.O, o.skin, o.trade, o.c, o.house) : null; K2.layW = 0; K2.layN++;
@@ -254,5 +263,5 @@
     if (me.thread) { if (o.needle && o.on) { var e = me.g.worldToLocal(new o.T.Vector3().fromArray(o.needle)); layThread(me, [e.x, e.y, e.z]); } else me.thread.visible = false; ST.thread = me.thread.visible; }
   }
   function info() { var on = !!live(); return { trade: on ? LIVE.trade : null, shown: on && LIVE.g.visible, tier: on ? LIVE.tier : 0, thread: !!(on && LIVE.thread && LIVE.thread.visible), lift: ST.lift, gap: ST.gap }; }
-  window.AFKBenchWork = { place: place, live: live, parts: function (T, trade) { var it = MAKE[trade](T), q; do q = it.next(); while (!q.done); return q.value; }, tick: tick, info: info, height: function (t, x, z) { return HEIGHT[t](x, z); }, COL: COL };
+  window.AFKBenchWork = { place: place, bench: bench, use: use, rest: rest, TOP: TOP, live: live, parts: function (T, trade) { var it = MAKE[trade](T), q; do q = it.next(); while (!q.done); return q.value; }, tick: tick, info: info, height: function (t, x, z) { return HEIGHT[t](x, z); }, COL: COL };
 })();

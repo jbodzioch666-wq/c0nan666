@@ -121,6 +121,7 @@ const QUALITY = {
   low:    { name: 'Low',    density: 0.45, grass: 0.35, shadows: false }
 };
 const LIGHTS = 4;          // pooled point lights, always in the scene: a region changing its count would rebuild every shader
+const FIRST = 40;         // (Depthcrawl AFK) the page's first place: nothing is seen moving yet, so it is made in longer goes
 const BUDGET = 7;          // ms of building a frame (one step may run over: a new material is made in one go)
 const LANE = { x0: -2.3, x1: 3.2, z0: -1.8, z1: 0.9 };
 const SEEN = 9.5;          // no screen shape shows a small thing further out than this to either side (a wide full screen reaches about 8)
@@ -1955,7 +1956,7 @@ function create(o) {
     if (!cur || cur.done || !cur.it) return;
     const t0 = performance.now();
     try {
-      while (performance.now() - t0 < BUDGET) { const t1 = performance.now(), r = cur.it.next(), d = performance.now() - t1; if (r.value === 'wait' && !r.done) { cur.steps = (cur.steps || 0) + 1; break; } if (d > cur.maxStep) { cur.maxStep = d; cur.maxAt = cur.steps; } (cur.log || (cur.log = [])).push(Math.round(d)); cur.steps = (cur.steps || 0) + 1; if (r.done) { if (!cur.joining) { cur.joining = true; cur.it = joinStill(cur); continue; } cur.done = true; break; } }
+      while (performance.now() - t0 < (shown ? BUDGET : FIRST)) { const t1 = performance.now(), r = cur.it.next(), d = performance.now() - t1; if (r.value === 'wait' && !r.done) { cur.steps = (cur.steps || 0) + 1; break; } if (d > cur.maxStep) { cur.maxStep = d; cur.maxAt = cur.steps; } (cur.log || (cur.log = [])).push(Math.round(d)); cur.steps = (cur.steps || 0) + 1; if (r.done) { if (!cur.joining) { cur.joining = true; cur.it = joinStill(cur); continue; } cur.done = true; break; } }
     } catch (e) { console.warn('scenery: ' + cur.key + ': ' + (e && e.stack || e)); cur.done = true; cur.failed = true; }
     cur.ms += performance.now() - t0;
     if (cur.done && !cur.failed) finish(R);
@@ -1983,7 +1984,8 @@ function create(o) {
     yield; for (const k in bins) { const L = bins[k]; if (L.length > 1) { c.root.add(mergeMeshes(T, L)); yield; } }
     c.bins = {};
   }
-  function show(c) { scene.add(c.root); c.root.updateMatrixWorld(true); c.root.matrixWorldAutoUpdate = false; ready = true; c.wait = null; c.buildMs = Math.round(performance.now() - c.t0); }
+  let shown = false;
+  function show(c) { shown = true; scene.add(c.root); c.root.updateMatrixWorld(true); c.root.matrixWorldAutoUpdate = false; ready = true; c.wait = null; c.buildMs = Math.round(performance.now() - c.t0); }
   function waiting(R) {
     const c = cur; if (!c || !c.wait) return;
     const ok = window.AFKPics ? window.AFKPics.linked(R, c.wait) : c.wait.every(m => { const p = R.properties.get(m).currentProgram; return !p || !p.isReady || p.isReady(); });

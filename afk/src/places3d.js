@@ -279,7 +279,7 @@
     function heroStep(dt) {
       var sp = spotOf(), st = sp.stand !== undefined ? sp.stand : def.stand; if (!st) return null;
       var key = st.x + ',' + st.z;
-      if (hero.spot === null) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.st = st; hero.walk = false; }
+      if (hero.spot === null || !P.group.visible) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.st = st; hero.walk = false; hero.path = null; }
       else if (hero.spot !== key) {
         // (out the way they came in - a stand's `via`, points from the aisle to it - along the aisle, and in to the new place; the way from far off
         // starts just out of view)
@@ -291,7 +291,7 @@
       }
       var k = env.size ? env.size() : 1, step = 0.27 * (0.35 + 0.65 * k);
       if (hero.walk && dt > 0) {
-        var v = 0.66 * (0.45 + 0.55 * k) * dt, q = hero.path[0], ex = q[0] - hero.x, ez = q[1] - hero.z, d = Math.hypot(ex, ez);
+        var v = 0.66 * (0.45 + 0.55 * k) * (st.brisk || 1) * dt, q = hero.path[0], ex = q[0] - hero.x, ez = q[1] - hero.z, d = Math.hypot(ex, ez);
         while (d <= v + 0.01 && hero.path.length > 1) { hero.path.shift(); q = hero.path[0]; ex = q[0] - hero.x; ez = q[1] - hero.z; d = Math.hypot(ex, ez); }
         if (d <= v + 0.005) { hero.x = st.x; hero.z = st.z; hero.walk = false; }
         else { hero.x += ex / d * v; hero.z += ez / d * v; hero.rot = Math.atan2(ex, ez); hero.ph = ((hero.ph || 0) + v / (2 * step)) % 1; }
