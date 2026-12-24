@@ -286,7 +286,7 @@
   // ---- the yard: beds of herbs, one more a level
   var HERB = [[[0.2, 0.36, 0.12], null], [[0.26, 0.34, 0.24], [0.42, 0.26, 0.6]], [[0.16, 0.32, 0.1], [0.8, 0.7, 0.2]], [[0.3, 0.36, 0.2], [0.75, 0.75, 0.7]], [[0.32, 0.14, 0.18], null]];
   // (bare: only the frame and the earth; what is picked there is plants3d.js's)
-  function bed(B, x, z, n, lv, bare) { B.at(x, 0, z, 0, function () { var w = 1.5, dp = 0.72, h = 0.32, i; [-1, 1].forEach(function (s) { for (i = 0; i < 2; i++) { B.box('old', w, 0.15, 0.05, 0, 0.08 + i * 0.155, s * dp / 2); B.box('old', 0.05, 0.15, dp, s * w / 2, 0.08 + i * 0.155, 0); } [-1, 1].forEach(function (t) { B.box('old', 0.08, 0.4, 0.08, s * w / 2, 0.2, t * dp / 2); }); }); B.box('soil', w - 0.06, 0.04, dp - 0.06, 0, h - 0.05, 0); 
+  function bed(B, x, z, n, lv, bare) { B.at(x, 0, z, 0, function () { var w = 1.5, dp = 0.72, h = 0.32, i, gy = bare ? { col: [1.15, 1.35, 1.75] } : undefined; [-1, 1].forEach(function (s) { for (i = 0; i < 2; i++) { B.box('old', w, 0.15, 0.05, 0, 0.08 + i * 0.155, s * dp / 2, 0, 0, 0, gy); B.box('old', 0.05, 0.15, dp, s * w / 2, 0.08 + i * 0.155, 0, 0, 0, 0, gy); } [-1, 1].forEach(function (t) { B.box('old', 0.08, 0.4, 0.08, s * w / 2, 0.2, t * dp / 2, 0, 0, 0, gy); }); }); B.box('soil', w - 0.06, 0.04, dp - 0.06, 0, h - 0.05, 0); 
     if (bare) return;
     for (i = 0; i < 12; i++) { var H1 = HERB[(n + Math.floor(i / 4)) % 5], gx = -0.6 + (i % 6) * 0.24, gz = i < 6 ? -0.16 : 0.17; B.herb(gx + (B.R() - 0.5) * 0.06, h - 0.03, gz, 0.13, (0.2 + B.R() * 0.12) * (0.8 + lv * 0.12), 20, H1[0], H1[1]); } }); }
   ROOMS.garden = function (r, lv, d) {
@@ -295,7 +295,7 @@
     // (the bed the hero picks in: earth and frame, and in it what is picked, cut short where the sickle goes)
     var A = WORK.herbalism, wi = d.work === 'herbalism' && d.node && window.AFKPlants ? (lv >= A.late.lv ? 2 : 0) : -1, wa = lv >= A.late.lv ? A.late.at : A.at;
     if (wi >= 0) { r.make('wbed' + wi, function (B) { bed(B, at[wi][0], at[wi][1], wi, lv, true); }); r.shade('bed' + wi, at[wi][0], at[wi][1], 1.7, 0.9);
-      r.plants('wp:' + d.node + ':' + wi, d.node, at[wi][0], 0.285, at[wi][1], { w: 1.44, d: 0.64, tall: 0.62, seed: 3, cut: [wa[0] - at[wi][0], wa[1] - at[wi][1], 0.27] }, function (B) { bed(B, 0, -0.285, wi, lv); }); }
+      r.plants('wp:' + d.node + ':' + wi, d.node, at[wi][0], 0.285, at[wi][1], { w: 1.44, d: 0.64, tall: 0.62, seed: 3, thick: 1.8, cut: [wa[0] - at[wi][0], wa[1] - at[wi][1], 0.27] }, function (B) { B.at(0, -0.285, 0, 0, function () { bed(B, 0, 0, wi, lv); }); }); }
     for (var i = 0; i < lv && i < 4; i++) if (i !== wi) (function (i) { r.prop('bed' + i, 'herb_bed', at[i][0], 0, at[i][1], 0, { scale: 0.86, none: function (B) { bed(B, 0, 0, i, lv); } }); r.shade('bed' + i, at[i][0], at[i][1], 1.7, 0.9); })(i);
     r.make('cans', function (B) { B.barrel(2.0, 0, -2.75, 0.24, 0.62, { open: 'navy', m: 'old' }); B.lathe('clay', [[0, 0], [0.08, 0], [0.11, 0.16], [0.12, 0.17], [0.1, 0.17], [0, 0.14]], -2.05, 0, -0.95, 18); B.herb(-2.05, 0.15, -0.95, 0.1, 0.22, 18, [0.24, 0.36, 0.16], [0.7, 0.3, 0.3]); });
     r.tool('sickle', 'sickle', 1.95, 0.64, -2.72, PI / 2, 0.3, 0);

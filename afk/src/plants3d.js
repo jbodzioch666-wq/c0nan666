@@ -73,7 +73,7 @@
     p.done = file(key).then(function (A) {
       var T = window.THREE; if (!A || !T || !KIT) { p.ok = -1; return false; }
       p.A = A; var im = new Image(), t = p.tex = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
-      var tn = p.S.tint || [1, 1, 1]; p.mat = KIT.leafMat(T, { leaf: { tint: tn, tr: p.S.tr } }, { leaf: t }); p.mat.name = 'afkPlant'; p.mat.userData.U.uT = WIND;
+      var tn = (p.S.tint || [1, 1, 1]).map(function (v) { return v * 0.72; }); p.mat = KIT.leafMat(T, { leaf: { tint: tn, tr: p.S.tr } }, { leaf: t }); p.mat.name = 'afkPlant'; p.mat.userData.U.uT = WIND;
       return new Promise(function (res) { im.onload = function () { t.needsUpdate = true; p.ok = 1; res(true); }; im.onerror = function () { p.ok = -1; res(false); }; im.src = A.leaf; });
     });
     return p;
@@ -88,7 +88,7 @@
     for (j = 0; j < n; j++) { var t = L[j] / (L[n - 1] || 1), v = cell[3] + (cell[1] - cell[3]) * t;
       for (i = 0; i < 3; i++) { var a = (cols[i] - fx) * wid, bk = i === 1 ? 0 : -0.22 * Math.abs(a);
         var nx = nf[0] * 0.55 + sd[0] * (i - 1) * 0.45, ny = nf[1] * 0.4 + 0.62, nz = nf[2] * 0.55 + sd[2] * (i - 1) * 0.45, l = Math.hypot(nx, ny, nz);
-        B.v(sp[j][0] + sd[0] * a + nf[0] * bk, sp[j][1] + sd[1] * a + nf[1] * bk, sp[j][2] + sd[2] * a + nf[2] * bk, nx / l, ny / l, nz / l, cell[0] + (cell[2] - cell[0]) * cols[i], v, k * (0.42 + 0.58 * sm(0, 0.55, t)), ph, sway * t * t, 0); }
+        B.v(sp[j][0] + sd[0] * a + nf[0] * bk, sp[j][1] + sd[1] * a + nf[1] * bk, sp[j][2] + sd[2] * a + nf[2] * bk, nx / l, ny / l, nz / l, cell[0] + (cell[2] - cell[0]) * cols[i], v, k * (0.2 + 0.8 * sm(0.05, 0.9, t)), ph, sway * t * t, 0); }
       if (j) for (i = 0; i < 2; i++) { var o = b0 + (j - 1) * 3 + i; B.i.push(o, o + 1, o + 3, o + 1, o + 4, o + 3); } }
   }
   // a stalk growing at (x, z): height h, leaning by `ln` toward az, its face toward yaw (0: +z)
@@ -142,7 +142,7 @@
     if (S.kind === 'moss') { cushion(B, A, x, z, r * (0.8 + 0.4 * R()), H * (0.75 + 0.35 * R()), R, 1); return; }
     if (S.kind === 'shroom') { for (i = 0; i < S.n; i++) { a = i * 2.39996 + R(); d = r * Math.sqrt((i + 0.4) / S.n); k = i ? 0.45 + 0.5 * R() : 1; shroom(B, A, x + Math.cos(a) * d, z + Math.sin(a) * d, H * k, H * k * (0.27 + 0.08 * R()), 0.12 + 0.3 * d / r * R(), a, R, 0.9 + 0.2 * R()); } return; }
     if (S.kind === 'root') {
-      for (i = 0; i < 7; i++) { a = i * 0.9 + R() * 0.6; d = r * (0.8 + 0.7 * R()); var pts = [], up = H * (0.22 + 0.2 * R()), r0 = 0.0085 * sc * (0.8 + 0.5 * R()), n = 9, wa = R() * 6; for (j = 0; j <= n; j++) { var t = j / n, w = a + 0.35 * Math.sin(t * 7 + wa) * t; pts.push([x + Math.cos(w) * d * (0.08 + t), H * 0.16 + up * Math.sin(t * 2.7) * (1 - t * 0.55) - H * 0.24 * t + 0.004 * Math.sin(t * 15 + wa), z + Math.sin(w) * d * (0.08 + t), r0 * (1.1 - 0.95 * t) + 0.0008]); }
+      for (i = 0; i < 9; i++) { a = i * 0.7 + R() * 0.6; d = r * (0.9 + 0.8 * R()); var pts = [], up = H * (0.35 + 0.35 * R()), r0 = 0.013 * sc * (0.8 + 0.5 * R()), n = 9, wa = R() * 6; for (j = 0; j <= n; j++) { var t = j / n, w = a + 0.35 * Math.sin(t * 7 + wa) * t; pts.push([x + Math.cos(w) * d * (0.08 + t), H * 0.16 + up * Math.sin(t * 2.7) * (1 - t * 0.55) - H * 0.24 * t + 0.004 * Math.sin(t * 15 + wa), z + Math.sin(w) * d * (0.08 + t), r0 * (1.1 - 0.95 * t) + 0.0008]); }
         tube(B, pts, 6, A.skin, 1.1, 1, 0, 0);
         if (i % 2) { var m = pts[5], p2 = []; for (j = 0; j <= 5; j++) p2.push([m[0] + Math.cos(a + 0.9) * d * 0.4 * j / 5, m[1] + 0.012 * Math.sin(j) - 0.004 * j, m[2] + Math.sin(a + 0.9) * d * 0.4 * j / 5, pts[5][3] * (0.8 - 0.15 * j)]); tube(B, p2, 5, A.skin, 1.1, 1, 0, 0); } }
     }
@@ -163,7 +163,7 @@
   }
   // a tied bundle lying along +x, its middle (the twine) at the origin
   function bundleOf(B, p, R, ox, oz, yaw) {
-    var S = p.S, A = p.A, H = (S.hold || S.h) * M * 1.05, n = S.kind === 'shroom' ? 6 : S.kind === 'root' ? 8 : 13, i, j, c = Math.cos(yaw), s = Math.sin(yaw), pt = function (x, y, z) { return [ox + x * c + z * s, y, oz - x * s + z * c]; }, rr = S.kind === 'shroom' ? 0.03 : 0.022;
+    var S = p.S, A = p.A, H = (S.hold || S.h) * M * 1.15, n = S.kind === 'shroom' ? 6 : S.kind === 'root' ? 9 : 17, i, j, c = Math.cos(yaw), s = Math.sin(yaw), pt = function (x, y, z) { return [ox + x * c + z * s, y, oz - x * s + z * c]; }, rr = S.kind === 'shroom' ? 0.03 : 0.022;
     for (i = 0; i < n; i++) { var a = i * 2.39996, d = Math.sqrt((i + 0.5) / n), sy = rr * (1 + 0.9 * d * Math.sin(a)), sz = rr * d * Math.cos(a), L = H * (0.85 + 0.3 * R()), sp = [], fan = 1.6 + R(), cell = A.st[(R() * A.st.length) | 0];
       for (j = 0; j <= 7; j++) { var t = j / 7, x = (t - 0.3) * L, f = Math.abs(t - 0.3) * fan; sp.push(pt(x, Math.max(0.006 + 0.012 * d, sy * (1 + f * 0.6) + 0.01 - 0.02 * t), sz * (1 + 3 * f) + (t > 0.3 ? (R() - 0.5) * 0.004 : 0))); }
       var tl = (i / n - 0.4) * 1.3, sd = [s * Math.cos(tl), Math.sin(tl), c * Math.cos(tl)], nf = [-s * Math.sin(tl), Math.cos(tl), -c * Math.sin(tl)]; if (nf[1] < 0) nf = [-nf[0], -nf[1], -nf[2]]; card(B, sp, cell, L * cell[4], sd, nf, 1.15, 0, 0); }
@@ -171,8 +171,8 @@
   }
   // (an InstancedMesh always, the sheaf too: one shader for all of it, linked before the first is seen)
   function meshOf(T, p, B, at, name) {
-    var g = B.geo(T, 'aS'), m = new T.InstancedMesh(g, p.mat, at ? at.length : 1), X = new T.Matrix4(), Q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0);
-    if (at) at.forEach(function (a, i) { m.setMatrixAt(i, X.compose(new T.Vector3(a[0], 0, a[1]), Q.setFromAxisAngle(Y, a[3]), new T.Vector3(a[2], a[2], a[2]))); }); else m.setMatrixAt(0, X.identity());
+    var g = B.geo(T, 'aS'), m = new T.InstancedMesh(g, p.mat, at ? at.length : 1), X = new T.Matrix4(), Q = new T.Quaternion(), K = new T.Color(1, 1, 1), Y = new T.Vector3(0, 1, 0);
+    m.setColorAt(0, K); if (at) at.forEach(function (a, i) { var c = 1 + 0.22 * Math.sin(a[0] * 91.7 + a[1] * 37.3); m.setColorAt(i, K.setRGB(c, c, c * 0.97)); m.setMatrixAt(i, X.compose(new T.Vector3(a[0], 0, a[1]), Q.setFromAxisAngle(Y, a[3]), new T.Vector3(a[2], a[2], a[2]))); }); else m.setMatrixAt(0, X.identity());
     m.castShadow = m.receiveShadow = true; m.name = 'afkPlant:' + name; m.frustumCulled = false; return m;
   }
   function group(p, B, name) {
@@ -198,8 +198,10 @@
       if (dh < 1.15 || Math.hypot(X - BUNDLE[0], (Z - BUNDLE[1]) * 1.4) < 0.24) continue;
       // (before the hero nothing that hides him; behind him lower and thinner)
       if (Z > 0.3 && X < 0.62 + (Z - 0.3) * 0.5) { if (X > 0.05 && X < 0.6 && Z < 0.62) cut.push([X, Z]); continue; }
-      if (Z > 0.82 + edge * 0.5 || Z < -1.35 + edge) continue;
-      var s = 0.92 + 0.22 * R(); if (Z > 0.45) s *= 0.72; if (X < 0.3) { if (Z > -0.3 || R() < 0.25) continue; s *= 0.85; } if (X < -0.9 && R() < 0.35) continue; if (X > 2.4 && R() < 0.3) continue;
+      if (Z > 0.62 + edge * 0.6 || Z < -1.35 + edge) continue;
+      // (gaps in the stand, where the wild grass shows)
+      var no = Math.sin(X * 2.9 + 1.3) * Math.sin(Z * 4.1 + X * 0.9) + 0.6 * Math.sin(X * 6.7 - Z * 5.3); if (Math.hypot(X - 0.5, Z) > 0.55 && no < -0.42) continue;
+      var s = 0.78 + 0.34 * R() + 0.1 * Math.max(-1, Math.min(1, no)); if (Z > 0.45) s *= 0.72; if (X < 0.3) { if (Z > -0.3 || R() < 0.25) continue; s *= 0.85; } if (X < -0.9 && R() < 0.35) continue; if (X > 2.4 && R() < 0.3) continue;
       out.push([X, Z, s, R() < 0.5 ? (R() - 0.5) * 0.7 : (R() - 0.5) * 0.3]);
     }
     for (var i = 0; i < 26; i++) { x = -5 + R() * 11; z = -1.8 - R() * 2; for (var j = 0; j < 3; j++) out.push([x + (R() - 0.5) * 0.4, z + (R() - 0.5) * 0.3, 0.85 + 0.35 * R(), (R() - 0.5) * 0.7]); }
@@ -244,7 +246,7 @@
       }
       if (!s.asked) { s.asked = true; s.root.updateMatrixWorld(true); try { s.wait = Array.from(R.compile(s.root, cam, scene)); } catch (e3) { s.wait = []; } s.askT = performance.now(); return; }
       if (P && t0 - s.askT < 8000 && (!P.linked(R, s.wait) || s.pics && s.pics.length && !P.send(R, s.pics))) return;
-      s.buildMs = Math.round(performance.now() - s.t0); if (cur) old.push(cur); cur = s; next = null; scene.add(s.root); s.root.visible = false;
+      s.buildMs = Math.round(performance.now() - s.t0); if (cur) { scene.remove(cur.root); old.push(cur); } cur = s; next = null; scene.add(s.root); s.root.visible = false;
     }
     var Me = {
       set: set, get pending() { return !!next; },
@@ -256,11 +258,12 @@
   }
 
   /* ---- the sheaf in the left fist. Stalks drawn anew each frame in the world, their stems through the middle of the fist along the line the closed fingers leave (body3d's
-   * afkHands). Two stand rooted in the earth until the sickle comes; cut, they stay in the fist with their short ends below it. Each blow of an action adds two; after the last
-   * the lot goes to the ground and the next are taken. */
+   * afkHands). Two stand rooted in the earth until the sickle comes; cut, they stay in the fist with their short ends below it. Each blow adds one; a full hand is laid down
+   * but for the few it began with. */
   var SH = null, CAM = null, REN = null, SCN = null, NS = 7, NL = 4, NU = 7, NP = NL + NU + 1, UP = [0, 1, 0];
+  function most(p) { return p.S && p.S.held || 6; } function least(p) { return Math.max(1, most(p) - 3); }   // (never an empty hand: what is laid down is what came over the least)
   function newSheaf(key) {
-    var T = window.THREE, p = take(key), s = { key: key, p: p, cut: 0, last: false, lay: null, tick: 0, seen: 0, stems: [], sway: [0, 0, 0], vel: [0, 0, 0] };
+    var T = window.THREE, p = take(key), s = { key: key, p: p, cut: least(p), last: false, lay: null, tick: 0, seen: 0, stems: [], sway: [0, 0, 0], vel: [0, 0, 0] };
     var R = rng(61 + KEYS.indexOf(key)); for (var i = 0; i < NS; i++) s.stems.push({ a: i * 2.39996, r: 0.0055 * Math.sqrt((i + 0.3) / NS), sp: [(R() - 0.5), (R() - 0.5), (R() - 0.5)], len: 0.82 + 0.3 * R(), c: i, yaw: (R() - 0.5) * 0.9, on: 0, low: 0, flip: R() < 0.5 });
     return s;
   }
@@ -268,12 +271,12 @@
     var T = window.THREE, g = new T.BufferGeometry(), nv = NS * NP * 3, I = [], A = function (n, k) { var a = new T.BufferAttribute(new Float32Array(nv * n), n); a.setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); return a.array; };
     s.P = A(3, 'position'); s.N = A(3, 'normal'); s.V = A(2, 'uv'); s.C = A(3, 'color'); A(2, 'aS');
     for (var i = 0; i < NS; i++) for (var j = 1; j < NP; j++) for (var c = 0; c < 2; c++) { var o = (i * NP + j - 1) * 3 + c; I.push(o, o + 1, o + 3, o + 1, o + 4, o + 3); } g.setIndex(I);
-    var m = s.mesh = new T.InstancedMesh(g, s.p.mat, 1); m.setMatrixAt(0, new T.Matrix4()); m.name = 'afkSheaf'; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.visible = false;
+    var m = s.mesh = new T.InstancedMesh(g, s.p.mat, 1); m.setMatrixAt(0, new T.Matrix4()); m.setColorAt(0, new T.Color(1, 1, 1)); m.name = 'afkSheaf'; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.visible = false;
   }
   function freeSheaf() { if (!SH) return; if (SH.mesh) { if (SH.mesh.parent) SH.mesh.parent.remove(SH.mesh); SH.mesh.geometry.dispose(); SH.mesh.dispose(); } drop(SH.p); SH = null; }
   // nobody reaped in this frame: the sheaf is not shown, after 3 s let go of
-  function putAway(v) { CAM = v.cam; REN = v.R; if (!SH) return; if (SH.tick) { SH.tick = 0; SH.idle = 0; return; } if (SH.mesh) SH.mesh.visible = false; SH.cut = 0; SH.lay = null; SH.last = false; SH.stems.forEach(function (q) { q.on = 0; }); SH.idle = (SH.idle || 0) + 1; if (SH.idle > 180) freeSheaf(); }
-  function cut(tip, last) { if (!SH) return; SH.tipAt = [tip.x, tip.z]; SH.cut = Math.min(SH.p.S && SH.p.S.held || 6, SH.cut + 2); SH.last = !!last; }
+  function putAway(v) { CAM = v.cam; REN = v.R; if (!SH) return; if (SH.tick) { SH.tick = 0; SH.idle = 0; return; } if (SH.mesh) SH.mesh.visible = false; SH.cut = least(SH.p); SH.lay = null; SH.last = false; SH.stems.forEach(function (q) { q.on = 0; }); SH.idle = (SH.idle || 0) + 1; if (SH.idle > 180) freeSheaf(); }
+  function cut(tip, last) { if (!SH) return; SH.tipAt = [tip.x, tip.z]; SH.cut = Math.min(most(SH.p), SH.cut + 1); SH.last = !!last && SH.cut === most(SH.p); }
   function sheafInfo() { return SH && SH.mesh ? { on: SH.mesh.visible, plant: SH.key, cut: SH.cut, rooted: SH.stems.filter(function (q) { return q.low > 0.5; }).length, stems: SH.stems.filter(function (q) { return q.on > 0.5; }).length, gap: +(SH.gap || 0).toFixed(4) } : null; }
   function mix3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function unit(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
@@ -290,14 +293,14 @@
     // the wind and the hand's own motion in their heads: a damped spring behind the fist
     if (s.was && dt > 0) for (var q = 0; q < 3; q++) { var v = Math.max(-1.5, Math.min(1.5, (c[q] - s.was[q]) / dt)); s.vel[q] += (-s.sway[q] * 90 - s.vel[q] * 9 - (v - (s.pv ? s.pv[q] : v)) / Math.max(dt, 0.004) * 0.35 * Math.min(1, dt * 60)) * dt; s.sway[q] = Math.max(-0.12, Math.min(0.12, s.sway[q] + s.vel[q] * dt)); (s.pv = s.pv || [0, 0, 0])[q] = v; }
     s.was = c.slice();
-    var t = o.t; if (s.last && t != null && (t > 0.5 || t < -0.1)) { s.lay = { u: 0, n: s.cut, from: c }; s.cut = 0; s.last = false; }
-    if (s.lay) { s.lay.u += dt / 0.42; if (s.lay.u >= 1) { for (q = 0; q < s.lay.n; q++) s.stems[q].on = 0; s.lay = null; } }
+    var t = o.t; if (s.last && t != null && (t > 0.5 || t < -0.1)) { s.lay = { u: 0, k: least(s.p), n: s.cut, from: c }; s.cut = s.lay.k; s.last = false; }
+    if (s.lay) { s.lay.u += dt / 0.42; if (s.lay.u >= 1) { for (q = s.lay.k; q < s.lay.n; q++) s.stems[q].on = 0; s.lay = null; } }
     var view = CAM ? unit([CAM.position.x - c[0], CAM.position.y - c[1], CAM.position.z - c[2]]) : [0, 0.2, 0.98], Hh = (S.hold || S.h) * M * sz, nod = S.nod || 0.15;
     var end = unit([UP[0] + F[0] * (0.5 + nod * 0.5) + D[0] * 0.35, 0.95 - nod * 0.45 + D[1] * 0.35, F[2] * (0.5 + nod * 0.5) + D[2] * 0.35]), foot = s.tipAt || [c[0] - D[0] * 0.06, c[2] - D[2] * 0.09], rooted = !s.lay && t != null && t < 0, gap = 0;
     // (the foot is where the sickle comes, but never far out: the stems lean, they are not pulled over)
     var fx = foot[0] - c[0], fz = foot[1] - c[2], fl = Math.hypot(fx, fz), fm = 0.1 * sz; if (fl > fm) { fx *= fm / fl; fz *= fm / fl; }
     for (var i = 0; i < NS; i++) {
-      var st = s.stems[i], laid = s.lay && i < s.lay.n, isCut = i < s.cut, isRoot = !isCut && !laid && rooted && i < s.cut + 2, k = 1 - Math.exp(-dt / 0.06);
+      var st = s.stems[i], laid = s.lay && i >= s.lay.k && i < s.lay.n, isCut = i < s.cut, isRoot = !isCut && !laid && rooted && i < s.cut + 2, k = 1 - Math.exp(-dt / 0.06);
       st.on += ((isCut || isRoot || laid ? 1 : 0) - st.on) * k; st.low += ((isRoot ? 1 : 0) - st.low) * (isRoot ? k : 1 - Math.exp(-dt / 0.03));
       var cell = A.st[st.c % A.st.length], H = Hh * st.len * Math.max(0.0001, st.on), ca = Math.cos(st.a), sa = Math.sin(st.a), e1 = unit([D[2], 0, -D[0]]), e2 = [D[1] * e1[2] - D[2] * e1[1], D[2] * e1[0] - D[0] * e1[2], D[0] * e1[1] - D[1] * e1[0]];
       var C = [0, 1, 2].map(function (n) { return c[n] + (e1[n] * ca + e2[n] * sa) * st.r; }), d0 = D, d1 = unit([end[0] + st.sp[0] * 0.55, end[1] + st.sp[1] * 0.25, end[2] + st.sp[2] * 0.55]), Hu = H * 0.74, pts = [], j;

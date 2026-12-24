@@ -1,6 +1,7 @@
 /* Depthcrawl AFK - tools/afk-plants/shoot.js: the plants looked at through the game's own camera, while the hero reaps.
  *   node tools/afk-plants/shoot.js --out=DIR [--cls=warden,pyro] [--nodes=herb1,fibre12] [--phone] [--close] [--hand] [--t=0.2] [--fps] [--time] [--noshot] [--src=DIR]
  * --close: the camera held at the cut; --hand: at the left fist; --cam=JSON more of it; --t: the moment of the stroke (seconds from the cut); --time: cold and warm `ready` times;
+ * --home=LEVEL: in the hero's own herb garden of that level;
  * --measure: where the left fist and the sickle go in one stroke; --src: another checkout's afk/ */
 'use strict';
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
@@ -16,10 +17,10 @@ let BR = null;   // (closed whatever happens: one left open fills the graphics c
   const c = await b.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: { width: 1600, height: 900 } });
   const p = await c.newPage(); p.on('console', (m) => { if (/deprecated/.test(m.text())) return; if (m.type() === 'error' || m.type() === 'warning') console.log('  [' + m.type() + '] ' + m.text().slice(0, 600)); }); p.on('pageerror', (e) => console.log('  [pageerror] ' + (e.stack || e).slice(0, 600)));
   const open = async () => { await p.goto(pathToFileURL(path.join(SRC, 'index.html')).href); await p.waitForFunction(() => !!(window.__afk && __afk.scene && __afk.ui), null, { timeout: 30000 }); };
-  const go = (cls, node) => p.evaluate(([cls, node]) => {
-    if (cls) { __afk.newGame({ name: 'Gatherer', cls }); if (AFK.guideHide) AFK.guideHide(__afk.state, true); } const S = __afk.state, t = +node.replace(/\D+/, ''); S.hero.lvl = Math.max(S.hero.lvl, 90); for (const k in S.trades) S.trades[k].lvl = 20 + (t > 5 ? 70 : 0); S.tools.sickle = Math.max(t, 1);
-    AFK.clearTasks(S); const r = AFK.setTask(S, { type: 'gather', node }); if (!r.ok) throw new Error(r.why); }, [cls, node]);
-  const ready = (node) => p.waitForFunction((node) => { const i = __afk.scene.info(); return i.sceneryReady && !i.heroPending && i.hero && i.hero.ready && i.heroBody !== 'dc3d' && i.work && i.work.pose === 'herbalism' && i.work.blend >= 1 && i.work.table && (!i.plants || (i.plants.plant === node && i.plants.shown)); }, node, { timeout: 60000, polling: 30 });
+  const go = (cls, node) => p.evaluate(([cls, node, home]) => {
+    if (cls) { __afk.newGame({ name: 'Gatherer', cls }); if (AFK.guideHide) AFK.guideHide(__afk.state, true); } const S = __afk.state, t = +node.replace(/\D+/, ''); S.hero.lvl = Math.max(S.hero.lvl, 90); for (const k in S.trades) S.trades[k].lvl = 20 + (t > 5 ? 70 : 0); S.tools.sickle = Math.max(t, 1); S.house.garden = home;
+    AFK.clearTasks(S); const r = AFK.setTask(S, { type: 'gather', node }); if (!r.ok) throw new Error(r.why); }, [cls, node, +opt('home', 0)]);
+  const ready = (node) => p.waitForFunction((node) => { const i = __afk.scene.info(); return i.sceneryReady && !i.heroPending && i.hero && i.hero.ready && i.heroBody !== 'dc3d' && i.work && i.work.pose === 'herbalism' && i.work.blend >= 1 && i.work.table && (!i.place || !!i.place.extra.here && !i.place.hero.walk && !!__afk.scene.scene.getObjectByName('afkPlants:bed:' + node)) && (!i.plants || (i.plants.plant === node && i.plants.shown)); }, node, { timeout: 60000, polling: 30 });
   await open();
   if (has('time')) {
     for (let k = 0; k < 3; k++) { await go('warden', NODES[0]); await p.evaluate(() => __afk.save()); await open(); const t = await p.evaluate(() => new Promise((res) => { const f = () => { const i = __afk.scene.info(); if (i.sceneryReady && i.region === 'afkHerbs') return res([performance.now(), i.scenery.buildMs, i.scenery.maxStepMs]); setTimeout(f, 10); }; f(); })); console.log('cold: ready ' + t[0].toFixed(0) + ' ms after the page began, build ' + t[1] + ' ms, longest step ' + t[2]); }

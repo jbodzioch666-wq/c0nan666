@@ -10,6 +10,14 @@ sys.path.insert(0, os.path.join(HERE, '..', 'afk-trees')); sp_ = importlib.util.
 LUM = TP.LUM; N = 1024; TOP = 736
 def parts(a, most, tall):   # the separate things in an alpha, left to right
     lb, n = nd.label(nd.binary_dilation(a > 0.3, iterations=2)); B = nd.find_objects(lb); out = []
+    # (heads that touch: cut half way between their feet)
+    for j, (ys, xs) in enumerate(list(B)):
+        if ys.stop - ys.start <= tall * N: continue
+        me = lb == j + 1; y1 = ys.stop; r = (a * me)[int(y1 - 0.1 * (ys.stop - ys.start)):int(y1 - 0.03 * (ys.stop - ys.start))].max(0) > 0.5; f, k = nd.label(nd.binary_closing(r, iterations=12))
+        if k > 1:
+            c = [q[0] * 1.0 for q in nd.center_of_mass(f > 0, f, range(1, k + 1))]
+            for m in range(1, k): n += 1; lb[me & (np.arange(N)[None, :] > (c[m - 1] + c[m]) / 2)] = n
+    B = nd.find_objects(lb)
     for j, (ys, xs) in enumerate(B):
         if ys.stop - ys.start > tall * N: out.append(((a * (lb == j + 1)).sum(), xs.start, j + 1))
     out = sorted(out, reverse=True)[:most]; return [(lb == k) for _, _, k in sorted(out, key=lambda q: q[1])]
@@ -34,14 +42,14 @@ def main(w, d):
     def flat(im, wd):
         nonlocal x
         im = np.asarray(Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)).resize((wd, hh), Image.LANCZOS)).astype(np.float32) / 255; A[y:y + hh, x:x + wd, :3] = im; A[y:y + hh, x:x + wd, 3] = 1; c = [(x + 4) / N, 1 - (y + hh - 4) / N, (x + wd - 4) / N, 1 - (y + 4) / N]; x += wd + pad; return [round(v, 4) for v in c]
-    if 'skin' in d: S = TP.load(w, name('skin')); S = S[:, 256:768]; t = P.get('skint'); S = np.clip(S * (np.array(t) / 255 / S.mean((0, 1)) if t else 1), 0, 1)
+    if 'skin' in d: S = TP.load(w, name('skin')); x0, y0, x1, y1 = P.get('skinbox', (0.25, 0, 0.75, 1)); S = S[int(y0 * N):int(y1 * N), int(x0 * N):int(x1 * N)]; t = P.get('skint'); S = np.clip(S * (np.array(t) / 255 / S.mean((0, 1)) if t else 1), 0, 1)
     else: r = np.random.default_rng(5); q = nd.gaussian_filter(r.normal(size=(256, 128)), (26, 1.6)); q2 = nd.gaussian_filter(r.normal(size=(256, 128)), (5, 1)); S = np.clip(stem * (1 + 0.16 * q / q.std() + 0.05 * q2 / q2.std())[..., None], 0, 1)
     o['skin'] = flat(S, 96)
     yy, xx = np.mgrid[0:256, 0:64]; tw = 0.5 + 0.5 * np.sin((xx * 0.55 + yy * 0.5)); o['twine'] = flat(np.array([0.62, 0.52, 0.38]) * (0.55 + 0.5 * tw)[..., None], 40)
     for k in ('cap', 'gill'):
         if k in d:
-            I = TP.load(w, name(k)); m = nd.binary_fill_holes(I.max(-1) > 0.1); ys, xs = np.where(m); ix = nd.distance_transform_edt(~nd.binary_erosion(m, iterations=6), return_distances=False, return_indices=True); I = I[ix[0], ix[1]][ys.min():ys.max(), xs.min():xs.max()]; o[k] = flat(I * np.array(P.get(k + 'k', (1, 1, 1))), hh)
-    if 'top' in d: I = TP.load(w, name('top')); o['top'] = flat(np.clip(I * np.array(P.get('topk', (1, 1, 1))), 0, 1), hh)
+            I = TP.load(w, name(k)); m = nd.binary_fill_holes(nd.binary_opening(I.max(-1) > 0.2, iterations=2)); lb, _ = nd.label(m); m = lb == 1 + np.argmax(np.bincount(lb.ravel())[1:]); ys, xs = np.where(m); ix = nd.distance_transform_edt(~nd.binary_erosion(m, iterations=6), return_distances=False, return_indices=True); I = I[ix[0], ix[1]][ys.min():ys.max(), xs.min():xs.max()]; l = (I @ LUM)[..., None]; o[k] = flat((l + (I - l) * P.get(k + 'sat', 1)) * np.array(P.get(k + 'k', (1, 1, 1))), hh)
+    if 'top' in d: I = TP.load(w, name('top'))[200:824, 200:824]; o['top'] = flat(np.clip(I * np.array(P.get('topk', (1, 1, 1))), 0, 1), hh)
     o['low'] = []
     if 'low' in d:
         C, a, _ = TP.key(w, name('low'), d['bg'], KP); C = np.clip(grade(C) * np.array(P.get('lowk', (1, 1, 1))), 0, 1); Q = parts(a, 3, 0.2)
