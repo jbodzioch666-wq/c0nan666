@@ -487,7 +487,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/sound.js`, `src/scenery3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/sound.js`, `src/scenery3d.js`, `src/benchwork3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier, cls), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -973,6 +973,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - **Mining, smithing, woodworking, fishing** (2026-12-23) play recorded strokes too: clips `pick`, `hammer`, `saw`, `rod` (v 2: several strokes each, played in turn), made by `tools/afk-motion/retake.py` from
       Carnegie Mellon mocap takes (free, also in a sold game; never sell the motion as data; credit in `afk/art/motion/CREDITS.md`). The trade's own keys stay and say where tool and work meet. A timber lies under the saw
       (`stock` in `TRADES`; not in the house). How to do the other eight, and which take each could use: `tools/afk-motion/README.md`. Look and measure: `tools/afk-motion/trade.js`. Test `trade-motion`.
+  - **All but two trades play recorded motion** (2026-12-23): also cooking `ladle`, alchemy `pestle`, tailoring `sew`, jewelcrafting `tap`, leatherworking `slice`, herbalism `reap`. Skinning keeps its kneel (every recorded crouch tried looked worse; its
+    beast is turned and moved to the knife before it is shown: `hideAt`), enchanting its keys. A row's `clipAt`, `stir`, `back`, `contact`, `ctrack`, `pole` go with its clip. After a stalled frame the figure follows the clock at a limited speed. Tools: `stall.js`, `start.js`, `tables.js` in `tools/afk-motion`.
+  - `benchwork3d.js` (AFKBenchWork): the work on three benches, part of the trades' places, in the colours of the recipe's tier: the tailor's cloth and thread, the ring on its mandrel, the hide. The left hand lies on it (`AFKHands.lay`, body3d's `lay`).
   - `work3d.js` (AFKWork, used by scene3d): the hero at work. Per trade (`TRADES`) a motion of keyed poses on the DC3D
     rig (hips, torso, head, legs by IK to planted feet, arms by IK to the tool's grip and an off-hand target; damped
     least squares with joint limits and seeded retries), timed to the rules' gatherStart / craftStart (`cycle(dur)`;
