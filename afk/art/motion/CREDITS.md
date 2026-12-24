@@ -14,5 +14,9 @@
   Recorded: hips, chest, head, feet, the hands' paths, the side of the elbows. Made: the angle of the tool (the performers had empty
   hands), the smith's left arm with the tongs, the hand on the timber, the reeling hand, the rod's bend, and the small corrections in
   the recipes (`tools/afk-motion/clips/`).
+- `sew.js` (tailoring), `tap.js` (jewelcrafting), `slice.js` (leatherworking): made by `tools/afk-motion/retake.py` from takes 80_04, 62_10
+  and 80_32 of the same **CMU** database, on the same terms.
+  Recorded: hips, chest, head, feet, the right hand's path, the side of the elbows. Made: the angle of needle, hammer and knife, the left hand
+  on the bench, how far the trunk bends to our low benches (`bow`), the hands' place over the bench (`air`), the size of taps and cuts (`grow`).
 
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

@@ -27,7 +27,7 @@ Recipe (clips/*.json):
   elbow   {l | r: [share, [x, y, z]]} an elbow drawn that share to one side of the chest (where 'by' moved the fists, the performer's side no longer fits)
   grow    the fist's way from its impact place made larger; body: the hips' and chest's own swing (from their mean) made larger
   look    [down, to its left] degrees the head is turned further (the performer's block lay elsewhere than our anvil)
-  lean    the chest's bow and tilt made less (1 as recorded)
+  lean    the chest's bow and tilt made less (1 as recorded);  bow  degrees the trunk is bent further forward (our benches are lower than what he mimed at)
 WHAT IS RECORDED: hips, chest, head, feet, the fists' paths, the elbows' side. WHAT IS MADE: the handle's angle (nobody held a tool),
 grow / body / lean / plant / air / by, the time knots, and whatever work3d does to meet the work.
 """
@@ -122,6 +122,8 @@ def main():
         if rc.get('lean', 1) != 1:
             tw = qnorm(tq * np.array([0, 1, 0, 1.0])); sw = qnorm(qmul(tq, qconj(tw))); sw = np.where(sw[:, 3:] < 0, -sw, sw); idq = np.zeros_like(sw); idq[:, 3] = 1
             tq = qnorm(qmul(qslerp(idq, sw, rc['lean']), tw)); Dc2 = qnorm(qmul(Dp, tq)); nq = qnorm(qmul(qconj(Dc2), Dh)); Dc = Dc2
+        if rc.get('bow'):   # (two fifths of it from the hips)
+            bw = lambda k: np.tile([np.sin(np.radians(rc['bow']) * k / 2), 0, 0, np.cos(np.radians(rc['bow']) * k / 2)], (n, 1)); Dp = qnorm(qmul(bw(0.4), Dp)); tq = qnorm(qmul(bw(0.6), tq)); Dc = qnorm(qmul(Dp, tq))
         if Dc is not Dc0:   # (a changed body carries its shoulders, elbows and head along; of a free clip the hands too)
             go = qnorm(qmul(Dc, qconj(Dc0))); carry = lambda p: X['hip'] + qrot(go, p - hip0)
             for k in ('shl', 'shr', 'ell', 'elr', 'hd'): X[k] = carry(X[k])

@@ -117,11 +117,11 @@ the fists' height, reach and speed. Seconds below are take seconds at 60 a secon
 | smithing (done) | 80_71, its quick blows, 2.0 - 7.0 s | two-handed in the take; real hammering (62_07, 62_08, 62_10) is nail tapping of 2 - 8 cm |
 | woodworking (done) | 62_03 "sawing, hand saw", 8 - 19 s | over 20 true saw strokes |
 | fishing (done) | 80_12 "fishing", 3.5 - 8.5 and 17.3 - 21 s | two casts with step and weight; also 79_34, 79_35 |
-| tailoring | 79_05, 80_04 "sewing" | very good |
+| tailoring (done) | 79_05, 80_04 "sewing" | very good |
 | cooking | 80_16 "mixing batter" 5 - 18 s, 79_13 | good: bowl in the left arm; for a pot only the right hand's stirring |
 | alchemy | the same two | fair to good: stirring for grinding |
-| leatherworking | 80_32, 79_09 slicing; 79_10, 80_02 | good to fair: a knife at a board |
-| jewelcrafting | 62_10 taps at 11 - 14, 19.5 - 22.6, 28 - 31 s; 62_07 | good: small hammer taps |
+| leatherworking (done) | 80_32, 79_09 slicing; 79_10, 80_02 | good to fair: a knife at a board |
+| jewelcrafting (done) | 62_10 taps at 11 - 14, 19.5 - 22.6, 28 - 31 s; 62_07 | good: small hammer taps |
 | herbalism | 80_09 "planting" 11.5 - 23 s; 79_27, 80_20 standing | good: bent to the ground, both hands |
 | skinning | 80_09's bent body; or Quaternius UAL1 `Fixing_Kneeling` (CC0) | fair: no true take |
 | enchanting | none found | keep the keys (or a UAL `Spell_Simple_*` body) |
