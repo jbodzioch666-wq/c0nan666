@@ -11,7 +11,7 @@
  *   AFKBenchWork.parts(T, trade)              -> [{ mat, g }]: the still geometry alone, by material
  *   AFKBenchWork.tick(o)                      each frame of a hero at such a bench (work3d's update, its last line): the tier's colour, the
  *                                             thread from needle to cloth, and how far this body's left hand is to be lifted to lie on the piece
- *                                             (the house's sewing table has a cloth of its own, houserooms3d.js: only the hand's lift there)
+ *                                             (the house's sewing table has a cloth of its own, house_loom3d.js: only the hand's lift there)
  *   AFKBenchWork.info()                       (tests) { trade, shown, tier, thread, lift, gap }
  *
  * Everything is in a frame of its own: the point where tool and work meet (work3d's STATION, a key's `p`) is x 0, z 0; +x the hero's left,

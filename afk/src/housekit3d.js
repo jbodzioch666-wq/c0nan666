@@ -2,8 +2,7 @@
  * DEPTHCRAWL AFK - housekit3d.js  (the hero's house: how a room is written, and the one hand all rooms are built by)
  * ==========================================================================
  * The house is a row of big rooms, shown one at a time (house3d.js: which is shown, the way through the doors, the pieces in and out). A room is a file
- * of its own, house_<id>3d.js, that calls AFKHouse.room once; nothing else has to be touched. A room not written yet is shown by houserooms3d.js's old
- * content in the new shell.
+ * of its own, house_<id>3d.js, that calls AFKHouse.room once; nothing else has to be touched.
  *
  *   AFKHouse.room('hearth', {
  *     wing: 'timber' | 'stone',                          its walls, frame and light
@@ -21,7 +20,7 @@
  *                                                        (metres; narrow: on a phone). May be a function(lv)
  *     stand(lv, d) -> { x, z, yaw, via, seat, book, home | trade + at },              what the hero does there (house3d.js HOME: warm, carry, rub, pet, read ...)
  *     work: { <trade>: { at: [x, z], yaw, via, view, look, tall, reach, low } },      where tool and work meet for a trade worked for real in it; the hero stands by
- *                                                        work3d's own reckoning. view as above; without: round the hero (look, tall ... as WORK in houserooms3d.js)
+ *                                                        work3d's own reckoning. view as above; without: round the hero (look: moved, tall: more above)
  *     aisle: z,                                          the way they walk along
  *     tick(P, d) {},                                     each frame it is shown
  *     middle: x,                                         where the dust sheets lie and the hero stands while it is not built (left out: 0)

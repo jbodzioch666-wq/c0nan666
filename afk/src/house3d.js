@@ -2,8 +2,7 @@
  * DEPTHCRAWL AFK - house3d.js  (the hero's house as a 3D place of places3d.js: which room is shown, the way from room to room, pieces in and out)
  * ==========================================================================
  * Thirteen big rooms, one shown at a time, all built about the same origin: the trades' own (work3d.js STATION), so a town place's pieces and contact
- * points hold as they are. How a room is written, and all that they share: housekit3d.js (read its header first). A room that has no file of its own
- * yet is houserooms3d.js's content in the shared shell: old(), at the end.
+ * points hold as they are. How a room is written, and all that they share: housekit3d.js (read its header first); each room is a file of its own, house_<id>3d.js.
  *
  * What it does with them
  *   P.focus   what is asked for (a room's id, or 'work:<trade>'); P.h.shown the room that is seen
@@ -17,12 +16,11 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  if (!window.AFKPlaces || !window.AFKJoinery || !window.AFKHouseRooms || !window.AFKHouse) return;
-  var D = window.AFK_DATA, J = window.AFKJoinery, IDS = D.ROOM_IDS, U = window.AFKPlaces.UPM, PI = Math.PI, HR = window.AFKHouseRooms, HS = window.AFKHouse, KIT = HS.kit, CANDLE = KIT.CANDLE;
+  if (!window.AFKPlaces || !window.AFKJoinery || !window.AFKHouse) return;
+  var D = window.AFK_DATA, J = window.AFKJoinery, IDS = D.ROOM_IDS, U = window.AFKPlaces.UPM, PI = Math.PI, HS = window.AFKHouse, KIT = HS.kit, CANDLE = KIT.CANDLE;
   var LOOK = { fog: 0x2a2026, near: 40, far: 220 }, YARD = { garden: 1, kennel: 1 };
   var DEF = {}, WORK = {}, WORKROOM = {}, spots = {};
   function roomOf(focus) { var w = /^work:(.*)$/.exec(focus || ''); return w && WORKROOM[w[1]] || (DEF[focus] ? focus : 'hearth'); }
-  function maxOf(id) { return D.ROOMS[id].max; }
 
   // ------------------------------------------------------------------ what stands in a room
   function lister(C) {
@@ -271,21 +269,6 @@
   };
   if (window.AFKWork) for (var hm in HOME) { HOME[hm].kind = 'loop'; HOME[hm].at = null; HOME[hm].tool = null; window.AFKWork.MOTIONS['home_' + hm] = HOME[hm]; }
   var STOOL = { gnome: 0.22, halfling: 0.18, dwarf: 0.1 };   // (the footstool a short hero rests the feet on, metres)
-  var STAND = {
-    hearth: function (lv) { return lv >= 2 ? { x: -1.33, z: -1.62, yaw: 0.95, seat: 0.545, via: [[-0.75, -1.1]] } : { x: 0.38, z: -1.75, yaw: -2.35, home: 'warm', via: [[0.45, -0.9]] }; },
-    larder: function () { return { x: 0.68, z: -1.4, yaw: -0.35, home: 'carry', via: [[0.68, -0.75]] }; },
-    armoury: function () { return { x: -1.74, z: -2.48, yaw: 1.35, home: 'rub', via: [[-1.8, -0.7], [-1.8, -1.9]] }; },
-    forge: function () { return { trade: 'smithing', at: [0.62, -1.75], yaw: 0, via: [[1.1, -0.8], [1.08, -2.3]] }; },
-    workshop: function () { return { trade: 'woodworking', at: [-1.25, -1.95], yaw: PI / 2, via: [[-1.75, -0.8]] }; },
-    loom: function (lv) { return lv >= 3 ? { trade: 'tailoring', at: [1.3, -1.6], yaw: 0, via: [[0.5, -0.8], [0.52, -2.1]] } : { x: -0.55, z: -1.3, yaw: PI + 0.12, seat: 0.5, via: [[-0.55, -0.85]] }; },
-    still: function () { return { trade: 'alchemy', at: [0.45, -1.95], yaw: 0, via: [[-0.5, -0.8], [-0.5, -2.3]] }; },
-    garden: function () { return { x: -0.24, z: -1.8, yaw: -PI / 2 - 0.5, trade: 'herbalism', via: [[-0.2, -0.8]] }; },
-    kennel: function (lv, d) { return { x: 0.02, z: -1.28, yaw: 1.42, home: d.pet === 'hawk' ? 'hawk' : d.pet === 'bear' ? 'petup' : 'pet', via: [[-0.1, -0.7]] }; },
-    library: function (lv) { return lv >= 4 ? { x: -1.35, z: -1.55, yaw: 0.85, seat: 0.545, book: true, via: [[-0.8, -1.0]] } : { x: -1.3, z: -1.55, yaw: 0.5, home: 'read', book: true, via: [[-1.3, -0.8]] }; },
-    vault: function () { return { x: 1.62, z: -2.12, yaw: 0, home: 'count', via: [[1.0, -0.8], [1.02, -2.05]] }; },
-    trophy: function () { return { x: -1.72, z: -1.15, yaw: 2.35, home: 'muse', via: [[-1.72, -0.7]] }; },
-    shrine: function () { return { x: -0.72, z: -1.6, yaw: 2.75, home: 'pray', via: [[-0.72, -0.8]] }; }
-  };
   function standOf(P, id, lv, d) {
     var F = DEF[id], s = lv && d.open ? F.stand(lv, d) : { x: (F.middle || 0) - 1.55, z: -0.85, yaw: 0.9, home: 'plan' }, sm = STOOL[d.people] || 0, x = s.x, z = s.z, yaw = s.yaw, o = { clip: s.seat ? 'sit' : 'ease', trade: s.trade || (s.home ? 'home_' + s.home : null), tier: 6, book: !!s.book };
     if (s.at && P) { var w = P.workAt(s.trade, { x: s.at[0] * U, z: s.at[1] * U }, yaw); if (w) { x = w.x / U; z = w.z / U; o.lift = w.lift || 0; } else { x = s.at[0]; z = s.at[1] - 0.65; } }
@@ -321,32 +304,8 @@
     put(P.hold.basket, H && H.trade === 'home_carry', 0.45 * k * (k < 0.9 ? 0.92 : 1), 0.2 * k, 0); P.hold.basket.scale.setScalar(U * (0.4 + 0.6 * k));
     put(P.hold.stool, sit && H.foot > 0.01, 0, 0.21 * Math.max(0.62, k), 0); if (sit && H.foot > 0.01) P.hold.stool.scale.set(U, H.foot, U);
   }
-  // ------------------------------------------------------------------ rooms not written yet: houserooms3d.js in the shared shell
-  // win: [middle, width, foot, top]
-  var OLD = {
-    larder: { win: [1.35, 0.6, 1.35, 2.05], floor: 'flags' }, armoury: {}, forge: { win: [1.5, 0.7, 1.2, 2.1], floor: 'flags' }, workshop: { win: [0.1, 1.1, 1.05, 2.15] }, loom: { win: [-0.55, 1.9, 0.85, 2.25] },
-    still: { win: [0.75, 0.7, 1.2, 2.1], floor: 'flags' }, garden: { yard: true }, kennel: { yard: true }, library: { wing: 'stone', win: [0.05, 0.8, 0.95, 2.45], floor: 'boards' }, vault: { wing: 'stone' }, trophy: { wing: 'stone', floor: 'boards' }, shrine: { wing: 'stone' }, hearth: { win: [1.55, 0.8, 1.0, 2.1] }
-  };
-  function old(id) {
-    var Q = OLD[id], w = Q.win, X = 3.3, V = { at: [0, 1.15, -1.55], from: [0.25, 1.88, 5.35], w: 4.5, h: 2.62 }, work = {}; for (var t in HR.WORK) if (HR.WORK[t].room === id) work[t] = HR.WORK[t];
-    return { id: id, old: true, wing: Q.wing || 'timber', yard: Q.yard, size: { x0: -X, x1: X, zb: HR.ZB, h: HR.H }, step: function (lv) { return lv < 2 ? 1 : lv < maxOf(id) ? 2 : 3; }, level: HR.ROOMS[id], view: V, stand: STAND[id], work: work, aisle: -0.7,
-      shell: function () { var o = { win: w ? [[w[0], (w[2] + w[3]) / 2, w[1], w[3] - w[2]]] : [], posts: [-2.35, 2.35], light: function (x, z) { return 0.62 + 0.4 * KIT.bell(x, w ? w[0] : 0, 1.8) * KIT.bell(z, -1.6, 1.6); } }; if (Q.floor) o.floor = Q.floor; return o; },
-      light: Q.yard ? function () { return { hemi: [0xc4bccc, 0x5a4630, 0.62], key: [0xffd8a4, 0.75], rim: [0xffb880, 0.6], torch: 0.16, sun: 0.4 }; } : null, walls: Q.yard ? yard.bind(null, id) : null };
-  }
-  // the yard between the wings, under the evening sky: its wall of field stones, flags and soil, on one side the house's own wall with the way in
-  function yard(id, r, lv, d) {
-    var C = r.C, zb = C.zb, L = id === 'garden', a = L ? C.x0 : -9, b = L ? 9 : C.x1, S = { shell: true }, hh = 1.75;
-    r.make('shell:ground', function (B) {
-      B.face('earth', { to: '+y', a0: -60, a1: 60, b0: -70, b1: 7, at: -0.05, step: 5, ao: function () { return 1.6; } }); B.face('flags', { to: '+y', a0: a, a1: b, b0: -1.12, b1: 4, at: -0.003, step: 0.4, grain: 2, ao: function () { return 1.5; } }); B.face('soil', { to: '+y', a0: a, a1: b, b0: zb, b1: -0.82, at: 0.001, step: 0.4, ao: function (x, y, z) { return 0.8 + 0.5 * Math.min(1, (z - zb) / 0.8); } });
-      for (var i = 0; i < 5; i++) B.cyl('old', 0.025, 0.03, 0.95, L ? 2.6 : -2.6, 0.47, zb + 0.25 + i * 0.5, 0, 0, 0, { seg: 8 }); for (i = 0; i < 6; i++) B.box('old', 0.022, 0.07, 2.2, (L ? 2.6 : -2.6) + (i % 2 ? 0.02 : -0.02), 0.16 + i * 0.13, zb + 1.25);
-    }, S);
-    r.make('shell:wall', function* (B) { B.face('joint', { to: '+z', a0: a, a1: b, b0: 0, b1: hh, at: zb - 0.02 }); yield* KIT.wall(B, a, b, 0, hh, zb, [], function (x, y) { return 0.8 + 0.35 * Math.min(1, y / 0.6); }, true); for (var x = a; x < b - 0.05; x += 0.42) B.box('stone', 0.41, 0.09, 0.42, x + 0.21, hh + 0.04 + B.R() * 0.012, zb - 0.12, 0, (B.R() - 0.5) * 0.04, 0); }, S);
-    r.make('shell:side', function* (B) { var s = L ? -1 : 1, x = L ? C.x0 : C.x1; yield* KIT.sideOf(B, Object.assign({}, C, { light: function () { return 1.2; }, wing: L ? 'timber' : 'stone' }), s, L ? 'still' : 'library', 2, d); for (var i = 0; i < 9; i++) B.box('dark', 0.62, 0.05, 0.62, x - s * 0.1, C.h + 0.03 + (i % 2) * 0.012, zb + 0.3 + i * 0.63, 0, 0, s * 0.32); }, S);
-    r.obj('shell:grass', function (e) { var K = e.K, R = K.rng(77), n = 4200, A = new Float32Array(n * 4), Bb = new Float32Array(n * 4), k; for (k = 0; k < n; k++) { var x = a + 0.1 + R() * (b - a - 0.2), z = zb + 0.05 + R() * 2.25; A.set([x * U, 0, z * U, R()], k * 4); Bb.set([0.025 + R() * (z < zb + 0.3 ? 0.11 : 0.04), 0.006 + R() * 0.005, R() * 6.283, 0.2 + R() * 0.3], k * 4); } var g = new e.T.Group(); g.add(K.S.grass(A, Bb, { tint: [0.78, 0.8, 0.5], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.66, 0.4] })); g.scale.setScalar(1 / U); return g; }, { shell: true, cast: false });
-    r.obj('shell:trees', function (e) { var g = new e.T.Group(); g.scale.setScalar(1 / U); g.add(e.K.trees((L ? [[-0.8, -5.2, 0.42, 21], [2.6, -5.6, 0.45, 25], [4.8, -7.2, 0.6, 31]] : [[-3.4, -5.6, 0.45, 24], [-0.6, -5.3, 0.42, 25], [1.6, -7.2, 0.58, 31]]).map(function (q) { return { kind: 'oak', x: q[0] * U, z: q[1] * U, scale: q[2], seed: q[3] }; }), { tint: [1.0, 0.92, 0.62], bark: [0.62, 0.52, 0.46] })); return g; }, { shell: true, cast: false });
-  }
   HS.list = listOf; HS.rooms = DEF;
-  IDS.forEach(function (id) { add(id, old(id)); }); HS.onRoom(function (id) { if (DEF[id]) add(id, HS.ROOMS[id]); });
+  HS.onRoom(function (id) { add(id, HS.ROOMS[id]); });
 
   // ------------------------------------------------------------------ the place
   window.AFKPlaces.add('house', {

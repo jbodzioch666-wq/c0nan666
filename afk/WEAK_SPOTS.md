@@ -407,4 +407,5 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - On a phone only the right half of either room is seen: of the hall one bank of trophies and part of the fire, of the vault neither the grille nor the chests.
 - In the vault the coins the hero counts do not move; the door does not swing, it stands open from level 5.
 - The gilding of the kit (`gold`) is pale in strong light.
+- Four pieces of the old small house are used by no room any more (art/props dog_kennel, herb_bed, herb_box, loom_big; 2.7 MB): they could go when room is needed on the phone link.
 - On a page a few seconds old going to the hall drops frames of 0.3 s: the fight's figures and the hero's body are still being made then (the same with no finds); on a settled page the worst was 17 ms.

@@ -746,7 +746,7 @@ test('tempering', async () => {
   await waitFn(page, () => /Wyrdstone Shard/.test(document.querySelector('#page').textContent));
 });
 
-// the house as a 3D place (places3d.js, house3d.js, houserooms3d.js) on a page of its own
+// the house as a 3D place (places3d.js, house3d.js, house_*3d.js) on a page of its own
 test('house3d', async () => {
   const { c, p } = await newPage();
   try {
