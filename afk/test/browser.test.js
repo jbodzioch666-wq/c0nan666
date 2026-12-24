@@ -323,7 +323,7 @@ test('trade-pages', async () => {
     const before = await page.evaluate(() => (__afk.scene.info().counts.craft || 0) + (__afk.scene.info().counts.gather || 0));
     await page.click('#page [data-act="' + (isNode ? 'gather' : 'craft') + '"][data-id="' + id + '"]');
     await waitFn(page, (id) => __afk.state.tasks[0] && (__afk.state.tasks[0].node === id || __afk.state.tasks[0].recipe === id), id, 5000);
-    const want = await page.evaluate((t) => AFKScene.WORK_REGION[t], t);
+    const want = await page.evaluate((t) => t === 'skinning' ? AFKQuarry.region(1) : AFKScene.WORK_REGION[t], t);   // (each hunting ground is a land of its own)
     await waitFn(page, (r) => __afk.scene.info().region === r && __afk.scene.info().sceneryReady, want, 60000);
     await waitStage(page, false);
     await waitFn(page, (b) => (__afk.scene.info().counts.craft || 0) + (__afk.scene.info().counts.gather || 0) > b, before, 40000);
