@@ -1548,7 +1548,8 @@
     }
     function hideAt(station, st, rot, S, pc, sz) {
       var H = station.hide || (station.hide = { }), i, k; lastHide = H;
-      if (!station.fig || !station.fig.ready) return;
+      var lie = station.lie && station.lie(); if (!lie && (!station.fig || !station.fig.ready)) return;   // (lie: quarry3d.js's animal, laid where the knife goes in: it is not turned or moved)
+      if (H.lie !== lie) { H.lie = lie; H.set = false; }
       if (!H.set || H.sz !== sz) {
         // (u across, w ahead of the usual contact, in the hero's own directions; cells of 4 cm: the highest and the nearest skin of each)
         var c = Math.cos(rot), s = Math.sin(rot), C = 0.04, ls = fullKey(S, 'R', sz).l, key = function (u, w) { return Math.round(u / C) + ',' + Math.round(w / C); };
@@ -1571,19 +1572,21 @@
           }
           return b0;
         };
-        if (!H.set) {
+        if (lie) H.pts = lie;
+        else if (!H.set) {
           if (!(station.calm >= 40)) return;
           H.pts = hidePts(station.fig.h.object3D, 3000);
           // (nobody has seen it yet: it is turned to lie with its flank to the hero)
           var yaw = 0; for (k = 0; k < 16; k++) { var b1 = read(turned(H.pts, k * Math.PI / 8)); if (b1 && (!best || b1.cost < best.cost - 1e-6)) { best = b1; yaw = k * Math.PI / 8; } }
           station.fig.h.object3D.rotation.y += yaw; H.pts = turned(H.pts, yaw);
         }
-        H.set = true; H.sz = sz; best = read(H.pts);
+        H.set = true; H.sz = sz; best = read(H.pts); if (lie) best = { u: 0, w: 0 };
         H.u = best ? best.u : 0; H.w = best ? best.w : 0; H.l = [0, 0, 0];
         // (a low beast: knife and chest go down to it)
         H.r = best ? Math.max(-0.11, Math.min(0, topAt(H.u, H.w + 0.04) - 0.15)) : 0;
         // the left hand: straight down on the skin, a little further in where there is none under it yet
         if (best) for (k = 0; k <= 6; k++) { var lw = ls[2] - pc[2] + k * 0.025, ty = topAt(H.u + ls[0] - pc[0], H.w + lw); if (ty > 0.09) { H.l = [0, Math.max(-0.09, Math.min(0.06, ty + 0.008 - ls[1])), k * 0.025]; break; } }
+        if (lie) { H.y = topAt(0, 0.04); H.k = 1; return; }
         var mx = -(H.u * c + H.w * s), mz = H.u * s - H.w * c, o = station.fig.h.object3D.position; o.x += mx; o.z += mz; H.pts.forEach(function (p) { p[0] += mx; p[2] += mz; }); H.k = 1;
       }
     }
@@ -1617,7 +1620,7 @@
         pose: stat.pose, dt: stat.dt || 0, clip: stat.clip || null, take: K2 && K2.mo && K2.mo.tabs ? [K2.mo.ti, K2.mo.tabs.filter(Boolean).length] : null, tableMs: stat.tableMs || 0, tableTop: stat.tableTop || 0, table: !!(fig && fig.afkWork && fig.afkWork.mo && fig.afkWork.mo.tab && fig.afkWork.tk >= 1), deep: (function () { var K9 = fig && fig.afkWork, F9 = K9 ? bodyFit(fig, K9.r) : null; return F9 ? [armIn(F9, K9.r.arms[0]), armIn(F9, K9.r.arms[1])] : null; })(), key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
         tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
         off: K2 && K2.off ? { name: K2.off.name, art: !!K2.off.art } : (S && S.off && stat.pose ? { name: S.off, art: false, missing: true } : null),
-        hide: S && S.hide && lastHide && lastHide.set ? { u: +lastHide.u.toFixed(3), w: +lastHide.w.toFixed(3), l: lastHide.l.map(function (x) { return +x.toFixed(3); }), k: +lastHide.k.toFixed(2) } : null,
+        hide: S && S.hide && lastHide && lastHide.set ? { u: +lastHide.u.toFixed(3), w: +lastHide.w.toFixed(3), l: lastHide.l.map(function (x) { return +x.toFixed(3); }), k: +lastHide.k.toFixed(2), y: lastHide.y == null ? null : +lastHide.y.toFixed(3), r: +(lastHide.r || 0).toFixed(3) } : null,
         fish: K2 && K2.fl && K2.fl.on ? { phase: K2.fl.phase || null, float: [+K2.fl.pos.x.toFixed(3), +K2.fl.pos.y.toFixed(3), +K2.fl.pos.z.toFixed(3)], water: WATER_Y, at: [STATION.fishing.x, STATION.fishing.z] } : null,
         clothes: S && stat.pose ? { trade: trade, chest: CLOTHES[trade].fam, hat: K2 && K2.hat ? CLOTHES[trade].hat : null, tilt: K2 && K2.hat ? K2.hat.tilt || 0 : 0, apron: K2 && K2.apron ? CLOTHES[trade].apron : null } : null,
         art: Object.assign({}, ART_ST)

@@ -487,7 +487,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/sound.js`, `src/scenery3d.js`, `src/trees3d.js`, `src/plants3d.js`, `src/smithy3d.js`, `src/finecraft3d.js`, `src/workshops3d.js`, `src/benchwork3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/sound.js`, `src/scenery3d.js`, `src/trees3d.js`, `src/plants3d.js`, `src/smithy3d.js`, `src/finecraft3d.js`, `src/workshops3d.js`, `src/quarry3d.js`, `src/benchwork3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier, cls), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -979,6 +979,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     (one loaded at a time), a notch where the axe lands, chips of its colour. Made by `tools/afk-trees/` (README, also for other plants). Test `trees`.
   - `plants3d.js` (AFKPlants): what herbalism picks (2026-12-24): 12 herbs, 12 fibre plants after their icons (`afk/art/plants/<node>.js`), in the field, as a sheaf in the left fist (`hold`), as a bed for any place (`bed`;
     house3d `r.plants`, the Herb Garden's bed he works at). Contexts carry `node`. Made by `tools/afk-plants/` (README). Test `plants`.
+  - `quarry3d.js` (AFKQuarry): skinning's 12 lands (`LANDS`, regions `afkHunt1..12`) and animals (`BEASTS`, `afk/art/quarry/skin<t>.js`, one loaded at a time), after the nodes' names and hides (2026-12-24).
+    `tools/afk-quarry/pack.py` lays an animal so its skin is at the knife's point (`TIP`). For new ones use a picture of it belly down, legs folded (README). Test `quarry` [--cls=pyro,reaver].
   - `smithy3d.js`: the place `afkSmithy`, a blacksmith's shop of its own (2026-12-24; the anvil stands where work3d has it). `AFKJoinery.mats(K, only)` makes just the surfaces asked for.
   - `finecraft3d.js` (AFKFinecraft): the places `afkLoom`, a tailor's shop, and `afkJeweller`, a jeweller's workshop (2026-12-24; no longer in scenery3d.js). `set(tier | null)`: the tier's cloth and stones.
     Props that are not there on a cold start come in later.

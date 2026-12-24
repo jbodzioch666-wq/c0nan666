@@ -2580,6 +2580,48 @@ test('plants', async () => {
   notes.push('plants: ready after ' + times.join(', ') + ' ms; the sheaf ' + JSON.stringify(h));
 });
 
+// skinning: each of the twelve grounds its own animal and land, the knife in its flank (--cls=a,b: these heroes, at the first, the fifth and the last)
+test('quarry', async () => {
+  await ensure();
+  const bad = [], times = [], only = opt('cls') ? opt('cls').split(',') : null, all = Array.from({ length: 12 }, (_, i) => 'skin' + (i + 1));
+  const ready = async (p, node) => { await waitWork(p, 'skinning'); await waitFn(p, (n) => { const i = __afk.scene.info(); return i.sceneryReady && i.region === 'afkHunt' + n.slice(4) && i.quarry && i.quarry.beast === n && i.quarry.shown && !i.quarry.building && i.station.key === 'skinning' + n.slice(4) && i.work.hide; }, node, 30000); };
+  const set = (p, node) => p.evaluate((node) => { const S = __afk.state; S.hero.lvl = 90; for (const k in S.trades) S.trades[k].lvl = 90; AFK.clearTasks(S); const r = AFK.setTask(S, { type: 'gather', node }); if (!r.ok) throw new Error(r.why); }, node);
+  // where the point of the knife is as it lands (a blow of the full motion: the first can fall while he is still easing down out of his stance), from the nearest of the hide's points; the left hand's fist over the hide
+  const cut = (p) => p.evaluate(() => new Promise((res) => { const s = __afk.scene, t0 = performance.now(); let tl = t0, i0 = s.info().work.impacts; const f = () => { const w = s.info().work; if (w.blend < 1) i0 = w.impacts; if (w.impacts > i0 && w.tip || performance.now() - t0 > 9000) { let d = 9; for (const q of AFKQuarry.lie()) d = Math.min(d, Math.hypot(q[0] - w.tip[0], q[1] - w.tip[1], q[2] - w.tip[2])); return res({ d, hits: w.impacts - i0, y: w.hide.y, err: Math.max(...w.err), t: w.t, blend: w.blend, late: performance.now() - tl }); } tl = performance.now(); requestAnimationFrame(f); }; f(); }));
+  const look = async (cls, node, first) => {
+    if (first) await workHero(page, cls);
+    await set(page, node); await ready(page, node);
+    const q = await page.evaluate(() => { const s = __afk.scene, i = s.info(); return { q: i.quarry, lights: i.lights, fig: i.station.fig, roots: s.scene.children.filter((o) => /^afkQuarry:/.test(o.name)).map((o) => o.name).join() }; }), c = await cut(page), who = cls + ' ' + node + ': ';
+    times.push(q.q.readyMs); if (q.q.fallback || q.fig) bad.push(who + 'the old carcass'); if (q.roots !== 'afkQuarry:' + node) bad.push(who + 'in the scene ' + q.roots);
+    if (lights !== q.lights) bad.push(who + 'lights ' + lights + ' -> ' + q.lights);
+    if (!c.hits || c.d > 0.045) bad.push(who + 'the knife ' + (c.d * 203).toFixed(1) + ' cm from the hide');   // (its points are about 3 cm apart)
+    if (c.err > 0.03) bad.push(who + 'a hand short by ' + c.err);
+    notes.push(who + 'knife to the hide ' + (c.d * 203).toFixed(1) + ' cm, hands ' + (c.err * 203).toFixed(1) + (c.d > 0.03 ? ' (' + [c.t, c.blend, Math.round(c.late)].join() + ')' : ''));
+  };
+  await workHero(page, (only || ['warden'])[0]); const lights = await page.evaluate(() => __afk.scene.info().lights);
+  if (only) { for (const cls of only) { let first = true; for (const n of ['skin1', 'skin5', 'skin12']) { await look(cls, n, first); first = false; } } }
+  else {
+    check((await page.evaluate(() => Object.keys(AFK_DATA.NODES).filter((k) => AFK_DATA.NODES[k].trade === 'skinning').length)) === 12, 'twelve nodes');
+    for (const n of all) await look('warden', n);
+    await shot(page, '83-quarry-wyrm');
+    check(new Set(await page.evaluate(() => Object.values(AFKQuarry.BEASTS).map((b) => b.what))).size === 12, 'twelve animals');
+  }
+  // away: nothing of it left
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'ore1' }); });
+  await waitWork(page, 'mining');
+  await waitFn(page, () => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^afk(Quarry|Hunt)/.test(o.name)) n++; }); return !n && !__afk.scene.info().quarry && !Object.keys(window.AFKArt).some((k) => /^quarry_/.test(k)); }, null, 10000);
+  check((await page.evaluate(() => __afk.scene.info().lights)) === lights, 'lights after');
+  // a missing file: the old carcass
+  if (!only) {
+    const e0 = errors.length, { c, p } = await newPage(); try {
+      await p.route('**/art/quarry/skin2.js', (r) => r.abort()); await p.goto(URL); await waitFn(p, () => !!(window.__afk && __afk.scene && __afk.ui)); await workHero(p, 'warden'); await set(p, 'skin2');
+      await waitWork(p, 'skinning'); await waitFn(p, () => { const i = __afk.scene.info(); return i.sceneryReady && i.quarry && i.quarry.fallback && i.station && i.station.fig && i.work.hide; }, null, 30000);
+      const mine = errors.splice(e0); errors.push(...mine.filter((e) => !/art\/quarry\/skin2\.js|ERR_FAILED/.test(e)));   // (the file held back on purpose, nothing else)
+    } finally { await c.close(); }
+  }
+  check(!bad.length, bad.join(' | ')); notes.push('quarry: ready after ' + times.join(', ') + ' ms');
+});
+
 test('chop-motion', async () => {
   await ensure();
   const bad = [];

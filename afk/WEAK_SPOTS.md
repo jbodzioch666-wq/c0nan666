@@ -71,10 +71,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     such a card, a little bluer than those in the field. Bitterroot shows its roots only from near: in the banner it is mostly its leaves. Silkweed's pods are too small to tell apart in the banner. The flecks are the
     game's small squares, in the plant's colour. In the herb garden at home the bed that is picked has a browner frame than its neighbours, and nothing but the picked plant.
   - An arm near full stretch with its wrist folded has two answers (elbow bent, or arm straight): body3d's solver can go from one to the other in a frame. The strokes keep clear of it; a new clip can meet it.
-  - Skinning still plays its hand-made kneel: a recorded crouch was tried and was no better (no free take kneels with a living body). The beast is turned
-    and moved unseen so that its flank is at the knife. Left: the first beast (tier 1) is worked at the back of its head; on the smallest beast (jackal) and the biggest (wyrm) the blade works up to about 12 cm off the
-    hide; the left hand hovers over it, 10 to 30 cm from the fist's middle to the skin; on low beasts the feet of the big heroes shift up to 4 cm; the
-    Human's knife hand shows its palm; the wyrm covers the hero when seen from the right of the scene (the camera's drift does not go that far).
+  - Skinning still plays its hand-made kneel: a recorded crouch was tried and was no better (no free take kneels with a living body). Each ground
+    has its own animal since 2026-12-24 (quarry3d.js), laid so that its skin is at the blade as it lands, within about 1.5 cm for all heroes. Left: the left
+    hand hovers near the hide more than it rests on it; on low beasts the feet of the big heroes shift up to 4 cm; the Human's knife hand shows its palm; the
+    animals lie as if asleep (belly down, legs folded: TRELLIS stands an animal up when its picture shows it on its side); the wyrm's hide is coarse from close by
+    (7000 triangles for 5 m), a little of the Gnome is behind it when the camera has drifted far to the right; the ground's square litter is the old floor picture.
   - The performers mimed with empty hands: every tool's angle is made. Mining and smithing both come from one take of "chopping wood"; the
     smith's blows were two-handed there, his left arm with the tongs is the old keys'. The saw plays at half its recorded pace with the stroke
     twice as long (the real one was 10 to 15 cm); in fishing the way of the fists is drawn 40 to 80% beside the head and the reeling is the old keys'.
