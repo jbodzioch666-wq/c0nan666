@@ -971,8 +971,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     armature by DC3D joint names, heat weights, the surcoat / skirt rule 0.82 hips + 0.18 thigh kept off the hands,
     smoothing, rig.json), `pack.py` (the JS file); `run1/2/3.sh` and `view.sh` wrap them.
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"
-    (localStorage `depthcrawl-afk-picture`, on by default). The scene is drawn into a target three.js takes for the screen (`isXRRenderTarget`): same programs, same colours. Only additive light glows (its alpha adds up
-    over 1 in the target): a new sunbeam or coloured patch of light needs `AFKPost.beam(material)`, or the wall under it glows. The pmndrs `postprocessing` library was tried and dropped (pale walls glowed, 300 KB). Test `picture`.
+    (localStorage `depthcrawl-afk-picture`, on by default). The scene is drawn into a target three.js takes for the screen (`isXRRenderTarget`): same programs, same colours. Additive light glows (its alpha adds up
+    over 1 in the target): a new sunbeam or coloured patch of light needs `AFKPost.beam(material)`, or the wall under it glows. A solid thing that shines by itself glows through `AFKPost.shine(material, k, own?)`
+    (2026-12-24; k 0.1-0.6, big bright faces the low end; `own` the GLSL of its light, default its emissive): call it last, after the material's own `onBeforeCompile`, and again on a clone. `AFKPost.lights(object)` does it
+    for a ready DC3D piece. Custom blending must not add up alpha (`blendEquationAlpha = MaxEquation`). Test `gear-glow`. The pmndrs `postprocessing` library was tried and dropped (pale walls glowed, 300 KB). Test `picture`.
   - `motion3d.js` (AFKMotion, used by work3d; loaded before it): recorded motion for the people's rig. A clip is
     `afk/art/motion/<name>.js` (`AFKMotionData[name]`, made offline by `tools/afk-motion/retarget.py` from a CC0 clip and a
     recipe; its README says how to add one): keys around the impact at 0, channels free of any skeleton's sizes (pelvis and
