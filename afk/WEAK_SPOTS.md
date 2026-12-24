@@ -414,3 +414,19 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Things that shine by their own material (the lantern's panes, Worldheart's cracks, lit windows of the market) get no glow of their own, only light drawn on top does.
 - In the forest and on snow the change is hardly seen. The soft shadow is worked out at half size: fine grass gets a little of it all over.
 - The three.js skills of majidmanzarpour/threejs-game-skills (MIT) have recipes worth trying: smoke that fades where it meets the ground, flowing noise for spells.
+
+## The first 20 levels (measured with afk/test/early.js, 2026-12-24)
+
+- Coins pile up: a hero who does everything holds 13,000 at level 10 and 93,000 at 20, and has spent 9,400 of 103,000. Little costs coins before tempering at 24.
+- One night away takes a level 2 hero to 17-18, past most of the first two zones; level 20 comes on the first day of playing twice a day.
+- After level 12 the open quests run dry until about 17-20: the next ones ask for levels the two zones of the band end with.
+- The house opens at hero level 10, but every first room wants planks and bars of tier 3 (Woodworking and Smithing 10); a hero who trains all trades alike has them at 3-6 by level 20. From the market a room is about 1,000 coins.
+- Two guild orders in three (65%) ask for goods of the hero's tier that the trade itself cannot make yet when they appear.
+- Food hardly matters before level 20: 6 meals eaten by the full player, 8 by one who only fights (63% of the time with no food at all).
+- The elites are a wall, then nothing: owlbear 13% won at level 4, 100% at 5 in good gear; a hero who only roams with few pieces of gear loses to it 3-4 times at 9-12.
+- A hero who only fights fills the 40 slots: about 100 pieces are sold by themselves by level 20.
+- Enchanting stays at 1 for a hero who does not fight (essences come from foes); no page says so in its first lines.
+- Crafting one-bar gear and salvaging it still gives about 0.75 essence a bar, a faster way to essences than fights.
+- Crafted armour of tier 1 sells for 2.5 times its material, the amulet 2.8 (tier 3: 1.5-1.65).
+- On the desktop at 1600x900 an idle hero's head can be behind the "No task" card, and between scene and log only the top 300 pixels of a page are seen.
+- On a phone First steps takes 100 pixels of every page; the Hero page's numbers break over two lines ("2.40 / s").
