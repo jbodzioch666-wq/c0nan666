@@ -335,8 +335,8 @@
     const add = (o) => new T.MeshBasicMaterial(Object.assign({ map: spot, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }, o)), pool = new T.Mesh(new T.PlaneGeometry(0.62, 0.42).rotateX(-PI / 2), add({ color: 0x9a7a50 })); pool.position.set(pp[0], h + 0.004, pp[1]); pool.rotation.y = YAW; pool.renderOrder = 2;
     const core = new T.Sprite(new T.SpriteMaterial({ map: spot, color: 0xffd9a0, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); core.position.set(G[0], gy, G[1]); core.scale.setScalar(0.17); return [ball, pool, core];
   }
-  function mouthFire(T) { const [kx, kz] = KILN, hot = tex(T, 64, 64, (x) => { const g = x.createRadialGradient(32, 40, 2, 32, 36, 34); g.addColorStop(0, '#fff0b8'); g.addColorStop(0.3, '#ffb040'); g.addColorStop(0.62, '#e04c0c'); g.addColorStop(1, '#3a0c04'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }), fire = new T.Mesh(new T.PlaneGeometry(0.44, 0.4), new T.MeshBasicMaterial({ map: hot, fog: false })); fire.position.set(kx, 0.69, kz + 0.2); return fire; }
-  function melted(T) { const m = new T.Mesh(new T.CircleGeometry(0.052, 24).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0xffb845, fog: false })); m.position.set(KILN[0] + 0.33, 0.565, KILN[1] + 0.28); return m; }
+  function mouthFire(T) { const [kx, kz] = KILN, hot = tex(T, 64, 64, (x) => { const g = x.createRadialGradient(32, 40, 2, 32, 36, 34); g.addColorStop(0, '#fff0b8'); g.addColorStop(0.3, '#ffb040'); g.addColorStop(0.62, '#e04c0c'); g.addColorStop(1, '#3a0c04'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }), fire = new T.Mesh(new T.PlaneGeometry(0.44, 0.4), AFKPost.shine(new T.MeshBasicMaterial({ map: hot, fog: false }), 0.2)); fire.position.set(kx, 0.69, kz + 0.2); return fire; }
+  function melted(T) { const m = new T.Mesh(new T.CircleGeometry(0.052, 24).rotateX(-PI / 2), AFKPost.shine(new T.MeshBasicMaterial({ color: 0xffb845, fog: false }), 0.3)); m.position.set(KILN[0] + 0.33, 0.565, KILN[1] + 0.28); return m; }
 
   // a face of old brickwork toward us: every brick its own colour, a little in or out; the mortar behind
   function bricks(B, x0, x1, y0, y1, z, ao, far) {

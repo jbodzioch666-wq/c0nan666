@@ -148,7 +148,7 @@
     } } yield;
     const mk = (d) => { const t = new T.DataTexture(d, N, M, T.RGBAFormat); t.colorSpace = T.SRGBColorSpace; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
     const g = new T.PlaneGeometry(1.5, 0.92, N / 2 - 1, M / 2 - 1); g.rotateX(-PI / 2); const P = g.attributes.position, UV = g.attributes.uv; for (let i = 0; i < P.count; i++) P.setY(i, h[Math.round((UV.getY(i)) * (M - 1)) * N + Math.round(UV.getX(i) * (N - 1))]); g.computeVertexNormals();
-    const m = new T.MeshStandardMaterial({ map: mk(co), emissive: 0xffffff, emissiveMap: mk(em), emissiveIntensity: 1.5, roughness: 0.95 }), me = new T.Mesh(g, m); me.name = 'smithy:coals'; return me;
+    const m = new T.MeshStandardMaterial({ map: mk(co), emissive: 0xffffff, emissiveMap: mk(em), emissiveIntensity: 1.5, roughness: 0.95 }), me = new T.Mesh(g, AFKPost.shine(m, 0.2)); me.name = 'smithy:coals'; return me;
   }
   // low flames: upright cards, the fire worked out in the shader
   function flames(T) {
@@ -165,7 +165,7 @@
   // water in the barrel; the bar in the fire, white-hot at its end; the glow in the ash hole
   function water(T, env) { const m = new T.Mesh(new T.CircleGeometry(0.255, 28).rotateX(-PI / 2), new T.MeshStandardMaterial({ color: 0x0a0f12, roughness: 0.08, metalness: 0.2, envMap: env, envMapIntensity: 1.6 })); m.position.set(4.72, 0.652, -2.42); return m; }
   function hotBar(T) {
-    const hot = new T.MeshBasicMaterial({ vertexColors: true, fog: false }), bg = new T.BoxGeometry(0.62, 0.028, 0.034, 20, 1, 1), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3);
+    const hot = AFKPost.shine(new T.MeshBasicMaterial({ vertexColors: true, fog: false }), 0.35), bg = new T.BoxGeometry(0.62, 0.028, 0.034, 20, 1, 1), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3);
     for (let i = 0; i < bp.count; i++) { const u = clamp(0.5 - bp.getX(i) / 0.62), e = sm(0.15, 0.95, u); bc[i * 3] = 0.06 + 1.0 * sm(0.05, 0.6, u); bc[i * 3 + 1] = 0.045 + 0.62 * e * e; bc[i * 3 + 2] = 0.04 + 0.22 * e * e * e; } bg.setAttribute('color', new T.BufferAttribute(bc, 3));
     const bar = new T.Mesh(bg, hot); bar.position.set(FX + 0.34, BED + 0.13, FZ - 0.5); bar.rotation.set(0, -0.75, 0.1); return bar;
   }

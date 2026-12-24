@@ -143,7 +143,7 @@
   }
   // an iron lantern with amber panes hung from (x, y, z): a chain, the cage, its glow and its lamp
   function lantern(P, x, y, z, len, k, into) {
-    var T = P.T, g = new T.Group(), I = iron(P), pane = P.rlPane || (P.rlPane = new T.MeshStandardMaterial({ color: 0x8a5a20, emissive: 0xff9a3a, emissiveIntensity: 1.7, roughness: 0.4 }));
+    var T = P.T, g = new T.Group(), I = iron(P), pane = P.rlPane || (P.rlPane = AFKPost.shine(new T.MeshStandardMaterial({ color: 0x8a5a20, emissive: 0xff9a3a, emissiveIntensity: 1.7, roughness: 0.4 }), 0.14));
     var add = function (geo, m, y0, x0, z0) { var q = new T.Mesh(geo, m); q.position.set(x0 || 0, y0, z0 || 0); g.add(q); return q; };
     for (var i = 0; i * 0.022 < len; i++) { var l = add(new T.TorusGeometry(0.0095, 0.0026, 5, 10), I, -i * 0.022); l.scale.y = 1.45; if (i & 1) l.rotation.y = Math.PI / 2; }
     var y0 = -len;
@@ -302,7 +302,7 @@
       for (x = -4.5 * SX; x < 4.5 * SX; x += 0.39) K.beam(wd, x - 0.028, HB + 0.36, ZB - 0.5, x + 0.028, HB + 0.44, ZF + 0.6, function () { return 0.45; });
       K.roof({ mat: wd, x0: -4.6 * SX, x1: 4.6 * SX, z0: ZB - 0.6, z1: ZF + 0.7, step: 0.6, uv: 1.4, y: function () { return HB + 0.445; }, ao: function () { return 0.34; } }); yield;
       // the houses across the lane behind: a stone foot, timber and plaster over it, lit windows, steep roofs
-      var lit = new T.MeshBasicMaterial({ color: 0xffb45a }), dim = new T.MeshBasicMaterial({ color: 0x1c1a22 }), roof = K.mat('graveyard', 'tombRoof', { vc: true, tint: [0.34, 0.3, 0.32] }), hx = -14.5, n = 0; yield;
+      var lit = AFKPost.shine(new T.MeshBasicMaterial({ color: 0xffb45a }), 0.1), dim = new T.MeshBasicMaterial({ color: 0x1c1a22 }), roof = K.mat('graveyard', 'tombRoof', { vc: true, tint: [0.34, 0.3, 0.32] }), hx = -14.5, n = 0; yield;
       while (hx < 14) {
         var w = 2.2 + R() * 1.1, h1 = 1.15, h2 = 2.35 + R() * 0.5, z = -4.4 - R() * 0.5, m = pl[n % 2], sh = function () { return 0.62; };
         K.block(stn, hx, 0, z - 1.6, hx + w, 0.42, z + 0.03, sh); K.block(m, hx, 0.42, z - 1.6, hx + w, h2, z, function (a, y) { return 0.5 + 0.12 * Math.min(1, y); });

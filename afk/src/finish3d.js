@@ -365,5 +365,8 @@
   }
   function beat(m, t) { var U = m.userData.fin; if (U && U.uFinS4.value.w > 0) U.uFinG.value.z = 0.78 + 0.22 * Math.sin(t * 1.5) + 0.05 * Math.sin(t * 5.3 + 1.1); }
 
-  window.AFKFinish = { get: get, famOf: famOf, apply: apply, edges: edges, beat: beat, FAMILIES: FAMILIES, CLOTH: CLOTH, HUE: HUE, OVER: OVER, AS_MADE: AS_MADE };
+  // (its own light, for the picture's glow (AFKPost.shine): the cracks and the hot trim with their pulse; not the starmetal's specks)
+  var OWN = 'vec3(fHot * uFinG.z)', SHINE = 0.42;
+
+  window.AFKFinish = { OWN: OWN, SHINE: SHINE, get: get, famOf: famOf, apply: apply, edges: edges, beat: beat, FAMILIES: FAMILIES, CLOTH: CLOTH, HUE: HUE, OVER: OVER, AS_MADE: AS_MADE };
 })();

@@ -41,12 +41,12 @@
     var P = function (name, mat) { mat.name = name; M[name] = { m: mat, s: [1, 1] }; };
     P('glass', new T.MeshStandardMaterial({ color: 0x9fb8b0, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.2, envMap: K.envTex(), envMapIntensity: 1.0, depthWrite: false, vertexColors: true }));
     P('potion', new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.8 }));
-    P('glow', new T.MeshStandardMaterial({ color: 0x3a1a08, emissive: 0xffa040, emissiveIntensity: 1.7, vertexColors: true }));
-    P('ember', new T.MeshStandardMaterial({ color: 0x1a0a06, emissive: 0xff3c08, emissiveIntensity: 0.95, roughness: 1, vertexColors: true }));
+    P('glow', AFKPost.shine(new T.MeshStandardMaterial({ color: 0x3a1a08, emissive: 0xffa040, emissiveIntensity: 1.7, vertexColors: true }), 0.25));
+    P('ember', AFKPost.shine(new T.MeshStandardMaterial({ color: 0x1a0a06, emissive: 0xff3c08, emissiveIntensity: 0.95, roughness: 1, vertexColors: true }), 0.45));
     P('sheet', new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, side: T.DoubleSide, vertexColors: true }));
     P('glowroom', new T.MeshBasicMaterial({ color: 0xff7e30, vertexColors: true }));
     P('plain', new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, vertexColors: true }));
-    P('lit', new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: T.DoubleSide, fog: false }));
+    P('lit', AFKPost.shine(new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: T.DoubleSide, fog: false }), 0.25));
     P('leaf', new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, side: T.DoubleSide, vertexColors: true }));
     yield; return M;
   }

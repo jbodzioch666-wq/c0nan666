@@ -437,13 +437,15 @@
           }
           if (glow) {
             sh.uniforms.uGlow = { value: glow }; pre += 'uniform vec3 uGlow;\n';
-            fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlow * smoothstep(' + (opt.glowLo || 0.45).toFixed(3) + ', ' + (opt.glowHi || 0.8).toFixed(3) + ', dot(' + (finish ? 'sampledDiffuseColor.rgb * (1.0 - fAll)' : 'diffuseColor.rgb') + ', vec3(0.299, 0.587, 0.114)));');   // (a finish: only what it leaves in its own colours glows)
+            fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  float afkPane = smoothstep(' + (opt.glowLo || 0.45).toFixed(3) + ', ' + (opt.glowHi || 0.8).toFixed(3) + ', dot(' + (finish ? 'sampledDiffuseColor.rgb * (1.0 - fAll)' : 'diffuseColor.rgb') + ', vec3(0.299, 0.587, 0.114))); totalEmissiveRadiance += uGlow * afkPane;');   // (a finish: only what it leaves in its own colours glows)
           }
           if (eyes) { sh.uniforms.uEyes = { value: eyes }; pre += 'uniform sampler2D uEyes;\n'; fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += texture2D(uEyes, vMapUv).rgb * 1.0;'); }
           sh.fragmentShader = pre + fs;
         };
         m.customProgramCacheKey = function () { return 'afkbody-' + (tintOn ? 'tint' : '') + (finish ? 'fin' : '') + (eyes ? 'eyes' : '') + (glow ? '-glow' + (opt.glowLo || 0.45) + '-' + (opt.glowHi || 0.8) : ''); };
       }
+      // (what gives off light of its own gets the picture's glow; the eyes a hint of it)
+      if ((glow || eyes || finish) && window.AFKPost) window.AFKPost.shine(m, window.AFKFinish.SHINE, [finish ? window.AFKFinish.OWN : 0, glow ? 'uGlow * afkPane * 0.7' : 0, eyes ? 'texture2D(uEyes, vMapUv).rgb * 0.25' : 0].filter(Boolean).join(' + '));
       m.userData.tint = tint; m.userData.glow = glow; m.userData.afkBody = true; m.userData.nm = nm; USE[nm] = (USE[nm] || 0) + 1;
       return m;
     }

@@ -101,7 +101,7 @@
       var p = b64(d.p, Uint16Array), b = d.box, n = p.length / 3, pos = new Float32Array(n * 3); for (var i = 0; i < n; i++) for (var a = 0; a < 3; a++) pos[i * 3 + a] = b[a] + (b[a + 3] - b[a]) * p[i * 3 + a] / 65535;
       var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(b64(d.n, Int8Array), 3, true)); g.setAttribute('uv', new T.BufferAttribute(b64(d.uv, Uint16Array), 2, true)); g.setIndex(new T.BufferAttribute(b64(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
       var m = new T.MeshStandardMaterial({ map: t[0], normalMap: t[1], roughness: 0.8, metalness: 0, side: T.DoubleSide }); if (t[2]) { m.roughnessMap = m.metalnessMap = t[2]; m.metalness = 0.75; m.roughness = 0.9; m.envMap = env; m.envMapIntensity = 1.1; }
-      if (fin && t[3]) { m.onBeforeCompile = window.AFKFinish.apply(T, m, { fin: fin, mask: t[3], glow: t[4], lum: d.tex.lum, box: d.box }); m.customProgramCacheKey = function () { return 'afkart-fin'; }; m.addEventListener('dispose', function () { t[3].dispose(); if (t[4]) t[4].dispose(); }); }
+      if (fin && t[3]) { m.onBeforeCompile = window.AFKFinish.apply(T, m, { fin: fin, mask: t[3], glow: t[4], lum: d.tex.lum, box: d.box }); m.customProgramCacheKey = function () { return 'afkart-fin'; }; AFKPost.shine(m, AFKFinish.SHINE, AFKFinish.OWN); m.addEventListener('dispose', function () { t[3].dispose(); if (t[4]) t[4].dispose(); }); }
       return new T.Mesh(g, m);
     });
   }
