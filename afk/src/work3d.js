@@ -1504,6 +1504,7 @@
       }
       if (Hd) Hd.done(dt);
       benchWork(K2, fig, ctx, S, spec, trade, dt, O, !!(V2C && Hd && blend >= 1 && K2.tk >= 1), P);
+      if (trade === 'enchanting' && P && window.AFKSanctum) window.AFKSanctum.hold(P.g);   // (the runestone glows as the essence worked: sanctum3d.js)
       if (trade === 'herbalism' && window.AFKPlants) window.AFKPlants.hold({ fig: fig, K2: K2, ctx: ctx, t: kt.t, dt: dt, on: blend > 0.9 && !(MC && K2.tk < 0.9) });   // (the sheaf in the left fist: plants3d.js)
       // ---- the line from the rod's (bent) tip to the float
       if (fishOn && K2.fl && K2.fl.on && P && tk != null) {

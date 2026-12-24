@@ -487,7 +487,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
 - `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/sound.js`, `src/scenery3d.js`, `src/trees3d.js`, `src/plants3d.js`, `src/smithy3d.js`, `src/finecraft3d.js`, `src/workshops3d.js`, `src/quarry3d.js`, `src/benchwork3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+  `src/rules.js`, `src/sound.js`, `src/scenery3d.js`, `src/trees3d.js`, `src/plants3d.js`, `src/smithy3d.js`, `src/finecraft3d.js`, `src/workshops3d.js`, `src/sanctum3d.js`, `src/quarry3d.js`, `src/benchwork3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier, cls), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -508,7 +508,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - `scenery3d.js` (DCScenery3D) and `fx3d.js` (DCFx3D): copied from Depthcrawl Idle's `idle/` (same author), with
     AFK's additions marked "(Depthcrawl AFK)": a region may carry `tint` / `leaf` (multiplied into its materials,
     ground, bark, leaves and grass); the trades' places `afkSmithy`, `afkCamp`, `afkGrove`, `afkHerbs`, `afkHunt`,
-    `afkWoodshop`, `afkTannery`, `afkLoom`, `afkStill`, `afkShrine`, `afkJeweller` (DC3D.scenery furniture, props,
+    `afkWoodshop`, `afkTannery`, `afkLoom`, `afkStill`, `afkJeweller` (DC3D.scenery furniture, props,
     trees, anvils, the forge; no blobs); and `afk_<zone>` places for the eight zones that share a region (a base
     region's build in the zone's tint and air, the base's weather). Zone -> place (scene3d `ZONE_REGION`):
     Bramblewood beast, Old Delvings dungeon, Sunken Fen swamp, Barrow Downs undead, Rustgut construct, Ashdune
@@ -986,6 +986,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     Props that are not there on a cold start come in later.
   - `workshops3d.js` (AFKWorkshops): the places `afkWoodshop`, the joiner's shop, and `afkTannery` (2026-12-24); wood, shavings and hides take the tier's colour (`tick`, called by work3d, not in the house). In a trade's
     place ask only for cheap surfaces (wood, housePlaster, houseLeather): houseBoards, houseFlags, houseStone cost about 0.4 s each on a cold page. Test of all shops: `trade-pages`.
+  - `sanctum3d.js` (AFKSanctum): the place `afkShrine`, the enchanter's chamber (2026-12-24). `set(tier | null, slot)`: the essence's colour in the cut lines, vials, motes and runestone (colour values only) and the piece on the
+    plinth by the recipe's slot (contexts carry `slot`); `hit(tip)`: light runs out through the lines at the impact. `AFKWorkshops.kit` is the frame for a place in a file of its own. Cheap stone: dyed clones of the `plaster` surface.
   - `benchwork3d.js` (AFKBenchWork): the work on three benches, part of the trades' places, in the colours of the recipe's tier: the tailor's cloth and thread, the ring on its mandrel, the hide. The left hand lies on it (`AFKHands.lay`, body3d's `lay`).
   - `work3d.js` (AFKWork, used by scene3d): the hero at work. Per trade (`TRADES`) a motion of keyed poses on the DC3D
     rig (hips, torso, head, legs by IK to planted feet, arms by IK to the tool's grip and an off-hand target; damped
