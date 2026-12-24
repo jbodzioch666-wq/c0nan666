@@ -103,7 +103,9 @@ The Thornmarch Covenant:
   level above 20. Trade XP: gather `0.2(8 + 5 x node lvl)`, craft `0.2(8 + 5 x recipe lvl)(1 + inputs)`.
 - **Enchanting** (2026-12-24): its essences only come from fights, so an enchant pays `enchXp` 10 x the craft XP: about 50 essences an hour of fighting keep the trade near the hero's own level (rules test "enchanting
   keeps pace"). Before, level 100 took some 16000 hours of fighting. An essence is worth about a quarter of what it was (`v(1, 1.2)`), so fights pay no more coins; the Exchange's vial holds 20.
-- **Jewelcrafting** (2026-12-24): gems 12% of the ore mined (was 5%), a ring or amulet pays `jewelXp` 2.5 x the craft XP: about 280 h to level 100 with its mining (was 1400), smithing 325; gems worth 0.6 of before.
+- **Hours to 100, all materials counted** (2026-12-24, no systems, best tools): the 5 gathering trades 188 each; smithing, woodworking, leatherworking, tailoring, alchemy 325; cooking 330 (`cookXp` 1.3; 425 before); jewelcrafting about 360
+  with the smelting; enchanting about 600-800 of fighting, beside the 609 the hero needs to 100.
+- **Jewelcrafting** (2026-12-24): gems 12% of the ore mined (was 5%), a ring or amulet pays `jewelXp` 2.5 x the craft XP; gems worth 0.6 of before.
 - **Trade cap**: hero level + 15 below hero level 10, then + 30 (max 100). At the cap XP stops with a full bar.
 - Food heals by tier (40 at 1 ... 360 at 20, rising after), potions 0.8x food; elixirs last 1 h (`hero.buffs`):
   Might +8% damage, Guard +15% armour, Swift +6% haste, +4% each tier above 1.

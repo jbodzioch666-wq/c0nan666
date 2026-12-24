@@ -2114,6 +2114,19 @@ test('jewelcrafting takes about as long to 100 as smithing, each with the mining
   }
   var r = hrs.jewelcrafting / hrs.smithing; assert.ok(r > 0.7 && r < 1.2, 'jewelcrafting ' + hrs.jewelcrafting.toFixed(0) + ' h, smithing ' + hrs.smithing.toFixed(0) + ' h');
 });
+test('the crafts take about as long as each other to 100, the gathering for them counted (and the food that burns)', function () {
+  var LV = [1, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100], IN = { smithing: ['bar', 'mining'], woodworking: ['plank', 'woodcutting'], leatherworking: ['leather', 'skinning'], tailoring: ['cloth', 'herbalism'], alchemy: ['pot', 'herbalism'], cooking: ['food', 'fishing'] }, hrs = {};
+  Object.keys(IN).forEach(function (tr) {
+    hrs[tr] = 0;
+    for (var i = 0; i < 12; i++) {
+      var t = i + 1, l, S = A.newGame({ name: 'a', cls: 'warden', seed: 1 }), R = D.RECIPES[IN[tr][0] + t], n = 0, k; for (k in R.ins) n += R.ins[k];
+      S.hero.lvl = LV[i]; S.trades[tr].lvl = S.trades[IN[tr][1]].lvl = LV[i]; for (k in S.tools) S.tools[k] = t;
+      var h = (n * A.actionTime(S, IN[tr][1], LV[i]) + A.actionTime(S, tr, LV[i])) / 3600;
+      for (l = LV[i]; l < LV[i + 1]; l++) hrs[tr] += A.tradeXpToNext(l) / (A.recipeXp(R) * (1 - (R.burn ? Math.max(0, D.CONST.burnBase - D.CONST.burnPerLvl * (l - LV[i])) / 2 : 0))) * h;
+    }
+  });
+  for (var x in hrs) assert.ok(Math.abs(hrs[x] / hrs.smithing - 1) < 0.1, JSON.stringify(hrs));
+});
 test('enchanting keeps pace with a hero who fights: the essences of the hours a band takes carry the trade through it, at every tier', function () {
   var H = D.RIVAL_LVL_HOURS, LV = [5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100], KPH = [150, 165, 175, 180, 190, 200, 210, 220, 230, 240, 245];
   function hours(l) { for (var i = 1; i < H.length; i++) if (l <= H[i][0]) return H[i - 1][1] + (H[i][1] - H[i - 1][1]) * (l - H[i - 1][0]) / (H[i][0] - H[i - 1][0]); }

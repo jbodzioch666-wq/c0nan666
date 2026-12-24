@@ -101,6 +101,7 @@
     craftXp: 0.20,          // trade xp per craft  = craftXp * foe xp of the recipe level * (1 + inputs)
     burnBase: 0.30, burnPerLvl: 0.03,
     enchXp: 10,             // an enchant's trade xp x this: its essences come only from fights (with essChance: a hero who fights gets enough to keep enchanting near their own level)
+    cookXp: 1.3,            // a dish's trade xp x this (one fish a dish, and some burn: without it a third slower than the other crafts)
     jewelXp: 2.5,           // a ring's or amulet's trade xp x this: gems only come now and then with the ore (with gemChance: as long to 100 as smithing, mining included)
     gemChance: 0.12,        // mining: a gem of the vein's tier (0.05 until 2026-12-24)
     elixirTime: 3600,
