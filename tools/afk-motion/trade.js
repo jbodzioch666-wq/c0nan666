@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), H = require('./harness.js');
 const args = process.argv.slice(2), argv = args.filter((a) => !a.startsWith('--')), [mode, trade] = argv;
 const opt = (n, d) => { const a = args.find((x) => x.startsWith('--' + n + '=')); return a ? a.slice(n.length + 3) : d; };
 const out = path.resolve(opt('out', 'shots/trade')), CAM = { yaw: +opt('yaw', 0.6), D: +opt('D', 1.9), dx: +opt('dx', 0.05), ly: +opt('ly', 0.45) };
-const LIST = { mining: [-1.2, -0.9, -0.6, -0.35, -0.2, -0.1, -0.04, 0, 0.12, 0.22], smithing: [-0.78, -0.55, -0.35, -0.2, -0.1, -0.04, 0, 0.1, 0.18], woodworking: [0.02, 0.15, 0.3, 0.45, 0.6, 0.75], fishing: [-1.95, -1.6, -1.42, -1.2, -0.6, -0.1, 0.02, 0.25, 0.5, 0.7, 0.9] };
+const LIST = { mining: [-1.2, -0.9, -0.6, -0.35, -0.2, -0.1, -0.04, 0, 0.12, 0.22], smithing: [-0.78, -0.55, -0.35, -0.2, -0.1, -0.04, 0, 0.1, 0.18], cooking: [0.05, 0.3, 0.55, 0.8, 1.05, 1.3, 1.55, 1.8], alchemy: [0.05, 0.25, 0.5, 0.75, 1, 1.25, 1.5], woodworking: [0.02, 0.15, 0.3, 0.45, 0.6, 0.75], fishing: [-1.95, -1.6, -1.42, -1.2, -0.6, -0.1, 0.02, 0.25, 0.5, 0.7, 0.9] };
 async function cam(page, c) { await page.evaluate((c) => { const s = __afk.scene, p = s.heroFig.h.object3D.position; s.camHold = c ? { cx: p.x + c.dx, cz: p.z, ly: c.ly, D: c.D, yaw: c.yaw } : null; }, c); }
 async function grab(page, file, box) {
   const url = await page.evaluate((box) => { window.__frame(0); const s = __afk.scene, cv = s.renderer.domElement, p = s.heroFig.h.object3D.position, v = new THREE.Vector3(p.x + 0.12, 0.47, p.z).project(s.camera), w = Math.min(box[0], cv.width), h = Math.min(box[1], cv.height), x = Math.max(0, Math.min(cv.width - w, (v.x * 0.5 + 0.5) * cv.width - w / 2)), y = Math.max(0, Math.min(cv.height - h, (-v.y * 0.5 + 0.5) * cv.height - h / 2)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h); return c.toDataURL('image/png'); }, box);
@@ -65,7 +65,7 @@ async function grab(page, file, box) {
           }
           ank.forEach((l) => l.forEach((q) => { o.slide = Math.max(o.slide, Math.hypot(q.x - l[0].x, q.z - l[0].z) * CM); }));
           const m = o.tips.reduce((p, q) => p.map((x, i) => x + q[i] / o.tips.length), [0, 0, 0]); o.spread = Math.max(0, ...o.tips.map((q) => Math.hypot(q[0] - m[0], q[1] - m[1], q[2] - m[2]) * CM)); o.tip = m.map((x) => +x.toFixed(3)); o.hits = o.tips.length; delete o.tips; o.ms = window.__wk.ms / window.__wk.n; o.clip = s.info().work.clip; o.takes = Object.keys(o.takes).join(''); o.step = s.info().step; return o;
-        }, +opt('sec', trade === 'woodworking' ? 8 : trade === 'mining' ? 9 : 7));
+        }, +opt('sec', /^(woodworking|cooking|alchemy)$/.test(trade) ? 10 : trade === 'mining' ? 9 : 7));
         const f = (x) => x.toFixed(1); console.log((H.PEOPLE[cls] + (o ? ' old' : '')).padEnd(15), 'clip', r.clip, 'takes', r.takes, 'hits', r.hits, '| fist off R/L', f(r.errR) + '/' + f(r.errL), 'leg', f(r.leg), '| ankles stray', f(r.slide), '| tip', r.tip.join(), 'spread', f(r.spread), '| turn', f(r.turn), '(' + r.at + ')', '| least bend elbow', f(r.el), '(' + r.elAt + ')', 'knee', f(r.kn), '| in body', r.deep.map(f).join('/') + ' (' + r.deepAt.join(' ') + ')', '| wrist', r.bend.map((x) => x.toFixed(0)).join('/'), '| fist-head', f(r.face), 'tool-head', f(r.haft), '(' + r.haftAt + ')', '| beside the face', f(r.see), '(' + r.seeAt + ')', '| handle-forearm least', f(r.open), '(' + r.openAt + ')', 'aslant', f(r.off), '(' + r.offAt + ')', '| ms', r.ms.toFixed(2));
       }
     }
