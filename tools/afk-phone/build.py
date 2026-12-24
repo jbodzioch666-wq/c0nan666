@@ -6,6 +6,7 @@ Copies afk/ (no tests, no notes) to <outdir> and changes three things there, non
   - the 1100 icons come in a few script files (src/iconpack<N>.js) in place of 1100 files; each becomes a blob address the first time it is asked for;
   - the 3D shapes in art/ are packed without loss (an artifact holds at most 256 MB); src/unpack.js gives the game the same bytes back. `node tools/afk-phone/check.js <outdir>`
     compares every one. So publish from <outdir>, never art/ from afk/ (that works too, but takes the room back);
+  - the scripts of the town's shops and of the house are joined, in index.html's order, into src/townpack.js and src/housepack.js (an artifact holds at most 512 files);
   - the Menu's Download button is hidden (a hosted page may not start downloads; Export and copy the text instead).
 Writes <outdir>/../batches.json: the files in lots of at most 58 MB, index.html in the last, as the publishing tool takes them.
 """
@@ -18,6 +19,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 AFK = os.path.join(HERE, '..', '..', 'afk')
 PACK = 1_900_000      # characters of a pack file
 LOT = 58 * 1024 * 1024
+# script files joined into one: name, first, last (neighbours in index.html, all in the same folder: they find art/ from their own address)
+JOIN = [('townpack', 'trees3d', 'cookery3d'), ('housepack', 'housekit3d', 'house3d')]
+MOST = 512              # files of an artifact version
 LEAST = 60_000          # a file that would save less is left as it is (every packed one has to be sent)
 
 SHIM = """/* tools/afk-phone: icons out of the packs, each a blob address made when it is first asked for */
@@ -82,6 +86,21 @@ def pack(path):
     return len(b) - len(o)
 
 
+def join(out, t):
+    for name, first, last in JOIN:
+        a, b = ('<script src="src/%s.js"></script>' % n for n in (first, last))
+        assert t.count(a) == 1 and t.count(b) == 1, name
+        i, j = t.index(a), t.index(b) + len(b)
+        part = re.findall(r'src="src/(\w+)\.js"', t[i:j])
+        assert len(part) == len(t[i:j].split()) // 2, 'something else stands between ' + first + ' and ' + last
+        with open(os.path.join(out, 'src', name + '.js'), 'wb') as h:
+            for n in part:
+                f = os.path.join(out, 'src', n + '.js')
+                h.write(b'/* ==== %s.js */\n' % n.encode() + open(f, 'rb').read().replace(b'\r\n', b'\n') + b'\n;\n'); os.remove(f)
+        t = t[:i] + '<script src="src/%s.js"></script>' % name + t[j:]
+    return t
+
+
 def main(out):
     out = os.path.abspath(out)
     if os.path.isdir(out):
@@ -117,6 +136,7 @@ def main(out):
                  ('<script src="src/icons.js"></script>', '<script src="src/icons.js"></script>\n' + '\n'.join(tags))):
         assert t.count(a) == 1, a
         t = t.replace(a, b)
+    t = join(out, t)
     open(ix, 'w', encoding='utf-8', newline='').write(t)
     files = sorted(os.path.relpath(os.path.join(d, f), out).replace(os.sep, '/') for d, _, n in os.walk(out) for f in n)
     files.remove('index.html'); files.append('index.html')
@@ -132,6 +152,8 @@ def main(out):
     print('total %.1f MB of 268.4' % (total / 1e6))
     if total > 268435456:
         print('TOO BIG for one artifact version')
+    if len(files) > MOST:
+        print('TOO MANY FILES for one artifact version (%d)' % MOST)
     print(len(files), 'files,', len(packs), 'icon packs, lots:', [len(l) for l in lots])
 
 
