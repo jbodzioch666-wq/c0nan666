@@ -52,7 +52,7 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
   when the task fixes a foe or a level). Task options: `foe` (index), `foeLvl`, `elite: auto|never|only`.
 - Fight: walk-in 2.5 s; food below 35% HP (5 s apart), potions below 45% (12 s apart, before food); loot 0.8 s,
   rest 3 s (25% HP back), then food below 60%. Defeat: 15 s recovery, streak resets.
-- Offline: up to 12 h (+2 h a Shrine level, up to 24 h). Fight: 10-minute samples on a copy, extrapolated over up to 20-minute stretches; a stretch
+- Offline: when the food runs out the hero fights on without it, as live (`sum.foodOut`, told in the summary); the task ends with 'food' only if nothing is won then. Up to 12 h (+2 h a Shrine level, up to 24 h). Fight: 10-minute samples on a copy, extrapolated over up to 20-minute stretches; a stretch
   also ends at a level-up (no XP granted at an old level's rate), at an elixir's end, and when food or potions
   would run out. Rare beasts and collectibles are rolled kill by kill with the save's RNG; gear drops too. Short
   stretches (< 10 min) are played out exactly; gathering and crafting always are. Live and offline agree within
@@ -122,6 +122,8 @@ The Thornmarch Covenant:
 - `foeDrops(zone, foe)` is the exact table (coins, goods, gear chance, rarity weights, slot shares, ilvl, essence,
   collectibles); `rollLoot` uses it. Normal foes 6% gear, elites 75% (Fine+), rares 100% (Superior+). Essences
   25% (elites 100%; 4% and 50% until 2026-12-24); salvage gives the family's material and essences by rarity.
+- **Worth and salvage** (2026-12-24): `gearWorth(it)` = value of the item level x rarity x its units of material / 2.5 (merchant, market's fair price, gear offers); `salvageOf(it)` gives back less than went in (a piece of one bar: one raw ore,
+  log, hide or fibre).
 - **Collectibles** (`state.collection {key: {n, first}}`): each zone's trophy (elite 0.5%) and mount (any foe
   0.0002%, elite 0.002%, rare 2%), and each rare beast's trophy (25%).
 
@@ -304,7 +306,7 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   (all slots tempered to 20). A rival's time is the earliest time any rival meets it (bisection, cached); for seeds
   tried: level 60 at 7-8 realm days, 100 at 31-34, a trade 100 at 17-25, all trades 137-160, the rest 32-70. Whoever
   is first holds it (the player is checked first each minute); then it is gone.
-- **Daily tasks**: 3 a real day picked by the date and seed from 8 kinds (slay 50 in your band's zones, 3 elites,
+- **Daily tasks**: 3 a real day picked by the date and seed from 8 kinds (`lvl`: the hero level a kind is asked from) (slay 50 in your band's zones, 3 elites from level 8,
   gather 60, craft 30, a guild order, sell 20 on the market, earn 30 x (2 + 1.5 L) coins, a war turn-in while a
   campaign runs); each pays 20 x (2 + 1.5 L) coins and 2-3 guild tokens; all three: streak + 1 and that many tokens
   (up to 7); a missed day resets the streak. Progress made while away counts toward the day it is checked on.
@@ -1124,7 +1126,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     `title_realm`, `ach_<category>`, `standing`, `faction_<id>`.
   - `main.js`: the loop and saves (see Page).
 - `afk/test/`: Node tests for the rules and Playwright browser tests. `node afk/test/rules.test.js` (node:test,
-  no npm deps); `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
+  no npm deps); `node afk/test/early.js [--only full|fight|trade|twice|loops|odds --seeds 2 --to 20 --cls]` (35 s) plays the first 20 levels headless (hours, deaths, coins, quests, craft and salvage loops): run it after a change to early rewards or prices; `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
   `node afk/test/browser.test.js [--only=name,...] [--shots=DIR]` (see Page).
 
 ## Page
