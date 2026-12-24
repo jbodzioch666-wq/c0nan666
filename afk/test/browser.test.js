@@ -2543,6 +2543,7 @@ test('trade-motion', async () => {
   await ensure();
   const FIST = 0.0123, SLIDE = 0.012, DEEP = 0.0172, TURN = 60, bad = [];   // (2.5 cm; 2.4 cm: a foot that lifts its heel; degrees a 1/60 s, hands and shoulders, as chop-motion counts them; 3.5 cm into the fitted trunk: under the clothes)
   const TASKS = { mining: ['pick', { type: 'gather', node: 'ore1' }], smithing: ['hammer', { type: 'craft', recipe: 'bar1' }], woodworking: ['saw', { type: 'craft', recipe: 'plank1' }], fishing: ['rod', { type: 'gather', node: 'fish1' }],
+    herbalism: ['reap', { type: 'gather', node: 'herb1' }],
     cooking: ['ladle', { type: 'craft', recipe: 'food1' }], alchemy: ['pestle', { type: 'craft', recipe: 'pot1' }],
     tailoring: ['sew', { type: 'craft', recipe: 'cloth1' }], jewelcrafting: ['tap', { type: 'craft', recipe: 'ring1' }], leatherworking: ['slice', { type: 'craft', recipe: 'leather1' }] };
   const some = (k) => opt(k) ? opt(k).split(',') : null, TR = some('trades');

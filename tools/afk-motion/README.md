@@ -122,8 +122,8 @@ the fists' height, reach and speed. Seconds below are take seconds at 60 a secon
 | alchemy (done) | 79_13, 1.9 - 8.1 s | four bouts of three turns: stirring for grinding, the lean over the bench is made |
 | leatherworking (done) | 80_32, 79_09 slicing; 79_10, 80_02 | good to fair: a knife at a board |
 | jewelcrafting (done) | 62_10 taps at 11 - 14, 19.5 - 22.6, 28 - 31 s; 62_07 | good: small hammer taps |
-| herbalism | 80_09 "planting" 11.5 - 23 s; 79_27, 80_20 standing | good: bent to the ground, both hands |
-| skinning | 80_09's bent body; or Quaternius UAL1 `Fixing_Kneeling` (CC0) | fair: no true take |
+| herbalism | **done** (`reap`): 77_08 at 1.4 - 1.95 and 4.45 - 5.58 s, 77_07 at 1.4 - 2.24 and 2.28 - 2.85 s | deep crouches; 80_09 "planting" stoops with straight legs, 79_27 and 80_20 stand upright |
+| skinning | tried and left on its keys: 139_06 at 3.95 - 5.72 and 10.3 - 10.95 s | a crouch turned from the work: no better than the kneel of the keys (commit 0f3aa85 has it). `Fixing_Kneeling` (UAL1) kneels but its body is dead still |
 | enchanting | none found | keep the keys (or a UAL `Spell_Simple_*` body) |
 
 ### The steps

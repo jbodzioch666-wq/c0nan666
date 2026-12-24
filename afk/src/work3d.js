@@ -104,15 +104,17 @@
         K: { d: 0.06, ln: 0.18, tw: 0.06, hy: 0.03, g: [-0.06, 0.5, 0.16], v: [0.3, 0.0, 0.95] }
       },
       track: [[-1.0, 'R'], [-0.5, 'W', 'io'], [-0.14, 'S', 'in'], [0, 'H', 'in'], [0.14, 'K', 'out'], [0.62, 'R', 'io']] },
-    herbalism: { tool: 'sickle', lh: 'rod', kind: 'strike', n: 2, at: null,
+    herbalism: { clip: 'reap', contact: 'H', tool: 'sickle', lh: 'rod', pole: [1, 0.7, 0.3], kind: 'strike', n: 2, at: null,
       base: { d: 0.2, ln: 0.5, hx: 0.3, f: KNEEL, a: [0, -1, 0] },
       keys: {
         R: { g: [-0.12, 0.25, 0.28], v: [0.35, 0.45, 0.82], l: [0.08, 0.18, 0.34] },
         W: { tw: -0.15, g: [-0.15, 0.23, 0.33], v: [0.45, 0.3, 0.84], l: [0.07, 0.17, 0.35] },
         H: { tw: 0.12, p: [0.02, 0.15, 0.3], v: [0.82, 0.25, 0.5], l: [0.07, 0.17, 0.33] },
-        K: { tw: 0.1, g: [-0.04, 0.24, 0.22], v: [0.6, 0.5, 0.6], l: [0.14, 0.3, 0.2] }
+        K: { tw: 0.1, g: [-0.04, 0.24, 0.22], v: [0.6, 0.5, 0.6], l: [0.14, 0.3, 0.2] },
+        // (beside the recorded clip only the left hand's places are read: the stems held over the cut, laid aside, the next taken)
+        CR: { l: [0.12, 0.245, 0.29] }, CW: { l: [0.105, 0.27, 0.3] }, CH: { l: [0.105, 0.25, 0.305] }, CK: { l: [0.185, 0.225, 0.285] }
       },
-      track: [[-1.1, 'R'], [-0.45, 'W', 'io'], [0, 'H', 'in'], [0.35, 'K', 'out'], [0.9, 'R', 'io']] },
+      track: [[-1.1, 'R'], [-0.45, 'W', 'io'], [0, 'H', 'in'], [0.35, 'K', 'out'], [0.9, 'R', 'io']], ctrack: [[-1.1, 'CR'], [-0.5, 'CW', 'io'], [0.06, 'CH', 'io'], [0.45, 'CK', 'io'], [0.9, 'CR', 'io']] },
     // fishing with a rod from the bank: the rod back over the right shoulder, flicked forward, the line and float fly out and land
     // on the water; a wait with small twitches while the float bobs; the bite, a strike upward (the impact: the catch, a splash at
     // the float), the reel wound and the float back at the tip. bd: the rod's bend (m at the tip; + bows toward the line)
@@ -127,7 +129,7 @@
         Q: { d: 0.02, ln: 0.0, tw: -0.04, hx: 0.1, g: [-0.07, 0.6, 0.17], v: [0.02, 0.76, 0.65], bd: 0.32 }
       },
       track: [[-2.0, 'C'], [-1.74, 'F', 'in'], [-1.56, 'L', 'out'], [-1.1, 'W', 'io'], [-0.1, 'W'], [0, 'S', 'in'], [0.3, 'Q', 'out'], [0.62, 'Q'], [0.9, 'C', 'io']] },
-    skinning: { tool: 'skinknife', lh: 'flat', kind: 'strike', n: 3, at: 'H',
+    skinning: { tool: 'skinknife', lh: 'flat', hide: true, kind: 'strike', n: 3, at: 'H',
       base: { d: 0.2, ln: 0.55, hx: 0.3, f: KNEEL, a: [-1, 0, 0] },
       keys: {
         R: { g: [-0.08, 0.25, 0.28], v: [0.3, -0.45, 0.84], l: [0.09, 0.255, 0.34] },
@@ -758,7 +760,7 @@
     }
     // the keys of a moment of a recorded clip (seconds around the impact, or of a loop its share): what the clip does not say - the left hand's own place - is still the trade's track
     function trackAt(S, C, t, kt) {
-      var tr = S.track, x = S.kind === 'loop' ? t / C.last : t, i = 0; x = Math.max(tr[0][0], Math.min(tr[tr.length - 1][0], x));
+      var tr = S.ctrack || S.track, x = S.kind === 'loop' ? t / C.last : t, i = 0; x = Math.max(tr[0][0], Math.min(tr[tr.length - 1][0], x));
       while (i < tr.length - 2 && x >= tr[i + 1][0]) i++;
       kt.a = tr[i][1]; kt.b = tr[i + 1][1]; kt.w = ease(Math.max(0, Math.min(1, (x - tr[i][0]) / Math.max(1e-6, tr[i + 1][0] - tr[i][0]))), tr[i + 1][2]); return kt;
     }
@@ -935,7 +937,7 @@
     function takeKit(K2, S, C, O, P, M) {
       var ik = C.name + ':' + (P ? P.name + ':' + P.c[1].toFixed(4) : '-') + ':' + (K2.bodyN || 0);
       if (M.imp && M.imp.k === ik) return;
-      var kk = fullKey(S, S.kind === 'loop' ? S.track[0][1] : S.at || S.track[0][1], K2.sz, S.clipAt), I = gripOf(kk, P) || { g: [0, 0, 0], v: [0, 0, 1], f: [0, -1, 0], x: [1, 0, 0] };
+      var kk = fullKey(S, S.kind === 'loop' ? S.track[0][1] : S.at || S.contact || S.track[0][1], K2.sz, S.clipAt), I = gripOf(kk, P) || { g: [0, 0, 0], v: [0, 0, 1], f: [0, -1, 0], x: [1, 0, 0] };
       if (S.stir) { ik += S.stir.key + (K2.off ? K2.off.ts : 0); if (M.imp && M.imp.k === ik) return; kk = fullKey(S, S.stir.key, K2.sz); I = stirGrip(S, kk, K2, P); }
       I.p = S.stir ? I.p : kk.p || I.g; I.k = ik; I.way = S.clipAt && S.clipAt.way ? norm(S.clipAt.way) : I.v; M.imp = I; M.tab = null; M.job = null; M.fine = null; M.tabs = tabsOf(K2, C, P, ik); if (M.tabs[0]) K2.tk = 0; M.ti = 0; M.D = [0, 0, 0]; M.dy = 0; M.corr = [];
       if (C.free) return;
@@ -970,7 +972,7 @@
       else if (C.kind === 'loop') {   // (a saw in its kerf: the fist's way along the handle's own line, the line where the work has it)
         var n1 = M.corr[i].s, W1 = I.way, s = (g[0] - n1[0]) * W1[0] + (g[1] - n1[1]) * W1[1] + (g[2] - n1[2]) * W1[2]; v = I.v; f = I.f; g = [I.g[0] + W1[0] * s, I.g[1] + W1[1] * s, I.g[2] + W1[2] * s];
       } else if (!C.free) {
-        w = t < 0 ? smooth01((t + 0.3) / 0.3) : 1; for (k = 0; k < 3; k++) g[k] += M.corr[i][k] * w; g[1] += M.dy;
+        w = t < 0 ? smooth01((t + 0.3) / 0.3) : C.ease ? 1 - smooth01(t / C.ease) : 1; for (k = 0; k < 3; k++) g[k] += M.corr[i][k] * w; g[1] += M.dy;   // (ease: a cut that is drawn on and not planted: the correction eased out again before the next stroke)
         if (C.plant) { w = t >= 0 ? 1 : 1 - smooth01((t - C.first) / C.plant); for (k = 0; k < 3; k++) g[k] += (I.g[k] - g[k]) * w; }
         w = t < 0 ? smooth01((t + 0.05) / 0.05) : 1 - smooth01((t - (C.stick || 0)) / 0.1); v = norm(lerpA(v, I.v, w)); f = norm(lerpA(f, I.f, w)); f = norm(cross(v, cross(f, v)));
       } else if (M.twitch) { v = norm([v[0], v[1] + M.twitch, v[2]]); f = norm(cross(v, cross(f, v))); }
@@ -1318,6 +1320,8 @@
       var P = K2.tool, G = mixGrip(gripOf(A, P), gripOf(B, P), w);
       var eye = A.l === 'eye' || B.l === 'eye';
       var Lt = eye ? null : (A.l && B.l ? lerpA(A.l, B.l, w) : A.l || B.l);
+      if (Lt && S.hide && lastHide && lastHide.k) Lt = [Lt[0], Lt[1] + lastHide.l[1] * lastHide.k, Lt[2] + lastHide.l[2] * lastHide.k];   // (on the hide as it lies)
+      if (G && S.hide && lastHide && lastHide.r) { G.g[1] += lastHide.r; key.ln += -lastHide.r * 3; key.hx -= -lastHide.r * 1.5; }
       var GL = (A.lp || B.lp) && K2.off ? mixGrip(gripOf(A, K2.off, 'l'), gripOf(B, K2.off, 'l'), w) : null;
       key.ln += Math.sin(Tm * 2.1) * 0.012;   // (a breath while holding)
 
@@ -1458,9 +1462,13 @@
         if (lt && Hd.has(1)) {
           var lv = GL ? GL.v : P && P.two && G ? G.v : S.lh === 'rod' ? [0, 1, 0] : null;
           var poleS = V2C && S.stir && S.stir.pole;   // (the pot's hand: its elbow where the trade says, not sought from where it last was)
-          var pole1 = V2C ? [1, -0.45, -0.25] : elbow(K2.arm[1]);   // (a hand at the work beside a recorded clip: its elbow out at the side, clear of the trunk)
+          var pole1 = V2C ? S.pole || [1, -0.45, -0.25] : elbow(K2.arm[1]);   // (a hand at the work beside a recorded clip: its elbow out at the side, clear of the trunk)
           if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), poleS || pole1, null, poleS ? true : undefined);
-          else if ((At && At.lh || S.lh) === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), pole1);
+          if (S.hide) {   // (a low beast: the hand stays over it as far down as the arm goes, never locked straight)
+            var a1 = r.arms[1], sh1 = a1.sh.getWorldPosition(new T.Vector3()), e1 = a1.el.getWorldPosition(new T.Vector3()), mx1 = (sh1.distanceTo(e1) + e1.distanceTo(a1.hand.getWorldPosition(new T.Vector3()))) * 0.95, d1 = lt.distanceTo(sh1);
+            stat.over = Math.max(0, d1 - mx1); if (d1 > mx1) lt.sub(sh1).multiplyScalar(mx1 / d1).add(sh1);
+          }
+          if (!lv && (At && At.lh || S.lh) === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), pole1);
           if (wq2) setGripQuat(K2.gL, wq2);
         }
         O.updateMatrixWorld(true);
@@ -1496,6 +1504,57 @@
     }
     // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
     // (at {x, z}: a station of its own - the house's bench, its anvil - in place of the trade's place)
+    // the carcass as it came to lie (it falls another way each time): its skin is read once, before it is seen, and it is turned and moved so that its flank
+    // is where the knife works, the left hand on what lies under it (the hero stands at the usual spot from the start)
+    var lastHide = null;
+    function hidePts(o, most) {
+      var P = [], v = new T.Vector3(), l = [], n = 0; o.updateMatrixWorld(true);
+      o.traverse(function (m) { var a = m.isMesh && m.visible && (m.layers.mask & 1) && m.geometry && m.geometry.attributes.position; if (a) { l.push(m); n += a.count; } });
+      var st = Math.max(1, Math.floor(n / most));
+      l.forEach(function (m) { for (var a = m.geometry.attributes.position, i = 0; i < a.count; i += st) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); if (isFinite(v.x)) P.push([v.x, v.y, v.z]); } });
+      return P;
+    }
+    function hideAt(station, st, rot, S, pc, sz) {
+      var H = station.hide || (station.hide = { }), i, k; lastHide = H;
+      if (!station.fig || !station.fig.ready) return;
+      if (!H.set || H.sz !== sz) {
+        // (u across, w ahead of the usual contact, in the hero's own directions; cells of 4 cm: the highest and the nearest skin of each)
+        var c = Math.cos(rot), s = Math.sin(rot), C = 0.04, ls = fullKey(S, 'R', sz).l, key = function (u, w) { return Math.round(u / C) + ',' + Math.round(w / C); };
+        var top, best = null, topAt = function (u, w) { var a = 0, x, z; for (x = -1; x < 2; x++) for (z = -1; z < 2; z++) a = Math.max(a, top[key(u + x * C, w + z * C)] || 0); return a; };
+        var turned = function (P, y) { var a = Math.cos(y), b = Math.sin(y); return P.map(function (p) { var dx = p[0] - station.x, dz = p[2] - station.z; return [station.x + dx * a + dz * b, p[1], station.z - dx * b + dz * a]; }); };
+        var read = function (P) {
+          var near = {}, b0 = null, k, i, j, mid = [0, 2].map(function (x) { return P.map(function (p) { return p[x]; }).sort(function (a, b) { return a - b; })[P.length >> 1]; }), mu = (mid[0] - st.x) * c - (mid[1] - st.z) * s, mw = (mid[0] - st.x) * s + (mid[1] - st.z) * c; top = {};
+          P.forEach(function (p) {
+            var dx = p[0] - st.x, dz = p[2] - st.z, u = dx * c - dz * s, w = dx * s + dz * c, a = key(u, w); if (!(top[a] >= p[1])) top[a] = p[1];
+            if (p[1] > 0.05 && p[1] < 0.26) { a = Math.round(u / C); if (!(near[a] <= w)) near[a] = w; }
+          });
+          for (k = -20; k <= 20; k++) {
+            var w0 = near[k]; if (w0 == null || Math.abs(w0) > 0.8) continue;
+            var u0 = k * C, cost = Math.hypot(u0, w0) * 0.08 + Math.min(0.45, Math.max(0, Math.hypot(u0 - mu, w0 - mw) - 0.12)) * 0.8, y = 0; for (i = -2; i <= 4; i++) for (j = 1; j <= 6; j++) y += Math.min(0.24, top[key(u0 + i * C, w0 + j * C)] || 0); cost += (0.24 - y / 42) * 4;   // (the trunk, not a paw or an antler)
+            for (i = -5; i <= 5; i++) if (near[k + i] != null) cost += Math.max(0, w0 - 0.02 - near[k + i]) * 0.6;   // (legs and head that would lie in the hero)
+            var hu = u0 - pc[0], hw = w0 - pc[2], over = 0, x, z;   // (the camera looks from +z: no high back between it and the hero)
+            for (x = -3; x <= 3; x++) for (z = 2; z <= 24; z++) { var ax = x * C, az = z * C; over = Math.max(over, topAt(hu + ax * c - az * s, hw + ax * s + az * c) - 0.45 * (sz || 1)); }
+            cost += over * 14;
+            if (!b0 || cost < b0.cost) b0 = { cost: cost, u: u0, w: w0 + (topAt(u0, w0 + 0.06) < 0.16 ? 0.07 : 0.035) };
+          }
+          return b0;
+        };
+        if (!H.set) {
+          if (!(station.calm >= 40)) return;
+          H.pts = hidePts(station.fig.h.object3D, 3000);
+          // (nobody has seen it yet: it is turned to lie with its flank to the hero)
+          var yaw = 0; for (k = 0; k < 16; k++) { var b1 = read(turned(H.pts, k * Math.PI / 8)); if (b1 && (!best || b1.cost < best.cost - 1e-6)) { best = b1; yaw = k * Math.PI / 8; } }
+          station.fig.h.object3D.rotation.y += yaw; H.pts = turned(H.pts, yaw);
+        }
+        H.set = true; H.sz = sz; best = read(H.pts);
+        H.u = best ? best.u : 0; H.w = best ? best.w : 0; H.l = [0, 0, 0];
+        // (a low beast: knife and chest go down to it)
+        H.r = best ? Math.max(-0.11, Math.min(0, topAt(H.u, H.w + 0.04) - 0.15)) : 0;
+        // the left hand: straight down on the skin, a little further in where there is none under it yet
+        if (best) for (k = 0; k <= 6; k++) { var lw = ls[2] - pc[2] + k * 0.025, ty = topAt(H.u + ls[0] - pc[0], H.w + lw); if (ty > 0.09) { H.l = [0, Math.max(-0.09, Math.min(0.06, ty + 0.008 - ls[1])), k * 0.025]; break; } }
+        var mx = -(H.u * c + H.w * s), mz = H.u * s - H.w * c, o = station.fig.h.object3D.position; o.x += mx; o.z += mz; H.pts.forEach(function (p) { p[0] += mx; p[2] += mz; }); H.k = 1;
+      }
+    }
     function place(trade, station, rot0, sz, at) {
       var S = motion(trade); if (!S || S.at == null) return null;
       // (fishing: on the bank, facing where the float lands)
@@ -1509,7 +1568,7 @@
       var st = at || STATION[trade];
       if (at) trade = '';
       if (trade === 'mining' && station) st = { x: station.x - 0.22, z: station.z + 0.04 };
-      if (trade === 'skinning' && station) st = { x: station.x - 0.13, z: station.z };
+      if (trade === 'skinning' && station) { st = { x: station.x - 0.13, z: station.z }; hideAt(station, st, rot, S, pc, sz); }
       var cs = Math.cos(rot), sn = Math.sin(rot);
       if (S.tree) {
         // the edge bites the trunk: the trunk's middle lies past the edge, along its face
@@ -1526,6 +1585,7 @@
         pose: stat.pose, dt: stat.dt || 0, clip: stat.clip || null, take: K2 && K2.mo && K2.mo.tabs ? [K2.mo.ti, K2.mo.tabs.filter(Boolean).length] : null, tableMs: stat.tableMs || 0, tableTop: stat.tableTop || 0, table: !!(fig && fig.afkWork && fig.afkWork.mo && fig.afkWork.mo.tab && fig.afkWork.tk >= 1), deep: (function () { var K9 = fig && fig.afkWork, F9 = K9 ? bodyFit(fig, K9.r) : null; return F9 ? [armIn(F9, K9.r.arms[0]), armIn(F9, K9.r.arms[1])] : null; })(), key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
         tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
         off: K2 && K2.off ? { name: K2.off.name, art: !!K2.off.art } : (S && S.off && stat.pose ? { name: S.off, art: false, missing: true } : null),
+        hide: S && S.hide && lastHide && lastHide.set ? { u: +lastHide.u.toFixed(3), w: +lastHide.w.toFixed(3), l: lastHide.l.map(function (x) { return +x.toFixed(3); }), k: +lastHide.k.toFixed(2) } : null,
         fish: K2 && K2.fl && K2.fl.on ? { phase: K2.fl.phase || null, float: [+K2.fl.pos.x.toFixed(3), +K2.fl.pos.y.toFixed(3), +K2.fl.pos.z.toFixed(3)], water: WATER_Y, at: [STATION.fishing.x, STATION.fishing.z] } : null,
         clothes: S && stat.pose ? { trade: trade, chest: CLOTHES[trade].fam, hat: K2 && K2.hat ? CLOTHES[trade].hat : null, tilt: K2 && K2.hat ? K2.hat.tilt || 0 : 0, apron: K2 && K2.apron ? CLOTHES[trade].apron : null } : null,
         art: Object.assign({}, ART_ST)
