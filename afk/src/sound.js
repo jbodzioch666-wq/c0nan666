@@ -259,14 +259,15 @@
   function stopAll() { live.slice().forEach(function (V) { end(V, 0.02); }); }
 
   // ---- beds: each played twice at different places of its loop, one to the left and one to the right, so a mono recording stands wide
-  function bedList(c) { return !c ? [] : (c.mode === 'fight' ? ZONE[c.zone] : c.mode === 'place' ? PLACE[c.id] : TRADE[c.trade]) || []; }
+  // (worked in the hero's own house: the trade's own sounds over the house's bed; the garden is out of doors)
+  function bedList(c) { return !c ? [] : (c.mode === 'place' && c.trade === 'herbalism' ? TRADE.herbalism : c.mode === 'fight' ? ZONE[c.zone] : c.mode === 'place' ? PLACE[c.id] : TRADE[c.trade]) || []; }
   function ambience(c) {
-    var k = c ? c.mode + ':' + (c.zone || c.trade || c.id) : ''; if (k === wantKey) return;
+    var k = c ? c.mode + ':' + (c.zone || (c.id ? c.id + ':' : '') + (c.trade || '')) : ''; if (k === wantKey) return;
     want = c ? { mode: c.mode, zone: c.zone, trade: c.trade, id: c.id } : null; wantKey = k;
     if (!C || !st.on) return;
     bedList(want).forEach(function (b) { load('b_' + b[0]); });
     // the place's own sounds, before they are needed
-    if (c && c.mode === 'work') load('t_' + c.trade);
+    if (c && c.trade) load('t_' + c.trade);
     beds();
   }
   function beds() {

@@ -11,6 +11,26 @@
   var FIRE = 0xff8a3c, CANDLE = 0xffb060, DUSK = 0x8c9cc8, SUNSET = 0xffa870;
   var ROOMS = {};
 
+  // ---- the trades worked for real in the hero's house: at: where tool and work meet, yaw: the way the hero faces (0: at us). The bench a trade
+  // needs beyond what the room has (d.work: the trade being worked there) stands only while it is worked (house3d.js puts it
+  // away and brings it back, it is made once). Their boards are as high as at the trade's own place (benchwork3d.js TOP, work3d.js `stock`).
+  var WORK = {
+    smithing:       { room: 'forge', at: [0.62, -1.75], yaw: 0, via: [[1.1, -0.8], [1.08, -2.3]], look: [0.5, 0], tall: 0.12 },
+    jewelcrafting:  { room: 'forge', at: [1.5, -1.3], yaw: 0, via: [[1.0, -0.8], [1.0, -1.9]], look: [0.1, 0] },
+    woodworking:    { room: 'workshop', at: [-0.95, -1.35], yaw: 0.6, via: [[-1.55, -0.8]], look: [0.15, 0] },
+    leatherworking: { room: 'workshop', at: [0.45, -1.25], yaw: 0.17, via: [[0.05, -0.8], [0.05, -1.8]], look: [0.25, 0] },
+    tailoring:      { room: 'loom', at: [1.0, -1.55], yaw: -0.17, via: [[0.55, -0.8], [0.55, -2.1]], look: [0.2, 0] },
+    alchemy:        { room: 'still', at: [0.45, -1.95], yaw: 0, via: [[-0.5, -0.8], [-0.5, -2.3]], look: [0.1, 0] },
+    cooking:        { room: 'hearth', at: [-0.3, -1.7], yaw: -1.2, via: [[0.6, -0.8]], look: [0, 0] },
+    herbalism:      { room: 'garden', at: [-0.74, -2.2], yaw: -PI / 2 - 0.1, via: [[-0.1, -0.8]], look: [0.05, 0], reach: 0.3, low: true, late: { lv: 3, at: [-0.74, -1.24] } }   // (late: from the bed in front once there is one)
+  };
+  // a trade's bench: a table with its near right corner about (x, z) before the point of contact, square to the piece that lies on it
+  function workBench(r, trade, x0, x1, z0, z1, ry, m) {
+    var A = WORK[trade], h = (window.AFKBenchWork ? window.AFKBenchWork.TOP[trade] : 0.33) * 2.035;
+    r.make('wb:' + trade, function (B) { B.at(A.at[0], 0, A.at[1], ry, function () { B.table((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, h, 'square', m); }); });
+    r.bench('wp:' + trade, trade, A.at[0], A.at[1], A.yaw); r.shade('wb:' + trade, A.at[0] + (x0 + x1) / 2, A.at[1] + (z0 + z1) / 2, x1 - x0 + 0.15, z1 - z0 + 0.15); return h;
+  }
+
   // the pieces of the house's own that several rooms use
   function hangLamp(r, key, x, z, k, y) { y = y || H - 0.42; r.make(key, function (B) { B.lantern(x, y, z, H - 0.17 - y); }, { swing: false }); r.glow(key + 'g', x, y - 0.17, z, 0.55, CANDLE, 0.5); r.lamp(key + 'l', x, y - 0.2, z + 0.12, CANDLE, (k || 1.5) * 1.35, 4.2, 0.08); }
 
@@ -24,6 +44,7 @@
     r.glow('fg', -0.55, 0.52, ZB + 0.7, 1.7, 0xff7a28, 0.5); r.lamp('fl', -0.5, 0.7, ZB + 1.3, FIRE, 2.7 + 0.25 * lv, 5.6, 0.16);
     r.make('basics', function (B) { B.stool(0.98, -2.15, 0.44, 'oak'); B.logs(-2.0, 0, -2.82, 0.42, 3 + (lv > 2 ? 2 : 0), 0.055, 0.38); B.jar(0.82, 0, -2.85, 0.13, 0.3, 'clay', 'cloth'); B.broom(1.0, -2.95, 0.1); B.bowl(0.98, 0.44, -2.15, 0.085, 0.06, 'oak', 'bread'); });
     r.shade('st', 0.98, -2.15, 0.4, 0.4);
+    if (d.work === 'cooking') cookStand(r);
     if (lv >= 2) {
       r.prop('chair', 'arm_chair', -1.33, 0, -1.62, 0.95, { none: function (B) { B.chair(0, 0, 0, { m: 'dark', w: 0.6, cushion: 'wine', fur: 'sacking' }); } }); r.shade('chair', -1.33, -1.62, 0.8, 0.8);
       r.make('rug', function (B) { B.rug(-0.45, -1.35, 1.9, 1.05, 0.04, 'red', 'brown', 'ochre'); });
@@ -44,6 +65,20 @@
       r.make('silver', function (B) { B.bottle(1.62, 0.76, -1.98, 0.042, 0.27); B.plate(1.1, 0.76, -1.55, 0.12); B.rug(1.35, -0.42, 1.7, 0.7, -0.03, 'green', 'brown', 'linen'); });
     }
   };
+  // the cook's fire: a forged stand drawn up before the hearth, a basket of coals in it, bars across for the pan
+  function cookStand(r) {
+    var A = WORK.cooking.at, x = A[0], z = A[1];
+    r.make('cook', function (B) { B.at(x, 0, z, 0.35, function () {
+      var i, a, q = 0.19;
+      [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { B.tube('iron', [[s * 0.27, 0.012, t * 0.27], [s * 0.225, 0.3, t * 0.225], [s * 0.195, 0.75, t * 0.195], [s * 0.2, 1.02, t * 0.2], [s * 0.205, 1.165, t * 0.205]], 0.0125, { n: 18, seg: 8 }); B.sph('iron', 0.022, s * 0.272, 0.016, t * 0.272, [1.2, 0.6, 1.2], { seg: 10 }); }); });
+      [0.34, 0.93, 1.09].forEach(function (y, k) { var w = k ? 0.4 : 0.45; [-1, 1].forEach(function (s) { B.box('iron', w, 0.022, 0.012, 0, y, s * (k ? q + 0.01 : 0.222)); B.box('iron', 0.012, 0.022, w, s * (k ? q + 0.01 : 0.222), y, 0); }); });
+      for (i = 0; i < 6; i++) { a = -0.16 + i * 0.064; [-1, 1].forEach(function (s) { B.box('iron', 0.01, 0.17, 0.01, a, 1.01, s * (q + 0.008)); B.box('iron', 0.01, 0.17, 0.01, s * (q + 0.008), 1.01, a); }); B.box('iron', 0.014, 0.012, 0.38, a, 0.925, 0); }
+      for (i = 0; i < 5; i++) B.box('iron', 0.42, 0.012, 0.016, 0, 1.17, -0.17 + i * 0.085); [-1, 1].forEach(function (s) { B.box('iron', 0.016, 0.014, 0.4, s * 0.2, 1.168, 0); });
+      B.box('dark', 0.44, 0.024, 0.44, 0, 0.36, 0); B.logs(0, 0.372, 0, 0.36, 2, 0.034, 0.36);
+      for (i = 0; i < 70; i++) B.sph(i % 3 ? 'ember' : 'black', 0.02 + B.R() * 0.02, (B.R() - 0.5) * 0.32, 0.955 + B.R() * 0.09, (B.R() - 0.5) * 0.32, [1.2, 0.85, 1], { seg: 6 });
+    }); });
+    r.shade('cook', x, z, 0.62, 0.62); r.flame('ck1', x - 0.06, 1.05, z + 0.03, 0.55); r.flame('ck2', x + 0.07, 1.05, z - 0.05, 0.45); r.glow('ckg', x, 1.08, z, 0.7, 0xff7a28, 0.45); r.lamp('ckl', x + 0.1, 1.25, z + 0.35, FIRE, 0.9, 2.2, 0.16);
+  }
   // (the hearth until its own piece is there: a breast of field stones, an arched mouth, an oak mantel)
   function hearthStand(B) {
     var w = 1.95, d = 0.62, mw = 1.02, mh = 0.92, i;
@@ -142,7 +177,8 @@
     r.make('coals', function (B) { for (var i = 0; i < 40; i++) B.sph(i % 3 ? 'ember' : 'black', 0.024 + B.R() * 0.026, -1.3 + B.R() * 0.7, 0.885 + B.R() * 0.03, -2.75 + B.R() * 0.5, [1.2, 0.8, 1], { seg: 6 }); });
     r.flame('f1', -1.08, 0.9, -2.52, 1.5); r.flame('f2', -0.86, 0.9, -2.56, 1.2); r.glow('fg', -0.95, 1.05, -2.35, 1.5, 0xff6a20, 0.5); r.lamp('fl', -0.85, 1.25, -1.95, FIRE, 2.7 + lv * 0.2, 5.2, 0.18);
     r.make('anvil', function (B) { B.anvil(0.62, -1.75, 0, 1.18); B.box('ember', 0.035, 0.022, 0.24, 0.6, 0.885, -1.74); }); r.shade('anvil', 0.62, -1.75, 0.7, 0.6);
-    r.make('quench', function (B) { B.barrel(-0.0 + 0.02, 0, -2.6, 0.27, 0.62, { open: 'navy' }); B.sack(2.0, 0, -1.75, 0.2, 0.45, { m: 'black' }); }); r.shade('quench', 0.02, -2.6, 0.7, 0.7);
+    r.make('quench', function (B) { B.barrel(-0.0 + 0.02, 0, -2.6, 0.27, 0.62, { open: 'navy' }); B.sack(2.0, 0, -1.75, 0.2, 0.45, { m: 'black' }); });
+    if (d.work === 'jewelcrafting') { var jh = workBench(r, 'jewelcrafting', -0.4, 0.58, -0.17, 0.32, 0, 'dark'); r.stick('wjc', 1.94, jh, -1.38, 0.12, 'stick', 'brass'); r.lamp('wjl', 1.85, 1.2, -1.05, CANDLE, 1.0, 2.4, 0.08); } r.shade('quench', 0.02, -2.6, 0.7, 0.7);
     r.tool('tongs', 'tongs', -0.42, 1.25, -2.2, 0, 0, PI);
     r.lamp('win', 1.5, 1.8, ZB + 0.8, DUSK, 0.5, 2.4, 0);
     if (lv >= 2) {
@@ -170,10 +206,14 @@
     r.make('shavings', function (B) { for (var i = 0; i < 60; i++) { var x = -0.9 + B.R() * 2.1, z = -2.0 + B.R() * 0.6; B.tor('pale', 0.014 + B.R() * 0.014, 0.0035, x, 0.012, z, B.R() * 3, B.R() * 3, 0, 4.2, { seg: 9, sc: [1, 1, 3] }); } });
     r.make('cut', function (B) { B.box('pale', 1.5, 0.03, 0.24, -0.3, 0.9, -2.3); });
     // the beam being sawn, on two low trestles by the bench's end (the saw goes at its near end, house3d.js STAND: the beam as high and as deep as the trade's own, work3d.js `stock`)
-    r.make('beam', function (B) {
+    if (d.work === 'leatherworking') workBench(r, 'leatherworking', -0.105, 0.95, -0.17, 0.4, 0, 'oak');
+    function trestle(B, x, z) { B.box('oak', 0.62, 0.08, 0.09, x, 0.645, z); [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { B.box('oak', 0.05, 0.64, 0.05, x + s * 0.24, 0.312, z + t * 0.09, t * -0.2, 0, s * 0.16); }); }); }
+    if (d.work !== 'woodworking') { r.make('beam', function (B) {
       B.box('pale', 0.2, 0.17, 1.06, -1.18, 0.77, -2.3); B.box('soot', 0.202, 0.055, 0.006, -1.18, 0.829, -1.95);
-      [-2.68, -2.12].forEach(function (z) { B.box('oak', 0.62, 0.08, 0.09, -1.18, 0.645, z); [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { B.box('oak', 0.05, 0.64, 0.05, -1.18 + s * 0.24, 0.312, z + t * 0.09, t * -0.2, 0, s * 0.16); }); }); });
-    }); r.shade('beam', -1.18, -2.35, 0.8, 1.1);
+      [-2.68, -2.12].forEach(function (z) { trestle(B, -1.18, z); });
+    }); r.shade('beam', -1.18, -2.35, 0.8, 1.1); }
+    // (sawn for real: the trestles drawn out onto the floor, the timber on them the sawyer's own, work3d.js; along his left hand from the cut)
+    else { var Aw = WORK.woodworking; r.make('wsaw', function (B) { B.at(Aw.at[0], 0, Aw.at[1], Aw.yaw + PI / 2, function () { [0.13, 0.71].forEach(function (z) { trestle(B, -0.07, z); }); }); }); r.shade('wsaw', Aw.at[0] + 0.35, Aw.at[1] - 0.2, 1.1, 0.9); }
     r.make('planks', function (B) { for (var i = 0; i < 6; i++) B.box(i % 2 ? 'pale' : 'oak', 0.17, 2.2, 0.03, -2.0 + i * 0.075, 1.08, ZB + 0.32 + i * 0.012, -0.15, 0.2, 0.015 * (i - 2)); B.crate(1.75, 0, -2.6, 0.55, 0.38, 0.42, 0.1, 'pale', false); }); r.shade('planks', -1.8, -2.85, 0.8, 0.5);
     r.tool('saw', 'saw', -0.98, 1.62, ZB + 0.1, 0, PI / 2, 0); r.tool('axe', 'woodaxe', 1.0, 1.35, ZB + 0.1, 0, PI / 2, 0); r.tool('mal', 'mallet', 1.72, 0.0 + 0.44, -2.6, PI / 2, 0.4, 0);
     if (lv >= 2) {
@@ -182,12 +222,12 @@
       r.tool('ch', 'chisel', -1.12, 1.5, ZB + 0.09, 0, 0, PI); r.tool('hk', 'headknife', -0.78, 1.7, ZB + 0.09, 0, PI / 2, 0); r.tool('aw', 'awl', -0.72, 1.5, ZB + 0.09, 0, 0, PI);
     }
     if (lv >= 3) {
-      r.make('horse', function (B) { B.at(0.72, 0, -1.45, 0.1, function () { B.box('oak', 0.95, 0.09, 0.09, 0, 0.62, 0); [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { B.box('oak', 0.06, 0.66, 0.05, s * 0.36, 0.31, t * 0.14, t * -0.26, 0, s * 0.08); }); }); B.cyl('old', 0.07, 0.075, 1.25, 0.05, 0.735, 0, 0, 0.1, PI / 2, { seg: 12 }); }); }); r.shade('horse', 0.72, -1.45, 1.2, 0.6);
+      if (d.work !== 'leatherworking') r.make('horse', function (B) { B.at(0.72, 0, -1.45, 0.1, function () { B.box('oak', 0.95, 0.09, 0.09, 0, 0.62, 0); [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { B.box('oak', 0.06, 0.66, 0.05, s * 0.36, 0.31, t * 0.14, t * -0.26, 0, s * 0.08); }); }); B.cyl('old', 0.07, 0.075, 1.25, 0.05, 0.735, 0, 0, 0.1, PI / 2, { seg: 12 }); }); }); if (d.work !== 'leatherworking') r.shade('horse', 0.72, -1.45, 1.2, 0.6);
       r.make('rolls', function (B) { [['leather', 0], ['hide', 1], ['wine', 2], ['black', 3], ['moss', 4]].forEach(function (q) { B.bolt(1.85 - (q[1] % 3) * 0.13 - (q[1] > 2 ? 0.06 : 0), 0.48 + (q[1] > 2 ? 0.11 : 0), -2.6, 0.06, 0.5, q[0], PI / 2); }); });
       r.make('hides', function (B) { B.cyl('iron', 0.01, 0.01, 1.6, 1.35, H - 0.32, -2.75, 0, 0, PI / 2); B.hide(0.95, H - 0.72, -2.74, 0.5, 0.75, 'hide'); B.hide(1.5, H - 0.7, -2.74, 0.52, 0.72, 'leather', 0.05); });
     }
     if (lv >= 4) {
-      r.make('made', function (B) { B.chair(0.14, -0.98, 0.4, { m: 'pale', w: 0.5, h: 1.0 }); B.rug(0.2, -0.7, 1.5, 0.7, 0, 'brown', 'leather', 'ochre'); });
+      if (d.work !== 'leatherworking' && d.work !== 'woodworking') r.make('made', function (B) { B.chair(0.14, -0.98, 0.4, { m: 'pale', w: 0.5, h: 1.0 }); B.rug(0.2, -0.7, 1.5, 0.7, 0, 'brown', 'leather', 'ochre'); });
       r.make('timber', function (B) { B.shelf(-1.62, 1.9, ZB + 0.08, 0.95, 0.3, 2, 0.32, 'dark'); for (var i = 0; i < 9; i++) B.box(['pale', 'oak', 'dark'][i % 3], 0.9, 0.035, 0.12, -1.62 + (B.R() - 0.5) * 0.08, 1.935 + (i % 3) * 0.037 + (i > 5 ? 0.32 : 0), ZB + 0.16 + (i % 2) * 0.13, 0, (B.R() - 0.5) * 0.04); });
       r.make('bows', function (B) { [0.62, 0.76].forEach(function (x, i) { B.tube('dark', [[x, 1.2, ZB + 0.12], [x + 0.08, 1.45, ZB + 0.12], [x + 0.1, 1.75, ZB + 0.12], [x + 0.08, 2.05, ZB + 0.12], [x, 2.3, ZB + 0.12]], 0.013, { n: 20 }); B.box('linen', 0.002, 1.1, 0.002, x, 1.75, ZB + 0.12); }); }); r.stick('cb', 0.85, 0.96, -2.62, 0.12, 'dish', 'brass');
     }
@@ -202,8 +242,11 @@
       r.prop('yarn', 'yarn_basket', 2.0, 0, -0.98, 0, { none: function (B) { B.basket(0, 0, 0, 0.28, 0.26); ['red', 'blue', 'ochre', 'linen', 'green', 'violet', 'red'].forEach(function (m, i) { var a = i * 2.4, q = i ? 0.15 : 0; B.sph(m, 0.085, Math.cos(a) * q, 0.27 + (i ? 0 : 0.07), Math.sin(a) * q, null, { seg: 14 }); }); } }); r.shade('yarn', 2.0, -0.98, 0.65, 0.65);
       r.make('bolts', function (B) { B.rackcase(1.5, ZB + 0.06, 1.15, 1.9, 0.42, [0.1, 0.55, 1.0, 1.45], 'oak'); boltRow(B, 1.5, 0.115, ['linen', 'brown', 'linen', 'green']); boltRow(B, 1.5, 0.565, ['red', 'ochre', 'linen']); }); r.shade('bolts', 1.5, -2.85, 1.3, 0.6);
     }
+    if (d.work === 'tailoring') {
+      var th = workBench(r, 'tailoring', -0.158, 0.98, -0.17, 0.36, 0, 'oak'); r.stick('wtc', 1.72, th, -1.5, 0.12, 'stick'); r.tool('wsh', 'shears', 1.6, th + 0.015, -1.32, PI / 2, 0, 0.7);
+    }
     if (lv >= 3) {
-      r.make('table', function (B) { B.table(1.35, -1.55, 1.3, 0.66, 0.8, 'square', 'oak'); var g = new B.T.PlaneGeometry(0.8, 0.5); B.geo('violet', g, 1.25, 0.803, -1.55, -PI / 2, 0, 0.15, null, { uvs: [0.8, 0.5] }); B.curtain(1.2, 0.8, -1.22, 0.7, 0.42, 'violet', { amp: 0.014 }); B.bolt(1.8, 0.86, -1.6, 0.06, 0.42, 'violet', PI / 2); }); r.shade('table', 1.35, -1.55, 1.5, 0.8); r.tool('shears', 'shears', 1.62, 0.815, -1.42, PI / 2, 0.0, 0.7); r.stick('ct', 1.72, 0.8, -1.8, 0.13, 'stick');
+      if (d.work !== 'tailoring') { r.make('table', function (B) { B.table(1.35, -1.55, 1.3, 0.66, 0.8, 'square', 'oak'); var g = new B.T.PlaneGeometry(0.8, 0.5); B.geo('violet', g, 1.25, 0.803, -1.55, -PI / 2, 0, 0.15, null, { uvs: [0.8, 0.5] }); B.curtain(1.2, 0.8, -1.22, 0.7, 0.42, 'violet', { amp: 0.014 }); B.bolt(1.8, 0.86, -1.6, 0.06, 0.42, 'violet', PI / 2); }); r.shade('table', 1.35, -1.55, 1.5, 0.8); r.tool('shears', 'shears', 1.62, 0.815, -1.42, PI / 2, 0.0, 0.7); r.stick('ct', 1.72, 0.8, -1.8, 0.13, 'stick'); }
       r.make('bolts2', function (B) { boltRow(B, 1.5, 1.015, ['blue', 'violet', 'ochre', 'red']); boltRow(B, 1.5, 1.465, ['green', 'linen', 'blue']); });
       r.make('curt', function (B) { [-1.63, 0.53].forEach(function (x) { B.curtain(x, 2.42, ZB + 0.15, 0.34, 1.75, 'ochre', { tie: 0.6, folds: 50, amp: 0.026 }); }); B.cyl('dark', 0.016, 0.016, 2.7, -0.55, 2.43, ZB + 0.15, 0, 0, PI / 2); });
     }
@@ -386,5 +429,5 @@
   function floorCandle(r, key, x, z, h) { r.make(key, function (B) { B.lathe('brass', [[0, 0], [0.13, 0], [0.135, 0.02], [0.05, 0.05], [0.018, 0.12], [0.022, h * 0.5], [0.034, h * 0.52], [0.018, h * 0.56], [0.018, h * 0.92], [0.075, h * 0.98], [0.075, h], [0, h]], x, 0, z, 22); B.lathe('wax', [[0.036, 0], [0.034, 0.22], [0, 0.215]], x, h, z, 16); }); r.candle(key + 'f', x, h + 0.225, z, 0.24); }
   function roseWindow(B, x, y, z, R) { B.tor('stone', R, 0.045, x, y, z + 0.01, 0, 0, 0, null, { seg: 34 }); var C = [[0.3, 0.03, 0.04], [0.04, 0.08, 0.36], [0.36, 0.22, 0.03], [0.03, 0.2, 0.1]]; for (var i = 0; i < 12; i++) { var a0 = i * PI / 6; [[0.36, 0.95], [0.12, 0.34]].forEach(function (q, k) { var sh = new B.T.Shape(); sh.absarc(0, 0, R * q[1], a0 + 0.04, a0 + PI / 6 - 0.04, false); sh.absarc(0, 0, R * q[0], a0 + PI / 6 - 0.04 - k * 0.04, a0 + 0.04 + k * 0.04, true); sh.closePath(); B.geo('lit', new B.T.ShapeGeometry(sh, 6), x, y, z, 0, 0, 0, null, { col: C[(i + k * 2) % 4] }); }); B.box('iron', R * 1.9, 0.01, 0.012, x, y, z + 0.004, 0, 0, a0 / 1); } B.geo('lit', new B.T.CircleGeometry(R * 0.11, 16), x, y, z + 0.004, 0, 0, 0, null, { col: [0.8, 0.65, 0.25] }); }
 
-  window.AFKHouseRooms = { ROOMS: ROOMS, W: W, H: H, ZB: ZB, FIRE: FIRE, CANDLE: CANDLE, DUSK: DUSK, SUNSET: SUNSET, IS: IS, MIS: MIS };
+  window.AFKHouseRooms = { ROOMS: ROOMS, WORK: WORK, W: W, H: H, ZB: ZB, FIRE: FIRE, CANDLE: CANDLE, DUSK: DUSK, SUNSET: SUNSET, IS: IS, MIS: MIS };
 })();

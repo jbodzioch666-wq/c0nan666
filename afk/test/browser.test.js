@@ -2649,6 +2649,56 @@ test('trade-motion', async () => {
   check(!bad.length, bad.join(' | '));
 });
 
+// a trade is worked in the hero's own house where it has the room for it
+test('work-home', async () => {
+  const { c, p } = await newPage(); const ROOM = { smithing: 'forge', jewelcrafting: 'forge', woodworking: 'workshop', leatherworking: 'workshop', tailoring: 'loom', alchemy: 'still', cooking: 'hearth', herbalism: 'garden' };
+  try {
+    await p.goto(URL); await waitFn(p, () => !!(window.__afk && __afk.scene && __afk.ui));
+    await workHero(p, 'warden'); await p.evaluate(() => { __afk.setLevel(30); __afk.state.tasks = []; AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+    await waitFn(p, () => { const i = __afk.scene.info(); return i.sceneryReady && i.region === 'beast' && i.hero && i.hero.ready && !i.heroPending; }, null, 60000);
+    const count = () => p.evaluate(() => { const i = __afk.scene.info(); return { lights: i.lights, kids: __afk.scene.scene.children.map((o) => o.name || o.type).filter((n) => /afkPlace|idle:scenery/.test(n)) }; });
+    const before = await count();
+    const set = (tr) => p.evaluate((t) => { const r = AFK.setTask(__afk.state, t); if (!r.ok) throw new Error(r.why); }, WORK_TASKS[tr]);
+    const atWork = (tr) => waitFn(p, (tr) => { const i = __afk.scene.info(), w = i.work; return i.place && i.place.focus === 'work:' + tr && i.place.extra.here && !i.place.hero.walk && !i.heroPending && i.look.work === tr && w && w.pose === tr && w.blend === 1 && w.tool && w.tool.name; }, tr, 60000);
+    // without the room: the trade's general place
+    await set('smithing'); await waitWork(p, 'smithing');
+    check(await p.evaluate(() => { const i = __afk.scene.info(); return !i.place && i.region === 'afkSmithy' && !/your/.test(document.querySelector('.stage').textContent); }), 'no forge, but not the general smithy');
+    // the forge built while its trade is worked: there at once
+    await p.evaluate(() => { __afk.state.house.forge = 1; __afk.ui.refresh(); }); await atWork('smithing');
+    await p.evaluate((R) => { for (const k in R) __afk.state.house[R[k]] = 1; __afk.state.house.loom = 3; __afk.state.house.garden = 4; }, ROOM);
+    for (const tr in ROOM) {
+      await set(tr); await atWork(tr);
+      const n = await p.evaluate(() => ({ done: __afk.state.tasks[0].done, imp: __afk.scene.info().work.impacts }));
+      await waitFn(p, (n) => __afk.state.tasks[0].done > n.done && __afk.scene.info().work.impacts > n.imp, n, 20000);
+      const e = await p.evaluate(async () => { let e = 0; for (let i = 0; i < 40; i++) { await new Promise((q) => requestAnimationFrame(q)); e = Math.max(e, ...__afk.scene.info().work.err); } const i = __afk.scene.info(); return { e, room: i.place.extra.room, lights: i.lights, note: /Viewing/.test(document.querySelector('.stage').textContent), text: /(in|at) your/.test(document.querySelector('.stage').textContent), nav: [...document.querySelectorAll('.placenav')].some((x) => x.offsetParent), bench: AFKBenchWork.info() }; });
+      notes.push(tr + ' at home: ' + e.e.toFixed(3));
+      check(e.room === ROOM[tr] && e.e < 0.03, tr + ' at home: ' + JSON.stringify(e)); check(e.lights === before.lights, tr + ': lights ' + e.lights);
+      check(!e.note && !e.nav && e.text, tr + ': the look-round\'s note or arrows at work, or no place named: ' + JSON.stringify(e));
+      if (['tailoring', 'leatherworking', 'jewelcrafting'].includes(tr)) check(e.bench.trade === tr && e.bench.shown, tr + ': nothing on the bench ' + JSON.stringify(e.bench));
+      await shot(p, 'work-home-' + tr);
+    }
+    // to and fro between benches already made: the one worked at is the one in use, whichever room comes first
+    for (const tr of ['leatherworking', 'tailoring', 'leatherworking', 'jewelcrafting']) { await set(tr); await atWork(tr); await waitFn(p, (tr) => { const b = AFKBenchWork.info(); return b.trade === tr && b.shown; }, tr, 5000); }
+    // the House page looks round as ever, and the work goes on when it is left
+    await set('cooking'); await atWork('cooking'); await p.evaluate(() => __afk.ui.page('house'));
+    await waitFn(p, () => { const i = __afk.scene.info(); return i.place && i.place.focus === 'hearth' && !i.look.work && !i.heroPending; }, null, 20000);
+    check(await p.evaluate(() => /Viewing your house/.test(document.querySelector('.viewnote').textContent) && !!document.querySelector('.placenav').offsetParent), 'the House page while working at home: no note or arrows');
+    await p.evaluate(() => __afk.ui.page('market')); await waitFn(p, () => { const i = __afk.scene.info(); return i.place && i.place.id === 'market' && i.place.ready; }, null, 60000);
+    await p.evaluate(() => __afk.ui.page('cooking')); await atWork('cooking');
+    // a room raised under the hero's hands: the work stays
+    await p.evaluate(() => { __afk.state.house.hearth = 3; __afk.ui.placeDirty = true; }); await waitFn(p, () => { const x = __afk.scene.info().place.extra; return x.rooms.hearth.lv === 3 && x.queue === 0 && x.here; }, null, 20000); await atWork('cooking');
+    // another trade looked at in the menu: its room, the hero idle in the gear
+    await p.evaluate(() => __afk.ui.page('smithing')); await waitFn(p, () => { const i = __afk.scene.info(); return i.place && i.place.focus === 'work:smithing' && !i.look.work && !i.heroPending && !i.place.hero.walk; }, null, 20000);
+    check(await p.evaluate(() => /Viewing Smithing/.test(document.querySelector('.viewnote').textContent) && !document.querySelector('.placenav').offsetParent && !!__afk.scene.info().ctx.preview), 'the forge looked at from the Smithing page');
+    // saved and loaded: at work at home again
+    await p.evaluate(() => { __afk.ui.page('cooking'); __afk.save(); }); await p.reload(); await waitFn(p, () => !!(window.__afk && __afk.scene && __afk.state)); await atWork('cooking');
+    // back to the fight: nothing of the house left
+    await p.evaluate(() => { __afk.ui.page('combat'); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
+    await waitFn(p, () => { const i = __afk.scene.info(); return !i.place && i.sceneryReady && i.region === 'beast' && !i.heroPending && i.foe; }, null, 60000);
+    const after = await count(); check(after.lights === before.lights && after.kids.join() === before.kids.join(), 'left in the scene: ' + JSON.stringify([before, after]));
+    check(await p.evaluate(() => !AFKBenchWork.info().shown), 'a bench left');
+  } finally { await c.close(); }
+});
 test('view-place', async () => {
   await ensure();
   await workHero(page, 'warden');

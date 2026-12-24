@@ -28,6 +28,10 @@
   var LOOK = { fog: 0x2a2630, near: 7, far: 60 };
   var LIGHT = { hemi: [0xb8b4c4, 0x4a3524, 0.34], key: [0xffdcb4, 0.3], rim: [0x8fa4d8, 0.3], torch: 0.16, sun: 0.3 };
   var CANDLE = HR.CANDLE, DUSK = HR.DUSK;
+  // the trades worked for real at home (WORK: houserooms3d.js), a spot of the place each, 'work:<trade>': the room it lies in, the hero at that
+  // trade's station with the motion and tool of the running task (scene3d.js, main.js atHome), the camera as near as at a trade's own place
+  var WORK = HR.WORK, WORKROOM = {}; for (var wt in WORK) WORKROOM[wt] = WORK[wt].room;
+  function roomOf(focus) { var w = /^work:(.*)$/.exec(focus || ''); return w && WORKROOM[w[1]] || (X[focus] != null ? focus : 'hearth'); }
 
   // ------------------------------------------------------------------ the shell
   // wall / floor: joinery surfaces; win: [middle, width, foot, top] of the back wall's window; yard: open to the sky
@@ -49,20 +53,25 @@
   function room0(id) { return X[id]; }
   function* shell(K, P) {
     var T = K.T, S = K.S, M = P.mats;
+    // (worked in: the room and its neighbours are the shell that is waited for, the rest is built from update() while the hero is at it)
+    var hx = X[roomOf(P.focus)], near = P.focus !== roomOf(P.focus) ? function (x, w) { return Math.abs(x - hx) < W * (w || 1.1); } : function () { return true; };
     K.sky({ top: 0x2c3a62, horizon: 0xe09a6c, moon: [-0.5, 0.32, -1], moonCol: 0xfff0dc }); yield;
     K.skyline({ kind: 'hills', col: 0x59506c, seed: 13, r: 46, h: 5.5, layer: 2 }); K.skyline({ kind: 'trees', col: 0x35333f, seed: 9, r: 40, h: 3.8, layer: 0 }); yield;
-    var put = function (B, cast, x) { var g = B.done(); g.scale.setScalar(U); K.add(g, { cast: cast !== false }); g.children.forEach(function (m) { if (/plaster|boards|ceil|flags|earth|soil|glowroom|green/.test(m.name)) m.castShadow = false; }); return P.part(g, (x || 0) * U); };
+    var put = function (B, cast, x) { var g = B.done(); g.scale.setScalar(U); K.add(g, { cast: cast !== false }); if (P.late) g.updateMatrixWorld(true); g.children.forEach(function (m) { if (/plaster|boards|ceil|flags|earth|soil|glowroom|green/.test(m.name)) m.castShadow = false; }); return P.part(g, (x || 0) * U); };
     // the ground outside, seen through the windows and over the yard's wall
     var B = J.maker(T, S, M, 5); B.face('earth', { to: '+y', a0: -110, a1: 170, b0: -130, b1: ZB - 0.3, at: -0.05, step: 5, ao: function () { return 0.9; } }); [[-110, -W / 2], [X.shrine + W / 2, 170]].forEach(function (q) { B.face('earth', { to: '+y', a0: q[0], a1: q[1], b0: ZB - 0.3, b1: 8, at: -0.05, step: 4 }); }); put(B, false); yield;
-    for (var i = 0; i < IDS.length; i++) {
-      var id = IDS[i], C = SHELL[id]; if (C.yard) continue;
-      B = J.maker(T, S, M, 100 + i); (function (B, C, i, id) { B.at(X[id], 0, 0, 0, function () { indoors(B, C, i, id); }); })(B, C, i, id); yield; put(B, true, X[id]); yield;
+    var far = [], room = function* (i) {
+      var id = IDS[i], C = SHELL[id], B = J.maker(T, S, M, 100 + i); B.at(X[id], 0, 0, 0, function () { indoors(B, C, i, id); }); yield; put(B, true, X[id]); yield;
       if (C.win) { glass(K, P, id, C); yield; }
-    }
-    B = J.maker(T, S, M, 300); yard(B); yield; put(B, true, X.garden + W / 2); yield;
-    B = J.maker(T, S, M, 400); front(B); yield; put(B, true, -4); yield;
+    };
+    var yd = function* () { var B = J.maker(T, S, M, 300); yard(B); yield; put(B, true, X.garden + W / 2); yield; };
+    var fr = function* () { var B = J.maker(T, S, M, 400); front(B); yield; put(B, true, -4); yield; };
+    for (var i = 0; i < IDS.length; i++) if (!SHELL[IDS[i]].yard) { if (near(X[IDS[i]])) yield* room(i); else far.push(room.bind(null, i)); }
+    if (near(X.garden + W / 2, 1.7)) yield* yd(); else far.push(yd);
+    if (near(-3, 1.2)) yield* fr(); else far.push(fr);
     P.lamp(-2.67 * U, 1.7 * U, -0.8 * U, CANDLE, 1.7, 3.4 * U, 0.1); P.lamp(-3.4 * U, 1.0 * U, -0.95 * U, 0xff9c50, 1.2, 2.6 * U, 0.06); K.glowAt(-2.67 * U, 1.73 * U, -0.95 * U, 0.3, CANDLE, 0.6); K.glowAt(-3.35 * U, 1.0 * U, -1.2 * U, 0.9, 0xff9040, 0.28);
-    yield* yardGreen(K); yield;
+    if (!far.length || SHELL[roomOf(P.focus)].yard) { yield* yardGreen(K); yield; } else far.push(function () { return yardGreen({ T: T, S: S, rng: K.rng, trees: K.trees, add: function (o3, o) { K.add(o3, o); o3.updateMatrixWorld(true); return P.part(o3, (X.garden + W / 2) * U); } }); });
+    if (far.length) P.later = (function* () { P.late = true; for (var i = 0; i < far.length; i++) yield* far[i](); })();
   }
   // a room: floor, back wall with its window, ceiling and beams, the wall on its left side (and its right one at a wing's end)
   function indoors(B, C, i, id) {
@@ -134,7 +143,7 @@
   // the glass and what comes through it: the last of the sun on the sill and the floor
   function glass(K, P, id, C) {
     var T = K.T, w = C.win, x = X[id] + w[0], y = (w[2] + w[3]) / 2;
-    var m = new T.MeshBasicMaterial({ color: 0xd8a884, transparent: true, opacity: 0.13, depthWrite: false, fog: false }); K.add(new T.Mesh(new T.PlaneGeometry(w[1] * U, (w[3] - w[2]) * U), m), { at: [x * U, y * U, (ZB - 0.25) * U], receive: false });
+    var m = new T.MeshBasicMaterial({ color: 0xd8a884, transparent: true, opacity: 0.13, depthWrite: false, fog: false }); K.add(new T.Mesh(new T.PlaneGeometry(w[1] * U, (w[3] - w[2]) * U), m), { at: [x * U, y * U, (ZB - 0.25) * U], receive: false }).updateMatrixWorld(true);
   }
   // the yard between the wings: a wall of field stones, a flagged path along the front, the wings' gables
   function yard(B) {
@@ -221,6 +230,7 @@
     r.tool = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name, 'art', ['*' + name, x, y, z, rx, ry, rz], o); };
     // many of one prop at [x, y (its middle), z, shade], drawn as one: half its height; one(B, q) draws a single one while the file is missing
     r.boards = function (key, name, list, half, one) { add(key, 'boards', [name, list, half, one]); };
+    r.bench = function (key, trade, x, z, yaw) { add(key, 'bench', [trade, x, z, yaw]); };
     r.creature = function (key, what, o) { add(key, 'creature', [what], o); }; r.art = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name + (o && o.tier ? '|' + o.tier : ''), 'art', [name, x, y, z, rx, ry, rz], o); };
     // a lit candle: a flame at (x, y, z) and its glow; stick / dish: with its holder and wax, h high
     r.candle = function (key, x, y, z, s) { r.flame(key, x, y - 0.004, z, (s || 0.17) * 1.6); r.glow(key, x, y + 0.025, z, 0.3, CANDLE, 0.75); };
@@ -230,25 +240,39 @@
 
   function start(P) {
     P.group.updateMatrixWorld(true); P.group.matrixAutoUpdate = false;
-    P.h = { rooms: {}, q: [], busy: false, first: true };
-    IDS.forEach(function (id) { var g = new P.T.Group(); g.name = 'room:' + id; g.scale.setScalar(U); g.position.x = X[id] * U; P.group.add(g); g.updateMatrixWorld(true); g.matrixAutoUpdate = false; P.h.rooms[id] = { id: id, g: g, on: {}, lv: -1 }; });
+    P.h = { rooms: {}, q: [], gens: [], busy: false, first: true };
+    IDS.forEach(function (id) { var g = new P.T.Group(); g.name = 'room:' + id; g.scale.setScalar(U); g.position.x = X[id] * U; P.group.add(g); g.updateMatrixWorld(true); g.matrixAutoUpdate = false; P.h.rooms[id] = { id: id, g: g, on: {}, kept: {}, lv: -1 }; });
   }
   function listOf(id, d) { var r = lister(), lv = d.rooms[id] || 0; if (lv > 0 && ROOMS[id]) ROOMS[id](r, lv, d); else bare(r, id, d); return r.L; }
   // what changed: pieces out at once, new ones into the queue (the looked-at room's first), with dust and a glint when a level was built
   function apply(P, d) {
-    var h = P.h; h.q = h.q.filter(function (j) { return j.keep; });
+    var h = P.h;
     IDS.forEach(function (id) {
-      var Rm = h.rooms[id], lv = d.rooms[id] || 0, L = listOf(id, d), built = Rm.lv >= 0 && lv !== Rm.lv && !(d.rooms[id] === 0) && P.focus === id;
+      var Rm = h.rooms[id], lv = d.rooms[id] || 0, L = listOf(id, d), built = Rm.lv >= 0 && lv !== Rm.lv && !(d.rooms[id] === 0) && roomOf(P.focus) === id;
       var pre = (Rm.lv > 0) !== (lv > 0) ? 'swap' : ''; if (Rm.lv < 0) pre = '';
-      for (var k in Rm.on) if (!L[k] || pre) { unbake(Rm); out(P, Rm.on[k]); delete Rm.on[k]; }
-      for (k in L) if (!Rm.on[k]) { unbake(Rm); Rm.on[k] = { wait: true }; h.q.push({ id: id, key: k, e: L[k], glint: built }); }
+      // (only another trade worked there: its bench and what makes room for it are put away and brought out again, not made anew)
+      if (lv !== Rm.lv) { for (k in Rm.kept) out(P, Rm.kept[k]); Rm.kept = {}; }
+      for (var k in Rm.on) if (!L[k] || pre) { unbake(Rm); if (lv === Rm.lv && !Rm.on[k].wait && !Rm.on[k].fig) { Rm.kept[k] = Rm.on[k]; stow(Rm.on[k], true); } else out(P, Rm.on[k]); delete Rm.on[k]; }
+      for (k in L) if (!Rm.on[k] && Rm.kept[k]) { unbake(Rm); Rm.on[k] = Rm.kept[k]; delete Rm.kept[k]; stow(Rm.on[k], false); }
+      for (k in L) if (!Rm.on[k]) { unbake(Rm); Rm.on[k] = { wait: true }; h.q.push({ id: id, key: k, e: L[k], glint: built, on: Rm.on[k] }); }
       Rm.lv = lv;
     });
+    // (what is still waiting to be made and still wanted stays in the queue)
+    h.q = h.q.filter(function (j) { return h.rooms[j.id].on[j.key] === j.on; });
   }
   function out(P, on) { on.gone = true; if (on.o) P.take(on.o); if (on.lamp) on.lamp.on = false; if (on.fig) on.fig.remove(); }
-  var seedN = 0;
+  function stow(on, away) { on.away = away; if (on.o) on.o.visible = !away; if (on.lamp) on.lamp.on = !away; if (on.bench && BW) BW[away ? 'unuse' : 'use'](on.bench); }
+  var BW = window.AFKBenchWork;
+  // the bench's kit: the surfaces are the house's own (joinery3d.js), a copy of the material each
+  function kitOf(P) {
+    var OF = { houseCloth: 'linen', houseLeather: 'leather', wood: 'oak', iron: 'steel' };
+    return { T: P.T, envTex: function () { return P.mats.steel.m.envMap; }, surface: function* (name, o) { var m = P.mats[OF[name]].m.clone(); m.color.setRGB(1, 1, 1); if (o.tint) m.color.setRGB(o.tint[0], o.tint[1], o.tint[2]); m.roughness = 1; m.metalness = o.metal == null ? 1 : o.metal; m.normalScale.set(o.ns || 1, o.ns || 1); m.side = P.T.FrontSide; if (o.env) m.envMapIntensity = o.env; m.name = 'bench'; return m; } };
+  }
+  function pieceIn(on) { return !on.wait && (!on.holds || !!on.o && on.o.children.some(function (c) { return c.visible; })); }
+  // the looked-at room is all there: the rest of the house is only begun then (the hero's work is seen as soon as can be)
+  function hereIn(P) { var Rm = P.h && P.h.rooms[roomOf(P.focus)]; if (!Rm || Rm.lv < 0) return false; for (var k in Rm.on) if (!pieceIn(Rm.on[k])) return false; return true; }
   function build(P, j) {
-    var Rm = P.h.rooms[j.id], on = Rm.on[j.key], e = j.e, a = e.a, o = e.o, T = P.T, g = Rm.g; if (!on || !on.wait) return; on.wait = false;
+    var Rm = P.h.rooms[j.id], on = Rm.on[j.key], e = j.e, a = e.a, o = e.o, T = P.T, g = Rm.g; if (!on || !on.wait) return; on.wait = false; on.holds = /^(make|prop|piece|furn|art|boards|bench)$/.test(e.k);
     var made = function (fn) { var s = 7; for (var i = 0; i < j.key.length; i++) s = (s * 31 + j.key.charCodeAt(i)) | 0; var B = J.maker(T, P.S, P.mats, s + IDS.indexOf(j.id) * 977); fn(B); return B.done(); };
     if (e.k === 'make') on.o = P.add(made(a[0]), { into: g, glint: j.glint, x: o.x, y: o.y, z: o.z });
     else if (e.k === 'prop') on.o = P.prop(a[0], { into: g, x: a[1], y: a[2], z: a[3], rot: a[4], scale: Array.isArray(o.scale) ? o.scale.map(function (v) { return v / U; }) : (o.scale || 1) / U, glint: j.glint, none: o.none ? function (hold) { hold.scale.setScalar(typeof o.scale === 'number' ? o.scale : 1); var q = P.add(made(o.none), { into: hold, glint: j.glint }); return q; } : null });
@@ -263,6 +287,8 @@
       (window.AFKProps ? window.AFKProps.load(a[0]) : Promise.resolve(null)).then(function (m) { P.pend--; if (P.dead || on.gone) return; var src = null; if (m) m.traverse(function (x) { if (x.isMesh && !src) src = x; }); if (!src) { stand(); return; }
         var im = new T.InstancedMesh(src.geometry, src.material, a[1].length), mx = new T.Matrix4(), cl = new T.Color(); a[1].forEach(function (q, i) { im.setMatrixAt(i, mx.makeTranslation(q[0], q[1] - a[2], q[2])); im.setColorAt(i, cl.setRGB(q[3], q[3], q[3])); }); im.computeBoundingSphere(); P.add(im, { into: on.o, shared: true, glint: j.glint });
       }, function () { P.pend--; if (!P.dead && !on.gone) stand(); }); }
+    else if (e.k === 'bench') { on.o = new T.Group(); on.o.position.set(a[1], 0, a[2]); on.o.rotation.y = a[3]; on.o.scale.setScalar(1 / U); g.add(on.o); if (!BW) return; P.pend++;
+      P.h.gens.push({ it: BW.bench(kitOf(P), a[0]), done: function (me) { P.pend--; on.bench = me; P.add(me.g, { into: on.o, glint: j.glint, prep: function () { if (me.thread) me.thread.castShadow = false; } }); if (!on.gone && !on.away) BW.use(me); P.anims.push(function () { BW.rest(me); }); } }); }
     else if (e.k === 'creature') { var f = P.creature(a[0], { x: (X[j.id] + o.x) * U, z: o.z * U, yaw: o.yaw || 0, y: (o.y || 0) * U, scale: o.scale || 1, clip: o.clip, coat: o.coat }); if (f) { on.fig = f; Rm.seen = null; if (o.tune) o.tune(f, P); } }
   }
 
@@ -272,10 +298,10 @@
     Rm.still = 0; if (Rm.fixed) { Rm.fixed.forEach(function (o) { o.matrixWorldAutoUpdate = true; }); Rm.fixed = null; } if (!Rm.bake) return; Rm.bake.made.forEach(function (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }); Rm.bake.hid.forEach(function (m) { m.visible = true; }); Rm.bake = null;
   }
   function bake(P, dt) {
-    var h = P.h, T = P.T, near = IDS.slice().sort(function (a, b) { return Math.abs(X[a] - X[P.focus]) - Math.abs(X[b] - X[P.focus]); });
+    var h = P.h, T = P.T, fx = X[roomOf(P.focus)], near = IDS.slice().sort(function (a, b) { return Math.abs(X[a] - fx) - Math.abs(X[b] - fx); });
     near.forEach(function (id) { h.rooms[id].still = (h.rooms[id].still || 0) + dt; });
     for (var i = 0; i < near.length; i++) { var Rm = h.rooms[near[i]]; if (Rm.still < 2.2 || (Rm.bake && !Rm.bake.bins.length)) continue;
-      if (!Rm.bake) { var bins = {}; Rm.g.updateMatrixWorld(true); Rm.g.traverse(function (m) { if (m.isMesh && m.visible && /^joinery:/.test(m.name)) { var k = m.material.uuid; (bins[k] || (bins[k] = [])).push(m); } }); Rm.bake = { made: [], hid: [], bins: Object.keys(bins).map(function (k) { return bins[k]; }).filter(function (l) { return l.length > 1; }) };
+      if (!Rm.bake) { var bins = {}; Rm.g.updateMatrixWorld(true); Rm.g.children.forEach(function (o) { if (o.visible) o.traverse(function (m) { if (m.isMesh && m.visible && /^joinery:/.test(m.name)) { var k = m.material.uuid; (bins[k] || (bins[k] = [])).push(m); } }); }); Rm.bake = { made: [], hid: [], bins: Object.keys(bins).map(function (k) { return bins[k]; }).filter(function (l) { return l.length > 1; }) };
         // (what never moves is not worked out again each frame: all but the flames and glows, which hang straight in the room's group)
         Rm.fixed = Rm.g.children.filter(function (o) { return !o.isSprite && !o.userData.flame; }); Rm.fixed.forEach(function (o) { o.updateMatrixWorld(true); o.matrixWorldAutoUpdate = false; }); return; }
       Rm.g.updateMatrixWorld(true);
@@ -337,6 +363,16 @@ plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [-0.005, 0.7, 0.07],
   var spots = {};
   IDS.forEach(function (id) { var x = X[id] * U; spots[id] = { cam: { x: x + 0.12, y: 0.92, z: 2.6, tx: x, ty: 0.56, tz: -0.75 }, fit: [4.5 * U, 2.62 * U], stand: standOf(null, id, 0, {}) }; });
 
+  // the trades' own spots: the stand worked out for this hero's size, the camera round the hero and the work
+  function workSpot(P, trade) {
+    var A = WORK[trade], lt = A.late; if (lt && P && P.now.rooms[A.room] >= lt.lv) A = Object.assign({}, A, { at: lt.at }); var x0 = X[A.room], sz = P ? P.heroSize() : 1, s1 = Math.min(1, sz), w = P && !A.reach ? P.workAt(trade, { x: A.at[0] * U, z: A.at[1] * U }, A.yaw) : null, k = (A.reach || 0.35) * s1;
+    var hx = w ? w.x / U : A.at[0] - Math.sin(A.yaw) * k / U, hz = w ? w.z / U : A.at[1] - Math.cos(A.yaw) * k / U, lift = w ? w.lift || 0 : 0;
+    var top = Math.max(0.66, lift + 0.86 * sz * (A.low ? 0.72 : 1)) + (A.tall || 0), h = top * 1.22 + 0.08, tx = (x0 + (hx + A.at[0]) / 2 + A.look[0]) * U, ty = top * 0.5 + A.look[1], tz = (hz + A.at[1]) / 2 * U;
+    return { room: A.room, point: { x: (x0 + A.at[0]) * U, y: A.low ? 0.5 : 0.68, z: A.at[1] * U }, cam: { x: tx + 0.3, y: ty + 0.58, z: tz + 2.95, tx: tx, ty: ty, tz: tz }, fit: [1.9, h],
+      stand: { x: (x0 + hx) * U, z: hz * U, yaw: A.yaw, trade: trade, brisk: 1.6, lift: lift, via: A.via.map(function (q) { return [(x0 + q[0]) * U, q[1] * U]; }) } };
+  }
+  for (wt in WORK) spots['work:' + wt] = workSpot(null, wt);
+
   // what the hero has in their hands or under their feet: a basket, an open book, a footstool - there while they are at it
   function held(P) {
     var H = P.hero, T = P.T; if (!P.hold) { P.hold = {}; [['book', function (B) { B.openbook(0, 0, 0, 0.85, 0); }], ['basket', function (B) { B.basket(0, -0.1, 0, 0.17, 0.16, 'apple'); }], ['stool', function (B) { B.box('dark', 0.46, 0.05, 0.32, 0, 0.975, 0); [-1, 1].forEach(function (s) { B.box('dark', 0.04, 0.95, 0.26, s * 0.18, 0.475, 0); }); }]].forEach(function (q) { var B = J.maker(T, P.S, P.mats, 7); q[1](B); var g = P.add(B.done(), {}); g.visible = false; g.scale.setScalar(U); P.hold[q[0]] = g; }); }
@@ -346,27 +382,31 @@ plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [-0.005, 0.7, 0.07],
     put(P.hold.stool, sit && H.foot > 0.01, 0, 0.21 * Math.max(0.62, k), 0); if (sit && H.foot > 0.01) P.hold.stool.scale.set(U, H.foot, U);
   }
   window.AFKPlaces.add('house', {
-    name: 'your house', first: 'hearth', order: IDS, spots: spots, home: true, stand: spots.hearth.stand, aisle: -0.35 * U, drift: 0.03, shadow: 3.0, still: true, look: LOOK, light: LIGHT,
+    name: 'your house', first: 'hearth', order: IDS, workRoom: WORKROOM, spots: spots, home: true, stand: spots.hearth.stand, aisle: -0.35 * U, drift: 0.03, shadow: 3.0, still: true, look: LOOK, light: LIGHT,
     label: function (id, d) { return d && !d.open ? D.ROOMS[id].name + ' \u00b7 opens at level ' + d.openAt : D.ROOMS[id].name + ' ' + (d ? d.rooms[id] || 0 : 0) + ' / ' + D.ROOMS[id].max; },
     build: function* (K, P) { P.mats = yield* J.mats(K); P.pend++; P.h0 = true; yield* shell(K, P); },
     sync: function (P, d) { P.next = d; if (!d.open && !P.shut) P.shut = P.label('Opens at hero level ' + d.openAt, { x: 0, y: 1.5 * U, z: 0.1 * U }, 'big'); if (d.open && P.shut) { P.shut.remove(); P.shut = null; } },
     update: function (P, dt) {
-      if (!P.mats) return;
+      // (the shown room's furniture is asked for while the shell's surfaces are still being made)
+      if (!P.mats) { if (P.next && !P.asked && window.AFKProps) { P.asked = true; var La = listOf(roomOf(P.focus), P.next), nm = []; for (var ka in La) if (La[ka].k === 'prop') nm.push(La[ka].a[0]); window.AFKProps.want(nm); } return; }
       if (!P.h) start(P);
       if (P.next) { apply(P, P.next); P.now = P.next; P.next = null; P.sz = null; }
       // (where they stand depends on their size: asked again when the hero's figure is there)
-      if (P.now && P.sz !== P.heroSize()) { P.sz = P.heroSize(); IDS.forEach(function (id) { spots[id].stand = standOf(P, id, P.now.rooms[id] || 0, P.now); }); }
+      if (P.now && P.sz !== P.heroSize()) { P.sz = P.heroSize(); IDS.forEach(function (id) { spots[id].stand = standOf(P, id, P.now.rooms[id] || 0, P.now); }); for (var tr in WORK) spots['work:' + tr] = workSpot(P, tr); }
       held(P);
-      var h = P.h, q = h.q, t0 = performance.now(), fx = X[P.focus] || 0;
+      var h = P.h, q = h.q, t0 = performance.now(), here = roomOf(P.focus), fx = X[here], work = P.focus !== here;
+      if (h.gens.length && !P.busy()) { var ge = h.gens[0]; try { for (var gr; performance.now() - t0 < 5;) { gr = ge.it.next(); if (gr.done) { h.gens.shift(); ge.done(gr.value); break; } } } catch (e) { h.gens.shift(); P.pend--; console.warn('house bench: ' + (e && e.stack || e)); } }
+      // (the rest of the shell, a step a frame, once the worked room is all there)
+      else if (P.later && !P.busy() && (h.hereIn || !work || P.t > 8)) { try { var tl = performance.now(); if (P.later.next().done) P.later = null; (h.lateMs || (h.lateMs = [])).push(Math.round(performance.now() - tl)); } catch (e) { P.later = null; console.warn('house shell: ' + (e && e.stack || e)); } }
       // (a level just built: its pieces come one after another, once the camera is there to see them)
-      var near = P.cam && Math.abs(P.cam.tx - (X[P.focus] || 0) * U) < 0.25; h.gap = (h.gap || 0) - dt;
+      var near = P.cam && Math.abs(P.cam.tx - spots[P.focus].cam.tx) < 0.25; h.gap = (h.gap || 0) - dt;
       if (q.length && q.every(function (j) { return j.glint; })) { if (near && h.gap <= 0) { h.gap = h.step = Math.min(0.14, Math.max(0.02, h.gap < -0.5 || !h.step ? 1.6 / q.length : h.step)); try { build(P, q.shift()); } catch (e) { console.warn('house: ' + (e && e.stack || e)); } } }
-      else if (q.length) { q.sort(function (a, b) { return Math.abs(X[a.id] - fx) - Math.abs(X[b.id] - fx); }); while (q.length && !P.busy() && performance.now() - t0 < 6) { var n = q.findIndex(function (j2) { return !j2.glint; }); if (n < 0) break; var j = q.splice(n, 1)[0]; try { build(P, j); } catch (e) { console.warn('house ' + j.id + ' ' + j.key + ': ' + (e && e.stack || e)); } } }
+      else if (q.length) { q.sort(function (a, b) { return Math.abs(X[a.id] - fx) - Math.abs(X[b.id] - fx); }); while (q.length && !P.busy() && performance.now() - t0 < 6) { var wait = work && P.t < 8 && !h.hereIn; if (wait) h.hereIn = hereIn(P); var n = q.findIndex(function (j2) { return !j2.glint && (!wait || j2.id === here); }); if (n < 0) break; var j = q.splice(n, 1)[0]; try { build(P, j); } catch (e) { console.warn('house ' + j.id + ' ' + j.key + ': ' + (e && e.stack || e)); } } }
       if (q.length) q.forEach(function (j) { h.rooms[j.id].still = 0; }); else if (!P.wait.length && !P.show.length && !(P.glints > 0)) bake(P, dt);
       if (P.h0 && !q.length) { P.h0 = false; P.pend--; }
       // rooms out of sight are not walked through
-      if (P.cam) IDS.forEach(function (id) { var Rm = h.rooms[id], v = Math.abs(X[id] * U - P.cam.tx) < W * U * 1.9; if (Rm.g.visible === v && Rm.seen === v) return; Rm.g.visible = Rm.seen = v; Rm.g.matrixWorldAutoUpdate = v; if (v) Rm.g.updateMatrixWorld(true); for (var k in Rm.on) if (Rm.on[k].fig) Rm.on[k].fig.show = v; });
+      if (P.cam) IDS.forEach(function (id) { var Rm = h.rooms[id], v = Math.abs(X[id] * U - P.cam.tx) < W * U * (work ? 1.35 : 1.9); if (Rm.g.visible === v && Rm.seen === v) return; Rm.g.visible = Rm.seen = v; Rm.g.matrixWorldAutoUpdate = v; if (v) Rm.g.updateMatrixWorld(true); for (var k in Rm.on) if (Rm.on[k].fig) Rm.on[k].fig.show = v; });
     },
-    info: function (P) { var o = {}; if (P.h) IDS.forEach(function (id) { o[id] = { lv: P.h.rooms[id].lv, n: Object.keys(P.h.rooms[id].on).length }; }); return { rooms: o, queue: P.h ? P.h.q.length : -1 }; }
+    info: function (P) { var o = {}; if (P.h) IDS.forEach(function (id) { o[id] = { lv: P.h.rooms[id].lv, n: Object.keys(P.h.rooms[id].on).length }; }); return { rooms: o, queue: P.h ? P.h.q.length : -1, room: roomOf(P.focus), here: hereIn(P) }; }
   });
 })();

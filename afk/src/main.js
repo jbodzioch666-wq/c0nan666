@@ -116,23 +116,30 @@
   function context() {
     var t = S.tasks[0];
     if (t && t.type === 'fight') return { mode: 'fight', zone: t.zone };
-    if (t && t.type === 'gather') { var N = D.NODES[t.node]; return { mode: 'work', trade: N.trade, tier: N.tier }; }
-    if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return { mode: 'work', trade: R.trade, tier: R.tier }; }
+    if (t && t.type === 'gather') { var N = D.NODES[t.node]; return atHome({ mode: 'work', trade: N.trade, tier: N.tier }); }
+    if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return atHome({ mode: 'work', trade: R.trade, tier: R.tier }); }
     return null;   // no task: the place stays as it was
   }
+  // the room of the hero's own house a trade is worked in (house3d.js says which), or null: no such room, not built, the house not open yet
+  function homeRoom(trade) {
+    var H = window.AFKPlaces && window.AFKPlaces.get('house'), r = S && H && H.workRoom ? H.workRoom[trade] : null;
+    return r && S.hero.lvl >= D.CONST.houseLvl && S.house[r] >= 1 ? r : null;
+  }
+  // work is done at home where the house has the room for it: the house as a place, at that trade's station (work: the real thing, not a look round)
+  function atHome(c) { return homeRoom(c.trade) ? { mode: 'place', id: 'house', focus: 'work:' + c.trade, trade: c.trade, tier: c.tier, work: true } : c; }
   // the coat or plumage bought at the Exchange for the companion of a kind (realm.unlocks), or null
   function coatOf(fam) { var u = (S.realm && S.realm.unlocks) || [], c = null; u.forEach(function (k) { if (D.UNLOCKS[k] && D.UNLOCKS[k].pet === fam) c = k; }); return c; }
   var ctxShown = null, viewNote = null;
-  function sameCtx(a, b) { return !!(a && b && a.mode === b.mode && (a.mode === 'place' ? a.id === b.id : a.mode === 'fight' ? a.zone === b.zone : a.trade === b.trade)); }
+  function sameCtx(a, b) { return !!(a && b && a.mode === b.mode && (a.mode === 'place' ? a.id === b.id && a.trade === b.trade : a.mode === 'fight' ? a.zone === b.zone : a.trade === b.trade)); }
   // a place picked in the left menu (a trade page, the Combat page's zone) shown for a while when the hero is not there (ui.viewPlace)
   function previewCtx() {
-    var pv = ui.viewPlace ? ui.viewPlace() : null;
+    var pv = ui.viewPlace ? ui.viewPlace() : null; if (pv && pv.mode === 'work') pv = atHome(pv);
     if (!pv || sameCtx(pv, context())) return null;
     pv.preview = true; return pv;
   }
   function noteView(pv) {
     if (!viewNote) { var st = document.getElementById('stage'); if (!st) return; viewNote = document.createElement('div'); viewNote.className = 'viewnote'; st.appendChild(viewNote); }
-    var pd = pv && pv.mode === 'place' && window.AFKPlaces ? window.AFKPlaces.get(pv.id) : null;
+    var pd = pv && pv.mode === 'place' && !pv.trade && window.AFKPlaces ? window.AFKPlaces.get(pv.id) : null;
     var t = pv ? 'Viewing ' + (pd ? pd.name : pv.mode === 'fight' ? (A.zoneById(pv.zone) || {}).name : D.TRADES[pv.trade].name) : '';
     // (a 3D place stays as long as its page is open: a button goes back to the hero's own work - ui.placeLeave)
     var back = pd ? (S.tasks[0] && ui.taskName ? 'Back to ' + ui.taskName(S.tasks[0]) : 'Back to the hero') : '', k = t + '|' + back;
@@ -144,10 +151,11 @@
   }
   // the shown place's state, asked of the UI a few times a second and at once when the place or the save changes (ui.placeDirty)
   var pdAt = 0, pdId = null;
-  function placeData(id) {
-    var now = performance.now(); if (id === pdId && now - pdAt < 300 && !ui.placeDirty) return;
+  function placeData(c) {
+    var now = performance.now(), id = c.id + ':' + (c.trade || ''), d; if (id === pdId && now - pdAt < 300 && !ui.placeDirty) return;
     pdId = id; pdAt = now; ui.placeDirty = false;
-    scene.placeData(ui.placeData(id));
+    d = ui.placeData(c.id); if (d && c.trade) d.work = c.trade;   // (what is worked there: its bench stands ready)
+    scene.placeData(d);
   }
   function syncScene(v) {
     var pv = previewCtx();
@@ -159,7 +167,7 @@
     noteView(pv);
     ctxShown = c;
     scene.setContext(c);
-    if (c.mode === 'place') placeData(c.id);
+    if (c.mode === 'place') placeData(c);
     scene.sync(v);
   }
 
@@ -203,7 +211,7 @@
 
   // ---- the game object the UI acts through --------------------------------------------------
   var game = {
-    get state() { return S; },
+    get state() { return S; }, homeRoom: homeRoom,
     // an action; then the realm's checks at once (achievements, realm firsts, milestones), not at the next realm minute
     act: function (fn) {
       if (!S) return null; var b4 = SND && SND.before(S), r = fn(S);
