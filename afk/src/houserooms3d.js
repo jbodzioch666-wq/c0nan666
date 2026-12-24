@@ -22,7 +22,7 @@
     tailoring:      { room: 'loom', at: [1.0, -1.55], yaw: -0.17, via: [[0.55, -0.8], [0.55, -2.1]], look: [0.2, 0] },
     alchemy:        { room: 'still', at: [0.45, -1.95], yaw: 0, via: [[-0.5, -0.8], [-0.5, -2.3]], look: [0.1, 0] },
     cooking:        { room: 'hearth', at: [-0.3, -1.7], yaw: -1.2, via: [[0.6, -0.8]], look: [0, 0] },
-    herbalism:      { room: 'garden', at: [-0.74, -2.2], yaw: -PI / 2 - 0.1, via: [[-0.1, -0.8]], look: [0.05, 0], reach: 0.3, low: true }
+    herbalism:      { room: 'garden', at: [-0.74, -2.2], yaw: -PI / 2 - 0.1, via: [[-0.1, -0.8]], look: [0.05, 0], reach: 0.3, low: true, late: { lv: 3, at: [-0.74, -1.24] } }   // (late: from the bed in front once there is one)
   };
   // a trade's bench: a table with its near right corner about (x, z) before the point of contact, square to the piece that lies on it
   function workBench(r, trade, x0, x1, z0, z1, ry, m) {
@@ -227,7 +227,7 @@
       r.make('hides', function (B) { B.cyl('iron', 0.01, 0.01, 1.6, 1.35, H - 0.32, -2.75, 0, 0, PI / 2); B.hide(0.95, H - 0.72, -2.74, 0.5, 0.75, 'hide'); B.hide(1.5, H - 0.7, -2.74, 0.52, 0.72, 'leather', 0.05); });
     }
     if (lv >= 4) {
-      if (d.work !== 'leatherworking') r.make('made', function (B) { B.chair(0.14, -0.98, 0.4, { m: 'pale', w: 0.5, h: 1.0 }); B.rug(0.2, -0.7, 1.5, 0.7, 0, 'brown', 'leather', 'ochre'); });
+      if (d.work !== 'leatherworking' && d.work !== 'woodworking') r.make('made', function (B) { B.chair(0.14, -0.98, 0.4, { m: 'pale', w: 0.5, h: 1.0 }); B.rug(0.2, -0.7, 1.5, 0.7, 0, 'brown', 'leather', 'ochre'); });
       r.make('timber', function (B) { B.shelf(-1.62, 1.9, ZB + 0.08, 0.95, 0.3, 2, 0.32, 'dark'); for (var i = 0; i < 9; i++) B.box(['pale', 'oak', 'dark'][i % 3], 0.9, 0.035, 0.12, -1.62 + (B.R() - 0.5) * 0.08, 1.935 + (i % 3) * 0.037 + (i > 5 ? 0.32 : 0), ZB + 0.16 + (i % 2) * 0.13, 0, (B.R() - 0.5) * 0.04); });
       r.make('bows', function (B) { [0.62, 0.76].forEach(function (x, i) { B.tube('dark', [[x, 1.2, ZB + 0.12], [x + 0.08, 1.45, ZB + 0.12], [x + 0.1, 1.75, ZB + 0.12], [x + 0.08, 2.05, ZB + 0.12], [x, 2.3, ZB + 0.12]], 0.013, { n: 20 }); B.box('linen', 0.002, 1.1, 0.002, x, 1.75, ZB + 0.12); }); }); r.stick('cb', 0.85, 0.96, -2.62, 0.12, 'dish', 'brass');
     }

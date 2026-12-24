@@ -319,3 +319,13 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - On a phone the hood and all that is right of the forge lie behind the quest card or outside the picture; the fire and the ash hole are seen.
 - Colours given in code are taken as they are (colour management is off in the game): a grey of 0.4 comes out light. Look before trusting a number.
 - Going to and fro between smithing and mining leaves one geometry a round on the card; it did before the smithy too, not searched for.
+
+## Work at home (house3d.js, houserooms3d.js WORK, 2026-12-23)
+
+- When the next task is another trade with a room, the hero walks to it: 2-4 s in which the actions already count but no blow is seen (at the general places it is 0.5-1 s).
+- From a cold page the cook or the tailor is seen after about 5 s (at the general camp or loom about 2.6 s): the house's surfaces are all made first.
+- The benches of jewelcrafting, leatherworking and tailoring, the cook's stand and the sawn timber on its trestles are there only while that trade is worked; the leatherworker's takes the place of the saddle horse and the half-made chair.
+- The Gnome and the Halfling stand on a big black travel chest at the cook's stand (the pan is chest-high in the motion): it hides part of the hearth.
+- A shell part built late (the yard's grass) takes one step of about 40 ms, once, some seconds into the first work at home.
+- On a phone the task card cuts the longer rooms short ("in your worksh...").
+- About once a session Chrome's console says "glGetProgramiv: Program object expected"; it does so without the house too, nothing is seen of it, not searched for.

@@ -143,7 +143,7 @@
   // the glass and what comes through it: the last of the sun on the sill and the floor
   function glass(K, P, id, C) {
     var T = K.T, w = C.win, x = X[id] + w[0], y = (w[2] + w[3]) / 2;
-    var m = new T.MeshBasicMaterial({ color: 0xd8a884, transparent: true, opacity: 0.13, depthWrite: false, fog: false }); K.add(new T.Mesh(new T.PlaneGeometry(w[1] * U, (w[3] - w[2]) * U), m), { at: [x * U, y * U, (ZB - 0.25) * U], receive: false });
+    var m = new T.MeshBasicMaterial({ color: 0xd8a884, transparent: true, opacity: 0.13, depthWrite: false, fog: false }); K.add(new T.Mesh(new T.PlaneGeometry(w[1] * U, (w[3] - w[2]) * U), m), { at: [x * U, y * U, (ZB - 0.25) * U], receive: false }).updateMatrixWorld(true);
   }
   // the yard between the wings: a wall of field stones, a flagged path along the front, the wings' gables
   function yard(B) {
@@ -365,10 +365,10 @@ plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [-0.005, 0.7, 0.07],
 
   // the trades' own spots: the stand worked out for this hero's size, the camera round the hero and the work
   function workSpot(P, trade) {
-    var A = WORK[trade], x0 = X[A.room], sz = P ? P.heroSize() : 1, s1 = Math.min(1, sz), w = P && !A.reach ? P.workAt(trade, { x: A.at[0] * U, z: A.at[1] * U }, A.yaw) : null, k = (A.reach || 0.35) * s1;
+    var A = WORK[trade], lt = A.late; if (lt && P && P.now.rooms[A.room] >= lt.lv) A = Object.assign({}, A, { at: lt.at }); var x0 = X[A.room], sz = P ? P.heroSize() : 1, s1 = Math.min(1, sz), w = P && !A.reach ? P.workAt(trade, { x: A.at[0] * U, z: A.at[1] * U }, A.yaw) : null, k = (A.reach || 0.35) * s1;
     var hx = w ? w.x / U : A.at[0] - Math.sin(A.yaw) * k / U, hz = w ? w.z / U : A.at[1] - Math.cos(A.yaw) * k / U, lift = w ? w.lift || 0 : 0;
     var top = Math.max(0.66, lift + 0.86 * sz * (A.low ? 0.72 : 1)) + (A.tall || 0), h = top * 1.22 + 0.08, tx = (x0 + (hx + A.at[0]) / 2 + A.look[0]) * U, ty = top * 0.5 + A.look[1], tz = (hz + A.at[1]) / 2 * U;
-    return { room: A.room, point: { x: (x0 + A.at[0]) * U, y: A.low ? 0.5 : 0.78, z: A.at[1] * U }, cam: { x: tx + 0.3, y: ty + 0.58, z: tz + 2.95, tx: tx, ty: ty, tz: tz }, fit: [1.9, h],
+    return { room: A.room, point: { x: (x0 + A.at[0]) * U, y: A.low ? 0.5 : 0.68, z: A.at[1] * U }, cam: { x: tx + 0.3, y: ty + 0.58, z: tz + 2.95, tx: tx, ty: ty, tz: tz }, fit: [1.9, h],
       stand: { x: (x0 + hx) * U, z: hz * U, yaw: A.yaw, trade: trade, brisk: 1.6, lift: lift, via: A.via.map(function (q) { return [(x0 + q[0]) * U, q[1] * U]; }) } };
   }
   for (wt in WORK) spots['work:' + wt] = workSpot(null, wt);
