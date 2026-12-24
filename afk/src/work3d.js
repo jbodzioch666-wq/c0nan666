@@ -977,7 +977,7 @@
         if (C.plant) { w = t >= 0 ? 1 : 1 - smooth01((t - C.first) / C.plant); for (k = 0; k < 3; k++) g[k] += (I.g[k] - g[k]) * w; }
         w = t < 0 ? smooth01((t + 0.05) / 0.05) : 1 - smooth01((t - (C.stick || 0)) / 0.1); v = norm(lerpA(v, I.v, w)); f = norm(lerpA(f, I.f, w)); f = norm(cross(v, cross(f, v)));
       } else if (M.twitch) { v = norm([v[0], v[1] + M.twitch, v[2]]); f = norm(cross(v, cross(f, v))); }
-      var x = cross(v, f), out = { g: g, v: [v[0], v[1], v[2]], f: [f[0], f[1], f[2]], x: x, sl: 0, rest: 0 }, two = P && P.two, d2 = two ? P.s2 * WPM * (P.ts || 1) : 0, SH = [], LL = [], far = K2.sz < 0.9 ? 0.76 : 0.85, h, fr = C.free ? 1 : C.kind === 'loop' ? 0 : (t < 0 ? 1 - smooth01((t + 0.15) / 0.15) : C.plant ? 0 : smooth01((t - C.last + 0.45) / 0.45)) * (C.plant ? smooth01((t - C.first) / C.plant) : 1);
+      var x = cross(v, f), out = { g: g, v: [v[0], v[1], v[2]], f: [f[0], f[1], f[2]], x: x, sl: 0, rest: 0 }, two = P && P.two, d2 = two ? P.s2 * WPM * (P.ts || 1) : 0, SH = [], LL = [], far = K2.sz < 0.9 ? 0.76 : 0.85, h, fr = C.free ? 1 : C.kind === 'loop' ? 0 : (t < 0 ? 1 - smooth01((t + 0.15) / 0.15) : C.plant ? 0 : smooth01((t - Math.max(0, C.last - 0.45)) / Math.min(0.45, Math.max(0.05, C.last)))) * (C.plant ? smooth01((t - C.first) / C.plant) : 1);
       for (k = 0; k < 2; k++) { O.worldToLocal(K2.arm[k].root.getWorldPosition(TV)); SH.push([TV.x, TV.y, TV.z]); LL.push(limbLen(K2.arm[k])); }
       if (push > 0) { w = smooth01((g[1] - SH[0][1] + 0.05) / 0.12); var px = (g[0] - (SH[0][0] + SH[1][0]) / 2) * 3; px = Math.max(-0.6, Math.min(0.6, px)); g[0] += px * (1 - w) * push * fr; g[1] += 0.6 * w * push * fr; g[2] += push * fr; }   // (this body's own room: the hands further out before it, or over its head)
       if (two) out.l = [g[0] + v[0] * d2, g[1] + v[1] * d2, g[2] + v[2] * d2];
@@ -991,9 +991,10 @@
       var LM = C.free ? 0.03 : C.kind === 'loop' ? 0.12 : 0.12 - (C.plant ? 0.09 : 0.05) * fr; if (Lz[0] || Lz[1] || Lz[2]) { for (k = 0; k < 3; k++) { Lz[k] = Math.max(-LM, Math.min(LM, Lz[k])); B.hip[k] += Lz[k]; } clipBody(K2, O, B); }
       M.lz = Lz;
       // (legs too short for where the hips are now let them down - here, before the reach is settled: let down afterwards, the arms were stretched past what the table knew and flew over straight)
-      clipFeet(K2, O, B); var low = Math.min(0.08, Math.max(K2.legs[0].ch.err, K2.legs[1].ch.err) - 0.002); if (low > 0) { B.hip[1] -= low; clipBody(K2, O, B); }
+      for (k = 0; k < 3; k++) { clipFeet(K2, O, B); var low = Math.min(0.08, Math.max(K2.legs[0].ch.err, K2.legs[1].ch.err) - 0.0005); if (low <= 0) break; B.hip[1] -= low; clipBody(K2, O, B); }
       // (no arm is locked straight or folded shut: the tool drawn in or let out by what is still wanting, until both have their bend)
       for (h = 0; h < 2; h++) { O.worldToLocal(K2.arm[h].root.getWorldPosition(TV)); SH[h] = [TV.x, TV.y, TV.z]; }
+      if (!C.free && C.kind !== 'loop') far += Math.max(0, 0.9 - far) * (1 - fr);   // (at the blow itself an arm reaches out further rather than strike short of the place)
       for (k = 0; k < 8; k++) for (h = 0; h < (two ? 2 : 1); h++) {
         var q0 = h ? d2 : 0, e0 = [g[0] + v[0] * q0 - SH[h][0], g[1] + v[1] * q0 - SH[h][1], g[2] + v[2] * q0 - SH[h][2]], l0 = Math.hypot(e0[0], e0[1], e0[2]) || 1, ex0 = l0 > LL[h] * far ? LL[h] * far - l0 : l0 < LL[h] * 0.45 ? (LL[h] * 0.45 - l0) * fr : 0;
         for (var c0 = 0; c0 < 3; c0++) g[c0] += e0[c0] / l0 * ex0;
@@ -1351,8 +1352,8 @@
           K2.lt = tg; if (K2.lag) { K2.lag = Math.sign(K2.lag) * Math.max(0, Math.abs(K2.lag) - 0.5 * dt); kt.t = ((tg + K2.lag) % LL9 + LL9) % LL9; kt.hit = tp != null && kt.t < tp - LL9 * 0.5; }   /* (the dust and the sound when the arm is there, not when the clock says) */
         }
         // (the frame that would pass the blow shows the blow, however long it took)
-        if (tp != null && MC.kind !== 'loop' && tp < 0 && kt.t > 0.008) kt.t = 0;
-        else if (tp != null && V2C && MC.kind === 'loop' && kt.t < tp - LL9 * 0.5 && kt.t > 0.008) { kt.t = 0; K2.lag = w9(-tg); kt.hit = true; }
+        if (tp != null && MC.kind !== 'loop' && tp < 0 && kt.t > 0.003) kt.t = 0;
+        else if (tp != null && V2C && MC.kind === 'loop' && kt.t < tp - LL9 * 0.5 && kt.t > 0.003) { kt.t = 0; K2.lag = w9(-tg); kt.hit = true; }
         K2.pt = kt.t;
         if (MC.kind !== 'loop') kt.hit = kt.t >= 0 && (kt.hit || (tp != null && tp < 0));   /* (the chips fly when the bit is there) */
       }
@@ -1512,7 +1513,8 @@
       // ---- the stroke lands: at the tool's working end
       stat.err = [+(K2.arm[0].err || 0).toFixed(3), +(lt ? K2.arm[1].err || 0 : 0).toFixed(3), +(K2.legs[0].ch.err || 0).toFixed(3), +(K2.legs[1].ch.err || 0).toFixed(3)];
       stat.pose = trade; stat.dt = dt; stat.phase = +kt.phase.toFixed(3); stat.t = kt.t != null ? +kt.t.toFixed(3) : null; stat.key = kt.a + '>' + kt.b + ':' + w.toFixed(2);
-      if (kt.hit && blend > 0.8 && !(MC && K2.tk < 0.6) && kt.stroke !== fired && hooks && hooks.impact) {   // (no chips while the figure still waits for its table)
+      if (MC && MC.kind !== 'loop' && kt.t < -0.02) K2.armed = true;   // (one blow, one impact: the clock's own stroke number may change under a blow shown late)
+      if (kt.hit && (!MC || MC.kind === 'loop' || K2.armed) && blend > 0.8 && !(MC && K2.tk < 0.6) && kt.stroke !== fired && hooks && hooks.impact) {   // (no chips while the figure still waits for its table)
         fired = kt.stroke; stat.impacts++;
         var tip = null;
         O.updateMatrixWorld(true);
@@ -1520,7 +1522,7 @@
         else if (P) { tip = new T.Vector3().fromArray(P.tip); P.g.localToWorld(tip); }
         else if (G) { tip = new T.Vector3().fromArray(G.g); O.localToWorld(tip); }
         stat.tip = tip ? [+tip.x.toFixed(3), +tip.y.toFixed(3), +tip.z.toFixed(3)] : null;
-        hooks.impact(trade, tip, !!kt.last);
+        K2.armed = false; hooks.impact(trade, tip, !!kt.last);
       }
     }
     // what lies on the bench (benchwork3d.js): the thread, the tier's colour, the left hand's lift
