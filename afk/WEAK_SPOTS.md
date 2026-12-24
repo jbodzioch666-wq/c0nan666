@@ -376,6 +376,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 - When the next task is another trade with a room, the picture goes there as through a door; the hero is at the work after 3.6-4.1 s, no sooner than on foot before (3.3-3.6 s); why it takes so long was not searched for.
 - From a cold page the cook is seen after about 1.9 s (3.4 s before 2026-12-24).
-- The benches of jewelcrafting, leatherworking and tailoring, the cook's stand and the sawn timber on its trestles are there only while that trade is worked; the leatherworker's takes the place of the saddle horse and the half-made chair.
+- The benches of jewelcrafting and tailoring are there only while that trade is worked.
 - On a phone the task card cuts the longer rooms short ("in your worksh...").
 - About once a session Chrome's console says "glGetProgramiv: Program object expected"; it does so without the house too, nothing is seen of it, not searched for.
+
+## The workshop and the armoury of the house (house_workshop3d.js, house_armoury3d.js, 2026-12-24)
+
+- The armoury's figure: skin is found by its colour, so the Dwarf's beard stands there carved in wood; a scarf or a strap of skin's colour at the neck may turn to wood too.
+- The Stalker's cloak and hood are not on the figure (they are cloth worked out on a living body), and the head slot's switch (helm hidden) is not followed.
+- Boots, gloves and trousers are always the chest's look, as on the hero: an empty slot is not seen on the figure.
+- A Gnome's, Halfling's or Dwarf's figure stands on a block to be looked in the eye; the hero looks up at it with folded hands instead of rubbing it.
+- The Pyromancer's censer lies on the bench with its chains standing up.
+- The timber on the workshop's trestles is of the wood last sawn there since the page was loaded, birch or the like after a reload; nothing of it is saved.

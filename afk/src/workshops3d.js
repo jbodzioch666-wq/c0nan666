@@ -9,6 +9,8 @@
  *                                                  shavings and the timber under the saw take the colour of the wood of that tier (as trees3d.js
  *                                                  fells it); the hides on the frame and the beam that of the tier's leather (benchwork3d.js COL)
  *   AFKWorkshops.kit                               the frame of such a build, for places in other files (sanctum3d.js)
+ *   AFKWorkshops.WOODSHOP, .TANNERY                the pieces of both shops, each on its own, for the workshop of the hero's house (house_workshop3d.js);
+ *                                                  .stuffs(M) their surfaces on top of the house's, .home(M, trade, tier) their colours
  *   AFKWorkshops.info()                            (tests) { shop, tier }: the shop that stands, the tier it is dyed for
  *
  * The rooms, in metres (a man is 1.75; the group is scaled U; x to the right, +z toward us; the back wall at ZB). The points of contact are work3d's
@@ -129,17 +131,22 @@
     windowFrame(B, WX, WY, WW, WH, 'oak', 4, 3);
   }
   // wood put by: planks in stick to dry, boards leaning, more on brackets over his head, logs waiting to be split
-  function* woodStore(B) {
-    const n = 8, L = 2.55; B.at(-3.05, 0, -3.3, 0.05, () => {
+  // (the pieces have names, WOODSHOP.PIECES and TANNERY.PIECES: the workshop of the hero's own house, house_workshop3d.js, is made of the same)
+  function stack(B, x, z) {
+    const n = 8, L = 2.55; B.at(x, 0, z, 0.05, () => {
       for (const x of [-1.05, 0, 1.05]) B.box('dark', 0.14, 0.12, 1.05, x, 0.06, 0);
       for (let j = 0; j < n; j++) { const y = 0.145 + j * 0.092; let z = -0.5; for (let i = 0; i < 4; i++) { const w = 0.2 + B.R() * 0.07, k = 0.84 + B.R() * 0.24; if (j < n - 1 || i !== 2) B.box('timber', L + (B.R() - 0.5) * 0.14, 0.046, w, (B.R() - 0.5) * 0.1, y, z + w / 2, 0, (B.R() - 0.5) * 0.012, 0, { col: [k, k, k], ao: () => 0.66 + 0.34 * j / n }); z += w + 0.012; } if (j < n - 1) for (const x of [-1.05, 0, 1.05]) B.box('oak', 0.04, 0.04, 1.04, x, y + 0.045, 0); }
-    }); yield;
+    });
+  }
+  function leaning(B) {
     // boards leaning between the posts: long, short, two of the worked wood
     [[-1.02, 2.3, 0.23, 'oak'], [-1.24, 2.12, 0.2, 'timber'], [-1.45, 2.34, 0.25, 'timber'], [-1.66, 1.86, 0.18, 'pale'], [-1.3, 1.5, 0.26, 'timber']].forEach((q, i) => B.box(q[3], q[2], q[1], 0.034, q[0], q[1] / 2 * 0.985, ZB + 0.38 + (i === 4 ? 0.1 : i * 0.012), -0.13 - (i === 4 ? 0.04 : 0), 0, 0.02 * (i - 2)));
-    for (const x of [-0.35, 0.85, 2.05]) { B.box('dark', 0.05, 0.05, 0.5, x, 2.13, ZB + 0.3); B.box('dark', 0.045, 0.4, 0.045, x, 2.0, ZB + 0.22, -0.78); }
-    for (let i = 0; i < 7; i++) B.box(['timber', 'oak', 'pale', 'timber', 'old', 'timber', 'oak'][i], 2.7 + B.R() * 0.3, 0.036, 0.15, 0.85 + (B.R() - 0.5) * 0.24, 2.175 + Math.floor(i / 3) * 0.038, ZB + 0.16 + (i % 3) * 0.155, 0, (B.R() - 0.5) * 0.03); yield;
-    B.logs(-4.95, 0, -3.45, 1.0, 5, 0.09, 0.8);
   }
+  function overhead(B) {
+    for (const x of [-0.35, 0.85, 2.05]) { B.box('dark', 0.05, 0.05, 0.5, x, 2.13, ZB + 0.3); B.box('dark', 0.045, 0.4, 0.045, x, 2.0, ZB + 0.22, -0.78); }
+    for (let i = 0; i < 7; i++) B.box(['timber', 'oak', 'pale', 'timber', 'old', 'timber', 'oak'][i], 2.7 + B.R() * 0.3, 0.036, 0.15, 0.85 + (B.R() - 0.5) * 0.24, 2.175 + Math.floor(i / 3) * 0.038, ZB + 0.16 + (i % 3) * 0.155, 0, (B.R() - 0.5) * 0.03);
+  }
+  function* woodStore(B) { stack(B, -3.05, -3.3); yield; leaning(B); overhead(B); yield; B.logs(-4.95, 0, -3.45, 1.0, 5, 0.09, 0.8); }
   // ---- hand tools
   const handsaw = (B, x, y, z, l, rz) => B.tilt(x, y, z, 0, 0, rz, () => { const T = B.T, s = new T.Shape(), n = 26; s.moveTo(0, 0.055); s.lineTo(l, 0.02); s.lineTo(l, -0.03); for (let i = n; i > 0; i--) { s.lineTo(l * (i - 0.5) / n, -0.055 + 0.022 * i / n); s.lineTo(l * (i - 1) / n, -0.066 + 0.022 * i / n); } s.closePath(); B.geo('steel', new T.ExtrudeGeometry(s, { depth: 0.002, bevelEnabled: false }), 0, 0, 0, 0, 0, 0, null, { box: true });
     const h = new T.Shape(), o = new T.Path(); h.moveTo(0.03, 0.075); h.quadraticCurveTo(-0.05, 0.12, -0.12, 0.08); h.quadraticCurveTo(-0.09, 0.03, -0.12, -0.03); h.quadraticCurveTo(-0.13, -0.08, -0.08, -0.085); h.quadraticCurveTo(0.0, -0.07, 0.04, -0.03); h.closePath(); o.absellipse(-0.052, 0.012, 0.026, 0.046, 0, PI * 2, true, 0.3); h.holes.push(o); B.geo('oak', new T.ExtrudeGeometry(h, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 7 }), 0, 0, -0.008, 0, 0, 0, null, { box: true }); });
@@ -154,26 +161,39 @@
     if (boss) { B.lathe('iron', [[0.11, 0], [0.108, 0.008], [0.075, 0.01], [0.062, 0.03], [0.035, 0.052], [0, 0.058]], 0, 0, 0.014, 26, PI / 2, 0, 0, { col: [1.5, 1.5, 1.5] }); for (let i = 0; i < 6; i++) B.sph('steel', 0.007, Math.cos(i * 1.047) * 0.092, Math.sin(i * 1.047) * 0.092, 0.024, null, { seg: 7 }); } else B.cyl('dark', 0.02, 0.02, 0.004, 0, 0, 0.016, PI / 2); });
   // a bow stave, unstrung: a slow curve, thick in the grip, thin at its tips
   const bow = (B, m, x, y, z, l, curve, rz) => B.tilt(x, y, z, 0, 0, rz || 0, () => taper(B, m, [[-l / 2, curve, 0], [-l * 0.34, curve * 0.52, 0], [-l * 0.12, curve * 0.06, 0], [0, 0, 0], [l * 0.12, curve * 0.06, 0], [l * 0.34, curve * 0.52, 0], [l / 2, curve, 0]], (t) => 0.0065 + 0.0125 * Math.pow(Math.sin(t * PI), 0.8), 0.9, { n: 34, seg: 8 }));
-  function* woodTools(B) {
+  function saws(B) {
     // on the wall left of the window: saws on their pegs, the chisels in a rack under them
     B.box('dark', 1.55, 0.08, 0.04, 1.75, 1.93, ZB + 0.05); framesaw(B, 1.42, 1.68, ZB + 0.11, 0.62, 0.42, 0.03); handsaw(B, 1.95, 1.8, ZB + 0.1, 0.5, -0.05); handsaw(B, 1.96, 1.61, ZB + 0.1, 0.42, -0.03); for (const [x, y] of [[1.2, 1.9], [1.64, 1.9], [1.9, 1.86], [1.91, 1.67]]) B.cyl('iron', 0.006, 0.006, 0.1, x, y, ZB + 0.1, PI / 2);
-    B.box('oak', 1.3, 0.05, 0.08, 1.75, 1.36, ZB + 0.08); for (let i = 0; i < 9; i++) chisel(B, 1.2 + i * 0.135, 1.385, ZB + 0.085, 0.14 + (i % 3) * 0.03, 0.01 + (i % 4) * 0.007); yield;
+  }
+  function chisels(B) {
+    B.box('oak', 1.3, 0.05, 0.08, 1.75, 1.36, ZB + 0.08); for (let i = 0; i < 9; i++) chisel(B, 1.2 + i * 0.135, 1.385, ZB + 0.085, 0.14 + (i % 3) * 0.03, 0.01 + (i % 4) * 0.007);
+  }
+  function augers(B) {
     // right of the window: augers, a bow drawn on the tillering board to see how it bends
     B.box('dark', 0.95, 0.08, 0.04, 6.15, 2.05, ZB + 0.05); [5.82, 6.12, 6.44].forEach((x, i) => { B.cyl('iron', 0.006, 0.006, 0.1, x, 2.02, ZB + 0.1, PI / 2); auger(B, x, 2.0, ZB + 0.13, 0.5 + (i % 2) * 0.12); });
+  }
+  function benchTop(B) {
     // (his bench is the workbench's file; on it and by it: a jointer plane, a stave in the making, glue pot, mallet)
-    plane(B, 4.72, 0.0 + 1.0, -3.62, 0.25, 0.5); B.jar(3.12, 1.0, -3.85, 0.07, 0.14, 'clay'); yield;
+    plane(B, 4.72, 0.0 + 1.0, -3.62, 0.25, 0.5); B.jar(3.12, 1.0, -3.85, 0.07, 0.14, 'clay');
+  }
+  function shields(B) {
     // shields without paint: two hung, two leaning on the wall
     shield(B, 7.3, 1.75, ZB + 0.08, 0.72, 0.72, 'round', 0, 0.2, true); shield(B, 8.25, 1.6, ZB + 0.08, 0.6, 0.78, 'heater', 0, 0, false); shield(B, 7.75, 0.4, ZB + 0.32, 0.76, 0.76, 'round', -0.2, 0.5, false); shield(B, 8.5, 0.44, ZB + 0.36, 0.62, 0.82, 'heater', -0.2, 0.03, true);
-    // staves and two finished bows standing in the corner by the post
-    [[5.62, 0.05, 1.75, 'timber'], [5.7, 0.09, 1.82, 'pale'], [5.78, 0.02, 1.7, 'oak']].forEach((q, i) => bow(B, q[3], q[0] + 0.1, 0.9, ZB + 0.3 + i * 0.05, q[2], 0.05 + 0.05 * i, PI / 2 + 0.05 + q[1])); B.broom(0.55, ZB + 0.3, 0.2); yield;
   }
+  function staves(B) {
+    // staves and two finished bows standing in the corner by the post
+    [[5.62, 0.05, 1.75, 'timber'], [5.7, 0.09, 1.82, 'pale'], [5.78, 0.02, 1.7, 'oak']].forEach((q, i) => bow(B, q[3], q[0] + 0.1, 0.9, ZB + 0.3 + i * 0.05, q[2], 0.05 + 0.05 * i, PI / 2 + 0.05 + q[1]));
+  }
+  function* woodTools(B) { saws(B); chisels(B); yield; augers(B); benchTop(B); yield; shields(B); staves(B); B.broom(0.55, ZB + 0.3, 0.2); yield; }
   // the shaving horse: its long seat, the sloping bridge, the swinging arm that clamps the stave; the drawknife left on it
-  function* woodHorse(B) {
+  function horse(B) {
     B.at(3.95, 0, -1.75, 0.42, () => {
       taper(B, 'oak', [[-0.85, 0.5, 0], [0, 0.5, 0], [0.8, 0.5, 0]], (t) => 0.15 - 0.03 * t, 0.26, { up: [0, 1, 0], n: 8, seg: 14 }); for (const [x, z] of [[-0.7, -1], [-0.7, 1], [0.66, -1], [0.66, 1]]) taper(B, 'oak', [[x, 0.49, z * 0.07], [x + Math.sign(x) * 0.1, 0.01, z * 0.24]], (t) => 0.026 - 0.006 * Math.abs(t - 0.4), 1, { n: 4 });
       B.box('old', 0.78, 0.035, 0.17, 0.36, 0.685, 0, 0, 0, 0.24); B.box('oak', 0.05, 0.2, 0.13, 0.58, 0.62, 0); B.box('oak', 0.05, 0.86, 0.045, 0.12, 0.45, -0.12, 0, 0, 0.18); B.box('oak', 0.05, 0.86, 0.045, 0.12, 0.45, 0.12, 0, 0, 0.18); B.box('dark', 0.12, 0.09, 0.3, 0.04, 0.83, 0, 0, 0, 0.18); B.cyl('dark', 0.022, 0.022, 0.5, 0.21, 0.08, 0, PI / 2);
       B.tilt(0.1, 0.735, 0, 0, 0, 0.24, () => { taper(B, 'timber', [[-0.85, 0.012, 0], [0, 0, 0], [0.75, 0.015, 0]], (t) => 0.014 + 0.012 * Math.sin(t * PI), 0.8, { n: 14 }); }); drawknife(B, -0.45, 0.645, 0.02, 0.2);
-    }); yield;
+    });
+  }
+  function lathe(B) {
     // the pole lathe: a chair's leg half turned between its points, the cord round it from the springy pole to the treadle
     B.at(6.75, 0, -2.75, -0.12, () => {
       for (const s of [-1, 1]) { B.box('oak', 0.1, 0.98, 0.12, s * 0.75, 0.49, 0); B.box('oak', 0.1, 0.08, 0.72, s * 0.75, 0.04, 0); B.box('oak', 0.07, 0.5, 0.06, s * 0.75, 0.3, 0.17, -0.6); B.box('oak', 0.07, 0.5, 0.06, s * 0.75, 0.3, -0.17, 0.6); B.box('oak', 1.7, 0.13, 0.05, 0, 0.92, s * 0.062); }
@@ -181,19 +201,27 @@
       B.lathe('timber', [[0, -0.32], [0.03, -0.32], [0.032, -0.28], [0.022, -0.262], [0.036, -0.24], [0.024, -0.2], [0.028, -0.1], [0.036, -0.02], [0.026, 0.02], [0.04, 0.04], [0.042, 0.1], [0.042, 0.32], [0, 0.32]], 0, 1.2, 0, 20, 0, 0, PI / 2);
       B.box('oak', 0.8, 0.03, 0.05, 0, 1.15, 0.11); for (const x of [-0.36, 0.36]) B.box('oak', 0.035, 0.24, 0.035, x, 1.05, 0.1); for (let i = 0; i < 3; i++) B.tor('straw', 0.046, 0.005, 0.14 + i * 0.012, 1.2, 0, 0, PI / 2); B.cyl('straw', 0.005, 0.005, 1.3, 0.14, 1.88, -0.045, 0, 0, 0, { seg: 5 }); B.cyl('straw', 0.005, 0.005, 1.1, 0.15, 0.64, 0.05, 0.02, 0, 0, { seg: 5 });
       B.box('oak', 0.09, 0.03, 0.95, 0.15, 0.08, 0.2, 0.09); taper(B, 'old', [[0.14, 2.52, -0.05], [-0.8, 2.6, -0.2], [-2.0, 2.62, -0.4]], (t) => 0.016 + 0.02 * t, 1, { n: 12 }); B.lathe('oak', [[0, 0], [0.012, 0.01], [0.018, 0.1], [0.012, 0.2], [0, 0.21]], 0.5, 1.0, 0.13, 10, 0, 0.3, PI / 2);
-    }); yield;
+    });
   }
+  function* woodHorse(B) { horse(B); yield; lathe(B); yield; }
   // the trestles under the timber (work3d.js `stock`: 0.336 of a unit over the ground, as in the house), shavings and offcuts round them
   const TW = [1.262, 0.204], YAW = PI / 2 - 0.42;
-  function* woodWork(B) {
+  function trestles(B) {
     B.at(TW[0], 0, TW[1], YAW + PI / 2, () => { for (const z of [0.13, 0.71]) { B.box('oak', 0.62, 0.08, 0.09, -0.07, 0.645, z); for (const s of [-1, 1]) { for (const t of [-1, 1]) B.box('oak', 0.05, 0.64, 0.05, -0.07 + s * 0.24, 0.312, z + t * 0.09, t * -0.2, 0, s * 0.16); B.box('oak', 0.03, 0.05, 0.22, -0.07 + s * 0.27, 0.22, z); } } });
-    // curls off the plane: a ribbon rolled up, thin and lit through
-    const curl = (x, y, z, r) => { const T = B.T, P = [], UV = [], I = [], w = 0.016 + B.R() * 0.02, t = 0.7 + B.R() * 1.5, N = 15, st = 0.4 + B.R() * 2.4; for (let i = 0; i <= N; i++) { const a = i / N * t * PI * 2, q = r * (1 - 0.4 * i / N), h = i / N * w * st; for (const s of [0, 1]) { P.push(h + s * w - w, q * Math.cos(a), q * Math.sin(a)); UV.push(s * w, i * 0.02); } if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals(); const k = 0.85 + B.R() * 0.35; B.geo('curl', g, x, y + r * 0.9, z, 0, B.R() * 6, (B.R() - 0.5) * 0.5, null, { col: [k, k, k] }); };
-    const heap = (x, z, w, d, n) => { for (let i = 0; i < n; i++) { const a = B.R() * 6.28, q = Math.sqrt(B.R()); curl(x + Math.cos(a) * q * w, 0.002 + (1 - q) * 0.035 * B.R(), z + Math.sin(a) * q * d, 0.012 + B.R() * B.R() * 0.034); } };
-    heap(1.75, -0.35, 0.8, 0.5, 42); heap(3.9, -3.0, 1.1, 0.35, 60); yield; heap(3.6, -1.5, 0.7, 0.35, 52); heap(6.7, -2.4, 0.6, 0.3, 30); heap(0.0, -2.7, 2.2, 0.7, 14); yield;
+  }
+  // curls off the plane: a ribbon rolled up, thin and lit through
+  const curl = (B, x, y, z, r) => { const T = B.T, P = [], UV = [], I = [], w = 0.016 + B.R() * 0.02, t = 0.7 + B.R() * 1.5, N = 15, st = 0.4 + B.R() * 2.4; for (let i = 0; i <= N; i++) { const a = i / N * t * PI * 2, q = r * (1 - 0.4 * i / N), h = i / N * w * st; for (const s of [0, 1]) { P.push(h + s * w - w, q * Math.cos(a), q * Math.sin(a)); UV.push(s * w, i * 0.02); } if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals(); const k = 0.85 + B.R() * 0.35; B.geo('curl', g, x, y + r * 0.9, z, 0, B.R() * 6, (B.R() - 0.5) * 0.5, null, { col: [k, k, k] }); };
+  const heap = (B, x, z, w, d, n) => { for (let i = 0; i < n; i++) { const a = B.R() * 6.28, q = Math.sqrt(B.R()); curl(B, x + Math.cos(a) * q * w, 0.002 + (1 - q) * 0.035 * B.R(), z + Math.sin(a) * q * d, 0.012 + B.R() * B.R() * 0.034); } };
+  function offcuts(B) {
     for (let i = 0; i < 9; i++) B.box(i % 3 ? 'timber' : 'pale', 0.1 + B.R() * 0.16, 0.035 + B.R() * 0.03, 0.06 + B.R() * 0.06, 2.45 + (B.R() - 0.5) * 0.7, 0.025, -0.55 + (B.R() - 0.5) * 0.5, 0, B.R() * 3, 0);
+  }
+  function crate(B) {
     // a crate of offcuts, a sawn block for a seat
-    B.crate(2.25, 0, -3.6, 0.52, 0.4, 0.42, 0.12, 'oak', false); for (let i = 0; i < 9; i++) B.box(i % 2 ? 'timber' : 'oak', 0.035 + B.R() * 0.04, 0.42 + B.R() * 0.3, 0.03, 2.08 + (i % 5) * 0.08, 0.33, -3.68 + (i % 3) * 0.08, (B.R() - 0.5) * 0.4, B.R(), (B.R() - 0.5) * 0.4); yield;
+    B.crate(2.25, 0, -3.6, 0.52, 0.4, 0.42, 0.12, 'oak', false); for (let i = 0; i < 9; i++) B.box(i % 2 ? 'timber' : 'oak', 0.035 + B.R() * 0.04, 0.42 + B.R() * 0.3, 0.03, 2.08 + (i % 5) * 0.08, 0.33, -3.68 + (i % 3) * 0.08, (B.R() - 0.5) * 0.4, B.R(), (B.R() - 0.5) * 0.4);
+  }
+  function* woodWork(B) {
+    trestles(B); heap(B, 1.75, -0.35, 0.8, 0.5, 42); heap(B, 3.9, -3.0, 1.1, 0.35, 60); yield; heap(B, 3.6, -1.5, 0.7, 0.35, 52); heap(B, 6.7, -2.4, 0.6, 0.3, 30); heap(B, 0.0, -2.7, 2.2, 0.7, 14); yield;
+    offcuts(B); crate(B); yield;
     bracketLamp(B, -0.75, 2.02, ZB + 0.62);
   }
   // sawdust on the boards: thick under the cut, thin round it
@@ -262,18 +290,22 @@
   })); }
   // a hide hung over a rail by its middle or by its hind legs, in long soft folds
   const hung = (B, m, x, y, z, w, h, k) => { const p = B.R() * 6; pelt(B, m, x, y - h / 2, z, w, h, { rz: PI, k, f: (a, b, r) => 0.045 * Math.sin(a * 11 + p + b * 1.3) * sm(-h / 2, h / 2, b + 0.1) + 0.02 * Math.sin(a * 23 + p) * r }); for (const s of [-1, 1]) B.tor('iron', 0.02, 0.004, x + s * w * 0.3, y - h * 0.06, z + 0.01, 0, 0, 0.6, 4.4, { seg: 12 }); };
-  function* hides(B) {
-    stretcher(B, 2.4, -3.3, -0.12, 1.42, 1.72, 'dyed'); yield;
+  function rail(B) {
     // the rail along the right: hides of the worked leather and others, drying
-    B.cyl('iron', 0.012, 0.012, 2.1, 7.75, 2.34, ZB + 0.55, 0, 0, PI / 2); hung(B, 'dyed', 7.1, 2.34, ZB + 0.55, 0.86, 1.45, 1); hung(B, 'hide', 7.78, 2.34, ZB + 0.6, 0.78, 1.3, 0.9); hung(B, 'dyed', 8.45, 2.34, ZB + 0.55, 0.84, 1.5, 0.78); yield;
-    hung(B, 'hide', -2.45, 2.42, ZB + 0.45, 0.85, 1.5, 0.8); hung(B, 'dyed', -3.2, 2.42, ZB + 0.5, 0.8, 1.4, 0.9); B.cyl('iron', 0.012, 0.012, 2.0, -2.8, 2.42, ZB + 0.47, 0, 0, PI / 2); yield;
+    B.cyl('iron', 0.012, 0.012, 2.1, 7.75, 2.34, ZB + 0.55, 0, 0, PI / 2); hung(B, 'dyed', 7.1, 2.34, ZB + 0.55, 0.86, 1.45, 1); hung(B, 'hide', 7.78, 2.34, ZB + 0.6, 0.78, 1.3, 0.9); hung(B, 'dyed', 8.45, 2.34, ZB + 0.55, 0.84, 1.5, 0.78);
+  }
+  function rail2(B) {
+    hung(B, 'hide', -2.45, 2.42, ZB + 0.45, 0.85, 1.5, 0.8); hung(B, 'dyed', -3.2, 2.42, ZB + 0.5, 0.8, 1.4, 0.9); B.cyl('iron', 0.012, 0.012, 2.0, -2.8, 2.42, ZB + 0.47, 0, 0, PI / 2);
+  }
+  function fleshing(B) {
     // the fleshing beam: a half log on two legs, a raw hide over it, the two-handed knife laid across
     B.at(6.2, 0, -1.55, 0.4, () => {
       taper(B, 'old', [[-0.8, 0.1, 0], [0, 0.52, 0], [0.75, 0.92, 0]], () => 0.17, 0.8, { n: 10, seg: 18, up: [0, 1, 0] }); for (const s of [-1, 1]) pole(B, [0.55, 0.78, s * 0.08], [0.68, 0, s * 0.3], 0.034);
       const T = B.T, g = new T.PlaneGeometry(1.0, 1.25, 16, 36), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = P.getY(i) * (1 + 0.1 * Math.sin(u * 9) + 0.05 * Math.sin(u * 23)), r = 0.182, a = Math.min(PI / 2 * 1.05, Math.abs(v) / r), over = Math.max(0, Math.abs(v) - r * PI / 2 * 1.05), y = 0.62 + u * 0.55 + r * Math.cos(a) * 0.86 - over, z = Math.sign(v) * (r * Math.sin(a) + 0.02 + over * 0.12 + 0.02 * Math.sin(u * 14 + v) * sm(0, 0.2, over)); P.setXYZ(i, 0.12 + u * 0.92, Math.max(0.012, y), z); } g.computeVertexNormals(); B.geo('hide', g, 0, 0, 0, 0, 0, 0, null, { uvs: [1, 1.25], col: [1.05, 0.95, 0.85], ao: (x, y) => 0.62 + 0.45 * sm(0.1, 0.9, y) });
       B.tilt(0.2, 0.885, 0, 0, PI / 2, 0, () => { taper(B, 'steel', [[-0.24, -0.03, 0], [0, 0, 0], [0.24, -0.03, 0]], () => 0.02, 0.12, { n: 10, seg: 6, up: [0, 1, 0] }); for (const s of [-1, 1]) B.cyl('oak', 0.014, 0.016, 0.13, s * 0.3, -0.042, 0, 0, 0, PI / 2 - s * 0.15); });
-    }); yield;
+    });
   }
+  function* hides(B) { stretcher(B, 2.4, -3.3, -0.12, 1.42, 1.72, 'dyed'); yield; rail(B); yield; rail2(B); yield; fleshing(B); yield; }
   // a vat: staves and hoops, tan liquor in it or a lid on it
   function vat(B, x, z, r, h, lid) {
     const n = 22; for (let i = 0; i < n; i++) { const a = i / n * PI * 2, k = 0.8 + B.R() * 0.34, w = 2 * PI * r / n * 1.0; B.tilt(x + Math.cos(a) * r, h / 2, z + Math.sin(a) * r, 0, -a + PI / 2, 0, () => B.box('vat', w, h + B.R() * 0.012, 0.045, 0, 0, 0, 0.05, 0, 0, { col: [k, k, k], ao: (px, py) => 0.62 + 0.38 * sm(-h / 2, 0, py) })); }
@@ -281,38 +313,53 @@
     if (lid) { for (let i = 0; i < 6; i++) { const q = -1 + (i + 0.5) / 3, l = 2 * (r + 0.05) * Math.sqrt(1 - q * q * 0.94), k = 0.85 + B.R() * 0.3; B.box('old', l, 0.034, (r + 0.05) / 3 - 0.006, x, h + 0.02, z + q * (r + 0.05), 0, 0, 0, { col: [k, k, k] }); } for (const s of [-1, 1]) B.box('dark', 0.08, 0.035, r * 1.7, x + s * r * 0.45, h + 0.053, z); B.sph('cut', 0.13, x + 0.02, h + 0.12, z + 0.08, [1.25, 0.72, 1], { seg: 14, col: [1.3, 1.25, 1.15] }); }
   }
   const VAT = [3.95, -1.95, 0.66, 0.74];
-  function* vats(B) {
-    const [x, z, r, h] = VAT; vat(B, x, z, r, h, false); vat(B, 5.45, -2.85, 0.58, 0.8, true); yield;
+  function dripping(B) {
+    const [x, z, r, h] = VAT;
     // a hide hauled half out over the rim to drip, the paddle leaning in the liquor
     const T = B.T, g = new T.PlaneGeometry(0.62, 1.0, 18, 26), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = 0.5 - P.getY(i), e = 1 + 0.12 * Math.sin(v * 9), f = 0.022 * Math.sin(u * 26 + v * 3) * sm(0.3, 0.6, v), a = u * 0.9 / r, q = v < 0.26 ? r - 0.1 + v * 0.38 * 0.62 : v < 0.4 ? r - 0.04 + (v - 0.26) * 0.86 : r + 0.082 + f, y = v < 0.26 ? h - 0.14 + v * 0.72 : v < 0.4 ? h + 0.047 - 0.045 * Math.pow((v - 0.33) / 0.07, 2) * 0.3 : h + 0.035 - (v - 0.4) * 0.98 - 0.05 * Math.sin(u * 7 + 1); P.setXYZ(i, Math.sin(a * e) * q, y, Math.cos(a * e) * q); } g.computeVertexNormals(); B.geo('dyed', g, x, 0, z, 0, -0.35, 0, null, { uvs: [0.62, 1], col: [0.62, 0.6, 0.58], ao: (px, py) => 0.7 + 0.35 * sm(0.3, h, py) });
-    taper(B, 'old', [[x + 0.1, 0.35, z + 0.05], [x + 0.42, 1.1, z - 0.32], [x + 0.62, 1.62, z - 0.56]], (t) => 0.022, 1, { n: 6 }); yield;
-    // the brazier: an iron basket of coals on three legs, for the damp
-    B.at(-1.55, 0, -2.85, 0.3, () => { B.lathe('iron', [[0, 0.5], [0.12, 0.5], [0.22, 0.56], [0.27, 0.68], [0.285, 0.69], [0.28, 0.7], [0.262, 0.7], [0.21, 0.58], [0.1, 0.52]], 0, 0, 0, 28); for (let i = 0; i < 3; i++) { const a = i * 2.094; B.tube('iron', [[Math.cos(a) * 0.2, 0.55, Math.sin(a) * 0.2], [Math.cos(a) * 0.19, 0.3, Math.sin(a) * 0.19], [Math.cos(a) * 0.27, 0.01, Math.sin(a) * 0.27]], 0.013, { n: 8 }); } B.tor('iron', 0.19, 0.009, 0, 0.26, 0, PI / 2); for (let i = 0; i < 70; i++) { const a = B.R() * 6.28, q = Math.sqrt(B.R()) * 0.22, k = 0.5 + 0.9 * B.R(); B.geo(i % 3 ? 'ember' : 'coal', new T.IcosahedronGeometry(0.022 + B.R() * 0.022, 0), Math.cos(a) * q, 0.665 + (1 - q / 0.24) * 0.06, Math.sin(a) * q, B.R() * 6, B.R() * 6, 0, null, { col: [k, k * 0.8, k * 0.6] }); } }); yield;
+    taper(B, 'old', [[x + 0.1, 0.35, z + 0.05], [x + 0.42, 1.1, z - 0.32], [x + 0.62, 1.62, z - 0.56]], (t) => 0.022, 1, { n: 6 });
   }
+  function brazier(B) {
+    const T = B.T;
+    // the brazier: an iron basket of coals on three legs, for the damp
+    B.at(-1.55, 0, -2.85, 0.3, () => { B.lathe('iron', [[0, 0.5], [0.12, 0.5], [0.22, 0.56], [0.27, 0.68], [0.285, 0.69], [0.28, 0.7], [0.262, 0.7], [0.21, 0.58], [0.1, 0.52]], 0, 0, 0, 28); for (let i = 0; i < 3; i++) { const a = i * 2.094; B.tube('iron', [[Math.cos(a) * 0.2, 0.55, Math.sin(a) * 0.2], [Math.cos(a) * 0.19, 0.3, Math.sin(a) * 0.19], [Math.cos(a) * 0.27, 0.01, Math.sin(a) * 0.27]], 0.013, { n: 8 }); } B.tor('iron', 0.19, 0.009, 0, 0.26, 0, PI / 2); for (let i = 0; i < 70; i++) { const a = B.R() * 6.28, q = Math.sqrt(B.R()) * 0.22, k = 0.5 + 0.9 * B.R(); B.geo(i % 3 ? 'ember' : 'coal', new T.IcosahedronGeometry(0.022 + B.R() * 0.022, 0), Math.cos(a) * q, 0.665 + (1 - q / 0.24) * 0.06, Math.sin(a) * q, B.R() * 6, B.R() * 6, 0, null, { col: [k, k * 0.8, k * 0.6] }); } });
+  }
+  function* vats(B) { vat(B, ...VAT, false); vat(B, 5.45, -2.85, 0.58, 0.8, true); yield; dripping(B); yield; brazier(B); yield; }
   // a shoe's last: the wooden foot leather is drawn over
   const last = (B, x, y, z, ry) => B.at(x, y, z, ry, () => { taper(B, 'pale', [[-0.1, 0.055, 0], [-0.04, 0.05, 0], [0.05, 0.034, 0], [0.13, 0.022, 0]], (t) => 0.036 * Math.pow(Math.sin(PI * (0.14 + 0.8 * t)), 0.7), 0.95, { n: 12, seg: 12, up: [0, 1, 0] }); B.cyl('pale', 0.026, 0.033, 0.07, -0.072, 0.1, 0); });
   // straps and belts over pegs
   const strap = (B, m, x, y, z, l, w) => { for (const s of [-1, 1]) B.box(m, w, l * (s > 0 ? 1 : 0.86), 0.005, x + s * 0.004, y - l * (s > 0 ? 1 : 0.86) / 2, z + s * 0.014, s * 0.012, 0, s * 0.01); B.tor(m, 0.014, w * 0.0 + 0.004, x, y - 0.003, z, 0, PI / 2, 0, PI, { seg: 8 }); B.tor('brass2', 0.022, 0.0035, x + 0.004, y - l - 0.012, z + 0.014, 0, 0, 0, null, { seg: 14 }); };
-  function* benchTools(B) {
+  function cutting(B) {
     // the cutting bench: planked, on squared legs, its near end where the hide is cut (benchwork3d.js: the boards 0.3043 of a unit high)
     const h = (window.AFKBenchWork ? window.AFKBenchWork.TOP.leatherworking : 0.3043) / U, C = [0.54 / U, 0.3 / U]; B.at(C[0], 0, C[1], -0.25, () => {
       B.table(0.66, -0.2, 1.68, 0.62, h, 'square', 'oak');
       // on its far end: a roll of leather opened out, a pot of awls, a mallet, a coil of lace
       B.bolt(1.22, h + 0.05, -0.27, 0.05, 0.4, 'dyed', PI / 2, 0.15); B.jar(0.98, h, -0.38, 0.045, 0.11, 'clay'); for (let i = 0; i < 4; i++) B.tilt(0.98, h + 0.08, -0.38, 0.25 * Math.sin(i * 1.7), 0, 0.25 * Math.cos(i * 1.7), () => { B.cyl('steel', 0.002, 0.003, 0.05, 0, 0.0, 0); B.lathe('oak', [[0, 0.03], [0.008, 0.03], [0.013, 0.07], [0.009, 0.1], [0, 0.103]], 0, 0, 0, 10); });
       for (let i = 0; i < 4; i++) B.tor('leather', 0.05 + i * 0.004, 0.0045, 1.12, h + 0.006 + i * 0.006, 0.0, PI / 2, 0, i, null, { seg: 18 }); B.tilt(1.36, h + 0.035, 0.0, PI / 2, 0, 0.6, () => { B.cyl('oak', 0.012, 0.014, 0.24, 0, 0, 0); B.cyl('pale', 0.035, 0.035, 0.1, 0, 0.13, 0, 0, 0, PI / 2); });
-    }); yield;
+    });
+  }
+  function knives(B) {
     // the wall by him: a rail with knives and awls, straps; under it pots of dye, their colours run down the sides
     B.box('dark', 1.35, 0.09, 0.045, 1.2, 1.98, ZB + 0.05); [0.68, 0.84, 1.0].forEach((x, i) => { B.lathe('oak', [[0, 0], [0.011, 0], [0.015, 0.06], [0.01, 0.1], [0, 0.102]], x, 1.86, ZB + 0.1, 10); if (i === 1) { const s = new B.T.Shape(); s.absarc(0, 0, 0.075, PI, PI * 2, false); s.quadraticCurveTo(0.02, -0.02, 0, 0.0); s.quadraticCurveTo(-0.02, -0.02, -0.075, 0); B.geo('steel', new B.T.ExtrudeGeometry(s, { depth: 0.003, bevelEnabled: false, curveSegments: 14 }), x, 1.845, ZB + 0.1, 0, 0, 0, null, { box: true }); } else B.box('steel', 0.022, 0.17, 0.003, x, 1.77, ZB + 0.1); });
-    [['leather', 1.2, 0.72], ['black', 1.29, 0.82], ['wine', 1.38, 0.66], ['leather', 1.47, 0.8], ['moss', 1.56, 0.7], ['dyed', 1.66, 0.78], ['black', 1.76, 0.62]].forEach((q) => strap(B, q[0], q[1], 1.95, ZB + 0.11, q[2], 0.034)); yield;
+    [['leather', 1.2, 0.72], ['black', 1.29, 0.82], ['wine', 1.38, 0.66], ['leather', 1.47, 0.8], ['moss', 1.56, 0.7], ['dyed', 1.66, 0.78], ['black', 1.76, 0.62]].forEach((q) => strap(B, q[0], q[1], 1.95, ZB + 0.11, q[2], 0.034));
+  }
+  function dyes(B) {
     B.shelf(0.35 + 0.85, 1.02, ZB + 0.02, 1.5, 0.26, 1, 0.3, 'dark'); [[0.62, 0.075, 0.15, [0.176, 0.021, 0.013]], [0.84, 0.06, 0.12, [0.034, 0.05, 0.126]], [1.05, 0.08, 0.16, [0.231, 0.113, 0.017]], [1.28, 0.062, 0.13, [0.029, 0.071, 0.034]], [1.5, 0.075, 0.15, [0.084, 0.025, 0.084]]].forEach((q) => { const [x, r, h2, c] = q, z = ZB + 0.16; B.lathe('clay', [[0, 0], [r * 0.7, 0], [r, h2 * 0.4], [r * 0.92, h2 * 0.8], [r, h2], [r * 0.86, h2], [r * 0.8, h2 * 0.78], [0, h2 * 0.76]], x, 1.036, z, 20); B.lathe('potion', [[r * 0.82, h2 * 0.8], [0, h2 * 0.8]], x, 1.036, z, 18, 0, 0, 0, { col: c }); B.lathe('potion', [[r * 1.02, h2 * 0.42], [r * 0.95, h2 * 0.8], [r * 1.03, h2 * 1.004], [r * 0.85, h2 * 1.01]].map((p, i) => [p[0], p[1] + (i ? 0 : 0.03 * Math.sin(x * 9) * h2)]), x, 1.036, z, 20, 0, 0, 0, { col: c }); for (let i = 0; i < 4; i++) { const a = x * 7 + i * 1.3; B.sph('potion', 0.009, x + Math.sin(a) * r, 1.036 + h2 * (0.3 + 0.1 * Math.sin(i * 5)), z + Math.abs(Math.cos(a)) * r, [0.8, 3, 0.5], { seg: 7, col: c }); } });
-    B.box('old', 0.03, 0.34, 0.012, 1.09, 1.2, ZB + 0.2, 0.2, 0, 0.3); yield;
+    B.box('old', 0.03, 0.34, 0.012, 1.09, 1.2, ZB + 0.2, 0.2, 0, 0.3);
+  }
+  function lasts(B) {
     // the lasts and rolls of finished leather in their case
     B.rackcase(-5.0 + 0.2, ZB + 0.12, 1.2, 1.9, 0.42, [0.1, 0.55, 1.0, 1.45], 'dark'); for (let i = 0; i < 4; i++) last(B, -5.2 + i * 0.27, 1.465, ZB + 0.34, -PI / 2 + 0.2 * (i - 1.5));
-    const rolls = (x, y, L) => L.forEach((m, i) => { B.bolt(x + (i % 4) * 0.135 + (i > 3 ? 0.067 : 0), y + 0.064 + (i > 3 ? 0.114 : 0), ZB + 0.38, 0.062, 0.46, m, PI / 2); }); rolls(-5.18, 0.115, ['leather', 'dyed', 'black', 'leather', 'wine', 'moss', 'dyed']); rolls(-5.18, 0.565, ['dyed', 'moss', 'leather', 'wine', 'black']); rolls(-5.18, 1.015, ['navy', 'leather', 'dyed', 'dyed']); yield;
+    const rolls = (x, y, L) => L.forEach((m, i) => { B.bolt(x + (i % 4) * 0.135 + (i > 3 ? 0.067 : 0), y + 0.064 + (i > 3 ? 0.114 : 0), ZB + 0.38, 0.062, 0.46, m, PI / 2); }); rolls(-5.18, 0.115, ['leather', 'dyed', 'black', 'leather', 'wine', 'moss', 'dyed']); rolls(-5.18, 0.565, ['dyed', 'moss', 'leather', 'wine', 'black']); rolls(-5.18, 1.015, ['navy', 'leather', 'dyed', 'dyed']);
+  }
+  function rolls(B) {
     // rolls stacked on the floor under the drying rail, tied with cord; a sack of bark, a bucket
     [[7.0, 0.1, 'dyed'], [7.24, 0.1, 'leather'], [7.48, 0.1, 'dyed'], [7.12, 0.3, 'wine'], [7.36, 0.3, 'dyed']].forEach((q) => { B.bolt(q[0], q[1], -3.62, 0.1, 0.8, q[2], PI / 2, 0); for (const s of [-1, 1]) B.tor('straw', 0.102, 0.006, q[0], q[1], -3.62 + s * 0.24, 0, 0, 0, null, { seg: 18 }); });
-    B.sack(3.62, 0, -3.82, 0.25, 0.58, { m: 'sacking' }); B.lathe('bark', [[0, 0.5], [0.13, 0.49], [0.15, 0.44]].reverse(), 3.62, 0.02, -3.82, 14); bracketLamp(B, 3.62, 2.08, ZB + 0.55); yield;
   }
+  function bark(B) {
+    B.sack(3.62, 0, -3.82, 0.25, 0.58, { m: 'sacking' }); B.lathe('bark', [[0, 0.5], [0.13, 0.49], [0.15, 0.44]].reverse(), 3.62, 0.02, -3.82, 14);
+  }
+  function* benchTools(B) { cutting(B); yield; knives(B); yield; dyes(B); yield; lasts(B); yield; rolls(B); bark(B); bracketLamp(B, 3.62, 2.08, ZB + 0.55); yield; }
 
   SC.REGIONS.afkTannery = {
     name: 'The Tannery', look: { fog: 0x100c08, near: 5.5, far: 30 },
@@ -341,6 +388,28 @@
     }
   };
 
-  window.AFKWorkshops = { tick: tick, WOOD: WOOD, kit: { tex, sm, bell, clamp, ramp, taper, shade, sunbeam, calls, settle, surfaces, parts, windowFrame, view, hills, bracketLamp },   // (kit: for sanctum3d.js, cookery3d.js)
+  // ================================================================== at home: the pieces for the workshop of the hero's own house (house_workshop3d.js)
+  // the stuffs they are made of beyond the house's own (M: the house's surfaces), and their colours: of the wood and the leather last worked there
+  function stuffs(M) {
+    if (M.timber) return []; const L = (n, of, c, s, o) => { const m = M[of].m.clone(); m.color.setRGB(...c); if (o) Object.assign(m, o); m.name = n; M[n] = { m, s: s || M[of].s }; return m; }, T = window.THREE;
+    return [L('timber', 'oak', [1.3, 1.1, 0.9]), L('curl', 'oak', [1.6, 1.4, 1.1], null, { side: T.DoubleSide }), L('dyed', 'hide', [0.6, 0.3, 0.15], [0.32, 0.32], { side: T.DoubleSide }), L('vat', 'oak', [0.42, 0.29, 0.2]), L('brass2', 'steel', [0.6, 0.42, 0.2])];
+  }
+  const AT_HOME = { woodworking: 2, leatherworking: 1 };
+  function home(M, trade, tier) {
+    if (AT_HOME[trade] && tier) AT_HOME[trade] = Math.max(1, Math.min(12, tier | 0)); if (!M.timber) return; const w = AT_HOME.woodworking, l = AT_HOME.leatherworking, u = M.timber.m.userData;
+    if (u.wood !== w) { u.wood = w; M.timber.m.color.set(WOOD[w - 1]).multiplyScalar(1.45); M.curl.m.color.set(WOOD[w - 1]).multiplyScalar(2.2); }
+    if (u.hide !== l) { u.hide = l; M.dyed.m.color.set(window.AFKBenchWork ? window.AFKBenchWork.COL.leatherworking[l - 1] : '#985022').multiplyScalar(1.05); }
+  }
+
+  // a finished shield: the planks under it, linen painted in two colours, an iron rim and boss
+  function painted(B, x, y, z, w, h, kind, a, b) {
+    shield(B, x, y, z, w, h, kind, 0, 0, kind === 'round'); const T = B.T, f = SHAPES[kind], out = (k, x0, x1) => { const s = new T.Shape(), n = 30; for (let i = 0; i <= n; i++) { const q = x0 + (x1 - x0) * i / n; s[i ? 'lineTo' : 'moveTo'](q * w / 2 * k, f(q)[0] * h / 2 * k); } for (let i = n; i >= 0; i--) { const q = x0 + (x1 - x0) * i / n; s.lineTo(q * w / 2 * k, f(q)[1] * h / 2 * k); } return s; };
+    B.geo(a, new T.ShapeGeometry(out(0.94, -1, 0)), x, y, z + 0.0165, 0, 0, 0, null, { box: true }); B.geo(b, new T.ShapeGeometry(out(0.94, 0, 1)), x, y, z + 0.0165, 0, 0, 0, null, { box: true });
+    const P = []; for (let i = 0; i <= 40; i++) { const q = -1 + i / 20; P.push([x + q * w / 2 * 0.97, y + f(q)[0] * h / 2 * 0.97, z + 0.014]); } for (let i = 40; i >= 0; i--) { const q = -1 + i / 20; P.push([x + q * w / 2 * 0.97, y + f(q)[1] * h / 2 * 0.97, z + 0.014]); } B.tube('iron', P, 0.011, { n: 150, seg: 6 }); if (kind !== 'round') { B.box('gold', 0.03, h * 0.5, 0.006, x, y + 0.04, z + 0.02); B.box('gold', w * 0.55, 0.03, 0.006, x, y + 0.13, z + 0.02); }
+  }
+  const WOODSHOP = { TW, YAW, light: lightW, sawdust, heap, shield, painted, SHAPES, bow, chisel, handsaw, framesaw, plane, auger, drawknife, taper, PIECES: { stack, leaning, overhead, saws, chisels, augers, benchTop, shields, staves, horse, lathe, trestles, offcuts, crate } };
+  const TANNERY = { light: lightL, VAT, AT: [0.54 / U, 0.3 / U], stretcher, hung, last, vat, PIECES: { rail, rail2, fleshing, dripping, brazier, cutting, knives, dyes, lasts, rolls, bark } };
+
+  window.AFKWorkshops = { tick: tick, WOOD: WOOD, WOODSHOP, TANNERY, stuffs, home, kit: { tex, sm, bell, clamp, ramp, taper, shade, sunbeam, calls, settle, surfaces, parts, windowFrame, view, hills, bracketLamp },   // (kit: for sanctum3d.js, cookery3d.js)
     info: function () { const me = live(); return { shop: me && me.up ? me.trade : null, tier: me ? me.tier : 0 }; } };
 })();
