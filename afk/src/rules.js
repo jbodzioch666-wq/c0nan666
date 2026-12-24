@@ -973,7 +973,7 @@
   }
   function recipeXp(R) {
     var n = 0; for (var k in R.ins) n += R.ins[k];
-    return Math.round(C.craftXp * (R.trade === 'enchanting' ? C.enchXp : 1) * foeXp(R.lvl) * (1 + n) * 10) / 10;
+    return Math.round(C.craftXp * (R.trade === 'enchanting' ? C.enchXp : R.trade === 'jewelcrafting' ? C.jewelXp : 1) * foeXp(R.lvl) * (1 + n) * 10) / 10;
   }
   function startCraft(S, E) {
     var t = S.tasks[0], R = D.RECIPES[t.recipe];

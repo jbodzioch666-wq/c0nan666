@@ -101,7 +101,8 @@
     craftXp: 0.20,          // trade xp per craft  = craftXp * foe xp of the recipe level * (1 + inputs)
     burnBase: 0.30, burnPerLvl: 0.03,
     enchXp: 10,             // an enchant's trade xp x this: its essences come only from fights (with essChance: a hero who fights gets enough to keep enchanting near their own level)
-    gemChance: 0.05,        // mining: a gem of the vein's tier
+    jewelXp: 2.5,           // a ring's or amulet's trade xp x this: gems only come now and then with the ore (with gemChance: as long to 100 as smithing, mining included)
+    gemChance: 0.12,        // mining: a gem of the vein's tier (0.05 until 2026-12-24)
     elixirTime: 3600,
 
     // loot
@@ -449,7 +450,7 @@
     MATS['fish' + t]    = { name: 'Raw ' + T.fish, tier: t, value: v(1, 2), kind: 'fish' };
     MATS['skin' + t]    = { name: T.lea + ' Hide', tier: t, value: v(1, 2), kind: 'skin' };
     MATS['leather' + t] = { name: T.lea + ' Leather', tier: t, value: v(3, 5), kind: 'leather' };
-    MATS['gem' + t]     = { name: T.gem, tier: t, value: v(5, 8), kind: 'gem' };
+    MATS['gem' + t]     = { name: T.gem, tier: t, value: v(3, 4.5), kind: 'gem' };
     MATS['ess' + t]     = { name: T.ess + ' Essence', tier: t, value: v(1, 1.2), kind: 'essence' };
     MATS['food' + t]    = { name: 'Grilled ' + T.fish, tier: t, value: v(2, 3), food: true, kind: 'food' };
     MATS['dish' + t]    = { name: T.herb + ' ' + T.fish + ' Bake', tier: t, value: v(4, 5), food: true, kind: 'food' };
@@ -1265,7 +1266,7 @@
     { id: 'x_guard', name: 'Bulwark Elixir', cur: 'gtoken', cost: 6, stock: 5, give: { kind: 'guard', n: 1 }, text: 'A Bulwark Elixir of your tier.' },
     { id: 'x_swift', name: 'Quicksilver Elixir', cur: 'gtoken', cost: 6, stock: 5, give: { kind: 'swift', n: 1 }, text: 'A Quicksilver Elixir of your tier.' },
     { id: 'x_pots', name: 'Satchel of Draughts', cur: 'gtoken', cost: 4, stock: 10, give: { kind: 'pot', n: 5 }, text: 'Five Healing Draughts of your tier.' },
-    { id: 'x_gems', name: 'Pouch of Gems', cur: 'gtoken', cost: 8, stock: 5, give: { kind: 'gem', n: 3 }, text: 'Three gems of your tier.' },
+    { id: 'x_gems', name: 'Pouch of Gems', cur: 'gtoken', cost: 8, stock: 5, give: { kind: 'gem', n: 6 }, text: 'Six gems of your tier.' },
     { id: 'x_ess', name: 'Vial of Essences', cur: 'gtoken', cost: 8, stock: 5, give: { kind: 'ess', n: 20 }, text: 'Twenty essences of your tier.' },
     { id: 'x_wyrd', name: 'Wyrdstone Shard', cur: 'gtoken', cost: 30, stock: 2, lvl: 50, give: { key: 'wyrd', n: 1 }, text: 'A Wyrdstone Shard for tempering past rank 10.' },
     { id: 'x_wyrd_w', name: 'Wyrdstone Shard', cur: 'warbond', cost: 20, stock: 2, lvl: 50, give: { key: 'wyrd', n: 1 }, text: 'A Wyrdstone Shard, from the war chest.' },

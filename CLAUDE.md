@@ -89,7 +89,7 @@ The Thornmarch Covenant:
 
 ### Trades
 
-- Gathering (tool): **Mining** (pickaxe; 5% gem), **Woodcutting** (axe), **Herbalism** (sickle; herbs and fibre),
+- Gathering (tool): **Mining** (pickaxe; 12% gem), **Woodcutting** (axe), **Herbalism** (sickle; herbs and fibre),
   **Fishing** (fishing rod, made by woodworking; id `harpoon` kept from v1), **Skinning** (knife). Crafting: **Smithing** (bars, swords, daggers,
   maces, warhammers, greataxes, dirks, censers, relics, plate, picks, axes, sickles, knives), **Woodworking**
   (planks, bows, staves, wands, shields, fishing rods), **Leatherworking** (leather, leather armour, quivers),
@@ -103,6 +103,7 @@ The Thornmarch Covenant:
   level above 20. Trade XP: gather `0.2(8 + 5 x node lvl)`, craft `0.2(8 + 5 x recipe lvl)(1 + inputs)`.
 - **Enchanting** (2026-12-24): its essences only come from fights, so an enchant pays `enchXp` 10 x the craft XP: about 50 essences an hour of fighting keep the trade near the hero's own level (rules test "enchanting
   keeps pace"). Before, level 100 took some 16000 hours of fighting. An essence is worth about a quarter of what it was (`v(1, 1.2)`), so fights pay no more coins; the Exchange's vial holds 20.
+- **Jewelcrafting** (2026-12-24): gems 12% of the ore mined (was 5%), a ring or amulet pays `jewelXp` 2.5 x the craft XP: about 280 h to level 100 with its mining (was 1400), smithing 325; gems worth 0.6 of before.
 - **Trade cap**: hero level + 15 below hero level 10, then + 30 (max 100). At the cap XP stops with a full bar.
 - Food heals by tier (40 at 1 ... 360 at 20, rising after), potions 0.8x food; elixirs last 1 h (`hero.buffs`):
   Might +8% damage, Guard +15% armour, Swift +6% haste, +4% each tier above 1.
@@ -278,7 +279,7 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   2 tokens / 10 standing, Sizeable 20 / 16 h / 2.1 / 4 / 20, Grand 40 / 24 h / 2.5 / 7 / 35. Part deliveries count.
   Standing levels at 100, 250, 500, 900, 1500, 2500, 4000 (Known Face ... Honoured of the Guild): +5% coins, fee
   -0.5%, +1 order, +10% tokens, +1 exchange stock, +1 order, fee -0.5% and +5% coins.
-- **Token exchange** (`D.EXCHANGE`, stock a realm week): elixirs of your tier 6 tokens (5 each), 5 draughts 4, 3
+- **Token exchange** (`D.EXCHANGE`, stock a realm week): elixirs of your tier 6 tokens (5 each), 5 draughts 4, 6
   gems 8, 20 essences 8, Wyrdstone Shard 30 tokens or 20 warbonds (2 each, level 50), Mason's Mark 35 (1),
   Packmaker's Strap +2 bag slots 60 (1/week, up to +20), Wayfarer's Hourglass +1 h away 80 (1/week, up to +4 h),
   Field Supply Crate 15 warbonds (3), titles Steady Hand 150 / the Provisioner 300 tokens / Banner-Sworn 120
@@ -313,7 +314,7 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   sent to one war effort; a timeline (300) of firsts (first kill, elite, rare, collectible, quest, line, order,
   sale, war won), every 10 levels, each trade's 25/50/75/100, realm firsts, titled achievements, with game and real
   time.
-- **Item guide** (`itemGuide(key)`): for a bag key: drops (zone, foe, kind, chance), recipes, nodes (gems 5%),
+- **Item guide** (`itemGuide(key)`): for a bag key: drops (zone, foe, kind, chance), recipes, nodes (gems 12%),
   salvage, crates, the exchange, quest rewards; uses: recipes, tempering ranks, tool tempering, house room levels,
   guild orders, war categories, quest hand-ins, eat / drink. For a gear base (`sword` or `sword3`): recipes, the drop
   chance a kill (normal / elite / rare) with the tier's levels and zones, slot and classes.

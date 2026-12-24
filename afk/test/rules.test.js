@@ -778,7 +778,7 @@ test('gathering trades: woodcutting, herbalism, skinning with their tools; minin
   A.setTask(S, { type: 'gather', node: 'ore1' });
   var G = run(S, 6000).filter(function (e) { return e.type === 'gather'; });
   var gems = G.filter(function (e) { return e.gem === 'gem1'; }).length / G.length;
-  assert.ok(gems > 0.03 && gems < 0.08, 'gems ' + gems);
+  assert.ok(Math.abs((gems) / D.CONST.gemChance - 1) < 0.5, 'gems ' + gems);
   assert.strictEqual(S.bag.gem1, G.filter(function (e) { return e.gem; }).length);
 });
 
@@ -2102,6 +2102,18 @@ test('better means better for this hero, not dearer', function () {
   B.items.forEach(function (it) { if (A.usable(B, it)) assert.ok(A.compareItem(B, it).d <= 1e-6, it.name); });
 });
 
+test('jewelcrafting takes about as long to 100 as smithing, each with the mining for it; mining pays about the same coins', function () {
+  var LV = [1, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100], hrs = { smithing: 0, jewelcrafting: 0 };
+  for (var i = 0; i < 12; i++) {
+    var t = i + 1, need = 0, l, S = A.newGame({ name: 'a', cls: 'warden', seed: 1 }); for (l = LV[i]; l < LV[i + 1]; l++) need += A.tradeXpToNext(l);
+    S.hero.lvl = S.trades.mining.lvl = S.trades.smithing.lvl = S.trades.jewelcrafting.lvl = LV[i]; S.tools.pick = t;
+    var mine = A.actionTime(S, 'mining', LV[i]) / 3600, nb = need / A.recipeXp(D.RECIPES['bar' + t]), nr = need / A.recipeXp(D.RECIPES['ring' + t]);
+    hrs.smithing += nb * (2 * mine + A.actionTime(S, 'smithing', LV[i]) / 3600);
+    hrs.jewelcrafting += nr * (Math.max(1 / D.CONST.gemChance, 2) * mine + A.actionTime(S, 'jewelcrafting', LV[i]) / 3600);
+    assert.ok(D.CONST.gemChance * D.MATS['gem' + t].value < 0.45 * D.MATS['ore' + t].value, 'gems of tier ' + t + ' are worth too much for how often they come');
+  }
+  var r = hrs.jewelcrafting / hrs.smithing; assert.ok(r > 0.7 && r < 1.2, 'jewelcrafting ' + hrs.jewelcrafting.toFixed(0) + ' h, smithing ' + hrs.smithing.toFixed(0) + ' h');
+});
 test('enchanting keeps pace with a hero who fights: the essences of the hours a band takes carry the trade through it, at every tier', function () {
   var H = D.RIVAL_LVL_HOURS, LV = [5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100], KPH = [150, 165, 175, 180, 190, 200, 210, 220, 230, 240, 245];
   function hours(l) { for (var i = 1; i < H.length; i++) if (l <= H[i][0]) return H[i - 1][1] + (H[i][1] - H[i - 1][1]) * (l - H[i - 1][0]) / (H[i][0] - H[i - 1][0]); }
