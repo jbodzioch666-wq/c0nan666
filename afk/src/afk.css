@@ -924,6 +924,7 @@ small.rarec, .rarec { color: #cbb6ff; } small.elc { color: var(--gold); }
   .tbl.rivals td:nth-child(4), .tbl.rivals td:nth-child(8), .tbl.rivals td:nth-child(6) { display: none; }
   .achtop { gap: 10px; }
   .tbl.gsell td.a { white-space: normal; }
+  .tbl.merch td.a { white-space: normal; width: 104px; } .tbl.merch td.a .btn { margin: 1px 0; }
   .tbl.wturn td:nth-child(2), .tbl.wturn td:nth-child(4) { display: none; }
   .tbl.wturn td.a { white-space: normal; } .tbl.wturn td.a .btn { margin: 1px 0; }
 }

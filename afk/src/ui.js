@@ -552,6 +552,7 @@
       return b;
     }
     function gearSig(S) { return D.SLOTS.map(function (s) { return S.gear[s] ? S.gear[s].id : '-'; }).join(','); }
+    var navShown = null;
     function renderPage(S) {
       var p = st8.page, h = mnav();
       if (p === 'enchanting') h += enchantPage(S);
@@ -567,8 +568,12 @@
       // a re-render keeps the scroll, the inner lists' scroll, and the focused box (its value is in st8.inp)
       var top = el.page.scrollTop, ae = document.activeElement, fk = ae && el.page.contains(ae) && ae.getAttribute('data-in'), fs = fk ? ae.selectionStart : null;
       var inner = {}; Array.prototype.forEach.call(el.page.querySelectorAll('.mkrows'), function (n, i) { inner[i] = n.scrollTop; });
+      var nav0 = el.page.querySelector('.mnav'), navX = nav0 ? nav0.scrollLeft : 0;
       el.page.innerHTML = h;
       el.page.scrollTop = top;
+      // the phone's page chips stay where they were pushed to; a newly opened page's chip comes into view
+      var nav1 = el.page.querySelector('.mnav'), on = nav1.querySelector('.on'); nav1.scrollLeft = navX;
+      if (navShown !== p && nav1.clientWidth) { navShown = p; nav1.scrollLeft = on.offsetLeft - nav1.offsetLeft - (nav1.clientWidth - on.offsetWidth) / 2; }
       Array.prototype.forEach.call(el.page.querySelectorAll('.mkrows'), function (n, i) { if (inner[i]) n.scrollTop = inner[i]; });
       if (fk) { var nf = el.page.querySelector('[data-in="' + fk + '"]'); if (nf) { nf.focus(); try { if (fs != null) nf.setSelectionRange(fs, fs); } catch (e) { /* number inputs */ } } }
       loadPortraits();
@@ -1079,7 +1084,7 @@
       h += '<h3>Materials and goods <small>worth ' + fmt(total) + ' coins</small></h3>';
       if (!keys.length) h += '<p class="hint">Nothing to sell yet.</p>';
       else {
-        h += '<table class="tbl">';
+        h += '<table class="tbl merch">';
         var lastG = null;
         keys.forEach(function (k) {
           var g = groupOf(matKind(k)); if (g !== lastG) { lastG = g; h += '<tr class="tgrp"><td colspan="4">' + esc(groupName(g)) + '</td></tr>'; }
@@ -1094,7 +1099,7 @@
         '<button class="btn sm" data-act="sellJunk"' + (junk.length ? '' : ' disabled') + '>Sell junk (' + junk.length + ') for ' + fmt(jv) + '</button>' +
         '<small>Junk: gear you cannot use, or worse than what you wear.</small></div>' + (S.items.length ? bulkHtml(S) : '');
       if (S.items.length) {
-        h += '<table class="tbl">';
+        h += '<table class="tbl merch">';
         S.items.slice().sort(function (a, b) { return A.itemScore(a) - A.itemScore(b); }).forEach(function (it) {
           h += '<tr><td><span class="inl">' + itemIcon(it, 'sm') + '<span class="it r' + it.rar + '" data-item="' + it.id + '">' + esc(it.name) + '</span></span></td><td>' + RARITY[it.rar] + ' <small>ilvl ' + (it.ilvl || D.TIERS[it.tier - 1].lvl) + '</small>' + (isJunk(S, it) ? ' <small class="tag dim">junk</small>' : '') + '</td>' +
             '<td class="a"><button class="btn xs ghost" data-act="sell" data-id="' + it.id + '">Sell ' + fmt(A.itemValue(S, it)) + '</button> <button class="btn xs ghost" data-act="salvage" data-id="' + it.id + '">Salvage</button></td></tr>';

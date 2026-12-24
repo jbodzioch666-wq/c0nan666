@@ -2919,7 +2919,8 @@ test('wide', async () => {
 
 test('phone', async () => {
   await ensure();
-  const save = await page.evaluate(() => { __afk.save(); return localStorage.getItem('depthcrawl-afk'); });
+  const save = await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' });   // (the test before may have left an idle hero)
+    __afk.save(); return localStorage.getItem('depthcrawl-afk'); });
   const { c, p } = await pageWithSave(save, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await p.evaluate(() => { if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); });
   await waitStage(p, true);
@@ -2949,6 +2950,18 @@ test('phone', async () => {
     check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone ' + pg + ' wider than the screen');
     await p.screenshot({ path: path.join(SHOTS, '24-phone-' + pg + '.png') });
   }
+  // the open page's chip is in view, the chips stay where they were pushed to through a redraw, the merchant's buttons are whole
+  await p.evaluate(() => { const S = __afk.state; S.bag.ess2 = 1273; __afk.ui.page('merchant'); });
+  await waitFn(p, () => document.querySelector('#page [data-act="sellMat"][data-k="ess2"]'), null, 5000);
+  const m = await p.evaluate(async () => {
+    const inView = () => { const n = document.querySelector('#page .mnav').getBoundingClientRect(), r = document.querySelector('#page .mnav .on').getBoundingClientRect(); return r.left >= n.left - 1 && r.right <= n.right + 1; };
+    const o = { chip: inView(), cut: [...document.querySelectorAll('#page .tbl .btn')].filter((b) => b.getBoundingClientRect().right > innerWidth).length };
+    const old = document.querySelector('#page .mnav'); old.scrollLeft = 333; o.want = old.scrollLeft; __afk.state.bag.ess2++;
+    for (let k = 0; k < 200 && document.querySelector('#page .mnav') === old; k++) await new Promise((q) => setTimeout(q, 20));
+    o.redrawn = document.querySelector('#page .mnav') !== old; o.at = document.querySelector('#page .mnav').scrollLeft; return o;
+  });
+  check(m.chip && !m.cut && m.redrawn && Math.abs(m.at - m.want) < 2, 'phone merchant: chip, buttons or chips\' place ' + JSON.stringify(m));
+  await p.screenshot({ path: path.join(SHOTS, '24-phone-merchant.png') });
   await p.tap('#mTabs [data-m="bag"]');
   await waitFn(p, () => document.body.classList.contains('m-bag') && document.querySelector('#inv').offsetHeight > 300);
   await sleep(300);
