@@ -2149,15 +2149,15 @@ test('hero-body-portraits', async () => {
 test('reaver-chop', async () => {
   await ensure();
   const bad = [];
-  {
+  for (const [tier, shape] of [[4, 'reaver'], [2, 'reaver1'], [8, 'reaver3'], [11, 'reaver4']]) {   // (each of his four shapes)
     await page.evaluate(() => { __afk.newGame({ name: 'Chop', cls: 'reaver' }); });
-    await prep(page, 13, 3);
+    await prep(page, 80, tier);
     await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
     await waitStage(page, true);
-    await waitFn(page, () => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody && i.heroBody !== 'dc3d' && !i.heroPending && g && g.weapon === 'reaver_axe'; }, null, 60000);
+    await waitFn(page, (k) => { const i = __afk.scene.info(), g = i.heroGear; return i.heroBody === k && !i.heroPending && g && g.weapon === k + '_axe'; }, shape, 60000);
     await sleep(300);
     const r = await page.evaluate(() => {
-      const s = __afk.scene, f = s.heroFig, rig = f.h.e.rig, H = f.h.e.dcH || 0.86, T = THREE, O = f.h.object3D, ax = O.getObjectByName('afkGear:reaver_axe'), b = ax.geometry.boundingBox, sc = ax.getWorldScale(new T.Vector3()).x;
+      const s = __afk.scene, f = s.heroFig, rig = f.h.e.rig, H = f.h.e.dcH || 0.86, T = THREE, O = f.h.object3D, ax = O.getObjectByName('afkGear:' + __afk.scene.info().heroGear.weapon), b = ax.geometry.boundingBox, sc = ax.getWorldScale(new T.Vector3()).x;
       const hit = f.h.hitTime('attack'), rows = [], dt = 0.02, loc = (v) => O.worldToLocal(v), h = H / O.getWorldScale(new T.Vector3()).x;
       // the body's skin but the arms and the head: the vertices those bones do not carry
       const mesh = f.afkBody.mesh, sk = mesh.geometry.attributes.skinIndex, sw = mesh.geometry.attributes.skinWeight, arm = mesh.skeleton.bones.map((bn) => /afkBody:(sh|el|hand|head|neck)/.test(bn.name)), trunk = [];
@@ -2190,13 +2190,31 @@ test('reaver-chop', async () => {
     chk(r.blowN >= 8 && r.skin > 3000 && r.inFist < 0.01 && r.inHaft < 0.02, 'a fist or the haft is behind the body\'s front in the blow');
     chk(r.hitLow && r.hitFist > 0.15 && r.hitTip[0] > 0.4 && r.hitTip[1] < r.hitSh, 'when the blow lands the axe is not out before the figure');
     { await page.evaluate(() => { window.__clipT = (t) => { const s = __afk.scene, f = s.heroFig; __afk.timeScale = 0; f.h.play('attack'); for (let k = 0; k < Math.round(t / 0.02); k++) s.frame(0.02); }; });
-      for (const t of [0.12, 0.2, 0.26]) { await page.evaluate((t) => window.__clipT(t), t); await sleep(120); await page.screenshot({ path: path.join(SHOTS, '72-chop-' + String(t).replace('.', '') + '.png') }); }
+      for (const t of [0.12, 0.2, 0.26]) { await page.evaluate((t) => window.__clipT(t), t); await sleep(120); await page.screenshot({ path: path.join(SHOTS, '72-chop-' + shape + '-' + String(t).replace('.', '') + '.png') }); }
       await page.evaluate(() => { __afk.scene.heroFig.h.play('idle'); __afk.timeScale = 1; }); }
     notes.push('reaver chop: the left fist off the haft at most ' + r.l + ' at ' + r.lAt + ', guard ' + r.lGuard + '; fists / haft behind the body\'s front in the blow ' + r.inFist + ' / ' + r.inHaft + '; fists before the hips at least ' + r.front + '; fist and axe head when the blow lands ' + r.hitFist + ' ' + r.hitTip.join(','));
   }
   check(!bad.length, bad.join('\n'));
 });
 
+// the dead lie on the ground: every class's own skin rests on it, neither over nor under; the Hexbinder's coat falls as cloth, and all of it is taken off again when he stands
+test('death-rest', async () => {
+  await ensure(); const bad = [], rows = [];
+  for (const [cls, tier, key] of [['hex', 2, 'hex1'], ['hex', 5, 'hex'], ['hex', 8, 'hex3'], ['hex', 11, 'hex4'], ['reaver', 8, 'reaver3'], ['lantern', 5, 'lantern'], ['warden', 5, 'warden'], ['stalker', 5, 'stalker']]) {
+    await page.evaluate((c) => { __afk.newGame({ name: 'Rest', cls: c }); __afk.state.settings.autoEquip = false; }, cls); await prep(page, 80, tier);
+    await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); }); await waitStage(page, true);
+    await waitFn(page, (k) => { const i = __afk.scene.info(); return i.heroBody === k && !i.heroPending; }, key, 60000);
+    const r = await page.evaluate(() => {
+      const f = __afk.scene.heroFig, O = f.h.object3D, m = f.afkBody.mesh, H = f.h.e.dcH || 0.86, v = new THREE.Vector3(), g0 = m.geometry, y = f.h.e.root.position.y; __afk.timeScale = 0; f.h.play('death', { dmg: 5, maxHp: 10 });
+      const ms = []; for (let k = 0; k < 120; k++) { const t = performance.now(); __afk.scene.frame(0.025); ms.push(performance.now() - t); } O.updateMatrixWorld(true); m.skeleton.update(); const fl = O.getWorldPosition(new THREE.Vector3()).y; let lo = 9, long = 0;
+      const n = m.geometry.attributes.position.count; for (let i = 0; i < n; i += 2) { m.getVertexPosition(i, v); m.localToWorld(v); if (!Number.isFinite(v.y)) lo = NaN; lo = Math.min(lo, v.y - fl); }
+      const own = m.geometry !== g0; f.h.reset(); f.h.play('idle'); __afk.scene.frame(0.02); __afk.scene.frame(0.02); __afk.timeScale = 1;
+      return { lo: +(lo / H).toFixed(3), own, back: m.geometry === g0, ms: +ms.sort((a, b) => a - b)[60].toFixed(1), y: +Math.abs(f.h.e.root.position.y - y).toFixed(3) };
+    });
+    rows.push(key + ' ' + r.lo + ' (' + r.ms + ' ms a frame)'); if (!(r.lo > -0.05 && r.lo < 0.03 && r.own && r.back && r.y < 0.05)) bad.push(key + ' ' + JSON.stringify(r));
+  }
+  notes.push('the dead, lowest skin over the ground (body heights): ' + rows.join(', ')); check(!bad.length, 'the dead do not rest on the ground ' + bad.join(' | '));
+});
 test('work-small', async () => {
   await ensure();
   for (const [cls, body] of [['purse', 'hlwork'], ['pyro', 'gnwork'], ['lantern', 'dbwork']]) {

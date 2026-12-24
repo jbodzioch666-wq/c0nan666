@@ -136,10 +136,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   `lantern.sh` alone does not remake lantern4 (cuff weights and wrist landmarks were done by hand).
 - Cutpurse, new shapes (2026-12-23): purse1: ragged pouch edges close up, a lighter brown strip between breeches and socks; purse3: the knives on the chest strap read as a dark tangle close up with small torn spots, the breast's tooling smeared beside the
   front seam; purse4: patches of outer leather in the tails' lining (seen from low in front), a sliver of the back collar under the coif; all three: finger ends angular in extreme close-up. His making needs his own versions of six shared scripts (CLAUDE.md).
-- **Bloodreaver, new shapes (2026-12-23): the left armpit looks torn** for a moment in the wind-up, both arms over the head (reaver1, 3, 4; worst on reaver3): cloth and skin stretch there.
+- Bloodreaver, new shapes (2026-12-23): ~~the left armpit looks torn in the wind-up~~ (cured 2026-12-23, `looks/armpit.py`; left: faint long streaks in the skin under the raised arm, close up; reaver4: for one moment the shoulder's fur swings round to the
+  front of the raised arm, a few small tan specks; the tier 4-6 body has a grey smear on the upper arm, as approved and not touched).
   Also: faint upright streaks on the front of the neck; reaver1: a small flap behind the left shoulder strap, dark wedges at the nape under the cap, a small grey tip by the fist from the side; reaver3: the fur on the back flatter than on the shoulder, the
   collar's inside dark with a hard edge, a brown patch under the shoulder fur, pale patches on the bracers, hem plates and buckle muddy brown at tiers 7 and 8; reaver4: the axe's bear reads like an ape, glossy bracers, small black gaps between the skirt's scales.
-- Hexbinder, new shapes (2026-12-23): after the death fall the robes are hollow seen from below and hex4's skirt fans into sharp folds; hex3: with the arm fully raised the sleeve's edge at the armpit is ragged and a small dark tear shows on the back of the
+- Hexbinder, new shapes (2026-12-23): ~~after the death fall the robes are hollow and hex4's skirt fans~~ (cured 2026-12-23, body3d `fallNet`; left: a few dark scraps of lining on hex's and hex4's legs, a small pointed corner of hex4's coat in some falls, the coat bulky for a second in the fall); hex3: with the arm fully raised the sleeve's edge at the armpit is ragged and a small dark tear shows on the back of the
   upper arm, no moon on a bit of the hem at the right hip, a thin violet fringe on some plate edges at tier 8; hex1: the neckline at the cowl slightly jagged; hex4: a corner of the lining sticks forward at the front hem from the side, the lining at the back slit
   patchy, the back half of the circlet is leather, not bone, the crystals only glow at tier 12. A loose curl of hair off the jaw (in the present head too).
 - Stalker, new shapes (2026-12-23): stalker4's bow: both limbs carry nearly the same bark, a very white ring at the grip at tier 11; its cloak covers part of the lowered hood's gold leaves, the skirt's inner side ragged beside the thigh from low in front, a scrap of boot colour on the back of the skirt in some
@@ -162,6 +163,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Shoulders**: raised or forward arms still dent the vest's shoulder seam and the armpit. The half-way bone only takes points within
   12 cm of the joint (further out it blew the back up); the bodies' shoulder weights reach over the whole upper back, so a real cure is
   better weights there (register.py / stage3) or a collar-bone joint, not more bones at run time.
+  (2026-12-23: `looks/armpit.py` is that cure for one body: the chest's side taken off the arm and the triangles between them painted as skin. Done for reaver1, 3, 4. hex3's ragged spot is another thing: its shoulder plates fold when the arm is fully raised.)
+- ~~**The dead floated**~~ (cured 2026-12-23): every class lay 1 to 25 hundredths of its height over the ground (the Lanternbearer most): DC3D lifts a corpse by its own hidden figure's robe, cape and tail and by loose boxes round held gear. body3d `rest` lays
+  our own skin on the ground. Left: skirts of the Pyromancer, Lanternbearer, Vowblade, Cutpurse's long coat and the Bloodreaver's war kilt still stand round the dead legs stiffly and are open at the hem from low down (only bodies with a `skirt` mask fall as cloth:
+  run `looks/skirtcloth.py` for them); the Stalker's waist has no in-between bones (her strap and cloak are laid on the plain ones).
 - **Triangles between arm and trunk**: the image-to-3D meshes are grown together under the arm and between the thighs; those triangles
   stretch 3 to 7 times their length whatever the skinning (upper arm, thigh and hip rows of twistcheck's edge column).
 - **Rigid armour bends**: pauldrons, vambraces and greaves are skinned like cloth; an elbow or knee guard bends with the joint.
