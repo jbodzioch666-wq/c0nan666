@@ -1,0 +1,117 @@
+{
+ "bronzes": {
+  "bramblewood": "bramblewood_71001",
+  "delvings": "delvings_71100",
+  "fen": {
+   "file": "fen_71201",
+   "turn": 60
+  },
+  "barrows": {
+   "file": "barrows_71301",
+   "turn": 62
+  },
+  "saltmarrow": {
+   "file": "saltmarrow_71401",
+   "turn": 35
+  },
+  "rustgut": {
+   "file": "rustgut_71501",
+   "tris": 1700,
+   "weld": 0.0012
+  },
+  "ashdune": "ashdune_71600",
+  "crownkeep": "crownkeep_71700",
+  "rimefang": "rimefang_71800",
+  "drownchapel": "drownchapel_71900",
+  "thornwild": {
+   "file": "thornwild_72001",
+   "turn": 55
+  },
+  "necropolis": {
+   "file": "necropolis_72100",
+   "turn": 65,
+   "tris": 2000,
+   "weld": 0.0012
+  },
+  "wyrmspine": "wyrmspine_72201",
+  "undervault": {
+   "file": "undervault_72300",
+   "tris": 1800,
+   "weld": 0.0012
+  },
+  "brinewrack": "brinewrack_72400",
+  "cinderthrone": "cinderthrone_72501",
+  "frostcrown": "frostcrown_72601",
+  "abyss": "abyss_72701"
+ },
+ "trophies": {
+  "bramblewood_trophy": {
+   "file": "t_bramblewood_trophy_73001"
+  },
+  "bramblewood_rare1": {
+   "file": "t_bramblewood_rare1_73101"
+  },
+  "fen_rare2": {
+   "file": "t_fen_rare2_73200"
+  },
+  "barrows_trophy": {
+   "file": "t_barrows_trophy_73301",
+   "metal": 1
+  },
+  "saltmarrow_rare1": {
+   "file": "t_saltmarrow_rare1_73501"
+  },
+  "saltmarrow_trophy": {
+   "file": "t_saltmarrow_trophy_73401"
+  },
+  "ashdune_rare1": {
+   "file": "t_ashdune_rare1_73701"
+  },
+  "crownkeep_rare1": {
+   "file": "t_crownkeep_rare1_73901"
+  },
+  "crownkeep_trophy": {
+   "file": "t_crownkeep_trophy_73801",
+   "metal": 1
+  },
+  "drownchapel_rare1": {
+   "file": "t_drownchapel_rare1_74100"
+  },
+  "rimefang_rare1": {
+   "file": "t_rimefang_rare1_74001"
+  },
+  "rustgut_rare1": {
+   "file": "t_rustgut_rare1_73600"
+  },
+  "abyss_rare1": {
+   "file": "t_abyss_rare1_75100"
+  },
+  "abyss_trophy": {
+   "file": "t_abyss_trophy_75000"
+  },
+  "brinewrack_rare1": {
+   "file": "t_brinewrack_rare1_74800"
+  },
+  "cinderthrone_trophy": {
+   "file": "t_cinderthrone_trophy_74900"
+  },
+  "necropolis_rare2": {
+   "file": "t_necropolis_rare2_74401"
+  },
+  "necropolis_trophy": {
+   "file": "t_necropolis_trophy_74301"
+  },
+  "thornwild_trophy": {
+   "file": "t_thornwild_trophy_74201"
+  },
+  "undervault_trophy": {
+   "file": "t_undervault_trophy_74701"
+  },
+  "wyrmspine_rare1": {
+   "file": "t_wyrmspine_rare1_74601"
+  },
+  "wyrmspine_trophy": {
+   "file": "t_wyrmspine_trophy_74501"
+  }
+ }
+}
