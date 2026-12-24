@@ -596,6 +596,19 @@
       own.forEach(unseen); if (B.bow && r.bowPiv) unseen(r.weapon || r.bowPiv);
       return B;
     }
+    // a falling figure is held up only by what is drawn: DC3D lifts it by the lowest point of every visible mesh, and its own robe (a stiff cone nobody sees),
+    // its cape (which shows itself again each frame: so an empty box of its own besides) and a lantern hanging from the fist (it keeps off the ground by itself) held
+    // the dead of most classes 20 cm and more in the air
+    function downHid(B, down, dt) {
+      if (down === !!B.down) { if (down) { waist(B); rest(B, dt); } return; } B.down = down; if (down) fallOn(B); else fallOff(B);
+      B.e.holder.traverse(function (m) {
+        if (!down) { fallEnd(m); return; }
+        if (m.isMesh && !m.isSkinnedMesh && (m.userData.afkHid || B.censer && m.parent === B.censer.g)) { m.boundingBox = new T.Box3(); m.userData.afkBox = true; }
+        if (!m.isMesh || !m.userData.afkHid || m.userData.afkOwn || !m.visible) return;
+        var own = false; m.traverse(function (q) { if (q.userData.afkOwn) own = true; }); if (!own) { m.visible = false; m.userData.afkFall = true; }
+      });
+    }
+    function fallEnd(m) { var u = m.userData; if (u.afkBox) { delete m.boundingBox; u.afkBox = false; } if (u.afkFall) { m.visible = true; u.afkFall = false; } }
     function unseen(node) { if (node) node.traverse(function (m) { if ((m.isMesh || m.isSprite || m.isPoints) && !m.userData.afkOwn && m.layers.mask !== 1 && m.visible) { m.visible = false; m.userData.afkUnseen = true; } }); }
     function sig(key, o) { return (window.__afkNoTwist ? '~' : '') + key + '|' + [o.chest, o.head, o.weapon, o.offhand, o.helm ? 1 : 0, o.cape ? 1 : 0, o.headOn ? 1 : 0].join(',') + '|' + (o.set === undefined ? '-' : names(o.set).join(',')); }
     // a rigid gear piece: its mesh in metres under a node, scaled to the node's units
@@ -1261,19 +1274,20 @@
     // knee lifts its own side of the coat and does not come through it) and with the hips' own motion, and falls back late
     function skirt(B, c) {
       var g = c.mesh.geometry, pa = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, hosts = c.d.hosts, hh = hosts.indexOf('hips'), n = pa.count, k = c.k;
-      var yT = c.J.hips.y - 0.0 * k, list = [], yL = 1e9, i, j;
+      var yT = c.J.hips.y - 0.0 * k, list = [], yL = 1e9, i, j, cl = c.d.skirt ? b64(c.d.skirt, Uint8Array) : null;   // (a file's `skirt`: which points are the cloth - not the trousers under it: looks/skirtcloth.py)
       for (i = 0; i < n; i++) {
         var w = 0; for (j = 0; j < 4; j++) if (si.getComponent(i, j) === hh) w += sw.getComponent(i, j);
-        if (w < 0.55 || pa.getY(i) > yT) continue;
+        if (w < 0.55 || pa.getY(i) > yT || cl && !cl[i]) continue;
         list.push([i, w]); yL = Math.min(yL, pa.getY(i));
       }
       if (list.length < 200 || yT - yL < 0.15 * k) return;
       var N = new Uint16Array(n * 4), Wt = new Float32Array(n * 4), nb = c.mesh.skeleton.bones.length;
       for (i = 0; i < n * 4; i++) { N[i] = si.array[i]; Wt[i] = sw.array[i] / 255; }
+      var first = {};   // (hips' and next bone's shares before the panels took theirs)
       list.forEach(function (e) {
         var v = e[0], u = Math.min(1, (yT - pa.getY(v)) / (0.45 * (yT - yL))), r0 = u * u * (3 - 2 * u), bi = -1, bw = 0;
         for (var j = 0; j < 4; j++) { var h = si.getComponent(v, j); if (h !== hh && sw.getComponent(v, j) > bw) { bw = sw.getComponent(v, j); bi = h; } }
-        var a = Math.atan2(pa.getX(v), pa.getZ(v) - c.J.hips.z), cz = Math.cos(a), sx = Math.sin(a), H = 1 - bw;
+        var a = Math.atan2(pa.getX(v), pa.getZ(v) - c.J.hips.z), cz = Math.cos(a), sx = Math.sin(a), H = 1 - bw; first[v] = [H, bw];
         N[v * 4] = hh; Wt[v * 4] = H * (1 - r0); N[v * 4 + 1] = bi < 0 ? hh : bi; Wt[v * 4 + 1] = bw * (1 - r0);   // (no thigh in the hem: points of the two legs side by side tore the cloth to spikes when they lay apart)
         N[v * 4 + 2] = nb + (cz >= 0 ? 0 : 1); Wt[v * 4 + 2] = r0 * cz * cz; N[v * 4 + 3] = nb + (sx >= 0 ? 2 : 3); Wt[v * 4 + 3] = r0 * sx * sx;
       });
@@ -1282,13 +1296,172 @@
       var hips = c.r.hips, mk = function (x, z) { var b = new T.Bone(); b.name = 'afkSkirt'; hips.add(b); b.position.copy(hips.worldToLocal(c.fo.localToWorld(V1.set(x * k, yT, c.J.hips.z + z * k)))); b.updateMatrixWorld(true); return b; };
       var bs = [mk(0, 0.09), mk(0, -0.09), mk(0.13, 0), mk(-0.13, 0)];
       var all = c.mesh.skeleton.bones.concat(bs); c.mesh.geometry = ng; c.mesh.bind(new T.Skeleton(all), c.mesh.matrixWorld);
-      B.skirt = { b: bs, a: [0, 0, 0, 0], v: [0, 0, 0, 0], hips: hips, legs: [[c.Lr.hip, c.Lr.knee], [c.Ll.hip, c.Ll.knee]], rest: null, last: null, vel: null, acc: new T.Vector3(), t: null, geo: ng, n: list.length };
+      B.skirt = { b: bs, a: [0, 0, 0, 0], v: [0, 0, 0, 0], hips: hips, legs: [[c.Lr.hip, c.Lr.knee], [c.Ll.hip, c.Ll.knee]], rest: null, last: null, vel: null, acc: new T.Vector3(), t: null, geo: ng, n: list.length, nh: hh, first: first };
       if (B.headSkin) B.headSkin.g = ng;
+      if (cl) fallNet(B, c, list, yT, yL);
+    }
+    // the same cloth when the figure falls: four stiff panels stood round a lying body like a barrel, and one looked into it from the feet.
+    // There it hangs on a net of points round the waist, NR rows of NS, that gravity lays on the legs (capsules along the bones, whether the body has
+    // legs drawn under its robe or not) and on the ground: lengths held, folds free. Each point of the net carries the cloth near it as a bone does; the two top
+    // rows stay with the hips. Worked out when the body is put on, used from the first moment of the fall on; the panels take over again if it stands up
+    var NS = 28, NR = 9, NV = [0, 1, 2, 3, 4, 5].map(function () { return new T.Vector3(); }), NM = new T.Matrix4(), NM2 = new T.Matrix4(), NQ = new T.Quaternion();
+    function fallNet(B, c, list, yT, yL) {
+      var C = B.skirt, k = c.k, cz = c.J.hips.z, ng = C.geo, pa = ng.attributes.position, nn = NS * NR, rad = new Float32Array(nn), cnt = new Float32Array(nn), P0 = new Float32Array(nn * 3), nb = c.mesh.skeleton.bones.length, i, s, r;
+      var where = function (v) { return [((Math.atan2(pa.getX(v), pa.getZ(v) - cz) / (2 * Math.PI)) % 1 + 1) % 1 * NS, (yT - pa.getY(v)) / (yT - yL) * (NR - 1)]; };
+      list.forEach(function (e) { var w = where(e[0]), q = Math.round(w[1]) * NS + Math.round(w[0]) % NS; rad[q] += Math.hypot(pa.getX(e[0]), pa.getZ(e[0]) - cz); cnt[q]++; });
+      for (i = 0; i < nn; i++) if (cnt[i]) rad[i] /= cnt[i];
+      for (var it = 0; it < 40; it++) for (r = 0; r < NR; r++) for (s = 0; s < NS; s++) {   // (where the coat is open: as its neighbours)
+        i = r * NS + s; if (cnt[i]) continue; var a = 0, b = 0;
+        [r * NS + (s + 1) % NS, r * NS + (s + NS - 1) % NS, r ? i - NS : -1, r < NR - 1 ? i + NS : -1].forEach(function (q) { if (q >= 0 && rad[q] > 0) { a += rad[q]; b++; } }); if (b) rad[i] = a / b;
+      }
+      for (r = 0; r < NR; r++) for (s = 0; s < NS; s++) { i = r * NS + s; var an = s / NS * 2 * Math.PI; P0[i * 3] = Math.sin(an) * rad[i]; P0[i * 3 + 1] = yT - r / (NR - 1) * (yT - yL); P0[i * 3 + 2] = cz + Math.cos(an) * rad[i]; }
+      // the cloth's shares: of the four net points round it; above the third row the old ones (hips, chest) blend in
+      var si = ng.attributes.skinIndex, sw = ng.attributes.skinWeight, N2 = si.array.slice(), W2 = sw.array.slice();
+      list.forEach(function (e) {
+        var v = e[0], w = where(v), s0 = Math.floor(w[0]) % NS, s1 = (s0 + 1) % NS, f = w[0] - Math.floor(w[0]), o = v * 4;
+        if (w[1] < 2) { var t = w[1] / 2; t = t * t * (3 - 2 * t); var h = 0, bi = N2[o + 1], bw = 0, g0 = C.first[v] || [1, 0]; h = g0[0]; bw = g0[1]; N2[o + 1] = bi; W2[o] = h * (1 - t); W2[o + 1] = bw * (1 - t); N2[o + 2] = nb + 2 * NS + s0; W2[o + 2] = t * (1 - f); N2[o + 3] = nb + 2 * NS + s1; W2[o + 3] = t * f; return; }
+        var r0 = Math.min(NR - 2, Math.floor(w[1])), y = Math.min(1, w[1] - r0);
+        [[r0, s0, (1 - y) * (1 - f)], [r0, s1, (1 - y) * f], [r0 + 1, s0, y * (1 - f)], [r0 + 1, s1, y * f]].forEach(function (q, j) { N2[o + j] = nb + q[0] * NS + q[1]; W2[o + j] = q[2]; });
+      });
+      C.net = { cl: b64(c.d.skirt, Uint8Array), more: c.d.fall ? b64(c.d.fall, Uint16Array) : [], yCut: yT - 0.13 * k, P0: P0, N2: N2, W2: W2, k: k, sk: c.mesh.skeleton, bind: c.mesh.bindMatrix.clone(), legs: [[c.Lr.hip, c.Lr.knee, c.Lr.ankle], [c.Ll.hip, c.Ll.knee, c.Ll.ankle]], fo: c.fo };
+    }
+    // the net's own frame at a point: along the ring, down the cloth, out of it
+    function netFrame(P, i, out) {
+      var r = Math.floor(i / NS), s = i % NS, a = r * NS + (s + 1) % NS, b = r * NS + (s + NS - 1) % NS, u = r ? i - NS : i, d = r < NR - 1 ? i + NS : i;
+      NV[0].set(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]); NV[1].set(P[u * 3] - P[d * 3], P[u * 3 + 1] - P[d * 3 + 1], P[u * 3 + 2] - P[d * 3 + 2]);
+      NV[1].normalize(); NV[0].addScaledVector(NV[1], -NV[0].dot(NV[1])); if (NV[0].lengthSq() < 1e-8) return false;
+      NV[0].normalize(); NV[2].crossVectors(NV[0], NV[1]); out.setFromRotationMatrix(NM.makeBasis(NV[0], NV[1], NV[2])); return true;
+    }
+    function netOn(B) {
+      var C = B.skirt, L = C.net, nn = NS * NR, sk = L.sk, i, j; C.hips.updateWorldMatrix(true, true); C.b.forEach(function (b) { b.updateWorldMatrix(true, false); }); sk.update();
+      if (!L.bones) {
+        L.bones = []; L.inv = []; L.q0 = []; L.rest = []; L.down = new Float32Array(nn);
+        for (i = 0; i < nn; i++) {
+          var b = new T.Bone(); b.name = 'afkNet'; b.matrixAutoUpdate = false; L.bones.push(b); L.inv.push(new T.Matrix4().makeTranslation(L.P0[i * 3], L.P0[i * 3 + 1], L.P0[i * 3 + 2]).premultiply(L.bind).invert());
+          L.q0.push(netFrame(L.P0, i, NQ) ? NQ.clone().invert() : new T.Quaternion());
+        }
+        // the lengths: down, along the ring, the two slants; [a, b, length, least share, most share]
+        var link = function (a, b, lo, hi) { L.rest.push([a, b, Math.hypot(L.P0[a * 3] - L.P0[b * 3], L.P0[a * 3 + 1] - L.P0[b * 3 + 1], L.P0[a * 3 + 2] - L.P0[b * 3 + 2]), lo, hi]); };
+        for (var r = 1; r < NR; r++) for (var s = 0; s < NS; s++) { var q = r * NS + s, n = r * NS + (s + 1) % NS; link(q - NS, q, 0.94, 1.01); L.down[q] = L.rest[L.rest.length - 1][2]; link(q, n, 0.55, 1.02); link(q - NS, n, 0.6, 1.05); link(n - NS, q, 0.6, 1.05); if (r > 1) link(q - 2 * NS, q, 0.72, 1.02); }
+      }
+      // where the panels have them now
+      var P = L.P = new Float32Array(nn * 3), v = NV[3], w = NV[4], nh = C.nh, np = sk.bones.length - 4;
+      for (i = 0; i < nn; i++) {
+        var u = Math.min(1, Math.floor(i / NS) / (NR - 1) / 0.45), r0 = u * u * (3 - 2 * u), a = i % NS / NS * 2 * Math.PI, cs = Math.cos(a), sn = Math.sin(a); w.set(0, 0, 0);
+        [[nh, 1 - r0], [np + (cs >= 0 ? 0 : 1), r0 * cs * cs], [np + (sn >= 0 ? 2 : 3), r0 * sn * sn]].forEach(function (e) { v.set(L.P0[i * 3], L.P0[i * 3 + 1], L.P0[i * 3 + 2]).applyMatrix4(L.bind).applyMatrix4(sk.boneInverses[e[0]]).applyMatrix4(sk.bones[e[0]].matrixWorld); w.addScaledVector(v, e[1]); });
+        P[i * 3] = w.x; P[i * 3 + 1] = w.y; P[i * 3 + 2] = w.z;
+      }
+      L.O = P.slice(); if (C.vel) for (i = 0; i < nn; i++) for (j = 0; j < 3; j++) L.O[i * 3 + j] -= C.vel.getComponent(j) * 0.01;
+      netBones(L);
+    }
+    // a fallen body's own rig, put on while it is down: the net's bones, and three between hips and chest - thrown down, the chest often lies turned far round
+    // against the hips, and points shared by the two alone were drawn in to a wrung rag there: here each step round the waist takes a quarter of the turn
+    function fallOn(B) {
+      var F = B.fall, m = B.mesh, L = B.skirt && B.skirt.net, i, j; if (L) netOn(B);
+      if (!F) {
+        var g0 = m.geometry, g = new T.BufferGeometry(), sk = m.skeleton, N = L ? L.N2 : new Uint16Array(g0.attributes.skinIndex.array), W = L ? L.W2 : g0.attributes.skinWeight.array.slice(), n = g0.attributes.position.count;
+        var nb = sk.bones.length + (L ? L.bones.length : 0), hh = 0, ht = 1, one = g0.attributes.skinWeight.normalized ? 255 : 1, names = sk.bones.map(function (b) { return b.name; }); hh = names.indexOf('afkBody:hips'); ht = names.indexOf('afkBody:torsoIn');
+        F = B.fall = { g0: g0, sk0: sk, g: g, hh: hh, ht: ht, W: null };
+        if (L) one = 1;
+        if (hh >= 0 && ht >= 0 && B.e.rig.torso && !B.shown.strap && !B.cloak) {   // (a strap or a cloak lies on the body by the plain two)
+          for (i = 0; i < n; i++) {
+            var a = -1, b = -1; for (j = 0; j < 4; j++) { var q = i * 4 + j; if (W[q] > 0.004 * one) { if (N[q] === hh && a < 0) a = q; else if (N[q] === ht && b < 0) b = q; } }
+            if (a < 0 || b < 0) continue; var sum = W[a] + W[b], t = W[b] / sum * 4, r = Math.min(3, Math.floor(t)), f = t - r; N[a] = r ? nb + r - 1 : hh; N[b] = r < 3 ? nb + r : ht; W[b] = one === 1 ? sum * f : Math.round(sum * f); W[a] = sum - W[b];
+          }
+          F.W = [0, 1, 2].map(function () { var b1 = new T.Bone(); b1.name = 'afkWaist'; b1.matrixAutoUpdate = false; return b1; });
+        }
+        Object.keys(g0.attributes).forEach(function (a1) { if (a1 !== 'skinIndex' && a1 !== 'skinWeight') g.setAttribute(a1, g0.attributes[a1]); }); g.setIndex(L ? fallIndex(L, g0) : g0.index); g.boundingSphere = g0.boundingSphere; g.boundingBox = g0.boundingBox;
+        g.setAttribute('skinIndex', new T.BufferAttribute(N, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(W, 4, one !== 1));
+        var id = (F.W || []).map(function () { return new T.Matrix4(); }); F.sk = new T.Skeleton(sk.bones.concat(L ? L.bones : [], F.W || []), sk.boneInverses.concat(L ? L.inv : [], id));
+      }
+      m.geometry = F.g; m.skeleton = F.sk; waist(B);
+    }
+    // the triangles of a fallen coat: without those that tie it to a leg or a boot (a model is one grown-together skin: drawn out they were flat sheets from hem to
+    // boot), and with the file's `fall`: closed legs inside the coat, drawn only then - standing nothing is changed
+    function fallIndex(L, g0) {
+      var ix = g0.index.array, p = g0.attributes.position, out = [], cl = L.cl;
+      for (var i = 0; i < ix.length; i += 3) { var a = ix[i], b = ix[i + 1], e = ix[i + 2], n = (cl[a] ? 1 : 0) + (cl[b] ? 1 : 0) + (cl[e] ? 1 : 0); if (n && n < 3 && Math.min(p.getY(a), p.getY(b), p.getY(e)) < L.yCut) continue; out.push(a, b, e); }
+      for (i = 0; i < L.more.length; i++) out.push(L.more[i]);
+      return new T.BufferAttribute(p.count > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1);
+    }
+    function fallOff(B) { var F = B.fall; if (F) { B.mesh.geometry = F.g0; B.mesh.skeleton = F.sk0; F.off = 0; F.at = null; } }
+    function fallFree(B) {
+      var F = B.fall; if (!F) return; fallOff(B); F.sk.dispose();
+      ['position', 'normal', 'tangent', 'uv', 'color'].forEach(function (a) { if (F.g.attributes[a] && F.g.attributes[a] === F.g0.attributes[a]) F.g.deleteAttribute(a); }); if (F.g.index === F.g0.index) F.g.setIndex(null); F.g.dispose(); B.fall = null;
+    }
+    // and then it is this body's own skin that lies on the ground (DC3D's lift knows only its own figure): the points furthest out, by the bone that leads them, in 42
+    // directions - not the falling cloth, which finds the ground itself - and the helm's. Raised at once where one is under the ground, let down on it once a joint of the fall is down
+    function rest(B, dt) {
+      var F = B.fall, E = B.e, C = E.chain; if (!F || !C || !C.p) return; var g = F.g, pa = g.attributes.position, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, i, j, d, ND = 42;
+      var far = function (list, x, set) { for (d = 0; d < ND; d++) { var y = 1 - 2 * (d + 0.5) / ND, w = Math.sqrt(1 - y * y), a = d * 2.39996, dx = w * Math.cos(a), dz = w * Math.sin(a), b = -1e9, bi = -1; for (var q = 0; q < list.length; q++) { var z = x.getX(list[q]) * dx + x.getY(list[q]) * y + x.getZ(list[q]) * dz; if (z > b) { b = z; bi = list[q]; } } if (bi >= 0) set[bi] = 1; } };
+      if (!F.low) {
+        var by = {}, cl = B.skirt && B.skirt.net && B.skirt.net.cl, set = {}; for (i = 0; i < pa.count; i++) { if (cl && cl[i]) continue; var m = 0; for (j = 1; j < 4; j++) if (sw[i * 4 + j] > sw[i * 4 + m]) m = j; (by[si[i * 4 + m]] = by[si[i * 4 + m]] || []).push(i); }
+        Object.keys(by).forEach(function (b) { far(by[b], pa, set); }); F.low = Object.keys(set).map(Number); F.M = F.sk.bones.map(function () { return new T.Matrix4(); });
+        F.helm = B.gear.filter(function (h) { return h.isMesh && !h.isSkinnedMesh && h.name === 'afkGear:' + B.shown.helm; })[0] || null; if (F.helm) { var all = [], s2 = {}; for (i = 0; i < F.helm.geometry.attributes.position.count; i++) all.push(i); far(all, F.helm.geometry.attributes.position, s2); F.helmP = Object.keys(s2).map(Number); }
+      }
+      E.holder.updateMatrixWorld(true); waist(B); var y0 = E.holder.matrixWorld.elements[13], one = g.attributes.skinWeight.normalized ? 1 / 255 : 1, lo = 1e9, sc = E.root.parent.getWorldScale(NV[0]).y, net = B.skirt && B.skirt.net ? B.skirt.net.sk.bones.length : 1e9, nw = F.sk.bones.length - (F.W ? 3 : 0);
+      for (i = 0; i < F.M.length; i++) if (i < net || i >= nw) F.M[i].multiplyMatrices(F.sk.bones[i].matrixWorld, F.sk.boneInverses[i]).multiply(B.mesh.bindMatrix);
+      F.low.forEach(function (v) { var x = pa.getX(v), y = pa.getY(v), z = pa.getZ(v), h = 0; for (var q = 0; q < 4; q++) { var w = sw[v * 4 + q] * one; if (w > 0) { var e = F.M[si[v * 4 + q]].elements; h += w * (e[1] * x + e[5] * y + e[9] * z + e[13]); } } if (h < lo) lo = h; });
+      if (F.helm) { var hp = F.helm.geometry.attributes.position, e = F.helm.matrixWorld.elements; F.helmP.forEach(function (v) { lo = Math.min(lo, e[1] * hp.getX(v) + e[5] * hp.getY(v) + e[9] * hp.getZ(v) + e[13]); }); }
+      var need = (y0 - lo) / sc, base = E.root.position.y - (F.at === E.root.position.y ? F.off || 0 : 0), full = need + E.root.position.y - base, onF = C.p.some(function (p) { return p.x.y <= p.r + 0.004; });
+      if (full < 0) { var o = Math.min(0, F.off || 0), t = onF ? full : 0; full = o + (t - o) * (dt > 0 ? 1 - Math.exp(-dt * 14) : 0); }
+      F.off = full; E.root.position.y = F.at = base + full; E.root.updateMatrixWorld(true); waist(B);
+    }
+    function waist(B) {
+      var F = B.fall; if (!F || !F.W) return; var h = F.sk0.bones[F.hh], t = F.sk0.bones[F.ht], v = NV[0], sc = NV[1], q1 = Q1; t.updateWorldMatrix(true, false); h.updateWorldMatrix(true, false);
+      F.q = F.q || [new T.Quaternion(), new T.Quaternion()];
+      NM.copy(t.matrixWorld).multiply(F.sk0.boneInverses[F.ht]).decompose(v, F.q[1], sc); NM.copy(h.matrixWorld).multiply(F.sk0.boneInverses[F.hh]); NM2.copy(NM).invert(); NM.decompose(v, F.q[0], sc);
+      var J = B.e.rig.torso.getWorldPosition(NV[2]), p = NV[3].copy(J).applyMatrix4(NM2);   // (the joint, now and as bound: both bones have it in the same place)
+      F.W.forEach(function (b, i) { q1.slerpQuaternions(F.q[0], F.q[1], (i + 1) / 4); v.copy(p).multiply(sc).applyQuaternion(q1); v.subVectors(J, v); b.matrixWorld.compose(v, q1, sc); });
+    }
+    function fallCloth(B, dt) {
+      var C = B.skirt, L = C.net;
+      var P = L.P, O = L.O, nn = NS * NR, k = L.k, nh = C.nh, sk = L.sk, i, j, q, it, sub = Math.max(1, Math.min(5, Math.ceil(dt / 0.01))), h = dt / sub, v = NV[3];
+      C.hips.updateWorldMatrix(true, true); NM2.copy(sk.bones[nh].matrixWorld).multiply(sk.boneInverses[nh]).multiply(L.bind);
+      var floor = L.fo.getWorldPosition(v).y + 0.028 * k, caps = [], J = L.legs.map(function (l) { return l.map(function (n) { n.updateWorldMatrix(true, false); return n.getWorldPosition(new T.Vector3()); }); });
+      caps.push([J[0][0], J[1][0], 0.12 * k, 0.12 * k]); J.forEach(function (l) { caps.push([l[0], l[1], 0.115 * k, 0.095 * k]); caps.push([l[1], l[2], 0.095 * k, 0.075 * k]); });
+      var th = B.e.rig.torso && B.e.rig.neck; if (th) caps.push([B.e.rig.torso.getWorldPosition(new T.Vector3()), B.e.rig.neck.getWorldPosition(new T.Vector3()), 0.14 * k, 0.15 * k]);   // (flung up it lies on the chest, not in it)
+      for (var st = 0; st < sub; st++) {
+        for (i = 2 * NS; i < nn; i++) for (j = 0; j < 3; j++) {
+          q = i * 3 + j; var low = P[i * 3 + 1] < floor + 0.004 * k, vel = (P[q] - O[q]) * (low && j !== 1 ? 0.6 : 0.96); if (vel > 0.022) vel = 0.022; else if (vel < -0.022) vel = -0.022;
+          O[q] = P[q]; P[q] += vel - (j === 1 ? 9.8 * UPM * h * h : 0);
+        }
+        for (i = 0; i < 2 * NS; i++) { v.set(L.P0[i * 3], L.P0[i * 3 + 1], L.P0[i * 3 + 2]).applyMatrix4(NM2); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
+        for (it = 0; it < 5; it++) {
+          for (q = 0; q < L.rest.length; q++) {
+            var e = L.rest[q], a = e[0] * 3, b = e[1] * 3, dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, to = len > e[2] * e[4] ? e[2] * e[4] : len < e[2] * e[3] ? e[2] * e[3] : 0; if (!to) continue;
+            var fa = e[0] < 2 * NS, fb = e[1] < 2 * NS; if (fa && fb) continue; var m = (len - to) / len, ma = fa ? 0 : fb ? m : m / 2, mb = fb ? 0 : fa ? m : m / 2;
+            P[a] += dx * ma; P[a + 1] += dy * ma; P[a + 2] += dz * ma; P[b] -= dx * mb; P[b + 1] -= dy * mb; P[b + 2] -= dz * mb;
+          }
+          for (i = 2 * NS; i < nn; i++) {
+            q = i * 3;
+            for (j = 0; j < caps.length; j++) {
+              var cp = caps[j], A = cp[0], Z = cp[1], ex = Z.x - A.x, ey = Z.y - A.y, ez = Z.z - A.z, px = P[q] - A.x, py = P[q + 1] - A.y, pz = P[q + 2] - A.z, t = (px * ex + py * ey + pz * ez) / (ex * ex + ey * ey + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t;
+              px -= ex * t; py -= ey * t; pz -= ez * t; var R = cp[2] + (cp[3] - cp[2]) * t, d2 = px * px + py * py + pz * pz; if (d2 >= R * R || d2 < 1e-10) continue;
+              var f = R / Math.sqrt(d2) - 1; P[q] += px * f; P[q + 1] += py * f; P[q + 2] += pz * f;
+            }
+            if (P[q + 1] < floor) P[q + 1] = floor;
+          }
+        }
+        for (i = 2 * NS; i < nn; i++) {   // (last, from the waist down: no piece longer than it is - thrown, the cloth drew out into stripes)
+          a = (i - NS) * 3; b = i * 3; var most = L.down[i] * 1.03; dx = P[b] - P[a]; dy = P[b + 1] - P[a + 1]; dz = P[b + 2] - P[a + 2]; len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (len > most) { m = most / len; P[b] = P[a] + dx * m; P[b + 1] = P[a + 1] + dy * m; P[b + 2] = P[a + 2] + dz * m; if (P[b + 1] < floor) P[b + 1] = floor; }
+        }
+      }
+      netBones(L);
+    }
+    function netBones(L) {
+      var P = L.P, v = NV[3], sc = L.fo.getWorldScale(v).x;
+      for (var i = 0; i < NS * NR; i++) {
+        var bn = L.bones[i]; if (netFrame(P, i, NQ)) (bn.afkQ || (bn.afkQ = new T.Quaternion())).copy(NQ).multiply(L.q0[i]);
+        bn.matrixWorld.compose(NV[5].set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), bn.afkQ || NQ.identity(), v.set(sc, sc, sc));
+      }
     }
     var SG = new T.Vector3(), SV = new T.Vector3(), SW = new T.Vector3();
     function swingSkirt(B, dt, t, st) {
       var C = B.skirt; if (!C || !(dt > 0)) return;
       dt = Math.min(dt, 0.05);
+      if (C.net && DOWN[st]) return fallCloth(B, dt);
       var H = C.hips; H.updateWorldMatrix(true, false); H.getWorldPosition(SV);
       if (C.last) { SW.subVectors(SV, C.last).multiplyScalar(1 / dt); if (C.vel) { SG.subVectors(SW, C.vel).multiplyScalar(1 / dt).clampLength(0, 8 * UPM); C.acc.lerp(SG, Math.min(1, dt / 0.08)); } (C.vel = C.vel || new T.Vector3()).copy(SW); }
       (C.last = C.last || new T.Vector3()).copy(SV);
@@ -1435,6 +1608,19 @@
         if (V1.y > 0.01 * C.wk) break;
         C.a[0] *= 0.7; C.a[1] *= 0.7; C.b1.rotation.x = C.a[0]; C.b2.rotation.x = C.a[1];
       }
+    }
+    // the cape of a body lying on the ground: what its three bones carry under the ground is laid on it (its own copy of the points moved, put back when the body is up)
+    function capeFlat(B, down) {
+      var C = B.cape, m = B.gear.filter(function (g) { return g.isSkinnedMesh && g.name === 'afkGear:' + B.shown.cape; })[0]; if (!m) return; var pa = m.geometry.attributes.position;
+      if (!down) { if (C.flat) { pa.array.set(C.flat); pa.needsUpdate = true; C.flat = null; } return; }
+      if (!C.flat) C.flat = pa.array.slice(); m.updateWorldMatrix(true, true); var P0 = C.flat, sk = m.skeleton, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, k = C.wk, fl = B.e.holder.matrixWorld.elements[13] + 0.004 * k;
+      var M = sk.bones.map(function (b, i) { b.updateWorldMatrix(true, false); return new T.Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[i]).multiply(m.bindMatrix).elements; });
+      for (var i = 0; i < pa.count; i++) {
+        var a = 0, b = 0, c = 0, d = 0, x = P0[i * 3], y = P0[i * 3 + 1], z = P0[i * 3 + 2]; for (var j = 0; j < 4; j++) { var w = sw.getComponent(i, j); if (w > 0) { var e = M[si.getComponent(i, j)]; a += w * e[1]; b += w * e[5]; c += w * e[9]; d += w * e[13]; } }
+        var h = a * x + b * y + c * z + d, u = fl + 0.012 * k - h, r = u > 0 ? (u - 0.012 * k * u / (u + 0.02 * k)) / Math.max(1e-6, a * a + b * b + c * c) : 0;   // (deeper points stay the lower ones: its two sides never lie in one plane)
+        pa.array[i * 3] = x + a * r; pa.array[i * 3 + 1] = y + b * r; pa.array[i * 3 + 2] = z + c * r;
+      }
+      pa.needsUpdate = true;
     }
     // ---------------------------------------------------------------- the cloak (a set's `cloak`, with `hoodUp` / `hoodDown`)
     // Three pieces of one garment in one frame (metres of the design body, the origin at the neck joint): the mantle with the cloth below it, and the
@@ -1710,7 +1896,7 @@
     }
     function freeOwn(B) {
       // (each skeleton's bone texture: one was left on the GPU at every new bind - after a death, a change of look)
-      if (B.mesh.skeleton) B.mesh.skeleton.dispose(); B.gear.forEach(function (m) { if (m.isSkinnedMesh && m.skeleton) m.skeleton.dispose(); });
+      fallFree(B); if (B.mesh.skeleton) B.mesh.skeleton.dispose(); B.gear.forEach(function (m) { if (m.isSkinnedMesh && m.skeleton) m.skeleton.dispose(); });
       if (B.ownGeo) { B.ownGeo.dispose(); B.ownGeo = null; }
       if (B.skirt) { B.skirt.geo.dispose(); B.skirt.b.forEach(function (b) { if (b.parent) b.parent.remove(b); }); B.skirt = null; }
     }
@@ -1720,7 +1906,7 @@
       B.gear.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.isSkinnedMesh || m.userData.afkOwnGeo) m.geometry.dispose(); });
       B.mats.forEach(free);
       B.bones.concat(B.twist ? B.twist.bones : [], B.capeBones || [], B.cloak ? B.cloak.net : []).forEach(function (b) { if (b.parent) b.parent.remove(b); });
-      if (B.e && B.e.holder) B.e.holder.traverse(function (m) { if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } if (m.userData.afkUnseen) { m.visible = true; m.userData.afkUnseen = false; } });
+      if (B.e && B.e.holder) B.e.holder.traverse(function (m) { fallEnd(m); if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } if (m.userData.afkUnseen) { m.visible = true; m.userData.afkUnseen = false; } });
       if (B.tomeWas) { B.tomeWas.r.tome = B.tomeWas.tome; B.tomeWas = null; }
       if (B.headBoxOf) { delete B.headBoxOf.afkHeadBox; delete B.headBoxOf.afkTuck; delete B.headBoxOf.afkAnkleY; delete B.headBoxOf.afkHands; delete B.headBoxOf.afkApron; delete B.headBoxOf.afkHeadPts; delete B.headBoxOf.afkFist; B.headBoxOf = null; }
       freeOwn(B);
@@ -1766,6 +1952,7 @@
         if (B) settle();
       }
       if (B) {
+        downHid(B, !!DOWN[fig.h.state], dt || 0);
         if (!noPose) stance(fig, B, dt);
         if (!B.hands.some(function (H) { return H && H.work; })) poseHands(B, fig.h.state, noPose ? null : dt);
         if (B.bow) { bowFlex(B, (B.bow.bw.piv.userData.drawK) || 0); }   // (not from ready(): DC3D has not posed again in between)
@@ -1780,7 +1967,7 @@
         }
         var vis = fig.h.state !== 'gone';
         B.mesh.visible = vis; B.gear.forEach(function (m) { m.visible = vis; });
-        if (B.cape) { var t = fig.h.t || 0; swing(B, dt != null ? dt : (B.cape.t == null ? 0 : t - B.cape.t)); B.cape.t = t; }
+        if (B.cape) { var t = fig.h.t || 0; swing(B, dt != null ? dt : (B.cape.t == null ? 0 : t - B.cape.t)); B.cape.t = t; capeFlat(B, B.down); }
         if (B.skirt) { var t3 = fig.h.t || 0; swingSkirt(B, dt != null ? dt : (B.skirt.t == null ? 0 : t3 - B.skirt.t), t3, fig.h.state); B.skirt.t = t3; }
         if (B.cloak) { var t4 = fig.h.t || 0; swingCloak(B, dt != null ? dt : (B.cloak.t == null ? 0 : t4 - B.cloak.t), t4, fig.h.state); B.cloak.t = t4; }
         if (B.flat) { fig.h.object3D.getWorldPosition(V3); layFlat(B, V3.y, !!DOWN[fig.h.state]); }
