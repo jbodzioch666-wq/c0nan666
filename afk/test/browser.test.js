@@ -2518,6 +2518,56 @@ test('chop-motion', async () => {
   check(!bad.length, bad.join(' | '));
 });
 
+/* The trades on recorded strokes (retake.py's clips: several takes each): on all eight bodies, played in real time until every one of its strokes'
+   elbow tables is made and at least two blows have landed. */
+test('trade-motion', async () => {
+  await ensure();
+  const FIST = 0.0123, SLIDE = 0.012, DEEP = 0.0172, TURN = 60, bad = [];   // (2.5 cm; 2.4 cm: a foot that lifts its heel; degrees a 1/60 s, hands and shoulders, as chop-motion counts them; 3.5 cm into the fitted trunk: under the clothes)
+  const TASKS = { mining: ['pick', { type: 'gather', node: 'ore1' }], smithing: ['hammer', { type: 'craft', recipe: 'bar1' }], woodworking: ['saw', { type: 'craft', recipe: 'plank1' }], fishing: ['rod', { type: 'gather', node: 'fish1' }] };
+  for (const cls of ['warden', 'reaver', 'vow', 'stalker', 'pyro', 'purse', 'hex', 'lantern']) {
+    await workHero(page, cls);
+    for (const [trade, [clip, task]] of Object.entries(TASKS)) {
+      await page.evaluate((t) => { AFKMotion.off = false; const S = __afk.state; S.bag.ore1 = 90; S.bag.log1 = 90; AFK.clearTasks(S); AFK.setTask(S, t); }, task);
+      await waitWork(page, trade);
+      await waitFn(page, (c) => { const i = __afk.scene.info(), w = i.work; return !i.heroPending && i.heroBody !== 'dc3d' && w.clip === c && w.tool && w.tool.art && w.table; }, clip, 30000);
+      const N = await page.evaluate(() => new Promise((res) => {
+        const s = __afk.scene, K = s.heroFig.afkWork, r = K.r, T = THREE, o = { n: 0, arm: 0, slide: 0, deep: 0, elbow: 9, spread: 0, takes: [], hits: 0, stock: !!K.stock, max: 0, turn: 0, turnAt: '' }, i0 = s.info().work.impacts, t0 = performance.now(), ank = [[], []], tips = [], J = [r.arms[0].sh, r.arms[0].hand, r.arms[1].sh, r.arms[1].hand], q0 = J.map(() => new T.Quaternion()); let last = i0, tq = 0;
+        const tick = () => {
+          const w = s.info().work; o.n++;
+          if (w.clip && w.blend >= 1 && w.err) {
+            o.arm = Math.max(o.arm, w.err[0], w.err[1]); if (w.deep) o.deep = Math.max(o.deep, w.deep[0], w.deep[1]); if (!o.takes.includes(w.take[0])) o.takes.push(w.take[0]); o.max = w.take[1];
+            const now = performance.now(), dt = Math.max((now - tq) / 1000, w.dt || 0); J.forEach((j, i) => { const u = tq ? q0[i].angleTo(j.quaternion) * 180 / Math.PI * Math.min(1, (1 / 60) / dt) : 0; if (u > o.turn) { o.turn = u; o.turnAt = 'RrLl'[i] + ' ' + w.take[0] + ':' + w.t; } q0[i].copy(j.quaternion); }); tq = now;
+            r.arms.forEach((A) => { o.elbow = Math.min(o.elbow, -A.el.rotation.x); });
+            r.legs.forEach((L, i) => ank[i].push(L.ankle.getWorldPosition(new T.Vector3())));
+            if (w.impacts > last) { last = w.impacts; if (w.tip) tips.push(w.tip.slice()); }
+          }
+          o.hits = w.impacts - i0;
+          if (performance.now() - t0 < (o.hits >= 2 && o.takes.length > 1 ? 2500 : 9000)) return requestAnimationFrame(tick);
+          ank.forEach((l) => l.forEach((q) => { o.slide = Math.max(o.slide, Math.hypot(q.x - l[0].x, q.z - l[0].z)); })); tips.forEach((q) => { o.spread = Math.max(o.spread, Math.hypot(q[0] - tips[0][0], q[1] - tips[0][1], q[2] - tips[0][2])); });
+          res(o);
+        };
+        requestAnimationFrame(tick);
+      }));
+      const who = cls + ' ' + trade + ': ';
+      if (N.hits < 2) bad.push(who + 'only ' + N.hits + ' blows');
+      if (N.takes.length < 2) bad.push(who + 'the same stroke over and over');
+      if (N.arm > FIST) bad.push(who + 'a fist off the tool ' + (N.arm * 203).toFixed(1) + ' cm');
+      if (N.slide > SLIDE) bad.push(who + 'a planted foot slid ' + (N.slide * 203).toFixed(1) + ' cm');
+      if (N.deep > DEEP) bad.push(who + 'an arm ' + (N.deep * 203).toFixed(1) + ' cm inside the body');
+      if (N.turn > TURN) bad.push(who + 'an arm whips round, ' + N.turn.toFixed(0) + ' degrees a frame at ' + N.turnAt);
+      if (N.elbow < 0.05) bad.push(who + 'an elbow locked straight');
+      if (trade !== 'fishing' && N.spread > 0.03) bad.push(who + 'the blows land ' + (N.spread * 203).toFixed(1) + ' cm apart');
+      if (trade === 'woodworking' && !N.stock) bad.push(who + 'no timber under the saw');
+      notes.push(who + 'fists ' + (N.arm * 203).toFixed(1) + ', feet ' + (N.slide * 203).toFixed(1) + ', in body ' + (N.deep * 203).toFixed(1) + ', blows apart ' + (N.spread * 203).toFixed(1) + ' cm, turn ' + N.turn.toFixed(0) + ' (' + N.turnAt + '), ' + N.hits + ' blows, strokes ' + N.takes.join(''));
+      if (cls === 'pyro' || cls === 'warden') await shot(page, '81-trade-' + trade + '-' + cls);
+    }
+  }
+  await page.evaluate(() => { AFKMotion.off = true; });
+  await waitFn(page, () => __afk.scene.info().work.clip == null, null, 10000);
+  await page.evaluate(() => { AFKMotion.off = false; });
+  check(!bad.length, bad.join(' | '));
+});
+
 test('view-place', async () => {
   await ensure();
   await workHero(page, 'warden');

@@ -1,0 +1,31 @@
+{
+  "name": "saw",
+  "about": "sawing at the bench: eight strokes of a hand saw (woodworking)",
+  "source": "cmu/bvh",
+  "fps": 60,
+  "credit": "CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu; NSF EIA-0196217; BVH conversion by B. Hahne), subject 62 take 3 (sawing, hand saw)",
+  "kind": "loop",
+  "first": 0,
+  "last": 0.8,
+  "beat": 0.8,
+  "face": ["stroke", 12.3, 15.5],
+  "takes": [
+    {"file": "62_03", "at": 10.37, "time": [[0, 0], [0.8, 0.42]]},
+    {"file": "62_03", "at": 10.78, "time": [[0, 0], [0.8, 0.4]]},
+    {"file": "62_03", "at": 11.18, "time": [[0, 0], [0.8, 0.35]]},
+    {"file": "62_03", "at": 11.53, "time": [[0, 0], [0.8, 0.37]]},
+    {"file": "62_03", "at": 12.75, "time": [[0, 0], [0.8, 0.35]]},
+    {"file": "62_03", "at": 13.1, "time": [[0, 0], [0.8, 0.35]]},
+    {"file": "62_03", "at": 13.45, "time": [[0, 0], [0.8, 0.4]]},
+    {"file": "62_03", "at": 13.85, "time": [[0, 0], [0.8, 0.38]]}
+  ],
+  "hand": "r",
+  "v": [0, -0.45, 0.89],
+  "a": [-1, 0, 0],
+  "dir": [[0, [0, -0.45, 0.89]], [0.8, [0, -0.45, 0.89]]],
+  "grow": 2,
+  "body": 1.6,
+  "blend": 0.12,
+  "tol": 0.005,
+  "elbow": {"r": [0.75, [-0.75, -0.45, -0.5]]}
+}

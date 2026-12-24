@@ -1,7 +1,9 @@
 # tools/afk-motion: recorded motion for Depthcrawl AFK
 
 Turns a humanoid animation clip into `afk/art/motion/<name>.js`, which `afk/src/motion3d.js` plays on the game's rig
-(work3d.js's `clipPose`). In use: woodcutting (`chop`).
+(work3d.js's `clipPose`). In use: woodcutting (`chop`, made by `retarget.py`), mining (`pick`), smithing (`hammer`), woodworking
+(`saw`) and fishing (`rod`), made by `retake.py`. **For a new trade use `retake.py`: "A trade from a mocap take, step by step"
+below.** `retarget.py` and the chop's own code in work3d.js are left as they are (the approved chop).
 
 ## The source clips
 
@@ -78,3 +80,94 @@ Clips in the two Standard packs that could serve other motions: `Farm_Harvest`, 
 `Sword_Dash`, `Sword_Block`, `Shield_OneShot`, `Shield_Dash`, `Idle_Shield_Loop`, `Melee_Hook`, `Punch_Jab`,
 `Punch_Cross`, `Spell_Simple_*`, `Hit_Chest`, `Hit_Head`, `Hit_Knockback`, `Death01`, `Roll`. There is no mining,
 hammering, sawing or fishing clip in the Standard packs (the paid Pro/Source versions list more).
+
+## A trade from a mocap take, step by step
+
+### The source: the Carnegie Mellon motion capture database
+
+mocap.cs.cmu.edu. Its own words on use (home page, read 2026-12-23 in the Internet Archive's copy of 2025-01-07, because the site itself
+did not answer that day: connections timed out, it did not refuse; there is no robots.txt in the Archive's copies either):
+
+> This dataset of motions is free for all uses.
+
+> This data is free for use in research projects. You may include this data in commercially-sold products, but you may not resell
+> this data directly, even in converted form. If you publish results obtained using this data, we would appreciate it if you would
+> send the citation to your published paper to jkh+mocap@cs.cmu.edu, and also would add this text to your acknowledgments section:
+> The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+The same page says "Please don't crawl this database!": fetch single takes, never the lot. So: the motion may be in a game that is sold;
+the motion files must never be sold or handed out as motion data of their own. The credit stands in `afk/art/motion/CREDITS.md`.
+
+The files used are the BVH conversion by Bruce Hahne (cgspeed.com), from the mirror github.com/meshula/cmu-mocap; his READMEFIRST:
+"CMU places no restrictions on the use of the original dataset, and I (Bruce) place no additional restrictions on the use of this
+particular BVH conversion." (Another conversion, FBX by 4TU, is CC BY-NC: **not** usable.) 28 takes lie in
+`C:\Users\c0nan\Tools\anim\cmu\bvh\`, the index and the readme in `meta\` beside it. They are not in the repo.
+
+Traps: the BVH files claim 120 frames a second; subjects 62, 79 and 80 were recorded at **60** (CMU's subject pages; at 120 every blow
+is twice too fast). Frame 0 is a T pose somebody added. The performers mime with empty hands, and a take's name says what they mimed.
+
+### What there is for the other trades
+
+`python -P tools/afk-motion/takes.py out.png <file.bvh> [--from= --to= --n=14]` draws a take: stick figures from the front and the side over
+the fists' height, reach and speed. Seconds below are take seconds at 60 a second.
+
+| Trade | Best take | Fit |
+| --- | --- | --- |
+| mining (done) | 80_71 "chopping wood", 8.6 - 15.9 s | overhead two-handed blows; a chop by name, the same swing |
+| smithing (done) | 80_71, its quick blows, 2.0 - 7.0 s | two-handed in the take; real hammering (62_07, 62_08, 62_10) is nail tapping of 2 - 8 cm |
+| woodworking (done) | 62_03 "sawing, hand saw", 8 - 19 s | over 20 true saw strokes |
+| fishing (done) | 80_12 "fishing", 3.5 - 8.5 and 17.3 - 21 s | two casts with step and weight; also 79_34, 79_35 |
+| tailoring | 79_05, 80_04 "sewing" | very good |
+| cooking | 80_16 "mixing batter" 5 - 18 s, 79_13 | good: bowl in the left arm; for a pot only the right hand's stirring |
+| alchemy | the same two | fair to good: stirring for grinding |
+| leatherworking | 80_32, 79_09 slicing; 79_10, 80_02 | good to fair: a knife at a board |
+| jewelcrafting | 62_10 taps at 11 - 14, 19.5 - 22.6, 28 - 31 s; 62_07 | good: small hammer taps |
+| herbalism | 80_09 "planting" 11.5 - 23 s; 79_27, 80_20 standing | good: bent to the ground, both hands |
+| skinning | 80_09's bent body; or Quaternius UAL1 `Fixing_Kneeling` (CC0) | fair: no true take |
+| enchanting | none found | keep the keys (or a UAL `Spell_Simple_*` body) |
+
+### The steps
+
+1. **Find the strokes.** Draw the take with `takes.py`, then a second or two at a time. Note each stroke's impact (the fist's lowest or
+   furthest point where its speed breaks off) and the low points between strokes. Take several: three to eight, all of one kind.
+2. **Write the recipe** `clips/<name>.json` (every field is explained at the top of `retake.py`; the four there are the patterns):
+   a two-handed strike `pick.json`, a one-handed strike with something in the left hand `hammer.json`, a loop `saw.json`, a long action
+   joined from parts of a take `rod.json`. `time` maps game seconds to take seconds from each stroke's impact, so all strokes get the
+   same length; keep the last 0.2 s before the blow at its recorded speed.
+3. `python -P tools/afk-motion/retake.py tools/afk-motion/clips/<name>.json` writes `afk/art/motion/<name>.js` and prints what each stroke does.
+4. **Turn it on**: `clip: '<name>'` in the trade's row of `TRADES` in work3d.js. The trade's own keys must stay: their impact key (`at` or the
+   loop's first) says where tool and work meet, `l` where the left hand is when it is not on the tool, and the whole motion is moved to
+   it. So place(), the short heroes' chest, the house and the tool's art need nothing new.
+5. **Look first**: `node tools/afk-motion/trade.js strip <trade> warden,pyro,reaver,lantern --out=DIR` and `python -P tools/afk-motion/sheet.py trade DIR out.png
+   <trade> warden,pyro,reaver,lantern`; again with `--game` (the game's own camera), and close at the held poses (`--D=1 --ly=0.75 --t=-0.5,-0.4,-0.3`,
+   two sides: `--yaw=0.9`, `--yaw=-0.6`). `trade.js video` + `sheet.py tvideo` lay old and new side by side.
+6. **Then measure**: `node tools/afk-motion/trade.js measure <trade>`, all eight bodies. Aim for: fists off under 0.6 cm, ankles stray under 2 cm (heel lift
+   counts), blows' spread under 0.6 cm (a cast's more), largest turn under 40 degrees a 1/60 s, elbow never under 20 degrees, arm in the body
+   under 3 cm, `tool-head` (the handle's line to the head's middle) over 8 cm. The brackets say at which stroke and second.
+7. Add the trade to `TASKS` of the test `trade-motion` and run it once.
+
+### What went wrong, and the field that cures it
+
+- **The hands or handle in the face.** The performer had no hat, no handle and his own proportions. `air` lifts the fists off their way (metres);
+  when only some strokes pass too near, `by` draws all of them part of the way to one place beside the head (better than a bigger `air`).
+- **An elbow that whips round in one frame**: the shoulder, elbow and fist are nearly in line, or `by` moved the fist to where the performer's elbow
+  no longer fits. `elbow` {l | r: [share, direction from the chest]}; 0.35 took the pickaxe's worst hand turn from 60 to 32 degrees, 0.85 the
+  rod's left arm from 83 to 15.
+- **Arms locked straight**: work3d holds a fist within 0.85 of the arm's length (0.76 for the short); if it still happens the fist's way is too large: `grow` under 1.
+- **The fist jumps after the blow**: a mimed blow does not stop where a real one does. `plant` holds the fist at the impact until it is taken up again; the
+  body goes on as recorded.
+- **The handle's angle** is always made: nobody held one. `wrist` (degrees over the forearm), `cap` (never further back than), `out` (sideways) or, for a rod, `dir`.
+  Under about 25 degrees the hand opens flat along the handle; 35 to 50 is a fist.
+- **A stroke that is wrong** (a stumble, a jerk): drop it, there are more.
+- **He looks past the work**: `look` turns the head further (the smith: 18 degrees down).
+- **Mirroring**: look which hand works in the front row (red is the right) before `mirror`.
+- Numbers alone have passed a hand off the haft and an arm through a chest before: look at each body at the top of the swing, close.
+
+### How it plays (work3d.js: `takeKit`, `takeBody`, `takePose`, `takePole`, `takeNext`)
+
+Every stroke begins and ends in one common pose and has the same impact, so they follow one another in any order (`takeNext`: in turn). The body is
+moved over the ground once a body, tool and clip so that the recorded fist at the impact is at the keys' contact; what is left over from stroke to stroke
+is eased out in the 0.3 s before the blow (a loop's fist runs along the tool's own line instead). Hips lean a little, feet planted, when an arm is
+short. The elbows' swing comes from tables as the chop's do, one a stroke, 2 ms a frame; until the second is ready the first repeats
+(`info().work.take` = [stroke playing, tables ready]). `beat` is the seconds a stroke likes: an action gets as many as fit.
+A trade may have `stock`: the piece of work on the bench (the timber under the saw, made in code), shown at the trade's own bench only.

@@ -13,7 +13,7 @@ const PEOPLE = { warden: 'Human', reaver: 'Half-Orc', vow: 'Dwarf', stalker: 'Wo
 
 async function open(o) {
   o = o || {};
-  const browser = await pw.chromium.launch({ headless: false, args: ['--ignore-gpu-blocklist', '--window-position=' + POS, '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+  const browser = await pw.chromium.launch({ headless: false, args: ['--ignore-gpu-blocklist', '--mute-audio', '--window-position=' + POS, '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
   const ctx = await browser.newContext({ viewport: { width: o.w || 1600, height: o.h || 900 }, deviceScaleFactor: o.dsf || 1 });
   const page = await ctx.newPage();
   const errors = [];
@@ -52,6 +52,22 @@ async function chop(page, cls) {
   await page.waitForFunction(() => window.__afkOldChop || __afk.scene.info().work.table, null, { timeout: 30000, polling: 50 });   // (the elbow table made and eased in)
   await page.waitForTimeout(400);
 }
+// the same for any trade: a hero of that class at that work, its clip loaded and its first stroke's elbows made
+const TASKS = { mining: { type: 'gather', node: 'ore1' }, woodcutting: { type: 'gather', node: 'log1' }, herbalism: { type: 'gather', node: 'herb1' }, fishing: { type: 'gather', node: 'fish1' }, skinning: { type: 'gather', node: 'skin1' },
+  smithing: { type: 'craft', recipe: 'bar1' }, woodworking: { type: 'craft', recipe: 'plank1' }, leatherworking: { type: 'craft', recipe: 'leather1' }, tailoring: { type: 'craft', recipe: 'cloth1' }, alchemy: { type: 'craft', recipe: 'pot1' },
+  cooking: { type: 'craft', recipe: 'food1' }, enchanting: { type: 'craft', recipe: 'ench_weapon_1' }, jewelcrafting: { type: 'craft', recipe: 'ring1' } };
+async function work(page, cls, tr) {
+  await page.evaluate(([cls, tr, task]) => {
+    if (window.__held) { window.__held = false; window.__frame(0.016); }
+    window.__afkOldChop = false; localStorage.clear(); __afk.newGame({ name: 'Work', cls }); const S = __afk.state; if (AFK.guideHide) AFK.guideHide(S, true);
+    for (const t in S.trades) S.trades[t].lvl = 20;
+    for (const k of ['ore1', 'log1', 'skin1', 'fibre1', 'fish1', 'herb1', 'ess1', 'fang', 'bar1', 'gem1']) S.bag[k] = 500;
+    __afk.timeScale = 1; AFK.clearTasks(S); const r = AFK.setTask(S, task); if (!r.ok) throw new Error('task ' + r.why); __afk.ui.page(tr);
+  }, [cls, tr, TASKS[tr]]);
+  await page.waitForFunction((tr) => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.heroBody && i.heroBody !== 'dc3d' && i.look && i.look.work === tr && i.work && i.work.pose === tr && i.work.blend >= 1 && i.work.tool && i.work.tool.art; }, tr, { timeout: 90000, polling: 50 });
+  await page.waitForFunction((tr) => !AFKWork.TRADES[tr].clip || __afk.scene.info().work.table, tr, { timeout: 30000, polling: 50 });
+  await page.waitForTimeout(400);
+}
 // from here on frames run only by step()
 async function hold(page) { await page.evaluate(() => window.__hold()); }
 async function step(page, dt, n) { await page.evaluate(([dt, n]) => { for (let i = 0; i < n; i++) window.__frame(dt); }, [dt, n || 1]); }
@@ -63,4 +79,4 @@ async function seek(page, t, dt) {
     throw new Error('seek: the stroke clock never passed ' + t);
   }, [t, dt || 1 / 240]);
 }
-module.exports = { open, chop, hold, step, seek, CLASSES, PEOPLE, URL };
+module.exports = { open, chop, work, TASKS, hold, step, seek, CLASSES, PEOPLE, URL };

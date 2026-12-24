@@ -966,6 +966,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     not reach, the hips lowered where a leg is short. `AFKMotion.off = true`, `window.__afkOldChop` or `?oldchop` bring the
     trade's old keys back to compare. `info().work.clip`. Test `chop-motion`; `tools/afk-motion/` (`shoot.js`, `sheet.py`,
     `measure.js`: stills, a side-by-side animation and one stroke in numbers, old against new).
+    - **Mining, smithing, woodworking, fishing** (2026-12-23) play recorded strokes too: clips `pick`, `hammer`, `saw`, `rod` (v 2: several strokes each, played in turn), made by `tools/afk-motion/retake.py` from
+      Carnegie Mellon mocap takes (free, also in a sold game; never sell the motion as data; credit in `afk/art/motion/CREDITS.md`). The trade's own keys stay and say where tool and work meet. A timber lies under the saw
+      (`stock` in `TRADES`; not in the house). How to do the other eight, and which take each could use: `tools/afk-motion/README.md`. Look and measure: `tools/afk-motion/trade.js`. Test `trade-motion`.
   - `work3d.js` (AFKWork, used by scene3d): the hero at work. Per trade (`TRADES`) a motion of keyed poses on the DC3D
     rig (hips, torso, head, legs by IK to planted feet, arms by IK to the tool's grip and an off-hand target; damped
     least squares with joint limits and seeded retries), timed to the rules' gatherStart / craftStart (`cycle(dur)`;
