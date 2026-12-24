@@ -223,8 +223,8 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **The big rooms (2026-12-24, housekit3d.js, house_hearth3d.js)**, what is not right yet:
   - The rooms not yet written still show the old small content (houserooms3d.js) in the new shell: it stands together in the middle of a big room, and pieces made for the narrow row overlap (the larder's top level: pans before the shelves and the hams).
   - From room to room it is a held picture that is wiped away from the side (0.57 s), not a walk through the door; where both heroes stand near the wipe's edge they are seen together, faint, for a frame or two.
-  - Garden and kennel (houseyard3d.js): the far shrubs are sprays on cards; the trees near the wall are the woodcutter's, seen close they are thin; the paler animals' ground (the run) is one tone of green.
-  - The kennel's hound and wolf keep the old room's size (0.78): small beside a kneeling man, whose hand is a little over its back, not in the fur. The dog house is the same plain prop at every level.
+  - Garden and kennel (houseyard3d.js): the trees beyond the wall are flat pictures (art/house_far.js) and stand still in the wind; the paler animals' ground (the run) is one tone of green. `FAR` and `far` there are no longer used.
+  - The kennel's hound is the wolf's model at a hound's size (its young one too), standing still under the hand; a Halfling's or Gnome's hand lies behind its neck, mostly out of sight. The hawk's wings are always spread.
   - The travel chest the short heroes stand on at the range is as big and black as ever.
   - The worst frame when the House page is opened again is 36-41 ms (24-29 in the old house); the opening itself is shorter (0.2 s, was 0.35).
 - First opening of the house: what is left are single steps in files that were not touched: DC3D's hidden

@@ -55,7 +55,7 @@
       }, S);
       r.make('shell:house:' + st, function* (B) { yield* Y.house(B, C, -1, step, 'still', d); }, S);
       r.make('shell:cross:' + st + seenK, function* (B) { yield* Y.ground(B); yield* Y.cross(B, C, 1, step < 2 ? 'pale' : 'brick', step < 2 ? 1.22 : 1.82, d, 'kennel'); }, S);
-      Y.country(r, { seed: 1, village: 8, near: [['oak', -5.4, -13.5, 0.95, 21], ['birch', -2.2, -8.6, 3.9, 8], ['pine', 6.6, -15.5, 0.95, 12], ['pine', 8.0, -13, 0.7, 5], ['pear', 4.7, -7.6, 2.8, 15]] });
+      Y.country(r, { seed: 1, village: 8, near: [['oak', -5.2, -15, 6.4], ['birch', -1.2, -13, 5.0], ['ash', 7.6, -17, 5.6, 1], ['yew', 11.5, -18, 4.6], ['fir', -11, -19, 7]] });
       Y.grass(r, 'shell:grass:' + st, [1800, 3000, 3000, 2600][step], (R) => { const x = X0 + 0.15 + R() * (X1 - X0 - 0.2), z = ZB + 0.06 + Math.pow(R(), step < 2 ? 1.6 : 1) * 3.4; if (step > 1) { if (z > -1.4 || z > -3.18 && z < -2.4 && x < 3.25 || x > -0.36 && x < 1.12 || x < -2.3) return R() < 0.96 ? null : [x, z, 0.03]; } else if (pathy(x, z) > 0.45 + 0.4 * R()) return null; for (const q of BED) if (Math.abs(x - q[0]) < 0.8 && Math.abs(z - q[1]) < 0.42) return null; return [x, z, z < ZB + 0.25 ? 0.16 : step > 1 ? 0.045 : 0.085]; });
       if (step < 2) Y.green(r, 'shell:rough', (G) => { for (let i = 0; i < 20; i++) G.stand(['nettle', 'mint'], X0 + 0.3 + G.R() * 7.6, ZB + 0.16 + G.R() * 0.12, 0.34 + 0.2 * G.R(), 4, 0.12, { o: { c: [0.9, 0.7] } }); }, S);
     },

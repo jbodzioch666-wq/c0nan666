@@ -31,6 +31,22 @@
   }
   function* ready() { let st = 0; want().then((ok) => { st = ok ? 1 : -1; }); for (const t0 = performance.now(); !st && performance.now() - t0 < 6000;) yield 'wait'; return st > 0; }
 
+  // ---- the trees of the land beyond: pictures of whole trees (art/house_far.js, tools/afk-house/far.js), hazier the further; one mesh, far ones first
+  let FART = null, FMAT = null, FCELL = null;
+  function wantFar() {
+    return FART || (FART = new Promise((res) => { const A = window.AFKArt = window.AFKArt || {}, go = () => { const q = A.house_far; if (!q) return res(false); const T = window.THREE, im = new Image(), t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.userData.keep = true; FCELL = q.cells;
+      FMAT = new T.ShaderMaterial({ uniforms: { map: { value: t }, haze: { value: new T.Color(0.74, 0.57, 0.5) } }, vertexShader: 'attribute vec2 aK; varying vec2 vU, vK; void main(){ vU = uv; vK = aK; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D map; uniform vec3 haze; varying vec2 vU, vK; void main(){ vec4 c = texture2D(map, vU); if (c.a < 0.02) discard; gl_FragColor = vec4(mix(c.rgb*vK.x, haze, vK.y), c.a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', transparent: true, depthWrite: false, fog: false }); FMAT.name = 'house:far'; FMAT.userData.keep = true; FMAT.map = t;
+      im.onload = () => { t.needsUpdate = true; res(true); }; im.onerror = () => res(false); im.src = q.pic; };
+      if (A.house_far) return go(); const s = document.createElement('script'); s.src = HERE + 'art/house_far.js'; s.async = true; s.onload = go; s.onerror = () => { console.warn('house: no art/house_far.js: no trees beyond the wall'); go(); }; document.head.appendChild(s); }));
+  }
+  // L: [cell, x, y, z, height, light, haze, turned]
+  function* farTrees(T, L) {
+    let st = 0; wantFar().then((ok) => { st = ok ? 1 : -1; }); for (const t0 = performance.now(); !st && performance.now() - t0 < 6000;) yield 'wait'; if (st < 1) return null;
+    L.sort((a, b) => a[3] - b[3]); const p = [], uv = [], k = [], ix = []; L.forEach(([n, x, y, z, h, l, hz, f], i) => { const c = FCELL[n], w = h * c[4] / 2; for (const [a, b] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { p.push(x + a * w, y + b * h, z); uv.push((a < 0) !== !!f ? c[0] : c[2], b ? c[3] : c[1]); k.push(l, hz); } ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('aK', new T.Float32BufferAttribute(k, 2)); g.setIndex(ix); const m = new T.Mesh(g, FMAT); m.name = 'house:far'; m.renderOrder = -4; return m;
+  }
+
   const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   function grower(T, seed, light) {
     const R = TK.rng(seed), B = new TK.Bag(2), any = (L) => typeof L === 'string' ? L : L[(R() * L.length) | 0], G = { R, B, light: light || (() => 1) };
@@ -47,8 +63,6 @@
     G.ivy = (x0, x1, y0, y1, z, dens, o) => { o = o || {}; const n = Math.round((x1 - x0) * (y1 - y0) * (o.n || 90)); for (let i = 0; i < n; i++) { const px = x0 + R() * (x1 - x0), py = y0 + R() * (y1 - y0); if (R() > dens(px, py)) continue; const a = (R() - 0.5) * 2.6 + (R() < 0.6 ? PI : 0); G.card(any(o.cells || ['vine', 'birch']), px, py, z + 0.015 + 0.05 * R(), Math.sin(a), Math.cos(a), 0.18, (o.len || 0.2) * (0.7 + 0.6 * R()), (o.k || 1) * (0.5 + 0.55 * R()), { roll: (R() - 0.5) * 0.7, n: [(R() - 0.5) * 0.7, 0.45, 0.9], c: o.c || [0.62, 0.72], bend: 0.8, sway: 0.12, foot: 0.8 }); } };
     G.cabbage = (x, y, z, r) => { for (let ring = 0; ring < 4; ring++) { const n = [7, 6, 5, 4][ring], up = [0.35, 0.8, 1.7, 3.2][ring], l = r * [1.15, 1.05, 0.9, 0.8][ring]; for (let i = 0; i < n; i++) { const a = (i + ring * 0.4 + R() * 0.3) / n * 6.283, c = Math.cos(a), s = Math.sin(a), q = r * [0.16, 0.12, 0.07, 0.02][ring]; G.card('cabbage', x + c * q, y + ring * 0.012, z + s * q, c, up, s, l, (0.7 + 0.13 * ring) * (0.88 + 0.24 * R()), { roll: (R() - 0.5) * 0.3, bend: [2.4, 1, -2.5, -6][ring] * 0.16 / r, seg: 3, sway: 0.02, foot: 0.62, n: [c * 0.4, 0.9, s * 0.4 + 0.2], c: ring > 2 ? [1.1, 0.95] : null }); } } };
     G.crown = (L, cells, len, n, o) => { o = o || {}; const m = L.mid, rr = L.rad; for (const t of L.tips) for (let i = 0; i < n; i++) { const a = R() * 6.283, u = R() * 1.7 - 0.6, d = unit([Math.cos(a) + t[3], u, Math.sin(a) + t[4]]), e = unit([(t[0] - m[0]) / rr + d[0] * 0.4, (t[1] - m[1]) / rr + 0.45, (t[2] - m[2]) / rr + d[2] * 0.4]), dep = Math.min(1, Math.hypot(t[0] - m[0], t[1] - m[1], t[2] - m[2]) / rr); G.card(any(cells), t[0], t[1], t[2], d[0], d[1], d[2], len * (0.7 + 0.6 * R()), (0.42 + 0.35 * dep + 0.3 * Math.max(0, e[1])) * (0.82 + 0.36 * R()), Object.assign({ n: e, bend: 1.2 / Math.max(len, 0.2) * 0.4, foot: 0.75 }, o)); } };
-    // a tree far off: a heap of big sprays
-    G.far = (cells, x, y, z, h, w, n, c) => { for (let i = 0; i < n; i++) { const u = R() * 2 - 1, a = R() * 6.283, q = Math.sqrt(1 - u * u) * (0.55 + 0.45 * R()), d = [q * Math.cos(a), u * (0.6 + 0.4 * R()), q * Math.sin(a)], L = Math.max(w, h * 0.5) * 0.13; G.card(any(cells), x + d[0] * w * 0.44, y + h * 0.54 + d[1] * h * 0.4, z + d[2] * w * 0.44, d[0], d[1] + 0.3, d[2], L, 0.45 + 0.35 * (d[1] + 0.5) + 0.25 * R(), { roll: PI / 2 + (R() - 0.5), n: [d[0], 0.6 + d[1], d[2] + 0.2], c, seg: 1, foot: 0.8, sway: 0.03 }); } };
     G.done = (far) => { const m = new T.Mesh(B.geo(T, 'aS'), far ? FAR : LEAF); m.name = 'house:green'; m.userData.tick = (t) => { WIND.value = t; }; return m; };
     return G;
   }
@@ -98,12 +112,15 @@
       g.setAttribute('color', new T.BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, SOIL.earthsward.m); m.name = 'house:fields'; return m;
     }, S);
     r.make('shell:village', (B) => { const R = TK.rng(5 + sd), vx = o.village == null ? 9 : o.village; const hut = (x, z, w, h, ry, t) => B.at(x, y(x, z), z, ry, () => { B.box('plaster', w, h, w * 0.7, 0, h / 2, 0, 0, 0, 0, { col: [1.1, 1.0, 0.85] }); for (const s of [-1, 1]) B.box('cotto', w * 1.1, 0.2, w * 0.55, 0, h + w * 0.17, s * w * 0.2, s * 0.8, 0, 0, { col: t }); for (const q of [-0.25, 0.22]) B.box('lit', w * 0.1, h * 0.22, 0.05, q * w, h * 0.55, w * 0.36, 0, 0, 0, { col: [1.0, 0.62, 0.26] }); B.box('stone', 0.5, 1.3, 0.5, w * 0.3, h + w * 0.4, 0); }); for (let i = 0; i < 9; i++) hut(vx + (i - 4) * 5.4 + R() * 2, z0 - 62 - R() * 16, 4.6 + R() * 2, 2.6 + R(), (R() - 0.5) * 0.9, [0.9 + R() * 0.35, 1.0, 1.05]); const cx = vx + 6, cz = z0 - 76, cy = y(cx, cz); B.box('stone', 3.4, 11, 3.4, cx, cy + 5.5, cz, 0, 0, 0, { col: [1.7, 1.55, 1.35] }); B.lathe('slate', [[0, 5.2], [2.5, 0], [0, 0]], cx, cy + 11, cz, 4, 0, PI / 4, 0, { col: [2, 1.9, 1.9] }); B.box('stone', 9, 4.6, 4.4, cx - 5.6, cy + 2.3, cz, 0, 0, 0, { col: [1.6, 1.5, 1.3] }); }, S);
-    green(r, 'shell:hedgerows', function* (G) { const R = G.R; for (let j = 0; j < 7; j++) { const q = 34 + j * 13, z = z0 - q, w = 24 + q * 1.1; for (let x = -w / 2; x < w / 2; x += 2.0 + R() * 1.6) { const zz = z + 3 * Math.sin(x * 0.12 + j), t = R(); if (t < 0.12) continue; const big = t > 0.9, hh = big ? 4 + R() * 3.5 : 1.0 + R() * 0.8; G.far(t > 0.55 ? ['ash', 'birch'] : ['birch', 'yew'], x, y(x, zz) - 0.2, zz, hh, big ? hh * 0.85 : 2.6, big ? 190 : 85, j > 3 ? [1.15, 1.7] : [1.05, 0.95]); } yield; }
-      for (let i = 0; i < 9; i++) { const x = -30 + i * 3 + R() * 2, z = z0 - 52 - R() * 5; G.far(['yew'], x, y(x, z) - 0.3, z, 6 + R() * 3, 2.0, 130, [0.9, 1.1]); } }, Object.assign({ far: true }, S));
-    // near the wall: an oak, a fir or two, a birch and a wild pear
-    const N = o.near || []; r.obj('shell:trees', (e) => { const g = new e.T.Group(); g.scale.setScalar(1 / U); const L = N.filter((q) => q[0] === 'oak' || q[0] === 'pine'); if (!L.length) return null; g.add(e.K.trees(L.map((q) => ({ kind: q[0], x: q[1] * U, z: q[2] * U, scale: q[3], seed: q[4] })), { tint: [1.06, 0.95, 0.6], bark: [0.62, 0.52, 0.46] })); return g; }, S);
-    const T2 = N.filter((q) => q[0] === 'birch' || q[0] === 'pear' || q[0] === 'ash').map((q) => ({ k: q[0], L: limbs(q[4], q[1], q[2], q[3], q[0] === 'birch' ? { trunk: 0.42, spread: 0.55, r: q[3] * 0.018 } : { trunk: 0.3, spread: 0.85 }) }));
-    if (T2.length) { r.make('shell:boughs', (B) => { T2.forEach((t) => limbWood(B, t.L, t.k === 'birch' ? 'plaster' : 'bark', t.k === 'birch' ? [0.75, 0.74, 0.72] : null)); }, S); green(r, 'shell:leaves', function* (G) { for (const t of T2) { G.crown(t.L, { birch: ['birch'], pear: ['bay2', 'bay'], ash: ['ash'] }[t.k], t.k === 'ash' ? 0.75 : 0.5, 4, { c: t.k === 'birch' ? [1.05, 0.8] : null }); yield; } }, S); }
+    // hedges along the fields, single trees in them, woods on the hills; near the wall: o.near [[cell, x, z, height, turned]]
+    r.obj('shell:trees', ({ T }) => {
+      const R = TK.rng(41 + sd * 7), L = [], hz = (q) => 0.04 + 0.62 * sm(15, 125, q), put = (n, x, z, h, l, f) => L.push([n, x, y(x, z) - h * 0.02 - 0.05, z, h, l, hz(z0 - z), f == null ? R() < 0.5 : f]);
+      for (let j = 0; j < 6; j++) { const q = 30 + j * 15, w = 26 + q * 1.15; for (let x = -w / 2 + R() * 4; x < w / 2;) { const h = 1.2 + 0.7 * R(), zz = z0 - q + 2.5 * Math.sin(x * 0.1 + j * 2); if (R() > 0.12) put('hedge', x, zz, h, 0.8 + 0.2 * R()); if (R() < 0.17) { const n = ['oak', 'ash', 'ash', 'yew', 'birch'][(R() * 5) | 0]; put(n, x + R(), zz - 0.3, (n === 'yew' ? 3 : 4.5) + 3 * R(), 0.85 + 0.2 * R()); } x += h * 3.1; } }
+      for (let i = 0; i < 34; i++) { const s = i < 17 ? -1 : 1, x = s * (34 + 44 * R()) + 6, q = 84 + R() * 34; put(['oak', 'ash', 'yew', 'oak', 'fir'][(R() * 5) | 0], x, z0 - q, 7 + 4 * R(), 0.85); }
+      for (let i = 0; i < 4; i++) put('fir', -26 + i * 3.1 + R(), z0 - 56 - R() * 6, 6 + 3 * R(), 0.9);
+      for (const n of o.near || []) L.push([n[0], n[1], y(n[1], n[2]) - n[3] * 0.02, n[2], n[3], 1, hz(z0 - n[2]) + 0.03, n[4]]);
+      return farTrees(T, L);
+    }, S);
   }
 
   // ---- walls
@@ -158,5 +175,5 @@
   // a wall of field stones with its coping, laid straighter with a finish of 3
   function* stones(B, x0, x1, h, z, fine) { B.face('joint', { to: '+z', a0: x0, a1: x1, b0: 0, b1: h, at: z - 0.02 }); yield* KIT.wall(B, x0, x1, 0, h, z, [], (x, y) => 0.92 * ramp(y / 0.4, 0.72), !fine); for (let x = x0; x < x1 - 0.05; x += 0.44) { B.box('stone', 0.43, 0.09, 0.44, x + 0.22, h + 0.04 + (fine ? 0 : B.R() * 0.014), z - 0.13, 0, fine ? 0 : (B.R() - 0.5) * 0.05, 0, { col: COPE(B) }); if (fine) B.box('stone', 0.43, 0.05, 0.3, x + 0.22, h + 0.11, z - 0.13, 0, 0, 0, { col: COPE(B) }); } }
 
-  H.yard = { want, light, stones, green, grass, limbs, wood: limbWood, espalier, trained, apple, ground, country, brick, pale, gate, cross, house, lamp, paving, COPE };
+  H.yard = { want: () => { want(); wantFar(); }, light, stones, green, grass, limbs, wood: limbWood, espalier, trained, apple, ground, country, brick, pale, gate, cross, house, lamp, paving, COPE };
 })();
