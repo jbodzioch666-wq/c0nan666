@@ -1503,8 +1503,7 @@ REGIONS.afkCamp = {
    afkGrove     the clearing of the wood that is felled (woodcutting): trees3d.js puts the trees of its kind in, a pile of logs, a stump
    afkHerbs     the wood with low grass; what is picked (herbalism) is grown round the hero by plants3d.js
    afkHunt      the wood's clearing, a hunting ground (skinning; scene3d.js lays the quarry down itself)
-   afkWoodshop  the clearing with a trestle bench, a felled trunk and the crates of the shop (woodworking)
-   afkTannery   the clearing with a drying rack, a bench and sacks of hides (leatherworking)
+   afkWoodshop, afkTannery   the joiner's shop and the tannery's workroom: places of their own, in workshops3d.js (woodworking, leatherworking)
    afkLoom      the keep's yard with a long table, a stool and a candle (tailoring)
    afkStill     the dungeon's store room with a table of jars, casks and a brazier to boil over (alchemy)
    afkShrine    the temple below, a shrine between candelabra (enchanting)
@@ -1541,26 +1540,6 @@ REGIONS.afkHunt = {
     yield* REGIONS.beast.build(K);
     K.prop('sacks', -0.9, -0.5, { seed: 4, scale: 0.7 }); yield;
     K.prop('rack', 1.9, -0.8, { seed: 2, rot: -0.4, scale: 0.75 }); yield;
-  }
-};
-REGIONS.afkWoodshop = {
-  name: 'The Woodshop', look: REGIONS.beast.look,
-  build: function* (K) {
-    yield* REGIONS.beast.build(K);
-    K.furn('ltable', 0.82, 0.05, { rot: -0.25, scale: 0.42 }); yield;
-    const log = K.trees([{ kind: 'pine', x: 0, z: 0, scale: 0.5, seed: 64, leaves: false }], { bark: [0.8, 0.74, 0.66] });
-    log.rotation.z = Math.PI / 2; K.add(log, { at: [-0.4, 0.08, -0.7], rot: 0.15, cast: true }); yield;
-    K.prop('crate', 1.6, -0.55, { seed: 3, scale: 0.6 }); K.prop('crate', 1.95, -0.25, { seed: 5, rot: 0.5, scale: 0.5 }); yield;
-  }
-};
-REGIONS.afkTannery = {
-  name: 'The Tannery', look: REGIONS.beast.look,
-  build: function* (K) {
-    yield* REGIONS.beast.build(K);
-    K.prop('rack', 1.05, -0.35, { seed: 2, rot: -0.3, scale: 0.8 }); yield;
-    K.furn('ltable', 0.72, 0.25, { rot: -0.25, scale: 0.38 }); yield;
-    K.prop('sacks', 1.75, 0.1, { seed: 6, scale: 0.65 }); K.prop('barrel', -0.85, -0.45, { seed: 2, scale: 0.6 }); yield;
-    if (window.AFKBenchWork) yield* window.AFKBenchWork.place(K, 'leatherworking');
   }
 };
 REGIONS.afkLoom = {
