@@ -188,7 +188,7 @@
         D: { g: [0.05, 0.66, 0.32], l: [0.15, 0.66, 0.3] }
       },
       track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
-    jewelcrafting: { clip: 'tap', clipAt: { l: [0.085, 0.362, 0.31], lh: 'flat' }, tool: 'jewelhammer', off: 'loupe', step: true, kind: 'strike', n: 6, at: 'H',
+    jewelcrafting: { clip: 'tap', clipAt: { l: [0.085, 0.362, 0.31], lh: 'hold' }, tool: 'jewelhammer', off: 'loupe', step: true, kind: 'strike', n: 6, at: 'H',
       base: { d: 0.04, ln: 0.55, hx: 0.35, f: FEET, a: [-1, 0, 0], l: 'eye', lv: [0.3, 0.2, 0.9], la: [0, -1, 0] },
       keys: {
         R: { g: [-0.1, 0.5, 0.16], v: [0.2, 0.5, 0.84] },
@@ -1381,7 +1381,7 @@
         lt = new T.Vector3(0.035 * cr * Math.cos(th), P.s2, 0.035 * cr * (1 + Math.sin(th))); P.g.localToWorld(lt);
       }
       else if (eye && r.head) { var hp = new T.Vector3(); r.head.getWorldPosition(hp); O.worldToLocal(hp); hp.x += 0.03; hp.y -= 0.0; hp.z += 0.1; lt = O.localToWorld(hp); }
-      else if (Lt) { lt = new T.Vector3().fromArray(Lt); O.localToWorld(lt); }
+      else if (Lt) { lt = new T.Vector3().fromArray(Lt); O.localToWorld(lt); if (At && K2.lay) lt.y += K2.lay; if (At && At.lh === 'hold' && K2.layAt) lt.fromArray(K2.layAt); }   // (lay: on the piece that lies on the bench, benchwork3d.js)
       else if (A.lp || B.lp) {
         // (the off-hand tool's art not here: the hand where it would hold it)
         var Tn = TOOLS[S.off] || { m: 0.2 }, nom = { c: [0, Tn.m * (Tn.c === 'pan' ? 0.6 : 1), 0] };
@@ -1437,7 +1437,8 @@
             var a1 = r.arms[1], sh1 = a1.sh.getWorldPosition(new T.Vector3()), e1 = a1.el.getWorldPosition(new T.Vector3()), mx1 = (sh1.distanceTo(e1) + e1.distanceTo(a1.hand.getWorldPosition(new T.Vector3()))) * 0.95, d1 = lt.distanceTo(sh1);
             stat.over = Math.max(0, d1 - mx1); if (d1 > mx1) lt.sub(sh1).multiplyScalar(mx1 / d1).add(sh1);
           }
-          if (!lv && (At && At.lh || S.lh) === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), pole1);
+          if (!lv && At && At.lh === 'hold' && K2.layAt) { Hd.rod(1, K2.layAt[6], true); K2.arm[1].err = Hd.put(O, r.arms[1], 1, lt, V3.fromArray(K2.layAt, 3), pole1); }   // (the mandrel's handle, benchwork3d.js)
+          else if (!lv && ((At && At.lh || S.lh) === 'flat' || At && At.lh === 'hold')) { if (K2.layKey && Hd.lay) Hd.lay(1); K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, K2.layKey && K2.layDir ? V3.copy(K2.layDir) : V3.set(0, -1, 0), pole1); }
           if (wq2) setGripQuat(K2.gL, wq2);
         }
         O.updateMatrixWorld(true);
@@ -1451,6 +1452,7 @@
         O.updateMatrixWorld(true); if (G) setGripQuat(K2.gR, wq); if (wq2) setGripQuat(K2.gL, wq2);
       }
       if (Hd) Hd.done(dt);
+      benchWork(K2, fig, ctx, S, spec, trade, dt, O, !!(V2C && Hd && blend >= 1 && K2.tk >= 1), P);
       // ---- the line from the rod's (bent) tip to the float
       if (fishOn && K2.fl && K2.fl.on && P && tk != null) {
         O.updateMatrixWorld(true);
@@ -1470,6 +1472,13 @@
         stat.tip = tip ? [+tip.x.toFixed(3), +tip.y.toFixed(3), +tip.z.toFixed(3)] : null;
         hooks.impact(trade, tip, !!kt.last);
       }
+    }
+    // what lies on the bench (benchwork3d.js): the thread, the tier's colour, the left hand's lift
+    function benchWork(K2, fig, ctx, S, spec, trade, dt, O, on, P) {
+      var BW = window.AFKBenchWork; if (!BW || !(trade === 'tailoring' || trade === 'jewelcrafting' || trade === 'leatherworking')) { if (BW && K2.layKey) BW.live(); K2.lay = 0; K2.layKey = ''; return; }
+      var p = fullKey(S, S.at === 'H' ? 'H' : S.track[0][1], K2.sz).p, eye = null;
+      if (trade === 'tailoring' && P && P.g.visible) { eye = new T.Vector3(P.tip[0], P.box[1], P.tip[2]); P.g.localToWorld(eye); eye = eye.toArray(); }
+      BW.tick({ T: T, O: O, K2: K2, trade: trade, tier: ctx && ctx.tier, on: on, skin: fig.afkBody && fig.afkBody.mesh, body: fig.afkBody ? fig.afkBody.n : 0, c: [p[0], p[1], p[2], O.position.y], house: !!(ctx && ctx.house), dt: dt, needle: eye });
     }
     // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
     // (at {x, z}: a station of its own - the house's bench, its anvil - in place of the trade's place)

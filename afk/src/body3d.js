@@ -710,7 +710,7 @@
         // (a bow's string: the drawing fingers hooked on it while it is drawn, the hand's bone moved so the string lies in them)
         var dk = !i && B.bow && !down ? Math.min(1, (B.bow.bw.piv.userData.drawK || 0) / 0.25) : 0; if (dk > 0) { if (B.bow.bw.piv.userData.loosed) dk = 0; else W = H.hook || (H.hook = gripRod(H, 0.005)); }
         H.bone.position.set(0, 0, 0); if (dk > 0) H.bone.position.set(-W.c.x, -0.04 - W.c.y, -W.c.z).multiplyScalar(dk);
-        var q = W ? W.q : H.ease; H.want = W;
+        var q = W ? W.q : st === 'work' && H.laid || H.ease; H.want = W;
         for (var j = 0; j < 15; j++) H.fb[j].quaternion.slerp(q[j], k);
         if (i && B.bow && W && !H.work) {
           // (DC3D keeps the bow upright whatever the arm does: the hand turned on its wrist to it)
@@ -730,8 +730,10 @@
         n: B.n,
         has: function (i) { return !!B.hands[i]; },
         tool: function (i, key, list, o) { var H = B.hands[i]; if (!H) return null; if (!H.cache[key]) H.cache[key] = gripOn(H, list.map(function (e) { return [e[0], new T.Matrix4().makeScale(1 / H.mu, 1 / H.mu, 1 / H.mu).multiply(e[1])]; }), null, o); return (H.work = H.cache[key]); },
-        rod: function (i, r) { var H = B.hands[i]; if (!H) return null; var key = 'rod' + r; if (!H.cache[key]) H.cache[key] = gripRod(H, r); return (H.work = H.cache[key]); },
-        free: function (i) { if (B.hands[i]) B.hands[i].work = null; },
+        rod: function (i, r, real) { var H = B.hands[i]; if (!H) return null; if (real) r /= H.M.k; var key = 'rod' + r; if (!H.cache[key]) H.cache[key] = gripRod(H, r); return (H.work = H.cache[key]); },
+        free: function (i) { if (B.hands[i]) { B.hands[i].work = null; B.hands[i].laid = null; } },
+        // (the empty hand down on a flat thing: its fingers and thumb on it, not at ease and hanging under the palm)
+        lay: function (i) { var H = B.hands[i], L; if (!H) return; if (H.cache.lay === undefined) { L = keep(H, 'lay', function () { return window.AFKHands.lay(H.M); }); H.cache.lay = L ? handPose(H, L).q : null; } H.laid = H.cache.lay; },
         put: function (fo, A, i, at, dir, pole, thumb, fix, roll) { var H = B.hands[i], W = H.work || H.neutral; return putHand(fo, B, A, H, W.c, at, dir, pole, null, thumb, fix, roll); },
         roll: function (i) { var S = B.hands[i] && B.hands[i].sw; return S && S.rl; },   // (after a put with `fix` and a roll: [the roll the haft asks of the forearm, how far the haft stands off the forearm's line])   // (fix: the elbow as `pole` has it, not sought; a number: and that share of the turn at most)
         // (the way across the palm, toward the thumb, world)

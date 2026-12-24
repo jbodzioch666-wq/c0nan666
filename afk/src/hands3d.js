@@ -22,6 +22,7 @@
  *                          in the hand's frame, the thing's own middle its origin) at y along `a`; o { at: [d, n] fixed place, else the best
  *                          is sought against the palm; thumb: false (left out) }. pose { q: [quaternion a bone], c: the thing's middle (figure frame at the bind),
  *                          gap: how far each finger is from it (metres, the hand's size taken out), pen: how deep the worst one is in it }
+ *   AFKHands.lay(M)         the empty hand laid on a flat thing against its palm: every finger down on it, the thumb beside them
  *   AFKHands.relax(M, k)    the empty hand: a little curled, the spread taken out; k how much of the curl (1 unless given)
  * ========================================================================== */
 (function (root) {
@@ -415,7 +416,28 @@
     return { q: Q, T: null };
   }
 
-  root.AFKHands = { build: build, grip: grip, relax: relax, hull: hull, thin: thin, sdf: sdf };
+  // the hand laid flat: the plane touches the palm; each finger's pieces come down to it (a little arched), the thumb's end too
+  function lay(M) {
+    if (!M.ok) return null;
+    var fr = M.frame, tm = M.f[2].t, h = fr.palm, Q = [], F = [], i;
+    var hunt = function (x, lim, cost) { var E = cost(x); for (var st = 0.3; st > 0.006; st *= 0.6) for (var it = 0, mv = true; it < 5 && mv; it++) for (var q = 0, mv = false; q < x.length; q++) for (var sg = -1; sg < 2; sg += 2) { var y = x.slice(); y[q] = clamp(y[q] + sg * st, lim[q][0], lim[q][1]); var E2 = cost(y); if (E2 < E - 1e-6) { E = E2; x = y; mv = true; } } return x; };
+    for (i = 1; i < 5; i++) {
+      var r = M.rest[i], t = M.f[i].t, x = hunt([0.1, 0.1, 0.05], [[-0.5, 1.1], [-0.5, 0.7], [-0.4, 0.4]], function (x) {
+        var P = chain2(r, [x[0], x[0] + x[1], x[0] + x[1] + x[2]]), E = 0; for (var s = 1; s < 4; s++) { var g = (h - P[s][1] - t * RAD[s]) / tm; E += g < 0 ? 40 * g * g : [0, 0.25, 0.6, 1.6][s] * g * g; }
+        return E + 0.12 * (x[1] - 0.16) * (x[1] - 0.16) + 0.12 * (x[2] - 0.08) * (x[2] - 0.08) + 0.03 * x[0] * x[0];
+      }); F.push([x[0], x[0] + x[1], x[0] + x[1] + x[2]]);
+    }
+    if (M.mitt) { var op = F.reduce(function (a, b) { return b[2] < a[2] ? b : a; }); F = F.map(function () { return op; }); }
+    var f = M.f[0], J = f.j, dir = unit(sub(J[3], J[0])), fx = unit(add(fr.a, dir, -dot(fr.a, dir)));
+    var pose = function (x) { var q0 = qMul(qAx(fr.a, x[0]), qAx(fr.d, x[1])), q1 = qMul(q0, qAx(fx, x[2])), q2 = qMul(q1, qAx(fx, x[3])), p1 = add(J[0], qRot(q0, sub(J[1], J[0]))), p2 = add(p1, qRot(q1, sub(J[2], J[1]))), p3 = add(p2, qRot(q2, sub(J[3], J[2]))); return { q: [q0, qMul(qInv(q0), q1), qMul(qInv(q1), q2)], p: [p1, p2, p3] }; };
+    var y = hunt([0, 0, 0, 0], [[-0.9, 0.9], [-0.9, 0.9], [-0.35, 0.35], [-0.35, 0.35]], function (x) {
+      var P = pose(x).p, E = 0; for (var s = 0; s < 3; s++) { var g = (h - dot(sub(P[s], fr.o), fr.n) - f.t * RAD[s + 1]) / tm; E += g < 0 ? 40 * g * g : [0.05, 0.2, 1][s] * g * g; } return E + 0.3 * (x[0] * x[0] + x[1] * x[1]) + 0.4 * (x[2] * x[2] + x[3] * x[3]);
+    });
+    Q = pose(y).q; F.forEach(function (T, i) { Q = Q.concat(fingerQ(M, i + 1, T, 0.45)); });
+    return { q: Q, T: null };
+  }
+
+  root.AFKHands = { build: build, grip: grip, lay: lay, relax: relax, hull: hull, thin: thin, sdf: sdf };
   root.AFKHands._ = { sub: sub, add: add, dot: dot, cross: cross, len: len, unit: unit, lerp: lerp, clamp: clamp, smooth: smooth, rot: rot, near: near, qRot: qRot, qMul: qMul, qInv: qInv, qAx: qAx };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined' && module.exports) module.exports = (typeof window !== 'undefined' ? window : globalThis).AFKHands;
