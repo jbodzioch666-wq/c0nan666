@@ -32,6 +32,7 @@ Recipe (clips/*.json):
           from fist to end, leans as that makes it, from `v` at the middle (channel tv). `lift` [[t, m] ...]: the end taken up
   bow     degrees the chest is bent further forward from the hips, arms and head going with it (his bowl was in his arm, ours is on a table)
   drop    metres the hips are lower than recorded (no knee locked straight at a high bench)
+  stoop   degrees the trunk is bent further forward, two fifths of it from the hips (our benches are lower than what he mimed at)
   lean    the chest's bow and tilt made less (1 as recorded)
 WHAT IS RECORDED: hips, chest, head, feet, the fists' paths, the elbows' side. WHAT IS MADE: the handle's angle (nobody held a tool),
 grow / body / lean / plant / air / by, the time knots, and whatever work3d does to meet the work.
@@ -128,6 +129,8 @@ def main():
             tw = qnorm(tq * np.array([0, 1, 0, 1.0])); sw = qnorm(qmul(tq, qconj(tw))); sw = np.where(sw[:, 3:] < 0, -sw, sw); idq = np.zeros_like(sw); idq[:, 3] = 1
             tq = qnorm(qmul(qslerp(idq, sw, rc['lean']), tw)); Dc2 = qnorm(qmul(Dp, tq)); nq = qnorm(qmul(qconj(Dc2), Dh)); Dc = Dc2
         if 'bow' in rc: a3 = np.radians(rc['bow']) / 2; Dc = qnorm(qmul(np.tile([np.sin(a3), 0, 0, np.cos(a3)], (n, 1)), Dc)); tq = qnorm(qmul(qconj(Dp), Dc))   # (the head keeps its turn on the chest)
+        if rc.get('stoop'):   # (two fifths of it from the hips)
+            bw = lambda k: np.tile([np.sin(np.radians(rc['stoop']) * k / 2), 0, 0, np.cos(np.radians(rc['stoop']) * k / 2)], (n, 1)); Dp = qnorm(qmul(bw(0.4), Dp)); tq = qnorm(qmul(bw(0.6), tq)); Dc = qnorm(qmul(Dp, tq))
         if Dc is not Dc0:   # (a changed body carries its shoulders, elbows and head along; of a free clip the hands too)
             go = qnorm(qmul(Dc, qconj(Dc0))); carry = lambda p: X['hip'] + qrot(go, p - hip0)
             for k in ('shl', 'shr', 'ell', 'elr', 'hd'): X[k] = carry(X[k])

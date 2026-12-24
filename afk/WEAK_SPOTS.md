@@ -287,3 +287,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The surroundings loop every 10 to 34 s; two or three at once of different length hide it, a very attentive ear may hear a bird come round.
 - The house has one bed for all rooms (the yard and the forge too), the hero's walk in the 3D places makes no steps, rain or thunder of the scenery's weather is not tied to the picture.
 - A sound asked for while its file is still coming is left out: the first foe of a new family may be mute for a blow.
+
+## Recorded motion at the benches (2026-12-23)
+
+- Tailoring, jewelcrafting, leatherworking: nothing lies on the bench (no cloth, ring or hide) and the needle draws no thread, so the hand sews, taps and cuts bare wood.
+- Tailoring: the needle is too small to be seen from the game's camera; the Gnome's waist touches the table's edge; the Dwarf's forearm goes up to 3.2 cm into his clothes (limit of the test 3.5).
+- The Tiefling's left palm lies half turned up on the bench (tailoring, leatherworking); the Human's and Dragonborn's left fingers stand a little off the board at leatherworking.
+- Leatherworking: the round knife is held upright and cuts with its lower edge; on the short heroes it looks a little stiff.
+- Tailoring: in one of the five stitches the Human's elbow comes up to his shoulder's height (1.3 cm over it) as the thread is pulled; all others stay below.
+- An action cut short in the middle of a stitch takes the arm back to the start in 0.6 s (`back` in work3d's TRADES): quick, but no leap.
