@@ -10,13 +10,14 @@
  *   AFKPlants.pending()           the wanted plant is not ready yet (the region's build waits for it)
  * FOR ANY PLACE (the house's herb garden ...):
  *   AFKPlants.load(key) -> Promise<boolean>        its file and picture are there (false: no file)
- *   AFKPlants.bed(key, {w, d, h, seed, thick}) -> THREE.Group | null      call it once load() said true. A bed of that plant, w along x and d along z in METRES, its middle at the
- *                                 group's origin on the ground y 0, in the figures' units (1 = 2.035 m); h: the plants' height x (default 1), thick: how dense x (1).
+ *   AFKPlants.bed(key, {w, d, h, tall, seed, thick, cut}) -> THREE.Group | null      call it once load() said true. A bed of that plant, w along x and d along z in METRES, its middle at the
+ *                                 group's origin on the ground y 0, in the figures' units (1 = 2.035 m); h: the plants' height x (default 1), tall: no taller than so many
+ *                                 metres, thick: how dense x (1), cut [x, z, r] (metres): cut short round there, where the sickle goes.
  *                                 Seen from +z. A few ms to make; one mesh, one material shared with everything of that plant.
  *                                 group.userData.free() when it goes (the picture is let go of with the last user). Do not dispose of its material or map.
  *   AFKPlants.bundle(key, seed) -> THREE.Group | null       a tied bundle of it lying along +x, 0.2 units or so long; the same rules
- *   the sheaf comes of itself wherever a hero reaps: work3d.js calls AFKPlants.hold(...) and AFKPlants.cut(tip, last) is told of each blow. Which plant: ctx.node, else
- *                                 'herb' + ctx.tier: a place that lets the hero reap passes `node` in the context of WK.update.
+ *   the sheaf comes of itself wherever a hero reaps: work3d.js calls AFKPlants.hold(...) and AFKPlants.cut(tip, last) is told of each blow. Which plant: the context's `node`
+ *                                 (a place without one: none, the hero only potters about).
  *   AFKPlants.chip(key) -> 0xRRGGBB   the flecks' colour
  * ART: afk/art/plants/<key>.js (window.AFKArt.plant_<key>; made by tools/afk-plants): leaf, one picture with everything of the plant; st the cells of its whole stalks
  * [u0, v tip, u1, v foot, width / height, the foot's place across]; low leaves at the foot; skin (stems, roots), cap, gill, top (mushroom, moss) flat cells; twine; chip.
@@ -175,13 +176,13 @@
     m.castShadow = m.receiveShadow = true; m.name = 'afkPlant:' + name; m.frustumCulled = false; return m;
   }
   function group(p, B, name) {
-    var T = window.THREE, m = meshOf(T, p, B, null, name), G = new T.Group(), gone = false; G.name = 'afkPlants:' + name + ':' + p.key; G.add(m); G.userData.plant = p.key;
+    var T = window.THREE, m = meshOf(T, p, B, null, name), G = new T.Group(), gone = false; G.name = 'afkPlants:' + name + ':' + p.key; G.add(m); G.userData.plant = p.key; m.userData.keep = G.userData.keep = true;
     G.userData.free = function () { if (gone) return; gone = true; if (G.parent) G.parent.remove(G); m.geometry.dispose(); m.dispose(); drop(p); }; return G;
   }
   function bed(key, o) {
     var p = PACK[key]; if (!p || p.ok !== 1) return null; p.refs++; o = o || {};
-    var S = p.S, R = rng((o.seed || 5) * 7919 + KEYS.indexOf(key)), w = (o.w || 1) * M, d = (o.d || 0.5) * M, g = S.gap * M / Math.sqrt(o.thick || 1), nx = Math.max(1, Math.round(w / g)), nz = Math.max(1, Math.round(d / g)), B = new Bag(2), rad = S.r * M;
-    for (var j = 0; j < nz; j++) for (var i = 0; i < nx; i++) { var x = nx > 1 ? -w / 2 + rad + (w - 2 * rad) * i / (nx - 1) : 0, z = nz > 1 ? -d / 2 + rad + (d - 2 * rad) * j / (nz - 1) : 0; clump(B, p, x + (R() - 0.5) * g * 0.3, z + (R() - 0.5) * g * 0.3, (o.h || 1) * (0.88 + 0.2 * R()), R); }
+    var S = p.S, ht = Math.min(o.h || 1, o.tall ? o.tall / S.h : 9), cu = o.cut, R = rng((o.seed || 5) * 7919 + KEYS.indexOf(key)), w = (o.w || 1) * M, d = (o.d || 0.5) * M, g = S.gap * M / Math.sqrt(o.thick || 1), nx = Math.max(1, Math.round(w / g)), nz = Math.max(1, Math.round(d / g)), B = new Bag(2), rad = S.r * M;
+    for (var j = 0; j < nz; j++) for (var i = 0; i < nx; i++) { var x = nx > 1 ? -w / 2 + rad + (w - 2 * rad) * i / (nx - 1) : 0, z = nz > 1 ? -d / 2 + rad + (d - 2 * rad) * j / (nz - 1) : 0; x += (R() - 0.5) * g * 0.3; z += (R() - 0.5) * g * 0.3; if (cu && Math.hypot(x - cu[0] * M, z - cu[1] * M) < cu[2] * M) stubs(B, p, x, z, R); else clump(B, p, x, z, ht * (0.88 + 0.2 * R()), R); }
     return group(p, B, 'bed');
   }
   function bundle(key, seed) { var p = PACK[key]; if (!p || p.ok !== 1) return null; p.refs++; var B = new Bag(2); bundleOf(B, p, rng((seed || 3) * 131), 0, 0, 0); return group(p, B, 'bundle'); }
@@ -278,12 +279,13 @@
   function unit(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
   /* o: {fig, K2 (work3d's: gL the left grip, r.afkHands), ctx, t the stroke's seconds round the cut (null: not in one), on, dt} */
   function hold(o) {
-    var T = window.THREE, key = o.ctx && (o.ctx.node || 'herb' + (o.ctx.tier || 1)), K2 = o.K2, Hd = K2.r && K2.r.afkHands; if (!SPEC[key] || !KIT || !Hd || !Hd.has(1)) return;
+    var T = window.THREE, key = o.ctx && (o.ctx.node || (o.ctx.mode === 'work' && !o.ctx.house ? 'herb' + (o.ctx.tier || 1) : null)), home = o.ctx && o.ctx.mode !== 'work', K2 = o.K2, Hd = K2.r && K2.r.afkHands; if (!SPEC[key] || !KIT || !Hd || !Hd.has(1)) return;
     if (SH && SH.key !== key) freeSheaf(); if (!SH) SH = newSheaf(key); var s = SH; s.tick = 1; if (s.p.ok !== 1) return;
     if (!s.mesh) meshSheaf(s);
     if (!s.sent) { var L0 = [s.p.tex]; if (REN && window.AFKPics && !window.AFKPics.send(REN, L0)) return; if (REN && CAM && !s.asked) { s.asked = true; var g0 = new T.Group(); g0.add(s.mesh); var sc = o.fig.h.object3D; while (sc.parent) sc = sc.parent; try { s.wait = Array.from(REN.compile(g0, CAM, sc)); } catch (e) { s.wait = []; } g0.remove(s.mesh); return; } if (s.wait && window.AFKPics && !window.AFKPics.linked(REN, s.wait)) return; s.sent = true; }
     var top = o.fig.h.object3D; var hero = top; while (top.parent) top = top.parent; if (s.mesh.parent !== top) top.add(s.mesh); s.mesh.visible = !!o.on; if (!o.on) return;
-    var dt = Math.min(0.05, o.dt || 0), S = s.p.S, A = s.p.A, V = s.v3 || (s.v3 = new T.Vector3()), c = K2.gL.getWorldPosition(V).toArray(), D = Hd.line(1, V).toArray(), rot = hero.rotation.y, F = [Math.sin(rot), 0, Math.cos(rot)], gy = hero.position.y;
+    var dt = Math.min(0.05, o.dt || 0), S = s.p.S, A = s.p.A, V = s.v3 || (s.v3 = new T.Vector3()), c = K2.gL.getWorldPosition(V).toArray(), D = Hd.line(1, V).toArray(), rot = hero.rotation.y, F = [Math.sin(rot), 0, Math.cos(rot)], gy = hero.position.y + (home ? 0.14 : 0);   // (at home the earth of the bed)
+   
     var sz = Math.pow(Math.min(1.1, (o.fig.h.rig && o.fig.h.rig.dcH || K2.r.dcH || 0.86) / 0.86), 0.6); if (D[1] < 0) D = [-D[0], -D[1], -D[2]];
     // the wind and the hand's own motion in their heads: a damped spring behind the fist
     if (s.was && dt > 0) for (var q = 0; q < 3; q++) { var v = Math.max(-1.5, Math.min(1.5, (c[q] - s.was[q]) / dt)); s.vel[q] += (-s.sway[q] * 90 - s.vel[q] * 9 - (v - (s.pv ? s.pv[q] : v)) / Math.max(dt, 0.004) * 0.35 * Math.min(1, dt * 60)) * dt; s.sway[q] = Math.max(-0.12, Math.min(0.12, s.sway[q] + s.vel[q] * dt)); (s.pv = s.pv || [0, 0, 0])[q] = v; }
@@ -303,7 +305,7 @@
       var lb = 0.052 * sz * (0.8 + 0.5 * st.len) * st.on, B1 = [C[0] - D[0] * lb, C[1] - D[1] * lb - lb * 0.35, C[2] - D[2] * lb], G = [C[0] + fx + ca * 0.02, gy - 0.004, C[2] + fz + sa * 0.02], mid = [C[0] - D[0] * lb * 0.6, C[1] - D[1] * lb * 0.6 - 0.01, C[2] - D[2] * lb * 0.6];
       for (j = 0; j < NL; j++) { var u = 1 - j / NL, a1 = mix3(C, B1, u), b1 = [0, 1, 2].map(function (n) { return C[n] * (1 - u) * (1 - u) + 2 * u * (1 - u) * mid[n] + u * u * G[n]; }); pts.push(mix3(a1, b1, st.low)); }
       var x = C.slice(); pts.push(C); for (j = 1; j <= NU; j++) { u = j / NU; var d = unit(mix3(d0, d1, sm(0.02, 0.6, u))); x = [x[0] + d[0] * Hu / NU, x[1] + d[1] * Hu / NU, x[2] + d[2] * Hu / NU]; pts.push([x[0] + s.sway[0] * u * u, x[1] + s.sway[1] * u * u * 0.4 - nod * 0.05 * u * u * u, x[2] + s.sway[2] * u * u]); }
-      if (laid) { var e = s.lay.u, w = e * e * (3 - 2 * e), hm = o.ctx.house, dx = hm ? F[0] * 0.1 : (BUNDLE[0] - s.lay.from[0]) * 0.55, dz = hm ? F[2] * 0.1 : (BUNDLE[1] - s.lay.from[2]) * 0.55; pts = pts.map(function (P, n) { var o2 = s.lay.from, rel = [P[0] - C[0], P[1] - C[1], P[2] - C[2]], fy = 0.012 + gy + i * 0.002; return [o2[0] + dx * w + rel[0] + F[0] * rel[1] * w * 0.7, Math.max(fy, (o2[1] + rel[1]) * (1 - w * w) + fy * w * w), o2[2] + dz * w + rel[2] * (1 - w * 0.3)]; }); }
+      if (laid) { var e = s.lay.u, w = e * e * (3 - 2 * e), hm = home, dx = hm ? F[0] * 0.1 : (BUNDLE[0] - s.lay.from[0]) * 0.55, dz = hm ? F[2] * 0.1 : (BUNDLE[1] - s.lay.from[2]) * 0.55; pts = pts.map(function (P, n) { var o2 = s.lay.from, rel = [P[0] - C[0], P[1] - C[1], P[2] - C[2]], fy = 0.012 + gy + i * 0.002; return [o2[0] + dx * w + rel[0] + F[0] * rel[1] * w * 0.7, Math.max(fy, (o2[1] + rel[1]) * (1 - w * w) + fy * w * w), o2[2] + dz * w + rel[2] * (1 - w * 0.3)]; }); }
       gap = Math.max(gap, laid ? 0 : Math.hypot(pts[NL][0] - c[0], pts[NL][1] - c[1], pts[NL][2] - c[2]));
       var Wd = Hh * st.len * cell[4] * st.on, cu = [0, cell[5], 1], cy = Math.cos(st.yaw), sy = Math.sin(st.yaw), vw = unit([view[0] * cy + view[2] * sy, view[1], view[2] * cy - view[0] * sy]);
       for (j = 0; j < NP; j++) {

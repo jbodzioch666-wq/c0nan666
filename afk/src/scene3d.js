@@ -236,7 +236,10 @@
       body: function (spec, work) { return placeBody(spec, work); }, ease: function (f) { homePose(f, 'ease', null); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && (o2.ghost || o2.coat)) f.onReady = function () { if (o2.ghost) ghostly(f); if (o2.coat) coat(f, o2.coat); }; return f; }, drop: function (f) { dropFig(f); }, workAt: function (trade, at, rot) { return WK && hero ? WK.place(trade, null, rot, WK.sizeOf(hero), at) : null; }, size: function () { return hero && hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1; }, compile: function (g) { try { R.compile(g, cam, scene); } catch (e) { /* when it is shown */ } }, send: sendPics, linked: linked, busy: busy }) : null;
     var sunK = 0.6;
     function inPlace() { return !!(PL && ctx.mode === 'place'); }
-    function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
+    function working() { return !!(WK && (ctx.mode === 'work' || ctx.work) && !ctx.preview && WK.TRADES[ctx.trade]); }
+    // (a trade worked in the hero's own house: { mode: 'place', id: 'house', focus: 'work:<trade>', trade, tier, work: true } - the place's room, the
+    // trade's own motion, tool and timing as at its general place; with preview: the hero idle there in his gear)
+    function workAnchor() { var d = inPlace() && ctx.trade && window.AFKPlaces.get(ctx.id), s = d && d.spots[ctx.focus]; return s && s.point || null; }
     // the realistic bodies (body3d.js, AFKBody.BODIES): a class's own design in fights, the same person in work clothes at work
     var BODY = window.AFKBody ? window.AFKBody.create({ T: T, onChange: function () {} }) : null;
     function bodyFor(spec, work) { return BODY ? window.AFKBody.pick(spec, work) : null; }
@@ -279,7 +282,7 @@
       var L2 = JSON.parse(JSON.stringify(look)), g = L2.gear || (L2.gear = {}); ['head', 'cape', 'weapon', 'offhand', 'ranged', 'arms'].forEach(function (k) { delete g[k]; }); L2.ranged = false;
       if (body) return underLook(L2); g.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; return L2;
     }
-    function atHome() { var d = inPlace() && window.AFKPlaces.get(ctx.id); return !!(d && d.home); }
+    function atHome() { var d = inPlace() && window.AFKPlaces.get(ctx.id); return !!(d && d.home && !ctx.trade); }
     // a hero body for a place (a rival on a plinth, a shopper): in the class's gear, or (work) in work clothes
     function placeBody(spec, work) {
       var look = heroLook(spec), dc = look; if (work) dc = look = homeLook(look, bodyFor(spec, true));
@@ -300,13 +303,13 @@
       var key = (home ? 'home' : '') + JSON.stringify(look);
       if (key === heroKey) {
         // (the same clothes for the next trade - a cloth chest kept at the brazier and at the shrine: no new figure, but its tools are the new trade's)
-        if (working()) [heroNext || hero].forEach(function (f0) { if (f0 && f0.work) f0.work = ctx.trade; });
+        if (working()) [heroNext || hero].forEach(function (f0) { if (f0 && f0.worker) f0.work = ctx.trade; });
         return;
       }
       heroKey = key;
       var f = mkFig('hero', look);
       if (!f) return;
-      f.look = look; f.work = working() ? ctx.trade : null;
+      f.look = look; f.work = working() ? ctx.trade : null; f.worker = !!f.work;
       f.later = f.slice = !!hero;   // (out of sight until it is whole: its body is made a step a frame)
       if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work || home), bodyOpt(heroSpec, look, !!f.work || home));
       if (!hero) { hero = f; return; }
@@ -453,13 +456,18 @@
         setStation(null, 1); if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop()); sched.length = 0;
         for (var i = 0; i < arrows.length; i++) { arrows[i].busy = false; arrows[i].g.visible = false; }
         for (var j = 0; j < texts.length; j++) texts[j].el.remove(); texts.length = 0;
-        refreshLook();
+        plcKey = '';
       }
+      // (looking round the house, working in it, a trade's room looked at: the same place, another look of the hero; the lines over it go with the change)
+      var pk = (c.trade || '') + (c.work ? 'w' : '') + (c.preview ? 'p' : ''); ctx = c;
+      if (pk !== plcKey) { plcKey = pk; for (var q = 0; q < texts.length; q++) texts[q].el.remove(); texts.length = 0; }
+      if (pk + (c.tier || '') !== plcLook) { plcLook = pk + (c.tier || ''); refreshLook(); }
       // (three works every matrix out again under a parent that works out its own: a place that says `still` keeps the scene's and its own still, so
       // what it froze stays frozen)
-      scene.matrixAutoUpdate = !d.still; ctx = c; PL.focus(c.focus);
+      scene.matrixAutoUpdate = !d.still; PL.focus(c.focus);
     }
-    function leavePlace() { PL.hide(); scene.matrixAutoUpdate = true; cam.clearViewOffset(); camS = null; homeWork = null; if (hero) { homePose(hero, null); hero.work = null; if (WK) WK.detach(hero); hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
+    var plcKey = '', plcLook = '';
+    function leavePlace() { PL.hide(); plcLook = ''; scene.matrixAutoUpdate = true; cam.clearViewOffset(); camS = null; homeWork = null; if (hero) { homePose(hero, null); hero.work = null; if (WK) WK.detach(hero); hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
     // the hero in a place, laid over DC3D's idle after it has posed (the breath and the looks about stay): 'ease' the arms hanging (DC3D holds
     // them out for a weapon), 'sit' on a seat (hp.seat, units; hp.foot: how high the feet rest), 'walk' (hp.ph: the steps taken - the feet stand
     // still on the floor while the body goes over them). The trades' and the house's own small motions are work3d's.
@@ -795,7 +803,7 @@
         case 'gather': case 'craft':
           (function (ev) {
             var s = o.text ? o.text(ev) : null;
-            var p = station ? { x: station.x, y: 0.7, z: station.z } : ctx.trade === 'fishing' ? { x: FISH.x, y: 0.5, z: FISH.z } : ctx.mode === 'work' ? { x: 0.8, y: 0.75, z: 0.1 } : at(hero, 1.0);
+            var p = station ? { x: station.x, y: 0.7, z: station.z } : ctx.trade === 'fishing' ? { x: FISH.x, y: 0.5, z: FISH.z } : ctx.mode === 'work' ? { x: 0.8, y: 0.75, z: 0.1 } : workAnchor() || at(hero, 1.0);
             if (s) float(p, s, ev.burnt ? 'miss' : ev.item ? 'item r' + ev.item.rar : 'gain', { life: ev.item ? 2.0 : 1.4, jx: 0 });
           })(e);
           break;
@@ -990,6 +998,8 @@
       if (hero) {
         var plc = inPlace(), hp = plc ? PL.heroStep(dt) || { x: 0, z: 0, rot: 0, hide: true } : heroPos(), ho = hero.h.object3D;
         if (plc) {
+          // (a trade's room: at work the trade's own stance, the station's motion the real task's; looked at only: idle in the gear)
+          if (ctx.trade) { if (hp.clip !== 'walk') hp.clip = 'idle'; if (!ctx.work || ctx.preview) { hp.trade = null; hp.lift = 0; } }
           ho.visible = !hp.hide && !!SC && SC.ready && !heroNext;
           if (hero.ready && alive(hero) && hp.clip && hero.placeClip !== hp.clip) { hero.placeClip = hp.clip; hero.h.play('idle'); }
           hp.lift = (hp.y || 0) + (hp.lift || 0);
@@ -1001,11 +1011,12 @@
         hero.h.update(dt);
         if (BODY) BODY.update(hero, dt);
         // (a peaceful place: the set's stance of the portraits, the weapon down by the leg, the shield low)
-        if (hero.bodyOpt) { var pd = plc && window.AFKPlaces.get(ctx.id); if (pd && pd.ease) hero.bodyOpt.rest = true; else if (hero.bodyOpt.rest) hero.bodyOpt.rest = false; }
+        if (hero.bodyOpt) { var pd = plc && window.AFKPlaces.get(ctx.id); if (pd && (pd.ease || ctx.trade && ctx.preview)) hero.bodyOpt.rest = true; else if (hero.bodyOpt.rest) hero.bodyOpt.rest = false; }
         if (plc && !hp.hide) homePose(hero, hp.clip, hp);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         // (in a place: the trade or the small motion the hero is about there, hp.trade)
-        if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1, node: hp.node || null, house: true } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
+        if (WK && working() && plc) { homeWork = null; WK.update(hero, dt, hp.trade === ctx.trade && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash }); }
+        else if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1, node: hp.node || null, house: true } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
         else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && !(station && station.fig && station.calm < 40 && (station.wait += dt) < 8) && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash, cast: function () { if (SN) SN.fishCast(pan(hero)); } });
       }
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
@@ -1082,7 +1093,7 @@
     }
 
     var homeWork = null;
-    function workPlant() { var c = inPlace() ? homeWork || {} : ctx; return c.node || 'herb' + (c.tier || 1); }
+    function workPlant() { var c = inPlace() && homeWork || ctx; return c.node || 'herb' + (c.tier || 1); }
     function placeImpact(tr, tip, last) { if (tip && WORK_BURST[tr] || tr === 'smithing') workImpact(tr, tip, last); else if (SN) SN.work(tr, last, pan(hero)); }
     // a stroke lands (work3d.js): chips of ore, sparks off the anvil, a splash, chips of wood, the shrine's glow ...
     function workImpact(tr, tip, last) {

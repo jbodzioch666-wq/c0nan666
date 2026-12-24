@@ -1016,6 +1016,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     muse, pray, hips - kept in AFKWork.MOTIONS as `home_<name>`, no tool), `held` (basket, book, footstool), `bake` (a room unchanged for 2.2 s is drawn as one mesh a material), `front` (the
     house's front at the hearth's side), the sync (pieces by key: new ones built 6 ms a frame, the looked-at room first, gone ones taken out). 13 rooms of 4.6 m side by side in
     `D.ROOM_IDS` order: a timber house (hearth ... still room), a walled yard at dusk (garden, kennel), a stone wing (library ... shrine).
+  - **Trades worked at home** (2026-12-24): with the room built (hero level 10, room level 1) a trade's task is shown in it: `WORK` in houserooms3d.js (forge: smithing, jewelcrafting; workshop: woodworking, leatherworking;
+    loom: tailoring; still: alchemy; hearth: cooking; garden: herbalism), main.js `atHome()`, the house's spots `work:<trade>`; the real task's motion, tool and timing, no arrows or labels. Test `work-home`.
   - `afk/src/houserooms3d.js`: `ROOMS[id](r, lv, d)`: what stands in a room at each level. A big piece asks for its prop file (props3d.js) and brings a stand-in
     of joinery (`none`) for as long as the file is missing. Trophies are 38 small things on boards (`IS`: tooth, horn, crown, mask, bell ... by collectible), the 18
     mounts bronzes on the ledges (`MIS`); an unfound one is an empty hook, an empty plinth.

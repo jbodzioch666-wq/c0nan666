@@ -481,6 +481,7 @@
         var req = t.type === 'gather' ? D.NODES[t.node] : D.RECIPES[t.recipe];
         var tot = A.actionTime(S, req.trade, req.lvl);
         sub = t.done + ' done' + (t.count ? ' of ' + t.count : '') + ' \u00b7 ' + tot.toFixed(1) + ' s each';
+        var hr = game.homeRoom && game.homeRoom(req.trade); if (hr) sub += ' \u00b7 ' + (hr === 'hearth' ? 'at' : 'in') + ' your ' + D.ROOMS[hr].name.toLowerCase();   // (worked in the hero's own house)
         if (v.action) { bv = 1 - v.action.left / tot; bl = Math.max(0, v.action.left).toFixed(1) + ' s'; } else bl = 'Getting ready';
       }
       if (cardEl.tn.textContent !== name) cardEl.tn.textContent = name;

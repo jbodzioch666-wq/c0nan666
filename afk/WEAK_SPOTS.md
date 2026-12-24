@@ -328,3 +328,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The notch is as deep as the bit goes in and stays so: the tree is never felled, a new action does not close it.
 - Worldroot: the roots are lobes of the trunk with a bark picture of roots over them; close to, some of them are flat. Its glow is faint by daylight.
 - Without its file a wood is the plain oak of before (told once in the console), whatever the tier.
+## Work at home (house3d.js, houserooms3d.js WORK, 2026-12-23)
+
+- When the next task is another trade with a room, the hero walks to it: 2-4 s in which the actions already count but no blow is seen (at the general places it is 0.5-1 s).
+- From a cold page the cook or the tailor is seen after about 5 s (at the general camp or loom about 2.6 s): the house's surfaces are all made first.
+- The benches of jewelcrafting, leatherworking and tailoring, the cook's stand and the sawn timber on its trestles are there only while that trade is worked; the leatherworker's takes the place of the saddle horse and the half-made chair.
+- The Gnome and the Halfling stand on a big black travel chest at the cook's stand (the pan is chest-high in the motion): it hides part of the hearth.
+- A shell part built late (the yard's grass) takes one step of about 40 ms, once, some seconds into the first work at home.
+- On a phone the task card cuts the longer rooms short ("in your worksh...").
+- About once a session Chrome's console says "glGetProgramiv: Program object expected"; it does so without the house too, nothing is seen of it, not searched for.
