@@ -61,6 +61,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
 - **The Hexbinder's hand on his wand** (before 2026-12-23): the fingers close 72-83 degrees round it (`hands-fight` asks for 80), and the open hand in the death fall is curled a little more than the others (1.96, most 1.9). Hard to see.
 - **The Gnome's pick**: one quick turn of the wrist in the wind-up (48 degrees at 60 frames a second, 83 at 240).
+- **The hero works before the place is there**: right after the page loads the first trade's place takes about 7 s to appear; the hero is at work after 3-4 s, on bare ground (a smith without an anvil). Was so before the recorded motion too.
 - **The recorded trades (mining, smithing, woodworking, fishing; 2026-12-23, branch `afk-work`)**: what is not right yet.
   - Enchanting (no take for it) and skinning (below) still play hand-made keys.
   - Herbalism (`reap`): the performer was feeling about on the ground with empty hands, so the sickle's way is made and the left hand's way is keys.
