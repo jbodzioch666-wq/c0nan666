@@ -416,3 +416,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Things that shine by their own material (the lantern's panes, Worldheart's cracks, lit windows of the market) get no glow of their own, only light drawn on top does.
 - In the forest and on snow the change is hardly seen. The soft shadow is worked out at half size: fine grass gets a little of it all over.
 - The three.js skills of majidmanzarpour/threejs-game-skills (MIT) have recipes worth trying: smoke that fades where it meets the ground, flowing noise for spells.
+
+## Trade pace
+
+- Jewelcrafting needs a gem a ring, and gems are 5% of the ore mined: by calculation about 1250 hours of mining for level 100, against 150-160 for the trades whose materials are gathered directly (2026-12-24, not changed).

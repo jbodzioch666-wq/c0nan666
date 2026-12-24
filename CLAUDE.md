@@ -101,6 +101,8 @@ The Thornmarch Covenant:
   logs, herbs, fibre, hides, leathers, gems, essences each have their own names). 72 nodes, 672 recipes.
 - Action 3 s (gather) or 4 s (craft), x0.9 per tool tier, +1% per trade level over the recipe's, +0.5% per hero
   level above 20. Trade XP: gather `0.2(8 + 5 x node lvl)`, craft `0.2(8 + 5 x recipe lvl)(1 + inputs)`.
+- **Enchanting** (2026-12-24): its essences only come from fights, so an enchant pays `enchXp` 10 x the craft XP: about 50 essences an hour of fighting keep the trade near the hero's own level (rules test "enchanting
+  keeps pace"). Before, level 100 took some 16000 hours of fighting. An essence is worth about a quarter of what it was (`v(1, 1.2)`), so fights pay no more coins; the Exchange's vial holds 20.
 - **Trade cap**: hero level + 15 below hero level 10, then + 30 (max 100). At the cap XP stops with a full bar.
 - Food heals by tier (40 at 1 ... 360 at 20, rising after), potions 0.8x food; elixirs last 1 h (`hero.buffs`):
   Might +8% damage, Guard +15% armour, Swift +6% haste, +4% each tier above 1.
@@ -116,7 +118,7 @@ The Thornmarch Covenant:
   level; crafted gear takes the recipe's level. Rarities unchanged (Common to Mythic, +0/15/35/60/100%, 0-3 affixes).
 - `foeDrops(zone, foe)` is the exact table (coins, goods, gear chance, rarity weights, slot shares, ilvl, essence,
   collectibles); `rollLoot` uses it. Normal foes 6% gear, elites 75% (Fine+), rares 100% (Superior+). Essences
-  4% (elites 50%); salvage gives the family's material and essences by rarity.
+  25% (elites 100%; 4% and 50% until 2026-12-24); salvage gives the family's material and essences by rarity.
 - **Collectibles** (`state.collection {key: {n, first}}`): each zone's trophy (elite 0.5%) and mount (any foe
   0.0002%, elite 0.002%, rare 2%), and each rare beast's trophy (25%).
 
@@ -277,7 +279,7 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   Standing levels at 100, 250, 500, 900, 1500, 2500, 4000 (Known Face ... Honoured of the Guild): +5% coins, fee
   -0.5%, +1 order, +10% tokens, +1 exchange stock, +1 order, fee -0.5% and +5% coins.
 - **Token exchange** (`D.EXCHANGE`, stock a realm week): elixirs of your tier 6 tokens (5 each), 5 draughts 4, 3
-  gems 8, 4 essences 8, Wyrdstone Shard 30 tokens or 20 warbonds (2 each, level 50), Mason's Mark 35 (1),
+  gems 8, 20 essences 8, Wyrdstone Shard 30 tokens or 20 warbonds (2 each, level 50), Mason's Mark 35 (1),
   Packmaker's Strap +2 bag slots 60 (1/week, up to +20), Wayfarer's Hourglass +1 h away 80 (1/week, up to +4 h),
   Field Supply Crate 15 warbonds (3), titles Steady Hand 150 / the Provisioner 300 tokens / Banner-Sworn 120
   warbonds, companion looks Ash-Grey Coat 200 warbonds / Frost Plumage 250 tokens (once each).

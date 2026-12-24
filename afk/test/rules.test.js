@@ -2101,3 +2101,16 @@ test('better means better for this hero, not dearer', function () {
   var t0 = Date.now(); A.equipBest(B); assert.ok(Date.now() - t0 < 400, 'quick: ' + (Date.now() - t0));
   B.items.forEach(function (it) { if (A.usable(B, it)) assert.ok(A.compareItem(B, it).d <= 1e-6, it.name); });
 });
+
+test('enchanting keeps pace with a hero who fights: the essences of the hours a band takes carry the trade through it, at every tier', function () {
+  var H = D.RIVAL_LVL_HOURS, LV = [5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100], KPH = [150, 165, 175, 180, 190, 200, 210, 220, 230, 240, 245];
+  function hours(l) { for (var i = 1; i < H.length; i++) if (l <= H[i][0]) return H[i - 1][1] + (H[i][1] - H[i - 1][1]) * (l - H[i - 1][0]) / (H[i][0] - H[i - 1][0]); }
+  for (var i = 0; i < 11; i++) {
+    var a = LV[i], b = LV[i + 1], t = D.tierFor(a), R = D.RECIPES['ench_ring1_' + t], need = 0, l, W = D.RARITY_WEIGHTS.normal, s = 0, w = 0;
+    for (l = a; l < b; l++) need += A.tradeXpToNext(l);
+    W.forEach(function (x, j) { s += x; w += x * D.SALVAGE_ESS[j]; });
+    var got = (hours(b) - hours(a)) * KPH[i] * (D.CONST.essChance + D.CONST.gearChance * w / s), pace = got * A.recipeXp(R) / R.ins['ess' + t] / need;
+    assert.ok(pace > 0.6 && pace < 2.2, 'level ' + a + ': the essences carry ' + pace.toFixed(2) + ' of the band');
+  }
+  assert.ok(D.MATS.ess12.value * D.CONST.essChance < 60, 'essences worth too much for how often they fall');
+});
