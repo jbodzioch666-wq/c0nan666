@@ -66,9 +66,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     smith's blows were two-handed there, his left arm with the tongs is the old keys'. The saw plays at half its recorded pace with the stroke
     twice as long (the real one was 10 to 15 cm); in fishing the way of the fists is drawn 40 to 80% beside the head and the reeling is the old keys'.
   - The saw's blade is held at about 27 degrees to the timber's top and the fist does not sink as it cuts; the kerf never gets deeper, the timber is never
-    cut through, and in the house's workshop there is none (its bench stands otherwise): the saw cuts the air over the bench's edge there.
-  - The human hand on a thin handle stands a little open at the top of the hammer's swing (hands3d's grip on this handle; the wrist is at its limit, 66 degrees).
-  - A stroke's elbow table is made while the first stroke plays: for the first seconds after a body or tool change that one stroke repeats.
+    cut through, and in the house's workshop there is none (its bench is 20 cm higher than the timber's bed): the saw cuts the air over the bench's edge there.
+  - Smithing: the right arm's way and the hammer's angle are made (body, head, feet and timing recorded); the Gnome's and Halfling's hammer passes only 6 to 8 cm beside the face; the Wood Elf's thumb stands up a little
+    just before the blow; the Tiefling's left thumb (tongs) stretches at its root.
+  - A stroke's elbow table is made while the first stroke plays: for the first seconds of a trade new to a hero that one stroke repeats. Before that he stands idle, the tool in his hand, for 0.2 to 0.5 s.
+  - Taking up a trade has single frames of 30 to 90 ms: the apron laid on the body (about 60 ms) and each hand's grip (about 15 ms), once a body.
   - The wrists turn up to 51 degrees in a 1/60 s in the pickaxe's blow (real-time play, the Human); not seen as a jump in the stills or animations.
   - The Tiefling's left arm brushes 2.5 cm into the fitted trunk at the pickaxe's wind-up (under the vest).
 - **The recorded stirring (cooking, alchemy; 2026-12-23, branch `afk-w-stir`)**: what is not right yet.

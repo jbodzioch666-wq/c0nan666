@@ -391,26 +391,34 @@
     });
     var I = info(best); return { q: I.P.q, tip: I.tip, pen: Math.sqrt(I.pen) * tm, L: I.L };
   }
+  // where along the fingers' roots a thing lies best (cn: how far off the palm)
+  function across(M, sec, H0, cn) {
+    var tm = M.f[2].t, bE = 1e9, d0 = 1e9, d1 = -1e9, c; H0.forEach(function (p) { d0 = Math.min(d0, p[0]); d1 = Math.max(d1, p[0]); }); var w = (d1 - d0) / 2;
+    for (var q = 0; q <= 8; q++) { var cc = [-w - 0.6 * tm + (w + 0.6 * tm + 0.45 * M.rest[2].l[0]) * q / 8, cn], E = close(M, 2, sec(M.rest[2].y), cc, true).E + close(M, 4, sec(M.rest[4].y), cc, true).E + 0.02 * Math.pow(cc[0] / tm, 2); if (E < bE) { bE = E; c = cc; } }
+    return c;
+  }
+  // (o.fist: a thin handle held in a closed fist, not in a hook of the fingers: moved toward the heel of the hand until the fingertips have
+  // turned about that far round it, radians, to where the thumb comes round it too, on the palm's side and with little wringing.
+  // fister() -> a step to be called until it says true, one place of ten a call (about 5 ms: grip does them all at once, body3d one a frame); its c the place)
+  function fister(M, sec, o, c) {
+    var k = -1, tE = 1e9, c0, tm = M.f[2].t, step = function () {
+      if (k < 0) { if (!c) { var cn = 1e9; for (var i = 1; i < 5; i++) sec(M.rest[i].y).forEach(function (p) { cn = Math.min(cn, p[1]); }); c = across(M, sec, sec((M.rest[1].y + M.rest[4].y) / 2), M.frame.palm - cn + (o.off || 0)); } c0 = c[0]; k = 0; step.c = c; return false; }
+      if (k > 9) return true;
+      var cc = [c0 - 0.004 * k * M.k, c[1]], F0 = [1, 2, 3, 4].map(function (i) { return close(M, i, sec(M.rest[i].y), cc); }), t0 = closeThumb(M, sec, cc, F0);
+      var E = 6 * Math.max(0, o.fist - F0.reduce(function (a, f) { return a + f.T[2] / 4; }, 0)) + 0.05 * k + 3 * Math.max(0, t0.tip) / tm + 2 * Math.max(0, 0.5 * tm - t0.L[3][1]) / tm;
+      E += t0.q.reduce(function (a, q) { return a + Math.acos(Math.min(1, Math.abs(q[3]))); }, 0); if (E < tE) { tE = E; step.c = cc; }
+      return ++k > 9;
+    };
+    return step;
+  }
   function grip(M, sec, o) {
     if (!M.ok) return null;
     o = o || {};
     var fr = M.frame, tm = M.f[2].t, ym = (M.rest[1].y + M.rest[4].y) / 2, H0 = sec(ym), c = o.at, i, cn = 1e9;
     // (the thing laid against the palm: its outline's own reach toward it, at each finger)
     for (i = 1; i < 5; i++) sec(M.rest[i].y).forEach(function (p) { cn = Math.min(cn, p[1]); }); cn = fr.palm - cn + (o.off || 0);
-    if (!c) {
-      var bE = 1e9, d0 = 1e9, d1 = -1e9; H0.forEach(function (p) { d0 = Math.min(d0, p[0]); d1 = Math.max(d1, p[0]); }); var w = (d1 - d0) / 2;
-      for (var q = 0; q <= 8; q++) { var cc = [-w - 0.6 * tm + (w + 0.6 * tm + 0.45 * M.rest[2].l[0]) * q / 8, cn], E = close(M, 2, sec(M.rest[2].y), cc, true).E + close(M, 4, sec(M.rest[4].y), cc, true).E + 0.02 * Math.pow(cc[0] / tm, 2); if (E < bE) { bE = E; c = cc; } }
-    }
-    // (o.fist: a thin handle held in a closed fist, not in a hook of the fingers: moved toward the heel of the hand until the fingertips have
-    // turned about that far round it, radians, to where the thumb comes round it too, on the palm's side and with little wringing)
-    if (o.fist) {
-      var c0 = c[0], tE = 1e9;
-      for (var k = 0; k < 10; k++) {
-        var cc = [c0 - 0.004 * k * M.k, c[1]], F0 = [1, 2, 3, 4].map(function (i) { return close(M, i, sec(M.rest[i].y), cc); }), t0 = closeThumb(M, sec, cc, F0);
-        var E = 6 * Math.max(0, o.fist - F0.reduce(function (a, f) { return a + f.T[2] / 4; }, 0)) + 0.05 * k + 3 * Math.max(0, t0.tip) / tm + 2 * Math.max(0, 0.5 * tm - t0.L[3][1]) / tm;
-        E += t0.q.reduce(function (a, q) { return a + Math.acos(Math.min(1, Math.abs(q[3]))); }, 0); if (E < tE) { tE = E; c = cc; }
-      }
-    }
+    if (!c) c = o.fister ? o.fister.c : across(M, sec, H0, cn);
+    if (o.fist && !o.fister) { var fs = fister(M, sec, o, c); while (!fs()) ; c = fs.c; }
     var F = [1, 2, 3, 4].map(function (i) { return close(M, i, sec(M.rest[i].y), c); }), Q = [];
     // (a finger that found itself another way round - folded up before a wide bowl the others lie along - done again with them in mind)
     var all = F.map(function (f) { return f.T[2]; }).sort(function (p, q) { return p - q; }), midT = (all[1] + all[2]) / 2;
@@ -429,7 +437,7 @@
     return { q: Q, T: null };
   }
 
-  root.AFKHands = { build: build, grip: grip, relax: relax, hull: hull, thin: thin, sdf: sdf };
+  root.AFKHands = { build: build, grip: grip, fister: fister, relax: relax, hull: hull, thin: thin, sdf: sdf };
   root.AFKHands._ = { sub: sub, add: add, dot: dot, cross: cross, len: len, unit: unit, lerp: lerp, clamp: clamp, smooth: smooth, rot: rot, near: near, qRot: qRot, qMul: qMul, qInv: qInv, qAx: qAx };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined' && module.exports) module.exports = (typeof window !== 'undefined' ? window : globalThis).AFKHands;

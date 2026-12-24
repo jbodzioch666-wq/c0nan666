@@ -156,8 +156,12 @@ the fists' height, reach and speed. Seconds below are take seconds at 60 a secon
 - **Arms locked straight**: work3d holds a fist within 0.85 of the arm's length (0.76 for the short); if it still happens the fist's way is too large: `grow` under 1.
 - **The fist jumps after the blow**: a mimed blow does not stop where a real one does. `plant` holds the fist at the impact until it is taken up again; the
   body goes on as recorded.
+- **A tool that passes before the face on its way**: `trade.js measure` says `beside the face`: how far (cm, across the game camera's line of sight) fists, forearms
+  and tool stay from it; under 0 they cover it. The smith: `by` and `dir` lead fist and handle up at the shoulder's side, `elbow` with a side that changes
+  through the stroke ([share, [[t, [x, y, z]] ...]]) keeps the arm out.
 - **The handle's angle** is always made: nobody held one. `wrist` (degrees over the forearm), `cap` (never further back than), `out` (sideways) or, for a rod, `dir`.
-  Under about 25 degrees the hand opens flat along the handle; 35 to 50 is a fist.
+  Under about 25 degrees the hand opens flat along the handle; 35 to 50 is a fist. A thin handle that must go nearer the forearm's line than that:
+  `TOOLS.<name>` in work3d.js `lean` (radians: the handle slantwise in the fist) and `fist` (radians the fingertips close round it), as the smith's hammer has.
 - **A stroke that is wrong** (a stumble, a jerk): drop it, there are more.
 - **He looks past the work**: `look` turns the head further (the smith: 18 degrees down).
 - **Mirroring**: look which hand works in the front row (red is the right) before `mirror`.
@@ -173,6 +177,12 @@ the fists' height, reach and speed. Seconds below are take seconds at 60 a secon
 Every stroke begins and ends in one common pose and has the same impact, so they follow one another in any order (`takeNext`: in turn). The body is
 moved over the ground once a body, tool and clip so that the recorded fist at the impact is at the keys' contact; what is left over from stroke to stroke
 is eased out in the 0.3 s before the blow (a loop's fist runs along the tool's own line instead). Hips lean a little, feet planted, when an arm is
-short. The elbows' swing comes from tables as the chop's do, one a stroke, 2 ms a frame; until the second is ready the first repeats
-(`info().work.take` = [stroke playing, tables ready]). `beat` is the seconds a stroke likes: an action gets as many as fit.
+short. The elbows' swing comes from tables as the chop's do, one a stroke, 2 ms a frame (the first 4 ms); until the second is ready the first repeats
+(`info().work.take` = [stroke playing, tables ready]). A stroke of over 50 keys gets a table of fewer keys first and its full one later; tables are kept for the session. `beat` is the seconds a stroke likes: an action gets as many as fit.
 A trade may have `stock`: the piece of work on the bench (the timber under the saw, made in code), shown at the trade's own bench only.
+
+The figure keeps its own time (`follow`): where the game's clock leaps it goes the same way through the stroke, up to four times as fast where the arms are
+slow and at the recorded pace in the blow. `node tools/afk-motion/stall.js [trades] [classes] [--fresh] [--list]` makes frames of 100 to 400 ms at 48 moments of the
+strokes and reads the arms after each (--fresh: tables arriving in the middle of strokes). `node tools/afk-motion/start.js [--cls= --trades= --again]` times a trade
+picked to its first blow. What a clip does not say must not stay from the clip before it: test a new clip after another trade too, not only on a new hero.
+`node tools/afk-motion/tables.js [trades] [classes]` makes the tables again and again: they must come out the same whenever they are begun.

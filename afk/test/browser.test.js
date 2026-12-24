@@ -2553,18 +2553,20 @@ test('trade-motion', async () => {
       await waitWork(page, trade);
       await waitFn(page, (c) => { const i = __afk.scene.info(), w = i.work; return !i.heroPending && i.heroBody !== 'dc3d' && w.clip === c && w.tool && w.tool.art && w.table; }, clip, 30000);
       const N = await page.evaluate(() => new Promise((res) => {
-        const s = __afk.scene, K = s.heroFig.afkWork, r = K.r, T = THREE, o = { n: 0, arm: 0, slide: 0, deep: 0, elbow: 9, spread: 0, takes: [], hits: 0, stock: !!K.stock, max: 0, turn: 0, turnAt: '' }, i0 = s.info().work.impacts, t0 = performance.now(), ank = [[], []], tips = [], J = [r.arms[0].sh, r.arms[0].hand, r.arms[1].sh, r.arms[1].hand], q0 = J.map(() => new T.Quaternion()); let last = i0, tq = 0;
+        const s = __afk.scene, K = s.heroFig.afkWork, r = K.r, T = THREE, o = { n: 0, arm: 0, slide: 0, deep: 0, elbow: 9, spread: 0, takes: [], hits: 0, stock: !!K.stock, max: 0, turn: 0, turnAt: '', stalls: 0 }, i0 = s.info().work.impacts, t0 = performance.now(), ank = [[], []], tips = [], J = [r.arms[0].sh, r.arms[0].hand, r.arms[1].sh, r.arms[1].hand], q0 = J.map(() => new T.Quaternion()); let last = i0, tq = 0;
         const tick = () => {
           const w = s.info().work; o.n++;
           if (w.clip && w.blend >= 1 && w.err) {
-            o.arm = Math.max(o.arm, w.err[0], w.err[1]); if (w.deep) o.deep = Math.max(o.deep, w.deep[0], w.deep[1]); if (!o.takes.includes(w.take[0])) o.takes.push(w.take[0]); o.max = w.take[1];
+            o.arm = Math.max(o.arm, w.err[0], w.err[1]); const dp = w.deep ? Math.max(w.deep[0], w.deep[1]) : 0; if (dp > o.deep) { o.deep = dp; o.deepAt = w.take[0] + ':' + w.t + (w.table ? '' : ' no table') + (s.heroFig.afkWork === K ? '' : ' another figure') + ' dt ' + w.dt.toFixed(2); } if (!o.takes.includes(w.take[0])) o.takes.push(w.take[0]); o.max = w.take[1];
             const now = performance.now(), dt = Math.max((now - tq) / 1000, w.dt || 0); J.forEach((j, i) => { const u = tq ? q0[i].angleTo(j.quaternion) * 180 / Math.PI * Math.min(1, (1 / 60) / dt) : 0; if (u > o.turn) { o.turn = u; o.turnAt = 'RrLl'[i] + ' ' + w.take[0] + ':' + w.t; } q0[i].copy(j.quaternion); }); tq = now;
             r.arms.forEach((A) => { o.elbow = Math.min(o.elbow, -A.el.rotation.x); });
             r.legs.forEach((L, i) => ank[i].push(L.ankle.getWorldPosition(new T.Vector3())));
             if (w.impacts > last) { last = w.impacts; if (w.tip) tips.push(w.tip.slice()); }
           }
           o.hits = w.impacts - i0;
-          if (performance.now() - t0 < (o.hits >= 2 && o.takes.length > 1 ? 2500 : o.hits < 2 ? 20000 : 9000)) return requestAnimationFrame(tick);
+          // (the page made to hang, 120 to 400 ms, five times at moments that fall anywhere in the stroke: a hang may cut a motion short, but no arm whips or goes through the body)
+          if (o.stalls < 5 && performance.now() - t0 > 430 * (o.stalls + 1) + 170 * (o.stalls % 3)) { const e = performance.now() + [250, 400, 120, 320, 180][o.stalls++]; while (performance.now() < e) ; }
+          if (performance.now() - t0 < (o.hits >= 2 && o.takes.length > 1 && o.stalls >= 5 ? 3500 : o.hits < 2 ? 20000 : 9000)) return requestAnimationFrame(tick);
           ank.forEach((l) => l.forEach((q) => { o.slide = Math.max(o.slide, Math.hypot(q.x - l[0].x, q.z - l[0].z)); })); tips.forEach((q) => { o.spread = Math.max(o.spread, Math.hypot(q[0] - tips[0][0], q[1] - tips[0][1], q[2] - tips[0][2])); });
           res(o);
         };
@@ -2575,7 +2577,7 @@ test('trade-motion', async () => {
       if (N.takes.length < 2) bad.push(who + 'the same stroke over and over');
       if (N.arm > FIST) bad.push(who + 'a fist off the tool ' + (N.arm * 203).toFixed(1) + ' cm');
       if (N.slide > SLIDE) bad.push(who + 'a planted foot slid ' + (N.slide * 203).toFixed(1) + ' cm');
-      if (N.deep > DEEP) bad.push(who + 'an arm ' + (N.deep * 203).toFixed(1) + ' cm inside the body');
+      if (N.deep > DEEP) bad.push(who + 'an arm ' + (N.deep * 203).toFixed(1) + ' cm inside the body at ' + N.deepAt);
       if (N.turn > TURN) bad.push(who + 'an arm whips round, ' + N.turn.toFixed(0) + ' degrees a frame at ' + N.turnAt);
       if (N.elbow < 0.05) bad.push(who + 'an elbow locked straight');
       if (trade !== 'fishing' && N.spread > 0.03) bad.push(who + 'the blows land ' + (N.spread * 203).toFixed(1) + ' cm apart');

@@ -68,6 +68,7 @@
     var h = T[i + 1] - T[i], u = (t - T[i]) / h, u2 = u * u, u3 = u2 * u;
     var a = 2 * u3 - 3 * u2 + 1, b = (u3 - 2 * u2 + u) * h, c = -2 * u3 + 3 * u2, d = (u3 - u2) * h;
     out = out || {};
+    if (out.of !== C) { for (var x in out) if (!C.ch[x]) delete out[x]; out.of = C; }   // (what another clip said and this one does not: the pot's round stayed for the fishing after it, the rod held behind the back)
     for (var n in C.ch) {
       var w = C.n[n], y = C.ch[n], m = C.m[n], o = out[n] || (out[n] = new Float64Array(w)), p = i * w, q = p + w;
       for (var k = 0; k < w; k++) o[k] = a * y[p + k] + b * m[p + k] + c * y[q + k] + d * m[q + k];

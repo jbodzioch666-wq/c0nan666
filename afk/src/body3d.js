@@ -679,10 +679,13 @@
       };
     }
     var XD = new T.Vector3(1, 0, 0), XN = new T.Vector3(0, 0, 1);
-    function gripOn(H, list, basis, o) {
+    // (slow: a closed fist's place is sought one step a call; null until it is found)
+    function gripOn(H, list, basis, o, slow) {
       var id = list.map(function (e) { return e[0].uuid + e[1].elements.map(function (x) { return x.toFixed(4); }).join(); }).join('|') + (basis ? basis.map(function (v) { return v.toArray().map(function (x) { return x.toFixed(3); }).join(); }).join('|') : '');
       var ym = (H.M.rest[1].y + H.M.rest[4].y) / 2;
-      return handPose(H, keep(H, id, function () { return window.AFKHands.grip(H.M, cutter(list, basis ? basis[0] : XD, basis ? basis[1] : XN, ym), o); }));
+      var mm = H.M.memo || (H.M.memo = {}), pd = H.M.pend || (H.M.pend = {}), cut = pd[id] || !mm[id] && cutter(list, basis ? basis[0] : XD, basis ? basis[1] : XN, ym);
+      if (slow && o && o.fist && !mm[id]) { if (!pd[id]) { pd[id] = cut; cut.f = window.AFKHands.fister(H.M, cut, o); return null; } if (!cut.f()) return null; o = Object.assign({ fister: cut.f }, o); delete pd[id]; }
+      return handPose(H, keep(H, id, function () { return window.AFKHands.grip(H.M, cut, o); }));
     }
     // a turn held to `max` radians
     function most(q, max) { var a = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (a > max) q.copy(new T.Quaternion().slerp(q, max / a)); return q; }
@@ -729,7 +732,7 @@
       return {
         n: B.n,
         has: function (i) { return !!B.hands[i]; },
-        tool: function (i, key, list, o) { var H = B.hands[i]; if (!H) return null; if (!H.cache[key]) { var ln = o && o.lean || 0, W = H.cache[key] = gripOn(H, list.map(function (e) { return [e[0], new T.Matrix4().makeScale(1 / H.mu, 1 / H.mu, 1 / H.mu).multiply(e[1]).premultiply(M4.makeRotationZ(-ln))]; }), null, o); if (ln) { W.la = H.a.clone().multiplyScalar(Math.cos(ln)).addScaledVector(H.d, Math.sin(ln)); W.mid = Math.max(-1.2, Math.min(1.2, -Math.atan2(H.a.x, H.a.z))); } } return (H.work = H.cache[key]); },   // (o.lean: a handle that lies slantwise in the fist, from the root of the forefinger to the heel of the hand, radians toward the fingers: la its line; mid: the forearm's roll with the thumb forward - a body made with its palms to the front starts far from it)
+        tool: function (i, key, list, o, slow) { var H = B.hands[i]; if (!H) return null; if (!H.cache[key]) { var ln = o && o.lean || 0, W = gripOn(H, list.map(function (e) { return [e[0], new T.Matrix4().makeScale(1 / H.mu, 1 / H.mu, 1 / H.mu).multiply(e[1]).premultiply(M4.makeRotationZ(-ln))]; }), null, o, slow); if (!W) return null; H.cache[key] = W; if (ln) { W.la = H.a.clone().multiplyScalar(Math.cos(ln)).addScaledVector(H.d, Math.sin(ln)); W.mid = Math.max(-1.2, Math.min(1.2, -Math.atan2(H.a.x, H.a.z))); } } return (H.work = H.cache[key]); },   // (o.lean: a handle that lies slantwise in the fist, from the root of the forefinger to the heel of the hand, radians toward the fingers: la its line; mid: the forearm's roll with the thumb forward - a body made with its palms to the front starts far from it)
         rod: function (i, r) { var H = B.hands[i]; if (!H) return null; var key = 'rod' + r; if (!H.cache[key]) H.cache[key] = gripRod(H, r); return (H.work = H.cache[key]); },
         free: function (i) { if (B.hands[i]) B.hands[i].work = null; },
         put: function (fo, A, i, at, dir, pole, thumb, fix, roll) { var H = B.hands[i], W = H.work || H.neutral; return putHand(fo, B, A, H, W.c, at, dir, pole, null, thumb, fix, roll); },
