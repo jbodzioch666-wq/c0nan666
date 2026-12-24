@@ -1983,8 +1983,23 @@ function create(o) {
   function show(c) { scene.add(c.root); c.root.updateMatrixWorld(true); c.root.matrixWorldAutoUpdate = false; ready = true; c.wait = null; c.buildMs = Math.round(performance.now() - c.t0); }
   function waiting(R) {
     const c = cur; if (!c || !c.wait) return;
-    const ok = c.wait.every(m => { const p = R.properties.get(m).currentProgram; return !p || !p.isReady || p.isReady(); });
+    const ok = window.AFKPics ? window.AFKPics.linked(R, c.wait) : c.wait.every(m => { const p = R.properties.get(m).currentProgram; return !p || !p.isReady || p.isReady(); });
     if (ok || performance.now() - c.waitT > 4000) show(c);
+  }
+
+  // (Depthcrawl AFK) three turns the mirrored picture into its own form when the first shader that mirrors it is asked for, with two shaders of its
+  // own it links on the spot (40 - 60 ms): the same two asked for here, off the frame, and kept
+  let envW = null;
+  function* envWarm(t) {
+    if (envW || !rendRef || !T.PMREMGenerator) return;
+    const R = rendRef, G = envW = new T.PMREMGenerator(R), was = R.getRenderTarget(); let L = [];
+    try {
+      G._setSize(t.image.width / 4); const rt = G._allocateTargets(); R.setRenderTarget(rt);
+      G.compileEquirectangularShader(); G._compileMaterial(G._blurMaterial); L = [G._equirectMaterial, G._blurMaterial]; rt.dispose();
+    } catch (e) { /* on the spot then */ }
+    R.setRenderTarget(was);
+    const ok = m => { const p = m && R.properties.get(m).currentProgram; return !p || !p.isReady || p.isReady(); };
+    for (const t0 = performance.now(); !L.every(ok) && performance.now() - t0 < 2000;) yield 'wait';
   }
 
   // ---------------------------------------------------------------- the kit
@@ -2462,7 +2477,7 @@ function create(o) {
         if (ZT) m.color.multiply(ZT);
         if (Q.density > 0.5) { m.normalMap = surfTex(T, Sd, 'nrm', rep); m.normalScale.set(o.ns || 1, o.ns || 1); ts.push(m.normalMap); }
         if (Sd.emi && o.glow) { m.emissiveMap = surfTex(T, Sd, 'emi', rep); m.emissive = new T.Color(o.glow); m.emissiveIntensity = o.glowK || 1; ts.push(m.emissiveMap); }
-        if (o.env) { m.envMap = K.envTex(); m.envMapIntensity = o.env; }
+        if (o.env) { yield* envWarm(K.envTex()); m.envMap = K.envTex(); m.envMapIntensity = o.env; }
         for (const t of ts) { K.upload(t); yield; }
         return m;
       },
@@ -2697,7 +2712,7 @@ function create(o) {
     frame(dt, view, R) {
       if (disposed) return;
       camRef = view && view.camera || camRef; if (R) rendRef = R;
-      if (cur && !cur.done) step(R); else if (cur && cur.wait && R) waiting(R);
+      if (cur && !cur.done) { if (cur.fresh === undefined) cur.fresh = 0; else if (!(view && view.busy && view.busy()) || ++cur.fresh > 3) { cur.fresh = 0; step(R); } } else if (cur && cur.wait && R) waiting(R);
       T0 += dt; TIME.value = T0; S.tick(T0); if (!calm) WT.value += dt;
       if (!ready || !cur) return;
       const L = cur.reg.look, D0 = view && view.D0 || 6;

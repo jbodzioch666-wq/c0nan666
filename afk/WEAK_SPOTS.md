@@ -180,7 +180,8 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 - House: the hero's way is a list of points by hand (house3d STAND `via`): new furniture must keep clear of it. The far meadow is plain and dark; trophies are small at 1600x900.
 - House: lamps throw no shadows (point lights are unshadowed everywhere in AFK), so light passes the walls between rooms a little.
-- First opening of the house (as of a trade's place) still has single long frames of 100-260 ms while shaders and 2048 pictures go to the card.
+- First opening of the house (2026-12-23): worst frame 41-61 ms in three measured openings (116-145 before), ready in 2.7-3.9 s. What is left are single steps in files that were not touched: DC3D's hidden
+  figure (m3d.js `dcTemplate1`: one part file unpacked and built in one go, 30-60 ms), the reading of a body's hands (hands3d `build`, 35-50 ms a body, once), the page's own redraw in the first frame (25 ms).
 - Props: `loom_big`'s pattern is soft blotches; `forge_bellows` reads as a barrel; `copper_still` lost its hammer marks, its flask is opaque; `herb_bed`'s plants are photographs on crossed cards (close up they show);
   a pale patch on `dog_kennel`'s roof; two `bookcase_full` side by side are the same.
 - Test `work-small` takes 2.5 minutes in one block: split it by race as hero-body was.
@@ -195,7 +196,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Phone (390 wide): the camp's four heaps do not fit in the first view (the arrows go to each); names of the heaps only show at the heap.
 - Realm places: gems share the ore crate's model, fish the food basket, essences and elixirs the bottle crate, fibre the cloth. The plates in the hall are too small to read at 1600x900. The camp's far hills are flat.
 - A Bloodreaver's greataxe rests on the shoulder beside the head in peaceful places too (its set has no other rest that keeps both hands on it).
-- First opening: single frames of about 130 ms in the hall and market; the market takes about 3.5 s until everyone stands there; the hall's trophy pictures fill in one by one over several seconds.
+- First opening of the realm's places (2026-12-23): worst frames 51-148 ms in the market, 60-73 guild hall, 67-92 war camp, 60-71 great hall (114-296, 125-128, 212-217, 238-452 before); everyone stands in the market after
+  1.6-2.5 s (2.7-4.7). Left: the same two steps for every new race and body; the war camp's first drawn frame (67-92 ms, nearly all of it on the card); the hall's trophy pictures still come one by one (DC3D.portrait, the last after 2.6-3.2 s).
+- The first seconds after a new hero is made stutter (a frame of up to 0.28 s): the new-game screen's portraits still waiting are drawn on. Seen 2026-12-23, not looked into.
 - `goods_herbs` is 1.2 MB (the limit set for a piece was 1 MB).
 
 ## Saved for later: Depthcrawl (its code and models, shared with AFK)

@@ -31,7 +31,7 @@
  *     P.furn(kind, o)         a DC3D house furnishing            P.piece(kind, o)  a DC3D dungeon furnishing (its flames move)
  *     P.add(obj, o)           anything of your own
  *         o: { x, y, z, rot, scale (a number or [x, y, z]), into (a group; default P.group), cast, seed, glint (comes in with dust and a glint),
- *              contact: [w, d] | true (a soft shadow on the floor under it), shared (its shapes belong to others: not freed), onReady(obj) }
+ *              prep(obj) (changes to its materials: before its shaders are asked for), contact: [w, d] | true (a soft shadow on the floor under it), shared (its shapes belong to others: not freed), onReady(obj) }
  *     P.take(obj)             out again (freed with the place)
  *     P.lamp(x, y, z, col, k, dist, flicker) -> {on, k, x, y, z}   a light: any number of them; the four nearest the camera's look are lit by the
  *                             scene's own pooled lights (their number never changes), fading over as the camera glides
@@ -80,7 +80,7 @@
 
     function makeP(d) {
       var root = new T.Group(); root.name = 'afkPlace:' + d.id;
-      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], figs: [], labels: [], gone: [], pend: 0, wait: [], show: [], done: {}, onceKeys: {}, dead: false };
+      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], n0: 0, busy: env.busy, figs: [], labels: [], gone: [], pend: 0, wait: [], show: [], done: {}, onceKeys: {}, dead: false };
       function set(o3, o) {
         o3.position.set(o.x || 0, o.y || 0, o.z || 0); if (o.rot) o3.rotation.y = o.rot;
         if (o.scale != null) { if (Array.isArray(o.scale)) o3.scale.set(o.scale[0], o.scale[1], o.scale[2]); else o3.scale.setScalar(o.scale); }
@@ -91,7 +91,7 @@
       }
       // a piece goes in when its shaders are ready (asked for off the frame, as scenery3d does), its pictures sent to the card before
       function enter(o3, hold, o) {
-        dress(o3, o); p.pend++;
+        dress(o3, o); if (o.prep) o.prep(o3); p.pend++;
         p.wait.push({ o3: o3, hold: hold, o: o, st: 0, t0: performance.now() });
       }
       function holder(o) {
@@ -163,6 +163,13 @@
       return p;
     }
 
+    // what the places draw outside that queue (flames, glows, soft shadows): one of each kept here, its shaders asked for while the shell is being
+    // built, so the first frame that shows a place does not link them. (kept: a program goes with its last material)
+    var primed = null;
+    function prime(R, cam) {
+      primed = new T.Group(); primed.add(S.flame(1), new T.Sprite(new T.SpriteMaterial({ map: glowTex(), blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), new T.Mesh(new T.PlaneGeometry(1, 1), shadeMat().clone()));
+      try { R.compile(primed, cam, scene); } catch (e) { /* when they are drawn */ }
+    }
     // the queue of pieces: shaders asked for, then waited on, then pictures sent, one picture a frame; whatever is ready goes in
     function pump(R, cam) {
       var t0 = performance.now();
@@ -182,9 +189,9 @@
           w.tex = []; w.o3.traverse(function (m) { if (!m.material) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && w.tex.indexOf(mt[k]) < 0) w.tex.push(mt[k]); }); }); });
           w.st = 1; continue;
         }
-        var ok = w.mats.every(function (m) { var pr = R.properties.get(m).currentProgram; return !pr || !pr.isReady || pr.isReady(); });
+        var ok = env.linked(w.mats);
         if (!ok && performance.now() - w.t0 < 5000) continue;
-        if (w.tex.length) { try { R.initTexture(w.tex.shift()); } catch (e) { /* drawn later then */ } continue; }
+        if (!env.send(w.tex)) continue;
         w.hold.add(w.o3); P.wait.splice(i--, 1); if (w.o.glint) P.pend--; else { w.o3.visible = false; P.show.push(w.o3); }
         if (w.hold.userData.wantContact) { var bb = new T.Box3().setFromObject(w.o3); w.hold.worldToLocal(bb.min); w.hold.worldToLocal(bb.max); P.contact((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2, Math.abs(bb.max.x - bb.min.x), Math.abs(bb.max.z - bb.min.z), 1, w.hold); }
         if (w.o.glint) glint(w.hold);
@@ -300,14 +307,13 @@
       var now = performance.now(); H.t0 = H.t0 || now; if (now - H.t0 > 6000) return true;
       if (H.f.bodyKey && !(env.BODY ? env.BODY.whole(H.f) : H.f.afkBody)) return now - H.t0 > 4000;
       if (!H.mats) { try { H.mats = Array.from(R.compile(H.f.h.object3D, cam, scene)); } catch (e) { H.mats = []; } return false; }
-      if (!H.mats.every(function (m) { var pr = R.properties.get(m).currentProgram; return !pr || !pr.isReady || pr.isReady(); })) return false;
-      // (then its pictures go to the card, one a frame over all the figures)
+      if (!env.linked(H.mats)) return false;
+      // (then its pictures go to the card, a few ms of them a frame over everything waiting)
       if (!H.tex) { H.tex = env.BODY ? env.BODY.pictures(H.f) : []; H.f.h.object3D.traverse(function (m) { if (!m.material || m.layers.mask !== 1) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && mt[k].image && H.tex.indexOf(mt[k]) < 0) H.tex.push(mt[k]); }); }); }); }
-      if (H.tex.length && P.texAt !== P.t) { P.texAt = P.t; try { R.initTexture(H.tex.shift()); } catch (e) { /* drawn later then */ } }
-      return !H.tex.length;
+      return env.send(H.tex);
     }
     function frame(dt, R, cam) {
-      if (!P) return; P.t += dt; if (P.wait.length) pump(R, cam);
+      if (!P) return; P.t += dt; if (!primed) { if (++P.n0 > 2 && !env.busy()) prime(R, cam); }
       P.group.visible = env.SC ? env.SC.ready : true;
       // (a few pieces a frame are drawn for the first time, not a whole house in one)
       for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { var o3 = P.show.shift(); o3.visible = true; P.pend--; if (o3.userData.big) break; }
@@ -316,10 +322,11 @@
         if (H.show === false && !H.wait) { H.f.h.object3D.visible = false; H.acc = 0; return; }   // (out of sight: at rest)
         if (H.wait && H.f.ready && dressed(H, R, cam)) { H.wait = false; H.f.h.object3D.visible = true; H.f.h.play(H.clip); }
         var fd = dt; if (H.hz) { H.acc = (H.acc || 0) + dt; if (!H.wait && H.acc < 1 / H.hz - 0.001) fd = 0; else { fd = Math.min(0.1, H.acc); H.acc = 0; } }   // (hz: moved at most so often)
-        if (fd) { H.f.h.update(fd); if (H.ease && !(H.f.bodyOpt && H.f.bodyOpt.set) && env.ease) env.ease(H.f); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, fd); }
+        if (fd) { if (!H.f.making) H.f.h.update(fd); if (H.ease && !(H.f.bodyOpt && H.f.bodyOpt.set) && env.ease) env.ease(H.f); if (H.f.bodyKey && env.BODY) env.BODY.update(H.f, fd); }
         if (!P.group.visible) H.f.h.object3D.visible = false; else if (!H.wait) H.f.h.object3D.visible = H.show !== false;
       });
       if (cs) lamps(dt);
+      if (P.wait.length && !env.busy()) pump(R, cam);   // (after the figures: a frame that read a hand has no pictures sent in it)
       try { if (def.update) def.update(P, dt); } catch (e) { P.once('updErr', function () { console.warn('place ' + def.id + ' update: ' + (e && e.stack || e)); }); }
     }
     // the words over the place: whole inside the banner, clear of the cards and boxes on it and of one another

@@ -2647,6 +2647,19 @@ test('props', async () => {
     check(q.two && q.shared, n + ': its copies do not share geometry and material');
     check((q.leaves ? q.maps.slice(0, 1) : q.maps).every(w => w >= 256), n + ': maps ' + q.maps);   // (leaf cards have only their picture)
   }
+  // (a picture decoded off the page's thread and sent by AFKPics is the very picture an <img> gives: the same pixels, the same way up, the image kept)
+  const pics = await page.evaluate(async () => {
+    const T = THREE, src = (await AFKProps.load('hearth_stone')).children[0].material, R = new T.WebGLRenderer(), gl = R.getContext(), out = { can: AFKPics.can, worst: [] };
+    const read = t => { const f = gl.createFramebuffer(), w = t.image.width, h = t.image.height, px = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, R.properties.get(t).__webglTexture, 0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); return px; };
+    for (const m of [src.map, src.normalMap]) for (const flip of [false, true]) {
+      const mk = () => { const t = new T.Texture(m.image); t.colorSpace = m.colorSpace; t.flipY = flip; t.needsUpdate = true; return t; }, a = mk(), b = mk(); R.initTexture(a);
+      const l = [b]; let n = 0; while (l.length && n++ < 400) { AFKPics.frame(false); AFKPics.send(R, l); await new Promise(r => setTimeout(r, 8)); }
+      const x = read(a), y = read(b); let d = 0, sum = 0; for (let i = 0; i < x.length; i++) { d = Math.max(d, Math.abs(x[i] - y[i])); sum += y[i]; }
+      out.worst.push(d); out.turns = Math.max(out.turns || 0, n); out.lit = Math.min(out.lit || 1e9, sum); out.kept = out.kept !== false && b.image === m.image; a.dispose(); b.dispose();
+    }
+    R.dispose(); R.forceContextLoss(); return out;
+  });
+  check(pics.can && pics.kept && pics.lit > 0 && pics.turns > 1 && pics.worst.every(d => d <= 1), 'a picture sent by AFKPics is not the one its image gives: ' + JSON.stringify(pics));
   notes.push('props: ' + files.length + ' pieces, ' + Object.values(r).reduce((a, q) => a + q.tris, 0) + ' triangles in all');
 });
 

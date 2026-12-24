@@ -62,7 +62,7 @@
     B = J.maker(T, S, M, 300); yard(B); yield; put(B, true, X.garden + W / 2); yield;
     B = J.maker(T, S, M, 400); front(B); yield; put(B, true, -4); yield;
     P.lamp(-2.67 * U, 1.7 * U, -0.8 * U, CANDLE, 1.7, 3.4 * U, 0.1); P.lamp(-3.4 * U, 1.0 * U, -0.95 * U, 0xff9c50, 1.2, 2.6 * U, 0.06); K.glowAt(-2.67 * U, 1.73 * U, -0.95 * U, 0.3, CANDLE, 0.6); K.glowAt(-3.35 * U, 1.0 * U, -1.2 * U, 0.9, 0xff9040, 0.28);
-    yardGreen(K); yield;
+    yield* yardGreen(K); yield;
   }
   // a room: floor, back wall with its window, ceiling and beams, the wall on its left side (and its right one at a wing's end)
   function indoors(B, C, i, id) {
@@ -149,16 +149,16 @@
     // a low hurdle between garden and kennel
     var mx = (a + b) / 2; for (i = 0; i < 5; i++) B.cyl('old', 0.025, 0.03, 0.95, mx, 0.47, ZB + 0.25 + i * 0.5, 0, 0, 0, { seg: 8 }); for (i = 0; i < 6; i++) B.box('old', 0.022, 0.07, 2.2, mx + (i % 2 ? 0.02 : -0.02), 0.16 + i * 0.13, ZB + 1.25);
   }
-  function yardGreen(K) {
+  function* yardGreen(K) {
     var T = K.T, R = K.rng(77), n = 5200, A = new Float32Array(n * 4), Bb = new Float32Array(n * 4), k = 0, a = X.garden - W / 2 + 0.1, b = X.kennel + W / 2 - 0.1;
     while (k < n) { var x = a + R() * (b - a), z = ZB + 0.05 + R() * 2.25, kn = x > X.garden + W / 2; if (kn && R() < 0.45) continue; A.set([x * U, 0, z * U, R()], k * 4); Bb.set([0.025 + R() * (z < ZB + 0.3 ? 0.11 : 0.04), 0.006 + R() * 0.005, R() * 6.283, 0.2 + R() * 0.3], k * 4); k++; }
     // the meadow by the gable, a fence along it
     var n2 = 5000, A2 = new Float32Array(n2 * 4), B2 = new Float32Array(n2 * 4); for (k = 0; k < n2; k++) { var gx = R() < 0.7 ? -2.45 - Math.pow(R(), 1.1) * 7 : X.shrine + 2.45 + Math.pow(R(), 1.3) * 6, gz = 1.2 - R() * 8.5; if (gx > -5.7 && gx < -2 && gz < -1.3) gz = -1.2 + R() * 2.4; if (Math.abs(gx + 3.35 + (gz + 1) * 0.12) < 0.42 && gz > -1.3) gx -= 1.2; A2.set([gx * U, -0.025, gz * U, R()], k * 4); B2.set([0.02 + R() * R() * 0.08, 0.005 + R() * 0.005, R() * 6.283, 0.3 + R() * 0.4], k * 4); }
     K.add(K.S.grass(A2, B2, { tint: [0.5, 0.52, 0.36], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.6, 0.4] }), { receive: true });
-    K.add(K.S.grass(A, Bb, { tint: [0.62, 0.66, 0.5], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.6, 0.4] }), { receive: true });
+    K.add(K.S.grass(A, Bb, { tint: [0.62, 0.66, 0.5], sun: [-0.5, 0.3, -1], sunCol: [0.9, 0.6, 0.4] }), { receive: true }); yield 'wait';
     // (their crowns within the picture: young oaks and thorns behind the walls, taller ones further off)
     var t = [[X.garden - 1.5, -5.0, 0.42, 21], [X.garden + 2.5, -5.2, 0.4, 25], [X.kennel + 1.5, -5.3, 0.43, 24], [X.kennel + 3.0, -7.4, 0.62, 31], [X.loom - 1.6, -6.2, 0.55, 26], [X.hearth + 2.6, -6.4, 0.5, 27], [X.workshop + 0.9, -7, 0.55, 28], [-3.0, -7.5, 0.6, 29], [-6.9, -3.6, 0.5, 32], [X.shrine + 4.0, -5.2, 0.55, 30], [X.shrine + 2.9, -7.4, 0.6, 33]].map(function (q) { return { kind: 'oak', x: q[0] * U, z: q[1] * U, scale: q[2], seed: q[3] }; });
-    K.add(K.trees(t, { tint: [1.0, 0.92, 0.62], bark: [0.62, 0.52, 0.46] }), { cast: false });
+    for (var q0 = 0; q0 < t.length; q0 += 4) { K.add(K.trees(t.slice(q0, q0 + 4), { tint: [1.0, 0.92, 0.62], bark: [0.62, 0.52, 0.46] }), { cast: false }); yield 'wait'; }   // (all in one: 50 ms)
   }
 
   // ------------------------------------------------------------------ the rooms
@@ -361,7 +361,7 @@ plan:  { n: 1, base: { f: FEET, hx: 0.04 }, keys: { A: { g: [-0.005, 0.7, 0.07],
       // (a level just built: its pieces come one after another, once the camera is there to see them)
       var near = P.cam && Math.abs(P.cam.tx - (X[P.focus] || 0) * U) < 0.25; h.gap = (h.gap || 0) - dt;
       if (q.length && q.every(function (j) { return j.glint; })) { if (near && h.gap <= 0) { h.gap = h.step = Math.min(0.14, Math.max(0.02, h.gap < -0.5 || !h.step ? 1.6 / q.length : h.step)); try { build(P, q.shift()); } catch (e) { console.warn('house: ' + (e && e.stack || e)); } } }
-      else if (q.length) { q.sort(function (a, b) { return Math.abs(X[a.id] - fx) - Math.abs(X[b.id] - fx); }); while (q.length && performance.now() - t0 < 6) { var n = q.findIndex(function (j2) { return !j2.glint; }); if (n < 0) break; var j = q.splice(n, 1)[0]; try { build(P, j); } catch (e) { console.warn('house ' + j.id + ' ' + j.key + ': ' + (e && e.stack || e)); } } }
+      else if (q.length) { q.sort(function (a, b) { return Math.abs(X[a.id] - fx) - Math.abs(X[b.id] - fx); }); while (q.length && !P.busy() && performance.now() - t0 < 6) { var n = q.findIndex(function (j2) { return !j2.glint; }); if (n < 0) break; var j = q.splice(n, 1)[0]; try { build(P, j); } catch (e) { console.warn('house ' + j.id + ' ' + j.key + ': ' + (e && e.stack || e)); } } }
       if (q.length) q.forEach(function (j) { h.rooms[j.id].still = 0; }); else if (!P.wait.length && !P.show.length && !(P.glints > 0)) bake(P, dt);
       if (P.h0 && !q.length) { P.h0 = false; P.pend--; }
       // rooms out of sight are not walked through

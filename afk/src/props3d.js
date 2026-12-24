@@ -47,7 +47,7 @@
     // </sizes>
   };
   var ST = {}, WAIT = {}, MESH = {};
-  function b64(s, Type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
+  function b64(s, Type) { if (Uint8Array.fromBase64) return new Type(Uint8Array.fromBase64(s).buffer); var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
   function art(name) { return (window.AFKArt || {})['prop_' + name] || null; }
 
   function tex(src, srgb, done) {
@@ -90,6 +90,10 @@
     MESH[name] = o; one();
   }
   function settle(name, st) { ST[name] = st; var w = WAIT[name] || []; delete WAIT[name]; w.forEach(function (f) { f(); }); }
+  // (several files come at once: each is unpacked in a task of its own, 5-12 ms, so the frames go on between them)
+  var Q = [], at = 0;
+  function turn(fn) { Q.push(fn); if (!at) at = setTimeout(next, 0); }
+  function next() { var f = Q.shift(); at = Q.length ? setTimeout(next, 4) : 0; f(); }
   function start(name) {
     if (ST[name]) return;
     ST[name] = 'loading';
@@ -99,7 +103,7 @@
     };
     if (art(name)) return made();
     var s = document.createElement('script'); s.src = 'art/props/' + name + '.js'; s.async = true;
-    s.onload = made; s.onerror = function () { settle(name, 'none'); };
+    s.onload = function () { turn(made); }; s.onerror = function () { settle(name, 'none'); };
     document.head.appendChild(s);
   }
   function make(name) {
@@ -119,4 +123,67 @@
     return b ? { w: b[3] - b[0], h: b[4] - b[1], d: b[5] - b[2], wall: !!d.wall, room: d.room || null } : null;
   }
   window.AFKProps = { load: load, make: make, want: function (l) { (l || []).forEach(start); }, info: info, names: function () { return Object.keys(SIZE); }, state: function (name) { return ST[name] || null; } };
+})();
+/* Pictures to the card without a stall (window.AFKPics): an <img> is decoded in the call that sends it (a 2048 px picture: 35 ms of the frame),
+ * so its file is decoded off the page's thread to a bitmap first and that is sent (2-4 ms), a few ms of it a frame over everything that is
+ * waiting. The bitmap is let go of at once and the texture keeps its <img> (three asks for it again after a lost context or a dispose).
+ *   AFKPics.send(R, list) -> true when every texture in the list is on R's card (those sent are taken out of the list); call it each frame
+ *   AFKPics.linked(R, mats) -> true when the shaders of these materials are linked and their uniforms asked for. (That question waits for all
+ *                            the card has been given so far: asked in the frame that first draws them, right behind their pictures, it took 30-120 ms)
+ *   AFKPics.frame(busy)      a new frame begins (scene3d); busy: this frame has long work of its own, nothing is sent in it
+ * (Only pictures three turns the right way up, flipY, as all of the game's: a bitmap is made turned already. Others go the old way.)
+ * No fetch and no worker: the page also runs from a file and under a policy that forbids both. */
+(function () {
+  'use strict';
+  var FLY = 0, MOST = 6, left = 4, can = null, N = 0, BMP = new Map();   // (MOST: bitmaps on their way or waiting at once, 16 MB each at 2048 px)
+  var OPT = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  // (a browser that does not know the options would send every picture upside down: asked once, with a picture of two rows)
+  function check() {
+    can = false; if (!window.createImageBitmap || !window.Blob) return;
+    try {
+      var d = new ImageData(1, 2); d.data.set([255, 0, 0, 255, 0, 0, 255, 255]);
+      createImageBitmap(d, OPT).then(function (b) { var c = document.createElement('canvas'); c.width = 1; c.height = 2; var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); var q = x.getImageData(0, 0, 1, 1).data; can = q[2] > 200 && q[0] < 50; b.close(); }, function () {});
+    } catch (e) { /* the old way then */ }
+  }
+  function blob(src) {
+    var m = /^data:([^;,]+);base64,/.exec(src.slice(0, 80)); if (!m) return null; var s = src.slice(m[0].length), u;
+    if (Uint8Array.fromBase64) u = Uint8Array.fromBase64(s); else { var bin = atob(s), n = bin.length; u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i); }
+    return new Blob([u], { type: m[1] });
+  }
+  function onCard(R, t) { var q = R.properties.get(t); return q.__version === t.version && !!q.__webglTexture; }
+  function small(im) { return (im.naturalWidth || im.width || 0) * (im.naturalHeight || im.height || 0) < 70000; }
+  function decode(t) {
+    var im = t.image, st = { b: null, bad: false }, B = null; BMP.set(t, st);
+    try { B = blob(im.src); } catch (e) { /* below */ } if (!B) { st.bad = true; return; }
+    FLY++; createImageBitmap(B, OPT).then(function (b) { st.b = b; st.at = performance.now(); }, function () { st.bad = true; FLY--; });   // (bad: the old way)
+  }
+  function put(R, t) {
+    var st = BMP.get(t), b = st && st.b, im = t.image, t0 = performance.now(); BMP.delete(t);
+    try { if (b) t.source.data = b; R.initTexture(t); } catch (e) { /* when it is drawn */ } finally { if (b) { t.source.data = im; b.close(); FLY--; } }
+    left -= Math.max(1.5, performance.now() - t0);
+  }
+  function send(R, list) {
+    for (var i = 0, asked = false; i < list.length; i++) {
+      var t = list[i], st = BMP.get(t); if (!t.image || !t.version || onCard(R, t)) { list.splice(i--, 1); continue; }
+      if (st && !st.bad) { if (st.b && left > 0) { put(R, t); list.splice(i--, 1); } continue; }
+      if (left <= 0) continue;
+      if (!st && can && t.flipY && !t.premultiplyAlpha && t.image instanceof HTMLImageElement && !small(t.image) && t.image.src.slice(0, 5) === 'data:') { if (FLY < MOST && !asked) { asked = true; decode(t); left -= 1.5; } continue; }
+      put(R, t); list.splice(i--, 1);
+    }
+    return !list.length;
+  }
+  var READ = new WeakSet();
+  function linked(R, mats) {
+    for (var i = 0, ok = true; i < mats.length; i++) {
+      var p = R.properties.get(mats[i]).currentProgram; if (!p || READ.has(p)) continue;
+      if (p.isReady && !p.isReady()) { ok = false; continue; }
+      if (left <= 0) return false; var t0 = performance.now(); try { p.getUniforms(); p.getAttributes(); } catch (e) { /* when it is drawn */ } READ.add(p); left -= performance.now() - t0;
+    }
+    return ok;
+  }
+  // (a bitmap whose place or figure went away before it was sent is let go of)
+  function sweep() { var now = performance.now(); BMP.forEach(function (st, t) { if (st.b && now - st.at > 4000) { BMP.delete(t); st.b.close(); FLY--; } }); }
+  function frame(busy) { left = busy ? 0 : 4; if (FLY && ++N % 60 === 0) sweep(); }
+  check();
+  window.AFKPics = { send: send, linked: linked, frame: frame, get flying() { return FLY; }, get can() { return can; } };
 })();
