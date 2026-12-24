@@ -6,7 +6,7 @@
 'use strict';
 const H = require('./harness.js');
 const A = process.argv.slice(2).filter((x) => !x.startsWith('--')), arg = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? +a.slice(k.length + 3) : d; };
-const ALL = ['woodcutting', 'mining', 'smithing', 'woodworking', 'fishing', 'cooking', 'alchemy', 'tailoring', 'jewelcrafting', 'leatherworking'];
+const ALL = ['woodcutting', 'herbalism', 'mining', 'smithing', 'woodworking', 'fishing', 'cooking', 'alchemy', 'tailoring', 'jewelcrafting', 'leatherworking'];
 (async () => {
   const { browser, page, errors } = await H.open();
   try {

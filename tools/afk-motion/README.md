@@ -186,3 +186,4 @@ slow and at the recorded pace in the blow. `node tools/afk-motion/stall.js [trad
 strokes and reads the arms after each (--fresh: tables arriving in the middle of strokes). `node tools/afk-motion/start.js [--cls= --trades= --again]` times a trade
 picked to its first blow. What a clip does not say must not stay from the clip before it: test a new clip after another trade too, not only on a new hero.
 `node tools/afk-motion/tables.js [trades] [classes]` makes the tables again and again: they must come out the same whenever they are begun.
+The trade's `pole` (or `stir.pole`) is the free left hand's elbow, kept there; without one it is sought. Hips give a short arm up to 7 cm in a clip without `plant`, 3 cm with it.

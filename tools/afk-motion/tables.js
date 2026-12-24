@@ -4,7 +4,7 @@
 'use strict';
 const H = require('./harness.js');
 const A = process.argv.slice(2).filter((x) => !x.startsWith('--')), T = +((process.argv.find((x) => x.startsWith('--times=')) || '=8').split('=')[1]);
-const ALL = ['mining', 'smithing', 'woodworking', 'fishing', 'cooking', 'alchemy', 'tailoring', 'jewelcrafting', 'leatherworking'];
+const ALL = ['herbalism', 'mining', 'smithing', 'woodworking', 'fishing', 'cooking', 'alchemy', 'tailoring', 'jewelcrafting', 'leatherworking'];
 (async () => {
   const { browser, page, errors } = await H.open();
   try {

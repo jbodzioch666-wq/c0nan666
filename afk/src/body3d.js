@@ -754,6 +754,7 @@
       var ax = at.clone().sub(SO.S).normalize().applyQuaternion(SO.Fq.clone().invert());
       if (!S || S.of !== c) S = H.sw = { of: c, psi: 0, goal: 0, sg: thumb || 1, n: 0, fresh: true };
       L.fist = c; NB = !line && H.work && H.work.c === c && H.work.mid || 0;
+      if (fix === 'pole') { solveArm(L, at, null, pole, 16); SO.e0.copy(SO.e); }   // (the elbow as `pole` has it, and sought from the arm with a straight wrist: the same answer whatever the arm did before)
       var sg = S.sg, full = 1, tq = new T.Quaternion(), turned = function (e, q) { if (!dir) return q.copy(e); aimHand(e, q, la, dir, sg, fix ? roll : undefined); return full === 1 ? q : q.copy(tq.copy(e).slerp(q, full)); };
       var go = function (psi, f) {   // (f: how much of the turn; 1 all of it)
         full = f == null ? 1 : f; var err = solveArm(L, at, turned, pw.copy(p0).applyAxisAngle(ax, psi).toArray(), 16);
