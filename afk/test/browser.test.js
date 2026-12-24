@@ -2116,7 +2116,7 @@ test('hero-body-lantern', async () => {
 });
 // the new-game screen's pictures
 test('hero-body-portraits', async () => {
-  await bodyKit();
+  await ensure(); await page.reload(); await waitFn(page, () => !!window.__afk, null, 60000); await bodyKit();   // (fresh: a part before this takes the Vowblade's body away for a moment, and a picture taken then would be kept)
   // the eight heroes of the new-game screen: every row and big picture is the class's own realistic body, the big ones with the face clear of
   // held gear (data-face: the share of the face's screen box behind a bow, a hammer or a shield)
   await page.evaluate(() => __afk.ui.showNewGame());
