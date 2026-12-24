@@ -24,6 +24,7 @@
  *     sync: function (P, data, was) {},              the state (ui.placeData(id): plain JSON) changed; was: the data before, null the first time
  *     update: function (P, dt) {},                   every frame
  *     drift: 0.05 })                                 how far the camera sways (radians)
+ *     (a spot may bring narrow: { cam, fit } for a banner less than twice as wide as high, a phone's. hazard: the level steam and sparks run at)
  *
  *   P  (one a showing; all it makes is freed when the place goes)
  *     P.T, P.S, P.D3, P.M (units a metre, 0.4914), P.group, P.t (seconds shown), P.focus (the spot), P.data, P.cam {x, y, z, tx, ty, tz}
@@ -40,6 +41,11 @@
  *     P.creature(name | entry, {x, z, yaw, scale, clip, ghost}) -> the same
  *     P.label(text, {x, y, z}, cls) -> {el, set(text), at(x, y, z), remove()}      words over the banner
  *     P.once(key, fn)         fn() the first time only            P.burst(x, y, z, col, n, k)
+ *     A place that shows one of several rooms at a time (house3d.js):
+ *     P.spot                  the spot really shown while P.focus is only asked for (null: the focus)     P.light, P.aisle   in place of the def's own
+ *     P.push                  the camera moved sideways by so much (units)                                P.cut([x, z])      camera and lights at the spot at once, the hero coming in from there
+ *     P.snap(fn)              the picture just drawn is laid over the banner, then fn()                   P.fade(k, grow, dir)   how much of it is left (0: gone)
+ *     P.free(obj, keep)       out and freed now, not with the place (keep: a Set of materials that stay)
  * ========================================================================== */
 (function () {
   'use strict';
@@ -80,7 +86,7 @@
 
     function makeP(d) {
       var root = new T.Group(); root.name = 'afkPlace:' + d.id;
-      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], n0: 0, busy: env.busy, figs: [], labels: [], gone: [], pend: 0, wait: [], show: [], done: {}, onceKeys: {}, dead: false };
+      var p = { T: T, S: S, D3: D3, M: UPM, group: root, t: 0, focus: null, data: null, cam: null, def: d, anims: [], lamps: [], n0: 0, spot: null, light: null, aisle: null, push: 0, busy: env.busy, figs: [], labels: [], gone: [], pend: 0, wait: [], show: [], done: {}, onceKeys: {}, dead: false };
       function set(o3, o) {
         o3.position.set(o.x || 0, o.y || 0, o.z || 0); if (o.rot) o3.rotation.y = o.rot;
         if (o.scale != null) { if (Array.isArray(o.scale)) o3.scale.set(o.scale[0], o.scale[1], o.scale[2]); else o3.scale.setScalar(o.scale); }
@@ -120,6 +126,18 @@
         return h;
       };
       p.take = function (h) { if (!h || h.userData.taken) return; h.userData.taken = true; if (h.parent) h.parent.remove(h); p.gone.push(h); };
+      p.free = function (h, keep) {
+        if (!h || h.userData.taken) return; h.userData.taken = true; if (h.parent) h.parent.remove(h); if (h.userData.afkShared) return;
+        var sh = []; h.traverse(function (m) { if (m.userData.afkShared && (!m.parent || !m.parent.userData.afkShared)) sh.push(m); }); sh.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.userData.free) m.userData.free(); });
+        h.traverse(function (m) {
+          if (m.isSprite) { m.material.map = null; m.material.dispose(); return; }
+          if (!m.geometry) return; m.geometry.dispose(); if (m.isInstancedMesh) m.dispose();
+          (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { if (!mt || mt.userData.keep || keep && keep.has(mt)) return; ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && !mt[k].userData.keep) mt[k].dispose(); }); if (mt.isShaderMaterial) for (var u in mt.uniforms) { var tx = mt.uniforms[u].value; if (tx && tx.isTexture && !tx.userData.keep) tx.dispose(); } mt.dispose(); });
+        });
+      };
+      p.cut = function (from) { cs = null; hero.spot = from ? 'door' : null; hero.walk = false; hero.st = null; if (from) { hero.x = from[0]; hero.z = from[1]; } pool.forEach(function (q) { q.afk = null; q.f = 0; }); p.cutL = true; };
+      p.snap = function (fn) { p.after = fn; };
+      p.fade = function (k, grow, dir) { if (env.fade) { var s = env.fade.style; s.opacity = k; s.display = k > 0 ? '' : 'none'; s.transformOrigin = dir > 0 ? '100% 55%' : '0% 55%'; s.transform = grow > 1 ? 'scale(' + grow.toFixed(4) + ')' : ''; } };
       p.lamp = function (x, y, z, col, k, dist, fl) {
         var l = { x: x, y: y, z: z, col: col, k: k, base: k, dist: dist || 3, fl: fl || 0, on: true, ph: p.lamps.length * 1.7, L: { position: new T.Vector3(x, y, z) } };
         p.lamps.push(l); return l;
@@ -177,12 +195,12 @@
         var w = P.wait[i];
         if (w.hold.userData.taken) { P.wait.splice(i--, 1); P.pend--; continue; }
         if (w.st === 0) {
-          // (a mesh at a time, and only a material not asked for yet: one new program a frame)
+          // (a mesh at a time, and only a material not asked for yet: new programs for no more than a few ms a frame)
           if (!w.list) { w.list = []; w.mats = []; w.o3.traverse(function (m) { if (m.material) w.list.push(m); }); }
           var asked = false;
-          while (w.list.length && !asked) { var me = w.list.shift(); (Array.isArray(me.material) ? me.material : [me.material]).forEach(function (mt) { var k = mt.uuid + (me.isSkinnedMesh ? 's' : ''); if (P.done[k]) { w.mats.push(mt); return; } P.done[k] = true; asked = true; try { R.compile(me, cam, scene); w.mats.push(mt); } catch (e) { /* when it is drawn */ } }); }
+          while (w.list.length && (!asked || performance.now() - t0 < 2.5)) { var me = w.list.shift(); (Array.isArray(me.material) ? me.material : [me.material]).forEach(function (mt) { var k = mt.uuid + (me.isSkinnedMesh ? 's' : ''); if (P.done[k]) { w.mats.push(mt); return; } P.done[k] = true; asked = true; try { R.compile(me, cam, scene); w.mats.push(mt); } catch (e) { /* when it is drawn */ } }); }
           if (w.list.length) break;
-          if (asked) { w.st = 0.5; break; }
+          if (asked) { w.st = 0.5; if (performance.now() - t0 > 2.5) break; i--; continue; }
           w.st = 0.5;
         }
         if (w.st === 0.5) {
@@ -220,7 +238,7 @@
     }
     function hide() {
       if (!P) return;
-      var p = P; P = null; def.live = null; def = null; p.dead = true;
+      var p = P; P = null; def.live = null; def = null; p.dead = true; p.fade(0);
       p.figs.slice().forEach(function (H) { env.drop(H.f); }); p.labels.slice().forEach(function (l) { l.el.remove(); });
       pool.forEach(function (q) { q.L.intensity = 0; q.afk = null; });
       // (shapes that belong to others - a prop's shared mesh, the soft shadow - are taken out before the rest is freed)
@@ -233,7 +251,7 @@
       });
       if (p.group.parent) p.group.parent.remove(p.group);
     }
-    function spotOf() { return def && (def.spots[P.focus] || def.spots[def.first] || def.spots[Object.keys(def.spots)[0]]); }
+    function spotOf() { return def && (def.spots[P.spot || P.focus] || def.spots[def.first] || def.spots[Object.keys(def.spots)[0]]); }
     function focus(f) { if (P) P.focus = f && def.spots[f] ? f : def.first || Object.keys(def.spots)[0]; }
     function sync(data) {
       if (!P || !data) return; var s = JSON.stringify(data); if (s === dataStr) return;
@@ -248,7 +266,7 @@
       on.forEach(function (l) { l.s = Math.hypot(l.x - cs.tx, (l.z - cs.tz) * 0.5) / Math.sqrt(0.3 + l.k) - (pool.some(function (q) { return q.afk === l; }) ? 0.12 : 0); });
       on.sort(function (a, b) { return a.s - b.s; }); var top = on.slice(0, pool.length);
       pool.forEach(function (q) {
-        q.f = q.f || 0;
+        q.f = P.cutL ? 1 : q.f || 0; if (P.cutL) q.afk = top[pool.indexOf(q)] || null;
         if (q.afk && top.indexOf(q.afk) >= 0) { q.f = Math.min(1, q.f + dt / 0.3); }
         else { q.f = Math.max(0, q.f - dt / 0.2); if (q.f <= 0) { q.afk = null; for (var i = 0; i < top.length; i++) if (!pool.some(function (r) { return r.afk === top[i]; })) { q.afk = top[i]; break; } } }
         var l = q.afk; if (!l) { q.L.intensity = 0; return; }
@@ -256,20 +274,21 @@
         var t = P.t, fk = 1 + l.fl * (0.55 * Math.sin(t * 11 + l.ph) + 0.3 * Math.sin(t * 17.3 + l.ph * 2) + 0.15 * Math.sin(t * 29 + l.ph));
         q.L.intensity = l.k * q.f * fk;
       });
+      P.cutL = false;
     }
 
     // ---- the camera: along the spot's own line, as far off as what must be seen (fit) needs in the part of the banner that is free
     function camera(dt, cam, w, h, fov, free) {
-      var sp = spotOf(), c = sp.cam, tan = Math.tan(fov * Math.PI / 360), D = Math.hypot(c.x - c.tx, c.y - c.ty, c.z - c.tz) || 1, k = 1;
+      var sp = spotOf(); if (sp.narrow && w < h * 2) sp = sp.narrow; var c = sp.cam, tan = Math.tan(fov * Math.PI / 360), D = Math.hypot(c.x - c.tx, c.y - c.ty, c.z - c.tz) || 1, k = 1;
       var fw = Math.max(0.2, free.x1 - free.x0), fh = Math.max(0.2, free.y1 - free.y0);
       if (sp.fit) k = Math.max(sp.fit[0] / (2 * tan * (w / h) * fw), sp.fit[1] / (2 * tan * fh)) / D;
       var want = { x: c.tx + (c.x - c.tx) * k, y: c.ty + (c.y - c.ty) * k, z: c.tz + (c.z - c.tz) * k, tx: c.tx, ty: c.ty, tz: c.tz }, ox = (free.x0 + free.x1) / 2, oy = (free.y0 + free.y1) / 2;
       if (!cs) { cs = want; off.x = ox; off.y = oy; }
       var far = Math.hypot(want.tx - cs.tx, want.tz - cs.tz), a = 1 - Math.exp(-dt * (far > 3 ? 2.4 : 3.2));
-      for (var q in want) cs[q] += (want[q] - cs[q]) * a;
+      P.near = Math.abs(want.tx - cs.tx) < 0.3; for (var q in want) cs[q] += (want[q] - cs[q]) * a;
       off.x += (ox - off.x) * a; off.y += (oy - off.y) * a;
       var dr = def.drift == null ? 0.05 : def.drift, yaw = dr * Math.sin(P.t * 0.13), dx = cs.x - cs.tx, dz = cs.z - cs.tz, br = 1 + 0.01 * Math.sin(P.t * 0.23);
-      cam.fov = fov; cam.position.set(cs.tx + (dx * Math.cos(yaw) + dz * Math.sin(yaw)) * br, cs.y, cs.tz + (dz * Math.cos(yaw) - dx * Math.sin(yaw)) * br); cam.lookAt(cs.tx, cs.ty, cs.tz);
+      cam.fov = fov; cam.position.set(cs.tx + P.push + (dx * Math.cos(yaw) + dz * Math.sin(yaw)) * br, cs.y, cs.tz + (dz * Math.cos(yaw) - dx * Math.sin(yaw)) * br); cam.lookAt(cs.tx + P.push, cs.ty, cs.tz);
       cam.setViewOffset(w, h, (0.5 - off.x) * w, (0.5 - off.y) * h, w, h); cam.updateMatrixWorld(true);
       P.cam = cs;
       return { cx: cs.tx, cz: cs.tz, ly: cs.ty, D: cam.position.distanceTo(V.set(cs.tx, cs.ty, cs.tz)), yaw: 0 };
@@ -283,7 +302,7 @@
       else if (hero.spot !== key) {
         // (out the way they came in - a stand's `via`, points from the aisle to it - along the aisle, and in to the new place; the way from far off
         // starts just out of view)
-        var dx0 = st.x - hero.x, lim = dx0 > 0 ? 1.95 : 1.7, ai = def.aisle, far = Math.abs(dx0) > lim, pts = [], old = hero.st || st, inn = st.via || [];
+        var dx0 = st.x - hero.x, lim = dx0 > 0 ? 1.95 : 1.7, ai = P.aisle != null ? P.aisle : def.aisle, far = Math.abs(dx0) > lim, pts = [], old = hero.st || st, inn = st.via || [];
         if (far) { hero.x = st.x - Math.sign(dx0) * lim; hero.z = ai != null ? ai : st.z; } else if (!hero.walk) (old.via || []).slice().reverse().forEach(function (q) { pts.push(q); });
         if (ai != null) { var fr = pts.length ? pts[pts.length - 1] : [hero.x, hero.z], to = inn.length ? inn[0] : [st.x, st.z]; if (Math.abs(to[0] - fr[0]) > 0.3 || inn.length) { pts.push([fr[0] + Math.sign(to[0] - fr[0]) * Math.min(Math.abs(to[0] - fr[0]), Math.abs(ai - fr[1])) * 0.6, ai]); pts.push([to[0], ai]); } }
         inn.forEach(function (q) { pts.push(q); }); pts.push([st.x, st.z]);
@@ -316,7 +335,8 @@
       if (!P) return; P.t += dt; if (!primed) { if (++P.n0 > 2 && !env.busy()) prime(R, cam); }
       P.group.visible = env.SC ? env.SC.ready : true;
       // (a few pieces a frame are drawn for the first time, not a whole house in one)
-      for (var s = 0; P.group.visible && P.show.length && s < 4; s++) { var o3 = P.show.shift(); o3.visible = true; P.pend--; if (o3.userData.big) break; }
+      // (into a group that is not seen as many as there are: they cost nothing yet; small ones a dozen, as long as they are few points)
+      for (var s = 0, np = 0; P.group.visible && P.show.length && s < 14 && np < 26000; s++) { var o3 = P.show.shift(), seen = true, q0; for (q0 = o3.parent; q0; q0 = q0.parent) if (!q0.visible) seen = false; o3.visible = true; P.pend--; if (o3.userData.big) break; if (seen) o3.traverse(function (m) { if (m.geometry && m.geometry.attributes.position) np += m.geometry.attributes.position.count; }); else s--; }
       for (var i = 0; i < P.anims.length; i++) P.anims[i](P.t, dt);
       P.figs.forEach(function (H) {
         if (H.show === false && !H.wait) { H.f.h.object3D.visible = false; H.acc = 0; return; }   // (out of sight: at rest)
@@ -328,6 +348,15 @@
       if (cs) lamps(dt);
       if (P.wait.length && !env.busy()) pump(R, cam);   // (after the figures: a frame that read a hand has no pictures sent in it)
       try { if (def.update) def.update(P, dt); } catch (e) { P.once('updErr', function () { console.warn('place ' + def.id + ' update: ' + (e && e.stack || e)); }); }
+    }
+    // the picture just drawn laid over the banner (P.snap): what is changed under it is not seen changing
+    function after(R) {
+      if (!P || !P.after) return; var fn = P.after, c = env.fade, g = R.domElement; P.after = null;
+      if (!c) { c = env.fade = document.createElement('canvas'); c.className = 'placefade'; c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'; }
+      if (c.parentNode !== env.overlay) env.overlay.insertBefore(c, env.overlay.firstChild);
+      if (c.width !== g.width || c.height !== g.height) { c.width = g.width; c.height = g.height; }
+      try { c.getContext('2d').drawImage(g, 0, 0); P.fade(1); } catch (e) { P.fade(0); }
+      fn();
     }
     // the words over the place: whole inside the banner, clear of the cards and boxes on it and of one another
     var boxes = [], boxAt = 0;
@@ -354,7 +383,7 @@
       return { id: def.id, focus: P.focus, ready: !!(P.group.visible && P.data && !P.pend), pending: P.pend, meshes: n, lamps: P.lamps.filter(function (l) { return l.on; }).length, lit: pool.filter(function (q) { return q.afk; }).length, figures: P.figs.length,
         cam: cs ? { tx: +cs.tx.toFixed(2), z: +cs.z.toFixed(2) } : null, hero: { x: +hero.x.toFixed(2), z: +hero.z.toFixed(2), walk: hero.walk }, extra: def.info ? def.info(P) : null };
     }
-    return { show: show, hide: hide, focus: focus, sync: sync, frame: frame, camera: camera, labels: labels, heroStep: heroStep, info: info, get P() { return P; }, get def() { return def; } };
+    return { show: show, hide: hide, focus: focus, sync: sync, frame: frame, after: after, light: function () { return P && P.light || def && def.light || null; }, camera: camera, labels: labels, heroStep: heroStep, info: info, get P() { return P; }, get def() { return def; } };
   }
 
   window.AFKPlaces = { add: add, get: function (id) { return DEFS[id] || null; }, ids: function () { return Object.keys(DEFS); }, create: create, UPM: UPM };

@@ -1965,6 +1965,7 @@ function create(o) {
         return m;
       },
       add: own,
+      into(g, fn) { const w = c.into; c.into = g; try { return fn(); } finally { c.into = w; } },   // (Depthcrawl AFK: what fn adds goes into g: the rooms of a house3d.js)
       ground(g) {
         const st = g.step || 0.5, nx = Math.max(1, Math.round((g.x1 - g.x0) / st)), nz = Math.max(1, Math.round((g.z1 - g.z0) / st));
         const geo = new T.PlaneGeometry(g.x1 - g.x0, g.z1 - g.z0, nx, nz); geo.rotateX(-Math.PI / 2); geo.translate((g.x0 + g.x1) / 2, 0, (g.z0 + g.z1) / 2);

@@ -462,8 +462,8 @@
       if (key !== ctxKey) {
         if (TR) TR.set(null); if (PT) PT.set(null); if (QY) QY.set(null); if (window.AFKFinecraft) window.AFKFinecraft.set(null); if (window.AFKSanctum) window.AFKSanctum.set(null); if (window.AFKCookery) window.AFKCookery.set(null);
         ctxKey = key; if (inPlace()) leavePlace(); ctx = c; region = 'place:' + c.id;
-        setLight(d.light || LIGHT.human); PL.show(c.id);
-        if (SC) { SC.setRegion(region); SC.setHazard(0); }
+        PL.show(c.id); setLight(plcLight = PL.light() || LIGHT.human);
+        if (SC) { SC.setRegion(region); SC.setHazard(d.hazard || 0); }
         setStation(null, 1); if (foe) removeFoe(true); while (corpses.length) dropFig(corpses.pop()); sched.length = 0;
         for (var i = 0; i < arrows.length; i++) { arrows[i].busy = false; arrows[i].g.visible = false; }
         for (var j = 0; j < texts.length; j++) texts[j].el.remove(); texts.length = 0;
@@ -477,7 +477,7 @@
       // what it froze stays frozen)
       scene.matrixAutoUpdate = !d.still; PL.focus(c.focus);
     }
-    var plcKey = '', plcLook = '';
+    var plcKey = '', plcLook = '', plcLight = null;
     function leavePlace() { PL.hide(); plcLook = ''; scene.matrixAutoUpdate = true; cam.clearViewOffset(); camS = null; homeWork = null; if (hero) { homePose(hero, null); hero.work = null; if (WK) WK.detach(hero); hero.placeClip = null; hero.h.object3D.visible = true; if (hero.ready && alive(hero)) hero.h.play('idle'); } }
     // the hero in a place, laid over DC3D's idle after it has posed (the breath and the looks about stay): 'ease' the arms hanging (DC3D holds
     // them out for a weapon), 'sit' on a seat (hp.seat, units; hp.foot: how high the feet rest), 'walk' (hp.ph: the steps taken - the feet stand
@@ -1088,7 +1088,7 @@
       sun.position.copy(sunDir).multiplyScalar(10).add(target.position);
       var sc = sun.shadow.camera, Rr = inPlace() && PL.def && PL.def.shadow || 6; sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 0.5; sc.far = 24; sc.updateProjectionMatrix();
       if (L.torch) L.torch.position.set(cs.cx - 1.8, 1.6, cs.cz + 1.4);
-      if (PL && inPlace()) PL.frame(dt, R, cam);
+      if (PL && inPlace()) { PL.frame(dt, R, cam); var pl = PL.light(); if (pl && pl !== plcLight) setLight(plcLight = pl); }   // (a room of its own light)
       if (SC) {
         SC.frame(dt, { camera: cam, D0: cs.D, e: cam.position.y, cx: cs.cx, busy: busy }, R);
         floor.visible = !SC.ready;
@@ -1104,6 +1104,7 @@
       if (FX) FX.update(dt);
       if (R.getContext().isContextLost()) return false;
       R.render(scene, cam);
+      if (inPlace()) PL.after(R);
       updateTexts();
       if (inPlace()) PL.labels(w, h);
       wk.end = performance.now();

@@ -8,6 +8,7 @@
  *                                              guard, swift; none: food, pot). The fish on the boards is the tier's, in its own shape and colours; the
  *                                              flasks hold the draught of that kind, the demijohn, the vials and the heap on the bench are the tier's herb
  *   AFKCookery.hold(trade, piece, house)       each frame of a hero at either trade (work3d.js): what is in the pan or the mortar he holds (not in the house)
+ *   AFKCookery.KITCHEN, .home, .gone                  the kitchen's pieces and stuffs, for the hearth of the hero's own house (house_hearth3d.js)
  *   AFKCookery.info()                          (tests) { shop, tier, kind, dyed, main, herb, held }
  *
  * The rooms, in metres (a man is 1.75; the group is scaled U; x to the right, +z toward us; the back wall at ZB). The hero stands at x 0.8; the
@@ -130,16 +131,23 @@
   // (how much of the hearth's fire, of the window's light reaches a spot)
   const HX = 2.75, HZ = ZB, KX = 5.5, KY = 1.62, KW = 1.5, KH = 1.1, RT = 0.84;
   const lightK = (x, z) => 0.62 + 0.42 * bell(x, 2.3, 2.6) * bell(z, -1.6, 2.6) + 0.4 * bell(x, KX - 0.6, 2.0) * bell(z, -2.4, 2.0) + 0.2 * bell(x, -1.6, 1.8) * bell(z, -3.2, 1.6);
+  // glazed tiles on the wall at zb to the height of a table, cream with a green one here and there; skip: [[from, to]] left out; fine: a green lozenge in every fourth, a border under the rail
+  function* tiles(B, x0, x1, zb, skip, wao, fine) {
+    const s = 0.163; for (let i = 0, x = x0; x < x1 - 0.02; x += s, i++) { if (skip.some(([a, b]) => x > a && x < b)) continue; for (let j = 0; j < 6; j++) { const k = (0.82 + B.R() * 0.26) * wao(x, j * s) * ramp((j + 1) / 3, 0.62), g = j === 5 || (fine ? j === 0 : (i + j) % 4 === 0 && j % 2 === 0), z = zb + 0.02 + B.R() * 0.003; chip(B, g ? 'tileg' : 'tile', s - 0.007, s - 0.007, x + s / 2, (j + 0.5) * s, z, [k, k * (0.97 + 0.04 * B.R()), k * (0.93 + 0.08 * B.R())], { e: 0.007 }); if (fine && !g && (i + j) % 2 === 0) chip(B, 'tileg', 0.066, 0.066, x + s / 2, (j + 0.5) * s, z + 0.004, [k, k, k], { e: 0.003, rz: PI / 4 }); } if (i % 26 === 25) yield; }
+  }
+  // square red clay tiles, trodden pale before the range, dark along the walls; fine: laid in cream and green squares among the red
+  function* cotto(B, x0, x1, zb, z1, lk, fine) {
+    const f = 0.33; let n = 0; for (let z = zb; z < z1; z += f) { const o = fine ? 0 : (n % 2) * f / 2; for (let x = x0 - o, i = 0; x < x1; x += f, i++) { const cx = x + f / 2, cz = z + f / 2, k = lk(cx, cz) * ramp((cz - zb) / 1.2, 0.5) * (0.76 + B.R() * 0.4) * (1 + 0.16 * bell(cx, 0.9, 1.0) * bell(cz, 0.4, 0.9)), u = B.R(), c = fine && (n + i) % 2 === 0; chip(B, c ? 'tilef' : 'cotto', f - 0.012, f - 0.012, cx, (B.R() - 0.5) * 0.004, cz, [k, k * (0.88 + 0.2 * u), k * (0.84 + 0.26 * u)], { rx: -PI / 2 + (B.R() - 0.5) * 0.008, e: 0.009 }); if (c && i % 2 === 0) chip(B, 'tilefg', 0.13, 0.13, cx, 0.004, cz, [k * 1.3, k * 1.3, k * 1.3], { rx: -PI / 2, rz: PI / 4, e: 0.004 }); } if (++n % 4 === 0) yield; }
+  }
   function* kitchenShell(B) {
     const wao = (x, y) => (0.4 + 0.6 * lightK(x, ZB + 0.8)) * (1 - 0.34 * sm(1.9, 3.0, y)) * (1 - 0.3 * bell(x, HX, 1.0) * sm(1.4, 2.6, y));
     B.face('plaster', { to: '+z', a0: X0, a1: X1, b0: 0.98, b1: H, at: ZB, holes: [[KX - KW / 2, KX + KW / 2, KY - KH / 2, KY + KH / 2]], ao: wao }); B.face('plaster', { to: '+x', a0: ZB, a1: 5, b0: 0, b1: H, at: X0, ao: () => 0.55 }); B.face('plaster', { to: '-x', a0: ZB, a1: 5, b0: 0, b1: H, at: X1, ao: () => 0.6 }); yield;
     // glazed tiles to the height of a table, cream with a green one here and there, under a rail of oak
-    B.face('mortar', { to: '+z', a0: X0, a1: X1, b0: 0, b1: 0.98, at: ZB + 0.006, ao: wao }); const s = 0.163;
-    for (let i = 0, x = X0; x < X1; x += s, i++) { if (x > HX - 1.1 && x < HX + 0.9) continue; for (let j = 0; j < 6; j++) { const k = (0.82 + B.R() * 0.26) * wao(x, j * s) * ramp((j + 1) / 3, 0.62), g = j === 5 || (i + j) % 4 === 0 && j % 2 === 0; chip(B, g ? 'tileg' : 'tile', s - 0.007, s - 0.007, x + s / 2, (j + 0.5) * s, ZB + 0.02 + B.R() * 0.003, [k, k * (0.97 + 0.04 * B.R()), k * (0.93 + 0.08 * B.R())], { e: 0.007 }); } if (i % 26 === 25) yield; }
+    B.face('mortar', { to: '+z', a0: X0, a1: X1, b0: 0, b1: 0.98, at: ZB + 0.006, ao: wao }); yield* tiles(B, X0, X1, ZB, [[HX - 1.1, HX + 0.9]], wao);
     B.box('oak', X1 - X0, 0.07, 0.07, (X0 + X1) / 2, 1.01, ZB + 0.04); yield;
     // the floor: square red clay tiles, trodden pale before the range, dark along the walls
     B.face('mortar', { to: '+y', a0: X0, a1: X1, b0: ZB, b1: 6.5, at: -0.014, step: 1, ao: (x, y, z) => 0.62 * lightK(x, z) });
-    const f = 0.33; let n = 0; for (let z = ZB; z < 3.6; z += f) { const o = (n % 2) * f / 2; for (let x = X0 - o; x < X1; x += f) { const cx = x + f / 2, cz = z + f / 2, k = lightK(cx, cz) * ramp((cz - ZB) / 1.2, 0.5) * (0.76 + B.R() * 0.4) * (1 + 0.16 * bell(cx, 0.9, 1.0) * bell(cz, 0.4, 0.9)), u = B.R(); chip(B, 'cotto', f - 0.012, f - 0.012, cx, (B.R() - 0.5) * 0.004, cz, [k, k * (0.88 + 0.2 * u), k * (0.84 + 0.26 * u)], { rx: -PI / 2 + (B.R() - 0.5) * 0.008, e: 0.009 }); } if (++n % 4 === 0) yield; }
+    yield* cotto(B, X0, X1, ZB, 3.6, lightK);
     // the frame, old dark oak: posts, a rail, ties, joists
     for (const x of [X0 + 0.12, -3.05, 0.02, 4.32, 6.75, X1 - 0.12]) B.box('beam', 0.2, H - 1.04, 0.16, x, 1.04 + (H - 1.04) / 2, ZB + 0.09);
     B.box('beam', X1 - X0, 0.18, 0.16, (X0 + X1) / 2, 2.52, ZB + 0.09); for (const x of [-3.05, 0.02, 4.32, 6.75]) { B.box('beam', 0.2, 0.22, 6.6, x, 2.74, ZB + 3.3); B.box('beam', 0.11, 0.66, 0.11, x, 2.42, ZB + 0.42, 0.8); }
@@ -148,21 +156,9 @@
     // the back door, two broad planks high, its straps and ring
     B.box('beam', 1.16, 2.1, 0.1, -4.75, 1.05, ZB + 0.05); for (let i = 0; i < 5; i++) B.box('old', 0.186, 1.96, 0.05, -5.14 + i * 0.195, 0.99, ZB + 0.11); for (const y of [0.45, 1.6]) { B.box('iron', 0.8, 0.05, 0.012, -4.86, y, ZB + 0.142); for (let i = 0; i < 4; i++) B.sph('iron', 0.013, -5.18 + i * 0.2, y, ZB + 0.15, null, { seg: 7 }); } B.tor('iron', 0.05, 0.008, -4.42, 1.05, ZB + 0.16);
   }
-  // the hearth's inside: logs on their dogs, embers, the crane with the iron pot; on the mantel and round it
-  function* hearthThings(B) {
-    const z = HZ + 0.42; for (const s of [-1, 1]) { B.box('iron', 0.03, 0.03, 0.5, HX + s * 0.27, 0.2, z); B.cyl('iron', 0.013, 0.018, 0.34, HX + s * 0.27, 0.25, z + 0.24); B.sph('iron', 0.028, HX + s * 0.27, 0.44, z + 0.24); }
-    billet(B, HX - 0.02, 0.27, z - 0.08, 0.74, 0.055, 0.1); billet(B, HX + 0.03, 0.265, z + 0.09, 0.7, 0.05, -0.08); billet(B, HX, 0.36, z, 0.66, 0.045, 0.3, 0.05); coals(B, HX, 0.1, z, 0.42, 0.24, 120, 0.72); yield;
-    B.cyl('iron', 0.012, 0.012, 0.9, HX - 0.5, 0.5, z + 0.16); B.box('iron', 0.56, 0.022, 0.016, HX - 0.23, 0.9, z + 0.16); for (let i = 0; i < 4; i++) B.tor('iron', 0.016, 0.0035, HX + 0.02, 0.87 - i * 0.026, z + 0.16, 0, i % 2 ? PI / 2 : 0, 0, null, { seg: 10, sc: [0.8, 1.25, 1] });
-    B.lathe('iron', [[0, 0], [0.09, 0.004], [0.15, 0.05], [0.172, 0.12], [0.16, 0.19], [0.168, 0.215], [0.158, 0.218], [0.148, 0.19], [0.14, 0.17], [0, 0.165]], HX + 0.02, 0.5, z + 0.16, 30); B.tor('iron', 0.155, 0.006, HX + 0.02, 0.7, z + 0.16, 0, 0, 0, PI, { seg: 20, sc: [1, 0.55, 1] }); yield;
-    // the mantel: pewter plates, jugs, candlesticks
-    const my = 1.31, mz = HZ + 0.84; for (const [x, r] of [[-0.36, 0.1], [-0.12, 0.12], [0.13, 0.1]]) B.lathe('steel', [[0, 0], [r * 0.66, 0.003], [r * 0.74, 0.012], [r, 0.018], [r, 0.022], [r * 0.7, 0.017], [0, 0.007]], HX + x, my + r, mz - 0.06, 26, PI / 2 - 0.2); B.jar(HX + 0.4, my, mz, 0.07, 0.17, 'glazed'); B.mug(HX + 0.62, my, mz, 0.04, 0.1, 'steel'); B.bottle(HX - 0.62, my, mz, 0.04, 0.2, 'clay'); B.candle(HX - 0.84, my, mz, 0.13, 'stick', 'brass'); B.candle(HX + 0.85, my, mz, 0.1, 'stick', 'brass'); yield;
-    // before it: irons, bellows, a kettle set down on the slab, a basket of split logs
-    B.tilt(HX + 0.98, 0, HZ + 1.0, -0.16, 0, 0.06, () => { for (const x of [-0.05, 0.05]) { B.cyl('iron', 0.007, 0.008, 0.82, x, 0.43, 0); B.sph('brass', 0.017, x, 0.85, 0); } B.box('iron', 0.1, 0.12, 0.006, -0.05, 0.06, 0.006); });
-    B.at(HX - 0.72, 0.07, HZ + 1.06, 0.5, () => { B.lathe('copper', [[0, 0], [0.1, 0], [0.125, 0.03], [0.12, 0.1], [0.07, 0.15], [0.05, 0.155], [0.045, 0.17], [0.012, 0.18], [0.016, 0.2], [0, 0.205]], 0, 0, 0, 28); taper(B, 'copper', [[0.1, 0.06, 0], [0.16, 0.1, 0], [0.18, 0.15, 0], [0.21, 0.165, 0]], (t) => 0.022 - 0.011 * t, 1, { n: 12 }); B.tor('iron', 0.09, 0.006, 0, 0.14, 0, 0, 0, 0, PI, { seg: 18, sc: [1, 1.35, 1] }); });
-    B.basket(HX - 1.42, 0, HZ + 0.68, 0.27, 0.26); for (let i = 0; i < 9; i++) B.tilt(HX - 1.42 + ((i % 3) - 1) * 0.12, 0.3 + (i % 2) * 0.05, HZ + 0.62 + Math.floor(i / 3) * 0.1 - 0.08, 0.5 + B.R() * 0.25, 0, (B.R() - 0.5) * 0.7, () => { B.cyl('bark', 0.04, 0.045, 0.46, 0, 0, 0, 0, B.R() * 6, 0, { seg: 7 }); B.cyl('pale', 0.037, 0.037, 0.005, 0, 0.231, 0, 0, 0, 0, { seg: 7 }); }); yield;
-  }
+  const TX = 5.3, TZ = -1.95, TH = 0.8;
   // a copper pan hung by its handle, its inside tinned
-  const hungPan = (B, x, y, z, r) => { B.lathe('copper', [[0, 0], [r * 0.93, 0], [r, 0.01], [r * 1.03, r * 0.42], [r * 1.05, r * 0.43], [r * 1.0, r * 0.43], [r * 0.96, 0.016], [0, 0.007]], x, y - r - 0.24, z, 30, PI / 2); B.box('iron', 0.02, 0.26, 0.007, x, y - 0.12, z + r * 0.4, 0.06); B.tor('iron', 0.015, 0.0035, x, y + 0.005, z + r * 0.4 - 0.008, 0, 0, 0, null, { seg: 12 }); };
+  const hungPan = (B, x, y, z, r, m) => { B.lathe(m || 'copper', [[0, 0], [r * 0.93, 0], [r, 0.01], [r * 1.03, r * 0.42], [r * 1.05, r * 0.43], [r * 1.0, r * 0.43], [r * 0.96, 0.016], [0, 0.007]], x, y - r - 0.24, z, 30, PI / 2); B.box('iron', 0.02, 0.26, 0.007, x, y - 0.12, z + r * 0.4, 0.06); B.tor('iron', 0.015, 0.0035, x, y + 0.005, z + r * 0.4 - 0.008, 0, 0, 0, null, { seg: 12 }); };
   const cloves = (B, m, x, y, z, n, r, c) => { B.cyl('straw', 0.009, 0.006, n * r * 0.62 + 0.12, x, y - (n * r * 0.62 + 0.12) / 2, z, 0, 0, 0, { seg: 5 }); for (let i = 0; i < n; i++) { const a = i * 2.4, k = 0.86 + B.R() * 0.3; B.lathe(m, [[0, 0], [r * 0.55, r * 0.06], [r, r * 0.6], [r * 0.86, r * 1.15], [r * 0.3, r * 1.6], [r * 0.12, r * 2.1], [0, r * 2.15]], x + Math.cos(a) * r * 0.8, y - 0.16 - i * r * 0.62, z + Math.sin(a) * r * 0.8, 12, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5, { col: c.map((v) => v * k) }); } };
   const plate = (B, x, y, z, r, rx) => { B.lathe('glazed', [[0, 0], [r * 0.6, 0.002], [r * 0.7, 0.011], [r, 0.02], [r, 0.024], [r * 0.7, 0.016], [0, 0.007]], x, y, z, 28, rx, 0, 0, { col: [2.6, 2.1, 2.2] }); B.lathe('tileg', [[r * 0.8, 0.0165], [r * 0.93, 0.0215], [r * 0.93, 0.0235], [r * 0.8, 0.0185]], x, y, z, 28, rx); };
   function cabbage(B, x, y, z, r) { const T = B.T; for (let k = 0; k < 3; k++) for (let i = 0; i < 5; i++) { const g = new T.SphereGeometry(r * (0.84 + k * 0.1), 22, 14, 0, 2.1, 0.1, 1.95 - k * 0.25), P = g.attributes.position, W = g.attributes.uv, K = []; for (let j = 0; j < P.count; j++) { const u = W.getX(j) * 2 - 1, v = 1 - W.getY(j), e = Math.pow(Math.abs(u), 4) + sm(0.35, 0, v) * 0.8, rib = bell(u, 0, 0.06) + 0.7 * bell(Math.abs(Math.sin((Math.abs(u) * 1.6 + v * 2.2) * PI * 2)), 0, 0.22) * (1 - Math.abs(u)), f = 1 + e * (0.03 + 0.05 * k + 0.045 * Math.sin(u * 17 + v * 9 + i)) + 0.012 * Math.sin(u * 23 + v * 19 + i); P.setXYZ(j, P.getX(j) * f, P.getY(j) * f * 0.9, P.getZ(j) * f); K.push(0.72 + 0.65 * rib + 0.35 * e - 0.3 * sm(0.6, 1, v)); } g.computeVertexNormals(); const c = 0.8 + 0.3 * B.R(); let q = 0; B.geo('leaf', g, x, y + r * 0.78, z, 0.12 * (k - 1), i * 1.257 + k * 0.6, 0, null, { col: [[0.24 * c, 0.36 * c, 0.12 * c], [0.13 * c, 0.25 * c, 0.065 * c], [0.075 * c, 0.17 * c, 0.05 * c]][k], ao: () => K[q++] }); } }
@@ -172,51 +168,124 @@
   // a chopping board with a knife on it; a stand-in for the fish lies on it (fish(): a mesh of its own)
   const board = (B, x, y, z, w, d, ry) => B.at(x, y, z, ry, () => { B.box('pale', w, 0.022, d, 0, 0.011, 0); B.box('pale', 0.09, 0.022, 0.05, w / 2 + 0.04, 0.011, 0); B.tor('dark', 0.011, 0.003, w / 2 + 0.06, 0.023, 0, PI / 2); });
   const knife = (B, x, y, z, ry, l) => B.at(x, y, z, ry, () => { const s = new B.T.Shape(); s.moveTo(0, 0); s.lineTo(l * 0.9, 0); s.quadraticCurveTo(l, 0.004, l * 0.94, 0.012); s.quadraticCurveTo(l * 0.6, 0.042, 0.012, 0.036); s.closePath(); B.geo('steel', new B.T.ExtrudeGeometry(s, { depth: 0.002, bevelEnabled: false }), 0, 0.004, 0, PI / 2, 0, 0, null, { box: true, col: [1.9, 1.9, 1.95] }); B.box('dark', 0.11, 0.016, 0.022, -0.055, 0.009, 0.01); });
-  // the cook's range: brick, an arch for the ash and one for the wood, stone slabs on it; on them a fire of coals under an iron gridiron
-  function* range(B) {
-    const x0 = -0.4, x1 = 0.46, z0 = -0.23, z1 = 0.92, h = RT - 0.07; B.at(RANGE[0], 0, RANGE[1], YAW, () => {
-      const zm = (z0 + z1) / 2, xm = (x0 + x1) / 2, L = z1 - z0; B.at(x0, 0, zm, -PI / 2, () => { brickwork(B, L, h, [[-0.29, 0.17, 0.27], [0.22, 0.22, 0.25]], (x, y) => ramp(y / 0.4, 0.6)); for (const [c, w, sp] of [[-0.29, 0.17, 0.27], [0.22, 0.22, 0.25]]) { B.box('soot', w * 2 + 0.1, sp + w + 0.06, 0.02, c, (sp + w) / 2, -0.44); for (const s of [-1, 1]) B.box('soot', 0.02, sp + w, 0.42, c + s * (w + 0.012), (sp + w) / 2, -0.23); B.box('soot', w * 2, 0.02, 0.44, c, 0.004, -0.22); B.box('soot', w * 2 + 0.04, 0.02, 0.42, c, sp + w + 0.012, -0.23); }
-        coals(B, -0.29, 0.02, -0.14, 0.14, 0.1, 40, 0.5); for (let j = 0; j < 3; j++) for (let i = 0; i < 4 - j; i++) { const r = 0.042 + 0.006 * B.R(), px = 0.22 + (i - (3 - j) / 2) * 0.098, py = 0.052 + j * 0.082; B.cyl('bark', r, r, 0.34, px, py, -0.21 + 0.03 * B.R(), PI / 2, 0, 0, { seg: 10 }); B.cyl('pale', r * 0.92, r * 0.92, 0.345, px, py, -0.205 + 0.03 * B.R(), PI / 2, 0, 0, { seg: 10 }); } });
-      B.at(xm, 0, z1, 0, () => brickwork(B, x1 - x0, h)); B.at(xm, 0, z0, PI, () => brickwork(B, x1 - x0, h));
-      const n = 4; for (let i = 0; i < n; i++) { const w = L / n, k = 0.86 + 0.24 * B.R(); B.box('cut', x1 - x0 + 0.08, 0.07, w - 0.006, xm, RT - 0.035, z0 + w * (i + 0.5), 0, 0, 0, { col: [k, k * 0.98, k * 0.94], ao: (px, py, pz) => { const q = z0 + w * (i + 0.5) + pz; return 1 - 0.55 * bell(q, 0, 0.2) * bell(xm + px, 0.04, 0.22); } }); }
-      // the fire: a ring of bricks round the coals, billets, the gridiron on three bent legs over it
-      for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2 + 0.2; if (Math.cos(a) * 0.2 - 0.02 > -0.17 || true) B.box('brick', 0.12, 0.055, 0.05, 0.04 + Math.sin(a) * 0.215, RT + 0.027, 0.015 + Math.cos(a) * 0.2, 0, a, 0, { col: BRICK(B).map((v) => v * 0.6) }); }
-      coals(B, 0.04, RT + 0.01, 0.015, 0.175, 0.165, 150, 0.7); billet(B, 0.05, RT + 0.075, 0.0, 0.27, 0.024, 0.5); billet(B, 0.03, RT + 0.08, 0.03, 0.25, 0.021, -0.7, 0.06);
-      const gx = 0.04, gz = -0.005, gy = PAN_Y - 0.009; B.tor('iron', 0.185, 0.0085, gx, gy, gz, PI / 2, 0, 0, null, { seg: 34 }); for (let i = -2; i <= 2; i++) { const l = Math.sqrt(0.185 * 0.185 - Math.pow(i * 0.062, 2)); B.cyl('iron', 0.006, 0.006, l * 2, gx + i * 0.062, gy, gz, PI / 2, 0, 0, { seg: 7 }); } B.tor('iron', 0.2, 0.006, gx, RT + 0.11, gz, PI / 2, 0, 0, null, { seg: 34 });
-      for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, c = Math.cos(a), s = Math.sin(a); B.tube('iron', [[gx + c * 0.187, gy, gz + s * 0.187], [gx + c * 0.19, gy - 0.12, gz + s * 0.19], [gx + c * 0.205, RT + 0.07, gz + s * 0.2], [gx + c * 0.24, RT + 0.006, gz + s * 0.222]], 0.0095, { n: 14, seg: 7 }); }
-    }); yield;
-    // on the slabs beside it: a glazed casserole with its lid, the fish on its board, salt, a jug of oil; a cloth over the rail
-    B.at(RANGE[0], 0, RANGE[1], YAW, () => {
-      B.lathe('glazed', [[0, 0], [0.115, 0], [0.138, 0.03], [0.142, 0.1], [0.15, 0.104], [0.15, 0.114], [0.13, 0.116], [0, 0.11]], 0.28, RT, 0.4, 32, 0, 0, 0, { col: [1.5, 0.75, 0.45] }); B.lathe('glazed', [[0.143, 0.112], [0.12, 0.13], [0.05, 0.152], [0.016, 0.156], [0.022, 0.18], [0, 0.186]], 0.28, RT, 0.4, 32, 0, 0, 0, { col: [1.4, 0.7, 0.42] }); for (const s of [-1, 1]) B.tor('glazed', 0.03, 0.009, 0.28, RT + 0.075, 0.4 + s * 0.142, PI / 2, 0, s > 0 ? 0 : PI, PI, { seg: 10, col: [1.4, 0.7, 0.42] });
-      board(B, -0.13, RT, 0.6, 0.5, 0.23, -PI / 2 + 0.1); knife(B, -0.31, RT + 0.001, 0.52, -1.5, 0.21); B.bowl(0.12, RT, 0.79, 0.055, 0.04, 'pale'); B.sph('wax', 0.045, 0.12, RT + 0.028, 0.79, [1, 0.35, 1]); B.bottle(0.33, RT, 0.68, 0.045, 0.23, 'glazed'); B.jar(0.35, RT, 0.83, 0.055, 0.12, 'clay');
-      for (let i = 0; i < 2; i++) B.sph('plain', 0.028, 0.0 + i * 0.05, RT + 0.024, 0.83 - i * 0.05, [1.2, 0.92, 0.92], { seg: 14, col: [0.86, 0.62, 0.06] });
-      const rx = x0 - 0.075; B.cyl('iron', 0.008, 0.008, 0.62, rx, RT - 0.1, 0.55, PI / 2, 0, 0); for (const z of [0.27, 0.83]) B.cyl('iron', 0.007, 0.007, 0.08, rx + 0.036, RT - 0.1, z, 0, 0, PI / 2); const T = B.T, g = new T.PlaneGeometry(0.2, 0.66, 14, 24), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = P.getY(i), f = 0.007 * Math.sin(u * 60) * sm(0, 0.1, Math.abs(v)); P.setXYZ(i, (v > 0 ? 1 : -1) * Math.min(0.012, Math.abs(v)) + f * 0.6 - (v < 0 ? 0.004 : 0), 0.012 - Math.abs(v) * (v < 0 ? 1 : 0.8), u); } g.computeVertexNormals(); B.geo('linen', g, rx, RT - 0.1, 0.66, 0, 0, 0, null, { uvs: [0.2, 0.66], col: [0.95, 0.93, 0.88] });
-      for (const [z, k] of [[0.36, 0], [0.45, 1]]) { B.tube('iron', [[rx - 0.004, RT - 0.09, z], [rx - 0.018, RT - 0.1, z], [rx - 0.014, RT - 0.12, z], [rx - 0.012, RT - 0.36, z]], 0.0045, { n: 14, seg: 6 }); if (k) B.cyl('steel', 0.045, 0.045, 0.005, rx - 0.016, RT - 0.4, z, 0, 0, PI / 2); else B.sph('steel', 0.04, rx - 0.016, RT - 0.39, z, [0.7, 1, 1], { seg: 14 }); }
-    }); yield;
-  }
-  function* kitchenThings(B) {
-    // the wall between the shelves and the hearth: pans on their rail, a shelf of crocks, hooks with irons under it; a dough table
-    B.box('dark', 1.6, 0.08, 0.04, 0.88, 2.24, ZB + 0.19); B.cyl('iron', 0.009, 0.009, 1.56, 0.88, 2.2, ZB + 0.23, 0, 0, PI / 2); [0.17, 0.15, 0.135, 0.115, 0.1].reduce((x, r) => { hungPan(B, x + r, 2.2, ZB + 0.2, r); return x + r * 2 + 0.045; }, 0.16); yield;
-    B.shelf(0.88, 1.4, ZB + 0.03, 1.5, 0.24, 1, 0.3, 'dark'); [[0.24, 'stoneware', 0.075, 0.19, 'cloth'], [0.43, 'clay', 0.065, 0.15, 'cloth'], [0.6, 'glazed', 0.07, 0.2, true], [0.79, 'clay', 0.06, 0.13, 'cloth'], [0.96, 'stoneware', 0.08, 0.17, true], [1.16, 'glazed', 0.06, 0.14, 'cloth'], [1.33, 'clay', 0.075, 0.2, true], [1.51, 'stoneware', 0.055, 0.12, 'cloth']].forEach((q) => B.jar(q[0], 1.416, ZB + 0.17, q[2], q[3], q[1], q[4]));
-    B.table(0.86, ZB + 0.38, 1.42, 0.6, 0.86, 'square', 'oak'); const ty = 0.86, tz = ZB + 0.38; B.bowl(0.36, ty, tz, 0.16, 0.12, 'clay'); B.sph('fat', 0.11, 0.36, ty + 0.09, tz, [1, 0.55, 1], { col: [1.05, 1.1, 1.15] }); B.cyl('pale', 0.027, 0.027, 0.3, 0.78, ty + 0.028, tz + 0.12, 0, 0.3, PI / 2); for (const s of [-1, 1]) B.cyl('pale', 0.012, 0.012, 0.08, 0.78 + s * 0.18 * 0.955, ty + 0.028, tz + 0.12 - s * 0.18 * 0.295, 0, 0.3, PI / 2); B.lathe('fat', [[0, 0.02], [0.1, 0.018], [0.13, 0.008], [0.135, 0]].reverse(), 0.86, ty, tz - 0.1, 26, 0, 0, 0, { col: [1.1, 1.15, 1.2] });
-    B.basket(1.25, ty, tz + 0.02, 0.13, 0.09); for (let i = 0; i < 9; i++) B.sph('plain', 0.024, 1.25 + Math.cos(i * 2.4) * 0.07 * Math.sqrt(i / 5), ty + 0.085 + (i < 3 ? 0.02 : 0), tz + 0.02 + Math.sin(i * 2.4) * 0.07 * Math.sqrt(i / 5), [1, 1, 1.3], { seg: 11, ry: i, col: i % 3 ? [0.62, 0.42, 0.28] : [0.8, 0.7, 0.58] }); B.sack(0.5, 0.16, tz, 0.17, 0.4, { m: 'linen' }); B.crate(1.05, 0.16, tz, 0.5, 0.26, 0.36, 0.05, 'old', false); for (let i = 0; i < 12; i++) B.sph('plain', 0.042, 0.88 + (i % 4) * 0.105, 0.4 + (i % 2) * 0.02, tz - 0.09 + Math.floor(i / 4) * 0.1, [1.15, 0.9, 1], { seg: 11, ry: i, col: [0.36, 0.25, 0.14] }); yield;
-    // sacks of flour and meal, one open; a stack of barrels on their cradle by the door
-    B.sack(-0.42, 0, -3.72, 0.25, 0.66, { m: 'linen' }); B.sack(-2.45, 0, -3.5, 0.27, 0.7, { m: 'sacking' }); B.sack(-2.98, 0, -3.72, 0.25, 0.62, { m: 'linen' }); B.cradle(-3.72, -3.55, 1.0, 0.3); B.barrel(-3.96, 0.13, -3.55, 0.23, 0.66, { lie: true, tap: true }); B.barrel(-3.48, 0.13, -3.55, 0.23, 0.66, { lie: true, tap: true }); B.barrel(-3.72, 0.52, -3.55, 0.23, 0.66, { lie: true, tap: true }); B.barrel(-5.95, 0, -3.5, 0.3, 0.86); yield;
-    // hung from the beams: hams, sausages, onions, garlic, herbs
-    B.cyl('iron', 0.013, 0.013, 2.9, 5.35, 2.4, -3.0, 0, 0, PI / 2); B.cyl('iron', 0.013, 0.013, 2.3, -1.3, 2.4, -3.0, 0, 0, PI / 2); B.ham(4.25, 2.4, -3.0, 1.15); B.ham(4.62, 2.4, -2.98, 0.95); cloves(B, 'bread', 4.95, 2.4, -3.0, 13, 0.036, [1.0, 0.62, 0.4]); B.bunch(5.25, 2.4, -3.0, 0.38, [0.24, 0.3, 0.14]); B.bunch(5.5, 2.4, -3.0, 0.32, [0.36, 0.3, 0.13]); cloves(B, 'wax', 5.78, 2.4, -3.0, 13, 0.029, [0.95, 0.9, 0.86]); B.ham(6.15, 2.4, -3.0, 1.05); B.sausages(6.42, 2.42, -3.0, 6); yield;
-    cloves(B, 'bread', -0.55, 2.4, -3.0, 14, 0.036, [1.0, 0.6, 0.4]); B.bunch(-0.82, 2.4, -3.0, 0.36, [0.26, 0.32, 0.16]); B.bunch(-1.08, 2.4, -3.0, 0.32, [0.4, 0.3, 0.14]); B.ham(-1.45, 2.4, -3.0, 1.1); cloves(B, 'wax', -1.8, 2.4, -3.0, 12, 0.029, [0.95, 0.9, 0.86]); B.ham(-2.15, 2.4, -3.0, 0.95); yield;
-  }
-  const TX = 5.3, TZ = -1.95, TH = 0.8;
-  function* tableThings(B) {
-    B.table(TX, TZ, 2.1, 0.92, TH, 'turned', 'oak'); B.bench(TX - 0.1, TZ + 0.78, 1.5, 0.03, 'oak', 0.44); const y = TH;
-    loaf(B, TX - 0.82, y, TZ - 0.18, 0.105, 0.2, 0.25); loaf(B, TX - 0.7, y, TZ - 0.36, 0.095, 0.17, -0.2); loaf(B, TX - 0.86, y, TZ + 0.16, 0.12, 0.13, 0.7); board(B, TX - 0.18, y, TZ + 0.17, 0.62, 0.32, 0.12); knife(B, TX - 0.2, y, TZ + 0.38, 0.1, 0.22); yield;
-    cabbage(B, TX + 0.37, y, TZ - 0.1, 0.12); cabbage(B, TX + 0.6, y, TZ - 0.24, 0.105); for (let i = 0; i < 6; i++) carrot(B, TX + 0.62 + 0.028 * (i % 3), y + (i > 3 ? 0.028 : 0), TZ + 0.12 + i * 0.038, 0.25 + (B.R() - 0.5) * 0.3, 0.17 + 0.03 * B.R()); for (let i = 0; i < 3; i++) leek(B, TX + 0.93, y, TZ - 0.12 + i * 0.05, PI - 0.1 + i * 0.1); yield;
-    B.bowl(TX - 0.24, y, TZ - 0.24, 0.17, 0.1, 'clay'); for (let i = 0; i < 9; i++) B.sph('plain', 0.043, TX - 0.24 + Math.cos(i * 2.4) * 0.1 * Math.sqrt(i / 6), y + 0.1 + (i < 3 ? 0.035 : 0), TZ - 0.24 + Math.sin(i * 2.4) * 0.1 * Math.sqrt(i / 6), [1, 0.92, 1], { seg: 12, col: i % 3 ? [0.42 + 0.15 * B.R(), 0.05 + 0.07 * B.R(), 0.035] : [0.36, 0.3, 0.06] }); B.jar(TX + 0.08, y, TZ - 0.33, 0.075, 0.22, 'glazed'); B.cheese(TX + 0.92, y, TZ + 0.28, 0.1, 0.09); B.mug(TX + 0.28, y, TZ + 0.3, 0.04, 0.1, 'steel'); yield;
-    // under the window a stone sink on its piers, a bucket under it, crocks on the sill
-    B.box('cut', 1.25, 0.2, 0.52, KX, 0.8, ZB + 0.3, 0, 0, 0, { col: [1.1, 1.1, 1.08] }); B.box('mortar', 1.05, 0.012, 0.36, KX, 0.896, ZB + 0.31, 0, 0, 0, { col: [0.4, 0.4, 0.42] }); for (const s of [-1, 1]) B.at(KX + s * 0.52, 0, ZB + 0.53, 0, () => brickwork(B, 0.2, 0.7)); B.barrel(KX - 0.1, 0, ZB + 0.38, 0.15, 0.32, { open: 'dark' }); for (const [x, m, r, h] of [[-0.52, 'clay', 0.055, 0.12], [0.5, 'glazed', 0.05, 0.14]]) { B.jar(KX + x, KY - KH / 2 - 0.065, ZB + 0.17, r, h, m); B.herb(KX + x, KY - KH / 2 + h - 0.08, ZB + 0.17, 0.07, 0.17, 20, [0.2, 0.36, 0.1]); }
-    // the dresser: plates standing on its shelves, bowls, cups on hooks
-    const dx = 7.75; B.rackcase(dx, ZB + 0.1, 1.45, 2.05, 0.4, [0.86, 1.25, 1.62], 'dark'); for (const s of [-1, 1]) { B.box('oak', 0.62, 0.7, 0.03, dx + s * 0.335, 0.46, ZB + 0.5); B.box('dark', 0.44, 0.5, 0.02, dx + s * 0.335, 0.46, ZB + 0.512); B.sph('brass', 0.016, dx + s * 0.07, 0.5, ZB + 0.54); } for (let j = 0; j < 2; j++) for (let i = 0; i < 5; i++) plate(B, dx - 0.54 + i * 0.27, 1.27 + j * 0.37 + 0.11, ZB + 0.2, 0.115, PI / 2 - 0.16); yield;
-    for (let i = 0; i < 4; i++) { B.bowl(dx - 0.45 + i * 0.3, 0.875, ZB + 0.32, 0.085, 0.065, i % 2 ? 'glazed' : 'clay'); if (i % 2) B.bowl(dx - 0.45 + i * 0.3, 0.91, ZB + 0.32, 0.08, 0.06, 'glazed'); } B.stool(6.95, -1.6, 0.46, 'oak'); B.broom(4.42, ZB + 0.32, 0.1); bracketLamp(B, 0.02, 2.02, ZB + 0.62); bracketLamp(B, 6.75, 2.0, ZB + 0.62);
+  // ---- its pieces, one by one: the place in town has them all, the hearth of the hero's house takes them level by level (house_hearth3d.js)
+  const PIECES = {
+    fire(B) {
+      const z = HZ + 0.42;
+      for (const s of [-1, 1]) { B.box('iron', 0.03, 0.03, 0.5, HX + s * 0.27, 0.2, z); B.cyl('iron', 0.013, 0.018, 0.34, HX + s * 0.27, 0.25, z + 0.24); B.sph('iron', 0.028, HX + s * 0.27, 0.44, z + 0.24); }
+      billet(B, HX - 0.02, 0.27, z - 0.08, 0.74, 0.055, 0.1); billet(B, HX + 0.03, 0.265, z + 0.09, 0.7, 0.05, -0.08); billet(B, HX, 0.36, z, 0.66, 0.045, 0.3, 0.05); coals(B, HX, 0.1, z, 0.42, 0.24, 120, 0.72);
+    },
+    pot(B) {
+      const z = HZ + 0.42;
+      B.cyl('iron', 0.012, 0.012, 0.9, HX - 0.5, 0.5, z + 0.16); B.box('iron', 0.56, 0.022, 0.016, HX - 0.23, 0.9, z + 0.16); for (let i = 0; i < 4; i++) B.tor('iron', 0.016, 0.0035, HX + 0.02, 0.87 - i * 0.026, z + 0.16, 0, i % 2 ? PI / 2 : 0, 0, null, { seg: 10, sc: [0.8, 1.25, 1] });
+      B.lathe('iron', [[0, 0], [0.09, 0.004], [0.15, 0.05], [0.172, 0.12], [0.16, 0.19], [0.168, 0.215], [0.158, 0.218], [0.148, 0.19], [0.14, 0.17], [0, 0.165]], HX + 0.02, 0.5, z + 0.16, 30); B.tor('iron', 0.155, 0.006, HX + 0.02, 0.7, z + 0.16, 0, 0, 0, PI, { seg: 20, sc: [1, 0.55, 1] });
+    },
+    mantel(B) {
+      const my = 1.31, mz = HZ + 0.84; for (const [x, r] of [[-0.36, 0.1], [-0.12, 0.12], [0.13, 0.1]]) B.lathe('steel', [[0, 0], [r * 0.66, 0.003], [r * 0.74, 0.012], [r, 0.018], [r, 0.022], [r * 0.7, 0.017], [0, 0.007]], HX + x, my + r, mz - 0.06, 26, PI / 2 - 0.2); B.jar(HX + 0.4, my, mz, 0.07, 0.17, 'glazed'); B.mug(HX + 0.62, my, mz, 0.04, 0.1, 'steel'); B.bottle(HX - 0.62, my, mz, 0.04, 0.2, 'clay'); B.candle(HX - 0.84, my, mz, 0.13, 'stick', 'brass'); B.candle(HX + 0.85, my, mz, 0.1, 'stick', 'brass');
+    },
+    irons(B) {
+      B.tilt(HX + 0.98, 0, HZ + 1.0, -0.16, 0, 0.06, () => { for (const x of [-0.05, 0.05]) { B.cyl('iron', 0.007, 0.008, 0.82, x, 0.43, 0); B.sph('brass', 0.017, x, 0.85, 0); } B.box('iron', 0.1, 0.12, 0.006, -0.05, 0.06, 0.006); });
+    },
+    kettle(B) {
+      B.at(HX - 0.72, 0.07, HZ + 1.06, 0.5, () => { B.lathe('copper', [[0, 0], [0.1, 0], [0.125, 0.03], [0.12, 0.1], [0.07, 0.15], [0.05, 0.155], [0.045, 0.17], [0.012, 0.18], [0.016, 0.2], [0, 0.205]], 0, 0, 0, 28); taper(B, 'copper', [[0.1, 0.06, 0], [0.16, 0.1, 0], [0.18, 0.15, 0], [0.21, 0.165, 0]], (t) => 0.022 - 0.011 * t, 1, { n: 12 }); B.tor('iron', 0.09, 0.006, 0, 0.14, 0, 0, 0, 0, PI, { seg: 18, sc: [1, 1.35, 1] }); });
+    },
+    wood(B) {
+      B.basket(HX - 1.42, 0, HZ + 0.68, 0.27, 0.26); for (let i = 0; i < 9; i++) B.tilt(HX - 1.42 + ((i % 3) - 1) * 0.12, 0.3 + (i % 2) * 0.05, HZ + 0.62 + Math.floor(i / 3) * 0.1 - 0.08, 0.5 + B.R() * 0.25, 0, (B.R() - 0.5) * 0.7, () => { B.cyl('bark', 0.04, 0.045, 0.46, 0, 0, 0, 0, B.R() * 6, 0, { seg: 7 }); B.cyl('pale', 0.037, 0.037, 0.005, 0, 0.231, 0, 0, 0, 0, { seg: 7 }); });
+    },
+    // the range: brick, an arch for the ash and one for the wood, stone slabs on it; on them a fire of coals under an iron gridiron
+    range(B) {
+      const x0 = -0.4, x1 = 0.46, z0 = -0.23, z1 = 0.92, h = RT - 0.07; B.at(RANGE[0], 0, RANGE[1], YAW, () => {
+        const zm = (z0 + z1) / 2, xm = (x0 + x1) / 2, L = z1 - z0; B.at(x0, 0, zm, -PI / 2, () => { brickwork(B, L, h, [[-0.29, 0.17, 0.27], [0.22, 0.22, 0.25]], (x, y) => ramp(y / 0.4, 0.6)); for (const [c, w, sp] of [[-0.29, 0.17, 0.27], [0.22, 0.22, 0.25]]) { B.box('soot', w * 2 + 0.1, sp + w + 0.06, 0.02, c, (sp + w) / 2, -0.44); for (const s of [-1, 1]) B.box('soot', 0.02, sp + w, 0.42, c + s * (w + 0.012), (sp + w) / 2, -0.23); B.box('soot', w * 2, 0.02, 0.44, c, 0.004, -0.22); B.box('soot', w * 2 + 0.04, 0.02, 0.42, c, sp + w + 0.012, -0.23); }
+          coals(B, -0.29, 0.02, -0.14, 0.14, 0.1, 40, 0.5); for (let j = 0; j < 3; j++) for (let i = 0; i < 4 - j; i++) { const r = 0.042 + 0.006 * B.R(), px = 0.22 + (i - (3 - j) / 2) * 0.098, py = 0.052 + j * 0.082; B.cyl('bark', r, r, 0.34, px, py, -0.21 + 0.03 * B.R(), PI / 2, 0, 0, { seg: 10 }); B.cyl('pale', r * 0.92, r * 0.92, 0.345, px, py, -0.205 + 0.03 * B.R(), PI / 2, 0, 0, { seg: 10 }); } });
+        B.at(xm, 0, z1, 0, () => brickwork(B, x1 - x0, h)); B.at(xm, 0, z0, PI, () => brickwork(B, x1 - x0, h));
+        const n = 4; for (let i = 0; i < n; i++) { const w = L / n, k = 0.86 + 0.24 * B.R(); B.box('cut', x1 - x0 + 0.08, 0.07, w - 0.006, xm, RT - 0.035, z0 + w * (i + 0.5), 0, 0, 0, { col: [k, k * 0.98, k * 0.94], ao: (px, py, pz) => { const q = z0 + w * (i + 0.5) + pz; return 1 - 0.55 * bell(q, 0, 0.2) * bell(xm + px, 0.04, 0.22); } }); }
+        // the fire: a ring of bricks round the coals, billets, the gridiron on three bent legs over it
+        for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2 + 0.2; if (Math.cos(a) * 0.2 - 0.02 > -0.17 || true) B.box('brick', 0.12, 0.055, 0.05, 0.04 + Math.sin(a) * 0.215, RT + 0.027, 0.015 + Math.cos(a) * 0.2, 0, a, 0, { col: BRICK(B).map((v) => v * 0.6) }); }
+        coals(B, 0.04, RT + 0.01, 0.015, 0.175, 0.165, 150, 0.7); billet(B, 0.05, RT + 0.075, 0.0, 0.27, 0.024, 0.5); billet(B, 0.03, RT + 0.08, 0.03, 0.25, 0.021, -0.7, 0.06);
+        const gx = 0.04, gz = -0.005, gy = PAN_Y - 0.009; B.tor('iron', 0.185, 0.0085, gx, gy, gz, PI / 2, 0, 0, null, { seg: 34 }); for (let i = -2; i <= 2; i++) { const l = Math.sqrt(0.185 * 0.185 - Math.pow(i * 0.062, 2)); B.cyl('iron', 0.006, 0.006, l * 2, gx + i * 0.062, gy, gz, PI / 2, 0, 0, { seg: 7 }); } B.tor('iron', 0.2, 0.006, gx, RT + 0.11, gz, PI / 2, 0, 0, null, { seg: 34 });
+        for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, c = Math.cos(a), s = Math.sin(a); B.tube('iron', [[gx + c * 0.187, gy, gz + s * 0.187], [gx + c * 0.19, gy - 0.12, gz + s * 0.19], [gx + c * 0.205, RT + 0.07, gz + s * 0.2], [gx + c * 0.24, RT + 0.006, gz + s * 0.222]], 0.0095, { n: 14, seg: 7 }); }
+      });
+    },
+    // on the slabs beside it: a glazed casserole with its lid, the fish on its board, salt, a jug of oil; a cloth over the rail and the ladles
+    cooking(B) {
+      B.at(RANGE[0], 0, RANGE[1], YAW, () => {
+        B.lathe('glazed', [[0, 0], [0.115, 0], [0.138, 0.03], [0.142, 0.1], [0.15, 0.104], [0.15, 0.114], [0.13, 0.116], [0, 0.11]], 0.28, RT, 0.4, 32, 0, 0, 0, { col: [1.5, 0.75, 0.45] }); B.lathe('glazed', [[0.143, 0.112], [0.12, 0.13], [0.05, 0.152], [0.016, 0.156], [0.022, 0.18], [0, 0.186]], 0.28, RT, 0.4, 32, 0, 0, 0, { col: [1.4, 0.7, 0.42] }); for (const s of [-1, 1]) B.tor('glazed', 0.03, 0.009, 0.28, RT + 0.075, 0.4 + s * 0.142, PI / 2, 0, s > 0 ? 0 : PI, PI, { seg: 10, col: [1.4, 0.7, 0.42] });
+        board(B, -0.13, RT, 0.6, 0.5, 0.23, -PI / 2 + 0.1); knife(B, -0.31, RT + 0.001, 0.52, -1.5, 0.21); B.bowl(0.12, RT, 0.79, 0.055, 0.04, 'pale'); B.sph('wax', 0.045, 0.12, RT + 0.028, 0.79, [1, 0.35, 1]); B.bottle(0.33, RT, 0.68, 0.045, 0.23, 'glazed'); B.jar(0.35, RT, 0.83, 0.055, 0.12, 'clay');
+        for (let i = 0; i < 2; i++) B.sph('plain', 0.028, 0.0 + i * 0.05, RT + 0.024, 0.83 - i * 0.05, [1.2, 0.92, 0.92], { seg: 14, col: [0.86, 0.62, 0.06] });
+      });
+    },
+    rail(B) {
+      const x0 = -0.4; B.at(RANGE[0], 0, RANGE[1], YAW, () => {
+        const rx = x0 - 0.075; B.cyl('iron', 0.008, 0.008, 0.62, rx, RT - 0.1, 0.55, PI / 2, 0, 0); for (const z of [0.27, 0.83]) B.cyl('iron', 0.007, 0.007, 0.08, rx + 0.036, RT - 0.1, z, 0, 0, PI / 2); const T = B.T, g = new T.PlaneGeometry(0.2, 0.66, 14, 24), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = P.getY(i), f = 0.007 * Math.sin(u * 60) * sm(0, 0.1, Math.abs(v)); P.setXYZ(i, (v > 0 ? 1 : -1) * Math.min(0.012, Math.abs(v)) + f * 0.6 - (v < 0 ? 0.004 : 0), 0.012 - Math.abs(v) * (v < 0 ? 1 : 0.8), u); } g.computeVertexNormals(); B.geo('linen', g, rx, RT - 0.1, 0.66, 0, 0, 0, null, { uvs: [0.2, 0.66], col: [0.95, 0.93, 0.88] });
+        for (const [z, k] of [[0.36, 0], [0.45, 1]]) { B.tube('iron', [[rx - 0.004, RT - 0.09, z], [rx - 0.018, RT - 0.1, z], [rx - 0.014, RT - 0.12, z], [rx - 0.012, RT - 0.36, z]], 0.0045, { n: 14, seg: 6 }); if (k) B.cyl('steel', 0.045, 0.045, 0.005, rx - 0.016, RT - 0.4, z, 0, 0, PI / 2); else B.sph('steel', 0.04, rx - 0.016, RT - 0.39, z, [0.7, 1, 1], { seg: 14 }); }
+      });
+    },
+    // the wall between the shelves and the hearth: pans on their rail (R: their sizes; m: what of), a shelf of crocks; under it the dough table
+    pans(B, R, m) {
+      B.box('dark', 1.6, 0.08, 0.04, 0.88, 2.24, ZB + 0.19); B.cyl('iron', 0.009, 0.009, 1.56, 0.88, 2.2, ZB + 0.23, 0, 0, PI / 2); (R || [0.17, 0.15, 0.135, 0.115, 0.1]).reduce((x, r) => { hungPan(B, x + r, 2.2, ZB + 0.2, r, m); return x + r * 2 + 0.045; }, 0.16);
+    },
+    crocks(B) {
+      B.shelf(0.88, 1.4, ZB + 0.03, 1.5, 0.24, 1, 0.3, 'dark'); [[0.24, 'stoneware', 0.075, 0.19, 'cloth'], [0.43, 'clay', 0.065, 0.15, 'cloth'], [0.6, 'glazed', 0.07, 0.2, true], [0.79, 'clay', 0.06, 0.13, 'cloth'], [0.96, 'stoneware', 0.08, 0.17, true], [1.16, 'glazed', 0.06, 0.14, 'cloth'], [1.33, 'clay', 0.075, 0.2, true], [1.51, 'stoneware', 0.055, 0.12, 'cloth']].forEach((q) => B.jar(q[0], 1.416, ZB + 0.17, q[2], q[3], q[1], q[4]));
+    },
+    dough(B) {
+      B.table(0.86, ZB + 0.38, 1.42, 0.6, 0.86, 'square', 'oak'); const ty = 0.86, tz = ZB + 0.38; B.bowl(0.36, ty, tz, 0.16, 0.12, 'clay'); B.sph('fat', 0.11, 0.36, ty + 0.09, tz, [1, 0.55, 1], { col: [1.05, 1.1, 1.15] }); B.cyl('pale', 0.027, 0.027, 0.3, 0.78, ty + 0.028, tz + 0.12, 0, 0.3, PI / 2); for (const s of [-1, 1]) B.cyl('pale', 0.012, 0.012, 0.08, 0.78 + s * 0.18 * 0.955, ty + 0.028, tz + 0.12 - s * 0.18 * 0.295, 0, 0.3, PI / 2); B.lathe('fat', [[0, 0.02], [0.1, 0.018], [0.13, 0.008], [0.135, 0]].reverse(), 0.86, ty, tz - 0.1, 26, 0, 0, 0, { col: [1.1, 1.15, 1.2] });
+      B.basket(1.25, ty, tz + 0.02, 0.13, 0.09); for (let i = 0; i < 9; i++) B.sph('plain', 0.024, 1.25 + Math.cos(i * 2.4) * 0.07 * Math.sqrt(i / 5), ty + 0.085 + (i < 3 ? 0.02 : 0), tz + 0.02 + Math.sin(i * 2.4) * 0.07 * Math.sqrt(i / 5), [1, 1, 1.3], { seg: 11, ry: i, col: i % 3 ? [0.62, 0.42, 0.28] : [0.8, 0.7, 0.58] }); B.sack(0.5, 0.16, tz, 0.17, 0.4, { m: 'linen' }); B.crate(1.05, 0.16, tz, 0.5, 0.26, 0.36, 0.05, 'old', false); for (let i = 0; i < 12; i++) B.sph('plain', 0.042, 0.88 + (i % 4) * 0.105, 0.4 + (i % 2) * 0.02, tz - 0.09 + Math.floor(i / 4) * 0.1, [1.15, 0.9, 1], { seg: 11, ry: i, col: [0.36, 0.25, 0.14] });
+    },
+    // sacks of flour and meal, one open; a stack of barrels on their cradle; hung from the beams: hams, sausages, onions, garlic, herbs
+    stores(B) {
+      B.sack(-0.42, 0, -3.72, 0.25, 0.66, { m: 'linen' }); B.sack(-2.45, 0, -3.5, 0.27, 0.7, { m: 'sacking' }); B.sack(-2.98, 0, -3.72, 0.25, 0.62, { m: 'linen' });
+    },
+    casks(B, all) {
+      B.cradle(-3.72, -3.55, 1.0, 0.3); B.barrel(-3.96, 0.13, -3.55, 0.23, 0.66, { lie: true, tap: true }); B.barrel(-3.48, 0.13, -3.55, 0.23, 0.66, { lie: true, tap: true }); B.barrel(-3.72, 0.52, -3.55, 0.23, 0.66, { lie: true, tap: true }); if (all !== false) B.barrel(-5.95, 0, -3.5, 0.3, 0.86);
+    },
+    hangRight(B) {
+      B.cyl('iron', 0.013, 0.013, 2.9, 5.35, 2.4, -3.0, 0, 0, PI / 2); B.ham(4.25, 2.4, -3.0, 1.15); B.ham(4.62, 2.4, -2.98, 0.95); cloves(B, 'bread', 4.95, 2.4, -3.0, 13, 0.036, [1.0, 0.62, 0.4]); B.bunch(5.25, 2.4, -3.0, 0.38, [0.24, 0.3, 0.14]); B.bunch(5.5, 2.4, -3.0, 0.32, [0.36, 0.3, 0.13]); cloves(B, 'wax', 5.78, 2.4, -3.0, 13, 0.029, [0.95, 0.9, 0.86]); B.ham(6.15, 2.4, -3.0, 1.05); B.sausages(6.42, 2.42, -3.0, 6);
+    },
+    hangLeft(B) {
+      B.cyl('iron', 0.013, 0.013, 2.3, -1.3, 2.4, -3.0, 0, 0, PI / 2);
+      cloves(B, 'bread', -0.55, 2.4, -3.0, 14, 0.036, [1.0, 0.6, 0.4]); B.bunch(-0.82, 2.4, -3.0, 0.36, [0.26, 0.32, 0.16]); B.bunch(-1.08, 2.4, -3.0, 0.32, [0.4, 0.3, 0.14]); B.ham(-1.45, 2.4, -3.0, 1.1); cloves(B, 'wax', -1.8, 2.4, -3.0, 12, 0.029, [0.95, 0.9, 0.86]); B.ham(-2.15, 2.4, -3.0, 0.95);
+    },
+    table(B) {
+      B.table(TX, TZ, 2.1, 0.92, TH, 'turned', 'oak'); B.bench(TX - 0.1, TZ + 0.78, 1.5, 0.03, 'oak', 0.44);
+    },
+    bread(B) {
+      const y = TH;
+      loaf(B, TX - 0.82, y, TZ - 0.18, 0.105, 0.2, 0.25); loaf(B, TX - 0.7, y, TZ - 0.36, 0.095, 0.17, -0.2); loaf(B, TX - 0.86, y, TZ + 0.16, 0.12, 0.13, 0.7); board(B, TX - 0.18, y, TZ + 0.17, 0.62, 0.32, 0.12); knife(B, TX - 0.2, y, TZ + 0.38, 0.1, 0.22);
+    },
+    greens(B) {
+      const y = TH;
+      cabbage(B, TX + 0.37, y, TZ - 0.1, 0.12); cabbage(B, TX + 0.6, y, TZ - 0.24, 0.105); for (let i = 0; i < 6; i++) carrot(B, TX + 0.62 + 0.028 * (i % 3), y + (i > 3 ? 0.028 : 0), TZ + 0.12 + i * 0.038, 0.25 + (B.R() - 0.5) * 0.3, 0.17 + 0.03 * B.R()); for (let i = 0; i < 3; i++) leek(B, TX + 0.93, y, TZ - 0.12 + i * 0.05, PI - 0.1 + i * 0.1);
+    },
+    fruit(B) {
+      const y = TH;
+      B.bowl(TX - 0.24, y, TZ - 0.24, 0.17, 0.1, 'clay'); for (let i = 0; i < 9; i++) B.sph('plain', 0.043, TX - 0.24 + Math.cos(i * 2.4) * 0.1 * Math.sqrt(i / 6), y + 0.1 + (i < 3 ? 0.035 : 0), TZ - 0.24 + Math.sin(i * 2.4) * 0.1 * Math.sqrt(i / 6), [1, 0.92, 1], { seg: 12, col: i % 3 ? [0.42 + 0.15 * B.R(), 0.05 + 0.07 * B.R(), 0.035] : [0.36, 0.3, 0.06] }); B.jar(TX + 0.08, y, TZ - 0.33, 0.075, 0.22, 'glazed'); B.cheese(TX + 0.92, y, TZ + 0.28, 0.1, 0.09); B.mug(TX + 0.28, y, TZ + 0.3, 0.04, 0.1, 'steel');
+    },
+    // under the window a stone sink on its piers, a bucket under it, crocks on the sill; the dresser: plates standing on its shelves, bowls
+    sink(B) {
+      B.box('cut', 1.25, 0.2, 0.52, KX, 0.8, ZB + 0.3, 0, 0, 0, { col: [1.1, 1.1, 1.08] }); B.box('mortar', 1.05, 0.012, 0.36, KX, 0.896, ZB + 0.31, 0, 0, 0, { col: [0.4, 0.4, 0.42] }); for (const s of [-1, 1]) B.at(KX + s * 0.52, 0, ZB + 0.53, 0, () => brickwork(B, 0.2, 0.7)); B.barrel(KX - 0.1, 0, ZB + 0.38, 0.15, 0.32, { open: 'dark' }); for (const [x, m, r, h] of [[-0.52, 'clay', 0.055, 0.12], [0.5, 'glazed', 0.05, 0.14]]) { B.jar(KX + x, KY - KH / 2 - 0.065, ZB + 0.17, r, h, m); B.herb(KX + x, KY - KH / 2 + h - 0.08, ZB + 0.17, 0.07, 0.17, 20, [0.2, 0.36, 0.1]); }
+    },
+    dresser(B) {
+      const dx = 7.75; B.rackcase(dx, ZB + 0.1, 1.45, 2.05, 0.4, [0.86, 1.25, 1.62], 'dark'); for (const s of [-1, 1]) { B.box('oak', 0.62, 0.7, 0.03, dx + s * 0.335, 0.46, ZB + 0.5); B.box('dark', 0.44, 0.5, 0.02, dx + s * 0.335, 0.46, ZB + 0.512); B.sph('brass', 0.016, dx + s * 0.07, 0.5, ZB + 0.54); } for (let j = 0; j < 2; j++) for (let i = 0; i < 5; i++) plate(B, dx - 0.54 + i * 0.27, 1.27 + j * 0.37 + 0.11, ZB + 0.2, 0.115, PI / 2 - 0.16);
+      for (let i = 0; i < 4; i++) { B.bowl(dx - 0.45 + i * 0.3, 0.875, ZB + 0.32, 0.085, 0.065, i % 2 ? 'glazed' : 'clay'); if (i % 2) B.bowl(dx - 0.45 + i * 0.3, 0.91, ZB + 0.32, 0.08, 0.06, 'glazed'); }
+    },
+    stool(B) {
+      B.stool(6.95, -1.6, 0.46, 'oak');
+    },
+    broom(B) {
+      B.broom(4.42, ZB + 0.32, 0.1);
+    },
+    lamps(B) {
+      bracketLamp(B, 0.02, 2.02, ZB + 0.62); bracketLamp(B, 6.75, 2.0, ZB + 0.62);
+    }
+  };
+  const some = (list) => function* (B) { for (const k of list) { PIECES[k](B); yield; } };
+  // what the kitchen is made of, beyond joinery3d's: stone, brick and tile in the plaster's grain, bark, copper, coal
+  function stuffs(K, M) {
+    const T = K.T, L = (n, of, c, s, o) => like(M, T, n, of, c, s, o);
+    L('beam', 'oak', [0.32, 0.23, 0.165]); L('bark', 'oak', [0.3, 0.23, 0.18]); L('brick', 'plaster', [0.33, 0.14, 0.09], [0.7, 0.7]); L('mortar', 'plaster', [0.24, 0.2, 0.16], [0.7, 0.7]); L('cut', 'plaster', [0.36, 0.34, 0.31], [0.8, 0.8]); L('soot', 'plaster', [0.035, 0.03, 0.028]); L('cotto', 'plaster', [0.27, 0.13, 0.085], [0.9, 0.9]);
+    for (const [n, c] of [['tile', [0.7, 0.64, 0.52]], ['tileg', [0.06, 0.15, 0.115]]]) L(n, 'plaster', c, [1.4, 1.4], { roughness: 0.34, envMap: K.envTex(), envMapIntensity: 0.5 }); L('copper', 'steel', [0.46, 0.15, 0.07], null, { roughness: 0.42, envMapIntensity: 1.25 }); L('brass', 'steel', [0.66, 0.45, 0.18], null, { roughness: 0.42, envMapIntensity: 1.3 }); M.coal = { m: new T.MeshStandardMaterial({ color: 0x0c0b0c, roughness: 0.7, vertexColors: true }), s: [1, 1] };
+    L('tilef', 'plaster', [0.33, 0.27, 0.19], [0.9, 0.9], { roughness: 0.95 }); L('tilefg', 'plaster', [0.07, 0.17, 0.12], [0.9, 0.9], { roughness: 0.95 });
+    return M;
   }
   // the fish of the tier on the boards: [x, y, z, turn, the board's length, its width]
   function layFish(T, root, L) { const none = new T.BufferGeometry(); return L.flatMap((q) => [0, 1, 2].map((k) => { const m = new T.Mesh(none, fishMat(T)); m.userData.lie = q; m.userData.k = k; m.castShadow = m.receiveShadow = true; m.name = 'kitchen:fish'; root.add(m); return m; })); }
@@ -226,9 +295,8 @@
     build: function* (K) {
       const T = K.T, t0 = performance.now(), Q = calls([['hearth_stone', HX, 0, HZ, 0, 1.0], ['larder_shelves', -1.45, 0, ZB + 0.1, 0, 1.05], ['salt_barrel', -0.95, 0, -3.05, 0.4, 0.72], ['rl_goods_food', 3.98, 0, -2.55, -0.25, 1.0]]), root = new T.Group();
       const M = yield* surfaces(half(K), ['oak', 'dark', 'pale', 'old', 'plaster', 'linen', 'clay', 'stoneware', 'glazed', 'wax', 'glass', 'glow', 'ember', 'bread', 'meat', 'fat', 'apple', 'leaf', 'sacking', 'black'], { oak: [0.74, 0.56, 0.4], dark: [0.36, 0.26, 0.19], old: [0.52, 0.43, 0.34], plaster: [0.86, 0.77, 0.62], linen: [0.8, 0.75, 0.65] });
-      const L = (n, of, c, s, o) => like(M, T, n, of, c, s, o); L('beam', 'oak', [0.32, 0.23, 0.165]); L('bark', 'oak', [0.3, 0.23, 0.18]); L('brick', 'plaster', [0.33, 0.14, 0.09], [0.7, 0.7]); L('mortar', 'plaster', [0.24, 0.2, 0.16], [0.7, 0.7]); L('cut', 'plaster', [0.36, 0.34, 0.31], [0.8, 0.8]); L('soot', 'plaster', [0.035, 0.03, 0.028]); L('cotto', 'plaster', [0.27, 0.13, 0.085], [0.9, 0.9]);
-      for (const [n, c] of [['tile', [0.7, 0.64, 0.52]], ['tileg', [0.06, 0.15, 0.115]]]) L(n, 'plaster', c, [1.4, 1.4], { roughness: 0.34, envMap: K.envTex(), envMapIntensity: 0.5 }); L('copper', 'steel', [0.46, 0.15, 0.07], null, { roughness: 0.42, envMapIntensity: 1.25 }); L('brass', 'steel', [0.66, 0.45, 0.18], null, { roughness: 0.42, envMapIntensity: 1.3 }); M.coal = { m: new T.MeshStandardMaterial({ color: 0x0c0b0c, roughness: 0.7, vertexColors: true }), s: [1, 1] };
-      yield* parts(K, M, 'kitchen', [['shell', kitchenShell, true], ['hearth', hearthThings], ['range', range], ['things', kitchenThings], ['table', tableThings]]);
+      stuffs(K, M);
+      yield* parts(K, M, 'kitchen', [['shell', kitchenShell, true], ['hearth', some(['fire', 'pot', 'mantel', 'irons', 'kettle', 'wood'])], ['range', some(['range', 'cooking', 'rail'])], ['things', some(['pans', 'crocks', 'dough', 'stores', 'casks', 'hangRight', 'hangLeft'])], ['table', some(['table', 'bread', 'greens', 'fruit', 'sink', 'dresser', 'stool', 'broom', 'lamps'])]]);
       root.name = 'kitchen:light'; root.scale.setScalar(U);
       root.add(view(T, KX, KY, KW, KH, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fc0dc'); g.addColorStop(0.5, '#e6e6d4'); g.addColorStop(0.75, '#fff0c8'); g.addColorStop(1, '#c0b070'); x.fillStyle = g; x.fillRect(0, 0, w, h); hills(x, w, h, [['#a8b890', 0.76, 0.08, 0.05], ['#74904e', 0.88, 0.1, 0.2], ['#42602c', 1.0, 0.1, 0.4]]); for (let i = 0; i < 70; i++) { x.fillStyle = ['#d8d060', '#e8e8d8', '#c05040', '#5c8038'][i % 4]; x.fillRect((i * 97) % w, h * (0.9 + 0.09 * ((i * 31) % 10) / 10), 3, 3); } }, 'kitchen:garden')); yield;
       root.add(sunbeam(T, KX, KY, KW, KH, [-0.55, -1.0, 1.35], 0xffe8b8, 0.42, 'kitchen:sun')); yield;
@@ -361,6 +429,12 @@
     }
   };
 
-  window.AFKCookery = { set, hold, HERB, DRAUGHT, FISH,
+  // the kitchen's parts for the hero's own (house_hearth3d.js): where things stand (metres), its pieces, stuffs, flames; fish(root, boards): the tier's fish to be
+  // laid on boards, kept in their tier's kind by home(live, tier, kind) each frame the room is shown
+  const KITCHEN = { U, ZB, H, YAW, RANGE, PAN_Y, RT, HX, HZ, KX, KY, KW, KH, TX, TZ, TH, local, lightK, PIECES, stuffs, tiles, cotto, chip, brickwork, BRICK, flames, coals, billet, hungPan, plate, loaf, half, like,
+    fish: (T, root, L) => ({ name: 'kitchen', T, mats: [], fish: layFish(T, root, L), dyed: '', ft: -1 }) };
+  function home(live, tier, kind) { const t = Math.max(1, Math.min(12, tier | 0 || 1)), k = kind || 'food'; if (LIVE === live && NOW.trade === 'cooking' && NOW.tier === t && NOW.kind === k) return; LIVE = live; NOW = { trade: 'cooking', tier: t, kind: k }; dye(); }
+  function gone(live) { if (LIVE === live) { LIVE = null; NOW.trade = null; } }
+  window.AFKCookery = { set, hold, HERB, DRAUGHT, FISH, KITCHEN, home, gone,
     info: function () { const L = LIVE, hex = (i) => L && L.mats[i] ? L.mats[i][0].color.getHexString() : null; return { shop: L ? L.name : null, tier: NOW.tier, kind: NOW.kind, dyed: L ? L.dyed : '', main: hex(0), herb: hex(1), fish: L && L.fish.length ? L.ft + 1 : 0, held: HELD.key && HELD.g && HELD.g.parent ? HELD.key : '' }; } };
 })();

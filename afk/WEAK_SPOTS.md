@@ -98,7 +98,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - The fish of the tiers are made in code (shape, colours, fins): right from the game's distance, plain seen close.
   - The food in the pan is mostly hidden by the ladle and the pan's own rim; what is dished up does not change with the stirring.
   - On a phone the camera stands further back here than at the other trades, so that the head stays under the cards; the other trades still hide a short hero's head behind them.
-  - In the hero's own house the pan and the mortar stay empty (the rooms there were not touched).
+  - In the hero's own still room the mortar stays empty (the kitchen at home is this one now).
 - **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
   - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
@@ -218,9 +218,17 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## 3D places (house, 2026-12-22)
 
-- House: the hero's way is a list of points by hand (house3d STAND `via`): new furniture must keep clear of it. The far meadow is plain and dark; trophies are small at 1600x900.
-- House: lamps throw no shadows (point lights are unshadowed everywhere in AFK), so light passes the walls between rooms a little.
-- First opening of the house (2026-12-23): worst frame 41-61 ms in three measured openings (116-145 before), ready in 2.7-3.9 s. What is left are single steps in files that were not touched: DC3D's hidden
+- House: the hero's way is a list of points by hand (a room's `stand` `via`): new furniture must keep clear of it. Trophies are small at 1600x900.
+- House: lamps throw no shadows (point lights are unshadowed everywhere in AFK).
+- **The big rooms (2026-12-24, housekit3d.js, house_hearth3d.js)**, what is not right yet:
+  - Twelve rooms still show the old small content (houserooms3d.js) in the new shell: it stands together in the middle of a big room, and pieces made for the narrow row overlap (the larder's top level: pans before the shelves and the hams).
+  - Garden and kennel are only a wall, grass and the neighbour's side: the trees behind are of one height, the far land is a flat band.
+  - From room to room it is a held picture that moves on and fades (0.57 s), not a walk through the door: the hero is seen twice for about 0.1 s in the middle of it.
+  - A step to a room that is not a neighbour (a card clicked at the far end) waits up to about 0.4 s for it to be built, the old room still shown.
+  - The kitchen's window is the brightest thing in it at levels 2 to 4; the hero sits with the light behind him.
+  - The travel chest the short heroes stand on at the range is as big and black as ever.
+  - The worst frame when the House page is opened again is 36-41 ms (24-29 in the old house); the opening itself is shorter (0.2 s, was 0.35).
+- First opening of the house: what is left are single steps in files that were not touched: DC3D's hidden
   figure (m3d.js `dcTemplate1`: one part file unpacked and built in one go, 30-60 ms), the reading of a body's hands (hands3d `build`, 35-50 ms a body, once), the page's own redraw in the first frame (25 ms).
 - Props: `loom_big`'s pattern is soft blotches; `forge_bellows` reads as a barrel; `copper_still` lost its hammer marks, its flask is opaque; `herb_bed`'s plants are photographs on crossed cards (close up they show);
   a pale patch on `dog_kennel`'s roof; two `bookcase_full` side by side are the same.
@@ -366,10 +374,8 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Without its file a wood is the plain oak of before (told once in the console), whatever the tier.
 ## Work at home (house3d.js, houserooms3d.js WORK, 2026-12-23)
 
-- When the next task is another trade with a room, the hero walks to it: 2-4 s in which the actions already count but no blow is seen (at the general places it is 0.5-1 s).
-- From a cold page the cook or the tailor is seen after about 5 s (at the general camp or loom about 2.6 s): the house's surfaces are all made first.
+- When the next task is another trade with a room, the picture goes there as through a door; the hero is at the work after 3.6-4.1 s, no sooner than on foot before (3.3-3.6 s); why it takes so long was not searched for.
+- From a cold page the cook is seen after about 1.9 s (3.4 s before 2026-12-24).
 - The benches of jewelcrafting, leatherworking and tailoring, the cook's stand and the sawn timber on its trestles are there only while that trade is worked; the leatherworker's takes the place of the saddle horse and the half-made chair.
-- The Gnome and the Halfling stand on a big black travel chest at the cook's stand (the pan is chest-high in the motion): it hides part of the hearth.
-- A shell part built late (the yard's grass) takes one step of about 40 ms, once, some seconds into the first work at home.
 - On a phone the task card cuts the longer rooms short ("in your worksh...").
 - About once a session Chrome's console says "glGetProgramiv: Program object expected"; it does so without the house too, nothing is seen of it, not searched for.
