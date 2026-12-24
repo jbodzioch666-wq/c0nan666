@@ -333,6 +333,8 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
 - **Top bar**: title, hero name and "Level N Class · Faction", Health (and the Aegis ward) / Mana (casters;
   Kindling) / XP bars with the text inside, coins, guild tokens (click: Exchange) and warbonds, the offline cap badge,
   Save (save text, copy, download) and Menu.
+- **XP an hour** (2026-12-24): the hero's bars (top, Hero page) while fighting and a trade's bar while it is worked end in "5,903 / h": measured from the running task's XP events of the last 10 minutes (ui.js `rate`,
+  `perHour`), quest rewards left out; nothing when idle or capped. Test `xp-hour`.
 - **Sound** (2026-12-23): a speaker button in the top bar (mute; on phone too) and in the Menu a Mute box and three sliders: Overall, Effects, Surroundings. On at a moderate level by default.
 - **Left nav** in groups: Gathering (Mining, Woodcutting, Herbalism, Fishing, Skinning), Crafting (Smithing,
   Woodworking, Leatherworking, Tailoring, Alchemy, Cooking, Enchanting, Jewelcrafting), Adventure (Combat, Quests,

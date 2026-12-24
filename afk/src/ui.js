@@ -291,6 +291,26 @@
       el.away.title = 'Time away that still counts: up to ' + h + ' hours' + (h > C.offlineCap / 3600 ? ' (the Shrine adds ' + (h - C.offlineCap / 3600) + ')' : '');
     }
 
+    // ---- XP an hour -----------------------------------------------------------------------
+    // measured from what the running task really brings: the hero's or the trade's XP events of the last 10 minutes of game time, from the first to the
+    // last of them (before there are two: since the task was begun). A new task starts afresh; quest rewards are no part of it.
+    var rate = { key: '', who: '', t0: 0, ev: [], v: 0 };
+    function rateTask(S) {
+      var t = S.tasks[0], k = t ? [t.type, t.zone, t.foe, t.foeLvl, t.elite, t.node, t.recipe].join('|') : '';
+      if (rate.S !== S || rate.key !== k) rate = { S: S, key: k, who: !t ? '' : t.type === 'fight' ? 'hero' : t.type === 'gather' ? D.NODES[t.node].trade : D.RECIPES[t.recipe].trade, t0: S.clock, ev: [], v: 0 };
+    }
+    function rateEvents(S, list) {
+      rateTask(S); var R = rate, n = R.ev.length;
+      list.forEach(function (e) { if (e.type === 'xp' ? R.who === 'hero' : e.type === 'tradeXp' && e.trade === R.who) R.ev.push([e.t, e.amount]); });
+      if (R.ev.length === n) return;
+      var last = R.ev[R.ev.length - 1][0]; while (R.ev.length > 2 && (last - R.ev[0][0] > 600 || R.ev[1][0] - R.ev[0][0] > 600)) R.ev.shift();
+      var first = R.ev[0], sum = 0, dt; R.ev.forEach(function (x) { sum += x[1]; });
+      if (last > first[0]) { sum -= first[1]; dt = last - first[0]; } else dt = last - R.t0;
+      if (dt > 0.5) R.v = sum / dt * 3600;
+    }
+    // ' · 1,240 / h' for the hero's bar or a trade's while that XP is being earned, else ''
+    function perHour(S, who) { rateTask(S); return rate.who === who && rate.v > 0 ? '  \u00b7  ' + fmt(rate.v) + ' / h' : ''; }
+
     // ---- top bar ------------------------------------------------------------------------
     function setBar(node, v, max, label) {
       var i = node.firstChild, s = node.lastChild, w = max > 0 ? Math.max(0, Math.min(100, v / max * 100)) : 0;
@@ -304,7 +324,7 @@
       setBar(el.hp, H.hp, H.maxHp, 'Health ' + fmt(H.hp) + ' / ' + fmt(H.maxHp) + (v.ward ? '  \u00b7  Ward ' + fmt(v.ward) : ''));
       el.mana.style.display = H.maxMana ? '' : 'none';
       if (H.maxMana) setBar(el.mana, H.mana, H.maxMana, 'Mana ' + fmt(H.mana) + ' / ' + fmt(H.maxMana) + (v.kindle ? '  \u00b7  Kindling ' + v.kindle : ''));
-      setBar(el.xp, H.xpNext === Infinity ? 1 : H.xp, H.xpNext === Infinity ? 1 : H.xpNext, H.xpNext === Infinity ? 'Max level' : 'XP ' + fmt(H.xp) + ' / ' + fmt(H.xpNext));
+      setBar(el.xp, H.xpNext === Infinity ? 1 : H.xp, H.xpNext === Infinity ? 1 : H.xpNext, H.xpNext === Infinity ? 'Max level' : 'XP ' + fmt(H.xp) + ' / ' + fmt(H.xpNext) + perHour(S, 'hero'));
       setText(el.coins, fmt(S.coins));
       if (el.tok) setText(el.tok, fmt(S.bag.gtoken || 0));
       if (el.bond) setText(el.bond, fmt(S.bag.warbond || 0));
@@ -575,7 +595,7 @@
       var st = S.trades[tid], nxt = A.tradeXpToNext(st.lvl), Tr = D.TRADES[tid], cp = A.tradeCap(S), capped = st.lvl >= cp && st.lvl < C.maxLevel;
       var h = pageHead(PAGE_NAME[tid], st.lvl, Tr.text);
       h += capNotice(S, tid);
-      h += '<div class="xprow">' + bar('xpb' + (capped ? ' capb' : ''), nxt === Infinity || capped ? 1 : st.xp, nxt === Infinity || capped ? 1 : nxt, capped ? 'Capped at level ' + st.lvl + ' (full)' : xpLabel(st.xp, nxt));
+      h += '<div class="xprow">' + bar('xpb' + (capped ? ' capb' : ''), nxt === Infinity || capped ? 1 : st.xp, nxt === Infinity || capped ? 1 : nxt, capped ? 'Capped at level ' + st.lvl + ' (full)' : xpLabel(st.xp, nxt) + (nxt === Infinity ? '' : perHour(S, tid)));
       var spd = [];
       if (Tr.tool) {
         var tt = S.tools[Tr.tool] || 1, To = D.TOOLS[Tr.tool], tr = (S.temperTools || {})[Tr.tool] || 0;
@@ -794,7 +814,7 @@
     function heroPage(S) {
       var st = A.heroStats(S), K = D.CLASSES[S.cls], F = D.FACTIONS[S.faction];
       var h = pageHead('Hero', S.hero.lvl, S.name + ', ' + K.name + ' of ' + F.name.replace(/^The/, 'the') + '. ' + K.line);
-      h += '<div class="xprow">' + bar('xpb', S.hero.xp, A.xpToNext(S.hero.lvl), xpLabel(S.hero.xp, A.xpToNext(S.hero.lvl))) + '</div>';
+      h += '<div class="xprow">' + bar('xpb', S.hero.xp, A.xpToNext(S.hero.lvl), xpLabel(S.hero.xp, A.xpToNext(S.hero.lvl)) + (S.hero.lvl >= C.maxLevel ? '' : perHour(S, 'hero'))) + '</div>';
       h += '<h3>Numbers</h3><div class="card grid3">' +
         kv('Health', fmt(st.maxHp)) + (st.maxMana ? kv('Mana', fmt(st.maxMana)) : kv('Mana', '-')) + kv('Power', st.power.toFixed(1)) +
         kv('Weapon', st.wmin.toFixed(1) + ' - ' + st.wmax.toFixed(1)) + kv('Attack speed', st.interval.toFixed(2) + ' s') + kv('Damage / s', heroDps(S, st).toFixed(1)) +
@@ -1631,7 +1651,7 @@
       else if (e.type === 'loadout' && e.auto) toast('Loadout: ' + e.name + (e.missing && e.missing.length ? ' (' + e.missing.length + ' missing)' : ''));
     }
     ui.events = function (list) {
-      var add = false, S = game.state;
+      var add = false, S = game.state; rateEvents(S, list);
       // several quests opening at once (a level jump): one toast for all
       var opens = list.filter(function (e) { return e.type === 'questOpen'; });
       if (opens.length > 1) { opens.forEach(function (e) { e.batch = true; }); toast('<b>' + opens.length + ' new quests</b>' + esc(opens.slice(0, 3).map(function (e) { return e.title; }).join(', ') + (opens.length > 3 ? ', \u2026' : '')) + '<small>See Quests</small>', 'quest', true); }
