@@ -315,6 +315,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Tailoring: in one of the five stitches the Human's elbow comes up to his shoulder's height (1.3 cm over it) as the thread is pulled; all others stay below.
 - An action cut short in the middle of a stitch takes the arm back to the start in 0.6 s (`back` in work3d's TRADES): quick, but no leap.
 
+## The joiner's shop and the tannery (workshops3d.js, 2026-12-24)
+
+- Nobody but the hero works there, and nothing in them moves but dust, steam, coals and lamplight: the pole lathe stands still, the lamps do not swing.
+- The hide on the small frame at the far left (the file tanning_frame), the salt barrel and the goods keep their files' own colours at every tier; the hides made in code are dyed.
+- On a phone only the middle of each room is seen: the joiner's bench, window and boards, not the lathe and the shields; the tanner's frame, shelf and coals, half of the vat, not the fleshing beam.
+- The back walls are clean and even; the joiner's bare floor on the left is empty from close by.
+- On a cold page the joiner's shop is there about 0.2 s later than the clearing it replaces (1.4 against 1.15 s, mean of 8), and its workbench and the goods (files of their own) come in up to 2 s after the room.
+- On a phone the Gnome's head at the saw is behind the task card, as it was in the clearing: he stands on the chest and the camera does not mind the cards at work.
+
 ## The smithy (smithy3d.js, 2026-12-23)
 
 - Nobody but the hero works there: the bellows, the grindstone and the chain stand still, the bar in the fire is always the same one.

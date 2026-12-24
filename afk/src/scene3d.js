@@ -75,8 +75,10 @@
   LIGHT.afk_cinderthrone = { hemi: [0xeac0a0, 0x300a04, 0.6], key: [0xffa060, 1.35], rim: [0xff5020, 1.2], torch: 1.8 };
   LIGHT.afk_frostcrown = { hemi: [0xeef4ff, 0x30384a, 0.85], key: [0xf4f8ff, 1.3], rim: [0xb8d8ff, 1.1], torch: 0.1 };
   LIGHT.afkSmithy = { hemi: [0xb0acc0, 0x4a3020, 0.4], key: [0xffd8ac, 0.62], rim: [0xff9a58, 1.1], torch: 0.3, sun: 0.12 };   // (the forge does the rest: smithy3d.js)
+  LIGHT.afkWoodshop = { hemi: [0xdcd2c4, 0x5a4028, 0.42], key: [0xffe2b8, 0.62], rim: [0xffcf90, 1.05], torch: 0.12, sun: 0.4 };   // (workshops3d.js: evening sun through the window)
+  LIGHT.afkTannery = { hemi: [0xb0b0a4, 0x3a2a1a, 0.38], key: [0xffdcb0, 0.62], rim: [0xffa868, 1.0], torch: 0.25, sun: 0.14 };   // (workshops3d.js: a lamp, coals, a small window)
   LIGHT.afkCamp = LIGHT.beast; LIGHT.afkGrove = LIGHT.beast; LIGHT.afkHerbs = LIGHT.beast;
-  LIGHT.afkHunt = LIGHT.beast; LIGHT.afkWoodshop = LIGHT.beast; LIGHT.afkTannery = LIGHT.beast;
+  LIGHT.afkHunt = LIGHT.beast;
   LIGHT.afkStill = LIGHT.dungeon; LIGHT.afkShrine = LIGHT.cultist;
   LIGHT.afkLoom = { hemi: [0xfff0dc, 0x6a5038, 0.62], key: [0xffe4bc, 0.95], rim: [0xffd8a0, 1.0], torch: 0.25, sun: 0.35 }; LIGHT.afkJeweller = { hemi: [0x9a90b0, 0x3a261c, 0.38], key: [0xffd0a0, 0.7], rim: [0xffa868, 1.0], torch: 0.25, sun: 0.14 };   // (finecraft3d.js: an evening window; a lamp and a small furnace)
   // the class's Depthcrawl look (DC3D.CLASSES) and its own armour family; the people's DC3D race

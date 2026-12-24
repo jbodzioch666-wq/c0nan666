@@ -86,7 +86,7 @@
       for (ax = 0; ax < 3; ax++) for (s1 = -1; s1 <= 1; s1 += 2) for (s2 = -1; s2 <= 1; s2 += 2) {
         var a1 = (ax + 1) % 3, b1 = (ax + 2) % 3, n1 = [0, 0, 0]; n1[a1] = s1 * h2; n1[b1] = s2 * h2; var L = S3[ax] - e;
         var P = function (l, k) { var p = [0, 0, 0]; p[ax] = l; p[a1] = s1 * (S3[a1] - (k ? e : 0)); p[b1] = s2 * (S3[b1] - (k ? 0 : e)); return p; };
-        var q1 = [P(-L, 0), P(L, 0), P(L, 1), P(-L, 1)]; if (s1 * s2 < 0) q1.reverse(); quad(q1[0], q1[1], q1[2], q1[3], n1);
+        var q1 = [P(-L, 0), P(L, 0), P(L, 1), P(-L, 1)]; if (s1 * s2 > 0) q1.reverse(); quad(q1[0], q1[1], q1[2], q1[3], n1);
       }
       for (s1 = -1; s1 <= 1; s1 += 2) for (s2 = -1; s2 <= 1; s2 += 2) for (s3 = -1; s3 <= 1; s3 += 2) { var t3 = [[s1 * x, s2 * (y - e), s3 * (z - e)], [s1 * (x - e), s2 * y, s3 * (z - e)], [s1 * (x - e), s2 * (y - e), s3 * z]], n3 = 0.577; if (s1 * s2 * s3 < 0) t3.reverse(); tri(t3[0], t3[1], t3[2], [s1 * n3, s2 * n3, s3 * n3]); }
       var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
