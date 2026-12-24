@@ -8,6 +8,9 @@ Every sound in this folder is cut from a real recording; none is synthesised. On
 - **Public domain**: recordings of the US National Park Service (natural sounds of the parks, Yellowstone sound library), "in the public domain ... please give the appropriate credit":
   National Park Service and the recordists named below.
 
+- **Music** (`m_town`, `m_wilds`, `m_delve`): recordings of people playing, given as CC0 by the player or their label (Internet Archive) or as public domain by Musopen; the compositions are of about 1538, 1620 and 1914
+  (Josef Suk, died 1935).
+
 What was done to them: cut, faded, filtered, sometimes pitched or laid over one another, evened in loudness (`tools/afk-sound/sounds.json` has every cut).
 "Became" names the sounds in the files here. This table is written by `tools/afk-sound/build.py`.
 
@@ -273,12 +276,15 @@ What was done to them: cut, faded, filtered, sometimes pitched or laid over one 
 | gull | 588a7add-3839-4eb9-86f1-66cfd867224a | National Park Service | https://www.nps.gov/subjects/sound/sounds-western-gull.htm | public domain (US National Park Service) | f_bird_d, f_bird_h |
 | humpback | nri-HumpbackGLBA | NPS | https://www.nps.gov/subjects/sound/sounds-humpback-whale.htm | public domain (US National Park Service) | f_sea_a, f_sea_d, f_sea_h |
 | kindling | yell-YELLChopKindling20160913T0011 | NPS/Peter Comley | https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm | public domain (US National Park Service) | t_axe |
+| narvaez | 22 Diferencias (AL070), track 7: Sobre "Si tantos halcones" (Luys de Narvaez, 1538) | Steve Gibbs, guitar (Alina Records, 2019) | https://archive.org/details/SteveGibbs-22Diferencias-AL070 | CC0 1.0 | m_town |
 | osprey | nri-OspreyGRTE | NPS | https://www.nps.gov/subjects/sound/sounds-osprey.htm | public domain (US National Park Service) | f_bird_a |
 | owl | nri-SpottedOwlYOSE | NPS | https://www.nps.gov/subjects/sound/sounds-spotted-owl.htm | public domain (US National Park Service) | f_owl_a |
 | paintpot | yell-FountainPaintPot | NPS/Jennifer Jerrett | https://www.nps.gov/yell/learn/photosmultimedia/sounds-fountainpaintpots.htm | public domain (US National Park Service) | f_ooze_a |
 | pigfrog | nri-PigFrogEvergladesNP | National Park Service | https://www.nps.gov/subjects/sound/sounds-pigfrog.htm | public domain (US National Park Service) | f_sea_h |
 | redfox | yell-YELLMJ23200837redfox | NPS / Shan Burson | https://www.nps.gov/yell/learn/photosmultimedia/sounds-redfox.htm | public domain (US National Park Service) | f_jackal_a, f_jackal_d |
+| scotstune | A Scots Tune (Rowallan Lute Book, about 1620) | David-Sky Marchant, guitar (2011) | https://archive.org/details/AScotsTune-RowallenLuteBook1620_128 | CC0 1.0 | m_wilds |
 | split | yell-YELLSplitLogs20160913T002 | NPS/Peter Comley | https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm | public domain (US National Park Service) | t_axe |
 | stove | yell-YELLPealeCabinWoodstove20160914T15ms | NPS/Peter Comley | https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm | public domain (US National Park Service) | b_fire |
+| sukmed | Meditation on the Old Czech Chorale Saint Wenceslas, op. 35a (Josef Suk, 1914), its first part | Musopen String Quartet (2012) | https://commons.wikimedia.org/wiki/File:Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac | public domain (Musopen) | m_delve |
 | thunder | nri-Thunder | National Park Service | https://www.nps.gov/subjects/sound/sounds-thunder.htm | public domain (US National Park Service) | b_rain |
 | windtrees | yell-040201LowerGeyserBasinWindInTreesBinaural01011 | NPS/Peter Comley | https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm | public domain (US National Park Service) | b_desert, b_leaves |

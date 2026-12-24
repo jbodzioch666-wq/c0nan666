@@ -1,6 +1,6 @@
 """Cuts the recordings named in sounds.json, evens them out and packs them as afk/art/sound/<group>.js.
 
-  python -I build.py <folder with the sources> [--only=slot,...] [--sheets=DIR] [--wav=DIR]
+  python -I build.py <folder with the sources> [--only=slot,...] [--groups=group,...] [--sheets=DIR] [--wav=DIR]
 
 sounds.json (README.md explains it): {"sources": {id: {file, name, author, page, licence}}, "slots": {name: {group, takes: [...]}}}"""
 import sys, os, json, base64, tempfile, re
@@ -16,6 +16,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 opt = dict((a[2:].split('=', 1) + ['1'])[:2] for a in sys.argv[1:] if a.startswith('--'))
 SRC = args[0]
 only = set(opt['only'].split(',')) if 'only' in opt else None
+grp = set(opt['groups'].split(',')) if 'groups' in opt else None   # (only these files are written again)
 
 
 def layer(L):
@@ -66,15 +67,29 @@ def bed(K, S):
     return np.concatenate([y[-e:], y, y[:e]]), len(y) / snd.SR
 
 
+def music(K, S):
+    """A piece of music: its own dynamics kept, or (even: 0..1) the slow swells drawn in over 8 s so that a quiet opening is still heard
+    under a fight; -20 LUFS over the whole of it."""
+    x = take(K, S)
+    if S.get('even'):
+        w = int(8 * snd.SR)
+        c = np.concatenate([[0], np.cumsum(np.pad(x * x, (w // 2, w - w // 2 - 1), 'reflect'))])
+        e = np.sqrt((c[w:] - c[:-w]) / w) + 1e-4
+        x = x * np.minimum(4, (np.median(e) / e) ** S['even'])
+    return x * 10 ** ((-20 - snd.whole(x)) / 20)
+
+
 files, info, sheets, bad = {}, {}, [], []
 for name, S in T['slots'].items():
-    if only and name not in only:
+    if only and name not in only or grp and S['group'] not in grp:
         continue
     r = []
     for K in S['takes']:
         if S.get('loop'):
             x, ln = bed(K, S)
             x = x * 10 ** ((-26 - snd.loud(x, 3.0)) / 20)
+        elif S.get('music'):
+            x, ln = music(K, S), 0
         else:
             x, ln = take(K, S), 0
             # evened by the loudest 0.1 s (a voice or anything long by the loudest 0.3)
@@ -118,7 +133,7 @@ if 'sheets' in opt:
 if only is None and 'dry' not in opt:
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):
-        if f.endswith('.js') and f[:-3] not in files:
+        if not grp and f.endswith('.js') and f[:-3] not in files:
             os.remove(os.path.join(OUT, f))
     tot = 0
     size = {}
@@ -150,7 +165,10 @@ if only is None and 'dry' not in opt:
         size[g] = len(s)
         tot += len(s)
     # which file holds which sound: the block in afk/src/sound.js
-    m = {g: {n: len(info[n]) for n in names} for g, names in sorted(files.items())}
+    m = {}
+    for n, S in T['slots'].items():
+        m.setdefault(S['group'], {})[n] = len(S['takes'])
+    m = dict(sorted(m.items()))
     p = os.path.normpath(os.path.join(HERE, '..', '..', 'afk', 'src', 'sound.js'))
     if os.path.exists(p):
         raw = open(p, 'rb').read().decode('utf8')

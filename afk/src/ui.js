@@ -1976,7 +1976,7 @@
     });
     function fmtAway(ms) { var m = Math.floor(ms / 60000); return m < 60 ? Math.max(1, m) + ' min' : m < 2880 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' days'; }
     // ---- sound (sound.js): the speaker in the top bar, the Menu's sliders
-    var SN = window.AFKSound || null, VOL = [['master', 'Overall'], ['fx', 'Effects'], ['amb', 'Surroundings']];
+    var SN = window.AFKSound || null, VOL = [['master', 'Overall'], ['fx', 'Effects'], ['amb', 'Surroundings'], ['music', 'Music']];
     function soundRows() {
       if (!SN) return ''; var s = SN.get();
       return '<h3>Sound</h3><div class="row"><label class="tog"><input type="checkbox" id="sndMute"' + (s.on ? '' : ' checked') + '> Mute</label></div>' +

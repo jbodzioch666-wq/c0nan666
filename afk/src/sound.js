@@ -7,7 +7,8 @@
    ambience({mode: fight|work|place, zone|trade|id}) -> the place's quiet beds, cross-faded over 1.5 s; null = none.
    foe(v) -> {fam, mat, gait, rate}: how a foe (view().foe or a zone's entry) sounds.
    swing / hit / voice / fall / step / work / special ...: what the scene calls, each choosing its sounds.
-   set({on, master, fx, amb}) (0..1; kept in localStorage `depthcrawl-afk-sound`), get(), info() (for tests), skip(ms).
+   music: a piece a mood (town, wilds, delve: MUSIC below), one at a time, with long silences; it follows ambience()'s place, slowly.
+   set({on, master, fx, amb, music}) (0..1; kept in localStorage `depthcrawl-afk-sound`), get(), info() (for tests), skip(ms).
    Nothing exists before the first click or key: no AudioContext, no file loaded. A sound that is asked for while its file is still on
    its way is dropped, not played late. Hidden tab: the context is suspended. */
 (function () {
@@ -63,6 +64,9 @@
     f_worm: {f_worm_a: 5, f_worm_h: 2, f_worm_d: 2},
     fight: {sw_blade: 6, sw_heavy: 5, sw_knife: 6, bow_draw: 4, bow_loose: 3, arrow_hit: 5, hit_flesh: 8, hit_metal: 7, hit_bone: 7, hit_stone: 6, hit_wood: 7, hit_slime: 7, crit: 6, block_wood: 6, block_steel: 7, fall: 5, step: 10, step_heavy: 5, step_snow: 5, step_stone: 6, step_water: 5, wings: 6, rare_call: 3},
     hero: {man_effort: 12, man_hurt: 5, man_death: 2, woman_effort: 3, woman_hurt: 3},
+    m_delve: {m_delve: 1},
+    m_town: {m_town: 1},
+    m_wilds: {m_wilds: 1},
     magic: {cast_fire: 6, fire_hit: 4, fire_big: 3, cast_hex: 4, hex_hit: 5, smite: 3, heal: 3, ward: 2, slam: 2, judgement: 2},
     t_alchemy: {t_pour: 5, t_glass: 4, t_bubble: 4},
     t_cooking: {t_sizzle: 5},
@@ -114,6 +118,11 @@
     cooking: [['fire', 0.6], ['hall', 0.3]], enchanting: [['draught', 0.4], ['night', 0.25]], jewelcrafting: [['fire', 0.4], ['hall', 0.35]]
   };
   var PLACE = { house: [['fire', 0.55], ['hall', 0.35]], market: [['crowd2', 0.55], ['birds', 0.15]], guild: [['fire', 0.5], ['crowd2', 0.3]], warcamp: [['camp', 0.55], ['gale', 0.2], ['crowd2', 0.2]], hall: [['hall', 0.5], ['fire', 0.45], ['crowd2', 0.12]] };
+  // ---- music: played by people, one piece a mood. In a delve the string quartet, in the open the lute tune, everywhere else the town's guitar.
+  // hold: how long a new mood has to last before the music changes (pages are only leafed through); fade: out and in; rest: the silence after a piece
+  var MUSIC = { hold: 8, first: 2.5, fade: 4, lap: 1.5, rest: [40, 120], level: 1.15, gain: { town: 1, wilds: 1, delve: 0.9 }, delves: 'delvings barrows rustgut crownkeep drownchapel necropolis undervault cinderthrone abyss'.split(' ') };
+  // the loud moments the music steps back for: how far
+  var DUCK = { crit: 0.7, slam: 0.6, judgement: 0.6, fire_big: 0.6, rare_call: 0.55, level: 0.4, quest: 0.4 };
   // what the ground is under a walker
   var GROUND = { delvings: 'stone', barrows: 'stone', rustgut: 'stone', crownkeep: 'stone', drownchapel: 'stone', necropolis: 'stone', undervault: 'stone', cinderthrone: 'stone', abyss: 'stone', fen: 'water', rimefang: 'snow', frostcrown: 'snow' };
 
@@ -143,7 +152,7 @@
   }
 
   // ---- settings ------------------------------------------------------------------------------------
-  var DEF = { on: true, master: 0.75, fx: 0.8, amb: 0.7 }, st = { on: true, master: 0.75, fx: 0.8, amb: 0.7 };
+  var DEF = { on: true, master: 0.75, fx: 0.8, amb: 0.7, music: 0.6 }, st = Object.assign({}, DEF);
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var q in DEF) if (typeof sv[q] === typeof DEF[q]) st[q] = q === 'on' ? sv[q] : Math.max(0, Math.min(1, sv[q])); } catch (e) { /* the defaults */ }
   function curve(v) { return v * v; }   // (a slider's middle sounds about half as loud)
 
@@ -156,18 +165,19 @@
     if (C) { if (C.state === 'suspended' && !document.hidden && st.on) C.resume().catch(function () {}); return; }
     var K = window.AudioContext || window.webkitAudioContext; if (!K || !st.on) return;
     try { C = new K({ latencyHint: 'interactive' }); } catch (e) { stat.errors.push('context: ' + e.message); C = null; return; }
-    B = { fx: C.createGain(), amb: C.createGain(), comp: C.createDynamicsCompressor(), out: C.createGain() };
+    B = { fx: C.createGain(), amb: C.createGain(), music: C.createGain(), duck: C.createGain(), comp: C.createDynamicsCompressor(), out: C.createGain() };
     var c = B.comp; c.threshold.value = -14; c.knee.value = 10; c.ratio.value = 10; c.attack.value = 0.002; c.release.value = 0.16;
-    B.fx.connect(c); B.amb.connect(c); c.connect(B.out); B.out.connect(C.destination);
+    B.fx.connect(c); B.amb.connect(c); B.music.connect(B.duck); B.duck.connect(c); c.connect(B.out); B.out.connect(C.destination);
     levels(0);
     if (C.state === 'suspended') C.resume().catch(function () {});
     load('ui'); load('fight'); load('hero');
     if (want) { var w = want; want = null; wantKey = ''; ambience(w); }
+    mu.since = C.currentTime; setInterval(music, 400);
   }
   function levels(t) {
     if (!C) return;
     var at = C.currentTime, k = t == null ? 0.05 : t;
-    [[B.fx, curve(st.fx) * 2], [B.amb, curve(st.amb) * 1.05], [B.out, st.on ? curve(st.master) * 1.6 : 0]].forEach(function (p) { p[0].gain.cancelScheduledValues(at); if (k) p[0].gain.setTargetAtTime(p[1], at, k); else p[0].gain.value = p[1]; });
+    [[B.fx, curve(st.fx) * 2], [B.amb, curve(st.amb) * 1.05], [B.music, curve(st.music) * MUSIC.level], [B.out, st.on ? curve(st.master) * 1.6 : 0]].forEach(function (p) { p[0].gain.cancelScheduledValues(at); if (k) p[0].gain.setTargetAtTime(p[1], at, k); else p[0].gain.value = p[1]; });
   }
   // a real gesture opens it; then the listeners go
   var GEST = ['mousedown', 'click', 'keydown', 'touchend'];
@@ -187,12 +197,18 @@
     if (!st.on && was && C) setTimeout(function () { if (!st.on && C) { stopAll(); for (var b in bed) endBed(b, 0); C.suspend().catch(function () {}); } }, 350);
     return get();
   }
-  function get() { return { on: st.on, master: st.master, fx: st.fx, amb: st.amb }; }
+  function get() { return { on: st.on, master: st.master, fx: st.fx, amb: st.amb, music: st.music }; }
 
   // ---- files: a script a group, its takes decoded one after another ---------------------------------------
   var BASE = (function () { var s = document.currentScript && document.currentScript.src || ''; return s ? s.replace(/src\/sound\.js.*$/, '') + 'art/sound/' : 'art/sound/'; })();
   var groups = {};   // name -> {state: loading|ready|missing, used, bufs: {slot: [{b, peak}]}, loop: {slot: [a, b]}}
   function bytes(s) { var b = atob(s), n = b.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = b.charCodeAt(i); return a.buffer; }
+  // (a piece of music is a megabyte of text: unpacked a bit at a time, so no frame waits for it)
+  function raw(s, f) {
+    if (s.length < 300000) return f(bytes(s));
+    var a = new Uint8Array(Math.floor(s.length / 4) * 3), i = 0, n = 0;
+    (function more() { if (i >= s.length) return f(a.buffer.slice(0, n)); var p = new Uint8Array(bytes(s.slice(i, i += 120000))); a.set(p, n); n += p.length; setTimeout(more, 0); })();
+  }
   function peakOf(b) {   // the middle of the loudest 40 ms
     var d = b.getChannelData(0), h = Math.round(b.sampleRate * 0.01), m = 0, at = 0, e = [], i, j;
     for (i = 0; i + h <= d.length; i += h) { var s = 0; for (j = i; j < i + h; j += 4) s += d[j] * d[j]; e.push(s); }
@@ -213,7 +229,7 @@
       L.sort(function (a, b) { return a[1] - b[1]; });
       (function next() {
         var J = L.shift(); if (!J) { G.state = 'ready'; return; }
-        C.decodeAudioData(bytes(J[2])).then(function (b) { stat.decoded++; G.bufs[J[0]].push({ i: J[1], b: b, peak: G.loop[J[0]] ? 0 : peakOf(b) }); if (G.loop[J[0]]) beds(); next(); }, function (e) { stat.errors.push(J[0] + '.' + J[1] + ': ' + (e && e.message)); next(); });
+        raw(J[2], function (B0) { C.decodeAudioData(B0).then(function (b) { stat.decoded++; G.bufs[J[0]].push({ i: J[1], b: b, peak: G.loop[J[0]] || g.slice(0, 2) === 'm_' ? 0 : peakOf(b) }); if (G.loop[J[0]]) beds(); next(); }, function (e) { stat.errors.push(J[0] + '.' + J[1] + ': ' + (e && e.message)); next(); }); });
       })();
     };
     s.onerror = function () { s.remove(); G.state = 'missing'; stat.errors.push('no file ' + g); };
@@ -250,6 +266,7 @@
     s.start(at, off);
     var V = { s: s, a: a, name: name }; live.push(V);
     s.onended = function () { var k = live.indexOf(V); if (k >= 0) live.splice(k, 1); a.disconnect(); if (P) P.disconnect(); };
+    if (DUCK[name]) duck(DUCK[name], at);
     stat.started++; stat.counts[name] = (stat.counts[name] || 0) + 1;
     stat.log.push({ name: name, take: X.i, t: +t.toFixed(1), at: +(t + (at - C.currentTime) * 1000).toFixed(1), peak: +(t + (at - C.currentTime + (X.peak - off) / rate) * 1000).toFixed(1), pan: +pan.toFixed(2), gain: +v.toFixed(3), rate: +rate.toFixed(3) });
     if (stat.log.length > 400) stat.log.splice(0, 100);
@@ -292,6 +309,39 @@
   function endBed(n, t) {
     var W = bed[n]; if (!W) return; delete bed[n];
     try { W.g.gain.cancelScheduledValues(C.currentTime); W.g.gain.setTargetAtTime(0, C.currentTime, t / 3 || 0.01); W.s.forEach(function (s) { s.stop(C.currentTime + t * 1.6 + 0.05); }); W.s[0].onended = function () { W.g.disconnect(); }; } catch (e) { /* over */ }
+  }
+
+  // ---- the music ---------------------------------------------------------------------------------------------
+  // All times are the audio clock's: it stands still while the tab is hidden or the sound is off, and a piece goes on where it was.
+  // mood: what is played or silent now; want / since: what the shown place asks for, and since when; at: how far each mood's piece has come;
+  // rest: when each may begin again; V: the playing piece {g, s, from, t0, end}
+  var mu = { mood: null, want: null, since: 0, at: {}, rest: {}, V: null, out: 0, log: [] };
+  function moodOf(c) { return !c ? null : c.mode === 'fight' ? (MUSIC.delves.indexOf(c.zone) >= 0 ? 'delve' : 'wilds') : 'town'; }
+  function ramp(p, to, t0, t1) { var v = p.value; p.cancelScheduledValues(0); p.setValueAtTime(v, C.currentTime); if (t0 > C.currentTime) p.setValueAtTime(v, t0); p.linearRampToValueAtTime(to, t1); }
+  function duck(to, at) { var p = B.duck.gain, v = p.value; p.cancelScheduledValues(0); p.setValueAtTime(v, C.currentTime); p.setTargetAtTime(to, at, 0.03); p.setTargetAtTime(1, at + 0.25, 0.5); }
+  function musicOut() {   // the playing piece fades away; its place is kept
+    var V = mu.V, t = C.currentTime; if (!V) return; mu.V = null;
+    mu.at[V.mood] = V.from + Math.max(0, t - V.t0); if (V.end - t < 12) { mu.at[V.mood] = 0; mu.rest[V.mood] = t + rest(); }
+    ramp(V.g.gain, 0, t, t + MUSIC.fade); mu.out++; V.s.onended = function () { mu.out--; V.g.disconnect(); };
+    try { V.s.stop(t + MUSIC.fade + 0.05); } catch (e) { /* over */ }
+  }
+  function rest() { return MUSIC.rest[0] + Math.random() * (MUSIC.rest[1] - MUSIC.rest[0]); }
+  function music() {
+    if (!C || !st.on || C.state !== 'running' || document.hidden) return;
+    var t = C.currentTime, w = moodOf(want), V = mu.V;
+    if (w !== mu.want) { mu.want = w; mu.since = t; }
+    if (V && t >= V.end) { mu.at[V.mood] = 0; mu.rest[V.mood] = t + rest(); mu.V = V = null; }
+    if (w !== mu.mood && t - mu.since >= (mu.mood ? MUSIC.hold : MUSIC.first)) { musicOut(); V = null; mu.mood = w; }
+    if (!st.music) { if (V) musicOut(); return; }   // (the slider at nothing: no file is fetched for it either)
+    for (var g in groups) if (g.slice(0, 2) === 'm_') { if (g === 'm_' + mu.mood) groups[g].used = now(); else if (groups[g].state === 'ready' && now() - groups[g].used > 90000) delete groups[g]; }   // (a minute of music is 11 MB)
+    if (V || !mu.mood || t < (mu.rest[mu.mood] || 0)) return;
+    var n = 'm_' + mu.mood, G = load(n), X = G && G.bufs[n] && G.bufs[n][0]; if (!X) return;
+    var from = mu.at[mu.mood] || 0, t0 = t + (mu.out ? MUSIC.lap : 0.05), k = MUSIC.gain[mu.mood];
+    V = { mood: mu.mood, g: C.createGain(), s: C.createBufferSource(), from: from, t0: t0, end: t0 + X.b.duration - from };
+    V.s.buffer = X.b; V.s.connect(V.g); V.g.connect(B.music); V.g.gain.value = 0; V.g.gain.setValueAtTime(0, t0);
+    V.g.gain.linearRampToValueAtTime(k, t0 + (from ? MUSIC.fade : 0.6));   // (a piece's own beginning is not faded)
+    V.s.start(t0, from); V.s.onended = function () { V.g.disconnect(); };
+    mu.V = V; mu.log.push({ mood: V.mood, from: +from.toFixed(2), t: +t0.toFixed(2) }); if (mu.log.length > 50) mu.log.shift();
   }
 
   // ---- what the scene calls --------------------------------------------------------------------------------
@@ -403,12 +453,14 @@
     names: function () { return Object.keys(GROUP); },
     groups: function () { return Object.keys(FILES); },
     load: load,
-    tables: { ZONE: ZONE, TRADE: TRADE, PLACE: PLACE, MAT: MAT, PETF: PETF, HERO: HERO, GAIN: GAIN },
+    tables: { ZONE: ZONE, TRADE: TRADE, PLACE: PLACE, MAT: MAT, PETF: PETF, HERO: HERO, GAIN: GAIN, MUSIC: MUSIC },
     // (tests, recordings: the last node before the speakers)
-    get ctx() { return C; }, get out() { return B && B.out; }, get decoded() { return groups; },
+    musicTo: function (s) { var V = mu.V; if (V) { musicOut(); mu.rest[V.mood] = 0; mu.at[V.mood] = s; } return !!V; },   // (the piece from second s on)
+    get ctx() { return C; }, get musicBus() { return B && B.duck; }, get out() { return B && B.out; }, get decoded() { return groups; },
     info: function () {
       var gs = {}; for (var g in groups) gs[g] = groups[g].state;
-      return { on: st.on, set: get(), state: C ? C.state : 'none', started: stat.started, counts: Object.assign({}, stat.counts), log: stat.log.slice(), dropped: Object.assign({}, stat.dropped), errors: stat.errors.slice(), decoded: stat.decoded, voices: live.length, place: wantKey, beds: Object.keys(bed), groups: gs };
+      return { on: st.on, set: get(), state: C ? C.state : 'none', started: stat.started, counts: Object.assign({}, stat.counts), log: stat.log.slice(), dropped: Object.assign({}, stat.dropped), errors: stat.errors.slice(), decoded: stat.decoded, voices: live.length, place: wantKey, beds: Object.keys(bed), groups: gs,
+        music: { mood: mu.mood, want: mu.want, playing: mu.V && mu.V.mood, at: mu.V ? mu.V.from + Math.max(0, C.currentTime - mu.V.t0) : 0, fading: mu.out, rest: C && mu.mood ? Math.max(0, (mu.rest[mu.mood] || 0) - C.currentTime) : 0, log: mu.log.slice() } };
     }
   };
   function voice(v, k, pan) {
