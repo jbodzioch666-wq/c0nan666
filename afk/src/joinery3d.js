@@ -4,7 +4,7 @@
  * One classic script, one global: AFKJoinery. Real carpentry, not models: sawn boards with eased edges, turned legs, hooped barrels, thrown
  * jars, wool and linen, in the house's own surfaces (scenery3d.js RECIPES). All in metres, y up, +z the front.
  *
- *   var M = yield* AFKJoinery.mats(K);          the materials, inside a place's build (K: scenery3d's kit)
+ *   var M = yield* AFKJoinery.mats(K, only);    the materials, inside a place's build (K: scenery3d's kit); only: just these of SPEC (fewer pictures to make)
  *   var B = AFKJoinery.maker(T, S, M, seed);    a maker: every call adds parts, B.done() -> THREE.Group, one mesh a material
  *     B.box(mat, w, h, d, x, y, z, rx, ry, rz)          a board or block, centred at x, y, z; the grain along its longest way
  *     B.cyl(mat, rTop, rFoot, h, x, y, z, rx, ry, rz)    B.lathe(mat, [[r, y] ...], x, y, z, seg, rx, ry, rz)
@@ -27,9 +27,10 @@
     bread: ['houseLeather', [0.2, 0.2], [1.1, 0.72, 0.36]], meat: ['houseLeather', [0.3, 0.3], [0.62, 0.27, 0.18]], fat: ['houseLeather', [0.3, 0.3], [1.25, 1.02, 0.75]], straw: ['houseBoards', [0.12, 0.6], [1.9, 1.75, 1.2]], soil: ['houseLeather', [0.22, 0.22], [0.27, 0.2, 0.14]], soot: ['houseStone', [2.1, 1.5], [0.16, 0.14, 0.13]], apple: ['houseLeather', [0.5, 0.5], [0.62, 0.2, 0.12]]
   };
   var CACHE = null;
-  function* mats(K) {
+  function* mats(K, only) {
     var T = K.T, M = {}, base = {}; CACHE = M;
     for (var n in SPEC) {
+      if (only && only.indexOf(n) < 0) continue;
       var s = SPEC[n], o = s[3] || {}, bk = s[0] + (o.env ? 'e' : '');
       // (the pictures of a surface are shared by all its materials: only the first of a kind makes and uploads them)
       if (!base[bk]) { base[bk] = yield* K.surface(s[0], { rep: [1, 1], vc: true, env: o.env || 0, metal: 1 }); yield; }
