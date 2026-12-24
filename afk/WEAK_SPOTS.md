@@ -98,7 +98,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - The fish of the tiers are made in code (shape, colours, fins): right from the game's distance, plain seen close.
   - The food in the pan is mostly hidden by the ladle and the pan's own rim; what is dished up does not change with the stirring.
   - On a phone the camera stands further back here than at the other trades, so that the head stays under the cards; the other trades still hide a short hero's head behind them.
-  - In the hero's own still room the mortar stays empty (the kitchen at home is this one now).
 - **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
   - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
@@ -225,6 +224,8 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - From room to room it is a held picture that is wiped away from the side (0.57 s), not a walk through the door; where both heroes stand near the wipe's edge they are seen together, faint, for a frame or two.
   - Garden and kennel (houseyard3d.js): the trees beyond the wall are flat pictures (art/house_far.js) and stand still in the wind; the paler animals' ground (the run) is one tone of green. `FAR` and `far` there are no longer used.
   - The kennel's hound is the wolf's model at a hound's size (its young one too), standing still under the hand; a Halfling's or Gnome's hand lies behind its neck, mostly out of sight. The hawk's wings are always spread.
+  - Twelve rooms still show the old small content (houserooms3d.js) in the new shell: it stands together in the middle of a big room.
+  - The still room and the larder (`house_still3d.js`, `house_larder3d.js`): levels 1 to 3 of each share a stone floor that changes little; the larder's great casks are cut by the banner's left edge at level 4, and its fish, cheeses and wine are the same whatever the hero has in the bag; on a phone the distilling tower, the cauldron and the wine wall are out of the picture; the globes of the tower show flat colour, no bubbles.
   - The travel chest the short heroes stand on at the range is as big and black as ever.
   - The worst frame when the House page is opened again is 36-41 ms (24-29 in the old house); the opening itself is shorter (0.2 s, was 0.35).
 - First opening of the house: what is left are single steps in files that were not touched: DC3D's hidden
