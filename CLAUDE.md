@@ -343,7 +343,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   Save (save text, copy, download) and Menu.
 - **XP an hour** (2026-12-24): the hero's bars (top, Hero page) while fighting and a trade's bar while it is worked end in "5,903 / h": measured from the running task's XP events of the last 10 minutes (ui.js `rate`,
   `perHour`), quest rewards left out; nothing when idle or capped. Test `xp-hour`.
-- **Sound** (2026-12-23): a speaker button in the top bar (mute; on phone too) and in the Menu a Mute box and three sliders: Overall, Effects, Surroundings. On at a moderate level by default.
+- **Sound** (2026-12-23): a speaker button in the top bar (mute; on phone too) and in the Menu a Mute box and four sliders: Overall, Effects, Surroundings, Music. On at a moderate level by default.
 - **Left nav** in groups: Gathering (Mining, Woodcutting, Herbalism, Fishing, Skinning), Crafting (Smithing,
   Woodworking, Leatherworking, Tailoring, Alchemy, Cooking, Enchanting, Jewelcrafting), Adventure (Combat, Quests,
   Talents, Hero), Realm (Realm, Market, Guild Orders, Exchange, War Effort, Daily Tasks, Achievements, Collection,
@@ -1110,6 +1110,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       (`GAP`; also catches the impact hook firing twice), never the same take twice running, pitch +-6%, level -22%.
     - Tables: `GAIN` (how loud each sound plays: the clips are all evened to one loudness), `FOES` (name -> voice family, body, gait; elites and rares deeper), `ZONE` / `TRADE` / `PLACE` (a place's beds, several at once,
       each played twice, left and right, from different points of its loop). A new foe, zone, trade or place needs its line: test `sound` asks for it.
+    - **Music** (2026-12-24): one recorded piece a mood, played by people, CC0 or public domain (`m_town`, `m_wilds`, `m_delve`; `MUSIC` in sound.js: delve zones, 8 s before it changes, 4 s crossfade, 40-120 s of silence after a piece). It
+      follows `ambience()`; times are the audio clock's, so mute and a hidden tab pause it. `build.py <src> --groups=m_town` rewrites single files; other pieces found are in its README. A new delve needs its id in `MUSIC.delves`. Test `music` (45 s).
     - Buses: effects and surroundings into one compressor, then the master. Settings in localStorage `depthcrawl-afk-sound`, a browser's, not a hero's.
   - `afk/art/sound/<group>.js` (`window.AFKArt.sound_<group>`, base64 MP3, 11 MB in all, loaded when needed: `fight`, `hero`, `magic`, `ui`, `f_<foe family>`, `t_<trade>`, `b_<bed>`), `CREDITS.md` (every source,
     author, page, licence: CC0 or public domain only). Made by `tools/afk-sound/` (`sounds.json` the cuts, `build.py`, README.md how to add a sound); sources in `~/Tools/comfy-gen/afk-sound/src`.
