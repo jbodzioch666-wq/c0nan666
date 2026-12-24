@@ -434,7 +434,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   'hood' | 'helm' | null, `AFKBody.headOn(cls, v)`; new helms get the button by being in a set. Portraits take `{headgear}` too; the new-game screen shows the hood down.
 - **The house in 3D** (2026-12-22): while the House page is open the banner shows the hero's own house, for as long as the page is open (no 15 s
   limit; the hero's work goes on unseen; "Viewing your house" with a button "Back to <task>" ends it until the page is opened again). It opens at the
-  hearth. A room's card under the mouse for 0.22 s, a click on it, the arrows at the banner's top right or the left / right keys glide the camera to that
+  hearth. A room's card under the mouse for 0.22 s, a click on it, the arrows at the banner's top right or the left / right keys take the picture to that
   room (`ui.placeSpot('house', id)`, `ui.placeStep(+-1)`); the card in view is outlined (`.room.seen`). Build / Raise turns the camera there and the new
   pieces come in one after another with dust and a warm glint. Below hero level 10: boards across the front, dust sheets, "Opens at hero level 10".
 - **The realm in 3D** (2026-12-22): the realm pages show a place in the banner, as the House page does: Market and Merchant the market street, Guild Orders, Daily Tasks and
@@ -488,8 +488,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   --kits used` (output `afk/` by default; check the diff). The `DC3D` API (creatures, heroes,
   animations, portraits, scenery, lights, renderer) is documented in the comment block at the top of `m3d.js`.
   `models/` also holds the Idle game's image-to-3D scenery (minecart, camp portal, menhir).
-- `afk/index.html`: the page. Classic `<script>` tags, no bundler: `vendor/three.min.js`, `m3d.js`, `src/data.js`,
-  `src/rules.js`, `src/sound.js`, `src/scenery3d.js`, `src/trees3d.js`, `src/plants3d.js`, `src/smithy3d.js`, `src/finecraft3d.js`, `src/workshops3d.js`, `src/sanctum3d.js`, `src/cookery3d.js`, `src/quarry3d.js`, `src/benchwork3d.js`, `src/fx3d.js`, `src/motion3d.js`, `src/work3d.js`, `src/hands3d.js`, `src/twist3d.js`, `src/finish3d.js`, `src/body3d.js`, `src/scene3d.js`, `src/icons.js`, `src/realmui.js`, `src/ui.js`, `src/main.js`.
+- `afk/index.html`: the page. Classic `<script>` tags, no bundler, in the order index.html gives: `vendor/three.min.js`, `m3d.js`, `src/data.js`, `src/rules.js`, ... the places and the hero ...,
+  `src/housekit3d.js`, `src/houseyard3d.js`, the 13 `src/house_<room>3d.js`, `src/house3d.js`, ... `src/ui.js`, `src/main.js`.
   Works from file://.
 - `afk/src/icons.js` + `afk/icons/` (made separately): `window.AFK_ICONS = { get(key), gear(base, tier, cls), tool(tool,
   tier) }`. ui.js asks for: every data.js bag key (ore/bar/log/plank/herb/fibre/cloth/fish/skin/leather/gem/ess/
@@ -1026,16 +1026,27 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     on a seat of a given height, the feet on the floor or a footstool; 'walk': the legs worked out so the standing foot stays where it is), `placeBody`. A place's `shadow` narrows the
     shadow camera (house 3.0); `still: true` keeps what it froze (`matrixWorldAutoUpdate` false) from being worked out each frame. A stand may carry `via` (points from the aisle), `seat`, `foot`, `book`, `trade`, `lift`; `P.workAt(trade, point, yaw)`, `P.heroSize()`, `P.hero`, `P.part` (a big shell part drawn from the first frames on, one a frame). ui.js: `PLACE_OF` (a realm page brings `pages[p].place(S)`), `ui.placeData(id)` (plain JSON of the save),
     `placeNav` (arrows). main.js asks for the data three times a second and at once after `ui.placeDirty`.
-  - `afk/src/house3d.js`: the house: LOOK / LIGHT, SHELL (what each room is built of) and `shell()`, where the hero stands, sits or works by room and level
-    (`STAND`: the trades' own motions of work3d.js at the house's anvil, bench, tables and beds; `HOME`: small motions in the same key format - warm, carry, rub, pet, hawk, read, count,
-    muse, pray, hips - kept in AFKWork.MOTIONS as `home_<name>`, no tool), `held` (basket, book, footstool), `bake` (a room unchanged for 2.2 s is drawn as one mesh a material), `front` (the
-    house's front at the hearth's side), the sync (pieces by key: new ones built 6 ms a frame, the looked-at room first, gone ones taken out). 13 rooms of 4.6 m side by side in
-    `D.ROOM_IDS` order: a timber house (hearth ... still room), a walled yard at dusk (garden, kennel), a stone wing (library ... shrine).
-  - **Trades worked at home** (2026-12-24): with the room built (hero level 10, room level 1) a trade's task is shown in it: `WORK` in houserooms3d.js (forge: smithing, jewelcrafting; workshop: woodworking, leatherworking;
-    loom: tailoring; still: alchemy; hearth: cooking; garden: herbalism), main.js `atHome()`, the house's spots `work:<trade>`; the real task's motion, tool and timing, no arrows or labels. Test `work-home`.
-  - `afk/src/houserooms3d.js`: `ROOMS[id](r, lv, d)`: what stands in a room at each level. A big piece asks for its prop file (props3d.js) and brings a stand-in
-    of joinery (`none`) for as long as the file is missing. Trophies are 38 small things on boards (`IS`: tooth, horn, crown, mask, bell ... by collectible), the 18
-    mounts bronzes on the ledges (`MIS`); an unfound one is an empty hook, an empty plinth.
+  - **The house is 13 big rooms, one shown at a time** (2026-12-24, the user: "use the bigger rooms for everything, just make them look like they are in the house"; the row of 4.6 m rooms and `houserooms3d.js`
+    are gone). A level changes floor, walls, windows and furniture. A trade without its room built keeps its place in town.
+    - `house3d.js`: which room is shown and the way between them. Neighbours are made ahead while the House page is open, others freed. A change: the camera starts at the click, waits for the room (at most 4 s), then a
+      soft side wipe (`p.fade` in places3d.js), about 0.6 s. For a `work:` spot the hero is put at the bench, at home they come in by the door. `HOME`: the small motions (warm, carry, rub, pet, hawk, read, count,
+      muse, pray), kept in AFKWork.MOTIONS as `home_<name>`. `held`, `bake`. `AFKHouse.list(id, d)` the pieces of a room by key; `info().place.extra` {here, shown, made, ways}.
+    - `housekit3d.js` (AFKHouse): the shared shell (timber or stone wing x three finishes) and, in its header, **how a room is written**: `AFKHouse.room(id, {wing, size, step, shell, level, light, view, stand, work, aisle,
+      tick, glimpse})`. A room may replace walls: in `walls` call `r.shell(step)`, delete `shell:...` keys from `r.L`, add its own with `{shell: true}`. A piece that changes or moves between levels needs a new key
+      (lamps, glows and shades too).
+    - **Trades worked at home**: in the room whose `work` names it (hearth cooking; forge smithing, jewelcrafting; workshop woodworking, leatherworking; loom tailoring; still alchemy; garden herbalism; library
+      enchanting): main.js `atHome()`, spots `work:<trade>`, the real task's motion, tool and timing. A place's data carries `slot` for enchanting. Test `work-home`.
+    - **Town and house share their pieces**: `AFKCookery.KITCHEN` / `.STILL`, `AFKWorkshops.WOODSHOP` / `.TANNERY`, `AFKSmithy`, `AFKFinecraft.TAILOR` / `.JEWELLER`, `AFKSanctum.CHAMBER`, each with `PIECES` (`fn(B)`), `stuffs(...)` (its
+      surfaces) and `home(...)` (the worked tier's colours at home). A piece must keep how many of `B.R()`'s numbers it takes, or the town place changes.
+    - `house_hearth3d.js` kitchen; `house_larder3d.js` limewashed walls, a cold shelf; `house_armoury3d.js`: `figure()` makes the worn armour from the class's body file on a wooden figure (a new class needs a line in `SIZE`,
+      `SKIN`, `HOLD`); `house_forge3d.js` (jewelcrafting in the left corner, `JA`); `house_workshop3d.js`; `house_loom3d.js`; `house_still3d.js` a stone undercroft; `house_library3d.js`: the library and, `TX` 30 m along in
+      the same room, the enchanter's tower; `house_shrine3d.js` (its `tick` dims the light).
+    - `houseyard3d.js` (`AFKHouse.yard`): what the yards are made of (`yard: true` and its own `walls()`): leaves `art/house_green.js` (`tools/afk-house/green.py`), trees beyond the wall `art/house_far.js`
+      (`tools/afk-house/far.js`, then `far.py`). `house_garden3d.js`: herbalism's bed is `BED[0]`. `house_kennel3d.js`: `HOME` an animal's home, `PET` its size and where the hand lies on it.
+    - `house_trophy3d.js` (AFKHall): `PLACE` which collectible hangs where, `MADE` / `IS` the trophies made in code (`HANDMADE` always; the rest stand in for a missing file); an unfound one is an empty hook, an empty
+      plinth. `art/hall/bronzes.js` (18 mounts; the metal's colour is `PATINA`) and `trophies.js` (22), loaded once something is found, made by `tools/afk-bronze/`.
+    - `house_vault3d.js`: heaps, stacks and bars by `d.rich`, the treasury behind the open door from level 5.
+    - Speed on a quiet PC (warden, level 95, 1600x900): opening the house 1.1 s, a room to the next 0.58 s with no frame over 35 ms, raising a room at worst 167 ms (forge), a trade at home 0.05-0.9 s.
   - `afk/src/joinery3d.js` (AFKJoinery): furniture and small things made in code from boards, turned legs, staves, jars, cloth, in PBR surfaces; one mesh a
     material a piece. `AFKJoinery.mats(K)` in a build, then `maker(T, S, M, seed)`. Usable by any place.
   - scenery3d.js (additions marked): RECIPES houseBoards, housePlaster, houseStone, houseFlags, houseCloth, houseLeather; the manager's `pool`.

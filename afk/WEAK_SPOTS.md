@@ -98,7 +98,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - The fish of the tiers are made in code (shape, colours, fins): right from the game's distance, plain seen close.
   - The food in the pan is mostly hidden by the ladle and the pan's own rim; what is dished up does not change with the stirring.
   - On a phone the camera stands further back here than at the other trades, so that the head stays under the cards; the other trades still hide a short hero's head behind them.
-  - In the hero's own house the pan and the mortar stay empty (the rooms there were not touched).
 - **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
   - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
@@ -218,9 +217,16 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 
 ## 3D places (house, 2026-12-22)
 
-- House: the hero's way is a list of points by hand (house3d STAND `via`): new furniture must keep clear of it. The far meadow is plain and dark; trophies are small at 1600x900.
-- House: lamps throw no shadows (point lights are unshadowed everywhere in AFK), so light passes the walls between rooms a little.
-- First opening of the house (2026-12-23): worst frame 41-61 ms in three measured openings (116-145 before), ready in 2.7-3.9 s. What is left are single steps in files that were not touched: DC3D's hidden
+- House: the hero's way is a list of points by hand (a room's `stand` `via`): new furniture must keep clear of it. Trophies are small at 1600x900.
+- House: lamps throw no shadows (point lights are unshadowed everywhere in AFK).
+- **The big rooms (2026-12-24, housekit3d.js, house_hearth3d.js)**, what is not right yet:
+  - From room to room it is a held picture that is wiped away from the side (0.57 s), not a walk through the door; where both heroes stand near the wipe's edge they are seen together, faint, for a frame or two.
+  - Garden and kennel (houseyard3d.js): the trees beyond the wall are flat pictures (art/house_far.js) and stand still in the wind; the paler animals' ground (the run) is one tone of green. `FAR` and `far` there are no longer used.
+  - The kennel's hound is the wolf's model at a hound's size (its young one too), standing still under the hand; a Halfling's or Gnome's hand lies behind its neck, mostly out of sight. The hawk's wings are always spread.
+  - The still room and the larder (`house_still3d.js`, `house_larder3d.js`): levels 1 to 3 of each share a stone floor that changes little; the larder's great casks are cut by the banner's left edge at level 4, and its fish, cheeses and wine are the same whatever the hero has in the bag; on a phone the distilling tower, the cauldron and the wine wall are out of the picture; the globes of the tower show flat colour, no bubbles.
+  - The travel chest the short heroes stand on at the range is as big and black as ever.
+  - The worst frame when the House page is opened again is 36-41 ms (24-29 in the old house); the opening itself is shorter (0.2 s, was 0.35).
+- First opening of the house: what is left are single steps in files that were not touched: DC3D's hidden
   figure (m3d.js `dcTemplate1`: one part file unpacked and built in one go, 30-60 ms), the reading of a body's hands (hands3d `build`, 35-50 ms a body, once), the page's own redraw in the first frame (25 ms).
 - Props: `loom_big`'s pattern is soft blotches; `forge_bellows` reads as a barrel; `copper_still` lost its hammer marks, its flask is opaque; `herb_bed`'s plants are photographs on crossed cards (close up they show);
   a pale patch on `dog_kennel`'s roof; two `bookcase_full` side by side are the same.
@@ -313,7 +319,6 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 - The work on the benches (`benchwork3d.js`) stands still: no stitch is added, the ring does not change, the cut does not grow; the cloth does not give under the hand.
 - The ring is a big one (3.7 cm) so that it can be read; from the game's camera it is still a few pixels. The cut in the hide shows only close. At each tap the square pale flecks of the blow cover the ring for a moment (they are bone-coloured, not metal).
-- The house's sewing table keeps its own violet cloth without a thread; only the left hand is laid on it.
 - Tailoring: the needle is too small to be seen from the game's camera; the Gnome's waist touches the table's edge; the Dwarf's forearm goes up to 3.2 cm into his clothes (limit of the test 3.5).
 - The Tiefling's left hand is read as half closed: two of its fingers stay about 2 cm over the cloth and the hide. Thumbs stay 1-3 cm up on most.
 - Leatherworking: the round knife is held upright and cuts with its lower edge; on the short heroes it looks a little stiff.
@@ -338,6 +343,14 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The lectern, the desk and the tall bookcase are files of their own and come in after the room on a cold page.
 - The bed of sound keeps its faint crickets from outside the window (`night`).
 
+## The library, the tower and the shrine at home (house_library3d.js, house_shrine3d.js, 2026-12-24)
+
+- From the House page to the tower and back the picture fades over (they are one room, 30 m apart): nobody walks through the arch, and the hero is out of sight for up to a second while the other half is built.
+- Seen from the library the tower is a small copy with the standing stone and candles only: no hero, no plinth; its marks are pale blue whatever essence was last used, until the tower has been seen.
+- It is always the same late afternoon at home, so the enchanter works by sun and candles there, by moonlight in town.
+- The upper half of the shrine's side wall is bare at levels 1 to 4; its candle banks and candle stands stand before the windows from level 5.
+- On a phone the library's wall of books is mostly out of the picture (the desk, the fire and the arch are in it); the shrine's rose is whole, its benches are cut.
+
 ## The smithy (smithy3d.js, 2026-12-23)
 
 - Nobody but the hero works there: the bellows, the grindstone and the chain stand still, the bar in the fire is always the same one.
@@ -346,6 +359,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - On a phone the hood and all that is right of the forge lie behind the quest card or outside the picture; the fire and the ash hole are seen.
 - Colours given in code are taken as they are (colour management is off in the game): a grey of 0.4 comes out light. Look before trusting a number.
 - Going to and fro between smithing and mining leaves one geometry a round on the card; it did before the smithy too, not searched for.
+
+## The forge and the loom room at home (house_forge3d.js, house_loom3d.js, 2026-12-24)
+
+- Forge: the copper hood of level 4 reads as dull red metal, hardly any gleam. On a phone neither the armour on its stand nor the jeweller's corner is seen from the anvil.
+- Forge: while a ring is made the open door to the armoury takes the left third of the picture (the task card lies over its upper half).
+- Loom room: the loom stands still; on a wide screen the clothes rail and half of the loom lie behind the cards, the fitting corner of level 4 is outside the picture on the right.
 
 ## The tailor's shop and the jeweller's workshop (finecraft3d.js, 2026-12-24)
 
@@ -366,10 +385,27 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Without its file a wood is the plain oak of before (told once in the console), whatever the tier.
 ## Work at home (house3d.js, houserooms3d.js WORK, 2026-12-23)
 
-- When the next task is another trade with a room, the hero walks to it: 2-4 s in which the actions already count but no blow is seen (at the general places it is 0.5-1 s).
-- From a cold page the cook or the tailor is seen after about 5 s (at the general camp or loom about 2.6 s): the house's surfaces are all made first.
-- The benches of jewelcrafting, leatherworking and tailoring, the cook's stand and the sawn timber on its trestles are there only while that trade is worked; the leatherworker's takes the place of the saddle horse and the half-made chair.
-- The Gnome and the Halfling stand on a big black travel chest at the cook's stand (the pan is chest-high in the motion): it hides part of the hearth.
-- A shell part built late (the yard's grass) takes one step of about 40 ms, once, some seconds into the first work at home.
+- When the next task is another trade with a room, the picture goes there as through a door; the hero is at the work after 3.6-4.1 s, no sooner than on foot before (3.3-3.6 s); why it takes so long was not searched for.
+- From a cold page the cook is seen after about 1.9 s (3.4 s before 2026-12-24).
+- The benches of jewelcrafting and tailoring are there only while that trade is worked.
+- The leatherworker's bench, the cook's stand and the sawn timber on its trestles are there only while that trade is worked; the leatherworker's takes the place of the saddle horse and the half-made chair.
 - On a phone the task card cuts the longer rooms short ("in your worksh...").
 - About once a session Chrome's console says "glGetProgramiv: Program object expected"; it does so without the house too, nothing is seen of it, not searched for.
+
+## The workshop and the armoury of the house (house_workshop3d.js, house_armoury3d.js, 2026-12-24)
+- The armoury's figure: skin is found by its colour, so the Dwarf's beard stands there carved in wood; a scarf or a strap of skin's colour at the neck may turn to wood too.
+- The Stalker's cloak and hood are not on the figure (they are cloth worked out on a living body), and the head slot's switch (helm hidden) is not followed.
+- Boots, gloves and trousers are always the chest's look, as on the hero: an empty slot is not seen on the figure.
+- A Gnome's, Halfling's or Dwarf's figure stands on a block to be looked in the eye; the hero looks up at it with folded hands instead of rubbing it.
+- The Pyromancer's censer lies on the bench with its chains standing up.
+- The timber on the workshop's trestles is of the wood last sawn there since the page was loaded, birch or the like after a reload; nothing of it is saved.
+## The big house: trophy hall and vault (house_trophy3d.js, house_vault3d.js, 2026-12-24)
+- Trophies made from pictures have about 1000 triangles and a front view of 176 points a side for colour: good at the banner's size, coarse from close by, smeared on their sides.
+- Sixteen of the 38 trophies are still simple shapes made in code (`HANDMADE`: horns, teeth, rings, the veil, the honeycomb plate); Flickerclaw's pelt is a plain dark patch.
+- The camel's ribs and the ram's gears among the bronzes are a little torn.
+- The lower row of bronzes on the right stands partly behind the long table's candles and jug; on the desktop the task card and the quest card cover much of the left wall.
+- On a phone only the right half of either room is seen: of the hall one bank of trophies and part of the fire, of the vault neither the grille nor the chests.
+- In the vault the coins the hero counts do not move; the door does not swing, it stands open from level 5.
+- The gilding of the kit (`gold`) is pale in strong light.
+- Four pieces of the old small house are used by no room any more (art/props dog_kennel, herb_bed, herb_box, loom_big; 2.7 MB): they could go when room is needed on the phone link.
+- On a page a few seconds old going to the hall drops frames of 0.3 s: the fight's figures and the hero's body are still being made then (the same with no finds); on a settled page the worst was 17 ms.
