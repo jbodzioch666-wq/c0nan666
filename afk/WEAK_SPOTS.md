@@ -409,3 +409,10 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The gilding of the kit (`gold`) is pale in strong light.
 - Four pieces of the old small house are used by no room any more (art/props dog_kennel, herb_bed, herb_box, loom_big; 2.7 MB): they could go when room is needed on the phone link.
 - On a page a few seconds old going to the hall drops frames of 0.3 s: the fight's figures and the hero's body are still being made then (the same with no finds); on a settled page the worst was 17 ms.
+
+## Glow and soft shadows (post3d.js, 2026-12-24)
+
+- Not tried on a real phone: how much it costs there is unknown (the Menu can switch it off).
+- Things that shine by their own material (the lantern's panes, Worldheart's cracks, lit windows of the market) get no glow of their own, only light drawn on top does.
+- In the forest and on snow the change is hardly seen. The soft shadow is worked out at half size: fine grass gets a little of it all over.
+- The three.js skills of majidmanzarpour/threejs-game-skills (MIT) have recipes worth trying: smoke that fades where it meets the ground, flowing noise for spells.

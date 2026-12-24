@@ -221,6 +221,7 @@
     var QY = window.AFKQuarry && SC ? window.AFKQuarry.create({ scene: scene }) : null;   // (the animal that is skinned: quarry3d.js)
     var FX = null;
     try { if (window.DCFx3D) FX = window.DCFx3D.create({ scene: scene, camera: cam, renderer: R, quality: 'high' }); } catch (e) { FX = null; }
+    var PO = window.AFKPost ? window.AFKPost.create(R) : null;   // (the glow and the soft shadows: post3d.js)
     var BU = D3.bursts(scene);
     // a plain floor under everything until the place is built (and where it has none)
     var floor = D3.ground({ radius: 30, color: '#26231f' }); floor.position.y = -0.002; scene.add(floor);
@@ -1103,7 +1104,7 @@
       BU.update(dt);
       if (FX) FX.update(dt);
       if (R.getContext().isContextLost()) return false;
-      R.render(scene, cam);
+      if (PO) PO.render(scene, cam); else R.render(scene, cam);
       if (inPlace()) PL.after(R);
       updateTexts();
       if (inPlace()) PL.labels(w, h);
@@ -1174,7 +1175,7 @@
           trees: TR ? TR.info() : null, plants: PT ? PT.info() : null, quarry: QY ? QY.info() : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
-          place: inPlace() ? PL.info() : null, lights: (function () { var n = 0; scene.traverse(function (m) { if (m.isLight && m.visible) n++; }); return n; })(),
+          post: PO ? PO.info() : null, place: inPlace() ? PL.info() : null, lights: (function () { var n = 0; scene.traverse(function (m) { if (m.isLight && m.visible) n++; }); return n; })(),
           texts: texts.length, fps: +fps.v.toFixed(1), lamp: +lampL.intensity.toFixed(3), camD: camS ? +camS.D.toFixed(2) : 0,
           renderer: { calls: ri.render.calls, triangles: ri.render.triangles, programs: ri.programs ? ri.programs.length : 0 }
         };
@@ -1182,7 +1183,7 @@
       dispose: function () {
         if (disposed) return; disposed = true;
         dropFig(hero); dropFig(heroNext); dropFig(foe); dropFig(pet); if (inPlace()) PL.hide(); if (station && station.fig) dropFig(station.fig); corpses.forEach(dropFig);
-        if (FX) FX.dispose(); if (TR) TR.dispose(); if (PT) PT.dispose(); if (QY) QY.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
+        if (PO) PO.dispose(); if (FX) FX.dispose(); if (TR) TR.dispose(); if (PT) PT.dispose(); if (QY) QY.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
         try { R.dispose(); R.forceContextLoss(); } catch (e) { /* ignore */ }
         canvas.remove(); overlay.remove();
       }

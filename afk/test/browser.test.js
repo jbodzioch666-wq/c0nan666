@@ -2982,6 +2982,25 @@ test('props', async () => {
 
 // real recordings, played with the picture (sound.js): nothing before a gesture, blows heard as they land, every foe, trade and place has its
 // files, mute and sliders kept, a hidden tab and an absence silent. (The browser is started muted: the player runs the same.)
+// the picture's last touch (post3d.js): on by itself; the same colours but for glow and shade; no program built when it is switched; the Menu's switch, kept over a reload; the target follows the window
+test('picture', async () => {
+  await ensure(); await page.evaluate(() => { AFKPost.set({ on: true }); __afk.newGame({ name: 'Glow', cls: 'pyro' }); __afk.timeScale = 1; }); await prep(page, 40, 6);
+  await page.evaluate(() => { const S = __afk.state; AFK.clearTasks(S); AFK.setTask(S, { type: 'fight', zone: 'bramblewood' }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.post && i.post.live && i.sceneryReady && i.hero && i.hero.ready && i.foe; }); await sleep(1500);
+  const st = () => page.evaluate(() => { const i = __afk.scene.info(), r = __afk.scene.renderer; return { p: i.post, lights: i.lights, programs: r.info.programs.length, tex: r.info.memory.textures, calls: r.info.render.calls, size: [r.domElement.width, r.domElement.height] }; });
+  const on = await st(); check(on.p.live && !on.p.why, 'not live: ' + JSON.stringify(on.p)); check(on.calls > 20, 'the counts are the last pass\'s: ' + on.calls); check(on.p.size[0] === on.size[0] && on.p.size[1] === on.size[1], 'target ' + on.p.size + ', canvas ' + on.size);
+  // the same moment both ways: the middle of the picture may not drift in colour
+  const px = await page.evaluate(() => new Promise((ok) => { const R = __afk.scene.renderer, gl = R.getContext(), was = __afk.timeScale; __afk.timeScale = 0; const read = () => { const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4), s = [0, 0, 0]; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); for (let i = 0; i < a.length; i += 4) for (let c = 0; c < 3; c++) s[c] += a[i + c]; return s.map((v) => v / (w * h)); };
+    const o = R.render; let a = null, n = 0; const step = () => { requestAnimationFrame(() => { const v = read(); if (++n < 3) return step(); if (!a) { a = v; n = 0; AFKPost.set({ on: false }); return step(); } __afk.timeScale = was; ok([a, v]); }); }; step(); }));
+  notes.push('mean colour with ' + px[0].map((v) => v.toFixed(0)) + ', without ' + px[1].map((v) => v.toFixed(0)));
+  check(px[1][0] > 5, 'nothing read'); for (let c = 0; c < 3; c++) check(Math.abs(px[0][c] / px[1][c] - 1) < 0.16, 'colour ' + c + ' drifts: ' + px[0] + ' / ' + px[1]);
+  await sleep(300); const off = await st(); check(!off.p.live && !off.p.size, 'still on: ' + JSON.stringify(off.p)); check(off.programs <= on.programs, 'programs built by switching off: ' + on.programs + ' -> ' + off.programs); check(off.lights === on.lights, 'light count');
+  await page.evaluate(() => __afk.ui.showMenu()); check(!(await page.isChecked('#optPost')), 'the Menu says on'); await page.click('#optPost'); await waitFn(page, () => __afk.scene.info().post.live); await shot(page, 'picture-menu');
+  check(await page.evaluate(() => AFKPost.get().on), 'the switch'); await page.click('#optPost'); await page.click('#modal [data-m="close"]'); await page.evaluate(() => __afk.save()); await page.reload(); await waitFn(page, () => !!(window.__afk && __afk.scene)); check(!(await page.evaluate(() => AFKPost.get().on)), 'forgotten by a reload');
+  await page.evaluate(() => AFKPost.set({ on: true })); await waitFn(page, () => __afk.scene.info().post.live); await page.setViewportSize({ width: 390, height: 844 }); await sleep(600);
+  const ph = await st(); check(ph.p.live && ph.p.size[0] === ph.size[0], 'after a resize: ' + JSON.stringify(ph)); await shot(page, 'picture-phone'); await page.setViewportSize({ width: 1600, height: 900 });
+});
+
 test('sound', async () => {
   const { c, p } = await newPage();
   try {

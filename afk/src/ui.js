@@ -1939,6 +1939,7 @@
     });
     el.modal.addEventListener('change', function (e) {
       if (e.target.id === 'optAuto') game.act(function (S) { S.settings.autoEquip = e.target.checked; return { ok: true }; });
+      if (e.target.id === 'optPost' && window.AFKPost) AFKPost.set({ on: e.target.checked });
       if (e.target.id === 'optGuide') game.act(function (S) { return A.guideHide(S, !e.target.checked); });
     });
     function fmtAway(ms) { var m = Math.floor(ms / 60000); return m < 60 ? Math.max(1, m) + ' min' : m < 2880 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' days'; }
@@ -1985,6 +1986,7 @@
         '<div class="row"><button class="btn" data-m="newchar"' + (full ? ' disabled title="Eight heroes at most"' : '') + '>Create new character</button></div>' +
         '<div class="row"><label class="tog"><input type="checkbox" id="optAuto"' + (S && S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>' +
         '<div class="row"><label class="tog"><input type="checkbox" id="optGuide"' + (S && !(S.guide && S.guide.hidden) ? ' checked' : '') + '> Show the First steps guide</label></div>' +
+        (window.AFKPost ? '<div class="row"><label class="tog"><input type="checkbox" id="optPost"' + (AFKPost.get().on ? ' checked' : '') + '> Glow and soft shadows <small>(off: faster on a slow phone)</small></label></div>' : '') +
         soundRows() +
         '<h3>Save</h3><p class="hint">The game saves itself in this browser every few seconds. Copy the text to keep it elsewhere, or paste a save to load it.</p>' +
         '<textarea id="saveText" spellcheck="false" placeholder="Save text"></textarea>' +
