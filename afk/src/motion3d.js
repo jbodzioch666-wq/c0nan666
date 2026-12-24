@@ -123,6 +123,7 @@
     // (1 while the tool swings free; 0 from just before the blow until it is out of the wood: what holds the hands to this body's own reach
     // lets go there little by little, so that nothing leaps as the head is pinned where it struck)
     out.free = t < 0 ? 1 - sstep((t + 0.035) / 0.035) : sstep((t - (C.stick || 0) - 0.02) / 0.14);
+    out.tp = S.tp || null;   // (a stirred pot: where the tool's working end is in it, metres from the middle of its way; null for every other clip)
     out.sl = S.sl ? S.sl[0] * M.arm : 0;   // (how far up the haft from the tool's own grip this hand is)
     // in the wood: 1 from the impact until the tool is wrenched out
     out.stuck = C.stick != null && t >= 0 ? (t <= C.stick ? 1 : 1 - sstep((t - C.stick) / 0.1)) : 0;

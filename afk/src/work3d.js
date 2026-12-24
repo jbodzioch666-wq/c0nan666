@@ -20,7 +20,7 @@
  * keys (drop, lean, twists) are set, the legs solved (damped least squares on hip x/z and knee) to keep the feet planted, the right
  * arm to bring the tool's working end to the key's point, the left to the handle, its own point or its own tool. A trade's motion is
  * keyframes per stroke (seconds around the impact, or phases of a loop), eased, blended with DC3D's own pose in and out.
- * A trade with a `clip` (woodcutting: 'chop'; mining, smithing, woodworking and fishing: clips of several strokes, takeKit) takes its body, feet and grip path from a recorded motion instead (motion3d.js, see
+ * A trade with a `clip` (woodcutting: 'chop'; mining, smithing, woodworking, fishing, cooking and alchemy: clips of several strokes, takeKit) takes its body, feet and grip path from a recorded motion instead (motion3d.js, see
  * clipPose below); its keys stay as the old motion, for comparing (AFKMotion.off) and until the clip's file has come.
  *
  * Tools and clothing art: afk/art/<name>.js sets (window.AFKArt = window.AFKArt || {})[name] = {box, p, n, c, i, i32?, grip, len}
@@ -78,6 +78,7 @@
   // what stands on it), as high as brings the work to where it is on a man (up: and higher, where a man's own reach is high already: a pan held level with the shoulder folds the arm, a saw's handle comes up to the chin); low: the contact may be as low as the hero is (a rock face)
   // lh: a bare left hand's work - 'flat' the palm down on the piece, 'rod' closed on stems (else at ease)
   // kind 'strike': track [[seconds from the impact, key, ease]], n strokes a cycle; kind 'loop': track [[phase 0..1, key]], n loops.
+  // clipAt: what the base says otherwise while the trade's recorded clip plays (v, a the handle and its roll axis at the contact, l and lh the left hand; way: the line a loop's fist runs along, else the handle's own); the contact p is always the keys'; back: the seconds the arm takes back to the ready stance when an action is cut short in the middle of a long stroke (0.12 without it)
   var FEET = [0.085, 0.05, -0.085, -0.07], KNEEL = [0.1, 0.2, -0.09, -0.24];
   var TRADES = {
     mining: { clip: 'pick', tool: 'pickaxe', low: true, kind: 'strike', n: 2, at: 'H',
@@ -151,11 +152,11 @@
       base: { d: 0.04, ln: 0.42, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.45, 0.89], l: [0.11, 0.423, 0.3] },
       keys: { A: { p: [-0.08, 0.455, 0.3] }, B: { p: [-0.08, 0.41, 0.42], ln: 0.48 } },
       track: [[0, 'A'], [0.5, 'B'], [1, 'A']] },
-    leatherworking: { tool: 'headknife', lh: 'flat', step: true, kind: 'loop', n: 2, at: 0,
+    leatherworking: { clip: 'slice', clipAt: { way: [0.3, 0, 0.95], v: [0.25, -0.15, 0.95], l: [0.14, 0.345, 0.25] }, tool: 'headknife', lh: 'flat', step: true, kind: 'loop', n: 2, at: 0,
       base: { d: 0.04, ln: 0.45, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0, -0.7, 0.7], l: [0.11, 0.345, 0.3] },
       keys: { A: { p: [-0.04, 0.37, 0.22] }, B: { p: [-0.04, 0.365, 0.34], ln: 0.52 }, C: { p: [-0.05, 0.42, 0.3], ln: 0.5 } },
       track: [[0, 'A'], [0.55, 'B'], [0.75, 'C'], [1, 'A']] },
-    tailoring: { tool: 'needle', lh: 'flat', step: true, kind: 'loop', n: 2, at: 0,
+    tailoring: { clip: 'sew', back: 0.6, clipAt: { v: [0.75, -0.5, 0.45], a: [0, 1, 0] }, tool: 'needle', lh: 'flat', step: true, kind: 'loop', n: 2, at: 0,
       base: { d: 0.02, ln: 0.32, hx: 0.3, f: FEET, a: [-1, 0, 0], l: [0.07, 0.385, 0.3] },
       keys: {
         A: { p: [-0.02, 0.41, 0.3], v: [0, -0.6, 0.8] },
@@ -164,16 +165,18 @@
         D: { g: [-0.09, 0.5, 0.26], v: [0, -0.3, 0.95] }
       },
       track: [[0, 'A'], [0.3, 'B'], [0.55, 'C'], [0.8, 'D'], [1, 'A']] },
-    alchemy: { tool: 'pestle', off: 'mortar', step: true, kind: 'loop', n: 3, at: 0,
+    alchemy: { clip: 'pestle', stir: { key: 'S', at: [0, 0.035, 0], pole: [1, -0.6, -0.2] }, tool: 'pestle', off: 'mortar', step: true, kind: 'loop', n: 3, at: 0,
       base: { d: 0.03, ln: 0.35, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.15, -0.95, 0.25], l: [0.05, 0.44, 0.31], lp: [0.03, 0.4, 0.3], lv: [0, 1, 0], la: [1, 0, 0] },
-      keys: { A: { p: [0.05, 0.43, 0.3] }, B: { p: [0.03, 0.43, 0.32] }, C: { p: [0.01, 0.43, 0.3] }, D: { p: [0.03, 0.43, 0.28] } },
+      keys: { A: { p: [0.05, 0.43, 0.3] }, B: { p: [0.03, 0.43, 0.32] }, C: { p: [0.01, 0.43, 0.3] }, D: { p: [0.03, 0.43, 0.28] },
+        S: { p: [0.04, 0.445, 0.3], v: [0.1, -0.98, 0.18], lp: [0.04, 0.445, 0.3] } },   // (the recorded motion's: the mortar in the left hand, its foot by the board)
       track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
-    cooking: { tool: 'ladle', off: 'fryingpan', kind: 'loop', n: 2, at: 0, step: true, up: 0.22,
+    cooking: { clip: 'ladle', stir: { key: 'S', at: [0.03, 0.3, -0.045], pole: [0.6, -1, -0.2] }, tool: 'ladle', off: 'fryingpan', kind: 'loop', n: 2, at: 0, step: true, up: 0.22,
       base: { d: 0.02, ln: 0.25, hx: 0.3, f: FEET, a: [-1, 0, 0], v: [0.25, -0.75, 0.6], l: [0.06, 0.58, 0.3], lv: [-0.3, 0.05, 0.95], la: [1, 0, 0.3] },
       keys: {
         A: { p: [0.06, 0.62, 0.38], lp: [0.02, 0.6, 0.38] }, B: { p: [0.03, 0.62, 0.41], lp: [0.02, 0.6, 0.38] },
         C: { p: [0.0, 0.62, 0.38], lp: [0.02, 0.6, 0.38] }, D: { p: [0.03, 0.62, 0.35], lp: [0.02, 0.6, 0.38] },
-        F: { p: [0.06, 0.68, 0.36], lp: [0.02, 0.66, 0.37], lv: [-0.3, 0.3, 0.9], l: [0.06, 0.64, 0.3] }
+        F: { p: [0.06, 0.68, 0.36], lp: [0.02, 0.66, 0.37], lv: [-0.3, 0.3, 0.9], l: [0.06, 0.64, 0.3] },
+        S: { p: [0.05, 0.62, 0.38], v: [0.2, -0.62, 0.76], lp: [0.04, 0.6, 0.354], lv: [-0.9, -0.2, 0.38], la: [0, 1, 0], l: [0.2, 0.63, 0.25] }   // (the recorded motion's: the pan level on the coals, held by its handle)
       },
       track: [[0, 'F'], [0.12, 'A'], [0.35, 'B'], [0.6, 'C'], [0.82, 'D'], [1, 'F']] },
     enchanting: { tool: 'runestone', kind: 'loop', n: 1, at: 0,
@@ -185,7 +188,7 @@
         D: { g: [0.05, 0.66, 0.32], l: [0.15, 0.66, 0.3] }
       },
       track: [[0, 'A'], [0.25, 'B'], [0.5, 'C'], [0.75, 'D'], [1, 'A']] },
-    jewelcrafting: { tool: 'jewelhammer', off: 'loupe', step: true, kind: 'strike', n: 6, at: 'H',
+    jewelcrafting: { clip: 'tap', clipAt: { l: [0.085, 0.362, 0.31], lh: 'flat' }, tool: 'jewelhammer', off: 'loupe', step: true, kind: 'strike', n: 6, at: 'H',
       base: { d: 0.04, ln: 0.55, hx: 0.35, f: FEET, a: [-1, 0, 0], l: 'eye', lv: [0.3, 0.2, 0.9], la: [0, -1, 0] },
       keys: {
         R: { g: [-0.1, 0.5, 0.16], v: [0.2, 0.5, 0.84] },
@@ -761,13 +764,16 @@
       kt.a = tr[i][1]; kt.b = tr[i + 1][1]; kt.w = ease(Math.max(0, Math.min(1, (x - tr[i][0]) / Math.max(1e-6, tr[i + 1][0] - tr[i][0]))), tr[i + 1][2]); return kt;
     }
     var NUMS = ['d', 'ln', 'tw', 'tz', 'hy', 'hx', 'bd'], VECS = ['f', 'p', 'g', 'v', 'a', 'l', 'lp', 'lv', 'la'];
-    function fullKey(S, name, sz) {
+    // (over: a trade's clipAt - what its keys say otherwise while its recorded clip plays)
+    function fullKey(S, name, sz, over) {
       var k = S.keys[name], b = S.base, o = {};
       NUMS.forEach(function (n) { o[n] = k[n] != null ? k[n] : b[n] != null ? b[n] : 0; });
       VECS.forEach(function (n) { o[n] = k[n] !== undefined ? k[n] : b[n] !== undefined ? b[n] : null; });
+      if (over) for (var ov in over) o[ov] = over[ov];
       if (k.g && !('p' in k)) o.p = null;
       if (k.p && !('g' in k)) o.g = null;
       if (!o.f) o.f = FEET;
+      o.on = !!(S.stir && S.stir.key === name);
       return sz && sz < 1 ? small(S, o, sz, liftOf(S, sz)) : o;
     }
     // a short hero (a Halfling, a Gnome, a Dwarf: its figure under SMALL of a man's height): the keys were made for a man's reach, so
@@ -789,7 +795,7 @@
       var pt = function (a) {
         if (!a || typeof a === 'string') return a;
         // (the body's own heights a little lower again: a short hero's shoulders sit lower for its height than a man's)
-        var kk = yc != null ? Math.max(0, Math.min(1, 1 - Math.abs(a[1] - yc) / 0.3)) : 0, yb = a[1] * s * 0.92;
+        var kk = yc != null && o.on ? 1 : yc != null ? Math.max(0, Math.min(1, 1 - Math.abs(a[1] - yc) / 0.3)) : 0, yb = a[1] * s * 0.92;
         var y = yb + (yc != null ? (a[1] - lift - yb) * kk : 0);   // (a hand laid on the board beside the cut keeps its own height over it)
         return [a[0] * s, y, a[2] * s + (S.step ? 0.13 * (1 - s) : 0)];   // (at a bench a little further out: it stands clear of the edge, its arms not folded up against it)
       };
@@ -925,11 +931,23 @@
     function takeKit(K2, S, C, O, P, M) {
       var ik = C.name + ':' + (P ? P.name + ':' + P.c[1].toFixed(4) : '-') + ':' + (K2.bodyN || 0);
       if (M.imp && M.imp.k === ik) return;
-      var kk = fullKey(S, S.kind === 'loop' ? S.track[0][1] : S.at || S.contact || S.track[0][1], K2.sz), I = gripOf(kk, P) || { g: [0, 0, 0], v: [0, 0, 1], f: [0, -1, 0], x: [1, 0, 0] };
-      I.p = kk.p || I.g; I.k = ik; M.imp = I; M.tab = null; M.tabs = []; M.job = null; M.ti = 0; M.D = [0, 0, 0]; M.dy = 0; M.corr = [];
+      var kk = fullKey(S, S.kind === 'loop' ? S.track[0][1] : S.at || S.contact || S.track[0][1], K2.sz, S.clipAt), I = gripOf(kk, P) || { g: [0, 0, 0], v: [0, 0, 1], f: [0, -1, 0], x: [1, 0, 0] };
+      if (S.stir) { ik += S.stir.key + (K2.off ? K2.off.ts : 0); if (M.imp && M.imp.k === ik) return; kk = fullKey(S, S.stir.key, K2.sz); I = stirGrip(S, kk, K2, P); }
+      I.p = S.stir ? I.p : kk.p || I.g; I.k = ik; I.way = S.clipAt && S.clipAt.way ? norm(S.clipAt.way) : I.v; M.imp = I; M.tab = null; M.tabs = []; M.job = null; M.ti = 0; M.D = [0, 0, 0]; M.dy = 0; M.corr = [];
       if (C.free) return;
-      var n0 = natFist(K2, O, takeBody(K2, O, C.takes[0], 0, M, 0)), h = I.g[1] - n0[1], sink = Math.max(-0.045, Math.min(0, h * 0.5));
+      var b0 = takeBody(K2, O, C.takes[0], 0, M, 0); if (b0.tp) I.g = stirFist(b0, I.p, P);
+      var n0 = natFist(K2, O, b0), h = I.g[1] - n0[1], sink = Math.max(-0.045, Math.min(0, h * 0.5));
       M.D = [I.g[0] - n0[0], sink, I.g[2] - n0[2]]; M.dy = h - sink;
+    }
+    // (stirring, a trade's `stir`: { key: the key of the pot's hand, at: where in the pot's own art the middle of the tool's way is }: the working end goes
+    // round in the pot as the clip's tp has it, whatever the body; the handle leans as tv has it, the fist is at its other end)
+    function stirGrip(S, kk, K2, P) {
+      var Q = K2.off, L = gripOf(kk, Q || { c: [0, 0, 0] }, 'l'), at = S.stir.at, s = WPM * (Q ? Q.ts : 1), p = [0, 1, 2].map(function (k) { return L.g[k] + (L.x[k] * at[0] + L.v[k] * at[1] + L.f[k] * at[2]) * s; });
+      var I = gripOf({ p: p, v: kk.v, a: kk.a }, P); I.p = p; return I;
+    }
+    function stirFist(B, p, P) {
+      var c = P ? P.c : [0, 0, 0], v = B.tv, f = B.tf, x = cross(v, f), s = WPM * (P && P.ts || 1);
+      return [0, 1, 2].map(function (k) { return p[k] + B.tp[k] * s - (x[k] * c[0] + v[k] * c[1] + f[k] * c[2]) * WPM; });
     }
     function takeBody(K2, O, C, t, M, life) {
       var B = window.AFKMotion.body(C, t, M, null, life, MO), D = M.D;
@@ -944,8 +962,9 @@
         if (C.kind === 'loop') M.corr[i].s = n0;
         B = takeBody(K2, O, C, t, M, life); g = natFist(K2, O, B); v = B.tv; f = B.tf;
       }
-      if (C.kind === 'loop') {   // (a saw in its kerf: the fist's way along the handle's own line, the line where the work has it)
-        var n1 = M.corr[i].s, s = (g[0] - n1[0]) * I.v[0] + (g[1] - n1[1]) * I.v[1] + (g[2] - n1[2]) * I.v[2]; v = I.v; f = I.f; g = [I.g[0] + v[0] * s, I.g[1] + v[1] * s, I.g[2] + v[2] * s];
+      if (B.tp) g = stirFist(B, I.p, P);
+      else if (C.kind === 'loop') {   // (a saw in its kerf: the fist's way along the handle's own line, the line where the work has it)
+        var n1 = M.corr[i].s, W1 = I.way, s = (g[0] - n1[0]) * W1[0] + (g[1] - n1[1]) * W1[1] + (g[2] - n1[2]) * W1[2]; v = I.v; f = I.f; g = [I.g[0] + W1[0] * s, I.g[1] + W1[1] * s, I.g[2] + W1[2] * s];
       } else if (!C.free) {
         w = t < 0 ? smooth01((t + 0.3) / 0.3) : C.ease ? 1 - smooth01(t / C.ease) : 1; for (k = 0; k < 3; k++) g[k] += M.corr[i][k] * w; g[1] += M.dy;   // (ease: a cut that is drawn on and not planted: the correction eased out again before the next stroke)
         if (C.plant) { w = t >= 0 ? 1 : 1 - smooth01((t - C.first) / C.plant); for (k = 0; k < 3; k++) g[k] += (I.g[k] - g[k]) * w; }
@@ -1250,9 +1269,9 @@
 
       // ---- the key of this moment
       var MC = clipOf(S);
-      var kt = keyAt(S, Tm, MC ? clipTrack(MC, S) : null, MC && MC.v === 2 ? Math.max(1, Math.round(cyc.dur / MC.beat)) : 0), V2C = MC && MC.v === 2;
-      if (V2C) { kt.S = S; if (MC.kind === 'loop') kt.t = kt.lp * MC.last; trackAt(S, MC, kt.t, kt); }
-      var A = fullKey(S, kt.a, K2.sz), B = fullKey(S, kt.b, K2.sz), w = kt.w, key = {};
+      var kt = keyAt(MC && MC.v === 2 && MC.kind !== S.kind ? { kind: MC.kind, n: S.n } : S, Tm, MC ? clipTrack(MC, S) : null, MC && MC.v === 2 ? Math.max(1, Math.round(cyc.dur / MC.beat)) : 0), V2C = MC && MC.v === 2;
+      if (V2C) { kt.S = S; if (MC.kind === 'loop') kt.t = kt.lp * MC.last; trackAt(S, MC, kt.t, kt); if (S.stir) { kt.a = kt.b = S.stir.key; kt.w = 0; } }
+      var At = V2C ? S.clipAt : null, A = fullKey(S, kt.a, K2.sz, At), B = fullKey(S, kt.b, K2.sz, At), w = kt.w, key = {};
       NUMS.forEach(function (n) { key[n] = A[n] + (B[n] - A[n]) * w; });
       key.f = lerpA(A.f, B.f, w);
       // fishing: small twitches of the rod while the float waits, quick ones as the fish bites
@@ -1284,9 +1303,9 @@
       if (MC && kt.t != null && dt > 0) {   // (the game ends an action on its last stroke and the clock is set to the blow, or back to the ready stance: when the
         // figure was not there yet - a hitch, an action cut short - the stroke leapt, 50 to 80 degrees of the hand in a frame. Before the blow the figure
         // now catches up: at 2.5 times its pace, or whatever brings it there in 0.12 s, forward or back)
-        var tp = K2.pt, tg = kt.t, gap = tp == null ? 0 : tg - tp, on9 = tp != null && tp < 0 && tp > -1.2 && tg < 0.3;
+        var tp = K2.pt, tg = kt.t, gap = tp == null ? 0 : tg - tp, on9 = tp != null && tp < 0 && tp > (S.back ? MC.first - 0.01 : -1.2) && tg < 0.3;
         if (on9 && gap > 2.5 * Math.max(1, K2.rate || 1) * dt) { K2.lead = Math.max(K2.lead || 0, gap); kt.t = Math.min(tg, tp + Math.max(2.5 * Math.max(1, K2.rate || 1), K2.lead / 0.12) * dt); }
-        else if (on9 && gap < -0.05) { K2.lead = Math.max(K2.lead || 0, -gap); kt.t = Math.max(tg, tp - K2.lead / 0.12 * dt); }
+        else if (on9 && gap < -0.05) { K2.lead = Math.max(K2.lead || 0, -gap); kt.t = Math.max(tg, tp - K2.lead / (S.back || 0.12) * dt); }
         else { K2.lead = 0; if (gap > 0) K2.rate = Math.min(4, gap / dt); }
         if (V2C && MC.kind === 'loop') {   // (an action begun in the middle of a stroke: the loop goes on from where the arm is and falls back into step over the next stroke)
           var LL9 = MC.last, w9 = function (x) { return x - LL9 * Math.round(x / LL9); };
@@ -1386,7 +1405,7 @@
       // handle runs through the fist, the arm worked out again under it, the elbow where the search had it
       if (Hd) {
         var elbow = function (ch) { ch.root.getWorldPosition(V1); ch.j[3].o.getWorldPosition(V2); return O.worldToLocal(V2).sub(O.worldToLocal(V1)).toArray(); };
-        if (G && Hd.has(0)) { var hd0 = P && P.hold, fr0 = P && (TOOLS[P.name] || {}).free; if (hd0) rt.add(new T.Vector3().fromArray(hd0.at).multiplyScalar(WPM * P.ts).applyQuaternion(wq)); var dr0 = fr0 ? null : new T.Vector3().fromArray(hd0 ? norm(hd0.dir) : G.v).applyQuaternion(hd0 ? wq : qO), th0 = P && (TOOLS[P.name] || {}).thumb; var MT = G.e0 && dr0 && Hd.put.length > 7 && K2.mo && K2.mo.imp ? K2.mo : null;
+        if (G && Hd.has(0)) { var hd0 = P && P.hold, fr0 = P && (TOOLS[P.name] || {}).free && !V2C; if (hd0) rt.add(new T.Vector3().fromArray(hd0.at).multiplyScalar(WPM * P.ts).applyQuaternion(wq)); var dr0 = fr0 ? null : new T.Vector3().fromArray(hd0 ? norm(hd0.dir) : G.v).applyQuaternion(hd0 ? wq : qO), th0 = P && (TOOLS[P.name] || {}).thumb; var MT = G.e0 && dr0 && Hd.put.length > 7 && K2.mo && K2.mo.imp ? K2.mo : null;
           if (MT && (!MT.tab || MT.tab.k !== MT.imp.k)) {   // (once a body and tool; then the pose of this moment again)
             // (a few milliseconds of it a frame, no stall: until it is done the arms go by body3d's own search)
             var kI = MT.imp.k, tb0 = performance.now(), jr, fit9 = bodyFit(fig, r); K2.tk = 0;
@@ -1410,13 +1429,14 @@
           K2.arm[0].err = MT ? clipHand(Hd, O, r.arms[0], 0, rt, dr0, G.e0, th0, MT.tab, MT.kt.t) : Hd.put(O, r.arms[0], 0, rt, dr0, elbow(K2.arm[0]), th0); if (fr0) wq.setFromUnitVectors(V1.set(0, 1, 0), Hd.line(0, V2)); setGripQuat(K2.gR, wq); }
         if (lt && Hd.has(1)) {
           var lv = GL ? GL.v : P && P.two && G ? G.v : S.lh === 'rod' ? [0, 1, 0] : null;
+          var poleS = V2C && S.stir && S.stir.pole;   // (the pot's hand: its elbow where the trade says, not sought from where it last was)
           var pole1 = V2C ? S.pole || [1, -0.45, -0.25] : elbow(K2.arm[1]);   // (a hand at the work beside a recorded clip: its elbow out at the side, clear of the trunk)
-          if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), pole1);
+          if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), poleS || pole1, null, poleS ? true : undefined);
           if (S.hide && V2C) {   // (a low beast: the hand stays over it as far down as the arm goes, never locked straight)
             var a1 = r.arms[1], sh1 = a1.sh.getWorldPosition(new T.Vector3()), e1 = a1.el.getWorldPosition(new T.Vector3()), mx1 = (sh1.distanceTo(e1) + e1.distanceTo(a1.hand.getWorldPosition(new T.Vector3()))) * 0.95, d1 = lt.distanceTo(sh1);
             stat.over = Math.max(0, d1 - mx1); if (d1 > mx1) lt.sub(sh1).multiplyScalar(mx1 / d1).add(sh1);
           }
-          if (!lv && S.lh === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), pole1);
+          if (!lv && (At && At.lh || S.lh) === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), pole1);
           if (wq2) setGripQuat(K2.gL, wq2);
         }
         O.updateMatrixWorld(true);

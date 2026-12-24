@@ -1505,7 +1505,7 @@ REGIONS.afkCamp = {
   look: REGIONS.beast.look,
   build: function* (K) {
     yield* REGIONS.beast.build(K);
-    K.prop('brazier', 0.78, 0.12, { seed: 3, scale: 0.8 }); yield;
+    K.prop('brazier', 0.78, 0.12, { seed: 3, scale: 0.8, low: 0.42 }); yield;
   }
 };
 /* (added for Depthcrawl AFK, v2) the other trades' places, each a region's diorama with the trade's own pieces by the hero:
@@ -1588,7 +1588,7 @@ REGIONS.afkStill = {
   build: function* (K) {
     yield* REGIONS.dungeon.build(K);
     K.furn('ltable', 0.82, 0.02, { rot: -0.25, scale: 0.42 }); yield;
-    K.furn('vase', 0.66, 0.08, { y: 0.39, scale: 0.28 }); K.furn('vase', 1.0, -0.06, { y: 0.39, scale: 0.22 }); K.furn('books', 0.88, 0.16, { y: 0.39, scale: 0.3 }); yield;
+    K.furn('vase', 1.02, 0.14, { y: 0.39, scale: 0.26 }); K.furn('vase', 1.0, -0.06, { y: 0.39, scale: 0.22 }); K.furn('books', 0.88, 0.16, { y: 0.39, scale: 0.3 }); yield;
     K.prop('brazier', 1.65, -0.35, { seed: 4, scale: 0.75 }); K.furn('cask', -0.8, -0.5, { scale: 0.42 }); yield;
   }
 };
@@ -2106,6 +2106,8 @@ function create(o) {
         p = p || {}; if (!K.seen(x)) return null;
         const g = S.prop(kind, p.seed || 1, { rot: p.rot || 0 });
         if (p.cold) g.traverse(m => { const mt = m.material; if (!mt) return; if (mt.isMeshBasicMaterial && mt.color && mt.blending === T.AdditiveBlending) { const k = mt.color.r > mt.color.b ? 1 : 0; if (k) { const c2 = mt.clone(); c2.color.setRGB(mt.color.b * 0.6, mt.color.g * 0.8, mt.color.r); m.material = c2; } } if (mt.isSpriteMaterial) { const c2 = mt.clone(); c2.color.setRGB(0.45, 0.6, 1); m.material = c2; } if (mt.emissive && mt.emissive.r > mt.emissive.b * 2) { const c2 = mt.clone(); c2.emissive.setRGB(0.18, 0.3, 0.9); m.material = c2; } });
+        // (Depthcrawl AFK) a fire burnt down to cook on: its flames `low` times as high, its glow with them - the pan, the ladle and the hands over it can be seen
+        if (p.low) g.traverse(m => { const mt = m.material; if (!mt || mt.blending !== T.AdditiveBlending) return; if (m.isSprite) { const c2 = mt.clone(); c2.opacity *= p.low * 0.6; m.material = c2; } else m.scale.multiplyScalar(p.low); });
         own(g, { at: [x, p.y || 0, z], rot: p.rot, scale: p.scale, cast: true }); g.userData.idleJoin = true;
         if (g.userData.anim || g.userData.near) g.userData.idleMoves = true;
         if (p.blob && !Q.shadows && D3.blob) { const b = D3.blob(p.blob); b.position.set(x, 0.006, z); root.add(b); }   // (its material is the figures' own: release() spares it)
@@ -2113,7 +2115,7 @@ function create(o) {
         if (ud.anim) c.anims.push((t) => { ud.anim(t, ph); g.updateMatrixWorld(true); });     // (the diorama's matrices are frozen: what moves updates its own)
         if (ud.near) c.anims.push((t, dt) => { ud.near(t, ph, 9, dt); g.updateMatrixWorld(true); });
         if (kind === 'brazier') (c.fires || (c.fires = [])).push([x, 1.0, z]);
-        if (kind === 'brazier' && p.light !== false) K.light(x, 0.95, z, p.cold ? 0x8a9cff : 0xff8a3a, p.cold ? 1.1 : 1.3, p.cold ? 8 : 6, p.cold ? 0.2 : 0.3);
+        if (kind === 'brazier' && p.light !== false) K.light(x, 0.95, z, p.cold ? 0x8a9cff : 0xff8a3a, p.cold ? 1.1 : 1.3 * (p.low ? 0.4 : 1), p.cold ? 8 : 6, p.cold ? 0.2 : 0.3);
         return g;
       },
       sconce(x, z, p) {

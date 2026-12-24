@@ -2543,12 +2543,14 @@ test('trade-motion', async () => {
   await ensure();
   const FIST = 0.0123, SLIDE = 0.012, DEEP = 0.0172, TURN = 60, bad = [];   // (2.5 cm; 2.4 cm: a foot that lifts its heel; degrees a 1/60 s, hands and shoulders, as chop-motion counts them; 3.5 cm into the fitted trunk: under the clothes)
   const TASKS = { mining: ['pick', { type: 'gather', node: 'ore1' }], smithing: ['hammer', { type: 'craft', recipe: 'bar1' }], woodworking: ['saw', { type: 'craft', recipe: 'plank1' }], fishing: ['rod', { type: 'gather', node: 'fish1' }],
-    herbalism: ['reap', { type: 'gather', node: 'herb1' }], skinning: ['skin', { type: 'gather', node: 'skin1' }] };
+    herbalism: ['reap', { type: 'gather', node: 'herb1' }], skinning: ['skin', { type: 'gather', node: 'skin1' }],
+    cooking: ['ladle', { type: 'craft', recipe: 'food1' }], alchemy: ['pestle', { type: 'craft', recipe: 'pot1' }],
+    tailoring: ['sew', { type: 'craft', recipe: 'cloth1' }], jewelcrafting: ['tap', { type: 'craft', recipe: 'ring1' }], leatherworking: ['slice', { type: 'craft', recipe: 'leather1' }] };
   const some = (k) => opt(k) ? opt(k).split(',') : null, TR = some('trades');
   for (const cls of some('cls') || CLS) {
     await workHero(page, cls);
     for (const [trade, [clip, task]] of Object.entries(TASKS).filter(([k]) => !TR || TR.includes(k))) {
-      await page.evaluate((t) => { AFKMotion.off = false; const S = __afk.state; S.bag.ore1 = 90; S.bag.log1 = 90; AFK.clearTasks(S); AFK.setTask(S, t); }, task);
+      await page.evaluate((t) => { AFKMotion.off = false; const S = __afk.state; for (const k of ['ore1', 'log1', 'bar1', 'gem1', 'fibre1', 'skin1', 'fish1', 'herb1', 'fang']) S.bag[k] = 90; AFK.clearTasks(S); AFK.setTask(S, t); }, task);
       await waitWork(page, trade);
       await waitFn(page, (c) => { const i = __afk.scene.info(), w = i.work; return !i.heroPending && i.heroBody !== 'dc3d' && w.clip === c && w.tool && w.tool.art && w.table; }, clip, 30000);
       const N = await page.evaluate(() => new Promise((res) => {
