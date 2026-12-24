@@ -174,7 +174,7 @@
       for (const s of ['R', 'L']) { r.make('backing' + s + ':' + lv, (B) => backing(B, s, lv)); r.make('stand' + s + ':' + lv + (fine ? a : ''), (B) => stand(B, s, lv, [a, b])); r.shade('stand' + s, BANK[s], ZB + 0.45, 3.3, 1.0); for (const k of ['a', 'e', 'b']) row(r, s, k, lv, has); bronzes(r, s, lv, has); }
       r.make('wood', (B) => { B.basket(FX - 1.55, 0, ZB + 1.15, 0.27, 0.3); for (let i = 0; i < 7; i++) C.billet(B, FX - 1.67 + (i % 4) * 0.08, 0.27 + Math.floor(i / 4) * 0.09, ZB + 1.13, 0.46, 0.045, PI / 2 - 0.2 + i * 0.07); }); r.shade('wood', FX - 1.55, ZB + 1.15, 0.65, 0.6);
       if (lv === 1) {
-        r.hanging('lan', 3.7, 2.75, -2.0, 1.4);
+        r.hanging('lan', 3.1, 2.75, -2.0, 1.4);
         r.make('table', (B) => { B.table(TX, TZ, 2.1, 0.78, TH, 'trestle', 'old'); B.bench(TX - 0.1, TZ + 0.72, 1.6, 0.03, 'old', 0.44); B.mug(TX - 0.5, TH, TZ + 0.1, 0.045, 0.11, 'oak'); B.jar(TX - 0.2, TH, TZ - 0.15, 0.08, 0.22, 'clay'); B.openbook(TX + 0.45, TH + 0.002, TZ + 0.02, 1.05, 0.12); }); r.stick('tc', TX + 0.05, TH, TZ - 0.18, 0.12); r.shade('table', TX, TZ, 2.2, 1.0); r.shade('bench', TX - 0.1, TZ + 0.72, 1.7, 0.4);
         r.make('stool', (B) => { B.stool(-0.95, -2.35, 0.44, 'old'); B.stool(-0.1, -1.7, 0.42, 'old'); }); r.shade('stool', -0.95, -2.35, 0.45, 0.45); r.shade('stool2', -0.1, -1.7, 0.45, 0.45); return;
       }

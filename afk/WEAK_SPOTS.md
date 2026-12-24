@@ -379,3 +379,14 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The benches of jewelcrafting, leatherworking and tailoring, the cook's stand and the sawn timber on its trestles are there only while that trade is worked; the leatherworker's takes the place of the saddle horse and the half-made chair.
 - On a phone the task card cuts the longer rooms short ("in your worksh...").
 - About once a session Chrome's console says "glGetProgramiv: Program object expected"; it does so without the house too, nothing is seen of it, not searched for.
+
+## The big house: trophy hall and vault (house_trophy3d.js, house_vault3d.js, 2026-12-24)
+
+- Trophies made from pictures have about 1000 triangles and a front view of 176 points a side for colour: good at the banner's size, coarse from close by, smeared on their sides.
+- Sixteen of the 38 trophies are still simple shapes made in code (`HANDMADE`: horns, teeth, rings, the veil, the honeycomb plate); Flickerclaw's pelt is a plain dark patch.
+- The camel's ribs and the ram's gears among the bronzes are a little torn.
+- The lower row of bronzes on the right stands partly behind the long table's candles and jug; on the desktop the task card and the quest card cover much of the left wall.
+- On a phone only the right half of either room is seen: of the hall one bank of trophies and part of the fire, of the vault neither the grille nor the chests.
+- In the vault the coins the hero counts do not move; the door does not swing, it stands open from level 5.
+- The gilding of the kit (`gold`) is pale in strong light.
+- On a page a few seconds old going to the hall drops frames of 0.3 s: the fight's figures and the hero's body are still being made then (the same with no finds); on a settled page the worst was 17 ms.

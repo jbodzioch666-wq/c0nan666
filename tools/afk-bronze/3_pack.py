@@ -3,14 +3,14 @@ Each raw model of <workdir>/m picked in picks.json is welded, decimated (pip ins
 (how hollow it is there) from the raw model, and quantised: window.AFKArt.hall_<name> = {<piece>: {box, p u16, n i8, c u8 (shade, 1 a point), i u16, metal}}.
 A trophy's colours are a picture of the raw model from straight before it (raw points' colours), a cell each in one sheet: window.AFKArt.hall_trophies.sheet = {n: cells a side,
 src: webp}, and the piece's cell number `at`: its u and v are its own x and y over its box.
-A bronze stands on the floor 0.36 long at most and 0.4 high, a trophy hangs with its middle at 0 and its back at z 0, 0.42 across (picks.json: size, turn)."""
+A bronze stands on the floor 0.36 long at most and 0.4 high, a trophy hangs with its middle at 0 and its back at z 0, 0.42 across (picks.json: size, turn, pitch, roll, tris, weld, tint, gamma)."""
 import sys, os, json, base64, struct, io
 import numpy as np
 A = sys.argv; W, kind = A[1], A[2]; opt = lambda n, d=None: A[A.index(n) + 1] if n in A else d
 if opt('--lib'): sys.path.insert(0, opt('--lib'))
 import trimesh, fast_simplification
 from scipy.spatial import cKDTree
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, median_filter
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); PICKS = json.load(open(os.path.join(HERE, 'picks.json')))[kind]
 b64 = lambda a: base64.b64encode(a.tobytes()).decode()
@@ -25,7 +25,7 @@ CELL = 176
 def front(P, C, b, B):   # the raw model's colours seen from the front, in its box; what no point fell on from its neighbours
     k = (CELL - 1) / (B - b + 1e-9); x = ((P[:, 0] - b[0]) * k[0]).round().astype(int); y = ((B[1] - P[:, 1]) * k[1]).round().astype(int); o = np.argsort(P[:, 2]); I = np.zeros((CELL, CELL, 3)); D = np.full((CELL, CELL), -9.); np.maximum.at(D, (y, x), P[:, 2])
     q = P[:, 2] > D[y, x] - (B[2] - b[2]) * .03; S = np.zeros((CELL, CELL)); np.add.at(I, (y[q], x[q]), C[q]); np.add.at(S, (y[q], x[q]), 1); have = S > 0; I[have] /= S[have][:, None]; I = I.clip(0, 1)
-    ix = distance_transform_edt(~have, return_distances=False, return_indices=True); return I[ix[0], ix[1]]
+    ix = distance_transform_edt(~have, return_distances=False, return_indices=True); I = I[ix[0], ix[1]]; return np.stack([median_filter(I[..., c], 3) for c in range(3)], -1)
 
 
 def piece(name, q):
@@ -45,6 +45,7 @@ def piece(name, q):
     if kind == 'trophies': RP, fr = trimesh.sample.sample_surface(m, 420000, seed=4); RC = colours(f)[m.faces[fr]].mean(1)
     else: RP = v; RC = None
     ry = np.radians(q.get('turn', 0)); c, s = np.cos(ry), np.sin(ry); R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]); v, nn, RP = v @ R.T, nn @ R.T, RP @ R.T
+    if 'pitch' in q: r = np.radians(q['pitch']); c, s = np.cos(r), np.sin(r); R = np.array([[1, 0, 0], [0, c, -s], [0, s, c]]); v, nn, RP = v @ R.T, nn @ R.T, RP @ R.T   # (its top toward us)
     if 'roll' in q: r = np.radians(q['roll']); c, s = np.cos(r), np.sin(r); R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]); v, nn, RP = v @ R.T, nn @ R.T, RP @ R.T
     b, B = v.min(0), v.max(0); e = B - b
     if RC is not None: SHEET.append(front(RP, RC, RP.min(0), RP.max(0)) ** (1 / (2.2 * q.get('gamma', 1.0))) * np.array(q.get('tint', [1, 1, 1])))
