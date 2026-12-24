@@ -8,5 +8,8 @@ Every sound in this folder is cut from a real recording; none is synthesised. On
 - **Public domain**: recordings of the US National Park Service (natural sounds of the parks, Yellowstone sound library), "in the public domain ... please give the appropriate credit":
   National Park Service and the recordists named below.
 
+- **Music** (`m_town`, `m_wilds`, `m_delve`): recordings of people playing, given as CC0 by the player or their label (Internet Archive) or as public domain by Musopen; the compositions are of about 1538, 1620 and 1914
+  (Josef Suk, died 1935).
+
 What was done to them: cut, faded, filtered, sometimes pitched or laid over one another, evened in loudness (`tools/afk-sound/sounds.json` has every cut).
 "Became" names the sounds in the files here. This table is written by `tools/afk-sound/build.py`.

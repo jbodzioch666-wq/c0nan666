@@ -65,6 +65,16 @@ def loud(a, win=0.1):
     return -0.691 + 10 * np.log10(((c[n:] - c[:-n]) / n).max() + 1e-12)
 
 
+def whole(a):
+    """The loudness of a whole piece (LUFS: blocks of 0.4 s, the silent ones and those 10 below the rest left out)."""
+    n = int(0.4 * SR)
+    c = np.concatenate([[0], np.cumsum(sosfilt(_K, a) ** 2)])
+    e = ((c[n:] - c[:-n]) / n)[::n // 4]
+    e = e[-0.691 + 10 * np.log10(e + 1e-12) > -70]
+    e = e[e > e.mean() / 10]
+    return -0.691 + 10 * np.log10(e.mean() + 1e-12)
+
+
 def fades(a, i, o):
     a = a.copy()
     n = min(len(a) // 2, int(i * SR))

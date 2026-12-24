@@ -1896,6 +1896,27 @@
    "author": "NPS/Peter Comley",
    "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm",
    "licence": "public domain (US National Park Service)"
+  },
+  "narvaez": {
+   "file": "music/gibbs07.wav",
+   "name": "22 Diferencias (AL070), track 7: Sobre \"Si tantos halcones\" (Luys de Narvaez, 1538)",
+   "author": "Steve Gibbs, guitar (Alina Records, 2019)",
+   "page": "https://archive.org/details/SteveGibbs-22Diferencias-AL070",
+   "licence": "CC0 1.0"
+  },
+  "scotstune": {
+   "file": "music/sky_scots.mp3",
+   "name": "A Scots Tune (Rowallan Lute Book, about 1620)",
+   "author": "David-Sky Marchant, guitar (2011)",
+   "page": "https://archive.org/details/AScotsTune-RowallenLuteBook1620_128",
+   "licence": "CC0 1.0"
+  },
+  "sukmed": {
+   "file": "music/suk.flac",
+   "name": "Meditation on the Old Czech Chorale Saint Wenceslas, op. 35a (Josef Suk, 1914), its first part",
+   "author": "Musopen String Quartet (2012)",
+   "page": "https://commons.wikimedia.org/wiki/File:Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac",
+   "licence": "public domain (Musopen)"
   }
  },
  "slots": {
@@ -8267,6 +8288,61 @@
     }
    ],
    "loop": 1
+  },
+  "m_town": {
+   "group": "m_town",
+   "label": "a guitar plays old Spanish variations, calm and warm",
+   "takes": [
+    {
+     "src": "narvaez",
+     "cut": [
+      0.3,
+      102.5
+     ],
+     "hp": 30,
+     "in": 0.02,
+     "out": 2.5
+    }
+   ],
+   "music": 1,
+   "kbps": 48
+  },
+  "m_wilds": {
+   "group": "m_wilds",
+   "label": "a guitar plays a Scottish lute tune of about 1620, slow and open",
+   "takes": [
+    {
+     "src": "scotstune",
+     "cut": [
+      0.35,
+      85.2
+     ],
+     "hp": 30,
+     "in": 0.02,
+     "out": 2.0
+    }
+   ],
+   "music": 1,
+   "kbps": 48
+  },
+  "m_delve": {
+   "group": "m_delve",
+   "label": "a string quartet, slow and dark, over an old chorale",
+   "takes": [
+    {
+     "src": "sukmed",
+     "cut": [
+      0.25,
+      145.9
+     ],
+     "hp": 30,
+     "in": 0.05,
+     "out": 1.0
+    }
+   ],
+   "music": 1,
+   "kbps": 56,
+   "even": 0.45
   }
  }
 }

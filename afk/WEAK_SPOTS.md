@@ -313,6 +313,9 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The surroundings loop every 10 to 34 s; two or three at once of different length hide it, a very attentive ear may hear a bird come round.
 - The house has one bed for all rooms (the yard and the forge too), the hero's walk in the 3D places makes no steps, rain or thunder of the scenery's weather is not tied to the picture.
 - A sound asked for while its file is still coming is left out: the first foe of a new family may be mute for a blow.
+- Music (2026-12-24): nobody has listened to it either. Chosen by the pages, pictures of the sound, loudness, key and tempo estimates and CLAP; the user should hear the three pieces and may veto (reserves: `tools/afk-sound/README.md`).
+- Music: one piece a mood (1:25 to 2:26), so it comes round every 2 to 4 minutes; no own piece for rare beasts and elites; town and wilds are both a guitar alone (no lute, harp, gamba or recorder recording that is certainly CC0 was found);
+  mono; the delve's piece is the first part of a longer one and ends where that part does.
 
 ## Recorded motion at the benches (2026-12-23)
 

@@ -3078,7 +3078,7 @@ test('sound', async () => {
       for (const t in D.TRADES) if (!A.groups().includes('t_' + t) || !(T.TRADE[t] || []).length || !T.TRADE[t].every(b => N.has('b_' + b[0]))) bad.push('trade ' + t);
       for (const q of ['house', 'market', 'guild', 'warcamp', 'hall']) if (!(T.PLACE[q] || []).every(b => N.has('b_' + b[0])) || !T.PLACE[q]) bad.push('place ' + q);
       for (const g in T.GAIN) if (!N.has(g)) bad.push('gain of no sound: ' + g);
-      for (const n of N) if (!/^[bf]_/.test(n) && !T.GAIN[n]) bad.push('no gain: ' + n);
+      for (const n of N) if (!/^[bfm]_/.test(n) && !T.GAIN[n]) bad.push('no gain: ' + n);
       for (const g of A.groups()) A.load(g);
       while (Object.values(A.decoded).some(G => G.state === 'loading')) await new Promise(r => setTimeout(r, 30));
       let n = 0, hi = 0, short = [];
@@ -3112,6 +3112,64 @@ test('sound', async () => {
     await p.setViewportSize({ width: 390, height: 844 }); await sleep(400); await shot(p, 'sound-phone');
     const ph = await p.evaluate(() => { const b = document.querySelector('#sndBtn').getBoundingClientRect(), w = document.querySelector('.who').getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width, sw: document.documentElement.scrollWidth, same: Math.abs(b.top + b.height / 2 - w.top - w.height / 2) < 14 }; });
     check(ph.w > 15 && ph.l >= 0 && ph.r <= 390 && ph.sw <= 390 && ph.same, 'the button on a phone: ' + JSON.stringify(ph));
+  } finally { await c.close(); }
+});
+
+// the music (sound.js MUSIC): one piece a mood, slow to change, long silences; about 45 s
+test('music', async () => {
+  const { c, p } = await newPage();
+  try {
+    // (settings kept from before there was a music slider)
+    await p.addInitScript(() => { localStorage.setItem('depthcrawl-afk-sound', JSON.stringify({ on: true, master: 0.75, fx: 0.5, amb: 0.7 })); });
+    await p.goto(URL); await waitFn(p, () => !!(window.__afk && __afk.ui && window.AFKSound));
+    await p.evaluate(() => { __afk.newGame({ name: 'Bard', cls: 'warden' }); }); await prep(p, 14, 3);
+    const M = () => p.evaluate(() => { const i = AFKSound.info(); return Object.assign({ state: i.state, groups: Object.keys(i.groups).filter(g => /^m_/.test(g)), errors: i.errors }, i.music); });
+    const go = (task) => p.evaluate((task) => { const S = __afk.state; AFK.clearTasks(S); AFK.setTask(S, task); }, task);
+    const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s';
+    const g0 = await p.evaluate(() => AFKSound.get()); check(g0.music === 0.6 && g0.fx === 0.5, 'an older save: ' + JSON.stringify(g0));
+    await waitStage(p, false); await sleep(600); let m = await M();
+    check(m.state === 'none' && !m.groups.length && !m.playing, 'music before the first gesture: ' + JSON.stringify(m));
+    // every zone, delve or open, has the mood its data says
+    const bad = await p.evaluate(() => AFK_DATA.ZONES.filter(z => (z.kind === 'delve') !== AFKSound.tables.MUSIC.delves.includes(z.id)).map(z => z.id)); check(!bad.length, 'moods of ' + bad);
+    // the open land
+    await go({ type: 'fight', zone: 'bramblewood' }); await p.click('#hName');
+    await waitFn(p, () => { const i = AFKSound.info().music; return i.playing === 'wilds' && i.at > 1; }, null, 12000);
+    await p.evaluate(() => { const A = AFKSound, a = A.ctx.createAnalyser(); a.fftSize = 8192; A.musicBus.connect(a); window.__rms = () => { const d = new Float32Array(8192); a.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length); }; });
+    await waitFn(p, () => __rms() > 0.004, null, 4000); m = await M(); check(m.groups.join() === 'm_wilds', 'files nobody needs: ' + m.groups);
+    // pages leafed through: the house for three seconds, and back
+    await p.evaluate(() => __afk.ui.page('house')); await waitFn(p, () => AFKSound.info().music.want === 'town', null, 6000); await sleep(1500);
+    await p.evaluate(() => __afk.ui.page('combat')); await waitFn(p, () => AFKSound.info().music.want === 'wilds', null, 6000); m = await M();
+    check(m.playing === 'wilds' && m.log.length === 1, 'a look at another page changed the music: ' + JSON.stringify(m));
+    // staying there: after its eight seconds the town's piece comes in over the one that goes
+    await p.evaluate(() => __afk.ui.page('house')); await waitFn(p, () => AFKSound.info().music.want === 'town', null, 6000); const h0 = Date.now();
+    await waitFn(p, () => { const i = AFKSound.info().music; return i.playing === 'town' && i.at > 0.3 && i.fading === 1; }, null, 16000); const held = (Date.now() - h0) / 1000;
+    check(held > 7.5 && held < 13, 'held ' + held);
+    await waitFn(p, () => AFKSound.info().music.fading === 0 && __rms() > 0.004, null, 8000); notes.push('music: house after ' + held.toFixed(1) + ' s, ' + at());
+    // a delve and a trade (the wait made short from here on)
+    await p.evaluate(() => { AFKSound.tables.MUSIC.hold = 1; __afk.ui.page('combat'); }); await go({ type: 'fight', zone: 'delvings' });
+    await waitFn(p, () => { const i = AFKSound.info().music; return i.playing === 'delve' && i.at > 0.5; }, null, 9000);
+    await p.evaluate(() => __afk.ui.page('mining')); await go({ type: 'gather', node: 'ore1' });
+    await waitFn(p, () => { const i = AFKSound.info().music; return i.playing === 'town' && i.at > 0.5; }, null, 9000); m = await M();
+    const T = m.log.filter(l => l.mood === 'town'); check(T.length === 2 && T[0].from === 0 && T[1].from > 2, 'the town\'s piece did not go on where it was: ' + JSON.stringify(m.log));
+    // to its end: then a long silence, not the same again
+    await p.evaluate(() => { const b = AFKSound.decoded.m_town.bufs.m_town[0].b; AFKSound.musicTo(b.duration - 3); });
+    await waitFn(p, () => AFKSound.info().music.playing === 'town'); await waitFn(p, () => !AFKSound.info().music.playing, null, 7000); m = await M(); check(m.rest > 35 && m.rest <= 120, 'the silence after a piece: ' + m.rest);
+    await p.evaluate(() => AFKSound.musicTo(0)); await go({ type: 'fight', zone: 'delvings' }); await p.evaluate(() => __afk.ui.page('combat')); await waitFn(p, () => AFKSound.info().music.playing === 'delve' && AFKSound.info().music.fading === 0 && __rms() > 0.003, null, 9000);
+    // the files: decoded, long enough, none clipped
+    const F = await p.evaluate(() => ['m_town', 'm_wilds', 'm_delve'].map(n => { const X = AFKSound.decoded[n].bufs[n][0].b, d = X.getChannelData(0); let k = 0; for (let i = 0; i < d.length; i++) k = Math.max(k, Math.abs(d[i])); return [n, +X.duration.toFixed(1), +k.toFixed(2)]; }));
+    check(F.every(f => f[1] > 80 && f[2] > 0.2 && f[2] < 0.99), 'files: ' + F); notes.push('music: ' + F.map(f => f.join(' ')).join(', ') + '; ' + at());
+    // the slider: down to nothing it stops, up again it goes on; mute; a hidden tab
+    await p.click('#menuBtn'); const slide = (v) => p.evaluate((v) => { const r = document.querySelector('[data-vol="music"]'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+    check(await p.evaluate(() => [...document.querySelectorAll('.vol')].map(v => v.firstChild.textContent).join()) === 'Overall,Effects,Surroundings,Music', 'the sliders'); await shot(p, 'music-menu');
+    await slide(0); await waitFn(p, () => !AFKSound.info().music.playing && __rms() < 0.0005, null, 6500); await slide(45); await waitFn(p, () => AFKSound.info().music.playing === 'delve', null, 3000);
+    check(await p.evaluate(() => JSON.parse(localStorage.getItem('depthcrawl-afk-sound')).music) === 0.45, 'the slider is not kept');
+    await p.click('#sndMute'); await waitFn(p, () => AFKSound.info().state === 'suspended', null, 3000); const a0 = (await M()).at; await sleep(300); check(Math.abs((await M()).at - a0) < 0.01, 'muted, but it goes on'); await p.click('#sndMute'); await waitFn(p, () => AFKSound.info().state === 'running');
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }); await waitFn(p, () => AFKSound.info().state === 'suspended', null, 3000);
+    const b0 = (await M()).at; await sleep(300); check(Math.abs((await M()).at - b0) < 0.01, 'a hidden tab plays on');
+    await p.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await waitFn(p, (b0) => AFKSound.info().music.at > b0 + 0.2, b0, 4000);
+    await p.setViewportSize({ width: 390, height: 844 }); await sleep(300); await p.evaluate(() => document.querySelector('[data-vol="music"]').scrollIntoView({ block: 'center' })); await sleep(200); await shot(p, 'music-phone');
+    const r = await p.evaluate(() => { const b = document.querySelector('[data-vol="music"]').getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; }); check(r[0] >= 0 && r[1] <= 390 && r[1] - r[0] > 80 && r[2] > 0 && r[3] < 844, 'the slider on a phone: ' + r);
+    m = await M(); check(!m.errors.length, m.errors.join()); notes.push('music: whole test ' + at());
   } finally { await c.close(); }
 });
 
