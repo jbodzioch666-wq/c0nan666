@@ -290,6 +290,7 @@
     var F = DEF[id], s = lv && d.open ? F.stand(lv, d) : { x: (F.middle || 0) - 1.55, z: -0.85, yaw: 0.9, home: 'plan' }, sm = STOOL[d.people] || 0, x = s.x, z = s.z, yaw = s.yaw, o = { clip: s.seat ? 'sit' : 'ease', trade: s.trade || (s.home ? 'home_' + s.home : null), tier: 6, book: !!s.book };
     if (s.at && P) { var w = P.workAt(s.trade, { x: s.at[0] * U, z: s.at[1] * U }, yaw); if (w) { x = w.x / U; z = w.z / U; o.lift = w.lift || 0; } else { x = s.at[0]; z = s.at[1] - 0.65; } }
     if (s.seat) { var b = sm ? 0.05 + sm * 0.4 : 0; x -= Math.sin(yaw) * b; z -= Math.cos(yaw) * b; o.seat = s.seat * U; o.foot = sm * U; o.stool = sm; }   // (short thighs sit further back, the feet on a stool)
+    if (s.lift) o.lift = s.lift * U;   // (what the room stands a short hero on; the vault)
     if (x == null) { x = 0; z = -1; }
     o.x = x * U; o.z = z * U; o.yaw = yaw; o.via = (s.via || []).map(function (q) { return [q[0] * U, q[1] * U]; }); return o;
   }
