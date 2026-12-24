@@ -2523,6 +2523,40 @@ test('trees', async () => {
   notes.push('trees: ready after ' + times.join(', ') + ' ms');
 });
 
+// the plants of herbalism, all 24: the picked one stands, its sheaf goes through the left fist and grows with the blows, nothing is left behind
+test('plants', async () => {
+  await ensure();
+  await workHero(page, 'warden');
+  const before = await page.evaluate(() => __afk.scene.info().lights), bad = [], times = [], keys = await page.evaluate(() => AFKPlants.KEYS.slice());
+  await page.evaluate(() => { const S = __afk.state; S.hero.lvl = 90; for (const k in S.trades) S.trades[k].lvl = 90; });
+  const names = await page.evaluate(() => Object.keys(AFK_DATA.NODES).filter((k) => AFK_DATA.NODES[k].trade === 'herbalism').sort().join());
+  check(keys.slice().sort().join() === names, 'the plants are not the nodes: ' + names);
+  for (const node of keys) {
+    await page.evaluate((node) => { AFK.clearTasks(__afk.state); const r = AFK.setTask(__afk.state, { type: 'gather', node }); if (!r.ok) throw new Error(r.why); }, node);
+    await waitFn(page, (n) => { const i = __afk.scene.info(); return i.sceneryReady && i.region === 'afkHerbs' && i.plants && i.plants.plant === n && i.plants.shown && !i.plants.building; }, node, 30000);
+    const q = await page.evaluate(() => { const s = __afk.scene, i = s.info(); return { p: i.plants, lights: i.lights, roots: s.scene.children.filter((o) => /^afkPlants:/.test(o.name)).map((o) => o.name) }; });
+    times.push(q.p.readyMs);
+    if (q.p.fallback || q.p.failed) bad.push(node + ': ' + JSON.stringify(q.p));
+    if (q.roots.join() !== 'afkPlants:' + node) bad.push(node + ': in the scene ' + q.roots);
+    if (q.lights !== before) bad.push(node + ': lights ' + before + ' -> ' + q.lights);
+  }
+  check(!bad.length, bad.join(' | '));
+  // the sheaf: of the picked plant, its stems within 1.5 cm of the fist's middle, more of them after a blow, none under the earth
+  await waitWork(page, 'herbalism');
+  await waitFn(page, () => { const h = __afk.scene.info().plants.sheaf; return h && h.on && h.cut > 0; }, null, 20000);
+  const h = await page.evaluate(() => new Promise((res) => { const o = { gap: 0, n: 0, low: 9, plant: '' }, t0 = performance.now(), f = () => { const i = __afk.scene.info().plants.sheaf, m = __afk.scene.scene.getObjectByName('afkSheaf'); if (i && i.on) { o.gap = Math.max(o.gap, i.gap); o.n = Math.max(o.n, i.stems); o.plant = i.plant; const a = m.geometry.attributes.position.array; for (let k = 1; k < a.length; k += 3) o.low = Math.min(o.low, a[k]); } if (performance.now() - t0 < 4000) requestAnimationFrame(f); else res(o); }; f(); }));
+  check(h.plant === 'fibre12' && h.gap < 0.0075 && h.n >= 3 && h.n <= 7 && h.low > -0.03, 'the sheaf: ' + JSON.stringify(h));
+  await shot(page, '82-plants-heartsilk');
+  // a bed for any place, and all of it given back
+  const bed = await page.evaluate(async () => { const ok = await AFKPlants.load('herb7'), g = AFKPlants.bed('herb7', { w: 1.5, d: 0.6 }), b = new THREE.Box3().setFromObject(g), r = [ok, (b.max.x - b.min.x) * 2.035, (b.max.z - b.min.z) * 2.035]; g.userData.free(); return r.concat(await AFKPlants.load('herb99'), AFKPlants.bed('herb99', {})); });
+  check(bed[0] === true && Math.abs(bed[1] - 1.5) < 0.35 && Math.abs(bed[2] - 0.6) < 0.35 && bed[3] === false && bed[4] === null, 'a bed: ' + bed);
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'ore1' }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'construct' && i.sceneryReady && !i.plants; }, null, 30000);
+  await waitFn(page, () => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^afk(Plant|Sheaf)/.test(o.name)) n++; }); return !n; }, null, 10000);
+  check(await page.evaluate((n) => __afk.scene.info().lights === n, before), 'lights after');
+  notes.push('plants: ready after ' + times.join(', ') + ' ms; the sheaf ' + JSON.stringify(h));
+});
+
 test('chop-motion', async () => {
   await ensure();
   const bad = [];
@@ -2675,6 +2709,7 @@ test('work-home', async () => {
       check(e.room === ROOM[tr] && e.e < 0.03, tr + ' at home: ' + JSON.stringify(e)); check(e.lights === before.lights, tr + ': lights ' + e.lights);
       check(!e.note && !e.nav && e.text, tr + ': the look-round\'s note or arrows at work, or no place named: ' + JSON.stringify(e));
       if (['tailoring', 'leatherworking', 'jewelcrafting'].includes(tr)) check(e.bench.trade === tr && e.bench.shown, tr + ': nothing on the bench ' + JSON.stringify(e.bench));
+      if (tr === 'herbalism') { const q = await p.evaluate(() => { const l = []; __afk.scene.scene.traverse((o) => { if (/^afkPlants:bed/.test(o.name)) l.push(o.name); }); return { l, h: __afk.scene.info().plants, on: (__afk.scene.scene.getObjectByName('afkSheaf') || {}).visible }; }); check(q.l.join() === 'afkPlants:bed:' + WORK_TASKS.herbalism.node && q.on, 'the bed he picks in: ' + JSON.stringify(q)); }
       await shot(p, 'work-home-' + tr);
     }
     // to and fro between benches already made: the one worked at is the one in use, whichever room comes first
@@ -2695,6 +2730,7 @@ test('work-home', async () => {
     // back to the fight: nothing of the house left
     await p.evaluate(() => { __afk.ui.page('combat'); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
     await waitFn(p, () => { const i = __afk.scene.info(); return !i.place && i.sceneryReady && i.region === 'beast' && !i.heroPending && i.foe; }, null, 60000);
+    await waitFn(p, () => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^afk(Plant|Sheaf)/.test(o.name)) n++; }); return !n; }, null, 10000);
     const after = await count(); check(after.lights === before.lights && after.kids.join() === before.kids.join(), 'left in the scene: ' + JSON.stringify([before, after]));
     check(await p.evaluate(() => !AFKBenchWork.info().shown), 'a bench left');
   } finally { await c.close(); }

@@ -355,7 +355,7 @@
       if (!s.asked) { s.asked = true; s.root.updateMatrixWorld(true); try { s.wait = Array.from(R.compile(s.root, cam, scene)); } catch (e2) { s.wait = []; } s.askT = performance.now(); if (!s.pics) s.pics = s.tx ? s.tx.list.slice() : []; return; }
       if (s.tx) { if (s.tx.list.some(function (t) { return !t.userData.ok; }) && t0 - s.askT < 8000) return; }
       var P = window.AFKPics, late = t0 - s.askT > 8000; if (P && !late) { if (!P.linked(R, s.wait) || !P.send(R, (s.sent || []).concat(s.pics))) return; }
-      s.ready = true; s.buildMs = Math.round(performance.now() - s.t0); if (cur) old.push(cur); cur = s; next = null; scene.add(s.root); s.root.visible = false;
+      s.ready = true; s.buildMs = Math.round(performance.now() - s.t0); if (cur) { scene.remove(cur.root); old.push(cur); } cur = s; next = null; scene.add(s.root); s.root.visible = false;
     }
     function frame(dt, v) {
       clock += dt; if (old.length) free(old.shift());   // (freed the frame after)
@@ -390,5 +390,6 @@
     };
     NOW = M; return M;
   }
-  window.AFKTrees = { create: create, SPEC: SPEC, WOODS: WOODS, FACE: FACE, DIR: DIR, pending: function () { return !!(NOW && NOW.pending); } };
+  window.AFKTrees = { kit: { rng: rng, sm: sm, Bag: Bag, leafMat: leafMat }, create: create,   // (kit: plants3d.js grows from the same parts)
+    SPEC: SPEC, WOODS: WOODS, FACE: FACE, DIR: DIR, pending: function () { return !!(NOW && NOW.pending); } };
 })();

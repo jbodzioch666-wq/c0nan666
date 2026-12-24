@@ -230,6 +230,8 @@
     r.tool = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name, 'art', ['*' + name, x, y, z, rx, ry, rz], o); };
     // many of one prop at [x, y (its middle), z, shade], drawn as one: half its height; one(B, q) draws a single one while the file is missing
     r.boards = function (key, name, list, half, one) { add(key, 'boards', [name, list, half, one]); };
+    // a bed of what herbalism picks (plants3d.js): o as AFKPlants.bed takes it; none(B): what stands there while its file is missing
+    r.plants = function (key, node, x, y, z, o, none) { add(key, 'plants', [node, x, y, z, none], o); };
     r.bench = function (key, trade, x, z, yaw) { add(key, 'bench', [trade, x, z, yaw]); };
     r.creature = function (key, what, o) { add(key, 'creature', [what], o); }; r.art = function (key, name, x, y, z, rx, ry, rz, o) { add(key + ':' + name + (o && o.tier ? '|' + o.tier : ''), 'art', [name, x, y, z, rx, ry, rz], o); };
     // a lit candle: a flame at (x, y, z) and its glow; stick / dish: with its holder and wax, h high
@@ -252,7 +254,7 @@
       var pre = (Rm.lv > 0) !== (lv > 0) ? 'swap' : ''; if (Rm.lv < 0) pre = '';
       // (only another trade worked there: its bench and what makes room for it are put away and brought out again, not made anew)
       if (lv !== Rm.lv) { for (k in Rm.kept) out(P, Rm.kept[k]); Rm.kept = {}; }
-      for (var k in Rm.on) if (!L[k] || pre) { unbake(Rm); if (lv === Rm.lv && !Rm.on[k].wait && !Rm.on[k].fig) { Rm.kept[k] = Rm.on[k]; stow(Rm.on[k], true); } else out(P, Rm.on[k]); delete Rm.on[k]; }
+      for (var k in Rm.on) if (!L[k] || pre) { unbake(Rm); if (lv === Rm.lv && !Rm.on[k].wait && !Rm.on[k].fig && !Rm.on[k].plant) { Rm.kept[k] = Rm.on[k]; stow(Rm.on[k], true); } else out(P, Rm.on[k]); delete Rm.on[k]; }
       for (k in L) if (!Rm.on[k] && Rm.kept[k]) { unbake(Rm); Rm.on[k] = Rm.kept[k]; delete Rm.kept[k]; stow(Rm.on[k], false); }
       for (k in L) if (!Rm.on[k]) { unbake(Rm); Rm.on[k] = { wait: true }; h.q.push({ id: id, key: k, e: L[k], glint: built, on: Rm.on[k] }); }
       Rm.lv = lv;
@@ -260,7 +262,7 @@
     // (what is still waiting to be made and still wanted stays in the queue)
     h.q = h.q.filter(function (j) { return h.rooms[j.id].on[j.key] === j.on; });
   }
-  function out(P, on) { on.gone = true; if (on.o) P.take(on.o); if (on.lamp) on.lamp.on = false; if (on.fig) on.fig.remove(); }
+  function out(P, on) { on.gone = true; if (on.plant && on.plant.userData.free) on.plant.userData.free(); if (on.o) P.take(on.o); if (on.lamp) on.lamp.on = false; if (on.fig) on.fig.remove(); }
   function stow(on, away) { on.away = away; if (on.o) on.o.visible = !away; if (on.lamp) on.lamp.on = !away; if (on.bench && BW) BW[away ? 'unuse' : 'use'](on.bench); }
   var BW = window.AFKBenchWork;
   // the bench's kit: the surfaces are the house's own (joinery3d.js), a copy of the material each
@@ -272,7 +274,7 @@
   // the looked-at room is all there: the rest of the house is only begun then (the hero's work is seen as soon as can be)
   function hereIn(P) { var Rm = P.h && P.h.rooms[roomOf(P.focus)]; if (!Rm || Rm.lv < 0) return false; for (var k in Rm.on) if (!pieceIn(Rm.on[k])) return false; return true; }
   function build(P, j) {
-    var Rm = P.h.rooms[j.id], on = Rm.on[j.key], e = j.e, a = e.a, o = e.o, T = P.T, g = Rm.g; if (!on || !on.wait) return; on.wait = false; on.holds = /^(make|prop|piece|furn|art|boards|bench)$/.test(e.k);
+    var Rm = P.h.rooms[j.id], on = Rm.on[j.key], e = j.e, a = e.a, o = e.o, T = P.T, g = Rm.g; if (!on || !on.wait) return; on.wait = false; on.holds = /^(make|prop|piece|furn|art|boards|bench|plants)$/.test(e.k);
     var made = function (fn) { var s = 7; for (var i = 0; i < j.key.length; i++) s = (s * 31 + j.key.charCodeAt(i)) | 0; var B = J.maker(T, P.S, P.mats, s + IDS.indexOf(j.id) * 977); fn(B); return B.done(); };
     if (e.k === 'make') on.o = P.add(made(a[0]), { into: g, glint: j.glint, x: o.x, y: o.y, z: o.z });
     else if (e.k === 'prop') on.o = P.prop(a[0], { into: g, x: a[1], y: a[2], z: a[3], rot: a[4], scale: Array.isArray(o.scale) ? o.scale.map(function (v) { return v / U; }) : (o.scale || 1) / U, glint: j.glint, none: o.none ? function (hold) { hold.scale.setScalar(typeof o.scale === 'number' ? o.scale : 1); var q = P.add(made(o.none), { into: hold, glint: j.glint }); return q; } : null });
@@ -289,6 +291,8 @@
       }, function () { P.pend--; if (!P.dead && !on.gone) stand(); }); }
     else if (e.k === 'bench') { on.o = new T.Group(); on.o.position.set(a[1], 0, a[2]); on.o.rotation.y = a[3]; on.o.scale.setScalar(1 / U); g.add(on.o); if (!BW) return; P.pend++;
       P.h.gens.push({ it: BW.bench(kitOf(P), a[0]), done: function (me) { P.pend--; on.bench = me; P.add(me.g, { into: on.o, glint: j.glint, prep: function () { if (me.thread) me.thread.castShadow = false; } }); if (!on.gone && !on.away) BW.use(me); P.anims.push(function () { BW.rest(me); }); } }); }
+    else if (e.k === 'plants') { on.o = new T.Group(); on.o.position.set(a[1], a[2], a[3]); on.o.scale.setScalar(1 / U); g.add(on.o); on.plant = on.o; P.pend++; var PT = window.AFKPlants;
+      PT.load(a[0]).then(function (ok) { P.pend--; if (P.dead || on.gone) return; var q = ok ? PT.bed(a[0], o) : null; if (q) { on.plant = q; P.add(q, { into: on.o, shared: true }); } else { var h0 = P.add(made(a[4]), { into: on.o }); h0.scale.setScalar(U); } }); }
     else if (e.k === 'creature') { var f = P.creature(a[0], { x: (X[j.id] + o.x) * U, z: o.z * U, yaw: o.yaw || 0, y: (o.y || 0) * U, scale: o.scale || 1, clip: o.clip, coat: o.coat }); if (f) { on.fig = f; Rm.seen = null; if (o.tune) o.tune(f, P); } }
   }
 

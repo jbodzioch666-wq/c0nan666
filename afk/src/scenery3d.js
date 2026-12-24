@@ -1501,7 +1501,7 @@ REGIONS.afkCamp = {
 };
 /* (added for Depthcrawl AFK, v2) the other trades' places, each a region's diorama with the trade's own pieces by the hero:
    afkGrove     the clearing of the wood that is felled (woodcutting): trees3d.js puts the trees of its kind in, a pile of logs, a stump
-   afkHerbs     the wood with a thicket of low shrubs and tall flowering grass round the hero (herbalism)
+   afkHerbs     the wood with low grass; what is picked (herbalism) is grown round the hero by plants3d.js
    afkHunt      the wood's clearing, a hunting ground (skinning; scene3d.js lays the quarry down itself)
    afkWoodshop  the clearing with a trestle bench, a felled trunk and the crates of the shop (woodworking)
    afkTannery   the clearing with a drying rack, a bench and sacks of hides (leatherworking)
@@ -1528,13 +1528,11 @@ REGIONS.afkHerbs = {
   name: 'The Herb Garden', look: REGIONS.beast.look,
   build: function* (K) {
     yield* REGIONS.beast.build(K);
-    const shrubs = [[0.85, -0.05, 0.3, 71], [1.25, 0.35, 0.24, 72], [0.55, -0.5, 0.26, 73], [1.6, -0.3, 0.32, 74], [-0.6, -0.55, 0.22, 75], [1.05, 0.75, 0.18, 76]]
-      .map(s => ({ kind: 'oak', x: s[0], z: s[1], scale: s[2], seed: s[3] }));
-    K.add(K.trees(shrubs, { tint: [0.95, 1.05, 0.7], bark: [0.7, 0.66, 0.58] }), { cast: true }); yield;
-    K.grass({ x0: -0.4, x1: 2.2, z0: -1.0, z1: 1.0, n: Math.round(6000 * K.q.grass), h: [0.18, 0.42], w: [0.01, 0.018], lean: 0.25, tint: [1.15, 1.05, 0.7], sun: [0.2, 1, -0.6], sunCol: [1, 0.95, 0.6],
-      dens: (x, z) => (Math.abs(x - 0) < 0.35 && Math.abs(z - 0.25) < 0.35) ? 0 : 1 });
+    // (low grass between the plants; the plants themselves, the stubble and the bundle: plants3d.js, of the kind that is picked)
+    K.grass({ x0: -2.4, x1: 3.4, z0: -1.3, z1: 0.9, n: Math.round(5200 * K.q.grass), h: [0.05, 0.13], w: [0.004, 0.008], lean: 0.3, tint: [0.95, 0.95, 0.7], sun: [0.2, 1, -0.6], sunCol: [1, 0.95, 0.6],
+      dens: (x, z) => (Math.abs(x - 0.1) < 0.4 && Math.abs(z - 0.32) < 0.4) ? 0.12 : z > 0.35 && x < 0.7 ? 0.4 : 1 });
     yield;
-    K.prop('moss', 0.7, 0.45, { seed: 7, scale: 0.7 }); yield;
+    for (const t0 = performance.now(); window.AFKPlants && window.AFKPlants.pending() && performance.now() - t0 < 16000;) yield 'wait';
   }
 };
 REGIONS.afkHunt = {

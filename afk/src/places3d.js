@@ -226,7 +226,7 @@
       // (shapes that belong to others - a prop's shared mesh, the soft shadow - are taken out before the rest is freed)
       var all = [p.group].concat(p.gone); p.wait.forEach(function (w) { all.push(w.o3); });
       all.forEach(function (g) {
-        var sh = []; g.traverse(function (m) { if (m.userData.afkShared && (!m.parent || !m.parent.userData.afkShared)) sh.push(m); }); sh.forEach(function (m) { if (m.parent) m.parent.remove(m); });
+        var sh = []; g.traverse(function (m) { if (m.userData.afkShared && (!m.parent || !m.parent.userData.afkShared)) sh.push(m); }); sh.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.userData.free) m.userData.free(); });
         if (g.userData.afkShared) return;
         g.traverse(function (m) { if (m.isSprite && m.material) { m.material.dispose(); m.material.map = null; } });
         try { S.release(g); } catch (e) { console.warn('place: release ' + (e && e.message || e)); }

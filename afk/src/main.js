@@ -116,7 +116,7 @@
   function context() {
     var t = S.tasks[0];
     if (t && t.type === 'fight') return { mode: 'fight', zone: t.zone };
-    if (t && t.type === 'gather') { var N = D.NODES[t.node]; return atHome({ mode: 'work', trade: N.trade, tier: N.tier }); }
+    if (t && t.type === 'gather') { var N = D.NODES[t.node]; return atHome({ mode: 'work', trade: N.trade, tier: N.tier, node: t.node }); }
     if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return atHome({ mode: 'work', trade: R.trade, tier: R.tier }); }
     return null;   // no task: the place stays as it was
   }
@@ -126,7 +126,7 @@
     return r && S.hero.lvl >= D.CONST.houseLvl && S.house[r] >= 1 ? r : null;
   }
   // work is done at home where the house has the room for it: the house as a place, at that trade's station (work: the real thing, not a look round)
-  function atHome(c) { return homeRoom(c.trade) ? { mode: 'place', id: 'house', focus: 'work:' + c.trade, trade: c.trade, tier: c.tier, work: true } : c; }
+  function atHome(c) { return homeRoom(c.trade) ? { mode: 'place', id: 'house', focus: 'work:' + c.trade, trade: c.trade, tier: c.tier, node: c.node, work: true } : c; }
   // the coat or plumage bought at the Exchange for the companion of a kind (realm.unlocks), or null
   function coatOf(fam) { var u = (S.realm && S.realm.unlocks) || [], c = null; u.forEach(function (k) { if (D.UNLOCKS[k] && D.UNLOCKS[k].pet === fam) c = k; }); return c; }
   var ctxShown = null, viewNote = null;
@@ -152,9 +152,9 @@
   // the shown place's state, asked of the UI a few times a second and at once when the place or the save changes (ui.placeDirty)
   var pdAt = 0, pdId = null;
   function placeData(c) {
-    var now = performance.now(), id = c.id + ':' + (c.trade || ''), d; if (id === pdId && now - pdAt < 300 && !ui.placeDirty) return;
+    var now = performance.now(), id = c.id + ':' + (c.trade || '') + ':' + (c.node || ''), d; if (id === pdId && now - pdAt < 300 && !ui.placeDirty) return;
     pdId = id; pdAt = now; ui.placeDirty = false;
-    d = ui.placeData(c.id); if (d && c.trade) d.work = c.trade;   // (what is worked there: its bench stands ready)
+    d = ui.placeData(c.id); if (d && c.trade) { d.work = c.trade; if (!c.preview) d.node = c.node; }   // (what is worked there: its bench stands ready)
     scene.placeData(d);
   }
   function syncScene(v) {

@@ -65,7 +65,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **The recorded trades (mining, smithing, woodworking, fishing; 2026-12-23, branch `afk-work`)**: what is not right yet.
   - Enchanting (no take for it) and skinning (below) still play hand-made keys.
   - Herbalism (`reap`): the performer was feeling about on the ground with empty hands, so the sickle's way is made and the left hand's way is keys.
-    Its stems are not there to see: the left fist closes on air over the plants, turned only seven tenths of the way to an upright stem (all the way the arm came out straight).
+    The left fist is turned only seven tenths of the way to an upright stem (all the way the arm came out straight): the sheaf (`plants3d.js`) leaves it aslant and bends upright above it.
+    The sickle's blade passes a hand's breadth before the stems, not through them (the clip was left as it was).
+  - The plants of herbalism (`plants3d.js`, 2026-12-24): stalks are pictures on bent cards (roots, vine, mushrooms and moss are solid): from very near, or lying in the bundle, they are flat. The Duskcap in the hand is
+    such a card, a little bluer than those in the field. Bitterroot shows its roots only from near: in the banner it is mostly its leaves. Silkweed's pods are too small to tell apart in the banner. The flecks are the
+    game's small squares, in the plant's colour. In the herb garden at home the bed that is picked has a browner frame than its neighbours, and nothing but the picked plant.
   - An arm near full stretch with its wrist folded has two answers (elbow bent, or arm straight): body3d's solver can go from one to the other in a frame. The strokes keep clear of it; a new clip can meet it.
   - Skinning still plays its hand-made kneel: a recorded crouch was tried and was no better (no free take kneels with a living body). The beast is turned
     and moved unseen so that its flank is at the knife. Left: the first beast (tier 1) is worked at the back of its head; on the smallest beast (jackal) and the biggest (wyrm) the blade works up to about 12 cm off the
