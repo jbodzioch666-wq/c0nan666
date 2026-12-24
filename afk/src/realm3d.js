@@ -30,7 +30,8 @@
     def.sync = function (P, d) { P.rlNext = d; if (!P.rlLaying) { P.rlLaying = true; P.pend++; } };
     def.update = function (P, dt) {
       var t0 = performance.now();
-      while (P.rlLaying && performance.now() - t0 < 3) {
+      P.rlN = (P.rlN || 0) + 1;   // (never in the frame that also draws the page)
+      while (P.rlLaying && P.rlN > 1 && !P.busy() && performance.now() - t0 < 3) {
         if (!P.rlJob) { if (!P.rlNext) { P.rlLaying = false; P.pend--; break; } var d = P.rlNext; P.rlNext = null; P.rlJob = syn(P, d, P.rlWas || null); P.rlWas = d; }
         try { var st = P.rlJob.next(); if (st.done) P.rlJob = null; else if (st.value === 'wait') break; } catch (e) { P.rlJob = null; console.warn('place ' + id + ': ' + (e && e.stack || e)); }
       }
@@ -325,7 +326,7 @@
       K.motes({ n: 90, x0: -5, x1: 6, z0: -3, z1: 1, y0: 0.4, y1: 1.7, col: 0xffc070, size: 0.012 });
       // the stalls, their goods and their lanterns
       var stall = function (s, i) {
-        var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, cast: false, contact: [1.15, 0.5], onReady: function (o) { dye(P, o, s.dye); } }); st.userData.stall = s.id;
+        var x = stallX(i), st = P.prop('rl_stall', { x: x, z: SZ, cast: false, contact: [1.15, 0.5], prep: function (o) { dye(P, o, s.dye); } }); st.userData.stall = s.id;
         s.goods.forEach(function (g) { P.prop(g[0], { x: x + g[1], y: g[2], z: SZ + g[3], rot: g[4], scale: g[5], cast: false, contact: g[2] ? null : g[6] || [0.36 * g[5], 0.32 * g[5]] }); });
         var L = lantern(P, x - 0.02, HB + 0.26, -0.8, 0.2, 1.25); (P.rlLamps || (P.rlLamps = {}))[s.id] = L.userData.lamp;
       };
@@ -495,10 +496,11 @@
       var T = P.T, mine = d.faction, foe = mine === 'hearth' ? 'thorn' : 'hearth';
       if (!P.rlUp) {
         P.rlUp = {};
-        [[mine, 1.34, -2.05, 0.5, 1.05], [foe, 2.2, -2.05, 0.42, 0.88]].forEach(function (q) {
+        var pole = function (q) {
           var g = new T.Group(), p = new T.Mesh(new T.CylinderGeometry(0.018, 0.026, 2.02, 12), wood(P)); p.position.y = 1.01; var k = new T.Mesh(new T.ConeGeometry(0.03, 0.11, 10), brass(P)); k.position.y = 2.07; g.add(p, k); P.add(g, { x: q[1], z: q[2], contact: [0.12, 0.12] });
           P.rlUp[q[0]] = { h: banner(P, q[0], FAC[q[0]], { x: q[1], y: 1, z: q[2] + 0.058, w: q[3], h: q[4], wind: 0.05 }), y: null, bh: q[4], l: P.label('', { x: q[1], y: 2.2, z: q[2] }, 'sub') };
-        });
+        };
+        wood(P); yield; pole([mine, 1.34, -2.05, 0.5, 1.05]); yield; pole([foe, 2.2, -2.05, 0.42, 0.88]); yield;
       }
       // (as high as the faction's progress: bare at nothing, the top at the goal; past the goal it stays there)
       P.rlWant = {}; [mine, foe].forEach(function (f) { var u = P.rlUp[f], pr = d.active ? d.progress[f] : 0; P.rlWant[f] = u.bh + 0.06 + clamp(pr, 0, 1) * (1.93 - u.bh - 0.06); if (u.y == null) u.y = P.rlWant[f]; u.l.set(d.words[f]); });
@@ -520,7 +522,7 @@
       yield* people(P, d.mate ? [d.mate] : [], [{ x: -0.92, z: -0.95, yaw: Math.PI / 2 + 0.35 }], false, null);
     },
     update: function (P, dt) {
-      folkFrame(P); var U = P.rlUp || {}; for (var f in U) { var u = U[f]; u.y += (P.rlWant[f] - u.y) * (1 - Math.exp(-dt * 1.6)); u.h.position.y = u.y; u.l.el.style.opacity = P.focus === 'camp' ? 1 : 0; }
+      folkFrame(P); var U = P.rlWant ? P.rlUp : {}; for (var f in U) { var u = U[f]; if (u.y == null) continue; u.y += (P.rlWant[f] - u.y) * (1 - Math.exp(-dt * 1.6)); u.h.position.y = u.y; u.l.el.style.opacity = P.focus === 'camp' ? 1 : 0; }
       (P.rlHeaps || []).forEach(function (q, i) { if (q) q.l.el.style.opacity = P.focus === 'camp' && window.innerWidth > 820 || P.focus === 'heap' + i ? 1 : 0; });   // (a phone has no room for four at once)
       if (P.rlMountL) P.rlMountL.el.style.opacity = P.focus === 'mount' ? 1 : 0; if (P.focus !== 'camp' && P.rlFolk && P.rlFolk[0]) P.rlFolk[0].l.el.style.opacity = 0;   // (named in the whole camp only)
     },

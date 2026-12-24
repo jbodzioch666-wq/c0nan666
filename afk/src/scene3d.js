@@ -207,6 +207,8 @@
     // coming and going change every program's light count and rebuild them all in the middle of a fight
     // (made before the scenery and the effects, which compile theirs as they are made)
     var lampL = new T.PointLight(0xffa24a, 0, 2.6, 1.6); lampL.name = 'afkLamp'; lampL.castShadow = false; scene.add(lampL);
+    // (the furnishings' shared wood is painted now, while the page is still coming up: 60 ms in one piece, which the guild hall's and the war camp's first opening had)
+    try { D3.scenery.furn('brazier'); } catch (e) { /* made when it is asked for */ }
     var SC = window.DCScenery3D ? window.DCScenery3D.create({ scene: scene, quality: 'high' }) : null;
     var FX = null;
     try { if (window.DCFx3D) FX = window.DCFx3D.create({ scene: scene, camera: cam, renderer: R, quality: 'high' }); } catch (e) { FX = null; }
@@ -228,7 +230,7 @@
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
     // the 3D places (places3d.js: the house, the realm's places): shown for { mode: 'place', id, focus }
     var PL = window.AFKPlaces ? window.AFKPlaces.create({ T: T, D3: D3, scene: scene, SC: SC, BU: BU, overlay: overlay, get BODY() { return BODY; }, project: function (x, y, z) { return project(x, y, z); },
-      body: function (spec, work) { return placeBody(spec, work); }, ease: function (f) { homePose(f, 'ease', null); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && (o2.ghost || o2.coat)) f.onReady = function () { if (o2.ghost) ghostly(f); if (o2.coat) coat(f, o2.coat); }; return f; }, drop: function (f) { dropFig(f); }, workAt: function (trade, at, rot) { return WK && hero ? WK.place(trade, null, rot, WK.sizeOf(hero), at) : null; }, size: function () { return hero && hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1; }, compile: function (g) { try { R.compile(g, cam, scene); } catch (e) { /* when it is shown */ } } }) : null;
+      body: function (spec, work) { return placeBody(spec, work); }, ease: function (f) { homePose(f, 'ease', null); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && (o2.ghost || o2.coat)) f.onReady = function () { if (o2.ghost) ghostly(f); if (o2.coat) coat(f, o2.coat); }; return f; }, drop: function (f) { dropFig(f); }, workAt: function (trade, at, rot) { return WK && hero ? WK.place(trade, null, rot, WK.sizeOf(hero), at) : null; }, size: function () { return hero && hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1; }, compile: function (g) { try { R.compile(g, cam, scene); } catch (e) { /* when it is shown */ } }, send: sendPics, linked: linked, busy: busy }) : null;
     var sunK = 0.6;
     function inPlace() { return !!(PL && ctx.mode === 'place'); }
     function working() { return !!(WK && ctx.mode === 'work' && !ctx.preview && WK.TRADES[ctx.trade]); }
@@ -267,17 +269,19 @@
     // the tiers a body tints by and the pieces its look shows (a helm when the head slot is worn, the cape when DC3D's look has one)
     function bodyOpt(spec, look, work) { return bodyOptOf(spec, look, work); }
     // at home: the hero's work-clothes body with nothing in hand (DC3D's figure in plain cloth without one)
-    function homeLook(look) {
+    // (DC3D's own figure is out of sight under a realistic body: only its joints and what is held matter. Its clothes and hair - a tenth of a second and
+    // more to make, in one piece - are left out (and a Tiefling's own shapes, 0.1 s to unpack: its joints are a Human's); without a chest it wears a plain shirt, should the body's file not come)
+    function underLook(look) { var g = look.gear || {}; ['head', 'cape', 'chest', 'arms', 'legs', 'feet'].forEach(function (k) { delete g[k]; }); if (look.race === 'Tiefling') look.race = 'Human'; look.look = Object.assign({}, look.look, { hairStyle: 'bald', hair: null, beard: 0, beardStyle: null }); return look; }
+    function homeLook(look, body) {
       var L2 = JSON.parse(JSON.stringify(look)), g = L2.gear || (L2.gear = {}); ['head', 'cape', 'weapon', 'offhand', 'ranged', 'arms'].forEach(function (k) { delete g[k]; }); L2.ranged = false;
-      g.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; return L2;
+      if (body) return underLook(L2); g.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; return L2;
     }
     function atHome() { var d = inPlace() && window.AFKPlaces.get(ctx.id); return !!(d && d.home); }
     // a hero body for a place (a rival on a plinth, a shopper): in the class's gear, or (work) in work clothes
     function placeBody(spec, work) {
-      var look = heroLook(spec), dc = look; if (work) dc = look = homeLook(look);
-      // (DC3D's own figure is out of sight under the body: only what is held matters, its armour - a tenth of a second and more to make - is left out)
-      else if (bodyFor(spec, false)) { dc = JSON.parse(JSON.stringify(look)); var dg = dc.gear || {}; ['head', 'cape', 'arms', 'legs', 'feet'].forEach(function (k) { delete dg[k]; }); dg.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; }
-      var f = mkFig('hero', dc); if (f) f.later = true; if (!f) return null; f.look = look; f.work = null;
+      var look = heroLook(spec), dc = look; if (work) dc = look = homeLook(look, bodyFor(spec, true));
+      else if (bodyFor(spec, false)) dc = underLook(JSON.parse(JSON.stringify(look)));
+      var f = mkFig('hero', dc); if (f) f.later = f.slice = true; if (!f) return null; f.look = look; f.work = null;
       if (BODY) BODY.set(f, bodyFor(spec, work), bodyOpt(spec, look, work)); return f;
     }
     function setHero(spec) { heroSpec = spec; var bk = bodyFor(spec, false); if (bk) BODY.want(bk, window.AFKBody.gearSet(spec, false)); var wk = bodyFor(spec, true); if (wk) BODY.want(wk, null); refreshLook();
@@ -289,7 +293,7 @@
       if (!heroSpec) return;
       var look = heroLook(heroSpec);
       if (working()) look = WK.look(look, heroSpec, ctx.trade, ctx.tier);
-      var home = atHome(); if (home) look = homeLook(look);
+      var home = atHome(); if (home) look = homeLook(look, bodyFor(heroSpec, true));
       var key = (home ? 'home' : '') + JSON.stringify(look);
       if (key === heroKey) {
         // (the same clothes for the next trade - a cloth chest kept at the brazier and at the shrine: no new figure, but its tools are the new trade's)
@@ -300,6 +304,7 @@
       var f = mkFig('hero', look);
       if (!f) return;
       f.look = look; f.work = working() ? ctx.trade : null;
+      f.later = f.slice = !!hero;   // (out of sight until it is whole: its body is made a step a frame)
       if (BODY) BODY.set(f, bodyFor(heroSpec, !!f.work || home), bodyOpt(heroSpec, look, !!f.work || home));
       if (!hero) { hero = f; return; }
       // the new look swaps in once it is built (the old one stays up meanwhile)
@@ -310,7 +315,7 @@
       // body from a file of its own, and the figure was shown bare or in DC3D's own until it had come)
       f.swap = function () {
         if (heroNext !== f) return;
-        var old = hero; hero = f; heroNext = null; f.h.object3D.visible = true;
+        var old = hero; hero = f; heroNext = null; f.slice = false; f.h.object3D.visible = true;
         var oo = old.h.object3D; f.h.object3D.position.copy(oo.position); f.h.object3D.rotation.y = oo.rotation.y;
         if (heroDown) { f.h.play('death', { dmg: 5, maxHp: 10 }); f.busyTo = Tm + 1e9; }
         if (WK) WK.detach(old);
@@ -322,10 +327,11 @@
       var now = performance.now(); f.t0 = f.t0 || now; if (!BODY || !f.bodyKey || now - f.t0 > 6000) return true;
       if (!BODY.whole(f)) return false;
       if (!f.mats) { try { f.mats = Array.from(R.compile(f.h.object3D, cam, scene)); } catch (e) { f.mats = []; } f.pics = BODY.pictures(f); return false; }
-      if (!f.mats.every(function (m) { var p = R.properties.get(m).currentProgram; return !p || !p.isReady || p.isReady(); })) return false;
-      while (f.pics.length) { var t = f.pics.shift(), q = R.properties.get(t); if (q.__version === t.version) continue; try { R.initTexture(t); } catch (e) { continue; } return false; }
-      return true;
+      if (!linked(f.mats)) return false;
+      return sendPics(f.pics);
     }
+    function linked(mats) { return window.AFKPics ? window.AFKPics.linked(R, mats) : mats.every(function (m) { var p = R.properties.get(m).currentProgram; return !p || !p.isReady || p.isReady(); }); }
+    function sendPics(list) { if (window.AFKPics) return window.AFKPics.send(R, list); var t = list.shift(); if (t) try { R.initTexture(t); } catch (e) { /* when it is drawn */ } return !list.length; }
     // the companion: built once per kind, shown in fights only
     function setCompanion(c) {
       var key = c ? (c.kind === 'spirit' ? 'spirit' : c.fam) : '', pk = key + (c && c.coat ? ':' + c.coat : '');
@@ -952,9 +958,17 @@
 
     // ------------------------------------------------------------- frame
     var lay = { w: 0, h: 0, pr: 0 };
+    // long work (a step of a body, of a place's build, a picture sent) is not piled up in one frame: `busy()` once this frame has had its share, or
+    // the page was held up since the last one (DC3D making a figure); never more than three frames in a row, so nothing waits for ever on a slow machine
+    var wk = { t0: 0, end: 0, gap: 4, late: 0, row: 0 };
+    function busy() { return wk.late > 0 || performance.now() - wk.t0 > 12; }
+    function begin() {
+      var t = performance.now(), g = wk.end ? t - wk.end : 0; wk.late = g > 14 && g > wk.gap * 2.5 && wk.row < 3 ? g : 0; wk.row = wk.late ? wk.row + 1 : 0;
+      wk.gap += (Math.min(g, 50) - wk.gap) * 0.1; wk.t0 = t; if (window.AFKPics) window.AFKPics.frame(wk.late > 0);
+    }
     function frame(dt) {
       if (disposed) return false;
-      dt = Math.min(0.25, Math.max(0, dt));
+      dt = Math.min(0.25, Math.max(0, dt)); begin();
       Tm += dt;
       var w = box.clientWidth, h = box.clientHeight, pr = Math.min(2, window.devicePixelRatio || 1);
       if (w < 10 || h < 10) return false;
@@ -990,7 +1004,7 @@
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
       if (lk > 0) lampL.position.copy(tmpS);
       lampL.intensity += (lk * LAMP - lampL.intensity) * (lk > 0 ? Math.min(1, dt / 0.05) : 1);
-      if (heroNext) { heroNext.h.update(dt); if (BODY) BODY.update(heroNext, dt); if (heroNext.swap && dressed(heroNext)) heroNext.swap(); }
+      if (heroNext) { if (!heroNext.making) heroNext.h.update(dt); if (BODY) BODY.update(heroNext, dt); if (heroNext.swap && dressed(heroNext)) heroNext.swap(); }
       // the companion, at the hero's back in fights
       if (pet) {
         var show = petShown();
@@ -1036,7 +1050,7 @@
       if (L.torch) L.torch.position.set(cs.cx - 1.8, 1.6, cs.cz + 1.4);
       if (PL && inPlace()) PL.frame(dt, R, cam);
       if (SC) {
-        SC.frame(dt, { camera: cam, D0: cs.D, e: cam.position.y, cx: cs.cx }, R);
+        SC.frame(dt, { camera: cam, D0: cs.D, e: cam.position.y, cx: cs.cx, busy: busy }, R);
         floor.visible = !SC.ready;
         scene.background = SC.background;
         if (SC.ready && !lay.warmed) { lay.warmed = true; if (FX) FX.warm(R); }
@@ -1049,6 +1063,7 @@
       R.render(scene, cam);
       updateTexts();
       if (inPlace()) PL.labels(w, h);
+      wk.end = performance.now();
       var now = performance.now(); fps.n++; if (!fps.t) fps.t = now; if (now - fps.t >= 1000) { fps.v = fps.n * 1000 / (now - fps.t); fps.n = 0; fps.t = now; }
       return true;
     }

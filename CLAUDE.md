@@ -1038,6 +1038,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - `P.figure(..., {hz})`: a bystander moved at most so many times a second (the cloak and hair are the cost: 0.5-1 ms a frame for three).
   - A figure is shown when its body is on and its shaders are linked (`dressed`), at the latest after 6 s.
   - Realm places lay their state out over several frames (`add` in realm3d.js: a place's sync is a generator); `info().ready` waits for it.
+  - **First openings without a stall** (2026-12-23): long work is cut up and shares one budget a frame, `busy()` (scene3d: more than 12 ms spent, or the frame came late; places get it as `P.busy`).
+    - `AFKPics` (end of props3d.js): `send` decodes a picture off the thread (createImageBitmap) and uploads about 4 ms a frame; `linked` asks for a program's uniforms before the frame that first draws it. Send new pictures through it (`env.send`).
+    - body3d's `attach` and `wearCloak` are generators: `fig.slice` steps them 4 ms a frame (`fig.making`), otherwise they run through. A body in the making is not shown and its clip stands still.
+    - A change to a prop's material goes in `P.prop`'s `prep` (before its shader is asked for), not `onReady`. A generator place that draws a picture yields after it.
+    - `underLook` (scene3d): DC3D's figure under a realistic body has no clothes or hair. props3d unpacks one file a task. The furnishings' wood is painted while the page loads.
   - A place's `ease: true` (all four realm places): the hero and the bodies there stand in the portraits' stance (`bodyOpt.rest`: weapon by the leg, shield low), bodies in work clothes with their arms down (scene3d `homePose` 'ease').
   - Names (`places3d.js` `labels`): whole inside the banner, moved clear of the task card, quest tracker, arrows, note and one another; one whose own point lies behind a card is not shown. `.plabel` has a dark outline.
   - Order cards carry `data-act="osheet"`: hover looks at the sheet (`st8.ordHover`), a click holds it (`st8.ordPin`); the place adds a spot `o<id>` a sheet.
