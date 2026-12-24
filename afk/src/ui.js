@@ -455,7 +455,7 @@
       var pl = st8.placeOff === st8.page ? null : placeOf();
       if (pl) return { mode: 'place', id: pl.id, focus: pl.focus || null };   // (for as long as the page is open)
       if (!st8.viewAt || Date.now() - st8.viewAt > VIEW_MS) return null;
-      if (D.TRADES[st8.page]) return st8.viewTierOf === st8.page ? { mode: 'work', trade: st8.page, tier: st8.viewTier || 1 } : null;   // (once the page has drawn)
+      if (D.TRADES[st8.page]) return st8.viewTierOf === st8.page ? { mode: 'work', trade: st8.page, tier: st8.viewTier || 1, slot: st8.page === 'enchanting' ? st8.enchSlot : undefined } : null;   // (once the page has drawn)
       if (st8.page === 'combat' && st8.viewZone) return { mode: 'fight', zone: st8.viewZone };
       return null;
     };
@@ -692,6 +692,7 @@
     // enchanting: a slot, then its enchants of every tier
     function enchantPage(S) {
       var tid = 'enchanting', sl = st8.enchSlot;
+      st8.viewTier = maxTierFor(S, tid); st8.viewTierOf = tid;   // (the scene shows the enchanter's chamber: ui.viewPlace)
       var h = tradeHead(S, tid) + nextUnlock(S, tid);
       h += '<h3>Choose a slot</h3><div class="eslots">' + D.SLOTS.map(function (s) {
         var en = S.ench[s], it = S.gear[s];
@@ -1816,7 +1817,7 @@
         case 'qcraft': res = game.act(function (S) { return A.queueTask(S, { type: 'craft', recipe: id, count: count() }); }); break;
         case 'cancel': res = game.act(function (S) { return A.cancelTask(S, +b.getAttribute('data-i')); }); break;
         case 'tier': st8.tier[b.getAttribute('data-trade')] = +b.getAttribute('data-t'); st8.viewAt = Date.now(); break;
-        case 'eslot': st8.enchSlot = b.getAttribute('data-slot'); break;
+        case 'eslot': st8.enchSlot = b.getAttribute('data-slot'); st8.viewAt = Date.now(); break;
         case 'count': st8.count = +b.getAttribute('data-n'); break;
         case 'btab': st8.bagTab = b.getAttribute('data-g'); break;
         case 'pet': res = game.act(function (S) { return A.setPet(S, b.getAttribute('data-fam')); }); if (res && res.ok) toast(D.PETS[b.getAttribute('data-fam')].name + ' comes to your side.'); break;

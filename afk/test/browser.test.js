@@ -2892,6 +2892,9 @@ test('view-place', async () => {
   await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'dungeon' && i.ctx.preview && !i.foe && i.sceneryReady; }, null, 30000);
   await sleep(1500);
   check(await page.evaluate(() => !__afk.scene.info().foe && !__afk.scene.info().corpses), 'a foe in the previewed zone');
+  // the Enchanting page (a page of its own kind): the chamber at once, with nothing picked, and still there when a slot is
+  await page.evaluate(() => __afk.ui.page('enchanting')); const chamber = () => { const i = __afk.scene.info(); return i.region === 'afkShrine' && i.ctx.preview && !i.foe && i.sceneryReady; };
+  await waitFn(page, chamber, null, 15000); await page.click('#page [data-act="eslot"][data-slot="chest"]'); await sleep(1200); check(await page.evaluate(chamber), 'picking a slot left the chamber'); await shot(page, '61-view-enchanting');
   // leaving for a page with no place: the fight and its foe come back
   await page.evaluate(() => __afk.ui.page('hero'));
   await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'beast' && !i.ctx.preview && !!i.foe && i.sceneryReady; }, null, 30000);
