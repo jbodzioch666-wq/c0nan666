@@ -232,16 +232,20 @@
       var x1 = smooth((s + w * 0.9) / (2 * w * 0.9)), x2 = smooth((s - l1 + w * 0.75) / (1.5 * w)), x3 = smooth((s - l2 + w * 0.65) / (1.3 * w));
       return { d: bd, s: s, w: [1 - x1, x1 * (1 - x2), x1 * x2 * (1 - x3), x1 * x2 * x3] };
     };
+    // (o.wide: a thumb thicker than its line's measure, whose join with the palm was found far up it: its own shaft below the join stayed with
+    // the palm and drew out to shards when the thumb closed)
+    var T0 = M.f[0];
     M.ord.forEach(function (v) {
       var p = o.V[v], g = M.D[v], lb = M.lab[v], ws = {}, put = function (b, w) { if (w > 0.004) ws[b] = (ws[b] || 0) + w; };
       if (lb === 0) { var c0 = chain(M.f[0], p); c0.w.forEach(function (w, q) { put(q ? first + q - 1 : hi, w); }); B[v] = ws; return; }
       // the ball of the thumb goes with its first bone, less and less toward the palm
-      var T0 = M.f[0], qb = near(p, T0.j[0], T0.j[1]), wt = smooth(1.35 - qb.d / (T0.t * 1.9)) * smooth((qb.u + 0.1) / 0.75) * (lb > 0 ? 0 : 1);
+      var qb = near(p, T0.j[0], T0.j[1]), wt = smooth(1.35 - qb.d / (T0.t * 1.9)) * smooth((qb.u + 0.1) / 0.75) * (lb > 0 ? 0 : 1);
       if (qb.u > 0.8) wt *= 1 - 0.35 * smooth((qb.u - 1) / 0.5);
       var cs = [], mn = 1e9, i;
       for (i = 1; i < NF; i++) { cs[i] = chain(M.f[i], p); if (cs[i].s > -M.f[i].t && cs[i].d < mn) mn = cs[i].d; }
       // (the thumb's own shaft below its join, where a web of skin ties it to the palm)
       var cT = chain(T0, p), dT = cT.d / T0.t, dF = mn / tm, sT = lb > 0 || cT.s < 0.35 * len(sub(T0.j[1], T0.j[0])) ? 0 : smooth(1.45 - dT) * smooth((dF - dT) / 0.9 + 0.5) * (g > M.th.w - 0.16 * M.G ? 1 : 0);
+      if (o.wide && lb < 0) sT = Math.max(sT, smooth(3 - dT) * smooth((dF - dT) / 0.9 + 0.5) * smooth((g - M.th.w + 0.24 * M.G) / (0.14 * M.G)));
       var tot = 0, mu = [0, 0, 0, 0, 0], own = lb > 0 && g > M.pick[lb - 1].w + 0.008 * k;
       for (i = 1; i < NF; i++) { mu[i] = own ? (i === lb ? 1 : 0) : Math.max(0, 1 - (cs[i].d - mn) / (tm * 0.7)); tot += mu[i]; }
       // (skin of the palm close to a curled fingertip is the palm's: by its distance from the wrist it is short of the knuckles)
@@ -396,6 +400,16 @@
     if (!c) {
       var bE = 1e9, d0 = 1e9, d1 = -1e9; H0.forEach(function (p) { d0 = Math.min(d0, p[0]); d1 = Math.max(d1, p[0]); }); var w = (d1 - d0) / 2;
       for (var q = 0; q <= 8; q++) { var cc = [-w - 0.6 * tm + (w + 0.6 * tm + 0.45 * M.rest[2].l[0]) * q / 8, cn], E = close(M, 2, sec(M.rest[2].y), cc, true).E + close(M, 4, sec(M.rest[4].y), cc, true).E + 0.02 * Math.pow(cc[0] / tm, 2); if (E < bE) { bE = E; c = cc; } }
+    }
+    // (o.fist: a thin handle held in a closed fist, not in a hook of the fingers: moved toward the heel of the hand until the fingertips have
+    // turned about that far round it, radians, to where the thumb comes round it too, on the palm's side and with little wringing)
+    if (o.fist) {
+      var c0 = c[0], tE = 1e9;
+      for (var k = 0; k < 10; k++) {
+        var cc = [c0 - 0.004 * k * M.k, c[1]], F0 = [1, 2, 3, 4].map(function (i) { return close(M, i, sec(M.rest[i].y), cc); }), t0 = closeThumb(M, sec, cc, F0);
+        var E = 6 * Math.max(0, o.fist - F0.reduce(function (a, f) { return a + f.T[2] / 4; }, 0)) + 0.05 * k + 3 * Math.max(0, t0.tip) / tm + 2 * Math.max(0, 0.5 * tm - t0.L[3][1]) / tm;
+        E += t0.q.reduce(function (a, q) { return a + Math.acos(Math.min(1, Math.abs(q[3]))); }, 0); if (E < tE) { tE = E; c = cc; }
+      }
     }
     var F = [1, 2, 3, 4].map(function (i) { return close(M, i, sec(M.rest[i].y), c); }), Q = [];
     // (a finger that found itself another way round - folded up before a wide bowl the others lie along - done again with them in mind)

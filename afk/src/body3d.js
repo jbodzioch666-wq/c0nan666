@@ -345,7 +345,7 @@
       // the fingers: found in the mesh, their bones and weights (hands3d.js; metres of the body file)
       if (skin && window.AFKHands) {
         var pm = new Float32Array(nv * 3); for (i = 0; i < pm.length; i++) pm[i] = pos[i] / k;
-        try { g.userData.hands = window.AFKHands.build(T, { pos: pm, index: g.index.array, si: g.attributes.skinIndex.array, sw: g.attributes.skinWeight.array, joints: d.joints, hosts: d.hosts, h: d.h || 1.75 }); }
+        try { g.userData.hands = window.AFKHands.build(T, { pos: pm, index: g.index.array, si: g.attributes.skinIndex.array, sw: g.attributes.skinWeight.array, joints: d.joints, hosts: d.hosts, h: d.h || 1.75, wide: /^hero_(base|gnwork)$/.test(nm) }); }   // (wide: thumbs joined high to the palm)
         catch (e) { console.warn('AFKHands ' + nm + ': ' + (e && e.message || e)); }
         yield;
       }
@@ -729,13 +729,14 @@
       return {
         n: B.n,
         has: function (i) { return !!B.hands[i]; },
-        tool: function (i, key, list, o) { var H = B.hands[i]; if (!H) return null; if (!H.cache[key]) H.cache[key] = gripOn(H, list.map(function (e) { return [e[0], new T.Matrix4().makeScale(1 / H.mu, 1 / H.mu, 1 / H.mu).multiply(e[1])]; }), null, o); return (H.work = H.cache[key]); },
+        tool: function (i, key, list, o) { var H = B.hands[i]; if (!H) return null; if (!H.cache[key]) { var ln = o && o.lean || 0, W = H.cache[key] = gripOn(H, list.map(function (e) { return [e[0], new T.Matrix4().makeScale(1 / H.mu, 1 / H.mu, 1 / H.mu).multiply(e[1]).premultiply(M4.makeRotationZ(-ln))]; }), null, o); if (ln) { W.la = H.a.clone().multiplyScalar(Math.cos(ln)).addScaledVector(H.d, Math.sin(ln)); W.mid = Math.max(-1.2, Math.min(1.2, -Math.atan2(H.a.x, H.a.z))); } } return (H.work = H.cache[key]); },   // (o.lean: a handle that lies slantwise in the fist, from the root of the forefinger to the heel of the hand, radians toward the fingers: la its line; mid: the forearm's roll with the thumb forward - a body made with its palms to the front starts far from it)
         rod: function (i, r) { var H = B.hands[i]; if (!H) return null; var key = 'rod' + r; if (!H.cache[key]) H.cache[key] = gripRod(H, r); return (H.work = H.cache[key]); },
         free: function (i) { if (B.hands[i]) B.hands[i].work = null; },
         put: function (fo, A, i, at, dir, pole, thumb, fix, roll) { var H = B.hands[i], W = H.work || H.neutral; return putHand(fo, B, A, H, W.c, at, dir, pole, null, thumb, fix, roll); },
         roll: function (i) { var S = B.hands[i] && B.hands[i].sw; return S && S.rl; },   // (after a put with `fix` and a roll: [the roll the haft asks of the forearm, how far the haft stands off the forearm's line])   // (fix: the elbow as `pole` has it, not sought; a number: and that share of the turn at most)
         // (the way across the palm, toward the thumb, world)
-        line: function (i, out) { var H = B.hands[i]; return out.copy(H.a).applyQuaternion(H.joint.getWorldQuaternion(HT)); },
+        mid: function (i) { var H = B.hands[i]; return H && H.work && H.work.mid || 0; },
+        line: function (i, out) { var H = B.hands[i]; return out.copy(H.work && H.work.la || H.a).applyQuaternion(H.joint.getWorldQuaternion(HT)); },
         // (the palm laid on something, facing `way`)
         flat: function (fo, A, i, at, way, pole) { var H = B.hands[i]; return putHand(fo, B, A, H, H.palm || (H.palm = H.o.clone().addScaledVector(H.n, H.M.frame.palm * H.mu)), at, way, pole, H.n); },
         done: function (dt) { poseHands(B, 'work', dt); }
@@ -745,11 +746,11 @@
     // at `at`. The elbow is swung round from where `pole` has it to where the wrist bends least: sought wide when a hand takes hold, then
     // followed a little a frame
     function putHand(fo, B, A, H, c, at, dir, pole, line, thumb, fix, roll) {
-      var y = new T.Vector3(), L = limb(B, A), was = L.fist, la = line || H.a, S = H.sw, H1 = B.e.dcH || 0.86, pw = new T.Vector3(), p0 = new T.Vector3().fromArray(pole);
+      var y = new T.Vector3(), L = limb(B, A), was = L.fist, la = line || !line && H.work && H.work.c === c && H.work.la || H.a, S = H.sw, H1 = B.e.dcH || 0.86, pw = new T.Vector3(), p0 = new T.Vector3().fromArray(pole);
       armFrame(fo, A); (SO.e0 = SO.e0 || new T.Quaternion()).copy(SO.Pq).multiply(A.sh.quaternion).multiply(A.el.quaternion);
       var ax = at.clone().sub(SO.S).normalize().applyQuaternion(SO.Fq.clone().invert());
       if (!S || S.of !== c) S = H.sw = { of: c, psi: 0, goal: 0, sg: thumb || 1, n: 0, fresh: true };
-      L.fist = c;
+      L.fist = c; NB = !line && H.work && H.work.c === c && H.work.mid || 0;
       var sg = S.sg, full = 1, tq = new T.Quaternion(), turned = function (e, q) { if (!dir) return q.copy(e); aimHand(e, q, la, dir, sg, fix ? roll : undefined); return full === 1 ? q : q.copy(tq.copy(e).slerp(q, full)); };
       var go = function (psi, f) {   // (f: how much of the turn; 1 all of it)
         full = f == null ? 1 : f; var err = solveArm(L, at, turned, pw.copy(p0).applyAxisAngle(ax, psi).toArray(), 16);
@@ -773,12 +774,13 @@
     }
     // the hand's turn that brings its own line `la` onto a world direction: the forearm rolled first, as far as it rolls, the wrist bent for the rest
     var AD = new T.Vector3(), AV = new T.Vector3(), AY = new T.Vector3(0, 1, 0);
-    var AT = 0, AH = 0;
+    var AT = 0, AH = 0, NB = 0;
     function aimHand(e, q, la, dir, sg, rl) {   // (rl, the chop's own: the forearm's roll as given, from the stroke's table - NaN: as found, and noted in AT, AH)
       AD.copy(dir).multiplyScalar(sg || 1).applyQuaternion(W1.copy(e).invert());
       var t = Math.atan2(AD.x, AD.z) - Math.atan2(la.x, la.z); t = Math.atan2(Math.sin(t), Math.cos(t));
-      if (rl != null) { AT = t; AH = Math.hypot(AD.x, AD.z); t = rl === rl ? rl : Math.max(-1.7, Math.min(1.7, t)) * Math.min(1, AH / 0.35); }
-      else t = Math.max(-1.7, Math.min(1.7, t)) * Math.min(1, Math.hypot(AD.x, AD.z) / 0.35);   // (nearly along the forearm: which way round says little)
+      if (NB) { t -= NB; t = Math.atan2(Math.sin(t), Math.cos(t)) + NB; }
+      if (rl != null) { AT = t; AH = Math.hypot(AD.x, AD.z); t = rl === rl ? rl : NB + Math.max(-1.7, Math.min(1.7, t - NB)) * Math.min(1, AH / 0.35); }
+      else t = NB + Math.max(-1.7, Math.min(1.7, t - NB)) * Math.min(1, Math.hypot(AD.x, AD.z) / 0.35);   // (nearly along the forearm: which way round says little)
       W2.setFromAxisAngle(AY, t); AV.copy(la).applyQuaternion(W2);
       return q.copy(e).multiply(most(W3.setFromUnitVectors(AV, AD), 1.15)).multiply(W2);
     }

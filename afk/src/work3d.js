@@ -41,7 +41,7 @@
     sickle: { m: 0.45, c: 'mid', fb: 'Sickle' }, skinknife: { m: 0.25, c: 'end', fb: 'Dagger' },
     // (the fishing rod: 2.2 m, the right hand on the cord grip, the left on the reel above it; bend: its shaft bows under the line)
     fishrod: { m: 2.2, c: 'end', fb: 'Spear', two: 0.17, bend: true, wood: true, slim: [0.62, 0.62, 0.08, 0.14] },
-    smithhammer: { m: 0.4, c: 'face', fb: 'Light Hammer', slim: [0.66, 0.64, 0.13, 0.18] }, tongs: { m: 0.5, c: 'end', slim: [1, 0.5, 0.28, 0.42] }, saw: { m: 0.65, c: 'mid', fb: 'Dagger', hold: { at: [0, -0.034, 0.052], dir: [0, 0.55, -0.83] } },
+    smithhammer: { m: 0.4, c: 'face', lean: 0.25, fist: 2.45, fb: 'Light Hammer', slim: [0.66, 0.64, 0.13, 0.18] }, tongs: { m: 0.5, c: 'end', slim: [1, 0.5, 0.28, 0.42] }, saw: { m: 0.65, c: 'mid', fb: 'Dagger', hold: { at: [0, -0.034, 0.052], dir: [0, 0.55, -0.83] } },
     mallet: { m: 0.35, c: 'face', fb: 'Club' }, chisel: { m: 0.25, c: 'end', fb: 'Dagger' }, awl: { m: 0.15, c: 'end', fb: 'Dagger' },
     headknife: { m: 0.16, c: 'end', fb: 'Dagger' }, shears: { m: 0.25, c: 'end', fb: 'Dagger' }, needle: { m: 0.1, c: 'end', fb: 'Dagger', free: true },
     pestle: { m: 0.2, c: 'end', fb: 'Club', thumb: -1 }, mortar: { m: 0.15, c: 'end' }, ladle: { m: 0.4, c: 'end', fb: 'Club', thumb: -1 },
@@ -141,7 +141,7 @@
         R: { d: 0.03, ln: 0.22, g: [-0.15, 0.55, 0.2], v: [0, 0.55, 0.83] },
         W: { d: 0.0, ln: 0.0, tw: -0.12, hx: 0.1, g: [-0.17, 0.88, 0.0], v: [0, 0.45, -0.89] },
         S: { d: 0.02, ln: 0.15, g: [-0.15, 0.74, 0.22], v: [0, 0.6, 0.8] },
-        H: { d: 0.06, ln: 0.36, hx: 0.25, p: [-0.06, 0.445, 0.4], v: [0, 0.05, 1] },
+        H: { d: 0.06, ln: 0.36, hx: 0.25, p: [-0.06, 0.445, 0.4], v: [0.3, 0.22, 0.93] },
         K: { d: 0.05, ln: 0.32, hx: 0.22, g: [-0.15, 0.56, 0.22], v: [0, 0.4, 0.92] }
       },
       track: [[-1.0, 'R'], [-0.48, 'W', 'io'], [-0.12, 'S', 'in'], [0, 'H', 'in'], [0.13, 'K', 'out'], [0.6, 'R', 'io']] },
@@ -670,7 +670,7 @@
       var P = K2.tool, F = K2.off, two = P && P.two, key = Hd.n + '|' + (P ? P.name + P.art : '') + '|' + (F ? F.name : two ? 'two' : S.lh || '');
       var list = function (Q, y) { var o = []; Q.g.updateMatrix(); Q.g.children.forEach(function (c) { c.updateMatrix(); }); Q.g.traverse(function (m) { if (!m.isMesh) return; var M = new T.Matrix4(); for (var q = m; q && q !== Q.g.parent; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } if (y) M.premultiply(new T.Matrix4().makeTranslation(0, -y * Q.g.scale.y, 0)); if (Q.hold) M.premultiply(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V1.fromArray(Q.hold.dir).normalize(), V2.set(0, 1, 0)))); o.push([m.geometry, M]); }); return o; };
       if (K2.held !== key) {
-        K2.held = key; var W = P && Hd.tool(0, P.name + P.art + P.ts, list(P, 0)); if (!W) Hd.free(0);
+        K2.held = key; var W = P && Hd.tool(0, P.name + P.art + P.ts, list(P, 0), TOOLS[P.name]); if (!W) Hd.free(0);
         var L = F ? Hd.tool(1, F.name + F.ts, list(F, 0)) : two ? Hd.tool(1, 'two' + P.name + P.art + P.ts, list(P, P.s2)) : S.lh === 'rod' ? Hd.rod(1, 0.012) : null; if (!L) Hd.free(1);
         [[W, K2.gR], [L, K2.gL]].forEach(function (q) { if (q[0]) q[1].position.copy(q[0].c); }); K2.arm[0].len = K2.arm[1].len = 0;
       }
@@ -1061,8 +1061,8 @@
     }
     function poleCost(Hd, O, A, i, at, dir, E, th, thumb, was, share, roll) {
       var c = Math.cos(th), sn = Math.sin(th), err = Hd.put(O, A, i, at, dir, [E.a[0] * 0.5 + E.o[0] * c + E.w[0] * sn, E.a[1] * 0.5 + E.o[1] * c + E.w[1] * sn, E.a[2] * 0.5 + E.o[2] * c + E.w[2] * sn], thumb, share == null ? true : share, roll);
-      var q = A.hand.quaternion, tw = 2 * Math.atan2(Math.abs(q.y), Math.abs(q.w)), bd = 2 * Math.acos(Math.min(1, Math.hypot(q.y, q.w)));
-      var of = Math.acos(Math.max(-1, Math.min(1, Hd.line(i, V3).dot(dir) * (thumb || 1)))); PE[0] = err; PE[3] = of; PE[1] = 2 * Math.atan2(q.w < 0 ? -q.y : q.y, Math.abs(q.w)); PE[2] = bd; var deep = CLR ? armIn(CLR, A) : 0; PE[4] = deep; return (deep > 0.002 ? 600 * (deep - 0.002) + 2 : 0) + (was == null ? 0 : 0.6 * (PE[1] - was) * (PE[1] - was)) + 3 * of * of + ((i ? -PE[1] : PE[1]) > 0.3 ? 3 * tw * tw : 0) + tw * tw + 0.5 * bd * bd + 0.12 * th * th + 3000 * Math.max(0, err - 0.003) + (tw > 1.3 ? 6 * (tw - 1.3) * (tw - 1.3) : 0);
+      var q = A.hand.quaternion, mr = Hd.mid ? Hd.mid(i) : 0, tw, bd = 2 * Math.acos(Math.min(1, Math.hypot(q.y, q.w)));
+      var of = Math.acos(Math.max(-1, Math.min(1, Hd.line(i, V3).dot(dir) * (thumb || 1)))); PE[0] = err; PE[3] = of; PE[1] = 2 * Math.atan2(q.w < 0 ? -q.y : q.y, Math.abs(q.w)) - mr; if (mr) PE[1] = Math.atan2(Math.sin(PE[1]), Math.cos(PE[1])); tw = Math.abs(PE[1]);   /* (the forearm's roll, from where the thumb looks ahead) */ PE[2] = bd; var deep = CLR ? armIn(CLR, A) : 0; PE[4] = deep; return (deep > 0.002 ? 600 * (deep - 0.002) + 2 : 0) + (was == null ? 0 : 0.6 * (PE[1] - was) * (PE[1] - was)) + 3 * of * of + ((i ? -PE[1] : PE[1]) > 0.3 ? 3 * tw * tw : 0) + tw * tw + 0.5 * bd * bd + 0.12 * th * th + 3000 * Math.max(0, err - 0.003) + (tw > 1.3 ? 6 * (tw - 1.3) * (tw - 1.3) : 0);
     }
     // the elbows of the whole stroke, worked out once a body and tool: at each of the clip's keys every place of the elbow is
     // tried, then one path is chosen through them (the least wrung and bent, the fist on its place first, the elbow moving little
@@ -1142,10 +1142,10 @@
       }
       for (h = 0; h < 2; h++) {
         var u = tab.rl[h], near = function (x, ref) { return x + 2 * Math.PI * Math.round((ref - x) / (2 * Math.PI)); };
-        u[j0] = Math.max(-1.7, Math.min(1.7, raw[h][j0])) * rw[h][j0];
+        var mr = Hd.mid ? Hd.mid(h) : 0; u[j0] = mr + Math.max(-1.7, Math.min(1.7, raw[h][j0] - mr)) * rw[h][j0];
         for (j = j0 + 1; j < n; j++) u[j] = rw[h][j] < 0.25 ? u[j - 1] : u[j - 1] + (near(raw[h][j], u[j - 1]) - u[j - 1]) * rw[h][j];
         for (j = j0 - 1; j >= 0; j--) u[j] = rw[h][j] < 0.25 ? u[j + 1] : u[j + 1] + (near(raw[h][j], u[j + 1]) - u[j + 1]) * rw[h][j];
-        for (j = 0; j < n; j++) u[j] = Math.max(-1.7, Math.min(1.7, u[j]));
+        for (j = 0; j < n; j++) u[j] = mr + Math.max(-1.7, Math.min(1.7, u[j] - mr));
         var gp = u[n - 1] - u[0], t9 = ts[n - 1]; for (j = 0; j < n; j++) if (ts[j] > t9 - 0.3) u[j] -= gp * (ts[j] - (t9 - 0.3)) / 0.3;   /* (closed: the stroke's end eased to its beginning) */
         if (C.v === 2) { u[n - 1] = u[0]; u = tab.rl[h] = evenly(ts, u, 0.045); } else for (k = 0; k < 2; k++) { var u1 = u.slice(); for (j = 1; j < n - 1; j++) u[j] = 0.25 * u1[j - 1] + 0.5 * u1[j] + 0.25 * u1[j + 1]; }
         if (tab0) { var d0 = tab0.rl[h][0] - u[0], wb = 0.3 * (t9 - ts[0]); for (j = 0; j < n; j++) u[j] += d0 * Math.max(1 - smooth01((ts[j] - ts[0]) / wb), 1 - smooth01((t9 - ts[j]) / wb)); }

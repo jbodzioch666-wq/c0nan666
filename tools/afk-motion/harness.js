@@ -48,7 +48,7 @@ async function chop(page, cls) {
     AFK.clearTasks(S); const r = AFK.setTask(S, { type: 'gather', node: 'log1' }); if (!r.ok) throw new Error('task ' + r.why);
     __afk.ui.page('woodcutting');
   }, cls);
-  await page.waitForFunction(() => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.heroBody && i.heroBody !== 'dc3d' && i.look && i.look.work === 'woodcutting' && i.work && i.work.pose === 'woodcutting' && i.work.blend >= 1 && i.work.tool && i.work.tool.art; }, null, { timeout: 90000, polling: 50 });
+  await page.waitForFunction(() => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.heroBody && i.heroBody === (AFKBody.BODIES[__afk.state.cls] || {}).bare && i.look && i.look.work === 'woodcutting' && i.work && i.work.pose === 'woodcutting' && i.work.blend >= 1 && i.work.tool && i.work.tool.art; }, null, { timeout: 90000, polling: 50 });
   await page.waitForFunction(() => window.__afkOldChop || __afk.scene.info().work.table, null, { timeout: 30000, polling: 50 });   // (the elbow table made and eased in)
   await page.waitForTimeout(400);
 }
@@ -64,7 +64,7 @@ async function work(page, cls, tr) {
     for (const k of ['ore1', 'log1', 'skin1', 'fibre1', 'fish1', 'herb1', 'ess1', 'fang', 'bar1', 'gem1']) S.bag[k] = 500;
     __afk.timeScale = 1; AFK.clearTasks(S); const r = AFK.setTask(S, task); if (!r.ok) throw new Error('task ' + r.why); __afk.ui.page(tr);
   }, [cls, tr, TASKS[tr]]);
-  await page.waitForFunction((tr) => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.heroBody && i.heroBody !== 'dc3d' && i.look && i.look.work === tr && i.work && i.work.pose === tr && i.work.blend >= 1 && i.work.tool && i.work.tool.art; }, tr, { timeout: 90000, polling: 50 });
+  await page.waitForFunction((tr) => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.heroBody && i.heroBody === (AFKBody.BODIES[__afk.state.cls] || {}).bare && i.look && i.look.work === tr && i.work && i.work.pose === tr && i.work.blend >= 1 && i.work.tool && i.work.tool.art; }, tr, { timeout: 90000, polling: 50 });
   await page.waitForFunction((tr) => !AFKWork.TRADES[tr].clip || __afk.scene.info().work.table, tr, { timeout: 30000, polling: 50 });
   await page.waitForTimeout(400);
 }

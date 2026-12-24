@@ -24,7 +24,8 @@ Recipe (clips/*.json):
   v, a    the handle at the impact and the roll axis (as in work3d's keys);  stick  seconds the head stays where it struck
   air     [[t, [x, y, z]] ...] metres the fists are moved off their recorded way (a bare-headed man's hands pass where the game's hats are)
   by      [[t, share, [x, y, z]] ...] the fists drawn that share of the way to a place beside the head joint (metres), where the performer's went behind his head
-  elbow   {l | r: [share, [x, y, z]]} an elbow drawn that share to one side of the chest (where 'by' moved the fists, the performer's side no longer fits)
+  elbow   {l | r: [share, [x, y, z]]} an elbow drawn that share to one side of the chest (where 'by' moved the fists, the performer's side no longer fits);
+          or [share, [[t, [x, y, z]] ...]]: a side that changes through the stroke
   grow    the fist's way from its impact place made larger; body: the hips' and chest's own swing (from their mean) made larger
   look    [down, to its left] degrees the head is turned further (the performer's block lay elsewhere than our anvil)
   lean    the chest's bow and tilt made less (1 as recorded)
@@ -153,7 +154,7 @@ def main():
         for X in S: X['fi'] = X['fi'] + X['tv'] * rc['two'] / 2; X['fil'] = X['fi'] - X['tv'] * rc['two']
     for X, ch in zip(S, CH):
         qc = qconj(X['Dc']); ch['rh'] = qrot(qc, X['fi'] - X['shr']) / arm; ch['lh'] = qrot(qc, X['fil'] - X['shl']) / arm
-        for s in 'lr': e = qrot(qc, X['el' + s] - X['sh' + s]); e = e / np.linalg.norm(e, axis=1, keepdims=True); sd = rc.get('elbow', {}).get(s); e = e + (np.array(sd[1]) / np.linalg.norm(sd[1]) - e) * sd[0] if sd else e; ch[s + 'e'] = e / np.linalg.norm(e, axis=1, keepdims=True)
+        for s in 'lr': e = qrot(qc, X['el' + s] - X['sh' + s]); e = e / np.linalg.norm(e, axis=1, keepdims=True); sd = rc.get('elbow', {}).get(s); e = e + ((lambda q: q / np.linalg.norm(q, axis=1, keepdims=True))(np.stack([knots([[t, d2[k]] for t, d2 in sd[1]] if isinstance(sd[1][0], list) else [[first, sd[1][k]], [last, sd[1][k]]], T) for k in range(3)], 1)) - e) * sd[0] if sd else e; ch[s + 'e'] = e / np.linalg.norm(e, axis=1, keepdims=True)
         ch['tv'] = X['tv']
         if 'bend' in rc: ch['bd'] = knots(rc['bend'], T)[:, None]
     # ---- one common pose where strokes meet
