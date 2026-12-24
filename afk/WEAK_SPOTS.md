@@ -60,14 +60,13 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - `hlwork`'s left hand is read as one mitt (fingers bent together). In gnwork the ring and little finger are grown together (art).
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
 - **The recorded trades (mining, smithing, woodworking, fishing; 2026-12-23, branch `afk-work`)**: what is not right yet.
-  - Enchanting still plays hand-made keys (no take for it).
-  - Herbalism and skinning (branch `afk-w-ground`): both performers were feeling about on the ground with empty hands, so the way of sickle and
-    knife is made, and the left hand's way is keys. Herbalism's stems are not there to see: the left fist closes on air over the plants.
-  - Skinning: a low crouch, not a kneel (no free take kneels with a living body). The beast is turned and the hero stands by the
-    best flank found, which is now and then a leg, an ear or an antler. On low beasts (wolf, jackal, displacer beast) the knife works some cm over the
-    hide and the left hand stops short of it. As the beast comes in, the hero moves to his place in one step (up to about 1 m).
-    A large beast (the forest wyrm) can hide the hero's legs from the camera.
-  - In the first seconds after a trade begins, while the elbow tables come in, an arm can jump once at the end of a stroke (seen on the Wood Elf, skinning).
+  - Enchanting (no take for it) and skinning (below) still play hand-made keys.
+  - Herbalism (`reap`): the performer was feeling about on the ground with empty hands, so the sickle's way is made and the left hand's way is keys.
+    Its stems are not there to see: the left fist closes on air over the plants.
+  - Skinning still plays its hand-made kneel: a recorded crouch was tried and was no better (no free take kneels with a living body). The beast is turned
+    and moved unseen so that its flank is at the knife. Left: the first beast (tier 1) is worked at the back of its head; on the smallest beast (jackal) and the biggest (wyrm) the blade works up to about 12 cm off the
+    hide; the left hand hovers over it, 10 to 30 cm from the fist's middle to the skin; on low beasts the feet of the big heroes shift up to 4 cm; the
+    Human's knife hand shows its palm; the wyrm covers the hero when seen from the right of the scene (the camera's drift does not go that far).
   - The performers mimed with empty hands: every tool's angle is made. Mining and smithing both come from one take of "chopping wood"; the
     smith's blows were two-handed there, his left arm with the tongs is the old keys'. The saw plays at half its recorded pace with the stroke
     twice as long (the real one was 10 to 15 cm); in fishing the way of the fists is drawn 40 to 80% beside the head and the reeling is the old keys'.

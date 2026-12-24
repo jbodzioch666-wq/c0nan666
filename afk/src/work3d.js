@@ -129,7 +129,7 @@
         Q: { d: 0.02, ln: 0.0, tw: -0.04, hx: 0.1, g: [-0.07, 0.6, 0.17], v: [0.02, 0.76, 0.65], bd: 0.32 }
       },
       track: [[-2.0, 'C'], [-1.74, 'F', 'in'], [-1.56, 'L', 'out'], [-1.1, 'W', 'io'], [-0.1, 'W'], [0, 'S', 'in'], [0.3, 'Q', 'out'], [0.62, 'Q'], [0.9, 'C', 'io']] },
-    skinning: { clip: 'skin', tool: 'skinknife', lh: 'flat', hide: true, pole: [1, 1, 0.7], kind: 'strike', n: 3, at: 'H',
+    skinning: { tool: 'skinknife', lh: 'flat', hide: true, kind: 'strike', n: 3, at: 'H',
       base: { d: 0.2, ln: 0.55, hx: 0.3, f: KNEEL, a: [-1, 0, 0] },
       keys: {
         R: { g: [-0.08, 0.25, 0.28], v: [0.3, -0.45, 0.84], l: [0.09, 0.255, 0.34] },
@@ -1286,6 +1286,7 @@
       var eye = A.l === 'eye' || B.l === 'eye';
       var Lt = eye ? null : (A.l && B.l ? lerpA(A.l, B.l, w) : A.l || B.l);
       if (Lt && S.hide && lastHide && lastHide.k) Lt = [Lt[0], Lt[1] + lastHide.l[1] * lastHide.k, Lt[2] + lastHide.l[2] * lastHide.k];   // (on the hide as it lies)
+      if (G && S.hide && lastHide && lastHide.r) { G.g[1] += lastHide.r; key.ln += -lastHide.r * 3; key.hx -= -lastHide.r * 1.5; }
       var GL = (A.lp || B.lp) && K2.off ? mixGrip(gripOf(A, K2.off, 'l'), gripOf(B, K2.off, 'l'), w) : null;
       key.ln += Math.sin(Tm * 2.1) * 0.012;   // (a breath while holding)
 
@@ -1432,7 +1433,7 @@
           var poleS = V2C && S.stir && S.stir.pole;   // (the pot's hand: its elbow where the trade says, not sought from where it last was)
           var pole1 = V2C ? S.pole || [1, -0.45, -0.25] : elbow(K2.arm[1]);   // (a hand at the work beside a recorded clip: its elbow out at the side, clear of the trunk)
           if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), poleS || pole1, null, poleS ? true : undefined);
-          if (S.hide && V2C) {   // (a low beast: the hand stays over it as far down as the arm goes, never locked straight)
+          if (S.hide) {   // (a low beast: the hand stays over it as far down as the arm goes, never locked straight)
             var a1 = r.arms[1], sh1 = a1.sh.getWorldPosition(new T.Vector3()), e1 = a1.el.getWorldPosition(new T.Vector3()), mx1 = (sh1.distanceTo(e1) + e1.distanceTo(a1.hand.getWorldPosition(new T.Vector3()))) * 0.95, d1 = lt.distanceTo(sh1);
             stat.over = Math.max(0, d1 - mx1); if (d1 > mx1) lt.sub(sh1).multiplyScalar(mx1 / d1).add(sh1);
           }
@@ -1472,8 +1473,8 @@
     }
     // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
     // (at {x, z}: a station of its own - the house's bench, its anvil - in place of the trade's place)
-    // the carcass as it came to lie (it falls another way each time): its skin is read once and the hero stands where the
-    // flank stands highest nearest the usual spot, the knife's point in its near side, the left hand on what lies under it
+    // the carcass as it came to lie (it falls another way each time): its skin is read once, before it is seen, and it is turned and moved so that its flank
+    // is where the knife works, the left hand on what lies under it (the hero stands at the usual spot from the start)
     var lastHide = null;
     function hidePts(o, most) {
       var P = [], v = new T.Vector3(), l = [], n = 0; o.updateMatrixWorld(true);
@@ -1491,19 +1492,19 @@
         var top, best = null, topAt = function (u, w) { var a = 0, x, z; for (x = -1; x < 2; x++) for (z = -1; z < 2; z++) a = Math.max(a, top[key(u + x * C, w + z * C)] || 0); return a; };
         var turned = function (P, y) { var a = Math.cos(y), b = Math.sin(y); return P.map(function (p) { var dx = p[0] - station.x, dz = p[2] - station.z; return [station.x + dx * a + dz * b, p[1], station.z - dx * b + dz * a]; }); };
         var read = function (P) {
-          var near = {}, b0 = null, k, i, j; top = {};
+          var near = {}, b0 = null, k, i, j, mid = [0, 2].map(function (x) { return P.map(function (p) { return p[x]; }).sort(function (a, b) { return a - b; })[P.length >> 1]; }), mu = (mid[0] - st.x) * c - (mid[1] - st.z) * s, mw = (mid[0] - st.x) * s + (mid[1] - st.z) * c; top = {};
           P.forEach(function (p) {
             var dx = p[0] - st.x, dz = p[2] - st.z, u = dx * c - dz * s, w = dx * s + dz * c, a = key(u, w); if (!(top[a] >= p[1])) top[a] = p[1];
             if (p[1] > 0.05 && p[1] < 0.26) { a = Math.round(u / C); if (!(near[a] <= w)) near[a] = w; }
           });
-          for (k = -11; k <= 11; k++) {
-            var w0 = near[k]; if (w0 == null || Math.abs(w0) > 0.45) continue;
-            var u0 = k * C, cost = Math.hypot(u0, w0) * 0.35, y = 0; for (i = -2; i <= 4; i++) for (j = 1; j <= 6; j++) y += Math.min(0.24, top[key(u0 + i * C, w0 + j * C)] || 0); cost += (0.24 - y / 42) * 4;   // (the trunk, not a paw or an antler)
+          for (k = -20; k <= 20; k++) {
+            var w0 = near[k]; if (w0 == null || Math.abs(w0) > 0.8) continue;
+            var u0 = k * C, cost = Math.hypot(u0, w0) * 0.08 + Math.min(0.45, Math.max(0, Math.hypot(u0 - mu, w0 - mw) - 0.12)) * 0.8, y = 0; for (i = -2; i <= 4; i++) for (j = 1; j <= 6; j++) y += Math.min(0.24, top[key(u0 + i * C, w0 + j * C)] || 0); cost += (0.24 - y / 42) * 4;   // (the trunk, not a paw or an antler)
             for (i = -5; i <= 5; i++) if (near[k + i] != null) cost += Math.max(0, w0 - 0.02 - near[k + i]) * 0.6;   // (legs and head that would lie in the hero)
             var hu = u0 - pc[0], hw = w0 - pc[2], over = 0, x, z;   // (the camera looks from +z: no high back between it and the hero)
-            for (x = -3; x <= 3; x++) for (z = 2; z <= 14; z++) { var ax = x * C, az = z * C; over = Math.max(over, topAt(hu + ax * c - az * s, hw + ax * s + az * c) - 0.45 * (sz || 1)); }
-            cost += over * 5;
-            if (!b0 || cost < b0.cost) b0 = { cost: cost, u: u0, w: w0 + (topAt(u0, w0 + 0.06) < 0.16 ? 0.06 : 0.02) };
+            for (x = -3; x <= 3; x++) for (z = 2; z <= 24; z++) { var ax = x * C, az = z * C; over = Math.max(over, topAt(hu + ax * c - az * s, hw + ax * s + az * c) - 0.45 * (sz || 1)); }
+            cost += over * 14;
+            if (!b0 || cost < b0.cost) b0 = { cost: cost, u: u0, w: w0 + (topAt(u0, w0 + 0.06) < 0.16 ? 0.07 : 0.035) };
           }
           return b0;
         };
@@ -1516,11 +1517,12 @@
         }
         H.set = true; H.sz = sz; best = read(H.pts);
         H.u = best ? best.u : 0; H.w = best ? best.w : 0; H.l = [0, 0, 0];
+        // (a low beast: knife and chest go down to it)
+        H.r = best ? Math.max(-0.11, Math.min(0, topAt(H.u, H.w + 0.04) - 0.15)) : 0;
         // the left hand: straight down on the skin, a little further in where there is none under it yet
-        if (best) for (k = 0; k <= 6; k++) { var lw = ls[2] - pc[2] + k * 0.025, ty = topAt(H.u + ls[0] - pc[0], H.w + lw); if (ty > 0.09) { H.l = [0, Math.max(-0.14, Math.min(0.06, ty + 0.008 - ls[1])), k * 0.025]; break; } }
+        if (best) for (k = 0; k <= 6; k++) { var lw = ls[2] - pc[2] + k * 0.025, ty = topAt(H.u + ls[0] - pc[0], H.w + lw); if (ty > 0.09) { H.l = [0, Math.max(-0.09, Math.min(0.06, ty + 0.008 - ls[1])), k * 0.025]; break; } }
+        var mx = -(H.u * c + H.w * s), mz = H.u * s - H.w * c, o = station.fig.h.object3D.position; o.x += mx; o.z += mz; H.pts.forEach(function (p) { p[0] += mx; p[2] += mz; }); H.k = 1;
       }
-      var cs = Math.cos(rot), sn = Math.sin(rot);
-      st.x += H.u * cs + H.w * sn; st.z += -H.u * sn + H.w * cs; H.k = 1;
     }
     function place(trade, station, rot0, sz, at) {
       var S = motion(trade); if (!S || S.at == null) return null;

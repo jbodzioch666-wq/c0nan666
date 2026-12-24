@@ -1014,7 +1014,7 @@
       }
       if (station && station.fig) {
         // (the quarry has lain there a while: its fall is worked out unseen in the first moments, 4 s of it over 40 frames, and only then is it shown)
-        if (station.fig.ready && station.calm < 41) { for (var cq = 0; cq < 6; cq++) station.fig.h.update(1 / 60); if (++station.calm === 41) station.fig.h.object3D.visible = true; }
+        if (station.fig.ready && station.calm < 41) { for (var cq = 0; cq < 6; cq++) station.fig.h.update(1 / 60); if (++station.calm === 40 && WK && hero) WK.place('skinning', station, Math.PI / 2 - FACE, WK.sizeOf(hero)); if (station.calm === 41) station.fig.h.object3D.visible = true; }
         else station.fig.h.update(dt);
       }
       // the foe
