@@ -116,7 +116,7 @@
   function context() {
     var t = S.tasks[0];
     if (t && t.type === 'fight') return { mode: 'fight', zone: t.zone };
-    if (t && t.type === 'gather') { var N = D.NODES[t.node]; return { mode: 'work', trade: N.trade, tier: N.tier }; }
+    if (t && t.type === 'gather') { var N = D.NODES[t.node]; return { mode: 'work', trade: N.trade, tier: N.tier, node: t.node }; }
     if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return { mode: 'work', trade: R.trade, tier: R.tier }; }
     return null;   // no task: the place stays as it was
   }

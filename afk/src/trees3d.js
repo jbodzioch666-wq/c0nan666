@@ -390,5 +390,6 @@
     };
     NOW = M; return M;
   }
-  window.AFKTrees = { create: create, SPEC: SPEC, WOODS: WOODS, FACE: FACE, DIR: DIR, pending: function () { return !!(NOW && NOW.pending); } };
+  window.AFKTrees = { kit: { rng: rng, sm: sm, Bag: Bag, leafMat: leafMat }, create: create,   // (kit: plants3d.js grows from the same parts)
+    SPEC: SPEC, WOODS: WOODS, FACE: FACE, DIR: DIR, pending: function () { return !!(NOW && NOW.pending); } };
 })();

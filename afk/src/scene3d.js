@@ -212,6 +212,7 @@
     try { D3.scenery.furn('brazier'); } catch (e) { /* made when it is asked for */ }
     var SC = window.DCScenery3D ? window.DCScenery3D.create({ scene: scene, quality: 'high' }) : null;
     var TR = window.AFKTrees && SC ? window.AFKTrees.create({ scene: scene }) : null;   // (the grove of the wood that is felled: trees3d.js)
+    var PT = window.AFKPlants && SC ? window.AFKPlants.create({ scene: scene }) : null;   // (the plants that are picked: plants3d.js)
     var FX = null;
     try { if (window.DCFx3D) FX = window.DCFx3D.create({ scene: scene, camera: cam, renderer: R, quality: 'high' }); } catch (e) { FX = null; }
     var BU = D3.bursts(scene);
@@ -417,7 +418,7 @@
     // ------------------------------------------------------------- the place
     function setContext(c) {
       if (c.mode === 'place' && PL && window.AFKPlaces.get(c.id)) { setPlace(c); return; }
-      var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.tier || 1));
+      var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.trade === 'herbalism' && c.node || c.tier || 1));
       if (key === ctxKey) return;
       ctxKey = key; if (inPlace()) leavePlace(); ctx = c;
       var reg = c.mode === 'fight' ? ZONE_REGION[c.zone] || 'beast' : WORK_REGION[c.trade] || 'construct';
@@ -428,6 +429,7 @@
         if (SC) SC.setRegion(reg);
       }
       if (TR) TR.set(reg === 'afkGrove' ? c.tier || 1 : null);   // (the wood that is felled)
+      if (PT) PT.set(reg === 'afkHerbs' ? c.node || 'herb' + (c.tier || 1) : null);   // (the plant that is picked)
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
       setStation(c.mode === 'work' ? c.trade : null, c.tier || 1);
       // (at work, or viewing a place, the real foe is not there: sync() brings it back when the real fight is shown again)
@@ -444,7 +446,7 @@
     function setPlace(c) {
       var key = 'pl:' + c.id, d = window.AFKPlaces.get(c.id);
       if (key !== ctxKey) {
-        if (TR) TR.set(null);
+        if (TR) TR.set(null); if (PT) PT.set(null);
         ctxKey = key; if (inPlace()) leavePlace(); ctx = c; region = 'place:' + c.id;
         setLight(d.light || LIGHT.human); PL.show(c.id);
         if (SC) { SC.setRegion(region); SC.setHazard(0); }
@@ -1003,7 +1005,7 @@
         if (plc && !hp.hide) homePose(hero, hp.clip, hp);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         // (in a place: the trade or the small motion the hero is about there, hp.trade)
-        if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1, house: true } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
+        if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1, node: hp.node || null, house: true } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
         else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && !(station && station.fig && station.calm < 40 && (station.wait += dt) < 8) && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash, cast: function () { if (SN) SN.fishCast(pan(hero)); } });
       }
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
@@ -1063,6 +1065,7 @@
         floor.visible = !SC.ready;
         scene.background = SC.background;
         if (TR) TR.frame(dt, { R: R, cam: cam, busy: busy, shown: SC.ready && region === 'afkGrove' });
+        if (PT) PT.frame(dt, { R: R, cam: cam, busy: busy, shown: SC.ready && region === 'afkHerbs' });
         if (SC.ready && !lay.warmed) { lay.warmed = true; if (FX) FX.warm(R); }
         if (!SC.ready) lay.warmed = false;
       }
@@ -1079,6 +1082,7 @@
     }
 
     var homeWork = null;
+    function workPlant() { var c = inPlace() ? homeWork || {} : ctx; return c.node || 'herb' + (c.tier || 1); }
     function placeImpact(tr, tip, last) { if (tip && WORK_BURST[tr] || tr === 'smithing') workImpact(tr, tip, last); else if (SN) SN.work(tr, last, pan(hero)); }
     // a stroke lands (work3d.js): chips of ore, sparks off the anvil, a splash, chips of wood, the shrine's glow ...
     function workImpact(tr, tip, last) {
@@ -1091,6 +1095,7 @@
       else if (tr === 'cooking') BU.burst(tip.x, tip.y + 0.03, tip.z, 0xff9a40, 10, 0.4);
       else if (tr === 'enchanting') { BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr], 30, 0.9); if (FX && hero && hero.ready) FX.cast('curse', hero.h, new T.Vector3(0.95, 0, -0.1)); }
       else if (tr === 'woodcutting') { BU.burst(tip.x, tip.y, tip.z, TR ? TR.chip() : WORK_BURST[tr], Math.round(20 * k), 1.0); if (TR) TR.hit([tip.x, tip.y, tip.z]); }
+      else if (tr === 'herbalism' && PT) { BU.burst(tip.x, tip.y, tip.z, window.AFKPlants.chip(workPlant()), last ? 14 : 6, last ? 0.7 : 0.4); window.AFKPlants.cut(tip, last); }
       else BU.burst(tip.x, tip.y, tip.z, WORK_BURST[tr] || 0xffe0a0, last ? 14 : 6, last ? 0.7 : 0.4);
     }
 
@@ -1135,7 +1140,7 @@
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
           hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, heroArt: BODY && BODY.mem(), gpu: { textures: R.info.memory.textures, geometries: R.info.memory.geometries, programs: R.info.programs.length }, work: WK ? WK.info(hero, ctx, heroSpec) : null, step: stepBox && stepBox.visible ? +(stepBox.scale.y * stepBox.userData.h).toFixed(3) : 0, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
-          trees: TR ? TR.info() : null,
+          trees: TR ? TR.info() : null, plants: PT ? PT.info() : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           place: inPlace() ? PL.info() : null, lights: (function () { var n = 0; scene.traverse(function (m) { if (m.isLight && m.visible) n++; }); return n; })(),
@@ -1146,7 +1151,7 @@
       dispose: function () {
         if (disposed) return; disposed = true;
         dropFig(hero); dropFig(heroNext); dropFig(foe); dropFig(pet); if (inPlace()) PL.hide(); if (station && station.fig) dropFig(station.fig); corpses.forEach(dropFig);
-        if (FX) FX.dispose(); if (TR) TR.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
+        if (FX) FX.dispose(); if (TR) TR.dispose(); if (PT) PT.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
         try { R.dispose(); R.forceContextLoss(); } catch (e) { /* ignore */ }
         canvas.remove(); overlay.remove();
       }
