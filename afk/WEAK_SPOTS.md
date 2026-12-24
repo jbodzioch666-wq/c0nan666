@@ -324,6 +324,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Colours given in code are taken as they are (colour management is off in the game): a grey of 0.4 comes out light. Look before trusting a number.
 - Going to and fro between smithing and mining leaves one geometry a round on the card; it did before the smithy too, not searched for.
 
+## The tailor's shop and the jeweller's workshop (finecraft3d.js, 2026-12-24)
+
+- Nobody but the hero works there: the loom, the scales and the furnace's crucibles stand still; what lives is the candles, the fire, the dust and the stones' glints.
+- On a cold start the pieces made from files (basket, crate and chair; scales, chest and iron door) come in up to a second after the room; the room itself may stand about half a second later than the old yard did (wood and plaster are painted first). On a switch it is quicker than the yard.
+- On a phone the upper half of the walls lies behind the cards: of the tailor's window the sill and the seat, of the jeweller's necklaces nothing is seen.
+- The clothes on the rail are simple shapes, their sleeves stiff; it shows only from close by. The velvet is the house's cloth, dyed dark: its weave shows close.
+- The bench's glass globe does not bend what is behind it, and its spot of light does not fall on the ring or the hands.
+- The stool stands behind the hero: he sews and sets stones standing (his motions are as they were).
+
 ## The trees of woodcutting (2026-12-23)
 
 - The banner shows trunks up to about two metres and the low boughs of the trees behind: a whole crown is never seen, so height and outline (the tall ironbark, the cone of the starpine) tell little; bark, wood and leaves do.

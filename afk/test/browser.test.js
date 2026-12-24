@@ -310,7 +310,7 @@ test('trade-pages', async () => {
     __afk.timeScale = 4;
   });
   // what stands in the scene: the smithy's own pieces, the props' files' pieces, the lights
-  const standing = () => page.evaluate(() => { const o = { smithy: 0, props: 0, lights: 0 }; let r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((x) => { if (/^smithy:/.test(x.name)) o.smithy++; if (/^afkProp:/.test(x.name)) o.props++; if (x.isLight) o.lights++; }); return o; }), stood = {};
+  const standing = () => page.evaluate(() => { const o = { smithy: 0, tailor: 0, jeweller: 0, props: 0, lights: 0 }; let r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((x) => { const m = /^(smithy|tailor|jeweller):/.exec(x.name); if (m) o[m[1]]++; if (/^afkProp:/.test(x.name)) o.props++; if (x.isLight) o.lights++; }); return o; }), stood = {};
   for (const t of await page.evaluate(() => AFK_DATA.TRADE_IDS)) {
     const id = TRADE_START[t], isNode = await page.evaluate((id) => !!AFK_DATA.NODES[id], id);
     await page.click('#nav [data-page="' + t + '"]');
@@ -329,7 +329,8 @@ test('trade-pages', async () => {
     await waitFn(page, (b) => (__afk.scene.info().counts.craft || 0) + (__afk.scene.info().counts.gather || 0) > b, before, 40000);
     await page.evaluate(() => { __afk.timeScale = 1; }); await sleep(1600); await shot(page, '06-trade-' + t); await page.evaluate(() => { __afk.timeScale = 4; });
     notes.push('trade ' + t + ': region ' + want + (await page.evaluate(() => { const s = __afk.scene.info().station; return s ? ', station ' + s.key + (s.fig ? ' (' + s.fig.name + ')' : '') : ''; })));
-    stood[t] = await standing();
+    if (t === 'tailoring' || t === 'jewelcrafting') await waitFn(page, (n) => { let r = __afk.scene.heroFig.h.object3D, k = 0; while (r.parent) r = r.parent; r.traverse((x) => { if (/^afkProp:/.test(x.name)) k++; }); return k >= n; }, 3, 20000);   // (what came late comes in by itself)
+    stood[t] = await standing(); if (t === 'tailoring' || t === 'jewelcrafting') stood[t].info = await page.evaluate(() => AFKFinecraft.info());
   }
   // smithing is done in a smithy: its pieces and props there, no light more than elsewhere, nothing of it left in the mine
   check(await page.evaluate(() => AFKScene.WORK_REGION.smithing === 'afkSmithy' && DCScenery3D.REGIONS.afkSmithy.name === 'The Smithy'), 'smithing is not in the smithy');
@@ -338,6 +339,18 @@ test('trade-pages', async () => {
   const go = async (task, region) => { await page.evaluate((q) => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, q); }, task); await waitFn(page, (r) => __afk.scene.info().region === r && __afk.scene.info().sceneryReady, region, 60000); };
   await go({ type: 'craft', recipe: 'bar1' }, 'afkSmithy'); check((await standing()).props === stood.smithing.props, 'the smithy the second time: ' + JSON.stringify(await standing()));
   await go({ type: 'gather', node: 'ore1' }, 'construct'); const mine = await standing(); check(!mine.smithy && !mine.props && mine.lights === stood.smithing.lights, 'left of the smithy in the mine: ' + JSON.stringify(mine));
+  // tailoring and jewelcrafting have shops of their own (finecraft3d.js): furnished, in the tier's colours, nothing of them elsewhere
+  for (const [t, own, region, name, recipe] of [['tailoring', 'tailor', 'afkLoom', 'The Tailor\'s Shop', 'cloth'], ['jewelcrafting', 'jeweller', 'afkJeweller', 'The Jeweller\'s Workshop', 'ring']]) {
+    check(await page.evaluate((q) => AFKScene.WORK_REGION[q[0]] === q[1] && DCScenery3D.REGIONS[q[1]].name === q[2], [t, region, name]), t + ' is not in its shop');
+    check(stood[t][own] >= 4 && stood[t].props >= 3 && stood[t].info.shop === own, name + ' is not furnished: ' + JSON.stringify(stood[t]));
+    for (const u in stood) if (u !== t) check(!stood[u][own], u + ': pieces of ' + name);
+    const dye = []; for (const n of [1, 9]) {
+      await page.evaluate((id) => { const S = __afk.state, R = AFK_DATA.RECIPES[id]; S.hero.lvl = 100; S.trades[R.trade].lvl = 100; for (const k in R.ins) S.bag[k] = 900; }, recipe + n);
+      await go({ type: 'craft', recipe: recipe + n }, region); await waitFn(page, (n) => AFKFinecraft.info().tier === n && AFKFinecraft.info().dyed === n, n, 8000); dye.push(await page.evaluate(() => { const i = AFKFinecraft.info(); return i.cloth || i.gem; }));
+    }
+    const st = await standing(); check(dye[0] && dye[0] !== dye[1], name + ': the tier\'s colour does not follow: ' + dye); check(st[own] === stood[t][own] && st.props === stood[t].props && st.lights === stood[t].lights, name + ' the second time: ' + JSON.stringify(st));
+    await go({ type: 'gather', node: 'ore1' }, 'construct'); const left = await standing(); check(!left[own] && !left.props && left.lights === st.lights && (await page.evaluate(() => AFKFinecraft.info().shop)) === null, 'left of ' + name + ' in the mine: ' + JSON.stringify(left));
+  }
   check(await page.evaluate(() => !!__afk.state.ench.weapon), 'the weapon enchant did not land');
   await page.evaluate(() => { __afk.timeScale = 1; AFK.cancelTask(__afk.state, 0); });
 });
