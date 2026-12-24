@@ -436,8 +436,9 @@
     function limbLen(ch) {
       if (ch.len) return ch.len;
       var el = ch.j[3].o; ch.root.updateMatrixWorld(true);
-      var a = ch.root.getWorldPosition(new T.Vector3()), b = el.getWorldPosition(new T.Vector3()), c = ch.eff.getWorldPosition(new T.Vector3());
-      return (ch.len = a.distanceTo(b) + b.distanceTo(c));
+      var a = ch.root.getWorldPosition(new T.Vector3()), b = el.getWorldPosition(new T.Vector3()), c = ch.eff.getWorldPosition(new T.Vector3()), w = ch.eff.parent.getWorldPosition(new T.Vector3());
+      // (by the bones, whatever the wrist does just then: from the elbow straight to the fist it came out up to a tenth shorter or longer from one visit to the next, and the whole stance with it)
+      return (ch.len = a.distanceTo(b) + (ch.side ? b.distanceTo(w) + 0.85 * w.distanceTo(c) : b.distanceTo(c)));
     }
     function solve(ch, tgt, iters) {
       var js = ch.j, n = js.length, h = 1e-3, lam2 = 0.0002;
@@ -989,6 +990,8 @@
       });
       var LM = C.free ? 0.03 : C.kind === 'loop' ? 0.12 : 0.12 - (C.plant ? 0.09 : 0.05) * fr; if (Lz[0] || Lz[1] || Lz[2]) { for (k = 0; k < 3; k++) { Lz[k] = Math.max(-LM, Math.min(LM, Lz[k])); B.hip[k] += Lz[k]; } clipBody(K2, O, B); }
       M.lz = Lz;
+      // (legs too short for where the hips are now let them down - here, before the reach is settled: let down afterwards, the arms were stretched past what the table knew and flew over straight)
+      clipFeet(K2, O, B); var low = Math.min(0.08, Math.max(K2.legs[0].ch.err, K2.legs[1].ch.err) - 0.002); if (low > 0) { B.hip[1] -= low; clipBody(K2, O, B); }
       // (no arm is locked straight or folded shut: the tool drawn in or let out by what is still wanting, until both have their bend)
       for (h = 0; h < 2; h++) { O.worldToLocal(K2.arm[h].root.getWorldPosition(TV)); SH[h] = [TV.x, TV.y, TV.z]; }
       for (k = 0; k < 8; k++) for (h = 0; h < (two ? 2 : 1); h++) {
@@ -1119,6 +1122,9 @@
     function thinned(t) { var o = [t[0]]; for (var i = 1; i < t.length - 1; i++) if (Math.abs(t[i]) < 1e-6 || t[i] - o[o.length - 1] >= (t[i] > -0.4 && t[i] < 0.12 ? 0.045 : 0.1)) o.push(t[i]); o.push(t[t.length - 1]); return o; }
     function* clipTable(K2, C, O, P, M, Hd, qO, thumb, was, fit, tab0, thin) {
       qO = qO.clone();   /* (asked again after every pause: the figure may be turned to its work while the table is made, and a table for the old way had the arms through the body) */
+      // (each key's arms are sought from the key's before: put back as they were after every pause, the figure played on meanwhile; begun from one and the same pose)
+      var J9 = [K2.r.arms[0].sh, K2.r.arms[0].el, K2.r.arms[0].hand, K2.r.arms[1].sh, K2.r.arms[1].el, K2.r.arms[1].hand], S9 = J9.map(function (o9, i9) { return new T.Quaternion(i9 % 3 === 1 ? -Math.sin(0.4) : 0, 0, 0, i9 % 3 === 1 ? Math.cos(0.4) : 1); });
+      var pause = function (on) { if (!on) O.getWorldQuaternion(qO); J9.forEach(function (o9, i9) { if (on) S9[i9].copy(o9.quaternion); else o9.quaternion.copy(S9[i9]); }); }; pause(0);
       var poseAt = C.v === 2 ? function (t, push) { return takePose(K2, C, t, O, P, M, 0, push); } : function (t, push) { var B = window.AFKMotion.body(C, t, M, null, 0, MO); clipBody(K2, O, B); return clipGrip(K2, O, B, P, M.imp, push); };
       /* (worked in slices: update() runs it a few milliseconds a frame and sets CLR, the trunk to keep the arms out of, while it does) */
       var AM = window.AFKMotion, r = K2.r, ts = thin ? thinned(C.t) : C.t, n = ts.length, m = TK.length, cs = [[], []], rl = [[], []], j, k, h, a, b;
@@ -1126,7 +1132,7 @@
       // first, where the far arm has no way before the chest at any elbow: the hands further out from the spine there, as little as clears it
       var PU = new Float64Array(n), PS = [0, 0.012, 0.025, 0.04, 0.055, 0.075, 0.1, 0.13];
       if (CLR && P && (P.two && Hd.has(1) || C.v === 2)) {
-        for (j = 0; j < n; j++) { yield; O.getWorldQuaternion(qO);
+        for (j = 0; j < n; j++) { pause(1); yield; pause(0);
           var bestD = Infinity;
           for (var pi = 0; pi < PS.length; pi++) {
             var G0 = poseAt(ts[j], PS[pi]); if (C.v !== 2 && !G0.e1) break;
@@ -1141,7 +1147,7 @@
         for (k = 0; k < 2; k++) { p1 = PU.slice(); for (j = 1; j < n - 1; j++) PU[j] = 0.25 * p1[j - 1] + 0.5 * p1[j] + 0.25 * p1[j + 1]; }
         PU[n - 1] = PU[0] = Math.min(PU[0], PU[n - 1]); if (C.v === 2) PU[0] = PU[n - 1] = 0;
       }
-      for (j = 0; j < n; j++) { yield; O.getWorldQuaternion(qO);
+      for (j = 0; j < n; j++) { pause(1); yield; pause(0);
         var G = poseAt(ts[j], PU[j]);
         dir.fromArray(G.v).applyQuaternion(qO);
         for (h = 0; h < 2; h++) {
@@ -1153,7 +1159,7 @@
       var tab = { t: ts, th: [new Float64Array(n), new Float64Array(n), PU] };   // (th[2]: the right elbow the haft was set by)
       for (h = 0; h < 2; h++) {
         var best = Infinity, path = null; if (!cs[h].some(function (c) { return c[0] || c[1]; })) continue;   // (that hand is not on the tool)
-        for (var s0 = 0; s0 < m; s0++) { if (tab0 && Math.abs(TK[s0] - tab0.th[h][0]) > 1e-6) continue; if (s0 % 5 === 0) { yield; O.getWorldQuaternion(qO); }   // (each place to begin and end at)
+        for (var s0 = 0; s0 < m; s0++) { if (tab0 && Math.abs(TK[s0] - tab0.th[h][0]) > 1e-6) continue; if (s0 % 5 === 0) { pause(1); yield; pause(0); }   // (each place to begin and end at)
           var D = new Float64Array(m).fill(Infinity), back = []; D[s0] = cs[h][0][s0];
           for (j = 1; j < n; j++) {
             var D2 = new Float64Array(m), bk = new Int8Array(m), dtk = Math.max(0.012, ts[j] - ts[j - 1]), lam = 0.012 / (dtk * dtk);   // (a turn in a short while costs more)
@@ -1180,7 +1186,7 @@
       tab.rl = [new Float64Array(n), new Float64Array(n)];
       var raw = [new Float64Array(n), new Float64Array(n)], rw = [new Float64Array(n), new Float64Array(n)], j0 = 0, jj; for (j = 0; j < n; j++) if (Math.abs(ts[j]) < Math.abs(ts[j0])) j0 = j;
       // (from the blow on round to it again: there the arm is well bent and only one answer fits; every other key is sought from the one before it)
-      for (jj = 0; jj < n; jj++) { j = (j0 + jj) % n; yield; O.getWorldQuaternion(qO);
+      for (jj = 0; jj < n; jj++) { j = (j0 + jj) % n; pause(1); yield; pause(0);
         G = poseAt(ts[j], tab.th[2][j]);
         dir.fromArray(G.v).applyQuaternion(qO);
         for (h = 0; h < 2; h++) {
@@ -1200,7 +1206,7 @@
         if (tab0) { var d0 = tab0.rl[h][0] - u[0], wb = 0.3 * (t9 - ts[0]); for (j = 0; j < n; j++) u[j] += d0 * Math.max(1 - smooth01((ts[j] - ts[0]) / wb), 1 - smooth01((t9 - ts[j]) / wb)); }
       }
       tab.sh = [new Float64Array(n).fill(1), new Float64Array(n).fill(1)]; tab.sp = new Float64Array(n); tab.q = [[], []]; var qa = [];
-      for (jj = 0; jj < n; jj++) { j = (j0 + jj) % n; yield; O.getWorldQuaternion(qO);
+      for (jj = 0; jj < n; jj++) { j = (j0 + jj) % n; pause(1); yield; pause(0);
         G = poseAt(ts[j], tab.th[2][j]);
         dir.fromArray(G.v).applyQuaternion(qO);
         for (h = 0; h < 2; h++) {
@@ -1343,6 +1349,9 @@
           if (K2.lt != null && Math.abs(w9(tg - K2.lt)) > 0.05 + 2 * dt) K2.lag = w9((K2.lag || 0) - w9(tg - K2.lt - dt));
           K2.lt = tg; if (K2.lag) { K2.lag = Math.sign(K2.lag) * Math.max(0, Math.abs(K2.lag) - 0.5 * dt); kt.t = ((tg + K2.lag) % LL9 + LL9) % LL9; kt.hit = tp != null && kt.t < tp - LL9 * 0.5; }   /* (the dust and the sound when the arm is there, not when the clock says) */
         }
+        // (the frame that would pass the blow shows the blow, however long it took)
+        if (tp != null && MC.kind !== 'loop' && tp < 0 && kt.t > 0.008) kt.t = 0;
+        else if (tp != null && V2C && MC.kind === 'loop' && kt.t < tp - LL9 * 0.5 && kt.t > 0.008) { kt.t = 0; K2.lag = w9(-tg); kt.hit = true; }
         K2.pt = kt.t;
         if (MC.kind !== 'loop') kt.hit = kt.t >= 0 && (kt.hit || (tp != null && tp < 0));   /* (the chips fly when the bit is there) */
       }

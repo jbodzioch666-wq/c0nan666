@@ -754,8 +754,14 @@
       var ax = at.clone().sub(SO.S).normalize().applyQuaternion(SO.Fq.clone().invert());
       if (!S || S.of !== c) S = H.sw = { of: c, psi: 0, goal: 0, sg: thumb || 1, n: 0, fresh: true };
       L.fist = c; NB = !line && H.work && H.work.c === c && H.work.mid || 0;
-      if (fix === 'pole') { solveArm(L, at, null, pole, 16); SO.e0.copy(SO.e); }   // (the elbow as `pole` has it, and sought from the arm with a straight wrist: the same answer whatever the arm did before)
       var sg = S.sg, full = 1, tq = new T.Quaternion(), turned = function (e, q) { if (!dir) return q.copy(e); aimHand(e, q, la, dir, sg, fix ? roll : undefined); return full === 1 ? q : q.copy(tq.copy(e).slerp(q, full)); };
+      // (the elbow as `pole` has it. Two answers can fit, the elbow bent or the arm straight and the wrist folded: the one of the frame before, and never the straight one where a bent one is found)
+      if (fix === 'pole') {
+        var from9 = function (e) { SO.e0.copy(e); solveArm(L, at, turned, pole, 16); return { e: SO.e.clone(), ph: SO.ph, err: SO.err }; }, ok9 = function (a) { return a && a.ph < -0.25 && a.err < 0.006 * H1; };
+        var b9 = S.e9 && from9(SO.Pq.clone().multiply(S.e9)), k9;
+        for (k9 = 0; k9 < 3 && !ok9(b9); k9++) { solveArm(L, SO.S.clone().lerp(at, 1 - 0.2 * k9), null, pole, 16); var c9 = from9(SO.e.clone()); if (!b9 || ok9(c9) || c9.err < b9.err - 0.002) b9 = c9; }
+        SO.e0.copy(b9.e);
+      }
       var go = function (psi, f) {   // (f: how much of the turn; 1 all of it)
         full = f == null ? 1 : f; var err = solveArm(L, at, turned, pw.copy(p0).applyAxisAngle(ax, psi).toArray(), 16);
         var off = dir ? Math.acos(Math.max(-1, Math.min(1, y.copy(la).applyQuaternion(SO.q).dot(dir) * sg))) : 0, q = HT.copy(SO.e).invert().multiply(SO.q), bend = 2 * Math.acos(Math.min(1, Math.hypot(q.y, q.w))), tw = 2 * Math.atan2(Math.abs(q.y), Math.abs(q.w));
@@ -773,6 +779,7 @@
       var cap = typeof fix === 'number' ? fix : 1; R = go(S.psi, cap);   // (fix as a number: no more than that share of the hand's turn)
       // (a bent wrist falls short of the thing: only as far bent as still reaches it)
       var tol = 0.016 * H1, f0; if (R.err > tol) { f0 = 0; var f1 = cap; for (n = 0; n < 6; n++) { var fm = (f0 + f1) / 2; if (go(S.psi, fm).err > tol) f1 = fm; else f0 = fm; } R = go(S.psi, f0); if (R.err > tol * 1.2) { var R0 = go(0, 0); if (R0.err > R.err) R = go(S.psi, f0); else R = R0; } }
+      if (fix === 'pole') S.e9 = SO.Pq.clone().invert().multiply(SO.e);
       L.fist = was; H.off = R.off; H.f = f0 == null ? cap : f0; setArm(A); if (fix && roll != null) S.rl = [AT, AH];
       return R.err;
     }
