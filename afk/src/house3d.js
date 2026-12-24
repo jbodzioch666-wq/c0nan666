@@ -261,7 +261,7 @@
     h.q = h.q.filter(function (j) { return h.rooms[j.id].on[j.key] === j.on; });
   }
   function out(P, on) { on.gone = true; if (on.o) P.take(on.o); if (on.lamp) on.lamp.on = false; if (on.fig) on.fig.remove(); }
-  function stow(on, away) { on.away = away; if (on.o) on.o.visible = !away; if (on.lamp) on.lamp.on = !away; if (on.bench && BW) BW.use(away ? null : on.bench); }
+  function stow(on, away) { on.away = away; if (on.o) on.o.visible = !away; if (on.lamp) on.lamp.on = !away; if (on.bench && BW) BW[away ? 'unuse' : 'use'](on.bench); }
   var BW = window.AFKBenchWork;
   // the bench's kit: the surfaces are the house's own (joinery3d.js), a copy of the material each
   function kitOf(P) {

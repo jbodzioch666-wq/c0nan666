@@ -7,7 +7,7 @@
  *   yield* AFKBenchWork.place(K, trade)       in a place's build (K: scenery3d's kit)
  *   yield* AFKBenchWork.bench(K, trade)       -> a set of its own to be put anywhere (the hero's house): { g, trade, ... }, g at the point of contact,
  *                                             turned as the hero stands; K: { T, surface, envTex }; AFKBenchWork.use(it) when it is worked at,
- *                                             AFKBenchWork.rest(it) each frame (no thread in the air), use(null) when it is put away
+ *                                             AFKBenchWork.rest(it) each frame (no thread in the air), unuse(it) when it is put away
  *   AFKBenchWork.parts(T, trade)              -> [{ mat, g }]: the still geometry alone, by material
  *   AFKBenchWork.tick(o)                      each frame of a hero at such a bench (work3d's update, its last line): the tier's colour, the
  *                                             thread from needle to cloth, and how far this body's left hand is to be lifted to lie on the piece
@@ -200,7 +200,8 @@
   }
   var MADE = 0;
   function rest(me) { if (me.n > 0) me.n--; else if (me.thread) me.thread.visible = false; }   // (nobody sewing: no thread in the air)
-  function use(me) { LIVE = me || null; }
+  function use(me) { LIVE = me; }
+  function unuse(me) { if (LIVE === me) LIVE = null; }   // (another may have been taken up already)
   function* place(K, trade) {
     var me = yield* bench(K, trade);
     K.add(me.g, { at: [AT[trade][0], 0, AT[trade][1]], rot: YAW, cast: true }); if (me.thread) me.thread.castShadow = false;
@@ -263,5 +264,5 @@
     if (me.thread) { if (o.needle && o.on) { var e = me.g.worldToLocal(new o.T.Vector3().fromArray(o.needle)); layThread(me, [e.x, e.y, e.z]); } else me.thread.visible = false; ST.thread = me.thread.visible; }
   }
   function info() { var on = !!live(); return { trade: on ? LIVE.trade : null, shown: on && LIVE.g.visible, tier: on ? LIVE.tier : 0, thread: !!(on && LIVE.thread && LIVE.thread.visible), lift: ST.lift, gap: ST.gap }; }
-  window.AFKBenchWork = { place: place, bench: bench, use: use, rest: rest, TOP: TOP, live: live, parts: function (T, trade) { var it = MAKE[trade](T), q; do q = it.next(); while (!q.done); return q.value; }, tick: tick, info: info, height: function (t, x, z) { return HEIGHT[t](x, z); }, COL: COL };
+  window.AFKBenchWork = { place: place, bench: bench, use: use, unuse: unuse, rest: rest, TOP: TOP, live: live, parts: function (T, trade) { var it = MAKE[trade](T), q; do q = it.next(); while (!q.done); return q.value; }, tick: tick, info: info, height: function (t, x, z) { return HEIGHT[t](x, z); }, COL: COL };
 })();

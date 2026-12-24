@@ -2642,6 +2642,8 @@ test('work-home', async () => {
       if (['tailoring', 'leatherworking', 'jewelcrafting'].includes(tr)) check(e.bench.trade === tr && e.bench.shown, tr + ': nothing on the bench ' + JSON.stringify(e.bench));
       await shot(p, 'work-home-' + tr);
     }
+    // to and fro between benches already made: the one worked at is the one in use, whichever room comes first
+    for (const tr of ['leatherworking', 'tailoring', 'leatherworking', 'jewelcrafting']) { await set(tr); await atWork(tr); await waitFn(p, (tr) => { const b = AFKBenchWork.info(); return b.trade === tr && b.shown; }, tr, 5000); }
     // the House page looks round as ever, and the work goes on when it is left
     await set('cooking'); await atWork('cooking'); await p.evaluate(() => __afk.ui.page('house'));
     await waitFn(p, () => { const i = __afk.scene.info(); return i.place && i.place.focus === 'hearth' && !i.look.work && !i.heroPending; }, null, 20000);
