@@ -277,8 +277,8 @@ test('Vowblade: blocks without a shield, Ore Sense ~8% second ore', function () 
 test('Shieldwarden: merchants pay 10% more', function () {
   var H = A.newGame({ cls: 'warden' }), W = A.newGame({ cls: 'vow' });
   var it = A.makeItem(H, 'helm', 3, 2);
-  assert.strictEqual(A.itemValue(H, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value * 1.1));
-  assert.strictEqual(A.itemValue(W, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value));
+  assert.strictEqual(A.itemValue(H, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value * 0.8 * 1.1));   // (a helm: two bars of the mean's 2.5)
+  assert.strictEqual(A.itemValue(W, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value * 0.8));
 });
 
 // ---------------------------------------------------------------- loot and gear
@@ -316,7 +316,7 @@ test('gear: equip, unequip, class limits, sell, salvage, equip best', function (
   assert.ok(r.ok && S.coins === c0 + r.coins);
   var helm = A.makeItem(S, 'helm', 1, 3); S.items.push(helm);
   var sv = A.salvage(S, helm.id);
-  assert.strictEqual(S.bag.bar1, D.SALVAGE_BARS[3]); assert.strictEqual(sv.bars, 3);
+  assert.strictEqual(S.bag.bar1, 1); assert.strictEqual(sv.bars, 1);   // (never as much as the two that went in)
   A.equipBest(S);
   assert.strictEqual(S.gear.weapon.base, 'bow');
   S.bag.hide = 10; var m = A.sellMat(S, 'hide');
@@ -2106,6 +2106,25 @@ test('every trade can be begun by a new hero and grows from there', function () 
   });
 });
 
+test('gear is no money or bar machine: a piece sells by the material in it, and salvage gives back less than went in', function () {
+  var S = A.newGame({ cls: 'pyro', seed: 3 }), W = [0.45, 0.4, 0.1, 0.05, 0], id = 0;   // a crafter's rarities, five levels over the recipe
+  Object.keys(D.BASES).forEach(function (b) { for (var t = 1; t <= 12; t++) {
+    var R = D.RECIPES[b + t], ins = 0, n = 0, out = 0, back = 0;
+    for (var k in R.ins) { ins += R.ins[k] * D.MATS[k].value; n += R.ins[k]; }
+    W.forEach(function (p, r) {
+      var it = A.makeItem(S, b, t, r, R.lvl); out += p * A.gearWorth(it);
+      if (r === 4) return;
+      S.items.push(it); var s = A.salvage(S, it.id); assert.ok(s.ok && s.bars >= 1 && D.MATS[s.key], b + t);
+      back += p * s.bars * D.MATS[s.key].value;
+    });
+    assert.ok(out / ins < (t === 1 ? 3 : 2.6), b + t + ' sells for ' + (out / ins).toFixed(2) + ' of its materials');
+    assert.ok(back / ins < 0.8, b + t + ' gives back ' + (back / ins).toFixed(2) + ' of its materials');
+  } });
+  // what drops is worth what it was, on the mean
+  var a = 0, c = 0, Z = A.zoneById('fen');
+  for (id = 0; id < 6000; id++) { var it2 = A.rollGear(S, Z, 'normal', 15); a += A.gearWorth(it2); c += D.gearAt('value', 15) * D.RARITIES[it2.rar].value; }
+  near(a / c, 1, 0.08, 'drops');
+});
 test('better means better for this hero, not dearer', function () {
   var S = A.newGame({ cls: 'warden', seed: 4 }); S.hero.lvl = 14;
   var mk = function (base, tier, rar, ilvl, aff) { var it = A.makeItem(S, base, tier, rar, ilvl); if (aff) it.aff = aff; return it; };

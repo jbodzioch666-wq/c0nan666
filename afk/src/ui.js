@@ -1386,7 +1386,7 @@
       }
       var need = D.TIERS[it.tier - 1].lvl, use = A.usable(S, it);
       h += '<div class="tf">Needs level ' + need + (cl && cl.indexOf(S.cls) < 0 ? ' \u00b7 not your class' : '') + ' \u00b7 sells for ' + fmt(A.itemValue(S, it)) + ' coins</div><div class="row">';
-      var salv = D.SALVAGE_BARS[it.rar] + ' ' + matName({ ore: 'bar', wood: 'plank', lea: 'leather', fibre: 'cloth', gem: 'gem' }[B.mat || 'ore'] + it.tier);
+      var sv = A.salvageOf(it), salv = sv.bars + ' ' + matName(sv.key);
       if (worn) h += '<button class="btn sm ghost" data-act="unequip" data-slot="' + worn + '">Take off</button>';
       else {
         if (it.slot === 'ring' && use) h += '<button class="btn sm" data-act="equip" data-id="' + it.id + '" data-slot="ring1">Wear left</button><button class="btn sm" data-act="equip" data-id="' + it.id + '" data-slot="ring2">Wear right</button>';

@@ -210,8 +210,12 @@
     var slot = gearSlotFor(S, it), cur = S.gear[slot] || null, a = worthWith(S, it, slot), b = worthWith(S, cur, slot);
     return { slot: slot, worn: cur, dmg: a.dmg / b.dmg - 1, tough: a.tough / b.tough - 1, d: 1000 * Math.log(a.dmg * a.tough / (b.dmg * b.tough)) };
   }
+  // What a piece is worth to a merchant: by its item level and rarity, and by how much material is in it (matUnits / 2.5, 2.5 the mean of what drops, so
+  // drops pay as before). Until 2026-12-24 gauntlets of one bar sold for as much as a hauberk of four: 4 to 6 times the bar.
+  function matUnits(base) { var I = D.BASES[base].ins, n = 0; for (var k in I) if (k !== 'good') n += I[k]; return n; }   // (an amulet's zone good is not counted)
+  function gearWorth(it) { return D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value * matUnits(it.base) / 2.5; }
   function itemValue(S, it) {
-    var v = D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value;
+    var v = gearWorth(it);
     return Math.max(1, Math.round(v * (S.people === 'human' ? 1 + C.humanSell : 1)));
   }
   function usable(S, it) {
@@ -1685,15 +1689,22 @@
   }
   var SALVAGE_MAT = { ore: 'bar', wood: 'plank', lea: 'leather', fibre: 'cloth', gem: 'gem' };
   // salvage: the item's refined material (bars for metal, planks, leather, cloth, gems) and essences of its tier
+  // Always less than went into it: at most all but one of its materials; a piece of a single bar (gauntlets, a dirk) gives one ore (hide, fibre), a ring
+  // its bar. (Until 2026-12-24 gauntlets gave back 1.14 bars for each bar: smithing without end for nothing.)
+  var SALVAGE_RAW = { bar: 'ore', plank: 'log', leather: 'skin', cloth: 'fibre' };
+  function salvageMat(base) { var B = D.BASES[base], m = B.slot === 'ring' ? 'bar' : SALVAGE_MAT[B.mat || 'ore']; return matUnits(base) > 1 ? m : SALVAGE_RAW[m]; }
+  function salvageOf(it) {
+    var en = D.SALVAGE_ESS[it.rar];
+    return { bars: Math.max(1, Math.min(D.SALVAGE_BARS[it.rar], matUnits(it.base) - 1)), key: salvageMat(it.base) + it.tier, ess: en, essKey: en ? 'ess' + it.tier : null };
+  }
   function salvage(S, id) {
     var i = findItem(S, id);
     if (i < 0) return { ok: false, why: 'no item' };
-    var it = S.items[i], n = D.SALVAGE_BARS[it.rar], B = D.BASES[it.base];
-    var key = SALVAGE_MAT[B.mat || 'ore'] + it.tier, en = D.SALVAGE_ESS[it.rar], ek = 'ess' + it.tier;
+    var r = salvageOf(S.items[i]);
     S.items.splice(i, 1);
-    bagAdd(S, key, n);
-    if (en) bagAdd(S, ek, en);
-    return { ok: true, bars: n, key: key, ess: en, essKey: en ? ek : null };
+    bagAdd(S, r.key, r.bars);
+    if (r.ess) bagAdd(S, r.essKey, r.ess);
+    r.ok = true; return r;
   }
 
   // ---- Offline -----------------------------------------------------------------------------------
@@ -2363,7 +2374,7 @@
     for (i = 0; i < M.gear.length; i++) if (M.gear[i].id === id) { var G = M.gear.splice(i, 1)[0]; S.items.push(G.item); return { ok: true, item: G.item.id }; }
     return { ok: false, why: 'unknown' };
   }
-  function gearFair(S, it) { return Math.round(D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value * C.mkGearFair); }
+  function gearFair(S, it) { return Math.max(1, Math.round(gearWorth(it) * C.mkGearFair)); }
   // list a gear item from the bag: it sells at the price after a while if the price is at most mkGearTop x fair
   function marketListGear(S, id, price) {
     var i = findItem(S, id);
@@ -2386,7 +2397,7 @@
       var out = [];
       for (var k = 0; k < C.mkGearOffers; k++) {
         var it = rollGear(S, Z, k === C.mkGearOffers - 1 ? 'rare' : 'elite', clamp(L + rInt(S, -2, 1), 1, C.maxLevel));
-        out.push({ item: it, price: Math.round(D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value * C.mkGearBuy) });
+        out.push({ item: it, price: Math.max(1, Math.round(gearWorth(it) * C.mkGearBuy)) });
       }
       return out;
     });
@@ -3003,7 +3014,7 @@
         zones: D.ZONES.filter(function (Z) { return Z.max >= lo && Z.min <= hi; }).map(function (Z) { return Z.id; }) };
       F.crates = true;
       U.use = { kind: 'gear', slot: B.slot, classes: baseClasses(B), fam: B.fam || null };
-      U.salvage = { mat: SALVAGE_MAT[B.mat || 'ore'], tier: btier };
+      U.salvage = { mat: salvageMat(base), tier: btier };
       F.market = true;
     }
     return out;
@@ -3099,7 +3110,7 @@
     newGame: newGame, step: step, view: view, heroStats: heroStats, offline: offline,
     serialize: serialize, deserialize: deserialize, migrate: migrate,
     setTask: setTask, queueTask: queueTask, cancelTask: cancelTask, clearTasks: clearTasks,
-    equip: equip, unequip: unequip, equipBest: equipBest, sellItem: sellItem, sellMat: sellMat, salvage: salvage,
+    equip: equip, unequip: unequip, equipBest: equipBest, sellItem: sellItem, sellMat: sellMat, salvage: salvage, salvageOf: salvageOf, gearWorth: gearWorth,
     usable: usable, itemStats: itemStats, itemValue: itemValue, itemScore: itemScore, compareItem: compareItem, heroDps: heroDps, matValue: matValue, gearSlotFor: gearSlotFor,
     makeItem: makeItem, rollGear: rollGear, recipeXp: recipeXp, foeDrops: foeDrops, makeFoe: makeFoe,
     useItem: useItem, setPet: setPet, buffs: buffs, tradeCap: tradeCap, xpBonus: xpBonus,

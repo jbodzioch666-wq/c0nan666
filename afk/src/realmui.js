@@ -172,7 +172,7 @@
       h += '<div class="row"><a href="#" data-act="guideof" data-k="' + key + '">Where it comes from and what it is for (Item guide)</a></div>';
       return h;
     }
-    function gearFair(it) { return Math.round(D.gearAt('value', it.ilvl || D.TIERS[it.tier - 1].lvl) * D.RARITIES[it.rar].value * C.mkGearFair); }
+    function gearFair(it) { return Math.max(1, Math.round(A.gearWorth(it) * C.mkGearFair)); }
     function myOrders(S, mv) {
       var rows = [];
       mv.listings.forEach(function (L) {
