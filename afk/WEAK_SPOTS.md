@@ -90,12 +90,15 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - The Tiefling's left arm brushes 2.5 cm into the fitted trunk at the pickaxe's wind-up (under the vest).
 - Skinning: the first stroke right after a switch of place can fall short of the hide (12.9 cm once, the Stalker at the drake): she is still easing into the kneel.
 - **The recorded stirring (cooking, alchemy; 2026-12-23, branch `afk-w-stir`)**: what is not right yet.
-  - Alchemy: a blue vase of the still room's table (scenery3d.js, `afkStill`) stands between the game's camera and the mortar and hides most of the
-    mortar and the grinding hand. It should stand elsewhere on the table.
-  - Cooking: the brazier's flames cover much of the pan, the ladle's end and the left hand, which is held in the heat; the pan is empty.
+  - Cooking: the left hand is held over the range's fire, in the heat.
   - Both takes stir quickly (about 0.3 s a turn) and are played at half the pace or less; the performers' bodies hardly moved, so their motion is drawn
     2.5 to 3 times as large. The handles' angles, both left arms and the bend over the mortar are made.
-  - A short hero holds the mortar a little above the table. The house's still room and hearth were not looked at with these clips.
+  - A short hero holds the mortar 2 cm above the bench. The house's still room and hearth were not looked at with these clips.
+- **The kitchen and the still room (2026-12-24, `cookery3d.js`)**: what is not right yet.
+  - The fish of the tiers are made in code (shape, colours, fins): right from the game's distance, plain seen close.
+  - The food in the pan is mostly hidden by the ladle and the pan's own rim; what is dished up does not change with the stirring.
+  - On a phone the camera stands further back here than at the other trades, so that the head stays under the cards; the other trades still hide a short hero's head behind them.
+  - In the hero's own house the pan and the mortar stay empty (the rooms there were not touched).
 - **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
   - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft

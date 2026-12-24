@@ -2,8 +2,8 @@
    Copied into Depthcrawl AFK from Depthcrawl Idle's idle/scenery3d.js (branch claude/jolly-euler-pyeobq, same author) and used as is,
    but for AFK's additions, all marked "(Depthcrawl AFK)":
    - kit(c): a region may carry tint [r,g,b] (multiplied into every material, ground and bark) and leaf [r,g,b] (trees, grass);
-   - the trades' work places, before the hazards: afkSmithy (smithy3d.js), afkCamp, afkGrove (woodcutting), afkHerbs (herbalism), afkHunt
-     (skinning; scene3d lays the quarry down), afkWoodshop, afkTannery, afkLoom (tailoring), afkStill (alchemy), afkShrine
+   - the trades' work places, before the hazards: afkSmithy (smithy3d.js), afkKitchen, afkStill (cookery3d.js), afkGrove (woodcutting), afkHerbs (herbalism), afkHunt
+     (skinning; scene3d lays the quarry down), afkWoodshop, afkTannery, afkLoom (tailoring), afkShrine
      (enchanting), afkJeweller; mining uses construct, fishing swamp;
    - eight zone places afk_<zone> (AFK_ZONES): a base region's build in the zone's own tint, leaf and air, its base's weather.
    AFK's 18 zones map to regions in scene3d.js (ZONE_REGION): the ten base regions once each, the other eight to afk_<zone>.
@@ -619,9 +619,10 @@ function metalPx(seed, kind) {
   };
 }
 // make a surface (once a page: the bytes are kept), a slice a step
+// (Depthcrawl AFK: 'wood@2' the same at half the size, a quarter of the work, for a place seen from afar)
 function* surfMake(name) {
-  if (SURF[name]) return SURF[name];
-  const r = RECIPES[name], w = r.w, h = r.h, px = yield* r.make(), H = new Float32Array(w * h), col = new Uint8Array(w * h * 4), orm = new Uint8Array(w * h * 4), emi = r.emi ? new Uint8Array(w * h * 4) : null;
+  const full = name.replace('@2', ''), hf = full === name ? 1 : 2; if (SURF[full] || SURF[name]) return SURF[full] || SURF[name];
+  const r = RECIPES[full], w = r.w / hf, h = r.h / hf, px = yield* r.make(), H = new Float32Array(w * h), col = new Uint8Array(w * h * 4), orm = new Uint8Array(w * h * 4), emi = r.emi ? new Uint8Array(w * h * 4) : null;
   const o = { h: 0, r: 0, g: 0, b: 0, ro: 1, me: 0, ao: 1, e: 0 }, c8 = (x) => x <= 0 ? 0 : x >= 1 ? 255 : (x * 255 + 0.5) | 0;
   let t0 = performance.now();
   for (let j = 0; j < h; j++) {
@@ -637,7 +638,7 @@ function* surfMake(name) {
   for (let j = 0; j < h; j++) {
     const jr = j * w, jn = ((j + 1) % h) * w, jp = ((j + h - 1) % h) * w;
     for (let i = 0; i < w; i++) {
-      const dx = (H[jr + (i + 1) % w] - H[jr + (i + w - 1) % w]) * 0.5, dy = (H[jn + i] - H[jp + i]) * 0.5, l = Math.sqrt(dx * dx + dy * dy + 1), q = (jr + i) * 4;
+      const dx = (H[jr + (i + 1) % w] - H[jr + (i + w - 1) % w]) * 0.5 / hf, dy = (H[jn + i] - H[jp + i]) * 0.5 / hf, l = Math.sqrt(dx * dx + dy * dy + 1), q = (jr + i) * 4;
       nrm[q] = (-dx / l * 0.5 + 0.5) * 255; nrm[q + 1] = (-dy / l * 0.5 + 0.5) * 255; nrm[q + 2] = (1 / l * 0.5 + 0.5) * 255; nrm[q + 3] = 255;
     }
     if (performance.now() - t0 > SLICE) { yield; t0 = performance.now(); }
@@ -1490,22 +1491,14 @@ REGIONS.construct = {
 /* (added for Depthcrawl AFK) The places a trade is worked in: a region's diorama with the trade's station set by the battle line,
    where the hero stands (scene3d.js puts the hero at x 0 and the station's own props, an ore rock or the fishing spot, itself).
    afkSmithy  a blacksmith's shop: a place of its own, in smithy3d.js (smithing)
-   afkCamp    the wood's clearing with a brazier burning at the hero's side (cooking) */
-REGIONS.afkCamp = {
-  name: 'The Camp',
-  look: REGIONS.beast.look,
-  build: function* (K) {
-    yield* REGIONS.beast.build(K);
-    K.prop('brazier', 0.78, 0.12, { seed: 3, scale: 0.8, low: 0.42 }); yield;
-  }
-};
+   afkKitchen a cook's kitchen: a place of its own, in cookery3d.js (cooking) */
 /* (added for Depthcrawl AFK, v2) the other trades' places, each a region's diorama with the trade's own pieces by the hero:
    afkGrove     the clearing of the wood that is felled (woodcutting): trees3d.js puts the trees of its kind in, a pile of logs, a stump
    afkHerbs     the wood with low grass; what is picked (herbalism) is grown round the hero by plants3d.js
    afkHunt      the wood's clearing, a hunting ground (skinning; scene3d.js lays the quarry down itself)
    afkWoodshop, afkTannery   the joiner's shop and the tannery's workroom: places of their own, in workshops3d.js (woodworking, leatherworking)
    afkLoom      a tailor's shop: a place of its own, in finecraft3d.js (tailoring)
-   afkStill     the dungeon's store room with a table of jars, casks and a brazier to boil over (alchemy)
+   afkStill     an alchemist's still room: a place of its own, in cookery3d.js (alchemy)
    afkShrine    an enchanter's chamber: a place of its own, in sanctum3d.js (enchanting)
    afkJeweller  a jeweller's workshop: a place of its own, in finecraft3d.js (jewelcrafting) */
 REGIONS.afkGrove = {   // (its trees, logs, stump and fallen leaves are of the wood that is felled: trees3d.js grows them, scene3d.js says which)
@@ -1534,15 +1527,6 @@ REGIONS.afkHunt = {
     yield* REGIONS.beast.build(K);
     K.prop('sacks', -0.9, -0.5, { seed: 4, scale: 0.7 }); yield;
     K.prop('rack', 1.9, -0.8, { seed: 2, rot: -0.4, scale: 0.75 }); yield;
-  }
-};
-REGIONS.afkStill = {
-  name: 'The Still Room', look: REGIONS.dungeon.look,
-  build: function* (K) {
-    yield* REGIONS.dungeon.build(K);
-    K.furn('ltable', 0.82, 0.02, { rot: -0.25, scale: 0.42 }); yield;
-    K.furn('vase', 1.02, 0.14, { y: 0.39, scale: 0.26 }); K.furn('vase', 1.0, -0.06, { y: 0.39, scale: 0.22 }); K.furn('books', 0.88, 0.16, { y: 0.39, scale: 0.3 }); yield;
-    K.prop('brazier', 1.65, -0.35, { seed: 4, scale: 0.75 }); K.furn('cask', -0.8, -0.5, { scale: 0.42 }); yield;
   }
 };
 /* (Depthcrawl AFK, v2) zones that share a region get a place of their own: the region's diorama in the zone's tint, air and hazard.

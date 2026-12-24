@@ -341,5 +341,6 @@
     }
   };
 
-  window.AFKWorkshops = { tick: tick, WOOD: WOOD, kit: { calls, settle, surfaces, parts, shade }, info: function () { const me = live(); return { shop: me && me.up ? me.trade : null, tier: me ? me.tier : 0 }; } };
+  window.AFKWorkshops = { tick: tick, WOOD: WOOD, kit: { tex, sm, bell, clamp, ramp, taper, shade, sunbeam, calls, settle, surfaces, parts, windowFrame, view, hills, bracketLamp },   // (kit: for sanctum3d.js, cookery3d.js)
+    info: function () { const me = live(); return { shop: me && me.up ? me.trade : null, tier: me ? me.tier : 0 }; } };
 })();

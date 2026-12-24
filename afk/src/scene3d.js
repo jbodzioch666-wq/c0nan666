@@ -49,7 +49,7 @@
   var WORK_REGION = {
     mining: 'construct', woodcutting: 'afkGrove', herbalism: 'afkHerbs', fishing: 'swamp', skinning: 'afkHunt',
     smithing: 'afkSmithy', woodworking: 'afkWoodshop', leatherworking: 'afkTannery', tailoring: 'afkLoom', alchemy: 'afkStill',
-    cooking: 'afkCamp', enchanting: 'afkShrine', jewelcrafting: 'afkJeweller'
+    cooking: 'afkKitchen', enchanting: 'afkShrine', jewelcrafting: 'afkJeweller'
   };
   var WORK_HAZARD = { mining: 0.6, smithing: 1, skinning: 1, fishing: 0.5, cooking: 0.4 };
   // each place's light: hemi [sky, ground, intensity], key [colour, intensity], rim [colour, intensity], torch intensity
@@ -77,9 +77,10 @@
   LIGHT.afkSmithy = { hemi: [0xb0acc0, 0x4a3020, 0.4], key: [0xffd8ac, 0.62], rim: [0xff9a58, 1.1], torch: 0.3, sun: 0.12 };   // (the forge does the rest: smithy3d.js)
   LIGHT.afkWoodshop = { hemi: [0xdcd2c4, 0x5a4028, 0.42], key: [0xffe2b8, 0.62], rim: [0xffcf90, 1.05], torch: 0.12, sun: 0.4 };   // (workshops3d.js: evening sun through the window)
   LIGHT.afkTannery = { hemi: [0xb0b0a4, 0x3a2a1a, 0.38], key: [0xffdcb0, 0.62], rim: [0xffa868, 1.0], torch: 0.25, sun: 0.14 };   // (workshops3d.js: a lamp, coals, a small window)
-  LIGHT.afkCamp = LIGHT.beast; LIGHT.afkGrove = LIGHT.beast; LIGHT.afkHerbs = LIGHT.beast;
+  LIGHT.afkGrove = LIGHT.beast; LIGHT.afkHerbs = LIGHT.beast;
   LIGHT.afkHunt = LIGHT.beast;
-  LIGHT.afkStill = LIGHT.dungeon;
+  LIGHT.afkKitchen = { hemi: [0xe4d4bc, 0x5a3c24, 0.44], key: [0xffe0b4, 0.66], rim: [0xffb070, 1.05], torch: 0.2, sun: 0.26 };   // (cookery3d.js: a hearth, the range's coals, a garden window)
+  LIGHT.afkStill = { hemi: [0xa4b4d8, 0x2a2430, 0.4], key: [0xffdcb4, 0.62], rim: [0x9cbcff, 1.15], torch: 0.16, sun: 0.1 };   // (cookery3d.js: moonlight, a lamp, the furnace)
   LIGHT.afkShrine = { hemi: [0xa4b2d8, 0x342a24, 0.36], key: [0xffdcb4, 0.62], rim: [0x9cbcff, 1.05], torch: 0.2, sun: 0.14 };   // (sanctum3d.js: candles, moonlight through a window)
   LIGHT.afkLoom = { hemi: [0xfff0dc, 0x6a5038, 0.62], key: [0xffe4bc, 0.95], rim: [0xffd8a0, 1.0], torch: 0.25, sun: 0.35 }; LIGHT.afkJeweller = { hemi: [0x9a90b0, 0x3a261c, 0.38], key: [0xffd0a0, 0.7], rim: [0xffa868, 1.0], torch: 0.25, sun: 0.14 };   // (finecraft3d.js: an evening window; a lamp and a small furnace)
   // the class's Depthcrawl look (DC3D.CLASSES) and its own armour family; the people's DC3D race
@@ -426,7 +427,7 @@
     // ------------------------------------------------------------- the place
     function setContext(c) {
       if (c.mode === 'place' && PL && window.AFKPlaces.get(c.id)) { setPlace(c); return; }
-      var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.trade === 'herbalism' && c.node || c.tier || 1) + (c.slot ? ':' + c.slot : ''));
+      var key = (c.preview ? 'p' : '') + (c.mode === 'fight' ? 'f:' + c.zone : 'w:' + c.trade + ':' + (c.trade === 'herbalism' && c.node || c.tier || 1) + (c.slot ? ':' + c.slot : '') + (c.kind || ''));
       if (key === ctxKey) return;
       ctxKey = key; if (inPlace()) leavePlace(); ctx = c;
       var reg = c.mode === 'fight' ? ZONE_REGION[c.zone] || 'beast' : WORK_REGION[c.trade] || 'construct', QU = window.AFKQuarry;
@@ -441,6 +442,7 @@
       if (PT) PT.set(reg === 'afkHerbs' ? c.node || 'herb' + (c.tier || 1) : null);   // (the plant that is picked)
       if (window.AFKFinecraft) window.AFKFinecraft.set(reg === 'afkLoom' || reg === 'afkJeweller' ? c.tier || 1 : null);   // (the cloth on the shelves, the stones on the bench)
       if (window.AFKSanctum) window.AFKSanctum.set(reg === 'afkShrine' ? c.tier || 1 : null, c.slot);   // (the essence, and the piece on the plinth)
+      if (window.AFKCookery) window.AFKCookery.set(reg === 'afkKitchen' || reg === 'afkStill' ? c.trade : null, c.tier, c.kind);   // (the fish on the boards, the draught in the flasks)
       if (QY) QY.set(/^afkHunt\d/.test(reg) ? 'skin' + (c.tier || 1) : null);   // (the animal that is skinned)
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
       setStation(c.mode === 'work' ? c.trade : null, c.tier || 1);
@@ -458,7 +460,7 @@
     function setPlace(c) {
       var key = 'pl:' + c.id, d = window.AFKPlaces.get(c.id);
       if (key !== ctxKey) {
-        if (TR) TR.set(null); if (PT) PT.set(null); if (QY) QY.set(null); if (window.AFKFinecraft) window.AFKFinecraft.set(null); if (window.AFKSanctum) window.AFKSanctum.set(null);
+        if (TR) TR.set(null); if (PT) PT.set(null); if (QY) QY.set(null); if (window.AFKFinecraft) window.AFKFinecraft.set(null); if (window.AFKSanctum) window.AFKSanctum.set(null); if (window.AFKCookery) window.AFKCookery.set(null);
         ctxKey = key; if (inPlace()) leavePlace(); ctx = c; region = 'place:' + c.id;
         setLight(d.light || LIGHT.human); PL.show(c.id);
         if (SC) { SC.setRegion(region); SC.setHazard(0); }
@@ -876,10 +878,13 @@
 
     // ------------------------------------------------------------- camera
     function petShown() { return !!(pet && ctx.mode === 'fight' && !pet.dead); }
+    // (the kitchen, the still room: a place of cookery3d.js is shown)
+    function cookery() { return ctx.mode === 'work' && (region === 'afkKitchen' || region === 'afkStill'); }
+    var safeY0 = SAFE.y0;
     function subjects() {
       var list = [];
       var hp = heroPos();
-      list.push({ x: hp.x, z: hp.z, H: figH(hero) + 0.12, r: 0.32 });
+      list.push({ x: hp.x, z: hp.z, H: figH(hero) + 0.12 + (cookery() ? hp.lift || 0 : 0), r: 0.32 });   // (the kitchen and the still room: a short hero on the chest whole in the picture)
       if (ctx.mode === 'fight') {
         var f = foe || corpses.filter(function (c) { return c.dying; }).pop();
         var fx = f ? foeX(f) : 1.6;
@@ -934,7 +939,7 @@
         for (var j = 0; j < 4; j++) {
           tmpV.set(pts[j][0], pts[j][1], pts[j][2]).project(cam);
           var X = (tmpV.x + 1) / 2, Y = (1 - tmpV.y) / 2;
-          if (X < SAFE.x0 || X > SAFE.x1 || Y < SAFE.y0 || Y > SAFE.y1) return false;
+          if (X < SAFE.x0 || X > SAFE.x1 || Y < safeY0 || Y > SAFE.y1) return false;
         }
       }
       return true;
@@ -943,9 +948,11 @@
       var w = box.clientWidth, h = box.clientHeight;
       if (inPlace() && !camHold) return PL.camera(dt, cam, w, h, FOV, (o.free && o.free()) || { x0: 0.05, x1: 0.95, y0: 0.05, y1: 0.95 });
       cam.aspect = w / Math.max(1, h); cam.fov = FOV; cam.updateProjectionMatrix();
+      // (there on a phone the head stays under the cards that lie along the top)
+      var fr = w < 560 && cookery() && o.free && o.free(); safeY0 = fr ? Math.max(SAFE.y0, fr.y0 + 0.01) : SAFE.y0;
       var S = subjects(), x0 = 1e9, x1 = -1e9, z = 0, H = 0;
       for (var i = 0; i < S.length; i++) { x0 = Math.min(x0, S[i].x - S[i].r); x1 = Math.max(x1, S[i].x + S[i].r); z += S[i].z; H = Math.max(H, S[i].H); }
-      var want = { cx: (x0 + x1) / 2, cz: z / S.length, ly: Math.min(H, 1.6) * 0.42, yaw: 0.1 + 0.07 * Math.sin(Tm * 0.11) };
+      var want = { cx: (x0 + x1) / 2, cz: z / S.length, ly: Math.min(H, 1.6) * (0.42 + 1.1 * (safeY0 - SAFE.y0)), yaw: 0.1 + 0.07 * Math.sin(Tm * 0.11) };
       var lo = 1.4, hi = 40;
       if (fits(want, lo, S)) hi = lo;
       else for (var k = 0; k < 16; k++) { var m = (lo + hi) / 2; if (fits(want, m, S)) hi = m; else lo = m; }

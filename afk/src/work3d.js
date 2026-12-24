@@ -1530,6 +1530,7 @@
     // what lies on the bench (benchwork3d.js): the thread, the tier's colour, the left hand's lift
     function benchWork(K2, fig, ctx, S, spec, trade, dt, O, on, P) {
       if (window.AFKWorkshops) window.AFKWorkshops.tick(trade, ctx && ctx.tier, K2.stock && K2.stock.g, !!(ctx && ctx.house));   // (workshops3d.js: the colour of the wood or leather worked)
+      if (window.AFKCookery) window.AFKCookery.hold(trade, K2.off, !!(ctx && ctx.house));   // (cookery3d.js: what is in the pan or the mortar)
       var BW = window.AFKBenchWork; if (!BW || !(trade === 'tailoring' || trade === 'jewelcrafting' || trade === 'leatherworking')) { if (BW && K2.layKey) BW.live(); K2.lay = 0; K2.layKey = ''; return; }
       var p = fullKey(S, S.at === 'H' ? 'H' : S.track[0][1], K2.sz).p, eye = null;
       if (trade === 'tailoring' && P && P.g.visible) { eye = new T.Vector3(P.tip[0], P.box[1], P.tip[2]); P.g.localToWorld(eye); eye = eye.toArray(); }
