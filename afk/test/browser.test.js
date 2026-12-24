@@ -2319,7 +2319,7 @@ test('hands-work', async () => {
   await ensure();
   const bad = [], seen = [], left = [];
   // at work: the tool in the right hand and the off hand's own (tongs, mortar, pan) or its place on a long handle; a bare left hand at ease
-  const TWO = ['mining', 'woodcutting', 'fishing'], OFF = ['smithing', 'alchemy', 'cooking'];
+  const TWO = ['mining', 'woodcutting', 'fishing'], OFF = ['smithing', 'alchemy', 'cooking'], LAID = ['tailoring', 'leatherworking'];   // (LAID: the hand lies flat on the cloth or the hide, benchwork3d.js; trade-motion measures that it touches)
   for (const cls of ['reaver', 'purse', 'lantern', 'pyro']) {
     await workHero(page, cls);
     for (const tr of Object.keys(WORK_TASKS)) {
@@ -2330,7 +2330,7 @@ test('hands-work', async () => {
       const who = cls + ' ' + tr;
       h.forEach((q, i) => { if (!q) { left.push(who + (i ? ' left' : ' right')); return; }
         if (!i || TWO.includes(tr) || OFF.includes(tr)) { const e = wraps(q, { round: tr === 'fishing' && i ? 0.5 : 1 }); if (e) bad.push(who + (i ? ' left' : ' right') + ': ' + e + ' ' + JSON.stringify(q)); }
-        else if (q.read === 'five' && !q.holds && !q.bend.every((b) => b > 0.2 && b < 1.9)) bad.push(who + ' left hand not at ease ' + JSON.stringify(q)); });
+        else if (q.read === 'five' && !q.holds && !q.bend.every((b) => LAID.includes(tr) ? b > 0 && b < 1.2 : b > 0.2 && b < 1.9)) bad.push(who + (LAID.includes(tr) ? ' left hand does not lie flat ' : ' left hand not at ease ') + JSON.stringify(q)); });
     }
   }
   handsDone('73-hands-work.txt', bad, seen, left);
