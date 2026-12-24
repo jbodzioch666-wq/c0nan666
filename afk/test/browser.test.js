@@ -2923,6 +2923,14 @@ test('phone', async () => {
   check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone page wider than the screen');
   check(await p.evaluate((n) => document.querySelectorAll('#page .mnav .chip').length === n, NNAV), 'phone page chips');
   await p.screenshot({ path: path.join(SHOTS, '22-phone-tasks.png') });
+  // the hero's head and the floating lines stay below the cards along the top; the quest card tells its goal; the row being worked is laid out as the others
+  for (const n of ['fight', 'ore1', 'log1']) {
+    await p.evaluate((n) => { const S = __afk.state; AFK.clearTasks(S); AFK.setTask(S, n === 'fight' ? { type: 'fight', zone: 'bramblewood' } : { type: 'gather', node: n }); __afk.ui.page(n === 'fight' ? 'combat' : n === 'ore1' ? 'mining' : 'woodcutting'); }, n);
+    await waitFn(p, () => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready; }, null, 20000); await sleep(3000);
+    const q = await p.evaluate(() => { const b = document.querySelector('#view').getBoundingClientRect(), low = Math.max(...['.taskcard', '#qTrack'].map((s) => document.querySelector(s).getBoundingClientRect().bottom)); return { card: (low - b.top) / b.height, head: __afk.scene.info().headY, lines: [...document.querySelectorAll('.fnum')].map((e) => e.getBoundingClientRect().top - low), goal: [...document.querySelectorAll('#qTrack .tqo')].filter((e) => e.offsetHeight).length, row: (() => { const r = document.querySelector('#page .rrow.cur'); return r ? getComputedStyle(r).display : 'grid'; })() }; });
+    check(q.head > q.card - 0.02, n + ': head behind the cards ' + JSON.stringify(q)); check(q.lines.every((y) => y > -4), n + ': a line behind the cards ' + JSON.stringify(q)); check(q.goal === 1 && q.row === 'grid', n + ': goal or row ' + JSON.stringify(q));
+  }
+  await p.screenshot({ path: path.join(SHOTS, '22-phone-work.png') });
   await p.tap('#page .mnav [data-page="alchemy"]');
   await waitFn(p, () => __afk.ui.st.page === 'alchemy');
   await sleep(300);

@@ -597,8 +597,10 @@ a[data-act] { color: var(--gold); }
 @media (max-height: 1000px) and (min-width: 821px) { .nv { padding-top: 2px; padding-bottom: 2px; } .nv .ico { width: 22px; height: 22px; } .nv .bar.thin { margin-top: 2px; } .ng-h { padding-top: 5px; } .side { padding-top: 4px; } }
 @media (max-width: 1400px) { .qzones { grid-template-columns: 1fr; } .tbranches { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } }
 @media (max-width: 820px) {
-  .qtrack { left: auto; right: 6px; top: 6px; bottom: auto; width: 170px; padding: 4px 7px 5px; font-size: 10.5px; }
-  .qtrack .tqn { font-size: 12px; } .qtrack .tqo:nth-of-type(n + 3) { display: none; } .qtrack .btn { margin-top: 2px; }
+  .qtrack { left: 200px; right: 6px; top: 6px; bottom: auto; width: auto; padding: 4px 7px 5px; font-size: 10.5px; }
+  .qtrack .tqn { font-size: 12px; } /* (two lines: the title, the next goal with its button) */
+  .qtrack:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; align-items: center; } .qtrack .tqk { display: none; } .qtrack .tqh { grid-column: 2; grid-row: 1; justify-content: flex-end; } .qtrack .tqn { grid-column: 1; grid-row: 1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qtrack .tqo.done, .qtrack .tqo:not(.done) ~ .tqo:not(.done) { display: none; } .qtrack .tqo { grid-column: 1; grid-row: 2; gap: 5px; padding: 0; min-width: 0; } .qtrack .tqo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .qtrack .btn { grid-column: 2; grid-row: 2; margin: 0; padding: 1px 7px; font-size: 10.5px; }
   .qobj { grid-template-columns: minmax(0, 1fr) 80px auto; gap: 6px; }
   .tbranches { grid-template-columns: 1fr; }
   .tpts { flex-wrap: wrap; }
@@ -673,7 +675,7 @@ a[data-act] { color: var(--gold); }
 
 /* ==== v4: the realm ==================================================================================== */
 /* top bar currencies, the nav's groups */
-.cur { display: flex; align-items: center; gap: 4px; font-weight: 600; font-variant-numeric: tabular-nums; color: #d8cfe8; font-size: 13px; cursor: pointer; padding: 1px 4px; border-radius: 4px; }
+.top-r .cur { display: flex; align-items: center; gap: 4px; font-weight: 600; font-variant-numeric: tabular-nums; color: #d8cfe8; font-size: 13px; cursor: pointer; padding: 1px 4px; border-radius: 4px; }
 .cur:hover { background: rgba(255, 255, 255, .05); }
 #tBondBox b { color: #f0b4a4; } #tTokBox b { color: #b8d8f0; }
 .ng-h { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; cursor: pointer; text-align: left; }
@@ -681,7 +683,7 @@ a[data-act] { color: var(--gold); }
 .ng-h .car { font-size: 10px; color: var(--faint); opacity: .7; }
 .ng-h:hover { color: var(--dim); } .ng-h:hover .car { opacity: 1; }
 .ng-h .nb { font-style: normal; background: var(--amber); color: #1b1206; border-radius: 8px; font-size: 10px; font-weight: 800; padding: 0 5px; font-family: var(--font); letter-spacing: 0; }
-.cur .ico, .coins .ico { vertical-align: middle; }
+.top-r .cur .ico, .coins .ico { vertical-align: middle; }
 
 /* shared bits */
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3a3128; margin-right: 5px; vertical-align: middle; }

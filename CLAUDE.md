@@ -457,6 +457,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   complete", loadout changes (to Your story too).
 - **Phone** (<= 820 px): compact top bar (name over level and class, no faction; no Save button: the Menu has the save box), the scene on top, a bottom tab bar Tasks (page chips for all 31 pages,
   scrolling, + page), Bag, Log.
+  The camera sets the figures in what the cards along the top leave free, and floating lines rise below them (2026-12-24, scene3d `phone`, `info().headY`); the quest card is two lines (title, next goal with its button).
 - Fights in the scene: hero on the left, the foe walks in from the right, the Stalker's beast or the Hexbinder's
   Bound Spirit (a pale glowing specter) between them a step back; strikes, hits, deaths and loot timed to the
   rules' events; a rare beast comes with a purple ring and banner. On return, an offline summary.
@@ -999,7 +1000,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - `sanctum3d.js` (AFKSanctum): the place `afkShrine`, the enchanter's chamber (2026-12-24). `set(tier | null, slot)`: the essence's colour in the cut lines, vials, motes and runestone (colour values only) and the piece on the
     plinth by the recipe's slot (contexts carry `slot`); `hit(tip)`: light runs out through the lines at the impact. `AFKWorkshops.kit` is the frame for a place in a file of its own. Cheap stone: dyed clones of the `plaster` surface.
   - `cookery3d.js` (AFKCookery): the places `afkKitchen`, a cook's kitchen, and `afkStill`, an alchemist's still room (2026-12-24; `afkCamp` is gone). Contexts of both carry `kind` (food, dish; pot, might, guard, swift);
-    `set(trade | null, tier, kind)` colours what is worked, `hold` fills the pan or mortar (not in the house). Only here the camera counts a short hero's chest and on a phone keeps heads below the cards (scene3d `cookery()`).
+    `set(trade | null, tier, kind)` colours what is worked, `hold` fills the pan or mortar (not in the house). Only here (and on a phone everywhere) the camera counts a short hero's chest (scene3d `cookery()`).
   - scenery3d.js: `K.surface('wood@2')` makes a surface at half size, a quarter of the work.
   - `benchwork3d.js` (AFKBenchWork): the work on three benches, part of the trades' places, in the colours of the recipe's tier: the tailor's cloth and thread, the ring on its mandrel, the hide. The left hand lies on it (`AFKHands.lay`, body3d's `lay`).
   - `work3d.js` (AFKWork, used by scene3d): the hero at work. Per trade (`TRADES`) a motion of keyed poses on the DC3D

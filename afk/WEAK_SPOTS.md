@@ -97,7 +97,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **The kitchen and the still room (2026-12-24, `cookery3d.js`)**: what is not right yet.
   - The fish of the tiers are made in code (shape, colours, fins): right from the game's distance, plain seen close.
   - The food in the pan is mostly hidden by the ladle and the pan's own rim; what is dished up does not change with the stirring.
-  - On a phone the camera stands further back here than at the other trades, so that the head stays under the cards; the other trades still hide a short hero's head behind them.
 - **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
   - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
@@ -332,7 +331,6 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - On a phone only the middle of each room is seen: the joiner's bench, window and boards, not the lathe and the shields; the tanner's frame, shelf and coals, half of the vat, not the fleshing beam.
 - The back walls are clean and even; the joiner's bare floor on the left is empty from close by.
 - On a cold page the joiner's shop is there about 0.2 s later than the clearing it replaces (1.4 against 1.15 s, mean of 8), and its workbench and the goods (files of their own) come in up to 2 s after the room.
-- On a phone the Gnome's head at the saw is behind the task card, as it was in the clearing: he stands on the chest and the camera does not mind the cards at work.
 
 ## The enchanter's chamber (sanctum3d.js, 2026-12-24)
 

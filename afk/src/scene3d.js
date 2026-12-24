@@ -588,13 +588,15 @@
       setTimeout(function () { el.remove(); }, 2900);
     }
     function updateTexts() {
+      var fr = box.clientWidth < 560 && o.free && o.free(), top = fr ? fr.y0 * box.clientHeight : 0;   // (a phone: the lines rise below the cards, not behind them)
       for (var i = texts.length - 1; i >= 0; i--) {
         var t = texts[i], u = (Tm - t.t0) / t.life;
         if (u >= 1) { t.el.remove(); texts.splice(i, 1); continue; }
         var p = project(t.w.x, t.w.y, t.w.z);
         var y = p[1] - 14 - t.rise * (1 - Math.pow(1 - u, 2)) + t.dy;
         // (kept inside the view: a long line over a figure near the edge would run off it)
-        if (!t.hw) t.hw = t.el.offsetWidth / 2 || 1;
+        if (!t.hw) { t.hw = t.el.offsetWidth / 2 || 1; t.hh = t.el.offsetHeight; }
+        if (top) y = Math.max(y, top + t.hh + 2 + 22 * (1 - u) * (1 - u));
         p[0] = Math.max(t.hw + 4, Math.min(box.clientWidth - t.hw - 4, p[0]));
         var sc = t.el.classList.contains('crit') ? (u < 0.12 ? 0.6 + u / 0.12 * 0.7 : 1.3 - Math.min(0.3, (u - 0.12) * 1.2)) : 1;
         t.el.style.transform = 'translate(' + p[0].toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%) scale(' + sc.toFixed(3) + ')';
@@ -881,11 +883,11 @@
     function petShown() { return !!(pet && ctx.mode === 'fight' && !pet.dead); }
     // (the kitchen, the still room: a place of cookery3d.js is shown)
     function cookery() { return ctx.mode === 'work' && (region === 'afkKitchen' || region === 'afkStill'); }
-    var safeY0 = SAFE.y0;
+    var safeY0 = SAFE.y0, phone = false;
     function subjects() {
       var list = [];
       var hp = heroPos();
-      list.push({ x: hp.x, z: hp.z, H: figH(hero) + 0.12 + (cookery() ? hp.lift || 0 : 0), r: 0.32 });   // (the kitchen and the still room: a short hero on the chest whole in the picture)
+      list.push({ x: hp.x, z: hp.z, H: figH(hero) + 0.12 + (cookery() || phone ? hp.lift || 0 : 0), r: 0.32 });   // (the kitchen and the still room, and any place on a phone: a short hero on the chest whole in the picture)
       if (ctx.mode === 'fight') {
         var f = foe || corpses.filter(function (c) { return c.dying; }).pop();
         var fx = f ? foeX(f) : 1.6;
@@ -949,15 +951,24 @@
       var w = box.clientWidth, h = box.clientHeight;
       if (inPlace() && !camHold) return PL.camera(dt, cam, w, h, FOV, (o.free && o.free()) || { x0: 0.05, x1: 0.95, y0: 0.05, y1: 0.95 });
       cam.aspect = w / Math.max(1, h); cam.fov = FOV; cam.updateProjectionMatrix();
-      // (there on a phone the head stays under the cards that lie along the top)
-      var fr = w < 560 && cookery() && o.free && o.free(); safeY0 = fr ? Math.max(SAFE.y0, fr.y0 + 0.01) : SAFE.y0;
+      // (on a phone the head stays under the cards that lie along the top)
+      phone = w < 560; var fr = phone && o.free && o.free(); safeY0 = fr ? Math.max(SAFE.y0, fr.y0 + 0.01) : SAFE.y0;
       var S = subjects(), x0 = 1e9, x1 = -1e9, z = 0, H = 0;
       for (var i = 0; i < S.length; i++) { x0 = Math.min(x0, S[i].x - S[i].r); x1 = Math.max(x1, S[i].x + S[i].r); z += S[i].z; H = Math.max(H, S[i].H); }
       var want = { cx: (x0 + x1) / 2, cz: z / S.length, ly: Math.min(H, 1.6) * (0.42 + 1.1 * (safeY0 - SAFE.y0)), yaw: 0.1 + 0.07 * Math.sin(Tm * 0.11) };
       var lo = 1.4, hi = 40;
-      if (fits(want, lo, S)) hi = lo;
-      else for (var k = 0; k < 16; k++) { var m = (lo + hi) / 2; if (fits(want, m, S)) hi = m; else lo = m; }
-      want.D = hi;
+      var near = function () {
+        lo = 1.4; hi = 40; if (fits(want, lo, S)) return lo;
+        for (var k = 0; k < 16; k++) { var m = (lo + hi) / 2; if (fits(want, m, S)) hi = m; else lo = m; }
+        return hi;
+      };
+      want.D = near();
+      // (a phone: the figures are set in the middle of what the cards leave free, so that they can stand as near as it allows)
+      if (phone) for (var n = 0; n < 3; n++) {
+        camAt(want, want.D); var a0 = 1e9, a1 = -1e9;
+        for (i = 0; i < S.length; i++) { a1 = Math.max(a1, (1 - tmpV.set(S[i].x, 0, S[i].z + S[i].r * 0.6).project(cam).y) / 2); a0 = Math.min(a0, (1 - tmpV.set(S[i].x, S[i].H, S[i].z).project(cam).y) / 2); }
+        want.ly -= ((a0 + a1) / 2 - (safeY0 + SAFE.y1) / 2) * 2 * want.D * Math.tan(FOV * Math.PI / 360); want.D = near();
+      }
       if (!camS) camS = { cx: want.cx, cz: want.cz, ly: want.ly, D: want.D, yaw: want.yaw };
       var a = 1 - Math.exp(-dt * 2.2);
       camS.cx += (want.cx - camS.cx) * a; camS.cz += (want.cz - camS.cz) * a; camS.ly += (want.ly - camS.ly) * a; camS.D += (want.D - camS.D) * a; camS.yaw = want.yaw;
@@ -1176,7 +1187,7 @@
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           post: PO ? PO.info() : null, place: inPlace() ? PL.info() : null, lights: (function () { var n = 0; scene.traverse(function (m) { if (m.isLight && m.visible) n++; }); return n; })(),
-          texts: texts.length, fps: +fps.v.toFixed(1), lamp: +lampL.intensity.toFixed(3), camD: camS ? +camS.D.toFixed(2) : 0,
+          texts: texts.length, fps: +fps.v.toFixed(1), lamp: +lampL.intensity.toFixed(3), camD: camS ? +camS.D.toFixed(2) : 0, headY: hero && !inPlace() ? +(project(hero.h.object3D.position.x, hero.h.object3D.position.y + figH(hero), hero.h.object3D.position.z)[1] / box.clientHeight).toFixed(3) : null,
           renderer: { calls: ri.render.calls, triangles: ri.render.triangles, programs: ri.programs ? ri.programs.length : 0 }
         };
       },
