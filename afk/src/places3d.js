@@ -44,7 +44,7 @@
  *     A place that shows one of several rooms at a time (house3d.js):
  *     P.spot                  the spot really shown while P.focus is only asked for (null: the focus)     P.light, P.aisle   in place of the def's own
  *     P.push                  the camera moved sideways by so much (units)                                P.cut([x, z])      camera and lights at the spot at once, the hero coming in from there
- *     P.snap(fn)              the picture just drawn is laid over the banner, then fn()                   P.fade(k, grow, dir)   how much of it is left (0: gone)
+ *     P.snap(fn)              the picture just drawn is laid over the banner, then fn()                   P.fade(k, grow, dir)   how much of it is left (0: gone); it goes from the side dir (1 the right) with a soft edge
  *     P.free(obj, keep)       out and freed now, not with the place (keep: a Set of materials that stay)
  * ========================================================================== */
 (function () {
@@ -137,7 +137,7 @@
       };
       p.cut = function (from) { cs = null; hero.spot = from ? 'door' : null; hero.walk = false; hero.st = null; if (from) { hero.x = from[0]; hero.z = from[1]; } pool.forEach(function (q) { q.afk = null; q.f = 0; }); p.cutL = true; };
       p.snap = function (fn) { p.after = fn; };
-      p.fade = function (k, grow, dir) { if (env.fade) { var s = env.fade.style; s.opacity = k; s.display = k > 0 ? '' : 'none'; s.transformOrigin = dir > 0 ? '100% 55%' : '0% 55%'; s.transform = grow > 1 ? 'scale(' + grow.toFixed(4) + ')' : ''; } };
+      p.fade = function (k, grow, dir) { if (env.fade) { var s = env.fade.style, e = (1 - k) * 145 - 45, m = dir && k < 1 && k > 0 ? 'linear-gradient(' + (dir > 0 ? 'to left' : 'to right') + ',transparent ' + e.toFixed(1) + '%,#000 ' + (e + 45).toFixed(1) + '%)' : ''; s.maskImage = s.webkitMaskImage = m; s.opacity = 1; s.display = k > 0 ? '' : 'none'; s.transformOrigin = dir > 0 ? '100% 55%' : '0% 55%'; s.transform = grow > 1 ? 'scale(' + grow.toFixed(4) + ')' : ''; } };
       p.lamp = function (x, y, z, col, k, dist, fl) {
         var l = { x: x, y: y, z: z, col: col, k: k, base: k, dist: dist || 3, fl: fl || 0, on: true, ph: p.lamps.length * 1.7, L: { position: new T.Vector3(x, y, z) } };
         p.lamps.push(l); return l;

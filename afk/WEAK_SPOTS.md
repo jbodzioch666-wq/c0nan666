@@ -221,11 +221,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - House: the hero's way is a list of points by hand (a room's `stand` `via`): new furniture must keep clear of it. Trophies are small at 1600x900.
 - House: lamps throw no shadows (point lights are unshadowed everywhere in AFK).
 - **The big rooms (2026-12-24, housekit3d.js, house_hearth3d.js)**, what is not right yet:
-  - Twelve rooms still show the old small content (houserooms3d.js) in the new shell: it stands together in the middle of a big room, and pieces made for the narrow row overlap (the larder's top level: pans before the shelves and the hams).
-  - Garden and kennel are only a wall, grass and the neighbour's side: the trees behind are of one height, the far land is a flat band.
-  - From room to room it is a held picture that moves on and fades (0.57 s), not a walk through the door: the hero is seen twice for about 0.1 s in the middle of it.
-  - A step to a room that is not a neighbour (a card clicked at the far end) waits up to about 0.4 s for it to be built, the old room still shown.
-  - The kitchen's window is the brightest thing in it at levels 2 to 4; the hero sits with the light behind him.
+  - The rooms not yet written still show the old small content (houserooms3d.js) in the new shell: it stands together in the middle of a big room, and pieces made for the narrow row overlap (the larder's top level: pans before the shelves and the hams).
+  - From room to room it is a held picture that is wiped away from the side (0.57 s), not a walk through the door; where both heroes stand near the wipe's edge they are seen together, faint, for a frame or two.
+  - Garden and kennel (houseyard3d.js): the far shrubs are sprays on cards; the trees near the wall are the woodcutter's, seen close they are thin; the paler animals' ground (the run) is one tone of green.
+  - The kennel's hound and wolf keep the old room's size (0.78): small beside a kneeling man, whose hand is a little over its back, not in the fur. The dog house is the same plain prop at every level.
   - The travel chest the short heroes stand on at the range is as big and black as ever.
   - The worst frame when the House page is opened again is 36-41 ms (24-29 in the old house); the opening itself is shorter (0.2 s, was 0.35).
 - First opening of the house: what is left are single steps in files that were not touched: DC3D's hidden

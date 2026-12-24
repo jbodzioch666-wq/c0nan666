@@ -19,7 +19,7 @@
   'use strict';
   if (!window.AFKPlaces || !window.AFKJoinery || !window.AFKHouseRooms || !window.AFKHouse) return;
   var D = window.AFK_DATA, J = window.AFKJoinery, IDS = D.ROOM_IDS, U = window.AFKPlaces.UPM, PI = Math.PI, HR = window.AFKHouseRooms, HS = window.AFKHouse, KIT = HS.kit, CANDLE = KIT.CANDLE;
-  var LOOK = { fog: 0x2a2026, near: 7, far: 60 }, YARD = { garden: 1, kennel: 1 };
+  var LOOK = { fog: 0x2a2026, near: 40, far: 220 }, YARD = { garden: 1, kennel: 1 };
   var DEF = {}, WORK = {}, WORKROOM = {}, spots = {};
   function roomOf(focus) { var w = /^work:(.*)$/.exec(focus || ''); return w && WORKROOM[w[1]] || (DEF[focus] ? focus : 'hearth'); }
   function maxOf(id) { return D.ROOMS[id].max; }
@@ -113,6 +113,7 @@
     P.group.updateMatrixWorld(true); P.group.matrixAutoUpdate = false;
     // (what is every room's: not freed with one of them)
     var keep = new Set(); for (var k in P.mats) keep.add(P.mats[k].m); [1, 2].forEach(function () { P.S.flame(1).traverse(function (m) { if (m.material) (keep.has(m.material) ? P.fl = true : keep.add(m.material)); }); });
+    if (HS.yard && (YARD[roomOf(P.focus)] || P.now && P.now.open)) HS.yard.want();
     P.h = { rooms: {}, q: [], gens: [], shown: null, go: null, keep: keep, count: {}, ways: [] };
   }
   function lightOf(id, d) { var F = DEF[id], lv = d.open ? d.rooms[id] || 0 : 0, key = id + lv; if (!lightOf[key]) lightOf[key] = F.light ? F.light(lv) : null; return lightOf[key] || KIT.LIGHT[F.wing][lv ? F.step(lv) : 0]; }
@@ -225,14 +226,18 @@
   function go(P, dt) {
     var h = P.h, id = roomOf(P.focus), G = h.go, now = performance.now();
     if (!h.shown) { room(P, id); see(P, id); return; }
-    if (h.shown === id && !G) { P.spot = P.focus; h.asked = 0; return; }   // (P.spot: what is seen; a new focus moves neither hero nor camera until the rooms change)
+    if (h.shown === id && G && G.st === 'out') { G = h.go = null; }   // (thought better of it)
+    if (h.shown === id && !G) { if (P.push) P.push = Math.abs(P.push) < 0.004 ? 0 : P.push * Math.exp(-dt * 14); P.spot = P.focus; h.asked = 0; return; }   // (P.spot: what is seen; a new focus moves neither hero nor camera until the rooms change)
     if (!G || G.st === 'fade' && G.to !== id && h.shown !== id) {
       // (until the other is all there the one before stays; no longer than one waits at a door)
-      room(P, id); if (!h.asked) h.asked = now; if (!made(P, id) && now - h.asked < 4000) return;
-      G = h.go = { to: id, from: h.shown, dir: IDS.indexOf(id) > IDS.indexOf(h.shown) ? 1 : -1, st: 'out', t: 0, t0: now, worst: 0 }; h.waited = now - h.asked; h.asked = 0;
+      // (the camera sets out at once all the same and leans at the door till it opens)
+      room(P, id); G = h.go = { to: id, from: h.shown, dir: IDS.indexOf(id) > IDS.indexOf(h.shown) ? 1 : -1, st: 'out', t: 0, t0: now, worst: 0, p0: P.push || 0 }; h.waited = 0; h.asked = now;
     }
     G.t += dt; G.n = (G.n || 0) + 1; if (G.last) G.worst = Math.max(G.worst, now - G.last); G.last = now;
-    if (G.st === 'out') { var a = Math.min(1, G.t / 0.18); P.push = G.dir * 0.42 * a * a; if (a >= 1) { G.st = 'snap'; P.snap(function () { change(P, G); }); } }
+    if (G.st === 'out') {
+      if (G.to !== id) { room(P, id); G.to = id; G.dir = IDS.indexOf(id) > IDS.indexOf(h.shown) ? 1 : -1; G.p0 = P.push; G.t = 0; h.asked = now; }
+      var a = Math.min(1, G.t / 0.18), w = Math.max(0, G.t - 0.18); P.push = G.p0 * (1 - a) + G.dir * (0.42 * a * a + 0.3 * (1 - Math.exp(-w * 1.1)));
+      if (a >= 1 && (made(P, id) || now - h.asked >= 4000)) { h.waited = Math.max(0, now - h.asked - 180); h.asked = 0; G.st = 'snap'; P.snap(function () { change(P, G); }); } }
     else if (G.st === 'under') {
       for (var n = 0; G.list.length && (n < 60000);) { var o = G.list.shift(); o.visible = true; o.traverse(function (m) { if (m.geometry && m.geometry.attributes.position) n += m.geometry.attributes.position.count; }); }
       if (!G.list.length && ++G.rest > 2) { G.st = 'fade'; G.t = 0; }
@@ -241,7 +246,8 @@
   function change(P, G) {
     var h = P.h, Rm = room(P, G.to), C = Object.assign({}, DEF[G.to].size); see(P, G.to); G.st = 'under'; G.t = 0; G.rest = 0;
     G.list = Rm.drawn ? [] : Rm.g.children.filter(function (o) { return o.visible; }); G.list.forEach(function (o) { o.visible = false; }); Rm.drawn = true;
-    P.push = -G.dir * 0.55; P.cut([(G.dir > 0 ? C.x0 : C.x1) * U, P.aisle]);
+    // (at home the hero comes in by the door; to work they are at the bench already)
+    P.push = -G.dir * 0.55; P.cut(/^work:/.test(P.focus) ? null : [(G.dir > 0 ? C.x0 : C.x1) * U, P.aisle]);
   }
 
   // ------------------------------------------------------------------ the hero at home
@@ -348,7 +354,7 @@
     build: function* (K, P) {
       P.K = K; P.mats = yield* KIT.mats(K); P.pend++; P.h0 = true;
       // (the sky of the yard; the rooms have the land in their windows)
-      P.sky = new K.T.Group(); P.sky.name = 'house:sky'; P.sky.visible = false; K.add(P.sky, {}); K.into(P.sky, function () { K.sky({ top: 0x5a78ac, horizon: 0xffd29a, moon: [-0.5, 0.3, -1], moonCol: 0xfff0c8 }); K.skyline({ kind: 'hills', col: 0x8c8878, seed: 13, r: 46, h: 5.5, layer: 2 }); K.skyline({ kind: 'trees', col: 0x5c6440, seed: 9, r: 40, h: 3.8, layer: 0 }); }); yield;
+      P.sky = new K.T.Group(); P.sky.name = 'house:sky'; P.sky.visible = false; K.add(P.sky, {}); K.into(P.sky, function () { K.sky({ top: 0x8a8cac, horizon: 0xffcc92, moon: [0.03, 0.115, -1], moonCol: 0xffdca8 }); K.skyline({ kind: 'hills', col: 0x8c8878, seed: 13, r: 46, h: 5.5, layer: 2 }); K.skyline({ kind: 'trees', col: 0x5c6440, seed: 9, r: 40, h: 3.8, layer: 0 }); }); yield;
       // (shown when the room that is asked for is made)
       for (var t0 = performance.now(); performance.now() - t0 < 6000 && !(P.h && P.h.shown && made(P, P.h.shown));) yield 'wait';
     },

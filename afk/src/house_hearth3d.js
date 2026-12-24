@@ -29,7 +29,7 @@
       r.obj('flames:' + big, ({ T }) => { const f = C.flames(T, [[HX - 0.16, 0.17, HZ + 0.4, 0.44 * big, 0.52 * big], [HX + 0.16, 0.17, HZ + 0.46, 0.4 * big, 0.46 * big], [HX, 0.2, HZ + 0.34, 0.56 * big, 0.6 * big], [fp[0] - 0.06, RT + 0.05, fp[1] + 0.05, 0.22, 0.26], [fp[0] + 0.07, RT + 0.05, fp[1] - 0.03, 0.24, 0.28], [fp[0], RT + 0.04, fp[1] + 0.1, 0.2, 0.18]], 'hearth:flames'); f.userData.tick = (t) => { f.material.uniforms.uT.value = t; }; return f; });
       r.glow('fire', HX, 0.42, HZ + 0.75, 2.3 * big, 0xff7a28, 0.42); r.glow('coals', fp[0], RT + 0.12, fp[1] + 0.2, 0.85, 0xff7a28, 0.34);
       r.lamp('fire', HX, 0.75, HZ + 1.45, 0xff8a40, 2.6 * big, 8.5, 0.13); r.lamp('coals', fp[0] + 0.12, RT + 0.55, fp[1] + 0.42, 0xff9448, 0.28, 3, 0.13);
-      r.lamp('day', KX - 0.3, 1.8, ZB + 1.4, 0xffd8a0, [0, 0.9, 1.6, 1.7, 1.75][lv], 8.5, 0);
+      r.lamp('day', KX - 0.3, 1.8, ZB + 1.4, 0xffd8a0, [0, 0.9, 1.25, 1.3, 1.35][lv], 8.5, 0);
       r.air('air', (K) => { puff(K, fp[0], PAN_Y + 0.05, fp[1] - 0.05, 0.12, 0.6, 9, 0.2); puff(K, HX + 0.02, 0.72, HZ + 0.6, 0.12, 0.3, 6, 0.24); K.drift({ n: 12, box: [(HX - 0.3) * U, 0.3 * U, (HZ + 0.3) * U, (HX + 0.3) * U, U, (HZ + 0.6) * U], vel: [0.01, 0.26, 0], sway: [0.06, 0.02, 0.04], swayF: 1.5, size: 0.006, col: 0xff7a24, col2: 0xc02c04, k: 1.4, add: true, alpha: 1, tw: 8, twK: 0.5, ef: [0.12, 0.35, 0.12] }); });
       // the tier's own fish on the boards
       const table = lv > 2; r.obj('fish:' + table, ({ T }) => { const g = new T.Group(), L = [[b1[0], RT + 0.023, b1[1], YAW - PI / 2 + 0.1, 0.46, 0.23]]; if (table) L.push([TX - 0.2, TH + 0.023, TZ + 0.17, 0.12, 0.56, 0.32]); live = C.fish(T, g, L); window.AFKCookery.home(live, d.tier, d.kind); return g; });

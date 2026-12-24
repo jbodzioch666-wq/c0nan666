@@ -82,7 +82,7 @@
       for (let i = 0; i < 26; i++) { const c = R() * w, b = h * (0.79 + 0.1 * R()), n = 2 + (R() * 7 | 0), r = 3.5 + (b / h - 0.79) * 60; for (let k = 0; k < n; k++) tree(c + (k - n / 2) * r * 1.25, b + R() * 2, r * (0.7 + 0.5 * R())); }
       hills(x, w, h, [['#5c7032', 0.96, 0.04, 0.3]]); for (let i = 0; i < 420; i++) { x.fillStyle = ['#d8c050', '#e8dcc0', '#b85a40', '#7c8c3c'][i % 4]; x.fillRect((i * 97) % w, h * (0.91 + 0.09 * ((i * 31) % 10) / 10), 2.4, 2.4); }
     });
-    t.wrapS = T.RepeatWrapping; t.userData.keep = true; const m = new T.MeshBasicMaterial({ map: t, fog: false }); m.userData.keep = true; return (LAND = m);
+    t.wrapS = T.RepeatWrapping; t.userData.keep = true; const m = new T.MeshBasicMaterial({ map: t, fog: false, color: 0xe2dcd2 }); m.userData.keep = true; return (LAND = m);
   }
   // a plane w x h of it, u0: where in the country it looks (0..1)
   function outside(T, w, h, u0) { const g = new T.PlaneGeometry(w, h), a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, u0 + (a.getX(i) - 0.5) * w / 9, 0.02 + a.getY(i) * Math.min(0.96, h / 1.5)); const m = new T.Mesh(g, land(T)); m.name = 'house:land'; return m; }
@@ -185,7 +185,7 @@
     r.make('shell:floor:' + fk, function* (B) { yield* floorOf(B, fk, C); }, S); r.make('shell:wall:' + (C.wing === 'timber' && step < 2 || C.wing === 'stone' ? st : 'good') + ':' + wk, function* (B) { yield* backWall(B, C, step); }, S);
     if (dk) r.make('shell:dado:' + dk, function* (B) { yield* dadoOf(B, dk, C); }, S); r.make('shell:frame:' + st, function* (B) { yield* frameOf(B, C, step); }, S);
     C.win.forEach((w, i) => { r.make('shell:window' + i + ':' + st + ':' + w.join(), (B) => windowOf(B, C, w, Math.max(1, step), d), S); r.obj('shell:land' + i + ':' + w.join(), ({ T }) => { const m = outside(T, w[2], w[3], (C.land || 0) + w[0] / 40); m.position.set(w[0], w[1], C.zb + 0.03); return m; }, S);
-      if (step > 0) r.obj('shell:sun' + i + ':' + w.join(), ({ T }) => { const g = WK.sunbeam(T, w[0], w[1], w[2], w[3], [-0.72, -0.86, 1.35], 0xffcf8c, 0.44, 'house:sun'); g.position.z = C.zb + 4.2; return g; }, S); });
+      if (step > 0) r.obj('shell:sun' + i + ':' + w.join(), ({ T }) => { const g = WK.sunbeam(T, w[0], w[1], w[2], w[3], [-0.72, -0.86, 1.35], 0xffcf8c, 0.34, 'house:sun'); g.position.z = C.zb + 4.2; return g; }, S); });
     [['left', -1], ['right', 1]].forEach(([n, s]) => { const to = C[n]; r.make('shell:' + n + ':' + st + ':' + (to || '') + (seen(d, to) ? '' : ':bare'), function* (B) { yield* sideOf(B, C, s, to, step, d); }, S); if (to === 'outside') r.obj('shell:land' + n, ({ T }) => { const m = outside(T, 7, 2.6, 0.1); m.position.set((s < 0 ? C.x0 : C.x1) + s * 2.6, 1.1, C.zb - 1.2); m.rotation.y = -s * 0.75; return m; }, S); });
   }
 
