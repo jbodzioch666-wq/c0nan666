@@ -73,6 +73,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     twice as long (the real one was 10 to 15 cm); in fishing the way of the fists is drawn 40 to 80% beside the head and the reeling is the old keys'.
   - The saw's blade is held at about 27 degrees to the timber's top and the fist does not sink as it cuts; the kerf never gets deeper, the timber is never
     cut through (nor the beam on its trestles in the house's workshop).
+  - Leatherworking: the Dwarf's and Halfling's knife wrist snaps in the first 6 ms after the cut (38 and 23 degrees in a 1/60 s; looked at 240 frames a second up to 80).
   - Smithing: the right arm's way and the hammer's angle are made (body, head, feet and timing recorded); the Gnome's and Halfling's hammer passes only 6 to 8 cm beside the face; the Wood Elf's thumb stands up a little
     just before the blow; at the blow the fist comes down almost to the anvil's face; the Tiefling's left thumb (tongs) stretches at its root.
   - A stroke's elbow table is made while the first stroke plays: for the first seconds of a trade new to a hero that one stroke repeats. Before that he stands idle, the tool in his hand, for 0.2 to 0.5 s.
