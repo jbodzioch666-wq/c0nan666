@@ -2725,7 +2725,7 @@
     return S.stats[k] || 0;
   }
   function dailyGen(S, day) {
-    var R = S.realm, L = S.hero.lvl, pool = D.DAILY.filter(function (T) { return !T.war || R.war.cur; }), out = [];
+    var R = S.realm, L = S.hero.lvl, pool = D.DAILY.filter(function (T) { return (!T.war || R.war.cur) && L >= (T.lvl || 0); }), out = [];
     for (var i = 0; i < C.dailyCount && pool.length; i++) {
       var T = pool.splice(Math.floor(hr(day, R.seed, i, 50) * pool.length), 1)[0];
       var n = T.id === 'coins' ? Math.round(30 * (2 + 1.5 * L) / 10) * 10 : T.n;

@@ -1883,6 +1883,19 @@ test('realm-first titles: the player claims one by getting there first; a rival 
   assert.ok(sum.realm.firsts.some(function (f) { return f.id === 'rf_lvl60' && !f.you; }));
 });
 
+test('daily tasks: no elites are asked of a hero below level 8 (the weakest elite is level 11, not to be beaten at 1-2, one time in ten at 3-4); from 8 they are', function () {
+  function seen(L) {
+    var n = 0;
+    for (var s = 1; s <= 40; s++) {
+      var S = A.newGame({ name: 'D', cls: 'warden', seed: s }); S.hero.lvl = L;
+      A.syncClock(S, Date.UTC(2026, 11, 22, 9), 0); adv(S, 60); A.syncClock(S, Date.UTC(2026, 11, 23, 9), 0); adv(S, 60);
+      assert.strictEqual(S.realm.daily.tasks.length, 3);
+      if (S.realm.daily.tasks.some(function (t) { return t.id === 'elite'; })) n++;
+    }
+    return n;
+  }
+  assert.strictEqual(seen(1), 0); assert.strictEqual(seen(7), 0); assert.ok(seen(8) > 5);
+});
 test('daily tasks: 3 a real day picked by the date; done by play they pay coins and guild tokens; all three build a streak; a missed day resets it', function () {
   var S = realmGame(25), T = realmGame(25);
   assert.deepStrictEqual(A.dailyView(S).tasks.map(function (t) { return t.id; }), A.dailyView(T).tasks.map(function (t) { return t.id; }));

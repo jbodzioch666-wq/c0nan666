@@ -1325,7 +1325,7 @@
   // daily tasks: 3 a real day picked by the date; n by the hero level; reward guild tokens (and coins)
   var DAILY = [
     { id: 'slay', text: 'Slay {n} foes in your level band\'s zones', n: 50, tokens: 2 },
-    { id: 'elite', text: 'Slay {n} elites', n: 3, tokens: 3 },
+    { id: 'elite', text: 'Slay {n} elites', n: 3, tokens: 3, lvl: 8 },
     { id: 'gather', text: 'Gather {n} materials', n: 60, tokens: 2 },
     { id: 'craft', text: 'Craft {n} things', n: 30, tokens: 2 },
     { id: 'order', text: 'Fill a guild order', n: 1, tokens: 3 },
