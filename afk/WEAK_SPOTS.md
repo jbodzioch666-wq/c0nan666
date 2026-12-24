@@ -345,6 +345,14 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The lectern, the desk and the tall bookcase are files of their own and come in after the room on a cold page.
 - The bed of sound keeps its faint crickets from outside the window (`night`).
 
+## The library, the tower and the shrine at home (house_library3d.js, house_shrine3d.js, 2026-12-24)
+
+- From the House page to the tower and back the picture fades over (they are one room, 30 m apart): nobody walks through the arch, and the hero is out of sight for up to a second while the other half is built.
+- Seen from the library the tower is a small copy with the standing stone and candles only: no hero, no plinth; its marks are pale blue whatever essence was last used, until the tower has been seen.
+- It is always the same late afternoon at home, so the enchanter works by sun and candles there, by moonlight in town.
+- The upper half of the shrine's side wall is bare at levels 1 to 4; its candle banks and candle stands stand before the windows from level 5.
+- On a phone the library's wall of books is mostly out of the picture (the desk, the fire and the arch are in it); the shrine's rose is whole, its benches are cut.
+
 ## The smithy (smithy3d.js, 2026-12-23)
 
 - Nobody but the hero works there: the bellows, the grindstone and the chain stand still, the bar in the fire is always the same one.
