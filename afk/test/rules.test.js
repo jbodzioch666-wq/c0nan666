@@ -2063,3 +2063,16 @@ test('fishing rod: the fishing tool is a rod named by its wood (id harpoon kept 
   assert.ok(!/harpoon/i.test(JSON.stringify(D.TRADES)) || D.TRADES.fishing.tool === 'harpoon');
   assert.ok(!/harpoon|spear fish/i.test(D.TRADES.fishing.text + D.TRADES.woodworking.text));
 });
+
+test('every trade can be begun by a new hero and grows from there', function () {
+  Object.keys(D.TRADES).forEach(function (tr) {
+    var S = A.newGame({ name: 'New', cls: 'warden', seed: 5 }), task;
+    var r = Object.keys(D.RECIPES).map(function (k) { return D.RECIPES[k]; }).filter(function (x) { return x.trade === tr && x.lvl === 1; })[0];
+    var n = Object.keys(D.NODES).filter(function (k) { return D.NODES[k].trade === tr && D.NODES[k].lvl === 1; })[0];
+    assert.ok(r || n, tr + ': nothing to do at level 1');
+    if (r) { Object.keys(r.ins).forEach(function (k) { S.bag[k] = r.ins[k] * 3; }); task = { type: 'craft', recipe: r.id }; } else task = { type: 'gather', node: n };
+    var o = A.setTask(S, task); assert.ok(o.ok, tr + ': ' + o.why);
+    for (var i = 0; i < 100; i++) A.step(S, 0.1);
+    assert.ok(S.trades[tr].xp > 0 || S.trades[tr].lvl > 1, tr + ' earned nothing');
+  });
+});

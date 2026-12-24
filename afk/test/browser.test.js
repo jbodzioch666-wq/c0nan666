@@ -306,7 +306,7 @@ test('trade-pages', async () => {
     __afk.newGame({ name: 'Crafter', cls: 'pyro' });
     const S = __afk.state, D = AFK_DATA;
     for (const id in D.RECIPES) { const R = D.RECIPES[id]; if (R.tier <= 2) for (const k in R.ins) S.bag[k] = Math.max(S.bag[k] || 0, R.ins[k] * 30); }
-    S.trades.alchemy.lvl = 6; S.trades.enchanting.lvl = 4; S.trades.woodcutting.lvl = 8; S.trades.jewelcrafting.lvl = 3;
+    S.trades.alchemy.lvl = 6; S.trades.woodcutting.lvl = 8;
     __afk.timeScale = 4;
   });
   for (const t of await page.evaluate(() => AFK_DATA.TRADE_IDS)) {

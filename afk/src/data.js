@@ -856,7 +856,7 @@
     Object.keys(BASES).forEach(function (b) {
       var B = BASES[b];
       var off = B.slot === 'weapon' || B.slot === 'offhand' ? 1 : B.slot === 'ring' ? 1 : B.slot === 'neck' ? 3 : 2;
-      add({ id: b + t, trade: B.trade, lvl: lvlAt(t, off), ins: insFor(B.ins, t), base: b, name: B.fmt.replace('%', T[B.mat]) });
+      add({ id: b + t, trade: B.trade, lvl: b === 'ring' && t === 1 ? 1 : lvlAt(t, off), ins: insFor(B.ins, t), base: b, name: B.fmt.replace('%', T[B.mat]) });
     });
     // tools
     TOOL_IDS.forEach(function (k) {
@@ -874,9 +874,10 @@
       add({ id: k + t, trade: 'alchemy', lvl: lvlAt(t, 2), ins: mk('herb' + t, 3, g[j % g.length], 1), out: k + t, name: MATS[k + t].name, brew: true });
     });
     // enchanting: ess x2 (+1 per 4 tiers) and a band good
+    // (the first ring and the first weapon and off-hand enchants open at level 1: a trade with nothing at level 1 could never be begun)
     SLOTS.forEach(function (sl) {
       var En = ENCHANTS[sl], n = 2 + Math.floor(i / 4);
-      add({ id: 'ench_' + sl + '_' + t, trade: 'enchanting', lvl: lvlAt(t, En.off), ins: mk('ess' + t, n, g[(i + 1) % g.length], 1),
+      add({ id: 'ench_' + sl + '_' + t, trade: 'enchanting', lvl: t === 1 && En.off === 1 ? 1 : lvlAt(t, En.off), ins: mk('ess' + t, n, g[(i + 1) % g.length], 1),
         ench: { slot: sl, stat: En.stat }, name: T.ess + ' ' + AFFIXES[En.stat].name + ' Enchant (' + sl.replace(/(\d)$/, ' $1') + ')' });
     });
   });
