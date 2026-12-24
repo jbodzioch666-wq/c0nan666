@@ -1421,7 +1421,7 @@ async function workHero(p, cls) {
 }
 // the work look built and the trade's motion running
 async function waitWork(p, tr) {
-  await waitFn(p, (tr) => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.look && i.look.work === tr && i.work && i.work.pose === tr && i.work.blend >= 1; }, tr, 60000);
+  await waitFn(p, (tr) => { const i = __afk.scene.info(); return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.look && i.look.work === tr && i.work && i.work.pose === tr && i.work.blend >= 1 && (i.heroBody === 'dc3d' || i.heroBody === (AFKBody.BODIES[__afk.state.cls] || {}).bare); }, tr, 60000);   // (this hero's own body: the one before stays in place, at work, until the new one is ready)
 }
 
 test('work-poses', async () => {
@@ -2538,13 +2538,15 @@ test('chop-motion', async () => {
 
 /* The trades on recorded strokes (retake.py's clips: several takes each): on all eight bodies, played in real time until every one of its strokes'
    elbow tables is made and at least two blows have landed. */
+// --cls=a,b --trades=x,y: these only (run the parts at the same time in processes of their own)
 test('trade-motion', async () => {
   await ensure();
   const FIST = 0.0123, SLIDE = 0.012, DEEP = 0.0172, TURN = 60, bad = [];   // (2.5 cm; 2.4 cm: a foot that lifts its heel; degrees a 1/60 s, hands and shoulders, as chop-motion counts them; 3.5 cm into the fitted trunk: under the clothes)
   const TASKS = { mining: ['pick', { type: 'gather', node: 'ore1' }], smithing: ['hammer', { type: 'craft', recipe: 'bar1' }], woodworking: ['saw', { type: 'craft', recipe: 'plank1' }], fishing: ['rod', { type: 'gather', node: 'fish1' }] };
-  for (const cls of ['warden', 'reaver', 'vow', 'stalker', 'pyro', 'purse', 'hex', 'lantern']) {
+  const some = (k) => opt(k) ? opt(k).split(',') : null, TR = some('trades');
+  for (const cls of some('cls') || CLS) {
     await workHero(page, cls);
-    for (const [trade, [clip, task]] of Object.entries(TASKS)) {
+    for (const [trade, [clip, task]] of Object.entries(TASKS).filter(([k]) => !TR || TR.includes(k))) {
       await page.evaluate((t) => { AFKMotion.off = false; const S = __afk.state; S.bag.ore1 = 90; S.bag.log1 = 90; AFK.clearTasks(S); AFK.setTask(S, t); }, task);
       await waitWork(page, trade);
       await waitFn(page, (c) => { const i = __afk.scene.info(), w = i.work; return !i.heroPending && i.heroBody !== 'dc3d' && w.clip === c && w.tool && w.tool.art && w.table; }, clip, 30000);
@@ -2560,7 +2562,7 @@ test('trade-motion', async () => {
             if (w.impacts > last) { last = w.impacts; if (w.tip) tips.push(w.tip.slice()); }
           }
           o.hits = w.impacts - i0;
-          if (performance.now() - t0 < (o.hits >= 2 && o.takes.length > 1 ? 2500 : 9000)) return requestAnimationFrame(tick);
+          if (performance.now() - t0 < (o.hits >= 2 && o.takes.length > 1 ? 2500 : o.hits < 2 ? 20000 : 9000)) return requestAnimationFrame(tick);
           ank.forEach((l) => l.forEach((q) => { o.slide = Math.max(o.slide, Math.hypot(q.x - l[0].x, q.z - l[0].z)); })); tips.forEach((q) => { o.spread = Math.max(o.spread, Math.hypot(q[0] - tips[0][0], q[1] - tips[0][1], q[2] - tips[0][2])); });
           res(o);
         };
