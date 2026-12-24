@@ -1779,7 +1779,8 @@
       sum.defeats += samp.defeats;
       var t0 = Math.min(chunk, sampleT);
       S.clock += t0;
-      endTask(S, [], 'defeats'); taskEnded(sum, task, 'defeats');
+      var whyNone = sum.foodOut && !foodCount(S) ? 'food' : 'defeats';   // (it won while it had food)
+      endTask(S, [], whyNone); taskEnded(sum, task, whyNone);
       return t0;
     }
     var t = chunk, starve = false, done = false;
@@ -1840,8 +1841,10 @@
     S.clock += t;
     sum.lvlTo = S.hero.lvl;
     S.act = idleAct();
-    if (starve) { endTask(S, [], 'food'); taskEnded(sum, task, 'food'); }
-    else if (done) { endTask(S, [], 'done'); taskEnded(sum, task, 'done'); }
+    // the food is gone: the hero fights on without, as in live play (until 2026-12-24 the task ended here and the hero stood idle all night, while one
+    // who had set out with no food at all fought on); the next stretch is sampled with the empty bag
+    if (starve) sum.foodOut = true;
+    if (done) { endTask(S, [], 'done'); taskEnded(sum, task, 'done'); }
     return Math.max(t, 1e-6);
   }
   function offline(S, seconds) {

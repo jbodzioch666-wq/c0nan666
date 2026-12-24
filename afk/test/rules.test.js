@@ -422,7 +422,7 @@ test('offline: capped at 12 h, deterministic, levels the hero, drops items', fun
   assert.ok(a.items.length > 5);
   assert.ok(a.kills > 500);
 });
-test('offline: a run that would starve stops when the food runs out', function () {
+test('offline: a hero who can not win without food stops when it runs out, and the next task runs', function () {
   var S = hero('purse', 10, 8); S.bag = { food1: 6 };
   fightTask(S, { elite: 'only' });
   A.queueTask(S, { type: 'gather', node: 'ore1' });
@@ -431,6 +431,18 @@ test('offline: a run that would starve stops when the food runs out', function (
   assert.ok(!S.bag.food1);
   assert.strictEqual(sum.food.food1, 6);
   assert.ok(sum.gathered.ore1 > 100, 'next task ran');
+});
+test('offline: a hero whose food runs out fights on without it, as in live play (not idle all night)', function () {
+  function run(food, live) {
+    var S = hero('purse', 9, 5); S.bag = food ? { food2: food } : {}; fightTask(S, {});
+    if (live) { A.step(S, 8 * 3600); return { kills: S.stats.kills }; }
+    return A.offline(S, 8 * 3600);
+  }
+  var a = run(10), none = run(0), l = run(10, true);
+  assert.ok(a.foodOut && !none.foodOut, 'the summary says the food ran out');
+  assert.strictEqual(a.idle, 0); assert.strictEqual(a.stoppedBy, null);
+  assert.ok(a.kills > none.kills * 0.85, 'ten meals are no worse than none: ' + a.kills + ' against ' + none.kills);
+  assert.ok(Math.abs(a.kills / l.kills - 1) < 0.15, 'as many as live: ' + a.kills + ' against ' + l.kills);
 });
 test('offline: gathering and crafting are exact; crafting stops when materials run out', function () {
   var S = A.newGame({ cls: 'warden', seed: 3 });

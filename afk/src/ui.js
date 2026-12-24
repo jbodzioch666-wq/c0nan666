@@ -2039,6 +2039,7 @@
       if (s.coins) add('Coins', '+' + fmt(s.coins));
       var list = function (o, k) { var a = []; for (var x in o) if (o[x]) a.push(fmt(o[x]) + ' ' + esc(D.RECIPES[x] && !D.MATS[x] ? D.RECIPES[x].name : matName(x))); if (a.length) add(k, a.join(', ')); };
       list(s.goods, 'Goods'); list(s.gathered, 'Gathered'); list(s.crafted, 'Made'); list(s.used, 'Used up'); list(s.food, 'Food eaten'); list(s.potions || {}, 'Potions drunk');
+      if (s.foodOut) add('Food', 'ran out; your hero fought on without');
       var tl = []; for (var t in s.tradeLevels) tl.push(D.TRADES[t].name + ' +' + s.tradeLevels[t]); if (tl.length) add('Trade levels', tl.join(', '));
       if (s.collected && s.collected.length) add('Collected', s.collected.map(function (c) { return esc(c.name); }).join(', '));
       if (s.guide && s.guide.length) add('First steps', s.guide.map(function (g) { return esc(g.title); }).join(', '));
