@@ -98,7 +98,6 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - The fish of the tiers are made in code (shape, colours, fins): right from the game's distance, plain seen close.
   - The food in the pan is mostly hidden by the ladle and the pan's own rim; what is dished up does not change with the stirring.
   - On a phone the camera stands further back here than at the other trades, so that the head stays under the cards; the other trades still hide a short hero's head behind them.
-  - In the hero's own still room the mortar stays empty (the kitchen at home is this one now).
 - **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
   - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft
@@ -221,10 +220,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - House: the hero's way is a list of points by hand (a room's `stand` `via`): new furniture must keep clear of it. Trophies are small at 1600x900.
 - House: lamps throw no shadows (point lights are unshadowed everywhere in AFK).
 - **The big rooms (2026-12-24, housekit3d.js, house_hearth3d.js)**, what is not right yet:
-  - Twelve rooms still show the old small content (houserooms3d.js) in the new shell: it stands together in the middle of a big room, and pieces made for the narrow row overlap (the larder's top level: pans before the shelves and the hams).
+  - Twelve rooms still show the old small content (houserooms3d.js) in the new shell: it stands together in the middle of a big room.
   - Garden and kennel are only a wall, grass and the neighbour's side: the trees behind are of one height, the far land is a flat band.
   - From room to room it is a held picture that moves on and fades (0.57 s), not a walk through the door: the hero is seen twice for about 0.1 s in the middle of it.
   - A step to a room that is not a neighbour (a card clicked at the far end) waits up to about 0.4 s for it to be built, the old room still shown.
+  - The still room and the larder (`house_still3d.js`, `house_larder3d.js`): levels 1 to 3 of each share a stone floor that changes little; the larder's great casks are cut by the banner's left edge at level 4, and its fish, cheeses and wine are the same whatever the hero has in the bag; on a phone the distilling tower, the cauldron and the wine wall are out of the picture; the globes of the tower show flat colour, no bubbles.
   - The kitchen's window is the brightest thing in it at levels 2 to 4; the hero sits with the light behind him.
   - The travel chest the short heroes stand on at the range is as big and black as ever.
   - The worst frame when the House page is opened again is 36-41 ms (24-29 in the old house); the opening itself is shorter (0.2 s, was 0.35).

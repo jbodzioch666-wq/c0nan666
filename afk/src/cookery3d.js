@@ -7,8 +7,9 @@
  *   AFKCookery.set(trade | null, tier, kind)   scene3d.js says what is worked (null: another place is shown); kind: the recipe's (food, dish; pot, might,
  *                                              guard, swift; none: food, pot). The fish on the boards is the tier's, in its own shape and colours; the
  *                                              flasks hold the draught of that kind, the demijohn, the vials and the heap on the bench are the tier's herb
- *   AFKCookery.hold(trade, piece, house)       each frame of a hero at either trade (work3d.js): what is in the pan or the mortar he holds (not in the house)
+ *   AFKCookery.hold(trade, piece, house)       each frame of a hero at either trade (work3d.js): what is in the pan or the mortar he holds (in the house: the mortar)
  *   AFKCookery.KITCHEN, .home, .gone                  the kitchen's pieces and stuffs, for the hearth of the hero's own house (house_hearth3d.js)
+ *   AFKCookery.STILL                          the still room's pieces, vault and glass, for the hero's own (house_still3d.js)
  *   AFKCookery.info()                          (tests) { shop, tier, kind, dyed, main, herb, held }
  *
  * The rooms, in metres (a man is 1.75; the group is scaled U; x to the right, +z toward us; the back wall at ZB). The hero stands at x 0.8; the
@@ -81,7 +82,7 @@
   function set(trade, tier, kind) { if (!trade || !NAME[trade]) { LIVE = null; NOW.trade = null; return; } NOW = { trade, tier: Math.max(1, Math.min(12, tier | 0 || 1)), kind: kind || DEF[trade] }; dye(); }
   // what lies in the pan (its floor 4.5 cm down, tilted as the art is) or in the mortar: in the art's own frame, metres
   function hold(trade, off, house) {
-    const on = off && off.art && !house && NAME[trade], key = on ? trade + NOW.tier + NOW.kind : ''; if (!on || NOW.trade !== trade) { if (HELD.g && HELD.g.parent) HELD.g.parent.remove(HELD.g); HELD.key = ''; return; }
+    const on = off && off.art && (!house || trade === 'alchemy') && NAME[trade], key = on ? trade + NOW.tier + NOW.kind : ''; if (!on || NOW.trade !== trade) { if (HELD.g && HELD.g.parent) HELD.g.parent.remove(HELD.g); HELD.key = ''; return; }
     if (HELD.key !== key) {
       const T = window.THREE, g = new T.Group(), t = NOW.tier - 1; if (HELD.g) { if (HELD.g.parent) HELD.g.parent.remove(HELD.g); HELD.g.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); } HELD.g = g; HELD.key = key; g.name = 'cookery:held';
       const add = (geo) => { const m = new T.Mesh(geo, fishMat(T)); m.receiveShadow = true; g.add(m); return m; }, disc = (r, c, n) => { const h = deep(new T.Color(c)), q = new T.CircleGeometry(r, 26, 0, PI * 2).rotateX(-PI / 2), C = []; for (let i = 0; i < q.attributes.position.count; i++) { const k = 0.8 + 0.3 * Math.sin(i * n); C.push(h.r * k, h.g * k, h.b * k); } q.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return q; };
@@ -322,15 +323,20 @@
   const BZ = -4.45, FZ = -4.0, SPR = 1.32, RISE = 1.12, BAYS = [[-7.4, -3.95], [-3.55, 0.12], [0.52, 4.12], [4.52, 7.5], [7.9, 11]], AX = -1.12, AZ = -3.35, WX2 = 6.02, WY2 = 1.12, WW2 = 0.92, WS2 = 0.72, COLD = 0x9fc0ff;
   const lightS = (x, z) => 0.5 + 0.4 * bell(x, 1.8, 2.2) * bell(z, -0.6, 2.2) + 0.34 * bell(x, AX, 1.4) * bell(z, -2.7, 1.5) + 0.42 * bell(x, WX2 - 0.8, 1.8) * bell(z, -2.6, 1.8);
   const GREY = (B, k) => { const u = B.R(); k *= 0.82 + B.R() * 0.34; return [k * (0.98 + 0.06 * u), k, k * (1.02 - 0.08 * u)]; };
+  // piers and round arches before a wall, the wall over them; V { bays [[from, to]], a0, a1 (the wall's ends), c0, c1 (its stones'), h, light(x, z), grey(B, k), stone, back (behind its joints) }
+  function* vault(B, V) {
+    const C = V.stone || 'cut';
+    // the piers, their feet and caps; the arches between, the wall over them
+    V.bays.slice(1).forEach((b, i) => { const x = (b[0] + V.bays[i][1]) / 2, k = 0.4 + 0.6 * V.light(x, FZ + 0.6); for (let j = 0; j < 5; j++) B.box(C, 0.4 - 0.004, 0.232, 0.5, x + (B.R() - 0.5) * 0.008, 0.2 + j * 0.238 + 0.0, FZ - 0.25, 0, 0, 0, { col: V.grey(B, k * (0.75 + 0.07 * j)) }); B.box(C, 0.52, 0.12, 0.6, x, 0.06, FZ - 0.24, 0, 0, 0, { col: V.grey(B, k * 0.8) }); B.box(C, 0.52, 0.09, 0.62, x, SPR - 0.02, FZ - 0.24, 0, 0, 0, { col: V.grey(B, k * 1.15) }); }); yield;
+    const T = B.T, sh = new T.Shape(); sh.moveTo(V.a0, SPR); sh.lineTo(V.a0, V.h + 0.1); sh.lineTo(V.a1, V.h + 0.1); sh.lineTo(V.a1, SPR); sh.closePath(); for (const [a, b] of V.bays) { const p = new T.Path(), c = (a + b) / 2, w = (b - a) / 2; p.moveTo(c - w, SPR + 0.001); for (let i = 1; i <= 24; i++) p.lineTo(c - w * Math.cos(i / 24 * PI), SPR + 0.001 + RISE * Math.sin(i / 24 * PI)); p.closePath(); sh.holes.push(p); } B.geo(V.back || 'joint', new T.ShapeGeometry(sh), 0, 0, FZ - 0.02, 0, 0, 0, null, { box: true, col: [0.7, 0.7, 0.7] });
+    for (let j = 0; j < 7; j++) { const h = 0.25, y = SPR + (j + 0.5) * h; for (let x = V.c0 - B.R() * 0.3; x < V.c1;) { const w = 0.3 + B.R() * 0.3, c = x + w / 2; x += w; let ok = true; for (const [a, b] of V.bays) { const m = (a + b) / 2, r = (b - a) / 2 + 0.17; for (const px of [c - w / 2, c + w / 2]) for (const py of [y - h / 2, y + h / 2]) if (Math.pow((px - m) / r, 2) + Math.pow((py - SPR) / (RISE + 0.17), 2) < 1) ok = false; } if (ok) chip(B, C, w - 0.014, h - 0.014, c, y, FZ + B.R() * 0.015, V.grey(B, (0.4 + 0.6 * V.light(c, FZ + 0.6)) * (1 - 0.4 * sm(2.2, 3, y))), { e: 0.014 }); } } yield;
+    for (const [a, b] of V.bays) { const m = (a + b) / 2, r = (b - a) / 2, N = 21; for (let i = 0; i < N; i++) { const t = (i + 0.5) / N * PI, c = Math.cos(t), s = Math.sin(t), nx = c / r, ny = s / RISE, q = Math.hypot(nx, ny), l = PI * Math.hypot(r * s, RISE * c) / N, ang = Math.atan2(ny / q, nx / q); B.box(C, 0.25, l - 0.01, 0.5, m + r * c + nx / q * 0.125, SPR + RISE * s + ny / q * 0.125, FZ - 0.215 + (i % 2) * 0.006, 0, 0, ang, { col: V.grey(B, (0.42 + 0.6 * V.light(m + r * c, FZ + 0.6)) * 1.08) }); } } yield;
+  }
   function* stillShell(B) {
     const T = B.T, back = (x, y) => { const b = BAYS.find((q) => x > q[0] - 0.2 && x < q[1] + 0.2) || BAYS[0], e = Math.min(x - b[0], b[1] - x); return (0.35 + 0.65 * lightS(x, BZ + 1)) * ramp(e / 0.7, 0.5) * (1 - 0.55 * sm(1.4, 2.6, y)) * ramp(y / 0.5, 0.65); };
     B.face('joint', { to: '+z', a0: X0 - 0.4, a1: 11, b0: 0, b1: H, at: BZ - 0.01, step: 0.6, ao: back });
     let n = 0; for (let j = 0; j < 10; j++) { const h = 0.25, y = (j + 0.5) * h; for (const [a, b] of BAYS) for (let x = a - 0.3 - B.R() * 0.3; x < b + 0.2;) { const w = 0.34 + B.R() * 0.36, c = x + w / 2, k = back(c, y); if (Math.abs(c - WX2) > WW2 / 2 + w / 2 || y < WY2 - 0.1 || y > WY2 + WS2 + WW2 / 2 + 0.1) chip(B, 'cut', w - 0.014, h - 0.014, c, y, BZ + B.R() * 0.02, GREY(B, k), { e: 0.014 }); x += w; } if (++n % 3 === 0) yield; }
-    // the piers, their feet and caps; the arches between, the wall over them
-    BAYS.slice(1).forEach((b, i) => { const x = (b[0] + BAYS[i][1]) / 2, k = 0.4 + 0.6 * lightS(x, FZ + 0.6); for (let j = 0; j < 5; j++) B.box('cut', 0.4 - 0.004, 0.232, 0.5, x + (B.R() - 0.5) * 0.008, 0.2 + j * 0.238 + 0.0, FZ - 0.25, 0, 0, 0, { col: GREY(B, k * (0.75 + 0.07 * j)) }); B.box('cut', 0.52, 0.12, 0.6, x, 0.06, FZ - 0.24, 0, 0, 0, { col: GREY(B, k * 0.8) }); B.box('cut', 0.52, 0.09, 0.62, x, SPR - 0.02, FZ - 0.24, 0, 0, 0, { col: GREY(B, k * 1.15) }); }); yield;
-    const sh = new T.Shape(); sh.moveTo(X0 - 0.4, SPR); sh.lineTo(X0 - 0.4, H + 0.1); sh.lineTo(11, H + 0.1); sh.lineTo(11, SPR); sh.closePath(); for (const [a, b] of BAYS) { const p = new T.Path(), c = (a + b) / 2, w = (b - a) / 2; p.moveTo(c - w, SPR + 0.001); for (let i = 1; i <= 24; i++) p.lineTo(c - w * Math.cos(i / 24 * PI), SPR + 0.001 + RISE * Math.sin(i / 24 * PI)); p.closePath(); sh.holes.push(p); } B.geo('joint', new T.ShapeGeometry(sh), 0, 0, FZ - 0.02, 0, 0, 0, null, { box: true, col: [0.7, 0.7, 0.7] });
-    for (let j = 0; j < 7; j++) { const h = 0.25, y = SPR + (j + 0.5) * h; for (let x = X0 - 0.3 - B.R() * 0.3; x < 10.4;) { const w = 0.3 + B.R() * 0.3, c = x + w / 2; x += w; let ok = true; for (const [a, b] of BAYS) { const m = (a + b) / 2, r = (b - a) / 2 + 0.17; for (const px of [c - w / 2, c + w / 2]) for (const py of [y - h / 2, y + h / 2]) if (Math.pow((px - m) / r, 2) + Math.pow((py - SPR) / (RISE + 0.17), 2) < 1) ok = false; } if (ok) chip(B, 'cut', w - 0.014, h - 0.014, c, y, FZ + B.R() * 0.015, GREY(B, (0.4 + 0.6 * lightS(c, FZ + 0.6)) * (1 - 0.4 * sm(2.2, 3, y))), { e: 0.014 }); } } yield;
-    for (const [a, b] of BAYS) { const m = (a + b) / 2, r = (b - a) / 2, N = 21; for (let i = 0; i < N; i++) { const t = (i + 0.5) / N * PI, c = Math.cos(t), s = Math.sin(t), nx = c / r, ny = s / RISE, q = Math.hypot(nx, ny), l = PI * Math.hypot(r * s, RISE * c) / N, ang = Math.atan2(ny / q, nx / q); B.box('cut', 0.25, l - 0.01, 0.5, m + r * c + nx / q * 0.125, SPR + RISE * s + ny / q * 0.125, FZ - 0.215 + (i % 2) * 0.006, 0, 0, ang, { col: GREY(B, (0.42 + 0.6 * lightS(m + r * c, FZ + 0.6)) * 1.08) }); } } yield;
+    yield* vault(B, { bays: BAYS, a0: X0 - 0.4, a1: 11, c0: X0 - 0.3, c1: 10.4, h: H, light: lightS, grey: GREY });
     B.face('cut', { to: '+x', a0: BZ, a1: 5, b0: 0, b1: H, at: X0, step: 1.5, ao: () => 0.6 }); B.face('joint', { to: '-x', a0: BZ, a1: 5, b0: 0, b1: H, at: 10.4, step: 1.5, ao: () => 0.6 }); B.face('joint', { to: '-y', a0: X0, a1: 10.4, b0: BZ, b1: 5, at: H, step: 1.5, ao: () => 0.35 });
     // the floor: slate, dark and light set cornerwise, worn smooth
     B.face('joint', { to: '+y', a0: X0, a1: 10.4, b0: BZ, b1: 6.5, at: -0.014, step: 1, ao: (x, y, z) => 0.6 * lightS(x, z) }); const f = 0.42, d = f * Math.SQRT2 / 2; n = 0;
@@ -353,21 +359,28 @@
   const dried = (B, m, x, y, z, l, c) => { B.cyl('straw', 0.003, 0.003, 0.09, x, y - 0.045, z, 0, 0, 0, { seg: 4 }); B.tor('straw', 0.015, 0.0045, x, y - 0.11, z, PI / 2);
     const T = B.T, ns = 11, one = (w, h, px, py, pz, rx, ry, rz, k) => { const g = new T.PlaneGeometry(w, h, 2, 3), P = g.attributes.position; for (let j = 0; j < P.count; j++) { const v = P.getY(j) / h + 0.5; P.setXYZ(j, P.getX(j) * (0.15 + 1.25 * Math.sin(PI * Math.min(1, v * 0.9 + 0.08))), -v * h, Math.abs(P.getX(j)) * 0.7 - v * v * h * 0.25); } g.computeVertexNormals(); B.geo(m, g, px, py, pz, rx, ry, rz, null, { col: c.map((q) => q * k) }); };
     B.tilt(x, y - 0.07, z, 0, B.R() * 6, 0, () => { for (let i = 0; i < ns; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / ns), L = l * (0.8 + 0.28 * B.R()), at = (v) => [Math.cos(a) * r * (0.012 + 0.085 * v * v), -v * L, Math.sin(a) * r * (0.012 + 0.085 * v * v)], e = at(1), h = at(0); B.tube('straw', [h, at(0.5), e], 0.0016, { n: 5, seg: 4, col: c.map((q) => q * 0.7) }); for (let k = 0; k < 9; k++) { const v = 0.3 + 0.7 * k / 9 + 0.04 * B.R(), p = at(v), w = 0.02 + 0.014 * B.R(); one(w, w * 2.7, p[0], p[1], p[2], 0.5 + 0.5 * B.R(), a + k * 2.2, 0, 0.5 + 0.7 * B.R()); } } }); };
-  function* stillThings(B) {
+  // ---- its things, one by one: the place in town has them all, the hero's own still room takes them level by level (house_still3d.js)
+  const STILLS = {
     // shelves in the middle bay: jars of roots, salts and tinctures, each with its mark
-    const C = ['j1', 'j2', 'j3', 'j4', 'j5', 'main', 'herbliq']; for (const [y, L] of [[1.0, [0.07, 0.055, 0.08, 0.06, 0.075, 0.055, 0.065, 0.07]], [1.42, [0.055, 0.075, 0.06, 0.07, 0.05, 0.08, 0.06]], [1.84, [0.07, 0.06, 0.075, 0.055, 0.065]]]) { const w = y > 1.8 ? 1.0 : 1.4, x0 = y > 1.8 ? 1.12 : 0.86; B.box('dark', w, 0.036, 0.26, x0 + w / 2 - 0.04, y - 0.018, BZ + 0.16); for (const s of [0.1, w - 0.18]) { B.box('dark', 0.04, 0.17, 0.035, x0 + s, y - 0.11, BZ + 0.05); B.box('dark', 0.034, 0.034, 0.25, x0 + s, y - 0.105, BZ + 0.12, -0.72); } L.reduce((x, r, i) => { const h = r * (1.9 + 0.5 * ((i * 7) % 3)); if ((i + Math.round(y * 10)) % 5 === 3) { B.jar(x + r, y, BZ + 0.17, r, h, i % 2 ? 'clay' : 'stoneware', 'cloth'); } else jar(B, x + r, y, BZ + 0.17, r, h, C[(i * 3 + Math.round(y * 7)) % 7], 0.62 + 0.2 * B.R(), i + Math.round(y)); return x + r * 2 + 0.028; }, x0); } yield;
+    jars(B) {
+      const C = ['j1', 'j2', 'j3', 'j4', 'j5', 'main', 'herbliq']; for (const [y, L] of [[1.0, [0.07, 0.055, 0.08, 0.06, 0.075, 0.055, 0.065, 0.07]], [1.42, [0.055, 0.075, 0.06, 0.07, 0.05, 0.08, 0.06]], [1.84, [0.07, 0.06, 0.075, 0.055, 0.065]]]) { const w = y > 1.8 ? 1.0 : 1.4, x0 = y > 1.8 ? 1.12 : 0.86; B.box('dark', w, 0.036, 0.26, x0 + w / 2 - 0.04, y - 0.018, BZ + 0.16); for (const s of [0.1, w - 0.18]) { B.box('dark', 0.04, 0.17, 0.035, x0 + s, y - 0.11, BZ + 0.05); B.box('dark', 0.034, 0.034, 0.25, x0 + s, y - 0.105, BZ + 0.12, -0.72); } L.reduce((x, r, i) => { const h = r * (1.9 + 0.5 * ((i * 7) % 3)); if ((i + Math.round(y * 10)) % 5 === 3) { B.jar(x + r, y, BZ + 0.17, r, h, i % 2 ? 'clay' : 'stoneware', 'cloth'); } else jar(B, x + r, y, BZ + 0.17, r, h, C[(i * 3 + Math.round(y * 7)) % 7], 0.62 + 0.2 * B.R(), i + Math.round(y)); return x + r * 2 + 0.028; }, x0); }
+    },
     // under them two great bottles in wicker: the draught in the making, the herb in spirit
-    demijohn(B, 1.08, -3.62, 0.21, 'main', 0.62); demijohn(B, 1.62, -3.75, 0.23, 'herbliq', 0.55); yield;
+    demijohns(B) { demijohn(B, 1.08, -3.62, 0.21, 'main', 0.62); demijohn(B, 1.62, -3.75, 0.23, 'herbliq', 0.55); },
     // the drying rail
-    B.cyl('iron', 0.012, 0.012, 3.5, 2.3, 2.3, -3.62, 0, 0, PI / 2); for (const x of [0.62, 4.0]) B.cyl('iron', 0.008, 0.008, 0.4, x, 2.48, -3.62); [['herbleaf', 1], ['leaf', [0.12, 0.14, 0.055]], ['leaf', [0.16, 0.1, 0.2]], ['herbleaf', 1], ['leaf', [0.2, 0.14, 0.05]], ['leaf', [0.08, 0.13, 0.085]], ['herbleaf', 1], ['leaf', [0.18, 0.09, 0.05]], ['leaf', [0.11, 0.13, 0.055]]].forEach((q, i) => dried(B, q[0], 0.86 + i * 0.37, 2.3, -3.62, 0.36 + 0.06 * (i % 3), q[1] === 1 ? [0.75, 0.75, 0.75] : q[1])); yield;
-    bracketLamp(B, 4.32, 1.95, FZ + 0.42); B.cyl('iron', 0.012, 0.012, 0.5, 4.32, 1.99, FZ + 0.17, PI / 2); B.bookstack(4.95, 0, -3.95, 5, 1.1); B.stool(5.1, -2.5, 0.5, 'dark');
-    // left of the furnace: crocks, a sack of charcoal, a bucket of water
-    B.jar(-3.1, 0, -3.8, 0.17, 0.42, 'stoneware', 'cloth'); B.jar(-0.35, 0, -3.72, 0.14, 0.34, 'clay', 'cloth'); B.jar(-0.05, 0, -3.85, 0.11, 0.26, 'glazed', true); B.lathe('pale', [[0, 0], [0.14, 0], [0.17, 0.26], [0.16, 0.26], [0.135, 0.02]], -1.75, 0, -3.0, 22, 0, 0, 0, { col: [0.5, 0.4, 0.32] }); for (const y of [0.06, 0.2]) B.tor('iron', 0.147 + y * 0.11, 0.006, -1.75, y, -3.0, PI / 2); coals(B, -1.75, 0.16, -3.0, 0.12, 0.12, 50, 0); yield;
+    dried(B) {
+      B.cyl('iron', 0.012, 0.012, 3.5, 2.3, 2.3, -3.62, 0, 0, PI / 2); for (const x of [0.62, 4.0]) B.cyl('iron', 0.008, 0.008, 0.4, x, 2.48, -3.62); [['herbleaf', 1], ['leaf', [0.12, 0.14, 0.055]], ['leaf', [0.16, 0.1, 0.2]], ['herbleaf', 1], ['leaf', [0.2, 0.14, 0.05]], ['leaf', [0.08, 0.13, 0.085]], ['herbleaf', 1], ['leaf', [0.18, 0.09, 0.05]], ['leaf', [0.11, 0.13, 0.055]]].forEach((q, i) => dried(B, q[0], 0.86 + i * 0.37, 2.3, -3.62, 0.36 + 0.06 * (i % 3), q[1] === 1 ? [0.75, 0.75, 0.75] : q[1]));
+    },
+    lamp(B) { bracketLamp(B, 4.32, 1.95, FZ + 0.42); B.cyl('iron', 0.012, 0.012, 0.5, 4.32, 1.99, FZ + 0.17, PI / 2); },
+    books(B) { B.bookstack(4.95, 0, -3.95, 5, 1.1); B.stool(5.1, -2.5, 0.5, 'dark'); },
+    // left of the furnace: crocks, a bucket of charcoal
+    crocks(B) { B.jar(-3.1, 0, -3.8, 0.17, 0.42, 'stoneware', 'cloth'); B.jar(-0.35, 0, -3.72, 0.14, 0.34, 'clay', 'cloth'); B.jar(-0.05, 0, -3.85, 0.11, 0.26, 'glazed', true); },
+    charcoal(B) { B.lathe('pale', [[0, 0], [0.14, 0], [0.17, 0.26], [0.16, 0.26], [0.135, 0.02]], -1.75, 0, -3.0, 22, 0, 0, 0, { col: [0.5, 0.4, 0.32] }); for (const y of [0.06, 0.2]) B.tor('iron', 0.147 + y * 0.11, 0.006, -1.75, y, -3.0, PI / 2); coals(B, -1.75, 0.16, -3.0, 0.12, 0.12, 50, 0); },
     // the far bay: casks of spirit, a chest of bottles
-    B.cradle(-4.95, -3.85, 1.0, 0.3); for (const [x, y] of [[-5.19, 0.13], [-4.71, 0.13], [-4.95, 0.52]]) B.barrel(x, y, -3.85, 0.23, 0.66, { lie: true, tap: true }); B.barrel(-6.0, 0, -3.8, 0.29, 0.82); B.crate(-4.15, 0, -3.35, 0.5, 0.3, 0.38, 0.2, 'pale', false); for (let i = 0; i < 6; i++) B.bottle(-4.29 + (i % 3) * 0.13, 0.03, -3.43 + Math.floor(i / 3) * 0.15, 0.045, 0.34, i % 2 ? 'glazed' : 'clay'); yield;
-  }
-  // the furnace: a round tower of brick, its fire door open, a bath of copper on it with a retort whose beak runs down into a flask
-  function* furnace(B) {
+    casks(B) { B.cradle(-4.95, -3.85, 1.0, 0.3); for (const [x, y] of [[-5.19, 0.13], [-4.71, 0.13], [-4.95, 0.52]]) B.barrel(x, y, -3.85, 0.23, 0.66, { lie: true, tap: true }); B.barrel(-6.0, 0, -3.8, 0.29, 0.82); },
+    bottles(B) { B.crate(-4.15, 0, -3.35, 0.5, 0.3, 0.38, 0.2, 'pale', false); for (let i = 0; i < 6; i++) B.bottle(-4.29 + (i % 3) * 0.13, 0.03, -3.43 + Math.floor(i / 3) * 0.15, 0.045, 0.34, i % 2 ? 'glazed' : 'clay'); },
+    // the furnace: a round tower of brick, its fire door open, a bath of copper on it with a retort whose beak runs down into a flask
+    furnace(B) {
     const R = 0.34, h = 0.92; B.at(AX, 0, AZ, 0, () => {
       B.cyl('mortar', R - 0.03, R - 0.03, h, 0, h / 2, 0, 0, 0, 0, { seg: 26 }); B.cyl('cut', R + 0.09, R + 0.1, 0.08, 0, 0.04, 0, 0, 0, 0, { seg: 26 });
       for (let j = 0; j < 13; j++) { const y = 0.115 + j * 0.0625, n = 13; for (let i = 0; i < n; i++) { const a = (i + (j % 2) * 0.5) / n * PI * 2, c = Math.sin(a), q = Math.cos(a), d = Math.abs(Math.atan2(c, q)); if (y > 0.3 && y < 0.64 && d < 0.36) continue; B.box('brick', 2 * PI * R / n - 0.012, 0.055, 0.07, c * (R - 0.03), y, q * (R - 0.03), 0, a, 0, { col: BRICK(B).map((v) => v * (0.75 + 0.25 * y)) }); } }
@@ -376,26 +389,32 @@
       B.lathe('cut', [[0, h], [R + 0.05, h], [R + 0.06, h + 0.02], [R + 0.05, h + 0.05], [0, h + 0.05]], 0, 0, 0, 30); const y = h + 0.05; B.lathe('copper', [[0, 0], [0.19, 0], [0.2, 0.09], [0.215, 0.095], [0.215, 0.105], [0.185, 0.103], [0.18, 0.07], [0, 0.07]], 0, y, 0, 32);
       // the retort: a pear of glass, its neck bent over
       vessel(B, ROUND(0.135, 0.05, 0.02), 0, y + 0.05, 0, 'main', 0.52); taper(B, 'glass', [[0, y + 0.29, 0], [0.03, y + 0.37, 0], [0.14, y + 0.4, 0.02], [0.3, y + 0.28, 0.04], [0.47, y + 0.06, 0.07]], (t) => 0.05 - 0.036 * t, 1, { n: 26, seg: 14, col: [1, 1, 1] });
-    }); yield;
+    });
     // the flask it drips into, on a tall stool
-    B.stool(AX + 0.5, AZ + 0.08, 0.74, 'dark'); vessel(B, ROUND(0.1, 0.028, 0.09), AX + 0.5, 0.74, AZ + 0.08, 'main', 0.4); yield;
-  }
-  function* stillBench(B) {
-    const y = BENCH_Y; B.at(BENCH[0], 0, BENCH[1], YAW, () => {
-      B.table(0.04, 0.62, 1.64, 0.8, y, 'square', 'oak', -PI / 2);
+    B.stool(AX + 0.5, AZ + 0.08, 0.74, 'dark'); vessel(B, ROUND(0.1, 0.028, 0.09), AX + 0.5, 0.74, AZ + 0.08, 'main', 0.4);
+    },
+    // the bench: its frame is the contact's (BENCH)
+    table(B) { onBench(B, () => { B.table(0.04, 0.62, 1.64, 0.8, BENCH_Y, 'square', 'oak', -PI / 2); }); },
+    alembic(B) { const y = BENCH_Y; onBench(B, () => {
       // the big flask on its tripod over a spirit lamp, its beak bent over into a second one
       const fx = 0.06, fz = 0.56, ty = 0.19; tripod(B, fx, y, fz, 0.075, ty); vessel(B, ROUND(0.12, 0.03, 0.1), fx, y + ty - 0.035, fz, 'main', 0.5); B.lathe('brass', [[0, 0], [0.045, 0], [0.05, 0.02], [0.04, 0.05], [0.014, 0.06], [0.012, 0.075], [0, 0.076]], fx, y, fz, 22);
       taper(B, 'glass', [[fx, y + ty + 0.29, fz], [fx, y + ty + 0.36, fz + 0.03], [fx, y + ty + 0.36, fz + 0.16], [fx + 0.02, y + ty + 0.22, fz + 0.34], [fx + 0.03, y + 0.2, fz + 0.44]], (t) => 0.029 - 0.017 * t, 1, { n: 26, seg: 12, up: [1, 0, 0], col: [1, 1, 1] }); vessel(B, ROUND(0.085, 0.026, 0.07), fx + 0.03, y + 0.012, fz + 0.45, 'main', 0.42); B.tor('straw', 0.05, 0.012, fx + 0.03, y + 0.012, fz + 0.45, PI / 2, 0, 0, null, { seg: 20 });
+    }); },
+    herbs(B) { const y = BENCH_Y; onBench(B, () => {
       // the herb: a tied bunch, stripped leaves, a cone of it in spirit
       sprigs(B, 'herbleaf', 0.2, y, 0.14, 1.9, 0.3, 90); sprigs(B, 'herbleaf', 0.3, y, 0.3, 2.3, 0.26, 70); vessel(B, CONE(0.075, 0.2, 0.021), 0.34, y, 0.62, 'herbliq', 0.42);
-    }); yield;
-    B.at(BENCH[0], 0, BENCH[1], YAW, () => {
-      // a rack of vials, an open book, small scales, the candle
+    }); },
+    // a rack of vials, an open book, small scales, the candle
+    vials(B) { const y = BENCH_Y; onBench(B, () => {
       B.at(-0.2, y, 0.86, -PI / 2, () => { B.box('dark', 0.3, 0.016, 0.07, 0, 0.008, 0); B.box('dark', 0.3, 0.012, 0.06, 0, 0.075, 0); for (const s of [-1, 1]) B.box('dark', 0.014, 0.08, 0.06, s * 0.143, 0.04, 0); for (let i = 0; i < 5; i++) { const x = -0.108 + i * 0.054; vessel(B, [[0, 0], [0.011, 0.002], [0.016, 0.012], [0.016, 0.1], [0.019, 0.104], [0.018, 0.108]], x, 0.016, 0, i % 2 ? 'herbliq' : 'main', 0.55 + 0.08 * (i % 3)); B.cyl('pale', 0.014, 0.012, 0.02, x, 0.128, 0, 0, 0, 0, { col: [0.62, 0.45, 0.3] }); } });
-      B.openbook(-0.1, y, 1.2, 1.05, -PI / 2 - 0.15); B.candle(0.33, y, 1.28, 0.12, 'stick', 'brass');
+    }); },
+    book(B) { onBench(B, () => { B.openbook(-0.1, BENCH_Y, 1.2, 1.05, -PI / 2 - 0.15); }); },
+    candle(B) { onBench(B, () => { B.candle(0.33, BENCH_Y, 1.28, 0.12, 'stick', 'brass'); }); },
+    scales(B) { const y = BENCH_Y; onBench(B, () => {
       B.at(0.28, y, 1.02, -PI / 2, () => { B.lathe('brass', [[0, 0], [0.05, 0], [0.05, 0.01], [0.014, 0.02], [0.007, 0.05], [0.006, 0.2], [0.012, 0.21], [0, 0.225]], 0, 0, 0, 18); B.box('brass', 0.22, 0.006, 0.006, 0, 0.2, 0, 0, 0, 0.07); for (const s of [-1, 1]) { const px = s * 0.107, py = 0.2 + s * 0.0075; B.lathe('brass', [[0, 0], [0.024, 0.004], [0.034, 0.013], [0.032, 0.013], [0.022, 0.007], [0, 0.003]], px, py - 0.125, 0, 18); for (let i = 0; i < 3; i++) { const a = i * 2.09; B.cyl('brass', 0.0009, 0.0009, 0.118, px + Math.cos(a) * 0.016, py - 0.057, Math.sin(a) * 0.016, -Math.sin(a) * 0.28, 0, Math.cos(a) * 0.28, { seg: 4 }); } } });
-    }); yield;
-  }
+    }); }
+  };
+  const onBench = (B, fn) => B.at(BENCH[0], 0, BENCH[1], YAW, fn), allOf = (list) => function* (B) { for (const k of list) { STILLS[k](B); yield; } };
   // the night through leaded panes: a high moon behind thin cloud, roofs far down
   function night(T) {
     const w = WW2 / 2, sh = new T.Shape(); sh.moveTo(-w, 0); sh.lineTo(w, 0); sh.lineTo(w, WS2); sh.absarc(0, WS2, w, 0, PI, false); sh.closePath(); const g = new T.ShapeGeometry(sh, 20), P = g.attributes.position, UV = g.attributes.uv, top = WS2 + w; for (let i = 0; i < P.count; i++) UV.setXY(i, P.getX(i) / WW2 + 0.5, P.getY(i) / top);
@@ -404,18 +423,25 @@
     const me = new T.Mesh(g, new T.MeshBasicMaterial({ map: t, fog: false })); me.position.set(WX2, WY2, BZ + 0.035); me.name = 'stillroom:night'; return me;
   }
 
+  // charcoal, ink, glass, what is in the glasses, the herb's leaves; -> what takes the colour of what is brewed (dye)
+  function glasses(K, M) {
+    const T = K.T;
+    const P = (n, m) => { m.name = n; M[n] = { m, s: [1, 1] }; return m; }; P('coal', new T.MeshStandardMaterial({ color: 0x0c0b0c, roughness: 0.7, vertexColors: true })); P('ink', new T.MeshStandardMaterial({ color: 0x120c08, roughness: 1, vertexColors: true }));
+    // (glass: clear where it is looked through, bright at its edge)
+    const gl = P('glass', new T.MeshStandardMaterial({ color: 0x86a09c, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.1, envMap: K.envTex(), envMapIntensity: 0.8, depthWrite: false, vertexColors: true, side: T.DoubleSide })); gl.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rimG = 1.0 - abs(dot(normalize(vViewPosition), normal)); diffuseColor.a = mix(diffuseColor.a, 0.72, rimG*rimG*rimG);'); }; gl.customProgramCacheKey = () => 'cookery:glass';
+    const liq = (n, c, e) => P(n, new T.MeshStandardMaterial({ color: new T.Color(c || '#ffffff'), emissive: new T.Color(c || '#000000').multiplyScalar(c ? e : 0), roughness: 0.16, metalness: 0, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.22 })); [['j1', '#4a3014'], ['j2', '#24381a'], ['j3', '#5a4c22'], ['j4', '#1a2c36'], ['j5', '#501f14']].forEach((q) => liq(q[0], q[1], 0.03)); const main = liq('main'), herb = liq('herbliq'), leaf = M.leaf.m.clone(); P('herbleaf', leaf);
+    return [[main, 'main', 0.42, 0.06], [herb, 'herb', 0.4, 0.035], [leaf, 'herb', 0.75, 0]];
+  }
+
   SC.REGIONS.afkStill = {
     name: 'The Still Room', look: { fog: 0x0a0e18, near: 5.5, far: 30 },
     build: function* (K) {
       const T = K.T, t0 = performance.now(), Q = calls([['copper_still', 3.12, 0, -3.3, -0.1, 1.05], ['herb_shelf', -2.5, 0, BZ + 0.06, 0, 1.0], ['reading_desk', 6.35, 0, -3.15, -0.22, 0.95], ['bookcase_full', 8.75, 0, BZ + 0.1, 0, 0.95], ['rl_goods_potions', 4.35, 0, -2.75, -0.3, 0.95], ['rl_goods_herbs', 7.5, 0, -2.5, -0.35, 1.0]]), root = new T.Group();
       const M = yield* surfaces(half(K), ['oak', 'dark', 'pale', 'plaster', 'linen', 'clay', 'stoneware', 'glazed', 'paper', 'wax', 'glow', 'ember', 'leaf', 'leather', 'wine', 'moss', 'navy', 'black'], { oak: [0.42, 0.32, 0.24], dark: [0.25, 0.195, 0.16], pale: [1.1, 0.92, 0.7], paper: [0.95, 0.88, 0.72] });
       const L = (n, of, c, s, o) => like(M, T, n, of, c, s, o); L('cut', 'plaster', [0.15, 0.175, 0.225], [0.8, 0.8]); L('joint', 'plaster', [0.06, 0.068, 0.088], [0.8, 0.8]); L('slate', 'plaster', [0.055, 0.066, 0.086], [0.9, 0.9], { roughness: 0.95 }); L('slate2', 'plaster', [0.14, 0.15, 0.17], [0.9, 0.9], { roughness: 0.95 }); L('brick', 'plaster', [0.2, 0.095, 0.07], [0.7, 0.7]); L('mortar', 'plaster', [0.16, 0.13, 0.11]); L('soot', 'plaster', [0.03, 0.026, 0.025]); L('copper', 'steel', [0.46, 0.15, 0.07], null, { roughness: 0.42, envMapIntensity: 1.25 }); L('brass', 'steel', [0.66, 0.45, 0.18], null, { roughness: 0.42, envMapIntensity: 1.3 });
-      const P = (n, m) => { m.name = n; M[n] = { m, s: [1, 1] }; return m; }; P('coal', new T.MeshStandardMaterial({ color: 0x0c0b0c, roughness: 0.7, vertexColors: true })); P('ink', new T.MeshStandardMaterial({ color: 0x120c08, roughness: 1, vertexColors: true }));
-      // (glass: clear where it is looked through, bright at its edge)
-      const gl = P('glass', new T.MeshStandardMaterial({ color: 0x86a09c, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.1, envMap: K.envTex(), envMapIntensity: 0.8, depthWrite: false, vertexColors: true, side: T.DoubleSide })); gl.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rimG = 1.0 - abs(dot(normalize(vViewPosition), normal)); diffuseColor.a = mix(diffuseColor.a, 0.72, rimG*rimG*rimG);'); }; gl.customProgramCacheKey = () => 'cookery:glass';
-      const liq = (n, c, e) => P(n, new T.MeshStandardMaterial({ color: new T.Color(c || '#ffffff'), emissive: new T.Color(c || '#000000').multiplyScalar(c ? e : 0), roughness: 0.16, metalness: 0, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.22 })); [['j1', '#4a3014'], ['j2', '#24381a'], ['j3', '#5a4c22'], ['j4', '#1a2c36'], ['j5', '#501f14']].forEach((q) => liq(q[0], q[1], 0.03)); const main = liq('main'), herb = liq('herbliq'), leaf = M.leaf.m.clone(); P('herbleaf', leaf);
-      for (const n of ['clay', 'stoneware', 'glazed']) M[n].m.color.multiplyScalar(0.55); LIVE = { name: 'stillroom', T, mats: [[main, 'main', 0.42, 0.06], [herb, 'herb', 0.4, 0.035], [leaf, 'herb', 0.75, 0]], fish: [], dyed: '' }; dye();
-      yield* parts(K, M, 'stillroom', [['shell', stillShell, true], ['furnace', furnace], ['things', stillThings], ['bench', stillBench]]);
+      const dyes = glasses(K, M);
+      for (const n of ['clay', 'stoneware', 'glazed']) M[n].m.color.multiplyScalar(0.55); LIVE = { name: 'stillroom', T, mats: dyes, fish: [], dyed: '' }; dye();
+      yield* parts(K, M, 'stillroom', [['shell', stillShell, true], ['furnace', allOf(['furnace'])], ['things', allOf(['jars', 'demijohns', 'dried', 'lamp', 'books', 'crocks', 'charcoal', 'casks', 'bottles'])], ['bench', allOf(['table', 'alembic', 'herbs', 'vials', 'book', 'candle', 'scales'])]]);
       root.name = 'stillroom:light'; root.scale.setScalar(U); root.add(night(T)); yield; const beam = sunbeam(T, WX2, WY2 + 0.55, WW2 * 0.9, 1.0, [-0.6, -0.95, 1.2], COLD, 0.42, 'stillroom:moon'); beam.position.z = BZ - ZB; root.add(beam); yield;
       const w = (x, z) => local(BENCH, x, z), bc = w(0.04, 0.62), lp = w(0.06, 0.56), cd = w(0.33, 1.28);
       root.add(shade(T, [[bc[0], bc[1], 1.7, 1.2], [AX, AZ, 1.05, 1.05], [AX + 0.5, AZ + 0.08, 0.4, 0.4], [3.12, -3.3, 1.6, 1.4], [1.35, -3.68, 1.2, 0.7], [-2.5, -4.15, 1.3, 0.7], [6.35, -3.15, 1.6, 1.0], [8.75, -4.1, 1.4, 0.6], [4.35, -2.75, 0.8, 0.6], [7.5, -2.5, 0.9, 0.7], [5.1, -2.5, 0.45, 0.45], [-0.25, -3.78, 0.75, 0.5], [-1.75, -3.0, 0.42, 0.42]], 'stillroom:shade'));
@@ -431,10 +457,13 @@
 
   // the kitchen's parts for the hero's own (house_hearth3d.js): where things stand (metres), its pieces, stuffs, flames; fish(root, boards): the tier's fish to be
   // laid on boards, kept in their tier's kind by home(live, tier, kind) each frame the room is shown
-  const KITCHEN = { U, ZB, H, YAW, RANGE, PAN_Y, RT, HX, HZ, KX, KY, KW, KH, TX, TZ, TH, local, lightK, PIECES, stuffs, tiles, cotto, chip, brickwork, BRICK, flames, coals, billet, hungPan, plate, loaf, half, like,
+  const KITCHEN = { U, ZB, H, YAW, RANGE, PAN_Y, RT, HX, HZ, KX, KY, KW, KH, TX, TZ, TH, local, lightK, PIECES, stuffs, tiles, cotto, chip, brickwork, BRICK, flames, coals, billet, hungPan, plate, loaf, half, like, cloves, FISH, fishGeo, fishMat,
     fish: (T, root, L) => ({ name: 'kitchen', T, mats: [], fish: layFish(T, root, L), dyed: '', ft: -1 }) };
-  function home(live, tier, kind) { const t = Math.max(1, Math.min(12, tier | 0 || 1)), k = kind || 'food'; if (LIVE === live && NOW.trade === 'cooking' && NOW.tier === t && NOW.kind === k) return; LIVE = live; NOW = { trade: 'cooking', tier: t, kind: k }; dye(); }
+  // the still room's, the same way (house_still3d.js): its pieces, vault, glass; brew(T, dyes): what home() dyes for the draught and the herb of the tier
+  const STILL = { BZ, FZ, SPR, RISE, AX, AZ, BENCH, BENCH_Y, PIECES: STILLS, vault, glasses, vessel, ROUND, CONE, JAR, jar, demijohn, dried, tripod, sprigs,
+    brew: (T, dyes) => ({ name: 'stillroom', T, mats: dyes, fish: [], dyed: '' }) };
+  function home(live, tier, kind) { if (!live) return; const tr = live.name === 'stillroom' ? 'alchemy' : 'cooking', t = Math.max(1, Math.min(12, tier | 0 || 1)), k = kind || DEF[tr]; if (LIVE === live && NOW.trade === tr && NOW.tier === t && NOW.kind === k) return; LIVE = live; NOW = { trade: tr, tier: t, kind: k }; dye(); }
   function gone(live) { if (LIVE === live) { LIVE = null; NOW.trade = null; } }
-  window.AFKCookery = { set, hold, HERB, DRAUGHT, FISH, KITCHEN, home, gone,
+  window.AFKCookery = { set, hold, HERB, DRAUGHT, FISH, KITCHEN, STILL, home, gone,
     info: function () { const L = LIVE, hex = (i) => L && L.mats[i] ? L.mats[i][0].color.getHexString() : null; return { shop: L ? L.name : null, tier: NOW.tier, kind: NOW.kind, dyed: L ? L.dyed : '', main: hex(0), herb: hex(1), fish: L && L.fish.length ? L.ft + 1 : 0, held: HELD.key && HELD.g && HELD.g.parent ? HELD.key : '' }; } };
 })();
