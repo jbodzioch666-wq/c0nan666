@@ -1,0 +1,31 @@
+{
+  "name": "pestle",
+  "about": "grinding with a pestle in the mortar: four rounds of three turns (alchemy)",
+  "source": "cmu/bvh",
+  "fps": 60,
+  "credit": "CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu; NSF EIA-0196217; BVH conversion by B. Hahne), subject 79 take 13 (mixing)",
+  "kind": "loop",
+  "first": 0,
+  "last": 1.8,
+  "beat": 1.8,
+  "face": ["fist", 2, 2.5, 3, 7, 7.5],
+  "takes": [
+    {"file": "79_13", "at": 1.9, "time": [[0, 0], [1.8, 0.88]]},
+    {"file": "79_13", "at": 2.78, "time": [[0, 0], [1.8, 0.79]]},
+    {"file": "79_13", "at": 6.91, "time": [[0, 0], [1.8, 0.7]]},
+    {"file": "79_13", "at": 7.36, "time": [[0, 0], [1.8, 0.72]]}
+  ],
+  "hand": "r",
+  "v": [0.1, -0.98, 0.18],
+  "a": [0, 0, 1],
+  "dir": [[0, [0.1, -0.98, 0.18]], [1.8, [0.1, -0.98, 0.18]]],
+  "stir": {"r": 0.018, "share": -0.35, "fist": 1.1, "far": 0.055, "len": 0.15},
+  "turn": 12,
+  "drop": 0.035,
+  "bow": 32,
+  "air": [[0, [0.12, 0, 0.21]], [1.8, [0.12, 0, 0.21]]],
+  "body": 2.5,
+  "look": [-8, -10],
+  "blend": 0.3,
+  "tol": 0.005
+}

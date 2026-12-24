@@ -118,8 +118,8 @@ the fists' height, reach and speed. Seconds below are take seconds at 60 a secon
 | woodworking (done) | 62_03 "sawing, hand saw", 8 - 19 s | over 20 true saw strokes |
 | fishing (done) | 80_12 "fishing", 3.5 - 8.5 and 17.3 - 21 s | two casts with step and weight; also 79_34, 79_35 |
 | tailoring | 79_05, 80_04 "sewing" | very good |
-| cooking | 80_16 "mixing batter" 5 - 18 s, 79_13 | good: bowl in the left arm; for a pot only the right hand's stirring |
-| alchemy | the same two | fair to good: stirring for grinding |
+| cooking (done) | 80_16 "mixing batter", 7.0 - 17.1 s | five bouts of three turns; bowl in the left arm there, so only the right hand and the body are used |
+| alchemy (done) | 79_13, 1.9 - 8.1 s | four bouts of three turns: stirring for grinding, the lean over the bench is made |
 | leatherworking | 80_32, 79_09 slicing; 79_10, 80_02 | good to fair: a knife at a board |
 | jewelcrafting | 62_10 taps at 11 - 14, 19.5 - 22.6, 28 - 31 s; 62_07 | good: small hammer taps |
 | herbalism | 80_09 "planting" 11.5 - 23 s; 79_27, 80_20 standing | good: bent to the ground, both hands |
@@ -161,6 +161,11 @@ the fists' height, reach and speed. Seconds below are take seconds at 60 a secon
 - **A stroke that is wrong** (a stumble, a jerk): drop it, there are more.
 - **He looks past the work**: `look` turns the head further (the smith: 18 degrees down).
 - **Mirroring**: look which hand works in the front row (red is the right) before `mirror`.
+- **A tool that goes round in a vessel** (`ladle.json`, `pestle.json`): `stir` {r, share, fist, far, len, lift} in the recipe makes the way of the tool's
+  *end* (metres, held within r) and the handle's lean from the recorded hand; the trade's row needs `stir: { key, at, pole }`: a key of its own for
+  where vessel, tool and hands are, `at` the middle of the round in the vessel's own art, `pole` the holding arm's elbow. Check that the tool's points
+  stay inside the vessel's art, not only the fists: the ladle's first middle had it 2.5 cm through the pan's side with every number good.
+- **He stands too upright, or his knees lock**: `bow` (degrees the chest bends further, the arms carried with it), `drop` (metres the hips sink).
 - Numbers alone have passed a hand off the haft and an arm through a chest before: look at each body at the top of the swing, close.
 
 ### How it plays (work3d.js: `takeKit`, `takeBody`, `takePose`, `takePole`, `takeNext`)

@@ -60,7 +60,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - `hlwork`'s left hand is read as one mitt (fingers bent together). In gnwork the ring and little finger are grown together (art).
 - **Thick handles**: the Vowblade's hammer (about 6 cm through) and the staff are more than the short hands go round: the fingers lie on the side of them.
 - **The recorded trades (mining, smithing, woodworking, fishing; 2026-12-23, branch `afk-work`)**: what is not right yet.
-  - Eight trades still play hand-made keys: herbalism, skinning, leatherworking, tailoring, alchemy, cooking, enchanting, jewelcrafting (takes for
+  - Six trades still play hand-made keys: herbalism, skinning, leatherworking, tailoring, enchanting, jewelcrafting (takes for
     all but enchanting are named in `tools/afk-motion/README.md`; skinning has no true one).
   - The performers mimed with empty hands: every tool's angle is made. Mining and smithing both come from one take of "chopping wood"; the
     smith's blows were two-handed there, his left arm with the tongs is the old keys'. The saw plays at half its recorded pace with the stroke
@@ -71,6 +71,13 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   - A stroke's elbow table is made while the first stroke plays: for the first seconds after a body or tool change that one stroke repeats.
   - The wrists turn up to 51 degrees in a 1/60 s in the pickaxe's blow (real-time play, the Human); not seen as a jump in the stills or animations.
   - The Tiefling's left arm brushes 2.5 cm into the fitted trunk at the pickaxe's wind-up (under the vest).
+- **The recorded stirring (cooking, alchemy; 2026-12-23, branch `afk-w-stir`)**: what is not right yet.
+  - Alchemy: a blue vase of the still room's table (scenery3d.js, `afkStill`) stands between the game's camera and the mortar and hides most of the
+    mortar and the grinding hand. It should stand elsewhere on the table.
+  - Cooking: the brazier's flames cover much of the pan, the ladle's end and the left hand, which is held in the heat; the pan is empty.
+  - Both takes stir quickly (about 0.3 s a turn) and are played at half the pace or less; the performers' bodies hardly moved, so their motion is drawn
+    2.5 to 3 times as large. The handles' angles, both left arms and the bend over the mortar are made.
+  - A short hero holds the mortar a little above the table. The house's still room and hearth were not looked at with these clips.
 - **The recorded chop (woodcutting, 2026-12-23, branch `afk-motion`)**: what is not right yet.
   - The clip (Quaternius UAL2 `TreeChopping_Loop`) is a one-handed hatchet chop with feet that never move: the pelvis, chest, head and
     stance are the clip's; the haft's swing, the fists' height where it strikes and where it is wound back, and both hands on the haft

@@ -27,6 +27,11 @@ Recipe (clips/*.json):
   elbow   {l | r: [share, [x, y, z]]} an elbow drawn that share to one side of the chest (where 'by' moved the fists, the performer's side no longer fits)
   grow    the fist's way from its impact place made larger; body: the hips' and chest's own swing (from their mean) made larger
   look    [down, to its left] degrees the head is turned further (the performer's block lay elsewhere than our anvil)
+  stir    {r, share, fist, len} a tool going round in a pot (a loop): its working end goes `share` of the fist's way across the ground (- against
+          it), never more than r metres out (channel tp); the fist's own way times `fist`, never more than `far` out; the handle, `len` metres
+          from fist to end, leans as that makes it, from `v` at the middle (channel tv). `lift` [[t, m] ...]: the end taken up
+  bow     degrees the chest is bent further forward from the hips, arms and head going with it (his bowl was in his arm, ours is on a table)
+  drop    metres the hips are lower than recorded (no knee locked straight at a high bench)
   lean    the chest's bow and tilt made less (1 as recorded)
 WHAT IS RECORDED: hips, chest, head, feet, the fists' paths, the elbows' side. WHAT IS MADE: the handle's angle (nobody held a tool),
 grow / body / lean / plant / air / by, the time knots, and whatever work3d does to meet the work.
@@ -122,12 +127,13 @@ def main():
         if rc.get('lean', 1) != 1:
             tw = qnorm(tq * np.array([0, 1, 0, 1.0])); sw = qnorm(qmul(tq, qconj(tw))); sw = np.where(sw[:, 3:] < 0, -sw, sw); idq = np.zeros_like(sw); idq[:, 3] = 1
             tq = qnorm(qmul(qslerp(idq, sw, rc['lean']), tw)); Dc2 = qnorm(qmul(Dp, tq)); nq = qnorm(qmul(qconj(Dc2), Dh)); Dc = Dc2
+        if 'bow' in rc: a3 = np.radians(rc['bow']) / 2; Dc = qnorm(qmul(np.tile([np.sin(a3), 0, 0, np.cos(a3)], (n, 1)), Dc)); tq = qnorm(qmul(qconj(Dp), Dc))   # (the head keeps its turn on the chest)
         if Dc is not Dc0:   # (a changed body carries its shoulders, elbows and head along; of a free clip the hands too)
             go = qnorm(qmul(Dc, qconj(Dc0))); carry = lambda p: X['hip'] + qrot(go, p - hip0)
             for k in ('shl', 'shr', 'ell', 'elr', 'hd'): X[k] = carry(X[k])
-            if rc.get('free'): F0 = carry(F0); X['fil'] = carry(X['fil'])
+            if rc.get('free') or rc.get('bow'): F0 = carry(F0); X['fil'] = carry(X['fil'])
         if 'look' in rc: a2 = np.radians(rc['look']) / 2; nq = qnorm(qmul(qmul(np.tile([0, np.sin(a2[1]), 0, np.cos(a2[1])], (n, 1)), nq), np.tile([np.sin(a2[0]), 0, 0, np.cos(a2[0])], (n, 1))))
-        X['fi'] = F0; X['Dc'] = Dc; ch['hp'] = (X['hip'] - np.array([0, X['hip0'], 0])) / leg; ch['hq'], ch['tq'], ch['nq'] = Dp, tq, nq
+        X['fi'] = F0; X['Dc'] = Dc; ch['hp'] = (X['hip'] - np.array([0, X['hip0'] + rc.get('drop', 0), 0])) / leg; ch['hq'], ch['tq'], ch['nq'] = Dp, tq, nq
         for s in 'lr':
             b, yw, p0 = spot[s]; L = X['ft' + s]; p = X['pit' + s] - p0; p = np.maximum(0, p - 0.05) if not rc.get('flat') else p * 0   # (under 3 degrees is noise)
             cp = L * np.cos(p + p0); ch['f' + s] = np.stack([(b[0] - np.sin(yw) * cp) / leg, L * (np.sin(p + p0) - np.sin(p0)) / leg, (b[2] - np.cos(yw) * cp) / leg, np.full(n, yw), p], 1)
@@ -149,12 +155,20 @@ def main():
             if rc.get('plant'): st = rc.get('stick', 0); rs = e0 + rc.get('rest', 0) * np.where(T >= 0, smooth((T - st) / max(0.05, last - st)), 1); e = e + (rs - e) * w
             e = np.radians(e); ox = knots(rc['out'], T) if 'out' in rc else np.full(n, v0[0]); r = np.sqrt(1 - ox ** 2); tv = np.stack([ox, np.sin(e) * r, np.cos(e) * r], 1); X['e'] = np.degrees(e)
         X['tv'] = tv / np.linalg.norm(tv, axis=1, keepdims=True)
+    if 'stir' in rc:
+        q = rc['stir']; soft = lambda d, r: d * (1 / (1 + (np.linalg.norm(d, axis=1, keepdims=True) / r) ** 4) ** 0.25)
+        for X in S:
+            d = (X['fi'] - X['fi'].mean(0)) * np.array([1, 0, 1]); X['tp'] = soft(d * q['share'], q['r'])
+            if 'lift' in q: X['tp'] = X['tp'] + knots(q['lift'], T)[:, None] * np.array([0, 1, 0])
+            v = X['tp'] - (soft(d * q.get('fist', 1), q.get('far', 9)) - v0 * q['len']); X['tv'] = v / np.linalg.norm(v, axis=1, keepdims=True)
+            print('  handle leans %.0f..%.0f deg from upright, end out to %.3f m' % (*np.percentile(np.degrees(np.arccos(-X['tv'][:, 1])), [0, 100]), np.linalg.norm(X['tp'][:, [0, 2]], axis=1).max()))
     if rc.get('hand') == 'mid':
         for X in S: X['fi'] = X['fi'] + X['tv'] * rc['two'] / 2; X['fil'] = X['fi'] - X['tv'] * rc['two']
     for X, ch in zip(S, CH):
         qc = qconj(X['Dc']); ch['rh'] = qrot(qc, X['fi'] - X['shr']) / arm; ch['lh'] = qrot(qc, X['fil'] - X['shl']) / arm
         for s in 'lr': e = qrot(qc, X['el' + s] - X['sh' + s]); e = e / np.linalg.norm(e, axis=1, keepdims=True); sd = rc.get('elbow', {}).get(s); e = e + (np.array(sd[1]) / np.linalg.norm(sd[1]) - e) * sd[0] if sd else e; ch[s + 'e'] = e / np.linalg.norm(e, axis=1, keepdims=True)
         ch['tv'] = X['tv']
+        if 'tp' in X: ch['tp'] = X['tp']
         if 'bend' in rc: ch['bd'] = knots(rc['bend'], T)[:, None]
     # ---- one common pose where strokes meet
     names = list(CH[0].keys()); B = rc.get('blend', 0.2); quats = ('hq', 'tq', 'nq')
@@ -169,14 +183,14 @@ def main():
         else:
             m = np.mean(ends, 0)
             for ch in CH: ch[k] = ch[k] + (m - ch[k][0]) * wa[:, None] + (m - ch[k][-1]) * wb[:, None]
-    lever = dict(hp=leg, hq=0.5, tq=0.5, nq=0.3, fl=leg, fr=leg, rh=arm, lh=arm, re=0.12, le=0.12, tv=0.5, bd=0.1); rnd = lambda a, d=4: [round(float(x), d) for x in np.asarray(a).ravel()]; takes = []
+    lever = dict(hp=leg, hq=0.5, tq=0.5, nq=0.3, fl=leg, fr=leg, rh=arm, lh=arm, re=0.12, le=0.12, tv=0.5, bd=0.1, tp=1); rnd = lambda a, d=4: [round(float(x), d) for x in np.asarray(a).ravel()]; takes = []
     for tk, ch, X in zip(rc['takes'], CH, S):
         keys = sorted({0, n - 1, i0})
         while True:
             e = np.max([np.abs(hermite(T[keys], ch[k][keys], T) - ch[k]).max(1) * lever[k] for k in names], 0); k = int(np.argmax(e))
             if e[k] < rc.get('tol', TOL): break
             keys = sorted(set(keys + [k]))
-        takes.append(dict(src=tk['file'] + (' at %.2f s' % tk['at'] if 'at' in tk else ''), t=rnd(T[keys]), ch={k: rnd(ch[k][keys], 4 if k in quats else 3) for k in names}))
+        takes.append(dict(src=tk['file'] + (' at %.2f s' % tk['at'] if 'at' in tk else ''), t=rnd(T[keys]), ch={k: rnd(ch[k][keys], 4 if k in quats or k == 'tp' else 3) for k in names}))
         f = X['fi']; i5 = max(0, i0 - 3); print('%s: %d keys; impact fist %s m, coming in at %.1f m/s; fist height %.2f..%.2f; heels up to %.0f / %.0f deg%s' % (takes[-1]['src'], len(keys), np.round(f[i0], 2), np.linalg.norm(f[i0] - f[i5]) * 120 / max(1, i0 - i5), f[:, 1].min(), f[:, 1].max(), np.degrees(ch['fl'][:, 4].max()), np.degrees(ch['fr'][:, 4].max()), '; handle rise %s' % np.round(X['e'][::12]).astype(int).tolist() if 'e' in X else ''))
     ax = a0 / np.linalg.norm(a0); top = float(T[int(np.argmax(S[0]['fi'][:i0 + 1, 1]))]) if i0 else first
     meta = dict(v=2, name=rc['name'], credit=rc['credit'], kind=rc['kind'], first=first, last=last, beat=rc['beat'], leg=round(leg, 4), arm=round(arm, 4), a=rnd(ax), strike=top, top=top, n={k: CH[0][k].shape[1] for k in names})
