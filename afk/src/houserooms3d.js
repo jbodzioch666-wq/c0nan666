@@ -169,6 +169,11 @@
     r.prop('bench', 'workbench', 0.15, 0, -2.5, 0, { scale: 1.17, none: function (B) { B.table(0, 0, 1.9, 0.72, 0.88, 'square', 'oak'); B.box('oak', 0.3, 0.16, 0.1, -0.72, 0.8, 0.42); B.cyl('iron', 0.016, 0.016, 0.24, -0.72, 0.78, 0.5, PI / 2); B.cyl('oak', 0.012, 0.012, 0.26, -0.72, 0.78, 0.6, 0, 0, PI / 2); B.box('oak', 1.6, 0.03, 0.5, 0, 0.2, 0); } }); r.shade('bench', 0.15, -2.5, 2.1, 0.95);
     r.make('shavings', function (B) { for (var i = 0; i < 60; i++) { var x = -0.9 + B.R() * 2.1, z = -2.0 + B.R() * 0.6; B.tor('pale', 0.014 + B.R() * 0.014, 0.0035, x, 0.012, z, B.R() * 3, B.R() * 3, 0, 4.2, { seg: 9, sc: [1, 1, 3] }); } });
     r.make('cut', function (B) { B.box('pale', 1.5, 0.03, 0.24, -0.3, 0.9, -2.3); });
+    // the beam being sawn, on two low trestles by the bench's end (the saw goes at its near end, house3d.js STAND: the beam as high and as deep as the trade's own, work3d.js `stock`)
+    r.make('beam', function (B) {
+      B.box('pale', 0.2, 0.17, 1.06, -1.18, 0.77, -2.3); B.box('soot', 0.202, 0.055, 0.006, -1.18, 0.829, -1.95);
+      [-2.68, -2.12].forEach(function (z) { B.box('oak', 0.62, 0.08, 0.09, -1.18, 0.645, z); [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { B.box('oak', 0.05, 0.64, 0.05, -1.18 + s * 0.24, 0.312, z + t * 0.09, t * -0.2, 0, s * 0.16); }); }); });
+    }); r.shade('beam', -1.18, -2.35, 0.8, 1.1);
     r.make('planks', function (B) { for (var i = 0; i < 6; i++) B.box(i % 2 ? 'pale' : 'oak', 0.17, 2.2, 0.03, -2.0 + i * 0.075, 1.08, ZB + 0.32 + i * 0.012, -0.15, 0.2, 0.015 * (i - 2)); B.crate(1.75, 0, -2.6, 0.55, 0.38, 0.42, 0.1, 'pale', false); }); r.shade('planks', -1.8, -2.85, 0.8, 0.5);
     r.tool('saw', 'saw', -0.98, 1.62, ZB + 0.1, 0, PI / 2, 0); r.tool('axe', 'woodaxe', 1.0, 1.35, ZB + 0.1, 0, PI / 2, 0); r.tool('mal', 'mallet', 1.72, 0.0 + 0.44, -2.6, PI / 2, 0.4, 0);
     if (lv >= 2) {
@@ -182,7 +187,7 @@
       r.make('hides', function (B) { B.cyl('iron', 0.01, 0.01, 1.6, 1.35, H - 0.32, -2.75, 0, 0, PI / 2); B.hide(0.95, H - 0.72, -2.74, 0.5, 0.75, 'hide'); B.hide(1.5, H - 0.7, -2.74, 0.52, 0.72, 'leather', 0.05); });
     }
     if (lv >= 4) {
-      r.make('made', function (B) { B.chair(-0.28, -1.05, 0.55, { m: 'pale', w: 0.5, h: 1.0 }); B.rug(0.2, -0.7, 1.5, 0.7, 0, 'brown', 'leather', 'ochre'); });
+      r.make('made', function (B) { B.chair(0.14, -0.98, 0.4, { m: 'pale', w: 0.5, h: 1.0 }); B.rug(0.2, -0.7, 1.5, 0.7, 0, 'brown', 'leather', 'ochre'); });
       r.make('timber', function (B) { B.shelf(-1.62, 1.9, ZB + 0.08, 0.95, 0.3, 2, 0.32, 'dark'); for (var i = 0; i < 9; i++) B.box(['pale', 'oak', 'dark'][i % 3], 0.9, 0.035, 0.12, -1.62 + (B.R() - 0.5) * 0.08, 1.935 + (i % 3) * 0.037 + (i > 5 ? 0.32 : 0), ZB + 0.16 + (i % 2) * 0.13, 0, (B.R() - 0.5) * 0.04); });
       r.make('bows', function (B) { [0.62, 0.76].forEach(function (x, i) { B.tube('dark', [[x, 1.2, ZB + 0.12], [x + 0.08, 1.45, ZB + 0.12], [x + 0.1, 1.75, ZB + 0.12], [x + 0.08, 2.05, ZB + 0.12], [x, 2.3, ZB + 0.12]], 0.013, { n: 20 }); B.box('linen', 0.002, 1.1, 0.002, x, 1.75, ZB + 0.12); }); }); r.stick('cb', 0.85, 0.96, -2.62, 0.12, 'dish', 'brass');
     }

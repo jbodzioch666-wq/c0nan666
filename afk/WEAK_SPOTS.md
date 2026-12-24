@@ -62,7 +62,8 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - **The recorded trades (mining, smithing, woodworking, fishing; 2026-12-23, branch `afk-work`)**: what is not right yet.
   - Enchanting (no take for it) and skinning (below) still play hand-made keys.
   - Herbalism (`reap`): the performer was feeling about on the ground with empty hands, so the sickle's way is made and the left hand's way is keys.
-    Its stems are not there to see: the left fist closes on air over the plants.
+    Its stems are not there to see: the left fist closes on air over the plants, turned only seven tenths of the way to an upright stem (all the way the arm came out straight).
+  - An arm near full stretch with its wrist folded has two answers (elbow bent, or arm straight): body3d's solver can go from one to the other in a frame. The strokes keep clear of it; a new clip can meet it.
   - Skinning still plays its hand-made kneel: a recorded crouch was tried and was no better (no free take kneels with a living body). The beast is turned
     and moved unseen so that its flank is at the knife. Left: the first beast (tier 1) is worked at the back of its head; on the smallest beast (jackal) and the biggest (wyrm) the blade works up to about 12 cm off the
     hide; the left hand hovers over it, 10 to 30 cm from the fist's middle to the skin; on low beasts the feet of the big heroes shift up to 4 cm; the
@@ -71,9 +72,9 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
     smith's blows were two-handed there, his left arm with the tongs is the old keys'. The saw plays at half its recorded pace with the stroke
     twice as long (the real one was 10 to 15 cm); in fishing the way of the fists is drawn 40 to 80% beside the head and the reeling is the old keys'.
   - The saw's blade is held at about 27 degrees to the timber's top and the fist does not sink as it cuts; the kerf never gets deeper, the timber is never
-    cut through, and in the house's workshop there is none (its bench is 20 cm higher than the timber's bed): the saw cuts the air over the bench's edge there.
+    cut through (nor the beam on its trestles in the house's workshop).
   - Smithing: the right arm's way and the hammer's angle are made (body, head, feet and timing recorded); the Gnome's and Halfling's hammer passes only 6 to 8 cm beside the face; the Wood Elf's thumb stands up a little
-    just before the blow; the Tiefling's left thumb (tongs) stretches at its root.
+    just before the blow; at the blow the fist comes down almost to the anvil's face; the Tiefling's left thumb (tongs) stretches at its root.
   - A stroke's elbow table is made while the first stroke plays: for the first seconds of a trade new to a hero that one stroke repeats. Before that he stands idle, the tool in his hand, for 0.2 to 0.5 s.
   - Taking up a trade has single frames of 30 to 90 ms: the apron laid on the body (about 60 ms) and each hand's grip (about 15 ms), once a body.
   - The wrists turn up to 51 degrees in a 1/60 s in the pickaxe's blow (real-time play, the Human); not seen as a jump in the stills or animations.

@@ -1212,7 +1212,8 @@
         for (h = 0; h < 2; h++) {
           E = h ? G.e1 : G.e0; if (!E || !Hd.has(h)) continue;
           at.fromArray(h ? G.l : G.g); O.localToWorld(at);
-          for (k = 0; k < 6; k++) { poleCost(Hd, O, r.arms[h], h, at, dir, E, tab.th[h][j], h ? null : thumb, null, k ? 1 - k * 0.12 : true, Hd.roll ? tab.rl[h][j] : undefined); if (PE[0] <= 0.005) break; }
+          for (k = C.free && h ? 3 : 0; k < 6; k++) { poleCost(Hd, O, r.arms[h], h, at, dir, E, tab.th[h][j], h ? null : thumb, null, k ? 1 - k * 0.12 : true, Hd.roll ? tab.rl[h][j] : undefined); if (PE[0] <= 0.005) break; }
+          // (the rod's left hand: two thirds of its turn all through. It winds the reel, round a circle no table knows, and with the wrist full round the arm came near straight, where it has two answers)
           tab.sh[h][j] = k ? 1 - Math.min(k, 5) * 0.12 : 1;
         }
         // (how fast the arms go from key to key, degrees a 1/60 s at the stroke's own pace: a hand not of this table goes about as the trunk under it does)
@@ -1476,7 +1477,7 @@
           // (a hand of no table, beside a recorded clip: sought from where it was the frame before - from the rough search it now and then found another answer, for one frame)
           var A1 = r.arms[1], lq = V2C && K2.lq && K2.lq.k === trade ? K2.lq : null, from = [A1.sh.quaternion.clone(), A1.el.quaternion.clone()], own1 = !poleS && !(G && G.e1 && K2.mo && K2.mo.tab); if (lq && own1) { A1.sh.quaternion.copy(lq[0]); A1.el.quaternion.copy(lq[1]); }
           var left = function () {
-          if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), poleS || pole1, null, poleS ? 'pole' : undefined);
+          if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), poleS || pole1, null, poleS ? { pole: S.stir ? 1 : 0.7 } : undefined);
           if (S.hide) {   // (a low beast: the hand stays over it as far down as the arm goes, never locked straight)
             var a1 = r.arms[1], sh1 = a1.sh.getWorldPosition(new T.Vector3()), e1 = a1.el.getWorldPosition(new T.Vector3()), mx1 = (sh1.distanceTo(e1) + e1.distanceTo(a1.hand.getWorldPosition(new T.Vector3()))) * 0.95, d1 = lt.distanceTo(sh1);
             stat.over = Math.max(0, d1 - mx1); if (d1 > mx1) lt.sub(sh1).multiplyScalar(mx1 / d1).add(sh1);

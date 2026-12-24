@@ -187,3 +187,5 @@ strokes and reads the arms after each (--fresh: tables arriving in the middle of
 picked to its first blow. What a clip does not say must not stay from the clip before it: test a new clip after another trade too, not only on a new hero.
 `node tools/afk-motion/tables.js [trades] [classes]` makes the tables again and again: they must come out the same whenever they are begun.
 The trade's `pole` (or `stir.pole`) is the free left hand's elbow, kept there; without one it is sought. Hips give a short arm up to 7 cm in a clip without `plant`, 3 cm with it.
+Everything that moves a shoulder belongs in `takePose` (the legs that come up short let the hips down there): the table and the figure must stand alike, or the arm is stretched past what the table knows.
+An arm's length is taken by its bones (`limbLen`), not from the bent wrist. A late frame that would pass the blow shows the blow.
