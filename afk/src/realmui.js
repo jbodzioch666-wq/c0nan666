@@ -194,7 +194,7 @@
       h += mv.offers.length ? '<div class="goffers">' + mv.offers.map(function (o) {
         var it = o.item, use = A.usable(S, it);
         return '<div class="goff r' + it.rar + '" data-tip="' + H.tipOf(it) + '">' + H.itemIcon(it, 'lg') + '<div><b class="r' + it.rar + 'c">' + esc(it.name) + '</b><small>' + H.RARITY[it.rar] + ' ' + esc((H.SLOT_NAME[it.slot] || it.slot).toLowerCase()) + ' \u00b7 ilvl ' + it.ilvl + (use ? '' : ' \u00b7 <span class="no">not for you</span>') + '</small>' +
-          '<small>' + H.itemStatLines(it).slice(0, 2).map(function (l) { return l[0] + ' ' + l[1]; }).join(' \u00b7 ') + (it.aff.length ? ' \u00b7 ' + it.aff.length + ' affix' + (it.aff.length > 1 ? 'es' : '') : '') + '</small></div>' +
+          '<small>' + H.itemStatLines(it, D.CLASSES[S.cls].fam).slice(0, 2).map(function (l) { return l[0] + ' ' + l[1]; }).join(' \u00b7 ') + (it.aff.length ? ' \u00b7 ' + it.aff.length + ' affix' + (it.aff.length > 1 ? 'es' : '') : '') + '</small></div>' +
           '<button class="btn sm" data-act="mkbuygear" data-i="' + o.i + '"' + (S.coins >= o.price ? '' : ' disabled') + '>' + coinIcon() + ' ' + fmt(o.price) + '</button></div>';
       }).join('') + '</div>' : '<p class="hint">Sold out until the next offers.</p>';
       var items = S.items.slice().sort(function (a, b) { return (b.id === st8.mk.hl) - (a.id === st8.mk.hl) || gearFair(b) - gearFair(a); }).slice(0, 12);

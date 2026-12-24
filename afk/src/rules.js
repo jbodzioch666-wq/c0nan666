@@ -18,7 +18,7 @@
  *           task = {type:'fight', zone, foeLvl?, foe? (index in zone.foes), elite?:'auto'|'never'|'only', count?}
  *                | {type:'gather', node, count?} | {type:'craft', recipe, count?}
  *   Gear:   equip(state, itemId, slot?) / unequip(state, slot) / sellItem / sellMat / salvage / equipBest /
- *           usable(state, item) / itemStats(item, fam?) / itemValue(state, item) / itemScore(item, state?)
+ *           usable(state, item) / itemStats(item, fam?) / itemValue(state, item) / itemScore(item, state?) / compareItem(state, item)
  *   Items:  useItem(state, bagKey) (food, potion, elixir); setPet(state, fam)
  *   Info:   foeDrops(zone, foe) (exact drop table), tradeCap(state), xpBonus(state), buffs(state)
  *   Formulas (pure): xpToNext(L) (hero), tradeXpToNext(L) (trades), foeXp(F, elite, rare), gapScale(L, F), hitChance(aL, dL, acc, eva),
@@ -177,15 +177,38 @@
     for (var i = 0; i < it.aff.length; i++) s[it.aff[i][0]] += it.aff[i][1];
     return s;
   }
-  // sort/compare score; with a state, armour outside the class's family and gear it can't use count less
+  // What a hero is worth in a fight against a foe of the same level: dmg (damage a second, misses and crits counted; a caster's mana a little) and
+  // tough (the raw damage that fells the hero: health, armour, block, evasion).
+  function heroDps(S, st) {
+    var d = ((st.wmin + st.wmax) / 2 + st.power * st.wInterval / C.powerDivisor) / st.interval;
+    if (S.cls === 'purse') d += ((st.offMin + st.offMax) / 2 + st.power * C.offInterval / C.powerDivisor) * C.offShare / st.offInterval;
+    if (S.cls === 'hex') d *= 1 + C.hexShare;
+    if (st.pet) d += (st.pet.avg + st.power * st.pet.baseIvl / C.powerDivisor) * st.pet.share / st.pet.interval;
+    return d * st.dmg * (1 + st.crit * (st.critMult - 1));
+  }
+  function heroWorth(S) {
+    var st = heroStats(S), L = S.hero.lvl;
+    return { dmg: heroDps(S, st) * hitChance(L, L, st.accuracy, 0) * (st.maxMana ? Math.pow(st.maxMana, 0.1) : 1),
+      tough: st.maxHp / ((1 - armourReduction(st.armour, L)) * (1 - Math.min(1, st.block) * C.blockReduce) * hitChance(L, L, 0, st.evasion)) };
+  }
+  // the hero's worth with this item (null: nothing) in its slot, all else as worn; a ring is weighed alone on the hand
+  function worthWith(S, it, slot) {
+    var T = Object.create(S), g = {}, k; for (k in S.gear) g[k] = S.gear[k];
+    if (slot === 'ring' || slot === 'ring1' || slot === 'ring2') { g.ring1 = it; g.ring2 = null; } else g[slot] = it;
+    T.gear = g; return heroWorth(T);
+  }
+  // Without a state: a rough order by price. With one: how good the item is for this hero, 1000 x ln(dmg x tough) with it worn, so a difference of 10
+  // is one per cent. (It was the price until 2026-12-24: a Fine item of level 11 beat a Common one of 14 with better numbers.)
   function itemScore(it, S) {
-    var v = D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value + it.aff.length;
-    if (S) {
-      var B = D.BASES[it.base], K = D.CLASSES[S.cls], cl = baseClasses(B);
-      if (B.fam && B.fam !== K.fam) v *= 0.75;
-      if (cl && cl.indexOf(S.cls) < 0) v *= 0.1;
-    }
-    return v;
+    if (!S) return D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value + it.aff.length;
+    var cl = baseClasses(D.BASES[it.base]);
+    if (cl && cl.indexOf(S.cls) < 0) return -1e6;
+    var w = worthWith(S, it, it.slot); return 1000 * Math.log(w.dmg * w.tough);
+  }
+  // an item beside what is worn where it would go: {slot, worn, dmg, tough (shares: 0.02 = 2% more), d (the scores' difference)}
+  function compareItem(S, it) {
+    var slot = gearSlotFor(S, it), cur = S.gear[slot] || null, a = worthWith(S, it, slot), b = worthWith(S, cur, slot);
+    return { slot: slot, worn: cur, dmg: a.dmg / b.dmg - 1, tough: a.tough / b.tough - 1, d: 1000 * Math.log(a.dmg * a.tough / (b.dmg * b.tough)) };
   }
   function itemValue(S, it) {
     var v = D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value;
@@ -3050,7 +3073,7 @@
     serialize: serialize, deserialize: deserialize, migrate: migrate,
     setTask: setTask, queueTask: queueTask, cancelTask: cancelTask, clearTasks: clearTasks,
     equip: equip, unequip: unequip, equipBest: equipBest, sellItem: sellItem, sellMat: sellMat, salvage: salvage,
-    usable: usable, itemStats: itemStats, itemValue: itemValue, itemScore: itemScore, matValue: matValue, gearSlotFor: gearSlotFor,
+    usable: usable, itemStats: itemStats, itemValue: itemValue, itemScore: itemScore, compareItem: compareItem, heroDps: heroDps, matValue: matValue, gearSlotFor: gearSlotFor,
     makeItem: makeItem, rollGear: rollGear, recipeXp: recipeXp, foeDrops: foeDrops, makeFoe: makeFoe,
     useItem: useItem, setPet: setPet, buffs: buffs, tradeCap: tradeCap, xpBonus: xpBonus,
     guideView: guideView, guideCount: guideCount, guideHide: guideHide, guideTick: guideTick,

@@ -108,8 +108,8 @@ The Thornmarch Covenant:
 ### Gear and loot
 
 - 10 slots: weapon, offhand, head, chest, legs, hands, feet, ring1, ring2, neck. Three armour families: metal
-  (plate), hide (leather), cloth; a class wears all, but its own family gets +10% armour and auto-equip scores the
-  others x0.75. Rings fill ring1, then ring2, then replace the weaker.
+  (plate), hide (leather), cloth; a class wears all, but its own family gets +10% armour. "Better" (auto-wear, Wear the best, the cards) is what
+  the item does for this hero: `itemScore(it, S)` = 1000 ln(damage a second x toughness) with it worn, `compareItem` gives both shares (2026-12-24; it was the price). Rings fill ring1, then ring2, then replace the weaker.
 - **Item level** 1..100 sets the numbers; the tier (the highest at or below the ilvl) sets the name and the level to
   wear. Up to ilvl 20 the core slice's values; after that weapon damage a second follows foe HP (23 at 20, 141 at
   50, 567 at 100) and armour the armour formula (380 a set at 20, 869 at 50, 1683 at 100). Drops take the foe's

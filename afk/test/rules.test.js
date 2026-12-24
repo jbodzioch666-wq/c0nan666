@@ -2076,3 +2076,28 @@ test('every trade can be begun by a new hero and grows from there', function () 
     assert.ok(S.trades[tr].xp > 0 || S.trades[tr].lvl > 1, tr + ' earned nothing');
   });
 });
+
+test('better means better for this hero, not dearer', function () {
+  var S = A.newGame({ cls: 'warden', seed: 4 }); S.hero.lvl = 14;
+  var mk = function (base, tier, rar, ilvl, aff) { var it = A.makeItem(S, base, tier, rar, ilvl); if (aff) it.aff = aff; return it; };
+  // two amulets: more power and more health on the Common one of level 14
+  S.gear.neck = mk('amulet', 3, 1, 11); var am = mk('amulet', 3, 0, 14), c = A.compareItem(S, am);
+  assert.ok(A.itemValue(S, S.gear.neck) > A.itemValue(S, am), 'the worn one is dearer');
+  assert.ok(c.dmg > 0 && c.tough > 0 && c.d > 0, JSON.stringify(c)); S.items.push(am);
+  A.equipBest(S); assert.strictEqual(S.gear.neck.id, am.id);
+  // the answer is the hero's own numbers: worn, they change by what the card says
+  var chest = mk('hauberk', 3, 3, 11, [['block', 0.035], ['hp', 32]]), jerkin = mk('jerkin', 3, 3, 11, [['haste', 0.035], ['armour', 33]]);
+  S.gear.chest = chest; c = A.compareItem(S, jerkin); var d0 = A.heroDps(S, A.heroStats(S)); S.gear.chest = jerkin;
+  assert.ok(Math.abs(A.heroDps(S, A.heroStats(S)) / d0 - 1 - c.dmg) < 1e-9 && c.dmg > 0 && c.tough < 0, JSON.stringify(c)); console.log('chest', c.dmg, c.tough, c.d);
+  // every class: a higher tier of its own gear is better in every slot, another class's weapon never
+  Object.keys(D.CLASSES).forEach(function (cls) {
+    var T = hero(cls, 40, 3);
+    D.SLOTS.forEach(function (s) { var it = T.gear[s]; if (!it) return; var up = JSON.parse(JSON.stringify(it)); up.id = 9999; up.ilvl = it.ilvl + 10; up.aff = []; it = T.gear[s] = Object.assign({}, it, { aff: [] });
+      assert.ok(A.compareItem(T, up).d > 0 || A.compareItem(T, up).slot !== s, cls + ' ' + s); });
+    var other = A.makeItem(T, D.CLASSES[cls === 'warden' ? 'pyro' : 'warden'].weapon, 8, 4); assert.ok(A.itemScore(other, T) < A.itemScore(T.gear.weapon, T), cls);
+  });
+  // wearing the best stops, and nothing left in the bag would make the hero better
+  var B = hero('purse', 60, 9); B.settings.autoEquip = false; for (var i = 0; i < 60; i++) B.items.push(A.rollGear(B, D.ZONES[8], 'elite', 45 + i % 16));
+  var t0 = Date.now(); A.equipBest(B); assert.ok(Date.now() - t0 < 400, 'quick: ' + (Date.now() - t0));
+  B.items.forEach(function (it) { if (A.usable(B, it)) assert.ok(A.compareItem(B, it).d <= 1e-6, it.name); });
+});

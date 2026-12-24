@@ -169,16 +169,17 @@
     var pc = ['crit', 'haste', 'accuracy', 'evasion', 'block'].indexOf(k) >= 0;
     return pc ? pct(v, 1) : k === 'power' ? v.toFixed(1) : String(Math.round(v));
   }
-  function itemStatLines(it) {
-    var s = A.itemStats(it), out = [];
+  var SAME = 2;   // items closer than this (0.2% of the hero's worth) are called about the same
+  // (the item's own numbers; what its affixes add stands in their own lines. fam: the hero's armour family)
+  function itemStatLines(it, fam) {
+    var s = A.itemStats({ base: it.base, tier: it.tier, ilvl: it.ilvl, rar: it.rar, slot: it.slot, aff: [] }, fam), out = [];
     if (s.dmax) out.push(['Damage', s.dmin.toFixed(1) + ' - ' + s.dmax.toFixed(1)], ['Speed', s.interval.toFixed(1) + ' s']);
     if (s.armour) out.push(['Armour', Math.round(s.armour)]);
     if (s.block) out.push(['Block', pct(s.block)]);
     if (s.mana) out.push(['Mana', '+' + Math.round(s.mana)]);
-    var base = A.itemStats({ base: it.base, tier: it.tier, ilvl: it.ilvl, rar: it.rar, slot: it.slot, aff: [] });
-    if (base.power) out.push(['Power', '+' + base.power.toFixed(1)]);
-    if (base.hp) out.push(['Health', '+' + Math.round(base.hp)]);
-    if (base.accuracy) out.push(['Accuracy', '+' + pct(base.accuracy)]);
+    if (s.power) out.push(['Power', '+' + s.power.toFixed(1)]);
+    if (s.hp) out.push(['Health', '+' + Math.round(s.hp)]);
+    if (s.accuracy) out.push(['Accuracy', '+' + pct(s.accuracy)]);
     return out;
   }
   function affText(a) { return '+' + statNum(a[0], a[1]) + ' ' + D.AFFIXES[a[0]].name; }
@@ -685,14 +686,7 @@
     }
 
     // combat page ---------------------------------------------------------------------------------
-    function heroDps(S, st) {
-      var avg = (st.wmin + st.wmax) / 2 + st.power * st.wInterval / C.powerDivisor;
-      var d = avg / st.interval;
-      if (S.cls === 'purse') d += ((st.offMin + st.offMax) / 2 + st.power * C.offInterval / C.powerDivisor) * C.offShare / st.offInterval;
-      if (S.cls === 'hex') d *= 1 + C.hexShare;
-      if (st.pet) d += (st.pet.avg + st.power * st.pet.baseIvl / C.powerDivisor) * st.pet.share / st.pet.interval;
-      return d * st.dmg * (1 + st.crit * (st.critMult - 1));
-    }
+    var heroDps = A.heroDps;
     function difficulty(L, F, kind) {
       var d = F + (kind === 'elite' ? 3 : kind === 'rare' ? 2 : 0) - L;
       if (d <= -3) return ['easy', 'Easy'];
@@ -1149,8 +1143,8 @@
         '<div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
       h += '<h3>Gear</h3><div class="grid">';
       items.forEach(function (it) {
-        var gs = A.gearSlotFor(S, it), w = S.gear[gs], d = A.itemScore(it, S) - (w ? A.itemScore(w, S) : 0), use = A.usable(S, it);
-        var cmp = !use ? '' : d > 0.5 ? '<span class="cmp up">&#9650;</span>' : d < -0.5 ? '<span class="cmp down">&#9660;</span>' : '';
+        var d = A.compareItem(S, it).d, use = A.usable(S, it);
+        var cmp = !use ? '' : d > SAME ? '<span class="cmp up">&#9650;</span>' : d < -SAME ? '<span class="cmp down">&#9660;</span>' : '';
         h += '<button class="tile r' + it.rar + (popAt && popAt.id === it.id ? ' sel' : '') + (use ? '' : ' nouse') + '" data-item="' + it.id + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + cmp + '</button>';
       });
       var empty = items.length < 8 ? 8 - items.length : (4 - items.length % 4) % 4;
@@ -1332,15 +1326,18 @@
       var B = D.BASES[it.base], cl = B.classes || (B.cls ? [B.cls] : null);
       var h = '<div class="tn r' + it.rar + '">' + esc(it.name) + '</div>' +
         '<div class="ts">' + RARITY[it.rar] + ' \u00b7 ' + (worn ? (SLOT_LONG[worn] || SLOT_NAME[worn]) : SLOT_NAME[it.slot]) + ' \u00b7 item level ' + (it.ilvl || D.TIERS[it.tier - 1].lvl) + (B.fam ? ' \u00b7 ' + D.FAMILIES[B.fam].name : '') + (cl ? ' \u00b7 ' + cl.map(function (c) { return D.CLASSES[c].name; }).join(', ') : '') + (worn ? ' \u00b7 worn' : '') + '</div>';
-      itemStatLines(it).forEach(function (l) { h += kv(l[0], l[1]); });
+      itemStatLines(it, D.CLASSES[S.cls].fam).forEach(function (l) { h += kv(l[0], l[1]); });
       it.aff.forEach(function (a) { h += '<div class="aff">' + affText(a) + '</div>'; });
       if (worn && S.ench[worn]) { var e = S.ench[worn]; h += '<div class="aff ench">Slot enchant: +' + statNum(e.stat, D.enchValue(worn, e.tier)) + ' ' + D.AFFIXES[e.stat].name + '</div>'; }
       var trk = worn && S.temper ? S.temper[worn] || 0 : 0;
       if (trk) h += '<div class="aff temp">Tempered slot, rank ' + trk + ': +' + pct(C.temperPct * trk) + ' of these numbers, +' + C.temperHp * trk + ' health</div>';
       if (B.fam && B.fam !== D.CLASSES[S.cls].fam) h += '<div class="tf">Not your armour family: ' + D.FAMILIES[D.CLASSES[S.cls].fam].name + ' gives a ' + D.CLASSES[S.cls].name + ' ' + pct(C.famBonus) + ' more armour.</div>';
       if (!worn) {
-        var gs = A.gearSlotFor(S, it), w = S.gear[gs];
-        if (w) { var d = A.itemScore(it, S) - A.itemScore(w, S); h += '<div class="worn">Worn' + (it.slot === 'ring' ? ' (' + (SLOT_LONG[gs]).toLowerCase() + ')' : '') + ': <span class="it r' + w.rar + '">' + esc(w.name) + '</span> ' + (d > 0.5 ? '<span class="up">&#9650; this is better</span>' : d < -0.5 ? '<span class="down">&#9660; this is worse</span>' : '(about the same)') + '</div>'; }
+        var cm = A.compareItem(S, it), gs = cm.slot, w = cm.worn, d = cm.d;
+        var mine = !cl || cl.indexOf(S.cls) >= 0;
+        var by = function (n, v) { var p = Math.round(v * 1000) / 10; return p ? '<span class="' + (p > 0 ? 'up' : 'down') + '">' + (p > 0 ? '+' : '\u2212') + Math.abs(p) + '% ' + n + '</span>' : ''; };
+        if (w) { h += '<div class="worn">Worn' + (it.slot === 'ring' ? ' (' + (SLOT_LONG[gs]).toLowerCase() + ')' : '') + ': <span class="it r' + w.rar + '">' + esc(w.name) + '</span> ' + (!mine ? '' : d > SAME ? '<span class="up">&#9650; this is better</span>' : d < -SAME ? '<span class="down">&#9660; this is worse</span>' : '(about the same)') + '</div>';
+          var ch = mine ? [by('damage', cm.dmg), by('toughness', cm.tough)].filter(Boolean).join(' \u00b7 ') : ''; if (ch) h += '<div class="worn">If you wear this: ' + ch + '</div>'; }
         else h += '<div class="worn">Nothing worn in this slot.</div>';
       }
       var need = D.TIERS[it.tier - 1].lvl, use = A.usable(S, it);
