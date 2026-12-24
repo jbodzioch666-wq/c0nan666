@@ -297,9 +297,11 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Recorded motion at the benches (2026-12-23)
 
-- Tailoring, jewelcrafting, leatherworking: nothing lies on the bench (no cloth, ring or hide) and the needle draws no thread, so the hand sews, taps and cuts bare wood.
+- The work on the benches (`benchwork3d.js`) stands still: no stitch is added, the ring does not change, the cut does not grow; the cloth does not give under the hand.
+- The ring is a big one (3.7 cm) so that it can be read; from the game's camera it is still a few pixels. The cut in the hide shows only close. At each tap the square pale flecks of the blow cover the ring for a moment (they are bone-coloured, not metal).
+- The house's sewing table keeps its own violet cloth without a thread; only the left hand is laid on it.
 - Tailoring: the needle is too small to be seen from the game's camera; the Gnome's waist touches the table's edge; the Dwarf's forearm goes up to 3.2 cm into his clothes (limit of the test 3.5).
-- The Tiefling's left palm lies half turned up on the bench (tailoring, leatherworking); the Human's and Dragonborn's left fingers stand a little off the board at leatherworking.
+- The Tiefling's left hand is read as half closed: two of its fingers stay about 2 cm over the cloth and the hide. Thumbs stay 1-3 cm up on most.
 - Leatherworking: the round knife is held upright and cuts with its lower edge; on the short heroes it looks a little stiff.
 - Tailoring: in one of the five stitches the Human's elbow comes up to his shoulder's height (1.3 cm over it) as the thread is pulled; all others stay below.
 - An action cut short in the middle of a stitch takes the arm back to the start in 0.6 s (`back` in work3d's TRADES): quick, but no leap.

@@ -2319,7 +2319,7 @@ test('hands-work', async () => {
   await ensure();
   const bad = [], seen = [], left = [];
   // at work: the tool in the right hand and the off hand's own (tongs, mortar, pan) or its place on a long handle; a bare left hand at ease
-  const TWO = ['mining', 'woodcutting', 'fishing'], OFF = ['smithing', 'alchemy', 'cooking'];
+  const TWO = ['mining', 'woodcutting', 'fishing'], OFF = ['smithing', 'alchemy', 'cooking'], LAID = ['tailoring', 'leatherworking'];   // (LAID: the hand lies flat on the cloth or the hide, benchwork3d.js; trade-motion measures that it touches)
   for (const cls of ['reaver', 'purse', 'lantern', 'pyro']) {
     await workHero(page, cls);
     for (const tr of Object.keys(WORK_TASKS)) {
@@ -2330,7 +2330,7 @@ test('hands-work', async () => {
       const who = cls + ' ' + tr;
       h.forEach((q, i) => { if (!q) { left.push(who + (i ? ' left' : ' right')); return; }
         if (!i || TWO.includes(tr) || OFF.includes(tr)) { const e = wraps(q, { round: tr === 'fishing' && i ? 0.5 : 1 }); if (e) bad.push(who + (i ? ' left' : ' right') + ': ' + e + ' ' + JSON.stringify(q)); }
-        else if (q.read === 'five' && !q.holds && !q.bend.every((b) => b > 0.2 && b < 1.9)) bad.push(who + ' left hand not at ease ' + JSON.stringify(q)); });
+        else if (q.read === 'five' && !q.holds && !q.bend.every((b) => LAID.includes(tr) ? b > 0 && b < 1.2 : b > 0.2 && b < 1.9)) bad.push(who + (LAID.includes(tr) ? ' left hand does not lie flat ' : ' left hand not at ease ') + JSON.stringify(q)); });
     }
   }
   handsDone('73-hands-work.txt', bad, seen, left);
@@ -2546,7 +2546,7 @@ test('trade-motion', async () => {
     herbalism: ['reap', { type: 'gather', node: 'herb1' }],
     cooking: ['ladle', { type: 'craft', recipe: 'food1' }], alchemy: ['pestle', { type: 'craft', recipe: 'pot1' }],
     tailoring: ['sew', { type: 'craft', recipe: 'cloth1' }], jewelcrafting: ['tap', { type: 'craft', recipe: 'ring1' }], leatherworking: ['slice', { type: 'craft', recipe: 'leather1' }] };
-  const some = (k) => opt(k) ? opt(k).split(',') : null, TR = some('trades');
+  const some = (k) => opt(k) ? opt(k).split(',') : null, TR = some('trades'), BENCH = ['tailoring', 'jewelcrafting', 'leatherworking'];
   for (const cls of some('cls') || CLS) {
     await workHero(page, cls);
     for (const [trade, [clip, task]] of Object.entries(TASKS).filter(([k]) => !TR || TR.includes(k))) {
@@ -2583,10 +2583,21 @@ test('trade-motion', async () => {
       if (N.elbow < 0.05) bad.push(who + 'an elbow locked straight');
       if (trade !== 'fishing' && N.spread > 0.03) bad.push(who + 'the blows land ' + (N.spread * 203).toFixed(1) + ' cm apart');
       if (trade === 'woodworking' && !N.stock) bad.push(who + 'no timber under the saw');
+      // the work on the bench (benchwork3d.js): there, in the recipe's tier, the left hand down on it
+      if (BENCH.includes(trade)) {
+        const W = await page.evaluate(() => { const i = AFKBenchWork.info(); i.n = 0; let r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((o) => { if (/^bench:/.test(o.name)) i.n++; }); return i; });
+        if (W.trade !== trade || !W.shown || W.n < 3 || W.tier !== 1 || (trade === 'tailoring' && !W.thread)) bad.push(who + 'the work is not on the bench ' + JSON.stringify(W));
+        if (trade !== 'jewelcrafting' && Math.abs(W.gap) > 0.012) bad.push(who + 'the left hand ' + (W.gap * 203).toFixed(1) + ' cm off the work');
+      }
       notes.push(who + 'fists ' + (N.arm * 203).toFixed(1) + ', feet ' + (N.slide * 203).toFixed(1) + ', in body ' + (N.deep * 203).toFixed(1) + ', blows apart ' + (N.spread * 203).toFixed(1) + ' cm, turn ' + N.turn.toFixed(0) + ' (' + N.turnAt + '), ' + N.hits + ' blows, strokes ' + N.takes.join(''));
       if (cls === 'pyro' || cls === 'warden') await shot(page, '81-trade-' + trade + '-' + cls);
     }
   }
+  // (another trade: nothing of it left)
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'ore1' }); });
+  await waitWork(page, 'mining');
+  const left = await page.evaluate(() => { let n = 0, r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((o) => { if (/^bench:/.test(o.name)) n++; }); return [n, AFKBenchWork.info().trade]; });
+  if (left[0] || left[1]) bad.push('left of the benches in the mine: ' + left.join());
   await page.evaluate(() => { AFKMotion.off = true; });
   await waitFn(page, () => __afk.scene.info().work.clip == null, null, 10000);
   await page.evaluate(() => { AFKMotion.off = false; });
