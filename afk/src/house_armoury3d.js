@@ -41,7 +41,7 @@
             bool on = vSk > 1.5 ? (${S[1]}) : vSk > .5 ? (${S[0]}) : false; vec4 k = texture2D(uWdMask, vMapUv); if (on) wd = 1. - smoothstep(.12, .3, k.r + k.g + k.b);
             float gr = .5 + .5 * sin(vWd.x * 210. + sin(vWd.y * 23.) * 2.2 + vWd.z * 160.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.15, .068, .032) * (.78 + .3 * gr) * (.75 + .35 * smoothstep(.3, .8, v)), wd); }`);
       };
-      m.customProgramCacheKey = () => 'armoury' + (f ? 1 : 0) + (sk ? cls : ''); m.addEventListener('dispose', () => { if (t[3]) t[3].dispose(); if (t[4]) t[4].dispose(); });
+      m.customProgramCacheKey = () => 'armoury' + (f ? 1 : 0) + (sk ? cls : ''); if (f) AFKPost.shine(m, FN.SHINE, FN.OWN); m.addEventListener('dispose', () => { if (t[3]) t[3].dispose(); if (t[4]) t[4].dispose(); });
     }
     const o = new T.Mesh(g, m); o.name = 'house:worn'; return o;
   }

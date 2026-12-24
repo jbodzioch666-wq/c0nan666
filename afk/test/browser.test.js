@@ -3034,6 +3034,8 @@ test('picture', async () => {
   await ensure(); await page.evaluate(() => { AFKPost.set({ on: true }); __afk.newGame({ name: 'Glow', cls: 'pyro' }); __afk.timeScale = 1; }); await prep(page, 40, 6);
   await page.evaluate(() => { const S = __afk.state; AFK.clearTasks(S); AFK.setTask(S, { type: 'fight', zone: 'bramblewood' }); });
   await waitFn(page, () => { const i = __afk.scene.info(); return i.post && i.post.live && i.sceneryReady && i.hero && i.hero.ready && i.foe; }); await sleep(1500);
+  // (the hero's own body and the last pieces come later than the figure: counted once nothing new has been built for two seconds)
+  await waitFn(page, () => { const i = __afk.scene.info(), n = __afk.scene.renderer.info.programs.length, t = performance.now(); if (!window.__pg || __pg[0] !== n) window.__pg = [n, t]; return i.heroBody && i.heroBody.indexOf('pyro') === 0 && t - __pg[1] > 2000; }, null, 30000);
   const st = () => page.evaluate(() => { const i = __afk.scene.info(), r = __afk.scene.renderer; return { p: i.post, lights: i.lights, programs: r.info.programs.length, tex: r.info.memory.textures, calls: r.info.render.calls, size: [r.domElement.width, r.domElement.height] }; });
   const on = await st(); check(on.p.live && !on.p.why, 'not live: ' + JSON.stringify(on.p)); check(on.calls > 20, 'the counts are the last pass\'s: ' + on.calls); check(on.p.size[0] === on.size[0] && on.p.size[1] === on.size[1], 'target ' + on.p.size + ', canvas ' + on.size);
   // the same moment both ways: the middle of the picture may not drift in colour
@@ -3046,6 +3048,37 @@ test('picture', async () => {
   check(await page.evaluate(() => AFKPost.get().on), 'the switch'); await page.click('#optPost'); await page.click('#modal [data-m="close"]'); await page.evaluate(() => __afk.save()); await page.reload(); await waitFn(page, () => !!(window.__afk && __afk.scene)); check(!(await page.evaluate(() => AFKPost.get().on)), 'forgotten by a reload');
   await page.evaluate(() => AFKPost.set({ on: true })); await waitFn(page, () => __afk.scene.info().post.live); await page.setViewportSize({ width: 390, height: 844 }); await sleep(600);
   const ph = await st(); check(ph.p.live && ph.p.size[0] === ph.size[0], 'after a resize: ' + JSON.stringify(ph)); await shot(page, 'picture-phone'); await page.setViewportSize({ width: 1600, height: 900 });
+});
+
+// what shines by itself (AFKPost.shine): with the glow on there is light round a tier-12 hero's cracks and the lantern's panes and nowhere else on them, with it off not a pixel changes; none on a
+// tier-6 hero; the canvas stays opaque; no program built by the switch; the desert's copy out of the picture gives no GL error
+test('gear-glow', async () => {
+  await ensure(); await page.evaluate(() => { AFKPost.set({ on: true }); __afk.timeScale = 1; });
+  const wear = async (cls, tier, zone) => {
+    await page.evaluate(([cls, tier, zone]) => { const S0 = __afk.newGame({ name: 'Shine', cls }), S = __afk.state; __afk.timeScale = 1; AFK.guideHide(S, true); __afk.setLevel(tier > 6 ? 95 : 32); __afk.grantGear(tier, 1); AFK.clearTasks(S); AFK.setTask(S, { type: 'fight', zone }); }, [cls, tier, zone]);
+    await waitFn(page, (cls) => { const i = __afk.scene.info(); return i.post && i.post.live && i.sceneryReady && i.hero && i.hero.ready && i.heroBody && i.heroBody.indexOf(cls) === 0 && i.foe; }, cls, 30000); await sleep(1800);
+  };
+  // the same moment four ways: the hero's own light in the picture or not, the glow on or off
+  const look = () => page.evaluate(async () => {
+    const SC = __afk.scene, R = SC.renderer, gl = R.getContext(), F = SC.frame, was = __afk.timeScale, U = new Set(); __afk.timeScale = 0;
+    SC.heroFig.h.object3D.traverse((o) => [].concat(o.material || []).forEach((m) => { if (m.userData && m.userData.shine) U.add(m.userData.shine); }));
+    const L = [...U], v = L.map((u) => u.value), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, draw = R.render; let cam = null;
+    R.render = function (s, c) { if (s === SC.scene) cam = c; return draw.call(R, s, c); }; F(0); R.render = draw; SC.frame = () => {};
+    // (drawn straight from the scene as it stands: a frame, even of no time, moves cloth and the fallen)
+    const Q = AFKPost.create(R); for (let i = 0; i < 200 && !Q.info().live; i++) { Q.render(SC.scene, cam); await new Promise((ok) => setTimeout(ok, 25)); }
+    const take = (on, k) => { L.forEach((u, i) => { u.value = v[i] * k; }); if (on) Q.render(SC.scene, cam); else draw.call(R, SC.scene, cam); const a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
+    // (the drawn flames differ by a few pixels from one draw to the next, whatever is switched: out of the picture for this)
+    const fl = []; SC.scene.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.isMeshBasicMaterial && o.material.blending === THREE.AdditiveBlending) { fl.push(o); o.visible = false; } });
+    while (gl.getError()); take(true, 1); const n0 = R.info.programs.length, a = take(true, 1), b = take(true, 0), c = take(false, 1), d = take(false, 0), a2 = take(true, 1), n1 = R.info.programs.length; L.forEach((u, i) => { u.value = v[i]; }); const err = gl.getError(); Q.dispose(); fl.forEach((o) => { o.visible = true; }); SC.frame = F;
+    let still = 0, on = 0, off = 0, up = 0, clear = 0, most = 0; for (let i = 0; i < a.length; i += 4) { const x = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (x > 6) { on++; if (a[i] + a[i + 1] + a[i + 2] > b[i] + b[i + 1] + b[i + 2]) up++; } if (x > most) most = x; if (Math.abs(a[i] - a2[i]) > 1) still++;
+      if (Math.max(Math.abs(c[i] - d[i]), Math.abs(c[i + 1] - d[i + 1]), Math.abs(c[i + 2] - d[i + 2])) > 1) off++; if (a[i + 3] !== 255 || c[i + 3] !== 255) clear++; }
+    __afk.timeScale = was; return { still, live: !!cam, shine: L.length, on: on / (w * h), up: on ? up / on : 0, off, clear, most, programs: [n0, n1], err };
+  });
+  for (const [cls, tier, zone] of [['warden', 12, 'delvings'], ['lantern', 12, 'delvings'], ['warden', 6, 'ashdune']]) {
+    await wear(cls, tier, zone); const r = await look(), n = cls + ' ' + tier + ': '; await shot(page, 'gear-glow-' + cls + tier); notes.push(n + (r.on * 100).toFixed(2) + '% of the picture lit, at most ' + r.most);
+    check(r.live && r.still === 0, n + 'the moment does not hold still: ' + r.still); check(r.off === 0, n + 'its light shows with the glow off: ' + r.off); check(r.clear === 0, n + 'see-through canvas: ' + r.clear); check(r.programs[0] === r.programs[1], n + 'programs ' + r.programs); check(!r.err, n + 'GL error ' + r.err);
+    if (tier === 12) { check(r.shine > 0 && r.on > 0.0005, n + 'no glow ' + JSON.stringify(r)); check(r.on < 0.05, n + 'glows all over ' + r.on); check(r.up > 0.9, n + 'darker, not lighter ' + r.up); } else check(r.on === 0, n + 'glows ' + JSON.stringify(r));
+  }
 });
 
 test('sound', async () => {

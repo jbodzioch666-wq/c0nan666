@@ -546,6 +546,7 @@
       var rock = D3.scenery.boulder(0.34, 70 + tier, { color: O.rock });
       rock.scale.set(1.15, 0.85, 1); rock.position.y = 0.1; rock.castShadow = rock.receiveShadow = true; g.add(rock);
       var mat = new T.MeshStandardMaterial({ color: O.col, emissive: O.emi, roughness: O.rough, metalness: O.metal });
+      if (tier > 8 && window.AFKPost) window.AFKPost.shine(mat, 0.4);   // (the last ores shine by themselves)
       var spots = [[-0.12, 0.3, 0.15, 0.3, 0.4], [0.1, 0.34, 0.1, -0.4, 0.2], [0.02, 0.36, -0.12, 0.2, -0.5], [0.22, 0.2, 0.18, -0.9, 0.6], [-0.25, 0.18, -0.05, 0.9, -0.3], [0.15, 0.28, -0.2, -0.3, -0.7]];
       for (var i = 0; i < spots.length; i++) {
         var s = spots[i], geo = D3.scenery.crystal(), m = new T.Mesh(geo, mat);

@@ -3,10 +3,16 @@
  *   AFKPost.create(R) -> { render(scene, cam), info(), dispose() }     scene3d.js draws its frame through it
  *   AFKPost.get() / set({ on })                                        the Menu's switch; a browser's, not a hero's (localStorage)
  *   AFKPost.beam(material)                                             light that lies on things (a sunbeam, a coloured window's pattern on the floor): it gets no glow
+ *   AFKPost.shine(material, k, own)                                    a solid thing that shines by itself (coals, a lantern's pane, runes): k 0..1 how strongly it glows at full light;
+ *                                                                      own: GLSL for its own light (a vec3), else its emissive (a MeshBasicMaterial: all of its colour). Returns the material.
+ *   AFKPost.lights(object)                                             shine for a ready piece's coals, lamp glass and candle flames, found by their materials
+ *                                                                      (shine) Call it last, when onBeforeCompile and customProgramCacheKey are set, and again on a clone (three copies neither).
  *
  * The scene is drawn into a target of our own that three.js takes for the screen (isXRRenderTarget): the same programs, the same tone mapping, the same colours as straight
  * to the canvas, so nothing is compiled again when the switch is thrown and the approved looks keep their colours.
  * What glows: only what is drawn as light. An additive material adds its own alpha to the target's, so alpha over 1 is light on top of the scene; a white wall stays at 1.
+ * A solid thing says it itself (shine): it writes alpha 1 + its own light. That is the same program with the switch on or off and for every other renderer: a canvas holds
+ * alpha to 1, so nothing there turns see-through and the portraits stay as they were. See-through materials are left alone (their alpha is what they cover).
  * The shadow is worked out at half size from the scene's own depth (Depthcrawl's way, RS-557), blurred without crossing edges. Until the passes' programs are ready, on a card
  * that can't draw into half-float targets, or after any error, the frame goes straight to the canvas as before.
  */
@@ -16,10 +22,12 @@
   try { var was = JSON.parse(localStorage.getItem(KEY) || 'null'); if (was && typeof was.on === 'boolean') set.on = was.on; } catch (e) { /* the default */ }
   var N = 5, GLOW = 0.5, EDGE = 0.16, REACH = 0.16;   // (glow's levels and strength, the edges' shade, how far a soft shadow reaches: about 30 cm)
 
+  var LIFT = '7.0';   // (a solid thing's cracks and panes are a few points wide where a flame is a cloud: how much brighter their glow may be)
+
   var VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   var FS = {
     // the light alone, its brightest most
-    pick: 'uniform sampler2D t; void main(){ vec4 q = texture2D(t, vUv); vec3 c = clamp(q.rgb, 0.0, 1.0); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c*c*smoothstep(0.45, 0.95, l)*smoothstep(0.12, 0.5, q.a - 1.0), 1.0); }',
+    pick: 'uniform sampler2D t; void main(){ vec4 q = texture2D(t, vUv); vec3 c = clamp(q.rgb, 0.0, 1.0); float l = max(c.r, max(c.g, c.b)), own = smoothstep(4.0, 9.0, q.a); gl_FragColor = vec4(c*c*mix(vec3(1.0), c, own)*smoothstep(0.45 - 0.25*own, 0.95 - 0.1*own, l)*smoothstep(0.12, 0.5, q.a - 1.0)*(1.0 + ' + LIFT + '*clamp((q.a - 9.0)/24.0, 0.0, 1.0)), 1.0); }',
     down: 'uniform sampler2D t; uniform vec2 p; void main(){ vec3 c = texture2D(t, vUv).rgb*4.0 + texture2D(t, vUv + p).rgb + texture2D(t, vUv - p).rgb + texture2D(t, vUv + vec2(p.x, -p.y)).rgb + texture2D(t, vUv + vec2(-p.x, p.y)).rgb; gl_FragColor = vec4(c/8.0, 1.0); }',
     up: 'uniform sampler2D t, b; uniform vec2 p; void main(){ vec3 c = vec3(0.0); for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) c += texture2D(t, vUv + vec2(float(x), float(y))*p).rgb*(x == 0 ? 2.0 : 1.0)*(y == 0 ? 2.0 : 1.0); gl_FragColor = vec4(texture2D(b, vUv).rgb + c/16.0*0.85, 1.0); }',
     shade: 'uniform sampler2D tD; uniform vec2 res; uniform float rad, pscale; uniform mat4 invP; float dep(vec2 u){ return textureLod(tD, u, 0.0).r; } vec3 at(vec2 u, float d){ vec4 v = invP*vec4(vec3(u, d)*2.0 - 1.0, 1.0); return v.xyz/v.w; }'
@@ -31,9 +39,32 @@
     soft: 'uniform sampler2D t, tD; uniform vec2 d; uniform mat4 invP; float z(vec2 u){ vec4 v = invP*vec4(vec3(u, textureLod(tD, u, 0.0).r)*2.0 - 1.0, 1.0); return v.z/v.w; }'
       + ' void main(){ float z0 = z(vUv), w = 1.0, a = texture2D(t, vUv).r; for (int i = -4; i < 5; i++){ if (i == 0) continue; vec2 u = vUv + d*float(i); float k = exp(-float(i*i)*0.09)*(1.0 - smoothstep(0.02, 0.08, abs(z(u) - z0))); a += textureLod(t, u, 0.0).r*k; w += k; } gl_FragColor = vec4(vec3(a/w), 1.0); }',
     // (bright things take less of the shadow: a flame is not darkened by the logs it stands on)
-    put: 'uniform sampler2D tS, tB, tA; uniform float glow, edge; void main(){ vec4 q = texture2D(tS, vUv); vec3 c = q.rgb; float a = mix(texture2D(tA, vUv).r, 1.0, smoothstep(0.75, 1.0, max(c.r, max(c.g, c.b)))*0.7); c *= a; c += texture2D(tB, vUv).rgb*glow*(1.0 - clamp(c, 0.0, 1.0)*0.8);'
+    // (a solid thing's own colours stay: its glow falls on what is round it)
+    put: 'uniform sampler2D tS, tB, tA; uniform float glow, edge; void main(){ vec4 q = texture2D(tS, vUv); vec3 c = q.rgb; float a = mix(texture2D(tA, vUv).r, 1.0, smoothstep(0.75, 1.0, max(c.r, max(c.g, c.b)))*0.7); c *= a; c += texture2D(tB, vUv).rgb*glow*(1.0 - clamp(c, 0.0, 1.0)*0.8)*(1.0 - 0.85*smoothstep(4.0, 9.0, q.a));'
       + ' c *= 1.0 - edge*smoothstep(0.35, 0.85, length(vUv - 0.5)); gl_FragColor = vec4(clamp(c, 0.0, 1.0), min(q.a, 1.0)); }'
   };
+
+  var SHONE = new WeakSet();   // (a clone's userData is a copy: that it says `shine` proves nothing)
+  // the solid things' own light, as the pick reads it: up to 0.5 over 1 as any light, from 8 over 1 on (where stacked flames never come) brighter up to 32; what the fog hides does not glow through it
+  function shine(m, k, own) {
+    var was = m.onBeforeCompile, key = m.customProgramCacheKey, keyed = key !== window.THREE.Material.prototype.customProgramCacheKey, U = { value: k };
+    own = own || (m.isMeshBasicMaterial ? 'outgoingLight' : 'totalEmissiveRadiance');
+    m.onBeforeCompile = function (sh, r) {
+      was.call(m, sh, r); sh.uniforms.uOwnLight = U;
+      sh.fragmentShader = 'uniform float uOwnLight;\n' + sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '#include <premultiplied_alpha_fragment>\n#ifdef OPAQUE\n  { vec3 oL = ' + own + '; float oK = min(max(oL.r, max(oL.g, oL.b))*uOwnLight, 1.0);\n'
+        + '#ifdef USE_FOG\n  oK *= 1.0 - fogFactor;\n#endif\n  gl_FragColor.a = 1.0 + smoothstep(0.03, 0.12, oK)*8.0 + max(oK, 0.0)*24.0*step(0.03, oK); }\n#endif');
+    };
+    m.customProgramCacheKey = function () { return (keyed ? key.call(m) : was.toString()) + '|shine:' + own; };
+    m.userData.shine = U; SHONE.add(m); m.needsUpdate = true; return m;
+  }
+  // a finished piece of furniture's coals, lit glass and candle flames (its strong emissives and plain bright flame colours), found by themselves
+  function lights(root) {
+    root.traverse(function (o) {
+      var m = o.isMesh && o.material; if (!m || Array.isArray(m) || m.transparent || m.blending !== window.THREE.NormalBlending || SHONE.has(m)) return; var c = m.isMeshBasicMaterial ? m.color : m.emissive; if (!c) return;
+      var hi = Math.max(c.r, c.g, c.b), lo = Math.min(c.r, c.g, c.b); if (m.isMeshBasicMaterial ? !m.map && hi > 0.8 && hi - lo > 0.4 : hi * m.emissiveIntensity > 0.6) shine(m, 0.28);
+    });
+    return root;
+  }
 
   function create(R) {
     var T = window.THREE, gl = R.getContext(), P = null, bad = null, frames = 0;
@@ -71,6 +102,18 @@
       R.setRenderTarget(P.scene); var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; R.setRenderTarget(P.down[0]); ok = ok && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
       if (!ok && !gl.isContextLost()) throw new Error('target not complete');
     }
+    // what the scene copies out of its own picture half way (the desert's hot air): the card can't copy from samples, so they are put together first, then laid into the texture
+    var copy = R.copyFramebufferToTexture, lay = null;
+    R.copyFramebufferToTexture = function (at, tex, level) {
+      if (!P || R.getRenderTarget() !== P.scene) return copy.call(R, at, tex, level);
+      R.initTexture(tex); var q = R.properties.get(P.scene), ms = q.__webglMultisampledFramebuffer, one = q.__webglFramebuffer, w = tex.image.width, h = tex.image.height, x = Math.floor(at.x), y = Math.floor(at.y), sc = gl.isEnabled(gl.SCISSOR_TEST);
+      if (sc) gl.disable(gl.SCISSOR_TEST);
+      if (ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, one); gl.blitFramebuffer(0, 0, P.w, P.h, 0, 0, P.w, P.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
+      if (!lay) lay = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, one); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, lay); gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, R.properties.get(tex).__webglTexture, 0);
+      gl.blitFramebuffer(x, y, x + w, y + h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms || one); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, ms || one); if (sc) gl.enable(gl.SCISSOR_TEST);
+    };
     function pass(m, rt) { P.quad.material = m; R.setRenderTarget(rt); R.render(P.qs, P.qc); }
 
     function draw(scene, cam) {
@@ -90,6 +133,7 @@
       frames++;
     }
     function free() {
+      if (lay) { gl.deleteFramebuffer(lay); lay = null; }
       if (!P) return; var p = P; P = null;
       [p.scene, p.a, p.b].concat(p.down, p.up).forEach(function (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); }); for (var k in p.M) p.M[k].dispose(); p.quad.geometry.dispose();
     }
@@ -110,6 +154,7 @@
     create: create,
     get: function () { return { on: set.on }; },
     set: function (o) { if (typeof o.on === 'boolean') set.on = o.on; try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { /* this visit only */ } },
+    shine: shine, lights: lights,
     beam: function (m) { var T = window.THREE; m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; return m; }
   };
 })();

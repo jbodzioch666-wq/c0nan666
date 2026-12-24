@@ -1301,7 +1301,7 @@ REGIONS.cultist = {
     const rock = yield* K.surface('templeStone', { rep: [1 / 2, 1 / 2], vc: true, metal: 0 });
     const rune = yield* K.surface('runes', { metal: 0, vc: true, glow: 0x9a48e8, glowK: 1.0 });
     const circ = yield* K.surface('circle', { metal: 0, glow: 0xa868ff, glowK: 1.5 });
-    const sig = circ.clone(); sig.emissive.setHex(0x86e060); sig.emissiveIntensity = 1.2;
+    const sig = AFKPost.shine(circ.clone(), 0.5); sig.emissive.setHex(0x86e060); sig.emissiveIntensity = 1.2;   // (its own light glows in the picture: Depthcrawl AFK)
     K.anim((t) => { const b = 0.5 + 0.5 * Math.sin(t * 0.7), c = 0.5 + 0.5 * Math.sin(t * 0.9 + 1.3); rune.emissiveIntensity = 0.45 + 0.6 * b * b; circ.emissiveIntensity = 0.9 + 0.8 * c; sig.emissiveIntensity = 0.7 + 0.7 * (0.5 + 0.5 * Math.sin(t * 0.55 + 2)); });
     const fa = (x, z) => ramp((z - ZW) / 1.2, 0.45) * (1 + 0.6 * Math.exp(-((x - CX) ** 2) / 4 - ((z - Z1) ** 2) / 2));
     yield;
@@ -2032,6 +2032,7 @@ function create(o) {
         if (p.cold) g.traverse(m => { const mt = m.material; if (!mt) return; if (mt.isMeshBasicMaterial && mt.color && mt.blending === T.AdditiveBlending) { const k = mt.color.r > mt.color.b ? 1 : 0; if (k) { const c2 = mt.clone(); c2.color.setRGB(mt.color.b * 0.6, mt.color.g * 0.8, mt.color.r); m.material = c2; } } if (mt.isSpriteMaterial) { const c2 = mt.clone(); c2.color.setRGB(0.45, 0.6, 1); m.material = c2; } if (mt.emissive && mt.emissive.r > mt.emissive.b * 2) { const c2 = mt.clone(); c2.emissive.setRGB(0.18, 0.3, 0.9); m.material = c2; } });
         // (Depthcrawl AFK) a fire burnt down to cook on: its flames `low` times as high, its glow with them - the pan, the ladle and the hands over it can be seen
         if (p.low) g.traverse(m => { const mt = m.material; if (!mt || mt.blending !== T.AdditiveBlending) return; if (m.isSprite) { const c2 = mt.clone(); c2.opacity *= p.low * 0.6; m.material = c2; } else m.scale.multiplyScalar(p.low); });
+        AFKPost.lights(g);   // (Depthcrawl AFK)
         own(g, { at: [x, p.y || 0, z], rot: p.rot, scale: p.scale, cast: true }); g.userData.idleJoin = true;
         if (g.userData.anim || g.userData.near) g.userData.idleMoves = true;
         if (p.blob && !Q.shadows && D3.blob) { const b = D3.blob(p.blob); b.position.set(x, 0.006, z); root.add(b); }   // (its material is the figures' own: release() spares it)
@@ -2242,6 +2243,7 @@ function create(o) {
         p = p || {}; if (!K.seen(x)) return null;
         const g = S.furn(kind); own(g, { at: [x, p.y || 0, z], rot: p.rot || 0, scale: p.scale || 0.5, cast: p.cast !== false }); g.userData.idleJoin = true;
         if (p.tint) g.traverse(m => { if (m.isMesh && m.material && m.material.color) { m.material = m.material.clone(); m.material.color.multiply(new T.Color(p.tint[0], p.tint[1], p.tint[2])); } });
+        AFKPost.lights(g);   // (Depthcrawl AFK)
         return g;
       },
       // a column of the dungeon's fluted shaft in a place's stone, on a plinth, under a capital: o { r (radius, 0.14 x), base, cap, seed, ao }
@@ -2329,12 +2331,12 @@ function create(o) {
       forge(x, z, o) {
         const g = new T.Group(), M = (geo, m, px, py, pz) => { const me = new T.Mesh(geo, m); me.position.set(px, py, pz); g.add(me); return me; };
         const box = (w, h, d, m, px, py, pz) => M(S.rbox(w, h, d, Math.min(0.025, Math.min(w, h, d) * 0.2)).clone(), m, px, py, pz);
-        const glowM = new T.MeshStandardMaterial({ color: 0x1a0a04, emissive: new T.Color(0xff6a20), emissiveIntensity: 1.6 });
+        const glowM = AFKPost.shine(new T.MeshStandardMaterial({ color: 0x1a0a04, emissive: new T.Color(0xff6a20), emissiveIntensity: 1.6 }), 0.5);   // (Depthcrawl AFK)
         box(0.98, 0.14, 0.88, o.stone, 0, 0.07, -0.05); box(0.9, 0.86, 0.8, o.stone, 0, 0.57, -0.05); box(0.96, 0.08, 0.86, o.stone, 0, 1.03, -0.05);
         box(0.4, 0.3, 0.05, glowM, 0, 0.42, 0.33);
         M(new T.TorusGeometry(0.22, 0.045, 10, 28, Math.PI), o.stone, 0, 0.57, 0.36); for (const sd of [-1, 1]) box(0.09, 0.32, 0.1, o.stone, sd * 0.22, 0.42, 0.36);
         M(new T.CylinderGeometry(0.2, 0.42, 0.42, 4, 1), o.stone, 0, 1.28, -0.05).rotation.y = Math.PI / 4; M(new T.CylinderGeometry(0.13, 0.15, 0.9, 24), o.stone, 0, 1.92, -0.05); M(new T.CylinderGeometry(0.17, 0.17, 0.07, 24), o.stone, 0, 2.38, -0.05);
-        const coal = new T.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.9, emissive: new T.Color(0xff4a10), emissiveIntensity: 0.5, flatShading: true });
+        const coal = new T.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.9, emissive: new T.Color(0xff4a10), emissiveIntensity: 0.5, flatShading: true }); AFKPost.shine(coal, 0.5);
         for (let i = 0; i < 9; i++) { const cc = M(new T.DodecahedronGeometry(0.035 + (i % 3) * 0.008, 0), coal, -0.16 + (i % 3) * 0.16 + (i * 0.37 % 0.05), 1.09, -0.12 + Math.floor(i / 3) * 0.09); cc.rotation.set(i, i * 2, i * 3); }
         const bg = new T.Group(); bg.position.set(-0.62, 0.55, 0.05); bg.rotation.set(0, 0, -0.3); g.add(bg);
         const add2 = (geo, m, px, py, pz) => { const me = new T.Mesh(geo, m); me.position.set(px, py, pz); bg.add(me); return me; };
@@ -2402,7 +2404,7 @@ function create(o) {
         if (o.tint) m.color.setRGB(o.tint[0], o.tint[1], o.tint[2]);
         if (ZT) m.color.multiply(ZT);
         if (Q.density > 0.5) { m.normalMap = surfTex(T, Sd, 'nrm', rep); m.normalScale.set(o.ns || 1, o.ns || 1); ts.push(m.normalMap); }
-        if (Sd.emi && o.glow) { m.emissiveMap = surfTex(T, Sd, 'emi', rep); m.emissive = new T.Color(o.glow); m.emissiveIntensity = o.glowK || 1; ts.push(m.emissiveMap); }
+        if (Sd.emi && o.glow) { m.emissiveMap = surfTex(T, Sd, 'emi', rep); m.emissive = new T.Color(o.glow); m.emissiveIntensity = o.glowK || 1; ts.push(m.emissiveMap); AFKPost.shine(m, 0.5); }   // (Depthcrawl AFK)
         if (o.env) { yield* envWarm(K.envTex()); m.envMap = K.envTex(); m.envMapIntensity = o.env; }
         for (const t of ts) { K.upload(t); yield; }
         return m;

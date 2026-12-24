@@ -414,7 +414,9 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 ## Glow and soft shadows (post3d.js, 2026-12-24)
 
 - Not tried on a real phone: how much it costs there is unknown (the Menu can switch it off).
-- Things that shine by their own material (the lantern's panes, Worldheart's cracks, lit windows of the market) get no glow of their own, only light drawn on top does.
+- At tier 12 the glow of the Pyromancer's, Cutpurse's, Stalker's and Hexbinder's gear is hardly seen (thin or dark threads); the Shieldwarden's, Bloodreaver's and Lanternbearer's is plain.
+- No glow of their own yet: the candles in the skulls of DC3D's bone heaps, a gem's or a jewel's inner light, dim castle windows (left out on purpose: not lamps or too small).
+- Drawn flames (additive) differ by a few pixels from one draw of the very same moment to the next; cause not looked for (the test `gear-glow` leaves them out).
 - In the forest and on snow the change is hardly seen. The soft shadow is worked out at half size: fine grass gets a little of it all over.
 - The three.js skills of majidmanzarpour/threejs-game-skills (MIT) have recipes worth trying: smoke that fades where it meets the ground, flowing noise for spells.
 

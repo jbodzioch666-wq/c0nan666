@@ -117,10 +117,10 @@
         }, function () { p.pend--; if (!p.dead && o.none) o.none(h); });
         return h;
       };
-      p.furn = function (kind, o) { o = o || {}; var h = holder(o); h.name = 'furn:' + kind; try { var g = S.furn(kind); g.scale.setScalar(0.5); if (o.tint) g.traverse(function (m) { if (m.isMesh && m.material && m.material.color) { m.material = m.material.clone(); m.material.color.multiply(new T.Color(o.tint[0], o.tint[1], o.tint[2])); } }); enter(g, h, o); } catch (e) { console.warn('place furn ' + kind + ': ' + (e && e.message)); } return h; };
+      p.furn = function (kind, o) { o = o || {}; var h = holder(o); h.name = 'furn:' + kind; try { var g = S.furn(kind); g.scale.setScalar(0.5); if (o.tint) g.traverse(function (m) { if (m.isMesh && m.material && m.material.color) { m.material = m.material.clone(); m.material.color.multiply(new T.Color(o.tint[0], o.tint[1], o.tint[2])); } }); AFKPost.lights(g); enter(g, h, o); } catch (e) { console.warn('place furn ' + kind + ': ' + (e && e.message)); } return h; };
       p.piece = function (kind, o) {
         o = o || {}; var h = holder(o); h.name = 'piece:' + kind;
-        try { var g = S.prop(kind, o.seed || 1, {}), ud = g.userData, ph = (o.seed || 1) * 1.37;
+        try { var g = AFKPost.lights(S.prop(kind, o.seed || 1, {})), ud = g.userData, ph = (o.seed || 1) * 1.37;
           if (ud.anim) p.anims.push(function (t) { if (h.visible) ud.anim(t, ph); }); if (ud.near) p.anims.push(function (t, dt) { if (h.visible) ud.near(t, ph, 9, dt); });
           enter(g, h, o); } catch (e) { console.warn('place piece ' + kind + ': ' + (e && e.message)); }
         return h;

@@ -294,7 +294,7 @@
     function artPiece(name, tier, temper, tint) {
       var G = artGeo(name); if (!G) return null;
       var g = new T.Group(), Tl = TOOLS[name]; g.name = 'afkArt:' + name;
-      if (Tl && Tl.glow) { var gm = new T.Mesh(G.all, restMat().clone()); gm.material.emissive = new T.Color(Tl.glow); gm.material.emissiveIntensity = 0.8; g.add(gm); }
+      if (Tl && Tl.glow) { var gm = new T.Mesh(G.all, restMat().clone()); gm.material.emissive = new T.Color(Tl.glow); gm.material.emissiveIntensity = 0.8; if (window.AFKPost) window.AFKPost.shine(gm.material, 0.4); g.add(gm); }
       else if (tint) { if (G.rest) g.add(new T.Mesh(G.rest, Tl && Tl.wood ? woodMat(tier) : restMat())); if (G.metal) g.add(new T.Mesh(G.metal, metalMat(tier, temper))); }
       else g.add(new T.Mesh(G.all, restMat()));
       g.traverse(function (m) { if (m.isMesh) { m.castShadow = true; m.userData.afkOwn = true; } });

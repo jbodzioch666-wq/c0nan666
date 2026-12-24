@@ -231,12 +231,13 @@
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float g = smoothstep(0.05, 0.13, afkH) * (1.0 - smoothstep(0.13, 0.24, afkH)) * (1.0 - afkCut) * smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(vBP.y * 5.1 + vBP.x * 9.0 + sin(vBP.z * 11.0))) * (0.72 + 0.28 * sin(uT * 0.9 + vBP.y * 4.0 + vBP.x * 7.0)) * (1.0 - 0.6 * smoothstep(0.9, 1.8, vBP.y)); totalEmissiveRadiance += uGlow * g * 0.55;'
           + ' float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.5); totalEmissiveRadiance += uShine * (1.0 - afkCut) * (vec3(0.16, 0.34, 0.34) * fr + diffuseColor.rgb * 0.05); }');
     };
-    m.customProgramCacheKey = function () { return 'afkBark1'; }; return m;
+    m.customProgramCacheKey = function () { return 'afkBark1'; };
+    return S.glow ? AFKPost.shine(m, 0.5) : m;
   }
   function leafMat(T, S, tx) {
     var t = S.leaf.tint, m = new T.MeshLambertMaterial({ map: tx.leaf, color: new T.Color(t[0], t[1], t[2]).multiplyScalar(0.52), alphaTest: 0.42, side: T.DoubleSide, vertexColors: true }); m.name = 'afkLeaf';
-    // (the edges of the leaves are cut by the picture's samples (MSAA), not by whole pixels; the canvas behind keeps its own alpha)
-    m.alphaToCoverage = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.ZeroFactor; m.blendSrcAlpha = T.OneFactor; m.blendDstAlpha = T.OneFactor;
+    // (the edges of the leaves are cut by the picture's samples (MSAA), not by whole pixels; the canvas behind keeps its own alpha; the greater of the two, not their sum: over 1 is light to post3d.js, and pale leaves glowed)
+    m.alphaToCoverage = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.ZeroFactor; m.blendSrcAlpha = T.OneFactor; m.blendDstAlpha = T.OneFactor; m.blendEquationAlpha = T.MaxEquation;
     var U = { uT: { value: 0 }, uTr: { value: S.leaf.tr } }; m.userData.U = U;
     m.onBeforeCompile = function (sh) {
       Object.assign(sh.uniforms, U);
