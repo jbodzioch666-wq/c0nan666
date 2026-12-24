@@ -164,6 +164,7 @@
     if (!scene) return;
     scene.setHero(heroSpec());
     if (scene.setCompanion) scene.setCompanion(v.pet ? Object.assign({ coat: coatOf(v.pet.fam) }, v.pet) : null);
+    if (scene.setMount && window.AFKMount) scene.setMount(window.AFKMount.chosen(S));
     noteView(pv);
     ctxShown = c;
     scene.setContext(c);

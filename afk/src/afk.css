@@ -278,6 +278,11 @@ label { color: var(--dim); font-size: 12px; display: inline-flex; align-items: c
 .ctiles { display: flex; flex-direction: column; gap: 5px; }
 .ctile { display: flex; align-items: center; gap: 9px; padding: 4px 6px; border-radius: 4px; background: rgba(0, 0, 0, .18); }
 .ctile div { display: flex; flex-direction: column; min-width: 0; }
+.ctilew { display: flex; align-items: center; gap: 9px; padding: 4px 6px; border-radius: 4px; background: rgba(0, 0, 0, .18); }
+.ctilew div { display: flex; flex-direction: column; min-width: 0; }
+.ctilew b { font-size: 13px; color: var(--faint); font-weight: 600; } .ctilew.got b { color: #9fd0f0; } .ctilew small { font-size: 11px; }
+.ctile .mtb, .ctilew .mtb { margin-left: auto; flex: none; white-space: nowrap; }
+.ctile.out, .ctilew.out { box-shadow: 0 0 0 1px var(--gold) inset; }
 .ctile b { font-size: 13px; color: var(--faint); font-weight: 600; }
 .ctile small { font-size: 11px; }
 .ctile.got b { color: var(--text); } .ctile.got.mount b { color: #9fd0f0; } .ctile.got.trophy b { color: var(--gold2); }

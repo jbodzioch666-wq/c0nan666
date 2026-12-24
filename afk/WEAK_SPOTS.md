@@ -414,3 +414,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Things that shine by their own material (the lantern's panes, Worldheart's cracks, lit windows of the market) get no glow of their own, only light drawn on top does.
 - In the forest and on snow the change is hardly seen. The soft shadow is worked out at half size: fine grass gets a little of it all over.
 - The three.js skills of majidmanzarpour/threejs-game-skills (MIT) have recipes worth trying: smoke that fades where it meets the ground, flowing noise for spells.
+
+## Mounts by the hero (mount3d.js, 2026-12-24)
+
+- First stage: two of the twenty can be seen (Bramble Stag, Lamplit Destrier). The other eighteen have no "Ride out with" button yet.
+- Picking a mount takes the banner from the realm's hall back to the hero; a hero indoors or in a delve just then shows it only at the next open place.
+- In the delves no mount is shown (their floors were not tried). In Brinewrack Reach, whose place lies under water, it stands on the sea floor like the hero.
+- Against a very big foe (sea troll, frost giant) the mount's head is behind the foe; at skinning in the reeds its legs are in them. On a phone the antlers go under the cards at skinning.
+- A mount stands: it looks about, crops, dozes, breathes, moves ears and tail; it never takes a step or lifts a hoof. The Destrier's hooves are one piece with its legs.
+- The stag keeps the elk kit's low head detail (small dark eyes); in strong light single points of its mane glitter.

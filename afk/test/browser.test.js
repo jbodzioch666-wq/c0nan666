@@ -2876,6 +2876,37 @@ test('work-home', async () => {
     check(await p.evaluate(() => !AFKBenchWork.info().shown), 'a bench left');
   } finally { await c.close(); }
 });
+// the mount by the hero (mount3d.js): which one, where, kept through a reload, gone indoors, nothing left behind
+test('mount', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Rider', cls: 'warden' }); AFK.guideHide(__afk.state, true); });
+  await prep(page, 5, 1);
+  const go = (t) => page.evaluate((t) => { const S = __afk.state; AFK.clearTasks(S); return AFK.setTask(S, t); }, t), mt = () => page.evaluate(() => __afk.scene.info().mount);
+  const count = () => page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/afkMount/.test(o.name)) n++; }); return { lights: __afk.scene.info().lights, kids: n }; });
+  await go({ type: 'fight', zone: 'bramblewood' }); await waitStage(page, true); await sleep(500);
+  check(await mt() === null, 'a mount without owning one'); const before = await count();
+  await page.evaluate(() => __afk.ui.page('hero')); check(await page.$eval('#page', (e) => /No mount yet/.test(e.textContent)), 'the Hero page without a mount');
+  const apart = async (key, name) => {
+    await waitFn(page, (k) => { const m = __afk.scene.info().mount; return m && m.key === k && m.shown && !m.building; }, key, 40000);
+    const r = await page.evaluate(() => { const i = __afk.scene.info(), D = window.THREE, out = { m: i.mount, hits: [] }, b = i.mount.box;
+      const box = (o) => { const v = new D.Vector3(), q = new D.Box3(); o.updateMatrixWorld(true); o.traverse((m) => { if (!m.isMesh || !m.visible || !m.layers.isEnabled(0) || !m.geometry.attributes.position) return; const P = m.geometry.attributes.position; for (let k = 0; k < P.count; k += 41) { if (m.getVertexPosition) m.getVertexPosition(k, v); else v.fromBufferAttribute(P, k); q.expandByPoint(v.applyMatrix4(m.matrixWorld)); } }); return q; };
+      const F = __afk.scene.figures(); for (const k in F) if (F[k]) { const q = box(F[k]); if (q.min.x < b[1][0] && q.max.x > b[0][0] && q.min.z < b[1][2] && q.max.z > b[0][2]) out.hits.push([k, q.min.toArray(), q.max.toArray()]); } out.n = Object.keys(F).filter((k) => F[k]).length; return out; });
+    check(r.m.name === name && Math.abs(r.m.box[0][1]) < 0.02 && r.m.box[1][1] > 0.8 && r.m.box[1][1] < 1.4, 'the mount: ' + JSON.stringify(r.m)); check(r.n >= 1 && !r.hits.length, 'the mount stands in a figure: ' + JSON.stringify(r)); notes.push('mount ' + key + ': ready ' + r.m.readyMs + ' ms, longest step ' + r.m.step + ' ms');
+  };
+  // the stag, just found: out at once. Then the war's horse, chosen on the Collection page
+  await page.evaluate(() => { __afk.state.collection.bramblewood_mount = { n: 1, t: 10 }; }); await apart('bramblewood_mount', 'Bramble Stag'); await shot(page, '62-mount-stag');
+  await page.evaluate(() => { __afk.state.realm.mounts.push('war_hearth'); __afk.ui.page('collection'); });
+  await waitFn(page, () => document.querySelectorAll('#page .mtb').length === 2); check(await page.evaluate(() => document.querySelector('#page .ctile.out .mtb').textContent === 'Leave at home' && /Bramble Stag is out/.test(document.querySelector('#page .mline').textContent)), 'the Collection marks the one that is out');
+  await page.click('#page .mtb[data-k="war_hearth"]'); await waitFn(page, () => !!document.querySelector('#page .ctilew.out')); await page.evaluate(() => document.querySelector('#page .ctilew.out').scrollIntoView({ block: 'center' })); check(await page.evaluate(() => __afk.scene.info().ctx.mode === 'fight') || (await sleep(900), await page.evaluate(() => __afk.scene.info().ctx.mode === 'fight')), 'the banner stays in the hall'); await shot(page, '62-mount-page');
+  await page.evaluate(() => __afk.ui.page('hero')); check(await page.$eval('#page', (e) => /Lamplit Destrier is out with you/.test(e.textContent)), 'the Hero page names it'); await apart('war_hearth', 'Lamplit Destrier'); await shot(page, '62-mount-destrier');
+  // a reload keeps the choice; indoors it is gone, in the woods it is back
+  await page.evaluate(() => { const d = AFK.deserialize(AFK.serialize(__afk.state)); if (d.settings.mount !== 'war_hearth') throw new Error('not in the save text'); __afk.save(); }); await page.reload(); await waitFn(page, () => !!(window.__afk && window.__afk.scene && window.__afk.state)); await waitStage(page, true); await apart('war_hearth', 'Lamplit Destrier');
+  await page.evaluate(() => { if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); const S = __afk.state; S.bag.ore1 = 50; }); check((await go({ type: 'craft', recipe: 'bar1' })).ok, 'the smelting'); await waitFn(page, () => __afk.scene.info().region === 'afkSmithy' && __afk.scene.info().sceneryReady); check(!(await mt()).shown, 'a horse in the smithy');
+  await go({ type: 'gather', node: 'log1' }); await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'afkGrove' && i.sceneryReady && i.mount.shown; }); await sleep(600); await shot(page, '62-mount-grove');
+  // left at home: nothing of it stays
+  await page.evaluate(() => __afk.ui.page('collection')); await page.click('#page .ctilew.out .mtb'); await waitFn(page, () => __afk.scene.info().mount === null && __afk.state.settings.mount === 'none'); await page.evaluate(() => __afk.ui.page('hero'));
+  await go({ type: 'fight', zone: 'bramblewood' }); await waitStage(page, true); await sleep(500); const after = await count(); check(after.lights === before.lights && !after.kids, 'left behind: ' + JSON.stringify([before, after]));
+});
 test('view-place', async () => {
   await ensure();
   await workHero(page, 'warden');
