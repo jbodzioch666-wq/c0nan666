@@ -61,7 +61,7 @@
     aetherwood: { r: 0.15, h: 4.2, tp: 0.7, lobes: [5, 0.09, 0.3], flare: [0.8, 0.15, 5], wob: 0.09, rep: [1, 0.75], relief: 0.004, nk: 0.7, shine: 1,
       bough: { n: 20, y0: 1.2, el: 0.8, len: 0.95, droop: 0.9, gn: 0.1, r: 0.026 }, sub: 5, leaf: { n: 2, s: [0.38, 0.32], hang: 0.75, tr: 0.9, tint: [1, 1.03, 1.03] },
       low: [[-0.2, 1.0, 0.85, 0.5], [0.4, 1.15, 0.75, 0.45], [-0.9, 0.95, 0.85, 0.5], [-1.7, 1.15, 0.8, 0.55]] },
-    worldroot: { r: 0.27, h: 3.6, tp: 0.45, lobes: [6, 0.17, 0.42], flare: [0.75, 0.2, 6], wob: 0.06, rep: [1, 0.62], relief: 0.013, nk: 1, limb: 0.65, glow: [0.62, 0.2, 0.04],
+    worldroot: { r: 0.27, h: 3.6, tp: 0.45, lobes: [6, 0.17, 0.42], flare: [0.75, 0.2, 6], wob: 0.06, rep: [1, 0.62], relief: 0.013, nk: 1, limb: 0.65, glow: [1.5, 0.62, 0.1],
       bough: { n: 24, y0: 1.2, el: 0.5, len: 1.15, droop: 0.6, gn: 0.2, r: 0.06 }, sub: 6, leaf: { n: 3, s: [0.4, 0.34], hang: 0.6, tr: 0.5, tint: [1, 1, 1] },
       low: [[-0.2, 0.95, 0.95, 0.3], [0.42, 1.15, 0.85, 0.25], [-0.85, 0.95, 0.95, 0.35], [-1.7, 1.1, 0.9, 0.4]] }
   };
@@ -228,7 +228,7 @@
         .replace('#include <map_fragment>', '#include <map_fragment>\n afkH = texture2D(roughnessMap, vRoughnessMapUv).r; afkCut = smoothstep(0.3, 0.7, vC.z);\n diffuseColor.rgb *= 0.74 * mix(0.62, 1.12, smoothstep(0.1, 0.75, afkH)); diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(tCut, vC.xy).rgb * 0.8, afkCut);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, afkCut * 0.9));')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.8, afkCut);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float g = pow(1.0 - smoothstep(0.0, 0.16, afkH), 2.0) * (1.0 - afkCut) * smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(vBP.y * 5.1 + vBP.x * 9.0 + sin(vBP.z * 11.0))) * (0.72 + 0.28 * sin(uT * 0.9 + vBP.y * 4.0 + vBP.x * 7.0)) * (1.0 - 0.6 * smoothstep(0.9, 1.8, vBP.y)); totalEmissiveRadiance += uGlow * g * 0.55 * clamp(dot(diffuseColor.rgb, vec3(0.33)) * 26.0, 0.0, 1.0);'
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float g = smoothstep(0.05, 0.13, afkH) * (1.0 - smoothstep(0.13, 0.24, afkH)) * (1.0 - afkCut) * smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(vBP.y * 5.1 + vBP.x * 9.0 + sin(vBP.z * 11.0))) * (0.72 + 0.28 * sin(uT * 0.9 + vBP.y * 4.0 + vBP.x * 7.0)) * (1.0 - 0.6 * smoothstep(0.9, 1.8, vBP.y)); totalEmissiveRadiance += uGlow * g * 0.55;'
           + ' float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.5); totalEmissiveRadiance += uShine * (1.0 - afkCut) * (vec3(0.16, 0.34, 0.34) * fr + diffuseColor.rgb * 0.05); }');
     };
     m.customProgramCacheKey = function () { return 'afkBark1'; }; return m;
@@ -334,17 +334,27 @@
       if (!tier) { free(cur); cur = null; return; }
       if (!cur || cur.tier !== tier) next = start(tier);
     }
+    // while it grows: its shaders are asked for with a stand-in triangle, its pictures sent as they are decoded
+    function early(s, R, cam) {
+      if (!s.pics) {
+        s.pics = s.tx.list.slice(); s.sent = []; var g0 = new T.Group();
+        [[s.bark, 'aC', 3], [s.leaf, 'aS', 2]].forEach(function (q) { var B = new Bag(q[2]); for (var i = 0; i < 3; i++) B.v(i, i % 2, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0); B.i.push(0, 1, 2); var g = B.geo(T, q[1]), m = new T.InstancedMesh(g, q[0], 1); m.castShadow = m.receiveShadow = true; s.geos.push(g); g0.add(m); });
+        try { R.compile(g0, cam, scene); } catch (e) { /* asked for again when it has grown */ } g0.children.forEach(function (m) { m.dispose(); }); return;
+      }
+      if (!window.AFKPics) return;
+      s.pics = s.pics.filter(function (t) { if (t.userData.ok !== 1) return true; s.sent.push(t); return false; }); if (s.sent.length) window.AFKPics.send(R, s.sent);
+    }
     // a few ms of the building, then its shaders and pictures, then it is shown
     function work(R, cam, busy) {
-      var s = next; if (!s || busy) return;
+      var s = next; if (!s || busy && cur) return;   // (the first wood of a place: the place waits for it)
       var t0 = performance.now(), r;
       if (s.it) {
-        try { do { var t1 = performance.now(); r = s.it.next(); s.top = Math.max(s.top, performance.now() - t1); } while (!r.done && r.value !== 'wait' && performance.now() - t0 < 5); if (r.done) s.it = null; } catch (e) { console.warn('trees: ' + (e && e.stack || e)); s.it = null; s.failed = true; }
-        s.ms += performance.now() - t0; return;
+        try { do { var t1 = performance.now(); r = s.it.next(); s.top = Math.max(s.top, performance.now() - t1); } while (!r.done && r.value !== 'wait' && performance.now() - t0 < (cur ? 5 : 8)); if (r.done) s.it = null; } catch (e) { console.warn('trees: ' + (e && e.stack || e)); s.it = null; s.failed = true; }
+        s.ms += performance.now() - t0; if (s.tx && s.it) early(s, R, cam); return;
       }
-      if (!s.asked) { s.asked = true; s.root.updateMatrixWorld(true); try { s.wait = Array.from(R.compile(s.root, cam, scene)); } catch (e2) { s.wait = []; } s.askT = performance.now(); s.pics = s.tx ? s.tx.list.slice() : []; return; }
+      if (!s.asked) { s.asked = true; s.root.updateMatrixWorld(true); try { s.wait = Array.from(R.compile(s.root, cam, scene)); } catch (e2) { s.wait = []; } s.askT = performance.now(); if (!s.pics) s.pics = s.tx ? s.tx.list.slice() : []; return; }
       if (s.tx) { if (s.tx.list.some(function (t) { return !t.userData.ok; }) && t0 - s.askT < 8000) return; }
-      var P = window.AFKPics, late = t0 - s.askT > 8000; if (P && !late) { if (!P.linked(R, s.wait) || !P.send(R, s.pics)) return; }
+      var P = window.AFKPics, late = t0 - s.askT > 8000; if (P && !late) { if (!P.linked(R, s.wait) || !P.send(R, (s.sent || []).concat(s.pics))) return; }
       s.ready = true; s.buildMs = Math.round(performance.now() - s.t0); if (cur) old.push(cur); cur = s; next = null; scene.add(s.root); s.root.visible = false;
     }
     function frame(dt, v) {

@@ -319,3 +319,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - On a phone the hood and all that is right of the forge lie behind the quest card or outside the picture; the fire and the ash hole are seen.
 - Colours given in code are taken as they are (colour management is off in the game): a grey of 0.4 comes out light. Look before trusting a number.
 - Going to and fro between smithing and mining leaves one geometry a round on the card; it did before the smithy too, not searched for.
+
+## The trees of woodcutting (2026-12-23)
+
+- The banner shows trunks up to about two metres and the low boughs of the trees behind: a whole crown is never seen, so height and outline (the tall ironbark, the cone of the starpine) tell little; bark, wood and leaves do.
+- The grass, the rocks and the hanging vines of the clearing are the same for every wood (the vines are green beside ghostwood too).
+- The chips in the air are the scene's square flecks in the wood's colour, no splinters; the chips on the earth are real wedges.
+- The notch is as deep as the bit goes in and stays so: the tree is never felled, a new action does not close it.
+- Worldroot: the roots are lobes of the trunk with a bark picture of roots over them; close to, some of them are flat. Its glow is faint by daylight.
+- Without its file a wood is the plain oak of before (told once in the console), whatever the tier.

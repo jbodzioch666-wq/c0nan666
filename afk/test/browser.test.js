@@ -2488,6 +2488,41 @@ test('work-fps', async () => {
 // one playing; through a whole stroke the planted ankles stay where they stand (0.002), both fists reach the haft (0.03;
 // 0.075 in the 0.16 s of the strike itself, where a broad body's right arm cannot follow yet), no elbow is straight or knee bent back; the stroke lands with the bit at the trunk's bark (0.02; the old keys bury the head 0.14 deep); and
 // with AFKMotion.off the old keys are back, the pose still reaching
+// woodcutting: the tree is of the wood that is cut (trees3d.js): each of the twelve its own, its bark where the axe lands, changed with the tier and freed with the place
+test('trees', async () => {
+  await ensure();
+  await workHero(page, 'warden');
+  const before = await page.evaluate(() => __afk.scene.info().lights), bad = [], seen = [], times = [];
+  await page.evaluate(() => { const S = __afk.state; S.hero.lvl = 90; for (const k in S.trades) S.trades[k].lvl = 90; });
+  for (let t = 1; t <= 12; t++) {
+    await page.evaluate((t) => { AFK.clearTasks(__afk.state); const r = AFK.setTask(__afk.state, { type: 'gather', node: 'log' + t }); if (!r.ok) throw new Error(r.why); }, t);
+    await waitFn(page, (t) => { const i = __afk.scene.info(); return i.sceneryReady && i.region === 'afkGrove' && i.trees && i.trees.tier === t && i.trees.shown && !i.trees.building; }, t, 30000);
+    const q = await page.evaluate(() => {
+      const s = __afk.scene, i = s.info(), roots = s.scene.children.filter((o) => /^afkTrees:/.test(o.name)), tr = AFKWork.TRADES.woodcutting.tree, D = AFKTrees.DIR, m = roots[0].getObjectByName('afkTree:main:bark'), ray = new THREE.Raycaster(), face = [];
+      // (the bark along the axe's line, at the heights the eight heroes strike)
+      if (m) for (const y of [0.18, 0.25, 0.33, 0.4]) { ray.set(new THREE.Vector3(tr.x + D.x * 0.6, y, tr.z + D.z * 0.6), new THREE.Vector3(-D.x, 0, -D.z)); const h = ray.intersectObject(m, false)[0]; face.push(h ? 0.6 - h.distance - tr.r : null); }
+      return { t: i.trees, lights: i.lights, roots: roots.map((o) => o.name), face };
+    });
+    seen.push(q.t.wood); times.push(q.t.readyMs);
+    if (q.t.fallback || q.t.failed) bad.push(t + ': ' + JSON.stringify(q.t));
+    if (q.roots.length !== 1 || q.roots[0] !== 'afkTrees:' + q.t.wood) bad.push(t + ': in the scene ' + q.roots);
+    if (q.lights !== before) bad.push(t + ': lights ' + before + ' -> ' + q.lights);
+    if (!q.face.length || q.face.some((d) => d == null || d < -0.02 || d > 0.03)) bad.push(t + ' ' + q.t.wood + ': the bark is off the axe by ' + q.face.map((d) => d == null ? d : d.toFixed(3)));
+  }
+  check(!bad.length, bad.join(' | '));
+  const want = await page.evaluate(() => AFKTrees.WOODS.join()), names = await page.evaluate(() => AFK_DATA.TIERS.map((t) => String(t.wood).toLowerCase()).join());
+  check(seen.join() === want && want === names, 'the woods: ' + seen + ' / ' + names);
+  // a blow lands in the wood and leaves its notch
+  await waitWork(page, 'woodcutting');
+  await waitFn(page, () => { const n = __afk.scene.info().trees.notch; return n && n.k > 0; }, null, 20000);
+  await shot(page, '81-trees-worldroot');
+  await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'ore1' }); });
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'construct' && i.sceneryReady; }, null, 30000);
+  const z = await page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^afkTree/.test(o.name)) n++; }); return { n, trees: __afk.scene.info().trees, lights: __afk.scene.info().lights }; });
+  check(!z.n && !z.trees && z.lights === before, 'left behind: ' + JSON.stringify(z));
+  notes.push('trees: ready after ' + times.join(', ') + ' ms');
+});
+
 test('chop-motion', async () => {
   await ensure();
   const bad = [];

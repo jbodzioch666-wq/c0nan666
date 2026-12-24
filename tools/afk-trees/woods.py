@@ -34,7 +34,7 @@ SEED = {'bark': 4100, 'cut': 5100, 'spray0': 6100, 'spray1': 7100, 'fall': 8100}
 # what is picked and how it is toned (2_pack.py): tone the bark's mean colour, crack [r, g, b, how much] the colour in its cracks, leaf the gain on the sprays
 PICK = {
  'birch': dict(bark=4101, crop=(0.1, 0.02, 0.93, 0.98), tone=(222, 220, 212), con=1.05, flat=0.5, hp=0.9, bump=3, rough=0.8, cut=5101, sprays=['spray0_6100', 'spray0_6102', 'spray1_7102'], fall=8101, by={'spray1_7102': (0.82, 0.95, 0.75)}),
- 'ash': dict(bark=4110, tone=(122, 112, 98), sat=0.7, cut=5111, sprays=['spray0_6110', 'spray0_6111', 'spray0_6112'], fall=8111, leaf=(1.15, 1.12, 1.0)),
+ 'ash': dict(bark=4110, tone=(90, 81, 71), sat=0.8, cut=5111, sprays=['spray0_6110', 'spray0_6111', 'spray0_6112'], fall=8111, leaf=(1.15, 1.12, 1.0)),
  'yew': dict(bark=4120, tone=(120, 60, 42), sat=0.75, cut=5120, sprays=['spray0_6121', 'spray0_6120', 'spray1_7121'], fall=8120, leaf=(0.95, 1.0, 0.95)),
  'ironbark': dict(bark=4132, tone=(62, 70, 80), sat=0.75, cut=5130, sprays=['spray0_6130', 'spray0_6131', 'spray1_7132'], fall=8130),
  'bloodwood': dict(bark=4142, tone=(60, 44, 42), crack=(150, 12, 22, 0.85), cut=5140, sprays=['spray0_6141', 'spray1_7141', 'spray1_7140'], fall=8141, leaf=(1.25, 1.1, 1.1), cutk=(1.5, 1.3, 1.3)),
