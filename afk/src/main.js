@@ -117,7 +117,7 @@
     var t = S.tasks[0];
     if (t && t.type === 'fight') return { mode: 'fight', zone: t.zone };
     if (t && t.type === 'gather') { var N = D.NODES[t.node]; return atHome({ mode: 'work', trade: N.trade, tier: N.tier, node: t.node }); }
-    if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return atHome({ mode: 'work', trade: R.trade, tier: R.tier }); }
+    if (t && t.type === 'craft') { var R = D.RECIPES[t.recipe]; return atHome({ mode: 'work', trade: R.trade, tier: R.tier, kind: R.trade === 'cooking' || R.trade === 'alchemy' ? String(R.out).replace(/\d+$/, '') : undefined }); }
     return null;   // no task: the place stays as it was
   }
   // the room of the hero's own house a trade is worked in (house3d.js says which), or null: no such room, not built, the house not open yet
