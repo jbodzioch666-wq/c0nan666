@@ -103,15 +103,17 @@
         K: { d: 0.06, ln: 0.18, tw: 0.06, hy: 0.03, g: [-0.06, 0.5, 0.16], v: [0.3, 0.0, 0.95] }
       },
       track: [[-1.0, 'R'], [-0.5, 'W', 'io'], [-0.14, 'S', 'in'], [0, 'H', 'in'], [0.14, 'K', 'out'], [0.62, 'R', 'io']] },
-    herbalism: { tool: 'sickle', lh: 'rod', kind: 'strike', n: 2, at: null,
+    herbalism: { clip: 'reap', contact: 'H', tool: 'sickle', lh: 'rod', pole: [1, 0.35, 0.05], kind: 'strike', n: 2, at: null,
       base: { d: 0.2, ln: 0.5, hx: 0.3, f: KNEEL, a: [0, -1, 0] },
       keys: {
         R: { g: [-0.12, 0.25, 0.28], v: [0.35, 0.45, 0.82], l: [0.08, 0.18, 0.34] },
         W: { tw: -0.15, g: [-0.15, 0.23, 0.33], v: [0.45, 0.3, 0.84], l: [0.07, 0.17, 0.35] },
         H: { tw: 0.12, p: [0.02, 0.15, 0.3], v: [0.82, 0.25, 0.5], l: [0.07, 0.17, 0.33] },
-        K: { tw: 0.1, g: [-0.04, 0.24, 0.22], v: [0.6, 0.5, 0.6], l: [0.14, 0.3, 0.2] }
+        K: { tw: 0.1, g: [-0.04, 0.24, 0.22], v: [0.6, 0.5, 0.6], l: [0.14, 0.3, 0.2] },
+        // (beside the recorded clip only the left hand's places are read: the stems held over the cut, laid aside, the next taken)
+        CR: { l: [0.12, 0.245, 0.29] }, CW: { l: [0.105, 0.27, 0.3] }, CH: { l: [0.105, 0.25, 0.305] }, CK: { l: [0.185, 0.225, 0.285] }
       },
-      track: [[-1.1, 'R'], [-0.45, 'W', 'io'], [0, 'H', 'in'], [0.35, 'K', 'out'], [0.9, 'R', 'io']] },
+      track: [[-1.1, 'R'], [-0.45, 'W', 'io'], [0, 'H', 'in'], [0.35, 'K', 'out'], [0.9, 'R', 'io']], ctrack: [[-1.1, 'CR'], [-0.5, 'CW', 'io'], [0.06, 'CH', 'io'], [0.45, 'CK', 'io'], [0.9, 'CR', 'io']] },
     // fishing with a rod from the bank: the rod back over the right shoulder, flicked forward, the line and float fly out and land
     // on the water; a wait with small twitches while the float bobs; the bite, a strike upward (the impact: the catch, a splash at
     // the float), the reel wound and the float back at the tip. bd: the rod's bend (m at the tip; + bows toward the line)
@@ -754,7 +756,7 @@
     }
     // the keys of a moment of a recorded clip (seconds around the impact, or of a loop its share): what the clip does not say - the left hand's own place - is still the trade's track
     function trackAt(S, C, t, kt) {
-      var tr = S.track, x = S.kind === 'loop' ? t / C.last : t, i = 0; x = Math.max(tr[0][0], Math.min(tr[tr.length - 1][0], x));
+      var tr = S.ctrack || S.track, x = S.kind === 'loop' ? t / C.last : t, i = 0; x = Math.max(tr[0][0], Math.min(tr[tr.length - 1][0], x));
       while (i < tr.length - 2 && x >= tr[i + 1][0]) i++;
       kt.a = tr[i][1]; kt.b = tr[i + 1][1]; kt.w = ease(Math.max(0, Math.min(1, (x - tr[i][0]) / Math.max(1e-6, tr[i + 1][0] - tr[i][0]))), tr[i + 1][2]); return kt;
     }
@@ -923,7 +925,7 @@
     function takeKit(K2, S, C, O, P, M) {
       var ik = C.name + ':' + (P ? P.name + ':' + P.c[1].toFixed(4) : '-') + ':' + (K2.bodyN || 0);
       if (M.imp && M.imp.k === ik) return;
-      var kk = fullKey(S, S.kind === 'loop' ? S.track[0][1] : S.at || S.track[0][1], K2.sz), I = gripOf(kk, P) || { g: [0, 0, 0], v: [0, 0, 1], f: [0, -1, 0], x: [1, 0, 0] };
+      var kk = fullKey(S, S.kind === 'loop' ? S.track[0][1] : S.at || S.contact || S.track[0][1], K2.sz), I = gripOf(kk, P) || { g: [0, 0, 0], v: [0, 0, 1], f: [0, -1, 0], x: [1, 0, 0] };
       I.p = kk.p || I.g; I.k = ik; M.imp = I; M.tab = null; M.tabs = []; M.job = null; M.ti = 0; M.D = [0, 0, 0]; M.dy = 0; M.corr = [];
       if (C.free) return;
       var n0 = natFist(K2, O, takeBody(K2, O, C.takes[0], 0, M, 0)), h = I.g[1] - n0[1], sink = Math.max(-0.045, Math.min(0, h * 0.5));
@@ -945,7 +947,7 @@
       if (C.kind === 'loop') {   // (a saw in its kerf: the fist's way along the handle's own line, the line where the work has it)
         var n1 = M.corr[i].s, s = (g[0] - n1[0]) * I.v[0] + (g[1] - n1[1]) * I.v[1] + (g[2] - n1[2]) * I.v[2]; v = I.v; f = I.f; g = [I.g[0] + v[0] * s, I.g[1] + v[1] * s, I.g[2] + v[2] * s];
       } else if (!C.free) {
-        w = t < 0 ? smooth01((t + 0.3) / 0.3) : 1; for (k = 0; k < 3; k++) g[k] += M.corr[i][k] * w; g[1] += M.dy;
+        w = t < 0 ? smooth01((t + 0.3) / 0.3) : C.ease ? 1 - smooth01(t / C.ease) : 1; for (k = 0; k < 3; k++) g[k] += M.corr[i][k] * w; g[1] += M.dy;   // (ease: a cut that is drawn on and not planted: the correction eased out again before the next stroke)
         if (C.plant) { w = t >= 0 ? 1 : 1 - smooth01((t - C.first) / C.plant); for (k = 0; k < 3; k++) g[k] += (I.g[k] - g[k]) * w; }
         w = t < 0 ? smooth01((t + 0.05) / 0.05) : 1 - smooth01((t - (C.stick || 0)) / 0.1); v = norm(lerpA(v, I.v, w)); f = norm(lerpA(f, I.f, w)); f = norm(cross(v, cross(f, v)));
       } else if (M.twitch) { v = norm([v[0], v[1] + M.twitch, v[2]]); f = norm(cross(v, cross(f, v))); }
@@ -1407,7 +1409,7 @@
           K2.arm[0].err = MT ? clipHand(Hd, O, r.arms[0], 0, rt, dr0, G.e0, th0, MT.tab, MT.kt.t) : Hd.put(O, r.arms[0], 0, rt, dr0, elbow(K2.arm[0]), th0); if (fr0) wq.setFromUnitVectors(V1.set(0, 1, 0), Hd.line(0, V2)); setGripQuat(K2.gR, wq); }
         if (lt && Hd.has(1)) {
           var lv = GL ? GL.v : P && P.two && G ? G.v : S.lh === 'rod' ? [0, 1, 0] : null;
-          var pole1 = V2C ? [1, -0.45, -0.25] : elbow(K2.arm[1]);   // (a hand at the work beside a recorded clip: its elbow out at the side, clear of the trunk)
+          var pole1 = V2C ? S.pole || [1, -0.45, -0.25] : elbow(K2.arm[1]);   // (a hand at the work beside a recorded clip: its elbow out at the side, clear of the trunk)
           if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), pole1);
           else if (S.lh === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), pole1);
           if (wq2) setGripQuat(K2.gL, wq2);

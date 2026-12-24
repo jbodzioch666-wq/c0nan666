@@ -1,0 +1,26 @@
+{
+  "name": "reap",
+  "about": "cutting herbs low down with a sickle, crouched: four reaches and draws (herbalism)",
+  "source": "cmu/bvh",
+  "fps": 120,
+  "credit": "CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu; NSF EIA-0196217; BVH conversion by B. Hahne), subject 77 takes 7 and 8 (poking at and investigating a thing on the ground)",
+  "kind": "strike",
+  "first": -1.1,
+  "last": 0.9,
+  "beat": 1.5,
+  "face": ["fist", 1.6],
+  "takes": [
+    {"file": "77_08", "at": 5.12, "face": ["fist", 4.45, 4.93, 5.12, 5.42], "time": [[-1.1, -0.67], [-0.28, -0.19], [0, 0], [0.4, 0.3], [0.9, 0.46]]},
+    {"file": "77_07", "at": 1.95, "face": ["fist", 1.46, 1.78, 1.95, 2.12], "time": [[-1.1, -0.55], [-0.28, -0.18], [0, 0], [0.4, 0.17], [0.9, 0.29]]},
+    {"file": "77_08", "at": 1.68, "face": ["fist", 1.45, 1.5, 1.75, 1.9], "time": [[-1.1, -0.28], [-0.28, -0.17], [0, 0], [0.4, 0.17], [0.9, 0.27]]},
+    {"file": "77_07", "at": 2.64, "face": ["fist", 2.26, 2.5, 2.64, 2.8], "time": [[-1.1, -0.36], [-0.28, -0.14], [0, 0], [0.4, 0.15], [0.9, 0.21]]}
+  ],
+  "hand": "r",
+  "v": [0.82, 0.25, 0.5],
+  "a": [0, -1, 0],
+  "dir": [[-1.1, [0.4, 0.4, 0.82]], [-0.5, [0.45, 0.25, 0.86]], [-0.2, [0.62, 0.22, 0.75]], [0, [0.82, 0.25, 0.5]], [0.3, [0.75, 0.35, 0.56]], [0.9, [0.4, 0.4, 0.82]]],
+  "stick": 0,
+  "ease": 0.8,
+  "blend": 0.3,
+  "tol": 0.006
+}
