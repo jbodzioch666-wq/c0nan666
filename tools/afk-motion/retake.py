@@ -23,6 +23,7 @@ Recipe (clips/*.json):
   dir     [[t, [x, y, z]] ...] or, where the forearm says nothing, the handle's way itself;  out [[t, x] ...] its lean sideways (- right)
   v, a    the handle at the impact and the roll axis (as in work3d's keys);  stick  seconds the head stays where it struck
   air     [[t, [x, y, z]] ...] metres the fists are moved off their recorded way (a bare-headed man's hands pass where the game's hats are)
+  ease    seconds after the blow in which the small correction that brought the fist to the work is let go again (absent: kept to the stroke's end)
   by      [[t, share, [x, y, z]] ...] the fists drawn that share of the way to a place beside the head joint (metres), where the performer's went behind his head
   elbow   {l | r: [share, [x, y, z]]} an elbow drawn that share to one side of the chest (where 'by' moved the fists, the performer's side no longer fits)
   grow    the fist's way from its impact place made larger; body: the hips' and chest's own swing (from their mean) made larger
@@ -180,7 +181,7 @@ def main():
         f = X['fi']; i5 = max(0, i0 - 3); print('%s: %d keys; impact fist %s m, coming in at %.1f m/s; fist height %.2f..%.2f; heels up to %.0f / %.0f deg%s' % (takes[-1]['src'], len(keys), np.round(f[i0], 2), np.linalg.norm(f[i0] - f[i5]) * 120 / max(1, i0 - i5), f[:, 1].min(), f[:, 1].max(), np.degrees(ch['fl'][:, 4].max()), np.degrees(ch['fr'][:, 4].max()), '; handle rise %s' % np.round(X['e'][::12]).astype(int).tolist() if 'e' in X else ''))
     ax = a0 / np.linalg.norm(a0); top = float(T[int(np.argmax(S[0]['fi'][:i0 + 1, 1]))]) if i0 else first
     meta = dict(v=2, name=rc['name'], credit=rc['credit'], kind=rc['kind'], first=first, last=last, beat=rc['beat'], leg=round(leg, 4), arm=round(arm, 4), a=rnd(ax), strike=top, top=top, n={k: CH[0][k].shape[1] for k in names})
-    for k in ('stick', 'near', 'far', 'fish', 'free', 'ease', 'kneel'):
+    for k in ('stick', 'near', 'far', 'fish', 'free', 'ease'):
         if k in rc: meta[k] = rc[k]
     meta['takes'] = takes; os.makedirs(out, exist_ok=True); path = os.path.join(out, rc['name'] + '.js')
     head = '/* Depthcrawl AFK - afk/art/motion/%s.js: %s\n * Made by tools/afk-motion/retake.py from %s.\n * Do not edit: change the recipe (tools/afk-motion/clips/%s.json) and run it again. */\n' % (rc['name'], rc['about'], rc['credit'], rc['name'])

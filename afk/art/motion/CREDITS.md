@@ -5,8 +5,8 @@
   Licence: **CC0 1.0 Universal** (public domain dedication; the pack's own `License.txt`). No attribution is required;
   it is given here and in the file's header all the same. Only the pelvis, chest, head and stance come from the clip;
   the swing of the axe and both arms are made by the recipe (`tools/afk-motion/clips/chop.json`) and the game's own IK.
-- `pick.js` (mining), `hammer.js` (smithing), `saw.js` (woodworking), `rod.js` (fishing): made by `tools/afk-motion/retake.py` from takes
-  80_71, 80_71, 62_03 and 80_12 of the **Carnegie Mellon University Motion Capture Database** (mocap.cs.cmu.edu), in the BVH
+- `pick.js` (mining), `hammer.js` (smithing), `saw.js` (woodworking), `rod.js` (fishing), `reap.js` (herbalism), `skin.js` (skinning): made by
+  `tools/afk-motion/retake.py` from takes 80_71, 80_71, 62_03, 80_12, 77_07 with 77_08, and 139_06 of the **Carnegie Mellon University Motion Capture Database** (mocap.cs.cmu.edu), in the BVH
   conversion by Bruce Hahne. CMU's terms: "This dataset of motions is free for all uses."; "You may include this data in commercially-sold
   products, but you may not resell this data directly, even in converted form." So these files belong to the game and are not to be
   sold or offered as motion data. The text CMU asks for: *The data used in this project was obtained from mocap.cs.cmu.edu. The database

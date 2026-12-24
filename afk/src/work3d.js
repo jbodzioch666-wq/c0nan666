@@ -103,7 +103,7 @@
         K: { d: 0.06, ln: 0.18, tw: 0.06, hy: 0.03, g: [-0.06, 0.5, 0.16], v: [0.3, 0.0, 0.95] }
       },
       track: [[-1.0, 'R'], [-0.5, 'W', 'io'], [-0.14, 'S', 'in'], [0, 'H', 'in'], [0.14, 'K', 'out'], [0.62, 'R', 'io']] },
-    herbalism: { clip: 'reap', contact: 'H', tool: 'sickle', lh: 'rod', pole: [1, 0.35, 0.05], kind: 'strike', n: 2, at: null,
+    herbalism: { clip: 'reap', contact: 'H', tool: 'sickle', lh: 'rod', pole: [1, 0.7, 0.3], kind: 'strike', n: 2, at: null,
       base: { d: 0.2, ln: 0.5, hx: 0.3, f: KNEEL, a: [0, -1, 0] },
       keys: {
         R: { g: [-0.12, 0.25, 0.28], v: [0.35, 0.45, 0.82], l: [0.08, 0.18, 0.34] },
@@ -128,7 +128,7 @@
         Q: { d: 0.02, ln: 0.0, tw: -0.04, hx: 0.1, g: [-0.07, 0.6, 0.17], v: [0.02, 0.76, 0.65], bd: 0.32 }
       },
       track: [[-2.0, 'C'], [-1.74, 'F', 'in'], [-1.56, 'L', 'out'], [-1.1, 'W', 'io'], [-0.1, 'W'], [0, 'S', 'in'], [0.3, 'Q', 'out'], [0.62, 'Q'], [0.9, 'C', 'io']] },
-    skinning: { tool: 'skinknife', lh: 'flat', kind: 'strike', n: 3, at: 'H',
+    skinning: { clip: 'skin', tool: 'skinknife', lh: 'flat', hide: true, pole: [1, 1, 0.7], kind: 'strike', n: 3, at: 'H',
       base: { d: 0.2, ln: 0.55, hx: 0.3, f: KNEEL, a: [-1, 0, 0] },
       keys: {
         R: { g: [-0.08, 0.25, 0.28], v: [0.3, -0.45, 0.84], l: [0.09, 0.255, 0.34] },
@@ -1266,6 +1266,7 @@
       var P = K2.tool, G = mixGrip(gripOf(A, P), gripOf(B, P), w);
       var eye = A.l === 'eye' || B.l === 'eye';
       var Lt = eye ? null : (A.l && B.l ? lerpA(A.l, B.l, w) : A.l || B.l);
+      if (Lt && S.hide && lastHide && lastHide.k) Lt = [Lt[0], Lt[1] + lastHide.l[1] * lastHide.k, Lt[2] + lastHide.l[2] * lastHide.k];   // (on the hide as it lies)
       var GL = (A.lp || B.lp) && K2.off ? mixGrip(gripOf(A, K2.off, 'l'), gripOf(B, K2.off, 'l'), w) : null;
       key.ln += Math.sin(Tm * 2.1) * 0.012;   // (a breath while holding)
 
@@ -1411,7 +1412,11 @@
           var lv = GL ? GL.v : P && P.two && G ? G.v : S.lh === 'rod' ? [0, 1, 0] : null;
           var pole1 = V2C ? S.pole || [1, -0.45, -0.25] : elbow(K2.arm[1]);   // (a hand at the work beside a recorded clip: its elbow out at the side, clear of the trunk)
           if (lv) K2.arm[1].err = G && G.e1 && K2.mo && K2.mo.tab ? clipHand(Hd, O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), G.e1, null, K2.mo.tab, K2.mo.kt.t) : Hd.put(O, r.arms[1], 1, lt, new T.Vector3().fromArray(lv).applyQuaternion(qO), pole1);
-          else if (S.lh === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), pole1);
+          if (S.hide && V2C) {   // (a low beast: the hand stays over it as far down as the arm goes, never locked straight)
+            var a1 = r.arms[1], sh1 = a1.sh.getWorldPosition(new T.Vector3()), e1 = a1.el.getWorldPosition(new T.Vector3()), mx1 = (sh1.distanceTo(e1) + e1.distanceTo(a1.hand.getWorldPosition(new T.Vector3()))) * 0.95, d1 = lt.distanceTo(sh1);
+            stat.over = Math.max(0, d1 - mx1); if (d1 > mx1) lt.sub(sh1).multiplyScalar(mx1 / d1).add(sh1);
+          }
+          if (!lv && S.lh === 'flat') K2.arm[1].err = Hd.flat(O, r.arms[1], 1, lt, V3.set(0, -1, 0), pole1);
           if (wq2) setGripQuat(K2.gL, wq2);
         }
         O.updateMatrixWorld(true);
@@ -1447,6 +1452,56 @@
     }
     // where the hero stands for a trade: the key's working end on the station, turned as the trade wants
     // (at {x, z}: a station of its own - the house's bench, its anvil - in place of the trade's place)
+    // the carcass as it came to lie (it falls another way each time): its skin is read once and the hero stands where the
+    // flank stands highest nearest the usual spot, the knife's point in its near side, the left hand on what lies under it
+    var lastHide = null;
+    function hidePts(o, most) {
+      var P = [], v = new T.Vector3(), l = [], n = 0; o.updateMatrixWorld(true);
+      o.traverse(function (m) { var a = m.isMesh && m.visible && (m.layers.mask & 1) && m.geometry && m.geometry.attributes.position; if (a) { l.push(m); n += a.count; } });
+      var st = Math.max(1, Math.floor(n / most));
+      l.forEach(function (m) { for (var a = m.geometry.attributes.position, i = 0; i < a.count; i += st) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); if (isFinite(v.x)) P.push([v.x, v.y, v.z]); } });
+      return P;
+    }
+    function hideAt(station, st, rot, S, pc, sz) {
+      var H = station.hide || (station.hide = { }), i, k; lastHide = H;
+      if (!station.fig || !station.fig.ready) return;
+      if (!H.set || H.sz !== sz) {
+        // (u across, w ahead of the usual contact, in the hero's own directions; cells of 4 cm: the highest and the nearest skin of each)
+        var c = Math.cos(rot), s = Math.sin(rot), C = 0.04, ls = fullKey(S, 'R', sz).l, key = function (u, w) { return Math.round(u / C) + ',' + Math.round(w / C); };
+        var top, best = null, topAt = function (u, w) { var a = 0, x, z; for (x = -1; x < 2; x++) for (z = -1; z < 2; z++) a = Math.max(a, top[key(u + x * C, w + z * C)] || 0); return a; };
+        var turned = function (P, y) { var a = Math.cos(y), b = Math.sin(y); return P.map(function (p) { var dx = p[0] - station.x, dz = p[2] - station.z; return [station.x + dx * a + dz * b, p[1], station.z - dx * b + dz * a]; }); };
+        var read = function (P) {
+          var near = {}, b0 = null, k, i, j; top = {};
+          P.forEach(function (p) {
+            var dx = p[0] - st.x, dz = p[2] - st.z, u = dx * c - dz * s, w = dx * s + dz * c, a = key(u, w); if (!(top[a] >= p[1])) top[a] = p[1];
+            if (p[1] > 0.05 && p[1] < 0.26) { a = Math.round(u / C); if (!(near[a] <= w)) near[a] = w; }
+          });
+          for (k = -11; k <= 11; k++) {
+            var w0 = near[k]; if (w0 == null || Math.abs(w0) > 0.45) continue;
+            var u0 = k * C, cost = Math.hypot(u0, w0) * 0.35, y = 0; for (i = -2; i <= 4; i++) for (j = 1; j <= 6; j++) y += Math.min(0.24, top[key(u0 + i * C, w0 + j * C)] || 0); cost += (0.24 - y / 42) * 4;   // (the trunk, not a paw or an antler)
+            for (i = -5; i <= 5; i++) if (near[k + i] != null) cost += Math.max(0, w0 - 0.02 - near[k + i]) * 0.6;   // (legs and head that would lie in the hero)
+            var hu = u0 - pc[0], hw = w0 - pc[2], over = 0, x, z;   // (the camera looks from +z: no high back between it and the hero)
+            for (x = -3; x <= 3; x++) for (z = 2; z <= 14; z++) { var ax = x * C, az = z * C; over = Math.max(over, topAt(hu + ax * c - az * s, hw + ax * s + az * c) - 0.45 * (sz || 1)); }
+            cost += over * 5;
+            if (!b0 || cost < b0.cost) b0 = { cost: cost, u: u0, w: w0 + (topAt(u0, w0 + 0.06) < 0.16 ? 0.06 : 0.02) };
+          }
+          return b0;
+        };
+        if (!H.set) {
+          if (!(station.calm >= 40)) return;
+          H.pts = hidePts(station.fig.h.object3D, 3000);
+          // (nobody has seen it yet: it is turned to lie with its flank to the hero)
+          var yaw = 0; for (k = 0; k < 16; k++) { var b1 = read(turned(H.pts, k * Math.PI / 8)); if (b1 && (!best || b1.cost < best.cost - 1e-6)) { best = b1; yaw = k * Math.PI / 8; } }
+          station.fig.h.object3D.rotation.y += yaw; H.pts = turned(H.pts, yaw);
+        }
+        H.set = true; H.sz = sz; best = read(H.pts);
+        H.u = best ? best.u : 0; H.w = best ? best.w : 0; H.l = [0, 0, 0];
+        // the left hand: straight down on the skin, a little further in where there is none under it yet
+        if (best) for (k = 0; k <= 6; k++) { var lw = ls[2] - pc[2] + k * 0.025, ty = topAt(H.u + ls[0] - pc[0], H.w + lw); if (ty > 0.09) { H.l = [0, Math.max(-0.14, Math.min(0.06, ty + 0.008 - ls[1])), k * 0.025]; break; } }
+      }
+      var cs = Math.cos(rot), sn = Math.sin(rot);
+      st.x += H.u * cs + H.w * sn; st.z += -H.u * sn + H.w * cs; H.k = 1;
+    }
     function place(trade, station, rot0, sz, at) {
       var S = motion(trade); if (!S || S.at == null) return null;
       // (fishing: on the bank, facing where the float lands)
@@ -1460,7 +1515,7 @@
       var st = at || STATION[trade];
       if (at) trade = '';
       if (trade === 'mining' && station) st = { x: station.x - 0.22, z: station.z + 0.04 };
-      if (trade === 'skinning' && station) st = { x: station.x - 0.13, z: station.z };
+      if (trade === 'skinning' && station) { st = { x: station.x - 0.13, z: station.z }; hideAt(station, st, rot, S, pc, sz); }
       var cs = Math.cos(rot), sn = Math.sin(rot);
       if (S.tree) {
         // the edge bites the trunk: the trunk's middle lies past the edge, along its face
@@ -1477,6 +1532,7 @@
         pose: stat.pose, dt: stat.dt || 0, clip: stat.clip || null, take: K2 && K2.mo && K2.mo.tabs ? [K2.mo.ti, K2.mo.tabs.filter(Boolean).length] : null, tableMs: stat.tableMs || 0, tableTop: stat.tableTop || 0, table: !!(fig && fig.afkWork && fig.afkWork.mo && fig.afkWork.mo.tab && fig.afkWork.tk >= 1), deep: (function () { var K9 = fig && fig.afkWork, F9 = K9 ? bodyFit(fig, K9.r) : null; return F9 ? [armIn(F9, K9.r.arms[0]), armIn(F9, K9.r.arms[1])] : null; })(), key: stat.key, t: stat.t, err: stat.err || null, phase: stat.phase, blend: +blend.toFixed(2), impacts: stat.impacts, tip: stat.tip,
         tool: K2 && K2.tool ? { name: K2.tool.name, key: tt.key, tier: tt.tier, temper: tt.temper, art: !!K2.tool.art, shown: K2.tool.g.visible } : null,
         off: K2 && K2.off ? { name: K2.off.name, art: !!K2.off.art } : (S && S.off && stat.pose ? { name: S.off, art: false, missing: true } : null),
+        hide: S && S.hide && lastHide && lastHide.set ? { u: +lastHide.u.toFixed(3), w: +lastHide.w.toFixed(3), l: lastHide.l.map(function (x) { return +x.toFixed(3); }), k: +lastHide.k.toFixed(2) } : null,
         fish: K2 && K2.fl && K2.fl.on ? { phase: K2.fl.phase || null, float: [+K2.fl.pos.x.toFixed(3), +K2.fl.pos.y.toFixed(3), +K2.fl.pos.z.toFixed(3)], water: WATER_Y, at: [STATION.fishing.x, STATION.fishing.z] } : null,
         clothes: S && stat.pose ? { trade: trade, chest: CLOTHES[trade].fam, hat: K2 && K2.hat ? CLOTHES[trade].hat : null, tilt: K2 && K2.hat ? K2.hat.tilt || 0 : 0, apron: K2 && K2.apron ? CLOTHES[trade].apron : null } : null,
         art: Object.assign({}, ART_ST)

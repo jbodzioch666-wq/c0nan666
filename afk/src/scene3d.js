@@ -511,7 +511,8 @@
         if (!f) return;
         f.h.object3D.position.set(0.95, 0, -0.05); f.h.object3D.rotation.y = -Math.PI / 2 + 0.9;
         f.onReady = function () { f.h.play('death', { dmg: 2, maxHp: 10, from: [0, 1] }); };
-        station = { key: key, fig: f, x: 0.95, z: -0.05 };
+        station = { key: key, fig: f, x: 0.95, z: -0.05, calm: 0, wait: 0 };   // (the hero begins when it lies there; not waited for longer than 8 s)
+        f.h.object3D.visible = false;
         return;
       }
       var O = ORE[tier - 1] || ORE[0], g = new T.Group();
@@ -999,7 +1000,7 @@
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         // (in a place: the trade or the small motion the hero is about there, hp.trade)
         if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1 } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
-        else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash, cast: function () { if (SN) SN.fishCast(pan(hero)); } });
+        else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && !(station && station.fig && station.calm < 40 && (station.wait += dt) < 8) && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash, cast: function () { if (SN) SN.fishCast(pan(hero)); } });
       }
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
       if (lk > 0) lampL.position.copy(tmpS);
@@ -1011,7 +1012,11 @@
         pet.h.object3D.visible = show;
         if (show) { pet.h.object3D.position.set(PET_POS.x, 0, PET_POS.z); pet.h.update(dt); }
       }
-      if (station && station.fig) station.fig.h.update(dt);
+      if (station && station.fig) {
+        // (the quarry has lain there a while: its fall is worked out unseen in the first moments, 4 s of it over 40 frames, and only then is it shown)
+        if (station.fig.ready && station.calm < 41) { for (var cq = 0; cq < 6; cq++) station.fig.h.update(1 / 60); if (++station.calm === 41) station.fig.h.object3D.visible = true; }
+        else station.fig.h.update(dt);
+      }
       // the foe
       if (foe) {
         var fo = foe.h.object3D, fxp = foeX(foe);

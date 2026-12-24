@@ -2542,7 +2542,8 @@ test('chop-motion', async () => {
 test('trade-motion', async () => {
   await ensure();
   const FIST = 0.0123, SLIDE = 0.012, DEEP = 0.0172, TURN = 60, bad = [];   // (2.5 cm; 2.4 cm: a foot that lifts its heel; degrees a 1/60 s, hands and shoulders, as chop-motion counts them; 3.5 cm into the fitted trunk: under the clothes)
-  const TASKS = { mining: ['pick', { type: 'gather', node: 'ore1' }], smithing: ['hammer', { type: 'craft', recipe: 'bar1' }], woodworking: ['saw', { type: 'craft', recipe: 'plank1' }], fishing: ['rod', { type: 'gather', node: 'fish1' }] };
+  const TASKS = { mining: ['pick', { type: 'gather', node: 'ore1' }], smithing: ['hammer', { type: 'craft', recipe: 'bar1' }], woodworking: ['saw', { type: 'craft', recipe: 'plank1' }], fishing: ['rod', { type: 'gather', node: 'fish1' }],
+    herbalism: ['reap', { type: 'gather', node: 'herb1' }], skinning: ['skin', { type: 'gather', node: 'skin1' }] };
   const some = (k) => opt(k) ? opt(k).split(',') : null, TR = some('trades');
   for (const cls of some('cls') || CLS) {
     await workHero(page, cls);
