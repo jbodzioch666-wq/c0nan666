@@ -1572,6 +1572,7 @@ REGIONS.afkTannery = {
     K.prop('rack', 1.05, -0.35, { seed: 2, rot: -0.3, scale: 0.8 }); yield;
     K.furn('ltable', 0.72, 0.25, { rot: -0.25, scale: 0.38 }); yield;
     K.prop('sacks', 1.75, 0.1, { seed: 6, scale: 0.65 }); K.prop('barrel', -0.85, -0.45, { seed: 2, scale: 0.6 }); yield;
+    if (window.AFKBenchWork) yield* window.AFKBenchWork.place(K, 'leatherworking');
   }
 };
 REGIONS.afkLoom = {
@@ -1581,6 +1582,7 @@ REGIONS.afkLoom = {
     K.furn('ltable', 0.8, 0.05, { rot: -0.25, scale: 0.42 }); yield;
     K.furn('stool', 0.35, -0.35, { scale: 0.45 }); K.furn('candle', 1.02, -0.05, { y: 0.39, scale: 0.4 }); yield;
     K.furn('cask', 1.75, -0.45, { scale: 0.42 }); yield;
+    if (window.AFKBenchWork) yield* window.AFKBenchWork.place(K, 'tailoring');
   }
 };
 REGIONS.afkStill = {
@@ -1608,6 +1610,7 @@ REGIONS.afkJeweller = {
     K.furn('rtable', 0.82, 0.05, { scale: 0.42 }); yield;
     K.furn('candle', 0.98, -0.05, { y: 0.36, scale: 0.35 }); K.furn('chest', 1.6, -0.45, { rot: -0.3, scale: 0.38 }); yield;
     K.anvil(-0.55, -0.45, { rot: 0.4, wood: t.wood, iron: t.iron, scale: 0.4 }); yield;
+    if (window.AFKBenchWork) yield* window.AFKBenchWork.place(K, 'jewelcrafting');
   }
 };
 /* (Depthcrawl AFK, v2) zones that share a region get a place of their own: the region's diorama in the zone's tint, air and hazard.
