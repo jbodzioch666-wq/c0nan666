@@ -154,7 +154,7 @@
   function placeData(c) {
     var now = performance.now(), id = c.id + ':' + (c.trade || '') + ':' + (c.node || ''), d; if (id === pdId && now - pdAt < 300 && !ui.placeDirty) return;
     pdId = id; pdAt = now; ui.placeDirty = false;
-    d = ui.placeData(c.id); if (d && c.trade) { d.work = c.trade; if (!c.preview) { d.node = c.node; d.tier = c.tier; d.kind = c.kind; } }   // (what is worked there: its bench stands ready)
+    d = ui.placeData(c.id); if (d && c.trade) { d.work = c.trade; if (!c.preview) { d.node = c.node; d.tier = c.tier; d.kind = c.kind; } if (c.slot) d.slot = c.slot; }   // (what is worked there: its bench stands ready)
     scene.placeData(d);
   }
   function syncScene(v) {

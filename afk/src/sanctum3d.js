@@ -12,6 +12,8 @@
  *                                       held up (tip: where that is) and over the piece
  *   AFKSanctum.hold(group)              the runestone in the hand (work3d.js): its glow
  *   AFKSanctum.info()                   (tests) { place, tier, piece, col }
+ *   AFKSanctum.CHAMBER, .home(me, tier, slot)   its pieces and stuffs for the tower of the hero's own house (house_library3d.js): the wall with an arch in it
+ *                                       (E below), the figure, stone, plinth, cases, candles one by one; home: each frame it is seen, what is worked there -> its light
  *
  * The room, in metres (a man is 1.75; the group is scaled U; x to the right, +z toward us): an ellipse round C0, its wall nearest at the back.
  * The stone is held up at x 1.26, z -0.12 (work3d's STATION), the hero left of it; the plinth is under and right of his hands (PL), the floor's
@@ -35,7 +37,7 @@
     const T = me.T, [hex, k] = ESS[TIER - 1], c = new T.Color(hex), s = c.clone().convertLinearToSRGB();   // (the lines' own shader writes to the screen as it is)
     me.u.uC.value.copy(s).multiplyScalar(k); me.u.uTier.value = TIER - 1; me.vial.color.copy(c).multiplyScalar(0.55); me.vial.emissive.copy(c).multiplyScalar(0.5 * k);
     me.motes.forEach((m) => { m.uniforms.uCol.value.copy(c).multiplyScalar(1.5 * k); m.uniforms.uCol2.value.copy(c).multiplyScalar(0.7 * k); });
-    if (me.lamp) me.lamp.L.color.copy(c).lerp(new T.Color(1, 1, 1), 0.25);
+    me.tint = c.clone().lerp(new T.Color(1, 1, 1), 0.25); if (me.lamp) me.lamp.L.color.copy(me.tint);
     for (const n in me.pieces) me.pieces[n].visible = n === (PIECE[SLOT] || 'blade'); me.tier = TIER; me.piece = PIECE[SLOT] || 'blade';
   }
 
@@ -85,29 +87,32 @@
   const phiX = (x) => Math.asin((x - C0[0]) / RA), WIN = { x: 4.35, w: 0.72, y0: 0.98, y1: 2.72 };
   const by = (B, x, off, fn) => { const p = wall(phiX(x), off); B.at(p.x, 0, p.z, p.ry, fn); };
   // (how much of the candles' and of the window's light a spot has)
-  const near = (x, z) => 0.5 + 0.34 * bell(x, z, 1.7, -0.6, 2.4, 2.2) + 0.3 * bell(x, z, -0.7, -3.3, 1.9, 1.7) + 0.26 * bell(x, z, 3.6, -3.0, 1.8, 2.0) + 0.24 * bell(x, z, 6.0, -2.2, 1.5, 1.6);
+  const nearT = (x, z) => 0.5 + 0.34 * bell(x, z, 1.7, -0.6, 2.4, 2.2) + 0.3 * bell(x, z, -0.7, -3.3, 1.9, 1.7) + 0.26 * bell(x, z, 3.6, -3.0, 1.8, 2.0) + 0.24 * bell(x, z, 6.0, -2.2, 1.5, 1.6);
 
-  function* shell(B) {
-    const T = B.T, span = 1.95, big = (r, y0, y1, m, k, step) => { const n = 60, P = [], UV = [], I = [], q = (y1 - y0) / step | 0; for (let j = 0; j <= q; j++) for (let i = 0; i <= n; i++) { const p = wall(-span + 2 * span * i / n, -r), y = y0 + (y1 - y0) * j / q; P.push(p.x, y, p.z); UV.push(i * 0.4, y); if (i && j) { const a = j * (n + 1) + i; I.push(a - n - 2, a - n - 1, a - 1, a - n - 1, a, a - 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals(); B.geo(m, g, 0, 0, 0, 0, 0, 0, null, { fix: true, col: [k, k, k] }); };
-    big(0.05, 0, H, 'cut', 0.35, 0.8);   // (the mortar, behind the stones)
+  // (E, the house's: { near(x, z): how light it is where, arch: { x, w, h }: a way through the wall, cols: [x], sky: false: no vault })
+  function* shell(B, E) {
+    E = E || {}; const near = E.near || nearT, A = E.arch, ap = A && phiX(A.x), gap = (p, w) => { const q = wall(ap), a = Math.sign(p.x - q.x) * Math.hypot(p.x - q.x, p.z - q.z), far = Math.abs(a) + w / 2, nr = Math.max(Math.abs(a) - w / 2, A.w / 2); return [far - nr, Math.sign(a) * (far + nr) / 2]; };
+    const T = B.T, span = 1.95, big = (r, y0, y1, m, k, step) => { const n = 60, P = [], UV = [], I = [], q = (y1 - y0) / step | 0; for (let j = 0; j <= q; j++) for (let i = 0; i <= n; i++) { const p = wall(-span + 2 * span * i / n, -r), y = y0 + (y1 - y0) * j / q; P.push(p.x, y, p.z); UV.push(i * 0.4, y); if (i && j && !(A && y - step < A.h && gap(wall(-span + 2 * span * (i - 0.5) / n, -r), 0.3)[0] < 0.29)) { const a = j * (n + 1) + i; I.push(a - n - 2, a - n - 1, a - 1, a - n - 1, a, a - 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals(); B.geo(m, g, 0, 0, 0, 0, 0, 0, null, { fix: true, col: [k, k, k] }); };
+    big(0.05, 0, H, 'cut', 0.35, A ? 0.2 : 0.8);   // (the mortar, behind the stones)
     // squared stones in courses, each cut a little otherwise; none where the window is
     const dphi = (phi) => 1 / Math.hypot(RA * Math.cos(phi), RB * Math.sin(phi)); let n = 0;
     for (let j = 0, y = 0; y < H; j++) { const h = 0.27 + 0.07 * B.R(); for (let phi = -span - 0.05 * B.R(); phi < span;) { let w = 0.36 + 0.38 * B.R(), m = phi + w * dphi(phi) / 2, p = wall(m); const d = w * dphi(phi), k = 0.76 + 0.42 * B.R(), u = 0.05 * B.R(), ly = near(p.x + p.n[0], p.z + p.n[1]) * ramp((y + 0.3) / 0.9, 0.62) * (1 - 0.42 * sm(1.7, 3.2, y)); phi += d; if (p.z > 3) continue;
         if (y + h > WIN.y0 - 0.1 && y < 2.95) { const a = (p.x - WIN.x) / Math.cos(p.ry), far = Math.abs(a) + w / 2, nr = Math.max(Math.abs(a) - w / 2, 0.5); if (far - nr < 0.06) continue; if (far - nr < w) { w = far - nr; p = wall(phiX(WIN.x) + Math.sign(a) * (far + nr) / 2 * dphi(phiX(WIN.x))); } }
+        if (A && y < A.h - 0.05) { const q = gap(p, w); if (q[0] < 0.06) continue; if (q[0] < w - 0.001) { w = q[0]; p = wall(ap + q[1] * dphi(ap + q[1] * dphi(ap) / 2)); } }
         B.box('cut', w - 0.012, h - 0.012, 0.16, p.x, y + h / 2, p.z, (B.R() - 0.5) * 0.012, p.ry, 0, { col: [k * ly, k * ly * (0.98 + u), k * ly * (0.95 + u * 1.6)] }); } y += h; if (++n % 2) yield; }
     // a moulded footing, slender half columns, their ribs running up to the vault
-    for (let i = 0; i < 44; i++) { const a = -span + 2 * span * i / 44, b = a + 2 * span / 44, p = wall((a + b) / 2, 0.06), q = wall(a), r = wall(b), l = Math.hypot(q.x - r.x, q.z - r.z), k = 0.8 * near(p.x, p.z); B.box('cut', l + 0.02, 0.2, 0.2, p.x, 0.1, p.z, 0, p.ry, 0, { col: [k, k, k] }); } yield;
-    for (const x of [-4.45, -2.0, 1.05, 3.55, 5.75, 7.5]) { const p = wall(phiX(x), 0.1), k = 0.92 * near(p.x, p.z), o = { col: [k, k, k * 0.98], ao: (a, y) => 1 - 0.35 * sm(1.6, 3.2, y) }; B.lathe('cut', [[0.17, 0], [0.17, 0.2], [0.15, 0.24], [0.155, 0.27], [0.12, 0.32], [0.115, 2.2], [0.14, 2.23], [0.12, 2.27], [0.16, 2.42], [0.2, 2.5], [0.2, 2.6], [0, 2.6]], p.x, 0, p.z, 16, 0, 0, 0, o);
+    for (let i = 0; i < 44; i++) { const a = -span + 2 * span * i / 44, b = a + 2 * span / 44, p = wall((a + b) / 2, 0.06), q = wall(a), r = wall(b), l = Math.hypot(q.x - r.x, q.z - r.z), k = 0.8 * near(p.x, p.z); if (A && gap(p, l)[0] < l * 0.6) continue; B.box('cut', l + 0.02, 0.2, 0.2, p.x, 0.1, p.z, 0, p.ry, 0, { col: [k, k, k] }); } yield;
+    for (const x of E.cols || [-4.45, -2.0, 1.05, 3.55, 5.75, 7.5]) { const p = wall(phiX(x), 0.1), k = 0.92 * near(p.x, p.z), o = { col: [k, k, k * 0.98], ao: (a, y) => 1 - 0.35 * sm(1.6, 3.2, y) }; B.lathe('cut', [[0.17, 0], [0.17, 0.2], [0.15, 0.24], [0.155, 0.27], [0.12, 0.32], [0.115, 2.2], [0.14, 2.23], [0.12, 2.27], [0.16, 2.42], [0.2, 2.5], [0.2, 2.6], [0, 2.6]], p.x, 0, p.z, 16, 0, 0, 0, o);
       const f = (t) => { const a = t * PI / 2, r = Math.cos(a); return [C0[0] + (p.x - C0[0]) * r, 2.58 + 2.3 * Math.sin(a), C0[1] + (p.z - C0[1]) * r]; }; B.tube('cut', [0, 0.12, 0.26, 0.42, 0.6, 0.8, 1].map(f), 0.11, { n: 22, seg: 8, col: [k * 0.6, k * 0.6, k * 0.62] }); } yield;
-    const dome = new T.SphereGeometry(1, 36, 8, 0, PI * 2, 0, PI / 2); dome.scale(-RA - 0.1, 2.5, RB + 0.1); B.geo('cut', dome, C0[0], 2.7, C0[1], 0, 0, 0, null, { uvs: [9, 5], fix: true, col: [0.3, 0.3, 0.33] }); yield;
+    const dome = new T.SphereGeometry(1, 36, 8, 0, PI * 2, 0, PI / 2); const dg = A ? 0.5 : 0.1, dk = A ? 0.12 : 1; dome.scale(-RA - dg, 2.5, RB + dg); B.geo('cut', dome, C0[0], 2.7, C0[1], 0, 0, 0, null, { uvs: [9, 5], fix: true, col: [0.3 * dk, 0.3 * dk, (A ? 0.28 : 0.33) * dk] }); yield;
     // the window: tall and narrow, a round head in one dressed frame, leaded in lozenges, a deep sill
     by(B, WIN.x, 0, () => { const w = WIN.w / 2, s = new T.Shape(), o = new T.Path(); s.moveTo(-0.66, WIN.y0 - 0.16); s.lineTo(0.66, WIN.y0 - 0.16); s.lineTo(0.66, 3.05); s.lineTo(-0.66, 3.05); s.closePath(); o.moveTo(-w, WIN.y0); o.lineTo(-w, WIN.y1 - w); o.absarc(0, WIN.y1 - w, w, PI, 0, true); o.lineTo(w, WIN.y0); o.closePath(); s.holes.push(o);
       B.geo('cut', new T.ExtrudeGeometry(s, { depth: 0.27, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelOffset: -0.015, bevelSegments: 3, curveSegments: 16 }), 0, 0, -0.06, 0, 0, 0, null, { box: true, col: [0.86, 0.87, 0.92], ao: (x, y) => 1 - 0.25 * sm(2.2, 3, y) }); B.box('cut', 1.2, 0.08, 0.4, 0, WIN.y0 - 0.12, 0.15, 0, 0, 0, { col: [0.92, 0.93, 0.98] });
       const L = WIN.y1 - WIN.y0; for (const q of [-1, 1]) for (let i = -2; i < 9; i++) { const y0 = WIN.y0 + i * 0.27, P = []; for (let t = 0; t <= 1.001; t += 0.05) { const x = -w + 2 * w * t, y = y0 + 1.15 * (q > 0 ? t : 1 - t) * WIN.w; const top = WIN.y1 - w + Math.sqrt(Math.max(0, w * w - x * x)); if (y > WIN.y0 && y < top) P.push([x, y, 0.0]); } if (P.length > 1) B.tube('iron', [P[0], P[P.length - 1]], 0.0075, { n: 1, seg: 5 }); } for (const t of [0.34, 0.68]) B.box('iron', WIN.w, 0.022, 0.022, 0, WIN.y0 + L * t, 0.01); });
   }
   // the paving: slabs in rings round the figure's own disc, a dark joint between
-  function* paving(B) {
-    const T = B.T, put = (r0, r1, a0, a1, m, k, u) => { const an = B.R() * 6.28, cu = Math.cos(an), su = Math.sin(an), g = 0.007, e = 0.012, rm = (r0 + r1) / 2, V = [[r0 + g, -0.012], [r0 + g + e, 0], [r1 - g - e, 0], [r1 - g, -0.012]], n = Math.max(1, Math.ceil((a1 - a0) * rm / 0.22)), A = [[a0 + g / rm, -0.012]]; for (let i = 0; i <= n; i++) A.push([a0 + (g + e) / rm + (a1 - a0 - 2 * (g + e) / rm) * i / n, 0]); A.push([a1 - g / rm, -0.012]);
+  function* paving(B, E) {
+    const near = E && E.near || nearT, T = B.T, put = (r0, r1, a0, a1, m, k, u) => { const an = B.R() * 6.28, cu = Math.cos(an), su = Math.sin(an), g = 0.007, e = 0.012, rm = (r0 + r1) / 2, V = [[r0 + g, -0.012], [r0 + g + e, 0], [r1 - g - e, 0], [r1 - g, -0.012]], n = Math.max(1, Math.ceil((a1 - a0) * rm / 0.22)), A = [[a0 + g / rm, -0.012]]; for (let i = 0; i <= n; i++) A.push([a0 + (g + e) / rm + (a1 - a0 - 2 * (g + e) / rm) * i / n, 0]); A.push([a1 - g / rm, -0.012]);
       const P = [], UV = [], I = [], W = A.length; V.forEach((v, j) => A.forEach((a, i) => { const x = PL[0] + Math.cos(a[0]) * v[0], z = PL[1] + Math.sin(a[0]) * v[0]; P.push(x, Math.min(v[1], a[1]), z); UV.push(x * cu + z * su, z * cu - x * su); if (i && j) { const q = j * W + i; I.push(q - W - 1, q - W, q - 1, q - W, q, q - 1); } })); const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); G.setIndex(I); G.computeVertexNormals();
       B.geo(m, G, 0, 0, 0, 0, 0, 0, null, { col: [k, k * (0.97 + u), k * (0.93 + u * 1.5)], ao: (x, y, z) => near(x, z) * 1.06 }); };
     B.face('cut', { to: '+y', a0: -6, a1: 8.4, b0: -4.8, b1: 3.6, at: -0.014, step: 2, ao: () => 0.12 });
@@ -148,20 +153,33 @@
 
   // ---- along the wall: books, scrolls, vials; under a chart of the sky
   const scroll = (B, x, y, z, r, l) => { B.cyl('paper', r, r, l, x, y, z, PI / 2, 0, B.R() * 3, { seg: 12 }); B.cyl('dark', r * 0.35, r * 0.35, l + 0.03, x, y, z, PI / 2, 0, 0, { seg: 8 }); if (B.R() < 0.5) B.tor('wine', r * 1.02, 0.004, x, y, z + l * 0.2, 0, 0, 0, null, { seg: 12 }); };
-  function* shelves(B) {
-    for (const [x, w] of [[-4.0, 1.0], [-2.95, 1.05]]) { by(B, x, 0.06, () => { B.rackcase(0, 0, w, 2.36, 0.36, [0.1, 0.55, 0.97, 1.37, 1.75, 2.08], 'oak'); }); yield; const Y = [0.115, 0.565, 0.985, 1.385, 1.765]; for (let j = 0; j < 5; j++) { by(B, x, 0.06, () => { const h = (j < 4 ? Y[j + 1] - Y[j] : 0.31) - 0.05; if (x < -3.5 && j === 1) { for (let i = 0; i < 9; i++) scroll(B, -0.34 + (i % 5) * 0.15 + (i > 4 ? 0.075 : 0), Y[j] + 0.045 + (i > 4 ? 0.077 : 0), 0.19, 0.042, 0.28); } else B.books(-w / 2 + 0.04, Y[j], 0.05, w - 0.08, Math.min(h, 0.34), 0.25, 0.62 + 0.36 * B.R()); }); yield; } }
+  const SHELVES = {
+    // two tall cases
+    *tall(B) {
+      for (const [x, w] of [[-4.0, 1.0], [-2.95, 1.05]]) { by(B, x, 0.06, () => { B.rackcase(0, 0, w, 2.36, 0.36, [0.1, 0.55, 0.97, 1.37, 1.75, 2.08], 'oak'); }); yield; const Y = [0.115, 0.565, 0.985, 1.385, 1.765]; for (let j = 0; j < 5; j++) { by(B, x, 0.06, () => { const h = (j < 4 ? Y[j + 1] - Y[j] : 0.31) - 0.05; if (x < -3.5 && j === 1) { for (let i = 0; i < 9; i++) scroll(B, -0.34 + (i % 5) * 0.15 + (i > 4 ? 0.075 : 0), Y[j] + 0.045 + (i > 4 ? 0.077 : 0), 0.19, 0.042, 0.28); } else B.books(-w / 2 + 0.04, Y[j], 0.05, w - 0.08, Math.min(h, 0.34), 0.25, 0.62 + 0.36 * B.R()); }); yield; } }
+    },
     // the low case behind him, the essences in a rack upon it
-    by(B, -0.55, 0.07, () => { B.rackcase(0, 0, 2.2, 0.9, 0.42, [0.1, 0.49], 'oak'); B.box('oak', 0.03, 0.8, 0.38, -0.37, 0.46, 0.2); B.box('oak', 0.03, 0.8, 0.38, 0.37, 0.46, 0.2); B.books(-1.05, 0.115, 0.05, 0.64, 0.33, 0.27, 0.95); B.books(0.42, 0.115, 0.05, 0.64, 0.33, 0.27, 0.8); }); yield;
+    *low(B) {
+      by(B, -0.55, 0.07, () => { B.rackcase(0, 0, 2.2, 0.9, 0.42, [0.1, 0.49], 'oak'); B.box('oak', 0.03, 0.8, 0.38, -0.37, 0.46, 0.2); B.box('oak', 0.03, 0.8, 0.38, 0.37, 0.46, 0.2); B.books(-1.05, 0.115, 0.05, 0.64, 0.33, 0.27, 0.95); B.books(0.42, 0.115, 0.05, 0.64, 0.33, 0.27, 0.8); }); yield;
     by(B, -0.55, 0.07, () => { B.books(-1.05, 0.505, 0.05, 0.64, 0.32, 0.27, 0.75); B.books(-0.32, 0.505, 0.05, 0.64, 0.32, 0.26, 0.9); for (let i = 0; i < 7; i++) scroll(B, -0.24 + (i % 4) * 0.155 + (i > 3 ? 0.078 : 0), 0.165 + (i > 3 ? 0.082 : 0), 0.2, 0.046, 0.33); for (let i = 0; i < 5; i++) scroll(B, 0.52 + (i % 3) * 0.16 + (i > 2 ? 0.08 : 0), 0.555 + (i > 2 ? 0.085 : 0), 0.2, 0.048, 0.33); }); yield;
     by(B, -0.55, 0.07, () => { const y = 0.945; for (const r of [0, 1]) { B.box('dark', 1.5, 0.02, 0.13, -0.2, y + 0.01 + r * 0.13, 0.27 - r * 0.15); if (r) B.box('dark', 1.5, 0.13, 0.02, -0.2, y + 0.065, 0.19); for (let i = 0; i < 9; i++) { const k = (i * 5 + r * 2) % 3, big = (i + r) % 4 === 1; vial(B, -0.86 + i * 0.165 + (r ? 0.04 : 0), y + 0.02 + r * 0.13, 0.27 - r * 0.15, big ? 0.052 : 0.04, big ? 0.2 : 0.16, k, i % 4 === 2 ? 'ess2' : 'ess'); } } B.bookstack(0.86, 0.945, 0.2, 3, 0.85); }); yield;
-    // an astrolabe on its nail, beside the chart; a tall case in the light of the desk
-    by(B, -0.75, 0.1, () => { for (const y of [1.44, 2.28]) { B.cyl('dark', 0.016, 0.016, 1.56, 0, y, 0.015, 0, 0, PI / 2); for (const s of [-1, 1]) B.sph('brass', 0.022, s * 0.79, y, 0.015, null, { seg: 10 }); } B.tube('leather', [[-0.6, 2.28, 0.015], [0, 2.46, -0.01], [0.6, 2.28, 0.015]], 0.005, { n: 8, seg: 5 }); });
-    by(B, 1.62, 0.09, () => { const y = 1.7; B.cyl('iron', 0.006, 0.006, 0.08, 0, y + 0.29, 0.02, PI / 2); B.tor('brass', 0.03, 0.005, 0, y + 0.25, 0.03); B.lathe('brass', [[0, 0], [0.2, 0], [0.21, 0.008], [0.205, 0.02], [0.18, 0.02], [0.176, 0.012], [0, 0.012]], 0, y, 0.0, 40, PI / 2, 0, 0, { col: [0.2, 0.18, 0.15] }); B.tor('brass', 0.115, 0.005, 0.012, y + 0.03, 0.022); B.tor('brass', 0.07, 0.004, -0.02, y - 0.045, 0.022); for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 0.115 + 0.03 * (i % 2); B.lathe('gold', [[0.009, 0], [0, 0.034]], 0.012 + Math.sin(a) * r, y + 0.03 + Math.cos(a) * r * 0.8, 0.022, 6, 0, 0, i * 1.7); } B.box('gold', 0.36, 0.016, 0.005, 0, y, 0.03, 0, 0, 0.7); B.sph('gold', 0.013, 0, y, 0.034, null, { seg: 10 }); for (let i = 0; i < 24; i++) B.box('dark', 0.003, i % 2 ? 0.012 : 0.02, 0.002, Math.sin(i * PI / 12) * 0.192, y + Math.cos(i * PI / 12) * 0.192, 0.021, 0, 0, -i * PI / 12); }); yield;
+    },
+    // the rods of the chart (its picture: heart), an astrolabe on its nail beside it
+    *rods(B) {
+      by(B, -0.75, 0.1, () => { for (const y of [1.44, 2.28]) { B.cyl('dark', 0.016, 0.016, 1.56, 0, y, 0.015, 0, 0, PI / 2); for (const s of [-1, 1]) B.sph('brass', 0.022, s * 0.79, y, 0.015, null, { seg: 10 }); } B.tube('leather', [[-0.6, 2.28, 0.015], [0, 2.46, -0.01], [0.6, 2.28, 0.015]], 0.005, { n: 8, seg: 5 }); });
+    },
+    *astrolabe(B) {
+      by(B, 1.62, 0.09, () => { const y = 1.7; B.cyl('iron', 0.006, 0.006, 0.08, 0, y + 0.29, 0.02, PI / 2); B.tor('brass', 0.03, 0.005, 0, y + 0.25, 0.03); B.lathe('brass', [[0, 0], [0.2, 0], [0.21, 0.008], [0.205, 0.02], [0.18, 0.02], [0.176, 0.012], [0, 0.012]], 0, y, 0.0, 40, PI / 2, 0, 0, { col: [0.2, 0.18, 0.15] }); B.tor('brass', 0.115, 0.005, 0.012, y + 0.03, 0.022); B.tor('brass', 0.07, 0.004, -0.02, y - 0.045, 0.022); for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 0.115 + 0.03 * (i % 2); B.lathe('gold', [[0.009, 0], [0, 0.034]], 0.012 + Math.sin(a) * r, y + 0.03 + Math.cos(a) * r * 0.8, 0.022, 6, 0, 0, i * 1.7); } B.box('gold', 0.36, 0.016, 0.005, 0, y, 0.03, 0, 0, 0.7); B.sph('gold', 0.013, 0, y, 0.034, null, { seg: 10 }); for (let i = 0; i < 24; i++) B.box('dark', 0.003, i % 2 ? 0.012 : 0.02, 0.002, Math.sin(i * PI / 12) * 0.192, y + Math.cos(i * PI / 12) * 0.192, 0.021, 0, 0, -i * PI / 12); }); yield;
+    },
     // books that found no shelf
-    B.bookstack(-1.95, 0, -2.75, 5, 1.05); B.bookstack(-1.62, 0, -3.0, 3, 0.95); B.bookstack(5.35, 0, -2.95, 6, 1.0); B.openbook(5.35, 0.29, -2.95, 0.95, 0.4);
-  }
-  function* lights(B, F) {
-    stand(B, F, 0.72, -2.35, 1.22, 5); yield; stand(B, F, 5.05, -1.9, 1.3, 5); yield;
+    *stacks(B) {
+      B.bookstack(-1.95, 0, -2.75, 5, 1.05); B.bookstack(-1.62, 0, -3.0, 3, 0.95); B.bookstack(5.35, 0, -2.95, 6, 1.0); B.openbook(5.35, 0.29, -2.95, 0.95, 0.4);
+    }
+  };
+  function* shelves(B) { yield* SHELVES.tall(B); yield* SHELVES.low(B); yield* SHELVES.rods(B); yield* SHELVES.astrolabe(B); yield* SHELVES.stacks(B); }
+  function* lights(B, F) { stand(B, F, 0.72, -2.35, 1.22, 5); yield; stand(B, F, 5.05, -1.9, 1.3, 5); yield; yield* small(B, F); }
+  // (on the plinth, about the stone, on the low case)
+  function* small(B, F) {
     for (const q of [[0.4, -0.23, 0.021, 0.15], [0.33, -0.27, 0.017, 0.09], [-0.42, 0.25, 0.018, 0.045]]) { const c = Math.cos(-0.1), s = Math.sin(-0.1); candle(B, F, PL[0] + q[0] * c + q[1] * s, TOP, PL[1] - q[0] * s + q[1] * c, q[2], q[3]); }
     for (const q of [[0.62, 0.42, 0.034, 0.2], [0.76, 0.3, 0.028, 0.13], [0.72, 0.52, 0.024, 0.08], [-0.6, 0.4, 0.032, 0.15], [-0.72, 0.3, 0.026, 0.24], [-0.74, 0.47, 0.022, 0.07]]) candle(B, F, ST[0] + q[0], 0, ST[1] + q[1], q[2], q[3]); yield;
     const p = wall(phiX(-0.55), 0.3); candle(B, F, p.x + 0.72, 0.945, p.z + 0.02, 0.024, 0.13); candle(B, F, p.x - 1.0, 0.945, p.z + 0.03, 0.026, 0.17);
@@ -222,40 +240,57 @@
     x.lineWidth = 2; x.strokeRect(8, 8, w - 16, h - 16);
   }
   // moonlight through the window: its shape on the floor, a few sheets of lit air
-  function moonbeam(T) {
+  function moonbeam(T, col, amt) {
     const g = new T.Group(), p = wall(phiX(WIN.x), 0.1), d = [-0.72, -0.95, 1.12], t = [Math.cos(p.ry), -Math.sin(p.ry)], w = WIN.w / 2, at = (u, y) => [p.x + t[0] * u, y, p.z + t[1] * u], fall = (u, y) => { const q = at(u, y), k = y / -d[1]; return [q[0] + d[0] * k, 0.013, q[2] + d[2] * k]; };
-    const add = (P, m) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P.flat(), 3)); q.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); q.setIndex([0, 1, 2, 0, 2, 3]); const me = new T.Mesh(q, m); me.renderOrder = 2; me.name = 'sanctum:moon'; g.add(me); }, mk = (map, k) => new T.MeshBasicMaterial({ map, color: new T.Color(0x8fb4e8).multiplyScalar(k), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+    const add = (P, m) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P.flat(), 3)); q.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); q.setIndex([0, 1, 2, 0, 2, 3]); const me = new T.Mesh(q, m); me.renderOrder = 2; me.name = 'sanctum:moon'; g.add(me); }, mk = (map, k) => new T.MeshBasicMaterial({ map, color: new T.Color(col || 0x8fb4e8).multiplyScalar(k * (amt || 1)), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
     const pool = tex(T, 96, 192, (x, W, Hh) => { const a = x.createImageData(W, Hh); for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const u = i / W * 2 - 1, v = 1 - j / Hh, r = v > 0.8 ? Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.8) / 0.2, 2))) : 1, e = sm(1.0, 0.8, Math.abs(u) / Math.max(0.05, r)) * sm(0, 0.04, v) * sm(1, 0.97, v), l = (q) => sm(0.02, 0.09, Math.abs(((q % 1) + 1) % 1 - 0.5)), k = 255 * e * (0.45 + 0.55 * l(v * 4.6 + u * 0.75) * l(v * 4.6 - u * 0.75)); a.data.set([k, k, k, 255], (j * W + i) * 4); } x.putImageData(a, 0, 0); });
     const air = tex(T, 32, 64, (x, W, Hh) => { const a = x.createImageData(W, Hh); for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const u = i / (W - 1), v = 1 - j / (Hh - 1), e = 255 * sm(0, 0.35, u) * sm(1, 0.65, u) * sm(0, 0.4, v) * (0.3 + 0.7 * v); a.data.set([e, e, e, 255], (j * W + i) * 4); } x.putImageData(a, 0, 0); });
     add([fall(-w, WIN.y0), fall(w, WIN.y0), fall(w, WIN.y1), fall(-w, WIN.y1)], mk(pool, 0.13)); const m = mk(air, 0.028); for (let i = 0; i < 5; i++) { const y = WIN.y0 + (WIN.y1 - WIN.y0) * (i + 0.5) / 5; add([fall(-w, y), fall(w, y), at(w, y), at(-w, y)], m); } return g;
   }
+
+  // the chamber's own stuffs, made of the few surfaces a place has (tone: other colours by name, the house's)
+  function stuffs(K, M, tone) {
+    const T = K.T, C = tone || {}, like = (n, of, c, s, o) => { c = C[n] || c; const m = M[of].m.clone(); m.color.setRGB(...c); if (o) Object.assign(m, o); m.name = n; M[n] = { m, s: s || M[of].s }; return m; };
+    like('cut', 'plaster', [0.135, 0.148, 0.178], [0.8, 0.8]); like('flag', 'plaster', [0.13, 0.14, 0.165], [0.95, 0.95]).normalScale.set(0.45, 0.45); like('slate', 'plaster', [0.075, 0.086, 0.112], [1.1, 1.1], { roughness: 0.72 }).normalScale.set(0.45, 0.45); like('rock', 'plaster', [0.115, 0.128, 0.15], [0.7, 0.7]).normalScale.set(1.3, 1.3); like('brown', 'leather', [0.28, 0.18, 0.12]); like('hide', 'leather', [0.6, 0.45, 0.3]);
+    like('brass', 'steel', [0.5, 0.33, 0.13], null, { roughness: 0.42, envMapIntensity: 0.85 }); like('gold', 'steel', [0.7, 0.45, 0.16], null, { roughness: 0.34, envMapIntensity: 1.0 }); like('copper', 'steel', [0.6, 0.27, 0.14], null, { roughness: 0.4, envMapIntensity: 1.1 }); like('inlay', 'steel', [0.4, 0.28, 0.13], null, { roughness: 0.55, envMapIntensity: 0.7 }); like('blade', 'steel', [0.62, 0.64, 0.68], null, { roughness: 0.3, envMapIntensity: 1.5 }).normalScale.set(0.06, 0.06); like('plate', 'steel', [0.4, 0.41, 0.44], null, { roughness: 0.42, envMapIntensity: 1.1, side: T.DoubleSide }).normalScale.set(0.12, 0.12);
+    for (const [n, c] of [['blue1', [0.08, 0.16, 0.34]], ['wine1', [0.42, 0.1, 0.05]], ['pale1', [0.6, 0.5, 0.34]]]) M[n] = { m: new T.MeshStandardMaterial({ color: new T.Color(...c), roughness: 0.3, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.8 }), s: [1, 1] };
+    const vm = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, roughness: 0.15, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.6 }); vm.name = 'essence'; M.ess = { m: vm, s: [1, 1] }; const POTS = [[0.05, 0.12, 0.2], [0.24, 0.09, 0.03]]; M.ess2 = { m: new T.MeshStandardMaterial({ color: new T.Color(...POTS[0]), emissive: 0x05080c, roughness: 0.15, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.6 }), s: [1, 1] };
+    return M;
+  }
+
+  // what shines and what changes: the pieces of gear (one shown), the cut lines (each point knows how far the light has to run to it), the glimmers in the hand
+  function* heart(K, M, root) {
+    const T = K.T, J = window.AFKJoinery, vm = M.ess.m;
+    root.name = 'sanctum:light'; root.scale.setScalar(U);
+    const u = { uT: { value: 0 }, uHit: { value: 99 }, uC: { value: new T.Color(1, 1, 1) }, uTier: { value: 0 } }, me = { T, g: root, u, vial: vm, motes: [], pieces: {}, tier: 0,
+      step: (t, dt) => { HIT += dt || 0; u.uT.value = t; u.uHit.value = HIT; vm.emissiveIntensity = 0.92 + 0.08 * Math.sin(t * 1.1) + 0.35 * Math.exp(-HIT * 1.6); } };
+    const pg = new T.Group(); pg.position.set(PL[0], TOP + 0.002, PL[1]); pg.rotation.y = -0.1; root.add(pg); let n = 0; for (const k in PIECES) { const B = J.maker(T, K.S, M, 900 + n++); PIECES[k](B); const g = me.pieces[k] = B.done(); g.name = 'sanctum:' + k; g.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = !!K.q.shadows; }); pg.add(g); const s = sparks(T, u, GLIM[k]().map((q) => [q[0], q[1], q[2], q[3] || 0.055, 1])); g.add(s); yield; }
+    // the cuts: the floor's figure, the stone, the plinth (each point knows how far the light has to run to it)
+    const lay = (geo, map, k, sect, aw, name) => { const P = geo.attributes.position, A = new Float32Array(P.count); for (let i = 0; i < P.count; i++) A[i] = aw(P.getX(i), P.getY(i), P.getZ(i)); geo.setAttribute('aW', new T.BufferAttribute(A, 1)); const m = new T.Mesh(geo, cutMat(T, u, map, k, sect)); m.renderOrder = 2; m.name = 'sanctum:' + name; root.add(m); K.upload(map); return m; };
+    const f1 = tex(T, 1024, 1024, (x, w) => { const m = w / 3.3, L = figure().map((s) => s.p ? { p: s.p.map((q) => [w / 2 + q[0] * m, w / 2 + q[1] * m]) } : { x: w / 2 + s.x * m, y: w / 2 + s.y * m, r: s.r * m }); x.fillStyle = '#000'; x.fillRect(0, 0, w, w); cuts(x, L, 0.0115 * m); }, true); yield; const fg = new T.PlaneGeometry(3.3, 3.3, 24, 24).rotateX(-PI / 2); lay(fg, f1, 0.85, true, (x, y, z) => Math.hypot(x, z) / 1.65, 'ring').position.set(PL[0], 0.003, PL[1]); yield;
+    const f2 = tex(T, 512, 1048, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); stoneCuts(x, w, h); }, true); yield; const sg = new T.PlaneGeometry(0.84, 1.72, 6, 40), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) { const y = sp.getY(i) + 1.14; sp.setXYZ(i, sp.getX(i) + 0.03 * Math.sin(y * 1.4), y, face(y) + 0.004); } lay(sg, f2, 1.0, false, (x, y) => y / 2.2, 'marks').position.set(ST[0], 0, ST[1]); yield;
+    const f3 = tex(T, 512, 180, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); plinthCuts(x, w, h); }, true), pm = lay(new T.PlaneGeometry(0.74, 0.26, 12, 1), f3, 1.0, false, (x) => Math.abs(x) * 0.8, 'band'); pm.position.set(PL[0] + Math.sin(-0.1) * 0.2525, 0.42, PL[1] + Math.cos(-0.1) * 0.2525); pm.rotation.y = -0.1; yield;
+    me.hand = sparks(T, u, [[0, 0.02, 0.03, 0.07, 1], [-0.07, 0.07, 0.03, 0.045, 1], [0.08, 0.05, 0.02, 0.05, 1], [0.03, 0.13, 0, 0.04, 1], [-0.03, -0.06, 0.05, 0.035, 1], [0.11, -0.03, 0.03, 0.035, 1]]);
+    return me;
+  }
+  // the arms of the brass heavens, each a group that turns: spin(arms, t)
+  const armsOf = (K, M, root) => PLN.map((q, i) => { const T = K.T, B = window.AFKJoinery.maker(T, K.S, M, 950 + i); arm(B, i); const g = B.done(); g.position.set(OR[0], 0, OR[1]); g.rotation.y = q[4]; g.name = 'sanctum:arm'; g.traverse((m) => { if (m.isMesh) m.castShadow = !!K.q.shadows; }); root.add(g); return g; });
+  const spin = (arms, t) => arms.forEach((g, i) => { g.rotation.y = PLN[i][4] + t * PLN[i][3]; g.updateMatrixWorld(true); });
+  function chartOf(T) { const cw = wall(phiX(-0.75), 0.115), cm = new T.Mesh(new T.PlaneGeometry(1.45, 0.8), new T.MeshStandardMaterial({ map: tex(T, 512, 282, chart), color: 0x8a8078, roughness: 0.95 })); cm.position.set(cw.x, 1.86, cw.z); cm.rotation.y = cw.ry; cm.name = 'sanctum:chart'; cm.receiveShadow = true; return cm; }
 
   SC.REGIONS.afkShrine = {
     name: 'The Enchanter\'s Chamber', look: { fog: 0x0e1018, near: 5.5, far: 26 },
     build: function* (K) {
       const T = K.T, t0 = performance.now(), W = window.AFKWorkshops.kit, J = window.AFKJoinery, q = wall(phiX(6.35), 0.95), Q = W.calls([['reading_desk', q.x, 0, q.z, q.ry, 1.0], ['bookcase_full', wall(phiX(5.62), 0.06).x + 0.62, 0, wall(phiX(6.2), 0.06).z, wall(phiX(6.2)).ry, 1.0], ['rl_lectern', -1.55, 0, -1.95, 0.75, 1.0]]), root = new T.Group(), F = [];
       const M = yield* W.surfaces(K, ['oak', 'dark', 'plaster', 'leather', 'black', 'wine', 'moss', 'navy', 'paper', 'wax', 'glass'], { oak: [0.5, 0.35, 0.24], dark: [0.27, 0.19, 0.14], leather: [0.42, 0.25, 0.15], black: [0.13, 0.115, 0.11], wine: [0.4, 0.11, 0.1], moss: [0.2, 0.26, 0.14], navy: [0.12, 0.17, 0.3], paper: [0.9, 0.8, 0.62], wax: [1.05, 0.93, 0.72] });
-      const like = (n, of, c, s, o) => { const m = M[of].m.clone(); m.color.setRGB(...c); if (o) Object.assign(m, o); m.name = n; M[n] = { m, s: s || M[of].s }; return m; };
-      like('cut', 'plaster', [0.135, 0.148, 0.178], [0.8, 0.8]); like('flag', 'plaster', [0.13, 0.14, 0.165], [0.95, 0.95]).normalScale.set(0.45, 0.45); like('slate', 'plaster', [0.075, 0.086, 0.112], [1.1, 1.1], { roughness: 0.72 }).normalScale.set(0.45, 0.45); like('rock', 'plaster', [0.115, 0.128, 0.15], [0.7, 0.7]).normalScale.set(1.3, 1.3); like('brown', 'leather', [0.28, 0.18, 0.12]); like('hide', 'leather', [0.6, 0.45, 0.3]);
-      like('brass', 'steel', [0.5, 0.33, 0.13], null, { roughness: 0.42, envMapIntensity: 0.85 }); like('gold', 'steel', [0.7, 0.45, 0.16], null, { roughness: 0.34, envMapIntensity: 1.0 }); like('copper', 'steel', [0.6, 0.27, 0.14], null, { roughness: 0.4, envMapIntensity: 1.1 }); like('inlay', 'steel', [0.4, 0.28, 0.13], null, { roughness: 0.55, envMapIntensity: 0.7 }); like('blade', 'steel', [0.62, 0.64, 0.68], null, { roughness: 0.3, envMapIntensity: 1.5 }).normalScale.set(0.06, 0.06); like('plate', 'steel', [0.4, 0.41, 0.44], null, { roughness: 0.42, envMapIntensity: 1.1, side: T.DoubleSide }).normalScale.set(0.12, 0.12);
-      for (const [n, c] of [['blue1', [0.08, 0.16, 0.34]], ['wine1', [0.42, 0.1, 0.05]], ['pale1', [0.6, 0.5, 0.34]]]) M[n] = { m: new T.MeshStandardMaterial({ color: new T.Color(...c), roughness: 0.3, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.8 }), s: [1, 1] };
-      const vm = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, roughness: 0.15, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.6 }); vm.name = 'essence'; M.ess = { m: vm, s: [1, 1] }; const POTS = [[0.05, 0.12, 0.2], [0.24, 0.09, 0.03]]; M.ess2 = { m: new T.MeshStandardMaterial({ color: new T.Color(...POTS[0]), emissive: 0x05080c, roughness: 0.15, vertexColors: true, envMap: K.envTex(), envMapIntensity: 0.6 }), s: [1, 1] };
+      stuffs(K, M);
       yield* W.parts(K, M, 'sanctum', [['shell', shell, true], ['paving', paving, true], ['stones', stones], ['shelves', shelves], ['candles', (B) => lights(B, F)], ['orrery', orrery]]);
-      root.name = 'sanctum:light'; root.scale.setScalar(U);
-      const u = { uT: { value: 0 }, uHit: { value: 99 }, uC: { value: new T.Color(1, 1, 1) }, uTier: { value: 0 } }, me = { T, g: root, u, vial: vm, motes: [], pieces: {}, tier: 0 };
-      // the pieces of gear, one shown; the arms of the orrery
-      const pg = new T.Group(); pg.position.set(PL[0], TOP + 0.002, PL[1]); pg.rotation.y = -0.1; root.add(pg); let n = 0; for (const k in PIECES) { const B = J.maker(T, K.S, M, 900 + n++); PIECES[k](B); const g = me.pieces[k] = B.done(); g.name = 'sanctum:' + k; g.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = !!K.q.shadows; }); pg.add(g); const s = sparks(T, u, GLIM[k]().map((q) => [q[0], q[1], q[2], q[3] || 0.055, 1])); g.add(s); yield; }
-      const arms = PLN.map((q, i) => { const B = J.maker(T, K.S, M, 950 + i); arm(B, i); const g = B.done(); g.position.set(OR[0], 0, OR[1]); g.rotation.y = q[4]; g.name = 'sanctum:arm'; g.traverse((m) => { if (m.isMesh) m.castShadow = !!K.q.shadows; }); root.add(g); return g; }); yield;
-      // the cuts: the floor's figure, the stone, the plinth (each point knows how far the light has to run to it)
-      const lay = (geo, map, k, sect, aw, name) => { const P = geo.attributes.position, A = new Float32Array(P.count); for (let i = 0; i < P.count; i++) A[i] = aw(P.getX(i), P.getY(i), P.getZ(i)); geo.setAttribute('aW', new T.BufferAttribute(A, 1)); const m = new T.Mesh(geo, cutMat(T, u, map, k, sect)); m.renderOrder = 2; m.name = 'sanctum:' + name; root.add(m); K.upload(map); return m; };
-      const f1 = tex(T, 1024, 1024, (x, w) => { const m = w / 3.3, L = figure().map((s) => s.p ? { p: s.p.map((q) => [w / 2 + q[0] * m, w / 2 + q[1] * m]) } : { x: w / 2 + s.x * m, y: w / 2 + s.y * m, r: s.r * m }); x.fillStyle = '#000'; x.fillRect(0, 0, w, w); cuts(x, L, 0.0115 * m); }, true); yield; const fg = new T.PlaneGeometry(3.3, 3.3, 24, 24).rotateX(-PI / 2); lay(fg, f1, 0.85, true, (x, y, z) => Math.hypot(x, z) / 1.65, 'ring').position.set(PL[0], 0.003, PL[1]); yield;
-      const f2 = tex(T, 512, 1048, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); stoneCuts(x, w, h); }, true); yield; const sg = new T.PlaneGeometry(0.84, 1.72, 6, 40), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) { const y = sp.getY(i) + 1.14; sp.setXYZ(i, sp.getX(i) + 0.03 * Math.sin(y * 1.4), y, face(y) + 0.004); } lay(sg, f2, 1.0, false, (x, y) => y / 2.2, 'marks').position.set(ST[0], 0, ST[1]); yield;
-      const f3 = tex(T, 512, 180, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); plinthCuts(x, w, h); }, true), pm = lay(new T.PlaneGeometry(0.74, 0.26, 12, 1), f3, 1.0, false, (x) => Math.abs(x) * 0.8, 'band'); pm.position.set(PL[0] + Math.sin(-0.1) * 0.2525, 0.42, PL[1] + Math.cos(-0.1) * 0.2525); pm.rotation.y = -0.1; yield;
+      const me = yield* heart(K, M, root), u = me.u, vm = me.vial, arms = armsOf(K, M, root); yield;
       // the night behind the glass, the chart over the essences, moonlight, soft shade
       const wn = wall(phiX(WIN.x), -0.035), nm = new T.Mesh(new T.PlaneGeometry(1.0, 2.0), new T.MeshBasicMaterial({ map: tex(T, 128, 256, night), fog: false })); nm.position.set(wn.x, 1.85, wn.z); nm.rotation.y = wn.ry; nm.name = 'sanctum:night'; root.add(nm);
-      const cw = wall(phiX(-0.75), 0.115), cm = new T.Mesh(new T.PlaneGeometry(1.45, 0.8), new T.MeshStandardMaterial({ map: tex(T, 512, 282, chart), color: 0x8a8078, roughness: 0.95 })); cm.position.set(cw.x, 1.86, cw.z); cm.rotation.y = cw.ry; cm.name = 'sanctum:chart'; cm.receiveShadow = true; root.add(cm); yield;
+      root.add(chartOf(T)); yield;
       root.add(moonbeam(T)); root.add(W.shade(T, [[PL[0], PL[1], 1.12, 0.84], [ST[0], ST[1], 1.35, 0.72], [0.72, -2.35, 0.5, 0.5], [5.05, -1.9, 0.5, 0.5], [OR[0], OR[1], 1.0, 1.0], [-0.55, wall(phiX(-0.55), 0.3).z, 2.4, 0.7], [-1.95, -2.75, 0.45, 0.45], [-1.62, -3.0, 0.4, 0.4], [5.35, -2.95, 0.45, 0.45], [-1.55, -1.95, 0.7, 0.7], [q.x, q.z, 1.7, 1.1]], 'sanctum:shade'));
-      root.add(sparks(T, u, F)); me.hand = sparks(T, u, [[0, 0.02, 0.03, 0.07, 1], [-0.07, 0.07, 0.03, 0.045, 1], [0.08, 0.05, 0.02, 0.05, 1], [0.03, 0.13, 0, 0.04, 1], [-0.03, -0.06, 0.05, 0.035, 1], [0.11, -0.03, 0.03, 0.035, 1]]); root.add(me.hand); K.add(root, { receive: true }); yield;
+      root.add(sparks(T, u, F)); root.add(me.hand); K.add(root, { receive: true }); yield;
       const G = [[0.72, 1.36, -2.3, 1.0, 0.3], [5.05, 1.44, -1.85, 1.0, 0.3], [ST[0] + 0.68, 0.22, ST[1] + 0.45, 0.55, 0.26], [ST[0] - 0.68, 0.24, ST[1] + 0.45, 0.55, 0.26]].map((g) => [K.glowAt(g[0] * U, g[1] * U, g[2] * U, g[3], 0xff9a48, g[4]), g[4]]); K.glowAt(wn.x * U, 1.95 * U, (wn.z + 0.3) * U, 1.3, 0x86aef0, 0.16);
       K.light(0.72 * U, 1.5 * U, -2.0 * U, 0xffa85c, 2.1, 4.2, 0.06); K.light(4.85 * U, 1.55 * U, -1.6 * U, 0xffa85c, 1.8, 3.8, 0.06); K.light((wn.x - 0.5) * U, 1.75 * U, (wn.z + 1.0) * U, 0x6f9cf0, 1.0, 3.4, 0); me.lamp = K.light(PL[0] * U, 1.25 * U, (PL[1] - 0.45) * U, 0xffffff, 0.5, 2.6, 0); yield;
       // the essence loose in the air: slow specks rising in the ring, a few round the piece; dust in the moonlight
@@ -264,8 +299,8 @@
       K.motes({ n: K.n(34), x0: 1.2, x1: 2.0, z0: -1.9, z1: -0.7, y0: 0.1, y1: 1.1, col: 0xa8c4f0, size: 0.006 }); yield;
       dye(me); LIVE = me;
       K.anim((t, dt) => {
-        if (!live()) return; if (me.tier !== TIER || me.piece !== (PIECE[SLOT] || 'blade')) dye(me); HIT += dt || 0; u.uT.value = t; u.uHit.value = HIT; if (me.lamp) me.lamp.base = 0.5 + 0.8 * Math.exp(-HIT * 2.4) * sm(0, 0.12, HIT);
-        arms.forEach((g, i) => { g.rotation.y = PLN[i][4] + t * PLN[i][3]; g.updateMatrixWorld(true); }); vm.emissiveIntensity = 0.92 + 0.08 * Math.sin(t * 1.1) + 0.35 * Math.exp(-HIT * 1.6); G.forEach(([g, k], i) => { g.material.opacity = k * (0.93 + 0.05 * Math.sin(t * 6.3 + i * 2) * Math.sin(t * 2.7 + i)); });
+        if (LIVE && LIVE.house) LIVE = me; if (!live()) return; if (me.tier !== TIER || me.piece !== (PIECE[SLOT] || 'blade')) dye(me); me.step(t, dt); if (me.lamp) me.lamp.base = 0.5 + 0.8 * Math.exp(-HIT * 2.4) * sm(0, 0.12, HIT);
+        spin(arms, t); G.forEach(([g, k], i) => { g.material.opacity = k * (0.93 + 0.05 * Math.sin(t * 6.3 + i * 2) * Math.sin(t * 2.7 + i)); });
       });
       yield* W.settle(K, Q, t0, 500);
     }
@@ -273,9 +308,14 @@
 
   window.AFKSanctum = {
     set: function (tier, slot) { if (tier == null) { held = null; return; } TIER = Math.max(1, Math.min(12, tier | 0 || 1)); if (slot) SLOT = slot; HIT = 99; },
-    hit: function (tip) { HIT = 0; const me = live(); if (me && tip) { me.hand.position.set(tip.x, tip.y, tip.z).divideScalar(U); me.hand.updateMatrixWorld(true); } },
+    hit: function (tip) { HIT = 0; const me = live(); if (me && tip) { me.hand.position.set(tip.x, tip.y, tip.z).divideScalar(U); if (me.house) me.hand.position.x -= me.off; me.hand.updateMatrixWorld(true); } },
     // (the runestone's glow is a material of the tool's own)
     hold: function (g) { const k = TIER; if (!g || g === held && g.userData.ess === k) return; held = g; g.userData.ess = k; g.traverse((m) => { const q = m.material; if (q && q.emissive && (q.emissive.r || q.emissive.g || q.emissive.b)) q.emissive.set(ESS[k - 1][0]).multiplyScalar(0.9); }); },
-    info: function () { const me = live(); return { place: me && me.up ? 'sanctum' : null, tier: me ? me.tier : 0, piece: me ? me.piece : null, col: me ? '#' + me.vial.color.getHexString() : null }; }
+    // at home: me (heart's) is what is seen; -> { col, k }: the ring's light
+    home: function (me, tier, slot, t, dt) {
+      if (!me) return null; LIVE = me; me.house = true; if (tier) TIER = Math.max(1, Math.min(12, tier | 0)); if (slot) SLOT = slot; if (me.tier !== TIER || me.piece !== (PIECE[SLOT] || 'blade')) dye(me); me.step(t, dt); return { col: me.tint.getHex(), k: 0.5 + 0.8 * Math.exp(-HIT * 2.4) * sm(0, 0.12, HIT) };
+    },
+    CHAMBER: { U, C0, PL, ST, OR, TOP, WIN, H, wall, phiX, by, tex, sm, bell, shell, paving, stones, SHELVES, small, stand, candle, orrery, armsOf, spin, stuffs, heart, chartOf, moonbeam, sparks, scroll, stoneCuts, chart },
+    info: function () { const me = live(); return { place: me && me.up ? me.house ? 'house' : 'sanctum' : null, tier: me ? me.tier : 0, piece: me ? me.piece : null, col: me ? '#' + me.vial.color.getHexString() : null }; }
   };
 })();

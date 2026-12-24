@@ -2797,7 +2797,7 @@ test('trade-motion', async () => {
 
 // a trade is worked in the hero's own house where it has the room for it
 test('work-home', async () => {
-  const { c, p } = await newPage(); const ROOM = { smithing: 'forge', jewelcrafting: 'forge', woodworking: 'workshop', leatherworking: 'workshop', tailoring: 'loom', alchemy: 'still', cooking: 'hearth', herbalism: 'garden' };
+  const { c, p } = await newPage(); const ROOM = { smithing: 'forge', jewelcrafting: 'forge', woodworking: 'workshop', leatherworking: 'workshop', tailoring: 'loom', alchemy: 'still', cooking: 'hearth', herbalism: 'garden', enchanting: 'library' };
   try {
     await p.goto(URL); await waitFn(p, () => !!(window.__afk && __afk.scene && __afk.ui));
     await workHero(p, 'warden'); await p.evaluate(() => { __afk.setLevel(30); __afk.state.tasks = []; AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); });
@@ -2821,6 +2821,12 @@ test('work-home', async () => {
       check(e.room === ROOM[tr] && e.e < 0.03, tr + ' at home: ' + JSON.stringify(e)); check(e.lights === before.lights, tr + ': lights ' + e.lights);
       check(!e.note && !e.nav && e.text, tr + ': the look-round\'s note or arrows at work, or no place named: ' + JSON.stringify(e));
       if (['tailoring', 'leatherworking', 'jewelcrafting'].includes(tr)) check(e.bench.trade === tr && e.bench.shown, tr + ': nothing on the bench ' + JSON.stringify(e.bench));
+      if (tr === 'enchanting') {   // the tower: the recipe's piece and essence; then the library from the House page, and back
+        const q = await p.evaluate(() => { const r = AFK_DATA.RECIPES[__afk.state.tasks[0].recipe], i = AFKSanctum.info(); return { place: i.place, tier: i.tier === r.tier, piece: i.piece }; }); check(q.place === 'house' && q.tier && q.piece === 'blade', 'the enchanter\'s tower: ' + JSON.stringify(q));
+        await p.evaluate(() => { const S = __afk.state; for (const k in AFK_DATA.RECIPES.ench_chest_1.ins) S.bag[k] = 900; AFK.setTask(S, { type: 'craft', recipe: 'ench_chest_1' }); }); await waitFn(p, () => AFKSanctum.info().piece === 'bracers', null, 10000);
+        const seen = () => { let t = 0; __afk.scene.scene.traverseVisible((o) => { if (/^tower:/.test(o.name)) t++; }); return t; }; await shot(p, 'work-home-enchanting'); await p.evaluate(() => { __afk.ui.page('house'); __afk.ui.placeSpot('house', 'library'); });
+        await waitFn(p, `(${seen})() === 0 && __afk.scene.info().look.work === 'home_read' && !__afk.scene.info().heroPending`, null, 30000); await p.evaluate(() => { __afk.ui.placeSpot('house', 'hearth'); __afk.ui.page('enchanting'); }); await atWork(tr); await waitFn(p, `(${seen})() > 5`, null, 30000);
+      }
       if (tr === 'herbalism') { const q = await p.evaluate(() => { const l = []; __afk.scene.scene.traverse((o) => { if (/^afkPlants:bed/.test(o.name)) l.push(o.name); }); return { l, h: __afk.scene.info().plants, on: (__afk.scene.scene.getObjectByName('afkSheaf') || {}).visible }; }); check(q.l.join() === 'afkPlants:bed:' + WORK_TASKS.herbalism.node && q.on, 'the bed he picks in: ' + JSON.stringify(q)); }
       await shot(p, 'work-home-' + tr);
     }
