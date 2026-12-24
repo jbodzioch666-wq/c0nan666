@@ -1671,6 +1671,23 @@ test('market: prices drift within bounds and move with the player\'s own trades;
   assert.ok(all.items.length > 200 && all.items.every(function (it) { return it.price > 0 && !D.MARKET_EXCLUDE[it.key]; }));
 });
 
+test('market: a limited stock of everything: shared by buying at once and buy orders, dearer as it empties, full again after a day, more when the player sells', function () {
+  var S = realmGame(21), k = 'ore3', mx = C.mkStock.ore; S.coins = 1e9;
+  var V = A.marketView(S, k); assert.strictEqual(V.stock, mx); assert.strictEqual(V.book.asks.reduce(function (a, o) { return a + o.n; }, 0), mx);
+  var few = A.marketQuote(S, k, 1).price, q = A.marketQuote(S, k, 1e6), r = A.marketBuy(S, k, 1e6);
+  assert.ok(r.ok); assert.strictEqual(r.n, mx); assert.strictEqual(r.cost, q.cost); assert.strictEqual(S.bag[k], mx); assert.ok(r.cost > few * mx * 1.1, 'no dearer in bulk');
+  assert.strictEqual(A.marketBuy(S, k, 1).why, 'sold out'); assert.strictEqual(A.marketView(S).items.filter(function (i) { return i.key === k; })[0].stock, 0);
+  assert.strictEqual(A.marketView(S, 'ore4').stock, mx, 'another item is not touched');
+  // what the player sells can be bought back
+  A.marketSell(S, k, 30); assert.strictEqual(A.marketView(S, k).stock, 30); A.marketBuy(S, k, 30);
+  // half a day fills half; a full day all, never more
+  var H = A.deserialize(A.serialize(S)); adv(H, 43200); near(A.marketView(H, k).stock, mx / 2, 2); adv(H, 3 * 86400); assert.strictEqual(A.marketView(H, k).stock, mx);
+  // buy orders draw on the same shelf, live and away
+  var O = A.clone(S); assert.ok(A.marketOrder(O, k, 5000, 1000).ok); var b0 = O.bag[k]; A.offline(O, 12 * 3600); var got = O.bag[k] - b0; assert.ok(got > mx * 0.4 && got <= mx * 0.55, 'the order brought ' + got + ' in half a day');
+  // a save from before has no list of what is gone
+  delete S.realm.market.out; assert.strictEqual(A.marketView(A.deserialize(A.serialize(S)), k).stock, mx);
+});
+
 test('market: listings sell over time when competitive (live and offline), buy orders fill, cancel returns goods / coins; gear listings and offers', function () {
   var S = realmGame(11);
   S.bag.bar1 = 100; S.bag.ore1 = 100;

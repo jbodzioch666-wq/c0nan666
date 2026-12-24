@@ -158,6 +158,9 @@
     // mkHalfLife; spread +-mkSpread; fee mkFee on what the player sells; depth units a realm hour = mkDepthK / value
     mkBase: 1.5, mkSpread: 0.06, mkFee: 0.02, mkImpact: 0.1, mkPressMax: 0.5, mkHalfLife: 6 * 3600, mkMin: 0.5, mkMax: 2,
     mkDepthK: 900, mkFillK: 0.5, mkListTop: 1.25, mkBuyLow: 0.85, mkListHours: 48, mkMaxOrders: 10,
+    // what is for sale (2026-12-24: buying had no limit): each item's shelf holds mkStock[kind] pieces and fills up again over mkRestock; buying at once
+    // and buy orders both take from it, what the player sells goes back on it; the emptier, the dearer to buy at once (up to x e^mkScarce)
+    mkStock: { ore: 200, log: 200, herb: 200, fibre: 200, fish: 200, skin: 200, bar: 80, plank: 80, leather: 80, cloth: 80, food: 60, other: 30, elixir: 10, wyrd: 2 }, mkRestock: 86400, mkScarce: 0.4,
     mkGearFair: 3, mkGearBuy: 6, mkGearOffers: 6, mkGearRefresh: 6 * 3600, mkGearTop: 1.5,
     // guild orders: a board of ordBoard (+ standing perks) refreshed every ordRefresh realm seconds
     ordBoard: 4, ordRefresh: 2 * 3600, ordHard: 0.2,

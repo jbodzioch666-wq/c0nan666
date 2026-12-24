@@ -135,12 +135,12 @@
     function quote(S, dv, n, side) {
       var dep = A.marketDepth(dv.key);
       if (side === 'sell') { var avg = dv.price * (1 - C.mkSpread) * Math.exp(-0.5 * C.mkImpact * n / dep), gross = n * avg, fee = gross * dv.fee; return { avg: avg, coins: Math.max(0, Math.round(gross - fee)), fee: Math.round(fee) }; }
-      var avg2 = dv.price * (1 + C.mkSpread) * Math.exp(0.5 * C.mkImpact * n / dep); return { avg: avg2, coins: Math.ceil(n * avg2) };
+      var q = A.marketQuote(S, dv.key, n); return { avg: q.price, coins: q.cost, n: q.n };
     }
     function quoteText(S, dv) {
       var n = Math.max(1, Math.floor(numIn('mkn', 10))), s = quote(S, dv, Math.min(n, dv.have || n), 'sell'), b = quote(S, dv, n, 'buy');
       return (dv.have ? 'Sell ' + Math.min(n, dv.have) + ': <b>' + fmt(s.coins) + '</b> coins (' + money(s.avg) + ' each, fee ' + fmt(s.fee) + ')' : 'You have none to sell') +
-        ' \u00b7 Buy ' + n + ': <b>' + fmt(b.coins) + '</b> coins (' + money(b.avg) + ' each)';
+        ' \u00b7 ' + (b.n ? 'Buy ' + b.n + (b.n < n ? ' (all there is)' : '') + ': <b>' + fmt(b.coins) + '</b> coins (' + money(b.avg) + ' each)' : 'Sold out: more comes in through the day');
     }
     function mkDetail(S, key) {
       var dv = A.marketView(S, key); if (!dv) return '<p class="hint">Pick an item.</p>';
@@ -157,9 +157,10 @@
         }).join('') : '<small>No trades yet.</small>') + '</div></div>';
       var n = Math.max(1, Math.floor(numIn('mkn', 10)));
       h += '<div class="mkact"><div class="mkrow2"><span class="qrl">At once</span><input class="lin num" type="number" min="1" data-in="mkn" value="' + esc(inp('mkn', 10)) + '">' +
-        '<button class="btn sm" data-act="mksell" data-k="' + key + '"' + (dv.have ? '' : ' disabled') + '>Sell</button><button class="btn sm" data-act="mkbuy" data-k="' + key + '"' + (S.coins >= quote(S, dv, n, 'buy').coins ? '' : ' disabled') + '>Buy</button>' +
+        '<button class="btn sm" data-act="mksell" data-k="' + key + '"' + (dv.have ? '' : ' disabled') + '>Sell</button><button class="btn sm" data-act="mkbuy" data-k="' + key + '"' + (dv.stock && S.coins >= quote(S, dv, n, 'buy').coins ? '' : ' disabled') + '>Buy</button>' +
         '<button class="btn xs ghost" data-act="mksellall" data-k="' + key + '"' + (dv.have ? '' : ' disabled') + '>Sell all ' + fmt(dv.have) + '</button></div>' +
-        '<div class="mkprev">' + quoteText(S, dv) + '</div>';
+        '<div class="mkprev">' + quoteText(S, dv) + '</div>' +
+        '<div class="hint mkstock"><b>' + fmt(dv.stock) + '</b> of ' + fmt(dv.stockMax) + ' for sale' + (dv.fullIn > 60 ? ', full again in ' + dur(dv.fullIn) : '') + '. The fewer are left, the dearer they get.</div>';
       var lp = inp('mklp', Math.max(0.01, Math.round(dv.price * 100) / 100)), ln = inp('mkln', Math.max(1, dv.have));
       h += '<div class="mkrow2"><span class="qrl">List for sale</span><input class="lin num" type="number" min="1" data-in="mkln" value="' + esc(ln) + '" title="How many"><span>at</span><input class="lin num" type="number" min="0.01" step="0.01" data-in="mklp" value="' + esc(lp) + '" title="Price each">' +
         '<button class="btn sm ghost" data-act="mklist" data-k="' + key + '"' + (dv.have ? '' : ' disabled') + '>List</button></div>' +
@@ -167,7 +168,7 @@
       var bp = inp('mkbp', Math.round(dv.bid * 100) / 100), bn = inp('mkbn', 10);
       h += '<div class="mkrow2"><span class="qrl">Buy order</span><input class="lin num" type="number" min="1" data-in="mkbn" value="' + esc(bn) + '" title="How many"><span>at</span><input class="lin num" type="number" min="0.01" step="0.01" data-in="mkbp" value="' + esc(bp) + '" title="Price each">' +
         '<button class="btn sm ghost" data-act="mkorder" data-k="' + key + '">Place order</button></div>' +
-        '<div class="hint">The coins are held now. Fills fastest at or over ' + money(dv.ask) + ', not at all under ' + money(dv.price * C.mkBuyLow) + '.</div></div>';
+        '<div class="hint">The coins are held now. Fills from the same ' + fmt(dv.stockMax) + ' a day, fastest at or over ' + money(dv.price * (1 + C.mkSpread)) + ', not at all under ' + money(dv.price * C.mkBuyLow) + '.</div></div>';
       h += '<div class="row"><a href="#" data-act="guideof" data-k="' + key + '">Where it comes from and what it is for (Item guide)</a></div>';
       return h;
     }
@@ -218,7 +219,7 @@
           '<div class="mkhd"><span></span><span>Item</span><span class="n">Have</span><span class="n">Sell</span><span class="n">Buy</span><span class="n">24 h</span></div><div class="mkrows">';
         items.slice(0, 90).forEach(function (it) {
           h += '<button class="mkr' + (it.key === m.key ? ' on' : '') + '" data-act="mkpick" data-k="' + it.key + '" data-tip="k:' + it.key + '">' + matIcon(it.key, 'sm') + '<span class="nm">' + esc(it.name) + '</span><span class="n">' + (it.have ? fmt(it.have) : '<small>-</small>') + '</span>' +
-            '<span class="n">' + money(it.bid) + '</span><span class="n">' + money(it.ask) + '</span><span class="n">' + trend(it.change) + '</span></button>';
+            '<span class="n">' + money(it.bid) + '</span><span class="n">' + (it.stock ? money(it.ask) : '<small class="no">sold out</small>') + '</span><span class="n">' + trend(it.change) + '</span></button>';
         });
         if (!items.length) h += '<p class="hint">Nothing matches.</p>';
         if (items.length > 90) h += '<p class="hint">' + (items.length - 90) + ' more: narrow the search.</p>';

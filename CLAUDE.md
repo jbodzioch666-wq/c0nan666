@@ -269,7 +269,8 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   merchant value x 1.5 x clamp(walk x demand x e^p, 0.5, 2): walk 1 +- 0.12 / 0.06 / 0.03 on 2-day / 8-hour /
   1-hour waves (stays within about 0.8-1.2); demand 0.92-1.3 by the share of rivals in the item's tier; p the
   player's own pressure (each sale / buy moves it 0.1 x n / depth, at most +-0.5, halving every 6 realm hours).
-  Bid / ask +-6%; depth 900 / value units a realm hour (5-400); fee 2% on what the player sells (standing lowers it
+  Bid / ask +-6%. **Stock** (2026-12-24, the user: buying was unlimited): each item has a shelf (`mkStock`: raw 200, refined 80, food 60, other 30, elixirs 10, shards 2; `market.out`) that fills up again in a
+  realm day; buying at once and buy orders both take from it, sales go back on it, buying at once gets dearer as it empties (up to x e^0.4; `marketQuote`). Depth 900 / value units a realm hour (5-400); fee 2% on what the player sells (standing lowers it
   to 1%). Instant sell / buy slip with size (x e^(-+0.05 n / depth)). Listings (48 h) sell at depth/60 x 0.5 a
   minute x 1.5 at the bid or below, x1 at the mid, 0 at 1.25 x mid; buy orders (coins held) fill the same way
   down to 0.85 x mid; 10 open at once; both fill offline. Gear: list an item (sells after 0.5-2 h at up to the fair

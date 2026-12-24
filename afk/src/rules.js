@@ -2228,6 +2228,26 @@
     if (Math.abs(p) < 1e-5) { delete M.p[key]; delete M.pt[key]; return; }
     M.p[key] = p; M.pt[key] = S.realm.t;
   }
+  // what is on the shelf now, and at most (CONST.mkStock); market.out {key: {n: taken, t}} fills up again over mkRestock
+  function mkStockMax(key) { var K = C.mkStock, f = key.replace(/\d+$/, ''); return key === 'wyrd' ? K.wyrd : ELIX[f] ? K.elixir : K[f] || K.other; }
+  var ELIX = { might: 1, guard: 1, swift: 1 };
+  function mkTaken(S, key) {
+    var o = (S.realm.market.out || {})[key];
+    return o ? Math.max(0, o.n - Math.max(0, S.realm.t - o.t) / C.mkRestock * mkStockMax(key)) : 0;
+  }
+  function mkStock(S, key) { return Math.max(0, Math.floor(mkStockMax(key) - mkTaken(S, key) + 1e-6)); }
+  function mkTake(S, key, n) {
+    var M = S.realm.market, v = clamp(mkTaken(S, key) + n, 0, mkStockMax(key)); if (!M.out) M.out = {};
+    if (v < 1e-6) delete M.out[key]; else M.out[key] = { n: v, t: S.realm.t };
+  }
+  // what n at once would cost now: no more than the shelf holds; dearer as it empties (the mean over what is taken)
+  function marketQuote(S, key, n) {
+    if (!mkOk(key)) return { n: 0, cost: 0, price: 0, stock: 0 };
+    var st = mkStock(S, key), mx = mkStockMax(key), a = clamp(mkTaken(S, key) / mx, 0, 1), k = Math.max(0, Math.min(st, Math.floor(n || 0))), b = Math.min(1, a + k / mx), c = C.mkScarce;
+    var sc = b - a > 1e-9 ? (Math.exp(c * b) - Math.exp(c * a)) / (c * (b - a)) : Math.exp(c * a);
+    var avg = mkPrice(S, key) * (1 + C.mkSpread) * Math.exp(0.5 * C.mkImpact * k / mkDepth(key)) * sc;
+    return { n: k, cost: Math.ceil(k * avg), price: avg, stock: st };
+  }
   // the mid price of a bag key: merchant value x mkBase x (slow walk x rival demand for its tier x e^pressure)
   function mkPrice(S, key, t) {
     var R = S.realm, M = D.MATS[key];
@@ -2251,14 +2271,15 @@
         items: marketKeys().map(function (k) {
           var p = mkPrice(S, k), p0 = mkPrice(S, k, Math.max(0, R.t - 86400));
           return { key: k, name: D.MATS[k].name, kind: D.MATS[k].kind, tier: D.MATS[k].tier, price: p, bid: Math.round(p * (1 - C.mkSpread) * 100) / 100,
-            ask: Math.round(p * (1 + C.mkSpread) * 100) / 100, change: p0 ? Math.round((p / p0 - 1) * 1000) / 1000 : 0, have: S.bag[k] || 0, vendor: matValue(S, k) };
+            ask: Math.round(p * (1 + C.mkSpread) * Math.exp(C.mkScarce * mkTaken(S, k) / mkStockMax(k)) * 100) / 100, stock: mkStock(S, k), change: p0 ? Math.round((p / p0 - 1) * 1000) / 1000 : 0, have: S.bag[k] || 0, vendor: matValue(S, k) };
         }) };
     }
     if (!mkOk(key)) return null;
-    var p = mkPrice(S, key), dep = mkDepth(key), bid = p * (1 - C.mkSpread), ask = p * (1 + C.mkSpread), seed = R.seed, kh = hashSeed(key), slot = Math.floor(R.t / 420);
+    var p = mkPrice(S, key), dep = mkDepth(key), bid = p * (1 - C.mkSpread), ask = p * (1 + C.mkSpread) * Math.exp(C.mkScarce * mkTaken(S, key) / mkStockMax(key)), seed = R.seed, kh = hashSeed(key), left = mkStock(S, key), slot = Math.floor(R.t / 420);
     var book = { asks: [], bids: [] };
     for (var i = 0; i < 5; i++) {
-      book.asks.push({ price: Math.round(ask * (1 + 0.015 * i) * 100) / 100, n: Math.max(1, Math.round(dep * (0.1 + 0.4 * hr(seed, kh, slot, 40 + i)))) });
+      var an = i === 4 ? left : Math.min(left, Math.ceil(left * (0.1 + 0.2 * hr(seed, kh, slot, 40 + i)))); left -= an;   // (together what the shelf holds)
+      book.asks.push({ price: Math.round(ask * (1 + 0.015 * i) * 100) / 100, n: an });
       book.bids.push({ price: Math.round(bid * (1 - 0.015 * i) * 100) / 100, n: Math.max(1, Math.round(dep * (0.1 + 0.4 * hr(seed, kh, slot, 50 + i)))) });
     }
     var recent = [];
@@ -2273,7 +2294,7 @@
     var history = [];
     for (var hI = 24; hI >= 0; hI--) { var th = R.t - hI * 3600; if (th >= 0) history.push({ t: th, price: mkPrice(S, key, th) }); }
     return { key: key, name: D.MATS[key].name, kind: D.MATS[key].kind, tier: mkTier(key), price: p, bid: Math.round(bid * 100) / 100, ask: Math.round(ask * 100) / 100,
-      depth: dep, fee: fee, vendor: matValue(S, key), have: S.bag[key] || 0, book: book, recent: recent.slice(0, 12), history: history,
+      depth: dep, stock: mkStock(S, key), stockMax: mkStockMax(key), fullIn: mkTaken(S, key) / mkStockMax(key) * C.mkRestock, fee: fee, vendor: matValue(S, key), have: S.bag[key] || 0, book: book, recent: recent.slice(0, 12), history: history,
       listings: M.listings.filter(function (l) { return l.key === key; }), buys: M.buys.filter(function (b) { return b.key === key; }) };
   }
   // instant sale to the best bids (the price slips as the amount grows); the fee comes off
@@ -2286,7 +2307,7 @@
     var gross = n * avg, fee = gross * mkFee(S), coins = Math.max(0, Math.round(gross - fee));
     bagAdd(S, key, -n);
     S.coins += coins; S.stats.coins += coins; S.stats.marketSold += n;
-    mkPush(S, key, -C.mkImpact * n / dep);
+    mkPush(S, key, -C.mkImpact * n / dep); mkTake(S, key, -n);
     mkHist(S, { key: key, side: 'sell', n: n, price: avg });
     recBest(S, 'bigSale', coins, { what: n + ' ' + D.MATS[key].name });
     return { ok: true, n: n, coins: coins, price: Math.round(avg * 100) / 100, fee: Math.round(fee) };
@@ -2296,10 +2317,12 @@
     if (!mkOk(key)) return { ok: false, why: 'unknown' };
     n = Math.floor(n || 1);
     if (!(n > 0)) return { ok: false, why: 'none' };
-    var dep = mkDepth(key), avg = mkPrice(S, key) * (1 + C.mkSpread) * Math.exp(0.5 * C.mkImpact * n / dep), cost = Math.ceil(n * avg);
+    var q = marketQuote(S, key, n), dep = mkDepth(key), avg = q.price, cost = q.cost;
+    if (!q.n) return { ok: false, why: 'sold out' };
+    n = q.n;   // (what there is)
     if (S.coins < cost) return { ok: false, why: 'coins', cost: cost };
     S.coins -= cost; bagAdd(S, key, n); S.stats.marketBought += n;
-    mkPush(S, key, C.mkImpact * n / dep);
+    mkPush(S, key, C.mkImpact * n / dep); mkTake(S, key, n);
     mkHist(S, { key: key, side: 'buy', n: n, price: avg });
     return { ok: true, n: n, cost: cost, price: Math.round(avg * 100) / 100 };
   }
@@ -2385,7 +2408,7 @@
         L.acc -= k; L.left -= k; L.sold += k;
         var due = Math.floor(L.sold * L.price * (1 - fee) + 1e-9) - L.paid;
         L.paid += due; S.coins += due; S.stats.coins += due; S.stats.marketSold += k;
-        mkPush(S, L.key, -C.mkImpact * k / dep);
+        mkPush(S, L.key, -C.mkImpact * k / dep); mkTake(S, L.key, -k);
         mkHist(S, { key: L.key, side: 'sell', n: k, price: L.price });
         rev(S, E, { type: 'marketSale', id: L.id, key: L.key, n: k, coins: due, left: L.left });
       }
@@ -2396,10 +2419,11 @@
       var B = M.buys[i], mid2 = mkPrice(S, B.key), dep2 = mkDepth(B.key), r2 = B.price / mid2;
       var g2 = r2 >= 1 + s ? 1.5 : r2 >= 1 ? 1 + 0.5 * (r2 - 1) / s : Math.max(0, (r2 - C.mkBuyLow) / (1 - C.mkBuyLow));
       B.acc += fillRate(g2, dep2);
-      var k2 = Math.min(B.left, Math.floor(B.acc + 1e-9));
+      var have2 = mkStock(S, B.key), k2 = Math.min(B.left, have2, Math.floor(B.acc + 1e-9));
+      if (B.acc > have2 + 1) B.acc = have2 + 1;   // (an empty shelf: nothing is saved up for later)
       if (k2 > 0) {
         B.acc -= k2; B.left -= k2; B.got += k2; bagAdd(S, B.key, k2); S.stats.marketBought += k2;
-        mkPush(S, B.key, C.mkImpact * k2 / dep2);
+        mkPush(S, B.key, C.mkImpact * k2 / dep2); mkTake(S, B.key, k2);
         mkHist(S, { key: B.key, side: 'buy', n: k2, price: B.price });
         rev(S, E, { type: 'marketBought', id: B.id, key: B.key, n: k2, left: B.left });
       }
@@ -3090,7 +3114,7 @@
     // v4: the simulated realm
     syncClock: syncClock, realmView: realmView, realmFeed: realmFeed, realmSay: realmSay, heroesActive: heroesActive, rivalsView: rivalsView,
     realmChecks: realmChecks, realmAdvance: realmAdvance,
-    marketView: marketView, marketPrice: mkPrice, marketSell: marketSell, marketBuy: marketBuy, marketList: marketList, marketOrder: marketOrder,
+    marketView: marketView, marketPrice: mkPrice, marketSell: marketSell, marketBuy: marketBuy, marketQuote: marketQuote, marketList: marketList, marketOrder: marketOrder,
     marketCancel: marketCancel, marketListGear: marketListGear, marketBuyGear: marketBuyGear, marketFee: mkFee, marketKeys: marketKeys, marketDepth: mkDepth,
     orderView: orderView, fillOrder: fillOrder, standingLevel: standingLevel,
     exchangeView: exchangeView, exchangeBuy: exchangeBuy, openCrate: openCrate,

@@ -1161,6 +1161,10 @@ test('realm-market', async () => {
   check(await page.evaluate((c0) => __afk.state.coins > c0, c0), 'selling gave no coins');
   await page.click('#page [data-act="mkbuy"]');
   await waitFn(page, () => __afk.state.bag.bar3 === 50);
+  // no more than there is: all of it bought, then sold out (the sale put 10 back: 80 are for sale again but the 10 just bought)
+  await page.evaluate(() => { __afk.state.coins = 1e7; }); await page.fill('#page [data-in="mkn"]', '5000'); await waitFn(page, () => /all there is/.test(document.querySelector('#page .mkprev').textContent)); await shot(page, '31-market-all');
+  await page.click('#page [data-act="mkbuy"]'); await waitFn(page, () => /Sold out/.test(document.querySelector('#page .mkprev').textContent) && /sold out/.test(document.querySelector('#page .mkr.on').textContent) && document.querySelector('#page [data-act="mkbuy"]').disabled); await shot(page, '31-market-soldout');
+  await page.evaluate(() => { __afk.state.bag.bar3 = 50; __afk.ui.refresh(); }); await page.fill('#page [data-in="mkn"]', '10');
   // list 10 at a high price (it waits), then a buy order; both show under Your orders; cancel the listing
   await page.fill('#page [data-in="mklp"]', '500');
   await page.fill('#page [data-in="mkln"]', '10');

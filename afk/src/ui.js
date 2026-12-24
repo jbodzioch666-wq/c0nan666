@@ -1484,7 +1484,7 @@
         var mv = A.marketView(S, k);
         if (mv) {
           var hist = mv.history || [], ch = hist.length > 1 ? mv.price / hist[0].price - 1 : 0;
-          h += '<div class="tsep">Market</div>' + kv('Mid price', money(mv.price)) + kv('Sell now', money(mv.bid) + ' each') + kv('Buy now', money(mv.ask) + ' each') +
+          h += '<div class="tsep">Market</div>' + kv('Mid price', money(mv.price)) + kv('Sell now', money(mv.bid) + ' each') + kv('Buy now', mv.stock ? money(mv.ask) + ' each, ' + fmt(mv.stock) + ' for sale' : 'sold out') +
             kv('24 h', (Math.abs(ch) < 0.005 ? 'steady' : (ch > 0 ? '&#9650; ' : '&#9660; ') + (Math.abs(ch) * 100).toFixed(1) + '%'));
           if (mv.vendor > 0) h += '<div class="tf">The market pays about ' + (mv.bid / mv.vendor).toFixed(1) + ' x what the merchant does.</div>';
         }
