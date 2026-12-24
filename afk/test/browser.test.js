@@ -309,6 +309,8 @@ test('trade-pages', async () => {
     S.trades.alchemy.lvl = 6; S.trades.woodcutting.lvl = 8;
     __afk.timeScale = 4;
   });
+  // what stands in the scene: the smithy's own pieces, the props' files' pieces, the lights
+  const standing = () => page.evaluate(() => { const o = { smithy: 0, props: 0, lights: 0 }; let r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((x) => { if (/^smithy:/.test(x.name)) o.smithy++; if (/^afkProp:/.test(x.name)) o.props++; if (x.isLight) o.lights++; }); return o; }), stood = {};
   for (const t of await page.evaluate(() => AFK_DATA.TRADE_IDS)) {
     const id = TRADE_START[t], isNode = await page.evaluate((id) => !!AFK_DATA.NODES[id], id);
     await page.click('#nav [data-page="' + t + '"]');
@@ -327,7 +329,15 @@ test('trade-pages', async () => {
     await waitFn(page, (b) => (__afk.scene.info().counts.craft || 0) + (__afk.scene.info().counts.gather || 0) > b, before, 40000);
     await page.evaluate(() => { __afk.timeScale = 1; }); await sleep(1600); await shot(page, '06-trade-' + t); await page.evaluate(() => { __afk.timeScale = 4; });
     notes.push('trade ' + t + ': region ' + want + (await page.evaluate(() => { const s = __afk.scene.info().station; return s ? ', station ' + s.key + (s.fig ? ' (' + s.fig.name + ')' : '') : ''; })));
+    stood[t] = await standing();
   }
+  // smithing is done in a smithy: its pieces and props there, no light more than elsewhere, nothing of it left in the mine
+  check(await page.evaluate(() => AFKScene.WORK_REGION.smithing === 'afkSmithy' && DCScenery3D.REGIONS.afkSmithy.name === 'The Smithy'), 'smithing is not in the smithy');
+  check(stood.smithing.smithy >= 6 && stood.smithing.props >= 5, 'the smithy is not furnished: ' + JSON.stringify(stood.smithing));
+  for (const t in stood) { check(stood[t].lights === stood.smithing.lights, t + ': ' + stood[t].lights + ' lights, the smithy ' + stood.smithing.lights); if (t !== 'smithing') check(!stood[t].smithy, t + ': pieces of the smithy'); }
+  const go = async (task, region) => { await page.evaluate((q) => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, q); }, task); await waitFn(page, (r) => __afk.scene.info().region === r && __afk.scene.info().sceneryReady, region, 60000); };
+  await go({ type: 'craft', recipe: 'bar1' }, 'afkSmithy'); check((await standing()).props === stood.smithing.props, 'the smithy the second time: ' + JSON.stringify(await standing()));
+  await go({ type: 'gather', node: 'ore1' }, 'construct'); const mine = await standing(); check(!mine.smithy && !mine.props && mine.lights === stood.smithing.lights, 'left of the smithy in the mine: ' + JSON.stringify(mine));
   check(await page.evaluate(() => !!__afk.state.ench.weapon), 'the weapon enchant did not land');
   await page.evaluate(() => { __afk.timeScale = 1; AFK.cancelTask(__afk.state, 0); });
 });
