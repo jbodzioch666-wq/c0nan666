@@ -121,6 +121,14 @@
   function paws(m, g, s, fwd, up, wide) { for (var i = 0; i < 4; i++) leg(m, i, max(g, s * 0.8), lerp(fwd, fwd + 0.25, s) - (i > 1 ? 0.3 : 0), lerp(up, 0.1, s) - (i > 1 ? 0.25 : 0), wide + (i > 1 ? 0.35 : 0)); }
 
   function crawlSort(r) { return r.mobkArach ? CRAWL[r.arKind] ? r.arKind : 'spider' : 'beetle'; }
+  // where a leg really ends: the lowest point of the skin its last joint carries, as the figure stands (the model's own mark for it can be some way off: the foot then turned about a point beside it and slid)
+  function ends(obj, legs) {
+    var out = legs.map(function () { return null; }); obj.traverse(function (o) {
+      if (!o.isSkinnedMesh || !o.skeleton) return; o.skeleton.update();
+      var own = o.skeleton.bones.map(function (q) { for (; q && q !== obj; q = q.parent) for (var i = 0; i < legs.length; i++) if (legs[i].kn === q) return i; return -1; }), I = o.geometry.attributes.skinIndex, W = o.geometry.attributes.skinWeight, n = I.count, i, k, w, at;
+      for (i = 0; i < n; i++) { at = -1; w = 0; for (k = 0; k < 4; k++) { var g = W.getComponent(i, k), t = own[I.getComponent(i, k)]; if (g > 0 && t >= 0 && (at < 0 || at === t)) { at = t; w += g; } } if (w < 0.9) continue; o.getVertexPosition(i, V1); o.localToWorld(V1); if (!out[at] || V1.y < out[at].y) out[at] = V1.clone(); }
+    }); return out;
+  }
   F.add('crawler', {
     feet: function () { return true; },
     is: function (r) { return !!(r.body && r.legs && r.legs.length >= 6 && r.legs[0].kn && (r.mobkArach || r.beetle)); },
@@ -132,16 +140,18 @@
       var K = CRAWL[crawlSort(S.rig)], m = base(S, K.blows), r = S.rig, obj = S.h.object3D; m.K = K; m.kw = m.ks = r.beetle ? 1 : 0;
       m.neutral(); obj.updateMatrixWorld(true); scaleOf(m); m.fixT = 1; m.W = outside(m); m.pc = 0.68 - 0.1 * m.heavy;
       m.hub = r.legs[0].hip.parent; m.bp = r.body.position.clone(); m.inv = new T.Matrix4(); m.bh = r.body.getWorldPosition(new T.Vector3()).y;
-      var P = new T.Matrix4().copy(m.hub.matrixWorld).invert(), oi = new T.Matrix4().copy(obj.matrixWorld).invert(), n = r.legs.length; m.spread = 0;
+      var E = ends(obj, r.legs), P = new T.Matrix4().copy(m.hub.matrixWorld).invert(), oi = new T.Matrix4().copy(obj.matrixWorld).invert(), n = r.legs.length; m.spread = 0;
       m.legs = r.legs.map(function (L, i) {
         var a = L.hip, b = L.up || L.fe || L.me, c = L.kn, tip = new T.Vector3(), q = new T.Quaternion();
         if (L.tipG) L.tipG.getWorldPosition(tip); else { var lo = 1e9; c.traverse(function (x) { x.getWorldPosition(V1); if (V1.y < lo) { lo = V1.y; tip.copy(V1); } }); }
+        if (E[i] && E[i].distanceTo(tip) < 0.3 * m.R + 0.1) tip.copy(E[i]);
         var rel = function (x, par) { x.parent.getWorldQuaternion(Q1); par.getWorldQuaternion(q).invert(); return new T.Quaternion().copy(q).multiply(Q1); }, hm = tip.clone().applyMatrix4(oi), hipO = a.getWorldPosition(new T.Vector3()).applyMatrix4(oi);
         var l = { i: i, a: a, b: b, c: c, s: L.s, q1: a.quaternion.clone(), q2: b.quaternion.clone(), q3: c.quaternion.clone(), p1: a.position.clone(), p12: a.worldToLocal(b.getWorldPosition(new T.Vector3())), r12: rel(b, a),
-          p23: b.worldToLocal(c.getWorldPosition(new T.Vector3())), r23: rel(c, b), tip: c.worldToLocal(tip.clone()), d: [0, 0, 0], hx: hm.x, hz: hm.z, hy: max(0, hm.y), x: 0, z: 0, u: -1, fx: 0, fz: 0, w: 0, af: 1, ah: 1, as: 0.3, wx: 0,
+          p23: b.worldToLocal(c.getWorldPosition(new T.Vector3())), r23: rel(c, b), tip: c.worldToLocal(tip.clone()), d: [0, 0, 0], hx: hm.x, hz: hm.z, hy: E[i] ? 0 : max(0, hm.y), x: 0, z: 0, u: -1, fx: 0, fz: 0, w: 0, af: 1, ah: 1, as: 0.3, wx: 0,
           ph: ((i >> 1) + (i & 1)) % 2 * 0.5 + (i >> 1) * 0.045 + (i & 1) * 0.02, grp: ((i >> 1) + (i & 1)) % 2, fz2: 0, fx2: 0 };
-        l.len = l.p12.length() + l.p23.length() + l.tip.length(); l.out = Math.hypot(hm.x - hipO.x, hm.z - hipO.z); m.spread += Math.hypot(hm.x, hm.z) / n; return l;
+        l.y0 = hm.y; l.mark = E[i] ? 1 : 0; l.len = l.p12.length() + l.p23.length() + l.tip.length(); l.out = Math.hypot(hm.x - hipO.x, hm.z - hipO.z); m.spread += Math.hypot(hm.x, hm.z) / n; return l;
       });
+      m.sink = 0; m.legs.forEach(function (l) { if (l.mark) m.sink += max(0, l.y0) / n; });   // (feet the model holds over the ground are set on it, the body comes down with them)
       m.stride = K.len * m.spread; m.fresh = true; m.dx = m.dz = m.tx = m.tz = 0; m.nd = 1 + Math.random() * 2; m.nf = 0.6 + Math.random() * 2; m.wave = -1; m.wl = 0; m.yw = 0; m.k1 = [0, 0, 0]; m.tail = [0, 0, 0];
       m.r.claws && (m.cl = [{}, {}]); m.claw = function (i, out, open, back, over) { var c = m.cl && m.cl[i]; if (c) { c.out = out; c.open = open; c.back = back || 0; c.over = over || 0; } };
     },
@@ -160,7 +170,7 @@
       m.dx = go(m.dx, m.tx * idle, dt, 3); m.dz = go(m.dz, m.tz * idle, dt, 3);
       var adv = o.adv - lean * f, br = sin(t * 1.9), ox = sin(aim) * adv + cos(aim) * (o.side + 0.1 * R * f * m.fs) + m.dx + 0.018 * R * sin(t * 1.1) * idle, oz = cos(aim) * adv - sin(aim) * (o.side + 0.1 * R * f * m.fs) + m.dz + 0.018 * R * cos(t * 0.83) * idle; m.sx = ox; m.sz = oz;
       var ph = (S.fig.walk ? m.W - m.left : S.gone) / m.stride, stp = m.wk * min(1, S.speed / 0.4), yaw = m.yw + o.yaw + aim * 0.8 * max(m.g, m.s) + idle * 0.13 * sin(t * 0.6) + 0.16 * f * m.fs;
-      var oy = o.up - 0.1 * m.bh * f - K.low * sp * m.wk + 0.012 * sp * br * idle + 0.02 * sp * sin(ph * 2 * TAU) * stp;
+      var oy = o.up - m.sink - 0.1 * m.bh * f - K.low * sp * m.wk + 0.012 * sp * br * idle + 0.02 * sp * sin(ph * 2 * TAU) * stp;
       E1.set(o.pit - 0.2 * f * (1 - 0.6 * m.heavy) + 0.02 * sin(ph * 2 * TAU + 1) * stp + 0.012 * br * idle, yaw, o.rol + 0.12 * f * m.fs * (1 - 0.6 * m.heavy) + 0.03 * sin(ph * TAU) * stp);
       r.body.quaternion.setFromEuler(E1); r.body.position.set(m.bp.x + ox / m.sc, m.bp.y + oy / m.sc, m.bp.z + oz / m.sc);
       // the feet: in their prints while they are down, over to the next in the swing
@@ -220,7 +230,7 @@
     if (!A) { A = new T.Quaternion(); B = new T.Quaternion(); C = new T.Quaternion(); p2 = new T.Vector3(); p3 = new T.Vector3(); tp = new T.Vector3(); a1 = new T.Vector3(); a2 = new T.Vector3(); a3 = new T.Vector3(); er = new T.Vector3(); YA = new T.Vector3(0, 1, 0); ZA = new T.Vector3(0, 0, 1); }
     V2.subVectors(to, l.p1); var L = V2.length(), most = l.len * 0.985; if (L > most) to.copy(l.p1).addScaledVector(V2, most / L);
     var d = l.d, lam = l.len * l.len * 0.0025, it; d[0] *= 0.8; d[1] *= 0.8; d[2] *= 0.8;   // (each time from nearer its own stance: the knee stays up)
-    for (it = 0; it < 8; it++) {
+    for (it = 0; it < 24; it++) {
       A.copy(l.q1).multiply(Q1.setFromAxisAngle(YA, d[0])); p2.copy(l.p12).applyQuaternion(A).add(l.p1);
       B.copy(A).multiply(l.r12).multiply(l.q2); a2.copy(ZA).applyQuaternion(B); B.multiply(Q1.setFromAxisAngle(ZA, d[1])); p3.copy(l.p23).applyQuaternion(B).add(p2);
       C.copy(B).multiply(l.r23).multiply(l.q3); a3.copy(ZA).applyQuaternion(C); C.multiply(Q1.setFromAxisAngle(ZA, d[2])); tp.copy(l.tip).applyQuaternion(C).add(p3);

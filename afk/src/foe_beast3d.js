@@ -14,6 +14,7 @@
  *
  * A SPECIES is a line in KIND (by DC3D's kit, else by the shape of the rig, else PLAIN). Its fields:
  *   way     [units it comes from, seconds it waits out of the picture, seconds it slows down in]      run: from which Froude number it gallops
+ *   crawl   (a crocodile) legs out to the sides, the body bent to and fro: the least share of a stride a foot is down      under: how far the feet come in under the hips as it goes (0 the model's own width)
  *   low     how much lower than its model it stands (hip heights)    neck, head: how they are held (radians, + is down)   chest: the same
  *   tail    [lift at the root (+ up), swing, beats a second, along the tail]    sway: how much it shifts its weight    slow: the time of its blows, 1 a wolf's
  *   step    how high it lifts its feet, 1 as others      stub    its tail is a stump that goes with the rump
@@ -53,7 +54,7 @@
     mole: like(BEAR, { way: [3.4, 0, 0.9], low: 0, neck: 0, head: -0.05, slow: 1.2, give: 0.5, lunge: 1, bend: 0.4, blows: ['beak', 'snapside', 'butt'], idle: ['shift', 'sniff'] }),
     boar: like(PLAIN, { way: [2.7, 0.45, 0.55], run: 1.1, low: 0.04, chest: 0.06, neck: 0.16, head: 0.06, tail: [0.1, 0.25, 1.3, 0.4], slow: 1.12, give: 0.6, lunge: 1.25, breath: 0.45, blows: ['tusk', 'butt', 'tusk'], idle: ['paw', 'shift', 'paw'] }),
     elk: like(PLAIN, { way: [3.3, 0, 0.85], run: 3.4, low: 0.02, neck: 0.12, head: 0.1, tail: [0.1, 0.12, 0.5, 0.5], slow: 1.1, give: 0.65, lunge: 0.95, breath: 0.3, bend: 0.8, blows: ['antler', 'stamp', 'butt'], idle: ['lower', 'paw', 'shift'] }),
-    croc: like(PLAIN, { way: [2.05, 0, 0.6], run: 99, crawl: 1, low: -0.14, neck: -0.03, head: 0, tail: [0, 0.09, 0.3, 0.7], sway: 0.6, slow: 1.05, give: 0.5, lunge: 5, jaw: 0.6, breath: 0.2, blows: ['crocside', 'croclunge', 'crocside'], idle: ['shift', 'gape'] }),
+    croc: like(PLAIN, { way: [2.05, 0, 0.6], run: 99, crawl: 0.38, under: 0.85, low: 0.1, neck: -0.03, head: 0, tail: [0, 0.09, 0.3, 0.7], sway: 0.6, slow: 1.05, give: 0.5, lunge: 5, jaw: 0.6, breath: 0.2, blows: ['crocside', 'croclunge', 'crocside'], idle: ['shift', 'gape'] }),
     dturtle: like(PLAIN, { way: [5.3, 0, 0.9], low: 0.03, neck: 0, head: 0, tail: [0, 0.08, 0.2, 0.4], sway: 0.7, slow: 1.25, give: 0.22, lunge: 0.5, jaw: 0.3, breath: 0.16, blows: ['beaklong', 'stomp', 'beakside'], idle: ['shift', 'survey'] }),
     hydra: like(PLAIN, { way: [5.8, 0, 0.9], low: 0.04, neck: 0, head: 0, tail: [0.02, 0.1, 0.25, 0.45], sway: 0.8, slow: 1.35, give: 0.28, lunge: 0.65, jaw: 0.45, breath: 0.2, blows: ['dart'], idle: ['shift'] }),
     dragon: DRAGON, kbd: like(DRAGON, { way: [6.6, 0, 0.9], blows: ['dart', 'claw', 'dart', 'buffet', 'fire'] }),
@@ -280,8 +281,8 @@
     function pair(fore) { return B.legs.filter(function (L) { return L.fore === fore; }); }
     [true, false].forEach(function (fore) { var p2 = pair(fore), n = p2.length || 1, cx = 0, z = 0, hw = 0; p2.forEach(function (L) { cx += L.f0.x / n; z += L.f0.z / n; }); p2.forEach(function (L) { hw += Math.abs(L.f0.x - cx) / n; }); p2.forEach(function (L) { L.nx = cx + L.side * hw; L.nz = z; L.sx = (L.f0.z - z) * 0.8; }); });   // (sx: how the two are set apart, one before the other, as the model stands)
     var hh = 0; B.legs.forEach(function (L) { hh += (L.h0.y - L.f0.y) / B.legs.length; }); B.h = B.legs.length ? hh : B.bp.y * 0.8; if (K.crawl) { B.leg = 0; B.legs.forEach(function (L) { B.leg += L.max / B.legs.length; }); } else B.leg = B.h; B.w0 = Math.sqrt(GRAV / (B.leg * B.s));
-    var hz = 0, hy = 0, n2 = 0; B.legs.forEach(function (L) { if (!L.fore) { hz += L.h0.z; hy += L.h0.y; n2++; } }); B.piv = n2 ? new T.Vector3(0, hy / n2 - B.bp.y, hz / n2 - B.bp.z) : new T.Vector3(); B.cut = 1e9; B.low = K.low * B.h;
-    B.legs.forEach(function (L) { var dy = L.h0.y - B.low - L.f0.y - B.h * 0.02 - (L.flat ? 0.1 * B.h : 0), dx = L.nx - L.h0.x, m = L.max * 0.99 + B.h * 0.05; B.cut = Math.min(B.cut, Math.sqrt(Math.max(0.05 * B.h * B.h, m * m - dy * dy - dx * dx)) - Math.abs(L.nz - L.h0.z) * 0.5); }); B.cut = Math.max(B.cut, B.leg * 0.28);
+    var hz = 0, hy = 0, n2 = 0; B.legs.forEach(function (L) { if (!L.fore) { hz += L.h0.z; hy += L.h0.y; n2++; } }); B.piv = n2 ? new T.Vector3(0, hy / n2 - B.bp.y, hz / n2 - B.bp.z) : new T.Vector3(); B.cut = 1e9; B.low = K.low * B.h; B.legs.forEach(function (L) { L.gx = L.nx; if (!K.under) return; var dy = L.h0.y - B.low - L.f0.y, far = L.nx - L.h0.x, least = Math.sqrt(Math.max(0, L.min * L.min * 1.12 - dy * dy)); L.gx = L.h0.x + (far < 0 ? -1 : 1) * Math.max(Math.abs(far) * (1 - K.under), least); });   // (no nearer than the leg can fold)
+    B.legs.forEach(function (L) { var dy = L.h0.y - B.low - L.f0.y - B.h * 0.02 - (L.flat ? 0.1 * B.h : 0), dx = L.gx - L.h0.x, m = L.max * 0.99 + B.h * 0.05; B.cut = Math.min(B.cut, Math.sqrt(Math.max(0.05 * B.h * B.h, m * m - dy * dy - dx * dx)) - Math.abs(L.nz - L.h0.z) * 0.5); }); B.cut = Math.max(B.cut, B.leg * 0.28);
     var nk = B.necks[0]; B.nose = skin && skin.nose && nk.head ? new T.Vector3(skin.nose[0] , skin.nose[1], skin.nose[2]) : N[0].mouth ? N[0].mouth.clone() : new T.Vector3(0, -0.01, 0.15); if (N[0].mouth && !(skin && skin.nose)) B.nose.copy(N[0].mouth);
     was.forEach(function (w) { w[0].position.copy(w[1]); w[0].quaternion.copy(w[2]); });
     // the ribs: the skin's own bones, so that what hangs on the joints stays its size
@@ -333,7 +334,7 @@
     o.x = O.x + dx + bx * COS(ro) + bz * SIN(ro) + B.s * (fx * c + fz * s); o.z = O.z + dz - bx * SIN(ro) + bz * COS(ro) + B.s * (-fx * s + fz * c); o.yaw = yaw; return o;
   };
   // where a foot belongs under such a place
-  P2.spot = function (L, P, o, stand) { var x = L.nx * this.s, z = (L.nz + (stand ? L.sx : 0)) * this.s, c = COS(P.yaw), s = SIN(P.yaw); o.x = P.x + x * c + z * s; o.z = P.z - x * s + z * c; o.yaw = P.yaw; o.y = 0; return o; };
+  P2.spot = function (L, P, o, stand) { var x = (stand ? L.nx : L.gx) * this.s, z = (L.nz + (stand ? L.sx : 0)) * this.s, c = COS(P.yaw), s = SIN(P.yaw); o.x = P.x + x * c + z * s; o.z = P.z - x * s + z * c; o.yaw = P.yaw; o.y = 0; return o; };
 
   // ---- one step of a foot
   P2.lift = function (L, dur, high) { var w = L.w, f = L.from; f.x = w.x; f.z = w.z; f.y = w.y; f.yaw = w.yaw; L.air = 1; L.T = Math.max(0.09, dur); L.u = 0; L.high = high; L.age = 0; };
@@ -371,7 +372,7 @@
   P2.feet = function (dt, want, fr) {
     var B = this, K = B.K, i, L, s = B.s, lh = B.leg * s, n = B.legs.length, two = n === 2;
     // stride, beat, how long a foot stands
-    var st = 2.4 * lh * Math.pow(Math.max(0.03, fr), 0.34), v = B.speed, cut = 2 * B.cut * s * 0.92, du = clamp(0.5 * Math.pow(Math.max(0.03, fr), -0.16), 0.3, 0.72); if (two) du = Math.max(du, 0.55); if (K.crawl) du = Math.max(0.5, du); if (st * du > cut) { if (cut / st > 0.34) du = cut / st; else { du = K.crawl ? 0.5 : 0.34; st = cut / du; } }
+    var st = 2.4 * lh * Math.pow(Math.max(0.03, fr), 0.34), v = B.speed, cut = 2 * B.cut * s * 0.92, du = clamp(0.5 * Math.pow(Math.max(0.03, fr), -0.16), 0.3, 0.72); if (two) du = Math.max(du, 0.55); if (K.crawl) du = Math.max(K.crawl, du); if (st * du > cut) { if (cut / st > 0.34) du = cut / st; else { du = K.crawl || 0.34; st = cut / du; } }
     var f = Math.max(v / Math.max(1e-4, st), B.w0 * 0.15), g = B.gait, wg = sm((fr - K.run) / 0.7), wt = sm((fr - 0.45) / 0.4) * (1 - wg), k = Math.min(1, dt * 7); if (B.fresh) k = 1; if (K.crawl) { wt = 0.6; wg = 0; } g[0] += (1 - wt - wg - g[0]) * k; g[1] += (wt - g[1]) * k; g[2] += (wg - g[2]) * k; B.freq = f; B.duty = du;
     B.active = want; if (want) B.phase += f * dt; var first = !B.set || !!B.coming && !B.was; B.set = true; B.was = !!B.coming; B.place(0, B.P); B.stride = st;
     for (i = 0; i < n; i++) {
