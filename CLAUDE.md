@@ -1125,7 +1125,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     Each region redraws only when its signature changes; the bars and the task card update every frame.
     `ui.page(name)`, `ui.invTab(name)`, `ui.logTab(name)`, `ui.mobile(name)`, `ui.say(text)`, `ui.st` (the UI's own
     choices). `afk.css`.
-  - `mount3d.js` (AFKMount, 2026-12-24): the mount that stands by the hero in open zones and at woodcutting, herbalism, fishing, skinning (`SPOTS`: a place without a line shows none). A mount is a line in `MOUNTS`: a DC3D creature
+  - `mount3d.js` (AFKMount, 2026-12-24): the mount that stands by the hero in all 18 zones and at woodcutting, herbalism, fishing, skinning (`SPOTS`: a place without a line shows none). A mount is a line in `MOUNTS`: a DC3D creature
     (`dc`, `coat`, `tack`, `soft`) or a still prop given bones in code (`still`, `bones`, `weigh`, `glow`); its button on the Collection page comes with the line. Straps and cloth are laid on the skin by rays (`Skin`, `strap`, `cloth`,
     `saddle`). Tack `afk/art/props/mt_<name>.js`, made by `tools/afk-mounts/` (README). `state.settings.mount`: a mount's key, 'none', or absent (the latest earned one that is built); a look only. Twelve
     mounts are in the file; others register from their own with `AFKMount.add(key, line)` and the tools in `AFKMount.kit`. The fields of a line are explained at the top (`coat` / `shade` colours, `smooth` / `shape` / `seam` the

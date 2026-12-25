@@ -2,8 +2,8 @@
  *
  * WHICH: `state.settings.mount`: a mount's key (bramblewood_mount ... , war_hearth, war_thorn), 'none', or absent (then the latest one earned).
  *   AFKMount.owned(S) -> [keys], .chosen(S) -> key | null, .ready(key): it has been made (MOUNTS holds it), .name(key)
- * WHERE: SPOTS, by place (a zone, a trade): { x, z, rot } in the stage's units, behind the hero; a place without a line shows none (indoors, the delves whose
- *   floor has no room for it, the house, the realm's places). The camera takes no notice of it: it may be cut by the picture's edge.
+ * WHERE: SPOTS, by place (a zone, a trade): { x, z, rot } in the stage's units, behind the hero; a place without a line shows none (the trades' rooms,
+ *   the house, the realm's places). The camera takes no notice of it: it may be cut by the picture's edge.
  * AFKMount.create({ T, D3, scene }) -> manager (scene3d.js)
  *     .set(key | null)            the mount wanted; made a step a frame, shown when its pictures and shaders are on the card
  *     .frame(dt, v)               each frame; v { R, cam, busy(), spot: AFKMount.spot(ctx), up: the place is there, size: the hero's height (1 a man) }
@@ -30,7 +30,8 @@
   // ------------------------------------------------------------------ where it stands
   const BACK = { x: 0.2, z: -1.5, rot: 0.95 };   // (behind the hero, its head out to the right of him; rot: the way it looks, 0 the camera, PI / 2 the foe)
   const SPOTS = {
-    zone: { bramblewood: BACK, fen: BACK, saltmarrow: BACK, ashdune: BACK, rimefang: BACK, thornwild: BACK, wyrmspine: BACK, brinewrack: BACK, frostcrown: BACK },
+    zone: { bramblewood: BACK, fen: BACK, saltmarrow: BACK, ashdune: BACK, rimefang: BACK, thornwild: BACK, wyrmspine: BACK, brinewrack: BACK, frostcrown: BACK,
+      delvings: BACK, barrows: BACK, rustgut: BACK, crownkeep: BACK, drownchapel: BACK, necropolis: BACK, undervault: BACK, cinderthrone: BACK, abyss: BACK },
     trade: { woodcutting: { x: -0.45, z: -1.3, rot: 1 }, herbalism: BACK, fishing: { x: 2.2, z: -1.85, rot: 0.65 }, skinning: { x: 0.8, z: -1.6, rot: 0.8 } }
   };
   function spot(c) { return !c ? null : c.mode === 'fight' ? SPOTS.zone[c.zone] || null : c.mode === 'work' ? SPOTS.trade[c.trade] || null : null; }

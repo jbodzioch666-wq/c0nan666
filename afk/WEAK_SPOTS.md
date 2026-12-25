@@ -440,8 +440,8 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Mounts by the hero (mount3d.js, 2026-12-24)
 
-- Picking a mount takes the banner from the realm's hall back to the hero; a hero indoors or in a delve just then shows it only at the next open place.
-- In the delves no mount is shown (their floors were not tried). In Brinewrack Reach, whose place lies under water, it stands on the sea floor like the hero.
+- Picking a mount takes the banner from the realm's hall back to the hero; a hero at an indoor trade just then shows it only at the next fight or outdoor trade.
+- In Brinewrack Reach and the Drowned Chapel, whose places lie under water, a mount stands on the floor like the hero.
 - Against a very big foe (sea troll, frost giant) the mount's head is behind the foe; at skinning in the reeds its legs are in them. On a phone the antlers go under the cards at skinning.
 - A mount stands: it looks about, crops, dozes, breathes, moves ears and tail; it never takes a step or lifts a hoof. The Destrier's hooves are one piece with its legs.
 - The stag lowers its head only part of the way (further down its throat shows torn skin); its muzzle does not reach the grass.
