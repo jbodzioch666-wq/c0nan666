@@ -361,7 +361,7 @@
       if (!off && chance(0.22)) play(h.voice === 'woman' ? 'woman_effort' : 'man_effort', { pan: pan, peak: Math.max(0.03, d - 0.02), rate: cls === 'reaver' ? 0.88 : cls === 'pyro' || cls === 'purse' ? 1.08 : cls === 'lantern' ? 0.82 : 1 });
     },
     bow: function (rel, pan) { play('bow_draw', { pan: pan, peak: Math.max(0.02, rel - 0.18) }); play('bow_loose', { pan: pan, delay: Math.max(0, rel - 0.01) }); },
-    cast: function (hex, d, big, pan) { play(hex ? 'cast_hex' : 'cast_fire', { pan: pan, peak: Math.max(0.05, d * 0.5), rate: big ? 0.88 : 1, gain: big ? 1.2 : 1 }); },
+    cast: function (hex, d, big, pan, rel) { play(hex ? 'cast_hex' : 'cast_fire', { pan: pan, peak: rel != null ? Math.max(0.05, rel) : Math.max(0.05, d * 0.5), rate: big ? 0.88 : 1, gain: big ? 1.2 : 1 }); },
     foeSwing: function (v, d, pan) {
       var F = foe(v), a = 'f_' + F.fam + '_a'; load('f_' + F.fam);
       if (F.mat !== 'ghost') play(F.fam === 'man' || F.fam === 'goblin' ? 'sw_blade' : F.gait === 'heavy' ? 'sw_heavy' : 'sw_knife', { pan: pan, peak: Math.max(0.03, d - 0.05), gain: 0.75, rate: F.rate });

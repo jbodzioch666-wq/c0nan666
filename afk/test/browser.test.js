@@ -2451,8 +2451,13 @@ const FIGHTERS = {
   vow: { takes: ['swing', 'smash', 'back', 'judge'], shield: 1, face: 1.25, secs: 20 },
   lantern: { takes: ['strike', 'back', 'sweep', 'smite'], lamp: 1 },
 };
+// the casters (FIGHT_CASTERS): what they cast and strike with, how near the weapon may come to the trunk's and the head's own round (metres; the staff's foot lies along the robe's front), and how near to what the other hand holds
+const FIGHT_CASTERS = {
+  pyro: { casts: ['hurl', 'thrust', 'cinder'], blow: 'swat', body: -0.03, off: 0.03 },
+  hex: { casts: ['circle', 'claw'], blow: 'jab', body: 0.08, off: 0.06 }
+};
 test('fight-motion', async () => {
-  await ensure(); const { SETUP, MEASURE } = require('../../tools/afk-motion/fightmeasure.js'), bad = [], rows = [], CLS = (opt('cls') || 'warden').split(',');
+  await ensure(); const { SETUP, MEASURE, DRY: MEASURE_DRY } = require('../../tools/afk-motion/fightmeasure.js'), bad = [], rows = [], ALL = (opt('cls') || 'warden').split(','), CLS = ALL.filter((c) => FIGHTERS[c]);
   const start = async (cls, tier) => {
     await page.evaluate(([cls, tier]) => { __afk.newGame({ name: 'Blade', cls, seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(12, tier * 8)); __afk.grantGear(tier, 2); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood', foe: 0, elite: 'never' }); __afk.timeScale = 1; }, [cls, tier]);
     await waitStage(page, true); await waitFn(page, () => { const i = __afk.scene.info(); return i.heroBody !== 'dc3d' && !i.heroPending && i.heroGear && i.heroGear.weapon; }, null, 60000);
@@ -2460,6 +2465,20 @@ test('fight-motion', async () => {
     await page.evaluate(SETUP);
   };
   const TIERS = (opt('tiers') || '5,11').split(',').map(Number);
+  for (const cls of ALL.filter((c) => FIGHT_CASTERS[c])) for (const tier of TIERS) for (const haste of tier === TIERS[0] ? [1, 1.9] : [1]) {
+    const L = FIGHT_CASTERS[cls]; await start(cls, tier); await waitFn(page, () => { const i = AFKFight.info(__afk.scene.heroFig); return i && i.ready; }, null, 60000);
+    const m = await page.evaluate(MEASURE, [cls === 'pyro' ? 17 : 12, haste]), who = cls + ' T' + tier + (haste > 1 ? ' hasted' : ''), no = (ok, what) => { if (!ok) bad.push(who + ' ' + what + ' ' + JSON.stringify(m.at)); };
+    for (const k of L.casts) no(m.blows[k] > 0, 'never cast: ' + k);
+    no(m.fistR < 0.01 && m.fistL < 0.01, 'a fist off its place ' + m.fistR + ' ' + m.fistL); no(m.slipR < 0.01, 'the hand slips on what it holds ' + m.slipR); no(m.elbowMin > 0.35 && m.elbowMax < 2.6, 'elbow ' + m.elbowMin + ' ' + m.elbowMax); no(m.feet < 0.02, 'a planted foot slides ' + m.feet);
+    for (const k in m.turn) no(m.turn[k] < 0.75, k + ' leaps ' + m.turn[k]);
+    no(m.bend < 1.5, 'the wrist bent ' + m.bend); no(m.staffBody > L.body, 'the weapon in him ' + m.staffBody); no(m.offGap > L.off && m.offBody > 0.2, 'the off hand\'s thing at the weapon or in him ' + m.offGap + ' ' + m.offBody); no(m.floor > 0.01, 'the weapon in the ground ' + m.floor);
+    if (cls === 'pyro') no(m.hang < 0.55 && m.jump < 0.15, 'the censer ' + m.hang + ' ' + m.jump); no(m.ms < 0.3, 'dear: ' + m.ms + ' ms');
+    rows.push(who + ' ' + JSON.stringify(m.blows) + ' hand ' + m.turn.handR + ' rad a frame, ' + m.ms + ' ms');
+    if (haste > 1) {   // (without mana a plain blow; and DC3D's own cast when the clip is not there)
+      const d = await page.evaluate(MEASURE_DRY); no(d.blow === L.blow && d.body > L.body, 'no plain blow without mana ' + JSON.stringify(d)); no(d.old === 'cast', 'without the clip not DC3D\'s cast ' + d.old);
+    }
+  }
+  if (!CLS.length) { await page.evaluate(() => { __afk.timeScale = 1; }); notes.push('fight-motion: ' + rows.join('; ')); check(!bad.length, bad.join(' | ')); return; }
   for (const cls of CLS) for (const tier of TIERS) for (const haste of tier === TIERS[0] ? [1, 1.9] : [1]) {
     const F = FIGHTERS[cls]; await start(cls, tier); const m = await page.evaluate(MEASURE, [F.secs || 14, haste]), who = cls + ' T' + tier + (haste > 1 ? ' hasted' : ''), no = (ok, what) => { if (!ok) bad.push(who + ' ' + what + ' ' + JSON.stringify(m.at)); };
     for (const k of F.takes) no(m.blows[k] > 0, 'never struck: ' + k);

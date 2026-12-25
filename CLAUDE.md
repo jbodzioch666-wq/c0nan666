@@ -1003,8 +1003,17 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     armature by DC3D joint names, heat weights, the surcoat / skirt rule 0.82 hips + 0.18 thigh kept off the hands,
     smoothing, rig.json), `pack.py` (the JS file); `run1/2/3.sh` and `view.sh` wrap them.
   - `fight3d.js` (AFKFight, 2026-12-25): a class's own guard, blows in turn, special, block and flinch, from recorded motion, laid over DC3D's pose in fights only. `ROWS.<cls>` {clip, yaw, blows, special, shield}; no row or no clip file = DC3D's swing.
-    `strike()` returns the seconds to the impact; scene3d hangs the hit number, sound and flinch on it, and a foe stands 0.2 nearer to such a hero (`foeX`). So far only the Shieldwarden has a row (`art/motion/fight_warden.js`).
+    `strike()` returns the seconds to the impact; scene3d hangs the hit number, sound and flinch on it, and a foe stands 0.2 nearer to such a hero (`foeX`). Clips `art/motion/fight_<cls>.js`.
     Another class's blows: `tools/afk-motion/README.md`, "A class's blows in a fight" (`blows.py` recipe, `fight.js strips|close|measure|video`). Test `fight-motion` [--tiers=2,5,8,11].
+    - Row fields for a new class: `fist: true` (the knuckles lead; the Shieldwarden's hand is turned half round, approved so), `turn` (the weapon's art about its haft: a hammer's face forward), `block` (shield raise x), `near` (true 0.2, or a
+      number: how much closer foes stand), `skirt: 1` (a long skirt opens wider over deep steps). `react` also takes `raise` (the lantern lifted, Mending Light) and `breath`; `owns(fig, special)`: its light lands with the blow.
+    - Vowblade swing, smash, back, `judge`; Lanternbearer strike, back, sweep, `smite`, Dragon Breath 0.42 s after the first blow lands. Recipes `tools/afk-motion/clips/fight_<cls>.json` take `len` / `weapon` and `body`. Keep the left fist
+      0.5 to 1 arm's length from the shoulder, or the arm flips.
+    - Casters (Pyromancer hurl, thrust, `cinder`, swat; Hexbinder circle, claw, jab): `casts` are played in turn by `AFKFight.cast(fig, special)` -> seconds to the release (null: DC3D's cast); fx3d.js gathers the fire or the curse for so
+      long at the staff's ember or the wand's tip (`fit.weapon.ember`; opts `charge`, `size`, `pull`). `blows` is the strike without mana. `round`: the hand turns about the handle to where the wrist bends least; `clear`: a staff's ends
+      stay over the floor.
+    - Test: `fight-motion --cls=...` (default warden; 25-50 s a class); a new class needs its line in `FIGHTERS` or `FIGHT_CASTERS`. `tools/afk-motion/gap.js <cls> <zone:foe>,...`: how near a blow comes to the foe. `hands-fight --cls=hex` fails
+      on the wand's grip and the open hand in the fall: known, in WEAK_SPOTS.
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"
     (localStorage `depthcrawl-afk-picture`, on by default). The scene is drawn into a target three.js takes for the screen (`isXRRenderTarget`): same programs, same colours. Additive light glows (its alpha adds up
     over 1 in the target): a new sunbeam or coloured patch of light needs `AFKPost.beam(material)`, or the wall under it glows. A solid thing that shines by itself glows through `AFKPost.shine(material, k, own?)`
@@ -1417,6 +1426,7 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 - **An artifact version holds at most 256 MB** (268.4 million bytes) **and 512 files**: build.py packs everything in `art/`, `models/` and the icons without loss (needs `node`; dense.js, `unpack.js` in the page), joins the town's
   shops (`src/townpack.js`) and the house (`src/housepack.js`; `JOIN`: a change in any of those files means sending its pack), leaves out what no code asks for (`UNUSED`), prints the size a folder and fails over the limits.
   Always send files from <outdir>, not from `afk/`.
+- build.py joins `art/motion/` into `fights.js` and `trades.js` (motion3d.js in the copy asks for those).
 - A full build is 229 MB (2026-12-24), the link itself 256 MB: only `art/props`, `models/parts` and `src` were sent in the denser format. `unpack.js` reads the older one too (`~`, tested as a mix), so the rest (art/heroes 19 MB,
   models 4, sound, trees, quarry, plants) can be sent when room is needed.
 - `build.py <outdir> --sent ~/Tools/afk-phone/manifest.json`: `batches.json` beside <outdir> lists only what changed since the last release, and what to remove; copy the new `manifest.json` there after each release.

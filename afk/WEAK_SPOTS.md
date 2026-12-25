@@ -495,6 +495,8 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - *Dragon Breath* comes 0.4 s after the first blow has landed; with much haste the next blow begins inside it.
 - Against small foes (a wolf) the blade goes by over the back: no blow is aimed down at a low foe, and none up at a very big one.
 - With much haste (blows closer than about 1 s) a blow that comes while one is under way has no swing of its own; it lands with that one.
+- The Pyromancer and the Hexbinder have their own guard and casts too (2026-12-25). The thrust's staff foot passes 1-2 cm inside the round the robe is taken for (beside the right hip; not seen in it at tiers 5, 8 and 11). The Pyromancer's
+  wrist is bent up to 80 degrees for a moment in the thrust, his forearm turned far over in the hurl's wind-up. The Mana Veil, Kindling and the Bound Spirit are as before.
 - After a stalled frame he catches up at about 1.3 times the speed, so that one hit number comes before the blade.
 - In the follow-through of the overhand blow the shield turns up to about 50 degrees off the foe.
 - In the first 0.1 s of the backhand the blade passes 6-8 cm from the breastplate; a much bulkier chest would touch it.

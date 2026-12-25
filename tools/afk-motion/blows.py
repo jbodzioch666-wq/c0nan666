@@ -13,6 +13,7 @@ shorter to the foe. Channels, free of any body's sizes (leg lengths, arm lengths
   of that elbow (same frame); bq the sword's turn (+Y the blade, -X its leading edge);
   lh the left fist from its shoulder in the fight's frame, le the side of that elbow (same frame), sn where the shield faces
 Recipe:
+  weapon  [tip, butt] metres from the fist to both ends of what he holds (a man of 1.75 m; the sword's 0.95 and 0.1 when absent): only for the numbers and `--sheet`
   guard   {file, clip, t: the clip's moment the body is taken from; hip [x, y, z], yaw, feet {l, r: [x, z, yaw degrees]} metres and degrees over it;
           chest / head [pitch, yaw, roll] degrees further; rh, re, blade, edge, lh, le, sn: the arms (metres; rh in the chest's frame)}
   takes   [{name, file, clip,
@@ -42,8 +43,7 @@ from glbanim import Glb, qmul, qconj, qrot, qnorm, qslerp
 from retarget import pchip, smooth, hermite
 from swords import blade as blade_of
 
-LEN = 0.95
-HERE = os.path.dirname(os.path.abspath(__file__)); FPS = 240; FIST = 0.09; TOE = 0.13
+HERE = os.path.dirname(os.path.abspath(__file__)); FPS = 240; FIST = 0.09; TOE = 0.13; HELD = [0.95, 0.1]
 D2R = np.pi / 180
 def euler(p, y, r):
     """turned by r about z, p about x, then y about +Y (degrees; pitch > 0 bows forward, yaw > 0 to the left)"""
@@ -97,8 +97,7 @@ class Src:
 
 def main():
     a = sys.argv[1:]; opt = lambda k, d: a[a.index(k) + 1] if k in a else d
-    global LEN
-    rc = json.load(open(a[0], encoding='utf8')); LEN = rc.get('len', 0.95); root = opt('--root', 'C:/Users/c0nan/Tools/anim/quaternius'); out = opt('--out', os.path.join(HERE, '..', '..', 'afk', 'art', 'motion')); srcs = {}
+    rc = json.load(open(a[0], encoding='utf8')); HELD[:] = rc.get('weapon') or [rc.get('len', HELD[0]), HELD[1]]; root = opt('--root', 'C:/Users/c0nan/Tools/anim/quaternius'); out = opt('--out', os.path.join(HERE, '..', '..', 'afk', 'art', 'motion')); srcs = {}
     src = lambda f: srcs.get(f) or srcs.setdefault(f, Src(os.path.join(root, rc['files'][f])))
     G = rc['guard']; s = src(G['file']); g = s.at(G['clip'], G['t']); one = lambda v: np.array([v], float); leg, arm = s.leg, s.arm; SZ = dict(leg=leg, arm=arm)
     sho = {k: s.r['pos']['upperarm_' + k][0] for k in 'lr'}; pel = s.r['pos']['pelvis'][0]; piv = s.r['pos']['spine_03'][0]
@@ -149,7 +148,7 @@ def main():
         if tk.get('blade'): Yb = unit(Yb * (1 - D[:, :1]) + unit(D[:, 1:]) * D[:, :1])
         D2 = track(tk.get('edges'), T, 4)
         if tk.get('edges'): Eb = unit(Eb * (1 - D2[:, :1]) + unit(D2[:, 1:]) * D2[:, :1])
-        Yb = unit(Yb + track(tk.get('tip'), T, 3)); Yb = unit(bell(Yb, sg)); Eb = bell(Eb, sg); shR = chestpt(ch, cq, pel, piv, sho['r'], s.hipy); fist = shR + qrot(cq, ch['rh']); tip = fist + Yb * LEN
+        Yb = unit(Yb + track(tk.get('tip'), T, 3)); Yb = unit(bell(Yb, sg)); Eb = bell(Eb, sg); shR = chestpt(ch, cq, pel, piv, sho['r'], s.hipy); fist = shR + qrot(cq, ch['rh']); tip = fist + Yb * HELD[0]
         v = np.gradient(tip, T, axis=0); sp = np.linalg.norm(v, axis=1); ve = v - Yb * np.sum(v * Yb, -1, keepdims=True); mv = unit(ve); Eb = unit(Eb - Yb * np.sum(Eb * Yb, -1, keepdims=True))
         # (a sword has two edges: the one that leads is the one nearer the way the clip's fist had it at the blow)
         sgE = 1 if np.dot(mv[np.argmin(np.abs(T))], Eb[np.argmin(np.abs(T))]) >= 0 else -1; we = smooth((np.linalg.norm(ve, axis=1) - 4) / 6)[:, None] * tk.get('edge', 1) * smooth(np.sum(mv * Eb, 1) * sgE / 0.6)[:, None]; Eb = unit(bell(Eb * (1 - we) + sgE * mv * we, max(sg, 0.03))); ch['bq'] = basis(Yb, Eb)
@@ -176,7 +175,7 @@ def near(name, T, ch, cq, fist, Yb, shL, pel, piv, s):
     n = len(T); one = np.ones((n, 1)); nk = chestpt(ch, cq, pel, piv, s.r['pos']['neck_01'][0], s.hipy); hd = nk + qrot(qmul(cq, ch['nq']), one * np.array([0, 0.17, 0.03])); hp = ch['hp'] + np.array([0, s.hipy, 0]); FL = shL + ch['lh']
     x = FL - shL; L = np.minimum(np.linalg.norm(x, axis=1, keepdims=True), s.arm * 0.999); x = unit(x); p = unit(ch['le'] - x * np.sum(ch['le'] * x, 1, keepdims=True)); l1, l2 = s.up, s.arm - s.up; c = (l1 * l1 + L * L - l2 * l2) / (2 * L); EL = shL + x * c + p * np.sqrt(np.maximum(0, l1 * l1 - c * c))
     d = unit(FL - EL); f = unit(ch['sn'] - d * np.sum(ch['sn'] * d, 1, keepdims=True)); u = unit(np.array([0, 1.0, 0]) - f * f[:, 1:2]); r = np.cross(u, f); C = EL + (FL - EL) * 0.55 + f * 0.07; o = {}
-    for y in np.arange(0.05, LEN + 0.05, 0.05):
+    for y in np.arange(0.05, HELD[0] + 0.05, 0.05):
         q = fist + Yb * y; w = q - C; X, Y_, Z = [np.sum(w * k, 1) for k in (r, u, f)]; seg = nk - hp; k = np.clip(np.sum((q - hp) * seg, 1) / np.sum(seg * seg, 1), 0, 1)[:, None]
         for nm, dd in (('head', np.linalg.norm(q - hd, axis=1) - 0.15), ('trunk', np.linalg.norm(q - hp - seg * k, axis=1) - 0.16), ('shield', np.sqrt(np.maximum(0, abs(X) - 0.27) ** 2 + np.maximum(0, abs(Y_) - 0.4) ** 2 + np.maximum(0, abs(Z) - 0.03) ** 2))):
             i = int(np.argmin(dd))
@@ -187,7 +186,7 @@ def sheet(path, T, ch, O, SZ, sho, pel, piv, s, pick):
     from PIL import Image, ImageDraw
     W = 260; cq = ch.get('cq'); cq = qnorm(qmul(ch['hq'], ch['tq'])) if cq is None else cq; nq = qmul(cq, ch['nq']); im = Image.new('RGB', (W * max(3, len(pick)), W * 3 + 90), (24, 24, 28)); d = ImageDraw.Draw(im); n = len(T); one = np.ones((n, 1))
     SR = chestpt(ch, cq, pel, piv, sho['r'], s.hipy); SL = chestpt(ch, cq, pel, piv, sho['l'], s.hipy); NK = chestpt(ch, cq, pel, piv, s.r['pos']['neck_01'][0], s.hipy); HD = NK + qrot(nq, one * np.array([0, 0.2, 0.03])); HP = ch['hp'] + np.array([0, s.hipy, 0])
-    FR = SR + qrot(cq, ch['rh']); FL = SL + ch['lh']; Y = qrot(ch['bq'], one * np.array([0, 1.0, 0])); E = qrot(ch['bq'], one * np.array([-1.0, 0, 0])); tip = FR + Y * LEN
+    FR = SR + qrot(cq, ch['rh']); FL = SL + ch['lh']; Y = qrot(ch['bq'], one * np.array([0, 1.0, 0])); E = qrot(ch['bq'], one * np.array([-1.0, 0, 0])); tip = FR + Y * HELD[0]
     def two(A, B_, pole, l1, l2):
         x = B_ - A; L = np.linalg.norm(x, axis=1, keepdims=True); L = np.minimum(L, (l1 + l2) * 0.999); x = unit(x); p = unit(pole - x * np.sum(pole * x, -1, keepdims=True)); c = (l1 * l1 + L * L - l2 * l2) / (2 * L); return A + x * c + p * np.sqrt(np.maximum(0, l1 * l1 - c * c))
     ER = two(SR, FR, qrot(cq, ch['re']), s.up, s.arm - s.up); EL = two(SL, FL, ch['le'], s.up, s.arm - s.up); leg = SZ['leg']; J = {}
@@ -203,7 +202,7 @@ def sheet(path, T, ch, O, SZ, sho, pel, piv, s, pick):
             d.polygon([Q(C[f] + r[f] * x + u[f] * y) for x, y in box], outline=(200, 80, 90)); L((C[f], C[f] + sn[f] * 0.25), (200, 80, 90), 1)
             for k, col in (('l', (90, 160, 240)), ('r', (230, 150, 130))): H, K, A, B_ = J[k]; L((HP[f], H[f]), col); L((H[f], K[f]), col); L((K[f], A[f]), col); L((A[f], B_[f]), col)
             L((HP[f], NK[f]), (220, 220, 220)); L((NK[f], HD[f]), (220, 220, 220), 6); L((SL[f], SR[f]), (220, 220, 220)); L((SL[f], EL[f]), (90, 160, 240)); L((EL[f], FL[f]), (90, 160, 240)); L((SR[f], ER[f]), (230, 150, 130)); L((ER[f], FR[f]), (230, 150, 130))
-            L((FR[f] - Y[f] * 0.1, tip[f]), (255, 70, 60), 4)
+            L((FR[f] - Y[f] * HELD[1], tip[f]), (255, 70, 60), 4)
             for k in (0.4, 0.6, 0.8): L((FR[f] + Y[f] * k, FR[f] + Y[f] * k + E[f] * 0.1), (250, 230, 90), 2)
         d.text((ci * W + 4, 3), '%.2f' % T[f], fill=(255, 255, 255))
     if n > 2:

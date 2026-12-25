@@ -207,6 +207,11 @@ the takes `guard`, `cut`, `back`, `over`, `bash`), the Vowblade and the Lanternb
 
 - The impact is the clip's time 0: `AFKFight.strike` returns the seconds to it, scene3d.js hangs the hit number, the sound and the flinch on that. `free` is when the next blow may begin; one that comes earlier lands with the blow under way.
 - Things hung from the left hand: keep the fist 0.5 to 1 arm's length from the shoulder all the way; nearer, the hand cannot take its turn and the arm flips. `measure` tells how near mace and legs come to a lantern (`maceLamp`, `legLamp`).
+- **Casters** (Pyromancer, Hexbinder; `clips/fight_pyro.json`, `fight_hex.json`): a row's `casts` are played in turn by `AFKFight.cast`; it gives the seconds to the release, for which fx3d.js gathers the fire or the curse at the
+  staff's ember or the wand's tip (`charge`; a set's `fit.weapon.ember`). `blows` is the strike without mana. `round`: the hand turns about a staff or a wand to where the wrist bends least; `clear`: a staff's ends stay over the floor.
+  Every take there is `made` (the raw clip gives the body only). The recipe's `weapon` says how long the thing is, for the numbers of blows.py. `measure` tells more for them: `near` (a take's least way of the weapon to him, when,
+  where along it), `floor`, `offGap`, `hang` and `jump` (the censer), `bend` and `roll` (the wrist); `--trace=1` the wrist through each take, `--dry=1` a hero out of mana. Strips `--from --to`, `close --from=t` other moments.
+  An elbow swung out while the wand lies along the forearm makes the hand spin: turn the elbow in (`elbow` below 0) before the release. A staff's foot goes the other way from its head: look at it first.
 - `far` / `go` (written by blows.py): the hero's step grows up to 1.45 times (the bash 1.2) to bring the blade to a foe further off.
 - What went wrong: a wrist out of the arm's reach straightens the elbow and the arm flips (`wristIn`); an elbow kept as a point is singular when the arm passes it: keep it as a swivel angle; work3d.js sets the hips' z back
   each frame, so the feet slid until it left that to fight3d.js; the forearm may swing 0.45 rad in the shield's straps, or the shield tips with every move of the arm.

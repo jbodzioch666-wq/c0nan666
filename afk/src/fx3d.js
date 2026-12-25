@@ -847,10 +847,10 @@ function create(o) {
     out.lerpVectors(V3, V4, u); out.y += Math.sin(u * Math.PI) * d * 0.09; return out;
   }
   K.fireball = {
-    start(e) {
+    start(e, op) {
       hand(e, e.A, V0); chest(e.B, V1, 0.55);
-      const d = V0.distanceTo(V1), tr = Math.max(0.25, Math.min(0.7, d / 6.5));
-      e.f[0] = 0.14; e.f[1] = tr; e.hit = 0.14 + tr; e.dur = e.hit + 1.5;
+      const d = V0.distanceTo(V1), tr = Math.max(0.25, Math.min(0.7, d / 6.5)), t0 = op && op.charge != null ? op.charge : 0.14;   // (Depthcrawl AFK: opts.charge, how long it gathers before it leaves; opts.size)
+      e.f[0] = t0; e.f[1] = tr; e.f[2] = op && op.size || 1; e.hit = t0 + tr; e.dur = e.hit + 1.5;
       const c = take(cores); e.ms[0] = c; if (c) { c.u.uA.value = 0; c.u.uSeed.value = Math.random() * 20; }
       flareOn(e, 1, 0, COL.fire, 0.3, 0.05);
       e.rb[0] = rbTake(1);
@@ -861,12 +861,12 @@ function create(o) {
     },
     step(e, dt) {
       const t = e.t, t0 = e.f[0], tr = e.f[1], hit = e.hit, B = e.B, sc = e.A.H / 0.86, bsc = B.H / 0.86;
-      const rad = 0.085 * sc;
+      const rad = 0.085 * sc * e.f[2];
       const u = cl((t - t0) / tr), flying = t < hit;
       fbPos(e, flying ? u * u * (1.2 - 0.2 * u) : 1, V0);   // (speeds up a touch as it goes)
       const c = e.ms[0];
-      if (c) { c.mesh.visible = flying; c.mesh.position.copy(V0); const g = t < t0 ? eo(t / t0) : 1; c.mesh.scale.setScalar(rad * g * (1 + 0.08 * Math.sin(t * 40))); c.u.uA.value = 1; c.mesh.rotation.set(t * 3, t * 2, 0); }
-      const f = e.ms[1]; if (f) { f.mesh.position.copy(V0); f.u.uA.value = flying ? 0.9 : 0; f.u.uSize.value = rad * (t < t0 ? 1 + 3 * t / t0 : 4.2); }
+      if (c) { c.mesh.visible = flying; c.mesh.position.copy(V0); const g = t < t0 ? eo((t - Math.max(0, t0 - 0.45)) / Math.min(t0, 0.45)) : 1; c.mesh.scale.setScalar(rad * g * (1 + 0.08 * Math.sin(t * 40))); c.u.uA.value = 1; c.mesh.rotation.set(t * 3, t * 2, 0); }
+      const f = e.ms[1]; if (f) { f.mesh.position.copy(V0); f.u.uA.value = flying ? 0.9 : 0; f.u.uSize.value = rad * (t < t0 ? 1 + 3 * Math.max(0, t - Math.max(0, t0 - 0.45)) / Math.min(t0, 0.45) : 4.2); }
       // the trail: the path behind the ball, back over a fixed stretch of time
       const ri = e.rb[0];
       if (ri >= 0) {
@@ -1284,19 +1284,37 @@ function create(o) {
     }
   };
 
+  // the curse on its way from the wand (e.f[3] seconds of gathering, then 0.14 of flight; e.f[4]: drawn back)
+  function thread(e, dt) {
+    const t = e.t - e.f[3], sc = e.A.H / 0.86, pull = e.f[4] > 0, fly = 0.14, end = pull ? 0.62 : 0.34; hand(e, e.A, V3); chest(e.B, V4, 0.55);
+    const f = e.ms[2]; if (f) { const g = t < 0 ? eo(1 + t / Math.min(0.5, e.f[3])) : 1 - cl(t / 0.3); f.mesh.position.copy(V3); f.u.uA.value = 0.95 * g; f.u.uSize.value = (0.04 + 0.1 * g + (t > 0 ? 0.07 * Math.exp(-t * 14) : 0)) * sc; }
+    if (t < 0 && e.t > e.f[3] - 0.5) {   // motes drawn in to the tip
+      e.f[62] += dt * 60 * Q.parts; while (e.f[62] >= 1) { e.f[62] -= 1; const a = Math.random() * 6.283, b = rr(-1, 1), c = Math.sqrt(1 - b * b), d = rr(0.09, 0.2) * sc; brush(3, COL.curseM, 1, 0.24, 0.03 * sc, 0.008 * sc, 0, 0.2); Bp.fin = 0.2; emit(V3.x + Math.cos(a) * c * d, V3.y + b * d, V3.z + Math.sin(a) * c * d, -Math.cos(a) * c * d * 4, -b * d * 4, -Math.sin(a) * c * d * 4); }
+    }
+    const h = cl(t / fly), tail = pull ? cl((t - 0.42) / 0.2) : cl((t - 0.1) / 0.22), a = t < 0 || t > end ? 0 : 1, m = 24;
+    for (let i = 0; i < 2; i++) { const ri = e.rb[4 + i]; if (ri < 0) continue;
+      for (let j = 0; j < m; j++) { const k = j / (m - 1), s = pull ? h * k * (1 - tail) : tail + (h - tail) * k, w = Math.sin(Math.PI * s) * 0.07 * sc, q = s * 11 - e.t * 16 + i * 3.1416;
+        rbPt(ri, j, V3.x + (V4.x - V3.x) * s, V3.y + (V4.y - V3.y) * s + Math.cos(q) * w, V3.z + (V4.z - V3.z) * s + Math.sin(q) * w, (0.012 + 0.03 * Math.sin(Math.PI * Math.min(1, k + 0.15))) * sc, i ? COL.curse : COL.curseM, a * (pull ? 1 - tail * 0.7 : 1 - tail)); }
+      rbLen(ri, a ? m : 0); }
+    if (pull && t > fly && t < 0.55) { e.f[63] += dt * 70 * Q.parts; while (e.f[63] >= 1) { e.f[63] -= 1; brush(3, COL.curseM, 1.1, 0.36, 0.045 * sc, 0.012 * sc, 0, 0.3); Bp.fin = 0.1; const l = 1 / 0.34; emit(V4.x + rr(-0.1, 0.1), V4.y + rr(-0.14, 0.14), V4.z + rr(-0.06, 0.06), (V3.x - V4.x) * l, (V3.y - V4.y) * l, (V3.z - V4.z) * l); } }
+  }
   K.curse = {
-    start(e) {
+    start(e, op) {
       const B = e.B, n = Q.glow ? 4 : 3;
       e.f[0] = n;
       for (let i = 0; i < n; i++) { e.rb[i] = rbTake(2); e.f[100 + i] = i / n * 6.283 + rr(-0.3, 0.3); e.f[110 + i] = rr(1.0, 1.5) * (i % 2 ? -1 : 1); e.f[120 + i] = rr(-0.08, 0.08); }
       ringOn(e, 0, 2, COL.curse, Math.max(B.R * 2.2, B.H * 0.75) + 0.1);
       if (Q.glow) flareOn(e, 1, 0, COL.curse, B.H * 0.6, 0.4);
-      e.dur = 2.0; e.hit = 0.6;
+      // (Depthcrawl AFK) opts.src with opts.charge: gathered at a wand's tip for so long, then a thread of it flies to the target and winds round it; opts.pull: the
+      // thread stays and is drawn back to the wand with what it took
+      e.f[2] = 0; e.f[3] = -1; if (e.src && op && op.charge != null) { e.f[3] = op.charge; e.f[2] = op.charge + 0.08; e.f[4] = op.pull ? 1 : 0; e.rb[4] = rbTake(2); e.rb[5] = rbTake(2); flareOn(e, 2, 0, COL.curseM, 0.2, 0.1); }
+      e.dur = 2.0 + e.f[2]; e.hit = e.f[2] + (e.f[3] >= 0 ? 0.4 : 0.6);
     },
     step(e, dt) {
-      const B = e.B, t = e.t, n = e.f[0], sc = B.H / 0.86;
+      if (e.f[3] >= 0) thread(e, dt); if (e.t < e.f[2]) return;
+      const B = e.B, t = Math.max(0, e.t - e.f[2]), n = e.f[0], sc = B.H / 0.86;
       const r = e.ms[0]; if (r) { ringAt(r, B); r.u.uR.value = 0.85; r.u.uW.value = 0.035; r.u.uA.value = env(t, 0, 0.3, 1.4, 2.0) * 1.0; }
-      const f = e.ms[1]; if (f) { chest(B, f.mesh.position, 0.5); f.u.uA.value = env(t, 0.45, 0.6, 0.7, 1.4) * 0.8; f.u.uSize.value = B.H * (0.45 + 0.3 * Math.exp(-Math.abs(t - 0.6) * 6)); }
+      const f = e.ms[1]; if (f) { chest(B, f.mesh.position, 0.5); f.u.uA.value = env(t, 0.25, e.f[3] >= 0 ? 0.4 : 0.6, 0.7, 1.4) * 0.8; f.u.uSize.value = B.H * (0.45 + 0.3 * Math.exp(-Math.abs(t - 0.6) * 6)); }
       const head = eo((t - 0.05) / 0.55), tight = eo((t - 0.5) / 0.4), fade = 1 - cl((t - 1.35) / 0.6), m = 26;
       for (let i = 0; i < n; i++) {
         const ri = e.rb[i]; if (ri < 0) continue;
@@ -1315,7 +1333,7 @@ function create(o) {
         while (e.f[61] >= 1) { e.f[61] -= 1; const a = Math.random() * 6.283, rad = B.R * rr(0.5, 1.3);
           brush(3, COL.curseM, 0.9, 0.9, 0.035 * sc, 0.01 * sc, -0.2, 0.6); emit(B.p.x + Math.cos(a) * rad, B.p.y + rr(0, 0.7) * B.H, B.p.z + Math.sin(a) * rad, 0, rr(0.2, 0.5), 0); }
       }
-      if (t >= e.hit && once(e, 1)) {
+      if (e.t >= e.hit && once(e, 1)) {
         chest(B, V0, 0.55); brush(1, COL.curseM, 1.2, 0.55, 0.02 * sc, 0.004, -0.5, 2.5, 0.04); burst(16, V0.x, V0.y, V0.z, 0.6, 1.8, 0.2);
         hitShields(B, B.p.x, B.p.y + B.H * 2, B.p.z);
       }
