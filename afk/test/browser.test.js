@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Depthcrawl AFK - browser tests (Playwright, real Chromium, headed on the GPU).
- *   node afk/test/browser.test.js [--only=name,name] [--shots=DIR] [--soft]
+ *   node afk/test/browser.test.js [--only=name,name] [--shots=DIR] [--soft] [--url=http://localhost:8123/afk/index.html (the phone copy: tools/afk-phone/time.js --serve)]
  * Playwright comes from %USERPROFILE%/c0nan666/tools/tests/node_modules (never npm install it here).
  * The window opens on the left monitor (--window-position=-1608,228; DC_TEST_POS overrides). --soft: software GL, headless.
  * Screenshots go to --shots (default: %TEMP%/afk-shots). Exit code 1 on any failure. Waits are on game state, not frames. */
@@ -15,7 +15,7 @@ const SOFT = argv.includes('--soft');
 const ONLY = opt('only') ? opt('only').split(',') : null;
 const POS = process.env.DC_TEST_POS || '-1608,228';
 const SHOTS = opt('shots') || path.join(process.env.TEMP || process.env.TMP || '.', 'afk-shots');
-const URL = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+const URL = opt('url') || pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 const KEY = 'depthcrawl-afk';
 // src/icons.js is optional (another job makes it): while it is missing, its failed load is not an error
 const NO_ICONS = !fs.existsSync(path.join(__dirname, '..', 'src', 'icons.js'));
