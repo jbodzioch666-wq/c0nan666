@@ -18,7 +18,7 @@
  * v3: by default the hero uses all the systems (--bare: none of them, the v2 measurement):
  *   - talents: the level's points plus one per delve questline of the bands passed, spent in the class's suggested
  *     order (offence, defence, trades: AFK.talentAuto)
- *   - tempering: every slot at rank clamp(floor((L - 24) / 4), 0, 20)
+ *   - tempering: every slot at the rank that opened 4 levels ago (D.temperLvlFor; from 44 on floor((L - 24) / 4))
  *   - house: every room at the number of room levels whose hero level is reached (D.ROOM_REQ), up to its max
  *   - Trophy Hall: floor(L / 5) collectibles found
  *   - questlines: every quest's and line's XP is counted at its level in the hours to level (both zones of a band)
@@ -78,7 +78,7 @@ function systems(S, L) {
     S.talents.bonus = D.ZONES.filter(function (Z) { return Z.kind === 'delve' && Z.max < L; }).length;
     A.talentAuto(S);
   }
-  var r = Math.max(0, Math.min(C.temperMax, Math.floor((L - C.temperLvl) / C.temperStep)));
+  var r = 0; while (r < C.temperMax && D.temperLvlFor(r + 1) + C.temperStep <= L) r++;   // a rank 4 levels after it opens
   if (SYS.temper) D.SLOTS.forEach(function (sl) { S.temper[sl] = r; });
   if (SYS.house) D.ROOM_IDS.forEach(function (id) {
     var k = D.ROOM_REQ.filter(function (q) { return q <= L; }).length;
@@ -195,7 +195,7 @@ function tradeHours(kind, sys, fn) {
     D.TRADE_IDS.forEach(function (k) { S.trades[k] = { lvl: T, xp: 0 }; });
     D.TOOL_IDS.forEach(function (k) { S.tools[k] = t; });
     if (sys) {
-      var tr = T < C.temperLvl ? 0 : Math.min(C.temperToolMax, Math.floor((T - C.temperLvl) / C.temperToolStep) + 1);
+      var tr = 0; while (tr < C.temperToolMax && D.temperToolLvlFor(tr + 1) <= T) tr++;
       D.TOOL_IDS.forEach(function (k) { S.temperTools[k] = tr; });
       D.ROOM_IDS.forEach(function (id) { S.house[id] = Math.min(D.ROOMS[id].max, D.ROOM_REQ.filter(function (q) { return q <= T; }).length); });
       S.talents.bonus = D.ZONES.filter(function (Z) { return Z.kind === 'delve' && Z.max < T; }).length;

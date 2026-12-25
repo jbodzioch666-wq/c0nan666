@@ -1344,8 +1344,8 @@ test('talent effects in fights: specials sooner and harder, the first strike, ma
   near(sp[1] / sp[0], 1.25, 0.05);
 });
 
-test('tempering: from level 24 each slot has its own rank 0-20 (+2% of the item\'s numbers, +2 health a rank, kept through item changes); costs from many trades and coins; past rank 10 Wyrdstone Shards; tools 0-10 for speed', function () {
-  var S = hero('warden', 23, 3);
+test('tempering: from level 12 each slot has its own rank 0-20 (+2% of the item\'s numbers, +2 health a rank, kept through item changes); costs from many trades and coins; past rank 10 Wyrdstone Shards; tools 0-10 for speed', function () {
+  var S = hero('warden', 11, 3);
   assert.strictEqual(A.temper(S, 'weapon').why, 'level');
   assert.strictEqual(A.temperView(S).unlocked, false);
   S.hero.lvl = 30; S.coins = 0;
@@ -1365,8 +1365,13 @@ test('tempering: from level 24 each slot has its own rank 0-20 (+2% of the item\
   assert.strictEqual(S.temper.weapon, 1);
   var noT = A.clone(S); noT.temper = {};
   near(A.heroStats(S).wmin / A.heroStats(noT).wmin, 1 + C.temperPct, 1e-9);
-  // rank r needs hero level 24 + 4 (r - 1)
-  S.temper.weapon = 2; assert.strictEqual(D.temperCost(3).lvl, 32); assert.strictEqual(A.temper(S, 'weapon').why, 'level');
+  // the early ranks by their table, from rank 6 on (tools: 4) hero level 24 + 4 (r - 1) (tools: 8) and the old costs
+  assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7, 20].map(D.temperLvlFor), [12, 18, 25, 32, 38, 44, 48, 100]);
+  assert.deepStrictEqual([1, 2, 3, 4, 5, 10].map(D.temperToolLvlFor), [12, 24, 36, 48, 56, 96]);
+  assert.strictEqual(D.temperCost(6).coins, 4080); assert.strictEqual(D.temperCost(6).ins.bar7, 5); assert.strictEqual(D.temperToolCost('pick', 4).coins, 2368);
+  for (var q = 1; q < 20; q++) { assert.ok(D.temperCost(q + 1).coins > D.temperCost(q).coins && D.temperLvlFor(q + 1) >= D.temperLvlFor(q)); assert.ok(D.temperLvlFor(q) <= 24 + 4 * (q - 1), 'no rank of a save comes later than before'); }
+  assert.strictEqual(D.temperCost(1).tier, 1); assert.strictEqual(D.temperCost(2).tier, 2);
+  S.temper.weapon = 3; assert.strictEqual(A.temper(S, 'weapon').why, 'level');
   // past rank 10: Wyrdstone Shards
   S.hero.lvl = 64; S.temper.chest = 10;
   var c11 = D.temperCost(11); assert.strictEqual(c11.ins.wyrd, 1); assert.strictEqual(D.temperCost(20).ins.wyrd, 5); assert.ok(!D.temperCost(10).ins.wyrd);

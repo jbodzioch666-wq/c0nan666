@@ -746,7 +746,7 @@ test('tempering', async () => {
   await grantCost(page, costs);
   await page.evaluate(() => __afk.ui.invTab('equipment'));
   await waitFn(page, () => document.querySelectorAll('#invBody .tslots .chip').length === 10 && !!document.querySelector('#invBody .tcard'));
-  check(await page.$eval('#invBody .tcard', e => /rank 0 \/ 20/.test(e.textContent) && /hero level 24/.test(e.textContent)), 'temper card');
+  check(await page.$eval('#invBody .tcard', e => /rank 0 \/ 20/.test(e.textContent) && /hero level 12/.test(e.textContent)), 'temper card');
   await page.click('#invBody .tslots [data-t="chest"]');
   await waitFn(page, () => /Chest slot/i.test(document.querySelector('#invBody .tcard').textContent));
   const hp0 = await page.evaluate(() => AFK.heroStats(__afk.state).maxHp);

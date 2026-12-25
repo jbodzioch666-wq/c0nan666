@@ -133,11 +133,15 @@
     // questline points; a node at depth d needs talentDepthPts x d points spent in its branch; a reset costs
     // respecBase x (1 + L^1.5) x (1 + resets so far, max 4)
     talentFrom: 10, talentEvery: 5, talentMax: 18, talentDepthPts: 2, respecBase: 20,
-    // tempering (each gear slot's own rank, kept through item changes): from hero level temperLvl, rank r needs hero
-    // level temperLvl + temperStep (r - 1); +temperPct of the slot item's numbers and +temperHp health a rank;
-    // ranks past 10 need Wyrdstone Shards (foes of zones from level wyrdFrom). Tools: rank 0..temperToolMax,
-    // +temperToolPct speed a rank, rank r needs hero level temperLvl + temperToolStep (r - 1)
-    temperLvl: 24, temperStep: 4, temperMax: 20, temperPct: 0.02, temperHp: 2, temperCoins: 10,
+    // tempering (each gear slot's own rank, kept through item changes): opens at hero level temperLvl. The first ranks
+    // (temperEarly: hero level, tier of the goods, coins of rank 1, 2, ...) come early and far apart; from the next rank on
+    // rank r needs hero level temperBase + temperStep (r - 1), goods of that level's tier and temperCoins r (2 + 1.5 level)
+    // coins. +temperPct of the slot item's numbers and +temperHp health a rank; ranks past 10 need
+    // Wyrdstone Shards (foes of zones from level wyrdFrom). Tools: temperToolEarly, then temperBase +
+    // temperToolStep (r - 1); +temperToolPct speed a rank.
+    temperLvl: 12, temperBase: 24, temperStep: 4, temperMax: 20, temperPct: 0.02, temperHp: 2, temperCoins: 10,
+    temperEarly: { lvl: [12, 18, 25, 32, 38], tier: [1, 2, 3, 5, 6], coins: [1000, 2000, 2700, 3200, 3700] },
+    temperToolEarly: { lvl: [12, 24, 36], tier: [1, 3, 5], coins: [600, 1200, 1800] },
     temperToolMax: 10, temperToolStep: 8, temperToolPct: 0.03, temperToolCoins: 8,
     wyrdFrom: 60, wyrdNormal: 0.01, wyrdElite: 0.10, wyrdRare: 0.6,
     // the house: from hero level houseLvl; room level k costs roomCoins x k^2 x (2 + 1.5 x its level), planks, bars
@@ -1125,21 +1129,22 @@
   });
 
   // ---- Tempering (v3, our take on slot upgrades) ------------------------------------
-  // temperCost(rank) for a gear slot; temperToolCost(tool, rank) for a gathering tool. Goods of the tier at the
-  // rank's hero level, from many trades.
-  function temperLvlFor(r) { return Math.min(CONST.maxLevel, CONST.temperLvl + CONST.temperStep * (r - 1)); }
+  // temperCost(rank) for a gear slot; temperToolCost(tool, rank) for a gathering tool. Goods from many trades,
+  // of the tier at the rank's hero level (the early ranks: CONST.temperEarly, what trades trained evenly can make by then).
+  function earlyRank(E, r, k) { return r <= E.lvl.length ? E[k][r - 1] : null; }
+  function temperLvlFor(r) { return earlyRank(CONST.temperEarly, r, 'lvl') || Math.min(CONST.maxLevel, CONST.temperBase + CONST.temperStep * (r - 1)); }
   function temperCost(r) {
-    var L = temperLvlFor(r), t = tierFor(L), n = 2 + Math.floor(r / 2), ins = {};
+    var L = temperLvlFor(r), t = earlyRank(CONST.temperEarly, r, 'tier') || tierFor(L), n = 2 + Math.floor(r / 2), ins = {};
     ins['bar' + t] = n; ins['plank' + t] = n; ins['leather' + t] = n; ins['cloth' + t] = n;
     ins['gem' + t] = Math.ceil(n / 2); ins['ess' + t] = n; ins['pot' + t] = Math.ceil(n / 2);
     if (r > 10) ins.wyrd = Math.ceil((r - 10) / 2);
-    return { rank: r, lvl: L, tier: t, coins: Math.round(CONST.temperCoins * r * (2 + 1.5 * L)), ins: ins };
+    return { rank: r, lvl: L, tier: t, coins: earlyRank(CONST.temperEarly, r, 'coins') || Math.round(CONST.temperCoins * r * (2 + 1.5 * L)), ins: ins };
   }
-  function temperToolLvlFor(r) { return Math.min(CONST.maxLevel, CONST.temperLvl + CONST.temperToolStep * (r - 1)); }
+  function temperToolLvlFor(r) { return earlyRank(CONST.temperToolEarly, r, 'lvl') || Math.min(CONST.maxLevel, CONST.temperBase + CONST.temperToolStep * (r - 1)); }
   function temperToolCost(tool, r) {
-    var L = temperToolLvlFor(r), t = tierFor(L), n = 2 + r, ins = {};
+    var L = temperToolLvlFor(r), t = earlyRank(CONST.temperToolEarly, r, 'tier') || tierFor(L), n = 2 + r, ins = {};
     ins['bar' + t] = n; ins['plank' + t] = n; ins['gem' + t] = Math.ceil(n / 3);
-    return { rank: r, lvl: L, tier: t, coins: Math.round(CONST.temperToolCoins * r * (2 + 1.5 * L)), ins: ins };
+    return { rank: r, lvl: L, tier: t, coins: earlyRank(CONST.temperToolEarly, r, 'coins') || Math.round(CONST.temperToolCoins * r * (2 + 1.5 * L)), ins: ins };
   }
 
   // ---- The house (v3) ------------------------------------------------------------------
