@@ -181,7 +181,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Hexbinder dead: a corner of the coat's hem can dip up to 5% of his height under the ground (hex, 25 falls: worst 0.05); the body itself lies on it.
 - Hexbinder, new shapes (2026-12-23): ~~after the death fall the robes are hollow and hex4's skirt fans~~ (cured 2026-12-23, body3d `fallNet`; left: a few dark scraps of lining on hex's and hex4's legs, a small pointed corner of hex4's coat in some falls, the coat bulky for a second in the fall); hex3: with the arm fully raised the sleeve's edge at the armpit is ragged and a small dark tear shows on the back of the
   upper arm, no moon on a bit of the hem at the right hip, a thin violet fringe on some plate edges at tier 8; hex1: the neckline at the cowl slightly jagged; hex4: a corner of the lining sticks forward at the front hem from the side, the lining at the back slit
-  patchy, the back half of the circlet is leather, not bone, the crystals only glow at tier 12. A loose curl of hair off the jaw (in the present head too).
+  patchy, the back half of the circlet is leather, not bone. A loose curl of hair off the jaw (in the present head too).
 - Stalker, new shapes (2026-12-23): stalker4's bow: both limbs carry nearly the same bark, a very white ring at the grip at tier 11; its cloak covers part of the lowered hood's gold leaves, the skirt's inner side ragged beside the thigh from low in front, a scrap of boot colour on the back of the skirt in some
   steps, a reddish spot beside the brooch's gem at tier 12, mottled upper hip leaves; stalker3: the leafed bow a little shaggy close up; stalker1: ragged edge between skin and wrist wrap close up, a tongue of leather behind the left boot top when the knee bends, a
   pale patch on the belt at the left hip.
@@ -420,7 +420,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 ## Glow and soft shadows (post3d.js, 2026-12-24)
 
 - Not tried on a real phone: how much it costs there is unknown (the Menu can switch it off).
-- At tier 12 the glow of the Pyromancer's, Cutpurse's, Stalker's and Hexbinder's gear is hardly seen (thin or dark threads); the Shieldwarden's, Bloodreaver's and Lanternbearer's is plain.
+- Tier 12 glow: the Stalker's cloak hem has one bright patch of leaves behind; the orange lining of the Pyromancer's hood glows a little as a whole.
 - No glow of their own yet: the candles in the skulls of DC3D's bone heaps, a gem's or a jewel's inner light, dim castle windows (left out on purpose: not lamps or too small).
 - Drawn flames (additive) differ by a few pixels from one draw of the very same moment to the next; cause not looked for (the test `gear-glow` leaves them out).
 - In the forest and on snow the change is hardly seen. The soft shadow is worked out at half size: fine grass gets a little of it all over.

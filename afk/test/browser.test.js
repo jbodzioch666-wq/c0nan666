@@ -3401,7 +3401,7 @@ test('gear-glow', async () => {
       if (Math.max(Math.abs(c[i] - d[i]), Math.abs(c[i + 1] - d[i + 1]), Math.abs(c[i + 2] - d[i + 2])) > 1) off++; if (a[i + 3] !== 255 || c[i + 3] !== 255) clear++; }
     __afk.timeScale = was; return { still, live: !!cam, shine: L.length, on: on / (w * h), up: on ? up / on : 0, off, clear, most, programs: [n0, n1], err };
   });
-  for (const [cls, tier, zone] of [['warden', 12, 'delvings'], ['lantern', 12, 'delvings'], ['warden', 6, 'ashdune']]) {
+  for (const [cls, tier, zone] of [['warden', 12, 'delvings'], ['lantern', 12, 'delvings'], ['stalker', 12, 'delvings'], ['hex', 12, 'delvings'], ['warden', 6, 'ashdune']]) {
     await wear(cls, tier, zone); const r = await look(), n = cls + ' ' + tier + ': '; await shot(page, 'gear-glow-' + cls + tier); notes.push(n + (r.on * 100).toFixed(2) + '% of the picture lit, at most ' + r.most);
     // (two draws of one moment may differ by a few pixels, also on a hero with nothing that shines; a glow changes thousands)
     check(r.live && r.still <= 40, n + 'the moment does not hold still: ' + r.still); check(r.off <= 40, n + 'its light shows with the glow off: ' + r.off); check(r.clear === 0, n + 'see-through canvas: ' + r.clear); check(r.programs[0] === r.programs[1], n + 'programs ' + r.programs); check(!r.err, n + 'GL error ' + r.err);

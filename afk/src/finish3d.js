@@ -26,7 +26,8 @@
   //   edge [colour, amount]: bared metal on edges and scratches;  grime [colour, amount, how much of it on the open plate]: rust, verdigris, soot in the hollows
   //   mott: broad uneven tone;  ham: hammer marks;  dam: damascus lines;  eng [colour, amount, 0 fine lines .. 1 rich scrollwork]
   //   sheen [colour, amount]: the colour of its glancing light;  spk: specks of light;  refl: how strongly it mirrors
-  //   glow [colour, amount, cracks]: tex.glow where the file has one, else cracks in the plate (between scales, in the damask), the hollows and the trim
+  //   glow [colour, amount, cracks]: tex.glow where the file has one, else cracks in the plate (between scales, in the damask), the hollows and the trim (a fourth: the colour of its heart)
+  //   hot [trim, picture, hem, paint, veins]: only with glow. trim: how much the trim on leather, cloth and wood glows as a whole (without it only its edges, faintly); picture > 0: cracks and trim glow by so much beside a tex.glow picture (without it the picture alone); hem: how broad the cloth's glowing thread is; paint: the embers painted in the file's own colours shine; veins: pale gold lines on green and brown do
   // and for what is no metal:
   //   grain: a leather's pebbles;  scales [amount, tiles a metre (8 scales each)];  weave: threads;  fuzz: a nap that catches the light at the rim (wool, velvet)
   //   dmk [amount, tiles a metre (2 motifs each)]: a woven motif, tone on tone, near hems and cuffs;  wood [grain amount, dark dashes]: its grain in `mot`
@@ -119,9 +120,10 @@
     hex: ['#5a525c', '#3c3640', '#453a4b', '#46304e', '#444659', '#2c2a40', '#2e1828', '#2b1026', '#120c1c', '#15122e', '#3a3348', '#1a0a14']
   };
   // a class's own changes to a tier's finish: { cls: { tier: { field: value } } }
-  var OVER = { vow: { 6: { trim: ['#8c7240', 0.32] } }, lantern: { 6: { trim: ['#94783e', 0.3] } },
-    purse: { 10: { pipe: ['#b08a42', 0.4] }, 11: { pipe: ['#c79c4c', 0.38] }, 12: { pipe: ['#8a4a26', 0.42] } },
-    stalker: { 7: { pipe: ['#94703a', 0.45] }, 8: { pipe: ['#b08c42', 0.4] }, 9: { pipe: ['#8a8698', 0.4] }, 10: { pipe: ['#a8843e', 0.42] }, 11: { pipe: ['#b8924a', 0.4] }, 12: { pipe: ['#8a4a26', 0.42] } } };   // (his brass borders, the Lanternbearer's gold sun; `pipe`: the Cutpurse's long coat is piped in gold, the Stalker's leaves are edged in it, not in forged iron)
+  var OVER = { vow: { 6: { trim: ['#8c7240', 0.32] }, 12: { trim: ['#2a1610', 0.5], hot: [0.55, 0.85, 0] } }, lantern: { 6: { trim: ['#94783e', 0.3] } },
+    purse: { 10: { pipe: ['#b08a42', 0.4] }, 11: { pipe: ['#c79c4c', 0.38] }, 12: { pipe: ['#8a4a26', 0.42], glow: ['#ff4a0c', 1.0, 1], hot: [0.85, 0.8, 0] } },
+    stalker: { 7: { pipe: ['#94703a', 0.45] }, 8: { pipe: ['#b08c42', 0.4] }, 9: { pipe: ['#8a8698', 0.4] }, 10: { pipe: ['#a8843e', 0.42] }, 11: { pipe: ['#b8924a', 0.4] }, 12: { pipe: ['#8a4a26', 0.42], glow: ['#ff4a0c', 1.0, 1], hot: [0.9, 0.8, 0, 0, 0.75] } },
+    pyro: { 12: { glow: ['#ff4a0c', 1.0, 1], hot: [0.8, 0.5, 0.015, 1] } }, hex: { 12: { glow: ['#9a2cff', 1.0, 1, '#e08cff'], hot: [0.85, 0.8, 0.05] } } };   // (his brass borders, the Lanternbearer's gold sun; `pipe`: the Cutpurse's long coat is piped in gold, the Stalker's leaves are edged in it, not in forged iron)
   // the looks the user approved: at this tier the class wears its files in their own painted colours, no finish on them
   var AS_MADE = { vow: 4, lantern: 4, reaver: 4, purse: 4, stalker: 4, pyro: 4, hex: 4 };
   // trim on leather, cloth and wood is forged iron, blackened and rough, with a hint of the tier's own metal
@@ -251,7 +253,7 @@
     'uniform sampler2D uFinMask, uFinGlow, uFinA, uFinB, uFinC;',
     'uniform vec3 uFinLum, uFinPlate, uFinTrim, uFinCloth, uFinEdge, uFinGrime, uFinEngC, uFinSheen, uFinHot, uFinMot, uFinDip;',
     'uniform vec4 uFinS1, uFinS2, uFinS3, uFinS4;',   // S1: plate roughness, metalness, trim roughness, detail; S2: edge, grime, grime on the open plate, mottling; S3: hammer, damascus, engraving, scrollwork; S4: sheen, specks, mirror, glow
-    'uniform vec3 uFinG;',                             // cracks, a glow picture there (0 / 1), the pulse
+    'uniform vec3 uFinG, uFinH, uFinCore; uniform vec2 uFinI;',                             // cracks, a glow picture there (0 / 1), the pulse
     // K1: pebbles, scales, weave, damask; K2: tiles a metre (scales, pebbles, threads; the motif), nap, how the trim mirrors; K3: wood grain, dashes, 0 metal, 1 cloth and wood, 2 leather; D: dip amount, up to, the piece's foot, 1 / its height
     'uniform vec4 uFinK1, uFinK2, uFinD; uniform vec3 uFinK3;',
     'varying vec3 vFinP;', 'varying vec3 vFinN;', 'varying float vFinE;', 'varying float vFinL;',
@@ -296,9 +298,14 @@
     '    float fE0 = smoothstep(0.16, 0.5, vFinE + (fN - 0.5) * 0.3); fEd = uFinS2.x * clamp(fE0 + fScr * 0.4, 0.0, 1.0) * (1.0 - fGr);',
     '    pl = mix(pl, uFinEdge * (0.75 + 0.25 * fr.x), fEd); tr = mix(tr, min(uFinTrim * mix(1.7, 5.0, fNm), vec3(1.0)), mix(fEd * 0.5, fE0 * 0.6, fNm)); tr *= 1.0 - 0.35 * fNm * (fN - 0.4);',
     '    fStar = uFinS4.y * fM.r * smoothstep(0.10, 0.5, max(finTri(uFinB, fPat * 5.0, fW).b, fC.b));',
-    '    fHot = uFinS4.w * mix(max(fM.r * uFinG.x * mix(mix(smoothstep(0.12, 0.75, fA.a), 1.0 - smoothstep(0.02, 0.3, fD.g), uFinK1.y), 0.0, step(0.01, uFinK1.w)) * smoothstep(0.42, 0.6, fB.r + max(0.0, -vFinE) * 0.4), fM.g * mix(0.85, 0.35 * fE0, fNm) * smoothstep(0.45, 1.3, fr.y)), texture2D(uFinGlow, vMapUv).r, uFinG.y);',
+    '    fHot = uFinS4.w * mix(max(fM.r * uFinG.x * mix(mix(smoothstep(0.12, 0.75, fA.a), 1.0 - smoothstep(0.02, 0.3, fD.g), uFinK1.y), 0.0, step(0.01, uFinK1.w)) * smoothstep(0.42, 0.6, fB.r + max(0.0, -vFinE) * 0.4), fM.g * mix(uFinH.y > 0.0 ? uFinH.x * (0.45 + 0.75 * smoothstep(0.42, 0.62, fB.r)) : 0.85, max(0.35 * fE0, uFinH.x * (0.62 + 0.38 * fE0) * (0.7 + 0.6 * fC.r)), fNm) * smoothstep(0.45 - 0.3 * step(0.001, uFinH.x), 1.3 - 0.6 * step(0.001, uFinH.x), fr.y)) * mix(1.0, uFinH.y, uFinG.y), texture2D(uFinGlow, vMapUv).r, uFinG.y * (1.0 - step(0.001, uFinH.y)));',
+    '    if (uFinI.x + uFinI.y > 0.0) { vec3 q = sampledDiffuseColor.rgb; float qr = max(q.r, 0.001);',
+    '      vec3 q2 = texture2D(map, vMapUv, 5.0).rgb; float thin = smoothstep(0.1, 0.45, (q.r - q2.r) / qr), pt = mix(0.3, 1.0, thin) * smoothstep(0.13, 0.36, q.r) * (1.0 - smoothstep(0.34, 0.44, q.g / qr)) * (1.0 - smoothstep(0.05, 0.1, q.b / qr));',
+    '      float vn = min(1.0, fM.b + fM.g + fM.r) * smoothstep(0.92, 1.15, q.r / max(q.g, 0.001)) * smoothstep(0.065, 0.15, fL) * mix(0.25, 1.0, thin) * (1.0 - smoothstep(0.5, 0.75, q.b / qr));',
+    '      fHot = max(fHot, uFinS4.w * max(uFinI.x * pt, uFinI.y * vn)); }',
+    '    if (uFinH.y > 0.0) fHot = max(fHot, uFinS4.w * uFinG.y * texture2D(uFinGlow, vMapUv).r);',
     // (the last cloth: a thin thread that runs along its hems, brighter and fainter as it goes)
-    '    if (uFinK1.w > 0.0 && uFinS4.w > 0.0) { float fH1 = (1.0 - fMk.a) / 0.75, fw = max(fwidth(fH1), 0.02); fHot = max(fHot, uFinS4.w * fM.r * 0.8 * smoothstep(0.3, 0.6, fC.r) * (1.0 - smoothstep(0.02, 0.02 + fw, abs(fH1 - 0.80)))); }',
+    '    if (uFinK1.w > 0.0 && uFinS4.w > 0.0) { float fH1 = (1.0 - fMk.a) / 0.75, fw = max(fwidth(fH1), 0.02); fHot = max(fHot, uFinS4.w * fM.r * 0.8 * smoothstep(0.3 - uFinH.z * 3.0, 0.6 - uFinH.z * 3.0, fC.r) * (1.0 - smoothstep(0.02 + uFinH.z, 0.02 + uFinH.z + fw, abs(fH1 - 0.80)))); }',
     '    diffuseColor.rgb = (sampledDiffuseColor.rgb * (1.0 - fAll) + pl * fM.r + tr * fM.g + cl * fM.b) * diffuse;',
     '  }', ''].join('\n');
   var ROUGH = [
@@ -318,7 +325,7 @@
     '    vec3 gr = sign(det) * (dh.x * r1 + dh.y * r2); normal = normalize(max(abs(det), 1e-9) * normal + gr);',
     '  }', ''].join('\n');
   var EMIT = [
-    '  totalEmissiveRadiance += mix(uFinHot, vec3(1.0, 0.42, 0.08), smoothstep(0.6, 1.0, fHot) * 0.55) * fHot * fHot * 1.7 * uFinG.z + vec3(0.75, 0.86, 1.0) * fStar * 0.55;', ''].join('\n');
+    '  totalEmissiveRadiance += mix(uFinHot, uFinCore, smoothstep(0.6, 1.0, fHot) * 0.55) * fHot * fHot * 1.7 * uFinG.z + vec3(0.75, 0.86, 1.0) * fStar * 0.55;', ''].join('\n');
   var MIRROR = [
     '  {',
     '    vec3 fV = normalize(vViewPosition), fUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), fRv = reflect(-fV, normal);',
@@ -352,13 +359,13 @@
     var f = o.fin, P = patterns(T), L = (o.lum || DEF_LUM).map(function (v, i) { return v > 0.002 ? v : DEF_LUM[i]; });
     // (DC3D switches three's colour management off: the table's colours are as seen, the shader's are linear)
     var c = function (h) { var q = new T.Color(h || '#000000'); if (T.ColorManagement && T.ColorManagement.enabled === false) q.convertSRGBToLinear(); return { value: q }; }, v4 = function (a, b, d, e) { return { value: new T.Vector4(a || 0, b || 0, d || 0, e || 0) }; };
-    var e = f.edge || [], g = f.grime || [], n = f.eng || [], s = f.sheen || [], w = f.glow || [], sc = f.scales || [], dk = f.dmk || [], wd = f.wood || [], dp = f.dip || [], bx = o.box, Y = bx ? [bx[1], 1 / Math.max(1e-3, bx[4] - bx[1])] : [0, 1], rf = f.refl == null ? 1 : f.refl;
+    var e = f.edge || [], g = f.grime || [], n = f.eng || [], s = f.sheen || [], w = f.glow || [], h = f.hot || [], sc = f.scales || [], dk = f.dmk || [], wd = f.wood || [], dp = f.dip || [], bx = o.box, Y = bx ? [bx[1], 1 / Math.max(1e-3, bx[4] - bx[1])] : [0, 1], rf = f.refl == null ? 1 : f.refl;
     var U = {
       uFinMask: { value: o.mask }, uFinGlow: { value: o.glow || P.black }, uFinA: { value: P.a }, uFinB: { value: P.b }, uFinC: { value: P.c }, uFinU: { value: o.unit || 1 },
       uFinLum: { value: new T.Vector3(L[0], L[1], L[2]) }, uFinPlate: c(f.plate[0]), uFinTrim: c(f.trim[0]), uFinCloth: c(f.cloth || '#6a1a24'), uFinEdge: c(e[0]), uFinGrime: c(g[0]), uFinEngC: c(n[0]), uFinSheen: c(s[0]), uFinHot: c(w[0]), uFinMot: c(f.mot), uFinDip: c(dp[0]),
       uFinS1: v4(f.plate[1], f.plate[2], f.trim[1], f.det == null ? 0.7 : f.det), uFinS2: v4(e[1], g[1], g[2], f.mott), uFinS3: v4(f.ham, f.dam, n[1], n[2]), uFinS4: v4(s[1], f.spk, rf, w[1]),
       uFinK1: v4(f.grain, sc[0], f.weave, dk[0]), uFinK2: v4(sc[1] || 6, dk[1] || 4, f.fuzz, f.trefl == null ? rf : f.trefl), uFinK3: { value: new T.Vector3(wd[0] || 0, wd[1] || 0, f.fam === 'metal' ? 0 : f.fam === 'hide' ? 2 : 1) }, uFinD: v4(dp[1], dp[2], Y[0], Y[1]),
-      uFinG: { value: new T.Vector3(w[2] || 0, o.glow ? 1 : 0, 1) }
+      uFinG: { value: new T.Vector3(w[2] || 0, o.glow ? 1 : 0, 1) }, uFinH: { value: new T.Vector3(h[0] || 0, h[1] || 0, h[2] || 0) }, uFinI: { value: new T.Vector2(h[3] || 0, h[4] || 0) }, uFinCore: w[3] ? c(w[3]) : { value: new T.Color().setRGB(1, 0.42, 0.08) }
     };
     m.userData.fin = U; m.userData.finTier = f.tier; m.userData.texs = [o.mask].concat(o.glow ? [o.glow] : []);
     return function (sh) { wire(sh, U); };
