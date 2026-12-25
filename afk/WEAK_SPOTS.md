@@ -430,7 +430,13 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Half the hard guild orders (45%) are past the trade when they appear, as meant; a hero whose trades are at 1 gets only tier 1.
 - In the summary of an absence "(4 rare)" is drawn as a small box on a line of its own (it takes the style of the rare beast cards).
 - One night away (4 h count) still takes a level 2 hero to 11-13; the second one, with the full 12 h, to 23-24: level 20 still comes on the first day of playing twice a day.
-- The eight quests of Fen and Barrows are short (10-15 minutes each): a hero who does each as it comes into reach waits up to 2.4 h for the next, and has none left from about 18 to 20. One who does not mind foes above them can finish all eight soon after 10: nothing but strength holds a quest back.
+- Quests (2026-12-24, early.js with the player as it is now: quests come first, a third of the time trades): no quest to work on for 8-9% of the hours from 10 to 30 (94-96% before), longest wait 1.4 h at 10-20, 3.5-5.1 h for one
+  begun before 30 (it runs on past 30). From 30 to 35 more than half the hours are without one (29-35% from 10 to 35): both lines are done by 33-34. A hero who takes each quest only from a level before its own (`--patient`)
+  has none to work on for 39-43% of the hours from 10 to 30, longest wait 6-9 h.
+- Above 35 the quests still fill only a part of a band (by `early.js --only quests`): 24% of the hours at 35-50, 27% at 50-60, 22% at 60-70, 16% at 70-80, 11% at 80-90, 9% at 90-100 (1% and less before). Eight quests of at most 400 foes can not do more; it would take more
+  quests a line, or work that comes again (a zone's hunts, new every day).
+- A quest opens as soon as the one before it is done, whatever the hero's level: its level is only told. A hero who takes them up early has the band's quests done early.
+- "Reach level 97" (The Prophets' Lie) holds the last quest of the Gate back for about 50 h after its hunt.
 - Food hardly matters before level 20: 6 meals eaten by the full player, 8 by one who only fights (63% of the time with no food at all).
 - The elites are a wall, then nothing: owlbear 13% won at level 4, 100% at 5 in good gear; a hero who only roams with few pieces of gear loses to it 3-4 times at 9-12.
 - A hero who only fights fills the 40 slots: about 100 pieces are sold by themselves by level 20.

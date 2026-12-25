@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /* Depthcrawl AFK - headless early game: how the first 20 hero levels play.
  *
- *   node afk/test/early.js [--only full|fight|trade|twice|loops|odds] [--seeds 2] [--to 20] [--cls warden,hex]
+ *   node afk/test/early.js [--only full|fight|trade|twice|quests|loops|odds] [--seeds 2] [--to 20] [--cls warden,hex] [--patient]
  *
  * Under a minute with everything. The players press only what the page has (tasks, the merchant, the market, orders, house, tempering, talents):
  *   full   every class: First steps, quests it can do, food when it runs low, gear it can make, trades in turn (first what a room, a
  *          tempering rank or an order still lacks; what it can not make it buys when it has the coins twice over), dailies, talents;
- *          about two thirds of the time in fights; with coins left over: lessons for its lowest trades, and the weakest bonus it wears reforged (--nosinks: neither)
+ *          about two thirds of the time in fights; with coins left over: lessons for its lowest trades, and the weakest bonus it wears reforged (--nosinks: neither).
+ *          A quest is taken up as
+ *          soon as it opens (the one before it is all it waits for), foes up to 3 levels above the hero; with --patient only from a level before its own
  *   fight  only fights, roaming the open land of its level; sells nothing, makes nothing
  *   trade  no fights at all: every trade in turn
  *   twice  10 minutes of the full player morning and evening, and away in between with a fight running
  *   odds   how often a hero in the gear the full player really wears wins against foes, elites and rare beasts above its level
+ *   quests arithmetic, all bands: hours each quest takes against the hours until the next one's level
  *   loops  what a thing is worth against what went into it: gear sold, salvaged, orders filled from the market, bought and sold back
  * Hours are game hours at the screen (fights and trades together); targets: level 10 at 1.5 h and 20 at 12 h of fights.
  */
@@ -20,6 +23,7 @@ var D = require(path.join(__dirname, '../src/data.js')), A = require(path.join(_
 var args = process.argv.slice(2);
 function arg(k, d) { var i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; }
 var ONLY = arg('only', ''), SEEDS = +arg('seeds', 2), TO = +arg('to', 20), CLS = arg('cls', D.CLASS_IDS.join(',')).split(',');
+var EAGER = args.indexOf('--patient') < 0;
 var T0 = Date.UTC(2026, 11, 24, 9), DT = 10;
 function on(k) { return !ONLY || ONLY.split(',').indexOf(k) >= 0; }
 function f(x, n) { return isFinite(x) ? x.toFixed(n == null ? 1 : n) : '-'; }
@@ -30,7 +34,7 @@ function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; },
 function Player(cls, seed, kind) {
   var S = A.newGame({ cls: cls, seed: seed, now: T0, tz: 0 });
   var P = { S: S, kind: kind, t: 0, fightT: 0, tradeT: 0, at: { 1: 0 }, fightAt: { 1: 0 }, snap: {}, src: {}, spent: {}, defeats: {}, foodLvl: {}, stops: {}, bagSold: 0,
-    orders: { seen: {}, cannot: 0, n: 0, filled: 0, hard: 0, hardCannot: 0 }, gapDo: {}, wait: 0, longest: [0, 0], noFood: 0, turn: 0, plan: null, guideAt: [], quests: {}, away: [] };
+    orders: { seen: {}, cannot: 0, n: 0, filled: 0, hard: 0, hardCannot: 0 }, gapDo: {}, wait: 0, longest: { 10: 0, 20: 0 }, waitAt: 0, noFood: 0, turn: 0, plan: null, guideAt: [], quests: {}, away: [] };
   return P;
 }
 function earn(P, k, fn) { var c = P.S.coins, r = fn(), d = P.S.coins - c; if (d > 0) P.src[k] = (P.src[k] || 0) + d; if (d < 0) P.spent[k] = (P.spent[k] || 0) - d; return r; }
@@ -61,7 +65,7 @@ function run(P, sec) {
   // time at this level with no open quest the hero can do anything for (its level at most one over the hero's), and the longest such stretch
   var L = S.hero.lvl, can = !!questTask(S);
   for (var s = 0; s < sec; s += DT) {
-    if (can) P.wait = 0; else { P.gapDo[L] = (P.gapDo[L] || 0) + DT; if ((P.wait += DT) > P.longest[0]) P.longest = [P.wait, L]; }
+    if (can) P.wait = 0; else { P.gapDo[L] = (P.gapDo[L] || 0) + DT; if (!P.wait) P.waitAt = 10 * Math.floor(L / 10); if ((P.wait += DT) > (P.longest[P.waitAt] || 0)) P.longest[P.waitAt] = P.wait; }
     P.t += DT; if (S.tasks[0]) { if (S.tasks[0].type === 'fight') { P.fightT += DT; if (!foods(S)) P.noFood += DT; } else P.tradeT += DT; }
     scan(P, A.step(S, DT));
     if (!S.tasks[0] || S.tasks[0] !== tk) break;
@@ -85,12 +89,12 @@ function roam(S) { var Z = A.zoneForLevel(S.hero.lvl); return { type: 'fight', z
 function questTask(S) {
   var out = null, L = S.hero.lvl;
   A.questView(S).active.forEach(function (q) {
-    if (out || q.lvl > L + 1) return;
+    if (out || q.lvl > L + (EAGER ? 9 : 1)) return;
     q.objectives.some(function (o) {
       if (o.done) return false;
       var Z = A.zoneById ? A.zoneById(q.zone) : D.ZONES.filter(function (z) { return z.id === q.zone; })[0];
-      if (o.kind === 'slay') out = o.foe == null ? { type: 'fight', zone: Z.id, count: 5 } : Z.foes[o.foe].lvl <= L + 1 ? { type: 'fight', zone: Z.id, foe: o.foe, count: o.need - o.have } : null;
-      else if (o.kind === 'elite') out = L >= q.lvl - 1 ? { type: 'fight', zone: Z.id, elite: 'only', count: 1 } : null;
+      if (o.kind === 'slay') out = o.foe == null ? { type: 'fight', zone: Z.id, count: 5 } : Z.foes[o.foe].lvl <= L + (EAGER ? 3 : 1) ? { type: 'fight', zone: Z.id, foe: o.foe, count: o.need - o.have } : null;
+      else if (o.kind === 'elite') out = L >= q.lvl - 1 ? { type: 'fight', zone: Z.id, elite: 'only', count: o.need - o.have } : null;
       else if (o.kind === 'gather') out = S.trades[D.NODES[o.key].trade].lvl >= D.NODES[o.key].lvl ? { type: 'gather', node: o.key, count: o.need - o.have } : trainFor(S, D.NODES[o.key]);
       else if (o.kind === 'craft') out = need(S, o.key, o.need - o.have) || trainFor(S, D.RECIPES[o.key]) || Object.keys(D.RECIPES[o.key].ins).reduce(function (a, k) { return a || D.NODES[k] && trainFor(S, D.NODES[k]) || null; }, null);
       else if (o.kind === 'deliver') out = D.MATS[o.key].goods ? { type: 'fight', zone: Z.id, count: 5 } : null;
@@ -169,7 +173,10 @@ function chores(P) {
     for (k in buy) earn(P, 'goods bought', function () { return A.marketBuy(S, k, buy[k]); });
     earn(P, w.k, w.go);
   });
-  for (var k in S.bag) if (D.MATS[k].goods && S.bag[k] > 30) earn(P, 'market', function () { return A.marketSell(S, k, S.bag[k] - 20); });
+  // goods over 30 go to the market, but not what the open quests of its level or the one after them will ask for
+  var keep = {};
+  A.questView(S).zones.forEach(function (z) { z.quests.forEach(function (q) { if (q.state !== 'done' && q.lvl <= S.hero.lvl + 5) q.objectives.forEach(function (o) { if (o.kind === 'deliver') keep[o.key] = Math.max(keep[o.key] || 0, o.need); }); }); });
+  for (var k in S.bag) if (D.MATS[k].goods && S.bag[k] > 30 + (keep[k] || 0)) earn(P, 'market', function () { return A.marketSell(S, k, S.bag[k] - 20 - (keep[k] || 0)); });
   A.marketView(S).offers.slice().reverse().forEach(function (o) {
     if (o.price > S.coins / 2 || !A.usable(S, o.item) || A.compareItem(S, o.item).d < 30) return;
     earn(P, 'gear bought', function () { return A.marketBuyGear(S, o.i); }); A.equipBest(S);
@@ -207,7 +214,8 @@ function play(P, until) {
     else {
       q = guideTask(S);
       if (!q && foods(S) < 12) q = need(S, 'food' + Math.min(bestNode(S, 'fish'), D.tierFor(S.trades.cooking.lvl)), 25);
-      if (!q) q = questTask(S);
+      // the quests come first, but a long hunt waits while the trades are behind their third of the time (as roaming does)
+      if (!q) { q = questTask(S); if (q && q.type === 'fight' && P.t > 3600 && P.fightT >= 2 * P.tradeT) q = gearTask(S) || wantTask(S) || tradeTask(S) || q; }
       if (!q) q = gearTask(S);
       if (!q) q = P.fightT < 2 * P.tradeT ? Object.assign(roam(S), { count: 20 }) : wantTask(S) || tradeTask(S);
       if (!q) q = Object.assign(roam(S), { count: 20 });
@@ -220,7 +228,7 @@ function play(P, until) {
 }
 
 // ---- reports ------------------------------------------------------------------------------------------------
-var LV = [2, 3, 5, 7, 10, 12, 15, 18, 20, 25, 30].filter(function (l) { return l <= TO; });
+var LV = [2, 3, 5, 7, 10, 12, 15, 18, 20, 25, 30, 35, 40, 50, 60].filter(function (l) { return l <= TO; });
 function table(ps, name) {
   console.log('\n== ' + name);
   console.log(pad('lv', 3) + pad('hours', 8) + pad('fights', 8) + pad('spread', 13) + pad('deaths', 8) + pad('eaten', 7) + pad('gear ilvl', 10) + pad('empty', 6) + pad('coins', 8) + pad('earned', 8) + pad('quests', 7) + pad('rooms', 6) + pad('ranks', 6) + pad('tools', 6) + pad('low..high trade', 17));
@@ -238,7 +246,8 @@ function table(ps, name) {
   console.log('coins from: ' + sum('src') + '\nspent on: ' + sum('spent') + '\nbeaten by / refused (a hero): ' + sum('stops'));
   console.log('fighting with no food: ' + f(mean(ps.map(function (P) { return 100 * P.noFood / Math.max(1, P.fightT); })), 0) + '% of the fight time; gear sold by a full bag: ' + f(mean(ps.map(function (P) { return P.bagSold; }))));
   if (ps[0].kind === 'full' && SINKS) console.log('lessons taken ' + f(mean(ps.map(function (P) { return P.lessons || 0; }))) + ', bonuses reforged ' + f(mean(ps.map(function (P) { return P.tries || 0; }))));
-  if (ps[0].kind === 'full') console.log('orders: ' + share('n', 'cannot') + ', hard ones ' + share('hard', 'hardCannot') + ', ' + f(mean(ps.map(function (P) { return P.orders.filled; })), 0) + ' filled\nhours from level 10 with no quest to work on: ' + gaps('gapDo') + '; the longest wait ' + f(mean(ps.map(function (P) { return P.longest[0] / 3600; }))) + ' h, to level ' + f(mean(ps.map(function (P) { return P.longest[1]; })), 0));
+  if (ps[0].kind === 'full') console.log('orders: ' + share('n', 'cannot') + ', hard ones ' + share('hard', 'hardCannot') + ', ' + f(mean(ps.map(function (P) { return P.orders.filled; })), 0) + ' filled\nhours from level 10 with no quest to work on: ' + gaps('gapDo') + '; that is ' + f(mean(ps.map(function (P) { var s = 0; for (var L in P.gapDo) if (+L >= 10) s += P.gapDo[L]; return 100 * s / 3600 / (P.t / 3600 - P.at[10]); })), 0) + '% of them; the longest wait begun at ' +
+    Object.keys(ps[0].longest).filter(function (b) { return +b >= 10 && +b < TO; }).map(function (b) { return b + '-' + (+b + 10) + ': ' + f(mean(ps.map(function (P) { return (P.longest[b] || 0) / 3600; }))) + ' h'; }).join(', '));
   function share(n, c) { var a = 0, b = 0; ps.forEach(function (P) { a += P.orders[n]; b += P.orders[c]; }); return f(a / ps.length, 0) + ' seen, ' + f(100 * (1 - b / a), 0) + '% in reach of the trade when first seen'; }
   function gaps(k) { var s = 0, by = {}; ps.forEach(function (P) { for (var L in P[k]) if (+L >= 10) { s += P[k][L]; by[L] = (by[L] || 0) + P[k][L]; } }); return f(s / 3600 / ps.length) + ' h (' + Object.keys(by).map(function (L) { return L + ': ' + f(by[L] / 3600 / ps.length); }).join(', ') + ')'; }
 }
@@ -246,7 +255,7 @@ function ends(P) { var S = P.S; return D.TRADE_IDS.map(function (t) { return t +
 
 var full = [];
 if (on('full') || on('odds')) {
-  CLS.forEach(function (c) { for (var s = 1; s <= SEEDS; s++) { var P = Player(c, s * 77, 'full'); play(P, 40 * 3600); full.push(P); } });
+  CLS.forEach(function (c) { for (var s = 1; s <= SEEDS; s++) { var P = Player(c, s * 77, 'full'); play(P, Math.max(40, TO * TO / 15) * 3600); full.push(P); } });
   table(full, 'full player (' + full.length + ' heroes)');
   console.log(CLS.map(function (c) { var q = full.filter(function (P) { return P.S.cls === c; }); return c + ' L10 ' + f(mean(q.map(function (P) { return P.at[10]; }))) + ' L' + TO + ' ' + f(mean(q.map(function (P) { return P.at[TO]; }))) + ' deaths ' + f(mean(q.map(function (P) { return P.S.stats.defeats; })), 0); }).join(' | '));
   console.log('first steps (first hero): ' + full[0].guideAt.join(', ') + '\nquests done at level (first hero): ' + Object.keys(full[0].quests).map(function (id) { return id + ' ' + full[0].quests[id].lvl + '/' + D.QUESTS[id].lvl; }).join(', ') + '\ntrades (first hero): ' + ends(full[0]));
@@ -268,6 +277,36 @@ if (on('twice')) {
       [5, 10, 15, 20].forEach(function (L) { if (S.hero.lvl >= L && !days[L]) days[L] = f((v + 1) / 2); });
     }
     console.log(pad(c, 8) + '  idle ' + f(100 * idle / awayT, 0) + '% of the time away; days to 5/10/15/20: ' + [5, 10, 15, 20].map(function (L) { return days[L] || '-'; }).join('/') + '; ' + line.join('; '));
+  });
+}
+
+// ---- quests: the work in every line against the hours of its band --------------------------------------------------------
+if (on('quests')) {
+  console.log('\n== quests by arithmetic: 190 foes an hour (210 from level 35, 230 from 70), 60 elites; goods by their drop chances, what the hunts before left counted; two thirds of the hours fights');
+  var HL = D.RIVAL_LVL_HOURS;
+  var hourAt = function (L) { for (var i = 1; i < HL.length; i++) if (L <= HL[i][0]) { var a = HL[i - 1], b = HL[i]; return 1.5 * (a[1] + (b[1] - a[1]) * (L - a[0]) / (b[0] - a[0])); } return 1.5 * HL[HL.length - 1][1]; };
+  D.BANDS.forEach(function (B) {
+    var zs = D.ZONES.filter(function (Z) { return Z.min === B[0]; }), rows = [], S = A.newGame({ cls: 'warden', seed: 1, now: T0 });
+    zs.forEach(function (Z) {
+      var bag = {}, kph = Z.min >= 70 ? 230 : Z.min >= 35 ? 210 : 190;
+      function hunt(def, n) { var g = {}; (def ? [def] : Z.foes).forEach(function (d, i, l) { A.foeDrops(Z, d).goods.forEach(function (x) { g[x.key] = (g[x.key] || 0) + x.chance / l.length; }); }); for (var k in g) bag[k] = (bag[k] || 0) + g[k] * n; return g; }
+      Z.quests.forEach(function (id) {
+        var Q = D.QUESTS[id], fh = 0, th = 0, kills = 0;
+        Q.obj.forEach(function (o) {
+          if (o.kind === 'slay') { hunt(o.foe == null ? null : Z.foes[o.foe], o.n); kills += o.n; fh += o.n / kph; }
+          else if (o.kind === 'elite') { hunt(Z.elite, o.n); fh += o.n / 60; }
+          else if (o.kind === 'gather' || o.kind === 'craft') { var X = o.kind === 'gather' ? D.NODES[o.key] : D.RECIPES[o.key]; S.trades[X.trade].lvl = X.lvl; th += o.n * A.actionTime(S, X.trade, X.lvl) / 3600; }
+        });
+        Q.obj.forEach(function (o) { if (o.kind !== 'deliver') return; var miss = o.n - (bag[o.key] || 0); if (miss > 0) { var n = miss / hunt(null, 0)[o.key]; hunt(null, n); kills += n; fh += n / kph; } bag[o.key] -= o.n; });
+        rows.push({ id: id, lvl: Q.lvl, h: Math.max(1.5 * fh, 3 * th), kills: kills, tm: th * 60 });
+      });
+    });
+    rows.sort(function (a, b) { return a.lvl - b.lvl; });
+    // one after the other, none before its level: the hours with nothing open
+    var t = hourAt(B[0]), end = hourAt(B[1]), wait = 0, longest = 0, work = 0, t0 = t;
+    rows.concat([{ lvl: B[1], h: 0 }]).forEach(function (r) { var at = hourAt(r.lvl); if (at > t) { wait += at - t; longest = Math.max(longest, at - t); t = at; } t += r.h; work += r.h; });
+    console.log(pad(B[0] + '-' + B[1], 7) + pad(f(end - t0, 0) + ' h', 7) + ', quests ' + f(work) + ' h (' + f(100 * work / (end - t0), 0) + '%); each at its level: longest wait ' + f(longest) + ' h, ' + f(100 * wait / (end - t0), 0) + '% with none');
+    rows.forEach(function (r, i) { var nx = rows[i + 1] ? rows[i + 1].lvl : B[1]; console.log(pad(r.id, 20) + pad('level ' + r.lvl, 10) + pad(f(r.kills, 0) + ' foes', 10) + pad(f(r.tm, 0) + ' min trades', 15) + pad(f(r.h) + ' h', 8) + ', next at level ' + pad(nx, 3) + ' in ' + f(hourAt(nx) - hourAt(r.lvl)) + ' h'); });
   });
 }
 

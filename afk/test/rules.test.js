@@ -1094,7 +1094,9 @@ test('questlines: 18 zones x 4 quests with titles, text and trackable objectives
       var Q = D.QUESTS[id];
       assert.ok(Q.title && Q.text.length > 20 && Q.zone === Z.id, id);
       assert.ok(Q.obj.length >= 1 && Q.obj.length <= 3);
-      if (Z.id !== 'fen' && Z.id !== 'barrows') assert.strictEqual(Q.lvl, Math.round(Z.min + (Z.max - Z.min) * i / 3));
+      // the first band as it was; from level 10 up the two lines of a band take turns: the first quests at the zone's first level, the last within it
+      if (Z.min < 10) assert.strictEqual(Q.lvl, Math.round(Z.min + (Z.max - Z.min) * i / 3));
+      else assert.ok(i ? Q.lvl > D.QUESTS[QL.quests[i - 1]].lvl && Q.lvl < Z.max : Q.lvl === Z.min, id + ' ' + Q.lvl);
       Q.obj.forEach(function (o) {
         kinds[o.kind] = 1;
         if (o.kind === 'gather') assert.ok(D.NODES[o.key] && D.NODES[o.key].lvl <= Q.lvl, id + ' ' + o.key);
@@ -1180,11 +1182,13 @@ test('quests: gather, craft and slay-any objectives count from play; level objec
   A.questTick(S3, []);   // hero() set the level after newGame: open the zones' first quests (kills before that don't count)
   assert.ok(S3.quests.active.barrows_q1);
   A.setTask(S3, { type: 'fight', zone: 'barrows' });
-  run(S3, 600);
+  var any = run(S3, 600).filter(function (e) { return e.type === 'foeDeath'; }).length;
+  assert.ok(any > 5); assert.deepStrictEqual(S3.quests.active.barrows_q1, [any]);   // (every foe counts, whatever it is)
+  S3.quests.active.barrows_q1 = [D.QUESTS.barrows_q1.obj[0].n - 1]; run(S3, 120);
   assert.ok(S3.quests.done.barrows_q1 != null);
   // a level objective
   var S4 = hero('warden', 44, 9);
-  S4.quests.done.ashdune_q1 = 0; S4.quests.done.ashdune_q2 = 0; delete S4.quests.active.ashdune_q1; S4.quests.active.ashdune_q3 = [12, 0];
+  S4.quests.done.ashdune_q1 = 0; S4.quests.done.ashdune_q2 = 0; delete S4.quests.active.ashdune_q1; S4.quests.active.ashdune_q3 = [D.QUESTS.ashdune_q3.obj[0].n, 0];
   A.step(S4, 0.01); assert.ok(S4.quests.active.ashdune_q3, 'level 44 is short');
   S4.hero.lvl = 45; A.step(S4, 0.01); assert.ok(S4.quests.done.ashdune_q3 != null);
 });
@@ -1354,11 +1358,53 @@ test('questlines at 10-20: the quests of Fen and Barrows come one after the othe
   // a save from before: fen 3 half done (its herbs then were fenwort), barrows 3 done
   var S = hero('warden', 17, 3);
   ['bramblewood', 'delvings'].forEach(function (z) { for (var k = 1; k < 5; k++) S.quests.done[z + '_q' + k] = 1; S.quests.lines[z] = 1; });
-  S.quests.active = { fen_q3: [7, 8], barrows_q4: [0] }; S.quests.done.fen_q1 = S.quests.done.fen_q2 = S.quests.done.barrows_q1 = S.quests.done.barrows_q2 = S.quests.done.barrows_q3 = 1;
-  var T = A.deserialize(A.serialize(S)); assert.deepStrictEqual(T.quests.active, { fen_q3: [7, 8], barrows_q4: [0] });
+  S.quests.active = { fen_q3: [7, 8], barrows_q4: [1] }; S.quests.done.fen_q1 = S.quests.done.fen_q2 = S.quests.done.barrows_q1 = S.quests.done.barrows_q2 = S.quests.done.barrows_q3 = 1;
+  var T = A.deserialize(A.serialize(S)); assert.deepStrictEqual(T.quests.active, { fen_q3: [7, 8], barrows_q4: [1, 0] });   // (its progress stands, it only asks for more)
   T.trades.herbalism.lvl = 5; A.setTask(T, { type: 'gather', node: 'herb2', count: 5 }); A.step(T, 60);
+  assert.strictEqual(T.quests.active.fen_q3[0], 7 + 5 + (T.bag.herb2 - 5)); assert.ok(!T.quests.done.fen_q3);
+  T.quests.active.fen_q3 = D.QUESTS.fen_q3.obj.map(function (o) { return o.n; }); A.step(T, 0.1);
   assert.ok(T.quests.done.fen_q3 && T.quests.active.fen_q4);
   assert.strictEqual(A.questReward('fen_q4').item.ilvl, 19);
+});
+
+test('questlines from level 10: sized by hours, no hunt over 400, the band\'s two lines take turns, trades trained evenly can make what is asked, goods drop in the zone', function () {
+  // the trade level all 13 trades have when a third of the hours goes to them in turn (early.js: 9 at 30, 10 at 35; above from the hours to level, no systems)
+  function even(L) { return L < 35 ? 5 : L < 50 ? 10 : L < 70 ? 15 : L < 90 ? 20 : 30; }
+  D.BANDS.forEach(function (B) {
+    if (B[0] < 10) return;
+    var lv = [];
+    D.ZONES.filter(function (Z) { return Z.min === B[0]; }).forEach(function (Z) {
+      Z.quests.forEach(function (id) {
+        var Q = D.QUESTS[id], kills = 0, drops = 0; lv.push(Q.lvl);
+        Q.obj.forEach(function (o) {
+          if (o.kind === 'slay') { assert.ok(o.n >= 100 && o.n <= 400, id); kills += o.n; }
+          if (o.kind === 'elite') assert.ok(o.n >= 3 && o.n <= 15, id);
+          if (o.kind === 'gather' || o.kind === 'craft') assert.ok((D.NODES[o.key] || D.RECIPES[o.key]).lvl <= even(Q.lvl), id + ' ' + o.key);
+          if (o.kind === 'craft') { var R = D.RECIPES[o.key], g = Q.obj.filter(function (x) { return x.kind === 'gather' && R.ins[x.key]; })[0]; assert.ok(g && g.n === R.ins[g.key] * o.n, id + ' asks for what the making takes'); }
+          if (o.kind === 'deliver') { assert.ok(Z.goods.indexOf(o.key) >= 0, id); drops = o.n / (Z.foes.reduce(function (a, f) { return a + A.foeDrops(Z, f).goods.filter(function (x) { return x.key === o.key; })[0].chance; }, 0) / Z.foes.length); }
+        });
+        assert.ok(Math.max(kills, drops) >= 100 && drops <= 1300, id + ' ' + kills + ' ' + drops);
+      });
+    });
+    lv.sort(function (a, b) { return a - b; });
+    for (var i = 2; i < 8; i++) assert.ok(lv[i] > lv[i - 1] && lv[i] - lv[i - 1] <= 3, lv.join(' '));   // one after the other
+  });
+  // several elites: counted, told
+  var S = hero('warden', 40, 4); S.settings.autoEquip = false; S.quests.active = { fen_q4: [0, 0] };
+  A.setTask(S, { type: 'fight', zone: 'fen', elite: 'only', count: 2 }); run(S, 300);
+  assert.deepStrictEqual(S.quests.active.fen_q4, [2, 2]);
+  var o = A.questView(S).active.filter(function (q) { return q.id === 'fen_q4'; })[0].objectives[0];
+  assert.deepStrictEqual([o.text, o.have, o.need], ['Slay 3 x hydra (elite)', 2, 3]);
+  // a long hunt away from the screen: the long stretches count as many as live play, and the quest is handed in
+  function hunt(away) {
+    var H = hero('warden', 31, 5); H.settings.autoEquip = false; H.hero.xp = -1e9; A.questTick(H, []); H.quests.active = { rustgut_q4: [5, 0] };
+    A.setTask(H, { type: 'fight', zone: 'rustgut', foe: 3, elite: 'never' });
+    if (away) A.offline(H, 3600); else run(H, 3600);
+    return H;
+  }
+  var a = hunt(true).quests.active.rustgut_q4[1], b = hunt(false).quests.active.rustgut_q4[1];
+  assert.ok(b > 60 && b < 350 && Math.abs(a / b - 1) < 0.1, 'away ' + a + ', live ' + b);
+  var W = hunt(true); A.offline(W, 4 * 3600); assert.ok(W.quests.done.rustgut_q4 != null);
 });
 
 test('tempering: from level 12 each slot has its own rank 0-20 (+2% of the item\'s numbers, +2 health a rank, kept through item changes); costs from many trades and coins; past rank 10 Wyrdstone Shards; tools 0-10 for speed', function () {

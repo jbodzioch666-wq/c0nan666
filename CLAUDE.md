@@ -172,14 +172,16 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
 
 - `D.QUESTS` (72): 4 per zone, in order, each with our title, 1-2 lines of story set in the zone, 1-3 objectives:
   slay N of a zone foe (`slay:i:n`) or of any zone foe (`slay:*:n`, Barrow Downs 1), the zone elite (every 4th
-  quest), gather N of the zone tier (ore, herb, skin, log, fish), make N (bars, food, healing draughts), hand over N
+  quest; `elite:n`), gather N of the zone tier or a named one (ore, herb, skin, log, fish), make N (bars, food, healing draughts), hand over N
   (zone goods; consumed when the rest is done), reach a level (Ashdune 3: 45, Abyssal Gate 3: 97).
 - A zone's first quest opens at its first level (both zones of a band at once); the next opens when one is done.
   Every open quest is tracked at once (`state.quests.active {id: [progress]}`); `focus` is only for the page.
   Progress only counts while a quest is open.
-- Quest level Lq = zone min + (max - min) x 0/3, 1/3, 2/3, 3/3, or the line's own `lvls`
-  (2026-12-24: Fen 10, 13, 16, 19, Barrows 10, 12, 14, 18, with tier 2 goods in their third quests: evenly trained trades are at 3-6 then). Rewards: coins `30 (2 + 1.5 Lq)`, XP `0.15 x
-  xpToNext(Lq)` (4th quest x1.5), an item of ilvl Lq in the class's gear (Fine, Fine, Superior, Heroic; the slot
+- **Sized by time** since 2026-12-24, from level 10 up: hunts of 120-160 foes at 10-20, 320-350 at 20-35, 300-400 above (never more), 3-15 elites, goods, and trade work of 3-25 minutes in the tiers evenly trained trades have by then
+  (2 at 20-35, 3 at 35-50, 4 at 50-70, 5 at 70-90, 6 at 90-100); a craft objective comes with the gathering it needs. From 10 to 30 the test player is without a quest about 15% of the hours (95% before); above 35 most hours still are.
+- Quest level Lq: `QUEST_AT`, a share of the zone's range: first band 0, 1/3, 2/3, 1; open land 0, 0.3, 0.6, 0.9; delves 0, 0.2, 0.45, 0.8 (the two lines take turns). It is only told: a quest opens as soon as the one before is done.
+  Saves keep progress by an objective's place in its list: add new ones at the end (`questUnlock` fills up shorter lists). The tracker's button and its one line on a phone stand for the objective the hero is at (`nextObj`). Rewards: coins `30 (2 + 1.5 Lq)`, XP `0.15 x
+  xpToNext(Lq)` (4th quest x1.5), an item of ilvl Lq in the class's gear (first band Fine, Fine, Superior, Heroic, from 10 on Superior x3, Heroic; the slot
   rotates by zone), a Mason's Mark from quests 2 and 4.
 - A finished line: 4 x the last quest's coins, `0.30 x xpToNext(zone max)` XP, 2 Mason's Marks, a title
   (`state.titles`, one per zone: Bramble Warden, Delver, Fenwalker, Barrow-Breaker, Tidebreaker, Seam-Keeper,
@@ -222,6 +224,18 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
   `foeDrops` goods, so the combat page lists it).
 - The 5 gathering tools have their own rank 0-10: +3% speed a rank; ranks 1-3 need hero level 12, 24, 36 (`temperToolEarly`), rank r from 4 on `24 + 8 (r - 1)`,
   bars, planks and gems of that tier and coins (`D.temperToolCost`).
+
+### Reforging and lessons (2026-12-24: uses for coins without end)
+
+- `D.coinHour(L)` = 380 (2 + 1.5 L)(1 + 0.01 L): coins an hour of fights with all gear and zone goods sold (within a fifth of what was measured at 15-90); both prices hang on it.
+- **Reforging**: one bonus of a worn or carried piece (Superior 1, Heroic 2, Mythic 3; Fine has none) is drawn anew as `makeItem` draws it (any kind its other bonuses do not have, the same range for its item level). The new one is an offer
+  to take or leave, the coins are gone either way. Price: 0.125 h of `coinHour(item level)` x 0.75 / 1 / 1.3 by rarity x (1 + 0.5 a try before on this piece, at most 4). On the item: `rf` (tries), `offer {i, aff}`, absent = none. Worth, price and
+  salvage do not change. A piece with an open offer is never junk, never in "all", never sold by a full bag (the bag holds one more), and asked about once more before Sell, Salvage or List; the offer lapses with the sale or the listing.
+- **Lessons**: `D.MASTERS[trade]` teaches half an hour of the trade's own work at its level (`tradeXpHour`: best recipe or node, the level's best tool, the time for its goods counted) for 25 minutes of `coinHour(hero level)`; three a real day over
+  all trades (`dayKey`), none at the trade cap. `state.lessons {day, n}`, absent = none. No 'tradeXp' event (that stands for work done), no quest, daily or stats progress.
+- Page: **Reforge** in the item popover turns it into the reforging panel (`popAt.rf`, `reforgePop`, `flipPop`); a tile whose piece has an open offer shows "!". **Lessons** line on every trade page under the XP bar (`lessonLine`).
+- API: `reforgeView(state, id) -> {item, slot, usable, tries, cost, can, why, top, aff, kinds, offer {i, old, now, d} | null}`, `reforge(state, id, i)` (why: no item|no bonuses|offer|coins|unknown), `reforgeAnswer(state, id, take)`, `reforgeCost(it)`,
+  `lessonView(state, trade) -> {trade, master, xp, cost, left, day, resetsIn, can, why}`, `lesson(state, trade)` (why: unknown|cap|lessons|coins), `tradeXpHour(trade, lvl)`. Events: reforge, reforged, lesson. Test `coins`.
 
 ### The house (v3)
 
@@ -1141,7 +1155,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     `title_realm`, `ach_<category>`, `standing`, `faction_<id>`.
   - `main.js`: the loop and saves (see Page).
 - `afk/test/`: Node tests for the rules and Playwright browser tests. `node afk/test/rules.test.js` (node:test,
-  no npm deps); `node afk/test/early.js [--only full|fight|trade|twice|loops|odds --seeds 2 --to 20 --cls]` (35 s) plays the first 20 levels headless (hours, deaths, coins, quests and the waits between them, rooms, tempering, orders in reach, craft and salvage loops): run it after a change to early rewards or prices; `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
+  no npm deps); `node afk/test/early.js [--only full|fight|trade|twice|loops|odds --seeds 2 --to 20 --cls]` (35 s; `--nosinks` no reforging or lessons, `--patient` quests only near their own level, `--only quests` quest work against each band's hours) plays the first 20 levels headless (hours, deaths, coins, quests and the waits between them, rooms, tempering, orders in reach, craft and salvage loops): run it after a change to early rewards or prices; `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
   `node afk/test/browser.test.js [--only=name,...] [--shots=DIR]` (see Page).
 
 ## Page

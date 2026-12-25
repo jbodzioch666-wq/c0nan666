@@ -973,16 +973,27 @@
       return q;
     }
     function trackSig(S) { var q = trackQuest(S); return q ? q.id + JSON.stringify(q.objectives.map(function (o) { return o.have; })) + q.focus + st8.trackHide + (S.tasks[0] ? JSON.stringify(S.tasks[0]) : '') : '-'; }
+    // the objective the tracker's button (and on a phone its one line) stands for: what the hero is at now, else the first that can be done, else the first open
+    function nextObj(S, q) {
+      var t = S.tasks[0], open = [], can = null, j;
+      for (j = 0; j < q.objectives.length; j++) if (!q.objectives[j].done) {
+        var o = q.objectives[j], a = objTask(S, q, o), w = a && a[1];
+        open.push(j);
+        if (a && a[2] && can == null) can = j;
+        if (t && w && o.kind !== 'deliver' && t.type === w.type && (w.type === 'gather' ? t.node === w.node : w.type === 'craft' ? t.recipe === w.recipe
+          : t.zone === w.zone && (o.kind === 'elite' ? t.elite === 'only' : t.elite !== 'only' && (w.foe == null || t.foe === w.foe)))) return j;
+      }
+      return can != null ? can : open.length ? open[0] : null;
+    }
     function renderTrack(S) {
       if (!el.track) return;
       var q = trackQuest(S);
       if (!q || st8.trackHide === q.id) { el.track.classList.add('hidden'); el.track.innerHTML = ''; return; }
-      var Z = A.zoneById(q.zone), next = null;
+      var Z = A.zoneById(q.zone), next = nextObj(S, q);
       var h = '<div class="tqh"><span class="tqk">' + (q.focus ? '&#9733; ' : '') + esc(Z.name) + '</span><button class="x" data-act="qhide" data-q="' + q.id + '" title="Hide until the next quest">&times;</button></div>' +
         '<div class="tqn" data-act="qpage" data-band="' + Z.band + '">' + esc(q.title) + '</div>';
       q.objectives.forEach(function (o, j) {
-        if (!o.done && next == null) next = j;
-        h += '<div class="tqo' + (o.done ? ' done' : '') + '"><span>' + (o.done ? '&#10003; ' : '') + esc(o.text) + '</span><b>' + o.have + '/' + o.need + '</b></div>';
+        h += '<div class="tqo' + (o.done ? ' done' : '') + (j === next ? ' next' : '') + '"><span>' + (o.done ? '&#10003; ' : '') + esc(o.text) + '</span><b>' + o.have + '/' + o.need + '</b></div>';
       });
       if (next != null) { var t = objTask(S, q, q.objectives[next]); if (t) h += '<button class="btn xs' + (t[2] ? '' : ' ghost') + '" data-act="qgo" data-q="' + q.id + '" data-o="' + next + '"' + (t[2] ? '' : ' disabled') + '>' + t[0] + '</button>'; }
       el.track.innerHTML = h; el.track.classList.remove('hidden');
