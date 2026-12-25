@@ -34,4 +34,8 @@
 - `walk.js` (the hero's walk in the 3D places): made by `tools/afk-motion/walkcycle.py` from takes 16_15 (walk) and 16_21 (walk) of the **CMU** database, one man, slowly and briskly, on the same terms as the CMU takes above. Recorded:
   pelvis, chest, head, arms, the feet's pitch and swing, all averaged over the whole cycles of a take. Made (`afk/src/walk3d.js`): where the feet come down, starting, turning, stopping, sitting down, the mix by the pace.
 
+- `foe_run.js` (the two-legged foes' jog): made by `tools/afk-motion/folk.py` from take 16_36 of the **CMU** database, on the same terms as the CMU takes above. `foe_claw.js` (blows with bare hands) and `foe_spear.js` (spear and
+  staff): made by `folk.py` and `blows.py` from the two **Quaternius** packs, **CC0 1.0**; clips and frames in the recipes `tools/afk-motion/clips/foe_*.json`. Made: the guards, the steps, the timing, the spear's way. The foes also
+  use the heroes' `walk.js` and `fight_*.js`, laid on their own limbs by `afk/src/foe_folk3d.js`.
+
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

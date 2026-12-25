@@ -238,6 +238,11 @@ the recorded body: CMU 79_86, an archer without a bow.
 - What went wrong: with the nock level with the grip the arrow pointed flat until full draw (it is nocked as high as it lies on the hand); an elbow pole close to the line shoulder - hand turned the arm round at the ear; the arrow, going straight from
   "out to her right" to "at the foe", turned about in one frame (her side is to the foe: it goes round before her). DC3D turns the bow upright at the draw: `bowPiv.userData.xbAim` overrides that.
 
+## The two-legged foes (foe_folk3d.js, 2026-12-25)
+
+No clip a mob: the heroes' `fight_*` clips, `walk`, and three of their own, laid on each foe's own limbs. `python -P folk.py clips/foe_run.json` (a jog's cycle), `clips/foe_claw.json` (bare hands, both arms recorded),
+`python -P blows.py clips/foe_spear.json`. Which clip and blows a foe has: `KIT`, `NAME` and `byWeapon` in `afk/src/foe_folk3d.js`. Look and measure: `node foe.js strips|measure|video OUTDIR zone:foe`.
+
 ## The hero's walk (walk3d.js, 2026-12-25)
 
 - `walkcycle.py clips/walk.json` makes `afk/art/motion/walk.js`: one cycle (32 keys, by its phase: 0 the left heel, 0.5 the right one) out of all whole cycles of a take, for a slow and a brisk take of one man (CMU 16_15, 16_21), in leg

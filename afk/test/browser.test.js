@@ -3575,6 +3575,37 @@ test('mob-odd', async () => {
   }
   notes.push('mob-odd: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
 });
+// the two-legged (foe_folk3d.js): feet stand in their prints, three blows in turn that land when they say and at the hero, no joint leaps, a flinch, back in the guard, killed in a lunge it falls where it is
+test('mob-folk', async () => {
+  await ensure(); const bad = [], rows = [];
+  for (const [zone, foe, style] of [['crownkeep', 1, 'soldier'], ['barrows', 2, 'mummy'], ['delvings', 5, 'ogre'], ['rimefang', 'e', 'frostgiant'], ['cinderthrone', 0, 'imp']]) {
+    await page.evaluate(([zone, foe]) => { __afk.newGame({ name: 'Folk', cls: 'warden', seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(5, AFK_DATA.ZONES.find((z) => z.id === zone).min)); AFK.setTask(__afk.state, foe === 'e' ? { type: 'fight', zone, elite: 'only' } : { type: 'fight', zone, foe, elite: 'never' }); __afk.timeScale = 1; }, [zone, foe]);
+    await waitStage(page, true); await waitFn(page, () => { const f = __afk.scene.foeFig, i = __afk.scene.info(), a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; return f && f.ready && f.h.height > 0 && !f.walk && i.hero && i.hero.ready && !i.heroPending && f.moves && f.moves.my && f.moves.my.on === 1; }, null, 40000);
+    const r = await page.evaluate(() => {
+      const S = __afk.scene, f = S.foeFig, F = AFKFoe, I = () => F.info(f), rig = f.h.e.rig, M = f.moves.my, o = {}, v = new THREE.Vector3(), q = new THREE.Quaternion(), step = () => { S.frame(1 / 60); f.h.object3D.updateMatrixWorld(true); }; __afk.timeScale = 0;
+      const skin = () => { const L = []; f.h.object3D.updateMatrixWorld(true); f.h.object3D.traverse((m) => { if (!m.isMesh || !m.visible || !m.geometry.attributes.position) return; const n = m.geometry.attributes.position.count, k = Math.max(1, Math.floor(n / 300)); if (m.skeleton) m.skeleton.update(); for (let i = 0; i < n; i += k) { m.getVertexPosition(i, v); m.localToWorld(v); L.push(v.clone()); } }); return L; };
+      const near = () => Math.min(...skin().map((p) => Math.hypot(p.x, p.z - 0.25))), at = (j) => j.getWorldPosition(new THREE.Vector3());
+      for (let i = 0; i < 60; i++) step(); o.kind = I().kind; o.style = I().style;
+      // the walk-in: a print stays where it is while the foot is down, and the ankle is where the print has it
+      f.walk = { t0: S.time, dur: 2.3 }; f.h.play('walk'); let was = null, slide = 0, off = [], steps = 0; const x0 = [];
+      for (let i = 0; i < 138; i++) { step(); x0.push(f.h.object3D.position.x); if (M.fly) continue; const now = M.foot.map((l) => { if (!l.air && i > 2) off.push(at(l.g.ankle).distanceTo(v.set(l.now[0], l.now[1], l.now[2]))); return [l.x, l.z, l.air]; }); if (was && i > 2) now.forEach((a, k) => { if (!a[2] && !was[k][2]) slide = Math.max(slide, Math.hypot(a[0] - was[k][0], a[1] - was[k][1])); if (!a[2] && was[k][2]) steps++; }); was = now; }
+      off.sort((a, b) => a - b); o.slide = slide; o.off = off.length ? +off[Math.floor(off.length * 0.95)].toFixed(3) : 0; o.steps = steps; o.way = +(x0[0] - x0[137]).toFixed(2); for (let i = 0; i < 90; i++) step();
+      // four blows one after the other
+      const J = [rig.torso, rig.head].concat(...M.arm.map((a) => [a.A.sh, a.A.el, a.A.hand])); o.blows = []; o.leap = 0;
+      for (let k = 0; k < 4; k++) { const a = near(), t = F.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)), n = I().take, l = []; let best = 9, hit = 9; for (let i = 1; i <= 130; i++) { step(); if (Math.abs(i / 60 - t) < 0.1) hit = Math.min(hit, near()); else if (i % 4 === 0) best = Math.min(best, near()); J.forEach((j, m) => { j.getWorldQuaternion(q); if (l[m]) o.leap = Math.max(o.leap, l[m].angleTo(q)); l[m] = q.clone(); }); } o.blows.push([n, +t.toFixed(2), +(a - hit).toFixed(2), +(hit - best).toFixed(2), I().take, +F.busy(f).toFixed(2)]); }
+      o.leap = +o.leap.toFixed(2);
+      const h0 = at(rig.head); F.react(f, 'crit', 0, 1); let far = 0; for (let i = 0; i < 15; i++) { step(); far = Math.max(far, at(rig.head).x - h0.x); } for (let i = 0; i < 80; i++) step(); o.flinch = +far.toFixed(3); o.back = +at(rig.head).distanceTo(h0).toFixed(2);
+      const t0 = performance.now(); for (let i = 0; i < 600; i++) F.pose(f, 1 / 60); o.ms = +((performance.now() - t0) / 600).toFixed(3);
+      const t = F.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)); for (let i = 0; i < Math.round(t * 60); i++) step(); const b = at(rig.hips);
+      S.sync(Object.assign({}, __afk.view(), { foe: null, phase: 'loot' })); step(); o.drop = +Math.hypot(at(rig.hips).x - b.x, at(rig.hips).z - b.z).toFixed(3); step(); o.left = F.info(f); o.state = f.h.state; let bad = 0; for (let i = 0; i < 60; i++) step(); for (const p of skin()) if (!Number.isFinite(p.x + p.y + p.z)) bad++; o.nan = bad; __afk.timeScale = 1; return o; });
+    const no = (ok, what) => { if (!ok) bad.push(zone + ':' + foe + ' ' + what); };
+    no(r.kind === 'folk' && r.style === style, 'moves as ' + r.kind + ' ' + r.style); no(r.slide < 0.001 && r.off < 0.02, 'a foot slides ' + r.slide + ' ' + r.off); no(style === 'imp' || r.steps >= 2, 'steps ' + r.steps); no(new Set(r.blows.map((b) => b[0])).size >= 3, 'always the same blow');
+    for (const b of r.blows) { no(b[1] >= 0.3 && b[1] <= 0.57, b[0] + ' lands after ' + b[1]); no(b[2] > 0.12, b[0] + ' goes only ' + b[2] + ' at him'); no(b[3] < 0.15, b[0] + ' is ' + b[3] + ' nearer at another time'); no(!b[4] && !b[5], b[0] + ' does not end'); }
+    no(r.leap < 1.5, 'a joint turns ' + r.leap + ' in a frame'); no(r.flinch > 0.01 && r.back < 0.08, 'the flinch ' + r.flinch + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.drop < 0.12, 'leaps ' + r.drop + ' as it dies'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
+    rows.push(zone + ':' + foe + ' ' + JSON.stringify(r));
+  }
+  notes.push('mob-folk: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
+});
 
 // ------------------------------------------------------------------ run
 (async () => {

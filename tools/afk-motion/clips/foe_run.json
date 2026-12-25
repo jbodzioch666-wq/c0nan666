@@ -1,0 +1,14 @@
+{
+  "kind": "run",
+  "name": "foe_run",
+  "about": "a jog: the foes' quick way in",
+  "credit": "take 16_36 of the CMU Motion Capture Database (mocap.cs.cmu.edu; funded by NSF EIA-0196217; not to be sold or handed out as motion data, see CREDITS.md)",
+  "dir": "C:/Users/c0nan/Tools/anim/cmu/bvh_foes",
+  "file": "16_36.bvh",
+  "fps": 120,
+  "keys": 32,
+  "even": 1,
+  "l": [86, 178],
+  "r": [36, 132],
+  "up": { "l": 26, "r": 27 }
+}
