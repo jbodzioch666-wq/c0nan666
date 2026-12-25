@@ -117,7 +117,8 @@
 
     // offline
     // (a stretch also ends at a level-up, but lasts at least offlineMinStretch)
-    offlineCap: 12 * 3600, offlineChunk: 1200, offlineSample: 600, offlineMinStretch: 60,
+    // (below hero level offlineFull an absence counts offlineEarly at most: one night took a hero from level 2 to 17; the level is the one at the start)
+    offlineCap: 12 * 3600, offlineEarly: 4 * 3600, offlineFull: 10, offlineChunk: 1200, offlineSample: 600, offlineMinStretch: 60,
 
     // misc
     bagSize: 40, logSize: 100, queueMax: 4,
@@ -132,11 +133,15 @@
     // questline points; a node at depth d needs talentDepthPts x d points spent in its branch; a reset costs
     // respecBase x (1 + L^1.5) x (1 + resets so far, max 4)
     talentFrom: 10, talentEvery: 5, talentMax: 18, talentDepthPts: 2, respecBase: 20,
-    // tempering (each gear slot's own rank, kept through item changes): from hero level temperLvl, rank r needs hero
-    // level temperLvl + temperStep (r - 1); +temperPct of the slot item's numbers and +temperHp health a rank;
-    // ranks past 10 need Wyrdstone Shards (foes of zones from level wyrdFrom). Tools: rank 0..temperToolMax,
-    // +temperToolPct speed a rank, rank r needs hero level temperLvl + temperToolStep (r - 1)
-    temperLvl: 24, temperStep: 4, temperMax: 20, temperPct: 0.02, temperHp: 2, temperCoins: 10,
+    // tempering (each gear slot's own rank, kept through item changes): opens at hero level temperLvl. The first ranks
+    // (temperEarly: hero level, tier of the goods, coins of rank 1, 2, ...) come early and far apart; from the next rank on
+    // rank r needs hero level temperBase + temperStep (r - 1), goods of that level's tier and temperCoins r (2 + 1.5 level)
+    // coins. +temperPct of the slot item's numbers and +temperHp health a rank; ranks past 10 need
+    // Wyrdstone Shards (foes of zones from level wyrdFrom). Tools: temperToolEarly, then temperBase +
+    // temperToolStep (r - 1); +temperToolPct speed a rank.
+    temperLvl: 12, temperBase: 24, temperStep: 4, temperMax: 20, temperPct: 0.02, temperHp: 2, temperCoins: 10,
+    temperEarly: { lvl: [12, 18, 25, 32, 38], tier: [1, 2, 3, 5, 6], coins: [1000, 2000, 2700, 3200, 3700] },
+    temperToolEarly: { lvl: [12, 24, 36], tier: [1, 3, 5], coins: [600, 1200, 1800] },
     temperToolMax: 10, temperToolStep: 8, temperToolPct: 0.03, temperToolCoins: 8,
     wyrdFrom: 60, wyrdNormal: 0.01, wyrdElite: 0.10, wyrdRare: 0.6,
     // the house: from hero level houseLvl; room level k costs roomCoins x k^2 x (2 + 1.5 x its level), planks, bars
@@ -162,7 +167,7 @@
     // and buy orders both take from it, what the player sells goes back on it; the emptier, the dearer to buy at once (up to x e^mkScarce)
     mkStock: { ore: 200, log: 200, herb: 200, fibre: 200, fish: 200, skin: 200, bar: 80, plank: 80, leather: 80, cloth: 80, food: 60, other: 30, elixir: 10, wyrd: 2 }, mkRestock: 86400, mkScarce: 0.4,
     mkGearFair: 3, mkGearBuy: 6, mkGearOffers: 6, mkGearRefresh: 6 * 3600, mkGearTop: 1.5,
-    // guild orders: a board of ordBoard (+ standing perks) refreshed every ordRefresh realm seconds
+    // guild orders (goods of the tier the hero's own trade for them has reached, never above the hero's tier; hard ones one tier up): a board of ordBoard (+ standing perks) refreshed every ordRefresh realm seconds
     ordBoard: 4, ordRefresh: 2 * 3600, ordHard: 0.2,
     // war effort: a campaign every warCycle, warLength long, the first warFirst after the realm starts
     warFirst: 2 * 86400, warCycle: 21 * 86400, warLength: 7 * 86400, warGoalK: 0.25, warUnitsHour: 60, warBondK: 2,
@@ -406,7 +411,7 @@
     tailoring:      { id: 'tailoring', name: 'Tailoring', kind: 'craft', group: 'crafting', text: 'Weave fibre into cloth; sew robes and grimoires.' },
     alchemy:        { id: 'alchemy', name: 'Alchemy', kind: 'craft', group: 'crafting', text: 'Brew healing draughts for fights and elixirs that last an hour.' },
     cooking:        { id: 'cooking', name: 'Cooking', kind: 'craft', group: 'crafting', text: 'Grill fish, and bake herbed dishes that heal more.' },
-    enchanting:     { id: 'enchanting', name: 'Enchanting', kind: 'craft', group: 'crafting', text: 'Bind essences into a gear slot for a lasting small edge.' },
+    enchanting:     { id: 'enchanting', name: 'Enchanting', kind: 'craft', group: 'crafting', text: 'Bind essences into a gear slot for a lasting small edge. Essences come from the foes you slay, and from salvaged gear.' },
     jewelcrafting:  { id: 'jewelcrafting', name: 'Jewelcrafting', kind: 'craft', group: 'crafting', text: 'Set gems in rings and amulets.' }
   };
   var TRADE_IDS = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning',
@@ -922,9 +927,10 @@
   //   'slay:i:n' foe i of the zone (n kills) | 'slay:*:n' any foe in the zone | 'elite' the zone's elite |
   //   'gather:<kind>:n' (ore|log|herb|fibre|fish|skin of the tier) | 'craft:<recipe kind>:n' (bar|plank|leather|
   //   cloth|food|pot of the tier) | 'deliver:g<i>:n' zone good i (handed over: consumed) | 'deliver:<bag kind>:n' |
-  //   'level:n'.
+  //   'level:n'. A kind may name its own tier ('gather:herb2:12').
   // A zone's first quest opens at the zone's first level; each next one when the last is done. Quest level Lq:
-  // zone min + (max - min) x [0, 1/3, 2/3, 1]. Rewards: coins, XP, an item of level Lq (Fine, Fine, Superior, Heroic),
+  // zone min + (max - min) x [0, 1/3, 2/3, 1], or the line's own `lvls` (Fen and Barrows: one after the other, no gap
+  // from 12 to 17, and goods that trades trained evenly can make by then). Rewards: coins, XP, an item of level Lq (Fine, Fine, Superior, Heroic),
   // a Mason's Mark from the 2nd and 4th quests.
   var QUEST_TEXT = {
     bramblewood: { line: 'The Bramble Road', title: 'Bramble Warden', q: [
@@ -937,15 +943,15 @@
       ['Tallow and Torchlight', 'The lamp-keeper wants cave tallow to light the long stair, and fewer goblins on it.', ['slay:1:8', 'deliver:g1:4']],
       ['The Gnoll Warren', 'Gnolls have dug a warren into the old forges. Clear it, and grill a hot meal for the scouts.', ['slay:2:10', 'craft:food:5']],
       ['The Wight Below', 'At the bottom of the Delvings a dead lord still holds court. Put him back in his grave.', ['elite']]] },
-    fen: { line: 'The Drowned Villages', title: 'Fenwalker', q: [
+    fen: { line: 'The Drowned Villages', title: 'Fenwalker', lvls: [10, 13, 16, 19], q: [
       ['Coils in the Reeds', 'Constrictors drag the ferry ponies under. Clear the crossing.', ['slay:0:10']],
       ['The Hag\'s Bargain', 'A bog hag curses anyone who poles past her island. Break her hold, and bring bog resin to seal the ferry.', ['slay:1:10', 'deliver:g0:5']],
-      ['Moss and Teeth', 'Pick fenwort for the ferryman\'s poultices, and thin the crocodiles that nest by the drowned church.', ['gather:herb:12', 'slay:3:8']],
+      ['Moss and Teeth', 'Pick bitterroot for the ferryman\'s poultices, and thin the crocodiles that nest by the drowned church.', ['gather:herb2:12', 'slay:3:8']],
       ['Many Heads', 'The hydra has woken in the deepest pool. The fen will not be safe while it breathes.', ['elite']]] },
-    barrows: { line: 'Kings Under the Hill', title: 'Barrow-Breaker', q: [
+    barrows: { line: 'Kings Under the Hill', title: 'Barrow-Breaker', lvls: [10, 12, 14, 18], q: [
       ['Restless Mounds', 'The barrow dead walk at dusk. Lay ten of them low, whatever they are, for the shepherds.', ['slay:*:10']],
       ['Grave Silver', 'Robbers\' silver keeps the dead awake, says the hedge-priest. Bring some back, and silence the wraiths.', ['slay:1:10', 'deliver:g0:4']],
-      ['Wrappings and Wards', 'The priest needs healing draughts for the wounded, and fewer mummies in the long barrow.', ['craft:pot:5', 'slay:2:10']],
+      ['Wrappings and Wards', 'The priest needs healing draughts for the wounded, and fewer mummies in the long barrow.', ['craft:pot2:5', 'slay:2:10']],
       ['The Buried Queen', 'The oldest mound has opened. Its royal dead must be put down before the next moon.', ['elite']]] },
     saltmarrow: { line: 'Wreckers\' Tide', title: 'Tidebreaker', q: [
       ['Pincers on the Shingle', 'Giant crabs pick the wrecks clean before the salvagers can. Clear the beach.', ['slay:0:12']],
@@ -1021,13 +1027,14 @@
   var QUEST_RARITY = [1, 1, 2, 3];
   var QUEST_SLOTS = ['weapon', 'chest', 'head', 'legs', 'ring', 'hands', 'feet', 'offhand', 'neck', 'ring'];
   var QUESTS = {}, QUESTLINES = {}, TITLES = {};
+  function ofTier(k, t) { return /\d$/.test(k) ? k : k + t; }
   function parseObj(spec, Z) {
     var p = spec.split(':'), k = p[0], t = Z.tier;
     if (k === 'elite') return { kind: 'elite', n: 1, nm: Z.elite.nm };
     if (k === 'level') return { kind: 'level', n: +p[1] };
     if (k === 'slay') return p[1] === '*' ? { kind: 'slay', foe: null, n: +p[2] } : { kind: 'slay', foe: +p[1], nm: Z.foes[+p[1]].nm, n: +p[2] };
-    if (k === 'gather') return { kind: 'gather', key: p[1] + t, n: +p[2] };
-    if (k === 'craft') return { kind: 'craft', key: p[1] + t, n: +p[2] };
+    if (k === 'gather') return { kind: 'gather', key: ofTier(p[1], t), n: +p[2] };
+    if (k === 'craft') return { kind: 'craft', key: ofTier(p[1], t), n: +p[2] };
     if (k === 'deliver') return { kind: 'deliver', key: p[1].charAt(0) === 'g' && /^g\d$/.test(p[1]) ? Z.goods[+p[1].slice(1)] : p[1] + t, n: +p[2] };
     throw new Error('bad quest objective ' + spec);
   }
@@ -1036,7 +1043,7 @@
     Q.q.forEach(function (row, i) {
       var id = Z.id + '_q' + (i + 1);
       QUESTS[id] = { id: id, zone: Z.id, n: i + 1, title: row[0], text: row[1], obj: row[2].map(function (s) { return parseObj(s, Z); }),
-        lvl: Math.round(Z.min + (Z.max - Z.min) * i / 3), rar: QUEST_RARITY[i], slot: QUEST_SLOTS[(zi * 4 + i) % QUEST_SLOTS.length],
+        lvl: Q.lvls ? Q.lvls[i] : Math.round(Z.min + (Z.max - Z.min) * i / 3), rar: QUEST_RARITY[i], slot: QUEST_SLOTS[(zi * 4 + i) % QUEST_SLOTS.length],
         mark: i === 1 || i === 3 ? 1 : 0, next: i + 1 < Q.q.length ? Z.id + '_q' + (i + 2) : null };
       ids.push(id);
     });
@@ -1124,21 +1131,22 @@
   });
 
   // ---- Tempering (v3, our take on slot upgrades) ------------------------------------
-  // temperCost(rank) for a gear slot; temperToolCost(tool, rank) for a gathering tool. Goods of the tier at the
-  // rank's hero level, from many trades.
-  function temperLvlFor(r) { return Math.min(CONST.maxLevel, CONST.temperLvl + CONST.temperStep * (r - 1)); }
+  // temperCost(rank) for a gear slot; temperToolCost(tool, rank) for a gathering tool. Goods from many trades,
+  // of the tier at the rank's hero level (the early ranks: CONST.temperEarly, what trades trained evenly can make by then).
+  function earlyRank(E, r, k) { return r <= E.lvl.length ? E[k][r - 1] : null; }
+  function temperLvlFor(r) { return earlyRank(CONST.temperEarly, r, 'lvl') || Math.min(CONST.maxLevel, CONST.temperBase + CONST.temperStep * (r - 1)); }
   function temperCost(r) {
-    var L = temperLvlFor(r), t = tierFor(L), n = 2 + Math.floor(r / 2), ins = {};
+    var L = temperLvlFor(r), t = earlyRank(CONST.temperEarly, r, 'tier') || tierFor(L), n = 2 + Math.floor(r / 2), ins = {};
     ins['bar' + t] = n; ins['plank' + t] = n; ins['leather' + t] = n; ins['cloth' + t] = n;
     ins['gem' + t] = Math.ceil(n / 2); ins['ess' + t] = n; ins['pot' + t] = Math.ceil(n / 2);
     if (r > 10) ins.wyrd = Math.ceil((r - 10) / 2);
-    return { rank: r, lvl: L, tier: t, coins: Math.round(CONST.temperCoins * r * (2 + 1.5 * L)), ins: ins };
+    return { rank: r, lvl: L, tier: t, coins: earlyRank(CONST.temperEarly, r, 'coins') || Math.round(CONST.temperCoins * r * (2 + 1.5 * L)), ins: ins };
   }
-  function temperToolLvlFor(r) { return Math.min(CONST.maxLevel, CONST.temperLvl + CONST.temperToolStep * (r - 1)); }
+  function temperToolLvlFor(r) { return earlyRank(CONST.temperToolEarly, r, 'lvl') || Math.min(CONST.maxLevel, CONST.temperBase + CONST.temperToolStep * (r - 1)); }
   function temperToolCost(tool, r) {
-    var L = temperToolLvlFor(r), t = tierFor(L), n = 2 + r, ins = {};
+    var L = temperToolLvlFor(r), t = earlyRank(CONST.temperToolEarly, r, 'tier') || tierFor(L), n = 2 + r, ins = {};
     ins['bar' + t] = n; ins['plank' + t] = n; ins['gem' + t] = Math.ceil(n / 3);
-    return { rank: r, lvl: L, tier: t, coins: Math.round(CONST.temperToolCoins * r * (2 + 1.5 * L)), ins: ins };
+    return { rank: r, lvl: L, tier: t, coins: earlyRank(CONST.temperToolEarly, r, 'coins') || Math.round(CONST.temperToolCoins * r * (2 + 1.5 * L)), ins: ins };
   }
 
   // ---- The house (v3) ------------------------------------------------------------------
@@ -1177,8 +1185,9 @@
       text: 'A quiet shrine that keeps watch while you are away. Time away counts 2 hours longer a level (up to 24 hours).' }
   };
   var ROOM_IDS = ['hearth', 'larder', 'armoury', 'forge', 'workshop', 'loom', 'still', 'garden', 'kennel', 'library', 'vault', 'trophy', 'shrine'];
+  // (level 1 asks for tier 1: at hero level 10 trades trained evenly are at 2 or 3; from level 2 on the tier of its hero level)
   function roomCost(id, k) {
-    var R = ROOMS[id], req = ROOM_REQ[k - 1], t = tierFor(req), n = 4 + 4 * k, ins = {};
+    var R = ROOMS[id], req = ROOM_REQ[k - 1], t = k === 1 ? 1 : tierFor(req), n = 4 + 4 * k, ins = {};
     ins['plank' + t] = n; ins['bar' + t] = (ins['bar' + t] || 0) + n;
     R.goods.forEach(function (g) { ins[g + t] = (ins[g + t] || 0) + Math.ceil(n / 2); });
     if (k >= 3) ins.mark = k - 2;

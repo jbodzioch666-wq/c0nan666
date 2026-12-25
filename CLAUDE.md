@@ -52,7 +52,7 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
   when the task fixes a foe or a level). Task options: `foe` (index), `foeLvl`, `elite: auto|never|only`.
 - Fight: walk-in 2.5 s; food below 35% HP (5 s apart), potions below 45% (12 s apart, before food); loot 0.8 s,
   rest 3 s (25% HP back), then food below 60%. Defeat: 15 s recovery, streak resets.
-- Offline: when the food runs out the hero fights on without it, as live (`sum.foodOut`, told in the summary); the task ends with 'food' only if nothing is won then. Up to 12 h (+2 h a Shrine level, up to 24 h). Fight: 10-minute samples on a copy, extrapolated over up to 20-minute stretches; a stretch
+- Offline: when the food runs out the hero fights on without it, as live (`sum.foodOut`, told in the summary); the task ends with 'food' only if nothing is won then. Up to 12 h, 4 h below hero level 10 (by the level at the start; CONST offlineEarly, offlineFull; the realm follows the whole absence); +2 h a Shrine level, up to 24 h. Fight: 10-minute samples on a copy, extrapolated over up to 20-minute stretches; a stretch
   also ends at a level-up (no XP granted at an old level's rate), at an elixir's end, and when food or potions
   would run out. Rare beasts and collectibles are rolled kill by kill with the save's RNG; gear drops too. Short
   stretches (< 10 min) are played out exactly; gathering and crafting always are. Live and offline agree within
@@ -148,7 +148,7 @@ data.js (no m3d.js at runtime); a test checks every roster/extras name exists in
 
 Since v3 the simulated hero uses all the systems (`--bare`: none; `--sys talents,temper,house,quests`: some): the
 level's talent points plus one per delve questline passed, spent in the class's suggested order (`talentAuto`);
-every slot tempered to `clamp(floor((L - 24) / 4), 0, 20)`; every room at as many levels as `D.ROOM_REQ` allows;
+every slot tempered to the rank that opened 4 levels ago (`D.temperLvlFor`; from 44 on `floor((L - 24) / 4)`); every room at as many levels as `D.ROOM_REQ` allows;
 floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counted at its level.
 
 - Even foes: 100% won at every level, 0-10% HP lost; 12-15 s at 10-35, falling to 7-9 s at 90+ as the systems add
@@ -160,7 +160,7 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
   8-10% after. Talent values were evened for that: Pyromancer's Kindling node adds per stack (a higher cap did nothing in short
   fights), Lanternbearer's Smite nodes x0.5, Shieldwarden's Slam Drill and Stalker's Pack Hunter lowered, damage
   nodes 2.5% (Shieldwarden, Stalker), 3% (most), 3.5% (Pyromancer, Bloodreaver, Hexbinder); Kennel pet 6% -> 4%.
-- Hours online to level with all systems (target): 10 1.6 (1.5), 20 9.5 (12), 35 39.1 (40), 50 97.2 (90), 60 153
+- Hours online to level with all systems (target): 10 1.6 (1.5), 20 8.9 (12), 35 39.1 (40), 50 97.2 (90), 60 153
   (150), 100 609 (600). Bare (v2 play on the v3 curve): 10 1.8, 20 11.3, 35 48.9, 50 133, 60 229, 100 1135.
 - Trade hours on the trades' own curve (`balance.js --trades`; best node, best tools; all systems = tool tempering,
   trade talents, house rooms at the hero level a trade level needs, targets 150 / 160): gathering 10 1.9, 20 7.5,
@@ -177,7 +177,8 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
 - A zone's first quest opens at its first level (both zones of a band at once); the next opens when one is done.
   Every open quest is tracked at once (`state.quests.active {id: [progress]}`); `focus` is only for the page.
   Progress only counts while a quest is open.
-- Quest level Lq = zone min + (max - min) x 0/3, 1/3, 2/3, 3/3. Rewards: coins `30 (2 + 1.5 Lq)`, XP `0.15 x
+- Quest level Lq = zone min + (max - min) x 0/3, 1/3, 2/3, 3/3, or the line's own `lvls`
+  (2026-12-24: Fen 10, 13, 16, 19, Barrows 10, 12, 14, 18, with tier 2 goods in their third quests: evenly trained trades are at 3-6 then). Rewards: coins `30 (2 + 1.5 Lq)`, XP `0.15 x
   xpToNext(Lq)` (4th quest x1.5), an item of ilvl Lq in the class's gear (Fine, Fine, Superior, Heroic; the slot
   rotates by zone), a Mason's Mark from quests 2 and 4.
 - A finished line: 4 x the last quest's coins, `0.30 x xpToNext(zone max)` XP, 2 Mason's Marks, a title
@@ -211,27 +212,28 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
 
 ### Tempering (v3, our slot upgrades)
 
-- From hero level 24 each of the 10 gear slots has a rank 0-20 that belongs to the slot (kept when the item
+- From hero level 12 (24 before 2026-12-24) each of the 10 gear slots has a rank 0-20 that belongs to the slot (kept when the item
   changes): +2% of the slot item's numbers (weapon damage, armour, mana, power, health) and +2 health a rank. Rank
-  r needs hero level `24 + 4 (r - 1)` and `D.temperCost(r)`: bars, planks, leather, cloth, essences (2 + r/2 each),
+  r needs hero level 12, 18, 25, 32, 38 for ranks 1-5 (`CONST.temperEarly`: level, tier of the goods 1, 2, 3, 5, 6, coins 1000 to 3700), from
+  rank 6 on `24 + 4 (r - 1)`, and `D.temperCost(r)`: bars, planks, leather, cloth, essences (2 + r/2 each),
   gems and healing draughts (half that) of the rank level's tier, `10 r (2 + 1.5 L)` coins, and from rank 11
   Wyrdstone Shards (`ceil((r - 10) / 2)`, 30 for a slot from 11 to 20).
 - **Wyrdstone Shard** (`wyrd`): drops in zones from level 60 (normal foes 1%, elites 10%, rare beasts 60%; in
   `foeDrops` goods, so the combat page lists it).
-- The 5 gathering tools have their own rank 0-10: +3% speed a rank; rank r needs hero level `24 + 8 (r - 1)`,
+- The 5 gathering tools have their own rank 0-10: +3% speed a rank; ranks 1-3 need hero level 12, 24, 36 (`temperToolEarly`), rank r from 4 on `24 + 8 (r - 1)`,
   bars, planks and gems of that tier and coins (`D.temperToolCost`).
 
 ### The house (v3)
 
 - From hero level 10; 13 rooms (`D.ROOMS`), 3-6 levels each. Room level k needs hero level 10, 25, 45, 65, 85, 95
-  (k = 1..6) and `D.roomCost(id, k)`: planks and bars (4 + 4k), the room's own goods (half that) of that tier,
+  (k = 1..6) and `D.roomCost(id, k)`: planks and bars (4 + 4k), the room's own goods (half that) of that tier (level 1: tier 1),
   `20 k^2 (2 + 1.5 req)` coins, and Mason's Marks from level 3 (k - 2; 53 to finish the house, 72 from quests).
 - Hearth (4: rests +10%, cooking +5% a level), Larder (4: food heals +8%), Armoury (5: armour +3%), Forge (4:
   smithing and jewelcrafting +5%), Workshop (4: woodworking and leatherworking +5%), Loom Room (4: tailoring +5%),
   Still Room (4: alchemy +5%), Herb Garden (4: +4% a second herb or fibre), Kennel (4: companion +4%; a hero who
   fights alone +1.5% damage), Library (5: hero XP +2%), Vault (5: +8 bag slots), Trophy Hall (3: +0.1% damage
   and health per collectible found, a level), Shrine (6: offline cap +2 h, up to 24 h).
-- The rules honour them: `bagSize(state)` (40 + Vault) for drops and unequip, `offlineCap(state)` (12 h + Shrine)
+- The rules honour them: `bagSize(state)` (40 + Vault) for drops and unequip, `offlineCap(state)` (12 h, 4 h below level 10, + Shrine)
   in `offline`.
 
 ### Loadouts (v3)
@@ -280,7 +282,8 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   table) at 6 x value, new every 6 realm hours. The merchant stays.
 - **Guild orders** (the Guild of Hands): a board of 4 (+1 at standing 3 and 6), refilled every 2 realm hours;
   each asks N of a bag kind (bars, planks, leather, cloth, food, dishes, draughts, ore, logs, herbs, fish, hides,
-  gems, elixirs) of the hero's tier (35% one below, 20% "hard" one above x1.3 pay): Plain 10 / 8 h / 1.8 x value /
+  gems, elixirs) of the tier the hero's own trade for it has reached, at most the hero's (2026-12-24; gems: Mining; a kind not even makeable at tier 1 is skipped)
+  (35% one below, 20% "hard" one above x1.3 pay): Plain 10 / 8 h / 1.8 x value /
   2 tokens / 10 standing, Sizeable 20 / 16 h / 2.1 / 4 / 20, Grand 40 / 24 h / 2.5 / 7 / 35. Part deliveries count.
   Standing levels at 100, 250, 500, 900, 1500, 2500, 4000 (Known Face ... Honoured of the Guild): +5% coins, fee
   -0.5%, +1 order, +10% tokens, +1 exchange stock, +1 order, fee -0.5% and +5% coins.
@@ -1134,7 +1137,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     `title_realm`, `ach_<category>`, `standing`, `faction_<id>`.
   - `main.js`: the loop and saves (see Page).
 - `afk/test/`: Node tests for the rules and Playwright browser tests. `node afk/test/rules.test.js` (node:test,
-  no npm deps); `node afk/test/early.js [--only full|fight|trade|twice|loops|odds --seeds 2 --to 20 --cls]` (35 s) plays the first 20 levels headless (hours, deaths, coins, quests, craft and salvage loops): run it after a change to early rewards or prices; `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
+  no npm deps); `node afk/test/early.js [--only full|fight|trade|twice|loops|odds --seeds 2 --to 20 --cls]` (35 s) plays the first 20 levels headless (hours, deaths, coins, quests and the waits between them, rooms, tempering, orders in reach, craft and salvage loops): run it after a change to early rewards or prices; `node afk/test/balance.js [--quick] [--set key=value,...]` prints the balance table;
   `node afk/test/browser.test.js [--only=name,...] [--shots=DIR]` (see Page).
 
 ## Page

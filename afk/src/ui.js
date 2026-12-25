@@ -283,12 +283,14 @@
     if ($('#tTokIco')) $('#tTokIco').innerHTML = matIcon('gtoken', 'sm');
     if ($('#tBondIco')) $('#tBondIco').innerHTML = matIcon('warbond', 'sm');
     ['#tTokBox', '#tBondBox'].forEach(function (s) { var n = $(s); if (n) n.addEventListener('click', function () { ui.page(n.getAttribute('data-go')); }); });
-    // the offline cap badge: the rules' cap (12 h + the Shrine's)
+    // the offline cap badge: the rules' cap (12 h, 4 h below hero level 10; + the Shrine's and the charms')
     var awayH = -1;
+    // below the level of the full cap: "12 h from hero level 10" (the Shrine's and the charms' hours counted in)
+    function capNote(S) { return S.hero.lvl < C.offlineFull ? Math.round((A.offlineCap(S) - A.offlineBase(S) + C.offlineCap) / 3600) + ' h from hero level ' + C.offlineFull : ''; }
     function awayBadge(S) {
-      var h = Math.round(A.offlineCap(S) / 3600); if (h === awayH) return; awayH = h;
+      var h = Math.round(A.offlineCap(S) / 3600), more = h - A.offlineBase(S) / 3600, key = h + '|' + capNote(S); if (key === awayH) return; awayH = key;
       el.away.innerHTML = '&#9790; ' + h + 'h';
-      el.away.title = 'Time away that still counts: up to ' + h + ' hours' + (h > C.offlineCap / 3600 ? ' (the Shrine adds ' + (h - C.offlineCap / 3600) + ')' : '');
+      el.away.title = 'Time away that still counts: up to ' + h + ' hours' + (more ? ' (' + more + ' of them from the Shrine and charms)' : '') + (capNote(S) ? '; ' + capNote(S) : '') + '.';
     }
 
     // ---- XP an hour -----------------------------------------------------------------------
@@ -1027,7 +1029,7 @@
       if (!hv.unlocked) h += '<p class="notice">The house opens at hero level ' + hv.lvl + '.</p>';
       var nb = 0, nm = 0; hv.rooms.forEach(function (r) { nb += r.level; nm += r.max; });
       h += '<div class="cstats small">' + kv('Rooms', hv.rooms.filter(function (r) { return r.level; }).length + ' / ' + hv.rooms.length) + kv('Room levels', nb + ' / ' + nm) +
-        kv('Bag', A.bagSize(S) + ' slots') + kv('Time away', Math.round(A.offlineCap(S) / 3600) + ' h') + '</div>';
+        kv('Bag', A.bagSize(S) + ' slots') + kv('Time away', Math.round(A.offlineCap(S) / 3600) + ' h') + '</div>' + (capNote(S) ? '<p class="hint">Time away counts ' + Math.round(A.offlineCap(S) / 3600) + ' h at most, ' + capNote(S) + '.</p>' : '');
       var fx = fxList(hv.effects);
       if (fx.length) h += '<div class="tsum"><span class="qrl">The house gives</span>' + fx.map(function (t) { return '<span class="tfx">' + esc(t) + '</span>'; }).join('') + '</div>';
       h += '<div class="rooms">' + hv.rooms.map(function (r) {
@@ -2070,9 +2072,9 @@
       if (s.questlines && s.questlines.length) add('Questlines', s.questlines.map(function (q) { return esc(q.name) + ' <small>title: ' + esc(q.titleName) + '</small>'; }).join(', '));
       var items = s.items.map(function (it) { return '<div class="it r' + it.rar + '">' + esc(RARITY[it.rar] + ' ' + it.name) + (it.to === 'worn' ? ' <small>(worn)</small>' : it.to === 'sold' ? ' <small>(sold)</small>' : '') + '</div>'; });
       var ended = s.ended.map(function (e) { return '<div>' + esc(taskName(e)) + ': ' + esc(REASON[e.reason] || e.reason) + '</div>'; });
-      var capH = game.state ? Math.round(A.offlineCap(game.state) / 3600) : Math.round(C.offlineCap / 3600);
+      var capH = Math.round((s.cap || C.offlineCap) / 3600), baseH = (s.early ? C.offlineEarly : C.offlineCap) / 3600;
       var realm = s.realm ? realmBlock(s.realm, game.state) : '';
-      modal('<h2>While you were away</h2><p class="away">' + fmtTime(secs) + ' away' + (s.capped ? ' <span class="tag warn">counted up to ' + fmtTime(s.seconds) + '</span>' : '') + ' <small>(time away counts up to ' + capH + ' h' + (capH > C.offlineCap / 3600 ? ', with the Shrine' : '') + ')</small></p>' +
+      modal('<h2>While you were away</h2><p class="away">' + fmtTime(secs) + ' away' + (s.capped ? ' <span class="tag warn">counted up to ' + fmtTime(s.seconds) + '</span>' : '') + ' <small>(time away counts up to ' + capH + ' h' + (s.early ? ' below hero level ' + C.offlineFull + ', ' + (capH - baseH + C.offlineCap / 3600) + ' h from then on' : '') + (capH > baseH ? ', with the Shrine and charms' : '') + ')</small></p>' +
         (lines.length ? '<div class="card">' + lines.join('') + '</div>' : '<p class="hint">Your hero had nothing to do. Give them a task before you go.</p>') +
         (items.length ? '<h3>Items found (' + items.length + ')</h3><div class="card items">' + items.slice(0, 12).join('') + (items.length > 12 ? '<div class="hint">and ' + (items.length - 12) + ' more</div>' : '') + '</div>' : '') +
         (ended.length ? '<h3>Tasks</h3><div class="card">' + ended.join('') + '</div>' : '') + realm +

@@ -424,15 +424,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## The first 20 levels (measured with afk/test/early.js, 2026-12-24)
 
-- Coins pile up: a hero who does everything holds 13,000 at level 10 and 93,000 at 20, and has spent 9,400 of 103,000. Little costs coins before tempering at 24.
-- One night away takes a level 2 hero to 17-18, past most of the first two zones; level 20 comes on the first day of playing twice a day.
-- After level 12 the open quests run dry until about 17-20: the next ones ask for levels the two zones of the band end with.
-- The house opens at hero level 10, but every first room wants planks and bars of tier 3 (Woodworking and Smithing 10); a hero who trains all trades alike has them at 3-6 by level 20. From the market a room is about 1,000 coins.
-- Two guild orders in three (65%) ask for goods of the hero's tier that the trade itself cannot make yet when they appear.
+- Coins still pile up a little: a hero who does everything holds 13,500 at level 10 and 56,000 at 20, and has spent 47,000 of 103,000 (tempering 33,000, rooms 4,400, gear).
+- Fights to level 20 take 7.5 h in early.js (9.2 before; 11.3 h with the trades, target 12): the Fen and Barrows quests now pay before 20. `balance.js`: 8.9 h (9.4 before). Levels 45 and up are as before.
+- Half the hard guild orders (45%) are past the trade when they appear, as meant; a hero whose trades are at 1 gets only tier 1.
+- In the summary of an absence "(4 rare)" is drawn as a small box on a line of its own (it takes the style of the rare beast cards).
+- One night away (4 h count) still takes a level 2 hero to 11-13; the second one, with the full 12 h, to 23-24: level 20 still comes on the first day of playing twice a day.
+- The eight quests of Fen and Barrows are short (10-15 minutes each): a hero who does each as it comes into reach waits up to 2.4 h for the next, and has none left from about 18 to 20. One who does not mind foes above them can finish all eight soon after 10: nothing but strength holds a quest back.
 - Food hardly matters before level 20: 6 meals eaten by the full player, 8 by one who only fights (63% of the time with no food at all).
 - The elites are a wall, then nothing: owlbear 13% won at level 4, 100% at 5 in good gear; a hero who only roams with few pieces of gear loses to it 3-4 times at 9-12.
 - A hero who only fights fills the 40 slots: about 100 pieces are sold by themselves by level 20.
-- Enchanting stays at 1 for a hero who does not fight (essences come from foes); no page says so in its first lines.
 - Crafting one-bar gear and salvaging it still gives about 0.75 essence a bar, a faster way to essences than fights.
 - Crafted armour of tier 1 sells for 2.5 times its material, the amulet 2.8 (tier 3: 1.5-1.65).
 - On the desktop at 1600x900 an idle hero's head can be behind the "No task" card, and between scene and log only the top 300 pixels of a page are seen.
