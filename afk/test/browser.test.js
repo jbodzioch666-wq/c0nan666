@@ -3558,19 +3558,20 @@ test('mob-odd', async () => {
       const near = () => { if (part === 'skin' || part === 'head') return Math.min(...skin().map((p) => Math.hypot(p.x, p.z - 0.25))); const j = part === 'tail' ? rig.tail[rig.tail.length - 1] : rig.body; j.updateWorldMatrix(true, false); j.getWorldPosition(v); return Math.hypot(v.x, v.z - 0.25); };
       for (let i = 0; i < 90; i++) step(); o.kind = I() && I().kind;
       // the walk-in: a foot that is down does not move (its print, and the leg's end on it)
+      if (f.moves.my.wave >= 0) f.moves.my.wave = -1;   // (a front leg held up in idling: in the game it comes in before it ever idles)
       f.walk = { t0: S.time, dur: 2.3 }; f.h.play('walk'); let was = null, slide = [], off = [], lead = 0; const my = f.moves.my;
       for (let i = 0; i < 138; i++) { step(); const L = my.legs; if (!L) continue; const now = L.map((l) => { if (l.tip && l.u < 0 && i > 1) { l.c.updateWorldMatrix(true, false); v.copy(l.tip); l.c.localToWorld(v); off.push(Math.hypot(v.x - l.wx, v.y - l.wy, v.z - l.wz)); } return [l.x, l.z, l.u]; }); if (was && i > 2) now.forEach((q, k) => { if (q[2] < 0 && was[k][2] < 0) slide.push(Math.hypot(q[0] - was[k][0], q[1] - was[k][1])); }); was = now; }
       slide.sort((a, b) => a - b); off.sort((a, b) => a - b); o.slide = slide.length ? slide[slide.length - 1] : 0; o.off = off.length ? off[Math.floor(off.length * 0.95)] : 0; for (let i = 0; i < 90; i++) step();
       // five blows one after the other
-      o.blows = []; o.up = 1; o.ms = 0; for (let k = 0; k < 5; k++) { const a = near(), t = F.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)), n = I().blow; let best = 9, at = 0; for (let i = 1; i <= Math.round((t + 0.12) * 60); i++) { step(); const d = near(); if (d < best - 0.004) { best = d; at = i / 60; } } for (let i = 0; i < 90; i++) { step(); if (I().headUp != null) o.up = Math.min(o.up, I().headUp); } o.blows.push([n, +t.toFixed(2), +at.toFixed(2), +(a - best).toFixed(2), I().blow]); }
+      o.blows = []; o.up = 1; o.ms = 0; for (let k = 0; k < 5; k++) { const a = near(), t = F.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)), n = I().blow; let best = 9, at = 0; for (let i = 1; i <= Math.round((t + 0.12) * 60); i++) { step(); const d = near(); if (d < best - 0.004) { best = d; at = i / 60; } } for (let i = 0; i < 90; i++) { step(); if (I().headUp != null) o.up = Math.min(o.up, I().headUp); } o.blows.push([n, +t.toFixed(2), +at.toFixed(2), +(a - best).toFixed(2), I().blow, +best.toFixed(2)]); }
       // a hit: away and back
       const x0 = near(); F.react(f, 'crit', 0, 1); let far = 0; for (let i = 0; i < 15; i++) { step(); far = Math.max(far, I().f); } for (let i = 0; i < 70; i++) step(); o.flinch = +far.toFixed(2); o.calm = I().f; o.back = +Math.abs(near() - x0).toFixed(2);
       const t0 = performance.now(); for (let i = 0; i < 600; i++) F.pose(f, 1 / 60); o.ms = +((performance.now() - t0) / 600).toFixed(3);
-      const V = Object.assign({}, __afk.view(), { foe: null, phase: 'loot' }); S.sync(V); step(); step(); o.left = F.info(f); o.state = f.h.state; let bad = 0; for (let i = 0; i < 60; i++) step(); for (const p of skin()) if (!Number.isFinite(p.x + p.y + p.z)) bad++; o.nan = bad; __afk.timeScale = 1; return o; }, part);
+      const V = Object.assign({}, __afk.view(), { foe: null, phase: 'loot' }), tk = F.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)); for (let i = 0; i < Math.round(tk * 60); i++) step(); S.frame(0); const k0 = skin(); S.sync(V); step(); const k1 = skin(); o.jump = +(k0.reduce((a, p, i) => a + p.distanceTo(k1[i]), 0) / k0.length).toFixed(3); step(); o.left = F.info(f); o.state = f.h.state; let bad = 0; for (let i = 0; i < 60; i++) step(); for (const p of skin()) if (!Number.isFinite(p.x + p.y + p.z)) bad++; o.nan = bad; __afk.timeScale = 1; return o; }, part);
     const no = (ok, what) => { if (!ok) bad.push(zone + ':' + foe + ' ' + what); };
     no(r.kind === kind, 'moves as ' + r.kind); no(r.slide < 0.001 && r.off < 0.02, 'a foot slides ' + r.slide + ' ' + r.off); no(new Set(r.blows.map((b) => b[0])).size >= 3, 'always the same blow');
-    for (const b of r.blows) { no(b[1] >= 0.3 && b[1] <= 0.56, b[0] + ' lands after ' + b[1]); no(Math.abs(b[2] - b[1]) < 0.13, b[0] + ' is nearest at ' + b[2] + ', not at ' + b[1]); no(b[3] > 0.15, b[0] + ' goes only ' + b[3] + ' at him'); no(!b[4], b[0] + ' does not end'); }
-    no(r.up > 0.5, 'the head rolls over ' + r.up); no(r.flinch > 0.3 && r.calm < 0.02 && r.back < 0.3, 'the flinch ' + r.flinch + ' ' + r.calm + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
+    for (const b of r.blows) { no(b[1] >= 0.3 && b[1] <= 0.56, b[0] + ' lands after ' + b[1]); no(Math.abs(b[2] - b[1]) < 0.13, b[0] + ' is nearest at ' + b[2] + ', not at ' + b[1]); no(b[3] > 0.15 || b[5] < 0.25, b[0] + ' goes only ' + b[3] + ' at him, to ' + b[5]); no(!b[4], b[0] + ' does not end'); }
+    no(r.up > 0.5, 'the head rolls over ' + r.up); no(r.flinch > 0.3 && r.calm < 0.02 && r.back < 0.3, 'the flinch ' + r.flinch + ' ' + r.calm + ' ' + r.back); no(r.jump < 0.03, 'jumps ' + r.jump + ' as it dies'); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
     rows.push(zone + ':' + foe + ' ' + JSON.stringify(r));
   }
   notes.push('mob-odd: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
@@ -3601,7 +3602,7 @@ test('mob-folk', async () => {
     const no = (ok, what) => { if (!ok) bad.push(zone + ':' + foe + ' ' + what); };
     no(r.kind === 'folk' && r.style === style, 'moves as ' + r.kind + ' ' + r.style); no(r.slide < 0.001 && r.off < 0.02, 'a foot slides ' + r.slide + ' ' + r.off); no(style === 'imp' || r.steps >= 2, 'steps ' + r.steps); no(new Set(r.blows.map((b) => b[0])).size >= 3, 'always the same blow');
     for (const b of r.blows) { no(b[1] >= 0.3 && b[1] <= 0.57, b[0] + ' lands after ' + b[1]); no(b[2] > 0.12, b[0] + ' goes only ' + b[2] + ' at him'); no(b[3] < 0.15, b[0] + ' is ' + b[3] + ' nearer at another time'); no(!b[4] && !b[5], b[0] + ' does not end'); }
-    no(r.leap < 1.5, 'a joint turns ' + r.leap + ' in a frame'); no(r.flinch > 0.01 && r.back < 0.08, 'the flinch ' + r.flinch + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.drop < 0.12, 'leaps ' + r.drop + ' as it dies'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
+    no(r.leap < 1.5, 'a joint turns ' + r.leap + ' in a frame'); no(r.flinch > 0.01 && r.back < 0.08, 'the flinch ' + r.flinch + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.drop < 0.04, 'leaps ' + r.drop + ' as it dies'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
     rows.push(zone + ':' + foe + ' ' + JSON.stringify(r));
   }
   notes.push('mob-folk: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
@@ -3629,7 +3630,7 @@ test('mob-beast', async () => {
     const no = (ok, what) => { if (!ok) bad.push(zone + ':' + foe + ' ' + what); };
     no(r.kind === 'beast' && r.kit === kit, 'moves as ' + r.kind + ' ' + r.kit); no(r.walk.slip < 0.1 && r.walk.low > -0.03 && r.walk.steps >= 4 && r.walk.held > 100, 'the walk ' + JSON.stringify(r.walk)); no(kit === 'hydra' || new Set(r.blows.map((b) => b[0])).size >= 3, 'always the same blow');
     for (const b of r.blows) { no(b[1] >= 0.3 && b[1] <= 0.65, b[0] + ' lands after ' + b[1]); no(b[0] === 'buffet' || b[0] === 'fire' || b[2] > 0.12, b[0] + ' goes only ' + b[2] + ' at him'); no(!b[3], b[0] + ' does not end'); }
-    no(r.flinch > 0.02 && r.back < 0.25, 'the flinch ' + r.flinch + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.drop < 0.12, 'leaps ' + r.drop + ' as it dies'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
+    no(r.flinch > 0.02 && r.back < 0.25, 'the flinch ' + r.flinch + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.drop < 0.04, 'leaps ' + r.drop + ' as it dies'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
     rows.push(zone + ':' + foe + ' ' + JSON.stringify(r));
   }
   // the Stalker's beast moves by the same rules

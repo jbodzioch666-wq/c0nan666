@@ -2,6 +2,7 @@
 /* Depthcrawl AFK - tools/afk-motion/foe.js: a foe looked at and measured in a real fight (frames by hand, performance.now with them, so DC3D's stride keeps time).
  *   node foe.js strips OUTDIR zone:foe[,zone:foe...] [--off=1 (DC3D's own motion)] [--n=12] [--parts=walk,idle,strike,hit] [--yaw=0.25] [--cls=warden]    a sheet a foe: a row a part, n moments (foe: 0..5, e the elite, r or r1 a rare beast)
  *   node foe.js measure OUTDIR zone:foe[,...] [--off=1]      for the walk-in: how far the lowest point of the skin slides while it stands (cm of a man), the longest leap of the skin in a frame, ms a frame
+ *   node foe.js death OUTDIR zone:foe[,...]                  killed in the middle of a blow, without and with the fall blended in (foe3d.js FALL): the skin's jump a frame, a row of pictures each
  *   node foe.js video OUTDIR zone:foe [--secs=8]             frames old_###.jpg and new_###.jpg of the game's own camera
  * About 12 s a foe: run several at the same time (up to four). */
 'use strict';
@@ -25,7 +26,7 @@ const fs = require('fs'), path = require('path'), H = require('./harness.js'), a
           __afk.timeScale = 0; window.__clock = performance.now(); const S = __afk.scene, W = window.__M = { f: S.foeFig };
           W.step = (dt) => { window.__clock += dt * 1000; S.frame(dt); };
           // the skin as it stands: a few hundred of its points, world
-          W.skin = () => { const out = []; W.f.h.object3D.updateMatrixWorld(true); W.f.h.object3D.traverse((m) => { if (!m.isMesh || !m.visible || !m.geometry.attributes.position) return; const p = m.geometry.attributes.position, n = p.count, st = Math.max(1, Math.floor(n / 700)); if (m.skeleton) m.skeleton.update(); for (let i = 0; i < n; i += st) { const v = new THREE.Vector3(); m.getVertexPosition(i, v); m.localToWorld(v); out.push(v); } }); return out; };
+          W.skin = () => { const out = []; W.f.h.object3D.updateMatrixWorld(true); const ms = []; W.f.h.object3D.traverse((m) => ms.push(m)); ms.sort((a, b) => a.id - b.id).forEach((m) => { if (!m.isMesh || !m.visible || !m.geometry.attributes.position) return; const p = m.geometry.attributes.position, n = p.count, st = Math.max(1, Math.floor(n / 700)); if (m.skeleton) m.skeleton.update(); for (let i = 0; i < n; i += st) { const v = new THREE.Vector3(); m.getVertexPosition(i, v); m.localToWorld(v); out.push(v); } }); return out; };
           W.look = (yaw, D) => { const o = W.f.h.object3D.position, h = Math.max(0.35, W.f.h.height || 0.8), b = new THREE.Box3().setFromPoints(W.skin()), c = b.getCenter(new THREE.Vector3()), w = Math.max(b.max.y, (b.max.x - b.min.x) * 0.8); S.camera.clearViewOffset(); S.camHold = { cx: c.x, cz: c.z, ly: Math.max(0.1, c.y), D: Math.max(1, w * (D || 2.4)), yaw }; };
           // (S.frame draws; the picture is cut from the middle)
           W.shot = (w, h) => { S.frame(0); const cv = S.renderer.domElement, c = document.createElement('canvas'), sw = cv.height * w / h; c.width = w; c.height = h; c.getContext('2d').drawImage(cv, (cv.width - sw) / 2, 0, sw, cv.height, 0, 0, w, h); return c; };
@@ -54,6 +55,20 @@ const fs = require('fs'), path = require('path'), H = require('./harness.js'), a
               if (was && was.length === P.length) { let s = 9, near = 0; for (let k = 0; k < P.length; k++) { const d = P[k].distanceTo(was[k]); leap = Math.max(leap, d); if (P[k].y < lo + 0.012 && was[k].y < lo + 0.02) { near++; s = Math.min(s, Math.hypot(P[k].x - was[k].x, P[k].z - was[k].z)); } } if (near) slide.push(s); } was = P; way += Math.abs(x - ox); ox = x; }
             const tot = slide.reduce((a, b) => a + b, 0); up.sort((a, b) => a - b); const t0 = performance.timeOrigin + Date.now(); return { kit: W.f.h.kit, height: +(W.f.h.height * U).toFixed(0), slidPerMetre: +(tot / Math.max(0.01, way)).toFixed(3), leapCm: +(leap * U).toFixed(1), lowest: [up[0], up[up.length >> 1], up[up.length - 1]].map((q) => +q.toFixed(1)), info: window.AFKFoe ? AFKFoe.info(W.f) : null };
           })));
+        }
+      } else if (MODE === 'death') {   // killed as its blow lands: how far the skin goes in each of the first frames (cm of a man: the mean, and the 95th of 100 points), and a row of pictures
+        for (const o of off ? [true] : opt('new') ? [false] : [true, false]) {
+          await setup(false);
+          const r = await page.evaluate(([raw, yaw]) => {
+            const S = __afk.scene, W = __M, U = 175 / 0.86, w = 230, n = 9, c = document.createElement('canvas'); c.width = w * n; c.height = w; const g = c.getContext('2d'); for (let i = 0; i < 40; i++) W.step(1 / 60); W.look(yaw, 3.2);
+            let sd = 5; Math.random = () => (sd = (sd * 16807) % 2147483647) / 2147483647;   // (the same throw with and without)
+            const f = W.f, t = AFKFoe.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)) || 0.16; for (let i = 0; i < Math.round(t * 60); i++) W.step(1 / 60);
+            let was = W.skin(), k = 0; const mean = [], most = [], pic = (s) => { g.drawImage(W.shot(w, w), k * w, 0); g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText(s, k * w + 4, 14); k++; }; pic(raw ? 'without' : 'with'); was = W.skin();
+            const v = Object.assign({}, __afk.view(), { foe: null, phase: 'loot' }); S.sync(v); if (raw) f.fall = null;
+            for (let i = 1; i <= 60; i++) { W.step(1 / 60); const P = W.skin(); if (i <= 24) { const d = P.length === was.length ? P.map((p, j) => p.distanceTo(was[j]) * U).sort((a, b) => a - b) : [NaN]; mean.push(+(d.reduce((a, b) => a + b, 0) / d.length).toFixed(1)); most.push(+(d[Math.floor(d.length * 0.95)]).toFixed(0)); was = P; } if ([1, 4, 8, 12, 18, 26, 40, 60].includes(i)) pic((i / 60).toFixed(2)); }
+            S.camHold = null; return { kit: f.h.kit, name: f.h.name, state: f.h.state, first: [mean[0], most[0]], worst: [Math.max(...mean), Math.max(...most)], mean: mean.slice(0, 10).join(' '), low: +(Math.min(...W.skin().map((p) => p.y)) * U).toFixed(1), u: c.toDataURL('image/jpeg', 0.9) };
+          }, [o, +opt('yaw', 0.25)]);
+          fs.writeFileSync(path.join(OUT, name + (o ? '_old' : '_new') + '.jpg'), Buffer.from(r.u.split(',')[1], 'base64')); delete r.u; console.log(id, o ? 'without' : 'with', JSON.stringify(r));
         }
       } else if (MODE === 'video') {
         for (const o of [true, false]) {
