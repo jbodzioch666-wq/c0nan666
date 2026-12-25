@@ -447,3 +447,9 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - A mount stands: it looks about, crops, dozes, breathes, moves ears and tail; it never takes a step or lifts a hoof. The Destrier's hooves are one piece with its legs.
 - The stag lowers its head only part of the way (further down its throat shows torn skin); its muzzle does not reach the grass.
 - The stag keeps the elk kit's low head detail (small dark eyes); in strong light single points of its mane glitter.
+- The eight of `mount3d_more.js`: none walks. The pony and the mule lower their heads only half way, the camel and the ram less.
+- Clockwork Ram: at the nape, between the horns, the skin is a little crumpled (a clump the image-to-3D made there was pressed flat); its barrel shows single flat faces in strong light.
+- Bone Camel: neck, shoulders and thighs are fuller than bare bones; its saddle is one piece with it. Its head was made looking aside and turned: it still looks a little to its left.
+- Pony and mule: a small dark hollow under the root of the tail; the noseband sinks into the hair here and there. The mule's lantern hangs just under the breast strap without a ring.
+- Rays: they carry no saddle; the lightning lies thick on the hind edge of the wings, and on snow in a caster's fire the violet cracks look red. Beside a hero with a long weapon the tail is behind the hero.
+- Pale Seahorse: the pool is drawn, not reflecting; it lies on snow and on the sea floor as on earth.

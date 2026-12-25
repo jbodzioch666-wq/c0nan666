@@ -2898,6 +2898,25 @@ test('work-home', async () => {
     check(await p.evaluate(() => !AFKBenchWork.info().shown), 'a bench left');
   } finally { await c.close(); }
 });
+// the eight mounts with models of their own (mount3d_more.js): each comes, is as high as it should be, stands on the ground or hovers, wears its things, moves; nothing left behind
+test('mount-more', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Rider', cls: 'warden' }); AFK.guideHide(__afk.state, true); });
+  await prep(page, 5, 1);
+  const count = () => page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/afkMount/.test(o.name)) n++; }); return { lights: __afk.scene.info().lights, kids: n }; });
+  await page.evaluate(() => { const S = __afk.state; AFK.clearTasks(S); AFK.setTask(S, { type: 'fight', zone: 'bramblewood' }); }); await waitStage(page, true); await sleep(300); const before = await count();
+  // key: [name, how high its top is and how far its lowest point is off the ground (metres beside a man of 1.75; least, most), what it wears]
+  const M = { delvings: ['Tunnel Pony', 1.3, 1.5, 0, 0, 'straps,lamp'], rustgut: ['Ore Mule', 1.4, 1.75, 0, 0, 'cloth,straps,bag,bag,roll,roll,rope,lamp'], necropolis: ['Bone Camel', 2.05, 2.3, 0, 0, ''], undervault: ['Clockwork Ram', 1.4, 1.6, 0, 0, 'cog,cog'],
+    fen: ['Fen Strider', 2.1, 2.45, 0, 0, 'cloth,straps,saddle'], drownchapel: ['Pale Seahorse', 1.85, 2.15, 0.1, 0.45, 'straps,bag'], brinewrack: ['Storm Ray', 0.8, 1.6, 0.35, 1.0, ''], abyss: ['Abyssal Ray', 0.8, 1.6, 0.35, 1.0, ''] };
+  for (const z in M) {
+    const key = z + '_mount', [name, a, b, lo, hi, worn] = M[z]; await page.evaluate((k) => { __afk.state.collection[k] = { n: 1, t: 10 }; __afk.state.settings.mount = k; }, key);
+    await waitFn(page, (k) => { const m = __afk.scene.info().mount; return m && m.key === k && m.shown && !m.building; }, key, 30000);
+    const at = () => page.evaluate(() => { const m = __afk.scene.info().mount; let g = null; __afk.scene.scene.traverse((o) => { if (o.isSkinnedMesh && !g && /afkMount/.test(o.name)) g = o; }); return { m, b: g ? g.skeleton.bones.map((q) => q.quaternion.toArray().concat(q.position.toArray()).map((v) => v.toFixed(5)).join()).join() : '' }; });
+    const r = await at(), U = 0.86 / 1.75, top = r.m.box[1][1] / U, low = r.m.box[0][1] / U; check(r.m.name === name && top >= a && top <= b, name + ' is ' + top.toFixed(2) + ' m high'); check(low >= lo - 0.03 && low <= hi + 0.03, name + ': its lowest point at ' + low.toFixed(2) + ' m');
+    check(r.m.worn.slice(1).join() === worn, name + ' wears ' + r.m.worn.join()); await sleep(250); check(r.b && (await at()).b !== r.b, name + ' does not move'); const c = await count(); check(c.lights === before.lights, name + ' changed the lights: ' + c.lights); notes.push(name + ': ' + r.m.tris + ' triangles, ready ' + r.m.readyMs + ' ms, longest step ' + r.m.step + ' ms'); await shot(page, '62-more-' + z);
+  }
+  await page.evaluate(() => { __afk.state.settings.mount = 'none'; }); await waitFn(page, () => __afk.scene.info().mount === null); await sleep(500); const after = await count(); check(after.lights === before.lights && !after.kids, 'left behind: ' + JSON.stringify([before, after]));
+});
 // the mount by the hero (mount3d.js): which one, where, kept through a reload, gone indoors, nothing left behind
 test('mount', async () => {
   await ensure();

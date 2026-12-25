@@ -7,6 +7,7 @@
  *   AFKProps.make(name) -> Object3D | null            the same at once, if the piece is loaded already
  *   AFKProps.want([names])                            start loading, no waiting
  *   AFKProps.info(name) -> {w, h, d, wall, room} | null   its size (known before the file is loaded for the pieces in SIZE)
+ *   AFKProps.from(file, [names])                     these pieces lie together in art/props/<file>.js (a file is asked for once)
  *   AFKProps.names() -> [name]                        the pieces in SIZE
  *
  * Files: art/props/<name>.js sets window.AFKArt.prop_<name> = {box, p, n, uv, i, tex {col, nrm, mr}} (tools/afk-props/packprop.py; the format of
@@ -94,6 +95,7 @@
   var Q = [], at = 0;
   function turn(fn) { Q.push(fn); if (!at) at = setTimeout(next, 0); }
   function next() { var f = Q.shift(); at = Q.length ? setTimeout(next, 4) : 0; f(); }
+  var IN = {}, ASK = {};   // (the file a piece lies in, if not its own; a file on its way: the pieces that wait for it)
   function start(name) {
     if (ST[name]) return;
     ST[name] = 'loading';
@@ -102,8 +104,10 @@
       try { build(name, d, function () { settle(name, 'ok'); }); } catch (e) { console.warn('AFKProps ' + name + ': ' + (e && e.message || e)); settle(name, 'bad'); }
     };
     if (art(name)) return made();
-    var s = document.createElement('script'); s.src = 'art/props/' + name + '.js'; s.async = true;
-    s.onload = function () { turn(made); }; s.onerror = function () { settle(name, 'none'); };
+    var file = IN[name] || name, l = ASK[file], all = function (bad) { var q = ASK[file]; delete ASK[file]; q.forEach(function (f) { f(bad); }); }, mine = function (bad) { if (bad) settle(name, 'none'); else turn(made); };
+    if (l) { l.push(mine); return; } ASK[file] = [mine];
+    var s = document.createElement('script'); s.src = 'art/props/' + file + '.js'; s.async = true;
+    s.onload = function () { all(false); }; s.onerror = function () { all(true); };
     document.head.appendChild(s);
   }
   function make(name) {
@@ -122,7 +126,7 @@
     if (s) return { w: s[0], h: s[1], d: s[2], wall: !!s[3], room: s[4] };
     return b ? { w: b[3] - b[0], h: b[4] - b[1], d: b[5] - b[2], wall: !!d.wall, room: d.room || null } : null;
   }
-  window.AFKProps = { load: load, make: make, want: function (l) { (l || []).forEach(start); }, info: info, names: function () { return Object.keys(SIZE); }, state: function (name) { return ST[name] || null; } };
+  window.AFKProps = { from: function (file, l) { l.forEach(function (n) { IN[n] = file; }); }, load: load, make: make, want: function (l) { (l || []).forEach(start); }, info: info, names: function () { return Object.keys(SIZE); }, state: function (name) { return ST[name] || null; } };
 })();
 /* Pictures to the card without a stall (window.AFKPics): an <img> is decoded in the call that sends it (a 2048 px picture: 35 ms of the frame),
  * so its file is decoded off the page's thread to a bitmap first and that is sent (2-4 ms), a few ms of it a frame over everything that is
