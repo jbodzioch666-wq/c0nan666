@@ -531,3 +531,9 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The Lanternbearer's skirt stands out in front more than cloth would at a full step (its panels keep clear of the knee); the lit panel's hem moves as one piece.
 - The Human's back of the hand has the palm's reddish colour (painted from one picture); seen now that the hands hang with the palm to the thigh.
 - Footsteps: nobody has listened to them. Kitchen tiles, flags and chequer sound alike (`step_stone`), yards have the dirt step although parts are paved, a rug sounds like its floor. The bystanders never walk.
+
+## Mobs' own motion (foe3d.js, 2026-12-25)
+
+- Odd ones (foe_odd3d.js): killed in the middle of a blow the owl drops about a metre at once, and an octopus's arm ends may jump. The crab's feet still slide a little in the measuring tool (0.3 m a metre).
+- The scorpion's sting reaches along its back, not past its head (the tail is no longer). The remorhaz have no leg bones: they only ripple. The lich glides with little arm motion.
+- The forest wyrm no longer uses its breath. A snake finishes rising up to 0.6 s after it has come in, so a very early blow meets it still on the way up.
