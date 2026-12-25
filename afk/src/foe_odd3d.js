@@ -122,6 +122,7 @@
 
   function crawlSort(r) { return r.mobkArach ? CRAWL[r.arKind] ? r.arKind : 'spider' : 'beetle'; }
   F.add('crawler', {
+    feet: function () { return true; },
     is: function (r) { return !!(r.body && r.legs && r.legs.length >= 6 && r.legs[0].kn && (r.mobkArach || r.beetle)); },
     joints: function (r, fig) {
       var L = [fig.h.e.holder, r.body, r.ab]; r.legs.forEach(function (l) { L.push(l.hip, l.up || l.fe || l.me, l.kn); });
@@ -336,6 +337,7 @@
     { n: 'sweep', hit: 0.38, dur: 0.62, arms: 1, up: [40, 40, 34, 26, 20, 20], to: [30, 22, 6, -6, -12, -14], swing: 1.5, lean: 0.25 },
     { n: 'both', hit: 0.4, dur: 0.62, arms: 2, up: [72, 104, 140, 188, 250, 320], to: [40, 28, 8, -8, -16, -26], lean: 0.35 }] };
   F.add('tentacle', {
+    feet: function () { return true; },
     is: function (r) { return !!(r.tentacled && r.arms && r.arms.length && r.armSet && r.head && r.pose && r.arms[0].kb); },
     joints: function (r, fig) { return [fig.h.e.holder]; },
     begin: function (S) {
@@ -426,6 +428,7 @@
     { n: 'worry', hit: 0.36, dur: 0.72, f: function (m, g, s, b, o) { o.adv = -0.06 * m.R * g + b.reach * s; o.yaw = b.side * 0.25 * g + (b.t > b.hit ? 0.2 * s * sin((b.t - b.hit) * 24) : 0); o.pit = -0.12 * g + 0.14 * s; o.up = 0.07 * m.H * arc(b); o.rol = -b.side * 0.12 * g; m.shut = s; } }];
   function arc(b) { return b.t > b.hit * 0.6 && b.t < b.hit ? sin(PI * (b.t - b.hit * 0.6) / (b.hit * 0.4)) : 0; }
   F.add('hopper', {
+    feet: function () { return true; },
     is: function (r) { return !!(r.mimic && r.mobkMimic && r.body && r.lid); },
     joints: function (r, fig) { return [fig.h.e.holder, fig.h.e.root, r.body, r.lid].concat(r.legs.map(function (l) { return l.hip; })); },
     begin: function (S) { var m = base(S, HOP); m.kw = m.ks = 1; m.W = outside(m); m.pc = 0.8; m.lx = 0; m.hop = 0; },

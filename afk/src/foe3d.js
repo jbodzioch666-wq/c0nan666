@@ -15,6 +15,7 @@
  *     strike(S, dist) -> seconds   begins the next blow, the time to its impact (null: DC3D's strike); dist: from its middle to the hero
  *     busy(S) -> seconds           in which no new blow begins
  *     react(S, kind, at, k)        the hero's blow lands in `at` seconds: kind 'hit' | 'crit' | 'miss' | 'block' | 'stagger', k 0..1 how hard (of its health)
+ *     feet(S) -> bool             optional: true, it tells every foot it sets down (S.foot): its steps are heard from that, not at an even pace
  *     drop(S)               optional: it dies. Called before the joints go back, so a blow that carries the figure off its place can move the figure there
  *   S  { fig, h, rig, def, my, t: seconds alive, on, walking, gone: units it has moved along its way since the start, speed: units a second (smoothed), dirX, dirZ: its way (world),
  *        w: 0..1 how much of this motion is on, foot: called by the kind when a foot comes down (sound.js) }
@@ -102,7 +103,8 @@
   }
   function call(name) { return function (fig) { var S = state(fig); if (!S || !S.begun || !S.def[name]) return null; var a = [S]; for (var i = 1; i < arguments.length; i++) a.push(arguments[i]); try { var r = S.def[name].apply(S.def, a); return r === undefined ? null : r; } catch (e) { console.error('AFKFoe ' + S.def.name + '.' + name, e); return null; } }; }
   var API = window.AFKFoe = {
-    off: false, onfoot: null, kinds: KINDS, add: add, on: on, undo: undo, pose: pose,
+    off: false, onfoot: null,   // (onfoot(fig): the scene's, a foot has come down)
+    feet: function (fig) { var S = state(fig); return !!(S && S.begun && S.def.feet && S.def.feet(S)); }, kinds: KINDS, add: add, on: on, undo: undo, pose: pose,
     way: function (fig, u, dur) { var S = fig && fig.moves; if (API.off || !S || !S.def || !S.begun || !S.def.way) return null; try { var r = S.def.way(S, u, dur); return r == null ? null : r; } catch (e) { console.error(e); return null; } },
     strike: call('strike'), react: call('react'), busy: function (fig) { var S = state(fig); return S && S.def.busy ? S.def.busy(S) || 0 : 0; },
     drop: function (fig) { var S = state(fig), F = null; if (S && S.begun && S.laid) try { F = fallFrom(S); } catch (e) { console.error(e); } if (S && S.begun && S.laid && S.def.drop) try { S.def.drop(S); } catch (e) { console.error(e); } undo(fig); if (fig && fig.moves) { fig.moves.on = false; fig.moves.kept = null; fig.moves.rig = null; } if (fig) fig.fall = F; },

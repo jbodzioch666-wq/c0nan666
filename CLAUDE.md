@@ -1025,7 +1025,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       on the wand's grip and the open hand in the fall: known, in WEAK_SPOTS.
   - `foe3d.js` (AFKFoe, 2026-12-25): the frame for the mobs' own motion (gait, stance, blows, flinch), laid over DC3D's pose as fight3d.js is for the heroes; the interface is in its header. A kind (`add(name, {is, joints, begin, pose, way,
     strike, react, drop, ...})`) in one of three files; an unknown body, an error or `AFKFoe.off` = DC3D's motion. A kind whose blow carries the figure off its place needs `drop(S)`. A death starts from what was last seen: `fig.fall` lays it over
-    DC3D's fall and fades out in `FALL` 0.36 s (`foe.js death` measures and pictures it). A hit is a faint warm tint, never white.
+    DC3D's fall and fades out in `FALL` 0.36 s (`foe.js death` measures and pictures it). Steps are heard as feet land: a kind with
+    feet gives `feet(S)` and calls `S.foot()` at each landing (scene3d `onfoot`; sound.js `gait` only says how they sound, and the pace of wings). Test `mob-steps`. A hit is a faint warm tint, never white.
     - `foe_folk3d.js`: two legs, and the Bound Spirit. The heroes' `fight_*` and `walk` clips with `foe_run`, `foe_claw`, `foe_spear` (`tools/afk-motion/folk.py`) on each rig's own lengths. A style is a line in `KIT` or `NAME` (fields at
       `PLAIN`), `byWeapon` picks the blows. A new blow: a take in `clips/foe_claw.json` or `foe_spear.json`, then its name in a `blows` list. Don't raise the step's 1.4 (splits) nor drop `ease` / `elbow` (wrists flip).
     - `foe_beast3d.js`: four legs, dragons, the Stalker's companions; no recordings, the gait follows from speed and leg length. A species is a line in `KIND`, a blow a table in `BLOWS` (explained at its top). Grey patches in a blow are

@@ -534,6 +534,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Mobs' own motion (foe3d.js, 2026-12-25)
 
+- The imp's wings are heard at an even pace, not with its own wingbeat (sound.js `gait`); no snake or worm is heard to slither.
 - Odd ones (foe_odd3d.js): the crab's feet still slide a little in the measuring tool (0.3 m a metre).
 - The scorpion's sting reaches along its back, not past its head (the tail is no longer). The remorhaz have no leg bones: they only ripple. The lich glides with little arm motion.
 - The forest wyrm no longer uses its breath. A snake finishes rising up to 0.6 s after it has come in, so a very early blow meets it still on the way up.

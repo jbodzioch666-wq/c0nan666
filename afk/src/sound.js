@@ -130,12 +130,12 @@
   // ---- foes: name -> family of voice, what the body is made of, how it goes (the first line that fits)
   var FOES = [
     [/wraith|banshee/, 'ghost', 'ghost', 'none'], [/lich|wight|mummy|revenant|rot king/, 'undead', 'bone', 'step'], [/death knight/, 'undead', 'metal', 'step'],
-    [/apep|hydra/, 'snake', 'flesh', 'none'], [/snake|\basp\b/, 'snake', 'flesh', 'none'], [/wyrm|dragon turtle|dragon|avatar/, 'dragon', 'flesh', 'heavy'], [/wyvern|manticore/, 'dragon', 'flesh', 'wings'],
+    [/hydra/, 'snake', 'flesh', 'heavy'], [/apep/, 'snake', 'flesh', 'none'], [/snake|\basp\b/, 'snake', 'flesh', 'none'], [/wyrm|dragon turtle|dragon|avatar/, 'dragon', 'flesh', 'heavy'], [/wyvern|manticore/, 'dragon', 'flesh', 'wings'],
     [/hellhound|wolf/, 'wolf', 'flesh', 'step'], [/jackal|hyena/, 'jackal', 'flesh', 'step'], [/anubis/, 'jackal', 'stone', 'heavy'], [/panther|displacer|sphinx/, 'cat', 'flesh', 'step'],
     [/giant owl/, 'owl', 'flesh', 'wings'], [/owlbear|bear|yeti|mole/, 'bear', 'flesh', 'heavy'], [/boar/, 'boar', 'flesh', 'step'], [/elk/, 'elk', 'flesh', 'step'],
     [/spider|scorpion|scarab|crab/, 'insect', 'shell', 'skitter'], [/rust monster|umber hulk/, 'insect', 'shell', 'heavy'], [/remorhaz|worm/, 'worm', 'flesh', 'none'],
     [/crocodile/, 'reptile', 'flesh', 'heavy'], [/shark|octopus|plesiosaurus|kraken|tentacled|herald/, 'sea', 'slime', 'none'], [/merfolk|dagannoth/, 'reptile', 'flesh', 'step'],
-    [/iron golem/, 'iron', 'metal', 'heavy'], [/golem|statue|ushabti|colossus|xorn|titan/, 'stone', 'stone', 'heavy'], [/treant/, 'treant', 'wood', 'heavy'], [/mimic/, 'bear', 'wood', 'none'], [/mound|vine horror/, 'ooze', 'slime', 'none'],
+    [/iron golem/, 'iron', 'metal', 'heavy'], [/golem|statue|ushabti|colossus|xorn|titan/, 'stone', 'stone', 'heavy'], [/treant/, 'treant', 'wood', 'heavy'], [/mimic/, 'bear', 'wood', 'heavy'], [/mound/, 'ooze', 'slime', 'heavy'], [/vine horror/, 'ooze', 'slime', 'none'],
     [/stone giant/, 'brute', 'stone', 'heavy'], [/ogre|troll|giant|bugbear/, 'brute', 'flesh', 'heavy'], [/kobold|goblin|gnoll|thrall/, 'goblin', 'flesh', 'step'],
     [/vrock/, 'bird', 'flesh', 'wings'], [/imp$/, 'goblin', 'flesh', 'wings'], [/succubus/, 'woman', 'flesh', 'wings'], [/hag|dryad/, 'woman', 'flesh', 'step'], [/demon|balor/, 'demon', 'flesh', 'heavy'],
     [/knight|guard|man-at-arms|warlord|captain|duergar/, 'man', 'metal', 'step'], [/pirate|bandit|duelist|cult|priest|prophet|zealot|initiate|jester/, 'man', 'flesh', 'step']
@@ -398,11 +398,12 @@
       voice(v, 'd', pan); if (F.mat !== 'ghost') { play('fall', { pan: pan, delay: 0.55, rate: F.gait === 'heavy' ? 0.82 : 1, gain: F.gait === 'heavy' ? 1.15 : 0.9 }); if (F.mat === 'metal') play('hit_metal', { pan: pan, delay: 0.58, gain: 0.5, rate: 0.8 }); } },
     heroDeath: function (cls, pan) { if (H(cls).voice === 'woman') play('woman_hurt', { pan: pan, rate: 0.9 }); else play('man_death', { pan: pan, rate: cls === 'reaver' ? 0.88 : 1 }); play('fall', { pan: pan, delay: 0.6 }); },
     rareCall: function (pan) { play('rare_call', { pan: pan, rate: 0.85 }); },
-    // the foe comes in: one footfall (or a beat of wings); the scene calls at the pace gait() gives
+    // the foe comes in: one footfall (or a beat of wings). The scene calls it as each foot comes down (foot: {k how loud, h the figure's height}), or at the pace gait() gives for what has no feet of its own (foe3d.js feet)
     gait: function (v) { var F = foe(v); load('f_' + F.fam); return F.gait === 'none' ? 0 : F.gait === 'heavy' ? 0.52 : F.gait === 'wings' ? 0.6 : F.gait === 'skitter' ? 0.2 : 0.36; },
-    step: function (v, zone, pan) {
+    step: function (v, zone, pan, foot) {
       var F = foe(v), g = GROUND[zone];
-      if (F.gait === 'wings') play('wings', { pan: pan }); else if (F.gait === 'heavy') play('step_heavy', { pan: pan, rate: F.rate }); else play(g ? 'step_' + g : 'step', { pan: pan, gain: F.gait === 'skitter' ? 0.5 : 0.9, rate: F.gait === 'skitter' ? 1.3 : F.rate });
+      var k = foot ? foot.k : 1, gap = foot ? 45 : undefined, w = F.gait; if (w === 'none') return; if (foot && w === 'wings') w = foot.h > 0.9 ? 'heavy' : 'step'; else if (foot && w === 'heavy' && foot.h < 0.35) w = 'step';   // (a winged one on its feet; the crocodile's short legs)
+      if (w === 'wings') play('wings', { pan: pan }); else if (w === 'heavy') play('step_heavy', { pan: pan, rate: F.rate, gain: k, gap: gap }); else play(g ? 'step_' + g : 'step', { pan: pan, gain: (w === 'skitter' ? 0.5 : 0.9) * k, rate: w === 'skitter' ? 1.3 : F.rate, gap: gap });
     },
     // the hero's own heel as he walks about a place (walk3d.js), quiet: floor wood | stone | dirt, k how hard (0 .. 1), size of the figure (1 a man)
     foot: function (floor, k, pan, size) { play(floor === 'stone' ? 'step_stone' : floor === 'dirt' ? 'step' : 'step_wood', { pan: pan, gain: 0.35 + 0.3 * Math.min(1, k || 0), rate: 1 + 0.3 * (1 - (size || 1)), key: 'foot', gap: 160 }); },

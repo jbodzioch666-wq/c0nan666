@@ -387,5 +387,5 @@
   }
 
   function info(S) { var M = S.my; if (!M) return {}; return { style: S.h.kit, clip: M.sty.clip, on: M.on, take: M.take ? M.take.name : null, t: M.t, step: M.stepK, dip: M.dip, L: M.L, A: M.A, T: M.T, run: M.run, legErr: M.foot.map(function (F) { return F.err || 0; }), miss: M.miss || 0, bent: M.bent || 0, w: M.w ? [M.w.up, M.w.down] : null, ms: M.ms, re: M.re.length }; }
-  window.AFKFoe.add('folk', { is: is, joints: joints, begin: begin, pose: pose, way: way, strike: strike, busy: busy, react: react, drop: drop, info: info, STYLE: { PLAIN: PLAIN, KIT: KIT, NAME: NAME } });
+  window.AFKFoe.add('folk', { is: is, feet: function (S) { return !S.my.fly; }, joints: joints, begin: begin, pose: pose, way: way, strike: strike, busy: busy, react: react, drop: drop, info: info, STYLE: { PLAIN: PLAIN, KIT: KIT, NAME: NAME } });
 })();

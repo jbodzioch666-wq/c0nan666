@@ -720,6 +720,11 @@
       return d;
     }
     // a frame of a figure that fights: DC3D's pose, its own motion over it
+    // a foe's foot comes down: heard then. Many feet are each softer than two, what is big is louder, a foot set anew in the fight is only just heard
+    if (MO) MO.onfoot = function (f) {
+      if (!SN || f !== foe || !f.ready || f.gait === 0) return; var ago = Tm - (f.trod == null ? -9 : f.trod); if (ago < 0.09) return; f.trod = Tm;
+      SN.step(f.v, ctx.zone, pan(f), { k: Math.max(0.55, Math.min(1.25, 0.6 + 0.45 * (f.h.height || 0.8))) * Math.max(0.45, Math.min(1, Math.sqrt(ago / 0.3))) * (f.walk ? 1 : 0.4), h: f.h.height || 0.8 });
+    };
     function moved(f, dt, walking) { if (MO) { MO.undo(f); MO.on(f, walking); } f.h.update(dt); if (MO) MO.pose(f, dt); }
     function foeStrike() {
       if (!foe || !foe.ready || !alive(foe) || foe.walk) return 0.1;
@@ -1133,7 +1138,8 @@
         if (foe.walk) {
           var u = Math.min(1, (Tm - foe.walk.t0) / foe.walk.dur);
           var wy = MO ? MO.way(foe, u, foe.walk.dur) : null; foe.x = fxp + (wy != null ? wy : 3.4 * (1 - u) * (1 - u * 0.15));
-          if (SN && foe.ready && foe.gait !== 0 && Tm >= (foe.stepAt || 0) && u < 0.96) { foe.gait = SN.gait(foe.v); foe.stepAt = Tm + foe.gait; if (foe.gait) SN.step(foe.v, ctx.zone, pan(foe)); }
+          if (SN && foe.ready && foe.gait == null) foe.gait = SN.gait(foe.v);
+          if (SN && foe.ready && foe.gait !== 0 && (SN.foe(foe.v).gait === 'wings' || !(MO && MO.info(foe))) && !(MO && MO.feet(foe)) && Tm >= (foe.stepAt || 0) && u < 0.96) { foe.gait = SN.gait(foe.v); foe.stepAt = Tm + foe.gait; if (foe.gait) SN.step(foe.v, ctx.zone, pan(foe)); }
           if (u >= 1) { foe.walk = null; if (foe.ready && alive(foe)) foe.h.play('idle'); }
           else if (foe.ready && foe.h.loop !== 'walk' && foe.h.state !== 'attack') foe.h.play('walk');
         } else {

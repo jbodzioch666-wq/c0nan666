@@ -3576,6 +3576,30 @@ test('mob-odd', async () => {
   }
   notes.push('mob-odd: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
 });
+// a mob's steps are heard as its feet come down (foe3d.js feet, scene3d.js onfoot): each landing, none without one; what has no feet makes no step, what flies beats its wings
+test('mob-steps', async () => {
+  await ensure(); const bad = [], rows = [];
+  for (const [zone, foe, how] of [['bramblewood', 0, 'feet'], ['bramblewood', 1, 'feet'], ['delvings', 3, 'feet'], ['drownchapel', 2, 'feet'], ['fen', 'e', 'feet'], ['fen', 0, 'silent'], ['cinderthrone', 0, 'wings']]) {
+    await page.evaluate(([zone, foe]) => { __afk.newGame({ name: 'Steps', cls: 'warden', seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(5, AFK_DATA.ZONES.find((z) => z.id === zone).min)); AFK.setTask(__afk.state, foe === 'e' ? { type: 'fight', zone, elite: 'only' } : { type: 'fight', zone, foe, elite: 'never' }); __afk.timeScale = 1; }, [zone, foe]);
+    await waitStage(page, true); await waitFn(page, () => { const f = __afk.scene.foeFig, a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; return f && f.ready && f.h.height > 0 && !f.walk && AFKFoe.info(f); }, null, 40000);
+    const r = await page.evaluate(() => {
+      const S = __afk.scene, f = S.foeFig, heard = [], land = [], was0 = AFKSound.step; __afk.timeScale = 0; let was = null, i = 0;
+      const down = () => { const m = f.moves.my; return m.foot ? m.fly ? [] : m.foot.map((l) => !l.air) : m.all ? m.all[0].legs.map((l) => !l.air && !l.free) : (m.legs || []).map((l) => l.u < 0); };
+      AFKSound.step = function (v, z, p, k) { heard.push([i, k ? k.k : 0]); };
+      try {
+        for (let n = 0; n < 60; n++) S.frame(1 / 60); heard.length = 0; f.walk = { t0: S.time, dur: 2.3 }; f.h.play('walk');
+        for (i = 0; i < 138; i++) { S.frame(1 / 60); const d = down(); if (was && i > 1 && d.some((x, k) => x && !was[k])) land.push(i); was = d; }
+      } finally { AFKSound.step = was0; }
+      return { heard, land, name: f.v.name };
+    });
+    const no = (ok, what) => { if (!ok) bad.push(r.name + ' ' + what + ' ' + JSON.stringify(r)); }, H = r.heard.filter((h) => h[0] > 2);
+    if (how === 'silent') no(!r.heard.length, 'is heard to step');
+    else if (how === 'wings') no(r.heard.length >= 3 && r.heard.every((h) => !h[1]), 'its wings');
+    else { no(H.length >= 5 && H.every((h) => h[1] > 0.2), 'steps not heard'); no(H.every((h) => r.land.some((l) => Math.abs(l - h[0]) <= 1)), 'a step with no foot'); no(r.land.every((l) => r.heard.some((h) => l - h[0] >= -1 && l - h[0] <= 6)), 'a foot not heard'); }
+    rows.push(r.name + ' ' + r.land.length + ' feet, ' + r.heard.length + ' heard');
+  }
+  notes.push('mob-steps: ' + rows.join('; ')); check(!bad.length, bad.join(' | '));
+});
 // the two-legged (foe_folk3d.js): feet stand in their prints, three blows in turn that land when they say and at the hero, no joint leaps, a flinch, back in the guard, killed in a lunge it falls where it is
 test('mob-folk', async () => {
   await ensure(); const bad = [], rows = [];

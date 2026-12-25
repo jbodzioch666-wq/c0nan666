@@ -527,6 +527,7 @@
   }
 
   API.add('beast', {
+    feet: function (S) { return !S.my.all[0].K.swim; },
     is: function (r) { var one = function (q) { return !!(q && q.body && q.legs && (q.legs.length === 4 || q.biped && q.legs.length === 2) && (q.mobkBeast || q.drk) && q.head && !q.mobkArach && !q.arms && !q.serpent && (q.legs[0].flip || q.legs[0].up)); }; return one(r) || !!(r.subs && r.subs.length && r.subs.every(function (s) { return s.meta && one(s.meta.rig); })); },
     joints: function (r) { return r.subs ? r.subs.reduce(function (a, s) { return a.concat(joints(s.meta.rig)); }, []) : joints(r); },
     begin: function (S) {
