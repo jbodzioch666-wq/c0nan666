@@ -493,6 +493,21 @@ test('icons-gear', async () => {
   const miss = r.files.concat(r.all.map(f => 'icons/' + String(f).replace(/^icons\//, '').replace(/\.webp$/, '') + '.webp')).filter(f => !there.has(f.slice(6)));
   check(!miss.length, 'files missing: ' + miss.slice(0, 6).join(', '));
   check(r.files.filter(f => /\/g_/.test(f)).length === 660, 'gear pictures: ' + r.files.length);
+  // rings, amulets and the five tools: a picture of its own for each of the 12 tiers, and each one loads
+  const own = await page.evaluate(async () => {
+    const I = AFK_ICONS, bad = [], seen = {};
+    await Promise.all(['ring', 'amulet', 'pick', 'axe', 'sickle', 'harpoon', 'knife'].flatMap(b => Array.from({ length: 12 }, async (_, i) => {
+      const u = I.gear(b, i + 1), im = new Image();
+      if (seen[u] || u !== I.get(b + (i + 1)) || u !== I.tool(b, i + 1)) bad.push('shared ' + b + (i + 1)); seen[u] = 1;
+      im.src = u; try { await im.decode(); } catch (e) { bad.push('no load ' + u); }
+      if (im.naturalWidth !== 128 || im.naturalHeight !== 128) bad.push('size ' + u);
+    })));
+    return { bad, n: Object.keys(seen).length };
+  });
+  check(!own.bad.length && own.n === 84, 'ring, amulet and tool pictures: ' + own.n + ' ' + own.bad.slice(0, 6).join(', '));
+  const same = {};
+  for (const f of fs.readdirSync(dir).filter(f => /^(ring|amulet|pick|axe|sickle|harpoon|knife)\d+\.webp$/.test(f))) (same[fs.readFileSync(path.join(dir, f)).toString('base64')] ||= []).push(f);
+  check(Object.values(same).every(l => l.length === 1), 'the same picture twice: ' + Object.values(same).filter(l => l.length > 1).join('; '));
 });
 
 test('bag', async () => {

@@ -14,8 +14,8 @@
  *   across a tier: Copper/Birch/Mintleaf/Flax/Minnow/Thin/Agate/Faint ...):
  *     ore bar log plank herb fibre cloth fish skin leather gem ess  + t
  *     food dish pot + t (foods and healing draughts); burnt
- *   Elixirs might/guard/swift + t: one look per gear look (below), so
- *     might7 is might6.webp.
+ *   Elixirs might/guard/swift + t: 1-5 have their own picture, then one per
+ *     tier group: 6-7 -> 6, 8-9 -> 8, 10-12 -> 10 (lookOf). might7 is might6.webp.
  *   Zone goods by id (hide, fang, ... voidshard, soulglass).
  *   Collectibles by id: <zone>_trophy, <zone>_mount, <zone>_rare1/_rare2.
  *   Gear: <base><t> for all 31 BASES, t = 1..12. Weapons, off-hands and armour
@@ -27,9 +27,8 @@
  *     plate the Shieldwarden's, leather the Stalker's, cloth the Pyromancer's.
  *     No class given (and the plain keys, sword7): those fixed ones.
  *     Ring, amulet and the tools pick/axe/sickle/harpoon/knife + t (both = the
- *     RECIPES ids): 1-5 have their own picture, then one per tier group:
- *     6-7 -> 6, 8-9 -> 8, 10-12 -> 10. ring7 therefore points at
- *     icons/ring6.webp. gear() and tool(tool, tier) also clamp the tier.
+ *     RECIPES ids): a picture for every tier, painted by
+ *     tools/afk-icons/paint.py. gear() and tool(tool, tier) clamp the tier.
  *   Menu: coins, guide, nav_<tradeId> for all 13 trades, nav_combat, nav_hero,
  *     nav_collection, nav_merchant, nav_records, tab_bag, tab_equipment,
  *     tab_abilities.
@@ -48,7 +47,7 @@
  *     might1, x_gems -> gem1, x_wyrd -> wyrd, x_crate -> crate2, x_t_* ->
  *     title_realm, x_pet_* -> pet_*).
  * AFK_ICONS.get(key) returns the path or null. AFK_ICONS.FILES lists the
- * distinct files; AFK_ICONS.lookOf(tier) gives the look tier.
+ * distinct files; AFK_ICONS.lookOf(tier) gives an elixir's look tier.
  * ========================================================================== */
 (function () {
   'use strict';
@@ -61,7 +60,7 @@
   function add(k) { ICONS[k] = file(k); }
   function alias(k, f) { ICONS[k] = file(f); }
 
-  // look tier of an item tier: 1-5 own, 6-7 -> 6, 8-9 -> 8, 10-12 -> 10
+  // look tier of an elixir's tier: 1-5 own, 6-7 -> 6, 8-9 -> 8, 10-12 -> 10
   function clampTier(tier) {
     tier = Math.round(+tier || 1);
     return tier < 1 ? 1 : tier > NT ? NT : tier;
@@ -114,7 +113,7 @@
   Object.keys(WORN).forEach(function (b) {
     for (var i = 1; i <= NT; i++) { alias(b + i, wornFile(b, i)); CLASS_IDS.forEach(function (c) { file(wornFile(b, i, c)); }); }
   });
-  ['ring', 'amulet'].concat(TOOLS).forEach(function (b) { for (var i = 1; i <= NT; i++) alias(b + i, b + lookOf(i)); });
+  ['ring', 'amulet'].concat(TOOLS).forEach(function (b) { for (var i = 1; i <= NT; i++) add(b + i); });
 
   var TRADE_IDS = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning', 'smithing', 'woodworking',
     'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting'];
