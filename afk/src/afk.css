@@ -605,7 +605,7 @@ a[data-act] { color: var(--gold); }
   .qtrack { left: 200px; right: 6px; top: 6px; bottom: auto; width: auto; padding: 4px 7px 5px; font-size: 10.5px; }
   .qtrack .tqn { font-size: 12px; } /* (two lines: the title, the next goal with its button) */
   .qtrack:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; align-items: center; } .qtrack .tqk { display: none; } .qtrack .tqh { grid-column: 2; grid-row: 1; justify-content: flex-end; } .qtrack .tqn { grid-column: 1; grid-row: 1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .qtrack .tqo.done, .qtrack .tqo:not(.done) ~ .tqo:not(.done) { display: none; } .qtrack .tqo { grid-column: 1; grid-row: 2; gap: 5px; padding: 0; min-width: 0; } .qtrack .tqo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .qtrack .btn { grid-column: 2; grid-row: 2; margin: 0; padding: 1px 7px; font-size: 10.5px; }
+  .qtrack .tqo:not(.next) { display: none; } .qtrack .tqo { grid-column: 1; grid-row: 2; gap: 5px; padding: 0; min-width: 0; } .qtrack .tqo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .qtrack .btn { grid-column: 2; grid-row: 2; margin: 0; padding: 1px 7px; font-size: 10.5px; }
   .qobj { grid-template-columns: minmax(0, 1fr) 80px auto; gap: 6px; }
   .tbranches { grid-template-columns: 1fr; }
   .tpts { flex-wrap: wrap; }

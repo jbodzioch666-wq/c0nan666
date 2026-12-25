@@ -1226,6 +1226,12 @@
   // open each reached zone's first quest
   function questUnlock(S, E) {
     var Q = S.quests;
+    // a quest under way from an older save: as many counts as it has objectives now (kept where they stand)
+    for (var id in Q.active) if (D.QUESTS[id]) {
+      var n = D.QUESTS[id].obj.length, pr = Q.active[id];
+      while (pr.length < n) pr.push(0);
+      if (pr.length > n) pr.length = n;
+    }
     for (var i = 0; i < D.ZONES.length; i++) {
       var Z = D.ZONES[i];
       if (S.hero.lvl < Z.min) continue;
@@ -1341,9 +1347,9 @@
     }
   }
   function objText(o, Z) {
-    var M = o.key ? D.MATS[o.key] : null;
-    if (o.kind === 'slay') return o.foe == null ? 'Slay ' + o.n + ' foes in ' + Z.name : 'Slay ' + o.n + ' x ' + o.nm;
-    if (o.kind === 'elite') return 'Slay the elite ' + o.nm;
+    var M = o.key ? D.MATS[o.key] : null, many = (o.nm || '').replace(/^the /, '');   // ('Slay 350 x frozen titan')
+    if (o.kind === 'slay') return o.foe == null ? 'Slay ' + o.n + ' foes in ' + Z.name : 'Slay ' + o.n + ' x ' + many;
+    if (o.kind === 'elite') return o.n > 1 ? 'Slay ' + o.n + ' x ' + many + ' (elite)' : 'Slay the elite ' + o.nm;
     if (o.kind === 'gather') return 'Gather ' + o.n + ' ' + (M ? M.name : o.key);
     if (o.kind === 'craft') return 'Make ' + o.n + ' ' + (D.RECIPES[o.key] ? D.RECIPES[o.key].name : o.key);
     if (o.kind === 'deliver') return 'Hand over ' + o.n + ' ' + (M ? M.name : o.key);

@@ -924,14 +924,15 @@
 
   // ---- Zone questlines (v3) --------------------------------------------------------
   // Each zone: a line (name, the title it grants) and 4 quests in order. Objective specs (tier = the zone's tier):
-  //   'slay:i:n' foe i of the zone (n kills) | 'slay:*:n' any foe in the zone | 'elite' the zone's elite |
+  //   'slay:i:n' foe i of the zone (n kills) | 'slay:*:n' any foe in the zone | 'elite' or 'elite:n' the zone's elite |
   //   'gather:<kind>:n' (ore|log|herb|fibre|fish|skin of the tier) | 'craft:<recipe kind>:n' (bar|plank|leather|
   //   cloth|food|pot of the tier) | 'deliver:g<i>:n' zone good i (handed over: consumed) | 'deliver:<bag kind>:n' |
   //   'level:n'. A kind may name its own tier ('gather:herb2:12').
-  // A zone's first quest opens at the zone's first level; each next one when the last is done. Quest level Lq:
-  // zone min + (max - min) x [0, 1/3, 2/3, 1], or the line's own `lvls` (Fen and Barrows: one after the other, no gap
-  // from 12 to 17, and goods that trades trained evenly can make by then). Rewards: coins, XP, an item of level Lq (Fine, Fine, Superior, Heroic),
-  // a Mason's Mark from the 2nd and 4th quests.
+  // A zone's first quest opens at the zone's first level; each next one when the last is done. Quest level Lq: see QUEST_AT.
+  // From level 10 up a quest is sized by time (2026-12-24): about 35 minutes of fighting at 10-20, 1.5 h at 20-35, 2 h and a little more above, no
+  // hunt over 400; gathering and crafting ask for tiers that trades trained evenly have by then. The place of an objective in its list is what a save
+  // keeps its progress by: add new ones at the end. Rewards: coins, XP, an item of level Lq (Fine, Fine, Superior, Heroic; from
+  // level 10 up Superior, Superior, Superior, Heroic), a Mason's Mark from the 2nd and 4th quests.
   var QUEST_TEXT = {
     bramblewood: { line: 'The Bramble Road', title: 'Bramble Warden', q: [
       ['Wolves at the Fence', 'The last farm loses a lamb a night. Thin the wolf packs on the edge of the wood.', ['slay:0:6']],
@@ -943,94 +944,97 @@
       ['Tallow and Torchlight', 'The lamp-keeper wants cave tallow to light the long stair, and fewer goblins on it.', ['slay:1:8', 'deliver:g1:4']],
       ['The Gnoll Warren', 'Gnolls have dug a warren into the old forges. Clear it, and grill a hot meal for the scouts.', ['slay:2:10', 'craft:food:5']],
       ['The Wight Below', 'At the bottom of the Delvings a dead lord still holds court. Put him back in his grave.', ['elite']]] },
-    fen: { line: 'The Drowned Villages', title: 'Fenwalker', lvls: [10, 13, 16, 19], q: [
-      ['Coils in the Reeds', 'Constrictors drag the ferry ponies under. Clear the crossing.', ['slay:0:10']],
-      ['The Hag\'s Bargain', 'A bog hag curses anyone who poles past her island. Break her hold, and bring bog resin to seal the ferry.', ['slay:1:10', 'deliver:g0:5']],
-      ['Moss and Teeth', 'Pick bitterroot for the ferryman\'s poultices, and thin the crocodiles that nest by the drowned church.', ['gather:herb2:12', 'slay:3:8']],
-      ['Many Heads', 'The hydra has woken in the deepest pool. The fen will not be safe while it breathes.', ['elite']]] },
-    barrows: { line: 'Kings Under the Hill', title: 'Barrow-Breaker', lvls: [10, 12, 14, 18], q: [
-      ['Restless Mounds', 'The barrow dead walk at dusk. Lay ten of them low, whatever they are, for the shepherds.', ['slay:*:10']],
-      ['Grave Silver', 'Robbers\' silver keeps the dead awake, says the hedge-priest. Bring some back, and silence the wraiths.', ['slay:1:10', 'deliver:g0:4']],
-      ['Wrappings and Wards', 'The priest needs healing draughts for the wounded, and fewer mummies in the long barrow.', ['craft:pot2:5', 'slay:2:10']],
-      ['The Buried Queen', 'The oldest mound has opened. Its royal dead must be put down before the next moon.', ['elite']]] },
+    fen: { line: 'The Drowned Villages', title: 'Fenwalker', q: [
+      ['Coils in the Reeds', 'Constrictors drag the ferry ponies under. Clear the crossing.', ['slay:0:120']],
+      ['The Hag\'s Bargain', 'A bog hag curses anyone who poles past her island. Break her hold and her sisters\', and bring bog resin to seal the ferry.', ['slay:1:130', 'deliver:g0:30']],
+      ['Moss and Teeth', 'Pick bitterroot for the ferryman\'s poultices, and thin the crocodiles that nest by the drowned church.', ['gather:herb2:150', 'slay:3:150']],
+      ['Many Heads', 'The hydra has woken in the deepest pool, and it does not stay dead. Put it down three times, and clear out all it has stirred up.', ['elite:3', 'slay:*:160']]] },
+    barrows: { line: 'Kings Under the Hill', title: 'Barrow-Breaker', q: [
+      ['Restless Mounds', 'The barrow dead walk at dusk. Lay six score of them low, whatever they are, for the shepherds.', ['slay:*:120']],
+      ['Grave Silver', 'Robbers\' silver keeps the dead awake, says the hedge-priest. Bring some back, and silence the wraiths.', ['slay:1:130', 'deliver:g0:30']],
+      ['Wrappings and Wards', 'The priest needs healing draughts for the wounded, and fewer mummies in the long barrow. The bitterroot for them grows wild.', ['craft:pot2:60', 'slay:2:140', 'gather:herb2:120']],
+      ['The Buried Queen', 'The oldest mound has opened. Its royal dead must be put down before the next moon, and the death knights sworn to them.', ['elite:3', 'slay:4:150']]] },
     saltmarrow: { line: 'Wreckers\' Tide', title: 'Tidebreaker', q: [
-      ['Pincers on the Shingle', 'Giant crabs pick the wrecks clean before the salvagers can. Clear the beach.', ['slay:0:12']],
-      ['Cutthroats\' Cove', 'Pirates have taken the fishing hamlet\'s boats. Take them back, and grill fish for the hungry families.', ['slay:1:12', 'craft:food:6']],
-      ['Raiders from the Deep', 'Merfolk raid the kelp beds at night. Beat them back and bring brinekelp to the netmakers.', ['slay:2:12', 'deliver:g1:6']],
-      ['The Captain\'s Last Stand', 'The pirate captain holds the old lighthouse. Take it, and his hat.', ['elite']]] },
+      ['Pincers on the Shingle', 'Giant crabs pick the wrecks clean before the salvagers can. Clear the beach.', ['slay:0:320']],
+      ['Cutthroats\' Cove', 'Pirates have taken the fishing hamlet\'s boats. Take them back, and catch and grill trout for the hungry families.', ['slay:1:320', 'craft:food2:100', 'gather:fish2:100']],
+      ['Raiders from the Deep', 'Merfolk raid the kelp beds at night. Beat them back and bring brinekelp to the netmakers.', ['slay:2:350', 'deliver:g1:120']],
+      ['The Captain\'s Last Stand', 'The pirate captain holds the old lighthouse, and his crews never lack for a next one. Rout the gunners, and bring down five captains, hats and all.', ['elite:5', 'slay:3:350']]] },
     rustgut: { line: 'The Iron Seams', title: 'Seam-Keeper', q: [
-      ['Miners in the Dark', 'Kobold miners have tunnelled into the old seams. Push them back.', ['slay:0:12']],
-      ['Dragonglass Veins', 'The guild wants proof the deep veins still run. Mine the ore and smelt it into bars.', ['gather:ore:15', 'craft:bar:5']],
-      ['Rust and Ruin', 'Rust monsters eat the rails faster than they can be laid. Clear them, and bring geodes for the surveyors.', ['slay:2:12', 'deliver:g1:5']],
-      ['The Grey Warlord', 'A duergar warlord has claimed the Delve as his kingdom. Unseat him.', ['elite']]] },
+      ['Miners in the Dark', 'Kobold miners have tunnelled into the old seams. Push them back.', ['slay:0:320']],
+      ['Iron Veins', 'The guild wants proof the old veins still run. Mine the iron, smelt it into bars, and keep the duergar scouts off the diggers.', ['gather:ore2:200', 'craft:bar2:100', 'slay:1:320']],
+      ['Rust and Ruin', 'Rust monsters eat the rails faster than they can be laid. Clear them, and bring geodes for the surveyors.', ['slay:2:350', 'deliver:g1:120']],
+      ['The Grey Warlord', 'A duergar warlord has claimed the Delve as his kingdom, and his warriors crown a new one each time he falls. Unseat five, and break the warriors.', ['elite:5', 'slay:3:350']]] },
     ashdune: { line: 'The Buried Road', title: 'Dunerunner', q: [
-      ['Jackals at the Well', 'The last caravan well is ringed by jackals. Drive them off.', ['slay:0:12']],
-      ['Bandit Toll', 'Dune bandits charge a toll in blood. Break their camp, and bring scorpion venom for the antidote-maker.', ['slay:1:12', 'deliver:g1:5']],
-      ['Walking Sand', 'Sand golems rise where the old road lies. Shatter them and push on to the far waystones.', ['slay:3:12', 'level:45']],
-      ['The Worm Beneath', 'The ground itself hunts here. Kill the sandworm and the road can open.', ['elite']]] },
+      ['Jackals at the Well', 'The last caravan well is ringed by jackals. Drive them off.', ['slay:0:350']],
+      ['Bandit Toll', 'Dune bandits charge a toll in blood. Break their camps, and bring scorpion venom for the antidote-maker.', ['slay:1:350', 'deliver:g1:200']],
+      ['Walking Sand', 'Sand golems rise where the old road lies. Shatter them and push on to the far waystones.', ['slay:3:350', 'level:45']],
+      ['The Worm Beneath', 'The ground itself hunts here, and no worm hunts alone. Kill ten of them, and all that runs before them, and the road can open.', ['elite:10', 'slay:*:350']]] },
     crownkeep: { line: 'The False Crown', title: 'Crownbreaker', q: [
-      ['The Gate Watch', 'The keep\'s gate is held by soldiers who never heard the war was over. Get through.', ['slay:0:12']],
-      ['Steel for the Townsfolk', 'The townsfolk inside want to rise. Smelt them bars for blades, and cut down the men-at-arms.', ['craft:bar:6', 'slay:1:12']],
-      ['Duel in the Long Hall', 'The self-crowned lord\'s duelists guard his court. Beat them, and bring back notched warsteel as proof.', ['slay:2:12', 'deliver:g2:5']],
-      ['Uncrowning', 'The warlord sits on a throne he stole. Knock him off it.', ['elite']]] },
+      ['The Gate Watch', 'The keep\'s gate is held by soldiers who never heard the war was over. Get through.', ['slay:0:350']],
+      ['Steel for the Townsfolk', 'The townsfolk inside want to rise. Mine blacksteel and smelt them bars for blades, and cut down the men-at-arms.', ['craft:bar3:120', 'slay:1:350', 'gather:ore3:240']],
+      ['Duel in the Long Hall', 'The self-crowned lord\'s duelists guard his court. Beat them, and bring back notched warsteel as proof.', ['slay:2:350', 'deliver:g2:150']],
+      ['Uncrowning', 'The warlord sits on a throne he stole, and every knight in the hall means to have it next. Knock ten of them off it, and thin the rest.', ['elite:10', 'slay:4:350']]] },
     rimefang: { line: 'White Wind', title: 'Rimewalker', q: [
-      ['Wolves in the Whiteout', 'Winter wolves stalk the herders\' sleds. Hunt the pack.', ['slay:0:12']],
-      ['Furs for the Camp', 'The steppe camp freezes. Skin hides for the tents, and drive off the yeti that raid it.', ['gather:skin:15', 'slay:1:12']],
-      ['Hearts of Rime', 'The camp\'s fire-keeper needs rime cores to keep the fires lit. Break ice golems for them.', ['slay:4:10', 'deliver:g0:5']],
-      ['The Giant\'s Stride', 'A frost giant walks south with the storm. Meet it before it reaches the camp.', ['elite']]] },
+      ['Wolves in the Whiteout', 'Winter wolves stalk the herders\' sleds. Hunt the packs.', ['slay:0:350']],
+      ['Furs for the Camp', 'The steppe camp freezes. Skin hides for the tents, drive off the yeti that raid it, and bring their tusks for tent pegs.', ['gather:skin4:300', 'slay:1:300', 'deliver:g1:180']],
+      ['Hearts of Rime', 'The camp\'s fire-keeper needs rime cores to keep the fires lit. Break ice golems for them.', ['slay:4:350', 'deliver:g0:250']],
+      ['The Giant\'s Stride', 'Frost giants walk south with the storm, and the trolls run ahead of them. Meet them before they reach the camp.', ['elite:12', 'slay:3:350']]] },
     drownchapel: { line: 'The Song Under the Water', title: 'Chapel-Cleanser', q: [
-      ['Zealots on the Steps', 'Cult zealots meet pilgrims at the chapel steps with knives. Clear the way.', ['slay:0:12']],
-      ['Ink of the Deep', 'The cult writes its hymns in deep ink. Take it from them, and brew draughts for the hurt pilgrims.', ['deliver:g1:5', 'craft:pot:6']],
-      ['The Choir', 'Cult priests lead the drowned choir. Silence them, one verse at a time.', ['slay:2:12']],
-      ['The High Priest\'s Sermon', 'The high priest calls to the thing below. End the sermon.', ['elite']]] },
+      ['Zealots on the Steps', 'Cult zealots meet pilgrims at the chapel steps with knives. Clear the way.', ['slay:0:350']],
+      ['Ink of the Deep', 'The cult writes its hymns in deep ink. Take it from them, and pick moonpetal and brew draughts for the hurt pilgrims.', ['deliver:g1:180', 'craft:pot4:120', 'gather:herb4:240']],
+      ['The Choir', 'Cult priests lead the drowned choir. Silence them, one verse at a time, and drown their idols for good.', ['slay:2:350', 'deliver:g0:250']],
+      ['The High Priest\'s Sermon', 'The high priest calls to the thing below, and another takes up the book whenever he falls. End the sermon, and lay its thralls to rest.', ['elite:12', 'slay:4:350']]] },
     thornwild: { line: 'Past the Maps', title: 'Thornwarden', q: [
-      ['The Angry Grove', 'Dryads lure woodcutters into the thorn. Break their glamour.', ['slay:0:12']],
-      ['Shadows that Blink', 'Displacer beasts hunt the trail. Kill them, and fell wood for new trail-markers.', ['slay:1:12', 'gather:log:15']],
-      ['Walking Trees', 'Treants march on the clearing. Fell them and take the thorn amber from their bark.', ['slay:3:12', 'deliver:g0:5']],
-      ['The Eldest', 'The elder treant is the forest\'s heart and its fury. Calm it the only way left.', ['elite']]] },
+      ['The Angry Grove', 'Dryads lure woodcutters into the thorn. Break their glamour.', ['slay:0:350']],
+      ['Shadows that Blink', 'Displacer beasts hunt the trail. Kill them, and fell wood for new trail-markers.', ['slay:1:350', 'gather:log4:350']],
+      ['Walking Trees', 'Treants march on the clearing. Fell them and take the thorn amber from their bark.', ['slay:3:350', 'deliver:g0:250']],
+      ['The Eldest', 'The elder treants are the forest\'s heart and its fury. Calm them the only way left, and all that rages with them.', ['elite:12', 'slay:*:400']]] },
     necropolis: { line: 'The City of Tombs', title: 'Tombwalker', q: [
-      ['Scarab Tide', 'Tomb scarabs boil out of every crack. Stamp them down.', ['slay:0:15']],
-      ['Gold in the Dust', 'Gather gold scarabs from the dead city for the diggers\' purse, and keep the jackals off them.', ['deliver:g0:5', 'slay:1:12']],
-      ['Servants of Clay', 'Ushabti still guard the inner tombs. Break them, and cook a meal for the diggers.', ['slay:3:12', 'craft:food:6']],
-      ['The Jackal-Headed Warden', 'The anubis warden weighs every heart that enters. Make it weigh yours, and fail.', ['elite']]] },
+      ['Scarab Tide', 'Tomb scarabs boil out of every crack. Stamp them down.', ['slay:0:400']],
+      ['Gold in the Dust', 'Gather gold scarabs from the dead city for the diggers\' purse, and keep the jackals off them.', ['deliver:g0:250', 'slay:1:350']],
+      ['Servants of Clay', 'Ushabti still guard the inner tombs. Break them, and catch and grill eel for the diggers.', ['slay:3:350', 'craft:food4:200', 'gather:fish4:200']],
+      ['The Jackal-Headed Warden', 'The anubis wardens weigh every heart that enters. Make them weigh yours, and fail, and silence the priests who hold the scales.', ['elite:12', 'slay:4:350']]] },
     wyrmspine: { line: 'The Ridge Climb', title: 'Ridgeclimber', q: [
-      ['Troll Bridge', 'Trolls hold the only pass. Make them move.', ['slay:0:12']],
-      ['Spines and Stings', 'Manticores roost on the cliffs. Bring them down, and mine ore for the climbing spikes.', ['slay:1:12', 'gather:ore:15']],
-      ['Wyvern Nests', 'Wyverns raid the lowland herds. Take the nests, and their scales.', ['slay:2:12', 'deliver:g0:5']],
-      ['The Old Wyrm', 'A forest wyrm coils on the summit. The ridge belongs to whoever kills it.', ['elite']]] },
+      ['Troll Bridge', 'Trolls hold the only pass. Make them move.', ['slay:0:400']],
+      ['Spines and Stings', 'Manticores roost on the cliffs. Bring them down, and mine ore for the climbing spikes.', ['slay:1:350', 'gather:ore5:400']],
+      ['Wyvern Nests', 'Wyverns raid the lowland herds. Take the nests, and their scales.', ['slay:2:350', 'deliver:g0:300']],
+      ['The Old Wyrm', 'Forest wyrms coil on the summit, old ones and their kin. The ridge belongs to whoever clears it.', ['elite:15', 'slay:*:400']]] },
     undervault: { line: 'Below the Mountain', title: 'Vault-Warden', q: [
-      ['Tunnellers', 'Umber hulks chew new halls into the vault. Stop them.', ['slay:0:12']],
-      ['Statues that Walk', 'Animated statues guard the rune doors. Break them, and bring rune fragments to the scholars.', ['slay:1:12', 'deliver:g0:5']],
-      ['Iron Hearts', 'Iron golems still keep the old forges. Smelt bars to show the scholars the forges work, and silence the golems.', ['craft:bar:6', 'slay:3:10']],
-      ['The Stone King', 'A stone giant has made the deepest hall its throne room. Dethrone it.', ['elite']]] },
+      ['Tunnellers', 'Umber hulks chew new halls into the vault. Stop them.', ['slay:0:400']],
+      ['Statues that Walk', 'Animated statues guard the rune doors. Break them, and bring rune fragments to the scholars.', ['slay:1:350', 'deliver:g0:250']],
+      ['Iron Hearts', 'Iron golems still keep the old forges. Mine ore and smelt bars to show the scholars the forges work, and silence the golems.', ['craft:bar5:150', 'slay:3:350', 'gather:ore5:300']],
+      ['The Stone King', 'Stone giants have made the deepest hall their throne room, one king after another, with xorn for a guard. Dethrone them.', ['elite:15', 'slay:4:350']]] },
     brinewrack: { line: 'Out Past the Reefs', title: 'Reefrunner', q: [
-      ['Trolls on the Reef', 'Sea trolls wreck every boat on the outer reef. Clear them.', ['slay:0:12']],
-      ['Long Necks', 'Plesiosaurs hunt the pearl divers. Drive them off, and catch fish for the divers\' boats.', ['slay:1:12', 'gather:fish:15']],
-      ['Fins in the Storm', 'Giant sharks circle the wreck of the treasure fleet. Kill them and bring up grey amber.', ['slay:2:12', 'deliver:g0:5']],
-      ['The Island that Moves', 'The dragon turtle is not an island. Prove it.', ['elite']]] },
+      ['Trolls on the Reef', 'Sea trolls wreck every boat on the outer reef. Clear them.', ['slay:0:400']],
+      ['Long Necks', 'Plesiosaurs hunt the pearl divers. Drive them off, and catch fish for the divers\' boats.', ['slay:1:350', 'gather:fish5:400']],
+      ['Fins in the Storm', 'Giant sharks circle the wreck of the treasure fleet. Kill them and bring up grey amber.', ['slay:2:350', 'deliver:g0:300']],
+      ['The Island that Moves', 'The dragon turtle is not an island, and it is not the only one. Prove it, and clear the hydras that follow in its wake.', ['elite:15', 'slay:4:400']]] },
     cinderthrone: { line: 'Ash and Fire', title: 'Ashbane', q: [
-      ['Imps in the Ash', 'Imps spill out of the rift by the hundred. Stamp them out.', ['slay:0:15']],
-      ['Hounds of the Rift', 'Hellhounds hunt anyone near the rift. Kill them, and brew healing for the watch.', ['slay:1:12', 'craft:pot:6']],
-      ['Brimstone and Horn', 'The rift wardens need brimstone to seal the rift, and proof the demons can die.', ['deliver:g0:5', 'slay:2:12']],
-      ['The Cinder King', 'A greater demon rules from the throne of ash. Cast it down.', ['elite']]] },
+      ['Imps in the Ash', 'Imps spill out of the rift by the hundred. Stamp them out.', ['slay:0:400']],
+      ['Hounds of the Rift', 'Hellhounds hunt anyone near the rift. Kill them, and pick dragontongue and brew healing for the watch.', ['slay:1:350', 'craft:pot5:150', 'gather:herb5:300']],
+      ['Brimstone and Horn', 'The rift wardens need brimstone to seal the rift, and proof the demons can die.', ['deliver:g0:300', 'slay:2:350']],
+      ['The Cinder King', 'Greater demons rule from the throne of ash, each on the bones of the last, with succubi at their feet. Cast them down.', ['elite:15', 'slay:4:400']]] },
     frostcrown: { line: 'The Roof of the World', title: 'Frostcrowned', q: [
-      ['Jarls of the Ice', 'Frost giant jarls hold the glacier halls. Bring them down.', ['slay:0:12']],
-      ['Burrowers', 'Remorhaz elders melt tunnels under the camp. Kill them, and mine the ore their tunnels open.', ['slay:1:12', 'gather:ore:15']],
-      ['The Frozen Titan', 'A titan sleeps in the ice and must not wake. Bring rimeglass from its tomb.', ['slay:2:10', 'deliver:g1:5']],
-      ['The Winter Wraith', 'At the top of the world a wraith of winter waits. End the long cold.', ['elite']]] },
+      ['Jarls of the Ice', 'Frost giant jarls hold the glacier halls. Bring them down.', ['slay:0:400']],
+      ['Burrowers', 'Remorhaz elders melt tunnels under the camp. Kill them, and mine the ore their tunnels open.', ['slay:1:350', 'gather:ore6:400']],
+      ['Titans in the Ice', 'Titans sleep in the ice and must not wake. Break those that stir, and bring rimeglass from their tombs.', ['slay:2:350', 'deliver:g1:260']],
+      ['The Winter Wraith', 'At the top of the world the wraiths of winter wait, with white dragons for heralds. End the long cold.', ['elite:15', 'slay:4:400']]] },
     abyss: { line: 'The Open Door', title: 'Gatecloser', q: [
-      ['What Came Through', 'Demons pour from the gate. Hold the line.', ['slay:0:15']],
-      ['Void Shards', 'The gate is held open by void shards. Take them from the fallen.', ['slay:1:12', 'deliver:g0:5']],
-      ['The Prophet\'s Lie', 'The high prophet promises the deep will spare its faithful. Show them otherwise.', ['slay:3:12', 'level:97']],
-      ['The Herald', 'The drowned god\'s herald stands at the threshold. Close the door behind it.', ['elite']]] }
+      ['What Came Through', 'Demons pour from the gate. Hold the line.', ['slay:0:400']],
+      ['Void Shards', 'The gate is held open by void shards. Take them from the fallen.', ['slay:1:350', 'deliver:g0:240']],
+      ['The Prophets\' Lie', 'The high prophets promise the deep will spare its faithful. Show them otherwise.', ['slay:3:400', 'level:97']],
+      ['The Herald', 'The drowned god sends herald after herald to the threshold, and balors to open their way. Close the door behind the last.', ['elite:15', 'slay:4:400']]] }
   };
-  var QUEST_RARITY = [1, 1, 2, 3];
+  // quest level = zone min + (max - min) x this: the first band as it was; from level 10 up the two lines of a band take turns
+  // (level 10-20: 10 10 12 13 15 16 18 19), so that one is always in reach
+  var QUEST_AT = { first: [0, 1 / 3, 2 / 3, 1], open: [0, 0.3, 0.6, 0.9], delve: [0, 0.2, 0.45, 0.8] };
+  var QUEST_RARITY = [1, 1, 2, 3], QUEST_RARITY_LONG = [2, 2, 2, 3];
   var QUEST_SLOTS = ['weapon', 'chest', 'head', 'legs', 'ring', 'hands', 'feet', 'offhand', 'neck', 'ring'];
   var QUESTS = {}, QUESTLINES = {}, TITLES = {};
   function ofTier(k, t) { return /\d$/.test(k) ? k : k + t; }
   function parseObj(spec, Z) {
     var p = spec.split(':'), k = p[0], t = Z.tier;
-    if (k === 'elite') return { kind: 'elite', n: 1, nm: Z.elite.nm };
+    if (k === 'elite') return { kind: 'elite', n: +p[1] || 1, nm: Z.elite.nm };
     if (k === 'level') return { kind: 'level', n: +p[1] };
     if (k === 'slay') return p[1] === '*' ? { kind: 'slay', foe: null, n: +p[2] } : { kind: 'slay', foe: +p[1], nm: Z.foes[+p[1]].nm, n: +p[2] };
     if (k === 'gather') return { kind: 'gather', key: ofTier(p[1], t), n: +p[2] };
@@ -1039,11 +1043,11 @@
     throw new Error('bad quest objective ' + spec);
   }
   ZONES.forEach(function (Z, zi) {
-    var Q = QUEST_TEXT[Z.id], ids = [];
+    var Q = QUEST_TEXT[Z.id], ids = [], at = QUEST_AT[Z.min < 10 ? 'first' : Z.kind], rar = Z.min < 10 ? QUEST_RARITY : QUEST_RARITY_LONG;
     Q.q.forEach(function (row, i) {
       var id = Z.id + '_q' + (i + 1);
       QUESTS[id] = { id: id, zone: Z.id, n: i + 1, title: row[0], text: row[1], obj: row[2].map(function (s) { return parseObj(s, Z); }),
-        lvl: Q.lvls ? Q.lvls[i] : Math.round(Z.min + (Z.max - Z.min) * i / 3), rar: QUEST_RARITY[i], slot: QUEST_SLOTS[(zi * 4 + i) % QUEST_SLOTS.length],
+        lvl: Math.round(Z.min + (Z.max - Z.min) * at[i]), rar: rar[i], slot: QUEST_SLOTS[(zi * 4 + i) % QUEST_SLOTS.length],
         mark: i === 1 || i === 3 ? 1 : 0, next: i + 1 < Q.q.length ? Z.id + '_q' + (i + 2) : null };
       ids.push(id);
     });
