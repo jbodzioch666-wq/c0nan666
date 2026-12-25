@@ -14,7 +14,14 @@
  * A LINE OF MOUNTS: { dc: [roster, name] } a DC3D creature (its own idle, no download) or { still: a model of art/props, with a `bones(T, x, y, z)` table: a still
  * model gets bones here, their weights worked out from where a point lies }; `tall` its height in metres; `coat` the shader's change of its colours;
  * `tack(M)` what it wears (a generator: one step a frame), laid on the animal's own skin by `Skin`: rays from its middle outward, straps drawn taut over hollows,
- * bound with the weights of the skin under them, so all of it moves with the animal. */
+ * bound with the weights of the skin under them, so all of it moves with the animal.
+ * More of a line (both kinds unless said): `glow(x, y, z) -> [a, b, c]` (still) numbers a point for the shader (vGlow); `shade: { id, color, k, pars }` (still) GLSL on `vec3 c` (its colour),
+ *   with `l` its brightness, vGlow, vAt (the point, in the model's own metres), uT (seconds), uGlow; what it writes into `vec3 own` it gives out as light, k how strongly the picture's
+ *   glow takes it (AFKPost.shine). `coat` may write `own` too (coat.k). `live(K)`: its own motion, K { s, b: the bones by name, rig, main, t, dt, n, y, h (the eased pose: neck down 0..1,
+ *   turned, head nodded), nib, br (breath -1..1), low, L: what it keeps }; for a still model it takes the place of the horse's, for a creature it comes after. `turn`: radians, a model that
+ *   doesn't look along +z. `hover`: [least, most] metres its lowest point keeps off the ground (tests). `wide`: metres, what counts for its size in place of the height.
+ * tack's M: { T, skin, main (the skinned mesh), wear(mesh) a piece bound to it, put(object) a thing beside it that is not skinned (freed with it), s }.
+ * AFKMount.add(key, line): a mount from another file (mount3d_more.js), any time before it is chosen. AFKMount.kit: the tools below, for such a file. */
 (function () {
   'use strict';
   const U = 0.86 / 1.75, HERE = window.AFKProps, sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
@@ -117,10 +124,18 @@
   function* ahead(k) { yield; const t = stuff(k).map, w = t && t.userData.weave; yield; if (w) { delete t.userData.weave; yield* w; } }
 
   // a DC3D kit's own colours changed: `glsl` works on `vec3 c` (its colour) with `aCoat` (x: how much of it is coat, y: height 0..1)
-  function recolour(m, id, glsl) {
-    const one = (mt) => { const c = mt.clone(), was = mt.onBeforeCompile, ck = mt.customProgramCacheKey ? mt.customProgramCacheKey() : ''; c.onBeforeCompile = (sh, r) => { if (was) was.call(mt, sh, r); sh.vertexShader = 'attribute vec2 aCoat;\nvarying vec2 vCoat;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCoat = aCoat;');
-      sh.fragmentShader = 'varying vec2 vCoat;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); ' + glsl + ' diffuseColor.rgb = c; }'); }; c.customProgramCacheKey = () => ck + '|afkMount:' + id; c.name = 'afkMount:' + id; return c; };
+  const UT = { value: 0 };   // (seconds, one for all of them)
+  function recolour(m, id, glsl, k) {
+    const one = (mt) => { const c = mt.clone(), was = mt.onBeforeCompile, ck = mt.customProgramCacheKey ? mt.customProgramCacheKey() : ''; c.onBeforeCompile = (sh, r) => { if (was) was.call(mt, sh, r); sh.uniforms.uT = UT; sh.vertexShader = 'attribute vec2 aCoat;\nvarying vec2 vCoat;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCoat = aCoat;');
+      sh.fragmentShader = 'uniform float uT;\nvarying vec2 vCoat;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += own;').replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 own = vec3(0.0); { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); ' + glsl + ' diffuseColor.rgb = c; }'); }; c.customProgramCacheKey = () => ck + '|afkMount:' + id; c.name = 'afkMount:' + id; if (k && window.AFKPost) window.AFKPost.shine(c, k, 'own'); return c; };
     m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); m.userData.afkOwn = true;
+  }
+
+  // a still model's shader: its line's `shade`
+  function shaded(mt, s, q) {
+    mt.onBeforeCompile = (sh) => { sh.uniforms.uGlow = s.glow; sh.uniforms.uT = UT; sh.vertexShader = 'attribute vec3 aGlow;\nvarying vec3 vGlow, vAt;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGlow = aGlow; vAt = position;');
+      sh.fragmentShader = 'uniform float uGlow, uT;\nvarying vec3 vGlow, vAt;\n' + (q.pars || '') + '\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += own;').replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 own = vec3(0.0); { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); ' + q.color + ' diffuseColor.rgb = c; }'); };
+    mt.customProgramCacheKey = () => 'afkMount:' + q.id; if (q.k && window.AFKPost) window.AFKPost.shine(mt, q.k, 'own');
   }
 
   // ------------------------------------------------------------------ the mounts
@@ -183,7 +198,7 @@
     },
     // the Compact's grey warhorse in its dark cloth, four lanterns alight at the saddle: the war camp's own still model (rl_destrier), given bones here
     war_hearth: {
-      still: 'rl_destrier', tall: 2.02, low: 0.42,
+      still: 'rl_destrier', tall: 2.02, low: 0.42, shade: { id: 'lamps', color: 'float lan = smoothstep(0.4, 0.9, vGlow.x), lampK = lan * smoothstep(0.32, 0.5, l); own = vec3(1.0, 0.5, 0.16) * uGlow * lampK; c = mix(c, c * vec3(0.3, 0.27, 0.25), lan * (1.0 - lampK)); float wv = smoothstep(1.0, 1.35, c.b / max(c.r, 0.0015)) * vGlow.y * (1.0 - lan); c = mix(c, vec3(0.016, 0.034, 0.072) * clamp(l / 0.017, 0.55, 1.0), max(wv * (1.0 - smoothstep(0.05, 0.12, l)), smoothstep(0.35, 0.8, vGlow.z) * smoothstep(0.015, 0.03, l)));' },
       // the bones: [name, parent, x, y, z] (metres, the model's own)
       bones: [['ground', -1, 0, 0, 0], ['trunk', 0, 0, 0.9, 0.1], ['belly', 1, 0, 1.15, 0.3], ['neck', 1, 0, 1.42, 0.82], ['neck2', 3, 0, 1.68, 1.12], ['head', 4, 0, 1.9, 1.38], ['earL', 5, 0.12, 2.0, 1.5], ['earR', 5, -0.12, 2.0, 1.5],
         ['tail', 1, 0, 1.52, -0.6], ['tail2', 8, 0, 1.15, -0.76], ['tail3', 9, 0, 0.75, -0.78], ['lamp0', 1, 0.4, 1.36, 0.16], ['lamp1', 1, 0.4, 1.36, 0.57], ['lamp2', 1, -0.4, 1.36, 0.16], ['lamp3', 1, -0.4, 1.36, 0.57]],
@@ -216,7 +231,10 @@
   function create(o) {
     const T = o.T, D3 = o.D3, scene = o.scene, old = []; let want = null, cur = null, next = null, tm = 0;
     function* build(s) {
-      const B = MOUNTS[s.key], M = { T, own: [] }; let rootMesh = null;
+      const B = MOUNTS[s.key], M = { T, s }; let rootMesh = null;
+      const pics = (m) => { ['map', 'normalMap', 'roughnessMap', 'emissiveMap'].forEach((k) => { if (m.material[k] && !s.pics.includes(m.material[k])) s.pics.push(m.material[k]); }); };
+      M.wear = (m) => { m.scale.copy(rootMesh.scale); rootMesh.parent.add(m); m.updateMatrixWorld(true); m.bind(rootMesh.skeleton, rootMesh.bindMatrix); s.worn.push(m); pics(m); return m; };
+      M.put = (q) => { s.G.add(q); s.put.push(q); q.traverse((m) => { if (m.isMesh || m.isPoints) pics(m); }); return q; };
       if (B.dc) {
         const list = D3.ROSTERS[B.dc[0]] || [], e = list.find((q) => q.nm === B.dc[1]) || B.dc[1], h = s.h = D3.creature(e, {}); if (!h) return false; h.ready.then(() => { s.there = true; }); while (!s.there) yield 'wait'; if (h.failed || !(h.height > 0) || h.model !== 'kit') return false;
         h.play('idle'); h.update(0.01); s.rig = h.e.rig; rootMesh = s.rig.skf; s.G.add(h.object3D); s.G.scale.setScalar(B.tall * U / h.height); s.tall = B.tall; yield;
@@ -225,8 +243,8 @@
         if (B.soft) { const p = g.attributes.position, J = g0.attributes.skinIndex, W = g0.attributes.skinWeight, si = new Uint16Array(p.count * 4), sw = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) { const t = B.soft(p.getX(i), p.getY(i), p.getZ(i)), w = {}; for (let k = 0; k < 4; k++) { const j = J.getComponent(i, k), v = W.getComponent(i, k); if (!(v > 0)) continue; if (j === 2 || j === 3) { w[j] = (w[j] || 0) + v * t; w[1] = (w[1] || 0) + v * (1 - t); } else w[j] = (w[j] || 0) + v; }
           const L = Object.keys(w).map((j) => [+j, w[j]]).sort((a, b) => b[1] - a[1]).slice(0, 4); let sum = 0; L.forEach((q) => { sum += q[1]; }); L.forEach((q, k) => { si[i * 4 + k] = q[0]; sw[i * 4 + k] = q[1] / sum; }); if (i % 3000 === 2999) yield; } g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); }
         rootMesh.geometry = g; s.geo = g; yield;
-        if (B.coat) { if (!g.attributes.aCoat) { const p = g.attributes.position, S0 = yield* Skin(g, g0), a = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const c = B.coat.of(p.getX(i), p.getY(i), p.getZ(i), S0.dom[i]); a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } g.setAttribute('aCoat', new T.BufferAttribute(a, 2)); } recolour(rootMesh, s.key, B.coat.glsl); s.mats.push(rootMesh.material); }
-        yield; M.skin = yield* Skin(g, g0); yield; M.wear = (m) => { m.scale.copy(rootMesh.scale); rootMesh.parent.add(m); m.updateMatrixWorld(true); m.bind(rootMesh.skeleton, rootMesh.bindMatrix); s.worn.push(m); if (m.material.map) s.pics.push(m.material.map); };
+        if (B.coat) { if (!g.attributes.aCoat) { const p = g.attributes.position, S0 = yield* Skin(g, g0), a = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const c = B.coat.of(p.getX(i), p.getY(i), p.getZ(i), S0.dom[i]); a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } g.setAttribute('aCoat', new T.BufferAttribute(a, 2)); } recolour(rootMesh, s.key, B.coat.glsl, B.coat.k); s.mats.push(rootMesh.material); }
+        yield; M.skin = yield* Skin(g, g0); yield; M.main = rootMesh;
         if (B.tack) yield* B.tack(M);
       } else {
         let got = 0; HERE.load(B.still).then((g) => { got = g || -1; }); while (!got) yield 'wait'; if (got === -1) return false; let me = null; got.traverse((m) => { if (m.isMesh) me = me || m; });
@@ -234,15 +252,16 @@
         for (let i = 0; i < n; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), w = B.weigh(x, y, z); let t = 0; w.forEach((q) => { t += q[1]; }); w.forEach((q, k) => { si[i * 4 + k] = q[0]; sw[i * 4 + k] = q[1] / t; }); if (B.glow) gl.set(B.glow(x, y, z), i * 3); if (i % 5000 === 4999) yield; }
         g.setAttribute('position', new T.BufferAttribute(P.array, 3)); g.setAttribute('normal', new T.BufferAttribute(src.attributes.normal.array, 3, true)); g.setAttribute('uv', new T.BufferAttribute(src.attributes.uv.array, 2, true)); g.setIndex(new T.BufferAttribute(src.index.array, 1)); g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); g.setAttribute('aGlow', new T.BufferAttribute(gl, 3)); yield;
         const bones = B.bones.map((b) => { const q = new T.Bone(); q.name = 'afkMount:' + b[0]; return q; }); B.bones.forEach((b, i) => { const p = b[1] < 0 ? null : B.bones[b[1]]; bones[i].position.set(b[2] - (p ? p[2] : 0), b[3] - (p ? p[3] : 0), b[4] - (p ? p[4] : 0)); if (p) bones[b[1]].add(bones[i]); }); s.b = {}; B.bones.forEach((b, i) => { s.b[b[0]] = bones[i]; bones[i].userData.p0 = bones[i].position.clone(); });
-        const mt = me.material.clone(); mt.name = 'afkMount:' + s.key; mt.userData = {}; s.glow = { value: 1 }; if (B.glow) { mt.onBeforeCompile = (sh) => { sh.uniforms.uGlow = s.glow; sh.vertexShader = 'attribute vec3 aGlow;\nvarying vec3 vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGlow = aGlow;'); sh.fragmentShader = 'uniform float uGlow;\nvarying vec3 vGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.5, 0.16) * uGlow * lampK;').replace('#include <color_fragment>', '#include <color_fragment>\n  float lampK = 0.0; { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)), lan = smoothstep(0.4, 0.9, vGlow.x); lampK = lan * smoothstep(0.32, 0.5, l); c = mix(c, c * vec3(0.3, 0.27, 0.25), lan * (1.0 - lampK)); float wv = smoothstep(1.0, 1.35, c.b / max(c.r, 0.0015)) * vGlow.y * (1.0 - lan); c = mix(c, vec3(0.016, 0.034, 0.072) * clamp(l / 0.017, 0.55, 1.0), max(wv * (1.0 - smoothstep(0.05, 0.12, l)), smoothstep(0.35, 0.8, vGlow.z) * smoothstep(0.015, 0.03, l))); diffuseColor.rgb = c; }'); }; mt.customProgramCacheKey = () => 'afkMountGlow'; }
-        const m = rootMesh = new T.SkinnedMesh(g, mt); m.name = 'afkMount:' + s.key; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new T.Skeleton(bones)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; s.G.add(m); s.worn.push(m); s.mats.push(mt); const bx = src.boundingBox; s.G.scale.setScalar(U * B.tall / bx.max.y); s.tall = B.tall; s.pics.push(mt.map, mt.normalMap, mt.roughnessMap); yield;
+        const mt = me.material.clone(); mt.name = 'afkMount:' + s.key; mt.userData = {}; s.glow = { value: 1 }; if (B.shade) shaded(mt, s, B.shade);
+        const m = rootMesh = new T.SkinnedMesh(g, mt); m.name = 'afkMount:' + s.key; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new T.Skeleton(bones)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; s.G.add(m); s.worn.push(m); s.mats.push(mt); const bx = src.boundingBox; s.G.scale.setScalar(U * (B.wide ? B.wide / (bx.max.x - bx.min.x) : B.tall / bx.max.y)); s.tall = B.tall; s.pics.push(mt.map, mt.normalMap, mt.roughnessMap); if (B.turn) s.G.children[0].rotation.y = B.turn; yield;
+        if (B.tack) { M.main = m; M.skin = yield* Skin(g); yield; yield* B.tack(M); }
       }
-      s.G.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; s.tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; } }); s.main = rootMesh; return true;
+      s.G.traverse((m) => { if (m.isMesh) { if (!m.material.transparent) m.castShadow = m.receiveShadow = true; s.tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; } }); s.main = rootMesh; return true;
     }
-    function free(s) { if (!s) return; if (s.G.parent) s.G.parent.remove(s.G); s.worn.forEach((m) => { m.geometry.dispose(); if (m.skeleton && m === s.main) m.skeleton.dispose(); if (m.parent) m.parent.remove(m); }); s.mats.forEach((m) => (Array.isArray(m) ? m : [m]).forEach((q) => q.dispose())); if (s.geo) s.geo.dispose(); if (s.h) try { s.h.dispose(); } catch (e) { /* gone */ } }
+    function free(s) { if (!s) return; if (s.G.parent) s.G.parent.remove(s.G); s.worn.forEach((m) => { m.geometry.dispose(); if (m.skeleton && m === s.main) m.skeleton.dispose(); if (m.parent) m.parent.remove(m); }); s.put.forEach((q) => q.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && !m.material.userData.keep) m.material.dispose(); })); s.mats.forEach((m) => (Array.isArray(m) ? m : [m]).forEach((q) => q.dispose())); if (s.geo) s.geo.dispose(); if (s.h) try { s.h.dispose(); } catch (e) { /* gone */ } }
     function set(key) {
       key = key && MOUNTS[key] ? key : null; if (key === want) return; want = key; if (next) { old.push(next); next = null; } if (!key) { if (cur) old.push(cur); cur = null; return; }
-      if (cur && cur.key === key) return; next = { key, G: new T.Group(), worn: [], mats: [], pics: [], tris: 0, top: 0, n: 0, slow: [], t0: performance.now(), look: {}, seed: 3 + key.length }; next.G.name = 'afkMount'; next.it = build(next);
+      if (cur && cur.key === key) return; next = { key, G: new T.Group(), worn: [], put: [], mats: [], pics: [], tris: 0, top: 0, n: 0, slow: [], t0: performance.now(), look: {}, seed: 3 + key.length }; next.G.name = 'afkMount'; next.it = build(next);
     }
     function work(v) {
       const s = next; if (!s || v.busy && v.busy() && s.it && s.waited) { if (s) s.waited = false; return; } const t0 = performance.now(), Q = window.AFKPics; s.waited = true;
@@ -255,8 +274,9 @@
     function live(s, dt, v) {
       const L = s.look, R = L.R || (L.R = rng(s.seed * 7919)); if (L.stir > 0) L.stir -= dt; if (!(L.t > 0)) { const k = R(), was = L.pose; L.pose = was === 'graze' || k < 0.45 ? 'stand' : k < 0.8 ? 'graze' : 'doze'; L.t = L.pose === 'stand' ? 5 + R() * 7 : 7 + R() * 9; L.yaw = (R() - 0.5) * 0.7; } L.t -= dt;
       const po = L.stir > 0 ? 'look' : L.pose, low = MOUNTS[s.key].low, W = { stand: [0, L.yaw, 0], look: [-0.22, 0.42, 0.06], graze: [1, (L.yaw || 0) * 0.35, -0.1], doze: [0.38, 0, 0.12] }[po], e = (a, r) => 1 - Math.exp(-dt * r * a), k = e(1, po === 'look' ? 3.2 : 1.1);
-      L.n = mix(L.n || 0, W[0], k); L.y = mix(L.y || 0, W[1], k * 0.8); L.h = mix(L.h || 0, W[2], k); const nib = sm(0.8, 1, L.n), t = tm + s.seed, br = Math.sin(t * 1.5); void v;
-      if (s.h) { s.h.update(dt); const r = s.rig, q = r.kitK ? 1 : 1; r.neck.rotation.x += L.n * low * 0.72 * q; r.neck.rotation.y = L.y * 0.6; r.neck.rotation.z = 0; r.head.rotation.x += L.n * low * 0.42 + L.h + nib * 0.05 * Math.sin(t * 3.1); r.head.rotation.y = r.head.rotation.y * (1 - Math.min(1, Math.abs(L.n))) + L.y * 0.4; if (r.jaw) r.jaw.rotation.x = nib * 0.1 * Math.max(0, Math.sin(t * 6.2)); }
+      L.n = mix(L.n || 0, W[0], k); L.y = mix(L.y || 0, W[1], k * 0.8); L.h = mix(L.h || 0, W[2], k); const nib = sm(0.8, 1, L.n), t = tm + s.seed, br = Math.sin(t * 1.5); const K = { s, b: s.b, rig: s.rig, main: s.main, t, dt, n: L.n, y: L.y, h: L.h, nib, br, low, L }, own = MOUNTS[s.key].live; void v;
+      if (s.h) { s.h.update(dt); const r = s.rig, q = r.kitK ? 1 : 1; r.neck.rotation.x += L.n * low * 0.72 * q; r.neck.rotation.y = L.y * 0.6; r.neck.rotation.z = 0; r.head.rotation.x += L.n * low * 0.42 + L.h + nib * 0.05 * Math.sin(t * 3.1); r.head.rotation.y = r.head.rotation.y * (1 - Math.min(1, Math.abs(L.n))) + L.y * 0.4; if (r.jaw) r.jaw.rotation.x = nib * 0.1 * Math.max(0, Math.sin(t * 6.2)); if (own) own(K); }
+      else if (own) own(K);
       else { const b = s.b, sw = Math.sin(t * 0.31) * 0.012, f = Math.pow(Math.max(0, Math.sin(t * 0.77)), 24), flick = (u) => Math.pow(Math.max(0, Math.sin(t * u)), 30);
         b.trunk.position.set(b.trunk.userData.p0.x + sw, b.trunk.userData.p0.y - 0.005 - 0.004 * Math.cos(t * 0.62), b.trunk.userData.p0.z); b.trunk.rotation.z = -sw * 0.8; b.belly.scale.set(1 + 0.012 * br, 1 + 0.006 * br, 1);
         b.neck.rotation.set(L.n * low * 0.62 + 0.012 * br, L.y * 0.3, 0); b.neck2.rotation.set(L.n * low * 0.5, L.y * 0.32, 0); b.head.rotation.set(L.n * low * 0.2 + L.h + 0.02 * Math.sin(t * 0.9) + nib * 0.04 * Math.sin(t * 3.3), L.y * 0.3, 0.03 * Math.sin(t * 0.53));
@@ -267,7 +287,7 @@
     return {
       set, stir() { if (cur) cur.look.stir = 2.6 + 1.2 * Math.abs(Math.sin(tm)); },
       frame(dt, v) {
-        tm += dt; if (old.length) free(old.shift()); work(v); if (!cur) return; const p = v.spot, on = !!(p && v.up); cur.G.visible = on; if (!on) return;
+        tm += dt; UT.value = tm; if (old.length) free(old.shift()); work(v); if (!cur) return; const p = v.spot, on = !!(p && v.up); cur.G.visible = on; if (!on) return;
         // (beside a small hero a slightly smaller animal: a Gnome could not climb a man's)
         const k = mix(1, Math.min(1.05, v.size || 1), 0.3); if (!cur.k0) cur.k0 = cur.G.scale.x; cur.G.scale.setScalar(cur.k0 * k); cur.G.position.set(p.x, 0, p.z); cur.G.rotation.y = p.rot; live(cur, dt, v);
       },
@@ -279,5 +299,5 @@
       dispose() { set(null); old.forEach(free); old.length = 0; }
     };
   }
-  window.AFKMount = { MOUNTS, SPOTS, spot, create, owned, chosen, ready: (k) => !!MOUNTS[k], name: (k) => (info(k) || {}).name || '' };
+  window.AFKMount = { MOUNTS, SPOTS, spot, create, owned, chosen, add: (k, line) => { MOUNTS[k] = line; }, kit: { U, BACK, sm, mix, rng, Skin, Piece, finish, taut, strap, cloth, saddle, canvas, grain, STUFF, stuff, ahead, recolour, UT }, ready: (k) => !!MOUNTS[k], name: (k) => (info(k) || {}).name || '' };
 })();
