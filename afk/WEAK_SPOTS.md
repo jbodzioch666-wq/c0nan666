@@ -525,7 +525,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The knees do not come nearer than about 5 degrees to straight, and in the turning steps of a tight corner they stay more bent than a man's.
 - The Dwarf's and the Tiefling's soles stand 1.6 cm in the floor in the idle stance (DC3D's own legs), not while they walk.
 - He walks a way made of points (`via`, the aisle) and does not look for a way round things by himself: a new stand behind furniture needs its `via`. In the herb garden, the kennel yard and the larder he brushes a plant, straw and a sack at his way's edge.
-- A crossing of a room takes up to about a fifth longer than the old glide (he starts and stops); getting up from a seat adds 0.8 s.
+- A crossing of a room takes a fifth to a quarter longer than the old glide, the workshop 29% (4.5 s for 3.5: he starts and stops); getting up from a seat adds 0.8 s.
 - Going up on the chest a short hero turns while one foot is already on it: for half a second he stands with his legs wide apart, one on the lid and one on the floor.
 - In fight gear the arm with the weapon or shield swings very little and the off hand of a two-hander not at all; the greataxe is carried upright before the shoulder, as in his stance at ease.
 - The Lanternbearer's skirt stands out in front more than cloth would at a full step (its panels keep clear of the knee); the lit panel's hem moves as one piece.
