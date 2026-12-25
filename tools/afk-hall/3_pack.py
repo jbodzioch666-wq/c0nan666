@@ -103,3 +103,4 @@ im = Image.fromarray((I.clip(0, 1) * 255).astype(np.uint8)); f = io.BytesIO(); i
 if opt('--sheet'): im.save(opt('--sheet'))
 J = os.path.join(HERE, '..', '..', 'afk', 'art', 'hall', 'grand.js')
 open(J, 'w', newline='\n').write('window.AFKArt = window.AFKArt || {}; window.AFKArt.hall_grand = %s;\n' % json.dumps(out, separators=(',', ':'))); print(len(out) - 1, 'pieces,', os.path.getsize(J), 'bytes')
+subprocess.run([sys.executable, os.path.join(HERE, '5_fine.py'), W])   # (the three with a picture of their own go in last)

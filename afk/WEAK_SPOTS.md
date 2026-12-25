@@ -237,10 +237,11 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - `afk/icons/class_*.webp` show the old heroes (hooded or armoured Humans); nothing asks for them now, the hero lists use `people_<id>` (right race; the Gnome there is an old woman, in the game a bearded man).
 - One race a class (2026-12-22): the fit code and numbers for a set on another race's body (body3d `on`, `small`, `max`, some of `HEADW`) are no longer reached; left in.
 - Realm places: rivals of one class share one body and one set of work clothes, so at most one of a class is about in the market and the guild hall; the hero's own class never is.
-- Hall's showpieces (showcase3d.js, 2026-12-24): a trophy has 3400 to 5600 triangles and its colours from the front only: smeared on the sides, which the slow sway hardly shows. The turtle shell's colours are blurred,
-  the wreath is grey with little colour, some mounts keep small tears from their first bronze (the ram's gears). The panther's pelt is very dark. On a phone the Back button and the arrows lie over the neighbouring pieces, never the middle one.
+- Hall's showpieces (showcase3d.js, 2026-12-24): 35 of the 38 trophies have 3400 to 5600 triangles and their colours from the front only: smeared on the sides, which the slow sway hardly shows (the pelt, the turtle shell and Ashpelt's
+  collar have pictures of their own that go round since 2026-12-25: `tools/afk-hall/5_fine.py`, the way for the rest, about 0.45 MB a piece). Some mounts keep small tears from their first bronze (the ram's gears). On a phone the Back button and the arrows lie over the neighbouring pieces, never the middle one.
+- Those three (2026-12-25): the pelt's markings are painted on from the front, so the undersides of its paws and border are plain; its short fur is relief only, no hairs. The icons on the Collection page still show the old pelt, shell and collar.
 - Hall's showpieces: the picture on a claimed realm first's shield is flat paint with simple shapes; every questline's title has the same emblem on its banner (quill and scroll), one a zone would be better.
-- The house's trophy hall still has its own coarser pieces (`trophies.js`, sixteen made in code); the hall's `grand.js` has all 38 better and could replace them.
+- The house's trophy hall still has its own coarser pieces (`trophies.js`, fourteen made in code) but for the pelt, the turtle shell and Ashpelt's collar, which it takes from the great hall's `grand.js` (2.9 MB, loaded there once one of them is found); that has all 38 better and could replace them.
 - Hall: a hero on a plinth is also at the lectern: two of them if both came into one view, which no spot shows.
 - A Hexbinder at rest without a grimoire holds the empty hand a little out before him (his portrait too), as if a book lay in it.
 - War camp: the mounts are standing models without motion.
@@ -408,7 +409,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The timber on the workshop's trestles is of the wood last sawn there since the page was loaded, birch or the like after a reload; nothing of it is saved.
 ## The big house: trophy hall and vault (house_trophy3d.js, house_vault3d.js, 2026-12-24)
 - Trophies made from pictures have about 1000 triangles and a front view of 176 points a side for colour: good at the banner's size, coarse from close by, smeared on their sides.
-- Sixteen of the 38 trophies are still simple shapes made in code (`HANDMADE`: horns, teeth, rings, the veil, the honeycomb plate); Flickerclaw's pelt is a plain dark patch.
+- Fourteen of the 38 trophies are still simple shapes made in code (`HANDMADE`: horns, teeth, rings, the veil).
 - The camel's ribs and the ram's gears among the bronzes are a little torn.
 - The lower row of bronzes on the right stands partly behind the long table's candles and jug; on the desktop the task card and the quest card cover much of the left wall.
 - On a phone only the right half of either room is seen: of the hall one bank of trophies and part of the fire, of the vault neither the grille nor the chests.

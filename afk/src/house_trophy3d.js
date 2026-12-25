@@ -80,6 +80,7 @@
     necropolis_rare2: ['torc'], wyrmspine_trophy: ['horn', false, [0.62, 0.56, 0.42]], wyrmspine_rare1: ['shell', 'black', [1, 0.9, 1.3]], undervault_trophy: ['stone', 'stone', [1.2, 1.2, 1.3], 'gold'], undervault_rare1: ['tooth', 0.44, 0.095, [1.0, 0.76, 0.62], 0.06], brinewrack_trophy: ['shell', 'glazed', [1.3, 1.5, 1.0]], brinewrack_rare1: ['horn', false, [0.2, 0.13, 0.1]], cinderthrone_trophy: ['horn', true, [0.4, 0.12, 0.09]],
     cinderthrone_rare1: ['brand'], frostcrown_trophy: ['ice'], frostcrown_rare1: ['pelt', 'linen', [1.05, 1.03, 0.98], true], abyss_trophy: ['bell', 'copper'], abyss_rare1: ['vial']
   };
+  const FINE = /^(bramblewood_rare1|brinewrack_trophy|thornwild_rare1)$/;   // (art/hall/grand.js, tools/afk-hall/5_fine.py)
   const HANDMADE = /^(delvings_trophy|delvings_rare1|fen_trophy|fen_rare1|barrows_rare1|rustgut_trophy|ashdune_trophy|rimefang_trophy|drownchapel_trophy|thornwild_rare1|necropolis_rare1|undervault_rare1|brinewrack_trophy|cinderthrone_rare1|frostcrown_trophy|frostcrown_rare1)$/;
   const PATINA = { rimefang: [0.62, 0.62, 0.62], frostcrown: [0.6, 0.63, 0.68], crownkeep: [0.52, 0.5, 0.47], undervault: [0.6, 0.3, 0.17], wyrmspine: [0.5, 0.27, 0.16], cinderthrone: [0.19, 0.16, 0.16], barrows: [0.27, 0.25, 0.24], saltmarrow: [0.27, 0.4, 0.31], brinewrack: [0.25, 0.37, 0.36], abyss: [0.2, 0.27, 0.36], necropolis: [0.6, 0.5, 0.34], drownchapel: [0.62, 0.56, 0.44] }, BRONZE = [0.36, 0.205, 0.1];
 
@@ -94,7 +95,11 @@
     }
     if (!fd.length) return;
     // (the trophies: those of the file in two meshes, metal and not; the others made here)
-    const S = k === 'e' ? 0.74 : 1.08, put = (B, q) => { const w = IS[q] || ['torc']; B.tilt(X(ks.indexOf(q)), y + 0.02 * s, zf + f - 0.008, 0, 0, 0, () => MADE[w[0]](B, ...w.slice(1)), [S, S, S]); }, own = fd.filter((q) => HANDMADE.test(q)), art = fd.filter((q) => !HANDMADE.test(q));
+    const S = k === 'e' ? 0.74 : 1.08, put = (B, q) => { const w = IS[q] || ['torc']; B.tilt(X(ks.indexOf(q)), y + 0.02 * s, zf + f - 0.008, 0, 0, 0, () => MADE[w[0]](B, ...w.slice(1)), [S, S, S]); }, best = fd.filter((q) => FINE.test(q)), own = fd.filter((q) => !FINE.test(q) && HANDMADE.test(q)), art = fd.filter((q) => !FINE.test(q) && !HANDMADE.test(q));
+    // (those the great hall has in its finest art, each a mesh with its own pictures; without the file as they were made here)
+    if (best.length) r.obj('fine' + id + best.join(), ({ T, P }) => later(P, new T.Group(), Promise.all(best.map((q) => window.AFKShow ? window.AFKShow.fine(T, q, P.mats.steel.m.envMap) : null)), (L) => {
+      const none = best.filter((q, i) => !L[i]), out = L.filter(Boolean); L.forEach((m, i) => { if (m) { m.scale.setScalar(S); m.position.set(X(ks.indexOf(best[i])), y + 0.02 * s, zf + f - 0.008); } });
+      if (none.length) { const B = window.AFKJoinery.maker(T, P.S, P.mats, 11); none.forEach((q) => put(B, q)); out.push(B.done()); } return out; }));
     if (own.length) r.make('own' + id + own.join(), (B) => { own.forEach((q) => put(B, q)); });
     if (art.length) r.obj('art' + id + art.join(), ({ T, P }) => later(P, new T.Group(), file('trophies'), (F) => {
       const L = [[], []], M = (q) => new T.Matrix4().makeScale(S, S, S).setPosition(X(ks.indexOf(q)), y + 0.02 * s, zf + f - 0.008), out = [], none = art.filter((q) => !F[q]); art.forEach((q) => { if (F[q]) L[F[q].metal ? 1 : 0].push({ d: F[q], m: M(q) }); });

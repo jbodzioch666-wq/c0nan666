@@ -38,8 +38,9 @@
     for (let a = 0; a < 3; a++, o += n * 2) for (let i = 0, v = 0; i < n; i++) { const z = b[o + i] << 8 | b[o + n + i]; v += (z >>> 1) ^ -(z & 1); p[i * 3 + a] = d.box[a] + (d.box[a + 3] - d.box[a]) * v / 2047; }
     for (let a = 0; a < 3; a++, o += n) for (let i = 0, v = 0; i < n; i++) { v = (v + b[o + i]) << 24 >> 24; nn[i * 3 + a] = v / 31; }
     for (let i = 0, v = 0; i < n; i++) { v = (v + b[o + i]) & 255; c[i] = v / 63; } o += n;
-    for (let i = 0, top = 0; i < m; i++) for (let a = 0; a < 3; a++) { const v = top - (b[o + a * m * 2 + i] << 8 | b[o + a * m * 2 + m + i]); I[i * 3 + a] = v; if (v === top) top++; }
-    return { p, n: nn, c, I };
+    for (let i = 0, top = 0; i < m; i++) for (let a = 0; a < 3; a++) { const v = top - (b[o + a * m * 2 + i] << 8 | b[o + a * m * 2 + m + i]); I[i * 3 + a] = v; if (v === top) top++; } o += m * 6;
+    let uv = null; if (d.uv) { uv = new Float32Array(n * 2); for (let a = 0; a < 2; a++, o += n * 2) for (let i = 0, v = 0; i < n; i++) { const z = b[o + i] << 8 | b[o + n + i]; v += (z >>> 1) ^ -(z & 1); uv[i * 2 + a] = a ? 1 - v / 4095 : v / 4095; } }   // (a piece with a picture of its own: 5_fine.py)
+    return { p, n: nn, c, I, uv };
   }
 
   // ------------------------------------------------------------------ shapes
@@ -71,15 +72,24 @@
 
   // ------------------------------------------------------------------ a find: a bronze on a slab of slate, a trophy on a pin of brass
   const PATINA = { rimefang: [0.62, 0.62, 0.62], frostcrown: [0.6, 0.63, 0.68], crownkeep: [0.52, 0.5, 0.47], undervault: [0.6, 0.3, 0.17], wyrmspine: [0.5, 0.27, 0.16], cinderthrone: [0.24, 0.2, 0.2], barrows: [0.32, 0.3, 0.29], saltmarrow: [0.27, 0.4, 0.31], brinewrack: [0.25, 0.37, 0.36], abyss: [0.2, 0.27, 0.36], necropolis: [0.6, 0.5, 0.34], drownchapel: [0.62, 0.56, 0.44] }, BRONZE = [0.44, 0.25, 0.12];
+  // a fine piece's own surface: its colours, its true shape as normals in its own axes, and where it is metal; decoded once, a new material a showing (freed with the side it hangs on)
+  const PICS = new Map();
+  async function fineMat(T, d, kit) {
+    if (!PICS.has(d)) PICS.set(d, Promise.all([d.col, d.nrm, d.mr].map((s) => s ? picture(s) : null)));
+    const [c, n, m] = await PICS.get(d), tex = (im, srgb) => { const t = new T.Texture(im); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+    const o = { map: tex(c, true), normalMap: tex(n), normalMapType: T.ObjectSpaceNormalMap, vertexColors: true, metalness: 0, roughness: d.rough, envMap: kit.env, envMapIntensity: d.env, shadowSide: T.DoubleSide }; if (m) { o.metalnessMap = o.roughnessMap = tex(m); o.metalness = 1; o.roughness = 1; }
+    return new T.MeshStandardMaterial(o);
+  }
   async function find(P, kit, it) {
     const T = P.T, F = window.DecompressionStream ? await file('grand') : null, d = F && F[it.id], own = [], still = []; let hi = 0, w = 0.3, pin = 0.06, fx = 0;
     if (d) {
-      const q = await unpack(d); if (P.dead) return null; const b = d.box, zone = it.id.replace(/_(mount|trophy|rare\d)$/, ''), t = it.mount ? PATINA[zone] || BRONZE : [1, 1, 1], C = new Float32Array(q.c.length * 3), n = F.sheet.n, uv = it.mount ? null : new Float32Array(q.c.length * 2);
+      const q = await unpack(d); if (P.dead) return null; const b = d.box, zone = it.id.replace(/_(mount|trophy|rare\d)$/, ''), t = it.mount ? PATINA[zone] || BRONZE : [1, 1, 1], C = new Float32Array(q.c.length * 3), n = F.sheet.n, uv = it.mount ? null : q.uv || new Float32Array(q.c.length * 2);
       const s = Math.min(HIGH * (it.mount ? 0.98 : 0.92) / (b[4] - b[1]), WIDE * 0.92 / (b[3] - b[0]));
-      for (let i = 0; i < q.c.length; i++) { for (let a = 0; a < 3; a++) C[i * 3 + a] = t[a] * q.c[i]; if (uv) { uv[i * 2] = (d.at % n + 0.004 + (q.p[i * 3] - b[0]) / (b[3] - b[0]) * 0.992) / n; uv[i * 2 + 1] = 1 - (Math.floor(d.at / n) + 0.004 + (b[4] - q.p[i * 3 + 1]) / (b[4] - b[1]) * 0.992) / n; } }
+      for (let i = 0; i < q.c.length; i++) { for (let a = 0; a < 3; a++) C[i * 3 + a] = t[a] * q.c[i]; if (uv && !q.uv) { uv[i * 2] = (d.at % n + 0.004 + (q.p[i * 3] - b[0]) / (b[3] - b[0]) * 0.992) / n; uv[i * 2 + 1] = 1 - (Math.floor(d.at / n) + 0.004 + (b[4] - q.p[i * 3 + 1]) / (b[4] - b[1]) * 0.992) / n; } }
       const zm = (b[2] + b[5]) / 2; for (let i = 0; i < q.p.length; i += 3) { q.p[i] *= s; q.p[i + 1] = (q.p[i + 1] - b[1]) * s; q.p[i + 2] = (q.p[i + 2] - (it.mount ? 0 : zm)) * s; }
       const g = geo(T, q.p, q.n, C, uv, new T.BufferAttribute(q.I, 1)), sheet = () => { const x = new T.Texture(F.img); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8; x.needsUpdate = true; return x; };
-      const mat = !it.got ? kept(P, 'shade', () => new T.MeshStandardMaterial({ color: 0x030304, roughness: 0.75, metalness: 0 })) : it.mount ? metal(P, kit, 'bronze', [0.74, 0.74, 0.74], 0.42, 1.15, { vertexColors: true })
+      const fine = d.col && it.got ? await fineMat(T, d, kit) : null; if (P.dead) return null;
+      const mat = fine ? fine : !it.got ? kept(P, 'shade', () => new T.MeshStandardMaterial({ color: 0x030304, roughness: 0.75, metalness: 0 })) : it.mount ? metal(P, kit, 'bronze', [0.74, 0.74, 0.74], 0.42, 1.15, { vertexColors: true })
         : (shelf(P).M.sheet || (shelf(P).M.sheet = sheet()), d.metal ? kept(P, 'gilt', () => new T.MeshStandardMaterial({ map: shelf(P).M.sheet, vertexColors: true, metalness: 0.8, roughness: 0.36, envMap: kit.env, envMapIntensity: 1.3 })) : kept(P, 'trophy', () => new T.MeshStandardMaterial({ map: shelf(P).M.sheet, vertexColors: true, metalness: 0.05, roughness: 0.55, envMap: kit.env, envMapIntensity: 0.5 })));
       hi = it.mount ? 0.045 : Math.max(0.06, (HIGH - (b[4] - b[1]) * s) / 2 + 0.04); const m = new T.Mesh(g, mat); m.position.y = hi; pin = hi + 0.06; if (!it.mount) { let lo = 9; for (let i = 0; i < q.p.length; i += 3) if (Math.abs(q.p[i]) < 0.035 && Math.abs(q.p[i + 2]) < 0.06) lo = Math.min(lo, q.p[i + 1]); if (lo < 9) pin = hi + lo + 0.03; } own.push(m); w = Math.min(0.5, (b[3] - b[0]) * s); if (it.mount) { let x0 = 9, x1 = -9; for (let i = 0; i < q.p.length; i += 3) if (q.p[i + 1] < 0.02) { x0 = Math.min(x0, q.p[i]); x1 = Math.max(x1, q.p[i]); } if (x1 > x0) { fx = (x0 + x1) / 2; w = (x1 - x0) * 1.2; } }
     }
@@ -188,5 +198,10 @@
     C.info = () => ({ kind: o.kind, at: cur && cur.at, shown: at(0).it && at(0).it.k, piece: at(0).it, ready: C.ready(), bare: !!at(0).bare, sides: side.filter((s) => s.key).length, off: +(turn - rot).toFixed(3) });
     return C;
   }
-  window.AFKShow = { create, file, FACE, MID, LEDGE };
+  // a fine piece as a mesh of its own, in the size its file has it (about 0.42 across; the trophy hall of the house); null when there is none
+  async function fine(T, id, env) {
+    const F = window.DecompressionStream ? await file('grand') : null, d = F && F[id]; if (!d || !d.col) return null; const q = await unpack(d), C = new Float32Array(q.c.length * 3); for (let i = 0; i < C.length; i++) C[i] = q.c[i / 3 | 0];
+    return new T.Mesh(geo(T, q.p, q.n, C, q.uv, new T.BufferAttribute(q.I, 1)), await fineMat(T, d, { env }));
+  }
+  window.AFKShow = { create, fine, file, FACE, MID, LEDGE };
 })();
