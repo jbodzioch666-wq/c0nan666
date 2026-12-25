@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Depthcrawl AFK - tools/afk-motion/foe.js: a foe looked at and measured in a real fight (frames by hand, performance.now with them, so DC3D's stride keeps time).
- *   node foe.js strips OUTDIR zone:foe[,zone:foe...] [--off=1 (DC3D's own motion)] [--n=12] [--parts=walk,idle,strike,hit] [--yaw=0.25] [--cls=warden]    a sheet a foe: a row a part, n moments (foe: 0..5, e the elite)
+ *   node foe.js strips OUTDIR zone:foe[,zone:foe...] [--off=1 (DC3D's own motion)] [--n=12] [--parts=walk,idle,strike,hit] [--yaw=0.25] [--cls=warden]    a sheet a foe: a row a part, n moments (foe: 0..5, e the elite, r or r1 a rare beast)
  *   node foe.js measure OUTDIR zone:foe[,...] [--off=1]      for the walk-in: how far the lowest point of the skin slides while it stands (cm of a man), the longest leap of the skin in a frame, ms a frame
  *   node foe.js video OUTDIR zone:foe [--secs=8]             frames old_###.jpg and new_###.jpg of the game's own camera
  * About 12 s a foe: run several at the same time (up to four). */
@@ -15,7 +15,7 @@ const fs = require('fs'), path = require('path'), H = require('./harness.js'), a
       const setup = async (off) => {
         await page.evaluate(([zone, q, off, cls]) => {
           window.__clock = null; if (window.__held) { window.__held = false; window.__frame(0.016); } if (window.AFKFoe) AFKFoe.off = !!off;
-          const z = AFK_DATA.ZONES.find((z) => z.id === zone); __afk.newGame({ name: 'M', cls, seed: 7 }); __afk.setLevel(Math.max(5, z.min)); AFK.guideHide(__afk.state, true); __afk.scene.camHold = null; __afk.timeScale = 1; AFK.clearTasks(__afk.state);
+          const z = AFK_DATA.ZONES.find((z) => z.id === zone); if (/^r\d?$/.test(q)) { z.elite0 = z.elite0 || z.elite; z.elite = z.rares[+q.slice(1) || 0]; q = 'e'; } else if (z.elite0) z.elite = z.elite0; __afk.newGame({ name: 'M', cls, seed: 7 }); __afk.setLevel(Math.max(5, z.min)); AFK.guideHide(__afk.state, true); __afk.scene.camHold = null; __afk.timeScale = 1; AFK.clearTasks(__afk.state);
           const r = AFK.setTask(__afk.state, q === 'e' ? { type: 'fight', zone, elite: 'only' } : { type: 'fight', zone, foe: +q, elite: 'never' }); if (!r.ok) throw new Error(r.why);
           const b = document.querySelector('canvas.scene3d').parentElement; b.style.cssText += ';position:fixed;left:0;top:0;width:' + innerWidth + 'px;height:' + innerHeight + 'px;z-index:9999'; if (!window.__sty) { const st = window.__sty = document.createElement('style'); st.textContent = '.scene-fx,#taskCard,#qTrack,.toasts,#toasts{display:none!important}'; document.head.appendChild(st); }
         }, [zone, q, off, opt('cls', 'warden')]);
