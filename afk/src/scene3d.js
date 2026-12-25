@@ -1011,13 +1011,9 @@
       }
       return true;
     }
-    function camUpdate(dt) {
-      var w = box.clientWidth, h = box.clientHeight;
-      if (inPlace() && !camHold) return PL.camera(dt, cam, w, h, FOV, (o.free && o.free()) || { x0: 0.05, x1: 0.95, y0: 0.05, y1: 0.95 });
-      cam.aspect = w / Math.max(1, h); cam.fov = FOV; cam.updateProjectionMatrix();
-      // (on a phone the head stays under the cards that lie along the top)
-      phone = w < 560; var fr = phone && o.free && o.free(); safeY0 = fr ? Math.max(SAFE.y0, fr.y0 + 0.01) : SAFE.y0;
-      var S = subjects(), x0 = 1e9, x1 = -1e9, z = 0, H = 0;
+    // the camera's place for these subjects: all of them inside the safe area, as near as that allows
+    function frameOf(S) {
+      var x0 = 1e9, x1 = -1e9, z = 0, H = 0;
       for (var i = 0; i < S.length; i++) { x0 = Math.min(x0, S[i].x - S[i].r); x1 = Math.max(x1, S[i].x + S[i].r); z += S[i].z; H = Math.max(H, S[i].H); }
       var want = { cx: (x0 + x1) / 2, cz: z / S.length, ly: Math.min(H, 1.6) * (0.42 + 1.1 * (safeY0 - SAFE.y0)), yaw: 0.1 + 0.07 * Math.sin(Tm * 0.11) };
       var lo = 1.4, hi = 40;
@@ -1033,8 +1029,22 @@
         for (i = 0; i < S.length; i++) { a1 = Math.max(a1, (1 - tmpV.set(S[i].x, 0, S[i].z + S[i].r * 0.6).project(cam).y) / 2); a0 = Math.min(a0, (1 - tmpV.set(S[i].x, S[i].H, S[i].z).project(cam).y) / 2); }
         want.ly -= ((a0 + a1) / 2 - (safeY0 + SAFE.y1) / 2) * 2 * want.D * Math.tan(FOV * Math.PI / 360); want.D = near();
       }
+      return want;
+    }
+    function camUpdate(dt) {
+      var w = box.clientWidth, h = box.clientHeight;
+      if (inPlace() && !camHold) return PL.camera(dt, cam, w, h, FOV, (o.free && o.free()) || { x0: 0.05, x1: 0.95, y0: 0.05, y1: 0.95 });
+      cam.aspect = w / Math.max(1, h); cam.fov = FOV; cam.updateProjectionMatrix();
+      // (on a phone the head stays under the cards that lie along the top)
+      phone = w < 560; var fr = phone && o.free && o.free(); safeY0 = fr ? Math.max(SAFE.y0, fr.y0 + 0.01) : SAFE.y0;
+      var want = frameOf(subjects()), a = 2.2;
+      // what is big comes in from outside the picture: the camera starts as near as it stands between two fights and draws back with its steps
+      if (foe && foe.walk && ctx.mode === 'fight') {
+        var S0 = subjects(), tight; S0[1] = { x: 1.6, z: 0, H: 0.8, r: 0.35 }; tight = frameOf(S0);
+        if (tight.D * 1.15 < want.D) { var u = Math.max(0, Math.min(1, (Tm - foe.walk.t0) / foe.walk.dur / 0.9)); u = u * u * (3 - 2 * u); ['cx', 'cz', 'ly', 'D'].forEach(function (k) { want[k] = tight[k] + (want[k] - tight[k]) * u; }); a = 5; }
+      }
       if (!camS) camS = { cx: want.cx, cz: want.cz, ly: want.ly, D: want.D, yaw: want.yaw };
-      var a = 1 - Math.exp(-dt * 2.2);
+      a = 1 - Math.exp(-dt * a);
       camS.cx += (want.cx - camS.cx) * a; camS.cz += (want.cz - camS.cz) * a; camS.ly += (want.ly - camS.ly) * a; camS.D += (want.D - camS.D) * a; camS.yaw = want.yaw;
       if (camHold) { camAt(camHold, camHold.D); return camHold; }
       // a slow breath in and out

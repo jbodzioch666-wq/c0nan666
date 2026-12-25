@@ -46,7 +46,7 @@
   function rotY(m) { return m.S.h.object3D.rotation.y; }
   function heroYaw(m, d) { return wrap(Math.atan2(-Math.sqrt(max(0.05, d * d - HERO_Z * HERO_Z)), HERO_Z) - rotY(m)); }
   function wayYaw(m) { var S = m.S; return S.fig.walk || !S.walking ? wrap(-PI / 2 - rotY(m)) : wrap(Math.atan2(S.dirX, S.dirZ) - rotY(m)); }
-  function outside(m) { return min(3.7, 1.8 + 1.35 * min(1.1, m.R) + max(0, m.H - 1) * 1.1); }   // (from there the foe is outside a 16:9 picture)
+  function outside(m) { return min(3.7, 1.8 + 1.35 * min(1.1, m.R) + max(0, m.H - 1) * 1.1) + min(2, max(0, m.H - 2) * 7); }   // (from there the foe is outside a 16:9 picture)
   // the walk-in: an even pace, then slower; c: the share of the time at the even pace
   function prof(u, c) { u = clamp(u, 0, 1); var v = 2 / (1 + c); return u < c ? v * u : 1 - v * (1 - u) * (1 - u) / (2 * (1 - c)); }
   function way(m, u, dur) { if (u < m.u - 0.3 || m.u >= 1 && u < 0.7) m.fresh = true; m.u = u; m.wt = u * dur; m.dur = dur; m.left = m.W * (1 - prof(u, m.pc || 0.62)); return m.left; }

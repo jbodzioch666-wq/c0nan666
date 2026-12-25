@@ -538,9 +538,9 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Odd ones (foe_odd3d.js): the crab's feet still slide a little in the measuring tool (0.3 m a metre).
 - The scorpion's sting reaches along its back, not past its head (the tail is no longer). The remorhaz have no leg bones: they only ripple. The lich glides with little arm motion.
 - The forest wyrm no longer uses its breath. A snake finishes rising up to 0.6 s after it has come in, so a very early blow meets it still on the way up.
-- Two-legged ones (foe_folk3d.js): the hill giant and the stone giant start inside the picture's right edge at 1600x900.
+- Entrances: the sacred crocodile, Apep, the iron golem and the kraken still start with a nose or a hand at the picture's right edge.
 - The death knight's left hand is up to 6 cm off the haft, the tomb colossus's 3 cm; some wrists turn fast in a blow. The golems' left-hand punch ends 0.6-1.0 units before the hero's middle.
 - The kobold's tail or spear end dips into the floor for a moment as it comes in; xorn and vine horror jerk their short legs; stone golem and treant still slide a little.
 - Beasts and dragons (foe_beast3d.js): the models have no jaw or ear bones, so a bite keeps the mouth as it is. Grey unpainted folds show in deep bends (mole, elk's neck, wyvern's hip); small holes in the models (jackal and wolf between the forelegs, white dragon behind the thigh).
-- The crocodile's belly crawl slides 0.19 m a metre. The black dragon and the fen's elite hydra start partly inside the picture. The tails of wyvern, dragon turtle and crocodile dip 8-10 cm into the ground; on Wyrmspine Heights feet at the far right sink into the snowdrift.
+- The crocodile's belly crawl slides 0.19 m a metre. The tails of wyvern, dragon turtle and crocodile dip 8-10 cm into the ground; on Wyrmspine Heights feet at the far right sink into the snowdrift.
 - The first fight after loading still has one frame of 0.7-0.9 s (the same with the old motion).

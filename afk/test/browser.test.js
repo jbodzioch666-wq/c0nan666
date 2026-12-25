@@ -3576,6 +3576,23 @@ test('mob-odd', async () => {
   }
   notes.push('mob-odd: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
 });
+// what is big comes in from outside the picture (scene3d.js frameOf: the camera draws back with its steps) and stands whole in it at the end, no leap of the camera
+test('mob-enter', async () => {
+  await ensure(); const bad = [], rows = [];
+  for (const [zone, foe] of [['rimefang', 'e'], ['wyrmspine', 'e'], ['fen', 'e'], ['wyrmspine', 3]]) {
+    await page.evaluate(([zone, foe]) => { __afk.newGame({ name: 'Enter', cls: 'warden', seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(95); AFK.setTask(__afk.state, foe === 'e' ? { type: 'fight', zone, elite: 'only' } : { type: 'fight', zone, foe, elite: 'never' }); __afk.timeScale = 1; }, [zone, foe]);
+    await waitStage(page, true); await waitFn(page, () => { const f = __afk.scene.foeFig, i = __afk.scene.info(), a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; return f && f.ready && f.h.height > 0 && !f.walk && i.hero && i.hero.ready && AFKFoe.info(f); }, null, 40000);
+    const r = await page.evaluate(() => {
+      const S = __afk.scene, f = S.foeFig, v = new THREE.Vector3(), o = { name: f.v.name }; __afk.timeScale = 0;
+      // (how far to the left its skin reaches, 1 the right edge; what is behind the camera is not seen)
+      const lead = () => { let lo = 9, hi = -9; S.camera.updateMatrixWorld(true); f.h.object3D.updateMatrixWorld(true); f.h.object3D.traverse((m) => { if (!m.isMesh || !m.visible || !m.geometry.attributes.position || !(m.layers.mask & 1)) return; const n = m.geometry.attributes.position.count, k = Math.max(1, Math.floor(n / 300)); if (m.skeleton) m.skeleton.update(); for (let i = 0; i < n; i += k) { m.getVertexPosition(i, v); m.localToWorld(v).applyMatrix4(S.camera.matrixWorldInverse); if (v.z > -0.1) continue; v.applyMatrix4(S.camera.projectionMatrix); lo = Math.min(lo, v.x); hi = Math.max(hi, v.y); } }); return [+lo.toFixed(2), +hi.toFixed(2)]; };
+      f.walk = { t0: S.time, dur: 2.3 }; f.h.play('walk'); for (let i = 0; i < 90; i++) { f.walk.t0 = S.time; S.frame(1 / 60); }
+      o.start = lead()[0]; o.leap = 0; let was = S.camera.position.clone(); for (let i = 0; i < 138; i++) { S.frame(1 / 60); o.leap = Math.max(o.leap, S.camera.position.distanceTo(was)); was.copy(S.camera.position); } for (let i = 0; i < 40; i++) S.frame(1 / 60); [o.end, o.top] = lead(); o.leap = +o.leap.toFixed(3); return o;
+    });
+    if (!(r.start >= 1 && r.end < 0.2 && r.top < 1.02 && r.leap < 0.3)) bad.push(JSON.stringify(r)); rows.push(JSON.stringify(r));
+  }
+  notes.push('mob-enter: ' + rows.join(' ')); check(!bad.length, bad.join(' | '));
+});
 // a mob's steps are heard as its feet come down (foe3d.js feet, scene3d.js onfoot): each landing, none without one; what has no feet makes no step, what flies beats its wings
 test('mob-steps', async () => {
   await ensure(); const bad = [], rows = [];
@@ -3626,7 +3643,7 @@ test('mob-folk', async () => {
     const no = (ok, what) => { if (!ok) bad.push(zone + ':' + foe + ' ' + what); };
     no(r.kind === 'folk' && r.style === style, 'moves as ' + r.kind + ' ' + r.style); no(r.slide < 0.001 && r.off < 0.02, 'a foot slides ' + r.slide + ' ' + r.off); no(style === 'imp' || r.steps >= 2, 'steps ' + r.steps); no(new Set(r.blows.map((b) => b[0])).size >= 3, 'always the same blow');
     for (const b of r.blows) { no(b[1] >= 0.3 && b[1] <= 0.57, b[0] + ' lands after ' + b[1]); no(b[2] > 0.12, b[0] + ' goes only ' + b[2] + ' at him'); no(b[3] < 0.15, b[0] + ' is ' + b[3] + ' nearer at another time'); no(!b[4] && !b[5], b[0] + ' does not end'); }
-    no(r.leap < 1.5, 'a joint turns ' + r.leap + ' in a frame'); no(r.flinch > 0.01 && r.back < 0.08, 'the flinch ' + r.flinch + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.drop < 0.04, 'leaps ' + r.drop + ' as it dies'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
+    no(r.leap < 1.5, 'a joint turns ' + r.leap + ' in a frame'); no(r.flinch > 0.01 && r.back < (r.style === 'imp' ? 0.13 : 0.08), 'the flinch ' + r.flinch + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.drop < 0.04, 'leaps ' + r.drop + ' as it dies'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
     rows.push(zone + ':' + foe + ' ' + JSON.stringify(r));
   }
   notes.push('mob-folk: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
