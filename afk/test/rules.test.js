@@ -2259,3 +2259,86 @@ test('enchanting keeps pace with a hero who fights: the essences of the hours a 
   }
   assert.ok(D.MATS.ess12.value * D.CONST.essChance < 60, 'essences worth too much for how often they fall');
 });
+
+// ---- reforging and lessons (2026-12-24) ----------------------------------------------------------------------
+function rich(cls, L, seed) { var S = hero(cls, L, seed); S.coins = 1e9; S.settings.autoEquip = false; return S; }
+test('reforging: the new bonus is one the piece could have rolled, in its item level\'s range, never a second of a kind; nothing changes until it is taken', function () {
+  var S = rich('warden', 40, 11), seen = {}, i;
+  [[2, 12], [3, 27], [4, 40]].forEach(function (q) {
+    var it = A.makeItem(S, 'hauberk', D.tierFor(q[1]), q[0], q[1]); S.items.push(it);
+    var worth = [A.gearWorth(it), A.itemValue(S, it), JSON.stringify(A.salvageOf(it)), A.itemScore(it)];
+    for (i = 0; i < 300; i++) {
+      var k = i % it.aff.length, was = JSON.stringify(it.aff), r = A.reforge(S, it.id, k);
+      assert.ok(r.ok, r.why); assert.strictEqual(JSON.stringify(it.aff), was, 'changed before the answer');
+      assert.deepStrictEqual(A.reforge(S, it.id, 0), { ok: false, why: 'offer' });
+      var a = it.offer.aff, Af = D.AFFIXES[a[0]], sc = D.affixScale(a[0], q[1]); seen[a[0]] = 1;
+      assert.ok(a[1] >= Af.lo * sc - 0.001 && a[1] <= Af.hi * sc + 0.001, a.join(' '));
+      it.aff.forEach(function (x, j) { if (j !== k) assert.notStrictEqual(x[0], a[0], 'two of a kind'); });
+      var v = A.reforgeView(S, it.id); assert.strictEqual(v.offer.i, k); assert.strictEqual(v.why, 'offer');
+      assert.ok(A.reforgeAnswer(S, it.id, i % 3 > 0).ok); assert.ok(!it.offer);
+      assert.strictEqual(JSON.stringify(it.aff) === was, i % 3 === 0 || JSON.stringify(a) === JSON.stringify(JSON.parse(was)[k]));
+    }
+    assert.strictEqual(it.aff.length, D.RARITIES[q[0]].affixes); assert.strictEqual(it.rf, 300);
+    assert.deepStrictEqual([A.gearWorth(it), A.itemValue(S, it), JSON.stringify(A.salvageOf(it)), A.itemScore(it)], worth, 'worth more than before');
+  });
+  assert.strictEqual(Object.keys(seen).length, D.AFFIX_IDS.length);
+  // a piece without a bonus, no coins, no such piece, no answer wanted
+  var fine = A.makeItem(S, 'helm', 3, 1, 12), sup = S.gear.head = A.makeItem(S, 'helm', 3, 2, 12); S.items.push(fine);
+  assert.strictEqual(A.reforge(S, fine.id, 0).why, 'no bonuses'); assert.strictEqual(A.reforge(S, 999999, 0).why, 'no item'); assert.strictEqual(A.reforge(S, sup.id, 5).why, 'unknown'); assert.strictEqual(A.reforgeAnswer(S, sup.id, true).why, 'unknown');
+  S.coins = A.reforgeCost(sup) - 1; assert.strictEqual(A.reforge(S, sup.id, 0).why, 'coins'); S.coins++; assert.ok(A.reforge(S, sup.id, 0).ok && S.coins === 0, 'a worn piece');
+});
+test('reforging costs 5-10 minutes of income at first and about half an hour at most, near what heroes really earn', function () {
+  // (coins an hour of fights in even gear, all gear and zone goods sold, measured for three classes)
+  [[15, 9460], [20, 15614], [40, 29475], [60, 60026], [90, 110093]].forEach(function (m) {
+    near(D.coinHour(m[0]) / m[1], 1, 0.2, 'income at ' + m[0]);
+    var S = rich('warden', m[0], 3), last = 0;
+    [2, 3, 4].forEach(function (r) {
+      var it = A.makeItem(S, 'sword', D.tierFor(m[0]), r, m[0]), c = A.reforgeCost(it), min = c / m[1] * 60; assert.ok(c > last); last = c; assert.ok(min > 4.4 && min < 11.5, 'first try ' + min);
+      var p = c; for (var i = 1; i < 12; i++) { it.rf = i; var n = A.reforgeCost(it); assert.ok(n >= p); p = n; } near(p / c, C.rfTop, 0.05, 'the highest price');
+      assert.ok(p / m[1] * 60 > 17 && p / m[1] * 60 < 46, 'the highest price ' + p / m[1] * 60);
+    });
+  });
+});
+test('a reforging offer goes with the save, lapses on the market, and a full bag never sells the piece unasked', function () {
+  var S = rich('warden', 20, 5), it = S.gear.chest = A.makeItem(S, 'hauberk', 4, 3, 15); A.reforge(S, it.id, 1);
+  var T = A.deserialize(A.serialize(S)); assert.deepStrictEqual(T.gear.chest, S.gear.chest); assert.ok(T.gear.chest.offer);
+  // a much better hauberk drops into a full bag: it is worn, the old one with its offer is kept
+  T.settings.autoEquip = true; T.items = []; while (T.items.length < A.bagSize(T)) T.items.push(A.makeItem(T, 'dagger', 1, 0));
+  for (var i = 0; i < 400 && T.gear.chest.id === it.id; i++) { T.trades.smithing.lvl = 40; give(T, D.RECIPES.hauberk5.ins); A.setTask(T, { type: 'craft', recipe: 'hauberk5', count: 1 }); run(T, 5); }
+  assert.notStrictEqual(T.gear.chest.id, it.id, 'never replaced'); assert.ok(T.items.some(function (x) { return x.id === it.id && x.offer; }), 'the piece and its offer are gone');
+  // sold, salvaged: gone with the piece; listed: the piece comes back without the offer
+  var L = A.deserialize(A.serialize(S)); A.unequip(L, 'chest'); var g = A.marketListGear(L, it.id, 5); assert.ok(g.ok); assert.ok(A.marketCancel(L, g.id).ok); var back = L.items.filter(function (x) { return x.id === it.id; })[0]; assert.ok(back && !back.offer && back.rf === 1);
+  // a loadout still finds it, reforged or not
+  A.saveLoadout(S, 'a'); A.reforgeAnswer(S, it.id, true); A.unequip(S, 'chest'); assert.ok(A.applyLoadout(S, 0).ok); assert.strictEqual(S.gear.chest.id, it.id);
+});
+test('fights stay the same maths with reforging and lessons in between: the same acts give the same hero, saved and loaded or not', function () {
+  function play(reload) {
+    var S = rich('purse', 25, 77), ids; S.gear.chest = A.makeItem(S, 'jerkin', 5, 4, 22); ids = S.gear.chest.id; fightTask(S);
+    for (var i = 0; i < 6; i++) { run(S, 300); A.reforge(S, ids, i % 3); if (reload) S = A.deserialize(A.serialize(S)); A.reforgeAnswer(S, ids, i % 2 === 0); if (i < 2) A.lesson(S, 'fishing'); }
+    run(S, 600); return A.serialize(S);
+  }
+  assert.strictEqual(play(false), play(true));
+  var S = rich('purse', 25, 77), T = A.deserialize(A.serialize(S)); S.gear.chest = A.makeItem(S, 'jerkin', 5, 4, 22); A.reforgeView(S, S.gear.chest.id); A.lessonView(S, 'mining'); T.gear.chest = A.makeItem(T, 'jerkin', 5, 4, 22);
+  assert.strictEqual(S.rng, T.rng, 'looking drew from the dice');
+});
+test('lessons: half an hour of the trade\'s own XP, three a real day over all trades, never past the cap, and nothing but the trade moves', function () {
+  // half an hour: a gathering trade against what the rules give for its best node with the level's tool
+  [5, 10, 20, 50, 80].forEach(function (L) {
+    var S = rich('warden', L, 3), t = D.tierFor(L); S.trades.mining = { lvl: L, xp: 0 }; S.tools.pick = t;
+    near(A.lessonView(S, 'mining').xp / (1800 / A.actionTime(S, 'mining', D.TIERS[t - 1].lvl) * C.gatherXp * A.foeXp(D.TIERS[t - 1].lvl)), 1, 0.25, 'mining ' + L);
+    D.TRADE_IDS.forEach(function (tr) { S.trades[tr] = { lvl: L, xp: 0 }; var x = A.lessonView(S, tr).xp / A.lessonView(S, 'mining').xp; assert.ok(x > 0.2 && x < 1.5, tr + ' ' + L + ' ' + x); });
+    var m = A.lessonView(S, 'mining').cost / D.coinHour(L) * 60; assert.ok(m >= 20 && m <= 30, 'price ' + m);
+  });
+  var S = rich('warden', 30, 4), now = Date.UTC(2026, 11, 24, 15); A.syncClock(S, now, 0); S.trades.cooking = { lvl: 8, xp: 10 };
+  var b4 = JSON.parse(JSON.stringify(S)), v = A.lessonView(S, 'cooking'), r = A.lesson(S, 'cooking');
+  assert.ok(r.ok && r.left === 2 && S.coins === b4.coins - v.cost && S.trades.cooking.lvl > 8); assert.strictEqual(r.events[0].type, 'lesson'); assert.ok(r.events.some(function (e) { return e.type === 'tradeLevel'; }) && !r.events.some(function (e) { return e.type === 'tradeXp'; }));
+  ['stats', 'quests', 'realm', 'bag', 'hero', 'tasks', 'rng'].forEach(function (k) { assert.deepStrictEqual(JSON.parse(JSON.stringify(S[k])), b4[k], k + ' moved'); });
+  assert.ok(A.lesson(S, 'mining').ok && A.lesson(S, 'cooking').ok); assert.strictEqual(A.lesson(S, 'mining').why, 'lessons');
+  S = A.deserialize(A.serialize(S)); assert.strictEqual(A.lessonView(S, 'mining').left, 0); assert.strictEqual(A.lessonView(S, 'mining').resetsIn, 9 * 3600);
+  A.syncClock(S, now + 9 * 3600e3 + 1000, 0); assert.strictEqual(A.lessonView(S, 'mining').left, 3);
+  // the cap: none there, and never past it; a poor hero gets none
+  var cap = A.tradeCap(S); S.trades.mining = { lvl: cap, xp: 0 }; assert.strictEqual(A.lesson(S, 'mining').why, 'cap');
+  S.hero.lvl = 2; cap = A.tradeCap(S); S.trades.mining = { lvl: cap - 1, xp: A.tradeXpToNext(cap - 1) - 1 }; v = A.lessonView(S, 'mining'); assert.strictEqual(v.xp, Math.min(1 + A.tradeXpToNext(cap), v.xp)); A.lesson(S, 'mining'); assert.ok(S.trades.mining.lvl === cap && S.trades.mining.xp <= A.tradeXpToNext(cap));
+  S.coins = 0; assert.strictEqual(A.lesson(S, 'fishing').why, 'coins'); assert.strictEqual(A.lesson(S, 'nothing').why, 'unknown');
+  D.TRADE_IDS.forEach(function (t) { assert.ok(D.MASTERS[t], t); });
+});

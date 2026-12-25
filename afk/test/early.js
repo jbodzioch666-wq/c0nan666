@@ -6,7 +6,7 @@
  * Under a minute with everything. The players press only what the page has (tasks, the merchant, the market, orders, house, tempering, talents):
  *   full   every class: First steps, quests it can do, food when it runs low, gear it can make, trades in turn (first what a room, a
  *          tempering rank or an order still lacks; what it can not make it buys when it has the coins twice over), dailies, talents;
- *          about two thirds of the time in fights
+ *          about two thirds of the time in fights; with coins left over: lessons for its lowest trades, and the weakest bonus it wears reforged (--nosinks: neither)
  *   fight  only fights, roaming the open land of its level; sells nothing, makes nothing
  *   trade  no fights at all: every trade in turn
  *   twice  10 minutes of the full player morning and evening, and away in between with a fight running
@@ -174,6 +174,27 @@ function chores(P) {
     if (o.price > S.coins / 2 || !A.usable(S, o.item) || A.compareItem(S, o.item).d < 30) return;
     earn(P, 'gear bought', function () { return A.marketBuyGear(S, o.i); }); A.equipBest(S);
   });
+  sinks(P);
+}
+// the coins no room, rank or piece asks for: a lesson for the lowest trade when it costs at most a third of them, then the worn bonus worth least drawn anew while a
+// try costs at most a sixth (the better of the two is kept)
+var SINKS = args.indexOf('--nosinks') < 0 && !!A.reforge;
+function sinks(P) {
+  var S = P.S, i, v;
+  if (!SINKS) return;
+  D.TRADE_IDS.slice().sort(function (a, b) { return S.trades[a].lvl - S.trades[b].lvl || S.trades[a].xp - S.trades[b].xp; }).forEach(function (t) {
+    v = A.lessonView(S, t); if (v.can && v.cost * 3 <= S.coins) { earn(P, 'lessons', function () { return A.lesson(S, t); }); P.lessons = (P.lessons || 0) + 1; }
+  });
+  for (i = 0; i < 40; i++) {
+    var best = null;
+    D.SLOTS.forEach(function (sl) {
+      if (!S.gear[sl]) return; v = A.reforgeView(S, S.gear[sl].id); if (!v.can || v.cost * 6 > S.coins) return;
+      v.aff.forEach(function (a, j) { if (a.d < 25 && (!best || a.d < best.d)) best = { d: a.d, id: v.item.id, i: j }; });   // (a bonus worth 2.5% of the hero is a good one: left alone)
+    });
+    if (!best) return;
+    earn(P, 'reforging', function () { return A.reforge(S, best.id, best.i); });
+    A.reforgeAnswer(S, best.id, A.reforgeView(S, best.id).offer.d > 0); P.tries = (P.tries || 0) + 1;
+  }
 }
 function play(P, until) {
   var S = P.S, guard = 0;
@@ -199,7 +220,7 @@ function play(P, until) {
 }
 
 // ---- reports ------------------------------------------------------------------------------------------------
-var LV = [2, 3, 5, 7, 10, 12, 15, 18, 20].filter(function (l) { return l <= TO; });
+var LV = [2, 3, 5, 7, 10, 12, 15, 18, 20, 25, 30].filter(function (l) { return l <= TO; });
 function table(ps, name) {
   console.log('\n== ' + name);
   console.log(pad('lv', 3) + pad('hours', 8) + pad('fights', 8) + pad('spread', 13) + pad('deaths', 8) + pad('eaten', 7) + pad('gear ilvl', 10) + pad('empty', 6) + pad('coins', 8) + pad('earned', 8) + pad('quests', 7) + pad('rooms', 6) + pad('ranks', 6) + pad('tools', 6) + pad('low..high trade', 17));
@@ -216,6 +237,7 @@ function table(ps, name) {
   function sum(key) { var o = {}; ps.forEach(function (P) { for (var k in P[key]) o[k] = (o[k] || 0) + P[key][k] / ps.length; }); return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 12).map(function (k) { return k + ' ' + f(o[k], o[k] < 10 ? 1 : 0); }).join(', '); }
   console.log('coins from: ' + sum('src') + '\nspent on: ' + sum('spent') + '\nbeaten by / refused (a hero): ' + sum('stops'));
   console.log('fighting with no food: ' + f(mean(ps.map(function (P) { return 100 * P.noFood / Math.max(1, P.fightT); })), 0) + '% of the fight time; gear sold by a full bag: ' + f(mean(ps.map(function (P) { return P.bagSold; }))));
+  if (ps[0].kind === 'full' && SINKS) console.log('lessons taken ' + f(mean(ps.map(function (P) { return P.lessons || 0; }))) + ', bonuses reforged ' + f(mean(ps.map(function (P) { return P.tries || 0; }))));
   if (ps[0].kind === 'full') console.log('orders: ' + share('n', 'cannot') + ', hard ones ' + share('hard', 'hardCannot') + ', ' + f(mean(ps.map(function (P) { return P.orders.filled; })), 0) + ' filled\nhours from level 10 with no quest to work on: ' + gaps('gapDo') + '; the longest wait ' + f(mean(ps.map(function (P) { return P.longest[0] / 3600; }))) + ' h, to level ' + f(mean(ps.map(function (P) { return P.longest[1]; })), 0));
   function share(n, c) { var a = 0, b = 0; ps.forEach(function (P) { a += P.orders[n]; b += P.orders[c]; }); return f(a / ps.length, 0) + ' seen, ' + f(100 * (1 - b / a), 0) + '% in reach of the trade when first seen'; }
   function gaps(k) { var s = 0, by = {}; ps.forEach(function (P) { for (var L in P[k]) if (+L >= 10) { s += P[k][L]; by[L] = (by[L] || 0) + P[k][L]; } }); return f(s / 3600 / ps.length) + ' h (' + Object.keys(by).map(function (L) { return L + ': ' + f(by[L] / 3600 / ps.length); }).join(', ') + ')'; }

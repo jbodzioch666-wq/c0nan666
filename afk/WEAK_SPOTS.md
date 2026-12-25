@@ -424,7 +424,8 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## The first 20 levels (measured with afk/test/early.js, 2026-12-24)
 
-- Coins still pile up a little: a hero who does everything holds 13,500 at level 10 and 56,000 at 20, and has spent 47,000 of 103,000 (tempering 33,000, rooms 4,400, gear).
+- Coins still pile up, less than before reforging and lessons: a hero who does everything and uses both (early.js, 8 classes, one seed) holds 10,300 at level 10, 23,600 at 20, 79,000 at 30 (13,400, 57,000 and 164,000 without them). What is left at 30
+  is kept by choice: the test player stops reforging once a bonus is worth 2.5% of the hero.
 - Fights to level 20 take 7.5 h in early.js (9.2 before; 11.3 h with the trades, target 12): the Fen and Barrows quests now pay before 20. `balance.js`: 8.9 h (9.4 before). Levels 45 and up are as before.
 - Half the hard guild orders (45%) are past the trade when they appear, as meant; a hero whose trades are at 1 gets only tier 1.
 - In the summary of an absence "(4 rare)" is drawn as a small box on a line of its own (it takes the style of the rare beast cards).
@@ -437,6 +438,17 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Crafted armour of tier 1 sells for 2.5 times its material, the amulet 2.8 (tier 3: 1.5-1.65).
 - On the desktop at 1600x900 an idle hero's head can be behind the "No task" card, and between scene and log only the top 300 pixels of a page are seen.
 - On a phone First steps takes 100 pixels of every page; the Hero page's numbers break over two lines ("2.40 / s").
+
+## Reforging and lessons (2026-12-24)
+
+- The prices follow a formula fitted to fights only (`CONST.coinHour`), at most a fifth off what was measured at 10-99; market and orders come on top, so a rich trader finds both cheap.
+- Lessons were measured only to hero level 31 (early.js), reforging beyond that only by its price.
+- A lesson at trade level 1 is worth twelve times what level 2 needs: a new trade goes to about level 5 at once (half an hour of its work does the same).
+- Jewelcrafting's lesson is about a quarter low (the ore that comes with the gems is counted as time and not as bars).
+- Below hero level 10 the lesson's price comes from a formula somewhat above what was measured (level 10: 7,100 against 6,000 coins an hour).
+- What a bonus does for the hero is told against a foe of the hero's own level: Accuracy past the highest hit chance shows "hardly helps you now" though it counts against higher foes.
+- A bag that is full takes one piece more when a worn piece with an open reforging offer is replaced by a better drop (it is never sold unasked).
+- On a phone the toasts of the trades (level, achievement) can cover the lesson line for a few seconds.
 
 ## Mounts by the hero (mount3d.js, 2026-12-24)
 

@@ -142,12 +142,11 @@
     for (var i = 0; i < n && pool.length; i++) {
       var k = Math.floor(rand(S) * pool.length);
       var id = pool.splice(k, 1)[0];
-      var A = D.AFFIXES[id];
-      var v = rRange(S, A.lo, A.hi) * D.affixScale(id, L);
-      it.aff.push([id, Math.round(v * 1000) / 1000]);
+      it.aff.push(rollAffix(S, id, L));
     }
     return it;
   }
+  function rollAffix(S, id, L) { var A = D.AFFIXES[id], v = rRange(S, A.lo, A.hi) * D.affixScale(id, L); return [id, Math.round(v * 1000) / 1000]; }
   // stats of an item; fam: the wearer's armour family (own family: +famBonus armour)
   function itemStats(it, fam) {
     var G = D.GEAR, L = ilvlOf(it), m = D.RARITIES[it.rar].mult, B = D.BASES[it.base];
@@ -925,7 +924,7 @@
         if (cur) { it = cur; } else return res;
       }
     }
-    if (S.items.length >= bagSize(S)) {
+    if (S.items.length >= bagSize(S) && !it.offer) {   // (a piece taken off with a reforging offer open is never sold unasked: the bag holds one more)
       var v = itemValue(S, it);
       S.coins += v; S.stats.coins += v;
       if (res.to === 'bag') res.to = 'sold';
@@ -1485,6 +1484,108 @@
         var n = temperNext(S, to), r = S.temperTools[to] || 0;
         return { tool: to, name: D.TOOLS[to].name, rank: r, max: C.temperToolMax, speed: C.temperToolPct * r, next: n.cost, can: !n.why, why: n.why };
       }) };
+  }
+
+  // ---- Reforging: coins for another bonus on a piece (2026-12-24) -------------------------------------
+  // One bonus of a worn or carried piece is drawn anew as makeItem draws it: any kind the piece does not have in its other bonuses, the same range for its
+  // item level. The new one is an offer the player takes or leaves; the coins are gone either way. On the item: rf (tries so far), offer {i, aff}; both absent
+  // on a piece never reforged. The piece's worth, price and salvage do not change.
+  function ownItem(S, id) {
+    var i = findItem(S, id); if (i >= 0) return { it: S.items[i], slot: null };
+    for (var s in S.gear) if (S.gear[s] && S.gear[s].id === id) return { it: S.gear[s], slot: s };
+    return null;
+  }
+  function reforgeCost(it) {
+    var c = C.rfHours * D.coinHour(ilvlOf(it)) * C.rfRar[it.rar], r = c >= 1000 ? 50 : 10;
+    return Math.round(Math.max(1, Math.round(c / r)) * r * Math.min(C.rfTop, 1 + C.rfStep * (it.rf || 0)));
+  }
+  function reforgeWhy(S, it) { return !it.aff.length ? 'no bonuses' : it.offer ? 'offer' : S.coins < reforgeCost(it) ? 'coins' : null; }
+  function affixRange(id, L) { var A = D.AFFIXES[id], k = D.affixScale(id, L); return [A.lo * k, A.hi * k]; }
+  function bonusText(a) { return '+' + (D.AFFIXES[a[0]].grow === 'flat' ? (a[1] * 100).toFixed(1) + '%' : a[0] === 'power' ? a[1].toFixed(1) : Math.round(a[1])) + ' ' + D.AFFIXES[a[0]].name; }
+  // the piece with bonus i put to a (null: left out)
+  function withBonus(it, i, a) { var o = Object.assign({}, it); o.aff = it.aff.slice(); if (a) o.aff[i] = a; else o.aff.splice(i, 1); return o; }
+  // {item, slot (worn in), usable, tries, cost, can, why, top (the price is at its highest), aff: [bonus], kinds: [{key, lo, hi}] every kind there is,
+  //  offer: null | {i, old, now: bonus, d}}; a bonus: {key, v, lo, hi, dmg, tough (shares it adds for this hero), d (the same as a score)}; offer.d: new less old
+  function reforgeView(S, id) {
+    var O = ownItem(S, id); if (!O) return null;
+    var it = O.it, L = ilvlOf(it), cl = baseClasses(D.BASES[it.base]), mine = !cl || cl.indexOf(S.cls) >= 0, slot = O.slot || it.slot, why = reforgeWhy(S, it);
+    function bonus(i, a) {
+      var r = affixRange(a[0], L), o = { key: a[0], v: a[1], lo: r[0], hi: r[1], dmg: 0, tough: 0, d: 0 };
+      if (mine) { var x = worthWith(S, withBonus(it, i, a), slot), y = worthWith(S, withBonus(it, i, null), slot); o.dmg = x.dmg / y.dmg - 1; o.tough = x.tough / y.tough - 1; o.d = 1000 * Math.log(x.dmg * x.tough / (y.dmg * y.tough)); }
+      return o;
+    }
+    var f = it.offer, old = f && bonus(f.i, it.aff[f.i]), now = f && bonus(f.i, f.aff);
+    return { item: it, slot: O.slot, usable: mine, tries: it.rf || 0, cost: reforgeCost(it), can: !why, why: why, top: 1 + C.rfStep * (it.rf || 0) >= C.rfTop,
+      aff: it.aff.map(function (a, i) { return bonus(i, a); }),
+      kinds: D.AFFIX_IDS.map(function (k) { var r = affixRange(k, L); return { key: k, lo: r[0], hi: r[1] }; }),
+      offer: f ? { i: f.i, old: old, now: now, d: now.d - old.d } : null };
+  }
+  function reforge(S, id, i) {
+    var O = ownItem(S, id); if (!O) return { ok: false, why: 'no item' };
+    var it = O.it, why = reforgeWhy(S, it); if (why) return { ok: false, why: why };
+    if (!it.aff[i]) return { ok: false, why: 'unknown' };
+    var cost = reforgeCost(it), pool = D.AFFIX_IDS.filter(function (k) { return !it.aff.some(function (a, j) { return j !== i && a[0] === k; }); });
+    S.coins -= cost;
+    it.offer = { i: i, aff: rollAffix(S, rPick(S, pool), ilvlOf(it)) }; it.rf = (it.rf || 0) + 1;
+    var res = { ok: true, cost: cost, old: it.aff[i], now: it.offer.aff, events: [] };
+    ev(S, res.events, { type: 'reforge', id: it.id, item: it.name, old: bonusText(res.old), now: bonusText(res.now), coins: cost });
+    return res;
+  }
+  // take the offered bonus, or keep the old one
+  function reforgeAnswer(S, id, take) {
+    var O = ownItem(S, id); if (!O) return { ok: false, why: 'no item' };
+    var it = O.it, f = it.offer; if (!f) return { ok: false, why: 'unknown' };
+    var old = it.aff[f.i]; delete it.offer;
+    var res = { ok: true, take: !!take, old: old, now: f.aff, events: [] };
+    if (take) { it.aff[f.i] = f.aff; if (O.slot) clampVitals(S); log(S, 'Reforged the ' + it.name + ': ' + bonusText(old) + ' became ' + bonusText(f.aff) + '.'); }
+    ev(S, res.events, { type: 'reforged', id: it.id, item: it.name, take: res.take, old: bonusText(old), now: bonusText(f.aff) });
+    return res;
+  }
+
+  // ---- Lessons: coins for a trade's XP, a few a real day (2026-12-24) ----------------------------------
+  // What an hour of a trade's own work brings at a level, with the best tool of the level and no other help: the best recipe or node, the time for its goods
+  // counted (gathered or won; what refining them in the same trade gives is counted too).
+  var tradeHour = {};
+  function plainTime(trade, L, req) { var T = D.TRADES[trade], t = T.kind === 'gather' ? C.gatherTime * Math.pow(C.toolMult, D.tierFor(L) - 1) : C.craftTime; return t / (1 + C.tradeSpeedPerLvl * Math.max(0, L - req)); }
+  function goodsTime(key, L, trade) {   // [seconds, XP in the trade] for one of a bag key
+    var N = D.NODES[key], R = D.RECIPES[key], M = D.MATS[key];
+    if (N) return [plainTime(N.trade, L, N.lvl), 0];
+    if (M.kind === 'gem') return [plainTime('mining', L, D.TIERS[M.tier - 1].lvl) / C.gemChance, 0];
+    if (R && R.out === key) return recipeTime(R, L, trade);
+    return [M.kind === 'ess' ? C.lessonEss : C.lessonGood, 0];
+  }
+  function recipeTime(R, L, trade) {
+    var t = plainTime(R.trade, L, R.lvl), x = R.trade === trade ? recipeXp(R) * (R.burn ? 1 - Math.max(0, C.burnBase - C.burnPerLvl * Math.max(0, L - R.lvl)) / 2 : 1) : 0;
+    for (var k in R.ins) { var g = goodsTime(k, L, trade); t += R.ins[k] * g[0]; x += R.ins[k] * g[1]; }
+    return [t, x];
+  }
+  function tradeXpHour(trade, L) {
+    var key = trade + L, best = 0, k, g; if (tradeHour[key]) return tradeHour[key];
+    if (D.TRADES[trade].kind === 'gather') { for (k in D.NODES) if (D.NODES[k].trade === trade && D.NODES[k].lvl <= L) best = Math.max(best, C.gatherXp * foeXp(D.NODES[k].lvl) / plainTime(trade, L, D.NODES[k].lvl)); }
+    else for (k in D.RECIPES) if (D.RECIPES[k].trade === trade && D.RECIPES[k].lvl <= L) { g = recipeTime(D.RECIPES[k], L, trade); best = Math.max(best, g[1] / g[0]); }
+    return (tradeHour[key] = best * 3600);
+  }
+  function lessonsLeft(S) { var o = S.lessons; return Math.max(0, C.lessonDay - (o && o.day === dayKey(S) ? o.n : 0)); }
+  // {trade, master, xp (what the trade can still take under its cap), cost, left, day (lessons a day), resetsIn, can, why: cap | lessons | coins}
+  function lessonView(S, trade) {
+    var T = S.trades[trade]; if (!T || !D.TRADES[trade]) return null;
+    var cap = Math.min(C.maxLevel, tradeCap(S)), room = -T.xp, l, c = C.lessonHours * D.coinHour(S.hero.lvl), left = lessonsLeft(S), capped = T.lvl >= cap;
+    for (l = T.lvl; l < Math.min(cap + 1, C.maxLevel); l++) room += tradeXpToNext(l);
+    var cost = Math.round(c / 50) * 50, why = capped ? 'cap' : !left ? 'lessons' : S.coins < cost ? 'coins' : null;
+    return { trade: trade, master: D.MASTERS[trade], xp: capped ? 0 : Math.round(Math.min(room, C.lessonXpHours * tradeXpHour(trade, T.lvl))), cost: cost, left: left, day: C.lessonDay,
+      resetsIn: dayLeft(S), can: !why, why: why };
+  }
+  function lesson(S, trade) {
+    var V = lessonView(S, trade); if (!V) return { ok: false, why: 'unknown' };
+    if (V.why) return { ok: false, why: V.why };
+    var E = [], l0 = S.trades[trade].lvl, res = { ok: true, trade: trade, xp: V.xp, cost: V.cost, left: V.left - 1, events: [] };
+    S.coins -= V.cost; S.lessons = { day: dayKey(S), n: C.lessonDay - V.left + 1 };
+    ev(S, res.events, { type: 'lesson', trade: trade, master: V.master, xp: V.xp, coins: V.cost, left: res.left });
+    log(S, 'Lesson from the ' + V.master + ': +' + V.xp + ' ' + D.TRADES[trade].name + ' XP for ' + V.cost + ' coins.');
+    gainTradeXp(S, E, trade, V.xp);   // (its 'tradeXp' event stands for work done: left out)
+    E.forEach(function (e) { if (e.type !== 'tradeXp') res.events.push(e); });
+    res.levels = S.trades[trade].lvl - l0;
+    return res;
   }
 
   // ---- The house (v3, D.ROOMS) ---------------------------------------------------------------------
@@ -2384,7 +2485,8 @@
     price = Math.round(+price);
     if (!(price > 0)) return { ok: false, why: 'price' };
     if (mkOpen(S) >= C.mkMaxOrders) return { ok: false, why: 'full' };
-    var it = S.items.splice(i, 1)[0], M = S.realm.market, fair = gearFair(S, it), r = price / fair, gid = M.nextId++;
+    var it = S.items.splice(i, 1)[0], M = S.realm.market; delete it.offer;   // (a reforging offer lapses)
+    var fair = gearFair(S, it), r = price / fair, gid = M.nextId++;
     var delay = (1800 + 5400 * hr(S.realm.seed, 32, gid, 0)) * (r <= 1 ? Math.max(0.3, r) : 1 + 6 * (r - 1));
     var G = { id: gid, item: it, price: price, fair: fair, at: S.realm.t, sellAt: r <= C.mkGearTop ? Math.round(S.realm.t + delay) : null, until: S.realm.t + C.mkListHours * 3600 };
     M.gear.push(G);
@@ -2771,10 +2873,12 @@
       log(S, 'All daily tasks done (streak ' + Dd.streak + ', +' + bonus + ' guild tokens).');
     }
   }
+  // seconds to the next real day
+  function dayLeft(S) { var local = S.realm.wall - S.realm.tz * 60000; return Math.round(((Math.floor(local / 86400000) + 1) * 86400000 - local) / 1000); }
   function dailyView(S) {
-    var Dd = S.realm.daily, R = S.realm, local = R.wall - R.tz * 60000;
+    var Dd = S.realm.daily;
     return { day: Dd.day, streak: Dd.streak, best: Dd.best, allDone: Dd.tasks.length > 0 && Dd.tasks.every(function (x) { return x.done; }),
-      resetsIn: Math.round(((Math.floor(local / 86400000) + 1) * 86400000 - local) / 1000), streakBonus: Math.min(Dd.streak + 1, C.dailyStreakMax),
+      resetsIn: dayLeft(S), streakBonus: Math.min(Dd.streak + 1, C.dailyStreakMax),
       tasks: Dd.tasks.map(function (T) { return { id: T.id, text: T.text, have: Math.min(T.n, T.done ? T.n : dailyStat(S, T) - T.base), need: T.n, done: T.done, coins: T.coins, tokens: T.tokens }; }) };
   }
 
@@ -3134,6 +3238,8 @@
     talentView: talentView, learnTalent: learnTalent, resetTalents: resetTalents, respecCost: respecCost, talentPoints: talentPoints,
     levelTalentPoints: levelTalentPoints, talentAuto: talentAuto, talentFx: talentFx, validBuild: validBuild,
     temperView: temperView, temper: temper, honeView: temperView, hone: temper,
+    reforgeView: reforgeView, reforge: reforge, reforgeAnswer: reforgeAnswer, reforgeCost: reforgeCost, bonusText: bonusText,
+    lessonView: lessonView, lesson: lesson, tradeXpHour: tradeXpHour,
     houseView: houseView, buildRoom: buildRoom, houseFx: houseFx, bagSize: bagSize, offlineCap: offlineCap, offlineBase: offlineBase, heroXpMul: heroXpMul,
     saveLoadout: saveLoadout, applyLoadout: applyLoadout, deleteLoadout: deleteLoadout, setAutoLoadout: setAutoLoadout, loadoutView: loadoutView,
     // v4: the simulated realm
