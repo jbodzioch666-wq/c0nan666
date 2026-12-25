@@ -25,4 +25,7 @@
 - `fight_vow.js` (the Vowblade) and `fight_lantern.js` (the Lanternbearer): the same way and from the same two packs (Quaternius, **CC0 1.0**): **Sword_Regular_Combo**, **Sword_Heavy_Combo**, **Idle_Shield_Loop**, and for the Vowblade
   **Sword_Attack**; recipes `clips/fight_vow.json`, `clips/fight_lantern.json`. The left arm, steps and timing are made, as are the lantern's lift and the breath (`fight3d.js`).
 
+- `fight_stalker.js` (the Stalker's guard and shots): made by `tools/afk-motion/bows.py` from take 79_86 ("shooting bow and arrow") of the **CMU** database, on the same terms as the CMU takes above. Recorded: hips, chest, head, the string arm's way
+  between quiver and bow, the side of that elbow. Made (`tools/afk-motion/clips/fight_stalker.json`, `fight_bow3d.js`): the guard, the bow arm, the steps, the timing, and all that hangs on bow and string (the performer had none). Flinch and lean: `fight3d.js`.
+
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

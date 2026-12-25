@@ -215,3 +215,14 @@ the takes `guard`, `cut`, `back`, `over`, `bash`), the Vowblade and the Lanternb
 - `far` / `go` (written by blows.py): the hero's step grows up to 1.45 times (the bash 1.2) to bring the blade to a foe further off.
 - What went wrong: a wrist out of the arm's reach straightens the elbow and the arm flips (`wristIn`); an elbow kept as a point is singular when the arm passes it: keep it as a swivel angle; work3d.js sets the hips' z back
   each frame, so the feet slid until it left that to fight3d.js; the forearm may swing 0.45 rad in the shield's straps, or the shield tips with every move of the arm.
+
+### An archer (fight_bow3d.js, bows.py; the Stalker, 2026-12-25)
+
+A row with `bow: true` gives both arms, bow, string and arrow to `afk/src/fight_bow3d.js`. One line rules the shot, from the corner of the jaw (`ANCHOR`) to the foe: the arrow lies on it, the bow stands across it, the string hand is worked out from the
+nock, the string is drawn to that hand, and the arrow that flies starts where the nocked one lay. The clip (`python -P bows.py clips/fight_stalker.json`) only says how far each stage is (channel `bw`: aim, hold, draw, quiver, pull, rock, slip) and carries
+the recorded body: CMU 79_86, an archer without a bow.
+
+- The loose is time 0; the next arrow is fetched in the recovery (`grab`, `nock`, `free`). `strike` measures the time since the last shot and first quickens the way to the quiver and back (up to 2.3 times), then the draw (up to 1.45).
+- Look: `node fight.js strips|close OUTDIR --cls=stalker --takes=shot,step,snap,aimed --at=-0.3,-0.02,0.6`; `measure` adds `bow` {line: radians between arrow and foe, drawn, leap: the arrow's greatest turn a frame, gaps}.
+- What went wrong: with the nock level with the grip the arrow pointed flat until full draw (it is nocked as high as it lies on the hand); an elbow pole close to the line shoulder - hand turned the arm round at the ear; the arrow, going straight from
+  "out to her right" to "at the foe", turned about in one frame (her side is to the foe: it goes round before her). DC3D turns the bow upright at the draw: `bowPiv.userData.xbAim` overrides that.

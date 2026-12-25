@@ -1012,6 +1012,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - Casters (Pyromancer hurl, thrust, `cinder`, swat; Hexbinder circle, claw, jab): `casts` are played in turn by `AFKFight.cast(fig, special)` -> seconds to the release (null: DC3D's cast); fx3d.js gathers the fire or the curse for so
       long at the staff's ember or the wand's tip (`fit.weapon.ember`; opts `charge`, `size`, `pull`). `blows` is the strike without mana. `round`: the hand turns about the handle to where the wrist bends least; `clear`: a staff's ends
       stay over the floor.
+    - `fight_bow3d.js` (AFKFightBow; a row with `bow: true`: the Stalker): bow, string, arrow and both arms. One line from the corner of the jaw (`ANCHOR`) to the foe rules the shot; the string hand is worked out from the nock, the arrow
+      that flies starts where the nocked one lay (`loose`). Clip by `tools/afk-motion/bows.py` (CMU 79_86; shot, step, snap, `aimed`); its channel `bw` says how far each stage is. `CANT` leans the bow so the string clears a chest: look at
+      it for a new body. `dodge: true`: she leans off a foe's miss. `hero-body-stalker` switches her own motion off (`AFKFight.off`) to check DC3D's clip.
     - Test: `fight-motion --cls=...` (default warden; 25-50 s a class); a new class needs its line in `FIGHTERS` or `FIGHT_CASTERS`. `tools/afk-motion/gap.js <cls> <zone:foe>,...`: how near a blow comes to the foe. `hands-fight --cls=hex` fails
       on the wand's grip and the open hand in the fall: known, in WEAK_SPOTS.
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"

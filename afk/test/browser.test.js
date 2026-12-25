@@ -1980,6 +1980,7 @@ test('hero-body-stalker', async () => {
   // (the clip stepped by hand with the clock stopped; a frame between steps lets the body bend the limbs to the draw)
   const draw = await page.evaluate(async () => {
     const f = __afk.scene.heroFig, B = f.afkBody, piv = f.h.e.rig.bowPiv, out = [], frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    AFKFight.off = true; for (let k = 0; k < 40; k++) await frame();   // (DC3D's own clip: her own shot is fight-motion's)
     __afk.timeScale = 0; f.h.play('attack');
     for (let k = 0; k < 20; k++) { f.h.update(0.03); await frame(); out.push([+(piv.userData.drawK || 0).toFixed(3), +B.bow.bw.tipT.x.toFixed(4)]); }
     __afk.timeScale = 1; return out;
@@ -1992,9 +1993,11 @@ test('hero-body-stalker', async () => {
     ar.traverse((m) => { if (m.isMesh) { if (m.name === 'afkGear:stalker_arrow') own = m; else if (m.layers.mask === 1) dc++; } });
     __afk.timeScale = 0; f.h.play('attack');
     for (let k = 0; k < 14; k++) { f.h.update(0.03); await frame(); if (own && ar.visible) { own.updateWorldMatrix(true, false); const b = own.geometry.boundingBox; len.push(+new T.Vector3(0, b.max.y, 0).applyMatrix4(own.matrixWorld).distanceTo(new T.Vector3(0, b.min.y, 0).applyMatrix4(own.matrixWorld)).toFixed(4)); } }
-    __afk.timeScale = 1; return { own: !!own, dc, len };
+    AFKFight.off = false; __afk.timeScale = 1; return { own: !!own, dc, len };
   });
   check(arrow.own && arrow.dc === 0 && arrow.len.length > 2 && Math.max(...arrow.len) - Math.min(...arrow.len) < 0.002, 'the nocked arrow ' + JSON.stringify(arrow));
+  // (her own shot: drawn to the jaw, the same string and arrow, the limbs bent with it)
+  await waitFn(page, () => { const i = AFKFight.info(__afk.scene.heroFig); return i && i.w === 1 && i.bow && i.bow.on && i.bow.arrow && i.bow.draw > 0.8 && __afk.scene.heroFig.afkBody.bow.bw.top.visible; }, null, 20000);
   await sleep(500);
   await page.screenshot({ path: path.join(SHOTS, '70-body-stalker.png') });
   check(sb.pet && sb.petShown, 'the companion is not beside the stalker ' + JSON.stringify([sb.pet, sb.petShown]));
@@ -2450,6 +2453,7 @@ const FIGHTERS = {
   warden: { takes: ['cut', 'over', 'back', 'bash'], shield: 1, face: 1.0 },
   vow: { takes: ['swing', 'smash', 'back', 'judge'], shield: 1, face: 1.25, secs: 20 },
   lantern: { takes: ['strike', 'back', 'sweep', 'smite'], lamp: 1 },
+  stalker: { takes: ['shot', 'step', 'snap', 'aimed'], bow: 1 },
 };
 // the casters (FIGHT_CASTERS): what they cast and strike with, how near the weapon may come to the trunk's and the head's own round (metres; the staff's foot lies along the robe's front), and how near to what the other hand holds
 const FIGHT_CASTERS = {
@@ -2460,7 +2464,7 @@ test('fight-motion', async () => {
   await ensure(); const { SETUP, MEASURE, DRY: MEASURE_DRY } = require('../../tools/afk-motion/fightmeasure.js'), bad = [], rows = [], ALL = (opt('cls') || 'warden').split(','), CLS = ALL.filter((c) => FIGHTERS[c]);
   const start = async (cls, tier) => {
     await page.evaluate(([cls, tier]) => { __afk.newGame({ name: 'Blade', cls, seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(12, tier * 8)); __afk.grantGear(tier, 2); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood', foe: 0, elite: 'never' }); __afk.timeScale = 1; }, [cls, tier]);
-    await waitStage(page, true); await waitFn(page, () => { const i = __afk.scene.info(); return i.heroBody !== 'dc3d' && !i.heroPending && i.heroGear && i.heroGear.weapon; }, null, 60000);
+    await waitStage(page, true); await waitFn(page, () => { const i = __afk.scene.info(); return i.heroBody !== 'dc3d' && !i.heroPending && i.heroGear && (i.heroGear.weapon || i.heroGear.bow); }, null, 60000);
     if (await page.evaluate((c) => !!AFKFight.ROWS[c], cls)) await waitFn(page, (F) => { const i = AFKFight.info(__afk.scene.heroFig), g = __afk.scene.info().heroGear; return i && i.ready && (!F.shield || g.shield) && (!F.lamp || g.censer); }, FIGHTERS[cls] || {}, 60000);
     await page.evaluate(SETUP);
   };
@@ -2482,10 +2486,11 @@ test('fight-motion', async () => {
   for (const cls of CLS) for (const tier of TIERS) for (const haste of tier === TIERS[0] ? [1, 1.9] : [1]) {
     const F = FIGHTERS[cls]; await start(cls, tier); const m = await page.evaluate(MEASURE, [F.secs || 14, haste]), who = cls + ' T' + tier + (haste > 1 ? ' hasted' : ''), no = (ok, what) => { if (!ok) bad.push(who + ' ' + what + ' ' + JSON.stringify(m.at)); };
     for (const k of F.takes) no(m.blows[k] > 0, 'never struck: ' + k);
-    no(m.fistR < 0.01 && m.fistL < 0.01, 'a fist off its place ' + m.fistR + ' ' + m.fistL); no(m.slipR < 0.01 && (!F.shield || m.slipL < 0.01), 'a hand slips on what it holds ' + m.slipR + ' ' + m.slipL);
-    no(m.elbowMin > 0.35 && m.elbowMax < 2.6, 'elbow ' + m.elbowMin + ' ' + m.elbowMax); no(m.feet < 0.02, 'a planted foot slides ' + m.feet);
+    no(m.fistR < 0.01 && m.fistL < 0.01, 'a fist off its place ' + m.fistR + ' ' + m.fistL); if (!F.bow) no(m.slipR < 0.01 && (!F.shield || m.slipL < 0.01), 'a hand slips on what it holds ' + m.slipR + ' ' + m.slipL);
+    no(m.elbowMin > (F.bow ? 0.17 : 0.35) && m.elbowMax < 2.6, 'elbow ' + m.elbowMin + ' ' + m.elbowMax); no(m.feet < 0.02, 'a planted foot slides ' + m.feet);
     for (const k in m.turn) no(m.turn[k] < 0.75, k + ' leaps ' + m.turn[k]);
-    no(m.swordBody > 0.03 && !m.through, 'the blade in him or in the shield ' + m.swordBody + ' ' + m.through); if (F.shield) no(m.face < F.face, 'the shield turned off the foe ' + m.face); if (F.lamp) no(m.maceLamp > 0.02 && m.legLamp > 0.03, 'the weapon or a leg in the lantern ' + m.maceLamp + ' ' + m.legLamp); no(m.ms < 0.3, 'dear: ' + m.ms + ' ms');
+    if (F.bow) { const w = m.bow; no(w.fingers < 0.005 && w.grip < 0.01, 'string or bow out of the hands ' + w.fingers + ' ' + w.grip); no(w.line < 0.03, 'the arrow points past the foe ' + w.line); no(w.drawn > 0.28, 'hardly drawn ' + w.drawn); no(w.armMax < 2.75, 'the bow arm locked ' + w.armMax); no(w.leap < 0.95, 'the arrow leaps ' + w.leap); no((w.shared || 0) <= w.shots / 3, 'too many shots on one arrow ' + w.shared + ' of ' + w.shots); no(w.dueMax < 1.3 && w.dueMin >= 0.4, 'the loose too late or at once ' + w.dueMin + ' ' + w.dueMax); }
+    else no(m.swordBody > 0.03 && !m.through, 'the blade in him or in the shield ' + m.swordBody + ' ' + m.through); if (F.shield) no(m.face < F.face, 'the shield turned off the foe ' + m.face); if (F.lamp) no(m.maceLamp > 0.02 && m.legLamp > 0.03, 'the weapon or a leg in the lantern ' + m.maceLamp + ' ' + m.legLamp); no(m.ms < 0.3, 'dear: ' + m.ms + ' ms');
     rows.push(who + ' ' + JSON.stringify(m.blows) + ' sword hand ' + m.turn.handR + ' rad a frame, ' + m.ms + ' ms');
   }
   // a stalled frame in the middle of a blow, the clock stopped, the fall out of his own pose, and the clip gone: DC3D's swing
@@ -2495,8 +2500,8 @@ test('fight-motion', async () => {
     o.found = I().take; const t0 = I().t; s.frame(0.5); o.jump = +(I().t - t0).toFixed(3); let a = q(), t = I().t; for (let i = 0; i < 5; i++) s.frame(0); o.still = +(I().t - t).toFixed(4); o.stillTurn = +q().angleTo(a).toFixed(4);
     for (let i = 0; i < 90; i++) W.step();
     AFKFight.off = true; for (let i = 0; i < 40; i++) W.step(); o.off = !I() || I().w === 0; n = 0; while (n++ < 400 && f.h.state !== 'attack') W.step(); o.old = f.h.state; AFKFight.off = false; for (let i = 0; i < 60; i++) W.step(); o.on = I().w;
-    f.h.play('death', { dmg: 5, maxHp: 10 }); for (let i = 0; i < 100; i++) s.frame(0.02); const v = f.h.e.rig.torso.getWorldPosition(new THREE.Vector3()); o.fall = +(v.y - f.h.object3D.position.y).toFixed(2); o.w = f.fight ? f.fight.w : 0; f.h.reset(); f.h.play('idle'); __afk.timeScale = 1; return o; }, FIGHTERS[CLS[CLS.length - 1]].takes[0]);
-  if (!(r.found === FIGHTERS[CLS[CLS.length - 1]].takes[0] && r.jump >= 0 && r.jump < 0.09 && r.still === 0 && r.stillTurn < 0.001 && r.off && r.old === 'attack' && r.on === 1 && r.fall < 0.4 && r.w === 0)) bad.push('stall, stop, fallback or fall ' + JSON.stringify(r));
+    f.h.play('death', { dmg: 5, maxHp: 10 }); for (let i = 0; i < 100; i++) s.frame(0.02); const v = f.h.e.rig.torso.getWorldPosition(new THREE.Vector3()); o.fall = +(v.y - f.h.object3D.position.y).toFixed(2); o.w = f.fight ? f.fight.w : 0; o.own = !!(f.h.e.rig.bowPiv && f.h.e.rig.bowPiv.userData.xbAim); f.h.reset(); f.h.play('idle'); __afk.timeScale = 1; return o; }, FIGHTERS[CLS[CLS.length - 1]].takes[0]);
+  if (!(r.found === FIGHTERS[CLS[CLS.length - 1]].takes[0] && r.jump >= 0 && r.jump < 0.09 && r.still === 0 && !r.own && r.stillTurn < (FIGHTERS[CLS[CLS.length - 1]].bow ? 0.02 : 0.001) && r.off && r.old === 'attack' && r.on === 1 && r.fall < 0.4 && r.w === 0)) bad.push('stall, stop, fallback or fall ' + JSON.stringify(r));
   await page.evaluate((c) => { window.__row = AFKFight.ROWS[c]; delete AFKFight.ROWS[c]; }, CLS[0]); await start(CLS[0], 5); const v = await page.evaluate((c) => { let n = 0; const f = __afk.scene.heroFig; while (n++ < 900 && f.h.state !== 'attack') __F.step(); __afk.timeScale = 1; AFKFight.ROWS[c] = window.__row; return { state: f.h.state, own: !!f.fight }; }, CLS[0]); if (v.state !== 'attack' || v.own) bad.push('a class without a row is not as before ' + JSON.stringify(v));
   notes.push('fight-motion: ' + rows.join('; ') + '; ' + JSON.stringify(r)); check(!bad.length, bad.join(' | '));
 });

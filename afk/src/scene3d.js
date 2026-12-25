@@ -640,12 +640,14 @@
       return play(pet, pet.ghost && (pet.h.anims || []).indexOf('cast') >= 0 ? 'cast' : 'attack');
     }
     function heroShot(e) {
-      var rel = Tm < (hero ? hero.busyTo : 0) ? 0.1 : play(hero, 'attack');
-      var flight = 0.22;
+      var flight = 0.22, own = FG && hero && hero.ready && alive(hero) ? FG.strike(hero, e.special, 0, aimAt) : null, rel;   // (an archer's own shot, fight_bow3d.js)
+      if (own != null) { if (Tm >= hero.busyTo) play(hero, 'attack'); hero.busyTo = Tm + own; rel = own; }
+      else rel = Tm < (hero ? hero.busyTo : 0) ? 0.1 : play(hero, 'attack');
       later(Tm + rel, function () { fireArrow(flight, e.special === 'Aimed Shot'); });
       if (SN) SN.bow(rel, pan(hero));
       return rel + flight;
     }
+    function aimAt(out) { if (!foe || !foe.ready || foe.dead) return false; var fp = foe.h.object3D.position; out.set(fp.x - figR(foe) * 0.4, figH(foe) * 0.55 + (foe.h.lift || 0), fp.z); return true; }
     function fireArrow(dur, aimed) {
       if (!hero || !foe) return;
       // (the set's own arrow when the body brings one, else DC3D's)
@@ -656,15 +658,17 @@
       a.busy = true; a.t0 = Tm; a.dur = dur; a.aimed = aimed; a.g.visible = true;
       a.from = new T.Vector3(hp.x + 0.25, figH(hero) * 0.66, hp.z);
       a.to = new T.Vector3(fp.x - figR(foe) * 0.4, figH(foe) * 0.55 + (foe.h.lift || 0), fp.z);
+      // (from the string she let go, on along its own line)
+      var FB = window.AFKFightBow, len = FB ? FB.loose(hero, a.from, tmpV) : 0; a.straight = len > 0; if (len > 0) a.from.addScaledVector(tmpV, len / 2);
     }
     function updateArrows() {
       for (var i = 0; i < arrows.length; i++) {
         var a = arrows[i]; if (!a.busy) continue;
         var u = (Tm - a.t0) / a.dur;
         if (u >= 1) { a.busy = false; a.g.visible = false; continue; }
-        var x = a.from.x + (a.to.x - a.from.x) * u, y = a.from.y + (a.to.y - a.from.y) * u + Math.sin(u * Math.PI) * 0.08, z = a.from.z + (a.to.z - a.from.z) * u;
+        var x = a.from.x + (a.to.x - a.from.x) * u, y = a.from.y + (a.to.y - a.from.y) * u + (a.straight ? 0 : Math.sin(u * Math.PI) * 0.08), z = a.from.z + (a.to.z - a.from.z) * u;
         a.g.position.set(x, y, z);
-        tmpV.set(a.to.x - a.from.x, (a.to.y - a.from.y) + Math.cos(u * Math.PI) * 0.25, a.to.z - a.from.z).normalize();
+        tmpV.set(a.to.x - a.from.x, (a.to.y - a.from.y) + (a.straight ? 0 : Math.cos(u * Math.PI) * 0.25), a.to.z - a.from.z).normalize();
         D3.aim(a.g, tmpV);
         if (a.aimed) BU.burst(x, y, z, 0xffd878, 3, 0.2);
       }
@@ -760,7 +764,7 @@
         case 'cast': d = heroCast(e); last.hero = { t: e.t, at: Tm + d, how: e.hex ? 'hex' : 'cast' }; break;
         case 'special': special(e); break;
         case 'hit': case 'crit': case 'miss': case 'block':
-          if (FG && e.target === 'hero' && e.type !== 'miss') FG.react(hero, e.type === 'block' ? 'block' : 'hurt', blowAt(e.who, e) - Tm);
+          if (FG && (e.target === 'hero' || e.type === 'miss' && e.who === 'foe')) FG.react(hero, e.type === 'block' ? 'block' : e.type === 'miss' ? 'dodge' : 'hurt', blowAt(e.who, e) - Tm);
           (function (ev) { later(blowAt(ev.who, ev) + (ev.hand === 'breath' ? (breathIn(ev) && 0.6) : 0), function () { showHit(ev); }); })(e);
           break;
         case 'stagger': f = foe; later(blowAt('hero', e) + 0.05, function () { float(at(f, 1.0), 'Staggered', 'call small'); }); break;

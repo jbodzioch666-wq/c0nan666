@@ -714,8 +714,8 @@
         if (!H) return;
         var W = H.work || H.hold; if (down && W && (W.drops || i && B.haft)) W = null;
         // (a bow's string: the drawing fingers hooked on it while it is drawn, the hand's bone moved so the string lies in them)
-        var dk = !i && B.bow && !down ? Math.min(1, (B.bow.bw.piv.userData.drawK || 0) / 0.25) : 0; if (dk > 0) { if (B.bow.bw.piv.userData.loosed) dk = 0; else W = H.hook || (H.hook = gripRod(H, 0.005)); }
-        H.bone.position.set(0, 0, 0); if (dk > 0) H.bone.position.set(-W.c.x, -0.04 - W.c.y, -W.c.z).multiplyScalar(dk);
+        var dk = !i && B.bow && !down && B.hookK == null ? Math.min(1, (B.bow.bw.piv.userData.drawK || 0) / 0.25) : 0; if (dk > 0) { if (B.bow.bw.piv.userData.loosed) dk = 0; else W = H.hook || (H.hook = gripRod(H, 0.005)); }
+        H.bone.position.set(0, 0, 0); if (!i && B.hookK != null && !down) { dk = B.hookK; var hk = H.hook || (H.hook = gripRod(H, 0.005)); W = dk > 0.5 ? hk : null; H.bone.position.set(-hk.c.x, -0.04 - hk.c.y, -hk.c.z).multiplyScalar(dk); } else if (dk > 0) H.bone.position.set(-W.c.x, -0.04 - W.c.y, -W.c.z).multiplyScalar(dk);
         var q = W ? W.q : st === 'work' && H.laid || H.ease; H.want = W;
         for (var j = 0; j < 15; j++) H.fb[j].quaternion.slerp(q[j], k);
         if (i && B.bow && W && !H.work) {
@@ -1939,7 +1939,7 @@
       if (B.e && B.e.holder) B.e.holder.traverse(function (m) { fallEnd(m); if (m.userData.afkHid) { m.layers.set(0); m.userData.afkHid = false; } if (m.userData.afkUnseen) { m.visible = true; m.userData.afkUnseen = false; } });
       if (B.tomeWas) { B.tomeWas.r.tome = B.tomeWas.tome; B.tomeWas = null; }
       if (B.headBoxOf) { delete B.headBoxOf.afkHeadBox; delete B.headBoxOf.afkTuck; delete B.headBoxOf.afkAnkleY; delete B.headBoxOf.afkHands; delete B.headBoxOf.afkApron; delete B.headBoxOf.afkHeadPts; delete B.headBoxOf.afkFist; B.headBoxOf = null; }
-      freeOwn(B);
+      freeOwn(B); if (B.bowOn) window.AFKFightBow.clear(B);
       if (B.bow && B.bow.at) B.bow.bw.piv.position.copy(B.bow.at);
       if (B.twoWas) { var tr = B.twoWas.r; tr.twoHand = B.twoWas.twoHand; tr.grip2 = B.twoWas.grip2; tr.swing = B.twoWas.swing; tr.g2 = null; tr.g2arm = null; B.twoWas = null; }
     }
@@ -1991,8 +1991,11 @@
       if (B) {
         downHid(B, !!DOWN[fig.h.state], dt || 0);
         if (!noPose) stance(fig, B, dt);
+        var FB = window.AFKFightBow; if (B.bowOn && !noPose) FB.clear(B);
         if (!noPose && fig.fight && window.AFKFight) window.AFKFight.pose(fig, B, dt, FAPI);   // (a class's own guard and blows: fight3d.js)
+        if (B.bow && FB && !noPose) B.hookK = FB.hook(fig, B, dt);   // (an archer's: the string and the arrow on the hands as posed, fight_bow3d.js)
         if (!B.hands.some(function (H) { return H && H.work; })) poseHands(B, fig.h.state, noPose ? null : dt);
+        if (B.bow && FB && !noPose) FB.strung(fig, B, dt);
         if (B.bow) { bowFlex(B, (B.bow.bw.piv.userData.drawK) || 0); }   // (not from ready(): DC3D has not posed again in between)
         // the hurt: a short warm tint over the colours (the plate and skin keep their light and shade; DC3D's own flash is a
         // white-out on its toon figures, and a glow lit the whole steel body red)
