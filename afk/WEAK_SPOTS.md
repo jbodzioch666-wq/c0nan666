@@ -537,3 +537,6 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Odd ones (foe_odd3d.js): killed in the middle of a blow the owl drops about a metre at once, and an octopus's arm ends may jump. The crab's feet still slide a little in the measuring tool (0.3 m a metre).
 - The scorpion's sting reaches along its back, not past its head (the tail is no longer). The remorhaz have no leg bones: they only ripple. The lich glides with little arm motion.
 - The forest wyrm no longer uses its breath. A snake finishes rising up to 0.6 s after it has come in, so a very early blow meets it still on the way up.
+- Two-legged ones (foe_folk3d.js): killed in the middle of a blow a foe straightens into the first pose of its fall in one frame (the head moves 14-47 cm). The hill giant and the stone giant start inside the picture's right edge at 1600x900.
+- The death knight's left hand is up to 6 cm off the haft, the tomb colossus's 3 cm; some wrists turn fast in a blow. The golems' left-hand punch ends 0.6-1.0 units before the hero's middle.
+- The kobold's tail or spear end dips into the floor for a moment as it comes in; xorn and vine horror jerk their short legs; stone golem and treant still slide a little.
