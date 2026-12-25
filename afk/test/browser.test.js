@@ -3606,6 +3606,37 @@ test('mob-folk', async () => {
   }
   notes.push('mob-folk: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
 });
+// four-legged beasts and dragons (foe_beast3d.js): feet that stay where they come down, three blows in turn that are nearest the hero when they land, a flinch and back, killed in a lunge it falls where it is; walking off
+test('mob-beast', async () => {
+  await ensure(); const bad = [], rows = [];
+  for (const [zone, foe, kit] of [['bramblewood', 0, 'wolf'], ['bramblewood', 2, 'bear'], ['bramblewood', 5, 'elk'], ['wyrmspine', 2, 'wyvern'], ['brinewrack', 4, 'hydra']]) {
+    await page.evaluate(([zone, foe]) => { __afk.newGame({ name: 'Beast', cls: 'warden', seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(5, AFK_DATA.ZONES.find((z) => z.id === zone).min)); AFK.setTask(__afk.state, { type: 'fight', zone, foe, elite: 'never' }); __afk.timeScale = 1; }, [zone, foe]);
+    await waitStage(page, true); await waitFn(page, () => { const f = __afk.scene.foeFig, i = __afk.scene.info(), a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; return f && f.ready && f.h.height > 0 && !f.walk && i.hero && i.hero.ready && !i.heroPending && AFKFoe.info(f); }, null, 40000);
+    const r = await page.evaluate(() => {
+      const S = __afk.scene, f = S.foeFig, F = AFKFoe, I = () => F.info(f), B = f.moves.my.all[0], o = {}, v = new THREE.Vector3(), step = () => S.frame(1 / 60); __afk.timeScale = 0;
+      const skin = () => { const L = []; f.h.object3D.updateMatrixWorld(true); f.h.object3D.traverse((m) => { if (!m.isMesh || !m.visible || !m.geometry.attributes.position) return; const n = m.geometry.attributes.position.count, k = Math.max(1, Math.floor(n / 400)); if (m.skeleton) m.skeleton.update(); for (let i = 0; i < n; i += k) { m.getVertexPosition(i, v); m.localToWorld(v); L.push(v.clone()); } }); return L; };
+      const near = () => Math.min(...skin().map((p) => Math.hypot(p.x, p.z - 0.25))), at = (j) => { j.updateWorldMatrix(true, false); return j.getWorldPosition(new THREE.Vector3()); };
+      // the sole's own points in the world while the foot is down: the lowest of them stands still
+      const soles = () => { f.h.object3D.updateMatrixWorld(true); return B.legs.map((L) => (L.pts || []).map((q) => q.j.localToWorld(q.v.clone()))); };
+      const walked = (n) => { let was = null, slip = 0, way = 0, low = 0, held = 0, x = f.h.object3D.position.x, steps = 0; const up = []; for (let i = 0; i < n; i++) { step(); const now = soles(), X = f.h.object3D.position.x; if (i > 2) way += Math.abs(X - x); x = X; now.forEach((q, k) => { const L = B.legs[k]; if (up[k] && !L.air) steps++; up[k] = !!L.air; if (L.air || !was || i < 4 || was.up[k]) return; held++; let z = 0; q.forEach((p, m) => { if (p.y < q[z].y) z = m; }); low = Math.min(low, q[z].y); slip += Math.hypot(q[z].x - was[k][z].x, q[z].z - was[k][z].z); }); was = now; was.up = up.slice(); } return { slip: +(slip / B.legs.length / Math.max(0.1, way)).toFixed(3), way: +way.toFixed(2), low: +low.toFixed(3), steps, held }; };
+      for (let i = 0; i < 90; i++) step(); o.kind = I().kind; o.kit = I().species;
+      f.walk = { t0: S.time, dur: 2.3 }; f.h.play('walk'); o.walk = walked(138); for (let i = 0; i < 90; i++) step();
+      o.blows = []; for (let k = 0; k < 4; k++) { const a = near(), t = F.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)), n = I().blow; let hit = 9; for (let i = 1; i <= Math.round((t + 0.1) * 60); i++) { step(); if (i / 60 > t - 0.1) hit = Math.min(hit, near()); } for (let i = 0; i < 90; i++) step(); o.blows.push([n, +t.toFixed(2), +(a - hit).toFixed(2), +F.busy(f).toFixed(2)]); }
+      const H = B.necks[0].head, h0 = at(H); F.react(f, 'crit', 0, 1); let far = 0; for (let i = 0; i < 18; i++) { step(); far = Math.max(far, at(H).distanceTo(h0)); } for (let i = 0; i < 80; i++) step(); o.flinch = +far.toFixed(3); o.back = +at(H).distanceTo(h0).toFixed(2);
+      const t0 = performance.now(); for (let i = 0; i < 600; i++) F.pose(f, 1 / 60); o.ms = +((performance.now() - t0) / 600).toFixed(3);
+      const t = F.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)); for (let i = 0; i < Math.round(t * 60); i++) step(); const b = at(B.body);
+      S.sync(Object.assign({}, __afk.view(), { foe: null, phase: 'loot' })); step(); const b1 = at(B.body); o.drop = +Math.hypot(b1.x - b.x, b1.z - b.z).toFixed(3); step(); o.left = F.info(f); o.state = f.h.state; let bad = 0; for (let i = 0; i < 60; i++) step(); for (const p of skin()) if (!Number.isFinite(p.x + p.y + p.z)) bad++; o.nan = bad; __afk.timeScale = 1; return o; });
+    const no = (ok, what) => { if (!ok) bad.push(zone + ':' + foe + ' ' + what); };
+    no(r.kind === 'beast' && r.kit === kit, 'moves as ' + r.kind + ' ' + r.kit); no(r.walk.slip < 0.1 && r.walk.low > -0.03 && r.walk.steps >= 4 && r.walk.held > 100, 'the walk ' + JSON.stringify(r.walk)); no(kit === 'hydra' || new Set(r.blows.map((b) => b[0])).size >= 3, 'always the same blow');
+    for (const b of r.blows) { no(b[1] >= 0.3 && b[1] <= 0.65, b[0] + ' lands after ' + b[1]); no(b[0] === 'buffet' || b[0] === 'fire' || b[2] > 0.12, b[0] + ' goes only ' + b[2] + ' at him'); no(!b[3], b[0] + ' does not end'); }
+    no(r.flinch > 0.02 && r.back < 0.25, 'the flinch ' + r.flinch + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.drop < 0.12, 'leaps ' + r.drop + ' as it dies'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
+    rows.push(zone + ':' + foe + ' ' + JSON.stringify(r));
+  }
+  // the Stalker's beast moves by the same rules
+  await page.evaluate(() => { __afk.newGame({ name: 'Beast', cls: 'stalker', seed: 7 }); AFK.setPet(__afk.state, 'bear'); AFK.guideHide(__afk.state, true); __afk.setLevel(5); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood', foe: 0, elite: 'never' }); window.__petBlows = []; const s = AFKFoe.strike; window.__petS = s; AFKFoe.strike = function (f, d) { const r = s(f, d); if (f && !f.v) window.__petBlows.push([(AFKFoe.info(f) || {}).species, r]); return r; }; });
+  await waitFn(page, () => { const a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; return window.__petBlows.length; }, null, 40000); const pet = await page.evaluate(() => { AFKFoe.strike = window.__petS; return window.__petBlows[0]; }); if (pet[0] !== 'bear' || !(pet[1] > 0.2)) bad.push('the companion ' + JSON.stringify(pet));
+  notes.push('mob-beast: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
+});
 
 // ------------------------------------------------------------------ run
 (async () => {
