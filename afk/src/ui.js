@@ -261,7 +261,7 @@
   function create(game) {
     var ui = {}, feed = [], marks = {}, portraits = {}, popAt = null;
     lookCls = function () { return game.state ? game.state.cls : null; };
-    var st8 = { page: 'combat', spot: {}, placeOff: null, inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon',
+    var st8 = { page: 'combat', spot: {}, show: {}, placeOff: null, inv: 'bag', log: 'all', mobile: 'tasks', count: 0, tier: {}, band: null, zone: null, roam: 'auto', bagTab: 'all', enchSlot: 'weapon',
       qband: null, qshow: {}, temper: 'weapon', trackHide: null, loMsg: null, rename: null, navShut: {}, who: false };
     var sig = { nav: '', card: '', guide: '', page: '', inv: '', log: '', track: '' };
     var el = {
@@ -277,7 +277,7 @@
       esc: esc, fmt: fmt, kv: kv, bar: bar, pct: pct, chance: chance, matIcon: matIcon, matName: matName, coinIcon: coinIcon, ico: ico, iconUrl: iconUrl, pageHead: pageHead,
       st8: st8, game: game, ui: ui, toast: toast, modal: modal, closePop: closePop, el: el, cap: cap, capWords: capWords, initials: initials, groupOf: groupOf, BAG_GROUPS: BAG_GROUPS,
       KIND_ORDER: KIND_ORDER, itemIcon: itemIcon, baseIcon: baseIcon, RARITY: RARITY, SLOT_NAME: SLOT_NAME, itemStatLines: itemStatLines, zoneName: zoneName,
-      titleSource: titleSource, statsHtml: statsHtml, tipOf: tipOfItem
+      titleSource: titleSource, statsHtml: statsHtml, tipOf: tipOfItem, fmtTime: fmtTime, foundIn: foundIn, foundFrom: foundFrom
     }) : null;
     ui.rx = RX;
     if ($('#tTokIco')) $('#tTokIco').innerHTML = matIcon('gtoken', 'sm');
@@ -417,6 +417,7 @@
     // look at a spot of the shown place (the arrows on the banner, a room's card)
     ui.placeSpot = function (id, spot) { st8.spot[id] = spot; st8.placeOff = null; ui.placeDirty = true; };
     ui.placeStep = function (d) {
+      if (RX && RX.show(game.state)) { RX.showStep(d); return; }
       var r = placeOf(); if (!r) return; var def = window.AFKPlaces.get(r.id), o = def.order || []; if (!o.length) return;
       var i = Math.max(0, o.indexOf(r.focus || def.first || o[0])); ui.placeSpot(r.id, o[(i + d + o.length) % o.length]);
     };
@@ -431,19 +432,39 @@
         if (small) y0 = Math.max(y0, Math.min(0.4, (q.bottom - b.top) / b.height));   // (a phone: the cards lie side by side along the top)
         else x0 = Math.max(x0, Math.min(0.45, (q.right - b.left + 8) / b.width));
       });
-      freeR = { x0: x0, x1: x1, y0: y0, y1: 0.93 }; return freeR;
+      var y1 = 0.93; if (capOn) { y1 = Math.max(0.4, (capEl.getBoundingClientRect().top - b.top) / b.height); if (!small) y0 = 0.03; }
+      freeR = { x0: x0, x1: x1, y0: y0, y1: y1 }; return freeR;
     };
     // the arrows over the banner with the spot's words between them
-    var navEl = null;
+    var navEl = null, capEl = null, capOn = false, stage = el.card.parentNode;
+    // the words of what the hall shows (realmui.js RX.caption) along the banner's foot: page text, always as large, always as high
+    function showCap(pv) {
+      var S = game.state, hall = !!(RX && pv && pv.mode === 'place' && pv.id === 'hall'), q = hall ? RX.show(S) : null, c = hall ? RX.caption(S) : null;
+      if (!c) { if (capOn) { capOn = false; freeAt = 0; capEl.style.display = 'none'; stage.classList.remove('show', 'capped'); sig.cap = ''; } return null; }
+      if (!capEl) { capEl = document.createElement('div'); capEl.className = 'showcap'; stage.appendChild(capEl); }
+      if (!capOn) { capOn = true; capEl.style.display = ''; } stage.classList.add('capped');
+      if (stage.classList.contains('show') !== !!q) { stage.classList.toggle('show', !!q); freeAt = 0; }
+      var h = '<div class="sct">' + esc(c.top || '') + '</div><div class="scn"><b>' + esc(c.name) + '</b>' + (c.tag ? '<em' + (c.on ? ' class="on"' : '') + '>' + esc(c.tag) + '</em>' : '') + '</div>' +
+        c.lines.map(function (t) { return t ? '<div class="scl">' + esc(t) + '</div>' : ''; }).join('') + (c.bar ? '<div class="scl scb"><i><u style="width:' + (c.bar[1] ? Math.min(100, c.bar[0] / c.bar[1] * 100) : 0).toFixed(1) + '%"></u></i>' + fmt(c.bar[0]) + ' / ' + fmt(c.bar[1]) + '</div>' : '');
+      if (sig.cap !== h) { sig.cap = h; capEl.innerHTML = h; var nm = capEl.querySelector('.scn'); if (nm.scrollWidth > nm.clientWidth) nm.classList.add('long'); }
+      // (its row or tile on the page is marked)
+      if (q) { var m = el.page.querySelector('.seen[data-show]'); if (!m || m.getAttribute('data-show') !== q.item.id) Array.prototype.forEach.call(el.page.querySelectorAll('[data-show]'), function (n) { n.classList.toggle('seen', n.getAttribute('data-show') === q.item.id); }); }
+      return q;
+    }
+    // a swipe across the banner goes through the pieces too
+    var swipe = null;
+    stage.addEventListener('pointerdown', function (e) { swipe = capOn && e.pointerType !== 'mouse' && !e.target.closest('button, .taskcard, .qtrack') ? [e.clientX, e.clientY, e.pointerId] : null; });
+    stage.addEventListener('pointerup', function (e) { if (!swipe || swipe[2] !== e.pointerId) return; var dx = e.clientX - swipe[0], dy = e.clientY - swipe[1]; swipe = null; if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy) * 1.4) ui.placeStep(dx < 0 ? 1 : -1); });
+    stage.addEventListener('pointercancel', function () { swipe = null; });
     function placeNav() {
       var pv = ui.viewPlace(); if (st8.page === 'house') markRoom(pv);
-      var def = pv && pv.mode === 'place' ? window.AFKPlaces.get(pv.id) : null, on = !!(def && def.order && def.order.length);
+      var q = showCap(pv), def = pv && pv.mode === 'place' ? window.AFKPlaces.get(pv.id) : null, on = !!(q || def && def.order && def.order.length);
       if (!on) { if (navEl) navEl.style.display = 'none'; return; }
       if (!navEl) {
         navEl = document.createElement('div'); navEl.className = 'placenav'; navEl.innerHTML = '<button data-d="-1" title="Previous (left arrow)" aria-label="Previous">&#8249;</button><span></span><button data-d="1" title="Next (right arrow)" aria-label="Next">&#8250;</button>';
         navEl.addEventListener('click', function (e) { var b = e.target.closest('[data-d]'); if (b) ui.placeStep(+b.getAttribute('data-d')); }); el.card.parentNode.appendChild(navEl);
       }
-      navEl.style.display = ''; var f = pv.focus || def.first || def.order[0], t = def.label ? def.label(f, ui.placeData(pv.id)) : '';
+      navEl.style.display = ''; var f = pv.focus || def.first, t = q ? (q.i + 1) + ' / ' + q.n : def.label ? def.label(f, ui.placeData(pv.id)) : '';
       if (sig.placeNav !== t) { sig.placeNav = t; navEl.children[1].textContent = t; }
     }
     // the card of the room the banner looks at is marked
@@ -464,7 +485,7 @@
     ui.page = function (name) {
       st8.bulk = null;
       if (!PAGE_NAME[name]) return;
-      st8.page = name; st8.placeOff = null; delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
+      st8.page = name; st8.placeOff = null; st8.show = {}; st8.showAt = performance.now(); delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
       st8.viewAt = Date.now();   // (the scene shows this page's place for a while: ui.viewPlace)
       if (st8.mobile !== 'tasks' && window.innerWidth <= 820) ui.mobile('tasks');
     };
@@ -815,18 +836,35 @@
     }
     function loadPortraits() {
       if (!game.foePortrait) return;
+      if (capOn || st8.page === 'collection') { restful(); return; }
       var nodes = el.page.querySelectorAll('.pt[data-pk]');
       Array.prototype.forEach.call(nodes, function (n) {
-        var pk = n.getAttribute('data-pk'); if (portraits[pk] || pending[pk]) return;
-        var o = defOfKey(pk); if (!o || !o.def) return;
+        drawPortrait(n.getAttribute('data-pk'));
+      });
+    }
+    // under the hall's showpieces the beasts' pictures come one at a time, those in view first, the others after six quiet seconds, and none while a piece is on its way (each is a tenth of a second's work)
+    var restAt = 0;
+    function restful() {
+      if (restAt) return;
+      restAt = setTimeout(function () {
+        restAt = 0; if (st8.page !== 'collection') return;
+        var still = performance.now() - (st8.showAt || 0); if (still < 1400) { restful(); return; }
+        var ns = Array.prototype.filter.call(el.page.querySelectorAll('.pt[data-pk]'), function (n) { var pk = n.getAttribute('data-pk'), o = !portraits[pk] && !pending[pk] && defOfKey(pk); return o && o.def; }); if (!ns.length) return;
+        var b = el.page.getBoundingClientRect(), v = ns.filter(function (n) { var q = n.getBoundingClientRect(); return q.bottom > b.top && q.top < b.bottom; })[0];
+        if (!v && still < 6000) { restful(); return; }
+        drawPortrait((v || ns[0]).getAttribute('data-pk')).then(restful, restful);
+      }, 120);
+    }
+    function drawPortrait(pk) {
+        if (portraits[pk] || pending[pk]) return Promise.resolve();
+        var o = defOfKey(pk); if (!o || !o.def) return Promise.resolve();
         pending[pk] = 1;
-        game.foePortrait(o.zone, o.def).then(function (c) {
+        return game.foePortrait(o.zone, o.def).then(function (c) {
           if (!c) return;
           try { portraits[pk] = c.toDataURL(); } catch (e) { return; }
           var ms = el.page.querySelectorAll('.pt[data-pk="' + pk + '"]');
           for (var i = 0; i < ms.length; i++) { var badge = ms[i].querySelector('.rb'); ms[i].innerHTML = '<img src="' + portraits[pk] + '" alt="">' + (badge ? badge.outerHTML : ''); }
         });
-      });
     }
 
     // hero page ---------------------------------------------------------------------------------------
@@ -1081,12 +1119,19 @@
     }
 
     // a room's card under the mouse (resting there a moment), or clicked, turns the banner to that room
-    var hovRoom = null, hovT = 0;
+    var hovRoom = null, hovT = 0, LISTED = { collection: 1, titles: 1, achievements: 1 }, coarse = !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
     el.page.addEventListener('mousemove', function (e) {
       var c = st8.page === 'house' && e.target.closest('.room'), id = c ? c.getAttribute('data-room') : null; if (id === hovRoom) return;
       hovRoom = id; clearTimeout(hovT); if (id) hovT = setTimeout(function () { if (hovRoom === id && st8.page === 'house' && st8.placeOff !== 'house') ui.placeSpot('house', id); }, 220);
     });
-    el.page.addEventListener('mouseleave', function () { hovRoom = null; clearTimeout(hovT); });
+    el.page.addEventListener('mouseleave', function () { hovRoom = null; clearTimeout(hovT); hovShow = null; clearTimeout(hovS); });
+    // the same for the entries of Collection, Titles and Achievements: the hall brings theirs up (a click on a mount's own button: only that)
+    var hovShow = null, hovS = 0;
+    el.page.addEventListener('mousemove', function (e) {
+      var c = RX && LISTED[st8.page] && e.target.closest('[data-show]'), id = c ? c.getAttribute('data-show') : null; if (id === hovShow) return;
+      hovShow = id; clearTimeout(hovS); if (id && !coarse) hovS = setTimeout(function () { if (hovShow === id && LISTED[st8.page] && st8.placeOff !== st8.page) RX.showUp(id, true); }, 300);
+    });
+    el.page.addEventListener('click', function (e) { var c = RX && LISTED[st8.page] && e.target.closest('[data-show]'), b = c && e.target.closest('button'); if (c && (!b || b === c)) { RX.showUp(c.getAttribute('data-show')); hovShow = c.getAttribute('data-show'); clearTimeout(hovS); } });
     el.page.addEventListener('click', function (e) { var c = st8.page === 'house' && e.target.closest('.room'); if (c) ui.placeSpot('house', c.getAttribute('data-room')); });
     // the hero's house as the 3D place shows it (house3d.js): plain JSON of the save
     function houseData(S) {
@@ -1135,6 +1180,12 @@
       var k = MT && MT.chosen(S), any = MT && MT.owned(S).some(function (q) { return MT.ready(q); }), go = link ? ' <a href="#" data-act="gopage" data-p="collection">' + (any ? 'Choose a mount' : 'Collection') + '</a>' : '';
       return '<p class="hint mline">' + (k ? '<b>' + esc(MT.name(k)) + '</b> is out with you: it waits near you in open country, not in delves or indoors.' : any ? 'Your mounts are at home.' : 'No mount yet: every zone hides one, and the war effort gives another.') + go + '</p>';
     }
+    // where a collectible comes from, with its chance; and, once found, whose it was
+    function foundFrom(k) {
+      var Co = D.COLLECTIBLES[k], Z = A.zoneById(Co.zone);
+      return Co.from === 'elite' ? 'Elite: ' + Z.elite.nm + ' (' + chance(C.eliteTrophy) + ')' : Co.from === 'any' ? 'Any foe of the zone (' + chance(C.mountChance) + '), elites ' + chance(C.eliteMount) + ', rare beasts ' + chance(C.rareMount) : 'Rare beast: ' + (Z.rares.filter(function (r) { return r.id === Co.from; })[0] || {}).title + ' (' + chance(C.rareTrophy) + ')';
+    }
+    function foundIn(k) { var Co = D.COLLECTIBLES[k], Z = A.zoneById(Co.zone); return Z.name + (Co.from === 'elite' ? ' \u00b7 elite: ' + Z.elite.nm : Co.from === 'any' ? ' \u00b7 any foe of the zone' : ' \u00b7 rare beast: ' + (Z.rares.filter(function (r) { return r.id === Co.from; })[0] || {}).title); }
     function collectionPage(S) {
       var col = S.collection || {}, all = Object.keys(D.COLLECTIBLES), got = all.filter(function (k) { return col[k]; }).length;
       var h = pageHead('Collection', null, PAGE_DESC.collection);
@@ -1146,8 +1197,8 @@
           h += '<div class="czone"><div class="czh"><span class="zn">' + esc(Z.name) + '</span><span class="kind ' + Z.kind + ' k-' + Z.tag + '">' + esc(cap(Z.tag)) + '</span></div><div class="ctiles">';
           var keys = [Z.trophy].concat(Z.rares.map(function (r) { return r.trophy; }), [Z.mount]);
           keys.forEach(function (k) {
-            var Co = D.COLLECTIBLES[k], c = col[k], from = Co.from === 'elite' ? 'Elite: ' + Z.elite.nm + ' (' + chance(C.eliteTrophy) + ')' : Co.from === 'any' ? 'Any foe of the zone (' + chance(C.mountChance) + '), elites ' + chance(C.eliteMount) + ', rare beasts ' + chance(C.rareMount) : 'Rare beast: ' + (Z.rares.filter(function (r) { return r.id === Co.from; })[0] || {}).title + ' (' + chance(C.rareTrophy) + ')';
-            h += '<div class="ctile' + (c ? ' got' : '') + ' ' + Co.kind + (MT && MT.chosen(S) === k ? ' out' : '') + '" title="' + esc(from) + '">' + collIcon(k, 'lg', !!c) +
+            var Co = D.COLLECTIBLES[k], c = col[k], from = foundFrom(k);
+            h += '<div class="ctile' + (c ? ' got' : '') + ' ' + Co.kind + (MT && MT.chosen(S) === k ? ' out' : '') + '" data-show="' + k + '" title="' + esc(from) + '">' + collIcon(k, 'lg', !!c) +
               '<div><b>' + (c ? esc(Co.name) : 'Not found yet') + '</b><small>' + cap(Co.kind) + (c ? (c.n > 1 ? ' \u00b7 x' + c.n : '') + ' \u00b7 found at ' + fmtTime(c.t) + ' of play' : ' \u00b7 ' + esc(from)) + '</small></div>' + (Co.kind === 'mount' ? mountBtn(S, k) : '') + '</div>';
           });
           h += '</div></div>';

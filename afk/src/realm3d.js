@@ -12,8 +12,9 @@
  *   warcamp   the hero's faction's camp on a cold morning: four heaps, one for each category of the campaign, as large as the faction's share of
  *             the goal; both factions' banners as high as their progress; the faction's mount when it was earned; low fires and no heaps
  *             between campaigns. Data { faction, active, name, cats, progress, mounts, mate }
- *   hall      the great hall: three plinths with the top three of the shown board, nine shields for the realm firsts, a lectern with the record
- *             book, the wall of finds. Data { board, top, firsts, finds, found, of }
+ *   hall      the great hall: three plinths with the top three of the shown board, a lectern with the record book, and the three turning pillars
+ *             of showcase3d.js that show one big piece at a time: finds (Collection), firsts (Titles), medals (Achievements).
+ *             Data { board, top, show: { kind, at, i, n, win } | null }
  *
  * Units: P.M a metre (0.4914). The pieces are afk/art/props/rl_<name>.js (image-to-3D, tools/afk-realm/) and a few of the house's.
  * ========================================================================== */
@@ -533,42 +534,44 @@
   var STACK = { rl_goods_bars: 0.215, rl_goods_ore: 0.285, rl_goods_wood: 0.245, rl_goods_hides: 0.285, rl_goods_cloth: 0.285, rl_goods_food: 0.26, rl_goods_herbs: 0.27, rl_goods_potions: 0.25 };
 
   // ================================================================== the hall of the realm
-  var PX = [0, -1.02, 1.02], PH = [0.58, 0.36, 0.24], PZ = -1.15, FX = 4.7, TX = -7.4, LX = -3.75, WZ = -2.3;
+  var PX = [0, -1.02, 1.02], PH = [0.58, 0.36, 0.24], PZ = -1.15, LX = -3.75, WZ = -2.3, SZ = -0.92, SHOW = { finds: -7.4, firsts: 4.7, medals: -11.4 };
+  var MIDY = window.AFKShow ? window.AFKShow.MID : 1;
+  function showSpot(x) { var y = window.AFKShow ? window.AFKShow.MID : 1; return { cam: { x: x + 0.02, y: y + 0.16, z: SZ + 3.4, tx: x, ty: y - 0.01, tz: SZ + 0.9 }, fit: [1.25, 0.76], stand: null }; }   // (the hero is not there: the piece is looked at)
   add('hall', {
     name: 'the hall of the realm', ease: true, reach: 6.6, first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
     look: { fog: 0x181a22, near: 4.5, far: 18 },
     light: { hemi: [0xc0ccea, 0x2a241e, 0.4], key: [0xffe8c8, 0.7], rim: [0xa8c0f0, 1.0], torch: 0.1, sun: 0.5 },
     spots: {
       plinths: { cam: { x: 0.1, y: 0.95, z: 3.2, tx: 0.05, ty: 0.86, tz: -1.1 }, fit: [3.0, 1.95] },
-      firsts: { cam: { x: FX + 0.1, y: 1.0, z: 2.0, tx: FX, ty: 0.98, tz: WZ }, fit: [2.5, 1.5], stand: heroSpot(FX + 1.18, -1.15, -Math.PI / 2 - 0.5) },
-      lectern: { cam: { x: LX + 0.35, y: 1.05, z: 1.4, tx: LX + 0.05, ty: 0.6, tz: -1.2 }, fit: [1.7, 1.25], stand: heroSpot(LX + 0.55, -1.0, -Math.PI / 2 - 0.25) },
-      finds: { cam: { x: TX + 0.1, y: 1.0, z: 2.0, tx: TX, ty: 0.97, tz: WZ }, fit: [3.0, 1.6], stand: heroSpot(TX + 1.5, -1.0, -Math.PI / 2 - 0.45) }
+      firsts: showSpot(SHOW.firsts), finds: showSpot(SHOW.finds), medals: showSpot(SHOW.medals),
+      lectern: { cam: { x: LX + 0.35, y: 1.05, z: 1.4, tx: LX + 0.05, ty: 0.6, tz: -1.2 }, fit: [1.7, 1.25], stand: heroSpot(LX + 0.55, -1.0, -Math.PI / 2 - 0.25) }
     },
     build: function* (K, P) {
       var T = K.T, x, i, H = 4.6; indoors(K);
       var wall = yield* stone(K, 'lime', LIME), trim = yield* stone(K, 'smooth', SMOOTH), flo = yield* stone(K, 'slab', SLAB);
       K.sky({ top: 0x7088b8, horizon: 0xc8d4e8 });
       K.ground({ mat: flo, x0: -16, x1: 14, z0: WZ, z1: 7, step: 0.5, uv: { s: 1 }, vary: 0.2, seed: 51, ao: function (x, z) { return 0.55 + 0.45 * Math.min(1, (z - WZ) / 0.9); } }); yield;
-      var AO = function (u, y) { return 0.62 + 0.38 * Math.min(1, y / 0.6); };
+      // (darker behind the three pillars: what they show stands out)
+      var AO = function (u, y, x) { var k = 0.62 + 0.38 * Math.min(1, y / 0.6), b; if (x != null) for (b in SHOW) k *= 1 - 0.62 * Math.pow(Math.max(0, 1 - Math.pow((x - SHOW[b]) / 3.1, 2)), 0.6); return k; };
       // the back wall: plain stone where shields and finds hang, tall windows between (their glass bright with the day)
       var glass = canvas(192, 512), q = glass.getContext('2d'), gr = q.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#e6eefc'); gr.addColorStop(1, '#a8bcd8'); q.fillStyle = gr; q.fillRect(0, 0, 192, 512); blotches(q, 192, 512, 40, 0.13, 8); q.strokeStyle = '#2a2c32'; q.lineWidth = 3.4;
       for (var a = -520; a < 220; a += 32) { q.beginPath(); q.moveTo(a, 0); q.lineTo(a + 512 * 0.6, 512); q.moveTo(a + 512 * 0.6, 0); q.lineTo(a, 512); q.stroke(); } q.lineWidth = 9; q.beginPath(); q.moveTo(96, 0); q.lineTo(96, 512); q.stroke();
       var gm = new T.MeshBasicMaterial({ map: texOf(T, glass), fog: false }); K.upload(gm.map); yield;
       var bc = canvas(64, 256), bx = bc.getContext('2d'), bi = bx.createImageData(64, 256); for (i = 0; i < 64 * 256; i++) { var bu = Math.abs((i % 64) / 31.5 - 1), bv = (i >> 6) / 255; bi.data[i * 4] = bi.data[i * 4 + 1] = bi.data[i * 4 + 2] = 255; bi.data[i * 4 + 3] = 255 * Math.pow(1 - bu, 1.3) * Math.min(1, bv * 6) * Math.pow(1 - bv, 1.2); } bx.putImageData(bi, 0, 0);
       var beamM = new T.MeshBasicMaterial({ map: texOf(T, bc), color: 0xc8d8f8, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, fog: false });
-      var WIN = [-10.6, -5.0, -2.5, -0.98, 0.98, 2.7, 7.0, 9.0];
+      var WIN = [-5.0, -2.5, -0.98, 0.98, 2.7, 7.0, 9.0];
       var cuts = [-16]; WIN.forEach(function (w) { cuts.push(w - 0.45, w + 0.45); }); cuts.push(14);
       K.wall({ mat: wall, x0: -16, x1: 14, z: WZ, h: 1.05, ao: AO });
-      for (i = 0; i < cuts.length - 1; i += 2) K.wall({ mat: wall, x0: cuts[i], x1: cuts[i + 1], z: WZ, y0: 1.05, h: H - 1.05, ao: function (u, y) { return AO(0, y + 1.05); } }); yield;
+      for (i = 0; i < cuts.length - 1; i += 2) K.wall({ mat: wall, x0: cuts[i], x1: cuts[i + 1], z: WZ, y0: 1.05, h: H - 1.05, ao: function (u, y, x) { return AO(0, y + 1.05, x); } }); yield;
       for (i = 0; i < WIN.length; i++) {
-        K.archWall({ mat: wall, x0: WIN[i] - 0.45, x1: WIN[i] + 0.45, z: WZ, y0: 1.05, h: H - 1.05, cx: WIN[i], w: 0.52, ah: 2.1, depth: 0.3, open: true, inAo: function (u) { return 0.75 + 0.25 * (1 - u); }, ao: function (u, y) { return AO(0, y + 1.05); }, side: trim });
+        K.archWall({ mat: wall, x0: WIN[i] - 0.45, x1: WIN[i] + 0.45, z: WZ, y0: 1.05, h: H - 1.05, cx: WIN[i], w: 0.52, ah: 2.1, depth: 0.3, open: true, inAo: function (u) { return 0.75 + 0.25 * (1 - u); }, ao: function (u, y, x) { return AO(0, y + 1.05, x); }, side: trim });
         K.add(new T.Mesh(new T.PlaneGeometry(0.6, 2.2), gm), { at: [WIN[i], 2.12, WZ - 0.2], receive: false });
         K.block(trim, WIN[i] - 0.36, 0.98, WZ, WIN[i] + 0.36, 1.05, WZ + 0.09, function () { return 1; }); yield;
         if (Math.abs(WIN[i]) < 1 || WIN[i] === -5) { var sh = new T.Mesh(new T.PlaneGeometry(0.5, 2.7), beamM); sh.rotation.z = 0.16; sh.renderOrder = 3; K.add(sh, { at: [WIN[i] + 0.2, 1.4, WZ + 0.7], receive: false }); }   // (one sheet of light a window: crossed ones cost a tenth of a frame)
       }
       K.block(trim, -16, 0, WZ, 14, 0.12, WZ + 0.07, function () { return 0.85; }); K.block(trim, -16, 0.12, WZ, 14, 0.17, WZ + 0.045, function () { return 0.9; }); yield;
       // columns along it, and the ribs that spring from them
-      [-13, -9.35, -5.75, -3.25, -1.75, 1.75, 3.35, 6.1, 8, 10].forEach(function (cx, k) { if (cx === -3.25 || cx === -5.75) return; pillar(K, trim, cx, WZ + 0.22, H, 0.135); }); yield;
+      [-13.4, -9.35, -5.6, -1.75, 1.75, 3.1, 6.3, 8, 10].forEach(function (cx, k) { pillar(K, trim, cx, WZ + 0.22, H, 0.135); }); yield;
       K.roof({ mat: trim, x0: -16, x1: 14, z0: WZ, z1: 7, step: 0.6, uv: 0.5, y: function () { return H; }, ao: function () { return 0.4; } }); yield;
       // the long carpet up to the plinths, its edge woven
       var cp = canvas(256, 512), cx2 = cp.getContext('2d'); cx2.fillStyle = '#4a1816'; cx2.fillRect(0, 0, 256, 512); blotches(cx2, 256, 512, 30, 0.14, 11); cx2.strokeStyle = '#8a6a34'; cx2.lineWidth = 9; cx2.beginPath(); cx2.moveTo(20, 0); cx2.lineTo(20, 512); cx2.moveTo(236, 0); cx2.lineTo(236, 512); cx2.stroke(); cx2.lineWidth = 2.5; cx2.beginPath(); cx2.moveTo(34, 0); cx2.lineTo(34, 512); cx2.moveTo(222, 0); cx2.lineTo(222, 512); cx2.stroke(); grain(cx2, 256, 512, 20, true, 4);
@@ -585,7 +588,10 @@
       P.prop('rl_lectern', { x: LX, z: -1.25, rot: 0.25, contact: [0.4, 0.4] });
       [[-0.42, -1.5], [0.36, -1.6]].forEach(function (c, i) { var st = new T.Group(), p = new T.Mesh(new T.LatheGeometry([[0.1, 0], [0.09, 0.02], [0.03, 0.05], [0.014, 0.1], [0.014, 0.36], [0.028, 0.38], [0.014, 0.4], [0.014, 0.66], [0.05, 0.7], [0.052, 0.712], [0, 0.712]].map(function (v) { return new T.Vector2(v[0], v[1]); }), 22), iron(P)); st.add(p); P.add(st, { x: LX + c[0], z: c[1], contact: [0.2, 0.2] }); candle(P, LX + c[0], 0.712, c[1], 0.027, 0.15); P.lamp(LX + c[0], 1.02, c[1] + 0.15, 0xffb468, 0.9, 2.2, 0.08); });
       banner(P, 'hearth', FAC.hearth, { x: 0, y: 2.05, z: WZ + 0.05, w: 0.62, h: 1.25, wind: 0.01 }); yield; banner(P, 'thorn', FAC.thorn, { x: LX - 0.05, y: 1.95, z: WZ + 0.05, w: 0.55, h: 1.1, wind: 0.01 });
-      P.lamp(0.2, 2.0, 0.35, 0xfff0d8, 2.4, 4.2, 0); P.lamp(FX, 1.7, -1.2, 0xffe0b0, 1.9, 3.2, 0); P.lamp(TX, 1.7, -1.2, 0xffe0b0, 1.5, 3.4, 0);
+      P.lamp(0.2, 2.0, 0.35, 0xfff0d8, 2.4, 4.2, 0);
+      // each showpiece in its own light: warm from the upper left, a cool one behind its right shoulder, a soft one from below the front
+      for (i in SHOW) { P.lamp(SHOW[i] - 0.95, MIDY + 0.95, SZ + 2.0, 0xffe2b8, 2.8, 3.6, 0); P.lamp(SHOW[i] + 1.15, MIDY + 0.45, SZ + 1.35, 0xbcd0ff, 1.0, 2.6, 0); P.lamp(SHOW[i] + 0.25, MIDY - 0.3, SZ + 2.3, 0xffecd4, 0.7, 3.4, 0); }
+      var dark = trim.clone(); dark.color.setRGB(0.4, 0.39, 0.4); P.rlKit = { stone: dark, env: yield* K.envReady(), colours: FAC, paint: heraldry };
     },
     sync: function* (P, d, was) {
       var T = P.T, i;
@@ -594,31 +600,14 @@
       yield* people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i], cls: 'sub' }; }), false, null);
       // each plinth's brass plate: the place, the name, the value on the shown board
       var N = P.rlPlates || (P.rlPlates = []); for (i = 0; i < 3; i++) { var o = d.top[i], k = o ? o.rank + o.name + o.value + d.board : ''; if (N[i] && N[i].k === k) continue; if (N[i]) P.take(N[i].h); N[i] = null; if (o) N[i] = { k: k, h: P.add(plate(P, 0.42, 0.13, ['' + o.rank + '  ' + o.name, d.boardName + ': ' + o.value]), { x: PX[i], y: PH[i] / 2 + 0.012, z: PZ + 0.274, cast: false }) }; yield; }
-      // the realm firsts: a shield each, bare wood until someone holds it, then in the holder's colours with its sign
-      var S = P.rlShields || (P.rlShields = []);
-      var shield = function (f, i) {
-        var k = f.holder + '|' + f.faction + '|' + f.you, q = S[i], row = i < 5 ? 0 : 1, x = FX + (row ? (i - 6.5) : (i - 2)) * 0.46, y = row ? 0.62 : 1.24; if (q && q.k === k) return;
-        if (q) { P.take(q.p); if (q.sig) P.take(q.sig); }
-        q = S[i] = { k: k, id: f.id, on: !!f.holder, h: q ? q.h : P.prop('rl_shield', { x: x, y: y - 0.02, z: WZ + 0.015, scale: 0.92, onReady: function (o) { S[i].art = o; bare(P, S[i]); if (S[i].on) paint(P, S[i], f); } }), art: q ? q.art : null };
-        if (q.art) bare(P, q); if (q.art && q.on) paint(P, q, f);
-        q.p = P.add(plate(P, 0.42, 0.1, [f.name, f.holder ? f.holder : 'unclaimed'], !f.holder), { x: x, y: y - 0.085, z: WZ + 0.022, cast: false });
-        if (was && q.on) { P.burst(x, y + 0.2, WZ + 0.2, 0xffd890, 40, 0.7); }
-      };
-      for (i = 0; i < d.firsts.length; i++) { shield(d.firsts[i], i); yield; }
-      // the wall of finds: the newest trophies as painted pictures of the beasts they came from; empty frames for the rest
-      var W = P.rlFinds || (P.rlFinds = []);
-      for (i = 0; i < 10; i++) {
-        var F = d.finds[i] || null, k2 = F ? F.key : '', w = W[i], x2 = TX + (i % 5 - 2) * 0.6, y2 = i < 5 ? 1.25 : 0.65; if (w && w.k === k2) continue; if (w) P.take(w.h);
-        W[i] = w = { k: k2, h: null }; frame(P, w, F, x2, y2); yield;
-      }
-      if (!P.rlCount) P.rlCount = P.label('', { x: TX, y: 1.6, z: WZ + 0.05 }); P.rlCount.set(d.foundText);
+      // the shown piece and the ones beside it (the pillar is put up when its page is first looked at)
+      var sh = d.show, C = P.rlShow || (P.rlShow = {}); if (sh && window.AFKShow && P.rlKit) { if (!C[sh.kind]) { C[sh.kind] = window.AFKShow.create(P, P.rlKit, { x: SHOW[sh.kind], z: SZ, kind: sh.kind }); yield; } C[sh.kind].set(sh); }
     },
-    update: function (P) {
-      folkFrame(P); if (P.rlCount) P.rlCount.el.style.opacity = P.focus === 'finds' ? 1 : 0; var F = P.rlFolk || {}; for (var i in F) { F[i].H.show = Math.abs(P.cam ? P.cam.tx : 0) < 4.4; if (P.focus !== 'plinths') F[i].l.el.style.opacity = 0; }   // (out of sight at the far walls: not drawn)
-      // (the pictures one at a time, only while the wall is looked at: each is a beast's own kit)
-      if (P.focus === 'finds' && !P.rlBusy) { var w = (P.rlFinds || []).filter(function (q) { return q.want; })[0]; if (w) { P.rlBusy = true; var W = w.want; w.want = null; Promise.resolve(P.D3.portrait(W.entry, [240, 260], { background: null })).then(function (c) { P.rlBusy = false; if (P.dead || !c || w.h.userData.taken) return; W.done(c); }, function () { P.rlBusy = false; }); } }
+    update: function (P, dt) {
+      folkFrame(P); var F = P.rlFolk || {}; for (var i in F) { F[i].H.show = Math.abs(P.cam ? P.cam.tx : 0) < 4.4; if (P.focus !== 'plinths') F[i].l.el.style.opacity = 0; }   // (out of sight at the far walls: not drawn)
+      for (var k in P.rlShow || {}) P.rlShow[k].frame(dt);
     },
-    info: function (P) { var F = P.rlFolk || {}; return { top: Object.keys(F).map(function (i) { return { name: F[i].o.name, cls: F[i].o.cls, people: F[i].o.people, body: F[i].H.f.bodyKey || 'dc3d', ready: F[i].H.ready }; }), shields: (P.rlShields || []).filter(function (s) { return s.on; }).length, finds: (P.rlFinds || []).filter(function (w) { return w.k; }).length, pictures: (P.rlFinds || []).filter(function (w) { return w.drawn; }).length }; }
+    info: function (P) { var F = P.rlFolk || {}; return { top: Object.keys(F).map(function (i) { return { name: F[i].o.name, cls: F[i].o.cls, people: F[i].o.people, body: F[i].H.f.bodyKey || 'dc3d', ready: F[i].H.ready }; }), show: P.rlShow && P.rlShow[P.focus] ? P.rlShow[P.focus].info() : null }; }
   });
   function rb(K, w, h, d) { var g = K.S.rbox(w, h, d, 0.012).clone(), U = g.attributes.uv, p = g.attributes.position, n = g.attributes.normal; for (var i = 0; i < U.count; i++) U.setXY(i, Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : p.getX(i), Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) : p.getY(i)); return g; }
   // a fluted column on a moulded foot, a moulded capital under the roof
@@ -640,31 +629,24 @@
     }, { rough: 0.5, metal: 0.35 });
     c.position.z = 0.006; g.add(c); return g;
   }
-  // a shield nobody holds: dark bare wood; a claimed one's own pale ground under its paint
-  function bare(P, q) {
-    q.art.traverse(function (m) { if (!m.isMesh) return; var o = m.userData.rlMat || (m.userData.rlMat = m.material); if (q.on) { m.material = o; return; } if (!P.rlBare) { P.rlBare = o.clone(); P.rlBare.color.setRGB(0.085, 0.052, 0.032); P.rlBare.roughness = 1; } m.material = P.rlBare; });
-  }
-  // the holder's colours and the title's sign painted on a shield's own face: its shape again, the paint laid straight on from the front
-  function paint(P, q, f) {
-    var T = P.T, C = FAC[f.faction] || GUILD, src = null; q.art.traverse(function (m) { if (m.isMesh && !src) src = m; }); if (!src) return; if (q.sig) P.take(q.sig);
-    var g0 = src.geometry, g = P.rlShieldGeo; if (!g) { g = P.rlShieldGeo = new T.BufferGeometry(); g.setAttribute('position', g0.attributes.position.clone()); g.setAttribute('normal', g0.attributes.normal.clone()); g0.computeBoundingBox(); var b = g0.boundingBox, uv = new Float32Array(g0.attributes.position.count * 2), p = g0.attributes.position; for (var i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - b.min.x) / (b.max.x - b.min.x); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y); } g.setAttribute('uv', new T.BufferAttribute(uv, 2)); var ix = g0.index.array, n = g0.attributes.normal, keep = []; for (i = 0; i < ix.length; i += 3) if (n.getZ(ix[i]) > 0.35 && n.getZ(ix[i + 1]) > 0.35 && n.getZ(ix[i + 2]) > 0.35) keep.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(keep); }
-    var c = canvas(320, 400), x = c.getContext('2d'), sh = function (k) { x.beginPath(); var W = 160 * k, t = 200 - 178 * k; x.moveTo(160 - W, t); x.lineTo(160 + W, t); x.bezierCurveTo(160 + W, 200 + 60 * k, 160 + W * 0.75, 200 + 130 * k, 160, 200 + 190 * k); x.bezierCurveTo(160 - W * 0.75, 200 + 130 * k, 160 - W, 200 + 60 * k, 160 - W, t); x.closePath(); };
-    x.save(); sh(0.85); x.clip(); x.fillStyle = css(C.field, 1.7); x.fillRect(0, 0, 320, 400); x.fillStyle = css(C.edge); x.fillRect(0, 0, 320, 78); blotches(x, 320, 400, 26, 0.16, hash(f.id)); x.lineWidth = 14; x.strokeStyle = css(C.edge); sh(0.83); x.stroke(); sign(x, f.id, 160, 200, 78, css(C.sign, 1.2), 0.12); x.restore();
+  // a shield of the realm firsts: dark bare wood while nobody holds the title; then the holder's colours and the title's sign painted on its face
+  // (the front of its own shape again, the paint laid straight on). m the prop, into the group it hangs in, keep a material for as long as the place is shown
+  function heraldry(P, m, f, into, keep) {
+    var T = P.T, src = null; m.traverse(function (q) { if (q.isMesh && !src) src = q; }); if (!src) return;
+    if (!f.held) { if (!P.rlBare) { P.rlBare = src.material.clone(); P.rlBare.color.setRGB(0.12, 0.078, 0.05); P.rlBare.roughness = 1; keep(P.rlBare); } m.traverse(function (q) { if (q.isMesh) q.material = P.rlBare; }); return; }
+    var C = FAC[f.faction] || GUILD, g0 = src.geometry, g = new T.BufferGeometry(), p = g0.attributes.position, n = g0.attributes.normal, uv = new Float32Array(p.count * 2), ix = g0.index.array, on = [], i; g0.computeBoundingBox(); var b = g0.boundingBox;
+    for (i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - b.min.x) / (b.max.x - b.min.x); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y); }
+    for (i = 0; i < ix.length; i += 3) if (n.getZ(ix[i]) > 0.35 && n.getZ(ix[i + 1]) > 0.35 && n.getZ(ix[i + 2]) > 0.35) on.push(ix[i], ix[i + 1], ix[i + 2]);
+    g.setAttribute('position', p.clone()); g.setAttribute('normal', n.clone()); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(on);
+    var c = canvas(640, 800), x = c.getContext('2d'), sh = function (k) { x.beginPath(); var W = 160 * k, t = 200 - 178 * k; x.moveTo(160 - W, t); x.lineTo(160 + W, t); x.bezierCurveTo(160 + W, 200 + 60 * k, 160 + W * 0.75, 200 + 130 * k, 160, 200 + 190 * k); x.bezierCurveTo(160 - W * 0.75, 200 + 130 * k, 160 - W, 200 + 60 * k, 160 - W, t); x.closePath(); };
+    x.save(); x.scale(2, 2); sh(0.85); x.clip(); x.fillStyle = css(C.field, 1.7); x.fillRect(0, 0, 320, 400); x.fillStyle = css(C.edge); x.fillRect(0, 0, 320, 78); x.fillStyle = 'rgba(20,10,4,.5)'; x.fillRect(0, 78, 320, 2.5); blotches(x, 320, 400, 40, 0.18, hash(f.id));
+    // (brushed on by hand along the boards)
+    var R = rng(hash(f.id)); for (i = 0; i < 420; i++) { x.fillStyle = R() < 0.5 ? 'rgba(0,0,0,' + R() * 0.09 + ')' : 'rgba(255,240,214,' + R() * 0.06 + ')'; x.fillRect(R() * 320, R() * 400, 0.5 + R() * 1.1, 14 + R() * 80); }
+    x.lineWidth = 14; x.strokeStyle = css(C.edge); sh(0.83); x.stroke(); x.lineWidth = 1.6; x.strokeStyle = 'rgba(20,10,4,.6)'; sh(0.79); x.stroke();
+    sign(x, f.id, 161.5, 203, 78, 'rgba(10,5,2,.55)', 0.12); sign(x, f.id, 160, 200, 78, css(C.sign, 1.2), 0.12); x.restore();
     // (chips and scratches down to the wood)
-    x.globalCompositeOperation = 'destination-out'; var R = rng(hash(f.id)); for (i = 0; i < 26; i++) { x.globalAlpha = 0.35 + R() * 0.5; x.beginPath(); x.ellipse(R() * 320, R() * 400, 1 + R() * 9, 0.6 + R() * 1.6, R() * 3, 0, 7); x.fill(); }
-    var m = new T.Mesh(g, new T.MeshStandardMaterial({ map: texOf(T, c), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), w = new T.Group(); w.add(m); w.scale.setScalar(M);
-    q.sig = P.add(w, { into: q.h });
-  }
-  function entryOf(P, F) { var L = F.roster && P.D3.ROSTERS && P.D3.ROSTERS[F.roster] || []; for (var i = 0; i < L.length; i++) if (L[i].nm === F.nm) return L[i]; return F.nm; }
-  // a carved frame with the painted picture of the beast a trophy was taken from (or bare canvas: not found yet)
-  function frame(P, w, F, x, y) {
-    var T = P.T, g = new T.Group(), W = 0.36, H = 0.39, cv = canvas(256, 278), c = cv.getContext('2d'), tx = texOf(T, cv);
-    var back = function () { var gr = c.createRadialGradient(128, 120, 20, 128, 140, 210); gr.addColorStop(0, F ? '#7a6a4c' : '#2c2822'); gr.addColorStop(1, F ? '#2a2016' : '#17140f'); c.fillStyle = gr; c.fillRect(0, 0, 256, 278); blotches(c, 256, 278, 20, 0.12, 9); };
-    back(); grain(c, 256, 278, 12, true, 4);
-    var pic = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshStandardMaterial({ map: tx, roughness: 0.7 })); pic.position.z = 0.014; g.add(pic);
-    var fm = F ? brass(P) : wood(P), fr = P.S.rbox; [[0, H / 2 + 0.018, W + 0.08, 0.044], [0, -H / 2 - 0.018, W + 0.08, 0.044], [W / 2 + 0.018, 0, 0.044, H], [-W / 2 - 0.018, 0, 0.044, H]].forEach(function (b) { [[b[2], b[3], 0.03, 0.012], [Math.max(0.018, b[2] - 0.022), Math.max(0.018, b[3] - 0.022), 0.044, 0.018]].forEach(function (d) { var m = new T.Mesh(fr(d[0], d[1], d[2], 0.006).clone(), fm); m.position.set(b[0], b[1], d[3]); g.add(m); }); });
-    var pl = plate(P, 0.34, 0.075, F ? [F.name, F.zone] : ['not found yet', ''], !F); pl.position.set(0, -H / 2 - 0.082, 0.01); g.add(pl);
-    w.h = P.add(fuse(T, g), { x: x, y: y, z: WZ + 0.006 });
-    if (F && F.nm) w.want = { entry: entryOf(P, F), done: function (img) { back(); var k = Math.max(256 / img.width, 278 / img.height) * 1.35; c.drawImage(img, 128 - img.width * k / 2, 146 - img.height * k * 0.44, img.width * k, img.height * k); c.fillStyle = 'rgba(60,40,16,0.16)'; c.fillRect(0, 0, 256, 278); grain(c, 256, 278, 14, true, 4); tx.needsUpdate = true; w.drawn = true; } };
+    x.globalCompositeOperation = 'destination-out'; for (i = 0; i < 46; i++) { x.globalAlpha = 0.35 + R() * 0.5; x.beginPath(); x.ellipse(R() * 640, R() * 800, 1.5 + R() * 13, 0.8 + R() * 2.4, R() * 3, 0, 7); x.fill(); }
+    var q = new T.Mesh(g, new T.MeshStandardMaterial({ map: texOf(T, c), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); src.parent.add(q);
+    into.userData.free = function () { g.dispose(); q.material.map.dispose(); q.material.dispose(); };
   }
 })();

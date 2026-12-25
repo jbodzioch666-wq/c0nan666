@@ -237,14 +237,17 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - `afk/icons/class_*.webp` show the old heroes (hooded or armoured Humans); nothing asks for them now, the hero lists use `people_<id>` (right race; the Gnome there is an old woman, in the game a bearded man).
 - One race a class (2026-12-22): the fit code and numbers for a set on another race's body (body3d `on`, `small`, `max`, some of `HEADW`) are no longer reached; left in.
 - Realm places: rivals of one class share one body and one set of work clothes, so at most one of a class is about in the market and the guild hall; the hero's own class never is.
-- Hall: only the ten newest trophies hang there, as pictures of the beast; mounts found are counted, not shown.
-- Hall: a hero on a plinth is also at the other spots (lectern, shields, finds): two of them if both came into one view, which no spot shows.
+- Hall's showpieces (showcase3d.js, 2026-12-24): a trophy has 3400 to 5600 triangles and its colours from the front only: smeared on the sides, which the slow sway hardly shows. The turtle shell's colours are blurred,
+  the wreath is grey with little colour, some mounts keep small tears from their first bronze (the ram's gears).
+- Hall's showpieces: the picture on a claimed realm first's shield is flat paint with simple shapes; every questline's title has the same emblem on its banner (quill and scroll), one a zone would be better.
+- The house's trophy hall still has its own coarser pieces (`trophies.js`, sixteen made in code); the hall's `grand.js` has all 38 better and could replace them.
+- Hall: a hero on a plinth is also at the lectern: two of them if both came into one view, which no spot shows.
 - War camp: the mounts are standing models without motion.
 - Phone (390 wide): the camp's four heaps do not fit in the first view (the arrows go to each); names of the heaps only show at the heap.
-- Realm places: gems share the ore crate's model, fish the food basket, essences and elixirs the bottle crate, fibre the cloth. The plates in the hall are too small to read at 1600x900. The camp's far hills are flat.
+- Realm places: gems share the ore crate's model, fish the food basket, essences and elixirs the bottle crate, fibre the cloth. The plates under the hall's top three are too small to read (the names over the heads and the banner's words say the same). The camp's far hills are flat.
 - A Bloodreaver's greataxe rests on the shoulder beside the head in peaceful places too (its set has no other rest that keeps both hands on it).
 - First opening of the realm's places (2026-12-23): worst frames 51-148 ms in the market, 60-73 guild hall, 67-92 war camp, 60-71 great hall (114-296, 125-128, 212-217, 238-452 before); everyone stands in the market after
-  1.6-2.5 s (2.7-4.7). Left: the same two steps for every new race and body; the war camp's first drawn frame (67-92 ms, nearly all of it on the card); the hall's trophy pictures still come one by one (DC3D.portrait, the last after 2.6-3.2 s).
+  1.6-2.5 s (2.7-4.7). Left: the same two steps for every new race and body; the war camp's first drawn frame (67-92 ms, nearly all of it on the card).
 - The first seconds after a new hero is made stutter (a frame of up to 0.28 s): the new-game screen's portraits still waiting are drawn on. Seen 2026-12-23, not looked into.
 - `goods_herbs` is 1.2 MB (the limit set for a piece was 1 MB).
 

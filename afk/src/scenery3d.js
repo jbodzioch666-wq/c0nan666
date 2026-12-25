@@ -2409,6 +2409,7 @@ function create(o) {
         for (const t of ts) { K.upload(t); yield; }
         return m;
       },
+      *envReady() { yield* envWarm(K.envTex()); return K.envTex(); },   // (Depthcrawl AFK: for metals made later on, by a place's own pieces)
       envTex() { if (!c.env) { const t = new T.CanvasTexture(envCanvas()); t.mapping = T.EquirectangularReflectionMapping; t.colorSpace = T.SRGBColorSpace; c.env = t; } return c.env; },
       // a sawn timber from corner to corner, its arrises eased, the grain (a texture's v) running along its length: ao(x, y) its shading
       beam(mat, x0, y0, z0, x1, y1, z1, ao) {
