@@ -158,7 +158,7 @@
       B.box('lit', ww, wh, 0.02, u(wv), wy, 0.02, 0, 0, 0, { col: [0.95, 0.55, 0.22] }); for (const e of [-1, 1]) { B.box(m, 0.12, wh + 0.26, 0.13, u(wv + e * (ww / 2 + 0.06)), wy, 0.06); B.box(m, ww + 0.34, 0.12, 0.14, u(wv), wy + e * (wh / 2 + 0.06), 0.065); B.box('oak', 0.03, wh, 0.03, u(wv + e * ww / 6), wy, 0.05); B.box('oak', ww, 0.025, 0.03, u(wv), wy + e * wh / 6, 0.05); }
       if (step > 1) for (const e of [-1, 1]) { B.at(u(wv + e * (ww / 2 + 0.36)), 0, 0.075, 0, () => { for (let i = 0; i < 3; i++) B.box(step > 2 ? 'blue' : 'old', 0.145, wh + 0.12, 0.024, (i - 1) * 0.152, wy, 0); for (const e2 of [-1, 1]) B.box(step > 2 ? 'blue' : 'old', 0.42, 0.07, 0.02, 0, wy + e2 * 0.36, 0.022); }); }
       if (step > 1) { B.box('old', ww + 0.2, 0.17, 0.2, u(wv), wy - wh / 2 - 0.16, 0.19); B.box('soil', ww + 0.12, 0.02, 0.14, u(wv), wy - wh / 2 - 0.075, 0.19); }
-      if (!stone) { for (const v of [0.09, 3.9]) B.box('beam', 0.2, h, 0.12, u(v), h / 2, 0.05); }
+      if (!stone) { for (const v of [0.09, 4.2]) B.box('beam', 0.2, h, 0.12, u(v), h / 2, 0.05); }
       // the eaves: a wall plate, rafters' feet, boards and the lowest tiles
       B.box('beam', 9, 0.16, 0.18, u(4.4), h - 0.06, 0.08); for (let i = 0; i < 15; i++) B.box('beam', 0.09, 0.12, 0.85, u(0.05 + i * 0.6), h + 0.03, 0.22, 0.42); B.box('old', 9.3, 0.025, 1.0, u(4.4), h + 0.12, 0.2, 0.42);
       for (let j = 0; j < 3; j++) for (let i = 0; i < 46; i++) { const c = 0.8 + B.R() * 0.5; B.cyl(stone ? 'slate' : 'cotto', 0.105, 0.1, 0.34, u(-0.2 + i * 0.2), h + 0.0 + j * 0.115, 0.66 - j * 0.25, PI / 2 + 0.42, 0, 0, { seg: 8, col: [c, c, c] }); }
