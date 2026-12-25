@@ -15,6 +15,7 @@
  *     strike(S, dist) -> seconds   begins the next blow, the time to its impact (null: DC3D's strike); dist: from its middle to the hero
  *     busy(S) -> seconds           in which no new blow begins
  *     react(S, kind, at, k)        the hero's blow lands in `at` seconds: kind 'hit' | 'crit' | 'miss' | 'block' | 'stagger', k 0..1 how hard (of its health)
+ *     drop(S)               optional: it dies. Called before the joints go back, so a blow that carries the figure off its place can move the figure there
  *   S  { fig, h, rig, def, my, t: seconds alive, on, walking, gone: units it has moved along its way since the start, speed: units a second (smoothed), dirX, dirZ: its way (world),
  *        w: 0..1 how much of this motion is on, foot: called by the kind when a foot comes down (sound.js) }
  *   the scene calls    on(fig, walking) and undo(fig) before h.update, pose(fig, dt) after it; way, strike, react; drop(fig) before a death (DC3D's fall begins in DC3D's own joints)
@@ -67,7 +68,7 @@
     off: false, onfoot: null, kinds: KINDS, add: add, on: on, undo: undo, pose: pose,
     way: function (fig, u, dur) { var S = fig && fig.moves; if (API.off || !S || !S.def || !S.begun || !S.def.way) return null; try { var r = S.def.way(S, u, dur); return r == null ? null : r; } catch (e) { console.error(e); return null; } },
     strike: call('strike'), react: call('react'), busy: function (fig) { var S = state(fig); return S && S.def.busy ? S.def.busy(S) || 0 : 0; },
-    drop: function (fig) { undo(fig); if (fig && fig.moves) { fig.moves.on = false; fig.moves.kept = null; fig.moves.rig = null; } },
+    drop: function (fig) { var S = state(fig); if (S && S.begun && S.laid && S.def.drop) try { S.def.drop(S); } catch (e) { console.error(e); } undo(fig); if (fig && fig.moves) { fig.moves.on = false; fig.moves.kept = null; fig.moves.rig = null; } },
     info: function (fig) { var S = state(fig); if (!S) return null; var o = { kind: S.def.name, w: S.w, walking: S.walking, speed: S.speed, gone: S.gone }; if (S.def.info && S.begun) { var x = S.def.info(S); for (var k in x) o[k] = x[k]; } return o; }
   };
 })();
