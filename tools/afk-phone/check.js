@@ -12,7 +12,7 @@ let n = 0, packed = 0, bad = 0, bytes = 0; const T = [], wrong = (...a) => { bad
 const raw = (w, s) => { if (!w.U.fromBase64) return Buffer.from(w.atob(s), 'latin1'); const u = w.U.fromBase64(s); return Buffer.from(u.buffer, u.byteOffset, u.length); };
 function same(w, a, b, at) {   // a: the source's value, b: the copy's
   if (typeof a === 'string') {
-    n++; if (typeof b !== 'string') return wrong(at, typeof b); if (b === a) return; if (b[0] !== '^') return wrong(at, b.slice(0, 30)); packed++;
+    n++; if (typeof b !== 'string') return wrong(at, typeof b); if (b === a) return; if (b[0] !== '^' && b[0] !== '~') return wrong(at, b.slice(0, 30)); packed++;
     let g = raw(w, b), s = Buffer.from(a, 'base64'); if (b.startsWith('^J0')) { g = zlib.inflateRawSync(g); s = zlib.inflateRawSync(s); } bytes += g.length; return g.equals(s) || wrong(at);
   }
   if (a && typeof a === 'object') { const k = Object.keys(a), l = b && typeof b === 'object' ? Object.keys(b) : []; if (k.join() !== l.join()) return wrong(at, 'other fields'); return k.forEach((x) => same(w, a[x], b[x], at + '.' + x)); }

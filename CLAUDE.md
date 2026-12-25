@@ -1366,9 +1366,13 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 ## Phone link
 
 - The user's private page of the game (2026-12-23): <https://claude.ai/artifact/RL4sVVGaPvaCRtea1tbQP2>, artifact slug `c504d843-0c80-4e3e-bd4a-c4c05a880079`. Always the same slug; saves live in the phone's browser.
-- **An artifact version holds at most 256 MB** (268.4 million bytes): build.py packs the 3D shapes of art/ without loss (`unpack.js` in the page gives the same bytes back; `check.js <outdir>` compares) and prints the total.
-  Always publish art/ files from <outdir>, not from `afk/`; packed and plain files may be mixed.
-- **And at most 512 files** (499 on 2026-12-24): build.py joins the town's shops (`src/townpack.js`) and the house (`src/housepack.js`), `JOIN` in it; a change in any of those files means publishing its pack.
+- **An artifact version holds at most 256 MB** (268.4 million bytes) **and 512 files**: build.py packs everything in `art/`, `models/` and the icons without loss (needs `node`; dense.js, `unpack.js` in the page), joins the town's
+  shops (`src/townpack.js`) and the house (`src/housepack.js`; `JOIN`: a change in any of those files means sending its pack), leaves out what no code asks for (`UNUSED`), prints the size a folder and fails over the limits.
+  Always send files from <outdir>, not from `afk/`.
+- A full build is 229 MB (2026-12-24), the link itself 256 MB: only `art/props`, `models/parts` and `src` were sent in the denser format. `unpack.js` reads the older one too (`~`, tested as a mix), so the rest (art/heroes 19 MB,
+  models 4, sound, trees, quarry, plants) can be sent when room is needed.
+- `build.py <outdir> --sent ~/Tools/afk-phone/manifest.json`: `batches.json` beside <outdir> lists only what changed since the last release, and what to remove; copy the new `manifest.json` there after each release.
+- `node tools/afk-phone/check.js <outdir>` (15 s) before sending. `time.js <old> <new> [--phone]` compares loading; `time.js <outdir> --serve` with `browser.test.js --url=...` tests the copy (`icons-gear` and `props` fail there by design).
 - `python tools/afk-phone/build.py <outdir>` makes the hosted copy (icons in three script packs, no Download button). Only `index.html`, `src/iconpack*.js` and `src/iconshim.js` differ from `afk/`; publish just the files that
   changed (publish_files keeps the rest; at most 64 MB and 256 files a call; new icons: all packs again).
 

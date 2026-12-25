@@ -83,11 +83,13 @@
     for (i = 0; i < n; i++) { var u = t.subarray(i * 65535, (i + 1) * 65535), l = u.length; o[w] = i === n - 1 ? 1 : 0; o[w + 1] = l & 255; o[w + 2] = l >> 8; o[w + 3] = ~l & 255; o[w + 4] = ~l >> 8 & 255; o.set(u, w + 5); w += 5 + l; }
     return o;
   }
+  function raw(b) { if (F) return F(b); var s = A(b), n = s.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = s.charCodeAt(i); return u; }
   function bytes(s) {
+    if (s[0] === '~') { var d = s.indexOf(':'); return plain(s[1] === '0' ? '00' : s.slice(1, 3), raw(s.slice(d + 1)), +s.slice(3, d)); }   // ("~wn<length>:<base64>": files sent before 2026-12-24)
     var c = s.indexOf(':'), h = s.slice(3, c).split(','), q = open(s, c + 1, +h[1], +h[2]); run(q, Infinity); return plain(s.slice(1, 3), done(q), +h[0]);
   }
-  window.atob = function (s) { return s[0] === '^' ? chars(bytes(s)) : A(s); };
-  if (F) Uint8Array.fromBase64 = function (s, o) { if (s[0] !== '^') return F(s, o); var u = bytes(s); return u.byteLength === u.buffer.byteLength ? u : u.slice(); };
+  window.atob = function (s) { return s[0] === '^' || s[0] === '~' ? chars(bytes(s)) : A(s); };
+  if (F) Uint8Array.fromBase64 = function (s, o) { if (s[0] !== '^' && s[0] !== '~') return F(s, o); var u = bytes(s); return u.byteLength === u.buffer.byteLength ? u : u.slice(); };
   // ---- pictures: the game reads them as text (an address that carries its data), so each becomes one the first time it is read. Before that they are unpacked between a file's coming and its onload,
   // 4 ms at a time, so that no frame waits for them; a third of what the page was away for when it is busy with long work (else the files would queue up behind that)
   var JOBS = new Map(), LINE = [], on = 0, end = 0, now = function () { return performance.now(); };
