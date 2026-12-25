@@ -146,7 +146,7 @@
     function mkDetail(S, key) {
       var dv = A.marketView(S, key); if (!dv) return '<p class="hint">Pick an item.</p>';
       var h = '<div class="mkh" data-tip="k:' + key + '">' + matIcon(key, 'lg') + '<div><b>' + esc(dv.name) + '</b><small>' + esc(H.cap(dv.kind)) + (dv.tier ? ' \u00b7 tier ' + dv.tier : '') + ' \u00b7 you have ' + fmt(dv.have) + '</small></div>' +
-        '<div class="mkp"><span>' + coinIcon() + '<b>' + money(dv.price) + '</b></span><small>mid price \u00b7 merchant pays ' + money(dv.vendor) + '</small></div></div>';
+        '<div class="mkp"><span>' + coinIcon() + '<b>' + money(dv.price) + '</b></span><small>mid price</small></div></div>';
       h += spark(dv.history);
       // the order book: offers to sell (asks) over offers to buy (bids)
       var asks = dv.book.asks.slice().reverse(), bids = dv.book.bids;
@@ -216,7 +216,7 @@
         var mv = A.marketView(S), items = mkItems(S, mv);
         if (!m.key || !mv.items.some(function (i) { return i.key === m.key; })) m.key = (items[0] || mv.items[0]).key;
         var h = pageHead('Market', null, DESC.market) + tabs;
-        h += strip([stat('Fee on sales', pct(mv.fee, 1)), stat('Open orders', mv.open + ' / ' + mv.max), stat('Coins', '<span class="inl">' + coinIcon() + fmt(S.coins) + '</span>'), stat('Prices', 'about ' + C.mkBase + ' x the merchant\'s')]);
+        h += strip([stat('Fee on sales', pct(mv.fee, 1)), stat('Open orders', mv.open + ' / ' + mv.max), stat('Coins', '<span class="inl">' + coinIcon() + fmt(S.coins) + '</span>')]);
         h += '<div class="mkgrid"><div class="mklist"><div class="mkf"><input class="lin" data-in="mkq" data-live="1" placeholder="Search the market" value="' + esc(m.q || '') + '">' +
           '<button class="chip' + (m.have ? ' on' : '') + '" data-act="mkhave">In my bag</button></div><div class="btabs">' + MK_GROUPS.map(function (g) { return '<button class="chip' + (m.grp === g[0] ? ' on' : '') + '" data-act="mkgrp" data-g="' + g[0] + '">' + esc(g[1]) + '</button>'; }).join('') + '</div>' +
           '<div class="mkhd"><span></span><span>Item</span><span class="n">Have</span><span class="n">Sell</span><span class="n">Buy</span><span class="n">24 h</span></div><div class="mkrows">';
@@ -317,7 +317,7 @@
               D.FACTION_IDS.map(function (f) { return '<div class="wrow' + (f === S.faction ? ' mine' : '') + '"><span>' + esc(faction(f).replace(/^The /, '').split(' ')[0]) + '</span>' + bar('wbar f-' + f, c.total[f], c.goal[f], c.pct[f].toFixed(1) + '% of ' + fmt(c.goal[f])) + '</div>'; }).join('') + '</div>';
           }).join('') + '</div>';
           // turn-ins: the bag's wanted goods
-          h += '<h3>Send goods <small>points = what the merchant would pay; ' + C.warBondK + ' warbonds per ' + fmt(W.you.U) + ' points</small></h3>';
+          h += '<h3>Send goods <small>points = the plain value of the goods; ' + C.warBondK + ' warbonds per ' + fmt(W.you.U) + ' points</small></h3>';
           if (W.wanted.length) {
             h += '<table class="tbl wturn">' + W.wanted.map(function (k) {
               var cat = W.cats.filter(function (c) { return c.kinds.indexOf(D.MATS[k].kind === 'food' && /^dish/.test(k) ? 'dish' : k.replace(/\d+$/, '')) >= 0; })[0];
@@ -443,7 +443,7 @@
     function guideDetail(S, key) {
       var g = A.itemGuide(key); if (!g) return '<p class="hint">Pick an item.</p>';
       var F = g.from, U = g.uses, m = /^([a-z]+?)(\d+)$/.exec(key), base = D.BASES[key] ? key : !D.MATS[key] && m && D.BASES[m[1]] ? m[1] : null;
-      var h = '<div class="mkh">' + gIcon(key, 'lg') + '<div><b>' + esc(g.name) + '</b><small>' + esc(H.cap(g.kind)) + (g.tier ? ' \u00b7 tier ' + g.tier : '') + (g.value ? ' \u00b7 merchant pays ' + money(g.value) : '') + (D.MATS[key] ? ' \u00b7 you have ' + fmt(S.bag[key] || 0) : '') + '</small></div></div>';
+      var h = '<div class="mkh">' + gIcon(key, 'lg') + '<div><b>' + esc(g.name) + '</b><small>' + esc(H.cap(g.kind)) + (g.tier ? ' \u00b7 tier ' + g.tier : '') + (g.value ? ' \u00b7 plain value ' + money(g.value) : '') + (D.MATS[key] ? ' \u00b7 you have ' + fmt(S.bag[key] || 0) : '') + '</small></div></div>';
       if (g.text) h += '<p class="hint">' + esc(g.text) + '</p>';
       if (base) {
         var bt = m && !D.BASES[key] ? +m[2] : 0;
@@ -485,7 +485,7 @@
       if (U.quests.length) us += gSec('Quests', more(U.quests, 6, function (q) { return '<div>' + link('gquest', 'data-z="' + q.zone + '"', esc(q.title)) + ' <small>hand over ' + q.n + '</small></div>'; }));
       if (U.exchange && U.exchange.length) us += gSec('Spent at the Exchange', more(U.exchange, 8, function (x) { return '<div>' + link('gopage', 'data-p="exchange"', esc(x.name)) + ' <small>' + x.cost + '</small></div>'; }));
       if (U.salvage) us += gSec('Salvage', '<div><small>Gives ' + esc(matName(U.salvage.mat + (U.salvage.tier || 1))) + (U.salvage.tier ? '' : ' (of its tier)') + '</small></div>');
-      h += '<div class="gcols"><div><div class="gh">Where it comes from</div>' + (fr || '<small>Nowhere yet.</small>') + '</div><div><div class="gh">What it is for</div>' + (us || '<small>Nothing but the merchant.</small>') + '</div></div>';
+      h += '<div class="gcols"><div><div class="gh">Where it comes from</div>' + (fr || '<small>Nowhere yet.</small>') + '</div><div><div class="gh">What it is for</div>' + (us || '<small>Nothing but selling.</small>') + '</div></div>';
       return h;
     }
     RX.pages.guide = {

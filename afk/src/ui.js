@@ -1220,7 +1220,7 @@
 
     // the merchant (the market page's Quick sell) and records ------------------------------------------------------------------------------
     function bagKeys(S) { return Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0; }).sort(function (a, b) { return KIND_ORDER.indexOf(matKind(a)) - KIND_ORDER.indexOf(matKind(b)) || ((D.MATS[a] && D.MATS[a].tier) || 0) - ((D.MATS[b] && D.MATS[b].tier) || 0) || (a < b ? -1 : 1); }); }
-    // (gear only, the user 2026-12-25: materials are sold on Trade or from their card in the bag)
+    // (gear only, the user 2026-12-25: materials are sold on Trade)
     function quickSell(S) {
       var h = S.people === 'human' ? '<p class="notice">Haggler: the merchant pays you ' + pct(C.humanSell) + ' more.</p>' : '';
       var junk = S.items.filter(isJunk.bind(null, S)), jv = 0; junk.forEach(function (it) { jv += A.itemValue(S, it); });
@@ -1317,7 +1317,7 @@
     function bagHtml(S) {
       var items = S.items.slice().sort(function (a, b) { return D.SLOTS.indexOf(a.slot === 'ring' ? 'ring1' : a.slot) - D.SLOTS.indexOf(b.slot === 'ring' ? 'ring1' : b.slot) || A.itemScore(b) - A.itemScore(a); });
       var worth = 0; S.items.forEach(function (it) { worth += A.itemValue(S, it); }); for (var k in S.bag) worth += A.matValue(S, k) * S.bag[k];
-      var h = '<h2>Bag</h2><p class="hint">Click an item to wear, use or sell it. Merchant value of everything: <b>' + fmt(worth) + '</b> coins. Bag: ' + S.items.length + ' of ' + A.bagSize(S) + '.</p>' +
+      var h = '<h2>Bag</h2><p class="hint">Click an item to wear, use or sell it. Plain value of everything: <b>' + fmt(worth) + '</b> coins. Bag: ' + S.items.length + ' of ' + A.bagSize(S) + '.</p>' +
         '<div class="legend">' + RARITY.map(function (r, i) { return '<span class="r' + i + 'c"><i style="background:var(--r' + i + ')"></i>' + r + '</span>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
       h += '<h3>Gear</h3>' + (S.items.length ? bulkHtml(S) : '') + '<div class="grid">';
@@ -1563,10 +1563,12 @@
       return h + '<div class="row"><button class="btn sm ghost" data-act="rfback">Back</button></div>';
     }
     function matPop(k, S) {
-      var n = S.bag[k] || 0, v = A.matValue(S, k), M = D.MATS[k] || {}, kind = M.kind || 'goods';
+      var n = S.bag[k] || 0, M = D.MATS[k] || {}, kind = M.kind || 'goods';
       var use = USE_PAGE[kind] || null;
       var h = '<div class="tn">' + esc(matName(k)) + '</div><div class="ts">' + esc(cap(kind)) + (M.tier ? ' \u00b7 tier ' + M.tier : '') + (M.zone ? ' \u00b7 ' + esc(zoneName(M.zone)) : '') + '</div>';
-      h += kv('In the bag', fmt(n)) + kv('Merchant pays', (v % 1 ? v.toFixed(1) : v) + ' each');
+      // (materials are sold on the market only, the user 2026-12-25)
+      var onMk = !!(S.realm && D.MATS[k] && !D.MARKET_EXCLUDE[k]), pay = onMk ? A.marketView(S, k).bid : 0;
+      h += kv('In the bag', fmt(n)) + (onMk ? kv('Market pays', Math.round(pay * 10) / 10 + ' each') : '');
       var act = '';
       if (D.FOODS[k]) { h += kv('Heals', D.FOODS[k].heal + ' health') + '<div class="tf">Eaten on its own in a fight below ' + pct(C.eatInFightBelow) + ' health, best food first.</div>'; act = '<button class="btn sm" data-act="use" data-k="' + k + '">Eat now</button>'; }
       else if (D.POTIONS[k]) { h += kv('Heals', D.POTIONS[k].heal + ' health') + '<div class="tf">Drunk on its own in a fight below ' + pct(C.potBelow) + ' health (' + C.potCd + ' s apart), before food.</div>'; act = '<button class="btn sm" data-act="use" data-k="' + k + '">Drink now</button>'; }
@@ -1582,8 +1584,7 @@
       if (M.special === 'house') use = ['house', 'Build with it'];
       if (M.special === 'currency') use = ['exchange', 'Spend it'];
       h += '<div class="row">' + act + (use ? '<button class="btn sm ghost" data-act="usemat" data-p="' + use[0] + '">' + use[1] + '</button>' : '') +
-        (v > 0 ? '<button class="btn sm ghost" data-act="sellMat1" data-k="' + k + '">Sell 1</button><button class="btn sm ghost" data-act="sellMat" data-k="' + k + '">Sell all ' + fmt(Math.round(v * n)) + '</button>' : '') +
-        (S.realm && !D.MARKET_EXCLUDE[k] && D.MATS[k] ? '<button class="btn sm ghost" data-act="mkof" data-k="' + k + '" title="Its price on the market">Market ' + (Math.round(A.marketPrice(S, k) * 10) / 10) + '</button>' : '') +
+        (onMk ? '<button class="btn sm ghost" data-act="mkof" data-k="' + k + '" title="Sell or buy it on the market">Market</button>' : '') +
         '<button class="btn sm ghost" data-act="guideof" data-k="' + k + '" title="Where it comes from and what it is for (Item guide)">Guide</button>' + '</div>';
       return h;
     }
@@ -1655,7 +1656,6 @@
           var hist = mv.history || [], ch = hist.length > 1 ? mv.price / hist[0].price - 1 : 0;
           h += '<div class="tsep">Market</div>' + kv('Mid price', money(mv.price)) + kv('Sell now', money(mv.bid) + ' each') + kv('Buy now', mv.stock ? money(mv.ask) + ' each, ' + fmt(mv.stock) + ' for sale' : 'sold out') +
             kv('24 h', (Math.abs(ch) < 0.005 ? 'steady' : (ch > 0 ? '&#9650; ' : '&#9660; ') + (Math.abs(ch) * 100).toFixed(1) + '%'));
-          if (mv.vendor > 0) h += '<div class="tf">The market pays about ' + (mv.bid / mv.vendor).toFixed(1) + ' x what the merchant does.</div>';
         }
       }
       var g = A.itemGuide && A.itemGuide(k);

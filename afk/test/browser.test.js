@@ -1102,6 +1102,9 @@ test('pages', async () => {
   await shot(page, '17-merchant');
   const q = await page.evaluate(() => { const S = __afk.state, b = document.querySelector('#page .merch [data-act="sell"]'), id = +b.getAttribute('data-id'), v = AFK.itemValue(S, S.items.find((i) => i.id === id)), c = S.coins, o = { nav: !document.querySelector('#nav [data-page="merchant"]'), mats: document.querySelectorAll('#page [data-act="sellMat"], #page [data-act="mksellall"]').length }; b.click(); o.paid = S.coins - c === v; o.gone = !S.items.some((i) => i.id === id); o.bars = S.bag.bar3; return o; });
   check(q.nav && !q.mats && q.paid && q.gone && q.bars === 40, 'quick sell ' + JSON.stringify(q));
+  // a material's card in the bag sells on the market only
+  await page.evaluate(() => { __afk.ui.invTab('bag'); __afk.ui.refresh(); });
+  await page.click('#invBody [data-mat="bar3"]'); check(await page.evaluate(() => !!document.querySelector('#pop [data-act="mkof"]') && !document.querySelector('#pop [data-act="sellMat"], #pop [data-act="sellMat1"]') && /Market pays/.test(document.querySelector('#pop').textContent)), 'a bar\'s card'); await shot(page, '17-card');
   await page.click('#nav [data-page="records"]');
   await waitFn(page, () => /Foes slain/.test(document.querySelector('#page').textContent) && /Time played/.test(document.querySelector('#page').textContent) && /Jewelcrafting level/.test(document.querySelector('#page').textContent));
   await shot(page, '18-records');
@@ -1330,7 +1333,7 @@ test('realm-war', async () => {
   const k = await page.evaluate(() => {
     const S = __afk.state, W = AFK.warView(S), D = AFK_DATA;
     if (!W.active) return null;
-    const kind = W.cats[0].kinds[0], key = Object.keys(D.MATS).find(m => D.MATS[m].kind === kind && D.MATS[m].tier === 3);
+    const key = W.cats[0].kinds[0] + '3'; if (!D.MATS[key]) return null;
     S.bag[key] = 200; __afk.ui.refresh(); return key;
   });
   check(k, 'no war on at realm day 2.2');
