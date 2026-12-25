@@ -485,3 +485,14 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Pony and mule: a small dark hollow under the root of the tail; the noseband sinks into the hair here and there. The mule's lantern hangs just under the breast strap without a ring.
 - Rays: they carry no saddle; the lightning lies thick on the hind edge of the wings, and on snow in a caster's fire the violet cracks look red. Beside a hero with a long weapon the tail is behind the hero.
 - Pale Seahorse: the pool is drawn, not reflecting; it lies on snow and on the sea floor as on earth.
+
+## Blows in a fight (fight3d.js, 2026-12-25)
+
+- Only the Shieldwarden has the new guard and blows; the other seven classes still swing with DC3D's clips.
+- Against small foes (a wolf) the blade goes by over the back: no blow is aimed down at a low foe, and none up at a very big one.
+- With much haste (blows closer than about 1 s) a blow that comes while one is under way has no swing of its own; it lands with that one.
+- After a stalled frame he catches up at about 1.3 times the speed, so that one hit number comes before the blade.
+- In the follow-through of the overhand blow the shield turns up to about 50 degrees off the foe.
+- In the first 0.1 s of the backhand the blade passes 6-8 cm from the breastplate; a much bulkier chest would touch it.
+- The block raises the shield by about a hand's breadth whatever the foe's height; it does not turn to where the blow comes from.
+- Not captured in a close-up on every shape: the block (it seldom falls in the tool's window); seen in stills on two.

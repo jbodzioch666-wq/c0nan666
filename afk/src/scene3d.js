@@ -333,6 +333,7 @@
         var oo = old.h.object3D; f.h.object3D.position.copy(oo.position); f.h.object3D.rotation.y = oo.rotation.y;
         if (heroDown) { f.h.play('death', { dmg: 5, maxHp: 10 }); f.busyTo = Tm + 1e9; }
         if (WK) WK.detach(old);
+        if (FG && old.fight) f.fight = old.fight;   // (a blow goes on in the new gear)
         dropFig(old);
       };
     }
@@ -621,8 +622,12 @@
       f.busyTo = Tm + d + 0.05;
       return clip === 'cast' ? Math.min(0.45, d * 0.5) : f.h.hitTime(clip);
     }
-    function heroStrike(off) {
+    var FG = window.AFKFight || null;   // (fight3d.js: a class's own guard and blows, laid over DC3D's swing)
+    function heroStrike(off, special) {
       if (!hero || !hero.ready || !alive(hero)) return 0.15;
+      var hq = hero.h.object3D.position, fq = foe && foe.ready ? foe.h.object3D.position : null;
+      var own = FG && !off ? FG.strike(hero, special, fq ? Math.hypot(fq.x - hq.x, fq.z - hq.z) - figR(foe) * 0.7 : 0) : null;
+      if (own != null) { if (Tm >= hero.busyTo) play(hero, 'attack'); hero.busyTo = Tm + FG.busy(hero); return own; }
       if (off && Tm < hero.busyTo) return 0.15;   // (the off-hand's quick stab during a main-hand swing: no clip of its own)
       if (Tm < hero.busyTo) return Math.max(0.05, hero.busyTo - Tm - 0.2);
       return play(hero, 'attack');
@@ -744,7 +749,7 @@
           if (e.who === 'hero') {
             if (e.hand === 'pet' || e.hand === 'spirit') { d = petStrike(); last.hero = { t: e.t, at: Tm + d }; break; }
             if (e.hand === 'breath') { d = 0.25; last.hero = { t: e.t, at: Tm + d }; break; }
-            d = e.hand === 'shot' ? heroShot(e) : heroStrike(e.hand === 'off');
+            d = e.hand === 'shot' ? heroShot(e) : heroStrike(e.hand === 'off', e.special);
             if (SN && e.hand !== 'shot') SN.swing(cls(), d, pan(hero), e.hand === 'off');
             last.hero = { t: e.t, at: Tm + d, how: e.hand === 'shot' ? 'shot' : 'strike' };
           } else { d = foeStrike(); if (SN && foe) SN.foeSwing(foe.v, d, pan(foe)); last.foe = { t: e.t, at: Tm + d }; }
@@ -752,6 +757,7 @@
         case 'cast': d = heroCast(e); last.hero = { t: e.t, at: Tm + d, how: e.hex ? 'hex' : 'cast' }; break;
         case 'special': special(e); break;
         case 'hit': case 'crit': case 'miss': case 'block':
+          if (FG && e.target === 'hero' && e.type !== 'miss') FG.react(hero, e.type === 'block' ? 'block' : 'hurt', blowAt(e.who, e) - Tm);
           (function (ev) { later(blowAt(ev.who, ev), function () { showHit(ev); }); })(e);
           break;
         case 'stagger': f = foe; later(blowAt('hero', e) + 0.05, function () { float(at(f, 1.0), 'Staggered', 'call small'); }); break;
@@ -833,10 +839,13 @@
       // (the callout between the two, at the hero's shoulder: over the head it ran into the bars on a near camera; Mending Light's name comes with its amount, healFx)
       var hp0 = n === 'Mending Light' ? null : at(hero, 0.92); if (hp0) { hp0.x += 0.5; float(hp0, n, 'call', { jx: 0, life: 1.4, rise: 26 }); }
       var f = foe;
-      if (SN && n !== 'Aegis') SN.special(n, pan(n === 'Dragon Breath' ? hero : f), n === 'Dragon Breath' ? 0 : n === 'Smite' ? 0.1 : 0.17);
+      var slam = FG && FG.info(hero) && n === 'Shield Slam' ? blowAt('hero', e) - Tm : 0.17;   // (its own blow: when the shield lands)
+      if (SN && n !== 'Aegis') SN.special(n, pan(n === 'Dragon Breath' ? hero : f), n === 'Dragon Breath' ? 0 : n === 'Smite' ? 0.1 : slam);
       if (n === 'Shield Slam' || n === 'Judgement' || n === 'Sundering Blow') {
-        later(Tm + 0.17, function () {
-          if (FX && hero && hero.ready && alive(hero)) FX.cast(n === 'Judgement' ? 'smite' : 'warcry', n === 'Judgement' && f ? f.h : hero.h, null);
+        later(Tm + slam, function () {
+          var own = n === 'Shield Slam' && FG && FG.info(hero) && at(hero, 0.6);   // (the blow is the shield's: the light is where it lands, not over his head)
+          if (own) { var tf = foe ? at(foe, 0.5) : own; BU.burst(own.x * 0.45 + tf.x * 0.55, own.y, own.z * 0.6 + tf.z * 0.4, 0xffe2a0, 26, 1.1); }
+          else if (FX && hero && hero.ready && alive(hero)) FX.cast(n === 'Judgement' ? 'smite' : 'warcry', n === 'Judgement' && f ? f.h : hero.h, null);
           shake = Math.max(shake, 6);
           var p = at(f, 0.5); if (p) BU.burst(p.x - 0.2, p.y, p.z, n === 'Judgement' ? 0xfff6c8 : 0xfff0c0, 30, 1.2);
         });
@@ -1039,6 +1048,7 @@
         stepAt(hp);
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
+        if (FG) { FG.undo(hero); FG.on(hero, cls(), ctx.mode === 'fight' && !plc && !working() && !heroDown); }
         hero.h.update(dt);
         if (BODY) BODY.update(hero, dt);
         // (a peaceful place: the set's stance of the portraits, the weapon down by the leg, the shield low)

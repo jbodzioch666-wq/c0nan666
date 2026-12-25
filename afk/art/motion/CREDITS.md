@@ -19,4 +19,8 @@
   Recorded: hips, chest, head, feet, the right hand's path, the side of the elbows. Made: the angle of needle, hammer and knife, the left hand
   on the bench, how far the trunk bends to our low benches (`bow`), the hands' place over the bench (`air`), the size of taps and cuts (`grow`).
 
+- `fight_warden.js` (the Shieldwarden's guard and blows): made by `tools/afk-motion/blows.py` from **Sword_Attack** (Universal Animation Library), **Sword_Regular_Combo**, **Idle_Shield_Loop** and **Shield_Dash** (Universal Animation
+  Library 2), the free Standard packs by **Quaternius**, licence **CC0 1.0** (the packs' own `License.txt`). Recorded: hips, chest, head and the sword arm of the three sword blows. Made or much changed by the recipe
+  (`tools/afk-motion/clips/fight_warden.json`): the guard, the Shield Slam, the steps, the shield arm, the timing. The block and the flinch are made in `fight3d.js`.
+
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

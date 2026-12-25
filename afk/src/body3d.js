@@ -1989,6 +1989,7 @@
       if (B) {
         downHid(B, !!DOWN[fig.h.state], dt || 0);
         if (!noPose) stance(fig, B, dt);
+        if (!noPose && fig.fight && window.AFKFight) window.AFKFight.pose(fig, B, dt, FAPI);   // (a class's own guard and blows: fight3d.js)
         if (!B.hands.some(function (H) { return H && H.work; })) poseHands(B, fig.h.state, noPose ? null : dt);
         if (B.bow) { bowFlex(B, (B.bow.bw.piv.userData.drawK) || 0); }   // (not from ready(): DC3D has not posed again in between)
         // the hurt: a short warm tint over the colours (the plate and skin keep their light and shade; DC3D's own flash is a
@@ -2125,6 +2126,7 @@
       armFrame(fo, A); SO.e0 = SO.e0 || new T.Quaternion(); SO.e0.copy(SO.Pq).multiply(A.sh.quaternion).multiply(A.el.quaternion);
       var err = solveArm(limb(B, A), fistW.clone(), handQ, pole, 16); setArm(A); return err;
     }
+    var FAPI = { place: place, limb: limb };
     // held no further from the forearm than a wrist turns
     function wrist(e, q, max) { var a = 2 * Math.acos(Math.min(1, Math.abs(e.dot(q)))); if (a > max) { var q1 = e.clone().slerp(q, max / a); q.copy(q1); } return q; }
     // the weapon hand of a two-handed guard: the fist at its point, the haft along `dir`, the edge toward `edge`

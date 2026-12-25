@@ -3,6 +3,7 @@
   python -P sheet.py sheet DIR OUTDIR                  chop_<class>.png (old over new, game camera and close), chop_impact_all.png
   python -P sheet.py video DIR OUT.webp [class]        old left, new right
   python -P sheet.py trade DIR OUT.png trade tag,tag   trade.js strip's rows (a tag: warden, warden_old, warden_game)
+  python -P sheet.py fvideo DIR OUT.webp               fight.js video's frames, before left, after right
   python -P sheet.py tvideo DIR OUT.webp trade class   trade.js video's frames, old left, new right"""
 import glob, os, sys
 from PIL import Image, ImageDraw, ImageFont
@@ -49,6 +50,11 @@ def main():
         tr, cls = sys.argv[4], sys.argv[5]; fr = []
         for a, b in zip(*[sorted(glob.glob(os.path.join(D, 'tv_%s_%s_%s_*.png' % (tr, cls, k)))) for k in ('old', 'new')]):
             im = row([Image.open(a), Image.open(b)], 420); d = ImageDraw.Draw(im); d.text((8, 6), 'OLD keys', fill=(255, 240, 200), font=font(20)); d.text((im.width // 2 + 8, 6), 'NEW recorded', fill=(255, 240, 200), font=font(20)); fr.append(im)
+        fr[0].save(sys.argv[3], save_all=True, append_images=fr[1:], duration=33, loop=0, quality=72, method=4); print(sys.argv[3], len(fr), 'frames', os.path.getsize(sys.argv[3]) // 1024, 'KB')
+    elif mode == 'fvideo':   # fight.js video's frames
+        fr = []
+        for a, b in zip(*[sorted(glob.glob(os.path.join(D, 'ff_%s_*.jpg' % k))) for k in ('old', 'new')]):
+            im = row([Image.open(a), Image.open(b)], 420); d = ImageDraw.Draw(im); d.text((8, 6), 'BEFORE', fill=(255, 240, 200), font=font(20)); d.text((im.width // 2 + 8, 6), 'AFTER', fill=(255, 240, 200), font=font(20)); fr.append(im)
         fr[0].save(sys.argv[3], save_all=True, append_images=fr[1:], duration=33, loop=0, quality=72, method=4); print(sys.argv[3], len(fr), 'frames', os.path.getsize(sys.argv[3]) // 1024, 'KB')
     elif mode == 'video':
         out = sys.argv[3]; cls = sys.argv[4] if len(sys.argv) > 4 else 'warden'; fr = []

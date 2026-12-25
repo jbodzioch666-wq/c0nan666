@@ -494,7 +494,7 @@
           { root: L.sh, eff: gL, side: 1, j: [{ o: L.sh, ax: 'x', lo: -3.3, hi: 1.1 }, { o: L.sh, ax: 'z', lo: -0.95, hi: 1.8 }, { o: L.sh, ax: 'y', lo: -1.0, hi: 1.0 }, { o: L.el, ax: 'x', lo: -2.6, hi: -0.02 }],
             seeds: [[-1.2, 0.25, 0, -0.6], [-2.4, 0.4, 0, -0.8], [-0.6, 0.6, 0, -1.6], [-1.3, -0.5, -0.3, -1.0], [-0.4, 1.3, 0, -0.4]] }
         ],
-        hz0: r.hips.position.z, lean: new T.Vector3(), legLen: 0, mo: null, moOn: false,
+        hz0: window.AFKFight ? window.AFKFight.hipZ(fig, r) : r.hips.position.z, lean: new T.Vector3(), legLen: 0, mo: null, moOn: false,
         tool: null, toolKey: '', off: null, offKey: '', hat: null, hatKey: '', apron: null, apronKey: '', last: null
       };
       var J = [];
@@ -1280,7 +1280,7 @@
       var K2 = kitOf(fig); if (!K2) { stat.pose = null; return; }
       var r = K2.r, O = fig.h.object3D;
       if (lastKit && lastKit !== K2) lastKit = null;   // (another figure: its own impact point is worked out when it is first posed)
-      r.hips.position.z = K2.hz0;   // (DC3D never sets it: the last frame's step in to the work goes)
+      if (!(fig.fight && fig.fight.w > 0)) r.hips.position.z = K2.hz0;   // (DC3D never sets it: the last frame's step in to the work goes; fight3d.js puts back its own)
       // the pieces this trade wants on this figure
       var C = (S && CLOTHES[trade]) || {}, tt = toolTier(trade, spec, ctx && ctx.tier), live = S && blend > 0 && fig.work === trade;   // (only on the work look: a fight figure keeps its weapon)
       var tKey = live && S.tool ? S.tool + ':' + tt.tier + ':' + tt.temper + ':' + (artData(S.tool) ? 'a' : 'f') : '';
