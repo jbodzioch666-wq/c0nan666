@@ -440,10 +440,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Mounts by the hero (mount3d.js, 2026-12-24)
 
-- First stage: two of the twenty can be seen (Bramble Stag, Lamplit Destrier). The other eighteen have no "Ride out with" button yet.
+- Twelve of the twenty are in mount3d.js (2026-12-24). The eight that need models of their own have a "Ride out with" button only once mount3d_more.js brings them.
 - Picking a mount takes the banner from the realm's hall back to the hero; a hero indoors or in a delve just then shows it only at the next open place.
 - In the delves no mount is shown (their floors were not tried). In Brinewrack Reach, whose place lies under water, it stands on the sea floor like the hero.
 - Against a very big foe (sea troll, frost giant) the mount's head is behind the foe; at skinning in the reeds its legs are in them. On a phone the antlers go under the cards at skinning.
 - A mount stands: it looks about, crops, dozes, breathes, moves ears and tail; it never takes a step or lifts a hoof. The Destrier's hooves are one piece with its legs.
 - The stag lowers its head only part of the way (further down its throat shows torn skin); its muzzle does not reach the grass.
 - The stag keeps the elk kit's low head detail (small dark eyes); in strong light single points of its mane glitter.
+- The Snow Elk and the Thorn Stag have the same body and pose as the Bramble Stag (one kit), the Barded Warhorse and the Cinder Nightmare that of the Destrier: only coat, tack and what grows or burns on them differ.
+- The Tide Turtle is a dragon turtle: it stands on clawed legs with a crocodile's head, not on flippers as in its icon. The Barrow Hound has the jackal's bushy tail and uneven ears. Both striders stand on four legs, their icons on two.
+- The Ridge Wyvern's saddle sits between the wing roots and is mostly hidden by the wings; its girth and the Frost Wyrmling's end under the saddle flap without a buckle.
+- The Dune Strider is the Thornback with its thorns and horns drawn in: low bumps are left on the neck and the brow.
+- The nightmare's flames give no light on the ground round it (no new lights); on sand and snow in full light they look paler.
