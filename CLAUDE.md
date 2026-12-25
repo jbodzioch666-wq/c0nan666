@@ -1046,6 +1046,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       (`stock` in `TRADES`; not in the house). How to do the other eight, and which take each could use: `tools/afk-motion/README.md`. Look and measure: `tools/afk-motion/trade.js`. Test `trade-motion`.
   - **All but two trades play recorded motion** (2026-12-23): also cooking `ladle`, alchemy `pestle`, tailoring `sew`, jewelcrafting `tap`, leatherworking `slice`, herbalism `reap`. Skinning keeps its kneel (every recorded crouch tried looked worse; its
     beast is turned and moved to the knife before it is shown: `hideAt`), enchanting its keys. A row's `clipAt`, `stir`, `back`, `contact`, `ctrack`, `pole` go with its clip. After a stalled frame the figure follows the clock at a limited speed. Tools: `stall.js`, `start.js`, `tables.js` in `tools/afk-motion`.
+  - `walk3d.js` (AFKWalk, 2026-12-25; used by places3d and scene3d): the hero's walk in the 3D places. The way is laid out in footprints (`plan`), planted feet are worked out from them, the rest is recorded
+    (`art/motion/walk.js`, CMU 16_15 and 16_21, made by `tools/afk-motion/walkcycle.py`). `STYLE`: small differences by class. `AFKWalk.off` or `window.__afkOldWalk`: the old walk, also when the clip is missing. A place's `floor`
+    ('wood' | 'stone' | 'dirt' | fn(P)) is what the steps sound like. A new stand behind furniture needs its `via`. Look and measure: `tools/afk-motion/walk.js strip|video|measure`. body3d's `H.palm` is the palm's place: don't reuse the name.
   - `trees3d.js` (AFKTrees): woodcutting's grove is of the wood that is cut (2026-12-24): 12 species grown from numbers (`SPEC`), their bark, cut wood and leaves in `afk/art/trees/<wood>.js`
     (one loaded at a time), a notch where the axe lands, chips of its colour. Made by `tools/afk-trees/` (README, also for other plants). Test `trees`.
   - `plants3d.js` (AFKPlants): what herbalism picks (2026-12-24): 12 herbs, 12 fibre plants after their icons (`afk/art/plants/<node>.js`), in the field, as a sheaf in the left fist (`hold`), as a bed for any place (`bed`;
@@ -1458,6 +1461,7 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
   room names something new; finds, worn gear, the hound; back to the fight with nothing left in the scene and the same light count.
 - `sound` (about 45 s; the tests' browser is started muted, the player runs the same): nothing before a gesture; whooshes, blows and deaths of a melee, a bow and a caster class against the picture's time; one sound a
   blow of the pick; every foe, trade and place has its files, all decode, none clips; mute, sliders, reload; an absence and a hidden tab silent; the button on a phone.
+- `walk` (20-40 s): foot slide, joint leaps, soles, legs, arrival and steps heard for four bodies; the old walk as fallback. After a change to walk3d.js run `work-home` too.
 - Test `props`: every file loads, its box is what info() says, it stands on the ground (a wall piece's back at z = 0), copies share geometry and material, at most 16000 triangles.
 - `realm3d-market`, `realm3d-guild`, `realm3d-warcamp`, `realm3d-hall`: each place on its pages, its state followed (another item; an order ready and delivered, a daily done; goods sent, the campaign won; another board, a
   realm first, two finds), and back to the fight with nothing left in the scene, as many lights as before, a frame no slower than 1 / 0.8 of the Bramblewood fight's (measured without the screen's rhythm).
