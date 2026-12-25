@@ -23,6 +23,7 @@
   var DESC = {
     realm: 'The realm you share with forty other heroes. They level, trade and race you for the realm-first titles while you are away.',
     market: 'The realm\'s market. Prices drift with the realm and move when you sell or buy a lot. Sell or buy at once, or list goods and place buy orders that fill over time (also while you are away).',
+    quick: 'The merchant takes whatever you carry at a fixed price, however much it is. The market mostly pays more, but less for each the more you sell at once. The bright button is the better price now.',
     orders: 'The Guild of Hands pays coins, guild tokens and standing for goods made to order: it asks for what your own trades can make, now and then for a little more. Part deliveries count; the board refills every two hours.',
     exchange: 'Spend guild tokens and warbonds on useful things. The stock comes back at the turn of each realm week.',
     war: 'Every few weeks both factions gather goods for a war effort. Send what is wanted: every point helps your faction and moves you along your own track of crates.',
@@ -41,7 +42,7 @@
   function create(H) {
     var esc = H.esc, fmt = H.fmt, kv = H.kv, bar = H.bar, pct = H.pct, chance = H.chance, matIcon = H.matIcon, matName = H.matName;
     var coinIcon = H.coinIcon, ico = H.ico, iconUrl = H.iconUrl, pageHead = H.pageHead, st8 = H.st8, game = H.game;
-    if (!st8.mk) st8.mk = { key: null, q: '', grp: 'all', have: false, hl: null };
+    if (!st8.mk) st8.mk = { tab: 'trade', key: null, q: '', grp: 'all', have: false, hl: null };
     if (!st8.inp) st8.inp = {};
     if (!st8.gd) st8.gd = { key: null, q: '', grp: 'all' };
     if (!st8.lb) st8.lb = 'level';
@@ -208,11 +209,13 @@
       return h;
     }
     RX.pages.market = {
-      sig: function (S) { var M = S.realm.market; return Math.floor(S.realm.t / 60) + JSON.stringify(st8.mk) + JSON.stringify(S.bag) + S.coins + JSON.stringify(M.listings) + JSON.stringify(M.buys) + M.gear.length + M.offers.length + S.items.length; },
+      sig: function (S) { var M = S.realm.market; if (st8.mk.tab === 'quick') return 'quick' + Math.floor(S.realm.t / 60) + JSON.stringify(S.bag) + S.coins + H.quickSig(S); return Math.floor(S.realm.t / 60) + JSON.stringify(st8.mk) + JSON.stringify(S.bag) + S.coins + JSON.stringify(M.listings) + JSON.stringify(M.buys) + M.gear.length + M.offers.length + S.items.length; },
       render: function (S) {
-        var mv = A.marketView(S), m = st8.mk, items = mkItems(S, mv);
+        var m = st8.mk, quick = m.tab === 'quick', tabs = '<div class="tiers mktabs">' + [['trade', 'Trade', 'buy and sell at the realm\'s prices'], ['quick', 'Quick sell', 'all you carry, gear too, at once']].map(function (t) { return '<button class="chip' + (m.tab === t[0] ? ' on' : '') + '" data-act="mktab" data-t="' + t[0] + '">' + t[1] + ' <small>' + t[2] + '</small></button>'; }).join('') + '</div>';
+        if (quick) { var fee = A.marketFee(S), keys = A.marketKeys(); return pageHead('Market', null, DESC.quick) + tabs + H.quickSell(S, function (k) { return keys.indexOf(k) < 0 ? null : quote(S, { key: k, price: A.marketPrice(S, k), fee: fee }, S.bag[k], 'sell').coins; }); }
+        var mv = A.marketView(S), items = mkItems(S, mv);
         if (!m.key || !mv.items.some(function (i) { return i.key === m.key; })) m.key = (items[0] || mv.items[0]).key;
-        var h = pageHead('Market', null, DESC.market);
+        var h = pageHead('Market', null, DESC.market) + tabs;
         h += strip([stat('Fee on sales', pct(mv.fee, 1)), stat('Open orders', mv.open + ' / ' + mv.max), stat('Coins', '<span class="inl">' + coinIcon() + fmt(S.coins) + '</span>'), stat('Prices', 'about ' + C.mkBase + ' x the merchant\'s')]);
         h += '<div class="mkgrid"><div class="mklist"><div class="mkf"><input class="lin" data-in="mkq" data-live="1" placeholder="Search the market" value="' + esc(m.q || '') + '">' +
           '<button class="chip' + (m.have ? ' on' : '') + '" data-act="mkhave">In my bag</button></div><div class="btabs">' + MK_GROUPS.map(function (g) { return '<button class="chip' + (m.grp === g[0] ? ' on' : '') + '" data-act="mkgrp" data-g="' + g[0] + '">' + esc(g[1]) + '</button>'; }).join('') + '</div>' +
@@ -550,11 +553,11 @@
     };
 
     // ---- the 3D places (realm3d.js) ---------------------------------------------------------------------
-    // which place a page shows and where it looks; the pages ui.js draws itself (merchant, collection) ask RX.placeOf too
+    // which place a page shows and where it looks; the page ui.js draws itself (collection) asks RX.placeOf too
     var SPOT_OF = { use: 'food', fish: 'food', metal: 'metal', wood: 'wood', plant: 'plant', hide: 'hide', gem: 'goods', goods: 'goods' };
     function stallOf(k) { return D.MATS[k] ? SPOT_OF[H.groupOf(D.MATS[k].kind)] || 'goods' : null; }
     var PLACE = {
-      market: function () { return { id: 'market', focus: st8.spot.market || 'street' }; }, merchant: function () { return { id: 'market', focus: 'goods' }; },
+      market: function () { return { id: 'market', focus: st8.mk.tab === 'quick' ? 'goods' : st8.spot.market || 'street' }; },
       orders: function (S) { var on = st8.ordHover || st8.ordPin, id = on && S.realm.orders.board.some(function (o) { return '' + o.id === '' + on; }) ? on : null; return { id: 'guild', focus: id ? 'o' + id : 'board' }; }, exchange: function () { return { id: 'guild', focus: 'counter' }; }, daily: function () { return { id: 'guild', focus: 'daily' }; },
       war: function (S) { return { id: 'warcamp', focus: st8.spot.warcamp || 'camp' }; },
       realm: function () { return { id: 'hall', focus: 'plinths' }; }, leaderboards: function () { return { id: 'hall', focus: 'plinths' }; }, achievements: function () { return { id: 'hall', focus: 'medals' }; },
@@ -637,7 +640,7 @@
     RX.placeData = function (id, S) {
       if (!S.realm) return null;
       if (id === 'market') {
-        var key = st8.page === 'market' ? st8.mk.key : null, dv = key ? A.marketView(S, key) : null, it = null;
+        var key = st8.page === 'market' && st8.mk.tab !== 'quick' ? st8.mk.key : null, dv = key ? A.marketView(S, key) : null, it = null;
         if (dv) { var p0 = A.marketPrice(S, key, Math.max(0, S.realm.t - 86400)), ch = p0 ? Math.round((dv.price / p0 - 1) * 1000) / 10 : 0; it = { key: key, name: dv.name, group: H.groupOf(D.MATS[key].kind), price: money(dv.price), change: ch, word: (ch > 0 ? '+' : '') + ch.toFixed(1) + '% in 24 h' }; }
         return { item: it, shoppers: folk(S, 0, 3) };
       }
@@ -675,6 +678,7 @@
         // market (the 3D place looks at the stall of the item or the group picked)
         case 'mkpick': st8.mk.key = k; st8.spot.market = stallOf(k); clearMk(); break;
         case 'mkgrp': st8.mk.grp = b.getAttribute('data-g'); st8.spot.market = st8.mk.grp === 'all' ? null : SPOT_OF[st8.mk.grp]; break;
+        case 'mktab': st8.mk.tab = b.getAttribute('data-t'); st8.bulk = null; H.el.page.scrollTop = 0; break;
         case 'mkhave': st8.mk.have = !st8.mk.have; break;
         case 'mksell': case 'mksellall':
           var sn = a === 'mksellall' ? null : Math.max(1, Math.floor(+val('[data-in="mkn"]') || 1));
@@ -703,8 +707,8 @@
           res = act(function (S) { return A.marketListGear(S, gid, gp); });
           if (res && res.ok) { H.toast(res.sellAt != null ? 'Listed: a buyer should come in about ' + dur(res.sellAt - game.state.realm.t) + '.' : 'Listed, but at that price no buyer will come (fair: ' + fmt(res.fair) + ').'); st8.mk.hl = null; }
           break;
-        case 'mkgear': H.closePop(); st8.mk.hl = +b.getAttribute('data-id'); navTo('market'); break;
-        case 'mkof': H.closePop(); st8.mk.key = k; st8.mk.q = ''; st8.mk.grp = 'all'; st8.mk.have = false; clearMk(); navTo('market'); break;
+        case 'mkgear': H.closePop(); st8.mk.tab = 'trade'; st8.mk.hl = +b.getAttribute('data-id'); navTo('market'); break;
+        case 'mkof': H.closePop(); st8.mk.tab = 'trade'; st8.mk.key = k; st8.mk.q = ''; st8.mk.grp = 'all'; st8.mk.have = false; clearMk(); navTo('market'); break;
         // orders (a card: the 3D board looks at its sheet, again: at the whole board; so does the mouse over it)
         case 'achcat': st8.achCat = b.getAttribute('data-c'); showCat(st8.achCat); break;
         case 'osheet': var os = b.getAttribute('data-id'); st8.ordPin = '' + st8.ordPin === os ? null : os; st8.ordHover = null; break;
@@ -741,7 +745,7 @@
         case 'gzone': ev.preventDefault(); var Z = A.zoneById(b.getAttribute('data-z')); if (Z) { st8.band = Z.band; st8.zone = Z.id; navTo('combat'); } break;
         case 'gquest': ev.preventDefault(); var Zq = A.zoneById(b.getAttribute('data-z')); if (Zq) { st8.qband = Zq.band; navTo('quests'); } break;
         case 'gtrade': ev.preventDefault(); var tr = b.getAttribute('data-t'), tt = +b.getAttribute('data-tier'); if (tt) st8.tier[tr] = tt; navTo(tr); break;
-        case 'gmarket': ev.preventDefault(); st8.mk.key = k; st8.mk.q = ''; st8.mk.grp = 'all'; st8.mk.have = false; clearMk(); navTo('market'); break;
+        case 'gmarket': ev.preventDefault(); st8.mk.tab = 'trade'; st8.mk.key = k; st8.mk.q = ''; st8.mk.grp = 'all'; st8.mk.have = false; clearMk(); navTo('market'); break;
         default: return undefined;
       }
       return { res: res };

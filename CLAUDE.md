@@ -378,7 +378,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
 - **Left nav** in groups: Gathering (Mining, Woodcutting, Herbalism, Fishing, Skinning), Crafting (Smithing,
   Woodworking, Leatherworking, Tailoring, Alchemy, Cooking, Enchanting, Jewelcrafting), Adventure (Combat, Quests,
   Talents, Hero), Realm (Realm, Market, Guild Orders, Exchange, War Effort, Daily Tasks, Achievements, Collection,
-  Titles, Record Book, Item Guide, Leaderboards), Town (House, Merchant): 31 pages. The group headers fold (click;
+  Titles, Record Book, Item Guide, Leaderboards), Town (House): 30 pages. The group headers fold (click;
   a folded group keeps the open page's row and shows how many rows have a "!"). Each row: icon, name, level (red
   when at the trade cap; Quests done/72, Talents "N free", House levels/56 or "lvl 10"; realm rows: heroes active,
   market orders open, orders ready or on the board, tokens, war time left, daily done/3, achievement points, titles
@@ -454,7 +454,8 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   - Hero adds a title chooser (`setTitle`), a talents line, tool tempering ranks.
   - Trade pages: the tool line shows its tempering rank (+N) and a Temper line (next rank, cost with have-counts or
     the hero level it opens at); talent and house speed-ups for the trade.
-  - Merchant (stacks grouped by kind, junk gear), Records (state.stats with quests, every trade's level).
+  - Market has two tabs (`st8.mk.tab`, 2026-12-24, the user: the Merchant page is merged into it): **Trade** (the market) and **Quick sell** (ui.js `quickSell`): each stack with what all of it brings at the merchant's fixed price
+    and on the market now (fee and slip counted), the better button bright; under it the gear (Sell junk, Sell / Salvage all gear, one by one). `ui.page('merchant')` opens it there. Records (state.stats with quests, every trade's level).
 - **Right column**: icon tabs Bag (help line with total value, rarity legend, gear tiles (rings: Wear left / right),
   materials in groups with group chips: Food and drink, Ore and bars, Wood, Herbs and cloth, Fish, Hides and
   leather, Gems and essences, Goods, Junk; a click opens a popover with stats and the worn compare and Equip / Sell
@@ -467,7 +468,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   gone), pieces / missing / talent points / auto use; the last apply's report with missing pieces; three
   auto-switch selects for fighting, gathering, crafting), Abilities (the 8 class kits: how often each fires,
   live counters in a fight: next special, kindling, hex left, ward, Aegis used, sundered, rage, companion).
-- **Sell all gear / Salvage all gear** (2026-12-24, the user: "just for gear"): in the Bag over the gear and on the Merchant page. Every piece in the bag but those of a saved loadout (`inSet`: never junk either); never materials, food or
+- **Sell all gear / Salvage all gear** (2026-12-24, the user: "just for gear"): in the Bag over the gear and on the market's Quick sell. Every piece in the bag but those of a saved loadout (`inSet`: never junk either); never materials, food or
   worn gear. The first click asks (count, coins, how many are better than what is worn); only the pieces there at that click go, a drop in between stays. Test `bulk-gear`.
 - **The head slot's switch** (2026-12-22, the user): a small button under the head slot. A class whose set has a hood (the Stalker) shows "Hood up" / "Hood down", usable with the
   slot empty too, down until the hero chooses; a class with a helm shows "Hide headgear" / "Show headgear" while a head piece is worn; a class with neither has no button. Looks
@@ -478,7 +479,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   hearth. A room's card under the mouse for 0.22 s, a click on it, the arrows at the banner's top right or the left / right keys take the picture to that
   room (`ui.placeSpot('house', id)`, `ui.placeStep(+-1)`); the card in view is outlined (`.room.seen`). Build / Raise turns the camera there and the new
   pieces come in one after another with dust and a warm glint. Below hero level 10: boards across the front, dust sheets, "Opens at hero level 10".
-- **The realm in 3D** (2026-12-22): the realm pages show a place in the banner, as the House page does: Market and Merchant the market street, Guild Orders, Daily Tasks and
+- **The realm in 3D** (2026-12-22): the realm pages show a place in the banner, as the House page does: Market the market street (Quick sell its last stall), Guild Orders, Daily Tasks and
   Exchange the guild hall, War Effort the war camp, Realm, Leaderboards, Achievements, Titles, Collection, Record Book and Item Guide the great hall. Each follows the save (Files: `realm3d.js`).
 - **Log** (v4): tabs All, General, Trade, Faction (the realm's channels, read from `realmFeed` so they are full after a
   reload; rival names bold), Combat, Loot, Trades, Your story; on phone a select. A "N heroes active" pill (click:
@@ -491,7 +492,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   lines to Combat, loot and collectibles to Loot, trade lines to Trades, the saved milestones (rare finds too) to
   Your story. v3: "New quest", "Quest step done" (only when an objective finishes), "Quest done", "Questline
   complete", loadout changes (to Your story too).
-- **Phone** (<= 820 px): compact top bar (name over level and class, no faction; no Save button: the Menu has the save box), the scene on top, a bottom tab bar Tasks (page chips for all 31 pages,
+- **Phone** (<= 820 px): compact top bar (name over level and class, no faction; no Save button: the Menu has the save box), the scene on top, a bottom tab bar Tasks (page chips for all 30 pages,
   scrolling, + page), Bag, Log.
   The camera sets the figures in what the cards along the top leave free, and floating lines rise below them (2026-12-24, scene3d `phone`, `info().headY`); the quest card is two lines (title, next goal with its button).
 - Fights in the scene: hero on the left, the foe walks in from the right, the Stalker's beast or the Hexbinder's
@@ -1111,7 +1112,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     for size; `--line=a,b,c` a line-up). Pictures, raw models and bakes: `~/Tools/comfy-gen/afk-props` (p, m, g).
   - `afk/src/realm3d.js`: the realm pages' 3D places (places3d.js), driven by plain JSON from realmui.js (`RX.placeOf(page)` -> place and spot,
     `RX.placeData(id, S)` -> its state); no rules, no names or numbers of its own.
-    - **market** (Market, Merchant): a covered street at dusk, six stalls (`STALLS`: which of the bag's groups each one sells, its goods, its awning's dye); the picked item or group moves the camera to its
+    - **market** (Market): a covered street at dusk, six stalls (`STALLS`: which of the bag's groups each one sells, its goods, its awning's dye); the picked item or group moves the camera to its
       stall, brings up its lantern and the others down; a slate beside it shows the item, its price now and its change in 24 h; up to three rivals who are online shop there in work clothes (never two of one class).
     - **guild** (Guild Orders `board`, Daily Tasks `daily`, Exchange `counter`): a sheet an open order (name, filled / wanted, pay; a wax seal when the bag can fill it; its own place on the board until it is
       gone), a heap of what each of the first four orders asks for, a candle a daily task (lit when done, the task on a card under it), the counter with scales and token chest (tokens over it).

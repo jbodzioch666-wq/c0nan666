@@ -14,7 +14,7 @@
  *   ui.frame(view)        top bar, task card bars (every frame); nav, guide, page, bag redraw only when what they show changed
  *   ui.events(list)       the rules' events: lines in the log dock, "!" markers on the nav
  *   ui.page(name)         a trade id (mining ... jewelcrafting) | 'combat' | 'quests' | 'talents' | 'hero' | 'collection' | 'house' |
- *                         'merchant' | the realm pages (realmui.js): 'realm' | 'market' | 'orders' | 'exchange' | 'war' | 'daily' |
+ *                         the realm pages (realmui.js): 'realm' | 'market' (tabs Trade and Quick sell; 'merchant' opens it at Quick sell) | 'orders' | 'exchange' | 'war' | 'daily' |
  *                         'achievements' | 'titles' | 'records' | 'guide' | 'leaderboards'
  *   ui.invTab(name)       'bag' | 'equipment' | 'loadouts' | 'abilities'
  *   ui.logTab(name)       'all' | 'general' | 'trade' | 'faction' (the realm's channels) | 'combat' | 'loot' | 'trades' | 'story'
@@ -35,7 +35,7 @@
   var SLOT_NAME = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Head', chest: 'Chest', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring1: 'Ring', ring2: 'Ring', neck: 'Neck', ring: 'Ring' };
   var SLOT_LONG = { ring1: 'Ring (left)', ring2: 'Ring (right)' };
   var REASON = { done: 'finished', materials: 'out of materials', level: 'level too low', food: 'out of food', defeats: 'too strong' };
-  var EXTRA_PAGES = { combat: 'Combat', quests: 'Quests', talents: 'Talents', hero: 'Hero', collection: 'Collection', house: 'House', merchant: 'Merchant',
+  var EXTRA_PAGES = { combat: 'Combat', quests: 'Quests', talents: 'Talents', hero: 'Hero', collection: 'Collection', house: 'House',
     // v4: the realm's pages (drawn by realmui.js)
     realm: 'Realm', market: 'Market', orders: 'Guild Orders', exchange: 'Exchange', war: 'War Effort', daily: 'Daily Tasks', achievements: 'Achievements',
     titles: 'Titles', records: 'Record Book', guide: 'Item Guide', leaderboards: 'Leaderboards' };
@@ -48,7 +48,7 @@
     ['Crafting', tradesOf('crafting')],
     ['Adventure', ['combat', 'quests', 'talents', 'hero']],
     ['Realm', ['realm', 'market', 'orders', 'exchange', 'war', 'daily', 'achievements', 'collection', 'titles', 'records', 'guide', 'leaderboards']],
-    ['Town', ['house', 'merchant']]
+    ['Town', ['house']]
   ];
   var PAGE_DESC = {
     combat: 'Pick a foe and your hero fights it again and again, eating and drinking between blows. A defeat costs only time.',
@@ -57,7 +57,6 @@
     talents: 'Points come with your levels and from the delve questlines. Spend them in three branches; deeper talents need points in their branch first. A reset gives every point back for coins.',
     house: 'Your own house in town. Each room you build or raise gives a lasting bonus; the higher levels need Mason\'s Marks from quests.',
     collection: 'Trophies of the elites and rare beasts you have slain, and the rare mounts that sometimes come with them.',
-    merchant: 'The merchant buys whatever you carry: materials and goods by the stack, gear one piece at a time or all at once.',
     records: 'Everything your hero has done, since the first day.'
   };
   // which tier name each trade's rows go by, and the word for its work
@@ -277,7 +276,7 @@
       esc: esc, fmt: fmt, kv: kv, bar: bar, pct: pct, chance: chance, matIcon: matIcon, matName: matName, coinIcon: coinIcon, ico: ico, iconUrl: iconUrl, pageHead: pageHead,
       st8: st8, game: game, ui: ui, toast: toast, modal: modal, closePop: closePop, el: el, cap: cap, capWords: capWords, initials: initials, groupOf: groupOf, BAG_GROUPS: BAG_GROUPS,
       KIND_ORDER: KIND_ORDER, itemIcon: itemIcon, baseIcon: baseIcon, RARITY: RARITY, SLOT_NAME: SLOT_NAME, itemStatLines: itemStatLines, zoneName: zoneName,
-      titleSource: titleSource, statsHtml: statsHtml, tipOf: tipOfItem, fmtTime: fmtTime, foundIn: foundIn, foundFrom: foundFrom
+      titleSource: titleSource, statsHtml: statsHtml, tipOf: tipOfItem, fmtTime: fmtTime, quickSell: quickSell, quickSig: function (S) { return S.items.map(itSig).join(',') + gearSig(S) + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts); }, foundIn: foundIn, foundFrom: foundFrom
     }) : null;
     ui.rx = RX;
     if ($('#tTokIco')) $('#tTokIco').innerHTML = matIcon('gtoken', 'sm');
@@ -483,7 +482,7 @@
       return null;
     };
     ui.page = function (name) {
-      st8.bulk = null;
+      st8.bulk = null; if (name === 'merchant') { name = 'market'; st8.mk.tab = 'quick'; }   // (the merchant is the market page's Quick sell)
       if (!PAGE_NAME[name]) return;
       st8.page = name; st8.placeOff = null; st8.show = {}; st8.showAt = performance.now(); delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
       st8.viewAt = Date.now();   // (the scene shows this page's place for a while: ui.viewPlace)
@@ -570,7 +569,6 @@
       if (p === 'combat') return b + st8.band + st8.zone + st8.roam + gearSig(S) + JSON.stringify(S.bag) + Math.floor(S.clock / 20) + JSON.stringify(S.hero.buffs) + ':' + Object.keys(portraits).length;
       if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.title + S.titles.join() + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length + mountSig(S);
       if (p === 'collection') return b + mountSig(S) + JSON.stringify(S.collection) + JSON.stringify(S.stats.rareKills) + ':' + Object.keys(portraits).length;
-      if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(itSig).join(',') + gearSig(S) + S.coins + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts);
       if (RX && RX.pages[p] && S.realm) return b + RX.pages[p].sig(S);
       return b;
     }
@@ -588,7 +586,6 @@
       else if (p === 'house') h += housePage(S);
       else if (p === 'hero') h += heroPage(S);
       else if (p === 'collection') h += collectionPage(S);
-      else if (p === 'merchant') h += merchantPage(S);
       else if (RX && RX.pages[p] && S.realm) h += RX.pages[p].render(S);
       // a re-render keeps the scroll, the inner lists' scroll, and the focused box (its value is in st8.inp)
       var top = el.page.scrollTop, ae = document.activeElement, fk = ae && el.page.contains(ae) && ae.getAttribute('data-in'), fs = fk ? ae.selectionStart : null;
@@ -1221,23 +1218,24 @@
       return h + '</div>';
     }
 
-    // merchant and records ------------------------------------------------------------------------------
+    // the merchant (the market page's Quick sell) and records ------------------------------------------------------------------------------
     function bagKeys(S) { return Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0; }).sort(function (a, b) { return KIND_ORDER.indexOf(matKind(a)) - KIND_ORDER.indexOf(matKind(b)) || ((D.MATS[a] && D.MATS[a].tier) || 0) - ((D.MATS[b] && D.MATS[b].tier) || 0) || (a < b ? -1 : 1); }); }
-    function merchantPage(S) {
-      var h = pageHead('Merchant', null, PAGE_DESC.merchant);
-      if (S.people === 'human') h += '<p class="notice">Haggler: you get ' + pct(C.humanSell) + ' more for everything you sell.</p>';
+    // each stack with what all of it brings at the merchant's fixed price and on the market right now, the better one bright
+    function quickSell(S, onMarket) {
+      var h = S.people === 'human' ? '<p class="notice">Haggler: the merchant pays you ' + pct(C.humanSell) + ' more.</p>' : '';
       var keys = bagKeys(S);
       var total = 0; keys.forEach(function (k) { total += A.matValue(S, k) * S.bag[k]; });
       h += '<h3>Materials and goods <small>worth ' + fmt(total) + ' coins</small></h3>';
       if (!keys.length) h += '<p class="hint">Nothing to sell yet.</p>';
       else {
-        h += '<table class="tbl merch">';
+        h += '<table class="tbl merch mats"><tr class="th"><td>All you have</td><td></td><td class="a">Merchant</td><td class="a">Market</td></tr>';
         var lastG = null;
         keys.forEach(function (k) {
           var g = groupOf(matKind(k)); if (g !== lastG) { lastG = g; h += '<tr class="tgrp"><td colspan="4">' + esc(groupName(g)) + '</td></tr>'; }
-          var v = A.matValue(S, k);
-          h += '<tr><td><span class="inl">' + matIcon(k, 'sm') + esc(matName(k)) + '</span></td><td class="n">x' + fmt(S.bag[k]) + '</td><td class="n"><span class="inl">' + coinIcon() + (v % 1 ? v.toFixed(1) : v) + ' each</span></td>' +
-            '<td class="a">' + (v > 0 ? '<button class="btn xs ghost" data-act="sellMat1" data-k="' + k + '">Sell 1</button> <button class="btn xs" data-act="sellMat" data-k="' + k + '">Sell all ' + fmt(Math.round(v * S.bag[k])) + '</button>' : '<small>worthless</small>') + '</td></tr>';
+          var v = A.matValue(S, k), one = Math.round(v * S.bag[k]), mk = onMarket(k), up = mk != null && mk > one;
+          h += '<tr data-tip="k:' + k + '"><td><span class="inl">' + matIcon(k, 'sm') + esc(matName(k)) + '</span></td><td class="n">x' + fmt(S.bag[k]) + '</td>' +
+            '<td class="a">' + (v > 0 ? '<button class="btn xs ghost one" data-act="sellMat1" data-k="' + k + '" title="' + (v % 1 ? v.toFixed(1) : v) + ' each">Sell 1</button> <button class="btn xs' + (up ? ' ghost' : '') + '" data-act="sellMat" data-k="' + k + '" title="Sell all to the merchant"><span class="inl">' + coinIcon() + fmt(one) + '</span></button>' : '<small>worthless</small>') + '</td>' +
+            '<td class="a">' + (mk != null ? '<button class="btn xs' + (up ? '' : ' ghost') + '" data-act="mksellall" data-k="' + k + '" title="Sell all on the market at once, its fee taken off"><span class="inl">' + coinIcon() + fmt(mk) + '</span></button>' : '<small>-</small>') + '</td></tr>';
         });
         h += '</table>';
       }

@@ -84,7 +84,7 @@ async function ensure() {
 // ------------------------------------------------------------------ tests
 const CLS = ['warden', 'purse', 'pyro', 'stalker', 'lantern', 'vow', 'reaver', 'hex'];
 const NAV_PAGES = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning', 'smithing', 'woodworking', 'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting', 'combat', 'quests', 'talents', 'hero',
-  'realm', 'market', 'orders', 'exchange', 'war', 'daily', 'achievements', 'collection', 'titles', 'records', 'guide', 'leaderboards', 'house', 'merchant'];
+  'realm', 'market', 'orders', 'exchange', 'war', 'daily', 'achievements', 'collection', 'titles', 'records', 'guide', 'leaderboards', 'house'];
 const NNAV = NAV_PAGES.length;
 const ngReady = () => { const i = document.querySelector('#ngPortrait img'); return i && !document.querySelector('#ngPortrait').classList.contains('loading'); };
 const sceneOk = (i) => (i.counts.hit || 0) + (i.counts.crit || 0) > 0 && (i.counts.swing || 0) + (i.counts.cast || 0) > 0 && i.counts.spawn >= 1;
@@ -1096,9 +1096,13 @@ test('pages', async () => {
   await ensure();
   await page.click('#nav [data-page="hero"]');
   await waitFn(page, () => /Damage \/ s/.test(document.querySelector('#page').textContent) && /Hearthward|Thornmarch/.test(document.querySelector('#page').textContent));
-  await page.click('#nav [data-page="merchant"]');
-  await waitFn(page, () => /Merchant/.test(document.querySelector('#page h2').textContent));
+  // the merchant is the market page's Quick sell: both prices, the better one bright; the market's button sells there
+  await page.click('#nav [data-page="market"]'); await page.click('#page [data-act="mktab"][data-t="quick"]');
+  await waitFn(page, () => /Merchant/.test(document.querySelector('#page .merch').textContent));
+  await page.evaluate(() => { __afk.state.bag.bar3 = 40; __afk.ui.refresh(); }); await waitFn(page, () => !!document.querySelector('#page [data-act="mksellall"][data-k="bar3"]'));
   await shot(page, '17-merchant');
+  const q = await page.evaluate(() => { const S = __afk.state, n = (e) => +e.textContent.replace(/[^\d]/g, ''), a = document.querySelector('#page [data-act="sellMat"][data-k="bar3"]'), b = document.querySelector('#page [data-act="mksellall"][data-k="bar3"]'), o = { shop: n(a), mk: n(b), bright: !b.classList.contains('ghost'), dull: a.classList.contains('ghost'), want: Math.round(AFK.matValue(S, 'bar3') * 40), c: S.coins, sold: S.stats.marketSold, nav: !document.querySelector('#nav [data-page="merchant"]') }; b.click(); o.got = S.coins - o.c; o.left = S.bag.bar3 || 0; o.sold = S.stats.marketSold - o.sold; return o; });
+  check(q.nav && q.shop === q.want && q.mk === q.got && q.sold === 40 && !q.left && q.bright === (q.mk > q.shop) && q.dull === q.bright, 'quick sell ' + JSON.stringify(q));
   const k = await page.evaluate(() => Object.keys(__afk.state.bag).find(k => AFK.matValue(__afk.state, k) > 0));
   const c0 = await page.evaluate(() => __afk.state.coins);
   await page.click('#page [data-act="sellMat"][data-k="' + k + '"]');
@@ -1269,7 +1273,7 @@ test('realm-page', async () => {
 test('realm-market', async () => {
   await ensure();
   await realmHero(page);
-  await page.click('#nav [data-page="market"]'); await onPage(page, 'market');
+  await page.click('#nav [data-page="market"]'); await onPage(page, 'market'); await page.click('#page [data-act="mktab"][data-t="trade"]');
   await page.click('#page [data-act="mkpick"][data-k="bar3"]');
   await waitFn(page, () => !!document.querySelector('#page .mkdet .book') && /Blacksteel Bar/.test(document.querySelector('#page .mkdet').textContent));
   await page.fill('#page [data-in="mkn"]', '10');
@@ -1402,16 +1406,18 @@ async function placeGone(name, lights) {
 test('realm3d-market', async () => {
   const L0 = await placeHero();
   await placeUp('market', 'market', 'street');
-  let i = await plInfo(); await shot(page, '60-market');
+  // (rivals come and go while the figures are being made: until the two agree)
+  await waitFn(page, () => { const on = AFK.rivalsView(__afk.state).filter(r => r.online).map(r => r.name); return __afk.scene.info().place.extra.shoppers.every(n => on.indexOf(n) >= 0); }, null, 15000);
+  let i = await plInfo();
   const on = await page.evaluate(() => AFK.rivalsView(__afk.state).filter(r => r.online).map(r => r.name));
-  check(i.extra.shoppers.length <= 3 && i.extra.shoppers.every(n => on.indexOf(n) >= 0) && (i.extra.shoppers.length > 0 || !on.length), 'shoppers ' + i.extra.shoppers + ' of the online ' + on.length);
+  check(i.extra.shoppers.length <= 3 && i.extra.shoppers.every(n => on.indexOf(n) >= 0) && (i.extra.shoppers.length > 0 || !on.length), 'shoppers ' + i.extra.shoppers + ' of the online ' + on.length); await shot(page, '60-market');
   // an item picked: its stall, its name on the slate; another group: another stall
   await page.click('#page [data-act="mkpick"][data-k="bar3"]');
   await waitFn(page, () => { const i = __afk.scene.info().place; return i.focus === 'metal' && i.extra.slate === AFK_DATA.MATS.bar3.name && i.cam.tx < 0; }, null, 20000);
   await sleep(1500); await shot(page, '60-market-bars');
   await page.click('#page [data-act="mkgrp"][data-g="wood"]'); await waitFn(page, () => __afk.scene.info().place.focus === 'wood', null, 20000);
-  // the merchant's page looks at the last stall
-  await placeUp('merchant', 'market', 'goods');
+  // Quick sell looks at the last stall
+  await page.click('#page [data-act="mktab"][data-t="quick"]'); await placeUp('market', 'market', 'goods'); await waitFn(page, () => !__afk.scene.info().place.extra.slate, null, 20000);
   await placeTidy('market'); await placeGone('market', L0);
 });
 

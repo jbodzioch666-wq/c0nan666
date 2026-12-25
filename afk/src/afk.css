@@ -298,11 +298,12 @@ label { color: var(--dim); font-size: 12px; display: inline-flex; align-items: c
 .rarec b { color: #cfc4ee; font-size: 13.5px; } .rarec.got { border-color: #7a68a8; }
 .tbl tr.tgrp td { font-family: var(--serif); font-variant: small-caps; letter-spacing: .08em; color: var(--gold); padding-top: 10px; text-transform: lowercase; }
 
-/* records / merchant tables */
+/* records / quick sell tables */
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .tbl td.n { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl td.a { text-align: right; width: 1%; white-space: nowrap; }
+.tbl.mats td.a { padding-left: 14px; } .tbl.mats td.a .btn:not(.one) { min-width: 84px; text-align: right; } .mktabs { display: flex; gap: 6px; margin-bottom: 10px; }
 
 /* ---- log dock ---- */
 .logdock { flex: 0 0 150px; display: flex; flex-direction: column; border-top: 1px solid var(--gold-line); background: var(--bg2); min-height: 0; }
@@ -961,7 +962,7 @@ small.rarec, .rarec { color: #cbb6ff; } small.elc { color: var(--gold); }
   .tbl.rivals td:nth-child(4), .tbl.rivals td:nth-child(8), .tbl.rivals td:nth-child(6) { display: none; }
   .achtop { gap: 10px; }
   .tbl.gsell td.a { white-space: normal; }
-  .tbl.merch td.a { white-space: normal; width: 104px; } .tbl.merch td.a .btn { margin: 1px 0; }
+  .tbl.merch td.a { white-space: normal; width: 104px; } .tbl.merch td.a .btn { margin: 1px 0; } .tbl.mats td.a { width: 76px; padding-left: 4px; } .tbl.mats td.a .btn { min-width: 72px !important; } .mktabs .chip small { display: none; }
   .tbl.wturn td:nth-child(2), .tbl.wturn td:nth-child(4) { display: none; }
   .tbl.wturn td.a { white-space: normal; } .tbl.wturn td.a .btn { margin: 1px 0; }
 }
