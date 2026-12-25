@@ -2929,6 +2929,24 @@ test('mount', async () => {
   await page.evaluate(() => __afk.ui.page('collection')); await page.click('#page .ctilew.out .mtb'); await waitFn(page, () => __afk.scene.info().mount === null && __afk.state.settings.mount === 'none'); await page.evaluate(() => __afk.ui.page('hero'));
   await go({ type: 'fight', zone: 'bramblewood' }); await waitStage(page, true); await sleep(500); const after = await count(); check(after.lights === before.lights && !after.kids, 'left behind: ' + JSON.stringify([before, after]));
 });
+// every mount that is made: it comes whole, stands on the ground (or hovers as its line says), keeps clear of hero and foe, and is given back when the next one comes
+test('mount-all', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Rider', cls: 'warden' }); AFK.guideHide(__afk.state, true); }); await prep(page, 40, 6);
+  await page.evaluate(() => { const S = __afk.state; S.settings.mount = 'none'; for (const k in AFKMount.MOUNTS) if (/^war_/.test(k)) S.realm.mounts.push(k); else S.collection[k] = { n: 1, t: 5 }; AFK.clearTasks(S); AFK.setTask(S, { type: 'fight', zone: 'bramblewood', foe: 0 }); });
+  await waitStage(page, true); const lights = await page.evaluate(() => __afk.scene.info().lights), keys = await page.evaluate(() => Object.keys(AFKMount.MOUNTS)), made = [];
+  check(keys.length >= 12, 'the mounts: ' + keys.join());
+  for (const key of keys) {
+    await page.evaluate((k) => { __afk.state.settings.mount = k; }, key); await waitFn(page, (k) => { const m = __afk.scene.info().mount; return m && m.key === k && m.shown && !m.building; }, key, 40000); await sleep(250);
+    const r = await page.evaluate((k) => { const i = __afk.scene.info(), T = window.THREE, m = i.mount, B = AFKMount.MOUNTS[k], F = __afk.scene.figures(), hits = [], v = new T.Vector3(); let kids = 0; __afk.scene.scene.traverse((o) => { if (o.name === 'afkMount') kids++; });
+      for (const f of ['hero', 'pet']) if (F[f]) { const q = new T.Box3(); F[f].updateMatrixWorld(true); F[f].traverse((o) => { if (!o.isMesh || !o.visible || !o.layers.isEnabled(0) || !o.geometry.attributes.position) return; const P = o.geometry.attributes.position; for (let n = 0; n < P.count; n += 61) { if (o.getVertexPosition) o.getVertexPosition(n, v); else v.fromBufferAttribute(P, n); q.expandByPoint(v.applyMatrix4(o.matrixWorld)); } }); if (q.min.x < m.box[1][0] && q.max.x > m.box[0][0] && q.min.z < m.box[1][2] && q.max.z > m.box[0][2]) hits.push(f); }
+      return { m, kids, hits, hover: B.hover || null, lights: i.lights, name: AFKMount.name(k) }; }, key);
+    const u = 0.86 / 1.75, low = r.m.box[0][1] / u, h = r.m.box[1][1] / u, lo = r.hover ? r.hover[0] - 0.05 : -0.05, hi = r.hover ? r.hover[1] + 0.05 : 0.05;
+    check(r.name && r.m.name === r.name && low > lo && low < hi && h > 1 && h < 3.2, key + ' stands wrong: ' + JSON.stringify([low, h, r.hover])); check(r.kids <= 2 && r.lights === lights && !r.hits.length, key + ': ' + JSON.stringify([r.kids, r.lights, r.hits])); made.push(key.replace(/_mount$/, '') + ' ' + h.toFixed(2) + ' m ' + r.m.readyMs + ' ms (' + r.m.step + ')'); await shot(page, '62-mount-all-' + key);
+  }
+  notes.push('mounts: ' + made.join(', '));
+  await page.evaluate(() => { __afk.state.settings.mount = 'none'; }); await waitFn(page, () => __afk.scene.info().mount === null); await sleep(400); const left = await page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/afkMount/.test(o.name)) n++; }); return [n, __afk.scene.info().lights]; }); check(left[0] === 0 && left[1] === lights, 'left behind: ' + left);
+});
 test('view-place', async () => {
   await ensure();
   await workHero(page, 'warden');

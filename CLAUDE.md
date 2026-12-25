@@ -1127,8 +1127,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     choices). `afk.css`.
   - `mount3d.js` (AFKMount, 2026-12-24): the mount that stands by the hero in open zones and at woodcutting, herbalism, fishing, skinning (`SPOTS`: a place without a line shows none). A mount is a line in `MOUNTS`: a DC3D creature
     (`dc`, `coat`, `tack`, `soft`) or a still prop given bones in code (`still`, `bones`, `weigh`, `glow`); its button on the Collection page comes with the line. Straps and cloth are laid on the skin by rays (`Skin`, `strap`, `cloth`,
-    `saddle`). Tack `afk/art/props/mt_<name>.js`, made by `tools/afk-mounts/` (README). `state.settings.mount`: a mount's key, 'none', or absent (the latest earned one that is built); a look only. So far: Bramble Stag, Lamplit
-    Destrier. Test `mount`.
+    `saddle`). Tack `afk/art/props/mt_<name>.js`, made by `tools/afk-mounts/` (README). `state.settings.mount`: a mount's key, 'none', or absent (the latest earned one that is built); a look only. Twelve
+    mounts are in the file; others register from their own with `AFKMount.add(key, line)` and the tools in `AFKMount.kit`. The fields of a line are explained at the top (`coat` / `shade` colours, `smooth` / `shape` / `seam` the
+    model's form, `tack`, `live`, `hover`, `off`); two mounts may share a model. Tests `mount`, `mount-all` (every line; `--only=mount` runs both).
   - `realmui.js` (AFKRealmUI): the v4 realm pages, made by ui.js with its helpers (`AFKRealmUI.create(H)`): `pages`
     {sig, render} per page, `navLevel`, `click` (data-act names mk*, ofill, xbuy, wsend, achcat, lbtab, guideof,
     g*), `input` (typed values kept in `st8.inp` across re-renders; the search boxes filter as you type), `events`
