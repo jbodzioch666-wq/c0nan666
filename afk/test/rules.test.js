@@ -413,7 +413,7 @@ test('offline: agrees with live play within 10% (kills, xp, coins; 2 h, two seed
   });
 });
 test('offline: capped at 12 h, deterministic, levels the hero, drops items', function () {
-  var S = hero('purse', 2, 31); S.hero.lvl = 2; fightTask(S);
+  var S = hero('purse', 10, 31); fightTask(S);
   var T = A.clone(S);
   var a = A.offline(S, 20 * 3600), b = A.offline(T, 20 * 3600);
   assert.strictEqual(a.seconds, 12 * 3600); assert.ok(a.capped);
@@ -433,15 +433,17 @@ test('offline: a hero who can not win without food stops when it runs out, and t
   assert.ok(sum.gathered.ore1 > 100, 'next task ran');
 });
 test('offline: a hero whose food runs out fights on without it, as in live play (not idle all night)', function () {
-  function run(food, live) {
-    var S = hero('purse', 9, 5); S.bag = food ? { food2: food } : {}; fightTask(S, {});
-    if (live) { A.step(S, 8 * 3600); return { kills: S.stats.kills }; }
-    return A.offline(S, 8 * 3600);
+  // (several seeds, worn gear fixed: one run's drops move the kills by a third)
+  function run(food, live, seed) {
+    var S = hero('purse', 9, seed); S.settings.autoEquip = false; S.bag = food ? { food2: food } : {}; fightTask(S, {});
+    if (live) { A.step(S, 4 * 3600); return { kills: S.stats.kills }; }
+    return A.offline(S, 4 * 3600);
   }
-  var a = run(10), none = run(0), l = run(10, true);
-  assert.ok(a.foodOut && !none.foodOut, 'the summary says the food ran out');
+  function sum(food, live) { var o = { kills: 0, idle: 0, foodOut: 0, stoppedBy: null }; for (var s = 5; s < 11; s++) { var r = run(food, live, s); o.kills += r.kills; o.idle += r.idle || 0; o.foodOut += r.foodOut ? 1 : 0; o.stoppedBy = o.stoppedBy || r.stoppedBy; } return o; }
+  var a = sum(3), none = sum(0), l = sum(3, true);
+  assert.ok(a.foodOut >= 4 && !none.foodOut, 'the summary says the food ran out');
   assert.strictEqual(a.idle, 0); assert.strictEqual(a.stoppedBy, null);
-  assert.ok(a.kills > none.kills * 0.85, 'ten meals are no worse than none: ' + a.kills + ' against ' + none.kills);
+  assert.ok(a.kills > none.kills * 0.85, 'three meals are no worse than none: ' + a.kills + ' against ' + none.kills);
   assert.ok(Math.abs(a.kills / l.kills - 1) < 0.15, 'as many as live: ' + a.kills + ' against ' + l.kills);
 });
 test('offline: gathering and crafting are exact; crafting stops when materials run out', function () {
@@ -1389,6 +1391,19 @@ test('tempering: from level 24 each slot has its own rank 0-20 (+2% of the item\
       assert.strictEqual(A.foeDrops(Z, Z.rares[0]).goods.filter(function (g) { return g.key === 'wyrd'; })[0].chance, C.wyrdRare);
     } else assert.ok(!w, Z.id);
   });
+});
+
+test('time away: 4 h at most below hero level 10 (by the level at the start), 12 h from then on; Shrine and Hourglass add; the realm follows the whole absence', function () {
+  var S = hero('warden', 9, 3); A.clearTasks(S);
+  assert.strictEqual(A.offlineCap(S), 4 * 3600);
+  S.house.shrine = 1; S.realm.offlineH = 1; assert.strictEqual(A.offlineCap(S), 7 * 3600); S.house = {}; S.realm.offlineH = 0;
+  // a night with a fight running: past level 10 on the way, still 4 hours
+  A.setTask(S, { type: 'fight', zone: 'bramblewood' }); var t0 = S.realm.t, k0 = S.clock, sum = A.offline(S, 10 * 3600);
+  assert.ok(S.hero.lvl >= 10, 'level ' + S.hero.lvl);
+  assert.strictEqual(sum.seconds, 4 * 3600); assert.strictEqual(sum.cap, 4 * 3600); assert.ok(sum.capped && sum.early);
+  near(S.clock - k0, 4 * 3600, 60); assert.strictEqual(S.realm.t - t0, 10 * 3600); assert.strictEqual(sum.realm.seconds, 10 * 3600);
+  assert.strictEqual(A.offlineCap(S), 12 * 3600);
+  var u = A.offline(S, 10 * 3600); assert.strictEqual(u.seconds, 10 * 3600); assert.ok(!u.capped && !u.early);
 });
 
 test('house: rooms built with coins, goods and Mason\'s Marks give lasting bonuses (bag, offline cap, trade speed, herb yield, food, rest, armour, XP, companion, trophies)', function () {

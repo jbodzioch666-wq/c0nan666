@@ -117,7 +117,8 @@
 
     // offline
     // (a stretch also ends at a level-up, but lasts at least offlineMinStretch)
-    offlineCap: 12 * 3600, offlineChunk: 1200, offlineSample: 600, offlineMinStretch: 60,
+    // (below hero level offlineFull an absence counts offlineEarly at most: one night took a hero from level 2 to 17; the level is the one at the start)
+    offlineCap: 12 * 3600, offlineEarly: 4 * 3600, offlineFull: 10, offlineChunk: 1200, offlineSample: 600, offlineMinStretch: 60,
 
     // misc
     bagSize: 40, logSize: 100, queueMax: 4,

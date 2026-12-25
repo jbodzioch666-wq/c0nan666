@@ -1119,6 +1119,7 @@ test('offline', async () => {
   await page.evaluate(() => { __afk.newGame({ name: 'Away', cls: 'warden' }); });
   await prep(page, 3, 1);
   await page.evaluate(() => { AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); AFK.queueTask(__afk.state, { type: 'gather', node: 'ore1', count: 20 }); __afk.save(); });
+  check(await page.$eval('#tAway', e => /4h/.test(e.textContent) && /12 h from hero level 10/.test(e.title || e.parentNode.title || e.closest('[title]').title)), 'the badge below level 10');
   await page.evaluate(() => __afk.awayFor(2 * 3600));
   await waitFn(page, () => !!(window.__afk && __afk.lastOffline) && !document.querySelector('#modal').classList.contains('hidden'));
   const s = await page.evaluate(() => __afk.lastOffline);
@@ -1128,6 +1129,12 @@ test('offline', async () => {
   await sleep(500);
   await shot(page, '20-offline');
   notes.push('offline 2 h: ' + s.summary.kills + ' kills, +' + s.summary.xp + ' XP, level ' + s.summary.lvlFrom + ' -> ' + s.summary.lvlTo + ', ' + s.summary.coins + ' coins, ' + s.summary.items.length + ' items, guide ' + s.summary.guide.map(g => g.id).join(','));
+  await page.click('#modal [data-m="close"]');
+  // a night away below level 10: four hours count, and the summary says so
+  await page.evaluate(() => { __afk.newGame({ name: 'Night', cls: 'warden' }); __afk.setLevel(6); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); __afk.save(); __afk.awayFor(9 * 3600); });
+  await waitFn(page, () => !!(window.__afk && __afk.lastOffline && __afk.state.name === 'Night') && !document.querySelector('#modal').classList.contains('hidden'));
+  check(await page.$eval('#modal', e => /4 h below hero level 10, 12 h from then on/.test(e.textContent.replace(/\u00a0/g, ' '))), 'the cap in the summary: ' + await page.$eval('#modal', e => e.textContent.slice(0, 300)));
+  await sleep(300); await shot(page, '20-offline-night');
   await page.click('#modal [data-m="close"]');
 });
 

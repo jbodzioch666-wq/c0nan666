@@ -11,7 +11,7 @@
  *   AFK.step(state, dt)                     -> [event]   advance the game dt s
  *   AFK.view(state)                         -> what is happening now (for UI)
  *   AFK.heroStats(state)                    -> derived stats
- *   AFK.offline(state, seconds)             -> summary   catch-up (cap 12 h + 2 h a Shrine level)
+ *   AFK.offline(state, seconds)             -> summary   catch-up (cap 12 h, 4 h below hero level 10; + 2 h a Shrine level)
  *   AFK.serialize(state) -> string    AFK.deserialize(str) -> state (throws on garbage; migrates older saves)
  *   Guide:  guideView(state) -> {step, total, done, hidden, goal, have, need}; guideHide(state, hide)
  *   Tasks:  setTask(state, task) / queueTask(state, task) / cancelTask(state, i) / clearTasks(state)
@@ -258,7 +258,8 @@
   }
   function collectedCount(S) { var n = 0; for (var k in (S.collection || {})) if (S.collection[k] && S.collection[k].n > 0) n++; return n; }
   function bagSize(S) { return C.bagSize + (houseFx(S).bag || 0) + ((S.realm && S.realm.bagPlus) || 0); }
-  function offlineCap(S) { return C.offlineCap + 3600 * ((houseFx(S).offlineH || 0) + ((S.realm && S.realm.offlineH) || 0)); }
+  function offlineBase(S) { return S.hero.lvl < C.offlineFull ? C.offlineEarly : C.offlineCap; }
+  function offlineCap(S) { return offlineBase(S) + 3600 * ((houseFx(S).offlineH || 0) + ((S.realm && S.realm.offlineH) || 0)); }
   function heroXpMul(S) { var T = talentFx(S), H = houseFx(S); return 1 + (T.xp || 0) + (H.xp || 0); }
   function temperRank(S, slot) { return (S.temper && S.temper[slot]) || 0; }
 
@@ -1709,7 +1710,8 @@
 
   // ---- Offline -----------------------------------------------------------------------------------
   function newSummary(S, req, secs) {
-    return { requested: req, seconds: secs, capped: req > secs, xp: 0, lvlFrom: S.hero.lvl, lvlTo: S.hero.lvl,
+    return { requested: req, seconds: secs, capped: req > secs, cap: offlineCap(S), early: S.hero.lvl < C.offlineFull,   // (the cap as it was when the hero was left)
+      xp: 0, lvlFrom: S.hero.lvl, lvlTo: S.hero.lvl,
       kills: 0, elites: 0, rares: 0, defeats: 0, coins: 0, goods: {}, items: [], food: {}, potions: {}, gathered: {}, crafted: {},
       used: {}, tradeXp: {}, tradeLevels: {}, collected: [], tasksDone: 0, ended: [], stoppedBy: null, idle: 0, quests: [], questlines: [] };
   }
@@ -3123,7 +3125,7 @@
     talentView: talentView, learnTalent: learnTalent, resetTalents: resetTalents, respecCost: respecCost, talentPoints: talentPoints,
     levelTalentPoints: levelTalentPoints, talentAuto: talentAuto, talentFx: talentFx, validBuild: validBuild,
     temperView: temperView, temper: temper, honeView: temperView, hone: temper,
-    houseView: houseView, buildRoom: buildRoom, houseFx: houseFx, bagSize: bagSize, offlineCap: offlineCap, heroXpMul: heroXpMul,
+    houseView: houseView, buildRoom: buildRoom, houseFx: houseFx, bagSize: bagSize, offlineCap: offlineCap, offlineBase: offlineBase, heroXpMul: heroXpMul,
     saveLoadout: saveLoadout, applyLoadout: applyLoadout, deleteLoadout: deleteLoadout, setAutoLoadout: setAutoLoadout, loadoutView: loadoutView,
     // v4: the simulated realm
     syncClock: syncClock, realmView: realmView, realmFeed: realmFeed, realmSay: realmSay, heroesActive: heroesActive, rivalsView: rivalsView,
