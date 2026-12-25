@@ -141,7 +141,7 @@ def join(out, t):
         with open(os.path.join(out, 'src', name + '.js'), 'wb') as h:
             for n in part:
                 f = os.path.join(out, 'src', n + '.js')
-                h.write(b'/* ==== %s.js */\n' % n.encode() + open(f, 'rb').read().replace(b'\r\n', b'\n') + b'\n;\n'); os.remove(f)
+                h.write(b'/* ==== %s.js */\n' % n.encode() + open(f, 'rb').read() + b'\n;\n'); os.remove(f)
         t = t[:i] + '<script src="src/%s.js"></script>' % name + t[j:]
     return t
 
