@@ -2501,9 +2501,9 @@ test('fight-motion', async () => {
   }
   // fight_low3d.js: before a wolf the blows go down to it, before a man nothing is lowered (the last class, the last tier)
   { const cls = CLS[CLS.length - 1], tier = TIERS[TIERS.length - 1], F = FIGHTERS[cls]; if (!F.bow) {
-    const foe = () => waitFn(page, () => { const a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; __afk.timeScale = 1; const ok = __afk.scene.foeFig && __afk.scene.foeFig.ready && AFK.view(__afk.state).phase === 'fight'; if (ok) __afk.timeScale = 0; return ok; }, null, 60000);
+    const foe = (still) => waitFn(page, (still) => { const a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; __afk.timeScale = 1; const ok = __afk.scene.foeFig && __afk.scene.foeFig.ready && AFK.view(__afk.state).phase === 'fight' && (!still || AFKFight.info(__afk.scene.heroFig).low === 0); if (ok) __afk.timeScale = 0; return ok; }, still, 60000);   // (still: the low guard kept from the wolf has eased out to nothing)
     await foe(); const g = await page.evaluate(GAP, [F.secs ? 18 : 12]), far = Object.entries(g.gap).filter((x) => x[1] > 0.12); if (far.length || Object.keys(g.gap).length < 3 || !(g.low > 0.9 && g.down > 0.1)) bad.push(cls + ' does not reach the wolf ' + JSON.stringify(g));
-    await start(cls, tier, 'crownkeep'); await foe(); const m = await page.evaluate(GAP, [6]); if (m.low !== 0 || m.down !== 0 || !Object.keys(m.gap).length) bad.push(cls + ' is lowered before a man ' + JSON.stringify(m)); rows.push('to the wolf\'s skin ' + JSON.stringify(g.gap)); await start(cls, tier); } }
+    await start(cls, tier, 'crownkeep'); await foe(true); const m = await page.evaluate(GAP, [6]); if (m.low !== 0 || m.down !== 0 || !Object.keys(m.gap).length) bad.push(cls + ' is lowered before a man ' + JSON.stringify(m)); rows.push('to the wolf\'s skin ' + JSON.stringify(g.gap)); await start(cls, tier); } }
   // a stalled frame in the middle of a blow, the clock stopped, the fall out of his own pose, and the clip gone: DC3D's swing
   const r = await page.evaluate((cut) => {
     const s = __afk.scene, W = __F, f = s.heroFig, I = () => AFKFight.info(f), o = {}; let n = 0; const A = f.h.e.rig.arms.find((a) => a.s < 0), q = () => A.sh.quaternion.clone();

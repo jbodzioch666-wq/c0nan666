@@ -1017,6 +1017,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       it for a new body. `dodge: true`: she leans off a foe's miss. `hero-body-stalker` switches her own motion off (`AFKFight.off`) to check DC3D's clip.
     - `fight_hands3d.js`: the rows and arms of the Bloodreaver (`fight_reaver`; an axe in both hands, `axeR`) and the Cutpurse (`fight_purse`; a blade in each, `dirk`; `offs` the left hand's blows, over a main blow on the left arm alone).
       The ways of their weapons are drawn by `tools/afk-motion/blades.py`. A row may bring its own `kit`, `layer`, `arm0` / `arm1`, `live`, `hurt` (header of fight3d.js). All eight classes have a row now.
+    - `fight_low3d.js` (AFKFightLow, 2026-12-25): against a foe under about 1.24 m (scene3d `lowFoe`, its skin measured once) a melee blow is bent down when it begins (`plan`: knees, hips, chest, fist, weapon, step, a turn to a narrow
+      beast), by what this take on this body needs; nothing to set for a new clip or class. With no low foe no channel is touched: keep it so. `MOST` the furthest down, `WAIT` the low guard. Casters and the Stalker are left out. Look:
+      `fight.js strips ... --high=1` (without it), `video ... --low=1` (before and after), `gap.js <cls> <zone:foe> [--high] [--dry]`. `fight-motion` checks that a melee class reaches the wolf (12 cm) and nothing is lowered before a man.
     - After a change of a guard or a blow run `node tools/afk-motion/gap.js <cls> bramblewood:0,fen:1,ashdune:1` (cm to the foe's skin). `reaver-chop` and the chop in `hero-body-reaver` check DC3D's fallback chop (`AFKFight.off`).
     - Test: `fight-motion --cls=...` (default warden; 25-50 s a class); a new class needs its line in `FIGHTERS` or `FIGHT_CASTERS`. `tools/afk-motion/gap.js <cls> <zone:foe>,...`: how near a blow comes to the foe. `hands-fight --cls=hex` fails
       on the wand's grip and the open hand in the fall: known, in WEAK_SPOTS.
