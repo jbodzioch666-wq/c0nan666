@@ -454,8 +454,8 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   - Hero adds a title chooser (`setTitle`), a talents line, tool tempering ranks.
   - Trade pages: the tool line shows its tempering rank (+N) and a Temper line (next rank, cost with have-counts or
     the hero level it opens at); talent and house speed-ups for the trade.
-  - Market has two tabs (`st8.mk.tab`, 2026-12-24, the user: the Merchant page is merged into it): **Trade** (the market) and **Quick sell** (ui.js `quickSell`): each stack with what all of it brings at the merchant's fixed price
-    and on the market now (fee and slip counted), the better button bright; under it the gear (Sell junk, Sell / Salvage all gear, one by one). `ui.page('merchant')` opens it there. Records (state.stats with quests, every trade's level).
+  - Market has two tabs (`st8.mk.tab`, 2026-12-24, the user: the Merchant page is merged into it): **Trade** (the market) and **Quick sell** (ui.js `quickSell`): gear only (the user, 2026-12-25): Sell junk,
+    Sell / Salvage all gear, one by one; materials go on Trade or from their card in the bag. `ui.page('merchant')` opens it there. Records (state.stats with quests, every trade's level).
 - **Right column**: icon tabs Bag (help line with total value, rarity legend, gear tiles (rings: Wear left / right),
   materials in groups with group chips: Food and drink, Ore and bars, Wood, Herbs and cloth, Fish, Hides and
   leather, Gems and essences, Goods, Junk; a click opens a popover with stats and the worn compare and Equip / Sell

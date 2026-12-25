@@ -1096,17 +1096,12 @@ test('pages', async () => {
   await ensure();
   await page.click('#nav [data-page="hero"]');
   await waitFn(page, () => /Damage \/ s/.test(document.querySelector('#page').textContent) && /Hearthward|Thornmarch/.test(document.querySelector('#page').textContent));
-  // the merchant is the market page's Quick sell: both prices, the better one bright; the market's button sells there
-  await page.click('#nav [data-page="market"]'); await page.click('#page [data-act="mktab"][data-t="quick"]');
-  await waitFn(page, () => /Merchant/.test(document.querySelector('#page .merch').textContent));
-  await page.evaluate(() => { __afk.state.bag.bar3 = 40; __afk.ui.refresh(); }); await waitFn(page, () => !!document.querySelector('#page [data-act="mksellall"][data-k="bar3"]'));
+  // the merchant is the market page's Quick sell: gear only
+  await page.evaluate(() => { const S = __afk.state; S.bag.bar3 = 40; S.items.push(AFK.makeItem(S, 'sword', 3, 1)); });
+  await page.click('#nav [data-page="market"]'); await page.click('#page [data-act="mktab"][data-t="quick"]'); await waitFn(page, () => !!document.querySelector('#page .merch [data-act="sell"]'));
   await shot(page, '17-merchant');
-  const q = await page.evaluate(() => { const S = __afk.state, n = (e) => +e.textContent.replace(/[^\d]/g, ''), a = document.querySelector('#page [data-act="sellMat"][data-k="bar3"]'), b = document.querySelector('#page [data-act="mksellall"][data-k="bar3"]'), o = { shop: n(a), mk: n(b), bright: !b.classList.contains('ghost'), dull: a.classList.contains('ghost'), want: Math.round(AFK.matValue(S, 'bar3') * 40), c: S.coins, sold: S.stats.marketSold, nav: !document.querySelector('#nav [data-page="merchant"]') }; b.click(); o.got = S.coins - o.c; o.left = S.bag.bar3 || 0; o.sold = S.stats.marketSold - o.sold; return o; });
-  check(q.nav && q.shop === q.want && q.mk === q.got && q.sold === 40 && !q.left && q.bright === (q.mk > q.shop) && q.dull === q.bright, 'quick sell ' + JSON.stringify(q));
-  const k = await page.evaluate(() => Object.keys(__afk.state.bag).find(k => AFK.matValue(__afk.state, k) > 0));
-  const c0 = await page.evaluate(() => __afk.state.coins);
-  await page.click('#page [data-act="sellMat"][data-k="' + k + '"]');
-  await waitFn(page, ([k, c0]) => !__afk.state.bag[k] && __afk.state.coins > c0, [k, c0]);
+  const q = await page.evaluate(() => { const S = __afk.state, b = document.querySelector('#page .merch [data-act="sell"]'), id = +b.getAttribute('data-id'), v = AFK.itemValue(S, S.items.find((i) => i.id === id)), c = S.coins, o = { nav: !document.querySelector('#nav [data-page="merchant"]'), mats: document.querySelectorAll('#page [data-act="sellMat"], #page [data-act="mksellall"]').length }; b.click(); o.paid = S.coins - c === v; o.gone = !S.items.some((i) => i.id === id); o.bars = S.bag.bar3; return o; });
+  check(q.nav && !q.mats && q.paid && q.gone && q.bars === 40, 'quick sell ' + JSON.stringify(q));
   await page.click('#nav [data-page="records"]');
   await waitFn(page, () => /Foes slain/.test(document.querySelector('#page').textContent) && /Time played/.test(document.querySelector('#page').textContent) && /Jewelcrafting level/.test(document.querySelector('#page').textContent));
   await shot(page, '18-records');
@@ -3174,12 +3169,12 @@ test('phone', async () => {
     await p.screenshot({ path: path.join(SHOTS, '24-phone-' + pg + '.png') });
   }
   // the open page's chip is in view, the chips stay where they were pushed to through a redraw, the merchant's buttons are whole
-  await p.evaluate(() => { const S = __afk.state; S.bag.ess2 = 1273; __afk.ui.page('merchant'); });
-  await waitFn(p, () => document.querySelector('#page [data-act="sellMat"][data-k="ess2"]'), null, 5000);
+  await p.evaluate(() => { const S = __afk.state; S.items.push(AFK.makeItem(S, 'sword', 3, 1)); __afk.ui.page('merchant'); });
+  await waitFn(p, () => document.querySelector('#page .merch [data-act="sell"]'), null, 5000);
   const m = await p.evaluate(async () => {
     const inView = () => { const n = document.querySelector('#page .mnav').getBoundingClientRect(), r = document.querySelector('#page .mnav .on').getBoundingClientRect(); return r.left >= n.left - 1 && r.right <= n.right + 1; };
     const o = { chip: inView(), cut: [...document.querySelectorAll('#page .tbl .btn')].filter((b) => b.getBoundingClientRect().right > innerWidth).length };
-    const old = document.querySelector('#page .mnav'); old.scrollLeft = 333; o.want = old.scrollLeft; __afk.state.bag.ess2++;
+    const old = document.querySelector('#page .mnav'); old.scrollLeft = 333; o.want = old.scrollLeft; __afk.state.coins++;
     for (let k = 0; k < 200 && document.querySelector('#page .mnav') === old; k++) await new Promise((q) => setTimeout(q, 20));
     o.redrawn = document.querySelector('#page .mnav') !== old; o.at = document.querySelector('#page .mnav').scrollLeft; return o;
   });

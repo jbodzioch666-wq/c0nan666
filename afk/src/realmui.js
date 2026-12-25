@@ -23,7 +23,7 @@
   var DESC = {
     realm: 'The realm you share with forty other heroes. They level, trade and race you for the realm-first titles while you are away.',
     market: 'The realm\'s market. Prices drift with the realm and move when you sell or buy a lot. Sell or buy at once, or list goods and place buy orders that fill over time (also while you are away).',
-    quick: 'The merchant takes whatever you carry at a fixed price, however much it is. The market mostly pays more, but less for each the more you sell at once. The bright button is the better price now.',
+    quick: 'The merchant buys gear at once, one piece at a time or all of it. A piece listed on Trade brings more, but you wait for a buyer.',
     orders: 'The Guild of Hands pays coins, guild tokens and standing for goods made to order: it asks for what your own trades can make, now and then for a little more. Part deliveries count; the board refills every two hours.',
     exchange: 'Spend guild tokens and warbonds on useful things. The stock comes back at the turn of each realm week.',
     war: 'Every few weeks both factions gather goods for a war effort. Send what is wanted: every point helps your faction and moves you along your own track of crates.',
@@ -209,10 +209,10 @@
       return h;
     }
     RX.pages.market = {
-      sig: function (S) { var M = S.realm.market; if (st8.mk.tab === 'quick') return 'quick' + Math.floor(S.realm.t / 60) + JSON.stringify(S.bag) + S.coins + H.quickSig(S); return Math.floor(S.realm.t / 60) + JSON.stringify(st8.mk) + JSON.stringify(S.bag) + S.coins + JSON.stringify(M.listings) + JSON.stringify(M.buys) + M.gear.length + M.offers.length + S.items.length; },
+      sig: function (S) { var M = S.realm.market; if (st8.mk.tab === 'quick') return 'quick' + S.coins + H.quickSig(S); return Math.floor(S.realm.t / 60) + JSON.stringify(st8.mk) + JSON.stringify(S.bag) + S.coins + JSON.stringify(M.listings) + JSON.stringify(M.buys) + M.gear.length + M.offers.length + S.items.length; },
       render: function (S) {
-        var m = st8.mk, quick = m.tab === 'quick', tabs = '<div class="tiers mktabs">' + [['trade', 'Trade', 'buy and sell at the realm\'s prices'], ['quick', 'Quick sell', 'all you carry, gear too, at once']].map(function (t) { return '<button class="chip' + (m.tab === t[0] ? ' on' : '') + '" data-act="mktab" data-t="' + t[0] + '">' + t[1] + ' <small>' + t[2] + '</small></button>'; }).join('') + '</div>';
-        if (quick) { var fee = A.marketFee(S), keys = A.marketKeys(); return pageHead('Market', null, DESC.quick) + tabs + H.quickSell(S, function (k) { return keys.indexOf(k) < 0 ? null : quote(S, { key: k, price: A.marketPrice(S, k), fee: fee }, S.bag[k], 'sell').coins; }); }
+        var m = st8.mk, quick = m.tab === 'quick', tabs = '<div class="tiers mktabs">' + [['trade', 'Trade', 'buy and sell at the realm\'s prices'], ['quick', 'Quick sell', 'your gear, at once']].map(function (t) { return '<button class="chip' + (m.tab === t[0] ? ' on' : '') + '" data-act="mktab" data-t="' + t[0] + '">' + t[1] + ' <small>' + t[2] + '</small></button>'; }).join('') + '</div>';
+        if (quick) return pageHead('Market', null, DESC.quick) + tabs + H.quickSell(S);
         var mv = A.marketView(S), items = mkItems(S, mv);
         if (!m.key || !mv.items.some(function (i) { return i.key === m.key; })) m.key = (items[0] || mv.items[0]).key;
         var h = pageHead('Market', null, DESC.market) + tabs;

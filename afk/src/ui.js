@@ -1220,25 +1220,9 @@
 
     // the merchant (the market page's Quick sell) and records ------------------------------------------------------------------------------
     function bagKeys(S) { return Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0; }).sort(function (a, b) { return KIND_ORDER.indexOf(matKind(a)) - KIND_ORDER.indexOf(matKind(b)) || ((D.MATS[a] && D.MATS[a].tier) || 0) - ((D.MATS[b] && D.MATS[b].tier) || 0) || (a < b ? -1 : 1); }); }
-    // each stack with what all of it brings at the merchant's fixed price and on the market right now, the better one bright
-    function quickSell(S, onMarket) {
+    // (gear only, the user 2026-12-25: materials are sold on Trade or from their card in the bag)
+    function quickSell(S) {
       var h = S.people === 'human' ? '<p class="notice">Haggler: the merchant pays you ' + pct(C.humanSell) + ' more.</p>' : '';
-      var keys = bagKeys(S);
-      var total = 0; keys.forEach(function (k) { total += A.matValue(S, k) * S.bag[k]; });
-      h += '<h3>Materials and goods <small>worth ' + fmt(total) + ' coins</small></h3>';
-      if (!keys.length) h += '<p class="hint">Nothing to sell yet.</p>';
-      else {
-        h += '<table class="tbl merch mats"><tr class="th"><td>All you have</td><td></td><td class="a">Merchant</td><td class="a">Market</td></tr>';
-        var lastG = null;
-        keys.forEach(function (k) {
-          var g = groupOf(matKind(k)); if (g !== lastG) { lastG = g; h += '<tr class="tgrp"><td colspan="4">' + esc(groupName(g)) + '</td></tr>'; }
-          var v = A.matValue(S, k), one = Math.round(v * S.bag[k]), mk = onMarket(k), up = mk != null && mk > one;
-          h += '<tr data-tip="k:' + k + '"><td><span class="inl">' + matIcon(k, 'sm') + esc(matName(k)) + '</span></td><td class="n">x' + fmt(S.bag[k]) + '</td>' +
-            '<td class="a">' + (v > 0 ? '<button class="btn xs ghost one" data-act="sellMat1" data-k="' + k + '" title="' + (v % 1 ? v.toFixed(1) : v) + ' each">Sell 1</button> <button class="btn xs' + (up ? ' ghost' : '') + '" data-act="sellMat" data-k="' + k + '" title="Sell all to the merchant"><span class="inl">' + coinIcon() + fmt(one) + '</span></button>' : '<small>worthless</small>') + '</td>' +
-            '<td class="a">' + (mk != null ? '<button class="btn xs' + (up ? '' : ' ghost') + '" data-act="mksellall" data-k="' + k + '" title="Sell all on the market at once, its fee taken off"><span class="inl">' + coinIcon() + fmt(mk) + '</span></button>' : '<small>-</small>') + '</td></tr>';
-        });
-        h += '</table>';
-      }
       var junk = S.items.filter(isJunk.bind(null, S)), jv = 0; junk.forEach(function (it) { jv += A.itemValue(S, it); });
       h += '<h3>Gear <small>' + S.items.length + ' in the bag</small></h3><div class="row">' +
         '<button class="btn sm" data-act="sellJunk"' + (junk.length ? '' : ' disabled') + '>Sell junk (' + junk.length + ') for ' + fmt(jv) + '</button>' +
