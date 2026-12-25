@@ -1185,8 +1185,9 @@
       text: 'A quiet shrine that keeps watch while you are away. Time away counts 2 hours longer a level (up to 24 hours).' }
   };
   var ROOM_IDS = ['hearth', 'larder', 'armoury', 'forge', 'workshop', 'loom', 'still', 'garden', 'kennel', 'library', 'vault', 'trophy', 'shrine'];
+  // (level 1 asks for tier 1: at hero level 10 trades trained evenly are at 2 or 3; from level 2 on the tier of its hero level)
   function roomCost(id, k) {
-    var R = ROOMS[id], req = ROOM_REQ[k - 1], t = tierFor(req), n = 4 + 4 * k, ins = {};
+    var R = ROOMS[id], req = ROOM_REQ[k - 1], t = k === 1 ? 1 : tierFor(req), n = 4 + 4 * k, ins = {};
     ins['plank' + t] = n; ins['bar' + t] = (ins['bar' + t] || 0) + n;
     R.goods.forEach(function (g) { ins[g + t] = (ins[g + t] || 0) + Math.ceil(n / 2); });
     if (k >= 3) ins.mark = k - 2;

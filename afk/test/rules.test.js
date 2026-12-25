@@ -1434,6 +1434,10 @@ test('house: rooms built with coins, goods and Mason\'s Marks give lasting bonus
   assert.strictEqual(A.buildRoom(S, 'vault').why, 'level');
   S.hero.lvl = 12; S.coins = 1e8;
   assert.strictEqual(A.buildRoom(S, 'vault').why, 'materials');
+  D.ROOM_IDS.forEach(function (id) {   // level 1 of every room: tier 1 goods; later levels the tier of their hero level
+    for (var k in D.roomCost(id, 1).ins) assert.strictEqual(D.MATS[k].tier, 1, id + ' ' + k);
+    assert.strictEqual(D.roomCost(id, 1).coins, 340); assert.strictEqual(D.roomCost(id, 2).tier, D.tierFor(25)); assert.strictEqual(D.roomCost(id, 3).tier, D.tierFor(45));
+  });
   var c = D.roomCost('vault', 1); give(S, c.ins);
   var r = A.buildRoom(S, 'vault');
   assert.ok(r.ok); assert.strictEqual(S.house.vault, 1); assert.strictEqual(A.bagSize(S), C.bagSize + 8); assert.strictEqual(S.coins, 1e8 - c.coins);
