@@ -512,7 +512,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   tinted tile with the item's initials.
   - **Worn gear** (2026-12-23): `g_<class>_<slot><tier>.webp`, 660 pictures photographed from the 3D pieces the heroes wear, one for every tier. `gear(base, tier, cls)`: `cls` is the class looking (ui.js: the
     hero being played, on every page). Armour is that class's own when the family is its own, else the Shieldwarden's (metal), the Stalker's (hide), the Pyromancer's (cloth); a weapon or off-hand is its own class's, a
-    shield the Vowblade's for a Vowblade, else the Shieldwarden's. Rings, amulets and tools keep their painted pictures.
+    shield the Vowblade's for a Vowblade, else the Shieldwarden's. Rings, amulets and the five tools have a painted picture for every tier (2026-12-24): `tools/afk-icons/paint.py` (prompts, picks, pack, sheets; README there).
   - `tools/afk-icons/`: `node tools/afk-icons/shoot.js [--class --slot --tier --dry --notes --sheet=DIR --big]` takes them again (all: about 2 minutes); do it when a look, its finish or its art changes, and look at the
     sheets. `page.js` the studio (dresses a hero as in the game, cuts the armour out of the body, own lights, the game's materials), `parts.js` where each body is cut: a new body needs its line there. Test `icons-gear`.
 - `afk/src/`: the game. Keep rule/simulation files free of DOM and THREE, exporting to `window` in the browser and
@@ -1029,7 +1029,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     rod back, flick, the float flies and lands with a splash (hook `splash`), bobs and twitches, dips at the bite, the
     strike upward is the impact (at the float), the left hand winds the reel and the float comes back. The line is a
     thin tube (a GL line is lost on the water), the float a lathe; `info().work.fish` {phase hang|fly|wait|reel,
-    float, water, at}, `info().work.t` the track time. Rod icons: `harpoon1..10.webp` (tier looks as other tools). Hats sit on the top of the head joint's
+    float, water, at}, `info().work.t` the track time. Rod icons: `harpoon1..12.webp`, in the tier's wood. Hats sit on the top of the head joint's
     own mesh box, square to the head. Work clothes (`CLOTHES`): the look rebuilt with a trade's jerkin or
     robe, trousers, gloves and an art hat / apron; the class weapon, shield, helmet, cape and quiver are put away,
     a worn chest of a fitting family is kept. `info()` (in `scene.info().work`): pose, key, blend, impacts, tip, IK
@@ -1343,8 +1343,8 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
     save text with any pair loads the same way; main.js `roster()` puts the waiting heroes' entries right. `migratedFrom: 4`.
 - **UI follow-up**: the realm pages got their 3D places 2026-12-22; the Exchange's mounts and wolf coats are kept (`realm.owned`); the coats show in fights and in the kennel (2026-12-22).
 - **Later**: the quest tracker could also list a second quest.
-- Icons are complete (2026-12-22): every bag key, gear base, tool and collectible, and all a session asks for on the 31 pages (`ui.iconKeys()`), has a picture. Worn gear has one a tier (2026-12-23); of the
-  rest, tiers 6-7, 8-9 and 10-12 share one.
+- Icons are complete (2026-12-22): every bag key, gear base, tool and collectible, and all a session asks for on the 31 pages (`ui.iconKeys()`), has a picture. Worn gear, rings, amulets and tools have one a tier;
+  only the elixirs share (6-7, 8-9, 10-12: `lookOf`).
 
 Code and patterns to borrow (read only): Depthcrawl Heroes in `~/depthcrawl-heroes`. (Depthcrawl Idle, which AFK's
 scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
