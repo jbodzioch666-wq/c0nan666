@@ -747,6 +747,65 @@ test('quests', async () => {
   await page.evaluate(() => { AFK.cancelTask(__afk.state, 0); });
 });
 
+// bounties: the line below level 20, the three cards, their button, one finished in a fight and replaced, the chest and the nav's "!", swap, the tracker, a phone
+test('bounty', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Bounty', cls: 'warden', seed: 11 }); AFK.guideHide(__afk.state, true); __afk.timeScale = 1; });
+  await prep(page, 19, 4);
+  await page.evaluate(() => __afk.ui.page('quests'));
+  await waitFn(page, () => /Bounties open at hero level 20/.test(document.querySelector('#page').textContent) && !document.querySelector('#page .bty'));
+  await prep(page, 45, 7);
+  await page.evaluate(() => { const S = __afk.state; S.coins = 1e6; S.realm.tick = 1e9; });   // (the realm's own news stays out of the toasts)
+  await waitFn(page, () => document.querySelectorAll('#page .bty').length === 3);
+  // one of each: a marked foe, any foe, goods
+  await page.evaluate(() => { const l = __afk.state.bounty.list; [{ kind: 'foe', zone: 'ashdune', foe: 2, n: 210, tokens: 2 }, { kind: 'zone', zone: 'crownkeep', n: 390, tokens: 4, have: 120 }, { kind: 'goods', zone: 'crownkeep', key: 'seal', n: 140, tokens: 5 }]
+    .forEach((o, i) => { delete l[i].foe; delete l[i].key; Object.assign(l[i], { have: 0 }, o); }); });
+  await waitFn(page, () => { const t = document.querySelector('#page .btys').textContent; return /Slay 210 x giant desert scorpion/.test(t) && /Slay 390 foes in Hollowcrown Keep/.test(t) && /120 \/ 390/.test(t) && /Hand over 140 Broken Seal/.test(t) && /About an hour of hunting/.test(t) && /0 of 5/.test(t); });
+  await waitFn(page, () => document.querySelectorAll('#page .bty .pt[data-pk] img').length === 2, null, 20000);
+  await sleep(300);
+  await shot(page, '32b-bounties');
+  const fit = await page.evaluate(() => [...document.querySelectorAll('#page .bty, #page .bty *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.className + ' ' + e.textContent.slice(0, 40)));
+  check(!fit.length, 'cramped: ' + fit.join(' | '));
+  // the button sets the task
+  const ids = await page.evaluate(() => __afk.state.bounty.list.map((b) => b.id));
+  await page.click('#page .bty[data-bid="' + ids[0] + '"] [data-act="bgo"]');
+  await waitFn(page, (id) => { const t = __afk.state.tasks[0]; return t && t.zone === 'ashdune' && t.foe === 2 && t.elite === 'never' && /Hunting/.test(document.querySelector('#page .bty[data-bid="' + id + '"]').textContent); }, ids[0]);
+  // the last foe falls in a fight: paid (the fifth: a chest), a new card in its place, a toast, the log, "!" on another page
+  await page.evaluate(() => { const S = __afk.state; S.stats.bounties = 4; S.bounty.list[0].have = 209; __afk.ui.page('combat'); __afk.timeScale = 4; });
+  const t0 = await page.evaluate(() => __afk.state.bag.gtoken || 0);
+  await waitFn(page, () => __afk.state.stats.bounties === 5, null, 60000);
+  await page.evaluate(() => { __afk.timeScale = 1; });
+  await waitFn(page, () => /Bounty done/.test(document.querySelector('.toasts').textContent) && /Bounty chest: (Heroic|Mythic)/.test(document.querySelector('.toasts').textContent) && !!document.querySelector('#nav [data-page="quests"] .new'), null, 3000);
+  await sleep(200); await shot(page, '32c-bounty-toast');
+  check(await page.evaluate(([t0, id]) => __afk.state.bag.gtoken >= t0 + 2 && __afk.state.bounty.list.length === 3 && __afk.state.bounty.list[0].id !== id, [t0, ids[0]]), 'not paid or not replaced');
+  check(await page.$eval('#logList', (e) => /Bounty done: Slay 210 x giant desert scorpion/.test(e.textContent) && /New bounty: /.test(e.textContent)), 'no log lines');
+  // the tracker: no quest can be done -> a bounty with its button; one chosen on the page wins
+  await page.evaluate(() => { const S = __afk.state; AFK.clearTasks(S); S.quests.active = {}; AFK_DATA.ZONES.forEach((Z) => AFK_DATA.QUESTLINES[Z.id].quests.forEach((q) => { S.quests.done[q] = 1; })); __afk.ui.page('quests'); });
+  await waitFn(page, () => /Bounty/.test(document.querySelector('#qTrack').textContent) && !!document.querySelector('#qTrack [data-act="bgo"]'));
+  await page.click('#page .bty[data-bid="' + ids[1] + '"] [data-act="qfocus"]');
+  await waitFn(page, (id) => __afk.state.bounty.focus === id && /390 foes in Hollowcrown Keep/.test(document.querySelector('#qTrack').textContent), ids[1]);
+  await page.click('#qTrack [data-act="bgo"]');
+  await waitFn(page, () => { const t = __afk.state.tasks[0]; return t && t.zone === 'crownkeep' && t.foe == null && t.elite === 'auto'; });
+  await waitStage(page, true); await sleep(600); await shot(page, '32d-bounty-tracker');
+  // swap: coins gone, another one, the next one dearer
+  const s0 = await page.evaluate(() => { __afk.timeScale = 0; const V = AFK.bountyView(__afk.state); return { c: __afk.state.coins, cost: V.swaps.cost, text: V.list[2].text }; });
+  await page.click('#page .bty[data-bid="' + ids[2] + '"] [data-act="bswap"]');
+  await waitFn(page, (id) => !document.querySelector('#page .bty[data-bid="' + id + '"]') && document.querySelectorAll('#page .bty').length === 3, ids[2]);
+  check(await page.evaluate((s) => { const V = AFK.bountyView(__afk.state); return __afk.state.coins === s.c - s.cost && V.swaps.cost > s.cost && V.list[2].text !== s.text; }, s0), 'swap');
+  // a phone: the cards one under the other, nothing sideways, the tracker in two lines
+  const save = await page.evaluate(() => { __afk.save(); return localStorage.getItem('depthcrawl-afk'); });
+  const { c, p } = await pageWithSave(save, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  try {
+    await p.evaluate(() => { __afk.timeScale = 0; if (!document.querySelector('#modal').classList.contains('hidden')) __afk.ui.closeModal(); __afk.ui.page('quests'); });
+    await waitFn(p, () => document.querySelectorAll('#page .bty').length === 3 && document.querySelectorAll('#page .bty .pt[data-pk] img').length === document.querySelectorAll('#page .bty .pt[data-pk]').length, null, 20000);
+    await p.evaluate(() => document.querySelector('#page .btys').scrollIntoView()); await sleep(400);
+    await p.screenshot({ path: path.join(SHOTS, '32e-bounty-phone.png') });
+    check(await p.evaluate(() => { const e = document.querySelector('#page'); return e.scrollWidth <= e.clientWidth + 1; }), 'phone: scrolls sideways');
+    const tr = await p.evaluate(() => { const r = document.querySelector('#qTrack').getBoundingClientRect(); return { h: r.height, r: r.right, t: document.querySelector('#qTrack').textContent }; });
+    check(tr.h > 20 && tr.h < 70 && tr.r <= 390 && /Hollowcrown Keep/.test(tr.t), 'phone tracker ' + JSON.stringify(tr));
+  } finally { await c.close(); await page.evaluate(() => { __afk.timeScale = 1; AFK.clearTasks(__afk.state); }); }
+});
+
 test('talents', async () => {
   await ensure();
   for (const [cls, shotName] of [['warden', '33-talents-warden'], ['hex', '34-talents-hex']]) {

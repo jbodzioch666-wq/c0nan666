@@ -543,7 +543,7 @@
     function pageSig(S, v) {
       var p = st8.page, b = p + '|' + JSON.stringify(S.tasks) + '|' + S.hero.lvl + '|' + st8.count;
       if (D.TRADES[p]) return b + JSON.stringify(S.trades) + JSON.stringify(S.bag) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.coins + JSON.stringify(S.ench) + st8.tier[p] + st8.enchSlot + S.people + JSON.stringify(S.house) + JSON.stringify(S.talents.ranks) + JSON.stringify(S.lessons) + A.dayKey(S);
-      if (p === 'quests') return b + JSON.stringify(S.quests) + JSON.stringify(S.bag) + st8.qband + JSON.stringify(st8.qshow) + S.title + JSON.stringify(S.trades);
+      if (p === 'quests') return b + JSON.stringify(S.quests) + JSON.stringify(S.bag) + st8.qband + JSON.stringify(st8.qshow) + S.title + JSON.stringify(S.trades) + JSON.stringify(S.bounty || 0) + (S.bounty ? A.bountyView(S).list.map(function (b) { return b.swap.cost + '' + b.swap.can; }) : '');
       if (p === 'talents') return b + JSON.stringify(S.talents) + S.coins;
       if (p === 'house') return b + JSON.stringify(S.house) + JSON.stringify(S.bag) + S.coins + Object.keys(S.collection || {}).length;
       if (p === 'combat') return b + st8.band + st8.zone + st8.roam + gearSig(S) + JSON.stringify(S.bag) + Math.floor(S.clock / 20) + JSON.stringify(S.hero.buffs) + ':' + Object.keys(portraits).length;
@@ -946,6 +946,7 @@
           return '<button class="chip' + (q.focus ? ' on' : '') + '" data-act="qband" data-band="' + Z.band + '" title="' + esc(Z.name) + '">' + esc(q.title) + ' <small>' + d + '/' + q.objectives.length + '</small></button>';
         }).join('') + '</div>';
       }
+      h += bountySection(S);
       h += '<div class="bands">' + D.BANDS.map(function (B, i) {
         var zs = zoneOfBand(i), open = qv.active.some(function (q) { return zs.some(function (z) { return z.id === q.zone; }); });
         var all = zs.every(function (z) { return S.quests.lines[z.id] != null; });
@@ -961,6 +962,56 @@
       });
       return h + '</div>';
     }
+    // bounties: three cards under the quests that are open ----
+    function huntTime(b, h) {
+      if (h < 0.3) return 'a few minutes';
+      if (h < 0.75) return 'about half an hour';
+      if (h < 1.25) return 'about an hour';
+      var n = Math.round(h * 2);
+      return 'about ' + (n >> 1) + (n % 2 ? '\u00bd' : '') + ' hours';
+    }
+    function huntNote(b) { return (b.have ? cap(huntTime(b, b.left)) + ' to go' : cap(huntTime(b, b.hours)) + ' of hunting') + (b.kind === 'rare' ? ', with luck' : ''); }
+    function atBounty(S, b) { var t = S.tasks[0], w = b.task; return !!t && t.type === 'fight' && t.zone === w.zone && (w.foe == null ? t.foe == null && (t.elite === 'only') === (w.elite === 'only') : t.foe === w.foe && t.elite !== 'only'); }
+    function bountyBtn(S, b, small) {
+      if (atBounty(S, b)) return small ? '' : '<span class="tag good">Hunting</span>';
+      return '<button class="btn xs" data-act="bgo" data-q="' + b.id + '"' + (b.task.foe == null && b.task.elite !== 'only' ? ' title="Fights the foes of the zone near your level"' : '') + '>' + (b.task.foe != null || b.task.elite === 'only' ? 'Fight' : 'Roam') + '</button>';
+    }
+    function bountyPic(S, b) {
+      if (b.kind === 'goods') return '<div class="pt">' + matIcon(b.key, 'lg') + '</div>';
+      var Z = A.zoneById(b.zone), f = b.kind === 'elite' ? Z.elite : b.kind === 'rare' ? Z.rares[0] : b.foe != null ? Z.foes[b.foe] : A.coverDef(Z, S.hero.lvl);
+      var pk = pkey(Z.id, b.kind === 'elite' ? 'elite' : b.kind === 'rare' ? 'rare' : 'normal', b.kind === 'elite' || b.kind === 'rare' ? 0 : f.i), src = portraits[pk];
+      return '<div class="pt" data-pk="' + esc(pk) + '">' + (src ? '<img src="' + src + '" alt="">' : '<span class="ph0">' + esc(initials(f.nm)) + '</span>') + '</div>';
+    }
+    function bountySection(S) {
+      var V = A.bountyView(S), Bt = D.BOUNTY, k = V.done % V.chestEvery, pips = '';
+      if (!V.open) return S.hero.lvl < V.lvl ? '<div class="btys closed"><b>Bounties</b> open at hero level ' + V.lvl + ': hunts that keep coming, for guild tokens and chests of gear.</div>' : '';
+      for (var i = 0; i < V.chestEvery; i++) pips += '<i' + (i < k ? ' class="on"' : '') + '></i>';
+      var h = '<div class="btys"><div class="btyh"><span class="zn">Bounties</span><small>' + fmt(V.done) + ' done</small><span class="sp"></span>' +
+        '<span class="btyc" title="Every ' + V.chestEvery + 'th bounty pays a chest: a Heroic piece of your level for your class, now and then a Mythic one' + (S.hero.lvl >= Bt.wyrdLvl ? ', and a Wyrdstone Shard' : '') + '">Next chest <span class="pips">' + pips + '</span> <b>' + k + ' of ' + V.chestEvery + '</b></span></div>' +
+        '<p class="hint">Hunts that keep coming. All three count while you fight; a finished one pays at once and a new one takes its place. Every ' + V.chestEvery + 'th also pays a chest with a Heroic piece of gear.</p><div class="btyg">';
+      V.list.forEach(function (b) {
+        h += '<div class="bty k-' + b.kind + (b.focus ? ' focus' : '') + (atBounty(S, b) ? ' cur' : '') + '" data-bid="' + b.id + '">' + bountyPic(S, b) + '<div class="btyt"><span class="btyk">' + esc(b.kindName) + '</span>' +
+          '<div class="qn">' + esc(b.text) + '</div><small>' + (b.kind === 'zone' ? 'Level ' : esc(b.zoneName) + ' \u00b7 level ') + b.lvls[0] + (b.lvls[1] > b.lvls[0] ? '\u2013' + b.lvls[1] : '') + '</small></div>' +
+          '<div class="btyb">' + bar('thin2 gold', b.have, b.need, fmt(b.have) + ' / ' + fmt(b.need)) + '<small>' + huntNote(b) + (b.kind === 'goods' ? '; counts what you find from now on, kept in your bag' : '') + '</small></div>' +
+          '<div class="btyr"><span class="inl" title="Guild tokens, for the Exchange">' + matIcon('gtoken', 'xs') + '<b>' + b.tokens + '</b> guild tokens</span><span class="sp"></span>' + bountyBtn(S, b) + '</div>' +
+          '<div class="btyr"><button class="btn xs ghost" data-act="qfocus" data-q="' + b.id + '" title="Show it in the tracker over the scene">' + (b.focus ? '&#9733; Tracked' : '&#9734; Track') + '</button><span class="sp"></span>' +
+          '<button class="btn xs ghost" data-act="bswap" data-q="' + b.id + '"' + (b.swap.can ? '' : ' disabled') + ' title="' + (b.swap.cost ? 'Another bounty in its place, its progress lost. Each swap today costs more.' : 'You have outgrown this one: another in its place for nothing.') + '">Swap ' +
+          (b.swap.cost ? '<span class="inl">' + coinIcon() + fmt(b.swap.cost) + '</span>' : 'free') + '</button></div></div>';
+      });
+      return h + '</div></div>';
+    }
+    // can the hero do anything for this quest now (a foe at most 3 levels up, a trade far enough, the goods for it there)
+    function questDoable(S, q) {
+      var Z = A.zoneById(q.zone), L = S.hero.lvl + 3;
+      return q.objectives.some(function (o) { if (o.done) return false; var t = objTask(S, q, o); return !!t && t[2] && (o.kind === 'slay' && o.foe != null ? Z.foes[o.foe].lvl : o.kind === 'elite' ? Z.elite.lvl : Z.min) <= L; });
+    }
+    // the bounty the tracker shows: the one chosen, else (when no zone quest can be worked on) the one the hero is at, else the first; null: a quest or nothing
+    function trackBounty(S) {
+      var V = A.bountyView(S); if (!V.open) return null;
+      var b = V.list.filter(function (x) { return x.focus; })[0]; if (b) return b;
+      if (S.quests.focus || A.questView(S).active.some(function (q) { return questDoable(S, q); })) return null;
+      return V.list.filter(function (x) { return atBounty(S, x); })[0] || V.list[0];
+    }
     // the tracker over the scene: the focused quest, else the open quest of the hero's band nearest done
     function trackQuest(S) {
       var qv = A.questView(S);
@@ -972,7 +1023,7 @@
       }
       return q;
     }
-    function trackSig(S) { var q = trackQuest(S); return q ? q.id + JSON.stringify(q.objectives.map(function (o) { return o.have; })) + q.focus + st8.trackHide + (S.tasks[0] ? JSON.stringify(S.tasks[0]) : '') : '-'; }
+    function trackSig(S) { var b = trackBounty(S); if (b) return b.id + ':' + b.have + b.focus + st8.trackHide + atBounty(S, b); var q = trackQuest(S); return q ? q.id + JSON.stringify(q.objectives.map(function (o) { return o.have; })) + q.focus + st8.trackHide + (S.tasks[0] ? JSON.stringify(S.tasks[0]) : '') : '-'; }
     // the objective the tracker's button (and on a phone its one line) stands for: what the hero is at now, else the first that can be done, else the first open
     function nextObj(S, q) {
       var t = S.tasks[0], open = [], can = null, j;
@@ -987,8 +1038,13 @@
     }
     function renderTrack(S) {
       if (!el.track) return;
-      var q = trackQuest(S);
+      var b = trackBounty(S), q = b || trackQuest(S);
       if (!q || st8.trackHide === q.id) { el.track.classList.add('hidden'); el.track.innerHTML = ''; return; }
+      if (b) {
+        el.track.innerHTML = '<div class="tqh"><span class="tqk">' + (b.focus ? '&#9733; ' : '') + 'Bounty \u00b7 ' + esc(b.zoneName) + '</span><button class="x" data-act="qhide" data-q="' + b.id + '" title="Hide until the next one">&times;</button></div>' +
+          '<div class="tqn" data-act="gopage" data-p="quests">' + esc(b.kind === 'zone' ? 'Bounty hunt' : b.name) + '</div><div class="tqo next"><span>' + esc(b.text) + '</span><b>' + b.have + '/' + b.need + '</b></div>' + bountyBtn(S, b, true);
+        el.track.classList.remove('hidden'); return;
+      }
       var Z = A.zoneById(q.zone), next = nextObj(S, q);
       var h = '<div class="tqh"><span class="tqk">' + (q.focus ? '&#9733; ' : '') + esc(Z.name) + '</span><button class="x" data-act="qhide" data-q="' + q.id + '" title="Hide until the next quest">&times;</button></div>' +
         '<div class="tqn" data-act="qpage" data-band="' + Z.band + '">' + esc(q.title) + '</div>';
@@ -1716,6 +1772,10 @@
         case 'questDone':
           delete qProg[e.id];
           return ['lqstd', 'ls', 'Quest done: ' + e.title + ' (+' + fmt(e.coins) + ' coins, +' + fmt(e.xp) + ' XP' + (e.item ? ', ' + RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' (worn)' : '') : '') + (e.mark ? ', a Mason\'s Mark' : '') + ').', e.item ? e.item.rar : null];
+        case 'bountyOpen': return ['lqst', 's', 'The bounty board is open to you: three hunts at a time, on the Quests page.'];
+        case 'bountyNew': return ['lqst', 's', 'New bounty: ' + e.text + '.'];
+        case 'bountyDone':
+          return ['lqstd', 'ls', 'Bounty done: ' + e.text + ' (+' + e.tokens + ' guild tokens' + (e.chest ? '; bounty chest: ' + RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' [worn]' : '') + (e.wyrd ? ' and a Wyrdstone Shard' : '') : '') + ').', e.item ? e.item.rar : null];
         case 'questlineDone': return ['lqstd', 'ls', 'Questline complete: ' + e.name + '. Title earned: ' + e.titleName + (e.talent ? '; +1 talent point' : '') + ' (+' + fmt(e.coins) + ' coins, ' + e.marks + ' Mason\'s Marks).'];
         case 'loadout': return ['task', '', 'Loadout "' + e.name + '" put on' + (e.auto ? ' for ' + ({ fight: 'fighting', gather: 'gathering', craft: 'crafting' }[e.kind] || e.kind) : '') + (e.missing && e.missing.length ? ' (' + e.missing.length + ' missing)' : '') + '.'];
         // v4: the realm (feed lines go to General / Trade / Faction; the rest to Your story)
@@ -1762,6 +1822,13 @@
       // several quests opening at once (a level jump): one toast for all
       var opens = list.filter(function (e) { return e.type === 'questOpen'; });
       if (opens.length > 1) { opens.forEach(function (e) { e.batch = true; }); toast('<b>' + opens.length + ' new quests</b>' + esc(opens.slice(0, 3).map(function (e) { return e.title; }).join(', ') + (opens.length > 3 ? ', \u2026' : '')) + '<small>See Quests</small>', 'quest', true); }
+      // bounties: one small toast for all of a moment's; the nav's "!" only for a chest
+      var bd = list.filter(function (e) { return e.type === 'bountyDone'; });
+      if (bd.length) {
+        var tok = 0, ch = bd.filter(function (e) { return e.chest; }); bd.forEach(function (e) { tok += e.tokens; });
+        if (ch.length && st8.page !== 'quests') marks.quests = 1;
+        toast('<b>' + (bd.length > 1 ? bd.length + ' bounties done' : 'Bounty done') + '</b> +' + tok + ' guild tokens' + (ch.length ? '<br>Bounty chest: <span class="r' + ch[0].item.rar + 'c">' + RARITY[ch[0].item.rar] + ' ' + esc(ch[0].item.name) + '</span>' : ''), 'bounty', true);
+      } else if (list.some(function (e) { return e.type === 'bountyOpen'; })) { if (st8.page !== 'quests') marks.quests = 1; toast('<b>Bounties</b> are open to you now: see Quests', 'bounty', true); }
       for (var i = 0; i < list.length; i++) {
         markNew(list[i], S);
         var l = line(list[i]); if (!l) continue;
@@ -1770,7 +1837,7 @@
       if (RX) RX.events(list, marks, st8.page);
       if (feed.length > 400) feed.splice(0, feed.length - 400);
       if (add && st8.log !== 'story') renderLog();
-      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn|quest|loadout|order|war|daily|achievement|realmFirst|standing|market|reforged|lesson/.test(e.type); })) renderLog();
+      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn|quest|loadout|order|war|daily|achievement|realmFirst|standing|market|reforged|lesson|bounty/.test(e.type); })) renderLog();
     };
     function renderLogTabs() {
       el.logTabs.innerHTML = LOG_TABS.map(function (t) { return '<button data-log="' + t[0] + '" class="' + (st8.log === t[0] ? 'on' : '') + (FEED_CAT[t[0]] ? ' rt' : '') + '">' + t[1] + '</button>'; }).join('') +
@@ -1806,7 +1873,7 @@
       window.addEventListener('resize', function () { if (dock.style.flexBasis) setH(parseFloat(dock.style.flexBasis), false); });
     })();
     function storyCls(m) {
-      return /^Quest|^Questline/.test(m) ? 'lqstd' : /^Achievement/.test(m) ? 'ach' : /^You say/.test(m) ? 'feed k-say' : /^Realm first/.test(m) ? 'rare' : /^Guild/.test(m) ? 'lqstd' : /^(All )?[Dd]aily/.test(m) ? 'guide' :
+      return /^Quest|^Questline|^Bounty/.test(m) ? 'lqstd' : /^Achievement/.test(m) ? 'ach' : /^You say/.test(m) ? 'feed k-say' : /^Realm first/.test(m) ? 'rare' : /^Guild/.test(m) ? 'lqstd' : /^(All )?[Dd]aily/.test(m) ? 'guide' :
         /^Changed into/.test(m) ? 'task' : /^Tempered|^Built|^Raised|^Reforged|^Lesson/.test(m) ? 'level' : /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
     }
     // a realm feed line: the heroes' names stand out
@@ -1934,7 +2001,12 @@
         case 'qband': st8.qband = +b.getAttribute('data-band'); break;
         case 'qpage': st8.qband = +b.getAttribute('data-band'); ui.page('quests'); break;
         case 'qshow': var qs = b.getAttribute('data-q'); st8.qshow[qs] = !st8.qshow[qs]; break;
-        case 'qfocus': var qf = b.getAttribute('data-q'); res = game.act(function (S) { return A.setQuestFocus(S, S.quests.focus === qf ? null : qf); }); st8.trackHide = null; break;
+        case 'qfocus': var qf = b.getAttribute('data-q'); res = game.act(function (S) { return A.setQuestFocus(S, S.quests.focus === qf || (S.bounty && S.bounty.focus === qf) ? null : qf); }); st8.trackHide = null; break;
+        case 'bgo':
+          var gb = A.bountyView(game.state).list.filter(function (x) { return x.id === b.getAttribute('data-q'); })[0];
+          if (gb) { res = game.act(function (S) { return A.setTask(S, gb.task); }); if (res && res.ok) toast('Task: ' + taskName(gb.task) + '.'); }
+          break;
+        case 'bswap': var bq = b.getAttribute('data-q'); res = game.act(function (S) { return A.bountySwap(S, bq); }); if (res && res.ok) ui.events(res.events); break;
         case 'qhide': st8.trackHide = b.getAttribute('data-q'); break;
         case 'qgo':
           var gq = A.questView(game.state).active.filter(function (q) { return q.id === b.getAttribute('data-q'); })[0];
@@ -2145,6 +2217,7 @@
       if (s.collected && s.collected.length) add('Collected', s.collected.map(function (c) { return esc(c.name); }).join(', '));
       if (s.guide && s.guide.length) add('First steps', s.guide.map(function (g) { return esc(g.title); }).join(', '));
       if (s.quests && s.quests.length) add('Quests done', s.quests.map(function (q) { return esc(q.title) + ' <small>(' + esc(zoneName(q.zone)) + ')</small>'; }).join(', '));
+      if (s.bounties && s.bounties.done) add('Bounties', s.bounties.done + ' done, ' + fmt(s.bounties.tokens) + ' guild tokens' + (s.bounties.chests ? ', ' + s.bounties.chests + ' chest' + (s.bounties.chests > 1 ? 's' : '') : '') + (s.bounties.wyrd ? ' <small>(' + s.bounties.wyrd + ' Wyrdstone Shard' + (s.bounties.wyrd > 1 ? 's' : '') + ')</small>' : ''));
       if (s.questlines && s.questlines.length) add('Questlines', s.questlines.map(function (q) { return esc(q.name) + ' <small>title: ' + esc(q.titleName) + '</small>'; }).join(', '));
       var items = s.items.map(function (it) { return '<div class="it r' + it.rar + '">' + esc(RARITY[it.rar] + ' ' + it.name) + (it.to === 'worn' ? ' <small>(worn)</small>' : it.to === 'sold' ? ' <small>(sold)</small>' : '') + '</div>'; });
       var ended = s.ended.map(function (e) { return '<div>' + esc(taskName(e)) + ': ' + esc(REASON[e.reason] || e.reason) + '</div>'; });

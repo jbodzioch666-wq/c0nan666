@@ -2388,3 +2388,88 @@ test('lessons: half an hour of the trade\'s own XP, three a real day over all tr
   S.coins = 0; assert.strictEqual(A.lesson(S, 'fishing').why, 'coins'); assert.strictEqual(A.lesson(S, 'nothing').why, 'unknown');
   D.TRADE_IDS.forEach(function (t) { assert.ok(D.MASTERS[t], t); });
 });
+
+// ---- bounties ---------------------------------------------------------------------------------------------------------------
+function bountyHero(cls, L, seed) { var S = rich(cls, L, seed); S.coins = 1e7; S.hero.xp = -1e12; run(S, 0.1); return S; }
+function only(S, o) { S.bounty.list.forEach(function (b, i) { b.kind = 'elite'; b.zone = 'bramblewood'; b.n = 9999 + i; b.have = 0; delete b.foe; delete b.key; }); Object.assign(S.bounty.list[0], { have: 0 }, o); S.bounty.lvl = S.hero.lvl; return S.bounty.list[0]; }
+test('bounties: three of three kinds at every level from 20, all within reach, one always done by roaming where the hero\'s level is', function () {
+  var S = bountyHero('warden', 19, 1); assert.ok(!S.bounty && !A.bountyView(S).open && !A.bountyView(S).list.length); assert.strictEqual(A.bountySwap(S, 'b1').why, 'level');
+  for (var L = 20; L <= 100; L++) for (var seed = 1; seed <= 12; seed++) {
+    S = A.newGame({ cls: D.CLASS_IDS[seed % 8], seed: seed }); S.hero.lvl = L; run(S, 0.1);
+    var V = A.bountyView(S), kinds = {}; assert.strictEqual(V.list.length, 3); assert.strictEqual(V.toChest, 5);
+    V.list.forEach(function (b) {
+      var Z = A.zoneById(b.zone), t = b.task; kinds[b.kind] = 1;
+      assert.ok(L >= Z.min && L <= Z.max + 3, L + ' in ' + b.zone);
+      if (b.kind === 'elite') assert.ok(L >= Z.max - 1 && t.elite === 'only', 'elite at ' + L); else if (b.kind === 'rare') assert.ok(Z.rares.every(function (r) { return L >= r.lvl - 2; }) && b.need === 1 && t.foe == null, 'rare at ' + L); else assert.ok(b.lvls[0] <= L, b.text);
+      if (b.kind === 'foe') assert.ok(t.foe === b.foe && Z.foes[b.foe].max >= L - 2);
+      if (b.kind === 'foe' || b.kind === 'zone') assert.ok(b.need <= 400 && b.need >= 100, b.text);
+      assert.ok(b.hours > 0.7 && b.hours < 4, L + ' ' + b.text + ' ' + b.hours); assert.ok(b.tokens >= 2 && b.tokens <= 7); assert.ok(A.setTask(S, t).ok);
+    });
+    assert.strictEqual(Object.keys(kinds).length, 3, L + ' ' + Object.keys(kinds)); assert.ok(S.bounty.list.some(function (b) { return I.bountyFits(S, b); }), 'nothing to roam for at ' + L);
+  }
+});
+test('bounties: growing up keeps one in the hero\'s own band, never takes one begun, and an outgrown one is swapped for nothing', function () {
+  var S = bountyHero('hex', 20, 5); S.bounty.list[0].have = 3; var kept = S.bounty.list[0].id;
+  for (var L = 21; L <= 100; L++) { S.hero.lvl = L; run(S, 0.1); assert.ok(S.bounty.list.some(function (b) { return I.bountyFits(S, b); }), 'level ' + L); assert.strictEqual(S.bounty.list[0].id, kept); }
+  S.bounty.list.slice(1).forEach(function (b) { assert.ok(A.zoneById(b.zone).max >= 95, b.zone); });
+  var c = S.coins; assert.strictEqual(A.bountyView(S).list[0].swap.cost, 0); var r = A.bountySwap(S, kept); assert.ok(r.ok && r.cost === 0 && S.coins === c && r.events[0].type === 'bountyNew'); assert.strictEqual(A.bountyView(S).swaps.n, 0);
+});
+test('bounties never draw from the save\'s dice, and the board is the same for the same seed', function () {
+  function play(on) { var keep = D.BOUNTY.lvl; if (!on) D.BOUNTY.lvl = 999; try { var S = rich('purse', 30, 9); fightTask(S); for (var i = 0; i < 90; i++) run(S, 200); return S; } finally { D.BOUNTY.lvl = keep; } }
+  var a = play(true), b = play(false), c = play(true); assert.ok(a.stats.bounties > 0 && !b.stats.bounties); assert.strictEqual(a.rng, b.rng);
+  ['kills', 'defeats', 'xp', 'foodEaten'].forEach(function (k) { assert.strictEqual(a.stats[k], b.stats[k], k); }); assert.strictEqual(a.hero.hp, b.hero.hp); assert.deepStrictEqual(a.bounty, c.bounty);
+});
+test('bounties: each kind counts its own, pays once and is replaced on the spot; goods count from when they are found and what quests ask for is left', function () {
+  var S = bountyHero('warden', 45, 2), b = only(S, { kind: 'zone', zone: 'ashdune', n: 3, tokens: 4 }), id = b.id, c0;
+  A.setTask(S, { type: 'fight', zone: 'ashdune', elite: 'never', count: 3 }); var E = run(S, 600), d = E.filter(function (e) { return e.type === 'bountyDone'; });
+  assert.strictEqual(d.length, 1); assert.strictEqual(d[0].id, id); assert.strictEqual(d[0].tokens, 4); assert.ok(S.bag.gtoken >= 4); assert.ok(E.some(function (e) { return e.type === 'bountyNew'; })); assert.ok(S.bounty.list.length === 3 && S.bounty.list[0].id !== id);
+  assert.ok(!d[0].item && d[0].coins == null && d[0].xp == null); assert.strictEqual(S.stats.bounties, 1);
+  // a marked foe: only that one; elites and rares are not it
+  b = only(S, { kind: 'foe', zone: 'ashdune', foe: 2, n: 50 }); A.setTask(S, { type: 'fight', zone: 'ashdune', foe: 1, elite: 'never', count: 4 }); run(S, 400); assert.strictEqual(b.have, 0);
+  A.setTask(S, { type: 'fight', zone: 'ashdune', foe: 2, elite: 'never', count: 4 }); run(S, 400); assert.strictEqual(b.have, 4);
+  b = only(S, { kind: 'elite', zone: 'ashdune', n: 50 }); S.hero.lvl = 50; S.bounty.lvl = 50; A.setTask(S, { type: 'fight', zone: 'ashdune', elite: 'only', count: 2 }); run(S, 600); assert.strictEqual(b.have, 2);
+  withConst({ rareChance: 1 }, function () { b = only(S, { kind: 'rare', zone: 'ashdune', n: 1, tokens: 3 }); id = b.id; A.setTask(S, { type: 'fight', zone: 'ashdune', elite: 'never', count: 1 }); run(S, 300); assert.ok(S.bounty.list[0].id !== id && S.stats.bounties === 2); });
+  // goods: 500 in the bag already do not count; what an open quest asks for stays
+  b = only(S, { kind: 'goods', zone: 'ashdune', key: 'venom', n: 5 }); id = b.id; S.bag.venom = 500; run(S, 1); assert.strictEqual(A.bountyView(S).list[0].have, 0);
+  A.setTask(S, { type: 'fight', zone: 'ashdune', elite: 'never' }); for (var i = 0; i < 200 && S.bounty.list[0].id === id; i++) { c0 = S.bag.venom; run(S, 5); } assert.ok(S.bounty.list[0].id !== id); assert.ok(S.bag.venom >= 500 && S.bag.venom < 504, 'left ' + S.bag.venom);
+  b = only(S, { kind: 'goods', zone: 'ashdune', key: 'venom', n: 5, have: 5 }); id = b.id; S.quests.active.ashdune_q2 = D.QUESTS.ashdune_q2.obj.map(function () { return 0; });
+  var ask = 0; D.QUESTS.ashdune_q2.obj.forEach(function (o) { if (o.key === 'venom') ask = o.n; }); if (ask) { S.bag.venom = ask + 4; A.clearTasks(S); run(S, 1); assert.strictEqual(S.bounty.list[0].id, id); assert.strictEqual(A.bountyView(S).list[0].have, 4); }
+});
+test('bounties: every fifth pays a chest, a Heroic or Mythic piece of the hero\'s level it can wear, a shard from 60, kept in a full bag', function () {
+  D.CLASS_IDS.forEach(function (cls, ci) {
+    [30, 60].forEach(function (L) {
+      var S = bountyHero(cls, L, 20 + ci), chests = [], n0 = S.items.length, w0 = S.bag.wyrd || 0; while (S.items.length < A.bagSize(S)) S.items.push(A.makeItem(S, 'dagger', 1, 0));
+      for (var i = 1; i <= 10; i++) { S.bounty.list[0].have = S.bounty.list[0].n; if (S.bounty.list[0].kind === 'goods') S.bag[S.bounty.list[0].key] = 1000; run(S, 0.1).forEach(function (e) { if (e.type === 'bountyDone') { assert.strictEqual(e.chest, e.done % 5 === 0); if (e.chest) chests.push(e); } }); assert.strictEqual(A.bountyView(S).toChest, 5 - S.stats.bounties % 5); }
+      assert.strictEqual(chests.length, 2, cls); assert.strictEqual((S.bag.wyrd || 0) - w0, L >= 60 ? 2 : 0);
+      chests.forEach(function (e) { var it = S.items.filter(function (x) { return x.id === e.item.id; })[0]; assert.ok(it && it.rar >= 3 && it.ilvl === L && A.usable(S, it), cls + ' ' + JSON.stringify(e.item)); assert.ok(!e.item.sold); if (it.fam && it.slot !== 'offhand') assert.strictEqual(it.fam, D.CLASSES[cls].fam); });
+    });
+  });
+});
+test('bounties: a swap costs about five minutes of income, more with each that day, and never brings the same back', function () {
+  var S = bountyHero('warden', 45, 3), now = Date.UTC(2026, 11, 24, 15), i; A.syncClock(S, now, 0);
+  var c = A.bountyView(S).swaps.cost; near(c / D.coinHour(45) * 60, 5, 0.2);
+  for (i = 0; i < 3; i++) { var b = S.bounty.list[i], k = I.bountyKey(b), c0 = S.coins, r = A.bountySwap(S, b.id); assert.ok(r.ok); near(c0 - S.coins, c * (i + 1), 100); assert.notStrictEqual(I.bountyKey(S.bounty.list[i]), k); assert.strictEqual(S.bounty.list[i].id, r.id); }
+  S = A.deserialize(A.serialize(S)); assert.strictEqual(A.bountyView(S).swaps.n, 3); A.syncClock(S, now + 10 * 3600e3, 0); assert.strictEqual(A.bountyView(S).swaps.cost, c);
+  S.coins = 0; assert.strictEqual(A.bountySwap(S, S.bounty.list[0].id).why, 'coins'); assert.strictEqual(A.bountySwap(S, 'b999').why, 'unknown');
+  // one thing in the tracker: a bounty or a quest
+  var id = S.bounty.list[1].id, q = Object.keys(S.quests.active)[0]; assert.ok(A.setQuestFocus(S, id).ok && A.bountyView(S).list[1].focus && !S.quests.focus); assert.ok(A.setQuestFocus(S, q).ok && S.quests.focus === q && !S.bounty.focus); A.setQuestFocus(S, id); A.setQuestFocus(S, null); assert.ok(!S.bounty.focus && !S.quests.focus);
+});
+test('bounties: ten hours away count like ten hours watched, several done in one absence', function () {
+  var live = 0, off = 0, dl = 0;
+  function part(S) { return A.bountyView(S).list.reduce(function (n, b) { return n + b.tokens * b.have / b.need; }, 0); }
+  withConst({ rareChance: 0 }, function () {   // (a rare beast is luck: counted below)
+    [['warden', 45], ['stalker', 100], ['pyro', 45], ['hex', 100]].forEach(function (x, i) {
+      function mk() { var S = bountyHero(x[0], x[1], i + 1), t = D.tierFor(x[1]); S.bag['food' + t] = S.bag['pot' + t] = 1e5; A.setTask(S, { type: 'fight', zone: S.bounty.list.filter(function (b) { return I.bountyFits(S, b); })[0].zone }); return S; }
+      var S = mk(); for (var h = 0; h < 36000; h += 20) run(S, 20).forEach(function (e) { if (e.type === 'bountyDone') live += e.tokens; }); live += part(S);
+      S = mk(); var s = A.offline(S, 36000); off += s.bounties.tokens + part(S); assert.ok(s.bounties.done >= 2, x + ' only ' + s.bounties.done); assert.strictEqual(s.bounties.done, S.stats.bounties); assert.ok(S.bag.gtoken >= s.bounties.tokens); assert.strictEqual(s.bounties.chests, Math.floor(s.bounties.done / 5)); dl += s.bounties.done;
+    });
+  });
+  near(off / live, 1, 0.1, 'tokens away and watched ' + off + ' / ' + live); assert.ok(dl >= 12);
+  var S = bountyHero('warden', 60, 3), E = [], b = only(S, { kind: 'rare', zone: 'rimefang', n: 1, tokens: 3 }); I.bountyStretch(S, E, 'rimefang', 50, 2, { yeti: 3, 'polar bear': 1 }, {}, [20]); assert.strictEqual(E.filter(function (e) { return e.type === 'bountyDone'; }).length, 1);
+  b = only(S, { kind: 'foe', zone: 'rimefang', foe: 1, n: 999 }); I.bountyStretch(S, E, 'rimefang', 50, 2, { yeti: 3, 'polar bear': 1 }, {}, []); near(b.have, 36, 1);
+});
+test('bounties: a save without a board gets one, and one with a board keeps it', function () {
+  var S = bountyHero('lantern', 70, 4); S.bounty.list[1].have = 1; var T = A.deserialize(A.serialize(S)); assert.deepStrictEqual(JSON.parse(JSON.stringify(T.bounty)), JSON.parse(JSON.stringify(S.bounty)));
+  var o = JSON.parse(A.serialize(S)); delete o.state.bounty; delete o.state.stats.bounties; T = A.deserialize(JSON.stringify(o)); assert.ok(!T.bounty && T.stats.bounties === 0); assert.ok(!A.bountyView(T).open); assert.ok(run(T, 0.1).some(function (e) { return e.type === 'bountyOpen'; })); assert.strictEqual(A.bountyView(T).list.length, 3);
+  T.stats.bounties = 9; T.bounty.list[0].have = T.bounty.list[0].n; if (T.bounty.list[0].kind === 'goods') T.bag[T.bounty.list[0].key] = 999; run(T, 0.1); A.realmChecks(T); assert.ok(T.ach.bounties_10 && T.records.marks.bounty1 != null); assert.strictEqual(D.TITLES[D.ACH.bounties_200.title].name, 'the Tireless Hunter');
+});

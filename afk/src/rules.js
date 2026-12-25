@@ -30,6 +30,7 @@
  *           marketSell / marketBuy / marketList / marketOrder / marketCancel / marketListGear / marketBuyGear; orderView /
  *           fillOrder; exchangeView / exchangeBuy; warView / warTurnIn; leaderboard; titlesView; dailyView; achView;
  *           recordView; itemGuide(key)
+ *   Bounties: bountyView(state) / bountySwap(state, id); setQuestFocus(state, bountyId) shows one in the tracker
  *   See CLAUDE.md "Rules API" for the event list.
  * ========================================================================== */
 (function () {
@@ -342,7 +343,7 @@
       act: idleAct(),
       stats: { kills: 0, elites: 0, rares: 0, defeats: 0, streak: 0, bestStreak: 0, xp: 0, coins: 0, foodEaten: 0, potions: 0,
         gathered: 0, crafted: 0, fightTime: 0, got: {}, made: {}, rareKills: {}, collected: 0, quests: 0, questlines: 0,
-        ordersFilled: 0, marketSold: 0, marketBought: 0, exchangeBought: 0, warTurnIns: 0, warPoints: 0, warWins: 0, dailyDone: 0, zoneKills: {} },
+        ordersFilled: 0, marketSold: 0, marketBought: 0, exchangeBought: 0, warTurnIns: 0, warPoints: 0, warWins: 0, dailyDone: 0, bounties: 0, zoneKills: {} },
       collection: {},
       settings: { autoEquip: true },
       guide: { step: 0, hidden: false },
@@ -911,7 +912,8 @@
     ev(S, E, loot);
   }
   // put a new item in the bag (or wear it, or sell it if the bag is full); returns a view of what happened
-  function addItem(S, E, it) {
+  // keep: a piece that is never sold by a full bag (the bag holds one more)
+  function addItem(S, E, it, keep) {
     var res = { id: it.id, name: it.name, rar: it.rar, tier: it.tier, ilvl: it.ilvl, slot: it.slot, base: it.base, to: 'bag' };
     if (it.rar >= 2) log(S, 'Found ' + D.RARITIES[it.rar].name + ' ' + it.name + '.');
     if (S.settings.autoEquip && usable(S, it)) {
@@ -921,10 +923,10 @@
         res.to = 'worn'; res.gearSlot = gs;
         var lo = S.curLoadout != null && S.loadouts && S.loadouts[S.curLoadout];
         if (lo && lo.gear) lo.gear[gs] = it.id;   // the worn loadout follows an automatic upgrade
-        if (cur) { it = cur; } else return res;
+        if (cur) { it = cur; keep = false; } else return res;
       }
     }
-    if (S.items.length >= bagSize(S) && !it.offer) {   // (a piece taken off with a reforging offer open is never sold unasked: the bag holds one more)
+    if (S.items.length >= bagSize(S) && !it.offer && !keep) {   // (a piece taken off with a reforging offer open is never sold unasked: the bag holds one more)
       var v = itemValue(S, it);
       S.coins += v; S.stats.coins += v;
       if (res.to === 'bag') res.to = 'sold';
@@ -1163,6 +1165,8 @@
     pruneBuffs(S, E);
     questScan(S, E, E);
     questTick(S, E);
+    bountyScan(S, E, E);
+    bountyTick(S, E);
     guideTick(S, E);
     if (S.realm) { recordScan(S, E); realmAdvance(S, dt, E, false); }
     return E;
@@ -1379,10 +1383,214 @@
     });
     return out;
   }
+  // one thing at most is tracked: a quest, or a bounty ('b12')
   function setQuestFocus(S, id) {
+    var b = id != null && bountyAt(S, id) >= 0;
+    if (b || id == null) { if (S.bounty) S.bounty.focus = b ? id : null; S.quests.focus = null; return { ok: true }; }
     if (id != null && !S.quests.active[id]) return { ok: false, why: 'not open' };
-    S.quests.focus = id == null ? null : id;
+    S.quests.focus = id;
+    if (S.bounty) S.bounty.focus = null;
     return { ok: true };
+  }
+
+  // ---- Bounties (D.BOUNTY): hunts that keep coming ------------------------------------------------------------
+  // state.bounty = {list: [{id, kind, zone, foe?, key?, n, have, tokens, size, lvl, at}], serial, last, lvl, focus, swaps?}, absent below level 20 and in older
+  // saves (the first tick makes a board). All of them count at once; a full one is paid and replaced on the spot, so events are counted one by one. What is
+  // drawn is hashed from the realm's seed and the serial, never from state.rng. Goods count as they are found from then on (never what lies in the bag
+  // already or is bought), what open quests ask for is left to them.
+  function bountyAt(S, id) { var l = S.bounty ? S.bounty.list : []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return i; return -1; }
+  function bountyKey(b) { return b.kind + ':' + b.zone + ':' + (b.kind === 'foe' ? b.foe : b.kind === 'goods' ? b.key : ''); }
+  function bestMin(L) { var m = 0; D.ZONES.forEach(function (Z) { if (Z.min <= L) m = Math.max(m, Z.min); }); return m; }
+  // the chance a foe of the zone drops a good: roaming at the hero's level, or hunting the one foe near it that carries it (when that is clearly better)
+  function goodsFrom(S, Z, key) {
+    var L = S.hero.lvl, c = 0, best = { foe: null };
+    function of(d) { var g = foeDrops(Z, d).goods.filter(function (x) { return x.key === key; })[0]; return g ? g.chance : 0; }
+    C.foeSpread.forEach(function (w, i) { c += w * of(coverDef(Z, clamp(clamp(L, Z.min, Z.max) + i - 1, Z.min, Z.max))); });
+    best.chance = best.roam = c;
+    Z.foes.forEach(function (d) { if (d.lvl <= L && d.max >= Math.min(L, Z.max) - 4 && of(d) > best.chance * 1.2) { best.chance = of(d); best.foe = d.i; } });
+    return best;
+  }
+  function questNeeds(S, key) {
+    var n = 0;
+    for (var id in S.quests.active) if (D.QUESTS[id]) D.QUESTS[id].obj.forEach(function (o) { if (o.kind === 'deliver' && o.key === key) n += o.n; });
+    return n;
+  }
+  // done by plain roaming where the hero's own level is
+  function bountyFits(S, b) {
+    var Z = zoneById(b.zone), L = S.hero.lvl, f = Z.foes[b.foe];
+    return Z.min === bestMin(L) && b.kind !== 'elite' && (b.kind !== 'foe' || (f.lvl <= L + 1 && f.max >= Math.min(L, Z.max) - 1));
+  }
+  function bountyStale(S, b) { return S.hero.lvl > zoneById(b.zone).max + D.BOUNTY.stale; }
+  // units an hour towards a bounty at the hero's level now
+  function bountyPace(S, b) {
+    var L = S.hero.lvl, r = D.bountyRate('kills', L);
+    return b.kind === 'elite' ? D.bountyRate('elites', L) : b.kind === 'rare' ? r * C.rareChance : b.kind === 'goods' ? r * goodsFrom(S, zoneById(b.zone), b.key).chance : r;
+  }
+  function bountyTargets(S) {
+    var L = S.hero.lvl, B = D.BOUNTY, best = bestMin(L), out = [];
+    D.ZONES.forEach(function (Z) {
+      if (L < Z.min || L > Z.max + B.over) return;
+      var w = Z.min === best ? 2 : 1;
+      function add(o) { o.zone = Z.id; o.w = w; out.push(o); }
+      add({ kind: 'zone' });
+      Z.foes.forEach(function (f) { if (f.lvl <= L && f.max >= L - 2) add({ kind: 'foe', foe: f.i }); });
+      Z.goods.forEach(function (g) { if (goodsFrom(S, Z, g).roam >= B.goodsMin && !questNeeds(S, g)) add({ kind: 'goods', key: g }); });
+      if (L >= Z.max - C.eliteFromTop) add({ kind: 'elite' });
+      if (Z.rares.some(function (r) { return L >= r.lvl - 2; })) add({ kind: 'rare' });
+    });
+    return out;
+  }
+  // a new bounty beside the others: a kind of its own; never the target just swapped away, the one just done again only where the hero is fighting; when none of the others can be done by roaming at the hero's
+  // level this one can
+  function bountyMake(S, others, was) {
+    var B = S.bounty, id = ++B.serial, seed = S.realm.seed, all = bountyTargets(S), kinds = {}, keys = {}, zones = {}, must = !others.some(function (b) { return bountyFits(S, b); });
+    var tk = S.tasks[0], at = tk && tk.type === 'fight' ? tk.zone : null;   // where the hero fights now: the next one is found there too when it can be, so an absence does several
+    others.forEach(function (b) { kinds[b.kind] = 1; keys[bountyKey(b)] = b; zones[b.zone] = (zones[b.zone] || 0) + 1; });
+    all = all.filter(function (t) { return !keys[bountyKey(t)] && (!must || bountyFits(S, t)); });
+    [function (t) { return !kinds[t.kind]; }, function (t) { return bountyKey(t) !== B.last || (!was && t.zone === at); }, function (t) { return !was || t.kind !== was; }, function (t) { return !was || bountyKey(t) !== B.last; }].forEach(function (f) { var l = all.filter(f); if (l.length) all = l; });
+    function draw(list, wOf, salt) {
+      var tot = 0, x, i; list.forEach(function (t) { tot += wOf(t); }); x = hr(seed, salt, id, 0) * tot;
+      for (i = 0; i < list.length; i++) { x -= wOf(list[i]); if (x < 0) return list[i]; }
+      return list[list.length - 1];
+    }
+    var ks = Object.keys(D.BOUNTY.kinds).filter(function (k) { return all.some(function (t) { return t.kind === k; }); });
+    var kind = draw(ks, function (k) { return D.BOUNTY.kinds[k].w; }, 111), K = D.BOUNTY.kinds[kind];
+    var t = draw(all.filter(function (x) { return x.kind === kind; }), function (x) { return x.zone === at ? (bountyKey(x) === B.last ? 1 : 4) : x.w / (1 + 2 * (zones[x.zone] || 0)); }, 112);   // (else spread over the zones)
+    var b = { id: 'b' + id, kind: kind, zone: t.zone, n: 1, have: 0, tokens: K.tokens, size: 'long', lvl: S.hero.lvl, at: Math.round(S.clock) };
+    if (t.foe != null) b.foe = t.foe;
+    if (t.key) b.key = t.key;
+    if (kind !== 'rare') {
+      b.size = K.sizes[Math.floor(hr(seed, 113, id, 0) * K.sizes.length)];
+      var Z = D.BOUNTY.sizes[b.size], u = Z.h * (0.9 + 0.2 * hr(seed, 114, id, 0)) * bountyPace(S, b), r = kind === 'foe' || kind === 'zone' ? 10 : 5;
+      b.n = Math.max(r, Math.round(u / r) * r);
+      if (r === 10) b.n = Math.min(D.BOUNTY.killMax, b.n);
+      b.tokens = Z.tokens + (K.extra || 0);
+    }
+    return b;
+  }
+  function bountyText(b) {
+    var Z = zoneById(b.zone);
+    if (b.kind === 'rare') return 'Slay a rare beast in ' + Z.name;
+    return objText({ kind: b.kind === 'goods' ? 'deliver' : b.kind === 'elite' ? 'elite' : 'slay', n: b.n, key: b.key, foe: b.kind === 'foe' ? b.foe : null, nm: b.kind === 'elite' ? Z.elite.nm : b.kind === 'foe' ? Z.foes[b.foe].nm : '' }, Z);
+  }
+  function bountyPut(S, E, i, was) {
+    var B = S.bounty, others = B.list.filter(function (b, j) { return j !== i; }), b = bountyMake(S, others, was);
+    if (i < B.list.length && B.focus === B.list[i].id) B.focus = null;
+    B.list[i] = b;
+    rev(S, E, { type: 'bountyNew', who: 'hero', id: b.id, kind: b.kind, zone: b.zone, text: bountyText(b) });
+    return b;
+  }
+  function bountyHave(S, b) { return Math.min(b.n, b.kind === 'goods' ? Math.min(b.have, Math.max(0, (S.bag[b.key] || 0) - questNeeds(S, b.key))) : b.have); }
+  // pay those that are full, each with a new one in its place
+  function bountyPay(S, E) {
+    for (var i = 0; i < S.bounty.list.length; i++) {
+      var b = S.bounty.list[i];
+      if (bountyHave(S, b) < b.n) continue;
+      if (b.kind === 'goods') bagAdd(S, b.key, -b.n);
+      bagAdd(S, 'gtoken', b.tokens);
+      S.stats.bounties = (S.stats.bounties || 0) + 1;
+      var chest = S.stats.bounties % D.BOUNTY.chestEvery === 0 ? bountyChest(S, E, b) : null, text = bountyText(b);
+      rev(S, E, { type: 'bountyDone', who: 'hero', id: b.id, kind: b.kind, zone: b.zone, text: text, tokens: b.tokens, chest: !!chest, item: chest ? chest.item : null, wyrd: chest ? chest.wyrd : 0,
+        done: S.stats.bounties, secs: Math.round(S.clock) - b.at });
+      log(S, 'Bounty done: ' + text + ' (+' + b.tokens + ' guild tokens' + (chest ? ' and a bounty chest: ' + D.RARITIES[chest.item.rar].name + ' ' + chest.item.name : '') + ').');
+      S.bounty.last = bountyKey(b);
+      bountyPut(S, E, i, null);
+    }
+  }
+  // every chestEvery-th: a Heroic piece of the hero's level in the class's own gear (now and then Mythic), from level 60 a Wyrdstone Shard too; never sold by a full bag
+  function bountyChest(S, E, b) {
+    var L = S.hero.lvl, K = D.CLASSES[S.cls], slots = ['weapon'].concat(K.offhand ? ['offhand'] : [], D.ARMOUR_SLOTS, ['ring', 'neck']);
+    return withRng(S, h32(S.realm.seed, 115, +b.id.slice(1), 0), function () {
+      var it = makeItem(S, slotBase(S, rPick(S, slots)), D.tierFor(L), rand(S) < D.BOUNTY.mythic ? 4 : 3, L), wyrd = L >= D.BOUNTY.wyrdLvl ? 1 : 0;
+      if (wyrd) bagAdd(S, 'wyrd', wyrd);
+      return { item: addItem(S, E || [], it, true), wyrd: wyrd };
+    });
+  }
+  function bountyKill(S, E, zone, name, elite, rare) {
+    var moved = false;
+    S.bounty.list.forEach(function (b) {
+      if (b.zone !== zone || (b.kind === 'elite' ? !elite : b.kind === 'rare' ? !rare : b.kind === 'foe' ? elite || rare || zoneById(zone).foes[b.foe].nm !== name : b.kind !== 'zone')) return;
+      b.have++; moved = true;
+    });
+    if (moved) bountyPay(S, E);
+  }
+  function bountyGoods(S, E, key, n) {
+    if (!(n > 0)) return;
+    S.bounty.list.forEach(function (b) { if (b.kind === 'goods' && b.key === key) b.have += n; });
+    bountyPay(S, E);
+  }
+  // progress from a stretch's events (foeDeath, loot); E takes the bounties' own events (may be the same list)
+  function bountyScan(S, Ev, E) {
+    if (!S.bounty) return;
+    for (var i = 0, n = Ev.length; i < n; i++) {
+      var e = Ev[i];
+      if (e.type === 'foeDeath' && e.foe && e.foe.zone) bountyKill(S, E, e.foe.zone, e.foe.name, e.foe.elite, e.foe.rare);
+      else if (e.type === 'loot' && e.goodsList) e.goodsList.forEach(function (g) { bountyGoods(S, E, g.key, g.n); });
+    }
+  }
+  // a long stretch away, told in numbers: its kills one after the other, foes and elites evenly mixed in the sample's shares, each rare beast after the kill it
+  // came with, the goods spread over them all
+  function bountyStretch(S, E, zone, kills, elites, byName, goods, rareAt) {
+    if (!S.bounty) return;
+    var names = Object.keys(byName), tot = 0, due = {}, i, r = 0;
+    names.forEach(function (k) { tot += byName[k]; due[k] = 0; });
+    for (i = 0; i < kills; i++) {
+      if (Math.floor((i + 1) * elites / kills) > Math.floor(i * elites / kills)) bountyKill(S, E, zone, null, true, false);
+      else {
+        var top = null;
+        names.forEach(function (k) { due[k] += byName[k] / tot; if (top == null || due[k] > due[top]) top = k; });
+        if (top != null) due[top]--;
+        bountyKill(S, E, zone, top, false, false);
+      }
+      for (var g in goods) bountyGoods(S, E, g, Math.floor((i + 1) * goods[g] / kills) - Math.floor(i * goods[g] / kills));
+      for (; r < rareAt.length && rareAt[r] <= i; r++) bountyKill(S, E, zone, null, false, true);
+    }
+  }
+  function bountyTick(S, E) {
+    if (S.hero.lvl < D.BOUNTY.lvl || !S.realm) return;
+    var B = S.bounty, i;
+    if (!B) { B = S.bounty = { list: [], serial: 0, last: null, lvl: 0, focus: null }; rev(S, E, { type: 'bountyOpen', who: 'hero' }); }
+    while (B.list.length < D.BOUNTY.slots) bountyPut(S, E, B.list.length, null);
+    if (B.lvl !== S.hero.lvl) {
+      // a new level: what the hero has not begun and has outgrown makes way, and one of the three can always be done by roaming at the hero's level (one with
+      // progress or in the tracker is never taken away: swapping an outgrown one costs nothing)
+      B.lvl = S.hero.lvl;
+      var idle = function (b) { return !b.have && B.focus !== b.id; };
+      for (i = 0; i < B.list.length; i++) if (bountyStale(S, B.list[i]) && idle(B.list[i])) bountyPut(S, E, i, null);
+      if (!B.list.some(function (b) { return bountyFits(S, b); })) for (i = 0; i < B.list.length; i++) if (idle(B.list[i])) { bountyPut(S, E, i, null); break; }
+    }
+    bountyPay(S, E);   // (goods the merchant or a quest had taken may be back)
+  }
+  function swapsToday(S) { var w = S.bounty && S.bounty.swaps; return w && w.day === dayKey(S) ? w.n : 0; }
+  function swapCost(S) { return Math.max(50, Math.round(D.coinHour(S.hero.lvl) * D.BOUNTY.swapHours * (1 + swapsToday(S)) / 50) * 50); }
+  // list: {id, kind, kindName, zone, zoneName, foe, key, name (the target), text, lvls [from, to], have, need, hours (the whole), left (hours), tokens, focus, task,
+  // swap {cost, can, why}}; done in all, toChest (bounties to the next chest), chestEvery, swaps {n today, cost, resetsIn}
+  function bountyView(S) {
+    var B = S.bounty, L = S.hero.lvl, open = !!B && L >= D.BOUNTY.lvl, done = S.stats.bounties || 0, every = D.BOUNTY.chestEvery;
+    return { open: open, lvl: D.BOUNTY.lvl, done: done, toChest: every - done % every, chestEvery: every, tokens: S.bag.gtoken || 0,
+      swaps: { n: swapsToday(S), cost: open ? swapCost(S) : 0, resetsIn: S.realm ? dayLeft(S) : 0 }, focus: B ? B.focus : null,
+      list: !open ? [] : B.list.map(function (b) {
+        var Z = zoneById(b.zone), f = b.kind === 'foe' ? Z.foes[b.foe] : null, r = Z.rares[0], have = bountyHave(S, b), pace = bountyPace(S, b), free = bountyStale(S, b), cost = free ? 0 : swapCost(S);
+        var g = b.kind === 'goods' ? goodsFrom(S, Z, b.key) : null, task = { type: 'fight', zone: Z.id };
+        if (f) { task.foe = f.i; task.elite = 'never'; } else if (b.kind === 'elite') task.elite = 'only'; else if (g && g.foe != null) { task.foe = g.foe; task.elite = 'never'; }
+        return { id: b.id, kind: b.kind, kindName: D.BOUNTY.kinds[b.kind].name, zone: Z.id, zoneName: Z.name, foe: f ? f.i : null, key: b.key || null,
+          name: f ? f.nm : b.kind === 'elite' ? Z.elite.nm : g ? D.MATS[b.key].name : b.kind === 'rare' ? 'A rare beast' : 'Foes of ' + Z.name, text: bountyText(b),
+          lvls: f ? [f.lvl, f.max] : b.kind === 'elite' ? [Z.elite.lvl, Z.elite.lvl] : b.kind === 'rare' ? [r.lvl, r.lvl] : [Z.min, Z.max],
+          have: have, need: b.n, hours: b.n / pace, left: (b.n - have) / pace, tokens: b.tokens, focus: B.focus === b.id, task: task,
+          swap: { cost: cost, can: S.coins >= cost, why: S.coins >= cost ? null : 'coins' } };
+      }) };
+  }
+  // another bounty in place of this one, for coins (one the hero has outgrown: free)
+  function bountySwap(S, id) {
+    if (S.hero.lvl < D.BOUNTY.lvl) return { ok: false, why: 'level' };
+    var i = bountyAt(S, id); if (i < 0) return { ok: false, why: 'unknown' };
+    var b = S.bounty.list[i], free = bountyStale(S, b), cost = free ? 0 : swapCost(S), res = { ok: true, cost: cost, events: [] };
+    if (S.coins < cost) return { ok: false, why: 'coins' };
+    S.coins -= cost;
+    if (!free) S.bounty.swaps = { day: dayKey(S), n: swapsToday(S) + 1 };
+    S.bounty.last = bountyKey(b);
+    res.id = bountyPut(S, res.events, i, b.kind).id;
+    return res;
   }
   function setTitle(S, id) {
     if (id != null && S.titles.indexOf(id) < 0) return { ok: false, why: 'not earned' };
@@ -1820,7 +2028,8 @@
     return { requested: req, seconds: secs, capped: req > secs, cap: offlineCap(S), early: S.hero.lvl < C.offlineFull,   // (the cap as it was when the hero was left)
       xp: 0, lvlFrom: S.hero.lvl, lvlTo: S.hero.lvl,
       kills: 0, elites: 0, rares: 0, defeats: 0, coins: 0, goods: {}, items: [], food: {}, potions: {}, gathered: {}, crafted: {},
-      used: {}, tradeXp: {}, tradeLevels: {}, collected: [], tasksDone: 0, ended: [], stoppedBy: null, idle: 0, quests: [], questlines: [] };
+      used: {}, tradeXp: {}, tradeLevels: {}, collected: [], tasksDone: 0, ended: [], stoppedBy: null, idle: 0, quests: [], questlines: [],
+      bounties: { done: 0, tokens: 0, chests: 0, wyrd: 0 } };
   }
   function addTo(o, k, n) { o[k] = (o[k] || 0) + n; }
   function absorb(sum, E, S) {
@@ -1850,6 +2059,7 @@
         case 'tradeLevel': addTo(sum.tradeLevels, e.trade, 1); break;
         case 'taskEnd': taskEnded(sum, e.task, e.reason); break;
         case 'questDone': if (sum.quests) sum.quests.push({ id: e.id, title: e.title, zone: e.zone, coins: e.coins, xp: e.xp }); break;
+        case 'bountyDone': if (sum.bounties) { sum.bounties.done++; sum.bounties.tokens += e.tokens; sum.bounties.wyrd += e.wyrd; if (e.chest) { sum.bounties.chests++; sum.items.push(e.item); } } break;
         case 'questlineDone': if (sum.questlines) sum.questlines.push({ zone: e.zone, name: e.name, titleName: e.titleName }); break;
       }
     }
@@ -1875,11 +2085,13 @@
   function offlineFight(S, task, left, sum) {
     var chunk = Math.min(left, C.offlineChunk);
     if (chunk < C.offlineSample) {
-      var E0 = [];
+      var E0 = [], BE = [];
       if (S.act.phase !== 'idle' && S.act.phase !== 'rest' && S.act.phase !== 'recover') S.act = idleAct();
       var used = stepInner(S, chunk, E0, { stopOnTaskChange: true });
       absorb(sum, E0, S);
       questScan(S, E0, null);
+      bountyScan(S, E0, BE);
+      absorb(sum, BE, null);
       return Math.max(used, 1e-6);
     }
     var c = clone(S);
@@ -1933,7 +2145,8 @@
     questCredit(S, task.zone, qn, elites, kills, []);
     var coins = Math.round(samp.coins * f);
     S.coins += coins; S.stats.coins += coins; sum.coins += coins;
-    for (var g in samp.goods) { var gn = sRound(S, samp.goods[g] * f); bagAdd(S, g, gn); addTo(sum.goods, g, gn); }
+    var zg = {}, rareAt = [];   // (for the bounties)
+    for (var g in samp.goods) { var gn = sRound(S, samp.goods[g] * f); bagAdd(S, g, gn); addTo(sum.goods, g, gn); if (D.MATS[g].goods) zg[g] = gn; }
     consume(S, D.FOODS, starve ? have : Math.min(have, sRound(S, foodRate * t)), sum.food, 'foodEaten');
     consume(S, D.POTIONS, Math.min(potionCount(S), sRound(S, potRate * t)), sum.potions, 'potions');
     // drops, rolled with the save's own RNG at the levels of the sample's drops
@@ -1949,11 +2162,15 @@
       if (i >= elites && task.elite !== 'only' && task.foe == null && !task.foeLvl && Z.rares.length && rand(S) < C.rareChance) {
         var r = rPick(S, Z.rares);
         if (S.hero.lvl < r.lvl - C.rareFrom) continue;
-        if (S.hero.lvl >= r.lvl - 2) { grantKill(S, E3, makeFoe(r, Z, 'rare', r.lvl)); sum.kills++; sum.rares++; }
+        if (S.hero.lvl >= r.lvl - 2) { grantKill(S, E3, makeFoe(r, Z, 'rare', r.lvl)); sum.kills++; sum.rares++; rareAt.push(i); }
         else { S.stats.defeats++; sum.defeats++; }
       }
     }
     for (k2 = 0; k2 < E3.length; k2++) if (E3[k2].type === 'xp' || E3[k2].type === 'loot' || E3[k2].type === 'collect') absorb(sum, [E3[k2]], null);
+    var E4 = [];
+    bountyStretch(S, E4, task.zone, kills, elites, byName, zg, rareAt);
+    bountyScan(S, E3.filter(function (e) { return e.type === 'loot'; }), E4);   // (the rare beasts' own goods)
+    absorb(sum, E4, null);
     var xp = Math.round(samp.xp * f);
     sum.xp += xp;
     gainXp(S, E2, xp);
@@ -1992,6 +2209,7 @@
       pruneBuffs(S, []);
       var QE = [];
       questTick(S, QE);
+      bountyTick(S, QE);
       absorb(sum, QE, null);
     }
     var GE = [];
@@ -3056,6 +3274,7 @@
     if (st.rares >= 1) mark('rare1', 'combat', 'First rare beast slain.');
     if (st.collected >= 1) mark('coll1', 'collection', 'First collectible found.');
     if (st.quests >= 1) mark('quest1', 'quests', 'First quest done.');
+    if (st.bounties >= 1) mark('bounty1', 'quests', 'First bounty done.');
     if (st.questlines >= 1) mark('line1', 'quests', 'First questline finished.');
     if (st.ordersFilled >= 1) mark('order1', 'realm', 'First guild order filled.');
     if (st.marketSold >= 1) mark('sale1', 'realm', 'First sale on the market.');
@@ -3207,6 +3426,7 @@
     addV3(S);
     addV4(S);
     if (S.hero) questUnlock(S, null);
+    if (S.bounty) S.bounty.list = (S.bounty.list || []).filter(function (b) { var Z = zoneById(b.zone); return Z && (b.kind !== 'foe' || Z.foes[b.foe]) && (!b.key || D.MATS[b.key]); });
     // the trades' own curve (v3.1): levels stay; XP past a level's need is clamped (just below it, full at the cap)
     if (S.hero) for (var tk in S.trades) {
       var Tt = S.trades[tk], need = tradeXpToNext(Tt.lvl);
@@ -3241,6 +3461,7 @@
     rand: rand, foodCount: foodCount, potionCount: potionCount, absorb: absorb, newSummary: newSummary, clone: clone,
     // v3 systems
     questView: questView, questReward: questReward, lineReward: lineReward, setQuestFocus: setQuestFocus, setTitle: setTitle, questTick: questTick,
+    bountyView: bountyView, bountySwap: bountySwap, bountyTick: bountyTick,
     talentView: talentView, learnTalent: learnTalent, resetTalents: resetTalents, respecCost: respecCost, talentPoints: talentPoints,
     levelTalentPoints: levelTalentPoints, talentAuto: talentAuto, talentFx: talentFx, validBuild: validBuild,
     temperView: temperView, temper: temper, honeView: temperView, hone: temper,
@@ -3262,7 +3483,7 @@
     _internal: { spawnFoe: spawnFoe, engage: engage, heroAttack: heroAttack, foeAttack: foeAttack, phaseEnd: phaseEnd, pickFoe: pickFoe,
       realmData: realmData, rivalHours: rivalHours, rivalLevel: rivalLevel, rivalTrade: rivalTrade, rivalSnap: rivalSnap, rivalMeets: rivalMeets,
       firstTimes: firstTimes, playerMeets: playerMeets, warProgress: warProgress, warTotal: warTotal, warStartAt: warStartAt, newRealm: newRealm,
-      ordersRefresh: ordersRefresh, makeOrder: makeOrder, h32: h32 }
+      ordersRefresh: ordersRefresh, makeOrder: makeOrder, h32: h32, bountyFits: bountyFits, bountyKey: bountyKey, bountyStretch: bountyStretch }
   };
   if (typeof window !== 'undefined') window.AFK = AFK;
   if (typeof module !== 'undefined' && module.exports) module.exports = AFK;

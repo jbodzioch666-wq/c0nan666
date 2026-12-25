@@ -1086,6 +1086,7 @@
       }
       for (var i = corpses.length - 1; i >= 0; i--) {
         var c = corpses[i], co = c.h.object3D;
+        if (ctx.mode === 'fight' && c.v && c.v.zone && c.v.zone !== ctx.zone) { dropFig(c); corpses.splice(i, 1); continue; }   // (it stays behind with its zone)
         if (c.leaving) {
           var lu = Tm - c.leaving.t0; co.position.x += dt * 1.4;
           if (lu > 2.2 && !c.fadeAt) { c.fadeAt = Tm; }

@@ -1312,6 +1312,27 @@
     { id: 'x_pet_ashwolf', name: 'Ash-Grey Coat', cur: 'warbond', cost: 200, stock: 1, once: true, give: { unlock: 'pet_ashwolf' }, text: 'A smoke-grey coat for a wolf companion (a look; any hero can keep it).' },
     { id: 'x_pet_frosthawk', name: 'Frost Plumage', cur: 'gtoken', cost: 250, stock: 1, once: true, give: { unlock: 'pet_frosthawk' }, text: 'Pale winter plumage for a hawk companion (a look; any hero can keep it).' }
   ];
+  // Bounties (2026-12-24): hunts that keep coming, three on the board from hero level lvl on; rules.js "Bounties".
+  // kills: foes an hour of roaming by hero level (balance.js), elites: elites an hour; a size is h hours of that (kills at most killMax) for so many guild
+  // tokens; zones: the hero's band and one below it for `over` levels past its top (foes there still give 90% of their XP); every chestEvery-th pays a chest.
+  // Swap: swapHours of D.coinHour, that much again for every swap of the real day.
+  var BOUNTY = {
+    lvl: 20, slots: 3, over: 3, stale: 5, killMax: 400, chestEvery: 5, mythic: 0.08, wyrdLvl: 60, swapHours: 5 / 60, goodsMin: 0.14,
+    kills: [[20, 175], [30, 200], [50, 210], [70, 228], [100, 240]], elites: [[20, 58], [35, 68], [50, 80], [100, 92]],
+    sizes: { short: { h: 1, tokens: 2 }, medium: { h: 2, tokens: 4 }, long: { h: 3.3, tokens: 6 } },
+    kinds: {
+      foe: { id: 'foe', name: 'Marked foe', w: 3, sizes: ['short', 'medium'] },
+      zone: { id: 'zone', name: 'Any foe', w: 3, sizes: ['short', 'medium'] },
+      elite: { id: 'elite', name: 'Elite', w: 2, sizes: ['short'] },
+      rare: { id: 'rare', name: 'Rare beast', w: 2, tokens: 3 },   // (one beast: 1 in 200 while roaming, about an hour, now and then three)
+      goods: { id: 'goods', name: 'Goods', w: 2.5, sizes: ['short', 'medium', 'long'], extra: 1 }   // (extra: a token for the goods themselves)
+    }
+  };
+  function bountyRate(table, L) {
+    var T = BOUNTY[table];
+    for (var i = 1; i < T.length; i++) if (L <= T[i][0]) { var a = T[i - 1], b = T[i]; return a[1] + (b[1] - a[1]) * Math.max(0, L - a[0]) / (b[0] - a[0]); }
+    return T[T.length - 1][1];
+  }
   TITLES.title_x_steadyhand = { id: 'title_x_steadyhand', name: 'Steady Hand', zone: null, realm: true, from: 'exchange' };
   TITLES.title_x_provisioner = { id: 'title_x_provisioner', name: 'the Provisioner', zone: null, realm: true, from: 'exchange' };
   TITLES.title_x_bannersworn = { id: 'title_x_bannersworn', name: 'Banner-Sworn', zone: null, realm: true, from: 'exchange' };
@@ -1433,6 +1454,7 @@
   ladder('quests', 'quests', { stat: 'quests' }, [[10, 'Errand-Runner'], [36, 'Road-Warden'], [72, 'Every Road Walked', null, 50]], 'Finish {n} quests.');
   ladder('quests', 'lines', { stat: 'questlines' }, [[1, 'A Story Told'], [5, 'Teller of Tales'], [9, 'Half the Map'], [18, 'Keeper of the Long Roads', 'Keeper of the Long Roads']],
     'Finish {n} questlines.');
+  ladder('quests', 'bounties', { stat: 'bounties' }, [[10, 'Reader of the Board'], [50, 'Paid by the Head'], [200, 'No Trail Too Long', 'the Tireless Hunter']], 'Finish {n} bounties.');
   ladder('collection', 'coll', { fn: 'collected' }, [[1, 'Keepsake'], [10, 'Cabinet of Curios'], [25, 'Collector'], [40, 'Hoarder of Wonders', 'Hoarder of Wonders']],
     'Find {n} collectibles.');
   ladder('collection', 'mounts', { fn: 'mounts' }, [[1, 'Saddled'], [5, 'Stablemaster', 'the Stablemaster', 50]], 'Own {n} mounts (zone mounts and war mounts).');
@@ -1497,7 +1519,7 @@
     RIVAL_NAMES: RIVAL_NAMES, RIVAL_FAMILIES: RIVAL_FAMILIES, RIVAL_KINDS: RIVAL_KINDS, RIVAL_KIND_IDS: RIVAL_KIND_IDS,
     RIVAL_LVL_HOURS: RIVAL_LVL_HOURS, RIVAL_TRADE_HOURS: RIVAL_TRADE_HOURS, RIVAL_SHARES: RIVAL_SHARES,
     REALM_FIRSTS: REALM_FIRSTS, REALM_FIRST_IDS: REALM_FIRST_IDS, MARKET_EXCLUDE: MARKET_EXCLUDE, ORDER_KINDS: ORDER_KINDS, ORDER_DIFF: ORDER_DIFF,
-    STANDING: STANDING, EXCHANGE: EXCHANGE, UNLOCKS: UNLOCKS, WAR_CATS: WAR_CATS, WAR_CAT_IDS: WAR_CAT_IDS, WAR_NAMES: WAR_NAMES, WAR_TRACK: WAR_TRACK,
+    STANDING: STANDING, EXCHANGE: EXCHANGE, BOUNTY: BOUNTY, bountyRate: bountyRate, UNLOCKS: UNLOCKS, WAR_CATS: WAR_CATS, WAR_CAT_IDS: WAR_CAT_IDS, WAR_NAMES: WAR_NAMES, WAR_TRACK: WAR_TRACK,
     CRATES: CRATES, REALM_MOUNTS: REALM_MOUNTS, DAILY: DAILY, FEED: FEED, TRADE_NOUNS: TRADE_NOUNS, BOARDS: BOARDS,
     ACH_CATS: ACH_CATS, ACHIEVEMENTS: ACHIEVEMENTS, ACH: ACH, RECORDS: RECORDS,
     foeInterval: foeInterval, tierFor: tierFor, gearAt: gearAt, affixScale: affixScale, enchValue: enchValue, bandGoods: bandGoods,

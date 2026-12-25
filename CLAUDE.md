@@ -178,7 +178,7 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
   Every open quest is tracked at once (`state.quests.active {id: [progress]}`); `focus` is only for the page.
   Progress only counts while a quest is open.
 - **Sized by time** since 2026-12-24, from level 10 up: hunts of 120-160 foes at 10-20, 320-350 at 20-35, 300-400 above (never more), 3-15 elites, goods, and trade work of 3-25 minutes in the tiers evenly trained trades have by then
-  (2 at 20-35, 3 at 35-50, 4 at 50-70, 5 at 70-90, 6 at 90-100); a craft objective comes with the gathering it needs. From 10 to 30 the test player is without a quest about 15% of the hours (95% before); above 35 most hours still are.
+  (2 at 20-35, 3 at 35-50, 4 at 50-70, 5 at 70-90, 6 at 90-100); a craft objective comes with the gathering it needs. From 10 to 30 the test player is without a quest about 15% of the hours (95% before); above 35 most hours still are (bounties fill them).
 - Quest level Lq: `QUEST_AT`, a share of the zone's range: first band 0, 1/3, 2/3, 1; open land 0, 0.3, 0.6, 0.9; delves 0, 0.2, 0.45, 0.8 (the two lines take turns). It is only told: a quest opens as soon as the one before is done.
   Saves keep progress by an objective's place in its list: add new ones at the end (`questUnlock` fills up shorter lists). The tracker's button and its one line on a phone stand for the objective the hero is at (`nextObj`). Rewards: coins `30 (2 + 1.5 Lq)`, XP `0.15 x
   xpToNext(Lq)` (4th quest x1.5), an item of ilvl Lq in the class's gear (first band Fine, Fine, Superior, Heroic, from 10 on Superior x3, Heroic; the slot
@@ -190,6 +190,20 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
   delve lines.
 - Offline: gathering, crafting and short fight stretches count event by event; long fight stretches credit kills by
   the sample's share of each foe (x the stretch), elites and all kills; quests hand in after each stretch.
+
+### Bounties (2026-12-24)
+
+- From hero level 20 (`D.BOUNTY`): always three, of three kinds, all counted at once, live and offline; paid and replaced on the spot, no expiry. Kinds: a marked foe, any foe of a zone, the zone's elite, a rare beast (1), zone goods
+  (only those found from then on and still in the bag; what open quests ask for is left). In the hero's band or up to 3 levels over a zone's top; one can always be done by roaming; the next is found where the hero fights when it can be.
+- Sizes by time (`D.bountyRate`, kills or elites an hour by level): short 1 h / 2 guild tokens, medium 2 h / 4, long 3.3 h / 6 (goods only; hunts stop at 400 kills); goods +1, a rare 3. No coins, no XP.
+- Every 5th pays a chest: a Heroic piece of the hero's level (8% Mythic), from level 60 a Wyrdstone Shard.
+- Swap: 5 minutes of `D.coinHour` x (1 + swaps that real day); an outgrown one is free. An untouched outgrown one is replaced by itself.
+- Randomness hashed from the realm seed and a serial, never `state.rng`. About 1 token an hour in play (orders 1.5), 2-3.5 on bounties alone.
+- Page: **Bounties** on the Quests page under "Open now": three cards (portrait, need / have, time in words, tokens, Fight / Roam, Track, Swap) and the chest counter; one line below level 20. The tracker shows one when no quest can be done, or the one
+  tracked. The nav's "!" only for a chest.
+- API: `bountyView(state)`, `bountySwap(state, id)` (why: unknown|coins|level), `setQuestFocus` also takes a bounty's id (one focus over quests and bounties). Events bountyOpen, bountyNew, bountyDone {id, kind, zone, text, tokens, chest, item, wyrd,
+  done, secs}. The offline summary adds `bounties {done, tokens, chests, wyrd}`. State `bounty {list, serial, last, lvl, focus, swaps}` (absent below 20), `stats.bounties`. Achievements at 10, 50, 200 (title the Tireless Hunter).
+- Test `bounty`; `node afk/test/early.js --only bounties` (12 s): 30 h of bounties alone at levels 25, 40, 60, 90.
 
 ### Talents (v3)
 
@@ -327,7 +341,7 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   gather 60, craft 30, a guild order, sell 20 on the market, earn 30 x (2 + 1.5 L) coins, a war turn-in while a
   campaign runs); each pays 20 x (2 + 1.5 L) coins and 2-3 guild tokens; all three: streak + 1 and that many tokens
   (up to 7); a missed day resets the streak. Progress made while away counts toward the day it is checked on.
-- **Achievements** (163 in 11 categories, `D.ACHIEVEMENTS`, 4505 points, 30 with titles): combat 16, hero levels
+- **Achievements** (166 in 11 categories, `D.ACHIEVEMENTS`, 4545 points, 31 with titles): combat 16, hero levels
   10, trades 65 (10/25/50/75/100 each; Master <Noun> titles), quests 7, collection 6, wealth 6, realm 19, house 5,
   talents 4, tempering 6, exploration 19 (a fight won in each zone, all 18). Checked from the state each realm
   minute (and after offline), so they are offline-safe; `state.ach {id: {t, wall}}`.
