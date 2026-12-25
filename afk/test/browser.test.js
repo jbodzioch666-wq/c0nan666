@@ -1738,7 +1738,7 @@ test('tips', async () => {
   await page.evaluate(() => __afk.ui.invTab('equipment')); await sleep(400);
   await hov('equipment slot', '#invBody [data-tip^="i:"]');
   await hov('tool', '#invBody [data-tip^="t:"]');
-  await page.evaluate(() => __afk.ui.page('market')); await sleep(600);
+  await page.evaluate(() => { __afk.ui.st.mk.tab = 'trade'; __afk.ui.page('market'); }); await sleep(600);
   await hov('market row', '.mkrows .mkr .nm');
   await hov('gear offer', '.goffers .goff b');
   await page.evaluate(() => __afk.ui.page('smithing')); await sleep(600);
