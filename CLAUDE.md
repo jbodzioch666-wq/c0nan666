@@ -1002,6 +1002,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     metal on the head), `landmarks.py` + `spec/<key>.json` (joints by hand on a grid image), `stage3.py` (Blender:
     armature by DC3D joint names, heat weights, the surcoat / skirt rule 0.82 hips + 0.18 thigh kept off the hands,
     smoothing, rig.json), `pack.py` (the JS file); `run1/2/3.sh` and `view.sh` wrap them.
+  - `fight3d.js` (AFKFight, 2026-12-25): a class's own guard, blows in turn, special, block and flinch, from recorded motion, laid over DC3D's pose in fights only. `ROWS.<cls>` {clip, yaw, blows, special, shield}; no row or no clip file = DC3D's swing.
+    `strike()` returns the seconds to the impact; scene3d hangs the hit number, sound and flinch on it, and a foe stands 0.2 nearer to such a hero (`foeX`). So far only the Shieldwarden has a row (`art/motion/fight_warden.js`).
+    Another class's blows: `tools/afk-motion/README.md`, "A class's blows in a fight" (`blows.py` recipe, `fight.js strips|close|measure|video`). Test `fight-motion` [--tiers=2,5,8,11].
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"
     (localStorage `depthcrawl-afk-picture`, on by default). The scene is drawn into a target three.js takes for the screen (`isXRRenderTarget`): same programs, same colours. Additive light glows (its alpha adds up
     over 1 in the target): a new sunbeam or coloured patch of light needs `AFKPost.beam(material)`, or the wall under it glows. A solid thing that shines by itself glows through `AFKPost.shine(material, k, own?)`

@@ -272,7 +272,8 @@
     function alive(f) { if (!f || f.dead) return false; var s = f.h.state; return s !== 'death' && s !== 'dead' && s !== 'gone' && s !== 'fade'; }
     function figH(f) { return f && f.h.height > 0 ? f.h.height * (f.h.object3D.scale.y || 1) : (f && f.kind === 'foe' ? 0.74 * (f.sizeK || 1) : 0.86); }
     function figR(f) { return f && f.h.height > 0 ? Math.max(0.15, f.h.radius * (f.h.object3D.scale.x || 1)) : (f && f.kind === 'foe' ? 0.32 * (f.sizeK || 1) : 0.3); }
-    function foeX(f) { return Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)); }
+    // (nearer to a hero with blows of his own, fight3d.js: at DC3D's distance his backhand and shield ended 40 to 50 cm before a man-sized foe; a giant's legs are near enough)
+    function foeX(f) { var x = Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)); return FG && hero && FG.info(hero) ? x - (figH(f) > 1.4 ? 0.05 : 0.2) : x; }
     // a roster entry by name (in the roster given, else any), or the name itself (DC3D builds EXTRAS and the nearest kind by name)
     function entryByName(nm, roster) {
       var keys = roster ? [roster] : D3.ROSTER_KEYS || [];
@@ -626,7 +627,7 @@
     function heroStrike(off, special) {
       if (!hero || !hero.ready || !alive(hero)) return 0.15;
       var hq = hero.h.object3D.position, fq = foe && foe.ready ? foe.h.object3D.position : null;
-      var own = FG && !off ? FG.strike(hero, special, fq ? Math.hypot(fq.x - hq.x, fq.z - hq.z) - figR(foe) * 0.7 : 0) : null;
+      var own = FG && !off ? FG.strike(hero, special, fq ? Math.hypot(fq.x - hq.x, fq.z - hq.z) - figR(foe) * 0.3 : 0) : null;
       if (own != null) { if (Tm >= hero.busyTo) play(hero, 'attack'); hero.busyTo = Tm + FG.busy(hero); return own; }
       if (off && Tm < hero.busyTo) return 0.15;   // (the off-hand's quick stab during a main-hand swing: no clip of its own)
       if (Tm < hero.busyTo) return Math.max(0.05, hero.busyTo - Tm - 0.2);
