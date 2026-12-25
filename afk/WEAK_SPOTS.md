@@ -433,8 +433,14 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Quests (2026-12-24, early.js with the player as it is now: quests come first, a third of the time trades): no quest to work on for 8-9% of the hours from 10 to 30 (94-96% before), longest wait 1.4 h at 10-20, 3.5-5.1 h for one
   begun before 30 (it runs on past 30). From 30 to 35 more than half the hours are without one (29-35% from 10 to 35): both lines are done by 33-34. A hero who takes each quest only from a level before its own (`--patient`)
   has none to work on for 39-43% of the hours from 10 to 30, longest wait 6-9 h.
-- Above 35 the quests still fill only a part of a band (by `early.js --only quests`): 24% of the hours at 35-50, 27% at 50-60, 22% at 60-70, 16% at 70-80, 11% at 80-90, 9% at 90-100 (1% and less before). Eight quests of at most 400 foes can not do more; it would take more
-  quests a line, or work that comes again (a zone's hunts, new every day).
+- Above 30 the zone quests fill only a part of a band (24% of the hours at 35-50 down to 9% at 90-100, `early.js --only quests`); bounties fill the rest from level 20 on (2026-12-24): never an hour with neither, measured to
+  level 38 in play and on standing levels 25, 40, 60 and 90. They are hunts in numbers, not stories.
+- Bounties: a rare beast is luck. The card says 0.8-0.9 h, for a hero with all the systems; without tempering it is 1.0-1.2 h on average (measured), and one can take three times that. It pays by the average, 3 tokens.
+- Bounties: elites take 1.2-1.4 times what the card says in Fine gear without tempering, the Stalker longest.
+- Bounties: only goods come in the long size (3-4 h); foes stop at 400, about 2 h.
+- Bounties: goods sold, crafted or turned in elsewhere take a goods bounty back; only the card's small line says to keep them.
+- Bounties: a hero whose next one is mostly found where it fights now meets the same few zones for long; a swap or another hunt changes it.
+- early.js with bounties (3 classes, one seed): level 35 at 45.4 h, 43.6 before (the heroes lie 43.2 to 48.6 apart, so partly luck); 20 and 30 as before.
 - A quest opens as soon as the one before it is done, whatever the hero's level: its level is only told. A hero who takes them up early has the band's quests done early.
 - "Reach level 97" (The Prophets' Lie) holds the last quest of the Gate back for about 50 h after its hunt.
 - Food hardly matters before level 20: 6 meals eaten by the full player, 8 by one who only fights (63% of the time with no food at all).
