@@ -22,5 +22,8 @@
 - `fight_warden.js` (the Shieldwarden's guard and blows): made by `tools/afk-motion/blows.py` from **Sword_Attack** (Universal Animation Library), **Sword_Regular_Combo**, **Idle_Shield_Loop** and **Shield_Dash** (Universal Animation
   Library 2), the free Standard packs by **Quaternius**, licence **CC0 1.0** (the packs' own `License.txt`). Recorded: hips, chest, head and the sword arm of the three sword blows. Made or much changed by the recipe
   (`tools/afk-motion/clips/fight_warden.json`): the guard, the Shield Slam, the steps, the shield arm, the timing. The block and the flinch are made in `fight3d.js`.
+- `fight_reaver.js` (the Bloodreaver's) and `fight_purse.js` (the Cutpurse's): the same way, from the same two **Quaternius** packs, **CC0 1.0**. Bloodreaver: **Sword_Attack**, **Sword_Heavy_Combo**, **Sword_Regular_Combo**,
+  **Idle_Shield_Loop**; Cutpurse: **Sword_Dash**, **Sword_Regular_Combo**, **Punch_Jab**, **Punch_Cross**, **Melee_Hook**, **Idle_Shield_Loop**. Recorded: hips, chest and head. Made (`tools/afk-motion/blades.py` and the
+  recipes in `tools/afk-motion/clips/`): the way of the axe and of both blades, the arms, the steps, the timing.
 
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

@@ -488,7 +488,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Blows in a fight (fight3d.js, 2026-12-25)
 
-- Only the Shieldwarden has the new guard and blows; the other seven classes still swing with DC3D's clips.
+- Only the Shieldwarden, Bloodreaver and Cutpurse have the new guard and blows; the other classes still swing with DC3D's clips.
+- Bloodreaver: as the overhead chop is hauled back the haft's butt goes into the front thigh, at tiers 1-3 up to 23 cm for about 0.1 s (`fight-motion --tiers=2` fails on it, limit 20; the default tiers 5 and 11 pass);
+  elsewhere up to 13 cm of it lie under loincloth, kilt or fur. His guard does not change with Blood Rage.
+- Bloodreaver tiers 1-3: a pale patch on the upper back shows when he bows (the body's own art, seen more now).
+- Cutpurse: when the hook comes over a main-hand blow the two blades' middle lines pass within 1-4 cm of each other; in the dash's wind-up the dagger lies up to 14 cm in the coat (tiers 10-12).
+- Cutpurse against low or slim foes: the Opening Strike's dash ends 16-19 cm short of a wolf's or bog hag's skin, his slash 12 cm short of the hag's.
 - Against small foes (a wolf) the blade goes by over the back: no blow is aimed down at a low foe, and none up at a very big one.
 - With much haste (blows closer than about 1 s) a blow that comes while one is under way has no swing of its own; it lands with that one.
 - After a stalled frame he catches up at about 1.3 times the speed, so that one hit number comes before the blade.

@@ -2124,7 +2124,8 @@ test('hero-body-reaver', async () => {
   const r2h = await reaverOf();
   check(r2h.two && r2h.grip2 && r2h.swing === 'chop2' && r2h.l < 0.02 && r2h.on && r2h.walk < 0.02 && r2h.walkOn, 'the off hand is not on the haft ' + JSON.stringify(r2h));
   check(r2h.side > 0.1, 'the haft stands before the face at guard ' + JSON.stringify(r2h));
-  const chop = await page.evaluate(() => window.__clip('attack', 14, 0.05, window.__haft));
+  // (DC3D's own chop, what he falls back to without his fight clip: fight3d's pose off for it; his own blows are in fight-motion)
+  const chop = await page.evaluate(() => { AFKFight.off = true; for (let k = 0; k < 20; k++) __afk.scene.frame(0.02); const o = window.__clip('attack', 14, 0.05, window.__haft); AFKFight.off = false; return o; });
   // (Depthcrawl RS-986: DC3D's chop ends before the body - it carried the fists past the hip and behind the waist, where the left arm fell
   // up to 6% short of the haft, and this check allowed 0.08 there; the left fist is on the haft all through now)
   const cmv = Math.max(...chop.map((o) => Math.hypot(o.p[0] - chop[0].p[0], o.p[1] - chop[0].p[1], o.p[2] - chop[0].p[2])));
@@ -2412,6 +2413,7 @@ test('reaver-chop', async () => {
       const skin = () => { mesh.skeleton.update(); for (let n = 0; n < trunk.length; n++) { mesh.getVertexPosition(trunk[n], v); mesh.localToWorld(v); loc(v); pts[n * 3] = v.x; pts[n * 3 + 1] = v.y; pts[n * 3 + 2] = v.z; } };
       // how far behind the body's front a point lies (0: before it, or beside or over the body), body heights
       const behind = (p) => { let mz = -1e9; const R = 0.03 * h; for (let n = 0; n < trunk.length; n++) if (Math.abs(pts[n * 3] - p.x) < R && Math.abs(pts[n * 3 + 1] - p.y) < R && pts[n * 3 + 2] > mz) mz = pts[n * 3 + 2]; return mz < -1e8 ? 0 : Math.max(0, (mz - p.z) / h); };
+      if (window.AFKFight) { AFKFight.off = true; for (let k = 0; k < 20; k++) s.frame(0.02); }   // (DC3D's own chop, what he falls back to without his clip; his own blows: fight-motion)
       __afk.timeScale = 0; f.h.play('attack');
       for (let k = 0; k < 32; k++) {
         s.frame(dt); O.updateMatrixWorld(true);
@@ -2437,42 +2439,54 @@ test('reaver-chop', async () => {
     chk(r.hitLow && r.hitFist > 0.15 && r.hitTip[0] > 0.4 && r.hitTip[1] < r.hitSh, 'when the blow lands the axe is not out before the figure');
     { await page.evaluate(() => { window.__clipT = (t) => { const s = __afk.scene, f = s.heroFig; __afk.timeScale = 0; f.h.play('attack'); for (let k = 0; k < Math.round(t / 0.02); k++) s.frame(0.02); }; });
       for (const t of [0.12, 0.2, 0.26]) { await page.evaluate((t) => window.__clipT(t), t); await sleep(120); await page.screenshot({ path: path.join(SHOTS, '72-chop-' + shape + '-' + String(t).replace('.', '') + '.png') }); }
-      await page.evaluate(() => { __afk.scene.heroFig.h.play('idle'); __afk.timeScale = 1; }); }
+      await page.evaluate(() => { __afk.scene.heroFig.h.play('idle'); __afk.timeScale = 1; AFKFight.off = false; }); }
     notes.push('reaver chop: the left fist off the haft at most ' + r.l + ' at ' + r.lAt + ', guard ' + r.lGuard + '; fists / haft behind the body\'s front in the blow ' + r.inFist + ' / ' + r.inHaft + '; fists before the hips at least ' + r.front + '; fist and axe head when the blow lands ' + r.hitFist + ' ' + r.hitTip.join(','));
   }
   check(!bad.length, bad.join('\n'));
 });
 
-// fight3d.js: the Shieldwarden's guard, three sword blows in turn and the Shield Slam in a real fight stepped by hand (tools/afk-motion/fightmeasure.js); --tiers=2,5,8,11
+// fight3d.js: a class's own guard, its blows in turn and its special in a real fight stepped by hand (tools/afk-motion/fightmeasure.js); --cls=warden,reaver,purse --tiers=2,5,8,11
+// (a class: the takes it must play, the one a stalled frame is tried in, and its own limits. slipR: the weapon hand stays at its place on what it holds; inside: metres the weapon may pass under the body's own cloth and skin)
+const FIGHTERS = {
+  warden: { takes: ['cut', 'over', 'back', 'bash'], stall: 'cut', gear: 'shield', slipR: 0.01, slipL: 0.01, body: 0.03, face: 1.0 },
+  reaver: { takes: ['cleave', 'sweep', 'chop', 'split'], stall: 'cleave', gear: 'weapon', inside: 0.2 },   // (his right hand slides on the haft)
+  purse: { takes: ['stab', 'slash', 'rip', 'jab', 'hook', 'dash'], stall: 'stab', gear: 'offhand', slipR: 0.01, inside: 0.16, open: true },
+};
 test('fight-motion', async () => {
   await ensure(); const { SETUP, MEASURE } = require('../../tools/afk-motion/fightmeasure.js'), bad = [], rows = [];
+  const CLS = (opt('cls') || Object.keys(FIGHTERS).join(',')).split(',').filter((c) => FIGHTERS[c]);
   const start = async (cls, tier) => {
     await page.evaluate(([cls, tier]) => { __afk.newGame({ name: 'Blade', cls, seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(12, tier * 8)); __afk.grantGear(tier, 2); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood', foe: 0, elite: 'never' }); __afk.timeScale = 1; }, [cls, tier]);
     await waitStage(page, true); await waitFn(page, () => { const i = __afk.scene.info(); return i.heroBody !== 'dc3d' && !i.heroPending && i.heroGear && i.heroGear.weapon; }, null, 60000);
-    if (cls === 'warden') await waitFn(page, () => { const i = AFKFight.info(__afk.scene.heroFig); return i && i.ready && __afk.scene.info().heroGear.shield; }, null, 60000);
+    if (FIGHTERS[cls]) await waitFn(page, (g) => { const i = AFKFight.info(__afk.scene.heroFig); return i && i.ready && __afk.scene.info().heroGear[g]; }, FIGHTERS[cls].gear, 60000);
     await page.evaluate(SETUP);
   };
   const TIERS = (opt('tiers') || '5,11').split(',').map(Number);
+  for (const cls of CLS) { const Q = FIGHTERS[cls];
   for (const tier of TIERS) for (const haste of tier === TIERS[0] ? [1, 1.9] : [1]) {
-    await start('warden', tier); const m = await page.evaluate(MEASURE, [14, haste]), who = 'T' + tier + (haste > 1 ? ' hasted' : ''), no = (ok, what) => { if (!ok) bad.push(who + ' ' + what + ' ' + JSON.stringify(m.at)); };
-    for (const k of ['cut', 'over', 'back', 'bash']) no(m.blows[k] > 0, 'never struck: ' + k);
-    no(m.fistR < 0.01 && m.fistL < 0.01, 'a fist off its place ' + m.fistR + ' ' + m.fistL); no(m.slipR < 0.01 && m.slipL < 0.01, 'a hand slips on what it holds ' + m.slipR + ' ' + m.slipL);
+    await start(cls, tier); if (Q.open) await page.evaluate(() => { __afk.state.act.f.first = true; });   // (the fight's first strike once more)
+    const m = await page.evaluate(MEASURE, [14, haste]), who = cls + ' T' + tier + (haste > 1 ? ' hasted' : ''), no = (ok, what) => { if (!ok) bad.push(who + ' ' + what + ' ' + JSON.stringify(m.at)); };
+    for (const k of Q.takes) no(m.blows[k] > 0, 'never struck: ' + k);
+    no(m.fistR < 0.01 && m.fistL < 0.01, 'a fist off its place ' + m.fistR + ' ' + m.fistL); no((!Q.slipR || m.slipR < Q.slipR) && (!Q.slipL || m.slipL < Q.slipL), 'a hand slips on what it holds ' + m.slipR + ' ' + m.slipL);
     no(m.elbowMin > 0.35 && m.elbowMax < 2.6, 'elbow ' + m.elbowMin + ' ' + m.elbowMax); no(m.feet < 0.02, 'a planted foot slides ' + m.feet);
     for (const k in m.turn) no(m.turn[k] < 0.75, k + ' leaps ' + m.turn[k]);
-    no(m.swordBody > 0.03 && !m.through, 'the blade in him or in the shield ' + m.swordBody + ' ' + m.through); no(m.face < 1.0, 'the shield turned off the foe ' + m.face); no(m.ms < 0.3, 'dear: ' + m.ms + ' ms');
+    no((Q.body == null || m.swordBody > Q.body) && !m.through, 'the blade in him or in the shield ' + m.swordBody + ' ' + m.through); no(!Q.face || m.face < Q.face, 'the shield turned off the foe ' + m.face); no(m.ms < 0.3, 'dear: ' + m.ms + ' ms');
+    if (Q.inside) for (const k in m.inside) no(m.inside[k][0] < Q.inside, 'the weapon in him: ' + k + ' ' + m.inside[k]);
     rows.push(who + ' ' + JSON.stringify(m.blows) + ' sword hand ' + m.turn.handR + ' rad a frame, ' + m.ms + ' ms');
   }
   // a stalled frame in the middle of a blow, the clock stopped, the fall out of his own pose, and the clip gone: DC3D's swing
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate((take) => {
     const s = __afk.scene, W = __F, f = s.heroFig, I = () => AFKFight.info(f), o = {}; let n = 0; const A = f.h.e.rig.arms.find((a) => a.s < 0), q = () => A.sh.quaternion.clone();
-    while (n++ < 1200 && !(I().take === 'cut' && I().t > -0.3 && I().t < -0.2)) W.step();
+    while (n++ < 1200 && !(I().take === take && I().t > -0.3 && I().t < -0.2)) W.step();
     o.found = I().take; const t0 = I().t; s.frame(0.5); o.jump = +(I().t - t0).toFixed(3); let a = q(), t = I().t; for (let i = 0; i < 5; i++) s.frame(0); o.still = +(I().t - t).toFixed(4); o.stillTurn = +q().angleTo(a).toFixed(4);
     for (let i = 0; i < 90; i++) W.step();
     AFKFight.off = true; for (let i = 0; i < 40; i++) W.step(); o.off = !I() || I().w === 0; n = 0; while (n++ < 400 && f.h.state !== 'attack') W.step(); o.old = f.h.state; AFKFight.off = false; for (let i = 0; i < 60; i++) W.step(); o.on = I().w;
-    f.h.play('death', { dmg: 5, maxHp: 10 }); for (let i = 0; i < 100; i++) s.frame(0.02); const v = f.h.e.rig.torso.getWorldPosition(new THREE.Vector3()); o.fall = +(v.y - f.h.object3D.position.y).toFixed(2); o.w = f.fight ? f.fight.w : 0; f.h.reset(); f.h.play('idle'); __afk.timeScale = 1; return o; });
-  if (!(r.found === 'cut' && r.jump >= 0 && r.jump < 0.09 && r.still === 0 && r.stillTurn < 0.001 && r.off && r.old === 'attack' && r.on === 1 && r.fall < 0.4 && r.w === 0)) bad.push('stall, stop, fallback or fall ' + JSON.stringify(r));
-  await start('vow', 5); const v = await page.evaluate(() => { let n = 0; const f = __afk.scene.heroFig; while (n++ < 900 && f.h.state !== 'attack') __F.step(); __afk.timeScale = 1; return { state: f.h.state, own: !!f.fight }; }); if (v.state !== 'attack' || v.own) bad.push('a class without a row is not as before ' + JSON.stringify(v));
-  notes.push('fight-motion: ' + rows.join('; ') + '; ' + JSON.stringify(r)); check(!bad.length, bad.join(' | '));
+    f.h.play('death', { dmg: 5, maxHp: 10 }); for (let i = 0; i < 100; i++) s.frame(0.02); const v = f.h.e.rig.torso.getWorldPosition(new THREE.Vector3()); o.fall = +(v.y - f.h.object3D.position.y).toFixed(2); o.w = f.fight ? f.fight.w : 0; f.h.reset(); f.h.play('idle'); __afk.timeScale = 1; return o; }, Q.stall);
+  if (!(r.found === Q.stall && r.jump >= 0 && r.jump < 0.09 && r.still === 0 && r.stillTurn < 0.001 && r.off && r.old === 'attack' && r.on === 1 && r.fall < 0.4 && r.w === 0)) bad.push(cls + ' stall, stop, fallback or fall ' + JSON.stringify(r));
+  rows.push(cls + ' ' + JSON.stringify(r)); }
+  const bare = await page.evaluate(() => ['vow', 'lantern', 'pyro', 'hex', 'stalker'].find((c) => !AFKFight.ROWS[c]) || null);   // (a class without a row of its own yet)
+  if (bare) { await start(bare, 5); const v = await page.evaluate(() => { let n = 0; const f = __afk.scene.heroFig; while (n++ < 900 && f.h.state !== 'attack') __F.step(); __afk.timeScale = 1; return { state: f.h.state, own: !!f.fight }; }); if (v.state !== 'attack' || v.own) bad.push('a class without a row is not as before ' + JSON.stringify(v)); }
+  notes.push('fight-motion: ' + rows.join('; ')); check(!bad.length, bad.join(' | '));
 });
 // the dead lie on the ground: every class's own skin rests on it, neither over nor under; the Hexbinder's coat falls as cloth, and all of it is taken off again when he stands
 test('death-rest', async () => {

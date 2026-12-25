@@ -74,5 +74,9 @@
     if (!main) { var Lg = fig.afkBody.fk ? fig.afkBody.fk.len : 0.41; S.rate = 1; S.k = !dist || !K1.go ? 1 : Math.max(0.85, Math.min(1.45, (dist / Lg - K1.far + K1.go) / K1.go)); F.begin(S, name, K1.first); }
     return -K1.first;
   };
-  // R.purse: with its clip
+  if (R.purse === undefined) R.purse = { clip: 'fight_purse', yaw: 0.55, near: 0.4, blows: ['stab', 'slash', 'rip'], offs: ['jab', 'hook'], special: { 'Opening Strike': 'dash' }, kit: keepO, arm1: dirk, layer: layer,
+    // (never still: light on the balls of his feet, the two blades circling a little apart from one another)
+    live: function (S, D) { var t = S.life, k = 1 - 0.9 * S.act, b = Math.sin(t * 6.2), b2 = Math.sin(t * 6.2 - 0.9); D.hy += (b * 0.017 - 0.006) * k; D.hx += Math.sin(t * 3.1) * 0.018 * k; D.hz += Math.sin(t * 1.9 + 0.6) * 0.022 * k; D.cp += b2 * 0.014 * k; D.cy += Math.sin(t * 1.55) * 0.05 * k; D.np -= b2 * 0.012 * k; D.fy += b2 * 0.02 * k; D.fz += Math.sin(t * 1.55 + 0.5) * 0.03 * k; D.bp += Math.sin(t * 2.3) * 0.09 * k; D.by += Math.sin(t * 1.7 + 1) * 0.1 * k; D.ly += Math.sin(t * 3.1 + 1.2) * 0.03 * k; D.lz += Math.sin(t * 1.55 + 2.4) * 0.03 * k; },
+    // (he goes with it: ducked, a sway off the line, the blades drawn in)
+    hurt: function (D, go, side) { D.hz -= 0.13 * go; D.hy -= 0.07 * go; D.hx += 0.05 * side * go; D.cp += 0.1 * go; D.cy += 0.26 * side * go; D.cr += 0.12 * side * go; D.np -= 0.06 * go; D.fz -= 0.07 * go; D.lz -= 0.07 * go; D.fy += 0.04 * go; } };
 })();

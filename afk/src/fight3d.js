@@ -6,7 +6,7 @@
  * that is not on yet and a clip file that is missing keep DC3D's own swing.
  *
  *   ROWS.<cls>   { clip: the file in art/motion (tools/afk-motion/blows.py makes it out of a recipe), yaw: how far to the figure's left the foe stands
- *                  (radians), near: foes stand 0.2 closer (scene3d foeX; melee), blows: [takes, in turn], special: { <the special's name>: take }, shield: how the shield sits on the forearm
+ *                  (radians), near: foes stand 0.2 closer, or that much (scene3d foeX; melee), blows: [takes, in turn], special: { <the special's name>: take }, shield: how the shield sits on the forearm
  *                  { lean: its upright from the forearm's line (radians), along: its middle on the forearm (0 elbow .. 1 fist), up, off: metres },
  *                  } - another class: a row, a recipe, a clip. A row without `shield` leaves the left arm's thing where DC3D has it
  *   Hooks a row may carry (fight_hands3d.js: a weapon in both hands, a blade in each; absent: as told above): live(S, D) the life in the guard its own way, hurt(D, go, side) its own flinch,
@@ -219,7 +219,7 @@
   function info(fig) {
     var S = fig && fig.fight, J = fig && fig.afkBody && fig.afkBody.fk; if (!S) return null;
     var f = null; if (J && J.face) { var a = fig.h.object3D.rotation.y + S.R.yaw; f = Math.acos(Math.max(-1, Math.min(1, J.face.x * Math.sin(a) + J.face.z * Math.cos(a)))); }
-    return { near: !!S.R.near, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
+    return { near: S.R.near === true ? 0.2 : S.R.near || 0, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
   }
   var API = { kit: function () { setup(); return K; }, begin: begin, ready: ready, reach: reach, wristIn: wristIn, sm: sm, between: between,   // (for fight_hands3d.js)
     ROWS: ROWS, off: false, on: on, undo: undo, strike: strike, busy: busy, react: react, pose: pose, info: info, hipZ: hipZ };
