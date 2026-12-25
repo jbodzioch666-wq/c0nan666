@@ -411,7 +411,7 @@
     tailoring:      { id: 'tailoring', name: 'Tailoring', kind: 'craft', group: 'crafting', text: 'Weave fibre into cloth; sew robes and grimoires.' },
     alchemy:        { id: 'alchemy', name: 'Alchemy', kind: 'craft', group: 'crafting', text: 'Brew healing draughts for fights and elixirs that last an hour.' },
     cooking:        { id: 'cooking', name: 'Cooking', kind: 'craft', group: 'crafting', text: 'Grill fish, and bake herbed dishes that heal more.' },
-    enchanting:     { id: 'enchanting', name: 'Enchanting', kind: 'craft', group: 'crafting', text: 'Bind essences into a gear slot for a lasting small edge.' },
+    enchanting:     { id: 'enchanting', name: 'Enchanting', kind: 'craft', group: 'crafting', text: 'Bind essences into a gear slot for a lasting small edge. Essences come from the foes you slay, and from salvaged gear.' },
     jewelcrafting:  { id: 'jewelcrafting', name: 'Jewelcrafting', kind: 'craft', group: 'crafting', text: 'Set gems in rings and amulets.' }
   };
   var TRADE_IDS = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning',
