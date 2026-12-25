@@ -273,7 +273,7 @@
     function figH(f) { return f && f.h.height > 0 ? f.h.height * (f.h.object3D.scale.y || 1) : (f && f.kind === 'foe' ? 0.74 * (f.sizeK || 1) : 0.86); }
     function figR(f) { return f && f.h.height > 0 ? Math.max(0.15, f.h.radius * (f.h.object3D.scale.x || 1)) : (f && f.kind === 'foe' ? 0.32 * (f.sizeK || 1) : 0.3); }
     // (nearer to a hero with blows of his own, fight3d.js: at DC3D's distance his backhand and shield ended 40 to 50 cm before a man-sized foe; a giant's legs are near enough)
-    function foeX(f) { var x = Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)); return FG && hero && FG.info(hero) ? x - (figH(f) > 1.4 ? 0.05 : 0.2) : x; }
+    function foeX(f) { var x = Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)); var FI = FG && hero && FG.info(hero); return FI && FI.near ? x - (figH(f) > 1.4 ? 0.05 : 0.2) : x; }
     // a roster entry by name (in the roster given, else any), or the name itself (DC3D builds EXTRAS and the nearest kind by name)
     function entryByName(nm, roster) {
       var keys = roster ? [roster] : D3.ROSTER_KEYS || [];
