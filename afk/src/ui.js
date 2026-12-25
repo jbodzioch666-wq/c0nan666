@@ -545,8 +545,8 @@
       if (p === 'talents') return b + JSON.stringify(S.talents) + S.coins;
       if (p === 'house') return b + JSON.stringify(S.house) + JSON.stringify(S.bag) + S.coins + Object.keys(S.collection || {}).length;
       if (p === 'combat') return b + st8.band + st8.zone + st8.roam + gearSig(S) + JSON.stringify(S.bag) + Math.floor(S.clock / 20) + JSON.stringify(S.hero.buffs) + ':' + Object.keys(portraits).length;
-      if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.title + S.titles.join() + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length;
-      if (p === 'collection') return b + JSON.stringify(S.collection) + JSON.stringify(S.stats.rareKills) + ':' + Object.keys(portraits).length;
+      if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.title + S.titles.join() + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length + mountSig(S);
+      if (p === 'collection') return b + mountSig(S) + JSON.stringify(S.collection) + JSON.stringify(S.stats.rareKills) + ':' + Object.keys(portraits).length;
       if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(function (i) { return i.id; }).join(',') + gearSig(S) + S.coins + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts);
       if (RX && RX.pages[p] && S.realm) return b + RX.pages[p].sig(S);
       return b;
@@ -835,6 +835,7 @@
       }).join('') + '</div><p class="hint">The title you pick shows under your name. <a href="#" data-act="gopage" data-p="titles">All titles and the realm firsts</a></p>' : '<p class="hint">Finish a zone\'s questline to earn its title (Quests).</p>');
       var tfx = fxList(A.talentFx(S));
       h += '<h3>Talents</h3><p class="hint">' + (tfx.length ? esc(tfx.join(', ')) + '. ' : 'None learned yet. ') + '<a href="#" data-act="gopage" data-p="talents">Talents</a></p>';
+      h += '<h3>Mount</h3>' + mountLine(S, true);
       h += '<div class="card faction f-' + F.id + '"><b>' + esc(F.name) + '</b><span>' + esc(F.line) + '</span><small>' + F.classes.map(function (c) { return D.CLASSES[c].name; }).join(' \u00b7 ') + '</small></div>';
       h += '<div class="card perks kit"><b>' + esc(K.name) + '</b> <small>' + esc(K.role) + '</small><ul>' + K.perks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
       if (K.pet) {
@@ -1044,11 +1045,22 @@
     }
 
     // collection page ---------------------------------------------------------------------------------------
+    // the mount that stands by the hero in the open (mount3d.js): S.settings.mount, a look only
+    var MT = window.AFKMount;
+    function mountSig(S) { return '|' + (S.settings.mount || '') + ((S.realm && S.realm.mounts) || []).join(); }
+    function mountBtn(S, k) {
+      if (!MT || !MT.ready(k) || MT.owned(S).indexOf(k) < 0) return ''; var on = MT.chosen(S) === k;
+      return '<button class="btn sm' + (on ? ' ghost' : '') + ' mtb" data-act="mount" data-k="' + (on ? 'none' : k) + '">' + (on ? 'Leave at home' : 'Ride out with') + '</button>';
+    }
+    function mountLine(S, link) {   // which one is out, in words
+      var k = MT && MT.chosen(S), any = MT && MT.owned(S).some(function (q) { return MT.ready(q); }), go = link ? ' <a href="#" data-act="gopage" data-p="collection">' + (any ? 'Choose a mount' : 'Collection') + '</a>' : '';
+      return '<p class="hint mline">' + (k ? '<b>' + esc(MT.name(k)) + '</b> is out with you: it waits near you in open country, not in delves or indoors.' : any ? 'Your mounts are at home.' : 'No mount yet: every zone hides one, and the war effort gives another.') + go + '</p>';
+    }
     function collectionPage(S) {
       var col = S.collection || {}, all = Object.keys(D.COLLECTIBLES), got = all.filter(function (k) { return col[k]; }).length;
       var h = pageHead('Collection', null, PAGE_DESC.collection);
       h += '<div class="cstats small">' + kv('Collected', got + ' / ' + all.length) + kv('Trophies', all.filter(function (k) { return col[k] && D.COLLECTIBLES[k].kind === 'trophy'; }).length) +
-        kv('Mounts', all.filter(function (k) { return col[k] && D.COLLECTIBLES[k].kind === 'mount'; }).length) + kv('Rare beasts slain', fmt(S.stats.rares || 0)) + '</div>';
+        kv('Mounts', all.filter(function (k) { return col[k] && D.COLLECTIBLES[k].kind === 'mount'; }).length) + kv('Rare beasts slain', fmt(S.stats.rares || 0)) + '</div>' + mountLine(S);
       D.BANDS.forEach(function (B, bi) {
         h += '<div class="lgrp">Level ' + B[0] + '\u2013' + B[1] + '</div><div class="cbands">';
         zoneOfBand(bi).forEach(function (Z) {
@@ -1056,14 +1068,19 @@
           var keys = [Z.trophy].concat(Z.rares.map(function (r) { return r.trophy; }), [Z.mount]);
           keys.forEach(function (k) {
             var Co = D.COLLECTIBLES[k], c = col[k], from = Co.from === 'elite' ? 'Elite: ' + Z.elite.nm + ' (' + chance(C.eliteTrophy) + ')' : Co.from === 'any' ? 'Any foe of the zone (' + chance(C.mountChance) + '), elites ' + chance(C.eliteMount) + ', rare beasts ' + chance(C.rareMount) : 'Rare beast: ' + (Z.rares.filter(function (r) { return r.id === Co.from; })[0] || {}).title + ' (' + chance(C.rareTrophy) + ')';
-            h += '<div class="ctile' + (c ? ' got' : '') + ' ' + Co.kind + '" title="' + esc(from) + '">' + collIcon(k, 'lg', !!c) +
-              '<div><b>' + (c ? esc(Co.name) : 'Not found yet') + '</b><small>' + cap(Co.kind) + (c ? (c.n > 1 ? ' \u00b7 x' + c.n : '') + ' \u00b7 found at ' + fmtTime(c.t) + ' of play' : ' \u00b7 ' + esc(from)) + '</small></div></div>';
+            h += '<div class="ctile' + (c ? ' got' : '') + ' ' + Co.kind + (MT && MT.chosen(S) === k ? ' out' : '') + '" title="' + esc(from) + '">' + collIcon(k, 'lg', !!c) +
+              '<div><b>' + (c ? esc(Co.name) : 'Not found yet') + '</b><small>' + cap(Co.kind) + (c ? (c.n > 1 ? ' \u00b7 x' + c.n : '') + ' \u00b7 found at ' + fmtTime(c.t) + ' of play' : ' \u00b7 ' + esc(from)) + '</small></div>' + (Co.kind === 'mount' ? mountBtn(S, k) : '') + '</div>';
           });
           h += '</div></div>';
         });
         h += '</div>';
       });
-      h += '<h3>Rare beasts</h3><div class="rarelist">';
+      h += '<h3>Mounts of the war effort</h3><div class="ctiles cwar">';
+      Object.keys(D.REALM_MOUNTS).forEach(function (f) {
+        var M = D.REALM_MOUNTS[f], got = S.realm.mounts.indexOf(M.id) >= 0; if (!got && f !== S.faction) return;
+        h += '<div class="ctilew' + (got ? ' got' : '') + (MT && MT.chosen(S) === M.id ? ' out' : '') + '">' + ico(iconUrl(M.id), 'Mt', 'lg' + (got ? '' : ' unfound')) + '<div><b>' + (got ? esc(M.name) : 'Not earned yet') + '</b><small>' + (got ? esc(M.text) : 'Win a war effort with tier ' + D.WAR_TRACK.length + ' on your own track') + '</small></div>' + mountBtn(S, M.id) + '</div>';
+      });
+      h += '</div><h3>Rare beasts</h3><div class="rarelist">';
       D.ZONES.forEach(function (Z) {
         Z.rares.forEach(function (r, i) {
           var n = (S.stats.rareKills || {})[r.id] || 0, pk = pkey(Z.id, 'rare', i), src = portraits[pk];
@@ -1831,6 +1848,7 @@
         case 'sell': res = game.act(function (S) { return A.sellItem(S, +id); }); closePop(); break;
         case 'salvage': res = game.act(function (S) { return A.salvage(S, +id); }); closePop(); break;
         case 'headgear': res = game.act(function (S) { S.settings.headgear = !window.AFKBody.headOn(S.cls, S.settings.headgear); return { ok: true }; }); break;
+        case 'mount': var mk = b.getAttribute('data-k'); game.act(function (S) { S.settings.mount = mk; return { ok: true }; }); toast(mk === 'none' ? 'Your mount stays at home.' : MT.name(mk) + ' rides out with you.'); if (mk !== 'none') ui.placeLeave(); break;   // (the banner goes back to the hero, to see it)
         case 'bulk': st8.bulk = null; var bk = b.getAttribute('data-k'); game.act(function (S) { st8.bulk = { kind: bk, ids: bulkItems(S).map(function (it) { return it.id; }) }; return { ok: true }; }); closePop(); break;
         case 'bulkNo': st8.bulk = null; break;
         case 'bulkYes': if (!st8.bulk) break; res = game.act(bulkDo); closePop(); if (res) toast(res.text); break;

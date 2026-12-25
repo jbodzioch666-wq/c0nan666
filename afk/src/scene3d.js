@@ -219,6 +219,7 @@
     var TR = window.AFKTrees && SC ? window.AFKTrees.create({ scene: scene }) : null;   // (the grove of the wood that is felled: trees3d.js)
     var PT = window.AFKPlants && SC ? window.AFKPlants.create({ scene: scene }) : null;   // (the plants that are picked: plants3d.js)
     var QY = window.AFKQuarry && SC ? window.AFKQuarry.create({ scene: scene }) : null;   // (the animal that is skinned: quarry3d.js)
+    var MT = window.AFKMount ? window.AFKMount.create({ T: T, D3: D3, scene: scene }) : null;   // (the mount that stands by the hero: mount3d.js)
     var FX = null;
     try { if (window.DCFx3D) FX = window.DCFx3D.create({ scene: scene, camera: cam, renderer: R, quality: 'high' }); } catch (e) { FX = null; }
     var PO = window.AFKPost ? window.AFKPost.create(R) : null;   // (the glow and the soft shadows: post3d.js)
@@ -417,7 +418,7 @@
     function killFoe(f) {
       if (!f || f.dead) return;
       if (foe === f) foe = null;
-      f.walk = null; f.dying = true;
+      f.walk = null; f.dying = true; if (MT) MT.stir();   // (the mount lifts its head)
       if (!f.ready || f.h.height <= 0) { dropFig(f); return; }
       f.h.play('death', { dmg: f.elite || f.rare ? 9 : 6, maxHp: 10 });
       f.fadeAt = Tm + 2.0;
@@ -1109,6 +1110,7 @@
         if (TR) TR.frame(dt, { R: R, cam: cam, busy: busy, shown: SC.ready && region === 'afkGrove' });
         if (PT) PT.frame(dt, { R: R, cam: cam, busy: busy, shown: SC.ready && region === 'afkHerbs' });
         if (QY) QY.frame(dt, { R: R, cam: cam, busy: busy, shown: SC.ready && /^afkHunt\d/.test(region) });
+        if (MT) MT.frame(dt, { R: R, cam: cam, busy: busy, spot: window.AFKMount.spot(ctx), up: SC.ready, size: hero && hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1 });
         if (SC.ready && !lay.warmed) { lay.warmed = true; if (FX) FX.warm(R); }
         if (!SC.ready) lay.warmed = false;
       }
@@ -1166,6 +1168,7 @@
     var API = {
       setHero: setHero,
       setCompanion: setCompanion,
+      setMount: function (key) { if (MT) MT.set(key); }, get mount() { return MT; }, figures: function () { return { hero: hero && hero.h.object3D, foe: foe && foe.h.object3D, pet: pet && pet.h.object3D.visible ? pet.h.object3D : null }; },   // (mount3d.js: a mount's key, or null)
       reset: reset,
       setContext: setContext,
       placeData: function (d) { if (inPlace()) PL.sync(d); },
@@ -1184,7 +1187,7 @@
         return {
           region: region, ctx: ctx, sceneryReady: SC ? SC.ready : false, scenery: SC ? SC.info() : null,
           hero: fig(hero), heroBody: BODY ? BODY.info(hero) : 'dc3d', heroGear: BODY ? BODY.gearInfo(hero) : null, heroPending: !!heroNext, heroArt: BODY && BODY.mem(), gpu: { textures: R.info.memory.textures, geometries: R.info.memory.geometries, programs: R.info.programs.length }, work: WK ? WK.info(hero, ctx, heroSpec) : null, step: stepBox && stepBox.visible ? +(stepBox.scale.y * stepBox.userData.h).toFixed(3) : 0, look: lookInfo(), foe: fig(foe), pet: pet ? Object.assign(fig(pet), { key: pet.key, shown: petShown() }) : null,
-          trees: TR ? TR.info() : null, plants: PT ? PT.info() : null, quarry: QY ? QY.info() : null,
+          trees: TR ? TR.info() : null, plants: PT ? PT.info() : null, quarry: QY ? QY.info() : null, mount: MT ? MT.info() : null,
           station: station ? { key: station.key, fig: fig(station.fig || null) } : null,
           corpses: corpses.length, heroDown: heroDown, counts: Object.assign({}, counts),
           post: PO ? PO.info() : null, place: inPlace() ? PL.info() : null, lights: (function () { var n = 0; scene.traverse(function (m) { if (m.isLight && m.visible) n++; }); return n; })(),
@@ -1195,7 +1198,7 @@
       dispose: function () {
         if (disposed) return; disposed = true;
         dropFig(hero); dropFig(heroNext); dropFig(foe); dropFig(pet); if (inPlace()) PL.hide(); if (station && station.fig) dropFig(station.fig); corpses.forEach(dropFig);
-        if (PO) PO.dispose(); if (FX) FX.dispose(); if (TR) TR.dispose(); if (PT) PT.dispose(); if (QY) QY.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
+        if (PO) PO.dispose(); if (FX) FX.dispose(); if (TR) TR.dispose(); if (PT) PT.dispose(); if (QY) QY.dispose(); if (MT) MT.dispose(); if (SC) SC.dispose(); BU.dispose(); L.dispose();
         try { R.dispose(); R.forceContextLoss(); } catch (e) { /* ignore */ }
         canvas.remove(); overlay.remove();
       }
