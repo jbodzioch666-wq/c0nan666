@@ -24,7 +24,7 @@ LOT = 58 * 1024 * 1024
 # script files joined into one: name, first, last (neighbours in index.html, all in the same folder: they find art/ from their own address)
 JOIN = [('townpack', 'trees3d', 'cookery3d'), ('housepack', 'housekit3d', 'house3d')]
 # recorded motion joined by kind: motion3d.js asks for the pack in place of the single file
-MOTION = {'fights': lambda n: n.startswith('fight_'), 'trades': lambda n: not n.startswith('fight_')}
+MOTION = {'fights': lambda n: n.startswith(('fight_', 'foe_')), 'trades': lambda n: not n.startswith(('fight_', 'foe_'))}
 MOST = 512              # files of an artifact version
 BYTES = 268_435_456
 # what no code asks for (pieces of the old small house); their only mention in afk/src is the table of sizes in props3d.js
@@ -159,7 +159,7 @@ def motion(out):
             h.write(b'}\n')
     f = os.path.join(out, 'src', 'motion3d.js'); s = open(f, encoding='utf-8').read(); a = "'art/motion/' + name + '.js'"
     assert s.count(a) == 1
-    open(f, 'w', encoding='utf-8', newline='\n').write(s.replace(a, "'art/motion/' + (/^fight_/.test(name) ? 'fights' : 'trades') + '.js'"))
+    open(f, 'w', encoding='utf-8', newline='\n').write(s.replace(a, "'art/motion/' + (/^(fight|foe)_/.test(name) ? 'fights' : 'trades') + '.js'"))
 
 
 def main(out, sent=None):
