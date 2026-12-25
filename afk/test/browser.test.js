@@ -3546,6 +3546,35 @@ test('music', async () => {
     m = await M(); check(!m.errors.length, m.errors.join()); notes.push('music: whole test ' + at());
   } finally { await c.close(); }
 });
+// spiders, snakes, tentacles and the rest (foe_odd3d.js): feet stand in their prints, a blow goes at the hero and lands when it says, a flinch, back in stance, a snake's head stays upright, a death takes it all off
+test('mob-odd', async () => {
+  await ensure(); const bad = [], rows = [];
+  for (const [zone, foe, kind, part] of [['bramblewood', 1, 'crawler', 'body'], ['ashdune', 2, 'crawler', 'tail'], ['fen', 0, 'serpent', 'head'], ['saltmarrow', 4, 'tentacle', 'skin']]) {
+    await page.evaluate(([zone, foe]) => { __afk.newGame({ name: 'Odd', cls: 'warden', seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(5, AFK_DATA.ZONES.find((z) => z.id === zone).min)); AFK.setTask(__afk.state, { type: 'fight', zone, foe, elite: 'never' }); __afk.timeScale = 1; }, [zone, foe]);
+    await waitStage(page, true); await waitFn(page, () => { const f = __afk.scene.foeFig, i = __afk.scene.info(), a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; return f && f.ready && f.h.height > 0 && !f.walk && i.hero && i.hero.ready && !i.heroPending && AFKFoe.info(f); }, null, 40000);
+    const r = await page.evaluate((part) => {
+      const S = __afk.scene, f = S.foeFig, F = AFKFoe, I = () => F.info(f), rig = f.h.e.rig, o = {}, v = new THREE.Vector3(), step = () => S.frame(1 / 60); __afk.timeScale = 0;
+      const skin = () => { const L = []; f.h.object3D.updateMatrixWorld(true); f.h.object3D.traverse((m) => { if (!m.isMesh || !m.visible || !m.geometry.attributes.position) return; const n = m.geometry.attributes.position.count, k = Math.max(1, Math.floor(n / 400)); if (m.skeleton) m.skeleton.update(); for (let i = 0; i < n; i += k) { m.getVertexPosition(i, v); m.localToWorld(v); L.push(v.clone()); } }); return L; };
+      const near = () => { if (part === 'skin' || part === 'head') return Math.min(...skin().map((p) => Math.hypot(p.x, p.z - 0.25))); const j = part === 'tail' ? rig.tail[rig.tail.length - 1] : rig.body; j.updateWorldMatrix(true, false); j.getWorldPosition(v); return Math.hypot(v.x, v.z - 0.25); };
+      for (let i = 0; i < 90; i++) step(); o.kind = I() && I().kind;
+      // the walk-in: a foot that is down does not move (its print, and the leg's end on it)
+      f.walk = { t0: S.time, dur: 2.3 }; f.h.play('walk'); let was = null, slide = [], off = [], lead = 0; const my = f.moves.my;
+      for (let i = 0; i < 138; i++) { step(); const L = my.legs; if (!L) continue; const now = L.map((l) => { if (l.tip && l.u < 0 && i > 1) { l.c.updateWorldMatrix(true, false); v.copy(l.tip); l.c.localToWorld(v); off.push(Math.hypot(v.x - l.wx, v.y - l.wy, v.z - l.wz)); } return [l.x, l.z, l.u]; }); if (was && i > 2) now.forEach((q, k) => { if (q[2] < 0 && was[k][2] < 0) slide.push(Math.hypot(q[0] - was[k][0], q[1] - was[k][1])); }); was = now; }
+      slide.sort((a, b) => a - b); off.sort((a, b) => a - b); o.slide = slide.length ? slide[slide.length - 1] : 0; o.off = off.length ? off[Math.floor(off.length * 0.95)] : 0; for (let i = 0; i < 90; i++) step();
+      // five blows one after the other
+      o.blows = []; o.up = 1; o.ms = 0; for (let k = 0; k < 5; k++) { const a = near(), t = F.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)), n = I().blow; let best = 9, at = 0; for (let i = 1; i <= Math.round((t + 0.12) * 60); i++) { step(); const d = near(); if (d < best - 0.004) { best = d; at = i / 60; } } for (let i = 0; i < 90; i++) { step(); if (I().headUp != null) o.up = Math.min(o.up, I().headUp); } o.blows.push([n, +t.toFixed(2), +at.toFixed(2), +(a - best).toFixed(2), I().blow]); }
+      // a hit: away and back
+      const x0 = near(); F.react(f, 'crit', 0, 1); let far = 0; for (let i = 0; i < 15; i++) { step(); far = Math.max(far, I().f); } for (let i = 0; i < 70; i++) step(); o.flinch = +far.toFixed(2); o.calm = I().f; o.back = +Math.abs(near() - x0).toFixed(2);
+      const t0 = performance.now(); for (let i = 0; i < 600; i++) F.pose(f, 1 / 60); o.ms = +((performance.now() - t0) / 600).toFixed(3);
+      const V = Object.assign({}, __afk.view(), { foe: null, phase: 'loot' }); S.sync(V); step(); step(); o.left = F.info(f); o.state = f.h.state; let bad = 0; for (let i = 0; i < 60; i++) step(); for (const p of skin()) if (!Number.isFinite(p.x + p.y + p.z)) bad++; o.nan = bad; __afk.timeScale = 1; return o; }, part);
+    const no = (ok, what) => { if (!ok) bad.push(zone + ':' + foe + ' ' + what); };
+    no(r.kind === kind, 'moves as ' + r.kind); no(r.slide < 0.001 && r.off < 0.02, 'a foot slides ' + r.slide + ' ' + r.off); no(new Set(r.blows.map((b) => b[0])).size >= 3, 'always the same blow');
+    for (const b of r.blows) { no(b[1] >= 0.3 && b[1] <= 0.56, b[0] + ' lands after ' + b[1]); no(Math.abs(b[2] - b[1]) < 0.13, b[0] + ' is nearest at ' + b[2] + ', not at ' + b[1]); no(b[3] > 0.15, b[0] + ' goes only ' + b[3] + ' at him'); no(!b[4], b[0] + ' does not end'); }
+    no(r.up > 0.5, 'the head rolls over ' + r.up); no(r.flinch > 0.3 && r.calm < 0.02 && r.back < 0.3, 'the flinch ' + r.flinch + ' ' + r.calm + ' ' + r.back); no(r.ms < 0.3, 'dear: ' + r.ms + ' ms'); no(r.left === null && /death|dead/.test(r.state) && !r.nan, 'left on the dead ' + JSON.stringify([r.left, r.state, r.nan]));
+    rows.push(zone + ':' + foe + ' ' + JSON.stringify(r));
+  }
+  notes.push('mob-odd: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
+});
 
 // ------------------------------------------------------------------ run
 (async () => {
