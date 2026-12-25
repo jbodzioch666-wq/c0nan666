@@ -490,15 +490,20 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 - The Shieldwarden's right hand sits on the hilt turned half round (the wrist leads, not the knuckles: DC3D's weapon frame has the fingers the other way than the clips); left as approved. Newer rows have `fist: true`, which puts it right.
 - *Vowblade*: his short legs lunge at the longest step nearly always; against man-sized foes the hammer ends up to 13 cm short of them at the backhand and the smash (over the ground 0-13 cm). The hem of his coat shows a small tear at the thigh in the deepest lunge.
-- *Lanternbearer*: against a wolf the mace passes 20 cm over the back at the backhand, sweep and Smite; the skirt's side shows small torn flaps and holes when a leg goes far forward (the models' own folds; `skirt: 1` opens it wider so the legs stay under it), and at tiers 10-12 its front is open over the leading thigh in the guard. The lantern is 4 to 8 cm clear of the mace at the end of the first blow.
+- *Lanternbearer*: the skirt's side shows small torn flaps and holes when a leg goes far forward (the models' own folds; `skirt: 1` opens it wider so the legs stay under it), and at tiers 10-12 its front is open over the leading thigh in the guard. The lantern is 4 to 8 cm clear of the mace at the end of the first blow.
 - *Dragon Breath* comes 0.4 s after the first blow has landed; with much haste the next blow begins inside it.
 - *Stalker*: reaching to the bow with a new arrow her string arm gets nearly straight for a moment (13 degrees of bend, tier 2).
 - Bloodreaver: as the overhead chop is hauled back the haft's butt goes into the front thigh, at tiers 1-3 up to 23 cm for about 0.1 s (`fight-motion --tiers=2` fails on it, limit 20; the default tiers 5 and 11 pass);
   elsewhere up to 13 cm of it lie under loincloth, kilt or fur. His guard does not change with Blood Rage.
 - Bloodreaver tiers 1-3: a pale patch on the upper back shows when he bows (the body's own art, seen more now).
 - Cutpurse: when the hook comes over a main-hand blow the two blades' middle lines pass within 1-4 cm of each other; in the dash's wind-up the dagger lies up to 14 cm in the coat (tiers 10-12).
-- Cutpurse: some blows stop short of the skin: jab 12 cm at a wolf, Opening Strike 11 cm at a bog hag, 10 cm at a bandit. In the dash his head comes against a low foe's (a wolf's) and may dip into it.
-- Against small foes (a wolf) the blade goes by over the back: no blow is aimed down at a low foe, and none up at a very big one.
+- Cutpurse: some blows stop short of the skin: Opening Strike 11 cm at a bog hag, 10 cm at a bandit. In the dash his head is close beside a low foe's.
+- Low foes (fight_low3d.js, foes under about 1.24 m): the blows reach a wolf or a spider (0-9 cm, the Shieldwarden's backhand the furthest). Still short: at the giant crocodile the Shieldwarden's overhand blow (20 cm) and bash (18), the
+  Bloodreaver's cleave (16); at the giant crab up to 31 cm (its body lies back between the claws, further than the longest step). The bash is only lowered 70% of the way; Smite and Judgement stay stooped for about 0.3 s after the blow.
+- A left blow of the Cutpurse that comes over a right one is not aimed down by itself. The Pyromancer's and the Hexbinder's blows without mana are not lowered and stop 35 to 60 cm short of a wolf: casters' foes stand further off.
+- No blow is aimed up at a very big foe. The Stalker's arrows go to 0.55 of a foe's height: over the coiled constrictor snake (aim 127 cm, skin 117) and the octopus (111, 99), whose given height counts what stands up.
+- Once in many long measured fights (Vowblade, tier 8, against the wolf) the sword arm turned twice as far as usual in one frame of the backhand; it did not come back in four minutes more of the same. Once in about 25 his hammer touched the raised shield's rim for two
+  frames of the backhand's wind-up (tier 11).
 - With much haste (blows closer than about 1 s) a blow that comes while one is under way has no swing of its own; it lands with that one.
 - The Pyromancer and the Hexbinder have their own guard and casts too (2026-12-25). The thrust's staff foot passes 1-2 cm inside the round the robe is taken for (beside the right hip; not seen in it at tiers 5, 8 and 11). The Pyromancer's
   wrist is bent up to 80 degrees for a moment in the thrust, his forearm turned far over in the hurl's wind-up. The Mana Veil, Kindling and the Bound Spirit are as before.

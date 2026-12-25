@@ -625,6 +625,12 @@
       return clip === 'cast' ? Math.min(0.45, d * 0.5) : f.h.hitTime(clip);
     }
     var FG = window.AFKFight || null;   // (fight3d.js: a class's own guard and blows, laid over DC3D's swing)
+    // (a foe that is low, a wolf or a crocodile: how high it stands and how far off its skin is; null for any other - fight_low3d.js, measured once a foe)
+    function lowFoe() {
+      var FL = window.AFKFightLow; if (!FL || FL.off || !foe || !foe.ready || foe.walk || !alive(foe) || !hero) return null;
+      if (foe.low === undefined) foe.low = FL.measure(foe.h.object3D); if (!foe.low) return null;
+      var a = hero.h.object3D.position, b = foe.h.object3D.position; foe.low.x = b.x - foe.low.front - a.x; foe.low.z = b.z - a.z; return foe.low;
+    }
     function heroStrike(off, special) {
       if (!hero || !hero.ready || !alive(hero)) return 0.15;
       var hq = hero.h.object3D.position, fq = foe && foe.ready ? foe.h.object3D.position : null;
@@ -1065,7 +1071,7 @@
         stepAt(hp);
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
         ho.rotation.y += da * (1 - Math.exp(-dt * 8));
-        if (FG) { FG.undo(hero); FG.on(hero, cls(), ctx.mode === 'fight' && !plc && !working() && !heroDown); }
+        if (FG) { FG.undo(hero); FG.on(hero, cls(), ctx.mode === 'fight' && !plc && !working() && !heroDown, lowFoe()); }
         hero.h.update(dt);
         if (BODY) BODY.update(hero, dt);
         // (a peaceful place: the set's stance of the portraits, the weapon down by the leg, the shield low)

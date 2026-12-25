@@ -17,7 +17,7 @@
  *                  } - another class: a row, a recipe, a clip. A row without `shield` leaves the left arm's thing where DC3D has it
  *   Hooks a row may carry (fight_hands3d.js: a weapon in both hands, a blade in each; absent: as told above): live(S, D) the life in the guard its own way, hurt(D, go, side) its own flinch,
  *                  kit(J, B) more of the rig kept and put back, layer(S, C, o) channels laid over the take's, arm0 / arm1(S, J, c, D, B, fo, api) -> error: the right / left arm its own way
- *   on(fig, cls, yes)       each frame, before the figure is posed: this figure fights (or not: it goes over to DC3D's pose and back in 0.25 s)
+ *   on(fig, cls, yes, low)  each frame, before the figure is posed: this figure fights (or not: it goes over to DC3D's pose and back in 0.25 s); low: a foe that is, or null (fight_low3d.js)
  *   undo(fig)               before DC3D poses the figure again: its own joints put back (this pose is laid over them, never piled up)
  *   strike(fig, special, dist: from the hero's middle to the foe's front, world units) -> seconds to the impact, or null (no row, nothing loaded: the caller plays DC3D's swing);  busy(fig) -> seconds left in which no new blow begins
  *   cast(fig, special)      the same for a spell: seconds to the moment it leaves the hand, or null (no `casts`: the caller plays DC3D's cast)
@@ -55,10 +55,11 @@
     if (C && !C.by) { C.by = {}; C.takes.forEach(function (t) { C.by[t.name] = t; }); }
     return C;
   }
-  function on(fig, cls, yes) {
+  function on(fig, cls, yes, low) {
     var R = row(cls), S = fig.fight; if (!R || !window.AFKMotion) { if (S) S.on = false; return; }
     if (!S) { if (!yes) return; S = fig.fight = { R: R, w: 1, take: 'guard', t: 0, fade: 1, from: null, lag: 0, av: 1 / 60, rate: 1, life: 0, n: 0, act: 0, re: [], since: 9, out: null, k: 1 }; }
-    S.R = R; S.on = !!yes; clipOf(R);
+    if (S.R !== R) { S.take = 'guard'; S.t = 0; S.fade = 1; S.from = S.out = S.next = S.off = S.lw = null; }   // (another class's hero in his place)
+    S.R = R; S.on = !!yes; S.foe = low && !R.bow ? low : null; clipOf(R);
   }
   function ready(fig) { var S = fig && fig.fight; return S && S.on && fig.afkBody && armed(fig.afkBody, S.R) && S.w > 0.5 ? clipOf(S.R) : null; }
   function armed(B, R) { return R.bow ? B.shown.bow && window.AFKFightBow : B.shown.weapon; }
@@ -75,8 +76,10 @@
     var gap = S.since; S.rate = Math.max(1, Math.min(1.5, 1.35 / Math.max(0.5, gap))); S.since = 0;
     // (the step as long as the way to the foe asks, within what the legs give)
     var L = fig.afkBody.fk ? fig.afkBody.fk.len : 0.41; S.k = !dist || !K1.go ? 1 : Math.max(0.85, Math.min(K1.kind === 'bash' ? 1.2 : 1.45, (dist / L - K1.far + K1.go) / K1.go));
-    begin(S, name, K1.first); return -K1.first / S.rate;
+    aimLow(fig, S, C, K1, casts); begin(S, name, K1.first); return -K1.first / S.rate;
   }
+  // (a low foe: how far down this blow goes, once for all of it)
+  function aimLow(fig, S, C, K1, casts) { S.lw = null; if (S.foe && !casts && !S.R.casts && window.AFKFightLow && fig.afkBody.fk && fig.afkBody.fk.arm) window.AFKFightLow.plan(S, C, K1, fig.afkBody.fk, fig.afkBody); }
   function busy(fig) { var S = fig && fig.fight, C = S && clipOf(S.R), t = C && C.by[S.take]; return !t || t.kind === 'guard' || t.kind === 'off' || S.t >= t.free ? 0 : (t.free - S.t) / S.rate; }
   function begin(S, name, t) { S.from = S.out ? copy(S.out, S.from) : null; S.fade = S.from ? 0 : 1; S.take = name; S.t = t; }
   function owns(fig, special) { var S = fig && fig.fight; return !!(S && S.R.special[special] && ready(fig)); }
@@ -105,9 +108,10 @@
     for (var i = S.re.length - 1; i >= 0; i--) { if (S.re[i].kind === 'raise' && S.re[i].t < 0.05 && S.calm < 0.7) continue; S.re[i].t += st; if (S.re[i].t > (LONG[S.re[i].kind] || 0.9)) S.re.splice(i, 1); }
     return tk;
   }
-  function channels(S, C, dt) {
+  function channels(S, C, dt, B) {
     var tk = S.tk = advance(S, C, dt), a = window.AFKMotion.sample(tk, tk.kind === 'guard' ? 0 : S.t, S.smp || (S.smp = {})), o = S.out || (S.out = {});
     if (tk.kind !== 'guard' && S.k !== 1) { var g = C.by.guard.ch; if (g) { a.hp[2] = g.hp[2] + (a.hp[2] - g.hp[2]) * S.k; a.fl[2] = g.fl[2] + (a.fl[2] - g.fl[2]) * S.k; a.fr[2] = g.fr[2] + (a.fr[2] - g.fr[2]) * S.k; } }
+    if ((S.foe || S.low || S.lw) && window.AFKFightLow) window.AFKFightLow.lay(S, C, tk, a, B);   // (a low foe)
     if (S.fade < 1 && S.from) between(S.from, a, sm(S.fade), o); else copy(a, o);
     if (S.R.layer) S.R.layer(S, C, o);
     return o;
@@ -150,7 +154,7 @@
     var E = B.e, J = B.fk; if (J) return J; var r = E.rig, O = fig.h.object3D;
     if (!r.arms || r.arms.length < 2 || !r.legs || r.legs.length < 2 || !r.legs[0].ankle || !r.legs[1].ankle || !r.hips || !r.torso || !r.head || !r.weapon && !r.bowPiv) return null;
     var by = function (s) { return r.arms[0].s === s ? r.arms[0] : r.arms[1]; }, Rr = by(-1), Ll = by(1), sg = r.shield && r.shield.isObject3D && B.shown.shield ? r.shield : null;
-    J = { r: r, R: Rr, L: Ll, sg: sg, list: [r.hips, r.torso, r.head, Rr.sh, Rr.el, Rr.hand, Ll.sh, Ll.el, Ll.hand], pos: [r.hips], legs: r.legs, saved: false, hz0: 0 };
+    J = { O: O, r: r, R: Rr, L: Ll, sg: sg, list: [r.hips, r.torso, r.head, Rr.sh, Rr.el, Rr.hand, Ll.sh, Ll.el, Ll.hand], pos: [r.hips], legs: r.legs, saved: false, hz0: 0 };
     r.legs.forEach(function (g) { J.list.push(g.hip, g.knee, g.ankle); }); if (sg) { J.list.push(sg); J.pos.push(sg); } if (r.bowPiv && B.shown.bow) J.list.push(r.bowPiv);
     if (fig.fight.R.kit) fig.fight.R.kit(J, B);
     J.q = J.list.map(function () { return new T.Quaternion(); }); J.p = J.pos.map(function () { return new T.Vector3(); }); J.hold = new T.Vector3();
@@ -174,7 +178,7 @@
     var S = fig.fight; if (!S || !setup()) return; var C = clipOf(S.R), st = fig.h.state; if (!C) return;
     if (B.e.dying >= 0 || st === 'death' || st === 'dead' || st === 'gone' || st === 'fade') { S.take = 'guard'; S.t = 0; S.next = null; S.re.length = 0; S.w = 0; S.out = null; S.from = null; S.fade = 1; return; }
     if (!armed(B, S.R)) return; var up = st === 'spawn'; if (up) S.w = 0;
-    var c = channels(S, C, Math.max(0, dt || 0)); if (S.w <= 0 || up) { if (S.R.turn) turnArt(B, 0); if (S.R.skirt && B.skirt) B.skirt.open = 0; if (!S.on && S.take === 'guard') fig.fight = null; return; }
+    var c = channels(S, C, Math.max(0, dt || 0), B); if (S.w <= 0 || up) { if (S.R.turn) turnArt(B, 0); if (S.R.skirt && B.skirt) B.skirt.open = 0; if (!S.on && S.take === 'guard') fig.fight = null; return; }
     var J = kit(fig, B); if (!J) return; var i, w = sm(S.w), D = living(S), r = J.r, O = fig.h.object3D, fo = O, yaw = S.R.yaw, sy = Math.sin(yaw), cy = Math.cos(yaw), hs = J.hs, L = J.len;
     if (!J.saved) { for (i = 0; i < J.list.length; i++) J.q[i].copy(J.list[i].quaternion); for (i = 0; i < J.pos.length; i++) J.p[i].copy(J.pos[i].position); J.hold.copy(B.e.holder.position); J.saved = true; }
     B.e.holder.position.set(0, J.hold.y, 0);   // (DC3D's own lunge: here the feet take the step)
@@ -188,7 +192,7 @@
     fo.updateWorldMatrix(true, false); r.hips.parent.updateWorldMatrix(true, false); r.hips.updateMatrixWorld(true); fo.getWorldQuaternion(K.qo); K.qf.copy(K.qo).multiply(K.qy);
     legs(J, c, yaw, sy, cy, L, hs, O);
     // the sword arm: the fist where the clip has it from this body's own shoulder, the sword turned the clip's way
-    var A = J.R, lm = api.limb(B, A), ws = J.R.sh.getWorldScale(K.X).x; J.arm = (lm.len + lm.fist.length()) * ws;
+    var A = J.R, lm = api.limb(B, A), ws = J.R.sh.getWorldScale(K.X).x; J.arm = (lm.len + lm.fist.length()) * ws; J.lmR = lm;
     A.sh.getWorldPosition(K.sh); K.fist.set(c.rh[0] + D.fx, c.rh[1] + D.fy, c.rh[2] + D.fz); var l, m, e0 = 0, e1 = 0;
     if (S.R.bow) { lm = api.limb(B, J.L); J.armL = (lm.len + lm.fist.length()) * ws; m = window.AFKFightBow.arms(fig, S, J, c, D, api, B, K, Math.max(0, dt || 0)); if (m) { e0 = m[0]; e1 = m[1]; } blend(J, B, r, w); S.err0 = e0; S.err1 = e1; J.c = c; return; }
     if (S.R.arm0) e0 = S.R.arm0(S, J, c, D, B, fo, api); else {
@@ -268,9 +272,9 @@
   function info(fig) {
     var S = fig && fig.fight, J = fig && fig.afkBody && fig.afkBody.fk; if (!S) return null;
     var f = null; if (J && J.face) { var a = fig.h.object3D.rotation.y + S.R.yaw; f = Math.acos(Math.max(-1, Math.min(1, J.face.x * Math.sin(a) + J.face.z * Math.cos(a)))); }
-    return { near: S.R.near === true ? 0.2 : S.R.near || 0, bow: S.R.bow ? window.AFKFightBow && window.AFKFightBow.info(fig) : null, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], wrist: S.wrist, shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
+    return { near: S.R.near === true ? 0.2 : S.R.near || 0, bow: S.R.bow ? window.AFKFightBow && window.AFKFightBow.info(fig) : null, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, low: S.low || 0, down: S.lw ? S.lw.u : 0, err: [S.err0, S.err1], wrist: S.wrist, shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
   }
-  var API = { kit: function () { setup(); return K; }, begin: begin, ready: ready, reach: reach, wristIn: wristIn, sm: sm, between: between,   // (for fight_hands3d.js)
+  var API = { kit: function () { setup(); return K; }, begin: begin, aimLow: aimLow, ready: ready, reach: reach, wristIn: wristIn, sm: sm, between: between,   // (for fight_hands3d.js)
     ROWS: ROWS, off: false, on: on, undo: undo, strike: strike, cast: cast, busy: busy, react: react, pose: pose, info: info, hipZ: hipZ, owns: owns };
   window.AFKFight = API;
 })();

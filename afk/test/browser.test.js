@@ -2466,9 +2466,9 @@ const FIGHT_CASTERS = {
   hex: { casts: ['circle', 'claw'], blow: 'jab', body: 0.08, off: 0.06 }
 };
 test('fight-motion', async () => {
-  await ensure(); const { SETUP, MEASURE, DRY: MEASURE_DRY } = require('../../tools/afk-motion/fightmeasure.js'), bad = [], rows = [], ALL = (opt('cls') || 'warden').split(','), CLS = ALL.filter((c) => FIGHTERS[c]);
-  const start = async (cls, tier) => {
-    await page.evaluate(([cls, tier]) => { __afk.newGame({ name: 'Blade', cls, seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(12, tier * 8)); __afk.grantGear(tier, 2); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood', foe: 0, elite: 'never' }); __afk.timeScale = 1; }, [cls, tier]);
+  await ensure(); const { SETUP, MEASURE, GAP, DRY: MEASURE_DRY } = require('../../tools/afk-motion/fightmeasure.js'), bad = [], rows = [], ALL = (opt('cls') || 'warden').split(','), CLS = ALL.filter((c) => FIGHTERS[c]);
+  const start = async (cls, tier, zone) => {
+    await page.evaluate(([cls, tier, zone]) => { __afk.newGame({ name: 'Blade', cls, seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(12, tier * 8)); __afk.grantGear(tier, 2); AFK.setTask(__afk.state, { type: 'fight', zone, foe: 0, elite: 'never' }); __afk.timeScale = 1; }, [cls, tier, zone || 'bramblewood']);
     await waitStage(page, true); await waitFn(page, () => { const i = __afk.scene.info(); return i.heroBody !== 'dc3d' && !i.heroPending && i.heroGear && (i.heroGear.weapon || i.heroGear.bow); }, null, 60000);
     if (await page.evaluate((c) => !!AFKFight.ROWS[c], cls)) await waitFn(page, (F) => { const i = AFKFight.info(__afk.scene.heroFig), g = __afk.scene.info().heroGear; return i && i.ready && (!F.shield || g.shield) && (!F.lamp || g.censer) && (!F.off || g.offhand); }, FIGHTERS[cls] || {}, 60000);
     await page.evaluate(SETUP);
@@ -2499,6 +2499,11 @@ test('fight-motion', async () => {
     else no(m.swordBody > 0.03 && !m.through, 'the blade in him or in the shield ' + m.swordBody + ' ' + m.through); if (F.shield) no(m.face < F.face, 'the shield turned off the foe ' + m.face); if (F.lamp) no(m.maceLamp > 0.02 && m.legLamp > 0.015, 'the weapon or a leg in the lantern ' + m.maceLamp + ' ' + m.legLamp); no(m.ms < 0.3, 'dear: ' + m.ms + ' ms');
     rows.push(who + ' ' + JSON.stringify(m.blows) + ' sword hand ' + m.turn.handR + ' rad a frame, ' + m.ms + ' ms');
   }
+  // fight_low3d.js: before a wolf the blows go down to it, before a man nothing is lowered (the last class, the last tier)
+  { const cls = CLS[CLS.length - 1], tier = TIERS[TIERS.length - 1], F = FIGHTERS[cls]; if (!F.bow) {
+    const foe = () => waitFn(page, () => { const a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; __afk.timeScale = 1; const ok = __afk.scene.foeFig && __afk.scene.foeFig.ready && AFK.view(__afk.state).phase === 'fight'; if (ok) __afk.timeScale = 0; return ok; }, null, 60000);
+    await foe(); const g = await page.evaluate(GAP, [F.secs ? 18 : 12]), far = Object.entries(g.gap).filter((x) => x[1] > 0.12); if (far.length || Object.keys(g.gap).length < 3 || !(g.low > 0.9 && g.down > 0.1)) bad.push(cls + ' does not reach the wolf ' + JSON.stringify(g));
+    await start(cls, tier, 'crownkeep'); await foe(); const m = await page.evaluate(GAP, [6]); if (m.low !== 0 || m.down !== 0 || !Object.keys(m.gap).length) bad.push(cls + ' is lowered before a man ' + JSON.stringify(m)); rows.push('to the wolf\'s skin ' + JSON.stringify(g.gap)); await start(cls, tier); } }
   // a stalled frame in the middle of a blow, the clock stopped, the fall out of his own pose, and the clip gone: DC3D's swing
   const r = await page.evaluate((cut) => {
     const s = __afk.scene, W = __F, f = s.heroFig, I = () => AFKFight.info(f), o = {}; let n = 0; const A = f.h.e.rig.arms.find((a) => a.s < 0), q = () => A.sh.quaternion.clone();

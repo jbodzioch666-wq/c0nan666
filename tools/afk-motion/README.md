@@ -210,7 +210,10 @@ weapon's way by hand over the recorded hips, chest and head; its head tells ever
 put through it and the left fist on the haft, both arms worked out together (`axeR`); the row's `kit`, `arm1`, `layer`, `offs`, `near` (how much nearer the foe stands, body heights) say what is asked for.
 A left blow plays with the whole body when he is free, else on the left arm alone over the blow under way.
 `close --at=-0.3,0,0.3` picks the moments; `measure` also tells `inside` (metres of the weapon under his own skin or cloth, the time, where along it) and `blades` (the two blades' least distance);
-`node gap.js <cls> <zone:foe index>,...` how many cm each blow stays from the foe's skin: look at it after every change of the guard too (a new guard put 11 cm on the cleave's gap).
+`node gap.js <cls> <zone:foe index>,...` how many cm each blow stays from the foe's skin: look at it after every change of the guard too (a new guard put 11 cm on the cleave's gap). `--high`: as if no foe were low, `--dry`: a caster out of mana.
+
+**Low foes** (`afk/src/fight_low3d.js`): against a foe under about 1.24 m a blow is bent down when it begins (`plan`: knees, hips, chest, fist, weapon, the step, a turn to a narrow beast) by as much as this take on this body needs to
+meet the foe's skin at the impact; nothing to set for a new clip or class. It changes only the take's channels, so with no low foe nothing is touched. `MOST` the furthest a blow may go down, `WAIT` the low guard. `fight.js ... --high=1` shows it without. `fight.js video ... --low=1` before and after.
 Test: `browser.test.js --only=fight-motion --cls=reaver --tiers=2,5,8,11`; a class's takes and limits are its line in `FIGHTERS`.
 
 - The impact is the clip's time 0: `AFKFight.strike` returns the seconds to it, scene3d.js hangs the hit number, the sound and the flinch on that. `free` is when the next blow may begin; one that comes earlier lands with the blow under way.

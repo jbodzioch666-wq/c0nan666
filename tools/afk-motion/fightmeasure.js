@@ -92,4 +92,15 @@ const DRY = () => {
     for (let j = 0; j <= 24; j++) { const y = m.min.y + (m.max.y - m.min.y) * j / 24, q = W.tip(y); if (Math.abs(y - 0.1) > 0.13 * (m.max.y > 0.6 ? 1.6 : 1)) o.body = Math.min(o.body, seg.closestPointToPoint(q, true, new THREE.Vector3()).distanceTo(q) * U - 0.15 * k, hd.distanceTo(q) * U - 0.13 * k); } } else if (o.blow) break; }
   o.body = +o.body.toFixed(3); W.dry = false; AFKFight.off = true; for (n = 0; n < 60; n++) W.step(); for (n = 0; n < 600 && f.h.state !== 'cast'; n++) W.step(); o.old = f.h.state; AFKFight.off = false; return o;
 };
-module.exports = { SETUP, MEASURE, DRY };
+// how near each blow's weapon (the shield in a bash) comes to the foe's skin round its impact, metres of a man; and the most the hero was lowered
+const GAP = ([secs]) => {
+  const s = __afk.scene, W = window.__F, U = 1.75 / 0.86, V = () => new THREE.Vector3(), offs = AFKFight.ROWS[__afk.state.cls].offs || [], o = { gap: {}, low: 0, down: 0 }, v = V();
+  for (let n = 0; n < secs * 60; n++) {
+    W.step(); const i = AFKFight.info(s.heroFig), k = i.take; o.low = Math.max(o.low, i.low); o.down = Math.max(o.down, i.down); if (!s.foeFig || k === 'guard' || Math.abs(i.t) > 0.05) continue;
+    const pts = []; if (k === 'bash') { const g = W.gear(/shield/); g.geometry.computeBoundingBox(); const b = g.geometry.boundingBox; for (const y of [0, 0.5, 1]) pts.push(g.localToWorld(V().set((b.min.x + b.max.x) / 2, b.min.y + y * (b.max.y - b.min.y), b.max.z))); } else { const f = offs.includes(k), a = W.tip(null, f), b = W.tip(0, f); for (let u = 0; u <= 1; u += 0.1) pts.push(a.clone().lerp(b, u)); }
+    let d = 9; const f = s.foeFig.h.object3D; f.updateMatrixWorld(true); f.traverseVisible((m) => { if (!m.isMesh || !m.geometry.attributes.position || m.layers.mask === (1 << 31)) return; const c = m.geometry.attributes.position.count, st = Math.max(1, Math.floor(c / 700)); for (let j = 0; j < c; j += st) { m.getVertexPosition(j, v); m.localToWorld(v); for (const p of pts) d = Math.min(d, p.distanceTo(v)); } });
+    o.gap[k] = +Math.min(o.gap[k] == null ? 9 : o.gap[k], d * U).toFixed(3);
+  }
+  return o;
+};
+module.exports = { GAP, SETUP, MEASURE, DRY };

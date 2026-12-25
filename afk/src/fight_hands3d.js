@@ -56,7 +56,7 @@
   // ---- the dirk
   function keepO(J, B) { setup(); J.offW = J.r.offWpn || null; }
   function dirk(S, J, c, D, B, fo, api) {
-    setup(); var A = J.L, lm = api.limb(B, A), ws = A.sh.getWorldScale(K.X).x, l; A.sh.getWorldPosition(K.sh);
+    setup(); var A = J.L, lm = J.lmL = api.limb(B, A), ws = A.sh.getWorldScale(K.X).x, l; A.sh.getWorldPosition(K.sh);
     if (!J.relL) { if (J.offW) { A.hand.getWorldQuaternion(K.q1).invert(); J.offW.getWorldQuaternion(K.q2); J.relL = K.q1.multiply(K.q2).invert().clone(); } else J.relL = new T.Quaternion(); }
     K.fist.set(c.lh[0] - D.fx, c.lh[1] + D.fy + D.ly * 0.4, c.lh[2] - D.fz + D.lz * 0.5); l = K.fist.length(); K.fist.multiplyScalar(F.reach(l) / l * J.arm).applyQuaternion(K.cq).applyQuaternion(K.qo).add(K.sh);
     Z.W.fromArray(c.oq); if (D.bp || D.by) Z.W.multiply(K.q1.setFromEuler(K.e.set(-D.bp * 0.7, 0, D.by))); Z.hq.copy(K.qf).multiply(Z.W).multiply(J.relL); F.wristIn(K.fist, Z.hq, lm, K.sh, ws);
@@ -71,7 +71,7 @@
     var C = F.ready(fig), S = fig && fig.fight, L; if (!C || !S.R.offs) return null; L = S.off;
     if (L && L.t < C.by[L.take].free) return Math.max(0.05, -L.t / L.rate);
     var name = S.R.offs[(S.on2 = (S.on2 || 0) + 1) % S.R.offs.length], K1 = C.by[name], main = F.busy(fig) > 0; S.off = { take: name, t: K1.first, w: main ? 0 : 1, rate: 1 };
-    if (!main) { var Lg = fig.afkBody.fk ? fig.afkBody.fk.len : 0.41; S.rate = 1; S.k = !dist || !K1.go ? 1 : Math.max(0.85, Math.min(1.45, (dist / Lg - K1.far + K1.go) / K1.go)); F.begin(S, name, K1.first); }
+    if (!main) { var Lg = fig.afkBody.fk ? fig.afkBody.fk.len : 0.41; S.rate = 1; S.k = !dist || !K1.go ? 1 : Math.max(0.85, Math.min(1.45, (dist / Lg - K1.far + K1.go) / K1.go)); F.aimLow(fig, S, C, K1); F.begin(S, name, K1.first); }
     return -K1.first;
   };
   if (R.purse === undefined) R.purse = { clip: 'fight_purse', yaw: 0.55, near: 0.4, blows: ['stab', 'slash', 'rip'], offs: ['jab', 'hook'], special: { 'Opening Strike': 'dash' }, kit: keepO, arm1: dirk, layer: layer,

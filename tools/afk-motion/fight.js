@@ -3,7 +3,7 @@
  *   node fight.js strips OUTDIR [--cls=warden] [--tiers=2,5,8,11] [--takes=cut,back,over,bash,guard,block,hurt] [--n=12] [--foe=0]
  *       a sheet a take and tier: n moments; from the game's own camera, from the foe's side, from the hero's back quarter; the blade tip's way drawn over it
  *   node fight.js measure OUTDIR [--cls --tiers --secs=24 --haste=1 --dry=1 (a caster out of mana) --trace=1 (the wrist through each take)]   numbers over whole fights (JSON on the console)
- *   node fight.js video OUTDIR [--cls --tier=5 --secs=9]   frames ff_old_###.jpg, ff_new_###.jpg of the game's camera (DC3D's swing against fight3d.js), and with python sheet.py fvideo OUTDIR OUT.webp side by side
+ *   node fight.js video OUTDIR [--cls --tier=5 --secs=9 --low=1 (before: no foe is low)]   frames ff_old_###.jpg, ff_new_###.jpg of the game's camera (DC3D's swing against fight3d.js), and with python sheet.py fvideo OUTDIR OUT.webp side by side
  *   node fight.js close OUTDIR [--tiers --at=-0.3,0,0.2 (seconds round the impact, a row each)]    held poses near: the guard, each blow's impact, the block, from three sides */
 'use strict';
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -22,8 +22,8 @@ const AFK = path.join(__dirname, '..', '..', 'afk'), CLS = opt('cls', 'warden'),
         __afk.newGame({ name: 'Probe', cls: CLS, seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(12, tier * 8)); __afk.grantGear(tier, 2); __afk.ui.refresh(); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood', foe: foe, elite: 'never' }); __afk.timeScale = 1;
         const box = document.querySelector('canvas.scene3d').parentElement; box.style.cssText += ';position:fixed;left:0;top:0;width:' + innerWidth + 'px;height:' + innerHeight + 'px;z-index:9999'; if (!window.__sty) { const st = window.__sty = document.createElement('style'); st.textContent = '.scene-fx,#taskCard,#qTrack,.toasts,#toasts{display:none!important}'; document.head.appendChild(st); }
       }, [CLS, tier, +opt('foe', 0)]);
-      await p.waitForFunction(() => { const i = __afk.scene.info(), g = i.heroGear, s_ = AFKBody.BODIES[__afk.state.cls].set; return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.foe && i.foe.ready && g && (!s_.weapon || g.weapon) && (!s_.shield || g.shield) && (!s_.bow || g.bow) && (!AFKFight.ROWS[__afk.state.cls] || AFKFight.info(__afk.scene.heroFig) && AFKFight.info(__afk.scene.heroFig).ready); }, null, { timeout: 60000 }); await sleep(1200);
-      await p.evaluate(SETUP); if (opt('dry')) await p.evaluate(() => { __F.dry = true; });
+      await p.waitForFunction(() => { if(__afk.state.act&&__afk.state.act.foe)__afk.state.act.foe.hp=__afk.state.act.foe.maxHp=1e6; const i = __afk.scene.info(), g = i.heroGear, s_ = AFKBody.BODIES[__afk.state.cls].set; return i.sceneryReady && i.hero && i.hero.ready && !i.heroPending && i.foe && i.foe.ready && g && (!s_.weapon || g.weapon) && (!s_.shield || g.shield) && (!s_.bow || g.bow) && (!AFKFight.ROWS[__afk.state.cls] || AFKFight.info(__afk.scene.heroFig) && AFKFight.info(__afk.scene.heroFig).ready); }, null, { timeout: 60000 }); await sleep(1200);
+      await p.evaluate(SETUP); if (opt('dry')) await p.evaluate(() => { __F.dry = true; }); if (opt('high')) await p.evaluate(() => { AFKFightLow.off = true; for (let i = 0; i < 90; i++) __F.step(); });
       const save = async (name, url) => { fs.writeFileSync(path.join(OUT, name), Buffer.from(url.split(',')[1], 'base64')); console.log(path.join(OUT, name)); };
       if (MODE === 'strips' || MODE === 'close') {
         const takes = opt('takes', MODE === 'close' ? 'guard,cut,back,over,bash,block' : 'cut,back,over,bash,guard,block').split(',');
@@ -50,11 +50,11 @@ const AFK = path.join(__dirname, '..', '..', 'afk'), CLS = opt('cls', 'warden'),
         for (const k in r) await save(MODE + '_' + k + '_T' + tier + '.jpg', r[k]);
       } else if (MODE === 'video') {
         for (const k of ['old', 'new']) {
-          await p.evaluate(([k, CLS]) => { AFKFight.off = k === 'old'; for (let i = 0; i < 90; i++) __F.step(); }, [k, CLS]);
+          await p.evaluate(([k, low]) => { if (low) AFKFightLow.off = k === 'old'; else AFKFight.off = k === 'old'; for (let i = 0; i < 90; i++) __F.step(); }, [k, !!opt('low')]);
           for (let i = 0; i < 60 && !await p.evaluate(() => { for (let i = 0; i < 20; i++) { __F.step(); if (/attack|cast/.test(__afk.scene.heroFig.h.state) && __afk.scene.foeFig && __afk.scene.foeFig.ready) return true; } return false; }); i++) await sleep(50);   // (the foe there and the fight on)
           const N = Math.round(+opt('secs', 9) * 30); for (let i = 0; i < N; i += 15) { const L = await p.evaluate(m => { const o = []; for (let i = 0; i < m; i++) { __F.step(); __F.step(); o.push(__F.shot(620, 420, [0.8, 0.45]).toDataURL('image/jpeg', 0.88)); } return o; }, Math.min(15, N - i)); L.forEach((u, j) => fs.writeFileSync(path.join(OUT, 'ff_' + k + '_' + String(i + j).padStart(3, '0') + '.jpg'), Buffer.from(u.split(',')[1], 'base64'))); }
         }
-        await p.evaluate(() => { AFKFight.off = false; });
+        await p.evaluate(() => { AFKFight.off = AFKFightLow.off = false; });
       } else if (MODE === 'measure') console.log('T' + tier, JSON.stringify(await p.evaluate(MEASURE, [+opt('secs', 24), +opt('haste', 1), !!opt('trace')])));
     }
   } finally { await b.close(); }
