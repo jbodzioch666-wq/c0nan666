@@ -1023,6 +1023,15 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - After a change of a guard or a blow run `node tools/afk-motion/gap.js <cls> bramblewood:0,fen:1,ashdune:1` (cm to the foe's skin). `reaver-chop` and the chop in `hero-body-reaver` check DC3D's fallback chop (`AFKFight.off`).
     - Test: `fight-motion --cls=...` (default warden; 25-50 s a class); a new class needs its line in `FIGHTERS` or `FIGHT_CASTERS`. `tools/afk-motion/gap.js <cls> <zone:foe>,...`: how near a blow comes to the foe. `hands-fight --cls=hex` fails
       on the wand's grip and the open hand in the fall: known, in WEAK_SPOTS.
+  - `foe3d.js` (AFKFoe, 2026-12-25): the frame for the mobs' own motion (gait, stance, blows, flinch), laid over DC3D's pose as fight3d.js is for the heroes; the interface is in its header. A kind (`add(name, {is, joints, begin, pose, way,
+    strike, react, drop, ...})`) in one of three files; an unknown body, an error or `AFKFoe.off` = DC3D's motion. A kind whose blow carries the figure off its place needs `drop(S)`. A hit is a faint warm tint, never white.
+    - `foe_folk3d.js`: two legs, and the Bound Spirit. The heroes' `fight_*` and `walk` clips with `foe_run`, `foe_claw`, `foe_spear` (`tools/afk-motion/folk.py`) on each rig's own lengths. A style is a line in `KIT` or `NAME` (fields at
+      `PLAIN`), `byWeapon` picks the blows. A new blow: a take in `clips/foe_claw.json` or `foe_spear.json`, then its name in a `blows` list. Don't raise the step's 1.4 (splits) nor drop `ease` / `elbow` (wrists flip).
+    - `foe_beast3d.js`: four legs, dragons, the Stalker's companions; no recordings, the gait follows from speed and leg length. A species is a line in `KIND`, a blow a table in `BLOWS` (explained at its top). Grey patches in a blow are
+      the model's unpainted folds: `bend` below 1. A new big beast: raise `way` until it starts outside the picture.
+    - `foe_odd3d.js`: `crawler`, `serpent`, `tentacle`, `fish`, `hopper`, `bird`, `orb`, `lich`; rows `CRAWL`, `SERP`, `TENT`. Snakes: blend headings, never positions, between lying and raised.
+    - Look and measure: `node tools/afk-motion/foe.js strips|measure|video OUT zone:foe[,...] [--off=1]` (`e` elite, `r`, `r1` rare); `slidPerMetre` under 0.08 for feet, meaningless for snakes and swimmers. Tests `mob-folk`, `mob-beast`,
+      `mob-odd` (20-25 s each).
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"
     (localStorage `depthcrawl-afk-picture`, on by default). The scene is drawn into a target three.js takes for the screen (`isXRRenderTarget`): same programs, same colours. Additive light glows (its alpha adds up
     over 1 in the target): a new sunbeam or coloured patch of light needs `AFKPost.beam(material)`, or the wall under it glows. A solid thing that shines by itself glows through `AFKPost.shine(material, k, own?)`
