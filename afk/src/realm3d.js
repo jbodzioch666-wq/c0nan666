@@ -534,7 +534,7 @@
   var STACK = { rl_goods_bars: 0.215, rl_goods_ore: 0.285, rl_goods_wood: 0.245, rl_goods_hides: 0.285, rl_goods_cloth: 0.285, rl_goods_food: 0.26, rl_goods_herbs: 0.27, rl_goods_potions: 0.25 };
 
   // ================================================================== the hall of the realm
-  var PX = [0, -1.02, 1.02], PH = [0.58, 0.36, 0.24], PZ = -1.15, LX = -3.75, WZ = -2.3, SZ = -0.92, SHOW = { finds: -7.4, firsts: 4.7, medals: -11.4 };
+  var PX = [0, -0.72, 0.72], PH = [0.3, 0.2, 0.17], PZ = -1.15, LX = -3.75, WZ = -2.3, SZ = -0.92, SHOW = { finds: -7.4, firsts: 4.7, medals: -11.4 };
   var MIDY = window.AFKShow ? window.AFKShow.MID : 1;
   function showSpot(x) { var y = window.AFKShow ? window.AFKShow.MID : 1; return { cam: { x: x + 0.02, y: y + 0.16, z: SZ + 3.4, tx: x, ty: y - 0.01, tz: SZ + 0.9 }, fit: [1.25, 0.76], stand: null }; }   // (the hero is not there: the piece is looked at)
   add('hall', {
@@ -542,7 +542,7 @@
     look: { fog: 0x181a22, near: 4.5, far: 18 },
     light: { hemi: [0xc0ccea, 0x2a241e, 0.4], key: [0xffe8c8, 0.7], rim: [0xa8c0f0, 1.0], torch: 0.1, sun: 0.5 },
     spots: {
-      plinths: { cam: { x: 0.1, y: 0.95, z: 3.2, tx: 0.05, ty: 0.86, tz: -1.1 }, fit: [3.0, 1.95] },
+      plinths: { cam: { x: 0.04, y: 0.86, z: 2.4, tx: 0, ty: 0.7, tz: -1.1 }, fit: [2.1, 1.22], narrow: { cam: { x: 0.04, y: 0.98, z: 2.4, tx: 0, ty: 0.82, tz: -1.1 }, fit: [2.1, 1.22] } },
       firsts: showSpot(SHOW.firsts), finds: showSpot(SHOW.finds), medals: showSpot(SHOW.medals),
       lectern: { cam: { x: LX + 0.35, y: 1.05, z: 1.4, tx: LX + 0.05, ty: 0.6, tz: -1.2 }, fit: [1.7, 1.25], stand: heroSpot(LX + 0.55, -1.0, -Math.PI / 2 - 0.25) }
     },
@@ -587,8 +587,9 @@
       // the lectern with its candles, the hangings of both factions
       P.prop('rl_lectern', { x: LX, z: -1.25, rot: 0.25, contact: [0.4, 0.4] });
       [[-0.42, -1.5], [0.36, -1.6]].forEach(function (c, i) { var st = new T.Group(), p = new T.Mesh(new T.LatheGeometry([[0.1, 0], [0.09, 0.02], [0.03, 0.05], [0.014, 0.1], [0.014, 0.36], [0.028, 0.38], [0.014, 0.4], [0.014, 0.66], [0.05, 0.7], [0.052, 0.712], [0, 0.712]].map(function (v) { return new T.Vector2(v[0], v[1]); }), 22), iron(P)); st.add(p); P.add(st, { x: LX + c[0], z: c[1], contact: [0.2, 0.2] }); candle(P, LX + c[0], 0.712, c[1], 0.027, 0.15); P.lamp(LX + c[0], 1.02, c[1] + 0.15, 0xffb468, 0.9, 2.2, 0.08); });
-      banner(P, 'hearth', FAC.hearth, { x: 0, y: 2.05, z: WZ + 0.05, w: 0.62, h: 1.25, wind: 0.01 }); yield; banner(P, 'thorn', FAC.thorn, { x: LX - 0.05, y: 1.95, z: WZ + 0.05, w: 0.55, h: 1.1, wind: 0.01 });
-      P.lamp(0.2, 2.0, 0.35, 0xfff0d8, 2.4, 4.2, 0);
+      banner(P, 'hearth', FAC.hearth, { x: 0, y: 1.75, z: WZ + 0.05, w: 0.72, h: 1.45, wind: 0.01 }); yield; banner(P, 'thorn', FAC.thorn, { x: LX - 0.05, y: 1.95, z: WZ + 0.05, w: 0.55, h: 1.1, wind: 0.01 });
+      // the three on their steps: lit from before them, over both shoulders of the one who looks (the windows are behind them)
+      P.lamp(-0.75, 1.45, 0.35, 0xffe8cc, 1.5, 3.6, 0); P.lamp(0.85, 1.35, 0.35, 0xfff0dc, 1.1, 3.6, 0);
       // each showpiece in its own light: warm from the upper left, a cool one behind its right shoulder, a soft one from below the front
       for (i in SHOW) { P.lamp(SHOW[i] - 0.95, MIDY + 0.95, SZ + 2.0, 0xffe2b8, 2.8, 3.6, 0); P.lamp(SHOW[i] + 1.15, MIDY + 0.45, SZ + 1.35, 0xbcd0ff, 1.0, 2.6, 0); P.lamp(SHOW[i] + 0.25, MIDY - 0.3, SZ + 2.3, 0xffecd4, 0.7, 3.4, 0); }
       var dark = trim.clone(); dark.color.setRGB(0.4, 0.39, 0.4); P.rlKit = { stone: dark, env: yield* K.envReady(), colours: FAC, paint: heraldry };
@@ -597,9 +598,7 @@
       var T = P.T, i;
       // (the hero stands on a plinth when among the three, not beside it as well)
       P.def.spots.plinths.stand = d.top.some(function (o) { return o.you; }) ? null : undefined;
-      yield* people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i], cls: 'sub' }; }), false, null);
-      // each plinth's brass plate: the place, the name, the value on the shown board
-      var N = P.rlPlates || (P.rlPlates = []); for (i = 0; i < 3; i++) { var o = d.top[i], k = o ? o.rank + o.name + o.value + d.board : ''; if (N[i] && N[i].k === k) continue; if (N[i]) P.take(N[i].h); N[i] = null; if (o) N[i] = { k: k, h: P.add(plate(P, 0.42, 0.13, ['' + o.rank + '  ' + o.name, d.boardName + ': ' + o.value]), { x: PX[i], y: PH[i] / 2 + 0.012, z: PZ + 0.274, cast: false }) }; yield; }
+      yield* people(P, d.top, [0, 1, 2].map(function (i) { return { x: PX[i], y: PH[i], z: PZ, yaw: [0.12, 0.42, -0.3][i], cls: '' }; }), false, function (o) { return o.rank + '. ' + o.name.split(' ')[0]; });
       // the shown piece and the ones beside it (the pillar is put up when its page is first looked at)
       var sh = d.show, C = P.rlShow || (P.rlShow = {}); if (sh && window.AFKShow && P.rlKit) { if (!C[sh.kind]) { C[sh.kind] = window.AFKShow.create(P, P.rlKit, { x: SHOW[sh.kind], z: SZ, kind: sh.kind }); yield; } C[sh.kind].set(sh); }
     },

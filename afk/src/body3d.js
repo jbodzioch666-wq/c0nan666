@@ -96,7 +96,8 @@
         // (between casts the book arm hangs a little out at the side, the book upright on the palm's outer side with the fingers
         // round its cover, the fore edge forward - DC3D holds its open tome up to read, and a shut book there hid the face)
         // (a cast: the shut book presented to the foe, the forearm up before the shoulder, not held up to read)
-        pose: { idle: { o: { sh: [0.5, 0, -0.55], el: 0.6 } }, cast: { book: { at: [0.12, -0.3, 0.56], pole: [0.5, -1, -0.2] } } } } },
+        // (at rest the same book arm, the wand down by the leg: the common rest drew the arm in through his side)
+        pose: { idle: { o: { sh: [0.5, 0, -0.55], el: 0.6 } }, rest: { w: { sh: [0.45, 0, 0.18], el: 0.5, hand: [1.1, 0, -0.45] }, o: { sh: [0.5, 0, -0.55], el: 0.6 }, bare: { sh: [0.35, 0, 0.1], el: 0.3 } }, cast: { book: { at: [0.12, -0.3, 0.56], pole: [0.5, -1, -0.2] } } } } },
     // the Half-Orc Bloodreaver: grey-green skin, small lower tusks, a black hair knot; a charcoal wolf-fur mantle over both shoulders, a
     // laced dark brown leather jerkin with a cross strap, bracers over wraps, a kilt of leather strips over dark trousers, fur-topped
     // boots; a two-handed greataxe, a black forged head with a back spike on an ash haft ; an open war cap of iron plates with a narrow band of wolf fur, the face, tusks and ears free (no off-hand)
@@ -2059,7 +2060,7 @@
       }
       var fo = fig.h.object3D;
       if (P && w >= 0.002) for (a = 0; a < arms.length; a++) {
-        var A = arms[a], p = a === B.wArm ? P.w : opt.rest && P.shield && B.shown.shield ? P.shield : P.o, s = A.s || (a ? 1 : -1); if (!p) continue;
+        var A = arms[a], p = a === B.wArm ? P.w : opt.rest && P.shield && B.shown.shield ? P.shield : opt.rest && P.bare && !B.shown.book ? P.bare : P.o, s = A.s || (a ? 1 : -1); if (!p) continue;
         if (p.sh) turn(fo, A.sh, p.sh, s, w);
         if (p.el) A.el.rotation.x = Math.min(0, A.el.rotation.x + p.el * w);
         if (p.hand) turn(fo, A.hand, p.hand, s, w);

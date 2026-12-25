@@ -242,9 +242,10 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - Hall's showpieces: the picture on a claimed realm first's shield is flat paint with simple shapes; every questline's title has the same emblem on its banner (quill and scroll), one a zone would be better.
 - The house's trophy hall still has its own coarser pieces (`trophies.js`, sixteen made in code); the hall's `grand.js` has all 38 better and could replace them.
 - Hall: a hero on a plinth is also at the lectern: two of them if both came into one view, which no spot shows.
+- A Hexbinder at rest without a grimoire holds the empty hand a little out before him (his portrait too), as if a book lay in it.
 - War camp: the mounts are standing models without motion.
 - Phone (390 wide): the camp's four heaps do not fit in the first view (the arrows go to each); names of the heaps only show at the heap.
-- Realm places: gems share the ore crate's model, fish the food basket, essences and elixirs the bottle crate, fibre the cloth. The plates under the hall's top three are too small to read (the names over the heads and the banner's words say the same). The camp's far hills are flat.
+- Realm places: gems share the ore crate's model, fish the food basket, essences and elixirs the bottle crate, fibre the cloth. The camp's far hills are flat.
 - A Bloodreaver's greataxe rests on the shoulder beside the head in peaceful places too (its set has no other rest that keeps both hands on it).
 - First opening of the realm's places (2026-12-23): worst frames 51-148 ms in the market, 60-73 guild hall, 67-92 war camp, 60-71 great hall (114-296, 125-128, 212-217, 238-452 before); everyone stands in the market after
   1.6-2.5 s (2.7-4.7). Left: the same two steps for every new race and body; the war camp's first drawn frame (67-92 ms, nearly all of it on the card).

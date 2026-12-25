@@ -143,7 +143,7 @@
     var t = pv ? 'Viewing ' + (pd ? pd.name : pv.mode === 'fight' ? (A.zoneById(pv.zone) || {}).name : D.TRADES[pv.trade].name) : '';
     // (a 3D place stays as long as its page is open: a button goes back to the hero's own work - ui.placeLeave)
     // (over a showpiece of the hall only "Back": the banner is the piece's)
-    var bare = pd && document.getElementById('stage').classList.contains('show'), back = pd ? (S.tasks[0] && ui.taskName ? 'Back to ' + ui.taskName(S.tasks[0]) : 'Back to the hero') : '', k = t + '|' + back + (bare ? '|' : '');
+    var bare = pd && document.getElementById('stage').classList.contains('capped'), back = pd ? (S.tasks[0] && ui.taskName ? 'Back to ' + ui.taskName(S.tasks[0]) : 'Back to the hero') : '', k = t + '|' + back + (bare ? '|' : '');
     if (viewNote.getAttribute('data-k') !== k) {
       viewNote.setAttribute('data-k', k); viewNote.textContent = t;
       if (pd) { var b = document.createElement('button'); b.className = 'btn xs ghost'; b.textContent = bare ? 'Back' : back; b.title = back; b.addEventListener('click', function () { ui.placeLeave(); }); viewNote.appendChild(b); }
