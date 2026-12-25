@@ -927,9 +927,10 @@
   //   'slay:i:n' foe i of the zone (n kills) | 'slay:*:n' any foe in the zone | 'elite' the zone's elite |
   //   'gather:<kind>:n' (ore|log|herb|fibre|fish|skin of the tier) | 'craft:<recipe kind>:n' (bar|plank|leather|
   //   cloth|food|pot of the tier) | 'deliver:g<i>:n' zone good i (handed over: consumed) | 'deliver:<bag kind>:n' |
-  //   'level:n'.
+  //   'level:n'. A kind may name its own tier ('gather:herb2:12').
   // A zone's first quest opens at the zone's first level; each next one when the last is done. Quest level Lq:
-  // zone min + (max - min) x [0, 1/3, 2/3, 1]. Rewards: coins, XP, an item of level Lq (Fine, Fine, Superior, Heroic),
+  // zone min + (max - min) x [0, 1/3, 2/3, 1], or the line's own `lvls` (Fen and Barrows: one after the other, no gap
+  // from 12 to 17, and goods that trades trained evenly can make by then). Rewards: coins, XP, an item of level Lq (Fine, Fine, Superior, Heroic),
   // a Mason's Mark from the 2nd and 4th quests.
   var QUEST_TEXT = {
     bramblewood: { line: 'The Bramble Road', title: 'Bramble Warden', q: [
@@ -942,15 +943,15 @@
       ['Tallow and Torchlight', 'The lamp-keeper wants cave tallow to light the long stair, and fewer goblins on it.', ['slay:1:8', 'deliver:g1:4']],
       ['The Gnoll Warren', 'Gnolls have dug a warren into the old forges. Clear it, and grill a hot meal for the scouts.', ['slay:2:10', 'craft:food:5']],
       ['The Wight Below', 'At the bottom of the Delvings a dead lord still holds court. Put him back in his grave.', ['elite']]] },
-    fen: { line: 'The Drowned Villages', title: 'Fenwalker', q: [
+    fen: { line: 'The Drowned Villages', title: 'Fenwalker', lvls: [10, 13, 16, 19], q: [
       ['Coils in the Reeds', 'Constrictors drag the ferry ponies under. Clear the crossing.', ['slay:0:10']],
       ['The Hag\'s Bargain', 'A bog hag curses anyone who poles past her island. Break her hold, and bring bog resin to seal the ferry.', ['slay:1:10', 'deliver:g0:5']],
-      ['Moss and Teeth', 'Pick fenwort for the ferryman\'s poultices, and thin the crocodiles that nest by the drowned church.', ['gather:herb:12', 'slay:3:8']],
+      ['Moss and Teeth', 'Pick bitterroot for the ferryman\'s poultices, and thin the crocodiles that nest by the drowned church.', ['gather:herb2:12', 'slay:3:8']],
       ['Many Heads', 'The hydra has woken in the deepest pool. The fen will not be safe while it breathes.', ['elite']]] },
-    barrows: { line: 'Kings Under the Hill', title: 'Barrow-Breaker', q: [
+    barrows: { line: 'Kings Under the Hill', title: 'Barrow-Breaker', lvls: [10, 12, 14, 18], q: [
       ['Restless Mounds', 'The barrow dead walk at dusk. Lay ten of them low, whatever they are, for the shepherds.', ['slay:*:10']],
       ['Grave Silver', 'Robbers\' silver keeps the dead awake, says the hedge-priest. Bring some back, and silence the wraiths.', ['slay:1:10', 'deliver:g0:4']],
-      ['Wrappings and Wards', 'The priest needs healing draughts for the wounded, and fewer mummies in the long barrow.', ['craft:pot:5', 'slay:2:10']],
+      ['Wrappings and Wards', 'The priest needs healing draughts for the wounded, and fewer mummies in the long barrow.', ['craft:pot2:5', 'slay:2:10']],
       ['The Buried Queen', 'The oldest mound has opened. Its royal dead must be put down before the next moon.', ['elite']]] },
     saltmarrow: { line: 'Wreckers\' Tide', title: 'Tidebreaker', q: [
       ['Pincers on the Shingle', 'Giant crabs pick the wrecks clean before the salvagers can. Clear the beach.', ['slay:0:12']],
@@ -1026,13 +1027,14 @@
   var QUEST_RARITY = [1, 1, 2, 3];
   var QUEST_SLOTS = ['weapon', 'chest', 'head', 'legs', 'ring', 'hands', 'feet', 'offhand', 'neck', 'ring'];
   var QUESTS = {}, QUESTLINES = {}, TITLES = {};
+  function ofTier(k, t) { return /\d$/.test(k) ? k : k + t; }
   function parseObj(spec, Z) {
     var p = spec.split(':'), k = p[0], t = Z.tier;
     if (k === 'elite') return { kind: 'elite', n: 1, nm: Z.elite.nm };
     if (k === 'level') return { kind: 'level', n: +p[1] };
     if (k === 'slay') return p[1] === '*' ? { kind: 'slay', foe: null, n: +p[2] } : { kind: 'slay', foe: +p[1], nm: Z.foes[+p[1]].nm, n: +p[2] };
-    if (k === 'gather') return { kind: 'gather', key: p[1] + t, n: +p[2] };
-    if (k === 'craft') return { kind: 'craft', key: p[1] + t, n: +p[2] };
+    if (k === 'gather') return { kind: 'gather', key: ofTier(p[1], t), n: +p[2] };
+    if (k === 'craft') return { kind: 'craft', key: ofTier(p[1], t), n: +p[2] };
     if (k === 'deliver') return { kind: 'deliver', key: p[1].charAt(0) === 'g' && /^g\d$/.test(p[1]) ? Z.goods[+p[1].slice(1)] : p[1] + t, n: +p[2] };
     throw new Error('bad quest objective ' + spec);
   }
@@ -1041,7 +1043,7 @@
     Q.q.forEach(function (row, i) {
       var id = Z.id + '_q' + (i + 1);
       QUESTS[id] = { id: id, zone: Z.id, n: i + 1, title: row[0], text: row[1], obj: row[2].map(function (s) { return parseObj(s, Z); }),
-        lvl: Math.round(Z.min + (Z.max - Z.min) * i / 3), rar: QUEST_RARITY[i], slot: QUEST_SLOTS[(zi * 4 + i) % QUEST_SLOTS.length],
+        lvl: Q.lvls ? Q.lvls[i] : Math.round(Z.min + (Z.max - Z.min) * i / 3), rar: QUEST_RARITY[i], slot: QUEST_SLOTS[(zi * 4 + i) % QUEST_SLOTS.length],
         mark: i === 1 || i === 3 ? 1 : 0, next: i + 1 < Q.q.length ? Z.id + '_q' + (i + 2) : null };
       ids.push(id);
     });

@@ -1094,7 +1094,7 @@ test('questlines: 18 zones x 4 quests with titles, text and trackable objectives
       var Q = D.QUESTS[id];
       assert.ok(Q.title && Q.text.length > 20 && Q.zone === Z.id, id);
       assert.ok(Q.obj.length >= 1 && Q.obj.length <= 3);
-      assert.strictEqual(Q.lvl, Math.round(Z.min + (Z.max - Z.min) * i / 3));
+      if (Z.id !== 'fen' && Z.id !== 'barrows') assert.strictEqual(Q.lvl, Math.round(Z.min + (Z.max - Z.min) * i / 3));
       Q.obj.forEach(function (o) {
         kinds[o.kind] = 1;
         if (o.kind === 'gather') assert.ok(D.NODES[o.key] && D.NODES[o.key].lvl <= Q.lvl, id + ' ' + o.key);
@@ -1342,6 +1342,23 @@ test('talent effects in fights: specials sooner and harder, the first strike, ma
   p = pair('hex', 'siphon', 1, 30, function (S) { S.hero.hp = A.heroStats(S).maxHp * 0.5; });
   var sp = p.map(function (x) { return first(x.E, function (e) { return e.type === 'dot'; }).heal; });
   near(sp[1] / sp[0], 1.25, 0.05);
+});
+
+test('questlines at 10-20: the quests of Fen and Barrows come one after the other, no more than 3 levels apart, in reach of evenly trained trades; a save with them open or done loads and goes on', function () {
+  var q = [], n = { fen: 0, barrows: 0 };
+  for (var id in D.QUESTS) { var Q = D.QUESTS[id]; if (Q.zone in n) { q.push(Q.lvl); assert.ok(Q.lvl >= n[Q.zone], id); n[Q.zone] = Q.lvl;
+    Q.obj.forEach(function (o) { var R = o.kind === 'gather' ? D.NODES[o.key] : o.kind === 'craft' ? D.RECIPES[o.key] : null; if (R) assert.ok(R.lvl <= 5, id + ' ' + o.key); }); } }
+  q.sort(function (a, b) { return a - b; }); assert.strictEqual(q.length, 8); assert.strictEqual(q[0], 10);
+  for (var i = 1; i < 8; i++) assert.ok(q[i] - q[i - 1] <= 3, q.join(' '));
+  assert.ok(q[7] >= 18);
+  // a save from before: fen 3 half done (its herbs then were fenwort), barrows 3 done
+  var S = hero('warden', 17, 3);
+  ['bramblewood', 'delvings'].forEach(function (z) { for (var k = 1; k < 5; k++) S.quests.done[z + '_q' + k] = 1; S.quests.lines[z] = 1; });
+  S.quests.active = { fen_q3: [7, 8], barrows_q4: [0] }; S.quests.done.fen_q1 = S.quests.done.fen_q2 = S.quests.done.barrows_q1 = S.quests.done.barrows_q2 = S.quests.done.barrows_q3 = 1;
+  var T = A.deserialize(A.serialize(S)); assert.deepStrictEqual(T.quests.active, { fen_q3: [7, 8], barrows_q4: [0] });
+  T.trades.herbalism.lvl = 5; A.setTask(T, { type: 'gather', node: 'herb2', count: 5 }); A.step(T, 60);
+  assert.ok(T.quests.done.fen_q3 && T.quests.active.fen_q4);
+  assert.strictEqual(A.questReward('fen_q4').item.ilvl, 19);
 });
 
 test('tempering: from level 12 each slot has its own rank 0-20 (+2% of the item\'s numbers, +2 health a rank, kept through item changes); costs from many trades and coins; past rank 10 Wyrdstone Shards; tools 0-10 for speed', function () {
