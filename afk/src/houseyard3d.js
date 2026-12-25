@@ -150,7 +150,7 @@
   // ---- the house from outside: its side wall with plinth, frame, a window with light behind it, the door, the eaves
   function* house(B, C, s, step, to, d, o) {
     o = o || {}; const x = s < 0 ? C.x0 : C.x1, zb = C.zb, h = C.h, stone = o.wing === 'stone', q = -s, face = -s * PI / 2;
-    yield* KIT.sideOf(B, Object.assign({}, C, { light: () => 0.9, wing: stone ? 'stone' : 'timber' }), s, to, 1, d);
+    yield* KIT.sideOf(B, Object.assign({}, C, { light: () => 0.9, inward: true, wing: stone ? 'stone' : 'timber' }), s, to, 1, d);
     // (in the wall's own frame: u along it, away from the far corner, +z out of it)
     const at = (fn) => B.at(x, 0, zb, face, fn), u = (v) => (s < 0 ? -v : v); at(() => {
       const out = [[0.4, 1.88]]; if (!stone) for (let j = 0; j < 3; j++) for (let v = 0; v < 7;) { const w = 0.28 + B.R() * 0.3; if (!out.some(([a, b]) => v + w > a && v < b)) chip(B, 'stone', w - 0.012, 0.17, u(v + w / 2), 0.09 + j * 0.18, 0.07 + B.R() * 0.02, KIT.GREY(B, 1.15), { e: 0.018 }); v += w; }
