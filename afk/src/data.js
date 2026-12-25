@@ -167,7 +167,7 @@
     // and buy orders both take from it, what the player sells goes back on it; the emptier, the dearer to buy at once (up to x e^mkScarce)
     mkStock: { ore: 200, log: 200, herb: 200, fibre: 200, fish: 200, skin: 200, bar: 80, plank: 80, leather: 80, cloth: 80, food: 60, other: 30, elixir: 10, wyrd: 2 }, mkRestock: 86400, mkScarce: 0.4,
     mkGearFair: 3, mkGearBuy: 6, mkGearOffers: 6, mkGearRefresh: 6 * 3600, mkGearTop: 1.5,
-    // guild orders: a board of ordBoard (+ standing perks) refreshed every ordRefresh realm seconds
+    // guild orders (goods of the tier the hero's own trade for them has reached, never above the hero's tier; hard ones one tier up): a board of ordBoard (+ standing perks) refreshed every ordRefresh realm seconds
     ordBoard: 4, ordRefresh: 2 * 3600, ordHard: 0.2,
     // war effort: a campaign every warCycle, warLength long, the first warFirst after the realm starts
     warFirst: 2 * 86400, warCycle: 21 * 86400, warLength: 7 * 86400, warGoalK: 0.25, warUnitsHour: 60, warBondK: 2,

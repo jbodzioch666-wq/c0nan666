@@ -1825,6 +1825,24 @@ test('guild orders: a board of 4 that refreshes on a timer; part and full delive
   assert.ok(mean(grand) > mean(plain));
 });
 
+test('guild orders ask for what the hero\'s own trades can make: the tier by the trade\'s level, at most the hero\'s; hard ones one above; a hero with untrained trades gets tier 1', function () {
+  function lvOf(o) { var k = o.key.replace(/^gem/, 'ore'), X = D.NODES[k] || D.RECIPES[k]; return { need: X.lvl, trade: X.trade }; }
+  function all(S) { var a = []; for (var k = 1; k <= 400; k++) a.push(RI.makeOrder(S, k)); return a; }
+  var S = realmGame(13); S.hero.lvl = 22; D.TRADE_IDS.forEach(function (t, i) { S.trades[t].lvl = 3 + i % 5; }); S.trades.smithing.lvl = 60;
+  all(S).forEach(function (o) {
+    var x = lvOf(o), T = D.TIERS[o.tier - 1];
+    if (!o.hard) assert.ok(x.need <= S.trades[x.trade].lvl, o.key); else assert.ok(o.tier <= 6 && (x.trade === 'smithing' || o.tier <= 3), o.key);
+    assert.ok(o.tier <= D.tierFor(22) + (o.hard ? 1 : 0) && T);
+    assert.ok(o.coins >= Math.round(o.n * D.MATS[o.key].value * 1.8) , 'pay follows the tier');
+  });
+  assert.ok(all(S).some(function (o) { return o.key === 'bar' + D.tierFor(22); }), 'a trade past the hero\'s tier: the hero\'s tier');
+  var F = realmGame(13); F.hero.lvl = 40;
+  var f = all(F); f.forEach(function (o) { assert.ok(o.tier === 1 || o.hard && o.tier === 2, o.key); if (!o.hard) assert.ok(lvOf(o).need <= 1, o.key); });
+  // the top: as before
+  var Z = realmGame(13); Z.hero.lvl = 100; D.TRADE_IDS.forEach(function (t) { Z.trades[t].lvl = 100; });
+  assert.ok(all(Z).every(function (o) { return o.tier >= 11; }));
+});
+
 test('token exchange: costs, weekly stock (resets), once-only titles and looks, bag and offline charms with caps, level gates', function () {
   var S = realmGame(15);
   S.bag.gtoken = 1000; S.bag.warbond = 1000;

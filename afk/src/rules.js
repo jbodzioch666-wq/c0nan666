@@ -2469,9 +2469,18 @@
     return v;
   }
   function orderSlots(S) { return C.ordBoard + standingPerk(S, 'slots'); }
+  // the best tier of an order's goods the hero can make or gather by the trade's own level (gems: what they mine); 0 none yet
+  function orderTier(S, kind) {
+    for (var t = D.tierFor(S.hero.lvl); t > 0; t--) {
+      var X = kind === 'gem' ? D.NODES['ore' + t] : D.NODES[kind + t] || D.RECIPES[kind + t];
+      if ((S.trades[X.trade] || { lvl: 1 }).lvl >= X.lvl) return t;   // (an old save on its way in may not have the trade yet)
+    }
+    return 0;
+  }
   function makeOrder(S, serial) {
-    var R = S.realm, seed = R.seed, pt = D.tierFor(S.hero.lvl);
-    var K = D.ORDER_KINDS[Math.floor(hr(seed, 101, serial, 0) * D.ORDER_KINDS.length)];
+    var R = S.realm, seed = R.seed, ks = D.ORDER_KINDS, ki = Math.floor(hr(seed, 101, serial, 0) * ks.length);
+    for (var g = 0; g < ks.length && !orderTier(S, ks[ki].kind); g++) ki = (ki + 1) % ks.length;   // (not even tier 1 yet: the next kind)
+    var K = ks[ki], pt = orderTier(S, K.kind);
     var x = hr(seed, 102, serial, 0), d = x < D.ORDER_DIFF[0].w ? 0 : x < D.ORDER_DIFF[0].w + D.ORDER_DIFF[1].w ? 1 : 2, Df = D.ORDER_DIFF[d];
     var hard = hr(seed, 103, serial, 0) < C.ordHard;
     var tier = clamp(pt - (hr(seed, 104, serial, 0) < 0.35 ? 1 : 0) + (hard ? 1 : 0), 1, D.TIERS.length), key = K.kind + tier;

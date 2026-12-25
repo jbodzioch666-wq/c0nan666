@@ -23,7 +23,7 @@
   var DESC = {
     realm: 'The realm you share with forty other heroes. They level, trade and race you for the realm-first titles while you are away.',
     market: 'The realm\'s market. Prices drift with the realm and move when you sell or buy a lot. Sell or buy at once, or list goods and place buy orders that fill over time (also while you are away).',
-    orders: 'The Guild of Hands pays coins, guild tokens and standing for goods made to order. Part deliveries count; the board refills every two hours.',
+    orders: 'The Guild of Hands pays coins, guild tokens and standing for goods made to order: it asks for what your own trades can make, now and then for a little more. Part deliveries count; the board refills every two hours.',
     exchange: 'Spend guild tokens and warbonds on useful things. The stock comes back at the turn of each realm week.',
     war: 'Every few weeks both factions gather goods for a war effort. Send what is wanted: every point helps your faction and moves you along your own track of crates.',
     daily: 'Three tasks a day, new at local midnight. Finish all three to keep your streak going.',
