@@ -274,11 +274,13 @@ test('Vowblade: blocks without a shield, Ore Sense ~8% second ore', function () 
   A.setTask(N, { type: 'gather', node: 'ore1' });
   assert.ok(!run(N, 600).some(function (e) { return e.type === 'gather' && e.n === 2; }));
 });
-test('Shieldwarden: merchants pay 10% more', function () {
+test('Shieldwarden: the market takes no fee', function () {
   var H = A.newGame({ cls: 'warden' }), W = A.newGame({ cls: 'vow' });
   var it = A.makeItem(H, 'helm', 3, 2);
-  assert.strictEqual(A.itemValue(H, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value * 0.8 * 1.1));   // (a helm: two bars of the mean's 2.5)
-  assert.strictEqual(A.itemValue(W, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value * 0.8));
+  assert.strictEqual(A.itemValue(H, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value * 0.8));   // (a helm: two bars of the mean's 2.5)
+  assert.strictEqual(A.marketFee(H), 0); assert.ok(A.marketFee(W) > 0);
+  // buying at once and selling at once again never pays, whatever the size
+  H.hero.lvl = 40; H.bag.bar3 = 0; [1, 5, 20, 80].forEach(function (n) { var X = A.clone(H); X.coins = 1e7; var b = A.marketBuy(X, 'bar3', n), s = A.marketSell(X, 'bar3', X.bag.bar3); assert.ok(b.ok && s.ok && s.coins < b.cost, n + ': ' + b.cost + ' -> ' + s.coins); });
 });
 
 // ---------------------------------------------------------------- loot and gear
@@ -312,15 +314,19 @@ test('gear: equip, unequip, class limits, sell, salvage, equip best', function (
   assert.strictEqual(S.items.length, 3);                          // old bow back in the bag
   assert.ok(A.unequip(S, 'weapon').ok);
   assert.strictEqual(S.gear.weapon, null);
-  var c0 = S.coins, r = A.sellItem(S, sword.id);
-  assert.ok(r.ok && S.coins === c0 + r.coins);
+  var c0 = S.coins; assert.ok(A.salvage(S, sword.id).ok); assert.strictEqual(S.coins, c0); S.bag = {};
   var helm = A.makeItem(S, 'helm', 1, 3); S.items.push(helm);
   var sv = A.salvage(S, helm.id);
   assert.strictEqual(S.bag.bar1, 1); assert.strictEqual(sv.bars, 1);   // (never as much as the two that went in)
   A.equipBest(S);
   assert.strictEqual(S.gear.weapon.base, 'bow');
-  S.bag.hide = 10; var m = A.sellMat(S, 'hide');
-  assert.strictEqual(m.coins, Math.round(D.MATS.hide.value * 10));
+});
+test('a full bag salvages what drops, no coins, nothing over the size', function () {
+  var S = A.newGame({ cls: 'warden', seed: 3 }); S.hero.lvl = 40; S.settings.autoEquip = false; A.setTask(S, { type: 'fight', zone: 'bramblewood', elite: 'only' });
+  while (S.items.length < A.bagSize(S)) S.items.push(A.makeItem(S, 'dagger', 1, 0));
+  var L = run(S, 3000).filter(function (e) { return e.type === 'loot' && e.item; }); assert.ok(L.length > 3, 'drops ' + L.length);
+  L.forEach(function (e) { assert.strictEqual(e.item.to, 'salvaged'); assert.ok(e.item.salvaged.n > 0 && S.bag[e.item.salvaged.key] >= e.item.salvaged.n); });
+  assert.strictEqual(S.items.length, A.bagSize(S));
 });
 
 // ---------------------------------------------------------------- trades
@@ -1550,7 +1556,7 @@ test('loadouts: save up to 5 (gear, talents, companion), apply in one call (miss
   assert.strictEqual(a.talents, true); assert.deepStrictEqual(S.talents.ranks, build1); assert.strictEqual(S.pet.fam, 'wolf');
   assert.ok(S.items.some(function (it) { return it.id === bow2.id; })); assert.strictEqual(S.curLoadout, 0);
   // missing gear is skipped and reported
-  A.sellItem(S, bow2.id);
+  A.salvage(S, bow2.id);
   var b = A.applyLoadout(S, 1);
   assert.deepStrictEqual(b.missing.map(function (m) { return m.slot; }), ['weapon']); assert.strictEqual(S.gear.weapon.id, bow1);
   assert.strictEqual(b.talents, true); assert.strictEqual(S.pet.fam, 'hawk');
@@ -1740,7 +1746,7 @@ test('realm feed: rival milestones, trade and faction talk by channel, determini
 });
 
 test('market: prices drift within bounds and move with the player\'s own trades; instant sell and buy with the fee; book and recent trades', function () {
-  var S = realmGame(9), base = D.MATS.bar3.value * C.mkBase;
+  var S = realmGame(9, { cls: 'vow' }), base = D.MATS.bar3.value * C.mkBase;
   var lo = Infinity, hi = 0;
   for (var d = 0; d < 30 * 24; d++) { var p = A.marketPrice(S, 'bar3', d * 3600); lo = Math.min(lo, p); hi = Math.max(hi, p); }
   assert.ok(lo >= base * 0.6 && hi <= base * 1.65, lo + '..' + hi + ' base ' + base);
@@ -1788,7 +1794,7 @@ test('market: a limited stock of everything: shared by buying at once and buy or
 });
 
 test('market: listings sell over time when competitive (live and offline), buy orders fill, cancel returns goods / coins; gear listings and offers', function () {
-  var S = realmGame(11);
+  var S = realmGame(11, { cls: 'vow' });
   S.bag.bar1 = 100; S.bag.ore1 = 100;
   var mid = A.marketPrice(S, 'bar1');
   var L1 = A.marketList(S, 'bar1', 20, Math.round(mid * 0.95 * 100) / 100);
@@ -2345,7 +2351,7 @@ test('reforging costs 5-10 minutes of income at first and about half an hour at 
     });
   });
 });
-test('a reforging offer goes with the save, lapses on the market, and a full bag never sells the piece unasked', function () {
+test('a reforging offer goes with the save, lapses on the market, and a full bag never salvages the piece unasked', function () {
   var S = rich('warden', 20, 5), it = S.gear.chest = A.makeItem(S, 'hauberk', 4, 3, 15); A.reforge(S, it.id, 1);
   var T = A.deserialize(A.serialize(S)); assert.deepStrictEqual(T.gear.chest, S.gear.chest); assert.ok(T.gear.chest.offer);
   // a much better hauberk drops into a full bag: it is worn, the old one with its offer is kept

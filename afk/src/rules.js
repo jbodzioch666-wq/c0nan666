@@ -17,7 +17,7 @@
  *   Tasks:  setTask(state, task) / queueTask(state, task) / cancelTask(state, i) / clearTasks(state)
  *           task = {type:'fight', zone, foeLvl?, foe? (index in zone.foes), elite?:'auto'|'never'|'only', count?}
  *                | {type:'gather', node, count?} | {type:'craft', recipe, count?}
- *   Gear:   equip(state, itemId, slot?) / unequip(state, slot) / sellItem / sellMat / salvage / equipBest /
+ *   Gear:   equip(state, itemId, slot?) / unequip(state, slot) / salvage / equipBest /
  *           usable(state, item) / itemStats(item, fam?) / itemValue(state, item) / itemScore(item, state?) / compareItem(state, item)
  *   Items:  useItem(state, bagKey) (food, potion, elixir); setPet(state, fam)
  *   Info:   foeDrops(zone, foe) (exact drop table), tradeCap(state), xpBonus(state), buffs(state)
@@ -216,7 +216,7 @@
   function gearWorth(it) { return D.gearAt('value', ilvlOf(it)) * D.RARITIES[it.rar].value * matUnits(it.base) / 2.5; }
   function itemValue(S, it) {
     var v = gearWorth(it);
-    return Math.max(1, Math.round(v * (S.people === 'human' ? 1 + C.humanSell : 1)));
+    return Math.max(1, Math.round(v));
   }
   function usable(S, it) {
     var B = D.BASES[it.base], cl = baseClasses(B);
@@ -911,8 +911,8 @@
     for (var c = 0; c < T.collectibles.length; c++) if (rand(S) < T.collectibles[c].chance) loot.collect.push(collect(S, E, T.collectibles[c].key));
     ev(S, E, loot);
   }
-  // put a new item in the bag (or wear it, or sell it if the bag is full); returns a view of what happened
-  // keep: a piece that is never sold by a full bag (the bag holds one more)
+  // put a new item in the bag (or wear it, or salvage it if the bag is full); returns a view of what happened
+  // keep: a piece that is never salvaged by a full bag (the bag holds one more)
   function addItem(S, E, it, keep) {
     var res = { id: it.id, name: it.name, rar: it.rar, tier: it.tier, ilvl: it.ilvl, slot: it.slot, base: it.base, to: 'bag' };
     if (it.rar >= 2) log(S, 'Found ' + D.RARITIES[it.rar].name + ' ' + it.name + '.');
@@ -926,11 +926,11 @@
         if (cur) { it = cur; keep = false; } else return res;
       }
     }
-    if (S.items.length >= bagSize(S) && !it.offer && !keep) {   // (a piece taken off with a reforging offer open is never sold unasked: the bag holds one more)
-      var v = itemValue(S, it);
-      S.coins += v; S.stats.coins += v;
-      if (res.to === 'bag') res.to = 'sold';
-      res.sold = { id: it.id, coins: v };
+    if (S.items.length >= bagSize(S) && !it.offer && !keep) {   // (a piece taken off with a reforging offer open is never salvaged unasked: the bag holds one more)
+      var sv = salvageOf(it);
+      bagAdd(S, sv.key, sv.bars); if (sv.ess) bagAdd(S, sv.essKey, sv.ess);
+      if (res.to === 'bag') res.to = 'salvaged';
+      res.salvaged = { id: it.id, key: sv.key, n: sv.bars, essKey: sv.essKey, ess: sv.ess };
       return res;
     }
     S.items.push(it);
@@ -1982,26 +1982,9 @@
     }
     return { ok: true, n: n };
   }
-  function sellItem(S, id) {
-    var i = findItem(S, id);
-    if (i < 0) return { ok: false, why: 'no item' };
-    var v = itemValue(S, S.items[i]);
-    S.items.splice(i, 1);
-    S.coins += v; S.stats.coins += v;
-    return { ok: true, coins: v };
-  }
   function matValue(S, key) {
     var M = D.MATS[key];
-    return M ? M.value * (S.people === 'human' ? 1 + C.humanSell : 1) : 0;
-  }
-  function sellMat(S, key, n) {
-    var have = S.bag[key] || 0;
-    n = n == null ? have : Math.min(have, Math.floor(n));
-    if (n <= 0) return { ok: false, why: 'none' };
-    var v = Math.round(matValue(S, key) * n);
-    bagAdd(S, key, -n);
-    S.coins += v; S.stats.coins += v;
-    return { ok: true, coins: v };
+    return M ? M.value : 0;
   }
   var SALVAGE_MAT = { ore: 'bar', wood: 'plank', lea: 'leather', fibre: 'cloth', gem: 'gem' };
   // salvage: the item's refined material (bars for metal, planks, leather, cloth, gems) and essences of its tier
@@ -2600,7 +2583,7 @@
     var f = clamp(walk * dem * Math.exp(mkPress(S, key)), C.mkMin, C.mkMax);
     return Math.round(Math.max(1, M.value) * C.mkBase * f * 100) / 100;
   }
-  function mkFee(S) { return Math.max(0, C.mkFee + standingPerk(S, 'fee')); }
+  function mkFee(S) { return S.people === 'human' ? 0 : Math.max(0, C.mkFee + standingPerk(S, 'fee')); }
   function mkHist(S, o) { var H = S.realm.market.hist; o.t = S.realm.t; H.push(o); if (H.length > 30) H.splice(0, H.length - 30); }
   function mkOpen(S) { var M = S.realm.market; return M.listings.length + M.buys.length + M.gear.length; }
   function marketView(S, key) {
@@ -3451,7 +3434,7 @@
     newGame: newGame, step: step, view: view, heroStats: heroStats, offline: offline,
     serialize: serialize, deserialize: deserialize, migrate: migrate,
     setTask: setTask, queueTask: queueTask, cancelTask: cancelTask, clearTasks: clearTasks,
-    equip: equip, unequip: unequip, equipBest: equipBest, sellItem: sellItem, sellMat: sellMat, salvage: salvage, salvageOf: salvageOf, gearWorth: gearWorth,
+    equip: equip, unequip: unequip, equipBest: equipBest, salvage: salvage, salvageOf: salvageOf, gearWorth: gearWorth, gearFair: gearFair,
     usable: usable, itemStats: itemStats, itemValue: itemValue, itemScore: itemScore, compareItem: compareItem, heroDps: heroDps, matValue: matValue, gearSlotFor: gearSlotFor,
     makeItem: makeItem, rollGear: rollGear, recipeXp: recipeXp, foeDrops: foeDrops, makeFoe: makeFoe,
     useItem: useItem, setPet: setPet, buffs: buffs, tradeCap: tradeCap, xpBonus: xpBonus,

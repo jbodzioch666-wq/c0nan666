@@ -65,7 +65,7 @@ the class. What was the race's bonus is part of the kit (last in each line; the 
 
 The Hearthward Compact:
 - **Shieldwarden** (`warden`, Human; Fighter, sword + shield, plate): HP x1.20 x1.04, power +4%, takes 12% less; every 4th swing Shield Slam x1.8
-  that staggers; blocks. Haggler: merchants pay 10% more.
+  that staggers; blocks. Haggler: the market takes no fee from him.
 - **Vowblade** (`vow`, Dwarf; Paladin, warhammer + shield, plate): Vow of Mercy heals 8% of damage dealt; Aegis: once a fight,
   below 40% health, a ward soaks 25% of health; every 5th swing Judgement x2.2; blocks, +5% block. Ore Sense: 8% second ore.
 - **Pyromancer** (`pyro`, Gnome; Wizard, staff + censer, cloth): HP x0.90; 8-mana casts; Kindling +6%/cast (5); every 5th cast
@@ -122,7 +122,7 @@ The Thornmarch Covenant:
 - `foeDrops(zone, foe)` is the exact table (coins, goods, gear chance, rarity weights, slot shares, ilvl, essence,
   collectibles); `rollLoot` uses it. Normal foes 6% gear, elites 75% (Fine+), rares 100% (Superior+). Essences
   25% (elites 100%; 4% and 50% until 2026-12-24); salvage gives the family's material and essences by rarity.
-- **Worth and salvage** (2026-12-24): `gearWorth(it)` = value of the item level x rarity x its units of material / 2.5 (merchant, market's fair price, gear offers); `salvageOf(it)` gives back less than went in (a piece of one bar: one raw ore,
+- **Worth and salvage** (2026-12-24): `gearWorth(it)` = value of the item level x rarity x its units of material / 2.5 (`gearFair` = 3 x that, shown as Market value on every gear card and tooltip; gear offers 6 x); `salvageOf(it)` gives back less than went in (a piece of one bar: one raw ore,
   log, hide or fibre).
 - **Collectibles** (`state.collection {key: {n, first}}`): each zone's trophy (elite 0.5%) and mount (any foe
   0.0002%, elite 0.002%, rare 2%), and each rare beast's trophy (25%).
@@ -244,7 +244,7 @@ floor(L / 5) collectibles for the Trophy Hall; all quest and questline XP counte
 - `D.coinHour(L)` = 380 (2 + 1.5 L)(1 + 0.01 L): coins an hour of fights with all gear and zone goods sold (within a fifth of what was measured at 15-90); both prices hang on it.
 - **Reforging**: one bonus of a worn or carried piece (Superior 1, Heroic 2, Mythic 3; Fine has none) is drawn anew as `makeItem` draws it (any kind its other bonuses do not have, the same range for its item level). The new one is an offer
   to take or leave, the coins are gone either way. Price: 0.125 h of `coinHour(item level)` x 0.75 / 1 / 1.3 by rarity x (1 + 0.5 a try before on this piece, at most 4). On the item: `rf` (tries), `offer {i, aff}`, absent = none. Worth, price and
-  salvage do not change. A piece with an open offer is never junk, never in "all", never sold by a full bag (the bag holds one more), and asked about once more before Sell, Salvage or List; the offer lapses with the sale or the listing.
+  salvage do not change. A piece with an open offer is never junk, never in "all", never salvaged by a full bag (the bag holds one more), and asked about once more before Salvage or List; the offer lapses with the listing.
 - **Lessons**: `D.MASTERS[trade]` teaches half an hour of the trade's own work at its level (`tradeXpHour`: best recipe or node, the level's best tool, the time for its goods counted) for 25 minutes of `coinHour(hero level)`; three a real day over
   all trades (`dayKey`), none at the trade cap. `state.lessons {day, n}`, absent = none. No 'tradeXp' event (that stands for work done), no quest, daily or stats progress.
 - Page: **Reforge** in the item popover turns it into the reforging panel (`popAt.rf`, `reforgePop`, `flipPop`); a tile whose piece has an open offer shows "!". **Lessons** line on every trade page under the XP bar (`lessonLine`).
@@ -307,7 +307,8 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   minute x 1.5 at the bid or below, x1 at the mid, 0 at 1.25 x mid; buy orders (coins held) fill the same way
   down to 0.85 x mid; 10 open at once; both fill offline. Gear: list an item (sells after 0.5-2 h at up to the fair
   price 3 x value, slower up to 1.5 x fair, never above); 6 gear offers of the hero's level (Fine+, one from the rare
-  table) at 6 x value, new every 6 realm hours. The merchant stays.
+  table) at 6 x value, new every 6 realm hours. **No merchant** (2026-12-25, the user): gear is salvaged or listed; a drop
+  into a full bag is salvaged (`item.to` 'salvaged', `item.salvaged`); "merchant value" below is only the plain value.
 - **Guild orders** (the Guild of Hands): a board of 4 (+1 at standing 3 and 6), refilled every 2 realm hours;
   each asks N of a bag kind (bars, planks, leather, cloth, food, dishes, draughts, ore, logs, herbs, fish, hides,
   gems, elixirs) of the tier the hero's own trade for it has reached, at most the hero's (2026-12-24; gems: Mining; a kind not even makeable at tier 1 is skipped)
@@ -356,7 +357,7 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   chance a kill (normal / elite / rare) with the tier's levels and zones, slot and classes.
 - **Balance**: none of this feeds hero XP or fight numbers; `balance.js --quick` gives a byte-identical table
   (2026-12-20). Tokens buy convenience and small items (a few elixir hours a week, up to 4 shards a week, bag and
-  away charms). The market pays 1.5 x merchant value, so selling there gives more coins than the merchant.
+  away charms). The market pays 1.5 x merchant value.
 
 ### Screen
 
@@ -454,8 +455,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   - Hero adds a title chooser (`setTitle`), a talents line, tool tempering ranks.
   - Trade pages: the tool line shows its tempering rank (+N) and a Temper line (next rank, cost with have-counts or
     the hero level it opens at); talent and house speed-ups for the trade.
-  - Market has two tabs (`st8.mk.tab`, 2026-12-24, the user: the Merchant page is merged into it): **Trade** (the market) and **Quick sell** (ui.js `quickSell`): gear only (the user, 2026-12-25): Sell junk,
-    Sell / Salvage all gear, one by one; materials are sold on Trade only (a bag card has Market, no Sell); burnt food is worth nothing anywhere. `ui.page('merchant')` opens it there. Records (state.stats with quests, every trade's level).
+  - Market is one page (no merchant, no quick sell since 2026-12-25): goods, your orders, gear offers and all the bag's gear to list. A material's bag card has Market, no Sell; burnt food is worth nothing anywhere. Records (state.stats with quests, every trade's level).
 - **Right column**: icon tabs Bag (help line with total value, rarity legend, gear tiles (rings: Wear left / right),
   materials in groups with group chips: Food and drink, Ore and bars, Wood, Herbs and cloth, Fish, Hides and
   leather, Gems and essences, Goods, Junk; a click opens a popover with stats and the worn compare and Equip / Sell
@@ -468,7 +468,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   gone), pieces / missing / talent points / auto use; the last apply's report with missing pieces; three
   auto-switch selects for fighting, gathering, crafting), Abilities (the 8 class kits: how often each fires,
   live counters in a fight: next special, kindling, hex left, ward, Aegis used, sundered, rage, companion).
-- **Sell all gear / Salvage all gear** (2026-12-24, the user: "just for gear"): in the Bag over the gear and on the market's Quick sell. Every piece in the bag but those of a saved loadout (`inSet`: never junk either); never materials, food or
+- **Salvage junk / Salvage all gear** (2026-12-24, 2026-12-25): in the Bag over the gear. Every piece in the bag but those of a saved loadout (`inSet`: never junk either); never materials, food or
   worn gear. The first click asks (count, coins, how many are better than what is worn); only the pieces there at that click go, a drop in between stays. Test `bulk-gear`.
 - **The head slot's switch** (2026-12-22, the user): a small button under the head slot. A class whose set has a hood (the Stalker) shows "Hood up" / "Hood down", usable with the
   slot empty too, down until the hero chooses; a class with a helm shows "Hide headgear" / "Show headgear" while a head piece is worn; a class with neither has no button. Looks
@@ -479,7 +479,7 @@ Every name, perk, zone, trade, slot and tier on screen comes from data.js; ui.js
   hearth. A room's card under the mouse for 0.22 s, a click on it, the arrows at the banner's top right or the left / right keys take the picture to that
   room (`ui.placeSpot('house', id)`, `ui.placeStep(+-1)`); the card in view is outlined (`.room.seen`). Build / Raise turns the camera there and the new
   pieces come in one after another with dust and a warm glint. Below hero level 10: boards across the front, dust sheets, "Opens at hero level 10".
-- **The realm in 3D** (2026-12-22): the realm pages show a place in the banner, as the House page does: Market the market street (Quick sell its last stall), Guild Orders, Daily Tasks and
+- **The realm in 3D** (2026-12-22): the realm pages show a place in the banner, as the House page does: Market the market street, Guild Orders, Daily Tasks and
   Exchange the guild hall, War Effort the war camp, Realm, Leaderboards, Achievements, Titles, Collection, Record Book and Item Guide the great hall. Each follows the save (Files: `realm3d.js`).
 - **Log** (v4): tabs All, General, Trade, Faction (the realm's channels, read from `realmFeed` so they are full after a
   reload; rival names bold), Combat, Loot, Trades, Your story; on phone a select. A "N heroes active" pill (click:
@@ -1283,7 +1283,7 @@ temperLvlFor(r), temperToolLvlFor(r), roomCost(id, k)) and
   `tradeCap(state)`, `actionTime(state, trade, lvl)`, `foeDrops(zone|id, foe) -> {kind, coins, goods [{key,
   chance}], gear {chance, ilvl, rarity [5], slots {slot: share}}, ess {key, chance}, collectibles [{key, chance}]}`.
 - Gear: `equip(state, id, slot?)` (rings pick ring1/ring2), `unequip(state, slot | 'ring')`, `equipBest`,
-  `sellItem`, `sellMat`, `salvage(id) -> {bars, key, ess, essKey}`, `usable`, `itemStats(it, fam?)`,
+  `salvage(id) -> {bars, key, ess, essKey}`, `usable`, `itemStats(it, fam?)`,
   `itemScore(it, state?)`, `itemValue`, `makeItem(state, base, tier, rar, ilvl?)`, `rollGear(state, zone, kind,
   ilvl)`. Items: `{id, base, slot, tier, ilvl, fam, rar, name, aff}`.
 - Other: `useItem(state, key)` (food, potion or elixir; why: none|full health|level|stronger active|cannot use), `setPet(state, fam)`

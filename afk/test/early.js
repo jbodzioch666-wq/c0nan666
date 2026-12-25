@@ -43,7 +43,7 @@ function earn(P, k, fn) { var c = P.S.coins, r = fn(), d = P.S.coins - c; if (d 
 function scan(P, E) {
   var S = P.S, L = S.hero.lvl;
   E.forEach(function (e) {
-    if (e.type === 'loot') { P.src.kills = (P.src.kills || 0) + e.coins; if (e.item && e.item.sold) P.bagSold++; }
+    if (e.type === 'loot') { P.src.kills = (P.src.kills || 0) + e.coins; if (e.item && e.item.salvaged) P.bagSold++; }
     else if (e.type === 'guide') { P.src.guide = (P.src.guide || 0) + e.reward; P.guideAt.push(e.id + ' ' + f(P.t / 60, 0) + 'm'); }
     else if (e.type === 'questDone') { P.src.quests = (P.src.quests || 0) + e.coins; P.quests[e.id] = { lvl: L, t: P.t }; }
     else if (e.type === 'questlineDone') P.src.quests += e.coins;
@@ -177,7 +177,7 @@ function chores(P) {
     if (!P.orders.seen[o.id]) { P.orders.seen[o.id] = 1; var h = o.hard ? 'hard' : 'n', X = D.NODES[o.key.replace(/^gem/, 'ore')] || D.RECIPES[o.key]; P.orders[h]++; if (S.trades[X.trade].lvl < X.lvl) P.orders[o.hard ? 'hardCannot' : 'cannot']++; }
     if (o.have >= o.left && !(D.FOODS[o.key] && foods(S) < o.left + 15)) { var r = earn(P, 'orders', function () { return A.fillOrder(S, o.id); }); if (r.done) { P.orders.filled++; if (S.hero.lvl >= 20) P.orderTok += r.tokens; } }
   });
-  if (S.items.length > 25) S.items.slice().forEach(function (it) { earn(P, 'gear sold', function () { return A.sellItem(S, it.id); }); });
+  if (S.items.length > 25) S.items.slice().sort(function (a, b) { return A.gearWorth(b) - A.gearWorth(a); }).forEach(function (it) { var g = A.marketListGear(S, it.id, Math.max(1, Math.round(A.gearWorth(it) * D.CONST.mkGearFair))); if (!g.ok) A.salvage(S, it.id); });
   wants(S).forEach(function (w) {
     var buy = {}, sum = w.cost.coins, ok = true, k;
     for (k in w.cost.ins) { var miss = w.cost.ins[k] - (S.bag[k] || 0); if (miss > 0) { var mq = A.marketQuote(S, k, miss); if (!mq || mq.n < miss) ok = false; else { buy[k] = miss; sum += mq.cost; } } }
@@ -257,7 +257,7 @@ function table(ps, name) {
   });
   function sum(key) { var o = {}; ps.forEach(function (P) { for (var k in P[key]) o[k] = (o[k] || 0) + P[key][k] / ps.length; }); return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 12).map(function (k) { return k + ' ' + f(o[k], o[k] < 10 ? 1 : 0); }).join(', '); }
   console.log('coins from: ' + sum('src') + '\nspent on: ' + sum('spent') + '\nbeaten by / refused (a hero): ' + sum('stops'));
-  console.log('fighting with no food: ' + f(mean(ps.map(function (P) { return 100 * P.noFood / Math.max(1, P.fightT); })), 0) + '% of the fight time; gear sold by a full bag: ' + f(mean(ps.map(function (P) { return P.bagSold; }))));
+  console.log('fighting with no food: ' + f(mean(ps.map(function (P) { return 100 * P.noFood / Math.max(1, P.fightT); })), 0) + '% of the fight time; gear salvaged by a full bag: ' + f(mean(ps.map(function (P) { return P.bagSold; }))));
   if (ps[0].kind === 'full' && SINKS) console.log('lessons taken ' + f(mean(ps.map(function (P) { return P.lessons || 0; }))) + ', bonuses reforged ' + f(mean(ps.map(function (P) { return P.tries || 0; }))));
   if (ps[0].kind === 'full') console.log('orders: ' + share('n', 'cannot') + ', hard ones ' + share('hard', 'hardCannot') + ', ' + f(mean(ps.map(function (P) { return P.orders.filled; })), 0) + ' filled\nhours from level 10 with no quest to work on: ' + gaps('gapDo') + '; that is ' + f(mean(ps.map(function (P) { var s = 0; for (var L in P.gapDo) if (+L >= 10) s += P.gapDo[L]; return 100 * s / 3600 / (P.t / 3600 - P.at[10]); })), 0) + '% of them; the longest wait begun at ' +
     Object.keys(ps[0].longest).filter(function (b) { return +b >= 10 && +b < TO; }).map(function (b) { return b + '-' + (+b + 10) + ': ' + f(mean(ps.map(function (P) { return (P.longest[b] || 0) / 3600; }))) + ' h'; }).join(', '));

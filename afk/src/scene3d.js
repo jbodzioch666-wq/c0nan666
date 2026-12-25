@@ -807,7 +807,7 @@
               if (SN && ev.item) SN.play(ev.item.fam === 'metal' || /sword|dagger|mace|hammer|axe|ring|amulet/.test(ev.item.base) ? 'get_metal' : 'get_soft', { pan: 0.2, delay: 0.5 });
               var gl = o.text ? o.text({ type: 'lootGoods', goods: ev.goods, goodsList: ev.goodsList, ess: ev.ess }) : null;
               if (gl) later(Tm + 0.25, function () { float(p, gl, 'gain', { jx: 0.15, dy: -24 }); });
-              if (ev.item) later(Tm + 0.5, function () { float(p, ev.item.name + (ev.item.to === 'worn' ? ' (worn)' : ev.item.to === 'sold' ? ' (sold)' : ''), 'item r' + ev.item.rar, { life: 2.2, rise: 60, jx: 0 }); BU.burst(p.x, 0.3, p.z, 0xffe7a0, 24, 0.8); });
+              if (ev.item) later(Tm + 0.5, function () { float(p, ev.item.name + (ev.item.to === 'worn' ? ' (worn)' : ev.item.to === 'salvaged' ? ' (salvaged)' : ''), 'item r' + ev.item.rar, { life: 2.2, rise: 60, jx: 0 }); BU.burst(p.x, 0.3, p.z, 0xffe7a0, 24, 0.8); });
             });
           })(e, corpses[corpses.length - 1] || null, last.death || Tm);
           break;

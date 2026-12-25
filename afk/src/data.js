@@ -86,7 +86,7 @@
     hexCost: 6, hexShare: 0.25, hexTime: 5, spiritInterval: 3.0, spiritShare: 0.35, siphonShare: 0.30,
     // the rest of the class kits, by the class's people (warden human, vow dwarf, reaver orc, stalker woodelf, pyro gnome,
     // purse halfling, hex tiefling, lantern dragonborn)
-    humanHp: 0.04, humanPow: 0.04, humanSell: 0.10,
+    humanHp: 0.04, humanPow: 0.04,
     dwarfBlock: 0.05, dwarfOre: 0.08,
     orcRageBelow: 0.30, orcRage: 0.15, orcRest: 0.40, orcSkin: 0.08,
     elfEva: 0.05, elfHerb: 0.08,
@@ -178,7 +178,7 @@
     dailyCount: 3, dailyCoins: 20, dailyStreakMax: 7,
 
     // ---- uses for coins without end (2026-12-24) ----
-    // what a hero of level L earns in an hour of fights, all gear and zone goods sold: coinHour x (2 + 1.5 L) x (1 + coinHourL L), within a fifth of what was measured
+    // what a hero of level L earns in an hour of fights, all gear and zone goods at their plain value: coinHour x (2 + 1.5 L) x (1 + coinHourL L), within a fifth of what was measured
     // (15: 9500, 20: 15600, 40: 29500, 60: 60000, 90: 110000)
     coinHour: 380, coinHourL: 0.01,
     // reforging one bonus of a piece: rfHours of that income at the item's level x rfRar[rarity] x (1 + rfStep a try before on this piece, at most rfTop)
@@ -350,7 +350,7 @@
   var CLASSES = {
     warden:  { id: 'warden', name: 'Shieldwarden', look: 'Fighter', weapon: 'sword', offhand: 'shield', fam: 'metal', hp: 1.20, pow: 1, dmg: 1.41, people: 'human',
       role: 'Sword and shield', line: 'Stands in front and takes the blows.',
-      perks: ['+25% health, +4% power, takes 12% less damage', 'Every 4th swing is a Shield Slam: x1.8 damage, staggers the foe', 'Can raise a shield to block', 'Haggler: merchants pay 10% more'] },
+      perks: ['+25% health, +4% power, takes 12% less damage', 'Every 4th swing is a Shield Slam: x1.8 damage, staggers the foe', 'Can raise a shield to block', 'Haggler: the market takes no fee from you'] },
     purse:   { id: 'purse', name: 'Cutpurse', look: 'Rogue', weapon: 'dagger', offhand: 'dirk', fam: 'hide', hp: 1.00, pow: 1, dmg: 1.00, people: 'halfling',
       role: 'Twin daggers', line: 'Quick blades, lucky strikes, open veins.',
       perks: ['+15% critical chance', 'Twin Knives: the off-hand dirk strikes on its own rhythm for 40%', 'The first strike of every fight crits; every 3rd hit bleeds', 'Well Fed: food and potions heal 25% more', 'Hearth Cook: burns food half as often'] },

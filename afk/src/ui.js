@@ -14,7 +14,7 @@
  *   ui.frame(view)        top bar, task card bars (every frame); nav, guide, page, bag redraw only when what they show changed
  *   ui.events(list)       the rules' events: lines in the log dock, "!" markers on the nav
  *   ui.page(name)         a trade id (mining ... jewelcrafting) | 'combat' | 'quests' | 'talents' | 'hero' | 'collection' | 'house' |
- *                         the realm pages (realmui.js): 'realm' | 'market' (tabs Trade and Quick sell; 'merchant' opens it at Quick sell) | 'orders' | 'exchange' | 'war' | 'daily' |
+ *                         the realm pages (realmui.js): 'realm' | 'market' | 'orders' | 'exchange' | 'war' | 'daily' |
  *                         'achievements' | 'titles' | 'records' | 'guide' | 'leaderboards'
  *   ui.invTab(name)       'bag' | 'equipment' | 'loadouts' | 'abilities'
  *   ui.logTab(name)       'all' | 'general' | 'trade' | 'faction' (the realm's channels) | 'combat' | 'loot' | 'trades' | 'story'
@@ -276,7 +276,7 @@
       esc: esc, fmt: fmt, kv: kv, bar: bar, pct: pct, chance: chance, matIcon: matIcon, matName: matName, coinIcon: coinIcon, ico: ico, iconUrl: iconUrl, pageHead: pageHead,
       st8: st8, game: game, ui: ui, toast: toast, modal: modal, closePop: closePop, el: el, cap: cap, capWords: capWords, initials: initials, groupOf: groupOf, BAG_GROUPS: BAG_GROUPS,
       KIND_ORDER: KIND_ORDER, itemIcon: itemIcon, baseIcon: baseIcon, RARITY: RARITY, SLOT_NAME: SLOT_NAME, itemStatLines: itemStatLines, zoneName: zoneName,
-      titleSource: titleSource, statsHtml: statsHtml, tipOf: tipOfItem, fmtTime: fmtTime, quickSell: quickSell, quickSig: function (S) { return S.items.map(itSig).join(',') + gearSig(S) + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts); }, foundIn: foundIn, foundFrom: foundFrom
+      titleSource: titleSource, statsHtml: statsHtml, tipOf: tipOfItem, fmtTime: fmtTime, foundIn: foundIn, foundFrom: foundFrom
     }) : null;
     ui.rx = RX;
     if ($('#tTokIco')) $('#tTokIco').innerHTML = matIcon('gtoken', 'sm');
@@ -482,7 +482,7 @@
       return null;
     };
     ui.page = function (name) {
-      st8.bulk = null; if (name === 'merchant') { name = 'market'; st8.mk.tab = 'quick'; }   // (the merchant is the market page's Quick sell)
+      st8.bulk = null;
       if (!PAGE_NAME[name]) return;
       st8.page = name; st8.placeOff = null; st8.show = {}; st8.showAt = performance.now(); delete marks[name]; sig.nav = ''; sig.page = ''; el.page.scrollTop = 0; closePop();
       st8.viewAt = Date.now();   // (the scene shows this page's place for a while: ui.viewPlace)
@@ -1218,47 +1218,30 @@
       return h + '</div>';
     }
 
-    // the merchant (the market page's Quick sell) and records ------------------------------------------------------------------------------
+    // the bag's groups ------------------------------------------------------------------------------
     function bagKeys(S) { return Object.keys(S.bag).filter(function (k) { return S.bag[k] > 0; }).sort(function (a, b) { return KIND_ORDER.indexOf(matKind(a)) - KIND_ORDER.indexOf(matKind(b)) || ((D.MATS[a] && D.MATS[a].tier) || 0) - ((D.MATS[b] && D.MATS[b].tier) || 0) || (a < b ? -1 : 1); }); }
-    // (gear only, the user 2026-12-25: materials are sold on Trade)
-    function quickSell(S) {
-      var h = S.people === 'human' ? '<p class="notice">Haggler: the merchant pays you ' + pct(C.humanSell) + ' more.</p>' : '';
-      var junk = S.items.filter(isJunk.bind(null, S)), jv = 0; junk.forEach(function (it) { jv += A.itemValue(S, it); });
-      h += '<h3>Gear <small>' + S.items.length + ' in the bag</small></h3><div class="row">' +
-        '<button class="btn sm" data-act="sellJunk"' + (junk.length ? '' : ' disabled') + '>Sell junk (' + junk.length + ') for ' + fmt(jv) + '</button>' +
-        '<small>Junk: gear you cannot use, or worse than what you wear.</small></div>' + (S.items.length ? bulkHtml(S) : '');
-      if (S.items.length) {
-        h += '<table class="tbl merch">';
-        S.items.slice().sort(function (a, b) { return A.itemScore(a) - A.itemScore(b); }).forEach(function (it) {
-          h += '<tr><td><span class="inl">' + itemIcon(it, 'sm') + '<span class="it r' + it.rar + '" data-item="' + it.id + '">' + esc(it.name) + '</span></span></td><td>' + RARITY[it.rar] + ' <small>ilvl ' + (it.ilvl || D.TIERS[it.tier - 1].lvl) + '</small>' + (isJunk(S, it) ? ' <small class="tag dim">junk</small>' : '') + '</td>' +
-            '<td class="a"><button class="btn xs ghost" data-act="sell" data-id="' + it.id + '">Sell ' + fmt(A.itemValue(S, it)) + '</button> <button class="btn xs ghost" data-act="salvage" data-id="' + it.id + '">Salvage</button></td></tr>';
-        });
-        h += '</table>';
-      }
-      return h;
-    }
     function groupOf(kind) { for (var i = 0; i < BAG_GROUPS.length; i++) if (BAG_GROUPS[i][2].indexOf(kind) >= 0) return BAG_GROUPS[i][0]; return 'goods'; }
     function groupName(g) { for (var i = 0; i < BAG_GROUPS.length; i++) if (BAG_GROUPS[i][0] === g) return BAG_GROUPS[i][1]; return g; }
     // a piece of a saved loadout: never junk, never in "all"
     function inSet(S, it) { return (S.loadouts || []).some(function (lo) { for (var sl in lo.gear) if (lo.gear[sl] === it.id) return true; return false; }); }
-    // Sell all / Salvage all: every piece in the bag but those of a saved loadout. The first click asks and remembers the pieces, so a drop that comes in between is not taken along (st8.bulk {kind, ids})
+    // Salvage all / junk: every piece in the bag (or the junk) but those of a saved loadout. The first click asks and remembers the pieces, so a drop that comes in between is not taken along (st8.bulk {kind, ids})
     function bulkItems(S) { return S.items.filter(function (it) { return !it.offer && (st8.bulk ? st8.bulk.ids.indexOf(it.id) >= 0 : !inSet(S, it)); }); }   // (nor a piece with a reforging offer open)
     function bulkHtml(S) {
-      var L = bulkItems(S), n = L.length, v = 0; L.forEach(function (it) { v += A.itemValue(S, it); });
+      var L = bulkItems(S), n = L.length;
       if (st8.bulk && n) {
-        var up = L.filter(function (it) { return A.usable(S, it) && A.compareItem(S, it).d > SAME; }).length, sell = st8.bulk.kind === 'sell';
-        return '<div class="row bulk"><span>' + (sell ? 'Sell ' : 'Salvage ') + n + (n === 1 ? ' piece' : ' pieces') + (sell ? ' for <b>' + fmt(v) + '</b> coins' : ' into materials') + '?' + (up ? ' <b class="warn">' + up + (up === 1 ? ' is' : ' are') + ' better than what you wear.</b>' : '') + '</span>' +
-          '<button class="btn sm danger" data-act="bulkYes">' + (sell ? 'Yes, sell all' : 'Yes, salvage all') + '</button><button class="btn sm ghost" data-act="bulkNo">Keep them</button></div>';
+        var up = L.filter(function (it) { return A.usable(S, it) && A.compareItem(S, it).d > SAME; }).length;
+        return '<div class="row bulk"><span>Salvage ' + n + (n === 1 ? ' piece' : ' pieces') + ' into materials?' + (up ? ' <b class="warn">' + up + (up === 1 ? ' is' : ' are') + ' better than what you wear.</b>' : '') + '</span>' +
+          '<button class="btn sm danger" data-act="bulkYes">Yes, salvage ' + (n === 1 ? 'it' : 'them') + '</button><button class="btn sm ghost" data-act="bulkNo">Keep them</button></div>';
       }
-      var open = S.items.filter(function (it) { return it.offer; }).length, kept = S.items.length - n - open, dis = n ? '' : ' disabled';
-      return '<div class="row bulk"><button class="btn sm" data-act="bulk" data-k="sell"' + dis + '>Sell all gear (' + n + ')</button><button class="btn sm" data-act="bulk" data-k="salvage"' + dis + '>Salvage all gear (' + n + ')</button>' +
+      var open = S.items.filter(function (it) { return it.offer; }).length, kept = S.items.length - n - open, junk = S.items.filter(isJunk.bind(null, S)).length;
+      return '<div class="row bulk"><button class="btn sm" data-act="bulk" data-k="junk" title="Gear you cannot use, or worse than what you wear"' + (junk ? '' : ' disabled') + '>Salvage junk (' + junk + ')</button><button class="btn sm" data-act="bulk" data-k="all"' + (n ? '' : ' disabled') + '>Salvage all gear (' + n + ')</button>' +
         (kept && !st8.bulk ? '<small>' + kept + (kept === 1 ? ' piece of your loadouts stays' : ' pieces of your loadouts stay') + '.</small>' : '') + (open ? '<small>' + open + (open === 1 ? ' piece' : ' pieces') + ' with a new bonus to choose stay' + (open === 1 ? 's' : '') + '.</small>' : '') + '</div>';
     }
     function bulkDo(S) {
-      var sell = st8.bulk.kind === 'sell', L = bulkItems(S), c = 0, got = {}; st8.bulk = null;
-      L.forEach(function (it) { if (sell) { c += A.sellItem(S, it.id).coins || 0; return; } var r = A.salvage(S, it.id); if (!r.ok) return; got[r.key] = (got[r.key] || 0) + r.bars; if (r.essKey) got[r.essKey] = (got[r.essKey] || 0) + r.ess; });
+      var L = bulkItems(S), got = {}; st8.bulk = null;
+      L.forEach(function (it) { var r = A.salvage(S, it.id); if (!r.ok) return; got[r.key] = (got[r.key] || 0) + r.bars; if (r.essKey) got[r.essKey] = (got[r.essKey] || 0) + r.ess; });
       var K = Object.keys(got).sort(function (a, b) { return got[b] - got[a]; }), t = K.slice(0, 4).map(function (k) { return got[k] + ' ' + matName(k); }).join(', ') + (K.length > 4 ? ' and ' + (K.length - 4) + ' more kinds' : '');
-      return { ok: true, text: sell ? 'Sold ' + L.length + ' for ' + fmt(c) + ' coins.' : 'Salvaged ' + L.length + ': ' + t + '.' };
+      return { ok: true, text: 'Salvaged ' + L.length + ': ' + t + '.' };
     }
     function isJunk(S, it) {
       if (inSet(S, it) || it.offer) return false;
@@ -1316,8 +1299,7 @@
     function offBadge(it) { return it.offer ? '<span class="offb" title="A new bonus waits for your choice">!</span>' : ''; }
     function bagHtml(S) {
       var items = S.items.slice().sort(function (a, b) { return D.SLOTS.indexOf(a.slot === 'ring' ? 'ring1' : a.slot) - D.SLOTS.indexOf(b.slot === 'ring' ? 'ring1' : b.slot) || A.itemScore(b) - A.itemScore(a); });
-      var worth = 0; S.items.forEach(function (it) { worth += A.itemValue(S, it); }); for (var k in S.bag) worth += A.matValue(S, k) * S.bag[k];
-      var h = '<h2>Bag</h2><p class="hint">Click an item to wear, use or sell it. Plain value of everything: <b>' + fmt(worth) + '</b> coins. Bag: ' + S.items.length + ' of ' + A.bagSize(S) + '.</p>' +
+      var h = '<h2>Bag</h2><p class="hint">Click an item to wear, use, salvage or list it on the market. Bag: ' + S.items.length + ' of ' + A.bagSize(S) + '.</p>' +
         '<div class="legend">' + RARITY.map(function (r, i) { return '<span class="r' + i + 'c"><i style="background:var(--r' + i + ')"></i>' + r + '</span>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn sm" data-act="equipBest">Wear the best</button><label class="tog"><input type="checkbox" data-act="auto"' + (S.settings.autoEquip ? ' checked' : '') + '> Auto-wear better drops</label></div>';
       h += '<h3>Gear</h3>' + (S.items.length ? bulkHtml(S) : '') + '<div class="grid">';
@@ -1434,7 +1416,7 @@
           h += abil('Shield Slam', 'every ' + ord(C.slamEvery) + ' swing', 'x' + C.slamMult + ' damage; a hit delays the foe\'s next swing by ' + C.slamDelay + ' s.', fighting ? nextIn(f.swings, C.slamEvery, 'swing') : '');
           h += abil('Bulwark', 'always', '+' + pct(C.wardenHp * (1 + C.humanHp) - 1) + ' health, +' + pct(C.humanPow) + ' power, ' + pct(1 - C.wardenTaken) + ' less damage taken.');
           h += abil('Shield block', 'each hit taken', pct(st.block, 1) + ' chance to block ' + pct(C.blockReduce) + ' of a hit.');
-          h += abil('Haggler', 'each sale', 'Merchants pay ' + pct(C.humanSell) + ' more.');
+          h += abil('Haggler', 'each sale', 'The market takes no fee from you.');
           break;
         case 'purse':
           h += abil('Opening Strike', 'first strike', 'The first strike of every fight crits and cannot miss.', fighting ? (f.first ? 'Ready' : 'Used this fight') : '');
@@ -1521,15 +1503,14 @@
         else h += '<div class="worn">Nothing worn in this slot.</div>';
       }
       var need = D.TIERS[it.tier - 1].lvl, use = A.usable(S, it);
-      h += '<div class="tf">Needs level ' + need + (cl && cl.indexOf(S.cls) < 0 ? ' \u00b7 not your class' : '') + ' \u00b7 sells for ' + fmt(A.itemValue(S, it)) + ' coins</div><div class="row">';
+      h += '<div class="tf">Needs level ' + need + (cl && cl.indexOf(S.cls) < 0 ? ' \u00b7 not your class' : '') + '</div>' + (S.realm ? '<div class="mval">' + coinIcon() + ' Market value <b>' + fmt(A.gearFair(S, it)) + '</b></div>' : '') + '<div class="row">';
       var sv = A.salvageOf(it), salv = sv.bars + ' ' + matName(sv.key);
       if (worn) h += '<button class="btn sm ghost" data-act="unequip" data-slot="' + worn + '">Take off</button>';
       else {
         if (it.slot === 'ring' && use) h += '<button class="btn sm" data-act="equip" data-id="' + it.id + '" data-slot="ring1">Wear left</button><button class="btn sm" data-act="equip" data-id="' + it.id + '" data-slot="ring2">Wear right</button>';
         else h += use ? '<button class="btn sm" data-act="equip" data-id="' + it.id + '">Equip</button>' : '<button class="btn sm" disabled>Equip</button>';
-        h += '<button class="btn sm ghost" data-act="sell" data-id="' + it.id + '">Sell ' + fmt(A.itemValue(S, it)) + '</button>' +
-          '<button class="btn sm ghost" data-act="salvage" data-id="' + it.id + '">Salvage: ' + esc(salv) + '</button>' +
-          (S.realm ? '<button class="btn sm ghost" data-act="mkgear" data-id="' + it.id + '" title="Sell it to another hero on the market">Market</button>' : '');
+        h += '<button class="btn sm ghost" data-act="salvage" data-id="' + it.id + '">Salvage: ' + esc(salv) + '</button>' +
+          (S.realm ? '<button class="btn sm ghost" data-act="mkgear" data-id="' + it.id + '" title="Sell it to another hero on the market">List on the market</button>' : '');
       }
       if (it.rar >= 1) h += '<button class="btn sm' + (it.offer ? '' : ' ghost') + '" data-act="rfopen" title="Pay coins to draw one of its bonuses anew">' + (it.offer ? 'Choose the bonus' : 'Reforge') + '</button>';
       h += '<button class="btn sm ghost" data-act="guideof" data-k="' + it.base + it.tier + '" title="Where it comes from (Item guide)">Guide</button>';
@@ -1774,7 +1755,7 @@
           if (e.coins) parts.push(e.coins + ' coins');
           (e.goodsList && e.goodsList.length ? e.goodsList : e.goods ? [e.goods] : []).forEach(function (g) { parts.push(matName(g.key) + (g.n > 1 ? ' x' + g.n : '')); });
           if (e.ess) parts.push(matName(e.ess.key) + (e.ess.n > 1 ? ' x' + e.ess.n : ''));
-          if (e.item) parts.push(RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' (worn)' : e.item.to === 'sold' ? ' (bag full: sold)' : ''));
+          if (e.item) parts.push(RARITY[e.item.rar] + ' ' + e.item.name + (e.item.to === 'worn' ? ' (worn)' : e.item.to === 'salvaged' ? ' (bag full: salvaged)' : ''));
           return ['loot', e.item && e.item.rar >= 2 || e.rare ? 'ls' : 'l', 'Loot: ' + parts.join(', ') + '.', e.item ? e.item.rar : null];
         case 'heroDefeat': return ['defeat', 'c', 'You are defeated by ' + foeNm + '.'];
         case 'recover': return ['defeat', 'c', 'You crawl back to your feet (' + e.dur + ' s).'];
@@ -1977,8 +1958,8 @@
       if (!b.hasAttribute('data-act')) { if (popAt && b === popAt.node) { closePop(); return; } openPop(b); return; }
       var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
       if (b.tagName === 'SELECT' || (b.tagName === 'INPUT' && b.type === 'checkbox')) return;
-      // a piece with a reforging offer open is sold, salvaged or listed only after a second click: the offer goes with it
-      if ((a === 'sell' || a === 'salvage' || a === 'mklistgear') && b.getAttribute('data-sure') !== '1') {
+      // a piece with a reforging offer open is salvaged or listed only after a second click: the offer goes with it
+      if ((a === 'salvage' || a === 'mklistgear') && b.getAttribute('data-sure') !== '1') {
         var oi0 = game.state && findItem(game.state, +id);
         if (oi0 && oi0.offer) { b.setAttribute('data-sure', '1'); b.classList.add('danger'); b.textContent = 'Sure? Its new bonus is lost'; return; }
       }
@@ -2011,17 +1992,13 @@
         case 'pet': res = game.act(function (S) { return A.setPet(S, b.getAttribute('data-fam')); }); if (res && res.ok) toast(D.PETS[b.getAttribute('data-fam')].name + ' comes to your side.'); break;
         case 'equip': res = game.act(function (S) { return A.equip(S, +id, b.getAttribute('data-slot') || undefined); }); closePop(); break;
         case 'unequip': res = game.act(function (S) { return A.unequip(S, b.getAttribute('data-slot')); }); closePop(); break;
-        case 'sell': res = game.act(function (S) { return A.sellItem(S, +id); }); closePop(); break;
         case 'salvage': res = game.act(function (S) { return A.salvage(S, +id); }); closePop(); break;
         case 'headgear': res = game.act(function (S) { S.settings.headgear = !window.AFKBody.headOn(S.cls, S.settings.headgear); return { ok: true }; }); break;
         case 'mount': var mk = b.getAttribute('data-k'); game.act(function (S) { S.settings.mount = mk; return { ok: true }; }); toast(mk === 'none' ? 'Your mount stays at home.' : MT.name(mk) + ' rides out with you.'); if (mk !== 'none') ui.placeLeave(); break;   // (the banner goes back to the hero, to see it)
-        case 'bulk': st8.bulk = null; var bk = b.getAttribute('data-k'); game.act(function (S) { st8.bulk = { kind: bk, ids: bulkItems(S).map(function (it) { return it.id; }) }; return { ok: true }; }); closePop(); break;
+        case 'bulk': st8.bulk = null; var bk = b.getAttribute('data-k'); game.act(function (S) { st8.bulk = { kind: bk, ids: bulkItems(S).filter(function (it) { return bk !== 'junk' || isJunk(S, it); }).map(function (it) { return it.id; }) }; return { ok: true }; }); closePop(); break;
         case 'bulkNo': st8.bulk = null; break;
         case 'bulkYes': if (!st8.bulk) break; res = game.act(bulkDo); closePop(); if (res) toast(res.text); break;
         case 'equipBest': res = game.act(function (S) { return A.equipBest(S); }); break;
-        case 'sellJunk': res = game.act(function (S) { var c = 0; S.items.filter(isJunk.bind(null, S)).forEach(function (i) { c += A.sellItem(S, i.id).coins || 0; }); return { ok: true, coins: c }; }); if (res) toast('Sold for ' + fmt(res.coins) + ' coins.'); break;
-        case 'sellMat': res = game.act(function (S) { return A.sellMat(S, b.getAttribute('data-k')); }); if (popAt) refreshPop(); break;
-        case 'sellMat1': res = game.act(function (S) { return A.sellMat(S, b.getAttribute('data-k'), 1); }); if (popAt) refreshPop(); break;
         case 'use':
           var uk = b.getAttribute('data-k');
           res = game.use ? game.use(uk) : game.act(function (S) { return A.useItem(S, uk); });
@@ -2252,7 +2229,7 @@
       if (s.quests && s.quests.length) add('Quests done', s.quests.map(function (q) { return esc(q.title) + ' <small>(' + esc(zoneName(q.zone)) + ')</small>'; }).join(', '));
       if (s.bounties && s.bounties.done) add('Bounties', s.bounties.done + ' done, ' + fmt(s.bounties.tokens) + ' guild tokens' + (s.bounties.chests ? ', ' + s.bounties.chests + ' chest' + (s.bounties.chests > 1 ? 's' : '') : '') + (s.bounties.wyrd ? ' <small>(' + s.bounties.wyrd + ' Wyrdstone Shard' + (s.bounties.wyrd > 1 ? 's' : '') + ')</small>' : ''));
       if (s.questlines && s.questlines.length) add('Questlines', s.questlines.map(function (q) { return esc(q.name) + ' <small>title: ' + esc(q.titleName) + '</small>'; }).join(', '));
-      var items = s.items.map(function (it) { return '<div class="it r' + it.rar + '">' + esc(RARITY[it.rar] + ' ' + it.name) + (it.to === 'worn' ? ' <small>(worn)</small>' : it.to === 'sold' ? ' <small>(sold)</small>' : '') + '</div>'; });
+      var items = s.items.map(function (it) { return '<div class="it r' + it.rar + '">' + esc(RARITY[it.rar] + ' ' + it.name) + (it.to === 'worn' ? ' <small>(worn)</small>' : it.to === 'salvaged' ? ' <small>(salvaged)</small>' : '') + '</div>'; });
       var ended = s.ended.map(function (e) { return '<div>' + esc(taskName(e)) + ': ' + esc(REASON[e.reason] || e.reason) + '</div>'; });
       var capH = Math.round((s.cap || C.offlineCap) / 3600), baseH = (s.early ? C.offlineEarly : C.offlineCap) / 3600;
       var realm = s.realm ? realmBlock(s.realm, game.state) : '';

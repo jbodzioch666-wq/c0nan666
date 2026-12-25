@@ -545,9 +545,10 @@ test('bag', async () => {
   const n0 = await page.evaluate(() => __afk.state.items.length);
   const c0 = await page.evaluate(() => __afk.state.coins);
   await page.click('#invBody .tile[data-item]');
-  await page.click('#pop [data-act="sell"]');
+  check(!(await page.$('#pop [data-act="sell"]')) && await page.$('#pop [data-act="mkgear"]'), 'a gear card: Salvage and List, no Sell'); await shot(page, 'gear-card');
+  await page.click('#pop [data-act="salvage"]');
   await waitFn(page, (n) => __afk.state.items.length === n - 1, n0);
-  check(await page.evaluate((c) => __afk.state.coins > c, c0), 'selling gave no coins');
+  check(await page.evaluate((c) => __afk.state.coins === c, c0), 'salvage gave coins');
   await page.click('#invBody .tile[data-mat="ore3"]');
   await waitFn(page, () => /Blacksteel Ore/.test(document.querySelector('#pop').textContent) && !!document.querySelector('#pop [data-act="usemat"]'));
   await page.click('#pop [data-act="usemat"]');
@@ -567,23 +568,23 @@ test('bag', async () => {
   await page.click('#invTabs [data-inv="bag"]');
 });
 
-// Sell all and Salvage all: gear only, a question first, a loadout's pieces and what dropped in between stay
+// Salvage junk and Salvage all: gear only, a question first, a loadout's pieces and what dropped in between stay
 test('bulk-gear', async () => {
   await ensure();
   await page.evaluate(() => { __afk.newGame({ name: 'Broom', cls: 'warden' }); }); await prep(page, 20, 3);
   const set = () => page.evaluate(() => { const S = __afk.state; AFK.clearTasks(S); S.settings.autoEquip = false; S.items.length = 0; S.loadouts.length = 0; for (const [b, t, r] of [['helm', 1, 0], ['sword', 2, 1], ['hood', 3, 2], ['ring', 3, 3], ['helm', 4, 4]]) S.items.push(AFK.makeItem(S, b, t, r));
     S.loadouts.push({ name: 'Set', gear: { head: S.items[0].id }, talents: {}, pet: null }); S.coins = 100; S.bag = { ore3: 14, food3: 12 }; __afk.ui.invTab('bag'); __afk.ui.refresh(); return { keep: S.items[0].id, worth: S.items.slice(1).reduce((a, it) => a + AFK.itemValue(S, it), 0) }; });
   const now = () => page.evaluate(() => { const S = __afk.state; return { ids: S.items.map((i) => i.id), coins: S.coins, bag: Object.assign({}, S.bag), worn: Object.keys(S.gear).filter((k) => S.gear[k]).length }; }), txt = () => page.$eval('#invBody .bulk', (e) => e.textContent);
-  let s = await set(); const w0 = (await now()).worn; await waitFn(page, () => /Sell all gear \(4\)/.test(document.querySelector('#invBody .bulk').textContent)); check(/1 piece of your loadouts/.test(await txt()), 'the loadout\'s piece is not named: ' + await txt()); await shot(page, 'bulk-bag');
-  await page.click('#invBody [data-act="bulk"][data-k="sell"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulkYes"]')); check((await now()).ids.length === 5, 'sold without asking'); check(/better than what you wear/.test(await txt()), 'no word of the better helm: ' + await txt()); await shot(page, 'bulk-ask');
-  await page.click('#invBody [data-act="bulkNo"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulk"]')); check((await now()).ids.length === 5, 'Keep them sold something');
-  await page.click('#invBody [data-act="bulk"][data-k="sell"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulkYes"]'));
+  let s = await set(); const w0 = (await now()).worn; await waitFn(page, () => /Salvage all gear \(4\)/.test(document.querySelector('#invBody .bulk').textContent)); check(/1 piece of your loadouts/.test(await txt()), 'the loadout\'s piece is not named: ' + await txt()); await shot(page, 'bulk-bag');
+  await page.click('#invBody [data-act="bulk"][data-k="all"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulkYes"]')); check((await now()).ids.length === 5, 'salvaged without asking'); check(/better than what you wear/.test(await txt()), 'no word of the better helm: ' + await txt()); await shot(page, 'bulk-ask');
+  await page.click('#invBody [data-act="bulkNo"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulk"]')); check((await now()).ids.length === 5, 'Keep them salvaged something');
+  await page.click('#invBody [data-act="bulk"][data-k="all"]'); await waitFn(page, () => !!document.querySelector('#invBody [data-act="bulkYes"]'));
   const late = await page.evaluate(() => { const S = __afk.state, it = AFK.makeItem(S, 'boots' in AFK_DATA.BASES ? 'boots' : 'helm', 3, 4); S.items.push(it); __afk.ui.refresh(); return it.id; });
-  await page.click('#invBody [data-act="bulkYes"]'); let n = await now(); check(JSON.stringify(n.ids) === JSON.stringify([s.keep, late]), 'left: ' + n.ids + ', wanted ' + [s.keep, late]); check(n.coins === 100 + s.worth, 'coins ' + n.coins + ', wanted ' + (100 + s.worth)); check(n.bag.ore3 === 14 && n.bag.food3 === 12 && Object.keys(n.bag).length === 2, 'materials touched: ' + JSON.stringify(n.bag)); check(n.worn === w0, 'worn gear touched');
-  // the merchant's page has them too; salvage gives materials, no coins
-  s = await set(); await page.evaluate(() => __afk.ui.page('merchant')); await page.click('#page [data-act="bulk"][data-k="salvage"]'); await waitFn(page, () => !!document.querySelector('#page [data-act="bulkYes"]')); await shot(page, 'bulk-merchant'); await page.click('#page [data-act="bulkYes"]');
-  n = await now(); check(n.ids.length === 1 && n.ids[0] === s.keep && n.coins === 100, 'salvage left ' + JSON.stringify(n)); check(Object.keys(n.bag).length > 2 && n.bag.ore3 === 14 && n.bag.food3 === 12, 'no materials: ' + JSON.stringify(n.bag));
-  await page.setViewportSize({ width: 390, height: 844 }); await set(); await page.evaluate(() => __afk.ui.mobile('bag')); await sleep(300); await page.click('#invBody [data-act="bulk"][data-k="sell"]'); await sleep(200); await shot(page, 'bulk-phone'); await page.evaluate(() => __afk.ui.mobile('tasks')); await page.setViewportSize({ width: 1600, height: 900 });
+  await page.click('#invBody [data-act="bulkYes"]'); let n = await now(); check(JSON.stringify(n.ids) === JSON.stringify([s.keep, late]), 'left: ' + n.ids + ', wanted ' + [s.keep, late]); check(n.coins === 100, 'coins ' + n.coins); check(n.bag.ore3 === 14 && n.bag.food3 === 12 && Object.keys(n.bag).length > 2, 'no materials: ' + JSON.stringify(n.bag)); check(n.worn === w0, 'worn gear touched');
+  // junk: what cannot be used or is worse than what is worn; the rest stays
+  s = await set(); const jk = await page.evaluate(() => { const S = __afk.state; S.items.push(AFK.makeItem(S, 'dagger', 1, 0)); __afk.ui.refresh(); return S.items[S.items.length - 1].id; }); await page.click('#invBody [data-act="bulk"][data-k="junk"]'); await page.click('#invBody [data-act="bulkYes"]');
+  n = await now(); check(n.ids.indexOf(jk) < 0 && n.ids.indexOf(s.keep) >= 0 && n.ids.length > 1 && n.coins === 100, 'junk left ' + JSON.stringify(n));
+  await page.setViewportSize({ width: 390, height: 844 }); await set(); await page.evaluate(() => __afk.ui.mobile('bag')); await sleep(300); await page.click('#invBody [data-act="bulk"][data-k="all"]'); await sleep(200); await shot(page, 'bulk-phone'); await page.evaluate(() => __afk.ui.mobile('tasks')); await page.setViewportSize({ width: 1600, height: 900 });
 });
 
 // reforging from the popover (take, keep, the offer through a reload, the second click before it is sold) and a lesson on a trade page; both on a phone
@@ -605,8 +606,8 @@ test('coins', async () => {
   // a piece without a bonus says so; one with an offer open is kept from "all" and asked about once more
   await page.click('#invTabs [data-inv="bag"]'); await page.click('#invBody .tile[data-item="' + id.fine + '"]'); await page.click('#pop [data-act="rfopen"]'); check(/no bonuses/.test(await pop()), 'the Fine helm: ' + await pop()); await page.evaluate(() => __afk.ui.closePop());
   await page.click('#invBody .tile[data-item="' + id.sword + '"]'); await page.click('#pop [data-act="rfopen"]'); await page.click('#pop [data-act="rfgo"][data-i="2"]'); await waitFn(page, () => !!document.querySelector('#invBody .offb'));
-  check(/Sell all gear \(1\)/.test(await page.$eval('#invBody .bulk', (e) => e.textContent)), 'the open offer is in "all"'); await page.click('#pop [data-act="rfback"]'); await shot(page, 'coins-open-offer');
-  const s0 = await st(id.sword); await page.click('#pop [data-act="sell"]'); check((await st(id.sword)).aff && /Sure/.test(await pop()), 'sold without asking');
+  check(/Salvage all gear \(1\)/.test(await page.$eval('#invBody .bulk', (e) => e.textContent)), 'the open offer is in "all"'); await page.click('#pop [data-act="rfback"]'); await shot(page, 'coins-open-offer');
+  const s0 = await st(id.sword); await page.click('#pop [data-act="salvage"]'); check((await st(id.sword)).aff && /Sure/.test(await pop()), 'salvaged without asking');
   await page.evaluate(() => __afk.save()); await page.reload(); await waitFn(page, () => !!(window.__afk && __afk.state && __afk.ui)); await waitStage(page, false); check(JSON.stringify((await st(id.sword)).offer) === JSON.stringify(s0.offer), 'the offer is lost by a reload');
   // a lesson
   await page.evaluate(() => { document.querySelectorAll('.modal:not(.hidden) .btn').length && __afk.ui.closeModal(); const S = __afk.state; AFK.clearTasks(S); S.trades.fishing = { lvl: 8, xp: 0 }; S.lessons = undefined; S.coins = 200000; __afk.ui.page('fishing'); });
@@ -1007,7 +1008,7 @@ test('loadouts', async () => {
   await waitFn(page, (sw) => __afk.state.curLoadout === 1 && __afk.state.gear.weapon.id === sw, ids[0], 10000);
   await waitFn(page, () => /Mining kit/.test(document.querySelector('#logList').textContent), null, 5000);
   // the missing-item report: the first set's sword sold
-  const gone = await page.evaluate(() => { const S = __afk.state, id = S.loadouts[0].gear.weapon; AFK.sellItem(S, id); __afk.ui.refresh(); return id; });
+  const gone = await page.evaluate(() => { const S = __afk.state, id = S.loadouts[0].gear.weapon; AFK.salvage(S, id); __afk.ui.refresh(); return id; });
   await page.click('#invBody .lo:nth-child(1) [data-act="loapply"]');
   await waitFn(page, () => /Missing: Weapon/.test(document.querySelector('#invBody .lomsg').textContent));
   await sleep(200);
@@ -1096,12 +1097,11 @@ test('pages', async () => {
   await ensure();
   await page.click('#nav [data-page="hero"]');
   await waitFn(page, () => /Damage \/ s/.test(document.querySelector('#page').textContent) && /Hearthward|Thornmarch/.test(document.querySelector('#page').textContent));
-  // the merchant is the market page's Quick sell: gear only
+  // no merchant: gear is salvaged or listed on the market
   await page.evaluate(() => { const S = __afk.state; S.bag.bar3 = 40; S.items.push(AFK.makeItem(S, 'sword', 3, 1)); });
-  await page.click('#nav [data-page="market"]'); await page.click('#page [data-act="mktab"][data-t="quick"]'); await waitFn(page, () => !!document.querySelector('#page .merch [data-act="sell"]'));
-  await shot(page, '17-merchant');
-  const q = await page.evaluate(() => { const S = __afk.state, b = document.querySelector('#page .merch [data-act="sell"]'), id = +b.getAttribute('data-id'), v = AFK.itemValue(S, S.items.find((i) => i.id === id)), c = S.coins, o = { nav: !document.querySelector('#nav [data-page="merchant"]'), mats: document.querySelectorAll('#page [data-act="sellMat"], #page [data-act="mksellall"]').length }; b.click(); o.paid = S.coins - c === v; o.gone = !S.items.some((i) => i.id === id); o.bars = S.bag.bar3; return o; });
-  check(q.nav && !q.mats && q.paid && q.gone && q.bars === 40, 'quick sell ' + JSON.stringify(q));
+  await page.click('#nav [data-page="market"]'); await waitFn(page, () => !!document.querySelector('#page .gsell [data-act="mklistgear"]'));
+  await shot(page, '17-market-gear');
+  check(await page.evaluate(() => !document.querySelector('#nav [data-page="merchant"], #page [data-act="mktab"], #page [data-act="sell"]') && __afk.state.bag.bar3 === 40), 'a merchant is left');
   // a material's card in the bag sells on the market only
   await page.evaluate(() => { __afk.ui.invTab('bag'); __afk.ui.refresh(); });
   await page.click('#invBody [data-mat="bar3"]'); check(await page.evaluate(() => !!document.querySelector('#pop [data-act="mkof"]') && !document.querySelector('#pop [data-act="sellMat"], #pop [data-act="sellMat1"]') && /Market pays/.test(document.querySelector('#pop').textContent)), 'a bar\'s card'); await shot(page, '17-card');
@@ -1271,7 +1271,7 @@ test('realm-page', async () => {
 test('realm-market', async () => {
   await ensure();
   await realmHero(page);
-  await page.click('#nav [data-page="market"]'); await onPage(page, 'market'); await page.click('#page [data-act="mktab"][data-t="trade"]');
+  await page.click('#nav [data-page="market"]'); await onPage(page, 'market');
   await page.click('#page [data-act="mkpick"][data-k="bar3"]');
   await waitFn(page, () => !!document.querySelector('#page .mkdet .book') && /Blacksteel Bar/.test(document.querySelector('#page .mkdet').textContent));
   await page.fill('#page [data-in="mkn"]', '10');
@@ -1414,8 +1414,6 @@ test('realm3d-market', async () => {
   await waitFn(page, () => { const i = __afk.scene.info().place; return i.focus === 'metal' && i.extra.slate === AFK_DATA.MATS.bar3.name && i.cam.tx < 0; }, null, 20000);
   await sleep(1500); await shot(page, '60-market-bars');
   await page.click('#page [data-act="mkgrp"][data-g="wood"]'); await waitFn(page, () => __afk.scene.info().place.focus === 'wood', null, 20000);
-  // Quick sell looks at the last stall
-  await page.click('#page [data-act="mktab"][data-t="quick"]'); await placeUp('market', 'market', 'goods'); await waitFn(page, () => !__afk.scene.info().place.extra.slate, null, 20000);
   await placeTidy('market'); await placeGone('market', L0);
 });
 
@@ -1738,7 +1736,7 @@ test('tips', async () => {
   await page.evaluate(() => __afk.ui.invTab('equipment')); await sleep(400);
   await hov('equipment slot', '#invBody [data-tip^="i:"]');
   await hov('tool', '#invBody [data-tip^="t:"]');
-  await page.evaluate(() => { __afk.ui.st.mk.tab = 'trade'; __afk.ui.page('market'); }); await sleep(600);
+  await page.evaluate(() => { __afk.ui.page('market'); }); await sleep(600);
   await hov('market row', '.mkrows .mkr .nm');
   await hov('gear offer', '.goffers .goff b');
   await page.evaluate(() => __afk.ui.page('smithing')); await sleep(600);
@@ -3171,9 +3169,9 @@ test('phone', async () => {
     check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone ' + pg + ' wider than the screen');
     await p.screenshot({ path: path.join(SHOTS, '24-phone-' + pg + '.png') });
   }
-  // the open page's chip is in view, the chips stay where they were pushed to through a redraw, the merchant's buttons are whole
-  await p.evaluate(() => { const S = __afk.state; S.items.push(AFK.makeItem(S, 'sword', 3, 1)); __afk.ui.page('merchant'); });
-  await waitFn(p, () => document.querySelector('#page .merch [data-act="sell"]'), null, 5000);
+  // the open page's chip is in view, the chips stay where they were pushed to through a redraw, the market's buttons are whole
+  await p.evaluate(() => { const S = __afk.state; S.items.push(AFK.makeItem(S, 'sword', 3, 1)); __afk.ui.page('market'); });
+  await waitFn(p, () => document.querySelector('#page .gsell [data-act="mklistgear"]'), null, 5000);
   const m = await p.evaluate(async () => {
     const inView = () => { const n = document.querySelector('#page .mnav').getBoundingClientRect(), r = document.querySelector('#page .mnav .on').getBoundingClientRect(); return r.left >= n.left - 1 && r.right <= n.right + 1; };
     const o = { chip: inView(), cut: [...document.querySelectorAll('#page .tbl .btn')].filter((b) => b.getBoundingClientRect().right > innerWidth).length };
@@ -3181,8 +3179,8 @@ test('phone', async () => {
     for (let k = 0; k < 200 && document.querySelector('#page .mnav') === old; k++) await new Promise((q) => setTimeout(q, 20));
     o.redrawn = document.querySelector('#page .mnav') !== old; o.at = document.querySelector('#page .mnav').scrollLeft; return o;
   });
-  check(m.chip && !m.cut && m.redrawn && Math.abs(m.at - m.want) < 2, 'phone merchant: chip, buttons or chips\' place ' + JSON.stringify(m));
-  await p.screenshot({ path: path.join(SHOTS, '24-phone-merchant.png') });
+  check(m.chip && !m.cut && m.redrawn && Math.abs(m.at - m.want) < 2, 'phone market: chip, buttons or chips\' place ' + JSON.stringify(m));
+  await p.screenshot({ path: path.join(SHOTS, '24-phone-market.png') });
   await p.tap('#mTabs [data-m="bag"]');
   await waitFn(p, () => document.body.classList.contains('m-bag') && document.querySelector('#inv').offsetHeight > 300);
   await sleep(300);
