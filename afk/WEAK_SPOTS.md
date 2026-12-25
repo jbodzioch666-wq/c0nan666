@@ -166,7 +166,7 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
 - *Looks by tier, the other seven classes* (2026-12-23; the present bodies, tiers 4-6 once their new shapes are in): the masks lie on old textures, whose baked shadows, holes and colour patches stay in every
   finish. The Vowblade: brass borders on the front of his skirt and on the shoulder ragged, small cloth-blue flecks on the upper arm's steel, brass blotches on the hammer's face; his cuirass back is half steel, half
 - Vowblade, new shapes (2026-12-23): vow4_helm has a few torn flakes between the crown's rays at the sides and back, close up; vow3_helm jagged hair ends over the neck guard; vow3_shield's rim knotwork rough; the gold on vow4's front skirt strips ragged close up;
-  the lower halves of the vow3 and vow4 shields go dark in fight light; vow1_hammer shows a round eye hole; during a blow the shield fist passes before his face (DC3D's swing). vow3, vow4 and some pieces a little over the size aim.
+  the lower halves of the vow3 and vow4 shields go dark in fight light; vow1_hammer shows a round eye hole. vow3, vow4 and some pieces a little over the size aim.
 - Pyromancer, new shapes (2026-12-23): pyro3 and pyro4: the mantle's texture stretches at the left shoulder blade with the arms raised, a small grey patch on the back of a boot; pyro3: small dark notches on the shoulder plates' lower edge, a strip of sleeve
   stretches at the armpit in a cast; pyro4: a thin line of the collar's rim shows through the hood's back, one or two orange flecks on the back plate; pyro1: the apron straps' edges on the back uneven.
 - Lanternbearer, new shapes (2026-12-23): lantern1: a brown strip on the back under the mail, the tunic opens a little at the armpit in a cast, blotchy hand skin close up, its pierced lantern hardly glows; lantern3: the breast collar's gold rim slightly jagged;
@@ -488,7 +488,11 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Blows in a fight (fight3d.js, 2026-12-25)
 
-- Only the Shieldwarden has the new guard and blows; the other seven classes still swing with DC3D's clips.
+- Classes without a row in fight3d.js still swing with DC3D's clips.
+- The Shieldwarden's right hand sits on the hilt turned half round (the wrist leads, not the knuckles: DC3D's weapon frame has the fingers the other way than the clips); left as approved. Newer rows have `fist: true`, which puts it right.
+- *Vowblade*: his short legs lunge at the longest step nearly always; against man-sized foes the hammer ends up to 13 cm short of them at the backhand and the smash (over the ground 0-13 cm). The hem of his coat shows a small tear at the thigh in the deepest lunge.
+- *Lanternbearer*: against a wolf the mace passes 20 cm over the back at the backhand, sweep and Smite; the skirt's side shows small torn flaps and holes when a leg goes far forward (the models' own folds; `skirt: 1` opens it wider so the legs stay under it), and at tiers 10-12 its front is open over the leading thigh in the guard. The lantern is 4 to 8 cm clear of the mace at the end of the first blow.
+- *Dragon Breath* comes 0.4 s after the first blow has landed; with much haste the next blow begins inside it.
 - Against small foes (a wolf) the blade goes by over the back: no blow is aimed down at a low foe, and none up at a very big one.
 - With much haste (blows closer than about 1 s) a blow that comes while one is under way has no swing of its own; it lands with that one.
 - After a stalled frame he catches up at about 1.3 times the speed, so that one hit number comes before the blade.

@@ -29,6 +29,7 @@ Recipe:
           elbow  [[t, degrees] ...] the right elbow swung further about the line from shoulder to fist;  lelbow [[t, x, y, z] ...] the left one's side
           blade  [[t, share, x, y, z] ...] the blade's own way given, that share of it
           edges  [[t, share, x, y, z] ...] the same for its leading edge (a clip may cock the sword back to front and roll it round in the blow)
+          (a recipe's own "len": the weapon from fist to end, metres (0.95, a sword); "body": {leg, arm, blade}: this hero's own lengths in the scene, for `far`)
           shield [[t, x, y, z, nx, ny, nz] ...] metres and turn the shield is moved from its place in the guard
           shk    how much the shield goes with the left shoulder's own travel (1: rigid with it, 0: it keeps its place before the hips)
           made: true  no blade or fist from the clip at all: guard's arms with `fist` and `blade` over them}]
@@ -41,6 +42,7 @@ from glbanim import Glb, qmul, qconj, qrot, qnorm, qslerp
 from retarget import pchip, smooth, hermite
 from swords import blade as blade_of
 
+LEN = 0.95
 HERE = os.path.dirname(os.path.abspath(__file__)); FPS = 240; FIST = 0.09; TOE = 0.13
 D2R = np.pi / 180
 def euler(p, y, r):
@@ -95,7 +97,8 @@ class Src:
 
 def main():
     a = sys.argv[1:]; opt = lambda k, d: a[a.index(k) + 1] if k in a else d
-    rc = json.load(open(a[0], encoding='utf8')); root = opt('--root', 'C:/Users/c0nan/Tools/anim/quaternius'); out = opt('--out', os.path.join(HERE, '..', '..', 'afk', 'art', 'motion')); srcs = {}
+    global LEN
+    rc = json.load(open(a[0], encoding='utf8')); LEN = rc.get('len', 0.95); root = opt('--root', 'C:/Users/c0nan/Tools/anim/quaternius'); out = opt('--out', os.path.join(HERE, '..', '..', 'afk', 'art', 'motion')); srcs = {}
     src = lambda f: srcs.get(f) or srcs.setdefault(f, Src(os.path.join(root, rc['files'][f])))
     G = rc['guard']; s = src(G['file']); g = s.at(G['clip'], G['t']); one = lambda v: np.array([v], float); leg, arm = s.leg, s.arm; SZ = dict(leg=leg, arm=arm)
     sho = {k: s.r['pos']['upperarm_' + k][0] for k in 'lr'}; pel = s.r['pos']['pelvis'][0]; piv = s.r['pos']['spine_03'][0]
@@ -146,13 +149,16 @@ def main():
         if tk.get('blade'): Yb = unit(Yb * (1 - D[:, :1]) + unit(D[:, 1:]) * D[:, :1])
         D2 = track(tk.get('edges'), T, 4)
         if tk.get('edges'): Eb = unit(Eb * (1 - D2[:, :1]) + unit(D2[:, 1:]) * D2[:, :1])
-        Yb = unit(Yb + track(tk.get('tip'), T, 3)); Yb = unit(bell(Yb, sg)); Eb = bell(Eb, sg); shR = chestpt(ch, cq, pel, piv, sho['r'], s.hipy); fist = shR + qrot(cq, ch['rh']); tip = fist + Yb * 0.95
+        Yb = unit(Yb + track(tk.get('tip'), T, 3)); Yb = unit(bell(Yb, sg)); Eb = bell(Eb, sg); shR = chestpt(ch, cq, pel, piv, sho['r'], s.hipy); fist = shR + qrot(cq, ch['rh']); tip = fist + Yb * LEN
         v = np.gradient(tip, T, axis=0); sp = np.linalg.norm(v, axis=1); ve = v - Yb * np.sum(v * Yb, -1, keepdims=True); mv = unit(ve); Eb = unit(Eb - Yb * np.sum(Eb * Yb, -1, keepdims=True))
         # (a sword has two edges: the one that leads is the one nearer the way the clip's fist had it at the blow)
         sgE = 1 if np.dot(mv[np.argmin(np.abs(T))], Eb[np.argmin(np.abs(T))]) >= 0 else -1; we = smooth((np.linalg.norm(ve, axis=1) - 4) / 6)[:, None] * tk.get('edge', 1) * smooth(np.sum(mv * Eb, 1) * sgE / 0.6)[:, None]; Eb = unit(bell(Eb * (1 - we) + sgE * mv * we, max(sg, 0.03))); ch['bq'] = basis(Yb, Eb)
         S = track(tk.get('shield'), T, 6); shL = chestpt(ch, cq, pel, piv, sho['l'], s.hipy); shL0 = chestpt(base, gcq, pel, piv, sho['l'], s.hipy); hipd = ch['hp'] - B['hp']; dr = shL - shL0 - hipd
         ch['lh'] = bell(B['lh'] + S[:, :3] - dr * (1 - tk.get('shk', 0.5)), sg); ch['le'] = unit(B['le'] + track(tk.get('lelbow'), T, 3)); ch['sn'] = unit(bell(B['sn'] + S[:, 3:], sg))
-        i0 = int(np.argmin(np.abs(T))); far = tip[i0][2] if not tk.get('made') else (shL + ch['lh'])[i0][2] + 0.1; tk['meta'] = dict(far=round(float(far) / leg, 3), go=round(float(ch['hp'][i0][2]) / leg, 3))
+        i0 = int(np.argmin(np.abs(T))); far = tip[i0][2] if not tk.get('made') else (shL + ch['lh'])[i0][2] + 0.1
+        bd = rc.get('body')
+        if bd: hz = ch['hp'][i0][2]; e0 = shL + ch['lh'] if tk.get('made') else fist; far = (hz * bd['leg'] / leg + (e0[i0][2] - hz) * bd['arm'] / arm + (0 if tk.get('made') else Yb[i0][2] * bd['blade'])) * leg / bd['leg']
+        tk['meta'] = dict(far=round(float(far) / leg, 3), go=round(float(ch['hp'][i0][2]) / leg, 3))
         O, nk = finish(tk['name'], T, ch, tk); rl = np.linalg.norm(ch['rh'], axis=1) / arm; ll = np.linalg.norm(ch['lh'], axis=1) / arm
         tn = np.append(2 * np.arccos(np.clip(np.abs(np.sum(ch['bq'][4:] * ch['bq'][:-4], 1)), 0, 1)), [0] * 4); ac = np.linalg.norm(np.gradient(unit(v), T, axis=0), axis=1)[sp > 6]; print('%-9s %.2f..%.2f s, %d keys; tip %.0f m/s at the hit, most %.0f at %.2f; it is %.2f m before the hips at %.2f high; right arm %.2f-%.2f, left %.2f-%.2f of its length; sharpest bend of the fast way %.0f rad/s; the sword turns %.2f rad in a frame at the most (%.2f s)' % (tk['name'], T0, T1, nk, sp[i0], sp.max(), T[np.argmax(sp)], tip[i0][2] - ch['hp'][i0][2], tip[i0][1], rl.min(), rl.max(), ll.min(), ll.max(), ac.max() if len(ac) else 0, tn.max(), T[int(np.argmax(tn))]))
         near(tk['name'], T, ch, cq, fist, Yb, shL, pel, piv, s)
@@ -170,7 +176,7 @@ def near(name, T, ch, cq, fist, Yb, shL, pel, piv, s):
     n = len(T); one = np.ones((n, 1)); nk = chestpt(ch, cq, pel, piv, s.r['pos']['neck_01'][0], s.hipy); hd = nk + qrot(qmul(cq, ch['nq']), one * np.array([0, 0.17, 0.03])); hp = ch['hp'] + np.array([0, s.hipy, 0]); FL = shL + ch['lh']
     x = FL - shL; L = np.minimum(np.linalg.norm(x, axis=1, keepdims=True), s.arm * 0.999); x = unit(x); p = unit(ch['le'] - x * np.sum(ch['le'] * x, 1, keepdims=True)); l1, l2 = s.up, s.arm - s.up; c = (l1 * l1 + L * L - l2 * l2) / (2 * L); EL = shL + x * c + p * np.sqrt(np.maximum(0, l1 * l1 - c * c))
     d = unit(FL - EL); f = unit(ch['sn'] - d * np.sum(ch['sn'] * d, 1, keepdims=True)); u = unit(np.array([0, 1.0, 0]) - f * f[:, 1:2]); r = np.cross(u, f); C = EL + (FL - EL) * 0.55 + f * 0.07; o = {}
-    for y in np.arange(0.05, 1, 0.05):
+    for y in np.arange(0.05, LEN + 0.05, 0.05):
         q = fist + Yb * y; w = q - C; X, Y_, Z = [np.sum(w * k, 1) for k in (r, u, f)]; seg = nk - hp; k = np.clip(np.sum((q - hp) * seg, 1) / np.sum(seg * seg, 1), 0, 1)[:, None]
         for nm, dd in (('head', np.linalg.norm(q - hd, axis=1) - 0.15), ('trunk', np.linalg.norm(q - hp - seg * k, axis=1) - 0.16), ('shield', np.sqrt(np.maximum(0, abs(X) - 0.27) ** 2 + np.maximum(0, abs(Y_) - 0.4) ** 2 + np.maximum(0, abs(Z) - 0.03) ** 2))):
             i = int(np.argmin(dd))
@@ -181,7 +187,7 @@ def sheet(path, T, ch, O, SZ, sho, pel, piv, s, pick):
     from PIL import Image, ImageDraw
     W = 260; cq = ch.get('cq'); cq = qnorm(qmul(ch['hq'], ch['tq'])) if cq is None else cq; nq = qmul(cq, ch['nq']); im = Image.new('RGB', (W * max(3, len(pick)), W * 3 + 90), (24, 24, 28)); d = ImageDraw.Draw(im); n = len(T); one = np.ones((n, 1))
     SR = chestpt(ch, cq, pel, piv, sho['r'], s.hipy); SL = chestpt(ch, cq, pel, piv, sho['l'], s.hipy); NK = chestpt(ch, cq, pel, piv, s.r['pos']['neck_01'][0], s.hipy); HD = NK + qrot(nq, one * np.array([0, 0.2, 0.03])); HP = ch['hp'] + np.array([0, s.hipy, 0])
-    FR = SR + qrot(cq, ch['rh']); FL = SL + ch['lh']; Y = qrot(ch['bq'], one * np.array([0, 1.0, 0])); E = qrot(ch['bq'], one * np.array([-1.0, 0, 0])); tip = FR + Y * 0.95
+    FR = SR + qrot(cq, ch['rh']); FL = SL + ch['lh']; Y = qrot(ch['bq'], one * np.array([0, 1.0, 0])); E = qrot(ch['bq'], one * np.array([-1.0, 0, 0])); tip = FR + Y * LEN
     def two(A, B_, pole, l1, l2):
         x = B_ - A; L = np.linalg.norm(x, axis=1, keepdims=True); L = np.minimum(L, (l1 + l2) * 0.999); x = unit(x); p = unit(pole - x * np.sum(pole * x, -1, keepdims=True)); c = (l1 * l1 + L * L - l2 * l2) / (2 * L); return A + x * c + p * np.sqrt(np.maximum(0, l1 * l1 - c * c))
     ER = two(SR, FR, qrot(cq, ch['re']), s.up, s.arm - s.up); EL = two(SL, FL, ch['le'], s.up, s.arm - s.up); leg = SZ['leg']; J = {}

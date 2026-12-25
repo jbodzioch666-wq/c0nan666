@@ -273,7 +273,8 @@
     function figH(f) { return f && f.h.height > 0 ? f.h.height * (f.h.object3D.scale.y || 1) : (f && f.kind === 'foe' ? 0.74 * (f.sizeK || 1) : 0.86); }
     function figR(f) { return f && f.h.height > 0 ? Math.max(0.15, f.h.radius * (f.h.object3D.scale.x || 1)) : (f && f.kind === 'foe' ? 0.32 * (f.sizeK || 1) : 0.3); }
     // (nearer to a hero with blows of his own, fight3d.js: at DC3D's distance his backhand and shield ended 40 to 50 cm before a man-sized foe; a giant's legs are near enough)
-    function foeX(f) { var x = Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)); var FI = FG && hero && FG.info(hero); return FI && FI.near ? x - (figH(f) > 1.4 ? 0.05 : 0.2) : x; }
+    // (FI.near: how much closer the class asks for; big foes' legs are near enough, but a short hero still wants most of it)
+    function foeX(f) { var x = Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)); var FI = FG && hero && FG.info(hero); return FI && FI.near ? x - (figH(f) > 1.4 ? FI.near - 0.15 : FI.near) : x; }
     // a roster entry by name (in the roster given, else any), or the name itself (DC3D builds EXTRAS and the nearest kind by name)
     function entryByName(nm, roster) {
       var keys = roster ? [roster] : D3.ROSTER_KEYS || [];
@@ -759,7 +760,7 @@
         case 'special': special(e); break;
         case 'hit': case 'crit': case 'miss': case 'block':
           if (FG && e.target === 'hero' && e.type !== 'miss') FG.react(hero, e.type === 'block' ? 'block' : 'hurt', blowAt(e.who, e) - Tm);
-          (function (ev) { later(blowAt(ev.who, ev), function () { showHit(ev); }); })(e);
+          (function (ev) { later(blowAt(ev.who, ev) + (ev.hand === 'breath' ? (breathIn(ev) && 0.6) : 0), function () { showHit(ev); }); })(e);
           break;
         case 'stagger': f = foe; later(blowAt('hero', e) + 0.05, function () { float(at(f, 1.0), 'Staggered', 'call small'); }); break;
         case 'bleed': f = foe; if (f) { float(at(f, 0.6), String(e.amount), 'bleed'); var bp = at(f, 0.45); BU.burst(bp.x, bp.y, bp.z + 0.1, 0x9a0808, 8, 0.4); } break;
@@ -834,32 +835,41 @@
         case 'tradeLevel': if (SN) SN.play('level', { gain: 0.7, rate: 1.12 }); banner((o.text ? o.text(e) : e.trade) || e.trade, 'Level ' + e.level, 'trade'); break;
       }
     }
+    // Dragon Breath with a class's own blows: after the first blow has landed, not with it (0: at once, as it was)
+    function breathIn(e) { return FG && FG.owns(hero, 'Smite') && alive(foe) ? blowAt('hero', e) - Tm + 0.42 : 0; }
     function special(e) {
       var n = e.name;
       if (n === 'Bleed') { if (foe) float(at(foe, 1.08), 'Bleeding', 'call small red'); return; }
       // (the callout between the two, at the hero's shoulder: over the head it ran into the bars on a near camera; Mending Light's name comes with its amount, healFx)
       var hp0 = n === 'Mending Light' ? null : at(hero, 0.92); if (hp0) { hp0.x += 0.5; float(hp0, n, 'call', { jx: 0, life: 1.4, rise: 26 }); }
       var f = foe;
-      var slam = FG && FG.info(hero) && n === 'Shield Slam' ? blowAt('hero', e) - Tm : 0.17;   // (its own blow: when the shield lands)
-      if (SN && n !== 'Aegis') SN.special(n, pan(n === 'Dragon Breath' ? hero : f), n === 'Dragon Breath' ? 0 : n === 'Smite' ? 0.1 : slam);
+      var slam = FG && FG.owns(hero, n) ? blowAt('hero', e) - Tm : 0.17;   // (its own blow: when the shield lands)
+      if (SN && n !== 'Aegis') SN.special(n, pan(n === 'Dragon Breath' ? hero : f), n === 'Smite' && !(FG && FG.owns(hero, n)) ? 0.1 : n === 'Dragon Breath' ? breathIn(e) : slam);
+      // (a shaft of light takes 0.22 s to come down: with a blow of his own it lands as the weapon does)
+      if (n === 'Judgement' && FG && FG.owns(hero, n)) later(Tm + Math.max(0, slam - 0.22), function () { if (FX && f && f.ready && !f.dead && alive(hero)) FX.cast('smite', f.h, null); });
       if (n === 'Shield Slam' || n === 'Judgement' || n === 'Sundering Blow') {
         later(Tm + slam, function () {
           var own = n === 'Shield Slam' && FG && FG.info(hero) && at(hero, 0.6);   // (the blow is the shield's: the light is where it lands, not over his head)
           if (own) { var tf = foe ? at(foe, 0.5) : own; BU.burst(own.x * 0.45 + tf.x * 0.55, own.y, own.z * 0.6 + tf.z * 0.4, 0xffe2a0, 26, 1.1); }
+          else if (n === 'Judgement' && FG && FG.owns(hero, n)) { /* (its light is on its way) */ }
           else if (FX && hero && hero.ready && alive(hero)) FX.cast(n === 'Judgement' ? 'smite' : 'warcry', n === 'Judgement' && f ? f.h : hero.h, null);
           shake = Math.max(shake, 6);
           var p = at(f, 0.5); if (p) BU.burst(p.x - 0.2, p.y, p.z, n === 'Judgement' ? 0xfff6c8 : 0xfff0c0, 30, 1.2);
         });
       } else if (n === 'Smite') {
-        if (FX && f && f.ready && !f.dead) FX.cast('smite', f.h, f.h);
+        later(Tm + (FG && FG.owns(hero, n) ? Math.max(0, slam - 0.22) : 0), function () { if (FX && f && f.ready && !f.dead) FX.cast('smite', f.h, f.h); });
       } else if (n === 'Opening Strike') {
         if (FX && hero && hero.ready && f && f.ready) FX.cast('backstab', hero.h, f.h);
       } else if (n === 'Aimed Shot') {
         var p = at(hero, 0.7); if (p) BU.burst(p.x + 0.2, p.y, p.z, 0xffe08a, 16, 0.5);
       } else if (n === 'Dragon Breath') {
-        if (FX && hero && hero.ready && f && f.ready) FX.cast('fireball', hero.h, f.h, { fromHeight: figH(hero) * 0.85 });
-        var hb = at(hero, 0.85); if (hb) BU.burst(hb.x + 0.2, hb.y, hb.z, 0xff8a30, 34, 1.1);
+        var brt = breathIn(e); if (brt && FG) FG.react(hero, 'breath', brt);
+        later(Tm + brt, function () {
+          if (FX && hero && hero.ready && f && f.ready) FX.cast('fireball', hero.h, f.h, { fromHeight: figH(hero) * 0.85 });
+          var hb = at(hero, 0.85); if (hb) BU.burst(hb.x + 0.2, hb.y, hb.z, 0xff8a30, 34, 1.1);
+        });
       } else if (n === 'Mending Light') {
+        if (FG && FG.info(hero)) FG.react(hero, 'raise', 0);   // (the lantern held up high)
         if (FX && hero && hero.ready) FX.cast('smite', hero.h, hero.h);
       } else if (n === 'Aegis') {
         shake = Math.max(shake, 3);

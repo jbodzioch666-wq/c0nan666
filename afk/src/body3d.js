@@ -1495,15 +1495,17 @@
         C.legs[l][0].getWorldPosition(SV); C.legs[l][1].getWorldPosition(SW); SW.sub(SV).applyQuaternion(CQ);
         var f = Math.atan2(SW.z, Math.max(1e-3, -SW.y)), o = Math.atan2(SW.x, Math.max(1e-3, -SW.y)) * (l ? 1 : -1);
         leg[0] = Math.max(leg[0], f * 0.75); leg[1] = Math.max(leg[1], -f * 0.75); leg[2 + (l ? 0 : 1)] = Math.max(0, (o - 0.12) * 0.7);
+        // (`open`, a fight3d.js row's `skirt`: for deep steps. The cloth between two panels goes half with each: a thigh forward and outward came through it there)
+        if (C.open) { var i0 = 2 + (l ? 0 : 1); leg[0] = Math.max(leg[0], f * (0.75 + 0.3 * C.open)); leg[1] = Math.max(leg[1], -f * (0.75 + 0.2 * C.open)); leg[i0] = Math.max(leg[i0], C.open * (Math.max(0, o) + 0.35 * Math.abs(f))); }
       }
       // (fallen: the cloth lies with the body, only a drawn-up knee still lifts it a little)
       if (DOWN[st]) { gz = gx = 0; leg = leg.map(function (a) { return Math.min(0.3, a * 0.4); }); }
       var air = DOWN[st] ? 0 : 0.018 * Math.sin(t * 1.9) + 0.012 * Math.sin(t * 3.1 + 1), tg = [gz * 0.7 + air, -gz * 0.7 - air * 0.6, gx * 0.6 + air * 0.7, -gx * 0.6 + air * 0.5];
       for (var i = 0; i < 4; i++) {
-        var lo = Math.min(0.9, leg[i]), want = Math.max(lo, Math.max(-0.05, Math.min(0.4, tg[i])));
+        var lo = Math.min(0.9 + 0.25 * (C.open || 0), leg[i]), want = Math.max(lo, Math.max(-0.05, Math.min(0.4, tg[i])));
         C.v[i] += (55 * (want - C.a[i]) - 6.5 * C.v[i]) * dt; C.a[i] += C.v[i] * dt;
         if (C.a[i] < lo * 0.8 - 0.05) { C.a[i] = lo * 0.8 - 0.05; if (C.v[i] < 0) C.v[i] = 0; }
-        if (C.a[i] > 0.95) { C.a[i] = 0.95; C.v[i] = 0; }
+        if (C.a[i] > 0.95 + 0.25 * (C.open || 0)) { C.a[i] = 0.95 + 0.25 * (C.open || 0); C.v[i] = 0; }
       }
       // (outward: the front's hem forward, the back's back, the left's to +x, the right's to -x)
       C.b[0].rotation.x = -C.a[0]; C.b[1].rotation.x = C.a[1]; C.b[2].rotation.z = C.a[2]; C.b[3].rotation.z = -C.a[3];

@@ -22,5 +22,7 @@
 - `fight_warden.js` (the Shieldwarden's guard and blows): made by `tools/afk-motion/blows.py` from **Sword_Attack** (Universal Animation Library), **Sword_Regular_Combo**, **Idle_Shield_Loop** and **Shield_Dash** (Universal Animation
   Library 2), the free Standard packs by **Quaternius**, licence **CC0 1.0** (the packs' own `License.txt`). Recorded: hips, chest, head and the sword arm of the three sword blows. Made or much changed by the recipe
   (`tools/afk-motion/clips/fight_warden.json`): the guard, the Shield Slam, the steps, the shield arm, the timing. The block and the flinch are made in `fight3d.js`.
+- `fight_vow.js` (the Vowblade) and `fight_lantern.js` (the Lanternbearer): the same way and from the same two packs (Quaternius, **CC0 1.0**): **Sword_Regular_Combo**, **Sword_Heavy_Combo**, **Idle_Shield_Loop**, and for the Vowblade
+  **Sword_Attack**; recipes `clips/fight_vow.json`, `clips/fight_lantern.json`. The left arm, steps and timing are made, as are the lantern's lift and the breath (`fight3d.js`).
 
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

@@ -8,11 +8,14 @@
  *   ROWS.<cls>   { clip: the file in art/motion (tools/afk-motion/blows.py makes it out of a recipe), yaw: how far to the figure's left the foe stands
  *                  (radians), near: foes stand 0.2 closer (scene3d foeX; melee), blows: [takes, in turn], special: { <the special's name>: take }, shield: how the shield sits on the forearm
  *                  { lean: its upright from the forearm's line (radians), along: its middle on the forearm (0 elbow .. 1 fist), up, off: metres },
- *                  } - another class: a row, a recipe, a clip. A row without `shield` leaves the left arm's thing where DC3D has it
+ *                  fist: true: the knuckles lead with the weapon's edge, as a hand holds one (without it the hand is on the haft the other way round: the Shieldwarden's, approved so),
+ *                  turn: how far the weapon's art is turned about its haft in a fight (radians; a hammer's face to the knuckles), block: how much more he raises the shield (1),
+ *                  near may be a number: that much closer, skirt: 1: a long skirt opens wider over deep steps (body3d swingSkirt's `open`) } - another class: a row, a recipe, a clip. A row without `shield` leaves the left arm's thing where DC3D has it
  *   on(fig, cls, yes)       each frame, before the figure is posed: this figure fights (or not: it goes over to DC3D's pose and back in 0.25 s)
  *   undo(fig)               before DC3D poses the figure again: its own joints put back (this pose is laid over them, never piled up)
  *   strike(fig, special, dist: from the hero's middle to the foe's front, world units) -> seconds to the impact, or null (no row, nothing loaded: the caller plays DC3D's swing);  busy(fig) -> seconds left in which no new blow begins
- *   react(fig, kind, at)    'block' | 'hurt', the blow landing in `at` seconds: the shield is on its way up before it
+ *   react(fig, kind, at)    'block' | 'hurt', the blow landing in `at` seconds: the shield is on its way up before it; 'raise' the left hand's thing held up high, 'breath' chest and head thrust at the foe
+ *   owns(fig, special)      the special is a blow of his own (its light lands with it)
  *   pose(fig, B, dt, api)   body3d.js, after DC3D and its stance: api { place(fo, B, arm, fist, handQ, pole), limb(B, arm) }
  *   hipZ(fig, rig)          the hips' z of DC3D's own pose (work3d.js)
  *   info(fig) -> { take, t, w, act, err: [right, left hand off its place, world units], shield: its face's angle from the foe } | null
@@ -25,7 +28,9 @@
 (function () {
   'use strict';
   var ROWS = {
-    warden: { clip: 'fight_warden', yaw: 0.55, near: true, blows: ['cut', 'over', 'back'], special: { 'Shield Slam': 'bash' }, shield: { lean: -1.55, along: 0.55, up: -0.07, off: 0.045 } }
+    warden: { clip: 'fight_warden', yaw: 0.55, near: true, blows: ['cut', 'over', 'back'], special: { 'Shield Slam': 'bash' }, shield: { lean: -1.55, along: 0.55, up: -0.07, off: 0.045 } },
+    vow: { clip: 'fight_vow', yaw: 0.6, near: 0.38, fist: true, turn: Math.PI / 2, block: 1.6, blows: ['swing', 'smash', 'back'], special: { 'Judgement': 'judge' }, shield: { lean: -1.55, along: 0.55, up: 0, off: 0.045 } },
+    lantern: { clip: 'fight_lantern', yaw: 0.55, near: 0.36, fist: true, skirt: 1, blows: ['strike', 'back', 'sweep'], special: { 'Smite': 'smite' } }
   };
   var T = null, K = null, FADE = 0.16, IN = 0.25, GIVE = 0.45;
   function setup() {
@@ -59,6 +64,7 @@
   }
   function busy(fig) { var S = fig && fig.fight, C = S && clipOf(S.R), t = C && C.by[S.take]; return !t || t.kind === 'guard' || S.t >= t.free ? 0 : (t.free - S.t) / S.rate; }
   function begin(S, name, t) { S.from = S.out ? copy(S.out, S.from) : null; S.fade = S.from ? 0 : 1; S.take = name; S.t = t; }
+  function owns(fig, special) { var S = fig && fig.fight; return !!(S && S.R.special[special] && ready(fig)); }
   function react(fig, kind, at) { var S = fig && fig.fight; if (!S || !S.on) return; if (S.re.length > 3) S.re.shift(); S.re.push({ kind: kind, t: -Math.max(0, at || 0), t0: Math.max(-0.18, -Math.max(0, at || 0)), side: S.re.n = -(S.re.n || 1) }); }
   function copy(a, o) { o = o || {}; for (var k in a) { if (k === 'of') continue; var s = a[k], d = o[k] || (o[k] = new Float64Array(s.length)); for (var i = 0; i < s.length; i++) d[i] = s[i]; } return o; }
   function sm(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
@@ -79,7 +85,9 @@
     S.life += st; S.since += st; S.w = Math.max(0, Math.min(1, S.w + (S.on ? st : -st) / IN)); S.fade = Math.min(1, S.fade + st * S.rate / FADE);
     var tk = C.by[S.take]; if (tk.kind !== 'guard') { S.t += st * S.rate; if (S.t >= tk.last) { S.take = 'guard'; S.t = 0; tk = C.by.guard; } }
     var going = tk.kind !== 'guard' && S.t < tk.last - 0.3 ? 1 : 0; S.act += (going - S.act) * (1 - Math.exp(-st / 0.12));
-    for (var i = S.re.length - 1; i >= 0; i--) { S.re[i].t += st; if (S.re[i].t > 0.9) S.re.splice(i, 1); }
+    // (a lantern is lifted between two blows: not begun before the last one is through, given up for the next)
+    S.calm = (S.calm == null ? 1 : S.calm) + ((tk.kind === 'guard' || S.t > 0.3 ? 1 : 0) - (S.calm == null ? 1 : S.calm)) * (1 - Math.exp(-st / 0.1));
+    for (var i = S.re.length - 1; i >= 0; i--) { if (S.re[i].kind === 'raise' && S.re[i].t < 0.05 && S.calm < 0.7) continue; S.re[i].t += st; if (S.re[i].t > (LONG[S.re[i].kind] || 0.9)) S.re.splice(i, 1); }
     return tk;
   }
   function channels(S, C, dt) {
@@ -88,6 +96,7 @@
     if (S.fade < 1 && S.from) between(S.from, a, sm(S.fade), o); else copy(a, o);
     return o;
   }
+  var LONG = { raise: 1.3, breath: 1.1 };   // (how long a move laid over the rest lasts, where it is longer than a flinch)
   // a breath, the weight going from foot to foot, the sword and the shield alive in it; less of it while he strikes
   var ADD = { hx: 0, hy: 0, hz: 0, cp: 0, cy: 0, cr: 0, np: 0, fx: 0, fy: 0, fz: 0, bp: 0, by: 0, lx: 0, ly: 0, lz: 0, sp: 0 };
   function living(S) {
@@ -98,9 +107,16 @@
     D.lx = 0; D.ly = b2 * 0.012 * k; D.lz = Math.sin(t * 0.61) * 0.01 * k; D.sp = 0;
     for (var i = 0; i < S.re.length; i++) {
       var R = S.re[i], u = R.t, q = 1 - 0.55 * S.act, go = u < 0 ? 0 : sm(u / 0.06) * Math.exp(-Math.max(0, u - 0.06) / 0.13), up;
-      if (R.kind === 'block') {
+      if (R.kind === 'raise') {
+        up = sm(u / 0.3) * (1 - sm((u - 0.75) / 0.5)) * S.calm;
+        D.lx -= 0.02 * up; D.ly += 0.72 * up; D.lz += 0.12 * up; D.cp -= 0.1 * up; D.np -= 0.12 * up; D.hy += 0.02 * up;
+      } else if (R.kind === 'breath') {
+        // (breath drawn in, the chest up and back; then maw and chest thrown at the foe, held while the fire lasts)
+        up = sm((u + 0.3) / 0.24) * (1 - sm((u + 0.06) / 0.12)); go = sm((u + 0.06) / 0.14) * (1 - sm((u - 0.38) / 0.5));
+        D.cp += 0.32 * go - 0.16 * up; D.np += -0.12 * go - 0.12 * up; D.hz += 0.09 * go - 0.03 * up; D.hy -= 0.03 * go; D.cy -= 0.1 * go; D.lx += 0.12 * go; D.lz -= 0.06 * go; D.fx -= 0.08 * go; D.fz -= 0.12 * go;
+      } else if (R.kind === 'block') {
         // (up before the blow comes, taking it, a short give, down again)
-        up = sm((u - R.t0) / Math.max(0.09, -R.t0 - 0.02)) * (1 - sm((u - 0.16) / 0.4)) * q; go *= q;
+        up = sm((u - R.t0) / Math.max(0.09, -R.t0 - 0.02)) * (1 - sm((u - 0.16) / 0.4)) * q * (1 + ((S.R.block || 1) - 1) * (1 - S.act)); go *= q;
         D.ly += 0.13 * up; D.lz += 0.1 * up - 0.24 * go; D.lx += 0.03 * up; D.sp += 0.12 * up - 0.16 * go; D.hy -= 0.03 * up + 0.035 * go; D.hz -= 0.055 * go; D.cp += 0.07 * up - 0.13 * go; D.cy += 0.05 * go; D.np += 0.05 * up; D.fz -= 0.05 * go; D.bp -= 0.12 * go;
       } else {
         go *= q; D.hz -= 0.085 * go; D.hy -= 0.035 * go; D.cp -= 0.27 * go; D.cy += 0.2 * R.side * go; D.cr += 0.06 * R.side * go; D.np += 0.2 * go; D.ly -= 0.04 * go; D.lz -= 0.07 * go; D.fy -= 0.05 * go; D.bp += 0.16 * go;
@@ -136,7 +152,7 @@
     var S = fig.fight; if (!S || !setup()) return; var C = clipOf(S.R), st = fig.h.state; if (!C) return;
     if (B.e.dying >= 0 || st === 'death' || st === 'dead' || st === 'gone' || st === 'fade') { S.take = 'guard'; S.t = 0; S.re.length = 0; S.w = 0; S.out = null; S.from = null; S.fade = 1; return; }
     if (!B.shown.weapon) return; var up = st === 'spawn'; if (up) S.w = 0;
-    var c = channels(S, C, Math.max(0, dt || 0)); if (S.w <= 0 || up) { if (!S.on && S.take === 'guard') fig.fight = null; return; }
+    var c = channels(S, C, Math.max(0, dt || 0)); if (S.w <= 0 || up) { if (S.R.turn) turnArt(B, 0); if (S.R.skirt && B.skirt) B.skirt.open = 0; if (!S.on && S.take === 'guard') fig.fight = null; return; }
     var J = kit(fig, B); if (!J) return; var i, w = sm(S.w), D = living(S), r = J.r, O = fig.h.object3D, fo = O, yaw = S.R.yaw, sy = Math.sin(yaw), cy = Math.cos(yaw), hs = J.hs, L = J.len;
     if (!J.saved) { for (i = 0; i < J.list.length; i++) J.q[i].copy(J.list[i].quaternion); for (i = 0; i < J.pos.length; i++) J.p[i].copy(J.pos[i].position); J.hold.copy(B.e.holder.position); J.saved = true; }
     B.e.holder.position.set(0, J.hold.y, 0);   // (DC3D's own lunge: here the feet take the step)
@@ -152,7 +168,8 @@
     // the sword arm: the fist where the clip has it from this body's own shoulder, the sword turned the clip's way
     var A = J.R, lm = api.limb(B, A), ws = J.R.sh.getWorldScale(K.X).x; J.arm = (lm.len + lm.fist.length()) * ws;
     A.sh.getWorldPosition(K.sh); K.fist.set(c.rh[0] + D.fx, c.rh[1] + D.fy, c.rh[2] + D.fz); var l = K.fist.length(), m = reach(l); K.fist.multiplyScalar(m / l * J.arm).applyQuaternion(K.cq).applyQuaternion(K.qo).add(K.sh);
-    if (!J.rel) { A.hand.getWorldQuaternion(K.q1).invert(); r.weapon.getWorldQuaternion(K.q2); J.rel = K.q1.multiply(K.q2).invert().clone(); }
+    if (!J.rel) { A.hand.getWorldQuaternion(K.q1).invert(); r.weapon.getWorldQuaternion(K.q2); J.rel = K.q1.multiply(K.q2).invert().clone(); if (S.R.fist) J.rel.premultiply(K.q2.set(0, 1, 0, 0)); }
+    if (S.R.turn) turnArt(B, S.R.turn * w); if (S.R.skirt && B.skirt) B.skirt.open = S.R.skirt * w;
     K.blade.fromArray(c.bq); if (D.bp || D.by) K.blade.multiply(K.q1.setFromEuler(K.e.set(D.bp, 0, D.by))); K.hand.copy(K.qf).multiply(K.blade).multiply(J.rel);
     K.b.fromArray(c.re).applyQuaternion(K.cq); K.p2[0] = K.b.x; K.p2[1] = K.b.y; K.p2[2] = K.b.z; wristIn(K.fist, K.hand, lm, K.sh, ws); var e0 = api.place(fo, B, A, K.fist, handR, K.p2), e1 = 0;
     // the shield arm
@@ -163,6 +180,7 @@
     if (w < 1) { for (i = 0; i < J.list.length; i++) J.list[i].quaternion.copy(K.q1.copy(J.q[i]).slerp(J.list[i].quaternion, w)); for (i = 0; i < J.pos.length; i++) J.pos[i].position.lerpVectors(J.p[i], K.X.copy(J.pos[i].position), w); B.e.holder.position.lerpVectors(J.hold, K.X.copy(B.e.holder.position), w); r.hips.updateMatrixWorld(true); }
     S.err0 = e0; S.err1 = e1; J.c = c;
   }
+  function turnArt(B, a) { var m = B.haftArt; if (m === undefined) { m = null; B.gear.forEach(function (g) { if (g.name === 'afkGear:' + B.shown.weapon) m = g; }); B.haftArt = m; } if (m) m.rotation.y = a; }
   // (no arm is stretched out straight: past 0.9 of its length the way gets shorter and shorter, 0.985 at the most)
   function reach(l) { return l < 0.88 ? Math.max(0.3, l) : 0.88 + 0.1 * (1 - Math.exp(-(l - 0.88) / 0.1)); }
   // the wrist no further from the shoulder than the arm is long with the elbow still bent: the hand's own length lies across the arm in a cut
@@ -211,8 +229,8 @@
   function info(fig) {
     var S = fig && fig.fight, J = fig && fig.afkBody && fig.afkBody.fk; if (!S) return null;
     var f = null; if (J && J.face) { var a = fig.h.object3D.rotation.y + S.R.yaw; f = Math.acos(Math.max(-1, Math.min(1, J.face.x * Math.sin(a) + J.face.z * Math.cos(a)))); }
-    return { near: !!S.R.near, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
+    return { near: S.R.near === true ? 0.2 : S.R.near || 0, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
   }
-  var API = { ROWS: ROWS, off: false, on: on, undo: undo, strike: strike, busy: busy, react: react, pose: pose, info: info, hipZ: hipZ };
+  var API = { ROWS: ROWS, off: false, on: on, undo: undo, strike: strike, busy: busy, react: react, pose: pose, info: info, hipZ: hipZ, owns: owns };
   window.AFKFight = API;
 })();

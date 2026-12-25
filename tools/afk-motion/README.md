@@ -192,18 +192,21 @@ An arm's length is taken by its bones (`limbLen`), not from the bent wrist. A la
 
 ## A class's blows in a fight (fight3d.js, 2026-12-25)
 
-`afk/src/fight3d.js` lays a guard, blows, a bash, a block and a flinch over DC3D's pose; the Shieldwarden has them (`art/motion/fight_warden.js`, one file with
-the takes `guard`, `cut`, `back`, `over`, `bash`). A class without a row in `ROWS` keeps DC3D's swing, as does one whose file is missing.
+`afk/src/fight3d.js` lays a guard, blows, a bash, a block and a flinch over DC3D's pose; the Shieldwarden (`art/motion/fight_warden.js`, one file with
+the takes `guard`, `cut`, `back`, `over`, `bash`), the Vowblade and the Lanternbearer have them. A class without a row in `ROWS` keeps DC3D's swing, as does one whose file is missing.
 
 1. Look for a clip: `python -P swords.py` draws the raw clips of the Quaternius packs as figures with the blade.
 2. Copy `clips/fight_warden.json` to `clips/fight_<cls>.json`. A take is a clip with its impact and time knots, or `made` from keys (the guard, the bash). The
-   fields are told at the head of `blows.py`: `feet` / `heel` the steps, `shield` and `lelbow` the left arm, `edges` which way the edge looks, `tip` pushes the blade's end aside, `elbow`, `lean`.
+   recipe's `len` (the weapon from the fist, metres) and `body` {leg, arm, blade: in the scene's units} are for another body or weapon. The fields are told at the head of `blows.py`: `feet` / `heel` the steps, `shield` and `lelbow` the left arm, `edges` which way the edge looks, `tip` pushes the blade's end aside, `elbow`, `lean`.
 3. `python -P blows.py clips/fight_<cls>.json [--sheet DIR]` writes the file and tells the speed at the impact, the blade's least way to head, trunk and shield, and its greatest turn a frame.
 4. A row in `ROWS`: `clip`, `yaw` (how far side-on he stands), `blows` (played in turn), `special` {the rules' name: take}, `shield` (how it sits on the forearm; left out: the left arm's thing stays as DC3D has it).
+   For a new class also `fist: true` (the knuckles lead; without it the hand is turned half round, as the Shieldwarden's is), `near` (metres-in-scene his foes stand closer; true 0.2), `turn` (the weapon's art about its haft: a hammer's
+   face forward), `block` (how much higher the shield comes up), `skirt` (a long skirt opens wider for deep steps). Then a line in `FIGHTERS` (browser.test.js) and `--only=fight-motion --cls=<cls>`.
 5. Look and measure: `node fight.js strips|close|measure|video OUTDIR --cls= --tiers=2,5,8,11 [--haste=1.9 --foe=4]`, `python -P sheet.py fvideo OUTDIR OUT.webp` (before and after). `foe` is a zone foe's index.
    `fightmeasure.js` is what `measure` and the test `fight-motion` run in the page.
 
 - The impact is the clip's time 0: `AFKFight.strike` returns the seconds to it, scene3d.js hangs the hit number, the sound and the flinch on that. `free` is when the next blow may begin; one that comes earlier lands with the blow under way.
+- Things hung from the left hand: keep the fist 0.5 to 1 arm's length from the shoulder all the way; nearer, the hand cannot take its turn and the arm flips. `measure` tells how near mace and legs come to a lantern (`maceLamp`, `legLamp`).
 - `far` / `go` (written by blows.py): the hero's step grows up to 1.45 times (the bash 1.2) to bring the blade to a foe further off.
 - What went wrong: a wrist out of the arm's reach straightens the elbow and the arm flips (`wristIn`); an elbow kept as a point is singular when the arm passes it: keep it as a swivel angle; work3d.js sets the hips' z back
   each frame, so the feet slid until it left that to fight3d.js; the forearm may swing 0.45 rad in the shield's straps, or the shield tips with every move of the arm.

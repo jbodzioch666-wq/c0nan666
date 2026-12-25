@@ -30,7 +30,7 @@ const MEASURE = ([secs, haste]) => {
     if (haste > 1 && i % 3 === 0 && __afk.state.act.tm.hero > 0) __afk.state.act.tm.hero -= 0.05 * (haste - 1);
     W.step(); const I = AFKFight.info(f); if (!I || I.w < 1) continue; f.h.object3D.updateMatrixWorld(true);
     if (I.take !== wasTake) { if (I.take !== 'guard') o.blows[I.take] = (o.blows[I.take] || 0) + 1; wasTake = I.take; }
-    o.fistR = Math.max(o.fistR, I.err[0] * U); o.fistL = Math.max(o.fistL, I.err[1] * U);
+    o.fistR = Math.max(o.fistR, I.err[0] * U); if (I.err[1] * U > o.fistL) { o.fistL = I.err[1] * U; o.at.fistL = I.take + ' ' + I.t.toFixed(2) + ' ' + __afk.scene.heroFig.fight.re.map(x => x.kind + ' ' + x.t.toFixed(2)); }
     for (const k in J) { const q = J[k].getWorldQuaternion(Qn()), l = J[k].quaternion; if (was[k]) { const a = l.angleTo(was[k]); if (a > (o.turn[k] || 0)) { o.turn[k] = +a.toFixed(3); o.at[k] = I.take + ' ' + I.t.toFixed(2); } } was[k] = l.clone(); }
     for (const [k, A] of [['R', R], ['L', L]]) { const e = -A.el.rotation.x, a = A.sh.getWorldPosition(V()), b = A.el.getWorldPosition(V()), h = A.hand.getWorldPosition(V()), g = Math.PI - a.clone().sub(b).angleTo(h.clone().sub(b)); if (g < o.elbowMin) { o.elbowMin = +g.toFixed(3); o.at.elMin = k + ' ' + I.take + ' ' + I.t.toFixed(2); } if (g > o.elbowMax) { o.elbowMax = +g.toFixed(3); o.at.elMax = k + ' ' + I.take + ' ' + I.t.toFixed(2); }
       // (the palm's middle in the held thing's own frame: it must stay where it is)
@@ -41,8 +41,12 @@ const MEASURE = ([secs, haste]) => {
     if (I.shield != null && I.shield > o.face) { o.face = +I.shield.toFixed(2); o.faceAt = I.take + ' ' + I.t.toFixed(2); }
     // the sword against trunk, head, shield: points down the blade
     const hd = r.head.getWorldPosition(V()), nk = r.neck ? r.neck.getWorldPosition(V()) : hd, hp = r.hips.getWorldPosition(V()); hd.y += 0.055; const seg = new THREE.Line3(hp, nk);
-    for (let y = 0.12; y < 0.9; y += 0.08) { const q = W.tip(y), d = Math.min((seg.closestPointToPoint(q, true, V()).distanceTo(q)) * U - 0.17, hd.distanceTo(q) * U - 0.14); if (d < o.swordBody) { o.swordBody = +d.toFixed(3); o.at.swordBody = I.take + ' ' + I.t.toFixed(2) + ' y' + y.toFixed(2); }
+    for (let y = 0.12; y < Math.min(0.9, sw.geometry.boundingBox.max.y + 0.04); y += 0.08) { const q = W.tip(y), d = Math.min((seg.closestPointToPoint(q, true, V()).distanceTo(q)) * U - 0.17, hd.distanceTo(q) * U - 0.14); if (d < o.swordBody) { o.swordBody = +d.toFixed(3); o.at.swordBody = I.take + ' ' + I.t.toFixed(2) + ' y' + y.toFixed(2); }
 }
+    // a thing hung from the left hand (a lantern): the weapon and the legs' bones from its middle line, less its own half width
+    const cs = B.censer; if (cs && cs.p) { const G = cs.g, ln = cs.len, at = (u) => cs.p.clone().add(V().set(0, -1, 0).applyQuaternion(G.getWorldQuaternion(Qn())).multiplyScalar(ln * u)), cl = [0.45, 0.6, 0.75, 0.9].map(at), rd = 0.055;
+      const best = (P, n) => { for (const c of cl) for (const p of P) { const d = c.distanceTo(p) * U - rd; if (d < (o[n] == null ? 9 : o[n])) { o[n] = +d.toFixed(3); o.at[n] = I.take + ' ' + I.t.toFixed(2); } } };
+      best([0.08, 0.2, 0.32, 0.44].map((y) => W.tip(y)).concat([W.tip()]), 'maceLamp'); r.legs.forEach((g) => { const a = g.hip.getWorldPosition(V()), b = g.knee.getWorldPosition(V()), c = g.ankle.getWorldPosition(V()); best([0.4, 0.7, 1].map((t) => a.clone().lerp(b, t)).concat([0.3, 0.6].map((t) => b.clone().lerp(c, t))), 'legLamp'); }); }
     if (sd) { const a = W.tip(0.04), b = W.tip(), L = a.distanceTo(b), d = b.clone().sub(a).normalize(), rc = new THREE.Raycaster(a, d, 0, L), hit = rc.intersectObject(sd, false).length + new THREE.Raycaster(b, d.clone().negate(), 0, L).intersectObject(sd, false).length; if (hit) (o.through = o.through || []).push(I.take + ' ' + I.t.toFixed(2)); }
     if (sd) { const w = sd.worldToLocal(hd.clone()); if (w.x > bb.min.x && w.x < bb.max.x && w.y < bb.max.y) { const d3 = bb.min.z - w.z - 0.13; if (d3 < o.shieldHead) { o.shieldHead = +d3.toFixed(3); o.at.shieldHead = I.take + ' ' + I.t.toFixed(2); } } }
   }
