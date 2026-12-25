@@ -92,7 +92,7 @@
     // ram's horns curled close round the head; a blackthorn wand with a violet crystal in a bone claw, a closed grimoire in the
     // off hand; a circlet of blackened iron, bone and a violet crystal with a short veil behind, the horns outside it
     hex: { cls: 'hex', people: 'tiefling', key: 'hex', bare: 'tfwork',
-      set: { helm: 'hex_helm', weapon: 'hex_wand', book: 'hex_grimoire', fit: { helm: { seat: { at: 0.075, room: 0.003, rim: [0.0525, 0.058, -0.047, 0.061] }, w: 1, top: 0, shrink: 1, snout: 1, keep: 0.02, gap: 0.002, drape: 0.061, small: { shrink: 1 }, on: { hex: { at: 0.098 }, tfwork: { at: 0.098 }, dbwork: { keep: 0.06 } } },  weapon: { len: 0.46, grip: 0.0 }, book: { pos: [-0.012, -0.02, 0.095], rot: [0, Math.PI / 2, 0] } },
+      set: { helm: 'hex_helm', weapon: 'hex_wand', book: 'hex_grimoire', fit: { helm: { seat: { at: 0.075, room: 0.003, rim: [0.0525, 0.058, -0.047, 0.061] }, w: 1, top: 0, shrink: 1, snout: 1, keep: 0.02, gap: 0.002, drape: 0.061, small: { shrink: 1 }, on: { hex: { at: 0.098 }, tfwork: { at: 0.098 }, dbwork: { keep: 0.06 } } },  weapon: { len: 0.46, grip: 0.0, ember: [0, 0.35, 0] }, book: { pos: [-0.012, -0.02, 0.095], rot: [0, Math.PI / 2, 0] } },
         // (between casts the book arm hangs a little out at the side, the book upright on the palm's outer side with the fingers
         // round its cover, the fore edge forward - DC3D holds its open tome up to read, and a shut book there hid the face)
         // (a cast: the shut book presented to the foe, the forearm up before the shoulder, not held up to read)

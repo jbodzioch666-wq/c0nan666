@@ -8,14 +8,16 @@
  *   ROWS.<cls>   { clip: the file in art/motion (tools/afk-motion/blows.py makes it out of a recipe), yaw: how far to the figure's left the foe stands
  *                  (radians), near: foes stand 0.2 closer (scene3d foeX; melee), blows: [takes, in turn], special: { <the special's name>: take }, shield: how the shield sits on the forearm
  *                  { lean: its upright from the forearm's line (radians), along: its middle on the forearm (0 elbow .. 1 fist), up, off: metres },
- *                  } - another class: a row, a recipe, a clip. A row without `shield` leaves the left arm's thing where DC3D has it
+ *                  casts: [takes, in turn] for a caster, round: the weapon is a staff or a wand: the hand is turned about it to where the wrist bends least,
+ *                  clear: both its ends are kept off the floor (the fist raised) } - another class: a row, a recipe, a clip. A row without `shield` leaves the left arm's thing where DC3D has it
  *   on(fig, cls, yes)       each frame, before the figure is posed: this figure fights (or not: it goes over to DC3D's pose and back in 0.25 s)
  *   undo(fig)               before DC3D poses the figure again: its own joints put back (this pose is laid over them, never piled up)
  *   strike(fig, special, dist: from the hero's middle to the foe's front, world units) -> seconds to the impact, or null (no row, nothing loaded: the caller plays DC3D's swing);  busy(fig) -> seconds left in which no new blow begins
+ *   cast(fig, special)      the same for a spell: seconds to the moment it leaves the hand, or null (no `casts`: the caller plays DC3D's cast)
  *   react(fig, kind, at)    'block' | 'hurt', the blow landing in `at` seconds: the shield is on its way up before it
  *   pose(fig, B, dt, api)   body3d.js, after DC3D and its stance: api { place(fo, B, arm, fist, handQ, pole), limb(B, arm) }
  *   hipZ(fig, rig)          the hips' z of DC3D's own pose (work3d.js)
- *   info(fig) -> { take, t, w, act, err: [right, left hand off its place, world units], shield: its face's angle from the foe } | null
+ *   info(fig) -> { take, t, w, act, err: [right, left hand off its place, world units], wrist: how far the right one is [bent, turned] from the forearm, shield: its face's angle from the foe } | null
  *
  * The clip's channels are in the fight's frame (+Z to the foe) in leg and arm lengths (blows.py says which). The feet stand where the clip
  * plants them, the legs are worked out to them; the sword goes the clip's way whatever the arm does; the shield is strapped to the forearm: it goes with it,
@@ -25,13 +27,15 @@
 (function () {
   'use strict';
   var ROWS = {
-    warden: { clip: 'fight_warden', yaw: 0.55, near: true, blows: ['cut', 'over', 'back'], special: { 'Shield Slam': 'bash' }, shield: { lean: -1.55, along: 0.55, up: -0.07, off: 0.045 } }
+    warden: { clip: 'fight_warden', yaw: 0.55, near: true, blows: ['cut', 'over', 'back'], special: { 'Shield Slam': 'bash' }, shield: { lean: -1.55, along: 0.55, up: -0.07, off: 0.045 } },
+    pyro: { clip: 'fight_pyro', yaw: 0.5, blows: ['swat'], casts: ['hurl', 'thrust'], special: { Cinderfall: 'cinder' }, round: true, clear: true },
+    hex: { clip: 'fight_hex', yaw: 0.5, blows: ['jab'], casts: ['circle', 'claw'], special: {}, round: true }
   };
   var T = null, K = null, FADE = 0.16, IN = 0.25, GIVE = 0.45;
   function setup() {
     if (T) return true; if (!window.THREE) return false; T = window.THREE;
     var v = function () { return new T.Vector3(); }, q = function () { return new T.Quaternion(); };
-    K = { fist: v(), sh: v(), el: v(), d: v(), n: v(), u: v(), x: v(), b: v(), A: v(), H: v(), k: v(), P: v(), X: v(), Y: v(), Z: v(), L: v(), qo: q(), qy: q(), qf: q(), hq: q(), cq: q(), tq: q(), nq: q(), q1: q(), q2: q(), q3: q(), blade: q(), rel: q(), hand: q(), handL: q(), M: new T.Matrix4(), M2: new T.Matrix4(), e: new T.Euler(0, 0, 0, 'YXZ'), p: [0, 0, 0], p2: [0, 0, 0] };
+    K = { fist: v(), y: v(), sh: v(), el: v(), d: v(), n: v(), u: v(), x: v(), b: v(), A: v(), H: v(), k: v(), P: v(), X: v(), Y: v(), Z: v(), L: v(), qo: q(), qy: q(), qf: q(), hq: q(), cq: q(), tq: q(), nq: q(), q1: q(), q2: q(), q3: q(), blade: q(), rel: q(), hand: q(), handL: q(), M: new T.Matrix4(), M2: new T.Matrix4(), e: new T.Euler(0, 0, 0, 'YXZ'), p: [0, 0, 0], p2: [0, 0, 0] };
     return true;
   }
   function row(cls) { return API.off ? null : ROWS[cls] || null; }
@@ -46,11 +50,12 @@
     S.R = R; S.on = !!yes; clipOf(R);
   }
   function ready(fig) { var S = fig && fig.fight; return S && S.on && fig.afkBody && fig.afkBody.shown.weapon && S.w > 0.5 ? clipOf(S.R) : null; }
-  function strike(fig, special, dist) {
+  function cast(fig, special) { var S = fig && fig.fight; return S && S.R.casts ? strike(fig, special, 0, S.R.casts) : null; }
+  function strike(fig, special, dist, casts) {
     var C = ready(fig), S = fig && fig.fight; if (!C) return null;
-    var name = S.R.special[special] || S.R.blows[S.n % S.R.blows.length], K1 = C.by[name]; if (!K1) return null;
+    var name = S.R.special[special] || (casts ? casts[(S.c || 0) % casts.length] : S.R.blows[S.n % S.R.blows.length]), K1 = C.by[name]; if (!K1) return null;
     var left = busy(fig); if (left > 0) return Math.max(0.05, S.take !== 'guard' && S.t < 0 ? -S.t / S.rate : 0.05);   // (a blow is never cut off by the next: it lands with the one under way)
-    if (!S.R.special[special]) S.n++;
+    if (!S.R.special[special]) { if (casts) S.c = (S.c || 0) + 1; else S.n++; }
     // (a hasted hero's blows come closer together: the whole of one is played that much faster, so its recovery is seen)
     var gap = S.since; S.rate = Math.max(1, Math.min(1.5, 1.35 / Math.max(0.5, gap))); S.since = 0;
     // (the step as long as the way to the foe asks, within what the legs give)
@@ -154,14 +159,15 @@
     A.sh.getWorldPosition(K.sh); K.fist.set(c.rh[0] + D.fx, c.rh[1] + D.fy, c.rh[2] + D.fz); var l = K.fist.length(), m = reach(l); K.fist.multiplyScalar(m / l * J.arm).applyQuaternion(K.cq).applyQuaternion(K.qo).add(K.sh);
     if (!J.rel) { A.hand.getWorldQuaternion(K.q1).invert(); r.weapon.getWorldQuaternion(K.q2); J.rel = K.q1.multiply(K.q2).invert().clone(); }
     K.blade.fromArray(c.bq); if (D.bp || D.by) K.blade.multiply(K.q1.setFromEuler(K.e.set(D.bp, 0, D.by))); K.hand.copy(K.qf).multiply(K.blade).multiply(J.rel);
-    K.b.fromArray(c.re).applyQuaternion(K.cq); K.p2[0] = K.b.x; K.p2[1] = K.b.y; K.p2[2] = K.b.z; wristIn(K.fist, K.hand, lm, K.sh, ws); var e0 = api.place(fo, B, A, K.fist, handR, K.p2), e1 = 0;
+    K.b.fromArray(c.re).applyQuaternion(K.cq); K.p2[0] = K.b.x; K.p2[1] = K.b.y; K.p2[2] = K.b.z; if (S.R.clear) offFloor(J, B, A, lm, O); wristIn(K.fist, K.hand, lm, K.sh, ws); if (S.R.round) K.y.set(0, 1, 0).applyQuaternion(K.blade).applyQuaternion(K.qf);
+    var e0 = api.place(fo, B, A, K.fist, S.R.round ? handRound : handR, K.p2), e1 = 0;
     // the shield arm
     A = J.L; A.sh.getWorldPosition(K.sh); K.fist.set(c.lh[0] + D.lx, c.lh[1] + D.ly, c.lh[2] + D.lz); l = K.fist.length(); m = l < 0.8 ? l : 0.8 + 0.15 * (1 - Math.exp(-(l - 0.8) / 0.15)); K.fist.multiplyScalar(m / l * J.arm).applyQuaternion(K.qf).add(K.sh);
     K.n.set(c.sn[0], c.sn[1] + D.sp, c.sn[2]).normalize().applyQuaternion(K.qf); rotY(c.le, sy, cy, K.p2); J.f = K.n; J.H = B.hands[1]; LJ = J;
     e1 = api.place(fo, B, A, K.fist, J.H ? handL : null, K.p2);
     if (J.sg && S.R.shield) strap(J, S.R.shield, A, w);
     if (w < 1) { for (i = 0; i < J.list.length; i++) J.list[i].quaternion.copy(K.q1.copy(J.q[i]).slerp(J.list[i].quaternion, w)); for (i = 0; i < J.pos.length; i++) J.pos[i].position.lerpVectors(J.p[i], K.X.copy(J.pos[i].position), w); B.e.holder.position.lerpVectors(J.hold, K.X.copy(B.e.holder.position), w); r.hips.updateMatrixWorld(true); }
-    S.err0 = e0; S.err1 = e1; J.c = c;
+    S.err0 = e0; S.err1 = e1; J.c = c; var hq = J.R.hand.quaternion; S.wrist = [2 * Math.acos(Math.min(1, Math.hypot(hq.w, hq.y))), 2 * Math.atan2(hq.y, hq.w)]; if (S.wrist[1] > Math.PI) S.wrist[1] -= 2 * Math.PI; if (S.wrist[1] < -Math.PI) S.wrist[1] += 2 * Math.PI;
   }
   // (no arm is stretched out straight: past 0.9 of its length the way gets shorter and shorter, 0.985 at the most)
   function reach(l) { return l < 0.88 ? Math.max(0.3, l) : 0.88 + 0.1 * (1 - Math.exp(-(l - 0.88) / 0.1)); }
@@ -171,6 +177,16 @@
     fist.addScaledVector(K.X, (0.86 + 0.115 * (1 - Math.exp(-(u - 0.86) / 0.115))) / u - 1);
   }
   function handR(e, q) { return q.copy(K.hand); }
+  // a round handle: the hand turned about it until the forearm runs into it as straight as it can (less so where the two are nearly in line: no way round says much there)
+  function handRound(e, q) {
+    q.copy(K.hand); K.d.set(0, -1, 0).applyQuaternion(e); K.u.set(0, -1, 0).applyQuaternion(q); K.d.addScaledVector(K.y, -K.d.dot(K.y)); K.u.addScaledVector(K.y, -K.u.dot(K.y));
+    var l = K.d.length() * K.u.length(); if (l < 1e-4) return q; var a = Math.atan2(K.x.crossVectors(K.u, K.d).dot(K.y), K.u.dot(K.d)); return q.premultiply(K.q3.setFromAxisAngle(K.y, a * sm(K.d.length() / 0.45)));
+  }
+  // a long staff's foot and head over the ground: the fist goes up by what is missing
+  function offFloor(J, B, A, lm, O) {
+    if (!J.ends) { var m = null; B.gear.forEach(function (g) { if (g.name === 'afkGear:' + B.shown.weapon) m = g; }); if (!m) return; m.geometry.computeBoundingBox(); m.updateWorldMatrix(true, false); var b = m.geometry.boundingBox, f = m.worldToLocal(A.hand.localToWorld(K.X.copy(lm.fist))).y, s = m.getWorldScale(K.Y).y; J.ends = [(f - b.min.y) * s, (b.max.y - f) * s]; }
+    var y = K.X.set(0, 1, 0).applyQuaternion(K.blade).y, low = K.fist.y - Math.max(y * J.ends[0], -y * J.ends[1]) - O.getWorldPosition(K.X).y, e = 0.02, s1 = 0.012 - low; K.fist.y += s1 > e ? s1 : s1 < -e ? 0 : (s1 + e) * (s1 + e) / (4 * e);
+  }
   // the hand on the strap: straight on from the forearm, the palm to the body, the back of the hand to the shield
   var LJ = null;
   function handL(e, q) {
@@ -211,8 +227,8 @@
   function info(fig) {
     var S = fig && fig.fight, J = fig && fig.afkBody && fig.afkBody.fk; if (!S) return null;
     var f = null; if (J && J.face) { var a = fig.h.object3D.rotation.y + S.R.yaw; f = Math.acos(Math.max(-1, Math.min(1, J.face.x * Math.sin(a) + J.face.z * Math.cos(a)))); }
-    return { near: !!S.R.near, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
+    return { near: !!S.R.near, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], wrist: S.wrist, shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
   }
-  var API = { ROWS: ROWS, off: false, on: on, undo: undo, strike: strike, busy: busy, react: react, pose: pose, info: info, hipZ: hipZ };
+  var API = { ROWS: ROWS, off: false, on: on, undo: undo, strike: strike, cast: cast, busy: busy, react: react, pose: pose, info: info, hipZ: hipZ };
   window.AFKFight = API;
 })();

@@ -670,11 +670,12 @@
     }
     function heroCast(e) {
       if (!hero || !foe || !hero.ready) return 0.4;
-      if (Tm >= hero.busyTo) play(hero, 'cast');
-      var r = null;
-      if (FX && foe.ready) r = e.hex ? FX.cast('curse', hero.h, foe.h) : FX.cast('fireball', hero.h, foe.h, { fromHeight: figH(hero) * 0.8, src: BODY && BODY.ember(hero, tmpS) ? (function (f) { return function (out) { return BODY.ember(f, out); }; })(hero) : null });   // (from the staff's ember stone when a set brings one)
+      var rel = FG ? FG.cast(hero, e.special) : null;   // (fight3d.js: his own cast; the spell gathers at the ember stone or the wand's tip and leaves it `rel` seconds from now)
+      if (Tm >= hero.busyTo) play(hero, 'cast'); if (rel != null) { hero.busyTo = Tm + FG.busy(hero); rel = Math.max(0.06, rel); }
+      var r = null, src = BODY && BODY.ember(hero, tmpS) ? (function (f) { return function (out) { return BODY.ember(f, out); }; })(hero) : null;   // (from the staff's ember stone when a set brings one)
+      if (FX && foe.ready) r = e.hex ? FX.cast('curse', hero.h, foe.h, rel != null ? { src: src, charge: rel, pull: FG.info(hero).take === 'claw' } : null) : FX.cast('fireball', hero.h, foe.h, { fromHeight: figH(hero) * 0.8, src: src, charge: rel, size: rel != null && e.special === 'Cinderfall' ? 1.5 : 1 });
       var d = r ? r.hitAt : 0.45;
-      if (SN) SN.cast(!!e.hex, d, e.special === 'Cinderfall', pan(hero));
+      if (SN) SN.cast(!!e.hex, d, e.special === 'Cinderfall', pan(hero), rel);
       if (e.special === 'Cinderfall') {
         var f = foe;
         later(Tm + d, function () {
