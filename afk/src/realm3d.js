@@ -274,7 +274,7 @@
   function stallX(i) { return (i - 2.5) * SX; }
   STALLS.forEach(function (s, i) { var x = stallX(i); mkSpots[s.id] = { cam: { x: x + 0.25, y: 0.98, z: 2.6, tx: x + 0.05, ty: 0.62, tz: SZ }, fit: [1.9, 1.42], stand: heroSpot(x + 0.72, -0.62, -Math.PI / 2 - 0.3) }; });
   add('market', {
-    name: 'the market', ease: true, first: 'street', spots: mkSpots, order: ['street'].concat(STALLS.map(function (s) { return s.id; })),
+    name: 'the market', floor: 'stone', ease: true, first: 'street', spots: mkSpots, order: ['street'].concat(STALLS.map(function (s) { return s.id; })),
     label: function (s) { return MKNAME[s]; }, stand: heroSpot(0, -0.3, 0), aisle: -0.2, drift: 0.045,
     look: { fog: 0x1a1a2a, near: 3.5, far: 17 },
     light: { hemi: [0xa8b0d8, 0x241a14, 0.5], key: [0xffc890, 0.55], rim: [0x8098e0, 1.0], torch: 0.12, sun: 0.3 },
@@ -369,7 +369,7 @@
   // ================================================================== the guild hall
   var BX = 0, BZ = -1.72, GZ = -2.0;
   add('guild', {
-    name: 'the Guild of Hands', ease: true, first: 'board', stand: heroSpot(0.82, -0.85, -Math.PI / 2 - 0.35), aisle: -0.35, drift: 0.04,
+    name: 'the Guild of Hands', floor: 'wood', ease: true, first: 'board', stand: heroSpot(0.82, -0.85, -Math.PI / 2 - 0.35), aisle: -0.35, drift: 0.04,
     look: { fog: 0x140e0a, near: 3.5, far: 13 },
     light: { hemi: [0xe8d4b8, 0x2a1a10, 0.42], key: [0xffd8a4, 0.6], rim: [0xffb070, 0.45], torch: 0.18, sun: 0.35 },
     spots: {
@@ -470,7 +470,7 @@
     camp: { cam: { x: 1.36, y: 1.12, z: 3.4, tx: 1.38, ty: 0.7, tz: -1.4 }, fit: [5.3, 1.8] }, mount: { cam: { x: -2.2, y: 0.9, z: 2.0, tx: -2.25, ty: 0.62, tz: -1.3 }, fit: [2.4, 1.4], stand: heroSpot(-1.3, -0.75, -Math.PI / 2 - 0.4) } };
   HX.forEach(function (x, i) { warSpots['heap' + i] = { cam: { x: x + 0.12, y: 0.95, z: 1.6, tx: x, ty: 0.32, tz: HZ }, fit: [1.5, 1.3], stand: heroSpot(x - 0.42, -1.88, 0.75) }; });
   add('warcamp', {
-    name: 'the war camp', ease: true, first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
+    name: 'the war camp', floor: 'dirt', ease: true, first: 'camp', order: ['camp', 'heap0', 'heap1', 'heap2', 'heap3', 'mount'],
     label: function (s, d) { var m = /^heap(\d)/.exec(s), c = m && d && d.cats[+m[1]]; return c ? c.name + ' ' + c.pct + '%' : s === 'mount' ? 'The tether' : m ? 'No heap now' : 'The whole camp'; }, stand: heroSpot(0.2, -0.85, -Math.PI / 2 - 0.3), aisle: -0.3, drift: 0.045, spots: warSpots,
     look: { fog: 0x9aa5b0, near: 3.2, far: 17 },
     light: { hemi: [0xdce8f8, 0x4a4234, 0.85], key: [0xfff0dc, 1.05], rim: [0xc4d8f4, 0.95], torch: 0.1, sun: 0.8 },
@@ -538,7 +538,7 @@
   var MIDY = window.AFKShow ? window.AFKShow.MID : 1;
   function showSpot(x) { var y = window.AFKShow ? window.AFKShow.MID : 1; return { cam: { x: x + 0.02, y: y + 0.16, z: SZ + 3.4, tx: x, ty: y - 0.01, tz: SZ + 0.9 }, fit: [1.25, 0.76], stand: null }; }   // (the hero is not there: the piece is looked at)
   add('hall', {
-    name: 'the hall of the realm', ease: true, reach: 6.6, first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
+    name: 'the hall of the realm', floor: 'stone', ease: true, reach: 6.6, first: 'plinths', stand: heroSpot(1.85, -0.45, -Math.PI / 2 - 0.35), aisle: 0, drift: 0.04,
     look: { fog: 0x181a22, near: 4.5, far: 18 },
     light: { hemi: [0xc0ccea, 0x2a241e, 0.4], key: [0xffe8c8, 0.7], rim: [0xa8c0f0, 1.0], torch: 0.1, sun: 0.5 },
     spots: {

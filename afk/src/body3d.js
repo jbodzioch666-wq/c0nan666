@@ -1504,7 +1504,8 @@
       for (var i = 0; i < 4; i++) {
         var lo = Math.min(0.9 + 0.25 * (C.open || 0), leg[i]), want = Math.max(lo, Math.max(-0.05, Math.min(0.4, tg[i])));
         C.v[i] += (55 * (want - C.a[i]) - 6.5 * C.v[i]) * dt; C.a[i] += C.v[i] * dt;
-        if (C.a[i] < lo * 0.8 - 0.05) { C.a[i] = lo * 0.8 - 0.05; if (C.v[i] < 0) C.v[i] = 0; }
+        var least = C.hug ? lo * (0.8 + 0.25 * C.hug) - 0.05 * (1 - C.hug) : lo * 0.8 - 0.05;   // (hug, walk3d.js: the cloth lies on the knee that lifts it)
+        if (C.a[i] < least) { C.a[i] = least; if (C.v[i] < 0) C.v[i] = 0; }
         if (C.a[i] > 0.95 + 0.25 * (C.open || 0)) { C.a[i] = 0.95 + 0.25 * (C.open || 0); C.v[i] = 0; }
       }
       // (outward: the front's hem forward, the back's back, the left's to +x, the right's to -x)
@@ -1993,6 +1994,7 @@
         if (!noPose) stance(fig, B, dt);
         var FB = window.AFKFightBow; if (B.bowOn && !noPose) FB.clear(B);
         if (!noPose && fig.fight && window.AFKFight) window.AFKFight.pose(fig, B, dt, FAPI);   // (a class's own guard and blows: fight3d.js)
+        if (!noPose && fig.stride) fig.stride.pose(fig, dt, true);   // (walking in a place: walk3d.js; the cloth and the hands after it)
         if (B.bow && FB && !noPose) B.hookK = FB.hook(fig, B, dt);   // (an archer's: the string and the arrow on the hands as posed, fight_bow3d.js)
         if (!B.hands.some(function (H) { return H && H.work; })) poseHands(B, fig.h.state, noPose ? null : dt);
         if (B.bow && FB && !noPose) FB.strung(fig, B, dt);

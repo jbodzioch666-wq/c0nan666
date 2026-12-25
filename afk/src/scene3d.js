@@ -240,9 +240,12 @@
     var heroSpec = null, heroLookNow = null;
     var WK = window.AFKWork ? window.AFKWork.create({ T: T, D3: D3, metal: METAL_COL, ore: ORE, onChange: function () { refreshLook(); } }) : null;
     // the 3D places (places3d.js: the house, the realm's places): shown for { mode: 'place', id, focus }
-    var PL = window.AFKPlaces ? window.AFKPlaces.create({ T: T, D3: D3, scene: scene, SC: SC, BU: BU, overlay: overlay, get BODY() { return BODY; }, project: function (x, y, z) { return project(x, y, z); },
+    var PL = window.AFKPlaces ? window.AFKPlaces.create({ T: T, D3: D3, scene: scene, SC: SC, BU: BU, overlay: overlay, get walk() { return WA; }, get BODY() { return BODY; }, project: function (x, y, z) { return project(x, y, z); },
       body: function (spec, work) { return placeBody(spec, work); }, ease: function (f) { homePose(f, 'ease', null); }, creature: function (what, o2) { var f = mkFig('foe', what, {}); if (f && (o2.ghost || o2.coat)) f.onReady = function () { if (o2.ghost) ghostly(f); if (o2.coat) coat(f, o2.coat); }; return f; }, drop: function (f) { dropFig(f); }, workAt: function (trade, at, rot) { return WK && hero ? WK.place(trade, null, rot, WK.sizeOf(hero), at) : null; }, size: function () { return hero && hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1; }, compile: function (g) { try { R.compile(g, cam, scene); } catch (e) { /* when it is shown */ } }, send: sendPics, linked: linked, busy: busy }) : null;
     var sunK = 0.6;
+    // how the hero walks in a place (walk3d.js); a heel that comes down is heard, by the floor
+    var WA = window.AFKWalk ? window.AFKWalk.create({ T: T }) : null, floorNow = null;
+    if (WA) WA.onStep = function (foot, k) { if (window.AFKSound && hero) window.AFKSound.foot(floorNow, k, pan(hero), hero.h.e && hero.h.e.dcH ? hero.h.e.dcH / 0.86 : 1); };
     function inPlace() { return !!(PL && ctx.mode === 'place'); }
     function working() { return !!(WK && (ctx.mode === 'work' || ctx.work) && !ctx.preview && WK.TRADES[ctx.trade]); }
     // (a trade worked in the hero's own house: { mode: 'place', id: 'house', focus: 'work:<trade>', trade, tier, work: true } - the place's room, the
@@ -497,7 +500,7 @@
       var hx = -(Math.atan2(dz, dy) + th); Lg.hip.rotation.set(hx, 0, (Lg.s || 1) * 0.03); Lg.knee.rotation.set(kn, 0, 0); Lg.ankle.rotation.set(-(hx + kn) + (pitch || 0), 0, 0);
     }
     function homePose(f, clip, hp) {
-      var r = f && f.ready && f.h.e && f.h.e.rig; if (!r || !r.arms || !r.legs) return;
+      var r = f && f.ready && f.h.e && f.h.e.rig; if (!r || !r.arms || !r.legs || f.making) return;   // (making: its body is being bound to the joints as they stand: not to be moved)
       var on = clip === 'ease' || clip === 'sit' || clip === 'walk' ? clip : null; if (!on && !f.homePosed) return;
       var O = f.h.object3D, sz = (f.h.e.dcH || 0.86) / 0.86, q = f.h.t || 0, ank = Math.max(0.01, r.afkAnkleY || 0.035), ph = (hp && hp.ph || 0) * Math.PI * 2, book = !!(hp && hp.book);
       if (!on) { r.arms.forEach(function (A) { A.sh.rotation.y = 0; A.el.rotation.y = 0; A.hand.rotation.set(0, 0, 0); }); r.hips.rotation.set(0, 0, 0); r.legs.forEach(function (Lg) { Lg.hip.rotation.y = 0; Lg.hip.rotation.z = 0; if (Lg.ankle) Lg.ankle.rotation.set(0, 0, 0); }); f.homePosed = null; return; }
@@ -505,7 +508,7 @@
         var s = A.s || (i ? 1 : -1), b = 0.015 * Math.sin(q * 1.1 + i);
         if (on === 'sit' && book) { A.sh.rotation.set(-0.42 + b * 0.5, 0, s * 0.02); A.el.rotation.set(-1.28, -s * 0.35, 0); A.hand.rotation.set(-0.1, -s * 0.5, 0); }
         else if (on === 'sit') { A.sh.rotation.set(-0.3 + b * 0.6, 0, s * 0.16); A.el.rotation.set(-0.98, -s * 0.7, 0); A.hand.rotation.set(-0.1, -s * 0.9, 0); }
-        else { var sw = on === 'walk' ? 0.3 * Math.sin(ph + (s > 0 ? Math.PI : 0)) : 0; A.sh.rotation.set(0.05 + b - sw, 0, s * 0.12); A.el.rotation.set(-0.24 - Math.max(0, sw) * 0.7, -s * 0.5, 0); A.hand.rotation.set(-0.04, -s * 0.9, 0); }
+        else { var sw = on === 'walk' ? 0.3 * Math.sin(ph + (s > 0 ? Math.PI : 0)) : 0; A.sh.rotation.set(0.05 + b - sw, 0, s * 0.12); var pl = window.AFKWalk ? window.AFKWalk.palm(f, i) : null; A.el.rotation.set(-0.24 - Math.max(0, sw) * 0.7, pl == null ? -s * 0.5 : pl * 0.55, 0); A.hand.rotation.set(-0.04, pl == null ? -s * 0.9 : pl * 0.45, 0); }
       });
       if (on === 'ease') { if (f.homePosed && f.homePosed !== 'ease') { r.hips.rotation.set(0, 0, 0); r.legs.forEach(function (Lg) { Lg.hip.rotation.y = 0; }); } f.homePosed = on; return; }
       O.updateMatrixWorld(true); O.worldToLocal(r.hips.getWorldPosition(LV)); var y = Math.max(0.01, LV.y);
@@ -938,6 +941,7 @@
     // own iron-bound one, in its own proportions for a Halfling or a Gnome, its lid `lift` up; a Dwarf's low step is a flatter one)
     var stepBox = null;
     function stepAt(hp) {
+      if (hp && hp.box) hp = hp.box;   // (walk3d.js: it stands where he will step up, before he is there)
       var on = !!(hp && hp.lift > 0);
       if (on && !stepBox && D3.scenery && D3.scenery.prop) {
         var g = D3.scenery.prop('lchest', 3); if (g) {
@@ -1059,29 +1063,32 @@
       if (riseAt && Tm >= riseAt) heroRise();
       // the hero
       if (hero) {
-        var plc = inPlace(), hp = plc ? PL.heroStep(dt) || { x: 0, z: 0, rot: 0, hide: true } : heroPos(), ho = hero.h.object3D;
+        var plc = inPlace(), hp = plc ? PL.heroStep(dt, { fig: hero.ready && alive(hero) && !hero.making ? hero : null, cls: cls(), flat: !!ctx.trade && (!ctx.work || !!ctx.preview) }) || { x: 0, z: 0, rot: 0, hide: true } : heroPos(), ho = hero.h.object3D;
         if (plc) {
           // (a trade's room: at work the trade's own stance, the station's motion the real task's; looked at only: idle in the gear)
-          if (ctx.trade) { if (hp.clip !== 'walk') hp.clip = 'idle'; if (!ctx.work || ctx.preview) { hp.trade = null; hp.lift = 0; } }
+          if (hp.own && hp.clip === 'walk') hp.go = true; if (ctx.trade) { if (hp.clip !== 'walk') hp.clip = 'idle'; if (!ctx.work || ctx.preview) { hp.trade = null; hp.lift = 0; } }
           ho.visible = !hp.hide && !!SC && SC.ready && !heroNext;
           if (hero.ready && alive(hero) && hp.clip && hero.placeClip !== hp.clip) { hero.placeClip = hp.clip; hero.h.play('idle'); }
           hp.lift = (hp.y || 0) + (hp.lift || 0);
         }
         ho.position.set(hp.x, hp.lift || 0, hp.z);
-        stepAt(hp);
+        stepAt(hp); floorNow = hp.floor;
         var da = Math.atan2(Math.sin(hp.rot - ho.rotation.y), Math.cos(hp.rot - ho.rotation.y));
-        ho.rotation.y += da * (1 - Math.exp(-dt * 8));
+        ho.rotation.y += hp.own ? da : da * (1 - Math.exp(-dt * 8));
+        // (with his fight gear on he keeps its stance as he walks, the cloth follows his legs: body3d.js calls the pose; in work clothes it is laid on last, below)
+        var armed = !!(hp.own && hero.bodyOpt && hero.bodyOpt.set); if (WA) WA.undo(hero); hero.stride = armed ? WA : null;
         if (FG) { FG.undo(hero); FG.on(hero, cls(), ctx.mode === 'fight' && !plc && !working() && !heroDown, lowFoe()); }
-        hero.h.update(dt);
+        hero.h.update(dt); if (hp.own) WA.base(hero);
         if (BODY) BODY.update(hero, dt);
         // (a peaceful place: the set's stance of the portraits, the weapon down by the leg, the shield low)
         if (hero.bodyOpt) { var pd = plc && window.AFKPlaces.get(ctx.id); if (pd && (pd.ease || ctx.trade && ctx.preview)) hero.bodyOpt.rest = true; else if (hero.bodyOpt.rest) hero.bodyOpt.rest = false; }
-        if (plc && !hp.hide) homePose(hero, hp.clip, hp);
+        if (plc && !hp.hide) homePose(hero, hp.go ? armed ? null : 'ease' : hp.clip, hp);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         // (in a place: the trade or the small motion the hero is about there, hp.trade)
         if (WK && working() && plc) { homeWork = null; WK.update(hero, dt, hp.trade === ctx.trade && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash }); }
         else if (WK && plc) { var wc = hp.trade ? { mode: 'work', trade: hp.trade, tier: hp.tier || 1, node: hp.node || null, house: true } : homeWork; if (hp.trade) { homeWork = wc; hero.work = hp.trade; } if (wc) WK.update(hero, dt, !!hp.trade && hero.ready && alive(hero), wc, heroSpec, { impact: placeImpact }); }
         else if (WK) WK.update(hero, dt, ctx.mode === 'work' && !ctx.preview && (phase === 'gather' || phase === 'craft') && !(station && (station.fig && station.calm < 40 || station.lie && !station.lie()) && (station.wait += dt) < 8) && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash, cast: function () { if (SN) SN.fishCast(pan(hero)); } });
+        if (hp.own && !armed) WA.pose(hero, dt, false);
       }
       var lk = BODY && hero ? BODY.lamp(hero, tmpS) : 0;
       if (lk > 0) lampL.position.copy(tmpS);
@@ -1206,7 +1213,7 @@
       reset: reset,
       setContext: setContext,
       placeData: function (d) { if (inPlace()) PL.sync(d); },
-      get places() { return PL; },
+      get places() { return PL; }, get walker() { return WA; },
       sync: sync,
       events: function (list) { for (var i = 0; i < list.length; i++) { try { onEvent(list[i]); } catch (e) { console.warn('scene event ' + list[i].type + ': ' + (e && e.stack || e)); } } },
       frame: frame,

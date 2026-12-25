@@ -13,6 +13,7 @@
  *     build: function* (K, P) {},                    the still shell, with scenery3d's kit K (yield after anything costly). K.light, and the
  *                                                    lights of K.prop('brazier') / K.sconce, become P.lamp here; K.seen is always true
  *     stand: { x, z, yaw, y, clip } | null,          where the hero stands (null: the hero is not in this place)
+ *     floor: 'wood' | 'stone' | 'dirt' | fn(P),      what his steps sound like
  *     ease: true,                                    the hero stands at ease here: the weapon down by the leg, the shield low (POSE.rest)
  *     home: true,                                    the hero in work clothes, no weapon (else as in a fight)
  *     spots: { <spot>: { cam: { x, y, z, tx, ty, tz }, fit: [w, h], stand } },   the camera's place and what it looks at; fit: that much round
@@ -135,7 +136,7 @@
           (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (mt) { if (!mt || mt.userData.keep || keep && keep.has(mt)) return; ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(function (k) { if (mt[k] && !mt[k].userData.keep) mt[k].dispose(); }); if (mt.isShaderMaterial) for (var u in mt.uniforms) { var tx = mt.uniforms[u].value; if (tx && tx.isTexture && !tx.userData.keep) tx.dispose(); } mt.dispose(); });
         });
       };
-      p.cut = function (from) { cs = null; hero.spot = from ? 'door' : null; hero.walk = false; hero.st = null; if (from) { hero.x = from[0]; hero.z = from[1]; } pool.forEach(function (q) { q.afk = null; q.f = 0; }); p.cutL = true; };
+      p.cut = function (from) { cs = null; hero.spot = from ? 'door' : null; hero.walk = false; hero.st = null; hero.own = false; if (from) { hero.x = from[0]; hero.z = from[1]; } pool.forEach(function (q) { q.afk = null; q.f = 0; }); p.cutL = true; };
       p.snap = function (fn) { p.after = fn; };
       p.fade = function (k, grow, dir) { if (env.fade) { var s = env.fade.style, e = (1 - k) * 145 - 45, m = dir && k < 1 && k > 0 ? 'linear-gradient(' + (dir > 0 ? 'to left' : 'to right') + ',transparent ' + e.toFixed(1) + '%,#000 ' + (e + 45).toFixed(1) + '%)' : ''; s.maskImage = s.webkitMaskImage = m; s.opacity = 1; s.display = k > 0 ? '' : 'none'; s.transformOrigin = dir > 0 ? '100% 55%' : '0% 55%'; s.transform = grow > 1 ? 'scale(' + grow.toFixed(4) + ')' : ''; } };
       p.lamp = function (x, y, z, col, k, dist, fl) {
@@ -295,20 +296,40 @@
     }
 
     // ---- the hero: at the spot's own place, else the place's; walking there when it is near, from just outside the view when it is far
-    function heroStep(dt) {
+    // (o: { fig: the hero's figure, cls, flat: nothing to stand on just now } - with them, and the clip of walk3d.js there, he walks by footprints; without, the old way:
+    // the points in straight lines, the legs by scene3d's homePose)
+    function heroStep(dt, o) {
       var sp = spotOf(), st = sp.stand !== undefined ? sp.stand : def.stand; if (!st) return null;
-      var key = st.x + ',' + st.z;
-      if (hero.spot === null || !P.group.visible) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.st = st; hero.walk = false; hero.path = null; }
+      var key = st.x + ',' + st.z, WA = env.walk, high = (st.y || 0) + (o && o.flat ? 0 : st.lift || 0), own = !!(WA && o && o.fig && window.AFKWalk.ready() && WA.kitOf(o.fig)), front = st.seat ? 0.2 * Math.max(0.62, env.size ? env.size() : 1) + (st.foot > 0.01 ? 0.1 : 0.03) : 0;
+      if (!o && hero.spot !== null && P.hero && P.hero.own) return P.hero;   // (only asked where he is)
+      if (own && !hero.own && !hero.walk && hero.spot === key && (!hero.path || hero.arrive > 0.35)) { hero.own = true; WA.put(st.x, st.z, st.yaw || 0, high, front); }
+      if (hero.own && WA) { if (o) WA.step(dt); hero.x = WA.x; hero.z = WA.z; hero.rot = WA.yaw; hero.walk = WA.state === 'go' || WA.state === 'out'; if (!own && o) { hero.own = false; WA.put(hero.x, hero.z, hero.rot); if (hero.walk) hero.spot = null; } }
+      if (hero.spot === null || !P.group.visible) { hero.x = st.x; hero.z = st.z; hero.rot = st.yaw || 0; hero.spot = key; hero.st = st; hero.walk = false; hero.path = null; hero.own = own; hero.box = high; if (WA) WA.put(st.x, st.z, st.yaw || 0, high, front); }
       else if (hero.spot !== key) {
         // (out the way they came in - a stand's `via`, points from the aisle to it - along the aisle, and in to the new place; the way from far off
         // starts just out of view)
-        var dx0 = st.x - hero.x, lim = dx0 > 0 ? 1.95 : 1.7, ai = P.aisle != null ? P.aisle : def.aisle, far = Math.abs(dx0) > lim, pts = [], old = hero.st || st, inn = st.via || [];
+        var dx0 = st.x - hero.x, lim = dx0 > 0 ? 1.95 : 1.7, ai = P.aisle != null ? P.aisle : def.aisle, far = Math.abs(dx0) > lim, pts = [], old = hero.st || st, inn = st.via || [], door = hero.spot === 'door';
+        if (own && hero.own && !far && !door) { var fr0 = WA.from(); hero.x = fr0.x; hero.z = fr0.z; }
         if (far) { hero.x = st.x - Math.sign(dx0) * lim; hero.z = ai != null ? ai : st.z; } else if (!hero.walk) (old.via || []).slice().reverse().forEach(function (q) { pts.push(q); });
         if (ai != null) { var fr = pts.length ? pts[pts.length - 1] : [hero.x, hero.z], to = inn.length ? inn[0] : [st.x, st.z]; if (Math.abs(to[0] - fr[0]) > 0.3 || inn.length) { pts.push([fr[0] + Math.sign(to[0] - fr[0]) * Math.min(Math.abs(to[0] - fr[0]), Math.abs(ai - fr[1])) * 0.6, ai]); pts.push([to[0], ai]); } }
         inn.forEach(function (q) { pts.push(q); }); pts.push([st.x, st.z]);
         hero.spot = key; hero.st = st; hero.path = pts; hero.walk = true; hero.arrive = 0;
+        if (own) {
+          var ln = 0, pw = [[hero.x, hero.z]].concat(pts); for (var i = 1; i < pw.length; i++) ln += Math.hypot(pw[i][0] - pw[i - 1][0], pw[i][1] - pw[i - 1][1]);
+          if (!hero.own) WA.put(hero.x, hero.z, hero.rot, 0);
+          if (!hero.own || far || door) hero.box0 = null; else if (old !== st && WA.y > 0.01) hero.box0 = { x: old.x, z: old.z, rot: old.yaw || 0, y: WA.y };
+          hero.own = WA.go(o.fig, pw, { x: st.x, z: st.z, yaw: st.yaw || 0, y: high, sitZ: front, seat: st.seat, slow: !!st.trade }, { m: st.brisk ? 1.2 : Math.max(0.45, Math.min(1.05, 0.42 + 0.28 * ln)), roll: far || door, cls: o.cls });
+          if (hero.own) { hero.x = WA.x; hero.z = WA.z; hero.rot = WA.yaw; }
+        } else hero.own = false;
       }
       var k = env.size ? env.size() : 1, step = 0.27 * (0.35 + 0.65 * k);
+      if (hero.own) {
+        var up = !hero.walk, B0 = hero.box0; if (B0 && (Math.hypot(WA.x - B0.x, WA.z - B0.z) > 0.3 && WA.y < 0.002)) B0 = hero.box0 = null;
+        // (standing, and the stand itself has changed under him)
+        if (WA.state === null && (Math.abs(WA.y - high) > 1e-4 || Math.abs(Math.sin((WA.yaw - (st.yaw || 0)) / 2)) > 1e-4)) WA.put(st.x, st.z, st.yaw || 0, high, front);
+        var bx = B0 ? { x: B0.x, z: B0.z, rot: B0.rot, lift: B0.y } : high > 0 ? { x: st.x, z: st.z, rot: st.yaw || 0, lift: high } : { lift: 0 };
+        return P.hero = { x: WA.x, z: WA.z, y: WA.y, lift: 0, rot: WA.yaw, floor: typeof def.floor === 'function' ? def.floor(P) : def.floor || 'wood', clip: up ? st.clip || (def.home ? 'ease' : 'idle') : 'walk', seat: st.seat, foot: st.foot, book: up && st.book, ph: 0, step: step, trade: up ? st.trade || null : null, tier: st.tier, place: true, own: true, box: bx };
+      }
       if (hero.walk && dt > 0) {
         var v = 0.66 * (0.45 + 0.55 * k) * (st.brisk || 1) * dt, q = hero.path[0], ex = q[0] - hero.x, ez = q[1] - hero.z, d = Math.hypot(ex, ez);
         while (d <= v + 0.01 && hero.path.length > 1) { hero.path.shift(); q = hero.path[0]; ex = q[0] - hero.x; ez = q[1] - hero.z; d = Math.hypot(ex, ez); }
@@ -381,7 +402,7 @@
       if (!P) return null;
       var n = 0; P.group.traverse(function (m) { if (m.isMesh) n++; });
       return { id: def.id, focus: P.focus, ready: !!(P.group.visible && P.data && !P.pend), pending: P.pend, meshes: n, lamps: P.lamps.filter(function (l) { return l.on; }).length, lit: pool.filter(function (q) { return q.afk; }).length, figures: P.figs.length,
-        cam: cs ? { tx: +cs.tx.toFixed(2), z: +cs.z.toFixed(2) } : null, hero: { x: +hero.x.toFixed(2), z: +hero.z.toFixed(2), walk: hero.walk }, extra: def.info ? def.info(P) : null };
+        cam: cs ? { tx: +cs.tx.toFixed(2), z: +cs.z.toFixed(2) } : null, hero: { x: +hero.x.toFixed(2), z: +hero.z.toFixed(2), walk: hero.walk, own: !!hero.own }, extra: def.info ? def.info(P) : null };
     }
     return { show: show, hide: hide, focus: focus, sync: sync, frame: frame, after: after, light: function () { return P && P.light || def && def.light || null; }, camera: camera, labels: labels, heroStep: heroStep, info: info, get P() { return P; }, get def() { return def; } };
   }

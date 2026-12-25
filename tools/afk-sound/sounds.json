@@ -3023,6 +3023,44 @@
     }
    ]
   },
+  "step_wood": {
+   "group": "steps",
+   "label": "a boot on a wooden floor",
+   "takes": [
+    {
+     "src": "405112",
+     "cut": [
+      0.128,
+      0.489
+     ],
+     "lp": 5000
+    },
+    {
+     "src": "405112",
+     "cut": [
+      3.155,
+      3.552
+     ],
+     "lp": 5000
+    },
+    {
+     "src": "405112",
+     "cut": [
+      6.506,
+      6.855
+     ],
+     "lp": 5000
+    },
+    {
+     "src": "405112",
+     "cut": [
+      7.343,
+      7.626
+     ],
+     "lp": 5000
+    }
+   ]
+  },
   "step_water": {
    "group": "fight",
    "label": "stepping in water",

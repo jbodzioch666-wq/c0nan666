@@ -31,4 +31,7 @@
   **Idle_Shield_Loop**; Cutpurse: **Sword_Dash**, **Sword_Regular_Combo**, **Punch_Jab**, **Punch_Cross**, **Melee_Hook**, **Idle_Shield_Loop**. Recorded: hips, chest and head. Made (`tools/afk-motion/blades.py` and the
   recipes in `tools/afk-motion/clips/`): the way of the axe and of both blades, the arms, the steps, the timing.
 
+- `walk.js` (the hero's walk in the 3D places): made by `tools/afk-motion/walkcycle.py` from takes 16_15 (walk) and 16_21 (walk) of the **CMU** database, one man, slowly and briskly, on the same terms as the CMU takes above. Recorded:
+  pelvis, chest, head, arms, the feet's pitch and swing, all averaged over the whole cycles of a take. Made (`afk/src/walk3d.js`): where the feet come down, starting, turning, stopping, sitting down, the mix by the pace.
+
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

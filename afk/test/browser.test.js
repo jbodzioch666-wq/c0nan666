@@ -2465,6 +2465,33 @@ const FIGHT_CASTERS = {
   pyro: { casts: ['hurl', 'thrust', 'cinder'], blow: 'swat', body: -0.03, off: 0.03 },
   hex: { casts: ['circle', 'claw'], blow: 'jab', body: 0.08, off: 0.06 }
 };
+// the hero's walk in the 3D places (walk3d.js), measured frame by frame with the clock in our hands (tools/afk-motion/walk.js): a man, a Halfling, the Dragonborn in work clothes, the Gnome's long
+// robe in fight gear; a way with a corner, a change of mind on the way, a seat, a step to stand on
+test('walk', async () => {
+  const H = require('../../tools/afk-motion/harness.js'), K = require('../../tools/afk-motion/walk.js'), bad = [], rows = [];
+  const run = async (cls, armed, ways) => {
+    const { browser: b, page: p, errors: er } = await H.open({});
+    try {
+      await K.ready(p, cls, armed); await H.hold(p);
+      for (const way of ways) {
+        const W = K.WAYS[way]; await K.send(p, W[0], true); await H.step(p, 1 / 60, 50); await p.evaluate(() => { window.__feet = []; const f = AFKSound.__foot || (AFKSound.__foot = AFKSound.foot); AFKSound.foot = function (fl) { __feet.push(fl); return f.apply(this, arguments); }; });
+        await K.send(p, W[1]); if (typeof W[2] === 'number') { await H.step(p, 1 / 60, Math.round(W[2] * 60)); await K.send(p, W[3]); }
+        const m = await p.evaluate(K.MEASURE, 9), feet = await p.evaluate(() => __feet), no = (ok, what) => { if (!ok) bad.push(cls + ' ' + way + ' ' + what); };
+        no(m.slide < 1.9, 'a planted foot slides ' + m.slide + ' cm at ' + m.slideAt); no(m.turn < 24, 'a joint leaps ' + m.turn + ' degrees in a frame: ' + m.at); no(m.jump < 2.4, 'the hips jump ' + m.jump + ' cm at ' + m.jumpAt);
+        no(m.under > -2.2, 'a sole under the floor ' + m.under + ' cm at ' + m.underAt); if (way !== 'up') no(m.over < 3.2, 'a planted sole over the floor ' + m.over + ' cm at ' + m.overAt); no(m.legs > 6, 'a leg in the other ' + m.legs + ' cm at ' + m.legsAt);
+        no(Math.max(...m.end.map(Math.abs)) < 0.05, 'not on his place ' + m.end); no(m.steps > 1 && m.secs > 1 && m.secs < 6, 'steps ' + m.steps + ' in ' + m.secs + ' s'); no(feet.length >= 2 && feet.every((f) => f === (armed ? 'wood' : 'stone')), 'steps heard ' + JSON.stringify(feet));
+        rows.push(cls + ' ' + way + ' ' + m.secs + ' s, slide ' + m.slide + ' cm, turn ' + m.turn);
+      }
+      if (cls === 'warden') {   // (without its clip the old walk: he arrives all the same)
+        await p.evaluate(() => { AFKWalk.off = true; }); await K.send(p, K.WAYS.straight[0], true); await H.step(p, 1 / 60, 20); await K.send(p, K.WAYS.straight[1]); await H.step(p, 1 / 60, 40);
+        const mid = await p.evaluate(() => { const h = __afk.scene.places.P.hero; return [h.clip, !!h.own]; }); await H.step(p, 1 / 60, 240); const end = await p.evaluate(() => __afk.scene.places.P.hero.clip); if (mid[0] !== 'walk' || mid[1] || end !== 'ease') bad.push('without the clip: ' + mid + ' ' + end);
+      }
+      if (er.length) bad.push(cls + ' page: ' + er[0]);
+    } finally { await b.close(); }
+  };
+  await Promise.all([run('warden', false, ['corner', 'change', 'sit']), run('purse', false, ['corner', 'up']), run('lantern', false, ['back', 'spin']), run('pyro', true, ['corner'])]);
+  notes.push('walk: ' + rows.join('; ')); check(!bad.length, bad.join(' | '));
+});
 test('fight-motion', async () => {
   await ensure(); const { SETUP, MEASURE, GAP, DRY: MEASURE_DRY } = require('../../tools/afk-motion/fightmeasure.js'), bad = [], rows = [], ALL = (opt('cls') || 'warden').split(','), CLS = ALL.filter((c) => FIGHTERS[c]);
   const start = async (cls, tier, zone) => {

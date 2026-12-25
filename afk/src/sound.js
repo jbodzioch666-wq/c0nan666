@@ -68,6 +68,7 @@
     m_town: {m_town: 1},
     m_wilds: {m_wilds: 1},
     magic: {cast_fire: 6, fire_hit: 4, fire_big: 3, cast_hex: 4, hex_hit: 5, smite: 3, heal: 3, ward: 2, slam: 2, judgement: 2},
+    steps: {step_wood: 4},
     t_alchemy: {t_pour: 5, t_glass: 4, t_bubble: 4},
     t_cooking: {t_sizzle: 5},
     t_enchanting: {t_hum: 4},
@@ -92,7 +93,7 @@
   var GAIN = {
     sw_blade: 0.23, sw_heavy: 0.26, sw_knife: 0.16, bow_draw: 0.13, bow_loose: 0.32, arrow_hit: 0.38,
     hit_flesh: 0.42, hit_metal: 0.36, hit_bone: 0.36, hit_stone: 0.36, hit_wood: 0.38, hit_slime: 0.38, crit: 0.46,
-    block_wood: 0.4, block_steel: 0.3, fall: 0.4, step: 0.12, step_heavy: 0.2, step_snow: 0.12, step_stone: 0.12, step_water: 0.11, wings: 0.14, rare_call: 0.26,
+    block_wood: 0.4, block_steel: 0.3, fall: 0.4, step: 0.12, step_heavy: 0.2, step_snow: 0.12, step_stone: 0.12, step_wood: 0.1, step_water: 0.11, wings: 0.14, rare_call: 0.26,
     man_effort: 0.13, man_hurt: 0.18, man_death: 0.24, woman_effort: 0.1, woman_hurt: 0.14,
     cast_fire: 0.26, fire_hit: 0.36, fire_big: 0.46, cast_hex: 0.18, hex_hit: 0.2, smite: 0.26, heal: 0.11, ward: 0.15, slam: 0.36, judgement: 0.32,
     coins: 0.16, coins_big: 0.18, get_soft: 0.2, get_metal: 0.12, wear_cloth: 0.2, wear_leather: 0.22, wear_plate: 0.18, wear_blade: 0.13, eat: 0.17, drink: 0.2,
@@ -100,7 +101,7 @@
     t_mine: 0.42, t_crumbs: 0.12, t_axe: 0.36, t_creak: 0.13, t_sickle: 0.2, t_cast: 0.16, t_reel: 0.1, t_plop: 0.2, t_splash: 0.26, t_skin: 0.17, t_anvil: 0.32,
     t_saw: 0.17, t_awl: 0.15, t_tap: 0.14, t_needle: 0.14, t_shears: 0.13, t_pour: 0.17, t_glass: 0.1, t_bubble: 0.15, t_sizzle: 0.14, t_hum: 0.14, t_jewel: 0.11, t_file: 0.11
   };
-  var GAP = { step: 160, step_heavy: 220, step_snow: 160, step_stone: 160, step_water: 160, wings: 420, coins: 180, heal: 1500, eat: 700, drink: 700, tick: 60, level: 1500, quest: 1500, find: 1500, hex_hit: 500, man_effort: 2600, woman_effort: 2600, man_hurt: 2400, woman_hurt: 2400, t_bubble: 1100, t_sizzle: 900, t_creak: 6000, t_hum: 1200, ward: 1500 };
+  var GAP = { step: 160, step_heavy: 220, step_snow: 160, step_stone: 160, step_wood: 160, step_water: 160, wings: 420, coins: 180, heal: 1500, eat: 700, drink: 700, tick: 60, level: 1500, quest: 1500, find: 1500, hex_hit: 500, man_effort: 2600, woman_effort: 2600, man_hurt: 2400, woman_hurt: 2400, t_bubble: 1100, t_sizzle: 900, t_creak: 6000, t_hum: 1200, ward: 1500 };
   // the longest a file's own peak may be pulled forward, and how far pitch and level wander
   var WANDER = { level: 0, quest: 0, heal: 0.02, ward: 0.02, t_hum: 0.02, find: 0.02, smite: 0.02, judgement: 0.03 };
 
@@ -403,6 +404,8 @@
       var F = foe(v), g = GROUND[zone];
       if (F.gait === 'wings') play('wings', { pan: pan }); else if (F.gait === 'heavy') play('step_heavy', { pan: pan, rate: F.rate }); else play(g ? 'step_' + g : 'step', { pan: pan, gain: F.gait === 'skitter' ? 0.5 : 0.9, rate: F.gait === 'skitter' ? 1.3 : F.rate });
     },
+    // the hero's own heel as he walks about a place (walk3d.js), quiet: floor wood | stone | dirt, k how hard (0 .. 1), size of the figure (1 a man)
+    foot: function (floor, k, pan, size) { play(floor === 'stone' ? 'step_stone' : floor === 'dirt' ? 'step' : 'step_wood', { pan: pan, gain: 0.35 + 0.3 * Math.min(1, k || 0), rate: 1 + 0.3 * (1 - (size || 1)), key: 'foot', gap: 160 }); },
     special: function (n, pan, d) {
       if (n === 'Shield Slam') play('slam', { pan: pan, delay: d });
       else if (n === 'Judgement') play('judgement', { pan: pan, delay: d });

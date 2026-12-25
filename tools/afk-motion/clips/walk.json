@@ -1,0 +1,12 @@
+{
+  "name": "walk",
+  "about": "an everyday walk: one man walking slowly and briskly (the same performer, so the two mix by speed)",
+  "dir": "C:/Users/c0nan/Tools/anim/cmu/bvh",
+  "fps": 120,
+  "keys": 32,
+  "even": 0.75,
+  "takes": [
+    { "name": "slow", "file": "16_15.bvh" },
+    { "name": "brisk", "file": "16_21.bvh" }
+  ]
+}

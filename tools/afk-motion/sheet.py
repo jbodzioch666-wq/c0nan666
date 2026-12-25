@@ -27,6 +27,8 @@ def stack(rows, labels=None):
 
 def main():
     mode, D = sys.argv[1], sys.argv[2]
+    if mode == 'row':   # row out.png columns files... (walk.js)
+        k = int(sys.argv[3]); fs = sys.argv[4:]; im = [Image.open(f).convert('RGB') for f in fs]; h = 440; stack([row(im[i:i + k], h) for i in range(0, len(im), k)]).save(D); print(D); return
     if mode == 'look':
         fs = sorted(glob.glob(os.path.join(D, 'look_*.png'))); row([Image.open(f) for f in fs], 480).save(sys.argv[3]); print(sys.argv[3], len(fs))
     elif mode == 'sheet':

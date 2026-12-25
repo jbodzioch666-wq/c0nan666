@@ -237,3 +237,17 @@ the recorded body: CMU 79_86, an archer without a bow.
 - Look: `node fight.js strips|close OUTDIR --cls=stalker --takes=shot,step,snap,aimed --at=-0.3,-0.02,0.6`; `measure` adds `bow` {line: radians between arrow and foe, drawn, leap: the arrow's greatest turn a frame, gaps}.
 - What went wrong: with the nock level with the grip the arrow pointed flat until full draw (it is nocked as high as it lies on the hand); an elbow pole close to the line shoulder - hand turned the arm round at the ear; the arrow, going straight from
   "out to her right" to "at the foe", turned about in one frame (her side is to the foe: it goes round before her). DC3D turns the bow upright at the draw: `bowPiv.userData.xbAim` overrides that.
+
+## The hero's walk (walk3d.js, 2026-12-25)
+
+- `walkcycle.py clips/walk.json` makes `afk/art/motion/walk.js`: one cycle (32 keys, by its phase: 0 the left heel, 0.5 the right one) out of all whole cycles of a take, for a slow and a brisk take of one man (CMU 16_15, 16_21), in leg
+  lengths and turns only. What each channel is: the head of `walkcycle.py`. Another gait: another pair of takes of one performer who walks straight at an even pace; look at it with `walk.js strip`.
+- At run time the way is laid out in footprints first (`plan`), the last two side by side in the stance of the pose that follows. The planted foot is worked out from its print, so it cannot slide; the body goes over the prints through moments
+  (knots) half way between the two feet. The clip gives all between: the swing, the pelvis, chest, head, arms. `STYLE` in walk3d.js: the small differences by class.
+- places3d.js says where to (`heroStep`), scene3d.js calls `step`, `base`, `pose`, `undo`; in fight gear body3d.js calls `pose` (`fig.stride`) before it hangs the cloth. `AFKWalk.off = true` or `window.__afkOldWalk = true`: the old walk.
+- `node walk.js strip|video|measure <class,...> [--armed] [--way=straight,corner,back,short,spin,up,sit,change,turnback] [--old] --out=DIR`: sheets of moments, frames of the old and the new walk, numbers (planted foot's slide, greatest turn
+  of a joint in a frame, soles under and over the floor, how near the legs come, where he ends). `python sheet.py row out.png <columns> files...` joins pictures.
+- What went wrong: hips taken from the idle stance were 3 cm too low, he crept (`tall`: up to the recorded height); a foot behind that the leg no longer reached pulled the hips down 10 cm in the last step (its heel comes up further now, `ex`);
+  a way that doubles back on itself within a step kept him stepping on the spot for ever (`err` in `plan`); a turn at the end of a long stride made the prints lie too far apart (the stride is cut at 1.14 of its length).
+- Mind the names on body3d's hand objects: `H.palm` is the palm's place there; the walk's own angle is `H.walkPalm` (under the same name it made the left arm NaN at every trade that lays a hand flat).
+- Test `walk`; after a change here `work-home` too.

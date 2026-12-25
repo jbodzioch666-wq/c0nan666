@@ -317,7 +317,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - One man's voice does most human foes and seven heroes, pitched; the Stalker has one woman's gasp at a few pitches and shouts nothing.
 - Women foes (hag, dryad, succubus) share a screech and that gasp.
 - The surroundings loop every 10 to 34 s; two or three at once of different length hide it, a very attentive ear may hear a bird come round.
-- The house has one bed for all rooms (the yard and the forge too), the hero's walk in the 3D places makes no steps, rain or thunder of the scenery's weather is not tied to the picture.
+- The house has one bed for all rooms (the yard and the forge too), rain or thunder of the scenery's weather is not tied to the picture.
 - A sound asked for while its file is still coming is left out: the first foe of a new family may be mute for a blow.
 - Music (2026-12-24): nobody has listened to it either. Chosen by the pages, pictures of the sound, loudness, key and tempo estimates and CLAP; the user should hear the three pieces and may veto (reserves: `tools/afk-sound/README.md`).
 - Music: one piece a mood (1:25 to 2:26), so it comes round every 2 to 4 minutes; no own piece for rare beasts and elites; town and wilds are both a guitar alone (no lute, harp, gamba or recorder recording that is certainly CC0 was found);
@@ -516,3 +516,18 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - *Stalker*: she holds the string with her whole hand's hook, not with three fingers and a tucked thumb; the string is a straight line from tip to fingers.
 - The block raises the shield by about a hand's breadth whatever the foe's height; it does not turn to where the blow comes from.
 - Not captured in a close-up on every shape: the block (it seldom falls in the tool's window); seen in stills on two.
+
+## The walk in the 3D places (walk3d.js, 2026-12-25)
+
+- A boot is one stiff piece (no toe joint), so heel and toes are lifted less than the recorded man's (66% and 72%); at the push-off the tip of the boot carries him. As the heel comes down the skin at it hangs 1 to 1.5 cm over the floor
+  (its points are half the shin's); the Tiefling's boots up to 2.5 cm.
+- A planted foot still shifts by up to 1 to 1.7 cm in a step, most in the first step out of a stance.
+- The knees do not come nearer than about 5 degrees to straight, and in the turning steps of a tight corner they stay more bent than a man's.
+- The Dwarf's and the Tiefling's soles stand 1.6 cm in the floor in the idle stance (DC3D's own legs), not while they walk.
+- He walks a way made of points (`via`, the aisle) and does not look for a way round things by himself: a new stand behind furniture needs its `via`. In the herb garden, the kennel yard and the larder he brushes a plant, straw and a sack at his way's edge.
+- A crossing of a room takes up to about a fifth longer than the old glide (he starts and stops); getting up from a seat adds 0.8 s.
+- Going up on the chest a short hero turns while one foot is already on it: for half a second he stands with his legs wide apart, one on the lid and one on the floor.
+- In fight gear the arm with the weapon or shield swings very little and the off hand of a two-hander not at all; the greataxe is carried upright before the shoulder, as in his stance at ease.
+- The Lanternbearer's skirt stands out in front more than cloth would at a full step (its panels keep clear of the knee); the lit panel's hem moves as one piece.
+- The Human's back of the hand has the palm's reddish colour (painted from one picture); seen now that the hands hang with the palm to the thigh.
+- Footsteps: nobody has listened to them. Kitchen tiles, flags and chequer sound alike (`step_stone`), yards have the dirt step although parts are paved, a rug sounds like its floor. The bystanders never walk.

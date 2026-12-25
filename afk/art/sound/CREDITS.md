@@ -211,7 +211,7 @@ What was done to them: cut, faded, filtered, sometimes pitched or laid over one 
 | 403643 | Wood_Bones_Break_Quick_Dry - 03.wav | LamaMakesMusic | https://freesound.org/s/403643/ | CC0 1.0 (FSD50K) | hit_bone |
 | 404060 | Hand_Saw_000910_0408.wav | AlexanderChe | https://freesound.org/s/404060/ | CC0 1.0 (FSD50K) | t_saw |
 | 404829 | Water splash | nilbul | https://freesound.org/s/404829/ | CC0 1.0 (FSD50K) | t_splash |
-| 405112 | WoodType_1_Footstep_LeatherBoot.wav | monte32 | https://freesound.org/s/405112/ | CC0 1.0 (FSD50K) | step_heavy, step_stone |
+| 405112 | WoodType_1_Footstep_LeatherBoot.wav | monte32 | https://freesound.org/s/405112/ | CC0 1.0 (FSD50K) | step_heavy, step_stone, step_wood |
 | 405705 | found matress hit.wav | apinasaundi | https://freesound.org/s/405705/ | CC0 1.0 (FSD50K) | hit_flesh |
 | 405756 | sizzle1-water-into-hot-pan.wav | davidh4976 | https://freesound.org/s/405756/ | CC0 1.0 (FSD50K) | t_sizzle |
 | 406271 | hit - wooden 03.wav | Anthousai | https://freesound.org/s/406271/ | CC0 1.0 (FSD50K) | block_wood |

@@ -308,8 +308,10 @@
   HS.onRoom(function (id) { add(id, HS.ROOMS[id]); });
 
   // ------------------------------------------------------------------ the place
+  // what the shown room's floor sounds like
+  function floor(P) { var id = P.h && P.h.shown, k; if (!id) return 'wood'; if (DEF[id].yard) return 'dirt'; for (k in P.h.rooms[id].on) if (/^shell:floor:/.test(k)) return /flags|slabs|chequer|cotto/.test(k) ? 'stone' : 'wood'; return 'wood'; }
   window.AFKPlaces.add('house', {
-    name: 'your house', first: 'hearth', order: IDS, workRoom: WORKROOM, spots: spots, home: true, stand: spots.hearth.stand, aisle: -1.1 * U, drift: 0.03, shadow: 6, still: true, hazard: 0.4, look: LOOK, light: KIT.LIGHT.timber[2],
+    name: 'your house', first: 'hearth', order: IDS, workRoom: WORKROOM, floor: floor, spots: spots, home: true, stand: spots.hearth.stand, aisle: -1.1 * U, drift: 0.03, shadow: 6, still: true, hazard: 0.4, look: LOOK, light: KIT.LIGHT.timber[2],
     label: function (id, d) { return d && !d.open ? D.ROOMS[id].name + ' \u00b7 opens at level ' + d.openAt : D.ROOMS[id].name + ' ' + (d ? d.rooms[id] || 0 : 0) + ' / ' + D.ROOMS[id].max; },
     build: function* (K, P) {
       P.K = K; P.mats = yield* KIT.mats(K); P.pend++; P.h0 = true;
