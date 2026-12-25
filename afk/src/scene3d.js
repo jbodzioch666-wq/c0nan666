@@ -426,6 +426,7 @@
       if (foe === f) foe = null;
       f.walk = null; f.dying = true; if (MT) MT.stir();   // (the mount lifts its head)
       if (!f.ready || f.h.height <= 0) { dropFig(f); return; }
+      if (MO) MO.drop(f);
       f.h.play('death', { dmg: f.elite || f.rare ? 9 : 6, maxHp: 10 });
       f.fadeAt = Tm + 2.0;
       corpses.push(f);
@@ -641,6 +642,7 @@
       f.busyTo = Tm + d + 0.05;
       return clip === 'cast' ? Math.min(0.45, d * 0.5) : f.h.hitTime(clip);
     }
+    var MO = window.AFKFoe || null;   // (foe3d.js: how foes and the companion move, laid over DC3D's own motion)
     var FG = window.AFKFight || null;   // (fight3d.js: a class's own guard and blows, laid over DC3D's swing)
     // (a foe that is low, a wolf or a crocodile: how high it stands and how far off its skin is; null for any other - fight_low3d.js, measured once a foe)
     function lowFoe() {
@@ -661,6 +663,7 @@
     function petStrike() {
       if (!pet || !pet.ready || !alive(pet)) return 0.2;
       if (Tm < pet.busyTo) return Math.max(0.05, pet.busyTo - Tm - 0.2);
+      var mo = MO ? MO.strike(pet, foe ? foe.h.object3D.position.distanceTo(pet.h.object3D.position) : 1) : null; if (mo != null) { pet.busyTo = Tm + MO.busy(pet); return mo; }
       return play(pet, pet.ghost && (pet.h.anims || []).indexOf('cast') >= 0 ? 'cast' : 'attack');
     }
     function heroShot(e) {
@@ -716,9 +719,12 @@
       }
       return d;
     }
+    // a frame of a figure that fights: DC3D's pose, its own motion over it
+    function moved(f, dt, walking) { if (MO) { MO.undo(f); MO.on(f, walking); } f.h.update(dt); if (MO) MO.pose(f, dt); }
     function foeStrike() {
       if (!foe || !foe.ready || !alive(foe) || foe.walk) return 0.1;
       if (Tm < foe.busyTo) return 0.1;
+      var mo = MO ? MO.strike(foe, hero ? Math.hypot(foe.h.object3D.position.x - hero.h.object3D.position.x, foe.h.object3D.position.z - hero.h.object3D.position.z) : 1) : null; if (mo != null) { foe.busyTo = Tm + MO.busy(foe); return mo; }   // (foe3d.js: its own blow)
       var an = foe.h.anims || [], clip = an.indexOf('breath') >= 0 && Math.random() < 0.25 ? 'breath' : 'attack';
       return play(foe, clip);
     }
@@ -789,9 +795,10 @@
         case 'special': special(e); break;
         case 'hit': case 'crit': case 'miss': case 'block':
           if (FG && (e.target === 'hero' || e.type === 'miss' && e.who === 'foe')) FG.react(hero, e.type === 'block' ? 'block' : e.type === 'miss' ? 'dodge' : 'hurt', blowAt(e.who, e) - Tm);
+          if (MO && foe && (e.target === 'foe' || e.type === 'miss' && e.who === 'hero')) MO.react(foe, e.type, blowAt('hero', e) - Tm, Math.min(1, (e.amount || 0) / Math.max(1, foe.v && foe.v.maxHp || 1) * 4));
           (function (ev) { later(blowAt(ev.who, ev) + (ev.hand === 'breath' ? (breathIn(ev) && 0.6) : 0), function () { showHit(ev); }); })(e);
           break;
-        case 'stagger': f = foe; later(blowAt('hero', e) + 0.05, function () { float(at(f, 1.0), 'Staggered', 'call small'); }); break;
+        case 'stagger': f = foe; if (MO && f) MO.react(f, 'stagger', blowAt('hero', e) - Tm, 1); later(blowAt('hero', e) + 0.05, function () { float(at(f, 1.0), 'Staggered', 'call small'); }); break;
         case 'bleed': f = foe; if (f) { float(at(f, 0.6), String(e.amount), 'bleed'); var bp = at(f, 0.45); BU.burst(bp.x, bp.y, bp.z + 0.1, 0x9a0808, 8, 0.4); } break;
         case 'dot':
           f = foe;
@@ -1112,7 +1119,7 @@
       if (pet) {
         var show = petShown();
         pet.h.object3D.visible = show;
-        if (show) { pet.h.object3D.position.set(PET_POS.x, 0, PET_POS.z); pet.h.update(dt); }
+        if (show) { pet.h.object3D.position.set(PET_POS.x, 0, PET_POS.z); moved(pet, dt, false); }
       }
       if (station && station.lie && QY.failed(station.key.replace('skinning', 'skin'))) { station = null; setStation('skinning', ctx.tier || 1); }
       if (station && station.fig) {
@@ -1125,7 +1132,7 @@
         var fo = foe.h.object3D, fxp = foeX(foe);
         if (foe.walk) {
           var u = Math.min(1, (Tm - foe.walk.t0) / foe.walk.dur);
-          foe.x = fxp + 3.4 * (1 - u) * (1 - u * 0.15);
+          var wy = MO ? MO.way(foe, u, foe.walk.dur) : null; foe.x = fxp + (wy != null ? wy : 3.4 * (1 - u) * (1 - u * 0.15));
           if (SN && foe.ready && foe.gait !== 0 && Tm >= (foe.stepAt || 0) && u < 0.96) { foe.gait = SN.gait(foe.v); foe.stepAt = Tm + foe.gait; if (foe.gait) SN.step(foe.v, ctx.zone, pan(foe)); }
           if (u >= 1) { foe.walk = null; if (foe.ready && alive(foe)) foe.h.play('idle'); }
           else if (foe.ready && foe.h.loop !== 'walk' && foe.h.state !== 'attack') foe.h.play('walk');
@@ -1136,7 +1143,7 @@
           if (foe.ready && alive(foe) && foe.h.loop === 'walk' && foe.h.state === 'walk') foe.h.play('idle');
         }
         fo.position.set(foe.x, 0, 0);
-        foe.h.update(dt);
+        moved(foe, dt, !!foe.walk);
       }
       for (var i = corpses.length - 1; i >= 0; i--) {
         var c = corpses[i], co = c.h.object3D;
@@ -1146,7 +1153,7 @@
           if (lu > 2.2 && !c.fadeAt) { c.fadeAt = Tm; }
         }
         if (c.fadeAt && Tm >= c.fadeAt && !c.faded) { c.faded = true; if (c.h.state === 'dead' || c.h.state === 'death') c.h.play('fade'); else { dropFig(c); } }
-        c.h.update(dt);
+        moved(c, dt, !!c.leaving);
         if (c.dead || c.h.state === 'gone') { dropFig(c); corpses.splice(i, 1); }
       }
       eliteRing();
@@ -1233,6 +1240,7 @@
       frame: frame,
       project: project,
       get renderer() { return R; }, get camera() { return cam; }, get scene() { return scene; },
+      get time() { return Tm; },
       get foeFig() { return foe; },   // (debug: the foe's figure, for probes)
       get camHold() { return camHold; }, set camHold(v) { camHold = v || null; },
       get heroFig() { return hero; },   // (tests: the hero's figure {h: DC3D handle, afkBody, afkWork})
