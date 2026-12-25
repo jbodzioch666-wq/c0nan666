@@ -1,0 +1,110 @@
+{
+ "medals": {
+  "combat": {
+   "file": "m_combat_81000",
+   "cut": [
+    [0, 0, 512, 124],
+    [140, 100, 200, 138],
+    [200, 100, 371, 143],
+    [371, 100, 374, 142],
+    [374, 100, 377, 140],
+    [377, 100, 380, 137],
+    [380, 100, 383, 135],
+    [383, 100, 386, 133],
+    [386, 100, 389, 131],
+    [389, 100, 392, 130],
+    [392, 100, 395, 129]
+   ]
+  },
+  "level": "m_level_81102",
+  "trades": "m_trades_81201",
+  "quests": {
+   "file": "m_quests_81300",
+   "pitch": 90
+  },
+  "collection": "m_collection_81402",
+  "wealth": "m_wealth_81551",
+  "realm": "m_realm_81602",
+  "house": "m_house_81700",
+  "talents": "m_talents_81800",
+  "tempering": "m_tempering_81950",
+  "explore": "m_explore_82001"
+ },
+ "trophies": {
+  "ashdune_trophy": {
+   "file": "t_ashdune_trophy_83601"
+  },
+  "barrows_rare1": {
+   "file": "t_barrows_rare1_83400"
+  },
+  "brinewrack_trophy": {
+   "file": "t_brinewrack_trophy_84201",
+   "pitch": 42,
+   "turn": 180
+  },
+  "cinderthrone_rare1": {
+   "file": "t_cinderthrone_rare1_84302"
+  },
+  "delvings_rare1": {
+   "file": "t_delvings_rare1_83100"
+  },
+  "delvings_trophy": {
+   "file": "t_delvings_trophy_83002",
+   "pitch": 35
+  },
+  "drownchapel_trophy": {
+   "file": "t_drownchapel_trophy_83800"
+  },
+  "fen_rare1": {
+   "file": "t_fen_rare1_83302"
+  },
+  "fen_trophy": {
+   "file": "t_fen_trophy_83201",
+   "pitch": 70
+  },
+  "frostcrown_trophy": {
+   "file": "t_frostcrown_trophy_84400"
+  },
+  "frostcrown_rare1": {
+   "file": "t_frostcrown_rare1_84500"
+  },
+  "necropolis_rare1": {
+   "file": "t_necropolis_rare1_84000"
+  },
+  "rimefang_trophy": {
+   "file": "t_rimefang_trophy_83701"
+  },
+  "rustgut_trophy": {
+   "file": "t_rustgut_trophy_83502"
+  },
+  "thornwild_rare1": {
+   "file": "t_thornwild_rare1_83950",
+   "voxel": 190,
+   "gtris": 5000,
+   "gamma": 1.6,
+   "tint": [0.74, 0.95, 1.0]
+  },
+  "undervault_rare1": {
+   "file": "t_undervault_rare1_84101"
+  }
+ },
+ "over": {
+  "bramblewood_rare1": {
+   "voxel": 170,
+   "gtris": 5200
+  },
+  "fen_rare2": {
+   "voxel": 190,
+   "gtris": 5600
+  },
+  "bramblewood_trophy": {
+   "voxel": 190,
+   "gtris": 5200
+  },
+  "abyss_mount": {
+   "voxel": 220,
+   "gtris": 4600,
+   "turn": 40
+  }
+ }
+}

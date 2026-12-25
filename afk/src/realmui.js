@@ -357,7 +357,7 @@
 
     // ---- achievements ---------------------------------------------------------------------------
     function achRow(a, cat) {
-      return '<div class="ach' + (a.done ? ' done' : '') + '">' + ico(iconUrl('ach_' + cat), H.initials(a.name), 'sm navi') + '<div class="an"><b>' + esc(a.name) + '</b><small>' + esc(a.text) + '</small>' +
+      return '<div class="ach' + (a.done ? ' done' : '') + '" data-show="' + a.id + '">' + ico(iconUrl('ach_' + cat), H.initials(a.name), 'sm navi') + '<div class="an"><b>' + esc(a.name) + '</b><small>' + esc(a.text) + '</small>' +
         (a.titleName ? '<small class="att">Title: ' + esc(a.titleName) + '</small>' : '') + '</div>' +
         (a.done ? '<small class="ad">' + (a.wall ? dateOf(a.wall) : 'done') + '</small>' : bar('thin2 gold', a.have, a.need, fmt(a.have) + ' / ' + fmt(a.need))) + '<span class="apts">' + a.pts + '</span></div>';
     }
@@ -388,11 +388,11 @@
         h += '<h3>Your titles <small>' + tv.titles.length + ' earned \u00b7 the one you pick shows under your name</small></h3>';
         h += tv.titles.length ? '<div class="titles"><button class="chip' + (!S.title ? ' on' : '') + '" data-act="title" data-id="">None</button>' + tv.titles.map(function (id) {
           var T = D.TITLES[id] || { name: id };
-          return '<button class="chip' + (S.title === id ? ' on' : '') + '" data-act="title" data-id="' + id + '" title="' + esc(H.titleSource(T)) + '">' + esc(T.name) + ' <small>' + esc(H.titleSource(T)) + '</small></button>';
+          return '<button class="chip' + (S.title === id ? ' on' : '') + '" data-act="title" data-id="' + id + '" data-show="' + id + '" title="' + esc(H.titleSource(T)) + '">' + esc(T.name) + ' <small>' + esc(H.titleSource(T)) + '</small></button>';
         }).join('') + '</div>' : '<p class="hint">None yet: finish a questline, earn an achievement with a title, or buy one at the Exchange.</p>';
         h += '<h3>Realm firsts <small>only one hero in the realm can hold each</small></h3><table class="tbl firsts"><tr class="th"><td>First hero to\u2026</td><td>Title</td><td>Held by</td></tr>' + tv.firsts.map(function (f) {
           var hd = f.holder, what = f.text.replace(/^First hero in the realm (to )?/, '').replace(/\.$/, '');
-          return '<tr class="' + (f.you ? 'you' : f.open ? 'open' : '') + '"><td>' + esc(H.cap(what)) + '</td><td>' + ico(iconUrl('title_realm'), 'Ti', 'xs navi') + ' <b class="ttl">' + esc(f.name) + '</b></td><td>' +
+          return '<tr class="' + (f.you ? 'you' : f.open ? 'open' : '') + '" data-show="' + f.title + '"><td>' + esc(H.cap(what)) + '</td><td>' + ico(iconUrl('title_realm'), 'Ti', 'xs navi') + ' <b class="ttl">' + esc(f.name) + '</b></td><td>' +
             (hd ? (f.you ? '<b class="you">You</b>' : '<b class="rname">' + esc(hd.name) + '</b>') + ' <small>realm day ' + (Math.floor(hd.t / 86400) + 1) + '</small>' : '<span class="unc">unclaimed</span>' + (f.meets ? ' <small>(you meet it now)</small>' : '')) + '</td></tr>';
         }).join('') + '</table>';
         return h;
@@ -557,7 +557,7 @@
       market: function () { return { id: 'market', focus: st8.spot.market || 'street' }; }, merchant: function () { return { id: 'market', focus: 'goods' }; },
       orders: function (S) { var on = st8.ordHover || st8.ordPin, id = on && S.realm.orders.board.some(function (o) { return '' + o.id === '' + on; }) ? on : null; return { id: 'guild', focus: id ? 'o' + id : 'board' }; }, exchange: function () { return { id: 'guild', focus: 'counter' }; }, daily: function () { return { id: 'guild', focus: 'daily' }; },
       war: function (S) { return { id: 'warcamp', focus: st8.spot.warcamp || 'camp' }; },
-      realm: function () { return { id: 'hall', focus: 'plinths' }; }, leaderboards: function () { return { id: 'hall', focus: 'plinths' }; }, achievements: function () { return { id: 'hall', focus: 'plinths' }; },
+      realm: function () { return { id: 'hall', focus: 'plinths' }; }, leaderboards: function () { return { id: 'hall', focus: 'plinths' }; }, achievements: function () { return { id: 'hall', focus: 'medals' }; },
       titles: function () { return { id: 'hall', focus: 'firsts' }; }, collection: function () { return { id: 'hall', focus: 'finds' }; }, records: function () { return { id: 'hall', focus: 'lectern' }; }, guide: function () { return { id: 'hall', focus: 'lectern' }; }
     };
     RX.placeOf = function (p) { return PLACE[p] || null; };
@@ -569,6 +569,71 @@
     }
     function who(r) { return { name: r.name, people: r.people, cls: r.cls, lvl: r.lvl }; }
     var kindOf = function (k) { return k.replace(/\d+$/, ''); };
+    function boardOf() { return st8.page === 'leaderboards' ? st8.lb : 'level'; }
+
+    // ---- the hall's showpieces (showcase3d.js): the things of Collection, Titles and Achievements one at a time, and their words on the banner
+    // RX.show(S) -> { page, kind, list, i, n, item } | null: the open page's list in its own order and what is shown (st8.show[page]: picked; else the
+    // newest). Each entry: { id, piece (what showcase3d puts up), cap(): { top, name, tag, lines, bar } }
+    var showAt = 0, showKey = '', shown = null;
+    var LIST = {
+      collection: function (S) {
+        var col = S.collection || {}, all = Object.keys(D.COLLECTIBLES), got = all.filter(function (k) { return col[k]; }).length, L = [], best = null;
+        D.ZONES.forEach(function (Z) {
+          [Z.trophy].concat(Z.rares.map(function (r) { return r.trophy; }), [Z.mount]).forEach(function (k) {
+            var Co = D.COLLECTIBLES[k], c = col[k], e = { id: k, piece: { k: k, kind: 'find', id: k, mount: Co.kind === 'mount', got: !!c } };
+            e.cap = function () { return { top: got + ' of ' + all.length + ' found', name: c ? Co.name : 'Not found yet', tag: H.cap(Co.kind), lines: c ? [H.foundIn(k), 'Found at ' + H.fmtTime(c.t) + ' of play' + (c.n > 1 ? ' \u00b7 you have ' + c.n : '')] : [Z.name, H.foundFrom(k)] }; };
+            if (c && (!best || c.t >= col[best.id].t)) best = e; L.push(e);
+          });
+        });
+        return { kind: 'finds', list: L, first: best };
+      },
+      titles: function (S) {
+        var tv = A.titlesView(S), rv = {}, L, own, best; A.rivalsView(S).forEach(function (r) { rv[r.name] = r; }); var held = tv.firsts.filter(function (f) { return f.holder; }).length;
+        var top = held + ' of ' + tv.firsts.length + ' realm firsts claimed \u00b7 ' + tv.titles.length + ' titles yours', mine = tv.firsts.map(function (f) { return f.title; });
+        L = tv.firsts.map(function (f) {
+          var h = f.holder;
+          return { id: f.title, piece: { k: f.id, kind: 'shield', id: f.id, held: !!h, faction: !h ? null : f.you ? S.faction : rv[h.name] ? rv[h.name].faction : null },
+            cap: function () { return { top: top, name: f.name, tag: tv.title === f.title && f.you ? 'Shown' : 'Realm first', on: tv.title === f.title && f.you, lines: [f.text, h ? 'Held by ' + (f.you ? 'you' : h.name) + ' since realm day ' + (Math.floor(h.t / 86400) + 1) : 'Unclaimed' + (f.meets ? ': you meet it now' : '')] }; } };
+        });
+        own = tv.titles.filter(function (id) { return mine.indexOf(id) < 0 && D.TITLES[id]; }).map(function (id) {
+          var T = D.TITLES[id], q = T.zone ? D.QUESTLINES[T.zone] : null, a = !T.zone && T.from === 'achievement' ? D.ACHIEVEMENTS.filter(function (x) { return x.title === id; })[0] : null, g = a && S.ach[a.id];
+          return { id: id, piece: { k: 't:' + id, kind: 'banner', faction: S.faction, cat: a ? a.cat : T.zone ? 'quests' : 'wealth' },
+            cap: function () { return { top: top, name: T.name, tag: tv.title === id ? 'Shown' : 'Yours', on: tv.title === id, lines: [T.zone ? 'Questline of ' + H.zoneName(T.zone) + (q && q.name ? ': ' + q.name : '') : a ? 'Achievement: ' + a.name + (a.name === a.text ? '' : ' \u00b7 ' + a.text) : H.titleSource(T), (g && g.wall ? 'Earned ' + dateOf(g.wall) + ' \u00b7 ' : '') + (tv.title === id ? 'Stands under your name' : 'Pick it below to show it under your name')] }; } };
+        });
+        L = L.concat(own); best = L.filter(function (e) { return tv.title && e.id === tv.title; })[0] || own[own.length - 1] || L.filter(function (e) { return e.piece.held; })[0];
+        return { kind: 'firsts', list: L, first: best };
+      },
+      achievements: function (S) {
+        var av = A.achView(S), L = [], best = null, near = null, top = fmt(av.points) + ' of ' + fmt(av.total) + ' points \u00b7 ' + av.done + ' of ' + av.of + ' earned';
+        av.cats.forEach(function (c) {
+          c.list.forEach(function (a) {
+            var e = { id: a.id, cat: c.id, w: a.done ? [a.wall || 0, a.when || 0] : null, near: a.need ? a.have / a.need : 0, piece: { k: a.id, kind: 'medal', cat: c.id, metal: !a.done ? 'iron' : a.pts >= 50 ? 'gold' : a.pts >= 25 ? 'silver' : 'bronze' } };
+            e.cap = function () { return { top: top, name: a.name, tag: '+' + a.pts + ' points', on: a.done, lines: [a.text + (a.titleName ? ' \u00b7 Title: ' + a.titleName : ''), a.done ? 'Earned' + (a.wall ? ' ' + dateOf(a.wall) : '') : null], bar: a.done ? null : [a.have, a.need] }; };
+            if (a.done && (!best || e.w[0] > best.w[0] || e.w[0] === best.w[0] && e.w[1] >= best.w[1])) best = e; if (!a.done && (!near || e.near > near.near)) near = e; L.push(e);
+          });
+        });
+        return { kind: 'medals', list: L, first: best || near };
+      }
+    };
+    RX.show = function (S) {
+      var p = st8.page, f = LIST[p]; if (!f || !S || !S.realm) return null; var now = performance.now(), k = p + '|' + st8.show[p] + '|' + S.title;
+      if (shown && k === showKey && now - showAt < 400) return shown; showKey = k; showAt = now;
+      var q = f(S), at = q.list.filter(function (e) { return e.id === st8.show[p]; })[0] || q.first || q.list[0]; q.page = p; q.item = at; q.i = q.list.indexOf(at); q.n = q.list.length; return (shown = q);
+    };
+    // bring one up: a row of the page, a step of the arrows (hover: the page itself stays as it is)
+    RX.showUp = function (id, hover) {
+      var S = game.state, q = RX.show(S); if (!q) return; var e = q.list.filter(function (x) { return x.id === id; })[0]; if (!e) return;
+      st8.show[q.page] = id; st8.showAt = performance.now(); st8.placeOff = null; H.ui.placeDirty = true; if (e.cat && !hover) st8.achCat = e.cat;
+    };
+    RX.showStep = function (d) { var q = RX.show(game.state); if (q) RX.showUp(q.list[(q.i + d + q.n) % q.n].id); };
+    // a category's tab: its last earned, else its first
+    function showCat(c) { var q = RX.show(game.state), b = null; if (!q) return; q.list.forEach(function (e) { if (e.cat === c && (!b || e.w && (!b.w || e.w[0] > b.w[0] || e.w[0] === b.w[0] && e.w[1] >= b.w[1]))) b = e; }); if (b) RX.showUp(b.id); }
+    // the words on the banner: the shown piece's, or (Leaderboards, Realm) the three on the plinths, whose plates are too small to read
+    RX.caption = function (S) {
+      var q = RX.show(S); if (q) return q.item.cap(); if (!S.realm || st8.page !== 'leaderboards' && st8.page !== 'realm') return null;
+      var lb = A.leaderboard(S, boardOf()), t = lb.top.slice(0, 3).map(function (r) { return r.rank + '. ' + r.name + ' \u00b7 ' + fmt(r.value); });
+      return { top: lb.name, name: t[0] || '', lines: t.slice(1), tag: lb.you ? 'You: rank ' + lb.you.rank : '' };
+    };
     RX.placeData = function (id, S) {
       if (!S.realm) return null;
       if (id === 'market') {
@@ -589,16 +654,12 @@
           cats: W.active ? W.cats.map(function (c) { return { id: c.id, name: c.name, kind: c.kinds[0], pct: Math.round(c.pct[S.faction]) }; }) : [] };
       }
       if (id === 'hall') {
-        var bd = st8.page === 'leaderboards' ? st8.lb : st8.page === 'achievements' ? 'achievements' : 'level', lb = A.leaderboard(S, bd), rv = {}, col = S.collection || {}, tv = A.titlesView(S);
+        var bd = boardOf(), lb = A.leaderboard(S, bd), rv = {}, sh = RX.show(S);
         A.rivalsView(S).forEach(function (r) { rv[r.name] = r; });
-        var got = Object.keys(col).filter(function (k) { return D.COLLECTIBLES[k]; }), gear = {};
+        var gear = {};
         D.SLOTS.forEach(function (s) { var i = S.gear[s]; if (i) gear[s] = { tier: i.tier, rar: i.rar, base: i.base, fam: i.fam || (D.BASES[i.base] && D.BASES[i.base].fam) || null }; });
         return { board: bd, boardName: lb.name, top: lb.top.slice(0, 3).map(function (r) { return { rank: r.rank, name: r.name, people: r.people, cls: r.cls, value: r.value, you: r.you, lvl: r.you ? S.hero.lvl : rv[r.name] ? rv[r.name].lvl : 1, gear: r.you ? gear : null }; }),
-          firsts: tv.firsts.map(function (f) { return { id: f.id, name: f.name, holder: f.holder ? f.holder.name : null, you: f.you, faction: !f.holder ? null : f.you ? S.faction : rv[f.holder.name] ? rv[f.holder.name].faction : null }; }),
-          found: got.length, foundText: got.length + ' of ' + Object.keys(D.COLLECTIBLES).length + ' collectibles found',
-          finds: got.filter(function (k) { return D.COLLECTIBLES[k].kind === 'trophy'; }).sort(function (a, b) { return (col[b].first || 0) - (col[a].first || 0) || (a < b ? -1 : 1); }).slice(0, 10).map(function (k) {
-            var Co = D.COLLECTIBLES[k], Z = A.zoneById(Co.zone), foe = Co.from === 'elite' ? Z.elite : Z.rares.filter(function (r) { return r.id === Co.from; })[0]; return { key: k, name: Co.name, zone: Z.name, roster: foe && foe.src !== 'extras' ? foe.roster || Z.roster : null, nm: foe ? foe.nm : null };
-          }) };
+          show: sh ? { kind: sh.kind, at: sh.item.id, i: sh.i, n: sh.n, win: [-2, -1, 0, 1, 2].map(function (d) { return sh.list[(sh.i + d + sh.n * 2) % sh.n].piece; }) } : null };
       }
       return null;
     };
@@ -645,6 +706,7 @@
         case 'mkgear': H.closePop(); st8.mk.hl = +b.getAttribute('data-id'); navTo('market'); break;
         case 'mkof': H.closePop(); st8.mk.key = k; st8.mk.q = ''; st8.mk.grp = 'all'; st8.mk.have = false; clearMk(); navTo('market'); break;
         // orders (a card: the 3D board looks at its sheet, again: at the whole board; so does the mouse over it)
+        case 'achcat': st8.achCat = b.getAttribute('data-c'); showCat(st8.achCat); break;
         case 'osheet': var os = b.getAttribute('data-id'); st8.ordPin = '' + st8.ordPin === os ? null : os; st8.ordHover = null; break;
         case 'ofill':
           var oid = +b.getAttribute('data-id');
@@ -671,7 +733,6 @@
           }
           break;
         // achievements, boards
-        case 'achcat': st8.achCat = b.getAttribute('data-c'); break;
         case 'lbtab': st8.lb = b.getAttribute('data-b'); break;
         // guide
         case 'guideof': ev.preventDefault(); H.closePop(); st8.gd.key = k; st8.gd.q = ''; st8.gd.grp = 'all'; navTo('guide'); break;

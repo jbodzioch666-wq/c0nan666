@@ -371,7 +371,7 @@
           if (!on || x + hw <= b[0] || x - hw >= b[2] || y <= b[1] || y - l.lh >= b[3]) return;
           // (whose own point lies behind a box is not named; else it moves aside: under a box at the top, over one at the foot, up from another name)
           if (i < boxes.length && q[0] > b[0] && q[0] < b[2] && b[3] - b[1] > 60) { on = false; return; }
-          if (i < boxes.length && b[3] - b[1] > 60) x = b[2] + hw; else if (i >= boxes.length) { if (b[1] - l.lh > 3) y = b[1] - 1; else y = b[3] + l.lh + 1; } else y = b[1] < h / 2 ? b[3] + l.lh : b[1] - 1;
+          if (i < boxes.length && b[3] - b[1] > 60) x = b[2] + hw; else if (i >= boxes.length) { if (b[1] - l.lh > 3 && !boxes.some(function (c) { return x + hw > c[0] && x - hw < c[2] && b[1] - 1 > c[1] && b[1] - 1 - l.lh < c[3]; })) y = b[1] - 1; else y = b[3] + l.lh + 1; } else y = b[1] < h / 2 ? b[3] + l.lh : b[1] - 1;
         });
         l.el.style.display = on ? '' : 'none'; if (!on) return; set.push([x - hw + 3, y - l.lh, x + hw - 3, y]);
         l.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%)';

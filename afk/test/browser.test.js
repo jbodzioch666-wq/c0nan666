@@ -1380,6 +1380,14 @@ async function placeTidy(name) {
     const f = __afk.scene.heroFig; if (f.bodyOpt && f.bodyOpt.set && !f.bodyOpt.rest) o.push('the hero is on guard'); return o; });
   check(!bad.length, name + ': ' + bad.join(', '));
 }
+// the words of the hall's showpiece: large enough, whole, on the banner and under no card, arrow or button
+async function capRead(p, name) {
+  await sleep(300); const bad = await p.evaluate(() => { const c = document.querySelector('.showcap'), o = [], small = innerWidth <= 820, q = c.getBoundingClientRect(), s = document.querySelector('#stage').getBoundingClientRect(), px = (e) => parseFloat(getComputedStyle(e).fontSize); if (!q.height) return ['no words'];
+    if (q.bottom > s.bottom + 1 || q.right > s.right + 1) o.push('out of the banner'); if (px(c.querySelector('.scn')) < (small ? 16 : 20)) o.push('a small name'); c.querySelectorAll('.scl, .sct').forEach(e => { if (px(e) < (small ? 13 : 14)) o.push('small words: ' + e.textContent); });
+    c.querySelectorAll('.scl, .sct, .scn').forEach(e => { const r = e.getBoundingClientRect(); if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || r.bottom > q.bottom + 1) o.push('cut: ' + e.textContent); });
+    document.querySelectorAll('.placenav button, .viewnote, #taskCard, #qTrack').forEach(n => { const r = n.getBoundingClientRect(); if (r.width && r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1) o.push('under ' + (n.id || n.className)); }); return o; });
+  check(!bad.length, name + ', the banner\'s words: ' + bad.join('; '));
+}
 // back to the fight: nothing of the place left in the scene or over it, as many lights as before
 async function placeGone(name, lights) {
   await sleep(2500); const inPl = await frameMs();   // (both once everything that was called in is there)
@@ -1459,13 +1467,28 @@ test('realm3d-hall', async () => {
   // the hero first on the board: on the plinth, and not beside it as well
   await page.evaluate(() => { __afk.state.trades.fishing.lvl = 99; __afk.ui.refresh(); });
   await waitFn(page, (n) => { const x = __afk.scene.info().place.extra.top; return x.length === 3 && x[0].name === n && x[0].ready; }, 'Realmer', 60000); check(await page.evaluate(() => !__afk.scene.heroFig.h.object3D.visible), 'the hero stands on the plinth and beside it');
-  // the shields: one more realm first, one more painted
-  await placeUp('titles', 'hall', 'firsts'); const s0 = (await plInfo()).extra.shields;
-  await page.evaluate(() => { const S = __afk.state, X = AFK_DATA.REALM_FIRSTS.find(x => !S.realm.firsts[x.id]); S.realm.firsts[X.id] = { who: 'you', name: S.name, t: S.realm.t }; __afk.ui.refresh(); });
-  await waitFn(page, (n) => __afk.scene.info().place.extra.shields === n, s0 + 1, 20000); await sleep(1500); await shot(page, '63-hall-firsts');
-  // the finds: two trophies, two pictures
-  await page.evaluate(() => { const S = __afk.state; S.collection.bramblewood_trophy = { n: 1, first: 10 }; S.collection.bramblewood_rare1 = { n: 1, first: 20 }; __afk.ui.refresh(); });
-  await placeUp('collection', 'hall', 'finds'); await waitFn(page, () => { const x = __afk.scene.info().place.extra; return x.finds === 2 && x.pictures === 2; }, null, 60000); await sleep(500); await shot(page, '63-hall-finds');
+  await capRead(page, 'leaderboards');
+  // the showpieces: one at a time, its words in the page's own text
+  const showing = (id) => waitFn(page, (id) => { const p = __afk.scene.info().place, x = p.extra.show; return p.ready && x && x.at === id && x.ready && !x.bare; }, id, 20000), cap = () => page.$eval('.showcap', e => e.textContent);
+  // titles: a shield nobody holds, bare; the hero first to it: painted, and theirs
+  const rf = await page.evaluate(() => AFK_DATA.REALM_FIRSTS.filter(x => !__afk.state.realm.firsts[x.id]).map(x => x.title));
+  await placeUp('titles', 'hall', 'firsts'); await page.click('#page tr[data-show="' + rf[0] + '"]'); await showing(rf[0]);
+  let x = (await plInfo()).extra.show; check(x.piece.kind === 'shield' && !x.piece.held && /Unclaimed/.test(await cap()) && x.sides === 5, 'an unclaimed title: ' + JSON.stringify(x));
+  await page.evaluate((t) => { const S = __afk.state, X = AFK_DATA.REALM_FIRSTS.find(x => x.title === t); S.realm.firsts[X.id] = { who: 'you', name: S.name, t: S.realm.t }; __afk.ui.refresh(); }, rf[0]);
+  await waitFn(page, () => { const x = __afk.scene.info().place.extra.show; return x.piece.held && x.ready && /Held by you/.test(document.querySelector('.showcap').textContent); }, null, 20000); await capRead(page, 'titles'); await sleep(900); await shot(page, '63-hall-titles');
+  // the collection: the newest find; its neighbours by arrow, key and click; one not found: a dark shape and where it comes from; no stall in a step
+  await page.evaluate(() => { const S = __afk.state; S.collection = { bramblewood_trophy: { n: 1, t: 10 }, fen_mount: { n: 2, t: 20 } }; __afk.ui.refresh(); });
+  await placeUp('collection', 'hall', 'finds'); await showing('fen_mount'); await capRead(page, 'collection'); check(/2 of \d+ found/.test(await cap()) && (await cap()).indexOf(await page.evaluate(() => AFK_DATA.COLLECTIBLES.fen_mount.name)) >= 0, 'the newest find: ' + await cap()); await sleep(900); await shot(page, '63-hall-finds');
+  const ids = await page.evaluate(() => __afk.ui.rx.show(__afk.state).list.map(e => e.id)), at = ids.indexOf('fen_mount'); check(ids.length === Object.keys(await page.evaluate(() => AFK_DATA.COLLECTIBLES)).length, 'the list of finds');
+  await page.evaluate(() => { const L = window.__long = []; let t = performance.now(); const f = () => { const n = performance.now(); L.push(n - t); t = n; if (window.__long) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  await page.click('.placenav [data-d="1"]'); let t0 = Date.now(); await showing(ids[at + 1]); const took = Date.now() - t0; await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await showing(ids[at - 1]); await page.click('.placenav [data-d="-1"]'); await showing(ids[at - 2]);
+  const worst = await page.evaluate(() => { const L = window.__long; window.__long = null; return Math.max(...L.slice(2)); }); notes.push('hall: a step in ' + took + ' ms, the longest frame of four steps ' + worst.toFixed(0) + ' ms'); check(took < 1500 && worst < 120, 'a step took ' + took + ' ms, the longest frame ' + worst.toFixed(0));
+  await page.click('#page .ctile[data-show="bramblewood_rare1"]'); await showing('bramblewood_rare1'); x = (await plInfo()).extra.show; check(!x.piece.got && /Not found yet/.test(await cap()) && /25%/.test(await cap()) && await page.evaluate(() => document.querySelector('.ctile.seen').dataset.show === 'bramblewood_rare1'), 'one not found: ' + await cap()); await sleep(900); await shot(page, '63-hall-notfound');
+  // the medals: the last earned; a category's tab; one still open, dark, with its count
+  const av = await page.evaluate(() => { const L = AFK.achView(__afk.state).cats.flatMap(c => c.list.map(a => ({ id: a.id, cat: c.id, done: a.done, w: a.wall || 0, t: a.when || 0 }))), d = L.filter(a => a.done).sort((a, b) => b.w - a.w || b.t - a.t); return { top: d.filter(a => a.w === d[0].w && a.t === d[0].t).map(a => a.id), open: L.find(a => !a.done && a.cat === 'trades').id }; });
+  await placeUp('achievements', 'hall', 'medals'); await waitFn(page, () => { const x = __afk.scene.info().place.extra.show; return x && x.ready && !x.bare; }, null, 20000); x = (await plInfo()).extra.show; check(av.top.includes(x.at) && x.piece.metal !== 'iron', 'the last earned: ' + x.at + ' of ' + av.top); await capRead(page, 'achievements'); await sleep(900); await shot(page, '63-hall-medals');
+  await page.click('#page [data-act="achcat"][data-c="trades"]'); await waitFn(page, () => { const x = __afk.scene.info().place.extra.show; return x.piece.cat === 'trades' && x.ready; }, null, 20000);
+  await page.click('#page .ach[data-show="' + av.open + '"]'); await showing(av.open); x = (await plInfo()).extra.show; check(x.piece.metal === 'iron' && / \/ /.test(await cap()), 'one still open: ' + await cap()); await sleep(900); await shot(page, '63-hall-medal-open');
   await placeUp('records', 'hall', 'lectern'); await sleep(500); await shot(page, '63-hall-lectern');
   await page.evaluate(() => { __afk.ui.st.lb = 'level'; }); await placeUp('leaderboards', 'hall', 'plinths'); await stands('level');
   await placeTidy('hall'); await placeGone('hall', L0);
@@ -3129,8 +3152,13 @@ test('phone', async () => {
   await waitFn(p, () => __afk.ui.st.page === 'alchemy');
   await sleep(300);
   await p.screenshot({ path: path.join(SHOTS, '23-phone-alchemy.png') });
-  await p.evaluate(() => __afk.ui.page('collection'));
-  await sleep(500);
+  // the hall's showpieces: every entry's words whole on the narrow banner, a swipe brings the next
+  for (const pg of ['titles', 'achievements', 'collection']) {
+    await p.evaluate((pg) => __afk.ui.page(pg), pg); await waitFn(p, () => { const i = __afk.scene.info().place, x = i && i.extra.show; return x && i.ready && x.ready; }, null, 30000); await capRead(p, 'phone ' + pg);
+    const cut = await p.evaluate(async () => { const U = __afk.ui, S = __afk.state, L = U.rx.show(S).list, keep = U.st.show[U.st.page], out = []; for (const e of L) { U.st.show[U.st.page] = e.id; U.frame ? U.frame(__afk.view(), 0) : U.update(__afk.view()); document.querySelectorAll('.showcap .scl, .showcap .sct, .showcap .scn').forEach(n => { if (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1 || n.getBoundingClientRect().bottom > n.parentNode.getBoundingClientRect().bottom + 1) out.push(n.textContent); }); } U.st.show[U.st.page] = keep; return out; }); check(!cut.length, 'phone ' + pg + ': words cut: ' + cut.slice(0, 6).join(' | '));
+  }
+  const swiped = await p.evaluate(() => { const U = __afk.ui, i0 = U.rx.show(__afk.state).i, s = document.querySelector('#view'), ev = (t, x) => s.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: 'touch', pointerId: 7, clientX: x, clientY: 260 })); ev('pointerdown', 260); ev('pointerup', 120); const q = U.rx.show(__afk.state); return (q.i - i0 + q.n) % q.n; }); check(swiped === 1, 'a swipe went ' + swiped + ' on');
+  await sleep(1500);
   await p.screenshot({ path: path.join(SHOTS, '24-phone-collection.png') });
   for (const pg of ['quests', 'talents', 'house']) {
     await p.evaluate((pg) => __afk.ui.page(pg), pg);

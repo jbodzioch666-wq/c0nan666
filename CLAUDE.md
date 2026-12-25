@@ -1117,10 +1117,15 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       gone), a heap of what each of the first four orders asks for, a candle a daily task (lit when done, the task on a card under it), the counter with scales and token chest (tokens over it).
     - **warcamp** (War Effort): the hero's faction's camp; four heaps, one a category of the campaign (`ceil(6 x share of the goal)`, 1 to 9 pieces), both factions' banners as high as their progress, the
       faction's strongest rival about at the map table, the faction's mount at the tether once earned; no campaign: no heaps, banners down, fires low. A category's card on the page moves the camera to its heap.
-    - **hall** (Realm, Leaderboards, Achievements `plinths`; Titles `firsts`; Collection `finds`; Record Book, Item Guide `lectern`): the shown board's top three on plinths in their own people and class with
-      gear of their level's tier (the hero in the worn gear, and then not beside the plinths); nine shields, painted in the holder's faction's colours once a realm first is claimed, holder on the plate; the ten
-      newest trophies as painted pictures of the beasts they came from (DC3D.portrait, one at a time, only while looked at).
+    - **hall**: Realm, Leaderboards `plinths` (the shown board's top three in their own class with gear of their level's tier; the hero in the worn gear, and then not beside the plinths); Record Book, Item Guide `lectern`;
+      Collection `finds`, Titles `firsts`, Achievements `medals`: one big showpiece at a time on a turning pillar (`showcase3d.js`; 2026-12-24, the user could not read the old wall of small things).
     - Stone, earth and plaster are made at load (`stone()`, kept for the page's life); cloths, sheets, plates and signs are drawn on canvases. Lights through `P.lamp` only.
+  - `afk/src/showcase3d.js` (AFKShow, 2026-12-24): the pillar of the hall's three showpiece pages. `create`, `set(d)` (`{kind: finds|firsts|medals, at, i, n, win[5]}` from realmui.js `RX.show`), `frame(dt)`, `info()` {at, shown, piece,
+    ready, bare, sides}. The shown piece and two either side are made in slices, the rest freed. No words in it: the caption is page text (ui.js `.showcap`, words from `RX.caption`; Leaderboards and Realm have one too). `data-show="<id>"`
+    on a row or tile brings its piece up (`RX.showUp`); arrows, keys and a swipe go through `ui.placeStep`. On the Collection page the beasts' portraits are drawn one at a time, never while a piece turns (`restful` in ui.js).
+  - `afk/art/hall/grand.js` (18 bronzes, 38 trophies) and `medals.js` (11 emblems), loaded when a page needs them; made by `tools/afk-hall/` (`1_pictures.py` FLUX, `../afk-bronze/2_models.sh` TRELLIS, `3_pack.py` with `2_low.py` in
+    Blender, `4_medals.py` presses an emblem's model into a relief; choices in `picks.json`). TRELLIS runs out of video memory on long fur: ask for a short smooth coat. Work folder `~/Tools/comfy-gen/afk-hall`. A new collectible needs a
+    piece in `picks.json`, a new achievement category a medal.
   - `afk/art/props/rl_<name>.js`: the realm's own pieces, made by `tools/afk-realm/` (1_pictures.py FLUX prompts and seeds, TRELLIS.2 with `--up 1024 --remesh 1024 --faces 800000 --seed 42`, 3_bake.sh: gear.py, then
     pack.py, which runs the house props' packer with this folder's table `pieces.py`; sheet.js: each piece beside its picture). Work folder `~/Tools/comfy-gen/afk-realm`.
   - `P.figure(..., {hz})`: a bystander moved at most so many times a second (the cloak and hair are the cost: 0.5-1 ms a frame for three).
@@ -1433,6 +1438,8 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 - Test `props`: every file loads, its box is what info() says, it stands on the ground (a wall piece's back at z = 0), copies share geometry and material, at most 16000 triangles.
 - `realm3d-market`, `realm3d-guild`, `realm3d-warcamp`, `realm3d-hall`: each place on its pages, its state followed (another item; an order ready and delivered, a daily done; goods sent, the campaign won; another board, a
   realm first, two finds), and back to the fight with nothing left in the scene, as many lights as before, a frame no slower than 1 / 0.8 of the Bramblewood fight's (measured without the screen's rhythm).
+- `realm3d-hall` also: an unclaimed shield and the hero claiming it, the newest find, a step by arrow and key (under 1.5 s, no frame over 120 ms), one not found, the last earned medal, a category tab; `capRead` checks the caption's size
+  and that it is whole and under no card. `phone` checks every entry's words and a swipe.
 - Playwright and its browsers are in `~/c0nan666/tools/tests/node_modules`: require it from there
   (`require(process.env.USERPROFILE + '/c0nan666/tools/tests/node_modules/playwright')`), don't reinstall.
 - Run browser tests headed on the GPU, on the user's left monitor: Chromium args
