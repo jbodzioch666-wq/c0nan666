@@ -944,6 +944,12 @@ test('house3d', async () => {
     const arm = await names('armoury'); check(arm.some((k) => /warden_sword/.test(k)) && arm.some((k) => /cuirassmetal4/.test(k)), 'the worn gear is not in the armoury: ' + arm.join(' '));
     await p.evaluate(() => __afk.ui.placeSpot('house', 'kennel')); await settled('kennel'); await ready();
     check((await names('kennel')).some((k) => /^pethound/.test(k)), 'no hound for a hero who fights alone');
+    // looked at, the herb garden's hero is where they work (at the bed's end, not in it); in the library they sit at the desk, both hands at the book
+    await p.evaluate(() => { __afk.state.house.garden = 2; __afk.state.house.library = 2; __afk.ui.placeSpot('house', 'garden'); }); await settled('garden'); await ready();
+    const gd = await p.evaluate(() => { const h = __afk.scene.places.P.hero, w = AFKPlaces.get('house').spots['work:herbalism'].stand; return Math.hypot(h.x - w.x, h.z - w.z); }); check(gd < 0.02, 'the hero in the garden is off the place at the bed by ' + gd);
+    await p.evaluate(() => __afk.ui.placeSpot('house', 'library')); await settled('library'); await waitFn(p, () => { const h = __afk.scene.places.P.hero; return h.clip === 'sit' && h.desk; }, null, 15000); await sleep(900); await shot(p, 'house3d-library');
+    const rd = await p.evaluate(() => { const S = __afk.scene, P = S.places.P, V = new THREE.Vector3(), b = P.hold.book; return { book: b.visible, on: Math.abs(b.position.y - P.hero.desk), hands: S.heroFig.h.e.rig.arms.map((A) => { A.hand.getWorldPosition(V); return [Math.hypot(V.x - b.position.x, V.z - b.position.z), V.y - P.hero.desk]; }) }; });
+    check(rd.book && rd.on < 0.02 && rd.hands.every((h) => h[0] < 0.14 && h[1] > 0 && h[1] < 0.07), 'reading at the desk: ' + JSON.stringify(rd));
     // the button goes back to the fight; nothing is left behind
     await p.click('.viewnote button'); await waitFn(p, (r) => { const i = __afk.scene.info(); return !i.place && i.region === r && i.sceneryReady && i.hero.ready && !i.heroPending; }, before.region, 30000);
     await waitFn(p, () => { const i = __afk.scene.info(); return i.foe && i.foe.ready; }, null, 30000);
@@ -3091,7 +3097,7 @@ test('work-home', async () => {
         const q = await p.evaluate(() => { const r = AFK_DATA.RECIPES[__afk.state.tasks[0].recipe], i = AFKSanctum.info(); return { place: i.place, tier: i.tier === r.tier, piece: i.piece }; }); check(q.place === 'house' && q.tier && q.piece === 'blade', 'the enchanter\'s tower: ' + JSON.stringify(q));
         await p.evaluate(() => { const S = __afk.state; for (const k in AFK_DATA.RECIPES.ench_chest_1.ins) S.bag[k] = 900; AFK.setTask(S, { type: 'craft', recipe: 'ench_chest_1' }); }); await waitFn(p, () => AFKSanctum.info().piece === 'bracers', null, 10000);
         const seen = () => { let t = 0; __afk.scene.scene.traverseVisible((o) => { if (/^tower:/.test(o.name)) t++; }); return t; }; await shot(p, 'work-home-enchanting'); await p.evaluate(() => { __afk.ui.page('house'); __afk.ui.placeSpot('house', 'library'); });
-        await waitFn(p, `(${seen})() === 0 && __afk.scene.info().look.work === 'home_read' && !__afk.scene.info().heroPending`, null, 30000); await p.evaluate(() => { __afk.ui.placeSpot('house', 'hearth'); __afk.ui.page('enchanting'); }); await atWork(tr); await waitFn(p, `(${seen})() > 5`, null, 30000);
+        await waitFn(p, `(${seen})() === 0 && __afk.scene.places.P.hero && __afk.scene.places.P.hero.clip === 'sit' && !__afk.scene.info().heroPending`, null, 30000); await p.evaluate(() => { __afk.ui.placeSpot('house', 'hearth'); __afk.ui.page('enchanting'); }); await atWork(tr); await waitFn(p, `(${seen})() > 5`, null, 30000);
       }
       if (tr === 'herbalism') { const q = await p.evaluate(() => { const l = []; __afk.scene.scene.traverse((o) => { if (/^afkPlants:bed/.test(o.name)) l.push(o.name); }); return { l, h: __afk.scene.info().plants, on: (__afk.scene.scene.getObjectByName('afkSheaf') || {}).visible }; }); check(q.l.join() === 'afkPlants:bed:' + WORK_TASKS.herbalism.node && q.on, 'the bed he picks in: ' + JSON.stringify(q)); }
       await shot(p, 'work-home-' + tr);

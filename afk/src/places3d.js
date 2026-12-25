@@ -300,7 +300,7 @@
     // the points in straight lines, the legs by scene3d's homePose)
     function heroStep(dt, o) {
       var sp = spotOf(), st = sp.stand !== undefined ? sp.stand : def.stand; if (!st) return null;
-      var key = st.x + ',' + st.z, WA = env.walk, high = (st.y || 0) + (o && o.flat ? 0 : st.lift || 0), own = !!(WA && o && o.fig && window.AFKWalk.ready() && WA.kitOf(o.fig)), front = st.seat ? 0.2 * Math.max(0.62, env.size ? env.size() : 1) + (st.foot > 0.01 ? 0.1 : 0.03) : 0;
+      var key = st.x + ',' + st.z, WA = env.walk, high = (st.y || 0) + (o && o.flat ? 0 : st.lift || 0), own = !!(WA && o && o.fig && window.AFKWalk.ready() && WA.kitOf(o.fig)), front = st.front ? st.front : st.seat ? 0.2 * Math.max(0.62, env.size ? env.size() : 1) + (st.foot > 0.01 ? 0.1 : 0.03) : 0;
       if (!o && hero.spot !== null && P.hero && P.hero.own) return P.hero;   // (only asked where he is)
       if (own && !hero.own && !hero.walk && hero.spot === key && (!hero.path || hero.arrive > 0.35)) { hero.own = true; WA.put(st.x, st.z, st.yaw || 0, high, front); }
       if (hero.own && WA) { if (o) WA.step(dt); hero.x = WA.x; hero.z = WA.z; hero.rot = WA.yaw; hero.walk = WA.state === 'go' || WA.state === 'out'; if (!own && o) { hero.own = false; WA.put(hero.x, hero.z, hero.rot); if (hero.walk) hero.spot = null; } }
@@ -328,7 +328,7 @@
         // (standing, and the stand itself has changed under him)
         if (WA.state === null && (Math.abs(WA.y - high) > 1e-4 || Math.abs(Math.sin((WA.yaw - (st.yaw || 0)) / 2)) > 1e-4)) WA.put(st.x, st.z, st.yaw || 0, high, front);
         var bx = B0 ? { x: B0.x, z: B0.z, rot: B0.rot, lift: B0.y } : high > 0 ? { x: st.x, z: st.z, rot: st.yaw || 0, lift: high } : { lift: 0 };
-        return P.hero = { x: WA.x, z: WA.z, y: WA.y, lift: 0, rot: WA.yaw, floor: typeof def.floor === 'function' ? def.floor(P) : def.floor || 'wood', clip: up ? st.clip || (def.home ? 'ease' : 'idle') : 'walk', seat: st.seat, foot: st.foot, book: up && st.book, ph: 0, step: step, trade: up ? st.trade || null : null, tier: st.tier, place: true, own: true, box: bx };
+        return P.hero = { x: WA.x, z: WA.z, y: WA.y, lift: 0, rot: WA.yaw, floor: typeof def.floor === 'function' ? def.floor(P) : def.floor || 'wood', clip: up ? st.clip || (def.home ? 'ease' : 'idle') : 'walk', seat: st.seat, desk: up && st.desk, pad: st.pad, sx: st.x, sz: st.z, syaw: st.yaw || 0, foot: st.foot, book: up && st.book, ph: 0, step: step, trade: up ? st.trade || null : null, tier: st.tier, place: true, own: true, box: bx };
       }
       if (hero.walk && dt > 0) {
         var v = 0.66 * (0.45 + 0.55 * k) * (st.brisk || 1) * dt, q = hero.path[0], ex = q[0] - hero.x, ez = q[1] - hero.z, d = Math.hypot(ex, ez);
@@ -339,7 +339,7 @@
       if (!hero.walk) hero.arrive = (hero.arrive || 0) + dt;
       // (arrived: turned to the work first, then at it)
       var at = !hero.walk && (hero.arrive > 0.35 || !hero.path);
-      return P.hero = { x: hero.x, z: hero.z, y: (hero.walk ? 0 : st.y || 0), lift: at ? st.lift || 0 : 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : at ? st.clip || (def.home ? 'ease' : 'idle') : 'ease', seat: st.seat, foot: st.foot, book: at && st.book, ph: hero.ph || 0, step: step, trade: at ? st.trade || null : null, tier: st.tier, place: true };
+      return P.hero = { x: hero.x, z: hero.z, y: (hero.walk ? 0 : st.y || 0), lift: at ? st.lift || 0 : 0, rot: hero.walk ? hero.rot : st.yaw || 0, clip: hero.walk ? 'walk' : at ? st.clip || (def.home ? 'ease' : 'idle') : 'ease', seat: st.seat, desk: at && st.desk, pad: st.pad, sx: st.x, sz: st.z, syaw: st.yaw || 0, foot: st.foot, book: at && st.book, ph: hero.ph || 0, step: step, trade: at ? st.trade || null : null, tier: st.tier, place: true };
     }
 
     // a figure is shown once its body is on and its shaders are linked (asked for while it is still out of sight): no stall in the frame it comes

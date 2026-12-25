@@ -490,7 +490,7 @@
     // the hero in a place, laid over DC3D's idle after it has posed (the breath and the looks about stay): 'ease' the arms hanging (DC3D holds
     // them out for a weapon), 'sit' on a seat (hp.seat, units; hp.foot: how high the feet rest), 'walk' (hp.ph: the steps taken - the feet stand
     // still on the floor while the body goes over them). The trades' and the house's own small motions are work3d's.
-    var LV = new T.Vector3();
+    var LV = new T.Vector3(), LW = new T.Vector3(), WT = new T.Vector3(), QA = new T.Quaternion(), QB = new T.Quaternion(), DOWNV = new T.Vector3(0, -1, 0), XV = new T.Vector3(1, 0, 0);
     // a leg to a foot's place (z forward, y up, figure's frame): hip and knee in the leg's own plane, the sole kept level (pitch: turned)
     function legTo(O, Lg, z, y, pitch) {
       if (!Lg.ankle) return; if (!Lg.afkL) { O.updateMatrixWorld(true); var h0 = Lg.hip.getWorldPosition(new T.Vector3()), k0 = Lg.knee.getWorldPosition(new T.Vector3()), a0 = Lg.ankle.getWorldPosition(new T.Vector3()); Lg.afkL = [h0.distanceTo(k0), k0.distanceTo(a0)]; }
@@ -498,6 +498,19 @@
       var A = Lg.afkL[0], B = Lg.afkL[1], dz = z - LV.z, dy = LV.y - y, d = Math.min((A + B) * 0.998, Math.max(Math.abs(A - B) * 1.02 + 0.01, Math.hypot(dz, dy)));
       var kn = Math.PI - Math.acos(Math.max(-1, Math.min(1, (A * A + B * B - d * d) / (2 * A * B)))), th = Math.acos(Math.max(-1, Math.min(1, (A * A + d * d - B * B) / (2 * A * d))));
       var hx = -(Math.atan2(dz, dy) + th); Lg.hip.rotation.set(hx, 0, (Lg.s || 1) * 0.03); Lg.knee.rotation.set(kn, 0, 0); Lg.ankle.rotation.set(-(hx + kn) + (pitch || 0), 0, 0);
+    }
+    // sitting at a table: bent a little over it, the forearms on its top, the hands at the book (house3d.js lays it there); two bones a side, the elbows low and out
+    function atDesk(O, r, hp, sz, q) {
+      if (r.torso) r.torso.rotation.x = 0.16 + 0.012 * Math.sin(q * 0.9); if (r.head) r.head.rotation.x = 0.36 + 0.03 * Math.sin(q * 0.4); O.updateMatrixWorld(true);
+      r.arms.forEach(function (A, i) {
+        var s = A.s || (i ? 1 : -1), turn = i ? 0 : 0.02 * Math.max(0, Math.sin(q * 0.35) - 0.9) * 10, p = A.sh.parent, S0 = A.sh.position, a, b; A.el.getWorldPosition(LW); a = LW.distanceTo(A.sh.getWorldPosition(LV)); b = LW.distanceTo(A.hand.getWorldPosition(LV));   // (the joints hang in offset groups: their lengths are read in the world)
+        WT.set(0, 0, 0); for (var n = 0; n < 3; n++) {   // (the hand joint lies a little off the forearm's line: aimed again by what is left)
+        O.localToWorld(LV.set(s * 0.09 * (0.4 + 0.6 * sz), hp.desk + 0.03 * Math.max(0.7, sz) + turn, 0.155)); LV.add(WT); p.worldToLocal(LV); LV.sub(S0);
+        var d = Math.max(Math.abs(a - b) + 0.01, Math.min((a + b) * 0.995, LV.length())), fl = Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b)))), be = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))));
+        // (the arm bent in its own plane, that plane turned so the hand is where it should be: first the straight line to the hand, then the elbow swung outward about it)
+        QA.setFromUnitVectors(DOWNV, LW.copy(LV).normalize()); QB.setFromAxisAngle(LW, s * 0.55); QA.premultiply(QB); QB.setFromAxisAngle(XV, be); QA.multiply(QB); A.sh.quaternion.copy(QA); A.el.rotation.set(-fl, 0, 0); A.hand.rotation.set(0.12, -s * 1.1, 0);
+        A.sh.updateMatrixWorld(true); O.localToWorld(LV.set(s * 0.09 * (0.4 + 0.6 * sz), hp.desk + 0.03 * Math.max(0.7, sz) + turn, 0.155)); WT.add(LV).sub(A.hand.getWorldPosition(LW)); if (WT.length() > 0.08) WT.setLength(0.08); }
+      });
     }
     function homePose(f, clip, hp) {
       var r = f && f.ready && f.h.e && f.h.e.rig; if (!r || !r.arms || !r.legs || f.making) return;   // (making: its body is being bound to the joints as they stand: not to be moved)
@@ -516,6 +529,7 @@
         r.hips.position.y *= ((hp.seat || 0.22) + 0.045 * sz) / y; r.hips.rotation.set(-0.05, 0, 0); O.updateMatrixWorld(true);
         r.legs.forEach(function (Lg, i) { legTo(O, Lg, (0.2 + 0.045 * i) * Math.max(0.62, sz), (hp.foot || 0) + ank, 0); });
         if (book && r.head) r.head.rotation.x = 0.42 + 0.03 * Math.sin(q * 0.4);
+        if (hp.desk) atDesk(O, r, hp, sz, q);
       } else {
         // (a step is hp.step long: the standing foot goes back under the body as fast as the body goes on)
         var st = hp.step || 0.3; r.hips.position.y *= 0.972 + 0.012 * Math.cos(ph * 2); r.hips.rotation.set(0, 0.07 * Math.sin(ph), 0); if (r.torso) { r.torso.rotation.x = 0.04; r.torso.rotation.y = -0.09 * Math.sin(ph); } O.updateMatrixWorld(true);

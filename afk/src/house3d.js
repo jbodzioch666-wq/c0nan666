@@ -271,8 +271,10 @@
   var STOOL = { gnome: 0.22, halfling: 0.18, dwarf: 0.1 };   // (the footstool a short hero rests the feet on, metres)
   function standOf(P, id, lv, d) {
     var F = DEF[id], s = lv && d.open ? F.stand(lv, d) : { x: (F.middle || 0) - 1.55, z: -0.85, yaw: 0.9, home: 'plan' }, sm = STOOL[d.people] || 0, x = s.x, z = s.z, yaw = s.yaw, o = { clip: s.seat ? 'sit' : 'ease', trade: s.trade || (s.home ? 'home_' + s.home : null), tier: 6, book: !!s.book };
-    if (s.at && P) { var w = P.workAt(s.trade, { x: s.at[0] * U, z: s.at[1] * U }, yaw); if (w) { x = w.x / U; z = w.z / U; o.lift = w.lift || 0; } else { x = s.at[0]; z = s.at[1] - 0.65; } }
-    if (s.seat) { var b = sm ? 0.05 + sm * 0.4 : 0; x -= Math.sin(yaw) * b; z -= Math.cos(yaw) * b; o.seat = s.seat * U; o.foot = sm * U; o.stool = sm; }   // (short thighs sit further back, the feet on a stool)
+    if (s.at && P) { var w = P.workAt(s.trade, { x: s.at[0] * U, z: s.at[1] * U }, yaw); if (w) { x = w.x / U; z = w.z / U; o.lift = w.lift || 0; } else { var kr = 0.35 * Math.min(1, P.heroSize()) / U; x = s.at[0] - Math.sin(yaw) * kr; z = s.at[1] - Math.cos(yaw) * kr; } }   // (a trade work3d gives no place for: as far before it as workSpot has it)
+    // (at a table: a short hero sits higher, on a cushion, the feet on the stool; close to the table's edge, so there is little room to stand up in)
+    if (s.seat && s.desk) { var hs = P ? Math.min(1, P.heroSize()) : 1, up = hs < 0.9 ? (1 - hs) * 0.45 : 0; o.desk = s.desk * U; o.seat = (s.seat + up) * U; o.pad = up * U; o.foot = up ? (s.seat + up - 0.46 * hs) * U : 0; o.stool = o.foot / U; o.front = 0.14 * U; }
+    else if (s.seat) { var b = sm ? 0.05 + sm * 0.4 : 0; x -= Math.sin(yaw) * b; z -= Math.cos(yaw) * b; o.seat = s.seat * U; o.foot = sm * U; o.stool = sm; }   // (short thighs sit further back, the feet on a stool)
     if (s.lift) o.lift = s.lift * U;   // (what the room stands a short hero on; the vault)
     if (x == null) { x = 0; z = -1; }
     o.x = x * U; o.z = z * U; o.yaw = yaw; o.via = (s.via || []).map(function (q) { return [q[0] * U, q[1] * U]; }); return o;
@@ -296,11 +298,13 @@
     spots[id] = viewOf(F.view, 1); spots[id].stand = standOf(null, id, 0, {});
   }
 
+  var BOOKZ = 0.4 * U;   // (at a table: the book so far before the hero, scene3d's homePose lays the hands on it)
   // what the hero has in their hands or under their feet: a basket, an open book, a footstool - there while they are at it
   function held(P) {
-    var H = P.hero, T = P.T; if (!P.hold) { P.hold = {}; [['book', function (B) { B.openbook(0, 0, 0, 0.85, 0); }], ['basket', function (B) { B.basket(0, -0.1, 0, 0.17, 0.16, 'apple'); }], ['stool', function (B) { B.box('dark', 0.46, 0.05, 0.32, 0, 0.975, 0); [-1, 1].forEach(function (s) { B.box('dark', 0.04, 0.95, 0.26, s * 0.18, 0.475, 0); }); }]].forEach(function (q) { var B = J.maker(T, P.S, P.mats, 7); q[1](B); var g = P.add(B.done(), {}); g.visible = false; g.scale.setScalar(U); P.hold[q[0]] = g; }); }
+    var H = P.hero, T = P.T; if (!P.hold) { P.hold = {}; [['book', function (B) { B.openbook(0, 0, 0, 0.85, 0); }], ['pad', function (B) { B.box('navy', 0.37, 0.48, 0.35, 0, 0.24, -0.04); B.box('wine', 0.35, 0.5, 0.34, 0, 0.74, -0.04); }], ['basket', function (B) { B.basket(0, -0.1, 0, 0.17, 0.16, 'apple'); }], ['stool', function (B) { B.box('dark', 0.46, 0.05, 0.32, 0, 0.975, 0); [-1, 1].forEach(function (s) { B.box('dark', 0.04, 0.95, 0.26, s * 0.18, 0.475, 0); }); }]].forEach(function (q) { var B = J.maker(T, P.S, P.mats, 7); q[1](B); var g = P.add(B.done(), {}); g.visible = false; g.scale.setScalar(U); P.hold[q[0]] = g; }); }
     var sit = H && H.clip === 'sit', c = H ? Math.cos(H.rot) : 1, s = H ? Math.sin(H.rot) : 0, k = P.sz || 1, put = function (g, on, y, z, rx) { g.visible = !!on; if (on) { g.position.set(H.x + s * z, H.y + (H.lift || 0) + y, H.z + c * z); g.rotation.set(0, 0, 0); g.rotation.order = 'YXZ'; g.rotation.y = H.rot; g.rotation.x = rx || 0; } };
-    put(P.hold.book, H && H.book && (sit || H.trade), sit ? (H.seat + 0.135 * k) : 0.55 * k * (k < 0.9 ? 0.92 : 1), sit ? 0.225 * k : 0.2 * k, sit ? 0.5 : 0.75); P.hold.book.scale.setScalar(U * (0.4 + 0.6 * k));
+    put(P.hold.book, H && H.book && (sit || H.trade), sit && H.desk ? H.desk + 0.012 : sit ? (H.seat + 0.135 * k) : 0.55 * k * (k < 0.9 ? 0.92 : 1), sit && H.desk ? BOOKZ : sit ? 0.225 * k : 0.2 * k, sit && H.desk ? 0.1 : sit ? 0.5 : 0.75); P.hold.book.scale.setScalar(U * (0.4 + 0.6 * k));
+    put(P.hold.pad, H && H.pad > 0.01, 0, 0, 0); if (H && H.pad > 0.01) { P.hold.pad.position.set(H.sx, H.seat - H.pad, H.sz); P.hold.pad.rotation.y = H.syaw; P.hold.pad.scale.set(U, H.pad, U); }
     put(P.hold.basket, H && H.trade === 'home_carry', 0.45 * k * (k < 0.9 ? 0.92 : 1), 0.2 * k, 0); P.hold.basket.scale.setScalar(U * (0.4 + 0.6 * k));
     put(P.hold.stool, sit && H.foot > 0.01, 0, 0.21 * Math.max(0.62, k), 0); if (sit && H.foot > 0.01) P.hold.stool.scale.set(U, H.foot, U);
   }

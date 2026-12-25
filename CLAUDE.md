@@ -1115,6 +1115,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
       the same room, the enchanter's tower; `house_shrine3d.js` (its `tick` dims the light).
     - `houseyard3d.js` (`AFKHouse.yard`): what the yards are made of (`yard: true` and its own `walls()`): leaves `art/house_green.js` (`tools/afk-house/green.py`), trees beyond the wall `art/house_far.js`
       (`tools/afk-house/far.js`, then `far.py`). `house_garden3d.js`: herbalism's bed is `BED[0]`. `house_kennel3d.js`: `HOME` an animal's home, `PET` its size and where the hand lies on it.
+    - A stand with `seat` and `desk` (the table top's height) sits at a table, hands at the book on it (scene3d `atDesk`; short heroes get a cushion and a footstool). Library: at the desk to level 3, from 4 on in the arm chair by the fire (the user,
+      2026-12-25). Two floors or walls at the same height flicker: the floor beyond a yard's door lies at 0.02, the yard's ground at -0.004.
     - `house_trophy3d.js` (AFKHall): `PLACE` which collectible hangs where, `MADE` / `IS` the trophies made in code (`HANDMADE` always; the rest stand in for a missing file); an unfound one is an empty hook, an empty
       plinth. `art/hall/bronzes.js` (18 mounts; the metal's colour is `PATINA`) and `trophies.js` (22), loaded once something is found, made by `tools/afk-bronze/`.
     - `house_vault3d.js`: heaps, stacks and bars by `d.rich`, the treasury behind the open door from level 5.
