@@ -629,6 +629,7 @@
       var hq = hero.h.object3D.position, fq = foe && foe.ready ? foe.h.object3D.position : null;
       var own = FG && !off ? FG.strike(hero, special, fq ? Math.hypot(fq.x - hq.x, fq.z - hq.z) - figR(foe) * 0.3 : 0) : null;
       if (own != null) { if (Tm >= hero.busyTo) play(hero, 'attack'); hero.busyTo = Tm + FG.busy(hero); return own; }
+      if (off && FG && FG.off2 && (own = FG.off2(hero, fq ? Math.hypot(fq.x - hq.x, fq.z - hq.z) - figR(foe) * 0.3 : 0)) != null) return own;   // (the left blade's own blow, over the right one's when that is under way: fight_hands3d.js)
       if (off && Tm < hero.busyTo) return 0.15;   // (the off-hand's quick stab during a main-hand swing: no clip of its own)
       if (Tm < hero.busyTo) return Math.max(0.05, hero.busyTo - Tm - 0.2);
       return play(hero, 'attack');
@@ -840,12 +841,12 @@
       // (the callout between the two, at the hero's shoulder: over the head it ran into the bars on a near camera; Mending Light's name comes with its amount, healFx)
       var hp0 = n === 'Mending Light' ? null : at(hero, 0.92); if (hp0) { hp0.x += 0.5; float(hp0, n, 'call', { jx: 0, life: 1.4, rise: 26 }); }
       var f = foe;
-      var slam = FG && FG.info(hero) && n === 'Shield Slam' ? blowAt('hero', e) - Tm : 0.17;   // (its own blow: when the shield lands)
+      var slam = FG && FG.info(hero) && (n === 'Shield Slam' || n === 'Sundering Blow') ? blowAt('hero', e) - Tm : 0.17;   // (its own blow: when the shield lands)
       if (SN && n !== 'Aegis') SN.special(n, pan(n === 'Dragon Breath' ? hero : f), n === 'Dragon Breath' ? 0 : n === 'Smite' ? 0.1 : slam);
       if (n === 'Shield Slam' || n === 'Judgement' || n === 'Sundering Blow') {
         later(Tm + slam, function () {
-          var own = n === 'Shield Slam' && FG && FG.info(hero) && at(hero, 0.6);   // (the blow is the shield's: the light is where it lands, not over his head)
-          if (own) { var tf = foe ? at(foe, 0.5) : own; BU.burst(own.x * 0.45 + tf.x * 0.55, own.y, own.z * 0.6 + tf.z * 0.4, 0xffe2a0, 26, 1.1); }
+          var own = (n === 'Shield Slam' || n === 'Sundering Blow') && FG && FG.info(hero) && at(hero, 0.6);   // (the blow is the shield's or the axe's: the light is where it lands, not over his head)
+          if (own) { var tf = foe ? at(foe, 0.5) : own; BU.burst(own.x * 0.45 + tf.x * 0.55, n === 'Sundering Blow' ? tf.y : own.y, own.z * 0.6 + tf.z * 0.4, 0xffe2a0, 26, 1.1); if (n === 'Sundering Blow') { BU.burst(tf.x - 0.12, 0.06, tf.z + 0.1, 0xb09a78, 44, 1.5); BU.burst(tf.x - 0.12, tf.y, tf.z + 0.1, 0xffb060, 30, 1.6); } }
           else if (FX && hero && hero.ready && alive(hero)) FX.cast(n === 'Judgement' ? 'smite' : 'warcry', n === 'Judgement' && f ? f.h : hero.h, null);
           shake = Math.max(shake, 6);
           var p = at(f, 0.5); if (p) BU.burst(p.x - 0.2, p.y, p.z, n === 'Judgement' ? 0xfff6c8 : 0xfff0c0, 30, 1.2);

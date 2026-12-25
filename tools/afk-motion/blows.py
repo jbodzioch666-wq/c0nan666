@@ -40,6 +40,7 @@ import numpy as np
 from glbanim import Glb, qmul, qconj, qrot, qnorm, qslerp
 from retarget import pchip, smooth, hermite
 from swords import blade as blade_of
+import blades   # (a weapon in both hands, a blade in each: `two`, `twin` in the guard)
 
 HERE = os.path.dirname(os.path.abspath(__file__)); FPS = 240; FIST = 0.09; TOE = 0.13
 D2R = np.pi / 180
@@ -102,7 +103,10 @@ def main():
     ghq = qmul(euler(0, one([G.get('yaw', 0)])[0], 0), g['hq']); gtq = qnorm(qmul(g['tq'], euler(*[np.array([x]) for x in G.get('chest', [0, 0, 0])]))); gcq = qnorm(qmul(ghq, gtq))
     # (the head keeps looking where the clip's did: at the foe)
     gnq = qnorm(qmul(qconj(gcq), euler(*[np.array([x]) for x in G.get('look', [4, 0, 0])]))); H0 = np.array(G['hip'], float); F0 = {k: np.array(G['feet'][k], float) for k in 'lr'}
-    base = dict(hp=H0[None], hq=ghq, tq=gtq, nq=gnq, rh=one(G['rh']), re=unit(one(G['re'])), bq=basis(one(G['blade']), one(G['edge'])), lh=one(G['lh']), le=unit(one(G['le'])), sn=unit(one(G['sn'])))
+    base = dict(hp=H0[None], hq=ghq, tq=gtq, nq=gnq, re=unit(one(G['re'])), le=unit(one(G['le'])))
+    own = 'two' in G or 'twin' in G; KITB = sys.modules[__name__]
+    if own: blades.guard(G, base, gcq, sho, KITB)
+    else: base.update(rh=one(G['rh']), bq=basis(one(G['blade']), one(G['edge'])), lh=one(G['lh']), sn=unit(one(G['sn'])))
     takes = []
     def feet(tk, T):
         o = {}
@@ -115,10 +119,10 @@ def main():
             o['f' + k] = np.stack([(X + back * np.sin(yw)) / leg, (Y + TOE * np.sin(np.maximum(0, pt))) / leg, (Z + back * np.cos(yw)) / leg, yw, pt], 1)
         return o
     def finish(name, T, ch, tk):
-        n = len(T); O = dict(hp=ch['hp'] / leg, hq=ch['hq'], tq=ch['tq'], nq=ch['nq'], rh=ch['rh'] / arm, re=ch['re'], bq=ch['bq'], lh=ch['lh'] / arm, le=ch['le'], sn=ch['sn'], **feet(tk, T))
-        for k in ('hq', 'tq', 'nq', 'bq'):
+        n = len(T); O = dict(hp=ch['hp'] / leg, hq=ch['hq'], tq=ch['tq'], nq=ch['nq'], rh=ch['rh'] / arm, re=ch['re'], bq=ch['bq'], lh=ch['lh'] / arm, le=ch['le'], sn=ch['sn'], **{k: ch[k] / (arm if k == 'sl' else 1) for k in ('sl', 'oq') if k in ch}, **feet(tk, T))
+        for k in ('hq', 'tq', 'nq', 'bq') + (('oq',) if 'oq' in O else ()):
             O[k] = oneside(O[k]); O[k] = O[k] if np.dot(O[k][0], base[k][0]) >= 0 else -O[k]
-        lever = dict(hp=leg, hq=0.5, tq=0.5, nq=0.3, fl=leg, fr=leg, rh=arm, re=0.15, bq=1.2, lh=arm, le=0.15, sn=0.4); keys = [0, n - 1, int(np.argmin(np.abs(T)))]; keys = sorted(set(keys))
+        lever = dict(hp=leg, hq=0.5, tq=0.5, nq=0.3, fl=leg, fr=leg, rh=arm, re=0.15, bq=1.2, lh=arm, le=0.15, sn=0.4, sl=arm, oq=0.4); keys = [0, n - 1, int(np.argmin(np.abs(T)))]; keys = sorted(set(keys))
         while n > 1:
             e = np.zeros(n)
             for k in O: e = np.maximum(e, np.abs(hermite(T[keys], O[k][keys], T) - O[k]).max(1) * lever[k])
@@ -126,7 +130,7 @@ def main():
             if e[q] < 0.004: break
             keys = sorted(set(keys + [q]))
         rnd = lambda x, d: [round(float(v), d) for v in np.asarray(x).ravel()]
-        takes.append(dict(name=name, first=round(float(T[0]), 4), last=round(float(T[-1]), 4), free=tk.get('free', 0), kind=tk.get('kind', 'blow'), **tk.get('meta', {}), t=rnd(T[keys], 4), ch={k: rnd(O[k][keys], 5 if k in ('hq', 'tq', 'nq', 'bq') else 4) for k in O})); return O, len(keys)
+        takes.append(dict(name=name, first=round(float(T[0]), 4), last=round(float(T[-1]), 4), free=tk.get('free', 0), kind=tk.get('kind', 'blow'), **tk.get('meta', {}), t=rnd(T[keys], 4), ch={k: rnd(O[k][keys], 5 if k in ('hq', 'tq', 'nq', 'bq', 'oq') else 4) for k in O})); return O, len(keys)
     # the guard: one pose, written twice (a clip needs two keys)
     T = np.array([0, 1.0]); finish('guard', T, {k: np.repeat(v, 2, 0) for k, v in base.items()}, {'kind': 'guard'})
     if '--sheet' in a: sheet(os.path.join(opt('--sheet', '.'), 'guard.png'), T, {k: np.repeat(v, 2, 0) for k, v in base.items()}, feet({}, T), SZ, sho, pel, piv, s, [0])
@@ -138,6 +142,11 @@ def main():
         ch['hq'] = mix(B['hq'], c['hq'], wb * sh[0], True); cq = mix(np.repeat(gcq, n, 0), upright(c['cq'], tk.get('lean', 1)), wb * sh[1], True); cq = qnorm(qmul(cq, euler(*track(tk.get('bend'), T, 3).T)))
         ch['hq'] = bell(ch['hq'], sg, True); cq = bell(cq, sg, True); ch['tq'] = qnorm(qmul(qconj(ch['hq']), cq)); look = mix(np.repeat(qmul(gcq, gnq), n, 0), qmul(c['cq'], c['nq']), wb * 0.3, True); ch['nq'] = qnorm(qmul(qconj(cq), bell(look, sg, True)))
         ch['hp'] = B['hp'] + bell(track(tk.get('hip'), T, 3), sg)
+        if own:
+            shR = chestpt(ch, cq, pel, piv, sho['r'], s.hipy); fist, tip, sp = blades.take(tk, G, T, ch, cq, base, shR, sho, KITB); i0 = int(np.argmin(np.abs(T))); tk['meta'] = dict(far=round(float(tip[i0][2]) / leg, 3), go=round(float(ch['hp'][i0][2]) / leg, 3))
+            O, nk = finish(tk['name'], T, ch, tk); rl = np.linalg.norm(ch['rh'], axis=1) / arm; ll = np.linalg.norm(ch['lh'], axis=1) / arm; tn = 2 * np.arccos(np.clip(np.abs(np.sum(ch['bq'][4:] * ch['bq'][:-4], 1)), 0, 1))
+            print('%-9s %.2f..%.2f s, %d keys; %.0f m/s at the hit, most %.0f at %.2f; %.2f m before the hips, %.2f aside, %.2f high; right arm %.2f-%.2f (%.2f s), left %.2f-%.2f (%.2f s) of its length; turns %.2f rad in a frame at the most (%.2f s)' % (tk['name'], T0, T1, nk, sp[i0], sp.max(), T[np.argmax(sp)], tip[i0][2] - ch['hp'][i0][2], tip[i0][0], tip[i0][1], rl.min(), rl.max(), T[np.argmax(rl)], ll.min(), ll.max(), T[np.argmax(ll)], tn.max(), T[int(np.argmax(tn))]))
+            continue
         W = wa if not tk.get('made') else wa * 0
         rh = mix(B['rh'], c['rh'], W) + track(tk.get('fist'), T, 3); ch['rh'] = bell(rh, sg)
         a0 = elbow_angle(B['rh'], B['re']); a1 = elbow_angle(c['rh'], c['re']); i0 = int(np.argmin(np.abs(T))); a1 = a1 + 2 * np.pi * np.round((a0[0] - a1[i0]) / (2 * np.pi)); ch['re'] = elbow_way(ch['rh'], bell((a0 + (a1 - a0) * W + track(tk.get('elbow'), T, 1)[:, 0] * D2R)[:, None], sg * 1.5)[:, 0])
