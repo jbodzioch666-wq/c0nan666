@@ -23,6 +23,8 @@ PACK = 1_900_000      # characters of a pack file
 LOT = 58 * 1024 * 1024
 # script files joined into one: name, first, last (neighbours in index.html, all in the same folder: they find art/ from their own address)
 JOIN = [('townpack', 'trees3d', 'cookery3d'), ('housepack', 'housekit3d', 'house3d')]
+# recorded motion joined by kind: motion3d.js asks for the pack in place of the single file
+MOTION = {'fights': lambda n: n.startswith('fight_'), 'trades': lambda n: not n.startswith('fight_')}
 MOST = 512              # files of an artifact version
 BYTES = 268_435_456
 # what no code asks for (pieces of the old small house); their only mention in afk/src is the table of sizes in props3d.js
@@ -146,6 +148,20 @@ def join(out, t):
     return t
 
 
+def motion(out):
+    d = os.path.join(out, 'art', 'motion'); names = sorted(f[:-3] for f in os.listdir(d) if f.endswith('.js'))
+    for k, mine in MOTION.items():
+        with open(os.path.join(d, k + '.js'), 'wb') as h:   # (asked for by two clips at once it is loaded twice, and only the first counts)
+            h.write(b'window.AFKMotionPack = window.AFKMotionPack || {}; if (!window.AFKMotionPack.%s) { window.AFKMotionPack.%s = 1;\n' % (k.encode(), k.encode()))
+            for n in names:
+                if mine(n):
+                    f = os.path.join(d, n + '.js'); h.write(open(f, 'rb').read() + b'\n;\n'); os.remove(f)
+            h.write(b'}\n')
+    f = os.path.join(out, 'src', 'motion3d.js'); s = open(f, encoding='utf-8').read(); a = "'art/motion/' + name + '.js'"
+    assert s.count(a) == 1
+    open(f, 'w', encoding='utf-8', newline='\n').write(s.replace(a, "'art/motion/' + (/^fight_/.test(name) ? 'fights' : 'trades') + '.js'"))
+
+
 def main(out, sent=None):
     out = os.path.abspath(out)
     if os.path.isdir(out):
@@ -158,6 +174,7 @@ def main(out, sent=None):
         b = open(f, 'rb').read()
         if b'\r\n' in b:
             open(f, 'wb').write(b.replace(b'\r\n', b'\n'))
+    motion(out)
     code = {os.path.basename(f): open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(AFK, 'src', '*.js'))}
     for f in UNUSED:
         n = os.path.basename(f)[:-3]
