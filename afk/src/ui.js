@@ -542,18 +542,20 @@
     // ---- pages ---------------------------------------------------------------------------------
     function pageSig(S, v) {
       var p = st8.page, b = p + '|' + JSON.stringify(S.tasks) + '|' + S.hero.lvl + '|' + st8.count;
-      if (D.TRADES[p]) return b + JSON.stringify(S.trades) + JSON.stringify(S.bag) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.coins + JSON.stringify(S.ench) + st8.tier[p] + st8.enchSlot + S.people + JSON.stringify(S.house) + JSON.stringify(S.talents.ranks);
+      if (D.TRADES[p]) return b + JSON.stringify(S.trades) + JSON.stringify(S.bag) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.coins + JSON.stringify(S.ench) + st8.tier[p] + st8.enchSlot + S.people + JSON.stringify(S.house) + JSON.stringify(S.talents.ranks) + JSON.stringify(S.lessons) + A.dayKey(S);
       if (p === 'quests') return b + JSON.stringify(S.quests) + JSON.stringify(S.bag) + st8.qband + JSON.stringify(st8.qshow) + S.title + JSON.stringify(S.trades);
       if (p === 'talents') return b + JSON.stringify(S.talents) + S.coins;
       if (p === 'house') return b + JSON.stringify(S.house) + JSON.stringify(S.bag) + S.coins + Object.keys(S.collection || {}).length;
       if (p === 'combat') return b + st8.band + st8.zone + st8.roam + gearSig(S) + JSON.stringify(S.bag) + Math.floor(S.clock / 20) + JSON.stringify(S.hero.buffs) + ':' + Object.keys(portraits).length;
       if (p === 'hero') return b + gearSig(S) + JSON.stringify(S.tools) + JSON.stringify(S.temperTools) + S.title + S.titles.join() + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet) + JSON.stringify(S.ench) + JSON.stringify(S.hero.buffs) + Math.floor(S.clock / 20) + ':' + Object.keys(portraits).length + mountSig(S);
       if (p === 'collection') return b + mountSig(S) + JSON.stringify(S.collection) + JSON.stringify(S.stats.rareKills) + ':' + Object.keys(portraits).length;
-      if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(function (i) { return i.id; }).join(',') + gearSig(S) + S.coins + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts);
+      if (p === 'merchant') return b + JSON.stringify(S.bag) + S.items.map(itSig).join(',') + gearSig(S) + S.coins + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts);
       if (RX && RX.pages[p] && S.realm) return b + RX.pages[p].sig(S);
       return b;
     }
-    function gearSig(S) { return D.SLOTS.map(function (s) { return S.gear[s] ? S.gear[s].id : '-'; }).join(','); }
+    // (a reforged piece keeps its id: its tries and an open offer are part of the signature)
+    function itSig(it) { return it.id + (it.rf ? '.' + it.rf + (it.offer ? 'o' : '') : ''); }
+    function gearSig(S) { return D.SLOTS.map(function (s) { return S.gear[s] ? itSig(S.gear[s]) : '-'; }).join(','); }
     var navShown = null;
     function renderPage(S) {
       var p = st8.page, h = mnav();
@@ -618,7 +620,15 @@
       if (S.hero.lvl > C.heroTradeFrom) h += '<span class="toolline">Hero level: +' + pct(C.heroTradeSpeed * (S.hero.lvl - C.heroTradeFrom), 1) + ' speed</span>';
       var tsp = (A.talentFx(S)['trade_' + tid] || 0), hsp = (A.houseFx(S)['trade_' + tid] || 0);
       if (tsp || hsp) h += '<span class="toolline">' + [tsp ? 'Talents +' + pctv(tsp) : '', hsp ? 'House +' + pctv(hsp) : ''].filter(Boolean).join(' \u00b7 ') + ' speed</span>';
-      return h + '</div>';
+      return h + '</div>' + lessonLine(S, tid);
+    }
+    // lessons: a master teaches the trade for coins, a few a real day
+    function lessonLine(S, tid) {
+      var V = A.lessonView(S, tid); if (S.trades[tid].lvl >= C.maxLevel) return '';
+      return '<div class="lesson"><div><b>Lessons</b> <small>The ' + esc(V.master) + ' teaches you for coins: half an hour of ' + esc(D.TRADES[tid].name.toLowerCase()) + ' XP at once.</small></div>' +
+        '<div class="lrow"><button class="btn sm" data-act="lesson" data-t="' + tid + '"' + (V.can ? '' : ' disabled') + '>Take a lesson</button>' + (V.xp ? '<b class="lxp">+' + fmt(V.xp) + ' XP</b>' : '') +
+        '<span class="inl cst ' + (S.coins >= V.cost ? 'ok' : 'no') + '">' + coinIcon() + fmt(V.cost) + '</span>' +
+        '<small>' + (V.why === 'cap' ? '<span class="no">No lessons at the trade cap.</span>' : V.left ? V.left + ' of ' + V.day + ' left today, for all trades together' : '<span class="no">None left today.</span> ' + V.day + ' new ones at midnight') + '</small></div></div>';
     }
     function maxTierFor(S, tid) { var lv = S.trades[tid].lvl, t = 1; D.TIERS.forEach(function (T) { if (lv >= T.lvl) t = T.t; }); return t; }
     function tierPills(S, tid, tier) {
@@ -1132,7 +1142,7 @@
     // a piece of a saved loadout: never junk, never in "all"
     function inSet(S, it) { return (S.loadouts || []).some(function (lo) { for (var sl in lo.gear) if (lo.gear[sl] === it.id) return true; return false; }); }
     // Sell all / Salvage all: every piece in the bag but those of a saved loadout. The first click asks and remembers the pieces, so a drop that comes in between is not taken along (st8.bulk {kind, ids})
-    function bulkItems(S) { return S.items.filter(function (it) { return st8.bulk ? st8.bulk.ids.indexOf(it.id) >= 0 : !inSet(S, it); }); }
+    function bulkItems(S) { return S.items.filter(function (it) { return !it.offer && (st8.bulk ? st8.bulk.ids.indexOf(it.id) >= 0 : !inSet(S, it)); }); }   // (nor a piece with a reforging offer open)
     function bulkHtml(S) {
       var L = bulkItems(S), n = L.length, v = 0; L.forEach(function (it) { v += A.itemValue(S, it); });
       if (st8.bulk && n) {
@@ -1140,9 +1150,9 @@
         return '<div class="row bulk"><span>' + (sell ? 'Sell ' : 'Salvage ') + n + (n === 1 ? ' piece' : ' pieces') + (sell ? ' for <b>' + fmt(v) + '</b> coins' : ' into materials') + '?' + (up ? ' <b class="warn">' + up + (up === 1 ? ' is' : ' are') + ' better than what you wear.</b>' : '') + '</span>' +
           '<button class="btn sm danger" data-act="bulkYes">' + (sell ? 'Yes, sell all' : 'Yes, salvage all') + '</button><button class="btn sm ghost" data-act="bulkNo">Keep them</button></div>';
       }
-      var kept = S.items.length - n, dis = n ? '' : ' disabled';
+      var open = S.items.filter(function (it) { return it.offer; }).length, kept = S.items.length - n - open, dis = n ? '' : ' disabled';
       return '<div class="row bulk"><button class="btn sm" data-act="bulk" data-k="sell"' + dis + '>Sell all gear (' + n + ')</button><button class="btn sm" data-act="bulk" data-k="salvage"' + dis + '>Salvage all gear (' + n + ')</button>' +
-        (kept && !st8.bulk ? '<small>' + kept + (kept === 1 ? ' piece of your loadouts stays' : ' pieces of your loadouts stay') + '.</small>' : '') + '</div>';
+        (kept && !st8.bulk ? '<small>' + kept + (kept === 1 ? ' piece of your loadouts stays' : ' pieces of your loadouts stay') + '.</small>' : '') + (open ? '<small>' + open + (open === 1 ? ' piece' : ' pieces') + ' with a new bonus to choose stay' + (open === 1 ? 's' : '') + '.</small>' : '') + '</div>';
     }
     function bulkDo(S) {
       var sell = st8.bulk.kind === 'sell', L = bulkItems(S), c = 0, got = {}; st8.bulk = null;
@@ -1151,7 +1161,7 @@
       return { ok: true, text: sell ? 'Sold ' + L.length + ' for ' + fmt(c) + ' coins.' : 'Salvaged ' + L.length + ': ' + t + '.' };
     }
     function isJunk(S, it) {
-      if (inSet(S, it)) return false;
+      if (inSet(S, it) || it.offer) return false;
       var B = D.BASES[it.base], cl = B.classes || (B.cls ? [B.cls] : null);
       if (cl && cl.indexOf(S.cls) < 0) return true;
       var gs = A.gearSlotFor(S, it), w = S.gear[gs];
@@ -1191,7 +1201,7 @@
     ui.invTab = function (n) { st8.bulk = null; st8.inv = n; sig.inv = ''; renderInvTabs(); el.invBody.scrollTop = 0; closePop(); };
     function invSig(S, v) {
       var b = st8.inv + '|' + gearSig(S) + '|' + S.hero.lvl + JSON.stringify(S.ench);
-      if (st8.inv === 'bag') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.bag) + S.coins + S.settings.autoEquip + st8.bagTab + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts);
+      if (st8.inv === 'bag') return b + S.items.map(itSig).join(',') + JSON.stringify(S.bag) + S.coins + S.settings.autoEquip + st8.bagTab + JSON.stringify(st8.bulk) + JSON.stringify(S.loadouts);
       if (st8.inv === 'equipment') return b + JSON.stringify(S.tools) + S.settings.autoEquip + S.settings.headgear + JSON.stringify(S.temper) + JSON.stringify(S.temperTools) + st8.temper + S.coins + JSON.stringify(S.bag);
       if (st8.inv === 'loadouts') return b + S.items.map(function (i) { return i.id; }).join(',') + JSON.stringify(S.loadouts) + JSON.stringify(S.autoLoadout) + S.curLoadout + JSON.stringify(st8.loMsg) + st8.rename + JSON.stringify(S.talents.ranks) + JSON.stringify(S.pet);
       var f = S.act && S.act.f;
@@ -1203,6 +1213,7 @@
       var top = el.invBody.scrollTop; el.invBody.innerHTML = h; el.invBody.scrollTop = top;
       if (popAt) refreshPop();
     }
+    function offBadge(it) { return it.offer ? '<span class="offb" title="A new bonus waits for your choice">!</span>' : ''; }
     function bagHtml(S) {
       var items = S.items.slice().sort(function (a, b) { return D.SLOTS.indexOf(a.slot === 'ring' ? 'ring1' : a.slot) - D.SLOTS.indexOf(b.slot === 'ring' ? 'ring1' : b.slot) || A.itemScore(b) - A.itemScore(a); });
       var worth = 0; S.items.forEach(function (it) { worth += A.itemValue(S, it); }); for (var k in S.bag) worth += A.matValue(S, k) * S.bag[k];
@@ -1213,7 +1224,7 @@
       items.forEach(function (it) {
         var d = A.compareItem(S, it).d, use = A.usable(S, it);
         var cmp = !use ? '' : d > SAME ? '<span class="cmp up">&#9650;</span>' : d < -SAME ? '<span class="cmp down">&#9660;</span>' : '';
-        h += '<button class="tile r' + it.rar + (popAt && popAt.id === it.id ? ' sel' : '') + (use ? '' : ' nouse') + '" data-item="' + it.id + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + cmp + '</button>';
+        h += '<button class="tile r' + it.rar + (popAt && popAt.id === it.id ? ' sel' : '') + (use ? '' : ' nouse') + '" data-item="' + it.id + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + cmp + offBadge(it) + '</button>';
       });
       var empty = items.length < 8 ? 8 - items.length : (4 - items.length % 4) % 4;
       for (var i = 0; i < empty; i++) h += '<div class="tile empty"></div>';
@@ -1244,12 +1255,12 @@
     }
     function equipHtml(S) {
       var st = A.heroStats(S), K = D.CLASSES[S.cls];
-      var h = '<h2>Equipment</h2><p class="hint">Click a piece to see it or take it off. Enchants (violet) and tempering ranks (+N) stay with the slot.</p><div class="body">';
+      var h = '<h2>Equipment</h2><p class="hint">Click a piece to see it, take it off or reforge a bonus. Enchants (violet) and tempering ranks (+N) stay with the slot.</p><div class="body">';
       D.SLOTS.forEach(function (sl) {
         var it = S.gear[sl], p = BODY[sl], en = S.ench[sl], tr = (S.temper || {})[sl] || 0, trb = tr ? '<span class="trb" title="Tempered rank ' + tr + '">+' + tr + '</span>' : '';
         var none = sl === 'offhand' && !K.offhand;
         h += '<div class="slotbox' + (en ? ' ench' : '') + '" data-slot="' + sl + '" style="grid-row:' + p[0] + ';grid-column:' + p[1] + '">' +
-          (it ? '<button class="tile r' + it.rar + '" data-item="' + it.id + '" data-worn="' + sl + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + trb + (en ? '<span class="enb" title="Enchanted">&#10022;</span>' : '') + '</button>'
+          (it ? '<button class="tile r' + it.rar + '" data-item="' + it.id + '" data-worn="' + sl + '" title="' + esc(it.name) + '">' + itemIcon(it) + '<span class="tl">T' + it.tier + '</span>' + offBadge(it) + trb + (en ? '<span class="enb" title="Enchanted">&#10022;</span>' : '') + '</button>'
             : '<div class="tile empty' + (none ? ' na' : '') + '" title="' + (none ? 'Two hands on the greataxe' : 'Empty') + '">' + trb + (en ? '<span class="enb">&#10022;</span>' : '') + '</div>') +
           '<span class="sl">' + (SLOT_NAME[sl]) + '</span>' + (en ? '<span class="en">+' + statNum(en.stat, D.enchValue(sl, en.tier)) + ' ' + D.AFFIXES[en.stat].name + '</span>' : '') + (sl === 'head' ? headBtn(S) : '') + '</div>';
       });
@@ -1396,6 +1407,7 @@
         '<div class="ts">' + RARITY[it.rar] + ' \u00b7 ' + (worn ? (SLOT_LONG[worn] || SLOT_NAME[worn]) : SLOT_NAME[it.slot]) + ' \u00b7 item level ' + (it.ilvl || D.TIERS[it.tier - 1].lvl) + (B.fam ? ' \u00b7 ' + D.FAMILIES[B.fam].name : '') + (cl ? ' \u00b7 ' + cl.map(function (c) { return D.CLASSES[c].name; }).join(', ') : '') + (worn ? ' \u00b7 worn' : '') + '</div>';
       itemStatLines(it, D.CLASSES[S.cls].fam).forEach(function (l) { h += kv(l[0], l[1]); });
       it.aff.forEach(function (a) { h += '<div class="aff">' + affText(a) + '</div>'; });
+      if (it.offer) h += '<div class="aff rfw">A new bonus waits for your choice: ' + affText(it.offer.aff) + '</div>';
       if (worn && S.ench[worn]) { var e = S.ench[worn]; h += '<div class="aff ench">Slot enchant: +' + statNum(e.stat, D.enchValue(worn, e.tier)) + ' ' + D.AFFIXES[e.stat].name + '</div>'; }
       var trk = worn && S.temper ? S.temper[worn] || 0 : 0;
       if (trk) h += '<div class="aff temp">Tempered slot, rank ' + trk + ': +' + pct(C.temperPct * trk) + ' of these numbers, +' + C.temperHp * trk + ' health</div>';
@@ -1419,8 +1431,36 @@
           '<button class="btn sm ghost" data-act="salvage" data-id="' + it.id + '">Salvage: ' + esc(salv) + '</button>' +
           (S.realm ? '<button class="btn sm ghost" data-act="mkgear" data-id="' + it.id + '" title="Sell it to another hero on the market">Market</button>' : '');
       }
+      if (it.rar >= 1) h += '<button class="btn sm' + (it.offer ? '' : ' ghost') + '" data-act="rfopen" title="Pay coins to draw one of its bonuses anew">' + (it.offer ? 'Choose the bonus' : 'Reforge') + '</button>';
       h += '<button class="btn sm ghost" data-act="guideof" data-k="' + it.base + it.tier + '" title="Where it comes from (Item guide)">Guide</button>';
       return h + '</div>';
+    }
+    // the reforging panel (in the popover, popAt.rf): each bonus with its range and what it does for this hero, the price, what may come; with an offer open
+    // the old and the new side by side
+    function rfNum(k, v) { return statNum(k, v).replace('%', ''); }
+    function rfRange(k, lo, hi) { return rfNum(k, lo) + '\u2013' + statNum(k, hi); }
+    function rfWorth(o) {
+      var p = [['damage', o.dmg], ['toughness', o.tough]].map(function (x) { var v = Math.round(x[1] * 1000) / 10; return v ? (v > 0 ? '+' : '\u2212') + Math.abs(v) + '% ' + x[0] : ''; }).filter(Boolean).join(', ');
+      return p || 'hardly helps you now';
+    }
+    function reforgePop(it, S) {
+      var V = A.reforgeView(S, it.id), F = V.offer;
+      var h = '<div class="tn r' + it.rar + '">' + esc(it.name) + '</div><div class="ts">Reforging \u00b7 item level ' + (it.ilvl || D.TIERS[it.tier - 1].lvl) + '</div>';
+      if (F) {
+        var side = function (cls, t, o) { return '<div class="rfs ' + cls + '"><small>' + t + '</small><b>' + affText([o.key, o.v]) + '</b><small>range ' + rfRange(o.key, o.lo, o.hi) + '</small>' + (V.usable ? '<small class="rfd">' + rfWorth(o) + '</small>' : '') + '</div>'; };
+        return h + '<p class="rfp">Which one stays? The coins are spent either way.</p><div class="rfpair">' + side('', 'Old', F.old) + side('new', 'New', F.now) + '</div>' +
+          (V.usable ? '<div class="worn">' + (F.d > SAME ? '<span class="up">&#9650; The new one is better for you.</span>' : F.d < -SAME ? '<span class="down">&#9660; The old one is better for you.</span>' : 'Both are worth about the same to you.') + '</div>' : '') +
+          '<div class="row rfb"><button class="btn sm" data-act="rfans" data-id="' + it.id + '" data-take="1">Take the new</button><button class="btn sm" data-act="rfans" data-id="' + it.id + '" data-take="0">Keep the old</button><button class="btn sm ghost" data-act="rfback">Later</button></div>';
+      }
+      if (!V.aff.length) return h + '<p class="rfp">This piece has no bonuses to reforge. Superior gear has one, Heroic two, Mythic three.</p><div class="row"><button class="btn sm ghost" data-act="rfback">Back</button></div>';
+      h += '<p class="rfp">Pay coins to draw one bonus anew, by chance. You see the new one first and may keep the old.</p>';
+      h += V.aff.map(function (o, i) {
+        return '<div class="rfr"><div><b>' + affText([o.key, o.v]) + '</b> <small>range ' + rfRange(o.key, o.lo, o.hi) + '</small>' + (V.usable ? '<small class="rfd">' + rfWorth(o) + '</small>' : '') + '</div><button class="btn xs" data-act="rfgo" data-id="' + it.id + '" data-i="' + i + '"' + (V.can ? '' : ' disabled') + '>Reforge</button></div>';
+      }).join('');
+      h += '<div class="rfc"><span>Price</span><span class="inl cst ' + (S.coins >= V.cost ? 'ok' : 'no') + '">' + coinIcon() + fmt(V.cost) + ' a try</span>' + (V.why === 'coins' ? '<small class="no">Not enough coins</small>' : '') + '</div><div class="rfn"><small>' + (V.top ? 'The highest price for this piece.' : 'The price rises with each try on this piece, up to ' + C.rfTop + ' times the first.') + '</small></div>';
+      var has = {}; it.aff.forEach(function (a) { has[a[0]] = 1; });
+      h += '<div class="tf">May come: ' + V.kinds.filter(function (k) { return !has[k.key]; }).map(function (k) { return D.AFFIXES[k.key].name + ' ' + rfRange(k.key, k.lo, k.hi); }).join(', ') + ', or the same kind again.</div>';
+      return h + '<div class="row"><button class="btn sm ghost" data-act="rfback">Back</button></div>';
     }
     function matPop(k, S) {
       var n = S.bag[k] || 0, v = A.matValue(S, k), M = D.MATS[k] || {}, kind = M.kind || 'goods';
@@ -1459,7 +1499,7 @@
     function refreshPop() {
       var S = game.state; if (!S || !popAt) return closePop();
       if (popAt.mat) { if (!S.bag[popAt.mat]) return closePop(); el.pop.innerHTML = matPop(popAt.mat, S); }
-      else { var it = findItem(S, popAt.id, popAt.worn); if (!it) return closePop(); el.pop.innerHTML = itemPop(it, S, popAt.worn); }
+      else { var it = findItem(S, popAt.id, popAt.worn); if (!it) return closePop(); el.pop.innerHTML = popAt.rf ? reforgePop(it, S) : itemPop(it, S, popAt.worn); }
       el.pop.classList.remove('hidden');
       return true;
     }
@@ -1469,6 +1509,11 @@
       var y = Math.max(8, Math.min(window.innerHeight - ph - 8, r.top));
       if (window.innerWidth <= 820) { x = (window.innerWidth - pw) / 2; y = Math.max(8, Math.min(window.innerHeight - ph - 60, r.bottom + 8)); }
       el.pop.style.left = x + 'px'; el.pop.style.top = y + 'px';
+    }
+    // the reforging panel and the card take turns in the same place: kept inside the window
+    function flipPop(rf) {
+      if (!popAt) return; popAt.rf = rf; if (!refreshPop()) return;
+      var low = window.innerHeight - el.pop.offsetHeight - (window.innerWidth <= 820 ? 60 : 8), y = parseFloat(el.pop.style.top) || 0; el.pop.style.top = Math.max(8, Math.min(y, low)) + 'px';
     }
     function closePop() { popAt = null; el.pop.classList.add('hidden'); var sel = document.querySelectorAll('.tile.sel'); for (var i = 0; i < sel.length; i++) sel[i].classList.remove('sel'); return false; }
     ui.closePop = closePop;
@@ -1642,6 +1687,9 @@
           if (R.tool) return ['gain', 'ts', 'Made a ' + R.name + ': it is put to use.'];
           return ['gain', 't', 'Made ' + matName(e.out) + (e.n > 1 ? ' x' + e.n + ' (Brewer)' : '') + kept + '.'];
         case 'tradeLevel': return ['level', 'ts', D.TRADES[e.trade].name + ' reaches level ' + e.level + '!'];
+        case 'reforge': return ['task', 'l', 'Reforging the ' + e.item + ' for ' + fmt(e.coins) + ' coins: ' + e.old + ' may become ' + e.now + '.'];
+        case 'reforged': return e.take ? ['gain', 'ls', 'The ' + e.item + ' now has ' + e.now + ' in place of ' + e.old + '.'] : ['task', 'l', 'The ' + e.item + ' keeps ' + e.old + '.'];
+        case 'lesson': return ['gain', 'ts', 'The ' + e.master + ' gives you a lesson: +' + fmt(e.xp) + ' ' + D.TRADES[e.trade].name + ' XP for ' + fmt(e.coins) + ' coins.'];
         case 'taskStart': return ['task', '', 'Task: ' + taskName(e.task) + '.'];
         case 'taskEnd': return ['task', '', 'Task over: ' + taskName(e.task) + ' (' + (REASON[e.reason] || e.reason) + ').'];
         case 'guide': return ['guide', 's', 'First steps: ' + e.title + ' done (+' + e.reward + ' coins).'];
@@ -1711,7 +1759,7 @@
       if (RX) RX.events(list, marks, st8.page);
       if (feed.length > 400) feed.splice(0, feed.length - 400);
       if (add && st8.log !== 'story') renderLog();
-      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn|quest|loadout|order|war|daily|achievement|realmFirst|standing|market/.test(e.type); })) renderLog();
+      if (add && st8.log === 'story' && list.some(function (e) { return /levelUp|tradeLevel|guide|foeDeath|loot|heroDefeat|collect|spawn|quest|loadout|order|war|daily|achievement|realmFirst|standing|market|reforged|lesson/.test(e.type); })) renderLog();
     };
     function renderLogTabs() {
       el.logTabs.innerHTML = LOG_TABS.map(function (t) { return '<button data-log="' + t[0] + '" class="' + (st8.log === t[0] ? 'on' : '') + (FEED_CAT[t[0]] ? ' rt' : '') + '">' + t[1] + '</button>'; }).join('') +
@@ -1748,7 +1796,7 @@
     })();
     function storyCls(m) {
       return /^Quest|^Questline/.test(m) ? 'lqstd' : /^Achievement/.test(m) ? 'ach' : /^You say/.test(m) ? 'feed k-say' : /^Realm first/.test(m) ? 'rare' : /^Guild/.test(m) ? 'lqstd' : /^(All )?[Dd]aily/.test(m) ? 'guide' :
-        /^Changed into/.test(m) ? 'task' : /^Tempered|^Built|^Raised/.test(m) ? 'level' : /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
+        /^Changed into/.test(m) ? 'task' : /^Tempered|^Built|^Raised|^Reforged|^Lesson/.test(m) ? 'level' : /^First steps/.test(m) ? 'guide' : /rare beast/i.test(m) ? 'rare' : /^Collected/.test(m) ? 'coll' : /level/.test(m) ? 'level' : /^Found/.test(m) ? 'loot r2' : /elite/.test(m) ? 'elite' : /^Defeated/.test(m) ? 'defeat' : 'task';
     }
     // a realm feed line: the heroes' names stand out
     function feedHtml(text, who, kind) {
@@ -1818,6 +1866,11 @@
       if (!b.hasAttribute('data-act')) { if (popAt && b === popAt.node) { closePop(); return; } openPop(b); return; }
       var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
       if (b.tagName === 'SELECT' || (b.tagName === 'INPUT' && b.type === 'checkbox')) return;
+      // a piece with a reforging offer open is sold, salvaged or listed only after a second click: the offer goes with it
+      if ((a === 'sell' || a === 'salvage' || a === 'mklistgear') && b.getAttribute('data-sure') !== '1') {
+        var oi0 = game.state && findItem(game.state, +id);
+        if (oi0 && oi0.offer) { b.setAttribute('data-sure', '1'); b.classList.add('danger'); b.textContent = 'Sure? Its new bonus is lost'; return; }
+      }
       if (RX) {
         var rx = RX.click(a, b, ev);
         if (rx !== undefined) { if (rx.res && rx.res.ok === false) toast(whyText(rx.res.why === 'full' ? 'orders full' : rx.res.why)); ui.refresh(); return; }
@@ -1893,6 +1946,18 @@
           var tt = b.getAttribute('data-t'); res = game.act(function (S) { return A.temper(S, tt); });
           if (res && res.ok) toast((D.TOOLS[tt] ? D.TOOLS[tt].name : (SLOT_LONG[tt] || SLOT_NAME[tt]) + ' slot') + ' tempered to rank ' + res.rank + '.');
           break;
+        // reforging, lessons
+        case 'rfopen': flipPop(true); return;
+        case 'rfback': flipPop(false); return;
+        case 'rfgo': var ri = +b.getAttribute('data-i'); res = game.act(function (S) { return A.reforge(S, +id, ri); }); if (res && res.ok) ui.events(res.events); flipPop(true); break;
+        case 'rfans':
+          var rt = b.getAttribute('data-take') === '1'; res = game.act(function (S) { return A.reforgeAnswer(S, +id, rt); });
+          if (res && res.ok) ui.events(res.events);
+          flipPop(true); break;
+        case 'lesson':
+          var lt = b.getAttribute('data-t'); res = game.act(function (S) { return A.lesson(S, lt); });
+          if (res && res.ok) { ui.events(res.events); toast('+' + fmt(res.xp) + ' ' + D.TRADES[lt].name + ' XP' + (res.levels ? ': now level ' + game.state.trades[lt].lvl : '') + '.'); }
+          break;
         // house
         case 'build': var rid = id; res = game.act(function (S) { return A.buildRoom(S, rid); }); if (res && res.ok) ui.placeSpot('house', rid); if (res && res.ok) toast(D.ROOMS[rid].name + (res.level > 1 ? ' raised to level ' + res.level : ' built') + '.'); break;
         // loadouts
@@ -1922,7 +1987,7 @@
       return { level: 'Your level is too low.', materials: 'Not enough materials.', 'queue full': 'The queue is full (' + C.queueMax + ' tasks).', 'cannot use': 'Your hero cannot use that yet.', 'bag full': 'The bag is full.',
         'full health': 'You are at full health.', coins: 'Not enough coins.', full: 'Five loadouts at most: overwrite one.', points: 'No free talent points.', 'not open': 'That quest is not open.', 'not earned': 'Not earned yet.', nothing: 'Nothing to reset.', 'stronger active': 'A stronger elixir of that kind is working.', none: 'None left.', 'no companion': 'Only a Stalker has a companion beast.',
         'orders full': 'Ten market orders at most: cancel one first.', price: 'Set a price above nothing.', unknown: 'That is gone.', 'no item': 'That item is gone.', 'no campaign': 'No war effort right now.',
-        'not wanted': 'This campaign does not want that.', owned: 'You own it already.', 'sold out': 'Sold out this week.', max: 'At the limit.', tokens: 'Not enough guild tokens.', warbonds: 'Not enough warbonds.', empty: 'Say something first.' }[w] || String(w);
+        'not wanted': 'This campaign does not want that.', owned: 'You own it already.', 'sold out': 'Sold out this week.', max: 'At the limit.', tokens: 'Not enough guild tokens.', warbonds: 'Not enough warbonds.', empty: 'Say something first.', offer: 'Choose between the old and the new bonus first.', 'no bonuses': 'This piece has no bonuses.', cap: 'No lessons at the trade cap.', lessons: 'No lessons left today.' }[w] || String(w);
     }
     function onChange(ev) {
       var b = ev.target, a = b.getAttribute('data-act');

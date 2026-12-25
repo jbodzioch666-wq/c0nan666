@@ -175,7 +175,17 @@
     exchWeek: 7 * 86400, bagPlusMax: 20, offlinePlusMax: 4,
     // daily tasks: dailyCount a real day, rewards dailyCoins x (2 + 1.5 L) and guild tokens, streak bonus up to
     // dailyStreakMax tokens
-    dailyCount: 3, dailyCoins: 20, dailyStreakMax: 7
+    dailyCount: 3, dailyCoins: 20, dailyStreakMax: 7,
+
+    // ---- uses for coins without end (2026-12-24) ----
+    // what a hero of level L earns in an hour of fights, all gear and zone goods sold: coinHour x (2 + 1.5 L) x (1 + coinHourL L), within a fifth of what was measured
+    // (15: 9500, 20: 15600, 40: 29500, 60: 60000, 90: 110000)
+    coinHour: 380, coinHourL: 0.01,
+    // reforging one bonus of a piece: rfHours of that income at the item's level x rfRar[rarity] x (1 + rfStep a try before on this piece, at most rfTop)
+    rfHours: 0.125, rfRar: [1, 1, 0.75, 1, 1.3], rfStep: 0.5, rfTop: 4,
+    // lessons: lessonXpHours of the trade's own work at its level (its goods gathered or won too: an essence lessonEss s, a zone good lessonGood s of fights),
+    // for lessonHours of the income at the hero's level; lessonDay a real day over all trades
+    lessonXpHours: 0.5, lessonHours: 0.4167, lessonDay: 3, lessonEss: 72, lessonGood: 45
   };
 
   // ---- Tiers ------------------------------------------------------------------
@@ -414,6 +424,9 @@
     enchanting:     { id: 'enchanting', name: 'Enchanting', kind: 'craft', group: 'crafting', text: 'Bind essences into a gear slot for a lasting small edge. Essences come from the foes you slay, and from salvaged gear.' },
     jewelcrafting:  { id: 'jewelcrafting', name: 'Jewelcrafting', kind: 'craft', group: 'crafting', text: 'Set gems in rings and amulets.' }
   };
+  // who teaches a trade for coins (rules.js lesson)
+  var MASTERS = { mining: 'Pit Foreman', woodcutting: 'Head Feller', herbalism: 'Hedge Gatherer', fishing: 'Old Angler', skinning: 'Master Trapper', smithing: 'Forge Master',
+    woodworking: 'Master Joiner', leatherworking: 'Master Tanner', tailoring: 'Master Cutter', alchemy: 'Still Keeper', cooking: 'Head Cook', enchanting: 'Rune Binder', jewelcrafting: 'Gem Setter' };
   var TRADE_IDS = ['mining', 'woodcutting', 'herbalism', 'fishing', 'skinning',
     'smithing', 'woodworking', 'leatherworking', 'tailoring', 'alchemy', 'cooking', 'enchanting', 'jewelcrafting'];
   var TOOLS = {
@@ -1142,6 +1155,8 @@
     if (r > 10) ins.wyrd = Math.ceil((r - 10) / 2);
     return { rank: r, lvl: L, tier: t, coins: earlyRank(CONST.temperEarly, r, 'coins') || Math.round(CONST.temperCoins * r * (2 + 1.5 * L)), ins: ins };
   }
+  // what an hour of fights brings at level L, in coins (the measure of the reforging and lesson prices)
+  function coinHour(L) { return CONST.coinHour * (2 + 1.5 * L) * (1 + CONST.coinHourL * L); }
   function temperToolLvlFor(r) { return earlyRank(CONST.temperToolEarly, r, 'lvl') || Math.min(CONST.maxLevel, CONST.temperBase + CONST.temperToolStep * (r - 1)); }
   function temperToolCost(tool, r) {
     var L = temperToolLvlFor(r), t = earlyRank(CONST.temperToolEarly, r, 'tier') || tierFor(L), n = 2 + r, ins = {};
@@ -1482,7 +1497,8 @@
     CRATES: CRATES, REALM_MOUNTS: REALM_MOUNTS, DAILY: DAILY, FEED: FEED, TRADE_NOUNS: TRADE_NOUNS, BOARDS: BOARDS,
     ACH_CATS: ACH_CATS, ACHIEVEMENTS: ACHIEVEMENTS, ACH: ACH, RECORDS: RECORDS,
     foeInterval: foeInterval, tierFor: tierFor, gearAt: gearAt, affixScale: affixScale, enchValue: enchValue, bandGoods: bandGoods,
-    temperCost: temperCost, temperToolCost: temperToolCost, temperLvlFor: temperLvlFor, temperToolLvlFor: temperToolLvlFor, roomCost: roomCost
+    temperCost: temperCost, temperToolCost: temperToolCost, temperLvlFor: temperLvlFor, temperToolLvlFor: temperToolLvlFor, roomCost: roomCost,
+    coinHour: coinHour, MASTERS: MASTERS
   };
 
   if (typeof window !== 'undefined') window.AFK_DATA = DATA;

@@ -586,6 +586,43 @@ test('bulk-gear', async () => {
   await page.setViewportSize({ width: 390, height: 844 }); await set(); await page.evaluate(() => __afk.ui.mobile('bag')); await sleep(300); await page.click('#invBody [data-act="bulk"][data-k="sell"]'); await sleep(200); await shot(page, 'bulk-phone'); await page.evaluate(() => __afk.ui.mobile('tasks')); await page.setViewportSize({ width: 1600, height: 900 });
 });
 
+// reforging from the popover (take, keep, the offer through a reload, the second click before it is sold) and a lesson on a trade page; both on a phone
+test('coins', async () => {
+  await ensure();
+  await page.evaluate(() => { __afk.newGame({ name: 'Spender', cls: 'warden' }); }); await prep(page, 30, 3);
+  const id = await page.evaluate(() => { const S = __afk.state; AFK.guideHide(S, true); AFK.clearTasks(S); S.settings.autoEquip = false; S.items.length = 0; S.coins = 200000; const it = S.gear.chest = AFK.makeItem(S, 'hauberk', 6, 3, 30), fine = AFK.makeItem(S, 'helm', 6, 1, 30); S.items.push(fine, AFK.makeItem(S, 'sword', 6, 4, 30)); __afk.ui.invTab('equipment'); __afk.ui.refresh(); return { chest: it.id, fine: fine.id, sword: S.items[1].id }; });
+  const st = (i) => page.evaluate((i) => { const S = __afk.state, it = S.items.concat(Object.values(S.gear)).find((x) => x && x.id === i); return { coins: S.coins, aff: it && JSON.stringify(it.aff), offer: it && it.offer ? it.offer : null, rf: it && it.rf || 0 }; }, i);
+  const pop = () => page.$eval('#pop', (e) => e.textContent), inView = () => page.$eval('#pop', (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+  await page.click('#invBody .tile[data-worn="chest"]'); await page.click('#pop [data-act="rfopen"]'); await waitFn(page, () => document.querySelectorAll('#pop [data-act="rfgo"]').length === 2);
+  check(/May come/.test(await pop()) && /a try/.test(await pop()) && await inView(), 'the panel: ' + await pop()); await sleep(200); await shot(page, 'coins-reforge');
+  let a = await st(id.chest), cost = await page.evaluate((i) => AFK.reforgeView(__afk.state, i).cost, id.chest);
+  await page.click('#pop [data-act="rfgo"][data-i="1"]'); await waitFn(page, () => !!document.querySelector('#pop [data-act="rfans"]')); let b = await st(id.chest);
+  check(b.coins === a.coins - cost && b.aff === a.aff && b.offer && b.offer.i === 1, 'the offer ' + JSON.stringify([a, b, cost])); check(/Old/.test(await pop()) && /New/.test(await pop()) && await inView(), 'old and new: ' + await pop()); await sleep(200); await shot(page, 'coins-offer');
+  await page.click('#pop [data-act="rfans"][data-take="0"]'); await waitFn(page, () => !!document.querySelector('#pop [data-act="rfgo"]')); b = await st(id.chest); check(b.aff === a.aff && !b.offer && b.rf === 1, 'kept the old: ' + JSON.stringify(b));
+  await page.click('#pop [data-act="rfgo"][data-i="0"]'); await waitFn(page, () => !!document.querySelector('#pop [data-act="rfans"]')); const of = (await st(id.chest)).offer;
+  await page.click('#pop [data-act="rfans"][data-take="1"]'); await waitFn(page, () => !!document.querySelector('#pop [data-act="rfgo"]')); b = await st(id.chest); check(JSON.stringify(JSON.parse(b.aff)[0]) === JSON.stringify(of.aff) && !b.offer && b.rf === 2, 'took the new: ' + JSON.stringify([of, b]));
+  check(await page.evaluate(() => /now has/.test(document.querySelector('#logList').textContent)), 'no log line'); await page.evaluate(() => __afk.ui.closePop());
+  // a piece without a bonus says so; one with an offer open is kept from "all" and asked about once more
+  await page.click('#invTabs [data-inv="bag"]'); await page.click('#invBody .tile[data-item="' + id.fine + '"]'); await page.click('#pop [data-act="rfopen"]'); check(/no bonuses/.test(await pop()), 'the Fine helm: ' + await pop()); await page.evaluate(() => __afk.ui.closePop());
+  await page.click('#invBody .tile[data-item="' + id.sword + '"]'); await page.click('#pop [data-act="rfopen"]'); await page.click('#pop [data-act="rfgo"][data-i="2"]'); await waitFn(page, () => !!document.querySelector('#invBody .offb'));
+  check(/Sell all gear \(1\)/.test(await page.$eval('#invBody .bulk', (e) => e.textContent)), 'the open offer is in "all"'); await page.click('#pop [data-act="rfback"]'); await shot(page, 'coins-open-offer');
+  const s0 = await st(id.sword); await page.click('#pop [data-act="sell"]'); check((await st(id.sword)).aff && /Sure/.test(await pop()), 'sold without asking');
+  await page.evaluate(() => __afk.save()); await page.reload(); await waitFn(page, () => !!(window.__afk && __afk.state && __afk.ui)); await waitStage(page, false); check(JSON.stringify((await st(id.sword)).offer) === JSON.stringify(s0.offer), 'the offer is lost by a reload');
+  // a lesson
+  await page.evaluate(() => { document.querySelectorAll('.modal:not(.hidden) .btn').length && __afk.ui.closeModal(); const S = __afk.state; AFK.clearTasks(S); S.trades.fishing = { lvl: 8, xp: 0 }; S.lessons = undefined; S.coins = 200000; __afk.ui.page('fishing'); });
+  await waitFn(page, () => { const e = document.querySelector('#page .lesson'); return e && /3 of 3 left today/.test(e.textContent); }); check(/Old Angler/.test(await page.$eval('#page .lesson', (e) => e.textContent)), 'no master'); await sleep(200); await shot(page, 'coins-lesson');
+  const L = await page.evaluate(() => AFK.lessonView(__afk.state, 'fishing')), t0 = await page.evaluate(() => [__afk.state.coins, JSON.stringify(__afk.state.stats.got), JSON.stringify(__afk.state.realm.daily.tasks)]);
+  await page.click('#page [data-act="lesson"]'); await waitFn(page, () => /2 of 3 left today/.test(document.querySelector('#page .lesson').textContent));
+  const t1 = await page.evaluate(() => [__afk.state.coins, JSON.stringify(__afk.state.stats.got), JSON.stringify(__afk.state.realm.daily.tasks), __afk.state.trades.fishing.lvl]); check(t1[0] === t0[0] - L.cost && t1[1] === t0[1] && t1[2] === t0[2] && t1[3] === 9, 'the lesson: ' + JSON.stringify([t0, t1, L]));
+  await page.click('#page [data-act="lesson"]'); await page.click('#page [data-act="lesson"]'); await waitFn(page, () => /None left today/.test(document.querySelector('#page .lesson').textContent) && document.querySelector('#page [data-act="lesson"]').disabled);
+  // phone
+  await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { const S = __afk.state; S.lessons = undefined; __afk.ui.mobile('tasks'); __afk.ui.page('mining'); }); await sleep(400); await page.evaluate(() => document.querySelector('#page .lesson').scrollIntoView({ block: 'center' })); await shot(page, 'coins-lesson-phone');
+  check(await page.evaluate(() => { const e = document.querySelector('#page'); return e.scrollWidth <= e.clientWidth + 1; }), 'the trade page scrolls sideways');
+  await page.evaluate(() => { __afk.ui.invTab('bag'); __afk.ui.mobile('bag'); }); await sleep(300); await page.click('#invBody .tile[data-item="' + id.sword + '"]'); await page.click('#pop [data-act="rfopen"]'); await sleep(200); check(await inView(), 'phone: the offer is off the screen'); await shot(page, 'coins-offer-phone');
+  await page.click('#pop [data-act="rfans"][data-take="1"]'); await waitFn(page, () => document.querySelectorAll('#pop [data-act="rfgo"]').length === 3); await sleep(200); check(await inView(), 'phone: the panel is off the screen'); await shot(page, 'coins-reforge-phone');
+  await page.evaluate(() => { __afk.ui.closePop(); __afk.ui.mobile('tasks'); }); await page.setViewportSize({ width: 1600, height: 900 });
+});
+
 test('potions', async () => {
   await ensure();
   await page.evaluate(() => { __afk.newGame({ name: 'Brewer', cls: 'hex' }); });
