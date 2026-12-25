@@ -1028,7 +1028,7 @@
       if (!hv.unlocked) h += '<p class="notice">The house opens at hero level ' + hv.lvl + '.</p>';
       var nb = 0, nm = 0; hv.rooms.forEach(function (r) { nb += r.level; nm += r.max; });
       h += '<div class="cstats small">' + kv('Rooms', hv.rooms.filter(function (r) { return r.level; }).length + ' / ' + hv.rooms.length) + kv('Room levels', nb + ' / ' + nm) +
-        kv('Bag', A.bagSize(S) + ' slots') + kv('Time away', Math.round(A.offlineCap(S) / 3600) + ' h' + (capNote(S) ? ' <small>(' + capNote(S) + ')</small>' : '')) + '</div>';
+        kv('Bag', A.bagSize(S) + ' slots') + kv('Time away', Math.round(A.offlineCap(S) / 3600) + ' h') + '</div>' + (capNote(S) ? '<p class="hint">Time away counts ' + Math.round(A.offlineCap(S) / 3600) + ' h at most, ' + capNote(S) + '.</p>' : '');
       var fx = fxList(hv.effects);
       if (fx.length) h += '<div class="tsum"><span class="qrl">The house gives</span>' + fx.map(function (t) { return '<span class="tfx">' + esc(t) + '</span>'; }).join('') + '</div>';
       h += '<div class="rooms">' + hv.rooms.map(function (r) {
