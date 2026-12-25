@@ -267,6 +267,8 @@
     const t0 = cast([mid(-0.02), y, -0.02], [0, 1, 0]); yield* saddle(M, { mat: o.saddle, k: 0.41, z: -0.015, top: y + (t0 ? t0.r : 0.1) + 0.006, up: -0.03, out: 0.0085, cast, mid, bones: [[0, 0.55], [1, 0.45]] });
   }
 
+  // a kit's tail that its idle clip lets sink into the ground: these bones' joints turned up by `a` over the clip's own pose (which writes them each frame, or not)
+  function tailUp(K, l, a) { l.forEach((i) => { const b = K.main.skeleton.bones[i].parent, u = b.userData; if (u.up !== b.rotation.x) u.own = b.rotation.x; b.rotation.x = u.up = u.own + a; }); }
   const MOUNTS = {
     // a red stag of the bramble woods: DC3D's great elk in a russet coat, bramble grown through its antlers; a wood-ranger's saddle on a green felt cloth
     bramblewood_mount: {
@@ -355,7 +357,7 @@
         hoops: [{ c: [0, 0.55, 0.02], a: X, b: Y, n: Z, w: 0.014, out: 0.007, rep: 14, on: [0, 1, 4, 8, 12, 16] }, { c: [0, 0.55, -0.1], a: X, b: Y, n: Z, w: 0.014, out: 0.007, rep: 14, on: [0, 1, 4, 8, 12, 16] }], saddle: { k: 0.55, z: -0.03, bones: [[0, 0.55], [1, 0.45]], mat: 0xe0c0a8 } }) },
     // the green wyvern of the ridges
     wyrmspine_mount: {
-      eyes: 0x8a5a08, dc: ['dungeon', 'wyvern'], tall: 2.45, low: 0.3, off: [-0.05, -0.3], seam: { gap: 0.03, of: (x, y, z) => y > 0.22 && y < 0.56 && z < 0.06 && z > -0.22 },
+      eyes: 0x8a5a08, dc: ['dungeon', 'wyvern'], tall: 2.45, low: 0.3, off: [-0.05, -0.3], live: (K) => tailUp(K, [23, 24, 25], 0.06), seam: { gap: 0.03, of: (x, y, z) => y > 0.22 && y < 0.56 && z < 0.06 && z > -0.22 },
       coat: { of: (x, y, z, b) => [b > 27 && b < 34 ? 1 : 0, y], glsl: 'float k = pow(clamp(l, 0.0, 1.0), 0.75); float wm = clamp((c.r - c.g) * 5.0 + 0.1, 0.0, 1.0), pale = smoothstep(0.35, 0.6, k); vec3 g = mix(vec3(0.022, 0.13, 0.066), vec3(0.10, 0.34, 0.17), smoothstep(0.1, 0.55, k)) * (0.45 + 0.9 * k); vec3 b = mix(g, vec3(0.50, 0.50, 0.30) * (0.4 + 0.8 * k), pale * (1.0 - vCoat.x) * 0.8); vec3 w = mix(vec3(0.030, 0.15, 0.085), vec3(0.16, 0.36, 0.20), k) * (0.5 + 0.9 * k); c = mix(b, w, vCoat.x * (0.35 + 0.65 * wm));' },
       tack: (M) => bodyTack(M, { trunk: [0, 1, 2, 12, 16], y: 0.52, z: [-0.2, 0.3], leather: 'leather', metal: 'brass',
         hoops: [{ c: [0, 0.50, 0.02], a: X, b: [0, -1, 0], n: Z, w: 0.013, out: 0.004, from: -0.95, to: 0.95, on: [0, 1, 2, 12, 16] }, { c: [0.02, 0.60, 0.33], a: X, b: [0, 0.80, -0.60], n: [0, 0.60, 0.80], w: 0.012, out: 0.004, most: 0.12, on: [2, 3, 34, 35, 36, 37], studs: [row(11, 2.6), 0.006] }], saddle: { k: 0.36, z: -0.075, bones: [[0, 0.55], [1, 0.45]] } }) },

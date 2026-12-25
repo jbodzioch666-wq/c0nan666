@@ -1130,6 +1130,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     `saddle`). Tack `afk/art/props/mt_<name>.js`, made by `tools/afk-mounts/` (README). `state.settings.mount`: a mount's key, 'none', or absent (the latest earned one that is built); a look only. Twelve
     mounts are in the file; others register from their own with `AFKMount.add(key, line)` and the tools in `AFKMount.kit`. The fields of a line are explained at the top (`coat` / `shade` colours, `smooth` / `shape` / `seam` the
     model's form, `tack`, `live`, `hover`, `off`); two mounts may share a model. Tests `mount`, `mount-all` (every line; `--only=mount` runs both).
+  - `mount3d_more.js` (2026-12-24): eight mounts with models of their own (`AFKMount.add`): Tunnel Pony and Ore Mule (one model, two coats), Bone Camel, Clockwork Ram, Fen Strider, Pale Seahorse, Storm Ray and Abyssal Ray
+    (one model, two coats). Bones and weights are made in code from where a point lies (`bones`, `weigh`), motion in `live`, tack in `tack`. Art `art/props/mt_land.js`, `mt_vault.js`, `mt_wing.js`, several models a file
+    (`AFKProps.from(file, [names])`), made by `tools/afk-mounts/beasts/` (README). Test `mount-more`.
   - `realmui.js` (AFKRealmUI): the v4 realm pages, made by ui.js with its helpers (`AFKRealmUI.create(H)`): `pages`
     {sig, render} per page, `navLevel`, `click` (data-act names mk*, ofill, xbuy, wsend, achcat, lbtab, guideof,
     g*), `input` (typed values kept in `st8.inp` across re-renders; the search boxes filter as you type), `events`

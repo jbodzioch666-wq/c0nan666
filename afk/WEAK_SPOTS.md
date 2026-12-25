@@ -440,7 +440,6 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Mounts by the hero (mount3d.js, 2026-12-24)
 
-- Twelve of the twenty are in mount3d.js (2026-12-24). The eight that need models of their own have a "Ride out with" button only once mount3d_more.js brings them.
 - Picking a mount takes the banner from the realm's hall back to the hero; a hero indoors or in a delve just then shows it only at the next open place.
 - In the delves no mount is shown (their floors were not tried). In Brinewrack Reach, whose place lies under water, it stands on the sea floor like the hero.
 - Against a very big foe (sea troll, frost giant) the mount's head is behind the foe; at skinning in the reeds its legs are in them. On a phone the antlers go under the cards at skinning.
@@ -452,3 +451,9 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The Ridge Wyvern's saddle sits between the wing roots and is mostly hidden by the wings; its girth and the Frost Wyrmling's end under the saddle flap without a buckle.
 - The Dune Strider is the Thornback with its thorns and horns drawn in: low bumps are left on the neck and the brow.
 - The nightmare's flames give no light on the ground round it (no new lights); on sand and snow in full light they look paler.
+- The eight of `mount3d_more.js`: none walks. The pony and the mule lower their heads only half way, the camel and the ram less.
+- Clockwork Ram: at the nape, between the horns, the skin is a little crumpled (a clump the image-to-3D made there was pressed flat); its barrel shows single flat faces in strong light.
+- Bone Camel: neck, shoulders and thighs are fuller than bare bones; its saddle is one piece with it. Its head was made looking aside and turned: it still looks a little to its left.
+- Pony and mule: a small dark hollow under the root of the tail; the noseband sinks into the hair here and there. The mule's lantern hangs just under the breast strap without a ring.
+- Rays: they carry no saddle; the lightning lies thick on the hind edge of the wings, and on snow in a caster's fire the violet cracks look red. Beside a hero with a long weapon the tail is behind the hero.
+- Pale Seahorse: the pool is drawn, not reflecting; it lies on snow and on the sea floor as on earth.
