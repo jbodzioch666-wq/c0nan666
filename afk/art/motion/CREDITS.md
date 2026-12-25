@@ -23,4 +23,7 @@
   Library 2), the free Standard packs by **Quaternius**, licence **CC0 1.0** (the packs' own `License.txt`). Recorded: hips, chest, head and the sword arm of the three sword blows. Made or much changed by the recipe
   (`tools/afk-motion/clips/fight_warden.json`): the guard, the Shield Slam, the steps, the shield arm, the timing. The block and the flinch are made in `fight3d.js`.
 
+- `fight_stalker.js` (the Stalker's guard and shots): made by `tools/afk-motion/bows.py` from take 79_86 ("shooting bow and arrow") of the **CMU** database, on the same terms as the CMU takes above. Recorded: hips, chest, head, the string arm's way
+  between quiver and bow, the side of that elbow. Made (`tools/afk-motion/clips/fight_stalker.json`, `fight_bow3d.js`): the guard, the bow arm, the steps, the timing, and all that hangs on bow and string (the performer had none). Flinch and lean: `fight3d.js`.
+
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

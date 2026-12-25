@@ -8,6 +8,7 @@
  *   ROWS.<cls>   { clip: the file in art/motion (tools/afk-motion/blows.py makes it out of a recipe), yaw: how far to the figure's left the foe stands
  *                  (radians), near: foes stand 0.2 closer (scene3d foeX; melee), blows: [takes, in turn], special: { <the special's name>: take }, shield: how the shield sits on the forearm
  *                  { lean: its upright from the forearm's line (radians), along: its middle on the forearm (0 elbow .. 1 fist), up, off: metres },
+ *                  bow: an archer, bow and both arms are fight_bow3d.js's (`shield`, near left out), dodge: a miss against this hero is leant away from
  *                  } - another class: a row, a recipe, a clip. A row without `shield` leaves the left arm's thing where DC3D has it
  *   on(fig, cls, yes)       each frame, before the figure is posed: this figure fights (or not: it goes over to DC3D's pose and back in 0.25 s)
  *   undo(fig)               before DC3D poses the figure again: its own joints put back (this pose is laid over them, never piled up)
@@ -25,7 +26,8 @@
 (function () {
   'use strict';
   var ROWS = {
-    warden: { clip: 'fight_warden', yaw: 0.55, near: true, blows: ['cut', 'over', 'back'], special: { 'Shield Slam': 'bash' }, shield: { lean: -1.55, along: 0.55, up: -0.07, off: 0.045 } }
+    warden: { clip: 'fight_warden', yaw: 0.55, near: true, blows: ['cut', 'over', 'back'], special: { 'Shield Slam': 'bash' }, shield: { lean: -1.55, along: 0.55, up: -0.07, off: 0.045 } },
+    stalker: { clip: 'fight_stalker', yaw: 0.55, bow: true, dodge: true, blows: ['shot', 'step', 'snap'], special: { 'Aimed Shot': 'aimed' } }
   };
   var T = null, K = null, FADE = 0.16, IN = 0.25, GIVE = 0.45;
   function setup() {
@@ -45,9 +47,11 @@
     if (!S) { if (!yes) return; S = fig.fight = { R: R, w: 1, take: 'guard', t: 0, fade: 1, from: null, lag: 0, av: 1 / 60, rate: 1, life: 0, n: 0, act: 0, re: [], since: 9, out: null, k: 1 }; }
     S.R = R; S.on = !!yes; clipOf(R);
   }
-  function ready(fig) { var S = fig && fig.fight; return S && S.on && fig.afkBody && fig.afkBody.shown.weapon && S.w > 0.5 ? clipOf(S.R) : null; }
-  function strike(fig, special, dist) {
+  function ready(fig) { var S = fig && fig.fight; return S && S.on && fig.afkBody && armed(fig.afkBody, S.R) && S.w > 0.5 ? clipOf(S.R) : null; }
+  function armed(B, R) { return R.bow ? B.shown.bow && window.AFKFightBow : B.shown.weapon; }
+  function strike(fig, special, dist, aim) {
     var C = ready(fig), S = fig && fig.fight; if (!C) return null;
+    if (S.R.bow) { S.aim = aim || null; return window.AFKFightBow.strike(S, C, special, begin); }   // (aim(out) -> the foe's place now, world; false: none)
     var name = S.R.special[special] || S.R.blows[S.n % S.R.blows.length], K1 = C.by[name]; if (!K1) return null;
     var left = busy(fig); if (left > 0) return Math.max(0.05, S.take !== 'guard' && S.t < 0 ? -S.t / S.rate : 0.05);   // (a blow is never cut off by the next: it lands with the one under way)
     if (!S.R.special[special]) S.n++;
@@ -59,7 +63,7 @@
   }
   function busy(fig) { var S = fig && fig.fight, C = S && clipOf(S.R), t = C && C.by[S.take]; return !t || t.kind === 'guard' || S.t >= t.free ? 0 : (t.free - S.t) / S.rate; }
   function begin(S, name, t) { S.from = S.out ? copy(S.out, S.from) : null; S.fade = S.from ? 0 : 1; S.take = name; S.t = t; }
-  function react(fig, kind, at) { var S = fig && fig.fight; if (!S || !S.on) return; if (S.re.length > 3) S.re.shift(); S.re.push({ kind: kind, t: -Math.max(0, at || 0), t0: Math.max(-0.18, -Math.max(0, at || 0)), side: S.re.n = -(S.re.n || 1) }); }
+  function react(fig, kind, at) { var S = fig && fig.fight; if (!S || !S.on || kind === 'dodge' && !S.R.dodge) return; if (S.re.length > 3) S.re.shift(); S.re.push({ kind: kind, t: -Math.max(0, at || 0), t0: Math.max(-0.18, -Math.max(0, at || 0)), side: S.re.n = -(S.re.n || 1) }); }
   function copy(a, o) { o = o || {}; for (var k in a) { if (k === 'of') continue; var s = a[k], d = o[k] || (o[k] = new Float64Array(s.length)); for (var i = 0; i < s.length; i++) d[i] = s[i]; } return o; }
   function sm(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
   // two poses' channels between each other: places straight, turns the short way
@@ -77,13 +81,13 @@
     if (dt <= 0) return C.by[S.take];   // (a stopped clock: he stands still, what he is behind is made up later)
     S.av += (Math.min(0.1, dt) - S.av) * 0.1; S.lag = Math.min(1, S.lag + dt); var st = Math.min(S.lag, Math.max(0.04, S.av * 1.33)); S.lag -= st;
     S.life += st; S.since += st; S.w = Math.max(0, Math.min(1, S.w + (S.on ? st : -st) / IN)); S.fade = Math.min(1, S.fade + st * S.rate / FADE);
-    var tk = C.by[S.take]; if (tk.kind !== 'guard') { S.t += st * S.rate; if (S.t >= tk.last) { S.take = 'guard'; S.t = 0; tk = C.by.guard; } }
+    var tk = C.by[S.take]; if (tk.kind !== 'guard') { var t0 = S.t; S.t += st * S.rate; if (S.R.bow && t0 < 0 && S.t >= 0 && !S.gone && S.wait < 0.1) { S.wait += st; S.t = -0.001; } if (S.after && S.t >= 0) { S.rate = S.after; S.after = 0; } if (S.next && S.t >= tk.free) { var nx = S.next; S.next = null; S.rate = nx.rate; begin(S, nx.name, C.by[nx.name].first); tk = C.by[nx.name]; } else if (S.t >= tk.last) { S.take = 'guard'; S.t = 0; tk = C.by.guard; } }
     var going = tk.kind !== 'guard' && S.t < tk.last - 0.3 ? 1 : 0; S.act += (going - S.act) * (1 - Math.exp(-st / 0.12));
     for (var i = S.re.length - 1; i >= 0; i--) { S.re[i].t += st; if (S.re[i].t > 0.9) S.re.splice(i, 1); }
     return tk;
   }
   function channels(S, C, dt) {
-    var tk = advance(S, C, dt), a = window.AFKMotion.sample(tk, tk.kind === 'guard' ? 0 : S.t, S.smp || (S.smp = {})), o = S.out || (S.out = {});
+    var tk = S.tk = advance(S, C, dt), a = window.AFKMotion.sample(tk, tk.kind === 'guard' ? 0 : S.t, S.smp || (S.smp = {})), o = S.out || (S.out = {});
     if (tk.kind !== 'guard' && S.k !== 1) { var g = C.by.guard.ch; if (g) { a.hp[2] = g.hp[2] + (a.hp[2] - g.hp[2]) * S.k; a.fl[2] = g.fl[2] + (a.fl[2] - g.fl[2]) * S.k; a.fr[2] = g.fr[2] + (a.fr[2] - g.fr[2]) * S.k; } }
     if (S.fade < 1 && S.from) between(S.from, a, sm(S.fade), o); else copy(a, o);
     return o;
@@ -102,6 +106,9 @@
         // (up before the blow comes, taking it, a short give, down again)
         up = sm((u - R.t0) / Math.max(0.09, -R.t0 - 0.02)) * (1 - sm((u - 0.16) / 0.4)) * q; go *= q;
         D.ly += 0.13 * up; D.lz += 0.1 * up - 0.24 * go; D.lx += 0.03 * up; D.sp += 0.12 * up - 0.16 * go; D.hy -= 0.03 * up + 0.035 * go; D.hz -= 0.055 * go; D.cp += 0.07 * up - 0.13 * go; D.cy += 0.05 * go; D.np += 0.05 * up; D.fz -= 0.05 * go; D.bp -= 0.12 * go;
+      } else if (R.kind === 'dodge') {
+        // (out of the blow's way before it comes: back on the rear foot, the chest leant off it, then up again)
+        up = sm((u - R.t0) / Math.max(0.1, -R.t0)) * (1 - sm((u - 0.1) / 0.42)) * (1 - 0.7 * S.act); D.hz -= 0.17 * up; D.hy -= 0.075 * up; D.hx += 0.05 * R.side * up; D.cr += 0.24 * up; D.cy -= 0.1 * R.side * up; D.cp -= 0.06 * up; D.ly += 0.05 * up; D.lz -= 0.06 * up;
       } else {
         go *= q; D.hz -= 0.085 * go; D.hy -= 0.035 * go; D.cp -= 0.27 * go; D.cy += 0.2 * R.side * go; D.cr += 0.06 * R.side * go; D.np += 0.2 * go; D.ly -= 0.04 * go; D.lz -= 0.07 * go; D.fy -= 0.05 * go; D.bp += 0.16 * go;
       }
@@ -111,10 +118,10 @@
   // ---- the rig: DC3D's own joints kept and put back
   function kit(fig, B) {
     var E = B.e, J = B.fk; if (J) return J; var r = E.rig, O = fig.h.object3D;
-    if (!r.arms || r.arms.length < 2 || !r.legs || r.legs.length < 2 || !r.legs[0].ankle || !r.legs[1].ankle || !r.hips || !r.torso || !r.head || !r.weapon) return null;
+    if (!r.arms || r.arms.length < 2 || !r.legs || r.legs.length < 2 || !r.legs[0].ankle || !r.legs[1].ankle || !r.hips || !r.torso || !r.head || !r.weapon && !r.bowPiv) return null;
     var by = function (s) { return r.arms[0].s === s ? r.arms[0] : r.arms[1]; }, Rr = by(-1), Ll = by(1), sg = r.shield && r.shield.isObject3D && B.shown.shield ? r.shield : null;
     J = { r: r, R: Rr, L: Ll, sg: sg, list: [r.hips, r.torso, r.head, Rr.sh, Rr.el, Rr.hand, Ll.sh, Ll.el, Ll.hand], pos: [r.hips], legs: r.legs, saved: false, hz0: 0 };
-    r.legs.forEach(function (g) { J.list.push(g.hip, g.knee, g.ankle); }); if (sg) { J.list.push(sg); J.pos.push(sg); }
+    r.legs.forEach(function (g) { J.list.push(g.hip, g.knee, g.ankle); }); if (sg) { J.list.push(sg); J.pos.push(sg); } if (r.bowPiv && B.shown.bow) J.list.push(r.bowPiv);
     J.q = J.list.map(function () { return new T.Quaternion(); }); J.p = J.pos.map(function () { return new T.Vector3(); }); J.hold = new T.Vector3();
     O.updateWorldMatrix(true, true); var ws = O.getWorldScale(new T.Vector3()).x, a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
     J.leg = r.legs.map(function (g) { g.hip.getWorldPosition(a); g.knee.getWorldPosition(b); g.ankle.getWorldPosition(c); return [a.distanceTo(b) / ws, b.distanceTo(c) / ws]; });
@@ -134,8 +141,8 @@
   function basis(o, x, y, z) { return o.setFromRotationMatrix(K.M.makeBasis(x, y, z)); }
   function pose(fig, B, dt, api) {
     var S = fig.fight; if (!S || !setup()) return; var C = clipOf(S.R), st = fig.h.state; if (!C) return;
-    if (B.e.dying >= 0 || st === 'death' || st === 'dead' || st === 'gone' || st === 'fade') { S.take = 'guard'; S.t = 0; S.re.length = 0; S.w = 0; S.out = null; S.from = null; S.fade = 1; return; }
-    if (!B.shown.weapon) return; var up = st === 'spawn'; if (up) S.w = 0;
+    if (B.e.dying >= 0 || st === 'death' || st === 'dead' || st === 'gone' || st === 'fade') { S.take = 'guard'; S.t = 0; S.next = null; S.re.length = 0; S.w = 0; S.out = null; S.from = null; S.fade = 1; return; }
+    if (!armed(B, S.R)) return; var up = st === 'spawn'; if (up) S.w = 0;
     var c = channels(S, C, Math.max(0, dt || 0)); if (S.w <= 0 || up) { if (!S.on && S.take === 'guard') fig.fight = null; return; }
     var J = kit(fig, B); if (!J) return; var i, w = sm(S.w), D = living(S), r = J.r, O = fig.h.object3D, fo = O, yaw = S.R.yaw, sy = Math.sin(yaw), cy = Math.cos(yaw), hs = J.hs, L = J.len;
     if (!J.saved) { for (i = 0; i < J.list.length; i++) J.q[i].copy(J.list[i].quaternion); for (i = 0; i < J.pos.length; i++) J.p[i].copy(J.pos[i].position); J.hold.copy(B.e.holder.position); J.saved = true; }
@@ -151,17 +158,21 @@
     legs(J, c, yaw, sy, cy, L, hs, O);
     // the sword arm: the fist where the clip has it from this body's own shoulder, the sword turned the clip's way
     var A = J.R, lm = api.limb(B, A), ws = J.R.sh.getWorldScale(K.X).x; J.arm = (lm.len + lm.fist.length()) * ws;
-    A.sh.getWorldPosition(K.sh); K.fist.set(c.rh[0] + D.fx, c.rh[1] + D.fy, c.rh[2] + D.fz); var l = K.fist.length(), m = reach(l); K.fist.multiplyScalar(m / l * J.arm).applyQuaternion(K.cq).applyQuaternion(K.qo).add(K.sh);
+    A.sh.getWorldPosition(K.sh); K.fist.set(c.rh[0] + D.fx, c.rh[1] + D.fy, c.rh[2] + D.fz); var l, m, e0, e1;
+    if (S.R.bow) { lm = api.limb(B, J.L); J.armL = (lm.len + lm.fist.length()) * ws; m = window.AFKFightBow.arms(fig, S, J, c, D, api, B, K, Math.max(0, dt || 0)); if (m) { e0 = m[0]; e1 = m[1]; } blend(J, B, r, w); S.err0 = e0; S.err1 = e1; J.c = c; return; }
+    l = K.fist.length(); m = reach(l); K.fist.multiplyScalar(m / l * J.arm).applyQuaternion(K.cq).applyQuaternion(K.qo).add(K.sh);
     if (!J.rel) { A.hand.getWorldQuaternion(K.q1).invert(); r.weapon.getWorldQuaternion(K.q2); J.rel = K.q1.multiply(K.q2).invert().clone(); }
     K.blade.fromArray(c.bq); if (D.bp || D.by) K.blade.multiply(K.q1.setFromEuler(K.e.set(D.bp, 0, D.by))); K.hand.copy(K.qf).multiply(K.blade).multiply(J.rel);
-    K.b.fromArray(c.re).applyQuaternion(K.cq); K.p2[0] = K.b.x; K.p2[1] = K.b.y; K.p2[2] = K.b.z; wristIn(K.fist, K.hand, lm, K.sh, ws); var e0 = api.place(fo, B, A, K.fist, handR, K.p2), e1 = 0;
+    K.b.fromArray(c.re).applyQuaternion(K.cq); K.p2[0] = K.b.x; K.p2[1] = K.b.y; K.p2[2] = K.b.z; wristIn(K.fist, K.hand, lm, K.sh, ws); e0 = api.place(fo, B, A, K.fist, handR, K.p2); e1 = 0;
     // the shield arm
     A = J.L; A.sh.getWorldPosition(K.sh); K.fist.set(c.lh[0] + D.lx, c.lh[1] + D.ly, c.lh[2] + D.lz); l = K.fist.length(); m = l < 0.8 ? l : 0.8 + 0.15 * (1 - Math.exp(-(l - 0.8) / 0.15)); K.fist.multiplyScalar(m / l * J.arm).applyQuaternion(K.qf).add(K.sh);
     K.n.set(c.sn[0], c.sn[1] + D.sp, c.sn[2]).normalize().applyQuaternion(K.qf); rotY(c.le, sy, cy, K.p2); J.f = K.n; J.H = B.hands[1]; LJ = J;
     e1 = api.place(fo, B, A, K.fist, J.H ? handL : null, K.p2);
     if (J.sg && S.R.shield) strap(J, S.R.shield, A, w);
-    if (w < 1) { for (i = 0; i < J.list.length; i++) J.list[i].quaternion.copy(K.q1.copy(J.q[i]).slerp(J.list[i].quaternion, w)); for (i = 0; i < J.pos.length; i++) J.pos[i].position.lerpVectors(J.p[i], K.X.copy(J.pos[i].position), w); B.e.holder.position.lerpVectors(J.hold, K.X.copy(B.e.holder.position), w); r.hips.updateMatrixWorld(true); }
-    S.err0 = e0; S.err1 = e1; J.c = c;
+    blend(J, B, r, w); S.err0 = e0; S.err1 = e1; J.c = c;
+  }
+  function blend(J, B, r, w) {
+    var i; if (w < 1) { for (i = 0; i < J.list.length; i++) J.list[i].quaternion.copy(K.q1.copy(J.q[i]).slerp(J.list[i].quaternion, w)); for (i = 0; i < J.pos.length; i++) J.pos[i].position.lerpVectors(J.p[i], K.X.copy(J.pos[i].position), w); B.e.holder.position.lerpVectors(J.hold, K.X.copy(B.e.holder.position), w); r.hips.updateMatrixWorld(true); }
   }
   // (no arm is stretched out straight: past 0.9 of its length the way gets shorter and shorter, 0.985 at the most)
   function reach(l) { return l < 0.88 ? Math.max(0.3, l) : 0.88 + 0.1 * (1 - Math.exp(-(l - 0.88) / 0.1)); }
@@ -211,7 +222,7 @@
   function info(fig) {
     var S = fig && fig.fight, J = fig && fig.afkBody && fig.afkBody.fk; if (!S) return null;
     var f = null; if (J && J.face) { var a = fig.h.object3D.rotation.y + S.R.yaw; f = Math.acos(Math.max(-1, Math.min(1, J.face.x * Math.sin(a) + J.face.z * Math.cos(a)))); }
-    return { near: !!S.R.near, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
+    return { near: !!S.R.near, bow: S.R.bow ? window.AFKFightBow && window.AFKFightBow.info(fig) : null, take: S.take, t: S.t, w: S.w, act: S.act, rate: S.rate, err: [S.err0, S.err1], shield: f, arm: J && J.arm, feet: J && J.c && [J.c.fr, J.c.fl], leg: J && J.len, ready: !!ready(fig) };
   }
   var API = { ROWS: ROWS, off: false, on: on, undo: undo, strike: strike, busy: busy, react: react, pose: pose, info: info, hipZ: hipZ };
   window.AFKFight = API;

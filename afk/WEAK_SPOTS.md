@@ -488,11 +488,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Blows in a fight (fight3d.js, 2026-12-25)
 
-- Only the Shieldwarden has the new guard and blows; the other seven classes still swing with DC3D's clips.
+- Only the Shieldwarden and the Stalker have a guard and blows of their own; the other classes still use DC3D's clips.
 - Against small foes (a wolf) the blade goes by over the back: no blow is aimed down at a low foe, and none up at a very big one.
 - With much haste (blows closer than about 1 s) a blow that comes while one is under way has no swing of its own; it lands with that one.
 - After a stalled frame he catches up at about 1.3 times the speed, so that one hit number comes before the blade.
 - In the follow-through of the overhand blow the shield turns up to about 50 degrees off the foe.
 - In the first 0.1 s of the backhand the blade passes 6-8 cm from the breastplate; a much bulkier chest would touch it.
+- *Stalker*: the bow's lower limb and the string lie up to 2 cm in the skirt's panels as the bow comes down; on tier 11 the string goes through the long coat's hem for a moment (the panels do not give way to the bow).
+- *Stalker*: in the opening shots and with much haste the new arrow swings round very fast (up to 0.7 rad a frame), and two shots less than about 0.6 s apart are one arrow.
+- *Stalker*: the nocked arrow touches the bow arm's bracer on tier 8 as the draw begins (wide bracers, 3-5 cm along the skin). The arrows left in the quiver do not get fewer.
+- *Stalker*: she holds the string with her whole hand's hook, not with three fingers and a tucked thumb; the string is a straight line from tip to fingers.
 - The block raises the shield by about a hand's breadth whatever the foe's height; it does not turn to where the blow comes from.
 - Not captured in a close-up on every shape: the block (it seldom falls in the tool's window); seen in stills on two.
