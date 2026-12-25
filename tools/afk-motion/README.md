@@ -205,6 +205,14 @@ the takes `guard`, `cut`, `back`, `over`, `bash`), the Vowblade and the Lanternb
 5. Look and measure: `node fight.js strips|close|measure|video OUTDIR --cls= --tiers=2,5,8,11 [--haste=1.9 --foe=4]`, `python -P sheet.py fvideo OUTDIR OUT.webp` (before and after). `foe` is a zone foe's index.
    `fightmeasure.js` is what `measure` and the test `fight-motion` run in the page.
 
+**A weapon in both hands, or a blade in each** (Bloodreaver, Cutpurse): the guard has `two` or `twin` in place of a sword arm, a take `path` / `go` / `edges` (the left blade `offpath`, `offgo`, `offedges`): `blades.py` draws the
+weapon's way by hand over the recorded hips, chest and head; its head tells every field. A take of `"kind": "off"` is the left hand's own blow. In the page `afk/src/fight_hands3d.js` holds these arms: the right fist leads, the axe is
+put through it and the left fist on the haft, both arms worked out together (`axeR`); the row's `kit`, `arm1`, `layer`, `offs`, `near` (how much nearer the foe stands, body heights) say what is asked for.
+A left blow plays with the whole body when he is free, else on the left arm alone over the blow under way.
+`close --at=-0.3,0,0.3` picks the moments; `measure` also tells `inside` (metres of the weapon under his own skin or cloth, the time, where along it) and `blades` (the two blades' least distance);
+`node gap.js <cls> <zone:foe index>,...` how many cm each blow stays from the foe's skin: look at it after every change of the guard too (a new guard put 11 cm on the cleave's gap).
+Test: `browser.test.js --only=fight-motion --cls=reaver --tiers=2,5,8,11`; a class's takes and limits are its line in `FIGHTERS`.
+
 - The impact is the clip's time 0: `AFKFight.strike` returns the seconds to it, scene3d.js hangs the hit number, the sound and the flinch on that. `free` is when the next blow may begin; one that comes earlier lands with the blow under way.
 - Things hung from the left hand: keep the fist 0.5 to 1 arm's length from the shoulder all the way; nearer, the hand cannot take its turn and the arm flips. `measure` tells how near mace and legs come to a lantern (`maceLamp`, `legLamp`).
 - **Casters** (Pyromancer, Hexbinder; `clips/fight_pyro.json`, `fight_hex.json`): a row's `casts` are played in turn by `AFKFight.cast`; it gives the seconds to the release, for which fx3d.js gathers the fire or the curse at the

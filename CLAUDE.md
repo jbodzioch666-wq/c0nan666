@@ -1015,6 +1015,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - `fight_bow3d.js` (AFKFightBow; a row with `bow: true`: the Stalker): bow, string, arrow and both arms. One line from the corner of the jaw (`ANCHOR`) to the foe rules the shot; the string hand is worked out from the nock, the arrow
       that flies starts where the nocked one lay (`loose`). Clip by `tools/afk-motion/bows.py` (CMU 79_86; shot, step, snap, `aimed`); its channel `bw` says how far each stage is. `CANT` leans the bow so the string clears a chest: look at
       it for a new body. `dodge: true`: she leans off a foe's miss. `hero-body-stalker` switches her own motion off (`AFKFight.off`) to check DC3D's clip.
+    - `fight_hands3d.js`: the rows and arms of the Bloodreaver (`fight_reaver`; an axe in both hands, `axeR`) and the Cutpurse (`fight_purse`; a blade in each, `dirk`; `offs` the left hand's blows, over a main blow on the left arm alone).
+      The ways of their weapons are drawn by `tools/afk-motion/blades.py`. A row may bring its own `kit`, `layer`, `arm0` / `arm1`, `live`, `hurt` (header of fight3d.js). All eight classes have a row now.
+    - After a change of a guard or a blow run `node tools/afk-motion/gap.js <cls> bramblewood:0,fen:1,ashdune:1` (cm to the foe's skin). `reaver-chop` and the chop in `hero-body-reaver` check DC3D's fallback chop (`AFKFight.off`).
     - Test: `fight-motion --cls=...` (default warden; 25-50 s a class); a new class needs its line in `FIGHTERS` or `FIGHT_CASTERS`. `tools/afk-motion/gap.js <cls> <zone:foe>,...`: how near a blow comes to the foe. `hands-fight --cls=hex` fails
       on the wand's grip and the open hand in the fall: known, in WEAK_SPOTS.
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"

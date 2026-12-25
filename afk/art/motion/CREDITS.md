@@ -27,5 +27,8 @@
 
 - `fight_stalker.js` (the Stalker's guard and shots): made by `tools/afk-motion/bows.py` from take 79_86 ("shooting bow and arrow") of the **CMU** database, on the same terms as the CMU takes above. Recorded: hips, chest, head, the string arm's way
   between quiver and bow, the side of that elbow. Made (`tools/afk-motion/clips/fight_stalker.json`, `fight_bow3d.js`): the guard, the bow arm, the steps, the timing, and all that hangs on bow and string (the performer had none). Flinch and lean: `fight3d.js`.
+- `fight_reaver.js` (the Bloodreaver's) and `fight_purse.js` (the Cutpurse's): the same way, from the same two **Quaternius** packs, **CC0 1.0**. Bloodreaver: **Sword_Attack**, **Sword_Heavy_Combo**, **Sword_Regular_Combo**,
+  **Idle_Shield_Loop**; Cutpurse: **Sword_Dash**, **Sword_Regular_Combo**, **Punch_Jab**, **Punch_Cross**, **Melee_Hook**, **Idle_Shield_Loop**. Recorded: hips, chest and head. Made (`tools/afk-motion/blades.py` and the
+  recipes in `tools/afk-motion/clips/`): the way of the axe and of both blades, the arms, the steps, the timing.
 
 The source packs are not in this repository (see `tools/afk-motion/README.md` for where they are kept and how a clip is made).

@@ -493,6 +493,11 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - *Lanternbearer*: against a wolf the mace passes 20 cm over the back at the backhand, sweep and Smite; the skirt's side shows small torn flaps and holes when a leg goes far forward (the models' own folds; `skirt: 1` opens it wider so the legs stay under it), and at tiers 10-12 its front is open over the leading thigh in the guard. The lantern is 4 to 8 cm clear of the mace at the end of the first blow.
 - *Dragon Breath* comes 0.4 s after the first blow has landed; with much haste the next blow begins inside it.
 - *Stalker*: reaching to the bow with a new arrow her string arm gets nearly straight for a moment (13 degrees of bend, tier 2).
+- Bloodreaver: as the overhead chop is hauled back the haft's butt goes into the front thigh, at tiers 1-3 up to 23 cm for about 0.1 s (`fight-motion --tiers=2` fails on it, limit 20; the default tiers 5 and 11 pass);
+  elsewhere up to 13 cm of it lie under loincloth, kilt or fur. His guard does not change with Blood Rage.
+- Bloodreaver tiers 1-3: a pale patch on the upper back shows when he bows (the body's own art, seen more now).
+- Cutpurse: when the hook comes over a main-hand blow the two blades' middle lines pass within 1-4 cm of each other; in the dash's wind-up the dagger lies up to 14 cm in the coat (tiers 10-12).
+- Cutpurse: some blows stop short of the skin: jab 12 cm at a wolf, Opening Strike 11 cm at a bog hag, 10 cm at a bandit. In the dash his head comes against a low foe's (a wolf's) and may dip into it.
 - Against small foes (a wolf) the blade goes by over the back: no blow is aimed down at a low foe, and none up at a very big one.
 - With much haste (blows closer than about 1 s) a blow that comes while one is under way has no swing of its own; it lands with that one.
 - The Pyromancer and the Hexbinder have their own guard and casts too (2026-12-25). The thrust's staff foot passes 1-2 cm inside the round the robe is taken for (beside the right hip; not seen in it at tiers 5, 8 and 11). The Pyromancer's

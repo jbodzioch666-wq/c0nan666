@@ -4,7 +4,7 @@
  *       a sheet a take and tier: n moments; from the game's own camera, from the foe's side, from the hero's back quarter; the blade tip's way drawn over it
  *   node fight.js measure OUTDIR [--cls --tiers --secs=24 --haste=1 --dry=1 (a caster out of mana) --trace=1 (the wrist through each take)]   numbers over whole fights (JSON on the console)
  *   node fight.js video OUTDIR [--cls --tier=5 --secs=9]   frames ff_old_###.jpg, ff_new_###.jpg of the game's camera (DC3D's swing against fight3d.js), and with python sheet.py fvideo OUTDIR OUT.webp side by side
- *   node fight.js close OUTDIR [--tiers --at=-0.3,-0.02,0.6: an archer's moments]    held poses near: the guard, each blow's impact, the block, from three sides */
+ *   node fight.js close OUTDIR [--tiers --at=-0.3,0,0.2 (seconds round the impact, a row each)]    held poses near: the guard, each blow's impact, the block, from three sides */
 'use strict';
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), sleep = ms => new Promise(r => setTimeout(r, ms));
 const { chromium } = require(path.join(process.env.USERPROFILE, 'c0nan666/tools/tests/node_modules/playwright'));
@@ -30,15 +30,16 @@ const AFK = path.join(__dirname, '..', '..', 'afk'), CLS = opt('cls', 'warden'),
         const r = await p.evaluate(async ([takes, n, close, from, to, at]) => {
           const s = __afk.scene, W = __F, CLOSE_BOW = at.length ? at : [-0.02], out = {}, at0 = close && from !== -0.36 ? [from] : [0], want = takes.slice(), C = AFKMotion.clip(AFKFight.ROWS[__afk.state.cls].clip), wide = !!AFKFight.ROWS[__afk.state.cls].casts, w = close ? 420 : wide ? 260 : 235, h = close ? 520 : 290;
           const views = close ? [[0.5, 1.5, 0.55, 0.1], [-0.55, 1.5, 0.55, 0.1], [-1.5, 1.6, 0.55, 0.15], [2.6, 1.6, 0.55, 0.1]] : wide ? [[null], [0.35, 2.7, 0.62, 0.1], [-1.57, 2.7, 0.62, 0.3]] : [[null], [0.35, 2.5, 0.6, 0.3], [-1.57, 2.5, 0.6, 0.35]];
-          for (let i = 0; i < 120; i++) W.step();
+          W.follow = close; for (let i = 0; i < 120; i++) W.step();
           for (let guard = 0; guard < 4000 && want.length; guard++) {
+            if (want.includes('dash') && __afk.state.act.f) __afk.state.act.f.first = true;   // (each blow an opening one until it is caught)
             W.dry = want.every(k => k === 'jab' || k === 'swat'); W.step(); const I = AFKFight.info(s.heroFig); if (!I) continue; let name = I.take, times = null, S = s.heroFig.fight, t;
             const re = S.re.length && S.re[S.re.length - 1];
             if (I.bow && name !== 'guard' && want.includes(name) && I.w > 0.99 && I.t < C.by[name].first + 0.06) { const K = C.by[name], a = K.first + 0.06, z = K.free + 0.2; t = () => AFKFight.info(s.heroFig).take === name ? AFKFight.info(s.heroFig).t : 9; times = close ? CLOSE_BOW.slice() : Array.from({ length: n }, (x, i) => i < 4 ? a + (-0.02 - a) * i / 3 : 0.05 + (z - 0.05) * (i - 4) / (n - 5)); }
-            else if (!I.bow && name !== 'guard' && want.includes(name) && I.w > 0.99 && I.t < Math.max(Math.min(from, -0.34), C.by[name].first + 0.04)) { const T = C.by[name]; t = () => AFKFight.info(s.heroFig).take === name ? AFKFight.info(s.heroFig).t : 9; times = close ? at0 : Array.from({ length: n }, (x, i) => from + 0.02 + i * (to - from - 0.02) / (n - 1)); }
+            else if (!I.bow && name !== 'guard' && want.includes(name) && I.w > 0.99 && I.t < Math.max(Math.min(from, -0.34), C.by[name].first + 0.04)) { const T = C.by[name]; t = () => AFKFight.info(s.heroFig).take === name ? AFKFight.info(s.heroFig).t : 9; W.off = T.kind === 'off'; const a = Math.max(from + 0.02, T.first + 0.04); times = close ? at.length ? at : at0 : Array.from({ length: n }, (x, i) => a + i * (to - a) / (n - 1)); }
             else if (name === 'guard' && re && want.includes(re.kind) && re.t < 0) { name = re.kind; t = () => re.t; times = close ? [0.0] : Array.from({ length: n }, (x, i) => -0.15 + i * 0.6 / (n - 1)); }
             else if (name === 'guard' && want.includes('guard') && !re && S.since > 1.3) { let u = 0; name = 'guard'; t = () => (u += 1 / 60); times = close ? [0.05] : Array.from({ length: n }, (x, i) => 0.05 + i * 0.06); }
-            if (!times) continue; want.splice(want.indexOf(name), 1);
+            if (!times) continue; if (I.take === 'guard') W.off = false; want.splice(want.indexOf(name), 1);
             const c = document.createElement('canvas'); c.width = w * (close ? views.length : times.length); c.height = h * (close ? times.length : views.length); const g = c.getContext('2d'), way = [];
             for (let i = 0; i < times.length; i++) { let k = 0; while (t() < times[i] && k++ < 60) { way.push(W.tip()); W.step(); } way.push(W.tip());
               views.forEach((v, j) => { W.view(v[0], v[1], v[2], v[3]); const im = W.shot(w, h, v[0] == null ? wide ? [0.62, 0.2, 0.42] : [0.8, 0.45] : null, close ? null : way); g.drawImage(im, close ? j * w : i * w, close ? i * h : j * h); }); g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText(name + ' ' + times[i].toFixed(2), close ? 6 : i * w + 6, close ? i * h + 16 : 16); }
