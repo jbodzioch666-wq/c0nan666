@@ -47,11 +47,11 @@
     cinderthrone: 0, frostcrown: 1.5, abyss: 1.4
   };
   var WORK_REGION = {
-    mining: 'construct', woodcutting: 'afkGrove', herbalism: 'afkHerbs', fishing: 'swamp', skinning: 'afkHunt',
+    mining: 'afkMine', woodcutting: 'afkGrove', herbalism: 'afkHerbs', fishing: 'swamp', skinning: 'afkHunt',
     smithing: 'afkSmithy', woodworking: 'afkWoodshop', leatherworking: 'afkTannery', tailoring: 'afkLoom', alchemy: 'afkStill',
     cooking: 'afkKitchen', enchanting: 'afkShrine', jewelcrafting: 'afkJeweller'
   };
-  var WORK_HAZARD = { mining: 0.6, smithing: 1, skinning: 1, fishing: 0.5, cooking: 0.4 };
+  var WORK_HAZARD = { smithing: 1, skinning: 1, fishing: 0.5, cooking: 0.4 };
   // each place's light: hemi [sky, ground, intensity], key [colour, intensity], rim [colour, intensity], torch intensity
   var LIGHT = {
     beast:     { hemi: [0xd6ead0, 0x1e2a16, 0.72], key: [0xfff0c8, 1.3],  rim: [0xa8d8a0, 0.85], torch: 0.25 },
@@ -82,6 +82,7 @@
   LIGHT.afkKitchen = { hemi: [0xe4d4bc, 0x5a3c24, 0.44], key: [0xffe0b4, 0.66], rim: [0xffb070, 1.05], torch: 0.2, sun: 0.26 };   // (cookery3d.js: a hearth, the range's coals, a garden window)
   LIGHT.afkStill = { hemi: [0xa4b4d8, 0x2a2430, 0.4], key: [0xffdcb4, 0.62], rim: [0x9cbcff, 1.15], torch: 0.16, sun: 0.1 };   // (cookery3d.js: moonlight, a lamp, the furnace)
   LIGHT.afkShrine = { hemi: [0xa4b2d8, 0x342a24, 0.36], key: [0xffdcb4, 0.62], rim: [0x9cbcff, 1.05], torch: 0.2, sun: 0.14 };   // (sanctum3d.js: candles, moonlight through a window)
+  LIGHT.afkMine = { hemi: [0x98a4bc, 0x3a2c20, 0.4], key: [0xffdcb4, 0.62], rim: [0xc0a890, 0.4], torch: 0.2, sun: 0.16 };   // (mine3d.js: lanterns in the dark)
   LIGHT.afkLoom = { hemi: [0xfff0dc, 0x6a5038, 0.62], key: [0xffe4bc, 0.95], rim: [0xffd8a0, 1.0], torch: 0.25, sun: 0.35 }; LIGHT.afkJeweller = { hemi: [0x9a90b0, 0x3a261c, 0.38], key: [0xffd0a0, 0.7], rim: [0xffa868, 1.0], torch: 0.25, sun: 0.14 };   // (finecraft3d.js: an evening window; a lamp and a small furnace)
   // the class's Depthcrawl look (DC3D.CLASSES) and its own armour family; the people's DC3D race
   var CLASS_LOOK = { warden: 'Fighter', purse: 'Rogue', pyro: 'Wizard', stalker: 'Ranger', lantern: 'Cleric', vow: 'Paladin', reaver: 'Barbarian', hex: 'Warlock' };
@@ -94,7 +95,7 @@
     bear: { nm: 'cave bear', scale: 0.66 }, spirit: { roster: 'undead', nm: 'specter', scale: 0.82, ghost: true }
   };
   var PET_POS = { x: 0.34, z: -0.62 };
-  // the ore crystals of each tier (copper .. worldheart); the burst colours of the other gathering trades
+  // the ores (copper .. worldheart), for the tools made of them (work3d.js); the burst colours of the other gathering trades
   var ORE = [
     { col: 0xa0522d, emi: 0x1a0800, rock: '#8a7a6a', metal: 0.85, rough: 0.4 }, { col: 0x6f7378, emi: 0x000000, rock: '#7c7a74', metal: 0.9, rough: 0.45 },
     { col: 0x22262e, emi: 0x060a14, rock: '#5a5a5e', metal: 0.9, rough: 0.3 }, { col: 0xcfd8ec, emi: 0x202838, rock: '#8a8c92', metal: 0.9, rough: 0.2 },
@@ -452,6 +453,7 @@
       if (PT) PT.set(reg === 'afkHerbs' ? c.node || 'herb' + (c.tier || 1) : null);   // (the plant that is picked)
       if (window.AFKFinecraft) window.AFKFinecraft.set(reg === 'afkLoom' || reg === 'afkJeweller' ? c.tier || 1 : null);   // (the cloth on the shelves, the stones on the bench)
       if (window.AFKSanctum) window.AFKSanctum.set(reg === 'afkShrine' ? c.tier || 1 : null, c.slot);   // (the essence, and the piece on the plinth)
+      if (window.AFKMine) window.AFKMine.set(reg === 'afkMine' ? c.tier || 1 : null);   // (the ore in the face)
       if (window.AFKCookery) window.AFKCookery.set(reg === 'afkKitchen' || reg === 'afkStill' ? c.trade : null, c.tier, c.kind);   // (the fish on the boards, the draught in the flasks)
       if (QY) QY.set(/^afkHunt\d/.test(reg) ? 'skin' + (c.tier || 1) : null);   // (the animal that is skinned)
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
@@ -470,7 +472,7 @@
     function setPlace(c) {
       var key = 'pl:' + c.id, d = window.AFKPlaces.get(c.id);
       if (key !== ctxKey) {
-        if (TR) TR.set(null); if (PT) PT.set(null); if (QY) QY.set(null); if (window.AFKFinecraft) window.AFKFinecraft.set(null); if (window.AFKSanctum) window.AFKSanctum.set(null); if (window.AFKCookery) window.AFKCookery.set(null);
+        if (TR) TR.set(null); if (PT) PT.set(null); if (QY) QY.set(null); if (window.AFKFinecraft) window.AFKFinecraft.set(null); if (window.AFKSanctum) window.AFKSanctum.set(null); if (window.AFKMine) window.AFKMine.set(null); if (window.AFKCookery) window.AFKCookery.set(null);
         ctxKey = key; if (inPlace()) leavePlace(); ctx = c; region = 'place:' + c.id;
         PL.show(c.id); setLight(plcLight = PL.light() || LIGHT.human);
         if (SC) { SC.setRegion(region); SC.setHazard(d.hazard || 0); }
@@ -544,13 +546,12 @@
       }
       f.homePosed = on;
     }
-    // the work station by the hero: the ore rock (mining: a boulder with the tier's crystals growing out of it) or the quarry laid
+    // the work station by the hero: the ore's place (mining: the face itself is mine3d.js's) or the quarry laid
     // down on the hunting ground (skinning: a beast of the tier, fallen); the other trades' stations are part of their place
     function setStation(trade, tier) {
       var key = trade === 'mining' || trade === 'skinning' ? trade + tier : '';
       if (station && station.key === key) return;
       if (station) {
-        if (station.g) { scene.remove(station.g); station.g.traverse(function (m) { if (m.geometry && m.userData.own) m.geometry.dispose(); if (m.material && m.userData.own) m.material.dispose(); }); }
         if (station.fig) dropFig(station.fig);
         station = null;
       }
@@ -565,20 +566,7 @@
         f.h.object3D.visible = false;
         return;
       }
-      var O = ORE[tier - 1] || ORE[0], g = new T.Group();
-      var rock = D3.scenery.boulder(0.34, 70 + tier, { color: O.rock });
-      rock.scale.set(1.15, 0.85, 1); rock.position.y = 0.1; rock.castShadow = rock.receiveShadow = true; g.add(rock);
-      var mat = new T.MeshStandardMaterial({ color: O.col, emissive: O.emi, roughness: O.rough, metalness: O.metal });
-      if (tier > 8 && window.AFKPost) window.AFKPost.shine(mat, 0.4);   // (the last ores shine by themselves)
-      var spots = [[-0.12, 0.3, 0.15, 0.3, 0.4], [0.1, 0.34, 0.1, -0.4, 0.2], [0.02, 0.36, -0.12, 0.2, -0.5], [0.22, 0.2, 0.18, -0.9, 0.6], [-0.25, 0.18, -0.05, 0.9, -0.3], [0.15, 0.28, -0.2, -0.3, -0.7]];
-      for (var i = 0; i < spots.length; i++) {
-        var s = spots[i], geo = D3.scenery.crystal(), m = new T.Mesh(geo, mat);
-        m.userData.own = true; m.position.set(s[0], s[1], s[2]); m.rotation.set(s[3], i * 1.1, s[4]); m.scale.setScalar(1.1 + (i % 3) * 0.35);
-        m.castShadow = true; g.add(m);
-      }
-      g.position.set(0.8, 0, 0.1);
-      scene.add(g);
-      station = { key: key, g: g, x: 0.8, z: 0.1 };
+      station = { key: key, x: 0.8, z: 0.1 };
     }
 
     // ------------------------------------------------------------- text over the canvas
@@ -1218,7 +1206,7 @@
       if (SN) SN.work(tr, last, pan(hero) + 0.1);
       if (!tip) return;
       var k = last ? 1.25 : 1;
-      if (tr === 'mining') { BU.burst(tip.x, tip.y, tip.z, (ORE[(ctx.tier || 1) - 1] || ORE[0]).col, Math.round(18 * k), 0.9); BU.burst(tip.x, tip.y, tip.z, 0xb8a890, 8, 0.6); shake = Math.max(shake, 1.5); }
+      if (tr === 'mining') { BU.burst(tip.x, tip.y, tip.z, window.AFKMine ? window.AFKMine.chip(ctx.tier) : (ORE[(ctx.tier || 1) - 1] || ORE[0]).col, Math.round(18 * k), 0.9); BU.burst(tip.x, tip.y, tip.z, 0xb8a890, 8, 0.6); shake = Math.max(shake, 1.5); }
       else if (tr === 'smithing') { BU.burst(tip.x, tip.y + 0.01, tip.z, 0xffb040, Math.round(26 * k), 1.3); shake = Math.max(shake, 1.2); }
       else if (tr === 'fishing') BU.burst(tip.x, Math.max(-0.05, tip.y), tip.z, 0xbcd8e0, 26, 0.9);
       else if (tr === 'cooking') BU.burst(tip.x, tip.y + 0.03, tip.z, 0xff9a40, 10, 0.4);

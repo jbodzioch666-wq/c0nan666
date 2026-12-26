@@ -279,7 +279,7 @@ test('trades', async () => {
   await page.click('#nav [data-page="mining"]');
   await page.click('#page [data-act="gather"][data-id="ore1"]');
   await waitFn(page, () => __afk.state.tasks[0] && __afk.state.tasks[0].node === 'ore1');
-  await waitFn(page, () => __afk.scene.info().region === 'construct');
+  await waitFn(page, () => __afk.scene.info().region === 'afkMine');
   await waitStage(page, false);
   await waitFn(page, () => (__afk.scene.info().counts.gather || 0) >= 2, null, 30000);
   check(await page.$eval('#taskCard', e => /Mine Copper Ore/i.test(e.textContent) && /done/.test(e.textContent) && /s each/.test(e.textContent)), 'task card for mining');
@@ -310,7 +310,7 @@ test('trade-pages', async () => {
     __afk.timeScale = 4;
   });
   // what stands in the scene: each shop's own pieces, the props' files' pieces, the lights
-  const standing = () => page.evaluate(() => { const o = { smithy: 0, tailor: 0, jeweller: 0, woodshop: 0, tannery: 0, sanctum: 0, kitchen: 0, stillroom: 0, props: 0, lights: 0 }; let r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((x) => { const m = /^(smithy|tailor|jeweller|woodshop|tannery|sanctum|kitchen|stillroom):/.exec(x.name); if (m) o[m[1]]++; if (/^afkProp:/.test(x.name)) o.props++; if (x.isLight) o.lights++; }); return o; }), stood = {};
+  const standing = () => page.evaluate(() => { const o = { smithy: 0, tailor: 0, jeweller: 0, woodshop: 0, tannery: 0, sanctum: 0, kitchen: 0, stillroom: 0, mine: 0, props: 0, lights: 0 }; let r = __afk.scene.heroFig.h.object3D; while (r.parent) r = r.parent; r.traverse((x) => { const m = /^(smithy|tailor|jeweller|woodshop|tannery|sanctum|kitchen|stillroom|mine):/.exec(x.name); if (m) o[m[1]]++; if (/^afkProp:/.test(x.name)) o.props++; if (x.isLight) o.lights++; }); return o; }), stood = {};
   for (const t of await page.evaluate(() => AFK_DATA.TRADE_IDS)) {
     const id = TRADE_START[t], isNode = await page.evaluate((id) => !!AFK_DATA.NODES[id], id);
     await page.click('#nav [data-page="' + t + '"]');
@@ -338,7 +338,7 @@ test('trade-pages', async () => {
   for (const t in stood) { check(stood[t].lights === stood.smithing.lights, t + ': ' + stood[t].lights + ' lights, the smithy ' + stood.smithing.lights); if (t !== 'smithing') check(!stood[t].smithy, t + ': pieces of the smithy'); }
   const go = async (task, region) => { await page.evaluate((q) => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, q); }, task); await waitFn(page, (r) => __afk.scene.info().region === r && __afk.scene.info().sceneryReady, region, 60000); };
   await go({ type: 'craft', recipe: 'bar1' }, 'afkSmithy'); check((await standing()).props === stood.smithing.props, 'the smithy the second time: ' + JSON.stringify(await standing()));
-  await go({ type: 'gather', node: 'ore1' }, 'construct'); const mine = await standing(); check(!mine.smithy && !mine.props && mine.lights === stood.smithing.lights, 'left of the smithy in the mine: ' + JSON.stringify(mine));
+  await go({ type: 'gather', node: 'ore1' }, 'afkMine'); const mine = await standing(); check(!mine.smithy && !mine.props && mine.lights === stood.smithing.lights, 'left of the smithy in the mine: ' + JSON.stringify(mine));
   // tailoring and jewelcrafting have shops of their own (finecraft3d.js): furnished, in the tier's colours, nothing of them elsewhere
   for (const [t, own, region, name, recipe] of [['tailoring', 'tailor', 'afkLoom', 'The Tailor\'s Shop', 'cloth'], ['jewelcrafting', 'jeweller', 'afkJeweller', 'The Jeweller\'s Workshop', 'ring']]) {
     check(await page.evaluate((q) => AFKScene.WORK_REGION[q[0]] === q[1] && DCScenery3D.REGIONS[q[1]].name === q[2], [t, region, name]), t + ' is not in its shop');
@@ -349,7 +349,7 @@ test('trade-pages', async () => {
       await go({ type: 'craft', recipe: recipe + n }, region); await waitFn(page, (n) => AFKFinecraft.info().tier === n && AFKFinecraft.info().dyed === n, n, 8000); dye.push(await page.evaluate(() => { const i = AFKFinecraft.info(); return i.cloth || i.gem; }));
     }
     const st = await standing(); check(dye[0] && dye[0] !== dye[1], name + ': the tier\'s colour does not follow: ' + dye); check(st[own] === stood[t][own] && st.props === stood[t].props && st.lights === stood[t].lights, name + ' the second time: ' + JSON.stringify(st));
-    await go({ type: 'gather', node: 'ore1' }, 'construct'); const left = await standing(); check(!left[own] && !left.props && left.lights === st.lights && (await page.evaluate(() => AFKFinecraft.info().shop)) === null, 'left of ' + name + ' in the mine: ' + JSON.stringify(left));
+    await go({ type: 'gather', node: 'ore1' }, 'afkMine'); const left = await standing(); check(!left[own] && !left.props && left.lights === st.lights && (await page.evaluate(() => AFKFinecraft.info().shop)) === null, 'left of ' + name + ' in the mine: ' + JSON.stringify(left));
   }
   // the joiner's shop and the tannery's workroom likewise (workshops3d.js); the wood and the hides take the colour of the tier worked
   for (const [t, shop, region, name, own, props, recipe, lvl] of [['woodworking', 'woodshop', 'afkWoodshop', 'The Joiner\'s Shop', 9, 2, 'plank', 'log'], ['leatherworking', 'tannery', 'afkTannery', 'The Tannery', 8, 3, 'leather', 'skin']]) {
@@ -359,8 +359,10 @@ test('trade-pages', async () => {
     await go({ type: 'craft', recipe: recipe + 1 }, region); const again = await standing(); check(again.props === stood[t].props && again[shop] === stood[t][shop], 'the ' + shop + ' the second time: ' + JSON.stringify(again));
     await waitFn(page, (t) => { const i = AFKWorkshops.info(); return i.shop === t && i.tier === 1; }, t, 5000);
     await page.evaluate(([t, lvl]) => { __afk.state.trades[t].lvl = 5; __afk.state.bag[lvl + 2] = 60; }, [t, lvl]); await go({ type: 'craft', recipe: recipe + 2 }, region); await waitFn(page, () => AFKWorkshops.info().tier === 2, null, 5000);
-    await go({ type: 'gather', node: 'ore1' }, 'construct'); const m2 = await standing(); check(!m2[shop] && !m2.props && m2.lights === stood[t].lights, 'left of the ' + shop + ' in the mine: ' + JSON.stringify(m2)); check(await page.evaluate(() => !AFKWorkshops.info().shop), 'the ' + shop + ' is still held on to');
+    await go({ type: 'gather', node: 'ore1' }, 'afkMine'); const m2 = await standing(); check(!m2[shop] && !m2.props && m2.lights === stood[t].lights, 'left of the ' + shop + ' in the mine: ' + JSON.stringify(m2)); check(await page.evaluate(() => !AFKWorkshops.info().shop), 'the ' + shop + ' is still held on to');
   }
+  // mining has a gallery of its own (mine3d.js), out of files of the game's own only
+  check(stood.mining.mine >= 14 && !stood.mining.props, 'the mine is not furnished: ' + JSON.stringify(stood.mining)); for (const o in stood) if (o !== 'mining') check(!stood[o].mine, o + ': pieces of the mine');
   // enchanting has the enchanter's chamber (sanctum3d.js): the lines, vials and motes in the essence's colour, the piece on the plinth by the slot, no shader or light more for it
   check(await page.evaluate(() => AFKScene.WORK_REGION.enchanting === 'afkShrine' && DCScenery3D.REGIONS.afkShrine.name === 'The Enchanter\'s Chamber'), 'enchanting is not in its chamber');
   await page.evaluate(() => { const S = __afk.state; S.hero.lvl = 100; S.trades.enchanting.lvl = 100; for (const r of ['ench_weapon_1', 'ench_weapon_9', 'ench_head_9']) for (const k in AFK_DATA.RECIPES[r].ins) S.bag[k] = 900; });
@@ -371,7 +373,7 @@ test('trade-pages', async () => {
   }
   check(full.sanctum >= 10 && full.lights === stood.enchanting.lights, 'the chamber is not furnished: ' + JSON.stringify(full)); check(lit[0] !== lit[1] && lit[1] === lit[2], 'the essence\'s colour does not follow: ' + lit);
   for (const o in stood) if (o !== 'enchanting') check(!stood[o].sanctum, o + ': pieces of the chamber');
-  await go({ type: 'gather', node: 'ore1' }, 'construct'); const m3 = await standing(); check(!m3.sanctum && !m3.props && m3.lights === full.lights && (await page.evaluate(() => AFKSanctum.info().place)) === null, 'left of the chamber in the mine: ' + JSON.stringify(m3));
+  await go({ type: 'gather', node: 'ore1' }, 'afkMine'); const m3 = await standing(); check(!m3.sanctum && !m3.props && m3.lights === full.lights && (await page.evaluate(() => AFKSanctum.info().place)) === null, 'left of the chamber in the mine: ' + JSON.stringify(m3));
   // the kitchen and the still room (cookery3d.js): the fish on the boards is the tier's, the flasks hold the draught that is made and the herb it is made of
   for (const [t, shop, region, name, own, props, kinds] of [['cooking', 'kitchen', 'afkKitchen', 'The Kitchen', 15, 4, ['food', 'dish']], ['alchemy', 'stillroom', 'afkStill', 'The Still Room', 9, 6, ['pot', 'guard']]]) {
     check(await page.evaluate(([t, r, n]) => AFKScene.WORK_REGION[t] === r && DCScenery3D.REGIONS[r].name === n, [t, region, name]), t + ' is not in its room');
@@ -382,7 +384,7 @@ test('trade-pages', async () => {
     }
     if (t === 'cooking') check(seen[0].fish === 1 && seen[1].fish === 8, 'the fish on the boards: ' + JSON.stringify(seen)); else check(seen[0].herb !== seen[1].herb && seen[0].main !== seen[2].main, 'the flasks do not follow: ' + JSON.stringify(seen));
     const st = await standing(); check(st[shop] === stood[t][shop] && st.props === props && st.lights === stood[t].lights, name + ' the second time: ' + JSON.stringify(st));
-    await go({ type: 'gather', node: 'ore1' }, 'construct'); const left = await standing(), i = await page.evaluate(() => AFKCookery.info()); check(!left[shop] && !left.props && left.lights === st.lights && !i.shop && !i.held, 'left of ' + name + ' in the mine: ' + JSON.stringify([left, i]));
+    await go({ type: 'gather', node: 'ore1' }, 'afkMine'); const left = await standing(), i = await page.evaluate(() => AFKCookery.info()); check(!left[shop] && !left.props && left.lights === st.lights && !i.shop && !i.held, 'left of ' + name + ' in the mine: ' + JSON.stringify([left, i]));
   }
   check(await page.evaluate(() => !!__afk.state.ench.weapon), 'the weapon enchant did not land');
   await page.evaluate(() => { __afk.timeScale = 1; AFK.cancelTask(__afk.state, 0); });
@@ -2865,7 +2867,7 @@ test('trees', async () => {
   await waitFn(page, () => { const n = __afk.scene.info().trees.notch; return n && n.k > 0; }, null, 20000);
   await shot(page, '81-trees-worldroot');
   await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'ore1' }); });
-  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'construct' && i.sceneryReady; }, null, 30000);
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'afkMine' && i.sceneryReady; }, null, 30000);
   const z = await page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^afkTree/.test(o.name)) n++; }); return { n, trees: __afk.scene.info().trees, lights: __afk.scene.info().lights }; });
   check(!z.n && !z.trees && z.lights === before, 'left behind: ' + JSON.stringify(z));
   notes.push('trees: ready after ' + times.join(', ') + ' ms');
@@ -2899,10 +2901,38 @@ test('plants', async () => {
   const bed = await page.evaluate(async () => { const ok = await AFKPlants.load('herb7'), g = AFKPlants.bed('herb7', { w: 1.5, d: 0.6 }), b = new THREE.Box3().setFromObject(g), r = [ok, (b.max.x - b.min.x) * 2.035, (b.max.z - b.min.z) * 2.035]; g.userData.free(); return r.concat(await AFKPlants.load('herb99'), AFKPlants.bed('herb99', {})); });
   check(bed[0] === true && Math.abs(bed[1] - 1.5) < 0.35 && Math.abs(bed[2] - 0.6) < 0.35 && bed[3] === false && bed[4] === null, 'a bed: ' + bed);
   await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'gather', node: 'ore1' }); });
-  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'construct' && i.sceneryReady && !i.plants; }, null, 30000);
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'afkMine' && i.sceneryReady && !i.plants; }, null, 30000);
   await waitFn(page, () => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^afk(Plant|Sheaf)/.test(o.name)) n++; }); return !n; }, null, 10000);
   check(await page.evaluate((n) => __afk.scene.info().lights === n, before), 'lights after');
   notes.push('plants: ready after ' + times.join(', ') + ' ms; the sheaf ' + JSON.stringify(h));
+});
+
+// mining: the gallery, the pick on the ore for a tall, a common and a short hero, twelve ores told apart by colour alone (nothing is built again), lights and frame time against the smithy
+test('mine', async () => {
+  await ensure(); await page.setViewportSize({ width: 1600, height: 900 });
+  const task = (q) => page.evaluate((q) => { const S = __afk.state; S.hero.lvl = 95; for (const k in S.trades) S.trades[k].lvl = 95; S.bag.ore1 = 900; AFK.clearTasks(S); const r = AFK.setTask(S, q); if (!r.ok) throw new Error(r.why); }, q);
+  const ready = (n) => waitFn(page, (n) => { const i = __afk.scene.info(), m = AFKMine.info(); return i.region === 'afkMine' && i.sceneryReady && m.place === 'mine' && m.tier === n; }, n, 30000);
+  // where the blow lands: the pick's point, and the skin before it (the face and the ore in it), looked at from the hero's side
+  const blow = () => page.evaluate(() => new Promise((res) => { const s = __afk.scene, T = THREE, t0 = performance.now(); let i0 = s.info().work.impacts; const f = () => { const w = s.info().work; if (w.blend < 1) i0 = w.impacts; if (!(w.impacts > i0 && w.tip) && performance.now() - t0 < 9000) return requestAnimationFrame(f);
+    const L = []; s.scene.traverse((m) => { if (m.isMesh && (m.name === 'mine:face' || m.parent && /^mine:ore/.test(m.parent.name) && m.parent.visible)) L.push(m); }); const r = new T.Raycaster(new T.Vector3(0.2, w.tip[1], w.tip[2]), new T.Vector3(1, 0, 0)), h = r.intersectObjects(L, false)[0]; res({ hits: w.impacts - i0, tip: w.tip, skin: h ? h.point.x : null, err: Math.max(...w.err) }); }; f(); }));
+  let lights = null; for (const cls of ['lantern', 'warden', 'pyro']) {
+    await workHero(page, cls); await task({ type: 'gather', node: 'ore1' }); await waitWork(page, 'mining'); await ready(1); const b = await blow(), d = b.skin === null ? 9 : b.tip[0] - b.skin; lights = await page.evaluate(() => __afk.scene.info().lights);
+    notes.push(cls + ': the pick\'s point ' + (d * 203).toFixed(1) + ' cm in the ore, ' + (b.tip[1] * 203).toFixed(0) + ' cm up'); check(b.hits && d > -0.01 && d < 0.03 && b.err < 0.03, cls + ': the pick misses the ore: ' + JSON.stringify(b)); await shot(page, '84-mine-' + cls);
+  }
+  const count = () => page.evaluate(() => { const r = __afk.scene.renderer.info; return { geo: r.memory.geometries, prog: r.programs.length, build: __afk.scene.info().scenery.buildMs }; }), seen = [], was = await count(); let worst = 0;
+  await page.evaluate(() => { const s = __afk.scene, f = s.frame; s.frame = function () { const t = performance.now(), r = f.apply(this, arguments); window.__slow = Math.max(window.__slow || 0, performance.now() - t); return r; }; s.frame.was = f; });   // (the scene's own work a frame)
+  for (let n = 2; n <= 12; n++) { await page.evaluate(() => { window.__slow = 0; }); await task({ type: 'gather', node: 'ore' + n }); await ready(n); await sleep(300); worst = Math.max(worst, await page.evaluate(() => window.__slow));
+    seen.push(await page.evaluate(() => { const i = AFKMine.info(); return i.ore + i.host + i.kind; })); if ([2, 4, 7, 9, 12].includes(n)) await shot(page, '84-mine-ore' + n); }
+  await page.evaluate(() => { __afk.scene.frame = __afk.scene.frame.was; });
+  const now = await count(); check(new Set(seen).size === 11, 'two ores look alike: ' + seen); check(now.build === was.build && now.prog === was.prog, 'the place was built again for an ore: ' + JSON.stringify([was, now]));
+  check(await page.evaluate(() => new Set(Array.from({ length: 12 }, (_, i) => AFKMine.chip(i + 1))).size === 12), 'chips of one colour'); check((await page.evaluate(() => __afk.scene.info().lights)) === lights, 'lights');
+  // (in turn, the best of three each: whatever else the card does meanwhile falls on both)
+  let mine = 1e9, smithy = 1e9; for (let k = 0; k < 3; k++) {
+    if (k) { await task({ type: 'gather', node: 'ore12' }); await waitWork(page, 'mining'); await ready(12); } await sleep(1200); mine = Math.min(mine, await frameMs());
+    await task({ type: 'craft', recipe: 'bar1' }); await waitWork(page, 'smithing'); await waitFn(page, () => __afk.scene.info().region === 'afkSmithy' && __afk.scene.info().sceneryReady, null, 30000); await sleep(1200); smithy = Math.min(smithy, await frameMs());
+  }
+  check((await page.evaluate(() => __afk.scene.info().lights)) === lights, 'the smithy has other lights'); check((await page.evaluate(() => AFKMine.info().place)) === null, 'the mine is still held on to');
+  notes.push('another ore: at most ' + worst.toFixed(1) + ' ms of work in a frame; a frame\'s work ' + mine.toFixed(2) + ' ms, in the smithy ' + smithy.toFixed(2)); check(mine < smithy * 1.25, 'frames slower than the smithy\'s: ' + mine + ' / ' + smithy); check(worst < 50, 'an ore took ' + worst + ' ms');
 });
 
 // skinning: each of the twelve grounds its own animal and land, the knife in its flank (--cls=a,b: these heroes, at the first, the fifth and the last)
@@ -3210,7 +3240,7 @@ test('view-place', async () => {
   await waitStage(page, true);
   // the Mining page shows the mine, the hero idle in work clothes with nothing in hand, no foe, while the fight goes on
   await page.evaluate(() => __afk.ui.page('mining'));
-  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'construct' && !i.foe && i.ctx.preview && i.sceneryReady; }, null, 30000);
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'afkMine' && !i.foe && i.ctx.preview && i.sceneryReady; }, null, 30000);
   await sleep(1500);
   const pv = await page.evaluate(() => { const i = __afk.scene.info(); return { foe: !!i.foe, corpses: i.corpses, pose: i.work && i.work.pose, look: i.look, body: i.heroBody, gear: i.heroGear, phase: __afk.view().phase }; });
   check(!pv.foe && !pv.pose && !pv.look.work, 'preview of the mine: ' + JSON.stringify(pv)); check(pv.body === 'base' && !(pv.gear && (pv.gear.weapon || pv.gear.helm || pv.gear.shield)), 'armour in the mine: ' + JSON.stringify([pv.body, pv.gear]));

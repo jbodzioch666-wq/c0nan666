@@ -346,6 +346,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The back walls are clean and even; the joiner's bare floor on the left is empty from close by.
 - On a cold page the joiner's shop is there about 0.2 s later than the clearing it replaces (1.4 against 1.15 s, mean of 8), and its workbench and the goods (files of their own) come in up to 2 s after the room.
 
+## The mine (mine3d.js, 2026-12-26)
+
+- The chips under the pick are small squares (DC3D's bursts, as at every trade): beside the new rock they show more.
+- The ore lumps and crystals are cut in code: close up their faces are plain, with no glass or inside light (Dragonglass, Voidiron, Aetherite).
+- The face does not change as it is worked: no hole grows, no lump falls. The cart is always full.
+- The point lands on the skin (within 1 cm), then the blow carries on into it: up to 9 cm for the tall heroes, 10-16 cm for the Gnome and the Dwarf, whose pick also starts its way back 8-10 cm inside the rock.
+- For a short hero the camera stands nearer: the cart is half out of the picture. On a phone the drift, the cart and most of the track are never seen.
+- The puddles do not mirror what stands round them.
+
 ## The enchanter's chamber (sanctum3d.js, 2026-12-24)
 
 - The stone is held up over the ring, beside the plinth, not over the piece that is enchanted (the motion and its place are as they were); the Gnome does not reach the plinth's top.
