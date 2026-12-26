@@ -557,3 +557,12 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Beasts and dragons (foe_beast3d.js): the models have no jaw or ear bones, so a bite keeps the mouth as it is. Grey unpainted folds show in deep bends (mole, elk's neck, wyvern's hip); small holes in the models (jackal and wolf between the forelegs, white dragon behind the thigh).
 - The tails of wyvern, dragon turtle and crocodile dip 8-10 cm into the ground; on Wyrmspine Heights feet at the far right sink into the snowdrift.
 - The first fight after loading still has one frame of 0.7-0.9 s (the same with the old motion).
+
+## The octopus kin (octopus3d.js, 2026-12-26)
+
+- The end of a blow is very quick: the arm's tip goes up to 2.4 m in one frame as it unrolls (before the last tuning 1.4 m, landing further from the hero).
+- The Drowned God's herald is small and its arms are near their full length at the hero: its sweeps and lashes end 12-15 cm from his middle, the others' mostly under 10.
+- An arm's end goes through the hero or the ground's grass a little when it wraps round him: nothing keeps it out of his body.
+- All four share one form and one painted skin; what differs is colour, scars, lights, barnacles, crest and the sac's size.
+- The web stays a stiff sheet when an arm is lifted; the two brow papillae read as small horns close up.
+- On a phone the ends of the arms on the far right are outside the picture.

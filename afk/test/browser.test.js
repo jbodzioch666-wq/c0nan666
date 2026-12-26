@@ -3628,6 +3628,36 @@ test('mob-odd', async () => {
   }
   notes.push('mob-odd: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
 });
+// the octopus kin in a skin of their own (octopus3d.js): each its look and eight arms, within its triangles; every blow lands on the hero when DC3D's figure would have landed it; taken off with the figure, no light added; no file: DC3D's figure
+test('octopus', async () => {
+  await ensure(); const bad = [], rows = [], hits = {}, KIN = [['saltmarrow', 4, 'giant'], ['brinewrack', 'r', 'kraken'], ['drownchapel', 'r', 'horror'], ['abyss', 'e', 'herald']], no = (ok, what) => { if (!ok) bad.push(what); };
+  const lights = (p) => p.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (o.isLight) n++; }); return n; });
+  const meet = async (p, zone, foe) => {
+    await p.evaluate(([zone, foe]) => { const Z = AFK_DATA.ZONES.find((z) => z.id === zone); if (foe === 'r') { Z.elite = Z.rares[0]; foe = 'e'; } __afk.newGame({ name: 'Octo', cls: 'warden', seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(5, Z.min)); AFK.setTask(__afk.state, foe === 'e' ? { type: 'fight', zone, elite: 'only' } : { type: 'fight', zone, foe, elite: 'never' }); __afk.timeScale = 1; }, [zone, foe]);
+    await waitStage(p, true); await waitFn(p, (zone) => { const f = __afk.scene.foeFig, i = __afk.scene.info(), a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; return f && f.ready && f.v.zone === zone && f.h.kit === 'octopus' && !f.walk && i.hero && i.hero.ready && !i.heroPending && AFKFoe.info(f); }, zone, 40000);
+  };
+  // (four blows of each sort at most; how near an arm is to the hero's middle at the impact, on the ground)
+  const blows = (p) => p.evaluate(() => {
+    const S = __afk.scene, f = S.foeFig, v = new THREE.Vector3(), o = {}; __afk.timeScale = 0; for (let i = 0; i < 60; i++) S.frame(1 / 60);
+    for (let k = 0; k < 8; k++) {
+      const d = Math.hypot(f.h.object3D.position.x, 0.25), t = AFKFoe.strike(f, d), n = f.moves.my.blow.row.n; for (let i = 0; i < Math.round(t * 60); i++) S.frame(1 / 60); let near = 9; f.h.object3D.updateMatrixWorld(true); f.h.e.rig.arms.forEach((A) => A.kb.forEach((b) => { b.getWorldPosition(v); near = Math.min(near, Math.hypot(v.x, v.z - 0.25)); })); (o[n] = o[n] || []).push([t, +near.toFixed(3)]); for (let i = 0; i < 80; i++) S.frame(1 / 60);
+    } return o;
+  });
+  let n0 = 0;
+  for (const [zone, foe, look] of KIN) {
+    await meet(page, zone, foe); if (!n0) n0 = await lights(page); const r = await page.evaluate(() => { const f = __afk.scene.foeFig, i = AFKOctopus.info(f), seen = []; f.h.object3D.traverse((m) => { if (m.isMesh && m.visible) seen.push(m.name); }); return Object.assign({ seen, rig: f.h.e.rig.arms.length, nan: f.octo && f.octo.arms.some((A) => A.P.some((q) => !isFinite(q.x + q.y + q.z))) }, i); });
+    hits[zone] = await blows(page); r.lights = await lights(page); rows.push(zone + ' ' + JSON.stringify([r, hits[zone]])); await shot(page, 'octopus-' + look);
+    no(r.look === look && r.arms === 8 && r.rig === 8 && !r.nan, zone + ' wears ' + r.look + ', arms ' + r.arms); no(r.seen.length === 1 && r.seen[0] === 'afkOctopus:' + look, zone + ' shows ' + r.seen); no(r.tris > 10000 && r.tris <= 30000, zone + ' triangles ' + r.tris); no(r.lights === n0, 'lights ' + n0 + ' to ' + r.lights);
+    for (const n in hits[zone]) for (const [, d] of hits[zone][n]) no(d < 0.3, zone + ' ' + n + ' ends ' + d + ' from the hero');
+  }
+  // it falls, and nothing of it stays
+  const left = await page.evaluate(() => { const S = __afk.scene, f = S.foeFig, O = f.octo, V = Object.assign({}, __afk.view(), { foe: null, phase: 'loot' }); S.sync(V); for (let i = 0; i < 60; i++) S.frame(1 / 60); let hi = 0; O.arms.forEach((A) => A.kb.forEach((b) => { hi = Math.max(hi, b.getWorldPosition(new THREE.Vector3()).y); })); const st = f.h.state; for (let i = 0; i < 300; i++) S.frame(1 / 60); let n = 0; S.scene.traverse((o) => { if (/^afkOcto/.test(o.name)) n++; }); return { st, hi: +hi.toFixed(3), n, on: !!f.octo }; });
+  no(/dea/.test(left.st) && left.hi < 0.3 && !left.n && !left.on, 'after its death ' + JSON.stringify(left));
+  const pic = await page.evaluate(async () => { const c = await AFKScene.foePortrait('giant octopus', [240, 180]); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, 240, 180).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return [c.afkOctopus, n / 43200]; }); no(pic && pic[0] === 'giant' && pic[1] > 0.12, 'its picture ' + pic);
+  // no file
+  const c2 = await browser.newContext({ viewport: { width: 1600, height: 900 } }), p2 = await c2.newPage(); try { await p2.route('**/art/octopus.js', (q) => q.abort()); await p2.goto(URL); await waitFn(p2, () => !!(window.__afk && window.__afk.scene && window.__afk.ui)); await meet(p2, 'saltmarrow', 4); const r = await p2.evaluate(() => ({ st: AFKOctopus.state, octo: !!__afk.scene.foeFig.octo, seen: __afk.scene.foeFig.h.tris().triangles })), was = await blows(p2); no(r.st === -1 && !r.octo && r.seen > 1000, 'without its file ' + JSON.stringify(r)); let same = 0; for (const n in was) if (hits.saltmarrow[n]) { same++; no(Math.abs(was[n][0][0] - hits.saltmarrow[n][0][0]) < 0.05, n + ' lands at ' + hits.saltmarrow[n][0][0] + ', before at ' + was[n][0][0]); } no(same >= 3, 'blows compared ' + same); rows.push('DC3D ' + JSON.stringify(was)); } finally { await c2.close(); }
+  notes.push('octopus: ' + rows.join('; ') + ' ' + JSON.stringify([left, pic])); check(!bad.length, bad.join(' | '));
+});
 // what is big comes in from outside the picture (scene3d.js frameOf: the camera draws back with its steps) and stands whole in it at the end, no leap of the camera
 test('mob-enter', async () => {
   await ensure(); const bad = [], rows = [];

@@ -1038,6 +1038,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - `foe_odd3d.js`: `crawler`, `serpent`, `tentacle`, `fish`, `hopper`, `bird`, `orb`, `lich`; rows `CRAWL`, `SERP`, `TENT`. Snakes: blend headings, never positions, between lying and raised.
     - Look and measure: `node tools/afk-motion/foe.js strips|measure|video OUT zone:foe[,...] [--off=1]` (`e` elite, `r`, `r1` rare); `slidPerMetre` under 0.08 for feet, meaningless for snakes and swimmers. Tests `mob-folk`, `mob-beast`,
       `mob-odd` (20-25 s each).
+  - `octopus3d.js` (AFKOctopus, 2026-12-26): the giant octopus, the Kraken, the Thing Below and the drowned god's herald (DC3D kit 'octopus') in one skinned mesh of our own over DC3D's rig, eight arms twice as long as DC3D's
+    (foe_odd3d.js `tentacle` still steps and strikes, `r.octo.arm` gives an arm its shape). A look is a line in `LOOKS` (colours by brightness, eyes, scars, lights, parts, the sac's size); a zone that gets one needs its line in scene3d
+    `OCTO_ZONE`, a name in `OCTO_NAME` (foe cards: `AFKScene.foePortrait`). Art `art/octopus.js`, made from numbers by `tools/afk-octopus/make.py` (README). No file: DC3D's figure. Test `octopus`.
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"
     (localStorage `depthcrawl-afk-picture`, on by default). The scene is drawn into a target three.js takes for the screen (`isXRRenderTarget`): same programs, same colours. Additive light glows (its alpha adds up
     over 1 in the target): a new sunbeam or coloured patch of light needs `AFKPost.beam(material)`, or the wall under it glows. A solid thing that shines by itself glows through `AFKPost.shine(material, k, own?)`
