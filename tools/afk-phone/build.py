@@ -22,7 +22,7 @@ AFK = os.path.join(HERE, '..', '..', 'afk')
 PACK = 1_900_000      # characters of a pack file
 LOT = 58 * 1024 * 1024
 # script files joined into one: name, first, last (neighbours in index.html, all in the same folder: they find art/ from their own address)
-JOIN = [('townpack', 'trees3d', 'cookery3d'), ('housepack', 'housekit3d', 'house3d')]
+JOIN = [('townpack', 'trees3d', 'cookery3d'), ('housepack', 'housekit3d', 'house3d'), ('foepack', 'foe3d', 'foeskin3d')]
 # recorded motion joined by kind: motion3d.js asks for the pack in place of the single file
 MOTION = {'fights': lambda n: n.startswith(('fight_', 'foe_')), 'trades': lambda n: not n.startswith(('fight_', 'foe_'))}
 MOST = 512              # files of an artifact version

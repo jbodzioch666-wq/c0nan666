@@ -289,7 +289,8 @@
       if (!D3 || !window.AFKScene || !window.AFKScene.available() || !def) return Promise.resolve(null);
       var entry = def.nm, Z = A.zoneById(zoneId), list = def.src !== 'extras' && D3.ROSTERS && D3.ROSTERS[def.roster || (Z && Z.roster)];
       if (list) for (var i = 0; i < list.length; i++) if (list[i].nm === def.nm) { entry = list[i]; break; }
-      return D3.portrait(entry, [240, 180], { background: null }).catch(function () { return null; });
+      // (a foe with a skin of our own, foeskin3d.js; else DC3D's shared portrait)
+      return window.AFKScene.foePortrait(entry, def.nm, [240, 180]).then(function (c) { return c || D3.portrait(entry, [240, 180], { background: null }); }).catch(function () { return null; });
     }
   };
 

@@ -38,6 +38,7 @@
     step: 1,           // the blow's own step
     head: 0,           // the head sunk forward
     twitch: 0,         // jerks of the head
+    loll: 0,           // the head hangs to one side, and rolls with the steps
     hold: null         // a one-handed weapon in the guard: the fist's place [x, y, z] and the weapon's way [x, y, z] (null: the clip's own)
   };
   var SHIELD = { clip: 'fight_warden', blows: ['cut', 'over', 'back'] };
@@ -50,7 +51,7 @@
     bandit: { mass: 0.22, crouch: 0.07, low: 0.05, fidget: 2.4 }, pirate: { mass: 0.32, sway: 1.5, wide: 1.15 }, piratecaptain: { mass: 0.36, sway: 1.3, wide: 1.1, lh: [0.45, -0.5, -0.1] },
     duergar: { mass: 0.45, wide: 1.15, stand: 0.85, long: 0.3, crouch: 0, boots: 0.86 }, warlord: { mass: 0.6 }, deathknight: { mass: 0.55, alive: 0.7 },
     uwight: { mass: 0.4, sway: 1.4, drag: 0.25, lean: 0.05, head: 0.15, alive: 0.8, pace: 1.05, fidget: 5 },
-    mummy: { mass: 0.42, sway: 1.8, drag: 0.6, run: 0.5, lift: 0.6, lean: 0.12, swing: 0.4, rh: [0, 0.2, 0.18], lh: [0.02, -0.08, 0.66], blows: ['grab', 'rake', 'grab', 'rakel'], alive: 0.9, fidget: 5, head: 0.15 },
+    mummy: { mass: 0.5, long: 0.55, crouch: -0.32, low: -0.05, speed: 0.95, pace: 1.12, sway: 2, drag: 0.85, run: 0.15, lift: 0.4, wide: 0.75, lean: 0.03, swing: 0.25, rh: [0.02, 0.1, 0.12], lh: [0.06, -0.3, 0.62], blows: ['grab', 'rake', 'grab', 'rakel'], alive: 0.8, fidget: 6, head: 0.12, loll: 1 },
     uzombie: { mass: 0.45, sway: 2, drag: 0.8, run: 0.4, lift: 0.6, lean: 0.2, swing: 0.4, rh: [0, 0.18, 0.15], lh: [0.05, -0.2, 0.62], blows: ['grab', 'rake', 'rakel'], fidget: 5, head: 0.2 },
     thrall: { mass: 0.35, sway: 1.7, drag: 0.4, lean: 0.18, blows: ['rake', 'grab', 'rakel'], twitch: 0.8, head: 0.12 },
     cultist: { mass: 0.25, run: 0.45, swing: 0.5, sway: 0.6, lift: 0.7, alive: 0.9 }, cultpriest: { mass: 0.3, run: 0.3, swing: 0.4, sway: 0.5, lift: 0.6, alive: 0.9 },
@@ -264,7 +265,7 @@
     K.hq.fromArray(gd.hq); K.tq.fromArray(gd.tq); K.nq.fromArray(gd.nq); if (w > 0) { K.hq.slerp(K.q1.fromArray(p.hq), w); K.tq.slerp(K.q1.fromArray(p.tq), w); K.nq.slerp(K.q1.fromArray(p.nq), w); }
     var cp = Y.lean + b2 * 0.022 * k, cy = Math.sin(lif * 0.83 - 0.5) * 0.03 * k, cr = -sw * 0.014 * k, np = Y.head * 0.6 - Y.lean * 0.7 - b2 * 0.015 * k, ny = 0, nr = 0, rz = 0, ry = 0, lz = 0, ly = b2 * 0.014 * k, fx = 0, bk = 0;
     // (now and then it looks elsewhere for a moment, a nervous one jerks)
-    if (dt > 0) { M.tw -= dt; if (M.tw <= 0) { M.tw = Y.twitch ? (0.5 + 1.6 * Math.random()) / Y.twitch : 2 + 4 * Math.random(); M.lookTo = Math.random() < 0.45 ? 0 : (Math.random() - 0.5) * (Y.twitch ? 0.6 : 0.4); } M.look += (M.lookTo * (1 - M.act) * (1 - m) - M.look) * (1 - Math.exp(-dt / (Y.twitch ? 0.05 : 0.2))); } ny += M.look; nr += M.look * 0.25 * Y.twitch;
+    if (dt > 0) { M.tw -= dt; if (M.tw <= 0) { M.tw = Y.twitch ? (0.5 + 1.6 * Math.random()) / Y.twitch : 2 + 4 * Math.random(); M.lookTo = Math.random() < 0.45 ? 0 : (Math.random() - 0.5) * (Y.twitch ? 0.6 : 0.4); } M.look += (M.lookTo * (1 - M.act) * (1 - m) - M.look) * (1 - Math.exp(-dt / (Y.twitch ? 0.05 : 0.2))); } ny += M.look; nr += M.look * 0.25 * Y.twitch + Y.loll * (0.2 + 0.05 * Math.sin(lif * 0.43) + 0.16 * m * Math.sin(M.ph * 6.283 + 0.9)) * (1 - 0.5 * M.act);
     if (m > 0) {
       var ph = M.ph - Math.floor(M.ph), a = AM.sample(M.W, ph, W0), b = AM.sample(M.J, ph, W1), ru = M.run, X = function (n, c) { return a[n][c] + (b[n][c] - a[n][c]) * ru; }, sy = Y.sway, lame = Y.drag * Math.sin(ph * 6.283 + 0.6);
       K.q1.identity(); K.hq.slerp(euler(K.q2, X('hr', 0) + Y.bow * 0.3, X('hr', 1), X('hr', 2) * sy), m * 0.85); K.cq.copy(K.hq).invert().multiply(euler(K.q2, X('tr', 0) + Y.bow, X('tr', 1), X('tr', 2) * sy + lame * 0.14)); K.tq.slerp(K.cq, m * 0.85);
