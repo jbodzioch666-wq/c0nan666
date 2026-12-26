@@ -1545,7 +1545,6 @@ REGIONS.afkHunt = {
 /* (Depthcrawl AFK, v2) zones that share a region get a place of their own: the region's diorama in the zone's tint, air and hazard.
    afk_<zone> = { base region, tint (stone, earth, bark), leaf (leaves, grass), look (fog) }; the hazard is the base region's. */
 const AFK_ZONES = {
-  saltmarrow: { base: 'swamp', name: 'Saltmarrow Coast', tint: [1.35, 1.22, 1.0], leaf: [1.15, 1.0, 0.68], look: { fog: 0x39424a, near: 6, far: 26 } },
   thornwild: { base: 'beast', name: 'Thornwild Deeps', tint: [0.72, 0.78, 0.7], leaf: [0.55, 0.72, 0.5], look: { fog: 0x050d08, near: 3, far: 15 } },
   necropolis: { base: 'desert', name: 'The Sun-Drowned Necropolis', tint: [0.74, 0.7, 0.66], look: { fog: 0x100a06, near: 3, far: 15 } },
   wyrmspine: { base: 'tundra', name: 'Wyrmspine Heights', tint: [0.66, 0.6, 0.55], look: { fog: 0x24211e, near: 5, far: 22 } },
@@ -1872,7 +1871,7 @@ function create(o) {
     cur = { key, reg, root, anims: [], hzAnims: [], bins: {}, objects: 0, t0: performance.now(), ms: 0, maxStep: 0, compileMs: 0, done: false, token: ++token };
     const K = kit(cur);
     // (the build, then the region's hazard laid over it in a group of its own; a hazard that fails leaves the place standing)
-    const hz = HAZARDS[key], c = cur;
+    const hz = reg.hazard || HAZARDS[key], c = cur;   // (Depthcrawl AFK: a place may bring its own)
     const all = function* () {
       yield* reg.build(K); if (!hz) return;
       const g = new T.Group(); g.name = 'idle:hazard'; g.visible = HZ.value > 0; root.add(g); c.hz = g; c.into = g;

@@ -67,7 +67,7 @@
     cultist:   { hemi: [0xd0c4e4, 0x140c1c, 0.56], key: [0xe8d0ff, 1.1],  rim: [0xa070ff, 1.15], torch: 0.7 }
   };
   // the zone variants: their own light
-  LIGHT.afk_saltmarrow = { hemi: [0xe0e8ee, 0x2a2a26, 0.78], key: [0xfff4e0, 1.35], rim: [0xa8c8e0, 0.9], torch: 0.1 };
+  LIGHT.afk_saltmarrow = { hemi: [0xd2dde6, 0x3a3834, 0.62], key: [0xfff0dc, 1.3], rim: [0xc0d4e2, 1.05], torch: 0.05, sun: 0.95 };
   LIGHT.afk_thornwild = { hemi: [0xb8d8b0, 0x0c140a, 0.6], key: [0xe8f4c0, 1.15], rim: [0x70c070, 1.1], torch: 0.15 };
   LIGHT.afk_necropolis = { hemi: [0xd8c8b0, 0x1a1008, 0.5], key: [0xffc888, 1.3], rim: [0xd8a060, 0.9], torch: 1.4 };
   LIGHT.afk_wyrmspine = { hemi: [0xe0e0e8, 0x2a2620, 0.78], key: [0xfff0d8, 1.35], rim: [0xc0c8e0, 0.9], torch: 0.1 };
