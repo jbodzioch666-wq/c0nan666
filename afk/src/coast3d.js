@@ -7,6 +7,8 @@
  *                              o.glsl: the place's own shore in place of SHORE (the four functions and constants named there, and nothing else, know where the land is); o.sea: colours (SEA)
  *   AFKCoast.GLSL(shore)       the text all of them share: sky(dir), haze(), the breakers, the swash; its clock is one uniform (CLOCK), stopped with the scene's
  *   AFKCoast.CLOCK.add         (to look at a moment) seconds the sea is ahead of the scene's clock
+ *   AFKCoast.flood             the sea come up over the fighting ground, here and at Brinewrack (scene3d.js decides when: SHALLOWS). k 0..1 how far it is in, wet 0..1 how wet it left the
+ *                              ground, `to` where k is going; step(dt), snap(k), at(x, z) the surface's height there, body(i, ...) what stands in it: foam and rings round it
  *   AFKCoast.kit               its hand tools for boards, spars, ropes and noise, for other places' files
  *   AFKCoast.info()            (tests) { t, front: how far up the beach the water stands before the hero, crest: where the nearest breaker is }
  *
@@ -37,6 +39,41 @@
     const float TIDE = -0.1202;
   `;   // (TIDE: the bed at s 0.3)
 
+  // ------------------------------------------------------------------ the flood: the sea runs up over the fighting ground and stays, knee-deep. FLOOD.at says in JS what flood() says to the card: change both
+  // uFd: how far it is in (0: not at all), how wet it left the ground, its depth, its share of the way (1 coming, 0 going). uBd, uBe: what stands in it (x, z, how it stirs, how fast it goes; half its length and width at the waterline, its way)
+  const V4 = () => new window.THREE.Vector4(), NB = 4, LEVEL = 0.18;
+  const FLOOD = { k: 0, to: 0, wet: 0, run: 0, u: { uFd: { value: V4() }, uBd: { value: [] }, uBe: { value: [] } }, LEVEL, N: NB,
+    snap(k) { this.k = this.to = k; this.wet = k; this.run = 0; this.put(); },
+    step(dt) { const d = this.to - this.k; if (d > 0) this.k = Math.min(1, this.k + dt / 2.3 * (this.k > 0.55 ? 2 : 1)); else if (d < 0) this.k = Math.max(0, this.k - dt / (this.k > 0.6 ? 0.9 : 2.6)); this.run += ((d ? 1 : 0) - this.run) * (1 - Math.exp(-dt * 3)); this.wet = this.k > 0 ? Math.max(this.wet, Math.min(1, this.k * 3)) : Math.max(0, this.wet - dt / 26); for (const s of SP) s.z += dt; this.put(); },
+    put() { if (this.drops) this.drops.visible = this.k > 0 && SP.some((s) => s.z < 1.4); this.u.uFd.value.set(this.k, this.wet, LEVEL, this.run); if (this.mesh) this.mesh.geometry.setDrawRange(0, this.k > 0 ? Infinity : this.dry); },
+    at(x, z) { const k = this.k, t = CLOCK.value, d = mix(-2.7, 14, k) + 0.22 * Math.sin(x * 0.9 + 0.5) + 0.12 * Math.sin(x * 2.3 + 1) + 0.05 * Math.sin(x * 5.1 + 2) - z; if (k <= 0 || d <= 0) return 0;
+      const c = (1 - Math.exp(-d / 0.8)) * sm(0, 0.5, k); return c * (LEVEL + 0.014 * Math.sin(t * 0.98) + 0.011 * Math.sin(z * 2.7 - t * 2.3 + 0.9 * Math.sin(x * 0.8)) + 0.007 * Math.sin(z * 5.3 + x * 2.1 - t * 3.4)); },
+    body(i, x, z, a, b, yaw, stir, speed) { this.u.uBd.value[i].set(x, z, stir || 0, speed || 0); this.u.uBe.value[i].set(a, b, Math.cos(yaw || 0), Math.sin(yaw || 0)); },
+    none(i) { this.u.uBd.value[i].set(0, 900, 0, 0); } };
+  for (let i = 0; i < NB; i++) { FLOOD.u.uBd.value.push(V4()); FLOOD.u.uBe.value.push(V4().set(0.1, 0.1, 1, 0)); FLOOD.none(i); }
+  const FLUID = `
+    uniform vec4 uFd; float gLift;
+    // x its height over the ground, y how far behind its front, z 0..1 how much of it is there
+    vec3 flood(vec2 p) {
+      float d = mix(-2.7, 14.0, uFd.x) + 0.22*sin(p.x*0.9 + 0.5) + 0.12*sin(p.x*2.3 + 1.0) + 0.05*sin(p.x*5.1 + 2.0) - p.y; if (uFd.x <= 0.0 || d <= 0.0) return vec3(0.0, d, 0.0);
+      float c = (1.0 - exp(-d/0.8))*smoothstep(0.0, 0.5, uFd.x); return vec3(c*(uFd.z + 0.014*sin(uT*0.98) + 0.011*sin(p.y*2.7 - uT*2.3 + 0.9*sin(p.x*0.8)) + 0.007*sin(p.y*5.3 + p.x*2.1 - uT*3.4)), d, c);
+    }
+    // laid on a sea whose tide stands at tide where the shore's s is over 0; it is lost in the swell far out
+    float raised(float y, float b, float s, float tide, vec2 p) { gLift = 0.0; if (uFd.x <= 0.0) return y; vec3 f = flood(p); if (f.y <= 0.0) return y; gLift = (f.x - f.z*tide*smoothstep(-0.2, 0.8, s))*smoothstep(-18.0, -5.0, p.y); return max(y, b) + gLift; }
+  `;
+  // the foam round what stands in it, its rings and its wake; q: the slope they give the water
+  const STIR = `
+    uniform vec4 uBd[${NB}], uBe[${NB}];
+    float stir(vec2 p, vec3 W, float fine, float net, inout vec2 q, inout float way) {
+      // way: how far the look goes through the water before it meets the bottom, or one of these: what is near under the surface is seen, what is deep is lost
+      float cov = 0.0; for (int i = 0; i < ${NB}; i++) { vec2 v = p - uBd[i].xy; if (dot(v, v) > 12.0) continue; vec4 b = uBe[i]; vec2 r = vec2(v.x*b.z - v.y*b.w, v.x*b.w + v.y*b.z), e = r/b.xy; float k = max(length(e), 1e-3), d = (k - 1.0)*length(r)/k, st = uBd[i].z, sp = uBd[i].w, j = d + 0.05*(fine - 0.5);
+        { vec2 g = vec2(W.x*b.z - W.z*b.w, W.x*b.w + W.z*b.z)/(b.xy*1.25), f = r/(b.xy*1.25); float A = dot(g, g), B = dot(f, g), D = B*B - A*(dot(f, f) - 1.0); if (D > 0.0) { float t = max(0.0, (-B - sqrt(D))/A); if (-B + sqrt(D) > 0.0) way = mix(way, min(way, t), smoothstep(0.0, 0.5, D/A)); } }
+        cov = max(cov, smoothstep(0.05 + 0.26*st, 0.0, j)*(0.52 + 0.5*st)); cov = max(cov, smoothstep(0.35 + 0.5*st, 0.0, d)*(0.12 + 0.6*st));
+        q += v/max(length(v), 0.02)*sin(d*30.0 - uT*7.5 + 2.0*net)*exp(-max(d, 0.0)*4.0)*smoothstep(-0.03, 0.05, d)*(0.10 + 0.34*st);
+        // (its wake: two lines that part behind it, the water between them churned)
+        if (sp > 0.02) { float bx = r.x + b.x*0.8, w = abs(r.y) - 0.30*bx - 0.03; cov = max(cov, sp*step(0.0, bx)*exp(-max(bx, 0.0)*0.75)*(0.95*exp(-w*w/(0.0018 + 0.003*max(bx, 0.0))) + 0.55*smoothstep(0.0, -0.08, w))); q.y += sign(r.y)*sp*0.30*exp(-w*w/0.012)*step(0.0, bx)*exp(-bx*0.6); } }
+      return cov; }
+  `;
   const SEA = { deep: [0.022, 0.044, 0.043], shallow: [0.10, 0.135, 0.115], glow: [0.10, 0.165, 0.135], foam: [0.60, 0.63, 0.62] };
   const GLSL = (shore) => `
     uniform float uT; uniform sampler2D uN;
@@ -44,6 +81,7 @@
     float sq(float x) { return x*x; } float dt(float x) { return clamp(x, 0.0, 1.0); }
     float h1(float n) { return fract(sin(n*12.9898 + 4.1)*43758.5453); }
     ${shore || SHORE}
+    ${FLUID}
     // the sky: a lid of cloud drawn out toward the horizon, one gap in it with the light behind. soft 0..1: as a rough sea gives it back
     vec3 sky(vec3 d, float soft) {
       float y = max(d.y, 0.0), az = atan(d.x, -d.z);
@@ -87,7 +125,7 @@
     // the surface: x its height, y the water over the bed
     vec2 water(vec2 p) {
       float s = seaward(p), b = bed(s), f = swash(p.x).x, e = s + f, y = TIDE + swell(p, s)*smoothstep(-0.35, 0.5, s), sheet = b + 0.034*sqrt(max(e, 0.0));
-      y = max(mix(sheet, y, smoothstep(0.0, 0.7, e)), sheet - 0.0*b); return vec2(e < 0.0 ? b - 0.02 : y, e < 0.0 ? 0.0 : y - b);
+      y = max(mix(sheet, y, smoothstep(0.0, 0.7, e)), sheet - 0.0*b); if (uFd.x > 0.0) { y = raised(e < 0.0 ? b - 0.02 : y, b, s, TIDE, p); return vec2(y, max(0.0, y - b)); } gLift = 0.0; return vec2(e < 0.0 ? b - 0.02 : y, e < 0.0 ? 0.0 : y - b);
     }
   `;
 
@@ -141,9 +179,29 @@
 
   // ------------------------------------------------------------------ the sky, its horizon the sea's
   function sky(K, o) {
-    const T = K.T, m = new T.ShaderMaterial({ uniforms: { uT: CLOCK, uN: { value: K.coast.noise } }, side: T.BackSide, depthWrite: false, fog: false,
+    const T = K.T, m = new T.ShaderMaterial({ uniforms: { ...FLOOD.u, uT: CLOCK, uN: { value: K.coast.noise } }, side: T.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix*vec4(mat3(viewMatrix)*position, 1.0); gl_Position = p.xyww; }', fragmentShader: GLSL(o && o.glsl) + 'varying vec3 vD; void main() { gl_FragColor = vec4(sky(normalize(vD), 0.0), 1.0);' + END + '}' });
     const me = new T.Mesh(new T.SphereGeometry(60, 48, 24), m); me.renderOrder = -20; me.frustumCulled = false; me.name = 'coast:sky'; K.add(me, { receive: false }); return me;
+  }
+
+  // more rows of a sea's sheet, over the land toward us: the last of its triangles, drawn only while the flood is in (P: its points, I: its triangles, rows of nx + 1)
+  function shoal(P, I, nx, z0, cx, w) {
+    const Z = [z0]; for (let z = z0, d = 0.07; z < 8.5;) { if (z > 1.8) d *= 1.09; z += d; Z.push(z); } const n0 = P.length / 3, F = new Float32Array(P.length + Z.length * (nx + 1) * 3); F.set(P); FLOOD.dry = I.length;
+    Z.forEach((z, j) => { for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, k = (n0 + j * (nx + 1) + i) * 3; F[k] = cx + w * u * (0.62 + 0.38 * u * u); F[k + 2] = z; if (j && i) { const a = n0 + j * (nx + 1) + i; I.push(a - 1, a, a - nx - 2, a, a - nx - 1, a - nx - 2); } } }); return F;
+  }
+  function flooded(K, me) { FLOOD.mesh = me; FLOOD.put(); splash(K, me.name.split(':')[0]); }
+
+  // ------------------------------------------------------------------ water thrown up where something breaks the surface: a ragged crown of it, fine drops, a breath of mist. No memory either: SP[i] is where, how long ago, how hard
+  const SP = [0, 1, 2].map(() => V4().set(0, 900, 9, 0)); FLOOD.splash = function (x, z, k) { const i = this.sp = ((this.sp || 0) + 1) % 3; SP[i].set(x, z, 0, k); };
+  function splash(K, place) {
+    const T = K.T, each = 260, n = each * 3, R = rnd(91), P = new Float32Array(n * 3), A = new Float32Array(n * 4); for (let i = 0; i < n; i++) { P[i * 3] = Math.floor(i / each); for (let k = 0; k < 4; k++) A[i * 4 + k] = R(); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aR', new T.BufferAttribute(A, 4)); const px = { value: 600 };
+    const m = new T.ShaderMaterial({ uniforms: { uN: { value: K.coast.noise }, uPx: px, uSp: { value: SP } }, transparent: true, depthWrite: false, fog: false,
+      vertexShader: `uniform vec4 uSp[3]; uniform float uPx; attribute vec4 aR; varying float vA; varying vec3 vQ; void main() { vec4 S = uSp[int(position.x + 0.5)]; float mist = step(0.86, aR.w), dur = (0.45 + 0.5*aR.y)*mix(1.0, 1.25, mist), t = S.z, u = t/dur, a = aR.x*6.2832, k = S.w; vec3 p = vec3(0.0, -50.0, 0.0); vA = 0.0;
+          if (u < 1.0) { float o = 0.06 + 0.12*aR.z, up = (0.7 + 1.5*aR.z*aR.z)*mix(1.0, 0.45, mist)*k; p = vec3(S.x + cos(a)*(o + t*(0.22 + 0.42*aR.y))*k*1.5, ${LEVEL.toFixed(2)} + up*t - mix(2.6, 0.9, mist)*t*t, S.y + sin(a)*(o + t*(0.22 + 0.42*aR.y))*k*0.8); vA = smoothstep(0.0, 0.10, u)*(1.0 - u*u)*mix(0.80, 0.42, mist)*smoothstep(${(LEVEL - 0.05).toFixed(2)}, ${(LEVEL + 0.02).toFixed(2)}, p.y); }
+          vQ = vec3(aR.xz*7.0, mist); vec4 v = viewMatrix*vec4(p, 1.0); gl_Position = projectionMatrix*v; gl_PointSize = clamp(mix((0.008 + 0.026*aR.y*aR.y*aR.y)*(1.0 + 0.5*u), 0.20 + 0.30*u, mist)*k*uPx/max(0.4, -v.z), 1.0, 140.0); }`,
+      fragmentShader: 'uniform sampler2D uN; varying float vA; varying vec3 vQ; void main() { float r = length(gl_PointCoord - 0.5)*2.0, n = texture2D(uN, gl_PointCoord*mix(0.10, 0.20, vQ.z) + vQ.xy).g, a = vA*(1.0 - smoothstep(0.2, 1.0, r + 0.9*(0.5 - n))); if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.50, 0.545, 0.55)*(0.72 + 0.5*n), a);' + END + '}' });
+    const me = new T.Points(g, m); me.frustumCulled = false; me.renderOrder = 4; me.name = place + ':spatter'; me.onBeforeRender = (r, s, c) => { const h = r.getRenderTarget() ? r.getRenderTarget().height : r.domElement.height; px.value = h / (2 * Math.tan((c.fov || 30) * PI / 360)); }; K.add(me, { receive: false }); me.visible = false; FLOOD.drops = me;
   }
 
   // ------------------------------------------------------------------ the sea: one sheet from the beach to the horizon, its rows close together where the waves break
@@ -151,18 +209,18 @@
   function sea(K, o) {
     o = o || {}; const T = K.T, c = Object.assign({}, SEA, o.sea), Z = [], nx = K.q.density >= 1 ? 210 : 140, z0 = o.near === undefined ? -1.05 : o.near; for (let z = z0, d = 0.045; z > -128;) { Z.push(z); if (z < -6.5) d *= z < -9.5 ? 1.09 : 1.03; z -= d; } Z.push(-128);
     const P = new Float32Array(Z.length * (nx + 1) * 3), I = []; Z.forEach((z, j) => { const w = 9 + Math.max(0, -z - 4) * 1.25; for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, k = (j * (nx + 1) + i) * 3; P[k] = (o.cx === undefined ? 0.8 : o.cx) + w * u * (0.62 + 0.38 * u * u); P[k + 1] = 0; P[k + 2] = z; if (j && i) { const a = j * (nx + 1) + i; I.push(a - 1, a - nx - 2, a, a, a - nx - 2, a - nx - 1); } } });
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(I); const V = (a) => ({ value: new T.Vector3(...a) }), rk = []; for (let i = 0; i < 10; i++) { const r = (o.rocks || [])[i]; rk.push(new T.Vector3(...(r || [0, 900, 0.1]))); }
-    const m = new T.ShaderMaterial({ uniforms: { uT: CLOCK, uN: { value: K.coast.noise }, uC: { value: K.coast.chop }, uDeep: V(c.deep), uShal: V(c.shallow), uGlow: V(c.glow), uFoam: V(c.foam), uRk: { value: rk } }, transparent: true, depthWrite: true, fog: false, extensions: { derivatives: true },
+    const g = new T.BufferGeometry(), F = shoal(P, I, nx, z0, o.cx === undefined ? 0.8 : o.cx, 9); g.setAttribute('position', new T.BufferAttribute(F, 3)); g.setIndex(I); const V = (a) => ({ value: new T.Vector3(...a) }), rk = []; for (let i = 0; i < 10; i++) { const r = (o.rocks || [])[i]; rk.push(new T.Vector3(...(r || [0, 900, 0.1]))); }
+    const m = new T.ShaderMaterial({ uniforms: { ...FLOOD.u, uT: CLOCK, uN: { value: K.coast.noise }, uC: { value: K.coast.chop }, uDeep: V(c.deep), uShal: V(c.shallow), uGlow: V(c.glow), uFoam: V(c.foam), uRk: { value: rk } }, transparent: true, depthWrite: true, fog: false, extensions: { derivatives: true },
       vertexShader: GLSL(o.glsl) + `varying vec3 vP; varying vec3 vS; varying float vH;
-        void main() { vec2 p = position.xz; vec2 w = water(p); float e = 0.05, a = water(p + vec2(e, 0.0)).x, b = water(p + vec2(0.0, e)).x;
-          vec2 n = vec2(texture2DLod(uN, p*vec2(0.55, 0.8) + vec2(0.0, uT*0.05), 1.0).g, 0.0); vH = w.x - TIDE; vS = vec3((w.x - a)/e, w.y, (w.x - b)/e);
+        void main() { vec2 p = position.xz; vec2 w = water(p); float lift = gLift, e = 0.05, a = water(p + vec2(e, 0.0)).x, b = water(p + vec2(0.0, e)).x;
+          vec2 n = vec2(texture2DLod(uN, p*vec2(0.55, 0.8) + vec2(0.0, uT*0.05), 1.0).g, 0.0); vH = w.x - TIDE - lift; vS = vec3((w.x - a)/e, w.y, (w.x - b)/e);
           vP = vec3(p.x, w.x + (n.x - 0.5)*0.09*smoothstep(0.05, 0.2, vH), p.y); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.0); }`.replace(/texture2DLod/g, 'textureLod'),
-      fragmentShader: GLSL(o.glsl) + `uniform sampler2D uC; uniform vec3 uDeep, uShal, uGlow, uFoam, uRk[10]; varying vec3 vP, vS; varying float vH;
+      fragmentShader: GLSL(o.glsl) + STIR + `uniform sampler2D uC; uniform vec3 uDeep, uShal, uGlow, uFoam, uRk[10]; varying vec3 vP, vS; varying float vH;
         void main() {
-          vec2 p = vP.xz; float s = seaward(p), b = bed(s), l = length(vP - cameraPosition), far = smoothstep(6.0, 40.0, l); vec2 sw = s < 1.3 ? swash(p.x) : vec2(-0.3, 0.0); float e = s + sw.x + 0.05*(texture2D(uN, p*0.9).g - 0.5); if (e < 0.0) discard;
+          vec2 p = vP.xz; float s = seaward(p), b = bed(s), l = length(vP - cameraPosition), far = smoothstep(6.0, 40.0, l); vec2 sw = s < 1.3 ? swash(p.x) : vec2(-0.3, 0.0); float e = s + sw.x + 0.05*(texture2D(uN, p*0.9).g - 0.5), fd = -1.0, fl = 0.0, dry = 1.0; if (uFd.x > 0.0) { vec3 f = flood(p); fd = f.y + 0.30*(texture2D(uN, p*0.7).g - 0.5); fl = f.z*smoothstep(0.0, 0.4, fd); dry = 1.0 - smoothstep(0.0, 0.5, fd); } if (e < 0.0 && fd < 0.0) discard;
           float th = max(vP.y - b, 0.0);
           // the slope: the wave's own, and the chop on it, running in
-          vec4 c1 = texture2D(uC, p*vec2(0.30, 0.42) + vec2(0.006, 0.055)*uT), c2 = texture2D(uC, p*vec2(0.83, 1.07) + vec2(-0.03, 0.10)*uT), c3 = texture2D(uC, p*0.055 + vec2(0.004, 0.009)*uT); vec2 q = (c1.rg - 0.5)*0.75 + (c2.ba - 0.5)*0.5 + (c3.rg - 0.5)*0.55*smoothstep(4.0, 20.0, l); q *= smoothstep(0.0, 0.10, th)*(0.42 + 0.2*far);
+          vec4 c1 = texture2D(uC, p*vec2(0.30, 0.42) + vec2(0.006, 0.055)*uT), c2 = texture2D(uC, p*vec2(0.83, 1.07) + vec2(-0.03, 0.10)*uT), c3 = texture2D(uC, p*0.055 + vec2(0.004, 0.009)*uT); vec2 q = (c1.rg - 0.5)*0.75 + (c2.ba - 0.5)*0.5 + (c3.rg - 0.5)*0.55*smoothstep(4.0, 20.0, l); q *= smoothstep(0.0, 0.10, th)*(0.42 + 0.2*far); vec2 qs = vec2(0.0); vec3 W0 = (vP - cameraPosition)/l; float way = th/max(0.12, -W0.y), cs = fl > 0.0 && p.y > -3.5 ? stir(p, W0, texture2D(uN, p*2.6 + vec2(0.0, uT*0.13)).g, texture2D(uN, p*0.42).b, qs, way)*fl : 0.0; q += qs*fl;
           vec3 N = normalize(vec3(vS.x + q.x, 1.0, vS.z + q.y)), W = (vP - cameraPosition)/l;
           // the foam: on the breaking crest, behind it as a net that thins out, round what stands in the water, along the edge that runs up the beach
           vec2 fp = p + vec2(0.0, uT*0.10); float ln = texture2D(uN, fp*0.42).b, lf = texture2D(uN, fp*1.13 + 0.3).b, la = mix(ln, lf, 0.45), fine = texture2D(uN, p*2.6 + vec2(0.0, uT*0.13)).g, cov = 0.0, thick = 0.0, k0 = floor(uT/PER), gl = 0.0;
@@ -172,26 +230,27 @@
             gl += (1.0 - br)*smoothstep(4.5, 2.4, sc)*exp(-sq((d + 0.03)/0.14));
             // (the lip: white first where it curls over)
             cov = max(cov, smoothstep(sb + 0.95, sb + 0.15, sc)*exp(-sq((d - 0.02)/0.05))*0.9); }
-          float up = sw.y; cov = max(cov, (0.30 + 0.62*up)*smoothstep(0.42 + 0.35*up, 0.0, e)); cov = max(cov, (0.25 + 0.75*up)*smoothstep(0.07, 0.015, e)*1.1);
-          cov = max(cov, 0.42*smoothstep(0.9, -0.3, s)*(0.35 + 0.65*up));
+          if (fl > 0.0) { cov *= mix(1.0, 0.62, fl*smoothstep(0.5, -0.6, s)); gl *= 1.0 - fl; cov = max(cov, cs); float run = uFd.w; cov = max(cov, (0.25 + 0.85*run)*smoothstep(0.9, 0.0, fd)); cov = max(cov, run*0.62*exp(-max(fd, 0.0)/2.4)); cov = max(cov, 0.42*smoothstep(0.42, 0.72, texture2D(uN, p*0.11 + vec2(0.0, -uT*0.012)).r)*smoothstep(0.6, -0.4, s)); }
+          float up = sw.y; if (dry > 0.0) { cov = max(cov, dry*(0.30 + 0.62*up)*smoothstep(0.42 + 0.35*up, 0.0, e)); cov = max(cov, dry*(0.25 + 0.75*up)*smoothstep(0.07, 0.015, e)*1.1);
+          cov = max(cov, dry*0.42*smoothstep(0.9, -0.3, s)*(0.35 + 0.65*up)); }
           if (s < 3.5 || l > 20.0) for (int i = 0; i < 10; i++) { float d = length((p - uRk[i].xy)*vec2(1.0, 1.25)) - uRk[i].z, w = 0.06 + 0.05*l*0.12; cov = max(cov, smoothstep(w*5.0, 0.0, d)*(0.66 + 0.3*sin(uT*0.9 + p.x*1.3 + float(i)))); }
           // white horses far out
           float wh = texture2D(uN, p*vec2(0.021, 0.075) + vec2(0.0, uT*0.008)).g*0.6 + texture2D(uN, p*vec2(0.006, 0.013) + vec2(0.0, uT*0.002)).r*0.4; cov = max(cov, smoothstep(0.70, 0.80, wh)*smoothstep(4.0, 9.0, s)*0.95*(1.0 - 0.45*far));
           float foam = smoothstep(1.0 - cov, 1.0 - cov + 0.24, la + 0.10*(fine - 0.5))*smoothstep(0.02, 0.1, cov); foam = clamp(max(foam*mix(0.88, 1.0, thick), thick*1.25*(0.72 + 0.5*fine)), 0.0, 1.0);
           // light: the sky given back, the water's own green where the light comes through a thin wave
           float nv = dt(dot(N, -W)), fr = 0.02 + 0.98*pow(1.0 - nv, 5.0); fr *= mix(1.0, 0.62, far); vec3 R = reflect(W, N); R.y = abs(R.y) + 0.02 + 0.13*far; R = normalize(R); vec3 sk = sky(R, 0.35 + 0.3*far);
-          float clear = exp(-th*2.6/max(0.12, -W.y)); vec3 body = mix(uDeep, uShal, clamp(exp(-th*3.2)*0.75 + 0.45*smoothstep(3.0, 0.2, s), 0.0, 1.0)); body += uGlow*(clamp(gl, 0.0, 1.0)*0.75*(0.6 + 0.8*c1.r) + 0.35*smoothstep(0.08, 0.26, vH))*(0.55 + 0.45*max(-W.y*3.0, 0.0));
-          float fl = 0.60 + 0.34*N.y + 0.30*(fine - 0.5) + 0.22*(la - 0.5) + 0.25*max(0.0, N.z)*0.5; fl *= mix(1.0, 0.86 + 0.28*smoothstep(-0.02, 0.2, vH), thick); vec3 fc = uFoam*fl;
+          float clear = exp(-way*mix(2.6, 4.6, fl)); vec3 body = mix(uDeep, uShal, clamp(exp(-th*3.2)*0.75 + 0.45*smoothstep(3.0, 0.2, s), 0.0, 1.0)); body = mix(body, vec3(0.062, 0.071, 0.058)*(0.75 + 0.5*c1.g), 0.85*fl*smoothstep(2.0, -0.5, s)); body += uGlow*(clamp(gl, 0.0, 1.0)*0.75*(0.6 + 0.8*c1.r) + 0.35*smoothstep(0.08, 0.26, vH))*(0.55 + 0.45*max(-W.y*3.0, 0.0));
+          float li = 0.60 + 0.34*N.y + 0.30*(fine - 0.5) + 0.22*(la - 0.5) + 0.25*max(0.0, N.z)*0.5; li *= mix(1.0, 0.86 + 0.28*smoothstep(-0.02, 0.2, vH), thick); vec3 fc = uFoam*li;
           float a0 = 1.0 - (1.0 - fr)*clear; vec3 col = (sk*fr + body*(1.0 - fr)*(1.0 - clear))/max(a0, 0.001); float A = mix(a0, 1.0, foam); col = mix(col*a0, fc, foam)/max(A, 0.001);
-          A *= smoothstep(0.0, 0.035, e); col = haze(col, vP, 0.0095); gl_FragColor = vec4(col, A);` + END + '}' });
-    const me = new T.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 1; me.name = 'coast:sea'; K.add(me, { receive: false }); return me;
+          A *= smoothstep(0.0, 0.035, max(e, fd)); col = haze(col, vP, 0.0095); gl_FragColor = vec4(col, A);` + END + '}' });
+    const me = new T.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 1; me.name = 'coast:sea'; flooded(K, me); K.add(me, { receive: false }); return me;
   }
 
   // ------------------------------------------------------------------ spray: thrown up where a wave breaks, blown back off its lip
   function spray(K, o) {
     o = o || {}; const T = K.T, n = K.n(o.n || 900), R = rnd(77), A = new Float32Array(n * 4), P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { P[i * 3] = -7 + 16 * R(); P[i * 3 + 1] = R(); P[i * 3 + 2] = i % 3; for (let k = 0; k < 4; k++) A[i * 4 + k] = R(); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aR', new T.BufferAttribute(A, 4)); const px = { value: 600 };
-    const m = new T.ShaderMaterial({ uniforms: { uT: CLOCK, uN: { value: K.coast.noise }, uPx: px }, transparent: true, depthWrite: false, fog: false,
+    const m = new T.ShaderMaterial({ uniforms: { ...FLOOD.u, uT: CLOCK, uN: { value: K.coast.noise }, uPx: px }, transparent: true, depthWrite: false, fog: false,
       vertexShader: GLSL(o.glsl) + `attribute vec4 aR; uniform float uPx; varying float vA; void main() { float k = floor(uT/PER) + position.z, x = position.x, sb = breaks(k, x), t = (-C*tau(k, x));
           float born = sb + 0.25 - 1.9*aR.x, life = (born - t)/C/(0.5 + 0.6*aR.y); vA = 0.0; vec3 p = vec3(x, 0.0, -90.0);
           if (life > 0.0 && life < 1.0) { float a = life*(0.5 + 0.6*aR.y), z = edge(x) - born + 0.03; p = vec3(x + (aR.z - 0.4)*0.35*a, TIDE + 0.2 + (0.55 + 0.75*aR.w*aR.w)*a - 1.5*a*a, z + (0.5 - aR.z*0.6)*a); vA = (1.0 - life)*smoothstep(0.0, 0.12, life)*(0.35 + 0.65*aR.w); }
@@ -333,7 +392,7 @@
     const T = K.T, S = yield* shinglePix(), A = texOf(T, S.col, S.n, true, 6), B = texOf(T, S.nrm, S.n, false, 4); K.upload(A); yield; K.upload(B); yield;
     const g = new T.PlaneGeometry(1, 1, 150, 110), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i) * 2, v = 0.5 - P.getY(i), x = 0.8 + 26 * u * (0.45 + 0.55 * u * u), z = -9.5 + 33.5 * (v < 0.72 ? v * 0.42 / 0.72 : 0.42 + (v - 0.72) * 0.58 / 0.28); P.setXYZ(i, x, ground(x, z) + (z > 0.9 || z < -1.5 || x < -2.3 || x > 3.4 ? 0.02 * (fb(x * 0.9, 1, z * 0.9, 2) - 0.375) * Math.min(1, Math.max(0, z - 0.9, -1.5 - z, -2.3 - x, x - 3.4) * 2) : 0), z); } g.computeVertexNormals(); g.computeBoundingSphere(); yield;
     const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }); m.coastA = A; m.coastB = B;   // (named on the material: freed with it)
-    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uT: CLOCK, uN: { value: K.coast.noise }, uA: { value: A }, uB: { value: B } });
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, FLOOD.u, { uT: CLOCK, uN: { value: K.coast.noise }, uA: { value: A }, uB: { value: B } });
       s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vW = position;');
       s.fragmentShader = 'varying vec3 vW; uniform sampler2D uA, uB; vec3 gN; float gWet, gFilm, gAo, gSand;\n' + GLSL().replace('uniform float uT; uniform sampler2D uN;', 'uniform float uT; uniform sampler2D uN;') + s.fragmentShader
         .replace('#include <map_fragment>', `{
@@ -348,6 +407,8 @@
           // wet: what the last waves reached, drying; the damp of the ebb above it; pale and dry toward us
           float k0 = floor(uT/PER), up = -0.3, film = 0.0, line = 0.0; if (s0 > -1.5) for (int i = -4; i < 2; i++) { float k = k0 + float(i), t = tau(k, p.x) + 0.25; if (t < 0.0) continue; float r = reach(k, p.x), q = min(t/1.5, 1.0), f = -0.3 + (r + 0.3)*(1.0 - (1.0 - q)*(1.0 - q)); up = max(up, f - 0.012*max(0.0, t - 1.5)); float in0 = smoothstep(-0.02, 0.03, s0 + f + 0.03*(fi - 0.5)); film = max(film, in0*exp(-max(0.0, t - 3.0)/3.2)); line = max(line, exp(-sq((s0 + f - 0.012 + 0.05*(fi - 0.5))/0.014))*step(1.5, t)*exp(-(t - 1.5)/2.6)); }
           float reached = smoothstep(-0.03, 0.05, s0 + up + 0.05*(fi - 0.5)), damp = 1.0 - smoothstep(-0.3, 2.0, p.y + 1.5*(md - 0.45) + 1.2*(big - 0.45)); gWet = max(reached, 0.86*damp); gFilm = film;
+          // (what the flood left: soaked, a film that drains into the shingle, longest where the sand lies bare)
+          if (uFd.y > 0.0) { gWet = max(gWet, smoothstep(0.0, 0.35, uFd.y - 0.25*(md - 0.5) - 0.12*(fi - 0.5))); gFilm = film = max(film, smoothstep(0.55, 1.0, uFd.y + 0.25*(gSand - 0.6) + 0.2*(md - 0.5))*0.5); }
           c *= mix(vec3(1.12, 1.10, 1.06), vec3(0.25, 0.26, 0.27), gWet); float foam = line*smoothstep(0.45, 0.75, texture2D(uN, p*1.3).b + 0.25); c = mix(c, vec3(0.42, 0.44, 0.43), clamp(foam, 0.0, 0.85));
           c *= gAo; diffuseColor.rgb = c; float k = mix(0.85, 0.22, gSand)*(1.0 - 0.75*film); gN = normalize(vec3(n.x*k + 0.10*gSand*(gr - 0.5)*(1.0 - film), 1.0, n.y*k + 0.05*gSand*cos(s0*34.0 + 5.0*md)*(1.0 - film))); gls = gls;
           roughnessFactorC = mix(0.96, mix(0.84 - 0.22*gls, 0.8, gSand), gWet); }`)
@@ -427,7 +488,7 @@
   };
 
   window.AFKCoast = {
-    GLSL, SHORE, SEA, CLOCK, pictures, sky, sea, spray, rocks, gulls,
+    GLSL, SHORE, SEA, CLOCK, flood: FLOOD, FLUID, STIR, shoal, flooded, pictures, sky, sea, spray, rocks, gulls,
     kit: { PER, END, clamp, sm, mix, rnd, vn, fb, texOf, Geo, board, wind, straight, spar, rope, add3, sub, cross, nor },   // (making things by hand: brine3d.js)
     info: function () { const t = CLOCK.value, h1 = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); }, x = 0, k0 = Math.floor(t / PER), tau = (k) => { const h = h1(k); return t - k * PER - (h - 0.5) * 1.5 - 0.85 * Math.sin(x * 0.29 + h * 6.3) - 0.34 * Math.sin(x * 0.85 + h * 17) - 0.07 * Math.sin(x * 2.6 + h * 29); }; let front = -0.3, crest = 99;
       for (let k = k0 - 1; k < k0 + 4; k++) { const u = tau(k), sc = -0.92 * u; if (sc > 0 && sc < crest) crest = sc; const q = u + 0.25; if (q < 0) continue; const r = 0.72 + 0.44 * h1(k + 0.71) + 0.13 * Math.sin(h1(k) * 30) + 0.07 * Math.sin(h1(k) * 50), g = Math.min(q / 1.5, 1); front = Math.max(front, -0.3 + r * (1 - (1 - g) * (1 - g)) * (1 - sm(1.5, 5.6, q))); } return { t, front, crest }; }

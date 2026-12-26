@@ -17,7 +17,7 @@
 (function () {
   'use strict';
   const SC = window.DCScenery3D, CO = window.AFKCoast; if (!SC || !CO) return;
-  const { END, clamp, sm, mix, rnd, vn, fb, texOf, Geo, board, wind, straight, spar, rope, add3, sub, cross, nor } = CO.kit, CLOCK = CO.CLOCK, PI = Math.PI;
+  const { END, clamp, sm, mix, rnd, vn, fb, texOf, Geo, board, wind, straight, spar, rope, add3, sub, cross, nor } = CO.kit, CLOCK = CO.CLOCK, FLOOD = CO.flood, PI = Math.PI;
   const PER = 6.4, OUT = -9, TIDE = -0.17, HIGH = -1.42, FL = { value: null };
   const g2 = (x, w) => Math.exp(-(x / w) * (x / w));
 
@@ -33,6 +33,7 @@
     float edge(float x) { return -2.5 + 0.2*sin(x*0.7 + 0.6) + 0.14*sin(x*1.9 + 2.0) + 0.06*sin(x*4.3 + 1.0) + 0.05*sin(x*9.1) + 0.42*exp(-sq((x + 2.7)/0.3)) + 0.4*exp(-sq((x - 4.7)/0.36)) + 0.5*smoothstep(6.0, 12.0, abs(x - 1.0)); }
     float bed(float s) { return -0.62*smoothstep(0.0, 0.8, s) - 0.35*smoothstep(0.8, 6.0, s); }
     float phase(vec2 p) { return (uT + (p.y < OUT ? (OUT - p.y)/2.7 : (OUT - p.y)/1.6) + 0.9*sin(p.x*0.17 + 0.6) + 0.4*sin(p.x*0.43 + p.y*0.15 + 2.0) + 0.12*sin(p.x*1.3 + p.y*0.5))/PER; }
+    ${CO.FLUID}
     // the sky: torn cloud, low and fast, a cold slit of light under it, rain let down from it; a flash (uFl: how bright, where, how high) lights the cloud from within
     vec3 sky(vec3 d, float soft) {
       float y = max(d.y, 0.0), az = atan(d.x, -d.z), lod = soft*5.0; vec2 p = d.xz/(y + 0.07)*0.034 + vec2(uT*0.0052, uT*0.0016);
@@ -67,10 +68,10 @@
     // x its height, y the water over the rock, zw the wave
     vec4 water(vec2 p) {
       vec2 w; float s = edge(p.x) - p.y, b = bed(s), e = s + swash(p.x).x, y = TIDE + swell(p, w), sheet = b + 0.03*sqrt(max(e, 0.0));
-      y = max(mix(sheet, y, smoothstep(0.0, 0.8, e)), sheet); return vec4(e < 0.0 ? b - 0.03 : y, e < 0.0 ? 0.0 : y - b, w);
+      y = max(mix(sheet, y, smoothstep(0.0, 0.8, e)), sheet); if (uFd.x > 0.0) { y = raised(e < 0.0 ? b - 0.03 : y, b, s, TIDE, p); return vec4(y, max(0.0, y - b), w); } gLift = 0.0; return vec4(e < 0.0 ? b - 0.03 : y, e < 0.0 ? 0.0 : y - b, w);
     }
   `;
-  const U = (K, o) => Object.assign({ uT: CLOCK, uN: { value: K.coast.noise }, uFl: FL }, o);
+  const U = (K, o) => Object.assign({ uT: CLOCK, uN: { value: K.coast.noise }, uFl: FL }, FLOOD.u, o);
 
   // ------------------------------------------------------------------ the picture of the reef's rock, made once a page: eaten limestone gone black, crusts, barnacles and limpets, old coral. col (a: how high), nrm (rg the slope, b how open, a the gloss)
   let PIX = null; const SPAN = 3.0;
@@ -119,19 +120,19 @@
   function sea(K, foot) {
     const T = K.T, Z = [], nx = K.q.density >= 1 ? 200 : 130; for (let z = -1.3, d = 0.05; z > -128;) { Z.push(z); if (z < -4) d = Math.min(0.13, d * 1.05); if (z < -13) d = (-z - 13) * 0.034 + 0.13; z -= d; } Z.push(-128);
     const P = new Float32Array(Z.length * (nx + 1) * 3), I = []; Z.forEach((z, j) => { const w = 10 + Math.max(0, -z - 3) * 1.25; for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, k = (j * (nx + 1) + i) * 3; P[k] = 1 + w * u * (0.62 + 0.38 * u * u); P[k + 2] = z; if (j && i) { const a = j * (nx + 1) + i; I.push(a - 1, a - nx - 2, a, a, a - nx - 2, a - nx - 1); } } });
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(I); const rk = []; for (let i = 0; i < 12; i++) rk.push(new T.Vector3(...(foot[i] || [0, 900, 0.1])));
+    const g = new T.BufferGeometry(), F = CO.shoal(P, I, nx, -1.3, 1, 10); g.setAttribute('position', new T.BufferAttribute(F, 3)); g.setIndex(I); const rk = []; for (let i = 0; i < 12; i++) rk.push(new T.Vector3(...(foot[i] || [0, 900, 0.1])));
     const m = new T.ShaderMaterial({ uniforms: U(K, { uC: { value: K.coast.chop }, uRk: { value: rk } }), transparent: true, depthWrite: true, fog: false,
       vertexShader: BASE + SEA + `varying vec3 vP, vS;
         void main() { vec2 p = position.xz; float e = 0.05 + 0.012*max(0.0, -p.y - 6.0); vec4 w = water(p); float a = water(p + vec2(e, 0.0)).x, b = water(p + vec2(0.0, e)).x; vS = vec3((w.x - a)/e, w.y, (w.x - b)/e);
           float n = textureLod(uN, p*vec2(0.55, 0.8) + vec2(0.0, uT*0.06), 1.0).g - 0.5, white = smoothstep(-0.2, 0.0, w.w)*exp(-max(w.w, 0.0)/0.6)*smoothstep(OUT - 1.4, OUT, p.y)*smoothstep(0.1, 0.5, w.y);
           vP = vec3(p.x, w.x + n*(0.05 + 0.20*white*smoothstep(-4.0, -8.0, p.y)), p.y); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.0); }`,
-      fragmentShader: BASE + SEA + `uniform sampler2D uC; uniform vec3 uRk[12]; varying vec3 vP, vS;
+      fragmentShader: BASE + SEA + CO.STIR + `uniform sampler2D uC; uniform vec3 uRk[12]; varying vec3 vP, vS;
         void main() {
           vec2 p = vP.xz; float s = edge(p.x) - p.y, l = length(vP - cameraPosition), far = smoothstep(9.0, 45.0, l), open = smoothstep(OUT + 1.0, OUT - 1.0, p.y); vec3 W = (vP - cameraPosition)/l; vec2 sw = s < 1.4 ? swash(p.x) : vec2(-0.3, 0.0);
-          float e = s + sw.x + 0.07*(texture2D(uN, p*0.9).g - 0.5); if (e < 0.0) discard; float th = max(vP.y - bed(s), 0.0), ph = phase(p), vK = floor(ph + 0.5), t = (ph - vK)*PER;
+          float e = s + sw.x + 0.07*(texture2D(uN, p*0.9).g - 0.5), fd = -1.0, fl = 0.0, dry = 1.0; if (uFd.x > 0.0) { vec3 f = flood(p); fd = f.y + 0.30*(texture2D(uN, p*0.7).g - 0.5); fl = f.z*smoothstep(0.0, 0.4, fd); dry = 1.0 - smoothstep(0.0, 0.5, fd); } if (e < 0.0 && fd < 0.0) discard; float th = max(vP.y - bed(s), 0.0), ph = phase(p), vK = floor(ph + 0.5), t = (ph - vK)*PER;
           // the wind's chop on the swells, drawn out by it (it blows from the left and with the waves)
           vec2 q0 = mat2(0.86, 0.5, -0.5, 0.86)*p; vec4 c1 = texture2D(uC, p*vec2(0.27, 0.36) + vec2(-0.03, -0.07)*uT), c2 = texture2D(uC, q0*vec2(0.62, 0.9) + vec2(-0.06, -0.12)*uT), c3 = texture2D(uC, q0*vec2(0.05, 0.085) + vec2(-0.006, -0.012)*uT);
-          vec2 q = ((c1.rg - 0.5)*0.95 + (c2.ba - 0.5)*0.6 + (c3.rg - 0.5)*0.9*smoothstep(5.0, 20.0, l))*smoothstep(0.0, 0.12, th)*(0.5 + 0.25*far); vec3 N = normalize(vec3(vS.x + q.x, 1.0, vS.z + q.y));
+          vec2 q = ((c1.rg - 0.5)*0.95 + (c2.ba - 0.5)*0.6 + (c3.rg - 0.5)*0.9*smoothstep(5.0, 20.0, l))*smoothstep(0.0, 0.12, th)*(0.5 + 0.25*far); vec2 qs = vec2(0.0); float way = th/max(0.12, -W.y), cs = fl > 0.0 && p.y > -3.5 ? stir(p, W, texture2D(uN, p*2.3 - vec2(0.0, uT*0.10)).g, texture2D(uN, p*0.33).b, qs, way)*fl : 0.0; q += qs*fl; vec3 N = normalize(vec3(vS.x + q.x, 1.0, vS.z + q.y));
           // foam: the white water behind the outer reef and its net; the torn crests far out; streaks the wind draws down their backs; round what stands in it; the lip of what runs over the reef
           float ln = texture2D(uN, p*0.33 + vec2(0.0, -uT*0.03)).b, lf = texture2D(uN, p*0.95 + 0.3).b, fine = texture2D(uN, p*2.3 - vec2(0.0, uT*0.10)).g, la = mix(mix(ln, lf, 0.45), 0.45, 0.75*far), cov = 0.0, thick = 0.0, big = texture2D(uN, p*0.031 + vec2(0.0, -uT*0.004)).r;
           float lag = smoothstep(OUT - 1.1 + 1.5*(big - 0.5), OUT + 0.2, p.y), tt = t + 0.35*(ln - 0.5)*(1.0 - 0.8*far), on = smoothstep(-0.22, -0.02, tt);
@@ -139,14 +140,15 @@
           float crest = env(vK, p.x + 0.12*p.y), torn = smoothstep(0.60, 0.86, crest + 0.55*(big - 0.45) + 0.2*(ln - 0.5)); cov = max(cov, open*torn*smoothstep(-0.34, -0.06, tt)*exp(-max(tt, 0.0)/0.55)*1.25); thick = max(thick, open*torn*smoothstep(-0.26, -0.05, tt)*exp(-max(tt, 0.0)/0.22));
           float str = texture2D(uN, vec2(q0.x*0.035, q0.y*0.34) + vec2(-uT*0.012, 0.0)).g*0.6 + texture2D(uN, vec2(q0.x*0.012, q0.y*0.11)).a*0.4; cov = max(cov, open*smoothstep(0.52, 0.76, str)*(0.62 + 0.3*torn)*(1.0 - 0.4*far));
           if (l < 26.0) for (int i = 0; i < 12; i++) { vec2 r = (p - uRk[i].xy)*vec2(1.0, 1.2); float d = length(r) - uRk[i].z; cov = max(cov, smoothstep(0.9, 0.0, d)*(0.7 + 0.35*exp(-abs(t)))); }
-          cov = max(cov, (0.40 + 0.6*sw.y)*smoothstep(0.5 + 0.4*sw.y, 0.0, e)); cov = max(cov, (0.3 + 0.7*sw.y)*smoothstep(0.08, 0.015, e)*1.1); cov = max(cov, 0.6*smoothstep(1.2, 0.1, s));
+          if (fl > 0.0) { float run = uFd.w; cov *= mix(1.0, 0.56, fl*smoothstep(0.3, -0.8, s)); cov = max(cov, cs); cov = max(cov, (0.25 + 0.85*run)*smoothstep(0.9, 0.0, fd)); cov = max(cov, run*0.62*exp(-max(fd, 0.0)/2.4)); cov = max(cov, 0.45*smoothstep(0.42, 0.72, texture2D(uN, p*0.11 + vec2(0.0, -uT*0.014)).r)*smoothstep(0.6, -0.4, s)); }
+          cov = max(cov, dry*(0.40 + 0.6*sw.y)*smoothstep(0.5 + 0.4*sw.y, 0.0, e)); cov = max(cov, dry*(0.3 + 0.7*sw.y)*smoothstep(0.08, 0.015, e)*1.1); cov = max(cov, mix(0.35, 0.6, dry)*smoothstep(1.2, 0.1, s)*max(dry, smoothstep(-1.6, 0.0, s)));
           float foam = smoothstep(1.0 - cov, 1.0 - cov + 0.26 + 0.3*far, la + 0.12*(fine - 0.5)*(1.0 - far))*smoothstep(0.02, 0.1, cov); foam = clamp(max(foam*mix(0.86, 1.0, thick), thick*1.3*(0.65 + 0.6*fine)), 0.0, 1.0);
           float nv = dt(dot(N, -W)), fr = (0.02 + 0.98*pow(1.0 - nv, 5.0))*mix(0.92, 0.6, far); vec3 R = reflect(W, N); R.y = abs(R.y) + 0.03 + 0.1*far; vec3 sk = sky(normalize(R), 0.4 + 0.3*far);
-          float clear = exp(-th*2.4/max(0.12, -W.y)), thin = open*smoothstep(0.35, 1.1, vP.y - TIDE)*exp(-sq((t + 0.12)/0.42)); vec3 body = mix(vec3(0.010, 0.024, 0.031), vec3(0.050, 0.083, 0.086), clamp(exp(-th*2.4)*0.8 + 0.35*lag, 0.0, 1.0)) + vec3(0.030, 0.082, 0.080)*thin*(0.6 + 0.8*c1.r);
-          float fl = 0.56 + 0.32*N.y + 0.34*(fine - 0.5) + 0.26*(la - 0.5) + 0.12*max(0.0, N.z); vec3 fc = vec3(0.47, 0.525, 0.55)*fl;
-          float a0 = 1.0 - (1.0 - fr)*clear; vec3 col = (sk*fr + body*(1.0 - fr)*(1.0 - clear))/max(a0, 0.001); float A = mix(a0, 1.0, foam); col = mix(col*a0, fc, foam)/max(A, 0.001); A *= smoothstep(0.0, 0.035, e);
+          float clear = exp(-way*mix(2.4, 4.6, fl)), thin = open*smoothstep(0.35, 1.1, vP.y - TIDE - 0.4*fl)*exp(-sq((t + 0.12)/0.42)); vec3 body = mix(vec3(0.010, 0.024, 0.031), vec3(0.050, 0.083, 0.086), clamp(exp(-th*2.4)*0.8 + 0.35*lag, 0.0, 1.0)) + vec3(0.030, 0.082, 0.080)*thin*(0.6 + 0.8*c1.r); body = mix(body, vec3(0.031, 0.043, 0.043)*(0.7 + 0.6*c1.g), 0.8*fl*smoothstep(1.5, -0.8, s));
+          float li = 0.56 + 0.32*N.y + 0.34*(fine - 0.5) + 0.26*(la - 0.5) + 0.12*max(0.0, N.z); vec3 fc = vec3(0.47, 0.525, 0.55)*li;
+          float a0 = 1.0 - (1.0 - fr)*clear; vec3 col = (sk*fr + body*(1.0 - fr)*(1.0 - clear))/max(a0, 0.001); float A = mix(a0, 1.0, foam); col = mix(col*a0, fc, foam)/max(A, 0.001); A *= smoothstep(0.0, 0.035, max(e, fd));
           gl_FragColor = vec4(haze(col, vP, 0.0125), A);` + END + '}' });
-    const me = new T.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 1; me.name = 'brine:sea'; K.add(me, { receive: false });
+    const me = new T.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 1; me.name = 'brine:sea'; CO.flooded(K, me); K.add(me, { receive: false });
   }
 
   // ------------------------------------------------------------------ the bursts: a wave thrown up where it meets rock or hull. sites [[x, z, how high, how wide, seconds after the crest]]
@@ -181,7 +183,8 @@
       float lv = 0.44 + 1.25*(big - 0.52) + 0.36*(md - 0.5) + 0.03*(fi - 0.5) + 0.05*smoothstep(-1.6, -0.2, s), dp = lv - a.a, pool = smoothstep(0.0, 0.035, dp);
       vec2 sw = s > -2.0 ? swash(p.x) : vec2(-0.3, 0.0); float ph = phase(vec2(p.x, edge(p.x))), since = fract(ph)*PER, hk = h1(floor(ph) + 0.7), room = max(0.2, ${HIGH.toFixed(2)} - edge(p.x)), got = room*clamp(0.32 + 0.5*hk + 0.13*sin(p.x*1.45 + hk*30.0) + 0.08*sin(p.x*3.7 + hk*50.0), 0.0, 1.0);
       float film = smoothstep(-0.03, 0.06, s + got + 0.10*(fi - 0.5))*step(1.0, since)*exp(-max(0.0, since - 1.6)/2.4), ch = abs(texture2D(uN, vec2(p.x*0.42 + 0.05*sin(p.y*5.0), p.y*0.11)).a - 0.5), run = smoothstep(0.045, 0.0, ch)*smoothstep(-2.0, -0.7, s)*(0.35 + 0.65*exp(-max(0.0, since - 1.5)/3.0));
-      float wet = max(pool, max(film*0.8, run)), fleck = smoothstep(0.60, 0.80, texture2D(uN, vec2(p.x*1.4, p.y*0.7 + uT*0.42)).b)*max(run, film)*step(0.02, s + 2.0);
+      float lace = film; if (uFd.y > 0.0) film = max(film, smoothstep(0.15, 0.8, uFd.y + 0.3*(md - 0.5) + 0.2*(fi - 0.5)));   // (what the flood left)
+      float wet = max(pool, max(film*0.8, run)), fleck = smoothstep(0.60, 0.80, texture2D(uN, vec2(p.x*1.4, p.y*0.7 + uT*0.42)).b)*max(run, lace)*step(0.02, s + 2.0);
       float deep = 1.0 - exp(-max(dp, 0.0)*9.0); c = st*mix(1.0, 0.72, wet); c = mix(c, c*vec3(0.46, 0.58, 0.57) + vec3(0.003, 0.007, 0.008), pool*deep); c = mix(c, vec3(0.40, 0.45, 0.46), 0.75*fleck); ao = mix(ao, 1.0, pool*0.6); c *= mix(0.45, 1.0, ao);
       vec2 rip = vec2(0.0); if (wet > 0.05) { rip = (texture2D(uC, p*vec2(1.1, 1.5) + vec2(-0.09, -0.05)*uT).ba - 0.5)*0.10 + rings(p)*0.16*pool; }
       float lay = smoothstep(0.0, 0.45, wet), gloss = smoothstep(0.45, 1.0, wet); vec2 k = mix(nn*mix(0.42, 0.8, near), nn*0.06 + rip, lay); n = normalize(vec3(n.x + k.x, n.y, n.z + k.y)); rough = mix(0.95 - 0.16*gl - 0.05*wd, 0.30, gloss); gSpec = mix(0.7, 0.05, lay);
@@ -318,7 +321,7 @@
     const m = new T.ShaderMaterial({ uniforms: U(K), transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, vertexShader: BASE + `attribute vec3 aC; varying float vA; varying vec2 vQ; void main() { vec3 B0 = vec3(-9.0, 0.0, -9.0), B = vec3(20.0, 5.0, 11.4), v = vec3(2.9 + 0.7*sin(uT*0.5 + position.z*4.0), -8.2 - 1.6*aC.z, 0.9); vec3 w = fract(position + v*vec3(1.0, 1.0, 1.0)*mod(uT, 400.0)/B), p = B0 + w*B; vec3 d = normalize(v), e = normalize(cross(d, p - cameraPosition)); float l = length(p - cameraPosition); p += d*aC.y*(0.22 + 0.16*aC.z) + e*aC.x*max(0.0016, l*0.00075); vA = smoothstep(0.9, 2.2, l)*(0.10 + 0.16*aC.z)*(p.z > -0.9 ? 0.55 : 1.0); vQ = aC.xy; gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0); }`, fragmentShader: 'varying float vA; varying vec2 vQ; void main() { gl_FragColor = vec4(vec3(0.52, 0.58, 0.62), vA*(1.0 - vQ.x*vQ.x)*vQ.y*(1.0 - vQ.y)*4.0);' + END + '}' });
     const me = new T.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 5; me.name = 'brine:rain'; K.add(me, { receive: false });
     const s = K.n(520), Q = new Float32Array(s * 3), px = { value: 600 }; for (let i = 0; i < s; i++) { Q[i * 3] = R(); Q[i * 3 + 1] = R(); Q[i * 3 + 2] = R(); } const h = new T.BufferGeometry(); h.setAttribute('position', new T.BufferAttribute(Q, 3));
-    const sm2 = new T.ShaderMaterial({ uniforms: U(K, { uPx: px }), transparent: true, depthWrite: false, fog: false, vertexShader: BASE + 'uniform float uPx; varying float vA; void main() { float n = uT*(2.6 + position.z) + position.y*17.0, k = floor(n), t = n - k; vec3 p = vec3(-5.5 + 14.0*fract(position.x + k*0.381), 0.014, -2.3 + 5.0*fract(position.y + k*0.617)); vec4 v = viewMatrix*vec4(p, 1.0); gl_Position = projectionMatrix*v; vA = (1.0 - t)*0.5; gl_PointSize = (0.022 + 0.04*t)*uPx/max(0.6, -v.z); }',
+    const sm2 = new T.ShaderMaterial({ uniforms: U(K, { uPx: px }), transparent: true, depthWrite: false, fog: false, vertexShader: BASE + 'uniform float uPx; varying float vA; void main() { float n = uT*(2.6 + position.z) + position.y*17.0, k = floor(n), t = n - k; vec3 p = vec3(-5.5 + 14.0*fract(position.x + k*0.381), 0.014, -2.3 + 5.0*fract(position.y + k*0.617)); p.y += flood(p.xz).x; vec4 v = viewMatrix*vec4(p, 1.0); gl_Position = projectionMatrix*v; vA = (1.0 - t)*0.5; gl_PointSize = (0.022 + 0.04*t)*uPx/max(0.6, -v.z); }',
       fragmentShader: 'varying float vA; void main() { vec2 c = (gl_PointCoord - vec2(0.5, 0.62))*2.0; float r = length(c*vec2(1.0, 1.9)), a = exp(-pow((r - 0.62)/0.22, 2.0))*step(c.y, 0.15) + 0.5*exp(-dot(c*vec2(5.0, 2.2) + vec2(0.0, 0.7), c*vec2(5.0, 2.2) + vec2(0.0, 0.7))); if (a < 0.02) discard; gl_FragColor = vec4(vec3(0.55, 0.61, 0.65), a*vA);' + END + '}' });
     const sp = new T.Points(h, sm2); sp.frustumCulled = false; sp.renderOrder = 2; sp.name = 'brine:splash'; sp.onBeforeRender = (r, q, c) => { const y = r.getRenderTarget() ? r.getRenderTarget().height : r.domElement.height; px.value = y / (2 * Math.tan((c.fov || 30) * PI / 360)); }; K.add(sp, { receive: false });
   }

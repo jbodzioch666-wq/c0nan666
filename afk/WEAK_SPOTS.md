@@ -373,6 +373,16 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Lightning lights only the cloud, haze and wet ground, not the figures; there is no thunder (no new sounds). The rain does not wet the figures.
 - The first opening takes about 1.5 s (the rock's picture is worked out in small steps).
 
+## The sea over the fighting ground (coast3d.js `flood`, scene3d.js `SHALLOWS`, 2026-12-26)
+
+- The smallest heroes (Gnome, Halfling) stand in it to the hips or the belt. The Stalker's wolf is lifted so that head and back are out: it swims without paddling.
+- Hems, capes and cloaks go into the water as they hang: they neither float nor get wet. Steps sound as on dry ground (no new sounds).
+- A beaten hero lies under the water for a second or two until it has run off.
+- The giant shark's snout rises to a man's head and over the Gnome's in its leap. A blade aimed at its sunk snout can stop up to 30 cm short (the Bloodreaver's cleave, 32 cm; most blows 0-9 cm).
+- Fire and smoke are cut off straight at the water's surface; the blood is square dots (DC3D's).
+- A dead shark drifts toward the camera with DC3D's fall. The plesiosaurus floats on its back with its neck under water.
+- Older, seen here: on both shores the sea is drawn over the Bound Spirit where it stands before it (dry ground; put right only while the sea is in).
+
 ## The enchanter's chamber (sanctum3d.js, 2026-12-24)
 
 - The stone is held up over the ring, beside the plinth, not over the piece that is enchanted (the motion and its place are as they were); the Gnome does not reach the plinth's top.
