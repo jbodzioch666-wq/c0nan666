@@ -41,6 +41,12 @@
     wyrmspine: 'afk_wyrmspine', undervault: 'afk_undervault', brinewrack: 'afk_brinewrack', cinderthrone: 'afk_cinderthrone',
     frostcrown: 'afk_frostcrown', abyss: 'cultist'
   };
+  // foes that swim where the fighting ground is dry land: the sea comes up over it while one is there (coast3d.js `flood`), by zone and kit (scene units, at sizeK 1).
+  // sink: how much lower than DC3D has it in the air it swims, so that its back is out of the water; len, wid: half of what shows at the surface; dead: how high it floats; near: how much closer it comes than others of its size (its snout lies under water, out of a blade's way)
+  var SHALLOWS = (function () {
+    var shark = { sink: 0.26, len: 0.30, wid: 0.055, dead: 0, near: 0.10 }, big = { sink: 0.52, len: 0.52, wid: 0.10, dead: -0.06, near: 0.22 }, plesio = { sink: -0.02, len: 0.34, wid: 0.13, dead: -0.05 };
+    return { saltmarrow: { shark: shark }, brinewrack: { shark: big, plesio: plesio } };
+  })();
   // how thick each zone's weather is (scenery3d setHazard)
   var ZONE_HAZARD = {
     bramblewood: 0.7, delvings: 0, fen: 0.75, barrows: 0.9, saltmarrow: 0.3, rustgut: 0.6, ashdune: 0.9, crownkeep: 0.7,
@@ -234,7 +240,7 @@
     var pet = null, petKey = '';
     var sched = [], last = { hero: null, foe: null }, counts = {}, deadKey = null;
     var station = null, workPeriod = 2, phase = 'idle';
-    var camS = null, shake = 0, ering = null, camHold = null;   // (camHold: a fixed camera {cx, cz, ly, D, yaw} for close-up test shots)
+    var camS = null, shake = 0, ering = null, camHold = null, ctxAt = -9, wetAt = -9;   // (camHold: a fixed camera {cx, cz, ly, D, yaw} for close-up test shots)
     var fps = { n: 0, t: 0, v: 0 };
     var arrows = [];
     var tmpV = new T.Vector3(), tmpS = new T.Vector3();
@@ -289,7 +295,7 @@
     function figR(f) { return f && f.h.height > 0 ? Math.max(0.15, f.h.radius * (f.h.object3D.scale.x || 1)) : (f && f.kind === 'foe' ? 0.32 * (f.sizeK || 1) : 0.3); }
     // (nearer to a hero with blows of his own, fight3d.js: at DC3D's distance his backhand and shield ended 40 to 50 cm before a man-sized foe; a giant's legs are near enough)
     // (FI.near: how much closer the class asks for; big foes' legs are near enough, but a short hero still wants most of it)
-    function foeX(f) { var x = Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)); var FI = FG && hero && FG.info(hero); return FI && FI.near ? x - (figH(f) > 1.4 ? FI.near - 0.15 : FI.near) : x; }
+    function foeX(f) { var x = Math.max(1.15, Math.min(2.8, 0.55 + figR(f) * 0.95 + 0.3)) - (f.wade && f.wade.near || 0); var FI = FG && hero && FG.info(hero); return FI && FI.near ? x - (figH(f) > 1.4 ? FI.near - 0.15 : FI.near) : x; }
     // a roster entry by name (in the roster given, else any), or the name itself (DC3D builds EXTRAS and the nearest kind by name)
     function entryByName(nm, roster) {
       var keys = roster ? [roster] : D3.ROSTER_KEYS || [];
@@ -421,9 +427,10 @@
       if (!f) return;
       f.key = foeKey(v); f.v = v; f.sizeK = v.sizeK || 1; f.elite = !!v.elite; f.rare = !!v.rare;
       f.undead = !!(entry && entry.undead) || /mummy|wraith|lich|ghoul|wight|vampire|specter|banshee/.test(v.name);
+      f.wade = SHALLOWS[v.zone] && SHALLOWS[v.zone][v.kit] || null;
       f.x = foeX(f) + (walk ? 3.4 : 0); f.z = 0;
       f.h.object3D.rotation.y = -Math.PI / 2 + FACE;
-      f.h.object3D.position.set(f.x, 0, 0);
+      f.h.object3D.position.set(f.x, f.wade ? -f.wade.sink : 0, 0);
       if (walk) { f.walk = { t0: Tm, dur: 2.3 }; f.h.play('walk'); }
       foe = f; deadKey = null;
     }
@@ -455,7 +462,7 @@
       var reg = c.mode === 'fight' ? ZONE_REGION[c.zone] || 'beast' : WORK_REGION[c.trade] || 'construct', QU = window.AFKQuarry;
       if (reg === 'afkHunt' && QU) reg = QU.region(c.tier || 1);   // (each hunting ground its own land: quarry3d.js)
       if (reg !== region) {
-        region = reg;
+        region = reg; ctxAt = Tm; if (FD) FD.snap(0);
         var B = /^afkHunt\d/.test(reg) && QU.light(c.tier || 1) || LIGHT[reg] || LIGHT.dungeon;
         setLight(B);
         if (SC) SC.setRegion(reg);
@@ -590,7 +597,7 @@
     function at(f, k) {
       if (!f) return null;
       var p = f.h.object3D.position;
-      return { x: p.x, y: figH(f) * (k == null ? 1 : k) + (f.h.lift || 0), z: p.z };
+      return { x: p.x, y: figH(f) * (k == null ? 1 : k) + (f.h.lift || 0) + (f.wade ? p.y : 0), z: p.z };
     }
     // a floating line: cls 'dmg' | 'crit' | 'hurt' | 'miss' | 'heal' | 'xp' | 'coin' | 'item r0..r4' | 'call' | 'bleed' | 'gain' | 'hex' | 'ward' | 'pet'
     function float(where, text, cls, o) {
@@ -675,7 +682,7 @@
       if (SN) SN.bow(rel, pan(hero));
       return rel + flight;
     }
-    function aimAt(out) { if (!foe || !foe.ready || foe.dead) return false; var fp = foe.h.object3D.position; out.set(fp.x - figR(foe) * 0.4, figH(foe) * 0.55 + (foe.h.lift || 0), fp.z); return true; }
+    function aimAt(out) { if (!foe || !foe.ready || foe.dead) return false; var fp = foe.h.object3D.position; out.set(fp.x - figR(foe) * 0.4, figH(foe) * 0.55 + (foe.h.lift || 0) + (foe.wade ? fp.y : 0), fp.z); return true; }
     function fireArrow(dur, aimed) {
       if (!hero || !foe) return;
       // (the set's own arrow when the body brings one, else DC3D's)
@@ -685,7 +692,7 @@
       var hp = hero.h.object3D.position, fp = foe.h.object3D.position;
       a.busy = true; a.t0 = Tm; a.dur = dur; a.aimed = aimed; a.g.visible = true;
       a.from = new T.Vector3(hp.x + 0.25, figH(hero) * 0.66, hp.z);
-      a.to = new T.Vector3(fp.x - figR(foe) * 0.4, figH(foe) * 0.55 + (foe.h.lift || 0), fp.z);
+      a.to = new T.Vector3(fp.x - figR(foe) * 0.4, figH(foe) * 0.55 + (foe.h.lift || 0) + (foe.wade ? fp.y : 0), fp.z);
       // (from the string she let go, on along its own line)
       var FB = window.AFKFightBow, len = FB ? FB.loose(hero, a.from, tmpV) : 0; a.straight = len > 0; if (len > 0) a.from.addScaledVector(tmpV, len / 2);
     }
@@ -1071,8 +1078,43 @@
       ering.visible = !!want; if (!want) return;
       ering.material.color.setHex(foe.rare ? 0xb890ff : 0xffa040);
       var r = Math.max(0.7, figR(foe) * 2.2 + 0.35); ering.scale.set(r, 1, r);
-      ering.position.set(foe.h.object3D.position.x, 0.02, 0);
+      var on = FD && FD.k > 0 ? FD.at(foe.h.object3D.position.x, 0) : 0; ering.renderOrder = on ? 3 : 1;   // (on the water while there is some)
+      ering.position.set(foe.h.object3D.position.x, on ? on + 0.04 : 0.02, 0);
       ering.material.opacity = 0.7 + Math.sin(Tm * 2.2) * 0.15;
+    }
+
+    // ------------------------------------------------------------- the sea over the fighting ground (SHALLOWS; coast3d.js has the water)
+    var FD = window.AFKCoast && window.AFKCoast.flood || null, tmpF = new T.Vector3();
+    // it follows from the foe that is there: in with one that swims, out again when another comes, when the place is left at once
+    function flood(dt) {
+      if (!FD) return; var here = ctx.mode === 'fight' && SHALLOWS[ctx.zone], c = null, i;
+      if (!here) { if (FD.k || FD.wet) FD.snap(0); return; }
+      if (foe && !foe.wade) FD.to = 0;
+      else { for (i = 0; i < corpses.length; i++) if (corpses[i].wade) c = corpses[i]; if (foe || c) { FD.to = 1; wetAt = Tm; } else if (Tm - wetAt > (heroDown ? 0.8 : 6) || ctx.preview) FD.to = 0; }
+      if (FD.to && FD.k < 1 && (!SC || !SC.ready || Tm - ctxAt < 0.4) && !(foe && foe.walk)) FD.snap(1);   // (come back in the middle of such a fight: it has been in all the while)
+      FD.step(dt); if (pet && pet.ghost && pet.ready && pet.over !== (FD.k > 0)) { pet.over = FD.k > 0; pet.h.object3D.traverse(function (m) { if (m.isMesh) m.renderOrder = pet.over ? 3 : 0; }); }   // (see-through: drawn after the water, or it is painted over)
+      if (FD.k > 0) BU.points.renderOrder = 3; else if (BU.points.renderOrder) BU.points.renderOrder = 0;   // (drops are seen before the water, not through it)
+    }
+    // how high it swims: low, its back out; up out of the water in its blow; fig.breach 0..1 is read by its motion too (foe_odd3d.js)
+    function wade(f, dt) {
+      var w = f.wade, o = f.h.object3D, W = FD ? FD.at(o.position.x, 0) : 0, m = MO && !f.dying ? MO.info(f) : null, b = 0; if (!FD) return;
+      if (f.dying) { f.dip += (w.dead + W - FD.LEVEL - f.dip) * (1 - Math.exp(-dt * 3)); o.position.y = f.dip; return; }
+      if (m && m.kind === 'fish') b = Math.max(m.s || 0, 0.25 * (m.g || 0)); var was = f.breach || 0; f.breach = b;
+      f.dip = -w.sink * (1 - 0.62 * b * Math.max(0.55, Math.min(1, figH(hero) / 0.86))) + (W - FD.LEVEL) * (FD.k > 0.4 ? 1 : 0) * (1 - b); o.position.y = f.dip; o.position.x += (w.near || 0) * b;   // (its lunge is as long as ever: it would go through the hero from so near)
+      if (!f.ready || FD.k < 0.3) return; var hx = o.position.x - w.len * 1.5, k = w.len / 0.5;
+      if (b > 0.3 && was <= 0.3) { FD.splash(hx + 0.15 * k, 0.1, 0.55 + 0.5 * k); f.stir = 1; }
+      if (b < 0.45 && was >= 0.45) { FD.splash(hx, 0.1, 0.5 + 0.4 * k); f.stir = 1; }
+    }
+    // what stands in it, for the foam and the rings
+    function stirs(dt) {
+      if (!FD || !(FD.k > 0)) return; var i, L = hero && hero.ready && hero.h.e && hero.h.e.rig && hero.h.e.rig.legs || [], sz = figH(hero) / 0.9;
+      for (i = 0; i < 2; i++) { var a = L[i] && L[i].ankle, kn = L[i] && L[i].knee; if (!a || !kn || heroDown) { FD.none(i); continue; } a.getWorldPosition(tmpF); var ax = tmpF.x, ay = tmpF.y, az = tmpF.z; kn.getWorldPosition(tmpF); var u = Math.max(0, Math.min(1, (FD.LEVEL - ay) / Math.max(0.02, tmpF.y - ay))), x = ax + (tmpF.x - ax) * u, z = az + (tmpF.z - az) * u;
+        var q = stirs[i] || (stirs[i] = { x: x, z: z, v: 0 }), v = dt > 0 ? Math.hypot(x - q.x, z - q.z) / dt : 0; q.x = x; q.z = z; q.v += (Math.min(1, v * 1.2) - q.v) * (1 - Math.exp(-dt * 5)); FD.body(i, x, z, 0.055 * sz, 0.055 * sz, 0, 0.12 + 0.6 * q.v, 0); }
+      var f = foe && foe.ready ? foe : corpses.filter(function (c) { return c.ready && !c.dead; }).pop();
+      if (f) { var o = f.h.object3D, w = f.wade; f.stir = (f.stir || 0) * Math.exp(-dt * 1.6); var sp = f.walk && w ? 1 : 0; f.wake = (f.wake || 0) + (sp - (f.wake || 0)) * (1 - Math.exp(-dt * 2.2));
+        tmpF.copy(o.position); if (f.dying && w && f.h.e && f.h.e.rig && f.h.e.rig.body) f.h.e.rig.body.getWorldPosition(tmpF);   // (a fall may carry it a good way: DC3D's)
+        FD.body(2, tmpF.x, tmpF.z, w ? w.len : figR(f) * 0.6, w ? w.wid : figR(f) * 0.45, w ? o.rotation.y + Math.PI / 2 : 0, Math.min(1, 0.2 + 0.8 * f.stir + 0.5 * f.wake), w ? f.wake : 0); } else FD.none(2);
+      if (petShown() && pet.ready && !pet.ghost && figH(pet) + (pet.h.lift || 0) > 0 && (pet.h.lift || 0) < 0.2) FD.body(3, PET_POS.x, PET_POS.z, figR(pet) * 0.75, figR(pet) * 0.4, 0, 0.18, 0); else FD.none(3);
     }
 
     // ------------------------------------------------------------- frame
@@ -1139,7 +1181,7 @@
       if (pet) {
         var show = petShown();
         pet.h.object3D.visible = show;
-        if (show) { pet.h.object3D.position.set(PET_POS.x, 0, PET_POS.z); moved(pet, dt, false); }
+        if (show) { pet.h.object3D.position.set(PET_POS.x, FD && FD.k > 0 && !pet.ghost ? Math.max(0, FD.at(PET_POS.x, PET_POS.z) - 0.32 * figH(pet)) : 0, PET_POS.z); moved(pet, dt, false); }
       }
       if (station && station.lie && QY.failed(station.key.replace('skinning', 'skin'))) { station = null; setStation('skinning', ctx.tier || 1); }
       if (station && station.fig) {
@@ -1148,11 +1190,11 @@
         else station.fig.h.update(dt);
       }
       // the foe
-      if (OC) octoWait();
+      flood(dt); if (OC) octoWait();
       if (foe) {
         var fo = foe.h.object3D, fxp = foeX(foe);
         if (foe.walk) {
-          var u = Math.min(1, (Tm - foe.walk.t0) / foe.walk.dur);
+          var u = Math.min(1, (Tm - foe.walk.t0) / foe.walk.dur); if (foe.wade) u = Math.max(0, (u - 0.24) / 0.76);   // (the water first)
           var wy = MO ? MO.way(foe, u, foe.walk.dur) : null; foe.x = fxp + (wy != null ? wy : 3.4 * (1 - u) * (1 - u * 0.15));
           if (SN && foe.ready && foe.gait == null) foe.gait = SN.gait(foe.v);
           if (SN && foe.ready && foe.gait !== 0 && (SN.foe(foe.v).gait === 'wings' || !(MO && MO.info(foe))) && !(MO && MO.feet(foe)) && Tm >= (foe.stepAt || 0) && u < 0.96) { foe.gait = SN.gait(foe.v); foe.stepAt = Tm + foe.gait; if (foe.gait) SN.step(foe.v, ctx.zone, pan(foe)); }
@@ -1164,7 +1206,7 @@
           // (the python) stayed on its slither loop the whole fight and lay rolled over after its first strike)
           if (foe.ready && alive(foe) && foe.h.loop === 'walk' && foe.h.state === 'walk') foe.h.play('idle');
         }
-        fo.position.set(foe.x, 0, 0);
+        fo.position.set(foe.x, 0, 0); if (foe.wade) wade(foe, dt);
         moved(foe, dt, !!foe.walk);
       }
       for (var i = corpses.length - 1; i >= 0; i--) {
@@ -1175,10 +1217,11 @@
           if (lu > 2.2 && !c.fadeAt) { c.fadeAt = Tm; }
         }
         if (c.fadeAt && Tm >= c.fadeAt && !c.faded) { c.faded = true; if (c.h.state === 'dead' || c.h.state === 'death') c.h.play('fade'); else { dropFig(c); } }
+        if (c.wade) { if (c.leaving) { c.dying = false; } wade(c, dt); }
         moved(c, dt, !!c.leaving);
         if (c.dead || c.h.state === 'gone') { dropFig(c); corpses.splice(i, 1); }
       }
-      eliteRing();
+      eliteRing(); stirs(dt);
       // camera, lights, the place
       var cs = camUpdate(dt);
       target.position.set(cs.cx, 0, cs.cz); target.updateMatrixWorld();

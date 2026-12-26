@@ -2955,6 +2955,8 @@ test('mine-ores', async () => {
 test('coast', async () => {
   await ensure(); await page.setViewportSize({ width: 1600, height: 900 }); await page.evaluate(() => { __afk.newGame({ name: 'Coast', cls: 'warden' }); __afk.timeScale = 1; });
   const left = () => page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^coast:/.test(o.name)) n++; }); const r = __afk.scene.renderer.info; return { n, geo: r.memory.geometries, tex: r.memory.textures, lights: __afk.scene.info().lights }; });
+  // (always the same foes: each brings pictures of its own, and those of a random one were counted as left behind)
+  const zoneSetup = async (zone) => { await page.evaluate((zone) => { const S = __afk.state, L = Math.min(100, AFK.zoneById(zone).min + 3); __afk.setLevel(L); __afk.grantGear(AFK_DATA.tierFor(L), 2); AFK.clearTasks(S); AFK.setTask(S, { type: 'fight', zone, foe: 0, elite: 'never' }); }, zone); await waitFn(page, (zone) => __afk.scene.info().ctx.zone === zone, zone); await waitStage(page, true); await waitFn(page, () => __afk.view().phase === 'fight', null, 30000); };
   await zoneSetup('fen'); await sleep(800); const fen = await left(), slow = [], step = []; check(fen.n === 0, 'coast in the fen');
   await page.evaluate(() => { const s = __afk.scene, f = s.frame; s.frame = function () { const t = performance.now(), r = f.apply(this, arguments); window.__slow = Math.max(window.__slow || 0, performance.now() - t); return r; }; s.frame.was = f; });
   let back; for (let k = 0; k < 2; k++) {
@@ -2987,6 +2989,42 @@ test('brine', async () => {
     await fenAgain(); back = await left(); card.push(back); check(back.n === 0, back.n + ' pieces of the reef left behind');
   }
   check(back.lights === fen.lights, 'lights after it'); check(back.geo <= card[0].geo + 3 && back.tex <= card[0].tex + 3, 'the second visit left something on the card: ' + JSON.stringify(card)); notes.push('the place\'s longest build step ' + step.join(' and ') + ' ms, on the card before and after ' + JSON.stringify([fen, ...card])); check(Math.max(...step) < 50, 'a long build step: ' + step);
+});
+
+// a beast that swims where the ground is dry (scene3d.js SHALLOWS, coast3d.js flood): the sea is in while it is there and only then, it lies in it with its back out and rises to bite, nothing compiled or lit for it, right again after a reload
+test('shallows', async () => {
+  await ensure(); await page.setViewportSize({ width: 1600, height: 900 }); await page.evaluate(() => { __afk.newGame({ name: 'Shoal', cls: 'warden' }); __afk.timeScale = 1; window.__rareWas = AFK_DATA.CONST.rareChance; });
+  const go = async (zone, foe) => {
+    await page.evaluate(([zone, foe]) => { const S = __afk.state, Z = AFK.zoneById(zone); AFK_DATA.CONST.rareChance = foe === 'rare' ? 1 : 0; clearInterval(window.__keep); __afk.setLevel(Z.max); __afk.grantGear(AFK_DATA.tierFor(Z.max), 2); AFK.clearTasks(S); const r = AFK.setTask(S, foe === 'rare' ? { type: 'fight', zone } : { type: 'fight', zone, foe, elite: 'never' }); if (!r.ok) throw new Error(r.why);
+      window.__keep = setInterval(() => { const S = __afk.state; S.hero.hp = AFK.heroStats(S).maxHp || 1e4; if (S.act && S.act.foe) S.act.foe.hp = S.act.foe.maxHp; }, 30); }, [zone, foe]);
+    await waitFn(page, (zone) => __afk.scene.info().ctx.zone === zone, zone); await waitStage(page, true); await waitFn(page, () => __afk.view().phase === 'fight' && __afk.scene.foeFig && !__afk.scene.foeFig.walk, null, 30000); await sleep(3200);
+  };
+  // where the beast's skin is (what is drawn), over a stretch at rest
+  const look = (p) => p.evaluate(() => { const s = __afk.scene, f = s.foeFig, FD = AFKCoast.flood, v = new THREE.Vector3(), i = s.info(); let lo = 9, hi = -9; f.h.object3D.updateMatrixWorld(true);
+    f.h.object3D.traverseVisible((m) => { if (!m.isMesh || !m.geometry.attributes.position || m.layers.mask === (1 << 31)) return; const c = m.geometry.attributes.position.count, st = Math.max(1, Math.floor(c / 1500)); for (let k = 0; k < c; k += st) { m.getVertexPosition(k, v); v.applyMatrix4(m.matrixWorld); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); } });
+    return { kit: AFK.view(__afk.state).foe.kit, wade: !!f.wade, k: FD.k, y: FD.at(f.h.object3D.position.x, 0), at: FD.at(0, 0.25), lo, hi, lights: i.lights, breach: f.breach || 0 }; });
+  await go('fen', 0); const lights = await page.evaluate(() => __afk.scene.info().lights); check(await page.evaluate(() => AFKCoast.flood.k) === 0, 'water over the fen');
+  const chapel = await page.evaluate(() => AFK.zoneById('drownchapel').foes.findIndex((f) => /shark|plesio/.test(f.kit)));
+  for (const [zone, foe, wet] of [['brinewrack', 0, 0], ['brinewrack', 2, 1], ['brinewrack', 1, 1], ['brinewrack', 0, 0], ['saltmarrow', 0, 0], ['saltmarrow', 'rare', 1], ['saltmarrow', 0, 0]].concat(chapel < 0 ? [] : [['drownchapel', chapel, 0]])) {
+    await go(zone, foe); let q; for (let n = 0; n < 40; n++) { q = await look(page); if (q.breach < 0.02) break; await sleep(60); }
+    const who = zone + ' ' + foe + ' (' + q.kit + '): '; check(q.wade === !!wet && q.k === wet, who + 'the water is ' + JSON.stringify(q)); check(q.lights === lights, who + 'lights ' + lights + ' -> ' + q.lights);
+    if (!wet) continue; check(q.at > 0.12 && q.at < 0.26, who + 'the water stands ' + (q.at * 203).toFixed(0) + ' cm high'); check(q.hi > q.y + 0.1 && q.lo < q.y - 0.05, who + 'not in the water: from ' + q.lo.toFixed(2) + ' to ' + q.hi.toFixed(2) + ', the water ' + q.y.toFixed(2));
+    notes.push(who + 'water ' + (q.y * 203).toFixed(0) + ' cm, the beast from ' + (q.lo * 203).toFixed(0) + ' to ' + (q.hi * 203).toFixed(0) + ' cm'); await shot(page, '87-shallows-' + zone + '-' + foe);
+    // its next blows: a shark comes up out of the water (the plesiosaurus darts its neck), the foremost point of it near the hero
+    const b = await page.evaluate(() => new Promise((res) => { const s = __afk.scene, v = new THREE.Vector3(), t0 = performance.now(); let o = { d: 9, up: 0, y: 0 }; const f = () => { const g = s.foeFig, up = g && AFKFoe.info(g); if (g && g.h && (g.wade && g.breach > 0.8 || up && up.blow)) { g.h.object3D.traverseVisible((m) => { if (!m.isMesh || !m.geometry.attributes.position || m.layers.mask === (1 << 31)) return; const c = m.geometry.attributes.position.count, st = Math.max(1, Math.floor(c / 900)); for (let k = 0; k < c; k += st) { m.getVertexPosition(k, v); v.applyMatrix4(m.matrixWorld); if (v.x < o.d) { o.d = v.x; o.y = v.y; } } }); o.up = Math.max(o.up, g.breach || 0); } if (performance.now() - t0 > 7000) return res(o); requestAnimationFrame(f); }; f(); }));
+    check((q.kit !== 'shark' || b.up > 0.8) && b.d < 0.55 && b.y > 0.15 && b.y < 1.3, who + 'its blow does not come to the hero: ' + JSON.stringify(b)); notes.push(who + 'the jaws at the blow ' + (b.d * 203).toFixed(0) + ' cm from the hero\'s middle, ' + (b.y * 203).toFixed(0) + ' cm up');
+  }
+  // the water itself brings no new shader into a fight
+  await go('brinewrack', 0); const prog = await page.evaluate(async () => { const s = __afk.scene, a = s.info().renderer.programs; AFKCoast.flood.snap(1); AFKCoast.flood.splash(0.8, 0.1, 1); await new Promise((r) => setTimeout(r, 500)); return [a, s.info().renderer.programs, AFKCoast.flood.k]; }); check(prog[0] === prog[1], 'shaders made as the water came: ' + JSON.stringify(prog));
+  // a new save's page in the middle of such a fight: in at once; then the beast is slain and the water goes for the next foe; another zone: nothing of it left
+  await go('brinewrack', 2); const save = await page.evaluate(() => { clearInterval(window.__keep); AFK_DATA.CONST.rareChance = window.__rareWas; __afk.save(); return localStorage.getItem('depthcrawl-afk'); });
+  const { c, p } = await pageWithSave(save, { width: 1200, height: 800 }); try {
+    await p.evaluate(() => { window.__min = 1; const t = setInterval(() => { const S = __afk.state, F = __afk.scene.foeFig; S.hero.hp = AFK.heroStats(S).maxHp || 1e4; if (!window.__let && S.act && S.act.foe) S.act.foe.hp = S.act.foe.maxHp; if (!window.__let && F && F.wade && !F.walk && F.ready && __afk.scene.info().sceneryReady) window.__min = Math.min(window.__min, AFKCoast.flood.k); }, 30); });
+    await waitStage(p, true); await sleep(800); const r = await look(p), m = await p.evaluate(() => window.__min); check(r.wade && r.k === 1 && m === 1, 'after a reload: ' + JSON.stringify([r, m]));
+    await p.evaluate(() => { const S = __afk.state; window.__let = true; S.tasks[0].foe = 0; S.act.foe.hp = 1; }); await waitFn(p, () => __afk.scene.foeFig && !__afk.scene.foeFig.wade, null, 30000); await sleep(3500); const g = await p.evaluate(() => AFKCoast.flood.k); check(g === 0, 'the water stayed for the next foe: ' + g);
+  } finally { await c.close(); }
+  await go('brinewrack', 2); await go('fen', 0); const end = await page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^(coast|brine):/.test(o.name)) n++; }); clearInterval(window.__keep); AFK_DATA.CONST.rareChance = window.__rareWas; return { n, k: AFKCoast.flood.k, wet: AFKCoast.flood.wet, lights: __afk.scene.info().lights }; });
+  check(end.n === 0 && end.k === 0 && end.wet === 0 && end.lights === lights, 'left behind: ' + JSON.stringify(end));
 });
 
 // skinning: each of the twelve grounds its own animal and land, the knife in its flank (--cls=a,b: these heroes, at the first, the fifth and the last)
