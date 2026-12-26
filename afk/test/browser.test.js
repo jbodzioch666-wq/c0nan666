@@ -2907,7 +2907,7 @@ test('plants', async () => {
   notes.push('plants: ready after ' + times.join(', ') + ' ms; the sheaf ' + JSON.stringify(h));
 });
 
-// mining: the gallery, the pick on the ore for a tall, a common and a short hero, twelve ores told apart by colour alone (nothing is built again), lights and frame time against the smithy
+// mining: the gallery, the pick on the ore for a tall, a common and two short heroes and how deep its head goes in, the splinters that fly, twelve ores told apart by colour alone (nothing is built again), lights and frame time against the smithy
 test('mine', async () => {
   await ensure(); await page.setViewportSize({ width: 1600, height: 900 });
   const task = (q) => page.evaluate((q) => { const S = __afk.state; S.hero.lvl = 95; for (const k in S.trades) S.trades[k].lvl = 95; S.bag.ore1 = 900; AFK.clearTasks(S); const r = AFK.setTask(S, q); if (!r.ok) throw new Error(r.why); }, q);
@@ -2915,9 +2915,15 @@ test('mine', async () => {
   // where the blow lands: the pick's point, and the skin before it (the face and the ore in it), looked at from the hero's side
   const blow = () => page.evaluate(() => new Promise((res) => { const s = __afk.scene, T = THREE, t0 = performance.now(); let i0 = s.info().work.impacts; const f = () => { const w = s.info().work; if (w.blend < 1) i0 = w.impacts; if (!(w.impacts > i0 && w.tip) && performance.now() - t0 < 9000) return requestAnimationFrame(f);
     const L = []; s.scene.traverse((m) => { if (m.isMesh && (m.name === 'mine:face' || m.parent && /^mine:ore/.test(m.parent.name) && m.parent.visible)) L.push(m); }); const r = new T.Raycaster(new T.Vector3(0.2, w.tip[1], w.tip[2]), new T.Vector3(1, 0, 0)), h = r.intersectObjects(L, false)[0]; res({ hits: w.impacts - i0, tip: w.tip, skin: h ? h.point.x : null, err: Math.max(...w.err) }); }; f(); }));
-  let lights = null; for (const cls of ['lantern', 'warden', 'pyro']) {
+  // the head of the pick through a blow and the start of its way back: the deepest of its points behind the face as it is drawn (rays, square to the face), and the most splinters in the air
+  const deep = () => page.evaluate(() => new Promise((res) => { const s = __afk.scene, T = THREE, K = s.heroFig.afkWork, V = [], F = [], t0 = performance.now(), n = AFKMine.facing(), dir = new T.Vector3(n[0], n[1], n[2]).normalize(), r = new T.Raycaster(), i0 = s.info().work.impacts; let most = -9, bits = 0, seen = 0;
+    s.scene.traverse((m) => { if (m.isMesh && m.name === 'mine:face') F.push(m); }); K.tool.g.traverse((m) => { if (!m.isMesh) return; m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const v = new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(m.matrix); if (v.y > 0.55 && (v.z > 0.2 || i % 40 === 0)) V.push(v); } });
+    const P = V.sort((a, b) => b.z - a.z).filter((v, i) => i < 4 || i % Math.ceil(V.length / 14) === 0), f = () => { const w = s.info().work; bits = Math.max(bits, AFKMine.info().bits); if (w.t >= 0 || w.t < -0.9) { seen++; for (const v of P) { const p = K.tool.g.localToWorld(v.clone()); if (p.x < 0.4) continue; r.set(p.clone().addScaledVector(dir, -0.4), dir); const h = r.intersectObjects(F, false)[0]; if (h) most = Math.max(most, 0.4 - h.distance); } }
+      if (w.impacts >= i0 + 3 || performance.now() - t0 > 9000) return res({ deep: most * 203.5, bits, seen, n: w.impacts - i0 }); requestAnimationFrame(f); }; f(); }));
+  let lights = null; for (const cls of ['lantern', 'warden', 'pyro', 'vow']) {
     await workHero(page, cls); await task({ type: 'gather', node: 'ore1' }); await waitWork(page, 'mining'); await ready(1); const b = await blow(), d = b.skin === null ? 9 : b.tip[0] - b.skin; lights = await page.evaluate(() => __afk.scene.info().lights);
-    notes.push(cls + ': the pick\'s point ' + (d * 203).toFixed(1) + ' cm in the ore, ' + (b.tip[1] * 203).toFixed(0) + ' cm up'); check(b.hits && d > -0.01 && d < 0.03 && b.err < 0.03, cls + ': the pick misses the ore: ' + JSON.stringify(b)); await shot(page, '84-mine-' + cls);
+    notes.push(cls + ': the pick\'s point ' + (d * 203).toFixed(1) + ' cm in the ore, ' + (b.tip[1] * 203).toFixed(0) + ' cm up'); check(b.hits && d > -0.01 && d < 0.03 && b.err < 0.03, cls + ': the pick misses the ore: ' + JSON.stringify(b));
+    const q = await deep(); notes.push(cls + ': its head at most ' + q.deep.toFixed(1) + ' cm in the rock, ' + q.bits + ' splinters'); check(q.n >= 2 && q.deep > 0.5 && q.deep < 3.5, cls + ': the pick sinks into the rock: ' + JSON.stringify(q)); check(q.bits > 10, cls + ': no splinters'); await shot(page, '84-mine-' + cls);
   }
   const count = () => page.evaluate(() => { const r = __afk.scene.renderer.info; return { geo: r.memory.geometries, prog: r.programs.length, build: __afk.scene.info().scenery.buildMs }; }), seen = [], was = await count(); let worst = 0;
   await page.evaluate(() => { const s = __afk.scene, f = s.frame; s.frame = function () { const t = performance.now(), r = f.apply(this, arguments); window.__slow = Math.max(window.__slow || 0, performance.now() - t); return r; }; s.frame.was = f; });   // (the scene's own work a frame)
@@ -2931,7 +2937,7 @@ test('mine', async () => {
     if (k) { await task({ type: 'gather', node: 'ore12' }); await waitWork(page, 'mining'); await ready(12); } await sleep(1200); mine = Math.min(mine, await frameMs());
     await task({ type: 'craft', recipe: 'bar1' }); await waitWork(page, 'smithing'); await waitFn(page, () => __afk.scene.info().region === 'afkSmithy' && __afk.scene.info().sceneryReady, null, 30000); await sleep(1200); smithy = Math.min(smithy, await frameMs());
   }
-  check((await page.evaluate(() => __afk.scene.info().lights)) === lights, 'the smithy has other lights'); check((await page.evaluate(() => AFKMine.info().place)) === null, 'the mine is still held on to');
+  check((await page.evaluate(() => __afk.scene.info().lights)) === lights, 'the smithy has other lights'); check((await page.evaluate(() => AFKMine.info().place)) === null, 'the mine is still held on to'); check((await page.evaluate(() => { let n = AFKMine.info().bits; __afk.scene.scene.traverse((o) => { if (/^mine:/.test(o.name)) n++; }); return n; })) === 0, 'splinters or rock of the mine left behind');
   notes.push('another ore: at most ' + worst.toFixed(1) + ' ms of work in a frame; a frame\'s work ' + mine.toFixed(2) + ' ms, in the smithy ' + smithy.toFixed(2)); check(mine < smithy * 1.25, 'frames slower than the smithy\'s: ' + mine + ' / ' + smithy); check(worst < 50, 'an ore took ' + worst + ' ms');
 });
 

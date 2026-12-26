@@ -81,7 +81,8 @@
   // clipAt: what the base says otherwise while the trade's recorded clip plays (v, a the handle and its roll axis at the contact, l and lh the left hand; way: the line a loop's fist runs along, else the handle's own); the contact p is always the keys'; back: the seconds the arm takes back to the ready stance when an action is cut short in the middle of a long stroke (0.12 without it)
   var FEET = [0.085, 0.05, -0.085, -0.07], KNEEL = [0.1, 0.2, -0.09, -0.24];
   var TRADES = {
-    mining: { clip: 'pick', tool: 'pickaxe', low: true, kind: 'strike', n: 2, at: 'H',
+    // (bite: the pick's point stays in the rock where it struck and comes out the way it went in, see biteIn; hold, out: seconds it is held, seconds until it is free)
+    mining: { clip: 'pick', tool: 'pickaxe', low: true, kind: 'strike', n: 2, at: 'H', bite: { hold: 0.1, out: 0.24, deep: 0.028 },
       base: { f: [0.1, 0.1, -0.1, -0.1], a: [-1, 0, 0] },
       keys: {
         R: { d: 0.04, ln: 0.18, g: [-0.05, 0.42, 0.22], v: [0, 0.3, 0.95] },
@@ -940,7 +941,7 @@
       if (M.imp && M.imp.k === ik) return;
       var kk = fullKey(S, S.kind === 'loop' ? S.track[0][1] : S.at || S.contact || S.track[0][1], K2.sz, S.clipAt), I = gripOf(kk, P) || { g: [0, 0, 0], v: [0, 0, 1], f: [0, -1, 0], x: [1, 0, 0] };
       if (S.stir) { ik += S.stir.key + (K2.off ? K2.off.ts : 0); if (M.imp && M.imp.k === ik) return; kk = fullKey(S, S.stir.key, K2.sz); I = stirGrip(S, kk, K2, P); }
-      I.p = S.stir ? I.p : kk.p || I.g; I.k = ik; I.way = S.clipAt && S.clipAt.way ? norm(S.clipAt.way) : I.v; M.imp = I; M.tab = null; M.job = null; M.fine = null; M.tabs = tabsOf(K2, C, P, ik); if (M.tabs[0]) K2.tk = 0; M.ti = 0; M.D = [0, 0, 0]; M.dy = 0; M.corr = [];
+      I.p = S.stir ? I.p : kk.p || I.g; I.k = ik; M.bite = S.bite || null; I.way = S.clipAt && S.clipAt.way ? norm(S.clipAt.way) : I.v; M.imp = I; M.tab = null; M.job = null; M.fine = null; M.tabs = tabsOf(K2, C, P, ik); if (M.tabs[0]) K2.tk = 0; M.ti = 0; M.D = [0, 0, 0]; M.dy = 0; M.corr = [];
       if (C.free) return;
       var b0 = takeBody(K2, O, C.takes[0], 0, M, 0); if (b0.tp) I.g = stirFist(b0, I.p, P);
       var n0 = natFist(K2, O, b0), h = I.g[1] - n0[1], sink = Math.max(-0.045, Math.min(0, h * 0.5));
@@ -1009,10 +1010,31 @@
         }
         var tr1 = (up1 - dn1) * fr; if (tr1) { var c1 = Math.cos(tr1), s1 = Math.sin(tr1), v1 = [0, 1, 2].map(function (q) { return v[q] * c1 - f[q] * s1; }), f1 = [0, 1, 2].map(function (q) { return f[q] * c1 + v[q] * s1; }); v = out.v = norm(v1); f = out.f = norm(f1); if (two) out.l = [g[0] + v[0] * d2, g[1] + v[1] * d2, g[2] + v[2] * d2]; }
       }
+      if (M.bite && P && window.AFKMine) { biteIn(K2, C, t, out, v, f, x, P, M, d2); g = out.g; }
       // the elbows: on the side the performer had them
       O.worldToLocal(K2.arm[0].root.getWorldPosition(V1)); out.e0 = takePole(V1, g, -1, B.re);
       if (two) { O.worldToLocal(K2.arm[1].root.getWorldPosition(V2)); out.e1 = takePole(V2, out.l, 1, B.le); }
       return out;
+    }
+    // the pick in the rock (a trade's `bite`): the recorded blow goes on after it has landed and lifts the haft before it draws it back, which carried the head
+    // up to 12 cm into the face. From the impact the working end is held where it struck, then let go while the head may be no deeper than `deep` metres,
+    // less and less until it is out: the hands (both, with the haft as it lies) give way to the side the rock faces. Nothing before the blow, nothing once the head is clear
+    var biteRot = 1.2, BN = null, BP = [];
+    function biteIn(K2, C, t, out, v, f, x, P, M, d2) {
+      var q = M.bite, s = t >= 0 ? t : t < C.first * 0.4 ? t - C.first + C.last : -1, I = M.imp, c = P.c, k, h; if (s < 0 || s > 0.75) return;
+      var g = out.g, cs = Math.cos(biteRot), sn = Math.sin(biteRot), SX = window.AFKMine.skin, az = window.AFKMine.AT.z, ax = SX(I.p[1], az), w = 1 - smooth01((s - q.hold) / q.out), ts = P.ts || 1, y1 = P.box[4], z1 = P.box[5];
+      if (!BN) BN = window.AFKMine.facing();
+      var d = [0, 1, 2].map(function (a) { return (I.p[a] - g[a] - (x[a] * c[0] + v[a] * c[1] + f[a] * c[2]) * WPM) * w; });
+      // (points of the head: its end, along the tine, the eye, the upper tine)
+      var H = [[y1 - 0.023, z1], [y1 - 0.012, z1 * 0.8], [y1 - 0.004, z1 * 0.5], [y1, z1 * 0.2], [y1, -z1 * 0.3], [y1 - 0.023, -z1]], al = (q.deep * (1 - 0.8 * smooth01((s - q.hold) / 0.3)) + 0.002) * WPM, most = -1, e = 0.006 * WPM;
+      for (h = 0; h < H.length; h++) {
+        for (k = 0; k < 3; k++) BP[k] = g[k] + d[k] + (v[k] * H[h][0] + f[k] * H[h][1]) * ts * WPM - I.p[k];
+        most = Math.max(most, (ax + BP[0] * cs + BP[2] * sn - SX(I.p[1] + BP[1], az - BP[0] * sn + BP[2] * cs)) * BN[0] - al);
+      }
+      var o = (most > 40 * e ? most : e * Math.log(1 + Math.exp(most / e))) * smooth01(s / 0.05) * (1 - smooth01((s - 0.5) / 0.25));   // (a soft edge: no sudden stop)
+      d[0] += o * (BN[0] * cs - BN[2] * sn) * -1; d[1] += o * -BN[1]; d[2] += o * -(BN[0] * sn + BN[2] * cs);
+      for (k = 0; k < 3; k++) g[k] += d[k];
+      if (out.l) out.l = [g[0] + v[0] * d2, g[1] + v[1] * d2, g[2] + v[2] * d2];
     }
     var CLO = 0.5, CHI = 1.75;   // (the least and the most a handle is cocked over the forearm's line)
     // (a row of values over uneven moments smoothed by time, a bell sg seconds wide; its two ends, one pose, kept)
@@ -1608,6 +1630,7 @@
       if (at) trade = '';
       if (trade === 'mining' && station) st = { x: station.x - 0.22, z: station.z + 0.04 };
       if (trade === 'skinning' && station) { st = { x: station.x - 0.13, z: station.z }; hideAt(station, st, rot, S, pc, sz); }
+      if (S.bite) { biteRot = rot; if (window.AFKMine && trade === 'mining') st.x = window.AFKMine.skin(pc[1], st.z); }   // (the face leans: how far in it is at the height of this body's blow)
       var cs = Math.cos(rot), sn = Math.sin(rot);
       if (S.tree) {
         // the edge bites the trunk: the trunk's middle lies past the edge, along its face

@@ -1206,7 +1206,7 @@
       if (SN) SN.work(tr, last, pan(hero) + 0.1);
       if (!tip) return;
       var k = last ? 1.25 : 1;
-      if (tr === 'mining') { BU.burst(tip.x, tip.y, tip.z, window.AFKMine ? window.AFKMine.chip(ctx.tier) : (ORE[(ctx.tier || 1) - 1] || ORE[0]).col, Math.round(18 * k), 0.9); BU.burst(tip.x, tip.y, tip.z, 0xb8a890, 8, 0.6); shake = Math.max(shake, 1.5); }
+      if (tr === 'mining') { if (window.AFKMine) window.AFKMine.hit(tip, k); else { BU.burst(tip.x, tip.y, tip.z, (ORE[(ctx.tier || 1) - 1] || ORE[0]).col, Math.round(18 * k), 0.9); BU.burst(tip.x, tip.y, tip.z, 0xb8a890, 8, 0.6); } shake = Math.max(shake, 1.5); }
       else if (tr === 'smithing') { BU.burst(tip.x, tip.y + 0.01, tip.z, 0xffb040, Math.round(26 * k), 1.3); shake = Math.max(shake, 1.2); }
       else if (tr === 'fishing') BU.burst(tip.x, Math.max(-0.05, tip.y), tip.z, 0xbcd8e0, 26, 0.9);
       else if (tr === 'cooking') BU.burst(tip.x, tip.y + 0.03, tip.z, 0xff9a40, 10, 0.4);
