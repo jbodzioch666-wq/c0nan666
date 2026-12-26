@@ -19,7 +19,7 @@ function same(w, a, b, at) {   // a: the source's value, b: the copy's
   n++; if (a !== b) wrong(at, a, b);
 }
 const all = (d) => fs.readdirSync(d, { recursive: true }).filter((f) => fs.statSync(path.join(d, f)).isFile()).map((f) => f.replace(/\\/g, '/')), have = all(out), src = all(afk), unpack = path.join(out, 'src', 'unpack.js');
-const made = /^(index\.html|src\/(iconpack\d+|iconshim|unpack|townpack|housepack)\.js)$/, joined = ['town', 'house'].map((x) => fs.readFileSync(path.join(out, 'src', x + 'pack.js'), 'utf8')).join('');
+const made = /^(index\.html|src\/(iconpack\d+|iconshim|unpack|townpack|housepack|foepack)\.js)$/, joined = ['town', 'house', 'foe'].map((x) => fs.readFileSync(path.join(out, 'src', x + 'pack.js'), 'utf8')).join('');
 for (const f of have) {
   const b = fs.readFileSync(path.join(out, f)); if (f.endsWith('.js') && (!Buffer.from(b.toString('utf8')).equals(b) || /^(art|models)|iconpack/.test(f) && /[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(b.toString('utf8')))) wrong(f, 'not clean text');
   if (f === 'src/motion3d.js') { const k = b.toString('utf8').replace("(/^(fight|foe)_/.test(name) ? 'fights' : 'trades')", 'name'); if (k !== fs.readFileSync(path.join(afk, f), 'utf8').replace(/\r\n/g, '\n')) wrong(f, 'changed'); continue; }

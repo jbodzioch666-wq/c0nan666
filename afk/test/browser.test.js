@@ -46,7 +46,7 @@ async function newPage(o) {
     const ar = /\/afk\/art\/((?:heroes\/|props\/)?\w+)\.js/.exec(u);
     if (m) partsMissing.add(m[1]);
     else if (ar) artMissing.add(ar[1]);   // (afk/art: tool and clothing models made apart; a missing one falls back to DC3D's pieces)
-    else if (!(NO_ICONS && /icons/.test(u))) errors.push('load failed: ' + u.replace(/^.*\/afk\//, ''));
+    else if (!(NO_ICONS && /icons/.test(u)) && !/not_there\.js/.test(u)) errors.push('load failed: ' + u.replace(/^.*\/afk\//, ''));
   });
   p.on('pageerror', (e) => errors.push('pageerror: ' + (e && e.message || e) + (e && e.stack ? ' @ ' + String(e.stack).split('\n').slice(1, 3).map(l => l.trim()).join(' < ') : '')));
   return { c, p };
@@ -3712,6 +3712,40 @@ test('mob-enter', async () => {
     if (!(r.start >= 1 && r.end < 0.2 && r.top < 1.02 && r.leap < 0.3)) bad.push(JSON.stringify(r)); rows.push(JSON.stringify(r));
   }
   notes.push('mob-enter: ' + rows.join(' ')); check(!bad.length, bad.join(' | '));
+});
+// the mummies' own skin (foeskin3d.js): each of the three ranks its own body on DC3D's joints, whole through a blow and a death, nothing of it left after; without its file DC3D's stands there
+test('mummy', async () => {
+  await ensure(); const bad = [], rows = [], no = (ok, what) => { if (!ok) bad.push(what); };
+  const fight = async (zone, foe, cls) => {
+    await page.evaluate(([zone, foe, cls]) => { __afk.newGame({ name: 'Tomb', cls: cls || 'warden', seed: 7 }); AFK.guideHide(__afk.state, true); __afk.setLevel(Math.max(5, AFK_DATA.ZONES.find((z) => z.id === zone).min)); AFK.setTask(__afk.state, foe === 'e' ? { type: 'fight', zone, elite: 'only' } : { type: 'fight', zone, foe, elite: 'never' }); __afk.timeScale = 1; }, [zone, foe, cls]);
+    await waitStage(page, true); await waitFn(page, () => { const f = __afk.scene.foeFig, a = __afk.state.act; if (a && a.foe) a.foe.hp = a.foe.maxHp = 1e6; return f && f.ready && f.h.height > 0 && !f.walk && f.h.object3D.visible && AFKFoe.info(f) && (!f.skin || f.skin.st === 'on' || f.skin.st === 'none'); }, null, 40000);
+  };
+  const look = () => page.evaluate(() => {
+    const S = __afk.scene, f = S.foeFig, r = f.h.e.rig, o = Object.assign({ name: f.v.name }, AFKFoeSkin.info(f)), v = new THREE.Vector3(); __afk.timeScale = 0; for (let i = 0; i < 40; i++) S.frame(1 / 60);
+    o.lights = 0; S.scene.traverse((q) => { if (q.isLight) o.lights++; }); const drawn = []; f.h.object3D.traverse((m) => { if (!(m.isMesh || m.isSprite) || m.layers.mask !== 1) return; for (let p = m; p; p = p.parent) if (!p.visible) return; drawn.push(m); }); o.drawn = drawn.map((m) => m.name || m.type); if (!f.skin || !f.skin.mesh) return o;
+    const m = f.skin.mesh, P = m.geometry.attributes.position, I = m.geometry.attributes.skinIndex, W = m.geometry.attributes.skinWeight, hips = 0, B = m.skeleton.bones, at = (j) => j.getWorldPosition(new THREE.Vector3());
+    // the skin whole: no edge drawn out in a blow, nothing under the ground
+    const ix = m.geometry.index.array, E = []; for (let i = 0; i < ix.length; i += 33) E.push([ix[i], ix[i + 1]]); const len = () => { f.h.object3D.updateMatrixWorld(true); m.skeleton.update(); const a = new THREE.Vector3(), b = new THREE.Vector3(); let low = 9; const l = E.map((e) => { m.getVertexPosition(e[0], a); m.getVertexPosition(e[1], b); a.applyMatrix4(m.matrixWorld); b.applyMatrix4(m.matrixWorld); low = Math.min(low, a.y); return a.distanceTo(b); }); return [l, low]; };
+    const a0 = E.map((e) => v.fromBufferAttribute(P, e[0]).distanceTo(new THREE.Vector3().fromBufferAttribute(P, e[1])) * f.h.object3D.scale.x); let far = 0, low = 9, reach = 9, x0 = 0; const see = () => { const q = len(); q[0].forEach((l, i) => { far = Math.max(far, l - 1.6 * a0[i]); }); low = Math.min(low, q[1]); };
+    for (let k = 0; k < 2; k++) { const t = AFKFoe.strike(f, Math.hypot(f.h.object3D.position.x, 0.25)); for (let i = 0; i < 110; i++) { S.frame(1 / 60); if (i % 6 === 0) see(); if (Math.abs(i / 60 - t) < 0.05) r.arms.forEach((A) => { reach = Math.min(reach, Math.hypot(at(A.hand).x, at(A.hand).z - 0.25)); }); } }
+    o.far = +far.toFixed(3); o.low = +low.toFixed(3); o.reach = +reach.toFixed(3); o.staff = f.skin.staff ? +at(f.skin.staff).distanceTo(at(r.arms[0].s < 0 ? r.arms[0].hand : r.arms[1].hand)).toFixed(3) : null;
+    S.events([{ type: 'swing', who: 'hero', hand: 'main', t: 1 }, { type: 'hit', who: 'hero', target: 'foe', amount: 9, t: 1 }]); let em = 0; for (let i = 0; i < 60; i++) { S.frame(1 / 60); em = Math.max(em, m.material.emissive.r - m.material.emissive.b); } o.flush = +em.toFixed(3);
+    // it falls: lies on the ground, its eyes out, and is gone with everything of it
+    AFKFoe.strike(f, 1); for (let i = 0; i < 20; i++) S.frame(1 / 60); S.sync(Object.assign({}, __afk.view(), { foe: null, phase: 'loot' })); let gone = 0; for (let i = 0; i < 110; i++) S.frame(1 / 60); const q = len(), top = Math.max(...[r.head, r.hips].map((j) => at(j).y)); o.lies = [+q[1].toFixed(3), +top.toFixed(3)]; o.lit = f.skin.lit;
+    for (let i = 0; i < 300 && !f.dead; i++) S.frame(1 / 60); let left = 0; S.scene.traverse((n) => { if (/^afkFoe/.test(n.name || '')) left++; }); o.dead = f.dead; o.left = left; return o;
+  });
+  let lights = null;
+  for (const [zone, foe, rank] of [['barrows', 2, 'plain'], ['barrows', 'e', 'royal'], ['necropolis', 4, 'priest']]) {
+    await fight(zone, foe); await shot(page, 'mummy-' + rank); const r = await look(), w = r.name + ': '; rows.push(JSON.stringify(r)); if (zone === 'barrows') { no(lights === null || lights === r.lights, 'lights ' + lights + ' ' + r.lights); lights = r.lights; }
+    no(r.on && r.rank === rank, w + 'wears ' + r.st + ' ' + r.rank + ' ' + r.why); no(r.tri > 8000 && r.tri <= 30000, w + r.tri + ' triangles'); no(r.drawn.every((n) => /^afkFoeSkin/.test(n)), w + 'also drawn: ' + r.drawn); no(!!r.staff === (rank !== 'plain'), w + 'staff ' + r.staff); no(!r.staff || r.staff < 0.12, w + 'staff off the hand ' + r.staff);
+    no(r.far < 0.06, w + 'skin drawn out ' + r.far); no(r.low > -0.03, w + 'under the ground ' + r.low); no(r.reach < 0.45, w + 'no reach ' + r.reach); no(r.flush > 0.02, w + 'no warm tint ' + r.flush); no(r.lies[0] > -0.04 && r.lies[0] < 0.05 && r.lies[1] < 0.35, w + 'lies badly ' + r.lies); no(r.lit === 0, w + 'its eyes burn on'); no(r.dead && !r.left, w + 'left behind: ' + r.left);
+  }
+  const card = await page.evaluate(async () => { const c = await AFKScene.foePortrait('mummy', [240, 180]); return c ? c.afkFoe : null; }); no(card === 'plain', 'the card shows ' + card);
+  // no file: DC3D's own mummy, seen, and the fight goes on
+  await page.evaluate(() => { const K = AFKFoeSkin.KIN.mummy; window.__k = [K.file, AFKArt.foe_mummy]; K.file = 'art/foes/not_there.js'; delete AFKArt.foe_mummy; AFKFoeSkin.reset('mummy'); });
+  await fight('barrows', 2, 'purse'); const f = await look(); no(f.st === 'none' && f.why === 'no file' && f.drawn.length > 0 && !f.drawn.some((n) => /^afkFoe/.test(n)) && f.lights === lights, 'without the file: ' + JSON.stringify(f));
+  await page.evaluate(() => { const K = AFKFoeSkin.KIN.mummy; K.file = __k[0]; AFKArt.foe_mummy = __k[1]; AFKFoeSkin.reset('mummy'); });
+  notes.push('mummy: ' + rows.join('; ')); check(!bad.length, bad.join(' | ') + ' ' + rows.join(' '));
 });
 // a mob's steps are heard as its feet come down (foe3d.js feet, scene3d.js onfoot): each landing, none without one; what has no feet makes no step, what flies beats its wings
 test('mob-steps', async () => {

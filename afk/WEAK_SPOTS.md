@@ -585,3 +585,11 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - All four share one form and one painted skin; what differs is colour, scars, lights, barnacles, crest and the sac's size.
 - The web stays a stiff sheet when an arm is lifted; the two brow papillae read as small horns close up.
 - On a phone the ends of the arms on the far right are outside the picture.
+
+## The mummies (foeskin3d.js, 2026-12-26)
+
+- Side views of the shoulders and the head still show soft patches of another linen tone: no picture saw them squarely.
+- The holes in the priest's mantle and the hem of his stole are ragged triangles close up; behind the king's red cloth a strip of the thigh is open (never seen from the game's camera).
+- The king's red cloth swings on two bones as one sheet: in a long step it stands out before the knee, stiff.
+- The three share one build and one walk; the ends of linen are flat ribbons without folds. The ember shows from the front and the near side only.
+- They start their walk a little inside the right edge of the picture (as before): from further out such a shuffle would not arrive in time.
