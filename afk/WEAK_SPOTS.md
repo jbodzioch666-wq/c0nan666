@@ -375,7 +375,8 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 
 ## Wyrmspine Heights (ridge3d.js, 2026-12-26)
 
-- The first opening takes 5-6 s, twice Brinewrack's (the pictures of rock and chips are worked out in small steps); later ones 0.7 s.
+- The first opening takes about 2 s; where a page may not start workers (not tried on the hosted phone page) nearly 4, as the pictures of rock and chips are then worked out in small steps.
+- On a phone the forest wyrm's head goes past the picture's left edge (it did in the old place too: scene3d's camera, not the place).
 - The ridges are sheets hung from their crests: no overhangs, and the furthest peaks are smooth. The left ends of the big plates look a little like cut boards in the wide picture of a dragon.
 - The sea of cloud drifts and heaves but does not break up; cloud shadows go over rock and cloud, not over grass or figures.
 - The boulders' cracks are one picture laid from three sides: the same crack can be found twice on the biggest. One boulder by the bridge stands on a narrow foot.

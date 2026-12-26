@@ -1097,7 +1097,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     cloud, never two within 8 s. Code only, no art file. Test `brine`.
   - `ridge3d.js` (AFKRidge): the place `afk_wyrmspine`, a bare rock saddle over a valley full of cloud (2026-12-26); clock, noise and hand tools from `AFKCoast.kit`. The saddle is `ground` / `edge` (y 0 where fights are; x -1.5 to 12 at z -0.9
     to 1.2 stays clear for what walks in). Mountains are lines in `RIDGES`: a sheet hung from a saw-toothed crest (`air` the haze before it, `det` how fine its rock), small and within 125 units, because the camera sees no further than 140 and
-    4 degrees over the horizon. Near ones are drawn first (`renderOrder`), the sky last: keep that, or all the hidden rock is shaded too. All rock lies by `BED` and shares two pictures made at load (`rockPix`, `chipPix`); relief on a ridge comes
+    4 degrees over the horizon. Near ones are drawn first (`renderOrder`), the sky last: keep that, or all the hidden rock is shaded too. All rock lies by `BED` and shares two pictures (`rockPix`, `chipPix`), made in a worker each while the place is built (`ahead`; no workers: here, in
+    slices): what they call must stand in `SELF`. First opening about 2 s. `reader()` is `vn` that remembers its cell: one a use; relief on a ridge comes
     from those, never from round noise (it looked like popcorn). Pebbles: `fallen(t, i)`. Code only, no art file. Test `ridge`.
   - **Swimmers over dry ground** (2026-12-26): while a foe of scene3d's `SHALLOWS` (by zone and kit: Brinefang; the giant shark and plesiosaurus of Brinewrack) is there, the sea comes in over the fighting ground, 0.18 deep, and runs off when
     another comes. `AFKCoast.flood`: `k` 0..1 how far in, `to` where it goes, `snap`, `at(x, z)` the water's height (the same in GLSL: `FLUID`; change both), `body(i, ...)` what stands in it (foam, wake, seen dim under the surface), `splash`. One
