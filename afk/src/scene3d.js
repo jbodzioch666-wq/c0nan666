@@ -33,6 +33,7 @@
 
   // the zones' places: the first four and one zone of each other region use the region itself; zones that share a region use
   // scenery3d's afk_<zone> variant of it
+  var OCTO_ZONE = { saltmarrow: 1, brinewrack: 1, drownchapel: 1, abyss: 1 }, OCTO_NAME = { 'giant octopus': 1, 'the kraken': 1, 'tentacled horror': 1, 'the drowned god\'s herald': 1 };   // (octopus3d.js)
   var ZONE_REGION = {
     bramblewood: 'beast', delvings: 'dungeon', fen: 'swamp', barrows: 'undead',
     saltmarrow: 'afk_saltmarrow', rustgut: 'construct', ashdune: 'desert', crownkeep: 'human',
@@ -66,7 +67,7 @@
     cultist:   { hemi: [0xd0c4e4, 0x140c1c, 0.56], key: [0xe8d0ff, 1.1],  rim: [0xa070ff, 1.15], torch: 0.7 }
   };
   // the zone variants: their own light
-  LIGHT.afk_saltmarrow = { hemi: [0xe0e8ee, 0x2a2a26, 0.78], key: [0xfff4e0, 1.35], rim: [0xa8c8e0, 0.9], torch: 0.1 };
+  LIGHT.afk_saltmarrow = { hemi: [0xd2dde6, 0x3a3834, 0.62], key: [0xfff0dc, 1.3], rim: [0xc0d4e2, 1.05], torch: 0.05, sun: 0.95 };
   LIGHT.afk_thornwild = { hemi: [0xb8d8b0, 0x0c140a, 0.6], key: [0xe8f4c0, 1.15], rim: [0x70c070, 1.1], torch: 0.15 };
   LIGHT.afk_necropolis = { hemi: [0xd8c8b0, 0x1a1008, 0.5], key: [0xffc888, 1.3], rim: [0xd8a060, 0.9], torch: 1.4 };
   LIGHT.afk_wyrmspine = { hemi: [0xe0e0e8, 0x2a2620, 0.78], key: [0xfff0d8, 1.35], rim: [0xc0c8e0, 0.9], torch: 0.1 };
@@ -270,12 +271,19 @@
         if (f.dead) return;
         f.ready = !h.failed && h.height > 0;
         h.object3D.traverse(function (m) { if (m.isMesh) m.castShadow = true; });
+        if (OC && kind === 'foe' && f.ready && OC.is(h)) { OC.want(); if (OC.state === 1) { f.ready = false; h.object3D.visible = false; octoQ.push({ f: f, t: performance.now() }); return; } OC.wear(f); }   // (an octopus wears a skin of its own: octopus3d.js)
         if (BODY && f.bodyKey && !f.later) BODY.update(f);   // (later: in a frame of its own - places3d.js)
         if (f.onReady) { var fn = f.onReady; f.onReady = null; fn(); }
       });
       return f;
     }
-    function dropFig(f) { if (!f || f.dead) return; if (BODY) BODY.detach(f); if (FS) FS.drop(f); f.dead = true; try { f.h.dispose(); } catch (e) { /* ignore */ } }
+    // (its file still on the way when the first one comes: out of sight until it is there, DC3D's own figure after 2.5 s)
+    var OC = window.AFKOctopus || null, octoQ = [];
+    function octoWait() {
+      OC.frame(0, { R: R, cam: cam, scene: scene, busy: busy });
+      for (var i = octoQ.length - 1; i >= 0; i--) { var q = octoQ[i], f = q.f; if (f.dead) { octoQ.splice(i, 1); continue; } if (OC.state === 1 && performance.now() - q.t < 2500) continue; OC.wear(f); octoQ.splice(i, 1); f.ready = true; f.h.object3D.visible = true; if (f.onReady) { var fn = f.onReady; f.onReady = null; fn(); } }
+    }
+    function dropFig(f) { if (!f || f.dead) return; if (BODY) BODY.detach(f); if (OC) OC.off(f); if (FS) FS.drop(f); f.dead = true; try { f.h.dispose(); } catch (e) { /* ignore */ } }
     function alive(f) { if (!f || f.dead) return false; var s = f.h.state; return s !== 'death' && s !== 'dead' && s !== 'gone' && s !== 'fade'; }
     function figH(f) { return f && f.h.height > 0 ? f.h.height * (f.h.object3D.scale.y || 1) : (f && f.kind === 'foe' ? 0.74 * (f.sizeK || 1) : 0.86); }
     function figR(f) { return f && f.h.height > 0 ? Math.max(0.15, f.h.radius * (f.h.object3D.scale.x || 1)) : (f && f.kind === 'foe' ? 0.32 * (f.sizeK || 1) : 0.3); }
@@ -459,6 +467,7 @@
       if (window.AFKMine) window.AFKMine.set(reg === 'afkMine' ? c.tier || 1 : null);   // (the ore in the face)
       if (window.AFKCookery) window.AFKCookery.set(reg === 'afkKitchen' || reg === 'afkStill' ? c.trade : null, c.tier, c.kind);   // (the fish on the boards, the draught in the flasks)
       if (QY) QY.set(/^afkHunt\d/.test(reg) ? 'skin' + (c.tier || 1) : null);   // (the animal that is skinned)
+      if (OC && c.mode === 'fight' && OCTO_ZONE[c.zone]) OC.want();   // (one of them lives here: its skin is made ready before it comes)
       if (SC) SC.setHazard(c.mode === 'fight' ? (ZONE_HAZARD[c.zone] || 0) : (WORK_HAZARD[c.trade] || 0));
       setStation(c.mode === 'work' ? c.trade : null, c.tier || 1);
       // (at work, or viewing a place, the real foe is not there: sync() brings it back when the real fight is shown again)
@@ -717,7 +726,7 @@
       if (!SN || f !== foe || !f.ready || f.gait === 0) return; var ago = Tm - (f.trod == null ? -9 : f.trod); if (ago < 0.09) return; f.trod = Tm;
       SN.step(f.v, ctx.zone, pan(f), { k: Math.max(0.55, Math.min(1.25, 0.6 + 0.45 * (f.h.height || 0.8))) * Math.max(0.45, Math.min(1, Math.sqrt(ago / 0.3))) * (f.walk ? 1 : 0.4), h: f.h.height || 0.8 });
     };
-    function moved(f, dt, walking) { if (FS) FS.tend(f, FSENV); if (MO) { MO.undo(f); MO.on(f, walking); } f.h.update(dt); if (MO) MO.pose(f, dt); if (FS) FS.move(f, dt); }
+    function moved(f, dt, walking) { if (FS) FS.tend(f, FSENV); if (MO) { MO.undo(f); MO.on(f, walking); } f.h.update(dt); if (MO) MO.pose(f, dt); if (f.octo) OC.after(f, dt); if (FS) FS.move(f, dt); }
     function foeStrike() {
       if (!foe || !foe.ready || !alive(foe) || foe.walk) return 0.1;
       if (Tm < foe.busyTo) return 0.1;
@@ -1139,6 +1148,7 @@
         else station.fig.h.update(dt);
       }
       // the foe
+      if (OC) octoWait();
       if (foe) {
         var fo = foe.h.object3D, fxp = foeX(foe);
         if (foe.walk) {
@@ -1318,26 +1328,6 @@
     PRQ = job.then(function () {}, function () {});
     return job.catch(function (e) { console.warn('AFKScene.portrait: ' + (e && e.message || e)); return null; });
   }
-  // a foe card's picture of a foe with a skin of our own (foeskin3d.js): in its guard, head and breast; null: the caller draws DC3D's
-  function foePortrait(entry, name, size) {
-    var FS = window.AFKFoeSkin, kit = FS && !FS.off && available() && FS.kitOf(name); if (!kit) return Promise.resolve(null);
-    var W = size[0], H = size[1], ck = 'foe|' + name + '|' + W + 'x' + H; if (PRC.has(ck)) return Promise.resolve(PRC.get(ck));
-    var job = PRQ.then(function () {
-      var T = window.THREE, P = prSetup(), h = window.DC3D.creature(entry, {}); if (!h) return null;
-      var f = { kind: 'foe', h: h, ready: false, dead: false, v: { name: name } }, done = function () { f.dead = true; FS.drop(f); P.sc.remove(h.object3D); try { h.dispose(); } catch (e) { /* ignore */ } };
-      P.sc.add(h.object3D);
-      return h.ready.then(function () { f.ready = !h.failed && h.height > 0; h.play('idle'); return f.ready && FS.whole(f); }).then(function (ok) {
-        if (!ok) { done(); return null; }
-        var MO = window.AFKFoe; for (var i = 0; i < 80; i++) { if (MO) { MO.undo(f); MO.on(f, false); } h.update(1 / 60); if (MO) MO.pose(f, 1 / 60); FS.move(f, 1 / 60); }
-        var O = h.object3D, r = h.e.rig, cam = P.cam, hd = r.head.getWorldPosition(new T.Vector3()), hh = h.height; O.updateMatrixWorld(true);
-        cam.aspect = W / H; cam.fov = 24; cam.updateProjectionMatrix(); var D = hh * 0.62 / 2 / Math.tan(cam.fov * Math.PI / 360), yaw = 0.42, y = hd.y - hh * 0.1;
-        cam.position.set(hd.x + Math.sin(yaw) * D, y + hh * 0.04, hd.z + Math.cos(yaw) * D); cam.lookAt(hd.x, y, hd.z); cam.updateMatrixWorld(true);
-        var s2 = P.r.getSize(new T.Vector2()); if (s2.x !== W || s2.y !== H) P.r.setSize(W, H, false); P.r.render(P.sc, cam);
-        var out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(P.r.domElement, 0, 0, W, H); out.afkFoe = f.skin && f.skin.rank; done(); PRC.set(ck, out); return out;
-      }, function (e) { done(); throw e; });
-    });
-    PRQ = job.then(function () {}, function () {}); return job.catch(function (e) { console.warn('AFKScene.foePortrait: ' + (e && e.message || e)); return null; });
-  }
   // the head's points (the body's above the neck joint, world) and the held pieces (every drawn rigid mesh but the helm: weapon,
   // shield, bow, DC3D's own off-hand) as world boxes
   function prFace(fig, B) {
@@ -1428,5 +1418,49 @@
     }, function (e) { done(); throw e; });
   }
 
-  window.AFKScene = { available: available, create: create, heroLook: heroLook, bodyOpt: bodyOptOf, portrait: portrait, foePortrait: foePortrait, ZONE_REGION: ZONE_REGION, WORK_REGION: WORK_REGION };
+  // the skins AFK gives a foe, for its picture: how each is asked for, put on, taken off, stood and looked at (state: 1 on its way, 2 there)
+  function pictureSkin(nm) {
+    var T = window.THREE, OC = window.AFKOctopus, FS = window.AFKFoeSkin, kit = FS && !FS.off && FS.kitOf(nm), MO = window.AFKFoe;
+    if (OC && OCTO_NAME[nm]) return {
+      want: function () { OC.want(); }, state: function () { return OC.state; }, wear: function (f) { return OC.is(f.h) && OC.wear(f); }, off: function (f) { OC.off(f); }, pictures: function () { return OC.pictures(); },
+      stand: function (f) { for (var i = 0; i < 6; i++) f.h.update(1 / 60); },
+      // (near enough for its face: the ends of its arms run out of the picture)
+      frame: function (f, cam) {
+        var bb = OC.box(f), c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), dist = Math.max(sz.y * 1.25, sz.x * 0.56 / cam.aspect) / 2 / Math.tan(cam.fov * Math.PI / 360) + sz.z * 0.25, yaw = 0.5; cam.position.set(c.x + Math.sin(yaw) * dist, c.y + dist * 0.17, c.z + Math.cos(yaw) * dist); cam.lookAt(c.x, c.y * 0.98, c.z);
+        f.h.object3D.traverse(function (s) { if (s.isSprite) s.visible = false; }); OC.dim(f, 0.42);
+      },
+      mark: function (f, cv) { cv.afkOctopus = OC.info(f).look; }
+    };
+    return kit ? {
+      want: function () { FS.want(kit); }, state: function () { return { loading: 1, ready: 2 }[FS.state(kit)] || 0; }, wear: function (f) { return FS.wear(f); }, off: function (f) { FS.drop(f); }, pictures: function (f) { return FS.pictures(f); },
+      stand: function (f) { for (var i = 0; i < 80; i++) { if (MO) { MO.undo(f); MO.on(f, false); } f.h.update(1 / 60); if (MO) MO.pose(f, 1 / 60); FS.move(f, 1 / 60); } },
+      // (its head and breast)
+      frame: function (f, cam) { var h = f.h.height, p = f.h.e.rig.head.getWorldPosition(new T.Vector3()), D = h * 0.62 / 2 / Math.tan(cam.fov * Math.PI / 360), yaw = 0.42, y = p.y - h * 0.1; cam.position.set(p.x + Math.sin(yaw) * D, y + h * 0.04, p.z + Math.cos(yaw) * D); cam.lookAt(p.x, y, p.z); },
+      mark: function (f, cv) { cv.afkFoe = f.skin.rank; }
+    } : null;
+  }
+  // a foe's picture in the skin AFK gives it; null for any other: the caller draws DC3D.portrait
+  function foePortrait(entry, size) {
+    var D3 = window.DC3D, nm = entry && (entry.nm || entry), SK = available() && entry ? pictureSkin(nm) : null; if (!SK) return Promise.resolve(null);
+    var W = size[0], H = size[1], ck = 'foe|' + nm + '|' + W + 'x' + H; if (PRC.has(ck)) return Promise.resolve(PRC.get(ck));
+    var wait = function (ok, ms) { var t0 = performance.now(); return new Promise(function (done) { (function look() { var v = ok(); if (v || performance.now() - t0 > ms) done(!!v); else setTimeout(look, 40); })(); }); };
+    SK.want();
+    // (its file is waited for outside the line: the heroes' pictures need not wait with it)
+    var draw = function () {
+      if (PRC.has(ck)) return PRC.get(ck); if (SK.state() !== 2) return null;
+      var h = D3.creature(entry, {}); if (!h) return null; var f = { kind: 'foe', h: h, ready: false, v: { name: nm } }, P = prSetup(), T = window.THREE, end = function () { SK.off(f); P.sc.remove(h.object3D); try { h.dispose(); } catch (e) { /* ignore */ } };
+      return h.ready.then(function () {
+        f.ready = !h.failed; if (h.failed || !SK.wear(f)) { end(); return null; }
+        P.sc.add(h.object3D); h.play('idle'); h.update(0.016); var pics = SK.pictures(f), mats = Array.from(P.r.compile(h.object3D, P.cam, P.sc)), K = window.AFKPics;
+        return wait(function () { if (pics.some(function (t) { return !t.version; })) return false; var a = !K || K.send(P.r, pics), b = !K || K.linked(P.r, mats); return a && b; }, 6000).then(function () {
+          SK.stand(f); h.object3D.updateMatrixWorld(true); var cam = P.cam; cam.aspect = W / H; cam.fov = 24; cam.updateProjectionMatrix(); SK.frame(f, cam);
+          var s2 = P.r.getSize(new T.Vector2()); if (s2.x !== W || s2.y !== H) P.r.setSize(W, H, false); P.r.render(P.sc, cam);
+          var out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(P.r.domElement, 0, 0, W, H); SK.mark(f, out); end(); PRC.set(ck, out); return out;
+        });
+      });
+    };
+    return wait(function () { return SK.state() !== 1; }, 12000).then(function () { var job = PRQ.then(draw); PRQ = job.then(function () {}, function () {}); return job; }).catch(function (e) { console.warn('AFKScene.foePortrait: ' + (e && e.message || e)); return null; });
+  }
+
+  window.AFKScene = { available: available, foePortrait: foePortrait, create: create, heroLook: heroLook, bodyOpt: bodyOptOf, portrait: portrait, ZONE_REGION: ZONE_REGION, WORK_REGION: WORK_REGION };
 })();

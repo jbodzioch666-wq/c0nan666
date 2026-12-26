@@ -11,7 +11,7 @@
  *                              is the figure shown; after WAIT ms without it, DC3D's own is
  *   move(fig, dt)              after the pose: loose ends of linen hang and swing, the ember in the sockets
  *   drop(fig)                  before the figure is thrown away: our own points and pictures are taken out of DC3D's hands
- *   whole(fig) -> Promise<bool>    the skin on at once, its pictures decoded (scene3d's foe cards); kitOf(name) -> which kit's skin a foe of that name wears, or null
+ *   wear(fig) -> bool          the skin on at once when its file is there (scene3d's foe cards), pictures(fig) what it still has to send; kitOf(name) -> which kit's skin a foe of that name wears, or null
  *   fig.skin { st, rank, on, why, mesh }        info(fig)
  *
  * The file (tools/afk-mummy/pack.js; window.AFKArt.foe_<kit>): { bodies: { rank: { h, box, p, n, uv, si, sw, i, hosts, joints, bones [{ parent, at, k: 'finger' | 'rag', ... }],
@@ -144,16 +144,10 @@
     }
   }
   function kitOf(name) { for (var k in KIN) if (KIN[k].is.test(name || '')) return k; return null; }
-  function whole(fig) {
-    setup(); var B = fig.skin = begin(fig), t0 = performance.now(); if (!B) return Promise.resolve(false);
-    return new Promise(function (ok) {
-      (function look() {
-        if (ST[B.kit] === 'missing' || performance.now() - t0 > 20000) { give(fig, 'no file'); return ok(false); }
-        if (B.st === 'file' && ST[B.kit] === 'ready') { try { var g = attach(fig, B.kit, B.rank), n; do n = g.next(); while (!n.done); if (n.value) { give(fig, n.value); return ok(false); } B.st = 'card'; } catch (e) { console.error('AFKFoeSkin', e); give(fig, 'error'); return ok(false); } }
-        if (B.st === 'card' && B.pics.every(function (t) { return t.userData.ok; })) { B.st = 'on'; B.on = true; return ok(true); }
-        setTimeout(look, 30);
-      })();
-    });
+  function wear(fig) {
+    setup(); var B = fig.skin = begin(fig), g, n; if (!B || ST[B.kit] !== 'ready') return false;
+    try { g = attach(fig, B.kit, B.rank); do n = g.next(); while (!n.done); if (n.value) { give(fig, n.value); return false; } } catch (e) { console.error('AFKFoeSkin', e); give(fig, 'error'); return false; }
+    B.st = 'on'; B.on = true; return true;
   }
   // loose ends: each hangs toward the ground from where it is sewn on, late and swinging; dt 0: as it is
   function move(fig, dt) {
@@ -178,5 +172,5 @@
   function info(fig) { var B = fig && fig.skin; return B ? { st: B.st, rank: B.rank, on: B.on, why: B.why, tri: B.own ? B.own.reduce(function (n, m) { return n + m.geometry.index.count / 3; }, 0) : 0 } : null; }
 
   var API = window.AFKFoeSkin = { KIN: KIN, off: true,   // (TODO: false once art/foes/mummy.js is made)
-    want: want, zone: zone, tend: tend, move: move, drop: drop, info: info, whole: whole, kitOf: kitOf, state: function (k) { return ST[k] || null; }, reset: function (k) { delete ST[k]; } };
+    want: want, zone: zone, tend: tend, move: move, drop: drop, info: info, wear: wear, pictures: function (fig) { return fig.skin && fig.skin.pics || []; }, kitOf: kitOf, state: function (k) { return ST[k] || null; }, reset: function (k) { delete ST[k]; } };
 })();

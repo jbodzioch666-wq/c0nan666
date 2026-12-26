@@ -557,11 +557,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     AFK's additions marked "(Depthcrawl AFK)": a region may carry `tint` / `leaf` (multiplied into its materials,
     ground, bark, leaves and grass); the trades' places `afkSmithy`, `afkGrove`, `afkHerbs`, `afkHunt`,
     `afkWoodshop`, `afkTannery`, `afkLoom`, `afkJeweller` (DC3D.scenery furniture, props,
-    trees, anvils, the forge; no blobs); and `afk_<zone>` places for the eight zones that share a region (a base
+    trees, anvils, the forge; no blobs); and `afk_<zone>` places for the seven zones that share a region (a base
     region's build in the zone's tint and air, the base's weather). Zone -> place (scene3d `ZONE_REGION`):
     Bramblewood beast, Old Delvings dungeon, Sunken Fen swamp, Barrow Downs undead, Rustgut construct, Ashdune
-    desert, Hollowcrown Keep human, Rimefang tundra, Drowned Chapel sea, Abyssal Gate cultist; Saltmarrow (sandy
-    swamp), Thornwild (dark beast), Necropolis (dark desert), Wyrmspine (grey rock tundra), Undervault (cold
+    desert, Hollowcrown Keep human, Rimefang tundra, Drowned Chapel sea, Abyssal Gate cultist; Saltmarrow Coast
+    `afk_saltmarrow`, a place of its own (coast3d.js); Thornwild (dark beast), Necropolis (dark desert), Wyrmspine (grey rock tundra), Undervault (cold
     construct), Brinewrack (stormy sea), Cinder Throne (red dungeon), Frostcrown (bright ice tundra) their
     afk_<zone>. Trade -> place (`WORK_REGION`): mining afkMine (mine3d.js), woodcutting afkGrove, herbalism
     afkHerbs, fishing swamp, skinning afkHunt + the tier's quarry lying dead (a DC3D beast), smithing afkSmithy,
@@ -1041,6 +1041,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     - `foe_odd3d.js`: `crawler`, `serpent`, `tentacle`, `fish`, `hopper`, `bird`, `orb`, `lich`; rows `CRAWL`, `SERP`, `TENT`. Snakes: blend headings, never positions, between lying and raised.
     - Look and measure: `node tools/afk-motion/foe.js strips|measure|video OUT zone:foe[,...] [--off=1]` (`e` elite, `r`, `r1` rare); `slidPerMetre` under 0.08 for feet, meaningless for snakes and swimmers. Tests `mob-folk`, `mob-beast`,
       `mob-odd` (20-25 s each).
+  - `octopus3d.js` (AFKOctopus, 2026-12-26): the giant octopus, the Kraken, the Thing Below and the drowned god's herald (DC3D kit 'octopus') in one skinned mesh of our own over DC3D's rig, eight arms twice as long as DC3D's
+    (foe_odd3d.js `tentacle` still steps and strikes, `r.octo.arm` gives an arm its shape). A look is a line in `LOOKS` (colours by brightness, eyes, scars, lights, parts, the sac's size); a zone that gets one needs its line in scene3d
+    `OCTO_ZONE`, a name in `OCTO_NAME` (foe cards: `AFKScene.foePortrait`). Art `art/octopus.js`, made from numbers by `tools/afk-octopus/make.py` (README). No file: DC3D's figure. Test `octopus`.
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"
     (localStorage `depthcrawl-afk-picture`, on by default). The scene is drawn into a target three.js takes for the screen (`isXRRenderTarget`): same programs, same colours. Additive light glows (its alpha adds up
     over 1 in the target): a new sunbeam or coloured patch of light needs `AFKPost.beam(material)`, or the wall under it glows. A solid thing that shines by itself glows through `AFKPost.shine(material, k, own?)`
@@ -1082,6 +1085,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     through x 0.3-0.67 (scene units) up to 1.3 high there: put nothing in that way. `ORES`, a row a tier: rock, stain, seams, glow, which pieces of ore show (`kind`). `set(tier | null)` changes colours and visible pieces only;
     `chip(tier)` the splinters' colour, `hit(tip, k)` the splinters, dust and sparks of a blow (made with the place). The crystals: `crystal()`, `gemMat()` (one shader, a row a tier in `GEMS`). `skin(y, z)`, `facing()`: the face as work3d
     reads it: a trade's `bite` {hold, out, deep} keeps the head of its tool at most `deep` in it from the impact until it is clear (mining only; the face leans back over the landing point for short heroes: keep that). Code only, no art file (the cart is Rustgut's model). Test `mine`.
+  - `coast3d.js` (AFKCoast): the place `afk_saltmarrow`, a shingle beach with a wreck (2026-12-26). Sea, sky, spray, rocks and gulls are functions for any place by the sea (header): the shore is four small functions, in GLSL (`SHORE`,
+    or a place's own `o.glsl`) and the same in JS (`edge`, `seaward`, `bed`): change both. Waves have no memory (height, foam, wet mark and spray all follow from the clock). The camera sees only about 4 degrees over the horizon: what is to
+    show stays under 1 + 0.07 x its distance. A region may bring its own weather (`hazard`, scenery3d.js). `AFKCoast.CLOCK.add` to look at a moment of a wave. Code only, no art file. Test `coast`.
   - `sanctum3d.js` (AFKSanctum): the place `afkShrine`, the enchanter's chamber (2026-12-24). `set(tier | null, slot)`: the essence's colour in the cut lines, vials, motes and runestone (colour values only) and the piece on the
     plinth by the recipe's slot (contexts carry `slot`); `hit(tip)`: light runs out through the lines at the impact. `AFKWorkshops.kit` is the frame for a place in a file of its own. Cheap stone: dyed clones of the `plaster` surface.
   - `cookery3d.js` (AFKCookery): the places `afkKitchen`, a cook's kitchen, and `afkStill`, an alchemist's still room (2026-12-24; `afkCamp` is gone). Contexts of both carry `kind` (food, dish; pot, might, guard, swift);
