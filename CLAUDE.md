@@ -44,6 +44,7 @@ Tuned 2026-12-20 by `afk/test/balance.js`; every number is in `CONST` / `GEAR` i
   2.4, bows and warhammers 2.6, staves 2.8, greataxes 3.2.
 - Hit `clamp(0.90 + 0.02(level gap) + accuracy - evasion, 0.50, 0.98)`; crit 5% + gear + perks, x1.6; block 30%;
   armour reduction `A / (A + 40 + 12 x attacker level)`, max 75%.
+- **Out of reach** (2026-12-26, a level 31 Shieldwarden wore down a level 96 foe on food and potions): from 10 levels above the hero (`outGap`) each level more gives the foe 8% more damage and divides the hero's by as much (`outmatched(L, F)`); the card says "Far beyond you".
 - Foe of level F: HP `60 + 12F + 1.2F^2`, damage `[2 + 1.5F, 4 + 2.2F] x 0.65 x interval / 2.5`, armour `5F`,
   interval by size (2.0 to 3.0 s). Elites (zone top + 1) x3.6 HP, x2 damage, x3 XP and coins. Rares x2.2 HP, x1.15
   damage, x6 XP, x8 coins.

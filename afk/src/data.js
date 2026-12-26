@@ -45,6 +45,7 @@
 
     // swings
     powerDivisor: 2.5,      // damage = roll + power * weapon interval / powerDivisor
+    outGap: 10, outPer: 0.08,   // a foe more than so many levels over the hero: each level beyond makes it hit that much harder and the hero that much weaker
     baseHit: 0.90, hitPerLvl: 0.02, hitMin: 0.50, hitMax: 0.98,
     baseCrit: 0.05, critMult: 1.6,
     blockReduce: 0.30,      // a blocked hit loses 30%

@@ -81,6 +81,8 @@
     if (L <= F + C.gapFree) return 1;
     return clamp(1 - C.gapStep * (L - F - C.gapFree), C.gapMin, C.gapMax);
   }
+  // how far a foe is out of the hero's reach: 1 up to CONST.outGap levels above, rising after (its damage times this, the hero's divided by it)
+  function outmatched(L, F) { return 1 + C.outPer * Math.max(0, F - L - C.outGap); }
   function hitChance(aL, dL, acc, eva) {
     return clamp(C.baseHit + C.hitPerLvl * (aL - dL) + (acc || 0) - (eva || 0), C.hitMin, C.hitMax);
   }
@@ -590,7 +592,7 @@
     if (S.cls === 'reaver') raw *= 1 + C.rageMax * (1 + (st.tal.rage || 0)) * clamp(1 - H.hp / st.maxHp, 0, 1);
     var crit = o.crit || rand(S) < st.crit + (o.critAdd || 0);
     if (crit) raw *= st.critMult;
-    raw *= 1 - armourReduction(foe.armour, H.lvl);
+    raw *= (1 - armourReduction(foe.armour, H.lvl)) / outmatched(H.lvl, foe.lvl);
     var dmg = Math.max(1, Math.round(raw));
     foe.hp -= dmg;
     ev(S, E, { type: crit ? 'crit' : 'hit', who: 'hero', target: 'foe', amount: dmg, hand: o.hand,
@@ -743,7 +745,7 @@
     var hc = hitChance(foe.lvl, H.lvl, 0, st.evasion);
     if (rand(S) >= hc) { ev(S, E, { type: 'miss', who: 'foe' }); return; }
     var raw = rRange(S, foe.dmin, foe.dmax);
-    raw *= 1 - armourReduction(st.armour, foe.lvl);
+    raw *= (1 - armourReduction(st.armour, foe.lvl)) * outmatched(H.lvl, foe.lvl);
     raw *= st.taken;
     var blocked = rand(S) < st.block;
     if (blocked) raw *= 1 - C.blockReduce;
@@ -3457,7 +3459,7 @@
     makeItem: makeItem, rollGear: rollGear, recipeXp: recipeXp, foeDrops: foeDrops, makeFoe: makeFoe,
     useItem: useItem, setPet: setPet, buffs: buffs, tradeCap: tradeCap, xpBonus: xpBonus,
     guideView: guideView, guideCount: guideCount, guideHide: guideHide, guideTick: guideTick,
-    xpToNext: xpToNext, tradeXpToNext: tradeXpToNext, foeXp: foeXp, gapScale: gapScale, hitChance: hitChance, armourReduction: armourReduction,
+    xpToNext: xpToNext, tradeXpToNext: tradeXpToNext, foeXp: foeXp, gapScale: gapScale, outmatched: outmatched, hitChance: hitChance, armourReduction: armourReduction,
     foeStats: foeStats, actionTime: actionTime, zoneById: zoneById, zoneForLevel: zoneForLevel, coverDef: coverDef,
     rand: rand, foodCount: foodCount, potionCount: potionCount, absorb: absorb, newSummary: newSummary, clone: clone,
     // v3 systems

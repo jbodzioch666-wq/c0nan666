@@ -749,6 +749,7 @@
       if (d <= -3) return ['easy', 'Easy'];
       if (d <= 0) return ['fair', 'Fair fight'];
       if (d <= 2) return ['hard', 'Hard'];
+      if (A.outmatched(L, F) > 1) return ['deadly', 'Far beyond you'];
       return ['deadly', 'Deadly'];
     }
     function bestOf(S, table) { var best = null; for (var k in table) if ((S.bag[k] || 0) > 0 && (!best || table[k].heal > table[best].heal)) best = k; return best; }

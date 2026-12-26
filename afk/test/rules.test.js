@@ -2491,3 +2491,17 @@ test('bounties: a save without a board gets one, and one with a board keeps it',
   var o = JSON.parse(A.serialize(S)); delete o.state.bounty; delete o.state.stats.bounties; T = A.deserialize(JSON.stringify(o)); assert.ok(!T.bounty && T.stats.bounties === 0); assert.ok(!A.bountyView(T).open); assert.ok(run(T, 0.1).some(function (e) { return e.type === 'bountyOpen'; })); assert.strictEqual(A.bountyView(T).list.length, 3);
   T.stats.bounties = 9; T.bounty.list[0].have = T.bounty.list[0].n; if (T.bounty.list[0].kind === 'goods') T.bag[T.bounty.list[0].key] = 999; run(T, 0.1); A.realmChecks(T); assert.ok(T.ach.bounties_10 && T.records.marks.bounty1 != null); assert.strictEqual(D.TITLES[D.ACH.bounties_200.title].name, 'the Tireless Hunter');
 });
+
+test('a foe far above the hero is out of reach, one of their own band is not', () => {
+  assert.equal(A.outmatched(31, 41), 1); assert.equal(A.outmatched(90, 100), 1); assert.ok(A.outmatched(31, 96) > 4);
+  const play = (zone, foe, lvl) => {
+    const S = A.newGame({ name: 'x', cls: 'warden', seed: 5 }); S.hero.lvl = 31;
+    for (const b of ['sword', 'shield', 'helm', 'hauberk', 'greaves', 'gloves', 'boots', 'ring', 'amulet']) S.items.push(A.makeItem(S, b, 6, 4, 31));
+    A.equipBest(S); S.hero.hp = A.heroStats(S).maxHp; S.bag.food6 = 500; S.bag.pot6 = 200;
+    assert.ok(A.setTask(S, { type: 'fight', zone, foe, foeLvl: lvl, elite: 'never' }).ok); let won = 0, lost = 0;
+    for (let i = 0; i < 2400 && won + lost < 4; i++) for (const e of A.step(S, 0.25)) { if (e.type === 'foeDeath') won++; if (e.type === 'heroDefeat') lost++; }
+    return { won, lost };
+  };
+  assert.equal(play('abyss', 3, 96).won, 0, 'a level 96 foe is not worn down on food and potions');
+  assert.equal(play('ashdune', 0, 35).lost, 0);
+});
