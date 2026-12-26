@@ -27,6 +27,9 @@
     crouch: 0.03, lean: 0.05, // how low the hips are carried and how far the chest leans, beside the clip's
     low: 0, bow: 0,    // the same in the walk only
     wide: 1, lift: 1,  // how far apart the feet, how high they are lifted
+    stand: 0, long: 1, // a broad body on short legs: the feet never nearer to the middle than this share of where its model has them; how much of the guard's step fore and aft, bent knees and turned-out feet it takes
+    boots: 0,          // the model's legs hang on its hips in part, as if they were its coat: below this share of the hips' height that part goes to thigh, shin and foot (its coat must end higher)
+    flap: 0,           // a loincloth hanging low between the legs, which stays with the hips: its half width against the ankles' distance from the middle
     swing: 1, sway: 1, // the arms' swing and the body's sway in the walk
     drag: 0,           // one leg lame: 0 .. 1
     rh: [0, 0, 0], lh: null,  // the right fist moved in the guard, the free left fist's place (from its shoulder, chest's frame)
@@ -45,7 +48,7 @@
     hobgoblin: { mass: 0.35 }, soldier: { mass: 0.32 }, knight: { mass: 0.42, alive: 0.8 },
     duelist: { mass: 0.22, crouch: 0.05, fidget: 2.0, alive: 1.3, lh: [0.45, -0.42, -0.2] },
     bandit: { mass: 0.22, crouch: 0.07, low: 0.05, fidget: 2.4 }, pirate: { mass: 0.32, sway: 1.5, wide: 1.15 }, piratecaptain: { mass: 0.36, sway: 1.3, wide: 1.1, lh: [0.45, -0.5, -0.1] },
-    duergar: { mass: 0.45, wide: 1.15 }, warlord: { mass: 0.6 }, deathknight: { mass: 0.55, alive: 0.7 },
+    duergar: { mass: 0.45, wide: 1.15, stand: 0.85, long: 0.3, crouch: 0, boots: 0.86 }, warlord: { mass: 0.6 }, deathknight: { mass: 0.55, alive: 0.7 },
     uwight: { mass: 0.4, sway: 1.4, drag: 0.25, lean: 0.05, head: 0.15, alive: 0.8, pace: 1.05, fidget: 5 },
     mummy: { mass: 0.42, sway: 1.8, drag: 0.6, run: 0.5, lift: 0.6, lean: 0.12, swing: 0.4, rh: [0, 0.2, 0.18], lh: [0.02, -0.08, 0.66], blows: ['grab', 'rake', 'grab', 'rakel'], alive: 0.9, fidget: 5, head: 0.15 },
     uzombie: { mass: 0.45, sway: 2, drag: 0.8, run: 0.4, lift: 0.6, lean: 0.2, swing: 0.4, rh: [0, 0.18, 0.15], lh: [0.05, -0.2, 0.62], blows: ['grab', 'rake', 'rakel'], fidget: 5, head: 0.2 },
@@ -53,14 +56,14 @@
     cultist: { mass: 0.25, run: 0.45, swing: 0.5, sway: 0.6, lift: 0.7, alive: 0.9 }, cultpriest: { mass: 0.3, run: 0.3, swing: 0.4, sway: 0.5, lift: 0.6, alive: 0.9 },
     dryad: { mass: 0.2, run: 0.6, swing: 0.6, sway: 1.1, lift: 0.9 }, hag: { mass: 0.25, low: 0.05, bow: 0.12, lean: 0.2, sway: 1.4, twitch: 0.6, blows: ['rake', 'rakel', 'grab'] },
     jester: { mass: 0.12, lift: 1.5, sway: 1.6, fidget: 1.4, alive: 1.6, twitch: 0.8, blows: ['cross', 'rakel', 'hook', 'crossl'] },
-    bugbear: { mass: 0.6, sway: 1.4, out: 0.1, lean: 0.08 }, ogre: { mass: 0.8, sway: 1.5, wide: 1.2, out: 0.2, run: 0.6 }, hillgiant: { mass: 0.95, sway: 1.4, wide: 1.2, out: 0.18, run: 0.45 }, stonegiant: { mass: 1, wide: 1.15, run: 0.4, out: 0.08 }, firegiant: { mass: 0.95, run: 0.45, out: 0.08 }, frostgiant: { mass: 0.95, run: 0.45, out: 0.05 },
+    bugbear: { mass: 0.6, sway: 1.4, out: 0.1, lean: 0.08 }, ogre: { mass: 0.8, sway: 1.5, wide: 1.2, out: 0.2, run: 0.6, stand: 0.85, long: 0.45, crouch: 0, boots: 0.7, flap: 0.55 }, hillgiant: { mass: 0.95, sway: 1.4, wide: 1.2, out: 0.18, run: 0.45, stand: 0.7, long: 0.7, boots: 0.6 }, stonegiant: { mass: 1, wide: 1.15, run: 0.4, out: 0.08 }, firegiant: { mass: 0.95, run: 0.45, out: 0.08 }, frostgiant: { mass: 0.95, run: 0.45, out: 0.05, stand: 0.75, long: 0.65, boots: 0.55 },
     troll: { mass: 0.7, sway: 1.5, wide: 1.1, out: 0.15, bow: 0.12, run: 0.7, blows: ['rake', 'slam', 'rakel', 'hook'] }, yeti: { mass: 0.8, sway: 1.5, out: 0.15, run: 0.6, blows: ['slam', 'rake', 'rakel'] },
     treant: { mass: 1, sway: 0.9, run: 0.25, pace: 1.1, swing: 0.7, out: 0.1, alive: 0.6, fidget: 7, crouch: 0, blows: ['slam', 'hook', 'rakel'] }, mound: { mass: 0.8, sway: 1.8, run: 0.3, wide: 1.2, out: 0.15, lift: 0.6, blows: ['slam', 'rake', 'rakel'] },
     vinehorror: { mass: 0.5, sway: 1.5, run: 0.5, lean: 0.12, alive: 1.4 },
     stonegolem: { mass: 0.9, run: 0.3, swing: 0.8, out: 0.08, alive: 0.25, fidget: 9, sway: 0.8, blows: ['slam', 'cross', 'crossl'] }, sandgolem: { mass: 0.85, run: 0.35, out: 0.1, alive: 0.5, fidget: 7, blows: ['slam', 'hook', 'crossl'] },
     icegolem: { mass: 0.95, run: 0.3, out: 0.1, alive: 0.25, fidget: 9, blows: ['slam', 'cross', 'crossl'] }, irongolem: { mass: 0.95, run: 0.3, alive: 0.25, fidget: 9 }, ushabti: { mass: 0.6, run: 0.6, alive: 0.4, fidget: 8 }, anubis: { mass: 0.5, alive: 0.8 },
     umberhulk: { mass: 0.75, sway: 1.5, out: 0.15, run: 0.6, blows: ['rake', 'slam', 'rakel'] }, xorn: { mass: 0.6, sway: 1.5, wide: 1.2, blows: ['rake', 'rakel', 'slam'] }, dagannoth: { mass: 0.55, sway: 1.6, blows: ['rake', 'grab', 'rakel'] },
-    demon: { mass: 0.5, low: 0.04, bow: 0.1, lean: 0.12, blows: ['rake', 'rakel', 'hook', 'slam'] }, greaterdemon: { mass: 0.65, sway: 1.3, out: 0.06, blows: ['rake', 'rakel', 'slam'] }, vrock: { mass: 0.4, bow: 0.12, lean: 0.12, twitch: 0.8, blows: ['rake', 'rakel', 'grab'] },
+    demon: { mass: 0.5, low: 0.04, bow: 0.1, lean: 0.12, blows: ['rake', 'rakel', 'hook', 'slam'] }, greaterdemon: { mass: 0.65, sway: 1.3, out: 0.06, blows: ['rake', 'rakel', 'slam'], boots: 0.75, flap: 0.3 }, vrock: { mass: 0.4, bow: 0.12, lean: 0.12, twitch: 0.8, blows: ['rake', 'rakel', 'grab'] },
     succubus: { mass: 0.18, run: 0.6, sway: 1.5, lift: 0.9, alive: 1.2, blows: ['rake', 'rakel', 'crossl'] }, balor: { mass: 0.95, sway: 1.2, run: 0.5, out: 0.05 }, imp: { mass: 0.05, alive: 1.6, twitch: 0.8, blows: ['rake', 'rakel', 'grab'] }, sahuagin: { mass: 0.35, bow: 0.1, lean: 0.1, lift: 1.3 }
   };
   var NAME = { 'deep cultist': { clip: 'fight_purse', blows: ['stab', 'slash', 'rip'], step: 0.5 }, 'fanged initiate': { clip: 'fight_purse', blows: ['slash', 'stab', 'rip'], step: 0.5 } };
@@ -95,6 +98,20 @@
   // ---------------------------------------------------------------- a rig's measures
   function is(r, fig) { var e = fig.h.e; return !e.anim && !e.beast && !e.sk && !!(r.hips && r.torso && r.head && r.legs && r.legs.length === 2 && r.legs[0].knee && r.legs[0].ankle && r.legs[1].ankle && r.arms && r.arms.length === 2 && r.arms[0].hand && r.arms[1].hand); }
   function joints(r, fig) { var l = [r.hips, r.torso, r.head]; if (r.neck) l.push(r.neck); r.arms.forEach(function (A) { l.push(A.sh, A.el, A.hand); }); r.legs.forEach(function (g) { l.push(g.hip, g.knee, g.ankle); }); if (fig.h.e.holder) l.push(fig.h.e.holder); return l; }
+  // the hips' share of the skin of a leg given to the leg's own bones, once a model (all of its kind share it)
+  function boots(O, r, top, flap) {
+    O.traverse(function (m) {
+      var g = m.geometry; if (!m.isSkinnedMesh || g.userData.afkBoots) return; var own = function (j) { for (var i = 0; i < m.skeleton.bones.length; i++) { var q = m.skeleton.bones[i]; if (q === j || q.parent === j) return i; } return -1; }, at = function (i) { return K.m.copy(m.skeleton.boneInverses[i]).invert().elements; };
+      var H = own(r.hips), L = r.legs.map(function (l) { return [own(l.hip), own(l.knee), own(l.ankle)]; }); if (H < 0 || L.some(function (l) { return l[0] < 0 || l[1] < 0 || l[2] < 0; })) return; g.userData.afkBoots = true;
+      var hy = at(H)[13], P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, J = L.map(function (l) { return [at(l[0])[12], at(l[1])[13], at(l[2])[13], at(l[2])[12]]; }), hi = hy * top, lo = hi - 0.12 * hy;
+      for (var i = 0; i < P.count; i++) {
+        var y = P.getY(i); if (y > hi) continue; var x = P.getX(i), w = {}, h = 0, k, n, q; for (k = 0; k < 4; k++) { n = I.getComponent(i, k); q = W.getComponent(i, k); if (n === H) h += q; else if (q > 0) w[n] = (w[n] || 0) + q; } if (h < 0.004) continue;
+        var s = (x > 0) === (J[0][0] > 0) ? 0 : 1, j = J[s], give = h * (1 - sm((y - lo) / (hi - lo))) * (flap ? sm((Math.abs(x) / Math.abs(j[3]) / flap - 0.6) / 0.6) : 1), foot = 1 - sm((y - j[2] + 0.02 * hy) / (0.12 * hy)), thigh = sm((y - j[1]) / (0.24 * hy) + 0.5), l = L[s]; w[H] = h - give; w[l[0]] = (w[l[0]] || 0) + give * thigh; w[l[1]] = (w[l[1]] || 0) + give * (1 - thigh) * (1 - foot); w[l[2]] = (w[l[2]] || 0) + give * (1 - thigh) * foot;
+        var a = Object.keys(w).sort(function (u, v) { return w[v] - w[u]; }).slice(0, 4), t = a.reduce(function (u, v) { return u + w[v]; }, 0); for (k = 0; k < 4; k++) { I.setComponent(i, k, a[k] == null ? 0 : +a[k]); W.setComponent(i, k, a[k] == null ? 0 : w[a[k]] / t); }
+      }
+      I.needsUpdate = W.needsUpdate = true;
+    });
+  }
   function begin(S) {
     setup(); var r = S.rig, h = S.h, O = h.object3D, M = S.my = { sty: styleOf(S.fig), r: r, foot: [], arm: [], life: Math.random() * 60, take: null, t: 0, n: Math.floor(Math.random() * 3), re: [], side: 1, act: 0, m: 0, ph: 0, v: 0, on: 0, go: null, fly: h.lift > 0.05, look: 0, lookTo: 0, next: 1 + Math.random() * 3, tw: 0, back: 0, smp: {}, out: null, yaw: 0, err: 0, ms: 0 };
     var list = joints(r, S.fig), kept = list.map(function (o) { return [o, o.quaternion.clone(), o.position.clone()]; });
@@ -103,7 +120,7 @@
     M.ws = r.hips.getWorldScale(new T.Vector3()).x; M.hipY = r.hips.getWorldPosition(a).y - ground; M.hipP = r.hips.parent;
     [0, 1].forEach(function (side) {   // (0 the right, 1 the left)
       var g = r.legs[0].s > 0 === (side === 1) ? r.legs[0] : r.legs[1], E = g.hip.worldToLocal(g.knee.getWorldPosition(new T.Vector3())), F = g.knee.worldToLocal(g.ankle.getWorldPosition(new T.Vector3())); g.ankle.getWorldPosition(a);
-      M.foot.push({ g: g, E: E, F: F, len: (E.length() + F.length()) * M.ws, h: Math.max(0.004, a.y - ground), hx: g.hip.getWorldPosition(b).distanceTo(r.hips.getWorldPosition(new T.Vector3())), x: 0, z: 0, yaw: 0, air: false, t: 0, T: 1, fx: 0, fz: 0, fy: 0, tx: 0, tz: 0, ty: 0, since: 0, hold: 0.3, jx: 0, jz: 0, pit: 0, set: false, high: 1, last: false });
+      M.foot.push({ ax: Math.abs(O.worldToLocal(b.copy(a)).x) * O.scale.x, g: g, E: E, F: F, len: (E.length() + F.length()) * M.ws, h: Math.max(0.004, a.y - ground), hx: g.hip.getWorldPosition(b).distanceTo(r.hips.getWorldPosition(new T.Vector3())), x: 0, z: 0, yaw: 0, air: false, t: 0, T: 1, fx: 0, fz: 0, fy: 0, tx: 0, tz: 0, ty: 0, since: 0, hold: 0.3, jx: 0, jz: 0, pit: 0, set: false, high: 1, last: false });
       var A = r.arms[0].s > 0 === (side === 1) ? r.arms[0] : r.arms[1], G0 = r.fists && r.fists.at && typeof r.fists.at.x === 'number' ? new T.Vector3(r.fists.at.x, r.fists.at.y, r.fists.at.z) : new T.Vector3(0, -0.04, 0);
       if (side && r.g2c) G0 = new T.Vector3(r.g2c.x, r.g2c.y, r.g2c.z);
       E = A.sh.worldToLocal(A.el.getWorldPosition(new T.Vector3())); F = A.el.worldToLocal(A.hand.getWorldPosition(new T.Vector3())); var FF = A.el.worldToLocal(A.hand.localToWorld(G0.clone())); M.arm.push({ A: A, E: E, F: F, FF: FF, grip: G0, len: (E.length() + FF.length()) * M.ws, p0: A.sh.position.clone(), fast: 0 });
@@ -113,6 +130,7 @@
     var in1 = new T.Matrix4().copy(O.matrixWorld).invert(), pts = []; O.traverse(function (m) { if (!m.isMesh || !m.visible || !m.geometry || !m.geometry.attributes.position) return; for (var q = m; q; q = q.parent) if (!q.visible) return; var p = m.geometry.attributes.position, st = Math.max(1, Math.floor(p.count / 1500)); for (var i = 0; i < p.count; i += st) { m.getVertexPosition(i, a); a.applyMatrix4(m.matrixWorld).applyMatrix4(in1); if (a.y < 0.13 * M.L / 1) pts.push([a.x, a.y, a.z]); } });
     M.foot.forEach(function (F, i) { F.g.ankle.getWorldPosition(b).applyMatrix4(in1); var t = 0, k = 0, n = 0, lo = 9; pts.forEach(function (p) { if (Math.abs(p[0] - b.x) > 0.4 * M.L || (p[0] - (i ? -1 : 1) * 0) * (i ? 1 : -1) < 0) return; n++; lo = Math.min(lo, p[1]); t = Math.max(t, p[2] - b.z); k = Math.max(k, b.z - p[2]); }); F.toe = n > 8 ? clamp(t, 0.12 * M.L, 0.9 * M.L) * 0.86 : 0.35 * M.L; F.heel = n > 8 ? clamp(k, 0.04 * M.L, 0.5 * M.L) * 0.85 : 0.13 * M.L; if (n > 8 && b.y - lo > 0.01 * M.L) F.h = b.y - lo; });
     M.arm[1].A.sh.getWorldPosition(a); M.arm[0].A.sh.getWorldPosition(b); M.shX = a.distanceTo(b) / 2; M.shUp = a.y - r.hips.getWorldPosition(b).y;
+    if (M.sty.boots) boots(O, r, M.sty.boots, M.sty.flap);
     weapon(M, r); kept.forEach(function (k) { k[0].quaternion.copy(k[1]); k[0].position.copy(k[2]); }); O.updateMatrixWorld(true);
     M.walkC = window.AFKMotion.clip('walk'); window.AFKMotion.clip('foe_run'); if (M.sty.clip) window.AFKMotion.clip(M.sty.clip);
   }
@@ -150,11 +168,11 @@
   // ---------------------------------------------------------------- the feet. M.fr: [x, z of the root, sin, cos of the fight's yaw, that yaw] in the world
   function put(M, F, x, z, yaw) { F.x = x; F.z = z; F.yaw = yaw; F.air = false; F.since = 0; F.set = true; F.pit = 0; }
   function place(M, i, C, o) {   // where a foot stands in the guard, in the world, the body at its place (o: how much further back that body is now)
-    var F = M.foot[i], g = C.by.guard.ch, c = g ? g[i ? 'fl' : 'fr'] : null, fr = M.fr, L = M.L, w = M.sty.wide, x = (c ? c[0] * w : (i ? 0.16 : -0.16)) * L + F.jx, z = (c ? c[2] : i ? 0.2 : -0.2) * L + F.jz, q = M.square || 0, x1 = x * Math.cos(q) + z * Math.sin(q); z = z * Math.cos(q) - x * Math.sin(q) + (o || 0); x = x1; K.a.set(fr[0] + x * fr[3] + z * fr[2], 0, fr[1] + z * fr[3] - x * fr[2]); return (c ? c[3] : 0) + q * 0.7 + fr[4];
+    var F = M.foot[i], g = C.by.guard.ch, c = g ? g[i ? 'fl' : 'fr'] : null, fr = M.fr, L = M.L, w = M.sty.wide, x = (c ? c[0] * w : (i ? 0.16 : -0.16)) * L + F.jx, z = (c ? c[2] : i ? 0.2 : -0.2) * L * M.sty.long + F.jz, q = M.square || 0, x1 = x * Math.cos(q) + z * Math.sin(q); z = z * Math.cos(q) - x * Math.sin(q) + (o || 0); x = x1; if (M.sty.stand) x = i ? Math.max(x, M.sty.stand * F.ax) : Math.min(x, -M.sty.stand * F.ax); K.a.set(fr[0] + x * fr[3] + z * fr[2], 0, fr[1] + z * fr[3] - x * fr[2]); return ((c ? c[3] : 0) + q * 0.7) * (M.sty.long < 1 ? 0.5 : 1) + fr[4];
   }
   function lift(F, x, z, yaw, T0, high) { F.fx = F.x; F.fz = F.z; F.fy = F.yaw; F.tx = x; F.tz = z; F.ty = F.yaw + wrap(yaw - F.yaw); F.t = 0; F.T = T0; F.air = true; F.high = high; }
   function feet(S, M, C, dt) {
-    var i, F, L = M.L, Y = M.sty, fr = M.fr, going = S.walking, g = M.go, out = Y.wide * 0.55 * M.half;
+    var i, F, L = M.L, Y = M.sty, fr = M.fr, going = S.walking, g = M.go, out = Math.max(Y.wide * 0.55 * M.half, Y.stand * 0.75 * (M.foot[0].ax + M.foot[1].ax) / 2);
     if (going) {
       var steady = !g || S.leaving, v = steady ? S.speed : g.v; gait(M, Math.max(0.3 * L, v)); var T2 = 2 * M.T; M.ph += dt / T2;
       for (i = 0; i < 2; i++) {
@@ -241,7 +259,7 @@
     var gd = AM.sample(C.by.guard, 0, GC), p = tk ? AM.sample(tk, M.t, P0) : gd, g0 = tk ? tk.ch : null, lif = M.life, k = (1 - 0.8 * M.act) * Y.alive * (1 - 0.6 * m), q, j;
     var br = Math.sin(lif * (2.3 - 0.9 * Y.mass)), b2 = Math.sin(lif * (2.3 - 0.9 * Y.mass) - 0.8), sw = Math.sin(lif * (1.0 - 0.3 * Y.mass)) + 0.35 * Math.sin(lif * 1.71 + 1);
     // hips over the guard's feet
-    var hx = gd.hp[0] * L + sw * 0.022 * L * k, hy = (gd.hp[1] - Y.crouch) * L * (1 - 0.8 * m) + (br * 0.006 - Math.abs(sw) * 0.006) * L * k, hz = gd.hp[2] * L + Math.sin(lif * 0.61 + 0.7) * 0.02 * L * k, sk = tk ? M.stepK : 1;
+    var hx = gd.hp[0] * L + sw * 0.022 * L * k, hy = (gd.hp[1] * Y.long - Y.crouch) * L * (1 - 0.8 * m) + (br * 0.006 - Math.abs(sw) * 0.006) * L * k, hz = gd.hp[2] * L + Math.sin(lif * 0.61 + 0.7) * 0.02 * L * k, sk = tk ? M.stepK : 1;
     if (tk) { hx += (p.hp[0] - g0.hp[0]) * L; hy += (p.hp[1] - g0.hp[1]) * L; hz += (p.hp[2] - g0.hp[2]) * L * (p.hp[2] > g0.hp[2] ? sk : 1); }
     K.hq.fromArray(gd.hq); K.tq.fromArray(gd.tq); K.nq.fromArray(gd.nq); if (w > 0) { K.hq.slerp(K.q1.fromArray(p.hq), w); K.tq.slerp(K.q1.fromArray(p.tq), w); K.nq.slerp(K.q1.fromArray(p.nq), w); }
     var cp = Y.lean + b2 * 0.022 * k, cy = Math.sin(lif * 0.83 - 0.5) * 0.03 * k, cr = -sw * 0.014 * k, np = Y.head * 0.6 - Y.lean * 0.7 - b2 * 0.015 * k, ny = 0, nr = 0, rz = 0, ry = 0, lz = 0, ly = b2 * 0.014 * k, fx = 0, bk = 0;

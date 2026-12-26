@@ -1033,6 +1033,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     What is big enters from outside the picture because the camera starts near and draws back with its steps (scene3d `frameOf`, `camUpdate`); no need for a longer or faster walk-in. Test `mob-enter`. A hit is a faint warm tint, never white.
     - `foe_folk3d.js`: two legs, and the Bound Spirit. The heroes' `fight_*` and `walk` clips with `foe_run`, `foe_claw`, `foe_spear` (`tools/afk-motion/folk.py`) on each rig's own lengths. A style is a line in `KIT` or `NAME` (fields at
       `PLAIN`), `byWeapon` picks the blows. A new blow: a take in `clips/foe_claw.json` or `foe_spear.json`, then its name in a `blows` list. Don't raise the step's 1.4 (splits) nor drop `ease` / `elbow` (wrists flip).
+      A shin or boot that smears when the knee bends: the model's skin hangs on its hips there (duergar, ogre, frost and hill giant, greater demon); `boots` (with `flap` for a loincloth) gives it to the leg. `stand`, `long`: a broad body on short
+      legs stands wide, with little bend.
     - `foe_beast3d.js`: four legs, dragons, the Stalker's companions; no recordings, the gait follows from speed and leg length. A species is a line in `KIND`, a blow a table in `BLOWS` (explained at its top). Feet that twinkle or slip: the stride is cut by the legs' reach (`B.cut`): `low`, `under`, `crawl`. Grey patches in a blow are
       the model's unpainted folds: `bend` below 1. A new big beast: raise `way` until it starts outside the picture.
     - `foe_odd3d.js`: `crawler`, `serpent`, `tentacle`, `fish`, `hopper`, `bird`, `orb`, `lich`; rows `CRAWL`, `SERP`, `TENT`. Snakes: blend headings, never positions, between lying and raised.
