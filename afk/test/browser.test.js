@@ -2569,10 +2569,10 @@ test('death-rest', async () => {
 });
 test('work-small', async () => {
   await ensure();
-  for (const [cls, body] of [['purse', 'hlwork'], ['pyro', 'gnwork'], ['lantern', 'dbwork']]) {
+  for (const [cls, body] of [['purse', 'hlwork'], ['pyro', 'gnwork'], ['lantern', 'dbwork']].filter(([c]) => !opt('cls') || opt('cls').split(',').includes(c))) {
     await workHero(page, cls);
     const errs = {};
-    for (const tr of Object.keys(WORK_TASKS)) {
+    for (const tr of Object.keys(WORK_TASKS).filter((t) => !opt('trades') || opt('trades').split(',').includes(t))) {
       await page.evaluate((t) => { AFK.clearTasks(__afk.state); const r = AFK.setTask(__afk.state, t); if (!r.ok) throw new Error('task ' + r.why); }, WORK_TASKS[tr]);
       await waitWork(page, tr);
       await waitFn(page, (b) => __afk.scene.info().heroBody === b, body, 30000);
@@ -2672,14 +2672,20 @@ test('hands-work', async () => {
   const bad = [], seen = [], left = [];
   // at work: the tool in the right hand and the off hand's own (tongs, mortar, pan) or its place on a long handle; a bare left hand at ease
   const TWO = ['mining', 'woodcutting', 'fishing'], OFF = ['smithing', 'alchemy', 'cooking'], LAID = ['tailoring', 'leatherworking'];   // (LAID: the hand lies flat on the cloth or the hide, benchwork3d.js; trade-motion measures that it touches)
-  for (const cls of ['reaver', 'purse', 'lantern', 'pyro']) {
+  for (const cls of opt('cls') ? opt('cls').split(',') : ['reaver', 'purse', 'lantern', 'pyro']) {
     await workHero(page, cls);
-    for (const tr of Object.keys(WORK_TASKS)) {
+    for (const tr of Object.keys(WORK_TASKS).filter((t) => !opt('trades') || opt('trades').split(',').includes(t))) {
       await page.evaluate((t) => { AFK.clearTasks(__afk.state); const r = AFK.setTask(__afk.state, t); if (!r.ok) throw new Error('task ' + r.why); }, WORK_TASKS[tr]);
       await waitWork(page, tr); await waitFn(page, () => { const i = __afk.scene.info(), w = i.work; return !i.heroPending && i.heroBody !== 'dc3d' && w && w.tool && w.tool.shown && w.blend >= 1; }, null, 30000);
       await handProbe(page); await sleep(500);
       const h = await page.evaluate(([two, off]) => { const K = __afk.scene.heroFig.afkWork; return [__hand(0, K.tool && K.tool.g), __hand(1, two ? K.tool && K.tool.g : off ? K.off && K.off.g : null)]; }, [TWO.includes(tr), OFF.includes(tr)]);
       const who = cls + ' ' + tr;
+      if (tr === 'skinning') {   // (the knife arm's elbow hangs down and out, never turned up: 1.5 s of the work, frames with the arm all but straight left out)
+        const up = await page.evaluate(async () => { const V = THREE.Vector3; let n = 0, m = 0; const t0 = performance.now(); while (performance.now() - t0 < 1500) { await new Promise((q) => requestAnimationFrame(q));
+          const f = __afk.scene.heroFig, O = f.h.object3D, A = f.h.e.rig.arms[0], at = (o) => O.worldToLocal(o.getWorldPosition(new V())); O.updateMatrixWorld(true); const s = at(A.sh), e = at(A.el).sub(s), d = at(A.hand).sub(s).normalize(), p = new V(-0.9, -1, -0.25);
+          const L = e.length(); e.addScaledVector(d, -e.dot(d)); p.addScaledVector(d, -p.dot(d)); if (e.length() < 0.12 * L) continue; n++; if (e.dot(p) < 0) m++; } return [m, n]; });
+        if (up[0] > up[1] * 0.05) bad.push(who + ': the elbow turned up in ' + up.join(' of ') + ' frames');
+      }
       h.forEach((q, i) => { if (!q) { left.push(who + (i ? ' left' : ' right')); return; }
         if (!i || TWO.includes(tr) || OFF.includes(tr)) { const e = wraps(q, { round: tr === 'fishing' && i ? 0.5 : 1 }); if (e) bad.push(who + (i ? ' left' : ' right') + ': ' + e + ' ' + JSON.stringify(q)); }
         else if (q.read === 'five' && !q.holds && !q.bend.every((b) => LAID.includes(tr) ? b > 0 && b < 1.2 : b > 0.2 && b < 1.9)) bad.push(who + (LAID.includes(tr) ? ' left hand does not lie flat ' : ' left hand not at ease ') + JSON.stringify(q)); });

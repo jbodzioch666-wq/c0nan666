@@ -129,7 +129,7 @@
         Q: { d: 0.02, ln: 0.0, tw: -0.04, hx: 0.1, g: [-0.07, 0.6, 0.17], v: [0.02, 0.76, 0.65], bd: 0.32 }
       },
       track: [[-2.0, 'C'], [-1.74, 'F', 'in'], [-1.56, 'L', 'out'], [-1.1, 'W', 'io'], [-0.1, 'W'], [0, 'S', 'in'], [0.3, 'Q', 'out'], [0.62, 'Q'], [0.9, 'C', 'io']] },
-    skinning: { tool: 'skinknife', lh: 'flat', hide: true, kind: 'strike', n: 3, at: 'H',
+    skinning: { tool: 'skinknife', lh: 'flat', hide: true, elbow: [-0.8, -1, -0.3], kind: 'strike', n: 3, at: 'H',
       base: { d: 0.2, ln: 0.55, hx: 0.3, f: KNEEL, a: [-1, 0, 0] },
       keys: {
         R: { g: [-0.08, 0.25, 0.28], v: [0.3, -0.45, 0.84], l: [0.09, 0.255, 0.34] },
@@ -1249,6 +1249,7 @@
       } M.hipY = K2.hipY0 * K2.hipS; M.ankY = Math.max(0.006, r.afkAnkleY || 0);
       var ik = P ? C.name + ':' + P.name + ':' + P.c[1].toFixed(4) + ':' + (K2.bodyN || 0) : '';   /* (this clip, tool and body: a hero in another shape is another body) */
       // this body's own impact: where its tool's working end is as the stroke lands (place() stands the hero by it)
+      if (!P && M.imp) { M.imp = null; M.tab = null; M.job = null; }   // (the axe's art still on its way: nothing of the trade before)
       if (P && (!M.imp || M.imp.k !== ik)) { M.job = null; M.kept = tabsOf(K2, C, P, ik); M.tab = M.kept[0] || null; if (M.tab) K2.tk = 0; clipBody(K2, O, AM.body(C, 0, M, null, 0, MO)); M.imp = clipGrip(K2, O, MO, P, null); M.imp.k = ik; }
       M.kt = kt; M.C = C;
       if (K2.vt >= 0 && kt.t < 0) K2.vn = (K2.vn || 0) + 1; K2.vt = kt.t;   /* (a stroke's small differences run from rest to rest, counted here: the action's own stroke number changes at the blow, and the hand leapt there) */
@@ -1470,7 +1471,8 @@
               takePose(K2, MC.takes[MT.ti], kt.t, O, P, MT, Tm, tabAt(MT.tab, 2, kt.t));
             }
           }
-          K2.arm[0].err = MT ? clipHand(Hd, O, r.arms[0], 0, rt, dr0, G.e0, th0, MT.tab, MT.kt.t) : Hd.put(O, r.arms[0], 0, rt, dr0, elbow(K2.arm[0]), th0); if (fr0) wq.setFromUnitVectors(V1.set(0, 1, 0), Hd.line(0, V2)); setGripQuat(K2.gR, wq); }
+          K2.arm[0].err = MT ? clipHand(Hd, O, r.arms[0], 0, rt, dr0, G.e0, th0, MT.tab, MT.kt.t) : Hd.put(O, r.arms[0], 0, rt, dr0, S.elbow || elbow(K2.arm[0]), th0, S.elbow ? { swing: 0.6 } : undefined);   // (S.elbow: which way it hangs, said by the trade; the search now and then has it turned up)
+          if (fr0) wq.setFromUnitVectors(V1.set(0, 1, 0), Hd.line(0, V2)); setGripQuat(K2.gR, wq); }
         if (lt && Hd.has(1)) {
           var lv = GL ? GL.v : P && P.two && G ? G.v : S.lh === 'rod' ? [0, 1, 0] : null;
           var poleS = V2C && (S.stir && S.stir.pole || S.pole);   // (the pot's hand: its elbow where the trade says, not sought from where it last was)

@@ -754,6 +754,7 @@
     // at `at`. The elbow is swung round from where `pole` has it to where the wrist bends least: sought wide when a hand takes hold, then
     // followed a little a frame
     function putHand(fo, B, A, H, c, at, dir, pole, line, thumb, fix, roll) {
+      var wide = fix && fix.swing || 1.7; if (fix && fix.swing) fix = undefined;   // (fix.swing: the elbow sought as ever, but no further round from `pole` than that)
       var y = new T.Vector3(), L = limb(B, A), was = L.fist, la = line || !line && H.work && H.work.c === c && H.work.la || H.a, S = H.sw, H1 = B.e.dcH || 0.86, pw = new T.Vector3(), p0 = new T.Vector3().fromArray(pole);
       armFrame(fo, A); (SO.e0 = SO.e0 || new T.Quaternion()).copy(SO.Pq).multiply(A.sh.quaternion).multiply(A.el.quaternion);
       var ax = at.clone().sub(SO.S).normalize().applyQuaternion(SO.Fq.clone().invert());
@@ -772,13 +773,13 @@
         var off = dir ? Math.acos(Math.max(-1, Math.min(1, y.copy(la).applyQuaternion(SO.q).dot(dir) * sg))) : 0, q = HT.copy(SO.e).invert().multiply(SO.q), bend = 2 * Math.acos(Math.min(1, Math.hypot(q.y, q.w))), tw = 2 * Math.atan2(Math.abs(q.y), Math.abs(q.w));
         return { E: 25 * err / H1 + 2 * off * off + 0.5 * bend * bend + 0.08 * tw * tw + 0.05 * psi * psi, err: err, off: off, psi: psi };
       };
-      var best = null, R, n, scan = function () { best = null; for (n = -6; n <= 6; n++) { R = go(n * 0.28); if (!best || R.E < best) { best = R.E; S.goal = n * 0.28; } } };
+      var best = null, R, n, scan = function () { best = null; for (n = -6; n <= 6; n++) { if (Math.abs(n * 0.28) > wide) continue; R = go(n * 0.28); if (!best || R.E < best) { best = R.E; S.goal = n * 0.28; } } };
       if (fix) S.psi = S.goal = 0;
       else if (S.fresh) { scan(); S.psi = S.goal; S.fresh = false; }
       else if (Math.abs(S.goal - S.psi) > 0.05) S.psi += Math.max(-0.05, Math.min(0.05, S.goal - S.psi));
       else {
         R = go(S.psi); best = R.E; S.n++;
-        var q1 = Math.max(-1.7, Math.min(1.7, S.psi + (S.n & 1 ? 0.04 : -0.04))), bad = R.off > 0.45 || R.err > 0.01 * H1; R = go(q1); if (R.E < best - 1e-4) { best = R.E; S.psi = q1; }
+        var q1 = Math.max(-wide, Math.min(wide, S.psi + (S.n & 1 ? 0.04 : -0.04))), bad = R.off > 0.45 || R.err > 0.01 * H1; R = go(q1); if (R.E < best - 1e-4) { best = R.E; S.psi = q1; }
         S.goal = S.psi; if (bad && S.n % 16 === 0) { var b0 = best; scan(); if (best > b0 * 0.7) S.goal = S.psi; }   // (stuck: sought wide again now and then, and gone over to smoothly)
       }
       var cap = typeof fix === 'number' ? fix : fix && fix.pole || 1; R = go(S.psi, cap);   // (fix as a number: no more than that share of the hand's turn)
