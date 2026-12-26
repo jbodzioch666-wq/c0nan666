@@ -301,6 +301,8 @@ seed), so fights and the balance table are unchanged; gear offers and crates swa
   merchant value x 1.5 x clamp(walk x demand x e^p, 0.5, 2): walk 1 +- 0.12 / 0.06 / 0.03 on 2-day / 8-hour /
   1-hour waves (stays within about 0.8-1.2); demand 0.92-1.3 by the share of rivals in the item's tier; p the
   player's own pressure (each sale / buy moves it 0.1 x n / depth, at most +-0.5, halving every 6 realm hours).
+  **Only what the hero could get** (2026-12-26, the user: what we can't gather or make we can't buy): `marketNeed(S, key)` -> null or {trade | null, lvl, have}: the trade level that gathers or makes it (gems: Mining), for what only
+  foes carry (essences, zone goods, shards) the hero level they are met at; buying at once and buy orders answer 'cannot make'; views carry `lock`. Selling, gear offers and the Exchange are free of it.
   Bid / ask +-6%. **Stock** (2026-12-24, the user: buying was unlimited): each item has a shelf (`mkStock`: raw 200, refined 80, food 60, other 30, elixirs 10, shards 2; `market.out`) that fills up again in a
   realm day; buying at once and buy orders both take from it, sales go back on it, buying at once gets dearer as it empties (up to x e^0.4; `marketQuote`). Depth 900 / value units a realm hour (5-400); fee 2% on what the player sells (standing lowers it
   to 1%). Instant sell / buy slip with size (x e^(-+0.05 n / depth)). Listings (48 h) sell at depth/60 x 0.5 a

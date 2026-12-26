@@ -280,7 +280,7 @@ test('Shieldwarden: the market takes no fee', function () {
   assert.strictEqual(A.itemValue(H, it), Math.round(D.GEAR.value[2] * D.RARITIES[2].value * 0.8));   // (a helm: two bars of the mean's 2.5)
   assert.strictEqual(A.marketFee(H), 0); assert.ok(A.marketFee(W) > 0);
   // buying at once and selling at once again never pays, whatever the size
-  H.hero.lvl = 40; H.bag.bar3 = 0; [1, 5, 20, 80].forEach(function (n) { var X = A.clone(H); X.coins = 1e7; var b = A.marketBuy(X, 'bar3', n), s = A.marketSell(X, 'bar3', X.bag.bar3); assert.ok(b.ok && s.ok && s.coins < b.cost, n + ': ' + b.cost + ' -> ' + s.coins); });
+  H.hero.lvl = 40; H.trades.smithing.lvl = 40; H.bag.bar3 = 0; [1, 5, 20, 80].forEach(function (n) { var X = A.clone(H); X.coins = 1e7; var b = A.marketBuy(X, 'bar3', n), s = A.marketSell(X, 'bar3', X.bag.bar3); assert.ok(b.ok && s.ok && s.coins < b.cost, n + ': ' + b.cost + ' -> ' + s.coins); });
 });
 
 // ---------------------------------------------------------------- loot and gear
@@ -1764,7 +1764,7 @@ test('market: prices drift within bounds and move with the player\'s own trades;
   adv(S, 3 * 86400);
   var left = S.realm.market.p.bar3 * Math.pow(0.5, (S.realm.t - S.realm.market.pt.bar3) / C.mkHalfLife);
   assert.ok(Math.abs(left) < Math.abs(p0) / 1000);
-  S.coins = 100000;
+  S.coins = 100000; S.trades.smithing.lvl = 10;
   var b = A.marketBuy(S, 'bar3', 10);
   assert.ok(b.ok && b.price > A.marketPrice(S, 'bar3') * (1 - C.mkSpread)); assert.strictEqual(S.bag.bar3, 40);
   var poor = A.clone(S); poor.coins = 0; assert.strictEqual(A.marketBuy(poor, 'bar3', 10).why, 'coins');
@@ -1777,7 +1777,7 @@ test('market: prices drift within bounds and move with the player\'s own trades;
 });
 
 test('market: a limited stock of everything: shared by buying at once and buy orders, dearer as it empties, full again after a day, more when the player sells', function () {
-  var S = realmGame(21), k = 'ore3', mx = C.mkStock.ore; S.coins = 1e9;
+  var S = realmGame(21), k = 'ore3', mx = C.mkStock.ore; S.coins = 1e9; S.trades.mining.lvl = 10;
   var V = A.marketView(S, k); assert.strictEqual(V.stock, mx); assert.strictEqual(V.book.asks.reduce(function (a, o) { return a + o.n; }, 0), mx);
   var few = A.marketQuote(S, k, 1).price, q = A.marketQuote(S, k, 1e6), r = A.marketBuy(S, k, 1e6);
   assert.ok(r.ok); assert.strictEqual(r.n, mx); assert.strictEqual(r.cost, q.cost); assert.strictEqual(S.bag[k], mx); assert.ok(r.cost > few * mx * 1.1, 'no dearer in bulk');
@@ -1791,6 +1791,18 @@ test('market: a limited stock of everything: shared by buying at once and buy or
   var O = A.clone(S); assert.ok(A.marketOrder(O, k, 5000, 1000).ok); var b0 = O.bag[k]; A.offline(O, 12 * 3600); var got = O.bag[k] - b0; assert.ok(got > mx * 0.4 && got <= mx * 0.55, 'the order brought ' + got + ' in half a day');
   // a save from before has no list of what is gone
   delete S.realm.market.out; assert.strictEqual(A.marketView(A.deserialize(A.serialize(S)), k).stock, mx);
+});
+
+test('market: only what the hero could gather, make or win is sold to them; selling is free', function () {
+  var S = realmGame(23); S.coins = 1e8; S.hero.lvl = 9; for (var t in S.trades) S.trades[t].lvl = 9;
+  function why(k) { var X = A.clone(S), a = A.marketBuy(X, k, 1), b = A.marketOrder(X, k, 1, 1); assert.strictEqual(a.ok, b.ok, k); assert.strictEqual(a.ok, !A.marketView(S, k).lock); return a.ok ? '' : a.why; }
+  ['ore2', 'bar2', 'plank1', 'food2', 'gem2', 'ess2', 'fang'].forEach(function (k) { assert.strictEqual(why(k), '', k); });
+  ['ore3', 'bar3', 'gem3', 'ess3', 'resin', 'wyrd', 'bar12'].forEach(function (k) { assert.strictEqual(why(k), 'cannot make', k); });
+  S.trades.mining.lvl = 10; assert.strictEqual(why('ore3'), ''); assert.strictEqual(why('gem3'), ''); assert.strictEqual(why('bar3'), 'cannot make');
+  assert.deepStrictEqual(A.marketNeed(S, 'bar3'), { trade: 'smithing', lvl: 10, have: 9 }); assert.deepStrictEqual(A.marketNeed(S, 'resin'), { trade: null, lvl: 10, have: 9 });
+  S.hero.lvl = 10; assert.strictEqual(why('resin'), ''); assert.strictEqual(why('ess3'), '');
+  S.bag.bar3 = 5; assert.ok(A.marketSell(S, 'bar3', 2).ok); assert.ok(A.marketList(S, 'bar3', 2, 10).ok);
+  S.hero.lvl = 100; for (t in S.trades) S.trades[t].lvl = 100; A.marketKeys().forEach(function (k) { assert.strictEqual(A.marketNeed(S, k), null, k); });
 });
 
 test('market: listings sell over time when competitive (live and offline), buy orders fill, cancel returns goods / coins; gear listings and offers', function () {

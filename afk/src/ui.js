@@ -1635,7 +1635,7 @@
         var mv = A.marketView(S, k);
         if (mv) {
           var hist = mv.history || [], ch = hist.length > 1 ? mv.price / hist[0].price - 1 : 0;
-          h += '<div class="tsep">Market</div>' + kv('Mid price', money(mv.price)) + kv('Sell now', money(mv.bid) + ' each') + kv('Buy now', mv.stock ? money(mv.ask) + ' each, ' + fmt(mv.stock) + ' for sale' : 'sold out') +
+          h += '<div class="tsep">Market</div>' + kv('Mid price', money(mv.price)) + kv('Sell now', money(mv.bid) + ' each') + kv('Buy now', mv.lock ? 'needs ' + (mv.lock.trade ? D.TRADES[mv.lock.trade].name : 'hero level') + ' ' + mv.lock.lvl : mv.stock ? money(mv.ask) + ' each, ' + fmt(mv.stock) + ' for sale' : 'sold out') +
             kv('24 h', (Math.abs(ch) < 0.005 ? 'steady' : (ch > 0 ? '&#9650; ' : '&#9660; ') + (Math.abs(ch) * 100).toFixed(1) + '%'));
         }
       }
@@ -2080,7 +2080,7 @@
       return { level: 'Your level is too low.', materials: 'Not enough materials.', 'queue full': 'The queue is full (' + C.queueMax + ' tasks).', 'cannot use': 'Your hero cannot use that yet.', 'bag full': 'The bag is full.',
         'full health': 'You are at full health.', coins: 'Not enough coins.', full: 'Five loadouts at most: overwrite one.', points: 'No free talent points.', 'not open': 'That quest is not open.', 'not earned': 'Not earned yet.', nothing: 'Nothing to reset.', 'stronger active': 'A stronger elixir of that kind is working.', none: 'None left.', 'no companion': 'Only a Stalker has a companion beast.',
         'orders full': 'Ten market orders at most: cancel one first.', price: 'Set a price above nothing.', unknown: 'That is gone.', 'no item': 'That item is gone.', 'no campaign': 'No war effort right now.',
-        'not wanted': 'This campaign does not want that.', owned: 'You own it already.', 'sold out': 'Sold out this week.', max: 'At the limit.', tokens: 'Not enough guild tokens.', warbonds: 'Not enough warbonds.', empty: 'Say something first.', offer: 'Choose between the old and the new bonus first.', 'no bonuses': 'This piece has no bonuses.', cap: 'No lessons at the trade cap.', lessons: 'No lessons left today.' }[w] || String(w);
+        'not wanted': 'This campaign does not want that.', owned: 'You own it already.', 'sold out': 'Sold out this week.', 'cannot make': 'You can only buy what you could gather, make or win yourself.', max: 'At the limit.', tokens: 'Not enough guild tokens.', warbonds: 'Not enough warbonds.', empty: 'Say something first.', offer: 'Choose between the old and the new bonus first.', 'no bonuses': 'This piece has no bonuses.', cap: 'No lessons at the trade cap.', lessons: 'No lessons left today.' }[w] || String(w);
     }
     function onChange(ev) {
       var b = ev.target, a = b.getAttribute('data-act');

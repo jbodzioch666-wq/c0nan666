@@ -22,7 +22,7 @@
   var IDS = ['realm', 'market', 'orders', 'exchange', 'war', 'daily', 'achievements', 'titles', 'records', 'guide', 'leaderboards'];
   var DESC = {
     realm: 'The realm you share with forty other heroes. They level, trade and race you for the realm-first titles while you are away.',
-    market: 'The realm\'s market. Prices drift with the realm and move when you sell or buy a lot. Sell or buy at once, or list goods and place buy orders that fill over time (also while you are away).',
+    market: 'The realm\'s market. Prices drift with the realm and move when you sell or buy a lot. Sell or buy at once, or list goods and place buy orders that fill over time (also while you are away). You can buy what you could gather, make or win yourself; you can sell anything.',
     orders: 'The Guild of Hands pays coins, guild tokens and standing for goods made to order: it asks for what your own trades can make, now and then for a little more. Part deliveries count; the board refills every two hours.',
     exchange: 'Spend guild tokens and warbonds on useful things. The stock comes back at the turn of each realm week.',
     war: 'Every few weeks both factions gather goods for a war effort. Send what is wanted: every point helps your faction and moves you along your own track of crates.',
@@ -137,10 +137,13 @@
       if (side === 'sell') { var avg = dv.price * (1 - C.mkSpread) * Math.exp(-0.5 * C.mkImpact * n / dep), gross = n * avg, fee = gross * dv.fee; return { avg: avg, coins: Math.max(0, Math.round(gross - fee)), fee: Math.round(fee) }; }
       var q = A.marketQuote(S, dv.key, n); return { avg: q.price, coins: q.cost, n: q.n };
     }
+    // (what the market will not sell yet: 'Smithing 20', for what only foes carry 'Level 60')
+    function lockName(l) { return (l.trade ? D.TRADES[l.trade].name : 'Hero level') + ' ' + l.lvl; }
+    function lockText(l) { return l.trade ? 'You can buy this once you can ' + (D.TRADES[l.trade].kind === 'gather' ? 'gather' : 'make') + ' it yourself: ' + lockName(l) + ' (you are at ' + l.have + ').' : 'You can buy this once you can win it from foes: hero level ' + l.lvl + ' (you are at ' + l.have + ').'; }
     function quoteText(S, dv) {
       var n = Math.max(1, Math.floor(numIn('mkn', 10))), s = quote(S, dv, Math.min(n, dv.have || n), 'sell'), b = quote(S, dv, n, 'buy');
       return (dv.have ? 'Sell ' + Math.min(n, dv.have) + ': <b>' + fmt(s.coins) + '</b> coins (' + money(s.avg) + ' each, fee ' + fmt(s.fee) + ')' : 'You have none to sell') +
-        ' \u00b7 ' + (b.n ? 'Buy ' + b.n + (b.n < n ? ' (all there is)' : '') + ': <b>' + fmt(b.coins) + '</b> coins (' + money(b.avg) + ' each)' : 'Sold out: more comes in through the day');
+        ' \u00b7 ' + (dv.lock ? '<span class="no">Needs ' + esc(lockName(dv.lock)) + ' to buy</span>' : b.n ? 'Buy ' + b.n + (b.n < n ? ' (all there is)' : '') + ': <b>' + fmt(b.coins) + '</b> coins (' + money(b.avg) + ' each)' : 'Sold out: more comes in through the day');
     }
     function mkDetail(S, key) {
       var dv = A.marketView(S, key); if (!dv) return '<p class="hint">Pick an item.</p>';
@@ -157,17 +160,17 @@
         }).join('') : '<small>No trades yet.</small>') + '</div></div>';
       var n = Math.max(1, Math.floor(numIn('mkn', 10)));
       h += '<div class="mkact"><div class="mkrow2"><span class="qrl">At once</span><input class="lin num" type="number" min="1" data-in="mkn" value="' + esc(inp('mkn', 10)) + '">' +
-        '<button class="btn sm" data-act="mksell" data-k="' + key + '"' + (dv.have ? '' : ' disabled') + '>Sell</button><button class="btn sm" data-act="mkbuy" data-k="' + key + '"' + (dv.stock && S.coins >= quote(S, dv, n, 'buy').coins ? '' : ' disabled') + '>Buy</button>' +
+        '<button class="btn sm" data-act="mksell" data-k="' + key + '"' + (dv.have ? '' : ' disabled') + '>Sell</button><button class="btn sm" data-act="mkbuy" data-k="' + key + '"' + (!dv.lock && dv.stock && S.coins >= quote(S, dv, n, 'buy').coins ? '' : ' disabled') + '>Buy</button>' +
         '<button class="btn xs ghost" data-act="mksellall" data-k="' + key + '"' + (dv.have ? '' : ' disabled') + '>Sell all ' + fmt(dv.have) + '</button></div>' +
         '<div class="mkprev">' + quoteText(S, dv) + '</div>' +
-        '<div class="hint mkstock"><b>' + fmt(dv.stock) + '</b> of ' + fmt(dv.stockMax) + ' for sale' + (dv.fullIn > 60 ? ', full again in ' + dur(dv.fullIn) : '') + '. The fewer are left, the dearer they get.</div>';
+        (dv.lock ? '<div class="hint mklock">' + esc(lockText(dv.lock)) + '</div>' : '') + '<div class="hint mkstock"><b>' + fmt(dv.stock) + '</b> of ' + fmt(dv.stockMax) + ' for sale' + (dv.fullIn > 60 ? ', full again in ' + dur(dv.fullIn) : '') + '. The fewer are left, the dearer they get.</div>';
       var lp = inp('mklp', Math.max(0.01, Math.round(dv.price * 100) / 100)), ln = inp('mkln', Math.max(1, dv.have));
       h += '<div class="mkrow2"><span class="qrl">List for sale</span><input class="lin num" type="number" min="1" data-in="mkln" value="' + esc(ln) + '" title="How many"><span>at</span><input class="lin num" type="number" min="0.01" step="0.01" data-in="mklp" value="' + esc(lp) + '" title="Price each">' +
         '<button class="btn sm ghost" data-act="mklist" data-k="' + key + '"' + (dv.have ? '' : ' disabled') + '>List</button></div>' +
         '<div class="hint">Sells fastest at or under ' + money(dv.bid) + ', slowly above the mid price, not at all above ' + money(dv.price * C.mkListTop) + '. Fee ' + pct(dv.fee, 1) + ' of what sells; ' + C.mkListHours + ' h.</div>';
       var bp = inp('mkbp', Math.round(dv.bid * 100) / 100), bn = inp('mkbn', 10);
       h += '<div class="mkrow2"><span class="qrl">Buy order</span><input class="lin num" type="number" min="1" data-in="mkbn" value="' + esc(bn) + '" title="How many"><span>at</span><input class="lin num" type="number" min="0.01" step="0.01" data-in="mkbp" value="' + esc(bp) + '" title="Price each">' +
-        '<button class="btn sm ghost" data-act="mkorder" data-k="' + key + '">Place order</button></div>' +
+        '<button class="btn sm ghost" data-act="mkorder" data-k="' + key + '"' + (dv.lock ? ' disabled' : '') + '>Place order</button></div>' +
         '<div class="hint">The coins are held now. Fills from the same ' + fmt(dv.stockMax) + ' a day, fastest at or over ' + money(dv.price * (1 + C.mkSpread)) + ', not at all under ' + money(dv.price * C.mkBuyLow) + '.</div></div>';
       h += '<div class="row"><a href="#" data-act="guideof" data-k="' + key + '">Where it comes from and what it is for (Item guide)</a></div>';
       return h;
@@ -208,7 +211,7 @@
       return h;
     }
     RX.pages.market = {
-      sig: function (S) { var M = S.realm.market; return Math.floor(S.realm.t / 60) + JSON.stringify(st8.mk) + JSON.stringify(S.bag) + S.coins + JSON.stringify(M.listings) + JSON.stringify(M.buys) + M.gear.length + M.offers.length + S.items.length; },
+      sig: function (S) { var M = S.realm.market; return Math.floor(S.realm.t / 60) + S.hero.lvl + ',' + Object.keys(S.trades).map(function (t) { return S.trades[t].lvl; }) + JSON.stringify(st8.mk) + JSON.stringify(S.bag) + S.coins + JSON.stringify(M.listings) + JSON.stringify(M.buys) + M.gear.length + M.offers.length + S.items.length; },
       render: function (S) {
         var m = st8.mk;
         var mv = A.marketView(S), items = mkItems(S, mv);
@@ -220,7 +223,7 @@
           '<div class="mkhd"><span></span><span>Item</span><span class="n">Have</span><span class="n">Sell</span><span class="n">Buy</span><span class="n">24 h</span></div><div class="mkrows">';
         items.slice(0, 90).forEach(function (it) {
           h += '<button class="mkr' + (it.key === m.key ? ' on' : '') + '" data-act="mkpick" data-k="' + it.key + '" data-tip="k:' + it.key + '">' + matIcon(it.key, 'sm') + '<span class="nm">' + esc(it.name) + '</span><span class="n">' + (it.have ? fmt(it.have) : '<small>-</small>') + '</span>' +
-            '<span class="n">' + money(it.bid) + '</span><span class="n">' + (it.stock ? money(it.ask) : '<small class="no">sold out</small>') + '</span><span class="n">' + trend(it.change) + '</span></button>';
+            '<span class="n">' + money(it.bid) + '</span><span class="n">' + (it.lock ? '<small class="no">' + 'needs ' + it.lock.lvl + '</small>' : it.stock ? money(it.ask) : '<small class="no">sold out</small>') + '</span><span class="n">' + trend(it.change) + '</span></button>';
         });
         if (!items.length) h += '<p class="hint">Nothing matches.</p>';
         if (items.length > 90) h += '<p class="hint">' + (items.length - 90) + ' more: narrow the search.</p>';

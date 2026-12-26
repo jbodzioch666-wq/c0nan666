@@ -180,7 +180,7 @@ function chores(P) {
   if (S.items.length > 25) S.items.slice().sort(function (a, b) { return A.gearWorth(b) - A.gearWorth(a); }).forEach(function (it) { var g = A.marketListGear(S, it.id, Math.max(1, Math.round(A.gearWorth(it) * D.CONST.mkGearFair))); if (!g.ok) A.salvage(S, it.id); });
   wants(S).forEach(function (w) {
     var buy = {}, sum = w.cost.coins, ok = true, k;
-    for (k in w.cost.ins) { var miss = w.cost.ins[k] - (S.bag[k] || 0); if (miss > 0) { var mq = A.marketQuote(S, k, miss); if (!mq || mq.n < miss) ok = false; else { buy[k] = miss; sum += mq.cost; } } }
+    for (k in w.cost.ins) { var miss = w.cost.ins[k] - (S.bag[k] || 0); if (miss > 0) { var mq = A.marketQuote(S, k, miss); if (!mq || A.marketNeed(S, k) || mq.n < miss) ok = false; else { buy[k] = miss; sum += mq.cost; } } }
     if (!ok || S.coins < sum || Object.keys(buy).length && S.coins < 2 * sum) return;
     for (k in buy) earn(P, 'goods bought', function () { return A.marketBuy(S, k, buy[k]); });
     earn(P, w.k, w.go);

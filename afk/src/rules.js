@@ -2541,6 +2541,22 @@
   var MK_KEYS = null;
   function marketKeys() { if (!MK_KEYS) MK_KEYS = Object.keys(D.MATS).filter(mkOk); return MK_KEYS; }
   function mkTier(key) { var M = D.MATS[key]; if (M.tier) return M.tier; if (M.zone) return zoneById(M.zone).tier; return key === 'wyrd' ? 9 : 1; }
+  // what the hero must reach before the market sells them a thing (the user, 2026-12-26: what we can't gather or make we can't buy): the trade level that gathers
+  // or makes it (gems: that mines their ore), for what only foes carry the hero level they are met at. {trade | null, lvl, have}, null when open. Selling is free
+  var MK_FROM = null;
+  function marketNeed(S, key) {
+    if (!MK_FROM) {
+      MK_FROM = {};
+      [D.NODES, D.RECIPES].forEach(function (L) { for (var id in L) { var N = L[id], F = N.out && MK_FROM[N.out]; if (N.out && (!F || N.lvl < F.lvl)) MK_FROM[N.out] = { trade: N.trade, lvl: N.lvl }; } });
+      marketKeys().forEach(function (k) {
+        var M = D.MATS[k]; if (MK_FROM[k]) return;
+        MK_FROM[k] = M.kind === 'gem' ? { trade: 'mining', lvl: D.NODES['ore' + M.tier].lvl } : { trade: null, lvl: k === 'wyrd' ? 60 : M.zone ? zoneById(M.zone).min : D.TIERS[mkTier(k) - 1].lvl };
+      });
+    }
+    var F = MK_FROM[key]; if (!F) return null;
+    var have = F.trade ? S.trades[F.trade].lvl : S.hero.lvl;
+    return have >= F.lvl ? null : { trade: F.trade, lvl: F.lvl, have: have };
+  }
   function mkDepth(key) { return clamp(Math.round(C.mkDepthK / Math.max(1, D.MATS[key].value)), 5, 400); }
   function mkPress(S, key) {
     var M = S.realm.market, p = M.p[key];
@@ -2595,7 +2611,7 @@
         items: marketKeys().map(function (k) {
           var p = mkPrice(S, k), p0 = mkPrice(S, k, Math.max(0, R.t - 86400));
           return { key: k, name: D.MATS[k].name, kind: D.MATS[k].kind, tier: D.MATS[k].tier, price: p, bid: Math.round(p * (1 - C.mkSpread) * 100) / 100,
-            ask: Math.round(p * (1 + C.mkSpread) * Math.exp(C.mkScarce * mkTaken(S, k) / mkStockMax(k)) * 100) / 100, stock: mkStock(S, k), change: p0 ? Math.round((p / p0 - 1) * 1000) / 1000 : 0, have: S.bag[k] || 0, vendor: matValue(S, k) };
+            ask: Math.round(p * (1 + C.mkSpread) * Math.exp(C.mkScarce * mkTaken(S, k) / mkStockMax(k)) * 100) / 100, stock: mkStock(S, k), lock: marketNeed(S, k), change: p0 ? Math.round((p / p0 - 1) * 1000) / 1000 : 0, have: S.bag[k] || 0, vendor: matValue(S, k) };
         }) };
     }
     if (!mkOk(key)) return null;
@@ -2618,7 +2634,7 @@
     var history = [];
     for (var hI = 24; hI >= 0; hI--) { var th = R.t - hI * 3600; if (th >= 0) history.push({ t: th, price: mkPrice(S, key, th) }); }
     return { key: key, name: D.MATS[key].name, kind: D.MATS[key].kind, tier: mkTier(key), price: p, bid: Math.round(bid * 100) / 100, ask: Math.round(ask * 100) / 100,
-      depth: dep, stock: mkStock(S, key), stockMax: mkStockMax(key), fullIn: mkTaken(S, key) / mkStockMax(key) * C.mkRestock, fee: fee, vendor: matValue(S, key), have: S.bag[key] || 0, book: book, recent: recent.slice(0, 12), history: history,
+      lock: marketNeed(S, key), depth: dep, stock: mkStock(S, key), stockMax: mkStockMax(key), fullIn: mkTaken(S, key) / mkStockMax(key) * C.mkRestock, fee: fee, vendor: matValue(S, key), have: S.bag[key] || 0, book: book, recent: recent.slice(0, 12), history: history,
       listings: M.listings.filter(function (l) { return l.key === key; }), buys: M.buys.filter(function (b) { return b.key === key; }) };
   }
   // instant sale to the best bids (the price slips as the amount grows); the fee comes off
@@ -2641,6 +2657,7 @@
     if (!mkOk(key)) return { ok: false, why: 'unknown' };
     n = Math.floor(n || 1);
     if (!(n > 0)) return { ok: false, why: 'none' };
+    var nd = marketNeed(S, key); if (nd) return { ok: false, why: 'cannot make', need: nd };
     var q = marketQuote(S, key, n), dep = mkDepth(key), avg = q.price, cost = q.cost;
     if (!q.n) return { ok: false, why: 'sold out' };
     n = q.n;   // (what there is)
@@ -2668,6 +2685,7 @@
     n = Math.floor(n); price = Math.round(+price * 100) / 100;
     if (!(n > 0)) return { ok: false, why: 'none' };
     if (!(price > 0)) return { ok: false, why: 'price' };
+    var nd = marketNeed(S, key); if (nd) return { ok: false, why: 'cannot make', need: nd };
     if (mkOpen(S) >= C.mkMaxOrders) return { ok: false, why: 'full' };
     var esc = Math.ceil(n * price);
     if (S.coins < esc) return { ok: false, why: 'coins' };
@@ -3456,7 +3474,7 @@
     syncClock: syncClock, realmView: realmView, realmFeed: realmFeed, realmSay: realmSay, heroesActive: heroesActive, rivalsView: rivalsView,
     realmChecks: realmChecks, realmAdvance: realmAdvance,
     marketView: marketView, marketPrice: mkPrice, marketSell: marketSell, marketBuy: marketBuy, marketQuote: marketQuote, marketList: marketList, marketOrder: marketOrder,
-    marketCancel: marketCancel, marketListGear: marketListGear, marketBuyGear: marketBuyGear, marketFee: mkFee, marketKeys: marketKeys, marketDepth: mkDepth,
+    marketCancel: marketCancel, marketListGear: marketListGear, marketBuyGear: marketBuyGear, marketFee: mkFee, marketKeys: marketKeys, marketNeed: marketNeed, marketDepth: mkDepth,
     orderView: orderView, fillOrder: fillOrder, standingLevel: standingLevel,
     exchangeView: exchangeView, exchangeBuy: exchangeBuy, openCrate: openCrate,
     warView: warView, warTurnIn: warTurnIn,

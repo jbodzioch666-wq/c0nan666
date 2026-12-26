@@ -1279,8 +1279,12 @@ test('realm-page', async () => {
 test('realm-market', async () => {
   await ensure();
   await realmHero(page);
-  await page.click('#nav [data-page="market"]'); await onPage(page, 'market');
+  await page.evaluate(() => { __afk.state.trades.smithing.lvl = 5; }); await page.click('#nav [data-page="market"]'); await onPage(page, 'market');
   await page.click('#page [data-act="mkpick"][data-k="bar3"]');
+  // what the hero could not make is not sold to them, and says what it needs; selling is open. The trade's level opens it
+  await waitFn(page, () => /Needs Smithing 10/.test((document.querySelector('#page .mkprev') || {}).textContent) && /needs 10/.test(document.querySelector('#page .mkr.on').textContent) && !!document.querySelector('#page .mklock'));
+  check(await page.evaluate(() => { const q = (a) => document.querySelector('#page [data-act="' + a + '"]').disabled; return q('mkbuy') && q('mkorder') && !q('mksell') && !q('mklist'); }), 'the wrong buttons are shut'); await shot(page, '31-market-locked');
+  await page.evaluate(() => { __afk.state.trades.smithing.lvl = 10; __afk.ui.refresh(); }); await waitFn(page, () => !document.querySelector('#page .mklock') && !document.querySelector('#page [data-act="mkbuy"]').disabled);
   await waitFn(page, () => !!document.querySelector('#page .mkdet .book') && /Blacksteel Bar/.test(document.querySelector('#page .mkdet').textContent));
   await page.fill('#page [data-in="mkn"]', '10');
   const c0 = await page.evaluate(() => __afk.state.coins);
