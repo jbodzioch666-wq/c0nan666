@@ -354,6 +354,15 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - For a short hero the camera stands nearer: the cart is half out of the picture. On a phone the drift, the cart and most of the track are never seen.
 - The puddles mirror the lanterns only, not what stands round them; on a phone they are little more than wet ground.
 
+## Saltmarrow Coast (coast3d.js, 2026-12-26)
+
+- The breakers are one sheet: they stand up and turn white, no lip curls over and falls. Their crests are rather straight.
+- The first opening after loading takes about 3 s (the shingle's picture is worked out in small steps; before 1.2 s), later ones 0.3 s.
+- A frame costs up to a tenth more than the swamp did (measured with other work on the card, so roughly).
+- The cliffs' rock looks a little brushed close up; they and the stacks are only made to be seen from the beach. The wreck's ribs are straight at their tops and end in clean cuts, its planks step down at their ends.
+- The sail's torn edge is a little jagged without smoothing. Kelp are flat ribbons.
+- The water does not splash round the feet of the wreck or the groyne: only a ring of foam. The mount stands before the bow.
+
 ## The enchanter's chamber (sanctum3d.js, 2026-12-24)
 
 - The stone is held up over the ring, beside the plinth, not over the piece that is enchanted (the motion and its place are as they were); the Gnome does not reach the plinth's top.

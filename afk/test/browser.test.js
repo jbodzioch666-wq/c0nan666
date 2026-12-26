@@ -2951,6 +2951,26 @@ test('mine-ores', async () => {
   notes.push('another ore: at most ' + worst.toFixed(1) + ' ms of work in a frame; a frame\'s work ' + mine.toFixed(2) + ' ms, in the smithy ' + smithy.toFixed(2)); check(mine < smithy * 1.25, 'frames slower than the smithy\'s: ' + mine + ' / ' + smithy); check(worst < 50, 'an ore took ' + worst + ' ms');
 });
 
+// Saltmarrow Coast: a place of its own (coast3d.js): the sea comes in and runs back up the beach, nothing of the swamp in it, as many lights as elsewhere, opened without a long frame, nothing left behind
+test('coast', async () => {
+  await ensure(); await page.setViewportSize({ width: 1600, height: 900 }); await page.evaluate(() => { __afk.newGame({ name: 'Coast', cls: 'warden' }); __afk.timeScale = 1; });
+  const left = () => page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^coast:/.test(o.name)) n++; }); const r = __afk.scene.renderer.info; return { n, geo: r.memory.geometries, tex: r.memory.textures, lights: __afk.scene.info().lights }; });
+  await zoneSetup('fen'); await sleep(800); const fen = await left(), slow = [], step = []; check(fen.n === 0, 'coast in the fen');
+  await page.evaluate(() => { const s = __afk.scene, f = s.frame; s.frame = function () { const t = performance.now(), r = f.apply(this, arguments); window.__slow = Math.max(window.__slow || 0, performance.now() - t); return r; }; s.frame.was = f; });
+  let back; for (let k = 0; k < 2; k++) {
+    await page.evaluate(() => { window.__slow = 0; }); await zoneSetup('saltmarrow'); await sleep(600); slow.push(await page.evaluate(() => window.__slow)); step.push(await page.evaluate(() => __afk.scene.info().scenery.maxStepMs));
+    const q = await page.evaluate(() => { const names = {}, s = __afk.scene; s.scene.traverse((o) => { if (o.name) names[o.name] = 1; }); const i = s.info(); return { region: i.region, lights: i.lights, failed: i.scenery && i.scenery.failed, names: Object.keys(names), fog: s.scene.fog.far }; });
+    check(q.region === 'afk_saltmarrow' && !(q.failed && q.failed.length), 'region: ' + JSON.stringify([q.region, q.failed])); check(q.lights === fen.lights, 'lights: ' + q.lights + ', in the fen ' + fen.lights);
+    for (const n of ['sky', 'sea', 'spray', 'beach', 'wreck', 'rigging', 'sail', 'groyne', 'kelp', 'stones', 'rocks', 'gulls']) check(q.names.includes('coast:' + n), 'no ' + n); check(!q.names.some((n) => /water|grass|tree|skyline|idle:sky/i.test(n)), 'of the swamp: ' + q.names.filter((n) => /water|grass|tree|skyline|idle:sky/i.test(n))); check(q.fog > 100, 'no far view: fog at ' + q.fog);
+    // the water up and down the beach before the hero, and the picture of it
+    const run = await page.evaluate(() => new Promise((res) => { const F = [], t0 = performance.now(), f = () => { F.push(AFKCoast.info().front); if (performance.now() - t0 > 7000) return res({ lo: Math.min(...F), hi: Math.max(...F), n: F.length, jump: Math.max(...F.slice(1).map((v, i) => Math.abs(v - F[i]))) }); requestAnimationFrame(f); }; f(); }));
+    if (!k) { notes.push('the water runs ' + ((run.hi - run.lo) * 203).toFixed(0) + ' cm up the beach and back'); await shot(page, '85-coast'); } check(run.hi - run.lo > 0.4 && run.hi < 1.3, 'the sea stands still, or comes too far: ' + JSON.stringify(run)); check(run.jump < 0.2, 'the water jumps: ' + JSON.stringify(run));
+    await zoneSetup('fen'); await sleep(800); back = await left(); check(back.n === 0, back.n + ' pieces of the coast left behind');
+  }
+  await page.evaluate(() => { __afk.scene.frame = __afk.scene.frame.was; }); check(back.lights === fen.lights, 'lights after it'); check(back.geo < fen.geo + 40 && back.tex < fen.tex + 25, 'left on the card: ' + JSON.stringify([fen, back]));
+  notes.push('opening: at most ' + slow.map((v) => v.toFixed(0)).join(' and ') + ' ms of work in a frame (the first with a foe\'s model read in), the place\'s longest step ' + step.join(' and ') + ' ms'); check(Math.max(...step) < 50 && slow[1] < 100, 'a long frame as it opens: ' + JSON.stringify([slow, step]));
+});
+
 // skinning: each of the twelve grounds its own animal and land, the knife in its flank (--cls=a,b: these heroes, at the first, the fifth and the last)
 test('quarry', async () => {
   await ensure();
