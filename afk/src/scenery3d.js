@@ -1547,7 +1547,6 @@ REGIONS.afkHunt = {
 const AFK_ZONES = {
   thornwild: { base: 'beast', name: 'Thornwild Deeps', tint: [0.72, 0.78, 0.7], leaf: [0.55, 0.72, 0.5], look: { fog: 0x050d08, near: 3, far: 15 } },
   necropolis: { base: 'desert', name: 'The Sun-Drowned Necropolis', tint: [0.74, 0.7, 0.66], look: { fog: 0x100a06, near: 3, far: 15 } },
-  wyrmspine: { base: 'tundra', name: 'Wyrmspine Heights', tint: [0.66, 0.6, 0.55], look: { fog: 0x24211e, near: 5, far: 22 } },
   undervault: { base: 'construct', name: 'The Undervault', tint: [0.78, 0.86, 1.02], look: { fog: 0x070910, near: 3, far: 16 } },
   cinderthrone: { base: 'dungeon', name: 'The Cinder Throne', tint: [0.95, 0.6, 0.48], look: { fog: 0x1c0703, near: 3, far: 14 } },
   frostcrown: { base: 'tundra', name: 'The Frostcrown', tint: [1.55, 1.7, 1.95], look: { fog: 0x3a4a5e, near: 5, far: 22 } }

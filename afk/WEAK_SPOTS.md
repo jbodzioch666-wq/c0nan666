@@ -373,6 +373,16 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Lightning lights only the cloud, haze and wet ground, not the figures; there is no thunder (no new sounds). The rain does not wet the figures.
 - The first opening takes about 1.5 s (the rock's picture is worked out in small steps).
 
+## Wyrmspine Heights (ridge3d.js, 2026-12-26)
+
+- The first opening takes 5-6 s, twice Brinewrack's (the pictures of rock and chips are worked out in small steps); later ones 0.7 s.
+- The ridges are sheets hung from their crests: no overhangs, and the furthest peaks are smooth. The left ends of the big plates look a little like cut boards in the wide picture of a dragon.
+- The sea of cloud drifts and heaves but does not break up; cloud shadows go over rock and cloud, not over grass or figures.
+- The boulders' cracks are one picture laid from three sides: the same crack can be found twice on the biggest. One boulder by the bridge stands on a narrow foot.
+- Grass blades are DC3D's: single stiff blades near the camera. Wyverns in the sky are a few triangles, the nest's shells plain.
+- While the camera is near, the nest is cut off by the banner's right edge; on a phone nest and bridge show only with the bigger foes.
+- Nobody's steps move the scree; pebbles fall without a sound (no new sounds).
+
 ## The sea over the fighting ground (coast3d.js `flood`, scene3d.js `SHALLOWS`, 2026-12-26)
 
 - The smallest heroes (Gnome, Halfling) stand in it to the hips or the belt. The Stalker's wolf is lifted so that head and back are out: it swims without paddling.
@@ -584,7 +594,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The death knight's left hand is up to 6 cm off the haft, the tomb colossus's 3 cm; some wrists turn fast in a blow. The golems' left-hand punch ends 0.6-1.0 units before the hero's middle.
 - The kobold's tail or spear end dips into the floor for a moment as it comes in; xorn and vine horror jerk their short legs; stone golem and treant still slide a little.
 - Beasts and dragons (foe_beast3d.js): the models have no jaw or ear bones, so a bite keeps the mouth as it is. Grey unpainted folds show in deep bends (mole, elk's neck, wyvern's hip); small holes in the models (jackal and wolf between the forelegs, white dragon behind the thigh).
-- The tails of wyvern, dragon turtle and crocodile dip 8-10 cm into the ground; on Wyrmspine Heights feet at the far right sink into the snowdrift.
+- The tails of wyvern, dragon turtle and crocodile dip 8-10 cm into the ground.
 - The first fight after loading still has one frame of 0.7-0.9 s (the same with the old motion).
 
 ## The octopus kin (octopus3d.js, 2026-12-26)
