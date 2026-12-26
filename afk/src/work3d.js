@@ -1010,7 +1010,7 @@
         }
         var tr1 = (up1 - dn1) * fr; if (tr1) { var c1 = Math.cos(tr1), s1 = Math.sin(tr1), v1 = [0, 1, 2].map(function (q) { return v[q] * c1 - f[q] * s1; }), f1 = [0, 1, 2].map(function (q) { return f[q] * c1 + v[q] * s1; }); v = out.v = norm(v1); f = out.f = norm(f1); if (two) out.l = [g[0] + v[0] * d2, g[1] + v[1] * d2, g[2] + v[2] * d2]; }
       }
-      if (M.bite && P && window.AFKMine) { biteIn(K2, C, t, out, v, f, x, P, M, d2); g = out.g; }
+      if (M.bite && P && window.AFKMine) { var gz = g[2]; biteIn(K2, C, t, out, v, f, x, P, M, d2); g = out.g; if (g[2] < gz) { B.hip[2] += (g[2] - gz) * 0.4; clipBody(K2, O, B); for (k = 0; k < 3; k++) { clipFeet(K2, O, B); var lw = Math.min(0.08, Math.max(K2.legs[0].ch.err, K2.legs[1].ch.err) - 0.0005); if (lw <= 0) break; B.hip[1] -= lw; clipBody(K2, O, B); } } }   // (hands held back toward the body: it gives way with them)
       // the elbows: on the side the performer had them
       O.worldToLocal(K2.arm[0].root.getWorldPosition(V1)); out.e0 = takePole(V1, g, -1, B.re);
       if (two) { O.worldToLocal(K2.arm[1].root.getWorldPosition(V2)); out.e1 = takePole(V2, out.l, 1, B.le); }
