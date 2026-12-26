@@ -560,7 +560,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     trees, anvils, the forge; no blobs); and `afk_<zone>` places for the six zones that share a region (a base
     region's build in the zone's tint and air, the base's weather). Zone -> place (scene3d `ZONE_REGION`):
     Bramblewood beast, Old Delvings dungeon, Sunken Fen swamp, Barrow Downs undead, Rustgut construct, Ashdune
-    desert, Hollowcrown Keep human, Rimefang tundra, Drowned Chapel sea, Abyssal Gate cultist; Saltmarrow Coast
+    `afk_ashdune` (a place of its own: dune3d.js), Hollowcrown Keep human, Rimefang tundra, Drowned Chapel sea, Abyssal Gate cultist; Saltmarrow Coast
     `afk_saltmarrow`, a place of its own (coast3d.js); Thornwild (dark beast), Necropolis (dark desert), Wyrmspine (grey rock tundra), Undervault (cold
     construct), Brinewrack (a place of its own: brine3d.js), Cinder Throne (red dungeon), Frostcrown (bright ice tundra) their
     afk_<zone>. Trade -> place (`WORK_REGION`): mining afkMine (mine3d.js), woodcutting afkGrove, herbalism
@@ -1095,6 +1095,10 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     at a place and how far on; `edge`, `bed` and the phase (`lead`) are written in GLSL (`BASE`) and in JS: change both. The top is flat at y 0 where fights are, the water never comes nearer than `HIGH`. `lit()` makes a standard material from a
     few lines of GLSL, hazed like the sea. Ships are lines in `HULLS` (`near`: which side faces us), planks and torn ends the material's; a value handed over per point must be rounded before it is hashed. Lightning: `flash`, one slow glow in the
     cloud, never two within 8 s. Code only, no art file. Test `brine`.
+  - `dune3d.js` (AFKDune): the place `afk_ashdune`, grey dunes over a buried road (2026-12-26). Noise, clock and hand tools are coast3d.js's. Dunes are lines in `DUNES` (`near`: finer mesh), a height along the crest and down the wind, so crests stay
+    sharp; the first one's slip face lies in its own shade on purpose: the tone pale foes stand out from. Everything stands on `ground(x, z)`; what is added needs its line in `DRIFT` (sand against it); y stays 0 for x -2.3..6, z -1.25..1.5.
+    `lit()` is the place's own light in GLSL (sun, sky, light thrown back) with the scene's shadows and point lights; the dunes' shadows are a picture worked out from the land (`shadeMap`). The low sun is `SUN` here and `from` in scene3d's
+    `LIGHT` row (a field any place may use): change both. Road, slabs and ripples are drawn in the sand's shader (`slab`; `level`: how high the sand lies). Gusts `gust(t)`, no memory. Code only, no art file. Test `dune`.
   - **Swimmers over dry ground** (2026-12-26): while a foe of scene3d's `SHALLOWS` (by zone and kit: Brinefang; the giant shark and plesiosaurus of Brinewrack) is there, the sea comes in over the fighting ground, 0.18 deep, and runs off when
     another comes. `AFKCoast.flood`: `k` 0..1 how far in, `to` where it goes, `snap`, `at(x, z)` the water's height (the same in GLSL: `FLUID`; change both), `body(i, ...)` what stands in it (foam, wake, seen dim under the surface), `splash`. One
     uniform set for both seas; nothing is drawn of it at `k` 0. scene3d: `flood` (follows from the foe that is there), `wade` (how deep it lies, `fig.breach` its rise in a blow), `stirs`. A new swimmer: a line in `SHALLOWS`; another sea needs

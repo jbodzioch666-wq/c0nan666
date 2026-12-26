@@ -36,7 +36,7 @@
   var OCTO_ZONE = { saltmarrow: 1, brinewrack: 1, drownchapel: 1, abyss: 1 }, OCTO_NAME = { 'giant octopus': 1, 'the kraken': 1, 'tentacled horror': 1, 'the drowned god\'s herald': 1 };   // (octopus3d.js)
   var ZONE_REGION = {
     bramblewood: 'beast', delvings: 'dungeon', fen: 'swamp', barrows: 'undead',
-    saltmarrow: 'afk_saltmarrow', rustgut: 'construct', ashdune: 'desert', crownkeep: 'human',
+    saltmarrow: 'afk_saltmarrow', rustgut: 'construct', ashdune: 'afk_ashdune', crownkeep: 'human',
     rimefang: 'tundra', drownchapel: 'sea', thornwild: 'afk_thornwild', necropolis: 'afk_necropolis',
     wyrmspine: 'afk_wyrmspine', undervault: 'afk_undervault', brinewrack: 'afk_brinewrack', cinderthrone: 'afk_cinderthrone',
     frostcrown: 'afk_frostcrown', abyss: 'cultist'
@@ -78,6 +78,7 @@
   LIGHT.afk_necropolis = { hemi: [0xd8c8b0, 0x1a1008, 0.5], key: [0xffc888, 1.3], rim: [0xd8a060, 0.9], torch: 1.4 };
   LIGHT.afk_wyrmspine = { hemi: [0xe0e0e8, 0x2a2620, 0.78], key: [0xfff0d8, 1.35], rim: [0xc0c8e0, 0.9], torch: 0.1 };
   LIGHT.afk_undervault = { hemi: [0xc8d4ea, 0x10141c, 0.6], key: [0xd0e0ff, 1.2], rim: [0x70a0ff, 1.0], torch: 0.9 };
+  LIGHT.afk_ashdune = { hemi: [0xe0dcd4, 0x5a4a36, 0.6], key: [0xfff0da, 1.05], rim: [0xffd8a0, 1.5], torch: 0.05, sun: 1.7, from: [-0.72, 0.42, -0.62] };   // (from: a low sun, dune3d.js SUN)
   LIGHT.afk_brinewrack = { hemi: [0xc2d2de, 0x2c3238, 0.62], key: [0xe8f0f6, 1.3], rim: [0xa4c6de, 1.2], torch: 0.05, sun: 0.7 };
   LIGHT.afk_cinderthrone = { hemi: [0xeac0a0, 0x300a04, 0.6], key: [0xffa060, 1.35], rim: [0xff5020, 1.2], torch: 1.8 };
   LIGHT.afk_frostcrown = { hemi: [0xeef4ff, 0x30384a, 0.85], key: [0xf4f8ff, 1.3], rim: [0xb8d8ff, 1.1], torch: 0.1 };
@@ -485,7 +486,7 @@
       L.hemi.color.setHex(B.hemi[0]); L.hemi.groundColor.setHex(B.hemi[1]); L.hemi.intensity = B.hemi[2];
       L.key.color.setHex(B.key[0]); L.key.intensity = B.key[1]; L.rim.color.setHex(B.rim[0]); L.rim.intensity = B.rim[1];
       if (L.torch) { L.torch.intensity = Math.max(0.06, B.torch); L.torch.visible = true; }   // (never out of the scene: a light fewer rebuilds every shader)
-      sun.intensity = B.sun == null ? sunK : B.sun;
+      sun.intensity = B.sun == null ? sunK : B.sun; if (B.from) sunDir.fromArray(B.from).normalize(); else sunDir.set(0.28, 1.0, 0.32).normalize();
     }
     // a place of places3d.js: its shell is a region of scenery3d ('place:<id>'), the rest the manager's; a new focus only moves the camera
     function setPlace(c) {

@@ -373,6 +373,16 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - Lightning lights only the cloud, haze and wet ground, not the figures; there is no thunder (no new sounds). The rain does not wet the figures.
 - The first opening takes about 1.5 s (the rock's picture is worked out in small steps).
 
+## Ashdune Waste (dune3d.js, 2026-12-26)
+
+- The paving under the fight is drawn in the sand's shader: from the side its slabs have no real thickness, their edges only a painted shade. Only the stones beside the road and between the dunes are solid.
+- No footprints, and no sand thrown up by steps or blows; the sandworm's ring of clods is the model's own and does not take the sand's ripples.
+- The dunes' own shadows are worked out once for the land from 13 left to 21 right and 29 back; the dunes further off have only their lit and unlit sides.
+- In a gust the streamers lie over the fighters' feet and shadows for some seconds and take contrast from the ground.
+- The jackal is small and pale: of the foes it stands out least. On a phone the crests, the worm's ribs and the awning are mostly behind the cards.
+- The bandits' awning is cut off by the banner's upper edge; its cloth and the rags swing by formula and do not touch the poles or the sand.
+- The well's bucket swings with the wind but casts no moving rope into the shaft; the shaft is a black disc.
+
 ## The sea over the fighting ground (coast3d.js `flood`, scene3d.js `SHALLOWS`, 2026-12-26)
 
 - The smallest heroes (Gnome, Halfling) stand in it to the hips or the belt. The Stalker's wolf is lifted so that head and back are out: it swims without paddling.
