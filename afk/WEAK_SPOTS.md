@@ -351,7 +351,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The chips under the pick are small squares (DC3D's bursts, as at every trade): beside the new rock they show more.
 - The ore lumps and crystals are cut in code: close up their faces are plain, with no glass or inside light (Dragonglass, Voidiron, Aetherite).
 - The face does not change as it is worked: no hole grows, no lump falls. The cart is always full.
-- A short hero's pick goes a few cm into the lumps of ore round the spot at the end of the blow (measured before the lumps there were made smaller: 3-7 cm).
+- The point lands on the skin (within 1 cm), then the blow carries on into it: up to 9 cm for the tall heroes, 10-16 cm for the Gnome and the Dwarf, whose pick also starts its way back 8-10 cm inside the rock.
 - For a short hero the camera stands nearer: the cart is half out of the picture. On a phone the drift, the cart and most of the track are never seen.
 - The puddles do not mirror what stands round them.
 
