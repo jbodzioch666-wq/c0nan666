@@ -1479,7 +1479,7 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 - build.py joins `art/motion/` into `fights.js` and `trades.js` (motion3d.js in the copy asks for those).
 - **The link is bigger than the build says** (2026-12-26: build 242 MB, link about 263 of 268.4 million bytes): files sent before 2026-12-24 lie there in an older, looser format (`~`; `unpack.js` reads both).
   Before a release add `list_files`' sizes; when it would not fit, send some of the old ones again from <outdir>. Sent anew so far: `art/props`, `models/parts`, `src`, `art/quarry`, `art/trees` and 14 of `art/heroes`;
-  left: the other heroes (15 MB to gain), `models` (4), sound (1.6). 511 of 512 files are used.
+  left: the other heroes (15 MB to gain), `models` (4), sound (1.6). 509 of 512 files are used (2026-12-26, with the mummies: link 266.2 million bytes).
 - `build.py <outdir> --sent ~/Tools/afk-phone/manifest.json`: `batches.json` beside <outdir> lists only what changed since the last release, and what to remove; copy the new `manifest.json` there after each release.
 - `node tools/afk-phone/check.js <outdir>` (15 s) before sending. `time.js <old> <new> [--phone]` compares loading; `time.js <outdir> --serve` with `browser.test.js --url=...` tests the copy (`icons-gear` and `props` fail there by design).
 - `python tools/afk-phone/build.py <outdir>` makes the hosted copy (icons in three script packs, no Download button). Only `index.html`, `src/iconpack*.js` and `src/iconshim.js` differ from `afk/`; publish just the files that

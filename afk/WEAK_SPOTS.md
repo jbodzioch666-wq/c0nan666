@@ -578,6 +578,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The first fight after loading still has one frame of 0.7-0.9 s (the same with the old motion).
 
 ## The octopus kin (octopus3d.js, 2026-12-26)
+- The Kraken's first lash after it arrives can end 0.9 short of the hero (test `octopus`: 2 of 7 runs on 2026-12-26, "brinewrack lash ends 0.888"); the next one lands. Not explained: 144 blows measured one after another, blows started into one another and four more runs of the test showed none. A guess: `trail`'s speed limit in octopus3d.js.
 
 - The end of a blow is very quick: the arm's tip goes up to 2.4 m in one frame as it unrolls (before the last tuning 1.4 m, landing further from the hero).
 - The Drowned God's herald is small and its arms are near their full length at the hero: its sweeps and lashes end 12-15 cm from his middle, the others' mostly under 10.
