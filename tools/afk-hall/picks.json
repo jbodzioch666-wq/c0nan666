@@ -203,6 +203,8 @@
   },
   "saltmarrow_trophy": {
    "file": "v_hat_88001",
+   "paint": "paint_v_hat_88200",
+   "own": 1,
    "two": 1,
    "pitch": 26,
    "voxel": 300,
@@ -210,6 +212,18 @@
    "rough": 0.85,
    "env": 0.5,
    "gamma": 0.82
+  },
+  "rustgut_trophy": {
+   "file": "v_beard_88101",
+   "paint": "paint_v_beard_88301",
+   "two": 1,
+   "tris": 17000,
+   "brass": [[0.5, 0.45, 0.3, 0.065], [1.3, 1.02, 0.55]],
+   "dye": [[[0.8, 0.8, 0.8, 0.075], [0.42, 0.15, 0.11]]],
+   "gamma": 1.0,
+   "sat": 1.15,
+   "rough": 0.6,
+   "env": 0.6
   },
   "undervault_trophy": {
    "file": "u_knuckle_f_89413",

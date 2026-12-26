@@ -243,8 +243,8 @@ fixed in each; an AFK-only flaw is checked for in Depthcrawl too.
   Whitemane's Mane is heavy modelled locks, not hair (TRELLIS runs out of memory on loose hair), its frost and rings are paint that hardly shows; the Deepdigger Claw has six claws, its fur is relief; the brass pin of the Jarl-Giant's Torc stands in the ring's opening;
   the knuckle's signs are grooves in the light only (painted, with the relief of a groove), flat from the side. Stepping to one of the ten of `grand2.js` takes 0.1 to 0.2 s longer than before.
 - Hall's showpieces: the picture on a claimed realm first's shield is flat paint with simple shapes; every questline's title has the same emblem on its banner (quill and scroll), one a zone would be better.
-- The Warlord's Brass Beard-Ring is the worst trophy left: a jagged brass band with holes over a beard of flat shards. Its new picture is ready (`trophies2/p/v_beard_88101.png` in the hall's work folder: three braids on an engraved ring); only the model is to be made.
-- The Captain's Tricorn: its felt is plain black, the braid a little rough, the feather a thick plume from the side (a repaint by view.py and edit.py would cure the first two).
+- The Warlord's Brass Beard-Ring: its braids are modelled twists, not hair; the tufts at their ends are ragged.
+- The Captain's Tricorn: the feather is a thick plume from the side.
 - The house's trophy hall still has its own coarser pieces (`trophies.js`, fourteen made in code) but for the thirteen fine ones, which it takes from the great hall's `grand.js` (2.7 MB) and `grand2.js` (4.6 MB), each loaded there once one of its fine pieces is found; those have all 38 better and could replace them.
 - Hall: a hero on a plinth is also at the lectern: two of them if both came into one view, which no spot shows.
 - A Hexbinder at rest without a grimoire holds the empty hand a little out before him (his portrait too), as if a book lay in it.
