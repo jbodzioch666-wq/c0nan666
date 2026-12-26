@@ -382,7 +382,7 @@
       }
       px = l.x; pz = l.z; if (l.u >= 0) { var e = sm(l.u); px = lerp(l.fx, l.x, e); pz = lerp(l.fz, l.z, e); lift = sin(PI * l.u); }
       var dx = (px - X) / sc, dz = (pz - Z) / sc; lx = cr * dx - sr * dz; lz = sr * dx + cr * dz;   // (the place it holds, in the figure's frame)
-      arm(m, l, A, hx, hy, hz, lx, lz, lift, w, b, g, s, t, f);
+      (r.octo ? r.octo.arm : arm)(m, l, A, hx, hy, hz, lx, lz, lift, w, b, g, s, t, f);   // (octopus3d.js: arms of its own, twice as long)
       r.armSet(r, A, m.P, m.Fr);
     }
     m.fresh = false;
