@@ -580,7 +580,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     the clip's hitTime or the fireball's hitAt), DOM floating text, banners, DC3D.bursts. Camera from +z, 11 degrees
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. Heals name themselves in green over the hero, one line with the amount (2026-12-21): the food or draught, Mending Light, Vow of Mercy and Soul Siphon (those two at most every 4 s), Rest (the rest event carries `amount`); floating lines stay inside the view. A foe that has arrived goes back to its idle loop (a kit still loading at the walk-in's end stayed on 'walk'); the serpents' neck roll after a strike was fixed at the source (Depthcrawl RS-984, m3d.js regenerated). `sync(view)` repairs the
     foe when events were missed (a slow frame). A `preview` context (main.js: a trade or the Combat page picked in the
-    menu) shows that place with the hero idle in their gear: no foe, corpses or work motion from the real task.
+    menu) shows that place with the hero idle (a trade in work clothes, a zone in their gear): no foe, corpses or work motion from the real task.
+  - **Armour is for fights** (the user, 2026-12-26): in every 3D place and at a trade only looked at the hero wears plain work clothes, nothing in hand (scene3d `atHome()`); gear in the zones, on the plinths of the great hall and in portraits.
   - `hands3d.js` (AFKHands, used by body3d): the fingers of the realistic bodies, found in each body's own mesh when it is loaded (no
     vertex numbers, no numbers of one body: a remade mesh needs nothing done; read on 2026-12-21 also on the half-done meshes of art rounds 2 and 3). Six readings are
     tried (from the wrist landmark, 3 and 6 cm up the arm; five fingers, else one mitt) and the plainest kept. `build`: the hand's connected surface past the wrist

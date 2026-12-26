@@ -249,7 +249,7 @@
     function inPlace() { return !!(PL && ctx.mode === 'place'); }
     function working() { return !!(WK && (ctx.mode === 'work' || ctx.work) && !ctx.preview && WK.TRADES[ctx.trade]); }
     // (a trade worked in the hero's own house: { mode: 'place', id: 'house', focus: 'work:<trade>', trade, tier, work: true } - the place's room, the
-    // trade's own motion, tool and timing as at its general place; with preview: the hero idle there in his gear)
+    // trade's own motion, tool and timing as at its general place; with preview: the hero idle there in work clothes)
     function workAnchor() { var d = inPlace() && ctx.trade && window.AFKPlaces.get(ctx.id), s = d && d.spots[ctx.focus]; return s && s.point || null; }
     // the realistic bodies (body3d.js, AFKBody.BODIES): a class's own design in fights, the same person in work clothes at work
     var BODY = window.AFKBody ? window.AFKBody.create({ T: T, onChange: function () {} }) : null;
@@ -295,7 +295,8 @@
       var L2 = JSON.parse(JSON.stringify(look)), g = L2.gear || (L2.gear = {}); ['head', 'cape', 'weapon', 'offhand', 'ranged', 'arms'].forEach(function (k) { delete g[k]; }); L2.ranged = false;
       if (body) return underLook(L2); g.chest = { fam: 'cloth', tier: 1, col: '#5a4a38' }; return L2;
     }
-    function atHome() { var d = inPlace() && window.AFKPlaces.get(ctx.id); return !!(d && d.home && !ctx.trade); }
+    // (armour is for fights: in every place and where a trade is only looked at the hero has work clothes on and nothing in hand; the user, 2026-12-26)
+    function atHome() { return !working() && (inPlace() || ctx.mode === 'work'); }
     // a hero body for a place (a rival on a plinth, a shopper): in the class's gear, or (work) in work clothes
     function placeBody(spec, work) {
       var look = heroLook(spec), dc = look; if (work) dc = look = homeLook(look, bodyFor(spec, true));
@@ -307,7 +308,7 @@
       // (the head slot's switch alone: the same figure, its body dressed again)
       if (BODY && !working() && !atHome()) [hero, heroNext].forEach(function (f0) { var o0 = f0 && !f0.dead && f0.bodyKey && f0.bodyOpt, on = window.AFKBody.headOn(spec.cls, spec.headgear); if (o0 && o0.set && o0.headOn !== on) { var n0 = {}; for (var k0 in o0) n0[k0] = o0[k0]; n0.headOn = on; BODY.set(f0, f0.bodyKey, n0); } });
     }
-    // the look shown: the worn gear in fights (and while viewing a place), the trade's work look at work
+    // the look shown: the worn gear in fights (and while viewing a zone), the trade's work look at work, else plain work clothes
     function refreshLook() {
       if (!heroSpec) return;
       var look = heroLook(heroSpec);
@@ -1101,8 +1102,9 @@
       if (hero) {
         var plc = inPlace(), hp = plc ? PL.heroStep(dt, { fig: hero.ready && alive(hero) && !hero.making ? hero : null, cls: cls(), flat: !!ctx.trade && (!ctx.work || !!ctx.preview) }) || { x: 0, z: 0, rot: 0, hide: true } : heroPos(), ho = hero.h.object3D;
         if (plc) {
-          // (a trade's room: at work the trade's own stance, the station's motion the real task's; looked at only: idle in the gear)
+          // (a trade's room: at work the trade's own stance, the station's motion the real task's; looked at only: idle, the arms let down)
           if (hp.own && hp.clip === 'walk') hp.go = true; if (ctx.trade) { if (hp.clip !== 'walk') hp.clip = 'idle'; if (!ctx.work || ctx.preview) { hp.trade = null; hp.lift = 0; } }
+          if (hp.clip === 'idle' && atHome() && !(hero.bodyOpt && hero.bodyOpt.set)) hp.clip = 'ease';
           ho.visible = !hp.hide && !!SC && SC.ready && !heroNext;
           if (hero.ready && alive(hero) && hp.clip && hero.placeClip !== hp.clip) { hero.placeClip = hp.clip; hero.h.play('idle'); }
           hp.lift = (hp.y || 0) + (hp.lift || 0);
@@ -1119,6 +1121,9 @@
         // (a peaceful place: the set's stance of the portraits, the weapon down by the leg, the shield low)
         if (hero.bodyOpt) { var pd = plc && window.AFKPlaces.get(ctx.id); if (pd && (pd.ease || ctx.trade && ctx.preview)) hero.bodyOpt.rest = true; else if (hero.bodyOpt.rest) hero.bodyOpt.rest = false; }
         if (plc && !hp.hide) homePose(hero, hp.go ? armed ? null : 'ease' : hp.clip, hp);
+        // (still in armour where a trade is looked at: out of sight until the work clothes are on)
+        if (!plc) { var undress = !!(heroNext && atHome() && hero.bodyOpt && hero.bodyOpt.set); if (undress || hero.undress) { ho.visible = !undress; hero.undress = undress; } }
+        if (!plc) homePose(hero, atHome() && !(hero.bodyOpt && hero.bodyOpt.set) ? 'ease' : null, null);
         // working: the trade's motion with its tool (work3d.js), a burst where the tool meets the work
         // (in a place: the trade or the small motion the hero is about there, hp.trade)
         if (WK && working() && plc) { homeWork = null; WK.update(hero, dt, hp.trade === ctx.trade && (phase === 'gather' || phase === 'craft') && hero.ready && alive(hero) && !heroDown, ctx, heroSpec, { impact: workImpact, splash: workSplash }); }

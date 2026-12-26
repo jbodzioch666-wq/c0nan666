@@ -3202,12 +3202,12 @@ test('view-place', async () => {
   await prep(page, 5, 1);
   await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'bramblewood' }); __afk.ui.page('hero'); });
   await waitStage(page, true);
-  // the Mining page shows the mine, the hero idle in their gear, no foe, while the fight goes on
+  // the Mining page shows the mine, the hero idle in work clothes with nothing in hand, no foe, while the fight goes on
   await page.evaluate(() => __afk.ui.page('mining'));
   await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'construct' && !i.foe && i.ctx.preview && i.sceneryReady; }, null, 30000);
   await sleep(1500);
-  const pv = await page.evaluate(() => { const i = __afk.scene.info(); return { foe: !!i.foe, corpses: i.corpses, pose: i.work && i.work.pose, look: i.look, phase: __afk.view().phase }; });
-  check(!pv.foe && !pv.pose && !pv.look.work, 'preview of the mine: ' + JSON.stringify(pv));
+  const pv = await page.evaluate(() => { const i = __afk.scene.info(); return { foe: !!i.foe, corpses: i.corpses, pose: i.work && i.work.pose, look: i.look, body: i.heroBody, gear: i.heroGear, phase: __afk.view().phase }; });
+  check(!pv.foe && !pv.pose && !pv.look.work, 'preview of the mine: ' + JSON.stringify(pv)); check(pv.body === 'base' && !(pv.gear && (pv.gear.weapon || pv.gear.helm || pv.gear.shield)), 'armour in the mine: ' + JSON.stringify([pv.body, pv.gear]));
   await shot(page, '61-view-mining');
   // another zone on the Combat page: its place, and the real foe stays out of it
   await page.evaluate(() => __afk.ui.page('combat'));
@@ -3221,7 +3221,7 @@ test('view-place', async () => {
   await waitFn(page, chamber, null, 15000); await page.click('#page [data-act="eslot"][data-slot="chest"]'); await sleep(1200); check(await page.evaluate(chamber), 'picking a slot left the chamber'); await shot(page, '61-view-enchanting');
   // leaving for a page with no place: the fight and its foe come back
   await page.evaluate(() => __afk.ui.page('hero'));
-  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'beast' && !i.ctx.preview && !!i.foe && i.sceneryReady; }, null, 30000);
+  await waitFn(page, () => { const i = __afk.scene.info(); return i.region === 'beast' && !i.ctx.preview && !!i.foe && i.sceneryReady && /^warden/.test(i.heroBody); }, null, 30000);
 });
 
 test('wide', async () => {
