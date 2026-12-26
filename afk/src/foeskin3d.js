@@ -14,7 +14,7 @@
  *   wear(fig) -> bool          the skin on at once when its file is there (scene3d's foe cards), pictures(fig) what it still has to send; kitOf(name) -> which kit's skin a foe of that name wears, or null
  *   fig.skin { st, rank, on, why, mesh }        info(fig)
  *
- * The file (tools/afk-mummy/pack.js; window.AFKArt.foe_<kit>): { bodies: { rank: { h, box, p, n, uv, si, sw, i, hosts, joints, bones [{ parent, at, k: 'finger' | 'rag', ... }],
+ * The file (tools/afk-mummy/pack.js; window.AFKArt.foe_<kit>): { bodies: { rank: { h, box, p, n, uv, si, sw, i, hosts, joints, bones [{ parent, at, k: 'finger' | 'rag', len, dir, stiff, front, legs }],
  * hands { ease, claw, grip: [quaternion a finger bone, right then left], at: the middle of what the right fist holds, a: the way it runs }, tex { col, nrm, mr } } },
  * staff: { ... } }. Metres, +Y up, facing +Z, bound in its A-pose. tex.mr: R what glows (the sockets), G roughness, B metal.
  * ========================================================================== */
@@ -23,10 +23,10 @@
   var ART = window.AFKArt = window.AFKArt || {}, WAIT = 5000, HID = 31, T = null, V = null, Q = null;
   var KIN = {
     mummy: { is: /mummy/, file: 'art/foes/mummy.js', tall: 1.04, zones: ['barrows', 'necropolis'], rank: function (n) { return /royal/.test(n) ? 'royal' : /priest/.test(n) ? 'priest' : 'plain'; },
-      ember: { plain: [1.0, 0.24, 0.04], royal: [1.0, 0.5, 0.1], priest: [0.42, 0.85, 0.22] } }
+      ember: { plain: [1.0, 0.24, 0.04], royal: [1.7, 0.72, 0.12], priest: [0.42, 0.85, 0.22] } }
   };
   var ST = {}, GEO = {}, TEX = {};
-  function setup() { if (T) return; T = window.THREE; V = [0, 1, 2, 3].map(function () { return new T.Vector3(); }); Q = [0, 1, 2].map(function () { return new T.Quaternion(); }); }
+  function setup() { if (T) return; T = window.THREE; V = [0, 1, 2, 3, 4, 5, 6, 7].map(function () { return new T.Vector3(); }); Q = [0, 1, 2].map(function () { return new T.Quaternion(); }); }
 
   // ---------------------------------------------------------------- the file
   function want(kit) {
@@ -94,7 +94,7 @@
     var rags = [], fingers = [];
     (d.bones || []).forEach(function (q, n) {
       var b = new T.Bone(), p = bones[q.parent]; b.name = 'afkFoe:' + (q.k || 'x') + n; b.position.copy(inP(p, V[3].fromArray(q.at).multiplyScalar(kb))); p.add(b); b.updateMatrixWorld(true); bones.push(b);
-      if (q.k === 'finger') fingers.push(b); else if (q.k === 'rag') rags.push({ b: b, len: q.len * kb, dir: new T.Vector3().fromArray(q.dir), v: new T.Vector3(), at: null, stiff: q.stiff || 0 });
+      if (q.k === 'finger') fingers.push(b); else if (q.k === 'rag') rags.push({ b: b, len: q.len * kb, dir: new T.Vector3().fromArray(q.dir), v: new T.Vector3(), at: null, stiff: q.stiff || 0, front: q.front || 0, legs: q.legs ? [q.legs === 'L' ? null : Lr, q.legs === 'R' ? null : Ll].filter(Boolean) : null, gap: 0.07 * kb, hips: r.hips });
     });
     rags.forEach(function (R0) { R0.dl = R0.dir.clone().applyQuaternion(R0.b.getWorldQuaternion(Q[0]).invert()); });   // (the way it hung as bound, in its own frame)
     var mesh = new T.SkinnedMesh(g, mat); mesh.name = 'afkFoeSkin:' + rank; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; var root = r.skf.parent; root.add(mesh);
@@ -114,7 +114,7 @@
       w.traverse(function (m) { if (m.isMesh || m.isSprite || m.isPoints) { m.visible = false; m.layers.set(HID); } });
       var sm = new T.Mesh(st.g, st.m), M = new T.Matrix4().compose(at, new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), a), V[3].setScalar(1 / unit(Ar.hand)));
       sm.name = 'afkFoeSkin:staff'; sm.castShadow = sm.receiveShadow = true; w.updateMatrixWorld(true); M.premultiply(Ar.hand.matrixWorld).premultiply(new T.Matrix4().copy(w.matrixWorld).invert()); M.decompose(sm.position, sm.quaternion, sm.scale); w.add(sm); w.visible = true;
-      r.fists = { n: '', R: '', L: '', open: '', at: at };   // (where the grip lies: foe_folk3d.js)
+      r.fists = { n: '', R: '', L: '', open: '', at: at, way: a };   // (where the grip lies: foe_folk3d.js)
     }
     E.holder.position.copy(hold); fo.scale.copy(sc); fo.position.copy(was[0]); fo.quaternion.copy(was[1]); r.hips.position.x = hipX.x; r.hips.position.z = hipX.z; fo.updateMatrixWorld(true);
     // (DC3D's mats: what flushes when it is hit and what fades with the corpse)
@@ -149,21 +149,39 @@
     try { g = attach(fig, B.kit, B.rank); do n = g.next(); while (!n.done); if (n.value) { give(fig, n.value); return false; } } catch (e) { console.error('AFKFoeSkin', e); give(fig, 'error'); return false; }
     B.st = 'on'; B.on = true; return true;
   }
+  // a long cloth lies before (or behind) the legs, never in them: its fall `d` from `p` turned out to where the thigh, the knee and the shin let it lie
+  function before(r, p, d) {
+    var hq = r.hips.getWorldQuaternion(Q[1]), hi = Q[2].copy(hq).invert(), k = r.front, need = -9; d.applyQuaternion(hi); var a = Math.atan2(k * d.z, -d.y), len = Math.hypot(d.y, d.z);
+    r.legs.forEach(function (L) {
+      var A = L.hip.getWorldPosition(V[4]), B = L.knee.getWorldPosition(V[5]), C = L.ankle.getWorldPosition(V[6]);
+      for (var i = 1; i < 9; i++) { V[7].copy(i < 5 ? A : B).lerp(i < 5 ? B : C, i < 5 ? i / 4 : (i - 4) / 4).sub(p).applyQuaternion(hi); var y = -V[7].y; if (y > 0.25 * r.len && y < 1.25 * r.len) need = Math.max(need, Math.atan2(k * V[7].z + r.gap, y)); }
+    });
+    if (r.legs.length > 1) need = Math.min(need * 0.5, 0.5);   // (between the legs, not before one)
+    if (need > a) { a = Math.min(need, 0.95); d.z = k * Math.sin(a) * len; d.y = -Math.cos(a) * len; } d.applyQuaternion(hq);
+  }
   // loose ends: each hangs toward the ground from where it is sewn on, late and swinging; dt 0: as it is
   function move(fig, dt) {
     var B = fig && fig.skin; if (!B || !B.mesh || !fig.h.e) return; B.t = (B.t || Math.random() * 9) + dt;
     var f = 0.8 + 0.14 * Math.sin(B.t * 5.3) + 0.1 * Math.sin(B.t * 12.7 + 1) + 0.06 * Math.sin(B.t * 23), dead = fig.dying || /death|dead|fade/.test(fig.h.state); B.lit = dead ? Math.max(0, (B.lit === undefined ? 1 : B.lit) - dt * 1.1) : 1;
     for (var i = 0; i < B.mats.length; i++) B.mats[i].userData.ember.value.fromArray(B.ember).multiplyScalar(1.5 * f * B.lit);
     if (!(dt > 0)) return; dt = Math.min(dt, 0.05);
+    if (dead) settle(fig, B, dt);
     B.rags.forEach(function (r) {
       var p = r.b.getWorldPosition(V[0]), tip = r.at; if (!tip) { tip = r.at = p.clone(); tip.y -= r.len; r.v.set(0, 0, 0); }
       r.v.y -= 5 * dt; r.v.multiplyScalar(Math.exp(-3.2 * dt)); V[1].copy(tip).addScaledVector(r.v, dt); if (V[1].y < 0.006) V[1].y = 0.006; V[2].copy(V[1]).sub(p); var l = V[2].length() || 1;
       if (l > 6 * r.len) { r.at = null; return; } V[2].multiplyScalar(r.len / l);
       if (r.stiff) { V[3].copy(r.dl).applyQuaternion(r.b.parent.getWorldQuaternion(Q[0])).multiplyScalar(r.len); V[2].lerp(V[3], 1 - Math.exp(-r.stiff * dt)).setLength(r.len); }
+      if (r.legs && !dead) before(r, p, V[2]);
       V[1].copy(p).add(V[2]); r.v.copy(V[1]).sub(tip).divideScalar(dt); if (r.v.length() > 4) r.v.setLength(4); tip.copy(V[1]);
       // (its bone turned the least way from how it hangs in its parent to where the tip is)
       V[2].normalize().applyQuaternion(r.b.parent.getWorldQuaternion(Q[0]).invert()); r.b.quaternion.setFromUnitVectors(r.dl, V[2]); r.b.updateMatrixWorld(true);
     });
+  }
+  // the dead: DC3D lets its own fuller body fall, so a dried-out one would lie a hand over the ground: the figure sinks (or is raised) until its own lowest skin is on it
+  function settle(fig, B, dt) {
+    var m = B.mesh, O = fig.h.object3D, i, lo = 9; if (!B.low) { B.low = []; var I = m.geometry.attributes.skinIndex, n = I.count, rag = B.rags.map(function (r) { return m.skeleton.bones.indexOf(r.b); }); for (i = 0; i < n; i += 40) if (rag.indexOf(I.getX(i)) < 0) B.low.push(i); B.base = O.position.y; B.sink = 0; }
+    if (O.position.y !== B.set) B.base = O.position.y; O.updateMatrixWorld(true); for (i = 0; i < B.low.length; i++) lo = Math.min(lo, m.localToWorld(m.getVertexPosition(B.low[i], V[3])).y);
+    B.sink += Math.max(-0.12, Math.min(0.15, lo - 0.004)) * (1 - Math.exp(-9 * dt)); B.set = O.position.y = B.base - B.sink; O.updateMatrixWorld(true);
   }
   function drop(fig) {
     var B = fig && fig.skin; if (!B || !B.own) return; B.own.forEach(function (m) { if (m.parent) m.parent.remove(m); if (m.skeleton) m.skeleton.dispose(); }); B.mats.forEach(function (m) { m.dispose(); });
@@ -171,6 +189,5 @@
   }
   function info(fig) { var B = fig && fig.skin; return B ? { st: B.st, rank: B.rank, on: B.on, why: B.why, tri: B.own ? B.own.reduce(function (n, m) { return n + m.geometry.index.count / 3; }, 0) : 0 } : null; }
 
-  var API = window.AFKFoeSkin = { KIN: KIN, off: true,   // (TODO: false once art/foes/mummy.js is made)
-    want: want, zone: zone, tend: tend, move: move, drop: drop, info: info, wear: wear, pictures: function (fig) { return fig.skin && fig.skin.pics || []; }, kitOf: kitOf, state: function (k) { return ST[k] || null; }, reset: function (k) { delete ST[k]; } };
+  var API = window.AFKFoeSkin = { KIN: KIN, off: false, want: want, zone: zone, tend: tend, move: move, drop: drop, info: info, wear: wear, pictures: function (fig) { return fig.skin && fig.skin.pics || []; }, kitOf: kitOf, state: function (k) { return ST[k] || null; }, reset: function (k) { delete ST[k]; } };
 })();

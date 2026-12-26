@@ -1434,8 +1434,8 @@
     return kit ? {
       want: function () { FS.want(kit); }, state: function () { return { loading: 1, ready: 2 }[FS.state(kit)] || 0; }, wear: function (f) { return FS.wear(f); }, off: function (f) { FS.drop(f); }, pictures: function (f) { return FS.pictures(f); },
       stand: function (f) { for (var i = 0; i < 80; i++) { if (MO) { MO.undo(f); MO.on(f, false); } f.h.update(1 / 60); if (MO) MO.pose(f, 1 / 60); FS.move(f, 1 / 60); } },
-      // (its head and breast)
-      frame: function (f, cam) { var h = f.h.height, p = f.h.e.rig.head.getWorldPosition(new T.Vector3()), D = h * 0.62 / 2 / Math.tan(cam.fov * Math.PI / 360), yaw = 0.42, y = p.y - h * 0.1; cam.position.set(p.x + Math.sin(yaw) * D, y + h * 0.04, p.z + Math.cos(yaw) * D); cam.lookAt(p.x, y, p.z); },
+      // (its head and breast, from a little to the side of where it looks)
+      frame: function (f, cam) { var h = f.h.height, p = f.h.e.rig.head.getWorldPosition(new T.Vector3()), D = h * 0.62 / 2 / Math.tan(cam.fov * Math.PI / 360), e = f.h.e.rig.head.matrixWorld.elements, yaw = Math.atan2(e[8], e[10]) + 0.42, y = p.y - h * 0.1; cam.position.set(p.x + Math.sin(yaw) * D, y + h * 0.04, p.z + Math.cos(yaw) * D); cam.lookAt(p.x, y, p.z); },
       mark: function (f, cv) { cv.afkFoe = f.skin.rank; }
     } : null;
   }

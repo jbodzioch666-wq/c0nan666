@@ -51,7 +51,7 @@
     bandit: { mass: 0.22, crouch: 0.07, low: 0.05, fidget: 2.4 }, pirate: { mass: 0.32, sway: 1.5, wide: 1.15 }, piratecaptain: { mass: 0.36, sway: 1.3, wide: 1.1, lh: [0.45, -0.5, -0.1] },
     duergar: { mass: 0.45, wide: 1.15, stand: 0.85, long: 0.3, crouch: 0, boots: 0.86 }, warlord: { mass: 0.6 }, deathknight: { mass: 0.55, alive: 0.7 },
     uwight: { mass: 0.4, sway: 1.4, drag: 0.25, lean: 0.05, head: 0.15, alive: 0.8, pace: 1.05, fidget: 5 },
-    mummy: { mass: 0.5, long: 0.55, crouch: -0.32, low: -0.05, speed: 0.95, pace: 1.12, sway: 2, drag: 0.85, run: 0.15, lift: 0.4, wide: 0.75, lean: 0.03, swing: 0.25, rh: [0.02, 0.1, 0.12], lh: [0.06, -0.3, 0.62], blows: ['grab', 'rake', 'grab', 'rakel'], alive: 0.8, fidget: 6, head: 0.12, loll: 1 },
+    mummy: { mass: 0.5, long: 0.55, crouch: -0.32, low: -0.05, speed: 0.72, pace: 0.68, sway: 2, drag: 0.85, run: 0.15, lift: 0.4, wide: 0.75, lean: 0.03, swing: 0.25, rh: [0.02, 0.1, 0.12], lh: [0.06, -0.3, 0.62], blows: ['grab', 'rake', 'grab', 'rakel'], alive: 0.8, fidget: 6, head: 0.12, loll: 1 },
     uzombie: { mass: 0.45, sway: 2, drag: 0.8, run: 0.4, lift: 0.6, lean: 0.2, swing: 0.4, rh: [0, 0.18, 0.15], lh: [0.05, -0.2, 0.62], blows: ['grab', 'rake', 'rakel'], fidget: 5, head: 0.2 },
     thrall: { mass: 0.35, sway: 1.7, drag: 0.4, lean: 0.18, blows: ['rake', 'grab', 'rakel'], twitch: 0.8, head: 0.12 },
     cultist: { mass: 0.25, run: 0.45, swing: 0.5, sway: 0.6, lift: 0.7, alive: 0.9 }, cultpriest: { mass: 0.3, run: 0.3, swing: 0.4, sway: 0.5, lift: 0.6, alive: 0.9 },
@@ -142,9 +142,9 @@
     if (r.g2tip && r.g2butt && r.grip2) { d = r.g2tip.clone().sub(r.g2butt).normalize(); M.w = { d: d, up: v.copy(r.g2tip).sub(g).dot(d) * M.ws, down: -v.copy(r.g2butt).sub(g).dot(d) * M.ws }; }
     else {
       r.weapon.traverse(function (m) { if (!m.isMesh || !m.visible || !m.geometry || !m.geometry.attributes.position) return; var p = m.geometry.attributes.position, st = Math.max(1, Math.floor(p.count / 400)); for (var i = 0; i < p.count; i += st) P.push(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv).clone()); }); if (P.length < 6) return;
-      var far = P[0]; P.forEach(function (p) { if (p.distanceToSquared(g) > far.distanceToSquared(g)) far = p; }); d = far.clone().sub(g).normalize();
+      var far = P[0]; P.forEach(function (p) { if (p.distanceToSquared(g) > far.distanceToSquared(g)) far = p; }); d = r.fists && r.fists.way ? r.fists.way.clone() : far.clone().sub(g).normalize();   // (`way`: told by foeskin3d.js, where the staff's foot is the farther end)
       // (the middle of all that lies out there: an axe's head stands to one side of its haft)
-      ['x', 'y', 'z'].forEach(function (k) { if (Math.abs(d[k]) > 0.94) { var s = d[k] < 0 ? -1 : 1; d.set(0, 0, 0); d[k] = s; } }); var hi = 0, lo = 0; P.forEach(function (p) { var s = v.copy(p).sub(g).dot(d); hi = Math.max(hi, s); lo = Math.min(lo, s); }); M.w = { d: d, up: hi * M.ws, down: -lo * M.ws };
+      ['x', 'y', 'z'].forEach(function (k) { if (Math.abs(d[k]) > 0.94 && !(r.fists && r.fists.way)) { var s = d[k] < 0 ? -1 : 1; d.set(0, 0, 0); d[k] = s; } }); var hi = 0, lo = 0; P.forEach(function (p) { var s = v.copy(p).sub(g).dot(d); hi = Math.max(hi, s); lo = Math.min(lo, s); }); M.w = { d: d, up: hi * M.ws, down: -lo * M.ws };
     }
     // (its turn in the hand: +Y the blade, -X the leading edge, where the hand itself points)
     var y = M.w.d, x = new T.Vector3(0, 1, 0); x.addScaledVector(y, -x.dot(y)); if (x.lengthSq() < 0.05) x.set(0, 0, 1).addScaledVector(y, -y.z); x.normalize(); M.w.rel = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, new T.Vector3().crossVectors(x, y))).invert(); M.w.x = x;

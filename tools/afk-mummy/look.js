@@ -25,7 +25,7 @@ const RANKS = opt('ranks', 'barrows:2,barrows:e,necropolis:4').split(','), PARTS
         await H.hold(page); const o = await page.evaluate(([parts]) => {
           __afk.timeScale = 0; const b = document.querySelector('canvas.scene3d').parentElement, css = b.style.cssText; b.style.cssText += ';position:fixed;left:0;top:0;width:' + innerWidth + 'px;height:' + innerHeight + 'px;z-index:9999'; dispatchEvent(new Event('resize'));
           const S = __afk.scene, F = S.foeFig, O = F.h.object3D, out = {}; for (let i = 0; i < 90; i++) S.frame(1 / 60); O.updateMatrixWorld(true);
-          const r = F.h.e.rig, at = (j) => j.getWorldPosition(new THREE.Vector3()), p = O.position, h = F.h.height, look = (c, yaw, D) => { S.camHold = { cx: c.x, cz: c.z, ly: c.y, D: D * 1.9, yaw: yaw + O.rotation.y }; };
+          const r = F.h.e.rig, at = (j) => j.getWorldPosition(new THREE.Vector3()), p = O.position, h = F.h.height, look = (c, yaw, D) => { S.camHold = { cx: c.x, cz: c.z, ly: c.y, D: D * 1.35, yaw: yaw + O.rotation.y }; };
           const shot = (w, h) => { S.frame(0); const cv = S.renderer.domElement, c = document.createElement('canvas'), sw = cv.height * w / h; c.width = w; c.height = h; c.getContext('2d').drawImage(cv, (cv.width - sw) / 2, 0, sw, cv.height, 0, 0, w, h); return c; };
           const sheet = (l, cols, w, h) => { const c = document.createElement('canvas'); c.width = cols * w; c.height = Math.ceil(l.length / cols) * h; const g = c.getContext('2d'); l.forEach((f, i) => { f(); g.drawImage(shot(w, h), (i % cols) * w, Math.floor(i / cols) * h); }); return c.toDataURL('image/jpeg', 0.92); };
           if (parts.includes('round')) { const c = new THREE.Vector3(p.x, h * 0.5, p.z); out.round = sheet([0, 1, 2, 3, 4, 5, 6, 7].map((k) => () => look(c, k * Math.PI / 4, h * 2.6, 0.05)), 4, 420, 560); }
@@ -34,7 +34,7 @@ const RANKS = opt('ranks', 'barrows:2,barrows:e,necropolis:4').split(','), PARTS
           S.camHold = null; b.style.cssText = css; window.__held = false; window.__frame(0.016); __afk.timeScale = 1; return out;
         }, [PARTS]); for (const k in o) save(k + '_' + n + '.jpg', o[k]);
       }
-      if (PARTS.includes('phone')) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(900); await page.screenshot({ path: path.join(OUT, tag + 'phone_' + n + '.png') }); await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForTimeout(500); }
+      if (PARTS.includes('phone')) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(3500); await page.screenshot({ path: path.join(OUT, tag + 'phone_' + n + '.png') }); await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForTimeout(500); }
       if (PARTS.includes('card')) { const [zone, q] = id.split(':'); await page.evaluate(([zone]) => { __afk.ui.page('combat'); }, [zone]); await page.waitForTimeout(2500); const u = await page.evaluate(async ([zone, q]) => { const z = AFK_DATA.ZONES.find((z) => z.id === zone), d = q === 'e' ? z.elite : z.foes[+q], g = __afk.game || __afk; const c = await g.foePortrait(zone, d); return c ? c.toDataURL('image/png') : null; }, [zone, q]); if (u) save('card_' + n + '.png', u); await page.screenshot({ path: path.join(OUT, tag + 'cards_' + n + '.png') }); }
     }
   } finally { if (errors.length) console.log('ERRORS', errors.slice(0, 5)); await browser.close(); }

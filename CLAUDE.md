@@ -1044,6 +1044,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
   - `octopus3d.js` (AFKOctopus, 2026-12-26): the giant octopus, the Kraken, the Thing Below and the drowned god's herald (DC3D kit 'octopus') in one skinned mesh of our own over DC3D's rig, eight arms twice as long as DC3D's
     (foe_odd3d.js `tentacle` still steps and strikes, `r.octo.arm` gives an arm its shape). A look is a line in `LOOKS` (colours by brightness, eyes, scars, lights, parts, the sac's size); a zone that gets one needs its line in scene3d
     `OCTO_ZONE`, a name in `OCTO_NAME` (foe cards: `AFKScene.foePortrait`). Art `art/octopus.js`, made from numbers by `tools/afk-octopus/make.py` (README). No file: DC3D's figure. Test `octopus`.
+  - `foeskin3d.js` (AFKFoeSkin, 2026-12-26): a body of our own on DC3D's joints in place of a kit's skin; so far the kit 'mummy': mummy `plain`, royal mummy `royal`, mummy priest `priest`, all in `art/foes/mummy.js` (3.9 MB, loaded
+    in their zones). The joints are moved to the body's own places, foe_folk3d.js moves them as before. Ember in the sockets (mr map's R), torn linen and long cloths on swinging bones (`rag`), the dead laid on the ground by their own skin
+    (`settle`). No file, or `AFKFoeSkin.off`: DC3D's figure. Another kit: a line in `KIN` and a file of the same form. Foe cards by the octopus's path (scene3d `pictureSkin`). Made by `tools/afk-mummy/` (README). Test `mummy`.
   - `post3d.js` (AFKPost, 2026-12-24): the glow round flames, sparks and spells, soft shadow where things meet, slightly darker edges. scene3d.js draws its frame through `PO.render`; Menu "Glow and soft shadows"
     (localStorage `depthcrawl-afk-picture`, on by default). The scene is drawn into a target three.js takes for the screen (`isXRRenderTarget`): same programs, same colours. Additive light glows (its alpha adds up
     over 1 in the target): a new sunbeam or coloured patch of light needs `AFKPost.beam(material)`, or the wall under it glows. A solid thing that shines by itself glows through `AFKPost.shine(material, k, own?)`
@@ -1467,7 +1470,7 @@ scenery3d.js and fx3d.js came from, is retired and its branch deleted.)
 
 - The user's private page of the game (2026-12-23): <https://claude.ai/artifact/RL4sVVGaPvaCRtea1tbQP2>, artifact slug `c504d843-0c80-4e3e-bd4a-c4c05a880079`. Always the same slug; saves live in the phone's browser.
 - **An artifact version holds at most 256 MB** (268.4 million bytes) **and 512 files**: build.py packs everything in `art/`, `models/` and the icons without loss (needs `node`; dense.js, `unpack.js` in the page), joins the town's
-  shops (`src/townpack.js`) and the house (`src/housepack.js`; `JOIN`: a change in any of those files means sending its pack), leaves out what no code asks for (`UNUSED`), prints the size a folder and fails over the limits.
+  shops (`src/townpack.js`) and the house (`src/housepack.js`) and the foes' scripts (`src/foepack.js`; `JOIN`: a change in any of those files means sending its pack), leaves out what no code asks for (`UNUSED`), prints the size a folder and fails over the limits.
   Always send files from <outdir>, not from `afk/`.
 - build.py joins `art/motion/` into `fights.js` and `trades.js` (motion3d.js in the copy asks for those).
 - A full build is 229 MB (2026-12-24), the link itself 256 MB: only `art/props`, `models/parts` and `src` were sent in the denser format. `unpack.js` reads the older one too (`~`, tested as a mix), so the rest (art/heroes 19 MB,

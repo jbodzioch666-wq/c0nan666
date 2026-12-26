@@ -7,7 +7,7 @@ Copies afk/ (no tests, no notes) to <outdir> and changes three things there, non
   - pictures, sounds and 3D shapes are packed without loss (an artifact holds at most 256 MB): shapes deflated after a filter, everything written as dense text in place of base64 (dense.js, by node);
     src/unpack.js gives the game the same bytes back. `node tools/afk-phone/check.js <outdir>` compares every one. So publish from <outdir>, never art/ from afk/ (that works too, but takes the room back);
   - files nothing in the game asks for stay out (`UNUSED`; a name found in afk/src/ again stops the build);
-  - the scripts of the town's shops and of the house are joined, in index.html's order, into src/townpack.js and src/housepack.js (an artifact holds at most 512 files);
+  - the scripts of the town's shops and of the house are joined, in index.html's order, into src/townpack.js, src/housepack.js and (the foes' motion and skins) src/foepack.js (an artifact holds at most 512 files);
   - the Menu's Download button is hidden (a hosted page may not start downloads; Export and copy the text instead).
 Writes beside <outdir>: batches.json, the files in lots of at most 58 MB, index.html in the last, as the publishing tool takes them; and manifest.json, every file's hash. An unchanged source gives an
 unchanged file: with `--sent <manifest.json of the version that is online>` the lots hold only what changed, and what to delete there is printed. Fails when the copy is over 268.4 MB or 512 files.
