@@ -2914,13 +2914,19 @@ test('mine', async () => {
     notes.push(cls + ': the pick\'s point ' + (d * 203).toFixed(1) + ' cm in the ore, ' + (b.tip[1] * 203).toFixed(0) + ' cm up'); check(b.hits && d > -0.01 && d < 0.03 && b.err < 0.03, cls + ': the pick misses the ore: ' + JSON.stringify(b)); await shot(page, '84-mine-' + cls);
   }
   const count = () => page.evaluate(() => { const r = __afk.scene.renderer.info; return { geo: r.memory.geometries, prog: r.programs.length, build: __afk.scene.info().scenery.buildMs }; }), seen = [], was = await count(); let worst = 0;
-  for (let n = 2; n <= 12; n++) { await page.evaluate(() => { let t0 = performance.now(); window.__slow = 0; window.__run = true; const f = () => { const t = performance.now(); window.__slow = Math.max(window.__slow, t - t0); t0 = t; if (window.__run) requestAnimationFrame(f); }; f(); }); await task({ type: 'gather', node: 'ore' + n }); await ready(n); await sleep(300); worst = Math.max(worst, await page.evaluate(() => { window.__run = false; return window.__slow; }));
+  await page.evaluate(() => { const s = __afk.scene, f = s.frame; s.frame = function () { const t = performance.now(), r = f.apply(this, arguments); window.__slow = Math.max(window.__slow || 0, performance.now() - t); return r; }; s.frame.was = f; });   // (the scene's own work a frame)
+  for (let n = 2; n <= 12; n++) { await page.evaluate(() => { window.__slow = 0; }); await task({ type: 'gather', node: 'ore' + n }); await ready(n); await sleep(300); worst = Math.max(worst, await page.evaluate(() => window.__slow));
     seen.push(await page.evaluate(() => { const i = AFKMine.info(); return i.ore + i.host + i.kind; })); if ([2, 4, 7, 9, 12].includes(n)) await shot(page, '84-mine-ore' + n); }
+  await page.evaluate(() => { __afk.scene.frame = __afk.scene.frame.was; });
   const now = await count(); check(new Set(seen).size === 11, 'two ores look alike: ' + seen); check(now.build === was.build && now.prog === was.prog, 'the place was built again for an ore: ' + JSON.stringify([was, now]));
   check(await page.evaluate(() => new Set(Array.from({ length: 12 }, (_, i) => AFKMine.chip(i + 1))).size === 12), 'chips of one colour'); check((await page.evaluate(() => __afk.scene.info().lights)) === lights, 'lights');
-  await sleep(1500); const mine = await frameMs(); await task({ type: 'craft', recipe: 'bar1' }); await waitWork(page, 'smithing'); await waitFn(page, () => __afk.scene.info().region === 'afkSmithy' && __afk.scene.info().sceneryReady, null, 30000); await sleep(1500); const smithy = await frameMs();
+  // (in turn, the best of three each: whatever else the card does meanwhile falls on both)
+  let mine = 1e9, smithy = 1e9; for (let k = 0; k < 3; k++) {
+    if (k) { await task({ type: 'gather', node: 'ore12' }); await waitWork(page, 'mining'); await ready(12); } await sleep(1200); mine = Math.min(mine, await frameMs());
+    await task({ type: 'craft', recipe: 'bar1' }); await waitWork(page, 'smithing'); await waitFn(page, () => __afk.scene.info().region === 'afkSmithy' && __afk.scene.info().sceneryReady, null, 30000); await sleep(1200); smithy = Math.min(smithy, await frameMs());
+  }
   check((await page.evaluate(() => __afk.scene.info().lights)) === lights, 'the smithy has other lights'); check((await page.evaluate(() => AFKMine.info().place)) === null, 'the mine is still held on to');
-  notes.push('another ore: longest frame ' + worst.toFixed(0) + ' ms; a frame\'s work ' + mine.toFixed(2) + ' ms, in the smithy ' + smithy.toFixed(2)); check(mine < smithy * 1.25, 'frames slower than the smithy\'s: ' + mine + ' / ' + smithy); check(worst < 150, 'an ore took ' + worst + ' ms');
+  notes.push('another ore: at most ' + worst.toFixed(1) + ' ms of work in a frame; a frame\'s work ' + mine.toFixed(2) + ' ms, in the smithy ' + smithy.toFixed(2)); check(mine < smithy * 1.25, 'frames slower than the smithy\'s: ' + mine + ' / ' + smithy); check(worst < 50, 'an ore took ' + worst + ' ms');
 });
 
 // skinning: each of the twelve grounds its own animal and land, the knife in its flank (--cls=a,b: these heroes, at the first, the fifth and the last)
