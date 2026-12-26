@@ -44,7 +44,7 @@
   // how thick each zone's weather is (scenery3d setHazard)
   var ZONE_HAZARD = {
     bramblewood: 0.7, delvings: 0, fen: 0.75, barrows: 0.9, saltmarrow: 0.3, rustgut: 0.6, ashdune: 0.9, crownkeep: 0.7,
-    rimefang: 0.9, drownchapel: 0.8, thornwild: 1.1, necropolis: 0.5, wyrmspine: 0.55, undervault: 0.45, brinewrack: 1.4,
+    rimefang: 0.9, drownchapel: 0.8, thornwild: 1.1, necropolis: 0.5, wyrmspine: 0.55, undervault: 0.45, brinewrack: 1,
     cinderthrone: 0, frostcrown: 1.5, abyss: 1.4
   };
   var WORK_REGION = {
@@ -72,7 +72,7 @@
   LIGHT.afk_necropolis = { hemi: [0xd8c8b0, 0x1a1008, 0.5], key: [0xffc888, 1.3], rim: [0xd8a060, 0.9], torch: 1.4 };
   LIGHT.afk_wyrmspine = { hemi: [0xe0e0e8, 0x2a2620, 0.78], key: [0xfff0d8, 1.35], rim: [0xc0c8e0, 0.9], torch: 0.1 };
   LIGHT.afk_undervault = { hemi: [0xc8d4ea, 0x10141c, 0.6], key: [0xd0e0ff, 1.2], rim: [0x70a0ff, 1.0], torch: 0.9 };
-  LIGHT.afk_brinewrack = { hemi: [0xb0c8d4, 0x08121a, 0.6], key: [0xc8e0f0, 1.1], rim: [0x60b0d8, 1.2], torch: 0.3 };
+  LIGHT.afk_brinewrack = { hemi: [0xc2d2de, 0x2c3238, 0.62], key: [0xe8f0f6, 1.3], rim: [0xa4c6de, 1.2], torch: 0.05, sun: 0.7 };
   LIGHT.afk_cinderthrone = { hemi: [0xeac0a0, 0x300a04, 0.6], key: [0xffa060, 1.35], rim: [0xff5020, 1.2], torch: 1.8 };
   LIGHT.afk_frostcrown = { hemi: [0xeef4ff, 0x30384a, 0.85], key: [0xf4f8ff, 1.3], rim: [0xb8d8ff, 1.1], torch: 0.1 };
   LIGHT.afkSmithy = { hemi: [0xb0acc0, 0x4a3020, 0.4], key: [0xffd8ac, 0.62], rim: [0xff9a58, 1.1], torch: 0.3, sun: 0.12 };   // (the forge does the rest: smithy3d.js)

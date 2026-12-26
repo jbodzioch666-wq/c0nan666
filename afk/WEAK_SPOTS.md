@@ -363,6 +363,16 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 - The sail's torn edge is a little jagged without smoothing. Kelp are flat ribbons.
 - The water does not splash round the feet of the wreck or the groyne: only a ring of foam. The mount stands before the bow.
 
+## Brinewrack Reach (brine3d.js, 2026-12-26)
+
+- The tide pools give back the sky, not the hero, the foe or the wreck. No splash where feet step in them.
+- The white water is one sheet: no lip curls over and falls. The bursts of spray are soft sprites and look a little like cotton close up; seen side by side their puffs are alike.
+- The reef's teeth are drawn up out of a sheet: no overhangs, and what runs down them after a wave looks like stripes for a moment.
+- The hulls' planks are the material's: flat but for the wales, ribs and lids. The lying hull hides behind a big foe, and its poop is cut off by the banner's upper edge while the camera is near. The stern's windows are painted.
+- The rock on the reef's top repeats every 3 units (two layings, turned): on a turtle's wide picture the barnacles run together to pale patches.
+- Lightning lights only the cloud, haze and wet ground, not the figures; there is no thunder (no new sounds). The rain does not wet the figures.
+- The first opening takes about 1.5 s (the rock's picture is worked out in small steps).
+
 ## The enchanter's chamber (sanctum3d.js, 2026-12-24)
 
 - The stone is held up over the ring, beside the plinth, not over the piece that is enchanted (the motion and its place are as they were); the Gnome does not reach the plinth's top.
@@ -491,7 +501,7 @@ The user, 2026-12-22: no more work on Depthcrawl for now, only AFK. What can onl
 ## Mounts by the hero (mount3d.js, 2026-12-24)
 
 - Picking a mount takes the banner from the realm's hall back to the hero; a hero at an indoor trade just then shows it only at the next fight or outdoor trade.
-- In Brinewrack Reach and the Drowned Chapel, whose places lie under water, a mount stands on the floor like the hero.
+- In the Drowned Chapel, whose place lies under water, a mount stands on the floor like the hero.
 - Against a very big foe (sea troll, frost giant) the mount's head is behind the foe; at skinning in the reeds its legs are in them. On a phone the antlers go under the cards at skinning.
 - A mount stands: it looks about, crops, dozes, breathes, moves ears and tail; it never takes a step or lifts a hoof. The Destrier's hooves are one piece with its legs.
 - The stag lowers its head only part of the way (further down its throat shows torn skin); its muzzle does not reach the grass.

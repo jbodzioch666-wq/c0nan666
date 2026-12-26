@@ -7,6 +7,7 @@
  *                              o.glsl: the place's own shore in place of SHORE (the four functions and constants named there, and nothing else, know where the land is); o.sea: colours (SEA)
  *   AFKCoast.GLSL(shore)       the text all of them share: sky(dir), haze(), the breakers, the swash; its clock is one uniform (CLOCK), stopped with the scene's
  *   AFKCoast.CLOCK.add         (to look at a moment) seconds the sea is ahead of the scene's clock
+ *   AFKCoast.kit               its hand tools for boards, spars, ropes and noise, for other places' files
  *   AFKCoast.info()            (tests) { t, front: how far up the beach the water stands before the hero, crest: where the nearest breaker is }
  *
  * The scene's units (a man 0.86), +z toward us, the fight at y 0. `s` is the way out to sea from the mean waterline (negative: up the beach); the shore runs aslant, nearer on the left.
@@ -427,6 +428,7 @@
 
   window.AFKCoast = {
     GLSL, SHORE, SEA, CLOCK, pictures, sky, sea, spray, rocks, gulls,
+    kit: { PER, END, clamp, sm, mix, rnd, vn, fb, texOf, Geo, board, wind, straight, spar, rope, add3, sub, cross, nor },   // (making things by hand: brine3d.js)
     info: function () { const t = CLOCK.value, h1 = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); }, x = 0, k0 = Math.floor(t / PER), tau = (k) => { const h = h1(k); return t - k * PER - (h - 0.5) * 1.5 - 0.85 * Math.sin(x * 0.29 + h * 6.3) - 0.34 * Math.sin(x * 0.85 + h * 17) - 0.07 * Math.sin(x * 2.6 + h * 29); }; let front = -0.3, crest = 99;
       for (let k = k0 - 1; k < k0 + 4; k++) { const u = tau(k), sc = -0.92 * u; if (sc > 0 && sc < crest) crest = sc; const q = u + 0.25; if (q < 0) continue; const r = 0.72 + 0.44 * h1(k + 0.71) + 0.13 * Math.sin(h1(k) * 30) + 0.07 * Math.sin(h1(k) * 50), g = Math.min(q / 1.5, 1); front = Math.max(front, -0.3 + r * (1 - (1 - g) * (1 - g)) * (1 - sm(1.5, 5.6, q))); } return { t, front, crest }; }
   };
