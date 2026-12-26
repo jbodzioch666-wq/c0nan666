@@ -1164,8 +1164,8 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     on a row or tile brings its piece up (`RX.showUp`); arrows, keys and a swipe go through `ui.placeStep`. On the Collection page the beasts' portraits are drawn one at a time, never while a piece turns (`restful` in ui.js).
   - `afk/art/hall/grand.js` (18 bronzes, 38 trophies) and `medals.js` (11 emblems), loaded when a page needs them; made by `tools/afk-hall/` (`1_pictures.py` FLUX, `../afk-bronze/2_models.sh` TRELLIS, `3_pack.py` with `2_low.py` in
     Blender, `4_medals.py` presses an emblem's model into a relief; choices in `picks.json`). TRELLIS runs out of video memory on long fur: ask for a short smooth coat. Work folder `~/Tools/comfy-gen/afk-hall`. A new collectible needs a
-    piece in `picks.json`, a new achievement category a medal. Fine pieces (2026-12-25: pelt, turtle shell, Ashpelt's collar) have their own colour and normal pictures all round: `5_fine.py`, README there; the house's trophy hall
-    shows them too (`FINE`, `AFKShow.fine`).
+    piece in `picks.json`, a new achievement category a medal. Fine pieces (2026-12-25: thirteen trophies, `AFKShow.FINE`) have their own colour and normal pictures all round, some metal or a glow: `5_fine.py`, README there; the house's trophy hall
+    shows them too (`AFKShow.fine`). Ten of them lie in `grand2.js` (`TWO` in showcase3d.js), loaded when one of them is shown. Their icons are photographs of the pieces: `6_icons.py`.
   - `afk/art/props/rl_<name>.js`: the realm's own pieces, made by `tools/afk-realm/` (1_pictures.py FLUX prompts and seeds, TRELLIS.2 with `--up 1024 --remesh 1024 --faces 800000 --seed 42`, 3_bake.sh: gear.py, then
     pack.py, which runs the house props' packer with this folder's table `pieces.py`; sheet.js: each piece beside its picture). Work folder `~/Tools/comfy-gen/afk-realm`.
   - `P.figure(..., {hz})`: a bystander moved at most so many times a second (the cloak and hair are the cost: 0.5-1 ms a frame for three).

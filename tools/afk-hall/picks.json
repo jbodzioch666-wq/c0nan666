@@ -137,6 +137,111 @@
    "rough": 0.78,
    "env": 0.45,
    "brass": [[0.5, 0.43, 0.27, 0.1], [1.25, 0.98, 0.56]]
+  },
+  "delvings_rare1": {
+   "file": "u_tongue_c_88401",
+   "two": 1,
+   "tris": 11000,
+   "gamma": 1.0,
+   "rough": 0.55,
+   "env": 0.6,
+   "dye": [[[0.72, 0.2, 0.25, 0.16], [0.86, 0.8, 1.25]]]
+  },
+  "rimefang_trophy": {
+   "file": "u_torc_a_88303",
+   "two": 1,
+   "tris": 11000,
+   "metal": 0.9,
+   "rough": 0.34,
+   "env": 1.1,
+   "sat": 1.25
+  },
+  "rimefang_rare1": {
+   "file": "u_heart_b_88280",
+   "two": 1,
+   "tris": 11000,
+   "rough": 0.75,
+   "env": 0.4,
+   "paint": "paint_u_heart_89300",
+   "glow": [0.38, 0.62, 1.0],
+   "lit": 1.15,
+   "gamma": 0.8
+  },
+  "ashdune_trophy": {
+   "file": "u_worm_a_88103",
+   "two": 1,
+   "turn": -62,
+   "tris": 11000,
+   "rough": 0.62,
+   "paint": "paint_u_worm_89344",
+   "show": -20,
+   "gamma": 0.72,
+   "sat": 1.25
+  },
+  "rustgut_rare1": {
+   "file": "u_claw_d_89111",
+   "two": 1,
+   "turn": 0,
+   "voxel": 230,
+   "tris": 11000,
+   "rough": 0.7,
+   "env": 0.5,
+   "paint": "paint_u_claw_89480",
+   "gamma": 0.95,
+   "sat": 1.0
+  },
+  "cinderthrone_rare1": {
+   "file": "u_brand_d_89122",
+   "two": 1,
+   "tris": 10000,
+   "rough": 0.6,
+   "env": 0.6,
+   "paint": "paint_u_brand_89324",
+   "glow": [0.42, 0.75, 0.8],
+   "lit": 0.8,
+   "gamma": 0.8
+  },
+  "undervault_trophy": {
+   "file": "u_knuckle_f_89413",
+   "two": 1,
+   "tris": 10000,
+   "rough": 0.8,
+   "env": 0.45,
+   "paint": "paint_u_knuckle_89440",
+   "carve": 14,
+   "gamma": 0.72,
+   "brass": [[0.8, 0.6, 0.25, 0.13], [1.35, 0.98, 0.42]]
+  },
+  "undervault_rare1": {
+   "file": "u_gullet_c_88444",
+   "two": 1,
+   "tris": 9000,
+   "gamma": 1.0,
+   "rough": 0.42,
+   "env": 0.6
+  },
+  "fen_rare1": {
+   "file": "u_jaw_b_89200",
+   "two": 1,
+   "turn": 180,
+   "tris": 9500,
+   "rough": 0.45,
+   "env": 0.6,
+   "paint": "paint_u_jaw_89331",
+   "gamma": 0.82,
+   "sat": 1.15
+  },
+  "frostcrown_rare1": {
+   "file": "u_mane_e_89244",
+   "two": 1,
+   "turn": 180,
+   "cut": "z < -.02",
+   "tris": 11000,
+   "rough": 0.7,
+   "env": 0.35,
+   "paint": "paint_u_mane_89473",
+   "gamma": 0.6,
+   "sat": 1.0
   }
  }
 }

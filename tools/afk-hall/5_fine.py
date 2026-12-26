@@ -1,11 +1,11 @@
-"""The showpieces that have a picture of their own: python 5_fine.py <workdir> [--only a,b] [--look dir] -> puts them into afk/art/hall/grand.js (run by 3_pack.py at its end)
+"""The showpieces that have a picture of their own: python 5_fine.py <workdir> [--only a,b] [--look dir] -> puts them into afk/art/hall/grand.js (run by 3_pack.py at its end), those marked "two" into grand2.js (a new one: its name in showcase3d.js TWO as well)
 picks.json "fine": {<piece>: {file, pitch, turn, roll, cut, voxel, tris, tex, ...}}; raw models <workdir>/trophies2/m/<file>_trellis.glb, made with --remesh 1024 --faces 900000: their colours are as fine as the picture and go right round,
 so every texel takes the colour and the normal of the raw points nearest to it. Where the model lost its markings ("paint"): view.py draws it from the front, FLUX paints over that, and the picture is laid on.
-A fine piece = {box, nv, nt, uv: 1, z: as in 3_pack.py and after it u and v (2 planes of steps, 12 bits), col, nrm (the normal in the piece's own axes), mr (G how rough, B metal): webp}."""
+A fine piece = {box, nv, nt, uv: 1, z: as in 3_pack.py and after it u and v (2 planes of steps, 12 bits), col, nrm (the normal in the piece's own axes), mr (G how rough, B metal), glow (what is hot in it, in its own light: "glow" [least red over blue, all of it, how strong]): webp}."""
 import sys, os, json, base64, io, struct, subprocess, time, zlib
 import numpy as np
 from scipy.spatial import cKDTree
-from scipy.ndimage import distance_transform_edt, map_coordinates, maximum_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
 from PIL import Image
 A = sys.argv; W = os.path.join(A[1], 'trophies2'); opt = lambda n, d=None: A[A.index(n) + 1] if n in A else d
 HERE = os.path.dirname(os.path.abspath(__file__)); J = os.path.join(HERE, '..', '..', 'afk', 'art', 'hall', 'grand.js')
@@ -93,7 +93,9 @@ if todo:
     while time.time() - t0 < 900 and not (os.path.exists(Q + '.log') and 'done\n' in open(Q + '.log').read()): time.sleep(1)
     print(open(Q + '.log').read())
 
-CR = b'\r\n' in open(J, 'rb').read()[-4:]; s = open(J).read(); head = 'window.AFKArt.hall_grand = '; at = s.index(head) + len(head); out = json.loads(s[at:s.rindex(';')])
+CR = b'\r\n' in open(J, 'rb').read()[-4:]; J2 = J.replace('grand.js', 'grand2.js')
+def book(f, n): s = open(f).read() if os.path.exists(f) else 'window.AFKArt.%s = {};' % n; head = 'window.AFKArt.%s = ' % n; at = s.index(head) + len(head); return json.loads(s[at:s.rindex(';')])
+out, two = book(J, 'hall_grand'), book(J2, 'hall_grand2')
 for name, q in L.items():
     z = np.load(q['low']); v, f, uv = z['v'], z['f'], z['uv'].copy(); uv = uv.clip(0, 1); uv[..., 1] = 1 - uv[..., 1]; N = q.get('tex', 1024)
     P, T, C = glb(raw(q)); P = P @ rot(q).T; C = C.clip(0, 1) ** (1 / 2.2)
@@ -111,13 +113,22 @@ for name, q in L.items():
     if q.get('paint'):   # (a picture laid on what faces the front, clear of its edges; what it does not reach takes the nearest painted colour)
         I = np.asarray(Image.open(os.path.join(W, 'v', q['paint'] + '.png')).convert('RGB').resize((1024, 1024), 3)) / 255; x, y = pixel(S, P[T.reshape(-1)]); D = np.full((1024, 1024), -9.); np.maximum.at(D, (y.astype(int), x.astype(int)), S[:, 2]); D = maximum_filter(D, 3); inside = distance_transform_edt(D > -8) > 5; x, y = pixel(X, P[T.reshape(-1)]); xi, yi = x.astype(int).clip(0, 1023), y.astype(int).clip(0, 1023)
         g = np.clip((nn[:, 2] - .22) / .25, 0, 1) * inside[yi, xi] * (X[:, 2] > D[yi, xi] - .03 * span); pc = np.stack([map_coordinates(I[..., a], [y - .5, x - .5], order=1, mode='nearest') for a in range(3)], -1); on = g > .9; _, jx = cKDTree(X[on]).query(X, 6, workers=-1); far = pc[on][jx].mean(1); c = pc * g[:, None] + far * (1 - g[:, None])
+        if q.get('carve'): H = gaussian_filter(near(I, q['brass'][0]).clip(0, 1), 3) * -q['carve']; hy, hx = np.gradient(H); at = lambda a: map_coordinates(a, [y - .5, x - .5], order=1, mode='nearest') * g; nn[:, 0] -= at(hx); nn[:, 1] += at(hy); nn /= np.linalg.norm(nn, axis=1)[:, None] + 1e-12   # (what is painted in gold lies in a groove)
+    hot = None
+    if q.get('glow'): lo, hi, k = q['glow']; hot = (c * (np.clip((c[:, 0] - c[:, 2] - lo) / (hi - lo), 0, 1) * np.clip((c[:, 0] - .45) / .25, 0, 1) * k)[:, None]).clip(0, 1)
     c, m = grade(c, q); _, ir = st.query(lv, 1200, workers=-1); vv = ln[u[:, 0]]; hollow = np.einsum('ijk,ik->i', sub[ir] - lv[:, None], vv) / 1200 / span; shade = np.clip(.86 - hollow * q.get('hollow', 30), .3, 1)
     col, nrm, mr = np.zeros((N, N, 3)), np.zeros((N, N, 3)), np.zeros((N, N, 3)); col[have] = c; nrm[have] = nn * .5 + .5; mr[have] = np.stack([m * 0, q.get('rough', .6) * (1 - m) + .34 * m, m], -1); ix = distance_transform_edt(~have, return_distances=False, return_indices=True); col, nrm, mr = (a[ix[0], ix[1]] for a in (col, nrm, mr))
+    if q.get('show'): G = rot(dict(turn=q['show'])); lv, vv, nrm = lv @ G.T, vv @ G.T, (nrm * 2 - 1) @ G.T * .5 + .5   # (hung with another side to the room than the one it was painted from)
     b, e = lv.min(0), lv.max(0); k = .42 / max((e - b)[:2]); lv = (lv - [(b[0] + e[0]) / 2, (b[1] + e[1]) / 2, b[2]]) * k; b, e = lv.min(0), lv.max(0); p = np.round((lv - b) / (e - b) * 65535).astype(np.uint16)
     data = b''.join(steps(p[:, i] >> 5) for i in range(3)) + b''.join(small(np.round(vv[:, i] * 31).astype(np.int8)) for i in range(3)) + small(np.round(shade * 63).astype(np.uint8)) + b''.join(split(below(t)[:, i]) for i in range(3)) + b''.join(steps(u[:, i]) for i in (1, 2))
     half = lambda a, n: np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((n, n), 1)) / 255
     d = dict(box=[round(float(x), 4) for x in [*b, *e]], nv=len(lv), nt=len(t), uv=1, z=base64.b64encode(zlib.compress(data, 9)).decode(), col=webp(col, q.get('q', 78)), nrm=webp(half(nrm, q.get('ntex', 768)), q.get('nq', 62)), rough=q.get('rough', .6), env=q.get('env', .6))
+    if q.get('metal'): d['metal'] = q['metal']
+    if hot is not None: h = np.zeros((N, N, 3)); h[have] = hot; h = h[ix[0], ix[1]]; d['glow'] = webp(half(h, 512), 70); d['lit'] = q.get('lit', 1)
     if q.get('brass'): d['mr'] = webp(half(mr, 512), 70)
-    out[name] = d; print(name, len(t), 'triangles', len(lv), 'points; bytes', {k: len(x) for k, x in d.items() if isinstance(x, str)}, flush=True)
+    if q.get('two'): two[name] = d; out.pop(name, None)
+    else: out[name] = d
+    print(name, len(t), 'triangles', len(lv), 'points; bytes', {k: len(x) for k, x in d.items() if isinstance(x, str)}, flush=True)
     if opt('--look'): os.makedirs(opt('--look'), exist_ok=True); [Image.fromarray((a * 255).astype(np.uint8)).save(os.path.join(opt('--look'), name + n)) for a, n in ((col, '_col.png'), (nrm, '_nrm.png'))]
-open(J, 'w', newline='\r\n' if CR else '\n').write('window.AFKArt = window.AFKArt || {}; window.AFKArt.hall_grand = %s;\n' % json.dumps(out, separators=(',', ':'))); print(os.path.getsize(J), 'bytes')
+for f, n, o in ((J, 'hall_grand', out), (J2, 'hall_grand2', two)):
+    if o: open(f, 'w', newline='\r\n' if CR else '\n').write('window.AFKArt = window.AFKArt || {}; window.AFKArt.%s = %s;\n' % (n, json.dumps(o, separators=(',', ':')))); print(os.path.basename(f), os.path.getsize(f), 'bytes')

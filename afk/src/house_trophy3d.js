@@ -80,13 +80,12 @@
     necropolis_rare2: ['torc'], wyrmspine_trophy: ['horn', false, [0.62, 0.56, 0.42]], wyrmspine_rare1: ['shell', 'black', [1, 0.9, 1.3]], undervault_trophy: ['stone', 'stone', [1.2, 1.2, 1.3], 'gold'], undervault_rare1: ['tooth', 0.44, 0.095, [1.0, 0.76, 0.62], 0.06], brinewrack_trophy: ['shell', 'glazed', [1.3, 1.5, 1.0]], brinewrack_rare1: ['horn', false, [0.2, 0.13, 0.1]], cinderthrone_trophy: ['horn', true, [0.4, 0.12, 0.09]],
     cinderthrone_rare1: ['brand'], frostcrown_trophy: ['ice'], frostcrown_rare1: ['pelt', 'linen', [1.05, 1.03, 0.98], true], abyss_trophy: ['bell', 'copper'], abyss_rare1: ['vial']
   };
-  const FINE = /^(bramblewood_rare1|brinewrack_trophy|thornwild_rare1)$/;   // (art/hall/grand.js, tools/afk-hall/5_fine.py)
   const HANDMADE = /^(delvings_trophy|delvings_rare1|fen_trophy|fen_rare1|barrows_rare1|rustgut_trophy|ashdune_trophy|rimefang_trophy|drownchapel_trophy|thornwild_rare1|necropolis_rare1|undervault_rare1|brinewrack_trophy|cinderthrone_rare1|frostcrown_trophy|frostcrown_rare1)$/;
   const PATINA = { rimefang: [0.62, 0.62, 0.62], frostcrown: [0.6, 0.63, 0.68], crownkeep: [0.52, 0.5, 0.47], undervault: [0.6, 0.3, 0.17], wyrmspine: [0.5, 0.27, 0.16], cinderthrone: [0.19, 0.16, 0.16], barrows: [0.27, 0.25, 0.24], saltmarrow: [0.27, 0.4, 0.31], brinewrack: [0.25, 0.37, 0.36], abyss: [0.2, 0.27, 0.36], necropolis: [0.6, 0.5, 0.34], drownchapel: [0.62, 0.56, 0.44] }, BRONZE = [0.36, 0.205, 0.1];
 
   // ---- a row of boards with what hangs on them; found ones bright, with their brass plate, an empty one dark with its hook
   function row(r, b, k, lv, has) {
-    const [y, n, gap, s] = ROW[k], ks = PLACE[b][k], X = (i) => BANK[b] + (i - (n - 1) / 2) * gap, fd = ks.filter((q) => has[q]), id = b + k + ':', zf = ZB + (lv > 1 ? 0.075 : 0.06), f = lv > 1 ? 0.045 * s : 0.035;
+    const [y, n, gap, s] = ROW[k], ks = PLACE[b][k], X = (i) => BANK[b] + (i - (n - 1) / 2) * gap, FINE = window.AFKShow ? window.AFKShow.FINE : /^$/, fd = ks.filter((q) => has[q]), id = b + k + ':', zf = ZB + (lv > 1 ? 0.075 : 0.06), f = lv > 1 ? 0.045 * s : 0.035;
     if (lv < 2) r.make('plain' + id + fd.join(), (B) => { const w = 0.27 * s, h = 0.36 * s; ks.forEach((q, i) => { B.box('old', w, h, 0.03, X(i), y, zf + 0.012, 0, 0, (B.R() - 0.5) * 0.03, { col: has[q] ? [1.1, 1.05, 1] : [0.62, 0.58, 0.54] }); }); hooks(B, ks, has, X, y, zf + 0.03, s); });
     else {
       r.obj('boards' + id + fd.join(), ({ T, P }) => later(P, new T.Group(), window.AFKProps ? window.AFKProps.load('trophy_board') : Promise.resolve(null), (m) => {

@@ -8,7 +8,7 @@
  *   var c = AFKShow.create(P, kit, { x, z, kind });     a pillar at x, z (units); kit: { stone (a material with vertex colours), env (a mirrored picture), wood, brass, paint (realm3d's) }
  *     c.set({ at, n, i, win })                          win: the five pieces round the shown one (win[2]), plain JSON; i of n: which way to turn
  *     c.frame(dt), c.info(), AFKShow.FACE (how far out a side is), .MID (the height of a piece's middle)
- *   a piece:  { k: its key, kind: 'find', id, mount, got }                        art/hall/grand.js (tools/afk-hall): the house's bronzes and trophies, made for a near look
+ *   a piece:  { k: its key, kind: 'find', id, mount, got }                        art/hall/grand.js, and grand2.js for those in TWO (tools/afk-hall): the house's bronzes and trophies, made for a near look
  *             { k, kind: 'medal', cat, metal: bronze|silver|gold|iron }           art/hall/medals.js: a true relief for each category
  *             { k, kind: 'shield', id, held, faction }                            the realm's own shield (rl_shield), painted when somebody holds the title
  *             { k, kind: 'banner', faction, cat }                                 a title of the hero's own: a hanging in the faction's colours, its emblem in gold thread
@@ -27,10 +27,13 @@
   function file(name) {
     return FILES[name] || (FILES[name] = new Promise((ok) => {
       const s = document.createElement('script'); s.src = 'art/hall/' + name + '.js'; s.async = true; s.onerror = () => ok(null);
-      s.onload = () => { const f = (window.AFKArt || {})['hall_' + name]; if (!f) return ok(null); const L = name === 'grand' ? [['img', f.sheet.src]] : ['nx', 'ny', 'h', 'hollow'].map((k) => [k + 'I', f[k]]); Promise.all(L.map((q) => picture(q[1]).then((im) => { f[q[0]] = im; }))).then(() => ok(f), () => ok(null)); };
+      s.onload = () => { const f = (window.AFKArt || {})['hall_' + name]; if (!f) return ok(null); const L = name === 'grand2' ? [] : name === 'grand' ? [['img', f.sheet.src]] : ['nx', 'ny', 'h', 'hollow'].map((k) => [k + 'I', f[k]]); Promise.all(L.map((q) => picture(q[1]).then((im) => { f[q[0]] = im; }))).then(() => ok(f), () => ok(null)); };
       document.head.appendChild(s);
     }));
   }
+  // the pieces with pictures of their own (5_fine.py), those of them that lie in the second file (asked for when one of them is shown), and whichever file has a piece
+  const TWO = /^(delvings_rare1|fen_rare1|rustgut_rare1|ashdune_trophy|rimefang_rare1|rimefang_trophy|undervault_rare1|undervault_trophy|cinderthrone_rare1|frostcrown_rare1)$/, FINE = { test: (id) => TWO.test(id) || /^(bramblewood_rare1|brinewrack_trophy|thornwild_rare1)$/.test(id) };
+  const book = (id) => window.DecompressionStream ? file(TWO.test(id) ? 'grand2' : 'grand') : Promise.resolve(null);
   // a piece of grand.js as arrays (tools/afk-hall/3_pack.py says how it is laid down); unpacked by the browser off the page's thread
   async function unpack(d) {
     const s = atob(d.z), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i);
@@ -75,15 +78,16 @@
   // a fine piece's own surface: its colours, its true shape as normals in its own axes, and where it is metal; decoded once, a new material a showing (freed with the side it hangs on)
   const PICS = new Map();
   async function fineMat(T, d, kit) {
-    if (!PICS.has(d)) PICS.set(d, Promise.all([d.col, d.nrm, d.mr].map((s) => s ? picture(s) : null)));
-    const [c, n, m] = await PICS.get(d), tex = (im, srgb) => { const t = new T.Texture(im); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
-    const o = { map: tex(c, true), normalMap: tex(n), normalMapType: T.ObjectSpaceNormalMap, vertexColors: true, metalness: 0, roughness: d.rough, envMap: kit.env, envMapIntensity: d.env, shadowSide: T.DoubleSide }; if (m) { o.metalnessMap = o.roughnessMap = tex(m); o.metalness = 1; o.roughness = 1; }
-    return new T.MeshStandardMaterial(o);
+    if (!PICS.has(d)) PICS.set(d, Promise.all([d.col, d.nrm, d.mr, d.glow].map((s) => s ? picture(s) : null)));
+    const [c, n, m, l] = await PICS.get(d), tex = (im, srgb) => { const t = new T.Texture(im); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+    const o = { map: tex(c, true), normalMap: tex(n), normalMapType: T.ObjectSpaceNormalMap, vertexColors: true, metalness: d.metal || 0, roughness: d.rough, envMap: kit.env, envMapIntensity: d.env, shadowSide: T.DoubleSide }; if (m) { o.metalnessMap = o.roughnessMap = tex(m); o.metalness = 1; o.roughness = 1; }
+    if (l) { o.emissiveMap = tex(l, true); o.emissive = new T.Color(1, 1, 1); o.emissiveIntensity = d.lit || 1; }   // (what is hot in it: molten stone, a glowing iron)
+    const M = new T.MeshStandardMaterial(o); return l && window.AFKPost ? window.AFKPost.shine(M, 0.22) : M;
   }
   async function find(P, kit, it) {
-    const T = P.T, F = window.DecompressionStream ? await file('grand') : null, d = F && F[it.id], own = [], still = []; let hi = 0, w = 0.3, pin = 0.06, fx = 0;
+    const T = P.T, F = await book(it.id), d = F && F[it.id], own = [], still = []; let hi = 0, w = 0.3, pin = 0.06, fx = 0;
     if (d) {
-      const q = await unpack(d); if (P.dead) return null; const b = d.box, zone = it.id.replace(/_(mount|trophy|rare\d)$/, ''), t = it.mount ? PATINA[zone] || BRONZE : [1, 1, 1], C = new Float32Array(q.c.length * 3), n = F.sheet.n, uv = it.mount ? null : q.uv || new Float32Array(q.c.length * 2);
+      const q = await unpack(d); if (P.dead) return null; const b = d.box, zone = it.id.replace(/_(mount|trophy|rare\d)$/, ''), t = it.mount ? PATINA[zone] || BRONZE : [1, 1, 1], C = new Float32Array(q.c.length * 3), n = F.sheet ? F.sheet.n : 1, uv = it.mount ? null : q.uv || new Float32Array(q.c.length * 2);
       const s = Math.min(HIGH * (it.mount ? 0.98 : 0.92) / (b[4] - b[1]), WIDE * 0.92 / (b[3] - b[0]));
       for (let i = 0; i < q.c.length; i++) { for (let a = 0; a < 3; a++) C[i * 3 + a] = t[a] * q.c[i]; if (uv && !q.uv) { uv[i * 2] = (d.at % n + 0.004 + (q.p[i * 3] - b[0]) / (b[3] - b[0]) * 0.992) / n; uv[i * 2 + 1] = 1 - (Math.floor(d.at / n) + 0.004 + (b[4] - q.p[i * 3 + 1]) / (b[4] - b[1]) * 0.992) / n; } }
       const zm = (b[2] + b[5]) / 2; for (let i = 0; i < q.p.length; i += 3) { q.p[i] *= s; q.p[i + 1] = (q.p[i + 1] - b[1]) * s; q.p[i + 2] = (q.p[i + 2] - (it.mount ? 0 : zm)) * s; }
@@ -200,8 +204,8 @@
   }
   // a fine piece as a mesh of its own, in the size its file has it (about 0.42 across; the trophy hall of the house); null when there is none
   async function fine(T, id, env) {
-    const F = window.DecompressionStream ? await file('grand') : null, d = F && F[id]; if (!d || !d.col) return null; const q = await unpack(d), C = new Float32Array(q.c.length * 3); for (let i = 0; i < C.length; i++) C[i] = q.c[i / 3 | 0];
+    const F = await book(id), d = F && F[id]; if (!d || !d.col) return null; const q = await unpack(d), C = new Float32Array(q.c.length * 3); for (let i = 0; i < C.length; i++) C[i] = q.c[i / 3 | 0];
     return new T.Mesh(geo(T, q.p, q.n, C, q.uv, new T.BufferAttribute(q.I, 1)), await fineMat(T, d, { env }));
   }
-  window.AFKShow = { create, fine, file, FACE, MID, LEDGE };
+  window.AFKShow = { create, fine, FINE, file, FACE, MID, LEDGE };
 })();
