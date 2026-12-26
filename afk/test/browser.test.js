@@ -46,7 +46,7 @@ async function newPage(o) {
     const ar = /\/afk\/art\/((?:heroes\/|props\/)?\w+)\.js/.exec(u);
     if (m) partsMissing.add(m[1]);
     else if (ar) artMissing.add(ar[1]);   // (afk/art: tool and clothing models made apart; a missing one falls back to DC3D's pieces)
-    else if (!(NO_ICONS && /icons/.test(u))) errors.push('load failed: ' + u.replace(/^.*\/afk\//, ''));
+    else if (!(NO_ICONS && /icons/.test(u)) && !/not_there\.js/.test(u)) errors.push('load failed: ' + u.replace(/^.*\/afk\//, ''));
   });
   p.on('pageerror', (e) => errors.push('pageerror: ' + (e && e.message || e) + (e && e.stack ? ' @ ' + String(e.stack).split('\n').slice(1, 3).map(l => l.trim()).join(' < ') : '')));
   return { c, p };
