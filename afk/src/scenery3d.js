@@ -4,7 +4,7 @@
    - kit(c): a region may carry tint [r,g,b] (multiplied into every material, ground and bark) and leaf [r,g,b] (trees, grass);
    - the trades' work places, before the hazards: afkSmithy (smithy3d.js), afkKitchen, afkStill (cookery3d.js), afkGrove (woodcutting), afkHerbs (herbalism), afkHunt
      (skinning; scene3d lays the quarry down), afkWoodshop, afkTannery, afkLoom (tailoring), afkShrine
-     (enchanting), afkJeweller; mining uses construct, fishing swamp;
+     (enchanting), afkJeweller, afkMine (mine3d.js); fishing uses swamp;
    - eight zone places afk_<zone> (AFK_ZONES): a base region's build in the zone's own tint, leaf and air, its base's weather.
    AFK's 18 zones map to regions in scene3d.js (ZONE_REGION): the ten base regions once each, the other eight to afk_<zone>.
    ==========================================================================
@@ -444,6 +444,19 @@ const RECIPES = {
       const cav = 1 - 0.5 * crA - 0.3 * crB - 0.55 * frc;
       o.r = r * cav; o.g = gg * cav; o.b = bb * cav; o.ro = ro; o.me = me; o.ao = 1 - 0.6 * crA - 0.35 * crB - 0.6 * frc;
       o.h = fa + fb + fine * 5 + rid * 3 - crA * 12 - crB * 4 - frc * 10 + vein * 2;
+    };
+  } },
+  // (Depthcrawl AFK) a gallery's hewn rock (mine3d.js): the same broken chunks in a plain grey without veins, for a place that colours it; the marks of picks across it
+  hewn: { w: 512, h: 512, *make() {
+    const n1 = gnoise(801), n2 = gnoise(802), n3 = gnoise(803), n4 = gnoise(804), V1 = voro(805, 5, 0.9), V2 = voro(806, 13, 0.9), V3 = voro(807, 110, 1), c1 = 512 / 5, c2 = 512 / 13;
+    const R = rng(808), GX = [], GY = []; for (let i = 0; i < 400; i++) { const a = R() * 6.28, s = 0.1 + R() * 0.35; GX.push(Math.cos(a) * s); GY.push(Math.sin(a) * s); }
+    const S = strokeMask(512, 512, (x) => { for (let i = 0; i < 95; i++) { const px = R() * 512, py = R() * 512, a = (i % 3 ? -1.0 : -2.1) + (R() - 0.5) * 0.5, l = 10 + R() * 26; x.globalAlpha = 0.3 + R() * 0.7; x.lineWidth = 1.5 + R() * 2.5; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.lineTo(px + ox + Math.cos(a) * l, py + oy + Math.sin(a) * l); x.stroke(); } } }, 2, 1); yield;
+    return (u, v, o) => {
+      const wu = u + 0.02 * fbmT(n1, u, v, 4, 3), wv = v + 0.02 * fbmT(n1, u + 0.37, v + 0.71, 4, 3), a = V1(wu, wv), ea = (a.f2 - a.f1) * c1, ia = a.id, ra = a.r, fa = ((ra - 0.5) * 12 + (GX[ia] * a.dx + GY[ia] * a.dy) * c1) * sm(0, 9, ea);
+      const b = V2(wu, wv), eb = (b.f2 - b.f1) * c2, ib = b.id + 30, fb = (GX[ib] * b.dx + GY[ib] * b.dy) * c2 * 0.6 * sm(0, 4, eb), crA = (1 - sm(0.4, 2.4, ea)) * sm(0.1, 0.45, fbmT(n3, u, v, 5, 3));
+      const lo = fbmT(n4, u, v, 3, 4), fine = fbmT(n2, u, v, 16, 4), g = V3(u, v).r, rid = 1 - Math.abs(fbmT(n3, u + 0.3, v, 20, 3)), cut = S[Math.min(511, (v * 512) | 0) * 512 + Math.min(511, (u * 512) | 0)], frc = (1 - sm(0.6, 2.4, Math.abs(fbmT(n4, wu + 0.2, wv + 0.4, 3, 4)) * 200)) * sm(-0.1, 0.3, fbmT(n1, u + 0.6, v, 3, 2));
+      const lit = (1 - 0.36 * GY[ia] * sm(0, 9, ea)) * (1 - 0.14 * GY[ib] * sm(0, 4, eb)), k = lit * (0.92 + 0.14 * (ra - 0.5) + 0.16 * lo) * (0.92 + 0.16 * (g - 0.5)) * (0.93 + 0.1 * fine) * (0.9 + 0.12 * rid) * (1 + 0.16 * cut), rust = sm(0.15, 0.7, fbmT(n1, u + 0.2, v + 0.5, 4, 4)) * 0.35, cav = 1 - 0.5 * crA - 0.5 * frc;
+      o.r = mix(0.37, 0.4, rust) * k * cav; o.g = mix(0.36, 0.3, rust) * k * cav; o.b = mix(0.35, 0.22, rust) * k * cav; o.ro = 0.86 - 0.08 * fine - 0.12 * sm(0.1, 0.6, -lo); o.ao = 1 - 0.55 * crA - 0.5 * frc; o.h = fa + fb + fine * 2.6 + rid * 1.6 - crA * 6 - frc * 5 - cut * 2.4;
     };
   } },
   // the stope's floor: earth packed hard by boots and wheels, stones and gravel trodden into it, coal grit, damp patches

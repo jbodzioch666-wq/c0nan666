@@ -560,7 +560,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     desert, Hollowcrown Keep human, Rimefang tundra, Drowned Chapel sea, Abyssal Gate cultist; Saltmarrow (sandy
     swamp), Thornwild (dark beast), Necropolis (dark desert), Wyrmspine (grey rock tundra), Undervault (cold
     construct), Brinewrack (stormy sea), Cinder Throne (red dungeon), Frostcrown (bright ice tundra) their
-    afk_<zone>. Trade -> place (`WORK_REGION`): mining construct + ore rock, woodcutting afkGrove, herbalism
+    afk_<zone>. Trade -> place (`WORK_REGION`): mining afkMine (mine3d.js), woodcutting afkGrove, herbalism
     afkHerbs, fishing swamp, skinning afkHunt + the tier's quarry lying dead (a DC3D beast), smithing afkSmithy,
     woodworking afkWoodshop, leatherworking afkTannery, tailoring afkLoom, alchemy afkStill, cooking afkKitchen,
     enchanting afkShrine, jewelcrafting afkJeweller. fx3d unchanged: fireball, rage, backstab, warcry, smite, heal,
@@ -576,7 +576,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     elites boss:true and a gold ring, rares a purple ring and banner) at foeX by its size, walking in on 'approach';
     the companion (`setCompanion(view.pet)`: wolf from the beast roster, hawk, panther, cave bear from the extras,
     the Bound Spirit as the undead roster's specter made see-through) at (0.34, 0, -0.62) in fights, striking on
-    swing {hand: pet|spirit}. Ore crystals of all 12 tiers (`ORE`). Blows are timed to the events (swing/cast -> clip, the hit number at
+    swing {hand: pet|spirit}. The ores' colours for tools (`ORE`). Blows are timed to the events (swing/cast -> clip, the hit number at
     the clip's hitTime or the fireball's hitAt), DOM floating text, banners, DC3D.bursts. Camera from +z, 11 degrees
     down, slow side drift, distance fitted so both figures sit inside the view's safe area. Heals name themselves in green over the hero, one line with the amount (2026-12-21): the food or draught, Mending Light, Vow of Mercy and Soul Siphon (those two at most every 4 s), Rest (the rest event carries `amount`); floating lines stay inside the view. A foe that has arrived goes back to its idle loop (a kit still loading at the walk-in's end stayed on 'walk'); the serpents' neck roll after a strike was fixed at the source (Depthcrawl RS-984, m3d.js regenerated). `sync(view)` repairs the
     foe when events were missed (a slow frame). A `preview` context (main.js: a trade or the Combat page picked in the
@@ -1073,6 +1073,9 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     Props that are not there on a cold start come in later.
   - `workshops3d.js` (AFKWorkshops): the places `afkWoodshop`, the joiner's shop, and `afkTannery` (2026-12-24); wood, shavings and hides take the tier's colour (`tick`, called by work3d, not in the house). In a trade's
     place ask only for cheap surfaces (wood, housePlaster, houseLeather): houseBoards, houseFlags, houseStone cost about 0.4 s each on a cold page. Test of all shops: `trade-pages`.
+  - `mine3d.js` (AFKMine): the place `afkMine`, a mine gallery (2026-12-26; mining no longer borrows Rustgut's). The working face is one skin (`rib`) with the pick's landing point `AT` on its left flank; the pick swings
+    through x 0.3-0.67 (scene units) up to 1.3 high there: put nothing in that way. `ORES`, a row a tier: rock, stain, seams, glow, which pieces of ore show (`kind`). `set(tier | null)` changes colours and visible pieces only;
+    `chip(tier)` the chips. Code only, no art file (the cart is Rustgut's model). Test `mine`.
   - `sanctum3d.js` (AFKSanctum): the place `afkShrine`, the enchanter's chamber (2026-12-24). `set(tier | null, slot)`: the essence's colour in the cut lines, vials, motes and runestone (colour values only) and the piece on the
     plinth by the recipe's slot (contexts carry `slot`); `hit(tip)`: light runs out through the lines at the impact. `AFKWorkshops.kit` is the frame for a place in a file of its own. Cheap stone: dyed clones of the `plaster` surface.
   - `cookery3d.js` (AFKCookery): the places `afkKitchen`, a cook's kitchen, and `afkStill`, an alchemist's still room (2026-12-24; `afkCamp` is gone). Contexts of both carry `kind` (food, dish; pot, might, guard, swift);
@@ -1083,7 +1086,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     rig (hips, torso, head, legs by IK to planted feet, arms by IK to the tool's grip and an off-hand target; damped
     least squares with joint limits and seeded retries), timed to the rules' gatherStart / craftStart (`cycle(dur)`;
     strike trades land 1-2 blows a cycle, loops stroke n times), blended in and out over 0.12 s; the impact hook gives
-    scene3d the tool tip for bursts. The hero stands so the tool meets the place (`STATION`, the ore rock, the tree,
+    scene3d the tool tip for bursts. The hero stands so the tool meets the place (`STATION`, the ore face, the tree,
     the carcass). Tools in hand (`TOOLS`): the hero's own gathering tool (`state.tools` tier and tempering tint the
     metal) or the craft's tool (tier of the best smithing the hero can do); art from `afk/art/<name>.js`
     (`window.AFKArt[name] = {box, p, n, c, i, grip, len}`, loaded on demand by script injection, a missing file is
