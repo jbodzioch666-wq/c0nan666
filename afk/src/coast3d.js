@@ -173,8 +173,8 @@
     return (PIX.shingle = { n, col, nrm });
   }
   const texOf = (T, d, n, srgb, an) => { const t = new T.DataTexture(d, n, n, T.RGBAFormat, T.UnsignedByteType); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an || 1; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
-  // K.coast: the pictures of this visit
-  function* pictures(K) { if (K.coast) return K.coast; const a = yield* noisePix(), b = yield* chopPix(), N = texOf(K.T, a.d, a.n), W = texOf(K.T, b.d, b.n, false, 4); K.upload(N); yield; K.upload(W); yield; K.anim((t) => { CLOCK.value = (t + CLOCK.add) % (PER * 640); }); return (K.coast = { noise: N, chop: W }); }
+  // K.coast: the pictures of this visit (dry: a place without water, no chop)
+  function* pictures(K, dry) { if (K.coast) return K.coast; const a = yield* noisePix(), b = dry ? null : yield* chopPix(), N = texOf(K.T, a.d, a.n), W = b && texOf(K.T, b.d, b.n, false, 4); K.upload(N); yield; if (W) { K.upload(W); yield; } K.anim((t) => { CLOCK.value = (t + CLOCK.add) % (PER * 640); }); return (K.coast = { noise: N, chop: W }); }
   const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
   // ------------------------------------------------------------------ the sky, its horizon the sea's

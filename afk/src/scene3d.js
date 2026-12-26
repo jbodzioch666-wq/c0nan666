@@ -76,7 +76,7 @@
   LIGHT.afk_saltmarrow = { hemi: [0xd2dde6, 0x3a3834, 0.62], key: [0xfff0dc, 1.3], rim: [0xc0d4e2, 1.05], torch: 0.05, sun: 0.95 };
   LIGHT.afk_thornwild = { hemi: [0xb8d8b0, 0x0c140a, 0.6], key: [0xe8f4c0, 1.15], rim: [0x70c070, 1.1], torch: 0.15 };
   LIGHT.afk_necropolis = { hemi: [0xd8c8b0, 0x1a1008, 0.5], key: [0xffc888, 1.3], rim: [0xd8a060, 0.9], torch: 1.4 };
-  LIGHT.afk_wyrmspine = { hemi: [0xe0e0e8, 0x2a2620, 0.78], key: [0xfff0d8, 1.35], rim: [0xc0c8e0, 0.9], torch: 0.1 };
+  LIGHT.afk_wyrmspine = { hemi: [0xcfe0f4, 0x4a4034, 0.52], key: [0xfff0d8, 1.4], rim: [0xd6e6f6, 1.35], torch: 0.05, sun: 1.45 };
   LIGHT.afk_undervault = { hemi: [0xc8d4ea, 0x10141c, 0.6], key: [0xd0e0ff, 1.2], rim: [0x70a0ff, 1.0], torch: 0.9 };
   LIGHT.afk_ashdune = { hemi: [0xe0dcd4, 0x5a4a36, 0.6], key: [0xfff0da, 1.05], rim: [0xffd8a0, 1.5], torch: 0.05, sun: 1.7, from: [-0.72, 0.42, -0.62] };   // (from: a low sun, dune3d.js SUN)
   LIGHT.afk_brinewrack = { hemi: [0xc2d2de, 0x2c3238, 0.62], key: [0xe8f0f6, 1.3], rim: [0xa4c6de, 1.2], torch: 0.05, sun: 0.7 };

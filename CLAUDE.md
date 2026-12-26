@@ -561,7 +561,7 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     region's build in the zone's tint and air, the base's weather). Zone -> place (scene3d `ZONE_REGION`):
     Bramblewood beast, Old Delvings dungeon, Sunken Fen swamp, Barrow Downs undead, Rustgut construct, Ashdune
     `afk_ashdune` (a place of its own: dune3d.js), Hollowcrown Keep human, Rimefang tundra, Drowned Chapel sea, Abyssal Gate cultist; Saltmarrow Coast
-    `afk_saltmarrow`, a place of its own (coast3d.js); Thornwild (dark beast), Necropolis (dark desert), Wyrmspine (grey rock tundra), Undervault (cold
+    `afk_saltmarrow`, a place of its own (coast3d.js); Thornwild (dark beast), Necropolis (dark desert), Wyrmspine (a place of its own: ridge3d.js), Undervault (cold
     construct), Brinewrack (a place of its own: brine3d.js), Cinder Throne (red dungeon), Frostcrown (bright ice tundra) their
     afk_<zone>. Trade -> place (`WORK_REGION`): mining afkMine (mine3d.js), woodcutting afkGrove, herbalism
     afkHerbs, fishing swamp, skinning afkHunt + the tier's quarry lying dead (a DC3D beast), smithing afkSmithy,
@@ -1099,6 +1099,11 @@ bars, wear a second piece, catch 10 minnow, grill 5, reach level 4, slay an elit
     sharp; the first one's slip face lies in its own shade on purpose: the tone pale foes stand out from. Everything stands on `ground(x, z)`; what is added needs its line in `DRIFT` (sand against it); y stays 0 for x -2.3..6, z -1.25..1.5.
     `lit()` is the place's own light in GLSL (sun, sky, light thrown back) with the scene's shadows and point lights; the dunes' shadows are a picture worked out from the land (`shadeMap`). The low sun is `SUN` here and `from` in scene3d's
     `LIGHT` row (a field any place may use): change both. Road, slabs and ripples are drawn in the sand's shader (`slab`; `level`: how high the sand lies). Gusts `gust(t)`, no memory. Code only, no art file. Test `dune`.
+  - `ridge3d.js` (AFKRidge): the place `afk_wyrmspine`, a bare rock saddle over a valley full of cloud (2026-12-26); clock, noise and hand tools from `AFKCoast.kit`. The saddle is `ground` / `edge` (y 0 where fights are; x -1.5 to 12 at z -0.9
+    to 1.2 stays clear for what walks in). Mountains are lines in `RIDGES`: a sheet hung from a saw-toothed crest (`air` the haze before it, `det` how fine its rock), small and within 125 units, because the camera sees no further than 140 and
+    4 degrees over the horizon. Near ones are drawn first (`renderOrder`), the sky last: keep that, or all the hidden rock is shaded too. All rock lies by `BED` and shares two pictures (`rockPix`, `chipPix`), made in a worker each while the place is built (`ahead`; no workers: here, in
+    slices): what they call must stand in `SELF`. First opening about 2 s. `reader()` is `vn` that remembers its cell: one a use; relief on a ridge comes
+    from those, never from round noise (it looked like popcorn). Pebbles: `fallen(t, i)`. Code only, no art file. Test `ridge`.
   - **Swimmers over dry ground** (2026-12-26): while a foe of scene3d's `SHALLOWS` (by zone and kit: Brinefang; the giant shark and plesiosaurus of Brinewrack) is there, the sea comes in over the fighting ground, 0.18 deep, and runs off when
     another comes. `AFKCoast.flood`: `k` 0..1 how far in, `to` where it goes, `snap`, `at(x, z)` the water's height (the same in GLSL: `FLUID`; change both), `body(i, ...)` what stands in it (foam, wake, seen dim under the surface), `splash`. One
     uniform set for both seas; nothing is drawn of it at `k` 0. scene3d: `flood` (follows from the foe that is there), `wade` (how deep it lies, `fig.breach` its rise in a blow), `stirs`. A new swimmer: a line in `SHALLOWS`; another sea needs
