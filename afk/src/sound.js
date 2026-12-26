@@ -114,7 +114,7 @@
     frostcrown: [['snow', 0.75], ['gale', 0.4]], abyss: [['deep', 0.7], ['sea', 0.3]]
   };
   var TRADE = {
-    mining: [['drips', 0.5], ['draught', 0.4]], woodcutting: [['birds2', 0.5], ['leaves', 0.5]], herbalism: [['birds', 0.7], ['leaves', 0.35]], fishing: [['stream', 0.4], ['frogs', 0.35]], skinning: [['leaves', 0.5], ['birds2', 0.35]],
+    mining: [['drips', 0.2], ['draught', 0.4]], woodcutting: [['birds2', 0.5], ['leaves', 0.5]], herbalism: [['birds', 0.7], ['leaves', 0.35]], fishing: [['stream', 0.4], ['frogs', 0.35]], skinning: [['leaves', 0.5], ['birds2', 0.35]],
     smithing: [['forge', 0.7]], woodworking: [['hall', 0.5]], leatherworking: [['hall', 0.35], ['fire', 0.3]], tailoring: [['fire', 0.4], ['hall', 0.35]], alchemy: [['fire', 0.45], ['hall', 0.35]],
     cooking: [['fire', 0.6], ['hall', 0.3]], enchanting: [['draught', 0.4], ['night', 0.25]], jewelcrafting: [['fire', 0.4], ['hall', 0.35]]
   };
