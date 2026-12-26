@@ -2971,6 +2971,24 @@ test('coast', async () => {
   notes.push('opening: at most ' + slow.map((v) => v.toFixed(0)).join(' and ') + ' ms of work in a frame (the first with a foe\'s model read in), the place\'s longest step ' + step.join(' and ') + ' ms'); check(Math.max(...step) < 50 && slow[1] < 100, 'a long frame as it opens: ' + JSON.stringify([slow, step]));
 });
 
+// Brinewrack Reach: a reef in a storm sea (brine3d.js): the seas come in and wash over its edge but never to the fighters, flat ground under them, nothing of the sunken hall, as many lights as elsewhere, nothing left behind
+test('brine', async () => {
+  await ensure(); await page.setViewportSize({ width: 1600, height: 900 }); await page.evaluate(() => { __afk.newGame({ name: 'Brine', cls: 'warden' }); __afk.timeScale = 1; });
+  const left = () => page.evaluate(() => { let n = 0; __afk.scene.scene.traverse((o) => { if (/^brine:/.test(o.name)) n++; }); const r = __afk.scene.renderer.info; return { n, geo: r.memory.geometries, tex: r.memory.textures, lights: __afk.scene.info().lights }; });
+  const fenAgain = async () => { await zoneSetup('fen'); await page.evaluate(() => { AFK.clearTasks(__afk.state); AFK.setTask(__afk.state, { type: 'fight', zone: 'fen', foe: 0, elite: 'never' }); }); await sleep(2500); await waitStage(page, true); await waitFn(page, () => __afk.view().phase === 'fight', null, 30000); await sleep(500); };   // (always the same foe: each brings pictures of its own)
+  await fenAgain(); const fen = await left(), step = [], card = []; check(fen.n === 0, 'the reef in the fen'); let back;
+  for (let k = 0; k < 2; k++) {
+    await zoneSetup('brinewrack'); await sleep(600); step.push(await page.evaluate(() => __afk.scene.info().scenery.maxStepMs));
+    const q = await page.evaluate(() => { const names = {}, s = __afk.scene; let bump = 0, pts = 0; s.scene.traverse((o) => { if (o.name) names[o.name] = 1; if (o.name === 'brine:reef') { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) if (P.getX(i) > -2.5 && P.getX(i) < 7 && P.getZ(i) > -1.4 && P.getZ(i) < 2.2) { pts++; bump = Math.max(bump, Math.abs(P.getY(i))); } } }); const i = s.info(); return { region: i.region, lights: i.lights, failed: i.scenery && i.scenery.failed, names: Object.keys(names), fog: s.scene.fog.far, bump, pts }; });
+    check(q.region === 'afk_brinewrack' && !(q.failed && q.failed.length), 'region: ' + JSON.stringify([q.region, q.failed])); check(q.lights === fen.lights, 'lights: ' + q.lights + ', in the fen ' + fen.lights); check(q.pts > 500 && q.bump < 0.002, 'the ground is not flat under the fight: ' + JSON.stringify([q.pts, q.bump]));
+    for (const n of ['sky', 'sea', 'bursts', 'reef', 'teeth', 'knobs', 'weed', 'coral', 'relics', 'coins', 'hulls', 'timbers', 'rigging', 'stern', 'rain', 'splash']) check(q.names.includes('brine:' + n), 'no ' + n); check(!q.names.some((n) => /water|grass|skyline|idle:sky|^coast:/i.test(n)), 'of another place: ' + q.names.filter((n) => /water|grass|skyline|idle:sky|^coast:/i.test(n))); check(q.fog > 100, 'no far view: fog at ' + q.fog);
+    const run = await page.evaluate(() => new Promise((res) => { const F = [], t0 = performance.now(), f = () => { F.push(AFKBrine.info().front); if (performance.now() - t0 > 7500) return res({ lo: Math.min(...F), hi: Math.max(...F), high: AFKBrine.HIGH, n: F.length, jump: Math.max(...F.slice(1).map((v, i) => Math.abs(v - F[i]))) }); requestAnimationFrame(f); }; f(); }));
+    if (!k) { notes.push('the water comes ' + ((run.hi - run.lo) * 203).toFixed(0) + ' cm over the reef and drains; it stops ' + ((-0.6 - run.hi) * 203).toFixed(0) + ' cm short of the fighters'); await shot(page, '86-brine'); } check(run.hi - run.lo > 0.3 && run.hi <= run.high + 0.001 && run.high < -1.3, 'the sea stands still, or comes too far: ' + JSON.stringify(run)); check(run.jump < 0.2, 'the water jumps: ' + JSON.stringify(run));
+    await fenAgain(); back = await left(); card.push(back); check(back.n === 0, back.n + ' pieces of the reef left behind');
+  }
+  check(back.lights === fen.lights, 'lights after it'); check(back.geo <= card[0].geo + 3 && back.tex <= card[0].tex + 3, 'the second visit left something on the card: ' + JSON.stringify(card)); notes.push('the place\'s longest build step ' + step.join(' and ') + ' ms, on the card before and after ' + JSON.stringify([fen, ...card])); check(Math.max(...step) < 50, 'a long build step: ' + step);
+});
+
 // skinning: each of the twelve grounds its own animal and land, the knife in its flank (--cls=a,b: these heroes, at the first, the fifth and the last)
 test('quarry', async () => {
   await ensure();
