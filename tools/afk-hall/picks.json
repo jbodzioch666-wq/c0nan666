@@ -201,6 +201,16 @@
    "lit": 0.8,
    "gamma": 0.8
   },
+  "saltmarrow_trophy": {
+   "file": "v_hat_88001",
+   "two": 1,
+   "pitch": 26,
+   "voxel": 300,
+   "tris": 15000,
+   "rough": 0.85,
+   "env": 0.5,
+   "gamma": 0.82
+  },
   "undervault_trophy": {
    "file": "u_knuckle_f_89413",
    "two": 1,

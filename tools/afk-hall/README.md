@@ -2,7 +2,7 @@
 
 `1_pictures.py` (FLUX) -> `../afk-bronze/2_models.sh` (TRELLIS) -> `3_pack.py` (with `2_low.py` in Blender) -> `afk/art/hall/grand.js`; `4_medals.py` the medals; choices in `picks.json`.
 
-## A piece with pictures of its own (2026-12-25: thirteen trophies)
+## A piece with pictures of its own (2026-12-25: fourteen trophies)
 
 `python 5_fine.py <workdir> [--only a,b] [--look dir]` puts the pieces of picks.json "fine" into grand.js, those marked `"two"` into grand2.js (their ids also in `TWO`, showcase3d.js; 3_pack.py runs it at its end). Work files: `<workdir>/trophies2/` p (pictures), m (raw models), v (views), low.
 

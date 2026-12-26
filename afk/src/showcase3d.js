@@ -32,7 +32,7 @@
     }));
   }
   // the pieces with pictures of their own (5_fine.py), those of them that lie in the second file (asked for when one of them is shown), and whichever file has a piece
-  const TWO = /^(delvings_rare1|fen_rare1|rustgut_rare1|ashdune_trophy|rimefang_rare1|rimefang_trophy|undervault_rare1|undervault_trophy|cinderthrone_rare1|frostcrown_rare1)$/, FINE = { test: (id) => TWO.test(id) || /^(bramblewood_rare1|brinewrack_trophy|thornwild_rare1)$/.test(id) };
+  const TWO = /^(delvings_rare1|fen_rare1|rustgut_rare1|ashdune_trophy|rimefang_rare1|rimefang_trophy|undervault_rare1|undervault_trophy|cinderthrone_rare1|frostcrown_rare1|saltmarrow_trophy)$/, FINE = { test: (id) => TWO.test(id) || /^(bramblewood_rare1|brinewrack_trophy|thornwild_rare1)$/.test(id) };
   const book = (id) => window.DecompressionStream ? file(TWO.test(id) ? 'grand2' : 'grand') : Promise.resolve(null);
   // a piece of grand.js as arrays (tools/afk-hall/3_pack.py says how it is laid down); unpacked by the browser off the page's thread
   async function unpack(d) {
